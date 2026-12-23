@@ -112,7 +112,7 @@ namespace p2sr::tests {
 		// the accumulator, and the tail clears it (stock) or leaves the carry.
 		// with the carry, frames keep fps_max's schedule; with the carry taken
 		// back out at the host call, the host simulates exactly the real time.
-		// vgui_shadow_skip acts only in the co-op hub (#580).
+		// vgui_shadow_skip acts only in the co-op hub.
 		bool test_vgui_shadow_skip_maps( ) {
 			return vgui_shadow_skip_map( "mp_coop_lobby_3" ) && vgui_shadow_skip_map( "mp_coop_lobby_2" ) &&
 			       !vgui_shadow_skip_map( "sp_a1_intro3" ) && !vgui_shadow_skip_map( "mp_coop_doors" ) &&
@@ -164,7 +164,7 @@ namespace p2sr::tests {
 			       host_frame_time( 0.001f, 0.002f ) == 0.0f;
 		}
 
-		// the wait in the fps_max check (#1168): the engine as above, with the
+		// the wait in the fps_max check: the engine as above, with the
 		// limiter's hook on its check. a poll that frame_due holds waits until
 		// then (woken 0 to 20 us late, as a timer and spin do) and returns "not
 		// yet"; the next poll adds the time waited and runs the frame. each
@@ -228,7 +228,7 @@ namespace p2sr::tests {
 			       std::abs( stock.m_simulated - stock.m_real ) < 0.001 && stock.m_polls > stock.m_frames * 10;
 		}
 
-		// a carried frame waits for the engine's minimum of new time (#1377).
+		// a carried frame waits for the engine's minimum of new time.
 		// the engine as above with frametime_uncap off: the host counts a frame
 		// time under 1 ms as 1 ms. a minute at each cap, woken 0 to late_us
 		// late, 0.3 ms of work a frame; fps_max switches to second after the
@@ -331,7 +331,7 @@ namespace p2sr::tests {
 			       min_fresh_time( std::nanf( "" ) ) == engine_min_frame_time;
 		}
 
-		// the outer loop's time the wait leaves before a frame (#1168): it falls
+		// the outer loop's time the wait leaves before a frame: it falls
 		// to a shorter gap fast, rises to a longer one slowly, never past 2 ms,
 		// and ignores what isn't a time.
 		bool test_call_gap( ) {
@@ -369,7 +369,7 @@ namespace p2sr::tests {
 			       frame_due( 10.0, 0.001f, 0.004f, true, 0.0, 0.006 ) - 10.003 < epsilon &&
 			       frame_due( std::nan( "" ), 0.001f, 0.004f, true, 0.0, 0.0 ) == 0.0 &&
 			       // a carry of 20 us at 999 fps: the interval is reached, the
-			       // new time isn't (#1377), with the limiter on or just off.
+			       // new time isn't, with the limiter on or just off.
 			       std::abs( frame_due( 10.0, 0.001001f, 0.001001f, true, 0.0, 0.0, 0.00002f ) - 10.000019 ) <
 			           epsilon &&
 			       std::abs( frame_due( 10.0, 0.001001f, 0.001001f, false, 0.0, 0.0, 0.00002f ) - 10.000019 ) <
@@ -380,7 +380,7 @@ namespace p2sr::tests {
 			       std::abs( frame_due( 10.0, 0.0005f, 0.0005f, true, 0.0, 0.0, 0.0001f ) - 10.0001 ) < epsilon;
 		}
 
-		// Low latency's pacing (#1168): a game that isn't held back is never
+		// Low latency's pacing: a game that isn't held back is never
 		// paced; held Presents pace frames at the rate the Presents leave plus
 		// a share of the backlog; a lone slow Present changes nothing; without
 		// holds the pacing gives way; a long gap starts over.
@@ -431,7 +431,7 @@ namespace p2sr::tests {
 			       stale.present_interval( ) == 0.0;
 		}
 
-		// Low latency's path per GPU (#1177): Reflex where the NVIDIA driver
+		// Low latency's path per GPU: Reflex where the NVIDIA driver
 		// has everything it needs, Anti-Lag 2 where the AMD driver has its
 		// extension, and the client's pacing, with the vendor's reason, for
 		// everything else and every Intel GPU.
@@ -478,7 +478,7 @@ namespace p2sr::tests {
 			       next_present_id( 5000, 3 ) == 5001 && next_present_id( 0, 0 ) == 1;
 		}
 
-		// the frames' Presents (#1177): the render thread's Present shows the
+		// the frames' Presents: the render thread's Present shows the
 		// oldest frame that ended, the game thread's the frame running, once;
 		// a frame that never got a Present expires.
 		bool test_latency_frames( ) {
@@ -1138,7 +1138,7 @@ namespace p2sr::tests {
 			      game.frame_host_register >= static_cast< std::ptrdiff_t >( sizeof( os::registers_t ) ) ) )
 				return false;
 
-			// the host frame call (#580) is a direct call (E8 rel32) inside its
+			// the host frame call is a direct call (E8 rel32) inside its
 			// signature, never wildcarded at the opcode.
 			if( game.frame_host_call ) {
 				const pattern::bytes_t call = pattern::parse( game.frame_host_call );
@@ -1162,7 +1162,7 @@ namespace p2sr::tests {
 				return false;
 
 			// hold_viewmodel_fov's come as one set too, only with hold_fov's
-			// layout entries, and swap a fixed call as well (#248).
+			// layout entries, and swap a fixed call as well.
 			const bool viewmodel = game.viewmodel_fov_cvar_ref && game.viewmodel_fov_write &&
 			                       game.viewmodel_fov_write_skip;
 			if( ( game.viewmodel_fov_cvar_ref || game.viewmodel_fov_write ) && ( !viewmodel || !fov ) )
@@ -1197,7 +1197,7 @@ namespace p2sr::tests {
 			}
 
 			// the ring needs the ForceSingleThreaded detour, whose moved bytes
-			// fit the detour and lie inside the signature (#201).
+			// fit the detour and lie inside the signature.
 			const std::size_t prologue = game.materials_force_single_threaded_prologue;
 
 			if( game.materials_end_frame &&
@@ -1256,7 +1256,7 @@ namespace p2sr::tests {
 		};
 
 		// the display adjustments reach the fixes whichever of the two comes
-		// second, once (#511): usually the fixes install on the first frame
+		// second, once: usually the fixes install on the first frame
 		// and the hooks attach frames later, the hooks can come first, and
 		// they may never attach.
 		bool test_display_handover( ) {
@@ -1298,7 +1298,7 @@ namespace p2sr::tests {
 			return !later.display( ) && !later.display_known( &display ) && !later.display( );
 		}
 
-		// a device Reset drops the depth reuse's recorded maps (#511): its one
+		// a device Reset drops the depth reuse's recorded maps: its one
 		// listener on the display hooks invalidates them, and remove( ) takes
 		// it back.
 		bool test_shadow_depth_reuse_reset( ) {
@@ -1348,8 +1348,8 @@ namespace p2sr::tests {
 		}
 
 		// the eleven of p2boost's thirteen performance rows the client keeps, in
-		// its order (shadow_cull and vgui_screen_fps were removed, #580), then the
-		// load rows appended after them (#146, #355),
+		// its order (shadow_cull and vgui_screen_fps were removed), then the
+		// load rows appended after them,
 		// all allowed in runs and in the performance group.
 		bool test_performance_rows( ) {
 			const feature_t rows[]{
@@ -2145,7 +2145,7 @@ namespace p2sr::tests {
 			       engine.weapon_set_view_model_slot == 256;
 		}
 
-		// #1060: the dialogue mute row: off by default, allowed in runs (#1131),
+		// #1060: the dialogue mute row: off by default, allowed in runs,
 		// served by Fixes and in the Audio page's Volume section; its groups
 		// are srconfigs' six.
 		// a small deterministic random source for the raw mouse model below.
@@ -2451,9 +2451,9 @@ namespace p2sr::tests {
 			mouse.set_enabled( false );
 
 			// inputsystem.dll 1f7315aa…'s four virtuals at their starts
-			// (docs/re/raw_mouse.md): Windows has the checks, Linux none (#1165).
-			// Linux has engine.so 1825b391…'s GetMouseDelta, 0x38a240, whole
-			// (#1289), Windows none.
+			// (docs/re/raw_mouse.md): Windows has the checks, Linux none.
+			// Linux has engine.so 1825b391…'s GetMouseDelta, 0x38a240, whole,
+			// Windows none.
 			static constexpr std::uint8_t attached_window[]{ 0x8b, 0x81, 0x90, 0x09, 0x00, 0x00, 0xc3 };
 			static constexpr std::uint8_t set_cursor_icon[]{ 0x55, 0x8b, 0xec, 0x8b, 0x45, 0x08, 0x50, 0x89,
 			                                                 0x81, 0x60, 0x3e, 0x00, 0x00, 0xff, 0x15 };
@@ -2478,8 +2478,8 @@ namespace p2sr::tests {
 			return on_windows != on_linux;
 		}
 
-		// the row: off by default until a gain is measured (#1180), allowed
-		// with the client's proof (#1169), served by Fixes as a performance
+		// the row: off by default until a gain is measured, allowed
+		// with the client's proof, served by Fixes as a performance
 		// row and listed under Input.
 		bool test_raw_mouse_row( ) {
 			const auto& row = feature_info( feature_t::raw_mouse_thread );
@@ -2545,7 +2545,7 @@ namespace p2sr::tests {
 			for( const feature_t which : { feature_t::no_minor_angle_decay, feature_t::no_small_angle_decay } ) {
 				const auto& row = feature_info( which );
 
-				// on by default (#1396), allowed in runs as SAR's patches are.
+				// on by default, allowed in runs as SAR's patches are.
 				if( row.m_default != 1 || row.m_maximum != 1 || row.m_run_status != run_status_t::allowed ||
 				    !fixes_row( static_cast< std::size_t >( which ) ) || !settings::FeatureSettings::listed( which ) )
 					return false;
@@ -2650,7 +2650,7 @@ namespace p2sr::tests {
 				return false;
 
 			// no_weapon_sway does what SAR's allowed sar_disable_weapon_sway does,
-			// so it counts in runs; the verifiers approved the shadow row (#769).
+			// so it counts in runs; the verifiers approved the shadow row.
 			for( const feature_t which : { feature_t::no_weapon_sway, feature_t::no_viewmodel_shadow } ) {
 				const auto& row = feature_info( which );
 				if( row.m_default != 0 || row.m_maximum != 1 || row.m_run_status != run_status_t::allowed ||
@@ -2768,7 +2768,7 @@ namespace p2sr::tests {
 		// #773: the size math (a 1440p window drawn as at 1080p is 4/3 as
 		// big; 0 is stock), the signatures against client.dll build 23973718
 		// and the Linux client.so with their size fields' offsets
-		// (docs/re/crosshair.md), and the row (#1484): the stock 21 pixels
+		// (docs/re/crosshair.md), and the row: the stock 21 pixels
 		// across by default, up to 256, allowed in runs, a fix, and listed in
 		// the settings. Its pixels are screen pixels, or with Scale with
 		// resolution 1080p pixels times the window's height over 1080.
@@ -2874,8 +2874,8 @@ namespace p2sr::tests {
 		}
 
 		// #563: InputSystemVersion001's slot 33 is CInputSystem::SleepUntilInput
-		// in inputsystem.dll and inputsystem.so (docs/re/fixes.md, #565); the
-		// wait it passes on; and the row: off by default (#1180), allowed in runs, a fix
+		// in inputsystem.dll and inputsystem.so (docs/re/fixes.md); the
+		// wait it passes on; and the row: off by default, allowed in runs, a fix
 		// outside the performance group, and the Fixes section's "Don't sleep
 		// when unfocused" in the settings.
 		bool test_no_focus_sleep( ) {
@@ -3034,7 +3034,7 @@ namespace p2sr::tests {
 			LoadTrace trace;
 
 			// the old level runs on to 402 in the frames before the load
-			// begins (#207); the load itself adds none.
+			// begins; the load itself adds none.
 			trace.mark( 1000.0, 400 );
 			trace.frame( 402, false );
 			trace.frame( 402, true );
@@ -3128,7 +3128,7 @@ namespace p2sr::tests {
 			       load_screen_delay_count == 3;
 		}
 
-		// load_uncap (#355): lifted while a load runs, the player's exact value
+		// load_uncap: lifted while a load runs, the player's exact value
 		// back when it ends, the row goes off or something else set fps_max.
 		bool test_load_uncap( ) {
 			using action = load_uncap_action_t;
@@ -3332,7 +3332,7 @@ namespace p2sr::tests {
 
 		// #547: only Steam failing to confirm a logon keeps the player:
 		// connection lost or failed, or the answer timing out. a player
-		// Steam reports as not logged on (3) drops, as in the game (#1015).
+		// Steam reports as not logged on (3) drops, as in the game.
 		bool test_steam_logon_kept( ) {
 			for( const std::int32_t reason : { 11, 12, 13 } ) {
 				if( !steam_logon_kept( reason ) )
@@ -3350,9 +3350,9 @@ namespace p2sr::tests {
 		// #547: the four rows. prevent EHM waits for the verifiers and is
 		// off; heavy entities and the Steam logon fix are allowed and on by
 		// default. heavy entities has no Settings row, as it only corrects the
-		// game (#310); the Steam logon fix has one under Fixes, as the
-		// speedrun moderators asked (#1011). custom EHM is a practice tool, used by
-		// its key, so it has no row (#1088).
+		// game; the Steam logon fix has one under Fixes, as the
+		// speedrun moderators asked. custom EHM is a practice tool, used by
+		// its key, so it has no row.
 		// Fixes serves them all.
 		bool test_server_fix_rows( ) {
 			struct row_t {
@@ -3408,7 +3408,7 @@ namespace p2sr::tests {
 			return ok;
 		}
 
-		// ---- coop_spawn_fix (#624) ---------------------------------------------------
+		// ---- coop_spawn_fix ---------------------------------------------------
 
 		// orange's respawn think runs on the server's tick plus the lead,
 		// however far ahead orange's own clock is: it would set the think
@@ -3721,7 +3721,7 @@ namespace p2sr::tests {
 			    0xb8, 0xc4, 0x00, 0x00, 0x00, 0xe8, 0xe1, 0xc1, 0x00, 0x00, 0x2b, 0xb8, 0x08, 0x4a, 0x00,
 			    0x00, 0x8b, 0x0d, 0xdc, 0x01, 0x50, 0x10, 0x8b, 0x19, 0x57, 0xe8, 0xcd, 0xc1, 0x00, 0x00 };
 
-			// the same in engine.dll a9c3aa41, build 27196539 (#1634): the
+			// the same in engine.dll a9c3aa41, build 27196539: the
 			// prediction comes through edx, not ecx.
 			static constexpr std::uint8_t new_acks[]{
 			    0xe8, 0xb9, 0xc2, 0x00, 0x00, 0x8d, 0xb0, 0x0c, 0x4a, 0x00, 0x00, 0xe8, 0xae, 0xc2, 0x00,

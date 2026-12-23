@@ -81,7 +81,7 @@ namespace p2sr::tests {
 			return entries;
 		}
 
-		// a coop board of count runs (#1100): each run's players have their
+		// a coop board of count runs: each run's players have their
 		// own demo (700 + 2 * place, and one more for the second) and the
 		// second a YouTube video; roles says whether the board knows who was
 		// blue (the first) and orange.
@@ -178,7 +178,7 @@ namespace p2sr::tests {
 			return true;
 		}
 
-		// a window of the board (#1097): the places from first on, the player
+		// a window of the board: the places from first on, the player
 		// marked, first kept on the board; a short board shows whole.
 		bool test_panel_rows( ) {
 			const auto entries = sp_board( );
@@ -284,7 +284,7 @@ namespace p2sr::tests {
 			return waits && asked && shown && kept && ui_image_count( ) == images && cache.ready( ) == 0;
 		}
 
-		// a board's pictures, paced and capped (#1097): every id but 0 has
+		// a board's pictures, paced and capped: every id but 0 has
 		// one; the fake counts Steam's asks and keeps the images it was given.
 		struct paced_log_t {
 			std::array< std::int32_t, 512 > m_asks{ };
@@ -400,7 +400,7 @@ namespace p2sr::tests {
 			return paced && shown && idle && order && capped && kept && waiting && dropped && log.m_images == 0;
 		}
 
-		// a chamber list's density (#1113): the tallest rows that all fit,
+		// a chamber list's density: the tallest rows that all fit,
 		// from the list's height. Chapter 1 (9 chambers) and chapter 8 (11)
 		// get the same rows when both fit, whatever their count.
 		bool test_table_density( ) {
@@ -422,7 +422,7 @@ namespace p2sr::tests {
 			return same && edge && regular && tiny;
 		}
 
-		// the row window (#1092, #1097): which window of a long list stays bound as it scrolls.
+		// the row window: which window of a long list stays bound as it scrolls.
 		bool test_row_window( ) {
 			// centred on the view: the window stays; else it slides toward the centre a few rows
 			// a frame, and binds the view's window at once only when it no longer covers the view.
@@ -480,7 +480,7 @@ namespace p2sr::tests {
 			copy_text( odd.m_runners[ 0 ].m_autorender_id, "" );
 			const bool bad_start = !boards::video_url( odd, 0, url, sizeof( url ) );
 
-			// a coop run's players each have their own (#1100): the second
+			// a coop run's players each have their own: the second
 			// runner's alone, and none past the run's runners.
 			leaderboard::board_entry_t pair = entries[ 1 ];
 			pair.m_runner_count             = 2;
@@ -497,7 +497,7 @@ namespace p2sr::tests {
 			const bool                   demo   = runner && runner->m_demo_id == 166711;
 
 			// the board's line says how many runs it has; the rank itself is
-			// the panel's Board rank, shown once (#876).
+			// the panel's Board rank, shown once.
 			char rank[ 48 ];
 			char note[ 96 ];
 			boards::format_rank( 142, 2311, true, rank, sizeof( rank ) );
@@ -775,7 +775,7 @@ namespace p2sr::tests {
 		}
 
 		// the player's own times: the PB from their scores on every chamber,
-		// which the store takes as their board PBs (#182), the history from
+		// which the store takes as their board PBs, the history from
 		// their changelog on the one shown, each asked for once per
 		// time-to-live; offline, the cache stands in; another Steam ID or
 		// the boards switched off drops them.
@@ -900,7 +900,7 @@ namespace p2sr::tests {
 
 			// before the answer (nothing polls the boards yet): the local PB,
 			// once the store's worker has it, and Recent PBs lists its newest
-			// (one row per chamber, #877).
+			// (one row per chamber).
 			menu::menu_view_t view{ };
 			for( int attempt = 0; attempt < 500 && std::strcmp( view.m_pb, "15.50" ) != 0; ++attempt ) {
 				std::this_thread::sleep_for( std::chrono::milliseconds{ 10 } );
@@ -985,7 +985,7 @@ namespace p2sr::tests {
 			return quiet && filled && from_cache && nothing;
 		}
 
-		// each coop player's own robot, video and run (#1100): the board says
+		// each coop player's own robot, video and run: the board says
 		// who was which, or a download of the player's demo does, and an
 		// older run's players change places once it has.
 		bool test_boards_coop_players( ) {
@@ -1108,7 +1108,7 @@ namespace p2sr::tests {
 
 			// a coop run: each button plays its runner's demo, and the partner's
 			// follows into the cache. the run's segments come with it, for its
-			// watched splits (#1146).
+			// watched splits.
 			const std::string                         coop = fixture( "map_coop_47825.json" );
 			std::vector< leaderboard::board_entry_t > runs;
 			const bool parsed = leaderboard::parse_coop_board( coop.data( ), coop.size( ), runs );
@@ -1137,7 +1137,7 @@ namespace p2sr::tests {
 
 			std::vector< leaderboard::segment_t > segments;
 
-			// the other side of the run that plays (#667): waited for when its
+			// the other side of the run that plays: waited for when its
 			// demo isn't there yet, and the playing one stays when it never comes.
 			char       label[ 96 ];
 			char       note[ 64 ];
@@ -1237,7 +1237,7 @@ namespace p2sr::tests {
 			return !rig.m_boards.watch_demo( map, demo );
 		}
 
-		// Watch PB demo (#718): the player's board run, unless the local PB is
+		// Watch PB demo: the player's board run, unless the local PB is
 		// as fast; the local one stands in when its demo can't be downloaded.
 		bool test_boards_watch_own( ) {
 			boards_rig_t rig;
@@ -1282,7 +1282,7 @@ namespace p2sr::tests {
 			return local && faster && missing && offline && !rig.m_boards.watch_own( "sp_a1_intro4", no_time );
 		}
 
-		// --- comparing against a board run (#304) ---
+		// --- comparing against a board run ---
 
 		// a run kept per map and run; the least recently used goes first.
 		bool test_run_cache( ) {
@@ -1399,7 +1399,7 @@ namespace p2sr::tests {
 			                  text_is( walked.m_label, "runner 1 (#1)" );
 
 			// comparing against your PB: the panel only says what Compare does,
-			// in one plain line (#876).
+			// in one plain line.
 			rig.m_boards.panel( "sp_a1_intro3", panel, timer::comparison_t::personal_best );
 			const bool quiet = !panel.m_comparing && !panel.m_rows[ 2 ].m_compared &&
 			                   text_is( panel.m_compare, "Pick a run to race its splits." ) &&
@@ -1686,7 +1686,7 @@ namespace p2sr::tests {
 			return board_splits && both && one && ahead && counted && older;
 		}
 
-		// --- the boards' own splits (#356) ---
+		// --- the boards' own splits ---
 
 		// the shipped Ricochet set: a load start, three entity splits (no
 		// demo replays them), a zone split and the flags stop.
@@ -1752,7 +1752,7 @@ namespace p2sr::tests {
 			const bool unsure = boards::match_segments( renamed, segments.data( ), 3, splits, 8 ) == 0 &&
 			                    boards::match_segments( set, segments.data( ), 0, splits, 8 ) == 0;
 
-			// the player's own zones (#918): Propulsion Intro's #1 run has the
+			// the player's own zones: Propulsion Intro's #1 run has the
 			// boards' Long Shot, Ending Portal Entry and Flags, as many as the
 			// zones and the finish. taken in order they made Ramp 5.96 and
 			// Drop 9.26; a set of zones goes to the run's demo instead.
@@ -1799,7 +1799,7 @@ namespace p2sr::tests {
 			return set;
 		}
 
-		// a run's golds add up to its time (#722): the segment to the finish,
+		// a run's golds add up to its time: the segment to the finish,
 		// named after the stop rule, is one of them.
 		bool test_import_finish( ) {
 			const auto total = []( const std::vector< board_gold_t >& golds ) {
@@ -1842,7 +1842,7 @@ namespace p2sr::tests {
 			                                 "End" ),
 			                      "mp_coop_doors", doors.data( ), doors.size( ), golds );
 
-			// its pairs are one checkpoint each (#723), at 149, 312 and 374; the
+			// its pairs are one checkpoint each, at 149, 312 and 374; the
 			// players' own golds follow under their rules' names.
 			constexpr const char*  names[]{ "Ground", "Portal", "Portal Entry", "End Trigger", "Flags", "End" };
 			constexpr std::int32_t ticks[]{ 149, 241, 262, 312, 374, 374 };
@@ -1948,7 +1948,7 @@ namespace p2sr::tests {
 			return asked && splits_ok && noted && picked && fallback && path_note && unpicked;
 		}
 
-		// a view's comparison (the finish screen's Splits tab, #1211) never
+		// a view's comparison (the finish screen's Splits tab) never
 		// replaces the run the timer waits for: the timer asks for the run
 		// picked on the board (row 2, from its demo) and the view for the WR
 		// (from the boards' segments) while that is still out, both asking
@@ -2011,7 +2011,7 @@ namespace p2sr::tests {
 			return picked && both && right;
 		}
 
-		// the player's own board run (#360): found by their Steam ID, its
+		// the player's own board run: found by their Steam ID, its
 		// time and its splits come the way any board
 		// run's do while the WR's come beside them (neither fetch cancels
 		// the other), and its demo downloads for the PB ghost.
@@ -2058,7 +2058,7 @@ namespace p2sr::tests {
 			                     rig.m_network.m_urls.find( "/changelog/7002/segments" ) != std::string::npos &&
 			                     rig.m_network.m_urls.find( "/demos/502/file" ) != std::string::npos;
 
-			// a ghost racing the WR (#371) gets the WR's demo, another run's,
+			// a ghost racing the WR gets the WR's demo, another run's,
 			// the same way; best segments race no board run.
 			char       wr_demo[ 512 ]{ };
 			const bool wr = wait_until( rig.m_boards,
@@ -2088,8 +2088,8 @@ namespace p2sr::tests {
 			return fetched && demo_ok && wr && none;
 		}
 
-		// your PB is your board run and the split set is your own zones
-		// (#918): the boards' segments of the run name another category's
+		// your PB is your board run and the split set is your own zones:
+		// the boards' segments of the run name another category's
 		// rules, one per zone plus the finish, so taken in order they would
 		// fit. they aren't: the run's demo replays the zones and gives the
 		// ticks the run crossed them.
@@ -2192,8 +2192,7 @@ namespace p2sr::tests {
 		// #1480: a list goes on when the demo player read the demo's stop
 		// frame, wherever its own tick stopped (a coop level's demo ends
 		// paused, short of its length). any other stop (Stop, the pause menu's
-		// exit, disconnect, a map) ends the list and brings the screen back
-		// (#1475).
+		// exit, disconnect, a map) ends the list and brings the screen back.
 		bool test_demo_watch_list( ) {
 			struct list_log_t {
 				std::string   m_log;
@@ -2605,7 +2604,7 @@ namespace p2sr::tests {
 			frame( );
 			const bool capped = controls.position( ) == 600;
 
-			// a seek back (#426): the game stops the demo, loads its map again
+			// a seek back: the game stops the demo, loads its map again
 			// and skips to the tick, its own. the controls stay up through
 			// that, the same demo with its length, at the new position at once.
 			commands.clear( );
@@ -2623,7 +2622,7 @@ namespace p2sr::tests {
 			frame( );
 			const bool rewound = controls.showing( ) && controls.length( ) == 600 && controls.position( ) == 310;
 
-			// the run's other demo plays on from the moment it is told (#667).
+			// the run's other demo plays on from the moment it is told.
 			const std::int32_t shorter = 510;
 			std::memcpy( &header[ 8 + 4 + 4 + 4 * 260 + 4 ], &shorter, sizeof( shorter ) );
 			const std::string side = folder.file( "side.dem" );
@@ -2652,7 +2651,7 @@ namespace p2sr::tests {
 			const bool console = controls.command( "seek", "-60" ) && controls.command( "stop", "" ) &&
 			                     !controls.command( "dance", "" ) && commands == "demo_gototick -60 1 1;stopdemo;";
 
-			// H fades the whole demo UI out and in (#717); the keys still work, and
+			// H fades the whole demo UI out and in; the keys still work, and
 			// it is back once playback ends.
 			commands.clear( );
 			controls.key( ui_key::h );
@@ -2665,8 +2664,8 @@ namespace p2sr::tests {
 			if( !clean || !still )
 				return false;
 
-			// C fades only the bar (#805): the HUD stays and the keys still work.
-			// nothing is left in its place (#948): out of sight at once, nothing
+			// C fades only the bar: the HUD stays and the keys still work.
+			// nothing is left in its place: out of sight at once, nothing
 			// takes a click, and C brings it back. the HUD is lifted clear of
 			// the bar only while it shows. hiding the whole UI on top keeps the
 			// bar hidden, and showing it again brings back the rest without it.
@@ -2705,7 +2704,7 @@ namespace p2sr::tests {
 			                    !ui.showing( boards::PlaybackControls::screen_id ) && !registry.lifted( );
 
 			// the screen has nothing but the bar: no hint or pill shows in its
-			// place, and the mouse moving over the demo calls nothing (#948).
+			// place, and the mouse moving over the demo calls nothing.
 			const std::string page    = read_text( fixture_path( "../src/ui/screens/playback/playback.rml" ) );
 			const bool        no_hint = !page.empty( ) && page.find( "hint" ) == std::string::npos &&
 			                     page.find( "show_bar" ) == std::string::npos &&
@@ -2723,7 +2722,7 @@ namespace p2sr::tests {
 			       console && hidden && no_hint && speed_line && events.listener_count( event_t::frame ) == 0;
 		}
 
-		// Escape asks "Leave the demo?" before it stops (#1401): the demo pauses
+		// Escape asks "Leave the demo?" before it stops: the demo pauses
 		// under the question, Escape takes it back and plays on from the same
 		// tick, Enter leaves. Other keys wait for the answer.
 		bool test_playback_leave( ) {
@@ -2831,7 +2830,7 @@ namespace p2sr::tests {
 		}
 
 		// a chamber's first answer counts as out until it is in, or too late;
-		// while a screen holds its times, answers wait (#643).
+		// while a screen holds its times, answers wait.
 		bool test_boards_hold( ) {
 			boards_rig_t rig;
 
@@ -2953,7 +2952,7 @@ namespace p2sr::tests {
 		// the browser's Board tab: the boards' panel for the selected chamber,
 		// rebuilt when their answers change; Watch, Video, Compare and Practice
 		// with this partner go to the client.
-		// a coop board's rows on the panel (#1100): each player has their own
+		// a coop board's rows on the panel: each player has their own
 		// Watch, Video and Practice with this partner, which pass that
 		// player; practice waits while the client learns their robot; the
 		// keyboard walks each player's buttons, then the run's Compare.
@@ -3159,7 +3158,7 @@ namespace p2sr::tests {
 			};
 
 			// #857: Practice with this partner, while a recorded partner is
-			// offered; only a coop run's players have it (#1100).
+			// offered; only a coop run's players have it.
 			actions.m_partner_ready    = []( void*, const char*, std::int64_t ) { return cm::partner_ready_t::ready; };
 			actions.m_practice_partner = []( void* context, const char* map, std::int64_t demo ) {
 				static_cast< log_t* >( context )->m_log += std::string( "partner:" ) + map + ":" +
@@ -3190,7 +3189,7 @@ namespace p2sr::tests {
 			screen.key( ui_key::b );
 			const boards::board_panel_t& panel = screen.panel( ).board_panel( );
 
-			// the whole board scrolls (#1097): it opens with the window around the player's place.
+			// the whole board scrolls: it opens with the window around the player's place.
 			const bool shown =
 			    screen.panel( ).board_shown( ) && panel.m_count == boards::max_window_rows && panel.m_total == 300 &&
 			    panel.m_own == 141 &&
@@ -3214,7 +3213,7 @@ namespace p2sr::tests {
 			const bool not_offered = !screen.panel( ).practice_partner( 141, 0 ) && log.m_log.empty( );
 			log.m_offered          = true;
 
-			// the keyboard reaches the rows' buttons (#876): Tab focuses the
+			// the keyboard reaches the rows' buttons: Tab focuses the
 			// player's row (no demo: Compare only); Down goes to the next, where
 			// Right moves to Watch and Enter presses it; Up goes back, where
 			// only Compare is left; Shift+Tab from the board and Escape give
@@ -3307,7 +3306,7 @@ namespace p2sr::tests {
 			       runs && remembered && browsed;
 		}
 
-		// --- the first start's import (#523) ---
+		// --- the first start's import ---
 
 		// a made-up player; the recorded answers below are public board data.
 		constexpr const char*   import_profile = "76561198000000042";
@@ -3510,7 +3509,7 @@ namespace p2sr::tests {
 			                       history[ 1 ].m_ticks == ticks_from_centiseconds( 1702, default_interval_per_tick );
 
 			// the golds: Ricochet's four splits from its run's segments, and the
-			// segment to the finish (#722); they add up to its time.
+			// segment to the finish; they add up to its time.
 			split_t            golds[ max_store_splits ]{ };
 			const char* const  names[]{ "Door Trigger", "Cube Area", "Catapult Trigger", "Ending Area", "Flags" };
 			const std::int32_t segments[]{ 372, 188, 186, 162, 71 };
@@ -3689,8 +3688,8 @@ namespace p2sr::tests {
 			return many && text_is( text, "Imported from the boards: 1 PB, 1 gold and 1 PB history entry" );
 		}
 
-		// a coop board run's splits from its demo are on the run's own clock
-		// (#1141), as the ghost (#1132): Lasers-style, blue's demo of a 300
+		// a coop board run's splits from its demo are on the run's own clock,
+		// as the ghost: Lasers-style, blue's demo of a 300
 		// tick run from server tick 150 skips 20 of its own ticks 90 ticks in
 		// and ends 15 after the finish; its timer says where the run started.
 		// the player walks a unit a tick from the start, so the run reaches

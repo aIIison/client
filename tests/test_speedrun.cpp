@@ -129,7 +129,7 @@ namespace p2sr::tests {
 			if( board_url( "sp_sla" ).find( "var-9l7x7xzn=p12r4mdl" ) == std::string::npos )
 				return false;
 
-			// a later page is the board asked deeper (#1510).
+			// a later page is the board asked deeper.
 			if( board_url( "coop_amc", 200 ).find( "?top=200&" ) == std::string::npos ||
 			    !board_url( "coop_amc", 0 ).empty( ) )
 				return false;
@@ -255,7 +255,7 @@ namespace p2sr::tests {
 			    result.m_runs.size( ) != 5 || network.requests( ) != 1 )
 				return false;
 
-			// a deeper page is a request and a cache of its own (#1510).
+			// a deeper page is a request and a cache of its own.
 			const request_id_t page = boards.board( "coop_amc", 200 );
 			if( page == invalid_request || !wait_result( boards, result ) || result.m_id != page ||
 			    result.m_top != 200 || network.requests( ) != 2 ||

@@ -24,7 +24,7 @@
 #include <string>
 #include <vector>
 
-// the custom crosshair and quickhud (#774): the shapes, the colours, the
+// the custom crosshair and quickhud: the shapes, the colours, the
 // preview's pixels, the options from the settings, and the feature drawing
 // into the overlay's crosshair layer.
 namespace p2sr::tests {
@@ -95,7 +95,7 @@ namespace p2sr::tests {
 			ok = ok && rects.m_count == 4 && rects.m_rects[ 0 ].m_height == 1.0f && rects.m_rects[ 0 ].m_width == 2.0f;
 			options.m_scaling = scaling_t::smooth;
 
-			// fractions (#1415): a thickness of 0.5 round the centre pixel's
+			// fractions: a thickness of 0.5 round the centre pixel's
 			// middle, arms 2.5 long; Point rounds them to whole pixels.
 			options.m_thickness = 0.5f;
 			options.m_size      = 2.5f;
@@ -165,7 +165,7 @@ namespace p2sr::tests {
 			bool ok = parse_colour( "#40a0FF", colour ) && colour == 0xFF40A0FFu && parse_colour( "00ff00", colour ) &&
 			          colour == 0xFF00FF00u;
 
-			// alpha digits, and the short forms the colour picker reads too (#1416).
+			// alpha digits, and the short forms the colour picker reads too.
 			ok = ok && parse_colour( "#00FF0080", colour ) && colour == 0x8000FF00u && parse_colour( "#0f0", colour ) &&
 			     colour == 0xFF00FF00u;
 			colour = 7;
@@ -203,7 +203,7 @@ namespace p2sr::tests {
 			rasterize( rects, side, pixels.data( ) );
 			ok = ok && at( 3, 3 )[ 0 ] == 255 && at( 3, 3 )[ 3 ] == 128;
 
-			// a fraction of a pixel: as much of it as the rect covers (#1415).
+			// a fraction of a pixel: as much of it as the rect covers.
 			std::fill( pixels.begin( ), pixels.end( ), std::uint8_t{ 0 } );
 			rects.m_count = 0;
 			rects.add( { -1.5f, -2, 2, 0.5f, 0xFFFFFFFFu, 5 } );
@@ -318,7 +318,7 @@ namespace p2sr::tests {
 			     hud.m_scaling == scaling_t::point;
 
 			// the styles' other choices: a picture, a picture set, hidden; Scale
-			// with resolution, which tells the stock crosshair (#1484).
+			// with resolution, which tells the stock crosshair.
 			const int changes = rig->m_stock_changes;
 			ok                = ok && !resolution_mode( config ) && !rig->m_crosshair.resolution( ) &&
 			     config.set_toggle( config.find( resolution_setting ), true ) && resolution_mode( config ) &&
@@ -326,7 +326,7 @@ namespace p2sr::tests {
 			     config.set_text( config.find( quickhud_style_setting ), hidden_choice ) &&
 			     quickhud_options( config ).m_hidden && std::strcmp( chosen_picture( config ), "" ) == 0;
 
-			// the hidden choice reads just Hidden; the thickness starts at a step (#1484).
+			// the hidden choice reads just Hidden; the thickness starts at a step.
 			const setting_info_t* indicator = config.info( config.find( quickhud_style_setting ) );
 			const setting_info_t* thickness = config.info( config.find( thickness_setting ) );
 			ok = ok && indicator && std::strcmp( indicator->m_choices[ 3 ].m_id, hidden_choice ) == 0 &&
@@ -358,7 +358,7 @@ namespace p2sr::tests {
 			return ok;
 		}
 
-		// Scale with resolution's math (#1484): off, exact pixels; on, times
+		// Scale with resolution's math: off, exact pixels; on, times
 		// the window's height over 1080; an unknown height keeps them exact.
 		// The thickness snaps to its 0.5 steps, one step at least.
 		bool test_resolution_scale( ) {
@@ -617,7 +617,7 @@ namespace p2sr::tests {
 			const std::size_t dotted = rig->m_draw->count( );
 			ok                       = ok && dotted == drawn + 2;
 
-			// hud_quickinfo 0 (#1001): the game draws no brackets, so the
+			// hud_quickinfo 0: the game draws no brackets, so the
 			// portal indicator goes and the crosshair stays; back with it on.
 			rig->m_quickinfo = false;
 			rig->frame( );
@@ -630,7 +630,7 @@ namespace p2sr::tests {
 			return ok;
 		}
 
-		// split screen (#1399): each robot's portal indicator comes from its
+		// split screen: each robot's portal indicator comes from its
 		// own portal gun and shows in its own view only; the crosshair in
 		// both. Outside split screen one, from the local player, in any view.
 		bool test_split_quickhud( ) {
@@ -685,7 +685,7 @@ namespace p2sr::tests {
 			return ok;
 		}
 
-		// split screen (#1412): the crosshair too is kept to each robot's
+		// split screen: the crosshair too is kept to each robot's
 		// view, and drawn there only while that robot's own HUD would draw
 		// it; the other view keeps its own.
 		bool test_split_views( ) {
@@ -726,7 +726,7 @@ namespace p2sr::tests {
 			return ok;
 		}
 
-		// a hidden portal indicator (#953): no shapes and no portal gun read
+		// a hidden portal indicator: no shapes and no portal gun read
 		// per frame, the stock brackets hidden only with its row on, and
 		// whoever hides them told when that changes.
 		bool test_quickhud_hidden( ) {
@@ -745,7 +745,7 @@ namespace p2sr::tests {
 			ok             = ok && rig->install( ) && !quickhud_options( rig->m_config ).m_hidden;
 			Config& config = rig->m_config;
 
-			// hidden is one of the portal indicator style's choices (#1415).
+			// hidden is one of the portal indicator style's choices.
 			const setting_id_t hidden = config.find( quickhud_style_setting );
 			const auto*        info   = config.info( hidden );
 			ok = ok && info && info->m_type == setting_type_t::choice && std::strcmp( info->m_section, section ) == 0;
@@ -808,7 +808,7 @@ namespace p2sr::tests {
 					found = std::strcmp( row.m_image, rig->m_preview.c_str( ) ) == 0;
 			}
 
-			// the section's rows in their groups (#1415), each under a smaller
+			// the section's rows in their groups, each under a smaller
 			// heading; the old settings aren't listed.
 			std::string listed;
 			bool        in_section = false;
@@ -845,7 +845,7 @@ namespace p2sr::tests {
 			return ok;
 		}
 
-		// ---- pictures (#781) ---------------------------------------------------
+		// ---- pictures ---------------------------------------------------
 
 		void put_u32( std::string& out, std::uint32_t value ) {
 			out += static_cast< char >( value >> 24 );
@@ -1020,7 +1020,7 @@ namespace p2sr::tests {
 			return ok;
 		}
 
-		// a crosshair picture's layers (#952): the outline's eight black copies
+		// a crosshair picture's layers: the outline's eight black copies
 		// round it, then the picture in the crosshair's colour; the preview
 		// multiplies the picture by the tint.
 		bool test_picture_tint( ) {
@@ -1045,7 +1045,7 @@ namespace p2sr::tests {
 			options.m_colour  = 0x0000FF00u;
 			ok                = ok && crosshair_picture_layers( 5, 5, options, 1.0f, layers ) == 1;
 
-			// drawn as many pixels across as the size row (#1484), the height
+			// drawn as many pixels across as the size row, the height
 			// kept in proportion, then scaled; 0 keeps its own size.
 			options.m_pixels = 10.0f;
 			ok               = ok && crosshair_picture_layers( 5, 3, options, 1.0f, layers ) == 1 &&
@@ -1084,7 +1084,7 @@ namespace p2sr::tests {
 			ok               = ok && rig->install( );
 			Config& config   = rig->m_config;
 
-			// the styles list the pictures after their shapes (#1415).
+			// the styles list the pictures after their shapes.
 			const setting_info_t* picture = config.info( config.find( style_setting ) );
 			const setting_info_t* set     = config.info( config.find( quickhud_style_setting ) );
 			ok = ok && picture && set && std::strcmp( config.text( config.find( style_setting ) ), "classic" ) == 0 &&
@@ -1107,7 +1107,7 @@ namespace p2sr::tests {
 			rig->frame( );
 			ok = ok && rig->m_draw->count( ) == 0;
 
-			// the picture carries the crosshair's colour (#952): its outline's
+			// the picture carries the crosshair's colour: its outline's
 			// eight black copies, then the picture tinted.
 			const auto row_colour = [ & ]( std::size_t index ) {
 				return std::string( rig->m_crosshair.picture_rows( )[ index ].m_colour );
@@ -1140,7 +1140,7 @@ namespace p2sr::tests {
 			return ok && ui_image_count( ) <= images;
 		}
 
-		// split screen (#1412): the crosshair picture and the indicator's
+		// split screen: the crosshair picture and the indicator's
 		// picture set are drawn for each view on the screen, centred in it and
 		// from its own robot's gun; one gun gone changes only its view's
 		// rows. Held full screen, the one view's; with no view known, the

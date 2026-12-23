@@ -263,7 +263,7 @@ namespace p2sr::tests {
 			return true;
 		}
 
-		// where reset attempts ended (#618): by the splits they reached, run
+		// where reset attempts ended: by the splits they reached, run
 		// and practice alike, the same from the live cache as after a reopen;
 		// a short capacity folds the furthest into its last count.
 		bool test_store_reset_segments( ) {
@@ -746,7 +746,7 @@ namespace p2sr::tests {
 			return store.open( folder.path( ) ) && check( store );
 		}
 
-		// the player's board PBs (#182): chamber( ) gives the better of the
+		// the player's board PBs: chamber( ) gives the better of the
 		// local and the board PB, and both on their own. the local PB, its
 		// splits and its history stay the client's own runs. count 0 brings
 		// back the local-only PBs; the times live in memory until close.
@@ -842,7 +842,7 @@ namespace p2sr::tests {
 			return board && same && categories && slower && faster && ignored && cleared && closed && reopened;
 		}
 
-		// what the boards' import (#523) hands the store: the player's board
+		// what the boards' import hands the store: the player's board
 		// PBs, their PB history and the golds of their board runs.
 		struct import_data_t {
 			board_pb_t   m_pbs[ 2 ];

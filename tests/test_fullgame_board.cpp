@@ -12,7 +12,7 @@
 #include <utility>
 #include <vector>
 
-// the Full game screen's Board tab rows (#1426), from the recorded
+// the Full game screen's Board tab rows, from the recorded
 // speedrun.com answers tests/test_speedrun.cpp reads.
 namespace p2sr::tests {
 	namespace {
@@ -117,7 +117,7 @@ namespace p2sr::tests {
 
 		// a window smaller than the board binds each run in its slot; a
 		// slot whose run stays isn't formatted again as the window slides,
-		// and a window past the end is kept within the board (#1510).
+		// and a window past the end is kept within the board.
 		bool test_board_window( ) {
 			const std::vector< speedrun::run_t > runs = board( "board_coop_amc.json" );
 			board_row_t                          two[ 2 ]{ unbound( ), unbound( ) };

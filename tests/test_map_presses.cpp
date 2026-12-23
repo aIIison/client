@@ -282,7 +282,7 @@ namespace p2sr::tests {
 		}
 
 		// a brush entity's box is its model turned by its angles, as the game
-		// turns its collision (#1458): Flings' airlock_2 trigger, a quarter
+		// turns its collision: Flings' airlock_2 trigger, a quarter
 		// turn in its instance, fills the airlock between its walls.
 		bool test_turned_box( ) {
 			constexpr char                          lump[] = R"({

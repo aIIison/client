@@ -199,8 +199,8 @@ namespace p2sr::tests {
 			const bool behind = apply_wait( { sounds, materials }, { sounds, edited }, some, false, true, false ) ==
 			                    wait_t::streaming;
 
-			// models: in a map with the reload only as the level shuts down
-			// (#606), at once without a map; a streaming VPK that comes out
+			// models: in a map with the reload only as the level shuts down,
+			// at once without a map; a streaming VPK that comes out
 			// still waits for no map.
 			const bool models =
 			    apply_wait( { materials }, { edited }, model, false, true, false ) == wait_t::models &&
@@ -338,7 +338,7 @@ namespace p2sr::tests {
 			     same_mount( third.m_mounts[ 1 ], first.m_mounts[ 1 ] ) && third.m_generation == 3 &&
 			     changed_paths( first.m_mounts, third.m_mounts ) == std::vector< std::string >{ "materials/x/z.vtf" };
 
-			// beta on, in front: its own VPK, from a copy in the cache (#606);
+			// beta on, in front: its own VPK, from a copy in the cache;
 			// the first build's VPK, mounted no more, leaves the cache.
 			job.m_mounted              = third.m_mounts;
 			job.m_generation           = third.m_generation;
@@ -383,7 +383,7 @@ namespace p2sr::tests {
 		// (an archive without its directory file is one too). each mounts
 		// from a copy in the cache, the same copy while it is unchanged; a
 		// version 2 VPK, which the game can't read, says so and doesn't
-		// mount, though what it holds still counts for Run mode (#1338).
+		// mount, though what it holds still counts for Run mode.
 		bool test_pack_vpks( ) {
 			const TempFolder                folder{ "modpacks_vpks" };
 			const std::vector< vpk_file_t > one{ { "materials/one.vmt", 1, 3, 0 } };
@@ -658,7 +658,7 @@ namespace p2sr::tests {
 			return yes && !no && asked.m_name == "materials/b.vtf";
 		}
 
-		// a stand-in for VMaterialSystem080 and its materials (#519): slot 131
+		// a stand-in for VMaterialSystem080 and its materials: slot 131
 		// ReloadFilesInList asks the list about one material and two loaded
 		// textures; slots 84 to 87 walk three materials, whose slot 87
 		// (ReportVarChanged) counts; slots 79 and 80 are ReloadTextures and
@@ -935,7 +935,7 @@ namespace p2sr::tests {
 			}
 		};
 
-		// BLAKE3 of the files the tests write (#1454), worked out apart from
+		// BLAKE3 of the files the tests write, worked out apart from
 		// the client's BLAKE3: "\"UnlitGeneric\" {}" and "hello".
 		constexpr const char* unlit_vmt_blake3{ "d002b109d2b57efe4d136ba6bc0540169b5c60ca13bd4418adf1130fdca8981c" };
 		constexpr const char* hello_blake3{ "ea8f163db38682925e4491c5e58d4bb3506ef8c14eb78a86e908c5624a67200f" };
@@ -1047,7 +1047,7 @@ namespace p2sr::tests {
 			                        why == "materials/a.vmt couldn't be read";
 
 			// the hash names the content: BLAKE3 of "materials/a.vmt 11\nmaterials/b.vtf 22\n"
-			// (#1454, worked out apart from the client's BLAKE3); the list entry pastes back.
+			// (worked out apart from the client's BLAKE3); the list entry pastes back.
 			const bool hashed = manifest_hash( manifest ) ==
 			                        "2f5318e0bac7e5376e7a1a5eebfaac48cd87c457e55d7b0794b992d1dd706b7d" &&
 			                    manifest_hash( manifest ) != manifest_hash( changed );

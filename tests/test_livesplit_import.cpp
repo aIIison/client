@@ -25,7 +25,7 @@
 #include <thread>
 #include <vector>
 
-// the LiveSplit import (#1244, #1255) over made-up splits files
+// the LiveSplit import over made-up splits files
 // (tests/fixtures/livesplit, and ones written here).
 namespace p2sr::tests {
 	namespace {
@@ -392,7 +392,7 @@ namespace p2sr::tests {
 			if( !flush( store, folder.path( ) ) )
 				return false;
 
-			// the screen's card: PB and attempts; no sum of best, as Portal Gun has no gold (#647).
+			// the screen's card: PB and attempts; no sum of best, as Portal Gun has no gold.
 			fullgame::menu_view_t view{ };
 			fullgame::build_menu_view( store, *fullgame::find_category( "sp_ch1", false ), false,
 			                           fullgame::start_choices[ 0 ], { }, { }, view, false, false );
@@ -442,7 +442,7 @@ namespace p2sr::tests {
 			    config.find( row_setting ) == invalid_setting )
 				return false;
 
-			// the row shows in Settings > General > Import with the SAR setup's (#1246).
+			// the row shows in Settings > General > Import with the SAR setup's.
 			const setting_info_t* row = config.info( config.find( row_setting ) );
 			if( !row || std::strcmp( settings::shown_section( *row ), "Import" ) != 0 ||
 			    settings::shown_page( *row ) != settings::general_page || import.imported( ) ||
@@ -479,7 +479,7 @@ namespace p2sr::tests {
 			                                                "it at 0.00 (New game). Times are imported unchanged." );
 			import.close( );
 
-			// Undo forgets the date, and the next start knows there is none (#1246).
+			// Undo forgets the date, and the next start knows there is none.
 			import.undo( );
 			const bool undone = !import.imported( ) && import.imported_note( )[ 0 ] == '\0' &&
 			                    config.text( config.find( imported_setting ) )[ 0 ] == '\0';
@@ -499,7 +499,7 @@ namespace p2sr::tests {
 			       warned && undone && picked;
 		}
 
-		// ---- every attempt (#1255) ----------------------------------------------
+		// ---- every attempt ----------------------------------------------
 
 		// a unix time as LiveSplit writes it, "MM/dd/yyyy HH:mm:ss" UTC, from
 		// the shared formatter's "yyyy-MM-dd HH:mm" (the tests use whole minutes).

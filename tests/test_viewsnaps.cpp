@@ -152,7 +152,7 @@ namespace p2sr::tests {
 
 			// an axis a snap doesn't turn is locked: Hard's second snap holds
 			// pitch, a snap with one yaw holds yaw; the waffle's level mini-snap
-			// leaves pitch free, as srconfigs' minisnap does (#1396).
+			// leaves pitch free, as srconfigs' minisnap does.
 			const snap_route_t* pancake = find_route( routes, "sp_a1_intro7", "pancake" );
 			ok                          = ok && waffle->m_steps[ 0 ].m_lock == axis_lock_t::both &&
 			     waffle->m_steps[ 2 ].m_lock == axis_lock_t::both &&
@@ -392,7 +392,7 @@ namespace p2sr::tests {
 		}
 
 		// the values kept while armed are the cvars' own texts and come back
-		// verbatim (#1396): 0.76 stays 0.76, never 0.759999990.
+		// verbatim: 0.76 stays 0.76, never 0.759999990.
 		bool test_saved_values( ) {
 			bool ok = true;
 
@@ -512,7 +512,7 @@ namespace p2sr::tests {
 		};
 
 		// every path that disarms puts the player's sensitivity back as the
-		// very text they had (#1396): Reset mouse, a restart, a run's timer
+		// very text they had: Reset mouse, a restart, a run's timer
 		// reset, the CM restart's load, quitting and a crash while armed.
 		bool test_restore_verbatim( ) {
 			bool ok = true;
@@ -640,7 +640,7 @@ namespace p2sr::tests {
 		// at sensitivity 0.0001): out past 98 degrees and back, however the
 		// reads split the hand, gives the counts of where the hand is (a
 		// sensor of 120 raw counts a count, the hand at -90 in the middle of
-		// one) and lands back on -90, pitch where it was (#1396). The game's
+		// one) and lands back on -90, pitch where it was. The game's
 		// float math, read by read.
 		bool test_turn_round_trip( ) {
 			const std::vector< snap_route_t > routes = read_route_folder( base_folder( ), true );
@@ -764,7 +764,7 @@ namespace p2sr::tests {
 			return ok;
 		}
 
-		// the auto count divider (#1296): per axis, the raw counts the
+		// the auto count divider: per axis, the raw counts the
 		// player's own sensitivity needs to turn the step's angle, rounded, at
 		// least 1; an axis the step doesn't turn stays 1:1.
 		bool test_auto_divider( ) {
@@ -1098,7 +1098,7 @@ namespace p2sr::tests {
 			return ok;
 		}
 
-		// routes of one map that share a name (#1368): each is told apart by
+		// routes of one map that share a name: each is told apart by
 		// its variant or place, Use's pick marks only its own choice, and a
 		// map's name shows once.
 		bool test_page_choices( ) {
@@ -1216,7 +1216,7 @@ namespace p2sr::tests {
 			const setting_id_t row = rig.m_config.find( "viewsnap_route_sp_a3_crazy_box" );
 			ok                     = ok && row != invalid_setting && rig.m_config.info( row )->m_choice_count == 3 &&
 			     std::string{ rig.m_config.text( row ) } == "viewsnap_crazy_box=hard" &&
-			     // the row is labelled with the map, each choice with the route's own name (#1368).
+			     // the row is labelled with the map, each choice with the route's own name.
 			     std::string{ rig.m_config.info( row )->m_label } == settings::map_label( "sp_a3_crazy_box" ) &&
 			     std::string{ rig.m_config.info( row )->m_choices[ 2 ].m_label } == "CM" &&
 			     rig.m_config.find( "viewsnap_route_sp_a2_bts3" ) == invalid_setting &&
@@ -1598,7 +1598,7 @@ namespace p2sr::tests {
 		// turning the feature on leaves m_rawinput alone; arming sets it to 1
 		// and Reset mouse puts the player's 0 back. like srconfigs, an armed
 		// snap never notices the mouse: nothing says it landed and the next
-		// snap arms only when the player asks (#1314).
+		// snap arms only when the player asks.
 		struct flow_rig_t {
 			Events                     m_events;
 			Config                     m_config;
@@ -1659,7 +1659,7 @@ namespace p2sr::tests {
 			rig.m_events.dispatch( level_start_event_t{ "sp_a2_bts4", 1 } );
 			rig.m_snaps.set_enabled( true );
 
-			// the hint, like viewsnaps, is on by default (#1396).
+			// the hint, like viewsnaps, is on by default.
 			const setting_id_t hint = rig.m_config.find( hint_setting );
 			ok                      = ok && hint != invalid_setting && rig.m_config.toggle( hint ) &&
 			     feature_info( feature_t::viewsnaps ).m_default == 1;
@@ -1710,7 +1710,7 @@ namespace p2sr::tests {
 		}
 
 		// a challenge mode load arms Crazy Box's first snap at its map load,
-		// before any frame of the map reads the mouse (#1378); the restart and
+		// before any frame of the map reads the mouse; the restart and
 		// the timer reset told at the level start that follows, and the start
 		// itself, leave it armed and set the divider no second time. a level
 		// end's timer reset puts the mouse back, and a fullgame load arms

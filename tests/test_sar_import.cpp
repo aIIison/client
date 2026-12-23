@@ -612,7 +612,7 @@ namespace p2sr::tests {
 			    sar_cvar_value( *find_sar_cvar( "sar_force_fov" ), "20", fov_range, value ) && value == "45" &&
 			    sar_cvar_value( *find_sar_cvar( "sar_demo_blacklist_all" ), "1", { }, value ) && value == "all" &&
 			    sar_cvar_value( *find_sar_cvar( "sar_fast_load_preset" ), "none", { }, value ) && value == "0" &&
-			    // the load delay is a coop session's own, never saved (#1468): the import leaves it.
+			    // the load delay is a coop session's own, never saved: the import leaves it.
 			    find_sar_cvar( "sar_load_delay" )->m_map == value_map_t::skip &&
 			    !sar_cvar_value( *find_sar_cvar( "sar_demo_blacklist_all" ), "0", { }, value );
 
@@ -766,7 +766,7 @@ namespace p2sr::tests {
 			return kept && undone && !after.m_undo && after.m_keep.empty( );
 		}
 
-		// ---- the review (#1254) ------------------------------------------
+		// ---- the review ------------------------------------------
 
 		// the review over a fixture folder, planned and applied through a
 		// bench (none: nothing to plan). There is no window here; the screen

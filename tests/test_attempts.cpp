@@ -240,7 +240,7 @@ namespace p2sr::tests {
 
 			// a reset in the second segment, an unfinished stop in the first,
 			// leaving the level (after a start without a stop, the same
-			// attempt counted from zero again: no reset, #1384), and two finishes.
+			// attempt counted from zero again: no reset), and two finishes.
 			rig.start( 100 );
 			rig.m_timer.split( "a", 200 );
 			rig.restart( );
@@ -293,7 +293,7 @@ namespace p2sr::tests {
 			return counted && practiced && other && off;
 		}
 
-		// single player (#1384): a restart, a death's reload and a chamber
+		// single player: a restart, a death's reload and a chamber
 		// left for another each end the attempt once; the reload's own
 		// restart and the next map's load add nothing.
 		bool test_reset_once_single_player( ) {
@@ -455,7 +455,7 @@ namespace p2sr::tests {
 			       stats.chamber( "sp_a1_intro3", false )->m_counts.m_attempts == 0;
 		}
 
-		// ---- the stats view (#614) --------------------------------------------------
+		// ---- the stats view --------------------------------------------------
 
 		// a time as every screen shows it.
 		std::string shown_time( std::int32_t ticks ) {
@@ -472,7 +472,7 @@ namespace p2sr::tests {
 			return chamber;
 		}
 
-		// the finish rate and the reset shares (#876): whole percent, rounded,
+		// the finish rate and the reset shares: whole percent, rounded,
 		// and a share that rounds to nothing or everything says it isn't.
 		bool test_stats_shares( ) {
 			const auto share = []( std::uint64_t part, std::uint64_t whole ) {
@@ -510,7 +510,7 @@ namespace p2sr::tests {
 		}
 
 		// one attempt: a finish, then a reset in a chamber without splits,
-		// which is one segment and has no reset map (#876).
+		// which is one segment and has no reset map.
 		bool test_stats_one( ) {
 			const std::int32_t      history[]{ 600 };
 			attempts::stats_input_t input{ };
@@ -668,7 +668,7 @@ namespace p2sr::tests {
 			       unplayed.m_reset_row_count == 0 && text_is( closed.m_attempts, "0" ) && !closed.m_has_reset_map;
 		}
 
-		// Best time counts imported finished runs (#1255): an imported PB
+		// Best time counts imported finished runs: an imported PB
 		// or a faster kept finish beats the local PB, a board time doesn't.
 		bool test_stats_imported_best( ) {
 			const std::int32_t      history[]{ 800, 700 };

@@ -237,7 +237,7 @@ namespace p2sr::tests {
 			// a chamber never played, and no chamber.
 			cm::build_detail( store.m_store, nullptr, false, 0, { nullptr, nullptr, nullptr }, detail );
 
-			// a chamber never played: the empty graph says it once (#876).
+			// a chamber never played: the empty graph says it once.
 			const bool fresh = detail.m_bar_count == 0 && text_is( detail.m_median, "" ) &&
 			                   text_is( detail.m_session, "" ) && text_is( detail.m_pb, dash );
 			cm::build_detail( store.m_store, nullptr, false, -1, { nullptr, nullptr, nullptr }, detail );
@@ -319,7 +319,7 @@ namespace p2sr::tests {
 			cm::build_summary( store.m_store, 0, summary );
 			const bool sum = text_is( summary.m_completed, "3 / 9" );
 
-			// Container Ride: the board's 800 is the PB (#360); the local 835,
+			// Container Ride: the board's 800 is the PB; the local 835,
 			// set after it, never was, so the history is the board's 800 and 900.
 			cm::detail_t detail{ };
 			cm::build_detail( store.m_store, nullptr, false, 0, source, detail );
@@ -350,7 +350,7 @@ namespace p2sr::tests {
 			std::string      m_log;
 			feature_values_t m_values{ };
 			bool             m_partner{ };
-			std::size_t      m_run_modes{ };  // Play's switches to Run mode (#1485)
+			std::size_t      m_run_modes{ };  // Play's switches to Run mode
 
 			cm::cm_actions_t actions( ) {
 				cm::cm_actions_t out{ };
@@ -451,7 +451,7 @@ namespace p2sr::tests {
 			const bool coop = screen.row_count( ) == 6 && screen.selected( ) == 60;
 			screen.select_chamber( 1 );
 
-			// Enter plays in Run mode (#1485) and Continue remembers; G toggles the ghost; a row
+			// Enter plays in Run mode and Continue remembers; G toggles the ghost; a row
 			// that can't switch stays off; Practice; no Watch without #102.
 			screen.key( 72 );
 			const bool remembered = std::strcmp( config.text( last ), "sp_a1_intro2" ) == 0 && log.m_run_modes == 1;
@@ -494,7 +494,7 @@ namespace p2sr::tests {
 			// the console's play (and a session's next chamber) selects the
 			// chamber, open or not, in the mode the player is in; a coop
 			// chamber says it needs a partner and never asks to start until
-			// there is one (#168), and single player chambers don't care.
+			// there is one, and single player chambers don't care.
 			const std::size_t run_modes = log.m_run_modes;
 			const std::size_t asked     = log.m_log.size( );
 			const bool        alone     = !screen.play_map( "mp_coop_doors" ) && screen.chapter( ) == 9 &&
@@ -515,7 +515,7 @@ namespace p2sr::tests {
 		}
 
 		// coop maps start only as the host of a session whose partner is
-		// known to be there (#168).
+		// known to be there.
 		bool test_cm_coop_start( ) {
 			const bool maps = cm::coop_map( "mp_coop_doors" ) && cm::coop_map( "mp_coop_lobby_3" ) &&
 			                  !cm::coop_map( "sp_a1_intro1" ) && !cm::coop_map( nullptr );
@@ -527,8 +527,8 @@ namespace p2sr::tests {
 			                     !cm::coop_partner_ready( coop_role_t::host, coop_partner_t::none ) &&
 			                     !cm::coop_partner_ready( coop_role_t::guest, coop_partner_t::p2sr );
 
-			// from the Practice screen, outside a coop session: Solo Co-op
-			// (#770); a session's host or guest doesn't leave it.
+			// from the Practice screen, outside a coop session: Solo Co-op;
+			// a session's host or guest doesn't leave it.
 			const bool solo = cm::practice_solo_coop( "mp_coop_doors", coop_role_t::none ) &&
 			                  !cm::practice_solo_coop( "sp_a1_intro1", coop_role_t::none ) &&
 			                  !cm::practice_solo_coop( nullptr, coop_role_t::none ) &&
@@ -538,7 +538,7 @@ namespace p2sr::tests {
 			return maps && host && refused && solo;
 		}
 
-		// which level starts clear the session's cheat mark (#849, #1643).
+		// which level starts clear the session's cheat mark.
 		bool test_cm_cheat_mark( ) {
 			game_state_t single{ };
 			single.m_challenge_mode   = true;
@@ -568,7 +568,7 @@ namespace p2sr::tests {
 		}
 
 		// every chamber's picture is shipped, decodes, and is named by its
-		// board id; anything else has none (#228).
+		// board id; anything else has none.
 		bool test_chamber_pictures( ) {
 			char picture[ 48 ];
 
@@ -652,7 +652,7 @@ namespace p2sr::tests {
 			return first && quick && settled && plain && started && unique && drifts && stopped && still;
 		}
 
-		// the panel's Compare against dropdown is the timer's setting (#250):
+		// the panel's Compare against dropdown is the timer's setting:
 		// hidden without it, and a pick or a step changes the timer's comparison.
 		bool test_cm_compare( ) {
 			cm_store_t store;
@@ -728,7 +728,7 @@ namespace p2sr::tests {
 			return hidden && shown && listed && picked && stepped && back && reopened;
 		}
 
-		// every action has a key (#876): P practises, 1 and 2 open the tabs, C
+		// every action has a key: P practises, 1 and 2 open the tabs, C
 		// switches between vs PB and vs WR, and Tab walks the focus through
 		// the run settings that can change (auto_restart can't: skipped),
 		// where the arrows, Enter and Escape are the panel's.
@@ -816,7 +816,7 @@ namespace p2sr::tests {
 			       opened && back && closed;
 		}
 
-		// the legality gate's words and the upload decision (#326): only a
+		// the legality gate's words and the upload decision: only a
 		// timed attempt that counts goes to the boards, never in test mode.
 		bool test_cm_finish_gate( ) {
 			constexpr std::uint32_t cheats    = 1u << static_cast< std::uint32_t >( run_mode::reason_t::cheats );
@@ -852,7 +852,7 @@ namespace p2sr::tests {
 			return reasons && fixes_named && legal && test && untimed && cheated && practice && unread;
 		}
 
-		// a coop run's Splits tab (#1101): each player's pill against the
+		// a coop run's Splits tab: each player's pill against the
 		// same player in the PB, golds only when the attempt counts, and
 		// Orange's own button named without its colour.
 		bool test_cm_finish_coop_splits( ) {
@@ -891,7 +891,7 @@ namespace p2sr::tests {
 			                   !view.m_splits[ 1 ].m_orange.m_shown;
 
 			// no PB split for the button: no delta, so a dash, never Orange's
-			// own time (#1127).
+			// own time.
 			const bool single = text_is( button.m_name, "Button" ) && !button.m_blue.m_shown &&
 			                    button.m_orange.m_shown && text_is( button.m_orange.m_text, "\xE2\x80\x94" );
 
@@ -945,13 +945,13 @@ namespace p2sr::tests {
 			                view.m_next == intro3 + 1 && text_is( view.m_next_name, "Smooth Jazz" ) &&
 			                text_is( view.m_next_label, "Next: Smooth Jazz" );
 
-			// each split with its time (#613); the golds lit.
+			// each split with its time; the golds lit.
 			const bool rows = view.m_split_count == 3 && text_is( view.m_splits[ 0 ].m_name, "Entry" ) &&
 			                  text_is( view.m_splits[ 0 ].m_time, "1.86" ) && view.m_splits[ 0 ].m_gold &&
 			                  text_is( view.m_splits[ 1 ].m_time, "5.16" ) && !view.m_splits[ 1 ].m_gold &&
 			                  view.m_splits[ 2 ].m_gold;
 
-			// against a comparison (#1211): each split's time in it and the
+			// against a comparison: each split's time in it and the
 			// delta, a dash where it has no time or lacks the split, and the
 			// footer's gap named after it.
 			const split_t wr[]{ { "Entry", 120 }, { "Button", no_time } };
@@ -970,7 +970,7 @@ namespace p2sr::tests {
 			                        text_is( view.m_gap, dash ) && view.m_splits[ 1 ].m_behind &&
 			                        text_is( view.m_splits[ 1 ].m_delta, "+0.16" ) && !view.m_splits[ 0 ].m_compared;
 
-			// a practice attempt (#1111): no gold count, no sum of best, no
+			// a practice attempt: no gold count, no sum of best, no
 			// split lit.
 			cm::finish_input_t practice_input = input;
 			practice_input.m_check.m_practice = true;
@@ -1024,7 +1024,7 @@ namespace p2sr::tests {
 			    view.m_boards_problem &&
 			    text_is( view.m_boards, "The game's own upload couldn't be blocked, so it may still submit this run" );
 
-			// an attempt that counts in a session still marked as cheated (#1643): the game drops it.
+			// an attempt that counts in a session still marked as cheated: the game drops it.
 			input.m_guarded       = true;
 			input.m_saved         = true;
 			input.m_check         = { false, true, false, 0 };
@@ -1062,7 +1062,7 @@ namespace p2sr::tests {
 			const bool workshop = view.m_index == -1 && text_is( view.m_name, "my_workshop_map" ) &&
 			                      view.m_eyebrow[ 0 ] == '\0';
 
-			// a recorded partner that waited for the player (#974): its row and
+			// a recorded partner that waited for the player: its row and
 			// time; none without a wait.
 			const bool no_wait     = !view.m_partner_waited && view.m_partner_wait[ 0 ] == '\0';
 			input.m_partner_waited = 720;
@@ -1085,7 +1085,7 @@ namespace p2sr::tests {
 			return true;
 		}
 
-		// the Splits tab (#1211) opens at the timer's Compare against, and a
+		// the Splits tab opens at the timer's Compare against, and a
 		// comparison picked on it changes only the tab: the setting, the
 		// timer and the next opening keep theirs.
 		bool test_cm_finish_compare( ) {
@@ -1237,7 +1237,7 @@ namespace p2sr::tests {
 
 			// Enter on the summary and R restart; W watches this attempt's
 			// demo when it was recorded: it leaves the map, and the demo plays
-			// from the menu, where the game doesn't stop it at once (#426).
+			// from the menu, where the game doesn't stop it at once.
 			screen.open( view, true );
 			screen.key( ui_key::enter );
 			screen.open( view, true );
@@ -1275,7 +1275,7 @@ namespace p2sr::tests {
 			frame( );
 			const bool main_menu = log.m_log == "leave;" && events.listener_count( event_t::frame ) == 0;
 
-			// a session started from Practice goes back there (#988) once the
+			// a session started from Practice goes back there once the
 			// demo this screen played has ended, and then to the browser again.
 			screen.set_chamber_list( cm::chamber_list_t::practice );
 			copy_text( state.m_map, "sp_a1_intro3" );
@@ -1292,7 +1292,7 @@ namespace p2sr::tests {
 			copy_text( state.m_map, "sp_a1_intro3" );
 
 			// a coop guest's host picks the next chamber; the guest restarts
-			// as with its Restart key (#993).
+			// as with its Restart key.
 			input.m_map        = "mp_coop_doors";
 			input.m_coop_guest = true;
 			cm::build_finish( input, view );
@@ -1517,7 +1517,7 @@ namespace p2sr::tests {
 			return screen.open( view, true ) && screen.friends_only( ) && screen.board_cursor( ) == 1;
 		}
 
-		// a coop board on the finish screen (#1100): each player's Video and
+		// a coop board on the finish screen: each player's Video and
 		// Practice with this partner pass that player; practice leaves the
 		// map first, and waits while the client learns the player's robot.
 		bool test_cm_finish_coop_players( ) {
@@ -1900,8 +1900,8 @@ namespace p2sr::tests {
 			return all;
 		}
 
-		// the game pauses behind the panel like behind the stock scoreboard
-		// (#350): the pause starts as it opens, ends before any action runs
+		// the game pauses behind the panel like behind the stock scoreboard:
+		// the pause starts as it opens, ends before any action runs
 		// and when the player closes it, and isn't ended twice: not after
 		// the map ended, nor after the game ended it itself (which closes
 		// the panel too). Without a pause, nothing is resumed.
@@ -1999,8 +1999,8 @@ namespace p2sr::tests {
 			return paused && held && restart && actions_resume && ended && hidden && none;
 		}
 
-		// the chamber panel both the CM browser and the pause menu show
-		// (#491): it binds into the screen's model, shows the chamber it is
+		// the chamber panel both the CM browser and the pause menu show:
+		// it binds into the screen's model, shows the chamber it is
 		// given, reads the toggles, and takes G, B and Escape only when they
 		// are its own.
 		bool test_chamber_panel( ) {
@@ -2047,8 +2047,8 @@ namespace p2sr::tests {
 			return refused && empty && shown && keys && history && unknown && unbound;
 		}
 
-		// the Stats tab (#614): read when it opens and when the chamber
-		// changes, its reset map from the store (#618), one tab of four;
+		// the Stats tab: read when it opens and when the chamber
+		// changes, its reset map from the store, one tab of four;
 		// another tab hides it.
 		bool test_cm_stats_tab( ) {
 			cm_store_t store;
@@ -2069,7 +2069,7 @@ namespace p2sr::tests {
 			if( !screen.install( sources ) || !screen.open( ) )
 				return false;
 
-			// the chamber has no splits: one segment, so no reset map (#876).
+			// the chamber has no splits: one segment, so no reset map.
 			screen.select_chamber( 1 );
 			cm::ChamberPanel& panel = screen.panel( );
 

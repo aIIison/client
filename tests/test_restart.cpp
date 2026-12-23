@@ -113,7 +113,7 @@ namespace p2sr::tests {
 			if( !rig.m_restart.request( ) || rig.m_commands.back( ) != "mp_restart_level" )
 				return false;
 
-			// a guest (#993): the host's server takes the same command, and
+			// a guest: the host's server takes the same command, and
 			// the guest waits for the level to end.
 			rig.m_state.m_coop_role = coop_role_t::guest;
 
@@ -190,7 +190,7 @@ namespace p2sr::tests {
 			chamber.m_coop_role = coop_role_t::host;
 			ok = ok && is( plan_reset( chamber, full, fresh ), reset_kind_t::chamber, "mp_restart_level" );
 
-			// a guest asks the host's server (#993).
+			// a guest asks the host's server.
 			chamber.m_coop_role = coop_role_t::guest;
 			ok = ok && is( plan_reset( chamber, full, fresh ), reset_kind_t::host_level, "mp_restart_level" ) &&
 			     is( plan_reset( chamber, nullptr, nullptr ), reset_kind_t::host_level, "mp_restart_level" );
@@ -210,7 +210,7 @@ namespace p2sr::tests {
 			const game_state_t menu{ };
 			ok = ok && is( plan_reset( menu, chapter, fresh ), reset_kind_t::start_map, "sp_a2_laser_intro" );
 
-			// coop: the host restarts both, a guest asks the host (#993), alone it can't.
+			// coop: the host restarts both, a guest asks the host, alone it can't.
 			game_state_t coop{ };
 			copy_text( coop.m_map, "mp_coop_doors" );
 			ok               = ok && is( plan_reset( coop, amc, fresh ), reset_kind_t::unavailable, nullptr );
@@ -224,7 +224,7 @@ namespace p2sr::tests {
 
 			// #832: in practice any map restarts as a level, out of challenge
 			// mode too, with or without a fullgame timer; a coop host for
-			// both, a guest through the host's server (#993); the menu has
+			// both, a guest through the host's server; the menu has
 			// nothing.
 			ok = ok && is( plan_reset( level, full, fresh, true ), reset_kind_t::chamber, "restart_level" ) &&
 			     is( plan_reset( level, nullptr, nullptr, true ), reset_kind_t::chamber, "restart_level" ) &&
@@ -254,11 +254,11 @@ namespace p2sr::tests {
 			std::vector< std::string > m_toasts;
 			std::vector< std::string > m_globals;  // the server global states set, "name=counter"
 			bool                       m_save_there{ true };
-			bool                       m_p2sr_host{ };  // a guest's host runs the client (#993)
+			bool                       m_p2sr_host{ };  // a guest's host runs the client
 			std::uint32_t              m_asked{ };
 			std::uint32_t              m_resets{ };
 
-			// this player's coop progress, as the game has it (#1376).
+			// this player's coop progress, as the game has it.
 			coop_lobby::coop_progress_t m_progress{ coop_lobby::coop_progress_t::kept };
 
 			void frames( std::int32_t count ) {
@@ -370,8 +370,8 @@ namespace p2sr::tests {
 			const bool missing = !rig.m_restart.request( ) && rig.m_loaded.size( ) == 1;
 
 			// a coop host: progress resets for both, the server's dialogue
-			// flags clear (#1343), then the course starts, but only once the
-			// reset arrived (#1376): the level change would drop it.
+			// flags clear, then the course starts, but only once the
+			// reset arrived: the level change would drop it.
 			copy_text( rig.m_state.m_map, "mp_coop_doors" );
 			rig.m_state.m_coop_role = coop_role_t::host;
 			rig.m_fullgame.set_category( "coop_c1", false );
@@ -409,7 +409,7 @@ namespace p2sr::tests {
 			rig.m_globals.resize( cleared.size( ) );
 			const bool host = sent && waits && starts && ended;
 
-			// a guest (#993) never resets on its own. with a stock host it
+			// a guest never resets on its own. with a stock host it
 			// is told only the host can; a P2SR host is asked, and the guest
 			// is told when it answers busy or not at all.
 			rig.m_state.m_coop_role  = coop_role_t::guest;
@@ -446,8 +446,8 @@ namespace p2sr::tests {
 			return chapter && vault && missing && host && guest;
 		}
 
-		// the game restart's resume file (#1019): it says the same after a
-		// round trip, players' spots included (#1226), is used once, and a
+		// the game restart's resume file: it says the same after a
+		// round trip, players' spots included, is used once, and a
 		// stale one is ignored.
 		bool test_resume_file( ) {
 			const TempFolder       temp{ "game_restart" };
@@ -534,7 +534,7 @@ namespace p2sr::tests {
 			return menu && screen && unknown && map && run_start && spot && online && split && split_no_map;
 		}
 
-		// instant savestates for one game (#1218): no setting, and an old
+		// instant savestates for one game: no setting, and an old
 		// config file's line goes at the next save while a mod's stays. the
 		// next start asks only after a game with them, a restart never, and
 		// without an answer it starts without them.

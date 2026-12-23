@@ -17,7 +17,7 @@
 #include <tuple>
 #include <vector>
 
-// the partner's body (#1550, docs/recorded_partner.md, "The partner's body"): the
+// the partner's body (docs/recorded_partner.md, "The partner's body"): the
 // rules on tracks made here in a game made here, then the world record demos
 // in the world they were recorded in.
 namespace p2sr::tests {
@@ -574,7 +574,7 @@ namespace p2sr::tests {
 			       step( run, 19, game ) == body_reason_t::funnel && step( run, 20, game ) == body_reason_t::none;
 		}
 
-		// Funnel Catch's blue (#1555): up a funnel to the ceiling it ends at, still there
+		// Funnel Catch's blue: up a funnel to the ceiling it ends at, still there
 		// until its crouch takes it through its own portal, whose other end it
 		// placed three ticks before.
 		bool test_rest_funnel( ) {

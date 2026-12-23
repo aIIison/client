@@ -89,7 +89,7 @@ namespace p2sr::tests {
 			       !timer::is_gold( no_time, 280 );
 		}
 
-		// the sum of best needs a gold for every split of the route (#647):
+		// the sum of best needs a gold for every split of the route:
 		// none, one or two of three leave it unknown, and the best segments
 		// comparison's final with it.
 		bool test_route_sum( ) {
@@ -115,7 +115,7 @@ namespace p2sr::tests {
 			return partial && unknown && known && timer::sum_of_best( route, 3, golds, 4 ) == 880;
 		}
 
-		// the sum of best with an attempt's new golds (#613), with and
+		// the sum of best with an attempt's new golds, with and
 		// without history.
 		bool test_golds_sum( ) {
 			const split_t pb[]{ { "a", 300 }, { "b", 650 }, { "c", no_time } };
@@ -253,7 +253,7 @@ namespace p2sr::tests {
 			       timer::find_split( golds, gold_count, "b" )->m_ticks == 300;
 		}
 
-		// the chamber's sum of best and each split's time save live (#613):
+		// the chamber's sum of best and each split's time save live:
 		// a first attempt with no history, one that doesn't count (its golds
 		// never are), and one that sets a gold, which is stored.
 		bool test_timer_sum_of_best( ) {
@@ -293,7 +293,7 @@ namespace p2sr::tests {
 
 			// a counts again at 2.50 (a gold against its 3.00), b 4.00 against
 			// its gold 3.50, and the sum of best is 8.50, with the 2.50 from b
-			// to the finish (#722). the PB's b is its gold.
+			// to the finish. the PB's b is its gold.
 			rig.start( 5000 );
 			rig.m_timer.split( "a", 5250 );
 			rig.m_timer.split( "b", 5650 );
@@ -321,7 +321,7 @@ namespace p2sr::tests {
 
 		// unfinished stops, leaving the level and practice mode all end
 		// attempts the right way; a start without a stop is the same attempt
-		// counted from zero again (#1384).
+		// counted from zero again.
 		bool test_timer_endings( ) {
 			TempFolder folder{ "timer" };
 			rig_t      rig;
@@ -362,13 +362,13 @@ namespace p2sr::tests {
 			    !rig.flush( folder.path( ) ) )
 				return false;
 
-			// the practice attempt was never stored (#326).
+			// the practice attempt was never stored.
 			chamber_stats_t stats{ };
 			return rig.m_store.chamber( "sp_a1_intro3", timer::cm_category, stats ) && stats.m_attempts == 3 &&
 			       stats.m_finished == 1 && stats.m_pb_ticks == 400;
 		}
 
-		// the player's board run as the golds' baseline (#658): it fills the
+		// the player's board run as the golds' baseline: it fills the
 		// missing ones, beats slower ones, and leaves faster ones; a split
 		// without a time gives none, nor does the one after it.
 		bool test_fold_golds( ) {
@@ -390,7 +390,7 @@ namespace p2sr::tests {
 			count              = timer::fold_golds( faster, 3, golds, count, 4 );
 			const bool renewed = count == 4 && golds[ 0 ].m_ticks == 190 && golds[ 1 ].m_ticks == 290;
 
-			// against a route (#918): a run without "a" has a "b" segment
+			// against a route: a run without "a" has a "b" segment
 			// from the start, over a and b both, which is no gold; nor is the
 			// way from its last split to the finish while the route goes on.
 			const split_t route[]{ { "a", no_time }, { "b", no_time }, { "c", no_time } };
@@ -414,7 +414,7 @@ namespace p2sr::tests {
 			return none && full && partial && renewed && spans && routed && to_end;
 		}
 
-		// Lasers with best segments for every split (#918): the PB is the
+		// Lasers with best segments for every split: the PB is the
 		// player's board run, read with an older category that has no Ground
 		// and names its flags otherwise. the sum of best still counts every
 		// checkpoint of the chamber's set at its gold, and the board run's
@@ -517,7 +517,7 @@ namespace p2sr::tests {
 			return listed && summed && kept && best;
 		}
 
-		// a practice attempt (#656) changes no gold, PB or history, however
+		// a practice attempt changes no gold, PB or history, however
 		// fast; the same attempt in run mode does.
 		bool test_timer_practice_golds( ) {
 			TempFolder folder{ "timer" };
@@ -560,7 +560,7 @@ namespace p2sr::tests {
 			return first && practiced && counted;
 		}
 
-		// practice shows no golds (#1111): a faster segment is no new gold,
+		// practice shows no golds: a faster segment is no new gold,
 		// a split has no gold or time save and there is no sum of best; run
 		// mode shows them. the mode an attempt starts in decides, for the
 		// whole attempt and until the next one starts.
@@ -653,7 +653,7 @@ namespace p2sr::tests {
 			       to_practice && to_run && next;
 		}
 
-		// the legality gate (#326): an attempt counts only when the setup was
+		// the legality gate: an attempt counts only when the setup was
 		// legal from its start to its end. one that wasn't, even for a single
 		// frame, is never stored: no PB, no gold, no finished attempt.
 		bool test_timer_legality( ) {
@@ -712,7 +712,7 @@ namespace p2sr::tests {
 			       stats.m_finished == 1 && stats.m_pb_ticks == 400 && gold_count == 0;
 		}
 
-		// p2sr_status's run history line (#354): what the store holds for the
+		// p2sr_status's run history line: what the store holds for the
 		// session and the chamber. a store that isn't open is said plainly,
 		// and the timer never claims it saved an attempt into one.
 		bool test_timer_history( ) {
@@ -795,7 +795,7 @@ namespace p2sr::tests {
 			       timer.state( ) == timer::timer_state_t::idle;
 		}
 
-		// what a mod sees of the client's timers (#169), as text.
+		// what a mod sees of the client's timers, as text.
 		struct timer_events_t {
 			std::string m_seen;
 
@@ -868,7 +868,7 @@ namespace p2sr::tests {
 			return true;
 		}
 
-		// a better board time (#182) is the PB (#360): with the boards knowing
+		// a better board time is the PB: with the boards knowing
 		// no run of it, its splits are unknown, never the slower local PB's.
 		bool test_timer_board_pb( ) {
 			TempFolder folder{ "timer" };
@@ -910,7 +910,7 @@ namespace p2sr::tests {
 			return board && only && local;
 		}
 
-		// the player's own board run (#360): it is the PB when it beats the
+		// the player's own board run: it is the PB when it beats the
 		// local one, with its splits, and the switch comes when the boards
 		// answer (their revision moves), mid-attempt too; a slower one leaves
 		// the local PB; without the boards the local PB is used.
@@ -1002,7 +1002,7 @@ namespace p2sr::tests {
 		}
 
 		// a finished attempt's splits stay through a restart of the same
-		// chamber and go when another map loads (#250).
+		// chamber and go when another map loads.
 		bool test_timer_map_change( ) {
 			TempFolder folder{ "timer" };
 			rig_t      rig;
@@ -1191,7 +1191,7 @@ namespace p2sr::tests {
 			sources.m_board_run = board_run;
 			sources.m_context   = &board;
 
-			// the view's own board downloads (#1211): the same WR, and a board
+			// the view's own board downloads: the same WR, and a board
 			// run the timer never gets.
 			sources.m_view_board_run = []( void* context, const char*, timer::comparison_t comparison,
 			                               timer::board_run_t& run ) {
@@ -1268,7 +1268,7 @@ namespace p2sr::tests {
 			                 timer.compare_split_count( ) == 2 && timer.compare_splits( )[ 0 ].m_ticks == 280 &&
 			                 timer.compare_splits( )[ 1 ].m_ticks == 610;
 
-			// any comparison, built without picking it (#1211): the finish
+			// any comparison, built without picking it: the finish
 			// screen's Splits tab shows the one picked there.
 			split_t      other[ max_store_splits ]{ };
 			std::int32_t other_ticks{ };
@@ -1451,11 +1451,11 @@ namespace p2sr::tests {
 			return none && loaded && behind && still && ahead && held && again && restarted && listed;
 		}
 
-		// a watched challenge mode demo (#530): the run follows the demo's own
+		// a watched challenge mode demo: the run follows the demo's own
 		// ticks forward, through a seek back (which stops playback and loads
 		// the map again), at 2x and paused, against the chamber's PB, and
 		// none of it is stored or sent as a timer event.
-		// an instant savestate keeps the attempt (#619): loading it brings
+		// an instant savestate keeps the attempt: loading it brings
 		// back its state and splits, the timer runs on from the game's
 		// restored tick, and the attempt is practice from then on, so it is
 		// never stored. a snapshot of another map changes nothing.
@@ -1595,7 +1595,7 @@ namespace p2sr::tests {
 			rig.frame( tick );
 			const bool paused = rig.m_timer.ticks( ) == 595 && rig.m_timer.split_count( ) == 2;
 
-			// the demo's last frames (#918): it stops on its last tick without
+			// the demo's last frames: it stops on its last tick without
 			// showing it, and a frame can show every second tick, so the run
 			// is finished from two ticks before its end.
 			rig.frame( 5842 );
@@ -1650,13 +1650,13 @@ namespace p2sr::tests {
 			       ended && stored && quiet && live;
 		}
 
-		// the coop spawn fix's hold (#624, fix 4): the host's server pauses,
+		// the coop spawn fix's hold (fix 4): the host's server pauses,
 		// its tick stands still and the game's timer counts nothing. the
 		// timer counts the server's ticks from the CM timer's start and keeps
 		// no time across the pause, so the game's count going back to zero
 		// during it (the CM timer lower after the pause than before) times
 		// the attempt from the new count with nothing from before, without
-		// a stop (#1384), and without one the attempt carries on as if
+		// a stop, and without one the attempt carries on as if
 		// there was no pause.
 		bool test_timer_coop_pause( ) {
 			constexpr float interval = 1.0f / 60.0f;
@@ -1721,7 +1721,7 @@ namespace p2sr::tests {
 		}
 
 		// Doors as a coop chamber's trigger set has it, with a button only
-		// Orange presses (#1101).
+		// Orange presses.
 		constexpr const char* doors_rules[]{ "Ground Blue",   "Ground Orange", "Portal",
 		                                     "Button Orange", "Flags Blue",    "Flags Orange" };
 
@@ -1732,7 +1732,7 @@ namespace p2sr::tests {
 		}
 
 		// each player's splits compare against the same player's in the PB,
-		// the WR, a board run and the best segments (#1101).
+		// the WR, a board run and the best segments.
 		bool test_player_comparison( ) {
 			const split_t pb_hits[]{ { "Ground Blue", 141 },   { "Ground Orange", 149 }, { "Portal", 241 },
 			                         { "Button Orange", 290 }, { "Flags Orange", 371 },  { "Flags Blue", 374 } };
@@ -1804,7 +1804,7 @@ namespace p2sr::tests {
 
 		// a row's players: both reached against one reached, a split only
 		// one player has, and a solo chamber's split named after a colour,
-		// which has none (#1101).
+		// which has none.
 		bool test_row_players( ) {
 			const split_t compare[]{ { "Ground Blue", 141 }, { "Ground Orange", 149 }, { "Button Orange", 290 } };
 			const timer::live_split_t one[]{ { { "Ground Blue", 138 }, 138, no_time, 141, true } };
@@ -1844,7 +1844,7 @@ namespace p2sr::tests {
 
 		// a player's own segment starts at the last checkpoint both passed,
 		// whoever got to the pair first; a solo chamber's colour-named split
-		// keeps the segment from the split before (#1101).
+		// keeps the segment from the split before.
 		bool test_player_segments( ) {
 			constexpr split_t blue_first[]{ { "Ground Blue", 141 },
 			                                { "Ground Orange", 149 },
@@ -1887,7 +1887,7 @@ namespace p2sr::tests {
 			return starts && per_player && lone;
 		}
 
-		// a coop pair of splits is one checkpoint at the later hit (#723): for
+		// a coop pair of splits is one checkpoint at the later hit: for
 		// a run played here in both orders, compared against its PB, and for a
 		// guest that gets the host's splits by name.
 		bool test_timer_checkpoints( ) {
@@ -1938,7 +1938,7 @@ namespace p2sr::tests {
 			                   rig.m_timer.checkpoints( )[ 0 ].m_new_gold && rig.m_timer.chamber_sum_of_best( ) == 364;
 
 			// each player against the same player in the PB, with their own
-			// golds (#1101): each beats theirs at the ground, Orange arriving first.
+			// golds: each beats theirs at the ground, Orange arriving first.
 			timer::row_players_t ground{ };
 			rig.m_timer.players( "Ground", ground );
 
@@ -1952,7 +1952,7 @@ namespace p2sr::tests {
 			return merged && best && followed && guest && players;
 		}
 
-		// a watched coop demo compares the way a live attempt does (#1128):
+		// a watched coop demo compares the way a live attempt does:
 		// the demo's splits, each player's under their own name, give the rows
 		// their deltas against the PB and each player a pill against the same
 		// player in it; a seek back takes them back, one ahead again.

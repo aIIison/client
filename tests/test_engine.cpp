@@ -148,7 +148,7 @@ namespace p2sr::tests {
 			static_assert( sdk::IVEngineServer::client_command_slot == 39 );
 			static_assert( sdk::IVEngineServer::get_client_convar_value_slot == 55 );
 
-			// the coop connection's (#612, docs/re/coop.md "Connection quality").
+			// the coop connection's (docs/re/coop.md "Connection quality").
 			static_assert( sdk::IVEngineClient::get_net_channel_info_slot == 74 );
 			static_assert( sdk::IVEngineServer::get_player_net_info_slot == 21 );
 			static_assert( sdk::INetChannelInfo::get_avg_latency_slot == 10 );
@@ -216,7 +216,7 @@ namespace p2sr::tests {
 			    !signature_holds( engine.base_entity_set_abs_velocity, 0, 0 ) )
 				return false;
 
-			// the ghost's renderable vtable copy (#806): DrawModel and
+			// the ghost's renderable vtable copy: DrawModel and
 			// GetClientModelRenderable inside it, and the copy (type data in
 			// front) within what the model keeps.
 			if( engine.temp_model_renderable &&
@@ -343,7 +343,7 @@ namespace p2sr::tests {
 			return !cm_end_flags_from_skin( 4, flags ) && !cm_end_flags_from_skin( -1, flags );
 		}
 
-		// a guest's buttons from its button commands (#428): two keys hold a
+		// a guest's buttons from its button commands: two keys hold a
 		// button until both let go, a press and release within one frame is
 		// still seen once, a release typed at the console lets go of every
 		// key, and each splitscreen slot keeps its own.
@@ -536,8 +536,8 @@ namespace p2sr::tests {
 
 		// a stock guest's setting is read host_setting_reads times, each a
 		// line the engine prints, then no more until it comes back; a late
-		// setting inside that counts, and a P2SR guest is read on (#1035),
-		// whatever it said before (#1379).
+		// setting inside that counts, and a P2SR guest is read on,
+		// whatever it said before.
 		bool test_coop_partner_reads( ) {
 			CoopPartnerTracker coop;
 			coop.frame( coop_role_t::host, false, true, 0.0f );
@@ -557,7 +557,7 @@ namespace p2sr::tests {
 				return false;
 
 			// a P2SR guest's reads never spend the cap: one that doesn't parse
-			// for a moment makes it stock, and the next read P2SR again (#1379).
+			// for a moment makes it stock, and the next read P2SR again.
 			coop.host_setting( "" );
 
 			if( coop.partner( ) != coop_partner_t::stock || !coop.host_reads_setting( ) )
@@ -621,7 +621,7 @@ namespace p2sr::tests {
 			       std::strcmp( coop_partner_name( coop_partner_t::stock ), "stock" ) == 0;
 		}
 
-		// a net channel with INetChannelInfo's first 13 slots (#612): each
+		// a net channel with INetChannelInfo's first 13 slots: each
 		// average answers with its flow in the tenths, so the test sees which
 		// flow was read.
 		struct fake_channel_t {
@@ -707,7 +707,7 @@ namespace p2sr::tests {
 			       std::strcmp( coop_link_name( coop_link_t::online ), "online" ) == 0;
 		}
 
-		// the four coop loading videos are kept from starting (#823); any other
+		// the four coop loading videos are kept from starting; any other
 		// video, and a missing argument, plays as before.
 		bool test_coop_loading_videos( ) {
 			for( const char* video : coop_loading_videos ) {
@@ -744,8 +744,7 @@ namespace p2sr::tests {
 				return false;
 
 			// the next level starts over: no fadeout yet, no resume. a video
-			// before the resume (online coop's waiting or joining video,
-			// #827) isn't the transition and doesn't use it up.
+			// before the resume (online coop's waiting or joining video) isn't the transition and doesn't use it up.
 			level.level_end( );
 
 			if( level.fullscreen( 0, true ) || level.transition( true ) )
@@ -889,7 +888,7 @@ namespace p2sr::tests {
 			timer.sample( true, 2.0f * interval, 11, interval );
 
 			// a drop within the level counts the same attempt from zero
-			// again: a start without a stop (#1384).
+			// again: a start without a stop.
 			const cm_timer_change_t reset = timer.sample( true, interval, 12, interval );
 			if( reset.m_stopped || !reset.m_started || reset.m_start_tick != 11 || !timer.running( ) ||
 			    timer.ticks( ) != 1 )
@@ -1053,7 +1052,7 @@ namespace p2sr::tests {
 			return passed;
 		}
 
-		// GetSteamID's CSteamID as the boards know it (#495): an individual
+		// GetSteamID's CSteamID as the boards know it: an individual
 		// account in the public universe gives the same id as the local
 		// player's info; anything else is 0.
 		bool test_steam_id_conversion( ) {
@@ -1168,7 +1167,7 @@ namespace p2sr::tests {
 		}
 
 		// the Steam ID from player_info_t's account id, and the playdemo line
-		// for a demo path (#91).
+		// for a demo path.
 		bool test_player_info_and_demos( ) {
 			std::uint8_t        info[ player_info_size ]{ };
 			const std::uint32_t account = 12345678;
@@ -1208,7 +1207,7 @@ namespace p2sr::tests {
 			    play_demo_command( "long_name.dem", tiny, sizeof( tiny ) ) )
 				return false;
 
-			// the second splitscreen player's name (#855): quotes, semicolons
+			// the second splitscreen player's name: quotes, semicolons
 			// and control characters go; 31 bytes at most, never half a UTF-8
 			// character.
 			if( !second_player_name_command( "Runner \"X\"; quit\n", command, sizeof( command ) ) ||
@@ -1239,7 +1238,7 @@ namespace p2sr::tests {
 		}
 
 		// the video mode from a material system config: the size at 0 and 4,
-		// windowed (bit 0) and no border (bit 17) in the flags at 0x34 (#154).
+		// windowed (bit 0) and no border (bit 17) in the flags at 0x34.
 		bool test_video_mode_from_config( ) {
 			alignas( 4 ) std::uint8_t config[ 0x64 ]{ };
 			const auto&               view = *reinterpret_cast< const sdk::MaterialSystem_Config_t* >( config );
@@ -1483,7 +1482,7 @@ namespace p2sr::tests {
 			for( std::size_t index = 0; index < cut; ++index )
 				deep = deep && points[ index ].m_w >= 4.0f - 0.001f;
 
-			// the depth a shape is tested at (#408): a little nearer than the
+			// the depth a shape is tested at: a little nearer than the
 			// point, in the buffer's 0 to 1, never nearer than the near plane.
 			const float true_depth = depth.m_a + depth.m_b / 100.0f;
 			const float tested     = scene_depth( depth, 100.0f, 4.0f );
@@ -1537,7 +1536,7 @@ namespace p2sr::tests {
 			if( overlay::add_line( full, 0, 0, 10, 0, 1, 1 ) || full.m_count != 60 )
 				return false;
 
-			// a world edge (#408): each end has its depth, u counts the pixels
+			// a world edge: each end has its depth, u counts the pixels
 			// along it (its caps too), v marks it.
 			const overlay::line_depth_t ends{ 0.25f, 0.75f };
 			if( !overlay::add_line( sink, 10, 10, 110, 10, 2.0f, 0xFF102030u, &ends ) ||
@@ -1692,7 +1691,7 @@ namespace p2sr::tests {
 
 			// faces toward the camera lighter and more opaque than the far ones.
 			const std::uint32_t front = drawn[ 0 ].m_colour, back = drawn[ 6 * 3 ].m_colour;
-			bool                in_depth = true;  // every corner has a depth in the buffer's range (#408)
+			bool                in_depth = true;  // every corner has a depth in the buffer's range
 
 			for( std::size_t index = 0; index < triangles * 3; ++index )
 				in_depth = in_depth && drawn[ index ].m_z >= 0.0f && drawn[ index ].m_z < 1.0f;
@@ -1747,7 +1746,7 @@ namespace p2sr::tests {
 			draw->frame( *frame, view, 1280, 720, 2.7 );
 
 			// a panel over the screen's right dims the labels under it, fading
-			// in; moved to the left, away from the label, it fades out (#874).
+			// in; moved to the left, away from the label, it fades out.
 			draw->add_label( draw_layer_t::triggers, { 200, 20, 46 }, "Portal Entry", 0xFF7FD1B9u );
 			draw->frame( *frame, view, 1280, 720, 3.0 );
 			draw->frame( *frame, view, 1280, 720, 3.2 );
@@ -1776,7 +1775,7 @@ namespace p2sr::tests {
 			       text_key( "a" ) != text_key( "b" ) && text_key( "" ) != 0;
 		}
 
-		// the world drawing's frames (#408): a published frame shows at every
+		// the world drawing's frames: a published frame shows at every
 		// present until a newer one, which lets the older go; one drawn
 		// against the scene's depth shows at the next present only, and one
 		// that couldn't be is drawn over everything there; with every frame
@@ -1840,7 +1839,7 @@ namespace p2sr::tests {
 			       lines->index_of( nullptr ) >= ScreenLines::frame_count;
 		}
 
-		// split screen (#1081): each view's frame is projected into its own
+		// split screen: each view's frame is projected into its own
 		// rect with its own matrix, its labels tagged with that view and
 		// keyed apart from the other's; the second view's frame joins the
 		// first's at the next present, both views' labels together, kept on
@@ -1910,7 +1909,7 @@ namespace p2sr::tests {
 			return boxes[ 0 ].m_placed && boxes[ 1 ].m_placed && boxes[ 1 ].m_shift == 0;
 		}
 
-		// split screen (#1399): a screen rect kept to a slot shows in that
+		// split screen: a screen rect kept to a slot shows in that
 		// slot's view only and one for every slot in each; a kept rect takes
 		// the place of its own slot's, never the other's. A view's slot is
 		// the engine's active slot while it draws it, and a slot's player its
@@ -1968,7 +1967,7 @@ namespace p2sr::tests {
 			       slot_player( false, 1, 2 ) == 2 && slot_player( false, 0, 1 ) == 1 ) )
 				return false;
 
-			// a view's centre from the screen's (#1412), where its crosshair
+			// a view's centre from the screen's, where its crosshair
 			// is drawn: the top and bottom halves of 1280 x 720, a left half
 			// of an odd width, the whole screen; the 1 by 1 view past the
 			// corner (the other robot's while one is held full screen) isn't
@@ -1986,7 +1985,7 @@ namespace p2sr::tests {
 			       !view_centre( { 0, 0, 1280, 720 }, 640, 360, x, y );
 		}
 
-		// a screen rect's sides between whole pixels (#1415): the pixels
+		// a screen rect's sides between whole pixels: the pixels
 		// covered in part get as much as they're covered; whole sides give
 		// the one span, as before.
 		bool test_cover_spans( ) {
@@ -2005,7 +2004,7 @@ namespace p2sr::tests {
 			return ok && cover_spans( 3.0f, 3.0f, spans ) == 0;
 		}
 
-		// the soft shapes (#371): a capsule's outline hugs its two circles and
+		// the soft shapes: a capsule's outline hugs its two circles and
 		// turns once around them; its triangles and a ribbon's reach the
 		// screen with a line's; a capsule the camera is in, or a ribbon
 		// behind it, draws nothing; clearing fades it out, then publishes one
@@ -2154,7 +2153,7 @@ namespace p2sr::tests {
 			return replaced && kept && asked_each && asked.m_count == 3;
 		}
 
-		// the buttons let go of after a demo (#334, #529): the player's
+		// the buttons let go of after a demo: the player's
 		// movement and action keys, each once and named without its '-', and
 		// none of the '+'/'-' pairs that act on the game's UI as they go up
 		// (the CM leaderboard, the scoreboard, the gesture menus, the GameUI
@@ -2526,7 +2525,7 @@ namespace p2sr::tests {
 		}
 
 		// a chamber asked for while a map runs starts on the second frame in
-		// a row at the menu, once, and is dropped when the menu never comes (#343).
+		// a row at the menu, once, and is dropped when the menu never comes.
 		bool test_challenge_start( ) {
 			ChallengeStart start;
 			const bool     idle    = start.frame( true ) == challenge_step_t::wait && !start.pending( );
@@ -2609,7 +2608,7 @@ namespace p2sr::tests {
 		}
 
 		// #1495: a server entity's field by name, from a fake entity with a
-		// data map: an int, a bool, a rounded float and entity handles (#1499) from the class or its
+		// data map: an int, a bool, a rounded float and entity handles from the class or its
 		// base; false for an unknown field, another type and a null entity.
 		bool test_entity_field( ) {
 			using sdk::fieldtype_t;
@@ -2629,7 +2628,7 @@ namespace p2sr::tests {
 			put( entity, 0x30, std::int32_t{ 647 } );
 			put( entity, 0x40, std::int32_t{ -7 } );
 			put( entity, 0x44, 2.6f );
-			put( entity, 0x48, std::uint32_t{ 0x0003012a } );  // serial 3, entity 298 (#1499)
+			put( entity, 0x48, std::uint32_t{ 0x0003012a } );  // serial 3, entity 298
 			put( entity, 0x4c, std::uint32_t{ 0xffffffff } );  // none
 
 			entity_field_cache_t cache;
@@ -2648,7 +2647,7 @@ namespace p2sr::tests {
 			const bool   handles = read( entity, "m_hGroundEntity", ground ) && ground == 298 &&
 			                     read( entity, "m_hSourcePortal", source ) && source == -1;
 			std::int64_t think   = 0;
-			const bool   tick    = read( entity, "m_nNextThinkTick", think ) && think == 647;  // a tick (#1529)
+			const bool   tick    = read( entity, "m_nNextThinkTick", think ) && think == 647;  // a tick
 			const bool   kept    = read( entity, "m_nSequence", again ) && again == -7;        // from the cache
 			const bool   refused = !read( entity, "m_nope", other ) && !read( entity, "m_nope", other ) &&
 			                     !read( entity, "m_vecOrigin", other ) && !read( nullptr, "m_nSequence", other );
@@ -2792,7 +2791,7 @@ namespace p2sr::tests {
 			return ok && entities.m_entities.size( ) == 1;
 		}
 
-		// dialogue_mute (#1060): the mixer signatures match the functions
+		// dialogue_mute: the mixer signatures match the functions
 		// they name in each OS's build (docs/re/dialogue_mute.md), and their
 		// detours move whole, position-free instructions.
 		bool test_mixgroup_mute_signatures( ) {

@@ -201,7 +201,7 @@ namespace p2sr::tests {
 		};
 
 		// a local attempt's samples are the player's origin, the feet, whether
-		// standing or ducked: recorded as they are, with no eye offset (#430).
+		// standing or ducked: recorded as they are, with no eye offset.
 		bool test_local_feet( ) {
 			const TempFolder folder{ "ghost_feet" };
 			rig_t            rig;
@@ -254,7 +254,7 @@ namespace p2sr::tests {
 
 				// slower and reset attempts race the ghost but don't replace it.
 				// the ghost draws into its own layer (its trail's ribbons, a body,
-				// a head, a view beam and its "PB" label, #875) while racing,
+				// a head, a view beam and its "PB" label) while racing,
 				// beside a trigger box that stays, and is gone between attempts.
 				rig.m_draw->add_box( draw_layer_t::triggers, { }, { 8, 8, 8 }, 0.0f, 0xFFFFFFFFu );
 				rig.attempt( 3000, 700, true, 200.0f );
@@ -399,7 +399,7 @@ namespace p2sr::tests {
 			       std::strstr( status, "#91" ) == nullptr;
 		}
 
-		// a board run's demo as a ghost (#360): ticks from its first position,
+		// a board run's demo as a ghost: ticks from its first position,
 		// standing where the demo's view origin is (the player's origin, the
 		// feet, at any height: #430), facing the way it moves; a repeated tick
 		// and a standstill add nothing new.
@@ -422,7 +422,7 @@ namespace p2sr::tests {
 			return made && facing && empty;
 		}
 
-		// the ghost races what the splits compare against (#371): the PB (the
+		// the ghost races what the splits compare against: the PB (the
 		// board run's demo while that run is the PB), the WR, the chosen board
 		// run; best segments are no single run, so they race the PB.
 		bool test_race_choice( ) {
@@ -490,7 +490,7 @@ namespace p2sr::tests {
 			return faded && drawn && draw->count( ) == 3 && most == 0x73u;
 		}
 
-		// the player model (#665, #806): the robot's own, how it stands, and
+		// the player model: the robot's own, how it stands, and
 		// its colour: the accent at about half its brightness (the game
 		// brightens the model), half-opaque, scaled by opacity.
 		bool test_ghost_model( ) {
@@ -518,7 +518,7 @@ namespace p2sr::tests {
 			       sneaks.m_animation == player_animation_t::crouch_walk;
 		}
 
-		// each race its own tint and label (#875): the accent and "PB" for a
+		// each race its own tint and label: the accent and "PB" for a
 		// PB, gold and "WR" for the WR, mint and "Board run" for a board
 		// run; the model's tint the colour at half its brightness, the
 		// label a pill over the head with a dot of the colour, shown once
@@ -559,7 +559,7 @@ namespace p2sr::tests {
 
 		// the drawn tick moves on by the frame's time between the game's
 		// ticks, stays within the tick before the attempt's, and starts again
-		// at the attempt's tick when it jumps (#806).
+		// at the attempt's tick when it jumps.
 		bool test_ghost_clock( ) {
 			constexpr float tick     = 1.0f / 60.0f;
 			const double    first    = ghost_clock( -1.0e9, 100, tick, tick );        // starts at the tick
@@ -652,8 +652,8 @@ namespace p2sr::tests {
 			const bool kept = rig.m_ghost.race( ) == race_t::world_record && rig.m_ghost.ghost_samples( ) == 30 &&
 			                  fs::exists( fs::u8path( ghost_path( folder.path( ), "sp_a2_ricochet", "cm" ) ) );
 
-			// restarts (the map loads again) and a practice finish keep it too
-			// (#659), and so does a reset.
+			// restarts (the map loads again) and a practice finish keep it too,
+			// and so does a reset.
 			rig.load( "sp_a2_ricochet" );
 			rig.attempt( 1200, 60, false );
 			rig.m_events.dispatch( mode_changed_event_t{ run_mode_t::practice, run_mode_t::run } );
@@ -698,7 +698,7 @@ namespace p2sr::tests {
 			return waiting && wr && kept && restarted && back && held && pb && missing;
 		}
 
-		// a single player board run's ghost runs on the run's own clock (#928):
+		// a single player board run's ghost runs on the run's own clock:
 		// its demo's first position is where the run's timer started, 4 ticks
 		// before the demo's first tick on Propulsion Intro's #1 run
 		// (demos::run_start_tick), so the ghost is at the demo's tick t at the
@@ -739,7 +739,7 @@ namespace p2sr::tests {
 			return timed && untimed;
 		}
 
-		// the ghost is where its runner was at the timer's time (#716): for a
+		// the ghost is where its runner was at the timer's time: for a
 		// demo that started late, through a savestate that takes the timer
 		// back, and while a watched demo plays and seeks.
 		bool test_ghost_timeline( ) {
@@ -801,7 +801,7 @@ namespace p2sr::tests {
 			return late && savestate && watched;
 		}
 
-		// a coop run's demo on the run's clock (#1132): its positions at the
+		// a coop run's demo on the run's clock: its positions at the
 		// tick after their commands', from where its timer started. a host's
 		// demo ticks skip ahead where the game waited (20 here, after its
 		// tick 49) and it ends some ticks after the finish (15 here); placed
@@ -874,7 +874,7 @@ namespace p2sr::tests {
 		}
 
 		// a coop WR's demo races on the run's clock: a run the same as it
-		// keeps the ghost on the player (#1132). the demo is blue's, so an
+		// keeps the ghost on the player. the demo is blue's, so an
 		// orange player gets no ghost from it, and the status says why.
 		bool test_coop_demo( ) {
 			const TempFolder folder{ "ghost_coop_demo" };

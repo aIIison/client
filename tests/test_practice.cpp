@@ -124,7 +124,7 @@ namespace p2sr::tests {
 			bool                       m_splitscreen{ };
 			game_state_t               m_state{ };
 
-			// a coop guest's bookmarks (#1040): why its host can't take one,
+			// a coop guest's bookmarks: why its host can't take one,
 			// the loads it sent, and the host's moves of its guest.
 			const char*             m_host_problem{ };
 			std::vector< vector_t > m_asked;
@@ -817,13 +817,13 @@ namespace p2sr::tests {
 			practice.savestate( 3, load, &collect, &engine );
 			ok = ok && engine.m_commands == std::vector< std::string >{ "instant save 2", "instant load 2" };
 
-			// online coop refuses; split screen has both players here (#771).
+			// online coop refuses; split screen has both players here.
 			engine.m_state.m_coop_role = coop_role_t::host;
 			practice.savestate( 3, save, &collect, &engine );
 			practice.savestate( 3, load, &collect, &engine );
 			ok = ok && engine.m_commands.size( ) == 2 && engine.said( "don't work in online coop" );
 
-			// a scripted test's host may (#1624), its guest may not.
+			// a scripted test's host may, its guest may not.
 			sources.m_instant_online_test = true;
 			Practice tested;
 			ok = ok && tested.install( sources );
@@ -1337,7 +1337,7 @@ namespace p2sr::tests {
 		// a guest's demo of the partner: packets every 2 ticks from 10 to 100
 		// at x = tick, on server tick 500 + tick, and a command every tick made
 		// for the server's 501 + tick, whose yaw is that tick. the one made
-		// for 561 presses attack, the next holds it. with signals (#856), the
+		// for 561 presses attack, the next holds it. with signals, the
 		// guest taunts on the server's 560, points on 570 and counts down on
 		// 580.
 		std::string partner_demo( bool signals = false ) {
@@ -1453,7 +1453,7 @@ namespace p2sr::tests {
 			                      !drops[ 0 ].m_checked;
 
 			// on the path from the drop: between packets, falling (on the curve
-			// through them, #1129), and still at the end.
+			// through them), and still at the end.
 			path_t     path{ };
 			const bool falling = path_at( drops[ 0 ].m_path, 134, path ) && path.m_position.m_x == 60.0f &&
 			                     path.m_position.m_z < 27.0f && path.m_position.m_z > 18.0f &&
@@ -1489,7 +1489,7 @@ namespace p2sr::tests {
 			const bool far = match_entity( 104, { 0.0f, 0.0f, 700.0f }, lookup, &world ) == -1 &&
 			                 match_entity( 104, { }, nullptr, nullptr ) == -1 &&
 			                 match_entity( 104, { 0.0f, 0.0f, 400.0f }, lookup, &world ) ==
-			                     104;  // its own index farther (#1009)
+			                     104;  // its own index farther
 			const bool carries = carriable( "prop_weighted_cube" ) && carriable( "prop_physics" ) &&
 			                     carriable( "npc_portal_turret_floor" ) && carriable( "prop_monster_box" ) &&
 			                     !carriable( "prop_floor_button" ) && !carriable( "player" ) && !carriable( nullptr );
@@ -1517,7 +1517,7 @@ namespace p2sr::tests {
 			std::vector< std::string >     m_toasts;
 			std::vector< std::string >     m_maps;                // the maps a demo was asked for
 			std::vector< robot_t >         m_robots;              // and the robots
-			std::string                    m_blue_path;           // blue's demo, when not the same file (#954)
+			std::string                    m_blue_path;           // blue's demo, when not the same file
 			std::string                    m_no_demo;             // a map whose run has no demo of the partner
 			std::vector< std::string >     m_names;               // the scoreboard's partner names; "" gave it back
 			std::int32_t                   m_partner_slot{ -1 };  // the recorded partner's player, for a test drive
@@ -2344,7 +2344,7 @@ namespace p2sr::tests {
 		// replay placing against the player's newest command, its view each
 		// frame between the run's ticks, and the drawn motion against the
 		// run's.
-		// placed playback (#1108, #1129, #1139): the partner is put where its
+		// placed playback: the partner is put where its
 		// run is each tick (a step further than jump_reach is a teleport) and
 		// clear of the other player; our timer's start begins the timeline
 		// again with fresh clocks; past the run's end it isn't placed.

@@ -33,7 +33,7 @@
 #include <string>
 #include <vector>
 
-// a Settings row's menu (#609): its values by place (#1269), its binds, and
+// a Settings row's menu: its values by place, its binds, and
 // that Run mode and the run stamp stay what the client really runs.
 namespace p2sr::tests {
 	namespace {
@@ -521,7 +521,7 @@ namespace p2sr::tests {
 
 		// #1484: the crosshair size row's - and + move one pixel, and the
 		// crosshair thickness half a pixel; other number rows by their own
-		// policy (#1172).
+		// policy.
 		bool test_row_steps( ) {
 			fake_client_t   client;
 			Config          config;
@@ -622,7 +622,7 @@ namespace p2sr::tests {
 			// a setting without a tool has no actions.
 			ok = ok && !model.act( config.find( "feature_pb_ghost" ), 0 );
 
-			// a text button with no switch (#1243): listed only while shown,
+			// a text button with no switch: listed only while shown,
 			// with its note; Enter (toggle) presses it and the value stays.
 			struct fake_undo_t {
 				bool        m_shown{ };
@@ -653,7 +653,7 @@ namespace p2sr::tests {
 			model.rebuild( );
 			ok = ok && !row( undo_row );
 
-			// an import's row (#1246): Import… always, Undo only while there
+			// an import's row: Import… always, Undo only while there
 			// is an import; the row is rebuilt when that changes.
 			const auto import_row = config.add(
 			    { "tool_import", "client", "Practice", "Import", "", setting_type_t::toggle, 0.0, 0.0, 1.0, nullptr } );
@@ -707,7 +707,7 @@ namespace p2sr::tests {
 			ok = ok && !model.step( timescale, 1.0 ) && config.decimal( timescale ) == 0.5 && !model.toggle( noclip ) &&
 			     model.step( plain, 1.0 );
 
-			// every practice-only row is on the Session settings panel now (#1212),
+			// every practice-only row is on the Session settings panel now,
 			// which hides them in Run mode: no Settings section gets the note.
 			const char* sections[ FeatureSettings::max_practice_sections ]{ };
 			ok = ok && rows.practice_sections( sections, FeatureSettings::max_practice_sections ) == 0;
@@ -788,7 +788,7 @@ namespace p2sr::tests {
 			return ok;
 		}
 
-		// a row that isn't a feature's (#620): its exceptions and holds change
+		// a row that isn't a feature's: its exceptions and holds change
 		// what the config returns, never the saved value the screen shows.
 		bool test_plain_rows( ) {
 			fake_client_t   client;
@@ -842,7 +842,7 @@ namespace p2sr::tests {
 			return ok;
 		}
 
-		// a locked section's rows keep their place while held (#1375): the
+		// a locked section's rows keep their place while held: the
 		// next map's value by place doesn't come and the last one's doesn't
 		// go, the other rows follow, and letting go applies where the player
 		// is then and reports the rows that changed.
@@ -1080,7 +1080,7 @@ namespace p2sr::tests {
 			return made && parsed && std::strcmp( bind_kind_label( bind_kind_t::hold_on ), "On while held" ) == 0;
 		}
 
-		// a number's binds (#903): worded as a toggle row's, each kind's
+		// a number's binds: worded as a toggle row's, each kind's
 		// command and back, and what a press and a release give the row.
 		bool test_number_bind_kinds( ) {
 			const value_pair_t pair{ "console_height", 40.0, 60.0 };
@@ -1128,7 +1128,7 @@ namespace p2sr::tests {
 			       values_label( bind_kind_t::hold_first, pair ) == "40 while held, else 60";
 		}
 
-		// a Settings number row's keys (#903): a toggle and both holds, down
+		// a Settings number row's keys: a toggle and both holds, down
 		// and up, change the row as typing it does; a switch row takes none.
 		bool test_number_row_keys( ) {
 			fake_client_t   client;
@@ -1157,7 +1157,7 @@ namespace p2sr::tests {
 		}
 
 		// a row's menu lists its places by name and value, then Add a place;
-		// either opens the place editor (#1269).
+		// either opens the place editor.
 		bool test_place_menu( ) {
 			fake_client_t   client;
 			Config          config;
@@ -1221,7 +1221,7 @@ namespace p2sr::tests {
 		}
 
 		// the place editor: the row's whole list, each line's where, maps and
-		// value going into the row's list as they change (#1269).
+		// value going into the row's list as they change.
 		bool test_place_editor( ) {
 			fake_client_t   client;
 			Config          config;
@@ -1315,7 +1315,7 @@ namespace p2sr::tests {
 			return ok;
 		}
 
-		// Key & conditions has no button (#913): a right press on a row opens
+		// Key & conditions has no button: a right press on a row opens
 		// its menu, a left one doesn't, and a row without one gets none.
 		bool test_row_right_click( ) {
 			fake_client_t     client;
@@ -1346,7 +1346,7 @@ namespace p2sr::tests {
 			return ok;
 		}
 
-		// a key's two values (#662): the command and back, the switch between
+		// a key's two values: the command and back, the switch between
 		// them, and the bar that takes them.
 		bool test_value_binds( ) {
 			bind_kind_t  kind{ };
@@ -1436,7 +1436,7 @@ namespace p2sr::tests {
 			return found;
 		}
 
-		// the keyboard (#872): Up and Down between rows, kept across
+		// the keyboard: Up and Down between rows, kept across
 		// rebuilds; the mouse hides the ring, the next key shows it first.
 		bool test_keyboard_rows( ) {
 			Config             config;
@@ -1485,7 +1485,7 @@ namespace p2sr::tests {
 			return start && down && kept && mouse && other && section;
 		}
 
-		// the list keeps its rows across pages (#941): a shorter page blanks
+		// the list keeps its rows across pages: a shorter page blanks
 		// the rest (row_kind_t::none), a longer one lists more.
 		bool test_listed_rows( ) {
 			Config config;
@@ -1560,8 +1560,8 @@ namespace p2sr::tests {
 		}
 
 		// the Triggers page has the trigger sets: the client's section of
-		// trigger switches isn't a second "Triggers" (#872).
-		// the regrouping (#898) shows the same rows as before: every row the
+		// trigger switches isn't a second "Triggers".
+		// the regrouping shows the same rows as before: every row the
 		// old single Client page listed (each listed setting, by owner and
 		// section) is on exactly one page now, and nothing else is. The
 		// config is the client's: every feature row, and the other client
@@ -1665,7 +1665,7 @@ namespace p2sr::tests {
 				tree += "|";
 			}
 
-			// and the game's own pages' client rows (#1064). The Session settings
+			// and the game's own pages' client rows. The Session settings
 			// panel's Run section shows rows that stay in Settings: each once
 			// more, in the panel's order.
 			std::vector< std::string > shortcuts;
@@ -1722,14 +1722,14 @@ namespace p2sr::tests {
 			return ok && same && shape;
 		}
 
-		// the Session settings panel's rows (#1079): an edit is this session's,
+		// the Session settings panel's rows: an edit is this session's,
 		// never saved, so the next start has the default; a kept row is saved
 		// like any other. A hold and a condition still stand in for a session
 		// row, and the saved file from before the panel starts at the default.
 		bool test_session_rows( ) {
 			TempFolder folder{ "session_rows" };
 
-			// the load delay as #1460 saved it, value and place: a coop session's own now (#1468).
+			// the load delay as #1460 saved it, value and place: a coop session's own now.
 			write_file( folder.file( "config.ini" ), "version = 2\nfeature_trigger_view = 1\nbookmark_slot = "
 			                                         "4\ntrigger_view_every_trigger = 1\nfeature_load_delay = 1500\n" );
 			bool ok = true;
@@ -1790,7 +1790,7 @@ namespace p2sr::tests {
 				ok = ok && model.set_value( timescale, "2" ) && config.saved( timescale ) == 2.0 &&
 				     model.stored( timescale ) == 2.0;
 
-				// the load delay starts at 0 whatever the file had, takes no place, and an edit is never saved (#1468).
+				// the load delay starts at 0 whatever the file had, takes no place, and an edit is never saved.
 				const auto delay = config.find( "feature_load_delay" );
 				ok               = ok && session.session( delay ) && config.integer( delay ) == 0 &&
 				     config.variant_count( delay ) == 0 && !rows.placeable( delay ) &&
@@ -1818,7 +1818,7 @@ namespace p2sr::tests {
 			                                 setting_type_t::decimal, 0.5, 0.1, 10.0, nullptr } );
 			ok = ok && config.integer( slot ) == 1 && !config.toggle( view ) && config.decimal( scale ) == 2.0f;
 
-			// a load delay value and place a #1460 build saved are dropped at the start (#1468).
+			// a load delay value and place a #1460 build saved are dropped at the start.
 			TempFolder older{ "session_rows_load_delay" };
 			write_file( older.file( "settings.ini" ),
 			            "version = 3\nfeature_load_delay = 1500\nfeature_load_delay @ coop = 900\n" );
@@ -1839,7 +1839,7 @@ namespace p2sr::tests {
 			return ok && read_text( older.file( "settings.ini" ) ).find( "feature_load_delay" ) == std::string::npos;
 		}
 
-		// the panel's Run section (#1088): the chamber panel's run options at
+		// the panel's Run section: the chamber panel's run options at
 		// the top, as the same settings the Settings list keeps, saved, so a
 		// change from the chamber panel (Client::set_feature, the comparison's
 		// own setting) and one from the panel are each seen by the other.
@@ -1877,7 +1877,7 @@ namespace p2sr::tests {
 				}
 			}
 
-			// Funnel into portals is a run option too (#1212), the panel's own and not saved.
+			// Funnel into portals is a run option too, the panel's own and not saved.
 			ok = ok && run == std::vector< std::string >{ timer::compare_setting, "feature_pb_ghost",
 			                                              "feature_auto_restart", "feature_auto_demos",
 			                                              "feature_viewsnaps",    "feature_funnel_into_portals" };
@@ -1982,7 +1982,7 @@ namespace p2sr::tests {
 			if( !ok )
 				std::printf( "\n  panel: %s\n", outline.c_str( ) );
 
-			// each section only where it applies (#1212), read as "section:row,row|".
+			// each section only where it applies, read as "section:row,row|".
 			const auto shows = [ & ]( const session_where_t& where ) {
 				panel.set_where( where );
 				panel.rebuild( );
@@ -2096,7 +2096,7 @@ namespace p2sr::tests {
 			       text_is( shown_section( *config.info( other ) ), "Trigger tools" );
 		}
 
-		// the Performance and Fixes rows read for players (#872): no engine
+		// the Performance and Fixes rows read for players: no engine
 		// names, whole in the row, and Unavailable said once.
 		bool test_player_descriptions( ) {
 			fake_client_t              client;
@@ -2140,7 +2140,7 @@ namespace p2sr::tests {
 			const row_t* row = row_for( model, refresh );
 			ok = ok && row && row->m_locked && text_is( row->m_note, "Unavailable: optional shadow-depth reuse" );
 
-			// a group's row (#1169) works while any of its rows does: one
+			// a group's row works while any of its rows does: one
 			// missing member leaves it free, and the member has no row.
 			const setting_id_t group = config.find( "performance_rendering" );
 			model.reveal( group );
@@ -2164,7 +2164,7 @@ namespace p2sr::tests {
 			bool ok = section_page( LatencyRows::section ) == video_page;
 
 			// before the GPU is known both are offered, both Off. both switch
-			// live (#1205): their help names no restart.
+			// live: their help names no restart.
 			{
 				Config      config;
 				LatencyRows rows;
@@ -2225,7 +2225,7 @@ namespace p2sr::tests {
 			return ok;
 		}
 
-		// settings.ini follows the Settings screen (#1323): a page per
+		// settings.ini follows the Settings screen: a page per
 		// [section] in the navigation's order, the shown sections as
 		// comments, a mod's settings after; a remembered value has no row
 		// and goes to state.ini.

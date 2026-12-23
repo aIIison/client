@@ -39,17 +39,17 @@ namespace p2sr::tests {
 			coop_partner_t  m_partner{ coop_partner_t::p2sr };
 			player_t*       m_other{ };
 
-			std::vector< std::string > m_sent;      // lines the host's link sent
-			std::size_t                m_sends{ };  // every send it tried, sent or not
-			std::string                m_setting;   // its p2sr_coop_pb
-			std::string                m_reset;     // its p2sr_coop_reset
-			std::string                m_spawn;     // its p2sr_coop_spawn
-			std::string                m_restart;   // its p2sr_coop_restart (#993)
-			std::vector< std::string > m_asks;      // request lines the guest's link sent its host (#1040)
+			std::vector< std::string > m_sent;                       // lines the host's link sent
+			std::size_t                m_sends{ };                   // every send it tried, sent or not
+			std::string                m_setting;                    // its p2sr_coop_pb
+			std::string                m_reset;                      // its p2sr_coop_reset
+			std::string                m_spawn;                      // its p2sr_coop_spawn
+			std::string                m_restart;                    // its p2sr_coop_restart
+			std::vector< std::string > m_asks;                       // request lines the guest's link sent its host
 			std::int32_t               m_protocol{ coop_protocol };  // what this side tells its partner
 			std::size_t                m_resets{ };                  // the link's reset listener calls
 			std::size_t                m_settings{ };
-			bool                       m_share_mode{ };  // the link shares the mode (#844)
+			bool                       m_share_mode{ };  // the link shares the mode
 			run_mode_t                 m_mode{ run_mode_t::run };
 
 			static std::int64_t fixed_clock( ) {
@@ -86,7 +86,7 @@ namespace p2sr::tests {
 				sources.m_set_setting = []( void* context, const char* name, const char* value ) {
 					auto& player = *static_cast< player_t* >( context );
 
-					// the restart and bookmark requests' settings (#993, #1040) are counted apart.
+					// the restart and bookmark requests' settings are counted apart.
 					player.m_settings += std::strcmp( name, coop::restart_setting ) == 0 ? 0 : 1;
 
 					if( player.m_partner != coop_partner_t::p2sr || !coop_line_safe( value ) )
@@ -161,7 +161,7 @@ namespace p2sr::tests {
 				m_events.dispatch( level_end_event_t{ m_state.m_map, m_state.m_tick } );
 			}
 
-			// the coop level timing events (#395), as the engine bridge fires them.
+			// the coop level timing events, as the engine bridge fires them.
 			void resume( std::int32_t tick ) {
 				frame( tick );
 				m_events.dispatch( coop_level_resume_event_t{ m_state.m_map, tick } );
@@ -342,7 +342,7 @@ namespace p2sr::tests {
 
 		// a guest of protocol 3 set every link setting before it connected,
 		// so its host reads them without the engine's "unknown" line; an
-		// older guest's or a stock one's are never read (#1035).
+		// older guest's or a stock one's are never read.
 		bool test_coop_settings_known( ) {
 			for( const char* name : { coop::pb_setting, coop::reset_setting, coop::spawn_setting, coop::restart_setting,
 			                          coop::swap_setting } ) {
@@ -670,7 +670,7 @@ namespace p2sr::tests {
 			return silent && ignored && local && alone && quiet;
 		}
 
-		// the progress reset (#399): the host's line round-trips, the guest
+		// the progress reset: the host's line round-trips, the guest
 		// answers in its setting and its lobby hears of it, the host reads
 		// the answer for that request only; a stock guest gets nothing, and
 		// anything off the format is refused, as an older client refuses
@@ -778,7 +778,7 @@ namespace p2sr::tests {
 			return true;
 		}
 
-		// ---- fullgame runs (#237) ----------------------------------------------------
+		// ---- fullgame runs ----------------------------------------------------
 
 		// the fullgame line kinds round-trip, and anything off their format
 		// is refused, as an older client refuses them all.
@@ -999,7 +999,7 @@ namespace p2sr::tests {
 			return waiting && applied && second && stale && held && caught_up;
 		}
 
-		// a coop run timed by the rules (#444): the host's count comes at its
+		// a coop run timed by the rules: the host's count comes at its
 		// level start, but the host counts the level only from its resume a
 		// few ticks later, so the guest holds its live time until a resume:
 		// the host's resume line, or, from a host without one, its own.
@@ -1324,7 +1324,7 @@ namespace p2sr::tests {
 			       stays_off && status;
 		}
 
-		// ---- the host swap (#431) ---------------------------------------------------
+		// ---- the host swap ---------------------------------------------------
 
 		// the messages: both separators round trip; anything else is refused.
 		bool test_swap_messages( ) {
@@ -1400,7 +1400,7 @@ namespace p2sr::tests {
 			bool                          m_host_fails{ };
 			bool                          m_frozen{ };  // its game stopped: no frames, no answers
 			bool                          m_freeze_on_leave{ };
-			bool                          m_lingers{ };  // its player stays on the host's server after it left (#819)
+			bool                          m_lingers{ };  // its player stays on the host's server after it left
 
 			void connect( coop_role_t role, std::uint64_t lobby, const char* map, const char* mode ) {
 				m_role            = role;
@@ -1661,7 +1661,7 @@ namespace p2sr::tests {
 			m_swap.set_actions( actions );
 		}
 
-		// the host presses Swap host, then the guest does (#783): both saw the
+		// the host presses Swap host, then the guest does: both saw the
 		// same entry, the guest was told to press it too, and the guest hosts a new session on
 		// the same chamber and the former host joins it, each only through
 		// the session's own calls; the host's run ended as the swap began.
@@ -1698,7 +1698,7 @@ namespace p2sr::tests {
 			const bool ids = world.m_host.m_swap.partner_id( ) == world.m_guest.m_id &&
 			                 world.m_guest.m_swap.partner_id( ) == world.m_host.m_id;
 
-			// each leaves its server and then its session (#800): the
+			// each leaves its server and then its session: the
 			// disconnect first, while the session still carries it.
 			const auto left_server = []( const std::vector< std::string >& log ) {
 				const auto off = std::find( log.begin( ), log.end( ), "disconnect" );
@@ -1711,7 +1711,7 @@ namespace p2sr::tests {
 
 		// a host line reaches the guest as a command the host's server ran,
 		// and while it runs the engine refuses the disconnect the guest
-		// queues (#800): the guest only takes the line in, and acts on it at
+		// queues: the guest only takes the line in, and acts on it at
 		// its next frame.
 		bool test_swap_line_heard_next_frame( ) {
 			swap_world_t world;
@@ -1827,7 +1827,7 @@ namespace p2sr::tests {
 		// a stock partner, an older client, splitscreen or the link off: the
 		// swap isn't offered, and an ask is refused. With a stock partner or
 		// in splitscreen, where it never can be, there is no entry; anywhere
-		// else in online coop the entry shows greyed with why (#1379).
+		// else in online coop the entry shows greyed with why.
 		bool test_swap_stock_partner( ) {
 			const auto refused = []( swap_world_t& world, bool shown ) {
 				coop::swap_view_t host{ };
@@ -1933,7 +1933,7 @@ namespace p2sr::tests {
 		}
 
 		// the guest left, but its disconnect never reached the host's server,
-		// which still shows its player (#819): the host leaves by itself after
+		// which still shows its player: the host leaves by itself after
 		// handover_seconds and the swap finishes.
 		bool test_swap_host_leaves_without_drop( ) {
 			swap_world_t world;
@@ -2000,7 +2000,7 @@ namespace p2sr::tests {
 			return before_ok && lost_ok && failed_ok && gone_ok;
 		}
 
-		// ---- the coop spawn fix (#624) ----------------------------------------------
+		// ---- the coop spawn fix ----------------------------------------------
 
 		// the spawn fix's lines and setting ride on the link even with the
 		// link's own row off, and never reach or read a stock partner.
@@ -2051,7 +2051,7 @@ namespace p2sr::tests {
 			return sent && unheard && heard_ok && refused && posted && stock;
 		}
 
-		// ---- the host's mode (#844) -------------------------------------------------
+		// ---- the host's mode -------------------------------------------------
 
 		// the host's mode goes to its P2SR guest once it is known and again on
 		// every switch, the link's row on or not; the guest follows it and is
@@ -2124,7 +2124,7 @@ namespace p2sr::tests {
 			return sent && unheard && taken && led && switched && broken && left && again && stock;
 		}
 
-		// a guest's restart request (#993): the host takes each request once,
+		// a guest's restart request: the host takes each request once,
 		// acts through its listener and answers; the guest hears the answer
 		// to its latest request once. a value the guest came with is never
 		// acted on, and a stock host is never asked.
@@ -2212,7 +2212,7 @@ namespace p2sr::tests {
 			return stale && asked && acted && answered && busy && broken && silent;
 		}
 
-		// a guest's bookmark (#1040): the request line carries the spot as text
+		// a guest's bookmark: the request line carries the spot as text
 		// the host reads strictly. the host acts on each request and answers;
 		// the guest hears the answer to its latest request once. there is no
 		// cap per connection, only at most max_teleports_per_second a second.

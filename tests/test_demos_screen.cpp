@@ -69,7 +69,7 @@ namespace p2sr::tests {
 			const std::size_t pbs = demos::build_rows( index, sizes, 3, { "", true, "" }, rows, 4 );
 			ok                    = ok && pbs == 1 && rows[ 0 ].m_index == 0;
 
-			// a search (#878) matches the map's name, its file name, the
+			// a search matches the map's name, its file name, the
 			// category and the file, ignoring case, and works with the filters.
 			const std::size_t named = demos::build_rows( index, sizes, 3, { nullptr, false, "carOUSel" }, rows, 4 );
 			ok                      = ok && named == 2 && rows[ 0 ].m_index == 0 && rows[ 1 ].m_index == 2;
@@ -326,7 +326,7 @@ namespace p2sr::tests {
 			rig.m_state.m_map[ 0 ]      = '\0';
 			rig.frame( );
 
-			// a frame after the main menu reopened (#277).
+			// a frame after the main menu reopened.
 			const bool after_menu = !screen.showing( ) && screen.waiting( );
 			rig.frame( );
 			const bool back = after_menu && screen.showing( ) && !screen.waiting( ) && rig.listeners( ) == 1 &&

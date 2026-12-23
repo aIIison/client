@@ -82,7 +82,7 @@ namespace p2sr::tests {
 			return local && unlisted && remote && forward;
 		}
 
-		// the boot screen's bar (#1226): each start-up stage the engine logs
+		// the boot screen's bar: each start-up stage the engine logs
 		// moves it to that stage's share; unknown stages and ones logged out
 		// of order leave it, and it never reaches the first frame's share.
 		bool test_boot_stage_percent( ) {
@@ -97,7 +97,7 @@ namespace p2sr::tests {
 			return listed && unlisted && forward && below;
 		}
 
-		// the startup picture's VTF (#1226): a 7.2 header the engine reads
+		// the startup picture's VTF: a 7.2 header the engine reads
 		// (80 bytes, BGRA8888, one level, no low-res image), then the pixels
 		// in blue, green, red, alpha order.
 		bool test_startup_vtf( ) {
@@ -147,7 +147,7 @@ namespace p2sr::tests {
 			       loading::continued_percent( 99.5f, 100 ) == 100;
 		}
 
-		// where the bar heads between stages (#1240): the next stage's
+		// where the bar heads between stages: the next stage's
 		// percentage in the same table, 100 after the last; the boot's runs
 		// on to the first frame's and the ready one.
 		bool test_next_stage_percent( ) {
@@ -165,7 +165,7 @@ namespace p2sr::tests {
 			return local && remote && boot;
 		}
 
-		// the bar between stages (#1240), stepped at 60 a second: it never
+		// the bar between stages, stepped at 60 a second: it never
 		// goes back, keeps moving through a long stage without reaching the
 		// next stage's percentage, never steps more than max_step (not even
 		// after a stall, and during a load not before the last step was
@@ -405,7 +405,7 @@ namespace p2sr::tests {
 			return true;
 		}
 
-		// a restart is one screen (#1226): the switching screen is ready once
+		// a restart is one screen: the switching screen is ready once
 		// it faded in, with its bar at switching_percent; the next game's boot
 		// screen shows the caption, starts its bar where the cover left it,
 		// closes the cover after its first present, and runs the rest of the
@@ -481,7 +481,7 @@ namespace p2sr::tests {
 		}
 
 		// a load's presents: the first one, the covered ones, the longest
-		// interval, other threads, the ones over a still (#1226), which
+		// interval, other threads, the ones over a still, which
 		// aren't gap frames; nothing counts while disarmed.
 		bool test_present_trace( ) {
 			PresentTrace trace;
@@ -500,7 +500,7 @@ namespace p2sr::tests {
 			                     stats.m_first_covered_us == 200 && stats.m_max_interval_us == 10000 &&
 			                     stats.m_total_interval_us == 12800;
 
-			// frame by frame (#1226): each present's time, opacity, still and thread.
+			// frame by frame: each present's time, opacity, still and thread.
 			const present_frame_t first  = trace.frame( 0 );
 			const present_frame_t second = trace.frame( 1 );
 			const present_frame_t fourth = trace.frame( 3 );

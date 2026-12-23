@@ -255,7 +255,7 @@ namespace p2sr::tests {
 			return refused && no_cvar;
 		}
 
-		// the cheated-run popup (#489): a stand-in for the client's
+		// the cheated-run popup: a stand-in for the client's
 		// ChallengeModeCheatSession handler, cdecl, counting its calls in the
 		// int its argument points to. Dropped while the row is on, let
 		// through with it off, restored by remove; a missing handler is
@@ -515,7 +515,7 @@ namespace p2sr::tests {
 			return !console->IsConsoleVisible( ) && stock.called( 2 ) && ok;
 		}
 
-		// the startup picture's names (#1226): the background in any of its
+		// the startup picture's names: the background in any of its
 		// variants and the title, either slash and any case; nothing else.
 		bool test_startup_picture_names( ) {
 			const bool background = startup_picture_of( "materials/console/portal2_product_1_widescreen.vtf" ) ==

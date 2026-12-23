@@ -15,7 +15,7 @@
 #include <system_error>
 #include <vector>
 
-// the LiveSplit bridge (mods/livesplit, #99): its protocol byte for byte,
+// the LiveSplit bridge (mods/livesplit): its protocol byte for byte,
 // and the built mod loaded through ModLoader against a local LiveSplit
 // stand-in on 127.0.0.1, for both LiveSplit's TCP server and LiveSplit One.
 namespace p2sr::tests {

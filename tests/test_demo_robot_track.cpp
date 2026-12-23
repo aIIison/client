@@ -11,7 +11,7 @@
 #include <utility>
 #include <vector>
 
-// both robots' paths from one coop demo (#1418, docs/re/demo_playback.md,
+// both robots' paths from one coop demo (docs/re/demo_playback.md,
 // "Both robots from one demo").
 namespace p2sr::tests {
 	namespace {

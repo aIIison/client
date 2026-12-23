@@ -216,7 +216,7 @@ namespace p2sr::tests {
 		// what host( ) hands the game, read back the way the game keeps it: a
 		// campaign run hosts the campaign (coop) on the calibration course, a
 		// chamber challenge mode (coop_challenge), and an update changes both
-		// the map and the mode of the hosted session (#390).
+		// the map and the mode of the hosted session.
 		bool test_session_text( ) {
 			symbol_table_t           table;
 			const sdk::key_symbols_t symbols = table.symbols( );
@@ -263,7 +263,7 @@ namespace p2sr::tests {
 			return campaign && chamber && changed && back && refused;
 		}
 
-		// the session's cheat mark (#849): game/sv_cheats in the settings,
+		// the session's cheat mark: game/sv_cheats in the settings,
 		// whatever its value, is what the server's level end looks for; the
 		// update that clears it names that one value under delete, the
 		// branch of a settings update that removes what it names.
@@ -293,7 +293,7 @@ namespace p2sr::tests {
 			return found && found_0 && unmarked && shape;
 		}
 
-		// Steam hands the game every lobby invite (#1385): only a friend's
+		// Steam hands the game every lobby invite: only a friend's
 		// Portal 2 invite to a lobby is listed. each case is LobbyInvite_t's
 		// bytes as the callback gets them.
 		bool test_invite_filter( ) {
@@ -407,7 +407,7 @@ namespace p2sr::tests {
 			coop_lobby::build_view( state, false, view );
 			ok = ok && view.m_can_pick && text_is( view.m_status, "Couldn't join the session: it may be full or gone" );
 
-			// a campaign run (#390): no chamber to pick, and the run is what starts.
+			// a campaign run: no chamber to pick, and the run is what starts.
 			state = { };
 			coop_lobby::build_view( state, true, view );
 			ok = ok && view.m_campaign && !view.m_can_pick &&
@@ -725,7 +725,7 @@ namespace p2sr::tests {
 			const bool refused = !screen.pick( screen.selected( ) ) && !screen.primary( ) &&
 			                     !screen.select_course( 2 ) && !screen.invite( 0 ) && log.m_log.empty( );
 
-			// the host picks the mode (#881): Tab asks for none.
+			// the host picks the mode: Tab asks for none.
 			screen.key( ui_key::tab );
 			const bool mode_locked = !screen.switch_mode( ) && log.m_log.empty( );
 
@@ -748,7 +748,7 @@ namespace p2sr::tests {
 			return opened && refused && mode_locked && follows && in_level;
 		}
 
-		// a campaign run (#390): the lobby opens on the calibration course and
+		// a campaign run: the lobby opens on the calibration course and
 		// on a course's first map, hosts the campaign there and shows the run
 		// instead of the chambers; it refuses a single player map; a map
 		// without challenge mode is always a run; Start starts it for both.
@@ -828,7 +828,7 @@ namespace p2sr::tests {
 				events.dispatch( frame_event_t{ frame + 1, seconds, &game } );
 		}
 
-		// the reset on the host's server (#1343): the two commands, then every
+		// the reset on the host's server: the two commands, then every
 		// dialogue flag back to 0; a missing or failing setter keeps them but
 		// still resets progress; a refused command stops before the flags.
 		bool test_reset_progress_calls( ) {
@@ -877,7 +877,7 @@ namespace p2sr::tests {
 			return kept_without && done && partial && refused;
 		}
 
-		// the wait after the reset (#1376): over as soon as this player's
+		// the wait after the reset: over as soon as this player's
 		// progress reads as cleared and a client partner confirmed; a fixed
 		// time only where nothing can be read or nobody answers.
 		bool test_reset_wait( ) {
@@ -941,7 +941,7 @@ namespace p2sr::tests {
 			return split && client && stock && fresh;
 		}
 
-		// the game's own MP.complete values (#1376): counted over the title's
+		// the game's own MP.complete values: counted over the title's
 		// description, other values skipped; -1 without them or a player.
 		bool test_maps_complete( ) {
 			fake_object_t player;
@@ -1100,7 +1100,7 @@ namespace p2sr::tests {
 			       cleared && words;
 		}
 
-		// the lobby's Reset progress step (#399): only a campaign run has
+		// the lobby's Reset progress step: only a campaign run has
 		// it; the first press only asks, and nothing runs without a second;
 		// with a ready partner it starts the run's first map, resets both
 		// there, goes to the menu, hosts the run again and invites the partner
@@ -1552,7 +1552,7 @@ namespace p2sr::tests {
 			       text_ok && symbol_ok && case_ok;
 		}
 
-		// the invite card (#816): the newest invite of each friend, Accept
+		// the invite card: the newest invite of each friend, Accept
 		// joins its lobby and takes it, Dismiss hides it until the friend
 		// invites again; bound into a screen's model and let go of again.
 		bool test_invite_card( ) {

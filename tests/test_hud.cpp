@@ -105,7 +105,7 @@ namespace p2sr::tests {
 				return true;
 			}
 
-			// the inputs element's shortest press (#787), in the selected layout.
+			// the inputs element's shortest press, in the selected layout.
 			bool set_hold( std::int32_t milliseconds ) {
 				hud::HudRegistry& registry = m_hud.registry( );
 				for( std::size_t index = 0; index < registry.count( ); ++index ) {
@@ -130,7 +130,7 @@ namespace p2sr::tests {
 
 		// with every element off, a frame feeds the HUD's documents nothing,
 		// though the values are still worked out; an element shown again gets
-		// its values on its first frame (#763).
+		// its values on its first frame.
 		bool test_hidden_elements_unfed( ) {
 			inputs_rig_t rig;
 
@@ -524,7 +524,7 @@ namespace p2sr::tests {
 			                      !shows( "fullgame", layout_id_t::practice ) &&
 			                      shows( "status", layout_id_t::practice );
 
-			// a lighter default (#802): no inputs, speed, velocity or attempt
+			// a lighter default: no inputs, speed, velocity or attempt
 			// in any mode's layout; each is in the editor's picker.
 			bool light = true;
 
@@ -602,7 +602,7 @@ namespace p2sr::tests {
 
 		// a config from when the HUD had one layout: what the player changed
 		// moves into every layout, except an element stays hidden in a layout
-		// it is wrong for; an old default (#261) is no change; the old settings
+		// it is wrong for; an old default is no change; the old settings
 		// go back to their defaults and the layouts are written to
 		// hud_layouts.json, so it moves once.
 		bool test_single_layout_migration( ) {
@@ -841,13 +841,13 @@ namespace p2sr::tests {
 			coop_connection_t m_connection{ };
 			std::uint32_t     m_connection_reads{ };
 
-			// the latency source (#1207): how often it was asked, what it was
+			// the latency source: how often it was asked, what it was
 			// last asked to time, and the input delay it gives, to the screen.
 			std::uint32_t m_latency_calls{ };
 			bool          m_latency_delay{ };
 			bool          m_latency_render{ };
 
-			// the view offset the engine would give (#1405), and how often it was read.
+			// the view offset the engine would give, and how often it was read.
 			vector_t      m_view_offset{ 0.0f, 0.0f, 64.0f };
 			bool          m_view_offset_known{ true };
 			std::uint32_t m_view_offset_reads{ };
@@ -1073,7 +1073,7 @@ namespace p2sr::tests {
 			const std::size_t speed    = rig.find( "speed" );
 			const std::size_t timer    = rig.find( "timer" );
 
-			// speed is off by default (#802): on, to snap to.
+			// speed is off by default: on, to snap to.
 			registry.set_visible( speed, true );
 			registry.set_visible( rig.find( "attempt" ), false );
 			const hud::layout_t before = registry.layout( timer );
@@ -1230,7 +1230,7 @@ namespace p2sr::tests {
 			return opened && picked && faded && edited && reset && applied && shown_all && done && cancelled;
 		}
 
-		// Edit all layouts and Copy to all layouts (#803): with all layouts on,
+		// Edit all layouts and Copy to all layouts: with all layouts on,
 		// adding, moving, restyling, removing and resetting an element land
 		// in every layout; a move or an option touches only that elsewhere,
 		// so another layout's visibility and other options stay, and a
@@ -1366,7 +1366,7 @@ namespace p2sr::tests {
 			       cancelled && reopened;
 		}
 
-		// the picker's list (#585): groups the client's first and then the
+		// the picker's list: groups the client's first and then the
 		// mods' by name, each by label, under headings that count the
 		// elements on; a window of rows that scrolls and stays inside the
 		// list; a search on the label or the group's name, ignoring case.
@@ -1435,11 +1435,11 @@ namespace p2sr::tests {
 			return grouped && second && end && top && on && matches && group && none && all;
 		}
 
-		// the editor with 120 mods' elements (#585): only the shown ones get a
+		// the editor with 120 mods' elements: only the shown ones get a
 		// frame; the picker lists every element, finds one, turns it on (a
 		// frame, selected, saved in the edited layout only) and off again
 		// with Remove; while it is open the selected element keeps its options
-		// and its keys (#1213), the search takes the keys only while it has the
+		// and its keys, the search takes the keys only while it has the
 		// focus, and Escape closes the picker, not the editor.
 		bool test_editor_picker( ) {
 			using hud::layout_id_t;
@@ -1553,7 +1553,7 @@ namespace p2sr::tests {
 		// strip at the top (64 dp, scaling with the screen as the UI does;
 		// 104 on a screen narrower than 3:2, where it takes two rows); no
 		// element, or one below the strip, leaves it at the top. With nothing
-		// selected it starts on the edge the elements cover less (#875).
+		// selected it starts on the edge the elements cover less.
 		bool test_editor_bar_rule( ) {
 			const bool top = hud::editor_bar_bottom( { 640.0f, 0.0f, 240.0f, 100.0f }, 1920.0f, 1080.0f ) &&
 			                 hud::editor_bar_bottom( { 0.0f, 60.0f, 50.0f, 50.0f }, 1920.0f, 1080.0f );
@@ -1580,7 +1580,7 @@ namespace p2sr::tests {
 			return top && below && none && scaled && wrapped && start;
 		}
 
-		// the resize handle's hit and snap_resize (#875): the corner kept, the
+		// the resize handle's hit and snap_resize: the corner kept, the
 		// shape kept, the farther edge following the pointer, an edge near a
 		// target moving onto it with its guide, the scale within its range and
 		// the box on the screen; Alt (distance 0) snaps nothing.
@@ -1627,7 +1627,7 @@ namespace p2sr::tests {
 			return hit && followed && onto && least && most && inside;
 		}
 
-		// Undo (#875): Remove, Reset, Reset layout and Copy to all layouts
+		// Undo: Remove, Reset, Reset layout and Copy to all layouts
 		// each come undone in turn, by the button or Ctrl+Z, the element that
 		// was selected selected again; nothing to undo does nothing.
 		bool test_editor_undo( ) {
@@ -1689,7 +1689,7 @@ namespace p2sr::tests {
 			return empty && removed && back && reset && unreset && copied && uncopied && unreset_all && fresh;
 		}
 
-		// the resize handle (#875): a press on the selected frame's corner
+		// the resize handle: a press on the selected frame's corner
 		// resizes it, its top-left corner kept; free (Alt) it follows the
 		// pointer, else its edge snaps to the screen's centre line with a
 		// guide; the size is saved on release, in whole percents, and - and +
@@ -1757,7 +1757,7 @@ namespace p2sr::tests {
 			if( !rig.start( ) || !rig.open( ) )
 				return false;
 
-			// it starts at the bottom: the timer covers the top strip (#875).
+			// it starts at the bottom: the timer covers the top strip.
 			hud::HudEditor& editor = rig.m_editor;
 			const bool      opened = !editor.bar_hidden( ) && editor.bar_bottom( ) && !editor.bar_passive( );
 
@@ -1949,7 +1949,7 @@ namespace p2sr::tests {
 			return none && stock.m_hud.split_count( ) == 3 && stock.m_hud.pushes( ) == alone.m_hud.pushes( );
 		}
 
-		// a watched challenge mode demo (#530) shows the challenge mode HUD
+		// a watched challenge mode demo shows the challenge mode HUD
 		// even though playback doesn't report challenge mode: the time, the
 		// splits as the demo reaches them against the PB, and the finish;
 		// a seek back takes the splits back.
@@ -2000,7 +2000,7 @@ namespace p2sr::tests {
 			return armed && layout && entry && finished && rewound;
 		}
 
-		// a chamber's split triggers on the HUD (#313), with no PB: the timer,
+		// a chamber's split triggers on the HUD, with no PB: the timer,
 		// the matcher holding the loaded map's set, and the HUD.
 		struct route_rig_t {
 			Events            m_events;
@@ -2116,7 +2116,7 @@ namespace p2sr::tests {
 			return loaded && started && hit && restarted && moved && bare;
 		}
 
-		// a coop chamber's pair of splits is one row (#723), reached once both
+		// a coop chamber's pair of splits is one row, reached once both
 		// players are there.
 		bool test_coop_checkpoints( ) {
 			route_rig_t rig;
@@ -2130,8 +2130,8 @@ namespace p2sr::tests {
 			rig.m_timer.split( "Ground Orange", rig.m_tick + 100 );
 			rig.frame( );
 
-			// a pill per player (#1101): Blue's muted; without a PB no delta,
-			// so a dash, never the player's time (#1127).
+			// a pill per player: Blue's muted; without a PB no delta,
+			// so a dash, never the player's time.
 			const auto pill = []( const pill_view_t& view, bool reached, const char* text ) {
 				return view.m_shown && view.m_reached == reached && std::strcmp( view.m_text, text ) == 0;
 			};
@@ -2152,7 +2152,7 @@ namespace p2sr::tests {
 			return loaded && first && both;
 		}
 
-		// which split rows show (#1127): one the comparison has no time for
+		// which split rows show: one the comparison has no time for
 		// shows only once the attempt reaches it; a comparison without split
 		// times hides none.
 		bool test_split_row_shown( ) {
@@ -2160,7 +2160,7 @@ namespace p2sr::tests {
 			       !hud::split_row_shown( false, false, true ) && hud::split_row_shown( false, false, false );
 		}
 
-		// a pill holds only its player's delta (#1127): a dash before they
+		// a pill holds only its player's delta: a dash before they
 		// get there or without their split in the comparison, never their
 		// time or the comparison's, and gold only with a delta.
 		bool test_pill_delta( ) {
@@ -2191,7 +2191,7 @@ namespace p2sr::tests {
 		}
 
 		// a coop run against a PB that never reached Button Stick or End
-		// Trigger (#1127): their rows are hidden until a player of this
+		// Trigger: their rows are hidden until a player of this
 		// attempt reaches one; a row ahead shows the PB's time there as the
 		// target in the time column, with no delta; a reached row's delta is
 		// when both players got there against the PB's both, and each pill
@@ -2262,7 +2262,7 @@ namespace p2sr::tests {
 			return passed;
 		}
 
-		// a coop guest's HUD (#428): no server in the process, so the state
+		// a coop guest's HUD: no server in the process, so the state
 		// has no server players; the bridge fills the local player from the
 		// client's entity and its button commands (ClientButtons), and the
 		// guest's own events (cm_timer_start from its statistics, the stop
@@ -2391,7 +2391,7 @@ namespace p2sr::tests {
 			return shown && moving && before && split && finished;
 		}
 
-		// a small table like an element declares one (#500), and its choices.
+		// a small table like an element declares one, and its choices.
 		constexpr setting_choice_t sample_choices[]{ { "short", "Short" }, { "long", "Long" } };
 		constexpr hud::option_t    sample_options[]{
             { "rows", "Rows", hud::option_type_t::toggle, 1, 0, 1, 0, nullptr, 0, nullptr, nullptr },
@@ -2421,7 +2421,7 @@ namespace p2sr::tests {
 			                    !hud::valid_options( bad_id, 1 ) &&
 			                    !hud::valid_options( sample_options, hud::max_element_options + 1 );
 
-			// a group's heading over the option that starts it (#1221): 1 to 15 characters.
+			// a group's heading over the option that starts it: 1 to 15 characters.
 			option_t grouped[]{ sample_options[ 0 ], sample_options[ 1 ] };
 			grouped[ 1 ].m_group = "Numbers";
 			const hud::option_table_t grouped_table{ grouped, 2 };
@@ -2551,7 +2551,7 @@ namespace p2sr::tests {
 			return trimmed && window && fill;
 		}
 
-		// hud_layouts.json (#1330): a layout's name and its elements that
+		// hud_layouts.json: a layout's name and its elements that
 		// differ from their defaults, with only the fields that differ;
 		// elements at their defaults and empty layouts are left out; it reads
 		// back the same, a mod's element not loaded is kept as it is, and a
@@ -2635,7 +2635,7 @@ namespace p2sr::tests {
 			return written && back && kept && refused && loose;
 		}
 
-		// the per-mode values from before hud_layouts.json (#1330), in a
+		// the per-mode values from before hud_layouts.json, in a
 		// config fixture: hud.<layout>.<id> and hud_name.<layout> move into
 		// the file at the first start and go back to their defaults, so they
 		// leave the config; a second start reads the file, registers none of
@@ -2701,7 +2701,7 @@ namespace p2sr::tests {
 
 		// each layout keeps its own options, read back by a
 		// later install; Reset puts the defaults back; a mod's element (no
-		// m_apply) takes the common options, and no others (#512).
+		// m_apply) takes the common options, and no others.
 		bool test_option_layouts( ) {
 			using hud::layout_id_t;
 			TempFolder folder{ "hud_options" };
@@ -2804,7 +2804,7 @@ namespace p2sr::tests {
 			return quiet && changed && pushed > 0 && timer_view && others && same && still;
 		}
 
-		// the common options reach every element through the UI (#512): the
+		// the common options reach every element through the UI: the
 		// fullgame timer's element, whose document belongs to another feature,
 		// and a mod's take their size, opacity and background in the layout
 		// shown, each only its own, and the UI knows both ids.
@@ -2874,7 +2874,7 @@ namespace p2sr::tests {
 		// the editor's options panel: it lists the selected element's options
 		// (the common ones alone for a mod's), steps and picks them, and
 		// Cancel puts every layout's options back. the frame is the size the
-		// UI measures, which it scales itself (#512).
+		// UI measures, which it scales itself.
 		bool test_editor_options( ) {
 			editor_rig_t rig;
 
@@ -2907,7 +2907,7 @@ namespace p2sr::tests {
 			                     std::strcmp( rig.m_editor.options( )[ hud::option_size ].m_value, "120%" ) == 0;
 
 			// an option pressed is marked focused, so the panel scrolls it into
-			// view (#1221); another selection clears it and moves the serial,
+			// view; another selection clears it and moves the serial,
 			// which scrolls the panel back to its top.
 			const std::int32_t serial = rig.m_editor.options_serial( );
 			rig.m_editor.focus_option( table.count( ) - 1 );
@@ -2929,7 +2929,7 @@ namespace p2sr::tests {
 		}
 
 		// the editor's frame is the element's drawn box at every size and
-		// anchor (#522), the status chips included; a new size tweens from
+		// anchor, the status chips included; a new size tweens from
 		// the box shown to the new one, through the boxes the element's
 		// scale draws on the way, starting with the scale, before the UI
 		// has measured the new size. the bar keeps off the selected chips.
@@ -2984,7 +2984,7 @@ namespace p2sr::tests {
 			return fits && chips && grown;
 		}
 
-		// nothing ends up off the screen (#522): a drop past an edge stays
+		// nothing ends up off the screen: a drop past an edge stays
 		// on it at any size, and an element grown at the screen's edge moves
 		// back on it first, keeping its anchor, so it never grows through a
 		// place off it.
@@ -3042,7 +3042,7 @@ namespace p2sr::tests {
 			return drop && kept && shrunk;
 		}
 
-		// the dragged element's frame never tweens (#522): a size still on
+		// the dragged element's frame never tweens: a size still on
 		// its way ends when the element is grabbed, and the frame is where
 		// the pointer holds it on every move.
 		bool test_editor_drag_direct( ) {
@@ -3084,7 +3084,7 @@ namespace p2sr::tests {
 			return grabbed && direct && dropped;
 		}
 
-		// the readouts' numbers (#501): rounded to the decimal places, a dot
+		// the readouts' numbers: rounded to the decimal places, a dot
 		// whatever the locale, never "-0", an em dash for nothing to show.
 		bool test_readout_format( ) {
 			const auto shown = []( float value, std::size_t decimals, const char* expected ) {
@@ -3165,7 +3165,7 @@ namespace p2sr::tests {
 					     values[ option ] == ( readout == 1 && axis == 2 ? 0 : 1 );
 				}
 
-				// the position alone has a point (#1405), its origin by default.
+				// the position alone has a point, its origin by default.
 				const std::size_t point = table.find( "point" );
 				ok = ok && values[ table.find( "decimals" ) ] == 2 && values[ table.find( "title" ) ] == 1 &&
 				     values[ table.find( "labels" ) ] == 1 && values[ table.find( "layout" ) ] == 0 &&
@@ -3252,7 +3252,7 @@ namespace p2sr::tests {
 			rig.m_state.m_player.m_position.m_z = 900.0f;
 			rig.frame( );
 
-			// (each with its width, at once: the decimals changed, #1206)
+			// (each with its width, at once: the decimals changed)
 			const bool whole = off && std::strcmp( hud.readout_text( 0, 0 ), "150" ) == 0 &&
 			                   std::strcmp( hud.readout_text( 0, 1 ), "-201" ) == 0 &&
 			                   std::strcmp( hud.readout_text( 0, 2 ), "64.03" ) == 0 && hud.pushes( ) == before + 4;
@@ -3271,7 +3271,7 @@ namespace p2sr::tests {
 		// the position shows the origin by default and never asks for the
 		// view offset then; pointed at the eye it shows the origin plus the
 		// view offset, read while it shows, an em dash where the eye isn't
-		// known, and the choice is saved by its id (#1405).
+		// known, and the choice is saved by its id.
 		bool test_readout_eye( ) {
 			editor_rig_t rig;
 
@@ -3357,7 +3357,7 @@ namespace p2sr::tests {
 		}
 
 		// Run mode shows a readout at most 2 decimal places, as the speedrun
-		// rules allow (#596): a layout set to 9 shows 2 in Run mode and 9 in
+		// rules allow: a layout set to 9 shows 2 in Run mode and 9 in
 		// Practice, and switching the mode reads the axes again.
 		bool test_readout_run_mode( ) {
 			const bool capped = hud::shown_decimals( 9, run_mode_t::run ) == 2 &&
@@ -3432,7 +3432,7 @@ namespace p2sr::tests {
 			return preview_ok && level_ok;
 		}
 
-		// the performance overlay's numbers (#502): the frame rate and frame
+		// the performance overlay's numbers: the frame rate and frame
 		// time over the newest half second, the 1% low (the slowest 1% of
 		// frames, one at least) and the slowest and fastest frames over five
 		// seconds; nothing known without a frame; the ring keeps the newest.
@@ -3509,7 +3509,7 @@ namespace p2sr::tests {
 			return empty && even && low && windows && half && crossing && ring;
 		}
 
-		// the graphs (#502): frames into columns of 1/30 s, a long frame
+		// the graphs: frames into columns of 1/30 s, a long frame
 		// filling each column it covers; a column's points as a fraction of
 		// the graph's top, the columns not there yet empty.
 		bool test_perf_graph( ) {
@@ -3633,7 +3633,7 @@ namespace p2sr::tests {
 
 			// on: a second at 100 FPS formats the frame rate once on, then at
 			// each refresh it reads differently (once here: "100" from then);
-			// its width follows when its length changes (#1206).
+			// its width follows when its length changes.
 			const std::size_t index = rig.find( "performance" );
 			const bool        shown = registry.set_visible( index, true );
 			pushes                  = rig.m_hud.pushes( );
@@ -3703,7 +3703,7 @@ namespace p2sr::tests {
 			return opened && parts;
 		}
 
-		// a value's width follows its text (#1206): wider at once, narrower
+		// a value's width follows its text: wider at once, narrower
 		// only once a shorter text held for fit_hold_seconds (the longest of
 		// them), at once when an option changed what shows.
 		bool test_fit_hold( ) {
@@ -3728,7 +3728,7 @@ namespace p2sr::tests {
 			return grew && held && settled && flicker && at_once;
 		}
 
-		// the overlay's latencies (#1207): the input delay's average over the
+		// the overlay's latencies: the input delay's average over the
 		// newest half second and its 1% high (the 99th percentile over five
 		// seconds), to the display once the layer gives a display time and
 		// back to the present when none came for two seconds; the render
@@ -3788,7 +3788,7 @@ namespace p2sr::tests {
 			return present && screen && render && fell;
 		}
 
-		// nothing is timed unless a latency shows (#1207): the source isn't
+		// nothing is timed unless a latency shows: the source isn't
 		// asked while every latency option is off or the overlay hidden, is
 		// told once when they stop, and is asked for only what shows.
 		bool test_perf_latency_source( ) {
@@ -3846,7 +3846,7 @@ namespace p2sr::tests {
 		}
 
 		// a rate past what fps_max allows reads as 999, so the overlay's rates
-		// are three digits at most (#1206).
+		// are three digits at most.
 		bool test_perf_rate_cap( ) {
 			hud::Performance performance;
 			hud::perf_view_t view{ };
@@ -3869,7 +3869,7 @@ namespace p2sr::tests {
 			return capped;
 		}
 
-		// one recorded tick of the player for the movement stats (#615).
+		// one recorded tick of the player for the movement stats.
 		struct recorded_tick_t {
 			std::int32_t m_tick;
 			bool         m_grounded;
@@ -4081,7 +4081,7 @@ namespace p2sr::tests {
 			return refused && listed && fresh && stats && quiet && run;
 		}
 
-		// ---- coop connection (#612) ------------------------------------------------------
+		// ---- coop connection ------------------------------------------------------
 
 		// a connection reads calm with its numbers rounded, warns at a limit
 		// and keeps warning for its hold, and shows what stands in for a
@@ -4204,7 +4204,7 @@ namespace p2sr::tests {
 			const bool off = hidden && rig.m_connection_reads == 5;
 
 			// the editor's preview: a good sample where nothing is read; out
-			// of coop it shows too, saying it is for coop only (#875), and is
+			// of coop it shows too, saying it is for coop only, and is
 			// held hidden again once the editor closes.
 			rig.m_state.m_coop_role = coop_role_t::none;
 			registry.set_visible( index, true );
@@ -4225,7 +4225,7 @@ namespace p2sr::tests {
 			return single && read && waits && again && warns && split && online && left && off && sample && held;
 		}
 
-		// ---- sharing (#616) ------------------------------------------------------------
+		// ---- sharing ------------------------------------------------------------
 
 		// what the share tests put on the clipboard, in place of the player's.
 		std::string g_clipboard;

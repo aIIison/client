@@ -26,7 +26,7 @@ namespace p2sr::tests {
 		// a run mode setup with every row installed, at its default. no row is
 		// pending approval (the modpacks were approved in #1455), so the fixes
 		// reason gives the line for what it can't name.
-		// the rules reason comes with fps_max at 1000 (#978).
+		// the rules reason comes with fps_max at 1000.
 		preflight::setup_t stock_setup( std::uint32_t reasons ) {
 			preflight::setup_t setup{ };
 			const bool         rules = ( reasons & bit( reason_t::rules ) ) != 0;
@@ -96,7 +96,7 @@ namespace p2sr::tests {
 
 		// instant savestates' line counts and holds a start; its button
 		// restarts for runs where the badge offers that, else it waits for
-		// the next start (#1019).
+		// the next start.
 		bool test_instant_line( ) {
 			preflight::setup_t setup = stock_setup( bit( reason_t::instant_savestates ) );
 			setup.m_badge.m_restart  = run_mode::restart_offer_t::for_runs;
@@ -116,7 +116,7 @@ namespace p2sr::tests {
 
 		// each setting outside the rules is a line of its own whose button
 		// sets the nearest allowed value; test mode's line is there but never
-		// holds a start (#978).
+		// holds a start.
 		bool test_rule_lines( ) {
 			static_assert( run_mode::rules[ 0 ].m_max == 999.0f && run_mode::rules[ 1 ].m_max == 140.0f,
 			               "fps_max, then cl_fov" );
@@ -162,7 +162,7 @@ namespace p2sr::tests {
 		// a setting the rules ban changing goes back to the game's own value
 		// (rate to its start value), one that isn't a number to the game's
 		// default; the tickrate and a setting outside earlier in the run
-		// have no button, only when they clear (#992).
+		// have no button, only when they clear.
 		bool test_rule_kinds( ) {
 			const std::size_t  rate       = rule_named( "rate" );
 			const std::size_t  sense      = rule_named( "sensitivity" );
@@ -215,7 +215,7 @@ namespace p2sr::tests {
 			const bool legal = lines_for( stock_setup( 0 ), lines ) == 0;
 
 			// a modpack Run mode doesn't allow is named; the attempt still
-			// counts (#1455).
+			// counts.
 			preflight::setup_t setup = stock_setup( bit( reason_t::modpacks ) | bit( reason_t::practice ) |
 			                                        bit( reason_t::fixes ) | bit( reason_t::cheats ) );
 			copy_text( setup.m_modpack, "textures" );
@@ -387,7 +387,7 @@ namespace p2sr::tests {
 		}
 
 		// a setting outside the rules: its fix sets the nearest allowed
-		// value through the client, and the line goes (#978).
+		// value through the client, and the line goes.
 		bool test_screen_rule_fix( ) {
 			rig_t rig;
 
@@ -651,7 +651,7 @@ namespace p2sr::tests {
 		// a line about the run so far doesn't hold a start that begins a new
 		// attempt, which clears it; it does when the start goes on with the
 		// run, a development command is still on or the coop session keeps its
-		// own cheat mark (#1639). the lines are listed either way.
+		// own cheat mark. the lines are listed either way.
 		bool test_cleared_by_start( ) {
 			struct case_t {
 				reason_t m_reason;
@@ -713,8 +713,8 @@ namespace p2sr::tests {
 		}
 
 		// cheats on earlier: a restart goes straight through, while going on
-		// with the run waits, and Play anyway counts for the next time too
-		// (#1639). the check opened by hand lists the line.
+		// with the run waits, and Play anyway counts for the next time too.
+		// the check opened by hand lists the line.
 		bool test_start_clears( ) {
 			rig_t rig;
 

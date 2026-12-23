@@ -6,7 +6,7 @@
 #include <cstdio>
 #include <cstring>
 
-// the recorded partner's sync (#1429): its words, the level's log of waits,
+// the recorded partner's sync: its words, the level's log of waits,
 // and the run-finished panel's rows from it.
 namespace p2sr::tests {
 	namespace {

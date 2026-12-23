@@ -330,7 +330,7 @@ namespace p2sr::tests {
 			Matcher    matcher;
 
 			// entity inputs are listened to only while an active set has an
-			// input rule (#761).
+			// input rule.
 			if( !matcher.install( events, recorder.listener( ) ) ||
 			    events.listener_count( event_t::entity_input ) != 0 || !matcher.set( doors, true, "cm" ) ||
 			    !matcher.active( ) || events.listener_count( event_t::entity_input ) != 1 )
@@ -398,7 +398,7 @@ namespace p2sr::tests {
 			       timer.splits( )[ 0 ].m_split.m_ticks == 150;
 		}
 
-		// an instant savestate keeps how far the set got (#619): a rule that
+		// an instant savestate keeps how far the set got: a rule that
 		// fired after the save fires again once it loads, and progress of a
 		// set that changed since is refused.
 		bool test_matcher_progress( ) {
@@ -1324,7 +1324,7 @@ namespace p2sr::tests {
 			     rules.size( ) == 5 && editor.select( 4 ) && editor.remove( 4 ) && editor.selected( ) == 3 &&
 			     !editor.remove( 9 );
 
-			// a crouch fly split takes the first free number too (#653).
+			// a crouch fly split takes the first free number too.
 			const std::size_t before = rules.size( );
 			ok = ok && editor.add_crouch_fly( ) && editor.add_crouch_fly( ) && rules.size( ) == before + 2 &&
 			     rules[ before ].m_name == "Crouch fly 1" && rules[ before + 1 ].m_name == "Crouch fly 2" &&
@@ -1413,7 +1413,7 @@ namespace p2sr::tests {
 			return ok && recorder.m_log == "start@1 Split 1@2 ";
 		}
 
-		// undo (#874): each change is a step, a drag or a typed name one
+		// undo: each change is a step, a drag or a typed name one
 		// step, and a save makes every step back unsaved.
 		bool test_editor_undo( ) {
 			TempFolder        root{ "triggers_undo" };
@@ -1554,7 +1554,7 @@ namespace p2sr::tests {
 			ok = ok && page.install( sources ) && page.row_count( ) == 3 && page.rows( )[ 0 ].m_current &&
 			     page.rows( )[ 0 ].m_user && !page.revert( 1 ) && page.export_set( 0 );
 
-			// the player's own sets come first, then the base sets under their heading (#902).
+			// the player's own sets come first, then the base sets under their heading.
 			ok = ok && !page.rows( )[ 0 ].m_first_base && page.rows( )[ 1 ].m_first_base &&
 			     std::strcmp( page.rows( )[ 1 ].m_map, "mp_coop_doors" ) == 0 && !page.rows( )[ 2 ].m_first_base;
 
@@ -1665,7 +1665,7 @@ namespace p2sr::tests {
 			     loaded.m_rules.size( ) == 1 && loaded.m_rules[ 0 ].m_name == "Ledge" &&
 			     loaded.m_rules[ 0 ].m_action == action_t::stop && !tools.editor( ).dirty( );
 
-			// a crouch fly split is saved and loaded (#653).
+			// a crouch fly split is saved and loaded.
 			fixture->command( tools, "crouchfly" );
 			fixture->command( tools, "save" );
 			ok = ok && load_for_map( folder.c_str( ), "sp_test", loaded, error ) && loaded.m_rules.size( ) == 2 &&
@@ -2068,7 +2068,7 @@ namespace p2sr::tests {
 			return none && route && skipped;
 		}
 
-		// ---- sharing (#616) ------------------------------------------------------------
+		// ---- sharing ------------------------------------------------------------
 
 		// what the share tests put on the clipboard, in place of the player's.
 		std::string g_clipboard;
@@ -2283,8 +2283,8 @@ namespace p2sr::tests {
 			return ok;
 		}
 
-		// the tools' undo, Stop editing's prompt and the panel's place
-		// (#874), and the world labels it dims.
+		// the tools' undo, Stop editing's prompt and the panel's place,
+		// and the world labels it dims.
 		bool test_trigger_tools_stop( ) {
 			TempFolder        root{ "trigger_tools_stop" };
 			const std::string folder  = root.path( );

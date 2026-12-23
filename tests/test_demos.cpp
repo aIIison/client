@@ -43,10 +43,10 @@ namespace p2sr::tests {
 		namespace fs = std::filesystem;
 
 		// a fullgame demo that ended on a map change: its header counts -552
-		// ticks, its frames play 1750 (#1475). one started from a save, or
+		// ticks, its frames play 1750. one started from a save, or
 		// recorded on after a coop level's transition, carries that clock in
-		// its sign-on (19388): only the frames after the sign-on count (#1480).
-		// one that pauses for good plays to its pause (#1480).
+		// its sign-on (19388): only the frames after the sign-on count.
+		// one that pauses for good plays to its pause.
 		bool test_playback_ticks( ) {
 			const fs::path  folder = fs::temp_directory_path( ) / "p2sr_test_playback_ticks";
 			std::error_code error;
@@ -340,7 +340,7 @@ namespace p2sr::tests {
 			demos::keep_run( run, 30 + demos::max_late_start + 1 );
 			const bool whole = run.size( ) == positions.size( ) && run[ 0 ].m_tick == 0;
 
-			// a demo that started 600 ticks into its run waits at its start (#716).
+			// a demo that started 600 ticks into its run waits at its start.
 			demos::keep_run( run, 630 );
 			const bool late = run.size( ) == positions.size( ) + 1 && run[ 0 ].m_tick == -600 && run[ 1 ].m_tick == 0 &&
 			                  run[ 0 ].m_origin.m_x == 0.0f;
@@ -358,7 +358,7 @@ namespace p2sr::tests {
 			                  demos::demo_tick_at( ticks, 125 ) == 60 && demos::demo_tick_at( ticks, 1 ) == 0 &&
 			                  ticks[ 0 ].m_acknowledged == 2;
 
-			// the last packet's tick is read behind a text (16, "a") too (#1553).
+			// the last packet's tick is read behind a text (16, "a") too.
 			add_packet( demo, 2, 63, { }, 12 );
 			bit_writer_t text;
 			text.put( 16, 6 );
@@ -912,7 +912,7 @@ namespace p2sr::tests {
 
 		bool test_names( ) {
 			// 1700000000 is 2023-11-14 22:13:20 UTC.
-			// no '.' but the extension's: playdemo would take ".41" as one (#282).
+			// no '.' but the extension's: playdemo would take ".41" as one.
 			return demos::file_name( "sp_a1_intro2", 1700000000, 565 ) == "sp_a1_intro2_20231114-221320_9-41.dem" &&
 			       demos::file_name( "sp_a1_intro2", 1700000000, -1 ) == "sp_a1_intro2_20231114-221320_reset.dem" &&
 			       demos::file_name( "mp_coop_doors", 0, 5708 ) == "mp_coop_doors_19700101-000000_1-35-13.dem" &&
@@ -1039,10 +1039,10 @@ namespace p2sr::tests {
 			bool ok                   = store.open( user.c_str( ) ) &&
 			          demos.install( { &events, &store, &recorder, user + "/demos", 2, []( ) { return g_clock; } } );
 
-			// a finished attempt: recorded, stopped at the finish itself (#350),
+			// a finished attempt: recorded, stopped at the finish itself,
 			// moved out under its final name, a PB, and what Watch demo plays;
 			// the level's end that follows records nothing more, and keeps it
-			// for Watch demo from the menu (#426).
+			// for Watch demo from the menu.
 			events.dispatch( frame_event_t{ 1, 0.0f, &state } );
 			events.dispatch( level_start_event_t{ "sp_a1_intro2", 100 } );
 			const bool started = demos.recording( ) && recorder.m_starts == 1 && demos.finished_demo( ).empty( );
@@ -1108,7 +1108,7 @@ namespace p2sr::tests {
 
 		std::int64_t g_finish_clock{ };
 
-		// Watch demo plays the finished attempt's own file (#350): the one
+		// Watch demo plays the finished attempt's own file: the one
 		// filed at its finish, never an older attempt's, and nothing once a
 		// restart or a new map began another attempt; a reset stopping the
 		// game's timer files nothing early.
@@ -1462,7 +1462,7 @@ namespace p2sr::tests {
 			return ok && config.set_integer( setting, 0 ) && demos::keep_setting( config ) == 0;
 		}
 
-		// a watched demo's run (#530): which demos are challenge mode runs,
+		// a watched demo's run: which demos are challenge mode runs,
 		// the run's times from the index and the demo's length, and the
 		// splits replayed from the file, handed to the timer, which follows
 		// the demo's ticks. nothing is written to the store.
@@ -1475,7 +1475,7 @@ namespace p2sr::tests {
 			                   demos::index_name( "/data/demosx/run.dem", "/data/demos" ).empty( );
 
 			// a board run outside the folder is one; a fullgame run's demo
-			// downloaded from speedrun.com, on a chamber's map, isn't (#1475).
+			// downloaded from speedrun.com, on a chamber's map, isn't.
 			const bool kinds = demos::challenge_mode_demo( "sp_a1_intro3", "sp_a1_intro3_x.dem", false ) &&
 			                   demos::challenge_mode_demo( "sp_a1_intro3", "", true ) &&
 			                   !demos::challenge_mode_demo( "sp_a1_intro3", "", false ) &&
@@ -2258,7 +2258,7 @@ namespace p2sr::tests {
 			const setting_id_t      list = config.find( demos::CommandBlock::list_setting );
 			settings::SettingsModel model( config );
 
-			// all by default (#719): only input and what coop timing needs run.
+			// all by default: only input and what coop timing needs run.
 			const char* exec       = "exec autoexec";
 			const char* timing     = "stop_transition_videos_fadeout 1";
 			const bool  default_on = block.filter( exec )[ 0 ] == '\0' && block.filter( "echo hi" )[ 0 ] == '\0' &&
@@ -2303,7 +2303,7 @@ namespace p2sr::tests {
 			return installed && default_on && listed && edited && shown && reset && modes && removed && kept;
 		}
 
-		// ---- Plugin Demo Data (#583, #1018) -----------------------------------------
+		// ---- Plugin Demo Data -----------------------------------------
 
 		// one custom data frame as the recorder writes it: a callback, the
 		// cursor, then the message.
@@ -2674,7 +2674,7 @@ namespace p2sr::tests {
 			                  timer.splits( )[ 1 ].m_split.m_ticks == 31 && timer.splits( )[ 1 ].m_pb_delta == -4;
 
 			// a demo outside the demo folder the boards don't know (a fullgame
-			// run's from speedrun.com, #1475): no challenge mode run is watched.
+			// run's from speedrun.com): no challenge mode run is watched.
 			const bool other = !watched.watch( unknown.c_str( ) ) && !timer.watching( );
 
 			// coop: the segments' older names for each player's ground split

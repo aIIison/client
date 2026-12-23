@@ -72,7 +72,7 @@ namespace p2sr::tests {
 			    !practice.has( reason_t::mods ) )
 				return false;
 
-			// no shadows on the portal gun is allowed (#769).
+			// no shadows on the portal gun is allowed.
 			values[ static_cast< std::size_t >( feature_t::no_viewmodel_shadow ) ] = 1;
 
 			if( !shows( make_badge( run_mode_t::run, values, available, false, false, clean ), badge_level_t::legal,
@@ -142,17 +142,16 @@ namespace p2sr::tests {
 				++rows;
 			}
 
-			// modpacks left these rows for runs (#415); custom EHM joined them
-			// (#547), the recorded partner (#797), the funnel into portals
-			// (#1059).
+			// modpacks left these rows for runs; custom EHM joined them,
+			// the recorded partner, the funnel into portals.
 			return rows == 10 && strictest_run_status( values, available, run_mode_t::run ) == run_status_t::allowed &&
 			       shows( make_badge( run_mode_t::run, values, available, false, false, { } ), badge_level_t::legal,
 			              "Run \xC2\xB7 legal" );
 		}
 
-		// modpacks count only by what is mounted (#464): allowed ones leave
+		// modpacks count only by what is mounted: allowed ones leave
 		// the run legal; one Run mode doesn't allow, mounted, makes it
-		// unverified with its own reason, and the run still counts (#1455).
+		// unverified with its own reason, and the run still counts.
 		bool test_modpacks_badge( ) {
 			const feature_flags_t available = all_available( );
 			const game_setup_t    clean{ };
@@ -307,7 +306,7 @@ namespace p2sr::tests {
 			rig.m_run_mode.set_plugins( false );
 
 			// a modpack Run mode doesn't allow mounted and taken out again: one
-			// badge each way (#464, #1013), and p2sr_status names it.
+			// badge each way, and p2sr_status names it.
 			const std::size_t unmounted = rig.m_badges;
 			rig.m_run_mode.set_unapproved_modpack( "textures" );
 			rig.m_run_mode.set_unapproved_modpack( "textures" );
@@ -471,7 +470,7 @@ namespace p2sr::tests {
 
 		// Practice's sv_cheats goes off a frame after the switch to Run, so the
 		// attempt going on is marked; the restart's new attempt isn't, even
-		// with a fullgame run going (#1639).
+		// with a fullgame run going.
 		bool test_restart_forgets( ) {
 			run_rig_t rig;
 
@@ -502,7 +501,7 @@ namespace p2sr::tests {
 			return marked && waits && shows( badge, badge_level_t::legal, "Run \xC2\xB7 legal" );
 		}
 
-		// a Solo Co-op run keeps sv_cheats on (#401): its run remembers
+		// a Solo Co-op run keeps sv_cheats on: its run remembers
 		// nothing, even when the allowance can't be told for a moment on a
 		// loading screen.
 		bool test_solo_coop_not_remembered( ) {
@@ -676,7 +675,7 @@ namespace p2sr::tests {
 		}
 
 		// test mode, a development command and a setting outside the rules
-		// each make the badge not legal (#978); only test mode leaves an
+		// each make the badge not legal; only test mode leaves an
 		// attempt counting, since it never reaches the boards anyway.
 		bool test_legality_reasons( ) {
 			const feature_flags_t  available = all_available( );
@@ -722,7 +721,7 @@ namespace p2sr::tests {
 			return rule.m_kind == rule_kind_t::range ? rule.m_min : rule.m_value;
 		}
 
-		// every row of the table (#992), with one value it allows and one it
+		// every row of the table, with one value it allows and one it
 		// doesn't, read with no start value; the table must name each row.
 		bool test_rule_table( ) {
 			const float nan      = std::nanf( "" );
@@ -856,7 +855,7 @@ namespace p2sr::tests {
 			       none == 0;
 		}
 
-		// rate is the game's own (#992): the engine's 10000, or the value it
+		// rate is the game's own: the engine's 10000, or the value it
 		// had as the game started when that lies in the engine's 1000 to
 		// 30000 (Steam's own setting gives 30000); any other value, and a
 		// start value outside, read as changed. the fix sets it back.
@@ -991,7 +990,7 @@ namespace p2sr::tests {
 			       shows( rig.m_run_mode.badge( ), badge_level_t::legal, "Run \xC2\xB7 legal" );
 		}
 
-		// the tickrate is read as a map comes in, never per frame (#992).
+		// the tickrate is read as a map comes in, never per frame.
 		bool test_tickrate( ) {
 			run_rig_t rig;
 
@@ -1025,7 +1024,7 @@ namespace p2sr::tests {
 		}
 
 		// a setting outside the rules while an attempt is played keeps
-		// marking it once set back, like sv_cheats (#992); a reset forgets
+		// marking it once set back, like sv_cheats; a reset forgets
 		// it. one outside as the attempt starts counts too.
 		bool test_rules_remembered( ) {
 			run_rig_t rig;
@@ -1095,7 +1094,7 @@ namespace p2sr::tests {
 		}
 
 		// a development build is never legal in Run mode and says why; a
-		// release build and practice mode are unchanged (#1055).
+		// release build and practice mode are unchanged.
 		bool test_development_build( ) {
 			feature_values_t values{ };
 			feature_flags_t  available{ };
@@ -1131,7 +1130,7 @@ namespace p2sr::tests {
 		// counting reasons (no attempt saved, nothing uploaded), and the badge
 		// offers the restart that drops them; one without them offers the
 		// restart that adds them for one game wherever the client can
-		// restart, with no setting asked (#1019, #1218).
+		// restart, with no setting asked.
 		bool test_instant_savestates( ) {
 			feature_values_t values{ };
 			feature_flags_t  available{ };
@@ -1177,7 +1176,7 @@ namespace p2sr::tests {
 		}
 
 		// a default start has none of instant savestates' hooks, and
-		// p2sr_status says so; they are no setting (#1218).
+		// p2sr_status says so; they are no setting.
 		bool test_instant_default( ) {
 			const TempFolder temp{ "run_mode_instant" };
 			Client           client;
@@ -1248,14 +1247,14 @@ namespace p2sr::tests {
 		}
 
 		// the client starts in run mode every time, p2sr_status lists the
-		// badge, and an attempt that touched practice is never stored (#326).
+		// badge, and an attempt that touched practice is never stored.
 		bool test_client_modes( ) {
 			const TempFolder temp{ "run_mode" };
 			const char*      map = "sp_a1_intro3";
 			Client           client;
 
-			// modpacks are on by default and are allowed (#1455), and no
-			// modpack is mounted, so they leave the badge alone (#464).
+			// modpacks are on by default and are allowed, and no
+			// modpack is mounted, so they leave the badge alone.
 			if( !client.startup( { temp.path( ), false, false } ) || client.mode( ) != run_mode_t::run ||
 			    !client.feature_active( feature_t::modpacks ) )
 				return false;
@@ -1263,7 +1262,7 @@ namespace p2sr::tests {
 			std::string status;
 			client.print_status( &collect_line, &status );
 
-			// a development build is never legal (#1055); a release build (a
+			// a development build is never legal; a release build (a
 			// tag's, built with P2SR_VERSION) is, with nothing else on.
 			const bool development = update_check::is_dev_build( version( ) );
 			const bool legal =
@@ -1334,7 +1333,7 @@ namespace p2sr::tests {
 
 			fs::copy_file( library, target / library.filename( ), fs::copy_options::overwrite_existing, error );
 
-			// no modpack is mounted: the mod is the only reason (#464).
+			// no modpack is mounted: the mod is the only reason.
 			Client client;
 
 			if( error || !client.startup( { temp.path( ), false, false } ) )
@@ -1344,7 +1343,7 @@ namespace p2sr::tests {
 			client.print_status( &collect_line, &status );
 			client.shutdown( );
 
-			// a release build's badge only names the mod; a development build is also not legal (#1055).
+			// a release build's badge only names the mod; a development build is also not legal.
 			const char* expected =
 			    update_check::is_dev_build( version( ) )
 			        ? "[p2sr]   badge: Run \xC2\xB7 not legal\n[p2sr]     - Unverified mods loaded\n[p2sr]     - "

@@ -405,7 +405,7 @@ namespace p2sr::tests {
 			return ok;
 		}
 
-		// Controls lists each action's keys in Your keys (#1270); a key bound
+		// Controls lists each action's keys in Your keys; a key bound
 		// there stays on the action through a rename, and an action waiting
 		// for its key shows there until it has one.
 		bool test_controls_section( ) {

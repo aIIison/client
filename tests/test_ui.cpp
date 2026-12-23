@@ -213,7 +213,7 @@ namespace p2sr::tests {
 			const float hidden = toast_stack::clear( start, { 1050.0f, 560.0f, 0.0f, 0.0f }, 1280.0f, 720.0f, dp );
 			const float low    = toast_stack::clear( 300.0f, { 1050.0f, 660.0f, 200.0f, 30.0f }, 1280.0f, 720.0f, dp );
 
-			// the main menu (#945): the stack keeps above both the full-width
+			// the main menu: the stack keeps above both the full-width
 			// footer and the backdrop's caption over it.
 			const float footer  = toast_stack::clear( start, { 0.0f, 668.8f, 1280.0f, 51.2f }, 1280.0f, 720.0f, dp );
 			const float caption = toast_stack::clear( footer, { 1048.0f, 636.8f, 180.0f, 16.0f }, 1280.0f, 720.0f, dp );
@@ -358,7 +358,7 @@ namespace p2sr::tests {
 			                   image.m_height == 1 && image.m_pixels.size( ) == 8 && image.m_pixels[ 0 ] == 128 &&
 			                   image.m_pixels[ 3 ] == 128;
 
-			// nearest pixel (#1415) goes with the picture, and with a new one.
+			// nearest pixel goes with the picture, and with a new one.
 			bool       nearest{ true };
 			const bool smooth   = find_ui_image( "?p2sr/image/test-image", image, &nearest ) && !nearest;
 			const bool replaced = add_ui_image( "test-image", 2, 1, red, true ) && ui_image_count( ) == before + 1 &&
@@ -538,7 +538,7 @@ namespace p2sr::tests {
 			       os::decode_sdl_event( nullptr, 0, events, 8 ) == 0;
 		}
 
-		// number controls step alike (#650): from typed values to the grid,
+		// number controls step alike: from typed values to the grid,
 		// ten steps with Shift, a tenth with Alt but never finer than shown.
 		bool test_number_steps( ) {
 			const auto close_to = []( double value, double wanted ) { return std::fabs( value - wanted ) < 1e-9; };
@@ -668,7 +668,7 @@ namespace p2sr::tests {
 		}
 
 		// Ctrl+F finds a screen's search, Escape empties it before it leaves
-		// the screen, and every other key goes where it went (#642).
+		// the screen, and every other key goes where it went.
 		bool test_find_field( ) {
 			using find_field::action_t;
 			const auto press = []( os::key_t key, std::uint32_t modifiers, bool filled ) {
@@ -735,12 +735,12 @@ namespace p2sr::tests {
 			fade.start( 1.0f, 30.0 );
 			const bool still = fade.done( 30.0 ) && fade.opacity( 30.0 ) == 1.0f;
 
-			// a page left inside its screen group (#645) stays as it is while
+			// a page left inside its screen group stays as it is while
 			// the next one fades in over it, and is gone only then; opened
 			// again meanwhile, it is whole at once.
 			// held at what it showed when the switch began, from when the
 			// next page is shown: here 50 ms later, the time a big page takes
-			// to come up to date (#758).
+			// to come up to date.
 			screen_fade_t next;
 			const double  shown = 40.0 + 0.05;
 			fade.start( 0.0f, 40.0 );
@@ -782,7 +782,7 @@ namespace p2sr::tests {
 			return automatic && chosen && close( ui_dp_ratio( 1080.0f ), 1.0f );
 		}
 
-		// the HUD keeps the height / 900 it always had (#1075), whatever the
+		// the HUD keeps the height / 900 it always had, whatever the
 		// Interface scale, so players' HUD layouts and sizes don't change.
 		bool test_hud_dp_ratio( ) {
 			const auto close = []( float a, float b ) { return a > b - 0.001f && a < b + 0.001f; };
@@ -878,7 +878,7 @@ namespace p2sr::tests {
 			                 ui.set_hud_element_visible( "timer", false ) &&
 			                 !ui.bind_list( model, "rows", nullptr, 0, nullptr, 0, nullptr );
 
-			// the HUD's style (#512): only for an element this Ui added, with a
+			// the HUD's style: only for an element this Ui added, with a
 			// scale from 0.25 to 4 and an opacity from 0 to 1; none once removed.
 			const float not_a_number = std::nanf( "" );
 			const bool  styled       = ui.set_hud_element_style( "timer", 1.5f, 0.5f, false ) &&
@@ -1211,8 +1211,8 @@ namespace p2sr::tests {
 		}
 
 		// a list that gets shorter (a search, the PBs-only filter) drops
-		// its rows' elements without RmlUi reading past the producer's rows
-		// (#570): the views on the repeated element itself update level with
+		// its rows' elements without RmlUi reading past the producer's rows:
+		// the views on the repeated element itself update level with
 		// data-for, so they can read a dropped row first; it reads blank.
 		struct list_log_t final : Rml::SystemInterface {
 			int m_misses{ };
@@ -1336,7 +1336,7 @@ namespace p2sr::tests {
 			return shown && shrunk && quiet && guarded;
 		}
 
-		// a hidden document costs nothing a frame (#758): a change made in it
+		// a hidden document costs nothing a frame: a change made in it
 		// while hidden waits, and is applied on the frame it's shown again.
 		bool test_ui_hidden_document_idle( ) {
 			list_log_t    log;
@@ -1392,7 +1392,7 @@ namespace p2sr::tests {
 			}
 		};
 
-		// the RmlUi patch (#760, third_party/rmlui/P2SR_PATCHES.md): a one-line
+		// the RmlUi patch (third_party/rmlui/P2SR_PATCHES.md): a one-line
 		// text that changes into one of the same width keeps its layout, as a
 		// timer in a monospaced font does on every tick; any other change lays
 		// the document out again.
@@ -1453,7 +1453,7 @@ namespace p2sr::tests {
 		}
 
 		// the speed and timer panels drop their fixed width with the meter,
-		// the pace and the splits it was meant for (#1066). the layout test
+		// the pace and the splits it was meant for. the layout test
 		// below can't tell: it reads every list as shown.
 		bool test_hud_hidden_parts_free_space( ) {
 			const auto holds = []( const char* file, const char* text ) {
@@ -1466,7 +1466,7 @@ namespace p2sr::tests {
 			       holds( "../src/ui/screens/hud/timer.rml", ".lean .width-floor" );
 		}
 
-		// a data-class expression of a HUD document (#1206), read the way the
+		// a data-class expression of a HUD document, read the way the
 		// "hud" model would: view.<option> from the option values, anything
 		// else as shown (a number 1, a list of one, a non-empty text).
 		struct hud_expression_t {
@@ -1593,8 +1593,8 @@ namespace p2sr::tests {
 			return text;
 		}
 
-		// the HUD's parts give back their room whatever an option hides
-		// (#1066, #1206), in every built-in element: with each option on and
+		// the HUD's parts give back their room whatever an option hides,
+		// in every built-in element: with each option on and
 		// off, each alone and all at once, in each layout, no part that shows
 		// nothing keeps a box, and what shows reaches every edge of the panel
 		// (no fixed width, room or gap left for a part that isn't there); each
@@ -1696,7 +1696,7 @@ namespace p2sr::tests {
 						stack.push_back( at->GetChild( child ) );
 
 					// a value is as wide as its text, from its width in the
-					// model (.fit, #1206), on it or on its number.
+					// model (.fit), on it or on its number.
 					if( at->IsClassSet( "readout-value" ) ) {
 						bool fits = false;
 						for( int child = -1; !fits && child < at->GetNumChildren( ); ++child ) {
@@ -1858,7 +1858,7 @@ namespace p2sr::tests {
 			return context && checked > 0 && failures == 0;
 		}
 
-		// the HUD editor's options panel (#1221), from hud_editor.rml and the
+		// the HUD editor's options panel, from hud_editor.rml and the
 		// theme, with the Performance element's options as the editor lists
 		// them (the longest table): at 1280x720 and 1920x1080 the panel stays
 		// on screen and its options scroll inside it; every label shows whole
@@ -2139,7 +2139,7 @@ namespace p2sr::tests {
 			return moving && total == 900 && horizontal == 0 && vertical == -900 && fill == 100;
 		}
 
-		// elements get a placement per layout (#336); any RML document can be one.
+		// elements get a placement per layout; any RML document can be one.
 		bool test_hud_registry( ) {
 			Ui               ui;
 			hud::HudRegistry registry;
@@ -2245,7 +2245,7 @@ namespace p2sr::tests {
 			if( !rig.start( ) || rig.m_hud.registry( ).count( ) != hud::Hud::element_count )
 				return false;
 
-			// speed and inputs are off by default (#802); this follows them.
+			// speed and inputs are off by default; this follows them.
 			hud::HudRegistry& registry = rig.m_hud.registry( );
 			for( std::size_t index = 0; index < registry.count( ); ++index ) {
 				if( registry.element( index )->m_id != "speed" && registry.element( index )->m_id != "inputs" )
@@ -2321,7 +2321,7 @@ namespace p2sr::tests {
 			return menu && loading && shown && idle && key && tick && splits && practice && hidden;
 		}
 
-		// the splits panel against each comparison (#250): its label, the
+		// the splits panel against each comparison: its label, the
 		// deltas, the splits ahead, gold colouring and the finished line.
 		bool test_hud_comparison( ) {
 			hud_rig_t rig;
@@ -2400,7 +2400,7 @@ namespace p2sr::tests {
 		}
 
 		// the sum of best, each split's possible time save and the gold
-		// highlight (#613): a gold lights its row up for gold_flash_seconds,
+		// highlight: a gold lights its row up for gold_flash_seconds,
 		// a still HUD pushes nothing while it does or after, and the editor
 		// has an option for each part.
 		bool test_hud_gold( ) {
@@ -2453,7 +2453,7 @@ namespace p2sr::tests {
 			for( const char* id : { "sum_of_best", "gold_flash" } )
 				options = options && table.find( id ) < table.count( ) && ( *view )[ table.find( id ) ] == 1;
 
-			// the time save went with its column (#1211). layouts save options
+			// the time save went with its column. layouts save options
 			// by id, so one saved with it on, or off, loads with its word
 			// skipped and every other option where it was.
 			const hud::option_values_t old =
@@ -2831,10 +2831,10 @@ namespace p2sr::tests {
 			return nullptr;
 		}
 
-		// the list's pages (#898): the client's sections on the layout's
+		// the list's pages: the client's sections on the layout's
 		// pages in its order, an unknown one (an empty section is "General")
-		// on General; the mods' rows are on Mods, which shows them itself
-		// (#1150): every mod's, or one mod's only. a page shows all its
+		// on General; the mods' rows are on Mods, which shows them itself:
+		// every mod's, or one mod's only. a page shows all its
 		// sections under their headings, each a section of the navigation;
 		// a mod shows its sections under its own heading. picking a section
 		// asks the list to scroll there; the scroll spy only moves the
@@ -2845,7 +2845,7 @@ namespace p2sr::tests {
 			config.add( { "fullgame_splits", "client", "Fullgame", "Split per chapter", "Splits per chapter.",
 			              setting_type_t::toggle, 0.0, 0.0, 0.0, nullptr } );
 
-			// the client's keys are game binds on the Controls page (#424): a
+			// the client's keys are game binds on the Controls page: a
 			// client key setting, like the old ones kept to move them there,
 			// is never listed.
 			config.add( { "restart_key", "client", "Challenge mode", "Restart", "An old key.", setting_type_t::key,
@@ -2911,7 +2911,7 @@ namespace p2sr::tests {
 			return pages && first && anchor && picked && spied && hud && mod && out && kept && revealed;
 		}
 
-		// the layout (#898): a feature's section moved whole, single rows
+		// the layout: a feature's section moved whole, single rows
 		// moved out of a long one, and the page of each, with an unknown
 		// section on General.
 		bool test_settings_layout( ) {
@@ -2948,7 +2948,7 @@ namespace p2sr::tests {
 
 			// the navigation: the game's pages first, the client's by use, About last,
 			// a page nobody named just before it, and every list page in it; the
-			// Session settings panel's page (#1079) is in no navigation.
+			// Session settings panel's page is in no navigation.
 			const auto rank = []( const char* id ) { return settings::nav_rank( id ); };
 			const bool nav  = rank( "video" ) < rank( "audio" ) && rank( "audio" ) < rank( "controls" ) &&
 			                 rank( "controls" ) < rank( "hud" ) && rank( "hud" ) < rank( "timer" ) &&
@@ -2968,7 +2968,7 @@ namespace p2sr::tests {
 			return moved && paged && order && nav && listed;
 		}
 
-		// a popup kept on screen (#903): under its button while it fits, else
+		// a popup kept on screen: under its button while it fits, else
 		// above it, else as low as fits, never past the top margin.
 		bool test_popup_top( ) {
 			// a 36-high button with its 200-high popup 4 under it, 720 high, 12 margins.
@@ -2979,7 +2979,7 @@ namespace p2sr::tests {
 			       popup_top( 500.0f, 504.0f, 4.0f, 204.0f, 720.0f, 12.0f ) == 504.0f;
 		}
 
-		// the scroll spy (#898): which section a scroll position shows, where
+		// the scroll spy: which section a scroll position shows, where
 		// a jump scrolls to, and reports held while a jump runs.
 		bool test_scroll_spy( ) {
 			// three sections at 0, 400 and 900 in 1200 of content, 500 in view.
@@ -3048,7 +3048,7 @@ namespace p2sr::tests {
 			const settings::row_t* name    = settings_row( model, "Demo name" );
 			const bool             general = name && std::strcmp( name->m_value, "run" ) == 0;
 
-			// the mods' rows, on Mods (#1150).
+			// the mods' rows, on Mods.
 			settings::SettingsModel mods( config, true );
 			mods.show_page( "mods" );
 			const settings::row_t* restart = settings_row( mods, "Restart" );
@@ -3060,7 +3060,7 @@ namespace p2sr::tests {
 		}
 
 		// a feature row's problem among the client's errors, without the
-		// row's name; a group's problem for the group's rows (#263).
+		// row's name; a group's problem for the group's rows.
 		bool test_feature_reason( ) {
 			const std::vector< std::string > errors{ "hold_fov_extra: not this one", "hold_fov: the reset wasn't found",
 			                                         "hud unavailable: the UI can't draw",
@@ -3076,12 +3076,12 @@ namespace p2sr::tests {
 			       !settings::feature_reason( feature_t::count, errors );
 		}
 
-		// the switchable feature rows as settings rows (#263): saved values
+		// the switchable feature rows as settings rows: saved values
 		// reach the client, a player's edit applies, a console change follows
 		// without applying twice, and a row that can't be used is locked with
 		// its reason and no reset; a practice tool only in practice mode.
 		// each switch sits with its feature's settings, one switch turns
-		// every performance row off and on (#289), and a wide rate steps in
+		// every performance row off and on, and a wide rate steps in
 		// large steps or takes a typed value.
 		bool test_feature_settings( ) {
 			struct client_t {
@@ -3128,7 +3128,7 @@ namespace p2sr::tests {
 
 			// a setting per row a player switches; none that would switch off
 			// the way into the menus, nor for a fix or menu takeover with no
-			// downside (#310). every saved value went to the client.
+			// downside. every saved value went to the client.
 			std::size_t listed = 0;
 
 			for( std::size_t index = 0; index < feature_count; ++index )
@@ -3166,7 +3166,7 @@ namespace p2sr::tests {
 			     config.find( "feature_fix_viewmodel" ) == invalid_setting &&
 			     config.find( "feature_send_heavy_entities" ) == invalid_setting;
 
-			// the two fixes the speedrun moderators want switchable (#1011).
+			// the two fixes the speedrun moderators want switchable.
 			for( const char* fix : { "feature_keep_steam_logon", "feature_frametime_uncap" } ) {
 				const setting_info_t* info = config.info( config.find( fix ) );
 				ok = ok && info && info->m_type == setting_type_t::toggle && info->m_default == 1.0 &&
@@ -3204,7 +3204,7 @@ namespace p2sr::tests {
 			     session.toggle( config.find( "feature_funnel_into_portals" ) );
 
 			// rows approved for runs have no note: the portal gun's shadow
-			// (#769, on Video since #1064) and the performance fixes (#580).
+			// (#769, on Video since #1064) and the performance fixes.
 			settings::SettingsModel video( config, true );
 			video.set_row_state( &settings::FeatureSettings::row_state, &rows );
 			const settings::row_t* shadow =
@@ -3216,7 +3216,7 @@ namespace p2sr::tests {
 			ok                           = ok && cache && !cache->m_locked && !cache->m_note[ 0 ] &&
 			     !settings_row( model, "Shadow receiver cache" );
 
-			// a group's row (#1169): off switches each of its rows off, and it
+			// a group's row: off switches each of its rows off, and it
 			// follows them (one row on is on again); the other rows keep theirs.
 			const setting_id_t faster = config.find( "performance_rendering" );
 			const setting_id_t loads  = config.find( "performance_loading" );
@@ -3248,14 +3248,14 @@ namespace p2sr::tests {
 			     rows.set( feature_t::shadow_cache, 0 ) && !config.toggle( all ) && model.toggle( all ) &&
 			     config.toggle( all ) && client.values[ rate_at ] == 120 && config.integer( rate ) == 120;
 
-			// a rate up to 1000 walks the frame rates (#1172) and takes a typed value.
+			// a rate up to 1000 walks the frame rates and takes a typed value.
 			model.reveal( rate );
 			const settings::row_t* rate_row = settings_row( model, "Partner view rate" );
 			ok = ok && rate_row && model.step( rate, 1 ) && config.integer( rate ) == 144 &&
 			     model.set_value( rate, "130" ) && config.integer( rate ) == 130 && model.step( rate, -1 ) &&
 			     config.integer( rate ) == 120 && client.values[ rate_at ] == 120;
 
-			// a section locked while a map is loaded (#1012): its feature rows
+			// a section locked while a map is loaded: its feature rows
 			// and plain options are locked, the note is the heading's once, a bind can't hold
 			// them, the other rows stay free, and unlocking frees them again.
 			const setting_info_t arm{ "test_arm", "client", "Crosshair", "Arm length", "", setting_type_t::integer,
@@ -3394,7 +3394,7 @@ namespace p2sr::tests {
 			settings::SettingsModel model( config );
 			model.rebuild( );
 
-			// the mods' rows, which the Mods page offers (#1150).
+			// the mods' rows, which the Mods page offers.
 			settings::SettingsModel mods( config, true );
 			mods.rebuild( );
 
@@ -3464,7 +3464,7 @@ namespace p2sr::tests {
 			       cleared && truncated;
 		}
 
-		// a key fills the same rows again in place (#910): the list keeps
+		// a key fills the same rows again in place: the list keeps
 		// every row a search filled, those past the results show nothing,
 		// and only a row that shows something else is turned (fades in
 		// again). A key that finds the same matches changes nothing.
@@ -3527,7 +3527,7 @@ namespace p2sr::tests {
 
 		// a setting changed while Settings is closed isn't worked into the
 		// list until something reads it: opening, or a search from a page.
-		// while it shows, at once (#763).
+		// while it shows, at once.
 		bool test_settings_closed_changes( ) {
 			Ui     ui;
 			Config config;
@@ -4203,7 +4203,7 @@ namespace p2sr::tests {
 			return values && started && escaped && waiting && bound && cleared;
 		}
 
-		// a number field (#310): keys typed only edit its text; Enter
+		// a number field: keys typed only edit its text; Enter
 		// commits, and so does leaving it after an edit. the model then takes
 		// what was typed, clamped into range; text that isn't a number
 		// changes nothing.
@@ -4248,8 +4248,8 @@ namespace p2sr::tests {
 			       std::strcmp( row->m_value, "2" ) == 0;
 		}
 
-		// what an element shows and where belongs to the HUD layout editor
-		// (#310, #336, #1330): the older settings registered while they move
+		// what an element shows and where belongs to the HUD layout editor:
+		// the older settings registered while they move
 		// into hud_layouts.json are state, so no row lists them, in its
 		// section or in a search; the HUD's other settings stay.
 		bool test_settings_placement_rows( ) {
@@ -4526,7 +4526,7 @@ namespace p2sr::tests {
 			                   screen.subsection( other ) == 0 && screen.subsection( mods ) == 0;
 
 			// each page's document lists its sub-sections under its own entry
-			// (Mods lists its mods there, all of them in one list, #880).
+			// (Mods lists its mods there, all of them in one list).
 			bool listed = true;
 
 			for( const char* path :
@@ -4604,7 +4604,7 @@ namespace p2sr::tests {
 			return ok && first != g_fixed_seconds && ui_clock( ) >= first;
 		}
 
-		// p2sr_test_pointer's steps (#574): parsed from words, then played on
+		// p2sr_test_pointer's steps: parsed from words, then played on
 		// the UI's clock one after another, each from where the last ended.
 		bool test_test_pointer( ) {
 			const auto parse = []( std::vector< std::string > words, std::vector< test_pointer_step_t >& steps ) {
@@ -4674,7 +4674,7 @@ namespace p2sr::tests {
 			return ok && pointer.misses( ) == 1 && pointer.x( ) == 7.0f;
 		}
 
-		// p2sr_test_record (#574): the 1/fps steps of wall time, and the QOI encoding.
+		// p2sr_test_record: the 1/fps steps of wall time, and the QOI encoding.
 		bool test_frame_recorder( ) {
 			// a 3x2 BGRX image, 4 bytes of row padding: (10,20,30) twice, then
 			// (11,20,29) (a small step from the last), then a row of it repeated.
@@ -4730,7 +4730,7 @@ namespace p2sr::tests {
 			display::format_date( 0, text, sizeof( text ) );
 			ok = ok && is( "1970-01-01 00:00" );
 
-			// local time (#1246): the same format, moved by the zone's offset (at most 14 h).
+			// local time: the same format, moved by the zone's offset (at most 14 h).
 			const std::int64_t offset = os::local_offset_seconds( 1795960800 );
 			char               utc[ 32 ]{ };
 			display::format_date( 1795960800 + offset, utc, sizeof( utc ) );
@@ -4814,7 +4814,7 @@ namespace p2sr::tests {
 			                  std::strcmp( view.m_gap, "+0.58" ) == 0 && view.m_gap_behind && view.m_attempts == 3;
 
 			// recent PBs, newest first, with what each one improved and when:
-			// one row per chamber, its newest PB (#877).
+			// one row per chamber, its newest PB.
 			const bool recent = view.m_recent_count == 2 &&
 			                    std::strcmp( view.m_recent[ 0 ].m_name, "Portal Carousel" ) == 0 &&
 			                    std::strcmp( view.m_recent[ 0 ].m_time, "9.41" ) == 0 &&
@@ -4838,7 +4838,7 @@ namespace p2sr::tests {
 			const bool unknown = std::strcmp( view.m_world_record, "\xE2\x80\x94" ) == 0 &&
 			                     std::strcmp( view.m_gap, "\xE2\x80\x94" ) == 0;
 
-			// the player's board PBs (#182): Portal Carousel's 9.00 (540
+			// the player's board PBs: Portal Carousel's 9.00 (540
 			// ticks) beats the local 9.41 and is the card's PB and gap;
 			// Portal Gun has only a board time.
 			const board_pb_t pbs[]{ { "sp_a1_intro2", 540, 1700000000 }, { "sp_a1_intro3", 400, 1700000000 } };
@@ -4975,7 +4975,7 @@ namespace p2sr::tests {
 			const bool practice = screen.mode( ) == run_mode_t::practice;
 			screen.key( 70 );
 
-			// Quit asks first (#877): Escape or another entry drops the
+			// Quit asks first: Escape or another entry drops the
 			// question, a second press quits.
 			screen.activate( menu::entry_t::quit );
 			const bool asked = screen.confirming_quit( ) && log.m_log.find( "quit" ) == std::string::npos;
@@ -4998,7 +4998,7 @@ namespace p2sr::tests {
 			       events.listener_count( event_t::frame ) == 0;
 		}
 
-		// the first start's import offer (#1246): shown once per config, only
+		// the first start's import offer: shown once per config, only
 		// with something to offer; each button answers it and hides it.
 		bool test_menu_import_offer( ) {
 			Ui     ui;
@@ -5079,7 +5079,7 @@ namespace p2sr::tests {
 			       !hook.install( nullptr, nullptr ) && !hook.installed( );
 		}
 
-		// p2boost's display adjustment tests (#497).
+		// p2boost's display adjustment tests.
 		bool test_monitor_gamma_curve( ) {
 			// 2.2 is a zero-cost identity; lower values brighten and upper values darken.
 			const float neutral = monitor_gamma_curve( 2.2f );
@@ -5196,7 +5196,7 @@ namespace p2sr::tests {
 			                       "frames queued in DXVK" ) != 0 )
 				return false;
 
-			// what the layer presented (#1175): FIFO for mat_vsync in a window,
+			// what the layer presented: FIFO for mat_vsync in a window,
 			// or why it can't be.
 			describe_presented_mode( 2, true, true, text, sizeof( text ) );
 
@@ -5326,7 +5326,7 @@ namespace p2sr::tests {
 			                                         0x00, 0x74, 0x2d, 0xa1, 0xd8, 0xa5, 0x0d, 0x10, 0x8b,
 			                                         0x08, 0x8b, 0x91, 0xbc, 0x00, 0x00, 0x00 };
 
-			// shaderapivk.so at 0x37ba7 (#510): mov edx,[ebx+8]; test edx,edx; je;
+			// shaderapivk.so at 0x37ba7: mov edx,[ebx+8]; test edx,edx; je;
 			// mov eax,[ebx+0xc]; test eax,eax; je; then the same call.
 			constexpr std::uint8_t linux_commit[]{ 0x8b, 0x53, 0x08, 0x85, 0xd2, 0x74, 0x3e, 0x8b, 0x43, 0x0c, 0x85,
 			                                       0xc0, 0x74, 0x37, 0xa1, 0xf8, 0xaf, 0x11, 0x00, 0x83, 0xec, 0x08,
@@ -5348,7 +5348,7 @@ namespace p2sr::tests {
 		bool test_viewport_scale_gate( ) {
 			// the commit patch, the zero-size clamp and the scaled-view path take
 			// effect only below 1; at 1 (the default) and within float noise of it
-			// the game's viewports pass through untouched (#1014).
+			// the game's viewports pass through untouched.
 			return !viewport_scale_active( 1.0f ) && !viewport_scale_active( 0.9995f ) &&
 			       !viewport_scale_active( 2.0f ) && viewport_scale_active( 0.99f ) && viewport_scale_active( 0.5f ) &&
 			       viewport_scale_active( 1.0f / 640.0f );

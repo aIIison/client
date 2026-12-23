@@ -8,7 +8,7 @@
 #include <cstdio>
 #include <vector>
 
-// the partner beside its path (#1605, docs/recorded_partner.md, "Beside its
+// the partner beside its path (docs/recorded_partner.md, "Beside its
 // path"). the places, ticks and shifts are the board demos'; the tracks between
 // them and the worlds are made here.
 namespace p2sr::tests {

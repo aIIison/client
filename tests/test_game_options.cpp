@@ -248,7 +248,7 @@ namespace p2sr::tests {
 			                    value_is( model, "Anisotropic filtering", "16x" ) &&
 			                    model.step( model.find( "gpu_level" ), 1 ) && value_is( model, "Shader detail", "Low" );
 
-			// the field of view (#210) is a plain cvar: no mat_savechanges.
+			// the field of view is a plain cvar: no mat_savechanges.
 			game.m_log.clear( );
 			const std::size_t fov_index = model.find( "cl_fov" );
 			const bool        fov       = value_is( model, "Field of view", "90" ) && model.step( fov_index, 1 ) &&
@@ -318,7 +318,7 @@ namespace p2sr::tests {
 			game.m_variables[ "gpu_mem_level" ]   = 1.0f;
 			game.m_variables[ "cl_viewmodelfov" ] = 60.0f;
 
-			// the client's own menu sound rows (#584).
+			// the client's own menu sound rows.
 			game.m_variables[ "p2sr_menu_sounds" ]        = 1.0f;
 			game.m_variables[ "p2sr_menu_sounds_volume" ] = 0.8f;
 			GameOptionsModel model( game.sources( ) );
@@ -459,7 +459,7 @@ namespace p2sr::tests {
 			                    !model.capture_key( settings::key_escape ) && !model.capturing( ) &&
 			                    game.m_log.empty( ) && value_is( model, "Jump", "Space, Wheel Down" );
 
-			// E did Use: it does both now (#710), as one bind, and each row shows the other.
+			// E did Use: it does both now, as one bind, and each row shows the other.
 			const bool bound = model.begin_capture( jump ) && model.capture_key( settings::key_named( "e" ) ) &&
 			                   game.m_log == "bind \"e\" \"+use; +jump\";" &&
 			                   value_is( model, "Jump", "E, Space, Wheel Down" ) && value_is( model, "Use", "E" ) &&
@@ -519,9 +519,9 @@ namespace p2sr::tests {
 			return shown && escape && bound && again && other && cleared && removed && kept && many;
 		}
 
-		// a key's two values for a game option (#662): there, back, and only
+		// a key's two values for a game option: there, back, and only
 		// for a number; a percentage is written as its row shows it. a hold
-		// (#903) takes its value while down and the other one when let go.
+		// takes its value while down and the other one when let go.
 		bool test_switch_value( ) {
 			using settings::bind_kind_t;
 			fake_game_t           game = sample_game( );
@@ -890,7 +890,7 @@ namespace p2sr::tests {
 			return pages && console && removed;
 		}
 
-		// Settings' search (#610) finds every page's rows, before any page
+		// Settings' search finds every page's rows, before any page
 		// was opened: a match opens its page at its sub-section with the row
 		// highlighted, and picking a sub-section ends the highlight.
 		bool test_settings_search( ) {
@@ -966,7 +966,7 @@ namespace p2sr::tests {
 		// #249: the FOVs kept in the client's own config, off the Settings
 		// screen: nothing to restore at first, the range is the Video row's,
 		// an unchanged value isn't written again, and it is there after the
-		// config loads again. the portal gun's (#248) is kept beside it.
+		// config loads again. the portal gun's is kept beside it.
 		bool test_remembered_options( ) {
 			TempFolder folder{ "remembered_options" };
 			char       line[ 32 ]{ };
@@ -1106,7 +1106,7 @@ namespace p2sr::tests {
 		}
 
 		// #424: every key a player binds is a game bind on the Controls page,
-		// the client's actions too, after the mouse (#909), and no other page
+		// the client's actions too, after the mouse, and no other page
 		// has one.
 		bool test_keys_on_controls( ) {
 			fake_game_t game                           = sample_game( );
@@ -1397,7 +1397,7 @@ namespace p2sr::tests {
 			return rows && moved && cleared;
 		}
 
-		// #609: Settings rows' binds are listed in Your keys (#1270), named
+		// #609: Settings rows' binds are listed in Your keys, named
 		// after their row, and bound and cleared as any other key row; one
 		// picked from a row's menu waits there without a key.
 		bool test_setting_binds( ) {
@@ -1875,7 +1875,7 @@ namespace p2sr::tests {
 			return first && stepped && reset && toggled && stays && onward && end && home && paged && up && picked;
 		}
 
-		// Key & conditions has no button (#913): a right press on a number
+		// Key & conditions has no button: a right press on a number
 		// row opens its value-bind bar and moves the focus there; a left
 		// press, or a right one on a switch, doesn't.
 		bool test_row_right_click( ) {
@@ -2132,7 +2132,7 @@ namespace p2sr::tests {
 			       reopened && bound && pressed && values && closed && found;
 		}
 
-		// slow walk, fullbright and the funnel (#1059): the rows set the game's cvars
+		// slow walk, fullbright and the funnel: the rows set the game's cvars
 		// only while they differ from the default, and the player's own values come
 		// back when a row goes off and when the game quits.
 		struct cvar_game_t {
@@ -2378,7 +2378,7 @@ namespace p2sr::tests {
 			const bool funnel_run = game.value( "sv_player_funnel_into_portals" ) == 1.0f;
 
 			// the funnel row is practice only in the feature table: locked in a run
-			// without a run exception (#1212), and it says why.
+			// without a run exception, and it says why.
 			char       note[ 160 ]{ };
 			const bool locked =
 			    feature_info( feature_t::funnel_into_portals ).m_run_status == run_status_t::practice_only &&
@@ -2386,7 +2386,7 @@ namespace p2sr::tests {
 			    settings::FeatureSettings::row_state( &rows, config.find( "feature_funnel_into_portals" ), note,
 			                                          sizeof( note ) );
 
-			// slow walk is a held key on Controls (#1268): no row of its own,
+			// slow walk is a held key on Controls: no row of its own,
 			// and its speed is set with nothing else on.
 			rows.set_places( slow, { } );
 			rows.set_places( sp, { } );

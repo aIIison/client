@@ -183,7 +183,7 @@ namespace p2sr::tests {
 			rig.level_end( 60 );
 			rig.load( "sp_a1_intro2", 0 );
 
-			// the first run's segments are the golds (#613): sum of best 3.00,
+			// the first run's segments are the golds: sum of best 3.00,
 			// and this run's 0.50 Container Ride takes 0.50 off it.
 			const bool ahead = split_is( rig.m_timer, 0, "Container Ride", 50 ) &&
 			                   rig.m_timer.splits( )[ 0 ].m_pb_delta == -50 && rig.m_timer.splits( )[ 0 ].m_new_gold &&
@@ -208,7 +208,7 @@ namespace p2sr::tests {
 			       timer::find_split( golds, gold_count, "Container Ride" )->m_ticks == 50;
 		}
 
-		// a practice run (#656), however fast, leaves the category's golds and
+		// a practice run, however fast, leaves the category's golds and
 		// PB as they were.
 		bool test_fullgame_practice_golds( ) {
 			TempFolder folder{ "fullgame" };
@@ -305,7 +305,7 @@ namespace p2sr::tests {
 		}
 
 		// the fullgame HUD element's sum of best, the last split's possible
-		// time save and its gold highlight (#613), from a first run with no
+		// time save and its gold highlight, from a first run with no
 		// history and a second that sets a gold; the editor has an option
 		// for each part.
 		bool test_fullgame_hud_gold( ) {
@@ -324,7 +324,7 @@ namespace p2sr::tests {
 				return false;
 
 			// no history: nothing to save, and no sum of best until the run
-			// finishes (#647), whose segments are it.
+			// finishes, whose segments are it.
 			const char* dash = "\xE2\x80\x94";
 			rig.load( "sp_a1_intro1", 100 );
 			rig.input( "camera_intro", "TeleportToView", "", 200 );
@@ -378,7 +378,7 @@ namespace p2sr::tests {
 			for( const char* id : { "sum_of_best", "gold_flash" } )
 				options = options && table.find( id ) < table.count( ) && values[ table.find( id ) ] == 1;
 
-			// the time save went with its column (#1211): a layout saved with
+			// the time save went with its column: a layout saved with
 			// it off still loads, its word skipped and the highlight's kept.
 			const hud::option_values_t old = hud::parse_options( table, " time_save=0 gold_flash=0" );
 			options                        = options && table.find( "time_save" ) == table.count( ) &&
@@ -396,7 +396,7 @@ namespace p2sr::tests {
 			return empty && first && faded && finished && second && slower && options;
 		}
 
-		// the HUD's sum of best is the selected category's (#1485): after
+		// the HUD's sum of best is the selected category's: after
 		// Cooperative: All Main Courses, Single Player shows its own, before
 		// its run starts, and the coop one comes back with its category.
 		bool test_fullgame_hud_category( ) {
@@ -449,7 +449,7 @@ namespace p2sr::tests {
 			return coop && single && back;
 		}
 
-		// what a mod sees of the fullgame timer (#169): its start, map splits
+		// what a mod sees of the fullgame timer: its start, map splits
 		// (never trigger splits), the finish and a reset, as text.
 		bool test_fullgame_events( ) {
 			rig_t       rig;
@@ -863,7 +863,7 @@ namespace p2sr::tests {
 			return listed && locked && offered && hidden && restored;
 		}
 
-		// a coop guest's run that follows the host's (#237): the host's
+		// a coop guest's run that follows the host's: the host's
 		// category, the host's time per level whatever the guest's own loads
 		// and load removal, no splits or rules of its own, and the category
 		// setting back once the run ends.
@@ -1279,8 +1279,8 @@ namespace p2sr::tests {
 			return all && chapter_6 && plans;
 		}
 
-		// a run from each run save, reset and started from the save again
-		// (#490): it starts at the save's time; the reset (the Restart key,
+		// a run from each run save, reset and started from the save again:
+		// it starts at the save's time; the reset (the Restart key,
 		// Play) leaves the timer idle at 0, also through the old level's end,
 		// which comes with the restored save's tick; the save's start input
 		// then starts a new run at the save's time. The save loads out of
@@ -1351,7 +1351,7 @@ namespace p2sr::tests {
 		}
 
 		// a coop guest's own rules don't start a course run; following the
-		// host's coop_c3 run takes that category (#237).
+		// host's coop_c3 run takes that category.
 		bool test_fullgame_follow_course( ) {
 			rig_t rig;
 
@@ -1384,7 +1384,7 @@ namespace p2sr::tests {
 
 		// a recording that begins with a level holds its ticks from its first
 		// recorded tick, a few ticks after the level start, and the rules time
-		// a run by its demos (#412). the ticks are a hidden game run's: the
+		// a run by its demos. the ticks are a hidden game run's: the
 		// demos of sp_a1_intro1 and sp_a1_intro2 count from ticks 102 and 104,
 		// their levels start at 98 and 94, and they hold 472 and 388 ticks.
 		bool test_fullgame_demo_ticks( ) {
@@ -1437,7 +1437,7 @@ namespace p2sr::tests {
 			return first && held && counting && second && split && finished && idle;
 		}
 
-		// the coop level timing events (#395), as the engine bridge fires them.
+		// the coop level timing events, as the engine bridge fires them.
 		void coop_events( rig_t& rig, bool available ) {
 			rig.m_events.set_available( event_t::coop_level_resume, available );
 			rig.m_events.set_available( event_t::coop_level_transition, available );
@@ -1459,7 +1459,7 @@ namespace p2sr::tests {
 		}
 
 		// paused time counts on sp_a1_wakeup in a single player run, and
-		// nowhere else (#1062): the rules time the Betsrighter console pause.
+		// nowhere else: the rules time the Betsrighter console pause.
 		bool test_fullgame_wakeup_pause( ) {
 			rig_t rig;
 
@@ -1507,7 +1507,7 @@ namespace p2sr::tests {
 			return intro && live && wakeup && after && shown;
 		}
 
-		// a coop run timed by the rules (#396): each level counts from its
+		// a coop run timed by the rules: each level counts from its
 		// resume to its transition, or to its level end without one, and the
 		// start and end inputs still count from their own ticks.
 		bool test_fullgame_coop_rules( ) {
@@ -1579,7 +1579,7 @@ namespace p2sr::tests {
 		}
 
 		// a course's load rule starts the run at its first map's resume, not
-		// at its level start (#396).
+		// at its level start.
 		bool test_fullgame_coop_course_start( ) {
 			rig_t rig;
 
@@ -1612,7 +1612,7 @@ namespace p2sr::tests {
 
 		// without the coop level timing events, a coop level counts from its
 		// start to its end as before, and p2sr_status says the times aren't
-		// the rules' (#396). A followed run holds its time from the guest's
+		// the rules'. A followed run holds its time from the guest's
 		// own transition until the host's split.
 		bool test_fullgame_coop_fallback( ) {
 			rig_t rig;

@@ -17,7 +17,7 @@
 #include <string>
 #include <vector>
 
-// a partner track's links (#1496, docs/recorded_partner.md, "Links"):
+// a partner track's links (docs/recorded_partner.md, "Links"):
 // each kind's rule on demos built here, then the world record demos.
 namespace p2sr::tests {
 	namespace {
@@ -640,7 +640,7 @@ namespace p2sr::tests {
 			return std::abs( tick - wanted ) <= outcome_late;
 		}
 
-		// a keep of the partner's thing for the runner's touch at k (#1557).
+		// a keep of the partner's thing for the runner's touch at k.
 		const tie_t* keep( const replay_demo_t& demo, thing_kind_t kind, std::int32_t k ) {
 			for( const tie_t& tie : demo.m_ties ) {
 				if( tie.m_kind == tie_kind_t::keep && tie.m_touch.m_kind == kind &&
@@ -945,7 +945,7 @@ namespace p2sr::tests {
 				     ok;
 			}
 
-			// its source (#1521): speed gel switched on at 10 straight down onto
+			// its source: speed gel switched on at 10 straight down onto
 			// blue's (the runner's) floor portal, out of its wall portal placed
 			// at 12; orange's own portal by blue's and a bounce sprayer switched
 			// on later don't count. The link waits on the sprayer and blue's
@@ -988,9 +988,9 @@ namespace p2sr::tests {
 			}
 
 			// the partner's own press of the sprayer's unnamed button at 108, as
-			// Vault Entrance's blue (#1521): before it, a portal wait on blue's
-			// floor portal alone, the stream's first. placed after the block
-			// (#1531), the runner on its recorded path at the block minus half of
+			// Vault Entrance's blue: before it, a portal wait on blue's
+			// floor portal alone, the stream's first. placed after the block,
+			// the runner on its recorded path at the block minus half of
 			// what the stream outlasted the pair (160 - 112) frees it too; a
 			// sprayer that never stops needs no wait.
 			{

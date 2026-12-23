@@ -23,9 +23,9 @@
 #include <string>
 #include <vector>
 
-// the partner's clock (#1497, docs/recorded_partner.md): the links
+// the partner's clock (docs/recorded_partner.md): the links
 // played against our game, Exact playback and savestates; and the run's gates, portals and outcomes read
-// from its demos (#962, #1004).
+// from its demos.
 namespace {
 	std::atomic< std::size_t > g_allocations{ };
 }
@@ -245,7 +245,7 @@ namespace p2sr::tests {
 			return ok;
 		}
 
-		// a portal on a panel (#1570): its origin and rotation are from the
+		// a portal on a panel: its origin and rotation are from the
 		// panel, its place and facing in the world come apart. off the panel
 		// again it isn't placed anew.
 		bool test_portal_on_panel( ) {
@@ -274,7 +274,7 @@ namespace p2sr::tests {
 			return ok;
 		}
 
-		// gates on a moving parent (#1573): their origin and rotation are from
+		// gates on a moving parent: their origin and rotation are from
 		// it, so they are where it is at each change, through its own parent
 		// too. on a model's attachment the place isn't known.
 		bool test_gate_on_parent( ) {
@@ -341,7 +341,7 @@ namespace p2sr::tests {
 			return at( "on_arm", 0, { } ) && ok;
 		}
 
-		// a button on a moving parent (#1573, Infinifling Train's claw_1):
+		// a button on a moving parent (Infinifling Train's claw_1):
 		// pressed where its parent is by then.
 		bool test_press_on_parent( ) {
 			demos::PressTracker                  tracker;
@@ -987,7 +987,7 @@ namespace p2sr::tests {
 			const bool refused = !relay_command( bad, 1, nullptr, at, quoted ) &&
 			                     !deliver_command( bad, 1, nullptr, at, quoted );
 
-			// an unnamed button (#1521): the one of its class where the run's stood.
+			// an unnamed button: the one of its class where the run's stood.
 			partner_outcome_t unnamed = press;
 			unnamed.m_name[ 0 ]       = '\0';
 			std::string by_class;
@@ -1286,7 +1286,7 @@ namespace p2sr::tests {
 		// portal_reach of counts as landed; one that landed elsewhere or not
 		// at all is placed for it once outcome_late is past: its own portal
 		// of that pair, the prop_portal of its portal gun's linkage group
-		// (#1026) or where our game last placed it, moved to the run's place
+		// or where our game last placed it, moved to the run's place
 		// and facing with NewLocation, and counted as done for it. without a
 		// portal of that pair to find it is missed.
 		bool test_portal_fallback( ) {
@@ -1325,7 +1325,7 @@ namespace p2sr::tests {
 			partner_outcome_t press = first;
 			press.m_kind            = outcome_kind_t::press;
 
-			// as player 1, whichever robot has the controls (#1009).
+			// as player 1, whichever robot has the controls.
 			const bool commanded =
 			    place_portal_command( second, portal_fallback_t::place, known, -1, line ) &&
 			    line.rfind( "cmd1 script ", 0 ) == 0 &&
@@ -1338,7 +1338,7 @@ namespace p2sr::tests {
 			    !place_portal_command( second, portal_fallback_t::no_portal, known, -1, refused ) &&
 			    !place_portal_command( second, portal_fallback_t::linked, known, -1, refused );
 
-			// by its portal gun's linkage group (#1026): the game's own pair,
+			// by its portal gun's linkage group: the game's own pair,
 			// never placed yet (Vertical Flings' orange portal 2 at 751), or
 			// with one of the map's own (Bridge Testing's orange 124 and 1093).
 			// orange (player 2) holds the gun 60 of linkage 2; blue's pair is
@@ -1390,7 +1390,7 @@ namespace p2sr::tests {
 			linked_world.m_gun     = true;
 
 			// our shot's portal far from the run's in its turn: placed for it on
-			// the run's tick (#1009).
+			// the run's tick.
 			const bool off = misplaced( second, 1, { 260.0f, 0.0f, 64.0f }, 640 - outcome_early ) &&
 			                 misplaced( second, 1, { 260.0f, 0.0f, 64.0f }, 640 + outcome_late ) &&
 			                 !misplaced( second, 1, { 200.0f, 40.0f, 64.0f }, 640 ) &&
@@ -1645,7 +1645,7 @@ namespace p2sr::tests {
 				// the run's ball was in the socket by 1531 and the door opened
 				// at 1535, a tick before the runner was at it: ours is put
 				// back at the socket at once after the teleport, in front of
-				// the partner along its view (#1515).
+				// the partner along its view.
 				if( distance( world.m_ball, socket ) < 48.0f && replay.player_tick( tick ) <= 1531 )
 					door_open = true;
 
@@ -1653,7 +1653,7 @@ namespace p2sr::tests {
 					went_on = tick;
 			}
 
-			// left to the game's hold while it held it (#1524), and put back once,
+			// left to the game's hold while it held it, and put back once,
 			// at once after the teleport left it behind.
 			const bool carried = before > 500.0f && world.m_teleports == 1 && world.m_moves == 1 && door_open &&
 			                     went_on > 0 && went_on - ticks( 1565 ) < 120;
@@ -1703,7 +1703,7 @@ namespace p2sr::tests {
 		}
 
 		// #1009: a portal the client moved to a portal gate's place with
-		// NewLocation (a driven player's portal placed for it, #1007) opens
+		// NewLocation (a driven player's portal placed for it) opens
 		// the partner's hold there as a shot would; one elsewhere, another
 		// input or another class doesn't.
 		// #1009: Buttons' dropper cube comes some ticks later in our game than
@@ -2881,7 +2881,7 @@ namespace p2sr::tests {
 			                   !serves( wall, { -64.0f, -155.1f, 296.1f } );
 
 			// Lasers: blue's first portal 2 (603), 108 units along the wall
-			// from the one the partner goes through (777), isn't it (#965).
+			// from the one the partner goes through (777), isn't it.
 			gate_t lasers     = wall;
 			lasers.m_position = { -921.0f, -256.0f, -520.0f };
 			lasers.m_angles   = { 0.0f, 90.0f, 0.0f };
@@ -2903,7 +2903,7 @@ namespace p2sr::tests {
 			return along && beside && above && first && flat;
 		}
 
-		// ---- the adaptive clock (#1497) ------------------------------------------------
+		// ---- the adaptive clock ------------------------------------------------
 
 		// a link of the walking run blocking at block, made and used there, its
 		// gate a door at entity 5.

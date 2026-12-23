@@ -39,10 +39,10 @@ namespace p2sr::tests {
 		               std::is_trivially_copyable_v< p2sr_game_state_t > );
 		static_assert( std::is_standard_layout_v< p2sr_frame_event_t > );
 
-		// the C mirrors use the client's own numbering, so the loader (#23)
+		// the C mirrors use the client's own numbering, so the loader
 		// converts by casting. a change to either side breaks the build here.
-		// client_shutdown (#234), the coop level timing events (#392) and
-		// crouch_fly (#692) after it are internal and not mirrored.
+		// client_shutdown, the coop level timing events and
+		// crouch_fly after it are internal and not mirrored.
 		static_assert( P2SR_EVENT_COUNT == static_cast< int >( event_t::client_shutdown ) &&
 		               event_count == P2SR_EVENT_COUNT + 4 );
 		static_assert( P2SR_EVENT_MAP_LOADED == static_cast< int >( event_t::map_loaded ) );
@@ -111,7 +111,7 @@ namespace p2sr::tests {
 		static_assert( offsetof( p2sr_mod_t, m_api_version ) == 16 );
 		static_assert( sizeof( p2sr_mod_t ) == 28 );
 
-		// 1.1's timer events (#169); the double sits at 16 on every compiler.
+		// 1.1's timer events; the double sits at 16 on every compiler.
 		static_assert( sizeof( p2sr_timer_start_event_t ) == 20 );
 		static_assert( sizeof( p2sr_timer_split_event_t ) == 28 );
 		static_assert( sizeof( p2sr_timer_reset_event_t ) == 12 );
@@ -537,7 +537,7 @@ namespace p2sr::tests {
 			on = on && printed.find( "loaded (unverified): ready" ) != std::string::npos;
 
 			// stopping calls shutdown and takes back what it registered, its
-			// screen too: removed, not only closed (#762).
+			// screen too: removed, not only closed.
 			const bool opened = ui.open( "test_mod_panel" ) && ui.showing( "test_mod_panel" );
 			loader.stop( );
 			const bool stopped = stored( store, "shutdown" ) == "1" && console.m_commands.empty( ) &&
@@ -611,7 +611,7 @@ namespace p2sr::tests {
 			services.m_safe_mode = false;
 			services.m_user_data = nullptr;
 
-			// no mod listens to entity inputs, so the loader doesn't either (#761).
+			// no mod listens to entity inputs, so the loader doesn't either.
 			const bool empty = none.start( services ) && none.status( ).empty( ) &&
 			                   events.listener_count( event_t::frame ) == 0 &&
 			                   events.listener_count( event_t::entity_input ) == 0;
@@ -798,7 +798,7 @@ namespace p2sr::tests {
 			return loaded && switched && kept && back && hidden;
 		}
 
-		// first-party mods (#174): the client folder's mods load like the
+		// first-party mods: the client folder's mods load like the
 		// user's, are marked first-party, and a user mod with the same id is
 		// refused with a reason instead of loading twice.
 		bool test_first_party( ) {
@@ -913,7 +913,7 @@ namespace p2sr::tests {
 			return loaded && refused && switchable && shown && only_user && no_data && verified && unverified;
 		}
 
-		// first-party by hash (#979): a native mod is first-party only when
+		// first-party by hash: a native mod is first-party only when
 		// its library hashes to the list's entry for its id, wherever it
 		// sits; one changed byte, or a mod the list doesn't name, makes the
 		// run "unverified mods" even from the client's own folder. The loader
@@ -1175,7 +1175,7 @@ namespace p2sr::tests {
 			                   screen.focused( ) == 1 && ui.showing( mods::ModsScreen::screen_id );
 
 			// Page Up finds no page before Mods; Page Down turns to General,
-			// which always has the Interface scale row (#1075).
+			// which always has the Interface scale row.
 			screen.key( ui_key::page_up );
 			const bool first = ui.showing( mods::ModsScreen::screen_id ) &&
 			                   !ui.showing( settings::SettingsScreen::screen_id );

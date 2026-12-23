@@ -148,7 +148,7 @@ namespace p2sr::tests {
 	};
 
 	// a user command frame whose command has only its number and
-	// tick_count (#1132): the rest of its fields left out.
+	// tick_count: the rest of its fields left out.
 	inline void add_tick_command( std::vector< std::uint8_t >& bytes, std::int32_t tick, std::int32_t command_tick ) {
 		bit_writer_t body;
 		body.put( 1, 1 );
@@ -211,7 +211,7 @@ namespace p2sr::tests {
 		prop( 1, "m_flOther", 0, 8 );
 		prop( 0, "m_nPlayerCond", 1, 4 );
 		prop( 4, "m_szTauntForce", 0, 0 );
-		prop( 1, "fNumSecondsTaken", 4, 0 );  // unscaled: the run's timer (#1141)
+		prop( 1, "fNumSecondsTaken", 4, 0 );  // unscaled: the run's timer
 		tables.put( 0, 1 );
 		tables.put( 2, 16 );
 		tables.put( 0, 16 );
@@ -382,7 +382,7 @@ namespace p2sr::tests {
 		return write_file( path, text );
 	}
 
-	// a coop demo's start for the robot tracks (#1418): the server's info
+	// a coop demo's start for the robot tracks: the server's info
 	// for two players, the recording player in slot, then the send tables
 	// of a world and a player whose origin, eye angles and flags the
 	// server sends (fields 0 to 3).

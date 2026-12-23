@@ -558,7 +558,7 @@ namespace p2sr::tests {
 		}
 
 		bool test_sort( ) {
-			// a single player run (#1475): sar_autorecord's base demo first,
+			// a single player run: sar_autorecord's base demo first,
 			// then _2 ... _10 as numbers, and a map played twice in a row.
 			std::vector< run_demos::demo_t > single{
 			    { "", "fullgame_54-53-250_10.dem", "sp_a2_intro", robot_t::none },

@@ -21,7 +21,7 @@
 #include <utility>
 #include <vector>
 
-// the update check (#385) and automatic updates (#1028): versions, the
+// the update check and automatic updates: versions, the
 // once-a-day rule, the cached answer offline, the client's side on the
 // leaderboard's worker, and an update's download, checks, staging and swap
 // against a fake releases API and asset host.
@@ -163,7 +163,7 @@ namespace p2sr::tests {
 			const bool dev = is_dev_build( "0.0.0-dev" ) && is_dev_build( "0.0.0" ) && is_dev_build( "" ) &&
 			                 is_dev_build( nullptr ) && !is_dev_build( "0.1.0" ) && !is_dev_build( "0.2.0-rc.1" );
 
-			// a build's own version (#822): commits and hash, maybe dirty. it
+			// a build's own version: commits and hash, maybe dirty. it
 			// reads, stays a dev build, comes before the first release, and a
 			// later commit is newer.
 			const bool commit_builds = parse_version( "0.0.0-dev.912+1a2b3c4d.dirty", parsed ) &&
@@ -1075,7 +1075,7 @@ namespace p2sr::tests {
 			return ok;
 		}
 
-		// a development build's offers (#1054): the newest release, and with
+		// a development build's offers: the newest release, and with
 		// pre-releases on the newest of all; drafts never.
 		bool test_dev_offers( ) {
 			offers_t   offers;
@@ -1116,7 +1116,7 @@ namespace p2sr::tests {
 			return ok;
 		}
 
-		// the boot's exception (#1054): a development build installs the
+		// the boot's exception: a development build installs the
 		// release the player chose, never one it wasn't asked for; a release
 		// build ignores the mark and still drops what isn't newer.
 		bool test_dev_apply( ) {

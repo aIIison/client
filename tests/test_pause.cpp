@@ -81,7 +81,7 @@ namespace p2sr::tests {
 			ok = ok && !view.m_can_restart && !view.m_restart_run &&
 			     text_is( view.m_restart_note, "The host resets the run for both of you" );
 
-			// a coop guest's (#993): the host restarts the run, or the level.
+			// a coop guest's: the host restarts the run, or the level.
 			state.m_coop_role = coop_role_t::guest;
 			pause::build_view( state, view );
 			pause::apply_restart_plan( state, { reset_kind_t::host_run, nullptr, nullptr }, view );
@@ -111,20 +111,20 @@ namespace p2sr::tests {
 			bool        m_paused{ true };
 			bool        m_settings{ true };
 
-			// the chamber panel's side (#491): its board's answers and the ghost row.
+			// the chamber panel's side: its board's answers and the ghost row.
 			std::uint32_t m_board_revision{ };
 			int           m_ghost{ };
 
-			// the host swap's entry as the client would give it (#431).
+			// the host swap's entry as the client would give it.
 			coop::swap_view_t m_swap{ };
 
-			// a run's timer is going in Run mode (#877).
+			// a run's timer is going in Run mode.
 			bool m_run{ };
 
-			// the session started from the Practice screen (#988).
+			// the session started from the Practice screen.
 			bool m_practice{ };
 
-			// the Session settings panel beside the menu (#1212).
+			// the Session settings panel beside the menu.
 			settings::SessionPanel* m_panel{ };
 		};
 
@@ -140,7 +140,7 @@ namespace p2sr::tests {
 			log_t              m_log{ };
 			Store              m_store;  // never opened: rows without PBs
 			pause::PauseScreen m_screen;
-			Config*            m_config{ };  // Confirm mode switches lives here when set (#1219)
+			Config*            m_config{ };  // Confirm mode switches lives here when set
 
 			bool start( ) {
 				copy_text( m_state.m_map, "sp_a1_intro2" );
@@ -473,7 +473,7 @@ namespace p2sr::tests {
 			       bottom && quit && exited;
 		}
 
-		// Select chamber per session (#425): single player loads a single
+		// Select chamber per session: single player loads a single
 		// player chamber in the current mode, a coop host a coop chamber for
 		// both players in the same session, a coop guest and a demo nothing.
 		bool test_chamber_select( ) {
@@ -623,7 +623,7 @@ namespace p2sr::tests {
 			return host && picked && loaded && guest && nothing;
 		}
 
-		// the picked chamber's panel is the CM browser's (#491): it follows
+		// the picked chamber's panel is the CM browser's: it follows
 		// the pick and the chapter, B shows its board, G its ghost toggle,
 		// the boards answering rebuild it at the next frame, and Escape
 		// still goes back to the entries.
@@ -670,7 +670,7 @@ namespace p2sr::tests {
 			return closed && opened && stepped && chapter && board && ghost && quiet && rebuilt && back;
 		}
 
-		// the panel takes the CM browser's keys here too (#893): 1 to 4 open
+		// the panel takes the CM browser's keys here too: 1 to 4 open
 		// its tabs, Tab walks the focus through the run settings and out
 		// again, with the focus the arrows and Enter act on the setting and
 		// not the list, and Escape gives the focus back before it leaves.
@@ -711,9 +711,9 @@ namespace p2sr::tests {
 			return board && runs && focused && held && toggled && out && kept && back;
 		}
 
-		// the host swap's entry (#431): hidden and skipped while the swap
+		// the host swap's entry: hidden and skipped while the swap
 		// isn't offered; shown after Select chamber once it is, one entry
-		// both players press (#783, no Decline), and it follows the swap at
+		// both players press (no Decline), and it follows the swap at
 		// each frame.
 		bool test_screen_swap( ) {
 			rig_t rig;
@@ -781,7 +781,7 @@ namespace p2sr::tests {
 		}
 
 		// while a run's timer goes, Restart, Exit to menu, Quit and the switch
-		// to Practice ask first (#877): the first press asks, the second acts;
+		// to Practice ask first: the first press asks, the second acts;
 		// Escape or another entry drops the question. without a going run
 		// they act at once, and Session settings opens its panel.
 		bool test_screen_confirm( ) {

@@ -66,7 +66,7 @@ namespace p2sr::tests {
 			return shaped && std::strcmp( user_agent( ), ( std::string{ "P2SR-Client/" } + value ).c_str( ) ) == 0;
 		}
 
-		// BLAKE3 (#1018) matches the official test vectors (input byte i is
+		// BLAKE3 matches the official test vectors (input byte i is
 		// i mod 251), fed in two uneven pieces across chunk edges, and for a file.
 		bool test_blake3( ) {
 			struct vector_t {
@@ -148,7 +148,7 @@ namespace p2sr::tests {
 			return refused && flushed && stopped;
 		}
 
-		// SHA-256 (#979) matches FIPS 180-4's examples, whole or fed in
+		// SHA-256 matches FIPS 180-4's examples, whole or fed in
 		// uneven pieces across block edges, and for a file.
 		bool test_sha256( ) {
 			const std::string two_blocks = "abcdbcdecdefdefgefghfghighijhijkijkljklmklmnlmnomnopnopq";
@@ -198,7 +198,7 @@ namespace p2sr::tests {
 						return false;
 
 				// verifiers approved every performance fix after #580; the ones
-				// added since are allowed with the client's proof (#1169).
+				// added since are allowed with the client's proof.
 				if( info.m_group == feature_group_t::performance && info.m_run_status != run_status_t::allowed )
 					return false;
 
@@ -230,27 +230,27 @@ namespace p2sr::tests {
 			    strictest_run_status( values, available, run_mode_t::practice ) != run_status_t::practice_only )
 				return false;
 
-			// the performance fixes are allowed (#580).
+			// the performance fixes are allowed.
 			values[ static_cast< std::size_t >( feature_t::frame_limiter ) ] = 1;
 
 			if( strictest_run_status( values, available, run_mode_t::run ) != run_status_t::allowed )
 				return false;
 
-			// and so is Newer DXVK (#720).
+			// and so is Newer DXVK.
 			values[ static_cast< std::size_t >( feature_t::newer_dxvk ) ] = 1;
 
 			if( feature_info( feature_t::newer_dxvk ).m_run_status != run_status_t::allowed ||
 			    strictest_run_status( values, available, run_mode_t::run ) != run_status_t::allowed )
 				return false;
 
-			// and no shadows on the portal gun (#769).
+			// and no shadows on the portal gun.
 			values[ static_cast< std::size_t >( feature_t::no_viewmodel_shadow ) ] = 1;
 
 			if( feature_info( feature_t::no_viewmodel_shadow ).m_run_status != run_status_t::allowed ||
 			    strictest_run_status( values, available, run_mode_t::run ) != run_status_t::allowed )
 				return false;
 
-			// modpacks load in runs too, and are approved (#1455).
+			// modpacks load in runs too, and are approved.
 			values[ static_cast< std::size_t >( feature_t::modpacks ) ] = 1;
 
 			if( feature_info( feature_t::modpacks ).m_run_status != run_status_t::allowed ||
@@ -400,7 +400,7 @@ namespace p2sr::tests {
 		}
 
 		// whether a client started without install problems. Newer DXVK is on
-		// by default (#424), and next to the tests there is no bundled DXVK:
+		// by default, and next to the tests there is no bundled DXVK:
 		// that one problem is expected.
 		bool clean_start( const std::vector< std::string >& errors ) {
 			return std::all_of( errors.begin( ), errors.end( ), []( const std::string& error ) {
@@ -473,9 +473,9 @@ namespace p2sr::tests {
 			    client.set_feature( feature_t::partner_view_fps, 1001 ) )
 				return false;
 
-			// the boards install without asking anything (#102), and their
+			// the boards install without asking anything, and their
 			// row is allowed in run mode. modpacks, on by default, await
-			// approval (#415) but count only while one is mounted (#464):
+			// approval but count only while one is mounted:
 			// none is, so the run status stays allowed with their row on.
 			if( !client.feature_active( feature_t::modpacks ) || !client.feature_active( feature_t::leaderboards ) ||
 			    client.run_status( ) != run_status_t::allowed )
@@ -541,7 +541,7 @@ namespace p2sr::tests {
 			       refused.find( "frame_limiter is unavailable" ) != std::string::npos;
 		}
 
-		// newer_dxvk (#383): its saved setting loads the bundled DXVK at start.
+		// newer_dxvk: its saved setting loads the bundled DXVK at start.
 		// next to the tests there is none, so the game's own would run: the
 		// row stays off and switchable, p2sr_status says why, and the badge
 		// stays legal. switching it later only changes the next start.
@@ -563,7 +563,7 @@ namespace p2sr::tests {
 				    !settings::FeatureSettings::listed( feature_t::newer_dxvk ) )
 					return false;
 
-				// modpacks count only while one is mounted (#464): only newer_dxvk counts here.
+				// modpacks count only while one is mounted: only newer_dxvk counts here.
 				if( client.feature( feature_t::newer_dxvk ) != 0 ||
 				    !client.feature_available( feature_t::newer_dxvk ) ||
 				    client.run_status( ) != run_status_t::allowed )
@@ -671,7 +671,7 @@ namespace p2sr::tests {
 			const TempFolder temp{ "client_settings_rows" };
 			skip_trigger_update( temp.path( ) );
 
-			// a removed row's saved value (#1240) loads without a problem and
+			// a removed row's saved value loads without a problem and
 			// is kept in the file, unread.
 			write_file( temp.file( config_file_name ), "version = 2\nfeature_load_progress_fps = 4\n" );
 
@@ -715,7 +715,7 @@ namespace p2sr::tests {
 			return rows && on && kept;
 		}
 
-		// the Client saves the settings (#1351): a change is written at the
+		// the Client saves the settings: a change is written at the
 		// next once-a-second housekeeping tick, with no save of its own, never
 		// on a single frame, and what is still unsaved at shutdown lands.
 		bool test_client_saves_settings( ) {
@@ -777,7 +777,7 @@ namespace p2sr::tests {
 			return ok;
 		}
 
-		// Console > Show client details (#1036): a Console row, off in a fresh
+		// Console > Show client details: a Console row, off in a fresh
 		// config, and the console's detail gate follows it both ways.
 		bool test_client_console_details( ) {
 			const TempFolder temp{ "client_console_details" };
@@ -800,8 +800,8 @@ namespace p2sr::tests {
 			return row && off && on && back;
 		}
 
-		// the practice trigger view is off in a fresh config (#807), and a
-		// config that has it on starts it off again: it is a session row (#1079).
+		// the practice trigger view is off in a fresh config, and a
+		// config that has it on starts it off again: it is a session row.
 		bool test_client_trigger_view_default( ) {
 			const auto view_on = []( const char* file ) {
 				const TempFolder temp{ "client_trigger_view" };
@@ -885,7 +885,7 @@ namespace p2sr::tests {
 			       broken.find( "sp_a1_intro4.triggers.json: " ) != std::string::npos;
 		}
 
-		// the load delay waits only in coop and lasts one coop session (#1468):
+		// the load delay waits only in coop and lasts one coop session:
 		// a single player load doesn't wait; a coop load waits, a level change
 		// or restart keeps it, and the session's end sets it back to 0.
 		bool test_client_load_delay_session( ) {
@@ -932,8 +932,8 @@ namespace p2sr::tests {
 			return ok;
 		}
 
-		// a Run mode attempt keeps the Crosshair section across its maps
-		// (#1375): Wakeup's value by place doesn't come in and the rows stay
+		// a Run mode attempt keeps the Crosshair section across its maps:
+		// Wakeup's value by place doesn't come in and the rows stay
 		// locked at the menu between maps; the attempt's end at the menu
 		// frees them, and outside an attempt the next map's value comes.
 		bool test_client_crosshair_attempt( ) {
@@ -1648,7 +1648,7 @@ namespace p2sr::tests {
 			return !metrics->collecting( ) && metrics->count( ) == 0;
 		}
 
-		// the trace summary's maths (#1161): the rate, its lows and spread from
+		// the trace summary's maths: the rate, its lows and spread from
 		// frame times, nearest-rank percentiles, and empty inputs.
 		bool test_frame_summary( ) {
 			const auto about = []( double value, double expected ) {

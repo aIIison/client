@@ -252,7 +252,7 @@ namespace p2sr::tests {
 			       changes.back( ).m_score == 2180 && fifteen_25 == 1 && coop_read && skipped;
 		}
 
-		// a run's segments (#356): the Ricochet WR as the boards sent it, a
+		// a run's segments: the Ricochet WR as the boards sent it, a
 		// segment that lists several splits, a run without any ("null"),
 		// and answers that aren't segments.
 		bool test_parse_segments( ) {

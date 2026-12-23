@@ -204,7 +204,7 @@ namespace p2sr::tests {
 			       !config.toggle( settings.m_timer );
 		}
 
-		// a file from before Settings was regrouped (#1058): the rows that
+		// a file from before Settings was regrouped: the rows that
 		// moved keep their names, so their saved values still load, and each
 		// now shows where the layout puts it.
 		bool test_config_before_regroup( ) {

@@ -256,7 +256,7 @@ namespace p2sr::tests {
 			                text_is( view.m_categories[ 1 ].m_pb, "No PB yet" ) && !view.m_has_continue &&
 			                text_is( view.m_continue, "No save yet" );
 
-			// Chapter 3 with betsrighter (#402): no run under fullgame:sp_ch3_bets.
+			// Chapter 3 with betsrighter: no run under fullgame:sp_ch3_bets.
 			fullgame::build_menu_view( store.m_store, *category( "sp_ch3" ), false, fullgame::start_choices[ 0 ], found,
 			                           save, view );
 			const bool variant = !view.m_has_pb && text_is( view.m_categories[ 2 ].m_pb, "No PB yet" );
@@ -338,7 +338,7 @@ namespace p2sr::tests {
 		// what the fullgame actions were asked.
 		struct fullgame_log_t {
 			std::string m_log;
-			std::size_t m_run_modes{ };  // Play's switches to Run mode (#1485)
+			std::size_t m_run_modes{ };  // Play's switches to Run mode
 
 			static void run_mode( void* context ) {
 				++static_cast< fullgame_log_t* >( context )->m_run_modes;
@@ -533,7 +533,7 @@ namespace p2sr::tests {
 			return false;
 		}
 
-		// the Board tab's pages (#1510): the next page only as the list nears
+		// the Board tab's pages: the next page only as the list nears
 		// its end and only once while it is out; a failed page shows Retry
 		// and isn't asked again until it is pressed; the board ends without
 		// a loading row, the rows keeping their places.
@@ -591,7 +591,7 @@ namespace p2sr::tests {
 			return placed && network.m_requests == 3;
 		}
 
-		// the stats (#614), on the card's runs page (#1485): the selected
+		// the stats, on the card's runs page: the selected
 		// category's stats from the store as the screen opens, following the
 		// selection; Escape closes the screen.
 		bool test_fullgame_stats( ) {
@@ -607,7 +607,7 @@ namespace p2sr::tests {
 			const bool single = text_is( stats.m_attempts, "3" ) && text_is( stats.m_finished, "2 / 3" ) &&
 			                    text_is( stats.m_median, median ) && stats.m_has_best;
 
-			// a chapter's runs are kept under its setups (#402), as the card says.
+			// a chapter's runs are kept under its setups, as the card says.
 			screen.select_category( static_cast< std::int32_t >( category( "sp_ch3" ) - fullgame::categories ) );
 			const bool chapter = text_is( stats.m_attempts, std::to_string( screen.view( ).m_attempts ).c_str( ) );
 
@@ -617,11 +617,11 @@ namespace p2sr::tests {
 		}
 
 		// Play on Single Player with each start: the map or the save, in Run
-		// mode whatever the mode was (#1485); Practice switches to practice
+		// mode whatever the mode was; Practice switches to practice
 		// first; Continue keeps the mode; a save the client
 		// doesn't have can't be chosen and doesn't start; a chapter starts
 		// its first map as a run; Solo Co-op starts a splitscreen game on
-		// its map (#401).
+		// its map.
 		bool test_fullgame_play( ) {
 			fullgame_screen_t fixture;
 
@@ -685,7 +685,7 @@ namespace p2sr::tests {
 		}
 
 		// Play and Practice from each run save while a run of it goes, on the
-		// save's own map (#490): the run ends as a reset before the save
+		// save's own map: the run ends as a reset before the save
 		// loads, so the next one starts afresh at the save's time; Continue
 		// keeps it going.
 		bool test_fullgame_play_resets( ) {
@@ -754,8 +754,7 @@ namespace p2sr::tests {
 		}
 
 		// every coop category (full game and course) goes to the coop lobby
-		// on the run's map; without the lobby it says so and starts nothing
-		// (#390).
+		// on the run's map; without the lobby it says so and starts nothing.
 		bool test_fullgame_coop_lobby( ) {
 			fullgame_screen_t fixture;
 

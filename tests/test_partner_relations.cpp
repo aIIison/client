@@ -22,8 +22,8 @@
 #include <thread>
 #include <vector>
 
-// the partner's things, the runner's touches of them and their ties (#1562,
-// docs/recorded_partner.md, "Ties"): each rule on recordings built here, then
+// the partner's things, the runner's touches of them and their ties
+// (docs/recorded_partner.md, "Ties"): each rule on recordings built here, then
 // a report over every record pair.
 namespace p2sr::tests {
 	namespace {
@@ -1408,7 +1408,7 @@ namespace p2sr::tests {
                         build_relations( one.m_demo, &io, one.m_runner, one.m_partner, &one.m_untied );
                     }
 
-                    // both demos are of one run, so it starts once (#1553).
+                    // both demos are of one run, so it starts once.
                     good[ at ] = !sides[ 0 ].m_read || !sides[ 1 ].m_read ||
                                  sides[ 0 ].m_demo.m_run_start == sides[ 1 ].m_demo.m_run_start;
 
