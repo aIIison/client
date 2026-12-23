@@ -11,7 +11,8 @@ namespace p2sr::savestates::guards::files {
 
 		FILE* track( FILE* file, const char* mode ) {
 			if( file )
-				opened( reinterpret_cast< std::uintptr_t >( file ), std::strpbrk( mode, "wa+" ) != nullptr );
+				opened( reinterpret_cast< std::uintptr_t >( file ),
+				        std::strpbrk( mode, "wa+" ) ? object_t::written_file : object_t::file );
 
 			return file;
 		}

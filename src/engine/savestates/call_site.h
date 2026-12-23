@@ -14,4 +14,7 @@ namespace p2sr::savestates::call_site {
 	// owner (optional) receives the module's name.
 	bool game_caller( char* owner = nullptr, std::size_t size = 0 );
 
+	// the same for its events, semaphores and mutexes, which it makes and closes through tier0.
+	bool wait_object_caller( );
+
 }

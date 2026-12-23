@@ -331,7 +331,10 @@ namespace p2sr::savestates {
 		// freeze the arena and copy everything, with every other thread
 		// stopped: nothing here allocates from the heap, logs or takes a lock
 		// they may hold. the reason of a failure, else null.
-		const char* copy_out( slot_t& slot, std::size_t arena_room ) {
+		const char* copy_out( std::size_t index, std::size_t arena_room ) {
+			slot_t& slot = g_slots[ index ];
+
+			guards::files::lock( );
 			arena::lock( );
 			const std::size_t stopped = os::suspend_other_threads( copy_pool::thread_ids( ), copy_pool::workers( ) );
 
@@ -354,8 +357,11 @@ namespace p2sr::savestates {
 			arena::end_snapshot( );
 			if( problem )
 				arena::drop_snapshot( );
+			else
+				guards::files::pin( index );
 
 			arena::unlock( );
+			guards::files::unlock( );
 			if( stopped )
 				os::resume_other_threads( );
 
@@ -440,6 +446,7 @@ namespace p2sr::savestates {
 		const char* copy_back( std::size_t index, bool whole ) {
 			slot_t& slot = g_slots[ index ];
 
+			guards::files::lock( );
 			arena::lock( );
 			const std::size_t stopped = os::suspend_other_threads( copy_pool::thread_ids( ), copy_pool::workers( ) );
 			waits::keep( index );
@@ -448,8 +455,10 @@ namespace p2sr::savestates {
 			if( !problem && !restore_segments( index ) )
 				problem = "its memory couldn't be read; the game is now inconsistent";
 
-			if( !problem )
+			if( !problem ) {
 				arena::finish_restore( );
+				guards::files::switch_to( index );
+			}
 
 			// what stays as it was, and the threads' own pointers.
 			waits::put_back( index );
@@ -458,6 +467,7 @@ namespace p2sr::savestates {
 				                             slot.m_thread_pointer_count );
 
 			arena::unlock( );
+			guards::files::unlock( );
 			store_copy::close_window( );
 			g_kept.put_back( );
 
@@ -613,7 +623,7 @@ namespace p2sr::savestates {
 		}
 
 		// 2) copy, with them stopped.
-		const char* const problem = copy_out( slot, arena_room );
+		const char* const problem = copy_out( index, arena_room );
 		resume( );
 		if( problem ) {
 			g_synced = slot_limit;

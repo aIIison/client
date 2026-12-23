@@ -71,12 +71,17 @@ list is in the arena: left out of a savestate, the two don't match after a load 
 driver, the overlay, the client. Walking the stack out of the hook, our frames and the thin API layers (kernelbase,
 kernel32, the compatibility shims) are skipped, and the first other frame must be in a game module. The Steam
 overlay's detours are skipped too, but only one that called the API layer itself, which forwards the game's call.
+tier0 counts as the game for wait objects only. The modules that stay loaded are found by their address range: asking
+the OS (`VirtualQuery`) walks a module's pages, and one check took 137 us that way against 8 us.
 
 **Guards.** They also let a savestate outlive a reload of its map (a death or a restart in challenge mode); another
 map drops them.
 - *Files:* a level change closes the old map's BSP and opens the new one, which usually gets the same handle value,
   so the old pack file would read the new map after a load. A close of a handle that a savestate needs is put off:
   the game sees it succeed. A load puts back each file's pointer, and the size of one being written (a demo).
+- *Wait objects (Windows):* an event, semaphore or mutex is a handle too, kept the same way ("Wait objects" below).
+  Which handles are open is noted and put back together with the memory, while the other threads are stopped: one that
+  ran on first could open or close a handle in between.
 - *Direct3D:* after a level change the engine has released most objects, and the restored pointers would dangle. A
   savestate notes the engine's own reference count of each object, and a load sets it back, plus one for each
   savestate that holds it. A device reset needs every default-pool resource released: the references go, and those
@@ -86,6 +91,29 @@ map drops them.
   mssmp3.asi).
 - *Bink videos:* one open at the save and closed later would come back closed, and one opened since would stay open
   in Bink while the load frees it.
+
+**Wait objects.** Each async file job holds an event, which its destructor closes. The sound cache keeps such jobs and
+drops them later. When that happened between a save and its load, the load brought the job back with a handle closed
+long ago, and the cache then closed that number once more. By then it could be anybody's: a file, a thread, an object
+of the graphics driver.
+
+- **Where:** `CThreadSyncObject`'s destructor (`tier0.dll` `51cae0fc…`, export `0xfba0`, `CloseHandle` at `0xfbad`),
+  called by the job's destructor (`filesystem_stdio.dll` `78d4c805…`, `0x13fa0`, the event at `+0x28`) when the last
+  reference goes (`0x11250`), called by `CAsyncWaveData::BlockingCopyData` (`engine.dll` `a9c3aa41…`, `0x37df0`).
+- **How found:** under a debugger Windows reports the close of an invalid handle (`0xc0000008`); its stack names these.
+  There was one in a run of the loop, and none in three runs with the guard.
+  A test build that made events of its own after every load lost one or two of them this way in 7 of 10 runs of
+  `tests/game/savestate_loop.ps1`, and none in 6 runs with the guard.
+- **Not proven:** that this is what ended the loop now and then with the game's own error exit (code 100, no message).
+  It fits: rare, late in a run, and in no fixed place.
+- **Hooks:** ntdll's `NtCreateEvent`, `NtCreateSemaphore` and `NtCreateMutant`, for calls from tier0 or a game module.
+  About 900 such objects are live on a map, and one run of the loop makes about 41,000.
+- **How many are kept:** a savestate keeps nearly every one that a level restart closed after it, about 750. Nine
+  slots, each saved after another `restart_level` on `sp_a3_jump_intro`, and the instant restart's own left 7,700
+  handles in the table, which takes 32,768. A full table would refuse every savestate until the game is closed.
+- **Made since the save:** left open by a load, as before, since a thread it left running may still wait on one.
+- **Linux:** nothing to do. These objects are in the game's memory there ("Waits" under Linux).
+- **Not covered:** thread handles. A thread that ends after a save would leave one behind the same way; none was seen.
 
 **What the client keeps itself.** Its own memory isn't part of a savestate. So a load also puts
 back the bridge's level and timer tracking, the timer's attempt and the split triggers, reads the
