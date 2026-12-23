@@ -1,6 +1,7 @@
+// the console's plain data: the line editor, the history, completion, and the output's view and
+// selection.
 #include "console_logic.h"
 
-#include "screen_input.h"
 #include "text.h"
 
 #include <algorithm>
@@ -27,9 +28,14 @@ namespace p2sr::console {
 
 			return length;
 		}
+
+		// an empty or null filter lets every line through.
+		bool matches( const console_line_t& line, const char* filter ) noexcept {
+			return !filter || !filter[ 0 ] || contains_without_case( line.m_text, filter );
+		}
 	}
 
-	// ---- LineEditor -----------------------------------------------------------------
+	// -- the line editor --
 
 	void LineEditor::clear( ) noexcept {
 		m_text[ 0 ] = '\0';
@@ -47,6 +53,7 @@ namespace p2sr::console {
 		if( !text || !text[ 0 ] )
 			return false;
 
+		// one whole character at a time, as far as they fit.
 		bool inserted = erase_selection( );
 		for( const char* at = text; *at; ) {
 			const std::size_t size = character_size( *at );
@@ -79,6 +86,7 @@ namespace p2sr::console {
 		if( m_caret == 0 )
 			return false;
 
+		// the bytes after the character move down over it.
 		const std::size_t end = m_caret;
 		step_left( );
 		std::memmove( m_text + m_caret, m_text + end, m_length - end + 1 );
@@ -94,6 +102,7 @@ namespace p2sr::console {
 		if( m_caret >= m_length )
 			return false;
 
+		// the bytes after the character move down over it.
 		const std::size_t start = m_caret;
 		step_right( );
 		std::memmove( m_text + start, m_text + m_caret, m_length - m_caret + 1 );
@@ -222,24 +231,16 @@ namespace p2sr::console {
 
 	void view_field( const LineEditor& editor, field_view_t& view ) noexcept {
 		const std::size_t start = editor.selection_start( );
-		const std::size_t end   = editor.selection_end( );
+
+		const std::size_t end = editor.selection_end( );
 		copy_text( view.m_before, sizeof( view.m_before ), editor.text( ), start );
 		copy_text( view.m_marked, sizeof( view.m_marked ), editor.text( ) + start, end - start );
 		copy_text( view.m_after, sizeof( view.m_after ), editor.text( ) + end );
+
 		view.m_caret_first = editor.caret( ) == start && start != end;
 	}
 
-	bool argument_size( const char* const* arguments, std::size_t count, std::size_t& value,
-	                    std::size_t index ) noexcept {
-		std::int32_t number{ };
-		if( !argument_number( arguments, count, number, index ) || number < 0 )
-			return false;
-
-		value = static_cast< std::size_t >( number );
-		return true;
-	}
-
-	// ---- paste ----------------------------------------------------------------------
+	// -- paste --
 
 	std::string paste_line( const char* text, const char* separator ) {
 		if( !text )
@@ -257,6 +258,7 @@ namespace p2sr::console {
 				lines.back( ) += *at;
 		}
 
+		// the lines with something in them, joined.
 		const std::string* single{ };
 		std::string        joined;
 
@@ -276,15 +278,17 @@ namespace p2sr::console {
 		return single ? *single : joined;
 	}
 
-	// ---- History --------------------------------------------------------------------
+	// -- the history --
 
 	void History::add( const char* line ) {
-		const std::string text = trim( line ? line : "" );
-		if( !text.empty( ) && ( m_entries.empty( ) || m_entries.back( ) != text ) ) {
+		const std::string text   = trim( line ? line : "" );
+		const bool        repeat = !m_entries.empty( ) && m_entries.back( ) == text;
+
+		// the oldest makes room.
+		if( !text.empty( ) && !repeat ) {
 			m_entries.push_back( text );
 			if( m_entries.size( ) > max_entries )
-				m_entries.erase( m_entries.begin( ), m_entries.begin( ) + static_cast< std::ptrdiff_t >(
-				                                                              m_entries.size( ) - max_entries ) );
+				m_entries.erase( m_entries.begin( ) );
 		}
 
 		reset( );
@@ -318,8 +322,9 @@ namespace p2sr::console {
 
 	void History::load( const std::string& text ) {
 		m_entries.clear( );
-		std::size_t start{ };
 
+		// one command per line.
+		std::size_t start{ };
 		while( start < text.size( ) ) {
 			std::size_t end = text.find( '\n', start );
 			if( end == std::string::npos )
@@ -332,7 +337,7 @@ namespace p2sr::console {
 		reset( );
 	}
 
-	// ---- Completions ----------------------------------------------------------------
+	// -- completion --
 
 	void Completions::add( const char* name, const char* help, int flags ) {
 		if( !name || !name[ 0 ] || ( flags & hidden_flags ) != 0 )
@@ -348,8 +353,11 @@ namespace p2sr::console {
 			    []( char first, char second ) { return lowercase( first ) < lowercase( second ); } );
 		}
 
-		// the matches Completions::match lists: those after the skipped ones,
-		// until it is full.
+		bool same_name( const command_entry_t& left, const command_entry_t& right ) {
+			return equal_without_case( left.m_name, right.m_name.c_str( ) );
+		}
+
+		// the matches Completions::match lists: those after the skipped ones, until it is full.
 		struct match_list_t {
 			const command_entry_t** m_out;
 			std::size_t             m_max;
@@ -369,15 +377,13 @@ namespace p2sr::console {
 		};
 	}
 
-	// by name ignoring case, as the engine finds them; a name twice (the
-	// list can hold one under two spellings) is kept once.
+	// by name ignoring case, as the engine finds them; a name twice (the list can hold one under two
+	// spellings) is kept once.
 	void Completions::finish( ) {
 		std::stable_sort( m_entries.begin( ), m_entries.end( ), name_before );
-		m_entries.erase( std::unique( m_entries.begin( ), m_entries.end( ),
-		                              []( const command_entry_t& left, const command_entry_t& right ) {
-			                              return equal_without_case( left.m_name, right.m_name.c_str( ) );
-		                              } ),
-		                 m_entries.end( ) );
+
+		const auto repeats = std::unique( m_entries.begin( ), m_entries.end( ), same_name );
+		m_entries.erase( repeats, m_entries.end( ) );
 	}
 
 	template < typename visit_t >
@@ -385,6 +391,7 @@ namespace p2sr::console {
 		if( !typed )
 			return;
 
+		// the word it starts with.
 		while( *typed == ' ' || *typed == '\t' )
 			++typed;
 
@@ -392,6 +399,7 @@ namespace p2sr::console {
 		if( length == 0 )
 			return;
 
+		// arguments follow: only the command itself.
 		if( typed[ length ] ) {
 			for( const command_entry_t& entry : m_entries ) {
 				if( entry.m_name.size( ) == length && starts_without_case( entry.m_name.c_str( ), typed, length ) ) {
@@ -403,14 +411,16 @@ namespace p2sr::console {
 			return;
 		}
 
+		// names that start with the word, then names that contain it.
 		for( const command_entry_t& entry : m_entries ) {
 			if( starts_without_case( entry.m_name.c_str( ), typed, length ) && !visit( entry ) )
 				return;
 		}
 
 		for( const command_entry_t& entry : m_entries ) {
-			if( !starts_without_case( entry.m_name.c_str( ), typed, length ) &&
-			    contains_without_case( entry.m_name.c_str( ), typed ) && !visit( entry ) )
+			const char* name     = entry.m_name.c_str( );
+			const bool  contains = !starts_without_case( name, typed, length ) && contains_without_case( name, typed );
+			if( contains && !visit( entry ) )
 				return;
 		}
 	}
@@ -468,7 +478,7 @@ namespace p2sr::console {
 		return first;
 	}
 
-	// ---- the log view ---------------------------------------------------------------
+	// -- the output's view --
 
 	void line_color( const console_line_t& line, char ( &out )[ 8 ] ) noexcept {
 		switch( line.m_kind ) {
@@ -507,11 +517,14 @@ namespace p2sr::console {
 		return length;
 	}
 
-	// ---- the output's selection -----------------------------------------------------
+	// -- the output's selection --
 
 	namespace {
 		bool before( const log_point_t& left, const log_point_t& right ) noexcept {
-			return left.m_line < right.m_line || ( left.m_line == right.m_line && left.m_offset < right.m_offset );
+			if( left.m_line != right.m_line )
+				return left.m_line < right.m_line;
+
+			return left.m_offset < right.m_offset;
 		}
 	}
 
@@ -537,8 +550,11 @@ namespace p2sr::console {
 	}
 
 	bool OutputSelection::empty( ) const noexcept {
-		return !m_all &&
-		       ( !m_active || ( m_anchor.m_line == m_focus.m_line && m_anchor.m_offset == m_focus.m_offset ) );
+		if( m_all )
+			return false;
+
+		const bool same_place = m_anchor.m_line == m_focus.m_line && m_anchor.m_offset == m_focus.m_offset;
+		return !m_active || same_place;
 	}
 
 	bool OutputSelection::range( std::uint64_t line, std::size_t length, std::size_t& from,
@@ -553,11 +569,14 @@ namespace p2sr::console {
 		if( empty( ) )
 			return false;
 
+		// the drag may have gone either way.
 		const log_point_t& first = before( m_focus, m_anchor ) ? m_focus : m_anchor;
 		const log_point_t& last  = before( m_focus, m_anchor ) ? m_anchor : m_focus;
+
 		if( line < first.m_line || line > last.m_line )
 			return false;
 
+		// whole lines between the two ends.
 		from = line == first.m_line ? std::min( first.m_offset, length ) : 0;
 		to   = line == last.m_line ? std::min( last.m_offset, length ) : length;
 
@@ -569,6 +588,7 @@ namespace p2sr::console {
 			std::string m_text;
 			bool        m_continued;
 		};
+
 		struct copy_t {
 			const char*            m_filter;
 			const OutputSelection* m_selection;
@@ -579,16 +599,17 @@ namespace p2sr::console {
 		// a line's selected part; false to stop.
 		bool copy_selected( void* context, const console_line_t& line ) {
 			auto& copy = *static_cast< copy_t* >( context );
-			if( copy.m_filter && copy.m_filter[ 0 ] && !contains_without_case( line.m_text, copy.m_filter ) )
+			if( !matches( line, copy.m_filter ) )
 				return true;
 
 			char              shown[ shown_capacity ];
 			const std::size_t length = shown_text( line, shown, sizeof( shown ) );
-			std::size_t       from{ };
-			std::size_t       to{ };
 
+			std::size_t from{ };
+			std::size_t to{ };
+
+			// older than the selection: nothing further back is in it.
 			if( !copy.m_selection->range( line.m_sequence, length, from, to ) )
-				// older than the selection: nothing further back is in it.
 				return !copy.m_reached;
 
 			copy.m_reached = true;
@@ -601,12 +622,15 @@ namespace p2sr::console {
 	std::string selection_text( const ConsoleLog& log, const char* filter, const OutputSelection& selection,
 	                            std::size_t& lines ) {
 		copy_t copy{ filter, &selection, { }, false };
+
 		lines = 0;
 		if( selection.empty( ) )
 			return { };
 
+		// the log goes from the newest line back.
 		log.visit( &copy_selected, &copy );
 
+		// the pieces the other way round.
 		std::string text;
 		for( auto piece = copy.m_pieces.rbegin( ); piece != copy.m_pieces.rend( ); ++piece ) {
 			if( piece != copy.m_pieces.rbegin( ) && !piece->m_continued )
@@ -623,8 +647,9 @@ namespace p2sr::console {
 		for( std::size_t index = 0; index < count; ++index ) {
 			row_t&            row    = rows[ index ];
 			const std::size_t length = std::strlen( row.m_text );
-			std::size_t       from{ };
-			std::size_t       to{ };
+
+			std::size_t from{ };
+			std::size_t to{ };
 
 			if( !selection.range( row.m_line, length, from, to ) )
 				from = to = length;
@@ -636,6 +661,7 @@ namespace p2sr::console {
 	}
 
 	namespace {
+		// one walk over the log, from the newest line back.
 		struct view_walk_t {
 			const view_request_t* m_request;
 			row_t*                m_rows;
@@ -646,10 +672,7 @@ namespace p2sr::console {
 			bool                  m_follow;  // scroll 0 and not anchored to older lines
 		};
 
-		bool matches( const console_line_t& line, const char* filter ) noexcept {
-			return !filter || !filter[ 0 ] || contains_without_case( line.m_text, filter );
-		}
-
+		// a row with nothing marked.
 		void format( const console_line_t& line, row_t& row ) noexcept {
 			const std::size_t length = shown_text( line, row.m_text, sizeof( row.m_text ) );
 			std::memcpy( row.m_before, row.m_text, length + 1 );
@@ -663,6 +686,8 @@ namespace p2sr::console {
 		bool visit_line( void* context, const console_line_t& line ) {
 			auto&                 walk    = *static_cast< view_walk_t* >( context );
 			const view_request_t& request = *walk.m_request;
+
+			// the newest line.
 			if( !walk.m_result.m_any ) {
 				walk.m_result.m_any    = true;
 				walk.m_result.m_newest = line.m_sequence;
@@ -679,22 +704,30 @@ namespace p2sr::console {
 				return true;
 			}
 
+			// the lines below the view, then the view's own.
 			if( walk.m_seen++ < walk.m_request->m_scroll )
 				return true;
 			if( walk.m_result.m_rows < walk.m_capacity )
 				format( line, walk.m_rows[ walk.m_result.m_rows++ ] );
 
 			// without a filter every line matches: the count needs no walk past the rows.
-			return walk.m_result.m_rows < walk.m_capacity || ( request.m_filter && request.m_filter[ 0 ] );
+			const bool filtered = request.m_filter && request.m_filter[ 0 ];
+			return filtered || walk.m_result.m_rows < walk.m_capacity;
 		}
 
 		view_walk_t walk_log( const ConsoleLog& log, const view_request_t& request, row_t* rows,
 		                      std::size_t capacity ) {
-			view_walk_t walk{
-			    &request, rows, capacity, request.m_scroll, { }, 0, request.m_scroll == 0 || !request.m_anchored };
+			view_walk_t walk{ };
+			walk.m_request  = &request;
+			walk.m_rows     = rows;
+			walk.m_capacity = capacity;
+			walk.m_scroll   = request.m_scroll;
+			walk.m_follow   = request.m_scroll == 0 || !request.m_anchored;
+
 			const std::size_t total = log.count( );
 			log.visit( &visit_line, &walk );
 
+			// the walk may have stopped early: without a filter every line counts.
 			if( !request.m_filter || !request.m_filter[ 0 ] )
 				walk.m_result.m_matching = std::max( walk.m_result.m_matching, total );
 
@@ -734,5 +767,4 @@ namespace p2sr::console {
 
 		return console_height_pixels( pixels * 100.0f / screen, screen, dp ) * 100.0f / screen;
 	}
-
 }
