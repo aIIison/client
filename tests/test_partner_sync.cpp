@@ -16,24 +16,29 @@ namespace p2sr::tests {
 		// a level starts the log over; short waits are left out; a rewind drops
 		// what came after our run's time; a full log keeps its first waits.
 		bool test_log( ) {
+			// an empty log, and a way to note a wait in it.
 			partner_sync::log_t log{ };
 			const auto          waited = [ & ]( std::int32_t ticks, std::int32_t at, wait_t wait ) {
                 partner_sync::record( log, { kind_t::waited, ticks, at, wait } );
 			};
 
+			// a new level drops the wait before it.
 			waited( 30, 100, wait_t::press );
 			partner_sync::record( log, { kind_t::level } );
 			const bool started = log.m_wait_count == 0;
 
+			// the wait under the minimum is left out.
 			waited( 30, 150, wait_t::portal );
 			waited( partner_sync::min_wait_ticks - 1, 160, wait_t::door );
 			waited( 18, 400, wait_t::press );
 			const bool kept = log.m_wait_count == 2 && log.m_waits[ 1 ].m_wait == wait_t::press &&
 			                  log.m_waits[ 1 ].m_at == 400;
 
+			// going back before the second wait drops it.
 			partner_sync::record( log, { kind_t::rewind, 399 } );
 			const bool rewound = log.m_wait_count == 1 && log.m_waits[ 0 ].m_wait == wait_t::portal;
 
+			// twenty more than fill it.
 			for( std::int32_t more = 0; more < 20; ++more )
 				waited( 30, 500 + more, wait_t::door );
 
@@ -48,10 +53,12 @@ namespace p2sr::tests {
 		// the Splits tab's rows: each wait in order, what for, our run's time
 		// when it was over and how long it was.
 		bool test_finish_rows( ) {
+			// two waits of this level.
 			partner_sync::log_t log{ };
 			partner_sync::record( log, { kind_t::waited, 30, 150, wait_t::portal } );
 			partner_sync::record( log, { kind_t::waited, 18, 400, wait_t::come_through } );
 
+			// the finish panel is built with them.
 			cm::finish_input_t input{ };
 			input.m_map          = "mp_coop_doors";
 			input.m_ticks        = 620;
@@ -60,6 +67,7 @@ namespace p2sr::tests {
 			static cm::finish_view_t view{ };
 			cm::build_finish( input, view );
 
+			// one row each, in order.
 			const auto is = []( const cm::finish_wait_t& row, const char* name, const char* time, const char* waited ) {
 				return std::strcmp( row.m_name, name ) == 0 && std::strcmp( row.m_time, time ) == 0 &&
 				       std::strcmp( row.m_waited, waited ) == 0;
@@ -71,6 +79,7 @@ namespace p2sr::tests {
 				std::printf( "    finish rows: %zu, %s %s %s\n", view.m_wait_count, view.m_waits[ 0 ].m_name,
 				             view.m_waits[ 0 ].m_time, view.m_waits[ 0 ].m_waited );
 
+			// without a log there are no rows.
 			input.m_partner_sync = nullptr;
 			cm::build_finish( input, view );
 
@@ -80,6 +89,7 @@ namespace p2sr::tests {
 		// every wait has its line and the finish row's name; a fall has one for
 		// what the partner falls for.
 		bool test_words( ) {
+			// what each wait says and is called.
 			const struct {
 				wait_t      m_wait;
 				const char* m_line;
@@ -103,6 +113,7 @@ namespace p2sr::tests {
 			    { wait_t::jump, "Waiting for your jump", nullptr, "Jump" },
 			};
 
+			// every row of the table is checked, and each wrong one named.
 			bool ok = true;
 
 			for( const auto& word : words ) {
@@ -124,6 +135,7 @@ namespace p2sr::tests {
 		// between; again in the next wait; nothing by itself after a restart. the
 		// chat takes it as the runner's, for either robot.
 		bool test_lines( ) {
+			// the partner's lines, asked for at a tick.
 			partner_sync::Lines lines;
 			char                text[ 160 ]{ };
 			const auto          says = [ & ]( std::int32_t tick, wait_t wait, bool fell ) {
@@ -131,6 +143,7 @@ namespace p2sr::tests {
                 return lines.say( "Nova", wait, fell, text, sizeof( text ) );
 			};
 
+			// the line comes once in its wait.
 			const bool first = says( 1000, wait_t::way, false ) && std::strcmp( text, "Nova: You're in my way" ) == 0;
 			bool       ok    = first && !says( 1001, wait_t::way, false );
 
@@ -141,9 +154,12 @@ namespace p2sr::tests {
 			ok                      = ok && says( next, wait_t::way, false ) && says( next + 1, wait_t::way, true ) &&
 			     !says( next + 2, wait_t::way, true );
 			ok = ok && !says( next + 3, wait_t::press, true );
+
+			// after a restart it may say it again.
 			lines.clear( );
 			ok = ok && says( 10, wait_t::way, true ) && std::strcmp( text, "Nova: Fell, you were in my way" ) == 0;
 
+			// the chat shows it as the runner's own line.
 			for( const std::int32_t player : { 1, 2 } ) {
 				chat::History      history;
 				static chat::row_t row{ };
@@ -155,6 +171,7 @@ namespace p2sr::tests {
 				ok = ok && std::strcmp( row.m_name_before, "Nova" ) == 0 && row.m_player == player;
 			}
 
+			// without a name it is just the partner.
 			lines.clear( );
 			return ok && lines.say( "", wait_t::portal, true, text, sizeof( text ) ) &&
 			       std::strcmp( text, "Partner: Fell, no portals" ) == 0;

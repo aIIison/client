@@ -34,6 +34,7 @@ namespace p2sr::tests {
 		}
 
 		bool test_portal_shift( ) {
+			// where the run's portal was, how it faced, where ours is, and the shift that makes.
 			struct case_t {
 				vector_t m_recorded;
 				vector_t m_angles;
@@ -83,6 +84,7 @@ namespace p2sr::tests {
 			    { { 0.0f, 0.0f, 0.0f }, { -45.0f, 0.0f, 0.0f }, { 0.0f, 100.0f, 0.0f }, false, {} },  // slanted
 			};
 
+			// every case gives its answer and its shift.
 			bool ok = true;
 
 			for( const case_t& one : cases ) {
@@ -110,6 +112,7 @@ namespace p2sr::tests {
 
 		replay_demo_t track( const std::vector< point_t >& points, const demos::gate_t& entry,
 		                     const demos::gate_t& exit, std::int32_t air_from = -1, std::int32_t air_to = -1 ) {
+			// the run's gates, and a place for each tick between the points.
 			replay_demo_t demo;
 			demo.m_robot     = robot_t::orange;
 			demo.m_run_start = 0;
@@ -132,6 +135,7 @@ namespace p2sr::tests {
 				}
 			}
 
+			// on the ground, but for the ticks it is in the air.
 			demos::robot_track_t partner;
 			partner.m_robot = robot_t::orange;
 			partner.m_grounds.push_back( { 0, 0 } );
@@ -195,6 +199,7 @@ namespace p2sr::tests {
 		}
 
 		bool test_clear_ticks( ) {
+			// each run's trip: its tick, and the clear and standing ticks around it.
 			const struct {
 				replay_demo_t m_demo;
 				std::int32_t  m_tick, m_clear, m_stand, m_clear_after;
@@ -204,6 +209,7 @@ namespace p2sr::tests {
 			    { laser_crusher( ), 884, 880, 852, 887 },
 			};
 
+			// every run has its one trip with those ticks.
 			bool ok = true;
 
 			for( const auto& one : cases ) {
@@ -242,6 +248,7 @@ namespace p2sr::tests {
 
 		played_t play( const replay_demo_t& demo, std::int32_t first, std::int32_t last, const vector_t& in,
 		               const vector_t& out, vector_t off = { } ) {
+			// play the ticks one server tick at a time, around the run's one trip.
 			played_t played;
 			played.m_off.resize( static_cast< std::size_t >( last ) + 1 );
 			played.m_walked.resize( static_cast< std::size_t >( last ) + 1 );
@@ -261,6 +268,7 @@ namespace p2sr::tests {
 				                ( apart( step.m_off, off ) <= walk_step + 0.011f || tick + 1 == item->m_tick );
 				off = step.m_off;
 
+				// a walking step stays on its tick.
 				if( step.m_walks ) {
 					++played.m_walked[ static_cast< std::size_t >( tick ) ];
 					continue;
@@ -273,6 +281,7 @@ namespace p2sr::tests {
 		}
 
 		bool test_aside_steps( ) {
+			// what a played run is asked: is it off its path, and how long did it walk?
 			const auto is_off = []( const vector_t& off ) { return apart( off, { } ) > 0.0f; };
 			const auto walks  = []( const played_t& played ) {
                 std::int32_t all{ };
@@ -297,19 +306,27 @@ namespace p2sr::tests {
 
 			// a use on the way is done on the path.
 			replay_demo_t used = turret_warehouse( );
-			body_item_t*  trip = const_cast< body_item_t* >( only_trip( used ) );
+
+			// the trip and the use are later here, so the use is on the way.
+			body_item_t* trip = const_cast< body_item_t* >( only_trip( used ) );
 			trip->m_clear = trip->m_stand = 975 + 261;
 			used.m_acts                   = { 963 + 261 };
 			const played_t use            = play( used, 1100, 1240, { 0.0f, -94.6f, 0.0f }, { } );
 			const bool     acts           = !is_off( use.m_off[ 963 + 261 ] ) && use.m_walked[ 963 + 261 ] == 21 &&
 			                  walks( use ) == 21 && near_to( use.m_off[ 975 + 261 ], { 0.0f, -94.6f, 0.0f }, 0.001f );
+
+			// a jump drifts over while in the air.
 			const played_t jump   = play( laser_crusher( ), 800, 890, { 0.0f, 69.3f, 0.0f }, { } );
 			const bool     drifts = !is_off( jump.m_off[ 856 ] ) && is_off( jump.m_off[ 857 ] ) &&
 			                    jump.m_off[ 880 ].m_y == 69.3f && walks( jump ) == 0 && jump.m_even;
+
+			// a shift on the far side is there at once, and walked off after.
 			const played_t out  = play( turret_warehouse( ), 1100, 1400, { }, { -184.6f, 0.0f, 0.0f } );
 			const bool     back = !is_off( out.m_off[ 1265 ] ) && out.m_off[ 1266 ].m_x == -184.6f &&
 			                  out.m_off[ 1269 ].m_x == -184.6f && is_off( out.m_off[ 1332 ] ) &&
 			                  !is_off( out.m_off[ 1333 ] ) && walks( out ) == 0 && out.m_even;
+
+			// no shift at all never leaves the path.
 			const played_t none = play( turret_warehouse( ), 1100, 1400, { }, { } );
 
 			const bool never = std::none_of( none.m_off.begin( ), none.m_off.end( ), is_off ) && walks( none ) == 0;
@@ -342,6 +359,7 @@ namespace p2sr::tests {
                     out          = { };
                     out.m_entity = 0;
 
+                    // a sweep for given entities hits nothing.
                     if( only )
                         return true;
 
@@ -377,6 +395,7 @@ namespace p2sr::tests {
 		};
 
 		bool test_way_free( ) {
+			// a pair a little beside the run's, and the question asked at a tick.
 			const replay_demo_t team = team_retrieval( );
 			game_t              game;
 			game.m_in       = { 0.0f, 75.5f, 0.0f };
@@ -384,6 +403,7 @@ namespace p2sr::tests {
 				return way_free( demo, tick, { }, game.world( ) );
 			};
 
+			// open, then with a wall across the way.
 			const bool open = free( team, 700 ) && free( team, 752 );
 			game.m_wall_y   = 470.0f;
 			const bool wall = !free( team, 700 );
@@ -395,6 +415,7 @@ namespace p2sr::tests {
 			game               = { };
 
 			// a landing beside the run's: at x 1868 less what is left of the shift.
+			// the floor there, a hole in it, and a moving floor over the hole.
 			replay_demo_t lands = turret_warehouse( 1200, 1300 );
 			game.m_out          = { -184.6f, 0.0f, 0.0f };
 			const bool ground   = free( lands, 1200 );

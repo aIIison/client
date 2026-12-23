@@ -31,6 +31,11 @@ namespace p2sr::tests {
 			int  m_asked{ };
 		};
 
+		// keeps the reason a fix gives for not installing.
+		void keep_reason( void* context, const char* reason ) {
+			*static_cast< std::string* >( context ) = reason;
+		}
+
 		bool screen_open( void* context ) {
 			auto* screens = static_cast< screens_t* >( context );
 			++screens->m_asked;
@@ -196,12 +201,8 @@ namespace p2sr::tests {
 			Events      events;
 			std::string why;
 			HideCmPopup popup;
-			const auto  failed = []( void* context, const char* reason ) {
-                *static_cast< std::string* >( context ) = reason;
-			};
-
-			const auto no_cvar = []( void* ) -> sdk::ICvar* { return nullptr; };
-			if( !popup.install( { &events, no_cvar, failed, nullptr, &why } ) || !popup.hook( engine_cvar ) ||
+			const auto  no_cvar = []( void* ) -> sdk::ICvar* { return nullptr; };
+			if( !popup.install( { &events, no_cvar, &keep_reason, nullptr, &why } ) || !popup.hook( engine_cvar ) ||
 			    !popup.hooked( ) || !why.empty( ) )
 				return false;
 
@@ -239,12 +240,8 @@ namespace p2sr::tests {
 			Events      events;
 			std::string why;
 			HideCmPopup popup;
-			const auto  failed = []( void* context, const char* reason ) {
-                *static_cast< std::string* >( context ) = reason;
-			};
-
-			const auto none    = []( void* ) -> sdk::ICvar* { return nullptr; };
-			const bool refused = popup.install( { &events, none, failed, nullptr, &why } ) &&
+			const auto  none    = []( void* ) -> sdk::ICvar* { return nullptr; };
+			const bool  refused = popup.install( { &events, none, &keep_reason, nullptr, &why } ) &&
 			                     !popup.hook( engine_cvar ) && !popup.hooked( ) && !why.empty( ) &&
 			                     popup_cvar_t::open_command.m_fnCommandCallback == &popup_cvar_t::open;
 			why.clear( );
@@ -255,11 +252,8 @@ namespace p2sr::tests {
 			return refused && no_cvar;
 		}
 
-		// the cheated-run popup: a stand-in for the client's
-		// ChallengeModeCheatSession handler, cdecl, counting its calls in the
-		// int its argument points to. Dropped while the row is on, let
-		// through with it off, restored by remove; a missing handler is
-		// reported and changes nothing.
+		// the cheated-run popup, with a cdecl stand-in for the client's handler that counts its calls: dropped while
+		// the row is on, let through while off, restored by remove; a missing handler is reported.
 		bool test_cm_popup_cheat_session( ) {
 			// push ebp; mov ebp, esp; mov eax, [ebp+8]; inc dword [eax]; pop ebp; ret
 			const std::uint8_t code[]{ 0x55, 0x8b, 0xec, 0x8b, 0x45, 0x08, 0xff, 0x00, 0x5d, 0xc3 };
@@ -277,16 +271,12 @@ namespace p2sr::tests {
 			int         calls   = 0;
 			bool        passed  = false;
 			std::string why;
-			const auto  reported = []( void* context, const char* reason ) {
-                *static_cast< std::string* >( context ) = reason;
-			};
-
-			const auto no_cvar = []( void* ) -> sdk::ICvar* { return nullptr; };
+			const auto  no_cvar = []( void* ) -> sdk::ICvar* { return nullptr; };
 			{
 				Events      events;
 				HideCmPopup popup;
 
-				if( popup.install( { &events, no_cvar, reported, reported, &why } ) &&
+				if( popup.install( { &events, no_cvar, &keep_reason, &keep_reason, &why } ) &&
 				    popup.hook_cheat_session( page, 6 ) && popup.cheat_session_hooked( ) && why.empty( ) ) {
 					handler( &calls );
 					const bool dropped = calls == 0;
@@ -302,7 +292,7 @@ namespace p2sr::tests {
 
 				// not found: told why, nothing patched.
 				why.clear( );
-				passed = passed && popup.install( { &events, no_cvar, reported, reported, &why } ) &&
+				passed = passed && popup.install( { &events, no_cvar, &keep_reason, &keep_reason, &why } ) &&
 				         !popup.hook_cheat_session( nullptr, 6 ) && !why.empty( ) && !popup.cheat_session_hooked( );
 			}
 
@@ -352,6 +342,18 @@ namespace p2sr::tests {
 			return menu && level && cm && loading && forward && two && refused;
 		}
 
+		// the engine the map wrap talks to: its state, and the commands it was asked to run.
+		struct engine_t {
+			game_state_t               m_state{ };
+			std::vector< std::string > m_commands;
+		};
+
+		// keeps what the fix asked the engine to run.
+		bool record_command( void* context, const char* command ) {
+			static_cast< engine_t* >( context )->m_commands.emplace_back( command );
+			return true;
+		}
+
 		// in challenge mode the call is re-run as disconnect; map, and that
 		// forwarded map goes through; anywhere else map runs as it was.
 		bool test_map_from_challenge_wrap( ) {
@@ -360,10 +362,7 @@ namespace p2sr::tests {
 			map_cvar_t cvar{ table };
 			map_cvar_t::calls = 0;
 
-			struct engine_t {
-				game_state_t               m_state{ };
-				std::vector< std::string > m_commands;
-			} engine;
+			engine_t engine;
 			copy_text( engine.m_state.m_map, sizeof( engine.m_state.m_map ), "sp_a1_intro3" );
 			engine.m_state.m_challenge_mode = true;
 
@@ -374,10 +373,7 @@ namespace p2sr::tests {
 			sources.m_state   = &engine.m_state;
 			sources.m_context = &engine;
 			sources.m_cvar    = []( void* ) -> sdk::ICvar* { return nullptr; };
-			sources.m_run     = []( void* context, const char* command ) {
-                static_cast< engine_t* >( context )->m_commands.emplace_back( command );
-                return true;
-			};
+			sources.m_run     = &record_command;
 
 			if( !wrap.install( sources ) || !wrap.hook( reinterpret_cast< sdk::ICvar* >( &cvar ) ) )
 				return false;

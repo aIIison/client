@@ -79,6 +79,7 @@ namespace p2sr::tests {
 		}
 
 		bool test_fullgame_names( ) {
+			// the category's store key, and the names of maps and chapters.
 			char key[ max_store_category ]{ };
 			fullgame::store_category( fullgame::categories[ 0 ], key, sizeof( key ) );
 
@@ -94,6 +95,7 @@ namespace p2sr::tests {
 			fullgame::chapter_split_name( 0, true, "mp_coop_start", name, sizeof( name ) );
 			const bool no_chapter = std::strcmp( name, "Calibration Course" ) == 0;
 
+			// a split name already used gets a number.
 			timer::live_split_t splits[ 2 ]{ };
 			std::snprintf( splits[ 0 ].m_split.m_name, sizeof( splits[ 0 ].m_split.m_name ), "Hub" );
 			std::snprintf( splits[ 1 ].m_split.m_name, sizeof( splits[ 1 ].m_split.m_name ), "Hub (2)" );
@@ -113,6 +115,7 @@ namespace p2sr::tests {
 					valid = valid && triggers::validate( fullgame::rule_set( category.m_ends[ index ] ), error );
 			}
 
+			// keys, category lookup, chapter numbers and all the names above.
 			return std::strcmp( key, "fullgame:sp" ) == 0 &&
 			       fullgame::find_category( "SP", false ) == &fullgame::categories[ 0 ] &&
 			       !fullgame::find_category( "sp_sla", false ) && fullgame::find_category( "sp_sla", true ) &&
@@ -198,6 +201,7 @@ namespace p2sr::tests {
 			if( !compared || !ahead || !restarted || !rig.flush( folder.path( ) ) )
 				return false;
 
+			// the store holds both attempts, the PB and the golds.
 			chamber_stats_t   stats{ };
 			split_t           golds[ max_store_splits ]{ };
 			const std::size_t gold_count = rig.m_store.gold_splits( "sp_a1_intro1", "fullgame:sp", golds,
@@ -208,47 +212,86 @@ namespace p2sr::tests {
 			       timer::find_split( golds, gold_count, "Container Ride" )->m_ticks == 50;
 		}
 
+		// a single player run whose Container Ride takes length ticks, then the moon shot.
+		bool finish_ride_run( rig_t& rig, const TempFolder& folder, std::int32_t length ) {
+			rig.load( "sp_a1_intro1", 0 );
+			rig.input( "camera_intro", "TeleportToView", "", 10 );
+			rig.level_end( 10 + length );
+			rig.load( "sp_a4_finale4", 0 );
+			rig.input( "@glados", "RunScriptCode", "BBPortalPlaced()", 90 );
+
+			return rig.m_timer.state( ) == timer::timer_state_t::finished && rig.flush( folder.path( ) );
+		}
+
+		// the stored PB and Container Ride gold are these.
+		bool stored_is( rig_t& rig, std::int32_t pb, std::int32_t ride ) {
+			chamber_stats_t   stats{ };
+			split_t           golds[ max_store_splits ]{ };
+			const std::size_t count = rig.m_store.gold_splits( "sp_a1_intro1", "fullgame:sp", golds, max_store_splits );
+			const split_t*    gold  = timer::find_split( golds, count, "Container Ride" );
+
+			return rig.m_store.chamber( "sp_a1_intro1", "fullgame:sp", stats ) && stats.m_pb_ticks == pb && gold &&
+			       gold->m_ticks == ride;
+		}
+
 		// a practice run, however fast, leaves the category's golds and
 		// PB as they were.
 		bool test_fullgame_practice_golds( ) {
+			// a timer with a store.
 			TempFolder folder{ "fullgame" };
 			rig_t      rig;
 
 			if( !rig.install( folder.path( ) ) )
 				return false;
 
-			// Container Ride in length ticks, then the moon shot.
-			const auto run = [ & ]( std::int32_t length ) {
-				rig.load( "sp_a1_intro1", 0 );
-				rig.input( "camera_intro", "TeleportToView", "", 10 );
-				rig.level_end( 10 + length );
-				rig.load( "sp_a4_finale4", 0 );
-				rig.input( "@glados", "RunScriptCode", "BBPortalPlaced()", 90 );
-
-				return rig.m_timer.state( ) == timer::timer_state_t::finished && rig.flush( folder.path( ) );
-			};
-
-			const auto stored = [ & ]( std::int32_t pb, std::int32_t ride ) {
-				chamber_stats_t   stats{ };
-				split_t           golds[ max_store_splits ]{ };
-				const std::size_t count = rig.m_store.gold_splits( "sp_a1_intro1", "fullgame:sp", golds,
-				                                                   max_store_splits );
-				const split_t*    gold  = timer::find_split( golds, count, "Container Ride" );
-
-				return rig.m_store.chamber( "sp_a1_intro1", "fullgame:sp", stats ) && stats.m_pb_ticks == pb && gold &&
-				       gold->m_ticks == ride;
-			};
-
-			const bool first = run( 200 ) && stored( 290, 200 );
+			// a run that counts, a faster practice run, then another that counts.
+			const bool first = finish_ride_run( rig, folder, 200 ) && stored_is( rig, 290, 200 );
 			rig.m_events.dispatch( mode_changed_event_t{ run_mode_t::practice, run_mode_t::run } );
-			const bool practiced = run( 50 ) && stored( 290, 200 );
+			const bool practiced = finish_ride_run( rig, folder, 50 ) && stored_is( rig, 290, 200 );
 			rig.m_events.dispatch( mode_changed_event_t{ run_mode_t::run, run_mode_t::practice } );
 
-			const bool counted = run( 100 ) && stored( 190, 100 );
+			const bool counted = finish_ride_run( rig, folder, 100 ) && stored_is( rig, 190, 100 );
 			if( !( first && practiced && counted ) )
 				std::printf( "  first=%d practiced=%d counted=%d\n", first, practiced, counted );
 
 			return first && practiced && counted;
+		}
+
+		constexpr std::uint32_t cheats = 1u << 1;
+
+		// a whole run, with cheats on for one frame when cheat; true once it finished and was written.
+		bool finish_cheat_run( rig_t& rig, const TempFolder& folder, bool cheat ) {
+			rig.load( "sp_a1_intro1", 0 );
+			rig.input( "camera_intro", "TeleportToView", "", 10 );
+			rig.m_not_legal = cheat ? cheats : 0;
+			rig.frame( 20 );
+			rig.m_not_legal = 0;
+			rig.level_end( 210 );
+			rig.load( "sp_a4_finale4", 0 );
+			rig.input( "@glados", "RunScriptCode", "BBPortalPlaced()", 90 );
+
+			return rig.m_timer.state( ) == timer::timer_state_t::finished && rig.flush( folder.path( ) );
+		}
+
+		chamber_stats_t sp_stats( rig_t& rig ) {
+			chamber_stats_t stats{ };
+			rig.m_store.chamber( "sp_a1_intro1", "fullgame:sp", stats );
+
+			return stats;
+		}
+
+		// a run that stays legal though the badge says otherwise on a loading screen.
+		bool loading_screen_ignored( rig_t& rig ) {
+			rig.load( "sp_a1_intro1", 0 );
+			rig.input( "camera_intro", "TeleportToView", "", 10 );
+			rig.m_not_legal       = cheats;
+			rig.m_state.m_loading = true;
+			rig.frame( 20 );
+			rig.m_state.m_loading = false;
+			rig.m_not_legal       = 0;
+			rig.frame( 30 );
+
+			return rig.m_timer.state( ) == timer::timer_state_t::running && rig.m_timer.counts( );
 		}
 
 		// a run the setup kept from counting, even for one frame in a map
@@ -261,47 +304,56 @@ namespace p2sr::tests {
 			if( !rig.install( folder.path( ) ) )
 				return false;
 
-			constexpr std::uint32_t cheats = 1u << 1;
-			const auto              run    = [ & ]( bool cheat ) {
-                rig.load( "sp_a1_intro1", 0 );
-                rig.input( "camera_intro", "TeleportToView", "", 10 );
-                rig.m_not_legal = cheat ? cheats : 0;
-                rig.frame( 20 );
-                rig.m_not_legal = 0;
-                rig.level_end( 210 );
-                rig.load( "sp_a4_finale4", 0 );
-                rig.input( "@glados", "RunScriptCode", "BBPortalPlaced()", 90 );
+			// a cheated run, a loading screen's badge, then a clean run.
+			const bool cheated = finish_cheat_run( rig, folder, true ) && !rig.m_timer.counts( ) && rig.m_timer.not_legal( ) == cheats &&
+			                     rig.m_timer.sum_of_best( ) == no_time && sp_stats( rig ).m_attempts == 0;
+			const bool loading = loading_screen_ignored( rig );
 
-                return rig.m_timer.state( ) == timer::timer_state_t::finished && rig.flush( folder.path( ) );
-			};
-
-			const auto stats = [ & ]( ) {
-				chamber_stats_t stats{ };
-				rig.m_store.chamber( "sp_a1_intro1", "fullgame:sp", stats );
-
-				return stats;
-			};
-
-			const bool cheated = run( true ) && !rig.m_timer.counts( ) && rig.m_timer.not_legal( ) == cheats &&
-			                     rig.m_timer.sum_of_best( ) == no_time && stats( ).m_attempts == 0;
-			const bool loading = [ & ]( ) {
-				rig.load( "sp_a1_intro1", 0 );
-				rig.input( "camera_intro", "TeleportToView", "", 10 );
-				rig.m_not_legal       = cheats;
-				rig.m_state.m_loading = true;
-				rig.frame( 20 );
-				rig.m_state.m_loading = false;
-				rig.m_not_legal       = 0;
-				rig.frame( 30 );
-
-				return rig.m_timer.state( ) == timer::timer_state_t::running && rig.m_timer.counts( );
-			}( );
-
-			const bool counted = run( false ) && rig.m_timer.counts( ) && stats( ).m_pb_ticks == 290;
+			const bool counted = finish_cheat_run( rig, folder, false ) && rig.m_timer.counts( ) && sp_stats( rig ).m_pb_ticks == 290;
 			if( !( cheated && loading && counted ) )
 				std::printf( "  cheated=%d loading=%d counted=%d\n", cheated, loading, counted );
 
 			return cheated && loading && counted;
+		}
+
+		// the fullgame element's place in the registry, or the registry's count.
+		std::size_t fullgame_element( const hud::HudRegistry& registry ) {
+			std::size_t index = 0;
+			while( index < registry.count( ) && registry.element( index )->m_id != fullgame::FullgameHud::element_id )
+				++index;
+
+			return index;
+		}
+
+		// each part has its option, on by default.
+		bool hud_has_options( hud::HudRegistry& registry ) {
+			const std::size_t          index   = fullgame_element( registry );
+			const hud::option_table_t  table   = registry.options( index );
+			const hud::option_values_t values  = registry.values( index );
+			bool                       options = index < registry.count( );
+
+			for( const char* id : { "sum_of_best", "gold_flash" } )
+				options = options && table.find( id ) < table.count( ) && values[ table.find( id ) ] == 1;
+
+			// the time save went with its column: a layout saved with
+			// it off still loads, its word skipped and the highlight's kept.
+			const hud::option_values_t old = hud::parse_options( table, " time_save=0 gold_flash=0" );
+
+			return options && table.find( "time_save" ) == table.count( ) && old[ table.find( "sum_of_best" ) ] == 1 &&
+			       old[ table.find( "gold_flash" ) ] == 0;
+		}
+
+		// stores a finished run of the category, in one split.
+		void record_run( rig_t& rig, const char* id, std::int32_t ticks ) {
+			const fullgame::category_t& category = *fullgame::find_category( id, false );
+			attempt_t                   attempt{ };
+			std::snprintf( attempt.m_map, sizeof( attempt.m_map ), "%s", category.m_first_map );
+			fullgame::store_category( category, attempt.m_category, sizeof( attempt.m_category ) );
+			attempt.m_result     = attempt_result_t::finished;
+			attempt.m_ticks      = ticks;
+			attempt.m_started_at = 1;
+			const split_t split{ "End", ticks };
+			rig.m_store.record_attempt( attempt, &split, 1 );
 		}
 
 		// the fullgame HUD element's sum of best, the last split's possible
@@ -309,6 +361,7 @@ namespace p2sr::tests {
 		// history and a second that sets a gold; the editor has an option
 		// for each part.
 		bool test_fullgame_hud_gold( ) {
+			// the timer, its HUD element and the layout registry.
 			TempFolder            folder{ "fullgame_hud" };
 			rig_t                 rig;
 			Ui                    ui;
@@ -366,24 +419,9 @@ namespace p2sr::tests {
 			const bool slower = !element.gold( ) && !element.flash( ) &&
 			                    std::strcmp( element.split_text( ), "Portal Carousel" ) == 0;
 
-			// each part has its option, on by default.
-			std::size_t index = 0;
-			while( index < registry.count( ) && registry.element( index )->m_id != fullgame::FullgameHud::element_id )
-				++index;
+			const bool options = hud_has_options( registry );
 
-			const hud::option_table_t  table   = registry.options( index );
-			const hud::option_values_t values  = registry.values( index );
-			bool                       options = index < registry.count( );
-
-			for( const char* id : { "sum_of_best", "gold_flash" } )
-				options = options && table.find( id ) < table.count( ) && values[ table.find( id ) ] == 1;
-
-			// the time save went with its column: a layout saved with
-			// it off still loads, its word skipped and the highlight's kept.
-			const hud::option_values_t old = hud::parse_options( table, " time_save=0 gold_flash=0" );
-			options                        = options && table.find( "time_save" ) == table.count( ) &&
-			          old[ table.find( "sum_of_best" ) ] == 1 && old[ table.find( "gold_flash" ) ] == 0;
-
+			// take the element out, then report what failed.
 			element.remove( );
 			registry.remove( );
 
@@ -411,25 +449,19 @@ namespace p2sr::tests {
 
 			// a finished run of each: Single Player in 3.00, AMC in 9.00.
 			for( const auto& [ id, ticks ] : { std::pair{ "sp", 180 }, std::pair{ "coop_amc", 540 } } ) {
-				const fullgame::category_t& category = *fullgame::find_category( id, false );
-				attempt_t                   attempt{ };
-				std::snprintf( attempt.m_map, sizeof( attempt.m_map ), "%s", category.m_first_map );
-				fullgame::store_category( category, attempt.m_category, sizeof( attempt.m_category ) );
-				attempt.m_result     = attempt_result_t::finished;
-				attempt.m_ticks      = ticks;
-				attempt.m_started_at = 1;
-				const split_t split{ "End", ticks };
-				rig.m_store.record_attempt( attempt, &split, 1 );
+				record_run( rig, id, ticks );
 			}
 
 			if( !rig.flush( folder.path( ) ) )
 				return false;
 
+			// the element on screen.
 			registry.install( ui, nullptr );
 
 			if( !element.install( ui, rig.m_events, registry, rig.m_timer ) )
 				return false;
 
+			// switch categories and read the sum each time.
 			rig.m_timer.set_category( "coop_amc", false );
 			rig.frame( 1 );
 			const bool coop = std::strcmp( element.sum_of_best_text( ), "9.00" ) == 0;
@@ -449,6 +481,34 @@ namespace p2sr::tests {
 			return coop && single && back;
 		}
 
+		// each listener adds its event to the text it was given.
+		void on_start( void* context, const timer_start_event_t& event ) {
+			char line[ 128 ];
+			std::snprintf( line, sizeof( line ), "start %d %s %s %d;", static_cast< int >( event.m_timer ), event.m_map,
+			               event.m_category, event.m_tick );
+			*static_cast< std::string* >( context ) += line;
+		}
+
+		void on_split( void* context, const timer_split_event_t& event ) {
+			char line[ 128 ];
+			std::snprintf( line, sizeof( line ), "split %d %s %d %d %d %d;", static_cast< int >( event.m_timer ),
+			               event.m_name, event.m_index, event.m_ticks, event.m_segment, event.m_trigger ? 1 : 0 );
+			*static_cast< std::string* >( context ) += line;
+		}
+
+		void on_reset( void* context, const timer_reset_event_t& event ) {
+			char line[ 64 ];
+			std::snprintf( line, sizeof( line ), "reset %d %d;", static_cast< int >( event.m_timer ), event.m_ticks );
+			*static_cast< std::string* >( context ) += line;
+		}
+
+		void on_finish( void* context, const timer_finish_event_t& event ) {
+			char line[ 64 ];
+			std::snprintf( line, sizeof( line ), "finish %d %d %.2f;", static_cast< int >( event.m_timer ),
+			               event.m_ticks, event.m_seconds );
+			*static_cast< std::string* >( context ) += line;
+		}
+
 		// what a mod sees of the fullgame timer: its start, map splits
 		// (never trigger splits), the finish and a reset, as text.
 		bool test_fullgame_events( ) {
@@ -458,43 +518,13 @@ namespace p2sr::tests {
 			if( !rig.install( nullptr ) )
 				return false;
 
-			struct context_t {
-				std::string* m_seen;
-			} context{ &seen };
-			rig.m_events.add_listener< timer_start_event_t >(
-			    []( void* context, const timer_start_event_t& event ) {
-				    char line[ 128 ];
-				    std::snprintf( line, sizeof( line ), "start %d %s %s %d;", static_cast< int >( event.m_timer ),
-				                   event.m_map, event.m_category, event.m_tick );
-				    *static_cast< context_t* >( context )->m_seen += line;
-			    },
-			    &context );
-			rig.m_events.add_listener< timer_split_event_t >(
-			    []( void* context, const timer_split_event_t& event ) {
-				    char line[ 128 ];
-				    std::snprintf( line, sizeof( line ), "split %d %s %d %d %d %d;",
-				                   static_cast< int >( event.m_timer ), event.m_name, event.m_index, event.m_ticks,
-				                   event.m_segment, event.m_trigger ? 1 : 0 );
-				    *static_cast< context_t* >( context )->m_seen += line;
-			    },
-			    &context );
-			rig.m_events.add_listener< timer_reset_event_t >(
-			    []( void* context, const timer_reset_event_t& event ) {
-				    char line[ 64 ];
-				    std::snprintf( line, sizeof( line ), "reset %d %d;", static_cast< int >( event.m_timer ),
-				                   event.m_ticks );
-				    *static_cast< context_t* >( context )->m_seen += line;
-			    },
-			    &context );
-			rig.m_events.add_listener< timer_finish_event_t >(
-			    []( void* context, const timer_finish_event_t& event ) {
-				    char line[ 64 ];
-				    std::snprintf( line, sizeof( line ), "finish %d %d %.2f;", static_cast< int >( event.m_timer ),
-				                   event.m_ticks, event.m_seconds );
-				    *static_cast< context_t* >( context )->m_seen += line;
-			    },
-			    &context );
+			// listen to everything a mod can.
+			rig.m_events.add_listener< timer_start_event_t >( &on_start, &seen );
+			rig.m_events.add_listener< timer_split_event_t >( &on_split, &seen );
+			rig.m_events.add_listener< timer_reset_event_t >( &on_reset, &seen );
+			rig.m_events.add_listener< timer_finish_event_t >( &on_finish, &seen );
 
+			// a whole run.
 			rig.load( "sp_a1_intro1", 100 );
 			rig.input( "camera_intro", "TeleportToView", "", 200 );
 			rig.level_end( 300 );
@@ -509,6 +539,7 @@ namespace p2sr::tests {
 			rig.frame( 70 );
 			rig.m_timer.set_category( "coop_amc", false );
 
+			// start, one split per map, finish, start and reset.
 			const char* expected = "start 1 sp_a1_intro1 fullgame:sp 200;split 1 Container Ride 0 100 100 0;split 1 "
 			                       "Portal Carousel 1 150 50 0;split 1 Finale 4 2 240 90 0;"
 			                       "finish 1 240 4.00;start 1 sp_a1_intro1 fullgame:sp 10;reset 1 60;";
@@ -520,11 +551,153 @@ namespace p2sr::tests {
 			return true;
 		}
 
-		// #1478: a fullgame run's demos playing back: the time carried from
+		// the demo playing and its tick, as the watched run is polled for them.
+		struct demos_t {
+			std::size_t  m_demo{ };
+			std::int32_t m_carried{ };
+			std::int32_t m_ticks{ };
+			bool         m_playing{ true };
+		};
+
+		bool poll_demos( void* context, fullgame::watched_t& run ) {
+			const auto& played = *static_cast< demos_t* >( context );
+			run                = { played.m_demo, played.m_ticks - played.m_carried };
+
+			return played.m_playing;
+		}
+
+		void count_split( void* context, const timer_split_event_t& ) {
+			++*static_cast< std::int32_t* >( context );
+		}
+
+		// a run that starts at Long Fall's time and ends on its second
+		// demo's tick 400, as its end rule fires there: the final split
+		// and time hold until a seek back before it, and a later demo
+		// splits no more.
+		bool watch_from_long_fall( rig_t& rig ) {
+			demos_t demos{ };
+			rig.m_state.m_demo_playback = true;
+
+			if( !rig.m_timer.watch( &poll_demos, &demos,
+			        { fullgame::long_fall_ticks, 1, 400, { { 0, 0, 500 }, { 500, 0, 700 }, { 1200, 0, 1000 } } } ) )
+				return false;
+
+			rig.load( "sp_a1_intro1", 0 );
+			demos.m_ticks = 100;
+			rig.frame( 100 );
+			const bool from_fall = rig.m_timer.ticks( ) == fullgame::long_fall_ticks + 100;
+			demos                = { 1, 500, 800, true };
+			rig.load( "sp_a1_intro2", 300 );
+			demos.m_ticks = 899;
+			rig.frame( 399 );
+			const std::int32_t final_ticks = fullgame::long_fall_ticks + 900;
+			const bool         ended       = rig.m_timer.ticks( ) == final_ticks &&
+			                   split_is( rig.m_timer, 1, "Portal Carousel", final_ticks ) &&
+			                   rig.m_timer.split_count( ) == 2;
+			demos.m_ticks = 950;
+			rig.frame( 450 );
+			const bool held = rig.m_timer.ticks( ) == final_ticks && rig.m_timer.split_count( ) == 2;
+			demos.m_ticks   = 850;
+			rig.frame( 350 );
+			const bool back = rig.m_timer.ticks( ) == fullgame::long_fall_ticks + 850 &&
+			                  rig.m_timer.split_count( ) == 1;
+			demos = { 2, 1200, 1250, true };
+			rig.load( "sp_a1_intro3", 50 );
+			const bool after = rig.m_timer.ticks( ) == final_ticks && rig.m_timer.split_count( ) == 2;
+
+			rig.m_timer.stop_watching( );
+			const bool passed = from_fall && ended && held && back && after;
+			if( !passed )
+				std::printf( "  fall=%d ended=%d held=%d back=%d after=%d ticks=%d\n", from_fall, ended, held, back, after,
+				             static_cast< int >( rig.m_timer.ticks( ) ) );
+
+			return passed;
+		}
+
+		// a Vault save run timed by its timer's count (SP WR z0g5dney's
+		// first two demos): the first demo's 1404 ticks count 20041, the
+		// save's 18980 from the start input on its tick 343; the run ends
+		// on the board's time, a tick before the count's.
+		bool watch_timer_count( rig_t& rig ) {
+			demos_t demos{ };
+			rig.m_state.m_demo_playback = true;
+
+			const fullgame::watch_bounds_t vault{ 0, 1, 2267, { { 0, 1404 - 20041, 20041 }, { 20041, 0, 2267 } } };
+			if( !rig.m_timer.watch( &poll_demos, &demos, vault ) )
+				return false;
+
+			rig.load( "sp_a1_intro1", 0 );
+			demos.m_ticks = 343;
+			rig.frame( 343 );
+			const bool at_start = rig.m_timer.ticks( ) == 18980;
+			demos               = { 1, 1404, 1404 + 100, true };
+			rig.load( "sp_a1_intro2", 100 );
+			const bool second_demo = rig.m_timer.ticks( ) == 20141;
+			demos.m_ticks          = 1404 + 2267;
+			rig.frame( 2167 );
+			const bool saved = second_demo && rig.m_timer.ticks( ) == 22308 &&
+			                   split_is( rig.m_timer, 0, "Container Ride", 20041 ) &&
+			                   split_is( rig.m_timer, 1, "Portal Carousel", 22308 );
+
+			rig.m_timer.stop_watching( );
+			const bool passed = at_start && saved;
+			if( !passed )
+				std::printf( "  vault=%d/%d ticks=%d\n", at_start, saved, static_cast< int >( rig.m_timer.ticks( ) ) );
+
+			return passed;
+		}
+
+		// a jump to any demo: the run's time there is its count up
+		// to that demo, and its splits those before it, as if the demos
+		// before had played; each demo's split is known from the start.
+		bool watch_with_jumps( rig_t& rig ) {
+			demos_t demos{ };
+			rig.m_state.m_demo_playback = true;
+
+			const fullgame::watch_bounds_t jumps{ 0,
+			                                      3,
+			                                      500,
+			                                      { { 0, 0, 600, "sp_a1_intro1" },
+			                                        { 600, 0, 300, "sp_a1_intro2" },
+			                                        { 900, 0, 200, "sp_a1_intro2" },
+			                                        { 1100, 0, 1000, "sp_a1_intro3" } } };
+			if( !rig.m_timer.watch( &poll_demos, &demos, jumps ) )
+				return false;
+
+			const bool each = rig.m_timer.watched_split( 0 ) == 600 && rig.m_timer.watched_split( 1 ) == no_time &&
+			                  rig.m_timer.watched_split( 2 ) == 1100 && rig.m_timer.watched_split( 3 ) == 1600 &&
+			                  rig.m_timer.split_count( ) == 0;
+			rig.load( "sp_a1_intro1", 0 );
+			demos.m_ticks = 60;
+			rig.frame( 60 );
+			demos = { 3, 1100, 1130, true };
+			rig.load( "sp_a1_intro3", 30 );
+			const bool forward = rig.m_timer.ticks( ) == 1130 && rig.m_timer.split_count( ) == 2 &&
+			                     split_is( rig.m_timer, 0, "Container Ride", 600 ) &&
+			                     split_is( rig.m_timer, 1, "Portal Carousel", 1100 );
+			demos.m_ticks = 1700;
+			rig.frame( 600 );
+			const bool finished = rig.m_timer.ticks( ) == 1600 && split_is( rig.m_timer, 2, "Portal Gun", 1600 );
+			demos               = { 1, 600, 610, true };
+			rig.load( "sp_a1_intro2", 10 );
+			const bool jumped_back = rig.m_timer.ticks( ) == 610 && rig.m_timer.split_count( ) == 1 &&
+			                         split_is( rig.m_timer, 0, "Container Ride", 600 );
+
+			rig.m_timer.stop_watching( );
+			const bool passed = each && forward && finished && jumped_back;
+			if( !passed )
+				std::printf( "  jumps=%d%d%d%d ticks=%d\n", each, forward, finished, jumped_back,
+				             static_cast< int >( rig.m_timer.ticks( ) ) );
+
+			return passed;
+		}
+
+		// a fullgame run's demos playing back: the time carried from
 		// one demo to the next, a split where a new map's demo begins against
 		// the PB, none for the same map again, nothing stored or sent and no
 		// live run meanwhile. the HUD shows it, and nothing for a lone demo.
 		bool test_fullgame_watch( ) {
+			// the timer with its HUD element, on the fullgame layout.
 			TempFolder            folder{ "fullgame_watch" };
 			rig_t                 rig;
 			Ui                    ui;
@@ -540,9 +713,7 @@ namespace p2sr::tests {
 				return false;
 
 			registry.select( hud::layout_id_t::fullgame, 0.0, false );
-			std::size_t index = 0;
-			while( index < registry.count( ) && registry.element( index )->m_id != fullgame::FullgameHud::element_id )
-				++index;
+			const std::size_t index = fullgame_element( registry );
 
 			// the PB: Container Ride at 100 ticks.
 			rig.load( "sp_a1_intro1", 100 );
@@ -557,30 +728,17 @@ namespace p2sr::tests {
 				return false;
 
 			std::int32_t sent = 0;
-			rig.m_events.add_listener< timer_split_event_t >(
-			    []( void* context, const timer_split_event_t& ) { ++*static_cast< std::int32_t* >( context ); },
-			    &sent );
+			rig.m_events.add_listener< timer_split_event_t >( &count_split, &sent );
 
 			// a lone demo has no run to show.
 			rig.m_state.m_demo_playback = true;
 			rig.frame( 50 );
 			const bool lone = index < registry.count( ) && !registry.drawn( index );
 
-			struct demos_t {
-				std::size_t  m_demo{ };
-				std::int32_t m_carried{ };
-				std::int32_t m_ticks{ };
-				bool         m_playing{ true };
-			} demos;
-			const auto poll = []( void* context, fullgame::watched_t& run ) {
-				const auto& played = *static_cast< demos_t* >( context );
-				run                = { played.m_demo, played.m_ticks - played.m_carried };
-
-				return played.m_playing;
-			};
+			demos_t demos{ };
 
 			// each demo counts its length: 600, 300, 1000.
-			if( !rig.m_timer.watch( poll, &demos, { 0, -1, 0, { { 0, 0, 600 }, { 600, 0, 300 }, { 900, 0, 1000 } } } ) )
+			if( !rig.m_timer.watch( &poll_demos, &demos, { 0, -1, 0, { { 0, 0, 600 }, { 600, 0, 300 }, { 900, 0, 1000 } } } ) )
 				return false;
 
 			// the first demo at 60 ticks; its start rule fires and starts nothing.
@@ -621,121 +779,26 @@ namespace p2sr::tests {
 			                    rig.m_store.chamber( "sp_a1_intro1", "fullgame:sp", stats ) && stats.m_attempts == 1 &&
 			                    sent == 0;
 
-			// a run that starts at Long Fall's time and ends on its second
-			// demo's tick 400, as its end rule fires there: the final split
-			// and time hold until a seek back before it, and a later demo
-			// splits no more.
-			demos                       = { };
-			rig.m_state.m_demo_playback = true;
-
-			if( !rig.m_timer.watch(
-			        poll, &demos,
-			        { fullgame::long_fall_ticks, 1, 400, { { 0, 0, 500 }, { 500, 0, 700 }, { 1200, 0, 1000 } } } ) )
-				return false;
-
-			rig.load( "sp_a1_intro1", 0 );
-			demos.m_ticks = 100;
-			rig.frame( 100 );
-			const bool from_fall = rig.m_timer.ticks( ) == fullgame::long_fall_ticks + 100;
-			demos                = { 1, 500, 800, true };
-			rig.load( "sp_a1_intro2", 300 );
-			demos.m_ticks = 899;
-			rig.frame( 399 );
-			const std::int32_t final_ticks = fullgame::long_fall_ticks + 900;
-			const bool         ended       = rig.m_timer.ticks( ) == final_ticks &&
-			                   split_is( rig.m_timer, 1, "Portal Carousel", final_ticks ) &&
-			                   rig.m_timer.split_count( ) == 2;
-			demos.m_ticks = 950;
-			rig.frame( 450 );
-			const bool held = rig.m_timer.ticks( ) == final_ticks && rig.m_timer.split_count( ) == 2;
-			demos.m_ticks   = 850;
-			rig.frame( 350 );
-			const bool back = rig.m_timer.ticks( ) == fullgame::long_fall_ticks + 850 &&
-			                  rig.m_timer.split_count( ) == 1;
-			demos = { 2, 1200, 1250, true };
-			rig.load( "sp_a1_intro3", 50 );
-			const bool after = rig.m_timer.ticks( ) == final_ticks && rig.m_timer.split_count( ) == 2;
-			rig.m_timer.stop_watching( );
-
-			// a Vault save run timed by its timer's count (SP WR z0g5dney's
-			// first two demos): the first demo's 1404 ticks count 20041, the
-			// save's 18980 from the start input on its tick 343; the run ends
-			// on the board's time, a tick before the count's.
-			demos                       = { };
-			rig.m_state.m_demo_playback = true;
-
-			const fullgame::watch_bounds_t vault{ 0, 1, 2267, { { 0, 1404 - 20041, 20041 }, { 20041, 0, 2267 } } };
-			if( !rig.m_timer.watch( poll, &demos, vault ) )
-				return false;
-
-			rig.load( "sp_a1_intro1", 0 );
-			demos.m_ticks = 343;
-			rig.frame( 343 );
-			const bool at_start = rig.m_timer.ticks( ) == 18980;
-			demos               = { 1, 1404, 1404 + 100, true };
-			rig.load( "sp_a1_intro2", 100 );
-			const bool second_demo = rig.m_timer.ticks( ) == 20141;
-			demos.m_ticks          = 1404 + 2267;
-			rig.frame( 2167 );
-			const bool saved = second_demo && rig.m_timer.ticks( ) == 22308 &&
-			                   split_is( rig.m_timer, 0, "Container Ride", 20041 ) &&
-			                   split_is( rig.m_timer, 1, "Portal Carousel", 22308 );
-			rig.m_timer.stop_watching( );
-
-			// #1486: a jump to any demo: the run's time there is its count up
-			// to that demo, and its splits those before it, as if the demos
-			// before had played; each demo's split is known from the start.
-			demos                       = { };
-			rig.m_state.m_demo_playback = true;
-
-			const fullgame::watch_bounds_t jumps{ 0,
-			                                      3,
-			                                      500,
-			                                      { { 0, 0, 600, "sp_a1_intro1" },
-			                                        { 600, 0, 300, "sp_a1_intro2" },
-			                                        { 900, 0, 200, "sp_a1_intro2" },
-			                                        { 1100, 0, 1000, "sp_a1_intro3" } } };
-			if( !rig.m_timer.watch( poll, &demos, jumps ) )
-				return false;
-
-			const bool each = rig.m_timer.watched_split( 0 ) == 600 && rig.m_timer.watched_split( 1 ) == no_time &&
-			                  rig.m_timer.watched_split( 2 ) == 1100 && rig.m_timer.watched_split( 3 ) == 1600 &&
-			                  rig.m_timer.split_count( ) == 0;
-			rig.load( "sp_a1_intro1", 0 );
-			demos.m_ticks = 60;
-			rig.frame( 60 );
-			demos = { 3, 1100, 1130, true };
-			rig.load( "sp_a1_intro3", 30 );
-			const bool forward = rig.m_timer.ticks( ) == 1130 && rig.m_timer.split_count( ) == 2 &&
-			                     split_is( rig.m_timer, 0, "Container Ride", 600 ) &&
-			                     split_is( rig.m_timer, 1, "Portal Carousel", 1100 );
-			demos.m_ticks = 1700;
-			rig.frame( 600 );
-			const bool finished = rig.m_timer.ticks( ) == 1600 && split_is( rig.m_timer, 2, "Portal Gun", 1600 );
-			demos               = { 1, 600, 610, true };
-			rig.load( "sp_a1_intro2", 10 );
-			const bool jumped_back = rig.m_timer.ticks( ) == 610 && rig.m_timer.split_count( ) == 1 &&
-			                         split_is( rig.m_timer, 0, "Container Ride", 600 );
-			rig.m_timer.stop_watching( );
+			// later watched runs, each with its own bounds.
+			const bool long_fall = watch_from_long_fall( rig );
+			const bool vault     = watch_timer_count( rig );
+			const bool jumps     = watch_with_jumps( rig );
 
 			element.remove( );
 			registry.remove( );
 
-			const bool ends = from_fall && ended && held && back && after && at_start && saved && each && forward &&
-			                  finished && jumped_back;
-			if( !( lone && first && no_live && second && same && stopped && stored && ends ) )
-				std::printf( "  lone=%d first=%d no_live=%d second=%d same=%d stopped=%d stored=%d fall=%d ended=%d "
-				             "held=%d back=%d after=%d vault=%d/%d jumps=%d%d%d%d ticks=%d time=%s\n",
-				             lone, first, no_live, second, same, stopped, stored, from_fall, ended, held, back, after,
-				             at_start, saved, each, forward, finished, jumped_back,
+			if( !( lone && first && no_live && second && same && stopped && stored ) )
+				std::printf( "  lone=%d first=%d no_live=%d second=%d same=%d stopped=%d stored=%d ticks=%d time=%s\n",
+				             lone, first, no_live, second, same, stopped, stored,
 				             static_cast< int >( rig.m_timer.ticks( ) ), element.time_text( ) );
 
-			return lone && first && no_live && second && same && stopped && stored && ends;
+			return lone && first && no_live && second && same && stopped && stored && long_fall && vault && jumps;
 		}
 
 		// per-chapter splits, loads counted without load removal, the timed
 		// menu of the SLA category, coop's two endings, and the switches.
 		bool test_fullgame_options( ) {
+			// a timer with no store.
 			rig_t rig;
 
 			if( !rig.install( nullptr ) )
@@ -810,6 +873,7 @@ namespace p2sr::tests {
 		// names; SLA is offered only with experimental categories on, and a
 		// stored SLA reads as the default while it isn't.
 		bool test_fullgame_category_setting( ) {
+			// the timer's settings in a config.
 			Config config;
 			rig_t  rig;
 
@@ -819,6 +883,7 @@ namespace p2sr::tests {
 			const setting_id_t category     = config.find( fullgame::category_setting );
 			const setting_id_t experimental = config.find( fullgame::experimental_setting );
 
+			// the setting is a choice.
 			const setting_info_t* info = config.info( category );
 			if( !info || info->m_type != setting_type_t::choice || info->m_choice_count != fullgame::category_count )
 				return false;
@@ -868,6 +933,7 @@ namespace p2sr::tests {
 		// and load removal, no splits or rules of its own, and the category
 		// setting back once the run ends.
 		bool test_fullgame_follow( ) {
+			// a timer with a store and settings, load removal off.
 			TempFolder folder{ "fullgame_follow" };
 			Config     config;
 			rig_t      rig;
@@ -878,11 +944,13 @@ namespace p2sr::tests {
 			rig.m_timer.set_load_removal( false );
 			const setting_id_t category = config.find( fullgame::category_setting );
 
+			// nothing is followed without a known category and a start.
 			const bool refused = !rig.m_timer.follow_start( "nope", 0 ) &&
 			                     !rig.m_timer.follow_level( 0, 0, "mp_coop_start" ) &&
 			                     !rig.m_timer.follow_split( "a", 1 ) &&
 			                     rig.m_timer.state( ) == timer::timer_state_t::idle;
 
+			// the host's run starts.
 			rig.load( "mp_coop_start", 50 );
 			const bool started = rig.m_timer.follow_start( "coop_amc", 100 ) && rig.m_timer.following( ) &&
 			                     std::strcmp( rig.m_timer.category( ).m_id, "coop_amc" ) == 0 &&
@@ -915,11 +983,14 @@ namespace p2sr::tests {
 			rig.load( "mp_coop_race_2", 30 );
 			const bool loaded = rig.m_timer.ticks( ) == 522;
 
+			// the host stops it, once.
 			const bool stopped = rig.m_timer.follow_stop( 600, true ) &&
 			                     rig.m_timer.state( ) == timer::timer_state_t::finished &&
 			                     rig.m_timer.ticks( ) == 600 &&
 			                     std::strcmp( rig.m_timer.category( ).m_id, "coop_all" ) == 0 &&
 			                     !rig.m_timer.follow_stop( 700, true );
+
+			// it is stored as the guest's own run.
 			chamber_stats_t stats{ };
 
 			const bool stored = rig.flush( folder.path( ) ) &&
@@ -963,6 +1034,7 @@ namespace p2sr::tests {
 
 				rig.m_state.m_coop_role = category.m_coop ? coop_role_t::host : coop_role_t::none;
 
+				// the category's rules and where it starts from.
 				const fullgame::rule_t& start = fullgame::start_rule( category, rig.m_timer.start_choice( ) );
 				const fullgame::rule_t& end   = category.m_ends[ 0 ];
 				const std::int32_t      at    = fullgame::start_ticks( category, rig.m_timer.start_choice( ) );
@@ -1030,7 +1102,80 @@ namespace p2sr::tests {
 			return all;
 		}
 
-		// the issue's table, row by row: each category's start and end rules
+		// two categories start, end and count alike, under different ids.
+		bool timed_alike( const char* one, const char* other ) {
+			const fullgame::category_t& a = *fullgame::find_category( one, false );
+			const fullgame::category_t& b = *fullgame::find_category( other, false );
+
+			return std::strcmp( a.m_first_map, b.m_first_map ) == 0 && a.m_start.m_kind == b.m_start.m_kind &&
+			       std::strcmp( a.m_start.m_map, b.m_start.m_map ) == 0 && a.m_end_count == b.m_end_count &&
+			       std::strcmp( a.m_ends[ 0 ].m_map, b.m_ends[ 0 ].m_map ) == 0 &&
+			       a.m_ends[ 0 ].m_kind == b.m_ends[ 0 ].m_kind && a.m_start_ticks == b.m_start_ticks &&
+			       std::strcmp( a.m_id, b.m_id ) != 0;
+		}
+
+		// Solo Co-op times exactly like All Main Courses and each course like its coop board.
+		bool solo_timed_like_coop( ) {
+			bool solo = timed_alike( "solo", "coop_amc" );
+
+			for( int course = 1; course <= 6; ++course ) {
+				char solo_id[ 16 ];
+				char coop_id[ 16 ];
+				std::snprintf( solo_id, sizeof( solo_id ), "solo_c%d", course );
+				std::snprintf( coop_id, sizeof( coop_id ), "coop_c%d", course );
+				solo = solo && timed_alike( solo_id, coop_id );
+			}
+
+			return solo;
+		}
+
+		// the full game categories keep their store keys, so PBs carry over.
+		bool store_keys_kept( ) {
+			const char* const kept_ids[]{ "sp", "coop_amc", "coop_any", "coop_all", "sp_sla" };
+			bool              keys = true;
+
+			for( std::size_t index = 0; index < 5; ++index ) {
+				char key[ max_store_category ]{ };
+				char expected[ max_store_category ]{ };
+				fullgame::store_category( fullgame::categories[ index ], key, sizeof( key ) );
+				std::snprintf( expected, sizeof( expected ), "fullgame:%s", kept_ids[ index ] );
+				keys = keys && std::strcmp( key, expected ) == 0;
+			}
+
+			char key[ max_store_category ]{ };
+			fullgame::store_category( *fullgame::find_category( "sp_ch3", false ), key, sizeof( key ) );
+
+			return keys && std::strcmp( key, "fullgame:sp_ch3" ) == 0;
+		}
+
+		// SLA chapters only with the experimental switch on, menu timed.
+		bool sla_chapters_experimental( ) {
+			const fullgame::category_t* sla = fullgame::find_category( "sp_sla_ch3", true );
+
+			return !fullgame::find_category( "sp_sla_ch3", false ) && sla && sla->m_menu_timed && sla->m_experimental &&
+			       fullgame::find_category( "sp_sla_ch9", true ) &&
+			       std::strcmp( sla->m_ends[ 0 ].m_map, "sp_a2_pull_the_rug" ) == 0;
+		}
+
+		// every rule is a set the triggers matcher accepts, and every id fits its store key.
+		bool rules_valid( std::string& error ) {
+			bool valid = true;
+
+			for( const fullgame::category_t& category : fullgame::categories ) {
+				valid = valid && triggers::validate( fullgame::rule_set( category.m_start ), error ) &&
+				        std::strlen( category.m_id ) + 10 < max_store_category;
+
+				for( std::size_t index = 0; index < category.m_end_count; ++index )
+					valid = valid && triggers::validate( fullgame::rule_set( category.m_ends[ index ] ), error );
+			}
+
+			for( const fullgame::start_choice_t& choice : fullgame::start_choices )
+				valid = valid && triggers::validate( fullgame::rule_set( choice.m_rule ), error );
+
+			return valid;
+		}
+
+		// the categories' table, row by row: each category's start and end rules
 		// and its start time, so a typo in the table shows here.
 		bool test_fullgame_table( ) {
 			struct row_t {
@@ -1044,6 +1189,7 @@ namespace p2sr::tests {
 				fullgame::session_t   m_session;
 			};
 
+			// one row per category.
 			using kind    = fullgame::rule_kind_t;
 			using session = fullgame::session_t;
 			constexpr row_t rows[]{
@@ -1089,6 +1235,7 @@ namespace p2sr::tests {
 			      "movie_outro", session::splitscreen },
 			};
 
+			// each category matches its row.
 			const fullgame::start_choice_t& new_game = *fullgame::find_start_choice( "new_game" );
 
 			for( const row_t& row : rows ) {
@@ -1115,65 +1262,12 @@ namespace p2sr::tests {
 				}
 			}
 
-			// Solo Co-op times exactly like All Main Courses and each course
-			// like its coop board, under keys of its own.
-			const auto same = []( const char* one, const char* other ) {
-				const fullgame::category_t& a = *fullgame::find_category( one, false );
-				const fullgame::category_t& b = *fullgame::find_category( other, false );
-
-				return std::strcmp( a.m_first_map, b.m_first_map ) == 0 && a.m_start.m_kind == b.m_start.m_kind &&
-				       std::strcmp( a.m_start.m_map, b.m_start.m_map ) == 0 && a.m_end_count == b.m_end_count &&
-				       std::strcmp( a.m_ends[ 0 ].m_map, b.m_ends[ 0 ].m_map ) == 0 &&
-				       a.m_ends[ 0 ].m_kind == b.m_ends[ 0 ].m_kind && a.m_start_ticks == b.m_start_ticks &&
-				       std::strcmp( a.m_id, b.m_id ) != 0;
-			};
-
-			bool solo = same( "solo", "coop_amc" );
-
-			for( int course = 1; course <= 6; ++course ) {
-				char solo_id[ 16 ];
-				char coop_id[ 16 ];
-				std::snprintf( solo_id, sizeof( solo_id ), "solo_c%d", course );
-				std::snprintf( coop_id, sizeof( coop_id ), "coop_c%d", course );
-				solo = solo && same( solo_id, coop_id );
-			}
-
-			// the full game categories keep their store keys, so PBs carry over.
-			const char* const kept_ids[]{ "sp", "coop_amc", "coop_any", "coop_all", "sp_sla" };
-			bool              keys = true;
-
-			for( std::size_t index = 0; index < 5; ++index ) {
-				char key[ max_store_category ]{ };
-				char expected[ max_store_category ]{ };
-				fullgame::store_category( fullgame::categories[ index ], key, sizeof( key ) );
-				std::snprintf( expected, sizeof( expected ), "fullgame:%s", kept_ids[ index ] );
-				keys = keys && std::strcmp( key, expected ) == 0;
-			}
-
-			char key[ max_store_category ]{ };
-			fullgame::store_category( *fullgame::find_category( "sp_ch3", false ), key, sizeof( key ) );
-			keys = keys && std::strcmp( key, "fullgame:sp_ch3" ) == 0;
-
-			// SLA chapters only with the experimental switch on, menu timed.
-			const fullgame::category_t* sla = fullgame::find_category( "sp_sla_ch3", true );
-			const bool sla_ok = !fullgame::find_category( "sp_sla_ch3", false ) && sla && sla->m_menu_timed &&
-			                    sla->m_experimental && fullgame::find_category( "sp_sla_ch9", true ) &&
-			                    std::strcmp( sla->m_ends[ 0 ].m_map, "sp_a2_pull_the_rug" ) == 0;
-
-			// every rule is a set the triggers matcher accepts, and every id fits its store key.
-			bool        valid = true;
+			// what the rows don't show: solo, store keys, SLA chapters and valid rules.
+			const bool  solo   = solo_timed_like_coop( );
+			const bool  keys   = store_keys_kept( );
+			const bool  sla_ok = sla_chapters_experimental( );
 			std::string error;
-
-			for( const fullgame::category_t& category : fullgame::categories ) {
-				valid = valid && triggers::validate( fullgame::rule_set( category.m_start ), error ) &&
-				        std::strlen( category.m_id ) + 10 < max_store_category;
-
-				for( std::size_t index = 0; index < category.m_end_count; ++index )
-					valid = valid && triggers::validate( fullgame::rule_set( category.m_ends[ index ] ), error );
-			}
-
-			for( const fullgame::start_choice_t& choice : fullgame::start_choices )
-				valid = valid && triggers::validate( fullgame::rule_set( choice.m_rule ), error );
+			const bool  valid = rules_valid( error );
 
 			if( !( solo && keys && sla_ok && valid ) )
 				std::printf( "  solo=%d keys=%d sla=%d valid=%d %s\n", solo, keys, sla_ok, valid, error.c_str( ) );
@@ -1185,12 +1279,14 @@ namespace p2sr::tests {
 		// the run's time begins at 0, 16868 or 18980 ticks; the setting picks
 		// one; how each category begins (the map or save, the session).
 		bool test_fullgame_starts( ) {
+			// the timer's settings in a config.
 			Config config;
 			rig_t  rig;
 
 			if( !rig.install( nullptr, &config ) )
 				return false;
 
+			// the start setting is a choice, new game by default.
 			const setting_id_t    setting = config.find( fullgame::start_setting );
 			const setting_info_t* info    = config.info( setting );
 			if( !info || info->m_type != setting_type_t::choice ||
@@ -1203,6 +1299,7 @@ namespace p2sr::tests {
 				std::int32_t m_ticks;
 			};
 
+			// each start, in a full game and in a chapter.
 			constexpr expected_t expected[]{ { "new_game", 0 }, { "container_ride", 16868 }, { "vault", 18980 } };
 			bool                 all = true;
 
@@ -1262,6 +1359,8 @@ namespace p2sr::tests {
 			                                                             vault );
 			const fullgame::start_plan_t solo    = fullgame::start_plan( *fullgame::find_category( "solo_c3", false ),
 			                                                             new_game );
+
+			// a save or a map to load, and the session to do it in.
 			const bool                   plans =
 			    !saved.m_map && std::strcmp( saved.m_save, "p2sr_vault" ) == 0 &&
 			    saved.m_session == fullgame::session_t::single_player && !fresh.m_save &&
@@ -1293,6 +1392,7 @@ namespace p2sr::tests {
 			    !config.set_text( config.find( fullgame::category_setting ), "sp" ) )
 				return false;
 
+			// both run saves, one after the other.
 			bool all = true;
 
 			for( const char* id : { "container_ride", "vault" } ) {
@@ -1307,6 +1407,7 @@ namespace p2sr::tests {
 				const bool first = rig.m_timer.state( ) == timer::timer_state_t::running &&
 				                   rig.m_timer.ticks( ) == choice.m_ticks + 2000;
 
+				// reset, then the old level ends and the save loads again.
 				const bool reset = rig.m_timer.reset_run( ) && rig.m_timer.state( ) == timer::timer_state_t::idle &&
 				                   rig.m_timer.ticks( ) == 0;
 				rig.level_end( 19450 );
@@ -1315,6 +1416,7 @@ namespace p2sr::tests {
 				const bool cleared = rig.m_timer.state( ) == timer::timer_state_t::idle && rig.m_timer.ticks( ) == 0 &&
 				                     !rig.m_timer.reset_run( );
 
+				// a second run from the save.
 				fire( rig, choice.m_rule, 19500 );
 				rig.frame( 19560 );
 				const bool again = rig.m_timer.state( ) == timer::timer_state_t::running &&
@@ -1332,6 +1434,7 @@ namespace p2sr::tests {
 					all = false;
 				}
 
+				// leave the level for the next save.
 				rig.m_timer.reset_run( );
 				rig.level_end( 19600 );
 			}
@@ -1358,11 +1461,13 @@ namespace p2sr::tests {
 			if( !rig.install( nullptr ) )
 				return false;
 
+			// as a guest, the course's first map starts nothing.
 			rig.m_state.m_coop_role = coop_role_t::guest;
 			rig.m_timer.set_category( "coop_c3", false );
 			rig.load( "mp_coop_wall_intro", 100 );
 			const bool own = rig.m_timer.state( ) == timer::timer_state_t::idle && rig.m_timer.problem( ) != nullptr;
 
+			// the host's run is followed.
 			const bool followed = rig.m_timer.follow_start( "coop_c3", 100 ) && rig.m_timer.following( ) &&
 			                      std::strcmp( rig.m_timer.category( ).m_id, "coop_c3" ) == 0 &&
 			                      rig.m_timer.problem( ) == nullptr;
@@ -1426,6 +1531,7 @@ namespace p2sr::tests {
 			                      rig.m_timer.ticks( ) == 778 + 300;
 
 			// a demo that starts between levels changes nothing.
+			// then no level is running.
 			rig.m_events.dispatch( demo_start_event_t{ "menu", 500 } );
 			const bool idle = rig.m_timer.ticks( ) == 1078;
 
@@ -1511,6 +1617,7 @@ namespace p2sr::tests {
 		// resume to its transition, or to its level end without one, and the
 		// start and end inputs still count from their own ticks.
 		bool test_fullgame_coop_rules( ) {
+			// a host with the coop level events.
 			rig_t rig;
 
 			if( !rig.install( nullptr ) )
@@ -1565,6 +1672,7 @@ namespace p2sr::tests {
 			const bool finished = rig.m_timer.state( ) == timer::timer_state_t::finished &&
 			                      rig.m_timer.ticks( ) == 320 && split_is( rig.m_timer, 2, "Vault Entrance", 320 );
 
+			// the status doesn't call these times inexact.
 			std::string status;
 			rig.m_timer.print_status( &collect_status, &status );
 			const bool exact = status.find( "aren't exact" ) == std::string::npos;
@@ -1596,6 +1704,7 @@ namespace p2sr::tests {
 			rig.level_end( 20 );
 			const bool elsewhere = rig.m_timer.state( ) == timer::timer_state_t::idle;
 
+			// the course's first map: idle until its resume.
 			rig.load( "mp_coop_doors", 100 );
 			rig.frame( 120 );
 			const bool idle = rig.m_timer.state( ) == timer::timer_state_t::idle;
@@ -1620,6 +1729,7 @@ namespace p2sr::tests {
 			if( !rig.install( nullptr ) )
 				return false;
 
+			// a host without the events: levels count from start to end.
 			rig.m_state.m_coop_role = coop_role_t::host;
 			rig.m_timer.set_category( "coop_c1", false );
 
@@ -1632,6 +1742,7 @@ namespace p2sr::tests {
 			rig.level_end( 300 );
 			const bool counted = rig.m_timer.ticks( ) == 200;
 
+			// the status says so.
 			std::string status;
 			rig.m_timer.print_status( &collect_status, &status );
 			const bool said = status.find( "coop times aren't exact to the rules" ) != std::string::npos;
@@ -1664,33 +1775,41 @@ namespace p2sr::tests {
 			return started && counted && said && followed && held && still && split;
 		}
 
-		// #402: which chapters get which setups, and the store key of each
+		bool setup_is( const fullgame::chapter_setup_t& setup, bool betsrighter, bool fly ) {
+			return setup.m_betsrighter == betsrighter && setup.m_fly == fly;
+		}
+
+		// the category by its id, the experimental ones included.
+		const fullgame::category_t* any_category( const char* id ) {
+			return fullgame::find_category( id, true );
+		}
+
+		// which chapters get which setups, and the store key of each
 		// variant.
 		bool test_chapter_setups( ) {
-			const auto find = []( const char* id ) { return fullgame::find_category( id, true ); };
-			const auto is   = []( const fullgame::chapter_setup_t& setup, bool bets, bool fly ) {
-                return setup.m_betsrighter == bets && setup.m_fly == fly;
-			};
-
+			// chapters 2 to 8 get the Betsrighter setup.
 			bool chapters = true;
 
 			for( const char* id :
 			     { "sp_ch2", "sp_ch3", "sp_ch4", "sp_ch5", "sp_ch6", "sp_ch7", "sp_ch8", "sp_sla_ch2" } )
-				chapters = chapters && find( id ) &&
-				           is( fullgame::chapter_setup( *find( id ), true, true ), true, false );
+				chapters = chapters && any_category( id ) &&
+				           setup_is( fullgame::chapter_setup( *any_category( id ), true, true ), true, false );
 
-			const bool nine = is( fullgame::chapter_setup( *find( "sp_ch9" ), true, true ), true, true ) &&
-			                  is( fullgame::chapter_setup( *find( "sp_ch9" ), false, true ), false, true );
-			const bool none = is( fullgame::chapter_setup( *find( "sp" ), true, true ), false, false ) &&
-			                  is( fullgame::chapter_setup( *find( "sp_ch1" ), true, true ), false, false ) &&
-			                  is( fullgame::chapter_setup( *find( "coop_c1" ), true, true ), false, false ) &&
-			                  is( fullgame::chapter_setup( *find( "sp_ch3" ), false, false ), false, false );
+			// chapter 9 can fly too; everything else gets nothing.
+			const bool nine = setup_is( fullgame::chapter_setup( *any_category( "sp_ch9" ), true, true ), true, true ) &&
+			                  setup_is( fullgame::chapter_setup( *any_category( "sp_ch9" ), false, true ), false, true );
+			const bool none = setup_is( fullgame::chapter_setup( *any_category( "sp" ), true, true ), false, false ) &&
+			                  setup_is( fullgame::chapter_setup( *any_category( "sp_ch1" ), true, true ), false, false ) &&
+			                  setup_is( fullgame::chapter_setup( *any_category( "coop_c1" ), true, true ), false, false ) &&
+			                  setup_is( fullgame::chapter_setup( *any_category( "sp_ch3" ), false, false ), false, false );
+
+			// each variant has its own store key.
 			char plain[ max_store_category ]{ };
 			char bets[ max_store_category ]{ };
 			char both[ max_store_category ]{ };
-			fullgame::store_category( *find( "sp_ch3" ), plain, sizeof( plain ) );
-			fullgame::store_category( *find( "sp_ch3" ), bets, sizeof( bets ), { true, false } );
-			fullgame::store_category( *find( "sp_ch9" ), both, sizeof( both ), { true, true } );
+			fullgame::store_category( *any_category( "sp_ch3" ), plain, sizeof( plain ) );
+			fullgame::store_category( *any_category( "sp_ch3" ), bets, sizeof( bets ), { true, false } );
+			fullgame::store_category( *any_category( "sp_ch9" ), both, sizeof( both ), { true, true } );
 			const bool keys = std::strcmp( plain, "fullgame:sp_ch3" ) == 0 &&
 			                  std::strcmp( bets, "fullgame:sp_ch3_bets" ) == 0 &&
 			                  std::strcmp( both, "fullgame:sp_ch9_bets_fly" ) == 0;
@@ -1698,25 +1817,28 @@ namespace p2sr::tests {
 			return chapters && nine && none && keys;
 		}
 
-		// #402: the setups go to the player when the chapter's first map's
+		// records each setup the timer hands the player.
+		bool take_setup( void* context, const fullgame::chapter_setup_t& setup, const char*& ) {
+			static_cast< std::vector< fullgame::chapter_setup_t >* >( context )->push_back( setup );
+			return true;
+		}
+
+		// the setups go to the player when the chapter's first map's
 		// level starts with no run going, once per load, never mid-run and
 		// never in a full game run; the run is stored under its variant.
 		bool test_chapter_setup_timer( ) {
+			// a timer that hands its setups to a list.
 			const TempFolder folder{ "fullgame_setups" };
 			Config           config;
-			struct given_t {
-				std::vector< fullgame::chapter_setup_t > m_setups;
-			} given;
+			std::vector< fullgame::chapter_setup_t > given;
+
 			rig_t rig;
 
 			if( !config.load( folder.path( ) ) || !rig.m_store.open( folder.path( ) ) )
 				return false;
 
 			fullgame::fullgame_sources_t sources{ &rig.m_events, &rig.m_store, &config, &rig_t::fixed_clock };
-			sources.m_give_setup = []( void* context, const fullgame::chapter_setup_t& setup, const char*& ) {
-				static_cast< given_t* >( context )->m_setups.push_back( setup );
-				return true;
-			};
+			sources.m_give_setup = &take_setup;
 
 			sources.m_give_context          = &given;
 			rig.m_state.m_interval_per_tick = 1.0f / 60.0f;
@@ -1730,18 +1852,18 @@ namespace p2sr::tests {
 			// the chapter's first map: given once, when the player spawns there
 			// (a tick after the level starts, which sets its damage afresh).
 			rig.load( "sp_a2_sphere_peek", 100 );
-			const bool waits = given.m_setups.empty( );
+			const bool waits = given.empty( );
 			rig.m_events.dispatch( player_spawn_event_t{ 0, 101 } );
 			rig.m_events.dispatch( player_spawn_event_t{ 0, 102 } );
-			const bool first = waits && given.m_setups.size( ) == 1 && given.m_setups[ 0 ].m_betsrighter &&
-			                   !given.m_setups[ 0 ].m_fly;
+			const bool first = waits && given.size( ) == 1 && given[ 0 ].m_betsrighter &&
+			                   !given[ 0 ].m_fly;
 			rig.m_timer.start( 100 );
 
 			// a death in a running run reloads the map: nothing more.
 			rig.load( "sp_a2_sphere_peek", 400 );
 			rig.m_events.dispatch( player_spawn_event_t{ 0, 401 } );
 			rig.load( "sp_a2_ricochet", 900 );
-			const bool once = given.m_setups.size( ) == 1 && rig.m_timer.run_setup( ).m_betsrighter;
+			const bool once = given.size( ) == 1 && rig.m_timer.run_setup( ).m_betsrighter;
 
 			// the stored attempt carries the variant.
 			rig.m_timer.reset_run( );
@@ -1754,7 +1876,7 @@ namespace p2sr::tests {
 			config.set_toggle( config.find( fullgame::betsrighter_setting ), false );
 			rig.load( "sp_a2_sphere_peek", 1200 );
 			rig.m_events.dispatch( player_spawn_event_t{ 0, 1201 } );
-			const bool off = given.m_setups.size( ) == 1 && !rig.m_timer.setup( ).any( );
+			const bool off = given.size( ) == 1 && !rig.m_timer.setup( ).any( );
 
 			// a full game run never gets them.
 			config.set_toggle( config.find( fullgame::betsrighter_setting ), true );
@@ -1762,7 +1884,7 @@ namespace p2sr::tests {
 			rig.load( "sp_a1_intro1", 1500 );
 			rig.m_events.dispatch( player_spawn_event_t{ 0, 1501 } );
 
-			return first && once && stored && off && given.m_setups.size( ) == 1;
+			return first && once && stored && off && given.size( ) == 1;
 		}
 
 		constexpr test_t tests[]{

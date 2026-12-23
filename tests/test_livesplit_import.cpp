@@ -29,7 +29,35 @@
 // (tests/fixtures/livesplit, and ones written here).
 namespace p2sr::tests {
 	namespace {
-		using namespace livesplit_import;
+		using livesplit_import::LivesplitImport;
+		using livesplit_import::build_attempts;
+		using livesplit_import::build_import;
+		using livesplit_import::category_route;
+		using livesplit_import::folder_setting;
+		using livesplit_import::group_sessions;
+		using livesplit_import::guess_category;
+		using livesplit_import::history_summary_t;
+		using livesplit_import::import_plan_t;
+		using livesplit_import::imported_setting;
+		using livesplit_import::lss_run_t;
+		using livesplit_import::lss_segment_t;
+		using livesplit_import::match_segments;
+		using livesplit_import::name_matches;
+		using livesplit_import::offset_differs;
+		using livesplit_import::parse_date;
+		using livesplit_import::parse_lss;
+		using livesplit_import::parse_recent_splits;
+		using livesplit_import::parse_time;
+		using livesplit_import::read_lss;
+		using livesplit_import::recent_splits_t;
+		using livesplit_import::route_split_t;
+		using livesplit_import::route_t;
+		using livesplit_import::row_setting;
+		using livesplit_import::section_opened;
+		using livesplit_import::segment_name;
+		using livesplit_import::skipped;
+		using livesplit_import::store_source;
+		using livesplit_import::summarize_history;
 
 		bool read_fixture( const char* name, lss_run_t& run ) {
 			std::string problem;
@@ -95,6 +123,8 @@ namespace p2sr::tests {
 		bool test_times( ) {
 			std::int32_t ticks{ };
 			std::int64_t when{ };
+
+			// times as LiveSplit writes them, and dates.
 			const bool   times = parse_time( "00:02:30.0000000", ticks ) && ticks == 9000 &&
 			                   parse_time( "1:00:00.0166667", ticks ) && ticks == 216001 &&
 			                   parse_time( "-00:00:01.5000000", ticks ) && ticks == -90 &&
@@ -109,12 +139,14 @@ namespace p2sr::tests {
 		}
 
 		bool test_files( ) {
+			// text that is no splits file is refused.
 			lss_run_t   run;
 			std::string problem;
 			const bool  refused = !parse_lss( "<Run><GameName>x</GameName></Run>", run, problem ) &&
 			                     !parse_lss( "not xml", run, problem ) &&
 			                     !parse_lss( "<Run><Segments></Segments>", run, problem );
 
+			// three recorded files.
 			lss_run_t chapter;
 			lss_run_t real;
 			lss_run_t unknown;
@@ -141,7 +173,44 @@ namespace p2sr::tests {
 			return refused && game_time && real_time && entities;
 		}
 
+		// chapter numbers, chapter and map names, and hubs match their splits.
+		bool split_names_match( ) {
+			route_split_t split{ "The Cold Boot", "sp_a2_laser_intro", 2 };
+			route_split_t map{ "Laser vs Turret", "sp_a2_laser_vs_turret", 3 };
+			route_split_t hub{ "Hub (3)", "mp_coop_lobby_3", 0 };
+			const bool names = name_matches( "Chapter 2", split ) && name_matches( "Ch. 2 - The Cold Boot", split ) &&
+			                   name_matches( "the cold boot", split ) && !name_matches( "Chapter 3", split ) &&
+			                   !name_matches( "Chapter 21", split ) && name_matches( "-Laser vs. Turret", map ) &&
+			                   name_matches( "laser_vs_turret", map ) && name_matches( "Hub", hub ) &&
+			                   name_matches( "Lobby", hub ) && !name_matches( "Hub 3 Electric", hub );
+
+			return names;
+		}
+
+		// subsplit marks: shown and matched without them, the section over its first segment.
+		bool subsplit_marks_read( ) {
+			// subsplit marks: shown and matched without them, the section over its first segment.
+			lss_run_t marked;
+
+			for( const char* name : { "-Portal Carousel", "-Portal Gun", "{Chapter 1}Incinerator", "-Laser Intro",
+			                          "-Laser Stairs", "{The Cold Boot}Dual Lasers", "Coffee break" } )
+				marked.m_segments.push_back( { name, no_time, no_time, {} } );
+
+			std::string_view section;
+			const bool       marks =
+			    segment_name( "-Portal Gun" ) == "Portal Gun" &&
+			    segment_name( "{Chapter 1}Incinerator", &section ) == "Incinerator" && section == "Chapter 1" &&
+			    segment_name( "{}x" ) == "x" && segment_name( "{Open" ) == "{Open" && segment_name( "--" ).empty( ) &&
+			    section_opened( marked, 0 ) == "Chapter 1" && section_opened( marked, 1 ).empty( ) &&
+			    section_opened( marked, 2 ).empty( ) && section_opened( marked, 3 ) == "The Cold Boot" &&
+			    section_opened( marked, 4 ).empty( ) && section_opened( marked, 6 ).empty( ) &&
+			    name_matches( "{Chapter 1}Incinerator", route_split_t{ "Incinerator", "sp_a2_intro", 1 } );
+
+			return marks;
+		}
+
 		bool test_routes( ) {
+			// each category's route, per map and per chapter.
 			route_t route;
 			category_route( *fullgame::find_category( "sp", false ), false, route );
 			const bool sp = route.m_count == 62 && std::strcmp( route.m_splits[ 0 ].m_name, "Container Ride" ) == 0 &&
@@ -165,37 +234,16 @@ namespace p2sr::tests {
 			const bool chapter = route.m_count == 6 && std::strcmp( route.m_splits[ 0 ].m_name, "Underground" ) == 0 &&
 			                     std::strcmp( route.m_splits[ 5 ].m_name, "PotatOS" ) == 0;
 
-			route_split_t split{ "The Cold Boot", "sp_a2_laser_intro", 2 };
-			route_split_t map{ "Laser vs Turret", "sp_a2_laser_vs_turret", 3 };
-			route_split_t hub{ "Hub (3)", "mp_coop_lobby_3", 0 };
-			const bool names = name_matches( "Chapter 2", split ) && name_matches( "Ch. 2 - The Cold Boot", split ) &&
-			                   name_matches( "the cold boot", split ) && !name_matches( "Chapter 3", split ) &&
-			                   !name_matches( "Chapter 21", split ) && name_matches( "-Laser vs. Turret", map ) &&
-			                   name_matches( "laser_vs_turret", map ) && name_matches( "Hub", hub ) &&
-			                   name_matches( "Lobby", hub ) && !name_matches( "Hub 3 Electric", hub );
+			const bool names = split_names_match( );
 
-			// subsplit marks: shown and matched without them, the section over its first segment.
-			lss_run_t marked;
-
-			for( const char* name : { "-Portal Carousel", "-Portal Gun", "{Chapter 1}Incinerator", "-Laser Intro",
-			                          "-Laser Stairs", "{The Cold Boot}Dual Lasers", "Coffee break" } )
-				marked.m_segments.push_back( { name, no_time, no_time, {} } );
-
-			std::string_view section;
-			const bool       marks =
-			    segment_name( "-Portal Gun" ) == "Portal Gun" &&
-			    segment_name( "{Chapter 1}Incinerator", &section ) == "Incinerator" && section == "Chapter 1" &&
-			    segment_name( "{}x" ) == "x" && segment_name( "{Open" ) == "{Open" && segment_name( "--" ).empty( ) &&
-			    section_opened( marked, 0 ) == "Chapter 1" && section_opened( marked, 1 ).empty( ) &&
-			    section_opened( marked, 2 ).empty( ) && section_opened( marked, 3 ) == "The Cold Boot" &&
-			    section_opened( marked, 4 ).empty( ) && section_opened( marked, 6 ).empty( ) &&
-			    name_matches( "{Chapter 1}Incinerator", route_split_t{ "Incinerator", "sp_a2_intro", 1 } );
+			const bool marks = subsplit_marks_read( );
 
 			return sp && chapters && coop && coop_chapters && chapter && names && marks;
 		}
 
 		// the matches, ticks, golds, PB, history and attempt counts of each fixture.
 		bool test_matching( ) {
+			// four files that match their routes in different ways.
 			lss_run_t chapter, real, course, unknown;
 
 			if( !read_fixture( "chapter1_maps.lss", chapter ) ||
@@ -257,6 +305,7 @@ namespace p2sr::tests {
 		// matched split: its PB split is the file's (it includes the break),
 		// and its gold is dropped, as the file has none for both together.
 		bool test_skipped_folds( ) {
+			// a file with a segment the route doesn't have.
 			lss_run_t run;
 			run.m_attempt_count = 1;
 
@@ -273,6 +322,7 @@ namespace p2sr::tests {
 			import_plan_t plan;
 			build_import( run, category, "fullgame:sp_ch1", route, match, plan );
 
+			// the break's time goes into the next split.
 			const bool matched = match == std::vector< std::int32_t >{ 0, skipped, 1, 2 };
 			const bool folded  = plan.m_pb_splits.size( ) == 3 &&
 			                    split_is( plan.m_pb_splits[ 0 ], "Container Ride", 1000 ) &&
@@ -285,9 +335,38 @@ namespace p2sr::tests {
 			return matched && folded && golds;
 		}
 
+		// without a faster run of the player's own the import's PB and its splits are the PB.
+		bool import_is_pb_alone( Store& store, const char* folder, const guessed_t& maps ) {
+			const char* const map      = "sp_a1_intro1";
+			const char* const category = "fullgame:sp_ch1";
+			chamber_stats_t   stats{ };
+			split_t           pb[ max_store_splits ]{ };
+
+			// without a faster run of the player's own the import's PB and its splits are the PB.
+			store_plan( store, maps.m_plan );
+			const char* const other = "fullgame:sp_ch1_bets";
+			import_plan_t     moved = maps.m_plan;
+			copy_text( moved.m_import.m_category, other );
+			store_plan( store, moved );
+			store.remove_splits_import( store_source, category );
+
+			if( !flush( store, folder ) )
+				return false;
+
+			store.chamber( map, other, stats );
+			const bool own_category = stats.m_pb_ticks == 9000 && stats.m_attempts == 3 &&
+			                          store.pb_splits( map, other, pb, max_store_splits ) == 9 &&
+			                          split_is( pb[ 0 ], "Container Ride", 1000 );
+			store.chamber( map, category, stats );
+			const bool one_removed = stats.m_attempts == 1;
+
+			return own_category && one_removed;
+		}
+
 		// a slower imported PB or gold doesn't replace the player's own,
 		// importing again replaces the import, and Undo removes exactly it.
 		bool test_merge( ) {
+			// a plan to import into an empty store.
 			lss_run_t chapter;
 			guessed_t maps;
 
@@ -316,6 +395,7 @@ namespace p2sr::tests {
 			if( !flush( store, folder.path( ) ) )
 				return false;
 
+			// import twice over the player's run.
 			store_all( store, chapter, maps );
 			store_all( store, chapter, maps );
 
@@ -351,29 +431,14 @@ namespace p2sr::tests {
 			                    split_is( golds[ 0 ], "Container Ride", 950 ) &&
 			                    store.pb_history( map, category, history, max_store_history ) == 1;
 
-			// without a faster run of the player's own the import's PB and its splits are the PB.
-			store_plan( store, maps.m_plan );
-			const char* const other = "fullgame:sp_ch1_bets";
-			import_plan_t     moved = maps.m_plan;
-			copy_text( moved.m_import.m_category, other );
-			store_plan( store, moved );
-			store.remove_splits_import( store_source, category );
+			const bool alone = import_is_pb_alone( store, folder.path( ), maps );
 
-			if( !flush( store, folder.path( ) ) )
-				return false;
-
-			store.chamber( map, other, stats );
-			const bool own_category = stats.m_pb_ticks == 9000 && stats.m_attempts == 3 &&
-			                          store.pb_splits( map, other, pb, max_store_splits ) == 9 &&
-			                          split_is( pb[ 0 ], "Container Ride", 1000 );
-			store.chamber( map, category, stats );
-			const bool one_removed = stats.m_attempts == 1;
-
-			return merged && undone && own_category && one_removed;
+			return merged && undone && alone;
 		}
 
 		// the fullgame timer and screen read the imported PB and golds.
 		bool test_fullgame_reads( ) {
+			// the chapter file, imported into a store.
 			lss_run_t chapter;
 			guessed_t maps;
 
@@ -425,8 +490,27 @@ namespace p2sr::tests {
 			return screen && timed;
 		}
 
+		// the pick the file dialog hands back.
+		std::shared_ptr< os::file_pick_t > g_cancelled_pick;
+
+		std::shared_ptr< const os::file_pick_t > pick_cancelled( const char*, const char*, const char* ) {
+			return g_cancelled_pick;
+		}
+
+		// a pick that comes back cancelled reads nothing.
+		bool cancelled_pick_reads_nothing( Events& events, Store& store, Config& config ) {
+			g_cancelled_pick = std::make_shared< os::file_pick_t >( );
+			g_cancelled_pick->m_status.store( os::pick_status_t::cancelled );
+			LivesplitImport picking;
+			const bool      installed = picking.install( { nullptr, &events, &store, &config, &pick_cancelled } );
+			const bool picked = installed && picking.choose_file( ) && !picking.showing( ) && picking.choose_file( );
+
+			return picked;
+		}
+
 		// the review screen without a UI: the guess, a fixed segment, the category changed, Import.
 		bool test_review( ) {
+			// the import with a store and a config.
 			lss_run_t chapter;
 
 			if( !read_fixture( "chapter1_maps.lss", chapter ) )
@@ -449,6 +533,7 @@ namespace p2sr::tests {
 			    import.imported_note( )[ 0 ] != '\0' )
 				return false;
 
+			// review the file, fix a segment, switch to chapters and back, import.
 			const bool reviewed = import.review( chapter, "chapter1_maps.lss" ) &&
 			                      import.category( ) == fullgame::find_category( "sp_ch1", false ) &&
 			                      import.warning( )[ 0 ] == '\0';
@@ -484,16 +569,7 @@ namespace p2sr::tests {
 			const bool undone = !import.imported( ) && import.imported_note( )[ 0 ] == '\0' &&
 			                    config.text( config.find( imported_setting ) )[ 0 ] == '\0';
 
-			// a pick that comes back cancelled reads nothing.
-			static std::shared_ptr< os::file_pick_t > cancelled;
-			cancelled = std::make_shared< os::file_pick_t >( );
-			cancelled->m_status.store( os::pick_status_t::cancelled );
-			LivesplitImport picking;
-			const bool      installed =
-			    picking.install( { nullptr, &events, &store, &config, []( const char*, const char*, const char* ) {
-				                      return std::shared_ptr< const os::file_pick_t >{ cancelled };
-			                      } } );
-			const bool picked = installed && picking.choose_file( ) && !picking.showing( ) && picking.choose_file( );
+			const bool picked = cancelled_pick_reads_nothing( events, store, config );
 
 			return reviewed && fixed && chapter_route && applied && stats.m_pb_ticks == 9000 && stats.m_attempts == 7 &&
 			       warned && undone && picked;
@@ -599,6 +675,7 @@ namespace p2sr::tests {
 			if( !read_fixture( "chapter1_history.lss", run ) )
 				return false;
 
+			// every attempt, with its dates, history and metadata.
 			const bool parsed =
 			    run.m_attempts.size( ) == 7 && run.m_attempts[ 1 ].m_started_at == 1735808400 &&
 			    run.m_attempts[ 1 ].m_ended_at == 1735808420 && run.m_attempts[ 0 ].m_started_at == 0 &&
@@ -620,6 +697,7 @@ namespace p2sr::tests {
 
 			const bool counted = guessed.m_plan.m_import.m_attempts == 3 && guessed.m_plan.m_import.m_finished == 1;
 
+			// the attempts as the store gets them.
 			std::vector< imported_attempt_t > attempts;
 			std::vector< split_t >            splits;
 			build_attempts( run, *guessed.m_category, "fullgame:sp_ch1", guessed.m_route, guessed.m_match, attempts,
@@ -646,10 +724,42 @@ namespace p2sr::tests {
 			return parsed && summed && counted && built;
 		}
 
+		// Undo: exactly the import goes, the player's own two stay.
+		bool undo_leaves_own( Store& store, const TempFolder& folder ) {
+			const std::string path     = folder.file( store_file_name );
+			const char* const map      = "sp_a1_intro1";
+			const char* const category = "fullgame:sp_ch1";
+			chamber_stats_t   stats{ };
+			std::uint32_t     resets[ 8 ]{ };
+			std::int32_t      history[ 8 ]{ };
+
+			// Undo: exactly the import goes, the player's own two stay.
+			store.remove_splits_import( store_source, nullptr );
+
+			if( !flush( store, folder.path( ) ) )
+				return false;
+
+			store.chamber( map, category, stats );
+			const bool undone = stats.m_attempts == 2 && stats.m_finished == 0 &&
+			                    store.reset_segments( map, category, resets, 8 ) == 4 && resets[ 1 ] == 1 &&
+			                    resets[ 3 ] == 1 && store.history( map, category, history, 8 ) == 0 &&
+			                    query_number( path, "select count( * ) from attempts" ) == 2 &&
+			                    query_number( path, "select count( * ) from sessions where source = 'livesplit'" ) ==
+			                        0 &&
+			                    query_number( path, "select count( * ) from attempt_splits" ) == 4;
+			attempts::stats_view_t left{ };
+			attempts::read_stats( &store, map, category, left );
+
+			const bool unbested = !left.m_has_best && text_is( left.m_best, display::missing_text );
+
+			return undone && unbested;
+		}
+
 		// the attempts in the store: counts, where resets ended (as the file
 		// has them), the history, sessions, re-import, a run recorded here,
 		// Undo; and the stats views' models from them.
 		bool test_attempts_store( ) {
+			// the history file and a store.
 			lss_run_t run;
 			guessed_t guessed;
 
@@ -686,6 +796,7 @@ namespace p2sr::tests {
 				return false;
 
 			// 2 own + 3 only counted + 5 imported (attempt 4 is the player's own).
+			// what the store holds now.
 			chamber_stats_t stats{ };
 			store.chamber( map, category, stats );
 			std::uint32_t     resets[ 8 ]{ };
@@ -718,31 +829,14 @@ namespace p2sr::tests {
 			display::format_time( std::min< std::int32_t >( stats.m_pb_ticks, 9000 ), best, sizeof( best ) );
 			const bool bested = stats.m_local_pb_ticks == no_time && view.m_has_best && text_is( view.m_best, best );
 
-			// Undo: exactly the import goes, the player's own two stay.
-			store.remove_splits_import( store_source, nullptr );
+			const bool undone_and_unbested = undo_leaves_own( store, folder );
 
-			if( !flush( store, folder.path( ) ) )
-				return false;
+			if( !( stored && graphed && viewed && bested && undone_and_unbested ) )
+				std::printf( "    stored %d graphed %d viewed %d bested %d undone %d (attempts %u, resets %u)\n",
+				             stored, graphed, viewed, bested, undone_and_unbested,
+				             static_cast< unsigned >( stats.m_attempts ), static_cast< unsigned >( reset_count ) );
 
-			store.chamber( map, category, stats );
-			const bool undone = stats.m_attempts == 2 && stats.m_finished == 0 &&
-			                    store.reset_segments( map, category, resets, 8 ) == 4 && resets[ 1 ] == 1 &&
-			                    resets[ 3 ] == 1 && store.history( map, category, history, 8 ) == 0 &&
-			                    query_number( path, "select count( * ) from attempts" ) == 2 &&
-			                    query_number( path, "select count( * ) from sessions where source = 'livesplit'" ) ==
-			                        0 &&
-			                    query_number( path, "select count( * ) from attempt_splits" ) == 4;
-			attempts::stats_view_t left{ };
-			attempts::read_stats( &store, map, category, left );
-
-			const bool unbested = !left.m_has_best && text_is( left.m_best, display::missing_text );
-			if( !( stored && graphed && viewed && bested && undone && unbested ) )
-				std::printf(
-				    "    stored %d graphed %d viewed %d bested %d undone %d unbested %d (attempts %u, resets %u)\n",
-				    stored, graphed, viewed, bested, undone, unbested, static_cast< unsigned >( stats.m_attempts ),
-				    static_cast< unsigned >( reset_count ) );
-
-			return stored && graphed && viewed && bested && undone && unbested;
+			return stored && graphed && viewed && bested && undone_and_unbested;
 		}
 
 		// a chapter file and a course file, imported in one go through the
@@ -787,6 +881,7 @@ namespace p2sr::tests {
 			if( !store.open( folder.path( ) ) || !import.install( { nullptr, &events, &store, &config, nullptr } ) )
 				return false;
 
+			// a page per file, in one review.
 			const bool paged =
 			    import.review( chapter, "Chapter 3.lss", "a/Chapter 3.lss" ) &&
 			    import.review( course, "Course 4.lss", "a/Course 4.lss" ) && import.page_count( ) == 2 &&
@@ -808,6 +903,7 @@ namespace p2sr::tests {
 			if( !flush( store, folder.path( ) ) )
 				return false;
 
+			// both categories stored, their sessions shared.
 			chamber_stats_t chapter_stats{ }, course_stats{ };
 			store.chamber( chapter3.m_first_map, "fullgame:sp_ch3_bets", chapter_stats );
 			store.chamber( course4.m_first_map, "fullgame:coop_c4", course_stats );
@@ -838,6 +934,7 @@ namespace p2sr::tests {
 
 		// LiveSplit's recent splits: the Portal 2 files, newest first.
 		bool test_recent_splits( ) {
+			// a settings file's recent splits, read and refused.
 			std::vector< recent_splits_t > recent;
 			const char* const              text =
 			    "<?xml version=\"1.0\" encoding=\"UTF-8\"?><Settings><RecentSplits>"
@@ -889,9 +986,15 @@ namespace p2sr::tests {
 			return parsed && refused && found;
 		}
 
+		long long milliseconds( std::chrono::steady_clock::duration duration ) {
+			return static_cast< long long >(
+			    std::chrono::duration_cast< std::chrono::milliseconds >( duration ).count( ) );
+		}
+
 		// a long history: 5,000 attempts read, built and written on the
 		// worker threads, with the game thread's part short.
 		bool test_big_file( ) {
+			// a splits file of 5000 attempts, on disk.
 			const fullgame::category_t& category = *fullgame::find_category( "sp", false );
 			route_t                     route;
 			category_route( category, false, route );
@@ -937,11 +1040,6 @@ namespace p2sr::tests {
 
 			chamber_stats_t stats{ };
 			store.chamber( category.m_first_map, "fullgame:sp", stats );
-			const auto milliseconds = []( clock::duration duration ) {
-				return static_cast< long long >(
-				    std::chrono::duration_cast< std::chrono::milliseconds >( duration ).count( ) );
-			};
-
 			std::printf( "    5000 attempts: read %lld ms, game thread %lld ms, built and written %lld ms\n",
 			             milliseconds( read - start ), milliseconds( handed - read ), milliseconds( done - handed ) );
 

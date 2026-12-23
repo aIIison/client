@@ -20,7 +20,24 @@
 namespace p2sr::tests {
 	namespace {
 		namespace fs = std::filesystem;
-		using namespace run_demos;
+		using run_demos::default_max_download;
+		using run_demos::drive_file_url;
+		using run_demos::drive_folder_url;
+		using run_demos::drive_id;
+		using run_demos::dropbox_url;
+		using run_demos::fetch;
+		using run_demos::find_links;
+		using run_demos::host_t;
+		using run_demos::link_t;
+		using run_demos::options_t;
+		using run_demos::percent_decoded;
+		using run_demos::problem_t;
+		using run_demos::result_t;
+		using run_demos::run_folder;
+		using run_demos::run_ordered;
+		using run_demos::sort_demos;
+		using run_demos::status_t;
+		using run_demos::url_file_name;
 
 		// a coop demo of map recorded by the robot in slot of two players.
 		std::string coop_demo( const char* map, std::uint32_t slot ) {
@@ -41,35 +58,37 @@ namespace p2sr::tests {
 			put16( out, value >> 16 );
 		}
 
+		// the fields a zip repeats for an entry, in its own header and in the directory.
+		void put_entry_fields( std::string& to, const std::string& path, const std::string& data ) {
+			const std::uint32_t size = static_cast< std::uint32_t >( data.size( ) );
+
+			put16( to, 0 );  // flags
+			put16( to, 0 );  // stored
+			put32( to, 0 );  // time and date
+			put32( to, crc32( data.data( ), data.size( ) ) );
+			put32( to, size );
+			put32( to, size );
+			put16( to, static_cast< std::uint32_t >( path.size( ) ) );
+		}
+
 		// a zip of stored entries.
 		std::string make_zip( const std::vector< std::pair< std::string, std::string > >& files ) {
 			std::string out, directory;
 
-			for( const auto& file : files ) {
-				const std::string&  path   = file.first;
-				const std::string&  data   = file.second;
-				const std::uint32_t crc    = crc32( data.data( ), data.size( ) );
+			// each entry, and its line in the directory.
+			for( const auto& [ path, data ] : files ) {
 				const std::uint32_t offset = static_cast< std::uint32_t >( out.size( ) );
-				const auto          fields = [ & ]( std::string& to ) {
-                    put16( to, 0 );  // flags
-                    put16( to, 0 );  // stored
-                    put32( to, 0 );  // time and date
-                    put32( to, crc );
-                    put32( to, static_cast< std::uint32_t >( data.size( ) ) );
-                    put32( to, static_cast< std::uint32_t >( data.size( ) ) );
-                    put16( to, static_cast< std::uint32_t >( path.size( ) ) );
-				};
 
 				put32( out, 0x04034b50 );
 				put16( out, 20 );
-				fields( out );
+				put_entry_fields( out, path, data );
 				put16( out, 0 );
 				out += path + data;
 
 				put32( directory, 0x02014b50 );
 				put16( directory, 20 );
 				put16( directory, 20 );
-				fields( directory );
+				put_entry_fields( directory, path, data );
 
 				for( int field = 0; field < 4; ++field )
 					put16( directory, 0 );
@@ -79,6 +98,7 @@ namespace p2sr::tests {
 				directory += path;
 			}
 
+			// the directory, then the record that says where it is.
 			const std::uint32_t start = static_cast< std::uint32_t >( out.size( ) );
 			out += directory;
 			put32( out, 0x06054b50 );
@@ -92,23 +112,23 @@ namespace p2sr::tests {
 			return out;
 		}
 
+		// one row of a folder view: a file or a folder behind url.
+		std::string folder_entry( const std::string& id, const std::string& url, const std::string& name ) {
+			return R"(<div class="flip-entry" id="entry-)" + id +
+			       R"(" tabindex="0" role="link"><div class="flip-entry-info"><a href=")" + url +
+			       R"(" target="_blank"><div class="flip-entry-title">)" + name + R"(</div></a></div></div>)";
+		}
+
 		// a Drive folder view, as drive.google.com/embeddedfolderview writes it.
 		std::string folder_view( const std::vector< std::pair< std::string, std::string > >& files,
 		                         const std::vector< std::pair< std::string, std::string > >& folders ) {
 			std::string page = R"(<!DOCTYPE html><html><body><div class="flip-entries">)";
 
 			for( const auto& [ id, name ] : files )
-				page +=
-				    R"(<div class="flip-entry" id="entry-)" + id +
-				    R"(" tabindex="0" role="link"><div class="flip-entry-info"><a href="https://drive.google.com/file/d/)" +
-				    id + R"(/view?usp=drive_web" target="_blank"><div class="flip-entry-title">)" + name +
-				    R"(</div></a></div></div>)";
+				page += folder_entry( id, "https://drive.google.com/file/d/" + id + "/view?usp=drive_web", name );
 
 			for( const auto& [ id, name ] : folders )
-				page +=
-				    R"(<div class="flip-entry" id="entry-)" + id +
-				    R"(" tabindex="0" role="link"><div class="flip-entry-info"><a href="https://drive.google.com/drive/folders/)" +
-				    id + R"(" target="_blank"><div class="flip-entry-title">)" + name + R"(</div></a></div></div>)";
+				page += folder_entry( id, "https://drive.google.com/drive/folders/" + id, name );
 
 			return page + "</div></body></html>";
 		}
@@ -170,7 +190,7 @@ namespace p2sr::tests {
 			return false;
 		}
 
-		bool has_problem( const result_t& result, const char* link_part, const char* reason_part ) {
+		bool reports( const result_t& result, const char* link_part, const char* reason_part ) {
 			for( const problem_t& problem : result.m_problems ) {
 				if( problem.m_link.find( link_part ) != std::string::npos &&
 				    problem.m_reason.find( reason_part ) != std::string::npos )
@@ -203,6 +223,7 @@ namespace p2sr::tests {
 		// --- links ---
 
 		bool test_links( ) {
+			// a comment with every kind of link.
 			const std::string comment =
 			    "Blue demos: https://drive.google.com/file/d/1um3BDoJ_q82qPnZDs9WTA8kHu96yAV_3/view?usp=sharing. "
 			    "Orange: "
@@ -215,6 +236,7 @@ namespace p2sr::tests {
 			    "https://www.dropbox.com/s/wu2arrv5rp7pa66/coop2652.rar?dl=0 "
 			    "https://www.mediafire.com/file/abc123/run.zip/file https://example.com/run.zip";
 
+			// seven links are found in it.
 			const std::vector< link_t > links = find_links( comment );
 			if( links.size( ) != 7 )
 				return false;
@@ -231,6 +253,7 @@ namespace p2sr::tests {
 			if( !kinds || links[ 0 ].m_url.back( ) == '.' )
 				return false;
 
+			// the download addresses, names and ids made from them.
 			return dropbox_url( links[ 4 ].m_url ) == "https://www.dropbox.com/s/wu2arrv5rp7pa66/coop2652.rar?dl=1" &&
 			       dropbox_url( "https://www.dropbox.com/scl/fo/x/y?rlkey=z" ) ==
 			           "https://www.dropbox.com/scl/fo/x/y?rlkey=z&dl=1" &&
@@ -287,6 +310,7 @@ namespace p2sr::tests {
 		}
 
 		bool test_fetch_run( ) {
+			// a run whose comment links every kind of page on the fake web.
 			TempFolder folder{ "run_demos" };
 			fake_web_t web;
 			run_web( web );
@@ -304,6 +328,7 @@ namespace p2sr::tests {
 			options.m_transport         = fake_transport;
 			options.m_transport_context = &web;
 
+			// some of it comes: six demos.
 			result_t result;
 
 			if( !fetch( run, options, result ) || result.m_status != status_t::partial || result.m_demos.size( ) != 6 )
@@ -324,9 +349,9 @@ namespace p2sr::tests {
 
 			// what couldn't be fetched says why; the .rar files, the unknown
 			// site and the .txt were never asked for.
-			if( !has_problem( result, "drive/folders", ".rar" ) || !has_problem( result, "run.rar", ".rar" ) ||
-			    !has_problem( result, "evil", "outside" ) ||
-			    !has_problem( result, "example.com", "aren't downloaded" ) || result.m_problems.size( ) != 4 )
+			if( !reports( result, "drive/folders", ".rar" ) || !reports( result, "run.rar", ".rar" ) ||
+			    !reports( result, "evil", "outside" ) || !reports( result, "example.com", "aren't downloaded" ) ||
+			    result.m_problems.size( ) != 4 )
 				return false;
 
 			if( asked_for( web, "example.com" ) || asked_for( web, rar_id ) || asked_for( web, "run.rar" ) ||
@@ -339,6 +364,7 @@ namespace p2sr::tests {
 			if( !only_in( folder.path( ), result.m_folder, files ) || files != 6 )
 				return false;
 
+			// and the demos are the good ones, inside it.
 			for( const run_demos::demo_t& demo : result.m_demos ) {
 				if( demo.m_map == "mp_coop_paint_come_along" || demo.m_path.rfind( result.m_folder + "/", 0 ) != 0 )
 					return false;
@@ -350,6 +376,7 @@ namespace p2sr::tests {
 		}
 
 		bool test_fetch_limits( ) {
+			// one linked file of 4 KB, with a cap of 1 KB.
 			TempFolder      folder{ "run_demos" };
 			fake_web_t      web;
 			speedrun::run_t run;
@@ -368,7 +395,7 @@ namespace p2sr::tests {
 			std::size_t files{ };
 
 			if( !fetch( run, options, result ) || result.m_status != status_t::none ||
-			    !has_problem( result, file_id, "too big" ) || !only_in( folder.path( ), result.m_folder, files ) ||
+			    !reports( result, file_id, "too big" ) || !only_in( folder.path( ), result.m_folder, files ) ||
 			    files != 0 )
 				return false;
 
@@ -377,7 +404,7 @@ namespace p2sr::tests {
 			options.m_max_download          = default_max_download;
 
 			if( !fetch( run, options, result ) || result.m_status != status_t::none ||
-			    !has_problem( result, file_id, "private" ) )
+			    !reports( result, file_id, "private" ) )
 				return false;
 
 			run.m_comment = "PB! https://youtu.be/x";
@@ -402,6 +429,19 @@ namespace p2sr::tests {
 			       run_folder( folder.path( ), "a/b" ).empty( );
 		}
 
+		// what the progress callback saw, and the file count it stops at.
+		struct seen_t {
+			std::vector< std::uint64_t > m_done;
+			std::uint64_t                m_stop_at{ };
+		};
+
+		bool see_progress( void* context, std::uint64_t received, std::uint64_t total ) {
+			auto& seen = *static_cast< seen_t* >( context );
+			seen.m_done.push_back( received * 100 + total );
+
+			return received != seen.m_stop_at;
+		}
+
 		// a folder of many files: downloaded side by side, kept in the
 		// folder's order, the progress counting files; a progress that says
 		// stop cancels the rest.
@@ -410,6 +450,7 @@ namespace p2sr::tests {
 			fake_web_t                                           web;
 			std::vector< std::pair< std::string, std::string > > files;
 
+			// twenty files of one name, the robots taking turns.
 			for( int index = 0; index < 20; ++index ) {
 				const std::string id = "1folderfile" + std::to_string( 100 + index );
 				files.push_back( { id, "coop.dem" } );
@@ -422,23 +463,15 @@ namespace p2sr::tests {
 			speedrun::run_t run;
 			run.m_id      = "yow3q00z";
 			run.m_comment = std::string{ "https://drive.google.com/drive/folders/" } + folder_id;
-			struct seen_t {
-				std::vector< std::uint64_t > m_done;
-				std::uint64_t                m_stop_at{ };
-			} seen;
+			seen_t    seen;
 			options_t options;
 			options.m_user_data         = folder.path( );
 			options.m_transport         = fake_transport;
 			options.m_transport_context = &web;
-			options.m_progress          = []( void* context, std::uint64_t received, std::uint64_t total ) {
-                auto& seen = *static_cast< seen_t* >( context );
-                seen.m_done.push_back( received * 100 + total );
+			options.m_progress          = see_progress;
+			options.m_progress_context  = &seen;
 
-                return received != seen.m_stop_at;
-			};
-
-			options.m_progress_context = &seen;
-
+			// all twenty come, and the progress counts them one by one.
 			result_t result;
 
 			if( !fetch( run, options, result ) || result.m_status != status_t::ok || result.m_demos.size( ) != 20 ||
@@ -462,6 +495,7 @@ namespace p2sr::tests {
 					return false;
 			}
 
+			// a progress that says stop on the third cancels the rest.
 			seen.m_done.clear( );
 			seen.m_stop_at = 3;
 
@@ -479,6 +513,7 @@ namespace p2sr::tests {
 		};
 
 		bool pool_work( void* context, std::size_t index ) {
+			// count who is running, and keep the most there were.
 			auto&             test    = *static_cast< pool_test_t* >( context );
 			const std::size_t running = ++test.m_running;
 			++test.m_started;

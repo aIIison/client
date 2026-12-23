@@ -72,7 +72,28 @@ namespace p2sr::tests {
 		constexpr std::int32_t  wall_entity{ 5 };
 		constexpr std::uint32_t no_source{ 0x1fffff };
 
+		// one prop of a send table, with a range of 0 to 1.
+		void put_prop( bit_writer_t& tables, std::uint32_t type, const char* name, std::uint32_t flags,
+		               std::uint32_t bits ) {
+			tables.put( type, 5 );
+			tables.put_string( name );
+			tables.put( flags, 19 );
+			tables.put( 128, 8 );
+			tables.put_float( 0.0f );
+			tables.put_float( 1.0f );
+			tables.put( bits, 7 );
+		}
+
+		// a send table's start, naming how many props follow.
+		void put_table( bit_writer_t& tables, const char* name, std::uint32_t props ) {
+			tables.put( 1, 1 );
+			tables.put( 0, 1 );
+			tables.put_string( name );
+			tables.put( props, 10 );
+		}
+
 		std::vector< std::uint8_t > wall_demo( const std::vector< wall_packet_t >& packets ) {
+			// the header frame, naming the map.
 			std::vector< std::uint8_t > bytes = demo_bytes( "mp_coop_wall_intro", 200 );
 			bit_writer_t                info;
 			info.put( 8, 6 );
@@ -87,30 +108,14 @@ namespace p2sr::tests {
 
 			add_message_frame( bytes, 1, -1, { }, info );
 
+			// the send tables: the world's and the projected wall's.
 			bit_writer_t tables;
-			const auto   prop = [ & ]( std::uint32_t type, const char* name, std::uint32_t flags, std::uint32_t bits ) {
-                tables.put( type, 5 );
-                tables.put_string( name );
-                tables.put( flags, 19 );
-                tables.put( 128, 8 );
-                tables.put_float( 0.0f );
-                tables.put_float( 1.0f );
-                tables.put( bits, 7 );
-			};
-
-			const auto table = [ & ]( const char* name, std::uint32_t props ) {
-				tables.put( 1, 1 );
-				tables.put( 0, 1 );
-				tables.put_string( name );
-				tables.put( props, 10 );
-			};
-
-			table( "DT_World", 1 );
-			prop( 0, "m_nWorld", 1, 4 );
-			table( "DT_ProjectedWallEntity", 3 );
-			prop( 0, "m_hSourcePortal", 1, 21 );
-			prop( 2, "m_vWorldSpace_WallMins", 1u << 2, 0 );  // whole floats
-			prop( 2, "m_vWorldSpace_WallMaxs", 1u << 2, 0 );
+			put_table( tables, "DT_World", 1 );
+			put_prop( tables, 0, "m_nWorld", 1, 4 );
+			put_table( tables, "DT_ProjectedWallEntity", 3 );
+			put_prop( tables, 0, "m_hSourcePortal", 1, 21 );
+			put_prop( tables, 2, "m_vWorldSpace_WallMins", 1u << 2, 0 );  // whole floats
+			put_prop( tables, 2, "m_vWorldSpace_WallMaxs", 1u << 2, 0 );
 			tables.put( 0, 1 );
 			tables.put( 2, 16 );
 			tables.put( 0, 16 );
@@ -123,6 +128,7 @@ namespace p2sr::tests {
 			add_int( bytes, static_cast< std::int32_t >( tables.m_bytes.size( ) ) );
 			bytes.insert( bytes.end( ), tables.m_bytes.begin( ), tables.m_bytes.end( ) );
 
+			// one entity packet for each of the wall's states.
 			for( const wall_packet_t& packet : packets ) {
 				bit_writer_t entity;
 				entity.put( wall_entity, 6 );
@@ -171,18 +177,23 @@ namespace p2sr::tests {
 		// a bridge from its projector, then out of a portal, then the same again
 		// (no new stretch), then turned upright, then out of view.
 		bool test_bridge_boxes( ) {
+			// the demo's wall at five ticks.
 			const vector_t mins{ -32.0f, -500.0f, 172.0f }, maxs{ 32.0f, 500.0f, 172.0f }, up{ 32.0f, -480.0f, 672.0f };
-			constexpr std::uint32_t             source{ 3u << 11 | 62u };  // a serial number over the index
-			const std::vector< std::uint8_t >   demo = wall_demo( {
-                { 1010, true, false, no_source, mins, maxs },
-                { 1020, false, false, source, mins, maxs },
-                { 1030, false, false, source, mins, maxs },
-                { 1040, false, false, source, mins, up },
-                { 1050, false, true, source, { }, {} },
-            } );
+			constexpr std::uint32_t           source{ 3u << 11 | 62u };  // a serial number over the index
+			const std::vector< std::uint8_t > demo = wall_demo( {
+			    { 1010, true, false, no_source, mins, maxs },
+			    { 1020, false, false, source, mins, maxs },
+			    { 1030, false, false, source, mins, maxs },
+			    { 1040, false, false, source, mins, up },
+			    { 1050, false, true, source, { }, {} },
+			} );
+
+			// read it back.
 			std::vector< demos::carrier_use_t > uses;
 			std::vector< demos::bridge_box_t >  boxes;
 			const bool                          read = demos::read_carriers( demo.data( ), demo.size( ), uses, boxes );
+
+			// one stretch for each place it was in.
 			const auto is = [ & ]( std::size_t index, std::int32_t from, std::int32_t until, std::int32_t portal,
 			                       const vector_t& high ) {
 				const demos::bridge_box_t& box = boxes[ index ];
@@ -375,6 +386,7 @@ namespace p2sr::tests {
 		}
 
 		bool test_hit_bridge( ) {
+			// into the bridge from below.
 			run_t rising = jump_run( { }, true );
 			rising.build( );
 			const touch_t* bump = rising.touched( );
@@ -385,6 +397,7 @@ namespace p2sr::tests {
 			run_t past = jump_run( { 50.0f, 0.0f, 0.0f }, false );
 			past.build( );
 
+			// walking under a bridge lower than its head.
 			run_t walking;
 			walking.partner( 80, { 600.0f, 0.0f, 0.0f } );
 			walking.runner( 0, { -300.0f, 0.0f, 0.0f } );
@@ -407,6 +420,7 @@ namespace p2sr::tests {
 		bool test_hit_body( ) {
 			// the partner stands at x 200; the runner flies at it at 480 units a
 			// second, 20 up, and is stopped at 41.
+			// the partner has one thing left to do in the first run only.
 			run_t flying;
 			flying.partner( 80, { 200.0f, 0.0f, 0.0f } );
 			flying.runner( 20, { 0.0f, 0.0f, 20.0f } );
@@ -424,6 +438,7 @@ namespace p2sr::tests {
 			                     bump->m_first <= 41;
 
 			// the other way: it leaves the partner's side as fast, then slows.
+			// away from the partner.
 			run_t leaving;
 			leaving.partner( 80, { 200.0f, 0.0f, 0.0f } );
 			leaving.runner( 38, { 168.0f, 0.0f, 20.0f } );
@@ -433,6 +448,7 @@ namespace p2sr::tests {
 			leaving.m_demo.m_outcomes = flying.m_demo.m_outcomes;
 			leaving.build( );
 
+			// side by side, a little more than two hulls apart.
 			run_t beside;
 			beside.runner( 0, { 0.0f, 34.0f, 0.0f } );
 			beside.runner( 80, { 240.0f, 34.0f, 0.0f } );
@@ -468,6 +484,7 @@ namespace p2sr::tests {
 		}
 
 		bool test_touch_portals( ) {
+			// the runner takes the partner's portals.
 			run_t run = trip_run( 30, 106 );
 			run.build( );
 			const touch_t* one = run.touched( );
@@ -505,6 +522,7 @@ namespace p2sr::tests {
 		}
 
 		bool test_touch_own_portals( ) {
+			// its own pair, then one of them taken over by the partner.
 			run_t run = trip_run( 30, 106 );
 			own_pair( run, 106, exit_place );
 			run.build( );
@@ -1321,17 +1339,72 @@ namespace p2sr::tests {
 			return found;
 		}
 
+		struct record_pair_t {
+			const char* m_name;
+			const char* m_blue;
+			const char* m_orange;
+		};
+
+		// what the record pairs' workers share: each pair's text, counts and verdict.
+		struct record_run_t {
+			const record_pair_t*        m_pairs;
+			std::size_t                 m_pair_count;
+			std::vector< std::string >  m_texts;
+			std::vector< counts_t >     m_counts;
+			std::vector< std::uint8_t > m_good;
+			std::atomic_size_t          m_next{ };
+		};
+
+		// one worker: takes the next pair until none is left.
+		void check_record_pairs( record_run_t& run ) {
+			for( std::size_t at = run.m_next++; at < run.m_pair_count; at = run.m_next++ ) {
+				const record_pair_t& pair = run.m_pairs[ at ];
+				side_t               sides[ 2 ];
+
+				for( std::size_t side = 0; side < 2; ++side ) {
+					demos::map_io_t io;
+					side_t&         one = sides[ side ];
+					one.m_read          = board_links( side == 0 ? pair.m_blue : pair.m_orange,
+                                              side == 0 ? pair.m_orange : pair.m_blue, one.m_demo, one.m_runner,
+					                          one.m_partner, io );
+					build_relations( one.m_demo, &io, one.m_runner, one.m_partner, &one.m_untied );
+				}
+
+				// both demos are of one run, so it starts once.
+				run.m_good[ at ] = !sides[ 0 ].m_read || !sides[ 1 ].m_read ||
+				                   sides[ 0 ].m_demo.m_run_start == sides[ 1 ].m_demo.m_run_start;
+
+				if( !run.m_good[ at ] )
+					print( run.m_texts[ at ], "    %s: its two sides start at %d and %d\n", pair.m_name,
+					       sides[ 0 ].m_demo.m_run_start, sides[ 1 ].m_demo.m_run_start );
+
+				for( std::size_t side = 0; side < 2; ++side ) {
+					if( !sides[ side ].m_read ) {
+						print( run.m_texts[ at ], "    %s: a demo or the map is missing\n", pair.m_name );
+						continue;
+					}
+
+					report( pair.m_name, sides[ side ], sides[ 1 - side ].m_demo, run.m_texts[ at ],
+					        run.m_counts[ at ] );
+					++run.m_counts[ at ][ "sides read" ];
+
+					if( stands_in_air( pair.m_name, sides[ side ].m_demo, run.m_texts[ at ] ) )
+						run.m_good[ at ] = false;
+
+					for( const tie_t& tie : sides[ side ].m_demo.m_ties ) {
+						const bool inside = tie.m_touch.m_first <= tie.m_block && tie.m_block < tie.m_end;
+						const bool right  = tie.m_kind == tie_kind_t::keep ? inside : tie.m_block <= tie.m_end;
+						run.m_good[ at ]  = run.m_good[ at ] && right;
+					}
+				}
+			}
+		}
+
 		// every record pair (tests/game/partner_full_runs.ps1), both sides:
 		// reports only, but fails when a pair's sides start apart, a tie
 		// breaks its rule's own order or something stands the partner in the air.
 		bool test_record_pairs( ) {
-			struct pair_t {
-				const char* m_name;
-				const char* m_blue;
-				const char* m_orange;
-			};
-
-			static constexpr pair_t pairs[]{
+			static constexpr record_pair_t pairs[]{
 			    { "Doors", "184545", "184544" },
 			    { "Buttons", "111781", "111780" },
 			    { "Lasers", "67590", "67591" },
@@ -1390,74 +1463,32 @@ namespace p2sr::tests {
 				return true;
 			}
 
-			std::vector< std::string >  texts( count );
-			std::vector< counts_t >     counts( count );
-			std::vector< std::uint8_t > good( count );
-			std::atomic_size_t          next{ };
-			const auto                  work = [ & ] {
-                for( std::size_t at = next++; at < count; at = next++ ) {
-                    const pair_t& pair = pairs[ at ];
-                    side_t        sides[ 2 ];
+			record_run_t run{ pairs, count, std::vector< std::string >( count ), std::vector< counts_t >( count ),
+			                  std::vector< std::uint8_t >( count ) };
 
-                    for( std::size_t side = 0; side < 2; ++side ) {
-                        demos::map_io_t io;
-                        side_t&         one = sides[ side ];
-                        one.m_read          = board_links( side == 0 ? pair.m_blue : pair.m_orange,
-                                                  side == 0 ? pair.m_orange : pair.m_blue, one.m_demo, one.m_runner,
-                                                  one.m_partner, io );
-                        build_relations( one.m_demo, &io, one.m_runner, one.m_partner, &one.m_untied );
-                    }
-
-                    // both demos are of one run, so it starts once.
-                    good[ at ] = !sides[ 0 ].m_read || !sides[ 1 ].m_read ||
-                                 sides[ 0 ].m_demo.m_run_start == sides[ 1 ].m_demo.m_run_start;
-
-                    if( !good[ at ] )
-                        print( texts[ at ], "    %s: its two sides start at %d and %d\n", pair.m_name,
-						                        sides[ 0 ].m_demo.m_run_start, sides[ 1 ].m_demo.m_run_start );
-
-                    for( std::size_t side = 0; side < 2; ++side ) {
-                        if( !sides[ side ].m_read ) {
-                            print( texts[ at ], "    %s: a demo or the map is missing\n", pair.m_name );
-                            continue;
-                        }
-
-                        report( pair.m_name, sides[ side ], sides[ 1 - side ].m_demo, texts[ at ], counts[ at ] );
-                        ++counts[ at ][ "sides read" ];
-
-                        if( stands_in_air( pair.m_name, sides[ side ].m_demo, texts[ at ] ) )
-                            good[ at ] = false;
-
-                        for( const tie_t& tie : sides[ side ].m_demo.m_ties ) {
-                            const bool inside = tie.m_touch.m_first <= tie.m_block && tie.m_block < tie.m_end;
-                            const bool right = tie.m_kind == tie_kind_t::keep ? inside : tie.m_block <= tie.m_end;
-                            good[ at ] = good[ at ] && right;
-                        }
-                    }
-                }
-			};
-
+			// eight workers go through the pairs.
 			std::vector< std::thread > workers;
 
 			for( int index = 0; index < 8; ++index )
-				workers.emplace_back( work );
+				workers.emplace_back( check_record_pairs, std::ref( run ) );
 
 			for( std::thread& worker : workers )
 				worker.join( );
 
+			// each pair's text in order, then the counts of them all.
 			counts_t total;
 
 			for( std::size_t at = 0; at < count; ++at ) {
-				std::fputs( texts[ at ].c_str( ), stdout );
+				std::fputs( run.m_texts[ at ].c_str( ), stdout );
 
-				for( const auto& one : counts[ at ] )
+				for( const auto& one : run.m_counts[ at ] )
 					total[ one.first ] += one.second;
 			}
 
 			for( const auto& one : total )
 				std::printf( "    %4d %s\n", one.second, one.first.c_str( ) );
 
-			return std::all_of( good.begin( ), good.end( ), []( std::uint8_t one ) { return one != 0; } );
+			return std::all_of( run.m_good.begin( ), run.m_good.end( ), []( std::uint8_t one ) { return one != 0; } );
 		}
 
 		constexpr test_t tests[]{

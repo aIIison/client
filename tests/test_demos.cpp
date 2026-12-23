@@ -42,10 +42,8 @@ namespace p2sr::tests {
 	namespace {
 		namespace fs = std::filesystem;
 
-		// a fullgame demo that ended on a map change: its header counts -552
-		// ticks, its frames play 1750. one started from a save, or
-		// recorded on after a coop level's transition, carries that clock in
-		// its sign-on (19388): only the frames after the sign-on count.
+		// a fullgame demo that ended on a map change: its header counts -552 ticks, its frames play 1750.
+		// from a save or after a coop transition only the frames after the sign-on (19388 on its clock) count;
 		// one that pauses for good plays to its pause.
 		bool test_playback_ticks( ) {
 			const fs::path  folder = fs::temp_directory_path( ) / "p2sr_test_playback_ticks";
@@ -131,7 +129,7 @@ namespace p2sr::tests {
 			       !demos::parse_header( nullptr, 0, header );
 		}
 
-		// #256: each packet frame's origin (the feet), in order, past every other
+		// each packet frame's origin (the feet), in order, past every other
 		// command; sign-on frames and negative ticks are left out; a cut file
 		// or an unknown command fails after what came before.
 		bool test_positions( ) {
@@ -193,7 +191,7 @@ namespace p2sr::tests {
 			return read && ended && cut && refused && bad_length && not_demo;
 		}
 
-		// #715: a coop demo whose packets came in clumps plays them at the
+		// a coop demo whose packets came in clumps plays them at the
 		// server's pace, and one whose view moves once per pair of the server's
 		// ticks, with a packet every three, moves evenly too.
 		bool test_even_playback( ) {
@@ -388,7 +386,7 @@ namespace p2sr::tests {
 			return kept && whole && late && robots;
 		}
 
-		// #912: how late the run's server ran a demo's commands, from the
+		// how late the run's server ran a demo's commands, from the
 		// newest command each packet says it had.
 		bool test_command_lag( ) {
 			const auto command = []( std::uint8_t slot, std::int32_t number, std::int32_t tick_count ) {
@@ -416,10 +414,8 @@ namespace p2sr::tests {
 			for( std::int32_t server = 301; server < 700; ++server )
 				host.push_back( { server, server, 1000 + server - 301 } );
 
-			// a guest's: a packet every three ticks, each with the commands
-			// up to 4 ticks back, or 5 or 6 when the network held them; one
-			// second only ever late, and packets naming no command of the
-			// demo (another slot's, one long gone).
+			// a guest's: a packet every three ticks with the commands up to 4 back (5 or 6 when held), one second
+			// only ever late, and packets naming no command of the demo (another slot's, one long gone).
 			std::vector< demos::server_tick_t > guest;
 
 			for( std::int32_t server = 306; server < 700; server += 3 ) {
@@ -464,11 +460,8 @@ namespace p2sr::tests {
 			return lag && ran;
 		}
 
-		// #856: the recording player's pings, countdowns and taunts from a
-		// coop demo's messages and its player entity: a countdown everyone was
-		// sent (its pointing is that ping), a ping only the other player was
-		// sent (its pointing alone), a taunt with its name, and the other
-		// player's ping left out; a packet that can't be read refuses the demo.
+		// a coop demo's pings, countdowns and taunts: a countdown everyone was sent, a ping only the other player
+		// was sent, a named taunt, the other's ping left out; a packet that can't be read refuses the demo.
 		bool test_partner_signals( ) {
 			std::vector< std::uint8_t > demo = demo_bytes( "mp_coop_doors", 400 );
 			add_coop_start( demo, 1 );
@@ -539,13 +532,8 @@ namespace p2sr::tests {
 			return ping && point && taunt && refused && alone && names;
 		}
 
-		// #914: a coop demo whose recording player (entity 2) carries a cube
-		// (entity 5) and drops it: its server class's tables, the instance
-		// baseline that holds its cells, and packets of who holds what and
-		// where the cube is.
-		// #1009: baseline_in_packet leaves the instance baseline table empty
-		// at the start, as for a class whose first entity comes during the
-		// run (a dropper's cube); a packet's update of the table adds it.
+		// the recording player (entity 2) carries a cube (entity 5) and drops it. baseline_in_packet leaves the
+		// baseline table empty at the start, as for a dropper's cube; a packet's table update adds it.
 		void add_carry_start( std::vector< std::uint8_t >& bytes, std::uint32_t slot = 1,
 		                      bool baseline_in_packet = false ) {
 			bit_writer_t info;
@@ -802,10 +790,8 @@ namespace p2sr::tests {
 			add_message_frame( bytes, 2, static_cast< std::int32_t >( packet.m_server_tick ) - 1000, { }, body );
 		}
 
-		// the cube enters at (1, 2, 3), its cells only from the baseline; the
-		// player picks it up and carries it 39 units along x, a cell further,
-		// lets go, it falls 3 units and sleeps; then they pick it up again
-		// and hold it to the demo's end.
+		// the cube enters at (1, 2, 3), cells only from the baseline; the player carries it 39 units along x,
+		// lets go, it falls 3 units and sleeps; then they hold it again to the demo's end.
 		bool test_partner_carried( ) {
 			std::vector< std::uint8_t > demo = demo_bytes( "mp_coop_laser_2", 200 );
 			add_carry_start( demo );
@@ -854,7 +840,7 @@ namespace p2sr::tests {
 			const bool cells = demos::cell_coordinate( 455, 5, 31.8125f ) == -1792.1875f &&
 			                   demos::cell_coordinate( 512, 5, 0.0f ) == 0.0f;
 
-			// #965: the same carried by the other player (the recording one is
+			// the same carried by the other player (the recording one is
 			// player 1 now): what it took, and nothing of the recording one's.
 			std::vector< std::uint8_t > other = demo_bytes( "mp_coop_laser_2", 200 );
 			add_carry_start( other, 0 );
@@ -870,7 +856,7 @@ namespace p2sr::tests {
 			                    std::strcmp( taken[ 0 ].m_class, "CPropWeightedCube" ) == 0 &&
 			                    !taken[ 0 ].m_name[ 0 ] && taken[ 1 ].m_tick == 1130;
 
-			// #1009: the cube's class baseline comes in a packet's update of
+			// the cube's class baseline comes in a packet's update of
 			// the table, as a dropper's cube's does: its places are read all
 			// the same.
 			std::vector< std::uint8_t > later = demo_bytes( "mp_coop_laser_2", 200 );
@@ -882,7 +868,7 @@ namespace p2sr::tests {
 			const bool updated = demos::read_carried( later.data( ), later.size( ), carried ) && carried.size( ) == 1 &&
 			                     at( 0, 1110, 1.0f, 2.0f, 3.0f, 90.0f ) && at( 0, 1116, 8.0f, 2.0f, 3.0f, 100.0f );
 
-			// #1573: a moved cube comes back into view with no props of its
+			// a moved cube comes back into view with no props of its
 			// own: it is where it was, not in its class baseline's cell.
 			std::vector< std::uint8_t > back = demo_bytes( "mp_coop_laser_2", 200 );
 			add_carry_start( back );
@@ -937,11 +923,8 @@ namespace p2sr::tests {
 			       demos::to_prune( index, 5, 10 ).empty( );
 		}
 
-		// the game's side, as the engine's recorder does it: a recording is
-		// one file per level, "<name>.dem", then "<name>_2.dem" and so on.
-		// a level's sign-on closes the open file and the recording goes on;
-		// the next level's full update opens the next. a file is written into
-		// a fake game folder as it closes.
+		// the engine's recorder: one file per level, "<name>.dem", "<name>_2.dem" and on. a level's sign-on
+		// closes the file and the next full update opens another; each lands in a fake game folder as it closes.
 		class FakeRecorder final : public demos::DemoRecorder {
 		public:
 			explicit FakeRecorder( fs::path folder ) : m_folder( std::move( folder ) ) {
@@ -1039,10 +1022,8 @@ namespace p2sr::tests {
 			bool ok                   = store.open( user.c_str( ) ) &&
 			          demos.install( { &events, &store, &recorder, user + "/demos", 2, []( ) { return g_clock; } } );
 
-			// a finished attempt: recorded, stopped at the finish itself,
-			// moved out under its final name, a PB, and what Watch demo plays;
-			// the level's end that follows records nothing more, and keeps it
-			// for Watch demo from the menu.
+			// a finished attempt: recorded, stopped at the finish, moved to its final name, a PB, and what Watch
+			// demo plays; the level's end records nothing more and keeps it for Watch demo from the menu.
 			events.dispatch( frame_event_t{ 1, 0.0f, &state } );
 			events.dispatch( level_start_event_t{ "sp_a1_intro2", 100 } );
 			const bool started = demos.recording( ) && recorder.m_starts == 1 && demos.finished_demo( ).empty( );
@@ -1108,10 +1089,8 @@ namespace p2sr::tests {
 
 		std::int64_t g_finish_clock{ };
 
-		// Watch demo plays the finished attempt's own file: the one
-		// filed at its finish, never an older attempt's, and nothing once a
-		// restart or a new map began another attempt; a reset stopping the
-		// game's timer files nothing early.
+		// Watch demo plays the file filed at this attempt's finish, never an older one's, and nothing once a
+		// restart or new map began another; a reset stopping the game's timer files nothing early.
 		bool test_finished_demo( ) {
 			const TempFolder folder{ "demos_finished" };
 			const fs::path   root = fs::u8path( folder.path( ) );
@@ -1132,10 +1111,8 @@ namespace p2sr::tests {
 			ok = ok && demos.recording( ) && recorder.m_stops == 0 && demos.finished_demo( ).empty( );
 			events.dispatch( restart_event_t{ "sp_a1_intro2", 310 } );
 
-			// the next attempt starts at once, while the worker may still be
-			// moving the reset's file: it records under a name of its own, so
-			// neither file is lost. it finishes: its file, under its own start
-			// time.
+			// the next attempt starts while the worker may still be moving the reset's file: it records under its
+			// own name, so neither is lost, and finishes under its own start time.
 			++g_finish_clock;
 			events.dispatch( level_start_event_t{ "sp_a1_intro2", 100 } );
 			events.dispatch( cm_timer_stop_event_t{ 665, 565, true } );
@@ -1162,7 +1139,7 @@ namespace p2sr::tests {
 			return ok;
 		}
 
-		// #394: a run's folder and its demos' names.
+		// a run's folder and its demos' names.
 		bool test_run_names( ) {
 			return demos::run_folder( "fullgame:sp", 1700000000, 565 ) == "fullgame/sp/20231114-221320_9-41" &&
 			       demos::run_folder( "sp_ch2", 1700000000, -1 ) == "fullgame/sp_ch2/20231114-221320_reset" &&
@@ -1172,7 +1149,7 @@ namespace p2sr::tests {
 			       demos::run_demo_name( 12, "sp_a2_intro" ) == "12_sp_a2_intro.dem";
 		}
 
-		// #394: a run's folder is one attempt, pruned whole and never when
+		// a run's folder is one attempt, pruned whole and never when
 		// it holds a PB; loose demos count as before.
 		bool test_run_prune( ) {
 			demo_t      index[ 8 ]{ };
@@ -1243,14 +1220,9 @@ namespace p2sr::tests {
 			return found == names;
 		}
 
-		// #394: a run's demos, across three maps, go into one folder in play
-		// order: the first map's recording, which began before the start
-		// rule, is the run's first demo; the last stops at the finish, and
-		// the folder takes the time. A reset run's folder says reset. Each
-		// run is one attempt in the index, the PB kept, the oldest reset
-		// pruned whole. #1380: the run is one recording through its loads:
-		// each level change only rolls it over into the next map's file, and
-		// only the finish stops it.
+		// a run's demos over three maps go into one folder in play order, named by the time (or reset); one
+		// recording through its loads, stopped only at the finish. each run is one attempt: the PB kept, the
+		// oldest reset pruned whole.
 		bool test_run_recording( ) {
 			const TempFolder folder{ "demos_run" };
 			const fs::path   root = fs::u8path( folder.path( ) );
@@ -1340,10 +1312,8 @@ namespace p2sr::tests {
 			return ok && reset && indexed && chamber;
 		}
 
-		// #1380: a run's recording goes on through a reload of its level
-		// too, the file rolling over like at a level change; one the engine
-		// stops itself (a disconnect) is filed, and the run's next level
-		// records again. A reset ends the chain.
+		// a run's recording goes on through a reload of its level; one the engine stops itself (a disconnect)
+		// is filed and the next level records again. a reset ends the chain.
 		bool test_run_through_loads( ) {
 			const TempFolder folder{ "demos_run_loads" };
 			const fs::path   root = fs::u8path( folder.path( ) );
@@ -1393,10 +1363,8 @@ namespace p2sr::tests {
 			return ok;
 		}
 
-		// #394: a chapter run's folder holds the chapter's maps only: the
-		// last map before it, which ended before its start on its first
-		// map's load, stays a demo of its own. A run in practice mode is
-		// no PB.
+		// a chapter run's folder holds its maps only: the map before, ended before its start, stays a demo of
+		// its own. a run in practice mode is no PB.
 		bool test_chapter_run( ) {
 			const TempFolder folder{ "demos_chapter" };
 			const fs::path   root = fs::u8path( folder.path( ) );
@@ -1462,10 +1430,8 @@ namespace p2sr::tests {
 			return ok && config.set_integer( setting, 0 ) && demos::keep_setting( config ) == 0;
 		}
 
-		// a watched demo's run: which demos are challenge mode runs,
-		// the run's times from the index and the demo's length, and the
-		// splits replayed from the file, handed to the timer, which follows
-		// the demo's ticks. nothing is written to the store.
+		// a watched demo's run: which demos are challenge mode runs, the times from the index and the demo's
+		// length, and splits replayed from the file to the timer. nothing is written to the store.
 		bool test_watched_run( ) {
 			const bool names = demos::index_name( "/data/demos/sp_a1_intro3_x.dem", "/data/demos" ) ==
 			                       "sp_a1_intro3_x.dem" &&
@@ -1570,12 +1536,9 @@ namespace p2sr::tests {
 			return names && kinds && times && other && armed && started && door && done && untouched;
 		}
 
-		// #923: a single player run's splits from its demo count from its own
-		// timer's start, which its packets' server ticks place on the demo's
-		// ticks: the timer started 4 ticks before the demo's first (as
-		// Propulsion Intro's #1 run, whose timer reads 4 ticks at its first
-		// packet), so a zone the demo's player reaches at its tick 9 is the
-		// run's tick 13.
+		// a single player run's splits count from its timer's start, placed on the demo's ticks by server ticks.
+		// the timer started 4 ticks before the first (as Propulsion Intro's #1 run), so a zone reached at demo
+		// tick 9 is run tick 13.
 		bool test_run_start( ) {
 			const float                                interval = 1.0f / 60.0f;
 			const std::vector< demos::runner_state_t > timer{ { 100, 4.0f / 60.0f, false, true },
@@ -1665,7 +1628,7 @@ namespace p2sr::tests {
 			return before && later && inside && restart && none && kept && zones && cut && untimed;
 		}
 
-		// #545: the first packet after the sync tick whose tick is above 0;
+		// the first packet after the sync tick whose tick is above 0;
 		// sign-on frames, packets before the sync and tick 0 don't count.
 		bool test_first_packet_tick( ) {
 			std::vector< std::uint8_t > bytes = demo_bytes( "sp_a1_intro3", 30 );
@@ -1722,7 +1685,7 @@ namespace p2sr::tests {
 			       fix.m_phase == demos::start_phase_t::settling;
 		}
 
-		// #545: a start on the first packet's parity holds sv_alternateticks
+		// a start on the first packet's parity holds sv_alternateticks
 		// for one tick; one on the other parity is aligned already. even and
 		// odd first ticks alike.
 		bool test_start_fix_parity( ) {
@@ -1759,7 +1722,7 @@ namespace p2sr::tests {
 
 			still = still && fix_frame( fix, true, 1 ) == action_t::finish;
 
-			// #568: frames that each run an even number of ticks never show
+			// frames that each run an even number of ticks never show
 			// the held tick: after start_hold_frames the fix lets go.
 			bool even = fix_to_check( fix, 2 ) && fix_frame( fix, true, 20 ) == action_t::hold;
 
@@ -1778,7 +1741,7 @@ namespace p2sr::tests {
 			return off && held && aligned && odd && odd_ok && paused && still && even;
 		}
 
-		// #545: a demo stopped during the fix: held, sv_alternateticks goes
+		// a demo stopped during the fix: held, sv_alternateticks goes
 		// back at once and the fix ends after the gap; a demo that never
 		// plays ends it after the longer wait; loading frames don't count.
 		bool test_start_fix_stop( ) {
@@ -1816,7 +1779,7 @@ namespace p2sr::tests {
 			return held && never && early;
 		}
 
-		// #545: a seek before the skip back takes its place (a seek ahead
+		// a seek before the skip back takes its place (a seek ahead
 		// skips, one back reloads); a seek while held releases, and the
 		// parity is checked again where it lands.
 		bool test_start_fix_seek( ) {
@@ -1848,7 +1811,7 @@ namespace p2sr::tests {
 			       fix_frame( fix, false, 0, false, true ) == action_t::release &&
 			       fix_frame( fix, true, 10 ) == action_t::hold;
 
-			// #646: a seek of the started demo. landing aligned holds nothing;
+			// a seek of the started demo. landing aligned holds nothing;
 			// landing on the other tick holds once the demo runs on, in pairs.
 			const auto started = [ & ] {
 				return fix_to_check( fix, 2 ) && fix_frame( fix, true, 3 ) == action_t::finish &&
@@ -1914,7 +1877,7 @@ namespace p2sr::tests {
 			return ahead && back && held && later && paused && stopped;
 		}
 
-		// #1130: a jump in a demo that plays its ticks in pairs lands on the
+		// a jump in a demo that plays its ticks in pairs lands on the
 		// first packet tick's parity, rounded in its direction and kept inside
 		// the demo; without pairs only the demo's bounds count.
 		bool test_aligned_tick( ) {
@@ -2002,11 +1965,8 @@ namespace p2sr::tests {
 			std::int32_t m_tick{ -1 };
 		};
 
-		// #545: the fix driven through frames: the demo's commands held, the
-		// skip back, sv_alternateticks 0 for a tick and back to its value,
-		// and the demo started once aligned (at its tick then). stopped
-		// mid-fix, sv_alternateticks goes back and nothing starts; a coop
-		// demo, or a game without tick pairs, starts at once untouched.
+		// the fix through frames: commands held, the skip back, sv_alternateticks 0 for a tick, then started
+		// once aligned. stopped mid-fix it goes back; a coop demo or a game without tick pairs starts at once.
 		bool test_demo_start( ) {
 			const TempFolder folder{ "demo_start" };
 			const auto       write_demo = [ & ]( const char* map ) {
@@ -2068,10 +2028,10 @@ namespace p2sr::tests {
 			aligned = aligned && engine.m_commands.size( ) == 3 && engine.m_commands[ 2 ] == "sv_alternateticks 1" &&
 			          !engine.m_blocked && !start.starting( ) && started.m_path == single && started.m_tick == 3;
 
-			// #1130: its jumps aim at the first packet tick's parity (2: even).
+			// its jumps aim at the first packet tick's parity (2: even).
 			aligned = aligned && start.seek_parity( ) == 0;
 
-			// #1130: a jump holds from the moment it's asked for until the demo
+			// a jump holds from the moment it's asked for until the demo
 			// runs on from its target onto an aligned tick, a tick a frame.
 			start.jump( 300 );
 			bool jumped = engine.m_alternate == "0" && engine.m_blocked && !start.starting( );
@@ -2101,7 +2061,7 @@ namespace p2sr::tests {
 			jumped = jumped && engine.m_alternate == "1" && !engine.m_blocked && started.m_tick == 3;
 			play( false, 0, true );
 
-			// #646: a seek lands on the other tick: the same hold, the demo's
+			// a seek lands on the other tick: the same hold, the demo's
 			// commands with it, and it doesn't start again.
 			started = { };
 			play( true, 110 );
@@ -2133,7 +2093,7 @@ namespace p2sr::tests {
 			stopped = stopped && engine.m_alternate == "2" && !engine.m_blocked && !start.starting( ) &&
 			          started.m_tick == -1;
 
-			// #568: held while every frame runs an even number of ticks: let
+			// held while every frame runs an even number of ticks: let
 			// go after start_hold_frames, started unaligned at its tick.
 			started            = { };
 			engine.m_alternate = "1";
@@ -2183,7 +2143,7 @@ namespace p2sr::tests {
 			return aligned && jumped && sought && stopped && unaligned && replaced && pairless && removed;
 		}
 
-		// #548: which of a demo's commands are blocked. names match without
+		// which of a demo's commands are blocked. names match without
 		// case, an entry matches every name it starts; input commands and
 		// coop timing's always run; off blocks nothing and all everything else.
 		bool test_command_matching( ) {
@@ -2246,7 +2206,7 @@ namespace p2sr::tests {
 			return prefixes && input && kept && modes && lines;
 		}
 
-		// #548: the Demos section's two settings, on with the default list,
+		// the Demos section's two settings, on with the default list,
 		// and edits through the settings screen's model that the block follows.
 		bool test_command_settings( ) {
 			Config              config;
@@ -2403,10 +2363,8 @@ namespace p2sr::tests {
 			         signature::public_key( signature::development_seed( ) ) };
 		}
 
-		// #1128: a watched demo's splits are the ones the client wrote into it
-		// as it recorded the run, whatever the split set. here the set splits
-		// on an entity, which no replay from positions can judge, so the run
-		// had no split to compare before.
+		// a watched demo's splits are the ones written into it as it recorded, whatever the split set: here the
+		// set splits on an entity no replay from positions can judge.
 		bool test_watched_recorded_splits( ) {
 			namespace stamp = demos::stamp;
 
@@ -2542,10 +2500,8 @@ namespace p2sr::tests {
 			return parsed && bounds && armed && door && back && done;
 		}
 
-		// #1146: a board run's demo without the client's stamps (a SAR demo)
-		// gets its splits from the run's segments on the boards, entity rules
-		// included, in single player and coop (per-player splits by their
-		// older names); a demo the board doesn't know still replays.
+		// a board run's demo without the client's stamps (a SAR demo) gets its splits from the boards' segments,
+		// entity rules included, in single player and coop; a demo the board doesn't know still replays.
 		struct board_run_t {
 			std::string                           m_path;
 			std::int32_t                          m_ticks;
@@ -2847,10 +2803,8 @@ namespace p2sr::tests {
 				passed += changed.m_signed == stamp::signed_t::release || stamp::valid( changed ) ? 1 : 0;
 			}
 
-			// what breaks the format: bytes after the signature, a second
-			// signature, none, a record entry the summary leaves out, data
-			// from a name no record lists, SAR's older messages, another
-			// callback, data at a negative tick.
+			// what breaks the format: bytes after the signature, a second or no signature, a record the summary
+			// leaves out, data no record lists, SAR's older messages, another callback, data at a negative tick.
 			const auto breaks_format = [ & ]( const std::vector< std::uint8_t >& bytes ) {
 				stamp::report_t broken;
 				stamp::read( bytes.data( ), bytes.size( ), broken, keys );
@@ -2945,7 +2899,7 @@ namespace p2sr::tests {
 			return entries && dev && passed == 0 && breaks && file && shown;
 		}
 
-		// #1340: a library the client couldn't hash stays in the record and the
+		// a library the client couldn't hash stays in the record and the
 		// summary with a zero hash, its reason beside it; the signature holds
 		// and the demo follows the format, and every report lists each one.
 		bool test_stamp_missing_hashes( ) {
@@ -3248,7 +3202,7 @@ namespace p2sr::tests {
 			events.dispatch( frame_event_t{ 2, 0.016f, &state } );
 			events.dispatch( timer_split_event_t{ timer_kind_t::challenge_mode, "Door", 0, 30, 30, true } );
 
-			// #1341: an ordinary pause the timer adds nothing for is untimed;
+			// an ordinary pause the timer adds nothing for is untimed;
 			// one on Wakeup for which it adds 45 ticks says so, apart from
 			// how long it lasted.
 			sink.m_tick    = 25;
@@ -3382,10 +3336,8 @@ namespace p2sr::tests {
 			       removed;
 		}
 
-		// #1020: the client settings outside the console go into every demo
-		// file: each at the start, a change at its tick, a picture with its
-		// file's BLAKE3; the console command prints the same; editing a
-		// recorded value breaks the signature.
+		// the client settings outside the console go into every demo file, at the start and on change, a
+		// picture with its file's BLAKE3; the console command prints the same; editing one breaks the signature.
 		bool test_setting_stamps( ) {
 			namespace stamp = demos::stamp;
 			const TempFolder  folder{ "setting_stamps" };
@@ -3515,14 +3467,9 @@ namespace p2sr::tests {
 			return installed && listed && recorded && refused;
 		}
 
-		// #1013: the mounted modpacks go into every demo file with their
-		// manifests' hashes: the list at the start, again at a change's tick
-		// and never when nothing changed; a list longer than one message
-		// reads back whole; none reads "none".
-		// #1344: a fullgame run that starts from a save records the start, the
-		// ticks it gives the run and the save's BLAKE3 at its start and in each
-		// later file of the run; a challenge mode run, or a run after it ended,
-		// doesn't.
+		// the mounted modpacks and their manifests' hashes go into every demo at the start and on change; a long
+		// list reads back whole, none reads "none". a fullgame run from a save records the start, its ticks
+		// and the save's BLAKE3 in each file; challenge mode and ended runs don't.
 		std::string g_run_save_path;
 		bool        test_run_save_stamps( ) {
             namespace stamp = demos::stamp;
@@ -3596,7 +3543,7 @@ namespace p2sr::tests {
             return ok;
 		}
 
-		// #1345: messages a level change holds past the 32 the wait keeps are
+		// messages a level change holds past the 32 the wait keeps are
 		// counted, and the next file says how many and across which maps as
 		// soon as it takes data; a change with room drops nothing.
 		bool test_dropped_stamps( ) {
@@ -3761,7 +3708,7 @@ namespace p2sr::tests {
 			return installed && recorded && lines && none;
 		}
 
-		// #1342: a key's press or release and the Action commands it ran; a
+		// a key's press or release and the Action commands it ran; a
 		// verifier sees each one that ran more than one flagged.
 		bool test_input_stamps( ) {
 			namespace stamp = demos::stamp;
@@ -3838,7 +3785,7 @@ namespace p2sr::tests {
 			return installed && recorded && flagged && lines && actions;
 		}
 
-		// #1339: the values by place holding at a file's start, then each the
+		// the values by place holding at a file's start, then each the
 		// client starts or stops by itself, with what made it.
 		bool test_place_stamps( ) {
 			namespace stamp = demos::stamp;
@@ -3904,7 +3851,7 @@ namespace p2sr::tests {
 			return installed && recorded && lines;
 		}
 
-		// #717: what the recording player did, from the packets and the user
+		// what the recording player did, from the packets and the user
 		// commands between them.
 		bool test_demo_values( ) {
 			// number, tick, pitch and forward move set, then the buttons.
@@ -3964,7 +3911,7 @@ namespace p2sr::tests {
 			return none && right && early && !values.at( 4 ).m_known;
 		}
 
-		// #795: a user command's bits, lowest first; each field after a bit
+		// a user command's bits, lowest first; each field after a bit
 		// that says whether it is there.
 		struct command_writer_t {
 			std::vector< std::uint8_t > m_bytes;

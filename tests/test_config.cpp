@@ -701,10 +701,8 @@ namespace p2sr::tests {
 			return true;
 		}
 
-		// a real-shaped config.ini (a fixture, never a player's file) moves to
-		// settings.ini and state.ini once: the first save writes both and
-		// then moves the old file to backups/; a start that stops before
-		// then migrates again; a second start changes nothing.
+		// a real-shaped config.ini fixture moves to settings.ini and state.ini once: the first save writes both, then
+		// backs the old file up; a start stopped before that migrates again.
 		bool test_config_migration( ) {
 			TempFolder        folder{ "config_migration" };
 			const std::string old = read_text( fixture_path( "fixtures/config/config-v2.ini" ) );

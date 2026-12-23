@@ -18,7 +18,17 @@
 
 namespace p2sr::tests {
 	namespace {
-		using namespace speedrun;
+		using speedrun::Boards;
+		using speedrun::board_url;
+		using speedrun::invalid_request;
+		using speedrun::parse_board;
+		using speedrun::parse_run;
+		using speedrun::request_id_t;
+		using speedrun::result_t;
+		using speedrun::run_t;
+		using speedrun::run_url;
+		using speedrun::runner_t;
+		using speedrun::status_t;
 
 		// recorded speedrun.com answers (2026-12-19), cut to a few runs.
 		std::string fixture( const char* name ) {
@@ -33,6 +43,7 @@ namespace p2sr::tests {
 		// --- parsing ---
 
 		bool test_parse_coop_board( ) {
+			// parse the recorded coop board.
 			const std::string    body = fixture( "board_coop_amc.json" );
 			std::vector< run_t > runs;
 
@@ -68,17 +79,20 @@ namespace p2sr::tests {
 		}
 
 		bool test_parse_sp_board( ) {
+			// parse the recorded single player board.
 			const std::string    body = fixture( "board_sp.json" );
 			std::vector< run_t > runs;
 
 			if( !parse_board( body.data( ), body.size( ), runs ) || runs.size( ) != 3 )
 				return false;
 
+			// each run has one named runner.
 			for( const run_t& run : runs ) {
 				if( run.m_runners.size( ) != 1 || run.m_runners[ 0 ].m_guest || run.m_runners[ 0 ].m_name.empty( ) )
 					return false;
 			}
 
+			// places and times are in order.
 			return runs[ 0 ].m_place == 1 && runs[ 0 ].m_time_ms == 3293233 && runs[ 2 ].m_place == 3 &&
 			       runs[ 1 ].m_time_ms > runs[ 0 ].m_time_ms;
 		}
@@ -97,6 +111,7 @@ namespace p2sr::tests {
 		}
 
 		bool test_parse_bad_bodies( ) {
+			// bodies that are not the answer we asked for.
 			const char*          bodies[]{ "",
 			                               "<html>rate limited</html>",
 			                               "{}",
@@ -106,6 +121,7 @@ namespace p2sr::tests {
 			std::vector< run_t > runs;
 			run_t                run;
 
+			// neither parser takes any of them.
 			for( const char* body : bodies ) {
 				if( parse_board( body, std::strlen( body ), runs ) || !runs.empty( ) ||
 				    parse_run( body, std::strlen( body ), run ) )
@@ -116,6 +132,7 @@ namespace p2sr::tests {
 		}
 
 		bool test_urls( ) {
+			// a coop category, with its variable.
 			const std::string amc  = board_url( "coop_amc" );
 			const std::string solo = board_url( "solo" );
 
@@ -123,6 +140,7 @@ namespace p2sr::tests {
 			           "l9kv40kg?top=100&embed=players&var-38dj54e8=mln3x8nq" )
 				return false;
 
+			// other categories, with and without a variable.
 			if( solo.find( "category/prkl4wdn?" ) == std::string::npos || solo.find( "var-" ) != std::string::npos )
 				return false;
 
@@ -226,21 +244,20 @@ namespace p2sr::tests {
 			return id != invalid_request && wait_result( boards, result ) && result.m_id == id;
 		}
 
-		bool test_boards_cache_and_offline( ) {
-			TempFolder     folder{ "speedrun" };
-			fake_network_t network;
-			g_now = static_cast< std::int64_t >( std::time( nullptr ) );
-
-			Boards boards;
+		// boards on the fake speedrun.com and the fake clock, with interval between requests.
+		bool start_boards( Boards& boards, fake_network_t& network, const TempFolder& folder, int interval = 0 ) {
 			boards.set_transport( fake_transport, &network );
 			boards.set_clock( fake_clock, nullptr );
-			boards.set_min_interval( std::chrono::milliseconds{ 0 } );
+			boards.set_min_interval( std::chrono::milliseconds{ interval } );
 
-			if( !boards.install( folder.path( ) ) )
-				return false;
+			return boards.install( folder.path( ) );
+		}
 
+		// a board asked once comes from the net; again within its time, from the cache.
+		bool cached_within_ttl( Boards& boards, fake_network_t& network ) {
 			result_t result;
 
+			// the first ask: one request, sent with our name.
 			if( !ask_board( boards, "coop_amc", result ) || result.m_status != status_t::ok ||
 			    result.m_runs.size( ) != 5 || network.requests( ) != 1 )
 				return false;
@@ -255,7 +272,13 @@ namespace p2sr::tests {
 			    result.m_runs.size( ) != 5 || network.requests( ) != 1 )
 				return false;
 
-			// a deeper page is a request and a cache of its own.
+			return true;
+		}
+
+		// a deeper page is a request and a cache of its own.
+		bool deeper_page_is_its_own( Boards& boards, fake_network_t& network, const TempFolder& folder ) {
+			result_t result;
+
 			const request_id_t page = boards.board( "coop_amc", 200 );
 			if( page == invalid_request || !wait_result( boards, result ) || result.m_id != page ||
 			    result.m_top != 200 || network.requests( ) != 2 ||
@@ -263,9 +286,13 @@ namespace p2sr::tests {
 			    boards.board( "coop_amc", 0 ) != invalid_request )
 				return false;
 
-			if( !std::filesystem::exists( std::filesystem::u8path( folder.path( ) ) / "cache" / "speedrun" /
-			                              "board_coop_amc_200.json" ) )
-				return false;
+			return std::filesystem::exists( std::filesystem::u8path( folder.path( ) ) / "cache" / "speedrun" /
+			                                "board_coop_amc_200.json" );
+		}
+
+		// offline the cache answers as stale; online again, runs load by id.
+		bool offline_then_online( Boards& boards, fake_network_t& network ) {
+			result_t result;
 
 			// past it and offline: the cached board, marked stale.
 			g_now += 2;
@@ -290,15 +317,30 @@ namespace p2sr::tests {
 			    result.m_status != status_t::bad_response )
 				return false;
 
+			return true;
+		}
+
+		bool test_boards_cache_and_offline( ) {
+			TempFolder     folder{ "speedrun" };
+			fake_network_t network;
+			g_now = static_cast< std::int64_t >( std::time( nullptr ) );
+
+			Boards boards;
+
+			if( !start_boards( boards, network, folder ) )
+				return false;
+
+			if( !cached_within_ttl( boards, network ) || !deeper_page_is_its_own( boards, network, folder ) ||
+			    !offline_then_online( boards, network ) )
+				return false;
+
 			// the cache survives the client: a new one reads it offline.
 			boards.remove( );
 			network.m_down = true;
-			Boards again;
-			again.set_transport( fake_transport, &network );
-			again.set_clock( fake_clock, nullptr );
-			again.set_min_interval( std::chrono::milliseconds{ 0 } );
+			Boards   again;
+			result_t result;
 
-			if( !again.install( folder.path( ) ) || !ask_board( again, "coop_amc", result ) ||
+			if( !start_boards( again, network, folder ) || !ask_board( again, "coop_amc", result ) ||
 			    result.m_status != status_t::stale )
 				return false;
 
@@ -315,16 +357,14 @@ namespace p2sr::tests {
 		}
 
 		bool test_boards_back_off( ) {
+			// first a board is fetched and cached.
 			TempFolder     folder{ "speedrun" };
 			fake_network_t network;
 			g_now = static_cast< std::int64_t >( std::time( nullptr ) );
 
 			Boards boards;
-			boards.set_transport( fake_transport, &network );
-			boards.set_clock( fake_clock, nullptr );
-			boards.set_min_interval( std::chrono::milliseconds{ 0 } );
 
-			if( !boards.install( folder.path( ) ) )
+			if( !start_boards( boards, network, folder ) )
 				return false;
 
 			result_t result;
@@ -344,6 +384,7 @@ namespace p2sr::tests {
 			if( !ask_board( boards, "sp", result ) || result.m_status != status_t::offline || network.requests( ) != 2 )
 				return false;
 
+			// after the back off, requests go out again.
 			network.m_too_many = false;
 			g_now += Boards::backoff;
 
@@ -357,11 +398,8 @@ namespace p2sr::tests {
 			g_now = static_cast< std::int64_t >( std::time( nullptr ) );
 
 			Boards boards;
-			boards.set_transport( fake_transport, &network );
-			boards.set_clock( fake_clock, nullptr );
-			boards.set_min_interval( std::chrono::milliseconds{ 200 } );
 
-			if( !boards.install( folder.path( ) ) )
+			if( !start_boards( boards, network, folder, 200 ) )
 				return false;
 
 			// three different answers asked at once go out 200 ms apart.
@@ -398,12 +436,14 @@ namespace p2sr::tests {
 			if( !std::filesystem::exists( "p2sr_live_tests", error ) )
 				return true;
 
+			// the real client, with a real cache folder.
 			TempFolder folder{ "speedrun_live" };
 			Boards     boards;
 
 			if( !boards.install( folder.path( ) ) )
 				return false;
 
+			// ask for every board, waiting up to 30 seconds each, and print what came.
 			bool good = true;
 
 			for( const char* category : { "sp", "sp_sla", "coop_amc", "coop_any", "coop_all", "solo" } ) {

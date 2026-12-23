@@ -66,11 +66,8 @@
 #include <thread>
 #include <vector>
 
-// ported from p2boost's tests/test_main.cpp: the pure algorithms every fix
-// exports, and the Windows signatures against the bytes p2boost recorded
-// from build 23973718, and the Linux ones against the bytes of the Linux
-// build (docs/re/fixes.md). a null signature is unavailable on this OS, so
-// only filled ones are checked against bytes; the algorithms run everywhere.
+// ported from p2boost: every fix's pure algorithms (run everywhere) and each OS's signatures against bytes recorded
+// from the game's builds (docs/re/fixes.md). a null signature is unavailable here, so only filled ones are checked.
 namespace p2sr::tests {
 	namespace {
 
@@ -106,54 +103,52 @@ namespace p2sr::tests {
 			       carry_frame_overshoot( 0.0019f, 0.0020f, true ) == 0.0f;
 		}
 
-		// CEngine::Frame as REA shows it (docs/re/fixes.md, frame_host_call):
-		// every poll adds the real time since the last poll to the accumulator,
-		// a frame runs once it reaches the fps_max interval, the host simulates
-		// the accumulator, and the tail clears it (stock) or leaves the carry.
-		// with the carry, frames keep fps_max's schedule; with the carry taken
-		// back out at the host call, the host simulates exactly the real time.
-		// vgui_shadow_skip acts only in the co-op hub.
+		// CEngine::Frame's accumulator and fps_max check (docs/re/fixes.md, frame_host_call). with the leftover
+		// carried, frames keep fps_max's schedule; with it taken back out at the host call, the host simulates exactly
+		// the real time. vgui_shadow_skip acts only in the co-op hub.
 		bool test_vgui_shadow_skip_maps( ) {
 			return vgui_shadow_skip_map( "mp_coop_lobby_3" ) && vgui_shadow_skip_map( "mp_coop_lobby_2" ) &&
 			       !vgui_shadow_skip_map( "sp_a1_intro3" ) && !vgui_shadow_skip_map( "mp_coop_doors" ) &&
 			       !vgui_shadow_skip_map( "" ) && !vgui_shadow_skip_map( nullptr );
 		}
 
+		// what ten seconds of the engine's loop came to.
+		struct limiter_run_t {
+			double m_real;
+			double m_simulated;
+			int    m_frames;
+		};
+
+		// the engine's frame loop with the limiter's carry, polled at uneven times.
+		limiter_run_t run_frame_limiter( bool limiter, bool take_back ) {
+			constexpr float target = 1.0f / 300.0f;
+			float           accumulated{ }, carried{ };
+			double          now{ }, simulated{ }, last_frame{ };
+			int             frames{ };
+
+			for( int poll = 0; poll < 2000000 && now < 10.0; ++poll ) {
+				// polls 37 to 163 us apart, a fixed pseudo-random walk.
+				const double step = ( 37 + ( poll * 7919 ) % 127 ) * 0.000001;
+				now += step;
+				accumulated += static_cast< float >( step );
+
+				if( accumulated < target )
+					continue;
+
+				simulated += take_back ? host_frame_time( accumulated, carried ) : accumulated;
+				accumulated = carry_frame_overshoot( accumulated, target, limiter );
+				carried     = accumulated;
+				last_frame  = now;
+				++frames;
+			}
+
+			return limiter_run_t{ last_frame, simulated, frames };
+		}
+
 		bool test_frame_limiter_game_time( ) {
-			struct result_t {
-				double m_real;
-				double m_simulated;
-				int    m_frames;
-			};
-
-			const auto run = []( bool limiter, bool take_back ) {
-				constexpr float target = 1.0f / 300.0f;
-				float           accumulated{ }, carried{ };
-				double          now{ }, simulated{ }, last_frame{ };
-				int             frames{ };
-
-				for( int poll = 0; poll < 2000000 && now < 10.0; ++poll ) {
-					// polls 37 to 163 us apart, a fixed pseudo-random walk.
-					const double step = ( 37 + ( poll * 7919 ) % 127 ) * 0.000001;
-					now += step;
-					accumulated += static_cast< float >( step );
-
-					if( accumulated < target )
-						continue;
-
-					simulated += take_back ? host_frame_time( accumulated, carried ) : accumulated;
-					accumulated = carry_frame_overshoot( accumulated, target, limiter );
-					carried     = accumulated;
-					last_frame  = now;
-					++frames;
-				}
-
-				return result_t{ last_frame, simulated, frames };
-			};
-
-			const result_t stock     = run( false, true );
-			const result_t limited   = run( true, true );
-			const result_t untouched = run( true, false );
+			const limiter_run_t stock     = run_frame_limiter( false, true );
+			const limiter_run_t limited   = run_frame_limiter( true, true );
+			const limiter_run_t untouched = run_frame_limiter( true, false );
 
 			// stock and fixed: game time is real time (float rounding only);
 			// the carry without the take-back runs ahead by the overshoot.
@@ -164,60 +159,56 @@ namespace p2sr::tests {
 			       host_frame_time( 0.001f, 0.002f ) == 0.0f;
 		}
 
-		// the wait in the fps_max check: the engine as above, with the
-		// limiter's hook on its check. a poll that frame_due holds waits until
-		// then (woken 0 to 20 us late, as a timer and spin do) and returns "not
-		// yet"; the next poll adds the time waited and runs the frame. each
-		// frame does 0.5 ms of work in CEngine::Frame and 1 ms between its
-		// calls (single-threaded rendering presents there). with the limiter's
-		// interval the rate is fps_max; with a pacing interval longer than the
-		// cap it is that interval; either way the host simulates exactly the
-		// real time.
-		bool test_frame_wait_game_time( ) {
-			struct result_t {
-				double m_real;
-				double m_simulated;
-				int    m_frames;
-				int    m_polls;
-			};
+		// what ten seconds with the limiter's wait came to.
+		struct wait_run_t {
+			double m_real;
+			double m_simulated;
+			int    m_frames;
+			int    m_polls;
+		};
 
-			const auto run = []( bool precise, double pace ) {
-				constexpr float target = 1.0f / 300.0f;
-				float           accumulated{ }, carried{ };
-				double          now{ }, last_poll{ }, simulated{ }, last_start{ };
-				int             frames{ }, polls{ };
-				while( polls < 2000000 && now < 10.0 ) {
-					++polls;
-					accumulated += static_cast< float >( now - last_poll );
-					last_poll = now;
+		// the frame loop with the limiter waiting on the engine's fps_max check.
+		wait_run_t run_waiting_limiter( bool precise, double pace ) {
+			constexpr float target = 1.0f / 300.0f;
+			float           accumulated{ }, carried{ };
+			double          now{ }, last_poll{ }, simulated{ }, last_start{ };
+			int             frames{ }, polls{ };
+			while( polls < 2000000 && now < 10.0 ) {
+				++polls;
+				accumulated += static_cast< float >( now - last_poll );
+				last_poll = now;
 
-					const double due = frame_due( now, accumulated, target, precise, last_start, pace );
-					if( due > 0.0 ) {
-						now = due + ( polls % 21 ) * 0.000001;
-						continue;
-					}
-
-					if( accumulated < target ) {
-						// the engine's own spin.
-						now += ( 37 + ( polls * 7919 ) % 127 ) * 0.000001;
-						continue;
-					}
-
-					last_start = now;
-					simulated += host_frame_time( accumulated, carried );
-					accumulated = carry_frame_overshoot( accumulated, target, precise );
-					carried     = accumulated;
-					now += 0.0015;
-					++frames;
+				const double due = frame_due( now, accumulated, target, precise, last_start, pace );
+				if( due > 0.0 ) {
+					now = due + ( polls % 21 ) * 0.000001;
+					continue;
 				}
 
-				return result_t{ last_start, simulated, frames, polls };
-			};
+				if( accumulated < target ) {
+					// the engine's own spin.
+					now += ( 37 + ( polls * 7919 ) % 127 ) * 0.000001;
+					continue;
+				}
 
-			const result_t limited = run( true, 0.0 );
-			const result_t paced   = run( true, 0.005 );
-			const result_t alone   = run( false, 0.005 );
-			const result_t stock   = run( false, 0.0 );
+				last_start = now;
+				simulated += host_frame_time( accumulated, carried );
+				accumulated = carry_frame_overshoot( accumulated, target, precise );
+				carried     = accumulated;
+				now += 0.0015;
+				++frames;
+			}
+
+			return wait_run_t{ last_start, simulated, frames, polls };
+		}
+
+		// the engine above with the limiter's hook on its fps_max check, woken 0 to 20 us late, with work in and
+		// between frames. the rate is fps_max, or the pacing interval when that is longer than the cap; either way the
+		// host simulates exactly the real time.
+		bool test_frame_wait_game_time( ) {
+			const wait_run_t limited = run_waiting_limiter( true, 0.0 );
+			const wait_run_t paced   = run_waiting_limiter( true, 0.005 );
+			const wait_run_t alone   = run_waiting_limiter( false, 0.005 );
+			const wait_run_t stock   = run_waiting_limiter( false, 0.0 );
 
 			// the precise wait needs about two calls a frame, the engine's
 			// spin dozens.
@@ -228,14 +219,9 @@ namespace p2sr::tests {
 			       std::abs( stock.m_simulated - stock.m_real ) < 0.001 && stock.m_polls > stock.m_frames * 10;
 		}
 
-		// a carried frame waits for the engine's minimum of new time.
-		// the engine as above with frametime_uncap off: the host counts a frame
-		// time under 1 ms as 1 ms. a minute at each cap, woken 0 to late_us
-		// late, 0.3 ms of work a frame; fps_max switches to second after the
-		// first frame past 30 s, with that frame's carry pending.
-		// without the hold (the carry left out of frame_due, as before) a
-		// carry lets a frame start on less than 1 ms of new time, and game
-		// time runs ahead.
+		// a carried frame waits for the engine's minimum of new time: the host counts a frame under 1 ms as 1 ms
+		// (frametime_uncap off), and fps_max changes mid-run. without the hold, a carry starts a frame on less than 1
+		// ms of new time and game time runs ahead.
 		struct carry_run_t {
 			double m_drift;     // game time less real time, s
 			float  m_shortest;  // the shortest frame time a carried frame passed
@@ -314,8 +300,8 @@ namespace p2sr::tests {
 				}
 			}
 
-			// before #1377: at 999 fps a 20 us late wake leaves a carry that the
-			// next frame starts on: game time gains about 0.2 s a minute.
+			// without the hold: at 999 fps a 20 us late wake leaves a carry that the next frame starts on, and game
+			// time gains about 0.2 s a minute.
 			const carry_run_t before = run_carry( 1.0f / 999.0f, 1.0f / 999.0f, 20, false );
 
 			// 300 to 999 fps with a carry of up to 0.2 ms pending at the switch.
@@ -380,10 +366,9 @@ namespace p2sr::tests {
 			       std::abs( frame_due( 10.0, 0.0005f, 0.0005f, true, 0.0, 0.0, 0.0001f ) - 10.0001 ) < epsilon;
 		}
 
-		// Low latency's pacing: a game that isn't held back is never
-		// paced; held Presents pace frames at the rate the Presents leave plus
-		// a share of the backlog; a lone slow Present changes nothing; without
-		// holds the pacing gives way; a long gap starts over.
+		// Low latency's pacing: a game that isn't held back is never paced; held Presents pace frames at their rate
+		// plus a share of the backlog; a lone slow Present changes nothing; without holds the pacing gives way; a long
+		// gap starts over.
 		bool test_latency_pacer( ) {
 			LatencyPacer free;
 
@@ -431,37 +416,42 @@ namespace p2sr::tests {
 			       stale.present_interval( ) == 0.0;
 		}
 
-		// Low latency's path per GPU: Reflex where the NVIDIA driver
-		// has everything it needs, Anti-Lag 2 where the AMD driver has its
-		// extension, and the client's pacing, with the vendor's reason, for
-		// everything else and every Intel GPU.
-		bool test_latency_path_choice( ) {
-			const auto choose = []( std::uint32_t vendor, bool low_latency2, bool present_id, bool timeline,
-			                        bool anti_lag ) {
-				latency_device_t device{ };
-				device.m_vendor       = vendor;
-				device.m_low_latency2 = low_latency2;
-				device.m_present_id   = present_id;
-				device.m_timeline     = timeline;
-				device.m_anti_lag     = anti_lag;
+		// the path chosen for a device with these abilities.
+		latency_choice_t choose_path( std::uint32_t vendor, bool low_latency2, bool present_id, bool timeline,
+		                              bool anti_lag ) {
+			latency_device_t device{ };
+			device.m_vendor       = vendor;
+			device.m_low_latency2 = low_latency2;
+			device.m_present_id   = present_id;
+			device.m_timeline     = timeline;
+			device.m_anti_lag     = anti_lag;
 
-				return choose_latency_path( device );
-			};
+			return choose_latency_path( device );
+		}
+
+		// Low latency's path per GPU: Reflex or Anti-Lag 2 where the vendor's driver has what it needs, and the
+		// client's pacing, with the vendor's reason, for everything else and every Intel GPU.
+		bool test_latency_path_choice( ) {
 
 			const auto client_because = []( const latency_choice_t& choice, const char* word ) {
 				return choice.m_path == latency_path_t::client && std::strstr( choice.m_why, word ) != nullptr;
 			};
 
-			const bool reflex = choose( vendor_nvidia, true, true, true, false ).m_path == latency_path_t::reflex &&
-			                    choose( vendor_nvidia, true, true, true, false ).m_why[ 0 ] == '\0';
-			const bool old_nvidia  = client_because( choose( vendor_nvidia, false, true, true, false ),
-			                                         "VK_NV_low_latency2" );
-			const bool no_ids      = client_because( choose( vendor_nvidia, true, false, true, false ), "present_id" );
-			const bool no_timeline = client_because( choose( vendor_nvidia, true, true, false, false ), "timeline" );
-			const bool anti_lag    = choose( vendor_amd, false, false, true, true ).m_path == latency_path_t::anti_lag;
-			const bool old_amd = client_because( choose( vendor_amd, false, false, true, false ), "VK_AMD_anti_lag" );
-			const bool intel   = client_because( choose( vendor_intel, false, false, true, false ), "Intel" );
-			const bool other   = client_because( choose( 0x5143, false, false, true, false ), "no Vulkan low-latency" );
+			const bool reflex = choose_path( vendor_nvidia, true, true, true, false ).m_path ==
+			                        latency_path_t::reflex &&
+			                    choose_path( vendor_nvidia, true, true, true, false ).m_why[ 0 ] == '\0';
+			const bool old_nvidia = client_because( choose_path( vendor_nvidia, false, true, true, false ),
+			                                        "VK_NV_low_latency2" );
+			const bool no_ids = client_because( choose_path( vendor_nvidia, true, false, true, false ), "present_id" );
+			const bool no_timeline = client_because( choose_path( vendor_nvidia, true, true, false, false ),
+			                                         "timeline" );
+			const bool anti_lag    = choose_path( vendor_amd, false, false, true, true ).m_path ==
+			                      latency_path_t::anti_lag;
+			const bool old_amd = client_because( choose_path( vendor_amd, false, false, true, false ),
+			                                     "VK_AMD_anti_lag" );
+			const bool intel   = client_because( choose_path( vendor_intel, false, false, true, false ), "Intel" );
+			const bool other   = client_because( choose_path( 0x5143, false, false, true, false ),
+			                                     "no Vulkan low-latency" );
 			const bool names   = std::strcmp( latency_path_name( latency_path_t::reflex ), "Reflex" ) == 0 &&
 			                   std::strcmp( latency_path_name( latency_path_t::anti_lag ), "Anti-Lag 2" ) == 0 &&
 			                   std::strcmp( latency_path_name( latency_path_t::client ), "client pacing" ) == 0;
@@ -504,6 +494,12 @@ namespace p2sr::tests {
 			return queued && own && not_twice && healed;
 		}
 
+		// the next frames taken are `which` and its trace; 0 is none.
+		bool took( PresentHandoff& handoff, std::uint64_t which ) {
+			const handed_frames_t frames = handoff.take( );
+			return frames.m_frame == which && frames.m_traced == ( which ? which + 100 : 0 );
+		}
+
 		// DXVK shows the D3D9 Presents in order; a swapchain made inside one
 		// drops the older ones, which were shown or never will be.
 		bool test_present_handoff( ) {
@@ -512,21 +508,16 @@ namespace p2sr::tests {
                 return handoff.hand( { which, static_cast< std::uint32_t >( which + 100 ) } );
 			};
 
-			const auto taken = [ & ]( std::uint64_t which ) {
-				const handed_frames_t frames = handoff.take( );
-				return frames.m_frame == which && frames.m_traced == ( which ? which + 100 : 0 );
-			};
-
 			const bool sequences = handoff.next_sequence( ) == 1 && frame( 5 ) == 1 && frame( 6 ) == 2;
-			const bool in_order  = taken( 5 ) && taken( 6 ) && taken( 0 );
+			const bool in_order  = took( handoff, 5 ) && took( handoff, 6 ) && took( handoff, 0 );
 			frame( 7 );
 			const std::uint64_t remade = frame( 8 );
 			handoff.resync( remade );
-			const bool resynced = taken( 8 ) && taken( 0 );
+			const bool resynced = took( handoff, 8 ) && took( handoff, 0 );
 			frame( 9 );
 			handoff.resync( handoff.next_sequence( ) );
 
-			return sequences && in_order && resynced && taken( 0 );
+			return sequences && in_order && resynced && took( handoff, 0 );
 		}
 
 		// the layer's manifest names the layer and the core's own library,
@@ -1013,6 +1004,15 @@ namespace p2sr::tests {
 			return on_windows != on_linux;
 		}
 
+		// one step of a small xorshift generator, below range.
+		std::uint32_t next_random( std::uint32_t& seed, std::uint32_t range ) {
+			seed ^= seed << 13u;
+			seed ^= seed >> 17u;
+			seed ^= seed << 5u;
+
+			return seed % range;
+		}
+
 		bool test_flashlight_bucket_flush( ) {
 			if( !test_flashlight_bucket_signature( ) )
 				return false;
@@ -1020,21 +1020,14 @@ namespace p2sr::tests {
 			reference_buckets_t stock;
 			reference_buckets_t fast{ stock };
 			std::uint32_t       seed = 0x2545f491u;
-			auto                next = [ &seed ]( std::uint32_t range ) {
-                seed ^= seed << 13u;
-                seed ^= seed >> 17u;
-                seed ^= seed << 5u;
-
-                return seed % range;
-			};
 
 			// varying fill levels leave a high-water mark far above later frames.
 			for( int round = 0; round < 200; ++round ) {
-				const std::uint32_t count = round % 7 == 0 ? 400u : next( 40u );
+				const std::uint32_t count = round % 7 == 0 ? 400u : next_random( seed, 40u );
 				for( std::uint32_t index = 0; index < count; ++index ) {
-					const auto  sort_id = static_cast< std::uint16_t >( next( 16u ) );
+					const auto  sort_id = static_cast< std::uint16_t >( next_random( seed, 16u ) );
 					void* const surface =
-					    reinterpret_cast< void* >( static_cast< std::uintptr_t >( next( 100000u ) + 1u ) );
+					    reinterpret_cast< void* >( static_cast< std::uintptr_t >( next_random( seed, 100000u ) + 1u ) );
 					stock.add_element( sort_id, surface );
 					fast.add_element( sort_id, surface );
 				}
@@ -1042,7 +1035,7 @@ namespace p2sr::tests {
 				if( stock.draw_lists( ) != fast.draw_lists( ) )
 					return false;
 
-				const int flushes = 1 + static_cast< int >( next( 3u ) );
+				const int flushes = 1 + static_cast< int >( next_random( seed, 3u ) );
 				for( int flush = 0; flush < flushes; ++flush ) {
 					stock.flush( false );
 					fast.flush( true );
@@ -1175,11 +1168,9 @@ namespace p2sr::tests {
 			      !signature_holds( game.viewmodel_fov_write, game.xref_viewmodel_fov_write_ref ) ) )
 				return false;
 
-			// the queued frames come with a complete layout, the constructor
-			// signature where the build doesn't create its contexts through
-			// CreateRenderContext, and the OS functions as one set: kernel32's
-			// for MSVC's build, the ELF TLS address, tier0's event wait and
-			// allocator for GCC's.
+			// the queued frames need a complete layout, the constructor signature where the build doesn't create its
+			// contexts through CreateRenderContext, and the OS functions as one set (kernel32's for MSVC, TLS and
+			// tier0's for GCC).
 			if( game.materials_end_frame ) {
 				const material_system::layout_t* layout = game::portal2_engine_signatures( ).materials_layout;
 				if( !layout || !material_system::complete( *layout ) || !game.thread_module )
@@ -1255,10 +1246,8 @@ namespace p2sr::tests {
 			std::array< listener_t, 2 > m_listeners{ };
 		};
 
-		// the display adjustments reach the fixes whichever of the two comes
-		// second, once: usually the fixes install on the first frame
-		// and the hooks attach frames later, the hooks can come first, and
-		// they may never attach.
+		// the display adjustments reach the fixes once, whichever of the two comes second: the fixes usually install
+		// first and the hooks attach frames later, but the hooks can come first or never.
 		bool test_display_handover( ) {
 			test_display_t display;
 
@@ -1347,9 +1336,7 @@ namespace p2sr::tests {
 			return !fixes.installed( ) && fixes.problem_count( ) == 0 && detail[ 0 ] == '\0';
 		}
 
-		// the eleven of p2boost's thirteen performance rows the client keeps, in
-		// its order (shadow_cull and vgui_screen_fps were removed), then the
-		// load rows appended after them,
+		// the eleven p2boost performance rows the client keeps, in its order, then the load rows appended after them,
 		// all allowed in runs and in the performance group.
 		bool test_performance_rows( ) {
 			const feature_t rows[]{
@@ -1416,10 +1403,8 @@ namespace p2sr::tests {
 			}
 		};
 
-		// the same copy with the cl_viewmodelfov write after it, as build
-		// 23973718 has the second copy (docs/re/fov.md): three ConVarRefs
-		// built with the shared tail push name, mov ecx ref, call; the one
-		// named cl_viewmodelfov at 0x80 and its SetValue at 0x140.
+		// the same copy with the cl_viewmodelfov write after it, as the game's second copy is (docs/re/fov.md): three
+		// ConVarRefs built with the shared tail, the named one at 0x80 and its SetValue at 0x140.
 		struct viewmodel_image_t : fov_image_t {
 			static constexpr std::size_t viewmodel_construct{ 0x80 };
 			static constexpr std::size_t desired_construct{ 0xc0 };
@@ -1597,9 +1582,8 @@ namespace p2sr::tests {
 			       row.m_group == feature_group_t::client && fixes_row( index ) && !performance_row( index );
 		}
 
-		// #248: hold_viewmodel_fov finds the cl_viewmodelfov write the same
-		// way, beside the cl_fov one, through the construction carrying its
-		// name among several of the same shape.
+		// hold_viewmodel_fov finds the cl_viewmodelfov write beside the cl_fov one, through the construction carrying
+		// its name among several of the same shape.
 		bool test_hold_viewmodel_fov( ) {
 			game::fixes_signatures_t signatures{ };
 			signatures.fov_search_length  = 0x400;
@@ -1704,8 +1688,8 @@ namespace p2sr::tests {
 			       row.m_group == feature_group_t::client && fixes_row( index ) && !performance_row( index );
 		}
 
-		// #335: SAR's sync lines and its hello are hidden; every other chat
-		// line is kept, also one with SAR's bytes later in the text.
+		// SAR's sync lines and its hello are hidden; every other chat line is kept, also one with SAR's bytes later in
+		// the text.
 		bool test_sar_chat_filter( ) {
 			for( const char* hidden :
 			     { "&^!$", "&^!%abc", "&^?$\x01\x02", "&^?%0123",
@@ -1757,22 +1741,24 @@ namespace p2sr::tests {
 			return !sar_chat_line( nullptr );
 		}
 
+		// adds `length` bytes of a message being packed.
+		void append_bytes( std::uint8_t* bytes, std::size_t& size, const char* value, std::size_t length ) {
+			std::memcpy( bytes + size, value, length );
+			size += length;
+		}
+
 		// a SayText2 message as the game packs it: the bytes in little-endian
 		// words, read lowest bit first, from any bit of a word.
 		bool test_say_text2_text( ) {
 			const char   text[]{ "&^!$sync" };
 			std::uint8_t bytes[ 64 ]{ };
 			std::size_t  size{ };
-			const auto   put = [ & ]( const char* value, std::size_t length ) {
-                std::memcpy( bytes + size, value, length );
-                size += length;
-			};
 
-			put( "\x02\x01", 2 );                           // sender 2, a chat line
-			put( "\x01Portal2_Coloured_Chat_Format", 30 );  // the format, with its zero
-			put( "partner", 8 );                            // the name
-			put( text, sizeof( text ) );                    // the text
-			put( "\0\0", 2 );                               // two empty parameters
+			append_bytes( bytes, size, "\x02\x01", 2 );                           // sender 2, a chat line
+			append_bytes( bytes, size, "\x01Portal2_Coloured_Chat_Format", 30 );  // the format, with its zero
+			append_bytes( bytes, size, "partner", 8 );                            // the name
+			append_bytes( bytes, size, text, sizeof( text ) );                    // the text
+			append_bytes( bytes, size, "\0\0", 2 );                               // two empty parameters
 			std::uint32_t words[ sizeof( bytes ) / 4 ]{ };
 			std::memcpy( words, bytes, sizeof( bytes ) );
 			const std::size_t word_count = ( size + 3 ) / 4;
@@ -1807,10 +1793,8 @@ namespace p2sr::tests {
 			return !say_text2_text( ended, out, sizeof( out ) );
 		}
 
-		// #335, #347: the signatures against client.dll build 23973718 and
-		// the Linux client.so (docs/re/coop_hud.md), with the same bf_read
-		// fields. Both rows are on by default, allowed in runs and served by
-		// Fixes.
+		// the signatures against both clients (docs/re/coop_hud.md), with the same bf_read fields. both rows are on by
+		// default, allowed in runs and served by Fixes.
 		bool test_coop_hud( ) {
 			const game::fixes_signatures_t& game = game::portal2_fixes_signatures( );
 
@@ -1858,11 +1842,24 @@ namespace p2sr::tests {
 			return true;
 		}
 
-		// #492: the signature against client.dll build 23973718 and, #514,
-		// client.so (docs/re/cm_hud.md). The row is off by
-		// default, allowed in runs, served by Fixes and listed under Timer;
-		// switching it in the settings reaches the client, and the hooked
-		// test keeps the game's yes only while it is on.
+		// what the stock timer's row told the client.
+		struct timer_client_t {
+			int value{ -1 };
+			int applied{ };
+		};
+
+		// keeps the stock timer row's value and counts the switches.
+		void apply_stock_timer( void* context, feature_t which, int value, bool ) {
+			if( which != feature_t::stock_cm_timer )
+				return;
+
+			auto& self = *static_cast< timer_client_t* >( context );
+			self.value = value;
+			++self.applied;
+		}
+
+		// the signature against both clients (docs/re/cm_hud.md). the row is off by default, under Timer; switching it
+		// reaches the client, and the hooked test keeps the game's yes only while it is on.
 		bool test_stock_cm_timer( ) {
 			const game::fixes_signatures_t& game = game::portal2_fixes_signatures( );
 
@@ -1893,21 +1890,11 @@ namespace p2sr::tests {
 				return false;
 
 			// the settings row: off at first, and each switch goes to the client.
-			struct client_t {
-				int value{ -1 };
-				int applied{ };
-			} client;
+			timer_client_t client;
 
 			settings::FeatureSettings::sources_t sources{ };
 			sources.m_context = &client;
-			sources.m_apply   = []( void* context, feature_t which, int value, bool ) {
-                if( which != feature_t::stock_cm_timer )
-                    return;
-
-                auto& self = *static_cast< client_t* >( context );
-                self.value = value;
-                ++self.applied;
-			};
+			sources.m_apply   = &apply_stock_timer;
 
 			sources.m_available = []( void*, feature_t ) { return true; };
 
@@ -1931,9 +1918,8 @@ namespace p2sr::tests {
 			return ok;
 		}
 
-		// #193, #382, #364: the two signatures against client.dll build
-		// 23973718 and the Linux client.so (docs/re/steam_ugc.md); the row
-		// is on by default, allowed in runs and served by Fixes.
+		// the two signatures against both clients (docs/re/steam_ugc.md); the row is on by default, allowed in runs and
+		// served by Fixes.
 		bool test_ugc_download_signatures( ) {
 			const game::fixes_signatures_t& game = game::portal2_fixes_signatures( );
 
@@ -1984,9 +1970,8 @@ namespace p2sr::tests {
 			       fixes_row( static_cast< std::size_t >( feature_t::ugc_download_guard ) );
 		}
 
-		// #382: the paused update wins over the finished handler, which only
-		// drops downloads in the fallback, with the row on, and leaves one
-		// Steam already failed to the game; p2sr_status names the mode.
+		// the paused update wins over the finished handler, which only drops downloads in the fallback, with the row
+		// on, and leaves one Steam already failed to the game; p2sr_status names the mode.
 		bool test_ugc_download_guard( ) {
 			if( ugc_guard_mode( true, false ) != ugc_guard_mode_t::paused ||
 			    ugc_guard_mode( true, true ) != ugc_guard_mode_t::paused ||
@@ -2016,8 +2001,8 @@ namespace p2sr::tests {
 			return text[ 0 ] == '\0';
 		}
 
-		// #1630: the help format's patch, on a copy of the game's text: a long
-		// description prints whole, a short one as before, and the bytes come back.
+		// the help format's patch, on a copy of the game's text: a long description prints whole, a short one as
+		// before, and the bytes come back.
 		bool test_help_text( ) {
 			const game::fixes_signatures_t& game = game::portal2_fixes_signatures( );
 			static constexpr char           stock[]{ "%-80s - %.80s\n" };
@@ -2053,9 +2038,7 @@ namespace p2sr::tests {
 			       !fix.install( portal2_modules_t{ } );
 		}
 
-		// #546, #552: the three signatures against client.dll and server.dll
-		// build 23973718 and the Linux client.so and server.so
-		// (docs/re/viewmodel.md).
+		// the three signatures against the client and server modules of both builds (docs/re/viewmodel.md).
 		bool test_viewmodel_signatures( ) {
 			const game::fixes_signatures_t& game = game::portal2_fixes_signatures( );
 
@@ -2145,10 +2128,8 @@ namespace p2sr::tests {
 			       engine.weapon_set_view_model_slot == 256;
 		}
 
-		// #1060: the dialogue mute row: off by default, allowed in runs,
-		// served by Fixes and in the Audio page's Volume section; its groups
-		// are srconfigs' six.
-		// a small deterministic random source for the raw mouse model below.
+		// the dialogue mute row: off by default, allowed in runs, in the Audio page's Volume section; its groups are
+		// srconfigs' six. then a small deterministic random source for the raw mouse model below.
 		struct mouse_random_t {
 			std::uint32_t m_state;
 
@@ -2158,17 +2139,9 @@ namespace p2sr::tests {
 			}
 		};
 
-		// #1162's equality: the deltas the game reads with the thread are the
-		// ones it reads without it, read for read. the stock path adds each
-		// report to the input system's sums when PollInputState's pump
-		// handles its WM_INPUT, and the getter hands the sums out and zeroes
-		// them. with the thread, reports reach the shared sums in batches of
-		// any size, PollInputState latches them and the getter adds them to
-		// the input system's own sums (left over from before the thread). a
-		// random stream of reports, polls and reads, with wrapping deltas,
-		// must give the same value at every read. a batch the thread reads
-		// only after a poll moves to the next poll whole: nothing is lost or
-		// counted twice.
+		// the raw mouse thread gives the same deltas at every read as the game's own path without it, over a random
+		// stream of reports, polls and reads with wrapping deltas. a batch read only after a poll moves to the next one
+		// whole: nothing is lost or counted twice.
 		bool test_raw_mouse_equality( ) {
 			for( std::uint32_t seed = 1; seed <= 64; ++seed ) {
 				mouse_random_t random{ seed };
@@ -2296,11 +2269,84 @@ namespace p2sr::tests {
 			return true;
 		}
 
-		// the count divider (viewsnaps, #1283, #1296, #1396): at 1 1 the sums
-		// pass untouched; at n it is a coarser sensor: bins n raw counts wide
-		// with the hand in the middle of one at set( ), so the game counts
-		// since then are floor( ( total + n / 2 ) / n ) of the net raw
-		// counts, each axis with its own n, however the reads split them.
+		// the counts x, y come out of the divider as want_x, want_y.
+		bool reads_as( CountDivider& divider, int x, int y, int want_x, int want_y ) {
+			divider.apply( x, y );
+			return x == want_x && y == want_y;
+		}
+
+		// the bin of n raw counts a net total is in, the hand starting mid-bin.
+		std::int64_t bin_of( std::int64_t total, std::int64_t n ) {
+			const std::int64_t shifted = total + n / 2;
+			return shifted >= 0 ? shifted / n : -( ( -shifted + n - 1 ) / n );
+		}
+
+		// one read's sum: mostly small, now and then one that wraps.
+		int random_counts( mouse_random_t& random ) {
+			if( random.next( 16 ) == 0 )
+				return static_cast< int >( random.next( 0x7fffffff ) ) * ( random.next( 2 ) ? 1 : -1 );
+
+			return static_cast< int >( random.next( 2000 ) ) - 1000;
+		}
+
+		// a random stream: every raw count is handed out or carried on each axis, and the carry stays below n, across
+		// sums that wrap.
+		bool divider_keeps_every_count( std::uint32_t seed ) {
+			mouse_random_t random{ seed };
+			CountDivider   stream;
+			std::int64_t   left_x{ };  // raw counts not handed out as n each
+			std::int64_t   left_y{ };
+			std::int64_t   total_x{ };  // net raw counts since set( )
+			std::int64_t   total_y{ };
+			std::int64_t   given_x{ };  // net game counts since set( )
+			std::int64_t   given_y{ };
+
+			// reads of random sums, with the divider changed now and then.
+			for( int step = 0; step < 4000; ++step ) {
+				if( random.next( 20 ) == 0 ) {
+					left_x  = 0;
+					left_y  = 0;
+					total_x = 0;
+					total_y = 0;
+					given_x = 0;
+					given_y = 0;
+					stream.set( random.next( 3 ) == 0 ? 1 : random.next( 3000 ),
+					            random.next( 3 ) == 0 ? 1 : random.next( 3000 ) );
+				}
+				else {
+					const int x = random_counts( random );
+					const int y = random_counts( random );
+					int       read_x{ x };
+					int       read_y{ y };
+					stream.apply( read_x, read_y );
+					const std::int64_t nx = stream.divider_x( );
+					const std::int64_t ny = stream.divider_y( );
+					left_x += x - static_cast< std::int64_t >( read_x ) * nx;
+					left_y += y - static_cast< std::int64_t >( read_y ) * ny;
+					total_x += x;
+					total_y += y;
+					given_x += read_x;
+					given_y += read_y;
+
+					if( ( nx != 1 && given_x != bin_of( total_x, nx ) ) ||
+					    ( ny != 1 && given_y != bin_of( total_y, ny ) ) )
+						return false;
+
+					if( stream.carry_x( ) >= nx || stream.carry_x( ) <= -nx || stream.carry_y( ) >= ny ||
+					    stream.carry_y( ) <= -ny )
+						return false;
+				}
+
+				if( left_x != stream.carry_x( ) || left_y != stream.carry_y( ) )
+					return false;
+			}
+
+			return true;
+		}
+
+		// the count divider (viewsnaps): at 1 1 the sums pass untouched; at n it is a coarser sensor, with the hand in
+		// the middle of a bin at set( ): the game counts floor( ( total + n / 2 ) / n ) of the net raw counts, per
+		// axis.
 		bool test_count_divider( ) {
 			CountDivider divider;
 
@@ -2314,125 +2360,62 @@ namespace p2sr::tests {
 					return false;
 			}
 
-			const auto reads_as = [ &divider ]( int x, int y, int want_x, int want_y ) {
-				divider.apply( x, y );
-				return x == want_x && y == want_y;
-			};
-
 			// 500: half a bin, 250 raw counts, either way to the first count;
 			// each next one 500 further.
 			divider.set( 500, 500 );
 
-			if( !reads_as( 249, -250, 0, 0 ) || !reads_as( 1, -1, 1, -1 ) || divider.carry_x( ) != -250 ||
-			    divider.carry_y( ) != 249 || !reads_as( 499, 0, 0, 0 ) || !reads_as( 1, 0, 1, 0 ) )
+			if( !reads_as( divider, 249, -250, 0, 0 ) || !reads_as( divider, 1, -1, 1, -1 ) ||
+			    divider.carry_x( ) != -250 || divider.carry_y( ) != 249 || !reads_as( divider, 499, 0, 0, 0 ) ||
+			    !reads_as( divider, 1, 0, 1, 0 ) )
 				return false;
 
 			// a reversal inside one read counts as across two: 800 then -300 is 500.
 			divider.set( 500, 500 );
 
-			if( !reads_as( 800, 0, 2, 0 ) || !reads_as( -300, 0, -1, 0 ) )
+			if( !reads_as( divider, 800, 0, 2, 0 ) || !reads_as( divider, -300, 0, -1, 0 ) )
 				return false;
 
 			divider.set( 500, 500 );
 
-			if( !reads_as( 500, 0, 1, 0 ) )
+			if( !reads_as( divider, 500, 0, 1, 0 ) )
 				return false;
 
 			// back where it started: every count back.
 			divider.set( 500, 500 );
 
-			if( !reads_as( 1000, 7, 2, 0 ) || !reads_as( -1000, -7, -2, 0 ) || divider.carry_x( ) )
+			if( !reads_as( divider, 1000, 7, 2, 0 ) || !reads_as( divider, -1000, -7, -2, 0 ) || divider.carry_x( ) )
 				return false;
 
 			// per axis: 2045 on x, 1328 on y; an axis at 1 passes its counts
 			// (wrap and all) while the other divides.
 			divider.set( 2045, 1328 );
 
-			if( divider.divider_x( ) != 2045 || divider.divider_y( ) != 1328 || !reads_as( 1022, -664, 0, 0 ) ||
-			    !reads_as( 1, -1, 1, -1 ) )
+			if( divider.divider_x( ) != 2045 || divider.divider_y( ) != 1328 ||
+			    !reads_as( divider, 1022, -664, 0, 0 ) || !reads_as( divider, 1, -1, 1, -1 ) )
 				return false;
 
 			divider.set( 1, 7 );
 
-			if( !reads_as( INT32_MIN, 3, INT32_MIN, 0 ) || !reads_as( INT32_MAX, 1, INT32_MAX, 1 ) ||
+			if( !reads_as( divider, INT32_MIN, 3, INT32_MIN, 0 ) || !reads_as( divider, INT32_MAX, 1, INT32_MAX, 1 ) ||
 			    divider.carry_y( ) != -3 )
 				return false;
 
 			divider.set( 0, 0 );
 
-			if( divider.divider_x( ) != 1 || !reads_as( 5, -3, 5, -3 ) )
+			if( divider.divider_x( ) != 1 || !reads_as( divider, 5, -3, 5, -3 ) )
 				return false;
 
-			// a random stream: every raw count is handed out or carried on
-			// each axis, and the carry stays below n, across sums that wrap.
+			// a random stream of reads, over several seeds.
 			for( std::uint32_t seed = 1; seed <= 32; ++seed ) {
-				mouse_random_t random{ seed };
-				CountDivider   stream;
-				std::int64_t   left_x{ };  // raw counts not handed out as n each
-				std::int64_t   left_y{ };
-				std::int64_t   total_x{ };  // net raw counts since set( )
-				std::int64_t   total_y{ };
-				std::int64_t   given_x{ };  // net game counts since set( )
-				std::int64_t   given_y{ };
-				const auto     sum = [ &random ]( ) {
-                    return random.next( 16 ) == 0
-					               ? static_cast< int >( random.next( 0x7fffffff ) ) * ( random.next( 2 ) ? 1 : -1 )
-					               : static_cast< int >( random.next( 2000 ) ) - 1000;
-				};
-
-				for( int step = 0; step < 4000; ++step ) {
-					if( random.next( 20 ) == 0 ) {
-						left_x  = 0;
-						left_y  = 0;
-						total_x = 0;
-						total_y = 0;
-						given_x = 0;
-						given_y = 0;
-						stream.set( random.next( 3 ) == 0 ? 1 : random.next( 3000 ),
-						            random.next( 3 ) == 0 ? 1 : random.next( 3000 ) );
-					}
-					else {
-						const int x = sum( );
-						const int y = sum( );
-						int       read_x{ x };
-						int       read_y{ y };
-						stream.apply( read_x, read_y );
-						const std::int64_t nx = stream.divider_x( );
-						const std::int64_t ny = stream.divider_y( );
-						left_x += x - static_cast< std::int64_t >( read_x ) * nx;
-						left_y += y - static_cast< std::int64_t >( read_y ) * ny;
-						total_x += x;
-						total_y += y;
-						given_x += read_x;
-						given_y += read_y;
-
-						// the counts so far are the bin the net total is in, however it came.
-						const auto bin = []( std::int64_t total, std::int64_t n ) {
-							const std::int64_t shifted = total + n / 2;
-							return shifted >= 0 ? shifted / n : -( ( -shifted + n - 1 ) / n );
-						};
-
-						if( ( nx != 1 && given_x != bin( total_x, nx ) ) ||
-						    ( ny != 1 && given_y != bin( total_y, ny ) ) )
-							return false;
-
-						if( stream.carry_x( ) >= nx || stream.carry_x( ) <= -nx || stream.carry_y( ) >= ny ||
-						    stream.carry_y( ) <= -ny )
-							return false;
-					}
-
-					if( left_x != stream.carry_x( ) || left_y != stream.carry_y( ) )
-						return false;
-				}
+				if( !divider_keeps_every_count( seed ) )
+					return false;
 			}
 
 			return true;
 		}
 
-		// the thread takes Windows' legacy mouse messages away only while the
-		// game holds the mouse for mouse look: captured, no cursor, m_rawinput
-		// on. a menu (cursor shown), the console, focus loss (capture
-		// released) or m_rawinput 0 each bring them back.
+		// the thread takes Windows' legacy mouse messages only while the game holds the mouse for mouse look: captured,
+		// no cursor, m_rawinput on. a menu, the console, focus loss or m_rawinput 0 bring them back.
 		bool test_raw_mouse_capture( ) {
 			if( !raw_mouse_game_capture( true, true, 1 ) || raw_mouse_game_capture( false, true, 1 ) ||
 			    raw_mouse_game_capture( true, false, 1 ) || raw_mouse_game_capture( true, true, 0 ) ||
@@ -2450,10 +2433,8 @@ namespace p2sr::tests {
 
 			mouse.set_enabled( false );
 
-			// inputsystem.dll 1f7315aa…'s four virtuals at their starts
-			// (docs/re/raw_mouse.md): Windows has the checks, Linux none.
-			// Linux has engine.so 1825b391…'s GetMouseDelta, 0x38a240, whole,
-			// Windows none.
+			// the four virtuals at their starts (docs/re/raw_mouse.md): Windows has the checks, Linux none. Linux has
+			// GetMouseDelta whole, Windows none.
 			static constexpr std::uint8_t attached_window[]{ 0x8b, 0x81, 0x90, 0x09, 0x00, 0x00, 0xc3 };
 			static constexpr std::uint8_t set_cursor_icon[]{ 0x55, 0x8b, 0xec, 0x8b, 0x45, 0x08, 0x50, 0x89,
 			                                                 0x81, 0x60, 0x3e, 0x00, 0x00, 0xff, 0x15 };
@@ -2478,6 +2459,17 @@ namespace p2sr::tests {
 			return on_windows != on_linux;
 		}
 
+		// what the raw mouse row told the client.
+		struct raw_mouse_client_t {
+			int value{ -1 };
+		};
+
+		// keeps the raw mouse thread row's value.
+		void apply_raw_mouse( void* context, feature_t which, int value, bool ) {
+			if( which == feature_t::raw_mouse_thread )
+				static_cast< raw_mouse_client_t* >( context )->value = value;
+		}
+
 		// the row: off by default until a gain is measured, allowed
 		// with the client's proof, served by Fixes as a performance
 		// row and listed under Input.
@@ -2490,16 +2482,11 @@ namespace p2sr::tests {
 			    !settings::FeatureSettings::listed( feature_t::raw_mouse_thread ) )
 				return false;
 
-			struct client_t {
-				int value{ -1 };
-			} client;
+			raw_mouse_client_t client;
 
 			settings::FeatureSettings::sources_t sources{ };
 			sources.m_context = &client;
-			sources.m_apply   = []( void* context, feature_t which, int value, bool ) {
-                if( which == feature_t::raw_mouse_thread )
-                    static_cast< client_t* >( context )->value = value;
-			};
+			sources.m_apply   = &apply_raw_mouse;
 
 			sources.m_available = []( void*, feature_t ) { return true; };
 
@@ -2522,8 +2509,7 @@ namespace p2sr::tests {
 			return ok;
 		}
 
-		// #1285, Linux #1289: the small fix's rule, the rows, and each OS's
-		// signatures against its client's bytes (docs/re/angle_decay.md).
+		// the small fix's rule, the rows, and each OS's signatures against its client's bytes (docs/re/angle_decay.md).
 		bool test_angle_decay( ) {
 			// the mouse still: yaw kept; pitch kept upright past 15, or tilted
 			// under 45; a moved axis or the minimum keeps the game's angle.
@@ -2622,10 +2608,24 @@ namespace p2sr::tests {
 			       dialogue_mute::mixgroup_count == 6 && std::strcmp( dialogue_mute::mixgroups[ 1 ], "gladosVO" ) == 0;
 		}
 
-		// #546: the entry patch's edges, the shadow and restore decisions, and
-		// the rows: the two options off by default, allowed and in
-		// the Portal gun section of the settings; the fix on, allowed and not
-		// listed. All three are served by Fixes.
+		// what the two viewmodel rows told the client.
+		struct viewmodel_client_t {
+			int sway{ -1 };
+			int shadow{ -1 };
+		};
+
+		// keeps the viewmodel rows' values.
+		void apply_viewmodel( void* context, feature_t which, int value, bool ) {
+			auto& self = *static_cast< viewmodel_client_t* >( context );
+
+			if( which == feature_t::no_weapon_sway )
+				self.sway = value;
+			else if( which == feature_t::no_viewmodel_shadow )
+				self.shadow = value;
+		}
+
+		// the entry patch's edges, the shadow and restore decisions, and the rows: the two options off by default in
+		// the Portal gun section; the fix on and not listed. all allowed and served by Fixes.
 		bool test_viewmodel_options( ) {
 			std::vector< std::uint8_t > original, patched;
 
@@ -2668,21 +2668,11 @@ namespace p2sr::tests {
 
 			// the settings rows: off at first, each switch goes to the client,
 			// and neither says it isn't approved for runs.
-			struct client_t {
-				int sway{ -1 };
-				int shadow{ -1 };
-			} client;
+			viewmodel_client_t client;
 
 			settings::FeatureSettings::sources_t sources{ };
 			sources.m_context = &client;
-			sources.m_apply   = []( void* context, feature_t which, int value, bool ) {
-                auto& self = *static_cast< client_t* >( context );
-
-                if( which == feature_t::no_weapon_sway )
-                    self.sway = value;
-                else if( which == feature_t::no_viewmodel_shadow )
-                    self.shadow = value;
-			};
+			sources.m_apply   = &apply_viewmodel;
 
 			sources.m_available = []( void*, feature_t ) { return true; };
 
@@ -2718,10 +2708,8 @@ namespace p2sr::tests {
 			return ok;
 		}
 
-		// #772: the controlled robot's slot gets the whole screen and the
-		// other a 1 by 1 viewport past its corner; the signatures are set on
-		// both OSes with a prologue the detour can move; the row is on by
-		// default, allowed in runs, a fix, and listed in the settings.
+		// the controlled robot's slot gets the whole screen and the other a 1 by 1 viewport past its corner; signatures
+		// on both OSes with a movable prologue; the row is on, allowed, a fix, and listed.
 		bool test_splitscreen_fullscreen( ) {
 			splitscreen_rect_t rects[ 2 ]{ };
 			fullscreen_rects( 0, 0, 0, 2560, 1440, rects );
@@ -2749,9 +2737,8 @@ namespace p2sr::tests {
 			       settings::FeatureSettings::listed( feature_t::ss_fullscreen_active );
 		}
 
-		// #772: ss_pipsplit is held at 2 while wanted and the player's own
-		// value comes back afterwards; a player already on 2 isn't held, and
-		// a change while held is set back.
+		// ss_pipsplit is held at 2 while wanted and the player's own value comes back afterwards; a player already on 2
+		// isn't held, and a change while held is set back.
 		bool test_pipsplit_hold( ) {
 			pipsplit_hold_t hold{ };
 			bool            ok = pipsplit_step( false, 1, hold ) == -1 && !hold.m_holding;
@@ -2765,13 +2752,17 @@ namespace p2sr::tests {
 			return ok && pipsplit_step( false, 2, hold ) == -1;
 		}
 
-		// #773: the size math (a 1440p window drawn as at 1080p is 4/3 as
-		// big; 0 is stock), the signatures against client.dll build 23973718
-		// and the Linux client.so with their size fields' offsets
-		// (docs/re/crosshair.md), and the row: the stock 21 pixels
-		// across by default, up to 256, allowed in runs, a fix, and listed in
-		// the settings. Its pixels are screen pixels, or with Scale with
-		// resolution 1080p pixels times the window's height over 1080.
+		// the field at an xref offset of the recorded bytes.
+		std::int32_t field_at( const std::uint8_t* bytes, std::ptrdiff_t offset ) {
+			std::int32_t value{ };
+			std::memcpy( &value, bytes + offset, sizeof( value ) );
+
+			return value;
+		}
+
+		// the crosshair's size math, both clients' signatures with their size fields' offsets (docs/re/crosshair.md),
+		// and the row: the stock 21 pixels across by default, up to 256, optionally scaled by the window's height over
+		// 1080.
 		bool test_crosshair_scale( ) {
 			// 0 and the stock size: the stock scale; screen pixels as they are.
 			bool ok = crosshair_scale_for( 0, 21, 0, 1440 ) == 1.0f &&
@@ -2797,14 +2788,6 @@ namespace p2sr::tests {
 
 			const game::fixes_signatures_t& game = game::portal2_fixes_signatures( );
 
-			// the field at an xref offset of the recorded bytes.
-			const auto field = []( const std::uint8_t* bytes, std::ptrdiff_t offset ) {
-				std::int32_t value{ };
-				std::memcpy( &value, bytes + offset, sizeof( value ) );
-
-				return value;
-			};
-
 			// CHUDQuickInfo::ApplySchemeSettings at 0x1028bca0, through the
 			// store of the brackets' scale.
 			static constexpr std::uint8_t windows[]{
@@ -2814,10 +2797,10 @@ namespace p2sr::tests {
 			    0x8b, 0x82, 0xac, 0x00, 0x00, 0x00, 0x6a, 0x00, 0x8b, 0xce, 0xc7, 0x86, 0x84, 0x01,
 			    0x00, 0x00, 0x06, 0x00, 0x00, 0x00, 0xf3, 0x0f, 0x11, 0x86, 0x8c, 0x01, 0x00, 0x00 };
 			const bool on_windows = matches_recorded( game.crosshair_apply_scheme, windows, sizeof( windows ) ) &&
-			                        field( windows, game.xref_crosshair_dot_gap ) == 0x180 &&
-			                        field( windows, game.xref_crosshair_bracket_x ) == 0x184 &&
-			                        field( windows, game.xref_crosshair_bracket_y ) == 0x188 &&
-			                        field( windows, game.xref_crosshair_bracket_scale ) == 0x18c;
+			                        field_at( windows, game.xref_crosshair_dot_gap ) == 0x180 &&
+			                        field_at( windows, game.xref_crosshair_bracket_x ) == 0x184 &&
+			                        field_at( windows, game.xref_crosshair_bracket_y ) == 0x188 &&
+			                        field_at( windows, game.xref_crosshair_bracket_scale ) == 0x18c;
 
 			// client.so: the same at 0xbc5060.
 			static constexpr std::uint8_t linux_bytes[]{
@@ -2827,10 +2810,10 @@ namespace p2sr::tests {
 			    0x00, 0x0a, 0x00, 0x00, 0x00, 0xc7, 0x83, 0x88, 0x01, 0x00, 0x00, 0x00, 0x00, 0x80, 0x3f };
 
 			const bool on_linux = matches_recorded( game.crosshair_apply_scheme, linux_bytes, sizeof( linux_bytes ) ) &&
-			                      field( linux_bytes, game.xref_crosshair_dot_gap ) == 0x17c &&
-			                      field( linux_bytes, game.xref_crosshair_bracket_x ) == 0x180 &&
-			                      field( linux_bytes, game.xref_crosshair_bracket_y ) == 0x184 &&
-			                      field( linux_bytes, game.xref_crosshair_bracket_scale ) == 0x188;
+			                      field_at( linux_bytes, game.xref_crosshair_dot_gap ) == 0x17c &&
+			                      field_at( linux_bytes, game.xref_crosshair_bracket_x ) == 0x180 &&
+			                      field_at( linux_bytes, game.xref_crosshair_bracket_y ) == 0x184 &&
+			                      field_at( linux_bytes, game.xref_crosshair_bracket_scale ) == 0x188;
 			if( on_windows == on_linux )
 				return false;
 
@@ -2841,10 +2824,8 @@ namespace p2sr::tests {
 			       settings::FeatureSettings::listed( feature_t::crosshair_pixels );
 		}
 
-		// #774: the stock crosshair's dots helper (CHUDQuickInfo, Windows
-		// 0x1028bdb0, Linux 0xbc5d00) against the shipped bytes, with a
-		// prologue the detour can move; the rows are off by default, allowed
-		// in runs, client rows and listed in the settings.
+		// the stock crosshair's dots helper (CHUDQuickInfo) against the shipped bytes, with a movable prologue; the
+		// rows are off by default, allowed in runs, client rows and listed in the settings.
 		bool test_stock_crosshair_dots( ) {
 			const game::fixes_signatures_t& game = game::portal2_fixes_signatures( );
 			static constexpr std::uint8_t   windows[]{ 0x55, 0x8b, 0xec, 0x83, 0xec, 0x08, 0x53, 0x56, 0x57, 0x8b,
@@ -2873,11 +2854,19 @@ namespace p2sr::tests {
 			return true;
 		}
 
-		// #563: InputSystemVersion001's slot 33 is CInputSystem::SleepUntilInput
-		// in inputsystem.dll and inputsystem.so (docs/re/fixes.md); the
-		// wait it passes on; and the row: off by default, allowed in runs, a fix
-		// outside the performance group, and the Fixes section's "Don't sleep
-		// when unfocused" in the settings.
+		// what the focus sleep row told the client.
+		struct focus_client_t {
+			int value{ -1 };
+		};
+
+		// keeps the focus sleep row's value.
+		void apply_focus_sleep( void* context, feature_t which, int value, bool ) {
+			if( which == feature_t::no_focus_sleep )
+				static_cast< focus_client_t* >( context )->value = value;
+		}
+
+		// CInputSystem::SleepUntilInput (docs/re/fixes.md), the wait it passes on, and the row "Don't sleep when
+		// unfocused": off by default, allowed in runs, a fix outside the performance group.
 		bool test_no_focus_sleep( ) {
 			const game::fixes_signatures_t& game = game::portal2_fixes_signatures( );
 			if( !game.input_system_interface ||
@@ -2904,16 +2893,11 @@ namespace p2sr::tests {
 			    !settings::FeatureSettings::listed( feature_t::no_focus_sleep ) )
 				return false;
 
-			struct client_t {
-				int value{ -1 };
-			} client;
+			focus_client_t client;
 
 			settings::FeatureSettings::sources_t sources{ };
 			sources.m_context = &client;
-			sources.m_apply   = []( void* context, feature_t which, int value, bool ) {
-                if( which == feature_t::no_focus_sleep )
-                    static_cast< client_t* >( context )->value = value;
-			};
+			sources.m_apply   = &apply_focus_sleep;
 
 			sources.m_available = []( void*, feature_t ) { return true; };
 
@@ -2939,9 +2923,8 @@ namespace p2sr::tests {
 			return ok;
 		}
 
-		// #579, #581: Host_AccumulateTime's clamp in build 23973718's
-		// engine.dll (0x10195ad1) and the Linux engine.so, the skip over its floor, when the floor is skipped,
-		// and the row: on, allowed, with no Settings row.
+		// Host_AccumulateTime's clamp in both engines, the skip over its floor, when the floor is skipped, and the row:
+		// on, allowed, with no Settings row.
 		bool test_frametime_uncap( ) {
 			const game::fixes_signatures_t& game = game::portal2_fixes_signatures( );
 
@@ -2953,9 +2936,8 @@ namespace p2sr::tests {
 			                                       0x02, 0xdd, 0xd8, 0xd9, 0x15, 0x98, 0xb5, 0x68, 0x10, 0xd9, 0x1d,
 			                                       0xa4, 0xb5, 0x68, 0x10, 0xe8, 0xea, 0x8f, 0xf0, 0xff };
 
-			// #581, engine.so's 0x47f0f1: movss the 2.0 ceiling; movss
-			// host_frametime_unbounded; the ceiling; comisd 0.001 and ja; movss
-			// the float 0.001 (the floor); movss host_frametime; jmp.
+			// the Linux clamp: movss the 2.0 ceiling; movss host_frametime_unbounded; the ceiling; comisd 0.001 and ja;
+			// movss the float 0.001 (the floor); movss host_frametime; jmp.
 			static constexpr std::uint8_t linux_clamp[]{
 			    0xf3, 0x0f, 0x10, 0x0d, 0x48, 0xff, 0x73, 0x00, 0xf3, 0x0f, 0x11, 0x05, 0x10, 0x3c, 0xbb, 0x00,
 			    0x0f, 0x2f, 0xc8, 0x0f, 0x86, 0x66, 0x03, 0x00, 0x00, 0x66, 0x0f, 0xef, 0xc9, 0xf3, 0x0f, 0x5a,
@@ -2997,9 +2979,8 @@ namespace p2sr::tests {
 			const std::size_t load = game.frametime_floor_load;
 
 			if( matches_recorded( game.frametime_floor, linux_clamp, sizeof( linux_clamp ) ) ) {
-				// #581: the skip replaces movss's first two bytes with jmp short;
-				// it lands on movss host_frametime, past the floor. the checked
-				// operand is the comparison's double 0.001 (at 0x733e80).
+				// the skip replaces movss's first two bytes with jmp short; it lands on movss host_frametime, past the
+				// floor. the checked operand is the comparison's double 0.001 (at 0x733e80).
 				if( !signature_patch( game.frametime_floor, load, game.frametime_floor_skip, original, patched ) ||
 				    original != std::vector< std::uint8_t >{ 0xf3, 0x0f } || patched.size( ) != 2 ||
 				    patched[ 0 ] != 0xeb )
@@ -3164,9 +3145,7 @@ namespace p2sr::tests {
 			return !value.lift( "this text is far too long to be an fps_max value", 1.0f ) && !value.lifted( );
 		}
 
-		// #547, #556: the four signatures against server.dll and engine.dll
-		// build 23973718 and the Linux server.so and engine.so
-		// (docs/re/server_fixes.md).
+		// the four signatures against the server and engine modules of both builds (docs/re/server_fixes.md).
 		bool test_server_fix_signatures( ) {
 			const game::fixes_signatures_t& game = game::portal2_fixes_signatures( );
 
@@ -3232,9 +3211,8 @@ namespace p2sr::tests {
 			       game.xref_steam_client_deny_vtable == 2 && game.steam_callback_run_slot == 1;
 		}
 
-		// #547: only a fully networked prop_dynamic, bone follower or portal
-		// bumper skips the PVS test, and only while this game hosts coop
-		// (blue): never in single player or as orange, the guest.
+		// only a fully networked prop_dynamic, bone follower or portal bumper skips the PVS test, and only while this
+		// game hosts coop (blue): never in single player or as orange.
 		bool test_heavy_entities( ) {
 			if( !heavy_entities_active( true, coop_role_t::host ) || heavy_entities_active( true, coop_role_t::none ) ||
 			    heavy_entities_active( true, coop_role_t::guest ) || heavy_entities_active( false, coop_role_t::host ) )
@@ -3269,9 +3247,8 @@ namespace p2sr::tests {
 			       !heavy_entity( sdk::edict_full_flag, nullptr );
 		}
 
-		// #547: the serial a slot keeps before the game's removal adds one.
-		// prevent skips 16384, a custom serial is what the slot ends with,
-		// and every other serial stays.
+		// the serial a slot keeps before the game's removal adds one: prevent skips 16384, a custom serial is what the
+		// slot ends with, and every other serial stays.
 		bool test_entity_serials( ) {
 			if( serial_before_removal( 0x3fff, true, false, 0 ) != 0x4000 ||
 			    serial_before_removal( 0x3fff, false, false, 0 ) != 0x3fff ||
@@ -3330,8 +3307,7 @@ namespace p2sr::tests {
 			       serials.prevented_count( ) == 0;
 		}
 
-		// #547: only Steam failing to confirm a logon keeps the player:
-		// connection lost or failed, or the answer timing out. a player
+		// only Steam failing to confirm a logon keeps the player: connection lost or failed, or a timeout. a player
 		// Steam reports as not logged on (3) drops, as in the game.
 		bool test_steam_logon_kept( ) {
 			for( const std::int32_t reason : { 11, 12, 13 } ) {
@@ -3347,13 +3323,8 @@ namespace p2sr::tests {
 			return true;
 		}
 
-		// #547: the four rows. prevent EHM waits for the verifiers and is
-		// off; heavy entities and the Steam logon fix are allowed and on by
-		// default. heavy entities has no Settings row, as it only corrects the
-		// game; the Steam logon fix has one under Fixes, as the
-		// speedrun moderators asked. custom EHM is a practice tool, used by
-		// its key, so it has no row.
-		// Fixes serves them all.
+		// the four rows: prevent EHM waits for the verifiers (off); heavy entities (no Settings row) and the Steam
+		// logon fix (under Fixes) are on; custom EHM is a practice tool with a key and no row.
 		bool test_server_fix_rows( ) {
 			struct row_t {
 				feature_t       which;
@@ -3410,10 +3381,8 @@ namespace p2sr::tests {
 
 		// ---- coop_spawn_fix ---------------------------------------------------
 
-		// orange's respawn think runs on the server's tick plus the lead,
-		// however far ahead orange's own clock is: it would set the think
-		// for its own tick, 0 to 8 ticks ahead of the server, and run it
-		// when its clock got there.
+		// orange's respawn think runs on the server's tick plus the lead, however far ahead orange's own clock is: on
+		// its own tick it would run 0 to 8 ticks off.
 		bool test_coop_spawn_respawn( ) {
 			for( std::int32_t ahead = 0; ahead <= 8; ++ahead ) {
 				SpawnPacer   pacer;
@@ -3478,10 +3447,8 @@ namespace p2sr::tests {
 			       !none.m_hold && none.m_sim_ticks == 0;
 		}
 
-		// one host drop: orange dies, the schedule goes out, its commands
-		// come in bursts and the server runs one per tick, earliest first,
-		// so the drop (the respawn tick's command and 71 more, the last one
-		// landing, as the game test measured) takes 71 server ticks.
+		// one host drop: orange dies, the schedule goes out, its commands come in bursts and the server runs one per
+		// tick, earliest first, so the 72 command drop takes 71 server ticks, as measured in game.
 		struct spawn_drop_t {
 			bool         m_ok{ true };
 			std::int32_t m_announced{ };  // the tick the schedule went out
@@ -3765,11 +3732,30 @@ namespace p2sr::tests {
 			return on_windows || on_linux;
 		}
 
-		// #933, #942: the server plugin block's signatures against their
-		// recorded bytes (docs/re/server_plugins.md), Portal 2 build
-		// 27196539: in engine.dll a9c3aa41, LoadPlugins' call at 0x1013828f
-		// into LoadPlugin at 0x10138110; in engine.so 1825b391, the call at
-		// 0x568c54 into LoadPlugin at 0x568a70.
+		struct load_call_t {
+			const std::uint8_t* m_call;
+			std::size_t         m_call_size;
+			const std::uint8_t* m_load;
+			std::size_t         m_load_size;
+			std::uintptr_t      m_site_at;
+			std::uintptr_t      m_load_at;
+		};
+
+		// the signatures match one OS's bytes, and the call there, placed at site_at, goes to LoadPlugin at load_at.
+		bool load_call_holds( const game::fixes_signatures_t& game, const load_call_t& bytes ) {
+			if( !matches_recorded( game.server_plugin_load_call, bytes.m_call, bytes.m_call_size ) ||
+			    !matches_recorded( game.server_plugin_load, bytes.m_load, bytes.m_load_size ) )
+				return false;
+
+			const Address        site   = Address( bytes.m_call ).add( game.xref_server_plugin_load_call );
+			const std::uintptr_t target = site.rel32( 1 ).as< std::uintptr_t >( ) -
+			                              reinterpret_cast< std::uintptr_t >( bytes.m_call ) + bytes.m_site_at;
+
+			return site.at< std::uint8_t >( 0 ) == 0xe8 && target == bytes.m_load_at;
+		}
+
+		// the server plugin block's signatures against their recorded bytes (docs/re/server_plugins.md): LoadPlugins'
+		// call into LoadPlugin in both engines.
 		bool test_server_plugin_signatures( ) {
 			const game::fixes_signatures_t& game = game::portal2_fixes_signatures( );
 			if( !game.server_plugin_load_call || !game.server_plugin_load )
@@ -3793,27 +3779,13 @@ namespace p2sr::tests {
 			    0x00, 0x00, 0x00, 0x00, 0x89, 0xc3, 0xc7, 0x80, 0x8c, 0x00, 0x00, 0x00, 0x00,
 			    0x00, 0x00, 0x00, 0xc6, 0x80, 0x80, 0x00, 0x00, 0x00, 0x00, 0xc6, 0x00, 0x00 };
 
-			// the signatures match one OS's bytes, and the call there, placed
-			// at site_at, goes to LoadPlugin at load_at.
-			const auto holds = [ & ]( const std::uint8_t* call, std::size_t call_size, const std::uint8_t* load,
-			                          std::size_t load_size, std::uintptr_t site_at, std::uintptr_t load_at ) {
-				if( !matches_recorded( game.server_plugin_load_call, call, call_size ) ||
-				    !matches_recorded( game.server_plugin_load, load, load_size ) )
-					return false;
-
-				const Address        site   = Address( call ).add( game.xref_server_plugin_load_call );
-				const std::uintptr_t target = site.rel32( 1 ).as< std::uintptr_t >( ) -
-				                              reinterpret_cast< std::uintptr_t >( call ) + site_at;
-
-				return site.at< std::uint8_t >( 0 ) == 0xe8 && target == load_at;
-			};
-
-			return holds( windows_call, sizeof( windows_call ), windows_load, sizeof( windows_load ), 0x1013828fu,
-			              0x10138110u ) ||
-			       holds( linux_call, sizeof( linux_call ), linux_load, sizeof( linux_load ), 0x568c54u, 0x568a70u );
+			return load_call_holds( game, { windows_call, sizeof( windows_call ), windows_load, sizeof( windows_load ),
+			                                0x1013828fu, 0x10138110u } ) ||
+			       load_call_holds( game, { linux_call, sizeof( linux_call ), linux_load, sizeof( linux_load ),
+			                                0x568c54u, 0x568a70u } );
 		}
 
-		// #933: what the block lists, how it names a plugin, and its p2sr_status text.
+		// what the block lists, how it names a plugin, and its p2sr_status text.
 		bool test_plugin_block( ) {
 			char name[ 32 ];
 			plugin_name( "addons/sar", name, sizeof( name ) );

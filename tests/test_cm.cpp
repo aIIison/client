@@ -79,7 +79,7 @@ namespace p2sr::tests {
 			return true;
 		}
 
-		// the player's own board times (#166, in the store since #182):
+		// the player's own board times, as the store keeps them:
 		// Container Ride better than the local 835, Portal Carousel the same
 		// 565 as the local PB, Portal Gun on the board only.
 		void set_board_pbs( Store& store ) {
@@ -283,7 +283,7 @@ namespace p2sr::tests {
 			const bool nothing = cm::merge_history( nullptr, 0, nullptr, 0, merged, 8 ) == 0 &&
 			                     cm::merge_history( local, 2, nullptr, 0, merged, 8 ) == 2 && !merged[ 0 ].m_board;
 
-			// #360: a local PB slower than a board time set before it never
+			// a local PB slower than a board time set before it never
 			// was the PB; one set before that board time still was.
 			const cm::pb_record_t faster[]{ { 550, 900, true, false } };
 			const bool            beaten = cm::merge_history( local, 2, faster, 1, merged, 8 ) == 2 &&
@@ -352,39 +352,54 @@ namespace p2sr::tests {
 			bool             m_partner{ };
 			std::size_t      m_run_modes{ };  // Play's switches to Run mode
 
+			static cm_actions_log_t& of( void* context ) {
+				return *static_cast< cm_actions_log_t* >( context );
+			}
+
+			static bool play( void* context, const char* map ) {
+				of( context ).m_log += std::string( "play:" ) + map + " ";
+				return true;
+			}
+
+			static bool practice( void* context, const char* map ) {
+				of( context ).m_log += std::string( "practice:" ) + map + " ";
+				return true;
+			}
+
+			static bool partner( void* context ) {
+				return of( context ).m_partner;
+			}
+
+			static void run_mode( void* context ) {
+				++of( context ).m_run_modes;
+			}
+
+			// auto_restart isn't installed: it can't be switched on.
+			static int feature( void* context, feature_t which, bool& available ) {
+				available = which != feature_t::auto_restart;
+				return of( context ).m_values[ static_cast< std::size_t >( which ) ];
+			}
+
+			static bool set_feature( void* context, feature_t which, int value ) {
+				cm_actions_log_t& log = of( context );
+				log.m_log += std::string( "set:" ) + feature_info( which ).m_name + "=" + std::to_string( value ) + " ";
+
+				if( which == feature_t::auto_restart && value )
+					return false;
+
+				log.m_values[ static_cast< std::size_t >( which ) ] = value;
+				return true;
+			}
+
 			cm::cm_actions_t actions( ) {
 				cm::cm_actions_t out{ };
-				out.m_context = this;
-				out.m_play    = []( void* context, const char* map ) {
-                    static_cast< cm_actions_log_t* >( context )->m_log += std::string( "play:" ) + map + " ";
-                    return true;
-				};
-
-				out.m_practice = []( void* context, const char* map ) {
-					static_cast< cm_actions_log_t* >( context )->m_log += std::string( "practice:" ) + map + " ";
-					return true;
-				};
-
-				out.m_partner  = []( void* context ) { return static_cast< cm_actions_log_t* >( context )->m_partner; };
-				out.m_run_mode = []( void* context ) { ++static_cast< cm_actions_log_t* >( context )->m_run_modes; };
-
-				// auto_restart isn't installed: it can't be switched on.
-				out.m_feature = []( void* context, feature_t which, bool& available ) {
-					available = which != feature_t::auto_restart;
-					return static_cast< cm_actions_log_t* >( context )->m_values[ static_cast< std::size_t >( which ) ];
-				};
-
-				out.m_set_feature = []( void* context, feature_t which, int value ) {
-					auto* log = static_cast< cm_actions_log_t* >( context );
-					log->m_log += std::string( "set:" ) + feature_info( which ).m_name + "=" + std::to_string( value ) +
-					              " ";
-
-					if( which == feature_t::auto_restart && value )
-						return false;
-
-					log->m_values[ static_cast< std::size_t >( which ) ] = value;
-					return true;
-				};
+				out.m_context     = this;
+				out.m_play        = play;
+				out.m_practice    = practice;
+				out.m_partner     = partner;
+				out.m_run_mode    = run_mode;
+				out.m_feature     = feature;
+				out.m_set_feature = set_feature;
 
 				return out;
 			}
@@ -452,7 +467,7 @@ namespace p2sr::tests {
 			screen.select_chamber( 1 );
 
 			// Enter plays in Run mode and Continue remembers; G toggles the ghost; a row
-			// that can't switch stays off; Practice; no Watch without #102.
+			// that can't switch stays off; Practice; no Watch until it can be.
 			screen.key( 72 );
 			const bool remembered = std::strcmp( config.text( last ), "sp_a1_intro2" ) == 0 && log.m_run_modes == 1;
 			screen.key( 18 );
@@ -491,10 +506,8 @@ namespace p2sr::tests {
 			screen.key( 81 );
 			const bool escaped = !screen.showing( ) && !ui.showing( cm::CmScreen::screen_id );
 
-			// the console's play (and a session's next chamber) selects the
-			// chamber, open or not, in the mode the player is in; a coop
-			// chamber says it needs a partner and never asks to start until
-			// there is one, and single player chambers don't care.
+			// the console's play and a session's next chamber select the chamber in the player's mode;
+			// a coop one says it needs a partner and doesn't start until there is one.
 			const std::size_t run_modes = log.m_run_modes;
 			const std::size_t asked     = log.m_log.size( );
 			const bool        alone     = !screen.play_map( "mp_coop_doors" ) && screen.chapter( ) == 9 &&
@@ -728,10 +741,8 @@ namespace p2sr::tests {
 			return hidden && shown && listed && picked && stepped && back && reopened;
 		}
 
-		// every action has a key: P practises, 1 and 2 open the tabs, C
-		// switches between vs PB and vs WR, and Tab walks the focus through
-		// the run settings that can change (auto_restart can't: skipped),
-		// where the arrows, Enter and Escape are the panel's.
+		// every action has a key: P practises, 1 and 2 open the tabs, C switches vs PB and WR, and Tab walks
+		// the run settings that can change (not auto_restart), where the arrows, Enter and Escape are the panel's.
 		bool test_cm_keys( ) {
 			cm_store_t store;
 
@@ -1900,11 +1911,8 @@ namespace p2sr::tests {
 			return all;
 		}
 
-		// the game pauses behind the panel like behind the stock scoreboard:
-		// the pause starts as it opens, ends before any action runs
-		// and when the player closes it, and isn't ended twice: not after
-		// the map ended, nor after the game ended it itself (which closes
-		// the panel too). Without a pause, nothing is resumed.
+		// the game pauses behind the panel, as behind the stock scoreboard. the pause ends before any action or on
+		// close, never twice (not after the map or the game ended it). without a pause, nothing is resumed.
 		bool test_cm_finish_pause( ) {
 			Ui                   ui;
 			Events               events;
@@ -1999,10 +2007,8 @@ namespace p2sr::tests {
 			return paused && held && restart && actions_resume && ended && hidden && none;
 		}
 
-		// the chamber panel both the CM browser and the pause menu show:
-		// it binds into the screen's model, shows the chamber it is
-		// given, reads the toggles, and takes G, B and Escape only when they
-		// are its own.
+		// the panel the CM browser and the pause menu share: it binds into the screen's model, shows its chamber,
+		// reads the toggles, and takes G, B and Escape only when they are its own.
 		bool test_chamber_panel( ) {
 			cm_store_t store;
 

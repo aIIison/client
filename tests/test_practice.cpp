@@ -293,11 +293,10 @@ namespace p2sr::tests {
 				static_cast< Practice* >( context )->action( "slot_serial" );
 			};
 
-			bool ok = true;
-
 			for( settings::row_tool_t* tool : { &noclip, &timescale, &bookmarks, &savestates, &loop, &serial } ) {
 				tool->m_context = &practice;
-				ok              = ok && model.set_row_tool( *tool );
+				if( !( model.set_row_tool( *tool ) ) )
+					return false;
 			}
 
 			const setting_id_t noclip_row    = config.find( practice::noclip_row_setting );
@@ -307,67 +306,96 @@ namespace p2sr::tests {
 			// noclip: the row runs the bind's commands and shows it on; the
 			// bind switches it off and the row follows.
 			const settings::row_t* row = tool_row( model, practice::noclip_row_setting, config );
-			ok                         = ok && row && row->m_tool && !row->m_on && row->m_actions == 0;
-			ok = ok && model.toggle( noclip_row ) && engine.m_commands == std::vector< std::string >{ "noclip 1" } &&
-			     practice.noclipping( );
+			if( !( row && row->m_tool && !row->m_on && row->m_actions == 0 ) )
+				return false;
+
+			if( !( model.toggle( noclip_row ) && engine.m_commands == std::vector< std::string >{ "noclip 1" } &&
+			       practice.noclipping( ) ) )
+				return false;
+
 			row = tool_row( model, practice::noclip_row_setting, config );
-			ok  = ok && row && row->m_on && !row->m_changed && !model.tools_changed( );
-			ok  = ok && practice.action( "noclip" ) && !practice.noclipping( ) && model.tools_changed( );
+			if( !( row && row->m_on && !row->m_changed && !model.tools_changed( ) ) )
+				return false;
+
+			if( !( practice.action( "noclip" ) && !practice.noclipping( ) && model.tools_changed( ) ) )
+				return false;
+
 			model.rebuild( );
 			row = tool_row( model, practice::noclip_row_setting, config );
-			ok  = ok && row && !row->m_on && config.saved( noclip_row ) == 0.0;
+			if( !( row && !row->m_on && config.saved( noclip_row ) == 0.0 ) )
+				return false;
 
 			// timescale: the row switches to the practice timescale and back,
 			// and shows the game's speed whoever set it.
 			engine.m_commands.clear( );
-			ok = ok && model.toggle( timescale_row ) &&
-			     engine.m_commands == std::vector< std::string >{ "host_timescale 0.500" };
+			if( !( model.toggle( timescale_row ) &&
+			       engine.m_commands == std::vector< std::string >{ "host_timescale 0.500" } ) )
+				return false;
+
 			engine.m_timescale = 0.5f;
-			ok                 = ok && model.tools_changed( );
+			if( !( model.tools_changed( ) ) )
+				return false;
+
 			model.rebuild( );
 			row = tool_row( model, practice::timescale_row_setting, config );
-			ok  = ok && row && row->m_on && model.on( timescale_row );
-			ok  = ok && practice.action( "timescale" ) && engine.m_commands.back( ) == "host_timescale 1.000";
+			if( !( row && row->m_on && model.on( timescale_row ) ) )
+				return false;
+
+			if( !( practice.action( "timescale" ) && engine.m_commands.back( ) == "host_timescale 1.000" ) )
+				return false;
+
 			engine.m_timescale = 1.0f;
-			ok                 = ok && model.tools_changed( );
+			if( !( model.tools_changed( ) ) )
+				return false;
 
 			// bookmarks: Save and Load beside the slot row, as the binds.
 			row = tool_row( model, practice::bookmark_slot_setting, config );
-			ok  = ok && row && row->m_actions == 2 &&
-			     std::strcmp( row->m_action_icon0, "/p2sr/theme/icons/save.tga" ) == 0 &&
-			     std::strcmp( row->m_action_tip1, "Load bookmark" ) == 0;
-			ok                      = ok && model.act( slot_row, 0 );
+			if( !( row && row->m_actions == 2 &&
+			       std::strcmp( row->m_action_icon0, "/p2sr/theme/icons/save.tga" ) == 0 &&
+			       std::strcmp( row->m_action_tip1, "Load bookmark" ) == 0 ) )
+				return false;
+
+			if( !( model.act( slot_row, 0 ) ) )
+				return false;
+
 			engine.m_state.m_player = player_at( 50, 60, 70 );
-			ok = ok && model.act( slot_row, 1 ) && engine.m_teleports.size( ) == 1 && engine.m_teleports[ 0 ].m_x == 5;
+			if( !( model.act( slot_row, 1 ) && engine.m_teleports.size( ) == 1 && engine.m_teleports[ 0 ].m_x == 5 ) )
+				return false;
 
 			// a slot row's own value still steps, and it keeps its Reset.
-			ok = ok && model.step( slot_row, 1.0 ) && config.integer( slot_row ) == 2 &&
-			     model.changed_from_default( slot_row ) && !model.act( slot_row, 2 );
+			if( !( model.step( slot_row, 1.0 ) && config.integer( slot_row ) == 2 &&
+			       model.changed_from_default( slot_row ) && !model.act( slot_row, 2 ) ) )
+				return false;
 
 			// savestates: Save and Load save and load the slot.
 			const setting_id_t savestate_row = config.find( practice::savestate_slot_setting );
-			ok = ok && model.act( savestate_row, 0 ) && engine.m_commands.back( ) == "instant save 1";
+			if( !( model.act( savestate_row, 0 ) && engine.m_commands.back( ) == "instant save 1" ) )
+				return false;
 
 			// segment loop: the row shows what the bind does; without split
 			// zones on this map both refuse and the row stays off.
 			const setting_id_t loop_row = config.find( practice::loop_row_setting );
-			ok = ok && model.toggle( loop_row ) && !practice.looping( ) && !model.on( loop_row ) &&
-			     practice.action( "loop_splits" ) && !model.tools_changed( );
+			if( !( model.toggle( loop_row ) && !practice.looping( ) && !model.on( loop_row ) &&
+			       practice.action( "loop_splits" ) && !model.tools_changed( ) ) )
+				return false;
 
 			// custom EHM: Set beside the serial, the bind's command.
-			ok = ok && model.act( config.find( practice::ehm_serial_setting ), 0 ) &&
-			     engine.m_commands.back( ) == "p2sr_slot_serial 0 16384" &&
-			     !model.act( config.find( practice::ehm_serial_setting ), 1 );
+			if( !( model.act( config.find( practice::ehm_serial_setting ), 0 ) &&
+			       engine.m_commands.back( ) == "p2sr_slot_serial 0 16384" &&
+			       !model.act( config.find( practice::ehm_serial_setting ), 1 ) ) )
+				return false;
 
 			// Run mode refuses the rows as it does the binds.
 			events.dispatch( mode_changed_event_t{ run_mode_t::run, run_mode_t::practice } );
 			engine.m_mode = run_mode_t::run;
 			engine.m_commands.clear( );
 			model.toggle( noclip_row );
-			ok = ok && engine.m_commands.empty( ) && !practice.noclipping( );
+			if( !( engine.m_commands.empty( ) && !practice.noclipping( ) ) )
+				return false;
+
 			practice.remove( );
 
-			return ok;
+			return true;
 		}
 
 		// #1040: a coop guest's bookmarks go through its P2SR host. the guest

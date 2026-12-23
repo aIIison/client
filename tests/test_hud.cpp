@@ -208,7 +208,7 @@ namespace p2sr::tests {
 			return by_default >= 6 && by_default <= 7 && exact == 1 && longer >= 15 && longer <= 16;
 		}
 
-		// #787: a shortest press saved in the old setting moves into every
+		// a shortest press saved in the old setting moves into every
 		// layout whose option is still the default, once, and the old
 		// setting goes back to its default; a layout already changed keeps
 		// its value.
@@ -334,7 +334,7 @@ namespace p2sr::tests {
 			return ok && names && thirds;
 		}
 
-		// #261: an element whose content grows or shrinks stays attached to
+		// an element whose content grows or shrinks stays attached to
 		// its anchor. for every anchor, a small and a large element at the
 		// same layout put their anchor point on the same screen spot, so a
 		// right-anchored one grows to the left, a centred one both ways and a
@@ -2457,7 +2457,7 @@ namespace p2sr::tests {
 			                   !hud::valid_value( count, 5 ) && !hud::valid_value( count, 10 ) &&
 			                   !hud::valid_value( style, 2 );
 
-			// #1172: the size goes by tens, Alt a whole percent; a wide range
+			// the size goes by tens, Alt a whole percent; a wide range
 			// (the speed meter's, 100 to 2000 by 50) steps by its value's size.
 			const option_t& size = *table.at( hud::option_size );
 			const option_t  meter{ "meter", "Meter", option_type_t::number, 500, 100, 2000, 50, nullptr, 0,
@@ -4546,7 +4546,7 @@ namespace p2sr::tests {
 			return exported && unnamed && previewed && dropped && newer && broken && keep_none && kept && cancelled;
 		}
 
-		// #717: a demo's values are its recording player's, never the viewer's;
+		// a demo's values are its recording player's, never the viewer's;
 		// with the demo UI hidden nothing is pushed, and it all comes back after.
 		bool test_demo_playback( ) {
 			Events             events;
@@ -4603,7 +4603,7 @@ namespace p2sr::tests {
 			return shown && away && back && unknown;
 		}
 
-		// #948: the bottom elements are lifted clear of the playback bar only
+		// the bottom elements are lifted clear of the playback bar only
 		// while it shows, tweened both ways from wherever they are; nothing
 		// moves until the next tick, and nothing runs once they arrived.
 		bool test_playback_lift( ) {

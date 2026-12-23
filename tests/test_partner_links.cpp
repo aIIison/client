@@ -108,6 +108,7 @@ namespace p2sr::tests {
 		// ---- the rules ------------------------------------------------------------------
 
 		bool test_grounded( ) {
+			// running along the floor.
 			replay_demo_t standing = partner_demo( );
 			walk( standing, 0, 10, { }, { 100.0f, 0.0f, 0.0f } );
 
@@ -118,12 +119,14 @@ namespace p2sr::tests {
 				hop.m_moments.push_back(
 				    { static_cast< std::int32_t >( hop.m_moments.size( ) ), { 0.0f, 0.0f, z }, { }, { }, 0u, 0u, 0 } );
 
+			// going up.
 			replay_demo_t air = partner_demo( );
 
 			for( const float z : { 0.0f, 50.0f, 90.0f, 120.0f } )
 				air.m_moments.push_back(
 				    { static_cast< std::int32_t >( air.m_moments.size( ) ), { 0.0f, 0.0f, z }, { }, { }, 0u, 0u, 0 } );
 
+			// only the first two are on the ground.
 			const bool stands = grounded( standing, 5 );
 			const bool lands  = grounded( hop, 3 ) && !grounded( hop, 2 );
 			const bool flies  = !grounded( air, 2 );
@@ -157,8 +160,11 @@ namespace p2sr::tests {
 		}
 
 		bool test_block_tick( ) {
+			// an outcome on the ground, then one a tick later, then one too near the jump.
 			replay_demo_t demo = jumping_demo( );
 			demo.m_outcomes.push_back( outcome( 120, outcome_kind_t::portal, "orange portal 1" ) );
+
+			// each outcome moves where the partner can still stand.
 			const std::int32_t before_jump = block_tick( demo, 160 );
 			demo.m_outcomes.push_back( outcome( 146, outcome_kind_t::portal, "orange portal 2" ) );
 			const std::int32_t after_outcome = block_tick( demo, 160 );
@@ -233,6 +239,7 @@ namespace p2sr::tests {
 		}
 
 		bool test_gate_wait( ) {
+			// a floor button that turns the fizzler off through a relay.
 			demos::map_io_t buttoned;
 			add_entity( buttoned, "prop_floor_button", "btn", { 500.0f, 500.0f, 0.0f },
 			            { { "OnPressed", "relay", "Trigger" } } );
@@ -302,6 +309,7 @@ namespace p2sr::tests {
 		}
 
 		bool test_gate_ready( ) {
+			// a pedestal that opens the door.
 			demos::map_io_t io;
 			add_entity( io, "prop_button", "pedestal", { 0.0f, 0.0f, 0.0f }, { { "OnPressed", "door_b-*", "Open" } } );
 			add_entity( io, "prop_dynamic", "door_b-door_lower", { 1000.0f, 1000.0f, 0.0f } );
@@ -345,6 +353,7 @@ namespace p2sr::tests {
 		// twin levers: the partner uses its own at 640, off the ground since 600,
 		// and the runner's opens at 650.
 		bool test_press_twins( ) {
+			// one lever use, off the ground around it.
 			replay_demo_t demo = partner_demo( );
 			walk( demo, 1, 700, { }, { } );
 
@@ -358,6 +367,8 @@ namespace p2sr::tests {
 			demo.m_commands         = { { }, use };
 			demo.m_gates            = { gate( "lever_a-knob", gate_kind_t::mover, 643, 700, { 60.0f, 0.0f, 60.0f } ),
 			                            gate( "lever_b-knob", gate_kind_t::mover, 650, 705, { 900.0f, 0.0f, 0.0f } ) };
+
+			// the runner walks to the second lever.
 			demos::robot_track_t runner = runner_track( );
 			walk( runner, 1, 700, { -1000.0f, 0.0f, 0.0f }, { 900.0f, 0.0f, 0.0f } );
 			const demos::map_io_t io;
@@ -426,6 +437,8 @@ namespace p2sr::tests {
 		bool test_press_same_name( ) {
 			constexpr vector_t places[]{
 			    { }, { 500.0f, 0.0f, 0.0f }, { 1000.0f, 0.0f, 0.0f }, { 1500.0f, 0.0f, 0.0f } };
+
+			// each button sets its own branch, and the listener wants all four.
 			constexpr const char* branches[]{ "branch_1", "branch_2", "branch_3", "branch_4" };
 			demos::map_io_t       io;
 
@@ -442,6 +455,7 @@ namespace p2sr::tests {
 			for( const char* branch : branches )
 				io.m_entities.back( ).m_values.push_back( { std::string{ "Branch0" } + branch[ 7 ], branch } );
 
+			// the runner presses the second and the fourth.
 			const auto by_runner = [ & ]( std::int32_t tick, std::int32_t button ) {
 				demos::press_change_t one = press( tick, true, "race", 10 + button );
 				one.m_position            = places[ button ];
@@ -459,6 +473,7 @@ namespace p2sr::tests {
 			}
 
 			// the partner's 0 at 500, after the runner's 1, and 2 at 600, after its 3.
+			// a shot at a tick, to a place, with or without its own plate press.
 			replay_demo_t demo = partner_demo( );
 			walk( demo, 1, 1500, { }, { } );
 			demo.m_outcomes.push_back( outcome( 500, outcome_kind_t::use, "race", 10, places[ 0 ] ) );
@@ -522,6 +537,7 @@ namespace p2sr::tests {
 			walk( runner, 1, 300, { 0.0f, 500.0f, 0.0f }, { 0.0f, 500.0f, 0.0f } );
 			runner.m_presses.push_back( press( 195, true, "plate" ) );
 			const auto shot = [ & ]( std::int32_t tick, const vector_t& at, bool own ) {
+				// the partner holds object 7 from 400 to 450, never taken from anywhere.
 				replay_demo_t demo = partner_demo( );
 				walk( demo, 1, 300, { }, { } );
 				demo.m_gates.push_back( gate( "fizzler", gate_kind_t::fizzler, 200, 260, { 1000.0f, 0.0f, 64.0f } ) );
@@ -565,6 +581,7 @@ namespace p2sr::tests {
 			build_links( demo, nullptr, nullptr );
 			const bool none = count( demo, link_kind_t::object, link_side_t::wait ) == 0;
 
+			// the runner took it from its place at 300.
 			demos::taken_t taken{ };
 			taken.m_entity = 7;
 			taken.m_tick   = 300;
@@ -586,6 +603,7 @@ namespace p2sr::tests {
 				moment.m_position.m_z =
 				    moment.m_tick > 250 && moment.m_tick < 450 ? static_cast< float >( moment.m_tick - 250 ) : 0.0f;
 
+			// the runner comes near while the partner is in the air.
 			demos::robot_track_t runner = runner_track( );
 			walk( runner, 1, 500, { 900.0f, 0.0f, 0.0f }, { 400.0f, 0.0f, 0.0f } );
 			build_links( demo, nullptr, &runner );
@@ -601,6 +619,7 @@ namespace p2sr::tests {
 		bool test_gate_values( ) {
 			// a door's sequence values while open, a fizzler's disabled 1, and
 			// every gate's entity.
+			// one change of one gate's prop.
 			std::vector< demos::gate_change_t > changes;
 			const auto change = [ & ]( std::int32_t tick, std::int32_t entity, gate_kind_t kind,
 			                           demos::gate_prop_t prop, std::int64_t value, const char* name ) {
@@ -614,6 +633,7 @@ namespace p2sr::tests {
 				changes.push_back( one );
 			};
 
+			// a door of two panels, a fizzler, and a bridge projector; then the door moves again.
 			change( 100, 40, gate_kind_t::door, demos::gate_prop_t::sequence, 3, "door_a-door_lower" );
 			change( 101, 41, gate_kind_t::door, demos::gate_prop_t::sequence, 4, "door_a-door_upper" );
 			change( 150, 50, gate_kind_t::fizzler, demos::gate_prop_t::disabled, 1, "fizz" );
@@ -766,6 +786,7 @@ namespace p2sr::tests {
 			    { "Speed Fling, blue gel", "144628", "144627", speed_fling_blue_gel },
 			};
 
+			// every pair that has its demos is checked.
 			bool ok = true;
 			int  ran{ };
 
@@ -810,6 +831,7 @@ namespace p2sr::tests {
 		}
 
 		bool test_gel( ) {
+			// every case says what it expects and prints it when wrong.
 			bool       ok          = true;
 			const auto expect_true = []( bool right, const char* what ) {
 				if( !right )
@@ -818,6 +840,7 @@ namespace p2sr::tests {
 				return right;
 			};
 
+			// a map with a gel sprayer.
 			demos::map_io_t sprayed;
 			add_entity( sprayed, "info_paint_sprayer", "sprayer", { } );
 
@@ -1054,6 +1077,7 @@ namespace p2sr::tests {
 				return true;
 			}
 
+			// the gel moves each of these chambers has.
 			struct wanted_t {
 				const char*  m_id;
 				std::int32_t m_power;
@@ -1071,6 +1095,7 @@ namespace p2sr::tests {
 			bool ok   = true;
 			int  read = 0, sprayed = 0;
 
+			// every board demo of the folder.
 			for( const auto& entry : std::filesystem::directory_iterator( folder, error ) ) {
 				const std::string name = entry.path( ).filename( ).string( );
 				if( name.rfind( "board_", 0 ) != 0 || entry.path( ).extension( ) != ".dem" )
@@ -1084,6 +1109,7 @@ namespace p2sr::tests {
 				if( !read_file( entry.path( ).string( ), bytes, 64u << 20 ) )
 					continue;
 
+				// the demo's own robot, with its map's entities.
 				const robot_t robot = demos::recorded_robot( bytes_of( bytes ), bytes.size( ) );
 				if( !read_replay( bytes_of( bytes ), bytes.size( ), robot == robot_t::orange ? 1 : 0, 0, demo ) ||
 				    !demos::read_robot_track( bytes_of( bytes ), bytes.size( ), robot, track ) ||
@@ -1106,6 +1132,7 @@ namespace p2sr::tests {
 					ok = false;
 				}
 
+				// a chamber in the table has exactly its count.
 				for( const wanted_t& one : wanted ) {
 					if( id != one.m_id )
 						continue;

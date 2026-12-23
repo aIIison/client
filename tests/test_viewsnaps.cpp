@@ -92,82 +92,122 @@ namespace p2sr::tests {
 			return pitch && yaw;
 		}
 
-		bool test_parser( ) {
-			const std::vector< snap_route_t > routes = srconfigs_routes( );
-			bool                              ok     = routes.size( ) == 23;
+		bool is_waffle( const snap_route_t& route ) {
+			return route.m_variant == "waffle";
+		}
 
-			for( const snap_route_t& route : routes )
-				ok = ok && route.m_builtin && !route.m_name.empty( ) && route.m_places.m_maps.size( ) == 1;
+		// the waffle route of challenge mode; there is one of another place too.
+		const snap_route_t* challenge_waffle( const std::vector< snap_route_t >& routes ) {
+			for( const snap_route_t& route : routes ) {
+				if( is_waffle( route ) && route.m_places.m_where == challenge_mode )
+					return &route;
+			}
 
+			return nullptr;
+		}
+
+		// srconfigs' filters on where a route is used, and its hints.
+		bool parses_filters( const std::vector< snap_route_t >& routes ) {
 			// cm_only, the intro and its hints.
 			const snap_route_t* column = find_route( routes, "sp_a2_column_blocker" );
-			ok = ok && column && column->m_name == "Column Blocker" && column->m_places.m_where == challenge_mode &&
-			     column->m_steps.size( ) == 6 && !column->m_auto_arm && column->m_intro == "do start, viewsnap_next" &&
-			     column->m_steps[ 1 ].m_kind == snap_kind_t::turn && column->m_steps[ 1 ].m_turn == 2.0f &&
-			     column->m_steps[ 2 ].m_hint == "1 down 1 left orange" && column->m_steps[ 3 ].m_from_pitch == -89.0f &&
-			     column->m_steps[ 3 ].m_to_yaw == -179.765f;
+			if( !( column && column->m_name == "Column Blocker" && column->m_places.m_where == challenge_mode &&
+			       column->m_steps.size( ) == 6 && !column->m_auto_arm &&
+			       column->m_intro == "do start, viewsnap_next" && column->m_steps[ 1 ].m_kind == snap_kind_t::turn &&
+			       column->m_steps[ 1 ].m_turn == 2.0f && column->m_steps[ 2 ].m_hint == "1 down 1 left orange" &&
+			       column->m_steps[ 3 ].m_from_pitch == -89.0f && column->m_steps[ 3 ].m_to_yaw == -179.765f ) )
+				return false;
 
 			// non_cm_only, and its reset_sens-only step on the next map is no route.
 			const snap_route_t* bts2 = find_route( routes, "sp_a2_bts2" );
-			ok                       = ok && bts2 && bts2->m_places.m_where == fullgame && bts2->m_steps.size( ) == 2;
+			if( !( bts2 && bts2->m_places.m_where == fullgame && bts2->m_steps.size( ) == 2 ) )
+				return false;
+
 			const snap_route_t* bts3 = find_route( routes, "sp_a2_bts3" );
-			ok = ok && bts3 && bts3->m_places.m_where == challenge_mode && bts3->m_steps.size( ) == 1 &&
-			     bts3->m_steps[ 0 ].m_kind == snap_kind_t::fixed && bts3->m_steps[ 0 ].m_to_pitch == 1844.0f &&
-			     bts3->m_steps[ 0 ].m_to_yaw == 0.022f;
+			if( !( bts3 && bts3->m_places.m_where == challenge_mode && bts3->m_steps.size( ) == 1 &&
+			       bts3->m_steps[ 0 ].m_kind == snap_kind_t::fixed && bts3->m_steps[ 0 ].m_to_pitch == 1844.0f &&
+			       bts3->m_steps[ 0 ].m_to_yaw == 0.022f ) )
+				return false;
 
 			// no filter, and a route srconfigs arms at a load.
 			const snap_route_t* bts4   = find_route( routes, "sp_a2_bts4" );
 			const snap_route_t* flings = find_route( routes, "sp_a3_speed_flings" );
-			ok = ok && bts4 && bts4->m_places.m_where == anywhere && bts4->m_steps.size( ) == 2 && !bts4->m_auto_arm &&
-			     flings && flings->m_auto_arm && flings->m_intro.empty( );
+			if( !( bts4 && bts4->m_places.m_where == anywhere && bts4->m_steps.size( ) == 2 && !bts4->m_auto_arm &&
+			       flings && flings->m_auto_arm && flings->m_intro.empty( ) ) )
+				return false;
 
+			return true;
+		}
+
+		// the hand-written sens_horiz_only snap and minisnaps.
+		bool parses_hand_written( const std::vector< snap_route_t >& routes ) {
 			// the hand-written sens_horiz_only_snap and minisnaps.
 			const snap_route_t* intro = find_route( routes, "sp_a2_intro" );
-			ok                        = ok && intro && intro->m_steps[ 0 ].m_kind == snap_kind_t::turn &&
-			     close( intro->m_steps[ 0 ].m_turn, 0.439453f, 0.00001f );
+			if( !( intro && intro->m_steps[ 0 ].m_kind == snap_kind_t::turn &&
+			       close( intro->m_steps[ 0 ].m_turn, 0.439453f, 0.00001f ) ) )
+				return false;
+
 			const snap_route_t* jump = find_route( routes, "sp_a3_jump_intro" );
-			ok = ok && jump && jump->m_places.m_where == fullgame && jump->m_steps[ 0 ].m_kind == snap_kind_t::mini &&
-			     jump->m_steps[ 0 ].m_hint == "minisnap seamshot";
+			if( !( jump && jump->m_places.m_where == fullgame && jump->m_steps[ 0 ].m_kind == snap_kind_t::mini &&
+			       jump->m_steps[ 0 ].m_hint == "minisnap seamshot" ) )
+				return false;
 
-			// choices: cond on srconfigs' svars, with cm_only and non_cm_only.
-			const snap_route_t* easy   = find_route( routes, "sp_a3_crazy_box", "easy" );
-			const snap_route_t* hard   = find_route( routes, "sp_a3_crazy_box", "hard" );
-			const snap_route_t* cm     = find_route( routes, "sp_a3_crazy_box", "cm" );
-			const snap_route_t* waffle = nullptr;
-			std::size_t         waffles{ };
+			return true;
+		}
 
-			for( const snap_route_t& route : routes ) {
-				if( route.m_variant == "waffle" ) {
-					++waffles;
+		// choices: cond on srconfigs' svars, with cm_only and non_cm_only.
+		bool parses_choices( const std::vector< snap_route_t >& routes ) {
+			const snap_route_t* easy    = find_route( routes, "sp_a3_crazy_box", "easy" );
+			const snap_route_t* hard    = find_route( routes, "sp_a3_crazy_box", "hard" );
+			const snap_route_t* cm      = find_route( routes, "sp_a3_crazy_box", "cm" );
+			const snap_route_t* waffle  = challenge_waffle( routes );
+			const auto          waffles = std::count_if( routes.begin( ), routes.end( ), is_waffle );
 
-					if( route.m_places.m_where == challenge_mode )
-						waffle = &route;
-				}
-			}
+			if( !( easy && hard && cm && easy->m_choice == "viewsnap_crazy_box" && easy->m_steps.size( ) == 1 &&
+			       hard->m_steps.size( ) == 2 && cm->m_steps.size( ) == 3 ) )
+				return false;
 
-			ok = ok && easy && hard && cm && easy->m_choice == "viewsnap_crazy_box" && easy->m_steps.size( ) == 1 &&
-			     hard->m_steps.size( ) == 2 && cm->m_steps.size( ) == 3;
-			ok = ok && waffles == 2 && waffle && waffle->m_steps.size( ) == 4 &&
-			     waffle->m_steps[ 0 ].m_kind == snap_kind_t::mini && waffle->m_steps[ 1 ].m_kind == snap_kind_t::snap;
+			if( !( waffles == 2 && waffle && waffle->m_steps.size( ) == 4 &&
+			       waffle->m_steps[ 0 ].m_kind == snap_kind_t::mini &&
+			       waffle->m_steps[ 1 ].m_kind == snap_kind_t::snap ) )
+				return false;
 
+			return true;
+		}
+
+		// which axis each snap holds.
+		bool parses_locks( const std::vector< snap_route_t >& routes ) {
 			// an axis a snap doesn't turn is locked: Hard's second snap holds
 			// pitch, a snap with one yaw holds yaw; the waffle's level mini-snap
 			// leaves pitch free, as srconfigs' minisnap does.
+			const snap_route_t* column  = find_route( routes, "sp_a2_column_blocker" );
+			const snap_route_t* hard    = find_route( routes, "sp_a3_crazy_box", "hard" );
+			const snap_route_t* waffle  = challenge_waffle( routes );
 			const snap_route_t* pancake = find_route( routes, "sp_a1_intro7", "pancake" );
-			ok                          = ok && waffle->m_steps[ 0 ].m_lock == axis_lock_t::both &&
-			     waffle->m_steps[ 2 ].m_lock == axis_lock_t::both &&
-			     hard->m_steps[ 1 ].m_lock == axis_lock_t::yaw_only && pancake &&
-			     pancake->m_steps[ 0 ].m_lock == axis_lock_t::pitch_only &&
-			     column->m_steps[ 1 ].m_lock == axis_lock_t::both;
 
-			// a mini-snap's sixth argument is its size, kept in m_turn.
+			if( !( column && hard && waffle && waffle->m_steps[ 0 ].m_lock == axis_lock_t::both &&
+			       waffle->m_steps[ 2 ].m_lock == axis_lock_t::both &&
+			       hard->m_steps[ 1 ].m_lock == axis_lock_t::yaw_only && pancake &&
+			       pancake->m_steps[ 0 ].m_lock == axis_lock_t::pitch_only &&
+			       column->m_steps[ 1 ].m_lock == axis_lock_t::both ) )
+				return false;
+
+			return true;
+		}
+
+		// a mini-snap's sixth argument is its size, kept in m_turn.
+		bool parses_mini_size( ) {
 			const std::vector< snap_route_t > sized =
 			    parse_srconfigs_routes( "sar_on_load cond \"map=sp_a1_intro1\" sar_function __viewsnap_1 \"viewsnap 0 "
 			                            "0 -10 30 1 1.5; __viewsnap_setnext 0 last x\"\n" );
-			ok = ok && sized.size( ) == 1 && sized[ 0 ].m_steps.size( ) == 1 &&
-			     sized[ 0 ].m_steps[ 0 ].m_kind == snap_kind_t::mini && sized[ 0 ].m_steps[ 0 ].m_turn == 1.5f;
+			if( !( sized.size( ) == 1 && sized[ 0 ].m_steps.size( ) == 1 &&
+			       sized[ 0 ].m_steps[ 0 ].m_kind == snap_kind_t::mini && sized[ 0 ].m_steps[ 0 ].m_turn == 1.5f ) )
+				return false;
 
-			// cat_only and non_cat_only, and the colours.
+			return true;
+		}
+
+		// cat_only and non_cat_only, and the colours.
+		bool parses_categories( const std::vector< snap_route_t >& routes ) {
 			std::size_t fans{ };
 			bool        fan = true;
 
@@ -185,17 +225,32 @@ namespace p2sr::tests {
 					fan = fan && ( route.m_places.m_where & colours ) && route.m_steps.size( ) == 1;
 			}
 
-			ok = ok && fans == 3 && fan;
-			if( !ok )
-				std::printf( "    %zu routes\n", routes.size( ) );
+			if( !( fans == 3 && fan ) )
+				return false;
 
-			return ok;
+			return true;
 		}
 
+		// srconfigs' viewsnap.cfg reads into the routes it means.
+		bool test_parser( ) {
+			const std::vector< snap_route_t > routes = srconfigs_routes( );
+			if( !( routes.size( ) == 23 ) )
+				return false;
+
+			for( const snap_route_t& route : routes )
+				if( !( route.m_builtin && !route.m_name.empty( ) && route.m_places.m_maps.size( ) == 1 ) )
+					return false;
+
+			return parses_filters( routes ) && parses_hand_written( routes ) && parses_choices( routes ) &&
+			       parses_locks( routes ) && parses_mini_size( ) && parses_categories( routes );
+		}
+
+		// each locking snap of the base set lands on its target at several sensitivities.
 		bool test_every_route_lands( ) {
 			const std::vector< snap_route_t > routes = read_route_folder( base_folder( ), true );
 			std::size_t                       snaps{ };
-			bool                              ok = !routes.empty( );
+			if( routes.empty( ) )
+				return false;
 
 			for( const snap_route_t& route : routes ) {
 				for( const snap_step_t& step : route.m_steps ) {
@@ -205,142 +260,209 @@ namespace p2sr::tests {
 					++snaps;
 
 					for( const float sensitivity : { 0.5f, 1.0f, 2.37f, 6.0f } )
-						ok = lands( step, sensitivity ) && ok;
+						if( !( lands( step, sensitivity ) ) )
+							return false;
 				}
 			}
 
-			return ok && snaps >= 30;
+			return snaps >= 30;
 		}
 
-		bool test_axes( ) {
+		// the clamp, the short way across 180, and one locked axis.
+		bool axes_clamp_wrap_lock( ) {
 			snap_values_t values;
-			bool          ok = true;
+			snap_step_t   step;
 
 			// past the clamp: the view stops at it, and a from past it starts there.
-			snap_step_t step = step_of( 0.0f, 0.0f, -95.0f, 0.0f );
-			ok = ok && lands( step, 1.0f ) && snap_values( step, 1.0f, 500, values ) && values.m_counts_y == -1 &&
-			     values.m_counts_x == 0 && values.m_yaw == 0.0f;
-			ok   = ok && apply_counts( { 89.0f, 0.0f }, values, 0, 5 ).m_pitch == 89.0f;
+			step = step_of( 0.0f, 0.0f, -95.0f, 0.0f );
+			if( !( lands( step, 1.0f ) && snap_values( step, 1.0f, 500, values ) && values.m_counts_y == -1 &&
+			       values.m_counts_x == 0 && values.m_yaw == 0.0f ) )
+				return false;
+
+			if( !( apply_counts( { 89.0f, 0.0f }, values, 0, 5 ).m_pitch == 89.0f ) )
+				return false;
+
 			step = step_of( 120.0f, 10.0f, 20.0f, 10.0f );
-			ok   = ok && lands( step, 1.0f ) && snap_values( step, 1.0f, 500, values ) && values.m_counts_y == -1 &&
-			     values.m_divider == 500;
+			if( !( lands( step, 1.0f ) && snap_values( step, 1.0f, 500, values ) && values.m_counts_y == -1 &&
+			       values.m_divider == 500 ) )
+				return false;
 
 			// the short way across 180, both ways.
 			step = step_of( 0.0f, 170.0f, 0.0f, -170.0f );
-			ok   = ok && lands( step, 1.0f ) && snap_values( step, 1.0f, 500, values ) && values.m_counts_x == -1 &&
-			     values.m_counts_y == 0;
+			if( !( lands( step, 1.0f ) && snap_values( step, 1.0f, 500, values ) && values.m_counts_x == -1 &&
+			       values.m_counts_y == 0 ) )
+				return false;
+
 			step = step_of( 5.0f, -175.0f, 5.0f, 175.0f );
-			ok   = ok && lands( step, 1.0f ) && snap_values( step, 1.0f, 500, values ) && values.m_counts_x == 1;
+			if( !( lands( step, 1.0f ) && snap_values( step, 1.0f, 500, values ) && values.m_counts_x == 1 ) )
+				return false;
 
 			// pitch only: horizontal counts don't turn.
 			step = step_of( 10.0f, 30.0f, 40.0f, 100.0f, snap_kind_t::snap, axis_lock_t::pitch_only );
-			ok   = ok && lands( step, 1.0f ) && snap_values( step, 1.0f, 500, values ) && values.m_yaw == 0.0f &&
-			     values.m_counts_x == 0 && apply_counts( { 10.0f, 30.0f }, values, 7, 1 ).m_yaw == 30.0f;
+			if( !( lands( step, 1.0f ) && snap_values( step, 1.0f, 500, values ) && values.m_yaw == 0.0f &&
+			       values.m_counts_x == 0 && apply_counts( { 10.0f, 30.0f }, values, 7, 1 ).m_yaw == 30.0f ) )
+				return false;
 
 			// yaw only: a stray vertical count barely turns.
 			step = step_of( 10.0f, 30.0f, 40.0f, 100.0f, snap_kind_t::snap, axis_lock_t::yaw_only );
-			ok   = ok && lands( step, 1.0f ) && snap_values( step, 1.0f, 500, values ) && values.m_counts_y == 0 &&
-			     values.m_sensitivity == held_sensitivity &&
-			     close( apply_counts( { 10.0f, 30.0f }, values, 0, 1 ).m_pitch, 10.0f, 0.00001f );
+			if( !( lands( step, 1.0f ) && snap_values( step, 1.0f, 500, values ) && values.m_counts_y == 0 &&
+			       values.m_sensitivity == held_sensitivity &&
+			       close( apply_counts( { 10.0f, 30.0f }, values, 0, 1 ).m_pitch, 10.0f, 0.00001f ) ) )
+				return false;
+
+			return true;
+		}
+
+		// a turn (pitch held, two degrees a count) and a fixed sensitivity.
+		bool axes_turn_and_fixed( ) {
+			snap_values_t values;
+			snap_step_t   step;
 
 			// a turn: pitch held, two degrees a count, the row's divider; the
 			// auto divider takes the hand as far as the player's own two degrees.
 			step        = { };
 			step.m_kind = snap_kind_t::turn;
 			step.m_turn = 2.0f;
-			ok          = ok && snap_values( step, 2.5f, 500, values ) && values.m_sensitivity == held_sensitivity &&
-			     values.m_yaw == 20000.0f && values.m_divider == 500 &&
-			     auto_dividers( values, 2.5f, 0.022f ).m_x == 36 &&
-			     apply_counts( { 0.0f, 0.0f }, values, 1, 0 ).m_yaw == -2.0f;
+			if( !( snap_values( step, 2.5f, 500, values ) && values.m_sensitivity == held_sensitivity &&
+			       values.m_yaw == 20000.0f && values.m_divider == 500 &&
+			       auto_dividers( values, 2.5f, 0.022f ).m_x == 36 &&
+			       apply_counts( { 0.0f, 0.0f }, values, 1, 0 ).m_yaw == -2.0f ) )
+				return false;
 
 			// with the auto divider off, srconfigs' one value: round( 2 * 45.4545 / 2.5 ) = 36 on both axes.
-			ok = ok && snap_dividers( step, values, 2.5f, 0.022f, false ).m_x == 36 &&
-			     snap_dividers( step, values, 2.5f, 0.022f, false ).m_y == 36;
+			if( !( snap_dividers( step, values, 2.5f, 0.022f, false ).m_x == 36 &&
+			       snap_dividers( step, values, 2.5f, 0.022f, false ).m_y == 36 ) )
+				return false;
+
 			step.m_turn = 0.0f;
-			ok = ok && snap_values( step, 2.5f, 500, values ) && auto_dividers( values, 2.5f, 0.022f ).m_x == 1 &&
-			     close( apply_counts( { 0.0f, 0.0f }, values, 1, 0 ).m_yaw, -0.055f );
+			if( !( snap_values( step, 2.5f, 500, values ) && auto_dividers( values, 2.5f, 0.022f ).m_x == 1 &&
+			       close( apply_counts( { 0.0f, 0.0f }, values, 1, 0 ).m_yaw, -0.055f ) ) )
+				return false;
 
 			// set_sens as given, with the row's divider.
 			step = step_of( 0.0f, 0.0f, 1844.0f, 0.022f, snap_kind_t::fixed );
-			ok   = ok && snap_values( step, 1.0f, 500, values ) && values.m_sensitivity == 1844.0f &&
-			     values.m_yaw == 0.022f && values.m_divider == 500;
+			if( !( snap_values( step, 1.0f, 500, values ) && values.m_sensitivity == 1844.0f &&
+			       values.m_yaw == 0.022f && values.m_divider == 500 ) )
+				return false;
+
+			return true;
+		}
+
+		// a mini-snap's counts and size.
+		bool axes_mini( ) {
+			snap_values_t values;
+			snap_step_t   step;
 
 			// a mini-snap (Repulsion Intro's seamshot), as srconfigs works it
 			// out: ceil( 19.9065 / 2 ) = 10 pitch counts, round( 95.169 * 10 /
 			// 19.9065 ) = 48 yaw counts; the divider per axis puts the hand at
 			// the player's own speed, srconfigs' one round( sensitivity / own ) with Auto off.
 			step = step_of( 0.0f, -90.0f, -19.9065f, 174.831f, snap_kind_t::mini );
-			ok   = ok && lands( step, 2.0f ) && snap_values( step, 2.0f, 500, values ) && values.m_counts_y == -10 &&
-			     values.m_counts_x == 48 && values.m_sensitivity * default_turn <= default_mini_size;
+			if( !( lands( step, 2.0f ) && snap_values( step, 2.0f, 500, values ) && values.m_counts_y == -10 &&
+			       values.m_counts_x == 48 && values.m_sensitivity * default_turn <= default_mini_size ) )
+				return false;
+
 			const axis_dividers_t own = auto_dividers( values, 2.0f, 0.022f );
-			ok = ok && own.m_x == 45 && own.m_y == 45 && snap_dividers( step, values, 2.0f, 0.022f, false ).m_x == 45 &&
-			     snap_dividers( step, values, 2.0f, 0.022f, false ).m_y == 45;
+			if( !( own.m_x == 45 && own.m_y == 45 && snap_dividers( step, values, 2.0f, 0.022f, false ).m_x == 45 &&
+			       snap_dividers( step, values, 2.0f, 0.022f, false ).m_y == 45 ) )
+				return false;
 
 			// its size: srconfigs' sixth argument, the most pitch a count turns.
 			step.m_turn = 1.0f;
-			ok = ok && lands( step, 2.0f ) && snap_values( step, 2.0f, 500, values ) && values.m_counts_y == -20 &&
-			     values.m_counts_x == 96;
+			if( !( lands( step, 2.0f ) && snap_values( step, 2.0f, 500, values ) && values.m_counts_y == -20 &&
+			       values.m_counts_x == 96 ) )
+				return false;
 
 			// with no pitch change srconfigs takes the counts from the yaw
 			// (45 of 2 degrees) and leaves pitch free, turning as much.
 			step = step_of( 10.0f, 0.0f, 10.0f, 90.0f, snap_kind_t::mini );
-			ok   = ok && lands( step, 1.0f ) && snap_values( step, 1.0f, 500, values ) &&
-			     close( values.m_sensitivity * default_turn, 2.0f ) && values.m_counts_y == 0 &&
-			     values.m_counts_x == -45 && close( apply_counts( { 10.0f, 0.0f }, values, 0, 1 ).m_pitch, 12.0f );
+			if( !( lands( step, 1.0f ) && snap_values( step, 1.0f, 500, values ) &&
+			       close( values.m_sensitivity * default_turn, 2.0f ) && values.m_counts_y == 0 &&
+			       values.m_counts_x == -45 && close( apply_counts( { 10.0f, 0.0f }, values, 0, 1 ).m_pitch, 12.0f ) ) )
+				return false;
+
+			return true;
+		}
+
+		// a mini-snap with one axis locked.
+		bool axes_mini_locked( ) {
+			snap_values_t values;
+			snap_step_t   step;
 
 			// pitch locked (sens_horiz_only), by the player's choice: sensitivity
 			// 0.0001, 2 degree yaw counts, and the auto divider at the player's
 			// own yaw speed on x and a large one on y.
 			step = step_of( 10.0f, 0.0f, 30.0f, 90.0f, snap_kind_t::mini, axis_lock_t::yaw_only );
-			ok   = ok && lands( step, 1.0f ) && snap_values( step, 1.0f, 500, values ) &&
-			     values.m_sensitivity == held_sensitivity && values.m_counts_y == 0 && values.m_counts_x == -45 &&
-			     close( apply_counts( { 10.0f, 0.0f }, values, 0, 50 ).m_pitch, 10.0f, 0.001f ) &&
-			     snap_dividers( step, values, 1.0f, 0.022f, true ).m_x == 91 &&
-			     snap_dividers( step, values, 1.0f, 0.022f, true ).m_y == 500;
+			if( !( lands( step, 1.0f ) && snap_values( step, 1.0f, 500, values ) &&
+			       values.m_sensitivity == held_sensitivity && values.m_counts_y == 0 && values.m_counts_x == -45 &&
+			       close( apply_counts( { 10.0f, 0.0f }, values, 0, 50 ).m_pitch, 10.0f, 0.001f ) &&
+			       snap_dividers( step, values, 1.0f, 0.022f, true ).m_x == 91 &&
+			       snap_dividers( step, values, 1.0f, 0.022f, true ).m_y == 500 ) )
+				return false;
 
 			// a float's last bit adds no count: -95.169 - 174.831 is 90.0000076 in float, still 45.
 			step = step_of( -19.9065f, 174.831f, 30.0f, -95.169f, snap_kind_t::mini, axis_lock_t::yaw_only );
-			ok   = ok && lands( step, 2.0f ) && snap_values( step, 2.0f, 500, values ) && values.m_counts_x == -45 &&
-			     snap_dividers( step, values, 2.0f, 0.022f, false ).m_x == 45;
+			if( !( lands( step, 2.0f ) && snap_values( step, 2.0f, 500, values ) && values.m_counts_x == -45 &&
+			       snap_dividers( step, values, 2.0f, 0.022f, false ).m_x == 45 ) )
+				return false;
 
 			// yaw locked (sens_vert_only): m_yaw 0, so horizontal counts don't turn.
 			step = step_of( 10.0f, 0.0f, 60.0f, 90.0f, snap_kind_t::mini, axis_lock_t::pitch_only );
-			ok   = ok && lands( step, 1.0f ) && snap_values( step, 1.0f, 500, values ) && values.m_yaw == 0.0f &&
-			     values.m_counts_x == 0 && values.m_counts_y == 25 &&
-			     apply_counts( { 10.0f, 0.0f }, values, 40, 0 ).m_yaw == 0.0f;
+			if( !( lands( step, 1.0f ) && snap_values( step, 1.0f, 500, values ) && values.m_yaw == 0.0f &&
+			       values.m_counts_x == 0 && values.m_counts_y == 25 &&
+			       apply_counts( { 10.0f, 0.0f }, values, 40, 0 ).m_yaw == 0.0f ) )
+				return false;
+
+			return true;
+		}
+
+		// the hints name the locked axis, say how far, and that the player can keep moving.
+		bool axes_hints( ) {
+			const snap_step_t step = step_of( 10.0f, 0.0f, 60.0f, 90.0f, snap_kind_t::mini, axis_lock_t::pitch_only );
 
 			// the hint names the locked axis.
-			ok = ok && std::string{ lock_hint( step ) } == "Yaw locked" &&
-			     std::string{ lock_hint( step_of( 0.0f, 0.0f, 0.0f, 90.0f, snap_kind_t::snap,
-			                                      axis_lock_t::yaw_only ) ) } == "Pitch locked" &&
-			     std::string{ lock_hint( step_of( 0.0f, 0.0f, 9.0f, 90.0f ) ) }.empty( ) &&
-			     mini_hint( step ) == "Mini-snap \xC2\xB7 about 50\xC2\xB0 down \xC2\xB7 keep moving";
+			if( !( std::string{ lock_hint( step ) } == "Yaw locked" &&
+			       std::string{ lock_hint( step_of( 0.0f, 0.0f, 0.0f, 90.0f, snap_kind_t::snap,
+			                                        axis_lock_t::yaw_only ) ) } == "Pitch locked" &&
+			       std::string{ lock_hint( step_of( 0.0f, 0.0f, 9.0f, 90.0f ) ) }.empty( ) &&
+			       mini_hint( step ) == "Mini-snap \xC2\xB7 about 50\xC2\xB0 down \xC2\xB7 keep moving" ) )
+				return false;
 
 			// the hint says how far, and that the player can keep moving.
 			const std::string hint = direction_hint( step_of( 0.0f, -90.0f, -19.9065f, 174.831f, snap_kind_t::mini ) );
-			ok = ok && hint == "Mini-snap \xC2\xB7 about 20\xC2\xB0 up 95\xC2\xB0 right \xC2\xB7 keep moving";
+			if( !( hint == "Mini-snap \xC2\xB7 about 20\xC2\xB0 up 95\xC2\xB0 right \xC2\xB7 keep moving" ) )
+				return false;
 
-			return ok;
+			return true;
 		}
 
+		bool test_axes( ) {
+			return axes_clamp_wrap_lock( ) && axes_turn_and_fixed( ) && axes_mini( ) && axes_mini_locked( ) &&
+			       axes_hints( );
+		}
+
+		// whatever the views and sensitivity, what is set is finite and in range, or nothing is set.
 		bool test_finite( ) {
 			constexpr float nan      = std::numeric_limits< float >::quiet_NaN( );
 			constexpr float infinity = std::numeric_limits< float >::infinity( );
 			snap_values_t   values;
-			bool            ok = true;
 
 			// a sensitivity or step that isn't finite gives nothing to set.
 			const snap_step_t plain = step_of( 0.0f, 0.0f, 10.0f, 10.0f );
 
 			for( const float sensitivity : { 0.0f, -1.0f, nan, infinity } )
-				ok = ok && !snap_values( plain, sensitivity, 500, values );
+				if( snap_values( plain, sensitivity, 500, values ) )
+					return false;
 
-			snap_step_t broken  = plain;
-			broken.m_to_yaw     = nan;
-			ok                  = ok && !snap_values( broken, 1.0f, 500, values );
+			snap_step_t broken = plain;
+			broken.m_to_yaw    = nan;
+			if( snap_values( broken, 1.0f, 500, values ) )
+				return false;
+
 			broken              = plain;
 			broken.m_from_pitch = infinity;
-			ok                  = ok && !snap_values( broken, 1.0f, 500, values );
+			if( snap_values( broken, 1.0f, 500, values ) )
+				return false;
 
 			// every pair of views, zero changes and half turns among them, in every kind.
 			constexpr float pitches[]{ -89.0f, -45.0f, 0.0f, 0.0001f, 60.0f, 89.0f };
@@ -354,11 +476,13 @@ namespace p2sr::tests {
 								for( const float to_yaw : yaws ) {
 									const snap_step_t step = step_of( from_pitch, from_yaw, to_pitch, to_yaw, kind,
 									                                  lock.m_lock );
-									ok                     = ok && snap_values( step, 1.0f, 500, values ) &&
-									     std::isfinite( values.m_sensitivity ) && std::isfinite( values.m_yaw ) &&
-									     values.m_sensitivity > 0.0f && values.m_yaw >= 0.0f && values.m_divider >= 1 &&
-									     ( kind != snap_kind_t::mini ||
-									       values.m_sensitivity * default_turn <= default_mini_size * 1.0001f );
+									if( !( snap_values( step, 1.0f, 500, values ) &&
+									       std::isfinite( values.m_sensitivity ) && std::isfinite( values.m_yaw ) &&
+									       values.m_sensitivity > 0.0f && values.m_yaw >= 0.0f &&
+									       values.m_divider >= 1 &&
+									       ( kind != snap_kind_t::mini ||
+									         values.m_sensitivity * default_turn <= default_mini_size * 1.0001f ) ) )
+										return false;
 								}
 							}
 						}
@@ -366,17 +490,20 @@ namespace p2sr::tests {
 				}
 			}
 
-			return ok;
+			return true;
 		}
 
+		// a route is used only where its places and category say.
 		bool test_route_holds( ) {
 			const std::vector< snap_route_t > routes = srconfigs_routes( );
-			const snap_route_t*               column = find_route( routes, "sp_a2_column_blocker" );
-			const settings::here_t            cm{ single_player | challenge_mode, "sp_a2_column_blocker" };
-			const settings::here_t            fullgame_run{ single_player | fullgame, "sp_a2_column_blocker" };
-			bool                              ok = column && route_holds( *column, cm, "sp_cm" ) &&
-			          !route_holds( *column, fullgame_run, "fullgame" ) &&
-			          !route_holds( *column, { single_player | challenge_mode, "sp_a2_bts4" }, "sp_cm" );
+
+			// Column Blocker's is challenge mode's.
+			const snap_route_t*    column = find_route( routes, "sp_a2_column_blocker" );
+			const settings::here_t cm{ single_player | challenge_mode, "sp_a2_column_blocker" };
+			const settings::here_t fullgame_run{ single_player | fullgame, "sp_a2_column_blocker" };
+			if( !( column && route_holds( *column, cm, "sp_cm" ) && !route_holds( *column, fullgame_run, "fullgame" ) &&
+			       !route_holds( *column, { single_player | challenge_mode, "sp_a2_bts4" }, "sp_cm" ) ) )
+				return false;
 
 			// solocoop's route only in solocoop, the others everywhere else.
 			const settings::here_t solo{ coop | blue | fullgame, "mp_coop_fan" };
@@ -388,47 +515,55 @@ namespace p2sr::tests {
 				in_coop += route_holds( route, solo, "amc" ) ? 1 : 0;
 			}
 
-			return ok && in_solo == 1 && in_coop == 1;
+			return in_solo == 1 && in_coop == 1;
 		}
 
 		// the values kept while armed are the cvars' own texts and come back
 		// verbatim: 0.76 stays 0.76, never 0.759999990.
 		bool test_saved_values( ) {
-			bool ok = true;
 
 			for( const char* sensitivity : { "0.76", "1.2", "3" } ) {
 				const saved_mouse_t saved{ kept_text( sensitivity, 9.0 ), kept_text( "0.022", 9.0 ),
 				                           kept_text( "1", 9.0 ), std::string{} };
 				saved_mouse_t       back{ };
-				ok = ok && saved.m_sensitivity == sensitivity &&
-				     saved_text( saved ) == std::string{ sensitivity } + " 0.022 1" &&
-				     parse_saved( saved_text( saved ).c_str( ), back ) && back.m_sensitivity == sensitivity &&
-				     back.m_yaw == "0.022" && back.m_customaccel == "1" &&
-				     kept_value( back.m_sensitivity ) == static_cast< float >( std::atof( sensitivity ) );
+				if( !( saved.m_sensitivity == sensitivity &&
+				       saved_text( saved ) == std::string{ sensitivity } + " 0.022 1" &&
+				       parse_saved( saved_text( saved ).c_str( ), back ) && back.m_sensitivity == sensitivity &&
+				       back.m_yaw == "0.022" && back.m_customaccel == "1" &&
+				       kept_value( back.m_sensitivity ) == static_cast< float >( std::atof( sensitivity ) ) ) )
+					return false;
 			}
 
 			// m_rawinput is kept as a fourth value.
 			saved_mouse_t       back{ };
 			const saved_mouse_t raw{ "0.76", "0.022", "0", "0" };
-			ok = ok && saved_text( raw ) == "0.76 0.022 0 0" && parse_saved( "0.76 0.022 0 0", back ) &&
-			     back.m_rawinput == "0";
+			if( !( saved_text( raw ) == "0.76 0.022 0 0" && parse_saved( "0.76 0.022 0 0", back ) &&
+			       back.m_rawinput == "0" ) )
+				return false;
 
 			// an older config's 9 digits (and no m_rawinput) still read; text
 			// that isn't one number is never kept or sent to the console.
-			ok = ok && parse_saved( "0.759999990 0.0219999999 0", back ) && back.m_sensitivity == "0.759999990" &&
-			     back.m_rawinput.empty( ) && kept_value( back.m_sensitivity ) == 0.76f;
-			ok = ok && kept_text( "1; quit", 0.5 ) == "0.5" && kept_text( " 2", 2.0 ) == "2" &&
-			     kept_text( "", 3.0 ) == "3" && kept_text( "nan", 1.0 ) == "1" &&
-			     kept_text( nullptr, 0.76f ) == "0.76" && number_text( "1e3" ) && !number_text( "1 2" ) &&
-			     !number_text( "inf" );
-			ok = ok && !parse_saved( "", back ) && !parse_saved( "1 2", back ) && !parse_saved( "0 0.022 0", back ) &&
-			     !parse_saved( "nan 0.022 0", back ) && !parse_saved( "1 2 3 4 5", back ) &&
-			     !parse_saved( "1 0.022 x", back ) && !parse_saved( "1;quit 0.022 0", back );
-			ok = ok && value_command( "sensitivity", 1.23456789 ) == "sensitivity 1.2345679" &&
-			     value_command( "m_yaw", 0.022 ) == "m_yaw 0.022" &&
-			     value_command( "sensitivity", 0.0001f ) == "sensitivity 0.0001";
+			if( !( parse_saved( "0.759999990 0.0219999999 0", back ) && back.m_sensitivity == "0.759999990" &&
+			       back.m_rawinput.empty( ) && kept_value( back.m_sensitivity ) == 0.76f ) )
+				return false;
 
-			return ok;
+			if( !( kept_text( "1; quit", 0.5 ) == "0.5" && kept_text( " 2", 2.0 ) == "2" &&
+			       kept_text( "", 3.0 ) == "3" && kept_text( "nan", 1.0 ) == "1" &&
+			       kept_text( nullptr, 0.76f ) == "0.76" && number_text( "1e3" ) && !number_text( "1 2" ) &&
+			       !number_text( "inf" ) ) )
+				return false;
+
+			if( !( !parse_saved( "", back ) && !parse_saved( "1 2", back ) && !parse_saved( "0 0.022 0", back ) &&
+			       !parse_saved( "nan 0.022 0", back ) && !parse_saved( "1 2 3 4 5", back ) &&
+			       !parse_saved( "1 0.022 x", back ) && !parse_saved( "1;quit 0.022 0", back ) ) )
+				return false;
+
+			if( !( value_command( "sensitivity", 1.23456789 ) == "sensitivity 1.2345679" &&
+			       value_command( "m_yaw", 0.022 ) == "m_yaw 0.022" &&
+			       value_command( "sensitivity", 0.0001f ) == "sensitivity 0.0001" ) )
+				return false;
+
+			return true;
 		}
 
 		// an engine for the restore paths: the console sets a cvar's text
@@ -457,6 +592,47 @@ namespace p2sr::tests {
 				m_commands.clear( );
 			}
 
+			static bool run_command( void* context, const char* command ) {
+				static_cast< engine_rig_t* >( context )->m_commands.emplace_back( command );
+
+				return true;
+			}
+
+			static bool read_cvar( void* context, const char* name, float& value ) {
+				std::string text;
+
+				if( !read_cvar_text( context, name, text ) )
+					return false;
+
+				value = static_cast< float >( std::atof( text.c_str( ) ) );
+
+				return true;
+			}
+
+			static bool read_cvar_text( void* context, const char* name, std::string& text ) {
+				const auto& self  = *static_cast< const engine_rig_t* >( context );
+				const auto  found = self.m_cvars.find( name );
+
+				if( found == self.m_cvars.end( ) )
+					return false;
+
+				text = found->second;
+
+				return true;
+			}
+
+			static void where( void* context, settings::here_t& here, bool& challenge, std::string& category ) {
+				challenge = static_cast< engine_rig_t* >( context )->m_challenge;
+				here     = { challenge ? single_player | challenge_mode : single_player | fullgame, "sp_a3_crazy_box" };
+				category = challenge ? "sp_cm" : "fullgame";
+			}
+
+			static void set_divider( void* context, std::uint32_t x, std::uint32_t y ) {
+				auto& self       = *static_cast< engine_rig_t* >( context );
+				self.m_divider_x = x;
+				self.m_divider_y = y;
+			}
+
 			bool install( ) {
 				static const std::string routes = base_folder( );
 				viewsnaps::sources_t     sources{ };
@@ -464,42 +640,11 @@ namespace p2sr::tests {
 				sources.m_config      = &m_config;
 				sources.m_context     = this;
 				sources.m_base_folder = routes.c_str( );
-				sources.m_run         = []( void* context, const char* command ) {
-                    static_cast< engine_rig_t* >( context )->m_commands.emplace_back( command );
-                    return true;
-				};
-
-				sources.m_cvar = []( void* context, const char* name, float& value ) {
-					const auto& self  = *static_cast< const engine_rig_t* >( context );
-					const auto  found = self.m_cvars.find( name );
-					if( found == self.m_cvars.end( ) )
-						return false;
-
-					value = static_cast< float >( std::atof( found->second.c_str( ) ) );
-					return true;
-				};
-
-				sources.m_cvar_text = []( void* context, const char* name, std::string& text ) {
-					const auto& self  = *static_cast< const engine_rig_t* >( context );
-					const auto  found = self.m_cvars.find( name );
-					if( found == self.m_cvars.end( ) )
-						return false;
-
-					text = found->second;
-					return true;
-				};
-
-				sources.m_where = []( void* context, settings::here_t& here, bool& challenge, std::string& category ) {
-					challenge = static_cast< engine_rig_t* >( context )->m_challenge;
-					here = { challenge ? single_player | challenge_mode : single_player | fullgame, "sp_a3_crazy_box" };
-					category = challenge ? "sp_cm" : "fullgame";
-				};
-
-				sources.m_set_divider = []( void* context, std::uint32_t x, std::uint32_t y ) {
-					auto& self       = *static_cast< engine_rig_t* >( context );
-					self.m_divider_x = x;
-					self.m_divider_y = y;
-				};
+				sources.m_run         = run_command;
+				sources.m_cvar        = read_cvar;
+				sources.m_cvar_text   = read_cvar_text;
+				sources.m_where       = where;
+				sources.m_set_divider = set_divider;
 
 				return m_snaps.install( sources );
 			}
@@ -511,93 +656,147 @@ namespace p2sr::tests {
 			}
 		};
 
-		// every path that disarms puts the player's sensitivity back as the
-		// very text they had: Reset mouse, a restart, a run's timer
-		// reset, the CM restart's load, quitting and a crash while armed.
-		bool test_restore_verbatim( ) {
-			bool ok = true;
+		// armed: the console has the snap's values, with acceleration off and raw input on.
+		bool armed( engine_rig_t& rig, const char* sensitivity ) {
+			rig.run_console( );
 
+			return rig.m_snaps.armed( ) && rig.m_cvars[ "sensitivity" ] != sensitivity &&
+			       rig.m_cvars[ "m_customaccel" ] == "0" && rig.m_cvars[ "m_rawinput" ] == "1";
+		}
+
+		// a key press arms; Reset mouse, a restart and a run's timer reset put the values back.
+		bool restores_on_reset( engine_rig_t& rig, const char* sensitivity ) {
+			// a key press arms, Reset mouse puts it back.
+			rig.m_events.dispatch( map_loaded_event_t{ "sp_a3_crazy_box" } );
+			rig.m_events.dispatch( level_start_event_t{ "sp_a3_crazy_box", 1 } );
+			if( !( armed( rig, sensitivity ) && rig.m_snaps.action( "reset" ) ) )
+				return false;
+
+			rig.run_console( );
+			if( !( rig.own( sensitivity ) ) )
+				return false;
+
+			// a restart and a run's timer reset.
+			if( !( rig.m_snaps.action( "next" ) && armed( rig, sensitivity ) ) )
+				return false;
+
+			rig.m_events.dispatch( restart_event_t{ "sp_a3_crazy_box", 2 } );
+			rig.run_console( );
+			if( !( !rig.m_snaps.armed( ) && rig.own( sensitivity ) ) )
+				return false;
+
+			if( !( rig.m_snaps.action( "next" ) && armed( rig, sensitivity ) ) )
+				return false;
+
+			rig.m_events.dispatch( timer_reset_event_t{ timer_kind_t::challenge_mode, 100 } );
+			rig.run_console( );
+			if( !( !rig.m_snaps.armed( ) && rig.own( sensitivity ) ) )
+				return false;
+
+			return true;
+		}
+
+		// the CM restart: the load puts the values back and arms again; the level end's reset whose commands still wait
+		// in the console when the next load arms keeps the player's own.
+		bool restores_on_cm_restart( engine_rig_t& rig, const char* sensitivity ) {
+			if( !( rig.m_snaps.action( "next" ) && armed( rig, sensitivity ) ) )
+				return false;
+
+			rig.m_events.dispatch( map_loaded_event_t{ "sp_a3_crazy_box" } );
+			if( !( std::find( rig.m_commands.begin( ), rig.m_commands.end( ),
+			                  std::string{ "sensitivity " } + sensitivity ) != rig.m_commands.end( ) &&
+			       armed( rig, sensitivity ) ) )
+				return false;
+
+			rig.m_events.dispatch( level_start_event_t{ "sp_a3_crazy_box", 3 } );
+			rig.m_events.dispatch( timer_reset_event_t{ timer_kind_t::challenge_mode, 200 } );
+			rig.m_events.dispatch( map_loaded_event_t{ "sp_a3_crazy_box" } );
+			rig.m_events.dispatch( level_start_event_t{ "sp_a3_crazy_box", 1 } );
+			if( !( armed( rig, sensitivity ) && rig.m_snaps.action( "reset" ) ) )
+				return false;
+
+			rig.run_console( );
+			if( !( rig.own( sensitivity ) ) )
+				return false;
+
+			return true;
+		}
+
+		// quitting, and a crash while armed: the next start's first frame.
+		bool restores_on_quit_and_crash( engine_rig_t& rig, const char* sensitivity ) {
+			// quitting while armed.
+			if( !( rig.m_snaps.action( "next" ) && armed( rig, sensitivity ) ) )
+				return false;
+
+			rig.m_snaps.shutdown( );
+			rig.run_console( );
+			if( !( rig.own( sensitivity ) ) )
+				return false;
+
+			// a crash while armed: the next start's first frame.
+			engine_rig_t next;
+			if( !( next.install( ) ) )
+				return false;
+
+			if( !( next.m_config.set_text( next.m_config.find( saved_setting ),
+			                               ( std::string{ sensitivity } + " 0.022 1 0" ).c_str( ) ) ) )
+				return false;
+
+			next.m_events.dispatch( frame_event_t{ 1, 0.016f, nullptr } );
+			next.run_console( );
+			if( !( next.own( sensitivity ) ) )
+				return false;
+
+			next.m_snaps.remove( );
+
+			return true;
+		}
+
+		// Arm at a challenge mode load off: the load arms nothing, and a key press still does.
+		bool auto_arm_off_arms_nothing( ) {
+			engine_rig_t rig;
+			if( !( rig.install( ) ) )
+				return false;
+
+			rig.m_events.dispatch( frame_event_t{ 1, 0.016f, nullptr } );
+			rig.m_snaps.set_enabled( true );
+			const setting_id_t auto_arm = rig.m_config.find( auto_arm_setting );
+			if( !( auto_arm != invalid_setting && rig.m_config.toggle( auto_arm ) &&
+			       rig.m_config.set_toggle( auto_arm, false ) ) )
+				return false;
+
+			rig.m_events.dispatch( map_loaded_event_t{ "sp_a3_crazy_box" } );
+			rig.m_events.dispatch( level_start_event_t{ "sp_a3_crazy_box", 1 } );
+			if( !( !rig.m_snaps.armed( ) && rig.m_snaps.action( "next" ) && rig.m_snaps.armed( ) ) )
+				return false;
+
+			rig.m_snaps.remove( );
+
+			return true;
+		}
+
+		// every path that disarms puts the player's sensitivity back as the very text they had.
+		bool test_restore_verbatim( ) {
 			for( const char* sensitivity : { "0.76", "1.2", "3" } ) {
 				engine_rig_t rig;
 				rig.m_cvars[ "sensitivity" ]   = sensitivity;
 				rig.m_cvars[ "m_customaccel" ] = "1";
 				rig.m_cvars[ "m_rawinput" ]    = "0";
-				ok                             = rig.install( ) && ok;
+
+				if( !rig.install( ) )
+					return false;
+
 				rig.m_events.dispatch( frame_event_t{ 1, 0.016f, nullptr } );
 				rig.m_snaps.set_enabled( true );
 
-				// a key press arms, Reset mouse puts it back.
-				const auto armed = [ & ]( ) {
-					rig.run_console( );
-					return rig.m_snaps.armed( ) && rig.m_cvars[ "sensitivity" ] != sensitivity &&
-					       rig.m_cvars[ "m_customaccel" ] == "0" && rig.m_cvars[ "m_rawinput" ] == "1";
-				};
+				if( !restores_on_reset( rig, sensitivity ) || !restores_on_cm_restart( rig, sensitivity ) ||
+				    !restores_on_quit_and_crash( rig, sensitivity ) )
+					return false;
 
-				rig.m_events.dispatch( map_loaded_event_t{ "sp_a3_crazy_box" } );
-				rig.m_events.dispatch( level_start_event_t{ "sp_a3_crazy_box", 1 } );
-				ok = ok && armed( ) && rig.m_snaps.action( "reset" );
-				rig.run_console( );
-				ok = ok && rig.own( sensitivity );
-
-				// a restart and a run's timer reset.
-				ok = ok && rig.m_snaps.action( "next" ) && armed( );
-				rig.m_events.dispatch( restart_event_t{ "sp_a3_crazy_box", 2 } );
-				rig.run_console( );
-				ok = ok && !rig.m_snaps.armed( ) && rig.own( sensitivity );
-				ok = ok && rig.m_snaps.action( "next" ) && armed( );
-				rig.m_events.dispatch( timer_reset_event_t{ timer_kind_t::challenge_mode, 100 } );
-				rig.run_console( );
-				ok = ok && !rig.m_snaps.armed( ) && rig.own( sensitivity );
-
-				// the CM restart: the load puts the values back and arms again;
-				// the level end's reset whose commands still wait in the console
-				// when the next load arms keeps the player's own.
-				ok = ok && rig.m_snaps.action( "next" ) && armed( );
-				rig.m_events.dispatch( map_loaded_event_t{ "sp_a3_crazy_box" } );
-				ok = ok &&
-				     std::find( rig.m_commands.begin( ), rig.m_commands.end( ),
-				                std::string{ "sensitivity " } + sensitivity ) != rig.m_commands.end( ) &&
-				     armed( );
-				rig.m_events.dispatch( level_start_event_t{ "sp_a3_crazy_box", 3 } );
-				rig.m_events.dispatch( timer_reset_event_t{ timer_kind_t::challenge_mode, 200 } );
-				rig.m_events.dispatch( map_loaded_event_t{ "sp_a3_crazy_box" } );
-				rig.m_events.dispatch( level_start_event_t{ "sp_a3_crazy_box", 1 } );
-				ok = ok && armed( ) && rig.m_snaps.action( "reset" );
-				rig.run_console( );
-				ok = ok && rig.own( sensitivity );
-
-				// quitting while armed.
-				ok = ok && rig.m_snaps.action( "next" ) && armed( );
-				rig.m_snaps.shutdown( );
-				rig.run_console( );
-				ok = ok && rig.own( sensitivity );
-
-				// a crash while armed: the next start's first frame.
-				engine_rig_t next;
-				ok = next.install( ) && ok;
-				ok = ok && next.m_config.set_text( next.m_config.find( saved_setting ),
-				                                   ( std::string{ sensitivity } + " 0.022 1 0" ).c_str( ) );
-				next.m_events.dispatch( frame_event_t{ 1, 0.016f, nullptr } );
-				next.run_console( );
-				ok = ok && next.own( sensitivity );
 				rig.m_snaps.remove( );
-				next.m_snaps.remove( );
 			}
 
-			// Arm at a challenge mode load off: the load arms nothing, and a key press still does.
-			engine_rig_t rig;
-			ok = rig.install( ) && ok;
-			rig.m_events.dispatch( frame_event_t{ 1, 0.016f, nullptr } );
-			rig.m_snaps.set_enabled( true );
-			const setting_id_t auto_arm = rig.m_config.find( auto_arm_setting );
-			ok                          = ok && auto_arm != invalid_setting && rig.m_config.toggle( auto_arm ) &&
-			     rig.m_config.set_toggle( auto_arm, false );
-			rig.m_events.dispatch( map_loaded_event_t{ "sp_a3_crazy_box" } );
-			rig.m_events.dispatch( level_start_event_t{ "sp_a3_crazy_box", 1 } );
-			ok = ok && !rig.m_snaps.armed( ) && rig.m_snaps.action( "next" ) && rig.m_snaps.armed( );
-			rig.m_snaps.remove( );
-
-			return ok;
+			return auto_arm_off_arms_nothing( );
 		}
 
 		struct chunk_random_t {
@@ -648,6 +847,7 @@ namespace p2sr::tests {
 			if( !box || box->m_steps.size( ) != 3 || box->m_steps[ 1 ].m_kind != snap_kind_t::turn )
 				return false;
 
+			// the turn, and the dividers it arms.
 			const snap_step_t& step = box->m_steps[ 1 ];
 			snap_values_t      values;
 
@@ -657,12 +857,13 @@ namespace p2sr::tests {
 			const axis_dividers_t dividers = snap_dividers( step, values, 0.76f, 0.022f, true );
 
 			// 2 / ( 0.76 * 0.022 ) = 119.6 raw counts a turn count; pitch the row's 500.
-			bool ok = dividers.m_x == 120 && dividers.m_y == 500 && values.m_sensitivity == 0.0001f &&
-			          values.m_yaw == 20000.0f;
+			if( !( dividers.m_x == 120 && dividers.m_y == 500 && values.m_sensitivity == 0.0001f &&
+			       values.m_yaw == 20000.0f ) )
+				return false;
 
 			const view_t start{ 24.2f, -90.0f };
 
-			for( std::uint32_t seed = 1; seed <= 200 && ok; ++seed ) {
+			for( std::uint32_t seed = 1; seed <= 200; ++seed ) {
 				CountDivider divider;
 				divider.set( dividers.m_x, dividers.m_y );
 
@@ -681,18 +882,22 @@ namespace p2sr::tests {
 					raw += x;
 					given += game_x;
 					const std::int64_t bin = raw + 60 >= 0 ? ( raw + 60 ) / 120 : -( ( 59 - raw ) / 120 );
-					ok                     = ok && given == bin && close( view.m_pitch, start.m_pitch, 0.001f ) &&
-					     close( wrap_yaw( view.m_yaw - ( start.m_yaw - 2.0f * static_cast< float >( bin ) ) ), 0.0f,
-					            0.0001f );
+					if( !( given == bin && close( view.m_pitch, start.m_pitch, 0.001f ) &&
+					       close( wrap_yaw( view.m_yaw - ( start.m_yaw - 2.0f * static_cast< float >( bin ) ) ), 0.0f,
+					              0.0001f ) ) )
+						return false;
 				}
 
-				ok = ok && raw == home &&
-				     ( home < -60 || home >= 60 || ( given == 0 && close( view.m_yaw, -90.0f, 0.0001f ) ) );
+				if( !( raw == home &&
+				       ( home < -60 || home >= 60 || ( given == 0 && close( view.m_yaw, -90.0f, 0.0001f ) ) ) ) )
+					return false;
 			}
 
 			// its first snap (1 down, yaw locked) never turns yaw, whatever x does.
-			const snap_step_t& down     = box->m_steps[ 0 ];
-			ok                          = ok && snap_values( down, 0.76f, 500, values );
+			const snap_step_t& down = box->m_steps[ 0 ];
+			if( !( snap_values( down, 0.76f, 500, values ) ) )
+				return false;
+
 			const axis_dividers_t first = snap_dividers( down, values, 0.76f, 0.022f, true );
 			CountDivider          divider;
 			divider.set( first.m_x, first.m_y );
@@ -703,10 +908,11 @@ namespace p2sr::tests {
 				int game_y = y;
 				divider.apply( game_x, game_y );
 				view = apply_counts( view, values, game_x, game_y );
-				ok   = ok && view.m_yaw == -90.0f;
+				if( !( view.m_yaw == -90.0f ) )
+					return false;
 			}
 
-			return ok && values.m_yaw == 0.0f;
+			return values.m_yaw == 0.0f;
 		}
 
 		// a mini-snap's counts come from the net hand movement: fed in any
@@ -720,13 +926,17 @@ namespace p2sr::tests {
 				return false;
 
 			const axis_dividers_t dividers = snap_dividers( step, values, 2.0f, 0.022f, true );
-			bool ok = dividers.m_x == 45 && dividers.m_y == 45 && values.m_counts_x == 48 && values.m_counts_y == -10;
+			if( !( dividers.m_x == 45 && dividers.m_y == 45 && values.m_counts_x == 48 && values.m_counts_y == -10 ) )
+				return false;
 
+			// where those counts land.
 			const view_t from{ 0.0f, -90.0f };
 			const view_t landed = apply_counts( from, values, values.m_counts_x, values.m_counts_y );
 
-			ok = ok && lands( step, 2.0f );
-			for( std::uint32_t seed = 1; seed <= 200 && ok; ++seed ) {
+			if( !( lands( step, 2.0f ) ) )
+				return false;
+
+			for( std::uint32_t seed = 1; seed <= 200; ++seed ) {
 				CountDivider divider;
 				divider.set( dividers.m_x, dividers.m_y );
 
@@ -753,40 +963,46 @@ namespace p2sr::tests {
 
 				// the same counts every time; the angle they make is the one,
 				// and the game's float, read by read, stays on it.
-				ok = ok && game_x == 48 && game_y == -10 &&
-				     apply_counts( from, values, static_cast< std::int32_t >( game_x ),
-				                   static_cast< std::int32_t >( game_y ) )
-				             .m_yaw == landed.m_yaw &&
-				     close( view.m_pitch, landed.m_pitch, 0.0005f ) &&
-				     close( wrap_yaw( view.m_yaw - landed.m_yaw ), 0.0f, 0.0005f );
+				if( !( game_x == 48 && game_y == -10 &&
+				       apply_counts( from, values, static_cast< std::int32_t >( game_x ),
+				                     static_cast< std::int32_t >( game_y ) )
+				               .m_yaw == landed.m_yaw &&
+				       close( view.m_pitch, landed.m_pitch, 0.0005f ) &&
+				       close( wrap_yaw( view.m_yaw - landed.m_yaw ), 0.0f, 0.0005f ) ) )
+					return false;
 			}
 
-			return ok;
+			return true;
+		}
+
+		// the dividers a plain snap between two views arms; {0, 0} when it has no values.
+		axis_dividers_t dividers_of( float from_pitch, float from_yaw, float to_pitch, float to_yaw, axis_lock_t lock,
+		                             float own, float yaw ) {
+			const snap_step_t step = step_of( from_pitch, from_yaw, to_pitch, to_yaw, snap_kind_t::snap, lock );
+			snap_values_t     values;
+
+			if( !snap_values( step, own, 500, values ) )
+				return { 0, 0 };
+
+			return auto_dividers( values, own, yaw );
 		}
 
 		// the auto count divider: per axis, the raw counts the
 		// player's own sensitivity needs to turn the step's angle, rounded, at
 		// least 1; an axis the step doesn't turn stays 1:1.
 		bool test_auto_divider( ) {
-			const auto dividers = []( float from_pitch, float from_yaw, float to_pitch, float to_yaw, axis_lock_t lock,
-			                          float own, float yaw ) {
-				const snap_step_t step = step_of( from_pitch, from_yaw, to_pitch, to_yaw, snap_kind_t::snap, lock );
-				snap_values_t     values;
-
-				return snap_values( step, own, 500, values ) ? auto_dividers( values, own, yaw )
-				                                             : axis_dividers_t{ 0, 0 };
-			};
-
 			// 90 degrees of yaw at sensitivity 2, m_yaw 0.022: 90 / 0.044 = 2045.45.
-			const axis_dividers_t yaw = dividers( 0.0f, 0.0f, 0.0f, 90.0f, axis_lock_t::yaw_only, 2.0f, 0.022f );
+			const axis_dividers_t yaw = dividers_of( 0.0f, 0.0f, 0.0f, 90.0f, axis_lock_t::yaw_only, 2.0f, 0.022f );
 
 			// Crazy Box: 58.448 up (1328.36 counts), 90 right; m_yaw doubled halves x.
-			const axis_dividers_t box  = dividers( 0.0f, -90.0f, -58.448f, -180.0f, axis_lock_t::both, 2.0f, 0.022f );
-			const axis_dividers_t fast = dividers( 0.0f, -90.0f, -58.448f, -180.0f, axis_lock_t::both, 2.0f, 0.044f );
+			const axis_dividers_t box = dividers_of( 0.0f, -90.0f, -58.448f, -180.0f, axis_lock_t::both, 2.0f, 0.022f );
+			const axis_dividers_t fast = dividers_of( 0.0f, -90.0f, -58.448f, -180.0f, axis_lock_t::both, 2.0f,
+			                                          0.044f );
 
 			// a tiny turn still needs one count; a pitch-only step leaves x 1:1.
-			const axis_dividers_t tiny  = dividers( 0.0f, 0.0f, -0.01f, 0.01f, axis_lock_t::both, 2.0f, 0.022f );
-			const axis_dividers_t pitch = dividers( 0.0f, 0.0f, -45.0f, 0.0f, axis_lock_t::pitch_only, 1.0f, 0.022f );
+			const axis_dividers_t tiny  = dividers_of( 0.0f, 0.0f, -0.01f, 0.01f, axis_lock_t::both, 2.0f, 0.022f );
+			const axis_dividers_t pitch = dividers_of( 0.0f, 0.0f, -45.0f, 0.0f, axis_lock_t::pitch_only, 1.0f,
+			                                           0.022f );
 			snap_values_t         held{ 1.0f, 1.0f, 1, 0, 0 };
 			const axis_dividers_t none = auto_dividers( held, 0.0f, 0.022f );
 
@@ -813,18 +1029,21 @@ namespace p2sr::tests {
 		// a load arms only in challenge mode; the hints
 		// name the binds, never SAR's aliases.
 		bool test_load_and_hints( ) {
-			bool ok = load_may_arm( true ) && !load_may_arm( false ) &&
-			          player_hint( "1 down, viewsnap_next" ) == "1 down, then Arm next snap" &&
-			          player_hint( "0.000 yaw viewsnap_next" ) == "0.000 yaw, then Arm next snap";
+			if( !( load_may_arm( true ) && !load_may_arm( false ) &&
+			       player_hint( "1 down, viewsnap_next" ) == "1 down, then Arm next snap" &&
+			       player_hint( "0.000 yaw viewsnap_next" ) == "0.000 yaw, then Arm next snap" ) )
+				return false;
 
 			for( const snap_route_t& route : srconfigs_routes( ) ) {
-				ok = ok && player_hint( route.m_intro ).find( "viewsnap" ) == std::string::npos;
+				if( !( player_hint( route.m_intro ).find( "viewsnap" ) == std::string::npos ) )
+					return false;
 
 				for( const snap_step_t& step : route.m_steps )
-					ok = ok && player_hint( step.m_hint ).find( "viewsnap" ) == std::string::npos;
+					if( !( player_hint( step.m_hint ).find( "viewsnap" ) == std::string::npos ) )
+						return false;
 			}
 
-			return ok;
+			return true;
 		}
 
 		// the player's routes keep every field through the config, floats exactly.
@@ -859,23 +1078,28 @@ namespace p2sr::tests {
 			routes[ 2 ].m_places.m_maps.clear( );  // names no map: dropped
 			const std::vector< snap_route_t > back = parse_routes( routes_text( routes ).c_str( ) );
 
-			bool ok = back.size( ) == 2 && parse_routes( "" ).empty( ) && parse_routes( "{ }" ).empty( ) &&
-			          parse_routes( "[ { \"name\": \"x\" } ]" ).empty( );
-			for( std::size_t index = 0; ok && index < back.size( ); ++index ) {
+			if( !( back.size( ) == 2 && parse_routes( "" ).empty( ) && parse_routes( "{ }" ).empty( ) &&
+			       parse_routes( "[ { \"name\": \"x\" } ]" ).empty( ) ) )
+				return false;
+
+			for( std::size_t index = 0; index < back.size( ); ++index ) {
 				const snap_route_t& from = routes[ index ];
 				const snap_route_t& to   = back[ index ];
 
-				ok = !to.m_builtin && to.m_name == from.m_name && to.m_places.m_where == from.m_places.m_where &&
-				     to.m_places.m_maps == from.m_places.m_maps && to.m_choice == from.m_choice &&
-				     to.m_variant == from.m_variant && to.m_intro == from.m_intro && to.m_auto_arm == from.m_auto_arm &&
-				     to.m_category == from.m_category && to.m_not_category == from.m_not_category &&
-				     to.m_steps.size( ) == from.m_steps.size( );
-				for( std::size_t step = 0; ok && step < to.m_steps.size( ); ++step ) {
+				if( !( !to.m_builtin && to.m_name == from.m_name && to.m_places.m_where == from.m_places.m_where &&
+				       to.m_places.m_maps == from.m_places.m_maps && to.m_choice == from.m_choice &&
+				       to.m_variant == from.m_variant && to.m_intro == from.m_intro &&
+				       to.m_auto_arm == from.m_auto_arm && to.m_category == from.m_category &&
+				       to.m_not_category == from.m_not_category && to.m_steps.size( ) == from.m_steps.size( ) ) )
+					return false;
+
+				for( std::size_t step = 0; step < to.m_steps.size( ); ++step ) {
 					const snap_step_t& a = from.m_steps[ step ];
 					const snap_step_t& b = to.m_steps[ step ];
-					ok = a.m_kind == b.m_kind && a.m_from_pitch == b.m_from_pitch && a.m_from_yaw == b.m_from_yaw &&
-					     a.m_to_pitch == b.m_to_pitch && a.m_to_yaw == b.m_to_yaw && a.m_turn == b.m_turn &&
-					     a.m_lock == b.m_lock && a.m_hint == b.m_hint;
+					if( !( a.m_kind == b.m_kind && a.m_from_pitch == b.m_from_pitch && a.m_from_yaw == b.m_from_yaw &&
+					       a.m_to_pitch == b.m_to_pitch && a.m_to_yaw == b.m_to_yaw && a.m_turn == b.m_turn &&
+					       a.m_lock == b.m_lock && a.m_hint == b.m_hint ) )
+						return false;
 				}
 			}
 
@@ -884,17 +1108,18 @@ namespace p2sr::tests {
 			    "[ { \"name\": \"x\", \"maps\": [ \"m\" ], \"steps\": [ { \"kind\": \"yaw_only\", \"divider\": 750 }, "
 			    "{ \"kind\": \"pitch_only\" }, { \"kind\": \"full\" }, { \"kind\": \"turn\", \"lock\": \"yaw\" } ] } "
 			    "]" );
-			ok = ok && old.size( ) == 1 && old[ 0 ].m_steps.size( ) == 4 &&
-			     old[ 0 ].m_steps[ 0 ].m_kind == snap_kind_t::snap &&
-			     old[ 0 ].m_steps[ 0 ].m_lock == axis_lock_t::yaw_only &&
-			     old[ 0 ].m_steps[ 1 ].m_lock == axis_lock_t::pitch_only &&
-			     old[ 0 ].m_steps[ 2 ].m_kind == snap_kind_t::snap &&
-			     old[ 0 ].m_steps[ 2 ].m_lock == axis_lock_t::both &&
-			     old[ 0 ].m_steps[ 3 ].m_lock == axis_lock_t::both &&
-			     routes_text( old ).find( "divider" ) == std::string::npos;
+			if( !( old.size( ) == 1 && old[ 0 ].m_steps.size( ) == 4 &&
+			       old[ 0 ].m_steps[ 0 ].m_kind == snap_kind_t::snap &&
+			       old[ 0 ].m_steps[ 0 ].m_lock == axis_lock_t::yaw_only &&
+			       old[ 0 ].m_steps[ 1 ].m_lock == axis_lock_t::pitch_only &&
+			       old[ 0 ].m_steps[ 2 ].m_kind == snap_kind_t::snap &&
+			       old[ 0 ].m_steps[ 2 ].m_lock == axis_lock_t::both &&
+			       old[ 0 ].m_steps[ 3 ].m_lock == axis_lock_t::both &&
+			       routes_text( old ).find( "divider" ) == std::string::npos ) )
+				return false;
 
 			const snap_step_t step = recorded_step( -95.0f, 270.0f, 12.5f, -190.0f );
-			return ok && step.m_kind == snap_kind_t::snap && step.m_from_pitch == -89.0f &&
+			return step.m_kind == snap_kind_t::snap && step.m_from_pitch == -89.0f &&
 			       close( step.m_from_yaw, -90.0f ) && step.m_to_pitch == 12.5f && close( step.m_to_yaw, 170.0f ) &&
 			       step.m_hint == "1 down 1 right" &&
 			       direction_hint( step_of( 89.0f, 45.0f, -20.0f, -160.0f ) ) == "1 up 1 left" &&
@@ -919,6 +1144,39 @@ namespace p2sr::tests {
 			std::vector< std::string > m_toasts;
 		};
 
+		// the recorder rig's sources: nothing to read from the console, toasts kept.
+		bool accept_command( void*, const char* ) {
+			return true;
+		}
+
+		bool no_cvar( void*, const char*, float& ) {
+			return false;
+		}
+
+		void keep_toast( void* context, const char* text, bool ) {
+			static_cast< recorder_rig_t* >( context )->m_toasts.emplace_back( text );
+		}
+
+		void recorder_where( void* context, settings::here_t& here, bool& challenge, std::string& category ) {
+			here      = { single_player | challenge_mode, static_cast< recorder_rig_t* >( context )->m_map };
+			challenge = true;
+			category  = "sp_cm";
+		}
+
+		bool read_view( void* context, float& pitch, float& yaw ) {
+			pitch = static_cast< recorder_rig_t* >( context )->m_pitch;
+			yaw   = static_cast< recorder_rig_t* >( context )->m_yaw;
+
+			return true;
+		}
+
+		void collect_into_rig( viewsnaps::sources_t& sources ) {
+			sources.m_run   = accept_command;
+			sources.m_cvar  = no_cvar;
+			sources.m_toast = keep_toast;
+			sources.m_where = recorder_where;
+		}
+
 		bool test_recorder( ) {
 			recorder_rig_t       rig;
 			TempFolder           data{ "viewsnaps_recorder" };
@@ -930,68 +1188,68 @@ namespace p2sr::tests {
 			sources.m_context     = &rig;
 			sources.m_base_folder = base.c_str( );
 			sources.m_user_folder = user.c_str( );
-			sources.m_run         = []( void*, const char* ) { return true; };
-			sources.m_cvar        = []( void*, const char*, float& ) { return false; };
-			sources.m_toast       = []( void* context, const char* text, bool ) {
-                static_cast< recorder_rig_t* >( context )->m_toasts.emplace_back( text );
-			};
+			collect_into_rig( sources );
+			sources.m_view = read_view;
 
-			sources.m_where = []( void* context, settings::here_t& here, bool& challenge, std::string& category ) {
-				here      = { single_player | challenge_mode, static_cast< recorder_rig_t* >( context )->m_map };
-				challenge = true;
-				category  = "sp_cm";
-			};
+			if( !( rig.m_snaps.install( sources ) ) )
+				return false;
 
-			sources.m_view = []( void* context, float& pitch, float& yaw ) {
-				pitch = static_cast< recorder_rig_t* >( context )->m_pitch;
-				yaw   = static_cast< recorder_rig_t* >( context )->m_yaw;
-
-				return true;
-			};
-
-			bool ok = rig.m_snaps.install( sources );
 			rig.m_events.dispatch( level_start_event_t{ "sp_a2_bts3", 1 } );
 			const snap_route_t* builtin = rig.m_snaps.route( );
-			ok                          = ok && builtin && builtin->m_builtin;
+			if( !( builtin && builtin->m_builtin ) )
+				return false;
 
-			ok = ok && rig.m_snaps.origin( ) == Viewsnaps::set_origin_t::base && rig.m_snaps.has_base( );
+			if( !( rig.m_snaps.origin( ) == Viewsnaps::set_origin_t::base && rig.m_snaps.has_base( ) ) )
+				return false;
+
 			const std::size_t base_count = rig.m_snaps.map_set( ).size( );
 
 			// Run mode records too: it only reads the view (the rig starts in Run mode).
 			// on the base set the snap starts a route of the player's, and the
 			// whole set becomes their own file: base routes and theirs.
-			ok = ok && base_count > 0 && rig.m_snaps.may_record( ) && rig.m_snaps.action( "record" ) &&
-			     rig.m_snaps.recording( );
+			if( !( base_count > 0 && rig.m_snaps.may_record( ) && rig.m_snaps.action( "record" ) &&
+			       rig.m_snaps.recording( ) ) )
+				return false;
+
 			rig.m_pitch = -20.0f;
 			rig.m_yaw   = 200.0f;
-			ok          = ok && rig.m_snaps.record( ) && !rig.m_snaps.recording( ) &&
-			     rig.m_snaps.origin( ) == Viewsnaps::set_origin_t::user &&
-			     rig.m_snaps.map_set( ).size( ) == base_count + 1;
+			if( !( rig.m_snaps.record( ) && !rig.m_snaps.recording( ) &&
+			       rig.m_snaps.origin( ) == Viewsnaps::set_origin_t::user &&
+			       rig.m_snaps.map_set( ).size( ) == base_count + 1 ) )
+				return false;
+
 			const snap_route_t& mine = *rig.m_snaps.map_set( ).back( );
-			ok = ok && mine.m_places.m_maps.size( ) == 1 && mine.m_places.m_maps[ 0 ] == "sp_a2_bts3" &&
-			     mine.m_steps.size( ) == 1 && mine.m_steps[ 0 ].m_from_pitch == 89.0f &&
-			     mine.m_steps[ 0 ].m_from_yaw == 45.0f && mine.m_steps[ 0 ].m_to_pitch == -20.0f &&
-			     close( mine.m_steps[ 0 ].m_to_yaw, -160.0f ) && !mine.m_builtin &&
-			     rig.m_snaps.editing( ) == static_cast< std::int32_t >( base_count );
+			if( !( mine.m_places.m_maps.size( ) == 1 && mine.m_places.m_maps[ 0 ] == "sp_a2_bts3" &&
+			       mine.m_steps.size( ) == 1 && mine.m_steps[ 0 ].m_from_pitch == 89.0f &&
+			       mine.m_steps[ 0 ].m_from_yaw == 45.0f && mine.m_steps[ 0 ].m_to_pitch == -20.0f &&
+			       close( mine.m_steps[ 0 ].m_to_yaw, -160.0f ) && !mine.m_builtin &&
+			       rig.m_snaps.editing( ) == static_cast< std::int32_t >( base_count ) ) )
+				return false;
 
 			// a second snap goes to the same route, marked for the panel; the map's file keeps the set.
-			ok = ok && rig.m_snaps.recorded_index( ) == 0 && rig.m_snaps.record( ) && rig.m_snaps.record( ) &&
-			     rig.m_snaps.map_set( ).back( )->m_steps.size( ) == 2 && rig.m_snaps.recorded_index( ) == 1;
+			if( !( rig.m_snaps.recorded_index( ) == 0 && rig.m_snaps.record( ) && rig.m_snaps.record( ) &&
+			       rig.m_snaps.map_set( ).back( )->m_steps.size( ) == 2 && rig.m_snaps.recorded_index( ) == 1 ) )
+				return false;
+
 			const std::vector< snap_route_t > saved = read_route_folder( user, false );
-			ok = ok && saved.size( ) == base_count + 1 && saved.back( ).m_steps.size( ) == 2 &&
-			     std::filesystem::exists( std::filesystem::u8path( user + "/sp_a2_bts3.viewsnaps.json" ) );
+			if( !( saved.size( ) == base_count + 1 && saved.back( ).m_steps.size( ) == 2 &&
+			       std::filesystem::exists( std::filesystem::u8path( user + "/sp_a2_bts3.viewsnaps.json" ) ) ) )
+				return false;
 
 			// the player's set replaces the base set as a whole: an empty one is still theirs.
-			ok = ok && rig.m_snaps.save_set( { } ) && rig.m_snaps.map_set( ).empty( ) && !rig.m_snaps.route( ) &&
-			     rig.m_snaps.origin( ) == Viewsnaps::set_origin_t::user &&
-			     std::filesystem::exists( std::filesystem::u8path( user + "/sp_a2_bts3.viewsnaps.json" ) );
+			if( !( rig.m_snaps.save_set( { } ) && rig.m_snaps.map_set( ).empty( ) && !rig.m_snaps.route( ) &&
+			       rig.m_snaps.origin( ) == Viewsnaps::set_origin_t::user &&
+			       std::filesystem::exists( std::filesystem::u8path( user + "/sp_a2_bts3.viewsnaps.json" ) ) ) )
+				return false;
 
 			// Reset to base deletes their file only: the base set is back.
-			ok = ok && rig.m_snaps.reset_to_base( ) && rig.m_snaps.origin( ) == Viewsnaps::set_origin_t::base &&
-			     rig.m_snaps.map_set( ).size( ) == base_count && rig.m_snaps.route( ) &&
-			     rig.m_snaps.route( )->m_builtin &&
-			     !std::filesystem::exists( std::filesystem::u8path( user + "/sp_a2_bts3.viewsnaps.json" ) ) &&
-			     !rig.m_snaps.reset_to_base( );
+			if( !( rig.m_snaps.reset_to_base( ) && rig.m_snaps.origin( ) == Viewsnaps::set_origin_t::base &&
+			       rig.m_snaps.map_set( ).size( ) == base_count && rig.m_snaps.route( ) &&
+			       rig.m_snaps.route( )->m_builtin &&
+			       !std::filesystem::exists( std::filesystem::u8path( user + "/sp_a2_bts3.viewsnaps.json" ) ) &&
+			       !rig.m_snaps.reset_to_base( ) ) )
+				return false;
+
 			rig.m_snaps.remove( );
 
 			// a file from before sets sat beside the base routes: the base routes
@@ -1005,32 +1263,45 @@ namespace p2sr::tests {
 			old.push_back( extra );
 			std::string text = route_file_text( old, { } );
 			text.replace( text.find( "\"version\": " + std::to_string( file_version ) ), 12, "\"version\": 1" );
-			ok = ok && write_file( user + "/sp_a3_crazy_box.viewsnaps.json", text ) && rig.m_snaps.install( sources );
+			if( !( write_file( user + "/sp_a3_crazy_box.viewsnaps.json", text ) && rig.m_snaps.install( sources ) ) )
+				return false;
+
 			rig.m_map        = "sp_a3_crazy_box";
 			const auto crazy = rig.m_snaps.map_set( );
-			ok               = ok && rig.m_snaps.origin( ) == Viewsnaps::set_origin_t::user && crazy.size( ) == 4 &&
-			     crazy[ 0 ]->m_variant == "hard" && crazy[ 0 ]->m_steps.size( ) == 1 && crazy[ 1 ]->m_name == "Mine" &&
-			     crazy[ 2 ]->m_variant == "easy" && crazy[ 3 ]->m_variant == "cm";
+			if( !( rig.m_snaps.origin( ) == Viewsnaps::set_origin_t::user && crazy.size( ) == 4 &&
+			       crazy[ 0 ]->m_variant == "hard" && crazy[ 0 ]->m_steps.size( ) == 1 &&
+			       crazy[ 1 ]->m_name == "Mine" && crazy[ 2 ]->m_variant == "easy" && crazy[ 3 ]->m_variant == "cm" ) )
+				return false;
+
 			std::string again;
-			ok = ok && read_file( user + "/sp_a3_crazy_box.viewsnaps.json", again ) &&
-			     again.find( "\"version\": 3" ) != std::string::npos;
+			if( !( read_file( user + "/sp_a3_crazy_box.viewsnaps.json", again ) &&
+			       again.find( "\"version\": 3" ) != std::string::npos ) )
+				return false;
+
 			rig.m_snaps.remove( );
-			ok = ok && rig.m_snaps.install( sources ) && rig.m_snaps.map_set( ).size( ) == 4;
+			if( !( rig.m_snaps.install( sources ) && rig.m_snaps.map_set( ).size( ) == 4 ) )
+				return false;
+
 			rig.m_snaps.remove( );
 
 			// a version 2 file keeps its routes and is written again: its
 			// yaw_only snap as a pitch-locked snap, its own divider gone.
-			ok = ok &&
-			     write_file( user + "/sp_a3_crazy_box.viewsnaps.json",
-			                 "{ \"version\": 2, \"routes\": [ { \"name\": \"Two\", \"maps\": [ \"sp_a3_crazy_box\" ], "
-			                 "\"steps\": [ { \"kind\": \"yaw_only\", \"to_yaw\": 90, \"divider\": 750 } ] } ] }" ) &&
-			     rig.m_snaps.install( sources );
+			if( !( write_file(
+			           user + "/sp_a3_crazy_box.viewsnaps.json",
+			           "{ \"version\": 2, \"routes\": [ { \"name\": \"Two\", \"maps\": [ \"sp_a3_crazy_box\" ], "
+			           "\"steps\": [ { \"kind\": \"yaw_only\", \"to_yaw\": 90, \"divider\": 750 } ] } ] }" ) &&
+			       rig.m_snaps.install( sources ) ) )
+				return false;
+
 			rig.m_map = "sp_a3_crazy_box";
-			ok        = ok && rig.m_snaps.map_set( ).size( ) == 1 &&
-			     rig.m_snaps.map_set( )[ 0 ]->m_steps[ 0 ].m_lock == axis_lock_t::yaw_only &&
-			     read_file( user + "/sp_a3_crazy_box.viewsnaps.json", again ) &&
-			     again.find( "\"version\": 3" ) != std::string::npos &&
-			     again.find( "\"lock\": \"yaw\"" ) != std::string::npos && again.find( "divider" ) == std::string::npos;
+			if( !( rig.m_snaps.map_set( ).size( ) == 1 &&
+			       rig.m_snaps.map_set( )[ 0 ]->m_steps[ 0 ].m_lock == axis_lock_t::yaw_only &&
+			       read_file( user + "/sp_a3_crazy_box.viewsnaps.json", again ) &&
+			       again.find( "\"version\": 3" ) != std::string::npos &&
+			       again.find( "\"lock\": \"yaw\"" ) != std::string::npos &&
+			       again.find( "divider" ) == std::string::npos ) )
+				return false;
+
 			rig.m_snaps.remove( );
 			rig.m_map = "sp_a2_bts3";
 
@@ -1039,143 +1310,179 @@ namespace p2sr::tests {
 			old = srconfigs_routes( );
 			old.resize( 2 );
 			const setting_id_t setting = rig.m_config.find( routes_setting );
-			ok = ok && setting != invalid_setting && rig.m_config.set_text( setting, routes_text( old ).c_str( ) ) &&
-			     rig.m_snaps.install( sources );
-			ok = ok && std::string{ rig.m_config.text( setting ) } == "[]" &&
-			     std::filesystem::exists(
-			         std::filesystem::u8path( user + "/" + old[ 0 ].m_places.m_maps[ 0 ] + ".viewsnaps.json" ) );
+			if( !( setting != invalid_setting && rig.m_config.set_text( setting, routes_text( old ).c_str( ) ) &&
+			       rig.m_snaps.install( sources ) ) )
+				return false;
+
+			if( !( std::string{ rig.m_config.text( setting ) } == "[]" &&
+			       std::filesystem::exists(
+			           std::filesystem::u8path( user + "/" + old[ 0 ].m_places.m_maps[ 0 ] + ".viewsnaps.json" ) ) ) )
+				return false;
+
 			rig.m_snaps.remove( );
 
-			return ok;
+			return true;
 		}
 
 		// the route a map arms is picked per map and kept (viewsnaps.picks);
 		// Try snap picks the route and arms, and says why when it can't.
+		snap_route_t page_route( const char* name, std::size_t steps, bool builtin ) {
+			snap_route_t made;
+			made.m_name = name;
+			made.m_steps.resize( steps );
+			made.m_builtin = builtin;
+
+			return made;
+		}
+
 		// the Settings page's rows: the player's routes first, a base route its
 		// map's own file replaces can't be used, and the pick marks the one in
 		// use; without one, the map's first route is (it arms there).
 		bool test_page_rows( ) {
-			const auto route = []( const char* name, std::size_t steps, bool builtin ) {
-				snap_route_t made;
-				made.m_name = name;
-				made.m_steps.resize( steps );
-				made.m_builtin = builtin;
-
-				return made;
-			};
-
 			std::vector< route_file_t > yours{
-			    { "sp_a2_bts3", 2, { route( "Mine", 1, false ), route( "Other", 2, false ) } } };
+			    { "sp_a2_bts3", 2, { page_route( "Mine", 1, false ), page_route( "Other", 2, false ) } } };
 			std::vector< route_file_t > base{
-			    { "sp_a2_bts3", 2, { route( "Base", 1, true ) } },
-			    { "sp_a3_jump_intro", 2, { route( "Jump", 3, true ), route( "Jump 2", 1, true ) } } };
+			    { "sp_a2_bts3", 2, { page_route( "Base", 1, true ) } },
+			    { "sp_a3_jump_intro", 2, { page_route( "Jump", 3, true ), page_route( "Jump 2", 1, true ) } } };
 
 			std::vector< page_row_t > rows = list_rows(
 			    yours, base, picks_set( "", "sp_a2_bts3", pick_key( yours[ 0 ].m_routes[ 1 ] ) ), "sp_a2_bts3" );
-			bool ok = rows.size( ) == 5 && rows[ 0 ].m_yours && rows[ 0 ].m_first && rows[ 0 ].m_can_use &&
-			          !rows[ 0 ].m_used && rows[ 1 ].m_used && !rows[ 1 ].m_first && rows[ 0 ].m_current;
-			ok = ok && !rows[ 2 ].m_yours && rows[ 2 ].m_first_base && rows[ 2 ].m_replaced && !rows[ 2 ].m_can_use &&
-			     !rows[ 2 ].m_used;
-			ok = ok && !rows[ 3 ].m_current && !rows[ 3 ].m_can_use && rows[ 3 ].m_used && rows[ 4 ].m_can_use &&
-			     !rows[ 4 ].m_used && rows[ 4 ].m_index == 4 && !rows[ 3 ].m_first_base && rows[ 4 ].m_route == 1;
+			if( !( rows.size( ) == 5 && rows[ 0 ].m_yours && rows[ 0 ].m_first && rows[ 0 ].m_can_use &&
+			       !rows[ 0 ].m_used && rows[ 1 ].m_used && !rows[ 1 ].m_first && rows[ 0 ].m_current ) )
+				return false;
+
+			if( !( !rows[ 2 ].m_yours && rows[ 2 ].m_first_base && rows[ 2 ].m_replaced && !rows[ 2 ].m_can_use &&
+			       !rows[ 2 ].m_used ) )
+				return false;
+
+			if( !( !rows[ 3 ].m_current && !rows[ 3 ].m_can_use && rows[ 3 ].m_used && rows[ 4 ].m_can_use &&
+			       !rows[ 4 ].m_used && rows[ 4 ].m_index == 4 && !rows[ 3 ].m_first_base && rows[ 4 ].m_route == 1 ) )
+				return false;
 
 			// Loaded now marks what arms on the map loaded now: the picked route
 			// only, never its map's first route or the base route its file replaces.
-			ok = ok && !rows[ 0 ].m_loaded && rows[ 1 ].m_loaded && !rows[ 2 ].m_loaded && !rows[ 3 ].m_loaded &&
-			     !rows[ 4 ].m_loaded;
+			if( !( !rows[ 0 ].m_loaded && rows[ 1 ].m_loaded && !rows[ 2 ].m_loaded && !rows[ 3 ].m_loaded &&
+			       !rows[ 4 ].m_loaded ) )
+				return false;
+
 			rows = list_rows( yours, base, "", "sp_a2_bts3" );
-			ok   = ok && rows[ 0 ].m_loaded && !rows[ 1 ].m_loaded && !rows[ 2 ].m_loaded;
+			if( !( rows[ 0 ].m_loaded && !rows[ 1 ].m_loaded && !rows[ 2 ].m_loaded ) )
+				return false;
+
 			rows = list_rows( { }, base, "", "sp_a3_jump_intro" );
-			ok   = ok && !rows[ 0 ].m_loaded && rows[ 1 ].m_loaded && !rows[ 2 ].m_loaded;
+			if( !( !rows[ 0 ].m_loaded && rows[ 1 ].m_loaded && !rows[ 2 ].m_loaded ) )
+				return false;
+
 			rows = list_rows( { }, base, "", "" );
-			ok   = ok && rows.size( ) == 3 && rows[ 0 ].m_first_base && !rows[ 0 ].m_replaced && rows[ 0 ].m_used &&
-			     rows[ 1 ].m_used && !rows[ 2 ].m_used;
+			if( !( rows.size( ) == 3 && rows[ 0 ].m_first_base && !rows[ 0 ].m_replaced && rows[ 0 ].m_used &&
+			       rows[ 1 ].m_used && !rows[ 2 ].m_used ) )
+				return false;
 
 			// a pick of a route the map no longer has falls back to its first.
 			rows = list_rows( { }, base, picks_set( "", "sp_a3_jump_intro", "srconfigs:Gone" ), "" );
-			ok   = ok && rows[ 1 ].m_used && !rows[ 2 ].m_used;
+			if( !( rows[ 1 ].m_used && !rows[ 2 ].m_used ) )
+				return false;
 
-			return ok;
+			return true;
+		}
+
+		snap_route_t choice_route( const char* variant, settings::condition_t where, bool builtin,
+		                           const char* name = "Secret Panel" ) {
+			snap_route_t made;
+			made.m_name           = name;
+			made.m_choice         = *variant ? "viewsnap_secret_panel" : "";
+			made.m_variant        = variant;
+			made.m_places.m_where = where;
+			made.m_places.m_maps  = { "sp_a1_intro7" };
+			made.m_builtin        = builtin;
+			made.m_steps.resize( 2 );
+
+			return made;
 		}
 
 		// routes of one map that share a name: each is told apart by
 		// its variant or place, Use's pick marks only its own choice, and a
 		// map's name shows once.
 		bool test_page_choices( ) {
-			const auto route = []( const char* variant, settings::condition_t where, bool builtin,
-			                       const char* name = "Secret Panel" ) {
-				snap_route_t made;
-				made.m_name           = name;
-				made.m_choice         = *variant ? "viewsnap_secret_panel" : "";
-				made.m_variant        = variant;
-				made.m_places.m_where = where;
-				made.m_places.m_maps  = { "sp_a1_intro7" };
-				made.m_builtin        = builtin;
-				made.m_steps.resize( 2 );
-
-				return made;
-			};
-
 			const std::vector< route_file_t > base{
 			    { "sp_a1_intro7",
 			      2,
-			      { route( "pancake", anywhere, true ), route( "syrup", anywhere, true ),
-			        route( "waffle", fullgame, true ), route( "waffle", challenge_mode, true ) } },
+			      { choice_route( "pancake", anywhere, true ), choice_route( "syrup", anywhere, true ),
+			        choice_route( "waffle", fullgame, true ), choice_route( "waffle", challenge_mode, true ) } },
 			    { "mp_coop_tbeam_polarity",
 			      2,
-			      { route( "", orange, true, "Coop Polarity" ), route( "", blue, true, "Coop Polarity" ) } } };
+			      { choice_route( "", orange, true, "Coop Polarity" ),
+			        choice_route( "", blue, true, "Coop Polarity" ) } } };
 
 			// no pick: the first route's choice is in use, the others can be used.
 			std::vector< page_row_t > rows = list_rows( { }, base, "", "" );
-			bool ok = rows.size( ) == 6 && rows[ 0 ].m_used && !rows[ 1 ].m_used && rows[ 1 ].m_can_use &&
-			          !rows[ 2 ].m_used && !rows[ 3 ].m_used;
-			ok = ok && std::string{ rows[ 0 ].m_name } == "Pancake" && std::string{ rows[ 2 ].m_name } == "Waffle" &&
-			     std::string{ rows[ 0 ].m_title } == settings::map_label( "sp_a1_intro7" );
+			if( !( rows.size( ) == 6 && rows[ 0 ].m_used && !rows[ 1 ].m_used && rows[ 1 ].m_can_use &&
+			       !rows[ 2 ].m_used && !rows[ 3 ].m_used ) )
+				return false;
+
+			if( !( std::string{ rows[ 0 ].m_name } == "Pancake" && std::string{ rows[ 2 ].m_name } == "Waffle" &&
+			       std::string{ rows[ 0 ].m_title } == settings::map_label( "sp_a1_intro7" ) ) )
+				return false;
 
 			// the polarity routes share their key: both in use in their colour, neither repeats the map's name.
-			ok = ok && rows[ 4 ].m_used && rows[ 5 ].m_used && !rows[ 4 ].m_can_use && !rows[ 5 ].m_can_use &&
-			     !rows[ 4 ].m_name[ 0 ] &&
-			     std::string{ rows[ 4 ].m_title } == settings::map_label( "mp_coop_tbeam_polarity" ) &&
-			     std::string{ rows[ 4 ].m_detail }.find( settings::place_label( { orange, {} } ) ) == 0 &&
-			     std::string{ rows[ 5 ].m_detail }.find( settings::place_label( { blue, {} } ) ) == 0;
+			if( !( rows[ 4 ].m_used && rows[ 5 ].m_used && !rows[ 4 ].m_can_use && !rows[ 5 ].m_can_use &&
+			       !rows[ 4 ].m_name[ 0 ] &&
+			       std::string{ rows[ 4 ].m_title } == settings::map_label( "mp_coop_tbeam_polarity" ) &&
+			       std::string{ rows[ 4 ].m_detail }.find( settings::place_label( { orange, {} } ) ) == 0 &&
+			       std::string{ rows[ 5 ].m_detail }.find( settings::place_label( { blue, {} } ) ) == 0 ) )
+				return false;
 
 			// both colours arm on the map loaded now, so both are Loaded now.
 			rows = list_rows( { }, base, "", "mp_coop_tbeam_polarity" );
-			ok   = ok && !rows[ 0 ].m_loaded && rows[ 4 ].m_loaded && rows[ 5 ].m_loaded;
+			if( !( !rows[ 0 ].m_loaded && rows[ 4 ].m_loaded && rows[ 5 ].m_loaded ) )
+				return false;
 
 			// the pick of the second route marks it alone; a waffle pick marks both of its places.
 			rows = list_rows( { }, base, picks_set( "", "sp_a1_intro7", pick_key( base[ 0 ].m_routes[ 1 ] ) ), "" );
-			ok   = ok && !rows[ 0 ].m_used && rows[ 1 ].m_used && !rows[ 2 ].m_used && rows[ 1 ].m_route == 1;
+			if( !( !rows[ 0 ].m_used && rows[ 1 ].m_used && !rows[ 2 ].m_used && rows[ 1 ].m_route == 1 ) )
+				return false;
+
 			rows = list_rows( { }, base, picks_set( "", "sp_a1_intro7", pick_key( base[ 0 ].m_routes[ 3 ] ) ), "" );
-			ok   = ok && !rows[ 0 ].m_used && !rows[ 1 ].m_used && rows[ 2 ].m_used && rows[ 3 ].m_used;
+			if( !( !rows[ 0 ].m_used && !rows[ 1 ].m_used && rows[ 2 ].m_used && rows[ 3 ].m_used ) )
+				return false;
 
 			// the player's copy of a base route keeps its pick, and its name stays
 			// unrepeated; a route of their own shows its name.
 			std::vector< route_file_t > yours{
 			    { "mp_coop_tbeam_polarity",
 			      2,
-			      { route( "", orange, false, "Coop Polarity" ), route( "", blue, false, "Mine" ) } } };
+			      { choice_route( "", orange, false, "Coop Polarity" ), choice_route( "", blue, false, "Mine" ) } } };
 			rows = list_rows( yours, base, picks_set( "", "mp_coop_tbeam_polarity", "srconfigs:Coop Polarity" ), "" );
-			ok   = ok && rows[ 0 ].m_used && !rows[ 1 ].m_used && rows[ 1 ].m_can_use && !rows[ 0 ].m_name[ 0 ] &&
-			     std::string{ rows[ 1 ].m_name } == "Mine";
-			ok = ok && rows[ 6 ].m_replaced && !rows[ 6 ].m_used && !rows[ 7 ].m_used;
+			if( !( rows[ 0 ].m_used && !rows[ 1 ].m_used && rows[ 1 ].m_can_use && !rows[ 0 ].m_name[ 0 ] &&
+			       std::string{ rows[ 1 ].m_name } == "Mine" ) )
+				return false;
+
+			if( !( rows[ 6 ].m_replaced && !rows[ 6 ].m_used && !rows[ 7 ].m_used ) )
+				return false;
 
 			// a route's own name: its variant, short ones in capitals, else its name.
-			snap_route_t named = route( "cm", anywhere, true );
-			ok = ok && route_label( named ) == "CM" && route_label( route( "pancake", anywhere, true ) ) == "Pancake";
-			named.m_variant.clear( );
-			ok = ok && route_label( named ) == "Secret Panel";
-			named.m_name.clear( );
-			ok = ok && route_label( named ) == "Route" && used_pick( { }, "srconfigs:x" ).empty( );
+			snap_route_t named = choice_route( "cm", anywhere, true );
+			if( !( route_label( named ) == "CM" &&
+			       route_label( choice_route( "pancake", anywhere, true ) ) == "Pancake" ) )
+				return false;
 
-			return ok;
+			named.m_variant.clear( );
+			if( !( route_label( named ) == "Secret Panel" ) )
+				return false;
+
+			named.m_name.clear( );
+			if( !( route_label( named ) == "Route" && used_pick( { }, "srconfigs:x" ).empty( ) ) )
+				return false;
+
+			return true;
 		}
 
 		bool test_picks( ) {
-			bool ok = picks_get( picks_set( picks_set( "", "a", "srconfigs:x=1" ), "b", "yours:B" ), "a" ) ==
-			              "srconfigs:x=1" &&
-			          picks_get( picks_set( "a srconfigs:x=1\n", "a", "yours:A" ), "a" ) == "yours:A" &&
-			          picks_get( "a k\n", "b" ).empty( );
+			if( !( picks_get( picks_set( picks_set( "", "a", "srconfigs:x=1" ), "b", "yours:B" ), "a" ) ==
+			           "srconfigs:x=1" &&
+			       picks_get( picks_set( "a srconfigs:x=1\n", "a", "yours:A" ), "a" ) == "yours:A" &&
+			       picks_get( "a k\n", "b" ).empty( ) ) )
+				return false;
 
 			recorder_rig_t       rig;
 			const std::string    routes = base_folder( );
@@ -1185,116 +1492,130 @@ namespace p2sr::tests {
 			sources.m_config      = &rig.m_config;
 			sources.m_context     = &rig;
 			sources.m_base_folder = routes.c_str( );
-			sources.m_run         = []( void*, const char* ) { return true; };
-			sources.m_cvar        = []( void*, const char*, float& ) { return false; };
-			sources.m_toast       = []( void* context, const char* text, bool ) {
-                static_cast< recorder_rig_t* >( context )->m_toasts.emplace_back( text );
-			};
+			collect_into_rig( sources );
 
-			sources.m_where = []( void* context, settings::here_t& here, bool& challenge, std::string& category ) {
-				here      = { single_player | challenge_mode, static_cast< recorder_rig_t* >( context )->m_map };
-				challenge = true;
-				category  = "sp_cm";
-			};
+			if( !( rig.m_snaps.install( sources ) ) )
+				return false;
 
-			ok = ok && rig.m_snaps.install( sources );
 			rig.m_events.dispatch( level_start_event_t{ "sp_a3_crazy_box", 1 } );
 
 			// srconfigs' choice picks first: Easy, one snap.
 			const snap_route_t* easy = rig.m_snaps.route( );
 			const snap_route_t* hard = find_route( rig.m_snaps.routes( ), "sp_a3_crazy_box", "hard" );
-			ok = ok && easy && easy->m_variant == "easy" && hard && rig.m_snaps.holds_here( *hard );
+			if( !( easy && easy->m_variant == "easy" && hard && rig.m_snaps.holds_here( *hard ) ) )
+				return false;
 
 			// picking Hard arms it here, and the pick is kept across a load.
-			ok = ok && rig.m_snaps.pick( *hard ) && rig.m_snaps.route( ) == hard;
+			if( !( rig.m_snaps.pick( *hard ) && rig.m_snaps.route( ) == hard ) )
+				return false;
+
 			rig.m_events.dispatch( level_start_event_t{ "sp_a3_crazy_box", 1 } );
-			ok = ok && rig.m_snaps.route( ) == hard &&
-			     picks_get( rig.m_config.text( rig.m_config.find( picks_setting ) ), "sp_a3_crazy_box" ) ==
-			         "srconfigs:viewsnap_crazy_box=hard";
+			if( !( rig.m_snaps.route( ) == hard &&
+			       picks_get( rig.m_config.text( rig.m_config.find( picks_setting ) ), "sp_a3_crazy_box" ) ==
+			           "srconfigs:viewsnap_crazy_box=hard" ) )
+				return false;
 
 			// the map's route row (it has three routes) follows the pick and sets it; a map with one route has no row.
 			const setting_id_t row = rig.m_config.find( "viewsnap_route_sp_a3_crazy_box" );
-			ok                     = ok && row != invalid_setting && rig.m_config.info( row )->m_choice_count == 3 &&
-			     std::string{ rig.m_config.text( row ) } == "viewsnap_crazy_box=hard" &&
-			     // the row is labelled with the map, each choice with the route's own name.
-			     std::string{ rig.m_config.info( row )->m_label } == settings::map_label( "sp_a3_crazy_box" ) &&
-			     std::string{ rig.m_config.info( row )->m_choices[ 2 ].m_label } == "CM" &&
-			     rig.m_config.find( "viewsnap_route_sp_a2_bts3" ) == invalid_setting &&
-			     rig.m_config.set_text( row, "viewsnap_crazy_box=cm" ) && rig.m_snaps.route( ) &&
-			     rig.m_snaps.route( )->m_variant == "cm" &&
-			     picks_get( rig.m_config.text( rig.m_config.find( picks_setting ) ), "sp_a3_crazy_box" ) ==
-			         "srconfigs:viewsnap_crazy_box=cm" &&
-			     rig.m_snaps.pick( *hard ) && std::string{ rig.m_config.text( row ) } == "viewsnap_crazy_box=hard";
+			if( !( row != invalid_setting && rig.m_config.info( row )->m_choice_count == 3 &&
+			       std::string{ rig.m_config.text( row ) } == "viewsnap_crazy_box=hard" &&
+			       // the row is labelled with the map, each choice with the route's own name.
+			       std::string{ rig.m_config.info( row )->m_label } == settings::map_label( "sp_a3_crazy_box" ) &&
+			       std::string{ rig.m_config.info( row )->m_choices[ 2 ].m_label } == "CM" &&
+			       rig.m_config.find( "viewsnap_route_sp_a2_bts3" ) == invalid_setting &&
+			       rig.m_config.set_text( row, "viewsnap_crazy_box=cm" ) && rig.m_snaps.route( ) &&
+			       rig.m_snaps.route( )->m_variant == "cm" &&
+			       picks_get( rig.m_config.text( rig.m_config.find( picks_setting ) ), "sp_a3_crazy_box" ) ==
+			           "srconfigs:viewsnap_crazy_box=cm" &&
+			       rig.m_snaps.pick( *hard ) && std::string{ rig.m_config.text( row ) } == "viewsnap_crazy_box=hard" ) )
+				return false;
 
 			// Try snap with viewsnaps off says so and arms nothing.
 			const std::size_t toasts = rig.m_toasts.size( );
-			ok                       = ok && !rig.m_snaps.try_step( *easy, 0 ) && rig.m_toasts.size( ) == toasts + 1 &&
-			     !rig.m_snaps.armed( ) && rig.m_snaps.route( ) == hard;
+			if( !( !rig.m_snaps.try_step( *easy, 0 ) && rig.m_toasts.size( ) == toasts + 1 && !rig.m_snaps.armed( ) &&
+			       rig.m_snaps.route( ) == hard ) )
+				return false;
 
 			// a route for another map isn't picked.
 			const snap_route_t* other = find_route( rig.m_snaps.routes( ), "sp_a2_bts3", "" );
-			ok                        = ok && other && !rig.m_snaps.pick( *other ) && rig.m_snaps.route( ) == hard;
+			if( !( other && !rig.m_snaps.pick( *other ) && rig.m_snaps.route( ) == hard ) )
+				return false;
+
 			rig.m_snaps.remove( );
 
 			// a value the retired choice settings kept becomes the map's pick
 			// once, unless it has one, and the setting empties.
 			const setting_id_t picks   = rig.m_config.find( picks_setting );
 			const setting_id_t retired = rig.m_config.find( "viewsnap_crazy_box" );
-			ok                         = ok && retired != invalid_setting && rig.m_config.set_text( picks, "" ) &&
-			     rig.m_config.set_text( retired, "CM" ) && rig.m_snaps.install( sources );
+			if( !( retired != invalid_setting && rig.m_config.set_text( picks, "" ) &&
+			       rig.m_config.set_text( retired, "CM" ) && rig.m_snaps.install( sources ) ) )
+				return false;
+
 			rig.m_events.dispatch( level_start_event_t{ "sp_a3_crazy_box", 1 } );
-			ok = ok && rig.m_snaps.route( ) && rig.m_snaps.route( )->m_variant == "cm" &&
-			     std::string{ rig.m_config.text( retired ) }.empty( ) &&
-			     picks_get( rig.m_config.text( picks ), "sp_a3_crazy_box" ) == "srconfigs:viewsnap_crazy_box=cm";
+			if( !( rig.m_snaps.route( ) && rig.m_snaps.route( )->m_variant == "cm" &&
+			       std::string{ rig.m_config.text( retired ) }.empty( ) &&
+			       picks_get( rig.m_config.text( picks ), "sp_a3_crazy_box" ) == "srconfigs:viewsnap_crazy_box=cm" ) )
+				return false;
+
 			rig.m_snaps.remove( );
-			ok = ok && rig.m_config.set_text( picks, "sp_a3_crazy_box yours:Mine\n" ) &&
-			     rig.m_config.set_text( retired, "hard" ) && rig.m_snaps.install( sources ) &&
-			     picks_get( rig.m_config.text( picks ), "sp_a3_crazy_box" ) == "yours:Mine";
+			if( !( rig.m_config.set_text( picks, "sp_a3_crazy_box yours:Mine\n" ) &&
+			       rig.m_config.set_text( retired, "hard" ) && rig.m_snaps.install( sources ) &&
+			       picks_get( rig.m_config.text( picks ), "sp_a3_crazy_box" ) == "yours:Mine" ) )
+				return false;
+
 			rig.m_snaps.remove( );
 
-			return ok;
+			return true;
 		}
 
 		// a <map>.viewsnaps.json file and a folder of them, as the trigger sets keep theirs.
 		bool test_route_files( ) {
 			std::vector< snap_route_t > routes = srconfigs_routes( );
 			std::vector< snap_route_t > back;
-			bool ok = parse_route_file( route_file_text( routes, "credit" ), back ) && back.size( ) == routes.size( ) &&
-			          back[ 4 ].m_name == routes[ 4 ].m_name &&
-			          back[ 4 ].m_steps.size( ) == routes[ 4 ].m_steps.size( );
-			ok = ok &&
-			     !parse_route_file( "{ \"version\": " + std::to_string( file_version + 1 ) + ", \"routes\": [ ] }",
-			                        back ) &&
-			     !parse_route_file( "not json", back );
+			if( !( parse_route_file( route_file_text( routes, "credit" ), back ) && back.size( ) == routes.size( ) &&
+			       back[ 4 ].m_name == routes[ 4 ].m_name &&
+			       back[ 4 ].m_steps.size( ) == routes[ 4 ].m_steps.size( ) ) )
+				return false;
+
+			if( !( !parse_route_file( "{ \"version\": " + std::to_string( file_version + 1 ) + ", \"routes\": [ ] }",
+			                          back ) &&
+			       !parse_route_file( "not json", back ) ) )
+				return false;
 
 			// a minisnap kept before the mini kind ("mini" set on a full step) reads as one.
-			ok = ok &&
-			     parse_route_file( "{ \"version\": 1, \"routes\": [ { \"name\": \"Old\", \"maps\": [ "
-			                       "\"sp_a3_jump_intro\" ], \"steps\": [ { \"kind\": \"full\", \"mini\": 2 } ] } ] }",
-			                       back ) &&
-			     back.size( ) == 1 && back[ 0 ].m_steps[ 0 ].m_kind == snap_kind_t::mini;
+			if( !( parse_route_file( "{ \"version\": 1, \"routes\": [ { \"name\": \"Old\", \"maps\": [ "
+			                         "\"sp_a3_jump_intro\" ], \"steps\": [ { \"kind\": \"full\", \"mini\": 2 } ] } ] }",
+			                         back ) &&
+			       back.size( ) == 1 && back[ 0 ].m_steps[ 0 ].m_kind == snap_kind_t::mini ) )
+				return false;
 
 			// one file per map; a map with no routes left loses its file.
 			TempFolder        root{ "viewsnaps_files" };
 			const std::string folder = root.file( "user" );
 			routes = { *find_route( routes, "sp_a1_intro4" ), *find_route( routes, "sp_a3_crazy_box", "easy" ),
 			           *find_route( routes, "sp_a3_crazy_box", "hard" ) };
-			ok     = ok && write_route_folder( folder, routes ) && read_route_folder( folder, false ).size( ) == 3;
+			if( !( write_route_folder( folder, routes ) && read_route_folder( folder, false ).size( ) == 3 ) )
+				return false;
+
 			routes.erase( routes.begin( ) );
-			ok = ok && write_route_folder( folder, routes ) && read_route_folder( folder, false ).size( ) == 2;
+			if( !( write_route_folder( folder, routes ) && read_route_folder( folder, false ).size( ) == 2 ) )
+				return false;
+
 			std::size_t files{ };
 
 			for( const auto& entry : std::filesystem::directory_iterator( std::filesystem::u8path( folder ) ) )
 				files += entry.path( ).filename( ).u8string( ).find( ".viewsnaps.json" ) != std::string::npos ? 1 : 0;
 
-			ok = ok && files == 1;
+			if( !( files == 1 ) )
+				return false;
 
 			// a map name that isn't a plain file name is never a path.
 			routes[ 0 ].m_places.m_maps = { "../escape" };
-			ok                          = ok && write_route_folder( folder, routes ) &&
-			     !std::filesystem::exists( std::filesystem::u8path( root.file( "escape.viewsnaps.json" ) ) );
+			if( !( write_route_folder( folder, routes ) &&
+			       !std::filesystem::exists( std::filesystem::u8path( root.file( "escape.viewsnaps.json" ) ) ) ) )
+				return false;
 
-			return ok;
+			return true;
 		}
 
 		// the shipped base set is exactly what tools/viewsnaps_import makes of
@@ -1303,9 +1624,13 @@ namespace p2sr::tests {
 			TempFolder         root{ "viewsnaps_base" };
 			const std::string  folder = root.file( "base" );
 			upstream::commit_t shipped;
-			bool               ok = upstream::read_manifest( base_folder( ), base_upstream, shipped ) &&
-			          shipped.m_commit == "e27e63b48ee462a2efcac97b287f13661dedf105";
-			ok = write_base( srconfigs_routes( ), shipped, folder ) && ok;
+			if( !( upstream::read_manifest( base_folder( ), base_upstream, shipped ) &&
+			       shipped.m_commit == "e27e63b48ee462a2efcac97b287f13661dedf105" ) )
+				return false;
+
+			if( !( write_base( srconfigs_routes( ), shipped, folder ) ) )
+				return false;
+
 			std::size_t     files{ };
 			std::error_code error;
 
@@ -1316,7 +1641,8 @@ namespace p2sr::tests {
 
 				if( read_text( entry.path( ).u8string( ) ) != read_text( folder + "/" + name ) ) {
 					std::printf( "    %s differs from what viewsnaps_import makes\n", name.c_str( ) );
-					ok = false;
+					if( !( false ) )
+						return false;
 				}
 			}
 
@@ -1325,7 +1651,7 @@ namespace p2sr::tests {
 			for( const auto& entry : std::filesystem::directory_iterator( std::filesystem::u8path( folder ), error ) )
 				made += entry.is_regular_file( ) ? 1 : 0;
 
-			return ok && files == made && files >= 15 &&
+			return files == made && files >= 15 &&
 			       read_route_folder( base_folder( ), true ).size( ) == srconfigs_routes( ).size( );
 		}
 
@@ -1412,29 +1738,37 @@ namespace p2sr::tests {
 			const std::string user_data = root.file( "user data" );
 			const std::string shipped   = root.file( "shipped" );
 			const std::string base      = installed_base( user_data.c_str( ) );
-			bool              ok        = write_shipped( shipped, "1111111111111111111111111111111111111111", 1000 );
+			if( !( write_shipped( shipped, "1111111111111111111111111111111111111111", 1000 ) ) )
+				return false;
 
 			// the player's own routes, which must survive every update.
 			const std::string user_file = user_data + "/viewsnaps/user/sp_a2_bts3.viewsnaps.json";
 			std::error_code   error;
 			std::filesystem::create_directories( std::filesystem::u8path( user_data + "/viewsnaps/user" ), error );
-			ok = ok && write_file( user_file, "{ \"version\": 3, \"routes\": [] }\n" );
+			if( !( write_file( user_file, "{ \"version\": 3, \"routes\": [] }\n" ) ) )
+				return false;
 
 			// nothing installed yet: the shipped set is read.
-			ok = ok && base_to_read( shipped.c_str( ), user_data.c_str( ) ) == shipped;
+			if( !( base_to_read( shipped.c_str( ), user_data.c_str( ) ) == shipped ) )
+				return false;
+
 			upstream::install_t installed;
-			ok = ok && install_base( shipped.c_str( ), user_data.c_str( ), installed ) && installed.m_sets >= 15 &&
-			     installed.m_updated == installed.m_sets && installed.m_problem.empty( ) &&
-			     folder_names( base ) == folder_names( shipped ) &&
-			     base_to_read( shipped.c_str( ), user_data.c_str( ) ) == base;
-			ok = ok && install_base( shipped.c_str( ), user_data.c_str( ), installed ) && installed.m_updated == 0;
+			if( !( install_base( shipped.c_str( ), user_data.c_str( ), installed ) && installed.m_sets >= 15 &&
+			       installed.m_updated == installed.m_sets && installed.m_problem.empty( ) &&
+			       folder_names( base ) == folder_names( shipped ) &&
+			       base_to_read( shipped.c_str( ), user_data.c_str( ) ) == base ) )
+				return false;
+
+			if( !( install_base( shipped.c_str( ), user_data.c_str( ), installed ) && installed.m_updated == 0 ) )
+				return false;
 
 			// a damaged file is put back.
-			ok = ok && write_file( base + "/sp_a2_bts3.viewsnaps.json", "broken" ) &&
-			     install_base( shipped.c_str( ), user_data.c_str( ), installed ) &&
-			     installed.m_updated == installed.m_sets &&
-			     read_text( base + "/sp_a2_bts3.viewsnaps.json" ) ==
-			         read_text( shipped + "/sp_a2_bts3.viewsnaps.json" );
+			if( !( write_file( base + "/sp_a2_bts3.viewsnaps.json", "broken" ) &&
+			       install_base( shipped.c_str( ), user_data.c_str( ), installed ) &&
+			       installed.m_updated == installed.m_sets &&
+			       read_text( base + "/sp_a2_bts3.viewsnaps.json" ) ==
+			           read_text( shipped + "/sp_a2_bts3.viewsnaps.json" ) ) )
+				return false;
 
 			// srconfigs moved on (at 2000): only Column Blocker's routes are left.
 			std::string cfg = read_text( fixture_path( "fixtures/sar_import/srconfigs/srconfigs/viewsnap.cfg" ) );
@@ -1451,49 +1785,87 @@ namespace p2sr::tests {
 			fake_srconfigs_t   github = make_srconfigs( "2222222222222222222222222222222222222222",
 			                                            "1970-01-01T00:33:20Z", column );
 			upstream::result_t result;
-			ok = ok && update_base( user_data.c_str( ), fake_options( github, 50000 ), result ) && result.m_checked &&
-			     result.m_updated && result.m_problem.empty( ) && result.m_commit == github.m_commit &&
-			     github.m_requests == 2 && github.m_agents[ 0 ] == "P2SR-Client/test";
+			if( !( update_base( user_data.c_str( ), fake_options( github, 50000 ), result ) && result.m_checked &&
+			       result.m_updated && result.m_problem.empty( ) && result.m_commit == github.m_commit &&
+			       github.m_requests == 2 && github.m_agents[ 0 ] == "P2SR-Client/test" ) )
+				return false;
+
 			upstream::commit_t manifest;
-			ok = ok && upstream::read_manifest( base, base_upstream, manifest ) &&
-			     manifest.m_commit == github.m_commit && manifest.m_committed_at == 2000;
-			ok = ok && folder_names( base ) ==
-			               std::vector< std::string >{ "sp_a2_column_blocker.viewsnaps.json", upstream::manifest_file };
-			ok = ok && folder_names( user_data + "/viewsnaps" ) ==
-			               std::vector< std::string >{ "base", "update.json", "user" };
-			ok = ok && read_text( base + "/sp_a2_column_blocker.viewsnaps.json" ).find( "commit 2222222" ) !=
-			               std::string::npos;
+			if( !( upstream::read_manifest( base, base_upstream, manifest ) && manifest.m_commit == github.m_commit &&
+			       manifest.m_committed_at == 2000 ) )
+				return false;
+
+			if( !( folder_names( base ) ==
+			       std::vector< std::string >{ "sp_a2_column_blocker.viewsnaps.json", upstream::manifest_file } ) )
+				return false;
+
+			if( !( folder_names( user_data + "/viewsnaps" ) ==
+			       std::vector< std::string >{ "base", "update.json", "user" } ) )
+				return false;
+
+			if( !( read_text( base + "/sp_a2_column_blocker.viewsnaps.json" ).find( "commit 2222222" ) !=
+			       std::string::npos ) )
+				return false;
+
 			const std::vector< snap_route_t > all = srconfigs_routes( );
 			const auto on_column = std::count_if( all.begin( ), all.end( ), []( const snap_route_t& route ) {
 				return file_map( route ) == "sp_a2_column_blocker";
 			} );
-			ok                   = ok && on_column > 0 &&
-			     read_route_folder( base_to_read( shipped.c_str( ), user_data.c_str( ) ), true ).size( ) ==
-			         static_cast< std::size_t >( on_column );
+			if( !( on_column > 0 &&
+			       read_route_folder( base_to_read( shipped.c_str( ), user_data.c_str( ) ), true ).size( ) ==
+			           static_cast< std::size_t >( on_column ) ) )
+				return false;
 
 			// within a day nothing is asked; after it, an unchanged upstream changes nothing.
-			ok = ok &&
-			     update_base( user_data.c_str( ), fake_options( github, 50000 + upstream::update_interval - 1 ),
-			                  result ) &&
-			     !result.m_checked && github.m_requests == 2;
-			ok = ok &&
-			     update_base( user_data.c_str( ), fake_options( github, 50000 + upstream::update_interval ), result ) &&
-			     result.m_checked && !result.m_updated && github.m_requests == 3;
+			if( !( update_base( user_data.c_str( ), fake_options( github, 50000 + upstream::update_interval - 1 ),
+			                    result ) &&
+			       !result.m_checked && github.m_requests == 2 ) )
+				return false;
+
+			if( !( update_base( user_data.c_str( ), fake_options( github, 50000 + upstream::update_interval ),
+			                    result ) &&
+			       result.m_checked && !result.m_updated && github.m_requests == 3 ) )
+				return false;
 
 			// a client shipping the older commit leaves the download alone...
-			ok = ok && install_base( shipped.c_str( ), user_data.c_str( ), installed ) && installed.m_kept_newer &&
-			     installed.m_updated == 0 && installed.m_commit == github.m_commit &&
-			     base_to_read( shipped.c_str( ), user_data.c_str( ) ) == base;
+			if( !( install_base( shipped.c_str( ), user_data.c_str( ), installed ) && installed.m_kept_newer &&
+			       installed.m_updated == 0 && installed.m_commit == github.m_commit &&
+			       base_to_read( shipped.c_str( ), user_data.c_str( ) ) == base ) )
+				return false;
 
 			// ...and one shipping a later commit is read at once and replaces it.
-			ok = ok && write_shipped( shipped, "3333333333333333333333333333333333333333", 3000 ) &&
-			     base_to_read( shipped.c_str( ), user_data.c_str( ) ) == shipped;
-			ok = ok && install_base( shipped.c_str( ), user_data.c_str( ), installed ) && !installed.m_kept_newer &&
-			     installed.m_updated == installed.m_sets && upstream::read_manifest( base, base_upstream, manifest ) &&
-			     manifest.m_commit == "3333333333333333333333333333333333333333" &&
-			     folder_names( base ) == folder_names( shipped );
+			if( !( write_shipped( shipped, "3333333333333333333333333333333333333333", 3000 ) &&
+			       base_to_read( shipped.c_str( ), user_data.c_str( ) ) == shipped ) )
+				return false;
 
-			return ok && read_text( user_file ) == "{ \"version\": 3, \"routes\": [] }\n";
+			if( !( install_base( shipped.c_str( ), user_data.c_str( ), installed ) && !installed.m_kept_newer &&
+			       installed.m_updated == installed.m_sets &&
+			       upstream::read_manifest( base, base_upstream, manifest ) &&
+			       manifest.m_commit == "3333333333333333333333333333333333333333" &&
+			       folder_names( base ) == folder_names( shipped ) ) )
+				return false;
+
+			return read_text( user_file ) == "{ \"version\": 3, \"routes\": [] }\n";
+		}
+
+		os::http_response_t offline_fetch( void*, const os::http_request_t& ) {
+			os::http_response_t response;
+			response.m_status = os::http_status_t::network_error;
+
+			return response;
+		}
+
+		// the update failed saying why, and base/ is the shipped one with nothing left beside it.
+		bool base_unchanged( const upstream::result_t& result, const char* problem, const std::string& user_data,
+		                     const std::string& bts3 ) {
+			const std::string  base = installed_base( user_data.c_str( ) );
+			upstream::commit_t manifest;
+
+			return !result.m_updated && result.m_problem.find( problem ) != std::string::npos &&
+			       upstream::read_manifest( base, base_upstream, manifest ) &&
+			       manifest.m_commit == "1111111111111111111111111111111111111111" &&
+			       read_text( base + "/sp_a2_bts3.viewsnaps.json" ) == bts3 &&
+			       folder_names( user_data + "/viewsnaps" ) == std::vector< std::string >{ "base", "update.json" };
 		}
 
 		// a download that fails anywhere leaves base/ as it was, says why, and
@@ -1504,61 +1876,56 @@ namespace p2sr::tests {
 			const std::string   shipped   = root.file( "shipped" );
 			const std::string   base      = installed_base( user_data.c_str( ) );
 			upstream::install_t installed;
-			bool                ok = write_shipped( shipped, "1111111111111111111111111111111111111111", 1000 ) &&
-			          install_base( shipped.c_str( ), user_data.c_str( ), installed );
+			if( !( write_shipped( shipped, "1111111111111111111111111111111111111111", 1000 ) &&
+			       install_base( shipped.c_str( ), user_data.c_str( ), installed ) ) )
+				return false;
+
 			const std::string bts3 = read_text( base + "/sp_a2_bts3.viewsnaps.json" );
 
-			fake_srconfigs_t github    = make_srconfigs( "2222222222222222222222222222222222222222",
-			                                             "1970-01-01T00:33:20Z", "" );
-			const auto       unchanged = [ & ]( const upstream::result_t& result, const char* problem ) {
-                upstream::commit_t manifest;
-                return !result.m_updated && result.m_problem.find( problem ) != std::string::npos &&
-                       upstream::read_manifest( base, base_upstream, manifest ) &&
-                       manifest.m_commit == "1111111111111111111111111111111111111111" &&
-                       read_text( base + "/sp_a2_bts3.viewsnaps.json" ) == bts3 &&
-                       folder_names( user_data + "/viewsnaps" ) == std::vector< std::string >{ "base", "update.json" };
-			};
-
-			std::int64_t       now = 100000;
+			fake_srconfigs_t   github = make_srconfigs( "2222222222222222222222222222222222222222",
+			                                            "1970-01-01T00:33:20Z", "" );
+			std::int64_t       now    = 100000;
 			upstream::result_t result;
 
 			// viewsnap.cfg answers 404.
-			ok = ok && !update_base( user_data.c_str( ), fake_options( github, now ), result ) && result.m_checked &&
-			     unchanged( result, "404" );
+			if( !( !update_base( user_data.c_str( ), fake_options( github, now ), result ) && result.m_checked &&
+			       base_unchanged( result, "404", user_data, bts3 ) ) )
+				return false;
 
 			// the failed check still counts: nothing is asked again today.
 			const std::size_t asked = github.m_requests;
-			ok = ok && update_base( user_data.c_str( ), fake_options( github, now + 60 ), result ) &&
-			     !result.m_checked && github.m_requests == asked;
+			if( !( update_base( user_data.c_str( ), fake_options( github, now + 60 ), result ) && !result.m_checked &&
+			       github.m_requests == asked ) )
+				return false;
 
 			// a file with no routes in it.
 			now += upstream::update_interval;
 			github.m_cfg = "// nothing here\n";
-			ok           = ok && !update_base( user_data.c_str( ), fake_options( github, now ), result ) &&
-			     unchanged( result, "doesn't convert" );
+			if( !( !update_base( user_data.c_str( ), fake_options( github, now ), result ) &&
+			       base_unchanged( result, "doesn't convert", user_data, bts3 ) ) )
+				return false;
 
 			// an unreadable commit answer, and no network at all.
 			now += upstream::update_interval;
 			github.m_cfg  = read_text( fixture_path( "fixtures/sar_import/srconfigs/srconfigs/viewsnap.cfg" ) );
 			github.m_date = "yesterday";
-			ok            = ok && !update_base( user_data.c_str( ), fake_options( github, now ), result ) &&
-			     unchanged( result, "unreadable" );
+			if( !( !update_base( user_data.c_str( ), fake_options( github, now ), result ) &&
+			       base_unchanged( result, "unreadable", user_data, bts3 ) ) )
+				return false;
+
 			now += upstream::update_interval;
 			upstream::options_t offline = fake_options( github, now );
-			offline.m_fetch             = []( void*, const os::http_request_t& ) {
-                os::http_response_t response;
-                response.m_status = os::http_status_t::network_error;
+			offline.m_fetch             = offline_fetch;
 
-                return response;
-			};
-
-			ok = ok && !update_base( user_data.c_str( ), offline, result ) && unchanged( result, "network error" );
+			if( !( !update_base( user_data.c_str( ), offline, result ) &&
+			       base_unchanged( result, "network error", user_data, bts3 ) ) )
+				return false;
 
 			// with all fixed, it goes through.
 			now += upstream::update_interval;
 			github.m_date = "1970-01-01T00:33:20Z";
 
-			return ok && update_base( user_data.c_str( ), fake_options( github, now ), result ) && result.m_updated &&
+			return update_base( user_data.c_str( ), fake_options( github, now ), result ) && result.m_updated &&
 			       read_text( base + "/sp_a2_bts3.viewsnaps.json" ).find( "commit 2222222" ) != std::string::npos;
 		}
 
@@ -1568,31 +1935,41 @@ namespace p2sr::tests {
 			TempFolder        root{ "viewsnaps_update_worker" };
 			const std::string user_data = root.file( "user data" );
 			const std::string shipped   = root.file( "shipped" );
-			bool              ok        = write_shipped( shipped, "1111111111111111111111111111111111111111", 1000 );
-			fake_srconfigs_t  github    = make_srconfigs( "1111111111111111111111111111111111111111",
-			                                              "1970-01-01T00:16:40Z", "" );
+			if( !( write_shipped( shipped, "1111111111111111111111111111111111111111", 1000 ) ) )
+				return false;
+
+			fake_srconfigs_t github = make_srconfigs( "1111111111111111111111111111111111111111",
+			                                          "1970-01-01T00:16:40Z", "" );
 
 			BaseInstaller off;
-			ok = ok && off.start( shipped.c_str( ), user_data.c_str( ) );
+			if( !( off.start( shipped.c_str( ), user_data.c_str( ) ) ) )
+				return false;
+
 			off.stop( );
-			ok = ok && off.done( ) && !off.update_asked( ) && github.m_requests == 0 &&
-			     off.result( ).m_updated == off.result( ).m_sets && off.result( ).m_sets > 0;
+			if( !( off.done( ) && !off.update_asked( ) && github.m_requests == 0 &&
+			       off.result( ).m_updated == off.result( ).m_sets && off.result( ).m_sets > 0 ) )
+				return false;
 
 			BaseInstaller             on;
 			const upstream::options_t options = fake_options( github, 1000000 );
-			ok                                = ok && on.start( shipped.c_str( ), user_data.c_str( ), &options );
+			if( !( on.start( shipped.c_str( ), user_data.c_str( ), &options ) ) )
+				return false;
+
 			on.stop( );
-			ok = ok && on.done( ) && on.update_asked( ) && on.update_result( ).m_checked &&
-			     !on.update_result( ).m_updated && on.update_result( ).m_problem.empty( ) && github.m_requests == 1;
+			if( !( on.done( ) && on.update_asked( ) && on.update_result( ).m_checked &&
+			       !on.update_result( ).m_updated && on.update_result( ).m_problem.empty( ) &&
+			       github.m_requests == 1 ) )
+				return false;
 
 			Config             config;
 			const bool         enabled = base_updates_enabled( config );
 			const setting_id_t setting = config.find( "viewsnaps_base_updates" );
-			ok                         = ok && enabled && setting != invalid_setting &&
-			     std::string{ config.info( setting )->m_section } == section && config.set_toggle( setting, false ) &&
-			     !base_updates_enabled( config );
+			if( !( enabled && setting != invalid_setting &&
+			       std::string{ config.info( setting )->m_section } == section && config.set_toggle( setting, false ) &&
+			       !base_updates_enabled( config ) ) )
+				return false;
 
-			return ok;
+			return true;
 		}
 
 		// turning the feature on leaves m_rawinput alone; arming sets it to 1
@@ -1610,6 +1987,42 @@ namespace p2sr::tests {
 			std::vector< std::string > m_commands;
 		};
 
+		bool flow_run( void* context, const char* command ) {
+			auto& self = *static_cast< flow_rig_t* >( context );
+			self.m_commands.emplace_back( command );
+
+			if( std::string( command ).rfind( "m_rawinput ", 0 ) == 0 )
+				self.m_rawinput = std::strtof( command + 11, nullptr );
+
+			return true;
+		}
+
+		bool flow_cvar( void* context, const char* name, float& value ) {
+			const std::string cvar = name;
+			value                  = cvar == "m_rawinput"    ? static_cast< flow_rig_t* >( context )->m_rawinput
+			                         : cvar == "sensitivity" ? 3.0f
+			                         : cvar == "m_filter"    ? 0.0f
+			                                                 : 0.022f;
+
+			return true;
+		}
+
+		void flow_toast( void* context, const char* text, bool ) {
+			static_cast< flow_rig_t* >( context )->m_toasts.emplace_back( text );
+		}
+
+		void flow_where( void*, settings::here_t& here, bool& challenge, std::string& category ) {
+			here      = { single_player, "sp_a2_bts4" };
+			challenge = false;
+			category  = "fullgame";
+		}
+
+		void flow_divider( void* context, std::uint32_t x, std::uint32_t y ) {
+			auto& self       = *static_cast< flow_rig_t* >( context );
+			self.m_divider_x = x;
+			self.m_divider_y = y;
+		}
+
 		bool test_arm_flow( ) {
 			flow_rig_t           rig;
 			const std::string    routes = base_folder( );
@@ -1618,81 +2031,63 @@ namespace p2sr::tests {
 			sources.m_config      = &rig.m_config;
 			sources.m_context     = &rig;
 			sources.m_base_folder = routes.c_str( );
-			sources.m_run         = []( void* context, const char* command ) {
-                auto& self = *static_cast< flow_rig_t* >( context );
-                self.m_commands.emplace_back( command );
+			sources.m_run         = flow_run;
+			sources.m_cvar        = flow_cvar;
+			sources.m_toast       = flow_toast;
+			sources.m_where       = flow_where;
+			sources.m_set_divider = flow_divider;
 
-                if( std::string( command ).rfind( "m_rawinput ", 0 ) == 0 )
-                    self.m_rawinput = std::strtof( command + 11, nullptr );
+			if( !( rig.m_snaps.install( sources ) ) )
+				return false;
 
-                return true;
-			};
-
-			sources.m_cvar = []( void* context, const char* name, float& value ) {
-				const std::string cvar = name;
-				value                  = cvar == "m_rawinput"    ? static_cast< flow_rig_t* >( context )->m_rawinput
-				                         : cvar == "sensitivity" ? 3.0f
-				                         : cvar == "m_filter"    ? 0.0f
-				                                                 : 0.022f;
-
-				return true;
-			};
-
-			sources.m_toast = []( void* context, const char* text, bool ) {
-				static_cast< flow_rig_t* >( context )->m_toasts.emplace_back( text );
-			};
-
-			sources.m_where = []( void*, settings::here_t& here, bool& challenge, std::string& category ) {
-				here      = { single_player, "sp_a2_bts4" };
-				challenge = false;
-				category  = "fullgame";
-			};
-
-			sources.m_set_divider = []( void* context, std::uint32_t x, std::uint32_t y ) {
-				auto& self       = *static_cast< flow_rig_t* >( context );
-				self.m_divider_x = x;
-				self.m_divider_y = y;
-			};
-
-			bool ok = rig.m_snaps.install( sources );
 			rig.m_events.dispatch( frame_event_t{ 1, 0.016f, nullptr } );
 			rig.m_events.dispatch( level_start_event_t{ "sp_a2_bts4", 1 } );
 			rig.m_snaps.set_enabled( true );
 
 			// the hint, like viewsnaps, is on by default.
 			const setting_id_t hint = rig.m_config.find( hint_setting );
-			ok                      = ok && hint != invalid_setting && rig.m_config.toggle( hint ) &&
-			     feature_info( feature_t::viewsnaps ).m_default == 1;
-			ok = ok && rig.m_rawinput == 0.0f && rig.m_toasts.empty( );
+			if( !( hint != invalid_setting && rig.m_config.toggle( hint ) &&
+			       feature_info( feature_t::viewsnaps ).m_default == 1 ) )
+				return false;
 
-			ok = ok && rig.m_snaps.route( ) && rig.m_snaps.route( )->m_steps.size( ) == 2 &&
-			     rig.m_snaps.action( "next" ) && rig.m_snaps.armed( ) && rig.m_rawinput == 1.0f;
-			if( !ok )
+			if( !( rig.m_rawinput == 0.0f && rig.m_toasts.empty( ) ) )
+				return false;
+
+			if( !( rig.m_snaps.route( ) && rig.m_snaps.route( )->m_steps.size( ) == 2 && rig.m_snaps.action( "next" ) &&
+			       rig.m_snaps.armed( ) && rig.m_rawinput == 1.0f ) )
 				return false;
 
 			// the first step's hint, and a divider armed for it.
-			ok = ok && rig.m_snaps.hint( ).m_title == "Snap" && rig.m_snaps.hint( ).m_step == 1 &&
-			     rig.m_snaps.hint( ).m_steps == 2 && rig.m_snaps.hint( ).m_label == "Move" &&
-			     !rig.m_snaps.hint( ).m_move.empty( ) && rig.m_snaps.hint( ).m_note.empty( ) &&
-			     rig.m_snaps.hint( ).m_shown;
-			ok = ok && ( rig.m_divider_x > 1 || rig.m_divider_y > 1 );
+			if( !( rig.m_snaps.hint( ).m_title == "Snap" && rig.m_snaps.hint( ).m_step == 1 &&
+			       rig.m_snaps.hint( ).m_steps == 2 && rig.m_snaps.hint( ).m_label == "Move" &&
+			       !rig.m_snaps.hint( ).m_move.empty( ) && rig.m_snaps.hint( ).m_note.empty( ) &&
+			       rig.m_snaps.hint( ).m_shown ) )
+				return false;
+
+			if( !( rig.m_divider_x > 1 || rig.m_divider_y > 1 ) )
+				return false;
 
 			// frames pass and the player moves: nothing advances, the same snap stays armed.
 			for( std::uint64_t frame = 2; frame < 100; ++frame )
 				rig.m_events.dispatch( frame_event_t{ frame, 0.016f, nullptr } );
 
-			ok = ok && rig.m_snaps.armed( ) && rig.m_snaps.hint( ).m_step == 1;
+			if( !( rig.m_snaps.armed( ) && rig.m_snaps.hint( ).m_step == 1 ) )
+				return false;
 
 			// the player arms the next snap, then resets: the mouse comes back.
-			ok = ok && rig.m_snaps.action( "next" ) && rig.m_snaps.hint( ).m_step == 2 &&
-			     rig.m_snaps.hint( ).m_steps == 2;
-			ok = ok && rig.m_snaps.action( "reset" ) && !rig.m_snaps.armed( ) && rig.m_divider_x == 1 &&
-			     rig.m_divider_y == 1 && rig.m_rawinput == 0.0f;
+			if( !( rig.m_snaps.action( "next" ) && rig.m_snaps.hint( ).m_step == 2 &&
+			       rig.m_snaps.hint( ).m_steps == 2 ) )
+				return false;
+
+			if( !( rig.m_snaps.action( "reset" ) && !rig.m_snaps.armed( ) && rig.m_divider_x == 1 &&
+			       rig.m_divider_y == 1 && rig.m_rawinput == 0.0f ) )
+				return false;
 
 			// a restarted map and a reset run disarm and put the mouse values back at once.
 			for( int reset = 0; reset < 2; ++reset ) {
-				ok = ok && rig.m_snaps.action( "next" ) && rig.m_snaps.armed( ) &&
-				     rig.m_divider_x * rig.m_divider_y > 1;
+				if( !( rig.m_snaps.action( "next" ) && rig.m_snaps.armed( ) && rig.m_divider_x * rig.m_divider_y > 1 ) )
+					return false;
+
 				rig.m_commands.clear( );
 
 				if( reset == 0 )
@@ -1702,11 +2097,12 @@ namespace p2sr::tests {
 
 				const bool sensitivity = std::find( rig.m_commands.begin( ), rig.m_commands.end( ),
 				                                    std::string{ "sensitivity 3" } ) != rig.m_commands.end( );
-				ok = ok && !rig.m_snaps.armed( ) && sensitivity && rig.m_divider_x == 1 && rig.m_divider_y == 1;
+				if( !( !rig.m_snaps.armed( ) && sensitivity && rig.m_divider_x == 1 && rig.m_divider_y == 1 ) )
+					return false;
 			}
 
 			rig.m_snaps.remove( );
-			return ok;
+			return true;
 		}
 
 		// a challenge mode load arms Crazy Box's first snap at its map load,
@@ -1739,6 +2135,36 @@ namespace p2sr::tests {
 			}
 		};
 
+		bool cm_run( void* context, const char* command ) {
+			static_cast< cm_rig_t* >( context )->m_commands.emplace_back( command );
+
+			return true;
+		}
+
+		bool cm_cvar( void* context, const char* name, float& value ) {
+			const auto&       self = *static_cast< const cm_rig_t* >( context );
+			const std::string cvar = name;
+			value                  = cvar == "sensitivity"  ? self.m_sensitivity
+			                         : cvar == "m_yaw"      ? self.m_yaw
+			                         : cvar == "m_rawinput" ? 1.0f
+			                                                : 0.022f;
+
+			return cvar != "m_filter" && cvar != "m_customaccel";
+		}
+
+		void cm_where( void* context, settings::here_t& here, bool& challenge, std::string& category ) {
+			challenge = static_cast< cm_rig_t* >( context )->m_challenge;
+			here      = { challenge ? single_player | challenge_mode : single_player | fullgame, "sp_a3_crazy_box" };
+			category  = challenge ? "sp_cm" : "fullgame";
+		}
+
+		void cm_divider( void* context, std::uint32_t x, std::uint32_t y ) {
+			auto& self       = *static_cast< cm_rig_t* >( context );
+			self.m_divider_x = x;
+			self.m_divider_y = y;
+			++self.m_divider_sets;
+		}
+
 		bool test_cm_load_arms_first( ) {
 			cm_rig_t             rig;
 			const std::string    routes = base_folder( );
@@ -1748,75 +2174,67 @@ namespace p2sr::tests {
 			sources.m_config      = &rig.m_config;
 			sources.m_context     = &rig;
 			sources.m_base_folder = routes.c_str( );
-			sources.m_run         = []( void* context, const char* command ) {
-                static_cast< cm_rig_t* >( context )->m_commands.emplace_back( command );
-                return true;
-			};
+			sources.m_run         = cm_run;
+			sources.m_cvar        = cm_cvar;
+			sources.m_where       = cm_where;
+			sources.m_set_divider = cm_divider;
 
-			sources.m_cvar = []( void* context, const char* name, float& value ) {
-				const auto&       self = *static_cast< const cm_rig_t* >( context );
-				const std::string cvar = name;
-				value                  = cvar == "sensitivity"  ? self.m_sensitivity
-				                         : cvar == "m_yaw"      ? self.m_yaw
-				                         : cvar == "m_rawinput" ? 1.0f
-				                                                : 0.022f;
+			if( !( rig.m_snaps.install( sources ) ) )
+				return false;
 
-				return cvar != "m_filter" && cvar != "m_customaccel";
-			};
-
-			sources.m_where = []( void* context, settings::here_t& here, bool& challenge, std::string& category ) {
-				challenge = static_cast< cm_rig_t* >( context )->m_challenge;
-				here     = { challenge ? single_player | challenge_mode : single_player | fullgame, "sp_a3_crazy_box" };
-				category = challenge ? "sp_cm" : "fullgame";
-			};
-
-			sources.m_set_divider = []( void* context, std::uint32_t x, std::uint32_t y ) {
-				auto& self       = *static_cast< cm_rig_t* >( context );
-				self.m_divider_x = x;
-				self.m_divider_y = y;
-				++self.m_divider_sets;
-			};
-
-			bool ok = rig.m_snaps.install( sources );
 			rig.m_events.dispatch( frame_event_t{ 1, 0.016f, nullptr } );
 			rig.m_snaps.set_enabled( true );
 
 			// the map load arms: the divider is set before the level's first frame.
 			rig.m_events.dispatch( map_loaded_event_t{ "sp_a3_crazy_box" } );
-			ok = ok && rig.m_snaps.armed( ) && rig.m_divider_x * rig.m_divider_y > 1 && rig.m_divider_sets == 1 &&
-			     std::find( rig.m_commands.begin( ), rig.m_commands.end( ), std::string{ "m_customaccel 0" } ) !=
-			         rig.m_commands.end( );
+			if( !( rig.m_snaps.armed( ) && rig.m_divider_x * rig.m_divider_y > 1 && rig.m_divider_sets == 1 &&
+			       std::find( rig.m_commands.begin( ), rig.m_commands.end( ), std::string{ "m_customaccel 0" } ) !=
+			           rig.m_commands.end( ) ) )
+				return false;
 
 			// a CM restart's level start: the restart and its timer reset come first; nothing changes.
 			rig.m_events.dispatch( restart_event_t{ "sp_a3_crazy_box", 2 } );
 			rig.m_events.dispatch( timer_reset_event_t{ timer_kind_t::challenge_mode, 100 } );
 			rig.m_events.dispatch( level_start_event_t{ "sp_a3_crazy_box", 2 } );
-			ok = ok && rig.m_snaps.armed( ) && rig.m_divider_x * rig.m_divider_y > 1 && rig.m_divider_sets == 1;
+			if( !( rig.m_snaps.armed( ) && rig.m_divider_x * rig.m_divider_y > 1 && rig.m_divider_sets == 1 ) )
+				return false;
 
 			rig.run_console( );
-			ok = ok && rig.m_sensitivity != 3.0f;
+			if( !( rig.m_sensitivity != 3.0f ) )
+				return false;
 
 			// the level end's timer reset disarms; its commands still wait in the
 			// console when the next map load arms, which keeps the player's values.
 			rig.m_events.dispatch( timer_reset_event_t{ timer_kind_t::challenge_mode, 200 } );
-			ok = ok && !rig.m_snaps.armed( ) && rig.m_divider_x == 1 && rig.m_divider_y == 1;
+			if( !( !rig.m_snaps.armed( ) && rig.m_divider_x == 1 && rig.m_divider_y == 1 ) )
+				return false;
+
 			rig.m_events.dispatch( map_loaded_event_t{ "sp_a3_crazy_box" } );
-			ok = ok && rig.m_snaps.armed( ) && rig.m_divider_x * rig.m_divider_y > 1 && rig.m_divider_sets == 3;
+			if( !( rig.m_snaps.armed( ) && rig.m_divider_x * rig.m_divider_y > 1 && rig.m_divider_sets == 3 ) )
+				return false;
+
 			rig.run_console( );
 			rig.m_events.dispatch( level_start_event_t{ "sp_a3_crazy_box", 3 } );
-			ok = ok && rig.m_snaps.armed( ) && rig.m_divider_sets == 3;
-			ok = ok && rig.m_snaps.action( "reset" ) && !rig.m_snaps.armed( );
+			if( !( rig.m_snaps.armed( ) && rig.m_divider_sets == 3 ) )
+				return false;
+
+			if( !( rig.m_snaps.action( "reset" ) && !rig.m_snaps.armed( ) ) )
+				return false;
+
 			rig.run_console( );
-			ok = ok && rig.m_sensitivity == 3.0f && rig.m_yaw == 0.022f;
+			if( !( rig.m_sensitivity == 3.0f && rig.m_yaw == 0.022f ) )
+				return false;
 
 			// outside challenge mode neither event arms.
 			rig.m_challenge = false;
 			rig.m_events.dispatch( map_loaded_event_t{ "sp_a3_crazy_box" } );
 			rig.m_events.dispatch( level_start_event_t{ "sp_a3_crazy_box", 4 } );
-			ok = ok && !rig.m_snaps.armed( ) && rig.m_divider_x == 1 && rig.m_divider_y == 1;
+			if( !( !rig.m_snaps.armed( ) && rig.m_divider_x == 1 && rig.m_divider_y == 1 ) )
+				return false;
+
 			rig.m_snaps.remove( );
 
-			return ok;
+			return true;
 		}
 
 		// opt-in, like the triggers' live test: an empty file named

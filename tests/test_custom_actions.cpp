@@ -42,13 +42,90 @@ namespace p2sr::tests {
 			run_mode_t            mode{ run_mode_t::run };
 			settings::condition_t possible{ settings::only_in::single_player | settings::only_in::practice };
 
+			// the made-up game reads a variable it has.
+			static bool read_variable( void* context, const char* name, float& value ) {
+				auto&      self  = *static_cast< bench_t* >( context );
+				const auto found = self.variables.find( name );
+				if( found == self.variables.end( ) )
+					return false;
+
+				value = found->second;
+				return true;
+			}
+
+			// a command sets a variable, or is a bind.
+			static bool run_game_command( void* context, const char* command ) {
+				auto&       self  = *static_cast< bench_t* >( context );
+				const char* space = std::strchr( command, ' ' );
+				if( space && self.variables.count( std::string( command, space ) ) )
+					self.variables[ std::string( command, space ) ] = std::strtof( space + 1, nullptr );
+				else if( std::strncmp( command, "bind \"", 6 ) == 0 ) {
+					const char*       key_start  = command + 6;
+					const char*       key_end    = std::strchr( key_start, '"' );
+					const char*       bind_start = std::strchr( key_end + 1, '"' ) + 1;
+					const std::string key( key_start, key_end );
+					self.binds[ settings::key_named( key.c_str( ) ) ].assign( bind_start,
+					                                                          std::strchr( bind_start, '"' ) );
+				}
+
+				return true;
+			}
+
+			// what a key is bound to.
+			static const char* read_binding( void* context, std::int32_t code ) {
+				const auto& binds = static_cast< bench_t* >( context )->binds;
+				const auto  found = binds.find( code );
+
+				return found == binds.end( ) ? nullptr : found->second.c_str( );
+			}
+
+			// the Controls page lists the actions from here.
+			static bool list_action( void* context, std::size_t index, char* command, std::size_t command_size,
+			                         char* name, std::size_t name_size ) {
+				const auto& list = static_cast< bench_t* >( context )->actions.actions( );
+				if( index >= list.size( ) )
+					return false;
+
+				std::snprintf( command, command_size, "%s", action_bind( list[ index ].m_id ).c_str( ) );
+				std::snprintf( name, name_size, "%s", list[ index ].m_name.c_str( ) );
+
+				return true;
+			}
+
+			// steps read and write as the client does.
+			static bool read_target( void* context, const step_t& step, std::string& value ) {
+				auto& self = *static_cast< bench_t* >( context );
+				return read_step( self.config, self.options, step, value );
+			}
+
+			static bool write_target( void* context, const step_t& step, const char* value ) {
+				auto& self = *static_cast< bench_t* >( context );
+				return write_step( self.config, self.model, self.options, step, value );
+			}
+
+			// game actions sent are recorded.
+			static bool record_command( void* context, const char* command ) {
+				static_cast< bench_t* >( context )->commands += std::string{ command } + ";";
+				return true;
+			}
+
+			static void count_remapping( void* context, bool active ) {
+				auto& self     = *static_cast< bench_t* >( context );
+				self.remapping = active;
+				++self.remap_changes;
+			}
+
+			// the rows, the made-up game and the actions, wired as the client wires them.
 			bool start( ) {
+				// the feature rows: everything available, the mode the bench's.
 				settings::FeatureSettings::sources_t sources{ };
 				sources.m_context   = this;
 				sources.m_apply     = []( void*, feature_t, int, bool ) {};
 				sources.m_available = []( void*, feature_t ) { return true; };
 				sources.m_mode      = []( void* context ) { return static_cast< bench_t* >( context )->mode; };
-				bool ok             = rows.install( config, sources );
+
+				// one switch, one number and one choice row of its own.
+				bool ok = rows.install( config, sources );
 
 				ok = ok && config.add( { "test_switch", "client", "HUD", "Test switch", "A switch.",
 				                         setting_type_t::toggle, 0.0, 0.0, 1.0, nullptr } ) != invalid_setting;
@@ -62,79 +139,30 @@ namespace p2sr::tests {
 				rows.set_context( possible, "sp_a1_intro3" );
 				model.set_row_state( &settings::FeatureSettings::row_state, &rows );
 
+				// the made-up game behind the options.
 				game_options::sources_t game{ };
 				game.m_context  = this;
-				game.m_variable = []( void* context, const char* name, float& value ) {
-					auto&      self  = *static_cast< bench_t* >( context );
-					const auto found = self.variables.find( name );
-					if( found == self.variables.end( ) )
-						return false;
+				game.m_variable = &read_variable;
 
-					value = found->second;
-					return true;
-				};
+				game.m_command = &run_game_command;
 
-				game.m_command = []( void* context, const char* command ) {
-					auto&       self  = *static_cast< bench_t* >( context );
-					const char* space = std::strchr( command, ' ' );
-					if( space && self.variables.count( std::string( command, space ) ) )
-						self.variables[ std::string( command, space ) ] = std::strtof( space + 1, nullptr );
-					else if( std::strncmp( command, "bind \"", 6 ) == 0 ) {
-						const char*       key_start  = command + 6;
-						const char*       key_end    = std::strchr( key_start, '"' );
-						const char*       bind_start = std::strchr( key_end + 1, '"' ) + 1;
-						const std::string key( key_start, key_end );
-						self.binds[ settings::key_named( key.c_str( ) ) ].assign( bind_start,
-						                                                          std::strchr( bind_start, '"' ) );
-					}
+				game.m_binding = &read_binding;
 
-					return true;
-				};
-
-				game.m_binding = []( void* context, std::int32_t code ) -> const char* {
-					const auto& binds = static_cast< bench_t* >( context )->binds;
-					const auto  found = binds.find( code );
-
-					return found == binds.end( ) ? nullptr : found->second.c_str( );
-				};
-
-				game.m_custom_action = []( void* context, std::size_t index, char* command, std::size_t command_size,
-				                           char* name, std::size_t name_size ) {
-					const auto& list = static_cast< bench_t* >( context )->actions.actions( );
-					if( index >= list.size( ) )
-						return false;
-
-					std::snprintf( command, command_size, "%s", action_bind( list[ index ].m_id ).c_str( ) );
-					std::snprintf( name, name_size, "%s", list[ index ].m_name.c_str( ) );
-
-					return true;
-				};
+				game.m_custom_action = &list_action;
 
 				options.set_sources( game );
 				options.refresh( );
 
+				// what a step reads, writes and sends.
 				targets_t targets{ };
 				targets.m_context = this;
-				targets.m_read    = []( void* context, const step_t& step, std::string& value ) {
-                    auto& self = *static_cast< bench_t* >( context );
-                    return read_step( self.config, self.options, step, value );
-				};
+				targets.m_read    = &read_target;
 
-				targets.m_write = []( void* context, const step_t& step, const char* value ) {
-					auto& self = *static_cast< bench_t* >( context );
-					return write_step( self.config, self.model, self.options, step, value );
-				};
+				targets.m_write = &write_target;
 
-				targets.m_command = []( void* context, const char* command ) {
-					static_cast< bench_t* >( context )->commands += std::string{ command } + ";";
-					return true;
-				};
+				targets.m_command = &record_command;
 
-				targets.m_remapping = []( void* context, bool active ) {
-					auto& self     = *static_cast< bench_t* >( context );
-					self.remapping = active;
-					++self.remap_changes;
-				};
+				targets.m_remapping = &count_remapping;
 
 				targets.m_possible = []( void* context ) { return static_cast< bench_t* >( context )->possible; };
 				actions.set_targets( targets );
@@ -166,6 +194,8 @@ namespace p2sr::tests {
 
 		bool test_bind_command( ) {
 			std::uint32_t id{ };
+
+			// only "+p2sr_action <id above 0>" is an action's bind.
 			return action_bind( 3 ) == "+p2sr_action 3" && parse_action_bind( "+p2sr_action 3", id ) && id == 3 &&
 			       parse_action_bind( "+p2sr_action 4096", id ) && id == 4096 &&
 			       !parse_action_bind( "+p2sr_action 0", id ) && !parse_action_bind( "+p2sr_action 3x", id ) &&
@@ -180,16 +210,21 @@ namespace p2sr::tests {
 			const auto bench = make_bench( ok );
 			auto&      list  = bench->actions;
 
+			// two actions; a blank name is refused.
 			const std::uint32_t zoom = list.add( "FOV \"zoom\"" );
 			const std::uint32_t duck = list.add( list.free_name( "New action" ).c_str( ) );
 			ok = ok && zoom == 1 && duck == 2 && list.free_name( "New action" ) == "New action 2" &&
 			     list.add( "   " ) == 0;
+
+			// give them a mode, a condition and steps.
 			ok = ok && list.set_mode( zoom, mode_t::hold ) &&
 			     list.set_condition( zoom, settings::only_in::coop | settings::only_in::orange ) &&
 			     list.add_step( zoom, { step_kind_t::option, "cl_fov", "60" } ) &&
 			     list.add_step( zoom, { step_kind_t::setting, "test_colour", "blue" } ) &&
 			     list.add_step( duck, { step_kind_t::game_action, "+duck", "ignored" } ) &&
 			     list.set_mode( duck, mode_t::toggle );
+
+			// rename trims and refuses empty; a game action keeps no value.
 			ok = ok && list.rename( zoom, "  Zoom  " ) && list.find( zoom )->m_name == "Zoom" &&
 			     !list.rename( zoom, "" ) && list.find( duck )->m_steps[ 0 ].m_value.empty( );
 
@@ -197,6 +232,8 @@ namespace p2sr::tests {
 			const std::uint32_t copy = list.duplicate( zoom );
 			ok                       = ok && copy == 3 && list.find( copy )->m_name == "Zoom copy" &&
 			     list.find( copy )->m_steps.size( ) == 2 && list.find( copy )->m_mode == mode_t::hold;
+
+			// deleting the copy leaves the two.
 			ok = ok && list.erase( copy ) && !list.find( copy ) && list.actions( ).size( ) == 2;
 
 			// a restart reads the same list from the config.
@@ -238,12 +275,16 @@ namespace p2sr::tests {
 			bool              ok = read_file( fixture_path( "fixtures/custom_actions/list_setting.txt" ), old_text ) &&
 			          actions.install( config, folder.path( ) ) &&
 			          config.set_text( config.find( CustomActions::list_setting ), old_text.c_str( ) );
+
+			// the start moves it to the file and clears the setting.
 			actions.remove( );
 			ok = ok && actions.install( config, folder.path( ) ) && actions.actions( ).size( ) == 2 &&
 			     actions.find( 3 ) && actions.find( 3 )->m_steps.size( ) == 2 &&
 			     config.text( config.find( CustomActions::list_setting ) )[ 0 ] == '\0' && read_file( file, before ) &&
 			     before.find( "\"version\": 1" ) != std::string::npos &&
 			     before.find( "\n    {\n" ) != std::string::npos;
+
+			// a second start changes nothing.
 			actions.remove( );
 			ok = ok && actions.install( config, folder.path( ) ) && actions.actions( ).size( ) == 2 &&
 			     read_file( file, after ) && after == before;
@@ -264,12 +305,15 @@ namespace p2sr::tests {
 			const auto bench = make_bench( ok );
 			auto&      list  = bench->actions;
 
+			// an action with a step of each kind.
 			const std::uint32_t id = list.add( "Zoom" );
 			ok                     = ok && list.add_step( id, { step_kind_t::option, "cl_fov", "60" } ) &&
 			     list.add_step( id, { step_kind_t::option, "sensitivity", "1.5" } ) &&
 			     list.add_step( id, { step_kind_t::setting, "test_switch", "1" } ) &&
 			     list.add_step( id, { step_kind_t::setting, "test_colour", "blue" } ) &&
 			     list.add_step( id, { step_kind_t::game_action, "+duck", "" } );
+
+			// the values before and after the steps.
 			const auto at_start = [ & ] {
 				return bench->variables[ "cl_fov" ] == 90.0f && bench->variables[ "sensitivity" ] == 2.0f &&
 				       !bench->on( "test_switch" ) &&
@@ -318,6 +362,7 @@ namespace p2sr::tests {
 			const auto bench = make_bench( ok );
 			auto&      list  = bench->actions;
 
+			// one game action per action, and a row once.
 			const std::uint32_t id  = list.add( "Crouch toggle" );
 			const char*         why = nullptr;
 			ok                      = ok && list.add_step( id, { step_kind_t::game_action, "+duck", "" } ) &&
@@ -327,6 +372,7 @@ namespace p2sr::tests {
 			ok  = ok && list.add_step( id, { step_kind_t::option, "cl_fov", "60" } ) &&
 			     !list.add_step( id, { step_kind_t::option, "cl_fov", "70" }, &why ) && why == CustomActions::same_row;
 
+			// with the duck gone, another one fits.
 			// with the duck gone, another one fits.
 			ok = ok && list.remove_step( id, 0 ) && list.add_step( id, { step_kind_t::game_action, "+use", "" } );
 
@@ -413,8 +459,11 @@ namespace p2sr::tests {
 			const auto bench = make_bench( ok );
 			auto&      list  = bench->actions;
 
+			// one action, not yet bound.
 			const std::uint32_t id = list.add( "Zoom" );
 			bench->options.refresh( );
+
+			// it has an option and the Your keys section exists.
 			const std::string  command = action_bind( id );
 			const std::size_t  option  = bench->options.find( command.c_str( ) );
 			const std::int32_t section = bench->options.find_section( game_options::page_t::controls,
@@ -433,6 +482,7 @@ namespace p2sr::tests {
 				return { };
 			};
 
+			// waiting for a key shows "Not bound"; the key pressed is bound to the action.
 			ok = ok && row_text( "F", -2 ).empty( ) && bench->options.begin_capture( option ) &&
 			     row_text( "", static_cast< std::int32_t >( option ) ) == "Not bound|Zoom \xC2\xB7 Custom action" &&
 			     bench->options.capture_key( settings::key_named( "f" ) ) &&
@@ -441,6 +491,7 @@ namespace p2sr::tests {
 			     bench->options.key_labels_of( command.c_str( ) ) == "F" &&
 			     bench->options.keys_of( command.c_str( ) ) == "f";
 
+			// a rename keeps the option and the key.
 			ok = ok && list.rename( id, "FOV zoom" );
 			bench->options.refresh( );
 			ok = ok && bench->options.find( command.c_str( ) ) == option &&
@@ -460,6 +511,7 @@ namespace p2sr::tests {
 		}
 
 		bool test_step_values( ) {
+			// a number, a choice and a toggle row.
 			step_row_t number;
 			number.m_value_kind = value_kind_t::number;
 			number.m_minimum    = 45.0;
@@ -479,6 +531,7 @@ namespace p2sr::tests {
 			sensitivity.m_maximum    = 20.0;
 			sensitivity.m_steps      = settings::row_steps( "sensitivity" );
 
+			// each steps and labels by its kind.
 			return stepped_value( number, "90", 1 ) == "95" && stepped_value( number, "140", 1 ) == "140" &&
 			       stepped_value( number, "47", -1 ) == "45" && stepped_value( sensitivity, "1", -1 ) == "0.99" &&
 			       stepped_value( sensitivity, "2.5", 1 ) == "2.6" && stepped_value( choice, "red", 1 ) == "blue" &&

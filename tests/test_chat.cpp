@@ -22,19 +22,24 @@ namespace p2sr::tests {
 			return { flags, names, count };
 		}
 
-		// #989: a player's line shows unless its message is a SAR sync line;
+		// a player's line shows unless its message is a SAR sync line;
 		// a name change shows unless it names a name the client gave; the
 		// game's filters still apply to the rest, join and leave never show.
 		bool test_judge_line( ) {
+			// one recorded partner name, and lines judged with and without it.
 			const char*          partner[]{ "RunnerName" };
 			const line_context_t none  = context_with( nullptr, 0 );
 			const line_context_t named = context_with( partner, 1 );
-			bool                 ok    = judge_line( 1, 0, "Alice: hello", none ) == verdict_t::shown;
-			ok                         = ok && judge_line( 2, 0, "Bob: &^!$ 1 2 3", none ) == verdict_t::sar_sync;
-			ok                         = ok && judge_line( 2, 0, "Bob: &^?% synced", named ) == verdict_t::sar_sync;
+
+			// sar sync lines are hidden.
+			bool ok = judge_line( 1, 0, "Alice: hello", none ) == verdict_t::shown;
+			ok      = ok && judge_line( 2, 0, "Bob: &^!$ 1 2 3", none ) == verdict_t::sar_sync;
+			ok      = ok && judge_line( 2, 0, "Bob: &^?% synced", named ) == verdict_t::sar_sync;
 
 			// a real partner's chat always shows, even naming the client's name.
 			ok = ok && judge_line( 2, 0, "Bob: RunnerName was fast", named ) == verdict_t::shown;
+
+			// renames to or from the client's name are hidden; others follow the filters.
 			ok = ok && judge_line( 0, filter_name_change, "Player split changed name to RunnerName", named ) ==
 			               verdict_t::client_rename;
 			ok = ok && judge_line( 0, filter_name_change, "Player RunnerName changed name to split", named ) ==
@@ -53,6 +58,7 @@ namespace p2sr::tests {
 		}
 
 		bool test_clean_and_split( ) {
+			// control characters go.
 			char        out[ 16 ];
 			std::size_t length = clean_text( "\x03"
 			                                 "Bob\x01: hi\n",
@@ -64,6 +70,7 @@ namespace p2sr::tests {
 			ok     = ok && length == 13 && std::strcmp( out, "abcdefghijklm" ) == 0;
 			ok     = ok && clean_text( nullptr, out, sizeof( out ) ) == 0 && out[ 0 ] == '\0';
 
+			// the sender is the part before the first colon.
 			const sender_t alice  = split_sender( "Alice: hi: there" );
 			ok                    = ok && alice.m_name_length == 5 && alice.m_message == 7;
 			const sender_t spaced = split_sender( "Bob : salut" );
@@ -75,6 +82,7 @@ namespace p2sr::tests {
 		}
 
 		bool test_say_line( ) {
+			// quotes and line breaks can't leave the say argument; nothing to say makes no line.
 			char line[ 64 ];
 			bool ok = say_line( "  hello \"world\"  ", false, line, sizeof( line ) ) &&
 			          std::strcmp( line, "say \"hello 'world'\"" ) == 0;
@@ -89,11 +97,14 @@ namespace p2sr::tests {
 		}
 
 		bool test_renames( ) {
+			// quotes and semicolons are dropped from a noted name, empty names ignored.
 			Renames     renames;
 			const char* names[ Renames::capacity ]{ };
 			renames.note( "Run\"ner;", 10.0 );
 			renames.note( nullptr, 10.0 );
 			renames.note( "", 10.0 );
+
+			// a name is kept for keep_seconds.
 			bool ok = renames.names( 10.0, names ) == 1 && std::strcmp( names[ 0 ], "Runner" ) == 0;
 			ok      = ok && renames.names( 10.0 + Renames::keep_seconds, names ) == 0;
 
@@ -115,6 +126,7 @@ namespace p2sr::tests {
 
 		// split screen prints a line in each player's chat HUD: one line.
 		bool test_history( ) {
+			// the same line from the other split screen HUD right after is dropped.
 			History history;
 			int     first{ };
 			int     second{ };
@@ -131,6 +143,7 @@ namespace p2sr::tests {
 			// the game's own lines have no sender.
 			ok = ok && history.add( "Player Bob left: bye", 0, 4.0, &first ) && history.newest( ).m_name_length == 0;
 
+			// a full history drops the oldest; clear empties it.
 			for( int index = 0; index < static_cast< int >( History::capacity ); ++index )
 				history.add( ( "line " + std::to_string( index ) ).c_str( ), 1, 10.0 + index, &first );
 
@@ -144,6 +157,7 @@ namespace p2sr::tests {
 		// rows split around the selection, the name apart; copying joins the
 		// selected parts with line breaks.
 		bool test_rows_and_copy( ) {
+			// two lines, selected from inside the first name to the end of the second.
 			History history;
 			history.add( "Alice: hello there", 1, 0.0, nullptr );
 			history.add( "Bob: hi", 2, 0.1, nullptr );
@@ -151,6 +165,8 @@ namespace p2sr::tests {
 			selection.start( { 1, 2 } );
 			selection.extend( { 2, 3 } );
 			row_t row{ };
+
+			// each row marks its selected parts.
 			make_row( history.at( 0 ), selection, row );
 			bool ok = std::strcmp( row.m_name_before, "Al" ) == 0 && std::strcmp( row.m_name_marked, "ice" ) == 0 &&
 			          row.m_name_after[ 0 ] == '\0' && row.m_before[ 0 ] == '\0' &&
@@ -160,6 +176,7 @@ namespace p2sr::tests {
 			ok = ok && std::strcmp( row.m_name_marked, "Bob" ) == 0 && row.m_marked[ 0 ] == '\0' &&
 			     std::strcmp( row.m_after, ": hi" ) == 0;
 
+			// copying takes only the marked text.
 			std::size_t lines{ };
 			ok = ok && selection_text( history, selection, lines ) == "ice: hello there\nBob" && lines == 2;
 			selection.select_all( );
@@ -173,6 +190,7 @@ namespace p2sr::tests {
 		// the line editor the chat box shares with the console: select,
 		// copy, cut, paste and the word jumps.
 		bool test_line_editor( ) {
+			// word jumps move the caret, and select with shift.
 			console::LineEditor editor;
 			editor.set( "hello big world" );
 			editor.word_left( );
@@ -241,6 +259,7 @@ namespace p2sr::tests {
 					failed_line = line;
 			};
 
+			// installing listens to frames and adds the line time setting.
 			ok = chat.install( fake_sources( ui, events, config, game ) ) &&
 			     events.listener_count( event_t::frame ) == 1;
 			ok = ok && config.find( Chat::line_seconds_setting ) != invalid_setting;
@@ -248,6 +267,7 @@ namespace p2sr::tests {
 			mark( __LINE__ );
 			int hud{ };
 
+			// a rename naming a recorded partner is kept out.
 			chat.client_renamed( "Runner" );
 			ok = ok && chat.receive( 0, filter_name_change, "Player split changed name to Runner", &hud ) &&
 			     chat.history( ).size( ) == 0;
@@ -262,6 +282,8 @@ namespace p2sr::tests {
 			mark( __LINE__ );
 
 			ok = ok &&
+
+			     // two chat lines come into the feed.
 			     chat.receive( 1, 0,
 			                   "\x03"
 			                   "Alice\x01: hello",
@@ -272,6 +294,8 @@ namespace p2sr::tests {
 			ok = ok && chat.feed_count( ) == 2 && !chat.feed_rows( )[ 0 ].m_faded &&
 			     std::strcmp( chat.feed_rows( )[ 0 ].m_name_before, "Alice" ) == 0;
 			mark( __LINE__ );
+
+			// they stay until their time, then fade, then leave the feed.
 			game.m_now = 11.9;
 			chat.frame( );
 			ok = ok && chat.feed_count( ) == 2 && !chat.feed_rows( )[ 1 ].m_faded;
@@ -326,6 +350,7 @@ namespace p2sr::tests {
 			ok = ok && chat.feed_count( ) == 0;
 			mark( __LINE__ );
 
+			// removing stops listening.
 			chat.remove( );
 			ok = ok && events.listener_count( event_t::frame ) == 0;
 			mark( __LINE__ );
@@ -340,6 +365,7 @@ namespace p2sr::tests {
 		// Ctrl+Left and Right go by words, typing replaces the selection;
 		// Enter queues the say line and closes.
 		bool test_box_keys( ) {
+			// a chat box with three words typed.
 			Ui          ui;
 			Events      events;
 			Config      config;
@@ -350,6 +376,8 @@ namespace p2sr::tests {
 			std::size_t end{ };
 
 			chat.set_input( "hello big world" );
+
+			// select the last word, cut it, then select all and type over it.
 			chat.key( ui_key::left, true, true );
 			ok = ok && chat.input_selection( start, end ) && start == 10 && end == 15;
 			chat.key( ui_key::x, true, false );
@@ -363,6 +391,7 @@ namespace p2sr::tests {
 			chat.key( ui_key::home, false, false );
 			ok = ok && !chat.input_selection( start, end );
 
+			// enter sends and empties the box.
 			chat.submit( );
 			ok = ok && chat.input( ).empty( );
 			chat.remove( );
@@ -379,13 +408,16 @@ namespace p2sr::tests {
 			sources.m_line   = []( void*, std::int32_t, std::int32_t, const char*, const void* ) { return true; };
 			sources.m_open   = []( void*, bool ) { return true; };
 
+			// where the takeover isn't supported it installs nothing.
 			if( !ChatTakeover::supported( ) )
 				return !takeover.install( sources ) && events.listener_count( event_t::frame ) == 0;
 
+			// missing callbacks are refused; a whole set installs.
 			const bool   refused   = !takeover.install( { &events, nullptr, nullptr, nullptr, nullptr } );
 			const bool   installed = takeover.install( sources ) && events.listener_count( event_t::frame ) == 1;
 			game_state_t state{ };
 
+			// with no client module it keeps waiting, and remove stops it.
 			for( std::uint32_t frame = 0; frame <= ChatTakeover::find_interval_frames; ++frame )
 				events.dispatch( frame_event_t{ frame, 0.0f, &state } );
 

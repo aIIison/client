@@ -37,6 +37,7 @@ namespace p2sr::tests {
 		// names and categories as the rows show them (sizes and dates:
 		// test_ui's display formats).
 		bool test_formats( ) {
+			// each name, category and reset file as the screen says it.
 			return text_is( demos::map_display_name( "sp_a1_intro2" ), "Portal Carousel" ) &&
 			       text_is( demos::map_display_name( "sp_a2_bts6" ), "Tube Ride" ) &&
 			       text_is( demos::map_display_name( "my_workshop_map" ), "my_workshop_map" ) &&
@@ -51,12 +52,14 @@ namespace p2sr::tests {
 		// the rows keep the index's order and pass the map and PB filters; a
 		// missing file is a row like any other, marked missing.
 		bool test_rows( ) {
+			// three demos, the second's file missing.
 			const demo_t       index[]{ make_demo( "sp_a1_intro2", 565, now, true ),
 			                            make_demo( "sp_a1_intro3", -1, now - 60, false ),
 			                            make_demo( "sp_a1_intro2", 601, now - 120, false ) };
 			const std::int64_t sizes[]{ 2048, demos::missing_file, 1024 * 1024 * 3 };
 			demos::demo_row_t  rows[ 4 ]{ };
 
+			// all of them, as the rows write them.
 			const std::size_t all = demos::build_rows( index, sizes, 3, { nullptr, false, nullptr }, rows, 4 );
 			bool ok = all == 3 && rows[ 0 ].m_index == 0 && rows[ 1 ].m_index == 1 && rows[ 2 ].m_index == 2 &&
 			          rows[ 0 ].m_pb && !rows[ 0 ].m_missing && rows[ 1 ].m_missing &&
@@ -64,6 +67,7 @@ namespace p2sr::tests {
 			          text_is( rows[ 1 ].m_time, "Reset" ) && text_is( rows[ 1 ].m_size, "Missing" ) &&
 			          text_is( rows[ 2 ].m_size, "3.0 MB" ) && text_is( rows[ 0 ].m_date, "2026-11-29 14:00" );
 
+			// the map and the PB filters.
 			const std::size_t map = demos::build_rows( index, sizes, 3, { "sp_a1_intro2", false, nullptr }, rows, 4 );
 			ok                    = ok && map == 2 && rows[ 0 ].m_index == 0 && rows[ 1 ].m_index == 2;
 			const std::size_t pbs = demos::build_rows( index, sizes, 3, { "", true, "" }, rows, 4 );
@@ -82,27 +86,35 @@ namespace p2sr::tests {
 			const std::size_t none  = demos::build_rows( index, sizes, 3, { nullptr, false, "doors" }, rows, 4 );
 			ok                      = ok && both == 1 && rows[ 0 ].m_index == 0 && none == 0;
 
+			// no more rows than there is room for.
 			return ok && demos::build_rows( index, sizes, 3, { nullptr, false, nullptr }, rows, 2 ) == 2;
+		}
+
+		// the five rows' index entries in the order a sort shows them, as digits.
+		std::string sorted_order( const demo_t* index, const std::int64_t* sizes, demos::sort_t sort,
+		                          bool descending ) {
+			demos::demo_row_t rows[ 5 ]{ };
+			const std::size_t count = demos::build_rows( index, sizes, 5, { nullptr, false, nullptr }, rows, 5 );
+			demos::sort_rows( rows, count, index, sizes, sort, descending );
+			std::string text;
+
+			for( std::size_t row = 0; row < count; ++row )
+				text += std::to_string( rows[ row ].m_index );
+
+			return text;
 		}
 
 		// each column sorts both ways; resets go last by time either way, a
 		// missing file is the smallest, and ties keep the index's order.
 		bool test_sort( ) {
+			// five demos that differ in every column.
 			const demo_t index[]{
 			    make_demo( "sp_a1_intro4", 690, now, false ), make_demo( "mp_coop_doors", 1930, now - 60, true ),
 			    make_demo( "sp_a1_intro2", -1, now - 120, false ), make_demo( "sp_a1_intro2", 565, now - 180, true ),
 			    make_demo( "sp_a2_bts6", 9000, now - 240, false ) };
 			const std::int64_t sizes[]{ 3000, 5000, demos::missing_file, 1000, 2000 };
-			demos::demo_row_t  rows[ 5 ]{ };
 			const auto         order = [ & ]( demos::sort_t sort, bool descending ) {
-                const std::size_t count = demos::build_rows( index, sizes, 5, { nullptr, false, nullptr }, rows, 5 );
-                demos::sort_rows( rows, count, index, sizes, sort, descending );
-                std::string text;
-
-                for( std::size_t row = 0; row < count; ++row )
-                    text += std::to_string( rows[ row ].m_index );
-
-                return text;
+                return sorted_order( index, sizes, sort, descending );
 			};
 
 			// game order: Portal Carousel (intro2), Smooth Jazz (intro4), Tube Ride
@@ -118,6 +130,7 @@ namespace p2sr::tests {
 			const bool size = order( demos::sort_t::size, true ) == "10432" &&
 			                  order( demos::sort_t::size, false ) == "23401";
 
+			// which way a column sorts when first picked.
 			const bool first = demos::sorts_descending( demos::sort_t::date ) &&
 			                   demos::sorts_descending( demos::sort_t::size ) &&
 			                   !demos::sorts_descending( demos::sort_t::map ) &&
@@ -130,6 +143,7 @@ namespace p2sr::tests {
 		// the card's name and what a rename makes of one; the verification
 		// lines a read left empty show the em dash.
 		bool test_names( ) {
+			// a file's name without its folder and ending.
 			char name[ 128 ]{ };
 			demos::demo_name( "sp_a1_intro2_20261129-140000_9-41.dem", name, sizeof( name ) );
 			bool ok = text_is( name, "sp_a1_intro2_20261129-140000_9-41" );
@@ -138,6 +152,7 @@ namespace p2sr::tests {
 			demos::demo_name( nullptr, name, sizeof( name ) );
 			ok = ok && text_is( name, "" );
 
+			// what a typed name is renamed to.
 			char target[ 128 ]{ };
 			ok = ok && demos::rename_target( "a.dem", "  My best run  ", target, sizeof( target ) ) &&
 			     text_is( target, "My best run.dem" ) &&
@@ -146,12 +161,15 @@ namespace p2sr::tests {
 			     demos::rename_target( "a.dem", "RÃ©sumÃ©", target, sizeof( target ) ) &&
 			     text_is( target, "RÃ©sumÃ©.dem" ) &&
 			     demos::rename_target( "a.dem", "x .dem", target, sizeof( target ) ) && text_is( target, "x.dem" );
+
+			// names no file may have.
 			const char* refused[]{ "",   "   ",   ".dem", ".hidden", "a/b",        "a\b",   "C:x",       "what?",
 			                       "a*", "\"q\"", "<a>",  "a|b",     "tab	here", "ends.", "ends. .dem" };
 
 			for( const char* bad : refused )
 				ok = ok && !demos::rename_target( "a.dem", bad, target, sizeof( target ) );
 
+			// the longest name, and a target too small for one.
 			const std::string longest( demos::max_demo_name, 'n' );
 			const std::string longer( demos::max_demo_name + 1, 'n' );
 			ok = ok && demos::rename_target( "a.dem", longest.c_str( ), target, sizeof( target ) ) &&
@@ -159,6 +177,7 @@ namespace p2sr::tests {
 			     !demos::rename_target( "a.dem", "fits", target, 8 ) &&
 			     demos::rename_target( "a.dem", "fit", target, 8 );
 
+			// lines a read left empty get the dash, filled ones stay.
 			demos::stamp_summary_t summary{ };
 			copy_text( summary.m_plugins, "Not a demo the client can read" );
 			demos::fill_missing_lines( summary );
@@ -207,6 +226,7 @@ namespace p2sr::tests {
 			demos::DemosScreen m_screen;
 
 			bool start( ) {
+				// a file for every demo but the intro3 one.
 				std::error_code error;
 				fs::create_directories( fs::u8path( m_demos_folder ), error );
 
@@ -226,6 +246,7 @@ namespace p2sr::tests {
 				if( !m_store.open( m_folder.path( ) ) )
 					return false;
 
+				// the screen over that store, its actions logged.
 				demos::DemosScreen::sources_t sources{ };
 				sources.m_ui      = &m_ui;
 				sources.m_store   = &m_store;
@@ -253,9 +274,12 @@ namespace p2sr::tests {
 			if( !rig.start( ) || rig.listeners( ) != 0 )
 				return false;
 
+			// opened, it lists all four and listens to frames.
 			demos::DemosScreen& screen = rig.m_screen;
 			const bool          opened = screen.open( ) && rig.m_ui.showing( demos::DemosScreen::screen_id ) &&
 			                    rig.listeners( ) == 1 && screen.row_count( ) == 4 && screen.selected( ) == 0;
+
+			// newest first, each row as it shows.
 			const bool newest = opened &&
 			                    text_is( screen.demo( screen.rows( )[ 0 ].m_index ).m_file, rig.m_demos[ 3 ].m_file ) &&
 			                    text_is( screen.demo( screen.rows( )[ 3 ].m_index ).m_file, rig.m_demos[ 0 ].m_file ) &&
@@ -307,6 +331,8 @@ namespace p2sr::tests {
 
 			demos::DemosScreen& screen = rig.m_screen;
 			screen.open( );
+
+			// play the newest.
 			const std::string newest = rig.m_demos[ 3 ].m_file;
 			const bool played = screen.play( ) && rig.m_log.m_log == "play:" + newest + ";" && !screen.showing( ) &&
 			                    screen.waiting( ) && rig.listeners( ) == 1;
@@ -321,6 +347,7 @@ namespace p2sr::tests {
 			for( int frame = 0; frame < demos::DemosScreen::start_frames * 2; ++frame )
 				rig.frame( );
 
+			// hidden while the demo plays.
 			const bool during           = !screen.showing( ) && screen.waiting( );
 			rig.m_state.m_demo_playback = false;
 			rig.m_state.m_map[ 0 ]      = '\0';
@@ -363,6 +390,7 @@ namespace p2sr::tests {
 			if( !rig.start( ) )
 				return false;
 
+			// Demos over the same store does the deleting.
 			demos::Demos           demos;
 			demos::demos_sources_t demo_sources{ };
 			demo_sources.m_events = &rig.m_events;
@@ -431,6 +459,16 @@ namespace p2sr::tests {
 			return asked && asked_pb && cancelled && pb_gone && reselected && gone && files && rows && refused;
 		}
 
+		// the start of each shown row's file name, in order.
+		std::string shown_files( demos::DemosScreen& screen ) {
+			std::string text;
+
+			for( std::size_t row = 0; row < screen.row_count( ); ++row )
+				text += std::string( screen.demo( screen.rows( )[ row ].m_index ).m_file ).substr( 0, 12 ) + ",";
+
+			return text;
+		}
+
 		// S sorts by the next column and Shift+S turns it around; a click on a
 		// head does the same; the search cuts the list down and its field
 		// keeps the screen's letters to itself.
@@ -442,15 +480,6 @@ namespace p2sr::tests {
 
 			demos::DemosScreen& screen = rig.m_screen;
 			screen.open( );
-			const auto files = [ & ] {
-				std::string text;
-
-				for( std::size_t row = 0; row < screen.row_count( ); ++row )
-					text += std::string( screen.demo( screen.rows( )[ row ].m_index ).m_file ).substr( 0, 12 ) + ",";
-
-				return text;
-			};
-
 			const bool newest = screen.sort( ) == demos::sort_t::date && screen.descending( ) &&
 			                    text_is( screen.demo( screen.rows( )[ 0 ].m_index ).m_file, rig.m_demos[ 3 ].m_file );
 
@@ -465,7 +494,7 @@ namespace p2sr::tests {
 			// on past the last column to the first: game order.
 			screen.key( ui_key::s );
 			const bool by_map = screen.sort( ) == demos::sort_t::map && !screen.descending( ) &&
-			                    files( ) == "sp_a1_intro2,sp_a1_intro2,sp_a1_intro3,sp_a1_intro4,";
+			                    shown_files( screen ) == "sp_a1_intro2,sp_a1_intro2,sp_a1_intro3,sp_a1_intro4,";
 			screen.sort_by( demos::sort_t::time );
 			const bool by_time = !screen.descending( ) && text_is( screen.rows( )[ 0 ].m_time, "7.43" ) &&
 			                     text_is( screen.rows( )[ 3 ].m_time, "Reset" );
@@ -504,6 +533,7 @@ namespace p2sr::tests {
 				return false;
 
 			demos::DemosScreen& screen = rig.m_screen;
+			// rename the newest, with spaces and its ending typed.
 			screen.open( );
 			const std::string old_file = rig.m_demos[ 3 ].m_file;
 			const std::string folder   = rig.m_demos_folder + "/";

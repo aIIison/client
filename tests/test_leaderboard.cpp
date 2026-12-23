@@ -668,10 +668,20 @@ namespace p2sr::tests {
 			       board.request_sp_board( "47458" ) == invalid_board_request;
 		}
 
-		// opt-in: an empty file named p2sr_live_tests in the working directory
-		// (the build folder under ctest) asks the real boards once. CI never
-		// creates it. A file rather than an environment variable keeps this
-		// free of compiler-specific code.
+		// a request's sink: keeps the reply.
+		bool append_reply( void* context, const void* data, std::size_t size ) {
+			static_cast< std::string* >( context )->append( static_cast< const char* >( data ), size );
+			return true;
+		}
+
+		// a sink that keeps what it got and stops the download.
+		bool refuse_reply( void* context, const void* data, std::size_t size ) {
+			static_cast< std::string* >( context )->append( static_cast< const char* >( data ), size );
+			return false;
+		}
+
+		// opt-in: an empty file named p2sr_live_tests in the working directory asks the real boards once (CI never
+		// creates it). a file, not an environment variable, needs no compiler-specific code.
 		bool test_live_smoke( ) {
 			std::error_code error;
 
@@ -689,10 +699,7 @@ namespace p2sr::tests {
 			request.m_url          = url.c_str( );
 			request.m_user_agent   = "P2SR-Client/live-test";
 			request.m_timeout_ms   = 15000;
-			request.m_sink         = []( void* context, const void* data, std::size_t size ) {
-                static_cast< std::string* >( context )->append( static_cast< const char* >( data ), size );
-                return true;
-			};
+			request.m_sink         = &append_reply;
 
 			request.m_sink_context = &body;
 
@@ -710,10 +717,7 @@ namespace p2sr::tests {
 			demo_request.m_user_agent   = "P2SR-Client/live-test";
 			demo_request.m_timeout_ms   = 15000;
 			demo_request.m_sink_context = &head;
-			demo_request.m_sink         = []( void* context, const void* data, std::size_t size ) {
-                static_cast< std::string* >( context )->append( static_cast< const char* >( data ), size );
-                return false;
-			};
+			demo_request.m_sink         = &refuse_reply;
 
 			const os::http_response_t demo_response = os::http_get( demo_request );
 			const bool                demo_valid    = leaderboard::demo_header_valid( head.data( ), head.size( ) );

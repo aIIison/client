@@ -710,19 +710,21 @@ namespace p2sr::tests {
 			       !cm_chapter_name( cm_mode_t::single_player, 10 );
 		}
 
+		// both personal bests of the history, newest first, and only for their own chamber and category.
+		bool history_reads_back( const Store& store ) {
+			pb_t pbs[ 4 ]{ };
+			return store.pb_history( "sp_a2_column_blocker", "cm", pbs, 4 ) == 2 && pbs[ 0 ].m_ticks == 560 &&
+			       pbs[ 0 ].m_previous_ticks == 600 && pbs[ 1 ].m_ticks == 600 &&
+			       pbs[ 1 ].m_previous_ticks == no_time &&
+			       store.pb_history( "sp_a2_column_blocker", "cm", pbs, 1 ) == 1 && pbs[ 0 ].m_ticks == 560 &&
+			       store.pb_history( "sp_a2_column_blocker", "glitchless", pbs, 4 ) == 0 &&
+			       store.pb_history( "sp_a2_laser_intro", "cm", pbs, 4 ) == 0 &&
+			       store.pb_history( nullptr, "cm", pbs, 4 ) == 0;
+		}
+
 		// a chamber's PBs, newest first, from the cache and again after a
 		// reopen; practice attempts never add one.
 		bool test_store_pb_history( ) {
-			const auto check = []( const Store& store ) {
-				pb_t pbs[ 4 ]{ };
-				return store.pb_history( "sp_a2_column_blocker", "cm", pbs, 4 ) == 2 && pbs[ 0 ].m_ticks == 560 &&
-				       pbs[ 0 ].m_previous_ticks == 600 && pbs[ 1 ].m_ticks == 600 &&
-				       pbs[ 1 ].m_previous_ticks == no_time &&
-				       store.pb_history( "sp_a2_column_blocker", "cm", pbs, 1 ) == 1 && pbs[ 0 ].m_ticks == 560 &&
-				       store.pb_history( "sp_a2_column_blocker", "glitchless", pbs, 4 ) == 0 &&
-				       store.pb_history( "sp_a2_laser_intro", "cm", pbs, 4 ) == 0 &&
-				       store.pb_history( nullptr, "cm", pbs, 4 ) == 0;
-			};
 
 			TempFolder folder{ "pb_history" };
 			{
@@ -738,18 +740,16 @@ namespace p2sr::tests {
 				record( store, attempt_result_t::finished, 110, 250, 560, 1030 );
 				flush( store );
 
-				if( !check( store ) )
+				if( !history_reads_back( store ) )
 					return false;
 			}
 
 			Store store;
-			return store.open( folder.path( ) ) && check( store );
+			return store.open( folder.path( ) ) && history_reads_back( store );
 		}
 
-		// the player's board PBs: chamber( ) gives the better of the
-		// local and the board PB, and both on their own. the local PB, its
-		// splits and its history stay the client's own runs. count 0 brings
-		// back the local-only PBs; the times live in memory until close.
+		// the player's board PBs: chamber( ) gives the better of the local and board PB, and both on their own. local
+		// runs stay the client's own; count 0 brings back the local-only PBs; board times live in memory.
 		bool test_store_board_pbs( ) {
 			TempFolder folder{ "board_pbs" };
 			Store      store;
@@ -886,12 +886,8 @@ namespace p2sr::tests {
 			store.import_board( "cm", data.m_pbs, 2, data.m_history, 3, data.m_golds, 3 );
 		}
 
-		// an import lands on disk marked as from the boards: the board PB
-		// counts like the boards' own answer, the history rows say where they
-		// came from, and a gold is taken only where it beats the local one.
-		// importing again replaces the earlier import's rows instead of adding
-		// to them; a later local run that beats an imported time wins, and
-		// everything survives a reopen.
+		// an import lands on disk marked as from the boards, takes a gold only where it beats the local one, and
+		// replaces an earlier import's rows; a later faster local run wins, and everything survives a reopen.
 		bool test_store_board_import( ) {
 			TempFolder          folder{ "import" };
 			const std::string   path = folder.file( store_file_name );

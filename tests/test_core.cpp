@@ -197,8 +197,8 @@ namespace p2sr::tests {
 					if( std::strcmp( feature_table[ other ].m_name, info.m_name ) == 0 )
 						return false;
 
-				// verifiers approved every performance fix after #580; the ones
-				// added since are allowed with the client's proof.
+				// verifiers approved the first performance fixes; the ones added since are allowed with the client's
+				// proof.
 				if( info.m_group == feature_group_t::performance && info.m_run_status != run_status_t::allowed )
 					return false;
 
@@ -263,9 +263,8 @@ namespace p2sr::tests {
 			return strictest_run_status( values, available, run_mode_t::run ) == run_status_t::allowed;
 		}
 
-		// a rate below a row's Run mode minimum is off in Run mode and works in
-		// Practice (#580: shadow_depth_fps is legal only at 0 or 30 and up;
-		// #1011: so is partner_view_fps).
+		// a rate below a row's Run mode minimum is off in Run mode and works in Practice (shadow_depth_fps is legal
+		// only at 0 or 30 and up, and so is partner_view_fps).
 		bool test_run_minimum( ) {
 			feature_values_t values{ };
 			feature_flags_t  available{ };
@@ -473,10 +472,8 @@ namespace p2sr::tests {
 			    client.set_feature( feature_t::partner_view_fps, 1001 ) )
 				return false;
 
-			// the boards install without asking anything, and their
-			// row is allowed in run mode. modpacks, on by default, await
-			// approval but count only while one is mounted:
-			// none is, so the run status stays allowed with their row on.
+			// the boards install without asking, allowed in run mode. modpacks, on by default, await approval but count
+			// only while one is mounted: none is, so the run status stays allowed.
 			if( !client.feature_active( feature_t::modpacks ) || !client.feature_active( feature_t::leaderboards ) ||
 			    client.run_status( ) != run_status_t::allowed )
 				return false;
@@ -541,10 +538,8 @@ namespace p2sr::tests {
 			       refused.find( "frame_limiter is unavailable" ) != std::string::npos;
 		}
 
-		// newer_dxvk: its saved setting loads the bundled DXVK at start.
-		// next to the tests there is none, so the game's own would run: the
-		// row stays off and switchable, p2sr_status says why, and the badge
-		// stays legal. switching it later only changes the next start.
+		// newer_dxvk: next to the tests there is no bundled DXVK, so the row stays off and switchable, p2sr_status says
+		// why, and the badge stays legal. switching it later only changes the next start.
 		bool test_client_newer_dxvk( ) {
 			const TempFolder temp{ "client_dxvk" };
 			write_file( temp.file( config_file_name ), "version = 2\nfeature_newer_dxvk = 1\n" );
@@ -596,8 +591,8 @@ namespace p2sr::tests {
 			       text.find( "feature_newer_dxvk" ) == std::string::npos;
 		}
 
-		// #1068: the client's chat has no row; a saved file that still has the
-		// old switch off loads, and the chat is the client's all the same.
+		// the client's chat has no row; a saved file that still has the old switch off loads, and the chat is the
+		// client's all the same.
 		bool test_client_chat_always( ) {
 			const TempFolder temp{ "client_chat_always" };
 			skip_trigger_update( temp.path( ) );
@@ -617,10 +612,8 @@ namespace p2sr::tests {
 			return ok;
 		}
 
-		// #1088: a tool that does nothing until the player uses it (a bind, a
-		// key or a button) has no on/off row. a saved file that still has an
-		// old switch off loads, the tool stays at its default, Run mode keeps
-		// the practice ones off, and p2sr_status still lists every one.
+		// a tool that does nothing until the player uses it has no on/off row: an old saved switch leaves it at its
+		// default, Run mode keeps the practice ones off, and p2sr_status lists every one.
 		bool test_client_invoked_tools_no_row( ) {
 			const TempFolder temp{ "client_invoked_tools" };
 			skip_trigger_update( temp.path( ) );
@@ -633,12 +626,7 @@ namespace p2sr::tests {
 				return false;
 
 			std::string status;
-			client.print_status(
-			    []( void* context, const char* line ) {
-				    *static_cast< std::string* >( context ) += line;
-				    *static_cast< std::string* >( context ) += '\n';
-			    },
-			    &status );
+			client.print_status( &collect_line, &status );
 			bool ok = client.mode( ) == run_mode_t::run;
 
 			for( const feature_t which : { feature_t::savestates, feature_t::teleports, feature_t::noclip,
@@ -662,11 +650,8 @@ namespace p2sr::tests {
 			return ok;
 		}
 
-		// #424: Settings lists player choices only. what the client keeps for
-		// itself (the menu's last chamber, the Practice screen's last map, the
-		// Steam ID the boards follow, the kept FPS cap) and the boards'
-		// address are off the list under their new names, nothing is left
-		// under the old ones, and Newer DXVK is on by default.
+		// Settings lists player choices only: what the client keeps for itself and the boards' address are off the list
+		// under their new names, and Newer DXVK is on by default.
 		bool test_client_settings_rows( ) {
 			const TempFolder temp{ "client_settings_rows" };
 			skip_trigger_update( temp.path( ) );
@@ -800,41 +785,41 @@ namespace p2sr::tests {
 			return row && off && on && back;
 		}
 
+		// the trigger view's switch with this config file: 1 or 0, and -1 when it can't be told.
+		int trigger_view_default( const char* file ) {
+			const TempFolder temp{ "client_trigger_view" };
+			skip_trigger_update( temp.path( ) );
+
+			if( file )
+				write_file( temp.file( config_file_name ), file );
+
+			Client client;
+
+			if( !client.startup( { temp.path( ), false, false } ) )
+				return -1;
+
+			const Config&         config = client.config( );
+			const setting_id_t    id     = config.find( "feature_trigger_view" );
+			const setting_info_t* info   = config.info( id );
+			const int             on     = info && info->m_default == 0.0 ? ( config.toggle( id ) ? 1 : 0 ) : -1;
+			client.shutdown( );
+
+			return on;
+		}
+
 		// the practice trigger view is off in a fresh config, and a
 		// config that has it on starts it off again: it is a session row.
 		bool test_client_trigger_view_default( ) {
-			const auto view_on = []( const char* file ) {
-				const TempFolder temp{ "client_trigger_view" };
-				skip_trigger_update( temp.path( ) );
-
-				if( file )
-					write_file( temp.file( config_file_name ), file );
-
-				Client client;
-
-				if( !client.startup( { temp.path( ), false, false } ) )
-					return -1;
-
-				const Config&         config = client.config( );
-				const setting_id_t    id     = config.find( "feature_trigger_view" );
-				const setting_info_t* info   = config.info( id );
-				const int             on     = info && info->m_default == 0.0 ? ( config.toggle( id ) ? 1 : 0 ) : -1;
-				client.shutdown( );
-
-				return on;
-			};
 
 			const bool fresh = default_features( )[ static_cast< std::size_t >( feature_t::trigger_view ) ] == 0 &&
-			                   view_on( nullptr ) == 0;
-			const bool kept = view_on( "version = 2\nfeature_trigger_view = 1\n" ) == 0;
+			                   trigger_view_default( nullptr ) == 0;
+			const bool kept = trigger_view_default( "version = 2\nfeature_trigger_view = 1\n" ) == 0;
 
 			return fresh && kept;
 		}
 
-		// the client wires the challenge mode run: the timer follows the
-		// bridge's cm_timer events, the map's trigger set loads with the map
-		// and splits that timer, a broken set is reported, and the HUD, menu
-		// and settings rows are up when the UI documents are there.
+		// the client wires the challenge mode run: the timer follows cm_timer events, the map's trigger set loads and
+		// splits it, a broken set is reported, and HUD, menu and settings rows come up with their documents.
 		bool test_client_challenge_run( ) {
 			const TempFolder temp{ "client_run" };
 			std::error_code  error;
@@ -885,6 +870,20 @@ namespace p2sr::tests {
 			       broken.find( "sp_a1_intro4.triggers.json: " ) != std::string::npos;
 		}
 
+		// how long the client takes over a map's load.
+		std::chrono::steady_clock::duration time_map_load( Client& client, const char* map ) {
+			const auto start = std::chrono::steady_clock::now( );
+			client.events( ).dispatch( map_loaded_event_t{ map } );
+
+			return std::chrono::steady_clock::now( ) - start;
+		}
+
+		// one frame with the player in this coop role.
+		void coop_frame( Client& client, game_state_t& state, coop_role_t role ) {
+			state.m_coop_role = role;
+			client.events( ).dispatch( frame_event_t{ 1, 1.0f / 60.0f, &state } );
+		}
+
 		// the load delay waits only in coop and lasts one coop session:
 		// a single player load doesn't wait; a coop load waits, a level change
 		// or restart keeps it, and the session's end sets it back to 0.
@@ -897,45 +896,55 @@ namespace p2sr::tests {
 			    !client.feature_available( feature_t::load_delay ) )
 				return false;
 
-			const auto load = [ &client ]( const char* map ) {
-				const auto start = std::chrono::steady_clock::now( );
-				client.events( ).dispatch( map_loaded_event_t{ map } );
-
-				return std::chrono::steady_clock::now( ) - start;
-			};
-
 			game_state_t state{ };
-			const auto   frame = [ &client, &state ]( coop_role_t role ) {
-                state.m_coop_role = role;
-                client.events( ).dispatch( frame_event_t{ 1, 1.0f / 60.0f, &state } );
-			};
 
 			constexpr std::chrono::milliseconds wait{ 400 };
 
 			// the bridge hears map loads: the first frame keeps the feature.
 			client.events( ).set_available( event_t::map_loaded, true );
 
-			bool ok = client.set_feature( feature_t::load_delay, 400 ) && load( "sp_a1_intro3" ) < wait;
+			bool ok = client.set_feature( feature_t::load_delay, 400 ) &&
+			          time_map_load( client, "sp_a1_intro3" ) < wait;
 
 			// a coop session starts: the value from before it is gone.
-			frame( coop_role_t::host );
+			coop_frame( client, state, coop_role_t::host );
 			ok = ok && client.feature( feature_t::load_delay ) == 0 &&
-			     client.set_feature( feature_t::load_delay, 400 ) && load( "mp_coop_doors" ) >= wait;
-			frame( coop_role_t::host );
-			ok = ok && load( "mp_coop_doors" ) >= wait && client.feature( feature_t::load_delay ) == 400;
+			     client.set_feature( feature_t::load_delay, 400 ) && time_map_load( client, "mp_coop_doors" ) >= wait;
+			coop_frame( client, state, coop_role_t::host );
+			ok = ok && time_map_load( client, "mp_coop_doors" ) >= wait &&
+			     client.feature( feature_t::load_delay ) == 400;
 
 			// the client leaves the session (disconnect, Exit to menu, the partner's return to the lobby).
-			frame( coop_role_t::none );
-			ok = ok && client.feature( feature_t::load_delay ) == 0 && load( "mp_coop_doors" ) < wait;
+			coop_frame( client, state, coop_role_t::none );
+			ok = ok && client.feature( feature_t::load_delay ) == 0 && time_map_load( client, "mp_coop_doors" ) < wait;
 			client.shutdown( );
 
 			return ok;
 		}
 
-		// a Run mode attempt keeps the Crosshair section across its maps:
-		// Wakeup's value by place doesn't come in and the rows stay
-		// locked at the menu between maps; the attempt's end at the menu
-		// frees them, and outside an attempt the next map's value comes.
+		// one frame at this tick.
+		void frame_at( Events& events, game_state_t& state, std::uint64_t& frame, std::int32_t tick ) {
+			state.m_tick = tick;
+			events.dispatch( frame_event_t{ ++frame, 1.0f / 60.0f, &state } );
+		}
+
+		// the map loads and its level starts at this tick.
+		void load_map( Events& events, game_state_t& state, std::uint64_t& frame, const char* map, std::int32_t tick ) {
+			copy_text( state.m_map, map );
+			events.dispatch( map_loaded_event_t{ map } );
+			events.dispatch( level_start_event_t{ map, tick } );
+			frame_at( events, state, frame, tick );
+		}
+
+		// the level ends at this tick and the map is gone.
+		void end_level( Events& events, game_state_t& state, std::uint64_t& frame, std::int32_t tick ) {
+			frame_at( events, state, frame, tick );
+			events.dispatch( level_end_event_t{ state.m_map, tick } );
+			state.m_map[ 0 ] = '\0';
+		}
+
+		// a Run mode attempt keeps the Crosshair section across its maps: per place values don't come in and the rows
+		// stay locked between maps; the attempt's end at the menu frees them.
 		bool test_client_crosshair_attempt( ) {
 			const TempFolder temp{ "client_crosshair_attempt" };
 			skip_trigger_update( temp.path( ) );
@@ -955,17 +964,6 @@ namespace p2sr::tests {
 			game_state_t state{ };
 			state.m_interval_per_tick = 1.0f / 60.0f;
 			std::uint64_t frame{ };
-			const auto    at = [ & ]( std::int32_t tick ) {
-                state.m_tick = tick;
-                events.dispatch( frame_event_t{ ++frame, 1.0f / 60.0f, &state } );
-			};
-
-			const auto load = [ & ]( const char* map, std::int32_t tick ) {
-				copy_text( state.m_map, map );
-				events.dispatch( map_loaded_event_t{ map } );
-				events.dispatch( level_start_event_t{ map, tick } );
-				at( tick );
-			};
 
 			const auto running = [ & ] {
 				std::string status;
@@ -975,37 +973,31 @@ namespace p2sr::tests {
 				       status.find( ", running, " ) != std::string::npos;
 			};
 
-			const auto end = [ & ]( std::int32_t tick ) {
-				at( tick );
-				events.dispatch( level_end_event_t{ state.m_map, tick } );
-				state.m_map[ 0 ] = '\0';
-			};
-
 			// the attempt starts on its first map and changes to Wakeup.
-			load( "sp_a1_intro1", 100 );
+			load_map( events, state, frame, "sp_a1_intro1", 100 );
 			events.dispatch( entity_input_event_t{ "camera_intro", "logic_relay", "TeleportToView", "", 200 } );
-			at( 260 );
+			frame_at( events, state, frame, 260 );
 			ok = ok && running( ) && client.feature( feature_t::crosshair_pixels ) == 32;
-			end( 300 );
+			end_level( events, state, frame, 300 );
 			ok = ok && !client.set_feature( feature_t::crosshair_pixels, 0 );
-			load( "sp_a1_wakeup", 400 );
+			load_map( events, state, frame, "sp_a1_wakeup", 400 );
 			ok = ok && running( ) && client.feature( feature_t::crosshair_pixels ) == 32 &&
 			     !client.set_feature( feature_t::crosshair_pixels, 0 );
 
 			// left to the menu, still in the attempt; coming back to its first
 			// map ends it as a reset, and the rows are free after that map.
-			end( 500 );
+			end_level( events, state, frame, 500 );
 			ok = ok && running( ) && client.feature( feature_t::crosshair_pixels ) == 32 &&
 			     !client.set_feature( feature_t::crosshair_pixels, 0 );
-			load( "sp_a1_intro1", 600 );
+			load_map( events, state, frame, "sp_a1_intro1", 600 );
 			ok = ok && !running( );
-			end( 700 );
+			end_level( events, state, frame, 700 );
 			ok = ok && client.set_feature( feature_t::crosshair_pixels, 0 ) && config.set_integer( scale, 32 );
 
 			// outside an attempt Wakeup's value comes in.
-			load( "sp_a1_wakeup", 800 );
+			load_map( events, state, frame, "sp_a1_wakeup", 800 );
 			ok = ok && client.feature( feature_t::crosshair_pixels ) == 48;
-			end( 900 );
+			end_level( events, state, frame, 900 );
 			ok = ok && client.feature( feature_t::crosshair_pixels ) == 32;
 			client.shutdown( );
 
@@ -1754,36 +1746,33 @@ namespace p2sr::tests {
 			       std::count( text.begin( ), text.end( ), '\n' ) == 4;
 		}
 
-		// the live readers (the HUD's latency readouts, #1207): frames are
-		// timed without a trace or its buffer, each frame's input to present
-		// and input to display come out once, the same spans a trace
-		// measures, and nothing is timed once they stop.
+		// one frame a millisecond apart at each step; returns when its present did.
+		Qpc::tick_t timed_frame( FrameMetrics& metrics, Qpc::tick_t& input ) {
+			metrics.record_frame( );
+			metrics.record_input( );
+			input = Qpc::now( );
+			metrics.record_render_start( );
+			metrics.record_render_end( );
+			const Qpc::tick_t   called = Qpc::now( );
+			const std::uint32_t shown  = metrics.present_frame( called );
+			wait_a_millisecond( );
+			const Qpc::tick_t returned = Qpc::now( );
+			metrics.record_present( shown, called, returned );
+			wait_a_millisecond( );
+			metrics.record_displayed( shown, Qpc::now( ) );
+
+			return returned;
+		}
+
+		// the live latency readers: frames are timed without a trace or its buffer, each span comes out once, the same
+		// as a trace measures, and nothing is timed once they stop.
 		bool test_metrics_live( ) {
 			auto metrics = std::make_unique< FrameMetrics >( );
 			metrics->set_live( true );
 			const bool on = metrics->collecting( ) && !metrics->tracing( );
 
-			// one frame: its input, its render, its present a millisecond on,
-			// and the driver showing it a millisecond after that.
-			const auto frame = [ & ]( Qpc::tick_t& input ) {
-				metrics->record_frame( );
-				metrics->record_input( );
-				input = Qpc::now( );
-				metrics->record_render_start( );
-				metrics->record_render_end( );
-				const Qpc::tick_t   called = Qpc::now( );
-				const std::uint32_t shown  = metrics->present_frame( called );
-				wait_a_millisecond( );
-				const Qpc::tick_t returned = Qpc::now( );
-				metrics->record_present( shown, called, returned );
-				wait_a_millisecond( );
-				metrics->record_displayed( shown, Qpc::now( ) );
-
-				return returned;
-			};
-
 			Qpc::tick_t       input{ };
-			const Qpc::tick_t returned = frame( input );
+			const Qpc::tick_t returned = timed_frame( *metrics, input );
 			metrics->record_frame( );
 
 			latency_reading_t readings[ FrameMetrics::live_readings ]{ };
@@ -1797,7 +1786,7 @@ namespace p2sr::tests {
 
 			// a trace alongside reads the same frames as the live readers.
 			metrics->set_tracing( true );
-			frame( input );
+			timed_frame( *metrics, input );
 			metrics->record_frame( );
 			const std::size_t     traced  = metrics->take_latencies( readings, FrameMetrics::live_readings );
 			const frame_summary_t summary = metrics->summary( );
@@ -1808,7 +1797,7 @@ namespace p2sr::tests {
 
 			// stopped: dormant again, and a frame then gives nothing.
 			metrics->set_live( false );
-			frame( input );
+			timed_frame( *metrics, input );
 			metrics->record_frame( );
 
 			return ok && !metrics->collecting( ) &&

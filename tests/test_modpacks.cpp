@@ -55,15 +55,18 @@ namespace p2sr::tests {
 		}
 
 		// the zlib CRC-32 VPK entries carry; "123456789" is its check value.
-		// #459: a sound's name in the engine's table, with the characters
+		// a sound's name in the engine's table, with the characters
 		// that pick how it mixes in front, as a file in the game's layout;
 		// and what the header cache rebuilds it as.
 		bool test_sound_names( ) {
+			// mix characters in front of a name are dropped; no name, no path.
 			const bool paths = sound_file_path( "player/Jump1.wav" ) == "sound/player/jump1.wav" &&
 			                   sound_file_path( "*#)music\\A.MP3" ) == "sound/music/a.mp3" &&
 			                   sound_file_path( "^}$!?@(><ambient/x.wav" ) == "sound/ambient/x.wav" &&
 			                   sound_file_path( "*#" ).empty( ) && sound_file_path( "" ).empty( ) &&
 			                   sound_file_path( nullptr ).empty( );
+
+			// wav and mp3 are the types the engine builds.
 			const bool types = sound_source_type( "sound/a.wav" ) == 1 && sound_source_type( "sound/a.mp3" ) == 2 &&
 			                   sound_source_type( "sound/a.ogg" ) == 0;
 
@@ -71,6 +74,7 @@ namespace p2sr::tests {
 		}
 
 		bool test_crc( ) {
+			// in one call or in two parts the same value.
 			const char* text = "123456789";
 			const auto  half = crc32( text, 4 );
 
@@ -81,6 +85,7 @@ namespace p2sr::tests {
 		// a written directory reads back with every path, CRC, size and
 		// offset; anything cut short or not a VPK is refused.
 		bool test_vpk_directory( ) {
+			// four files, written and read back.
 			const std::vector< vpk_file_t > files{
 			    { "materials/a/b.vtf", 0x11111111u, 300, 0 },
 			    { "materials/a/c.vmt", 0x22222222u, 40, 300 },
@@ -103,6 +108,7 @@ namespace p2sr::tests {
 				ok = ok && found;
 			}
 
+			// cut short, not a VPK and bad paths are refused.
 			std::vector< vpk_file_t > ignored;
 			const bool                refused = !read_vpk_directory( bytes.substr( 0, bytes.size( ) - 3 ), ignored ) &&
 			                     !read_vpk_directory( "not a vpk at all", ignored ) &&
@@ -113,6 +119,7 @@ namespace p2sr::tests {
 		}
 
 		bool test_names_and_paths( ) {
+			// which names a modpack may have, and how its paths are spelled.
 			const bool names = valid_pack_name( "HD Textures_2.1-final" ) && !valid_pack_name( "" ) &&
 			                   !valid_pack_name( ".hidden" ) && !valid_pack_name( "a/b" ) &&
 			                   !valid_pack_name( "a:b" ) && !valid_pack_name( std::string( 49, 'a' ) );
@@ -128,6 +135,7 @@ namespace p2sr::tests {
 		// files through the model reload, sounds when first played, a
 		// the rest later.
 		bool test_classify( ) {
+			// how each kind of file reloads.
 			const bool kinds =
 			    reload_kind( "materials/a.vtf" ) == reload_t::material &&
 			    reload_kind( "materials/a/b.vmt" ) == reload_t::material &&
@@ -140,6 +148,8 @@ namespace p2sr::tests {
 			    reload_kind( "sound/music/b.mp3" ) == reload_t::sound &&
 			    reload_kind( "sound/a.txt" ) == reload_t::later && reload_kind( "a.wav" ) == reload_t::later &&
 			    reload_kind( "a.mdl" ) == reload_t::later && reload_kind( "materials/a.mdl" ) == reload_t::later;
+
+			// which loose files are packed.
 			const bool packed = packed_loose( "materials/a.txt" ) && model_file( "models/a.phy" ) &&
 			                    packed_loose( "models/x/y.sw.vtx" ) && model_file( "models/x/y.sw.vtx" ) &&
 			                    !model_file( "materials/a.vtf" ) && !packed_loose( "models/readme.txt" ) &&
@@ -148,6 +158,7 @@ namespace p2sr::tests {
 			                    sound_file( "sound/b.mp3" ) && !sound_file( "sound/a.txt" ) &&
 			                    !sound_file( "soundx/a.wav" ) && !sound_file( "materials/a.wav" );
 
+			// a set of changes is sorted by kind.
 			const changes_t sorted =
 			    sort_changes( { "models/a.mdl", "materials/b.vtf", "models/a.phy", "materials/a.vmt", "sound/b.wav",
 			                    "sound/a.mp3", "models/a.vvd", "scripts/x.txt" } );
@@ -209,7 +220,7 @@ namespace p2sr::tests {
 			    apply_wait( { materials }, { edited }, model, false, false, true ) == wait_t::none &&
 			    apply_wait( { own, materials }, { edited }, model, false, true, true ) == wait_t::streaming;
 
-			// #488: nothing changes while a load runs, in a map or not, even
+			// nothing changes while a load runs, in a map or not, even
 			// what would apply at once otherwise; it waits for the load.
 			const bool loading = apply_wait( { materials }, { }, some, true, false, true ) == wait_t::loading &&
 			                     apply_wait( { own, materials }, { }, some, true, true, true ) == wait_t::loading &&
@@ -221,11 +232,13 @@ namespace p2sr::tests {
 		// the saved order keeps what parses, once; the folders found decide
 		// which are listed, new ones last and off.
 		bool test_order( ) {
+			// bad and repeated entries are dropped.
 			const std::vector< pack_order_t > order = parse_order( "b:1,a:0,bad/name:1,b:0,c:x,,d:1" );
 			const bool parsed = order.size( ) == 3 && order[ 0 ].m_name == "b" && order[ 0 ].m_enabled &&
 			                    order[ 1 ].m_name == "a" && !order[ 1 ].m_enabled && order[ 2 ].m_name == "d" &&
 			                    format_order( order ) == "b:1,a:0,d:1" && parse_order( nullptr ).empty( );
 
+			// a missing folder leaves the list; a new one is last and off.
 			const std::vector< pack_order_t > merged = merge_order( order, { "a", "c", "d" } );
 			const bool kept = merged.size( ) == 3 && merged[ 0 ].m_name == "a" && merged[ 1 ].m_name == "d" &&
 			                  merged[ 1 ].m_enabled && merged[ 2 ].m_name == "c" && !merged[ 2 ].m_enabled;
@@ -252,11 +265,14 @@ namespace p2sr::tests {
 			// everything out.
 			const auto off = changed_paths( { first, second }, { } );
 
+			// the paths that reload.
 			const bool paths = on == std::vector< std::string >{ "materials/a.vtf", "materials/b.vmt" } &&
 			                   edit == std::vector< std::string >{ "materials/b.vmt" } &&
 			                   off == std::vector< std::string >{ "materials/a.vtf", "materials/b.vmt",
 			                                                      "materials/c.vtf" } &&
 			                   changed_paths( { first }, { first } ).empty( );
+
+			// how many mounts at the end stay.
 			const bool tails = kept_tail( { second }, { first, second } ) == 1 &&
 			                   kept_tail( { first, second }, { second, first } ) == 0 &&
 			                   kept_tail( { first, second }, { edited, second } ) == 1 &&
@@ -272,6 +288,7 @@ namespace p2sr::tests {
 		// its other loose files are only counted; a modpack's own VPK mounts
 		// where it is and may stream; the cache keeps only what is mounted.
 		bool test_scan( ) {
+			// a modpack with a file of each kind, and a hidden one that doesn't count.
 			const TempFolder folder{ "modpacks" };
 			bool             ok = write_in( folder, "modpacks/alpha/materials/X/Y.vmt", "\"LightmappedGeneric\" {}" ) &&
 			          write_in( folder, "modpacks/alpha/materials/x/z.vtf", std::string( 1000, 'z' ) ) &&
@@ -288,12 +305,15 @@ namespace p2sr::tests {
 			     build_vpk( folder.file( "source" ), { { "materials/beta.vtf", { "materials/beta.vtf", 4, 0 } } },
 			                folder.file( "modpacks/beta/pak01" ), error );
 
+			// scan with alpha on.
 			scan_job_t job;
 			job.m_packs_folder = folder.file( "modpacks" );
 			job.m_cache_folder = folder.file( "cache" );
 			job.m_order        = parse_order( "alpha:1" );
 
-			ok                        = ok && write_in( folder, "modpacks/alpha/scripts/x.txt", "script" );
+			ok = ok && write_in( folder, "modpacks/alpha/scripts/x.txt", "script" );
+
+			// each pack's files and hashes, and the hash over them.
 			const scan_result_t first = scan( job );
 
 			ok = ok && first.m_error.empty( ) && format_order( first.m_order ) == "alpha:1,beta:0" &&
@@ -378,13 +398,14 @@ namespace p2sr::tests {
 			return bytes;
 		}
 
-		// #606: a modpack's own VPKs are the .vpk files at its top: a
+		// a modpack's own VPKs are the .vpk files at its top: a
 		// directory file with its numbered archives, or a single file VPK
 		// (an archive without its directory file is one too). each mounts
 		// from a copy in the cache, the same copy while it is unchanged; a
 		// version 2 VPK, which the game can't read, says so and doesn't
 		// mount, though what it holds still counts for Run mode.
 		bool test_pack_vpks( ) {
+			// packs with a single VPK, a directory with archives, and version 2 ones.
 			const TempFolder                folder{ "modpacks_vpks" };
 			const std::vector< vpk_file_t > one{ { "materials/one.vmt", 1, 3, 0 } };
 			const std::vector< vpk_file_t > two{ { "materials/two.vtf", 2, 4, 0 }, { "models/two.mdl", 3, 5, 4 } };
@@ -399,6 +420,7 @@ namespace p2sr::tests {
 			          write_in( folder, "modpacks/newphy/new_dir.vpk",
 			                    version_2( write_vpk_directory( { { "models/x.phy", 1, 1, 0 } } ) ) );
 
+			// scan them all on.
 			scan_job_t job;
 			job.m_packs_folder        = folder.file( "modpacks" );
 			job.m_cache_folder        = folder.file( "cache" );
@@ -461,11 +483,12 @@ namespace p2sr::tests {
 			       exists( cache + "/set_4_000.vpk" ) && exists( cache + "/single_1.vpk" );
 		}
 
-		// #837: a VPK straight in the modpacks folder is a modpack of its own,
+		// a VPK straight in the modpacks folder is a modpack of its own,
 		// named as the file is: a single file, or a directory file with its
 		// archives (which aren't modpacks themselves). they list, order and
 		// mount like a folder's VPKs.
 		bool test_top_vpks( ) {
+			// VPKs and one folder straight in the modpacks folder.
 			const TempFolder                folder{ "modpacks_top_vpks" };
 			const std::vector< vpk_file_t > one{ { "materials/one.vmt", 1, 3, 0 } };
 			const std::vector< vpk_file_t > two{ { "materials/two.vtf", 2, 4, 0 }, { "models/two.mdl", 3, 5, 4 } };
@@ -484,6 +507,7 @@ namespace p2sr::tests {
 			ok                                     = ok &&
 			     names == std::vector< std::string >{ "Hats.VPK", "bad.vpk", "loose", "lost_000.vpk", "pack_dir.vpk" };
 
+			// scan with all but lost on.
 			scan_job_t job;
 			job.m_packs_folder        = folder.file( "modpacks" );
 			job.m_cache_folder        = folder.file( "cache" );
@@ -526,9 +550,10 @@ namespace p2sr::tests {
 			       same_mount( second.m_mounts[ 1 ], first.m_mounts[ 1 ] ) && second.m_generation == first.m_generation;
 		}
 
-		// #1338: the rules' allowed textures, by exact path as normalize_path
+		// the rules' allowed textures, by exact path as normalize_path
 		// spells it; .vtf only.
 		bool test_allowed_textures( ) {
+			// listed textures only, spelled as normalized.
 			return allowed_texture( "materials/models/props/metal_box.vtf" ) &&
 			       allowed_texture( "materials/models/weapons/v_models/v_portalgun/potatos_vmodel.vtf" ) &&
 			       allowed_texture( "materials/vgui/spinner.vtf" ) &&
@@ -541,7 +566,7 @@ namespace p2sr::tests {
 			       !allowed_texture( "materials/models/props/Metal_Box.vtf" ) && !allowed_texture( "" );
 		}
 
-		// #1338: a modpack loads in Run mode without approval only while
+		// a modpack loads in Run mode without approval only while
 		// every file it supplies is an allowed texture: its loose files in
 		// the game's layout, mounted or not, and the files in its VPKs,
 		// together; a VPK that can't be read can't be vouched for. files at
@@ -550,6 +575,7 @@ namespace p2sr::tests {
 		// (an approved one's too), and every one mounts. a pack that gains another file is marked at the next
 		// scan, a list-only read too.
 		bool test_run_allowed( ) {
+			// packs of allowed textures, of other files, and of both, loose and in VPKs.
 			const TempFolder folder{ "modpacks_run_allowed" };
 			std::string      error;
 			std::error_code  made;
@@ -583,6 +609,7 @@ namespace p2sr::tests {
 				                         [ name ]( const pack_info_t& pack ) { return pack.m_name == name; } );
 			};
 
+			// the mounted packs' names, "+" on those Run mode allows.
 			const auto packs = []( const std::vector< mount_t >& mounts ) {
 				std::string names;
 
@@ -646,6 +673,8 @@ namespace p2sr::tests {
 			struct asked_t {
 				std::string m_name;
 			} asked;
+
+			// a list whose callback records the name asked about.
 			sdk::FileList list{ []( void* context, const char* name ) {
 				                   static_cast< asked_t* >( context )->m_name = name;
 				                   return std::strcmp( name, "materials/a.vtf" ) == 0;
@@ -729,12 +758,13 @@ namespace p2sr::tests {
 			}
 		};
 
-		// #519: a reloaded texture gets new handles that a material's
+		// a reloaded texture gets new handles that a material's
 		// command buffers don't know, so every material is marked changed
 		// right after the reload; where that mark isn't known on the OS, a
 		// loaded texture isn't reloaded at all, only counted. a material's
 		// own file always reloads, and alone marks nothing.
 		bool test_texture_reload_rule( ) {
+			// the fake's slots, and signatures without and with the mark's.
 			void* table[ 132 ]{ };
 			table[ 79 ]  = reinterpret_cast< void* >( &fake_materials_t::ReloadTextures );
 			table[ 80 ]  = reinterpret_cast< void* >( &fake_materials_t::ReloadMaterials );
@@ -811,7 +841,7 @@ namespace p2sr::tests {
 			return ok;
 		}
 
-		// #417: a burst of changes reloads once, half a second after the last;
+		// a burst of changes reloads once, half a second after the last;
 		// nothing before reset counts, and a quiet watch never reloads.
 		bool test_watch_debounce( ) {
 			using std::chrono::milliseconds;
@@ -832,7 +862,7 @@ namespace p2sr::tests {
 			return burst && early && once && !debounce.active( 11 ) && debounce.active( 12 );
 		}
 
-		// #503: after a change applied in a map, the level restarts the way
+		// after a change applied in a map, the level restarts the way
 		// the mode offers: a chamber through the Restart key, single player
 		// with restart_level, a coop host for both players; never in the
 		// menu, during a load or a demo, and a coop guest leaves it to the host.
@@ -842,12 +872,16 @@ namespace p2sr::tests {
 			copy_text( state.m_map, "sp_a1_intro3" );
 			const bool level = level_reload( state ) == level_reload_t::level &&
 			                   text_is( level_reload_command( level_reload( state ) ), "restart_level" );
-			state.m_loading        = true;
-			const bool loading     = level_reload( state ) == level_reload_t::none;
-			state.m_loading        = false;
-			state.m_demo_playback  = true;
-			const bool demo        = level_reload( state ) == level_reload_t::none;
-			state.m_demo_playback  = false;
+
+			// no restart while loading or in a demo.
+			state.m_loading       = true;
+			const bool loading    = level_reload( state ) == level_reload_t::none;
+			state.m_loading       = false;
+			state.m_demo_playback = true;
+			const bool demo       = level_reload( state ) == level_reload_t::none;
+			state.m_demo_playback = false;
+
+			// a chamber restarts by key, coop by the host only.
 			state.m_challenge_mode = true;
 			const bool chamber     = level_reload( state ) == level_reload_t::chamber &&
 			                     !level_reload_command( level_reload_t::chamber );
@@ -864,7 +898,7 @@ namespace p2sr::tests {
 			return menu && level && loading && demo && chamber && coop_chamber && coop && guest;
 		}
 
-		// #503, the whole path: Modpacks with an engine that mounts nothing,
+		// Modpacks with an engine that mounts nothing,
 		// its scans on the worker, fed frames until it is idle.
 		struct reload_rig_t {
 			Config                     m_config;
@@ -940,7 +974,7 @@ namespace p2sr::tests {
 		constexpr const char* unlit_vmt_blake3{ "d002b109d2b57efe4d136ba6bc0540169b5c60ca13bd4418adf1130fdca8981c" };
 		constexpr const char* hello_blake3{ "ea8f163db38682925e4491c5e58d4bb3506ef8c14eb78a86e908c5624a67200f" };
 
-		// #1454: a manifest holds every physical file with its BLAKE3 hash, a
+		// a manifest holds every physical file with its BLAKE3 hash, a
 		// split VPK's directory file and each archive once, and its hash is
 		// BLAKE3 of "<path> <hash>\n" in path order. every value here was
 		// worked out apart from the client's BLAKE3. an edit changes the
@@ -956,6 +990,7 @@ namespace p2sr::tests {
 			          write_in( folder, "modpacks/set_000.vpk", "twooo" ) &&
 			          write_in( folder, "modpacks/set_001.vpk", "more" );
 
+			// a folder pack, a single VPK and a split VPK, all on.
 			scan_job_t job;
 			job.m_packs_folder = folder.file( "modpacks" );
 			job.m_cache_folder = folder.file( "cache" );
@@ -1018,10 +1053,11 @@ namespace p2sr::tests {
 			       find( edited, "set_dir.vpk" ).m_manifest_hash == find( first, "set_dir.vpk" ).m_manifest_hash;
 		}
 
-		// #1013: a modpack is approved by its content: every file's path and
+		// a modpack is approved by its content: every file's path and
 		// hash exactly as on the list, whatever its name. the reason names
 		// the first file that differs from an approved one of its name.
 		bool test_approval( ) {
+			// an approved list with one pack of two files.
 			const manifest_t      manifest{ { "materials/a.vmt", "11" }, { "materials/b.vtf", "22" } };
 			const approved_file_t files[]{ { "materials/a.vmt", "11" }, { "materials/b.vtf", "22" } };
 			const approved_pack_t list[]{ { "textures", files, 2 }, { nullptr, nullptr, 0 } };
@@ -1030,6 +1066,8 @@ namespace p2sr::tests {
 			const bool            same    = approved( list, "renamed", manifest, why ) && why.empty( );
 			const bool            unknown = !approved( empty, "textures", manifest, why ) &&
 			                     why == "it isn't on the approved list";
+
+			// an edited, added, missing or unread file is refused, named.
 			manifest_t changed  = manifest;
 			changed[ 1 ].m_hash = "33";
 			const bool edited   = !approved( list, "textures", changed, why ) &&
@@ -1063,9 +1101,10 @@ namespace p2sr::tests {
 			return same && unknown && edited && more && missing && unreadable && hashed && pasted && shipped;
 		}
 
-		// #1013: a change that only takes mounts out takes just those out, in
+		// a change that only takes mounts out takes just those out, in
 		// a map at once for those that don't stream.
 		bool test_removal( ) {
+			// four mounts, the third one streaming.
 			mount_t one     = make_mount( "alpha", "cache/alpha_1", 1, { { "materials/a.vtf", 10, 1 } } );
 			mount_t two     = make_mount( "beta", "cache/beta_2", 2, { { "materials/b.vtf", 10, 1 } } );
 			mount_t three   = make_mount( "beta", "cache/beta_3", 3, { { "sound/b.wav", 10, 1 } } );
@@ -1073,6 +1112,7 @@ namespace p2sr::tests {
 			mount_t four    = make_mount( "gamma", "cache/gamma_4", 4, { { "materials/c.vtf", 10, 1 } } );
 			const std::vector< mount_t > all{ one, two, three, four };
 
+			// which changes only take mounts out, and which leave.
 			const bool only = removal_only( all, { one, four } ) && removal_only( all, all ) &&
 			                  removal_only( all, { } ) && !removal_only( all, { four, one } ) &&
 			                  !removal_only( { one }, { one, two } );
@@ -1091,7 +1131,7 @@ namespace p2sr::tests {
 			return only && out && middle && partial;
 		}
 
-		// #1013: a mounted modpack's manifest is every file in its folder
+		// a mounted modpack's manifest is every file in its folder
 		// with its hash, read again only when a file changed; it is approved
 		// only while it is exactly as on the list.
 		bool test_scan_approval( ) {
@@ -1099,9 +1139,12 @@ namespace p2sr::tests {
 			bool             ok = write_in( folder, "modpacks/alpha/materials/a.vmt", "\"UnlitGeneric\" {}" ) &&
 			          write_in( folder, "modpacks/alpha/readme.txt", "hello" ) &&
 			          write_in( folder, "modpacks/beta/materials/b.vmt", "beta" );
+
+			// two packs, alpha as on the list.
 			const approved_file_t files[]{ { "materials/a.vmt", unlit_vmt_blake3 }, { "readme.txt", hello_blake3 } };
 			const approved_pack_t list[]{ { "alpha", files, 2 }, { nullptr, nullptr, 0 } };
 
+			// scan both: only alpha is approved.
 			scan_job_t job;
 			job.m_packs_folder        = folder.file( "modpacks" );
 			job.m_cache_folder        = folder.file( "cache" );
@@ -1132,7 +1175,7 @@ namespace p2sr::tests {
 			       !edited.m_mounts[ 0 ].m_run_allowed;
 		}
 
-		// #1013, #1338, #1455, the whole path: every modpack stays mounted in
+		// every modpack stays mounted in
 		// Run mode, and the one that isn't approved and holds more than allowed
 		// textures is named by unapproved_mounted (the badge's unverified
 		// reason) and warned (run_warned), in Practice too. an approved
@@ -1144,6 +1187,8 @@ namespace p2sr::tests {
 			          write_in( folder, "modpacks/beta/sound/b.wav", "sound" ) &&
 			          write_in( folder, "modpacks/beta/b.phy", "collision" ) &&
 			          write_in( folder, "modpacks/gamma/materials/models/props/metal_box.vtf", "gamma" );
+
+			// alpha approved, beta with a collision file, gamma only an allowed texture.
 			const approved_file_t files[]{ { "materials/a.vmt", unlit_vmt_blake3 } };
 			const approved_pack_t list[]{ { "alpha", files, 1 }, { nullptr, nullptr, 0 } };
 			reload_rig_t          rig;
@@ -1201,7 +1246,7 @@ namespace p2sr::tests {
 			return ok;
 		}
 
-		// #1455: a modpack with a collision file isn't mounted in Run mode,
+		// a modpack with a collision file isn't mounted in Run mode,
 		// approved or not, and loads again in Practice; its row says why in Run
 		// mode only. the other packs stay.
 		bool test_run_refuses_physics( ) {
@@ -1209,6 +1254,8 @@ namespace p2sr::tests {
 			bool             ok = write_in( folder, "modpacks/alpha/materials/a.vmt", "\"UnlitGeneric\" {}" ) &&
 			          write_in( folder, "modpacks/delta/models/d.mdl", "model" ) &&
 			          write_in( folder, "modpacks/delta/models/props/d.phy", "collision" );
+
+			// alpha approved, delta with a collision file.
 			const approved_file_t files[]{ { "materials/a.vmt", unlit_vmt_blake3 } };
 			const approved_pack_t list[]{ { "alpha", files, 1 }, { nullptr, nullptr, 0 } };
 			reload_rig_t          rig;
@@ -1218,6 +1265,7 @@ namespace p2sr::tests {
 			if( !ok )
 				return false;
 
+			// what is mounted, and what delta's row says.
 			const auto mounted = [ &rig ]( ) {
 				static std::string names;
 				names.clear( );
@@ -1235,6 +1283,7 @@ namespace p2sr::tests {
 				return std::string{ "missing" };
 			};
 
+			// Practice: both mount.
 			rig.m_modpacks.set_enabled( true );
 			ok = rig.settle( ) && rig.m_modpacks.set_pack_enabled( "alpha", true ) && rig.settle( ) &&
 			     rig.m_modpacks.set_pack_enabled( "delta", true ) && rig.settle( ) && mounted( ) == "alpha,delta," &&
@@ -1265,6 +1314,8 @@ namespace p2sr::tests {
 			const TempFolder folder{ "modpacks_reload" };
 			bool             ok = write_in( folder, "modpacks/alpha/materials/a.vmt", "\"UnlitGeneric\" {}" ) &&
 			          write_in( folder, "modpacks/alpha/materials/a.vtf", std::string( 100, 'a' ) );
+
+			// one pack of a material and a texture.
 			reload_rig_t rig;
 
 			ok = ok && rig.install( folder.path( ) );
@@ -1307,7 +1358,7 @@ namespace p2sr::tests {
 			return ok;
 		}
 
-		// #880: a change "Apply changes on their own" finds while a run's
+		// a change "Apply changes on their own" finds while a run's
 		// timer goes never restarts the level: it waits for the next load and
 		// applies then, without a restart. the player's own Reload still
 		// restarts it, and without a run the watch's change does too.
@@ -1315,6 +1366,8 @@ namespace p2sr::tests {
 			const TempFolder folder{ "modpacks_run" };
 			bool             ok = write_in( folder, "modpacks/alpha/materials/a.vmt", "\"UnlitGeneric\" {}" ) &&
 			          write_in( folder, "modpacks/alpha/materials/a.vtf", std::string( 100, 'a' ) );
+
+			// alpha on in a map: one restart.
 			reload_rig_t rig;
 
 			ok = ok && rig.install( folder.path( ) );

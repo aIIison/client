@@ -23,14 +23,19 @@
 namespace p2sr::tests {
 	// a demo file's first bytes, as the game writes them.
 	inline std::vector< std::uint8_t > demo_bytes( const char* map, std::int32_t ticks ) {
+		// the magic and the two protocol numbers.
 		std::vector< std::uint8_t > bytes( demos::header_size, 0 );
 		std::memcpy( bytes.data( ), "HL2DEMO", 8 );
 		const std::int32_t protocols[]{ 4, 2001 };
 		std::memcpy( bytes.data( ) + 8, protocols, sizeof( protocols ) );
+
+		// the server, player, map and game folder names, 260 bytes each.
 		std::snprintf( reinterpret_cast< char* >( bytes.data( ) ) + 16, 260, "localhost:27015" );
 		std::snprintf( reinterpret_cast< char* >( bytes.data( ) ) + 16 + 260, 260, "player" );
 		std::snprintf( reinterpret_cast< char* >( bytes.data( ) ) + 16 + 520, 260, "%s", map );
 		std::snprintf( reinterpret_cast< char* >( bytes.data( ) ) + 16 + 780, 260, "portal2" );
+
+		// the length in seconds, then ticks, frames and sign-on length.
 		const float        seconds = static_cast< float >( ticks ) / 60.0f;
 		const std::int32_t counts[]{ ticks, ticks / 2, 12345 };
 		std::memcpy( bytes.data( ) + 16 + 1040, &seconds, sizeof( seconds ) );
@@ -64,41 +69,6 @@ namespace p2sr::tests {
 		add_int( bytes, 2 );
 		add_int( bytes, body_size );
 		bytes.insert( bytes.end( ), static_cast< std::size_t >( body_size ), 0xAB );
-	}
-
-	// the sign-on that gives the recording player their slot: in a coop
-	// demo, slot 0 of 2 recorded blue and slot 1 orange.
-	inline void add_player( std::vector< std::uint8_t >& bytes, std::uint32_t slot, std::uint32_t players ) {
-		std::vector< std::uint8_t > message( 64, 0 );
-		std::size_t                 at{ };
-		const auto                  put = [ & ]( std::uint32_t value, std::size_t count ) {
-            for( std::size_t bit = 0; bit < count; ++bit, ++at ) {
-                const std::uint32_t one = ( value >> bit ) & 1u;
-                message[ at / 8 ] = static_cast< std::uint8_t >( message[ at / 8 ] | one << ( at % 8 ) );
-            }
-		};
-
-		put( 16, 6 );
-		put( 'H', 8 );
-		put( 'i', 8 );
-		put( 0, 8 );
-		put( 8, 6 );
-		at += 162;
-		put( slot, 8 );
-		put( players, 8 );
-
-		add_packet( bytes, 1, -1, { }, static_cast< std::int32_t >( message.size( ) ) );
-		std::copy( message.begin( ), message.end( ), bytes.end( ) - static_cast< std::ptrdiff_t >( message.size( ) ) );
-	}
-
-	// a packet that starts with the server's tick.
-	inline void add_server_packet( std::vector< std::uint8_t >& bytes, std::int32_t tick, std::uint32_t server_tick,
-	                               const vector_t& origin ) {
-		add_packet( bytes, 2, tick, origin, 8 );
-		const std::uint64_t message = 4u | static_cast< std::uint64_t >( server_tick ) << 6;
-
-		for( std::size_t index = 0; index < 8; ++index )
-			bytes[ bytes.size( ) - 8 + index ] = static_cast< std::uint8_t >( message >> ( 8 * index ) );
 	}
 
 	// a message's bits, lowest first, as the game packs them.
@@ -147,6 +117,37 @@ namespace p2sr::tests {
 		}
 	};
 
+	// the sign-on that gives the recording player their slot: in a coop
+	// demo, slot 0 of 2 recorded blue and slot 1 orange.
+	inline void add_player( std::vector< std::uint8_t >& bytes, std::uint32_t slot, std::uint32_t players ) {
+		// a short string message, then the server's info up to the slot and players.
+		bit_writer_t writer;
+		writer.put( 16, 6 );
+		writer.put( 'H', 8 );
+		writer.put( 'i', 8 );
+		writer.put( 0, 8 );
+		writer.put( 8, 6 );
+		writer.put( 0, 162 );
+		writer.put( slot, 8 );
+		writer.put( players, 8 );
+
+		// in a sign-on frame of 64 bytes.
+		std::vector< std::uint8_t > message = writer.m_bytes;
+		message.resize( 64, 0 );
+		add_packet( bytes, 1, -1, { }, static_cast< std::int32_t >( message.size( ) ) );
+		std::copy( message.begin( ), message.end( ), bytes.end( ) - static_cast< std::ptrdiff_t >( message.size( ) ) );
+	}
+
+	// a packet that starts with the server's tick.
+	inline void add_server_packet( std::vector< std::uint8_t >& bytes, std::int32_t tick, std::uint32_t server_tick,
+	                               const vector_t& origin ) {
+		add_packet( bytes, 2, tick, origin, 8 );
+		const std::uint64_t message = 4u | static_cast< std::uint64_t >( server_tick ) << 6;
+
+		for( std::size_t index = 0; index < 8; ++index )
+			bytes[ bytes.size( ) - 8 + index ] = static_cast< std::uint8_t >( message >> ( 8 * index ) );
+	}
+
 	// a user command frame whose command has only its number and
 	// tick_count: the rest of its fields left out.
 	inline void add_tick_command( std::vector< std::uint8_t >& bytes, std::int32_t tick, std::int32_t command_tick ) {
@@ -170,11 +171,8 @@ namespace p2sr::tests {
 		           bytes.end( ) - static_cast< std::ptrdiff_t >( body.m_bytes.size( ) ) );
 	}
 
-	// a coop demo's start (docs/re/coop.md): the server's info for two
-	// players, the recording player in slot, then the send tables of a world
-	// and a player whose taunt, conditions and challenge mode timer the
-	// server sends.
-	inline void add_coop_start( std::vector< std::uint8_t >& bytes, std::uint32_t slot ) {
+	// the server's info for two players, the recording one in slot, as a sign-on frame.
+	inline void add_server_info( std::vector< std::uint8_t >& bytes, std::uint32_t slot ) {
 		bit_writer_t info;
 		info.put( 8, 6 );
 		info.put( 0, 162 );
@@ -187,31 +185,41 @@ namespace p2sr::tests {
 			info.put_string( "" );
 
 		add_message_frame( bytes, 1, -1, { }, info );
+	}
 
-		bit_writer_t tables;
-		const auto   prop = [ & ]( std::uint32_t type, const char* name, std::uint32_t flags, std::uint32_t bits ) {
-            tables.put( type, 5 );
-            tables.put_string( name );
-            tables.put( flags, 19 );
-            tables.put( 128, 8 );
-            tables.put_float( 0.0f );
-            tables.put_float( 1.0f );
-            tables.put( bits, 7 );
-		};
+	// one networked field of a send table.
+	struct send_prop_t {
+		std::uint32_t m_type;
+		const char*   m_name;
+		std::uint32_t m_flags;
+		std::uint32_t m_bits;
+	};
 
+	inline void add_send_prop( bit_writer_t& tables, const send_prop_t& prop ) {
+		tables.put( prop.m_type, 5 );
+		tables.put_string( prop.m_name );
+		tables.put( prop.m_flags, 19 );
+		tables.put( 128, 8 );
+		tables.put_float( 0.0f );
+		tables.put_float( 1.0f );
+		tables.put( prop.m_bits, 7 );
+	}
+
+	// the world's table, then the player's name and field count; its fields follow.
+	inline void begin_send_tables( bit_writer_t& tables, std::uint32_t player_fields ) {
 		tables.put( 1, 1 );
 		tables.put( 0, 1 );
 		tables.put_string( "DT_World" );
 		tables.put( 1, 10 );
-		prop( 0, "m_nWorld", 1, 4 );
+		add_send_prop( tables, { 0, "m_nWorld", 1, 4 } );
 		tables.put( 1, 1 );
 		tables.put( 0, 1 );
 		tables.put_string( "DT_Portal_Player" );
-		tables.put( 4, 10 );
-		prop( 1, "m_flOther", 0, 8 );
-		prop( 0, "m_nPlayerCond", 1, 4 );
-		prop( 4, "m_szTauntForce", 0, 0 );
-		prop( 1, "fNumSecondsTaken", 4, 0 );  // unscaled: the run's timer
+		tables.put( player_fields, 10 );
+	}
+
+	// the two classes that use the tables, then the whole as a data tables frame.
+	inline void end_send_tables( std::vector< std::uint8_t >& bytes, bit_writer_t& tables ) {
 		tables.put( 0, 1 );
 		tables.put( 2, 16 );
 		tables.put( 0, 16 );
@@ -223,6 +231,22 @@ namespace p2sr::tests {
 		add_frame( bytes, 6, 0 );
 		add_int( bytes, static_cast< std::int32_t >( tables.m_bytes.size( ) ) );
 		bytes.insert( bytes.end( ), tables.m_bytes.begin( ), tables.m_bytes.end( ) );
+	}
+
+	// a coop demo's start (docs/re/coop.md): the server's info for two
+	// players, the recording player in slot, then the send tables of a world
+	// and a player whose taunt, conditions and challenge mode timer the
+	// server sends.
+	inline void add_coop_start( std::vector< std::uint8_t >& bytes, std::uint32_t slot ) {
+		add_server_info( bytes, slot );
+
+		bit_writer_t tables;
+		begin_send_tables( tables, 4 );
+		add_send_prop( tables, { 1, "m_flOther", 0, 8 } );
+		add_send_prop( tables, { 0, "m_nPlayerCond", 1, 4 } );
+		add_send_prop( tables, { 4, "m_szTauntForce", 0, 0 } );
+		add_send_prop( tables, { 1, "fNumSecondsTaken", 4, 0 } );  // unscaled: the run's timer
+		end_send_tables( bytes, tables );
 	}
 
 	// a coop packet on a server tick: maybe a ping everyone was sent (from
@@ -243,12 +267,34 @@ namespace p2sr::tests {
 		float         m_seconds{ -1.0f };  // the first player (entity 1) entering with its timer at this; -1 none
 	};
 
+	// a field's index after the last one, the new way of numbering them.
+	inline void add_field_index( bit_writer_t& entity, std::int32_t& last, std::int32_t index ) {
+		if( index == last + 1 )
+			entity.put( 1, 1 );
+
+		else {
+			entity.put( 0, 1 );
+			entity.put( 1, 1 );
+			entity.put( static_cast< std::uint32_t >( index - last - 1 ), 3 );
+		}
+
+		last = index;
+	}
+
+	// an entity entering as a player (class 1).
+	inline void add_player_class( bit_writer_t& entity ) {
+		entity.put( 1, 2 );
+		entity.put( 0, 10 );
+	}
+
 	inline void add_coop_packet( std::vector< std::uint8_t >& bytes, const coop_packet_t& packet ) {
+		// the server's tick.
 		bit_writer_t body;
 		body.put( 4, 6 );
 		body.put( packet.m_server_tick, 32 );
 		body.put( 0, 32 );
 
+		// the ping, as a locator message.
 		if( packet.m_ping ) {
 			bit_writer_t locator;
 			locator.put( packet.m_pinger, 16 );
@@ -268,25 +314,7 @@ namespace p2sr::tests {
 			body.append( locator );
 		}
 
-		// a field's index after the last one, the new way of numbering them.
-		const auto field = []( bit_writer_t& entity, std::int32_t& last, std::int32_t index ) {
-			if( index == last + 1 )
-				entity.put( 1, 1 );
-			else {
-				entity.put( 0, 1 );
-				entity.put( 1, 1 );
-				entity.put( static_cast< std::uint32_t >( index - last - 1 ), 3 );
-			}
-
-			last = index;
-		};
-
-		// an entity entering as a player (class 1).
-		const auto enter = []( bit_writer_t& entity ) {
-			entity.put( 1, 2 );
-			entity.put( 0, 10 );
-		};
-
+		// the changed entities, in entity order.
 		bit_writer_t  entities;
 		std::uint32_t updated{ };
 		std::int32_t  previous{ -1 };
@@ -295,10 +323,10 @@ namespace p2sr::tests {
 			entities.put( 1, 6 );  // entity 1
 			entities.put( 0, 1 );
 			entities.put( 1, 1 );
-			enter( entities );
+			add_player_class( entities );
 			entities.put( 1, 1 );
 			std::int32_t last{ -1 };
-			field( entities, last, 3 );
+			add_field_index( entities, last, 3 );
 			entities.put_float( packet.m_seconds );
 			entities.put( 0, 2 );
 			entities.put( 127, 7 );
@@ -314,23 +342,23 @@ namespace p2sr::tests {
 			entity.put( packet.m_enters ? 1u : 0u, 1 );
 
 			if( packet.m_enters )
-				enter( entity );
+				add_player_class( entity );
 
 			entity.put( 1, 1 );  // the new way of numbering fields
 			std::int32_t last{ -1 };
 
 			if( packet.m_enters ) {
-				field( entity, last, 0 );
+				add_field_index( entity, last, 0 );
 				entity.put( 200, 8 );
 			}
 
 			if( packet.m_conditions >= 0 ) {
-				field( entity, last, 1 );
+				add_field_index( entity, last, 1 );
 				entity.put( static_cast< std::uint32_t >( packet.m_conditions ), 4 );
 			}
 
 			if( packet.m_taunt ) {
-				field( entity, last, 2 );
+				add_field_index( entity, last, 2 );
 				entity.put( static_cast< std::uint32_t >( std::strlen( packet.m_taunt ) ), 9 );
 
 				for( const char* letter = packet.m_taunt; *letter; ++letter )
@@ -343,6 +371,7 @@ namespace p2sr::tests {
 			++updated;
 		}
 
+		// the entity message around them.
 		if( updated > 0 ) {
 			body.put( 26, 6 );
 			body.put( 0, 11 );
@@ -387,54 +416,15 @@ namespace p2sr::tests {
 	// of a world and a player whose origin, eye angles and flags the
 	// server sends (fields 0 to 3).
 	inline void add_robot_start( std::vector< std::uint8_t >& bytes, std::uint32_t slot ) {
-		bit_writer_t info;
-		info.put( 8, 6 );
-		info.put( 0, 162 );
-		info.put( slot, 8 );
-		info.put( 2, 8 );
-		info.put_float( 1.0f / 60.0f );
-		info.put( 'w', 8 );
-
-		for( int text = 0; text < 4; ++text )
-			info.put_string( "" );
-
-		add_message_frame( bytes, 1, -1, { }, info );
+		add_server_info( bytes, slot );
 
 		bit_writer_t tables;
-		const auto   prop = [ & ]( std::uint32_t type, const char* name, std::uint32_t flags, std::uint32_t bits ) {
-            tables.put( type, 5 );
-            tables.put_string( name );
-            tables.put( flags, 19 );
-            tables.put( 128, 8 );
-            tables.put_float( 0.0f );
-            tables.put_float( 1.0f );
-            tables.put( bits, 7 );
-		};
-
-		tables.put( 1, 1 );
-		tables.put( 0, 1 );
-		tables.put_string( "DT_World" );
-		tables.put( 1, 10 );
-		prop( 0, "m_nWorld", 1, 4 );
-		tables.put( 1, 1 );
-		tables.put( 0, 1 );
-		tables.put_string( "DT_Portal_Player" );
-		tables.put( 4, 10 );
-		prop( 2, "m_vecOrigin", 4, 0 );  // unscaled, as portalnonlocaldata's
-		prop( 1, "m_angEyeAngles[0]", 4, 0 );
-		prop( 1, "m_angEyeAngles[1]", 4, 0 );
-		prop( 0, "m_fFlags", 1, 10 );
-		tables.put( 0, 1 );
-		tables.put( 2, 16 );
-		tables.put( 0, 16 );
-		tables.put_string( "CWorld" );
-		tables.put_string( "DT_World" );
-		tables.put( 1, 16 );
-		tables.put_string( "CPortal_Player" );
-		tables.put_string( "DT_Portal_Player" );
-		add_frame( bytes, 6, 0 );
-		add_int( bytes, static_cast< std::int32_t >( tables.m_bytes.size( ) ) );
-		bytes.insert( bytes.end( ), tables.m_bytes.begin( ), tables.m_bytes.end( ) );
+		begin_send_tables( tables, 4 );
+		add_send_prop( tables, { 2, "m_vecOrigin", 4, 0 } );  // unscaled, as portalnonlocaldata's
+		add_send_prop( tables, { 1, "m_angEyeAngles[0]", 4, 0 } );
+		add_send_prop( tables, { 1, "m_angEyeAngles[1]", 4, 0 } );
+		add_send_prop( tables, { 0, "m_fFlags", 1, 10 } );
+		end_send_tables( bytes, tables );
 	}
 
 	// one player entity's change in a robot packet: entering or changing
@@ -455,6 +445,7 @@ namespace p2sr::tests {
 	inline void add_robot_packet( std::vector< std::uint8_t >& bytes, std::int32_t tick, std::uint32_t server_tick,
 	                              const vector_t& view, const vector_t& second_view,
 	                              const std::vector< robot_entity_t >& players ) {
+		// the server's tick.
 		bit_writer_t body;
 		body.put( 4, 6 );
 		body.put( server_tick, 32 );
@@ -462,6 +453,7 @@ namespace p2sr::tests {
 		bit_writer_t entities;
 		std::int32_t previous{ -1 };
 
+		// each player's change.
 		for( const robot_entity_t& player : players ) {
 			entities.put( static_cast< std::uint32_t >( player.m_entity - previous - 1 ), 6 );
 			previous = player.m_entity;
@@ -496,6 +488,7 @@ namespace p2sr::tests {
 			entities.put( 127, 7 );
 		}
 
+		// the entity message around them.
 		if( !players.empty( ) ) {
 			body.put( 26, 6 );
 			body.put( 0, 11 );
@@ -506,6 +499,7 @@ namespace p2sr::tests {
 			body.append( entities );
 		}
 
+		// the packet frame, with a view origin for each slot.
 		add_frame( bytes, 2, tick );
 		std::uint8_t info[ 2 * 76 ]{ };
 		std::memcpy( info + 4, &view, sizeof( view ) );

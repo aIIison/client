@@ -165,13 +165,8 @@ namespace p2sr::tests {
 			return local && remote && boot;
 		}
 
-		// the bar between stages, stepped at 60 a second: it never
-		// goes back, keeps moving through a long stage without reaching the
-		// next stage's percentage, never steps more than max_step (not even
-		// after a stall, and during a load not before the last step was
-		// presented), ignores a lower stage, and once done glides to
-		// exactly 100 in finish_seconds without a jump, slower after a slow
-		// frame.
+		// the bar between stages at 60 a second: it never goes back, keeps moving in a long stage without reaching the
+		// next one, never steps past max_step, ignores a lower stage, and glides to exactly 100 once done.
 		bool test_progress_bar( ) {
 			constexpr std::int64_t frame = loading::step_interval_us;
 			loading::ProgressBar   bar;
@@ -299,10 +294,8 @@ namespace p2sr::tests {
 			return true;
 		}
 
-		// a load opens it with the map and a fullgame run's time, moves the
-		// bar, and the first playable frame after the finish closes it; no
-		// frame listener outside a load and its settle frames, and off keeps
-		// the stock loading screen.
+		// a load opens it with the map and a fullgame run's time, moves the bar, and the first playable frame after the
+		// finish closes it; no frame listener outside a load, and off keeps the stock screen.
 		bool test_loading_screen( ) {
 			Ui     ui;
 			Events events;
@@ -405,11 +398,9 @@ namespace p2sr::tests {
 			return true;
 		}
 
-		// a restart is one screen: the switching screen is ready once
-		// it faded in, with its bar at switching_percent; the next game's boot
-		// screen shows the caption, starts its bar where the cover left it,
-		// closes the cover after its first present, and runs the rest of the
-		// bar from there. without a cover nothing is closed.
+		// a restart is one screen: ready once faded in, its bar at switching_percent; the next game's boot screen
+		// carries the caption and bar on and closes the cover after its first present. without a cover nothing is
+		// closed.
 		bool test_restart_screens( ) {
 			Ui     ui;
 			Events events;

@@ -570,7 +570,7 @@ namespace p2sr::tests {
 			return asked && plainly && large && fine && keys;
 		}
 
-		// #1172: a step that suits the value. Each case: from, presses, to.
+		// a step that suits the value. Each case: from, presses, to.
 		bool test_scaled_steps( ) {
 			struct case_t {
 				double        m_from;
@@ -919,7 +919,7 @@ namespace p2sr::tests {
 			seen.m_calls.push_back( call );
 		}
 
-		// #762: one entry per screen id. adding an id again replaces its entry
+		// one entry per screen id. adding an id again replaces its entry
 		// (the old document dropped), removing one erases it, and an unknown id
 		// changes nothing; Ui forgets a removed screen as open and queues the
 		// removal for the backend.
@@ -955,7 +955,7 @@ namespace p2sr::tests {
 			return replaced && removed && opened && gone && sent;
 		}
 
-		// #946: a screen to load ahead is queued for the backend by its id.
+		// a screen to load ahead is queued for the backend by its id.
 		bool test_ui_preload_queued( ) {
 			UiBackend& backend = UiBackend::instance( );
 			backend.preload( "settings" );
@@ -967,7 +967,7 @@ namespace p2sr::tests {
 			       queued.back( ).first == ui_command_t::kind_t::preload && queued.back( ).second.empty( );
 		}
 
-		// #504: a screen's events are raised where RmlUi takes input (the
+		// a screen's events are raised where RmlUi takes input (the
 		// thread that presents) and run on the thread that drains them (the
 		// game thread), oldest first, with their arguments copied.
 		bool test_ui_events_cross_thread( ) {
@@ -2647,7 +2647,7 @@ namespace p2sr::tests {
 			       !capture_input( still, capture );
 		}
 
-		// #427: with no screen open, the moves a captured cursor's re-centring
+		// with no screen open, the moves a captured cursor's re-centring
 		// sends every frame are parked, never queued; the screen that opens
 		// gets the last one, once. Keys and clicks stay the game's.
 		bool test_parked_pointer( ) {
@@ -2681,7 +2681,7 @@ namespace p2sr::tests {
 			       route_input( kind_t::mouse_down, true ) == input_route_t::queue;
 		}
 
-		// #1400: a key held when a screen opens acts on it only once let go
+		// a key held when a screen opens acts on it only once let go
 		// and pressed again; its repeats and their text are dropped. A key
 		// pressed while the screen shows keeps repeating into it.
 		bool test_stale_keys_screens( ) {
@@ -2736,7 +2736,7 @@ namespace p2sr::tests {
 			return walked && held_into && fresh && again && next && focus && unnamed;
 		}
 
-		// #1400, what must stay: the game's own key state. A key held through
+		// what must stay: the game's own key state. A key held through
 		// the escape menu, its Restart and the load's screens is only the
 		// UI's to ignore: with no screen open its repeats still go to the
 		// game, and its release reaches the game whatever is open, so the
@@ -3204,7 +3204,7 @@ namespace p2sr::tests {
 			     session.toggle( config.find( "feature_funnel_into_portals" ) );
 
 			// rows approved for runs have no note: the portal gun's shadow
-			// (#769, on Video since #1064) and the performance fixes.
+			// (on Video) and the performance fixes.
 			settings::SettingsModel video( config, true );
 			video.set_row_state( &settings::FeatureSettings::row_state, &rows );
 			const settings::row_t* shadow =
@@ -4306,7 +4306,7 @@ namespace p2sr::tests {
 			       document.find( "profile" ) == std::string::npos && document.find( "Fullgame" ) == std::string::npos;
 		}
 
-		// #584: each click action gets its kind of sound, and the first in
+		// each click action gets its kind of sound, and the first in
 		// precedence plays when several were asked for.
 		bool test_ui_sound_picks( ) {
 			const bool picks = click_sound( "back()", false, false ) == ui_sound_t::back &&
@@ -4340,7 +4340,7 @@ namespace p2sr::tests {
 			return picks && files && order;
 		}
 
-		// #584: hovers are spaced out, a screen's sound needs a press just
+		// hovers are spaced out, a screen's sound needs a press just
 		// before and no other sound just before, one sound plays a frame, and
 		// off or at volume 0 nothing plays.
 		bool test_ui_sound_requests( ) {
@@ -4412,7 +4412,7 @@ namespace p2sr::tests {
 			       close_after_click && one_a_frame && clamped && muted && off && on;
 		}
 
-		// #584: Settings > Audio's two rows are client settings the Settings
+		// Settings > Audio's two rows are client settings the Settings
 		// list leaves to the Audio page, served and set by their command names.
 		bool test_menu_sound_settings( ) {
 			Config               config;
@@ -4441,7 +4441,7 @@ namespace p2sr::tests {
 			return defaults && off && volume && refused && unlisted && removed;
 		}
 
-		// #384: Settings > About shows the client's version and folder, joins
+		// Settings > About shows the client's version and folder, joins
 		// the navigation once even when installed again, and its document
 		// binds both.
 		bool test_settings_about( ) {
@@ -4469,7 +4469,7 @@ namespace p2sr::tests {
 			return shown && page && again && bound;
 		}
 
-		// #327: every page under the navigation highlights one sub-section,
+		// every page under the navigation highlights one sub-section,
 		// as the list does. each page's model keeps its own; opening a page
 		// starts it at the one asked for (the first by default), and a model
 		// given back frees its slot.
@@ -4493,7 +4493,7 @@ namespace p2sr::tests {
 			const bool opened = screen.show( 1, 3 ) && screen.subsection( mods ) == 3 && screen.show( 0 ) &&
 			                    screen.subsection( video ) == 0 && !screen.show( 2, 1 );
 
-			// #902: each page is one scrolling list. picking a sub-section
+			// each page is one scrolling list. picking a sub-section
 			// scrolls there smoothly (a new jump), with a row kept in view; the
 			// scroll's own sub-section moves only the highlight; a page that
 			// opens scrolls there at once.
@@ -4850,7 +4850,7 @@ namespace p2sr::tests {
 			const bool board_only = view.m_has_continue && std::strcmp( view.m_pb, "6.66" ) == 0 &&
 			                        view.m_attempts == 0;
 
-			// #360: Portal Carousel's local PBs are slower than its board time,
+			// Portal Carousel's local PBs are slower than its board time,
 			// so Recent PBs leaves them out; Smooth Jazz's newest stays.
 			const bool beaten = view.m_recent_count == 1 &&
 			                    std::strcmp( view.m_recent[ 0 ].m_name, "Smooth Jazz" ) == 0;
@@ -5144,7 +5144,7 @@ namespace p2sr::tests {
 		}
 
 		bool test_present_path( ) {
-			// fullscreen with mat_vsync 1 and no triple buffering (#1158 section 2).
+			// fullscreen with mat_vsync 1 and no triple buffering.
 			D3DPRESENT_PARAMETERS parameters{ };
 			parameters.BackBufferWidth            = 1280;
 			parameters.BackBufferHeight           = 720;

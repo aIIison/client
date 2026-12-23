@@ -25,11 +25,21 @@ namespace p2sr::tests {
 			return press.m_entity == entity && press.m_hears == hears && std::fabs( press.m_lasts - lasts ) < 0.01f;
 		}
 
+		float shortest_of( const demos::press_group_t& group ) {
+			float shortest = group.m_presses.front( ).m_lasts;
+
+			for( const demos::map_press_t& press : group.m_presses )
+				shortest = std::min( shortest, press.m_lasts );
+
+			return shortest;
+		}
+
 		// a manager's two levers, one through a relay; two plates that are
 		// held; a manager with a trigger's half and one whose press nothing
 		// takes back aren't groups.
 		bool test_managers( ) {
-			constexpr char                            lump[] = R"({
+			// the levers, the plates and the two managers that aren't groups.
+			constexpr char lump[] = R"({
 "classname" "func_door_rotating"
 "targetname" "lever_1"
 "speed" "300"
@@ -104,6 +114,7 @@ namespace p2sr::tests {
 "OnChangeToAllTrue" "door,Open,,0,-1"
 }
 )";
+			// read the lump's press groups.
 			demos::map_io_t                           io;
 			const std::vector< demos::press_group_t > groups = groups_of( lump, io );
 
@@ -126,7 +137,8 @@ namespace p2sr::tests {
 		// a counter two buttons add to for 2 s each, and one two plates add to
 		// while they are held (Separation's split_counter).
 		bool test_listener_and_counter( ) {
-			constexpr char                            lump[] = R"({
+			// the two buttons' branches, then both counters.
+			constexpr char lump[] = R"({
 "classname" "prop_button"
 "targetname" "race_buttons"
 "origin" "1 2 3"
@@ -197,9 +209,11 @@ namespace p2sr::tests {
 "OnHitMax" "door,Open,,0,-1"
 }
 )";
+			// read the lump's press groups.
 			demos::map_io_t                           io;
 			const std::vector< demos::press_group_t > groups = groups_of( lump, io );
 
+			// three groups: the listener's branches, the counter and the held plates.
 			const bool ok = groups.size( ) == 3 && groups[ 0 ].m_presses.size( ) == 2 &&
 			                is( groups[ 0 ].m_presses[ 0 ], "race_buttons", "branch_1", 8.0f ) &&
 			                is( groups[ 0 ].m_presses[ 1 ], "race_buttons", "branch_2", 8.0f ) &&
@@ -218,12 +232,14 @@ namespace p2sr::tests {
 		// game's folder; skipped without it): the logic, its presses, and how
 		// long the shortest counts.
 		bool test_installed_maps( ) {
+			// the game's folder, when there is one.
 			const std::string game = os::environment_variable( "P2SR_TEST_GAME" );
 			if( game.empty( ) ) {
 				std::printf( "    installed maps: skipped (no P2SR_TEST_GAME)\n" );
 				return true;
 			}
 
+			// the one group each of these chambers has.
 			const struct {
 				const char* m_map;
 				const char* m_logic;
@@ -243,6 +259,7 @@ namespace p2sr::tests {
 			    { "mp_coop_wall_5", "coopman_turret_door1", 2, 0.79f },
 			};
 
+			// every group of every coop chamber must be one of those.
 			std::size_t found{ }, read{ };
 			bool        ok = true;
 
@@ -256,13 +273,8 @@ namespace p2sr::tests {
 
 				for( const demos::press_group_t& group : demos::press_groups( io ) ) {
 					const std::string& logic = io.m_entities[ group.m_entity ].m_target_name;
-					const float        lasts =
-					    std::min_element( group.m_presses.begin( ), group.m_presses.end( ),
-					                      []( const demos::map_press_t& left, const demos::map_press_t& right ) {
-						                      return left.m_lasts < right.m_lasts;
-					                      } )
-					        ->m_lasts;
-					const bool known =
+					const float        lasts = shortest_of( group );
+					const bool         known =
 					    std::any_of( std::begin( expected ), std::end( expected ), [ & ]( const auto& one ) {
 						    return std::string{ map.m_file } == one.m_map && logic == one.m_logic &&
 						           group.m_presses.size( ) == one.m_presses && std::fabs( lasts - one.m_lasts ) < 0.01f;
@@ -277,6 +289,7 @@ namespace p2sr::tests {
 				}
 			}
 
+			// all chambers were read and every expected group was found.
 			std::printf( "    installed maps: %zu press groups in %zu coop chambers\n", found, read );
 			return ok && found == std::size( expected ) && read == 48;
 		}
@@ -285,7 +298,8 @@ namespace p2sr::tests {
 		// turns its collision: Flings' airlock_2 trigger, a quarter
 		// turn in its instance, fills the airlock between its walls.
 		bool test_turned_box( ) {
-			constexpr char                          lump[] = R"({
+			// the same model twice, the first turned a quarter.
+			constexpr char lump[] = R"({
 "classname" "trigger_playerteam"
 "model" "*1"
 "origin" "128 296 192"
@@ -297,6 +311,7 @@ namespace p2sr::tests {
 "origin" "128 296 192"
 }
 )";
+			// parse it with the model's box.
 			const std::vector< demos::map_model_t > models{ { { }, {} }, { { -184, -224, -64 }, { 184, 224, 64 } } };
 			demos::map_io_t                         io;
 			const bool parsed = demos::parse_map_io( lump, sizeof( lump ) - 1, models, io ) &&
@@ -308,6 +323,7 @@ namespace p2sr::tests {
                        near( entity.m_maxs.m_y, maxs.m_y ) && near( entity.m_maxs.m_z, maxs.m_z );
 			};
 
+			// the turned one has its sides swapped around the origin.
 			const bool ok = parsed && is( io.m_entities[ 0 ], { -96, 112, 128 }, { 352, 480, 256 } ) &&
 			                is( io.m_entities[ 1 ], { -56, 72, 128 }, { 312, 520, 256 } );
 			if( !ok && parsed )

@@ -42,6 +42,7 @@ namespace p2sr::tests {
 			std::vector< std::string > m_lower;
 			std::vector< std::string > m_exact;
 
+			// the game's key name table, faked.
 			static std::int32_t find( void* context, const char* name, bool create, std::int32_t& case_sensitive ) {
 				auto&       table = *static_cast< symbol_table_t* >( context );
 				std::string lower = name;
@@ -77,6 +78,7 @@ namespace p2sr::tests {
 				return symbol;
 			}
 
+			// and back from a symbol to its name.
 			static const char* name( void* context, std::int32_t case_sensitive ) {
 				auto&      table = *static_cast< symbol_table_t* >( context );
 				const auto at    = static_cast< std::size_t >( case_sensitive - 300 );
@@ -84,6 +86,7 @@ namespace p2sr::tests {
 				return case_sensitive >= 300 && at < table.m_exact.size( ) ? table.m_exact[ at ].c_str( ) : nullptr;
 			}
 
+			// as the client takes it.
 			sdk::key_symbols_t symbols( ) {
 				return { &find, &name, this };
 			}
@@ -97,6 +100,7 @@ namespace p2sr::tests {
 			const sdk::key_symbols_t symbols = table.symbols( );
 			sdk::KeyValuesBuilder    builder;
 
+			// build a settings tree from text.
 			const sdk::KeyValues* tree =
 			    builder.build( symbols, "settings",
 			                   "system { network LIVE access private } game { mode coop_challenge map mp_coop_doors } "
@@ -104,6 +108,7 @@ namespace p2sr::tests {
 			if( !tree )
 				return false;
 
+			// find its keys.
 			const sdk::KeyValues* system  = sdk::find_key( symbols, tree, "system" );
 			const sdk::KeyValues* network = sdk::find_key( symbols, tree, "SYSTEM/Network" );
 			const bool            shape   = system && system->m_iDataType == sdk::KeyValues::type_none && network &&
@@ -127,6 +132,7 @@ namespace p2sr::tests {
 			                  ( ( network->m_key >> 24 ) |
 			                    ( static_cast< std::uint32_t >( network->m_iKeyNameCaseSensitive2 ) << 8 ) ) >= 300;
 
+			// bad input is refused.
 			sdk::KeyValuesBuilder bad;
 			const bool            refused =
 			    !bad.build( symbols, "settings", "system { network LIVE" ) &&
@@ -144,10 +150,12 @@ namespace p2sr::tests {
 			const sdk::key_symbols_t symbols = table.symbols( );
 			sdk::KeyValuesBuilder    builder;
 
+			// values of each type.
 			sdk::KeyValues* tree = builder.build( symbols, "data", "count 0 id 0 text 12 big 109775241234567890" );
 			if( !tree )
 				return false;
 
+			// set one of them.
 			sdk::KeyValues* count = const_cast< sdk::KeyValues* >( sdk::find_key( symbols, tree, "count" ) );
 			sdk::KeyValues* id    = const_cast< sdk::KeyValues* >( sdk::find_key( symbols, tree, "id" ) );
 			std::uint64_t   value = 0x0186000012345678ull;
@@ -191,6 +199,7 @@ namespace p2sr::tests {
 			                  !state.m_partner_ready && text_is( state.m_partner_name, "Guest" ) &&
 			                  text_is( state.m_map, "mp_coop_doors" ) && text_is( state.m_mode, "coop_challenge" );
 
+			// a session's system data.
 			system = system_builder.build( symbols, "SysSessionData", "type client state game" );
 			MatchLobby::read_session( symbols, system, settings, state );
 			const bool guest = state.m_role == lobby_role_t::guest && state.m_phase == lobby_phase_t::game &&
@@ -226,6 +235,7 @@ namespace p2sr::tests {
 			char                  text[ 192 ];
 			lobby_state_t         state{ };
 
+			// the settings of a campaign session.
 			const bool campaign_text = MatchLobby::session_text( "mp_coop_start", lobby_mode_t::campaign, false, text,
 			                                                     sizeof( text ) ) &&
 			                           text_is( text, "system { network LIVE access private } game { mode coop map "
@@ -235,6 +245,7 @@ namespace p2sr::tests {
 			                      text_is( state.m_mode, "coop" ) && text_is( state.m_map, "mp_coop_start" ) &&
 			                      campaign_session( state );
 
+			// and of a chamber's.
 			const bool chamber_text = MatchLobby::session_text( "mp_coop_doors", lobby_mode_t::challenge, false, text,
 			                                                    sizeof( text ) );
 			MatchLobby::read_session( symbols, system, settings_builder.build( symbols, "settings", text ), state );
@@ -284,6 +295,7 @@ namespace p2sr::tests {
 			const bool unmarked = !MatchLobby::cheat_marked( symbols, clean ) &&
 			                      !MatchLobby::cheat_marked( symbols, nullptr );
 
+			// the cheats update.
 			const sdk::KeyValues* update = update_builder.build( symbols, "settings", MatchLobby::cheat_mark_delete );
 			const sdk::KeyValues* game   = update ? sdk::find_key( symbols, update, "delete/game" ) : nullptr;
 			const sdk::KeyValues* named  = game ? sdk::find_key( symbols, game, "sv_cheats" ) : nullptr;
@@ -305,12 +317,14 @@ namespace p2sr::tests {
 				return MatchLobby::invite_refusal( invite, relationship );
 			};
 
+			// who and what an invite may name.
 			constexpr std::uint64_t user{ 0x0110000100000001ull };   // an individual's Steam ID
 			constexpr std::uint64_t lobby{ 0x0186000000000001ull };  // a lobby's (account type chat)
 			constexpr int           friends{ MatchLobby::friend_relationship };
 			constexpr int           none{ 0 };  // k_EFriendRelationshipNone
 			constexpr int           unknown{ -1 };
 
+			// a good one, then each bad part.
 			const bool valid      = refusal( user, lobby, MatchLobby::portal2_app_id, friends ) == nullptr;
 			const bool other_game = refusal( user, lobby, 730, friends ) != nullptr &&
 			                        refusal( user, lobby, 0, friends ) != nullptr;
@@ -337,16 +351,20 @@ namespace p2sr::tests {
 				return true;
 			};
 
+			// unsupported: installs nothing.
 			if( !MatchLobby::supported( ) )
 				return !lobby.install( sources ) && events.listener_count( event_t::frame ) == 0;
 
+			// missing callbacks are refused.
 			const bool   refused   = !lobby.install( { nullptr, nullptr, nullptr, nullptr, nullptr, nullptr } );
 			const bool   installed = lobby.install( sources ) && events.listener_count( event_t::frame ) == 1;
 			game_state_t state{ };
 
+			// without the game it keeps looking.
 			for( std::uint32_t frame = 0; frame <= MatchLobby::find_interval_frames; ++frame )
 				events.dispatch( frame_event_t{ frame, 0.0f, &state } );
 
+			// nothing to list yet.
 			lobby_friend_t friends[ 4 ]{ };
 			lobby_invite_t invites[ 4 ]{ };
 			const bool     idle = !lobby.connected( ) && !lobby.steam( ) &&
@@ -356,6 +374,7 @@ namespace p2sr::tests {
 			                  !lobby.cheat_marked( ) && !lobby.clear_cheat_mark( ) &&
 			                  lobby.state( ).m_role == lobby_role_t::none && commands.empty( );
 
+			// remove stops listening.
 			lobby.remove( );
 			return refused && installed && idle && events.listener_count( event_t::frame ) == 0;
 		}
@@ -368,6 +387,7 @@ namespace p2sr::tests {
 			bool ok = !view.m_in_session && view.m_can_pick && !view.m_can_start && !view.m_can_invite &&
 			          text_is( view.m_status, "Pick a chamber and create the lobby, or accept a friend's invite" );
 
+			// a host alone in a lobby.
 			state.m_role  = lobby_role_t::host;
 			state.m_phase = lobby_phase_t::lobby;
 			copy_text( state.m_map, "mp_coop_doors" );
@@ -376,6 +396,7 @@ namespace p2sr::tests {
 			     text_is( view.m_map, "Doors" ) &&
 			     text_is( view.m_status, "Invite a friend: the chamber starts once they're in and ready" );
 
+			// the partner joins.
 			state.m_lobby   = 42;
 			state.m_partner = true;
 			copy_text( state.m_partner_name, "Wheatley" );
@@ -383,25 +404,30 @@ namespace p2sr::tests {
 			ok = ok && view.m_can_invite && view.m_has_partner && !view.m_partner_ready && !view.m_can_start &&
 			     text_is( view.m_partner, "Wheatley" ) && text_is( view.m_status, "Wheatley joined: getting ready" );
 
+			// and readies up.
 			state.m_partner_ready = true;
 			coop_lobby::build_view( state, false, view );
 			ok = ok && view.m_partner_ready && view.m_can_start &&
 			     text_is( view.m_status, "Both ready: start when you are" );
 
+			// the guest's view.
 			state.m_role = lobby_role_t::guest;
 			coop_lobby::build_view( state, false, view );
 			ok = ok && !view.m_can_pick && !view.m_can_start && !view.m_can_invite &&
 			     text_is( view.m_status, "Waiting for Wheatley to start" );
 
+			// in the game.
 			state.m_phase = lobby_phase_t::game;
 			coop_lobby::build_view( state, false, view );
 			ok = ok && text_is( view.m_status, "Starting the chamber" );
 
+			// joining.
 			state         = { };
 			state.m_phase = lobby_phase_t::joining;
 			coop_lobby::build_view( state, false, view );
 			ok = ok && !view.m_can_pick && text_is( view.m_status, "Joining your friend's lobby" );
 
+			// failed, with why.
 			state.m_phase = lobby_phase_t::failed;
 			copy_text( state.m_error, "Couldn't join the session: it may be full or gone" );
 			coop_lobby::build_view( state, false, view );
@@ -444,10 +470,12 @@ namespace p2sr::tests {
 			coop_partner_t m_partner{ coop_partner_t::p2sr };  // as the engine knows it, for the reset
 			bool           m_confirmed{ };                     // the link's answer to the reset
 
+			// what the screen asked the lobby to do.
 			static lobby_log_t& of( void* context ) {
 				return *static_cast< lobby_log_t* >( context );
 			}
 
+			// actions that write to the log.
 			coop_lobby::coop_lobby_actions_t actions( ) {
 				coop_lobby::coop_lobby_actions_t out{ };
 				out.m_context = this;
@@ -553,7 +581,7 @@ namespace p2sr::tests {
 			}
 		};
 
-		// #1278: starred friends first (in Portal 2, then by name), the
+		// starred friends first (in Portal 2, then by name), the
 		// rest in Steam's order.
 		bool test_friend_order( ) {
 			const lobby_friend_t friends[]{ { 1, "zed", false },
@@ -586,10 +614,12 @@ namespace p2sr::tests {
 			lobby_log_t                 log;
 			coop_lobby::CoopLobbyScreen screen;
 
+			// the screen with a config for starred friends.
 			if( !screen.install( { &ui, &events, &game, log.actions( ), &config } ) ||
 			    !screen.open( "mp_coop_fling_1" ) )
 				return false;
 
+			// the order of the friends.
 			const auto* rows  = screen.friends( );
 			const bool  plain = rows[ 0 ].m_place == 0 && rows[ 1 ].m_place == 1 && !rows[ 1 ].m_starred &&
 			                   screen.friend_focus( ) < 0;
@@ -630,9 +660,11 @@ namespace p2sr::tests {
 			lobby_log_t                 log;
 			coop_lobby::CoopLobbyScreen screen;
 
+			// the screen on a chamber.
 			if( !screen.install( { &ui, &events, &game, log.actions( ), nullptr } ) )
 				return false;
 
+			// open it and count pictures.
 			const std::size_t images = ui_image_count( );
 			const bool        opened = screen.open( "mp_coop_fling_1" ) && screen.showing( ) &&
 			                    ui.showing( coop_lobby::CoopLobbyScreen::screen_id ) &&
@@ -695,6 +727,7 @@ namespace p2sr::tests {
 			log.m_connected        = false;
 			const bool unconnected = !screen.open( "mp_coop_doors" );
 
+			// the checks.
 			screen.remove( );
 			return opened && pictures && single && next && course && waited && started && invited && overlay &&
 			       accepted && mode && loaded && left && off && unconnected;
@@ -709,9 +742,11 @@ namespace p2sr::tests {
 			lobby_log_t                 log;
 			coop_lobby::CoopLobbyScreen screen;
 
+			// a screen for the guest.
 			if( !screen.install( { &ui, &events, &game, log.actions( ), nullptr } ) )
 				return false;
 
+			// in a lobby as guest.
 			log.m_state.m_role          = lobby_role_t::guest;
 			log.m_state.m_phase         = lobby_phase_t::lobby;
 			log.m_state.m_partner       = true;
@@ -722,6 +757,7 @@ namespace p2sr::tests {
 			                    std::strcmp( cm_maps[ screen.selected( ) ].m_file, "mp_coop_doors" ) == 0 &&
 			                    screen.view( ).m_partner_ready;
 
+			// a guest can't pick or start.
 			const bool refused = !screen.pick( screen.selected( ) ) && !screen.primary( ) &&
 			                     !screen.select_course( 2 ) && !screen.invite( 0 ) && log.m_log.empty( );
 
@@ -759,9 +795,11 @@ namespace p2sr::tests {
 			lobby_log_t                 log;
 			coop_lobby::CoopLobbyScreen screen;
 
+			// a campaign lobby.
 			if( !screen.install( { &ui, &events, &game, log.actions( ), nullptr } ) )
 				return false;
 
+			// open it on the first course.
 			const bool opened = screen.open( "mp_coop_start", "Cooperative: All Main Courses" ) && screen.showing( ) &&
 			                    log.m_log == "host:mp_coop_start:campaign " && screen.view( ).m_campaign &&
 			                    !screen.view( ).m_can_pick &&
@@ -840,16 +878,19 @@ namespace p2sr::tests {
 				return true;
 			};
 
+			// with no calls nothing is reset.
 			const bool kept_without = coop_lobby::reset_progress( calls ) ==
 			                              coop_lobby::reset_result_t::dialogue_kept &&
 			                          log == "mp_mark_all_maps_incomplete mp_lock_all_taunts ";
 
+			// with the globals call.
 			log.clear( );
 			calls.m_set_global = []( void* context, const char* name, std::int32_t counter ) {
 				*static_cast< std::string* >( context ) += std::string( name ) + "=" + std::to_string( counter ) + " ";
 				return true;
 			};
 
+			// all calls present.
 			const bool done =
 			    coop_lobby::reset_progress( calls ) == coop_lobby::reset_result_t::done &&
 			    log == "mp_mark_all_maps_incomplete mp_lock_all_taunts glados_spoken_flags0=0 glados_spoken_flags1=0 "
@@ -862,15 +903,18 @@ namespace p2sr::tests {
 				return std::string_view{ name } != "glados_spoken_flags1";
 			};
 
+			// one fails: partly done.
 			const bool partial = coop_lobby::reset_progress( calls ) == coop_lobby::reset_result_t::dialogue_kept &&
 			                     log == "mp_mark_all_maps_incomplete mp_lock_all_taunts xxxxx";
 
+			// with the command call.
 			log.clear( );
 			calls.m_command = []( void* context, const char* ) {
 				*static_cast< std::string* >( context ) += "refused ";
 				return false;
 			};
 
+			// refused when it can't run.
 			const bool refused = coop_lobby::reset_progress( calls ) == coop_lobby::reset_result_t::refused &&
 			                     log == "refused ";
 
@@ -950,6 +994,7 @@ namespace p2sr::tests {
 			player.m_results[ 5 ] = block;
 			auto* local           = reinterpret_cast< sdk::IPlayerLocal* >( &player );
 
+			// save fields with the coop ones.
 			const sdk::TitleDataFieldsDescription_t fields[]{ { "CFG.sys.volume", 0, 8, 0 },
 			                                                  { "MP.complete.mp_coop_start", 1, 9, 8 },
 			                                                  { "MP.complete.mp_coop_doors", 1, 9, 17 },
@@ -963,6 +1008,7 @@ namespace p2sr::tests {
 			block[ 2 ]       = 0x02;
 			const bool both  = MatchLobby::maps_complete( fields, local ) == 2;
 
+			// and without them.
 			const sdk::TitleDataFieldsDescription_t without[]{ { "CFG.sys.volume", 0, 8, 0 }, {} };
 			const sdk::TitleDataFieldsDescription_t wide[]{ { "MP.complete.mp_coop_start", 1, 8, 1 }, {} };
 			const bool                              unknown = MatchLobby::maps_complete( nullptr, local ) == -1 &&
@@ -987,6 +1033,7 @@ namespace p2sr::tests {
 				return true;
 			};
 
+			// leaving and sending are logged.
 			actions.m_leave_map = []( void* context ) {
 				*static_cast< std::string* >( context ) += "menu ";
 				return true;
@@ -997,6 +1044,7 @@ namespace p2sr::tests {
 				return true;
 			};
 
+			// nothing to begin without actions.
 			coop_lobby::ProgressReset reset;
 			const bool                bare = !reset.begin( );
 			reset.set_actions( actions );
@@ -1056,6 +1104,7 @@ namespace p2sr::tests {
 			reset.begin( );
 			frame = { true, true, false, coop_partner_t::p2sr, 1.0f };
 
+			// run until it leaves.
 			for( int at = 0; at < 14 && reset.phase( ) != coop_lobby::reset_phase_t::leaving; ++at )
 				reset.frame( frame );
 
@@ -1069,6 +1118,7 @@ namespace p2sr::tests {
 			reset.begin( );
 			frame = { false, false, false, coop_partner_t::p2sr, 10.0f };
 
+			// run until it ends.
 			bool ended = false;
 			for( int at = 0; at < 10 && !ended; ++at )
 				ended = reset.frame( frame );
@@ -1114,6 +1164,7 @@ namespace p2sr::tests {
 			lobby_log_t                 log;
 			coop_lobby::CoopLobbyScreen screen;
 
+			// the screen for the reset dialog.
 			if( !screen.install( { &ui, &events, &game, log.actions( ), nullptr } ) )
 				return false;
 
@@ -1241,9 +1292,11 @@ namespace p2sr::tests {
 			TempFolder folder{ "coop_lobby" };
 			Store      store;
 
+			// a store for the chamber times.
 			if( !store.open( folder.path( ) ) )
 				return false;
 
+			// the CM screen with coop maps.
 			Ui               ui;
 			cm::CmScreen     screen;
 			cm::cm_actions_t actions{ };
@@ -1253,6 +1306,7 @@ namespace p2sr::tests {
                 return true;
 			};
 
+			// what it launches is logged.
 			actions.m_practice = []( void* context, const char* map ) {
 				static_cast< cm_log_t* >( context )->m_log += std::string( "practice:" ) + map + " ";
 				return true;
@@ -1265,6 +1319,7 @@ namespace p2sr::tests {
 				return log.m_lobby;
 			};
 
+			// install it.
 			cm::CmScreen::sources_t sources{ };
 			sources.m_ui      = &ui;
 			sources.m_store   = &store;
@@ -1273,6 +1328,7 @@ namespace p2sr::tests {
 			if( !screen.install( sources ) )
 				return false;
 
+			// playing a coop map asks for a partner.
 			const bool played = screen.play_map( "mp_coop_doors" ) && screen.needs_partner( ) &&
 			                    log.m_log == "lobby:mp_coop_doors:play ";
 			const bool practiced = screen.practice( ) &&
@@ -1282,6 +1338,7 @@ namespace p2sr::tests {
 			const bool single  = screen.play_map( "sp_a1_intro2" ) &&
 			                    log.m_log.find( "play:sp_a1_intro2 " ) != std::string::npos;
 
+			// close.
 			screen.remove( );
 			store.close( );
 
@@ -1295,6 +1352,7 @@ namespace p2sr::tests {
 			std::vector< std::string > m_images;          // the names kept now
 			std::int32_t               m_removed{ };
 
+			// the avatar calls made.
 			static avatar_log_t& of( void* context ) {
 				return *static_cast< avatar_log_t* >( context );
 			}
@@ -1316,6 +1374,7 @@ namespace p2sr::tests {
 				return avatar_status_t::ready;
 			}
 
+			// image calls that count.
 			AvatarCache::images_t images( ) {
 				AvatarCache::images_t out{ };
 				out.m_context = this;
@@ -1354,6 +1413,7 @@ namespace p2sr::tests {
 			cache.set_source( &avatar_log_t::load, &log );
 			cache.set_images( log.images( ) );
 
+			// ask for three.
 			const std::uint64_t friends[]{ 1, 2, 3 };
 			cache.request( friends, 3 );
 			const bool first = log.m_asks[ 1 ] == 0 && cache.tick( 0.0f ) && log.m_asks[ 1 ] == 1 &&
@@ -1370,6 +1430,7 @@ namespace p2sr::tests {
 			// frames: P-body's picture is asked for when due only.
 			bool waited = true;
 
+			// not before the retry time.
 			for( int frame = 0; frame < 20; ++frame )
 				waited = !cache.tick( AvatarCache::first_retry_seconds / 25.0f ) && waited;
 
@@ -1399,6 +1460,7 @@ namespace p2sr::tests {
 			cache.request( rest, 1 );
 			const bool asked = !cache.tick( 0.0f ) && log.m_asks[ 2 ] == 1;
 
+			// until none is pending.
 			std::int32_t ticks = 0;
 			for( ; ticks < 100 && cache.pending( ) > 0; ++ticks )
 				cache.tick( AvatarCache::longest_retry_seconds );
@@ -1425,6 +1487,7 @@ namespace p2sr::tests {
 			float        m_asked_at{ -1.0f };
 			std::int32_t m_asks{ };
 
+			// a load with a set answer.
 			static avatar_status_t load( void* context, std::uint64_t, avatar_t& out ) {
 				auto& fake = *static_cast< stranger_t* >( context );
 				++fake.m_asks;
@@ -1489,6 +1552,7 @@ namespace p2sr::tests {
 			keys.m_table[ 4 ]         = reinterpret_cast< void* >( &note1< 4 > );
 			keys.m_table[ 9 ]         = reinterpret_cast< void* >( &note3< 9 > );
 
+			// a fake match framework.
 			char           name[]{ "coop" };
 			sdk::KeyValues tree{ };
 			framework.m_results[ 10 ] = &subscription;
@@ -1501,6 +1565,7 @@ namespace p2sr::tests {
 			keys.m_results[ 4 ]       = name;
 			keys.m_results[ 9 ]       = reinterpret_cast< void* >( static_cast< std::uintptr_t >( 43 ) );
 
+			// call it through the SDK's interface.
 			auto* match_framework = reinterpret_cast< sdk::IMatchFramework* >( &framework );
 			auto* match_events    = reinterpret_cast< sdk::IMatchEventsSubscription* >( &subscription );
 			auto* match_session   = reinterpret_cast< sdk::IMatchSession* >( &session );
@@ -1570,6 +1635,7 @@ namespace p2sr::tests {
 				return count;
 			};
 
+			// joining is recorded.
 			sources.m_join = []( void* context, std::uint64_t lobby ) {
 				auto& own = *static_cast< steam_t* >( context );
 				own.m_joined.push_back( lobby );
@@ -1581,10 +1647,12 @@ namespace p2sr::tests {
 				return true;
 			};
 
+			// an empty card.
 			coop_lobby::InviteCard card;
 			const bool             empty = !card.refresh( ) && !card.shown( ) && !card.accept( ) && !card.dismiss( );
 			card.set_sources( sources );
 
+			// bind it to a UI model.
 			Ui               ui;
 			const ui_model_t model = ui.create_model( "invite_test" );
 			const bool       bound = card.bind( ui, model );
@@ -1603,13 +1671,14 @@ namespace p2sr::tests {
 			steam.m_invites.push_back( { 1, 102, "Ally" } );
 			const bool again = card.refresh( ) && card.lobby( ) == 102;
 
+			// and take it back.
 			card.unbind( model );
 			ui.destroy_model( model );
 
 			return empty && bound && newest && dismissed && accepted && again;
 		}
 
-		// #1383: the engine's disconnect reasons, as the engine, the server
+		// the engine's disconnect reasons, as the engine, the server
 		// and a disconnect command word them (docs/re/coop_lobby.md).
 		bool test_disconnect_reason( ) {
 			return MatchLobby::disconnect_reason( "Partner disconnected" ) == disconnect_reason_t::partner_left &&
@@ -1622,7 +1691,7 @@ namespace p2sr::tests {
 			       MatchLobby::disconnect_reason( nullptr ) == disconnect_reason_t::other;
 		}
 
-		// #1383: only a partner gone or a lost connection goes to the lobby;
+		// only a partner gone or a lost connection goes to the lobby;
 		// a choice to leave, a host that quit, a swap and no session don't.
 		bool test_route_after_disconnect( ) {
 			using coop_lobby::after_disconnect_t;
@@ -1632,6 +1701,7 @@ namespace p2sr::tests {
 				return route_after_disconnect( { reason, role, chose, swap } );
 			};
 
+			// which reasons lead to the lobby.
 			const bool lobby =
 			    route( disconnect_reason_t::partner_left, lobby_role_t::host ) == after_disconnect_t::lobby &&
 			    route( disconnect_reason_t::connection_lost, lobby_role_t::host ) == after_disconnect_t::lobby &&
@@ -1648,7 +1718,7 @@ namespace p2sr::tests {
 			return lobby && menu;
 		}
 
-		// #1383: a host whose partner left is back in its lobby at the
+		// a host whose partner left is back in its lobby at the
 		// menu's second frame, hosting the same chamber again; a guest who
 		// lost the host sees the lobby without a session; a host that quit
 		// and a player who left by choice stay at the main menu.
@@ -1659,9 +1729,11 @@ namespace p2sr::tests {
 			lobby_log_t                 log;
 			coop_lobby::CoopLobbyScreen screen;
 
+			// the screen for a disconnect.
 			if( !screen.install( { &ui, &events, &game, log.actions( ), nullptr } ) )
 				return false;
 
+			// as if playing with that role.
 			const auto in_map = [ & ]( lobby_role_t role ) {
 				log.m_state           = { };
 				log.m_state.m_role    = role;
@@ -1674,6 +1746,7 @@ namespace p2sr::tests {
 				log.m_log.clear( );
 			};
 
+			// one frame.
 			const auto frame = [ & ]( float seconds = 0.0f ) { events.dispatch( frame_event_t{ 0, seconds, &game } ); };
 
 			// the host: the map ends, the menu shows, then the lobby; the

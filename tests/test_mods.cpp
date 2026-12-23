@@ -158,6 +158,7 @@ namespace p2sr::tests {
 
 		// a struct filled by an older side reports only the fields it knew.
 		bool test_has_field( ) {
+			// a whole struct has every field; a smaller size hides the later ones.
 			p2sr_api_t api{ };
 			api.m_size = sizeof( api );
 
@@ -388,6 +389,7 @@ namespace p2sr::tests {
 		bool test_loader( ) {
 			mod_folder_t folder;
 
+			// the real library, and folders that each fail for one reason.
 			if( !folder.install_test_mod( ) )
 				return false;
 
@@ -409,6 +411,7 @@ namespace p2sr::tests {
 			folder.write( "theme", "fonts/face.ttf", "not a real font: the UI isn't drawing in tests" );
 			folder.write( "no_style", "mod.json", manifest( "no_style", R"(, "stylesheets": ["gone.rcss"])" ) );
 
+			// the client's services as the loader gets them, in Run mode.
 			Events      events;
 			Config      config;
 			Store       store;
@@ -435,6 +438,7 @@ namespace p2sr::tests {
                 *static_cast< std::string* >( context ) += std::string( line ) + "\n";
 			};
 
+			// load them all.
 			mods::ModLoader loader;
 
 			if( !loader.start( services ) )
@@ -528,6 +532,7 @@ namespace p2sr::tests {
 			for( const mods::mod_status_t& entry : loader.status( ) )
 				on = on && ( entry.m_id != "test_mod" || ( entry.m_active && entry.m_status_text == "ready" ) );
 
+			// status says it is loaded, unverified.
 			std::string printed;
 			loader.print_status(
 			    []( void* context, const char* line ) {
@@ -586,6 +591,7 @@ namespace p2sr::tests {
 
 		// -p2sr_safe loads nothing, and no mod means no frame listener at all.
 		bool test_safe_mode( ) {
+			// in safe mode the test mod is listed and not loaded.
 			mod_folder_t folder;
 
 			if( !folder.install_test_mod( ) )
@@ -607,6 +613,7 @@ namespace p2sr::tests {
 			                  console.m_commands.empty( ) && events.listener_count( event_t::frame ) == 0;
 			loader.stop( );
 
+			// with no user data there is nothing to load or listen to.
 			mods::ModLoader none;
 			services.m_safe_mode = false;
 			services.m_user_data = nullptr;
@@ -624,6 +631,7 @@ namespace p2sr::tests {
 		// the native one load, the native one's value follows the frames, and
 		// both HUD elements join the HUD's registry with their settings.
 		bool test_examples( ) {
+			// a content mod that starts on.
 			mod_folder_t folder;
 
 			if( !folder.install( P2SR_HUD_THEME_FOLDER ) || !folder.install( P2SR_HUD_VALUE_FOLDER ) )
@@ -674,7 +682,7 @@ namespace p2sr::tests {
 			                   config.find( "hud_hud_theme_big_timer_x" ) != invalid_setting &&
 			                   config.find( "mods.hud_value" ) != invalid_setting;
 
-			// #586: the HUD document loads when it is added, so the data model
+			// the HUD document loads when it is added, so the data model
 			// it binds must be queued before it, and every {{ name }} in it
 			// must be a value the mod publishes: nothing is left unresolved.
 			const auto  queued   = UiBackend::instance( ).queued_commands( );
@@ -769,6 +777,8 @@ namespace p2sr::tests {
 			services.m_user_data = user.c_str( );
 
 			mods::ModLoader loader;
+
+			// switching it off waits for the next start.
 			loader.start( services );
 			const setting_id_t on     = config.find( "mods.theme" );
 			const bool         loaded = on != invalid_setting && config.toggle( on ) && loader.status( )[ 0 ].m_loaded;
@@ -802,6 +812,7 @@ namespace p2sr::tests {
 		// user's, are marked first-party, and a user mod with the same id is
 		// refused with a reason instead of loading twice.
 		bool test_first_party( ) {
+			// a client folder and a user folder sharing one id.
 			mod_folder_t client;
 			client.write( "builtin", "mod.json", manifest( "builtin", "" ) );
 			client.write( "shared", "mod.json", manifest( "shared", "" ) );
@@ -945,6 +956,7 @@ namespace p2sr::tests {
 			services.m_client_folder    = client_path.c_str( );
 			services.m_first_party_mods = list;
 
+			// a list naming this library's hash, and one naming another mod.
 			mods::ModLoader loader;
 			const auto      only = [ & ]( bool first_party ) {
                 const std::vector< mods::mod_status_t > all    = loader.status( );
@@ -1007,6 +1019,7 @@ namespace p2sr::tests {
 		// the build's own list (cmake/first_party_mods.cmake) names the
 		// LiveSplit bridge with the hash of the library this build made.
 		bool test_build_first_party_list( ) {
+			// the bridge's manifest and its library's hash.
 			const fs::path       folder = fs::u8path( P2SR_LIVESPLIT_FOLDER );
 			std::string          text;
 			mods::mod_manifest_t manifest;
@@ -1054,6 +1067,7 @@ namespace p2sr::tests {
 		// the Mods page: a row per mod with its state, a switch that saves and
 		// says it waits for the next start, and its place in Settings.
 		bool test_mods_screen( ) {
+			// a Mods page over three mods: loaded, practice only and broken.
 			Ui                       ui;
 			Config                   config;
 			Events                   events;
@@ -1102,10 +1116,11 @@ namespace p2sr::tests {
 			return shown && page && toggled && again;
 		}
 
-		// #880: every mod in one list, its state in capitals; the keyboard
+		// every mod in one list, its state in capitals; the keyboard
 		// works it as Settings' list does, the search finds a mod by its
 		// name, and "Quit to apply" asks before it quits.
 		bool test_mods_page_keys( ) {
+			// the same page with a quit callback that counts.
 			Ui                       ui;
 			Config                   config;
 			settings::SettingsScreen settings( config, ui );
@@ -1199,7 +1214,7 @@ namespace p2sr::tests {
 			return nullptr;
 		}
 
-		// #1150: a mod's settings on the Mods page instead of a Mod settings
+		// a mod's settings on the Mods page instead of a Mod settings
 		// page. The navigation and the settings button open them, a mod
 		// without settings has no button and its navigation entry shows its
 		// row, Back and Esc return to the list, the keys work the rows, and the
