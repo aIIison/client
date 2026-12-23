@@ -49,6 +49,9 @@ namespace p2sr {
 		void play_in_run_mode( );
 		bool in_run_mode( ) const;
 
+		// an online coop session, not both players on this screen.
+		bool online_coop( ) const;
+
 		// the recorded partner is offered in run mode too: starting it switches to practice.
 		bool partner_offered( ) const;
 		bool partner_here( ) const;  // the coop partner is in the session, ready for a map
@@ -81,16 +84,14 @@ namespace p2sr {
 
 		bool play_from_browser( const char* map );
 		bool practice_from_browser( const char* map );
-		bool host_in_lobby( const char* map, bool practice );
-		bool practice_in_lobby( const char* map );
+		void hold_boards( bool hold );
+		bool host_in_lobby( const char* map );
 		bool open_lobby( const char* map, const char* );
 		bool watch_pb( const char* map );
 		int  feature_switch( feature_t which, bool& available ) const;
 
-		void                board_panel( const char* map, boards::board_panel_t& panel );
-		bool                compare_with_run( const char* map, std::int32_t row );
-		cm::partner_ready_t partner_ready( const char* map, std::int64_t demo );
-		bool                practice_with_partner( const char* map, std::int64_t demo );
+		void board_panel( const char* map, boards::board_panel_t& panel );
+		bool compare_with_run( const char* map, std::int32_t row );
 
 		// -- the run-finished panel (menus_browser.cpp) --
 

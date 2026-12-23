@@ -83,7 +83,6 @@ namespace p2sr::cm {
 
 		// the picked chamber and its board.
 		bind.value( "picking", m_picking );
-		bind.value( "can_practice", m_can_practice );
 		bind.value( "board_coop", m_board_coop );
 		bind.value( "details", m_details );
 		bind.value( "picked", m_picked );
@@ -193,7 +192,6 @@ namespace p2sr::cm {
 		// a run on the board, and which of its runners.
 		bind.event( "watch_board", member_callback< &CmFinishScreen::watch_board_event > );
 		bind.event( "video_board", member_callback< &CmFinishScreen::video_board_event > );
-		bind.event( "practice_board", member_callback< &CmFinishScreen::practice_board_event > );
 	}
 
 	void CmFinishScreen::toggle_details( ) {
@@ -247,13 +245,5 @@ namespace p2sr::cm {
 		std::int32_t runner{ };
 		if( argument_number( arguments, count, place ) && argument_number( arguments, count, runner, 1 ) )
 			video_board( place, runner );
-	}
-
-	// practice_board(place, runner).
-	void CmFinishScreen::practice_board_event( const char* const* arguments, std::size_t count ) {
-		std::int32_t place{ };
-		std::int32_t runner{ };
-		if( argument_number( arguments, count, place ) && argument_number( arguments, count, runner, 1 ) )
-			practice_board( place, runner );
 	}
 }

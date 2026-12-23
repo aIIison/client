@@ -130,14 +130,8 @@ namespace p2sr {
 		if( m_cm_finish.chamber_list( ) != cm::chamber_list_t::practice )
 			return false;
 
-		// is it still practice?
-		if( m_client->mode( ) != run_mode_t::practice )
-			return false;
-
-		// is the player alone, or both players on this screen?
-		const game_state_t& state = m_client->game_state( );
-
-		return state.m_coop_role == coop_role_t::none || state.m_splitscreen;
+		// is it still practice, and nobody else's session?
+		return m_client->mode( ) == run_mode_t::practice && !online_coop( );
 	}
 
 	bool MenusPart::back_to_practice( ) {

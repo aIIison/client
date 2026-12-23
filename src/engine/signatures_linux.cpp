@@ -306,12 +306,17 @@ namespace p2sr::game {
 			    "soundemittersystem.so scenefilecache.so filesystem_stdio.so localize.so vaudio_miles.so vaudio_speex.so "
 			    "valve_avi.so launcher.so ";
 			signatures.thread_pool_export             = "g_pThreadPool";
+			signatures.thread_pool_start_slot         = 23;
 			signatures.thread_pool_threads_slot       = 7;
 			signatures.thread_pool_idle_threads_slot  = 8;
 			signatures.thread_pool_suspend_slot       = 9;
 			signatures.thread_pool_resume_slot        = 10;
 			signatures.file_system_async_suspend_slot = 47;
 			signatures.file_system_async_resume_slot  = 48;
+			signatures.paint_pool_made                = "A3 ? ? ? ? 83 EC 04 C7 85 ? ? ? ? 03 00 00 00 8D 8D ? ? ? ? C7 85 ? ? ? ? 01 00 00 00 C7 85 ? ? ? ? 00 80 00 00 "
+			                                            "C7 85 ? ? ? ? 00 00 00 00 C6 45 ? 00 8B 10 68 ? ? ? ? 51 50 FF 52 5C A1 ? ? ? ? 83 C4 10 E9";
+			signatures.xref_paint_pool                = 1;
+			signatures.xref_paint_pool_users          = 71;
 			signatures.client_clear_input_slot        = 18;
 			signatures.engine_sound_stop_all_slot     = 9;
 			signatures.engine_type                    = "7CEngine";

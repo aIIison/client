@@ -3,14 +3,18 @@
 #include "boards/boards.h"
 #include "bundled_dxvk.h"
 #include "client.h"
+#include "client/menus_part.h"
 #include "clock.h"
+#include "cm_maps.h"
 #include "config_file.h"
 #include "console.h"
 #include "events.h"
 #include "feature_table.h"
+#include "game_maps.h"
 #include "game_options/remembered_cvar.h"
 #include "menus/menu_screen.h"
 #include "practice/practice_screen.h"
+#include "screen_input.h"
 #include "settings/settings_model.h"
 #include "test_support.h"
 #include "tests.h"
@@ -710,6 +714,52 @@ namespace p2sr::tests {
 			return ok;
 		}
 
+		// Practice in the challenge mode browser on this chamber: the Practice screen opens at it in challenge mode,
+		// and Escape shows the browser there again.
+		bool practice_opens_over_browser( Client& client, const char* map ) {
+			cm::CmScreen&             browser  = client.menus( ).m_cm;
+			practice::PracticeScreen& practice = client.menus( ).m_practice;
+			const run_mode_t          mode     = client.mode( );
+
+			// the switch was left off.
+			practice.set_challenge( false );
+			browser.select_chapter( cm::chapter_of( map ) );
+			browser.select_chamber( cm::map_index( map ) );
+			browser.key( ui_key::p );
+
+			const std::int32_t selected = practice.selected( );
+			const bool at = practice.showing( ) && practice.chapter( ) == cm::chapter_of( map ) && selected >= 0 &&
+			                std::strcmp( game_maps( )[ selected ].m_file, map ) == 0;
+			const bool ready = practice.challenge( ) && client.mode( ) == mode;
+
+			practice.key( ui_key::escape );
+			const bool back = !practice.showing( ) && browser.showing( ) && browser.selected( ) == cm::map_index( map );
+
+			if( !( at && ready && back ) )
+				std::printf( "  %s: at=%d ready=%d back=%d\n", map, at, ready, back );
+
+			return at && ready && back;
+		}
+
+		// for every chamber, single player and coop.
+		bool test_client_practice_from_browser( ) {
+			const TempFolder temp{ "client_practice_browser" };
+			skip_trigger_update( temp.path( ) );
+			Client client;
+
+			if( !client.startup( { temp.path( ), false, false } ) || !client.menus( ).m_cm.open( ) )
+				return false;
+
+			bool every = true;
+
+			for( const cm_map_t& map : cm_maps )
+				every = practice_opens_over_browser( client, map.m_file ) && every;
+
+			client.shutdown( );
+
+			return every;
+		}
+
 		constexpr test_t tests[]{
 		    { "client_lifecycle", test_client_lifecycle },
 		    { "client_feature_command", test_client_feature_command },
@@ -724,6 +774,7 @@ namespace p2sr::tests {
 		    { "client_challenge_run", test_client_challenge_run },
 		    { "client_crosshair_attempt", test_client_crosshair_attempt },
 		    { "client_load_delay_session", test_client_load_delay_session },
+		    { "client_practice_from_browser", test_client_practice_from_browser },
 		};
 	}
 

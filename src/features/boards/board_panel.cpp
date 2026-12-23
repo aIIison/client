@@ -83,8 +83,7 @@ namespace p2sr::boards {
 			for( std::size_t runner = 0; runner < 2; ++runner ) {
 				const leaderboard::runner_t& who = entry.m_runners[ runner ];
 				copy_text( row.m_runners[ runner ], who.m_name );
-				row.m_demos[ runner ]     = std::max< std::int64_t >( who.m_demo_id, 0 );
-				row.m_has_demo[ runner ]  = row.m_demos[ runner ] > 0;
+				row.m_has_demo[ runner ]  = who.m_demo_id > 0;
 				row.m_has_video[ runner ] = video_url( entry, runner, url, sizeof( url ) );
 
 				if( static_cast< std::int32_t >( runner ) < entry.m_runner_count && all_digits( who.m_profile ) )

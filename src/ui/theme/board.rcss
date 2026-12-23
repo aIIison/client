@@ -124,10 +124,9 @@
 /* a coop run: one line, its two players side by side, each with
    a small avatar and their name in their robot's colour (Atlas blue,
    P-body orange; neutral when the board doesn't know the roles), then an
-   .icon-slots row of their own Watch, Video and Practice with this
-   partner. The run's one Compare stays in the row's
-   .board-buttons, beside its time. A player with no demo or video keeps
-   the slot empty, so the names and buttons line up. */
+   .icon-slots row of their own Watch and Video. The run's one Compare
+   stays in the row's .board-buttons, beside its time. A player with no
+   demo or video keeps the slot empty, so the names and buttons line up. */
 .board-players {
 	display: flex;
 	flex-direction: row;

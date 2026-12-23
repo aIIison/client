@@ -293,12 +293,17 @@ namespace p2sr::game {
 			signatures.key_values_alloc_slot             = 1;
 			signatures.key_values_free_slot              = 2;
 			signatures.thread_pool_export                = "g_pThreadPool";
+			signatures.thread_pool_start_slot            = 3;
 			signatures.thread_pool_threads_slot          = 7;
 			signatures.thread_pool_idle_threads_slot     = 8;
 			signatures.thread_pool_suspend_slot          = 9;
 			signatures.thread_pool_resume_slot           = 10;
 			signatures.file_system_async_suspend_slot    = 47;
 			signatures.file_system_async_resume_slot     = 48;
+			signatures.paint_pool_made                   = "83 3D ? ? ? ? 00 75 ? FF 15 ? ? ? ? 8A 4D F8 80 E1 F8 A3 ? ? ? ? 88 4D F8 F6 C1 02 74 ? B9 40 00 00 00 33 F6 8D BD ? ? ? ? F3 A5 BE 01 00 00 00 "
+			                                               "C7 85 ? ? ? ? 03 00 00 00 C7 85 ? ? ? ? 00 00 00 00 C7 85 ? ? ? ? 00 80 00 00 89 B5 ? ? ? ? 8B 10 8B 52 0C 68";
+			signatures.xref_paint_pool                   = 22;
+			signatures.xref_paint_pool_users             = 2;
 			signatures.client_clear_input_slot           = 18;
 			signatures.engine_sound_stop_all_slot        = 9;
 			signatures.engine_type                       = ".?AVCEngine@@";

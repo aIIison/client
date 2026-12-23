@@ -409,7 +409,7 @@ namespace p2sr::tests {
 		bool screen_plays_and_toggles( cm::CmScreen& screen, Config& config, setting_id_t last, cm_actions_log_t& log,
 		                               const std::string& expected ) {
 			// Enter plays in Run mode and Continue remembers; G toggles the ghost; a row
-			// that can't switch stays off; Practice; no Watch until it can be.
+			// that can't switch stays off; Practice, which Continue doesn't remember; no Watch until it can be.
 			screen.key( 72 );
 			const bool remembered = std::strcmp( config.text( last ), "sp_a1_intro2" ) == 0 && log.m_run_modes == 1;
 			screen.key( 18 );
@@ -420,7 +420,7 @@ namespace p2sr::tests {
 			                      !screen.panel( ).toggle_value( cm::toggle_t::record_demo );
 			screen.select_chamber( 3 );
 			screen.practice( );
-			const bool practiced = std::strcmp( config.text( last ), "sp_a1_intro4" ) == 0 && !screen.watch( );
+			const bool practiced = std::strcmp( config.text( last ), "sp_a1_intro2" ) == 0 && !screen.watch( );
 
 			if( log.m_log != expected )
 				std::printf( "  got: %s\n", log.m_log.c_str( ) );
@@ -461,14 +461,17 @@ namespace p2sr::tests {
 			const std::size_t run_modes = log.m_run_modes;
 			const std::size_t asked     = log.m_log.size( );
 			const bool        alone     = !screen.play_map( "mp_coop_doors" ) && screen.chapter( ) == 9 &&
-			                   screen.selected( ) == 60 && screen.needs_partner( ) && !screen.practice( ) &&
-			                   log.m_log.size( ) == asked;
+			                   screen.selected( ) == 60 && screen.needs_partner( ) && log.m_log.size( ) == asked;
+
+			// Practice needs none: the Practice screen opens at the chamber.
+			const bool practice = screen.practice( ) && log.m_log.substr( asked ) == "practice:mp_coop_doors ";
+			log.m_log.resize( asked );
 			log.m_partner        = true;
 			const bool partnered = screen.play_map( "mp_coop_doors" ) && !screen.needs_partner( ) &&
 			                       log.m_log.find( "play:mp_coop_doors" ) == asked;
 			log.m_partner      = false;
 			const bool single  = screen.play_map( "sp_a1_intro2" ) && !screen.needs_partner( );
-			const bool console = alone && partnered && single && !screen.play_map( "nope" ) &&
+			const bool console = alone && practice && partnered && single && !screen.play_map( "nope" ) &&
 			                     log.m_run_modes == run_modes;
 
 			return console;

@@ -114,7 +114,6 @@ namespace p2sr::boards {
 		// back to how it started.
 		m_chosen     = { };
 		m_ghost_demo = { };
-		m_role_demo  = { };
 
 		for( demo_slot_t& slot : m_partner_demo )
 			slot = { };
@@ -681,10 +680,9 @@ namespace p2sr::boards {
 
 	bool Boards::fetching_runs( ) const noexcept {
 		const board_request_id_t requests[]{
-		    m_compare_fetch.m_request,     m_own_fetch.m_request,
-		    m_view_fetch.m_request,        m_ghost_demo.m_request,
-		    m_partner_demo[ 0 ].m_request, m_partner_demo[ 1 ].m_request,
-		    m_role_demo.m_request,         m_watched_fetch,
+		    m_compare_fetch.m_request, m_own_fetch.m_request,         m_view_fetch.m_request,
+		    m_ghost_demo.m_request,    m_partner_demo[ 0 ].m_request, m_partner_demo[ 1 ].m_request,
+		    m_watched_fetch,
 		};
 
 		for( const board_request_id_t request : requests ) {
@@ -742,11 +740,6 @@ namespace p2sr::boards {
 			finish_slot_demo( m_partner_demo[ 0 ], result );
 		else if( result.m_id == m_partner_demo[ 1 ].m_request )
 			finish_slot_demo( m_partner_demo[ 1 ], result );
-		else if( result.m_id == m_role_demo.m_request ) {
-			// screens may show who was which robot now.
-			finish_slot_demo( m_role_demo, result );
-			++m_revision;
-		}
 	}
 
 	void Boards::take_segments( board_result_t& result ) {

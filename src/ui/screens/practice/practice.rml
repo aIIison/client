@@ -107,7 +107,7 @@
 	</div>
 	<div class="row spread screen-header">
 		<div class="row" style="gap: 16dp;">
-			<div class="button small back" data-event-click="back()"><img src="../../theme/icons/chevron-left.tga"/>Menu</div>
+			<div class="button small back" data-event-click="back()"><img src="../../theme/icons/chevron-left.tga"/>Back</div>
 			<div class="screen-heading">
 				<span class="screen-title">Practice</span>
 				<span class="screen-subtitle">{{ subtitle }}</span>

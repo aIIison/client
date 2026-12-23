@@ -265,7 +265,17 @@ namespace p2sr {
 		return m_client->mode( ) == run_mode_t::run;
 	}
 
+	bool MenusPart::online_coop( ) const {
+		const game_state_t& state = m_client->game_state( );
+
+		return state.m_coop_role != coop_role_t::none && !state.m_splitscreen;
+	}
+
 	bool MenusPart::partner_offered( ) const {
+		// a partner who is here plays the other robot.
+		if( online_coop( ) )
+			return false;
+
 		return m_client->coop( ).m_recorded_partner.installed( ) &&
 		       m_client->feature_available( feature_t::recorded_partner ) &&
 		       m_client->feature( feature_t::recorded_partner ) != 0;
