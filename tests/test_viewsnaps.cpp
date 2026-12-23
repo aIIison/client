@@ -69,6 +69,7 @@ namespace p2sr::tests {
 
 		// the view one arm and its counts give, against the step's target.
 		bool lands( const snap_step_t& step, float player_sensitivity ) {
+			// arm the step.
 			snap_values_t values;
 
 			if( !snap_values( step, player_sensitivity, 500, values ) )
@@ -82,6 +83,7 @@ namespace p2sr::tests {
 			                                                                 : clamp_pitch( step.m_to_pitch ),
 			                            0.0002f );
 
+			// yaw ends on the target, or where it started when locked.
 			const bool yaw = close(
 			    wrap_yaw( after.m_yaw - ( step.m_lock == axis_lock_t::pitch_only ? step.m_from_yaw : step.m_to_yaw ) ),
 			    0.0f );
@@ -156,16 +158,19 @@ namespace p2sr::tests {
 
 		// choices: cond on srconfigs' svars, with cm_only and non_cm_only.
 		bool parses_choices( const std::vector< snap_route_t >& routes ) {
+			// the variants of the two maps that have them.
 			const snap_route_t* easy    = find_route( routes, "sp_a3_crazy_box", "easy" );
 			const snap_route_t* hard    = find_route( routes, "sp_a3_crazy_box", "hard" );
 			const snap_route_t* cm      = find_route( routes, "sp_a3_crazy_box", "cm" );
 			const snap_route_t* waffle  = challenge_waffle( routes );
 			const auto          waffles = std::count_if( routes.begin( ), routes.end( ), is_waffle );
 
+			// Crazy Box has one route per choice.
 			if( !( easy && hard && cm && easy->m_choice == "viewsnap_crazy_box" && easy->m_steps.size( ) == 1 &&
 			       hard->m_steps.size( ) == 2 && cm->m_steps.size( ) == 3 ) )
 				return false;
 
+			// two waffle routes; challenge mode's opens with a mini-snap.
 			if( !( waffles == 2 && waffle && waffle->m_steps.size( ) == 4 &&
 			       waffle->m_steps[ 0 ].m_kind == snap_kind_t::mini &&
 			       waffle->m_steps[ 1 ].m_kind == snap_kind_t::snap ) )
@@ -208,6 +213,7 @@ namespace p2sr::tests {
 
 		// cat_only and non_cat_only, and the colours.
 		bool parses_categories( const std::vector< snap_route_t >& routes ) {
+			// three routes on the fan map, all about solocoop.
 			std::size_t fans{ };
 			bool        fan = true;
 
@@ -234,6 +240,8 @@ namespace p2sr::tests {
 		// srconfigs' viewsnap.cfg reads into the routes it means.
 		bool test_parser( ) {
 			const std::vector< snap_route_t > routes = srconfigs_routes( );
+
+			// every route is built in, named and on one map.
 			if( !( routes.size( ) == 23 ) )
 				return false;
 
@@ -241,6 +249,7 @@ namespace p2sr::tests {
 				if( !( route.m_builtin && !route.m_name.empty( ) && route.m_places.m_maps.size( ) == 1 ) )
 					return false;
 
+			// then what each part of the file means.
 			return parses_filters( routes ) && parses_hand_written( routes ) && parses_choices( routes ) &&
 			       parses_locks( routes ) && parses_mini_size( ) && parses_categories( routes );
 		}
@@ -252,6 +261,7 @@ namespace p2sr::tests {
 			if( routes.empty( ) )
 				return false;
 
+			// only the kinds that lock the view have a target to land on.
 			for( const snap_route_t& route : routes ) {
 				for( const snap_step_t& step : route.m_steps ) {
 					if( !kind_locks( step.m_kind ) )
@@ -454,6 +464,7 @@ namespace p2sr::tests {
 				if( snap_values( plain, sensitivity, 500, values ) )
 					return false;
 
+			// a step with a view that isn't finite.
 			snap_step_t broken = plain;
 			broken.m_to_yaw    = nan;
 			if( snap_values( broken, 1.0f, 500, values ) )
@@ -702,12 +713,14 @@ namespace p2sr::tests {
 			if( !( rig.m_snaps.action( "next" ) && armed( rig, sensitivity ) ) )
 				return false;
 
+			// the load sends the player's value back, then arms.
 			rig.m_events.dispatch( map_loaded_event_t{ "sp_a3_crazy_box" } );
 			if( !( std::find( rig.m_commands.begin( ), rig.m_commands.end( ),
 			                  std::string{ "sensitivity " } + sensitivity ) != rig.m_commands.end( ) &&
 			       armed( rig, sensitivity ) ) )
 				return false;
 
+			// a level end's reset, then the next load.
 			rig.m_events.dispatch( level_start_event_t{ "sp_a3_crazy_box", 3 } );
 			rig.m_events.dispatch( timer_reset_event_t{ timer_kind_t::challenge_mode, 200 } );
 			rig.m_events.dispatch( map_loaded_event_t{ "sp_a3_crazy_box" } );
@@ -754,6 +767,7 @@ namespace p2sr::tests {
 
 		// Arm at a challenge mode load off: the load arms nothing, and a key press still does.
 		bool auto_arm_off_arms_nothing( ) {
+			// the row is off.
 			engine_rig_t rig;
 			if( !( rig.install( ) ) )
 				return false;
@@ -765,6 +779,7 @@ namespace p2sr::tests {
 			       rig.m_config.set_toggle( auto_arm, false ) ) )
 				return false;
 
+			// the load arms nothing; a key press does.
 			rig.m_events.dispatch( map_loaded_event_t{ "sp_a3_crazy_box" } );
 			rig.m_events.dispatch( level_start_event_t{ "sp_a3_crazy_box", 1 } );
 			if( !( !rig.m_snaps.armed( ) && rig.m_snaps.action( "next" ) && rig.m_snaps.armed( ) ) )
@@ -778,6 +793,7 @@ namespace p2sr::tests {
 		// every path that disarms puts the player's sensitivity back as the very text they had.
 		bool test_restore_verbatim( ) {
 			for( const char* sensitivity : { "0.76", "1.2", "3" } ) {
+				// the player's own values, with acceleration and raw input as they are not when armed.
 				engine_rig_t rig;
 				rig.m_cvars[ "sensitivity" ]   = sensitivity;
 				rig.m_cvars[ "m_customaccel" ] = "1";
@@ -1013,10 +1029,12 @@ namespace p2sr::tests {
 
 		// the route for where the player is with no pick: the first that holds, the category.
 		bool test_route_for( ) {
+			// Crazy Box in challenge mode: Easy is first.
 			const std::vector< snap_route_t > routes = srconfigs_routes( );
 			const settings::here_t            box{ single_player | challenge_mode, "sp_a3_crazy_box" };
 			const snap_route_t*               easy = route_for( routes, box, "sp_cm" );
 
+			// no route elsewhere, and the category each way of playing is in.
 			return easy && easy->m_variant == "easy" && easy->m_steps.size( ) == 1 &&
 			       !route_for( routes, { single_player | challenge_mode, "sp_a1_intro1" }, "sp_cm" ) &&
 			       std::string{ srconfigs_category( true, false, false ) } == "sp_cm" &&
@@ -1029,11 +1047,13 @@ namespace p2sr::tests {
 		// a load arms only in challenge mode; the hints
 		// name the binds, never SAR's aliases.
 		bool test_load_and_hints( ) {
+			// only a challenge mode load arms.
 			if( !( load_may_arm( true ) && !load_may_arm( false ) &&
 			       player_hint( "1 down, viewsnap_next" ) == "1 down, then Arm next snap" &&
 			       player_hint( "0.000 yaw viewsnap_next" ) == "0.000 yaw, then Arm next snap" ) )
 				return false;
 
+			// no hint of the shipped routes names an alias.
 			for( const snap_route_t& route : srconfigs_routes( ) ) {
 				if( !( player_hint( route.m_intro ).find( "viewsnap" ) == std::string::npos ) )
 					return false;
@@ -1177,33 +1197,9 @@ namespace p2sr::tests {
 			sources.m_where = recorder_where;
 		}
 
-		bool test_recorder( ) {
-			recorder_rig_t       rig;
-			TempFolder           data{ "viewsnaps_recorder" };
-			const std::string    base = base_folder( );
-			const std::string    user = data.file( "viewsnaps/user" );
-			viewsnaps::sources_t sources{ };
-			sources.m_events      = &rig.m_events;
-			sources.m_config      = &rig.m_config;
-			sources.m_context     = &rig;
-			sources.m_base_folder = base.c_str( );
-			sources.m_user_folder = user.c_str( );
-			collect_into_rig( sources );
-			sources.m_view = read_view;
-
-			if( !( rig.m_snaps.install( sources ) ) )
-				return false;
-
-			rig.m_events.dispatch( level_start_event_t{ "sp_a2_bts3", 1 } );
-			const snap_route_t* builtin = rig.m_snaps.route( );
-			if( !( builtin && builtin->m_builtin ) )
-				return false;
-
-			if( !( rig.m_snaps.origin( ) == Viewsnaps::set_origin_t::base && rig.m_snaps.has_base( ) ) )
-				return false;
-
-			const std::size_t base_count = rig.m_snaps.map_set( ).size( );
-
+		// Run mode records too: it only reads the view. on the base set the snap starts a route of the player's,
+		// and the whole set, base routes and theirs, becomes their own file.
+		bool records_first_snap( recorder_rig_t& rig, std::size_t base_count ) {
 			// Run mode records too: it only reads the view (the rig starts in Run mode).
 			// on the base set the snap starts a route of the player's, and the
 			// whole set becomes their own file: base routes and theirs.
@@ -1211,6 +1207,7 @@ namespace p2sr::tests {
 			       rig.m_snaps.recording( ) ) )
 				return false;
 
+			// the second press adds the step to a file of the player's.
 			rig.m_pitch = -20.0f;
 			rig.m_yaw   = 200.0f;
 			if( !( rig.m_snaps.record( ) && !rig.m_snaps.recording( ) &&
@@ -1226,6 +1223,11 @@ namespace p2sr::tests {
 			       rig.m_snaps.editing( ) == static_cast< std::int32_t >( base_count ) ) )
 				return false;
 
+			return true;
+		}
+
+		// a second snap joins the route; an emptied set is still theirs, and Reset to base brings the base set back.
+		bool keeps_recorded_set( recorder_rig_t& rig, const std::string& user, std::size_t base_count ) {
 			// a second snap goes to the same route, marked for the panel; the map's file keeps the set.
 			if( !( rig.m_snaps.recorded_index( ) == 0 && rig.m_snaps.record( ) && rig.m_snaps.record( ) &&
 			       rig.m_snaps.map_set( ).back( )->m_steps.size( ) == 2 && rig.m_snaps.recorded_index( ) == 1 ) )
@@ -1252,6 +1254,11 @@ namespace p2sr::tests {
 
 			rig.m_snaps.remove( );
 
+			return true;
+		}
+
+		// a file from before sets: the base routes it didn't replace join it once, after its own, and it is rewritten.
+		bool adopts_old_file( recorder_rig_t& rig, viewsnaps::sources_t& sources, const std::string& user ) {
 			// a file from before sets sat beside the base routes: the base routes
 			// it didn't replace join it once, after its own, and it is rewritten.
 			std::vector< snap_route_t > old{ *find_route( srconfigs_routes( ), "sp_a3_crazy_box", "hard" ) };
@@ -1284,6 +1291,13 @@ namespace p2sr::tests {
 
 			rig.m_snaps.remove( );
 
+			return true;
+		}
+
+		// a version 2 file keeps its routes and is written again: its yaw_only snap as a pitch-locked one.
+		bool rewrites_version_2( recorder_rig_t& rig, viewsnaps::sources_t& sources, const std::string& user ) {
+			std::string again;
+
 			// a version 2 file keeps its routes and is written again: its
 			// yaw_only snap as a pitch-locked snap, its own divider gone.
 			if( !( write_file(
@@ -1294,6 +1308,7 @@ namespace p2sr::tests {
 				return false;
 
 			rig.m_map = "sp_a3_crazy_box";
+
 			if( !( rig.m_snaps.map_set( ).size( ) == 1 &&
 			       rig.m_snaps.map_set( )[ 0 ]->m_steps[ 0 ].m_lock == axis_lock_t::yaw_only &&
 			       read_file( user + "/sp_a3_crazy_box.viewsnaps.json", again ) &&
@@ -1305,9 +1320,14 @@ namespace p2sr::tests {
 			rig.m_snaps.remove( );
 			rig.m_map = "sp_a2_bts3";
 
+			return true;
+		}
+
+		// routes an older version kept in the config move into the files, each map's joining its set.
+		bool moves_config_routes( recorder_rig_t& rig, viewsnaps::sources_t& sources, const std::string& user ) {
 			// routes an older version kept in the config move into the files
 			// at the next start, each map's joining its set, and the setting empties.
-			old = srconfigs_routes( );
+			std::vector< snap_route_t > old = srconfigs_routes( );
 			old.resize( 2 );
 			const setting_id_t setting = rig.m_config.find( routes_setting );
 			if( !( setting != invalid_setting && rig.m_config.set_text( setting, routes_text( old ).c_str( ) ) &&
@@ -1322,6 +1342,42 @@ namespace p2sr::tests {
 			rig.m_snaps.remove( );
 
 			return true;
+		}
+
+		// Record snap from this view: two presses add a step from the first view to the second to the player's route
+		// for the map, which then arms before srconfigs' own.
+		bool test_recorder( ) {
+			// a rig with a user folder of its own and a view to record.
+			recorder_rig_t       rig;
+			TempFolder           data{ "viewsnaps_recorder" };
+			const std::string    base = base_folder( );
+			const std::string    user = data.file( "viewsnaps/user" );
+			viewsnaps::sources_t sources{ };
+			sources.m_events      = &rig.m_events;
+			sources.m_config      = &rig.m_config;
+			sources.m_context     = &rig;
+			sources.m_base_folder = base.c_str( );
+			sources.m_user_folder = user.c_str( );
+			collect_into_rig( sources );
+			sources.m_view = read_view;
+
+			if( !( rig.m_snaps.install( sources ) ) )
+				return false;
+
+			// the map starts on the base set's built-in route.
+			rig.m_events.dispatch( level_start_event_t{ "sp_a2_bts3", 1 } );
+			const snap_route_t* builtin = rig.m_snaps.route( );
+			if( !( builtin && builtin->m_builtin ) )
+				return false;
+
+			if( !( rig.m_snaps.origin( ) == Viewsnaps::set_origin_t::base && rig.m_snaps.has_base( ) ) )
+				return false;
+
+			const std::size_t base_count = rig.m_snaps.map_set( ).size( );
+
+			return records_first_snap( rig, base_count ) && keeps_recorded_set( rig, user, base_count ) &&
+			       adopts_old_file( rig, sources, user ) && rewrites_version_2( rig, sources, user ) &&
+			       moves_config_routes( rig, sources, user );
 		}
 
 		// the route a map arms is picked per map and kept (viewsnaps.picks);
@@ -1477,28 +1533,9 @@ namespace p2sr::tests {
 			return true;
 		}
 
-		bool test_picks( ) {
-			if( !( picks_get( picks_set( picks_set( "", "a", "srconfigs:x=1" ), "b", "yours:B" ), "a" ) ==
-			           "srconfigs:x=1" &&
-			       picks_get( picks_set( "a srconfigs:x=1\n", "a", "yours:A" ), "a" ) == "yours:A" &&
-			       picks_get( "a k\n", "b" ).empty( ) ) )
-				return false;
-
-			recorder_rig_t       rig;
-			const std::string    routes = base_folder( );
-			viewsnaps::sources_t sources{ };
-			rig.m_map             = "sp_a3_crazy_box";
-			sources.m_events      = &rig.m_events;
-			sources.m_config      = &rig.m_config;
-			sources.m_context     = &rig;
-			sources.m_base_folder = routes.c_str( );
-			collect_into_rig( sources );
-
-			if( !( rig.m_snaps.install( sources ) ) )
-				return false;
-
-			rig.m_events.dispatch( level_start_event_t{ "sp_a3_crazy_box", 1 } );
-
+		// srconfigs' choice picks first (Easy); picking Hard arms it, is kept across a load and follows the map's
+		// settings row. Try snap with viewsnaps off says so.
+		bool picks_from_choice( recorder_rig_t& rig ) {
 			// srconfigs' choice picks first: Easy, one snap.
 			const snap_route_t* easy = rig.m_snaps.route( );
 			const snap_route_t* hard = find_route( rig.m_snaps.routes( ), "sp_a3_crazy_box", "hard" );
@@ -1543,6 +1580,11 @@ namespace p2sr::tests {
 
 			rig.m_snaps.remove( );
 
+			return true;
+		}
+
+		// a value the retired choice settings kept becomes the map's pick once, unless it has one.
+		bool moves_retired_choice( recorder_rig_t& rig, viewsnaps::sources_t& sources ) {
 			// a value the retired choice settings kept becomes the map's pick
 			// once, unless it has one, and the setting empties.
 			const setting_id_t picks   = rig.m_config.find( picks_setting );
@@ -1566,6 +1608,35 @@ namespace p2sr::tests {
 			rig.m_snaps.remove( );
 
 			return true;
+		}
+
+		// the route a map arms is picked per map and kept (viewsnaps.picks); Try snap picks the route and arms, and says
+		// why when it can't.
+		bool test_picks( ) {
+			// the kept text of the picks.
+			if( !( picks_get( picks_set( picks_set( "", "a", "srconfigs:x=1" ), "b", "yours:B" ), "a" ) ==
+			           "srconfigs:x=1" &&
+			       picks_get( picks_set( "a srconfigs:x=1\n", "a", "yours:A" ), "a" ) == "yours:A" &&
+			       picks_get( "a k\n", "b" ).empty( ) ) )
+				return false;
+
+			// a rig on Crazy Box.
+			recorder_rig_t       rig;
+			const std::string    routes = base_folder( );
+			viewsnaps::sources_t sources{ };
+			rig.m_map             = "sp_a3_crazy_box";
+			sources.m_events      = &rig.m_events;
+			sources.m_config      = &rig.m_config;
+			sources.m_context     = &rig;
+			sources.m_base_folder = routes.c_str( );
+			collect_into_rig( sources );
+
+			if( !( rig.m_snaps.install( sources ) ) )
+				return false;
+
+			rig.m_events.dispatch( level_start_event_t{ "sp_a3_crazy_box", 1 } );
+
+			return picks_from_choice( rig ) && moves_retired_choice( rig, sources );
 		}
 
 		// a <map>.viewsnaps.json file and a folder of them, as the trigger sets keep theirs.
@@ -1621,6 +1692,7 @@ namespace p2sr::tests {
 		// the shipped base set is exactly what tools/viewsnaps_import makes of
 		// srconfigs' viewsnap.cfg; run it to regenerate src/features/viewsnaps/base.
 		bool test_base_set( ) {
+			// the shipped manifest, and the base set made again from srconfigs.
 			TempFolder         root{ "viewsnaps_base" };
 			const std::string  folder = root.file( "base" );
 			upstream::commit_t shipped;
@@ -1631,6 +1703,7 @@ namespace p2sr::tests {
 			if( !( write_base( srconfigs_routes( ), shipped, folder ) ) )
 				return false;
 
+			// every shipped file is what was made, and nothing more was made.
 			std::size_t     files{ };
 			std::error_code error;
 
@@ -1641,8 +1714,7 @@ namespace p2sr::tests {
 
 				if( read_text( entry.path( ).u8string( ) ) != read_text( folder + "/" + name ) ) {
 					std::printf( "    %s differs from what viewsnaps_import makes\n", name.c_str( ) );
-					if( !( false ) )
-						return false;
+					return false;
 				}
 			}
 
@@ -1682,6 +1754,7 @@ namespace p2sr::tests {
 			++github->m_requests;
 			github->m_agents.emplace_back( request.m_user_agent ? request.m_user_agent : "" );
 
+			// the two addresses it serves.
 			std::string body;
 
 			if( url == "https://api.github.com/repos/p2sr/srconfigs/commits/HEAD" )
@@ -1691,6 +1764,7 @@ namespace p2sr::tests {
 			                    "/srconfigs/viewsnap.cfg" )
 				body = github->m_cfg;
 
+			// anything else is a 404.
 			os::http_response_t response;
 
 			if( body.empty( ) ) {
@@ -1730,23 +1804,9 @@ namespace p2sr::tests {
 			return write_base( srconfigs_routes( ), { commit, committed_at }, folder );
 		}
 
-		// the shipped set is installed into user data and read from there; a
-		// newer srconfigs commit replaces it once a day; an older shipped set
-		// never undoes that, a newer one does; viewsnaps/user/ never changes.
-		bool test_base_install_and_update( ) {
-			TempFolder        root{ "viewsnaps_update" };
-			const std::string user_data = root.file( "user data" );
-			const std::string shipped   = root.file( "shipped" );
-			const std::string base      = installed_base( user_data.c_str( ) );
-			if( !( write_shipped( shipped, "1111111111111111111111111111111111111111", 1000 ) ) )
-				return false;
-
-			// the player's own routes, which must survive every update.
-			const std::string user_file = user_data + "/viewsnaps/user/sp_a2_bts3.viewsnaps.json";
-			std::error_code   error;
-			std::filesystem::create_directories( std::filesystem::u8path( user_data + "/viewsnaps/user" ), error );
-			if( !( write_file( user_file, "{ \"version\": 3, \"routes\": [] }\n" ) ) )
-				return false;
+		// nothing installed yet: the shipped set is read, installed once, and a damaged file is put back.
+		bool installs_shipped_base( const std::string& shipped, const std::string& user_data ) {
+			const std::string base = installed_base( user_data.c_str( ) );
 
 			// nothing installed yet: the shipped set is read.
 			if( !( base_to_read( shipped.c_str( ), user_data.c_str( ) ) == shipped ) )
@@ -1770,26 +1830,46 @@ namespace p2sr::tests {
 			           read_text( shipped + "/sp_a2_bts3.viewsnaps.json" ) ) )
 				return false;
 
-			// srconfigs moved on (at 2000): only Column Blocker's routes are left.
-			std::string cfg = read_text( fixture_path( "fixtures/sar_import/srconfigs/srconfigs/viewsnap.cfg" ) );
-			std::string column;
+			return true;
+		}
 
+		// viewsnap.cfg with every sar_on_load line but Column Blocker's dropped.
+		std::string column_blocker_only( ) {
+			const std::string cfg = read_text( fixture_path( "fixtures/sar_import/srconfigs/srconfigs/viewsnap.cfg" ) );
+			std::string       column;
+
+			// line by line.
 			for( std::size_t at = 0, end = 0; at < cfg.size( ); at = end + 1 ) {
 				end                    = std::min( cfg.find( '\n', at ), cfg.size( ) );
 				const std::string line = cfg.substr( at, end - at );
+
 				if( line.find( "sar_on_load" ) == std::string::npos ||
 				    line.find( "sp_a2_column_blocker" ) != std::string::npos )
 					column += line + "\n";
 			}
 
+			return column;
+		}
+
+		bool on_column_blocker( const snap_route_t& route ) {
+			return file_map( route ) == "sp_a2_column_blocker";
+		}
+
+		// srconfigs moved on: the newer set replaces the installed one, and is asked for once a day.
+		// leaves the fake GitHub's commit in commit.
+		bool takes_newer_commit( const std::string& shipped, const std::string& user_data, std::string& commit ) {
+			const std::string base = installed_base( user_data.c_str( ) );
+
+			// at 2000 only Column Blocker's routes are left.
 			fake_srconfigs_t   github = make_srconfigs( "2222222222222222222222222222222222222222",
-			                                            "1970-01-01T00:33:20Z", column );
+			                                            "1970-01-01T00:33:20Z", column_blocker_only( ) );
 			upstream::result_t result;
 			if( !( update_base( user_data.c_str( ), fake_options( github, 50000 ), result ) && result.m_checked &&
 			       result.m_updated && result.m_problem.empty( ) && result.m_commit == github.m_commit &&
 			       github.m_requests == 2 && github.m_agents[ 0 ] == "P2SR-Client/test" ) )
 				return false;
 
+			// the manifest, the files and the routes read are the new commit's.
 			upstream::commit_t manifest;
 			if( !( upstream::read_manifest( base, base_upstream, manifest ) && manifest.m_commit == github.m_commit &&
 			       manifest.m_committed_at == 2000 ) )
@@ -1807,10 +1887,8 @@ namespace p2sr::tests {
 			       std::string::npos ) )
 				return false;
 
-			const std::vector< snap_route_t > all = srconfigs_routes( );
-			const auto on_column = std::count_if( all.begin( ), all.end( ), []( const snap_route_t& route ) {
-				return file_map( route ) == "sp_a2_column_blocker";
-			} );
+			const std::vector< snap_route_t > all       = srconfigs_routes( );
+			const auto                        on_column = std::count_if( all.begin( ), all.end( ), on_column_blocker );
 			if( !( on_column > 0 &&
 			       read_route_folder( base_to_read( shipped.c_str( ), user_data.c_str( ) ), true ).size( ) ==
 			           static_cast< std::size_t >( on_column ) ) )
@@ -1827,9 +1905,21 @@ namespace p2sr::tests {
 			       result.m_checked && !result.m_updated && github.m_requests == 3 ) )
 				return false;
 
+			commit = github.m_commit;
+
+			return true;
+		}
+
+		// a client shipping the older commit leaves the download alone; one shipping a later commit replaces it.
+		bool shipped_replaces_only_older( const std::string& shipped, const std::string& user_data,
+		                                  const std::string& commit ) {
+			const std::string   base = installed_base( user_data.c_str( ) );
+			upstream::install_t installed;
+			upstream::commit_t  manifest;
+
 			// a client shipping the older commit leaves the download alone...
 			if( !( install_base( shipped.c_str( ), user_data.c_str( ), installed ) && installed.m_kept_newer &&
-			       installed.m_updated == 0 && installed.m_commit == github.m_commit &&
+			       installed.m_updated == 0 && installed.m_commit == commit &&
 			       base_to_read( shipped.c_str( ), user_data.c_str( ) ) == base ) )
 				return false;
 
@@ -1843,6 +1933,33 @@ namespace p2sr::tests {
 			       upstream::read_manifest( base, base_upstream, manifest ) &&
 			       manifest.m_commit == "3333333333333333333333333333333333333333" &&
 			       folder_names( base ) == folder_names( shipped ) ) )
+				return false;
+
+			return true;
+		}
+
+		// the shipped set is installed into user data and read from there; a newer srconfigs commit replaces it once a
+		// day; an older shipped set never undoes that, a newer one does; viewsnaps/user/ never changes.
+		bool test_base_install_and_update( ) {
+			TempFolder        root{ "viewsnaps_update" };
+			const std::string user_data = root.file( "user data" );
+			const std::string shipped   = root.file( "shipped" );
+
+			if( !write_shipped( shipped, "1111111111111111111111111111111111111111", 1000 ) )
+				return false;
+
+			// the player's own routes, which must survive every update.
+			const std::string user_file = user_data + "/viewsnaps/user/sp_a2_bts3.viewsnaps.json";
+			std::error_code   error;
+			std::filesystem::create_directories( std::filesystem::u8path( user_data + "/viewsnaps/user" ), error );
+			if( !( write_file( user_file, "{ \"version\": 3, \"routes\": [] }\n" ) ) )
+				return false;
+
+			// each step goes on from the one before.
+			std::string commit;
+
+			if( !( installs_shipped_base( shipped, user_data ) && takes_newer_commit( shipped, user_data, commit ) &&
+			       shipped_replaces_only_older( shipped, user_data, commit ) ) )
 				return false;
 
 			return read_text( user_file ) == "{ \"version\": 3, \"routes\": [] }\n";
@@ -1941,6 +2058,7 @@ namespace p2sr::tests {
 			fake_srconfigs_t github = make_srconfigs( "1111111111111111111111111111111111111111",
 			                                          "1970-01-01T00:16:40Z", "" );
 
+			// without update options nothing is asked.
 			BaseInstaller off;
 			if( !( off.start( shipped.c_str( ), user_data.c_str( ) ) ) )
 				return false;
@@ -1950,6 +2068,7 @@ namespace p2sr::tests {
 			       off.result( ).m_updated == off.result( ).m_sets && off.result( ).m_sets > 0 ) )
 				return false;
 
+			// with them it asks once.
 			BaseInstaller             on;
 			const upstream::options_t options = fake_options( github, 1000000 );
 			if( !( on.start( shipped.c_str( ), user_data.c_str( ), &options ) ) )
@@ -1961,6 +2080,7 @@ namespace p2sr::tests {
 			       github.m_requests == 1 ) )
 				return false;
 
+			// the row is on by default and turns it off.
 			Config             config;
 			const bool         enabled = base_updates_enabled( config );
 			const setting_id_t setting = config.find( "viewsnaps_base_updates" );
@@ -2023,40 +2143,8 @@ namespace p2sr::tests {
 			self.m_divider_y = y;
 		}
 
-		bool test_arm_flow( ) {
-			flow_rig_t           rig;
-			const std::string    routes = base_folder( );
-			viewsnaps::sources_t sources{ };
-			sources.m_events      = &rig.m_events;
-			sources.m_config      = &rig.m_config;
-			sources.m_context     = &rig;
-			sources.m_base_folder = routes.c_str( );
-			sources.m_run         = flow_run;
-			sources.m_cvar        = flow_cvar;
-			sources.m_toast       = flow_toast;
-			sources.m_where       = flow_where;
-			sources.m_set_divider = flow_divider;
-
-			if( !( rig.m_snaps.install( sources ) ) )
-				return false;
-
-			rig.m_events.dispatch( frame_event_t{ 1, 0.016f, nullptr } );
-			rig.m_events.dispatch( level_start_event_t{ "sp_a2_bts4", 1 } );
-			rig.m_snaps.set_enabled( true );
-
-			// the hint, like viewsnaps, is on by default.
-			const setting_id_t hint = rig.m_config.find( hint_setting );
-			if( !( hint != invalid_setting && rig.m_config.toggle( hint ) &&
-			       feature_info( feature_t::viewsnaps ).m_default == 1 ) )
-				return false;
-
-			if( !( rig.m_rawinput == 0.0f && rig.m_toasts.empty( ) ) )
-				return false;
-
-			if( !( rig.m_snaps.route( ) && rig.m_snaps.route( )->m_steps.size( ) == 2 && rig.m_snaps.action( "next" ) &&
-			       rig.m_snaps.armed( ) && rig.m_rawinput == 1.0f ) )
-				return false;
-
+		// the armed snap shows its hint and stays however the player moves; the player arms the next, then resets.
+		bool arms_and_steps( flow_rig_t& rig ) {
 			// the first step's hint, and a divider armed for it.
 			if( !( rig.m_snaps.hint( ).m_title == "Snap" && rig.m_snaps.hint( ).m_step == 1 &&
 			       rig.m_snaps.hint( ).m_steps == 2 && rig.m_snaps.hint( ).m_label == "Move" &&
@@ -2083,6 +2171,11 @@ namespace p2sr::tests {
 			       rig.m_divider_y == 1 && rig.m_rawinput == 0.0f ) )
 				return false;
 
+			return true;
+		}
+
+		// a restarted map and a reset run disarm and put the mouse values back at once.
+		bool disarms_on_reset( flow_rig_t& rig ) {
 			// a restarted map and a reset run disarm and put the mouse values back at once.
 			for( int reset = 0; reset < 2; ++reset ) {
 				if( !( rig.m_snaps.action( "next" ) && rig.m_snaps.armed( ) && rig.m_divider_x * rig.m_divider_y > 1 ) )
@@ -2101,7 +2194,54 @@ namespace p2sr::tests {
 					return false;
 			}
 
+			return true;
+		}
+
+		// turning the feature on leaves m_rawinput alone; arming sets it to 1 and Reset mouse puts the player's 0 back.
+		// like srconfigs, an armed snap never notices the mouse: the next one arms only when the player asks.
+		bool test_arm_flow( ) {
+			flow_rig_t           rig;
+			const std::string    routes = base_folder( );
+			viewsnaps::sources_t sources{ };
+
+			// everything goes to the flow rig.
+			sources.m_events      = &rig.m_events;
+			sources.m_config      = &rig.m_config;
+			sources.m_context     = &rig;
+			sources.m_base_folder = routes.c_str( );
+			sources.m_run         = flow_run;
+			sources.m_cvar        = flow_cvar;
+			sources.m_toast       = flow_toast;
+			sources.m_where       = flow_where;
+			sources.m_set_divider = flow_divider;
+
+			// in a map with the feature on.
+			if( !( rig.m_snaps.install( sources ) ) )
+				return false;
+
+			rig.m_events.dispatch( frame_event_t{ 1, 0.016f, nullptr } );
+			rig.m_events.dispatch( level_start_event_t{ "sp_a2_bts4", 1 } );
+			rig.m_snaps.set_enabled( true );
+
+			// the hint, like viewsnaps, is on by default.
+			const setting_id_t hint = rig.m_config.find( hint_setting );
+			if( !( hint != invalid_setting && rig.m_config.toggle( hint ) &&
+			       feature_info( feature_t::viewsnaps ).m_default == 1 ) )
+				return false;
+
+			// the mouse is untouched until Arm next snap.
+			if( !( rig.m_rawinput == 0.0f && rig.m_toasts.empty( ) ) )
+				return false;
+
+			if( !( rig.m_snaps.route( ) && rig.m_snaps.route( )->m_steps.size( ) == 2 && rig.m_snaps.action( "next" ) &&
+			       rig.m_snaps.armed( ) && rig.m_rawinput == 1.0f ) )
+				return false;
+
+			if( !( arms_and_steps( rig ) && disarms_on_reset( rig ) ) )
+				return false;
+
 			rig.m_snaps.remove( );
+
 			return true;
 		}
 
@@ -2165,26 +2305,8 @@ namespace p2sr::tests {
 			++self.m_divider_sets;
 		}
 
-		bool test_cm_load_arms_first( ) {
-			cm_rig_t             rig;
-			const std::string    routes = base_folder( );
-			viewsnaps::sources_t sources{ };
-			rig.m_rawinput        = 1.0f;
-			sources.m_events      = &rig.m_events;
-			sources.m_config      = &rig.m_config;
-			sources.m_context     = &rig;
-			sources.m_base_folder = routes.c_str( );
-			sources.m_run         = cm_run;
-			sources.m_cvar        = cm_cvar;
-			sources.m_where       = cm_where;
-			sources.m_set_divider = cm_divider;
-
-			if( !( rig.m_snaps.install( sources ) ) )
-				return false;
-
-			rig.m_events.dispatch( frame_event_t{ 1, 0.016f, nullptr } );
-			rig.m_snaps.set_enabled( true );
-
+		// the map load arms, setting the divider before the level's first frame; a CM restart's level start changes nothing.
+		bool load_arms_before_first_frame( cm_rig_t& rig ) {
 			// the map load arms: the divider is set before the level's first frame.
 			rig.m_events.dispatch( map_loaded_event_t{ "sp_a3_crazy_box" } );
 			if( !( rig.m_snaps.armed( ) && rig.m_divider_x * rig.m_divider_y > 1 && rig.m_divider_sets == 1 &&
@@ -2203,6 +2325,12 @@ namespace p2sr::tests {
 			if( !( rig.m_sensitivity != 3.0f ) )
 				return false;
 
+			return true;
+		}
+
+		// the level end's timer reset disarms; its commands still wait in the console when the next map load arms, which
+		// keeps the player's values.
+		bool level_end_disarms( cm_rig_t& rig ) {
 			// the level end's timer reset disarms; its commands still wait in the
 			// console when the next map load arms, which keeps the player's values.
 			rig.m_events.dispatch( timer_reset_event_t{ timer_kind_t::challenge_mode, 200 } );
@@ -2218,6 +2346,7 @@ namespace p2sr::tests {
 			if( !( rig.m_snaps.armed( ) && rig.m_divider_sets == 3 ) )
 				return false;
 
+			// Reset mouse gives the player's own back.
 			if( !( rig.m_snaps.action( "reset" ) && !rig.m_snaps.armed( ) ) )
 				return false;
 
@@ -2225,11 +2354,48 @@ namespace p2sr::tests {
 			if( !( rig.m_sensitivity == 3.0f && rig.m_yaw == 0.022f ) )
 				return false;
 
+			return true;
+		}
+
+		// outside challenge mode neither event arms.
+		bool fullgame_load_arms_nothing( cm_rig_t& rig ) {
 			// outside challenge mode neither event arms.
 			rig.m_challenge = false;
 			rig.m_events.dispatch( map_loaded_event_t{ "sp_a3_crazy_box" } );
 			rig.m_events.dispatch( level_start_event_t{ "sp_a3_crazy_box", 4 } );
 			if( !( !rig.m_snaps.armed( ) && rig.m_divider_x == 1 && rig.m_divider_y == 1 ) )
+				return false;
+
+			return true;
+		}
+
+		// a challenge mode load arms Crazy Box's first snap at its map load, before any frame of the map reads the mouse.
+		// a level end's timer reset puts the mouse back, and a fullgame load arms nothing.
+		bool test_cm_load_arms_first( ) {
+			cm_rig_t             rig;
+			const std::string    routes = base_folder( );
+			viewsnaps::sources_t sources{ };
+			rig.m_rawinput = 1.0f;
+
+			// everything goes to the CM rig.
+			sources.m_events      = &rig.m_events;
+			sources.m_config      = &rig.m_config;
+			sources.m_context     = &rig;
+			sources.m_base_folder = routes.c_str( );
+			sources.m_run         = cm_run;
+			sources.m_cvar        = cm_cvar;
+			sources.m_where       = cm_where;
+			sources.m_set_divider = cm_divider;
+
+			// the feature on, no map yet.
+			if( !( rig.m_snaps.install( sources ) ) )
+				return false;
+
+			rig.m_events.dispatch( frame_event_t{ 1, 0.016f, nullptr } );
+			rig.m_snaps.set_enabled( true );
+
+			if( !( load_arms_before_first_frame( rig ) && level_end_disarms( rig ) &&
+			       fullgame_load_arms_nothing( rig ) ) )
 				return false;
 
 			rig.m_snaps.remove( );
@@ -2246,6 +2412,7 @@ namespace p2sr::tests {
 			if( !std::filesystem::exists( "p2sr_live_tests", error ) )
 				return true;
 
+			// an installed set older than any commit.
 			TempFolder        root{ "viewsnaps_update_live" };
 			const std::string user_data = root.file( "user data" );
 			const std::string base      = installed_base( user_data.c_str( ) );
@@ -2253,6 +2420,7 @@ namespace p2sr::tests {
 			write_file( base + "/" + upstream::manifest_file,
 			            upstream::write_manifest( base_upstream, { "0000000000000000000000000000000000000000", 1 } ) );
 
+			// ask the real GitHub.
 			upstream::result_t        result;
 			const upstream::options_t options{ nullptr, nullptr, "P2SR-Client/live-test", unix_time( ), nullptr };
 			const bool                ok     = update_base( user_data.c_str( ), options, result );

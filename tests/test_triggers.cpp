@@ -48,6 +48,57 @@ namespace p2sr::tests {
 			return true;
 		}
 
+		// center, size and angle with each number written the one way; other tokens as they are.
+		std::string normalized_token( const std::string& token ) {
+			const std::size_t equals = token.find( '=' );
+			const std::string key    = equals == std::string::npos ? "" : token.substr( 0, equals );
+			if( key != "center" && key != "size" && key != "angle" )
+				return token;
+
+			// each comma-separated number.
+			std::string numbers;
+
+			for( std::size_t start = equals + 1; start <= token.size( ); ) {
+				const std::size_t comma = token.find( ',', start );
+				const float       value = std::strtof( token.substr( start, comma - start ).c_str( ), nullptr );
+				numbers += ( numbers.empty( ) ? "" : "," ) + format_decimal( value );
+
+				if( comma == std::string::npos )
+					break;
+
+				start = comma + 1;
+			}
+
+			return key + "=" + numbers;
+		}
+
+		// splits a command line at blanks, dropping the quotes; key=value options go apart, to be sorted.
+		void split_command( const std::string& line, std::vector< std::string >& tokens,
+		                    std::vector< std::string >& options ) {
+			std::string token;
+			bool        quoted = false;
+
+			for( const char value : line + ' ' ) {
+				if( value == '"' ) {
+					quoted = !quoted;
+					continue;
+				}
+
+				if( quoted || ( value != ' ' && value != '\t' && value != '\r' ) ) {
+					token += value;
+					continue;
+				}
+
+				if( token.empty( ) )
+					continue;
+
+				const bool option = token.find( '=' ) != std::string::npos && !tokens.empty( ) &&
+				                    tokens[ 0 ] != "sar_on_load";
+				( option ? options : tokens ).push_back( normalized_token( token ) );
+				token.clear( );
+			}
+		}
+
 		// a cfg as comparable lines: comments and blank lines dropped, every
 		// command's key=value options sorted and numbers written the one way,
 		// so a re-export matches whatever order and spelling the original used.
@@ -55,54 +106,16 @@ namespace p2sr::tests {
 			std::vector< std::string > lines;
 			std::istringstream         stream( text );
 			std::string                line;
+
 			while( std::getline( stream, line ) ) {
 				const std::size_t comment = line.find( "//" );
 				if( comment != std::string::npos )
 					line.erase( comment );
 
-				std::vector< std::string > tokens, options;
-				std::string                token;
-				bool                       quoted = false;
-
-				for( const char value : line + ' ' ) {
-					if( value == '"' ) {
-						quoted = !quoted;
-						continue;
-					}
-
-					if( !quoted && ( value == ' ' || value == '\t' || value == '\r' ) ) {
-						if( !token.empty( ) ) {
-							const std::size_t equals = token.find( '=' );
-							const std::string key    = equals == std::string::npos ? "" : token.substr( 0, equals );
-							if( key == "center" || key == "size" || key == "angle" ) {
-								std::string numbers;
-								std::size_t start = equals + 1;
-								while( start <= token.size( ) ) {
-									const std::size_t comma = token.find( ',', start );
-									numbers += ( numbers.empty( ) ? "" : "," ) +
-									           format_decimal( std::strtof(
-									               token.substr( start, comma - start ).c_str( ), nullptr ) );
-
-									if( comma == std::string::npos )
-										break;
-
-									start = comma + 1;
-								}
-
-								token = key + "=" + numbers;
-							}
-
-							( equals != std::string::npos && !tokens.empty( ) && tokens[ 0 ] != "sar_on_load" ? options
-							                                                                                  : tokens )
-							    .push_back( token );
-						}
-
-						token.clear( );
-						continue;
-					}
-
-					token += value;
-				}
+				// the command and its sorted options, as one line.
+				std::vector< std::string > tokens;
+				std::vector< std::string > options;
+				split_command( line, tokens, options );
 
 				if( tokens.empty( ) )
 					continue;
@@ -171,13 +184,14 @@ namespace p2sr::tests {
 		bool test_names_and_numbers( ) {
 			rule_kind_t kind{ };
 			action_t    action{ };
-			const bool  names = parse_kind( "fly", kind, true ) && kind == rule_kind_t::crouch_fly &&
-			                   !parse_kind( "fly", kind ) && parse_kind( "crouch_fly", kind ) &&
-			                   std::strcmp( sar_kind_name( rule_kind_t::crouch_fly ), "fly" ) == 0 &&
-			                   parse_action( "force_start", action ) && action == action_t::force_start &&
-			                   !parse_action( "jump", action ) && kind_name( rule_kind_t::count ) == nullptr;
+			if( !( parse_kind( "fly", kind, true ) && kind == rule_kind_t::crouch_fly && !parse_kind( "fly", kind ) &&
+			       parse_kind( "crouch_fly", kind ) &&
+			       std::strcmp( sar_kind_name( rule_kind_t::crouch_fly ), "fly" ) == 0 &&
+			       parse_action( "force_start", action ) && action == action_t::force_start &&
+			       !parse_action( "jump", action ) && kind_name( rule_kind_t::count ) == nullptr ) )
+				return false;
 
-			return names && format_decimal( 0.031f ) == "0.031" && format_decimal( -10272.05f ) == "-10272.05" &&
+			return format_decimal( 0.031f ) == "0.031" && format_decimal( -10272.05f ) == "-10272.05" &&
 			       format_decimal( 65536.0f ) == "65536" && format_decimal( 0.0f ) == "0" &&
 			       format_decimal( 127.99f ) == "127.99" && format_decimal( 1e10f ) == "10000000000" &&
 			       format_decimal( -0.5f ) == "-0.5";
@@ -185,46 +199,49 @@ namespace p2sr::tests {
 
 		bool test_zones_and_names( ) {
 			// a long thin box along x, then turned 90 degrees: along y.
-			zone_t     zone{ { 100.0f, 200.0f, 0.0f }, { 100.0f, 20.0f, 20.0f }, 0.0f };
-			const bool straight = in_zone( zone, { 140.0f, 205.0f, 5.0f } ) &&
-			                      !in_zone( zone, { 100.0f, 240.0f, 0.0f } ) &&
-			                      !in_zone( zone, { 150.0f, 200.0f, 0.0f } ) &&
-			                      !in_zone( zone, { 100.0f, 200.0f, 10.0f } );
-			zone.m_angle      = 90.0f;
-			const bool turned = in_zone( zone, { 100.0f, 240.0f, 0.0f } ) && !in_zone( zone, { 140.0f, 200.0f, 0.0f } );
-			zone.m_angle      = 45.0f;
-			const bool diagonal = in_zone( zone, { 130.0f, 230.0f, 0.0f } ) &&
-			                      !in_zone( zone, { 130.0f, 170.0f, 0.0f } );
+			zone_t zone{ { 100.0f, 200.0f, 0.0f }, { 100.0f, 20.0f, 20.0f }, 0.0f };
+			if( !( in_zone( zone, { 140.0f, 205.0f, 5.0f } ) && !in_zone( zone, { 100.0f, 240.0f, 0.0f } ) &&
+			       !in_zone( zone, { 150.0f, 200.0f, 0.0f } ) && !in_zone( zone, { 100.0f, 200.0f, 10.0f } ) ) )
+				return false;
 
-			return straight && turned && diagonal && name_matches( "door", "door" ) &&
-			       !name_matches( "door", "door2" ) && name_matches( "door*", "door_left" ) &&
-			       name_matches( "*", "anything" ) && !name_matches( "door*", "dor" ) && name_matches( "", nullptr );
+			zone.m_angle = 90.0f;
+			if( !( in_zone( zone, { 100.0f, 240.0f, 0.0f } ) && !in_zone( zone, { 140.0f, 200.0f, 0.0f } ) ) )
+				return false;
+
+			zone.m_angle = 45.0f;
+			if( !( in_zone( zone, { 130.0f, 230.0f, 0.0f } ) && !in_zone( zone, { 130.0f, 170.0f, 0.0f } ) ) )
+				return false;
+
+			return name_matches( "door", "door" ) && !name_matches( "door", "door2" ) &&
+			       name_matches( "door*", "door_left" ) && name_matches( "*", "anything" ) &&
+			       !name_matches( "door*", "dor" ) && name_matches( "", nullptr );
 		}
 
 		bool test_fixtures( ) {
+			// the four SAR cfgs import.
 			trigger_set_t doors, tram, factory, hop;
 
 			if( !import_fixture( "doors.cfg", doors ) || !import_fixture( "tramride.cfg", tram ) ||
 			    !import_fixture( "factory.cfg", factory ) || !import_fixture( "funnel-hop.cfg", hop ) )
 				return false;
 
+			// what they hold.
 			const rule_t& portal = doors.m_rules[ 3 ];
 
-			const bool parsed =
-			    doors.m_name == "Doors" && doors.m_maps == std::vector< std::string >{ "mp_coop_doors" } &&
-			    doors.m_default_action == action_t::split && doors.m_rules.size( ) == 10 &&
-			    doors.m_rules[ 0 ].m_kind == rule_kind_t::load &&
-			    doors.m_rules[ 0 ].m_action == action_t::force_start && doors.m_rules[ 1 ].m_player == 0 &&
-			    portal.m_kind == rule_kind_t::portal && portal.m_zone.m_center.m_x == -10272.05f &&
-			    doors.m_rules[ 5 ].m_target_name == "team_door-team_proxy" &&
-			    doors.m_rules[ 5 ].m_input_name == "OnProxyRelay1" &&
-			    doors.m_rules[ 5 ].m_action == action_t::inherit &&
-			    doors.m_conditions.m_categories == std::vector< std::string >{ "cm" } && tram.m_maps.size( ) == 2 &&
-			    factory.m_rules[ 7 ].m_has_parameter && factory.m_rules[ 7 ].m_parameter == "Open" &&
-			    hop.m_rules[ 3 ].m_kind == rule_kind_t::crouch_fly && hop.m_rules[ 3 ].m_player == 0;
-			if( !parsed )
+			if( !( doors.m_name == "Doors" && doors.m_maps == std::vector< std::string >{ "mp_coop_doors" } &&
+			       doors.m_default_action == action_t::split && doors.m_rules.size( ) == 10 &&
+			       doors.m_rules[ 0 ].m_kind == rule_kind_t::load &&
+			       doors.m_rules[ 0 ].m_action == action_t::force_start && doors.m_rules[ 1 ].m_player == 0 &&
+			       portal.m_kind == rule_kind_t::portal && portal.m_zone.m_center.m_x == -10272.05f &&
+			       doors.m_rules[ 5 ].m_target_name == "team_door-team_proxy" &&
+			       doors.m_rules[ 5 ].m_input_name == "OnProxyRelay1" &&
+			       doors.m_rules[ 5 ].m_action == action_t::inherit &&
+			       doors.m_conditions.m_categories == std::vector< std::string >{ "cm" } && tram.m_maps.size( ) == 2 &&
+			       factory.m_rules[ 7 ].m_has_parameter && factory.m_rules[ 7 ].m_parameter == "Open" &&
+			       hop.m_rules[ 3 ].m_kind == rule_kind_t::crouch_fly && hop.m_rules[ 3 ].m_player == 0 ) )
 				return false;
 
+			// and they survive an export.
 			for( const char* name : { "doors.cfg", "tramride.cfg", "factory.cfg", "funnel-hop.cfg" } ) {
 				if( !round_trips( read_text( fixture( name ) ), name ) )
 					return false;
@@ -233,10 +250,20 @@ namespace p2sr::tests {
 			return true;
 		}
 
+		// the text is no set, and the reason says what is expected.
+		bool read_fails( const char* text, const char* expected ) {
+			trigger_set_t set;
+			std::string   error;
+
+			return !read_set( text, std::strlen( text ), set, error ) && error.find( expected ) != std::string::npos;
+		}
+
 		bool test_format_errors( ) {
 			std::string   error;
 			trigger_set_t set;
-			const char*   newer =
+
+			// broken JSON sets, and a good one.
+			const char* newer =
 			    R"({ "version": 2, "name": "x", "maps": ["m"], "rules": [ { "name": "a", "kind": "load" } ] })";
 			const char* kind =
 			    R"({ "version": 1, "name": "x", "maps": ["m"], "rules": [ { "name": "a", "kind": "teleport" } ] })";
@@ -251,11 +278,7 @@ namespace p2sr::tests {
 			const char* good =
 			    R"({ "version": 1, "name": "x", "maps": ["m"], "rules": [ { "name": "a", "kind": "zone", "center": [0,0,0], "size": [1,1,1], "cycle": [0, 4] } ] })";
 
-			const auto fails = [ & ]( const char* text, const char* expected ) {
-				return !read_set( text, std::strlen( text ), set, error ) &&
-				       error.find( expected ) != std::string::npos;
-			};
-
+			// broken SAR cfgs.
 			std::vector< trigger_set_t > sets;
 			const char* unknown_option = "sar_speedrun_cc_start \"x\" map=m action=split\nsar_speedrun_cc_rule \"a\" "
 			                             "zone center=0,0,0 size=1,1,1 angle=0 colour=red\nsar_speedrun_cc_finish\n";
@@ -264,10 +287,11 @@ namespace p2sr::tests {
 			const char* unfinished =
 			    "sar_speedrun_cc_start \"x\" map=m action=split\nsar_speedrun_cc_rule \"a\" load\n";
 
-			return fails( newer, "newer" ) && fails( kind, "teleport" ) && fails( no_input, "input" ) &&
-			       fails( twice, "twice" ) && fails( after, "doesn't exist" ) && fails( flat_zone, "size" ) &&
-			       fails( "{", "JSON" ) && read_set( good, std::strlen( good ), set, error ) &&
-			       set.m_rules[ 0 ].m_cycle_every == 4 &&
+			// each is refused with its reason.
+			return read_fails( newer, "newer" ) && read_fails( kind, "teleport" ) && read_fails( no_input, "input" ) &&
+			       read_fails( twice, "twice" ) && read_fails( after, "doesn't exist" ) &&
+			       read_fails( flat_zone, "size" ) && read_fails( "{", "JSON" ) &&
+			       read_set( good, std::strlen( good ), set, error ) && set.m_rules[ 0 ].m_cycle_every == 4 &&
 			       !import_sar( unknown_option, std::strlen( unknown_option ), sets, error ) &&
 			       error.find( "line 2" ) != std::string::npos &&
 			       !import_sar( other_map, std::strlen( other_map ), sets, error ) &&
@@ -279,29 +303,38 @@ namespace p2sr::tests {
 		struct recorder_t {
 			std::string m_log;
 
+			void add( const char* what, std::int32_t tick ) {
+				m_log += what + std::string{ "@" } + std::to_string( tick ) + " ";
+			}
+
+			static void on_start( void* context, std::int32_t tick ) {
+				static_cast< recorder_t* >( context )->add( "start", tick );
+			}
+
+			static void on_split( void* context, const char* name, std::int32_t tick ) {
+				static_cast< recorder_t* >( context )->add( name, tick );
+			}
+
+			static void on_stop( void* context, std::int32_t tick ) {
+				static_cast< recorder_t* >( context )->add( "stop", tick );
+			}
+
+			static void on_pause( void* context, std::int32_t tick ) {
+				static_cast< recorder_t* >( context )->add( "pause", tick );
+			}
+
+			static void on_resume( void* context, std::int32_t tick ) {
+				static_cast< recorder_t* >( context )->add( "resume", tick );
+			}
+
 			listener_t listener( ) {
 				listener_t out{ };
 				out.m_context = this;
-				out.m_start   = []( void* context, std::int32_t tick ) {
-                    static_cast< recorder_t* >( context )->m_log += "start@" + std::to_string( tick ) + " ";
-				};
-
-				out.m_split = []( void* context, const char* name, std::int32_t tick ) {
-					static_cast< recorder_t* >( context )->m_log += std::string( name ) + "@" + std::to_string( tick ) +
-					                                                " ";
-				};
-
-				out.m_stop = []( void* context, std::int32_t tick ) {
-					static_cast< recorder_t* >( context )->m_log += "stop@" + std::to_string( tick ) + " ";
-				};
-
-				out.m_pause = []( void* context, std::int32_t tick ) {
-					static_cast< recorder_t* >( context )->m_log += "pause@" + std::to_string( tick ) + " ";
-				};
-
-				out.m_resume = []( void* context, std::int32_t tick ) {
-					static_cast< recorder_t* >( context )->m_log += "resume@" + std::to_string( tick ) + " ";
-				};
+				out.m_start   = on_start;
+				out.m_split   = on_split;
+				out.m_stop    = on_stop;
+				out.m_pause   = on_pause;
+				out.m_resume  = on_resume;
 
 				return out;
 			}
@@ -318,24 +351,8 @@ namespace p2sr::tests {
 			return state;
 		}
 
-		// the Doors set driven through Events, the way the engine bridge will.
-		bool test_matcher_doors( ) {
-			trigger_set_t doors;
-
-			if( !import_fixture( "doors.cfg", doors ) )
-				return false;
-
-			Events     events;
-			recorder_t recorder;
-			Matcher    matcher;
-
-			// entity inputs are listened to only while an active set has an
-			// input rule.
-			if( !matcher.install( events, recorder.listener( ) ) ||
-			    events.listener_count( event_t::entity_input ) != 0 || !matcher.set( doors, true, "cm" ) ||
-			    !matcher.active( ) || events.listener_count( event_t::entity_input ) != 1 )
-				return false;
-
+		// the run through the set: a wrong input and a portal outside its zone give nothing.
+		bool plays_doors( Events& events, const recorder_t& recorder ) {
 			const vector_t     air{ 0.0f, 0.0f, 500.0f };
 			const game_state_t flying = state_at( 101, air, air );
 			const game_state_t landed = state_at( 160, air, { 5.0f, 5.0f, 10.0f } );
@@ -363,22 +380,37 @@ namespace p2sr::tests {
 				return false;
 			}
 
-			// a coop-only set stays off in single player.
-			doors.m_conditions.m_coop = 1;
-			const bool off_in_single  = matcher.set( doors, false, "cm" ) && !matcher.active( ) &&
-			                           events.listener_count( event_t::entity_input ) == 0;
-			const bool off_outside_cm = matcher.set( doors, true, "fullgame" ) && !matcher.active( );
-			const bool back_on        = matcher.set( doors, true, "cm" ) &&
-			                     events.listener_count( event_t::entity_input ) == 1;
-			matcher.clear( );
-			const bool cleared = events.listener_count( event_t::entity_input ) == 0;
-			matcher.remove( );
+			return true;
+		}
 
-			if( !off_in_single || !off_outside_cm || !back_on || !cleared ||
-			    events.listener_count( event_t::frame ) != 0 )
+		// a coop set stays off in single player and outside cm; clear and remove stop listening.
+		bool keeps_to_conditions( Events& events, Matcher& matcher, trigger_set_t& doors ) {
+			doors.m_conditions.m_coop = 1;
+			if( !( matcher.set( doors, false, "cm" ) && !matcher.active( ) &&
+			       events.listener_count( event_t::entity_input ) == 0 ) )
 				return false;
 
-			// the same run with the splits going into the CM timer.
+			if( !( matcher.set( doors, true, "fullgame" ) && !matcher.active( ) ) )
+				return false;
+
+			if( !( matcher.set( doors, true, "cm" ) && events.listener_count( event_t::entity_input ) == 1 ) )
+				return false;
+
+			// cleared and removed, it listens to nothing.
+			matcher.clear( );
+			if( !( events.listener_count( event_t::entity_input ) == 0 ) )
+				return false;
+
+			matcher.remove( );
+
+			if( events.listener_count( event_t::frame ) != 0 )
+				return false;
+
+			return true;
+		}
+
+		// the same set with the splits going into the CM timer.
+		bool splits_the_cm_timer( trigger_set_t& doors ) {
 			Events       timed;
 			timer::Timer timer;
 			Matcher      to_timer;
@@ -388,6 +420,7 @@ namespace p2sr::tests {
 			    !to_timer.set( doors, true, "cm" ) )
 				return false;
 
+			// one input, one split, timed from the start.
 			timed.dispatch( level_start_event_t{ "mp_coop_doors", 100 } );
 			timed.dispatch( cm_timer_start_event_t{ 100 } );
 			timed.dispatch(
@@ -396,6 +429,29 @@ namespace p2sr::tests {
 			return timer.split_count( ) == 1 &&
 			       std::strcmp( timer.splits( )[ 0 ].m_split.m_name, "End Trigger Blue" ) == 0 &&
 			       timer.splits( )[ 0 ].m_split.m_ticks == 150;
+		}
+
+		// the Doors set driven through Events, the way the engine bridge will.
+		bool test_matcher_doors( ) {
+			trigger_set_t doors;
+
+			if( !import_fixture( "doors.cfg", doors ) )
+				return false;
+
+			// the Doors set in a matcher that writes down what it reports.
+			Events     events;
+			recorder_t recorder;
+			Matcher    matcher;
+
+			// entity inputs are listened to only while an active set has an
+			// input rule.
+			if( !matcher.install( events, recorder.listener( ) ) ||
+			    events.listener_count( event_t::entity_input ) != 0 || !matcher.set( doors, true, "cm" ) ||
+			    !matcher.active( ) || events.listener_count( event_t::entity_input ) != 1 )
+				return false;
+
+			return plays_doors( events, recorder ) && keeps_to_conditions( events, matcher, doors ) &&
+			       splits_the_cm_timer( doors );
 		}
 
 		// an instant savestate keeps how far the set got: a rule that
@@ -414,6 +470,7 @@ namespace p2sr::tests {
 			if( !matcher.install( events, recorder.listener( ) ) || !matcher.set( doors, true, "cm" ) )
 				return false;
 
+			// save, fire the rule, restore, fire it again.
 			events.dispatch( level_start_event_t{ "mp_coop_doors", 100 } );
 			Matcher::progress_t saved{ };
 			matcher.save_progress( saved );
@@ -421,48 +478,59 @@ namespace p2sr::tests {
 			    entity_input_event_t{ "team_door-team_proxy", "logic_coop_manager", "OnProxyRelay1", "", 200 } );
 			events.dispatch(
 			    entity_input_event_t{ "team_door-team_proxy", "logic_coop_manager", "OnProxyRelay1", "", 201 } );
-			const bool restored = matcher.restore_progress( saved );
+			if( !( matcher.restore_progress( saved ) ) )
+				return false;
+
 			events.dispatch(
 			    entity_input_event_t{ "team_door-team_proxy", "logic_coop_manager", "OnProxyRelay1", "", 210 } );
 
 			const std::string expected = "start@100 End Trigger Blue@200 End Trigger Blue@210 ";
-			if( !restored || recorder.m_log != expected ) {
+			if( recorder.m_log != expected ) {
 				std::printf( "  got: %s\n", recorder.m_log.c_str( ) );
 				return false;
 			}
 
+			// progress saved before the set was loaded again is refused.
 			return matcher.set( doors, true, "cm" ) && !matcher.restore_progress( saved );
 		}
 
-		// #256: a recorded run's split times from its positions: zone splits
-		// count from the load start, stop-only flags and end rules are
-		// skipped, and a set that needs any other event gives none.
-		bool test_replay_splits( ) {
+		rule_t rule_of( const char* name, rule_kind_t kind, action_t action = action_t::inherit ) {
+			rule_t made;
+			made.m_name   = name;
+			made.m_kind   = kind;
+			made.m_action = action;
+
+			return made;
+		}
+
+		// appends a rule and hands it back to be filled in.
+		rule_t& add_rule( trigger_set_t& set, const char* name, rule_kind_t kind,
+		                  action_t action = action_t::inherit ) {
+			set.m_rules.push_back( rule_of( name, kind, action ) );
+
+			return set.m_rules.back( );
+		}
+
+		// a load start, First's and Second's zones along x (Second after First) and a flags stop.
+		trigger_set_t replay_set( ) {
 			trigger_set_t set;
 			set.m_name           = "Test";
 			set.m_maps           = { "sp_test" };
 			set.m_default_action = action_t::split;
-
-			rule_t start;
-			start.m_name   = "Start";
-			start.m_kind   = rule_kind_t::load;
-			start.m_action = action_t::start;
-			rule_t first;
-			first.m_name   = "First";
-			first.m_kind   = rule_kind_t::zone;
-			first.m_zone   = { { 100.0f, 0.0f, 0.0f }, { 20.0f, 20.0f, 20.0f }, 0.0f };
-			rule_t second  = first;
-			second.m_name  = "Second";
+			add_rule( set, "Start", rule_kind_t::load, action_t::start );
+			add_rule( set, "First", rule_kind_t::zone ).m_zone = {
+			    { 100.0f, 0.0f, 0.0f }, { 20.0f, 20.0f, 20.0f }, 0.0f };
+			rule_t& second = add_rule( set, "Second", rule_kind_t::zone );
 			second.m_zone  = { { 200.0f, 0.0f, 0.0f }, { 20.0f, 20.0f, 20.0f }, 0.0f };
 			second.m_after = "First";
-			rule_t finish;
-			finish.m_name   = "Finish";
-			finish.m_kind   = rule_kind_t::flags;
-			finish.m_action = action_t::stop;
-			set.m_rules     = { start, first, second, finish };
+			add_rule( set, "Finish", rule_kind_t::flags, action_t::stop );
 
-			// the player stands in second's box first (too early: it waits for
-			// First), then walks along x through first's box and second's.
+			return set;
+		}
+
+		// the player stands in second's box first (too early: it waits for First), then
+		// walks along x through first's box and second's.
+		std::vector< replay_point_t > replay_walk( ) {
 			std::vector< replay_point_t > points;
 
 			for( std::int32_t tick = 50; tick <= 300; ++tick ) {
@@ -470,16 +538,13 @@ namespace p2sr::tests {
 				points.push_back( { tick, { x, 0.0f, 0.0f } } );
 			}
 
-			// x = tick - 80 enters (90, 110) at tick 171 and (190, 210) at 271.
-			split_t           splits[ 4 ]{ };
-			const std::size_t count = replay_splits( set, "cm", points.data( ), points.size( ), splits, 4 );
-			const bool        timed = count == 2 && std::strcmp( splits[ 0 ].m_name, "First" ) == 0 &&
-			                   splits[ 0 ].m_ticks == 121 && std::strcmp( splits[ 1 ].m_name, "Second" ) == 0 &&
-			                   splits[ 1 ].m_ticks == 221;
-			const bool capped = replay_splits( set, "cm", points.data( ), points.size( ), splits, 1 ) == 1 &&
-			                    splits[ 0 ].m_ticks == 121;
+			return points;
+		}
 
-			// an entity split can't be seen in positions; a flags split neither.
+		// an entity or flags split can't be seen in positions, and without a start rule nothing runs.
+		bool replay_refuses( const trigger_set_t& set, const std::vector< replay_point_t >& points ) {
+			split_t splits[ 4 ]{ };
+
 			trigger_set_t entity = set;
 			rule_t        door;
 			door.m_name        = "Door";
@@ -494,63 +559,69 @@ namespace p2sr::tests {
 			trigger_set_t unstarted = set;
 			unstarted.m_rules.erase( unstarted.m_rules.begin( ) );
 
-			const bool refused = replay_splits( entity, "cm", points.data( ), points.size( ), splits, 4 ) == 0 &&
-			                     replay_splits( flags, "cm", points.data( ), points.size( ), splits, 4 ) == 0 &&
-			                     replay_splits( unstarted, "cm", points.data( ), points.size( ), splits, 4 ) == 0 &&
-			                     replay_splits( set, "cm", nullptr, 0, splits, 4 ) == 0;
+			if( !( replay_splits( entity, "cm", points.data( ), points.size( ), splits, 4 ) == 0 &&
+			       replay_splits( flags, "cm", points.data( ), points.size( ), splits, 4 ) == 0 &&
+			       replay_splits( unstarted, "cm", points.data( ), points.size( ), splits, 4 ) == 0 &&
+			       replay_splits( set, "cm", nullptr, 0, splits, 4 ) == 0 ) )
+				return false;
 
-			if( !( timed && capped && refused ) )
-				std::printf( "  count=%zu first=%d second=%d capped=%d refused=%d\n", count, splits[ 0 ].m_ticks,
-				             splits[ 1 ].m_ticks, capped, refused );
-
-			return timed && capped && refused;
+			return true;
 		}
 
-		// the rest by hand: start versus force_start, after, cycle, jump,
-		// crouch fly, pause and resume, rotated zones, class names, wildcards.
-		bool test_matcher_rules( ) {
+		// a recorded run's split times from its positions: zone splits
+		// count from the load start, stop-only flags and end rules are
+		// skipped, and a set that needs any other event gives none.
+		bool test_replay_splits( ) {
+			const trigger_set_t                 set    = replay_set( );
+			const std::vector< replay_point_t > points = replay_walk( );
+
+			// x = tick - 80 enters (90, 110) at tick 171 and (190, 210) at 271.
+			split_t           splits[ 4 ]{ };
+			const std::size_t count = replay_splits( set, "cm", points.data( ), points.size( ), splits, 4 );
+			if( !( count == 2 && std::strcmp( splits[ 0 ].m_name, "First" ) == 0 && splits[ 0 ].m_ticks == 121 &&
+			       std::strcmp( splits[ 1 ].m_name, "Second" ) == 0 && splits[ 1 ].m_ticks == 221 ) )
+				return false;
+
+			if( !( replay_splits( set, "cm", points.data( ), points.size( ), splits, 1 ) == 1 &&
+			       splits[ 0 ].m_ticks == 121 ) )
+				return false;
+
+			return replay_refuses( set, points );
+		}
+
+		// every kind of rule once: a forced and a plain start, after, cycle, a jump, a crouch fly, pause and
+		// resume, a turned zone, a class name and a wildcard.
+		trigger_set_t hand_set( ) {
 			trigger_set_t set;
 			set.m_name           = "Test";
 			set.m_maps           = { "sp_test" };
 			set.m_default_action = action_t::split;
 
-			const auto rule = [ & ]( const char* name, rule_kind_t kind,
-			                         action_t action = action_t::inherit ) -> rule_t& {
-				rule_t added;
-				added.m_name   = name;
-				added.m_kind   = kind;
-				added.m_action = action;
-				set.m_rules.push_back( added );
-
-				return set.m_rules.back( );
-			};
-
-			rule( "Begin", rule_kind_t::entity, action_t::start ).m_class_name = "logic_auto";
-			set.m_rules.back( ).m_input_name                                   = "OnMapSpawn";
-			rule_t& door                                                       = rule( "Door", rule_kind_t::entity );
-			door.m_target_name                                                 = "door_*";
-			door.m_input_name                                                  = "Open";
-			rule_t& after       = rule( "After Door", rule_kind_t::zone );
+			// one rule of each kind.
+			add_rule( set, "Begin", rule_kind_t::entity, action_t::start ).m_class_name = "logic_auto";
+			set.m_rules.back( ).m_input_name                                            = "OnMapSpawn";
+			rule_t& door        = add_rule( set, "Door", rule_kind_t::entity );
+			door.m_target_name  = "door_*";
+			door.m_input_name   = "Open";
+			rule_t& after       = add_rule( set, "After Door", rule_kind_t::zone );
 			after.m_zone        = { { 0.0f, 0.0f, 0.0f }, { 200.0f, 20.0f, 100.0f }, 90.0f };
 			after.m_after       = "Door";
-			rule_t& jump        = rule( "Jump", rule_kind_t::jump );
+			rule_t& jump        = add_rule( set, "Jump", rule_kind_t::jump );
 			jump.m_zone         = { { 500.0f, 0.0f, 0.0f }, { 100.0f, 100.0f, 100.0f }, 0.0f };
-			rule_t& cycle       = rule( "Cycle", rule_kind_t::flags );
+			rule_t& cycle       = add_rule( set, "Cycle", rule_kind_t::flags );
 			cycle.m_cycle_every = 4;
-			rule( "Fly", rule_kind_t::crouch_fly ).m_player             = 1;
-			rule( "Hold", rule_kind_t::portal, action_t::pause ).m_zone = {
+			add_rule( set, "Fly", rule_kind_t::crouch_fly ).m_player             = 1;
+			add_rule( set, "Hold", rule_kind_t::portal, action_t::pause ).m_zone = {
 			    { 0.0f, 0.0f, 0.0f }, { 10.0f, 10.0f, 10.0f }, 0.0f };
 			set.m_rules.back( ).m_portal = 1;
-			rule( "Go", rule_kind_t::end, action_t::resume );
-			rule( "Restart", rule_kind_t::load, action_t::force_start );
+			add_rule( set, "Go", rule_kind_t::end, action_t::resume );
+			add_rule( set, "Restart", rule_kind_t::load, action_t::force_start );
 
-			recorder_t recorder;
-			Events     events;
-			Matcher    matcher;
+			return set;
+		}
 
-			if( !matcher.install( events, recorder.listener( ) ) || !matcher.set( set, false, "cm" ) )
-				return false;
-
+		// each rule fires once, when it should.
+		bool reports_rules( Matcher& matcher, Events& events, const recorder_t& recorder ) {
 			const vector_t far{ 900.0f, 900.0f, 0.0f };
 			const vector_t on_line{ 0.0f, 80.0f, 0.0f };  // inside the turned zone only
 			matcher.on_entity_input( { "", "logic_auto", "OnMapSpawn", "", 10 } );
@@ -583,7 +654,11 @@ namespace p2sr::tests {
 				return false;
 			}
 
-			// a set with too many rules is refused.
+			return true;
+		}
+
+		// a set with too many rules is refused.
+		bool refuses_too_many( Matcher& matcher, const trigger_set_t& set ) {
 			trigger_set_t big = set;
 			while( big.m_rules.size( ) <= Matcher::max_rules ) {
 				rule_t extra = big.m_rules.back( );
@@ -592,6 +667,21 @@ namespace p2sr::tests {
 			}
 
 			return !matcher.set( big, false, "cm" ) && !matcher.active( );
+		}
+
+		// the rest by hand: start versus force_start, after, cycle, jump,
+		// crouch fly, pause and resume, rotated zones, class names, wildcards.
+		bool test_matcher_rules( ) {
+			const trigger_set_t set = hand_set( );
+
+			recorder_t recorder;
+			Events     events;
+			Matcher    matcher;
+
+			if( !matcher.install( events, recorder.listener( ) ) || !matcher.set( set, false, "cm" ) )
+				return false;
+
+			return reports_rules( matcher, events, recorder ) && refuses_too_many( matcher, set );
 		}
 
 		// the user file replaces the base file for its map.
@@ -638,12 +728,14 @@ namespace p2sr::tests {
 			fs::create_directories( fs::u8path( root.file( "triggers/base" ) ), error_code );
 			fs::create_directories( fs::u8path( root.file( "triggers/user" ) ), error_code );
 
+			// a base set of the doors.
 			trigger_set_t doors;
 			if( !( import_fixture( "doors.cfg", doors ) ) )
 				return false;
 
 			write_file( base_path( folder.c_str( ), "mp_coop_doors" ), write_set( doors ) );
 
+			// loaded where it applies, where it doesn't, and with no set.
 			Matcher matcher;
 			if( !( matcher.load_map( folder.c_str( ), "mp_coop_doors", true, "cm" ) && matcher.active( ) &&
 			       std::strstr( matcher.status( ), "10 rules" ) ) )
@@ -657,6 +749,7 @@ namespace p2sr::tests {
 			       std::strstr( matcher.status( ), "no set for sp_a1_intro1" ) ) )
 				return false;
 
+			// a broken user file, then no map.
 			write_file( user_path( folder.c_str( ), "mp_coop_doors" ), "{ broken" );
 			if( !( !matcher.load_map( folder.c_str( ), "mp_coop_doors", true, "cm" ) && !matcher.active( ) &&
 			       std::strstr( matcher.status( ), "user" ) ) )
@@ -700,6 +793,7 @@ namespace p2sr::tests {
 				return false;
 			}
 
+			// each file is its map's, from one upstream commit.
 			for( const fs::directory_entry& entry : fs::directory_iterator( shipped_folder( ), error_code ) ) {
 				const std::string name = entry.path( ).filename( ).u8string( );
 				const std::string map  = name.substr( 0, name.find( '.' ) );
@@ -745,25 +839,8 @@ namespace p2sr::tests {
 				fs::remove( fs::u8path( root.file( "shipped" ) ) / upstream_file, error_code );
 		}
 
-		// first start fills base/, a new commit replaces it, user/ never changes.
-		bool test_base_install( ) {
-			TempFolder        root{ "triggers_base" };
-			const std::string user_data = root.file( "user data" );
-			const std::string shipped   = root.file( "shipped" );
-			write_shipped( root, "1111111111111111111111111111111111111111" );
-
-			// the player's own doors, which must survive every install.
-			trigger_set_t mine;
-			if( !( import_fixture( "doors.cfg", mine ) ) )
-				return false;
-
-			mine.m_rules.resize( 2 );
-			std::error_code error_code;
-			fs::create_directories( fs::u8path( user_data + "/triggers/user" ), error_code );
-			const std::string user_file = user_path( user_data.c_str( ), "mp_coop_doors" );
-			write_file( user_file, write_set( mine ) );
-			const std::string user_text = read_text( user_file );
-
+		// the first start installs, the second does nothing, a damaged file is replaced.
+		bool installs_and_repairs( const std::string& shipped, const std::string& user_data ) {
 			base_install_t result;
 			if( !( install_base( shipped.c_str( ), user_data.c_str( ), result ) && result.m_sets == 3 &&
 			       result.m_updated == 3 && result.m_failed == 0 &&
@@ -783,6 +860,15 @@ namespace p2sr::tests {
 			if( !( install_base( shipped.c_str( ), user_data.c_str( ), result ) && result.m_updated == 1 ) )
 				return false;
 
+			return true;
+		}
+
+		// a newer commit replaces them all; the user's file is untouched and still wins.
+		bool replaces_with_newer( const TempFolder& root, const std::string& user_file, const std::string& user_text ) {
+			const std::string user_data = root.file( "user data" );
+			const std::string shipped   = root.file( "shipped" );
+			base_install_t    result;
+
 			write_shipped( root, "2222222222222222222222222222222222222222" );
 			if( !( install_base( shipped.c_str( ), user_data.c_str( ), result ) && result.m_updated == 3 &&
 			       result.m_commit == "2222222222222222222222222222222222222222" ) )
@@ -799,7 +885,14 @@ namespace p2sr::tests {
 			       load_for_map( user_data.c_str( ), "mp_coop_doors", loaded, error ) && loaded.m_rules.size( ) == 2 ) )
 				return false;
 
-			// the worker does the same, off the calling thread.
+			return true;
+		}
+
+		// the worker does the same, off the calling thread.
+		bool installs_on_worker( const TempFolder& root, const std::string& user_file, const std::string& user_text ) {
+			const std::string user_data = root.file( "user data" );
+			const std::string shipped   = root.file( "shipped" );
+
 			BaseInstaller installer;
 			write_shipped( root, "3333333333333333333333333333333333333333" );
 			if( !( installer.start( shipped.c_str( ), user_data.c_str( ) ) ) )
@@ -809,6 +902,29 @@ namespace p2sr::tests {
 
 			return installer.done( ) && installer.result( ).m_updated == 3 && installer.result( ).m_problem.empty( ) &&
 			       read_text( user_file ) == user_text;
+		}
+
+		// first start fills base/, a new commit replaces it, user/ never changes.
+		bool test_base_install( ) {
+			TempFolder        root{ "triggers_base" };
+			const std::string user_data = root.file( "user data" );
+			const std::string shipped   = root.file( "shipped" );
+			write_shipped( root, "1111111111111111111111111111111111111111" );
+
+			// the player's own doors, which must survive every install.
+			trigger_set_t mine;
+			if( !( import_fixture( "doors.cfg", mine ) ) )
+				return false;
+
+			mine.m_rules.resize( 2 );
+			std::error_code error_code;
+			fs::create_directories( fs::u8path( user_data + "/triggers/user" ), error_code );
+			const std::string user_file = user_path( user_data.c_str( ), "mp_coop_doors" );
+			write_file( user_file, write_set( mine ) );
+			const std::string user_text = read_text( user_file );
+
+			return installs_and_repairs( shipped, user_data ) && replaces_with_newer( root, user_file, user_text ) &&
+			       installs_on_worker( root, user_file, user_text );
 		}
 
 		// a base folder that can't be made, or nothing shipped: said why, and user/ still loads.
@@ -851,11 +967,31 @@ namespace p2sr::tests {
 			       result.m_problem.find( "no base set" ) != std::string::npos;
 		}
 
-		// the whole community set, when a checkout sits in the ignored
-		// .tools/portal2-mtriggers (scripts/triggers_base.ps1 makes one);
-		// skipped otherwise. the mtriggers.cfg files only exec the others.
-		// with the checkout at the shipped commit, the shipped files must be
-		// exactly what the importer makes of it.
+		// how many shipped files differ from the importer's; none are compared unless the set shipped is head's.
+		std::size_t stale_shipped_files( const std::vector< trigger_set_t >& sets, const std::string& head ) {
+			const std::string first =
+			    read_text( ( shipped_folder( ) / ( sets[ 0 ].m_maps[ 0 ] + ".triggers.json" ) ).u8string( ) );
+			std::size_t stale = 0;
+
+			if( first.find( "\"commit\": \"" + head + "\"" ) == std::string::npos )
+				return 0;
+
+			// each map's file as the importer writes it.
+			for( const trigger_set_t& set : sets ) {
+				for( const std::string& map : set.m_maps ) {
+					if( read_text( ( shipped_folder( ) / ( map + ".triggers.json" ) ).u8string( ) ) !=
+					    write_set( set ) )
+						++stale;
+				}
+			}
+
+			std::printf( "  shipped set: %zu files differ from the importer's\n", stale );
+
+			return stale;
+		}
+
+		// the community set, when a checkout sits in .tools/portal2-mtriggers (scripts/triggers_base.ps1); skipped
+		// otherwise. at the shipped commit, the shipped files must be exactly what the importer makes of it.
 		bool test_full_set( ) {
 			const fs::path folder = fs::path{ __FILE__ }.parent_path( ).parent_path( ) / ".tools" / "portal2-mtriggers";
 			std::error_code error_code;
@@ -863,6 +999,7 @@ namespace p2sr::tests {
 			if( !fs::is_directory( folder, error_code ) )
 				return true;
 
+			// every .cfg round-trips.
 			std::size_t files = 0, failed = 0;
 
 			for( const fs::directory_entry& entry : fs::recursive_directory_iterator( folder, error_code ) ) {
@@ -888,20 +1025,7 @@ namespace p2sr::tests {
 				return false;
 			}
 
-			std::size_t stale = 0;
-
-			if( read_text( ( shipped_folder( ) / ( sets[ 0 ].m_maps[ 0 ] + ".triggers.json" ) ).u8string( ) )
-			        .find( "\"commit\": \"" + head + "\"" ) != std::string::npos ) {
-				for( const trigger_set_t& set : sets ) {
-					for( const std::string& map : set.m_maps ) {
-						if( read_text( ( shipped_folder( ) / ( map + ".triggers.json" ) ).u8string( ) ) !=
-						    write_set( set ) )
-							++stale;
-					}
-				}
-
-				std::printf( "  shipped set: %zu files differ from the importer's\n", stale );
-			}
+			const std::size_t stale = stale_shipped_files( sets, head );
 
 			return files > 0 && failed == 0 && stale == 0;
 		}
@@ -934,6 +1058,7 @@ namespace p2sr::tests {
 			++github->m_requests;
 			github->m_agents.emplace_back( request.m_user_agent ? request.m_user_agent : "" );
 
+			// the commit, its tree or one of its files.
 			std::string body;
 
 			if( url == "https://api.github.com/repos/p2sr/portal2-mtriggers/commits/HEAD" )
@@ -964,6 +1089,7 @@ namespace p2sr::tests {
 				}
 			}
 
+			// anything else is a 404.
 			if( body.empty( ) ) {
 				os::http_response_t missing;
 				missing.m_status = os::http_status_t::http_error;
@@ -998,6 +1124,113 @@ namespace p2sr::tests {
 			return found == wanted;
 		}
 
+		// upstream's newer commit replaces base/; user/ is untouched.
+		bool downloads_newer( const TempFolder& root, fake_github_t& github, const std::string& user_file,
+		                      const std::string& user_text ) {
+			const std::string user_data = root.file( "user data" );
+			const std::string shipped   = root.file( "shipped" );
+			const std::string base      = user_data + "/triggers/base";
+			upstream_commit_t manifest;
+			trigger_set_t     loaded;
+			std::string       error;
+			base_update_t     result;
+			if( !( update_base( user_data.c_str( ), fake_options( github, 50000 ), result ) && result.m_checked &&
+			       result.m_updated && result.m_problem.empty( ) && result.m_commit == github.m_commit &&
+			       github.m_requests == 3 && github.m_agents[ 0 ] == "P2SR-Client/test" ) )
+				return false;
+
+			if( !( read_upstream( base, manifest ) && manifest.m_commit == github.m_commit &&
+			       manifest.m_committed_at == 2000 ) )
+				return false;
+
+			if( !( same_folder_files( base, { "mp_coop_doors.triggers.json", upstream_file } ) ) )
+				return false;
+
+			if( !( same_folder_files( user_data + "/triggers", { "base", "user", "update.json" } ) ) )
+				return false;
+
+			if( !( read_text( base_path( user_data.c_str( ), "mp_coop_doors" ) ).find( "portal2/coop/doors.cfg" ) !=
+			       std::string::npos ) )
+				return false;
+
+			if( !( read_text( user_file ) == user_text &&
+			       load_for_map( user_data.c_str( ), "mp_coop_doors", loaded, error ) && loaded.m_rules.size( ) == 2 ) )
+				return false;
+
+			return true;
+		}
+
+		// within a day nothing is asked; after it, an unchanged upstream changes nothing.
+		bool asks_once_a_day( const TempFolder& root, fake_github_t& github ) {
+			const std::string user_data = root.file( "user data" );
+			base_update_t     result;
+
+			if( !( update_base( user_data.c_str( ), fake_options( github, 50000 + base_update_interval - 1 ),
+			                    result ) &&
+			       !result.m_checked && github.m_requests == 3 ) )
+				return false;
+
+			if( !( update_base( user_data.c_str( ), fake_options( github, 50000 + base_update_interval ), result ) &&
+			       result.m_checked && !result.m_updated && github.m_requests == 4 ) )
+				return false;
+
+			return true;
+		}
+
+		// a client shipping the older commit leaves the download alone.
+		bool keeps_newer_download( const TempFolder& root, const fake_github_t& github ) {
+			const std::string user_data = root.file( "user data" );
+			const std::string shipped   = root.file( "shipped" );
+			const std::string base      = user_data + "/triggers/base";
+			base_install_t    installed;
+			upstream_commit_t manifest;
+
+			// the older shipped set is not installed over it.
+			if( !( install_base( shipped.c_str( ), user_data.c_str( ), installed ) && installed.m_kept_newer &&
+			       installed.m_updated == 0 && installed.m_commit == github.m_commit ) )
+				return false;
+
+			if( !( read_upstream( base, manifest ) && manifest.m_commit == github.m_commit ) )
+				return false;
+
+			return true;
+		}
+
+		// one shipping a later commit replaces it, tramride included, and an older head stays out.
+		bool takes_later_shipped( const TempFolder& root, fake_github_t& github, const std::string& user_file,
+		                          const std::string& user_text ) {
+			const std::string user_data = root.file( "user data" );
+			const std::string shipped   = root.file( "shipped" );
+			const std::string base      = user_data + "/triggers/base";
+			base_install_t    installed;
+			base_update_t     result;
+			upstream_commit_t manifest;
+			trigger_set_t     loaded;
+			std::string       error;
+
+			write_shipped( root, "3333333333333333333333333333333333333333", 3000 );
+			if( !( install_base( shipped.c_str( ), user_data.c_str( ), installed ) && !installed.m_kept_newer &&
+			       installed.m_updated == 3 && installed.m_problem.empty( ) ) )
+				return false;
+
+			if( !( read_upstream( base, manifest ) &&
+			       manifest.m_commit == "3333333333333333333333333333333333333333" ) )
+				return false;
+
+			if( !( load_for_map( user_data.c_str( ), "sp_a1_tramride", loaded, error ) &&
+			       loaded.m_source.m_commit == "3333333333333333333333333333333333333333" ) )
+				return false;
+
+			// upstream's head being older than the installed set changes nothing either.
+			if( !( update_base( user_data.c_str( ), fake_options( github, 50000 + 3 * base_update_interval ),
+			                    result ) &&
+			       result.m_checked && !result.m_updated &&
+			       result.m_commit == "3333333333333333333333333333333333333333" ) )
+				return false;
+
+			return read_text( user_file ) == user_text;
+		}
+
 		// a newer upstream commit replaces base/ once a day; an older shipped
 		// set never undoes it, a newer one does; user/ never changes.
 		bool test_base_update( ) {
@@ -1026,109 +1259,38 @@ namespace p2sr::tests {
 			// upstream moved on: doors only (tramride's two maps were dropped), at 2000.
 			fake_github_t github = make_github( "2222222222222222222222222222222222222222", "1970-01-01T00:33:20Z",
 			                                    { { "portal2/coop/doors.cfg", read_text( fixture( "doors.cfg" ) ) } } );
-			base_update_t result;
-			if( !( update_base( user_data.c_str( ), fake_options( github, 50000 ), result ) && result.m_checked &&
-			       result.m_updated && result.m_problem.empty( ) && result.m_commit == github.m_commit &&
-			       github.m_requests == 3 && github.m_agents[ 0 ] == "P2SR-Client/test" ) )
-				return false;
-
-			upstream_commit_t manifest;
-			trigger_set_t     loaded;
-			std::string       error;
-			if( !( read_upstream( base, manifest ) && manifest.m_commit == github.m_commit &&
-			       manifest.m_committed_at == 2000 ) )
-				return false;
-
-			if( !( same_folder_files( base, { "mp_coop_doors.triggers.json", upstream_file } ) ) )
-				return false;
-
-			if( !( same_folder_files( user_data + "/triggers", { "base", "user", "update.json" } ) ) )
-				return false;
-
-			if( !( read_text( base_path( user_data.c_str( ), "mp_coop_doors" ) ).find( "portal2/coop/doors.cfg" ) !=
-			       std::string::npos ) )
-				return false;
-
-			if( !( read_text( user_file ) == user_text &&
-			       load_for_map( user_data.c_str( ), "mp_coop_doors", loaded, error ) && loaded.m_rules.size( ) == 2 ) )
-				return false;
-
-			// within a day nothing is asked; after it, an unchanged upstream changes nothing.
-			if( !( update_base( user_data.c_str( ), fake_options( github, 50000 + base_update_interval - 1 ),
-			                    result ) &&
-			       !result.m_checked && github.m_requests == 3 ) )
-				return false;
-
-			if( !( update_base( user_data.c_str( ), fake_options( github, 50000 + base_update_interval ), result ) &&
-			       result.m_checked && !result.m_updated && github.m_requests == 4 ) )
-				return false;
-
-			// a client shipping the older commit leaves the download alone...
-			if( !( install_base( shipped.c_str( ), user_data.c_str( ), installed ) && installed.m_kept_newer &&
-			       installed.m_updated == 0 && installed.m_commit == github.m_commit ) )
-				return false;
-
-			if( !( read_upstream( base, manifest ) && manifest.m_commit == github.m_commit ) )
-				return false;
-
-			// ...and one shipping a later commit replaces it, tramride included.
-			write_shipped( root, "3333333333333333333333333333333333333333", 3000 );
-			if( !( install_base( shipped.c_str( ), user_data.c_str( ), installed ) && !installed.m_kept_newer &&
-			       installed.m_updated == 3 && installed.m_problem.empty( ) ) )
-				return false;
-
-			if( !( read_upstream( base, manifest ) &&
-			       manifest.m_commit == "3333333333333333333333333333333333333333" ) )
-				return false;
-
-			if( !( load_for_map( user_data.c_str( ), "sp_a1_tramride", loaded, error ) &&
-			       loaded.m_source.m_commit == "3333333333333333333333333333333333333333" ) )
-				return false;
-
-			// upstream's head being older than the installed set changes nothing either.
-			if( !( update_base( user_data.c_str( ), fake_options( github, 50000 + 3 * base_update_interval ),
-			                    result ) &&
-			       result.m_checked && !result.m_updated &&
-			       result.m_commit == "3333333333333333333333333333333333333333" ) )
-				return false;
-
-			return read_text( user_file ) == user_text;
+			return downloads_newer( root, github, user_file, user_text ) && asks_once_a_day( root, github ) &&
+			       keeps_newer_download( root, github ) && takes_later_shipped( root, github, user_file, user_text );
 		}
 
-		// a download that fails anywhere leaves base/ as it was, says why, and
-		// leaves nothing behind; a check that fails still counts for the day.
-		bool test_base_update_failures( ) {
-			TempFolder        root{ "triggers_update_bad" };
+		os::http_response_t offline_fetch( void*, const os::http_request_t& ) {
+			os::http_response_t response;
+			response.m_status = os::http_status_t::network_error;
+
+			return response;
+		}
+
+		// the update failed for this reason and left the 1111 base set as it was, with nothing behind.
+		bool base_unchanged( const std::string& user_data, const std::string& doors, const base_update_t& result,
+		                     const char* problem ) {
+			const std::string base = user_data + "/triggers/base";
+			upstream_commit_t manifest;
+
+			return !result.m_updated && result.m_problem.find( problem ) != std::string::npos &&
+			       read_upstream( base, manifest ) && manifest.m_commit == "1111111111111111111111111111111111111111" &&
+			       read_text( base_path( user_data.c_str( ), "mp_coop_doors" ) ) == doors &&
+			       same_folder_files( user_data + "/triggers", { "base", "update.json" } );
+		}
+
+		// a file that answers 404; the failed check still counts for the day.
+		bool survives_missing_file( const TempFolder& root, fake_github_t& github, const std::string& doors,
+		                            std::int64_t& now ) {
 			const std::string user_data = root.file( "user data" );
-			const std::string shipped   = root.file( "shipped" );
-			const std::string base      = user_data + "/triggers/base";
-			write_shipped( root, "1111111111111111111111111111111111111111", 1000 );
-			base_install_t installed;
-			if( !( install_base( shipped.c_str( ), user_data.c_str( ), installed ) ) )
-				return false;
+			base_update_t     result;
 
-			const std::string doors = read_text( base_path( user_data.c_str( ), "mp_coop_doors" ) );
-
-			fake_github_t github =
-			    make_github( "2222222222222222222222222222222222222222", "1970-01-01T00:33:20Z",
-			                 { { "portal2/coop/doors.cfg", read_text( fixture( "doors.cfg" ) ) },
-			                   { "portal2/sp/tramride.cfg", read_text( fixture( "tramride.cfg" ) ) } } );
-			const auto unchanged = [ & ]( const base_update_t& result, const char* problem ) {
-				upstream_commit_t manifest;
-				return !result.m_updated && result.m_problem.find( problem ) != std::string::npos &&
-				       read_upstream( base, manifest ) &&
-				       manifest.m_commit == "1111111111111111111111111111111111111111" &&
-				       read_text( base_path( user_data.c_str( ), "mp_coop_doors" ) ) == doors &&
-				       same_folder_files( user_data + "/triggers", { "base", "update.json" } );
-			};
-
-			std::int64_t  now = 100000;
-			base_update_t result;
-
-			// a file that answers 404.
 			github.m_missing = "portal2/sp/tramride.cfg";
 			if( !( !update_base( user_data.c_str( ), fake_options( github, now ), result ) && result.m_checked &&
-			       unchanged( result, "404" ) ) )
+			       base_unchanged( user_data, doors, result, "404" ) ) )
 				return false;
 
 			// the failed check still counts: nothing is asked again today.
@@ -1139,11 +1301,19 @@ namespace p2sr::tests {
 
 			github.m_missing.clear( );
 
-			// a file that doesn't convert.
+			return true;
+		}
+
+		// a file that doesn't convert, and a path that would leave the staging folder.
+		bool survives_bad_files( const TempFolder& root, fake_github_t& github, const std::string& doors,
+		                         std::int64_t& now ) {
+			const std::string user_data = root.file( "user data" );
+			base_update_t     result;
+
 			now += base_update_interval;
 			github.m_files[ 1 ].second = "sar_speedrun_cc_rule \"Broken\" nonsense";
 			if( !( !update_base( user_data.c_str( ), fake_options( github, now ), result ) &&
-			       unchanged( result, "doesn't convert" ) ) )
+			       base_unchanged( user_data, doors, result, "doesn't convert" ) ) )
 				return false;
 
 			github.m_files[ 1 ].second = read_text( fixture( "tramride.cfg" ) );
@@ -1152,37 +1322,76 @@ namespace p2sr::tests {
 			now += base_update_interval;
 			github.m_extra_path = "portal2/../../evil.cfg";
 			if( !( !update_base( user_data.c_str( ), fake_options( github, now ), result ) &&
-			       unchanged( result, "won't download" ) && !fs::exists( fs::u8path( user_data ) / "evil.cfg" ) &&
+			       base_unchanged( user_data, doors, result, "won't download" ) &&
+			       !fs::exists( fs::u8path( user_data ) / "evil.cfg" ) &&
 			       !fs::exists( fs::u8path( root.path( ) ) / "evil.cfg" ) ) )
 				return false;
 
 			github.m_extra_path.clear( );
 
-			// an unreadable commit answer, and no network at all.
+			return true;
+		}
+
+		// an unreadable commit answer, and no network at all.
+		bool survives_bad_network( const TempFolder& root, fake_github_t& github, const std::string& doors,
+		                           std::int64_t& now ) {
+			const std::string user_data = root.file( "user data" );
+			base_update_t     result;
+
 			now += base_update_interval;
 			github.m_date = "yesterday";
 			if( !( !update_base( user_data.c_str( ), fake_options( github, now ), result ) &&
-			       unchanged( result, "unreadable" ) ) )
+			       base_unchanged( user_data, doors, result, "unreadable" ) ) )
 				return false;
 
 			now += base_update_interval;
 			base_update_options_t offline = fake_options( github, now );
-			offline.m_fetch               = []( void*, const os::http_request_t& ) {
-                os::http_response_t response;
-                response.m_status = os::http_status_t::network_error;
+			offline.m_fetch               = offline_fetch;
 
-                return response;
-			};
-
-			if( !( !update_base( user_data.c_str( ), offline, result ) && unchanged( result, "network error" ) ) )
+			if( !( !update_base( user_data.c_str( ), offline, result ) &&
+			       base_unchanged( user_data, doors, result, "network error" ) ) )
 				return false;
 
-			// with all fixed, it goes through.
+			return true;
+		}
+
+		// with all fixed, it goes through.
+		bool goes_through( const TempFolder& root, fake_github_t& github, std::int64_t& now ) {
+			const std::string user_data = root.file( "user data" );
+			base_update_t     result;
+
 			now += base_update_interval;
 			github.m_date = "1970-01-01T00:33:20Z";
 
 			return update_base( user_data.c_str( ), fake_options( github, now ), result ) && result.m_updated &&
 			       read_text( base_path( user_data.c_str( ), "sp_a1_tramride" ) ).size( ) > 0;
+		}
+
+		// a download that fails anywhere leaves base/ as it was, says why, and
+		// leaves nothing behind; a check that fails still counts for the day.
+		bool test_base_update_failures( ) {
+			TempFolder        root{ "triggers_update_bad" };
+			const std::string user_data = root.file( "user data" );
+			const std::string shipped   = root.file( "shipped" );
+			const std::string base      = user_data + "/triggers/base";
+			write_shipped( root, "1111111111111111111111111111111111111111", 1000 );
+
+			// the shipped set installed, and a newer upstream to fetch.
+			base_install_t installed;
+			if( !( install_base( shipped.c_str( ), user_data.c_str( ), installed ) ) )
+				return false;
+
+			const std::string doors = read_text( base_path( user_data.c_str( ), "mp_coop_doors" ) );
+
+			fake_github_t github =
+			    make_github( "2222222222222222222222222222222222222222", "1970-01-01T00:33:20Z",
+			                 { { "portal2/coop/doors.cfg", read_text( fixture( "doors.cfg" ) ) },
+			                   { "portal2/sp/tramride.cfg", read_text( fixture( "tramride.cfg" ) ) } } );
+			std::int64_t now = 100000;
+
+			return survives_missing_file( root, github, doors, now ) &&
+			       survives_bad_files( root, github, doors, now ) && survives_bad_network( root, github, doors, now ) &&
+			       goes_through( root, github, now );
 		}
 
 		// the worker asks the network only when given update options.
@@ -1193,6 +1402,7 @@ namespace p2sr::tests {
 			fake_github_t github = make_github( "1111111111111111111111111111111111111111", "1970-01-01T00:16:40Z",
 			                                    { } );
 
+			// without options nothing is asked.
 			BaseInstaller off;
 			if( !( off.start( root.file( "shipped" ).c_str( ), user_data.c_str( ) ) ) )
 				return false;
@@ -1201,6 +1411,7 @@ namespace p2sr::tests {
 			if( !( off.done( ) && !off.update_asked( ) && github.m_requests == 0 && off.result( ).m_updated == 3 ) )
 				return false;
 
+			// with them it asks once, and finds nothing newer.
 			BaseInstaller               on;
 			const base_update_options_t options = fake_options( github, 1000000 );
 			if( !( on.start( root.file( "shipped" ).c_str( ), user_data.c_str( ), &options ) ) )
@@ -1221,6 +1432,7 @@ namespace p2sr::tests {
 			if( !fs::exists( "p2sr_live_tests", error_code ) )
 				return true;
 
+			// an installed set older than any commit.
 			TempFolder        root{ "triggers_update_live" };
 			const std::string user_data = root.file( "user data" );
 			const std::string base      = user_data + "/triggers/base";
@@ -1229,9 +1441,10 @@ namespace p2sr::tests {
 			write_file( base + "/" + upstream_file,
 			            write_upstream( { "0000000000000000000000000000000000000000", 1 } ) );
 
+			// ask the real GitHub.
 			base_update_t               result;
 			const base_update_options_t options{ nullptr, nullptr, "P2SR-Client/live-test", unix_time( ), nullptr };
-			const bool                  ok = update_base( user_data.c_str( ), options, result );
+			const bool                  updated = update_base( user_data.c_str( ), options, result );
 			upstream_commit_t           manifest;
 			read_upstream( base, manifest );
 			std::size_t maps = 0;
@@ -1239,11 +1452,11 @@ namespace p2sr::tests {
 			for( const fs::directory_entry& entry : fs::directory_iterator( fs::u8path( base ), error_code ) )
 				maps += entry.path( ).filename( ).u8string( ) != upstream_file;
 
-			std::printf( "  live update: %s, %s at %lld, %zu map files%s%s\n", ok ? "ok" : "failed",
+			std::printf( "  live update: %s, %s at %lld, %zu map files%s%s\n", updated ? "ok" : "failed",
 			             manifest.m_commit.c_str( ), static_cast< long long >( manifest.m_committed_at ), maps,
 			             result.m_problem.empty( ) ? "" : ": ", result.m_problem.c_str( ) );
 
-			return ok && result.m_updated && maps > 100 && result.m_commit == manifest.m_commit;
+			return updated && result.m_updated && maps > 100 && result.m_commit == manifest.m_commit;
 		}
 
 		// ---- the editor (3.13) ------------------------------------------------------
@@ -1267,8 +1480,8 @@ namespace p2sr::tests {
 			return { { { 0, -1, 0, 20 }, { 0, 0, 1, -30 }, { a, 0, 0, -10 * a + b }, { 1, 0, 0, -10 } } };
 		}
 
-		// dropping, moving, resizing (dragging faces) and turning zones.
-		bool test_editor_zones( ) {
+		// a dropped zone stands on the ground; handles sit on the faces in the zone's turned axes.
+		bool drops_and_places_handles( ) {
 			const zone_t dropped = zone_at( { 100.0f, 200.0f, 0.0f } );
 			if( !( near( dropped.m_center, { 100.0f, 200.0f, 40.0f } ) && near( dropped.m_size, dropped_zone_size ) &&
 			       dropped.m_angle == 0.0f && in_zone( dropped, { 100.0f, 200.0f, 1.0f } ) &&
@@ -1283,7 +1496,13 @@ namespace p2sr::tests {
 			       near( handle_point( turned, handle_t::centre ), { 0.0f, 0.0f, 0.0f } ) ) )
 				return false;
 
-			// the right face follows a ray crossing its axis at y = 80; the left face stays at -50.
+			return true;
+		}
+
+		// dragging faces and the centre.
+		bool drags_faces( ) {
+			const zone_t turned{ { 0.0f, 0.0f, 0.0f }, { 100.0f, 50.0f, 20.0f }, 90.0f };
+
 			zone_t zone = turned;
 			if( !( drag_handle( zone, handle_t::right, { 30.0f, 80.0f, 100.0f }, { 0.0f, 0.0f, -1.0f } ) &&
 			       near( zone.m_size.m_x, 130.0f ) && near( zone.m_center, { 0.0f, 15.0f, 0.0f } ) &&
@@ -1311,7 +1530,11 @@ namespace p2sr::tests {
 			       !drag_handle( zone, handle_t::centre, { 0.0f, 0.0f, 0.0f }, { 1.0f, 0.0f, 0.0f } ) ) )
 				return false;
 
-			// on screen: the handle nearest the click, within the radius.
+			return true;
+		}
+
+		// on screen: the handle nearest the click, within the radius.
+		bool picks_on_screen( ) {
 			const view_matrix_t view = camera( );
 			const zone_t        ahead{ { 110.0f, 20.0f, 30.0f }, { 40.0f, 40.0f, 40.0f }, 0.0f };
 			float               x{ };
@@ -1322,9 +1545,15 @@ namespace p2sr::tests {
 			       pick_handle( ahead, view, 1280, 720, 10.0f, 10.0f, 16.0f ) == handle_t::count ) )
 				return false;
 
-			// the editor keeps zones of zone rules only, and angles in [0, 360).
+			return true;
+		}
+
+		// the editor keeps zones of zone rules only, and angles in [0, 360).
+		bool edits_zone_rules( ) {
 			Editor editor;
 			editor.begin( "sp_test", nullptr, set_origin_t::none );
+
+			// add, replace and turn a zone.
 			if( !( editor.add_zone( { 0.0f, 0.0f, 0.0f } ) && editor.set_zone( 0, zone_at( { 10.0f, 0.0f, 0.0f } ) ) &&
 			       near( editor.set( ).m_rules[ 0 ].m_zone.m_center.m_x, 10.0f ) &&
 			       editor.rotate_zone( 0, -rotate_step ) && near( editor.set( ).m_rules[ 0 ].m_zone.m_angle, 345.0f ) &&
@@ -1332,6 +1561,7 @@ namespace p2sr::tests {
 			       !editor.set_zone( 0, { { }, { 0.0f, 1.0f, 1.0f }, 0.0f } ) ) )
 				return false;
 
+			// a load rule has no zone to edit.
 			rule_t load;
 			load.m_name = "Start";
 			trigger_set_t with_load;
@@ -1346,6 +1576,11 @@ namespace p2sr::tests {
 			return true;
 		}
 
+		// dropping, moving, resizing (dragging faces) and turning zones.
+		bool test_editor_zones( ) {
+			return drops_and_places_handles( ) && drags_faces( ) && picks_on_screen( ) && edits_zone_rules( );
+		}
+
 		logged_input_t input_of( const char* target, const char* class_name, const char* input,
 		                         const char* parameter = "" ) {
 			logged_input_t logged{ };
@@ -1357,9 +1592,8 @@ namespace p2sr::tests {
 			return logged;
 		}
 
-		// picking inputs, renaming, reordering, actions and removing.
-		bool test_editor_rules( ) {
-			// the log keeps the newest distinct inputs; a repeat moves to the front.
+		// the log keeps the newest distinct inputs; a repeat moves to the front.
+		bool logs_inputs( ) {
 			InputLog log;
 			log.add( { "door", "prop_door", "Open", "", 1 } );
 			log.add( { "", "logic_auto", "OnMapSpawn", "", 2 } );
@@ -1368,6 +1602,7 @@ namespace p2sr::tests {
 			       log.newest( 0 ).m_tick == 3 && std::strcmp( log.newest( 1 ).m_class_name, "logic_auto" ) == 0 ) )
 				return false;
 
+			// full, the oldest go.
 			for( std::int32_t tick = 0; tick < 40; ++tick ) {
 				const std::string name = "relay_" + std::to_string( tick );
 				log.add( { name.c_str( ), "logic_relay", "Trigger", "", tick } );
@@ -1378,13 +1613,16 @@ namespace p2sr::tests {
 			       std::strcmp( log.newest( InputLog::capacity - 1 ).m_target_name, "relay_8" ) == 0 ) )
 				return false;
 
-			Editor editor;
+			return true;
+		}
+
+		// rules from inputs and zones, with their names.
+		bool adds_rules( Editor& editor ) {
 			editor.begin( "sp_test", nullptr, set_origin_t::none );
 			if( !( editor.editing( ) && editor.set( ).m_name == "sp_test" && editor.set( ).m_maps.size( ) == 1 &&
 			       editor.selected( ) == -1 ) )
 				return false;
 
-			// a named entity is matched by name, an unnamed one by class; the parameter is kept.
 			if( !( editor.add_input( input_of( "door", "prop_door", "Open" ) ) &&
 			       editor.add_input( input_of( "", "logic_auto", "OnMapSpawn" ) ) &&
 			       editor.add_input( input_of( "door", "prop_door", "Open", "1" ) ) &&
@@ -1404,7 +1642,13 @@ namespace p2sr::tests {
 			       rules[ 3 ].m_name == "Split 1" && rules[ 4 ].m_name == "Split 2" ) )
 				return false;
 
-			// renaming keeps names unique and moves "after" references along.
+			return true;
+		}
+
+		// renaming, reordering and actions.
+		bool renames_and_reorders( Editor& editor ) {
+			const std::vector< rule_t >& rules = editor.set( ).m_rules;
+
 			editor.add_zone( { 0.0f, 0.0f, 0.0f } );
 			const_cast< trigger_set_t& >( editor.set( ) ).m_rules[ 5 ].m_after = "door Open";
 			if( !( !editor.rename( 0, "Split 1" ) && !editor.rename( 0, "" ) && editor.rename( 0, "Door" ) &&
@@ -1422,7 +1666,13 @@ namespace p2sr::tests {
 			       editor.set_action( 5, action_t::stop ) && !editor.set_action( 9, action_t::stop ) ) )
 				return false;
 
-			// removing a rule frees the rules that waited for it.
+			return true;
+		}
+
+		// removing, and crouch fly splits.
+		bool removes_rules( Editor& editor ) {
+			const std::vector< rule_t >& rules = editor.set( ).m_rules;
+
 			if( !( editor.remove( 0 ) && rules[ 0 ].m_name == "Split 3" && rules[ 0 ].m_after.empty( ) &&
 			       rules.size( ) == 5 && editor.select( 4 ) && editor.remove( 4 ) && editor.selected( ) == 3 &&
 			       !editor.remove( 9 ) ) )
@@ -1437,7 +1687,11 @@ namespace p2sr::tests {
 			       editor.remove( before ) && rules.size( ) == before ) )
 				return false;
 
-			// a full set takes no more.
+			return true;
+		}
+
+		// a full set takes no more.
+		bool fills_up( ) {
 			Editor full;
 			full.begin( "sp_test", nullptr, set_origin_t::none );
 
@@ -1448,29 +1702,25 @@ namespace p2sr::tests {
 			       !full.add_crouch_fly( ) && !full.add_input( input_of( "a", "b", "c" ) ) ) )
 				return false;
 
+			return true;
+		}
+
+		// picking inputs, renaming, reordering, actions and removing.
+		bool test_editor_rules( ) {
+			Editor editor;
+
+			if( !( logs_inputs( ) && adds_rules( editor ) && renames_and_reorders( editor ) &&
+			       removes_rules( editor ) && fills_up( ) ) )
+				return false;
+
 			editor.end( );
 			return !editor.editing( ) && editor.set( ).m_rules.empty( );
 		}
 
-		// saving writes the user's file in the format of docs/triggers.md and
-		// never the base set; the matcher uses it for the next attempt.
-		bool test_editor_save( ) {
-			TempFolder        root{ "triggers_editor" };
-			const std::string folder = root.path( );
-			std::error_code   error_code;
-			fs::create_directories( fs::u8path( root.file( "triggers/base" ) ), error_code );
-
-			trigger_set_t doors;
-			if( !( import_fixture( "doors.cfg", doors ) ) )
-				return false;
-
-			write_file( base_path( folder.c_str( ), "mp_coop_doors" ), write_set( doors ) );
-			const std::string base_before = read_text( base_path( folder.c_str( ), "mp_coop_doors" ) );
-
-			trigger_set_t loaded;
-			std::string   error;
-			if( !( load_for_map( folder.c_str( ), "mp_coop_doors", loaded, error ) ) )
-				return false;
+		// an edit of the base set saved as the user's file: what loads is what was edited.
+		bool saves_edits( const std::string& folder, const trigger_set_t& loaded, const std::string& base_before ) {
+			std::string     error;
+			std::error_code error_code;
 
 			Editor editor;
 			editor.begin( "mp_coop_doors", &loaded, set_origin_t::base );
@@ -1501,14 +1751,28 @@ namespace p2sr::tests {
 			       near( reloaded.m_rules[ added - 1 ].m_zone.m_center, { 10.0f, 20.0f, 70.0f } ) ) )
 				return false;
 
-			// a set validate refuses isn't written.
+			return true;
+		}
+
+		// a set validate refuses isn't written.
+		bool refuses_invalid( const std::string& folder ) {
+			std::string     error;
+			std::error_code error_code;
+
 			Editor empty;
 			empty.begin( "sp_empty", nullptr, set_origin_t::none );
 			if( !( !empty.save( folder.c_str( ), error ) && !error.empty( ) &&
 			       !fs::exists( fs::u8path( user_path( folder.c_str( ), "sp_empty" ) ), error_code ) ) )
 				return false;
 
-			// test at once: the matcher reads the saved set and the next attempt splits on the new zone.
+			return true;
+		}
+
+		// test at once: the matcher reads the saved set and the next attempt splits on the new zone.
+		bool plays_saved_set( const std::string& folder ) {
+			std::string error;
+
+			// a new set with a start and a zone, saved.
 			Editor fresh;
 			fresh.begin( "sp_fresh", nullptr, set_origin_t::none );
 			rule_t start;
@@ -1518,6 +1782,7 @@ namespace p2sr::tests {
 			if( !( fresh.add_zone( { 500.0f, 0.0f, 0.0f } ) && fresh.save( folder.c_str( ), error ) ) )
 				return false;
 
+			// load it into a matcher.
 			trigger_set_t saved;
 			recorder_t    recorder;
 			Events        events;
@@ -1526,6 +1791,7 @@ namespace p2sr::tests {
 			       matcher.install( events, recorder.listener( ) ) && matcher.set( saved, false, "cm" ) ) )
 				return false;
 
+			// start, then stand in the zone.
 			matcher.on_level_start( 1 );
 			matcher.on_state( state_at( 2, { 500.0f, 0.0f, 10.0f }, { }, false ) );
 
@@ -1535,24 +1801,41 @@ namespace p2sr::tests {
 			return recorder.m_log == "start@1 Split 1@2 ";
 		}
 
-		// undo: each change is a step, a drag or a typed name one
-		// step, and a save makes every step back unsaved.
-		bool test_editor_undo( ) {
-			TempFolder        root{ "triggers_undo" };
+		// saving writes the user's file in the format of docs/triggers.md and
+		// never the base set; the matcher uses it for the next attempt.
+		bool test_editor_save( ) {
+			TempFolder        root{ "triggers_editor" };
 			const std::string folder = root.path( );
-			std::string       error;
-			Editor            editor;
-			editor.begin( "sp_test", nullptr, set_origin_t::none );
-			if( !( !editor.can_undo( ) && !editor.undo( ) && editor.undo_label( ).empty( ) ) )
+			std::error_code   error_code;
+			fs::create_directories( fs::u8path( root.file( "triggers/base" ) ), error_code );
+
+			// a base set of the doors, loaded.
+			trigger_set_t doors;
+			if( !( import_fixture( "doors.cfg", doors ) ) )
 				return false;
 
-			// add, rename (two edits, one step), turn, remove.
+			write_file( base_path( folder.c_str( ), "mp_coop_doors" ), write_set( doors ) );
+			const std::string base_before = read_text( base_path( folder.c_str( ), "mp_coop_doors" ) );
+
+			trigger_set_t loaded;
+			std::string   error;
+			if( !( load_for_map( folder.c_str( ), "mp_coop_doors", loaded, error ) ) )
+				return false;
+
+			// edit, refuse and play.
+			return saves_edits( folder, loaded, base_before ) && refuses_invalid( folder ) && plays_saved_set( folder );
+		}
+
+		// add, rename (two edits, one step), turn, remove: each undone in turn.
+		bool undoes_edits( Editor& editor ) {
+			// the edits, newest first in the label.
 			if( !( editor.add_zone( { 0.0f, 0.0f, 0.0f } ) && editor.add_zone( { 100.0f, 0.0f, 0.0f } ) &&
 			       editor.rename( 1, "Ledg" ) && editor.rename( 1, "Ledge" ) && editor.rotate_zone( 1, rotate_step ) &&
 			       editor.remove( 0 ) && editor.set( ).m_rules.size( ) == 1 &&
 			       editor.undo_label( ) == "Removed Split 1" ) )
 				return false;
 
+			// each step back.
 			if( !( editor.undo( ) && editor.set( ).m_rules.size( ) == 2 &&
 			       editor.set( ).m_rules[ 0 ].m_name == "Split 1" && editor.selected( ) == 1 &&
 			       editor.undo_label( ) == "Turned Ledge" && editor.undo( ) &&
@@ -1561,9 +1844,14 @@ namespace p2sr::tests {
 			       editor.set( ).m_rules[ 1 ].m_name == "Split 2" && editor.undo_label( ) == "Added Split 2" ) )
 				return false;
 
-			// one drag is one step until sealed; the next drag is its own.
+			return true;
+		}
+
+		// one drag is one step until sealed; the next drag is its own.
+		bool undoes_drags( Editor& editor ) {
 			zone_t zone = editor.set( ).m_rules[ 1 ].m_zone;
 
+			// a drag of three moves, then another.
 			for( int move = 1; move <= 3; ++move ) {
 				zone.m_center.m_x += 10.0f;
 				if( !( editor.set_zone( 1, zone ) ) )
@@ -1577,7 +1865,11 @@ namespace p2sr::tests {
 			       near( editor.set( ).m_rules[ 1 ].m_zone.m_center.m_x, 100.0f ) ) )
 				return false;
 
-			// reorder and action are steps; an action already set isn't.
+			return true;
+		}
+
+		// reorder and action are steps; an action already set isn't.
+		bool undoes_order_and_action( Editor& editor ) {
 			if( !( editor.reorder( 1, -1 ) && editor.undo_label( ) == "Moved Split 2 up" &&
 			       editor.set_action( 0, action_t::stop ) && editor.undo_label( ) == "Changed Split 2's action" &&
 			       editor.set_action( 0, action_t::stop ) && editor.undo( ) &&
@@ -1585,12 +1877,23 @@ namespace p2sr::tests {
 			       editor.set( ).m_rules[ 0 ].m_name == "Split 1" ) )
 				return false;
 
-			// after a save, undo goes back to something the file doesn't hold.
+			return true;
+		}
+
+		// after a save, undo goes back to something the file doesn't hold.
+		bool undoes_past_save( Editor& editor, const std::string& folder ) {
+			std::string error;
+
 			if( !( editor.save( folder.c_str( ), error ) && !editor.dirty( ) && editor.can_undo( ) && editor.undo( ) &&
 			       editor.dirty( ) && editor.set( ).m_rules.size( ) == 1 ) )
 				return false;
 
-			// undo keeps undo_depth steps; begin and end forget them.
+			return true;
+		}
+
+		// undo keeps undo_depth steps; begin and end forget them.
+		bool keeps_depth( Editor& editor ) {
+			// more steps than are kept.
 			for( std::size_t step = 0; step < Editor::undo_depth + 5; ++step ) {
 				if( !( editor.rotate_zone( 0, rotate_step ) ) )
 					return false;
@@ -1605,6 +1908,7 @@ namespace p2sr::tests {
 			if( !( steps == Editor::undo_depth ) )
 				return false;
 
+			// a new edit has no history.
 			editor.add_zone( { 0.0f, 0.0f, 0.0f } );
 			editor.begin( "sp_test", nullptr, set_origin_t::none );
 			if( editor.can_undo( ) )
@@ -1613,25 +1917,30 @@ namespace p2sr::tests {
 			return true;
 		}
 
-		// the Triggers page's work: listing, revert and export.
-		bool test_triggers_page( ) {
-			TempFolder        root{ "triggers_page" };
+		// undo: each change is a step, a drag or a typed name one
+		// step, and a save makes every step back unsaved.
+		bool test_editor_undo( ) {
+			TempFolder        root{ "triggers_undo" };
 			const std::string folder = root.path( );
-			std::error_code   error_code;
-			fs::create_directories( fs::u8path( root.file( "triggers/base" ) ), error_code );
-			fs::create_directories( fs::u8path( root.file( "triggers/user" ) ), error_code );
-
-			trigger_set_t doors;
-			if( !( import_fixture( "doors.cfg", doors ) ) )
+			std::string       error;
+			Editor            editor;
+			editor.begin( "sp_test", nullptr, set_origin_t::none );
+			if( !( !editor.can_undo( ) && !editor.undo( ) && editor.undo_label( ).empty( ) ) )
 				return false;
 
-			write_file( base_path( folder.c_str( ), "mp_coop_doors" ), write_set( doors ) );
-			write_file( base_path( folder.c_str( ), "sp_a1_intro1" ), write_set( doors ) );
-			write_file( root.file( "triggers/base/upstream.json" ),
-			            write_upstream( { "a3c5992aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", 1 } ) );
-			doors.m_rules.resize( 2 );
-			write_file( user_path( folder.c_str( ), "mp_coop_doors" ), write_set( doors ) );
-			write_file( user_path( folder.c_str( ), "sp_mine" ), write_set( doors ) );
+			return undoes_edits( editor ) && undoes_drags( editor ) && undoes_order_and_action( editor ) &&
+			       undoes_past_save( editor, folder ) && keeps_depth( editor );
+		}
+
+		bool count_edit( void* context ) {
+			++*static_cast< int* >( context );
+
+			return true;
+		}
+
+		// every set of both folders, and what its row says.
+		bool lists_sets( const TempFolder& root ) {
+			const std::string folder = root.path( );
 
 			const std::vector< set_entry_t > sets = list_sets( folder.c_str( ) );
 			if( !( sets.size( ) == 3 && sets[ 0 ].m_map == "mp_coop_doors" && sets[ 0 ].m_user && sets[ 0 ].m_base &&
@@ -1659,9 +1968,16 @@ namespace p2sr::tests {
 			if( !( std::strcmp( row.m_revert, "Delete" ) == 0 && std::strstr( row.m_confirm, "no base set" ) ) )
 				return false;
 
-			// export writes SAR's syntax; it imports back to the same rules.
-			std::string path;
-			std::string error;
+			return true;
+		}
+
+		// export writes SAR's syntax; revert deletes the user file only.
+		bool exports_and_reverts( const TempFolder& root ) {
+			const std::string folder = root.path( );
+			std::error_code   error_code;
+			std::string       path;
+			std::string       error;
+
 			if( !( export_user_set( folder.c_str( ), "mp_coop_doors", path, error ) &&
 			       path == root.file( "triggers/export/mp_coop_doors.cfg" ) ) )
 				return false;
@@ -1685,7 +2001,13 @@ namespace p2sr::tests {
 			       fs::exists( fs::u8path( base_path( folder.c_str( ), "sp_a1_intro1" ) ), error_code ) ) )
 				return false;
 
-			// the page lists the same, with a UI that has no backend.
+			return true;
+		}
+
+		// the page lists the same, with a UI that has no backend.
+		bool page_works( const std::string& folder ) {
+			std::error_code error_code;
+
 			Ui             ui;
 			game_state_t   state{ };
 			TriggersPage   page;
@@ -1695,10 +2017,7 @@ namespace p2sr::tests {
 			sources.m_ui        = &ui;
 			sources.m_user_data = folder.c_str( );
 			sources.m_state     = &state;
-			sources.m_edit      = []( void* context ) {
-                ++*static_cast< int* >( context );
-                return true;
-			};
+			sources.m_edit      = count_edit;
 
 			sources.m_context = &edits;
 			if( !( page.install( sources ) && page.row_count( ) == 3 && page.rows( )[ 0 ].m_current &&
@@ -1733,6 +2052,30 @@ namespace p2sr::tests {
 			return true;
 		}
 
+		// the Triggers page's work: listing, revert and export.
+		bool test_triggers_page( ) {
+			TempFolder        root{ "triggers_page" };
+			const std::string folder = root.path( );
+			std::error_code   error_code;
+			fs::create_directories( fs::u8path( root.file( "triggers/base" ) ), error_code );
+			fs::create_directories( fs::u8path( root.file( "triggers/user" ) ), error_code );
+
+			// two base sets, a user's copy of one and a set of the user's own.
+			trigger_set_t doors;
+			if( !( import_fixture( "doors.cfg", doors ) ) )
+				return false;
+
+			write_file( base_path( folder.c_str( ), "mp_coop_doors" ), write_set( doors ) );
+			write_file( base_path( folder.c_str( ), "sp_a1_intro1" ), write_set( doors ) );
+			write_file( root.file( "triggers/base/upstream.json" ),
+			            write_upstream( { "a3c5992aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", 1 } ) );
+			doors.m_rules.resize( 2 );
+			write_file( user_path( folder.c_str( ), "mp_coop_doors" ), write_set( doors ) );
+			write_file( user_path( folder.c_str( ), "sp_mine" ), write_set( doors ) );
+
+			return lists_sets( root ) && exports_and_reverts( root ) && page_works( folder );
+		}
+
 		// what the trigger tools are given in the tests.
 		struct tools_fixture_t {
 			Config       m_config;
@@ -1748,29 +2091,41 @@ namespace p2sr::tests {
 			map_entities_t m_entities;
 			const char*    m_entities_reason{ };
 
+			static run_mode_t read_mode( void* context ) {
+				return static_cast< tools_fixture_t* >( context )->m_mode;
+			}
+
+			static bool set_view( void* context, bool ) {
+				++static_cast< tools_fixture_t* >( context )->m_view_requests;
+
+				return true;
+			}
+
+			static void reload( void* context ) {
+				++static_cast< tools_fixture_t* >( context )->m_reloads;
+			}
+
+			static bool read_entities( void* context, map_entities_t& entities, const char*& reason ) {
+				const auto& fixture = *static_cast< tools_fixture_t* >( context );
+				entities            = fixture.m_entities;
+				reason              = fixture.m_entities_reason;
+
+				return !reason;
+			}
+
 			tools_sources_t sources( const char* user_data ) {
 				tools_sources_t out{ };
-				out.m_events    = &m_events;
-				out.m_state     = &m_state;
-				out.m_user_data = user_data;
-				out.m_draw      = &m_draw;
-				out.m_config    = &m_config;
-				out.m_mode      = []( void* context ) { return static_cast< tools_fixture_t* >( context )->m_mode; };
-				out.m_set_view  = []( void* context, bool ) {
-                    ++static_cast< tools_fixture_t* >( context )->m_view_requests;
-                    return true;
-				};
+				out.m_events       = &m_events;
+				out.m_state        = &m_state;
+				out.m_user_data    = user_data;
+				out.m_draw         = &m_draw;
+				out.m_config       = &m_config;
+				out.m_mode         = read_mode;
+				out.m_set_view     = set_view;
+				out.m_reload       = reload;
+				out.m_map_entities = read_entities;
+				out.m_context      = this;
 
-				out.m_reload       = []( void* context ) { ++static_cast< tools_fixture_t* >( context )->m_reloads; };
-				out.m_map_entities = []( void* context, map_entities_t& entities, const char*& reason ) {
-					const auto& fixture = *static_cast< tools_fixture_t* >( context );
-					entities            = fixture.m_entities;
-					reason              = fixture.m_entities_reason;
-
-					return !reason;
-				};
-
-				out.m_context = this;
 				return out;
 			}
 
@@ -1784,6 +2139,138 @@ namespace p2sr::tests {
 			}
 		};
 
+		// run mode: the editor and the view refuse with the practice message.
+		bool refuses_in_run_mode( tools_fixture_t& fixture, TriggerTools& tools ) {
+			tools.set_editor_enabled( false );
+			fixture.command( tools, "edit" );
+			fixture.command( tools, "view", "1" );
+			if( !( !tools.editor( ).editing( ) && fixture.m_printed.find( "edit refused" ) != std::string::npos &&
+			       fixture.m_printed.find( "view refused" ) != std::string::npos && fixture.m_view_requests == 0 &&
+			       !tools.drop_zone( ) && std::strstr( tools.message( ), "Practice" ) ) )
+				return false;
+
+			return true;
+		}
+
+		// practice: a zone dropped at the player is drawn, then saved, a crouch fly split too.
+		bool drops_and_saves( tools_fixture_t& fixture, TriggerTools& tools, const std::string& folder ) {
+			fixture.m_mode = run_mode_t::practice;
+			tools.set_editor_enabled( true );
+			fixture.m_state.m_player.m_position = { 1.0f, 2.0f, 3.0f };
+			if( !( tools.drop_zone( ) && tools.editor( ).editing( ) && tools.editor( ).set( ).m_rules.size( ) == 1 &&
+			       fixture.m_draw.count( ) == 2 + 7 && tools.drawing( ) ) )
+				return false;
+
+			fixture.command( tools, "rename", "Ledge" );
+			fixture.command( tools, "action", "stop" );
+			fixture.command( tools, "save" );
+			trigger_set_t loaded;
+			std::string   error;
+			if( !( fixture.m_reloads == 1 && load_for_map( folder.c_str( ), "sp_test", loaded, error ) &&
+			       loaded.m_rules.size( ) == 1 && loaded.m_rules[ 0 ].m_name == "Ledge" &&
+			       loaded.m_rules[ 0 ].m_action == action_t::stop && !tools.editor( ).dirty( ) ) )
+				return false;
+
+			// a crouch fly split is saved and loaded.
+			fixture.command( tools, "crouchfly" );
+			fixture.command( tools, "save" );
+			if( !( load_for_map( folder.c_str( ), "sp_test", loaded, error ) && loaded.m_rules.size( ) == 2 &&
+			       loaded.m_rules[ 1 ].m_kind == rule_kind_t::crouch_fly &&
+			       loaded.m_rules[ 1 ].m_name == "Crouch fly 1" && tools.remove_selected( ) ) )
+				return false;
+
+			return true;
+		}
+
+		// entity inputs are picked while they can be seen; a coop guest can't see them.
+		bool picks_inputs( tools_fixture_t& fixture, TriggerTools& tools ) {
+			fixture.m_events.set_available( event_t::entity_input, true );
+			fixture.m_events.dispatch( entity_input_event_t{ "door", "prop_door", "Open", "", 5 } );
+			if( !( tools.inputs( ).count( ) == 1 && tools.pick_input( 0 ) &&
+			       tools.editor( ).set( ).m_rules.size( ) == 2 ) )
+				return false;
+
+			// a coop guest sees no inputs, and zones still work.
+			fixture.m_events.set_available( event_t::entity_input, false );
+			fixture.m_state.m_coop_role = coop_role_t::guest;
+			const char* reason{ };
+			if( !( !tools.inputs_available( reason ) && std::strstr( reason, "coop guest" ) && !tools.pick_input( 0 ) &&
+			       std::strstr( tools.message( ), "Zones still work" ) && tools.drop_zone( ) ) )
+				return false;
+
+			return true;
+		}
+
+		// another map ends the edit; the view draws the loaded map's set and clears when off.
+		bool follows_map( tools_fixture_t& fixture, TriggerTools& tools ) {
+			fixture.m_events.dispatch( map_loaded_event_t{ "sp_other" } );
+			if( !( !tools.editor( ).editing( ) && fixture.m_draw.count( ) == 0 && !tools.drawing( ) &&
+			       tools.inputs( ).count( ) == 0 ) )
+				return false;
+
+			// the view draws the loaded map's set (box and label) and clears when off.
+			tools.set_view_enabled( true );
+			fixture.m_events.dispatch( map_loaded_event_t{ "sp_test" } );
+			if( !( tools.drawing( ) && fixture.m_draw.count( ) == 2 ) )
+				return false;
+
+			// the level ends (the menu, a loading screen, a restart or the next
+			// map): nothing of it stays drawn, and the next load draws its own set.
+			fixture.m_events.dispatch( level_end_event_t{ "sp_test", 100 } );
+			if( !( fixture.m_draw.count( ) == 0 && !tools.drawing( ) ) )
+				return false;
+
+			fixture.m_events.dispatch( map_loaded_event_t{ "sp_test" } );
+			if( !( tools.drawing( ) && fixture.m_draw.count( ) == 2 ) )
+				return false;
+
+			fixture.m_events.dispatch( level_end_event_t{ "sp_test", 200 } );
+			fixture.m_events.dispatch( map_loaded_event_t{ "sp_other" } );
+			if( !( fixture.m_draw.count( ) == 0 && !tools.drawing( ) ) )
+				return false;
+
+			fixture.m_events.dispatch( map_loaded_event_t{ "sp_test" } );
+			tools.set_view_enabled( false );
+			if( !( fixture.m_draw.count( ) == 0 && !tools.drawing( ) ) )
+				return false;
+
+			return true;
+		}
+
+		// leaving practice stops the edit; switched to Run and back twice, only the current set is drawn.
+		bool clears_on_run_mode( tools_fixture_t& fixture, TriggerTools& tools ) {
+			if( !( tools.drop_zone( ) && tools.editor( ).editing( ) ) )
+				return false;
+
+			tools.set_editor_enabled( false );
+			if( !( !tools.editor( ).editing( ) && fixture.m_draw.count( ) == 0 &&
+			       std::strstr( tools.message( ), "unsaved trigger edits were dropped" ) ) )
+				return false;
+
+			// the mode switched to Run and back, twice, with both on: cleared
+			// each time, through a restart too, then the current set only.
+			for( int time = 0; time < 2; ++time ) {
+				tools.set_editor_enabled( true );
+				tools.set_view_enabled( true );
+				if( !( tools.drawing( ) && fixture.m_draw.count( ) == 2 && tools.drop_zone( ) &&
+				       fixture.m_draw.count( ) == 2 + 2 + 7 ) )
+					return false;
+
+				tools.set_editor_enabled( false );
+				tools.set_view_enabled( false );
+				if( !( !tools.editor( ).editing( ) && !tools.drawing( ) && fixture.m_draw.count( ) == 0 ) )
+					return false;
+
+				fixture.m_events.dispatch( level_end_event_t{ "sp_test", 300 } );
+				fixture.m_events.dispatch( map_loaded_event_t{ "sp_test" } );
+				fixture.m_events.dispatch( level_start_event_t{ "sp_test", 1 } );
+				if( !( !tools.drawing( ) && fixture.m_draw.count( ) == 0 ) )
+					return false;
+			}
+
+			return true;
+		}
+
 		// the tools: the practice-only gate, the console, the overlay, and
 		// entity inputs on a coop guest.
 		bool test_trigger_tools( ) {
@@ -1791,105 +2278,24 @@ namespace p2sr::tests {
 			const std::string folder = root.path( );
 
 			// a WorldDraw is too big for a test's stack.
-			auto         fixture = std::make_unique< tools_fixture_t >( );
+			auto         owner   = std::make_unique< tools_fixture_t >( );
+			auto&        fixture = *owner;
 			TriggerTools tools;
-			bool         ok = tools.install( fixture->sources( folder.c_str( ) ) );
+			if( !( tools.install( fixture.sources( folder.c_str( ) ) ) ) )
+				return false;
 
 			// nothing is drawn or edited while both are off, even with a map loaded.
-			fixture->m_events.dispatch( map_loaded_event_t{ "sp_test" } );
-			ok = ok && fixture->m_draw.count( ) == 0 && !tools.drawing( );
+			fixture.m_events.dispatch( map_loaded_event_t{ "sp_test" } );
+			if( !( fixture.m_draw.count( ) == 0 && !tools.drawing( ) ) )
+				return false;
 
-			// run mode: the editor and the view refuse with the practice message.
-			tools.set_editor_enabled( false );
-			fixture->command( tools, "edit" );
-			fixture->command( tools, "view", "1" );
-			ok = ok && !tools.editor( ).editing( ) && fixture->m_printed.find( "edit refused" ) != std::string::npos &&
-			     fixture->m_printed.find( "view refused" ) != std::string::npos && fixture->m_view_requests == 0 &&
-			     !tools.drop_zone( ) && std::strstr( tools.message( ), "Practice" );
-
-			// practice: a zone dropped at the player is drawn, with its name and handles.
-			fixture->m_mode = run_mode_t::practice;
-			tools.set_editor_enabled( true );
-			fixture->m_state.m_player.m_position = { 1.0f, 2.0f, 3.0f };
-			ok                                   = ok && tools.drop_zone( ) && tools.editor( ).editing( ) &&
-			     tools.editor( ).set( ).m_rules.size( ) == 1 && fixture->m_draw.count( ) == 2 + 7 && tools.drawing( );
-			fixture->command( tools, "rename", "Ledge" );
-			fixture->command( tools, "action", "stop" );
-			fixture->command( tools, "save" );
-			trigger_set_t loaded;
-			std::string   error;
-			ok = ok && fixture->m_reloads == 1 && load_for_map( folder.c_str( ), "sp_test", loaded, error ) &&
-			     loaded.m_rules.size( ) == 1 && loaded.m_rules[ 0 ].m_name == "Ledge" &&
-			     loaded.m_rules[ 0 ].m_action == action_t::stop && !tools.editor( ).dirty( );
-
-			// a crouch fly split is saved and loaded.
-			fixture->command( tools, "crouchfly" );
-			fixture->command( tools, "save" );
-			ok = ok && load_for_map( folder.c_str( ), "sp_test", loaded, error ) && loaded.m_rules.size( ) == 2 &&
-			     loaded.m_rules[ 1 ].m_kind == rule_kind_t::crouch_fly &&
-			     loaded.m_rules[ 1 ].m_name == "Crouch fly 1" && tools.remove_selected( );
-
-			// entity inputs are picked while they can be seen; a coop guest can't see them.
-			fixture->m_events.set_available( event_t::entity_input, true );
-			fixture->m_events.dispatch( entity_input_event_t{ "door", "prop_door", "Open", "", 5 } );
-			ok = ok && tools.inputs( ).count( ) == 1 && tools.pick_input( 0 ) &&
-			     tools.editor( ).set( ).m_rules.size( ) == 2;
-			fixture->m_events.set_available( event_t::entity_input, false );
-			fixture->m_state.m_coop_role = coop_role_t::guest;
-			const char* reason{ };
-			ok = ok && !tools.inputs_available( reason ) && std::strstr( reason, "coop guest" ) &&
-			     !tools.pick_input( 0 ) && std::strstr( tools.message( ), "Zones still work" ) && tools.drop_zone( );
-
-			// another map ends the edit; with the view off the overlay is cleared.
-			fixture->m_events.dispatch( map_loaded_event_t{ "sp_other" } );
-			ok = ok && !tools.editor( ).editing( ) && fixture->m_draw.count( ) == 0 && !tools.drawing( ) &&
-			     tools.inputs( ).count( ) == 0;
-
-			// the view draws the loaded map's set (box and label) and clears when off.
-			tools.set_view_enabled( true );
-			fixture->m_events.dispatch( map_loaded_event_t{ "sp_test" } );
-			ok = ok && tools.drawing( ) && fixture->m_draw.count( ) == 2;
-
-			// #313: the level ends (the menu, a loading screen, a restart or the next
-			// map): nothing of it stays drawn, and the next load draws its own set.
-			fixture->m_events.dispatch( level_end_event_t{ "sp_test", 100 } );
-			ok = ok && fixture->m_draw.count( ) == 0 && !tools.drawing( );
-			fixture->m_events.dispatch( map_loaded_event_t{ "sp_test" } );
-			ok = ok && tools.drawing( ) && fixture->m_draw.count( ) == 2;
-			fixture->m_events.dispatch( level_end_event_t{ "sp_test", 200 } );
-			fixture->m_events.dispatch( map_loaded_event_t{ "sp_other" } );
-			ok = ok && fixture->m_draw.count( ) == 0 && !tools.drawing( );
-			fixture->m_events.dispatch( map_loaded_event_t{ "sp_test" } );
-			tools.set_view_enabled( false );
-			ok = ok && fixture->m_draw.count( ) == 0 && !tools.drawing( );
-
-			// leaving practice mode while editing stops the edit.
-			ok = ok && tools.drop_zone( ) && tools.editor( ).editing( );
-			tools.set_editor_enabled( false );
-			ok = ok && !tools.editor( ).editing( ) && fixture->m_draw.count( ) == 0 &&
-			     std::strstr( tools.message( ), "unsaved trigger edits were dropped" );
-
-			// #641: the mode switched to Run and back, twice, with both on: cleared
-			// each time, through a restart too, then the current set only.
-			for( int time = 0; time < 2; ++time ) {
-				tools.set_editor_enabled( true );
-				tools.set_view_enabled( true );
-				ok = ok && tools.drawing( ) && fixture->m_draw.count( ) == 2 && tools.drop_zone( ) &&
-				     fixture->m_draw.count( ) == 2 + 2 + 7;
-				tools.set_editor_enabled( false );
-				tools.set_view_enabled( false );
-				ok = ok && !tools.editor( ).editing( ) && !tools.drawing( ) && fixture->m_draw.count( ) == 0;
-				fixture->m_events.dispatch( level_end_event_t{ "sp_test", 300 } );
-				fixture->m_events.dispatch( map_loaded_event_t{ "sp_test" } );
-				fixture->m_events.dispatch( level_start_event_t{ "sp_test", 1 } );
-				ok = ok && !tools.drawing( ) && fixture->m_draw.count( ) == 0;
-			}
-
-			if( !ok )
-				std::printf( "%s  message: %s\n", fixture->m_printed.c_str( ), tools.message( ) );
+			if( !( refuses_in_run_mode( fixture, tools ) && drops_and_saves( fixture, tools, folder ) &&
+			       picks_inputs( fixture, tools ) && follows_map( fixture, tools ) &&
+			       clears_on_run_mode( fixture, tools ) ) )
+				return false;
 
 			tools.remove( );
-			return ok && !tools.installed( );
+			return !tools.installed( );
 		}
 
 		// one entity of a map, with its outputs (target, input) after the others'.
@@ -1947,7 +2353,24 @@ namespace p2sr::tests {
 			return entities;
 		}
 
-		// #429: which of the map's entities the trigger view draws.
+		// the picks are these entities for these rules, in order; prints them when not.
+		bool picked_as( const std::vector< map_pick_t >&                             picks,
+		                const std::vector< std::pair< std::size_t, std::int32_t > >& expected ) {
+			bool same = picks.size( ) == expected.size( );
+
+			for( std::size_t index = 0; same && index < expected.size( ); ++index )
+				same = picks[ index ].m_entity == expected[ index ].first &&
+				       picks[ index ].m_rule == expected[ index ].second;
+
+			if( !same ) {
+				for( const map_pick_t& pick : picks )
+					std::printf( "  pick %zu for %d\n", pick.m_entity, pick.m_rule );
+			}
+
+			return same;
+		}
+
+		// which of the map's entities the trigger view draws.
 		bool test_map_triggers( ) {
 			if( !( target_matches( "door_*", "DOOR_1" ) && target_matches( "door_1", "door*" ) &&
 			       !target_matches( "door", "door_1" ) && !target_matches( "name*", "na" ) &&
@@ -1966,39 +2389,23 @@ namespace p2sr::tests {
 
 			const map_entities_t      entities = test_map( );
 			std::vector< map_pick_t > picks;
-			const auto picked_as = [ & ]( const std::vector< std::pair< std::size_t, std::int32_t > >& expected ) {
-				bool same = picks.size( ) == expected.size( );
-				for( std::size_t index = 0; same && index < expected.size( ); ++index )
-					same = picks[ index ].m_entity == expected[ index ].first &&
-					       picks[ index ].m_rule == expected[ index ].second;
-
-				if( !same ) {
-					for( const map_pick_t& pick : picks )
-						std::printf( "  pick %zu for %d\n", pick.m_entity, pick.m_rule );
-				}
-
-				return same;
-			};
-
-			// the door itself; the trigger that opens it (any case), not the one
-			// that closes it; the button and the far trigger through the relays;
-			// the catapult by class; the lift by wildcard and its trigger; each
-			// entity once, for the first rule it is tied to.
+			// the door, its openers (through the relays too, not the closer), the catapult by class, and the lift
+			// by wildcard with its trigger; each entity once, for the first rule it is tied to.
 			pick_map_triggers( set, entities, false, picks );
-			if( !( picked_as( { { 0, 1 }, { 1, 1 }, { 4, 1 }, { 6, 1 }, { 7, 2 }, { 8, 3 }, { 9, 3 } } ) ) )
+			if( !( picked_as( picks, { { 0, 1 }, { 1, 1 }, { 4, 1 }, { 6, 1 }, { 7, 2 }, { 8, 3 }, { 9, 3 } } ) ) )
 				return false;
 
 			// every map trigger: the other trigger_* entities with a box, after them.
 			pick_map_triggers( set, entities, true, picks );
-			if( !( picked_as( { { 0, 1 },
-			                    { 1, 1 },
-			                    { 4, 1 },
-			                    { 6, 1 },
-			                    { 7, 2 },
-			                    { 8, 3 },
-			                    { 9, 3 },
-			                    { 2, -1 },
-			                    { 10, -1 } } ) ) )
+			if( !( picked_as( picks, { { 0, 1 },
+			                           { 1, 1 },
+			                           { 4, 1 },
+			                           { 6, 1 },
+			                           { 7, 2 },
+			                           { 8, 3 },
+			                           { 9, 3 },
+			                           { 2, -1 },
+			                           { 10, -1 } } ) ) )
 				return false;
 
 			// a box for each and a label for each tied one.
@@ -2018,14 +2425,99 @@ namespace p2sr::tests {
 			if( !( picks.empty( ) ) )
 				return false;
 
-			// #654: a named entity, or one an output names, is in the level.
+			// a named entity, or one an output names, is in the level.
 			return !missing_from_map( set.m_rules[ 1 ], chain ) && missing_from_map( set.m_rules[ 2 ], chain ) &&
 			       missing_from_map( set.m_rules[ 3 ], chain ) && !missing_from_map( zone, chain ) &&
 			       !missing_from_map( entity_rule( "Relay", "r2", "", "Trigger" ), chain ) &&
 			       !missing_from_map( set.m_rules[ 3 ], entities );
 		}
 
-		// #429: the tools read the map's entities once the level starts and draw
+		// the entities are read once the level starts; every map trigger follows its setting.
+		bool reads_at_level_start( tools_fixture_t& fixture, TriggerTools& tools ) {
+			fixture.m_events.dispatch( map_loaded_event_t{ "sp_test" } );
+			if( !( fixture.m_draw.count( ) == 0 ) )
+				return false;
+
+			fixture.m_events.dispatch( level_start_event_t{ "sp_test", 1 } );
+			if( !( tools.map_picks( ).size( ) == 4 && fixture.m_draw.count( ) == 4 + 4 ) )
+				return false;
+
+			// every map trigger, from its setting.
+			const setting_id_t every = fixture.m_config.find( every_trigger_setting );
+			if( !( every != invalid_setting && fixture.m_config.set_toggle( every, true ) &&
+			       tools.map_picks( ).size( ) == 4 + 5 && fixture.m_draw.count( ) == 4 + 4 + 5 ) )
+				return false;
+
+			fixture.command( tools, "every", "0" );
+			if( !( !fixture.m_config.toggle( every ) && fixture.m_draw.count( ) == 4 + 4 ) )
+				return false;
+
+			// the level ends: the entities are forgotten.
+			fixture.m_events.dispatch( level_end_event_t{ "sp_test", 100 } );
+			if( !( fixture.m_draw.count( ) == 0 && tools.map_entities( ).m_entities.empty( ) ) )
+				return false;
+
+			return true;
+		}
+
+		// without the entities the state says why; before the server's first frame they are read
+		// once it ran.
+		bool waits_for_server( tools_fixture_t& fixture, TriggerTools& tools ) {
+			fixture.m_entities_reason = "no map runs on the server";
+			fixture.m_events.dispatch( map_loaded_event_t{ "sp_test" } );
+			fixture.m_events.dispatch( level_start_event_t{ "sp_test", 1 } );
+			fixture.command( tools, "state" );
+			if( !( tools.map_picks( ).empty( ) && fixture.m_printed.find( "not read" ) != std::string::npos &&
+			       fixture.m_printed.find( "no map runs on the server" ) != std::string::npos ) )
+				return false;
+
+			// the level started before the server's first frame: they are read
+			// once it ran, and then nothing listens to the frames any more.
+			if( !( fixture.m_events.listener_count( event_t::frame ) == 1 ) )
+				return false;
+
+			fixture.m_entities_reason = nullptr;
+			fixture.m_events.dispatch( frame_event_t{ 1, 0.01f, &fixture.m_state } );
+			if( !( tools.map_picks( ).empty( ) ) )
+				return false;
+
+			fixture.m_state.m_server_visible = true;
+			fixture.m_events.dispatch( frame_event_t{ 2, 0.01f, &fixture.m_state } );
+
+			if( !( tools.map_picks( ).size( ) == 4 && fixture.m_events.listener_count( event_t::frame ) == 0 ) )
+				return false;
+
+			return true;
+		}
+
+		// the door removes itself: reopened, the editor still lists its rule, only the box is gone.
+		bool keeps_missing_rule( tools_fixture_t& fixture, TriggerTools& tools ) {
+			tools.set_view_enabled( false );
+			tools.set_editor_enabled( true );
+			fixture.m_entities = { };
+			add_entity( fixture.m_entities, "trigger_once", "other", true );
+			if( !( !tools.edit( ) && tools.editor( ).editing( ) && tools.map_picks( ).empty( ) &&
+			       tools.editor( ).set( ).m_rules.size( ) == 1 && fixture.m_draw.count( ) == 0 ) )
+				return false;
+
+			// the list says so.
+			fixture.m_printed.clear( );
+			fixture.command( tools, "list" );
+			if( !( fixture.m_printed.find( "Door (entity, Split), not in this level" ) != std::string::npos ) )
+				return false;
+
+			// back in the level, removing the rule takes its box too.
+			fixture.m_entities = test_map( );
+			tools.edit( );
+
+			if( !( tools.map_picks( ).size( ) == 4 && tools.remove_selected( ) && tools.map_picks( ).empty( ) &&
+			       tools.editor( ).selected( ) == -1 && fixture.m_draw.count( ) == 0 ) )
+				return false;
+
+			return true;
+		}
+
+		// the tools read the map's entities once the level starts and draw
 		// the ones the set is tied to; every map trigger follows its setting;
 		// without the entities only the zones are drawn and the state says why.
 		bool test_trigger_tools_map( ) {
@@ -2033,159 +2525,95 @@ namespace p2sr::tests {
 			const std::string folder = root.path( );
 			std::error_code   error_code;
 			fs::create_directories( fs::u8path( root.file( "triggers/user" ) ), error_code );
+
+			// a user set with one door rule.
 			trigger_set_t set;
 			set.m_name  = "Doors";
 			set.m_maps  = { "sp_test" };
 			set.m_rules = { entity_rule( "Door", "door_0", "", "Open" ) };
 			write_file( user_path( folder.c_str( ), "sp_test" ), write_set( set ) );
 
-			auto         fixture = std::make_unique< tools_fixture_t >( );
+			// the tools in practice, with the view on.
+			auto         owner   = std::make_unique< tools_fixture_t >( );
+			auto&        fixture = *owner;
 			TriggerTools tools;
-			bool         ok     = tools.install( fixture->sources( folder.c_str( ) ) );
-			fixture->m_mode     = run_mode_t::practice;
-			fixture->m_entities = test_map( );
+			if( !( tools.install( fixture.sources( folder.c_str( ) ) ) ) )
+				return false;
+
+			fixture.m_mode     = run_mode_t::practice;
+			fixture.m_entities = test_map( );
 			tools.set_view_enabled( true );
 
-			// the map loads: nothing is read until the level starts.
-			fixture->m_events.dispatch( map_loaded_event_t{ "sp_test" } );
-			ok = ok && fixture->m_draw.count( ) == 0;
-			fixture->m_events.dispatch( level_start_event_t{ "sp_test", 1 } );
-			ok = ok && tools.map_picks( ).size( ) == 4 && fixture->m_draw.count( ) == 4 + 4;
-
-			// every map trigger, from its setting.
-			const setting_id_t every = fixture->m_config.find( every_trigger_setting );
-			ok                       = ok && every != invalid_setting && fixture->m_config.set_toggle( every, true ) &&
-			     tools.map_picks( ).size( ) == 4 + 5 && fixture->m_draw.count( ) == 4 + 4 + 5;
-			fixture->command( tools, "every", "0" );
-			ok = ok && !fixture->m_config.toggle( every ) && fixture->m_draw.count( ) == 4 + 4;
-
-			// the level ends: the entities are forgotten.
-			fixture->m_events.dispatch( level_end_event_t{ "sp_test", 100 } );
-			ok = ok && fixture->m_draw.count( ) == 0 && tools.map_entities( ).m_entities.empty( );
-
-			// the entities can't be read: no map triggers, and the state says why.
-			fixture->m_entities_reason = "no map runs on the server";
-			fixture->m_events.dispatch( map_loaded_event_t{ "sp_test" } );
-			fixture->m_events.dispatch( level_start_event_t{ "sp_test", 1 } );
-			fixture->command( tools, "state" );
-			ok = ok && tools.map_picks( ).empty( ) && fixture->m_printed.find( "not read" ) != std::string::npos &&
-			     fixture->m_printed.find( "no map runs on the server" ) != std::string::npos;
-
-			// the level started before the server's first frame: they are read
-			// once it ran, and then nothing listens to the frames any more.
-			ok                         = ok && fixture->m_events.listener_count( event_t::frame ) == 1;
-			fixture->m_entities_reason = nullptr;
-			fixture->m_events.dispatch( frame_event_t{ 1, 0.01f, &fixture->m_state } );
-			ok                                = ok && tools.map_picks( ).empty( );
-			fixture->m_state.m_server_visible = true;
-			fixture->m_events.dispatch( frame_event_t{ 2, 0.01f, &fixture->m_state } );
-
-			ok = ok && tools.map_picks( ).size( ) == 4 && fixture->m_events.listener_count( event_t::frame ) == 0;
-			if( !ok )
-				std::printf( "%s", fixture->m_printed.c_str( ) );
-
-			// #654: the door removes itself. reopened, the editor still lists its
-			// rule and only its trigger's box is gone from the world; removing the
-			// rule leaves nothing of it.
-			tools.set_view_enabled( false );
-			tools.set_editor_enabled( true );
-			fixture->m_entities = { };
-			add_entity( fixture->m_entities, "trigger_once", "other", true );
-			ok = ok && !tools.edit( ) && tools.editor( ).editing( ) && tools.map_picks( ).empty( ) &&
-			     tools.editor( ).set( ).m_rules.size( ) == 1 && fixture->m_draw.count( ) == 0;
-			fixture->m_printed.clear( );
-			fixture->command( tools, "list" );
-			ok = ok && fixture->m_printed.find( "Door (entity, Split), not in this level" ) != std::string::npos;
-			fixture->m_entities = test_map( );
-			tools.edit( );
-
-			ok = ok && tools.map_picks( ).size( ) == 4 && tools.remove_selected( ) && tools.map_picks( ).empty( ) &&
-			     tools.editor( ).selected( ) == -1 && fixture->m_draw.count( ) == 0;
-			if( !ok )
-				std::printf( "%s", fixture->m_printed.c_str( ) );
+			if( !( reads_at_level_start( fixture, tools ) && waits_for_server( fixture, tools ) &&
+			       keeps_missing_rule( fixture, tools ) ) )
+				return false;
 
 			tools.set_editor_enabled( false );
 			tools.remove( );
 
-			return ok && !tools.installed( );
+			return !tools.installed( );
 		}
 
-		// #660: a click in the world selects the rule whose zone, map trigger or
-		// label is there; the selected zone's handles come first.
-		bool test_trigger_tools_click( ) {
-			TempFolder        root{ "trigger_tools_click" };
-			const std::string folder  = root.path( );
-			auto              fixture = std::make_unique< tools_fixture_t >( );
-			tools_sources_t   sources = fixture->sources( folder.c_str( ) );
-			sources.m_view            = []( void*, view_matrix_t& matrix, float& width, float& height ) {
-                matrix = camera( );
-                width  = 1000.0f;
-                height = 1000.0f;
+		bool camera_view( void*, view_matrix_t& matrix, float& width, float& height ) {
+			matrix = camera( );
+			width  = 1000.0f;
+			height = 1000.0f;
 
-                return true;
-			};
+			return true;
+		}
 
+		void add_zone_rule( trigger_set_t& set, const char* name, const zone_t& zone ) {
+			add_rule( set, name, rule_kind_t::zone ).m_zone = zone;
+		}
+
+		// clicks where the world point shows, down pixels below it; returns the rule then selected.
+		auto click_at( TriggerTools& tools, const vector_t& at, float down = 0.0f ) {
+			float x{ };
+			float y{ };
+			world_to_screen( camera( ), at, 1000.0f, 1000.0f, x, y );
+			tools.press( x, y + down );
+			tools.release( );
+
+			return tools.editor( ).selected( );
+		}
+
+		// a set with a room around the camera, two boxes ahead of it and a door rule, saved as the user's.
+		trigger_set_t write_click_set( const TempFolder& root ) {
 			std::error_code error_code;
 			fs::create_directories( fs::u8path( root.file( "triggers/user" ) ), error_code );
 			trigger_set_t set;
-			set.m_name          = "Click";
-			set.m_maps          = { "sp_test" };
-			const auto add_zone = [ & ]( const char* name, const zone_t& zone ) {
-				rule_t rule;
-				rule.m_name = name;
-				rule.m_kind = rule_kind_t::zone;
-				rule.m_zone = zone;
-				set.m_rules.push_back( rule );
-			};
+			set.m_name = "Click";
+			set.m_maps = { "sp_test" };
 
 			// the camera is at 10, 20, 30 and looks along +x.
-			add_zone( "Room", { { 10.0f, 20.0f, 30.0f }, { 900.0f, 900.0f, 900.0f }, 0.0f } );
-			add_zone( "Far", { { 310.0f, 20.0f, 30.0f }, { 40.0f, 120.0f, 120.0f }, 0.0f } );
-			add_zone( "Near", { { 210.0f, 20.0f, 30.0f }, { 40.0f, 60.0f, 60.0f }, 0.0f } );
+			add_zone_rule( set, "Room", { { 10.0f, 20.0f, 30.0f }, { 900.0f, 900.0f, 900.0f }, 0.0f } );
+			add_zone_rule( set, "Far", { { 310.0f, 20.0f, 30.0f }, { 40.0f, 120.0f, 120.0f }, 0.0f } );
+			add_zone_rule( set, "Near", { { 210.0f, 20.0f, 30.0f }, { 40.0f, 60.0f, 60.0f }, 0.0f } );
 			set.m_rules.push_back( entity_rule( "Door", "door", "", "Open" ) );
-			write_file( user_path( folder.c_str( ), "sp_test" ), write_set( set ) );
+			write_file( user_path( root.path( ), "sp_test" ), write_set( set ) );
 
-			add_entity( fixture->m_entities, "trigger_once", "door", true );
-			add_entity( fixture->m_entities, "trigger_multiple", "music", true, { { "song", "PlaySound" } } );
-			fixture->m_entities.m_entities[ 0 ].m_center = { 210.0f, 100.0f, 30.0f };
-			fixture->m_entities.m_entities[ 1 ].m_center = { 210.0f, -60.0f, 30.0f };
+			return set;
+		}
 
-			TriggerTools tools;
-			if( !( tools.install( sources ) ) )
-				return false;
-
-			fixture->m_mode = run_mode_t::practice;
-			tools.set_editor_enabled( true );
-			fixture->m_events.dispatch( map_loaded_event_t{ "sp_test" } );
-			fixture->command( tools, "every", "1" );
-			tools.edit( );
-			const auto click = [ & ]( const vector_t& at, float down = 0.0f ) {
-				float x{ }, y{ };
-				world_to_screen( camera( ), at, 1000.0f, 1000.0f, x, y );
-				tools.press( x, y + down );
-				tools.release( );
-
-				return tools.editor( ).selected( );
-			};
-
-			// the nearer of two boxes, not the room around them; then the far one's
-			// body past the near one, and the door's trigger.
+		// clicks on boxes, a trigger without a rule, a label and the selected zone's handle.
+		bool selects_by_click( TriggerTools& tools, const trigger_set_t& set ) {
 			const vector_t near_body{ 190.0f, 35.0f, 15.0f }, far_body{ 290.0f, 70.0f, 5.0f };
-			if( !( click( near_body ) == 2 && click( far_body ) == 1 && click( { 210.0f, 100.0f, 30.0f } ) == 3 ) )
+			if( !( click_at( tools, near_body ) == 2 && click_at( tools, far_body ) == 1 &&
+			       click_at( tools, { 210.0f, 100.0f, 30.0f } ) == 3 ) )
 				return false;
 
 			// a map trigger without a rule selects nothing and says what it is.
-			if( !( click( { 210.0f, -60.0f, 30.0f } ) == -1 &&
+			if( !( click_at( tools, { 210.0f, -60.0f, 30.0f } ) == -1 &&
 			       std::strstr( tools.selected_detail( ), "trigger_multiple" ) &&
 			       std::strstr( tools.selected_detail( ), "song PlaySound" ) ) )
 				return false;
 
 			// a label over the boxes behind it.
-			if( !( click( { 210.0f, 20.0f, 60.0f }, -19.0f ) == 2 ) )
+			if( !( click_at( tools, { 210.0f, 20.0f, 60.0f }, -19.0f ) == 2 ) )
 				return false;
 
 			// the selected zone's handle drags it, though another box is in front of it.
-			click( far_body );
+			click_at( tools, far_body );
 			float x{ }, y{ };
 			world_to_screen( camera( ), handle_point( set.m_rules[ 1 ].m_zone, handle_t::centre ), 1000.0f, 1000.0f, x,
 			                 y );
@@ -2204,12 +2632,52 @@ namespace p2sr::tests {
 			if( !( tools.editor( ).selected( ) == -1 && !tools.remove_selected( ) ) )
 				return false;
 
+			return true;
+		}
+
+		// a click in the world selects the rule whose zone, map trigger or
+		// label is there; the selected zone's handles come first.
+		bool test_trigger_tools_click( ) {
+			TempFolder        root{ "trigger_tools_click" };
+			const std::string folder  = root.path( );
+			auto              owner   = std::make_unique< tools_fixture_t >( );
+			auto&             fixture = *owner;
+			tools_sources_t   sources = fixture.sources( folder.c_str( ) );
+			sources.m_view            = camera_view;
+
+			// the set, and a door and a music trigger in the level.
+			const trigger_set_t set = write_click_set( root );
+
+			add_entity( fixture.m_entities, "trigger_once", "door", true );
+			add_entity( fixture.m_entities, "trigger_multiple", "music", true, { { "song", "PlaySound" } } );
+			fixture.m_entities.m_entities[ 0 ].m_center = { 210.0f, 100.0f, 30.0f };
+			fixture.m_entities.m_entities[ 1 ].m_center = { 210.0f, -60.0f, 30.0f };
+
+			// edit it with every trigger drawn.
+			TriggerTools tools;
+			if( !( tools.install( sources ) ) )
+				return false;
+
+			fixture.m_mode = run_mode_t::practice;
+			tools.set_editor_enabled( true );
+			fixture.m_events.dispatch( map_loaded_event_t{ "sp_test" } );
+			fixture.command( tools, "every", "1" );
+			tools.edit( );
+			if( !selects_by_click( tools, set ) )
+				return false;
+
 			tools.remove( );
 
 			return true;
 		}
 
-		// #313: the route the HUD lists: the set's split rules in order,
+		// a split's zone rule with the given action.
+		void add_zone_split( trigger_set_t& set, const char* name, action_t action ) {
+			add_rule( set, name, rule_kind_t::zone, action ).m_zone = {
+			    { 0.0f, 0.0f, 0.0f }, { 10.0f, 10.0f, 10.0f }, 0.0f };
+		}
+
+		// the route the HUD lists: the set's split rules in order,
 		// without starts and stops; none without a set that applies; every
 		// change of the set counted.
 		bool test_matcher_route( ) {
@@ -2217,34 +2685,33 @@ namespace p2sr::tests {
 			set.m_name           = "Route";
 			set.m_maps           = { "sp_test" };
 			set.m_default_action = action_t::split;
-			const auto rule      = [ & ]( const char* name, action_t action ) {
-                rule_t added;
-                added.m_name   = name;
-                added.m_kind   = rule_kind_t::zone;
-                added.m_action = action;
-                added.m_zone   = { { 0.0f, 0.0f, 0.0f }, { 10.0f, 10.0f, 10.0f }, 0.0f };
-                set.m_rules.push_back( added );
-			};
 
-			rule( "Begin", action_t::start );
-			rule( "Entry", action_t::inherit );
-			rule( "Button", action_t::split );
-			rule( "End", action_t::stop );
+			// a start, two splits and a stop.
+			add_zone_split( set, "Begin", action_t::start );
+			add_zone_split( set, "Entry", action_t::inherit );
+			add_zone_split( set, "Button", action_t::split );
+			add_zone_split( set, "End", action_t::stop );
 
+			// no set, no route; then the two splits.
 			Matcher             matcher;
 			const char*         names[ 8 ]{ };
 			const std::uint32_t empty = matcher.revision( );
-			const bool          none  = matcher.split_names( names, 8 ) == 0;
-			const bool          route = matcher.set( set, false, "cm" ) && matcher.revision( ) != empty &&
-			                   matcher.split_names( names, 8 ) == 2 && std::strcmp( names[ 0 ], "Entry" ) == 0 &&
-			                   std::strcmp( names[ 1 ], "Button" ) == 0 && matcher.split_names( names, 1 ) == 1;
+			if( !( matcher.split_names( names, 8 ) == 0 ) )
+				return false;
 
+			if( !( matcher.set( set, false, "cm" ) && matcher.revision( ) != empty &&
+			       matcher.split_names( names, 8 ) == 2 && std::strcmp( names[ 0 ], "Entry" ) == 0 &&
+			       std::strcmp( names[ 1 ], "Button" ) == 0 && matcher.split_names( names, 1 ) == 1 ) )
+				return false;
+
+			// a set that doesn't apply has none.
 			const std::uint32_t loaded = matcher.revision( );
 			set.m_conditions.m_coop    = 1;
-			const bool skipped         = matcher.set( set, false, "cm" ) && !matcher.active( ) &&
-			                     matcher.split_names( names, 8 ) == 0 && matcher.revision( ) != loaded;
+			if( !( matcher.set( set, false, "cm" ) && !matcher.active( ) && matcher.split_names( names, 8 ) == 0 &&
+			       matcher.revision( ) != loaded ) )
+				return false;
 
-			return none && route && skipped;
+			return true;
 		}
 
 		// ---- sharing ------------------------------------------------------------
@@ -2272,31 +2739,24 @@ namespace p2sr::tests {
 			set.m_source.m_upstream       = "p2sr/portal2-mtriggers";
 			set.m_source.m_commit         = std::string( 40, 'a' );
 			set.m_source.m_file           = "portal2/sp/test.cfg";
-			const auto rule = []( const char* name, rule_kind_t kind, action_t action = action_t::inherit ) {
-				rule_t made;
-				made.m_name   = name;
-				made.m_kind   = kind;
-				made.m_action = action;
 
-				return made;
-			};
-
-			rule_t start         = rule( "Start", rule_kind_t::load, action_t::force_start );
-			rule_t ledge         = rule( "Ledge \"top\"", rule_kind_t::zone );
+			// a rule of each shape.
+			rule_t start         = rule_of( "Start", rule_kind_t::load, action_t::force_start );
+			rule_t ledge         = rule_of( "Ledge \"top\"", rule_kind_t::zone );
 			ledge.m_zone         = { { 10.5f, -20.25f, 64.0f }, { 64.0f, 32.0f, 80.0f }, 15.0f };
 			ledge.m_player       = 1;
 			ledge.m_cycle_start  = 2;
 			ledge.m_cycle_every  = 4;
-			rule_t portal        = rule( "Portal", rule_kind_t::portal );
+			rule_t portal        = rule_of( "Portal", rule_kind_t::portal );
 			portal.m_zone        = { { 0.0f, 0.0f, 0.0f }, { 128.0f, 1.0f, 128.0f }, 0.0f };
 			portal.m_portal      = 1;
 			portal.m_after       = "Ledge \"top\"";
-			rule_t door          = rule( "Door", rule_kind_t::entity );
+			rule_t door          = rule_of( "Door", rule_kind_t::entity );
 			door.m_target_name   = "exit_door*";
 			door.m_input_name    = "Open";
 			door.m_parameter     = "0.5";
 			door.m_has_parameter = true;
-			rule_t end           = rule( "End", rule_kind_t::end, action_t::stop );
+			rule_t end           = rule_of( "End", rule_kind_t::end, action_t::stop );
 			set.m_rules          = { start, ledge, portal, door, end };
 
 			return set;
@@ -2312,172 +2772,212 @@ namespace p2sr::tests {
 			share::kind_t       kind{ };
 			std::int32_t        version{ };
 			trigger_set_t       read;
-			const bool          round = code.rfind( "p2sr.triggers.1.", 0 ) == 0 &&
-			                   share::decode( code, share::kind_t::trigger_set, format_version, payload, kind,
-			                                  version ) == share::decode_t::ok &&
-			                   read_set( payload.data( ), payload.size( ), read, error ) &&
-			                   write_set( read ) == write_set( set ) && read.m_rules.size( ) == 5 &&
-			                   read.m_rules[ 1 ].m_name == "Ledge \"top\"" && read.m_rules[ 2 ].m_portal == 1 &&
-			                   read.m_rules[ 3 ].m_parameter == "0.5";
+			if( !( code.rfind( "p2sr.triggers.1.", 0 ) == 0 &&
+			       share::decode( code, share::kind_t::trigger_set, format_version, payload, kind, version ) ==
+			           share::decode_t::ok &&
+			       read_set( payload.data( ), payload.size( ), read, error ) && write_set( read ) == write_set( set ) &&
+			       read.m_rules.size( ) == 5 && read.m_rules[ 1 ].m_name == "Ledge \"top\"" &&
+			       read.m_rules[ 2 ].m_portal == 1 && read.m_rules[ 3 ].m_parameter == "0.5" ) )
+				return false;
 
 			// newer: by the code's version, or by the set's own.
 			std::string newer_payload = write_set( set );
 			newer_payload.replace( newer_payload.find( "\"version\": 1" ), 12, "\"version\": 2" );
 			const std::string inner = share::encode( share::kind_t::trigger_set, format_version, newer_payload );
 
-			const bool newer =
-			    share::decode( share::encode( share::kind_t::trigger_set, format_version + 1, write_set( set ) ),
-			                   share::kind_t::trigger_set, format_version, payload, kind,
-			                   version ) == share::decode_t::newer &&
-			    share::decode( inner, share::kind_t::trigger_set, format_version, payload, kind, version ) ==
-			        share::decode_t::ok &&
-			    !read_set( payload.data( ), payload.size( ), read, error ) &&
-			    error.find( "newer client" ) != std::string::npos;
-			if( !( round && newer ) )
-				std::printf( "round=%d newer=%d error=%s\n", round, newer, error.c_str( ) );
+			if( !( share::decode( share::encode( share::kind_t::trigger_set, format_version + 1, write_set( set ) ),
+			                      share::kind_t::trigger_set, format_version, payload, kind,
+			                      version ) == share::decode_t::newer &&
+			       share::decode( inner, share::kind_t::trigger_set, format_version, payload, kind, version ) ==
+			           share::decode_t::ok &&
+			       !read_set( payload.data( ), payload.size( ), read, error ) &&
+			       error.find( "newer client" ) != std::string::npos ) )
+				return false;
 
-			return round && newer;
+			return true;
 		}
 
-		// the trigger editor's Share panel: export copies the edited set's
-		// code under its name; import previews a set for the loaded map in
-		// the editor at once, Close puts back the set edited, and Import
-		// saves it as the player's own file, which the matcher then uses like
-		// any set the player made, in Run mode too. A set for another map, a
-		// broken one or a newer one is refused and changes nothing, and in
-		// Run mode the editor, the panel's import with it, is off.
-		bool test_trigger_tools_share( ) {
-			TempFolder        root{ "trigger_share" };
-			const std::string folder  = root.path( );
-			auto              fixture = std::make_unique< tools_fixture_t >( );
-			Ui                ui;
-			tools_sources_t   sources = fixture->sources( folder.c_str( ) );
-			sources.m_ui              = &ui;
-			TriggerTools tools;
-			bool         ok = tools.install( sources );
+		// the fired inputs fill their own panel's rows only while it is open.
+		bool fills_input_rows( tools_fixture_t& fixture, TriggerTools& tools ) {
+			fixture.m_events.set_available( event_t::entity_input, true );
+			fixture.m_events.dispatch( entity_input_event_t{ "door", "prop_door", "Open", "", 5 } );
+			if( !( tools.inputs( ).count( ) == 1 && tools.input_rows( ) == 0 ) )
+				return false;
 
-			share::SharePanel& panel = tools.share_panel( );
-			panel.set_clipboard( fake_copy, fake_paste );
-			fixture->m_mode = run_mode_t::practice;
-			tools.set_editor_enabled( true );
-			fixture->m_events.dispatch( map_loaded_event_t{ "sp_test" } );
-			fixture->m_state.m_player.m_position = { 1.0f, 2.0f, 3.0f };
-			ok = ok && tools.drop_zone( ) && tools.editor( ).set( ).m_rules.size( ) == 1;
-
-			// #661: the fired inputs fill their own panel's rows only while it is open.
-			fixture->m_events.set_available( event_t::entity_input, true );
-			fixture->m_events.dispatch( entity_input_event_t{ "door", "prop_door", "Open", "", 5 } );
-			ok = ok && tools.inputs( ).count( ) == 1 && tools.input_rows( ) == 0;
 			tools.show_inputs( true );
-			ok = ok && tools.input_rows( ) == 1;
+			if( !( tools.input_rows( ) == 1 ) )
+				return false;
 
-			// export: named after the set (a new set is named after its map).
+			return true;
+		}
+
+		// export: named after the set (a new set is named after its map).
+		bool exports_set( TriggerTools& tools, share::SharePanel& panel ) {
 			g_clipboard.clear( );
-			ok = ok && panel.act( "toggle" ) && panel.mode( ) == share::panel_mode_t::exporting &&
-			     std::strcmp( panel.name( ), "sp_test" ) == 0;
+			if( !( panel.act( "toggle" ) && panel.mode( ) == share::panel_mode_t::exporting &&
+			       std::strcmp( panel.name( ), "sp_test" ) == 0 ) )
+				return false;
+
 			panel.set_name( "My route" );
-			ok = ok && panel.act( "copy" ) && g_clipboard.rfind( "p2sr.triggers.1.", 0 ) == 0;
+			if( !( panel.act( "copy" ) && g_clipboard.rfind( "p2sr.triggers.1.", 0 ) == 0 ) )
+				return false;
+
+			// the code holds the set under that name; the edited set keeps its own.
 			std::string   payload, error;
 			share::kind_t kind{ };
 			std::int32_t  version{ };
 			trigger_set_t exported;
-			ok = ok &&
-			     share::decode( g_clipboard, share::kind_t::trigger_set, format_version, payload, kind, version ) ==
-			         share::decode_t::ok &&
-			     read_set( payload.data( ), payload.size( ), exported, error ) && exported.m_name == "My route" &&
-			     exported.m_rules.size( ) == 1 && tools.editor( ).set( ).m_name == "sp_test";
-			const bool exported_ok = ok;
+			if( !( share::decode( g_clipboard, share::kind_t::trigger_set, format_version, payload, kind, version ) ==
+			           share::decode_t::ok &&
+			       read_set( payload.data( ), payload.size( ), exported, error ) && exported.m_name == "My route" &&
+			       exported.m_rules.size( ) == 1 && tools.editor( ).set( ).m_name == "sp_test" ) )
+				return false;
 
-			// import a set for another map, then a broken one: refused, nothing changes.
+			return true;
+		}
+
+		// a set for another map, a broken one and another kind are refused and change nothing.
+		bool refuses_imports( TriggerTools& tools, share::SharePanel& panel ) {
 			panel.act( "import" );
 			g_clipboard = share::encode( share::kind_t::trigger_set, format_version,
 			                             write_set( shared_set( "Elsewhere", "sp_other" ) ) );
-			ok = ok && !panel.act( "paste" ) && std::strstr( panel.note( ), "not sp_test" ) && !panel.ready( ) &&
-			     tools.editor( ).set( ).m_rules.size( ) == 1;
+			if( !( !panel.act( "paste" ) && std::strstr( panel.note( ), "not sp_test" ) && !panel.ready( ) &&
+			       tools.editor( ).set( ).m_rules.size( ) == 1 ) )
+				return false;
+
+			// a broken set.
 			g_clipboard = share::encode( share::kind_t::trigger_set, format_version,
 			                             "{ \"version\": 1, \"name\": \"x\" }" );
-			ok          = ok && !panel.act( "paste" ) && std::strstr( panel.note( ), "can't be read" ) &&
-			     tools.editor( ).set( ).m_rules.size( ) == 1;
-			g_clipboard           = share::encode( share::kind_t::hud_layout, 1, "Name\ntimer 1 top_left 0 0\n" );
-			ok                    = ok && !panel.act( "paste" ) && std::strstr( panel.note( ), "not a trigger set" );
-			const bool refused_ok = ok;
+			if( !( !panel.act( "paste" ) && std::strstr( panel.note( ), "can't be read" ) &&
+			       tools.editor( ).set( ).m_rules.size( ) == 1 ) )
+				return false;
 
-			// a set for this map: previewed at once in the editor, Close puts the edit back.
+			// a HUD layout.
+			g_clipboard = share::encode( share::kind_t::hud_layout, 1, "Name\ntimer 1 top_left 0 0\n" );
+			if( !( !panel.act( "paste" ) && std::strstr( panel.note( ), "not a trigger set" ) ) )
+				return false;
+
+			return true;
+		}
+
+		// a set for this map is previewed at once in the editor; Close puts the edit back.
+		bool previews_import( TriggerTools& tools, share::SharePanel& panel ) {
+			// another map's name first, then this map's.
 			g_clipboard = share::encode( share::kind_t::trigger_set, format_version,
 			                             write_set( shared_set( "Doors", "sp_test_alias" ) ) );
-			ok          = ok && !panel.act( "paste" ) && std::strstr( panel.note( ), "not sp_test" );
+			if( !( !panel.act( "paste" ) && std::strstr( panel.note( ), "not sp_test" ) ) )
+				return false;
+
 			g_clipboard = share::encode( share::kind_t::trigger_set, format_version,
 			                             write_set( shared_set( "Doors", "sp_test" ) ) );
-			ok          = ok && panel.act( "paste" ) && panel.ready( ) && std::strcmp( panel.name( ), "Doors" ) == 0 &&
-			     tools.editor( ).set( ).m_rules.size( ) == 5 && tools.editor( ).dirty( ) &&
-			     std::strstr( panel.summary( ), "5 rules for sp_test" );
-			panel.act( "close" );
-			ok = ok && tools.editor( ).set( ).m_rules.size( ) == 1 && tools.editor( ).set( ).m_name == "sp_test" &&
-			     !panel.showing( );
-			const bool preview_ok = ok;
+			if( !( panel.act( "paste" ) && panel.ready( ) && std::strcmp( panel.name( ), "Doors" ) == 0 &&
+			       tools.editor( ).set( ).m_rules.size( ) == 5 && tools.editor( ).dirty( ) &&
+			       std::strstr( panel.summary( ), "5 rules for sp_test" ) ) )
+				return false;
 
-			// Import saves it under the name given as the player's own set.
+			// Close brings the edit back.
+			panel.act( "close" );
+			if( !( tools.editor( ).set( ).m_rules.size( ) == 1 && tools.editor( ).set( ).m_name == "sp_test" &&
+			       !panel.showing( ) ) )
+				return false;
+
+			return true;
+		}
+
+		// Import saves it under the name given as the player's own set, which the matcher reads.
+		bool keeps_import( tools_fixture_t& fixture, TriggerTools& tools, share::SharePanel& panel,
+		                   const std::string& folder ) {
+			std::string error;
+
 			panel.act( "import" );
-			ok = ok && panel.act( "paste" );
+			if( !( panel.act( "paste" ) ) )
+				return false;
+
 			panel.set_name( "Doors, imported" );
-			const int     reloads = fixture->m_reloads;
+			const int     reloads = fixture.m_reloads;
 			trigger_set_t loaded;
-			ok = ok && panel.act( "keep" ) && !panel.showing( ) && fixture->m_reloads == reloads + 1 &&
-			     !tools.editor( ).dirty( ) && load_for_map( folder.c_str( ), "sp_test", loaded, error ) &&
-			     loaded.m_name == "Doors, imported" && loaded.m_rules.size( ) == 5 &&
-			     fs::exists( fs::u8path( user_path( folder.c_str( ), "sp_test" ) ) ) &&
-			     !fs::exists( fs::u8path( base_path( folder.c_str( ), "sp_test" ) ) );
-			const bool kept_ok = ok;
+			if( !( panel.act( "keep" ) && !panel.showing( ) && fixture.m_reloads == reloads + 1 &&
+			       !tools.editor( ).dirty( ) && load_for_map( folder.c_str( ), "sp_test", loaded, error ) &&
+			       loaded.m_name == "Doors, imported" && loaded.m_rules.size( ) == 5 &&
+			       fs::exists( fs::u8path( user_path( folder.c_str( ), "sp_test" ) ) ) &&
+			       !fs::exists( fs::u8path( base_path( folder.c_str( ), "sp_test" ) ) ) ) )
+				return false;
 
 			// the matcher reads it as the player's own set, the same in Run mode.
 			Matcher     matcher;
 			const char* names[ 8 ]{ };
-			ok = ok && matcher.load_map( folder.c_str( ), "sp_test", false, "cm" ) && matcher.active( ) &&
-			     matcher.split_names( names, 8 ) == 3;
-			const bool match_ok = ok;
+			if( !( matcher.load_map( folder.c_str( ), "sp_test", false, "cm" ) && matcher.active( ) &&
+			       matcher.split_names( names, 8 ) == 3 ) )
+				return false;
 
-			// Run mode turns the editor off: an import being previewed is
-			// dropped with the edit, and nothing more can be imported.
+			return true;
+		}
+
+		// Run mode turns the editor off: a previewed import is dropped with the edit.
+		bool drops_import_in_run_mode( tools_fixture_t& fixture, TriggerTools& tools, share::SharePanel& panel,
+		                               const std::string& folder ) {
+			std::string error;
+
 			panel.act( "import" );
-			g_clipboard     = share::encode( share::kind_t::trigger_set, format_version,
-			                                 write_set( shared_set( "Later", "sp_test" ) ) );
-			ok              = ok && panel.act( "paste" ) && panel.ready( );
-			fixture->m_mode = run_mode_t::run;
+			g_clipboard = share::encode( share::kind_t::trigger_set, format_version,
+			                             write_set( shared_set( "Later", "sp_test" ) ) );
+			if( !( panel.act( "paste" ) && panel.ready( ) ) )
+				return false;
+
+			fixture.m_mode = run_mode_t::run;
 			tools.set_editor_enabled( false );
 			trigger_set_t after;
-			ok = ok && !panel.showing( ) && !tools.editor( ).editing( ) &&
-			     load_for_map( folder.c_str( ), "sp_test", after, error ) && after.m_name == "Doors, imported";
-			panel.act( "import" );
-			ok                = ok && !panel.act( "paste" ) && !panel.ready( ) && !tools.editor( ).editing( );
-			const bool run_ok = ok;
+			if( !( !panel.showing( ) && !tools.editor( ).editing( ) &&
+			       load_for_map( folder.c_str( ), "sp_test", after, error ) && after.m_name == "Doors, imported" ) )
+				return false;
 
-			if( !ok )
-				std::printf( "exported=%d refused=%d preview=%d kept=%d match=%d run=%d note=%s message=%s\n",
-				             exported_ok, refused_ok, preview_ok, kept_ok, match_ok, run_ok, panel.note( ),
-				             tools.message( ) );
+			panel.act( "import" );
+			if( !( !panel.act( "paste" ) && !panel.ready( ) && !tools.editor( ).editing( ) ) )
+				return false;
+
+			return true;
+		}
+
+		// the Share panel: export copies the edited set's code; import previews a set for the loaded map and saves
+		// it as the player's own. other sets are refused, and Run mode turns it off.
+		bool test_trigger_tools_share( ) {
+			TempFolder        root{ "trigger_share" };
+			const std::string folder = root.path( );
+
+			// the tools with a UI, and a fake clipboard.
+			auto            owner   = std::make_unique< tools_fixture_t >( );
+			auto&           fixture = *owner;
+			Ui              ui;
+			tools_sources_t sources = fixture.sources( folder.c_str( ) );
+			sources.m_ui            = &ui;
+			TriggerTools tools;
+			if( !( tools.install( sources ) ) )
+				return false;
+
+			share::SharePanel& panel = tools.share_panel( );
+			panel.set_clipboard( fake_copy, fake_paste );
+			fixture.m_mode = run_mode_t::practice;
+			tools.set_editor_enabled( true );
+			fixture.m_events.dispatch( map_loaded_event_t{ "sp_test" } );
+			fixture.m_state.m_player.m_position = { 1.0f, 2.0f, 3.0f };
+			if( !( tools.drop_zone( ) && tools.editor( ).set( ).m_rules.size( ) == 1 ) )
+				return false;
+
+			// export, refusals, preview, import, then Run mode.
+			if( !( fills_input_rows( fixture, tools ) && exports_set( tools, panel ) &&
+			       refuses_imports( tools, panel ) && previews_import( tools, panel ) &&
+			       keeps_import( fixture, tools, panel, folder ) &&
+			       drops_import_in_run_mode( fixture, tools, panel, folder ) ) )
+				return false;
 
 			g_clipboard.clear( );
 			tools.remove( );
 
-			return ok;
+			return true;
 		}
 
-		// the tools' undo, Stop editing's prompt and the panel's place,
-		// and the world labels it dims.
-		bool test_trigger_tools_stop( ) {
-			TempFolder        root{ "trigger_tools_stop" };
-			const std::string folder  = root.path( );
-			auto              fixture = std::make_unique< tools_fixture_t >( );
-			fixture->m_mode           = run_mode_t::practice;
-			TriggerTools tools;
-			if( !( tools.install( fixture->sources( folder.c_str( ) ) ) ) )
-				return false;
-
-			tools.set_editor_enabled( true );
-			fixture->m_events.dispatch( map_loaded_event_t{ "sp_test" } );
-
-			// nothing unsaved: Stop editing stops at once. (edit( ) starts the
-			// edit; with no UI there is no panel to open.)
+		// nothing unsaved stops at once; a removed zone comes back with undo.
+		bool stops_and_undoes( TriggerTools& tools ) {
 			tools.edit( );
 			if( !( tools.editor( ).editing( ) && tools.request_stop( ) && !tools.editor( ).editing( ) &&
 			       !tools.stop_prompt( ) ) )
@@ -2494,7 +2994,11 @@ namespace p2sr::tests {
 			       tools.drop_zone( ) ) )
 				return false;
 
-			// unsaved: it asks; Cancel keeps editing, Discard stops, dropping the zone.
+			return true;
+		}
+
+		// unsaved: it asks; Cancel keeps editing, Discard drops the zone, Save writes the file.
+		bool asks_before_stopping( const tools_fixture_t& fixture, TriggerTools& tools, const std::string& folder ) {
 			if( !( !tools.request_stop( ) && tools.stop_prompt( ) && tools.editor( ).editing( ) ) )
 				return false;
 
@@ -2516,10 +3020,14 @@ namespace p2sr::tests {
 			tools.answer_stop( stop_answer_t::save );
 			if( !( !tools.editor( ).editing( ) &&
 			       fs::exists( fs::u8path( user_path( folder.c_str( ), "sp_test" ) ), error_code ) &&
-			       fixture->m_reloads == 1 ) )
+			       fixture.m_reloads == 1 ) )
 				return false;
 
-			// the panel's place and fold are kept for the session.
+			return true;
+		}
+
+		// the panel's place and fold are kept for the session.
+		bool keeps_panel_place( TriggerTools& tools ) {
 			tools.set_panel_left( true );
 			tools.set_collapsed( true );
 			if( !( tools.panel_left( ) && tools.collapsed( ) ) )
@@ -2528,6 +3036,29 @@ namespace p2sr::tests {
 			tools.set_panel_left( false );
 			tools.set_collapsed( false );
 			if( !( !tools.panel_left( ) && !tools.collapsed( ) ) )
+				return false;
+
+			return true;
+		}
+
+		// the tools' undo, Stop editing's prompt and the panel's place,
+		// and the world labels it dims.
+		bool test_trigger_tools_stop( ) {
+			// the tools editing a map in practice.
+			TempFolder        root{ "trigger_tools_stop" };
+			const std::string folder  = root.path( );
+			auto              owner   = std::make_unique< tools_fixture_t >( );
+			auto&             fixture = *owner;
+			fixture.m_mode            = run_mode_t::practice;
+			TriggerTools tools;
+			if( !( tools.install( fixture.sources( folder.c_str( ) ) ) ) )
+				return false;
+
+			tools.set_editor_enabled( true );
+			fixture.m_events.dispatch( map_loaded_event_t{ "sp_test" } );
+
+			if( !( stops_and_undoes( tools ) && asks_before_stopping( fixture, tools, folder ) &&
+			       keeps_panel_place( tools ) ) )
 				return false;
 
 			tools.remove( );
