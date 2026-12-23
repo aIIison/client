@@ -248,6 +248,7 @@ add_executable(p2sr_tests
   tests/test_recorded_partner.cpp
   tests/test_partner_drive.cpp
   tests/test_ghost.cpp
+  tests/test_run_points.cpp
   tests/test_crosshair.cpp
   tests/test_coop.cpp
   tests/test_coop_fullgame.cpp

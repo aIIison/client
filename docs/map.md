@@ -54,6 +54,7 @@ src/
     viewsnaps/         viewsnap routes: files, editor, page and the routes we ship
     practice/          practice tools and the Practice screen
     recorded_partner/  a coop partner replayed from a demo
+    takeover/          taking over from a recorded run: the points of a run a player can start from
     coop/              the link between two clients, the lobby, host swap, robot switch, chat
     demos/             recording, signing, stamping and playing demos, and the Demos screen
     demo_files/        reading what a demo or a map file holds; changes nothing in the game
