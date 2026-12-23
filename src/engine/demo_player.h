@@ -19,13 +19,9 @@ namespace p2sr {
 		class IVEngineClient;
 	}
 
-	// what the demo start fix (features/demos/demo_start.h) and the
-	// demo command block (features/demos/demo_commands.h) need from the
-	// engine's demo player (docs/re/demo_playback.md, "Starting a demo
-	// aligned" and "Blocking a demo's commands"): the playing demo's own
-	// tick, whether it is skipping to a tick (demo_gototick), and a filter on
-	// the console commands the demo carries. the engine bridge owns it; game
-	// thread only.
+	// the engine's demo player (docs/re/demo_playback.md), for the demo start fix (features/demos/demo_start.h) and the
+	// demo command block (features/demos/demo_commands.h): the playing demo's own tick, whether it is skipping to a tick
+	// (demo_gototick), and a filter on the console commands it carries. the engine bridge owns it; game thread only.
 	class DemoPlayer {
 	public:
 		DemoPlayer( ) = default;
@@ -33,9 +29,8 @@ namespace p2sr {
 		DemoPlayer( const DemoPlayer& )            = delete;
 		DemoPlayer& operator=( const DemoPlayer& ) = delete;
 
-		// finds the demo player and patches the call that reads a demo's
-		// console commands. false, with problem set, when a piece isn't known
-		// on this OS or isn't found; nothing stays patched then.
+		// finds the demo player and patches the call that reads a demo's console commands. false, with problem
+		// set, when a piece isn't known on this OS or isn't found; nothing stays patched then.
 		bool install( const portal2_modules_t& modules, const game::engine_signatures_t& signatures,
 		              sdk::IVEngineClient* engine_client, const char*& problem );
 		void remove( );
@@ -44,29 +39,27 @@ namespace p2sr {
 			return m_installed;
 		}
 
-		// the playing demo's tick (IVEngineClient::GetDemoPlaybackTick); only
-		// meaningful while a demo plays and no map loads.
+		// the playing demo's tick (IVEngineClient::GetDemoPlaybackTick). it means something only while a demo plays and
+		// no map loads.
 		std::int32_t playback_tick( ) const;
 
 		// a demo_gototick is skipping ahead (CDemoPlayer::IsSkipping).
 		bool skipping( ) const;
 
-		// how many demos played to their stop frame (the engine's own end,
-		// never stopdemo, a disconnect, a map or quit); stays 0 where that
-		// isn't known.
+		// how many demos played to their stop frame: the engine's own end, never stopdemo, a disconnect, a map or quit.
+		// stays 0 where that isn't known.
 		std::uint32_t ends( ) const noexcept {
 			return m_ends.load( std::memory_order_relaxed );
 		}
 
-		// while blocked, every console command the playing demo carries
-		// (dem_consolecmd) is read and dropped instead of run.
+		// while blocked, every console command the playing demo carries (dem_consolecmd) is read and dropped instead of
+		// run.
 		void set_commands_blocked( bool blocked ) noexcept {
 			m_blocked.store( blocked, std::memory_order_relaxed );
 		}
 
-		// the line to run in place of each console command the demo carries
-		// while none are held: the line itself, "" or a line of the filter's
-		// own that lives until its next call. null for none.
+		// while not blocked, the filter gives the line to run in place of each console command the demo carries: the
+		// line itself, "" for nothing, or a line of its own that lives until its next call. null for no filter.
 		using command_filter_fn_t = const char* (*)( void* context, const char* line ) noexcept;
 		static void set_command_filter( command_filter_fn_t filter, void* context ) noexcept {
 			m_filter         = filter;
@@ -76,14 +69,17 @@ namespace p2sr {
 	private:
 		using read_command_fn_t = const char*(P2SR_THISCALL*)( void* self );
 
-		// CDemoFile::ReadConsoleCommand at the demo player's call: "" while
-		// held, else the command as the filter leaves it.
+		// CDemoFile::ReadConsoleCommand at the demo player's call: "" while blocked, else the command as the filter
+		// leaves it.
 		static const char* P2SR_THISCALL_HOOK ReadConsoleCommand( void* self P2SR_EDX );
 
-		// the slot's client state at the dem_stop case: counts the end, then
-		// gets it as the engine does.
+		// the call at the dem_stop case that gets the slot's client state: counts the end, then gets it.
 		using stop_client_fn_t = void*(P2SR_CDECL*)( );
 		static void* P2SR_CDECL ReachedStop( );
+
+		// null when the call was patched, else what went wrong.
+		const char* patch_read_command( const Module& engine, const game::engine_signatures_t& signatures );
+		void        patch_stop( const Module& engine, const game::engine_signatures_t& signatures );
 
 		static DemoPlayer* m_instance;
 

@@ -5,12 +5,10 @@
 #include <cstddef>
 #include <cstdint>
 
-// pictures made at run time (a Steam friend's avatar) that documents
-// show like image files: add the pixels under a name, then point an img's
-// src (or a decorator) at the name's source, "?p2sr/image/<name>". The
-// renderer turns the pixels into a texture the first time a document draws
-// them. Taking the source off every element before remove_ui_image keeps a
-// document from asking for a removed picture.
+// pictures made at run time (a Steam friend's avatar) that documents show like image files: add the pixels under a
+// name, then point an img's src (or a decorator) at the name's source. The renderer turns them into a texture the
+// first time a document draws them. Take the source off every element before remove_ui_image, so no document asks
+// for a removed picture.
 namespace p2sr {
 	// a picture's largest side; larger ones are refused.
 	inline constexpr std::int32_t max_ui_image_side{ 256 };

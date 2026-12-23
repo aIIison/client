@@ -8,11 +8,9 @@
 #include <string>
 #include <vector>
 
-// a scripted pointer and keyboard for the client's screens, fed through the
-// UI's own input path (UiBackend), never the OS's: the game's
-// p2sr_test_pointer (test mode only) drags in a screen the way the mouse
-// does, so a hidden game run can show a zone resized in the trigger editor
-// without anyone's mouse, focus or keyboard. Steps run one after another,
+// a scripted pointer and keyboard for the client's screens, fed through the UI's own input path
+// (UiBackend), never the OS's: p2sr_test_pointer (test mode only) drags in a screen the way the mouse
+// does, so a hidden game run needs nobody's mouse, focus or keyboard. steps run one after another,
 // each starting when the one before ended, timed by the UI's clock.
 namespace p2sr {
 	// RmlUi's ease-in-out: slow off, fast through the middle, slow in.
@@ -47,18 +45,16 @@ namespace p2sr {
 		std::uint32_t m_modifiers{ };  // os::modifier_* bits
 		std::string   m_text;
 
-		// glide to an element instead (m_screen not empty): the centre of
-		// the open screen's m_nth (from 0) element whose click action is
-		// m_text (UiBackend::clickable_centre), found when the glide starts.
+		// glide to an element instead (m_screen not empty): the centre of the open screen's m_nth (from 0)
+		// element whose click action is m_text (UiBackend::clickable_centre), found when the glide starts.
 		std::string m_screen;
 		std::size_t m_nth{ };
 	};
 
-	// one step from its words: `glide <x> <y> [ms]` or `glide @<screen>
-	// <action>[#n] [ms]` (n from 1; an action written without its spaces), `press|release [right|
-	// middle]`, `click` (a press and release 0.1 s apart), `wait <ms>`, `key
-	// <name> [shift|ctrl|alt]`, `type <text>`, `hide`. click adds two steps.
-	// false with what's wrong in error.
+	// adds the step these words name; click adds a press, a wait and a release. false with what's wrong
+	// in error. an action is written without its spaces, and its #n counts from 1:
+	//   glide <x> <y> [ms]    glide @<screen> <action>[#n] [ms]    press|release|click [right|middle]
+	//   wait <ms>    key <name> [shift|ctrl|alt]    type <text>    hide
 	bool parse_test_pointer( const std::vector< std::string >& words, std::vector< test_pointer_step_t >& steps,
 	                         std::string& error );
 
@@ -107,17 +103,26 @@ namespace p2sr {
 		}
 
 	private:
+		void begin_step( double now );
+		void find_target( test_pointer_step_t& step, resolve_fn_t resolve, void* context );
+		bool run_step( const test_pointer_step_t& step, double elapsed, std::vector< os::input_event_t >& events );
+		bool glide( const test_pointer_step_t& step, double elapsed, std::vector< os::input_event_t >& events );
+		bool type( const test_pointer_step_t& step, double elapsed, std::vector< os::input_event_t >& events );
 		void move_to( float x, float y, std::vector< os::input_event_t >& events );
+		void press( const test_pointer_step_t& step, std::vector< os::input_event_t >& events );
 
+		// the steps waiting, the one under way first.
 		std::deque< test_pointer_step_t > m_steps;
 		double                            m_started{ -1.0 };  // the front step's start; -1 before it starts
 		std::size_t                       m_typed{ };         // type: characters sent
 		std::uint32_t                     m_misses{ };
-		float                             m_from_x{ };
-		float                             m_from_y{ };
-		float                             m_x{ };
-		float                             m_y{ };
-		bool                              m_down{ };
-		bool                              m_shown{ };
+
+		// where the step under way started, and where the pointer is.
+		float m_from_x{ };
+		float m_from_y{ };
+		float m_x{ };
+		float m_y{ };
+		bool  m_down{ };
+		bool  m_shown{ };
 	};
 }

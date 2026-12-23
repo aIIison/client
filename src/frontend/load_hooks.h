@@ -9,39 +9,33 @@
 
 namespace p2sr {
 
-	// what the engine says about one load, for whoever shows something
-	// during it. every call is on the game's main thread, inside the load:
-	// no frame runs between them. any function may be null.
+	// what the engine says about a load, for whoever shows something during it. every call comes on the
+	// game thread, inside the load, with no frame in between. any of them may be null.
 	struct load_listener_t {
-		// the loading plaque went up. level is the name the engine loads
-		// (borrowed for the call, may be null); local_server is true when
-		// this process runs the server (single player, a coop host).
+		// the loading screen went up. level is the name the engine loads, only good for this call, and may
+		// be null. local_server: this process runs the server.
 		void ( *m_started )( void* context, const char* level, bool local_server );
 
-		// the load reached a stage of the engine's progress enum (0 to 26),
-		// before the engine repaints for it.
+		// the load reached a stage of the engine's progress enum, 0 to 26. the engine repaints for it
+		// afterwards.
 		void ( *m_progress )( void* context, std::int32_t stage );
 
-		// the loading plaque came down; the first playable frame follows.
+		// the loading screen came down, and the first playable frame follows.
 		void ( *m_finished )( void* context );
 
 		void* m_context;
 	};
 
-	// the engine's loading screen methods on IEngineVGui (VEngineVGui001):
-	// OnLevelLoadingStarted, OnLevelLoadingFinished and UpdateProgressBar
-	// (docs/re/frontend.md, "The load hooks"). frontend/ owns these hooks
-	// and hands each call to its listeners, then to the engine, so
-	// everything in the client that follows loads shares them. the hooks go
-	// in at the first frame, once the engine is there; until a load runs
-	// they cost nothing, and outside a load the engine never calls them.
-	// without the interface or its slots nothing is hooked, the stock
-	// loading screen works as before and problem( ) says why.
+	// tells its listeners about every load, through the engine's loading screen methods on IEngineVGui,
+	// which it hooks: OnLevelLoadingStarted, OnLevelLoadingFinished and UpdateProgressBar
+	// (docs/re/frontend.md, "The load hooks"). everything in the client that follows loads shares these
+	// hooks. the engine calls the methods only for a load, so they cost nothing otherwise. when they can't
+	// go in, the stock loading screen works as ever and problem( ) says why.
 	class LoadHooks {
 	public:
 		static constexpr std::size_t max_listeners{ 4 };
 
-		// true when the running OS has the slots.
+		// whether this OS has the slots it needs.
 		static bool supported( ) noexcept;
 
 		LoadHooks( ) = default;
@@ -49,21 +43,21 @@ namespace p2sr {
 		LoadHooks( const LoadHooks& )            = delete;
 		LoadHooks& operator=( const LoadHooks& ) = delete;
 
-		// hooks at the next frame. false on an unsupported OS or while
-		// another LoadHooks has the methods.
+		// hooks the methods at the next frame, when the engine is there. false on an unsupported OS, or
+		// while another LoadHooks has them.
 		bool install( Events& events );
 		void remove( );
 
-		// false when the table is full or a function pointer is missing.
+		// false when there is no room, or the listener has no function at all.
 		bool add_listener( const load_listener_t& listener ) noexcept;
 		void remove_listener( void* context ) noexcept;
 
-		// the three methods are hooked.
+		// whether the three methods are hooked.
 		bool hooked( ) const noexcept {
 			return m_hooked;
 		}
 
-		// a load is between its start and its finish.
+		// whether a load runs.
 		bool loading( ) const noexcept {
 			return m_loading;
 		}
@@ -85,8 +79,9 @@ namespace p2sr {
 		static void P2SR_THISCALL_HOOK OnLevelLoadingFinished( void* self P2SR_EDX );
 		static void P2SR_THISCALL_HOOK UpdateProgressBar( void* self P2SR_EDX, std::int32_t stage );
 
-		static void on_frame( void* context, const frame_event_t& event );
+		void on_frame( const frame_event_t& event );
 
+		// hooks all three methods. false, with the problem set, when it can't.
 		bool hook( ) noexcept;
 
 		Events*         m_events{ };

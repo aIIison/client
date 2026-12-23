@@ -13,9 +13,11 @@ namespace p2sr {
 	}
 
 	bool NoFocusSleep::install( const portal2_modules_t& modules ) {
+		if( m_instance || m_sleep.installed( ) || !modules.m_input_system )
+			return false;
+
 		const game::fixes_signatures_t* game = game::fixes( );
-		if( m_instance || m_sleep.installed( ) || !modules.m_input_system || !game || !game->input_system_interface ||
-		    !game->sleep_until_input_slot )
+		if( !game || !game->input_system_interface || !game->sleep_until_input_slot )
 			return false;
 
 		// the input system's one object and its vtable (docs/re/fixes.md).
@@ -24,11 +26,13 @@ namespace p2sr {
 		if( !input_system || !*input_system )
 			return false;
 
+		// the slot and the function in it have to be the input system's own.
 		void** slot = *input_system + game->sleep_until_input_slot;
 		if( !modules.m_input_system.contains( Address{ slot }, sizeof( void* ) ) ||
 		    !modules.m_input_system.contains( Address{ *slot }, 1 ) )
 			return false;
 
+		// put ours in its place.
 		m_skipped.store( 0, std::memory_order_relaxed );
 		m_instance = this;
 

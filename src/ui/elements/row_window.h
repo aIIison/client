@@ -4,12 +4,9 @@
 #include <cstdint>
 
 namespace p2sr {
-	// A child of a scrolling list of equally tall rows (pitch dp apart),
-	// followed by a box it makes as tall as every row. The bound rows are
-	// placed in that box at their own row (absolute, each a layout
-	// boundary), so a row the window binds again lays out alone. A changed
-	// serial centres index.
-	// Every board list binds its rows through one.
+	// a child of a scrolling list of equally tall rows (pitch dp apart), followed by a box it makes as tall as every
+	// row. The bound rows are placed in that box at their own row (absolute, each a layout boundary), so a row the
+	// window binds again lays out alone. A changed serial centres index. Every board list binds its rows through one.
 	void register_row_window_element( );
 
 	// rows the window moves at most a frame: a scroll rebinds a few rows a

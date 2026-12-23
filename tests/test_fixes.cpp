@@ -15,7 +15,6 @@
 #include "fixes_signatures.h"
 #include "fps/flashlight_buckets.h"
 #include "latency/frame_limiter.h"
-#include "fps/frame_target.h"
 #include "fps/frametime_uncap.h"
 #include "fps/heavy_entities.h"
 #include "visuals/help_text.h"
@@ -73,30 +72,6 @@
 // only filled ones are checked against bytes; the algorithms run everywhere.
 namespace p2sr::tests {
 	namespace {
-
-		bool test_frame_target( ) {
-			// the display wins; fps_max only stands in when it is unknown.
-			const auto display  = frame_target( 120.0, 300.0 );
-			const auto fps_max  = frame_target( 0.0, 300.0 );
-			const auto fallback = frame_target( 0.0, 0.0 );
-
-			if( display.m_fps != 120.0 || std::strcmp( display.m_source, "display" ) != 0 || fps_max.m_fps != 300.0 ||
-			    std::strcmp( fps_max.m_source, "fps_max" ) != 0 || fallback.m_fps != fallback_refresh_rate )
-				return false;
-
-			// 120 Hz: 8.33 ms frames, a dropped frame is 16.7 ms or longer.
-			const double frame = display.frame_ms( );
-			return std::abs( display.dropped_ms( ) - 2.0 * frame ) < 1e-9 &&
-			       grade_frames( frame * 0.2, 0, display ) == frame_grade_t::good &&
-			       grade_frames( frame * 1.05, 0, display ) == frame_grade_t::good &&
-			       grade_frames( frame * 1.2, 0, display ) == frame_grade_t::warning &&
-			       grade_frames( frame, 1, display ) == frame_grade_t::warning &&
-			       grade_frames( frame, 3, display ) == frame_grade_t::bad &&
-			       grade_frames( frame * 1.5, 0, display ) == frame_grade_t::bad &&
-			       graph_character( frame * 0.2, display ) == '.' && graph_character( frame * 0.3, display ) == '-' &&
-			       graph_character( frame * 0.6, display ) == '=' && graph_character( frame, display ) == '^' &&
-			       graph_character( frame * 2.0, display ) == '!';
-		}
 
 		bool test_frame_phase_carry( ) {
 			constexpr float epsilon = 0.000001f;
@@ -191,7 +166,7 @@ namespace p2sr::tests {
 					accumulated += static_cast< float >( now - last_poll );
 					last_poll = now;
 
-					const double due = frame_due( now, accumulated, target, precise, last_start, pace );
+					const double due = frame_due( { now, accumulated, target, precise, last_start, pace } );
 					if( due > 0.0 ) {
 						now = due + ( polls % 21 ) * 0.000001;
 						continue;
@@ -255,7 +230,7 @@ namespace p2sr::tests {
 				accumulated += static_cast< float >( now - last_poll );
 				last_poll = now;
 
-				const double due = frame_due( now, accumulated, target, true, 0.0, 0.0, hold ? carried : 0.0f );
+				const double due = frame_due( { now, accumulated, target, true, 0.0, 0.0, hold ? carried : 0.0f } );
 				if( due > 0.0 ) {
 					now = due + ( ( polls * 7919 ) % ( late_us + 1 ) ) * 0.000001;
 					continue;
@@ -358,26 +333,26 @@ namespace p2sr::tests {
 
 		bool test_frame_due( ) {
 			constexpr double epsilon = 1e-6;
-			return std::abs( frame_due( 10.0, 0.001f, 0.004f, true, 0.0, 0.0 ) - 10.003 ) < epsilon &&
-			       frame_due( 10.0, 0.004f, 0.004f, true, 0.0, 0.0 ) == 0.0 &&
-			       frame_due( 10.0, 0.005f, 0.004f, true, 0.0, 0.0 ) == 0.0 &&
-			       std::abs( frame_due( 10.0, 0.001f, 0.004f, true, 9.999, 0.006 ) - 10.005 ) < epsilon &&
-			       std::abs( frame_due( 10.0, 0.001f, 0.004f, true, 9.999, 0.002 ) - 10.003 ) < epsilon &&
-			       std::abs( frame_due( 10.0, 0.005f, 0.004f, false, 9.999, 0.006 ) - 10.005 ) < epsilon &&
-			       frame_due( 10.0, 0.001f, 0.004f, false, 9.999, 0.0 ) == 0.0 &&
-			       frame_due( 10.0, 0.001f, 0.0f, true, 0.0, 0.0 ) == 0.0 &&
-			       frame_due( 10.0, 0.001f, 0.004f, true, 0.0, 0.006 ) - 10.003 < epsilon &&
-			       frame_due( std::nan( "" ), 0.001f, 0.004f, true, 0.0, 0.0 ) == 0.0 &&
+			return std::abs( frame_due( { 10.0, 0.001f, 0.004f, true, 0.0, 0.0 } ) - 10.003 ) < epsilon &&
+			       frame_due( { 10.0, 0.004f, 0.004f, true, 0.0, 0.0 } ) == 0.0 &&
+			       frame_due( { 10.0, 0.005f, 0.004f, true, 0.0, 0.0 } ) == 0.0 &&
+			       std::abs( frame_due( { 10.0, 0.001f, 0.004f, true, 9.999, 0.006 } ) - 10.005 ) < epsilon &&
+			       std::abs( frame_due( { 10.0, 0.001f, 0.004f, true, 9.999, 0.002 } ) - 10.003 ) < epsilon &&
+			       std::abs( frame_due( { 10.0, 0.005f, 0.004f, false, 9.999, 0.006 } ) - 10.005 ) < epsilon &&
+			       frame_due( { 10.0, 0.001f, 0.004f, false, 9.999, 0.0 } ) == 0.0 &&
+			       frame_due( { 10.0, 0.001f, 0.0f, true, 0.0, 0.0 } ) == 0.0 &&
+			       frame_due( { 10.0, 0.001f, 0.004f, true, 0.0, 0.006 } ) - 10.003 < epsilon &&
+			       frame_due( { std::nan( "" ), 0.001f, 0.004f, true, 0.0, 0.0 } ) == 0.0 &&
 			       // a carry of 20 us at 999 fps: the interval is reached, the
 			       // new time isn't (#1377), with the limiter on or just off.
-			       std::abs( frame_due( 10.0, 0.001001f, 0.001001f, true, 0.0, 0.0, 0.00002f ) - 10.000019 ) <
+			       std::abs( frame_due( { 10.0, 0.001001f, 0.001001f, true, 0.0, 0.0, 0.00002f } ) - 10.000019 ) <
 			           epsilon &&
-			       std::abs( frame_due( 10.0, 0.001001f, 0.001001f, false, 0.0, 0.0, 0.00002f ) - 10.000019 ) <
+			       std::abs( frame_due( { 10.0, 0.001001f, 0.001001f, false, 0.0, 0.0, 0.00002f } ) - 10.000019 ) <
 			           epsilon &&
-			       frame_due( 10.0, 0.00103f, 0.001001f, true, 0.0, 0.0, 0.00002f ) == 0.0 &&
-			       frame_due( 10.0, 0.001001f, 0.001001f, true, 0.0, 0.0, 0.0f ) == 0.0 &&
+			       frame_due( { 10.0, 0.00103f, 0.001001f, true, 0.0, 0.0, 0.00002f } ) == 0.0 &&
+			       frame_due( { 10.0, 0.001001f, 0.001001f, true, 0.0, 0.0, 0.0f } ) == 0.0 &&
 			       // above 1000 fps the interval is the minimum.
-			       std::abs( frame_due( 10.0, 0.0005f, 0.0005f, true, 0.0, 0.0, 0.0001f ) - 10.0001 ) < epsilon;
+			       std::abs( frame_due( { 10.0, 0.0005f, 0.0005f, true, 0.0, 0.0, 0.0001f } ) - 10.0001 ) < epsilon;
 		}
 
 		// Low latency's pacing (#1168): a game that isn't held back is never
@@ -3290,16 +3265,16 @@ namespace p2sr::tests {
 				return false;
 
 			std::int32_t value{ -1 };
-			if( !parse_bounded( "0", 0, 8191, value ) || value != 0 || !parse_bounded( "8191", 0, 8191, value ) ||
-			    value != 8191 || !parse_bounded( "16384", 0, 32767, value ) || value != 16384 )
+			if( !parse_bounded( "0", 8191, value ) || value != 0 || !parse_bounded( "8191", 8191, value ) ||
+			    value != 8191 || !parse_bounded( "16384", 32767, value ) || value != 16384 )
 				return false;
 
 			for( const char* bad : { "8192", "-1", "", "12a", " 1", "1.5", "9999999999" } ) {
-				if( parse_bounded( bad, 0, 8191, value ) )
+				if( parse_bounded( bad, 8191, value ) )
 					return false;
 			}
 
-			if( parse_bounded( nullptr, 0, 8191, value ) || value != 16384 )
+			if( parse_bounded( nullptr, 8191, value ) || value != 16384 )
 				return false;
 
 			// requests wait only while custom_ehm is on; one per slot, the
@@ -3866,7 +3841,6 @@ namespace p2sr::tests {
 		    { "fixes_load_trace", test_load_trace },
 		    { "fixes_load_uncap", test_load_uncap },
 		    { "fixes_load_screen_delays", test_load_screen_delays },
-		    { "fixes_frame_target", test_frame_target },
 		    { "fixes_phase", test_frame_phase_carry },
 		    { "fixes_frame_limiter_game_time", test_frame_limiter_game_time },
 		    { "fixes_frame_wait_game_time", test_frame_wait_game_time },

@@ -883,7 +883,7 @@ namespace p2sr::tests {
 		}
 
 		void import( Store& store, const import_data_t& data ) {
-			store.import_board( "cm", data.m_pbs, 2, data.m_history, 3, data.m_golds, 3 );
+			store.import_board( "cm", { data.m_pbs, 2 }, { data.m_history, 3 }, { data.m_golds, 3 } );
 		}
 
 		// an import lands on disk marked as from the boards: the board PB
@@ -957,8 +957,8 @@ namespace p2sr::tests {
 				                   history[ 0 ].m_ticks == 450 && !history[ 0 ].m_board;
 
 				// bad input is ignored.
-				store.import_board( nullptr, data.m_pbs, 2, nullptr, 0, nullptr, 0 );
-				store.import_board( "cm", nullptr, 2, nullptr, 0, nullptr, 0 );
+				store.import_board( nullptr, { data.m_pbs, 2 }, { }, { } );
+				store.import_board( "cm", { nullptr, 2 }, { }, { } );
 				flush( store );
 				const bool ignored = query_number( path, "select count( * ) from board_pbs" ) == 2;
 

@@ -10,54 +10,42 @@
 
 namespace p2sr {
 
-	// hide_cm_popup: the game's own challenge mode stats popups never
-	// show. The server opens them with two client commands
-	// (docs/re/frontend.md, "Challenge mode popups"): `+leaderboard 4`
-	// about 3.5 s into a chamber (the board at the start of a run) and
-	// `leaderboard_open 1` when the chamber is finished (time, portals and
-	// the friends' board). Both are the client module's own console
-	// commands, so their callbacks are wrapped through the engine's ICvar:
-	// no signature. While the row is on the opening calls are dropped;
-	// `leaderboard_open 0` (close) and `-leaderboard` still go through.
-	// The score itself is written by the server's write_leaderboard command,
-	// which this leaves alone. A finish in a session that had cheats on gets
-	// neither command: the server sends the ChallengeModeCheatSession user
-	// message instead, and the client's handler opens the stock "cheated
-	// run" dialog ("The cheated-run popup"). That handler is detoured
-	// and returns at once while the row is on. Everything on the game thread.
+	// hide_cm_popup: the game's own challenge mode popups never show (docs/re/frontend.md, "Challenge mode
+	// popups"). the server opens them with commands of the client module, which are wrapped: `+leaderboard
+	// 4` early in a chamber, and `leaderboard_open 1` at the finish. closing them still works, and the
+	// score isn't touched. after a run with cheats the server sends the ChallengeModeCheatSession message
+	// instead, whose handler opens a dialog and is detoured. game thread only.
 	class HideCmPopup {
 	public:
-		// the commands couldn't be wrapped on this game; why, as one sentence.
+		// why something couldn't go in, as one sentence.
 		using failed_fn_t = void ( * )( void* context, const char* why );
 
-		// the engine's console; null while it isn't reached yet.
+		// the engine's console, or null while it can't be reached yet.
 		using cvar_fn_t = sdk::ICvar* (*)( void* context );
 
 		struct sources_t {
-			Events*     m_events;
-			cvar_fn_t   m_cvar;
-			failed_fn_t m_failed;  // may be null: the commands, and the row with them
+			Events*   m_events;
+			cvar_fn_t m_cvar;
 
-			// may be null: the cheated-run popup alone couldn't be dropped;
-			// the row still keeps the other popups closed.
+			// the commands couldn't be wrapped, so the row does nothing. may be null.
+			failed_fn_t m_failed;
+
+			// only the popup after a run with cheats stays. may be null.
 			failed_fn_t m_problem;
-			void*       m_context;
-		};
 
-		// how many frames apart the client module is looked for until it's loaded.
-		static constexpr std::uint32_t find_interval_frames{ 60 };
+			void* m_context;
+		};
 
 		HideCmPopup( ) = default;
 		~HideCmPopup( );
 		HideCmPopup( const HideCmPopup& )            = delete;
 		HideCmPopup& operator=( const HideCmPopup& ) = delete;
 
-		// listens to frames until the client module is there, then wraps the
-		// commands once and stops listening.
+		// waits for the client module, then puts everything in once.
 		bool install( const sources_t& sources );
 		void remove( );
 
-		// off: the stock popups open again from the next command on.
+		// off, the stock popups open again, from the next command on.
 		void set_enabled( bool enabled ) noexcept {
 			m_enabled.store( enabled, std::memory_order_relaxed );
 		}
@@ -67,18 +55,15 @@ namespace p2sr {
 			return m_open.installed( ) && m_show.installed( );
 		}
 
-		// whether a command line is one the row drops: `leaderboard_open`
-		// with a first argument other than 0, and `+leaderboard`. Pure, for the tests.
+		// whether the row drops this command: `leaderboard_open` with a first argument other than 0, and
+		// `+leaderboard`.
 		static bool drops_open( const sdk::CCommand& command ) noexcept;
 
-		// wraps the commands in cvar now; false (and m_failed told why) when
-		// either is missing. install( ) calls it once the client module loads.
+		// wraps both commands. false, having told m_failed why, when one is missing.
 		bool hook( sdk::ICvar* cvar );
 
-		// detours the ChallengeModeCheatSession handler at handler, moving
-		// its first prologue bytes; false (and m_problem told why) when it's
-		// null or can't be patched. install( ) calls it with the client
-		// module's handler once that module loads.
+		// detours the ChallengeModeCheatSession handler, moving the first prologue bytes of it. false,
+		// having told m_problem why, when it is null or can't be patched.
 		bool hook_cheat_session( void* handler, std::size_t prologue );
 
 		// the cheated-run popup's handler is detoured.
@@ -93,11 +78,15 @@ namespace p2sr {
 		static void P2SR_CDECL leaderboard_open( const sdk::CCommand& command );
 		static void P2SR_CDECL show_leaderboard( const sdk::CCommand& command );
 		static void P2SR_CDECL cheat_session( void* message );
-		static void            on_frame( void* context, const frame_event_t& event );
 
+		void on_frame( const frame_event_t& event );
+
+		// says in the console and to the sources what couldn't go in.
 		void fail( const char* why );
 		void problem( const char* why );
-		void dropped( const sdk::CCommand& command );
+
+		// a wrapped command ran: drops it, or lets the game have it.
+		void run( const sdk::CCommand& command, const CommandWrap& wrap ) const;
 
 		sources_t        m_sources{ };
 		CommandWrap      m_open;           // leaderboard_open
@@ -106,8 +95,8 @@ namespace p2sr {
 		std::uint32_t    m_frames{ };
 		std::atomic_bool m_enabled{ true };
 
-		// static: a handler another tool patched after ours stays detoured
-		// (Detour::remove) and still reaches the game's code.
+		// static: when another tool patched over ours, remove( ) leaves the detour in, and it still needs
+		// the original.
 		static std::atomic< cheat_session_fn_t > m_cheat_session_original;
 	};
 

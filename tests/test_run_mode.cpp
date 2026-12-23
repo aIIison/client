@@ -1265,7 +1265,7 @@ namespace p2sr::tests {
 
 			// a development build is never legal (#1055); a release build (a
 			// tag's, built with P2SR_VERSION) is, with nothing else on.
-			const bool development = update_check::is_dev_build( version( ) );
+			const bool development = update_check::dev_build( version( ) );
 			const bool legal =
 			    status.find( development ? "[p2sr]   badge: Run \xC2\xB7 not legal\n[p2sr]     - Development build"
 			                             : "[p2sr]   badge: Run \xC2\xB7 legal\n" ) != std::string::npos;
@@ -1346,7 +1346,7 @@ namespace p2sr::tests {
 
 			// a release build's badge only names the mod; a development build is also not legal (#1055).
 			const char* expected =
-			    update_check::is_dev_build( version( ) )
+			    update_check::dev_build( version( ) )
 			        ? "[p2sr]   badge: Run \xC2\xB7 not legal\n[p2sr]     - Unverified mods loaded\n[p2sr]     - "
 			          "Development build"
 			        : "[p2sr]   badge: Run \xC2\xB7 unverified mods\n[p2sr]     - Unverified mods loaded\n";

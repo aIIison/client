@@ -449,7 +449,7 @@ namespace p2sr::tests {
 			if( !store.open( folder.path( ) ) )
 				return false;
 
-			store.import_board( timer::cm_category, nullptr, 0, nullptr, 0, golds.data( ), golds.size( ) );
+			store.import_board( timer::cm_category, { }, { }, { golds.data( ), golds.size( ) } );
 			store.close( );
 
 			// the WR's board segments, matched by name: no Ground, no Flags.

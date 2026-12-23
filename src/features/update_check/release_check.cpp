@@ -10,17 +10,22 @@
 #include <cstring>
 #include <filesystem>
 
-// the worker's half of the update check: GitHub's releases, the cached
-// result in user data, and downloading and staging an update.
+// the worker's half of the update check: GitHub's releases, the cached result in user data, and downloading and
+// staging an update.
 namespace p2sr::update_check {
 	namespace {
 		namespace fs = std::filesystem;
 
-		// connecting, and the longest stall of the transfer.
-		constexpr std::uint32_t request_timeout_ms{ 15000 };
-
 		// a list of releases is a few hundred KB, more with long notes.
-		constexpr std::size_t max_body{ 4 * 1024 * 1024 };
+		constexpr std::size_t max_releases{ 4 * 1024 * 1024 };
+		constexpr std::size_t max_signature{ 4096 };
+		constexpr std::size_t max_sums{ 64 * 1024 };
+
+		constexpr const char* too_large{ "the answer is too large" };
+		constexpr const char* no_version{ "the releases answer has no version" };
+		constexpr const char* unwritable{ "the client's folder can't be written" };
+
+		// -- the cache --
 
 		struct cache_t {
 			std::int64_t m_checked_at{ };
@@ -40,8 +45,8 @@ namespace p2sr::update_check {
 
 		// <user data>/cache/<name>; the folder is made on the way.
 		std::string cache_file( const char* user_data, const char* name ) {
-			const fs::path  folder = fs::u8path( user_data ? user_data : "" ) / "cache";
 			std::error_code error;
+			const fs::path  folder = fs::u8path( user_data ? user_data : "" ) / "cache";
 			fs::create_directories( folder, error );
 
 			return ( folder / name ).u8string( );
@@ -55,9 +60,11 @@ namespace p2sr::update_check {
 				const fs::path  new_file = fs::u8path( cache_file( user_data, name ) );
 				std::error_code error;
 
+				// moved already.
 				if( !fs::exists( old_file, error ) )
 					continue;
 
+				// the copy in cache/ is the newer one.
 				if( fs::exists( new_file, error ) )
 					fs::remove( old_file, error );
 				else
@@ -72,17 +79,22 @@ namespace p2sr::update_check {
 			if( !read_file( path, text ) || !json::parse( text.data( ), text.size( ), root ) )
 				return;
 
+			// when it asked, and whether it got an answer.
 			cache.m_checked_at = json::integer( root, "checked_at" );
 			cache.m_reached    = json::boolean( root, "reached" );
-			cache.m_latest     = json::text( root, "latest" );
-			cache.m_page       = json::text( root, "page" );
-			cache.m_problem    = json::text( root, "problem" );
-			cache.m_notified   = json::text( root, "notified" );
-			cache.m_etag       = json::text( root, "etag" );
+
+			// what it knows.
+			cache.m_latest   = json::text( root, "latest" );
+			cache.m_page     = json::text( root, "page" );
+			cache.m_problem  = json::text( root, "problem" );
+			cache.m_notified = json::text( root, "notified" );
+			cache.m_etag     = json::text( root, "etag" );
 		}
 
 		bool write_cache( const std::string& path, const cache_t& cache ) {
 			json::writer_t out;
+
+			// the members read_cache reads.
 			out.begin_object( );
 			out.member( "checked_at", cache.m_checked_at );
 			out.member( "reached", cache.m_reached );
@@ -93,7 +105,15 @@ namespace p2sr::update_check {
 			out.member( "etag", cache.m_etag );
 			out.end_object( );
 
+			// a line's end, for whoever opens it.
 			return write_file( path, out.str( ) + "\n" );
+		}
+
+		// -- downloading --
+
+		// did the client ask the worker to stop?
+		bool stop_asked( const check_options_t& options ) {
+			return options.m_cancel && options.m_cancel->load( std::memory_order_relaxed );
 		}
 
 		// what a conditional GET sends and gets back.
@@ -103,8 +123,21 @@ namespace p2sr::update_check {
 			std::string m_etag;
 		};
 
-		// one GET into out, at most limit bytes; false with the reason. with
-		// a conditional, a "not modified" is true with out empty.
+		// why a request failed.
+		std::string failure( const os::http_response_t& response ) {
+			// GitHub answers 403 or 429 once a network used its 60 requests an hour.
+			const std::string code = std::to_string( response.m_code );
+			if( response.m_code == 403 || response.m_code == 429 )
+				return "GitHub's request limit for this network is used up (http error " + code +
+				       "); it asks again at the next start";
+
+			const std::string name = os::http_status_name( response.m_status );
+
+			return response.m_code ? name + " " + code : name;
+		}
+
+		// one GET into out, at most limit bytes; false with the reason. with a conditional, a "not modified" is
+		// true with out empty.
 		bool download( const check_options_t& options, const std::string& url, std::size_t limit, std::string& out,
 		               std::string& problem, conditional_t* conditional = nullptr ) {
 			http_body_t        received{ limit };
@@ -112,20 +145,22 @@ namespace p2sr::update_check {
 			request.m_url           = url.c_str( );
 			request.m_if_none_match = conditional ? conditional->m_if_none_match : nullptr;
 			request.m_user_agent    = options.m_user_agent ? options.m_user_agent : "";
-			request.m_timeout_ms    = request_timeout_ms;
+			request.m_timeout_ms    = http_timeout_ms;
 			request.m_sink          = http_body_sink;
 			request.m_sink_context  = &received;
 			request.m_cancel        = options.m_cancel;
 
+			// ask, or let a test answer.
 			const os::http_response_t response = options.m_fetch ? options.m_fetch( options.m_fetch_context, request )
 			                                                     : os::http_get( request );
 			out                                = std::move( received.m_text );
 
 			if( received.m_too_big ) {
-				problem = "the answer is too large";
+				problem = too_large;
 				return false;
 			}
 
+			// not modified: the caller still has the answer.
 			if( conditional ) {
 				conditional->m_not_modified = response.m_status == os::http_status_t::not_modified;
 				conditional->m_etag         = response.m_etag;
@@ -135,22 +170,18 @@ namespace p2sr::update_check {
 			}
 
 			if( response.m_status != os::http_status_t::ok ) {
-				// GitHub answers 403 or 429 once a network used its 60 requests an hour.
-				if( response.m_code == 403 || response.m_code == 429 )
-					problem = "GitHub's request limit for this network is used up (http error " +
-					          std::to_string( response.m_code ) + "); it asks again at the next start";
-				else
-					problem = std::string{ os::http_status_name( response.m_status ) } +
-					          ( response.m_code ? " " + std::to_string( response.m_code ) : std::string{ } );
-
+				problem = failure( response );
 				return false;
 			}
 
 			return true;
 		}
 
-		// the releases into the cache; false with the reason when they
-		// didn't give one with a version.
+		std::string releases_address( const check_options_t& options ) {
+			return options.m_url ? options.m_url : releases_url;
+		}
+
+		// the releases into the cache; false with the reason when they didn't give one with a version.
 		bool fetch_releases( const std::string& saved, const check_options_t& options, cache_t& cache,
 		                     release_t& release ) {
 			// asked with the last answer's ETag while that answer is still kept.
@@ -161,26 +192,26 @@ namespace p2sr::update_check {
 			if( !cache.m_etag.empty( ) && read_file( saved, kept ) && !kept.empty( ) )
 				conditional.m_if_none_match = cache.m_etag.c_str( );
 
-			if( !download( options, options.m_url ? options.m_url : releases_url, max_body, body, cache.m_problem,
-			               &conditional ) ) {
-				if( cache.m_problem == "the answer is too large" )
+			const std::string url = releases_address( options );
+			if( !download( options, url, max_releases, body, cache.m_problem, &conditional ) ) {
+				if( cache.m_problem == too_large )
 					cache.m_problem = "the releases answer is too large";
 
 				return false;
 			}
 
-			if( conditional.m_not_modified ) {
+			// a new answer is kept for the next time; its ETag only counts with it.
+			if( conditional.m_not_modified )
 				body = std::move( kept );
-			}
-			else {
+			else
 				cache.m_etag = write_file( saved, body ) ? conditional.m_etag : std::string{ };
-			}
 
 			if( !parse_releases( body, options.m_prereleases, options.m_package, release ) ) {
-				cache.m_problem = "the releases answer has no version";
+				cache.m_problem = no_version;
 				return false;
 			}
 
+			// what is known from now on.
 			cache.m_latest  = release.m_version;
 			cache.m_page    = release.m_page;
 			cache.m_problem = { };
@@ -188,14 +219,125 @@ namespace p2sr::update_check {
 			return true;
 		}
 
-		// what stage_release's unpacking writes into.
-		struct unpack_t {
-			std::filesystem::path m_root;
-		};
+		// -- reading a release --
 
+		// the addresses of the files an update needs. package may be null.
+		void read_assets( const json::value_t& entry, const package_kind_t* package, release_t& release ) {
+			const json::value_t* assets = json::member( entry, "assets" );
+			if( !assets || assets->m_type != json::type_t::array )
+				return;
+
+			// this system's package, by its name.
+			const std::string wanted = package ? package_name( *package, release.m_version ) : std::string{ };
+
+			for( const json::value_t& asset : assets->m_items ) {
+				const std::string name = json::text( asset, "name" );
+				const std::string url  = json::text( asset, "browser_download_url" );
+
+				// only the three files an update needs.
+				if( !wanted.empty( ) && name == wanted )
+					release.m_package_url = url;
+				else if( name == sums_name )
+					release.m_sums_url = url;
+				else if( name == signature_name )
+					release.m_signature_url = url;
+			}
+		}
+
+		// one release from GitHub's list, whose tag is a version.
+		release_t read_release( const json::value_t& entry, const std::string& tag, const package_kind_t* package ) {
+			const bool prefixed = tag[ 0 ] == 'v' || tag[ 0 ] == 'V';
+
+			release_t release;
+			release.m_version    = prefixed ? tag.substr( 1 ) : tag;
+			release.m_prerelease = json::boolean( entry, "prerelease" );
+
+			// only a page the browser may open.
+			const std::string link = json::text( entry, "html_url" );
+			if( starts_with( link, "https://" ) && os::web_url( link.c_str( ) ) )
+				release.m_page = link;
+
+			read_assets( entry, package, release );
+
+			return release;
+		}
+
+		// -- staging an update --
+
+		// why a release can't install itself; empty when it can.
+		std::string install_obstacle( const check_options_t& options, const release_t& release ) {
+			if( !options.m_client_folder || !options.m_package )
+				return "the client's folder isn't known";
+
+			// the oldest releases have no signature: announced, never installed.
+			if( release.m_signature_url.empty( ) )
+				return "it isn't signed";
+
+			if( release.m_package_url.empty( ) || release.m_sums_url.empty( ) )
+				return "it has no package for this system";
+
+			// all three come from the release itself.
+			for( const std::string* url : { &release.m_package_url, &release.m_sums_url, &release.m_signature_url } ) {
+				if( !asset_allowed( *url, options.m_test_origin ) )
+					return "its files aren't on its release page";
+			}
+
+			return { };
+		}
+
+		// the release's package, once its signature and checksum hold; false with the reason.
+		bool fetch_package( const check_options_t& options, const release_t& release, std::string& package,
+		                    std::string& problem, bool& cancelled ) {
+			// the checksums and their signature first: a package is only downloaded once the release key vouches
+			// for its checksum.
+			std::string signature;
+			std::string sums;
+			std::string reason;
+
+			if( !download( options, release.m_signature_url, max_signature, signature, reason ) ||
+			    !download( options, release.m_sums_url, max_sums, sums, reason ) ) {
+				cancelled = stop_asked( options );
+				problem   = "its checksums couldn't be downloaded (" + reason + ")";
+
+				return false;
+			}
+
+			if( !sums_signed( sums, signature, options.m_test_key ) ) {
+				problem = "its signature doesn't match";
+				return false;
+			}
+
+			// the checksum the package must have.
+			const std::string name = package_name( *options.m_package, release.m_version );
+			std::string       expected;
+
+			if( !find_sum( sums, name, expected ) ) {
+				problem = "its checksums don't list " + name;
+				return false;
+			}
+
+			// the package itself.
+			if( !download( options, release.m_package_url, max_package, package, reason ) ) {
+				cancelled = stop_asked( options );
+				problem   = "the download failed (" + reason + ")";
+
+				return false;
+			}
+
+			if( sha256_hex( package.data( ), package.size( ) ) != expected ) {
+				problem = "the download doesn't match its checksum";
+				return false;
+			}
+
+			return true;
+		}
+
+		// one file of the package into the folder it is unpacked in, the context.
 		bool write_package_file( void* context, const package_file_t& file ) {
-			const auto&     unpack = *static_cast< unpack_t* >( context );
-			const fs::path  target = unpack.m_root / fs::u8path( file.m_path );
+			const auto&    root   = *static_cast< const fs::path* >( context );
+			const fs::path target = root / fs::u8path( file.m_path );
+
+			// its folder first.
 			std::error_code error;
 			fs::create_directories( target.parent_path( ), error );
 
@@ -209,55 +351,121 @@ namespace p2sr::update_check {
 
 			return !error;
 		}
+
+		// whether the folder holds this version of the client, with its boot binary and its core.
+		bool whole_client( const fs::path& root, const package_kind_t& package, const std::string& expected ) {
+			std::string version;
+			read_file( ( root / "version.txt" ).u8string( ), version, 256 );
+
+			std::error_code error;
+
+			return trim( version ) == expected && fs::is_regular_file( root / package.m_boot, error ) &&
+			       fs::is_regular_file( root / package.m_core, error );
+		}
+
+		// unpacks the package into staging/, then renames it to staged/ and marks it: the boot only ever sees a
+		// whole package. false with the reason, and whatever it wrote still there.
+		bool unpack_package( const check_options_t& options, const std::string& version, std::string package,
+		                     std::string& problem ) {
+			const std::string folder = options.m_client_folder;
+			fs::path          root   = fs::u8path( boot::staging_folder( folder ) );
+			std::error_code   error;
+
+			if( !fs::create_directories( root, error ) ) {
+				problem = unwritable;
+				return false;
+			}
+
+			// the package's files.
+			const bool zip    = std::strcmp( options.m_package->m_extension, ".zip" ) == 0;
+			const auto unpack = zip ? &read_zip : &read_tar_gz;
+			if( !unpack( package, &write_package_file, &root, problem ) )
+				return false;
+
+			// the memory isn't needed any more.
+			package = { };
+
+			// is it what the release said?
+			if( !whole_client( root, *options.m_package, version ) ) {
+				problem = "the package isn't version " + version + " of the client";
+				return false;
+			}
+
+			// hand it to the boot.
+			fs::rename( root, fs::u8path( boot::staged_folder( folder ) ), error );
+
+			if( error || !boot::mark_staged( folder, version, options.m_chosen ) ) {
+				problem = unwritable;
+				return false;
+			}
+
+			return true;
+		}
+
+		// -- the check's answer --
+
+		// the boot's word on the update it installed at this start, or couldn't.
+		void read_boot_result( const std::string& folder, const char* current, check_result_t& result ) {
+			boot::update_result_t last;
+			if( !boot::take_update_result( folder, last ) )
+				return;
+
+			result.m_updated = last.m_applied && last.m_version == current;
+
+			if( !last.m_applied && last.m_version == result.m_latest )
+				result.m_apply_problem = boot_problem( last );
+		}
+
+		// the version that installs at the next start; empty for none. one that isn't newer than this client goes.
+		std::string waiting_version( const std::string& folder, const char* current ) {
+			std::string staged;
+			if( !boot::staged_version( folder, staged ) )
+				return staged;
+
+			if( newer_version( staged.c_str( ), current ) )
+				return staged;
+
+			boot::discard_staged( folder );
+
+			return { };
+		}
+	}
+
+	std::string boot_problem( const boot::update_result_t& last ) {
+		return last.m_problem.empty( ) ? "the files couldn't be swapped" : last.m_problem;
 	}
 
 	bool parse_releases( const std::string& body, bool prereleases, const package_kind_t* package, release_t& out ) {
 		out = { };
-		json::value_t root;
 
+		json::value_t root;
 		if( !json::parse( body.data( ), body.size( ), root ) || root.m_type != json::type_t::array )
 			return false;
 
+		// the newest of those that count.
 		version_t newest;
 		bool      found = false;
 
 		for( const json::value_t& entry : root.m_items ) {
-			const bool prerelease = json::boolean( entry, "prerelease" );
-			if( json::boolean( entry, "draft" ) || ( prerelease && !prereleases ) )
+			const bool unwanted = json::boolean( entry, "prerelease" ) && !prereleases;
+
+			// drafts never count.
+			if( json::boolean( entry, "draft" ) || unwanted )
 				continue;
 
+			// tags that aren't versions don't count either.
 			const std::string tag = json::text( entry, "tag_name" );
 			version_t         parsed;
-
-			if( !parse_version( tag.c_str( ), parsed ) || ( found && compare_versions( parsed, newest ) <= 0 ) )
+			if( !parse_version( tag.c_str( ), parsed ) )
 				continue;
 
-			found            = true;
-			newest           = parsed;
-			out              = { };
-			out.m_version    = tag[ 0 ] == 'v' || tag[ 0 ] == 'V' ? tag.substr( 1 ) : tag;
-			out.m_prerelease = prerelease;
+			// only a newer one takes its place.
+			if( found && compare_versions( parsed, newest ) <= 0 )
+				continue;
 
-			const std::string link = json::text( entry, "html_url" );
-			if( std::strncmp( link.c_str( ), "https://", 8 ) == 0 && os::web_url( link.c_str( ) ) )
-				out.m_page = link;
-
-			const json::value_t* assets = json::member( entry, "assets" );
-			const std::string    wanted = package ? package_name( *package, out.m_version ) : std::string{ };
-
-			for( std::size_t index = 0;
-			     assets && assets->m_type == json::type_t::array && index < assets->m_items.size( ); ++index ) {
-				const json::value_t& asset = assets->m_items[ index ];
-				const std::string    name  = json::text( asset, "name" );
-				const std::string    url   = json::text( asset, "browser_download_url" );
-
-				if( !wanted.empty( ) && name == wanted )
-					out.m_package_url = url;
-				else if( name == sums_name )
-					out.m_sums_url = url;
-				else if( name == signature_name )
-					out.m_signature_url = url;
-			}
+			found  = true;
+			newest = parsed;
+			out    = read_release( entry, tag, package );
 		}
 
 		return found;
@@ -265,111 +473,22 @@ namespace p2sr::update_check {
 
 	bool stage_release( const check_options_t& options, const release_t& release, std::string& problem,
 	                    bool& cancelled ) {
-		problem.clear( );
 		cancelled = false;
-
-		if( !options.m_client_folder || !options.m_package ) {
-			problem = "the client's folder isn't known";
+		problem   = install_obstacle( options, release );
+		if( !problem.empty( ) )
 			return false;
-		}
 
-		// the oldest releases have no signature: announced, never installed.
-		if( release.m_signature_url.empty( ) ) {
-			problem = "it isn't signed";
+		// the package, checked.
+		std::string package;
+		if( !fetch_package( options, release, package, problem, cancelled ) )
 			return false;
-		}
 
-		if( release.m_package_url.empty( ) || release.m_sums_url.empty( ) ) {
-			problem = "it has no package for this system";
-			return false;
-		}
-
-		for( const std::string* url : { &release.m_package_url, &release.m_sums_url, &release.m_signature_url } ) {
-			if( !asset_allowed( *url, options.m_test_origin ) ) {
-				problem = "its files aren't on its release page";
-				return false;
-			}
-		}
-
-		// the checksums and their signature first: a package is only
-		// downloaded once the release key vouches for its checksum.
-		std::string signature, sums, package, reason;
-		const auto  stopped = [ &options ] {
-            return options.m_cancel && options.m_cancel->load( std::memory_order_relaxed );
-		};
-
-		if( !download( options, release.m_signature_url, 4096, signature, reason ) ||
-		    !download( options, release.m_sums_url, 64 * 1024, sums, reason ) ) {
-			cancelled = stopped( );
-			problem   = "its checksums couldn't be downloaded (" + reason + ")";
-
-			return false;
-		}
-
-		if( !sums_signed( sums, signature, options.m_test_key ) ) {
-			problem = "its signature doesn't match";
-			return false;
-		}
-
-		const std::string name = package_name( *options.m_package, release.m_version );
-		std::string       expected;
-
-		if( !find_sum( sums, name, expected ) ) {
-			problem = "its checksums don't list " + name;
-			return false;
-		}
-
-		if( !download( options, release.m_package_url, max_package, package, reason ) ) {
-			cancelled = stopped( );
-			problem   = "the download failed (" + reason + ")";
-
-			return false;
-		}
-
-		if( sha256_hex( package.data( ), package.size( ) ) != expected ) {
-			problem = "the download doesn't match its checksum";
-			return false;
-		}
-
-		// unpacked into staging/, then renamed to staged/ and marked: the
-		// boot only ever sees a whole package.
+		// what an earlier update left goes first.
 		const std::string folder = options.m_client_folder;
 		boot::discard_staged( folder );
-		unpack_t        unpack{ fs::u8path( boot::staging_folder( folder ) ) };
-		std::error_code error;
 
-		if( !fs::create_directories( unpack.m_root, error ) ) {
-			problem = "the client's folder can't be written";
-			return false;
-		}
-
-		const bool zip = std::strcmp( options.m_package->m_extension, ".zip" ) == 0;
-		if( !( zip ? read_zip( package, &write_package_file, &unpack, problem )
-		           : read_tar_gz( package, &write_package_file, &unpack, problem ) ) ) {
+		if( !unpack_package( options, release.m_version, std::move( package ), problem ) ) {
 			boot::discard_staged( folder );
-			return false;
-		}
-
-		package = { };
-
-		std::string version;
-		read_file( ( unpack.m_root / "version.txt" ).u8string( ), version, 256 );
-
-		if( trim( version ) != release.m_version ||
-		    !fs::is_regular_file( unpack.m_root / options.m_package->m_boot, error ) ||
-		    !fs::is_regular_file( unpack.m_root / options.m_package->m_core, error ) ) {
-			problem = "the package isn't version " + release.m_version + " of the client";
-			boot::discard_staged( folder );
-
-			return false;
-		}
-
-		fs::rename( unpack.m_root, fs::u8path( boot::staged_folder( folder ) ), error );
-
-		if( error || !boot::mark_staged( folder, release.m_version, options.m_chosen ) ) {
-			problem = "the client's folder can't be written";
-			boot::discard_staged( folder );
-
 			return false;
 		}
 
@@ -394,13 +513,15 @@ namespace p2sr::update_check {
 	bool read_offers( const check_options_t& options, offers_t& out, std::string& problem ) {
 		out = { };
 		problem.clear( );
-		std::string body;
 
-		if( !download( options, options.m_url ? options.m_url : releases_url, max_body, body, problem ) )
+		// ask for the releases.
+		std::string body;
+		if( !download( options, releases_address( options ), max_releases, body, problem ) )
 			return false;
 
+		// and pick the two.
 		if( !parse_offers( body, options.m_package, out ) ) {
-			problem = "the releases answer has no version";
+			problem = no_version;
 			return false;
 		}
 
@@ -409,63 +530,54 @@ namespace p2sr::update_check {
 
 	bool check( const char* user_data, const check_options_t& options, check_result_t& result ) {
 		result = { };
-		version_t current;
 
-		if( is_dev_build( options.m_current ) || !parse_version( options.m_current, current ) )
+		if( dev_build( options.m_current ) )
 			return true;
 
+		// what the last check knew.
 		move_old_files( user_data );
+
 		const std::string path = cache_file( user_data, cache_name );
 		cache_t           cache;
 		read_cache( path, cache );
 
-		// every start asks (the maintainer's call); a failed request keeps the
-		// last answer known.
+		// every start asks (the maintainer's call); a failed request keeps the last answer known.
 		const std::int64_t checked_at = cache.m_checked_at;
 		release_t          release;
 		bool               fetched = false;
 
-		if( !( options.m_cancel && options.m_cancel->load( std::memory_order_relaxed ) ) ) {
+		if( !stop_asked( options ) ) {
 			fetched            = fetch_releases( cache_file( user_data, releases_name ), options, cache, release );
 			cache.m_reached    = fetched;
 			cache.m_checked_at = options.m_now;
 			result.m_checked   = true;
 		}
 
-		version_t  latest;
-		const bool newer = parse_version( cache.m_latest.c_str( ), latest ) && compare_versions( latest, current ) > 0;
-		result.m_state   = newer             ? update_state_t::newer
-		                   : cache.m_reached ? update_state_t::current
-		                                     : update_state_t::unreachable;
+		const bool newer = newer_version( cache.m_latest.c_str( ), options.m_current );
+		if( newer )
+			result.m_state = update_state_t::newer;
+		else
+			result.m_state = cache.m_reached ? update_state_t::current : update_state_t::unreachable;
+
 		result.m_latest  = cache.m_latest;
 		result.m_page    = cache.m_page;
 		result.m_problem = cache.m_reached ? std::string{ } : cache.m_problem;
 
-		// the boot's word on the update it installed at this start, or
-		// couldn't, and what is staged for the next.
+		// what the boot did at this start, and what is staged for the next.
 		const std::string folder = options.m_client_folder ? options.m_client_folder : "";
 		std::string       staged;
 
 		if( !folder.empty( ) ) {
-			boot::update_result_t last;
-
-			if( boot::take_update_result( folder, last ) ) {
-				result.m_updated = last.m_applied && last.m_version == options.m_current;
-
-				if( !last.m_applied && last.m_version == cache.m_latest )
-					result.m_apply_problem = last.m_problem.empty( ) ? std::string{ "the files couldn't be swapped" }
-					                                                 : last.m_problem;
-			}
-
-			if( boot::staged_version( folder, staged ) && !newer_version( staged.c_str( ), options.m_current ) ) {
-				boot::discard_staged( folder );
-				staged.clear( );
-			}
+			read_boot_result( folder, options.m_current, result );
+			staged = waiting_version( folder, options.m_current );
 		}
 
-		if( newer && options.m_install && !folder.empty( ) && options.m_package ) {
+		// a newer one installs itself, when it may.
+		const bool may_install = options.m_install && !folder.empty( ) && options.m_package;
+		if( newer && may_install ) {
 			bool cancelled = false;
 
+			// it is waiting already, or it is downloaded now.
 			if( staged == cache.m_latest ) {
 				result.m_state = update_state_t::staged;
 			}
@@ -481,10 +593,15 @@ namespace p2sr::update_check {
 		}
 
 		result.m_checked_at = cache.m_checked_at;
-		result.m_notify     = newer && cache.m_notified != cache.m_latest && result.m_state != update_state_t::staged;
+
+		// one toast for each version.
+		const bool announced = cache.m_notified == cache.m_latest;
+		result.m_notify      = newer && !announced && result.m_state != update_state_t::staged;
+
 		if( result.m_notify || result.m_staged_now )
 			cache.m_notified = cache.m_latest;
 
+		// nothing new to remember.
 		if( !result.m_checked && !result.m_notify && !result.m_staged_now )
 			return true;
 

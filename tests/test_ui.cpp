@@ -4043,9 +4043,9 @@ namespace p2sr::tests {
 			row.m_colour = { 10, 20, 30, 255 };
 			picker.refresh( );
 			const bool refreshed = std::strcmp( picker.hex( ), "#0A141E" ) == 0;
-			picker.captured( ui_key::a, -1, 0 );
+			picker.captured( ui_key::a, -1 );
 			const bool open_on = picker.showing( );
-			picker.captured( 0, 0, 0 );
+			picker.captured( 0, 0 );
 			const bool closed = !picker.showing( );
 
 			// with alpha: the A field and strip; a hex without alpha digits keeps it.
@@ -4124,8 +4124,8 @@ namespace p2sr::tests {
 
 			// the picker writes the setting's own format, and the paired opacity.
 			ColourPicker& picker = screen.colours( );
-			const bool    opened = picker.open( static_cast< std::int32_t >( colour ) ) && picker.has_alpha( ) &&
-			                    picker.channel_count( ) == 4 && std::strcmp( picker.hex( ), "#FF8000" ) == 0;
+			const bool opened = picker.open( static_cast< std::int32_t >( colour ) ) && picker.channel_count( ) == 4 &&
+			                    std::strcmp( picker.hex( ), "#FF8000" ) == 0;
 			picker.drag_alpha( 0.0f );
 			picker.typed( 0, "#0f0" );
 			const bool written = std::strcmp( config.text( colour ), "#00FF00" ) == 0 &&
@@ -4144,15 +4144,15 @@ namespace p2sr::tests {
 			const bool kept = std::strcmp( config.text( colour ), "#4080FF" ) == 0;
 
 			// alpha digits of its own, and no picker for a word.
-			const bool tinted = picker.open( static_cast< std::int32_t >( tint ) ) && picker.has_alpha( ) &&
+			const bool tinted = picker.open( static_cast< std::int32_t >( tint ) ) && picker.channel_count( ) == 4 &&
 			                    std::strcmp( picker.hex( ), "#11223344" ) == 0;
 			picker.drag_area( 0.0f, 0.0f );
 			const bool white = std::strcmp( config.text( tint ), "#FFFFFF44" ) == 0;
 			const bool words = !picker.open( static_cast< std::int32_t >( word ) ) && !picker.showing( );
 
 			// "#RRGGBB" with alpha digits of its own: written only while it isn't solid.
-			const bool blue_open = picker.open( static_cast< std::int32_t >( blue ) ) && picker.has_alpha( ) &&
-			                       picker.channel_count( ) == 4 && std::strcmp( picker.hex( ), "#40A0FF" ) == 0;
+			const bool blue_open = picker.open( static_cast< std::int32_t >( blue ) ) && picker.channel_count( ) == 4 &&
+			                       std::strcmp( picker.hex( ), "#40A0FF" ) == 0;
 			picker.drag_alpha( 0.5f );
 			const bool see_through = std::strlen( config.text( blue ) ) == 9 &&
 			                         std::strncmp( config.text( blue ), "#40A0FF", 7 ) == 0 &&

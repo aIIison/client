@@ -4,14 +4,14 @@
 #include "module.h"
 #include "sdk.h"
 
-// only the device pointer is passed around here, so the type stays incomplete
-// and engine/ needs neither the Windows SDK's nor DXVK-native's <d3d9.h>.
+// only the device pointer is passed around here, so the type stays incomplete and engine/ needs neither the Windows
+// SDK's nor DXVK-native's <d3d9.h>.
 struct IDirect3DDevice9;
 
 namespace p2sr {
 
-	// one snapshot of the Portal 2 images used by production code.
-	// every Module is borrowed from the OS loader and owns no lifetime.
+	// the game's modules (its loaded .dll or .so files), as they were at the last refresh( ). a Module only refers to
+	// one; it doesn't keep it loaded.
 	struct portal2_modules_t {
 		void refresh( ) noexcept;
 
@@ -29,8 +29,8 @@ namespace p2sr {
 		Module m_core;
 	};
 
-	// acquire every named Source interface once during startup.
-	// features receive these non-owning pointers and retain their own hooks.
+	// the Source interfaces the client uses, looked up once at startup. the engine owns them; one that isn't there is
+	// null.
 	class Portal2Interfaces {
 	public:
 		void connect( const portal2_modules_t& modules ) noexcept;
@@ -94,7 +94,7 @@ namespace p2sr {
 		sdk::IEngineTrace*      m_engine_trace{ };
 	};
 
-	// resolve the one live D3D9 device stored by Portal 2's Vulkan shader API.
+	// the D3D9 device the game's Vulkan shader API renders with; null when it isn't found.
 	IDirect3DDevice9* find_dxvk_device( const portal2_modules_t& modules ) noexcept;
 
 }

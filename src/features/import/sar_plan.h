@@ -11,23 +11,9 @@
 #include <string>
 #include <vector>
 
-// what importing a SAR setup changes, worked out from what the files
-// set up (sar_script.h) and the game's binds, before anything changes:
-//   binds     each key whose bind went through SAR gets the client's own:
-//             a toggle alias becomes p2sr_setting_toggle, a +/- pair the
-//             hold binds, a value switch p2sr_setting_switch, scroll
-//             redirects and several steps a custom action, srconfigs'
-//             cm_only and its kind "Only in" on that action; a plain game
-//             command stays as it is
-//   settings  SAR cvars through the table (sar_tables.h), game cvars only
-//             SAR set, srconfigs' svars
-//   actions   the custom actions those binds need
-//   triggers  sar_speedrun_cc_* sets and their hookups
-//   places    sar_on_load rules for certain maps or where the player
-//             plays: the rows' values by place (place_change.h)
-//   skipped   everything else, each with why
-// Game cvars a cfg sets itself keep working as they are and are only
-// counted. Portable and UI-free; never per frame.
+// what importing a SAR setup changes, worked out from what the files set up (sar_script.h) and the game's
+// binds, before anything changes; what can't come over is listed with why. game cvars a cfg sets itself keep
+// working as they are and are only counted. portable and UI-free; never per frame.
 namespace p2sr::sar_import {
 	// one key's bind, before and after.
 	struct bind_change_t {
@@ -51,8 +37,8 @@ namespace p2sr::sar_import {
 		std::string            m_before;  // the value now, as the row takes it
 		std::string            m_before_label;
 		std::string            m_after_label;
-		bool
-		    m_follows{ };  // a row that works with another (Fullbright's brightness): stored even while that one is off
+		// a row that works with another (Fullbright's brightness): stored even while that one is off.
+		bool        m_follows{ };
 		std::string m_from;
 	};
 
@@ -76,8 +62,8 @@ namespace p2sr::sar_import {
 		std::vector< triggers::trigger_set_t > m_triggers;
 		std::vector< place_change_t >          m_places;
 		std::vector< skip_t >                  m_skipped;
-		std::vector< std::string >
-		    m_notes;  // for the review: each file that binds imported keys again, and that the client keeps them
+		// for the review: each file that binds imported keys again, and that the client keeps them.
+		std::vector< std::string > m_notes;
 		std::vector< file_read_t > m_files;
 		std::size_t                m_kept{ };  // game cvars the cfgs set themselves, which keep working
 		bool                       m_srconfigs{ };

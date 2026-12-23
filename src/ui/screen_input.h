@@ -63,63 +63,53 @@ namespace p2sr::ui_key {
 	}
 }
 
-// a key capture (a key binder waiting for the next key, an open dropdown):
-// while an element with id element_id shows in an open screen (the first
-// shown one: hidden elements may carry the id too, e.g. every row's dropdown
-// list in a data-for), the UI hands every key press,
-// mouse button and wheel notch to it as one event named event, instead of
-// letting RmlUi act on it (Space and Enter would click the focused button,
-// Tab move the focus, a click press what is under the cursor, the wheel
-// scroll). A click inside the element itself still reaches its buttons, and
-// a text field inside it that has the focus takes its own keys (a press
-// outside ends its edit, then reaches the capture). The
-// event carries key_identifier (RmlUi's, 0 for none), button (0 left,
-// 1 right, 2 middle, 3 and 4 the side buttons, -1 for none) and wheel (-1 up,
-// 1 down, 0 for none):
+// a key capture (a key binder waiting for the next key, an open dropdown): while an element with id
+// element_id shows in an open screen, the UI hands every key press, mouse button and wheel notch to it
+// as one event instead of letting RmlUi act on it:
 //   <div id="key-capture" data-if="capturing" data-event-keycapture="captured(ev.key_identifier, ev.button, ev.wheel)">
 namespace p2sr::ui_capture {
+	// hidden elements may carry the id too (every row's dropdown list in a data-for): the first shown one
+	// counts. a click inside it still reaches its buttons, and a focused text field inside it takes its
+	// own keys (a press outside ends its edit, then reaches the capture).
 	inline constexpr const char* element_id{ "key-capture" };
 
 	// a capture element with this class (the theme's .reveal.hidden) is
 	// fading out and captures nothing more.
 	inline constexpr const char* hidden_class{ "hidden" };
+
+	// the event. it carries key_identifier (RmlUi's, 0 for none), button (0 left, 1 right, 2 middle,
+	// 3 and 4 the side buttons, -1 for none) and wheel (-1 up, 1 down, 0 for none).
 	inline constexpr const char* event{ "keycapture" };
 }
 
-// where in its text the mouse is (a text field's click or drag, selecting
-// text): mouse events (mousedown, mousemove, mouseup, click, dblclick) inside
-// an element that carries the attribute carry text_offset, the byte offset
-// into the element's text (every text inside it, in order, joined) of the
-// character boundary nearest the mouse:
+// where in its text the mouse is, for selecting text: mouse events (mousedown, mousemove, mouseup,
+// click, dblclick) inside an element that carries the attribute, the nearest one, carry text_offset:
 //   <div text-hit="" data-event-mousedown="press(ev.text_offset)"><span>{{ a }}</span><span>{{ b }}</span></div>
-// the nearest such element around the mouse counts; elsewhere the parameter
-// is missing.
 namespace p2sr::ui_text_hit {
 	inline constexpr const char* attribute{ "text-hit" };
+
+	// the byte offset of the character boundary nearest the mouse, into every text inside the
+	// element, joined in order. missing outside such an element.
 	inline constexpr const char* parameter{ "text_offset" };
 }
 
-// the screen's size, for a drag that sizes something (the console's bottom
-// edge): mouse events (as for text-hit) inside an element that
-// carries the attribute carry screen_height, the screen's height in pixels,
-// and dp_ratio, its pixels per dp (the Interface scale):
+// the screen's size, for a drag that sizes something (the console's bottom edge): mouse events
+// (as for text-hit) inside an element that carries the attribute carry it:
 //   <body screen-size="" data-event-mousemove="drag(ev.mouse_y, ev.screen_height, ev.dp_ratio)">
 namespace p2sr::ui_screen_size {
 	inline constexpr const char* attribute{ "screen-size" };
-	inline constexpr const char* height{ "screen_height" };
-	inline constexpr const char* dp{ "dp_ratio" };
+	inline constexpr const char* height{ "screen_height" };  // in pixels
+	inline constexpr const char* dp{ "dp_ratio" };           // pixels per dp (the Interface scale)
 }
 
-// where in an element the mouse is, for a drag that picks a value from it
-// (the colour picker's square and strips): mouse events (as for
-// text-hit) and drag events inside an element that carries the attribute
-// carry fraction_x and fraction_y, the mouse's place across and down its
-// box from 0 to 1, held at its edges while a drag goes past them. Give
-// the element drag: drag in its style, so its drag events follow the mouse
-// out of it:
+// where in an element the mouse is, for a drag that picks a value from it (the colour picker's square
+// and strips): mouse events (as for text-hit) and drag events inside an element that carries the
+// attribute carry it. drag: drag in its style lets its drag events follow the mouse out of it:
 //   <div pointer-fraction="" data-event-mousedown="pick(ev.fraction_x)" data-event-drag="pick(ev.fraction_x)"/>
 namespace p2sr::ui_pointer_fraction {
 	inline constexpr const char* attribute{ "pointer-fraction" };
+
+	// across and down the element's box from 0 to 1, held at its edges while a drag goes past them.
 	inline constexpr const char* x{ "fraction_x" };
 	inline constexpr const char* y{ "fraction_y" };
 }
@@ -140,6 +130,7 @@ namespace p2sr {
 			return false;
 
 		value = static_cast< std::int32_t >( parsed );
+
 		return true;
 	}
 
@@ -162,6 +153,7 @@ namespace p2sr {
 			return false;
 
 		value = parsed;
+
 		return true;
 	}
 }

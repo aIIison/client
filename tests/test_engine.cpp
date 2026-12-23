@@ -1507,7 +1507,7 @@ namespace p2sr::tests {
 		bool test_overlay_shapes( ) {
 			shape_vertex_t           vertices[ 64 * 3 ]{ };
 			overlay::triangle_sink_t sink{ vertices, 0, 64 };
-			if( !overlay::add_line( sink, 10, 10, 110, 10, 2.0f, 0xFF102030u ) ||
+			if( !overlay::add_line( sink, { 10, 10, 110, 10, 2.0f, 0xFF102030u } ) ||
 			    sink.m_count != overlay::line_triangles )
 				return false;
 
@@ -1530,17 +1530,17 @@ namespace p2sr::tests {
 
 			// nothing for a point; no room, no line.
 			sink.m_count = 0;
-			if( !overlay::add_line( sink, 5, 5, 5, 5, 2, 1 ) || sink.m_count != 0 )
+			if( !overlay::add_line( sink, { 5, 5, 5, 5, 2, 1 } ) || sink.m_count != 0 )
 				return false;
 
 			overlay::triangle_sink_t full{ vertices, 60, 64 };
-			if( overlay::add_line( full, 0, 0, 10, 0, 1, 1 ) || full.m_count != 60 )
+			if( overlay::add_line( full, { 0, 0, 10, 0, 1, 1 } ) || full.m_count != 60 )
 				return false;
 
 			// a world edge (#408): each end has its depth, u counts the pixels
 			// along it (its caps too), v marks it.
 			const overlay::line_depth_t ends{ 0.25f, 0.75f };
-			if( !overlay::add_line( sink, 10, 10, 110, 10, 2.0f, 0xFF102030u, &ends ) ||
+			if( !overlay::add_line( sink, { 10, 10, 110, 10, 2.0f, 0xFF102030u, &ends } ) ||
 			    sink.m_count != overlay::line_triangles )
 				return false;
 
@@ -1570,9 +1570,9 @@ namespace p2sr::tests {
 			                                 overlay::shape_triangles( overlay::rounded_points, true ) };
 
 			if( !ok ||
-			    !overlay::add_shape( shapes, outline, overlay::rounded_points, 0xA80C0D0Fu, 0xFF5B9DFFu, 1.5f ) ||
+			    !overlay::add_shape( shapes, outline, overlay::rounded_points, { 0xA80C0D0Fu, 0xFF5B9DFFu, 1.5f } ) ||
 			    shapes.m_count != shapes.m_capacity ||
-			    overlay::add_shape( shapes, outline, overlay::rounded_points, 1, 1, 1 ) ||
+			    overlay::add_shape( shapes, outline, overlay::rounded_points, { 1, 1, 1 } ) ||
 			    shape_vertices[ 0 ].m_colour != 0xA80C0D0Fu )
 				return false;
 
@@ -1615,7 +1615,7 @@ namespace p2sr::tests {
 		// publishes one empty frame, then frames cost nothing.
 		bool test_world_draw( ) {
 			vector_t edges[ 12 ][ 2 ];
-			box_edges( { 0, 0, 0 }, { 2, 4, 6 }, 0.0f, edges );
+			box_edges( { { 0, 0, 0 }, { 2, 4, 6 }, 0.0f }, edges );
 			int lengths[ 3 ]{ };
 
 			for( const auto& edge : edges ) {
@@ -1631,7 +1631,7 @@ namespace p2sr::tests {
 				return false;
 
 			// a quarter turn swaps the box's x and y extents.
-			box_edges( { 0, 0, 0 }, { 2, 4, 6 }, 90.0f, edges );
+			box_edges( { { 0, 0, 0 }, { 2, 4, 6 }, 90.0f }, edges );
 			float largest_x = 0;
 
 			for( const auto& edge : edges )
@@ -1642,7 +1642,7 @@ namespace p2sr::tests {
 
 			// each face's corners lie half the box out along its normal.
 			vector_t faces[ 6 ][ 4 ], normals[ 6 ];
-			box_faces( { 1, 2, 3 }, { 2, 4, 6 }, 30.0f, faces, normals );
+			box_faces( { { 1, 2, 3 }, { 2, 4, 6 }, 30.0f }, faces, normals );
 			const float halves[ 3 ]{ 1, 2, 3 };
 
 			for( int face = 0; face < 6; ++face ) {
@@ -1665,7 +1665,7 @@ namespace p2sr::tests {
 			triangles = frame->m_triangles;
 
 			if( triangles != 0 ||
-			    !draw->add_box( draw_layer_t::triggers, { 200, 20, 30 }, { 32, 32, 32 }, 0, 0xFF00FFFFu ) ||
+			    !draw->add_box( draw_layer_t::triggers, { { 200, 20, 30 }, { 32, 32, 32 }, 0 }, 0xFF00FFFFu ) ||
 			    !draw->add_line( draw_layer_t::triggers, { 100, 0, 30 }, { -100, 0, 30 }, 0xFFFFFFFFu ) ||
 			    !draw->add_label( draw_layer_t::triggers, { 200, 20, 46 }, "Portal Entry", 0xFF7FD1B9u ) )
 				return false;
@@ -1922,9 +1922,9 @@ namespace p2sr::tests {
 			const view_matrix_t     view  = test_view( );
 			constexpr std::uint32_t white{ 0xFFFFFFu }, blue{ 0x0000FFu }, orange{ 0xFF8000u };
 
-			if( !draw->add_screen_rect( draw_layer_t::crosshair, -1, -1, 2, 2, 0xFF000000u | white, 1 ) ||
-			    !draw->add_screen_rect( draw_layer_t::crosshair, -20, 0, 4, 4, 0xFF000000u | blue, 2, 0 ) ||
-			    !draw->add_screen_rect( draw_layer_t::crosshair, 16, 0, 4, 4, 0xFF000000u | orange, 2, 1 ) )
+			if( !draw->add_screen_rect( draw_layer_t::crosshair, { -1, -1, 2, 2 }, 0xFF000000u | white, 1 ) ||
+			    !draw->add_screen_rect( draw_layer_t::crosshair, { -20, 0, 4, 4 }, 0xFF000000u | blue, 2, 0 ) ||
+			    !draw->add_screen_rect( draw_layer_t::crosshair, { 16, 0, 4, 4 }, 0xFF000000u | orange, 2, 1 ) )
 				return false;
 
 			// a slot's view: its triangles, and the colours other than the white one shown.
@@ -1956,9 +1956,9 @@ namespace p2sr::tests {
 			// so neither tweens from the other's colour.
 			draw->clear( draw_layer_t::crosshair );
 
-			if( !draw->add_screen_rect( draw_layer_t::crosshair, -1, -1, 2, 2, 0xFF000000u | white, 1 ) ||
-			    !draw->add_screen_rect( draw_layer_t::crosshair, 16, 0, 4, 4, 0xFF000000u | orange, 2, 1 ) ||
-			    !draw->add_screen_rect( draw_layer_t::crosshair, -20, 0, 4, 4, 0xFF000000u | blue, 2, 0 ) ||
+			if( !draw->add_screen_rect( draw_layer_t::crosshair, { -1, -1, 2, 2 }, 0xFF000000u | white, 1 ) ||
+			    !draw->add_screen_rect( draw_layer_t::crosshair, { 16, 0, 4, 4 }, 0xFF000000u | orange, 2, 1 ) ||
+			    !draw->add_screen_rect( draw_layer_t::crosshair, { -20, 0, 4, 4 }, 0xFF000000u | blue, 2, 0 ) ||
 			    draw->count( ) != 3 || drawn( 0, other ) != 4 || other != blue || drawn( 1, other ) != 4 ||
 			    other != orange )
 				return false;
@@ -2012,9 +2012,9 @@ namespace p2sr::tests {
 		// empty frame.
 		bool test_world_draw_shapes( ) {
 			const view_matrix_t view = test_view( );
-			float               x = 0, y = 0, depth = 0;
-			const bool          projected = world_to_screen( view, { 110, 20, 30 }, 1280, 720, x, y, depth ) &&
-			                       std::fabs( depth - 100 ) < 0.01f &&
+			screen_point_t      ahead{ };
+			const bool          projected = world_to_screen( view, { 110, 20, 30 }, 1280, 720, ahead ) &&
+			                       std::fabs( ahead.m_w - 100 ) < 0.01f &&
 			                       std::fabs( pixel_scale( view, 1280, 720 ) - 500 ) < 0.01f;
 
 			// circles of 10 and 20 pixels, 100 apart: every point on its circle,
@@ -2970,11 +2970,11 @@ namespace p2sr::tests {
 			    channel_in_groups( channel_at( 2 ), layout, muted ) )
 				return false;
 
-			const std::int16_t list[]{ 0, 1, 2, 3, -1, 9 };
-			SilencedChannels   silenced;
+			const std::int16_t   indices[]{ 0, 1, 2, 3, -1, 9 };
+			const channel_list_t list{ channels, channel_count, indices, 6 };
+			SilencedChannels     silenced;
 
-			if( silenced.silence( channels, channel_count, list, 6, layout, muted, layout.m_volumes,
-			                      layout.m_volume_count ) != 1 )
+			if( silenced.silence( list, layout, muted, layout.m_volumes, layout.m_volume_count ) != 1 )
 				return false;
 
 			if( volume( 1, 0 ) != 0.0f || volume( 1, 1 ) != 0.0f || volume( 1, 2 ) != 0.0f || volume( 0, 0 ) != 1.0f ||
@@ -2987,8 +2987,7 @@ namespace p2sr::tests {
 				return false;
 
 			// the engine frees channel 1 during the call: its zeroes stay.
-			if( silenced.silence( channels, channel_count, list, 6, layout, muted, layout.m_volumes,
-			                      layout.m_volume_count ) != 1 )
+			if( silenced.silence( list, layout, muted, layout.m_volumes, layout.m_volume_count ) != 1 )
 				return false;
 
 			std::memcpy( channel_at( 1 ) + layout.m_sfx, &none, sizeof( none ) );
@@ -2998,10 +2997,10 @@ namespace p2sr::tests {
 				return false;
 
 			// nothing muted, or no list: nothing silenced.
-			return silenced.silence( channels, channel_count, list, 6, layout, MixgroupSet{ }, layout.m_volumes,
-			                         layout.m_volume_count ) == 0 &&
-			       silenced.silence( channels, channel_count, nullptr, 6, layout, muted, layout.m_volumes,
-			                         layout.m_volume_count ) == 0;
+			const channel_list_t unlisted{ channels, channel_count, nullptr, 6 };
+
+			return silenced.silence( list, layout, MixgroupSet{ }, layout.m_volumes, layout.m_volume_count ) == 0 &&
+			       silenced.silence( unlisted, layout, muted, layout.m_volumes, layout.m_volume_count ) == 0;
 		}
 
 		constexpr test_t tests[]{

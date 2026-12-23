@@ -6,18 +6,10 @@
 #include <cstddef>
 #include <cstdint>
 
-// Steam profile pictures for the screens' lists: the coop lobby's invite
-// list and the boards' rows. A list says which users
-// it shows (request); the frames then ask Steam for their pictures, a few
-// per frame at most (tick), so a list that fills with new runners never
-// hitches on one frame (a user who is not a friend is asked for first by
-// the loader). A picture Steam is still fetching is asked for again a few
-// times, never on every frame. A picture that arrives becomes a UI image
-// (ui_images.h), and the row shows a neutral square until then. Pictures of
-// users no longer listed stay while there is room, so a list scrolled back
-// shows them at once, and the longest unlisted go first once a new user
-// needs the room: the cache never holds more than capacity. Every image is
-// freed when the screen closes. Game thread.
+// Steam profile pictures for the screens' lists: the coop lobby's invite list and the boards' rows.
+// A list says which users it shows (request); the frames then ask Steam for their pictures, a few per frame at most
+// (tick), so a list that fills with new runners never hitches. A picture becomes a UI image (ui_images.h), and the
+// row shows a neutral square until then. Every image is freed when the screen closes. Game thread.
 namespace p2sr {
 
 	// where a user's Steam picture is.
@@ -48,7 +40,9 @@ namespace p2sr {
 		// pictures cost well under a millisecond, and a full board window
 		// (64 runners) loads in 16 frames.
 		static constexpr std::size_t loads_per_tick{ 4 };
-		static constexpr float       settle_seconds{ 0.1f };
+
+		// how long a list has to rest before take_arrivals( ) says yes.
+		static constexpr float settle_seconds{ 0.1f };
 
 		// a picture Steam is fetching is asked for again after retry_delay( tries
 		// so far ) seconds: quickly at first, then every few seconds (a cold
@@ -95,24 +89,21 @@ namespace p2sr {
 		}
 
 		// the users listed now (SteamID64s, the ones in view first; 0 and
-		// repeats are skipped): new users are asked for on the next ticks,
-		// in this order. Steam isn't asked here. users no longer listed keep
-		// a picture they have while there is room, the longest unlisted
-		// freed first; one still waiting for Steam is dropped.
+		// repeats are skipped): new ones are asked for on the next ticks, in
+		// this order. users no longer listed keep a picture they have while
+		// there is room, the longest unlisted freed first; one still waiting
+		// for Steam is dropped.
 		void request( const std::uint64_t* ids, std::size_t count );
 
 		// seconds since the last call, while the list shows: asks Steam for
-		// at most loads_per_tick pictures that are due (new users, and the
-		// ones Steam is fetching when their retry is due), listed order
-		// first. true when a picture became ready. with nothing to wait
-		// for it returns at once.
+		// at most loads_per_tick pictures that are due, listed order first.
+		// true when a picture became ready. with nothing to wait for it
+		// returns at once.
 		bool tick( float seconds );
 
-		// true once when pictures arrived since the last request (or the
-		// last true), none is due now and the list wasn't requested for
-		// settle_seconds: the list shows them then. a list that scrolls
-		// shows its pictures as it binds new rows, and once it stops, a
-		// burst of pictures costs it one update, never one a frame.
+		// true once when pictures arrived since the last request (or the last
+		// true), none is due now and the list rested for settle_seconds: the
+		// list shows them then, so a burst of pictures costs it one update.
 		bool take_arrivals( ) noexcept;
 
 		// the source a row's img shows ("?p2sr/image/..."); empty while the
@@ -141,21 +132,42 @@ namespace p2sr {
 			char            m_source[ 48 ];
 		};
 
+		entry_t* find( std::uint64_t id ) noexcept;
+
+		// the two halves of request( ): the entries of the users listed now, in
+		// the list's order, then as many of the others as there is room for.
+		using entries_t = std::array< entry_t, capacity >;
+		std::size_t keep_listed( const std::uint64_t* ids, std::size_t count, entries_t& kept );
+		std::size_t keep_unlisted( entries_t& kept, std::size_t kept_count );
+
+		// asks Steam for the entry's picture; true when it became ready.
 		bool load( entry_t& entry );
+
+		// makes the picture in m_scratch the entry's image.
+		bool add_image( entry_t& entry );
 		void drop( entry_t& entry );
 
-		load_fn_t                       m_load{ };
-		void*                           m_load_context{ };
-		images_t                        m_images{ ui_images( ) };
-		std::array< entry_t, capacity > m_entries{ };
-		std::size_t                     m_count{ };
-		std::size_t                     m_waiting{ };  // entries Steam is still to answer
-		std::size_t                     m_due_now{ };  // of them, due now
-		float                           m_quiet{ };    // seconds since the last request
-		bool                            m_arrived{ };  // pictures became ready since the last request or take_arrivals
-		std::uint32_t                   m_requests{ };
-		inline static std::uint32_t     m_serial{ };   // image names are shared across screens on the game thread
-		avatar_t                        m_scratch{ };  // what Steam copies a picture into
+		// where pictures come from and go to.
+		load_fn_t m_load{ };
+		void*     m_load_context{ };
+		images_t  m_images{ ui_images( ) };
+
+		// the users kept, and how many of them Steam is still to answer.
+		entries_t   m_entries{ };
+		std::size_t m_count{ };
+		std::size_t m_waiting{ };
+		std::size_t m_due_now{ };  // of the waiting ones, due now
+
+		// since the last request: seconds, and whether pictures arrived (or since take_arrivals).
+		float         m_quiet{ };
+		bool          m_arrived{ };
+		std::uint32_t m_requests{ };
+
+		// numbers the images: their names are shared across screens on the game thread.
+		inline static std::uint32_t m_serial{ };
+
+		// what Steam copies a picture into.
+		avatar_t m_scratch{ };
 	};
 
 	// board rows (anything with m_ids[ 2 ] and m_avatars[ 2 ][ ]): asks for

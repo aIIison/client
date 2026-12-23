@@ -11,15 +11,14 @@
 
 namespace p2sr {
 
-	// decide whether ExtractOccludedRenderables can return its input unchanged.
-	// the engine's occlusion system builds its edge list only from the world's
-	// func_occluder polygons, so with none every IsOccluded query is false.
+	// whether ExtractOccludedRenderables can return its input unchanged. the engine's occlusion system builds its
+	// edge list only from the world's func_occluder polygons, so with none every IsOccluded query is false.
 	bool occlusion_pass_redundant( const sdk::worldbrushdata_t* world_brush ) noexcept;
 
-	// CClientLeafSystem::BuildRenderablesList runs ExtractOccludedRenderables
-	// for every view, asking the engine about each studio model and static prop
-	// through a mutex-guarded IsOccluded call. No Portal 2 map ships occluders,
-	// so the pass always returns its input untouched; skip it in exactly that case.
+	// occlusion_skip: skips the occlusion pass on maps without occluders, which is every map Portal 2 ships.
+	//
+	// CClientLeafSystem::BuildRenderablesList runs ExtractOccludedRenderables for every view, asking the engine
+	// about each studio model and static prop through a mutex-guarded IsOccluded call.
 	class OcclusionSkip {
 	public:
 		~OcclusionSkip( );
@@ -51,11 +50,14 @@ namespace p2sr {
 
 		static OcclusionSkip* m_instance;
 
-		CallSitePatch                 m_call;
-		extract_fn_t                  m_original{ };
+		CallSitePatch m_call;
+		extract_fn_t  m_original{ };
+
+		// the engine's host_state.worldbrush: the loaded map, or null.
 		sdk::worldbrushdata_t* const* m_world_brush{ };
-		std::atomic_bool              m_enabled{ };
-		std::atomic< std::uint64_t >  m_skipped{ };
+
+		std::atomic_bool             m_enabled{ };
+		std::atomic< std::uint64_t > m_skipped{ };
 	};
 
 }

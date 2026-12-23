@@ -1,8 +1,12 @@
 #include "colour.h"
 
+#include "text.h"
+
 #include <algorithm>
 #include <cmath>
 #include <cstdio>
+
+// reading and writing colours as text, and turning them into hue, saturation and value and back.
 
 namespace p2sr {
 	namespace {
@@ -10,21 +14,16 @@ namespace p2sr {
 			return character == ' ' || character == '\t' || character == '\r' || character == '\n';
 		}
 
-		int hex_digit( char character ) noexcept {
-			if( character >= '0' && character <= '9' )
-				return character - '0';
-
-			if( character >= 'a' && character <= 'f' )
-				return character - 'a' + 10;
-
-			if( character >= 'A' && character <= 'F' )
-				return character - 'A' + 10;
-
-			return -1;
-		}
-
 		std::uint8_t channel_of( float value ) noexcept {
 			return static_cast< std::uint8_t >( std::lround( std::clamp( value, 0.0f, 1.0f ) * 255.0f ) );
+		}
+
+		// one channel of a hex colour's digits. the short forms double each digit: #F80 is #FF8800.
+		std::uint8_t channel_at( const int* digits, std::size_t index, bool short_form ) noexcept {
+			if( short_form )
+				return static_cast< std::uint8_t >( digits[ index ] * 17 );
+
+			return static_cast< std::uint8_t >( digits[ index * 2 ] * 16 + digits[ index * 2 + 1 ] );
 		}
 	}
 
@@ -32,36 +31,40 @@ namespace p2sr {
 		if( !text )
 			return false;
 
+		// blanks and a '#' may come first.
 		while( blank( *text ) )
 			++text;
 
 		if( *text == '#' )
 			++text;
 
+		// the digits, at most eight.
 		int         digits[ 8 ]{ };
 		std::size_t count = 0;
 
-		for( ; hex_digit( *text ) >= 0; ++text ) {
+		for( ; hex_value( *text ) >= 0; ++text ) {
 			if( count == 8 )
 				return false;
 
-			digits[ count++ ] = hex_digit( *text );
+			digits[ count++ ] = hex_value( *text );
 		}
+
+		// only blanks may follow, and the number of digits has to be one of the forms.
 		while( blank( *text ) )
 			++text;
 
-		if( *text != '\0' || ( count != 3 && count != 4 && count != 6 && count != 8 ) )
+		const bool known_form = count == 3 || count == 4 || count == 6 || count == 8;
+		if( *text != '\0' || !known_form )
 			return false;
 
-		// the short forms double each digit: #F80 is #FF8800.
+		// the alpha is opaque unless it was written.
 		const bool short_form = count < 6;
-		const auto channel    = [ & ]( std::size_t index ) {
-            return static_cast< std::uint8_t >( short_form ? digits[ index ] * 17
-			                                                  : digits[ index * 2 ] * 16 + digits[ index * 2 + 1 ] );
-		};
+		const bool alpha      = count == 4 || count == 8;
 
-		const bool alpha = count == 4 || count == 8;
-		out              = { channel( 0 ), channel( 1 ), channel( 2 ), alpha ? channel( 3 ) : std::uint8_t{ 255 } };
+		out.m_r = channel_at( digits, 0, short_form );
+		out.m_g = channel_at( digits, 1, short_form );
+		out.m_b = channel_at( digits, 2, short_form );
+		out.m_a = alpha ? channel_at( digits, 3, short_form ) : std::uint8_t{ 255 };
 
 		if( format )
 			*format = alpha ? colour_format_t::rgba : colour_format_t::rgb;
@@ -95,15 +98,18 @@ namespace p2sr {
 		while( blank( *text ) )
 			++text;
 
+		// at most three digits.
 		int         value  = 0;
 		std::size_t digits = 0;
 
-		for( ; *text >= '0' && *text <= '9'; ++text ) {
+		for( ; decimal_digit( *text ); ++text ) {
 			value = value * 10 + ( *text - '0' );
 
 			if( ++digits > 3 )
 				return false;
 		}
+
+		// only blanks may follow.
 		while( blank( *text ) )
 			++text;
 
@@ -115,17 +121,22 @@ namespace p2sr {
 	}
 
 	hsv_t to_hsv( const rgba_t& colour ) noexcept {
+		// how bright the brightest channel is, and how far the darkest is below it.
 		const float r       = colour.m_r / 255.0f;
 		const float g       = colour.m_g / 255.0f;
 		const float b       = colour.m_b / 255.0f;
 		const float maximum = std::max( { r, g, b } );
 		const float delta   = maximum - std::min( { r, g, b } );
 
-		hsv_t hsv{ 0.0f, maximum > 0.0f ? delta / maximum : 0.0f, maximum };
+		hsv_t hsv{ };
+		hsv.m_s = maximum > 0.0f ? delta / maximum : 0.0f;
+		hsv.m_v = maximum;
 
+		// a grey has no hue.
 		if( delta <= 0.0f )
 			return hsv;
 
+		// the brightest channel says which third of the wheel the hue is in, the other two where in it.
 		if( maximum == r )
 			hsv.m_h = 60.0f * ( ( g - b ) / delta );
 		else if( maximum == g )
@@ -140,9 +151,12 @@ namespace p2sr {
 	}
 
 	rgba_t from_hsv( const hsv_t& hsv, std::uint8_t alpha ) noexcept {
+		// one turn of the wheel: 0 to 360.
 		float hue = std::fmod( hsv.m_h, 360.0f );
-		if( hue < 0.0f || !std::isfinite( hue ) )
-			hue = std::isfinite( hue ) ? hue + 360.0f : 0.0f;
+		if( !std::isfinite( hue ) )
+			hue = 0.0f;
+		else if( hue < 0.0f )
+			hue += 360.0f;
 
 		const float saturation = std::clamp( hsv.m_s, 0.0f, 1.0f );
 		const float value      = std::clamp( hsv.m_v, 0.0f, 1.0f );
@@ -153,26 +167,35 @@ namespace p2sr {
 		const float second = chroma * ( 1.0f - std::fabs( std::fmod( sixth, 2.0f ) - 1.0f ) );
 		const float lift   = value - chroma;
 
-		float r{ }, g{ }, b{ };
+		// the hue's sixth says which channel gets most and which one is second; the third stays 0.
+		float r{ };
+		float g{ };
+		float b{ };
 
 		switch( static_cast< int >( sixth ) % 6 ) {
 		case 0:
-			r = chroma, g = second;
+			r = chroma;
+			g = second;
 			break;
 		case 1:
-			r = second, g = chroma;
+			r = second;
+			g = chroma;
 			break;
 		case 2:
-			g = chroma, b = second;
+			g = chroma;
+			b = second;
 			break;
 		case 3:
-			g = second, b = chroma;
+			g = second;
+			b = chroma;
 			break;
 		case 4:
-			r = second, b = chroma;
+			r = second;
+			b = chroma;
 			break;
 		default:
-			r = chroma, b = second;
+			r = chroma;
+			b = second;
 			break;
 		}
 

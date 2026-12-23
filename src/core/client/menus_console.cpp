@@ -4,6 +4,7 @@
 #include "feature_table.h"
 #include "game_part.h"
 #include "game_state.h"
+#include "part_callbacks.h"
 #include "run/run_mode.h"
 #include "ui_backend.h"
 
@@ -11,12 +12,6 @@
 
 // the client's console: what it reads from the game, how it pauses it, and how it takes the place of the game's own.
 namespace p2sr {
-
-	namespace {
-		// what the console asks the game's engine.
-		template < auto function >
-		constexpr auto engine_callback = member_callback< &Client::game, &GamePart::m_engine, function >;
-	}
 
 	// it shows the game's console output and runs the game's console underneath. without the
 	// engine bridge's capture it doesn't open, and the game's own console stays.

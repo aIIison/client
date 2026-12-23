@@ -55,7 +55,7 @@ namespace p2sr::tests {
 			const Stack   stack( address );
 
 			return address.add( sizeof( std::uintptr_t ) ).to< std::uintptr_t >( ) == frame[ 1 ] &&
-			       stack.ReturnAddress( ).as< void* >( ) == reinterpret_cast< void* >( &original ) &&
+			       stack.return_address( ).as< void* >( ) == reinterpret_cast< void* >( &original ) &&
 			       stack.arg( 0 ).to< std::uintptr_t >( ) == frame[ 2 ] &&
 			       stack.next( ).as< std::uintptr_t >( ) == frame[ 0 ];
 		}

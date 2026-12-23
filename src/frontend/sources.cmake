@@ -1,6 +1,5 @@
-# frontend/: front-end trims, the menu cursor, the pause, console and chat
-# takeovers, the load hooks, the coop lobby's match session and the
-# leaderboard guard.
+# frontend/: hiding the stock front end, the client's menus in place of the stock ones, the load hooks,
+# the coop lobby's match session, the boot screen's stages and the leaderboard guard.
 # list every file explicitly; *_windows.cpp / *_linux.cpp are picked per OS.
 list(APPEND P2SR_LIBRARY_SOURCES
   src/frontend/chat_takeover.cpp
@@ -11,6 +10,7 @@ list(APPEND P2SR_LIBRARY_SOURCES
   src/frontend/load_hooks.cpp
   src/frontend/map_from_challenge.cpp
   src/frontend/match_lobby.cpp
+  src/frontend/match_lobby_steam.cpp
   src/frontend/menu_cursor.cpp
   src/frontend/pause_takeover.cpp
   src/frontend/signatures_windows.cpp

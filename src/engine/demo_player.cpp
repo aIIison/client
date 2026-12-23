@@ -10,6 +10,49 @@
 
 namespace p2sr {
 
+	namespace {
+		// a direct call in the engine and the function it calls; both null when it wasn't found.
+		struct call_t {
+			Address m_call;
+			Address m_target;
+
+			// the call's own five bytes, which a patch checks before it goes in.
+			std::vector< std::uint8_t > bytes( ) const {
+				const std::uint8_t* first = m_call.as< const std::uint8_t* >( );
+				return { first, first + 5 };
+			}
+		};
+
+		// the call offset bytes into what signature finds.
+		call_t find_call( const Module& engine, const char* signature, std::ptrdiff_t offset ) {
+			const Address site = signature ? engine.find( signature ) : Address{ };
+			const Address call = site.add( offset );
+
+			const Address target = call.call_target( );
+			if( !site || !engine.contains( target ) )
+				return { };
+
+			return { call, target };
+		}
+
+		// the player's pointer is in CClientState::Disconnect, as the recorder's is: the operand of `mov ecx, [imm32]`
+		// or `mov eax, [imm32]`. it is checked against the engine's RTTI, which is in front of the VMT. null when any of
+		// that isn't there.
+		sdk::CDemoPlayer* find_player( const Module& engine, const game::engine_signatures_t& signatures ) {
+			const Address disconnect = engine.find( signatures.client_state_disconnect );
+			const Address operand    = disconnect.add( signatures.xref_client_state_disconnect_demo_player );
+			const bool    loads      = operand && ( operand.operand< std::uint16_t >( -2 ) == 0x0d8b ||
+                                            operand.operand< std::uint8_t >( -1 ) == 0xa1 );
+			if( !loads )
+				return nullptr;
+
+			auto*  player  = operand.to< Address >( ).to< sdk::CDemoPlayer* >( );
+			void** methods = vmt_of( player );
+
+			return methods && engine.contains( Address{ methods[ -1 ] } ) ? player : nullptr;
+		}
+	}
+
 	DemoPlayer*                                  DemoPlayer::m_instance{ };
 	std::atomic< DemoPlayer::read_command_fn_t > DemoPlayer::m_original{ };
 	std::atomic_bool                             DemoPlayer::m_blocked{ };
@@ -22,6 +65,35 @@ namespace p2sr {
 		remove( );
 	}
 
+	const char* DemoPlayer::patch_read_command( const Module& engine, const game::engine_signatures_t& signatures ) {
+		const call_t read = find_call( engine, signatures.demo_console_command, signatures.xref_demo_console_command );
+		if( !read.m_call )
+			return "demo start: the demo player's console command read wasn't found; single-player demos start as "
+			       "they are, not aligned to their tick pairs, and demo commands aren't blocked";
+
+		// all the hook needs is there before the patch goes in.
+		m_original.store( read.m_target.as< read_command_fn_t >( ), std::memory_order_release );
+		m_blocked.store( false, std::memory_order_relaxed );
+		m_instance = this;
+
+		void* const replacement = reinterpret_cast< void* >( &ReadConsoleCommand );
+		if( m_read_command.install( read.m_call.as< void* >( ), read.bytes( ), replacement ) )
+			return nullptr;
+
+		m_instance = nullptr;
+		return "demo start: the demo player's console command read couldn't be patched; single-player demos start as "
+		       "they are, not aligned to their tick pairs, and demo commands aren't blocked";
+	}
+
+	void DemoPlayer::patch_stop( const Module& engine, const game::engine_signatures_t& signatures ) {
+		const call_t stop = find_call( engine, signatures.demo_stop, signatures.xref_demo_stop );
+		if( !stop.m_call )
+			return;
+
+		m_stop_original.store( stop.m_target.as< stop_client_fn_t >( ), std::memory_order_release );
+		m_stop.install( stop.m_call.as< void* >( ), stop.bytes( ), reinterpret_cast< void* >( &ReachedStop ) );
+	}
+
 	bool DemoPlayer::install( const portal2_modules_t& modules, const game::engine_signatures_t& signatures,
 	                          sdk::IVEngineClient* engine_client, const char*& problem ) {
 		problem = nullptr;
@@ -29,75 +101,35 @@ namespace p2sr {
 		if( m_installed || m_instance )
 			return false;
 
-		if( !engine_client || !signatures.client_state_disconnect ||
-		    !signatures.xref_client_state_disconnect_demo_player || !signatures.demo_player_is_skipping_slot ||
-		    !signatures.demo_console_command ) {
+		// is the demo player known on this OS?
+		const bool player_known = signatures.client_state_disconnect &&
+		                          signatures.xref_client_state_disconnect_demo_player;
+		const bool calls_known = signatures.demo_player_is_skipping_slot && signatures.demo_console_command;
+		if( !engine_client || !player_known || !calls_known ) {
 			problem = "demo start: the demo player isn't known on this OS; single-player demos start as they are, not "
 			          "aligned to their tick pairs, and demo commands aren't blocked";
 
 			return false;
 		}
 
-		// the player's pointer, as the recorder's: the operand of
-		// `mov ecx, [imm32]` in CClientState::Disconnect, checked against
-		// the engine's RTTI as the recorder is.
-		const Address disconnect = modules.m_engine.find( signatures.client_state_disconnect );
-		const Address operand    = disconnect ? disconnect.add( signatures.xref_client_state_disconnect_demo_player )
-		                                      : Address{ };
-		const bool    loads      = operand && ( operand.operand< std::uint16_t >( -2 ) == 0x0d8b ||
-                                        operand.operand< std::uint8_t >( -1 ) == 0xa1 );
-		auto*         player     = loads ? operand.to< Address >( ).to< sdk::CDemoPlayer* >( ) : nullptr;
-
-		void** methods = vmt_of( player );
-		if( !methods || !modules.m_engine.contains( Address{ methods[ -1 ] } ) ) {
+		sdk::CDemoPlayer* player = find_player( modules.m_engine, signatures );
+		if( !player ) {
 			problem = "demo start: the demo player wasn't found; single-player demos start as they are, not aligned to "
 			          "their tick pairs, and demo commands aren't blocked";
 
 			return false;
 		}
 
-		const Address site = modules.m_engine.find( signatures.demo_console_command );
-		const Address call = site ? site.add( signatures.xref_demo_console_command ) : Address{ };
-
-		const Address target = call ? call.call_target( ) : Address{ };
-		if( !site || !modules.m_engine.contains( target ) ) {
-			problem = "demo start: the demo player's console command read wasn't found; single-player demos start as "
-			          "they are, not aligned to their tick pairs, and demo commands aren't blocked";
-
+		problem = patch_read_command( modules.m_engine, signatures );
+		if( problem )
 			return false;
-		}
-
-		const std::uint8_t*               bytes = call.as< const std::uint8_t* >( );
-		const std::vector< std::uint8_t > expected( bytes, bytes + 5 );
-		m_original.store( target.as< read_command_fn_t >( ), std::memory_order_release );
-		m_blocked.store( false, std::memory_order_relaxed );
-		m_instance = this;
-
-		if( !m_read_command.install( call.as< void* >( ), expected,
-		                             reinterpret_cast< void* >( &ReadConsoleCommand ) ) ) {
-			m_instance = nullptr;
-			problem    = "demo start: the demo player's console command read couldn't be patched; single-player demos "
-			             "start as they are, not aligned to their tick pairs, and demo commands aren't blocked";
-
-			return false;
-		}
 
 		m_engine_client = engine_client;
 		m_player        = player;
 		m_installed     = true;
 
-		// a demo's own end: the call in the dem_stop case. the rest
-		// works without it; a run's demo list then ends after its first demo.
-		const Address stop_site = signatures.demo_stop ? modules.m_engine.find( signatures.demo_stop ) : Address{ };
-		const Address stop_call = stop_site ? stop_site.add( signatures.xref_demo_stop ) : Address{ };
-
-		const Address stop_target = stop_call ? stop_call.call_target( ) : Address{ };
-		if( stop_site && modules.m_engine.contains( stop_target ) ) {
-			const std::uint8_t* stop_bytes = stop_call.as< const std::uint8_t* >( );
-			m_stop_original.store( stop_target.as< stop_client_fn_t >( ), std::memory_order_release );
-			m_stop.install( stop_call.as< void* >( ), { stop_bytes, stop_bytes + 5 },
-			                reinterpret_cast< void* >( &ReachedStop ) );
-		}
+		// a demo's own end. the rest works without it; a run's demo list then ends after its first demo.
+		patch_stop( modules.m_engine, signatures );
 
 		if( !m_stop.installed( ) )
 			problem =

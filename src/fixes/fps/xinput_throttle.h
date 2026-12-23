@@ -9,24 +9,21 @@
 
 namespace p2sr {
 
-	// slots that last reported ERROR_DEVICE_NOT_CONNECTED are re-probed at most
-	// this often; a connected controller is still read on every poll.
+	// slots that last reported ERROR_DEVICE_NOT_CONNECTED are re-probed at most this often; a connected controller is
+	// still read on every poll.
 	inline constexpr std::uint64_t xinput_absent_probe_interval_ms{ 1000 };
 
-	// XInputGetState's result for an empty slot (winerror.h's
-	// ERROR_DEVICE_NOT_CONNECTED), spelled out so fixes/ needs no OS header.
+	// XInputGetState's result for an empty slot (winerror.h's ERROR_DEVICE_NOT_CONNECTED), spelled out so fixes/ needs
+	// no OS header.
 	inline constexpr std::uint32_t xinput_device_not_connected{ 1167 };
 
-	// decide whether one XInputGetState call may reuse the slot's last
-	// not-connected result instead of reaching the driver stack.
+	// whether one XInputGetState call may reuse the slot's last not-connected result instead of asking the driver.
 	bool xinput_probe_skippable( bool absent, std::uint64_t now, std::uint64_t next_probe ) noexcept;
 
-	// Portal 2's inputsystem calls XInputGetState for all four slots on every
-	// input poll. With no controller attached each call fails through the
-	// Steam overlay's XInput hooks, which enumerate devices through SetupAPI on
-	// the main thread. Valve's later inputsystem re-probes absent controllers
-	// only every 0.5-20 seconds; this applies the same policy to the stored
-	// function pointer without changing results for connected controllers.
+	// xinput_throttle: asks an empty controller slot for its state once a second instead of on every input poll.
+	//
+	// inputsystem polls all four slots, and each call for an empty one fails through the Steam overlay's XInput
+	// hooks, which enumerate devices on the main thread. Valve's later inputsystem re-probes only every 0.5-20 s.
 	class XInputThrottle {
 	public:
 		~XInputThrottle( );
@@ -59,9 +56,13 @@ namespace p2sr {
 
 		static constexpr std::uint32_t slot_count{ 4 };
 
-		VmtHook                      m_get_state;
-		bool                         m_absent[ slot_count ]{ };
-		std::uint64_t                m_next_probe[ slot_count ]{ };
+		// inputsystem's stored XInputGetState pointer.
+		VmtHook m_get_state;
+
+		// each controller slot: whether it was empty, and when to ask again (now_ms).
+		bool          m_absent[ slot_count ]{ };
+		std::uint64_t m_next_probe[ slot_count ]{ };
+
 		std::atomic_bool             m_enabled{ };
 		std::atomic< std::uint64_t > m_skipped{ };
 	};

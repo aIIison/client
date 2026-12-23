@@ -8,10 +8,8 @@
 
 namespace p2sr {
 
-	// the settings files, inside the user data folder: settings.ini holds what
-	// a player chooses in a menu, state.ini what the client remembers. both
-	// are small INI-style text files the client rewrites; people may edit
-	// settings.ini by hand while the game is closed:
+	// the settings files, inside the user data folder: settings.ini holds what a player chooses in a menu,
+	// state.ini what the client remembers. people may edit settings.ini by hand while the game is closed:
 	//
 	//   # comment
 	//   version = 3
@@ -22,15 +20,13 @@ namespace p2sr {
 	//   crosshair_colour = "#FF7F00"
 	//   feature_no_weapon_sway = off
 	//   feature_no_weapon_sway @ coop = on
-	//
-	// only values that differ from their default are written. a [section] in
-	// settings.ini is a heading for the reader: names are looked up wherever
-	// they are. in state.ini the section is the name's prefix ([cm] board_tab
-	// is cm.board_tab; [client] holds names without a dot). toggles read on,
-	// off, true, false, 1 or 0 and are written on or off; choices are written
-	// bare; text is double-quoted with \\, \", \n, \r and \t escapes; numbers
-	// are plain decimals with a '.' whatever the locale. "name @ place = value"
-	// is the setting's value in a place (words of [A-Za-z0-9_./-]).
+
+	// only values that differ from their default are written, and "name @ place = value" is the value in one
+	// place (words of [A-Za-z0-9_./-]). a [section] in settings.ini is only a heading; in state.ini it is the
+	// name's prefix: [cm] board_tab is cm.board_tab, and [client] holds names without a dot.
+
+	// toggles read on, off, true, false, 1 or 0 and are written on or off; choices are written bare; text is
+	// double-quoted with \\, \", \n, \r and \t escapes; numbers are plain decimals with a '.' whatever the locale.
 	inline constexpr const char*   settings_file_name{ "settings.ini" };
 	inline constexpr std::uint32_t settings_file_version{ 3 };
 	inline constexpr const char*   state_file_name{ "state.ini" };
@@ -81,11 +77,9 @@ namespace p2sr {
 	// its label, description, default and the values it takes.
 	std::string setting_comment( const setting_info_t& info );
 
-	// the old single file, read once and then moved into backups/ (version
-	// 2; version 1 files kept setting profiles: a "profile = ..." line and
-	// [shared], [challenge_mode], [fullgame] and [practice] sections. they
-	// still read: [shared] and [challenge_mode] give the values (the latter
-	// wins), the other two sections and the profile line are ignored).
+	// the old single file, read once and then moved into backups/. version 1 files kept setting profiles and
+	// still read: [shared] and [challenge_mode] give the values (the latter wins), while [fullgame],
+	// [practice] and the "profile = ..." line are ignored.
 	inline constexpr const char*   config_file_name{ "config.ini" };
 	inline constexpr std::uint32_t config_file_version{ 2 };
 	inline constexpr const char*   config_backup_folder{ "backups" };

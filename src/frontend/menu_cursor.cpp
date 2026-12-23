@@ -1,5 +1,6 @@
 #include "menu_cursor.h"
 
+#include "callback.h"
 #include "console.h"
 #include "engine_signatures.h"
 #include "frontend_interface.h"
@@ -27,19 +28,19 @@ namespace p2sr {
 			return false;
 
 		remove( );
+
 		m_events         = &events;
 		m_wanted         = wanted;
 		m_wanted_context = context;
 		m_problem        = nullptr;
-		events.add_listener< frame_event_t >( &on_frame, this );
+		events.add_listener< frame_event_t >( member_callback< &MenuCursor::on_frame >, this );
 
 		return true;
 	}
 
 	void MenuCursor::remove( ) {
-		// the input system isn't called here: the client shuts down when the
-		// process exits, after the game unloaded it. our context and whether
-		// it is on stay as they are, so installing again reuses it.
+		// the client shuts down as the process exits, when the input system may be gone, so it isn't called
+		// here.
 		if( m_events )
 			m_events->remove_listeners( this );
 
@@ -48,10 +49,10 @@ namespace p2sr {
 		m_wanted_context = nullptr;
 	}
 
-	// the input stack and our context on it, pushed once. the game pushes
-	// all of its contexts while it starts, before any client screen opens,
-	// so ours is the topmost, and it pops only at shutdown.
+	// the game puts all of its contexts on the stack while it starts, before any client screen opens, so
+	// ours is on top. it takes them off only at shutdown.
 	bool MenuCursor::connect( ) noexcept {
+		// the game's stack, and our context on it.
 		const game::engine_signatures_t& engine = game::portal2_engine_signatures( );
 		m_input_stack = frontend::find_interface< sdk::IInputStackSystem >( engine.input_system_module );
 		if( !m_input_stack ) {
@@ -67,14 +68,12 @@ namespace p2sr {
 			return false;
 		}
 
-		// a new context is enabled with the arrow cursor and no capture; it
-		// is switched on only while a screen is open.
+		// a new context starts out enabled, and this one only is while a screen is open.
 		m_input_stack->SetCursorVisible( m_input_context, true );
 		m_input_stack->SetMouseCapture( m_input_context, false );
 		m_input_stack->EnableInputContext( m_input_context, false );
 
-		// the client's IN_ClearStates, for the mouse look (see enable); a
-		// game without it keeps the old handover.
+		// the client's IN_ClearStates, which enable( ) calls when the game has it.
 		m_client = engine.client_clear_input_slot
 		               ? frontend::find_interface< sdk::IBaseClientDLL >( engine.client_module )
 		               : nullptr;
@@ -88,11 +87,9 @@ namespace p2sr {
 
 		m_input_stack->EnableInputContext( m_input_context, enabled );
 
-		// the game's mouse look doesn't know the cursor was free: it counted
-		// the cursor's distance from the window's centre as turning and
-		// applied it when the mouse came back, so the view snapped. the
-		// client's IN_ClearStates throws that movement away and puts the
-		// cursor back at the centre.
+		// the game's mouse look doesn't know that the cursor was free. it would take its distance from the
+		// window's centre as a turn, and the view would snap. IN_ClearStates throws that away and puts the
+		// cursor back in the centre.
 		if( m_client )
 			m_client->IN_ClearStates( );
 	}
@@ -109,25 +106,24 @@ namespace p2sr {
 			std::snprintf( buffer, size, "%s", m_shown ? "shown for a client screen" : "the game's" );
 	}
 
-	void MenuCursor::on_frame( void* context, const frame_event_t& ) {
-		auto* cursor = static_cast< MenuCursor* >( context );
-		if( cursor->m_problem )
+	void MenuCursor::on_frame( const frame_event_t& ) {
+		if( m_problem )
 			return;
 
-		// the per-frame cost: one call and a compare of two bools.
-		const menu_cursor_step_t step = menu_cursor_step( cursor->m_wanted( cursor->m_wanted_context ),
-		                                                  cursor->m_shown );
+		// most frames end here, after one call and a compare.
+		const menu_cursor_step_t step = menu_cursor_step( m_wanted( m_wanted_context ), m_shown );
 		if( step == menu_cursor_step_t::keep )
 			return;
 
-		if( !cursor->m_input_context && !cursor->connect( ) ) {
-			console_print( "[p2sr] menu cursor unavailable: %s\n", cursor->m_problem );
+		// the first screen that wants the cursor connects it.
+		if( !m_input_context && !connect( ) ) {
+			console_print( "[p2sr] menu cursor unavailable: %s\n", m_problem );
 			return;
 		}
 
 		const bool show = step == menu_cursor_step_t::show;
-		cursor->enable( show );
-		cursor->m_shown = show;
+		enable( show );
+		m_shown = show;
 		console_detail( show ? "[p2sr] menu cursor: shown\n" : "[p2sr] menu cursor: back to the game\n" );
 	}
 

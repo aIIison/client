@@ -29,17 +29,18 @@ namespace p2sr {
 			return false;
 		}
 
+		// stages count only from this thread.
 		m_problem  = nullptr;
 		m_thread   = os::current_thread_id( );
 		m_instance = this;
 
-		// a core loaded after the engine (never through p2sr) finds tier0 there.
+		// a client loaded after the engine, not through p2sr, finds tier0 there already.
 		if( const std::uintptr_t base = os::find_module( tier0 ) ) {
 			hook( base );
 			return hooked( );
 		}
 
-		// the watch lasts for the process; once removed it does nothing.
+		// the watch can't be taken back, but it no longer reports anything once this is removed.
 		if( !m_watching && !os::watch_library_loads( &library_loaded, nullptr ) ) {
 			m_instance = nullptr;
 			m_problem  = "module loads can't be watched";
@@ -51,7 +52,7 @@ namespace p2sr {
 		return true;
 	}
 
-	// the detour stays: a thread may be inside it.
+	// the detour stays in, as a thread may be inside it.
 	void StartupStages::remove( ) {
 		m_listener         = nullptr;
 		m_listener_context = nullptr;
@@ -62,11 +63,14 @@ namespace p2sr {
 		m_listener         = listener;
 	}
 
-	// under the loader lock, before tier0 runs: nothing here loads a module.
+	// this runs under the loader lock, before tier0's own code, so nothing here may load a module.
 	void StartupStages::library_loaded( const char* name, std::uintptr_t base, std::size_t, void* ) {
 		StartupStages* const instance = m_instance;
 		const char* const    tier0    = game::portal2_engine_signatures( ).tier0_module;
-		if( instance && !instance->hooked( ) && tier0 && std::strcmp( name, tier0 ) == 0 )
+		if( !instance || instance->hooked( ) )
+			return;
+
+		if( tier0 && std::strcmp( name, tier0 ) == 0 )
 			instance->hook( base );
 	}
 
@@ -74,12 +78,14 @@ namespace p2sr {
 		const game::frontend_signatures_t& names = game::portal2_frontend_signatures( );
 		const Module                       module{ Address{ tier0 } };
 
+		// the export, checked before a byte of it changes.
 		const Address log{ os::module_export( tier0, names.startup_stage_export ) };
 		if( !log || !module.matches( log, names.startup_stage_log ) ) {
 			m_problem = "tier0's COM_TimestampedLog wasn't found";
 			return;
 		}
 
+		// until the original is there, a stage goes nowhere.
 		m_original.store( nullptr, std::memory_order_relaxed );
 
 		if( !m_detour.install( log.as< void* >( ), names.startup_stage_log_prologue,
@@ -91,7 +97,7 @@ namespace p2sr {
 		m_original.store( reinterpret_cast< log_fn_t >( m_detour.trampoline( ) ), std::memory_order_release );
 	}
 
-	// any thread. tier0 formats the message itself, so it gets it whole.
+	// this runs on any thread. the message is put together here, so tier0 gets it as finished text.
 	void P2SR_CDECL StartupStages::COM_TimestampedLog( const char* format, ... ) {
 		StartupStages* const instance = m_instance;
 		const log_fn_t       original = instance ? instance->m_original.load( std::memory_order_acquire ) : nullptr;
@@ -104,11 +110,13 @@ namespace p2sr {
 		std::vsnprintf( message, sizeof( message ), format, arguments );
 		va_end( arguments );
 
+		// the boot screen follows only the main thread.
 		if( instance->m_listener && os::current_thread_id( ) == instance->m_thread ) {
 			++instance->m_stages;
 			instance->m_listener( instance->m_listener_context, format );
 		}
 
+		// tier0 logs it as ever.
 		original( "%s", message );
 	}
 

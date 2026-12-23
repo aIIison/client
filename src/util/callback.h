@@ -3,6 +3,7 @@
 #include <type_traits>
 #include <utility>
 
+// the plain function pointers the client calls back through, and binding a member function to one.
 namespace p2sr {
 
 	// prints one console line (console_print_line in the game); the shape
@@ -55,15 +56,13 @@ namespace p2sr {
 		};
 	}
 
-	// a plain callback of the void* context shape (docs/style.md) that calls
-	// a member function of the context object, so a sources table binds one
-	// in a line instead of a lambda that casts the context back:
+	// a plain callback of the void* context shape (docs/style.md) that calls a member function of the context
+	// object, so a sources table binds one in a line instead of a lambda that casts the context back:
 	//     sources.m_partner = member_callback< &Client::game, &GamePart::m_engine, &EngineBridge::coop_partner >;
-	// the path names data members, and member functions that return a
-	// reference, from the context's class down to the object whose member
-	// function takes the callback's arguments. it converts to
-	// any callback type that function can serve; a callback that returns
-	// void drops the function's result.
+
+	// the path names data members, and member functions that return a reference, from the context's class down to
+	// the object whose member function takes the callback's arguments. it converts to any callback type that
+	// function can serve; a callback that returns void drops the function's result.
 	template < auto... path >
 	inline constexpr detail::member_callback_t< path... > member_callback{ };
 

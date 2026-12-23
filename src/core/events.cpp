@@ -7,6 +7,7 @@ namespace p2sr {
 		if( !function || index >= event_count )
 			return false;
 
+		// the first free slot, unless this listener is there already.
 		auto&       listeners = m_listeners[ index ];
 		std::size_t free_slot = m_used[ index ];
 
@@ -18,9 +19,11 @@ namespace p2sr {
 				free_slot = slot;
 		}
 
+		// no room.
 		if( free_slot == max_listeners )
 			return false;
 
+		// take it.
 		listeners[ free_slot ] = { function, context };
 
 		if( free_slot == m_used[ index ] )
@@ -34,29 +37,34 @@ namespace p2sr {
 		if( index >= event_count )
 			return;
 
-		// clear the slot instead of compacting, so a dispatch in progress never
-		// skips or repeats a listener.
+		// clear the slot instead of compacting, so a dispatch in progress never skips or repeats a listener.
 		auto& listeners = m_listeners[ index ];
 
-		for( std::size_t slot = 0; slot < m_used[ index ]; ++slot )
+		for( std::size_t slot = 0; slot < m_used[ index ]; ++slot ) {
 			if( listeners[ slot ].m_function == function && listeners[ slot ].m_context == context )
 				listeners[ slot ] = { };
+		}
 
-		while( m_used[ index ] > 0 && !listeners[ m_used[ index ] - 1 ].m_function )
-			--m_used[ index ];
+		forget_free_slots( index );
 	}
 
 	void Events::remove_listeners( void* context ) noexcept {
 		for( std::size_t index = 0; index < event_count; ++index ) {
 			auto& listeners = m_listeners[ index ];
 
-			for( std::size_t slot = 0; slot < m_used[ index ]; ++slot )
+			for( std::size_t slot = 0; slot < m_used[ index ]; ++slot ) {
 				if( listeners[ slot ].m_function && listeners[ slot ].m_context == context )
 					listeners[ slot ] = { };
+			}
 
-			while( m_used[ index ] > 0 && !listeners[ m_used[ index ] - 1 ].m_function )
-				--m_used[ index ];
+			forget_free_slots( index );
 		}
+	}
+
+	// the free slots at the table's end.
+	void Events::forget_free_slots( std::size_t index ) noexcept {
+		while( m_used[ index ] > 0 && !m_listeners[ index ][ m_used[ index ] - 1 ].m_function )
+			--m_used[ index ];
 	}
 
 	bool Events::available( event_t event ) const noexcept {

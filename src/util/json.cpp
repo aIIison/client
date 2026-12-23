@@ -1,14 +1,29 @@
 #include "json.h"
 
+#include "text.h"
+
 #include <cmath>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
 #include <limits>
 #include <string>
+#include <utility>
+
+// JSON: the parser, reading members of what it parsed, and the writer.
 
 namespace p2sr::json {
 	namespace {
+		// puts one more digit at the end of a number; false, leaving it as it was, when it would overflow.
+		bool append_digit( std::int64_t& number, char character ) noexcept {
+			const int digit = character - '0';
+			if( number > ( ( std::numeric_limits< std::int64_t >::max )( ) - digit ) / 10 )
+				return false;
+
+			number = number * 10 + digit;
+			return true;
+		}
+
 		// a recursive descent parser over one buffer.
 		class Parser {
 		public:
@@ -16,6 +31,7 @@ namespace p2sr::json {
 			    : m_text{ text }, m_end{ text + size }, m_position{ text } {
 			}
 
+			// one value, with only blanks around it.
 			bool document( value_t& out ) {
 				skip_space( );
 
@@ -35,6 +51,7 @@ namespace p2sr::json {
 			}
 
 		private:
+			// the first reason is the one that counts.
 			bool fail( const char* reason ) {
 				if( m_error.empty( ) )
 					m_error = reason;
@@ -42,22 +59,43 @@ namespace p2sr::json {
 				return false;
 			}
 
+			// -- reading characters --
+
+			// whether the next character is this one.
+			bool at( char character ) const noexcept {
+				return m_position < m_end && *m_position == character;
+			}
+
+			bool at_digit( ) const noexcept {
+				return m_position < m_end && decimal_digit( *m_position );
+			}
+
+			// steps over the next character when it is this one.
+			bool take( char character ) noexcept {
+				if( !at( character ) )
+					return false;
+
+				++m_position;
+				return true;
+			}
+
 			void skip_space( ) noexcept {
-				while( m_position < m_end &&
-				       ( *m_position == ' ' || *m_position == '\t' || *m_position == '\n' || *m_position == '\r' ) )
+				while( at( ' ' ) || at( '\t' ) || at( '\n' ) || at( '\r' ) )
 					++m_position;
 			}
 
-			bool literal( const char* word ) noexcept {
+			// true, false or null.
+			bool literal( const char* word ) {
 				const std::size_t length = std::strlen( word );
-				if( static_cast< std::size_t >( m_end - m_position ) < length ||
-				    std::memcmp( m_position, word, length ) != 0 )
-					return false;
+				const auto        left   = static_cast< std::size_t >( m_end - m_position );
+				if( left < length || std::memcmp( m_position, word, length ) != 0 )
+					return fail( "bad literal" );
 
 				m_position += length;
-
 				return true;
 			}
+
+			// -- values --
 
 			bool value( value_t& out, std::size_t depth ) {
 				if( depth > max_depth )
@@ -66,6 +104,7 @@ namespace p2sr::json {
 				if( m_position >= m_end )
 					return fail( "unexpected end" );
 
+				// the first character says what it is.
 				switch( *m_position ) {
 				case '{':
 					return object( out, depth );
@@ -73,22 +112,18 @@ namespace p2sr::json {
 					return array( out, depth );
 				case '"':
 					out.m_type = type_t::string;
-
 					return string( out.m_text );
 				case 't':
 					out.m_type    = type_t::boolean;
 					out.m_boolean = true;
-
-					return literal( "true" ) || fail( "bad literal" );
+					return literal( "true" );
 				case 'f':
 					out.m_type    = type_t::boolean;
 					out.m_boolean = false;
-
-					return literal( "false" ) || fail( "bad literal" );
+					return literal( "false" );
 				case 'n':
 					out.m_type = type_t::null;
-
-					return literal( "null" ) || fail( "bad literal" );
+					return literal( "null" );
 				default:
 					return number( out );
 				}
@@ -99,15 +134,15 @@ namespace p2sr::json {
 				++m_position;
 				skip_space( );
 
-				if( m_position < m_end && *m_position == '}' ) {
-					++m_position;
+				// nothing in it?
+				if( take( '}' ) )
 					return true;
-				}
 
 				for( ;; ) {
 					skip_space( );
 
-					if( m_position >= m_end || *m_position != '"' )
+					// the member's name.
+					if( !at( '"' ) )
 						return fail( "expected a key" );
 
 					std::string key;
@@ -117,10 +152,10 @@ namespace p2sr::json {
 
 					skip_space( );
 
-					if( m_position >= m_end || *m_position != ':' )
+					if( !take( ':' ) )
 						return fail( "expected ':'" );
 
-					++m_position;
+					// its value.
 					skip_space( );
 					out.m_keys.push_back( std::move( key ) );
 					out.m_items.emplace_back( );
@@ -128,20 +163,17 @@ namespace p2sr::json {
 					if( !value( out.m_items.back( ), depth + 1 ) )
 						return false;
 
+					// the end, or another member.
 					skip_space( );
 
 					if( m_position >= m_end )
 						return fail( "unexpected end" );
 
-					if( *m_position == '}' ) {
-						++m_position;
+					if( take( '}' ) )
 						return true;
-					}
 
-					if( *m_position != ',' )
+					if( !take( ',' ) )
 						return fail( "expected ',' or '}'" );
-
-					++m_position;
 				}
 			}
 
@@ -150,10 +182,9 @@ namespace p2sr::json {
 				++m_position;
 				skip_space( );
 
-				if( m_position < m_end && *m_position == ']' ) {
-					++m_position;
+				// nothing in it?
+				if( take( ']' ) )
 					return true;
-				}
 
 				for( ;; ) {
 					skip_space( );
@@ -162,75 +193,21 @@ namespace p2sr::json {
 					if( !value( out.m_items.back( ), depth + 1 ) )
 						return false;
 
+					// the end, or another element.
 					skip_space( );
 
 					if( m_position >= m_end )
 						return fail( "unexpected end" );
 
-					if( *m_position == ']' ) {
-						++m_position;
+					if( take( ']' ) )
 						return true;
-					}
 
-					if( *m_position != ',' )
+					if( !take( ',' ) )
 						return fail( "expected ',' or ']'" );
-
-					++m_position;
 				}
 			}
 
-			static int hex_digit( char character ) noexcept {
-				if( character >= '0' && character <= '9' )
-					return character - '0';
-
-				if( character >= 'a' && character <= 'f' )
-					return character - 'a' + 10;
-
-				if( character >= 'A' && character <= 'F' )
-					return character - 'A' + 10;
-
-				return -1;
-			}
-
-			bool hex4( std::uint32_t& out ) noexcept {
-				if( m_end - m_position < 4 )
-					return false;
-
-				out = 0;
-
-				for( int index = 0; index < 4; ++index ) {
-					const int digit = hex_digit( m_position[ index ] );
-					if( digit < 0 )
-						return false;
-
-					out = ( out << 4 ) | static_cast< std::uint32_t >( digit );
-				}
-
-				m_position += 4;
-
-				return true;
-			}
-
-			static void append_utf8( std::string& out, std::uint32_t code_point ) {
-				if( code_point < 0x80 ) {
-					out += static_cast< char >( code_point );
-				}
-				else if( code_point < 0x800 ) {
-					out += static_cast< char >( 0xC0 | ( code_point >> 6 ) );
-					out += static_cast< char >( 0x80 | ( code_point & 0x3F ) );
-				}
-				else if( code_point < 0x10000 ) {
-					out += static_cast< char >( 0xE0 | ( code_point >> 12 ) );
-					out += static_cast< char >( 0x80 | ( ( code_point >> 6 ) & 0x3F ) );
-					out += static_cast< char >( 0x80 | ( code_point & 0x3F ) );
-				}
-				else {
-					out += static_cast< char >( 0xF0 | ( code_point >> 18 ) );
-					out += static_cast< char >( 0x80 | ( ( code_point >> 12 ) & 0x3F ) );
-					out += static_cast< char >( 0x80 | ( ( code_point >> 6 ) & 0x3F ) );
-					out += static_cast< char >( 0x80 | ( code_point & 0x3F ) );
-				}
-			}
+			// -- strings --
 
 			bool string( std::string& out ) {
 				++m_position;
@@ -239,6 +216,7 @@ namespace p2sr::json {
 					if( m_position >= m_end )
 						return fail( "unterminated string" );
 
+					// the closing quote?
 					const char character = *m_position++;
 					if( character == '"' )
 						return true;
@@ -246,151 +224,220 @@ namespace p2sr::json {
 					if( static_cast< unsigned char >( character ) < 0x20 )
 						return fail( "control character in string" );
 
-					if( character != '\\' ) {
+					// a character as it is, or an escape.
+					if( character != '\\' )
 						out += character;
-						continue;
-					}
-
-					if( m_position >= m_end )
-						return fail( "unterminated escape" );
-
-					const char escape = *m_position++;
-					switch( escape ) {
-					case '"':
-					case '\\':
-					case '/':
-						out += escape;
-						break;
-					case 'b':
-						out += '\b';
-						break;
-					case 'f':
-						out += '\f';
-						break;
-					case 'n':
-						out += '\n';
-						break;
-					case 'r':
-						out += '\r';
-						break;
-					case 't':
-						out += '\t';
-						break;
-					case 'u': {
-						std::uint32_t code_point{ };
-						if( !hex4( code_point ) )
-							return fail( "bad \\u escape" );
-
-						// a high surrogate must be followed by its low half.
-						if( code_point >= 0xD800 && code_point <= 0xDBFF ) {
-							std::uint32_t low{ };
-
-							if( m_end - m_position < 2 || m_position[ 0 ] != '\\' || m_position[ 1 ] != 'u' )
-								return fail( "unpaired surrogate" );
-
-							m_position += 2;
-
-							if( !hex4( low ) || low < 0xDC00 || low > 0xDFFF )
-								return fail( "unpaired surrogate" );
-
-							code_point = 0x10000 + ( ( code_point - 0xD800 ) << 10 ) + ( low - 0xDC00 );
-						}
-						else if( code_point >= 0xDC00 && code_point <= 0xDFFF ) {
-							return fail( "unpaired surrogate" );
-						}
-
-						append_utf8( out, code_point );
-						break;
-					}
-					default:
-						return fail( "bad escape" );
-					}
+					else if( !escape( out ) )
+						return false;
 				}
 			}
 
-			// numbers are parsed by hand: strtod depends on the process locale,
-			// which the game may change.
-			bool number( value_t& out ) {
-				const char* begin    = m_position;
-				const bool  negative = m_position < m_end && *m_position == '-';
-				if( negative )
-					++m_position;
+			// what follows a backslash.
+			bool escape( std::string& out ) {
+				if( m_position >= m_end )
+					return fail( "unterminated escape" );
 
-				if( m_position >= m_end || *m_position < '0' || *m_position > '9' )
+				const char character = *m_position++;
+				switch( character ) {
+				case '"':
+				case '\\':
+				case '/':
+					out += character;
+					return true;
+				case 'b':
+					out += '\b';
+					return true;
+				case 'f':
+					out += '\f';
+					return true;
+				case 'n':
+					out += '\n';
+					return true;
+				case 'r':
+					out += '\r';
+					return true;
+				case 't':
+					out += '\t';
+					return true;
+				case 'u':
+					return unicode_escape( out );
+				default:
+					return fail( "bad escape" );
+				}
+			}
+
+			// what follows \u: four hex digits, or a surrogate pair of them for a character past U+FFFF.
+			bool unicode_escape( std::string& out ) {
+				std::uint32_t code_point{ };
+				if( !hex4( code_point ) )
+					return fail( "bad \\u escape" );
+
+				// a low half can't come first.
+				if( code_point >= 0xDC00 && code_point <= 0xDFFF )
+					return fail( "unpaired surrogate" );
+
+				// a high half must be followed by its low one.
+				if( code_point >= 0xD800 && code_point <= 0xDBFF ) {
+					const bool another = m_end - m_position >= 2 && m_position[ 0 ] == '\\' && m_position[ 1 ] == 'u';
+					if( !another )
+						return fail( "unpaired surrogate" );
+
+					m_position += 2;
+
+					std::uint32_t low{ };
+					if( !hex4( low ) || low < 0xDC00 || low > 0xDFFF )
+						return fail( "unpaired surrogate" );
+
+					code_point = 0x10000 + ( ( code_point - 0xD800 ) << 10 ) + ( low - 0xDC00 );
+				}
+
+				append_utf8( out, code_point );
+				return true;
+			}
+
+			bool hex4( std::uint32_t& out ) noexcept {
+				if( m_end - m_position < 4 )
+					return false;
+
+				// each digit adds four bits.
+				out = 0;
+
+				for( int index = 0; index < 4; ++index ) {
+					const int digit = hex_value( m_position[ index ] );
+					if( digit < 0 )
+						return false;
+
+					out = ( out << 4 ) | static_cast< std::uint32_t >( digit );
+				}
+
+				m_position += 4;
+				return true;
+			}
+
+			static void append_utf8( std::string& out, std::uint32_t code_point ) {
+				// ASCII is one byte.
+				if( code_point < 0x80 ) {
+					out += static_cast< char >( code_point );
+					return;
+				}
+
+				// the lead byte says how many follow, and holds the first bits.
+				int trail{ };
+
+				if( code_point < 0x800 ) {
+					trail = 1;
+					out += static_cast< char >( 0xC0 | ( code_point >> 6 ) );
+				}
+				else if( code_point < 0x10000 ) {
+					trail = 2;
+					out += static_cast< char >( 0xE0 | ( code_point >> 12 ) );
+				}
+				else {
+					trail = 3;
+					out += static_cast< char >( 0xF0 | ( code_point >> 18 ) );
+				}
+
+				// each one that follows holds six more.
+				while( trail-- > 0 )
+					out += static_cast< char >( 0x80 | ( ( code_point >> ( trail * 6 ) ) & 0x3F ) );
+			}
+
+			// -- numbers --
+
+			// parsed by hand: strtod depends on the process locale, which the game may change.
+			bool number( value_t& out ) {
+				const bool negative = take( '-' );
+
+				// a whole number has no zero in front.
+				if( !at_digit( ) )
 					return fail( "unexpected character" );
 
-				if( *m_position == '0' && m_position + 1 < m_end && m_position[ 1 ] >= '0' && m_position[ 1 ] <= '9' )
+				if( *m_position == '0' && m_position + 1 < m_end && decimal_digit( m_position[ 1 ] ) )
 					return fail( "leading zero" );
 
+				// read it both as a double and, while it fits, as an integer.
 				double       value{ };
 				std::int64_t integer{ };
-				bool         integer_fits{ true };
-				while( m_position < m_end && *m_position >= '0' && *m_position <= '9' ) {
-					const int digit = *m_position - '0';
-					value           = value * 10.0 + digit;
+				bool         integral{ true };
 
-					if( integer > ( ( std::numeric_limits< std::int64_t >::max )( ) - digit ) / 10 )
-						integer_fits = false;
-					else
-						integer = integer * 10 + digit;
-
+				while( at_digit( ) ) {
+					value    = value * 10.0 + ( *m_position - '0' );
+					integral = append_digit( integer, *m_position ) && integral;
 					++m_position;
 				}
 
-				bool integral{ true };
-
-				if( m_position < m_end && *m_position == '.' ) {
+				// a fraction or an exponent makes it a decimal.
+				if( take( '.' ) ) {
 					integral = false;
-					++m_position;
 
-					if( m_position >= m_end || *m_position < '0' || *m_position > '9' )
-						return fail( "bad fraction" );
-
-					double scale{ 0.1 };
-					while( m_position < m_end && *m_position >= '0' && *m_position <= '9' ) {
-						value += ( *m_position - '0' ) * scale;
-						scale *= 0.1;
-						++m_position;
-					}
+					if( !fraction( value ) )
+						return false;
 				}
 
-				if( m_position < m_end && ( *m_position == 'e' || *m_position == 'E' ) ) {
+				if( take( 'e' ) || take( 'E' ) ) {
 					integral = false;
-					++m_position;
-					bool exponent_negative{ };
 
-					if( m_position < m_end && ( *m_position == '+' || *m_position == '-' ) )
-						exponent_negative = *m_position++ == '-';
-
-					if( m_position >= m_end || *m_position < '0' || *m_position > '9' )
-						return fail( "bad exponent" );
-
-					int exponent{ };
-					while( m_position < m_end && *m_position >= '0' && *m_position <= '9' ) {
-						if( exponent < 10000 )
-							exponent = exponent * 10 + ( *m_position - '0' );
-
-						++m_position;
-					}
-
-					value *= std::pow( 10.0, exponent_negative ? -exponent : exponent );
+					if( !exponent( value ) )
+						return false;
 				}
-
-				if( m_position == begin )
-					return fail( "unexpected character" );
 
 				out.m_type     = type_t::number;
 				out.m_number   = negative ? -value : value;
-				out.m_integral = integral && integer_fits;
-				out.m_integer  = out.m_integral ? ( negative ? -integer : integer )
-				                                : static_cast< std::int64_t >( out.m_number );
+				out.m_integral = integral;
+
+				if( integral )
+					out.m_integer = negative ? -integer : integer;
+				else
+					out.m_integer = static_cast< std::int64_t >( out.m_number );
 
 				return true;
 			}
 
+			// the digits after the '.', added to value.
+			bool fraction( double& value ) {
+				if( !at_digit( ) )
+					return fail( "bad fraction" );
+
+				double scale{ 0.1 };
+
+				while( at_digit( ) ) {
+					value += ( *m_position - '0' ) * scale;
+					scale *= 0.1;
+					++m_position;
+				}
+
+				return true;
+			}
+
+			// the power of ten after the 'e', put on value.
+			bool exponent( double& value ) {
+				const bool negative = take( '-' );
+
+				if( !negative )
+					take( '+' );
+
+				if( !at_digit( ) )
+					return fail( "bad exponent" );
+
+				// far past what a double holds, more digits change nothing.
+				int power{ };
+
+				while( at_digit( ) ) {
+					if( power < 10000 )
+						power = power * 10 + ( *m_position - '0' );
+
+					++m_position;
+				}
+
+				value *= std::pow( 10.0, negative ? -power : power );
+				return true;
+			}
+
+			// the text, its end, and the next character.
 			const char* m_text;
 			const char* m_end;
 			const char* m_position;
+
 			std::string m_error;
 		};
 
@@ -399,26 +446,17 @@ namespace p2sr::json {
 			if( text.empty( ) )
 				return false;
 
-			std::size_t index{ };
-			const bool  negative = text[ 0 ] == '-';
-			if( negative )
-				index = 1;
-
-			if( index >= text.size( ) )
+			// a '-' may come first, then it needs digits.
+			const bool        negative = text[ 0 ] == '-';
+			const std::size_t first    = negative ? 1 : 0;
+			if( first == text.size( ) )
 				return false;
 
 			std::int64_t value{ };
 
-			for( ; index < text.size( ); ++index ) {
-				if( text[ index ] < '0' || text[ index ] > '9' )
+			for( std::size_t index = first; index < text.size( ); ++index )
+				if( !decimal_digit( text[ index ] ) || !append_digit( value, text[ index ] ) )
 					return false;
-
-				const int digit = text[ index ] - '0';
-				if( value > ( ( std::numeric_limits< std::int64_t >::max )( ) - digit ) / 10 )
-					return false;
-
-				value = value * 10 + digit;
-			}
 
 			out = negative ? -value : value;
 
@@ -444,6 +482,8 @@ namespace p2sr::json {
 		return parsed;
 	}
 
+	// -- reading members --
+
 	const value_t* member( const value_t& value, const char* key ) noexcept {
 		if( value.m_type != type_t::object || !key )
 			return nullptr;
@@ -464,6 +504,7 @@ namespace p2sr::json {
 		if( found->m_type == type_t::number )
 			return found->m_integer;
 
+		// digits in a string count too.
 		std::int64_t value{ };
 		if( found->m_type == type_t::string && parse_integer_text( found->m_text, value ) )
 			return value;
@@ -511,6 +552,7 @@ namespace p2sr::json {
 		for( const char character : text ) {
 			const auto byte = static_cast< unsigned char >( character );
 
+			// a backslash goes before a quote or another one; control characters are written as \u escapes.
 			if( character == '"' || character == '\\' ) {
 				out += '\\';
 				out += character;
@@ -528,15 +570,20 @@ namespace p2sr::json {
 		return out + "\"";
 	}
 
+	// -- the writer --
+
+	// what comes before a value: nothing after its key, else a comma and a line of its own.
 	void writer_t::value_prefix( ) {
 		if( m_after_key ) {
 			m_after_key = false;
 			return;
 		}
 
+		// the root value starts the text.
 		if( m_levels.empty( ) )
 			return;
 
+		// a comma after the one before, then a line of its own.
 		if( m_levels.back( ).m_filled )
 			m_text += ',';
 
@@ -552,6 +599,7 @@ namespace p2sr::json {
 	}
 
 	void writer_t::close( char bracket ) {
+		// an empty container stays on one line.
 		const bool filled = !m_levels.empty( ) && m_levels.back( ).m_filled;
 
 		if( !m_levels.empty( ) )
@@ -600,12 +648,13 @@ namespace p2sr::json {
 	void writer_t::number( double value ) {
 		value_prefix( );
 
+		// JSON has no infinity and no NaN.
 		if( !std::isfinite( value ) ) {
 			m_text += "null";
 			return;
 		}
 
-		// the shortest of 15 and 17 digits that reads back the same
+		// 15 digits when they read back the same, else 17.
 		char text[ 32 ];
 		std::snprintf( text, sizeof( text ), "%.15g", value );
 

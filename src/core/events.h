@@ -7,11 +7,11 @@
 #include <cstddef>
 #include <cstdint>
 
+// the game events features and mods listen to, and the table that calls their listeners.
 namespace p2sr {
 
-	// every game event the engine bridge produces. features and mods listen;
-	// only engine/ (and the client, for mode_changed, and the timers, for
-	// timer_*) dispatch.
+	// every game event the engine bridge produces. features and mods listen; only engine/ (and the client, for
+	// mode_changed, and the timers, for timer_*) dispatch.
 	enum class event_t : std::uint8_t {
 		map_loaded,
 		level_start,
@@ -71,10 +71,9 @@ namespace p2sr {
 		return index < event_count ? event_names[ index ] : "unknown";
 	}
 
-	// payloads are plain data. strings and pointers in them are borrowed: valid
-	// only for the duration of the listener call, so copy what you keep.
-	// players are numbered 0 for the local player (or splitscreen slot 0) and
-	// 1 for the partner (or slot 1).
+	// payloads are plain data. strings and pointers in them are borrowed: valid only for the duration of the listener
+	// call, so copy what you keep. players are numbered 0 for the local player (or splitscreen slot 0) and 1 for the
+	// partner (or slot 1).
 
 	// a map finished loading; fires before level_start.
 	struct map_loaded_event_t {
@@ -106,8 +105,7 @@ namespace p2sr {
 		std::int32_t m_tick;
 	};
 
-	// the game's own challenge mode timer stopped: the chamber was finished, or
-	// the attempt ended without finishing.
+	// the game's own challenge mode timer stopped: the chamber was finished, or the attempt ended without finishing.
 	struct cm_timer_stop_event_t {
 		static constexpr event_t type{ event_t::cm_timer_stop };
 
@@ -154,8 +152,8 @@ namespace p2sr {
 		run_mode_t m_previous;
 	};
 
-	// once per rendered frame on the game thread, after the game state was
-	// refreshed. keep listeners cheap: this is the per-frame path.
+	// once per rendered frame on the game thread, after the game state was refreshed. keep listeners cheap: this is the
+	// per-frame path.
 	struct frame_event_t {
 		static constexpr event_t type{ event_t::frame };
 
@@ -164,8 +162,7 @@ namespace p2sr {
 		const game_state_t* m_state;       // never null
 	};
 
-	// an entity received an input on the server (the I/O system's AcceptInput).
-	// what mtriggers' entity rules match on.
+	// an entity received an input on the server (the I/O system's AcceptInput). what mtriggers' entity rules match on.
 	struct entity_input_event_t {
 		static constexpr event_t type{ event_t::entity_input };
 
@@ -222,8 +219,7 @@ namespace p2sr {
 		bool         m_trigger;  // a split trigger rule fired it; false for a fullgame map or chapter split
 	};
 
-	// the running timer stopped without finishing (restart, level end, a new
-	// start, category change).
+	// the running timer stopped without finishing (restart, level end, a new start, category change).
 	struct timer_reset_event_t {
 		static constexpr event_t type{ event_t::timer_reset };
 
@@ -241,18 +237,16 @@ namespace p2sr {
 		double       m_seconds;            // m_ticks * m_interval_per_tick
 	};
 
-	// the game quits: the client's Shutdown is about to run, and the engine
-	// bridge takes its own hooks out right after this. listeners take theirs
-	// out now, while the game's modules are still loaded. internal: the mod
-	// API doesn't mirror it.
+	// the game quits: the client's Shutdown is about to run, and the engine bridge takes its own hooks out right after
+	// this. listeners take theirs out now, while the game's modules are still loaded. internal: the mod API doesn't
+	// mirror it.
 	struct client_shutdown_event_t {
 		static constexpr event_t type{ event_t::client_shutdown };
 	};
 
-	// coop level timing: in a coop session out of challenge mode, the
-	// first time in a level that ss_force_primary_fullscreen goes to 0 after
-	// stop_transition_videos_fadeout ran. where the rules start timing a coop
-	// level.
+	// coop level timing: in a coop session out of challenge mode, the first time in a level that
+	// ss_force_primary_fullscreen goes to 0 after stop_transition_videos_fadeout ran. where the rules start timing a
+	// coop level.
 	struct coop_level_resume_event_t {
 		static constexpr event_t type{ event_t::coop_level_resume };
 
@@ -260,9 +254,8 @@ namespace p2sr {
 		std::int32_t m_tick;
 	};
 
-	// in a coop session out of challenge mode, playvideo_end_level_transition
-	// ran: the end-of-level transition video starts. where the rules stop
-	// timing a coop level.
+	// in a coop session out of challenge mode, playvideo_end_level_transition ran: the end-of-level transition video
+	// starts. where the rules stop timing a coop level.
 	struct coop_level_transition_event_t {
 		static constexpr event_t type{ event_t::coop_level_transition };
 
@@ -270,8 +263,8 @@ namespace p2sr {
 		std::int32_t m_tick;
 	};
 
-	// a player started to crouch fly: the game still counts them as in a
-	// funnel's beam, but they are in none. once when it starts, not every tick.
+	// a player started to crouch fly: the game still counts them as in a funnel's beam, but they are in none. once when
+	// it starts, not every tick.
 	struct crouch_fly_event_t {
 		static constexpr event_t type{ event_t::crouch_fly };
 
@@ -279,10 +272,9 @@ namespace p2sr {
 		std::int32_t m_tick;
 	};
 
-	// typed listeners: plain function pointers plus a void* context, kept in
-	// fixed tables so adding, removing and dispatching never allocate. used on
-	// the game thread only; a listener may remove itself or others while an
-	// event is being dispatched.
+	// typed listeners: plain function pointers plus a void* context, kept in fixed tables so adding, removing and
+	// dispatching never allocate. used on the game thread only; a listener may remove itself or others while an event
+	// is being dispatched.
 	class Events {
 	public:
 		static constexpr std::size_t max_listeners{ 64 };
@@ -290,8 +282,7 @@ namespace p2sr {
 		template < typename event_payload_t >
 		using listener_fn_t = void ( * )( void* context, const event_payload_t& event );
 
-		// false when the listener is null, already added with this context, or
-		// the event's table is full.
+		// false when the listener is null, already added with this context, or the event's table is full.
 		template < typename event_payload_t >
 		bool add_listener( listener_fn_t< event_payload_t > listener, void* context ) noexcept {
 			return add( event_payload_t::type, reinterpret_cast< raw_fn_t >( listener ), context );
@@ -305,8 +296,8 @@ namespace p2sr {
 		// remove every listener registered with this context, for a feature's remove( ).
 		void remove_listeners( void* context ) noexcept;
 
-		// call every listener of this event. a new listener takes the first free
-		// slot, so the call order is the add order until one is removed.
+		// call every listener of this event. a new listener takes the first free slot, so the call order is the add
+		// order until one is removed.
 		template < typename event_payload_t >
 		void dispatch( const event_payload_t& event ) const noexcept {
 			const auto  index     = static_cast< std::size_t >( event_payload_t::type );
@@ -320,9 +311,8 @@ namespace p2sr {
 			}
 		}
 
-		// whether the producer can fire this event in the current session; a
-		// coop guest of a stock host, for one, can't see server-only events.
-		// false until the engine bridge says otherwise.
+		// whether the producer can fire this event in the current session; a coop guest of a stock host, for one, can't
+		// see server-only events. false until the engine bridge says otherwise.
 		bool available( event_t event ) const noexcept;
 		void set_available( event_t event, bool available ) noexcept;
 
@@ -339,6 +329,7 @@ namespace p2sr {
 
 		bool add( event_t event, raw_fn_t function, void* context ) noexcept;
 		void remove( event_t event, raw_fn_t function, void* context ) noexcept;
+		void forget_free_slots( std::size_t index ) noexcept;
 
 		std::array< std::array< listener_t, max_listeners >, event_count > m_listeners{ };
 		std::array< std::size_t, event_count > m_used{ };  // slots in use, removed ones included

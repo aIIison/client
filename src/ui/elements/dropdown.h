@@ -6,21 +6,11 @@
 #include <cstddef>
 #include <cstdint>
 
-// a dropdown for choice rows: the row's value as a button that opens a list
-// of its entries under it, the current one highlighted and scrolled into
-// view. The markup is the theme's p2sr-dropdown template (theme/dropdown.rml),
-// injected into a row of a data-for over rows named row that have an id and
-// a value:
-//   <link type="text/template" href="../../theme/dropdown.rml"/>
-//   <div data-for="row : rows"> ... <template src="p2sr-dropdown"/> ... </div>
-// and this controller, bound into the same data model, keeps the list. The
-// open list is a key capture (screen_input.h): Up, Down, Page Up, Page Down,
-// Home and End move, Enter or Space picks, Escape or Tab closes, a letter or
-// digit jumps to the next entry starting with it, the wheel scrolls and a
-// click outside closes. On a closed row's button Enter and Space open it
-// (RmlUi clicks the focused button) and Left and Right step to the previous
-// or next entry. Nothing runs while it is closed, and an open list changes
-// only on input, without allocating. All calls on the game thread.
+// a dropdown for choice rows: the row's value as a button that opens a list of its entries under it.
+// The markup is the p2sr-dropdown template (theme/dropdown.rml), used in a data-for over rows named row that have an
+// id and a value; this controller shares their data model. An open list takes the keys and the mouse (captured), and
+// on a closed row's button Enter and Space open it, Left and Right step to the previous or next entry.
+// Nothing runs while it is closed, and an open list changes only on input, without allocating. Game thread.
 namespace p2sr {
 	// one shown entry as RML binds it ({{ item.label }}).
 	struct dropdown_item_t {
@@ -59,10 +49,9 @@ namespace p2sr {
 		Dropdown( const Dropdown& )            = delete;
 		Dropdown& operator=( const Dropdown& ) = delete;
 
-		// binds the list into a screen's data model, next to its rows:
-		// dropdown_owner, dropdown_items, dropdown_scrolls, dropdown_thumb_top,
-		// dropdown_thumb_size and the events the template sends. false when
-		// the UI refused any of it. The model must outlive this binding.
+		// binds the list's values and events (all named dropdown_...) into the
+		// data model of its rows, which must outlive this. false when the UI
+		// refused any of it.
 		bool bind( Ui& ui, ui_model_t model, const source_t& source );
 
 		// without a UI (the tests): the same list, nothing shown.
@@ -79,10 +68,13 @@ namespace p2sr {
 		bool open( std::int32_t owner );
 		void close( );
 
-		// the open template's input. key on a closed row's button: Left and
-		// Right step. captured, while the list is open: a key (ui_key), a
-		// mouse button pressed outside the list, or wheel notches.
+		// a key on a closed row's button: Left and Right step it.
 		void key( std::int32_t owner, std::int32_t key );
+
+		// what the open list captures: a key (ui_key), a mouse button pressed
+		// outside the list (closes it) or wheel notches. The arrows, page keys,
+		// Home and End move, Enter or Space picks, Escape or Tab closes, and a
+		// letter or digit jumps to the next entry that starts with it.
 		void captured( std::int32_t key, std::int32_t button, std::int32_t wheel );
 
 		// the mouse over an entry highlights it; a click picks it.
@@ -131,21 +123,34 @@ namespace p2sr {
 		// starts with letter; the highlighted one when none does.
 		std::size_t next_starting( char letter ) const noexcept;
 
-		// fills the shown entries and tells the UI.
+		// fills what the list shows and tells the UI.
 		void publish( );
+		void show_entries( );
+		void show_scrollbar( );
 
-		source_t                                        m_source{ };
-		Ui*                                             m_ui{ };
-		ui_model_t                                      m_model{ invalid_model };
+		// the template's events (bind).
+		void key_event( const char* const* arguments, std::size_t count );
+		void captured_event( const char* const* arguments, std::size_t count );
+		void hover_event( std::int32_t index );
+		void pick_event( std::int32_t index );
+
+		// the page behind the rows, and the UI this is bound to.
+		source_t   m_source{ };
+		Ui*        m_ui{ };
+		ui_model_t m_model{ invalid_model };
+
+		// every entry of the open row.
 		std::array< std::array< char, 64 >, max_items > m_labels{ };
 		std::size_t                                     m_count{ };
 		std::size_t                                     m_current{ };
 		std::size_t                                     m_highlighted{ };
 		std::size_t                                     m_first{ };
-		std::array< dropdown_item_t, shown_items >      m_items{ };
-		std::size_t                                     m_item_count{ };
 
-		// bound scalars: the open row, and the scrollbar (percent of the list).
+		// bound: the entries that show now.
+		std::array< dropdown_item_t, shown_items > m_items{ };
+		std::size_t                                m_item_count{ };
+
+		// bound: the open row, and the scrollbar (percent of the list).
 		std::int32_t m_owner{ no_owner };
 		bool         m_scrolls{ };
 		float        m_thumb_top{ };

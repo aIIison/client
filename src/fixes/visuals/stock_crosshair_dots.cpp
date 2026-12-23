@@ -12,14 +12,19 @@ namespace p2sr {
 	}
 
 	bool StockCrosshairDots::install( const portal2_modules_t& modules ) {
-		const game::fixes_signatures_t* game = game::fixes( );
-		if( m_instance || installed( ) || !modules.m_client || !game || !game->crosshair_dots )
+		if( m_instance || installed( ) )
 			return false;
 
+		const game::fixes_signatures_t* game = game::fixes( );
+		if( !modules.m_client || !game || !game->crosshair_dots )
+			return false;
+
+		// the panel's helper that draws them.
 		const Address dots = modules.m_client.find( game->crosshair_dots );
 		if( !dots )
 			return false;
 
+		// the detour finds this object through m_instance, so that comes first.
 		m_instance = this;
 		m_reported = false;
 
@@ -29,6 +34,7 @@ namespace p2sr {
 			return false;
 		}
 
+		// the way to the game's own.
 		m_original = reinterpret_cast< dots_fn_t >( m_dots.trampoline( ) );
 		return true;
 	}
@@ -46,17 +52,17 @@ namespace p2sr {
 		if( !dots || !dots->m_original )
 			return;
 
-		if( dots->m_hidden.load( std::memory_order_relaxed ) ) {
-			// one line for the session, the first time; the game tests read it.
-			if( !dots->m_reported ) {
-				dots->m_reported = true;
-				console_detail( "[p2sr] custom_crosshair: the stock crosshair's dots are hidden\n" );
-			}
-
+		// the stock crosshair is on.
+		if( !dots->m_hidden.load( std::memory_order_relaxed ) ) {
+			dots->m_original( self, colour, alpha );
 			return;
 		}
 
-		dots->m_original( self, colour, alpha );
+		// hidden: one line for the whole session, which the game tests read.
+		if( !dots->m_reported ) {
+			dots->m_reported = true;
+			console_detail( "[p2sr] custom_crosshair: the stock crosshair's dots are hidden\n" );
+		}
 	}
 
 }

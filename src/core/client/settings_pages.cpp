@@ -11,6 +11,7 @@
 #include "loading_part.h"
 #include "menus_part.h"
 #include "os.h"
+#include "part_callbacks.h"
 #include "run/run_mode.h"
 #include "settings/settings_keys.h"
 #include "settings/settings_layout.h"
@@ -31,10 +32,7 @@
 namespace p2sr {
 
 	namespace {
-		// what the pages ask the game, and what a tool's row asks the practice tools.
-		template < auto function >
-		constexpr auto engine_callback = member_callback< &Client::game, &GamePart::m_engine, function >;
-
+		// what a tool's row asks the practice tools.
 		template < auto function >
 		constexpr auto tools_callback = member_callback< &Client::tools, &ToolsPart::m_practice_tools, function >;
 	}

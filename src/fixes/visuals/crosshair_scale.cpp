@@ -22,7 +22,6 @@ namespace p2sr {
 			return 1.0f;
 
 		const float scale = static_cast< float >( pixels ) / static_cast< float >( stock_pixels );
-
 		if( reference_height <= 0 || screen_height <= 0 )
 			return scale;
 
@@ -34,8 +33,13 @@ namespace p2sr {
 			return static_cast< std::int32_t >( std::lround( static_cast< float >( value ) * scale ) );
 		};
 
-		return { pixels( stock.m_dot_gap ), pixels( stock.m_bracket_x ), pixels( stock.m_bracket_y ),
-		         stock.m_bracket_scale * scale };
+		crosshair_sizes_t sizes{ };
+		sizes.m_dot_gap       = pixels( stock.m_dot_gap );
+		sizes.m_bracket_x     = pixels( stock.m_bracket_x );
+		sizes.m_bracket_y     = pixels( stock.m_bracket_y );
+		sizes.m_bracket_scale = stock.m_bracket_scale * scale;
+
+		return sizes;
 	}
 
 	CrosshairScale::~CrosshairScale( ) {
@@ -43,12 +47,14 @@ namespace p2sr {
 	}
 
 	bool CrosshairScale::install( const portal2_modules_t& modules, const Portal2Interfaces& interfaces ) {
-		const game::fixes_signatures_t* game = game::fixes( );
-		if( m_instance || installed( ) || !modules.m_client || !game || !game->crosshair_apply_scheme )
+		if( m_instance || installed( ) )
 			return false;
 
-		// the panel's ApplySchemeSettings stores each size with an
-		// instruction whose displacement is the field's offset
+		const game::fixes_signatures_t* game = game::fixes( );
+		if( !modules.m_client || !game || !game->crosshair_apply_scheme )
+			return false;
+
+		// ApplySchemeSettings stores each size with an instruction that has the field's offset in it
 		// (docs/re/crosshair.md).
 		const Address apply_scheme = modules.m_client.find( game->crosshair_apply_scheme );
 		void**        slot         = modules.m_client.unique_slot( apply_scheme );
@@ -61,11 +67,12 @@ namespace p2sr {
 		for( std::size_t index = 0; index < m_fields.size( ); ++index ) {
 			m_fields[ index ] = apply_scheme.operand< std::int32_t >( xrefs[ index ] );
 
-			// a field of a panel, not past a few kilobytes into it.
+			// a panel is a few kilobytes at most, so anything else isn't its field.
 			if( m_fields[ index ] <= 0 || m_fields[ index ] > 0x1000 )
 				return false;
 		}
 
+		// from here on every panel comes through us.
 		m_interfaces = &interfaces;
 		m_panels     = { };
 		m_reported   = -1.0f;
@@ -76,15 +83,14 @@ namespace p2sr {
 			return false;
 		}
 
-		// a row or hidden brackets set before the fixes installed (a saved
-		// setting at start-up) reach the panels built before then.
+		// a saved setting is there before the fixes are, so panels built until now need it too.
 		refresh( );
 		return true;
 	}
 
 	void CrosshairScale::remove( ) {
-		// the panels aren't written here: the HUD may already be gone at
-		// shutdown. the row set to 0 is what puts the stock sizes back.
+		// the panels keep their sizes: at shutdown the HUD may be gone already. the row set to 0 puts the
+		// stock ones back.
 		m_apply_scheme.remove( );
 		m_panels     = { };
 		m_interfaces = nullptr;
@@ -118,6 +124,7 @@ namespace p2sr {
 		if( !installed( ) )
 			return;
 
+		// the panels that are known.
 		bool written = false;
 
 		for( const panel_t& panel : m_panels ) {
@@ -127,12 +134,14 @@ namespace p2sr {
 			}
 		}
 
-		// the HUD was built before the slot was replaced: the game applies
-		// its scheme again, and the panels come through ApplySchemeSettings.
-		if( !written && ( resized( ) || m_hide_brackets ) && m_interfaces ) {
-			if( sdk::IVEngineClient* engine_client = m_interfaces->engine_client( ) )
-				engine_client->ExecuteClientCmd( reload_command );
-		}
+		// no panel is known when the HUD was built before the slot was replaced. then the game applies its
+		// scheme again, and that brings the panels through ApplySchemeSettings.
+		const bool changed = resized( ) || m_hide_brackets;
+		if( written || !changed || !m_interfaces )
+			return;
+
+		if( sdk::IVEngineClient* engine_client = m_interfaces->engine_client( ) )
+			engine_client->ExecuteClientCmd( reload_command );
 	}
 
 	bool CrosshairScale::resized( ) const noexcept {
@@ -169,9 +178,10 @@ namespace p2sr {
 		return sizes;
 	}
 
-	// the panel's sizes for the row as it is now, from the game's own.
 	void CrosshairScale::write( const panel_t& panel ) {
-		int width{ }, height{ };
+		// the scale can depend on how high the window is.
+		int width{ };
+		int height{ };
 
 		if( sdk::IVEngineClient* engine_client = m_interfaces ? m_interfaces->engine_client( ) : nullptr )
 			engine_client->GetScreenSize( width, height );
@@ -184,13 +194,14 @@ namespace p2sr {
 
 		store( panel.m_panel, sizes );
 
-		// one line when the drawn scale changes; the game tests read it.
-		if( m_reported != scale ) {
-			m_reported = scale;
-			console_detail( "[p2sr] crosshair_pixels: drawn at %.3fx on a %d px high window (dots %d px from the "
-			                "centre, %d px across)\n",
-			                scale, height, sizes.m_dot_gap, 2 * sizes.m_dot_gap + 1 );
-		}
+		// one line when the drawn scale changes, which the game tests read.
+		if( m_reported == scale )
+			return;
+
+		m_reported = scale;
+		console_detail( "[p2sr] crosshair_pixels: drawn at %.3fx on a %d px high window (dots %d px from the "
+		                "centre, %d px across)\n",
+		                scale, height, sizes.m_dot_gap, 2 * sizes.m_dot_gap + 1 );
 	}
 
 	void P2SR_THISCALL_HOOK CrosshairScale::ApplySchemeSettings( void* self P2SR_EDX, void* scheme ) {
@@ -201,7 +212,7 @@ namespace p2sr {
 
 		original( self, scheme );
 
-		// the game has just set its sizes: keep them as the stock ones.
+		// the game has just set its own sizes: keep them as the stock ones.
 		panel_t* panel = crosshair->remember( self );
 		if( !panel )
 			return;

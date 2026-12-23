@@ -21,8 +21,8 @@ namespace p2sr {
 	};
 
 	// RmlUi's premultiplied RGBA colour to D3D9's ARGB.
-	inline D3DCOLOR to_d3d_colour( std::uint8_t red, std::uint8_t green, std::uint8_t blue,
-	                               std::uint8_t alpha ) noexcept {
+	constexpr D3DCOLOR to_d3d_colour( std::uint8_t red, std::uint8_t green, std::uint8_t blue,
+	                                  std::uint8_t alpha ) noexcept {
 		return ( static_cast< D3DCOLOR >( alpha ) << 24 ) | ( static_cast< D3DCOLOR >( red ) << 16 ) |
 		       ( static_cast< D3DCOLOR >( green ) << 8 ) | blue;
 	}
@@ -30,13 +30,13 @@ namespace p2sr {
 	// a world drawing colour (straight 0xAARRGGBB, shape_vertex_t) as D3D9's
 	// premultiplied ARGB.
 	inline D3DCOLOR line_colour( std::uint32_t colour ) noexcept {
-		const std::uint32_t alpha   = colour >> 24;
-		const auto          channel = [ alpha ]( std::uint32_t value ) {
-            return static_cast< std::uint8_t >( ( value & 0xFFu ) * alpha / 255u );
-		};
+		const std::uint32_t alpha = colour >> 24;
+		const std::uint32_t red   = ( ( colour >> 16 ) & 0xFFu ) * alpha / 255u;
+		const std::uint32_t green = ( ( colour >> 8 ) & 0xFFu ) * alpha / 255u;
+		const std::uint32_t blue  = ( colour & 0xFFu ) * alpha / 255u;
 
-		return to_d3d_colour( channel( colour >> 16 ), channel( colour >> 8 ), channel( colour ),
-		                      static_cast< std::uint8_t >( alpha ) );
+		return to_d3d_colour( static_cast< std::uint8_t >( red ), static_cast< std::uint8_t >( green ),
+		                      static_cast< std::uint8_t >( blue ), static_cast< std::uint8_t >( alpha ) );
 	}
 
 	// the orthographic projection for a target of width x height pixels, with
@@ -81,17 +81,11 @@ namespace p2sr {
 		void draw_shapes( const shape_vertex_t* vertices, std::size_t triangles, Rml::TextureHandle texture,
 		                  const screen_view_t* clip = nullptr );
 
-		// the world overlay against the scene's depth, outside a
-		// frame, on the thread that renders, where the 3D view ended: the
-		// frame's triangles go into a picture of their own, tested against
-		// the depth stencil bound now. What the depth hides is drawn dimmed
-		// with dashed edges (overlay::hidden_fill and the rest), the rest as
-		// draw_shapes draws it. The game's state and targets are put back.
-		// One view: false, with nothing drawn, when the bound depth isn't the
-		// back buffer's size or the viewport doesn't cover it. A split-screen
-		// view's frame is kept to its rect and joins the picture of
-		// the frame's earlier view; where the depth or viewport doesn't match
-		// the rect it is drawn without the depth.
+		// the world overlay against the scene's depth, outside a frame, on the thread that renders, where the 3D view
+		// ended: into a picture of its own, tested against the depth stencil bound now. What the depth hides is drawn
+		// dimmed with dashed edges (overlay::hidden_fill). The game's state and targets are put back.
+		// false, with nothing drawn, when the depth or the viewport doesn't cover the one view. A split-screen view
+		// is kept to its rect, joins the picture of the frame's earlier view, and is then drawn without the depth.
 		bool draw_scene_shapes( const screen_frame_t& frame );
 
 		// between begin_frame and end_frame: the last draw_scene_shapes'
@@ -114,23 +108,19 @@ namespace p2sr {
 		// capture_backdrop( ), or nothing until one succeeded.
 		static constexpr const char* backdrop_source{ "/p2sr/backdrop" };
 
-		// right after begin_frame, before anything is drawn: copy the back
-		// buffer at a quarter of its size and blur it in a few passes, then
-		// go back to drawing on the back buffer. The work runs once per call,
-		// never per frame. false when the device refused a step; the backdrop
-		// then shows nothing. A fading screen's layer (p2sr_fade) carries the
+		// right after begin_frame, before anything is drawn: copy the back buffer at a quarter of its size and blur it
+		// in a few passes, then go back to drawing on the back buffer. Once per call, never per frame. false when the
+		// device refused a step; the backdrop then shows nothing. A fading screen's layer (p2sr_fade) carries the
 		// backdrop with the rest of its document, so it fades with it.
 		bool capture_backdrop( );
 
 		// free the backdrop's textures.
 		void release_backdrop( ) noexcept;
 
-		// a still of what was on screen: between begin_frame and
-		// end_frame, the frame last presented, read back from the swap
-		// chain's front buffer, for a screen that fades in over it (a load's
-		// first frames under it are the engine's, not the game). about a
-		// millisecond at 720p; the texture is the back buffer's size and
-		// lives until release_still. false when the device refused a step.
+		// a still of what was on screen: between begin_frame and end_frame, the frame last presented, for a screen that
+		// fades in over it (a load's first frames under it are the engine's, not the game). about a millisecond at
+		// 720p; the texture is the back buffer's size and lives until release_still. false when the device refused a
+		// step.
 		bool capture_still( );
 
 		// between begin_frame and end_frame: the last capture_still over the
@@ -172,12 +162,9 @@ namespace p2sr {
 		// by an ancestor's overflow.
 		void SetTransform( const Rml::Matrix4f* transform ) override;
 
-		// layers, for filters: a fading screen (p2sr_fade) and opacity( ).
-		// other filters are not compiled, so RmlUi draws those elements
-		// without them. a layer is a render target texture the size of the
-		// back buffer, made on first use and kept until a Reset or a resize;
-		// past max_layers deep, or if one can't be made, the content is
-		// drawn straight into the layer below.
+		// layers, for filters: a fading screen (p2sr_fade) and opacity( ). a layer is a render target texture the size
+		// of the back buffer, made on first use and kept until a Reset or a resize; past max_layers deep, or if one
+		// can't be made, the content is drawn straight into the layer below.
 		Rml::LayerHandle PushLayer( ) override;
 		void CompositeLayers( Rml::LayerHandle source, Rml::LayerHandle destination, Rml::BlendMode blend_mode,
 		                      Rml::Span< const Rml::CompiledFilterHandle > filters ) override;
@@ -187,6 +174,9 @@ namespace p2sr {
 
 		static constexpr std::size_t max_layers{ 4 };
 
+		// modulates a texture into itself.
+		static constexpr D3DCOLOR opaque_white{ to_d3d_colour( 255, 255, 255, 255 ) };
+
 	private:
 		struct layer_t {
 			com_ptr< IDirect3DTexture9 > m_texture;
@@ -194,47 +184,20 @@ namespace p2sr {
 			RECT                         m_drawn{ };  // what was drawn on since it was cleared; empty for nothing
 		};
 
-		// draw to a layer (0 the back buffer); the scissor rect is set again,
-		// since a new render target resets it.
-		void             set_target( Rml::LayerHandle layer );
-		Rml::LayerHandle top_layer( ) const noexcept;
-		void             release_layers( ) noexcept;
+		// what a world overlay's view is drawn against (render_world.cpp).
+		struct scene_t {
+			UINT m_width{ };
+			UINT m_height{ };
+			RECT m_area{ };  // the view's part of the screen
 
-		// the back buffer's rect, the overlap of two rects (empty when they
-		// don't overlap), a view's rect and area added to what a layer was
-		// drawn on.
-		RECT        whole( ) const noexcept;
-		static RECT intersect( const RECT& a, const RECT& b ) noexcept;
-		static RECT view_rect( const screen_view_t& view ) noexcept;
-		void        mark_drawn( Rml::LayerHandle layer, const RECT& area ) noexcept;
+			// the depth stencil bound now, or null, and whether it is this view's.
+			com_ptr< IDirect3DSurface9 > m_depth;
+			bool                         m_tested{ };
 
-		// the UI's shaders, made once per device; false if the device refuses.
-		bool create_shaders( );
-
-		// the states every UI draw starts from: the UI's shaders, blending
-		// premultiplied colour, no depth, culling, stencil, fog or clip planes.
-		void set_ui_state( );
-
-		// the world overlay's triangles as they are, in as many draws as
-		// m_vertices takes.
-		void draw_triangles( const shape_vertex_t* vertices, std::size_t triangles );
-
-		// texture over the whole back buffer, one texel per pixel, modulated
-		// by colour, with the blending set now.
-		void draw_texture_quad( IDirect3DTexture9* texture, D3DCOLOR colour );
-
-		// the world overlay's own picture for a width x height back buffer
-		// whose depth has samples; false if it can't be made.
-		bool scene_target( UINT width, UINT height, D3DMULTISAMPLE_TYPE samples, DWORD quality );
-		void release_scene( ) noexcept;
-		bool backdrop_textures( );
-		bool shrink_back_buffer( IDirect3DSurface9* target );
-		void clear_scene( const RECT* inset );
-		void draw_scene_triangles( const screen_frame_t& frame, bool tested );
-
-		// the world overlay's vertices in the device's format, into
-		// m_vertices (made on first use): how many triangles fit.
-		std::size_t world_vertices( const shape_vertex_t* vertices, std::size_t triangles );
+			// what our own picture has to be made with.
+			D3DMULTISAMPLE_TYPE m_samples{ D3DMULTISAMPLE_NONE };
+			DWORD               m_quality{ };
+		};
 
 		// whether the module that made the device (DXVK's d3d9) is still
 		// loaded. at process exit the game unloads it before the client's
@@ -242,10 +205,85 @@ namespace p2sr {
 		// looked up once set_shutting_down( ) was called.
 		bool device_alive( ) const noexcept;
 
+		// the UI's shaders, made once per device; false if the device refuses.
+		bool create_shaders( );
+
+		// the game's state into the state block; false if the device refuses.
+		bool save_state( );
+
+		// the states every UI draw starts from: the UI's shaders, blending
+		// premultiplied colour, no depth, culling, stencil, fog or clip planes.
+		void set_ui_state( );
+		void set_viewport( std::int32_t width, std::int32_t height );
+		void set_filter( D3DTEXTUREFILTERTYPE filter );
+
+		// RmlUi's scissor region again, after a draw with one of its own.
+		void restore_scissor( );
+
+		// texture over the whole back buffer, one texel per pixel, modulated
+		// by colour, with the blending set now.
+		void draw_texture_quad( IDirect3DTexture9* texture, D3DCOLOR colour );
+
+		// the back buffer's rect, and the overlap of two rects (zeros when they don't overlap).
+		RECT        whole( ) const noexcept;
+		static RECT intersect( const RECT& a, const RECT& b ) noexcept;
+		static bool empty( const RECT& area ) noexcept {
+			return area.right <= area.left || area.bottom <= area.top;
+		}
+
+		// render_layers.cpp
+
+		// draw to a layer (0 the back buffer); the scissor rect is set again,
+		// since a new render target resets it.
+		void             set_target( Rml::LayerHandle layer );
+		Rml::LayerHandle top_layer( ) const noexcept;
+
+		// its texture, made on first use; false if the device refuses.
+		bool make_layer( layer_t& layer );
+		void clear_layer( layer_t& layer );
+		void draw_layer( Rml::LayerHandle layer, const RECT& area, float opacity, bool replace );
+		void mark_drawn( Rml::LayerHandle layer, const RECT& area ) noexcept;
+		void release_layers( ) noexcept;
+
+		// all the filters' opacity together, 0 to 1.
+		float opacity_of( Rml::Span< const Rml::CompiledFilterHandle > filters ) const;
+
+		// render_backdrop.cpp
+
+		// their textures, made again after a resize; false if the device refuses.
+		bool still_texture( );
+		bool backdrop_textures( );
+
+		// the game's frame at a quarter of its size, into target.
+		bool shrink_back_buffer( IDirect3DSurface9* target );
+		void blur_backdrop( );
+
 		// one blur pass: source drawn four times into target, each offset
 		// diagonally by offset texels and sampled bilinearly, so each pass
 		// averages 16 texels.
 		void blur_pass( IDirect3DTexture9* source, IDirect3DTexture9* target, float offset );
+
+		// render_world.cpp
+
+		static RECT view_rect( const screen_view_t& view ) noexcept;
+
+		// triangles as they are, in as many draws as m_vertices takes.
+		void draw_triangles( const shape_vertex_t* vertices, std::size_t triangles );
+
+		// vertices in the device's format, into m_vertices (made on first use):
+		// how many triangles fit.
+		std::size_t world_vertices( const shape_vertex_t* vertices, std::size_t triangles );
+
+		// what the frame's view is drawn against; false when it can't be drawn.
+		bool find_scene( const screen_frame_t& frame, scene_t& scene );
+
+		// our own picture for it, kept while it fits; false if it can't be made.
+		bool scene_target( const scene_t& scene );
+
+		// inset: a split-screen view's own rect, which it then draws in; null for the whole screen.
+		void clear_scene( const RECT* inset );
+		void draw_scene_triangles( const screen_frame_t& frame, bool tested );
+		void release_scene( ) noexcept;
 
 		// a texture's handle with its lowest bit set draws nearest pixel (a
 		// picture added so, ui_images.h): textures are aligned, so the
@@ -261,22 +299,30 @@ namespace p2sr {
 			return reinterpret_cast< Rml::TextureHandle >( this );
 		}
 
-		IDirect3DDevice9*                 m_device{ };
-		com_ptr< IDirect3DStateBlock9 >   m_state_block;
-		com_ptr< IDirect3DSurface9 >      m_saved_target;
-		com_ptr< IDirect3DSurface9 >      m_saved_depth;
+		IDirect3DDevice9* m_device{ };
+		bool              m_shutting_down{ };
+
+		// the game's state and targets during a frame.
+		com_ptr< IDirect3DStateBlock9 > m_state_block;
+		com_ptr< IDirect3DSurface9 >    m_saved_target;
+		com_ptr< IDirect3DSurface9 >    m_saved_depth;
+
 		com_ptr< IDirect3DVertexShader9 > m_vertex_shader;
 		com_ptr< IDirect3DPixelShader9 >  m_textured_shader;
 		com_ptr< IDirect3DPixelShader9 >  m_colour_shader;
 		com_ptr< IDirect3DPixelShader9 >  m_hidden_shader;
-		D3DMATRIX                         m_projection{ };   // this frame's, without a transform
-		D3DMATRIX                         m_transformed{ };  // what the vertex shader has now
-		RECT                              m_scissor{ };
-		bool                              m_scissor_enabled{ };  // RmlUi's scissor region is on
-		bool                              m_transform_set{ };    // RmlUi's transform isn't the identity
-		std::int32_t                      m_width{ };
-		std::int32_t                      m_height{ };
-		com_ptr< IDirect3DSurface9 >      m_back_buffer;  // during a frame
+
+		// the frame: its back buffer, and what RmlUi set.
+		bool                         m_in_frame{ };
+		com_ptr< IDirect3DSurface9 > m_back_buffer;
+		std::int32_t                 m_width{ };
+		std::int32_t                 m_height{ };
+		D3DMATRIX                    m_projection{ };     // without a transform
+		D3DMATRIX                    m_transformed{ };    // what the vertex shader has now
+		bool                         m_transform_set{ };  // RmlUi's transform isn't the identity
+		RECT                         m_scissor{ };
+		bool                         m_scissor_enabled{ };
+		bool                         m_textured{ true };  // the textured pixel shader is set
 
 		// layer k (1-based) draws to m_layers[ k - 1 ]; m_stack holds the
 		// pushed layers' handles, which repeat one below when a layer
@@ -285,12 +331,9 @@ namespace p2sr {
 		std::array< Rml::LayerHandle, max_layers > m_stack{ };
 		std::size_t                                m_depth{ };  // layers pushed, past max_layers too
 
-		fade_fn_t                        m_fade{ };
-		void*                            m_fade_context{ };
-		bool                             m_in_frame{ };
-		bool                             m_textured{ true };
-		bool                             m_shutting_down{ };
-		std::unique_ptr< ui_vertex_t[] > m_vertices;  // 3 per triangle, ScreenLines::triangle_capacity triangles
+		// what a fading screen's opacity comes from.
+		fade_fn_t m_fade{ };
+		void*     m_fade_context{ };
 
 		// the backdrop: two render targets the passes go back and forth
 		// between (the result ends in the second), and a full-size copy for a
@@ -306,6 +349,10 @@ namespace p2sr {
 		std::int32_t                 m_still_width{ };
 		std::int32_t                 m_still_height{ };
 		bool                         m_still_ready{ };
+
+		// the world overlay's triangles on their way to the device: 3 vertices
+		// each, ScreenLines::triangle_capacity triangles.
+		std::unique_ptr< ui_vertex_t[] > m_vertices;
 
 		// the world overlay drawn against the scene's depth: a texture the
 		// size of the back buffer and, when the depth is multisampled, a

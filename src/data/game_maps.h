@@ -4,6 +4,7 @@
 
 #include <cstddef>
 #include <cstdint>
+#include <iterator>
 
 // every official Portal 2 map: the challenge mode chambers (cm_maps.h) and
 // the maps a playthrough passes that have no challenge mode. Fullgame runs
@@ -28,15 +29,14 @@ namespace p2sr {
 	    { "mp_coop_credits", "Credits", cm_mode_t::coop, 0, "mp_coop_paint_longjump_intro" },
 	};
 
-	inline constexpr std::size_t transition_map_count{ sizeof( transition_maps ) / sizeof( transition_maps[ 0 ] ) };
+	inline constexpr std::size_t transition_map_count{ std::size( transition_maps ) };
 	inline constexpr std::size_t game_map_count{ cm_map_count + transition_map_count };
 
 	// the transition map for a file name; null for any other map.
 	const transition_map_t* find_transition_map( const char* file ) noexcept;
 
-	// every official map once, in play order: single player, then coop. A
-	// map without a chapter is listed in the chapter of the map before it
-	// (the first chapter when none is), so a menu can show it under a
-	// chapter. Built on the first call; game_map_count entries.
+	// every official map once, in play order: single player, then coop; game_map_count entries, built on the
+	// first call. a map without a chapter gets the chapter of the map before it (else the first one), so a
+	// menu can show it under a chapter.
 	const cm_map_t* game_maps( ) noexcept;
 }

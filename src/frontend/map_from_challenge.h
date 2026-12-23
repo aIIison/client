@@ -10,16 +10,16 @@
 
 namespace p2sr {
 
-	// a `map` from a challenge mode session: the game's own `map`
-	// command, run while challenge mode plays, shuts the server down and then
-	// never loads the new map (or hangs); leaving the map first works, which
-	// is why the client's own map starts run `disconnect; map`. This
-	// wraps the engine's `map` command (CommandWrap, as hide_cm_popup does)
-	// and turns such a call into `disconnect; map <same arguments>`; any other
-	// `map` goes through unchanged. Everything on the game thread.
+	// the game's own `map` command, run while challenge mode plays, shuts the server down and then never
+	// loads the new map, or hangs. leaving the map first works. so this wraps the command and turns such a
+	// call into `disconnect; map <same arguments>`. every other `map` goes through unchanged. game thread
+	// only.
 	class MapFromChallenge {
 	public:
-		using cvar_fn_t   = sdk::ICvar* (*)( void* context );
+		// the engine's console, or null while it can't be reached yet.
+		using cvar_fn_t = sdk::ICvar* (*)( void* context );
+
+		// why the command couldn't be wrapped, as one sentence.
 		using failed_fn_t = void ( * )( void* context, const char* why );
 
 		struct sources_t {
@@ -31,13 +31,11 @@ namespace p2sr {
 			void*               m_context;
 		};
 
-		// whether a `map` now has to leave the challenge mode map first.
+		// whether a `map` now has to leave the map first.
 		static bool needs_disconnect( const game_state_t& state ) noexcept;
 
-		// the command line that leaves the map, then runs the same `map`:
-		// "disconnect; map <arguments>". false when it doesn't fit in size, or
-		// an argument could end the command early (a ';', a quote or a line
-		// break); the call then goes through as it was.
+		// writes "disconnect; map <arguments>". false when it doesn't fit, or an argument could end the
+		// command early (a ';', a quote or a line break). the call then goes through as it was.
 		static bool forward_line( const sdk::CCommand& command, char* out, std::size_t size ) noexcept;
 
 		MapFromChallenge( ) = default;
@@ -45,18 +43,18 @@ namespace p2sr {
 		MapFromChallenge( const MapFromChallenge& )            = delete;
 		MapFromChallenge& operator=( const MapFromChallenge& ) = delete;
 
-		// listens to frames until the engine's console is reached, then wraps
-		// `map` once and stops listening.
+		// waits for the engine's console, then wraps `map` once.
 		bool install( const sources_t& sources );
 		void remove( );
 
-		// wraps `map` in cvar now; false (and m_failed told why) without it.
+		// wraps `map`. false, having told m_failed why, when it can't.
 		bool hook( sdk::ICvar* cvar );
 
 		bool hooked( ) const noexcept {
 			return m_map.installed( );
 		}
 
+		// how many calls left the map first.
 		std::uint32_t forwarded( ) const noexcept {
 			return m_forwarded;
 		}
@@ -64,8 +62,11 @@ namespace p2sr {
 	private:
 		static MapFromChallenge* m_instance;
 		static void P2SR_CDECL   map( const sdk::CCommand& command );
-		static void              on_frame( void* context, const frame_event_t& event );
 
+		// whether this call was turned into the forwarded one.
+		bool forward( const sdk::CCommand& command );
+
+		void on_frame( const frame_event_t& event );
 		void fail( const char* why );
 
 		sources_t     m_sources{ };

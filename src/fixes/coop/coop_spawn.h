@@ -13,108 +13,91 @@
 
 namespace p2sr {
 
-	// the coop spawn fix (docs/re/coop_spawn.md), after SourceAutoRecord's
-	// own. when this game hosts online coop and the partner's client
-	// follows the host's schedule, the partner (orange) respawns and drops
-	// on the same ticks every attempt:
-	// 1. orange's respawn think, which the game runs inside orange's own
-	//    commands on orange's clock (0 to 8 ticks ahead of the server), is
-	//    held and run by the host on the server's tick plus spawn_lead_ticks.
-	// 2. from just before the respawn, the host holds orange's commands and
-	//    runs exactly one per server tick, earliest first, so the 71-tick
-	//    drop takes 71 server ticks. orange's client gets the schedule about
-	//    0.1 s ahead and corrects its prediction against the commands that
-	//    really ran.
-	// 3. above spawn_hold_latency of ping, orange's full update after its
-	//    demo starts can land in the drop, so the host holds the game still
-	//    until it is acknowledged. the hold shows no pause image, board or
-	//    menu on either side.
-	// a partner whose client doesn't follow schedules (stock, SAR, an older
-	// client, or one where the fix isn't installed) gets the stock game: the
-	// host changes nothing.
+	// the coop spawn fix (docs/re/coop_spawn.md): the partner (orange) of a hosted online game respawns and
+	// drops on the same ticks every time. the host runs orange's respawn on the server's tick plus
+	// spawn_lead_ticks, then one of its commands per server tick, so the drop's 71 ticks take 71 server
+	// ticks, and orange's client corrects its prediction to that. with a high ping the host first holds the
+	// game still until orange has its full update. a partner whose client doesn't follow (the stock game,
+	// SAR, an older client) changes nothing.
 
-	// the ticks before the server's own clock orange's respawn runs on:
-	// 2.267 is the fastest time that can still read 2.467 on an mtrigger.
+	// how far ahead of the server's clock orange's respawn runs. 2.267 is the fastest time that can still
+	// read 2.467 on an mtrigger.
 	inline constexpr std::int32_t spawn_lead_ticks{ 6 };
 
-	// how long from the respawn orange's commands are paced; the drop is 71.
+	// for how long after the respawn orange's commands are paced. the drop itself takes 71.
 	inline constexpr std::int32_t spawn_pace_ticks{ 90 };
 
-	// the least time ahead of the respawn a schedule goes out, so it reaches
-	// orange's client before the paced commands' snapshots do.
+	// how long before the respawn a schedule goes out at the latest, so it reaches orange before the
+	// snapshots of the paced commands do.
 	inline constexpr std::int32_t spawn_announce_ticks{ 3 };
 
-	// orange's average latency above which the host holds the game for its
-	// full update, and the longest a hold lasts.
+	// orange's average latency above which the host holds the game for the full update, and the longest a
+	// hold lasts.
 	inline constexpr float spawn_hold_latency{ 0.2f };
 	inline constexpr float spawn_hold_seconds{ 10.0f };
 
-	// the host's frames between telling orange's client a hold is coming
-	// and holding.
+	// the host's frames between telling orange that a hold comes, and holding.
 	inline constexpr std::int32_t spawn_hold_notice_frames{ 4 };
 
-	// the host's frames between reads of whether orange's client follows.
+	// the host's frames between two looks at whether orange follows.
 	inline constexpr std::int32_t spawn_read_frames{ 60 };
 
 	// m_lifeState values (the public SDK's shareddefs.h).
 	inline constexpr std::uint8_t life_alive{ 0 };
 	inline constexpr std::uint8_t life_respawnable{ 3 };
 
-	// orange's commands from m_first_command on run one per server tick,
-	// the first on server tick m_start_tick.
+	// orange's commands from m_first_command on run one per server tick, the first on server tick
+	// m_start_tick.
 	struct spawn_schedule_t {
 		std::int32_t m_first_command;
 		std::int32_t m_start_tick;
 	};
 
-	// the host's lines to orange's client, after the coop link's
-	// spawn_line_kind (features/coop/coop_link.h):
+	// the host's lines to orange, after the coop link's spawn_line_kind (features/coop/coop_link.h):
 	//   schedule <first command> <start tick>
 	//   stop
 	//   hold <1 or 0>
-	// a line as the host sends it; false when it doesn't fit.
+
+	// the schedule's line. false when it doesn't fit.
 	bool format_spawn_schedule( const spawn_schedule_t& schedule, char* buffer, std::size_t size ) noexcept;
 
-	// ---- the host: pure, for the tests ------------------------------------------
+	// -- the host, without the game --
 
-	// what the host's server does with orange's waiting commands in one
-	// PhysicsSimulate: hold them all, run them as the game would, or run
-	// only the oldest (the game then keeps simTicksThisFrame - 1 of them).
+	// what the host's server does with orange's waiting commands in one PhysicsSimulate: hold them all, run
+	// them as the game would, or run only the oldest (the game keeps the newest simTicksThisFrame - 1 for
+	// later).
 	struct spawn_simulate_t {
 		bool         m_hold;
 		std::int32_t m_sim_ticks;  // 0: as the game would
 	};
 
-	// how many of waiting the schedule lets run now: due is how many paced
-	// commands should have run by this tick and haven't.
+	// what to do with the waiting commands. due: how many paced ones should have run by this tick and
+	// haven't.
 	spawn_simulate_t paced_simulate( std::int32_t due, std::int32_t waiting ) noexcept;
 
-	// the host's side of the fix for one partner, without the game: the
-	// hooks feed it the partner's fields and run what it answers.
+	// the host's side of the fix, for one partner. the hooks feed it the partner's fields and do what it
+	// answers.
 	class SpawnPacer {
 	public:
-		// a new partner, a new level or the fix off: nothing is held. a
-		// schedule orange's client follows gets a stop (take_stop).
+		// a new partner, a new level or the fix off: holds nothing any more. a partner that follows a
+		// schedule has to get a stop (take_stop).
 		void reset( ) noexcept;
 
-		// one simulated server tick, before the partner's commands run.
-		// next_think is the partner's m_nNextThinkTick: while it is dead,
-		// its think is taken out (-1) and held here. true: the held think is
-		// due now; run it with the clock at think_tick( ), then call
-		// thought( ).
+		// one server tick, before the partner's commands run. a dead partner's m_nNextThinkTick
+		// (next_think) is taken out, by setting -1, and kept here. true when that think is due now: run it
+		// with the clock at think_tick( ), then call thought( ).
 		bool tick( std::int32_t tick, std::uint8_t life_state, std::int32_t& next_think ) noexcept;
 
 		std::int32_t think_tick( ) const noexcept {
 			return m_think_tick;
 		}
 
-		// the held think ran: alive, the drop starts on think_tick( ); else
-		// a think it set again is held.
+		// the think ran. a partner that is alive now starts the drop on think_tick( ). else a think it set
+		// again is taken too.
 		void thought( std::uint8_t life_state, std::int32_t& next_think ) noexcept;
 
-		// after tick( ) and thought( ): true when orange's client should get
-		// schedule( ) now. it starts holding commands once sent( ) says the
-		// line went out.
+		// after tick( ) and thought( ): whether orange should get schedule( ) now. the commands are held
+		// once sent( ) says the line went out.
 		bool announce( std::int32_t tick, std::uint8_t life_state ) noexcept;
 		void sent( bool sent ) noexcept;
 
@@ -122,35 +105,33 @@ namespace p2sr {
 			return m_schedule;
 		}
 
-		// the partner's PhysicsSimulate with waiting commands. simulating:
-		// the server ticks (not paused); a paced drop stops otherwise.
+		// the partner's PhysicsSimulate, with this many commands waiting. simulating: the server isn't
+		// paused. a pause ends the pacing.
 		spawn_simulate_t simulate( std::int32_t tick, std::int32_t waiting, bool simulating ) noexcept;
 
-		// one of the partner's commands is about to run. false: drop it. a
-		// drop's command runs on the drop's clock: tick_base set and
-		// game_paused cleared.
+		// one of the partner's commands is about to run. false drops it. in the drop it runs on the drop's
+		// clock (tick_base), and never as if the game were paused.
 		bool command( bool simulating, std::int32_t& tick_base, bool& game_paused ) const noexcept;
 
-		// it ran on server tick tick, with this command number; grounded and
-		// its tick base after it. true: the drop landed (drop_ticks( )).
+		// that command ran on this server tick. grounded and tick_base are the partner's after it. true
+		// when the drop landed (drop_ticks( )).
 		bool ran( std::int32_t tick, std::int32_t command_number, bool grounded, std::int32_t tick_base ) noexcept;
 
-		// a stop orange's client must get; taken once.
+		// whether orange has to get a stop. asking takes it.
 		bool take_stop( ) noexcept;
 
-		// the think held from the partner; 0 without one. a partner the fix
-		// lets go of gets it back.
+		// the think kept from the partner, or 0. a partner the fix lets go of gets it back.
 		std::int32_t held_think( ) const noexcept {
 			return m_held_think;
 		}
 
-		// commands are being held or paced now.
+		// whether commands are held or paced now.
 		bool pacing( ) const noexcept {
 			return m_phase != phase_t::none;
 		}
 
-		// the server ticks from the last respawn to its landing (71 for the
-		// tube drop); 0 before one landed.
+		// the server ticks from the last respawn to its landing, 71 for the drop from the tube. 0 before
+		// one landed.
 		std::int32_t drop_ticks( ) const noexcept {
 			return m_drop_ticks;
 		}
@@ -158,70 +139,78 @@ namespace p2sr {
 	private:
 		enum class phase_t : std::uint8_t {
 			none,
-			hold,  // the schedule went out; every command waits
-			run,   // one per tick from the start tick
+			hold,  // the schedule went out, and every command waits
+			run,   // one per tick, from the start tick on
 		};
 
+		// ends the pacing, and owes orange a stop.
 		void stop( ) noexcept;
 
-		std::int32_t     m_held_think{ };      // the tick the held think is due on; 0 without one
-		std::int32_t     m_think_tick{ };      // the clock the due think runs on
-		std::int32_t     m_respawn_tick{ };    // the server tick the last respawn ran on
-		std::int32_t     m_drop_tick_base{ };  // the drop's next command's tick base; 0 outside a drop
-		std::int32_t     m_drop_ticks{ };
-		std::int32_t     m_last_command{ };  // the newest command of the partner's that ran
+		// the respawn think: the tick it is due on (0 without one), and the clock and the server tick it ran on.
+		std::int32_t m_held_think{ };
+		std::int32_t m_think_tick{ };
+		std::int32_t m_respawn_tick{ };
+
+		// the drop: its next command's tick base, 0 outside one, and how long the last one took.
+		std::int32_t m_drop_tick_base{ };
+		std::int32_t m_drop_ticks{ };
+
+		// the pacing.
+		std::int32_t     m_last_command{ };  // the partner's newest command that ran
 		phase_t          m_phase{ phase_t::none };
 		spawn_schedule_t m_schedule{ };
-		std::int32_t     m_paced{ };  // paced commands run so far
-		bool             m_stop{ };   // a stop to send
+		std::int32_t     m_paced{ };  // how many paced ones ran
+		bool             m_stop{ };   // a stop is still to be sent
 	};
 
-	// ---- the full update hold (fix 3): pure, for the tests ----------------------
+	// -- the hold, without the game --
 
 	enum class spawn_hold_step_t : std::uint8_t {
 		none,
-		notice,   // tell orange's client a hold comes
+		notice,   // tell orange that a hold comes
 		hold,     // pause the game
-		resume,   // unpause, and tell orange's client it's over
-		release,  // someone else paused or unpaused: tell orange's client it's over
+		resume,   // unpause it, and tell orange that it's over
+		release,  // someone else paused or unpaused: only tell orange that it's over
 	};
 
-	// one host frame of the hold. waiting: orange's client hasn't
-	// acknowledged a full update; latency its average in seconds; paused:
-	// the server is paused; holding: this fix paused it; noticed: frames
-	// since the notice went out, -1 for none; seconds: how long this hold
-	// lasts so far.
+	// one frame of the host's. waiting: orange doesn't have its full update yet. latency: orange's average,
+	// in seconds. holding: the server's pause is this fix's. noticed: the frames since the notice, or -1.
+	// seconds: how long the hold has lasted.
 	spawn_hold_step_t spawn_hold_step( bool waiting, float latency, bool paused, bool holding, std::int32_t noticed,
 	                                   float seconds ) noexcept;
 
-	// ---- orange's client: pure, for the tests -----------------------------------
+	// -- orange's client, without the game --
 
-	// the newest of orange's commands the host has run by a snapshot of
-	// server tick server_tick under schedule: none of the paced ones before
-	// its start tick, then one a tick.
+	// the newest of orange's commands the host has run by the snapshot of server_tick: none of the paced
+	// ones before the start tick, then one a tick.
 	std::int32_t scheduled_command( const spawn_schedule_t& schedule, std::int32_t server_tick ) noexcept;
 
-	// the schedule is over by a snapshot of server_tick.
+	// whether the schedule is over by the snapshot of server_tick.
 	bool schedule_over( const spawn_schedule_t& schedule, std::int32_t server_tick ) noexcept;
 
-	// the client's acknowledged command (command_ack) lowered to the one
-	// the host really ran, never below last_ack (the previous snapshot's).
-	// false: nothing changes.
+	// lowers the acknowledged command (command_ack) to the one the host really ran, but never below
+	// last_ack, the snapshot before's. false when nothing changes.
 	bool correct_acknowledged( const spawn_schedule_t& schedule, std::int32_t server_tick, std::int32_t last_ack,
 	                           std::int32_t& ack ) noexcept;
 
-	// ---- the hooks ---------------------------------------------------------------
+	// -- in the game --
 
-	// how the fix talks to orange's client: the coop link's spawn lines and
-	// setting (features/coop/coop_link.h). each may fail, which keeps the
-	// game stock.
+	// how the two clients talk, through the coop link (features/coop/coop_link.h). each of these may fail,
+	// which leaves the game stock.
 	struct coop_spawn_link_t {
-		bool ( *m_send )( void* context, const char* message );  // host: one spawn line to orange's client
-		bool ( *m_post )( void* context, const char* value );    // this client's spawn setting
-		const char* ( *m_partner )( void* context );             // host: orange's spawn setting; "" when unknown
+		// the host sends orange one line.
+		bool ( *m_send )( void* context, const char* message );
+
+		// tells the partner whether this client follows, "1" or "0".
+		bool ( *m_post )( void* context, const char* value );
+
+		// what orange told the host, or "" while unknown.
+		const char* ( *m_partner )( void* context );
+
 		void* m_context;
 	};
 
+	// the fix in the game, on both sides. game thread only.
 	class CoopSpawn {
 	public:
 		CoopSpawn( ) = default;
@@ -229,9 +218,9 @@ namespace p2sr {
 		CoopSpawn( const CoopSpawn& )            = delete;
 		CoopSpawn& operator=( const CoopSpawn& ) = delete;
 
-		// hooks the server's player class (PhysicsSimulate, PlayerRunCommand)
-		// and the client's prediction (PreEntityPacketReceived); false,
-		// changing nothing, when a signature or slot isn't on this OS.
+		// hooks the server's player (PhysicsSimulate, PlayerRunCommand) and the client's prediction
+		// (PreEntityPacketReceived). false, changing nothing, when a signature isn't on this OS or doesn't
+		// match.
 		bool install( const portal2_modules_t& modules, const Portal2Interfaces& interfaces,
 		              ConsoleCommandRegistry& commands );
 		void remove( );
@@ -248,27 +237,21 @@ namespace p2sr {
 			m_link = link;
 		}
 
-		// once a frame, from the fixes: the session, the setting, the hold;
-		// frame_time is the seconds since the last.
+		// once per frame: the session, what the partner follows, and the hold. frame_time is in seconds.
 		void frame( const game_state_t& state, float frame_time );
 
-		// the level ends: nothing carries over.
+		// the level ends, and nothing carries over.
 		void level_end( );
 
-		// orange's client: one host line, the words after the link's kind.
-		// false when it isn't one.
+		// orange's client got a line from the host: the words after the link's kind. false when it isn't a
+		// valid one.
 		bool receive( std::int32_t count, const char* const* arguments );
-
-		static bool line_listener( void* context, std::int32_t count, const char* const* arguments ) {
-			return static_cast< CoopSpawn* >( context )->receive( count, arguments );
-		}
 
 		// what it did so far, for p2sr_feature.
 		void describe( char* out, std::size_t size ) const;
 
-		// development: treat a split-screen partner as remote and following,
-		// so a hidden split-screen run shows fixes 1 and 2
-		// (p2sr_coop_spawn_test).
+		// for development (p2sr_coop_spawn_test): a split-screen partner counts as remote and following, so
+		// a hidden test game shows the respawn and the drop.
 		void set_test( bool test ) noexcept {
 			m_test = test;
 		}
@@ -295,27 +278,41 @@ namespace p2sr {
 		static std::atomic< command_fn_t >  m_original_command;
 		static std::atomic< packet_fn_t >   m_original_packet;
 
-		// the partner's player while the fix acts on it; null otherwise.
+		// the partner's player while they follow, else null.
 		sdk::CBasePlayer* partner( ) const noexcept;
 
-		// the host's side of one PhysicsSimulate of the partner.
+		// the host's side of one PhysicsSimulate. nothing changes for any other player.
 		spawn_simulate_t simulate( sdk::CBasePlayer* player );
-		void             respawn( sdk::CBasePlayer* player, std::int32_t tick );
 
-		// the waiting commands PhysicsSimulate would collect.
+		// the parts of it: a new server tick, the respawn think, and the drop's schedule.
+		void server_tick( sdk::CBasePlayer* player, std::int32_t tick );
+		void respawn( sdk::CBasePlayer* player, std::int32_t tick );
+		void send_schedule( );
+
+		// how many commands PhysicsSimulate would find waiting.
 		std::int32_t waiting_commands( sdk::CBasePlayer& player ) const noexcept;
 
-		// orange's client: one snapshot's acknowledged commands.
+		// orange's client: corrects how many commands one snapshot acknowledges.
 		void correct( int& acknowledged );
 
-		// the fix lets go of the partner: its held think goes back, a
-		// followed schedule stops.
+		// lets go of the partner: the held think goes back, and a schedule it follows stops.
 		void let_go( );
 
+		// tells the partner whether this client follows, and the host looks whether the partner does.
+		void exchange_follows( bool enabled, bool remote );
+
+		// one line to orange's client. false when it can't go out.
 		bool send( const char* message ) noexcept;
+
+		// the game's pause image (cl_showpausedimage), off or back to what the player had.
 		void set_paused_image( bool hidden );
+
+		// the host's hold: one frame of it, and its end.
 		void hold_frame( float frame_time );
 		void end_hold( bool unpause );
+
+		// this client's role in words, for describe( ).
+		const char* role_text( ) const noexcept;
 
 		VmtHook          m_simulate;
 		VmtHook          m_command;
@@ -323,7 +320,7 @@ namespace p2sr {
 		std::atomic_bool m_enabled{ };
 		bool             m_test{ };
 
-		// the game, from install.
+		// the game.
 		sdk::CGlobalVars*    m_globals{ };
 		sdk::IVEngineServer* m_engine_server{ };
 		sdk::IVEngineClient* m_engine_client{ };
@@ -332,25 +329,28 @@ namespace p2sr {
 
 		coop_spawn_link_t m_link{ };
 
-		// the host: whether the partner follows, read now and then; the
-		// pacer; and the hold.
+		// the host: the partner.
 		coop_role_t  m_role{ coop_role_t::none };
 		bool         m_follows{ };
 		std::int32_t m_read_frames{ };
-		std::int32_t m_last_tick{ -1 };  // the server tick the pacer last ticked on
+		std::int32_t m_last_tick{ -1 };  // the last server tick the pacer saw
 		SpawnPacer   m_pacer;
+
+		// the host: the hold. only one per level, and none once the partner was alive.
 		bool         m_holding{ };
-		bool         m_hold_done{ };  // a hold ran or the partner was alive this level: no more
+		bool         m_hold_done{ };
 		std::int32_t m_noticed{ -1 };
-		float        m_hold_seconds{ };  // how long the hold lasts so far
-		bool         m_image_hidden{ };
-		char         m_image_value[ 16 ]{ };
+		float        m_hold_seconds{ };
+
+		// both: the pause image, and the player's own value of it.
+		bool m_image_hidden{ };
+		char m_image_value[ 16 ]{ };
 
 		// orange's client: the schedule it follows.
 		bool             m_following{ };
 		spawn_schedule_t m_schedule{ };
 
-		// what happened, for describe( ) and the game tests.
+		// what happened so far, for describe( ).
 		std::uint32_t m_respawns{ };
 		std::uint32_t m_schedules{ };
 		std::uint32_t m_holds{ };

@@ -9,18 +9,17 @@
 
 namespace p2sr {
 
+	// -- switching it on and off --
+
 	void FrameMetrics::set_tracing( bool tracing_enabled ) {
 		if( tracing_enabled ) {
-			std::lock_guard< std::mutex > lock( m_samples_mutex );
+			const std::lock_guard lock{ m_samples_mutex };
 
 			if( m_samples.empty( ) )
 				m_samples.resize( capacity );
 
-			// a trace starts with its next full frame.
-			m_current.m_start_qpc = 0;
-			m_last_input          = 0;
-			m_trace_frame         = m_next_frame;
-			m_trace_start.store( Qpc::now( ), std::memory_order_release );
+			m_trace_frame = m_next_frame;
+			start_timing( );
 		}
 
 		m_tracing.store( tracing_enabled, std::memory_order_relaxed );
@@ -31,12 +30,9 @@ namespace p2sr {
 			return;
 
 		if( live ) {
-			// timing starts with the next full frame, as a trace's does.
-			if( !collecting( ) ) {
-				m_current.m_start_qpc = 0;
-				m_last_input          = 0;
-				m_trace_start.store( Qpc::now( ), std::memory_order_release );
-			}
+			// a trace that runs keeps its own start.
+			if( !collecting( ) )
+				start_timing( );
 
 			m_live_frames = { };
 			m_live_count  = 0;
@@ -45,31 +41,17 @@ namespace p2sr {
 		m_live.store( live, std::memory_order_relaxed );
 	}
 
-	std::size_t FrameMetrics::take_latencies( latency_reading_t* out, std::size_t max ) noexcept {
-		const std::size_t count = std::min< std::size_t >( m_live_count, max );
-		std::copy_n( m_live_readings.begin( ), count, out );
-		m_live_count = 0;
-
-		return count;
+	// timing starts with the next full frame.
+	void FrameMetrics::start_timing( ) noexcept {
+		m_current.m_start_qpc = 0;
+		m_last_input          = 0;
+		m_trace_start.store( Qpc::now( ), std::memory_order_release );
 	}
 
-	double FrameMetrics::sample_t::input_to_present_ms( ) const noexcept {
-		if( !m_input_qpc || !m_presented_qpc || m_presented_qpc < m_input_qpc )
-			return -1.0;
-
-		return Qpc::milliseconds( m_presented_qpc - m_input_qpc );
-	}
-
-	double FrameMetrics::sample_t::input_to_display_ms( ) const noexcept {
-		if( !m_input_qpc || !m_displayed_qpc || m_displayed_qpc < m_input_qpc )
-			return -1.0;
-
-		return Qpc::milliseconds( m_displayed_qpc - m_input_qpc );
-	}
+	// -- the game thread's moments --
 
 	void FrameMetrics::record_frame( ) noexcept {
-		// leave diagnostics completely dormant unless a trace or a live reader is on.
-		// the first collected frame establishes a timestamp and is omitted.
+		// dormant unless a trace or a live reader is on.
 		if( !collecting( ) ) {
 			m_current.m_start_qpc = 0;
 			return;
@@ -77,46 +59,56 @@ namespace p2sr {
 
 		const Qpc::tick_t now = Qpc::now( );
 
-		if( m_current.m_start_qpc ) {
-			// a live reader's frame waits for its present and display.
-			if( m_live.load( std::memory_order_relaxed ) )
-				m_live_frames[ m_current.m_frame % live_frames ] = { m_current.m_frame, m_current.m_input_qpc };
-
-			if( !tracing( ) ) {
-				attach_presents( false );
-			}
-			else {
-				sample_t sample         = m_current;
-				sample.m_qpc            = now;
-				sample.m_frame_ms       = Qpc::milliseconds( now - m_current.m_start_qpc );
-				sample.m_simulating     = m_simulating.load( std::memory_order_relaxed );
-				sample.m_coop           = m_coop.load( std::memory_order_relaxed );
-				sample.m_mouse_messages = m_counting_mouse ? m_current.m_mouse_messages : -1;
-
-				// fold shadow work accumulated since the previous rendered frame.
-				{
-					std::lock_guard< std::mutex > pending_lock( m_pending_mutex );
-					sample.m_shadow_ms       = m_pending_shadow_ms;
-					sample.m_shadow_updates  = m_pending_shadow_updates;
-					sample.m_shadow_hits     = m_pending_shadow_hits;
-					m_pending_shadow_ms      = 0.0;
-					m_pending_shadow_updates = 0;
-					m_pending_shadow_hits    = 0;
-				}
-
-				// append in constant time and overwrite only the oldest full-buffer sample.
-				std::lock_guard< std::mutex > sample_lock( m_samples_mutex );
-				m_samples[ m_cursor ] = sample;
-				m_cursor              = ( m_cursor + 1 ) % capacity;
-				m_count               = std::min( m_count + 1, capacity );
-				m_last_frame          = sample.m_frame;
-				attach_presents( true );
-			}
-		}
+		// the first collected frame only says when the next one started.
+		if( m_current.m_start_qpc )
+			finish_frame( now );
 
 		m_current             = sample_t{ };
 		m_current.m_frame     = m_next_frame++;
 		m_current.m_start_qpc = now;
+	}
+
+	void FrameMetrics::finish_frame( Qpc::tick_t now ) noexcept {
+		// a live reader's frame waits for its present and display.
+		if( m_live.load( std::memory_order_relaxed ) )
+			m_live_frames[ m_current.m_frame % live_frames ] = { m_current.m_frame, m_current.m_input_qpc };
+
+		if( !tracing( ) ) {
+			attach_presents( false );
+			return;
+		}
+
+		// what the frame was like.
+		sample_t sample         = m_current;
+		sample.m_qpc            = now;
+		sample.m_frame_ms       = Qpc::milliseconds( now - m_current.m_start_qpc );
+		sample.m_simulating     = m_simulating.load( std::memory_order_relaxed );
+		sample.m_coop           = m_coop.load( std::memory_order_relaxed );
+		sample.m_mouse_messages = m_counting_mouse ? m_current.m_mouse_messages : -1;
+
+		take_shadow_work( sample );
+
+		// a full buffer loses its oldest sample.
+		const std::lock_guard lock{ m_samples_mutex };
+		m_samples[ m_cursor ] = sample;
+		m_cursor              = ( m_cursor + 1 ) % capacity;
+		m_count               = std::min( m_count + 1, capacity );
+		m_last_frame          = sample.m_frame;
+
+		attach_presents( true );
+	}
+
+	// the shadow work done since the previous rendered frame.
+	void FrameMetrics::take_shadow_work( sample_t& sample ) noexcept {
+		const std::lock_guard lock{ m_pending_mutex };
+
+		sample.m_shadow_ms      = m_pending_shadow_ms;
+		sample.m_shadow_updates = m_pending_shadow_updates;
+		sample.m_shadow_hits    = m_pending_shadow_hits;
+
+		m_pending_shadow_ms      = 0.0;
+		m_pending_shadow_updates = 0;
+		m_pending_shadow_hits    = 0;
 	}
 
 	void FrameMetrics::record_input( ) noexcept {
@@ -144,13 +136,28 @@ namespace p2sr {
 			++m_current.m_mouse_messages;
 	}
 
+	void FrameMetrics::record_shadow_update( double milliseconds, bool cache_hit ) noexcept {
+		if( !tracing( ) )
+			return;
+
+		const std::lock_guard lock{ m_pending_mutex };
+		m_pending_shadow_ms += milliseconds;
+		++m_pending_shadow_updates;
+
+		if( cache_hit )
+			++m_pending_shadow_hits;
+	}
+
+	// -- the presenting and display threads' moments --
+
 	std::uint32_t FrameMetrics::present_frame( Qpc::tick_t called ) noexcept {
 		if( !collecting( ) )
 			return 0;
 
-		// frames handed over before this trace, whose presents weren't timed.
+		// let go of frames handed over before this trace, whose presents weren't timed.
 		const Qpc::tick_t trace_start = m_trace_start.load( std::memory_order_acquire );
 		handoff_t*        handoff     = m_handoffs.front( );
+
 		while( handoff && handoff->m_render_end < trace_start ) {
 			m_handoffs.pop( );
 			handoff = m_handoffs.front( );
@@ -176,45 +183,40 @@ namespace p2sr {
 			m_displays.push( present_t{ frame, 0, displayed } );
 	}
 
+	// -- back on the game thread --
+
 	void FrameMetrics::attach_presents( bool tracing ) noexcept {
 		while( const present_t* present = m_presents.front( ) ) {
 			attach( *present, tracing );
 			m_presents.pop( );
 		}
+
 		while( const present_t* displayed = m_displays.front( ) ) {
 			attach( *displayed, tracing );
 			m_displays.pop( );
 		}
 	}
 
-	void FrameMetrics::attach_live( const present_t& present ) noexcept {
-		// the same spans as sample_t's input_to_present_ms and input_to_display_ms.
-		const live_frame_t& frame = m_live_frames[ present.m_frame % live_frames ];
-		if( frame.m_frame != present.m_frame || !frame.m_input || present.m_returned < frame.m_input ||
-		    m_live_count >= live_readings )
-			return;
-
-		const latency_kind_t kind         = present.m_called ? latency_kind_t::to_present : latency_kind_t::to_screen;
-		m_live_readings[ m_live_count++ ] = {
-		    static_cast< float >( Qpc::milliseconds( present.m_returned - frame.m_input ) ), kind };
-	}
-
 	void FrameMetrics::attach( const present_t& present, bool tracing ) noexcept {
 		if( m_live.load( std::memory_order_relaxed ) )
 			attach_live( present );
 
+		// a trace keeps it with its frame.
 		if( !tracing )
 			return;
 
 		// samples hold consecutive frames, the newest just before m_cursor.
 		const std::uint32_t age = m_last_frame - present.m_frame;
+
 		if( age >= m_count )
 			return;
 
 		sample_t& sample = m_samples[ ( m_cursor + capacity - 1 - age ) % capacity ];
+
 		if( sample.m_frame != present.m_frame )
 			return;
 
+		// a present, or the time its frame was shown.
 		if( present.m_called ) {
 			sample.m_present_qpc   = present.m_called;
 			sample.m_presented_qpc = present.m_returned;
@@ -224,29 +226,69 @@ namespace p2sr {
 		}
 	}
 
-	void FrameMetrics::record_shadow_update( double milliseconds, bool cache_hit ) noexcept {
-		if( !tracing( ) )
+	// the same spans as sample_t's input_to_present_ms and input_to_display_ms.
+	void FrameMetrics::attach_live( const present_t& present ) noexcept {
+		const live_frame_t& frame = m_live_frames[ present.m_frame % live_frames ];
+
+		// a newer frame has its place, or it read no input.
+		if( frame.m_frame != present.m_frame || !frame.m_input )
 			return;
 
-		std::lock_guard< std::mutex > lock( m_pending_mutex );
-		m_pending_shadow_ms += milliseconds;
-		++m_pending_shadow_updates;
+		if( present.m_returned < frame.m_input || m_live_count >= live_readings )
+			return;
 
-		if( cache_hit )
-			++m_pending_shadow_hits;
+		latency_reading_t& reading = m_live_readings[ m_live_count++ ];
+		reading.m_ms               = static_cast< float >( Qpc::milliseconds( present.m_returned - frame.m_input ) );
+		reading.m_kind             = present.m_called ? latency_kind_t::to_present : latency_kind_t::to_screen;
+	}
+
+	// -- what was recorded --
+
+	std::size_t FrameMetrics::take_latencies( latency_reading_t* out, std::size_t max ) noexcept {
+		const std::size_t count = std::min< std::size_t >( m_live_count, max );
+		std::copy_n( m_live_readings.begin( ), count, out );
+		m_live_count = 0;
+
+		return count;
+	}
+
+	double FrameMetrics::sample_t::input_to_present_ms( ) const noexcept {
+		if( !m_input_qpc || !m_presented_qpc || m_presented_qpc < m_input_qpc )
+			return -1.0;
+
+		return Qpc::milliseconds( m_presented_qpc - m_input_qpc );
+	}
+
+	double FrameMetrics::sample_t::input_to_display_ms( ) const noexcept {
+		if( !m_input_qpc || !m_displayed_qpc || m_displayed_qpc < m_input_qpc )
+			return -1.0;
+
+		return Qpc::milliseconds( m_displayed_qpc - m_input_qpc );
+	}
+
+	std::size_t FrameMetrics::count( ) const noexcept {
+		const std::lock_guard lock{ m_samples_mutex };
+		return m_count;
+	}
+
+	std::vector< FrameMetrics::sample_t > FrameMetrics::kept_samples( ) const {
+		const std::lock_guard lock{ m_samples_mutex };
+
+		std::vector< sample_t > samples;
+		samples.reserve( m_count );
+
+		// a full buffer's oldest sample is the next one overwritten.
+		const std::size_t start = m_count == capacity ? m_cursor : 0;
+
+		for( std::size_t index = 0; index < m_count; ++index )
+			samples.push_back( m_samples[ ( start + index ) % capacity ] );
+
+		return samples;
 	}
 
 	bool FrameMetrics::dump( const std::string& path ) const {
-		// freeze a chronological copy, then perform slow file I/O after unlocking.
-		std::vector< sample_t > samples;
-		{
-			std::lock_guard< std::mutex > lock( m_samples_mutex );
-			samples.reserve( m_count );
-			const size_t start = m_count == capacity ? m_cursor : 0;
-
-			for( size_t index = 0; index < m_count; ++index )
-				samples.push_back( m_samples[ ( start + index ) % capacity ] );
-		}
+		// a copy, so nothing waits on the disk.
+		const std::vector< sample_t > samples = kept_samples( );
 
 		// the path is UTF-8, like every path in the client.
 		std::ofstream output( std::filesystem::u8path( path ), std::ios::trunc );
@@ -254,6 +296,7 @@ namespace p2sr {
 		if( !output )
 			return false;
 
+		// the columns' names, then a row for each frame.
 		output << "qpc,frame_ms,shadow_ms,shadow_updates,shadow_cache_hits,simulating,coop,frame,frame_start_qpc,input_"
 		          "qpc,render_end_qpc,present_qpc,presented_qpc,input_to_present_ms,"
 		          "mouse_messages,displayed_qpc,input_to_display_ms\n"
@@ -271,40 +314,31 @@ namespace p2sr {
 		return output.good( );
 	}
 
-	size_t FrameMetrics::count( ) const noexcept {
-		std::lock_guard< std::mutex > lock( m_samples_mutex );
-		return m_count;
-	}
-
 	frame_summary_t FrameMetrics::summary( ) const {
 		std::vector< double >   frame_ms;
 		std::vector< double >   latency_ms;
 		std::vector< double >   display_ms;
 		std::vector< unsigned > mouse_messages;
-		{
-			std::lock_guard< std::mutex > lock( m_samples_mutex );
-			frame_ms.reserve( m_count );
-			latency_ms.reserve( m_count );
-			display_ms.reserve( m_count );
-			const size_t start = m_count == capacity ? m_cursor : 0;
 
-			for( size_t index = 0; index < m_count; ++index ) {
-				const sample_t& sample = m_samples[ ( start + index ) % capacity ];
-				if( sample.m_frame < m_trace_frame )
-					continue;
+		for( const sample_t& sample : kept_samples( ) ) {
+			// an older trace's.
+			if( sample.m_frame < m_trace_frame )
+				continue;
 
-				frame_ms.push_back( sample.m_frame_ms );
-				const double latency = sample.input_to_present_ms( );
-				if( latency >= 0.0 )
-					latency_ms.push_back( latency );
+			frame_ms.push_back( sample.m_frame_ms );
 
-				const double display = sample.input_to_display_ms( );
-				if( display >= 0.0 )
-					display_ms.push_back( display );
+			// what this frame has: its input's age when presented and when shown, and its mouse messages.
+			const double latency = sample.input_to_present_ms( );
+			const double display = sample.input_to_display_ms( );
 
-				if( sample.m_mouse_messages >= 0 )
-					mouse_messages.push_back( static_cast< unsigned >( sample.m_mouse_messages ) );
-			}
+			if( latency >= 0.0 )
+				latency_ms.push_back( latency );
+
+			if( display >= 0.0 )
+				display_ms.push_back( display );
+
+			if( sample.m_mouse_messages >= 0 )
+				mouse_messages.push_back( static_cast< unsigned >( sample.m_mouse_messages ) );
 		}
 
 		return summarize_frames( std::move( frame_ms ), std::move( latency_ms ), std::move( display_ms ),

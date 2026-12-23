@@ -10,78 +10,77 @@ namespace p2sr {
 			std::uint8_t  m_id_length;
 			std::uint8_t  m_colour_map_type;
 			std::uint8_t  m_image_type;
-			std::uint16_t m_colour_map_length;
 			std::uint16_t m_width;
 			std::uint16_t m_height;
 			std::uint8_t  m_bits_per_pixel;
 			std::uint8_t  m_descriptor;
 		};
 
-		constexpr std::size_t header_size{ 18 };
+		// what is left of a TGA's pixel data, and the RGBA pixels it fills, in file order.
+		struct tga_pixels_t {
+			const std::uint8_t*          m_data;
+			std::size_t                  m_size;
+			std::size_t                  m_bytes;  // per pixel in the file: 3 or 4
+			std::vector< std::uint8_t >& m_out;
+			std::size_t                  m_written{ };
 
-		std::uint16_t read16( const std::uint8_t* data ) noexcept {
-			return static_cast< std::uint16_t >( data[ 0 ] | ( data[ 1 ] << 8 ) );
-		}
-
-		// one BGR(A) pixel to RGBA.
-		void store( const std::uint8_t* source, std::size_t bytes, std::uint8_t* target ) noexcept {
-			target[ 0 ] = source[ 2 ];
-			target[ 1 ] = source[ 1 ];
-			target[ 2 ] = source[ 0 ];
-			target[ 3 ] = bytes == 4 ? source[ 3 ] : 255;
-		}
-	}
-
-	// a TGA's pixels as RGBA, in file order: bytes per pixel, run-length coded
-	// or not. false when the file ends early.
-	static bool read_pixels( const std::uint8_t* data, std::size_t size, std::size_t bytes, bool rle,
-	                         std::vector< std::uint8_t >& decoded ) {
-		const std::size_t pixels = decoded.size( ) / 4;
-		std::size_t       offset{ };
-		std::size_t       written{ };
-		while( written < pixels ) {
-			if( !rle ) {
-				if( size - offset < bytes )
-					return false;
-
-				store( data + offset, bytes, &decoded[ written * 4 ] );
-				offset += bytes;
-				++written;
-				continue;
+			std::size_t missing( ) const noexcept {
+				return m_out.size( ) / 4 - m_written;
 			}
 
-			if( offset >= size )
-				return false;
-
-			const std::uint8_t packet = data[ offset++ ];
-			const std::size_t  count  = ( packet & 0x7Fu ) + 1u;
-			if( count > pixels - written )
-				return false;
-
-			if( packet & 0x80u ) {
-				// one pixel repeated.
-				if( size - offset < bytes )
+			// the next count pixels of the file; false when it ends early.
+			bool copy( std::size_t count ) {
+				if( m_size < m_bytes * count )
 					return false;
 
 				for( std::size_t index = 0; index < count; ++index )
-					store( data + offset, bytes, &decoded[ ( written + index ) * 4 ] );
+					store( m_data + index * m_bytes, m_bytes, &m_out[ ( m_written + index ) * 4 ] );
 
-				offset += bytes;
+				m_data += m_bytes * count;
+				m_size -= m_bytes * count;
+				m_written += count;
+
+				return true;
 			}
-			else {
-				if( size - offset < bytes * count )
+
+			// the next pixel of the file, count times.
+			bool repeat( std::size_t count ) {
+				if( m_size < m_bytes )
 					return false;
 
 				for( std::size_t index = 0; index < count; ++index )
-					store( data + offset + index * bytes, bytes, &decoded[ ( written + index ) * 4 ] );
+					store( m_data, m_bytes, &m_out[ ( m_written + index ) * 4 ] );
 
-				offset += bytes * count;
+				m_data += m_bytes;
+				m_size -= m_bytes;
+				m_written += count;
+
+				return true;
+			}
+		};
+
+		// run-length coded pixels: packets of one pixel repeated or of several
+		// as they are. false when the file ends early or a packet runs too long.
+		bool read_packets( tga_pixels_t& pixels ) {
+			while( pixels.missing( ) > 0 ) {
+				if( pixels.m_size == 0 )
+					return false;
+
+				const std::uint8_t packet = *pixels.m_data++;
+				--pixels.m_size;
+
+				// the top bit says how: one pixel repeated, or that many plain ones.
+				const std::size_t count = ( packet & 0x7Fu ) + 1u;
+				if( count > pixels.missing( ) )
+					return false;
+
+				const bool read = packet & 0x80u ? pixels.repeat( count ) : pixels.copy( count );
+				if( !read )
+					return false;
 			}
 
-			written += count;
+			return true;
 		}
-
-		return true;
 	}
 
 	bool decode_tga( const std::uint8_t* data, std::size_t size, image_t& out ) {
@@ -90,37 +89,43 @@ namespace p2sr {
 		if( !data || size < header_size )
 			return false;
 
+		// the fields that matter here.
 		tga_header_t header{ };
-		header.m_id_length         = data[ 0 ];
-		header.m_colour_map_type   = data[ 1 ];
-		header.m_image_type        = data[ 2 ];
-		header.m_colour_map_length = read16( data + 5 );
-		header.m_width             = read16( data + 12 );
-		header.m_height            = read16( data + 14 );
-		header.m_bits_per_pixel    = data[ 16 ];
-		header.m_descriptor        = data[ 17 ];
+		header.m_id_length       = data[ 0 ];
+		header.m_colour_map_type = data[ 1 ];
+		header.m_image_type      = data[ 2 ];
+		header.m_width           = read16( data + 12 );
+		header.m_height          = read16( data + 14 );
+		header.m_bits_per_pixel  = data[ 16 ];
+		header.m_descriptor      = data[ 17 ];
 
+		// only true-colour images without a palette, plain or run-length coded.
 		const bool rle = header.m_image_type == 10;
 		if( ( header.m_image_type != 2 && !rle ) || header.m_colour_map_type != 0 )
+
 			return false;
 
 		if( header.m_bits_per_pixel != 24 && header.m_bits_per_pixel != 32 )
 			return false;
 
-		if( header.m_width == 0 || header.m_height == 0 || header.m_width > max_image_side ||
-		    header.m_height > max_image_side )
+		if( header.m_width == 0 || header.m_height == 0 )
+			return false;
+
+		if( header.m_width > max_image_side || header.m_height > max_image_side )
 			return false;
 
 		const std::size_t bytes  = header.m_bits_per_pixel / 8u;
 		const std::size_t pixels = static_cast< std::size_t >( header.m_width ) * header.m_height;
 
+		// the pixels follow the header and the id.
 		const std::size_t offset = header_size + header.m_id_length;
 		if( offset > size )
 			return false;
 
 		std::vector< std::uint8_t > decoded( pixels * 4 );
 
-		if( !read_pixels( data + offset, size - offset, bytes, rle, decoded ) )
+		tga_pixels_t source{ data + offset, size - offset, bytes, decoded };
+		if( !( rle ? read_packets( source ) : source.copy( pixels ) ) )
 			return false;
 
 		// bit 5 of the descriptor set means the first row in the file is the
@@ -132,13 +137,23 @@ namespace p2sr {
 		out.m_pixels.resize( decoded.size( ) );
 
 		for( std::size_t y = 0; y < header.m_height; ++y ) {
-			const std::size_t source = top_first ? y : header.m_height - 1 - y;
-			std::memcpy( &out.m_pixels[ y * row ], &decoded[ source * row ], row );
+			const std::size_t from = top_first ? y : header.m_height - 1 - y;
+			std::memcpy( &out.m_pixels[ y * row ], &decoded[ from * row ], row );
 		}
 
 		premultiply_alpha( out.m_pixels.data( ), pixels );
 
 		return true;
+	}
+
+	bool decode_image( const std::uint8_t* data, std::size_t size, image_t& out ) {
+		if( png_file( data, size ) )
+			return decode_png( data, size, out );
+
+		if( data && size >= 2 && data[ 0 ] == 0xFF && data[ 1 ] == 0xD8 )
+			return decode_jpeg( data, size, out );
+
+		return decode_tga( data, size, out );
 	}
 
 	void premultiply_alpha( std::uint8_t* rgba, std::size_t pixels ) noexcept {

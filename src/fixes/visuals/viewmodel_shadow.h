@@ -11,18 +11,14 @@
 
 namespace p2sr {
 
-	// whether no_viewmodel_shadow keeps a shadow off one receiver: a studio
-	// model named the portal gun's view model. name may be null.
+	// whether no_viewmodel_shadow keeps a shadow off this receiver: a studio model with the name of the
+	// portal gun's view model. name may be null.
 	bool skips_shadow_receiver( int type, const char* name ) noexcept;
 
-	// no_viewmodel_shadow: the portal gun (its view model,
-	// models/weapons/v_portalgun.mdl) receives no shadows: projected
-	// lights' and the render-to-texture shadows of things in front of it no
-	// longer fall on it. The client's shadow manager adds each shadow to
-	// every receiver it touches through AddShadowToReceiver; while the row
-	// is on that function is detoured and refuses the portal gun. Off, the
-	// detour is taken out again, so nothing runs. Only this client's view
-	// changes. Everything on the game thread.
+	// no_viewmodel_shadow: no shadow falls on the portal gun, neither from projected lights nor from things
+	// in front of it. the client's shadow manager gives each shadow to what it touches through
+	// AddShadowToReceiver. while the row is on, that function is detoured and refuses the portal gun. off,
+	// the detour is out. only this client's view changes. game thread only.
 	class ViewmodelShadow {
 	public:
 		ViewmodelShadow( ) = default;
@@ -30,9 +26,8 @@ namespace p2sr {
 		ViewmodelShadow( const ViewmodelShadow& )            = delete;
 		ViewmodelShadow& operator=( const ViewmodelShadow& ) = delete;
 
-		// finds the function and the model info; detours nothing until
-		// set_enabled( true ). false when a signature isn't on this OS or
-		// doesn't match.
+		// finds the function and the model info, but detours nothing until set_enabled( true ). false when
+		// a signature isn't on this OS or doesn't match.
 		bool install( const portal2_modules_t& modules, const Portal2Interfaces& interfaces );
 		void remove( );
 
@@ -54,7 +49,7 @@ namespace p2sr {
 		static void P2SR_THISCALL_HOOK AddShadowToReceiver( void* manager P2SR_EDX, std::uint16_t handle,
 		                                                    sdk::IClientRenderable* renderable, int type );
 
-		// the name of the renderable's model; null without a model.
+		// the name of the renderable's model, or null without one.
 		const char* model_name( sdk::IClientRenderable* renderable ) const noexcept;
 
 		static ViewmodelShadow*        m_instance;

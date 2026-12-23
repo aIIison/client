@@ -6,9 +6,8 @@
 
 namespace p2sr::sdk {
 
-	// a field of a game entity whose place the game says itself: a networked
-	// variable's table on the client, a data map on the server, or an
-	// instruction that reads the field. found once, then read by type.
+	// a field of a game entity whose place the game itself says: a networked variable's table on the client, a
+	// data map on the server, or an instruction that reads the field. it is found once, then read by type.
 	template < typename value_t >
 	class entity_field_t {
 	public:

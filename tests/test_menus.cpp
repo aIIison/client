@@ -200,7 +200,7 @@ namespace p2sr::tests {
 			const fullgame::saves_found_t   found{ true, true, true };
 			const fullgame::start_choice_t& start = fullgame::start_choices[ 0 ];
 			const auto                      ids   = [ & ]( const char* id, bool experimental ) {
-                fullgame::build_menu_view( store.m_store, *category( id ), experimental, start, found, save, view );
+                fullgame::build_menu_view( store.m_store, { category( id ), experimental, &start, found, save }, view );
                 return row_ids( view );
 			};
 
@@ -240,8 +240,9 @@ namespace p2sr::tests {
 			fullgame::menu_view_t         view{ };
 			fullgame::save_t              save{ };
 			const fullgame::saves_found_t found{ true, true, true };
-			fullgame::build_menu_view( store.m_store, fullgame::categories[ 0 ], false, fullgame::start_choices[ 0 ],
-			                           found, save, view );
+			fullgame::build_menu_view(
+			    store.m_store, { &fullgame::categories[ 0 ], false, &fullgame::start_choices[ 0 ], found, save },
+			    view );
 
 			// Single Player: PB 10000 ticks (2:46.66), golds 5000 + 4000.
 			char pb[ 16 ]{ };
@@ -257,13 +258,14 @@ namespace p2sr::tests {
 			                text_is( view.m_continue, "No save yet" );
 
 			// Chapter 3 with betsrighter (#402): no run under fullgame:sp_ch3_bets.
-			fullgame::build_menu_view( store.m_store, *category( "sp_ch3" ), false, fullgame::start_choices[ 0 ], found,
-			                           save, view );
+			fullgame::build_menu_view(
+			    store.m_store, { category( "sp_ch3" ), false, &fullgame::start_choices[ 0 ], found, save }, view );
 			const bool variant = !view.m_has_pb && text_is( view.m_categories[ 2 ].m_pb, "No PB yet" );
 
 			// without it: its own run only, under fullgame:sp_ch3.
-			fullgame::build_menu_view( store.m_store, *category( "sp_ch3" ), false, fullgame::start_choices[ 0 ], found,
-			                           save, view, false, false );
+			fullgame::build_menu_view(
+			    store.m_store,
+			    { category( "sp_ch3" ), false, &fullgame::start_choices[ 0 ], found, save, false, false }, view );
 			char chapter_pb[ 16 ]{ };
 			timer::format_time( 3000, chapter_pb, sizeof( chapter_pb ) );
 			char chapter_row[ 24 ]{ };
@@ -275,14 +277,15 @@ namespace p2sr::tests {
 			                     text_is( view.m_categories[ 1 ].m_pb, "No PB yet" ) && variant;
 
 			// a coop category has no runs.
-			fullgame::build_menu_view( store.m_store, *category( "coop_all" ), true, fullgame::start_choices[ 0 ],
-			                           found, save, view );
+			fullgame::build_menu_view(
+			    store.m_store, { category( "coop_all" ), true, &fullgame::start_choices[ 0 ], found, save }, view );
 			const bool coop = view.m_category == 3 && !view.m_has_pb && text_is( view.m_pb, dash ) &&
 			                  !view.m_has_sum_of_best && text_is( view.m_sum_of_best, dash ) && view.m_attempts == 0;
 
 			save = { true, "quick", 300 };
-			fullgame::build_menu_view( store.m_store, fullgame::categories[ 0 ], false, fullgame::start_choices[ 0 ],
-			                           found, save, view );
+			fullgame::build_menu_view(
+			    store.m_store, { &fullgame::categories[ 0 ], false, &fullgame::start_choices[ 0 ], found, save },
+			    view );
 			const bool resume = view.m_has_continue && std::strncmp( view.m_continue, "Quicksave \xC2\xB7 ", 12 ) == 0;
 			const bool labels = text_is( fullgame::save_label( "autosave" ), "Autosave" ) &&
 			                    text_is( fullgame::save_label( "autosavedangerous" ), "Autosave" ) &&
@@ -304,7 +307,8 @@ namespace p2sr::tests {
 			const fullgame::save_t          save{ };
 			const fullgame::saves_found_t   found{ true, false, true };
 			const fullgame::start_choice_t& vault = *fullgame::find_start_choice( "vault" );
-			fullgame::build_menu_view( store.m_store, fullgame::categories[ 0 ], false, vault, found, save, view );
+			fullgame::build_menu_view( store.m_store, { &fullgame::categories[ 0 ], false, &vault, found, save },
+			                           view );
 			const char* note  = "The Container Ride save is missing from this client: reinstall it to add it.";
 			const bool  shown = view.m_start_choice && view.m_start_count == fullgame::start_choice_count &&
 			                   view.m_start == 2 && view.m_starts[ 0 ].m_available && !view.m_starts[ 1 ].m_available &&
@@ -312,9 +316,9 @@ namespace p2sr::tests {
 			                   text_is( view.m_starts[ 1 ].m_name, "Container Ride save" ) && view.m_has_start_note &&
 			                   text_is( view.m_start_note, note );
 
-			fullgame::build_menu_view( store.m_store, *category( "sp_ch1" ), false, vault, found, save, view );
+			fullgame::build_menu_view( store.m_store, { category( "sp_ch1" ), false, &vault, found, save }, view );
 			const bool chapter_one = view.m_start_choice && view.m_has_start_note;
-			fullgame::build_menu_view( store.m_store, *category( "sp_ch2" ), false, vault, found, save, view );
+			fullgame::build_menu_view( store.m_store, { category( "sp_ch2" ), false, &vault, found, save }, view );
 			const bool chapter_two = !view.m_start_choice && !view.m_has_start_note;
 
 			return shown && chapter_one && chapter_two;

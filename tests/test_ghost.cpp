@@ -256,7 +256,7 @@ namespace p2sr::tests {
 				// the ghost draws into its own layer (its trail's ribbons, a body,
 				// a head, a view beam and its "PB" label, #875) while racing,
 				// beside a trigger box that stays, and is gone between attempts.
-				rig.m_draw->add_box( draw_layer_t::triggers, { }, { 8, 8, 8 }, 0.0f, 0xFFFFFFFFu );
+				rig.m_draw->add_box( draw_layer_t::triggers, { { }, { 8, 8, 8 }, 0.0f }, 0xFFFFFFFFu );
 				rig.attempt( 3000, 700, true, 200.0f );
 				rig.attempt( 5000, 100, false, 200.0f );
 

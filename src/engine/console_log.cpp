@@ -2,17 +2,39 @@
 
 namespace p2sr {
 
+	namespace {
+		// a byte of a UTF-8 character after its first one.
+		bool continuation( char byte ) noexcept {
+			return ( static_cast< unsigned char >( byte ) & 0xC0 ) == 0x80;
+		}
+
+		// how much of a full line stays in its slot when next follows: all of it, or up to the character next is part
+		// of, so no character is cut in two.
+		std::size_t kept_length( const console_line_t& full, char next ) noexcept {
+			if( !continuation( next ) )
+				return full.m_length;
+
+			std::size_t split = full.m_length;
+			while( split > 0 && full.m_length - split < 3 && continuation( full.m_text[ split - 1 ] ) )
+				--split;
+
+			// text without the character's first byte isn't UTF-8 and stays whole.
+			const bool first_byte = split > 0 && static_cast< unsigned char >( full.m_text[ split - 1 ] ) >= 0xC0;
+			return first_byte ? split - 1 : full.m_length;
+		}
+	}
+
 	ConsoleLog::ConsoleLog( ) : m_lines{ std::make_unique< console_line_t[] >( line_capacity ) } {
 	}
 
 	console_line_t& ConsoleLog::start_line( console_kind_t kind, std::uint32_t color ) noexcept {
-		// the slot of the line line_capacity back is reused: it drops out.
 		const std::uint64_t sequence = m_next++;
 
+		// the slot of the line line_capacity back is reused: it drops out.
 		if( m_next - m_oldest > line_capacity )
 			m_oldest = m_next - line_capacity;
 
-		console_line_t& line = m_lines[ static_cast< std::size_t >( sequence % line_capacity ) ];
+		console_line_t& line = slot( sequence );
 		line.m_sequence      = sequence;
 		line.m_color         = color;
 		line.m_length        = 0;
@@ -24,13 +46,30 @@ namespace p2sr {
 		return line;
 	}
 
+	// a full line goes on in a slot of its own, in the same colour.
+	console_line_t& ConsoleLog::continue_line( console_line_t& full, char next ) noexcept {
+		console_line_t& line = start_line( full.m_kind, full.m_color );
+		line.m_continued     = true;
+
+		// a character that next belongs to moves over whole.
+		const std::size_t kept = kept_length( full, next );
+
+		for( std::size_t at = kept; at < full.m_length; ++at )
+			line.m_text[ line.m_length++ ] = full.m_text[ at ];
+
+		full.m_length       = static_cast< std::uint16_t >( kept );
+		full.m_text[ kept ] = '\0';
+
+		return line;
+	}
+
 	void ConsoleLog::append( console_kind_t kind, std::uint32_t color, const char* text ) noexcept {
 		if( !text || !*text )
 			return;
 
+		// the line the last print left open goes on.
 		const std::lock_guard lock{ m_mutex };
-		console_line_t*       line = m_open ? &m_lines[ static_cast< std::size_t >( ( m_next - 1 ) % line_capacity ) ]
-		                                    : nullptr;
+		console_line_t*       line = m_open ? &slot( m_next - 1 ) : nullptr;
 
 		for( const char* at = text; *at; ++at ) {
 			const char character = *at;
@@ -44,37 +83,15 @@ namespace p2sr {
 				continue;
 			}
 
+			// other control characters are dropped.
 			if( static_cast< unsigned char >( character ) < 0x20 && character != '\t' )
 				continue;
 
+			// a line with room for the character and the terminator.
 			if( !line )
 				line = &start_line( kind, color );
-			else if( line->m_length + 1u >= console_line_t::text_capacity ) {
-				// full: the rest goes on in a slot of its own, in the same
-				// colour. a character cut in two moves over whole.
-				console_line_t& full  = *line;
-				std::size_t     split = full.m_length;
-
-				if( ( static_cast< unsigned char >( character ) & 0xC0 ) == 0x80 ) {
-					while( split > 0 && full.m_length - split < 3 &&
-					       ( static_cast< unsigned char >( full.m_text[ split - 1 ] ) & 0xC0 ) == 0x80 )
-						--split;
-
-					if( split > 0 && static_cast< unsigned char >( full.m_text[ split - 1 ] ) >= 0xC0 )
-						--split;
-					else
-						split = full.m_length;
-				}
-
-				line              = &start_line( full.m_kind, full.m_color );
-				line->m_continued = true;
-
-				for( std::size_t at_byte = split; at_byte < full.m_length; ++at_byte )
-					line->m_text[ line->m_length++ ] = full.m_text[ at_byte ];
-
-				full.m_length        = static_cast< std::uint16_t >( split );
-				full.m_text[ split ] = '\0';
-			}
+			else if( line->m_length + 1u >= console_line_t::text_capacity )
+				line = &continue_line( *line, character );
 
 			line->m_text[ line->m_length++ ] = character;
 			line->m_text[ line->m_length ]   = '\0';
@@ -102,7 +119,7 @@ namespace p2sr {
 		const std::lock_guard lock{ m_mutex };
 
 		for( std::uint64_t sequence = m_next; sequence > m_oldest; --sequence ) {
-			if( !visit( context, m_lines[ static_cast< std::size_t >( ( sequence - 1 ) % line_capacity ) ] ) )
+			if( !visit( context, slot( sequence - 1 ) ) )
 				return;
 		}
 	}

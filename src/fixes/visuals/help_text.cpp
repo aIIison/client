@@ -14,18 +14,23 @@ namespace p2sr {
 
 	bool HelpText::install( const portal2_modules_t& modules ) {
 		remove( );
+
+		// the end of the format, and what replaces it.
 		const game::fixes_signatures_t* game = game::fixes( );
-		std::vector< std::uint8_t >     original, patched;
+		std::vector< std::uint8_t >     original;
+		std::vector< std::uint8_t >     patched;
 
 		if( !game ||
 		    !signature_patch( game->help_format, game->help_format_text, game->help_format_full, original, patched ) )
 			return false;
 
-		const auto offset  = static_cast< std::ptrdiff_t >( game->help_format_text );
-		const bool engine  = m_engine.install( modules.m_engine.find( game->help_format ).add( offset ).as< void* >( ),
-		                                       original, patched );
-		const bool vstdlib = m_vstdlib.install(
-		    modules.m_vstdlib.find( game->help_format ).add( offset ).as< void* >( ), original, patched );
+		// both modules get their try, so one that is missing doesn't keep the other from working.
+		const auto    offset         = static_cast< std::ptrdiff_t >( game->help_format_text );
+		const Address engine_format  = modules.m_engine.find( game->help_format ).add( offset );
+		const Address vstdlib_format = modules.m_vstdlib.find( game->help_format ).add( offset );
+
+		const bool engine  = m_engine.install( engine_format.as< void* >( ), original, patched );
+		const bool vstdlib = m_vstdlib.install( vstdlib_format.as< void* >( ), original, patched );
 
 		return engine && vstdlib;
 	}

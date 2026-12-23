@@ -1,5 +1,6 @@
 #include "hide_stock_menu.h"
 
+#include "callback.h"
 #include "console.h"
 #include "engine_signatures.h"
 #include "frontend_interface.h"
@@ -11,12 +12,7 @@ namespace p2sr {
 
 	namespace {
 
-		// until both panels exist (the GameUI tree is built after the first
-		// frames), they are looked for about once a second at 60 fps.
-		constexpr std::uint32_t find_interval_frames{ 60 };
-
-		// the top two levels of vgui's tree are a few dozen panels; the walk
-		// keeps its stack on the stack.
+		// the top two levels of vgui's tree are a few dozen panels.
 		constexpr std::size_t max_panels{ 128 };
 
 	}
@@ -35,17 +31,18 @@ namespace p2sr {
 			return false;
 
 		remove( );
+
 		m_events      = &events;
 		m_unavailable = false;
 		m_frames      = 0;
-		events.add_listener< frame_event_t >( &on_frame, this );
+		events.add_listener< frame_event_t >( member_callback< &HideStockMenu::on_frame >, this );
 
 		return true;
 	}
 
 	void HideStockMenu::remove( ) {
-		// the panels aren't shown again here: at shutdown vgui may already be
-		// gone. turning the row off (set_enabled) shows them on the next frame.
+		// the panels stay hidden: at shutdown vgui may be gone already. the row turned off shows them on
+		// the next frame.
 		if( m_events )
 			m_events->remove_listeners( this );
 
@@ -68,19 +65,21 @@ namespace p2sr {
 		return m_panel && m_engine_vgui;
 	}
 
-	// the panels by name in the top max_depth levels below the root, with a
-	// fixed stack: no allocation. true once every one is found.
 	bool HideStockMenu::find_panels( ) noexcept {
+		// from vgui's root down.
 		const sdk::VPANEL root = m_engine_vgui->GetPanel( sdk::IEngineVGui::panel_root );
 		if( !root )
 			return false;
 
+		// the panels still to look at, and how deep each one is. there is no allocation.
 		sdk::VPANEL stack[ max_panels ];
 		int         depths[ max_panels ];
 		std::size_t top = 0;
 		stack[ top ]    = root;
 		depths[ top++ ] = 0;
+
 		while( top > 0 ) {
+			// is the next one of ours?
 			--top;
 			const sdk::VPANEL panel = stack[ top ];
 			const int         depth = depths[ top ];
@@ -94,6 +93,7 @@ namespace p2sr {
 			if( depth >= max_depth )
 				continue;
 
+			// then the ones below it, down to max_depth.
 			const int count = m_panel->GetChildCount( panel );
 			for( int index = 0; index < count && top < max_panels; ++index ) {
 				const sdk::VPANEL next = m_panel->GetChild( panel, index );
@@ -104,6 +104,7 @@ namespace p2sr {
 			}
 		}
 
+		// did every one turn up?
 		for( const sdk::VPANEL panel : m_panels ) {
 			if( !panel )
 				return false;
@@ -127,53 +128,53 @@ namespace p2sr {
 		if( !m_events )
 			return;
 
-		// the client's loading screen draws over everything, so the panels
-		// stay as they are. hiding them at the start of a load in a map
-		// stalls the game in that load's first repaint.
+		// the client's screen draws over everything, so the panels can stay. hiding them as a load in a map
+		// starts would stall the game in that load's first repaint.
 		m_load_kept = client_screen;
 
+		// the stock loading screen needs them, and no frame comes before the load ends.
 		if( !client_screen && m_hiding ) {
-			// frames don't run during the load, so this is the only chance
-			// to show the stock loading screen.
 			show( true );
 			m_hiding = false;
 		}
 	}
 
-	void HideStockMenu::on_frame( void* context, const frame_event_t& event ) {
-		auto* trim = static_cast< HideStockMenu* >( context );
-		if( trim->m_unavailable || trim->m_load_kept )
+	void HideStockMenu::on_frame( const frame_event_t& event ) {
+		if( m_unavailable || m_load_kept )
 			return;
 
 		// a loading or running map keeps the stock loading screen and pause menu.
 		const bool in_level = event.m_state && ( event.m_state->m_map[ 0 ] != '\0' || event.m_state->m_loading );
-		const bool hide     = trim->m_enabled.load( std::memory_order_relaxed ) && !in_level;
+		const bool hide     = m_enabled.load( std::memory_order_relaxed ) && !in_level;
+
 		if( !hide ) {
-			if( trim->m_hiding ) {
-				trim->show( true );
-				trim->m_hiding = false;
+			if( m_hiding ) {
+				show( true );
+				m_hiding = false;
 			}
 
 			return;
 		}
 
-		if( !trim->m_connected ) {
-			trim->m_connected   = trim->connect( );
-			trim->m_unavailable = !trim->m_connected;
+		// the game's interfaces: without them this stays off for good.
+		if( !m_connected ) {
+			m_connected   = connect( );
+			m_unavailable = !m_connected;
 
-			if( !trim->m_connected )
+			if( !m_connected )
 				return;
 		}
 
-		if( !trim->m_panels[ 0 ] || !trim->m_panels[ panel_count - 1 ] ) {
-			if( trim->m_frames++ % find_interval_frames != 0 || !trim->find_panels( ) )
+		// the panels, which the game builds only after its first frames.
+		if( !m_panels[ 0 ] || !m_panels[ panel_count - 1 ] ) {
+			if( m_frames++ % frontend::find_interval_frames != 0 || !find_panels( ) )
 				return;
 
 			console_detail( "[p2sr] hide_stock_menu: found the stock front end\n" );
 		}
 
-		trim->show( false );
-		trim->m_hiding = true;
+		show( false );
+		m_hiding = true;
 	}
 
 }

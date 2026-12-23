@@ -18,6 +18,7 @@ namespace p2sr {
 		const bool  end  = scroll_top + view_height >= content_height - 1.0f;
 		const float line = scroll_top + ( end ? view_height - 1.0f : view_height / 3.0f );
 
+		// the last heading above the line.
 		std::int32_t shown = 0;
 
 		for( std::size_t index = 1; index < count && tops[ index ] <= line; ++index )
@@ -49,6 +50,7 @@ namespace p2sr {
 			m_still = scroll_top == m_top ? m_still + 1 : 0;
 			m_top   = scroll_top;
 
+			// still on its way?
 			if( std::fabs( scroll_top - m_target ) >= 0.5f && m_still < settle_updates )
 				return -1;
 
@@ -60,6 +62,7 @@ namespace p2sr {
 
 		m_top = scroll_top;
 
+		// a section is reported once.
 		if( section < 0 || section == m_reported )
 			return -1;
 
@@ -102,6 +105,7 @@ namespace p2sr {
 				if( !list )
 					return;
 
+				// a jump waits for the layout.
 				if( m_wait > 0 ) {
 					if( --m_wait == 0 )
 						start_jump( *list );
@@ -114,7 +118,8 @@ namespace p2sr {
 				if( !m_spy.jumping( ) && top == m_top )
 					return;
 
-				m_top                      = top;
+				m_top = top;
+
 				const std::int32_t section = m_spy.update( top, spied( *list ) );
 				if( section >= 0 )
 					DispatchEvent( "spy", { { "section", Rml::Variant( section ) } } );
@@ -132,6 +137,7 @@ namespace p2sr {
 				std::array< float, max_sections >        tops{ };
 				std::array< std::int32_t, max_sections > sections{ };
 
+				// every section's heading that shows, top to bottom.
 				std::size_t count = 0;
 				for( int index = 0; index < list.GetNumChildren( ) && count < max_sections; ++index ) {
 					Rml::Element* row     = list.GetChild( index );
@@ -139,19 +145,23 @@ namespace p2sr {
 					if( section < 0 || !row->IsVisible( ) )
 						continue;
 
-					tops[ count ]       = content_top( list, *row );
-					sections[ count++ ] = section;
+					tops[ count ]     = content_top( list, *row );
+					sections[ count ] = section;
+					++count;
 				}
 
+				// which of them the list has reached.
 				const std::int32_t shown = spied_section( tops.data( ), count, list.GetScrollTop( ),
 				                                          list.GetClientHeight( ), list.GetScrollHeight( ) );
 
 				return shown < 0 ? -1 : sections[ static_cast< std::size_t >( shown ) ];
 			}
 
+			// scrolls the list to the section and row the attributes name.
 			void start_jump( Rml::Element& list ) {
-				const int     section = GetAttribute< int >( "section", -1 );
-				const int     wanted  = GetAttribute< int >( "row", -1 );
+				const int section = GetAttribute< int >( "section", -1 );
+				const int wanted  = GetAttribute< int >( "row", -1 );
+
 				Rml::Element* heading{ };
 				Rml::Element* row{ };
 
@@ -178,19 +188,22 @@ namespace p2sr {
 					return;
 				}
 
-				const float row_top = row ? content_top( list, *row ) : 0.0f;
-				const float target  = jump_top( content_top( list, *heading ), row != nullptr, row_top,
-                                               row ? row_top + row->GetOffsetHeight( ) : 0.0f, list.GetClientHeight( ),
-				                                list.GetScrollHeight( ) );
+				// the heading at the top, or further so the row shows too.
+				const float heading_top = content_top( list, *heading );
+				const float row_top     = row ? content_top( list, *row ) : 0.0f;
+				const float row_bottom  = row ? row_top + row->GetOffsetHeight( ) : 0.0f;
+				const float target      = jump_top( heading_top, row != nullptr, row_top, row_bottom,
+				                                    list.GetClientHeight( ), list.GetScrollHeight( ) );
+
 				m_spy.jump( target );
 				list.ScrollTo( { list.GetScrollLeft( ), target },
 				               HasAttribute( "instant" ) ? Rml::ScrollBehavior::Instant : Rml::ScrollBehavior::Smooth );
 			}
 
 			ScrollSpy m_spy;
-			float     m_top{ };
-			int       m_wait{ };
-			int       m_tries{ };
+			float     m_top{ };    // the list's scroll top at the last update
+			int       m_wait{ };   // updates until a jump starts
+			int       m_tries{ };  // how often that jump found no layout yet
 		};
 	}
 

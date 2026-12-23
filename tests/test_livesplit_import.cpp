@@ -70,9 +70,9 @@ namespace p2sr::tests {
 		}
 
 		void store_plan( Store& store, const import_plan_t& plan ) {
-			store.import_splits( plan.m_import, plan.m_pb_splits.data( ), plan.m_pb_splits.size( ),
-			                     plan.m_golds.data( ), plan.m_golds.size( ), plan.m_history.data( ),
-			                     plan.m_history.size( ) );
+			store.import_splits( plan.m_import, { plan.m_pb_splits.data( ), plan.m_pb_splits.size( ) },
+			                     { plan.m_golds.data( ), plan.m_golds.size( ) },
+			                     { plan.m_history.data( ), plan.m_history.size( ) } );
 		}
 
 		// the plan's splits and the file's attempts, as Import gives them.
@@ -394,8 +394,15 @@ namespace p2sr::tests {
 
 			// the screen's card: PB and attempts; no sum of best, as Portal Gun has no gold (#647).
 			fullgame::menu_view_t view{ };
-			fullgame::build_menu_view( store, *fullgame::find_category( "sp_ch1", false ), false,
-			                           fullgame::start_choices[ 0 ], { }, { }, view, false, false );
+			fullgame::build_menu_view( store,
+			                           { fullgame::find_category( "sp_ch1", false ),
+			                             false,
+			                             &fullgame::start_choices[ 0 ],
+			                             { },
+			                             { },
+			                             false,
+			                             false },
+			                           view );
 			const bool screen = view.m_has_pb && std::strcmp( view.m_pb, "2:30.00" ) == 0 && view.m_attempts == 7 &&
 			                    !view.m_has_sum_of_best;
 

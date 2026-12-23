@@ -1,5 +1,7 @@
 #include "projected_frustum.h"
 
+#include "maths.h"
+
 #include <algorithm>
 #include <array>
 #include <cmath>
@@ -8,52 +10,112 @@
 
 namespace p2sr::frustum {
 
-	constexpr std::array< std::array< size_t, 2 >, 12 > frustum_edges{ {
-	    { 0, 1 },
-	    { 0, 2 },
-	    { 1, 3 },
-	    { 2, 3 },
-	    { 4, 5 },
-	    { 4, 6 },
-	    { 5, 7 },
-	    { 6, 7 },
-	    { 0, 4 },
-	    { 1, 5 },
-	    { 2, 6 },
-	    { 3, 7 },
-	} };
+	namespace {
+		using edge_t = std::array< std::size_t, 2 >;
+		using face_t = std::array< std::size_t, 3 >;
 
-	constexpr std::array< std::array< size_t, 3 >, 6 > frustum_faces{ {
-	    { 0, 2, 3 },
-	    { 4, 5, 7 },
-	    { 0, 4, 6 },
-	    { 1, 3, 7 },
-	    { 0, 1, 5 },
-	    { 2, 6, 7 },
-	} };
+		// the corners at both ends of each edge.
+		constexpr std::array< edge_t, 12 > frustum_edges{ {
+		    { 0, 1 },
+		    { 0, 2 },
+		    { 1, 3 },
+		    { 2, 3 },
+		    { 4, 5 },
+		    { 4, 6 },
+		    { 5, 7 },
+		    { 6, 7 },
+		    { 0, 4 },
+		    { 1, 5 },
+		    { 2, 6 },
+		    { 3, 7 },
+		} };
 
-	constexpr float pi{ 3.14159265358979323846f };
-	constexpr float axis_epsilon{ 1.0e-8f };
-	constexpr float separation_margin{ 0.25f };
+		// three corners of each face, enough for its normal.
+		constexpr std::array< face_t, 6 > frustum_faces{ {
+		    { 0, 2, 3 },
+		    { 4, 5, 7 },
+		    { 0, 4, 6 },
+		    { 1, 3, 7 },
+		    { 0, 1, 5 },
+		    { 2, 6, 7 },
+		} };
 
-	// build the exact finite camera frustum used by Portal 2's perspective
-	// selection. The Source QAngle basis includes roll for remote views.
+		// an axis shorter than this (squared) has no direction to test along.
+		constexpr float axis_epsilon{ 1.0e-8f };
+
+		// volumes closer than this, in units, count as touching.
+		constexpr float separation_margin{ 0.25f };
+
+		// a volume's extent along an axis.
+		struct extent_t {
+			float m_min{ ( std::numeric_limits< float >::max )( ) };
+			float m_max{ ( std::numeric_limits< float >::lowest )( ) };
+		};
+
+		extent_t extent_along( const frustum_t& volume, const vec3_t& axis ) noexcept {
+			extent_t extent{ };
+
+			for( const vec3_t& corner : volume ) {
+				const float projection = corner.dot( axis );
+
+				extent.m_min = std::min( extent.m_min, projection );
+				extent.m_max = std::max( extent.m_max, projection );
+			}
+
+			return extent;
+		}
+
+		bool separated_on_axis( const frustum_t& left, const frustum_t& right, vec3_t axis ) noexcept {
+			// an axis without a direction separates nothing.
+			const float length_squared = axis.dot( axis );
+			if( !std::isfinite( length_squared ) || length_squared < axis_epsilon )
+				return false;
+
+			axis = axis * ( 1.0f / std::sqrt( length_squared ) );
+
+			// is there a gap between the two along it?
+			const extent_t left_extent  = extent_along( left, axis );
+			const extent_t right_extent = extent_along( right, axis );
+
+			return left_extent.m_max + separation_margin < right_extent.m_min ||
+			       right_extent.m_max + separation_margin < left_extent.m_min;
+		}
+
+		vec3_t face_normal( const frustum_t& volume, const face_t& face ) noexcept {
+			const vec3_t& corner = volume[ face[ 0 ] ];
+			return ( volume[ face[ 1 ] ] - corner ).cross( volume[ face[ 2 ] ] - corner );
+		}
+
+		vec3_t edge_direction( const frustum_t& volume, const edge_t& edge ) noexcept {
+			return volume[ edge[ 1 ] ] - volume[ edge[ 0 ] ];
+		}
+
+		// a camera whose values make a finite perspective view.
+		bool usable( const camera_view_t& view ) noexcept {
+			if( !view.origin.finite( ) || !view.angles.finite( ) )
+				return false;
+
+			if( !std::isfinite( view.near_z ) || !std::isfinite( view.far_z ) )
+				return false;
+
+			if( !std::isfinite( view.fov ) || !std::isfinite( view.aspect_ratio ) )
+				return false;
+
+			if( view.near_z <= 0.0f || view.far_z <= view.near_z )
+				return false;
+
+			return view.fov > 0.0f && view.fov < 179.0f && view.aspect_ratio > 0.0f;
+		}
+	}
+
 	bool camera_frustum( const camera_view_t& view, frustum_t& output ) noexcept {
-		const vec3_t& origin = view.origin;
-		const vec3_t& angles = view.angles;
-		const float   near_z = view.near_z;
-		const float   far_z  = view.far_z;
-		const float   fov    = view.fov;
-		const float   aspect = view.aspect_ratio;
-
-		if( !origin.finite( ) || !angles.finite( ) || !std::isfinite( near_z ) || !std::isfinite( far_z ) ||
-		    !std::isfinite( fov ) || !std::isfinite( aspect ) || near_z <= 0.0f || far_z <= near_z || fov <= 0.0f ||
-		    fov >= 179.0f || aspect <= 0.0f )
+		if( !usable( view ) )
 			return false;
 
-		const float pitch        = angles.x * pi / 180.0f;
-		const float yaw          = angles.y * pi / 180.0f;
-		const float roll         = angles.z * pi / 180.0f;
+		// how the camera is turned; remote views have roll too.
+		const float pitch        = view.angles.x * pi / 180.0f;
+		const float yaw          = view.angles.y * pi / 180.0f;
+		const float roll         = view.angles.z * pi / 180.0f;
 		const float sine_pitch   = std::sin( pitch );
 		const float cosine_pitch = std::cos( pitch );
 		const float sine_yaw     = std::sin( yaw );
@@ -61,7 +123,13 @@ namespace p2sr::frustum {
 		const float sine_roll    = std::sin( roll );
 		const float cosine_roll  = std::cos( roll );
 
-		const vec3_t forward{ cosine_pitch * cosine_yaw, cosine_pitch * sine_yaw, -sine_pitch };
+		// its directions, as Source's AngleVectors gives them.
+		const vec3_t forward{
+		    cosine_pitch * cosine_yaw,
+		    cosine_pitch * sine_yaw,
+		    -sine_pitch,
+		};
+
 		const vec3_t right{
 		    -sine_roll * sine_pitch * cosine_yaw + cosine_roll * sine_yaw,
 		    -sine_roll * sine_pitch * sine_yaw - cosine_roll * cosine_yaw,
@@ -74,20 +142,24 @@ namespace p2sr::frustum {
 		    cosine_roll * cosine_pitch,
 		};
 
-		const float tangent_x = std::tan( fov * pi / 360.0f );
-		const float tangent_y = tangent_x / aspect;
+		// how far the view opens to each side, per unit of distance.
+		const float tangent_x = std::tan( view.fov * pi / 360.0f );
+		const float tangent_y = tangent_x / view.aspect_ratio;
 		if( !std::isfinite( tangent_x ) || !std::isfinite( tangent_y ) )
 			return false;
 
-		for( size_t z_index = 0; z_index < 2; ++z_index ) {
-			const float  distance = z_index == 0 ? near_z : far_z;
-			const vec3_t center   = origin + forward * distance;
+		// the four corners of the near plane, then the far plane's.
+		for( std::size_t z_index = 0; z_index < 2; ++z_index ) {
+			const float  distance = z_index == 0 ? view.near_z : view.far_z;
+			const vec3_t center   = view.origin + forward * distance;
 
-			for( size_t y_index = 0; y_index < 2; ++y_index ) {
+			for( std::size_t y_index = 0; y_index < 2; ++y_index ) {
 				const float y_scale = y_index == 0 ? -distance * tangent_y : distance * tangent_y;
 
-				for( size_t x_index = 0; x_index < 2; ++x_index ) {
+				// left to right in each row.
+				for( std::size_t x_index = 0; x_index < 2; ++x_index ) {
 					const float x_scale = x_index == 0 ? -distance * tangent_x : distance * tangent_x;
+
 					output[ z_index * 4 + y_index * 2 + x_index ] = center + right * x_scale + up * y_scale;
 				}
 			}
@@ -96,66 +168,40 @@ namespace p2sr::frustum {
 		return true;
 	}
 
-	bool separated_on_axis( const frustum_t& left, const frustum_t& right, vec3_t axis ) noexcept {
-		const float length_squared = axis.dot( axis );
-		if( !std::isfinite( length_squared ) || length_squared < axis_epsilon )
-			return false;
-
-		axis            = axis * ( 1.0f / std::sqrt( length_squared ) );
-		float left_min  = ( std::numeric_limits< float >::max )( );
-		float left_max  = ( std::numeric_limits< float >::lowest )( );
-		float right_min = ( std::numeric_limits< float >::max )( );
-		float right_max = ( std::numeric_limits< float >::lowest )( );
-
-		for( const auto& corner : left ) {
-			const float projection = corner.dot( axis );
-			left_min               = std::min( left_min, projection );
-			left_max               = std::max( left_max, projection );
-		}
-
-		for( const auto& corner : right ) {
-			const float projection = corner.dot( axis );
-			right_min              = std::min( right_min, projection );
-			right_max              = std::max( right_max, projection );
-		}
-
-		return left_max + separation_margin < right_min || right_max + separation_margin < left_min;
-	}
-
-	// SAT is exact for convex polyhedra when testing both face normals and
-	// every cross-product of their edges. Degenerate axes are retained.
-	// corner index bits select x (1), y (2), and z (4), matching the edge and
-	// face tables above.
 	frustum_t box( const vec3_t& minimum, const vec3_t& maximum ) noexcept {
 		frustum_t output{ };
-		for( size_t corner = 0; corner < output.size( ); ++corner )
-			output[ corner ] = { ( corner & 1 ) ? maximum.x : minimum.x, ( corner & 2 ) ? maximum.y : minimum.y,
-			                     ( corner & 4 ) ? maximum.z : minimum.z };
+
+		for( std::size_t index = 0; index < output.size( ); ++index ) {
+			vec3_t& corner = output[ index ];
+
+			corner.x = ( index & 1 ) ? maximum.x : minimum.x;
+			corner.y = ( index & 2 ) ? maximum.y : minimum.y;
+			corner.z = ( index & 4 ) ? maximum.z : minimum.z;
+		}
 
 		return output;
 	}
 
+	// two convex volumes are apart exactly when one of these axes separates them: a face normal of either, or the
+	// cross product of an edge of each.
 	bool frusta_intersect( const frustum_t& left, const frustum_t& right ) noexcept {
-		for( const auto& face : frustum_faces ) {
-			const vec3_t normal =
-			    ( left[ face[ 1 ] ] - left[ face[ 0 ] ] ).cross( left[ face[ 2 ] ] - left[ face[ 0 ] ] );
-			if( separated_on_axis( left, right, normal ) )
+		// the faces of the left one.
+		for( const face_t& face : frustum_faces )
+			if( separated_on_axis( left, right, face_normal( left, face ) ) )
 				return false;
-		}
 
-		for( const auto& face : frustum_faces ) {
-			const vec3_t normal =
-			    ( right[ face[ 1 ] ] - right[ face[ 0 ] ] ).cross( right[ face[ 2 ] ] - right[ face[ 0 ] ] );
-			if( separated_on_axis( left, right, normal ) )
+		// the faces of the right one.
+		for( const face_t& face : frustum_faces )
+			if( separated_on_axis( left, right, face_normal( right, face ) ) )
 				return false;
-		}
 
-		for( const auto& left_edge : frustum_edges ) {
-			const vec3_t left_direction = left[ left_edge[ 1 ] ] - left[ left_edge[ 0 ] ];
+		// every pair of edges.
+		for( const edge_t& left_edge : frustum_edges ) {
+			const vec3_t left_direction = edge_direction( left, left_edge );
 
-			for( const auto& right_edge : frustum_edges ) {
-				const vec3_t right_direction = right[ right_edge[ 1 ] ] - right[ right_edge[ 0 ] ];
-				if( separated_on_axis( left, right, left_direction.cross( right_direction ) ) )
+			for( const edge_t& right_edge : frustum_edges ) {
+				const vec3_t axis = left_direction.cross( edge_direction( right, right_edge ) );
+				if( separated_on_axis( left, right, axis ) )
 					return false;
 			}
 		}

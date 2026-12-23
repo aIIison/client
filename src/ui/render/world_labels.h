@@ -15,13 +15,10 @@
 struct FT_FaceRec_;
 
 namespace p2sr {
-	// the world overlay's labels as the UI draws them over the game's
-	// picture: pills like the HUD's chips (.tag.hud) with a dot of the
-	// label's colour and its text in the theme's Inter SemiBold at 13 dp,
-	// laid out so they never overlap (overlay::layout_labels). A label that
-	// loses its place fades out, one pushed up slides there, with a thin
-	// leader down to its point. The font is rasterised by FreeType, as RmlUi
-	// does, into an atlas once per size, the first time a label shows; after
+	// the world overlay's labels over the game's picture: pills like the HUD's chips (.tag.hud) with a dot of the
+	// label's colour and its text, laid out so they never overlap (overlay::layout_labels). One that loses its place
+	// fades out; one pushed up slides there, with a thin leader down to its point.
+	// FreeType rasterises the font, as RmlUi does, into an atlas once per size, the first time a label shows; after
 	// that a frame allocates nothing. Presenting thread.
 	class WorldLabels {
 	public:
@@ -65,24 +62,72 @@ namespace p2sr {
 			bool          m_seen;
 		};
 
+		// a frame's labels and what is worked out for them. m_order lists them
+		// by importance; m_boxes and m_followed go by the place in it.
+		struct layout_t {
+			const screen_label_t* m_labels;
+			std::size_t           m_count;
+
+			// pixels, from the theme's sizes in dp.
+			float m_scale;
+			float m_pill;
+			float m_padding;
+			float m_dot;
+			float m_gap;
+			float m_space;
+
+			float m_step;  // how far a fade moves this frame
+
+			std::size_t          m_order[ ScreenLines::label_capacity ];
+			overlay::label_box_t m_boxes[ ScreenLines::label_capacity ];
+			state_t*             m_followed[ ScreenLines::label_capacity ];
+
+			const screen_label_t& label( std::size_t place ) const noexcept {
+				return m_labels[ m_order[ place ] ];
+			}
+		};
+
 		// printable ASCII and Latin-1.
-		static constexpr std::size_t glyph_count{ 95 + 96 };
+		static constexpr std::size_t ascii_count{ 95 };
+		static constexpr std::size_t glyph_count{ ascii_count + 96 };
+
+		// the atlas: made again for another device or size, with the memory for
+		// the triangles. false when there is nothing to draw with.
+		bool prepare( D3d9RenderInterface& render, int pixels );
+		void build( D3d9RenderInterface& render, int pixels );
+		void build_atlas( D3d9RenderInterface& render, FT_FaceRec_* face, int pixels );
 
 		// every glyph onto the atlas's shelves, a pixel apart, and into m_glyphs;
 		// false when they don't fit.
-		bool           draw_glyphs( FT_FaceRec_* face, std::vector< unsigned char >& alpha, int atlas_height );
-		void           build( D3d9RenderInterface& render, int pixels );
+		bool draw_glyphs( FT_FaceRec_* face, std::vector< unsigned char >& alpha, int atlas_height );
+
+		// where each label stands this frame, and how far it has faded and slid.
+		void     place( layout_t& layout ) const noexcept;
+		void     follow( layout_t& layout ) noexcept;
+		state_t* state_of( std::uint32_t key, const overlay::label_box_t& box ) noexcept;
+
+		// the labels of one split-screen view (0: the only view), into sink.
+		// the rect they are kept to, or null.
+		const screen_view_t* add_view( overlay::triangle_sink_t& sink, const layout_t& layout, std::uint8_t view );
+		void add_label( overlay::triangle_sink_t& sink, const layout_t& layout, std::size_t place, float opacity );
+		void add_text( overlay::triangle_sink_t& sink, const char* text, float pen, float baseline,
+		               std::uint32_t colour );
+
 		const glyph_t* glyph( std::uint32_t character ) const noexcept;
 		float          text_width( const char* text ) const noexcept;
 
-		Rml::TextureHandle                                 m_atlas{ };
-		IDirect3DDevice9*                                  m_device{ };
-		int                                                m_pixels{ };  // the size the atlas was built (or tried) for
-		float                                              m_baseline{ };  // from a line's middle down to its baseline
-		std::array< glyph_t, glyph_count >                 m_glyphs{ };
+		// the atlas, and the device and size it was built (or tried) for.
+		Rml::TextureHandle                 m_atlas{ };
+		IDirect3DDevice9*                  m_device{ };
+		int                                m_pixels{ };
+		float                              m_baseline{ };  // from a line's middle down to its baseline
+		std::array< glyph_t, glyph_count > m_glyphs{ };
+
+		// the labels that show, from frame to frame.
 		std::array< state_t, ScreenLines::label_capacity > m_states{ };
-		std::unique_ptr< shape_vertex_t[] >                m_vertices;  // 3 per triangle, max_triangles
-		double                                             m_last{ };   // ui_clock( ) at the last draw
+		double                                             m_last{ };  // ui_clock( ) at the last draw
+
+		std::unique_ptr< shape_vertex_t[] > m_vertices;  // 3 per triangle, max_triangles
 	};
 
 	// the order labels get their place in: the focused one first, then the

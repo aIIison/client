@@ -29,6 +29,7 @@ namespace p2sr {
 		if( !out || !size )
 			return;
 
+		// the mode in words, or nothing while no hook is in.
 		switch( mode ) {
 		case ugc_guard_mode_t::paused:
 			std::snprintf( out, size, "workshop sync paused, nothing downloads" );
@@ -47,14 +48,19 @@ namespace p2sr {
 	}
 
 	bool UgcDownloadGuard::install( const portal2_modules_t& modules ) {
-		const game::fixes_signatures_t* game = game::fixes( );
-		if( m_instance || installed( ) || !modules.m_client || !game )
+		if( m_instance || installed( ) )
 			return false;
 
+		const game::fixes_signatures_t* game = game::fixes( );
+		if( !modules.m_client || !game )
+			return false;
+
+		// the detours find this object through m_instance, so that comes first.
 		m_dropped.store( 0, std::memory_order_relaxed );
 		m_paused_logged = false;
 		m_instance      = this;
 
+		// hold the workshop manager, when its update is found.
 		const Address update = game->ugc_workshop_update ? modules.m_client.find( game->ugc_workshop_update )
 		                                                 : Address{ };
 		if( update && m_update.install( update.as< void* >( ), game->ugc_workshop_update_prologue,
@@ -65,8 +71,7 @@ namespace p2sr {
 			return true;
 		}
 
-		// fail closed: without the update, Steam still fetches each file, but
-		// the game never reads one.
+		// else Steam still fetches each file, but the game never reads one.
 		const Address finished = game->ugc_download_finished ? modules.m_client.find( game->ugc_download_finished )
 		                                                     : Address{ };
 		if( finished && m_finished.install( finished.as< void* >( ), game->ugc_download_finished_prologue,
@@ -93,7 +98,7 @@ namespace p2sr {
 	}
 
 	void P2SR_THISCALL_HOOK UgcDownloadGuard::Update( void* manager P2SR_EDX ) {
-		// held: the queued requests wait, and Steam is asked for nothing.
+		// on hold: the queued requests wait, and Steam is asked for nothing.
 		UgcDownloadGuard* guard = m_instance;
 		if( guard && guard->m_enabled.load( std::memory_order_relaxed ) ) {
 			if( !guard->m_paused_logged ) {
@@ -114,11 +119,11 @@ namespace p2sr {
 		if( !original )
 			return;
 
-		// the handler's own failure path: it logs its download error, drops
-		// the request and reads nothing.
-		UgcDownloadGuard* guard = m_instance;
-		if( guard &&
-		    ugc_drop_finished( guard->mode( ), guard->m_enabled.load( std::memory_order_relaxed ), io_failure ) ) {
+		// a failed download makes the handler log its error, drop the request and read nothing.
+		UgcDownloadGuard* guard   = m_instance;
+		const bool        enabled = guard && guard->m_enabled.load( std::memory_order_relaxed );
+
+		if( guard && ugc_drop_finished( guard->mode( ), enabled, io_failure ) ) {
 			guard->m_dropped.fetch_add( 1, std::memory_order_relaxed );
 			console_detail( "[p2sr] ugc_download_guard: dropped a finished workshop download unread; workshop maps are "
 			                "paused while the client runs\n" );

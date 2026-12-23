@@ -14,8 +14,8 @@ namespace p2sr {
 		std::uint16_t m_padding;
 	};
 
-	// engine CMaterialsBuckets< SurfaceHandle_t >, the per-flashlight list of
-	// world surfaces grouped by material sort id (MaterialBuckets.h).
+	// engine CMaterialsBuckets< SurfaceHandle_t > (MaterialBuckets.h): a flashlight's list of world surfaces, grouped by
+	// material sort id.
 	struct CMaterialsBuckets {
 		CUtlLinkedList      m_UsedSortIDs;
 		MaterialSortInfo_t* m_sort_info;

@@ -1,5 +1,6 @@
 #include "demo_recorder_data.h"
 
+#include "callback.h"
 #include "console_capture.h"
 #include "console_commands.h"
 #include "interfaces.h"
@@ -14,25 +15,40 @@ namespace p2sr {
 	std::atomic< DemoRecorderData::record_custom_data_fn_t > DemoRecorderData::m_original{ };
 
 	namespace {
-		// SIGNONSTATE_NEW in the public SDK's const.h: a level's sign-on
-		// starts, and a recording that goes on into it writes its new custom
-		// data table only at the full update.
+		// SIGNONSTATE_NEW in the public SDK's const.h: a level's sign-on starts. a recording that goes on into it writes
+		// its new custom data table only at the full update.
 		constexpr int signon_state_new{ 3 };
-		constexpr int signon_state_full{ 6 };
 
-		// the variables a demo leaves out, and so does the record of them.
+		// FCVAR_DONTRECORD: a variable that demos leave out, and so does the record of them.
 		constexpr int cvar_flag_dont_record{ 1 << 17 };
 
-		// a variable as the record lists it: one the demo records, and not
-		// at its default.
-		const ConVar* recorded_variable( const ConVar* variable ) noexcept {
-			if( !variable || !variable->m_pszName || ( variable->m_nFlags & cvar_flag_dont_record ) )
-				return nullptr;
+		bool recorded( const ConVar& variable ) noexcept {
+			return variable.m_pszName && ( variable.m_nFlags & cvar_flag_dont_record ) == 0;
+		}
 
-			return variable->m_pszDefaultValue &&
-			               std::strcmp( variable->GetString( ), variable->m_pszDefaultValue ) == 0
-			           ? nullptr
-			           : variable;
+		bool at_default( const ConVar& variable ) noexcept {
+			return variable.m_pszDefaultValue && std::strcmp( variable.GetString( ), variable.m_pszDefaultValue ) == 0;
+		}
+
+		// picks the variables to list out of the engine's commands and variables.
+		struct variable_walk_t {
+			sdk::ICvar*                     m_cvar;
+			DemoRecorderData::variable_fn_t m_visit;
+			void*                           m_context;
+
+			void add( const char* name, const char*, int ) const {
+				// FindVar gives null for a command.
+				const auto* variable = static_cast< const ConVar* >( m_cvar->FindVar( name ) );
+				if( variable && recorded( *variable ) && !at_default( *variable ) )
+					m_visit( m_context, variable->m_pszName, variable->GetString( ) );
+			}
+		};
+
+		bool absolute( const std::string& path ) noexcept {
+			const bool from_root  = path[ 0 ] == '/' || path[ 0 ] == '\\';
+			const bool from_drive = path.size( ) > 1 && path[ 1 ] == ':';
+
+			return from_root || from_drive;
 		}
 	}
 
@@ -46,6 +62,7 @@ namespace p2sr {
 		if( !recorder || record_custom_data_slot == 0 )
 			return false;
 
+		// all the hook needs is there before it goes in.
 		void** slot = vmt_slot( recorder, record_custom_data_slot );
 		m_original.store( reinterpret_cast< record_custom_data_fn_t >( *slot ), std::memory_order_release );
 		m_instance = this;
@@ -82,15 +99,14 @@ namespace p2sr {
 		m_file_number = 1;
 		m_file_open   = false;
 
-		// a new recording's messages lead with zeros until the radial menu
-		// writes a cursor of its own.
+		// a new recording's messages lead with zeros until the radial menu writes a cursor of its own.
 		m_cursor.fill( 0 );
 	}
 
-	// the engine's SetSignonState closes the open file at SIGNONSTATE_NEW
-	// (and counts the next one), and opens the next at SIGNONSTATE_FULL
-	// (docs/re/engine_events.md, "A recording's files").
+	// the engine's SetSignonState closes the open file at SIGNONSTATE_NEW (and counts the next one), and opens the next at
+	// SIGNONSTATE_FULL (docs/re/engine_events.md, "A recording's files").
 	void DemoRecorderData::signon_state( int state, bool recording ) {
+		// a new level ends the open file.
 		if( state == signon_state_new ) {
 			m_ready = false;
 
@@ -98,14 +114,19 @@ namespace p2sr {
 				close_file( true );
 				++m_file_number;
 			}
-		}
-		else if( state == signon_state_full ) {
-			m_ready     = recording && m_recorder && m_name[ 0 ];
-			m_file_open = m_ready;
 
-			if( m_ready && m_file_listener.m_ready )
-				m_file_listener.m_ready( m_file_listener.m_context );
+			return;
 		}
+
+		if( state != sdk::signon_state_full )
+			return;
+
+		// in the level, a recording has its next file open and takes writes.
+		m_ready     = recording && m_recorder && m_name[ 0 ];
+		m_file_open = m_ready;
+
+		if( m_ready && m_file_listener.m_ready )
+			m_file_listener.m_ready( m_file_listener.m_context );
 	}
 
 	void DemoRecorderData::stopped( ) {
@@ -118,7 +139,8 @@ namespace p2sr {
 	}
 
 	void DemoRecorderData::close_file( bool continues ) {
-		m_file_open            = false;
+		m_file_open = false;
+
 		const std::string path = file_path( );
 		if( m_file_listener.m_closed && !path.empty( ) )
 			m_file_listener.m_closed( m_file_listener.m_context, path.c_str( ), continues );
@@ -128,16 +150,16 @@ namespace p2sr {
 		if( !m_name[ 0 ] )
 			return { };
 
-		// the engine's own "%s.dem" and "%s_%i.dem"; a relative name is in
-		// the game folder.
+		// the engine's own "%s.dem" and "%s_%i.dem".
 		std::string name = m_name;
 
 		if( m_file_number > 1 )
 			name += "_" + std::to_string( m_file_number );
 
 		name += ".dem";
-		const bool absolute = name[ 0 ] == '/' || name[ 0 ] == '\\' || ( name.size( ) > 1 && name[ 1 ] == ':' );
-		if( absolute || !m_game_directory || !m_game_directory[ 0 ] )
+
+		// a relative name is in the game folder.
+		if( absolute( name ) || !m_game_directory || !m_game_directory[ 0 ] )
 			return name;
 
 		return std::string( m_game_directory ) + "/" + name;
@@ -148,12 +170,15 @@ namespace p2sr {
 	}
 
 	bool DemoRecorderData::write( const void* data, std::size_t size ) {
-		const record_custom_data_fn_t original = m_original.load( std::memory_order_acquire );
-		if( !m_ready || !original || !data || size == 0 || size > max_data )
+		if( !data || size == 0 || size > max_data )
 			return false;
 
-		// the cursor first: the stock game hands callback 0's data to the
-		// coop radial menu as it plays, so its cursor stays where it was.
+		const record_custom_data_fn_t original = m_original.load( std::memory_order_acquire );
+		if( !m_ready || !original )
+			return false;
+
+		// the cursor comes first. the stock game hands callback 0's data to the coop radial menu as it plays the demo, so
+		// its cursor stays where it was.
 		std::memcpy( m_buffer.data( ), m_cursor.data( ), m_cursor.size( ) );
 		std::memcpy( m_buffer.data( ) + m_cursor.size( ), data, size );
 		original( m_recorder, 0, m_buffer.data( ), static_cast< unsigned long >( m_cursor.size( ) + size ) );
@@ -165,29 +190,15 @@ namespace p2sr {
 		if( !m_cvar || !visit )
 			return false;
 
-		struct walk_t {
-			sdk::ICvar*   m_cvar;
-			variable_fn_t m_visit;
-			void*         m_context;
-		} walk{ m_cvar, visit, context };
-
-		return visit_console_commands(
-		    m_cvar,
-		    []( void* context, const char* name, const char*, int ) {
-			    const auto& walk = *static_cast< const walk_t* >( context );
-
-			    // a command isn't a variable: FindVar gives null for it.
-			    if( const ConVar* variable =
-			            recorded_variable( static_cast< const ConVar* >( walk.m_cvar->FindVar( name ) ) ) )
-				    walk.m_visit( walk.m_context, variable->m_pszName, variable->GetString( ) );
-		    },
-		    &walk );
+		variable_walk_t walk{ m_cvar, visit, context };
+		return visit_console_commands( m_cvar, member_callback< &variable_walk_t::add >, &walk );
 	}
 
 	void DemoRecorderData::set_variable_listener( variable_fn_t listener, void* context ) {
 		m_listener         = listener;
 		m_listener_context = context;
 
+		// the engine's own callback is there only while someone listens.
 		if( listener && !m_listening && m_cvar ) {
 			m_cvar->InstallGlobalChangeCallback( &VariableChanged );
 			m_listening = true;
@@ -202,10 +213,11 @@ namespace p2sr {
 
 	void P2SR_THISCALL_HOOK DemoRecorderData::RecordCustomData( void* self P2SR_EDX, int callback, const void* data,
 	                                                            unsigned long size ) {
-		// callback 0 with 8 bytes is the radial menu's own cursor; a write
-		// of ours (longer) leads with it again.
+		// callback 0 with 8 bytes is the radial menu's own cursor; a write of ours, which is longer, leads with it again.
 		DemoRecorderData* recorder = m_instance;
-		if( recorder && self == recorder->m_recorder && callback == 0 && size == 8 && data )
+		const bool        ours     = recorder && self == recorder->m_recorder;
+		const bool        cursor   = callback == 0 && size == 8 && data;
+		if( ours && cursor )
 			std::memcpy( recorder->m_cursor.data( ), data, 8 );
 
 		m_original.load( std::memory_order_acquire )( self, callback, data, size );
@@ -213,11 +225,14 @@ namespace p2sr {
 
 	void P2SR_CDECL DemoRecorderData::VariableChanged( void* variable, const char* old_text, float ) {
 		DemoRecorderData* recorder = m_instance;
-		if( !recorder || !recorder->m_listener || !variable || os::current_thread_id( ) != recorder->m_game_thread )
+		if( !recorder || !recorder->m_listener || !variable )
+			return;
+
+		if( os::current_thread_id( ) != recorder->m_game_thread )
 			return;
 
 		const ConVar* changed = ConVar::of( variable );
-		if( !changed->m_pszName || ( changed->m_nFlags & cvar_flag_dont_record ) )
+		if( !recorded( *changed ) )
 			return;
 
 		// setting a variable to the value it has is no change.

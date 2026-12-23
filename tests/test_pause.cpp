@@ -1,4 +1,5 @@
 #include "events.h"
+#include "frontend_interface.h"
 #include "game_state.h"
 #include "menus/pause_screen.h"
 #include "pause_takeover.h"
@@ -770,7 +771,7 @@ namespace p2sr::tests {
 			const bool   installed = takeover.install( sources ) && events.listener_count( event_t::frame ) == 1;
 			game_state_t state{ };
 
-			for( std::uint32_t frame = 0; frame <= PauseTakeover::find_interval_frames; ++frame )
+			for( std::uint32_t frame = 0; frame <= frontend::find_interval_frames; ++frame )
 				events.dispatch( frame_event_t{ frame, 0.0f, &state } );
 
 			const bool waiting = !takeover.hooked( ) && !takeover.game_ui_visible( ) &&

@@ -27,8 +27,8 @@ namespace p2sr {
 		segments,   // a run's mtrigger segments
 	};
 
-	// how an answer came about. never an error dialog: the UI shows a quiet
-	// "offline" or "cached" note from this.
+	// how an answer came about. never an error dialog: the UI shows a quiet "offline" or "cached" note from
+	// this.
 	enum class board_status_t : std::uint8_t {
 		ok,            // fresh from the network, or from a cache that was still fresh
 		stale,         // the network failed; this is the last cached answer
@@ -40,8 +40,8 @@ namespace p2sr {
 	using board_request_id_t = std::uint32_t;
 	inline constexpr board_request_id_t invalid_board_request{ 0 };
 
-	// one finished request, handed to the game thread by take_result. only
-	// the members matching m_request are filled.
+	// one finished request, handed to the game thread by take_result. only the members matching m_request are
+	// filled.
 	struct board_result_t {
 		board_request_id_t                        m_id{ };
 		board_request_t                           m_request{ };
@@ -56,11 +56,10 @@ namespace p2sr {
 		std::vector< leaderboard::segment_t >     m_segments;
 	};
 
-	// reads the challenge mode boards: the new boards first, the old boards as
-	// a fallback for single player boards and demos. every network and disk
-	// access runs on one worker thread; the game thread only queues requests
-	// and picks up results, and never waits. answers are cached in the store
-	// with a time-to-live, so asking again within it costs no request.
+	// reads the challenge mode boards: the new boards first, the old boards as a fallback for single player
+	// boards and demos. every network and disk access runs on one worker thread; the game thread only queues
+	// requests and picks up results, and never waits. answers are cached in the store with a time-to-live, so
+	// asking again within it costs no request.
 	class Leaderboard {
 	public:
 		// performs one request; tests replace it to answer from fixtures.
@@ -69,13 +68,12 @@ namespace p2sr {
 		// the current time in unix seconds; tests replace it.
 		using clock_fn_t = std::int64_t ( * )( void* context );
 
-		// how long answers stay fresh, in seconds. a board is never asked for
-		// the same thing twice within this, whatever the caller does.
+		// how long answers stay fresh, in seconds. a board is never asked for the same thing twice within this,
+		// whatever the caller does.
 		static constexpr std::int64_t board_ttl{ 5 * 60 };  // a map's board
 		static constexpr std::int64_t profile_ttl{ 10 * 60 };
 
-		// a run's segments never change, but a run's demo may be read by the
-		// boards after it was asked for.
+		// a run's segments never change, but a run's demo may be read by the boards after it was asked for.
 		static constexpr std::int64_t segments_ttl{ 60 * 60 };
 
 		static constexpr const char* default_base_url{ "https://preview.portal2.sr" };
@@ -86,9 +84,8 @@ namespace p2sr {
 		Leaderboard( const Leaderboard& )            = delete;
 		Leaderboard& operator=( const Leaderboard& ) = delete;
 
-		// add the settings, prepare <user data>/demo_cache and start the
-		// worker. store may be closed; answers are then just not cached.
-		// false without a user data folder or when the worker can't start.
+		// add the settings, prepare <user data>/demo_cache and start the worker. store may be closed; answers
+		// are then just not cached. false without a user data folder or when the worker can't start.
 		bool install( Config& config, Store& store, const char* user_data );
 		void remove( );
 
@@ -100,49 +97,44 @@ namespace p2sr {
 		void set_transport( transport_fn_t transport, void* context ) noexcept;
 		void set_clock( clock_fn_t clock, void* context ) noexcept;
 
-		// queue a request; invalid_board_request when not installed or the id
-		// isn't valid. maps and profiles are the board's ids (digits).
+		// queue a request; invalid_board_request when not installed or the id isn't valid. maps and profiles
+		// are the board's ids (digits).
 		board_request_id_t request_sp_board( const char* map );
 		board_request_id_t request_coop_board( const char* map );
 
-		// a map's board from the cache only, however old: never a request.
-		// it answers as sp_board or coop_board, stale once past board_ttl
-		// and offline when nothing is cached. for screens that show a time
-		// before anyone asked for the boards (the main menu at start-up).
+		// a map's board from the cache only, however old: never a request. it answers as sp_board or
+		// coop_board, stale once past board_ttl and offline when nothing is cached. for screens that show a
+		// time before anyone asked for the boards (the main menu at start-up).
 		board_request_id_t request_cached_board( const char* map, bool coop );
 
-		// the player's PB on every map, and their runs on one map; both
-		// stay fresh for profile_ttl.
+		// the player's PB on every map, and their runs on one map; both stay fresh for profile_ttl.
 		board_request_id_t request_scores( const char* profile );
 		board_request_id_t request_changelog( const char* profile, const char* map );
 
-		// a run's mtrigger segments, by its changelog id on the new boards;
-		// fresh for segments_ttl. an empty answer means the boards have none.
+		// a run's mtrigger segments, by its changelog id on the new boards; fresh for segments_ttl. an empty
+		// answer means the boards have none.
 		board_request_id_t request_segments( std::int64_t changelog_id );
 
-		// download a run's demo into the demo cache (or find it there). from
-		// the new boards demo_id is the run's demo id; from the old boards it
-		// is the changelog id.
+		// download a run's demo into the demo cache (or find it there). from the new boards demo_id is the
+		// run's demo id; from the old boards it is the changelog id.
 		board_request_id_t request_demo( std::int64_t demo_id, leaderboard::source_t source );
 
-		// work of another feature that goes online (the update check)
-		// runs on this worker too, between board requests, so the client has
-		// one network thread. task gets context and a flag that is set when
-		// the worker stops; it should give up soon after. it hands back no
-		// result: the task publishes its own. false when not installed.
+		// work of another feature that goes online (the update check) runs on this worker too, between board
+		// requests, so the client has one network thread. task gets context and a flag that is set when the
+		// worker stops; it should give up soon after. it hands back no result: the task publishes its own.
+		// false when not installed.
 		using task_fn_t = void ( * )( void* context, const std::atomic_bool& cancel );
 		bool run_task( task_fn_t task, void* context );
 
-		// drop a queued request or stop the running one; it finishes as
-		// cancelled.
+		// drop a queued request or stop the running one; it finishes as cancelled.
 		void cancel( board_request_id_t request );
 
-		// the next finished request, oldest first. game thread; never waits:
-		// false when nothing is ready, or the worker happens to hold the queue.
+		// the next finished request, oldest first. game thread; never waits: false when nothing is ready, or
+		// the worker happens to hold the queue.
 		bool take_result( board_result_t& result );
 
-		// the running demo download, for a progress bar: bytes so far and the
-		// size the server announced (0 when unknown).
+		// the running demo download, for a progress bar: bytes so far and the size the server announced (0 when
+		// unknown).
 		void download_progress( std::uint64_t& received, std::uint64_t& total ) const noexcept;
 
 		// whether the last network request reached the board.
@@ -176,19 +168,62 @@ namespace p2sr {
 			std::string m_last_modified;
 		};
 
-		// leaderboard.cpp
-		void               add_settings( Config& config );
-		board_request_id_t queue( board_request_t request, std::string key, leaderboard::source_t source,
-		                          bool cache_only = false );
-		void               run( );
-		board_result_t     process( const job_t& job );
-		void         fetch( const job_t& job, const std::string& cache_key, const std::string& url, std::int64_t ttl,
-		                    board_result_t& result, leaderboard::source_t source );
-		bool         parse( board_request_t request, leaderboard::source_t source, const std::string& body,
-		                    board_result_t& result ) const;
-		void         download( const job_t& job, board_result_t& result );
+		// what a request asks a board, and where its answer is cached.
+		struct query_t {
+			std::string           m_cache_key;
+			std::string           m_url;
+			std::int64_t          m_ttl{ };
+			leaderboard::source_t m_source{ };
+		};
+
+		// the cached answer to a query, however old.
+		struct cached_t {
+			bool         m_found{ };
+			std::string  m_body;
+			std::int64_t m_fetched_at{ };
+		};
+
+		void add_settings( Config& config );
+
+		// -- the game thread --
+
+		// a job with the settings as they are now, for the new boards.
+		job_t new_job( board_request_t request, std::string key ) const;
+
+		// hands the worker a job; invalid_board_request when not installed.
+		board_request_id_t add_job( job_t job );
+		board_request_id_t queue( board_request_t request, std::string key );
+
+		// a job the worker hasn't started finishes as cancelled; false when it isn't waiting.
+		bool drop_job( board_request_id_t request );
+
+		// -- the worker --
+
+		void run( );
+
+		// waits for the next job; false when the worker has to stop.
+		bool next_job( job_t& job );
+
+		board_result_t process( const job_t& job );
+		query_t        new_boards_query( const job_t& job ) const;
+		void           fetch_old_board( const job_t& job, board_result_t& result );
+
+		// answers a query from the cache while it is fresh, else from the board.
+		void fetch( const job_t& job, const query_t& query, board_result_t& result );
+		void ask( const query_t& query, const cached_t& cached, std::int64_t current, board_result_t& result );
+		bool use_stale( const query_t& query, const cached_t& cached, board_result_t& result ) const;
+		bool parse( leaderboard::source_t source, const std::string& body, board_result_t& result ) const;
+
+		// leaderboard_demos.cpp: a demo into the cache, or found there; download_file fetches one file.
+		void           download( const job_t& job, board_result_t& result );
+		board_status_t download_file( const std::string& url, const std::string& path );
+
+		// did the board answer at all?
+		static bool answered( const os::http_response_t& response ) noexcept;
+
 		std::int64_t now( ) const;
 		validator_t* validator( const std::string& key );
+		void         remember_validator( const std::string& key, const os::http_response_t& response );
 
 		Config* m_config{ };
 		Store*  m_store{ };
@@ -205,8 +240,8 @@ namespace p2sr {
 
 		std::string m_demo_folder;
 
-		// m_mutex guards the queue and the results; the worker never holds it
-		// while it does network or disk work.
+		// m_mutex guards the queue and the results; the worker never holds it while it does network or disk
+		// work.
 		std::mutex                   m_mutex;
 		std::condition_variable      m_wake;
 		std::deque< job_t >          m_jobs;

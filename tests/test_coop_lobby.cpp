@@ -6,6 +6,7 @@
 #include "coop/partner_return.h"
 #include "events.h"
 #include "fake_object.h"
+#include "frontend_interface.h"
 #include "game_state.h"
 #include "key_values.h"
 #include "match_lobby.h"
@@ -344,7 +345,7 @@ namespace p2sr::tests {
 			const bool   installed = lobby.install( sources ) && events.listener_count( event_t::frame ) == 1;
 			game_state_t state{ };
 
-			for( std::uint32_t frame = 0; frame <= MatchLobby::find_interval_frames; ++frame )
+			for( std::uint32_t frame = 0; frame <= frontend::find_interval_frames; ++frame )
 				events.dispatch( frame_event_t{ frame, 0.0f, &state } );
 
 			lobby_friend_t friends[ 4 ]{ };

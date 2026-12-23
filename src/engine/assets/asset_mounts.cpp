@@ -15,14 +15,12 @@ namespace p2sr {
 		// AddVPKFile's add types: 0 puts the VPK first in the list.
 		constexpr int vpk_add_to_head{ 0 };
 
-		// ReloadMaterials( filter ) makes the material system single-threaded
-		// for the rest of the frame before it reloads the materials whose name
-		// holds filter, as mat_reloadmaterial does. no material name holds
+		// ReloadMaterials( filter ) makes the material system single-threaded for the rest of the frame before
+		// it reloads the materials whose name holds filter, as mat_reloadmaterial does. no material name holds
 		// this, so it reloads none (docs/re/modpacks.md).
 		constexpr const char* no_material{ "|p2sr|" };
 
-		// a texture's name as the material system asks for it:
-		// "materials/<name>.vtf", the suffix spelled by its own format.
+		// a texture's name as the material system asks for it: "materials/<name>.vtf", with the suffix in lowercase.
 		bool texture_file( const char* name ) noexcept {
 			constexpr const char  suffix[]{ ".vtf" };
 			constexpr std::size_t suffix_length{ sizeof( suffix ) - 1 };
@@ -33,10 +31,12 @@ namespace p2sr {
 	}
 
 	bool AssetMounts::ReloadGate::contains( void* gate, const char* name ) {
+		// did the file change?
 		auto& self = *static_cast< ReloadGate* >( gate );
 		if( !self.m_contains || !self.m_contains( self.m_context, name ) )
 			return false;
 
+		// a material's always reloads, a texture only where that works.
 		if( !texture_file( name ) )
 			return true;
 
@@ -45,8 +45,10 @@ namespace p2sr {
 	}
 
 	bool AssetMounts::supported( const game::engine_signatures_t& signatures ) noexcept {
-		return signatures.file_system_add_vpk_file_slot && signatures.file_system_remove_vpk_file_slot &&
-		       signatures.file_system_async_finish_all_slot && signatures.material_system_reload_files_slot;
+		const bool mounts = signatures.file_system_add_vpk_file_slot && signatures.file_system_remove_vpk_file_slot;
+		const bool reads  = signatures.file_system_async_finish_all_slot != 0;
+
+		return mounts && reads && signatures.material_system_reload_files_slot;
 	}
 
 	bool AssetMounts::install( sdk::IFileSystem* file_system, sdk::IMaterialSystem* material_system, sdk::ICvar* cvar,
@@ -57,14 +59,18 @@ namespace p2sr {
 		if( !file_system || !material_system || !supported( signatures ) )
 			return false;
 
-		// all five or none: textures reload in place only where every
-		// material can be marked changed after them.
-		m_marks_materials = signatures.material_system_first_material_slot &&
-		                    signatures.material_system_next_material_slot &&
-		                    signatures.material_system_invalid_material_slot &&
-		                    signatures.material_system_get_material_slot && signatures.material_report_var_changed_slot;
+		// textures reload in place only where every material can be marked changed after them: all of this or nothing.
+		const bool walks_materials = signatures.material_system_first_material_slot &&
+		                             signatures.material_system_next_material_slot &&
+		                             signatures.material_system_invalid_material_slot;
+		const bool marks_one = signatures.material_system_get_material_slot &&
+		                       signatures.material_report_var_changed_slot;
+
+		m_marks_materials = walks_materials && marks_one;
 		m_material_system = material_system;
 		m_file_system     = file_system;
+
+		// it works without either of these.
 		m_models.install( cvar, signatures );
 		m_sounds.install( engine, signatures );
 
@@ -72,6 +78,7 @@ namespace p2sr {
 	}
 
 	void AssetMounts::remove( ) {
+		// no read may still be queued when a VPK goes.
 		if( m_file_system && !m_mounted.empty( ) ) {
 			finish_reads( );
 
@@ -80,6 +87,7 @@ namespace p2sr {
 		}
 
 		m_mounted.clear( );
+
 		m_models.remove( );
 		m_sounds.remove( );
 		m_file_system     = nullptr;
@@ -130,7 +138,7 @@ namespace p2sr {
 		sdk::FileList list{ &ReloadGate::contains, &gate };
 		m_material_system->ReloadFilesInList( &list );
 
-		// after the textures, before anything draws again.
+		// the textures' handles changed, and nothing has drawn since.
 		if( gate.reloaded( ) > 0 )
 			mark_materials( );
 
@@ -155,10 +163,13 @@ namespace p2sr {
 			return;
 
 		const sdk::MaterialHandle_t invalid = m_material_system->InvalidMaterial( );
-		for( sdk::MaterialHandle_t handle = m_material_system->FirstMaterial( ); handle != invalid;
-		     handle                       = m_material_system->NextMaterial( handle ) ) {
+		sdk::MaterialHandle_t       handle  = m_material_system->FirstMaterial( );
+
+		while( handle != invalid ) {
 			if( sdk::IMaterial* material = m_material_system->GetMaterial( handle ) )
 				material->ReportVarChanged( nullptr );
+
+			handle = m_material_system->NextMaterial( handle );
 		}
 	}
 

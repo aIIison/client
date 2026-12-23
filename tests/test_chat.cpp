@@ -4,6 +4,7 @@
 #include "config.h"
 #include "console/console_logic.h"
 #include "events.h"
+#include "frontend_interface.h"
 #include "game_state.h"
 #include "screen_input.h"
 #include "tests.h"
@@ -386,7 +387,7 @@ namespace p2sr::tests {
 			const bool   installed = takeover.install( sources ) && events.listener_count( event_t::frame ) == 1;
 			game_state_t state{ };
 
-			for( std::uint32_t frame = 0; frame <= ChatTakeover::find_interval_frames; ++frame )
+			for( std::uint32_t frame = 0; frame <= frontend::find_interval_frames; ++frame )
 				events.dispatch( frame_event_t{ frame, 0.0f, &state } );
 
 			const bool waiting = !takeover.hooked( ) && events.listener_count( event_t::frame ) == 1;
