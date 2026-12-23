@@ -105,6 +105,9 @@ namespace p2sr::coop {
 	const char* teleport_answer_name( coop_teleport_answer_t answer ) noexcept;
 	bool        parse_teleport_answer( const char* text, coop_teleport_answer_t& answer ) noexcept;
 
+	// whether text is a request's id, "<session>.<request>".
+	bool request_id( const char* text ) noexcept;
+
 	// the guest's request line with id "<session>.<request>"; 0 when it
 	// doesn't fit max_coop_line.
 	std::size_t format_teleport_request( const char* id, const teleport_request_t& request, char* buffer,
@@ -433,15 +436,24 @@ namespace p2sr::coop {
 		void print_status( print_fn_t print, void* context ) const;
 
 	private:
-		static void on_map_loaded( void* context, const map_loaded_event_t& event );
-		static void on_level_start( void* context, const level_start_event_t& event );
-		static void on_level_end( void* context, const level_end_event_t& event );
-		static void on_coop_resume( void* context, const coop_level_resume_event_t& event );
-		static void on_timer_start( void* context, const timer_start_event_t& event );
-		static void on_timer_split( void* context, const timer_split_event_t& event );
-		static void on_timer_finish( void* context, const timer_finish_event_t& event );
-		static void on_timer_reset( void* context, const timer_reset_event_t& event );
-		static void on_frame( void* context, const frame_event_t& event );
+		bool listen( Events& events );
+
+		// print_status's lines.
+		void print_link( coop_role_t role, coop_partner_t partner, print_fn_t print, void* context ) const;
+		void print_restarts( coop_role_t role, coop_partner_t partner, print_fn_t print, void* context ) const;
+
+		void on_map_loaded( const map_loaded_event_t& event );
+		void on_level_start( const level_start_event_t& event );
+		void on_level_end( const level_end_event_t& event );
+		void on_coop_resume( const coop_level_resume_event_t& event );
+		void on_timer_start( const timer_start_event_t& event );
+		void on_timer_split( const timer_split_event_t& event );
+		void on_timer_finish( const timer_finish_event_t& event );
+		void on_timer_reset( const timer_reset_event_t& event );
+		void on_frame( const frame_event_t& event );
+
+		void fullgame_started( std::int32_t tick );
+		void attempt_started( std::int32_t tick );
 
 		// the host's mode line: a new coop session starts over; the
 		// host sends its mode when the guest is new or the mode changed.
@@ -452,17 +464,22 @@ namespace p2sr::coop {
 		// receive's parts: the lines that aren't an attempt's, a progress
 		// reset's, and a CM attempt's.
 		bool receive_other( std::int32_t count, const char* const* arguments, bool& taken );
+		bool guest_take_spawn( std::int32_t count, const char* const* arguments );
+		bool guest_take_swap( std::int32_t count, const char* const* arguments );
 		void take_reset( const sync_line_t& line );
 		bool guest_attempt_receive( const sync_line_t& line );
+		void guest_take_split( const sync_line_t& line );
 
 		// the guest's restart request: the host reads it on its frames,
 		// the guest takes the answer line.
 		void host_poll_restart( );
+		void answer_restart( const char* id );
 		bool guest_take_restart( std::int32_t count, const char* const* arguments );
 
 		// the guest's bookmark: a new connection starts the counts
 		// over; the guest takes the answer line.
 		void         teleport_follow_role( );
+		void         count_teleports( float frame_time );
 		bool         guest_take_teleport( std::int32_t count, const char* const* arguments );
 		std::int32_t partner_protocol( ) const;
 
@@ -472,23 +489,36 @@ namespace p2sr::coop {
 		// the partner runs the client, as role, the link on or not.
 		bool connected( coop_role_t role ) const;
 
+		// a line of a kind with a listener of its own, and the answer to a
+		// request of the guest.
+		bool send_words( const char* kind, const char* message );
+		void send_answer( const char* kind, const char* id, const char* answer );
+
 		// a role change starts over.
 		void follow_role( );
 
 		// the host: sends what the guest hasn't had of the running attempt.
-		void host_flush( );
-		bool host_send( const sync_line_t& line );
-		void host_stop( std::int32_t ticks, bool finished );
+		void        host_flush( );
+		bool        host_send( const sync_line_t& line );
+		sync_line_t host_line( sync_kind_t kind ) const;
+		bool        host_send_start( );
+		bool        host_send_split( const timer::live_split_t& split );
+		void        host_stop( std::int32_t ticks, bool finished );
 
 		// the guest: applies what it has of the host's attempt, in order.
 		void guest_advance( );
 
 		// the same for a fullgame run; a role change ends a followed one.
-		void host_fullgame_flush( );
-		void host_fullgame_stop( std::int32_t ticks, bool finished );
-		bool guest_fullgame_receive( const sync_line_t& line );
-		void guest_fullgame_advance( );
-		void fullgame_role_changed( );
+		void        host_fullgame_flush( );
+		sync_line_t fullgame_line( sync_kind_t kind ) const;
+		bool        host_fullgame_send_start( const fullgame::Timer& timer );
+		void        host_fullgame_stop( std::int32_t ticks, bool finished );
+		bool        guest_fullgame_receive( const sync_line_t& line );
+		bool        guest_level_stale( const sync_line_t& line ) const;
+		void        guest_take_level( const sync_line_t& line );
+		void        guest_fullgame_advance( );
+		void        guest_apply_level( );
+		void        fullgame_role_changed( );
 
 		// shares this player's PB once per change; the host reads the guest's.
 		void publish_pb( );

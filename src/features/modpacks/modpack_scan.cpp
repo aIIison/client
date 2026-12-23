@@ -327,7 +327,6 @@ namespace p2sr::modpacks {
 					const std::string number =
 					    name.substr( name.size( ) - std::char_traits< char >::length( archive_suffix ) );
 					ok = ok && copy_noted( archive, base + number, made );
-
 				}
 			}
 			if( !ok ) {
