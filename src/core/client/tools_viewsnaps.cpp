@@ -5,6 +5,7 @@
 #include "game_state.h"
 #include "hud_part.h"
 #include "menus_part.h"
+#include "part_callbacks.h"
 #include "run/run_mode.h"
 #include "settings_part.h"
 #include "ui.h"
@@ -13,99 +14,182 @@
 #include <cstdint>
 #include <string>
 
+// viewsnaps, their route editor and their page (docs/viewsnaps-plan.md).
 namespace p2sr {
 
-	namespace {
-		void show_message( void* client, const char* text, bool warning ) {
-			static_cast< Client* >( client )->ui( ).toast( text, warning ? toast_t::warning : toast_t::info );
-		}
-
-		// where the player is, for the routes and rows by place.
-		void where_player( void* client, settings::here_t& here, bool& challenge, std::string& category ) {
-			const Client&       self  = *static_cast< const Client* >( client );
-			const game_state_t& state = self.game_state( );
-			settings::play_t    play{ };
-			play.m_in_level = state.m_map[ 0 ] != '\0';
-			play.m_coop = play.m_in_level && ( cm::coop_map( state.m_map ) || state.m_coop_role != coop_role_t::none );
-			play.m_blue = state.m_coop_role != coop_role_t::guest;
-			play.m_orange         = state.m_coop_role == coop_role_t::guest || state.m_splitscreen;
-			play.m_challenge_mode = state.m_challenge_mode;
-			play.m_practice       = self.mode( ) == run_mode_t::practice;
-			here.m_possible       = settings::possible_conditions( play );
-			here.m_map            = state.m_map;
-			challenge             = state.m_challenge_mode;
-			category = viewsnaps::srconfigs_category( state.m_challenge_mode, play.m_coop, self.solo_coop_run( ) );
-		}
-
-		// +zoom (IN_ZOOM, 1 << 19 in the public SDK's in_buttons.h).
-		bool zoom_held( void* client ) {
-			return ( static_cast< const Client* >( client )->game_state( ).m_player.m_buttons & ( 1u << 19 ) ) != 0;
-		}
-
-		void set_count_divider( void* client, std::uint32_t x, std::uint32_t y ) {
-			static_cast< Client* >( client )->game( ).m_fixes.raw_mouse( ).set_count_divider( x, y );
-		}
-
-		// what the game would get of these raw reads.
-		bool divide_reads( void* client, const std::int32_t* raw, std::size_t reads, std::int32_t* game ) {
-			const RawMouse& mouse = static_cast< const Client* >( client )->game( ).m_fixes.raw_mouse( );
-			CountDivider    probe = mouse.count_divider( );
-			for( std::size_t read = 0; read < reads; ++read ) {
-				int x = raw[ read * 2 ];
-				int y = raw[ read * 2 + 1 ];
-				probe.apply( x, y );
-				game[ read * 2 ]     = x;
-				game[ read * 2 + 1 ] = y;
-			}
-
-			return mouse.divider_installed( );
-		}
-
-		// where the player looks; false when no level runs or the player isn't known yet.
-		bool player_view( void* client, float& pitch, float& yaw ) {
-			const game_state_t& state = static_cast< const Client* >( client )->game_state( );
-			pitch                     = state.m_player.m_angles.m_x;
-			yaw                       = state.m_player.m_angles.m_y;
-			return state.m_map[ 0 ] != '\0' && state.m_player.m_known;
-		}
-	}
-
 	void ToolsPart::install_viewsnaps( ) {
-		// viewsnaps (docs/viewsnaps-plan.md): the count divider is the game's
-		// mouse read's (platform/raw_mouse.h).
-		viewsnaps::sources_t snap_sources{ };
-		const std::string    user_routes = m_client->user_data( ) + "/viewsnaps/user";
-		snap_sources.m_events            = &m_client->events( );
-		snap_sources.m_config            = &m_client->config( );
-		snap_sources.m_context           = m_client;
-		snap_sources.m_base_folder       = viewsnap_base( ).c_str( );
-		snap_sources.m_user_folder       = user_routes.c_str( );
-		snap_sources.m_run               = member_callback< &Client::run_command >;
-		snap_sources.m_cvar              = member_callback< &Client::game, &GamePart::variable_value >;
-		snap_sources.m_cvar_text         = member_callback< &Client::game, &GamePart::variable_text >;
-		snap_sources.m_toast             = &show_message;
-		snap_sources.m_where             = &where_player;
+		const std::string user_routes = user_routes_folder( );
 
-		snap_sources.m_zoomed = &zoom_held;
-		snap_sources.m_view   = &player_view;
-		snap_sources.m_hint = member_callback< &Client::hud, &HudPart::m_viewsnap_hud, &viewsnaps::ViewsnapHud::show >;
-
-		// the fixes install at the first frame (fixes_installed): until the
-		// read is hooked the row is unavailable, so these aren't called.
-		snap_sources.m_set_divider = &set_count_divider;
-		snap_sources.m_divide      = &divide_reads;
-
-		m_viewsnaps_ready = m_viewsnaps.install( snap_sources );
+		m_viewsnaps_ready = m_viewsnaps.install( viewsnap_sources( user_routes ) );
 
 		m_client->require( m_viewsnaps_ready,
 		                   "viewsnaps couldn't start: their settings or listeners couldn't be added" );
 	}
 
+	viewsnaps::sources_t ToolsPart::viewsnap_sources( const std::string& user_routes ) {
+		viewsnaps::sources_t sources{ };
+		sources.m_context = m_client;
+
+		sources.m_events      = &m_client->events( );
+		sources.m_config      = &m_client->config( );
+		sources.m_base_folder = viewsnap_base( ).c_str( );
+		sources.m_user_folder = user_routes.c_str( );
+
+		sources.m_run       = member_callback< &Client::run_command >;
+		sources.m_cvar      = member_callback< &Client::game, &GamePart::variable_value >;
+		sources.m_cvar_text = member_callback< &Client::game, &GamePart::variable_text >;
+
+		sources.m_where  = tools_callback< &ToolsPart::where_player >;
+		sources.m_view   = tools_callback< &ToolsPart::player_view >;
+		sources.m_zoomed = tools_callback< &ToolsPart::zoom_held >;
+
+		sources.m_toast = tools_callback< &ToolsPart::viewsnap_toast >;
+		sources.m_hint  = member_callback< &Client::hud, &HudPart::m_viewsnap_hud, &viewsnaps::ViewsnapHud::show >;
+
+		// the game's mouse read (platform/raw_mouse.h). until the fixes hook it at
+		// the first frame the row is unavailable, so nobody calls these.
+		sources.m_set_divider = tools_callback< &ToolsPart::set_count_divider >;
+		sources.m_divide      = tools_callback< &ToolsPart::divide_reads >;
+
+		return sources;
+	}
+
+	// -- where the routes are --
+
+	std::string ToolsPart::user_routes_folder( ) const {
+		return m_client->user_data( ) + "/viewsnaps/user";
+	}
+
 	const std::string& ToolsPart::viewsnap_base( ) {
-		if( m_viewsnap_base.empty( ) )
-			m_viewsnap_base = viewsnaps::base_to_read( ( Client::core_folder( ) + "/viewsnaps/base" ).c_str( ),
-			                                           m_client->user_data( ).c_str( ) );
+		if( !m_viewsnap_base.empty( ) )
+			return m_viewsnap_base;
+
+		const std::string shipped = Client::core_folder( ) + "/viewsnaps/base";
+
+		m_viewsnap_base = viewsnaps::base_to_read( shipped.c_str( ), m_client->user_data( ).c_str( ) );
 		return m_viewsnap_base;
+	}
+
+	// -- what viewsnaps ask of the client --
+
+	// the place that picks a route and a row's value.
+	void ToolsPart::where_player( settings::here_t& here, bool& challenge, std::string& category ) const {
+		const game_state_t&    state = m_client->game_state( );
+		const settings::play_t play  = play_now( );
+
+		here.m_possible = settings::possible_conditions( play );
+		here.m_map      = state.m_map;
+
+		challenge = state.m_challenge_mode;
+		category  = viewsnaps::srconfigs_category( state.m_challenge_mode, play.m_coop, m_client->solo_coop_run( ) );
+	}
+
+	settings::play_t ToolsPart::play_now( ) const {
+		const game_state_t& state    = m_client->game_state( );
+		const bool          guest    = state.m_coop_role == coop_role_t::guest;
+		const bool          in_level = state.m_map[ 0 ] != '\0';
+		const bool          coop     = cm::coop_map( state.m_map ) || state.m_coop_role != coop_role_t::none;
+
+		settings::play_t play{ };
+		play.m_in_level = in_level;
+		play.m_coop     = in_level && coop;
+
+		play.m_blue   = !guest;
+		play.m_orange = guest || state.m_splitscreen;
+
+		play.m_challenge_mode = state.m_challenge_mode;
+		play.m_practice       = m_client->mode( ) == run_mode_t::practice;
+
+		return play;
+	}
+
+	// false when no level runs, or the player isn't known yet.
+	bool ToolsPart::player_view( float& pitch, float& yaw ) const {
+		const game_state_t& state = m_client->game_state( );
+
+		pitch = state.m_player.m_angles.m_x;
+		yaw   = state.m_player.m_angles.m_y;
+
+		return state.m_map[ 0 ] != '\0' && state.m_player.m_known;
+	}
+
+	bool ToolsPart::zoom_held( ) const {
+		// IN_ZOOM in the public SDK's in_buttons.h.
+		constexpr std::uint32_t zoom_button = 1u << 19;
+
+		return ( m_client->game_state( ).m_player.m_buttons & zoom_button ) != 0;
+	}
+
+	void ToolsPart::viewsnap_toast( const char* text, bool warning ) {
+		m_client->ui( ).toast( text, warning ? toast_t::warning : toast_t::info );
+	}
+
+	// -- the count divider --
+
+	void ToolsPart::set_count_divider( std::uint32_t x, std::uint32_t y ) {
+		m_client->game( ).m_fixes.raw_mouse( ).set_count_divider( x, y );
+	}
+
+	// what the game would get of these raw reads, an x and a y each. false while the read isn't hooked.
+	bool ToolsPart::divide_reads( const std::int32_t* raw, std::size_t reads, std::int32_t* game ) const {
+		const Fixes&    fixes = m_client->game( ).m_fixes;
+		const RawMouse& mouse = fixes.raw_mouse( );
+
+		// a copy, so the game's own divider doesn't move.
+		CountDivider divider = mouse.count_divider( );
+
+		for( std::size_t read = 0; read < reads; ++read ) {
+			int x = raw[ read * 2 ];
+			int y = raw[ read * 2 + 1 ];
+
+			divider.apply( x, y );
+
+			game[ read * 2 ]     = x;
+			game[ read * 2 + 1 ] = y;
+		}
+
+		return mouse.divider_installed( );
+	}
+
+	// -- the route editor and the page --
+
+	void ToolsPart::install_viewsnaps_pages( ) {
+		const std::string user_routes = user_routes_folder( );
+
+		viewsnaps::ViewsnapsPanel::sources_t panel{ };
+		panel.m_context   = m_client;
+		panel.m_ui        = &m_client->ui( );
+		panel.m_viewsnaps = &m_viewsnaps;
+		panel.m_binding   = engine_callback< &EngineBridge::key_binding >;
+		panel.m_user_data = m_client->user_data( ).c_str( );
+
+		const bool panel_installed = m_viewsnaps_panel.install( panel );
+
+		m_client->require( panel_installed,
+		                   "the viewsnap route editor couldn't start: the UI refused its document or data" );
+
+		const bool page_installed = m_viewsnaps_page.install( viewsnaps_page_sources( user_routes ) );
+
+		m_client->require( page_installed, "the Viewsnaps page couldn't start: the UI refused its document or data" );
+	}
+
+	viewsnaps::page_sources_t ToolsPart::viewsnaps_page_sources( const std::string& user_routes ) {
+		viewsnaps::page_sources_t sources{ };
+		sources.m_context = m_client;
+
+		sources.m_ui       = &m_client->ui( );
+		sources.m_events   = &m_client->events( );
+		sources.m_config   = &m_client->config( );
+		sources.m_settings = &m_client->settings( ).m_settings;
+		sources.m_state    = &m_client->game_state( );
+
+		sources.m_viewsnaps   = &m_viewsnaps;
+		sources.m_base_folder = viewsnap_base( ).c_str( );
+		sources.m_user_folder = user_routes.c_str( );
+
+		sources.m_edit = tools_callback< &ToolsPart::open_viewsnap_editor >;
+
+		return sources;
 	}
 
 	bool ToolsPart::open_viewsnap_editor( ) {
@@ -114,33 +198,8 @@ namespace p2sr {
 
 		m_client->menus( ).m_session_panel.close( );
 		close_pause_and_settings( );
+
 		m_client->menus( ).resume_game( );
 		return true;
-	}
-
-	void ToolsPart::install_viewsnaps_pages( ) {
-		// the viewsnap route editor panel (docs/viewsnaps-plan.md): the routes and Record
-		// snap from this view; Edit viewsnaps on Session settings' Practice tools heading opens it.
-		m_client->require( m_viewsnaps_panel.install(
-		                       { &m_client->ui( ), &m_viewsnaps,
-		                         member_callback< &Client::game, &GamePart::m_engine, &EngineBridge::key_binding >,
-		                         m_client, m_client->user_data( ).c_str( ) } ),
-		                   "the viewsnap route editor couldn't start: the UI refused its document or data" );
-
-		// the Viewsnaps page, like the Triggers page: the viewsnap rows, then every map's routes.
-		const std::string         user_routes = m_client->user_data( ) + "/viewsnaps/user";
-		viewsnaps::page_sources_t page{ };
-		page.m_ui          = &m_client->ui( );
-		page.m_events      = &m_client->events( );
-		page.m_settings    = &m_client->settings( ).m_settings;
-		page.m_config      = &m_client->config( );
-		page.m_viewsnaps   = &m_viewsnaps;
-		page.m_base_folder = viewsnap_base( ).c_str( );
-		page.m_user_folder = user_routes.c_str( );
-		page.m_state       = &m_client->game_state( );
-		page.m_edit        = member_callback< &Client::tools, &ToolsPart::open_viewsnap_editor >;
-		page.m_context     = m_client;
-		m_client->require( m_viewsnaps_page.install( page ),
-		                   "the Viewsnaps page couldn't start: the UI refused its document or data" );
 	}
 }

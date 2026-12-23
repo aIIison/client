@@ -1,5 +1,6 @@
 #include "run_part.h"
 
+#include "command_arguments.h"
 #include "console.h"
 #include "game_part.h"
 #include "hud_part.h"
@@ -8,7 +9,6 @@
 #include "text.h"
 
 #include <cstdint>
-#include <cstring>
 
 namespace p2sr {
 
@@ -18,53 +18,81 @@ namespace p2sr {
 			g_client.run( ).request_restart( );
 		}
 
-		// p2sr_test_you <board row> [map]: the runner of that row of the loaded
-		// chamber's board, or the map's, is "you" until the next level start, so
-		// a game test has a board run of its own (tests/game/pb_board.cfg).
-		void P2SR_CDECL test_you_command( const sdk::CCommand& command ) {
+		// -- p2sr_compare: what the timer's splits compare against --
+
+		// run <row>: a row of the loaded chamber's board, as the Board tab's Compare picks it.
+		bool pick_board_run( const char* map, const char* argument ) {
 			std::int32_t row{ };
-			const char*  map = command.Arg( 2 )[ 0 ] ? command.Arg( 2 ) : g_client.run( ).m_timer.map( );
-			const bool   ok  = parse_whole( command.Arg( 1 ), row ) && g_client.menus( ).m_boards.be_row( map, row );
-			console_print( ok ? "[p2sr] test you: %s on the board of %s\n"
-			                  : "[p2sr] test you: no row %s on the board of %s yet\n",
-			               command.Arg( 1 ), map[ 0 ] ? map : "no map" );
+
+			if( parse_whole( argument, row ) && g_client.menus( ).m_boards.compare( map, row ) )
+				return true;
+
+			console_print( "[p2sr] compare: no row %s on the board of %s yet (a board not loaded yet is "
+			               "asked for now)\n",
+			               argument, map[ 0 ] ? map : "no map" );
+			return false;
 		}
 
-		// p2sr_compare: what the timer's splits compare against
-		// (timer_compare); run <row> picks that row of the loaded chamber's
-		// Board tab, as its Compare button does.
-		void P2SR_CDECL compare_command( const sdk::CCommand& command ) {
-			char        line[ 1024 ];
-			const char* map = g_client.run( ).m_timer.map( );
-			if( command.ArgC( ) > 2 && std::strcmp( command.Arg( 1 ), "run" ) == 0 ) {
-				std::int32_t row{ };
-				if( !parse_whole( command.Arg( 2 ), row ) || !g_client.menus( ).m_boards.compare( map, row ) ) {
-					console_print( "[p2sr] compare: no row %s on the board of %s yet (a board not loaded yet is "
-					               "asked for now)\n",
-					               command.Arg( 2 ), map[ 0 ] ? map : "no map" );
-					return;
-				}
-			}
+		// the comparison, the attempt's splits and players, the board run, and what the HUD shows of it.
+		void print_comparison( const char* map ) {
+			const timer::Timer& timer  = g_client.run( ).m_timer;
+			boards::Boards&     boards = g_client.menus( ).m_boards;
+			const hud::Hud&     hud    = g_client.hud( ).m_hud;
 
-			if( command.ArgC( ) > 1 &&
-			    !timer::compare_command( g_client.run( ).m_timer, command.Arg( 1 ), line, sizeof( line ) ) ) {
+			char line[ 1024 ];
+
+			timer::format_comparison( timer, line, sizeof( line ) );
+			console_print( "%s\n", line );
+
+			if( timer::format_attempt_splits( timer, line, sizeof( line ) ) > 0 )
 				console_print( "%s\n", line );
+
+			if( timer::format_player_rows( timer, line, sizeof( line ) ) > 0 )
+				console_print( "%s\n", line );
+
+			if( boards.board_run_status( map, timer.comparison( ), line, sizeof( line ) ) )
+				console_print( "[p2sr] compare: board run %s\n", line );
+
+			const char* delta = hud.delta_text( );
+
+			console_print( "[p2sr] compare: hud \"%s\" time %s delta %s\n", hud.comparison_text( ), hud.time_text( ),
+			               delta[ 0 ] ? delta : "none" );
+		}
+
+		void P2SR_CDECL compare_command( const sdk::CCommand& command ) {
+			timer::Timer& timer = g_client.run( ).m_timer;
+			const char*   map   = timer.map( );
+
+			const bool picks_run = command.ArgC( ) > 2 && argument_is( command, 1, "run" );
+
+			if( picks_run && !pick_board_run( map, command.Arg( 2 ) ) )
+				return;
+
+			char       refused[ 1024 ];
+			const bool picks = command.ArgC( ) > 1;
+
+			if( picks && !timer::compare_command( timer, command.Arg( 1 ), refused, sizeof( refused ) ) ) {
+				console_print( "%s\n", refused );
 				return;
 			}
 
-			timer::format_comparison( g_client.run( ).m_timer, line, sizeof( line ) );
-			console_print( "%s\n", line );
-			if( timer::format_attempt_splits( g_client.run( ).m_timer, line, sizeof( line ) ) > 0 )
-				console_print( "%s\n", line );
-			if( timer::format_player_rows( g_client.run( ).m_timer, line, sizeof( line ) ) > 0 )
-				console_print( "%s\n", line );
-			if( g_client.menus( ).m_boards.board_run_status( map, g_client.run( ).m_timer.comparison( ), line,
-			                                                 sizeof( line ) ) )
-				console_print( "[p2sr] compare: board run %s\n", line );
-			// what the HUD shows of it: the label and target, the time and the delta.
-			console_print( "[p2sr] compare: hud \"%s\" time %s delta %s\n", g_client.hud( ).m_hud.comparison_text( ),
-			               g_client.hud( ).m_hud.time_text( ),
-			               g_client.hud( ).m_hud.delta_text( )[ 0 ] ? g_client.hud( ).m_hud.delta_text( ) : "none" );
+			print_comparison( map );
+		}
+
+		// -- for the game tests --
+
+		// p2sr_test_you <board row> [map]: until the next level start, the runner of that
+		// row is "you", so a test has a board run of its own (tests/game/pb_board.cfg).
+		void P2SR_CDECL test_you_command( const sdk::CCommand& command ) {
+			const char* given = command.Arg( 2 );
+			const char* map   = given[ 0 ] ? given : g_client.run( ).m_timer.map( );
+
+			std::int32_t row{ };
+			const bool   found = parse_whole( command.Arg( 1 ), row ) && g_client.menus( ).m_boards.be_row( map, row );
+
+			console_print( found ? "[p2sr] test you: %s on the board of %s\n"
+			                     : "[p2sr] test you: no row %s on the board of %s yet\n",
+			               command.Arg( 1 ), map[ 0 ] ? map : "no map" );
 		}
 	}
 

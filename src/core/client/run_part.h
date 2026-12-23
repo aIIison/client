@@ -1,5 +1,6 @@
 #pragma once
 
+#include "callback.h"
 #include "challenge_mode/cm_finish_screen.h"
 #include "client.h"
 #include "fullgame/fullgame.h"
@@ -11,6 +12,9 @@
 #include "run/timer.h"
 #include "store.h"
 
+#include <array>
+#include <cstddef>
+#include <cstdint>
 #include <string>
 
 namespace p2sr {
@@ -59,6 +63,49 @@ namespace p2sr {
 		// a run's timer goes: a challenge mode attempt or a fullgame run, in either mode.
 		bool timer_running( ) const noexcept;
 
+		// run_part.cpp: what each feature gets from the client, and what its callbacks do.
+		timer::timer_sources_t timer_sources( ) const;
+		std::uint32_t          not_legal( ) const;
+
+		bool may_upload( const char*& why ) const;
+		void guard_failed( const char* why );
+
+		restart::restart_sources_t restart_sources( );
+		restart::reset_actions_t   reset_actions( ) const;
+		bool                       load_run_save( const char* save );
+		bool                       start_run_map( const char* map );
+
+		ghost::ghost_sources_t ghost_sources( ) const;
+		ghost::demo_state_t    ghost_demo( const char* map, timer::comparison_t comparison, robot_t robot, char* path,
+		                                   std::size_t size );
+
+		void on_map_loaded( const map_loaded_event_t& event );
+		void on_level_start( const level_start_event_t& event );
+
+		bool give_chapter_setup( const fullgame::chapter_setup_t& setup, const char*& why );
+
+		void show_badge( const run_mode::badge_t& badge );
+		bool development_on( ) const;
+		bool allow_development( const char* command );
+
+		// each split's coop players, for the run-finished panel.
+		using finish_players_t = std::array< timer::row_players_t, cm::max_finish_splits >;
+		bool               finish_shows( ) const;
+		void               split_players( finish_players_t& players );
+		cm::finish_input_t finish_input( const finish_players_t& players );
+
+		// run_start.cpp: the steps of a start, a level start and a map load.
+		bool partner_ready( ) const;
+		void forget_start_map( );
+		bool start_chamber( const char* map, const char* );
+		bool restart_now( const char*, const char* );
+		bool resume_and_restart( const char*, const char* );
+		void move_old_keys_once( );
+		void open_awaited_editor( const char* map );
+		void keep_challenge_mode( const char* map );
+		void end_partner_session( const char* map );
+		void load_triggers( const char* map );
+
 		Client* m_client{ };
 
 		timer::Timer           m_timer;
@@ -76,5 +123,9 @@ namespace p2sr {
 		char m_start_map[ max_store_map ]{ };  // start_map's map, until its level starts
 		bool m_start_challenge{ };             // and whether it is in challenge mode
 	};
+
+	// a callback that calls the run: run_callback< &RunPart::m_timer, &timer::Timer::counts >.
+	template < auto... path >
+	inline constexpr auto run_callback = member_callback< &Client::run, path... >;
 
 }

@@ -1,7 +1,11 @@
 #pragma once
 
+#include "callback.h"
 #include "client.h"
 #include "practice/practice.h"
+#include "savestate_service.h"
+#include "settings/row_conditions.h"
+#include "settings/row_places.h"
 #include "store.h"
 #include "triggers/trigger_tools.h"
 #include "triggers/triggers.h"
@@ -11,6 +15,8 @@
 #include "viewsnaps/viewsnaps_page.h"
 #include "viewsnaps/viewsnaps_panel.h"
 
+#include <cstddef>
+#include <cstdint>
 #include <string>
 
 namespace p2sr {
@@ -38,11 +44,45 @@ namespace p2sr {
 		bool open_trigger_editor( );
 		// the viewsnap route editor panel, over the running game, in Run mode as in Practice.
 		bool open_viewsnap_editor( );
-		// what both editors close before they show over the running game.
-		void close_pause_and_settings( );
 		// the viewsnap base routes read this start (viewsnaps::base_to_read),
 		// chosen once so the feature and its page agree.
 		const std::string& viewsnap_base( );
+
+		// tools_part.cpp: the trigger editor and its page.
+		triggers::tools_sources_t trigger_sources( ) const;
+		triggers::page_sources_t  triggers_page_sources( ) const;
+		bool                      set_trigger_view( bool on );
+		void                      reload_triggers( );
+		void                      close_pause_and_settings( );
+
+		// tools_practice.cpp: what the practice tools ask of the client.
+		practice::practice_sources_t practice_sources( );
+
+		bool teleport_player( const vector_t* position, const vector_t* angles, const vector_t* velocity );
+		bool guest_follows_mode( ) const;
+		bool splitscreen_session( ) const;
+		bool row_on( feature_t row ) const;
+
+		bool        request_savestate( bool load, std::size_t slot );
+		void        savestate_done( const savestate_done_t& result );
+		const char* instant_problem( ) const;
+
+		const char* host_problem( ) const;
+		bool        ask_host( const practice::bookmark_t& bookmark );
+		bool        teleport_guest( const vector_t* position, const vector_t* angles, const vector_t* velocity );
+
+		// tools_viewsnaps.cpp: what viewsnaps ask of the client.
+		viewsnaps::sources_t      viewsnap_sources( const std::string& user_routes );
+		viewsnaps::page_sources_t viewsnaps_page_sources( const std::string& user_routes );
+		std::string               user_routes_folder( ) const;
+
+		void             viewsnap_toast( const char* text, bool warning );
+		void             where_player( settings::here_t& here, bool& challenge, std::string& category ) const;
+		settings::play_t play_now( ) const;
+		bool             zoom_held( ) const;
+		bool             player_view( float& pitch, float& yaw ) const;
+		void             set_count_divider( std::uint32_t x, std::uint32_t y );
+		bool             divide_reads( const std::int32_t* raw, std::size_t reads, std::int32_t* game ) const;
 
 		Client* m_client{ };
 
@@ -65,5 +105,9 @@ namespace p2sr {
 		viewsnaps::ViewsnapsPage  m_viewsnaps_page;
 		bool m_viewsnaps_ready{ };  // installed; available once the raw mouse read is hooked too (fixes_installed)
 	};
+
+	// a callback that calls the tools: tools_callback< &ToolsPart::open_trigger_editor >.
+	template < auto... path >
+	inline constexpr auto tools_callback = member_callback< &Client::tools, path... >;
 
 }

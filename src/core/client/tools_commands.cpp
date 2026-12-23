@@ -5,60 +5,80 @@
 #include "game_part.h"
 
 #include <algorithm>
-#include <cstring>
+#include <cstddef>
 
 namespace p2sr {
 
 	namespace {
-		// the practice tools' commands; each says why when it can't act.
+		// -- the practice tools: each says why when it can't act --
+
 		void P2SR_CDECL bookmark_command( const sdk::CCommand& command ) {
-			g_client.tools( ).m_practice_tools.bookmark( command.ArgC( ), arguments_of< 3 >( command ).data( ),
-			                                             &console_print_line, nullptr );
+			const auto arguments = arguments_of< 3 >( command );
+
+			g_client.tools( ).m_practice_tools.bookmark( command.ArgC( ), arguments.data( ), &console_print_line, nullptr );
 		}
 
 		void P2SR_CDECL savestate_command( const sdk::CCommand& command ) {
-			g_client.tools( ).m_practice_tools.savestate( command.ArgC( ), arguments_of< 3 >( command ).data( ),
-			                                              &console_print_line, nullptr );
+			const auto arguments = arguments_of< 3 >( command );
+
+			g_client.tools( ).m_practice_tools.savestate( command.ArgC( ), arguments.data( ), &console_print_line, nullptr );
 		}
 
 		void P2SR_CDECL noclip_command( const sdk::CCommand& command ) {
-			g_client.tools( ).m_practice_tools.noclip( command.ArgC( ), arguments_of< 2 >( command ).data( ),
-			                                           &console_print_line, nullptr );
+			const auto arguments = arguments_of< 2 >( command );
+
+			g_client.tools( ).m_practice_tools.noclip( command.ArgC( ), arguments.data( ), &console_print_line, nullptr );
 		}
 
 		void P2SR_CDECL timescale_command( const sdk::CCommand& command ) {
-			g_client.tools( ).m_practice_tools.timescale( command.ArgC( ), arguments_of< 2 >( command ).data( ),
-			                                              &console_print_line, nullptr );
+			const auto arguments = arguments_of< 2 >( command );
+
+			g_client.tools( ).m_practice_tools.timescale( command.ArgC( ), arguments.data( ), &console_print_line, nullptr );
 		}
 
 		void P2SR_CDECL segment_command( const sdk::CCommand& command ) {
-			g_client.tools( ).m_practice_tools.segment( command.ArgC( ), arguments_of< 4 >( command ).data( ),
-			                                            &console_print_line, nullptr );
+			const auto arguments = arguments_of< 4 >( command );
+
+			g_client.tools( ).m_practice_tools.segment( command.ArgC( ), arguments.data( ), &console_print_line, nullptr );
 		}
 
-		// p2sr_practice: the practice actions the Controls page binds to keys,
-		// each with its slot from Settings and a toast.
+		// the practice actions the Controls page binds to keys, each with its slot from Settings and a toast.
 		void P2SR_CDECL practice_command( const sdk::CCommand& command ) {
-			if( !g_client.tools( ).m_practice_tools.action( command.Arg( 1 ) ) )
-				console_print( "[p2sr] p2sr_practice: no action %s\n", command.Arg( 1 ) );
+			const char* action = command.Arg( 1 );
+
+			if( !g_client.tools( ).m_practice_tools.action( action ) )
+				console_print( "[p2sr] p2sr_practice: no action %s\n", action );
 		}
 
-		// p2sr_viewsnap: the viewsnap binds (next, prev, reset, record, edit), and for the
+		// -- viewsnaps and triggers --
+
+		// the viewsnap binds (next, prev, reset, record, edit), and for the
 		// game test status, arm <step> and divide <raw x> <raw y> [...].
 		void P2SR_CDECL viewsnap_command( const sdk::CCommand& command ) {
-			if( std::strcmp( command.Arg( 1 ), "edit" ) == 0 )
-				g_client.tools( ).open_viewsnap_editor( );
-			else if( !g_client.tools( ).m_viewsnaps.action( command.Arg( 1 ) ) )
-				g_client.tools( ).m_viewsnaps.command(
-				    std::min( command.ArgC( ), 2 + 2 * static_cast< int >( viewsnaps::most_divide_reads ) ),
-				    arguments_of< 2 + 2 * viewsnaps::most_divide_reads >( command ).data( ), &console_print_line,
-				    nullptr );
+			ToolsPart& tools = g_client.tools( );
+
+			if( argument_is( command, 1, "edit" ) ) {
+				tools.open_viewsnap_editor( );
+				return;
+			}
+
+			if( tools.m_viewsnaps.action( command.Arg( 1 ) ) )
+				return;
+
+			// the command's name, divide, and an x and a y for each read.
+			constexpr std::size_t most_arguments = 2 + 2 * viewsnaps::most_divide_reads;
+
+			const auto arguments = arguments_of< most_arguments >( command );
+			const int  count     = std::min( command.ArgC( ), static_cast< int >( most_arguments ) );
+
+			tools.m_viewsnaps.command( count, arguments.data( ), &console_print_line, nullptr );
 		}
 
-		// p2sr_trigger: the trigger editor from the console, and the game test (tests/game/trigger_editor.cfg).
+		// the trigger editor from the console, and for the game test (tests/game/trigger_editor.cfg).
 		void P2SR_CDECL trigger_command( const sdk::CCommand& command ) {
-			g_client.tools( ).m_trigger_tools.command( command.ArgC( ), arguments_of< 3 >( command ).data( ),
-			                                           &console_print_line, nullptr );
+			const auto arguments = arguments_of< 3 >( command );
+
+			g_client.tools( ).m_trigger_tools.command( command.ArgC( ), arguments.data( ), &console_print_line, nullptr );
 		}
 	}
 

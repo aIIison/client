@@ -12,129 +12,157 @@
 
 #include <cstddef>
 
+// the practice tools, and what they ask of the client. each tool checks its row
+// and the mode when it is used, so nothing here depends on the mode at start.
 namespace p2sr {
 
-	namespace {
-		// the local player is the server's player 0, its partner 1.
-		bool teleport_player( void* client, const vector_t* position, const vector_t* angles,
-		                      const vector_t* velocity ) {
-			return static_cast< Client* >( client )->game( ).m_engine.teleport( 0, position, angles, velocity );
-		}
-
-		bool teleport_guest( void* client, const vector_t* position, const vector_t* angles,
-		                     const vector_t* velocity ) {
-			return static_cast< Client* >( client )->game( ).m_engine.teleport( 1, position, angles, velocity );
-		}
-
-		// a P2SR guest follows the host's mode over the coop link.
-		bool guest_follows_mode( void* client ) {
-			const Client& self = *static_cast< const Client* >( client );
-			return self.coop( ).m_coop_link.installed( ) && self.game_state( ).m_coop_role == coop_role_t::host &&
-			       self.game( ).m_engine.coop_partner( ) == coop_partner_t::p2sr;
-		}
-
-		bool splitscreen_session( void* client ) {
-			return static_cast< const Client* >( client )->game( ).m_engine.coop_partner( ) ==
-			       coop_partner_t::splitscreen;
-		}
-
-		// the row is on and its feature works, whatever the mode.
-		bool row_on( void* client, feature_t row ) {
-			const auto& self = *static_cast< const Client* >( client );
-			return self.feature( row ) != 0 && self.feature_available( row );
-		}
-
-		// what the fixes keep of the frames before a load isn't the game's any more.
-		void savestate_done( void* context, const savestate_done_t& result ) {
-			auto&      owner  = *static_cast< Client* >( context );
-			const bool loaded = result.m_op == savestate_op_t::load;
-			owner.game( ).m_fixes.hold_render_threading( false );
-			if( loaded && result.m_ok )
-				owner.game( ).m_fixes.invalidate_render_caches( );
-			// the load let go of every held button, the partner view's too.
-			owner.coop( ).m_remote_view.savestate_done( loaded, result.m_ok );
-			owner.coop( ).m_recorded_partner.savestate_done( loaded, result.m_slot + 1, result.m_ok );
-			practice::Practice::instant_done( &owner.tools( ).m_practice_tools,
-			                                  practice::instant_done_t{ loaded, result.m_slot + 1, result.m_ok,
-			                                                            result.m_ms, result.m_bytes, result.m_error } );
-		}
-
-		// instant savestates: through the engine bridge, which runs
-		// them at the start of a frame and tells the tools how it went.
-		bool request_savestate( void* client, bool load, std::size_t slot ) {
-			auto& self = *static_cast< Client* >( client );
-			if( slot < 1 ||
-			    !self.game( ).m_engine.request_savestate( load ? savestate_op_t::load : savestate_op_t::save, slot - 1,
-			                                              &savestate_done, client ) )
-				return false;
-			self.game( ).m_fixes.hold_render_threading( true );
-			return true;
-		}
-
-		// why there are no instant savestates now; null while there are.
-		const char* instant_problem( void* client ) {
-			const auto& self = *static_cast< const Client* >( client );
-			if( const char* need = self.loading( ).savestates_need( ) )
-				return need;
-			if( !self.loading( ).m_instant_problem.empty( ) )
-				return self.loading( ).m_instant_problem.c_str( );
-			return self.game( ).m_engine.instant_savestates( ) ? nullptr
-			                                                   : self.game( ).m_engine.instant_savestates_problem( );
-		}
-
-		// why a coop guest's host can't load its bookmark now; null when it can.
-		const char* host_problem( void* client ) {
-			const auto& self = *static_cast< const Client* >( client );
-			return self.feature_available( feature_t::coop_link )
-			           ? self.coop( ).m_coop_link.teleport_problem( )
-			           : "the coop link couldn't start, and only the host's game can move a player";
-		}
-
-		bool ask_host( void* client, const practice::bookmark_t& bookmark ) {
-			return static_cast< Client* >( client )->coop( ).m_coop_link.request_teleport(
-			    { bookmark.m_position, bookmark.m_angles, bookmark.m_velocity } );
-		}
-	}
-
 	void ToolsPart::install_practice( ) {
-		// the practice tools: each checks its row and run mode when used,
-		// so nothing here depends on the mode at start.
-		practice::practice_sources_t tool_sources{ };
-		tool_sources.m_events    = &m_client->events( );
-		tool_sources.m_config    = &m_client->config( );
-		tool_sources.m_state     = &m_client->game_state( );
-		tool_sources.m_user_data = m_client->user_data( ).c_str( );
-		tool_sources.m_context   = m_client;
-		tool_sources.m_run       = member_callback< &Client::run_command >;
-		tool_sources.m_teleport  = &teleport_player;
-		tool_sources.m_cvar      = member_callback< &Client::game, &GamePart::variable_value >;
-		tool_sources.m_toast     = &show_toast< toast_t::success >;
+		const bool installed = m_practice_tools.install( practice_sources( ) );
 
-		tool_sources.m_mode          = member_callback< &Client::mode >;
-		tool_sources.m_keep_cheats   = member_callback< &Client::solo_coop_run >;
-		tool_sources.m_guest_follows = &guest_follows_mode;
-		tool_sources.m_splitscreen   = &splitscreen_session;
-		tool_sources.m_row           = &row_on;
-
-		tool_sources.m_instant             = &request_savestate;
-		tool_sources.m_instant_online_test = m_client->test_mode( );
-		tool_sources.m_instant_problem     = &instant_problem;
-
-		// a coop guest's bookmarks go through its P2SR host, whose server
-		// moves the guest's player, the partner.
-		tool_sources.m_host_problem   = &host_problem;
-		tool_sources.m_ask_host       = &ask_host;
-		tool_sources.m_teleport_guest = &teleport_guest;
-
-		// what an instant savestate brings back besides the game.
-		tool_sources.m_timer    = &m_client->run( ).m_timer;
-		tool_sources.m_triggers = &m_triggers;
-
-		const bool practice_ready = m_practice_tools.install( tool_sources );
 		for( const feature_t row : { feature_t::teleports, feature_t::noclip, feature_t::timescale,
 		                             feature_t::segment_loops, feature_t::savestates } )
-			m_client->available( )[ static_cast< std::size_t >( row ) ] = practice_ready;
-		m_client->require( practice_ready,
-		                   "practice tools unavailable: their key settings or listeners couldn't be added" );
+			m_client->available( )[ static_cast< std::size_t >( row ) ] = installed;
+
+		m_client->require( installed, "practice tools unavailable: their key settings or listeners couldn't be added" );
+	}
+
+	practice::practice_sources_t ToolsPart::practice_sources( ) {
+		practice::practice_sources_t sources{ };
+		sources.m_context = m_client;
+
+		sources.m_events    = &m_client->events( );
+		sources.m_config    = &m_client->config( );
+		sources.m_state     = &m_client->game_state( );
+		sources.m_user_data = m_client->user_data( ).c_str( );
+
+		// the game.
+		sources.m_run      = member_callback< &Client::run_command >;
+		sources.m_cvar     = member_callback< &Client::game, &GamePart::variable_value >;
+		sources.m_teleport = tools_callback< &ToolsPart::teleport_player >;
+		sources.m_toast    = &show_toast< toast_t::success >;
+
+		// the session.
+		sources.m_mode          = member_callback< &Client::mode >;
+		sources.m_keep_cheats   = member_callback< &Client::solo_coop_run >;
+		sources.m_guest_follows = tools_callback< &ToolsPart::guest_follows_mode >;
+		sources.m_splitscreen   = tools_callback< &ToolsPart::splitscreen_session >;
+		sources.m_row           = tools_callback< &ToolsPart::row_on >;
+
+		// instant savestates, and what comes back with one besides the game.
+		sources.m_instant             = tools_callback< &ToolsPart::request_savestate >;
+		sources.m_instant_problem     = tools_callback< &ToolsPart::instant_problem >;
+		sources.m_instant_online_test = m_client->test_mode( );
+		sources.m_timer               = &m_client->run( ).m_timer;
+		sources.m_triggers            = &m_triggers;
+
+		// a coop guest's bookmarks: only its host's server can move a player.
+		sources.m_host_problem   = tools_callback< &ToolsPart::host_problem >;
+		sources.m_ask_host       = tools_callback< &ToolsPart::ask_host >;
+		sources.m_teleport_guest = tools_callback< &ToolsPart::teleport_guest >;
+
+		return sources;
+	}
+
+	// -- the session --
+
+	// the local player is the server's player 0, a guest its player 1.
+	bool ToolsPart::teleport_player( const vector_t* position, const vector_t* angles, const vector_t* velocity ) {
+		return m_client->game( ).m_engine.teleport( 0, position, angles, velocity );
+	}
+
+	// a P2SR guest follows its host's mode over the coop link.
+	bool ToolsPart::guest_follows_mode( ) const {
+		if( !m_client->coop( ).m_coop_link.installed( ) )
+			return false;
+
+		if( m_client->game_state( ).m_coop_role != coop_role_t::host )
+			return false;
+
+		return m_client->game( ).m_engine.coop_partner( ) == coop_partner_t::p2sr;
+	}
+
+	bool ToolsPart::splitscreen_session( ) const {
+		return m_client->game( ).m_engine.coop_partner( ) == coop_partner_t::splitscreen;
+	}
+
+	// switched on and working, whatever the mode.
+	bool ToolsPart::row_on( feature_t row ) const {
+		return m_client->feature( row ) != 0 && m_client->feature_available( row );
+	}
+
+	// -- instant savestates --
+
+	// the engine bridge saves or loads at the start of a frame, then calls savestate_done.
+	bool ToolsPart::request_savestate( bool load, std::size_t slot ) {
+		if( slot < 1 )
+			return false;
+
+		GamePart&            game      = m_client->game( );
+		const savestate_op_t operation = load ? savestate_op_t::load : savestate_op_t::save;
+
+		if( !game.m_engine.request_savestate( operation, slot - 1, tools_callback< &ToolsPart::savestate_done >,
+		                                      m_client ) )
+			return false;
+
+		game.m_fixes.hold_render_threading( true );
+		return true;
+	}
+
+	void ToolsPart::savestate_done( const savestate_done_t& result ) {
+		Fixes&            fixes  = m_client->game( ).m_fixes;
+		CoopPart&         coop   = m_client->coop( );
+		const bool        loaded = result.m_op == savestate_op_t::load;
+		const std::size_t slot   = result.m_slot + 1;
+
+		fixes.hold_render_threading( false );
+
+		// what the fixes keep of the frames before a load isn't the game's any more.
+		if( loaded && result.m_ok )
+			fixes.invalidate_render_caches( );
+
+		// the load let go of every held button, the partner view's too.
+		coop.m_remote_view.savestate_done( loaded, result.m_ok );
+		coop.m_recorded_partner.savestate_done( loaded, slot, result.m_ok );
+
+		const practice::instant_done_t done{ loaded,        slot,           result.m_ok,
+			                                 result.m_ms, result.m_bytes, result.m_error };
+		practice::Practice::instant_done( &m_practice_tools, done );
+	}
+
+	// why there are no instant savestates now; null while there are.
+	const char* ToolsPart::instant_problem( ) const {
+		const LoadingPart&  loading = m_client->loading( );
+		const EngineBridge& engine  = m_client->game( ).m_engine;
+
+		if( const char* need = loading.savestates_need( ) )
+			return need;
+
+		if( !loading.m_instant_problem.empty( ) )
+			return loading.m_instant_problem.c_str( );
+
+		return engine.instant_savestates( ) ? nullptr : engine.instant_savestates_problem( );
+	}
+
+	// -- a coop guest's bookmarks --
+
+	// why the host can't load one now; null when it can.
+	const char* ToolsPart::host_problem( ) const {
+		if( !m_client->feature_available( feature_t::coop_link ) )
+			return "the coop link couldn't start, and only the host's game can move a player";
+
+		return m_client->coop( ).m_coop_link.teleport_problem( );
+	}
+
+	bool ToolsPart::ask_host( const practice::bookmark_t& bookmark ) {
+		coop::teleport_request_t request{ };
+		request.m_position = bookmark.m_position;
+		request.m_angles   = bookmark.m_angles;
+		request.m_velocity = bookmark.m_velocity;
+
+		return m_client->coop( ).m_coop_link.request_teleport( request );
+	}
+
+	bool ToolsPart::teleport_guest( const vector_t* position, const vector_t* angles, const vector_t* velocity ) {
+		return m_client->game( ).m_engine.teleport( 1, position, angles, velocity );
 	}
 }
