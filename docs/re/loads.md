@@ -199,14 +199,19 @@ What the numbers and the binary say:
   `cl_fov`, `cl_viewmodelfov`.
 - **Signature (Windows):** `55 8B EC 81 EC 4C 01 00 00 56 8B 75 0C 85 F6 75 05 BE`; the prologue moved is its first
   9 bytes (`push ebp; mov ebp, esp; sub esp, 14Ch`).
-- **Signature (Linux):** missing; it needs the Linux binary. Until then a quit there saves a held value, and the next
-  start puts the player's back (`src/features/settings/held_values.h`, the `held_values` record in `state.ini`).
-- **Matches:** 1 in each Windows build.
+- **Signature (Linux):** `55 BA ? ? ? ? 89 E5 57 56 53 81 EC 6C 01 00 00 8B 5D 0C 8B 45 08 85 DB 0F 44 DA 80 3D`; the
+  open bytes are the address of `config.cfg`. The prologue moved is its first 8 bytes (`push ebp; mov edx, imm32;
+  mov ebp, esp`), none of them relative to where they stand.
+- **On Linux:** the same function: cdecl, the same two arguments, null for `config.cfg`, and nothing while the byte
+  `0xbb3cb8` is 0. `Host_Shutdown` (`0x484200`) calls it with -1 at `0x4842d5`, clears that byte at `0x4842fa` and
+  runs `ClientDLL_Shutdown` (`0x38cb60`) after that, the order Windows has. `host_writeconfig` is at `0x47ec60`, its
+  splitscreen twin at `0x47eb90`.
+- **Matches:** 1 in each Windows build, 1 on Linux.
 - **How found:** from the string `Host_WriteConfiguration: Wrote %s` (docs/re/cloud_config.md), then its callers;
   read with a disassembler (Capstone) on a copy of the file.
 - **Evidence:** the writer's and `Host_Shutdown`'s REA pseudocode cited above (`ev_6a3e344183e8`, `ev_822fe3f0a203`).
-  In the game: `tests/game/config_saving.ps1`.
+  Linux: IDA's pseudocode of `0x47e780`, `0x484200` and `0x47ec60`. In the game: `tests/game/config_saving.ps1`.
 - **Confidence:** `observed` (static and runtime).
-- **Status:** `verified in game` on Windows; Linux unverified.
+- **Status:** `verified in game` on Windows and Linux.
 - **Risks:** a crash between a change made during play (a console `bind`) and the next pause or level end still
   loses it.
