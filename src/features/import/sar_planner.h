@@ -205,8 +205,7 @@ namespace p2sr::sar_import {
 
 		// the custom action that does what a setting bind of this kind does.
 		part_t bound_action( settings::bind_kind_t kind, const std::string& setting ) const;
-		part_t srconfigs_part( const srconfigs_alias_t& alias, const std::vector< std::string >& words,
-		                       std::int32_t code, settings::condition_t& place, std::size_t depth );
+		part_t srconfigs_part( const srconfigs_alias_t& alias, const std::vector< std::string >& words ) const;
 
 		part_t scroll_part( const srconfigs_alias_t& alias ) const;
 		part_t sensitivity_part( const srconfigs_alias_t& alias, const std::string& argument ) const;
@@ -216,7 +215,7 @@ namespace p2sr::sar_import {
 
 		// cm_only and its kind: the command they wrap, in that place.
 		part_t only_part( const srconfigs_alias_t& alias, const std::vector< std::string >& words, std::int32_t code,
-		                  settings::condition_t& place, std::size_t depth );
+		                  settings::condition_t place, std::size_t depth );
 
 		// Slow walk is a key held on Controls, never a switch: a
 		// SAR switch for it comes over as that key, and the review says so.

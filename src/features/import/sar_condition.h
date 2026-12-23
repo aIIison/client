@@ -46,6 +46,9 @@ namespace p2sr::sar_import {
 	// cvar or svar is empty, as SAR reads one.
 	bool condition_holds( const condition_node_t& condition, const condition_world_t& world );
 
+	// whether a condition asks where the player is: a map, coop, challenge mode, a srconfigs category.
+	bool names_place( const condition_node_t& condition ) noexcept;
+
 	// where a condition holds, when it only says where the player is, for sar_on_load rules: the maps it names (any of
 	// them), the place bits (row_conditions.h) that must hold too, and a srconfigs category. false when it says more:
 	// an svar the import can't follow, same_map, or two places that can't be one.
