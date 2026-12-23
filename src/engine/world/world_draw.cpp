@@ -1,6 +1,7 @@
 #include "world_draw.h"
 
 #include "text.h"
+#include "vector_maths.h"
 
 #include <algorithm>
 #include <chrono>
@@ -35,6 +36,12 @@ namespace p2sr {
 
 		shape_vertex_t flat_vertex( float x, float y, float depth, std::uint32_t colour ) noexcept {
 			return { x, y, depth, colour, 0.0f, 0.0f };
+		}
+
+		// how far a world point is in front of the camera: the view matrix's last row times the point.
+		float in_front( const view_matrix_t& view, const vector_t& at ) noexcept {
+			const float( &row )[ 4 ] = view.m[ 3 ];
+			return row[ 0 ] * at.m_x + row[ 1 ] * at.m_y + row[ 2 ] * at.m_z + row[ 3 ];
 		}
 	}
 
@@ -399,6 +406,9 @@ namespace p2sr {
 		// a world ball on the screen; false when it isn't wholly in front.
 		bool circle( const vector_t& centre, float radius, screen_circle_t& on_screen ) const noexcept;
 
+		// a ribbon's part in front of the camera; false when there is none.
+		bool ribbon_part( const shape_t& shape, ribbon_part_t& part ) const noexcept;
+
 		// one shape in its colours now, at alpha.
 		void add_line( const vector_t& from, const vector_t& to, float line_weight, std::uint32_t colour ) noexcept;
 		void add_label( const WorldDraw& owner, const shape_t& shape, std::uint32_t colour, float alpha ) noexcept;
@@ -407,7 +417,8 @@ namespace p2sr {
 		void add_dot( const shape_t& shape, std::uint32_t fill, std::uint32_t rim ) noexcept;
 		void add_capsule( const shape_t& shape, std::uint32_t fill, std::uint32_t rim ) noexcept;
 		void add_screen_rect( const shape_t& shape, std::uint32_t colour, float alpha ) noexcept;
-		void add_ribbon( const shape_t& shape, std::uint32_t start, std::uint32_t end ) noexcept;
+		void add_ribbon( const shape_t& shape, const shape_t* before, const shape_t* after, std::uint32_t start,
+		                 std::uint32_t end ) noexcept;
 
 		// moves everything from the screen's corner to the view's.
 		void move_to_area( ) noexcept;
@@ -586,43 +597,48 @@ namespace p2sr {
 		}
 	}
 
-	void WorldDraw::projection_t::add_ribbon( const shape_t& shape, std::uint32_t start, std::uint32_t end ) noexcept {
-		screen_circle_t from{ };
-		screen_circle_t to{ };
-		if( !m_sink.room( 4 ) || !circle( shape.m_a, shape.m_size_a * 0.5f, from ) ||
-		    !circle( shape.m_b, shape.m_size_b * 0.5f, to ) )
+	bool WorldDraw::projection_t::ribbon_part( const shape_t& shape, ribbon_part_t& part ) const noexcept {
+		const float from_half = shape.m_size_a * 0.5f;
+		const float to_half   = shape.m_size_b * 0.5f;
+
+		// its ends' depths, and how near the camera one may be: a little more than circle( ) needs.
+		const float from    = in_front( m_view, shape.m_a );
+		const float to      = in_front( m_view, shape.m_b );
+		const float nearest = std::fmax( m_near, std::fmax( from_half, to_half ) ) * 1.01f;
+		if( from < nearest && to < nearest )
+			return false;
+
+		// an end that is nearer moves along it to there.
+		const float cut = from == to ? 0.0f : ( nearest - from ) / ( to - from );
+		part.m_first    = from < nearest ? cut : 0.0f;
+		part.m_last     = to < nearest ? cut : 1.0f;
+
+		const vector_t first = between( shape.m_a, shape.m_b, part.m_first );
+		const vector_t last  = between( shape.m_a, shape.m_b, part.m_last );
+		if( !circle( first, from_half + ( to_half - from_half ) * part.m_first, part.m_from ) ||
+		    !circle( last, from_half + ( to_half - from_half ) * part.m_last, part.m_to ) )
+			return false;
+
+		return find_way( part );
+	}
+
+	void WorldDraw::projection_t::add_ribbon( const shape_t& shape, const shape_t* before, const shape_t* after,
+	                                          std::uint32_t start, std::uint32_t end ) noexcept {
+		ribbon_part_t part{ };
+		if( !ribbon_part( shape, part ) )
 			return;
 
-		// the way it runs on the screen.
-		const float dx     = to.m_x - from.m_x;
-		const float dy     = to.m_y - from.m_y;
-		const float length = std::sqrt( dx * dx + dy * dy );
-		if( length < 0.01f )
-			return;
+		// the ribbons it joins.
+		ribbon_part_t previous{ };
+		ribbon_part_t next{ };
+		const bool    joins_previous = before && ribbon_part( *before, previous );
+		const bool    joins_next     = after && ribbon_part( *after, next );
 
-		// across that way, half its width either side of the middle: at least a pixel.
-		const float nx        = -dy / length;
-		const float ny        = dx / length;
-		const float from_half = std::fmax( from.m_radius, 1.0f );
-		const float to_half   = std::fmax( to.m_radius, 1.0f );
-
-		// a side, the middle and the other side at each end; the sides are clear.
-		const std::uint32_t  start_clear = start & 0x00FFFFFFu;
-		const std::uint32_t  end_clear   = end & 0x00FFFFFFu;
-		const shape_vertex_t corners[ 6 ]{
-		    flat_vertex( from.m_x + nx * from_half, from.m_y + ny * from_half, from.m_depth, start_clear ),
-		    flat_vertex( from.m_x, from.m_y, from.m_depth, start ),
-		    flat_vertex( from.m_x - nx * from_half, from.m_y - ny * from_half, from.m_depth, start_clear ),
-		    flat_vertex( to.m_x + nx * to_half, to.m_y + ny * to_half, to.m_depth, end_clear ),
-		    flat_vertex( to.m_x, to.m_y, to.m_depth, end ),
-		    flat_vertex( to.m_x - nx * to_half, to.m_y - ny * to_half, to.m_depth, end_clear ),
-		};
-
-		// two triangles on each side of the middle.
-		static constexpr std::uint8_t order[ 4 ][ 3 ]{ { 0, 1, 4 }, { 0, 4, 3 }, { 1, 2, 5 }, { 1, 5, 4 } };
-
-		for( const auto& triangle : order )
-			m_sink.add( corners[ triangle[ 0 ] ], corners[ triangle[ 1 ] ], corners[ triangle[ 2 ] ] );
+		// the colours where its shown part begins and ends.
+		const std::uint32_t from = mix_colour( start, end, part.m_first );
+		const std::uint32_t to   = mix_colour( start, end, part.m_last );
+		add_ribbon_triangles( m_sink, part, joins_previous ? &previous : nullptr, joins_next ? &next : nullptr, from,
+		                      to );
 	}
 
 	void WorldDraw::projection_t::move_to_area( ) noexcept {
@@ -658,7 +674,7 @@ namespace p2sr {
 		projection_t to{ out, view, place };
 
 		for( std::size_t index = 0; index < m_count; ++index )
-			draw( to, m_shapes[ index ] );
+			draw( to, index );
 
 		to.move_to_area( );
 
@@ -667,7 +683,22 @@ namespace p2sr {
 		m_showing         = to.m_sink.m_count != 0 || to.m_label_count != 0;
 	}
 
-	void WorldDraw::draw( projection_t& to, const shape_t& shape ) const noexcept {
+	bool WorldDraw::joined( std::size_t index ) const noexcept {
+		if( index + 1 >= m_count )
+			return false;
+
+		// both ribbons, of the same layer?
+		const shape_t& shape = m_shapes[ index ];
+		const shape_t& after = m_shapes[ index + 1 ];
+		if( shape.m_kind != shape_kind_t::ribbon || !after.same_as( shape ) )
+			return false;
+
+		return apart( shape.m_b, after.m_a ) < 0.01f;
+	}
+
+	void WorldDraw::draw( projection_t& to, std::size_t index ) const noexcept {
+		const shape_t& shape = m_shapes[ index ];
+
 		// its own fade within its layer's.
 		const float alpha = overlay::ease_out( shape.m_shown ) *
 		                    overlay::ease_out( m_layer_shown[ static_cast< std::size_t >( shape.m_layer ) ] );
@@ -704,7 +735,8 @@ namespace p2sr {
 
 			break;
 		case shape_kind_t::ribbon:
-			to.add_ribbon( shape, faded, faded_b );
+			to.add_ribbon( shape, index > 0 && joined( index - 1 ) ? &m_shapes[ index - 1 ] : nullptr,
+			               joined( index ) ? &m_shapes[ index + 1 ] : nullptr, faded, faded_b );
 			break;
 		}
 	}

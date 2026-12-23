@@ -22,6 +22,7 @@ namespace p2sr {
 		ghost,      // the ghost
 		debug,      // p2sr_debug_draw
 		crosshair,  // the custom crosshair and quickhud
+		route,      // the route line
 		count
 	};
 
@@ -86,8 +87,8 @@ namespace p2sr {
 		                  std::uint32_t rim ) noexcept;
 
 		// a soft ribbon from one point to another, facing the camera: brightest along its middle and fading out
-		// to its sides, from_width and to_width units across and coloured from_colour to to_colour along it.
-		// not drawn while an end is less than half its width in front of the camera.
+		// to its sides, from_width and to_width units across and coloured from_colour to to_colour along it. what is
+		// behind the camera isn't drawn. one added right after another, from where that one ends, joins it at the bend.
 		bool add_ribbon( draw_layer_t layer, const vector_t& from, const vector_t& to, float from_width, float to_width,
 		                 std::uint32_t from_colour, std::uint32_t to_colour ) noexcept;
 
@@ -206,7 +207,10 @@ namespace p2sr {
 
 		// one view of the shapes into out.
 		void project( screen_frame_t& out, const view_matrix_t& view, const view_place_t& place, double now ) noexcept;
-		void draw( projection_t& to, const shape_t& shape ) const noexcept;
+		void draw( projection_t& to, std::size_t index ) const noexcept;
+
+		// whether the shape after index is a ribbon that goes on where this one ends.
+		bool joined( std::size_t index ) const noexcept;
 
 		// how much of its strength a label at x pixels keeps: 1 for all of it.
 		float label_shade( float x, float width, float dp ) const noexcept;

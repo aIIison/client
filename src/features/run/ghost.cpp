@@ -239,6 +239,7 @@ namespace p2sr::ghost {
 			m_ghost_header = m_loaded.m_header;
 			m_ghost_ready  = true;
 			m_cursor       = 0;
+			++m_run_revision;
 		}
 
 		m_loaded = { };
@@ -364,12 +365,12 @@ namespace p2sr::ghost {
 
 		// the compared run at once, not the PB until a frame picks it: an
 		// attempt may start before that, and keeps the ghost it starts with.
-		if( m_enabled.load( std::memory_order_relaxed ) )
+		if( active( ) )
 			pick_ghost( );
 	}
 
 	void Ghost::on_start( const cm_timer_start_event_t& event ) {
-		if( !m_enabled.load( std::memory_order_relaxed ) )
+		if( !active( ) )
 			return;
 
 		m_record.clear( );
@@ -446,6 +447,7 @@ namespace p2sr::ghost {
 		m_cursor       = 0;
 		m_race         = race_t::local_pb;
 		m_demo_path.clear( );
+		++m_run_revision;
 
 		// a load still on its way is older than this PB.
 		m_load_serial.fetch_add( 1, std::memory_order_relaxed );
@@ -469,7 +471,7 @@ namespace p2sr::ghost {
 	void Ghost::on_frame( const frame_event_t& event ) {
 		// switched off: this branch is the whole cost, after one frame that
 		// takes a showing ghost away.
-		if( !m_enabled.load( std::memory_order_relaxed ) ) {
+		if( !active( ) ) {
 			if( m_shown )
 				hide( );
 
@@ -521,6 +523,12 @@ namespace p2sr::ghost {
 
 		if( m_recording )
 			record( state, tick );
+
+		// the route line needs the run, not the ghost.
+		if( !m_enabled.load( std::memory_order_relaxed ) ) {
+			hide( );
+			return;
+		}
 
 		// is there a ghost of this map, and somewhere to draw it?
 		if( !m_ghost_ready || !m_sources.m_draw || std::strcmp( m_ghost_header.m_map, m_map ) != 0 ) {

@@ -9,6 +9,7 @@
 #include "game_state.h"
 #include "player_size.h"
 #include "ticks.h"
+#include "vector_maths.h"
 
 #include <cmath>
 #include <cstddef>
@@ -29,10 +30,7 @@ namespace p2sr::recorded_partner {
 	}
 
 	// how far apart two places are, in units.
-	inline float apart( const vector_t& one, const vector_t& other ) noexcept {
-		const float x = one.m_x - other.m_x, y = one.m_y - other.m_y, z = one.m_z - other.m_z;
-		return std::sqrt( x * x + y * y + z * z );
-	}
+	using p2sr::apart;
 
 	// the way a view's angles face.
 	vector_t forward_of( const vector_t& angles ) noexcept;

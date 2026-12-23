@@ -222,9 +222,15 @@ namespace p2sr::ghost {
 		bool install( const ghost_sources_t& sources );
 		void remove( );
 
-		// off: nothing is recorded or drawn; one branch per frame.
+		// off: nothing is drawn, and unless the route line needs the run, nothing recorded or loaded: one branch per
+		// frame.
 		void set_enabled( bool enabled ) noexcept {
 			m_enabled.store( enabled, std::memory_order_relaxed );
+		}
+
+		// the route line follows the same run: it is recorded and loaded with the ghost off too.
+		void set_needed( bool needed ) noexcept {
+			m_needed.store( needed, std::memory_order_relaxed );
 		}
 
 		// the p2sr_status line: the chamber's ghost and the run it is, or
@@ -236,11 +242,22 @@ namespace p2sr::ghost {
 			return m_race;
 		}
 
-		// for tests and the status line.
+		// the run the ghost races, while ghost_ready( ).
+		const std::vector< sample_t >& samples( ) const noexcept {
+			return m_ghost;
+		}
+
+		// moves with each new run in samples( ).
+		std::uint32_t run_revision( ) const noexcept {
+			return m_run_revision;
+		}
+
+		// whether the run to race is loaded.
 		bool ghost_ready( ) const noexcept {
 			return m_ghost_ready;
 		}
 
+		// for tests and the status line.
 		std::size_t ghost_samples( ) const noexcept {
 			return m_ghost.size( );
 		}
@@ -316,7 +333,12 @@ namespace p2sr::ghost {
 		// the player became the other robot: its own ghost races.
 		void set_robot( robot_t robot );
 
+		bool active( ) const noexcept {
+			return m_enabled.load( std::memory_order_relaxed ) || m_needed.load( std::memory_order_relaxed );
+		}
+
 		std::atomic_bool m_enabled{ };
+		std::atomic_bool m_needed{ };  // by the route line
 		ghost_sources_t  m_sources{ };
 		std::string      m_user_data;
 		bool             m_installed{ };
@@ -336,6 +358,7 @@ namespace p2sr::ghost {
 		std::vector< sample_t > m_ghost;
 		ghost_header_t          m_ghost_header{ };
 		bool                    m_ghost_ready{ };
+		std::uint32_t           m_run_revision{ };
 		std::size_t             m_cursor{ };
 		std::uint32_t           m_drawn{ };
 		bool                    m_shown{ };           // the ghost layer holds our shapes

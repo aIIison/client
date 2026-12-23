@@ -255,6 +255,12 @@ namespace p2sr {
 			output.line( "[p2sr]   ghost: %s%s", ghost,
 			             default_model ? "; with the game's own model, the player's isn't known" : "" );
 
+			// the route line.
+			const route_line::RouteLine& route = client.run( ).m_route_line;
+
+			output.line( "[p2sr]   route line: %u shapes, from tick %.0f of the run",
+			             static_cast< unsigned >( route.shapes( ) ), static_cast< double >( route.tick( ) ) );
+
 			// the menu cursor.
 			char cursor[ 160 ];
 

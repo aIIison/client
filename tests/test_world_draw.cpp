@@ -723,7 +723,7 @@ namespace p2sr::tests {
 			                        0x005B9DFFu ) &&
 			       draw.add_line( draw_layer_t::ghost, { 210, 0, 0 }, { 210, 10, 0 }, 0xFFFFFFFFu ) &&
 			       draw.add_capsule( draw_layer_t::ghost, { 12, 20, 30 }, { 12, 20, 30 }, 10, 1, 1 ) &&
-			       draw.add_ribbon( draw_layer_t::ghost, { -50, 0, 30 }, { 210, 0, 30 }, 8, 8, 1, 1 ) &&
+			       draw.add_ribbon( draw_layer_t::ghost, { -50, 0, 30 }, { -10, 0, 30 }, 8, 8, 1, 1 ) &&
 			       !draw.add_capsule( draw_layer_t::ghost, { }, { }, 0.0f, 1, 1 ) &&
 			       draw.add_dot( draw_layer_t::ghost, { 210, 20, 30 }, 4.5f, 0xFFECEDEFu, 0xFF5B9DFFu ) &&
 			       !draw.add_dot( draw_layer_t::ghost, { }, 0.0f, 1, 1 );
@@ -768,6 +768,43 @@ namespace p2sr::tests {
 			return drawn && fading && triangles == 0 && !draw->busy( );
 		}
 
+		// the triangles of the ribbons in draw, faded in.
+		std::size_t draw_ribbons( WorldDraw& draw, screen_frame_t& frame ) {
+			draw.frame( frame, test_view( ), 1280, 720, 0.0 );
+			draw.frame( frame, test_view( ), 1280, 720, 0.2 );
+
+			return frame.m_triangles;
+		}
+
+		// a ribbon from behind the camera shows its part in front, and two that join share the sides at the bend.
+		bool test_world_draw_ribbons( ) {
+			constexpr std::uint32_t colour{ 0xFF5B9DFFu };
+
+			// from behind, and wholly behind.
+			auto frame = std::make_unique< screen_frame_t >( );
+			auto cut   = std::make_unique< WorldDraw >( );
+			cut->add_ribbon( draw_layer_t::route, { -100, 20, 0 }, { 110, 20, 0 }, 6, 6, colour, colour );
+			cut->add_ribbon( draw_layer_t::route, { -100, 20, 0 }, { -50, 20, 0 }, 6, 6, colour, colour );
+			const bool in_front = draw_ribbons( *cut, *frame ) == 4;
+
+			// a bend: the first ribbon's sides at its end are the second's at its start.
+			auto bend = std::make_unique< WorldDraw >( );
+			bend->add_ribbon( draw_layer_t::route, { 110, 60, 30 }, { 110, 20, 30 }, 6, 6, colour, colour );
+			bend->add_ribbon( draw_layer_t::route, { 110, 20, 30 }, { 110, 20, 70 }, 6, 6, colour, colour );
+			if( draw_ribbons( *bend, *frame ) != 8 )
+				return false;
+
+			// a ribbon's triangles are its corners 0 1 4, 0 4 3, 1 2 5, 1 5 4.
+			const shape_vertex_t* first  = frame->m_vertices.data( );
+			const shape_vertex_t* second = first + 12;
+			const auto            same   = []( const shape_vertex_t& a, const shape_vertex_t& b ) {
+                return std::fabs( a.m_x - b.m_x ) < 0.01f && std::fabs( a.m_y - b.m_y ) < 0.01f;
+			};
+
+			return in_front && same( first[ 5 ], second[ 0 ] ) && same( first[ 8 ], second[ 7 ] ) &&
+			       std::fabs( first[ 5 ].m_x - first[ 2 ].m_x ) > 10.0f;
+		}
+
 		constexpr test_t tests[]{
 		    { "world_view", test_world_view },
 		    { "world_depth", test_world_depth },
@@ -778,6 +815,7 @@ namespace p2sr::tests {
 		    { "world_draw_slots", test_world_draw_slots },
 		    { "world_draw_cover_spans", test_cover_spans },
 		    { "world_draw shapes", test_world_draw_shapes },
+		    { "world_draw ribbons", test_world_draw_ribbons },
 		};
 	}
 
