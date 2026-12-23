@@ -289,8 +289,6 @@ namespace p2sr::tests {
 				actions.remove( );
 				rows.remove( );
 				fps.remove( );
-				std::error_code error;
-				std::filesystem::remove_all( std::filesystem::u8path( user_data ), error );
 			}
 		};
 
