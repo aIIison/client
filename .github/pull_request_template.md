@@ -12,6 +12,7 @@ Closes #
 
 - [ ] `scripts/build.ps1` passes (builds and runs the tests)
 - [ ] `scripts/format.ps1 -Check` passes
+- [ ] I read every changed file top to bottom, and it reads easily (docs/style.md, "Readable code")
 - [ ] Tested on: <!-- Windows / Linux / both / headless only -->
 - [ ] Per-frame code touched? If yes, `scripts/bench.ps1` before/after numbers are below
 - [ ] New signatures? If yes, each has a `docs/re/` note backed by REA
