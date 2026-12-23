@@ -24,6 +24,11 @@ each one still in force, and rewrites or drops the lines of the decisions it rep
 
 ## New entries
 
+### 2026-12-23 · maintainer · The viewsnap recorder follows the two decimal limit
+**Decision:** in Run mode, what the recorder says about the view after the first press has at most two decimals, like
+the HUD's angles. Practice shows them in full, and the snap keeps the full angles in both (#1760).
+**Means:** `Viewsnaps::recorded_from_text` makes the text for the notification and the panel.
+
 ### 2026-12-23 · maintainer · A takeover is set up before the level starts
 **Decision:** the Practice screen sets a takeover up in the main menu, for single player and Solo Co-op: whether to
 take over, the run, the point and the lead-in. Start opens the level straight into it. The run is the player's PB, the

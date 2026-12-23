@@ -485,8 +485,7 @@ namespace p2sr::viewsnaps {
 		if( !m_in_map )
 			copy_text( m_record, "Load a map, then record a snap from where you stand." );
 		else if( m_recording )
-			copy_text( m_record, "Start kept at " + angle( snaps.recorded_from( ).m_pitch ) + ", " +
-			                         angle( snaps.recorded_from( ).m_yaw ) +
+			copy_text( m_record, "Start kept at " + snaps.recorded_from_text( ) +
 			                         ". Turn to where the snap lands and press Record snap again." );
 		else
 			copy_text( m_record, "Look where the snap starts (straight up or down, or along a known yaw) and press "
