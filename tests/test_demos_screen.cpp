@@ -479,6 +479,36 @@ namespace p2sr::tests {
 			return text;
 		}
 
+		// oldest first: the demo below the deleted one is selected, and after
+		// the last one the demo above.
+		bool test_screen_delete_sorted( ) {
+			rig_t rig;
+
+			if( !rig.start( ) )
+				return false;
+
+			demos::DemosScreen& screen = rig.m_screen;
+			screen.open( );
+			screen.sort_by( demos::sort_t::date );
+			const bool oldest_first = !screen.descending( );
+
+			screen.select( screen.rows( )[ 0 ].m_index );
+			screen.request_delete( );
+			screen.request_delete( );
+			const bool below = screen.row_count( ) == 3 && screen.selected( ) >= 0 &&
+			                   text_is( screen.demo( screen.selected( ) ).m_file, rig.m_demos[ 1 ].m_file );
+
+			// the newest is a PB, which takes a third press.
+			screen.select( screen.rows( )[ 2 ].m_index );
+			screen.request_delete( );
+			screen.request_delete( );
+			screen.request_delete( );
+			const bool above = screen.row_count( ) == 2 && screen.selected( ) >= 0 &&
+			                   text_is( screen.demo( screen.selected( ) ).m_file, rig.m_demos[ 2 ].m_file );
+
+			return oldest_first && below && above;
+		}
+
 		// S sorts by the next column and Shift+S turns it around; a click on a
 		// head does the same; the search cuts the list down and its field
 		// keeps the screen's letters to itself.
@@ -595,6 +625,7 @@ namespace p2sr::tests {
 		    { "demos screen list", test_screen_list },
 		    { "demos screen play", test_screen_play },
 		    { "demos screen delete", test_screen_delete },
+		    { "demos screen delete in another order", test_screen_delete_sorted },
 		};
 	}
 
