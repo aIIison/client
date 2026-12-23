@@ -669,6 +669,10 @@ decompile ELF files) keeps the same cache in the same way:
   `0x18` bytes from `+0x8`, with the sizes at `+0xc` and `+0x10` and the header's index at `+0x14`,
   the never-check bit `1` and the changed bit `8`. The key is the handle of `FindOrAddFileName`,
   slot 39 (`+0x9c`) as on Windows.
+- **In game** (WSL, 2026-12-23, sound on with SDL's dummy driver, as the Linux test launch is
+  `-nosound`): `modpacks.ps1 -SoundFiles` found all three sounds at the modpack's lengths. In the
+  main case's sound steps, run without the rest of it, the beep was 4410 bytes, then 17640 once the
+  map was left. The game's 117 sound cache files stayed as they were.
 
 - **Evidence:** the master cache's load `ev_d1eb45f28ac3`, `ev_4bd6c7967d19` and constructor
   `ev_f8cab4f4d574`, its folder `ev_c8da8c14c8f7`, `ev_0205929205e4` and the save `ev_08ab0d5c3a0b`,
