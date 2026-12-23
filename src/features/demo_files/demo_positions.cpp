@@ -158,17 +158,6 @@ namespace p2sr::demos {
 		return walk_demo( bytes, size, [ & ]( const frame_t& frame ) { return take_position( frame, positions ); } );
 	}
 
-	bool read_positions_file( const std::string& path, std::vector< demo_position_t >& positions ) {
-		std::string bytes;
-
-		if( !read_file( path, bytes ) ) {
-			positions.clear( );
-			return false;
-		}
-
-		return read_positions( reinterpret_cast< const std::uint8_t* >( bytes.data( ) ), bytes.size( ), positions );
-	}
-
 	void keep_run( std::vector< demo_position_t >& positions, std::int32_t final_ticks ) {
 		if( !positions.empty( ) && final_ticks > 0 )
 			keep_run_from( positions, positions.back( ).m_tick - final_ticks );

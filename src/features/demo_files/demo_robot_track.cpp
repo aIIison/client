@@ -658,16 +658,4 @@ namespace p2sr::demos {
 
 		return read && track.m_source != track_source_t::none;
 	}
-
-	bool read_robot_track_file( const std::string& path, robot_t robot, robot_track_t& track ) {
-		std::string bytes;
-
-		if( !read_file( path, bytes ) ) {
-			track = { };
-			return false;
-		}
-
-		return read_robot_track( reinterpret_cast< const std::uint8_t* >( bytes.data( ) ), bytes.size( ), robot,
-		                         track );
-	}
 }

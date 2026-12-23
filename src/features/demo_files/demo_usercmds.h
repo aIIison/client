@@ -60,10 +60,6 @@ namespace p2sr::demos {
 	// cut short; commands then holds what was read before the error.
 	bool read_usercmds( const std::uint8_t* bytes, std::size_t size, std::vector< demo_usercmd_t >& commands );
 
-	// the same from a file (UTF-8 path). Reads the whole file: once per demo,
-	// never per frame.
-	bool read_usercmds_file( const std::string& path, std::vector< demo_usercmd_t >& commands );
-
 	// the last command of a slot recorded on or before a demo tick; null
 	// before the first. commands is in file order, so ticks don't go down.
 	const demo_usercmd_t* usercmd_at( const std::vector< demo_usercmd_t >& commands, std::int32_t tick,

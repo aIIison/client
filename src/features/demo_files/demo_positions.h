@@ -27,10 +27,6 @@ namespace p2sr::demos {
 	// positions then holds what was read before the error.
 	bool read_positions( const std::uint8_t* bytes, std::size_t size, std::vector< demo_position_t >& positions );
 
-	// the same from a file (UTF-8 path). Reads the whole file: not for the
-	// game thread's frame path.
-	bool read_positions_file( const std::string& path, std::vector< demo_position_t >& positions );
-
 	// -- the run in it --
 
 	// the longest a demo starts after its run, in ticks: longer than any

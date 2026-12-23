@@ -152,17 +152,6 @@ namespace p2sr::demos {
 		return walked && whole;
 	}
 
-	bool read_usercmds_file( const std::string& path, std::vector< demo_usercmd_t >& commands ) {
-		std::string bytes;
-
-		if( !read_file( path, bytes ) ) {
-			commands.clear( );
-			return false;
-		}
-
-		return read_usercmds( reinterpret_cast< const std::uint8_t* >( bytes.data( ) ), bytes.size( ), commands );
-	}
-
 	const demo_usercmd_t* usercmd_at( const std::vector< demo_usercmd_t >& commands, std::int32_t tick,
 	                                  std::uint8_t slot ) noexcept {
 		// the first after the tick, then back to one of the slot.

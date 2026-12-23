@@ -56,7 +56,4 @@ namespace p2sr::demos {
 	// replace that robot's in uses: its own demo always has it in view.
 	void take_carriers( std::vector< carrier_use_t >& uses, const std::vector< carrier_use_t >& other,
 	                    std::int32_t player );
-
-	// a carrier's kind as a word: bridge, funnel.
-	const char* carrier_kind_name( carrier_kind_t kind ) noexcept;
 }

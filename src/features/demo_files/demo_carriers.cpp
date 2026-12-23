@@ -297,8 +297,4 @@ namespace p2sr::demos {
 		std::copy_if( other.begin( ), other.end( ), std::back_inserter( uses ), theirs );
 		std::stable_sort( uses.begin( ), uses.end( ), sooner );
 	}
-
-	const char* carrier_kind_name( carrier_kind_t kind ) noexcept {
-		return kind == carrier_kind_t::bridge ? "bridge" : "funnel";
-	}
 }

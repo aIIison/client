@@ -111,7 +111,6 @@ namespace p2sr::demos {
 	// robot it has nothing of, or one whose packets can't be read to the end
 	// (track then holds what was read).
 	bool read_robot_track( const std::uint8_t* bytes, std::size_t size, robot_t robot, robot_track_t& track );
-	bool read_robot_track_file( const std::string& path, robot_t robot, robot_track_t& track );
 
 	// who recorded a demo: the robot of its player (none for single player)
 	// and whether both robots played on that one game (Solo Co-op: the
