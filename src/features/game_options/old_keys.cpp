@@ -20,6 +20,7 @@ namespace p2sr::game_options {
 
 			std::string bind;
 			bool        moved{ };
+
 			for( std::string part : settings::bind_parts( held ) ) {
 				for( const old_command_t& old : old_commands ) {
 					if( part == old.m_old ) {
@@ -27,8 +28,10 @@ namespace p2sr::game_options {
 						moved = true;
 					}
 				}
+
 				bind += ( bind.empty( ) ? "" : "; " ) + part;
 			}
+
 			const std::string line = std::string{ "bind \"" } + name + "\" \"" + bind + "\"";
 			if( moved && sources.m_command( sources.m_context, line.c_str( ) ) )
 				++bound;
@@ -63,6 +66,7 @@ namespace p2sr::game_options {
 			                        "A key from before every key became a game bind, moved there once.",
 			                        setting_type_t::key, static_cast< double >( old.m_default ), 0.0, 0.0, nullptr } );
 			const std::int32_t code = setting != invalid_setting ? config.key( setting ) : settings::key_none;
+
 			// back to its default, which the file leaves out.
 			config.reset( setting );
 			if( code == settings::key_none )
@@ -71,11 +75,13 @@ namespace p2sr::game_options {
 			const char* name = settings::engine_key_name( code );
 			const char* held = sources.m_binding( sources.m_context, code );
 			char        line[ 96 ];
+
 			if( name && !settings::bind_has( held, old.m_command ) &&
 			    std::snprintf( line, sizeof( line ), "bind \"%s\" \"%s\"", name, old.m_command ) > 0 &&
 			    sources.m_command( sources.m_context, line ) )
 				++bound;
 		}
+
 		config.set_toggle( moved, true );
 		return bound;
 	}

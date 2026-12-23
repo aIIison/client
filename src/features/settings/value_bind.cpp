@@ -36,8 +36,10 @@ namespace p2sr::settings {
 	void ValueBind::open( const value_row_t& row, bind_kind_t kind ) {
 		m_kind       = number_bind( kind ) ? kind : bind_kind_t::values;
 		m_kind_index = 0;
+
 		for( std::int32_t index = 0; index < static_cast< std::int32_t >( std::size( kinds ) ); ++index )
 			m_kind_index = kinds[ index ] == m_kind ? index : m_kind_index;
+
 		m_name    = row.m_name;
 		m_minimum = row.m_minimum;
 		m_maximum = row.m_maximum;
@@ -67,6 +69,7 @@ namespace p2sr::settings {
 		// anything else leaves the field as it was.
 		if( parse_decimal( text, value ) && value >= m_minimum && value <= m_maximum )
 			copy_text( m_values[ which ], value_text( m_whole ? std::round( value ) : value ) );
+
 		publish( );
 	}
 
@@ -87,6 +90,7 @@ namespace p2sr::settings {
 		    pair.m_first == pair.m_second ) {
 			copy_text( m_note, "Type two different values" );
 			publish( );
+
 			return;
 		}
 

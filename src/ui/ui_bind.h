@@ -6,6 +6,7 @@
 
 #include <cstddef>
 #include <cstdint>
+#include <optional>
 #include <tuple>
 #include <utility>
 
@@ -48,8 +49,9 @@ namespace p2sr {
 		// an event that calls a method of the context with the event's arguments,
 		// in their order, each as the method takes it: a std::int32_t, a
 		// std::size_t (not negative) or a float, without which the method isn't
-		// called; a const char* ("" when missing) or a bool (false when missing).
-		// a double, last, is a control's steps (argument_steps: three arguments).
+		// called; a const char* ("" when missing), a bool (false when missing) or a
+		// std::optional< std::size_t > (empty when missing). a double, last, is a
+		// control's steps (argument_steps: three arguments).
 		template < auto Method >
 		void event( const char* name ) {
 			event( name, &run< Method > );
@@ -79,6 +81,15 @@ namespace p2sr {
 				return false;
 
 			value = static_cast< std::size_t >( number );
+			return true;
+		}
+
+		static bool read( const char* const* arguments, std::size_t count, std::size_t index,
+		                  std::optional< std::size_t >& value ) noexcept {
+			std::size_t number{ };
+			if( read( arguments, count, index, number ) )
+				value = number;
+
 			return true;
 		}
 

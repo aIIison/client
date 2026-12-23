@@ -69,12 +69,14 @@ namespace p2sr::settings {
 	bool SessionRows::session( setting_id_t setting ) const noexcept {
 		const setting_info_t* info = m_config.info( setting );
 		const session_row_t*  row  = info ? find_session_row( info->m_name ) : nullptr;
+
 		return row && !row->m_kept && holds_stand_in( *info );
 	}
 
 	bool SessionRows::kept( setting_id_t setting ) const noexcept {
 		const setting_info_t* info = m_config.info( setting );
 		const session_row_t*  row  = info ? find_session_row( info->m_name ) : nullptr;
+
 		return row && row->m_kept;
 	}
 
@@ -99,6 +101,7 @@ namespace p2sr::settings {
 			entry->m_value = value;
 		else
 			m_values.push_back( { setting, value } );
+
 		apply( setting );
 		return true;
 	}
@@ -111,6 +114,7 @@ namespace p2sr::settings {
 
 		m_values.erase( at );
 		apply( setting );
+
 		return true;
 	}
 

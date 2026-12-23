@@ -19,6 +19,7 @@ namespace p2sr::custom_actions {
 			std::size_t count = 0;
 			while( count < info.m_choice_count && info.m_choices[ count ].m_id )
 				++count;
+
 			return count;
 		}
 
@@ -38,11 +39,14 @@ namespace p2sr::custom_actions {
 			switch( info.m_type ) {
 			case setting_type_t::toggle:
 				return config.saved( setting ) != 0.0 ? "1" : "0";
+
 			case setting_type_t::integer:
 			case setting_type_t::decimal:
 				return settings::value_text( config.saved( setting ) );
+
 			case setting_type_t::choice:
 				return config.text( setting );
+
 			default:
 				return { };
 			}
@@ -56,10 +60,12 @@ namespace p2sr::custom_actions {
 			row.m_label = info.m_label;
 			row.m_where = setting_where( info );
 			row.m_value = saved_text( config, setting, info );
+
 			switch( info.m_type ) {
 			case setting_type_t::toggle:
 				row.m_value_kind = value_kind_t::toggle;
 				break;
+
 			case setting_type_t::integer:
 			case setting_type_t::decimal:
 				row.m_value_kind = value_kind_t::number;
@@ -68,16 +74,21 @@ namespace p2sr::custom_actions {
 				row.m_maximum    = info.m_maximum;
 				row.m_steps      = settings::row_steps( info.m_name );
 				break;
+
 			case setting_type_t::choice:
 				row.m_value_kind = value_kind_t::choice;
 				for( std::size_t index = 0; index < offered_count( info ); ++index )
 					row.m_choices.push_back( { info.m_choices[ index ].m_id, info.m_choices[ index ].m_label } );
+
 				if( row.m_choices.empty( ) )
 					return false;
+
 				break;
+
 			default:
 				return false;
 			}
+
 			return true;
 		}
 
@@ -89,6 +100,7 @@ namespace p2sr::custom_actions {
 			row.m_row   = name;
 			row.m_label = shown.m_label;
 			row.m_where = option_pages[ static_cast< std::size_t >( shown.m_page ) ];
+
 			switch( static_cast< game_options::option_kind_t >( shown.m_kind ) ) {
 			case game_options::option_kind_t::toggle:
 				row.m_value_kind = value_kind_t::toggle;
@@ -100,6 +112,7 @@ namespace p2sr::custom_actions {
 				settings::value_row_t value{ };
 				if( !options.value_row( static_cast< std::size_t >( shown.m_id ), value ) )
 					break;
+
 				row.m_value_kind = value_kind_t::number;
 				row.m_whole      = value.m_whole;
 				row.m_minimum    = value.m_minimum;
@@ -116,6 +129,7 @@ namespace p2sr::custom_actions {
 				// +p2sr_setting_on) aren't one.
 				if( name[ 0 ] != '+' || std::strncmp( name, "+p2sr_", 6 ) == 0 )
 					break;
+
 				row.m_kind       = step_kind_t::game_action;
 				row.m_value_kind = value_kind_t::game_action;
 				row.m_where      = "Controls \xC2\xB7 Game action";
@@ -156,11 +170,13 @@ namespace p2sr::custom_actions {
 			const game_options::option_row_t& shown  = options.rows( )[ index ];
 			const auto                        option = static_cast< std::size_t >( shown.m_id );
 			const char* name = shown.m_heading || shown.m_id < 0 ? nullptr : options.name_of( option );
+
 			if( !name || !name[ 0 ] || option >= game_options::GameOptionsModel::option_count( ) )
 				continue;
 
 			add_option_row( options, shown, name, rows, actions );
 		}
+
 		rows.insert( rows.end( ), actions.begin( ), actions.end( ) );
 
 		return rows;
@@ -180,16 +196,20 @@ namespace p2sr::custom_actions {
 		switch( row.m_value_kind ) {
 		case value_kind_t::toggle:
 			return value == "1" ? "On" : "Off";
+
 		case value_kind_t::number: {
 			double number{ };
 			return parse_decimal( value, number ) ? settings::value_text( number ) + row.m_unit : value;
 		}
+
 		case value_kind_t::choice:
 			for( const row_choice_t& choice : row.m_choices ) {
 				if( choice.m_id == value )
 					return choice.m_label;
 			}
+
 			return value;
+
 		case value_kind_t::game_action:
 		case value_kind_t::key_remap:
 			break;
@@ -202,24 +222,31 @@ namespace p2sr::custom_actions {
 		switch( row.m_value_kind ) {
 		case value_kind_t::toggle:
 			return value == "1" ? "0" : "1";
+
 		case value_kind_t::number: {
 			double number{ };
 			if( !parse_decimal( value, number ) )
 				number = row.m_minimum;
+
 			const double next = step_number( number, steps, row.m_steps, row.m_minimum, row.m_maximum,
 			                                 row.m_whole ? 1.0 : finest_decimal );
 			return settings::value_text( row.m_whole ? std::round( next ) : next );
 		}
+
 		case value_kind_t::choice: {
 			const std::size_t count = row.m_choices.size( );
 			std::size_t       index = 0;
+
 			while( index < count && row.m_choices[ index ].m_id != value )
 				++index;
+
 			if( count == 0 )
 				return value;
+
 			index = index == count ? 0 : steps < 0.0 ? ( index + count - 1 ) % count : ( index + 1 ) % count;
 			return row.m_choices[ index ].m_id;
 		}
+
 		case value_kind_t::game_action:
 		case value_kind_t::key_remap:
 			break;
@@ -261,6 +288,7 @@ namespace p2sr::custom_actions {
 			const bool on = std::strcmp( value, "1" ) == 0;
 			if( on == ( config.saved( setting ) != 0.0 ) )
 				return !settings.locked( setting );
+
 			return settings.toggle( setting );
 		}
 

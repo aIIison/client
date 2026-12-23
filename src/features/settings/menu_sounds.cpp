@@ -40,6 +40,7 @@ namespace p2sr::settings {
 			remove( );
 			return false;
 		}
+
 		apply( );
 
 		return true;
@@ -48,6 +49,7 @@ namespace p2sr::settings {
 	void MenuSounds::remove( ) {
 		if( m_config )
 			m_config->remove_listener( &on_change, this );
+
 		m_config  = nullptr;
 		m_sounds  = nullptr;
 		m_enabled = invalid_setting;
@@ -61,6 +63,7 @@ namespace p2sr::settings {
 			value = m_config->toggle( m_enabled ) ? 1.0f : 0.0f;
 			return true;
 		}
+
 		if( std::strcmp( name, volume_command ) != 0 )
 			return false;
 
@@ -80,6 +83,7 @@ namespace p2sr::settings {
 			changed = m_config->set_decimal( m_volume, static_cast< float >( number < 0.0   ? 0.0
 			                                                                 : number > 1.0 ? 1.0
 			                                                                                : number ) );
+
 		return changed;
 	}
 

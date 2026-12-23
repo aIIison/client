@@ -24,6 +24,7 @@ namespace p2sr::modpacks {
 			return level_reload_t::guest;
 		if( state.m_challenge_mode )
 			return level_reload_t::chamber;
+
 		return state.m_coop_role == coop_role_t::host ? level_reload_t::coop : level_reload_t::level;
 	}
 
@@ -35,8 +36,10 @@ namespace p2sr::modpacks {
 		switch( reload ) {
 		case level_reload_t::level:
 			return "restart_level";
+
 		case level_reload_t::coop:
 			return "mp_restart_level";
+
 		default:
 			return nullptr;
 		}

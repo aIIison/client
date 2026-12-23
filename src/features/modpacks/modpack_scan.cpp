@@ -75,6 +75,7 @@ namespace p2sr::modpacks {
 			const std::size_t at = path.size( ) - number_length;
 			if( path[ at ] != '_' )
 				return { };
+
 			for( std::size_t digit = at + 1; digit < at + 4; ++digit )
 				if( path[ digit ] < '0' || path[ digit ] > '9' )
 					return { };
@@ -94,14 +95,17 @@ namespace p2sr::modpacks {
 		std::vector< pack_vpk_t > group_vpks( std::vector< std::pair< std::string, fs::path > > files ) {
 			std::sort( files.begin( ), files.end( ) );
 			std::vector< pack_vpk_t > vpks;
+
 			for( const auto& [ path, where ] : files ) {
 				if( ends_with( path, dir_suffix ) ) {
 					pack_vpk_t vpk;
 					vpk.m_file             = where;
 					const std::string base = without_suffix( path, dir_suffix );
+
 					for( const auto& [ other, other_where ] : files )
 						if( archive_base( other ) == base )
 							vpk.m_archives.push_back( other_where );
+
 					vpks.push_back( std::move( vpk ) );
 				} else if( const std::string base = archive_base( path );
 				           base.empty( ) || !has_file( files, base + dir_suffix ) ) {
@@ -119,6 +123,7 @@ namespace p2sr::modpacks {
 				return left.m_state.m_path != right.m_state.m_path ? left.m_state.m_path < right.m_state.m_path
 				                                                   : left.m_source < right.m_source;
 			} );
+
 			files.erase( std::unique( files.begin( ), files.end( ),
 			                          []( const loose_file_t& left, const loose_file_t& right ) {
 				                          return left.m_state.m_path == right.m_state.m_path;
@@ -142,6 +147,7 @@ namespace p2sr::modpacks {
 			pack_files_t                                      files;
 			std::vector< std::pair< std::string, fs::path > > top_vpks;
 			std::error_code                                   error;
+
 			for( fs::recursive_directory_iterator it{ folder, fs::directory_options::skip_permission_denied, error },
 			     end;
 			     !error && it != end; it.increment( error ) ) {
@@ -152,13 +158,16 @@ namespace p2sr::modpacks {
 				const std::string path     = normalize_path( relative.c_str( ) );
 				const bool        at_root  = path.find( '/' ) == std::string::npos;
 				files.m_all.emplace_back( path, it->path( ) );
+
 				if( at_root ) {
 					// the modpack's own VPKs; anything else at the top (a
 					// readme) isn't game content.
 					if( ends_with( path, ".vpk" ) )
 						top_vpks.emplace_back( path, it->path( ) );
+
 					continue;
 				}
+
 				note_file( info, path );
 				const bool sound = sound_file( path );
 				if( !sound && !packed_loose( path ) ) {
@@ -175,12 +184,14 @@ namespace p2sr::modpacks {
 			sort_loose( files.m_loose );
 			sort_loose( files.m_sounds );
 			files.m_vpks = group_vpks( std::move( top_vpks ) );
+
 			for( const loose_file_t& file : files.m_loose ) {
 				if( model_file( file.m_state.m_path ) )
 					++info.m_models;
 				else
 					++info.m_materials;
 			}
+
 			info.m_sounds = files.m_sounds.size( );
 			info.m_vpks   = files.m_vpks.size( );
 
@@ -195,6 +206,7 @@ namespace p2sr::modpacks {
 		bool vpk_pack( const std::string& path, const std::vector< std::string >& top ) {
 			if( !ends_with( path, ".vpk" ) )
 				return false;
+
 			const std::string base = archive_base( path );
 			return base.empty( ) || std::find( top.begin( ), top.end( ), base + dir_suffix ) == top.end( );
 		}
@@ -207,6 +219,7 @@ namespace p2sr::modpacks {
 			if( ends_with( path, dir_suffix ) ) {
 				const std::string base = without_suffix( path, dir_suffix );
 				std::error_code   error;
+
 				for( fs::directory_iterator it{ packs, error }, end; !error && it != end; it.increment( error ) ) {
 					std::error_code   type_error;
 					const std::string other = normalize_path( it->path( ).filename( ).u8string( ).c_str( ) );
@@ -219,6 +232,7 @@ namespace p2sr::modpacks {
 			files.m_all  = top_vpks;
 			files.m_vpks = group_vpks( std::move( top_vpks ) );
 			info.m_vpks  = files.m_vpks.size( );
+
 			return files;
 		}
 
@@ -229,6 +243,7 @@ namespace p2sr::modpacks {
 			bytes.assign( vpk_header_max, '\0' );
 			file.read( bytes.data( ), static_cast< std::streamsize >( bytes.size( ) ) );
 			bytes.resize( static_cast< std::size_t >( file.gcount( ) ) );
+
 			if( !read_vpk_header( bytes, header ) || header.m_tree_size > max_directory )
 				return false;
 
@@ -253,10 +268,12 @@ namespace p2sr::modpacks {
 			std::string               bytes;
 			vpk_header_t              header;
 			std::vector< vpk_file_t > files;
+
 			if( !read_vpk_tree( vpk.m_file, bytes, header ) || !read_vpk_directory( bytes, files ) ) {
 				error = name + " isn't a VPK the game reads";
 				return false;
 			}
+
 			if( header.m_version != 1 )
 				error = name + " is a version " + std::to_string( header.m_version ) +
 				        " VPK: the game reads version 1 only";
@@ -265,10 +282,12 @@ namespace p2sr::modpacks {
 			mount.m_pack    = pack;
 			mount.m_source  = vpk.m_file.generic_u8string( );
 			mount.m_streams = true;
+
 			// a changed VPK mounts again, from a new copy.
 			mount.m_stamp = static_cast< std::int64_t >( bytes.size( ) );
 			std::vector< fs::path > parts{ vpk.m_file };
 			parts.insert( parts.end( ), vpk.m_archives.begin( ), vpk.m_archives.end( ) );
+
 			for( const fs::path& part : parts ) {
 				std::error_code           stamp_error;
 				const fs::directory_entry entry{ part, stamp_error };
@@ -276,8 +295,10 @@ namespace p2sr::modpacks {
 				mount.m_stamp                  = mount.m_stamp * 31 + write_stamp( entry, stamp_error ) +
 				                static_cast< std::int64_t >( stamp_error ? 0 : size );
 			}
+
 			for( const vpk_file_t& file : files )
 				mount.m_files.push_back( { file.m_path, file.m_size, file.m_crc } );
+
 			std::sort(
 			    mount.m_files.begin( ), mount.m_files.end( ),
 			    []( const file_state_t& left, const file_state_t& right ) { return left.m_path < right.m_path; } );
@@ -289,6 +310,7 @@ namespace p2sr::modpacks {
 		bool copy_noted( const fs::path& from, const std::string& to, std::vector< fs::path >& made ) {
 			std::error_code error;
 			made.push_back( fs::u8path( to ) );
+
 			return fs::copy_file( from, made.back( ), fs::copy_options::overwrite_existing, error ) && !error;
 		}
 
@@ -305,6 +327,7 @@ namespace p2sr::modpacks {
 				    return mounted.m_built && mounted.m_source == mount.m_source && mounted.m_stamp == mount.m_stamp &&
 				           mounted.m_pack == mount.m_pack;
 			    } );
+
 			if( copied != job.m_mounted.end( ) ) {
 				mount = *copied;
 				return true;
@@ -315,12 +338,14 @@ namespace p2sr::modpacks {
 			        .generic_u8string( );
 			std::vector< fs::path > made;
 			bool                    ok = true;
+
 			if( vpk.m_single ) {
 				mount.m_base = base + ".vpk";
 				ok           = copy_noted( vpk.m_file, mount.m_base, made );
 			} else {
 				mount.m_base = base;
 				ok           = copy_noted( vpk.m_file, base + dir_suffix, made );
+
 				// "_000.vpk" and on, as the directory's tree numbers them.
 				for( const fs::path& archive : vpk.m_archives ) {
 					const std::string name = normalize_path( archive.filename( ).u8string( ).c_str( ) );
@@ -329,11 +354,13 @@ namespace p2sr::modpacks {
 					ok = ok && copy_noted( archive, base + number, made );
 				}
 			}
+
 			if( !ok ) {
 				for( const fs::path& path : made ) {
 					std::error_code ignored;
 					fs::remove( path, ignored );
 				}
+
 				error = vpk.m_file.filename( ).u8string( ) + " couldn't be copied into the cache folder";
 				return false;
 			}
@@ -349,6 +376,7 @@ namespace p2sr::modpacks {
 			std::error_code           error;
 			const fs::directory_entry entry{ file, error };
 			hashed_file_t hashed{ file.generic_u8string( ), entry.file_size( error ), write_stamp( entry, error ), {} };
+
 			if( error )
 				return { };
 
@@ -372,10 +400,12 @@ namespace p2sr::modpacks {
 		                     scan_result_t& result ) {
 			for( const auto& [ path, where ] : files.m_all )
 				info.m_manifest.push_back( { path, cached_hash( job, where, result ) } );
+
 			std::sort( info.m_manifest.begin( ), info.m_manifest.end( ),
 			           []( const manifest_file_t& left, const manifest_file_t& right ) {
 				           return left.m_path < right.m_path;
 			           } );
+
 			info.m_manifest_hash = manifest_hash( info.m_manifest );
 			info.m_approved = approved( job.m_approved_list ? job.m_approved_list : approved_modpacks( ), info.m_name,
 			                            info.m_manifest, info.m_approval );
@@ -401,10 +431,12 @@ namespace p2sr::modpacks {
 			for( fs::directory_iterator it{ cache, error }, end; !error && it != end; it.increment( error ) ) {
 				const std::string path = it->path( ).generic_u8string( );
 				bool              kept = false;
+
 				for( const std::vector< mount_t >* mounts : keep )
 					kept = kept || std::any_of( mounts->begin( ), mounts->end( ), [ &path ]( const mount_t& mount ) {
 						       return mount.m_built && cache_file_of( path, mount.m_base );
 					       } );
+
 				if( !kept ) {
 					std::error_code ignored;
 					fs::remove( it->path( ), ignored );
@@ -418,6 +450,7 @@ namespace p2sr::modpacks {
 		std::vector< std::pair< std::string, std::string > >
 		                files;  // a top file's name as normalize_path spells it, and on disk
 		std::error_code error;
+
 		for( fs::directory_iterator it{ fs::u8path( folder ), error }, end; !error && it != end;
 		     it.increment( error ) ) {
 			std::error_code   type_error;
@@ -434,9 +467,11 @@ namespace p2sr::modpacks {
 		std::vector< std::string > top;
 		for( const auto& file : files )
 			top.push_back( file.first );
+
 		for( const auto& [ path, name ] : files )
 			if( vpk_pack( path, top ) )
 				names.push_back( name );
+
 		std::sort( names.begin( ), names.end( ) );
 
 		return names;
@@ -456,11 +491,13 @@ namespace p2sr::modpacks {
 
 				std::uint64_t offset{ };
 				std::string   bytes;
+
 				for( const loose_file_t& file : files ) {
 					if( !read_file( folder + "/" + file.m_source, bytes, max_loose_file ) ) {
 						error = file.m_source + " can't be read";
 						return false;
 					}
+
 					if( offset + bytes.size( ) > std::numeric_limits< std::uint32_t >::max( ) ) {
 						error = "its loose files are more than 4 GB";
 						return false;
@@ -472,6 +509,7 @@ namespace p2sr::modpacks {
 					archive.write( bytes.data( ), static_cast< std::streamsize >( bytes.size( ) ) );
 					offset += bytes.size( );
 				}
+
 				archive.flush( );
 				if( !archive ) {
 					error = "the cache folder can't be written";
@@ -484,6 +522,7 @@ namespace p2sr::modpacks {
 				error = "a file's path is too long for a VPK";
 				return false;
 			}
+
 			if( !write_file( directory_path.u8string( ), directory ) ) {
 				error = "the cache folder can't be written";
 				return false;
@@ -503,6 +542,7 @@ namespace p2sr::modpacks {
 		std::error_code ignored;
 		fs::remove( archive_path, ignored );
 		fs::remove( directory_path, ignored );
+
 		return false;
 	}
 
@@ -521,6 +561,7 @@ namespace p2sr::modpacks {
 				    return mount.m_built && mount.m_source.empty( ) && mount.m_streams == streams &&
 				           mount.m_pack == info.m_name && same_files( mount.m_files, files );
 			    } );
+
 			mount_t mount;
 			if( built != job.m_mounted.end( ) ) {
 				mount = *built;
@@ -531,16 +572,20 @@ namespace p2sr::modpacks {
 				mount.m_stamp   = ++result.m_generation;
 				mount.m_base =
 				    ( cache / fs::u8path( info.m_name + "_" + std::to_string( mount.m_stamp ) ) ).generic_u8string( );
+
 				for( const loose_file_t& file : files )
 					mount.m_files.push_back( file.m_state );
+
 				if( !build_vpk( folder.generic_u8string( ), files, mount.m_base, info.m_error ) )
 					mount.m_files.clear( );
 			}
+
 			if( mount.m_files.empty( ) )
 				return;
 
 			for( const file_state_t& file : mount.m_files )
 				info.m_bytes += file.m_size;
+
 			result.m_mounts.push_back( std::move( mount ) );
 		}
 
@@ -559,6 +604,7 @@ namespace p2sr::modpacks {
 				mount_t     mount;
 				std::string why;
 				const bool  read = read_pack_vpk( name, files.m_vpks[ index ], mount, why );
+
 				if( mounting && !why.empty( ) && info.m_error.empty( ) )
 					info.m_error = why;
 				if( !read ) {
@@ -569,6 +615,7 @@ namespace p2sr::modpacks {
 
 				for( const file_state_t& file : mount.m_files )
 					note_file( info, file.m_path );
+
 				if( why.empty( ) )
 					vpks.push_back( { index, std::move( mount ) } );
 			}
@@ -586,6 +633,7 @@ namespace p2sr::modpacks {
 			info.m_enabled         = pack.m_enabled;
 			const fs::path  folder = packs / fs::u8path( pack.m_name );
 			std::error_code type_error;
+
 			// a folder, or one VPK at the top of the modpacks folder.
 			const pack_files_t files = fs::is_regular_file( folder, type_error ) ? list_vpk_pack( packs, folder, info )
 			                                                                     : list_pack( folder, info );
@@ -612,17 +660,22 @@ namespace p2sr::modpacks {
 				if( !copy_pack_vpk( job, cache, files.m_vpks[ vpk.m_index ], mount, result, why ) ) {
 					if( info.m_error.empty( ) )
 						info.m_error = why;
+
 					continue;
 				}
+
 				for( const file_state_t& file : mount.m_files )
 					info.m_bytes += file.m_size;
+
 				result.m_mounts.push_back( std::move( mount ) );
 			}
+
 			for( std::size_t index = first_mount; index < result.m_mounts.size( ); ++index ) {
 				result.m_mounts[ index ].m_run_allowed   = run_allowed( info );
 				result.m_mounts[ index ].m_run_refused   = !info.m_physics_file.empty( );
 				result.m_mounts[ index ].m_manifest_hash = info.m_manifest_hash;
 			}
+
 			result.m_packs.push_back( std::move( info ) );
 		}
 	}
@@ -636,6 +689,7 @@ namespace p2sr::modpacks {
 		std::error_code error;
 		fs::create_directories( packs, error );
 		fs::create_directories( cache, error );
+
 		if( error ) {
 			result.m_error = "the modpacks folder can't be made: " + error.message( );
 			return result;
@@ -644,6 +698,7 @@ namespace p2sr::modpacks {
 		result.m_order = merge_order( job.m_order, find_packs( job.m_packs_folder ) );
 		for( const pack_order_t& pack : result.m_order )
 			scan_pack( job, pack, result );
+
 		std::sort( result.m_hashes.begin( ), result.m_hashes.end( ),
 		           []( const hashed_file_t& left, const hashed_file_t& right ) { return left.m_file < right.m_file; } );
 

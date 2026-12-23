@@ -35,16 +35,19 @@ namespace p2sr::game_options {
 		m_config    = &config;
 		m_sources   = sources;
 		m_installed = ok;
+
 		// Slow walk was a switch before it became a held key: one
 		// left on would walk slowly for good with no row to turn it off.
 		if( ok && config.saved( m_slow_walk ) != 0.0 )
 			config.set_toggle( m_slow_walk, false );
+
 		return ok;
 	}
 
 	void CvarRows::remove( ) noexcept {
 		if( m_installed && m_config )
 			m_config->remove_listener( &on_change, this );
+
 		m_installed = false;
 		m_ready     = false;
 		m_config    = nullptr;
@@ -119,6 +122,7 @@ namespace p2sr::game_options {
 
 			group.m_applied = true;
 			group.m_sent    = value;
+
 			for( std::size_t index = 0; index < group.m_count; ++index )
 				send( group.m_cvars[ index ], value );
 		} else if( group.m_applied ) {

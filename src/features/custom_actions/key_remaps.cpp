@@ -29,6 +29,7 @@ namespace p2sr::custom_actions {
 			if( remap.m_owner == owner && remap.m_down )
 				run( remap, false );
 		}
+
 		m_remaps.erase( std::remove_if( m_remaps.begin( ), m_remaps.end( ),
 		                                [ owner ]( const remap_t& remap ) { return remap.m_owner == owner; } ),
 		                m_remaps.end( ) );
@@ -58,8 +59,10 @@ namespace p2sr::custom_actions {
 				return false;
 			if( pressed == remap->m_down )
 				return true;  // a repeat of a press
+
 			remap->m_down = pressed;
 			run( *remap, pressed );
+
 			return true;
 		}
 

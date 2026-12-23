@@ -62,24 +62,30 @@ namespace p2sr::settings {
 		const std::uint32_t offers    = m_source.m_offers ? m_source.m_offers( m_source.m_context, setting ) : 0;
 		const condition_t   condition = m_source.m_condition ? m_source.m_condition( m_source.m_context, setting )
 		                                                     : only_in::anywhere;
+
 		if( offers & row_offer::places ) {
 			add( action_t::heading, "By place" );
 			char        label[ sizeof( row_menu_item_t::m_label ) ];
 			std::size_t index = 0;
+
 			for( ; m_source.m_place && index < max_exceptions &&
 			       m_source.m_place( m_source.m_context, setting, index, label, sizeof( label ) );
 			     ++index )
 				add( action_t::place, label, only_in::anywhere, bind_kind_t::toggle,
 				     static_cast< std::int32_t >( index ) );
+
 			if( index < max_exceptions )
 				add( action_t::add_place, "Add a place\xE2\x80\xA6" );
 		}
+
 		if( offers & row_offer::conditions ) {
 			add( action_t::heading, "Only in" );
 			add( action_t::anywhere, "Anywhere" );
+
 			for( const condition_name_t& name : condition_names )
 				add( action_t::condition, name.m_label, name.m_bit );
 		}
+
 		if( offers & ( row_offer::toggle_bind | row_offer::hold_binds | row_offer::value_bind ) )
 			add_binds( offers );
 
@@ -112,6 +118,7 @@ namespace p2sr::settings {
 				std::snprintf( label, sizeof( label ), "%s (%s)", bind_kind_label( kind ), keys[ index ] );
 			else
 				copy_text( label, bind_kind_label( kind ) );
+
 			add( action_t::bind, label, only_in::anywhere, kind );
 		}
 
@@ -123,6 +130,7 @@ namespace p2sr::settings {
 			               keys[ index ] );
 			add( action_t::unbind, label, only_in::anywhere, kinds[ index ] );
 		}
+
 		if( m_source.m_unbind && bound_count > 1 )
 			add( action_t::unbind_all, "Remove all binds" );
 	}
@@ -133,11 +141,13 @@ namespace p2sr::settings {
 		if( m_count == 0 ) {
 			m_owner = no_owner;
 			publish( );
+
 			return false;
 		}
 
 		m_highlighted = step( 0, 1 );
 		publish( );
+
 		return true;
 	}
 
@@ -180,30 +190,37 @@ namespace p2sr::settings {
 		case ui_key::up:
 			m_highlighted = m_highlighted > 0 ? step( m_highlighted - 1, -1 ) : m_highlighted;
 			break;
+
 		case ui_key::down:
 			m_highlighted = m_highlighted < last ? step( m_highlighted + 1, 1 ) : m_highlighted;
 			break;
+
 		case ui_key::home:
 		case ui_key::page_up:
 			m_highlighted = step( 0, 1 );
 			break;
+
 		case ui_key::end:
 		case ui_key::page_down:
 			m_highlighted = step( last, -1 );
 			break;
+
 		case ui_key::enter:
 		case ui_key::numpad_enter:
 		case ui_key::space:
 			pick( m_highlighted );
 			return;
+
 		case ui_key::escape:
 		case ui_key::tab:
 		case ui_key::left:
 			close( );
 			return;
+
 		default:
 			return;
 		}
+
 		publish( );
 	}
 
@@ -222,6 +239,7 @@ namespace p2sr::settings {
 
 		const auto     setting = static_cast< setting_id_t >( m_owner );
 		const entry_t& entry   = m_entries[ index ];
+
 		switch( entry.m_action ) {
 		case action_t::heading:
 			return;
@@ -234,9 +252,11 @@ namespace p2sr::settings {
 			const condition_t next = entry.m_action == action_t::anywhere ? only_in::anywhere : condition ^ entry.m_bit;
 			if( m_source.m_set_condition )
 				m_source.m_set_condition( m_source.m_context, setting, next );
+
 			m_highlighted = index;
 			fill( );
 			publish( );
+
 			return;
 		}
 
@@ -247,6 +267,7 @@ namespace p2sr::settings {
 			close( );
 			if( m_source.m_edit_place )
 				m_source.m_edit_place( m_source.m_context, setting, place );
+
 			return;
 		}
 
@@ -256,6 +277,7 @@ namespace p2sr::settings {
 			close( );
 			if( m_source.m_bind )
 				m_source.m_bind( m_source.m_context, setting, kind );
+
 			return;
 		}
 
@@ -267,9 +289,11 @@ namespace p2sr::settings {
 				if( m_source.m_unbind && ( all || kind == entry.m_kind ) )
 					m_source.m_unbind( m_source.m_context, setting, kind );
 			}
+
 			fill( );
 			m_highlighted = step( 0, 1 );
 			publish( );
+
 			return;
 		}
 		}

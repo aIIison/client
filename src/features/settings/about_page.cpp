@@ -21,6 +21,7 @@ namespace p2sr::settings {
 		std::snprintf( m_version, sizeof( m_version ), "Version %s", version ? version : "" );
 		copy_text( m_folder, folder ? folder : "" );
 		m_model = ui.create_model( model_name );
+
 		if( m_model == invalid_model )
 			return false;
 
@@ -55,6 +56,7 @@ namespace p2sr::settings {
 			m_ui->close( screen_id );
 			m_ui->destroy_model( m_model );
 		}
+
 		m_model = invalid_model;
 	}
 
@@ -63,6 +65,7 @@ namespace p2sr::settings {
 		copy_text( m_page, page ? page : "" );
 		m_has_update = m_update[ 0 ] != '\0';
 		m_has_page   = m_page[ 0 ] != '\0';
+
 		if( m_model != invalid_model )
 			m_ui->dirty_all( m_model );
 	}

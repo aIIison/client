@@ -32,6 +32,7 @@ namespace p2sr::game_options {
 				return command;
 			if( previous[ 0 ] == '+' && command[ 0 ] != '+' )
 				return std::string{ command } + "; " + previous;
+
 			return previous + "; " + command;
 		}
 
@@ -68,6 +69,7 @@ namespace p2sr::game_options {
 		std::size_t first = count;
 		std::size_t last  = count;
 		std::size_t at    = count;
+
 		for( std::size_t index = 0; rows && index < count; ++index ) {
 			const option_row_t& row = rows[ index ];
 			if( row.m_heading || row.m_page != page || ( section >= 0 && row.m_section != section ) )
@@ -77,6 +79,7 @@ namespace p2sr::game_options {
 			last  = index;
 			at    = row.m_id == focus ? index : at;
 		}
+
 		if( first == count )
 			return -1;
 
@@ -88,6 +91,7 @@ namespace p2sr::game_options {
 		// the next shown row that way; the focused one at an end.
 		const std::size_t end  = move > 0 ? last : first;
 		std::size_t       next = at;
+
 		while( next != end ) {
 			next                    = move > 0 ? next + 1 : next - 1;
 			const option_row_t& row = rows[ next ];
@@ -194,6 +198,7 @@ namespace p2sr::game_options {
 		std::size_t found{ };
 		while( found < m_setting_bind_count && text != m_setting_binds[ found ].m_command )
 			++found;
+
 		if( found == m_setting_bind_count ) {
 			if( m_setting_bind_count >= max_setting_binds )
 				return no_option;
@@ -201,6 +206,7 @@ namespace p2sr::game_options {
 			m_setting_binds[ m_setting_bind_count++ ] = { };
 			copy_text( m_setting_binds[ found ].m_command, text );
 		}
+
 		m_setting_binds[ found ].m_kept = true;
 		read_setting_binds( );
 		build( );
@@ -221,6 +227,7 @@ namespace p2sr::game_options {
 		                           m_values[ index ].m_value * scale,
 		                           option.m_percent || option.m_decimals == 0,
 		                           option.m_percent };
+
 		return true;
 	}
 
@@ -231,6 +238,7 @@ namespace p2sr::game_options {
 
 		const option_t& option = options[ index ];
 		const float     value  = m_values[ index ].m_value;
+
 		switch( option.m_kind ) {
 		case option_kind_t::number:
 			// a percent as its row shows it, without the float's last digits.
@@ -244,6 +252,7 @@ namespace p2sr::game_options {
 		case option_kind_t::choice:
 			if( option.m_special != special_t::none )
 				return false;
+
 			text = format_decimal( value );
 			return true;
 
@@ -261,6 +270,7 @@ namespace p2sr::game_options {
 		settings::value_row_t row{ };
 		double                value{ };
 		const std::size_t     index = find( pair.m_name.c_str( ) );
+
 		if( !value_row( index, row ) )
 			return false;
 
@@ -307,6 +317,7 @@ namespace p2sr::game_options {
 			if( m_setting_binds[ index ].m_kept )
 				m_setting_binds[ count++ ] = m_setting_binds[ index ];
 		}
+
 		m_setting_bind_count = count;
 		for( std::int32_t code = 1; code < static_cast< std::int32_t >( bind_code_count ); ++code ) {
 			for( const std::string& part :
@@ -321,8 +332,10 @@ namespace p2sr::game_options {
 				// listed there.
 				const std::string text  = settings::setting_bind( kind, setting.c_str( ) );
 				bool              known = valid( find( text.c_str( ) ) );
+
 				for( std::size_t index = 0; index < m_setting_bind_count && !known; ++index )
 					known = text == m_setting_binds[ index ].m_command;
+
 				if( known )
 					continue;
 
@@ -339,16 +352,20 @@ namespace p2sr::game_options {
 			settings::parse_setting_bind( row.m_command, kind, setting );
 			settings::value_pair_t pair;
 			const bool values = settings::number_bind( kind ) && settings::parse_value_pair( setting, pair );
+
 			if( values )
 				setting = pair.m_name;
+
 			const std::size_t option      = find( setting.c_str( ) );
 			const char*       label       = nullptr;
 			const char*       description = nullptr;
+
 			if( valid( option ) )
 				label = options[ option ].m_label;
 			else if( !m_sources.m_setting_text ||
 			         !m_sources.m_setting_text( m_sources.m_context, setting.c_str( ), label, description ) || !label )
 				label = setting.c_str( );
+
 			std::string kind_label = values ? settings::values_label( kind, pair ) : settings::bind_kind_label( kind );
 			kind_label[ 0 ]        = lowercase( kind_label[ 0 ] );
 			std::snprintf( row.m_label, sizeof( row.m_label ), "%s: %s", label, kind_label.c_str( ) );
@@ -370,6 +387,7 @@ namespace p2sr::game_options {
 			if( !m_sources.m_custom_action( m_sources.m_context, m_custom_action_count, row.m_command,
 			                                sizeof( row.m_command ), row.m_label, sizeof( row.m_label ) ) )
 				break;
+
 			++m_custom_action_count;
 		}
 	}
@@ -379,6 +397,7 @@ namespace p2sr::game_options {
 			const option_t& option = options[ index ];
 			value_t&        value  = m_values[ index ];
 			value                  = { };
+
 			if( option.m_kind == option_kind_t::key )
 				value.m_present = true;
 			else if( option.m_special == special_t::resolution || option.m_special == special_t::display )
@@ -395,6 +414,7 @@ namespace p2sr::game_options {
 
 		for( std::int32_t code = 1; code < static_cast< std::int32_t >( bind_code_count ); ++code )
 			set_bind( m_binds, code, m_sources.m_binding( m_sources.m_context, code ) );
+
 		read_setting_binds( );
 		read_custom_actions( );
 		read_bound_keys( );
@@ -420,6 +440,7 @@ namespace p2sr::game_options {
 				named.m_label = model.key_label_of( option );
 				named.m_own   = option < options_size;
 				named.m_where = model.setting_section( command.c_str( ) );
+
 				return true;
 			}
 		}
@@ -431,6 +452,7 @@ namespace p2sr::game_options {
 		settings::bind_kind_t  kind{ };
 		std::string            setting;
 		settings::value_pair_t pair;
+
 		if( !settings::parse_setting_bind( command, kind, setting ) )
 			return { };
 		if( settings::number_bind( kind ) && settings::parse_value_pair( setting, pair ) )
@@ -442,6 +464,7 @@ namespace p2sr::game_options {
 		                            : m_sources.m_setting_section
 		                                ? m_sources.m_setting_section( m_sources.m_context, setting.c_str( ) )
 		                                : nullptr;
+
 		return section && section[ 0 ] ? section : "Settings";
 	}
 
@@ -461,6 +484,7 @@ namespace p2sr::game_options {
 		m_video_known = m_sources.m_video_mode && m_sources.m_video_mode( m_sources.m_context, mode ) &&
 		                mode.m_width > 0 && mode.m_height > 0;
 		m_video = mode;
+
 		if( mode.m_display != display_mode_t::unknown )
 			m_display = mode.m_display;
 
@@ -469,12 +493,15 @@ namespace p2sr::game_options {
 		const os::display_size_t* sizes   = display ? m_display_sizes.data( ) : fallback_resolutions;
 		const std::size_t         count   = display ? m_display_size_count : std::size( fallback_resolutions );
 		m_resolution_count                = 0;
+
 		for( std::size_t index = 0; index < count; ++index )
 			os::add_display_size( m_resolutions.data( ), m_resolutions.size( ), m_resolution_count,
 			                      sizes[ index ].m_width, sizes[ index ].m_height );
+
 		if( m_video_known )
 			os::add_display_size( m_resolutions.data( ), m_resolutions.size( ), m_resolution_count, m_video.m_width,
 			                      m_video.m_height );
+
 		read( );
 		read_binds( );
 		read_client_rows( );
@@ -490,6 +517,7 @@ namespace p2sr::game_options {
 		const char*            current = m_binds.m_commands[ static_cast< std::size_t >( other.m_code ) ].data( );
 		const bool done = bind( other.m_code, settings::bind_without( current, other.m_command.c_str( ) ).c_str( ) );
 		relist( );
+
 		return done;
 	}
 
@@ -507,10 +535,12 @@ namespace p2sr::game_options {
 			if( options[ index ].m_variable[ 0 ] && std::strcmp( options[ index ].m_variable, name ) == 0 )
 				return index;
 		}
+
 		for( std::size_t index = 0; name && index < m_setting_bind_count; ++index ) {
 			if( std::strcmp( m_setting_binds[ index ].m_command, name ) == 0 )
 				return setting_bind_base + index;
 		}
+
 		for( std::size_t index = 0; name && index < m_custom_action_count; ++index ) {
 			if( std::strcmp( m_custom_actions[ index ].m_command, name ) == 0 )
 				return custom_action_base + index;
@@ -528,6 +558,7 @@ namespace p2sr::game_options {
 		const std::string number = format_decimal( value );
 		char              command[ 96 ];
 		std::snprintf( command, sizeof( command ), "%s %s", option.m_variable, number.c_str( ) );
+
 		if( !run( command ) )
 			return false;
 
@@ -539,6 +570,7 @@ namespace p2sr::game_options {
 		m_values[ index ].m_value = value;
 		if( m_sources.m_changed )
 			m_sources.m_changed( m_sources.m_context, option.m_variable, value );
+
 		build( );
 		return true;
 	}
@@ -558,6 +590,7 @@ namespace p2sr::game_options {
 		m_video.m_height = height;
 		m_display        = display;
 		build( );
+
 		return true;
 	}
 
@@ -586,9 +619,11 @@ namespace p2sr::game_options {
 			    static_cast< float >( step_number( value * scale, steps, settings::row_steps( option.m_variable ),
 			                                       option.m_minimum * scale, option.m_maximum * scale, finest ) /
 			                          scale );
+
 			// a step that rounds to the same float stays.
 			return !same( next, value ) && apply( index, next );
 		}
+
 		if( option.m_kind != option_kind_t::choice )
 			return false;
 
@@ -602,6 +637,7 @@ namespace p2sr::game_options {
 		const std::size_t next    = current >= count ? ( steps > 0.0 ? 0 : count - 1 )
 		                            : steps > 0.0    ? ( current + 1 ) % count
 		                                             : ( current + count - 1 ) % count;
+
 		return choose( index, next );
 	}
 
@@ -612,8 +648,10 @@ namespace p2sr::game_options {
 		switch( options[ index ].m_special ) {
 		case special_t::resolution:
 			return m_display == display_mode_t::unknown ? 0 : m_resolution_count;
+
 		case special_t::display:
 			return std::size( display_choices );
+
 		default:
 			return options[ index ].m_choice_count;
 		}
@@ -630,6 +668,7 @@ namespace p2sr::game_options {
 			copy_text( buffer, size, display_choices[ choice ].m_label );
 		else
 			copy_text( buffer, size, options[ index ].m_choices[ choice ].m_label );
+
 		return true;
 	}
 
@@ -645,9 +684,12 @@ namespace p2sr::game_options {
 				    m_resolutions[ choice ].m_height == m_video.m_height )
 					return choice;
 			}
+
 			return count;
+
 		case special_t::display:
 			return m_display == display_mode_t::unknown ? count : static_cast< std::size_t >( m_display );
+
 		default:
 			return choice_of( options[ index ], m_values[ index ].m_value );
 		}
@@ -661,14 +703,17 @@ namespace p2sr::game_options {
 		// change; going back to that one by hand ends the trial.
 		const video_mode_t before{ m_video.m_width, m_video.m_height, m_display };
 		video_mode_t       after = before;
+
 		switch( options[ index ].m_special ) {
 		case special_t::resolution:
 			after.m_width  = m_resolutions[ choice ].m_width;
 			after.m_height = m_resolutions[ choice ].m_height;
 			break;
+
 		case special_t::display:
 			after.m_display = static_cast< display_mode_t >( choice );
 			break;
+
 		default:
 			return apply( index, options[ index ].m_choices[ choice ].m_value );
 		}
@@ -679,16 +724,19 @@ namespace p2sr::game_options {
 		// a mode the engine couldn't name can't come back: no trial from it.
 		if( !m_trial )
 			m_trial_from = before;
+
 		m_trial = m_trial_from.m_display != display_mode_t::unknown &&
 		          ( after.m_width != m_trial_from.m_width || after.m_height != m_trial_from.m_height ||
 		            after.m_display != m_trial_from.m_display );
 		m_trial_serial += m_trial ? 1 : 0;
+
 		return true;
 	}
 
 	bool GameOptionsModel::keep_video( ) noexcept {
 		const bool trial = m_trial;
 		m_trial          = false;
+
 		return trial;
 	}
 
@@ -706,6 +754,7 @@ namespace p2sr::game_options {
 
 		const option_t& option = options[ index ];
 		double          parsed{ };
+
 		// a percent row may keep the '%' it shows.
 		if( !parse_decimal( trim( text, " \t%" ), parsed ) )
 			return false;
@@ -717,6 +766,7 @@ namespace p2sr::game_options {
 			// moved to it, as the client's own settings do.
 			if( option.m_percent )
 				value /= 100.0f;
+
 			return apply( index, std::clamp( value, option.m_minimum, option.m_maximum ) );
 
 		case option_kind_t::toggle:
@@ -725,11 +775,13 @@ namespace p2sr::game_options {
 				       apply( index, -m_values[ index ].m_value );
 			if( value != 0.0f && value != 1.0f )
 				return false;
+
 			return apply( index, value );
 
 		case option_kind_t::choice:
 			if( option.m_special != special_t::none || choice_of( option, value ) == option.m_choice_count )
 				return false;
+
 			return apply( index, value );
 
 		case option_kind_t::key:
@@ -766,6 +818,7 @@ namespace p2sr::game_options {
 
 		m_capturing = index;
 		build( );
+
 		return true;
 	}
 
@@ -785,6 +838,7 @@ namespace p2sr::game_options {
 			cancel_capture( );
 			return false;
 		}
+
 		// keys the engine can't bind keep the capture waiting.
 		if( code <= settings::key_none || code >= static_cast< std::int32_t >( bind_code_count ) ||
 		    !settings::engine_key_name( code ) )
@@ -797,6 +851,7 @@ namespace p2sr::game_options {
 		if( bound_key( m_capturing ) ) {
 			const std::size_t option = m_capturing;
 			m_capturing              = no_option;
+
 			return move_key( option, code );
 		}
 
@@ -819,6 +874,7 @@ namespace p2sr::game_options {
 			std::snprintf( m_last_note.data( ), m_last_note.size( ), "%s can't do any more", key_label( code ) );
 		if( done )
 			drop_kept( command );
+
 		relist( );
 		return done;
 	}
@@ -835,9 +891,11 @@ namespace p2sr::game_options {
 
 		if( m_last_option == index )
 			m_last_note[ 0 ] = '\0';
+
 		const bool done = bind( code, settings::bind_without( current, command ).c_str( ) );
 		drop_kept( command );
 		relist( );
+
 		return done;
 	}
 
@@ -854,16 +912,19 @@ namespace p2sr::game_options {
 			    !same( values[ index ].m_value, m_values[ index ].m_value ) )
 				m_undo_values.push_back( { index, values[ index ].m_value, m_values[ index ].m_value } );
 		}
+
 		for( std::size_t code = 1; code < bind_code_count; ++code ) {
 			const char* before = binds->m_commands[ code ].data( );
 			const char* after  = m_binds.m_commands[ code ].data( );
 			if( std::strcmp( before, after ) != 0 )
 				m_undo_binds.push_back( { static_cast< std::int32_t >( code ), before, after } );
 		}
+
 		if( !m_undo_values.empty( ) || !m_undo_binds.empty( ) ) {
 			copy_text( m_undo_text.data( ), m_undo_text.size( ), text );
 			++m_undo_serial;
 		}
+
 		return done;
 	}
 
@@ -876,14 +937,17 @@ namespace p2sr::game_options {
 		const std::vector< bind_change_t >  binds  = std::move( m_undo_binds );
 		forget_undo( );
 		bool done = true;
+
 		for( const value_change_t& change : values ) {
 			if( m_values[ change.m_option ].m_present && same( m_values[ change.m_option ].m_value, change.m_after ) )
 				done = apply( change.m_option, change.m_before ) && done;
 		}
+
 		for( const bind_change_t& change : binds ) {
 			if( change.m_after == m_binds.m_commands[ static_cast< std::size_t >( change.m_code ) ].data( ) )
 				done = bind( change.m_code, change.m_before.c_str( ) ) && done;
 		}
+
 		relist( );
 		return done;
 	}
@@ -897,12 +961,14 @@ namespace p2sr::game_options {
 	bool GameOptionsModel::clear_key( std::size_t index ) {
 		if( bound_key( index ) )
 			return clear_bound( index );
+
 		// a Settings row's bind or a custom action waiting in Your keys for
 		// another key: Clear only stops the wait.
 		if( m_capturing == index && index >= setting_bind_base && !keys_of( key_command( index ) ).empty( ) ) {
 			cancel_capture( );
 			return true;
 		}
+
 		if( !key_option( index ) )
 			return false;
 
@@ -910,8 +976,10 @@ namespace p2sr::game_options {
 			m_capturing = no_option;
 		if( m_last_option == index )
 			m_last_note[ 0 ] = '\0';
+
 		const std::string command = key_command( index );
 		const std::string text    = std::string{ "Cleared the keys of " } + key_label_of( index );
+
 		return undoable( text.c_str( ), [ & ] { return unbind_command( command.c_str( ) ); } );
 	}
 
@@ -922,8 +990,10 @@ namespace p2sr::game_options {
 			if( settings::bind_has( current, command ) )
 				done = bind( code, settings::bind_without( current, command ).c_str( ) ) && done;
 		}
+
 		drop_kept( command );
 		relist( );
+
 		return done;
 	}
 
@@ -953,10 +1023,12 @@ namespace p2sr::game_options {
 				for( const default_bind_t& bind : default_binds )
 					expected = expected || ( std::strcmp( bind.m_command, option.m_variable ) == 0 &&
 					                         settings::key_named( bind.m_key ) == code );
+
 				if( expected != settings::bind_has( m_binds.m_commands[ static_cast< std::size_t >( code ) ].data( ),
 				                                    option.m_variable ) )
 					return false;
 			}
+
 			return true;
 		}
 
@@ -978,6 +1050,7 @@ namespace p2sr::game_options {
 		// not inverted, at the same sensitivity.
 		if( options[ index ].m_special == special_t::invert )
 			value = std::fabs( m_values[ index ].m_value );
+
 		return apply( index, value );
 	}
 
@@ -995,10 +1068,12 @@ namespace p2sr::game_options {
 			if( settings::bind_has( current, command ) )
 				done = bind( code, settings::bind_without( current, command ).c_str( ) ) && done;
 		}
+
 		for( const default_bind_t& bind : default_binds ) {
 			if( std::strcmp( bind.m_command, command ) == 0 )
 				done = also_bind( settings::key_named( bind.m_key ), command ) && done;
 		}
+
 		relist( );
 		return done;
 	}
@@ -1011,6 +1086,7 @@ namespace p2sr::game_options {
 		const bound_key_t key = *found;
 		m_last_note[ 0 ]      = '\0';
 		m_last_option         = no_option;
+
 		if( code == key.m_code ) {
 			build( );
 			return true;
@@ -1024,17 +1100,20 @@ namespace p2sr::game_options {
 			const std::string text = std::string{ key_label( key.m_code ) } + " moved to " + key_label( code );
 			done                   = undoable( text.c_str( ), [ & ] { return move_binds( key, code ); } );
 		}
+
 		for( const key_job_t& job : key.m_jobs ) {
 			if( job.m_source == key_source_t::remap )
 				done = m_sources.m_remap_key &&
 				       m_sources.m_remap_key( m_sources.m_context, job.m_action, job.m_step, code ) && done;
 		}
+
 		relist( );
 		if( !done ) {
 			std::snprintf( m_last_note.data( ), m_last_note.size( ), "%s can't do any more", key_label( code ) );
 			m_last_option = option;
 			build( );
 		}
+
 		return done;
 	}
 
@@ -1042,8 +1121,10 @@ namespace p2sr::game_options {
 		bool moved = true;
 		for( const key_job_t& job : key.m_jobs )
 			moved = moved && ( job.m_source == key_source_t::remap || also_bind( code, job.m_command.c_str( ) ) );
+
 		moved = moved && bind( key.m_code, "" );
 		relist( );
+
 		return moved;
 	}
 
@@ -1055,17 +1136,20 @@ namespace p2sr::game_options {
 		const bound_key_t key = *found;
 		if( m_capturing == option )
 			m_capturing = no_option;
+
 		bool done = true;
 		if( m_binds.m_commands[ static_cast< std::size_t >( key.m_code ) ][ 0 ] ) {
 			const std::string text = std::string{ "Cleared " } + key_label( key.m_code );
 			done                   = undoable( text.c_str( ), [ this, &key ] { return bind( key.m_code, "" ); } );
 		}
+
 		for( const key_job_t& job : key.m_jobs ) {
 			if( job.m_source == key_source_t::remap )
 				done = m_sources.m_remap_key &&
 				       m_sources.m_remap_key( m_sources.m_context, job.m_action, job.m_step, settings::key_none ) &&
 				       done;
 		}
+
 		relist( );
 		return done;
 	}
@@ -1111,6 +1195,7 @@ namespace p2sr::game_options {
 			         m_values[ index ].m_present )
 				done = reset_value( index ) && done;
 		}
+
 		return done;
 	}
 
@@ -1132,10 +1217,12 @@ namespace p2sr::game_options {
 			if( !bind( code, settings::bind_without( current, command ).c_str( ) ) )
 				return false;
 		}
+
 		if( found ) {
 			drop_kept( command );
 			relist( );
 		}
+
 		return found;
 	}
 
@@ -1188,6 +1275,7 @@ namespace p2sr::game_options {
 
 			if( !keys.empty( ) )
 				keys += ", ";
+
 			keys += key;
 		}
 

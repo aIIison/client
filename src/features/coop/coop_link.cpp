@@ -7,30 +7,32 @@
 
 #include <cstdio>
 #include <cstring>
-
+// the coop link itself: the host's challenge mode timer sent to the guest, and the guest's timer following it.
 namespace p2sr::coop {
-	// ---- Link ------------------------------------------------------------------
 
 	Link::~Link( ) {
 		remove( );
 	}
 
+	// no half-filled sources: the link needs the game, the partner and a way to talk.
 	bool Link::install( const link_sources_t& sources ) {
 		remove( );
 
 		const bool game    = sources.m_events && sources.m_timer;
 		const bool partner = sources.m_role && sources.m_partner && sources.m_partner_setting;
 		const bool channel = sources.m_send && sources.m_set_setting;
+
 		if( !game || !partner || !channel )
 			return false;
 
+		// the session's number: a new one each time the host's client starts, never 0.
 		m_sources = sources;
 		if( !m_sources.m_session ) {
-			// a new number each time the host's client starts; never 0.
 			const auto now      = static_cast< std::uint32_t >( unix_time( ) );
 			m_sources.m_session = now ? now : 1;
 		}
 
+		// hear about the level and the timers, or stay off.
 		const bool added = listen( *m_sources.m_events );
 		if( !added )
 			remove( );
@@ -53,21 +55,27 @@ namespace p2sr::coop {
 	void Link::remove( ) {
 		if( m_sources.m_events )
 			m_sources.m_events->remove_listeners( this );
+
+		// forget both players' attempts and runs.
 		m_sources        = { };
 		m_role           = coop_role_t::none;
 		m_host           = { };
 		m_guest          = { };
 		m_host_fullgame  = { };
 		m_guest_fullgame = { };
+
 		m_in_level       = false;
 		m_lines          = 0;
 		m_dropped        = 0;
 		m_published[ 0 ] = '\0';
-		m_mode_role      = coop_role_t::none;
-		m_mode_sent      = false;
-		m_mode_wait      = 0;
-		m_host_mode      = false;
-		m_mode_pending   = false;
+
+		// the host's mode.
+		m_mode_role    = coop_role_t::none;
+		m_mode_sent    = false;
+		m_mode_wait    = 0;
+		m_host_mode    = false;
+		m_mode_pending = false;
+
 		// the restart request.
 		m_restart_ready        = false;
 		m_restart_known        = false;
@@ -75,16 +83,19 @@ namespace p2sr::coop {
 		m_restarts             = 0;
 		m_restart_seen[ 0 ]    = '\0';
 		m_restart_pending[ 0 ] = '\0';
+
 		// the guest's bookmark.
 		m_teleport_window       = 0.0f;
 		m_teleport_window_count = 0;
 		m_teleport_role         = coop_role_t::none;
 		m_teleports             = 0;
 		m_teleport_pending[ 0 ] = '\0';
+
 		clear_partner_pb( );
 	}
 
 	std::int32_t Link::partner_delta( std::size_t index ) const noexcept {
+		// is that split run yet?
 		const timer::Timer* timer = m_sources.m_timer;
 		if( !timer || index >= timer->split_count( ) )
 			return no_time;
@@ -92,6 +103,7 @@ namespace p2sr::coop {
 		return timer::delta( timer->splits( )[ index ].m_split.m_ticks, partner_pb_split( index ) );
 	}
 
+	// the partner runs P2SR and the link's own row is on.
 	bool Link::linked( coop_role_t role ) const {
 		return m_enabled.load( std::memory_order_relaxed ) && connected( role );
 	}
@@ -108,13 +120,15 @@ namespace p2sr::coop {
 		if( role == m_role )
 			return;
 
-		// a new connection: nothing of the last one's attempts carries over,
-		// but the host's attempt numbers keep counting up.
+		// a new connection: nothing of the last one's attempts carries over, but the host's attempt numbers
+		// keep counting.
 		m_role                      = role;
 		const std::uint32_t attempt = m_host.m_attempt;
 		m_host                      = { };
 		m_host.m_attempt            = attempt;
-		m_guest                     = { };
+
+		// the guest starts with nothing.
+		m_guest = { };
 		clear_partner_pb( );
 		fullgame_role_changed( );
 	}
@@ -135,16 +149,17 @@ namespace p2sr::coop {
 		return true;
 	}
 
-	// the guest gets the attempt from its start on: a start the guest
-	// couldn't have yet (the partner wasn't known) goes out with the next
-	// line, while the attempt still runs.
+	// a guest known only mid-attempt gets the start with the next line, while the attempt still runs.
 	void Link::host_flush( ) {
+		// is there a guest to tell, and an attempt to tell about?
 		if( !linked( coop_role_t::host ) || !m_host.m_attempt )
 			return;
 
+		// the start goes first.
 		if( !m_host.m_start_sent && !host_send_start( ) )
 			return;
 
+		// then every split it hasn't had.
 		const timer::Timer& timer = *m_sources.m_timer;
 
 		for( ; m_host.m_splits_sent < timer.split_count( ); ++m_host.m_splits_sent ) {
@@ -159,6 +174,7 @@ namespace p2sr::coop {
 		line.m_kind    = kind;
 		line.m_session = m_sources.m_session;
 		line.m_attempt = m_host.m_attempt;
+
 		return line;
 	}
 
@@ -175,6 +191,7 @@ namespace p2sr::coop {
 	}
 
 	bool Link::host_send_split( const timer::live_split_t& split ) {
+		// the host's own PB at this split.
 		const bool has_pb = split.m_pb_delta != no_time;
 
 		sync_line_t line = host_line( sync_kind_t::split );
@@ -187,15 +204,18 @@ namespace p2sr::coop {
 	}
 
 	void Link::host_stop( std::int32_t ticks, bool finished ) {
-		// an attempt the guest never got the start of stays the guest's own:
-		// sent now, it would only arrive after the guest recorded it.
+		// is there an attempt to stop?
 		if( !m_host.m_running )
 			return;
 
 		m_host.m_running = false;
+
+		// the guest never got its start: it keeps its own, a stop now would come after the guest recorded
+		// it.
 		if( !m_host.m_start_sent || m_host.m_stop_sent )
 			return;
 
+		// the splits go before the stop.
 		host_flush( );
 		if( !linked( coop_role_t::host ) )
 			return;
@@ -214,11 +234,14 @@ namespace p2sr::coop {
 			return false;
 
 		follow_role( );
+
+		// is it one of the other lines on this channel?
 		if( bool taken{ }; receive_other( count, arguments, taken ) )
 			return taken;
 		if( !linked( coop_role_t::guest ) )
 			return false;
 
+		// an attempt's line, or a progress reset.
 		sync_line_t line{ };
 		if( !parse_sync_line( count, arguments, line ) )
 			return false;
@@ -228,21 +251,23 @@ namespace p2sr::coop {
 			take_reset( line );
 			return true;
 		}
+
+		// a fullgame run's line or a CM attempt's?
 		if( line.m_kind >= sync_kind_t::fullgame_start )
 			return guest_fullgame_receive( line );
 
 		return guest_attempt_receive( line );
 	}
 
-	// a line that isn't an attempt's goes to its own taker as it is. true when
-	// this is one of them; taken: it was taken.
+	// a line that isn't an attempt's goes to its own taker as it is. true when it is one of them;
+	// taken: it was taken.
 	bool Link::receive_other( std::int32_t count, const char* const* arguments, bool& taken ) {
 		if( count < 1 || !arguments || !arguments[ 0 ] )
 			return false;
 
 		const auto is = [ & ]( const char* kind ) { return std::strcmp( arguments[ 0 ], kind ) == 0; };
-		// the host's mode, its answers to a restart request and a bookmark
-		// load, and its spawn lines: the link on or not.
+
+		// these work with the link on or off.
 		if( is( mode_line_kind ) )
 			taken = guest_take_mode( count - 1, arguments + 1 );
 		else if( is( restart_line_kind ) )
@@ -251,6 +276,7 @@ namespace p2sr::coop {
 			taken = guest_take_teleport( count - 1, arguments + 1 );
 		else if( is( spawn_line_kind ) )
 			taken = guest_take_spawn( count - 1, arguments + 1 );
+
 		// a host swap line only with the link on.
 		else if( is( swap_line_kind ) )
 			taken = guest_take_swap( count - 1, arguments + 1 );
@@ -259,6 +285,7 @@ namespace p2sr::coop {
 
 		if( taken )
 			++m_lines;
+
 		return true;
 	}
 
@@ -277,17 +304,21 @@ namespace p2sr::coop {
 	}
 
 	void Link::take_reset( const sync_line_t& line ) {
+		// tell the host it arrived.
 		char answer[ 32 ];
 		reset_answer( line.m_session, line.m_attempt, answer, sizeof( answer ) );
 		m_sources.m_set_setting( m_sources.m_context, reset_setting, answer );
+
+		// the lobby shows this player's progress as reset.
 		if( m_reset_listener )
 			m_reset_listener( m_reset_context );
+
 		++m_lines;
 	}
 
 	bool Link::guest_attempt_receive( const sync_line_t& line ) {
-		// the run id: a new host session starts over, an older attempt's
-		// line, or one of an attempt whose level already ended, is stale.
+		// a new host session or attempt starts over; a line of an older attempt, or of a level that ended,
+		// is stale.
 		guest_attempt_t& attempt = m_guest;
 		const bool       known   = attempt.m_known && line.m_session == attempt.m_session;
 		if( !known || line.m_attempt > attempt.m_attempt ) {
@@ -301,30 +332,37 @@ namespace p2sr::coop {
 			return false;
 		}
 
+		// note what the line says.
 		switch( line.m_kind ) {
 		case sync_kind_t::start:
 			attempt.m_start      = true;
 			attempt.m_start_tick = line.m_tick;
 			m_partner_pb         = line.m_pb_ticks;
 			break;
+
 		case sync_kind_t::split:
 			guest_take_split( line );
 			break;
+
 		case sync_kind_t::stop:
 			attempt.m_stop          = true;
 			attempt.m_stop_ticks    = line.m_ticks;
 			attempt.m_stop_finished = line.m_finished;
 			attempt.m_stop_splits   = line.m_splits;
 			break;
+
 		default:
 			return false;
 		}
 
+		// the timer takes what it can now.
 		++m_lines;
 		guest_advance( );
+
 		return true;
 	}
 
+	// one split of the host's, with the host's PB there.
 	void Link::guest_take_split( const sync_line_t& line ) {
 		const auto     index = static_cast< std::size_t >( line.m_index );
 		guest_split_t& split = m_guest.m_splits[ index ];
@@ -332,7 +370,7 @@ namespace p2sr::coop {
 		split.m_ticks        = line.m_ticks;
 		copy_text( split.m_name, line.m_name );
 
-		// the host's PB there; the splits before it that didn't come have none.
+		// splits that didn't come have no PB.
 		for( ; m_partner_split_count < index; ++m_partner_split_count )
 			m_partner_splits[ m_partner_split_count ] = no_time;
 
@@ -341,6 +379,7 @@ namespace p2sr::coop {
 			m_partner_split_count = index + 1;
 	}
 
+	// gives the timer what came, in order.
 	void Link::guest_advance( ) {
 		guest_attempt_t& attempt = m_guest;
 		timer::Timer&    timer   = *m_sources.m_timer;
@@ -351,12 +390,15 @@ namespace p2sr::coop {
 		if( attempt.m_start && !attempt.m_start_applied ) {
 			if( !m_in_level )
 				return;
+
 			attempt.m_start_applied = true;
 			timer.follow_start( attempt.m_start_tick );
 		}
+
 		if( !attempt.m_start_applied )
 			return;
 
+		// every split up to the first one missing.
 		for( ; attempt.m_applied < attempt.m_splits.size( ); ++attempt.m_applied ) {
 			const guest_split_t& split = attempt.m_splits[ attempt.m_applied ];
 			if( !split.m_received )
@@ -365,6 +407,7 @@ namespace p2sr::coop {
 			timer.follow_split( split.m_name, split.m_ticks );
 		}
 
+		// the stop, once all its splits are in.
 		const bool splits_done = attempt.m_applied >= static_cast< std::size_t >( attempt.m_stop_splits );
 		if( attempt.m_stop && !attempt.m_stop_applied && splits_done ) {
 			attempt.m_stop_applied = true;
@@ -375,15 +418,19 @@ namespace p2sr::coop {
 	// ---- the PB --------------------------------------------------------------------
 
 	void Link::publish_pb( ) {
+		// is there a chamber and a partner to share it with?
 		const timer::Timer& timer = *m_sources.m_timer;
 		const coop_role_t   role  = m_sources.m_role( m_sources.m_context );
 		if( !timer.map( )[ 0 ] || !linked( role ) )
 			return;
 
+		// the PB as text.
 		char value[ max_pb_setting + 1 ];
 		if( !format_pb_setting( timer.map( ), timer.pb_ticks( ), timer.pb_splits( ), timer.pb_split_count( ), value,
 		                        sizeof( value ) ) )
 			return;
+
+		// the partner has this one already.
 		if( std::strcmp( value, m_published ) == 0 )
 			return;
 		if( m_sources.m_set_setting( m_sources.m_context, pb_setting, value ) )
@@ -395,9 +442,11 @@ namespace p2sr::coop {
 		if( !linked( coop_role_t::host ) || !timer.map( )[ 0 ] )
 			return;
 
+		// the guest's setting, when it is for this chamber.
 		std::int32_t pb{ };
 		std::size_t  count{ };
 		const char*  value = m_sources.m_partner_setting( m_sources.m_context, pb_setting );
+
 		if( parse_pb_setting( value, timer.map( ), pb, m_partner_splits.data( ), m_partner_splits.size( ), count ) ) {
 			m_partner_pb          = pb;
 			m_partner_split_count = count;
@@ -417,16 +466,14 @@ namespace p2sr::coop {
 	void Link::on_level_start( const level_start_event_t& event ) {
 		follow_role( );
 
-		// the host's fullgame run goes on in this level: the guest counts
-		// from the host's time here, whenever its own load ends.
+		// the host's fullgame run goes on here: the guest counts from the host's time.
 		host_fullgame_level( event.m_tick, event.m_map, m_host_fullgame.m_level );
 	}
 
 	void Link::on_coop_resume( const coop_level_resume_event_t& event ) {
 		follow_role( );
 
-		// a level timed by the rules counts from here on: the guest's from
-		// this tick too, not from the level start.
+		// by the rules a level counts from its resume, so the guest's does too.
 		const fullgame::Timer* timer = m_sources.m_fullgame;
 		if( timer && timer->coop_rules( ) )
 			host_fullgame_level( event.m_tick, event.m_map, m_host_fullgame.m_resume );
@@ -436,8 +483,8 @@ namespace p2sr::coop {
 		follow_role( );
 		m_in_level = false;
 
-		// the guest's timer ended the attempt with the level; whatever of it
-		// still comes is stale. a start still waiting for its level stays.
+		// the timer ended the attempt with the level, so the rest of it is stale. a start waiting for its
+		// level stays.
 		if( m_guest.m_start_applied )
 			m_guest.m_closed = true;
 	}
@@ -467,11 +514,12 @@ namespace p2sr::coop {
 	void Link::attempt_started( std::int32_t tick ) {
 		follow_role( );
 		publish_pb( );
+
+		// only the host sends its attempts.
 		if( m_role != coop_role_t::host )
 			return;
 
-		// every attempt of the host gets the next number, linked or not, so
-		// the guest never takes a line of an older one.
+		// every attempt gets the next number, linked or not, so the guest never takes an older one's line.
 		host_attempt_t& host = m_host;
 		++host.m_attempt;
 		host.m_running     = true;
@@ -480,13 +528,17 @@ namespace p2sr::coop {
 		host.m_start_sent  = false;
 		host.m_splits_sent = 0;
 		host.m_stop_sent   = false;
+
 		read_partner_pb( );
 		host_flush( );
 	}
 
 	void Link::on_timer_split( const timer_split_event_t& event ) {
+		// a split of the fullgame run.
 		if( event.m_timer == timer_kind_t::fullgame && m_role == coop_role_t::host )
 			host_fullgame_flush( );
+
+		// or one of a CM attempt.
 		if( event.m_timer != timer_kind_t::challenge_mode || m_role != coop_role_t::host )
 			return;
 
@@ -513,6 +565,7 @@ namespace p2sr::coop {
 		if( !print || !m_sources.m_events )
 			return;
 
+		// who are we, and who is the partner?
 		const coop_role_t    role    = m_sources.m_role( m_sources.m_context );
 		const coop_partner_t partner = m_sources.m_partner( m_sources.m_context );
 
@@ -520,9 +573,11 @@ namespace p2sr::coop {
 		print_restarts( role, partner, print, context );
 	}
 
+	// the timer's half: whose time this player sees.
 	void Link::print_link( coop_role_t role, coop_partner_t partner, print_fn_t print, void* context ) const {
 		const char* pb = m_partner_pb == no_time ? "unknown" : "known";
 		char        line[ 200 ];
+
 		if( role == coop_role_t::none )
 			std::snprintf( line, sizeof( line ), "[p2sr]   coop link: not in coop" );
 		else if( partner != coop_partner_t::p2sr )
@@ -543,14 +598,15 @@ namespace p2sr::coop {
 			               static_cast< unsigned >( m_guest.m_attempt ),
 			               static_cast< unsigned >( m_guest_fullgame.m_attempt ), static_cast< unsigned >( m_lines ),
 			               static_cast< unsigned >( m_dropped ), pb );
+
 		print( context, line );
 	}
 
-	// who restarts what: either player restarts a chamber through the
-	// host's server; a run only through the host's client.
+	// either player restarts a chamber through the host's server; a run only through the host's client.
 	void Link::print_restarts( coop_role_t role, coop_partner_t partner, print_fn_t print, void* context ) const {
 		const bool p2sr = partner == coop_partner_t::p2sr;
 		char       line[ 200 ];
+
 		if( role == coop_role_t::host && p2sr )
 			std::snprintf( line, sizeof( line ),
 			               "[p2sr]   coop restart: the guest's Restart asks this client, %u taken",
@@ -566,6 +622,7 @@ namespace p2sr::coop {
 			               "their game doesn't run P2SR Client" );
 		else
 			return;
+
 		print( context, line );
 	}
 }

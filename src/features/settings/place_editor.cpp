@@ -71,6 +71,7 @@ namespace p2sr::settings {
 				if( !exception.m_place.empty( ) )
 					kept.push_back( exception );
 			}
+
 			return kept;
 		}
 
@@ -93,6 +94,7 @@ namespace p2sr::settings {
 			copy_text( bit.m_label, condition_names[ index ].m_label );
 			++m_group_sizes[ static_cast< std::size_t >( bit.m_group ) ];
 		}
+
 		m_maps.assign( game_map_count + 16, place_map_t{ } );
 	}
 
@@ -171,8 +173,10 @@ namespace p2sr::settings {
 		m_choosing       = false;
 		m_map_query[ 0 ] = '\0';
 		m_selected       = index;
+
 		if( index < 0 )
 			add( );
+
 		publish( );
 		return true;
 	}
@@ -199,12 +203,14 @@ namespace p2sr::settings {
 		const std::vector< exception_t > kept      = named( m_exceptions );
 		const bool                       same_list = now.size( ) == kept.size( ) &&
 		                       std::equal( now.begin( ), now.end( ), kept.begin( ), same );
+
 		if( !same_list ) {
 			m_exceptions = now;
 			m_choosing   = false;
 			if( m_selected >= static_cast< std::int32_t >( m_exceptions.size( ) ) )
 				m_selected = -1;
 		}
+
 		publish( );
 	}
 
@@ -221,6 +227,7 @@ namespace p2sr::settings {
 		// the values as the row stored them (in range, whole).
 		const std::vector< exception_t > now = stored( );
 		std::size_t                      at  = 0;
+
 		for( exception_t& exception : m_exceptions ) {
 			if( !exception.m_place.empty( ) && at < now.size( ) )
 				exception.m_value = now[ at++ ].m_value;
@@ -280,12 +287,14 @@ namespace p2sr::settings {
 		exception_t*          exception = line_of( line );
 		const setting_info_t* row       = info( );
 		double                value{ };
+
 		// text that is no number changes nothing: the field shows the value again.
 		if( exception && row && m_type != 0 && SettingsModel::typed( *row, text, value ) ) {
 			exception_t edited = *exception;
 			edited.m_value     = value;
 			edit( line, edited );
 		}
+
 		publish( );
 	}
 
@@ -299,10 +308,12 @@ namespace p2sr::settings {
 		const exception_t moved = m_exceptions[ line ];
 		m_exceptions.erase( m_exceptions.begin( ) + static_cast< std::ptrdiff_t >( line ) );
 		m_exceptions.insert( m_exceptions.begin( ) + static_cast< std::ptrdiff_t >( to ), moved );
+
 		if( m_selected == static_cast< std::int32_t >( line ) )
 			m_selected = static_cast< std::int32_t >( to );
 		else if( m_selected == static_cast< std::int32_t >( to ) )
 			m_selected = static_cast< std::int32_t >( line );
+
 		m_source.m_set_places( m_source.m_context, static_cast< setting_id_t >( m_owner ), named( m_exceptions ) );
 		publish( );
 	}
@@ -318,6 +329,7 @@ namespace p2sr::settings {
 		} else if( m_selected > static_cast< std::int32_t >( line ) ) {
 			--m_selected;
 		}
+
 		m_source.m_set_places( m_source.m_context, static_cast< setting_id_t >( m_owner ), named( m_exceptions ) );
 		publish( );
 	}
@@ -369,6 +381,7 @@ namespace p2sr::settings {
 			maps.erase( at );
 		else
 			maps.push_back( file );
+
 		edit( static_cast< std::size_t >( m_selected ), edited );
 		publish( );
 	}
@@ -396,8 +409,10 @@ namespace p2sr::settings {
 		// the official maps, then the ones the place names that aren't.
 		m_map_list.clear( );
 		const cm_map_t* maps = game_maps( );
+
 		for( std::size_t index = 0; index < game_map_count; ++index )
 			m_map_list.push_back( { maps[ index ].m_file, maps[ index ].m_name, chapter_of( maps[ index ] ) } );
+
 		for( const std::string& file : exception->m_place.m_maps ) {
 			if( !official( file ) )
 				m_map_list.push_back( { file, file, "Not an official map" } );
@@ -425,6 +440,7 @@ namespace p2sr::settings {
 		const setting_info_t* row = m_shown ? info( ) : nullptr;
 		m_line_count              = 0;
 		m_group_shown             = { };
+
 		if( row ) {
 			m_type = row->m_type == setting_type_t::toggle ? 0 : row->m_type == setting_type_t::integer ? 1 : 2;
 			copy_text( m_own,
@@ -456,19 +472,24 @@ namespace p2sr::settings {
 			if( picked ) {
 				const place_t& place = picked->m_place;
 				m_group_shown        = m_group_sizes;
+
 				for( std::size_t index = 0; index < bit_count; ++index )
 					m_bits[ index ].m_on = ( place.m_where & condition_names[ index ].m_bit ) != 0;
 
 				m_any_map = place.m_maps.empty( );
 				std::string maps;
+
 				for( std::size_t index = 0; index < place.m_maps.size( ) && index < named_maps; ++index )
 					maps += ( index ? ", " : "" ) + map_label( place.m_maps[ index ] );
+
 				if( place.m_maps.size( ) > named_maps )
 					maps += " and " + std::to_string( place.m_maps.size( ) - named_maps ) + " more";
+
 				copy_text( m_map_text, m_any_map ? std::string{ "Any map" } : maps );
 				copy_text( m_note, place.empty( ) ? "Pick where, or which maps, for this value." : "" );
 			}
 		}
+
 		publish_maps( );
 		if( m_changed )
 			m_changed( m_changed_context );

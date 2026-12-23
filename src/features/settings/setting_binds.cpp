@@ -33,6 +33,7 @@ namespace p2sr::settings {
 			bool ok = !word.empty( );
 			for( const char character : word )
 				ok = ok && setting_character( character );
+
 			return ok;
 		}
 	}
@@ -54,12 +55,14 @@ namespace p2sr::settings {
 		std::istringstream words{ setting };
 		std::string        name, first, second, more;
 		value_pair_t       parsed{ };
+
 		if( !( words >> name >> first >> second ) || words >> more || !setting_word( name ) ||
 		    !parse_decimal( first.c_str( ), parsed.m_first ) || !parse_decimal( second.c_str( ), parsed.m_second ) )
 			return false;
 
 		parsed.m_name = name;
 		pair          = parsed;
+
 		return true;
 	}
 
@@ -73,12 +76,15 @@ namespace p2sr::settings {
 		case bind_kind_t::values:
 			result = other_value( pair, value );
 			return pressed;
+
 		case bind_kind_t::hold_second:
 			result = pressed ? pair.m_second : pair.m_first;
 			return true;
+
 		case bind_kind_t::hold_first:
 			result = pressed ? pair.m_first : pair.m_second;
 			return true;
+
 		default:
 			return false;
 		}
@@ -107,6 +113,7 @@ namespace p2sr::settings {
 
 			kind    = name.m_kind;
 			setting = number_bind( name.m_kind ) ? value_pair( pair ) : word;
+
 			return true;
 		}
 
@@ -125,11 +132,14 @@ namespace p2sr::settings {
 	std::string values_label( bind_kind_t kind, const value_pair_t& pair ) {
 		const std::string first  = value_text( pair.m_first );
 		const std::string second = value_text( pair.m_second );
+
 		switch( kind ) {
 		case bind_kind_t::hold_second:
 			return second + " while held, else " + first;
+
 		case bind_kind_t::hold_first:
 			return first + " while held, else " + second;
+
 		default:
 			return first + " / " + second;
 		}

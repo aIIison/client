@@ -242,6 +242,7 @@ namespace p2sr::settings {
 		argument_number( arguments, count, key, 0 );
 		argument_number( arguments, count, button, 1 );
 		argument_number( arguments, count, wheel, 2 );
+
 		if( wheel != 0 )
 			return wheel < 0 ? key_wheel_up : key_wheel_down;
 		if( button >= 0 )
@@ -265,15 +266,19 @@ namespace p2sr::settings {
 
 		const std::size_t length = std::strlen( command );
 		const char*       part   = bind;
+
 		while( *part ) {
 			while( *part == ' ' || *part == '\t' )
 				++part;
+
 			const char* end = part;
 			while( *end && *end != ';' )
 				++end;
+
 			const char* last = end;
 			while( last > part && ( last[ -1 ] == ' ' || last[ -1 ] == '\t' ) )
 				--last;
+
 			if( static_cast< std::size_t >( last - part ) == length && std::strncmp( part, command, length ) == 0 )
 				return true;
 
@@ -291,6 +296,7 @@ namespace p2sr::settings {
 
 			if( !result.empty( ) )
 				result += "; ";
+
 			result += part;
 		}
 
@@ -301,6 +307,7 @@ namespace p2sr::settings {
 		std::vector< std::string > parts;
 		const std::string          text = bind ? bind : "";
 		std::size_t                start{ };
+
 		while( start <= text.size( ) ) {
 			std::size_t end = text.find( ';', start );
 			if( end == std::string::npos )
@@ -309,6 +316,7 @@ namespace p2sr::settings {
 			std::string part = trim( text.substr( start, end - start ) );
 			if( !part.empty( ) )
 				parts.push_back( std::move( part ) );
+
 			start = end + 1;
 		}
 

@@ -20,8 +20,10 @@ namespace p2sr::game_options {
 			key_text_t named;
 			job.m_command  = part;
 			const bool row = text && text( context, part, named );
+
 			if( named.m_label.empty( ) )
 				named.m_label = part;
+
 			job.m_what = named.m_label;
 
 			settings::bind_kind_t kind{ };
@@ -83,11 +85,14 @@ namespace p2sr::game_options {
 		for( std::int32_t code = 1; code < static_cast< std::int32_t >( bind_code_count ); ++code ) {
 			bound_key_t key;
 			key.m_code = code;
+
 			for( const std::string& part :
 			     settings::bind_parts( binds.m_commands[ static_cast< std::size_t >( code ) ].data( ) ) )
 				key.m_jobs.push_back( bind_job( part, text, context ) );
+
 			const std::size_t parts = key.m_jobs.size( );
 			std::size_t       actions{ };
+
 			for( const key_remap_t& remap : remaps ) {
 				if( remap.m_code != code )
 					continue;
@@ -105,6 +110,7 @@ namespace p2sr::game_options {
 				key.m_jobs.push_back( std::move( job ) );
 				++actions;
 			}
+
 			if( key.m_jobs.empty( ) )
 				continue;
 
@@ -115,6 +121,7 @@ namespace p2sr::game_options {
 				key.m_what += job.m_what +
 				              ( last ? " \xC2\xB7 " + job.m_where + ( index + 1 < parts ? ", " : "" ) : ", " );
 			}
+
 			for( std::size_t index = parts; index < key.m_jobs.size( ); ++index ) {
 				const key_job_t& job = key.m_jobs[ index ];
 				key.m_what += ( key.m_what.empty( ) ? "" : "; " ) + job.m_where + " makes it " + job.m_what +
@@ -128,8 +135,10 @@ namespace p2sr::game_options {
 			if( actions > 1 )
 				key.m_note += ( key.m_note.empty( ) ? "" : ". " ) + std::to_string( actions ) +
 				              " custom actions remap it: the one turned on last wins";
+
 			keys.push_back( std::move( key ) );
 		}
+
 		std::stable_sort( keys.begin( ), keys.end( ), []( const bound_key_t& left, const bound_key_t& right ) {
 			return key_rank( left.m_code ) < key_rank( right.m_code );
 		} );

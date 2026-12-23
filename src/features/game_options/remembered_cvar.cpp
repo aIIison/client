@@ -26,12 +26,14 @@ namespace p2sr::game_options {
 			info.m_maximum     = option.m_maximum;
 			setting            = config.add( info );
 		}
+
 		if( setting == invalid_setting )
 			return false;
 
 		m_config  = &config;
 		m_option  = &option;
 		m_setting = setting;
+
 		return true;
 	}
 

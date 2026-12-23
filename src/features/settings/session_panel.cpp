@@ -15,6 +15,7 @@ namespace p2sr::settings {
 			std::array< page_slot_t, SettingsModel::max_sections > list{ };
 			for( std::size_t index = 0; index < list.size( ); ++index )
 				list[ index ] = { 0, static_cast< std::int32_t >( index ) };
+
 			return list;
 		}
 
@@ -37,6 +38,7 @@ namespace p2sr::settings {
 		m_sources = sources;
 		Ui& ui    = *m_sources.m_ui;
 		m_model   = ui.create_model( model_name );
+
 		if( m_model == invalid_model )
 			return false;
 
@@ -73,10 +75,12 @@ namespace p2sr::settings {
 			close( );
 			m_sources.m_ui->destroy_model( m_model );
 		}
+
 		if( m_sources.m_settings && m_sources.m_edit_triggers )
 			m_sources.m_settings->set_heading_button( trigger_section, "", nullptr, nullptr );
 		if( m_sources.m_settings && m_sources.m_edit_viewsnaps )
 			m_sources.m_settings->set_heading_button( practice_tools_section, "", nullptr, nullptr );
+
 		m_model      = invalid_model;
 		m_run_locked = false;
 		m_where      = { };
@@ -95,12 +99,14 @@ namespace p2sr::settings {
 		m_run_locked             = !m_where.m_practice;
 		m_sources.m_ui->dirty( m_model, "run_locked" );
 		settings.set_session_where( m_where );
+
 		if( !settings.show_page_rows( session_page_id, slots.data( ), slots.size( ) ) )
 			return false;
 
 		settings.page_focus_edge( -1 );
 		m_open  = show_screen( *m_sources.m_ui, m_sources.m_events, screen_id, &on_frame, this );
 		m_fresh = m_open;
+
 		return m_open;
 	}
 
@@ -117,6 +123,7 @@ namespace p2sr::settings {
 		session_where_t where{ };
 		if( m_sources.m_where )
 			m_sources.m_where( m_sources.m_context, where );
+
 		where.m_practice = !m_sources.m_run_mode || !m_sources.m_run_mode( m_sources.m_context );
 		return where;
 	}
@@ -138,6 +145,7 @@ namespace p2sr::settings {
 		const SettingsModel& rows  = m_sources.m_settings->page_model( );
 		const std::size_t    count = rows.listed_count( ) ? *rows.listed_count( ) : 0;
 		std::size_t          kept  = count;
+
 		for( std::size_t index = 1; index < count; ++index ) {
 			const auto kind = static_cast< row_kind_t >( rows.rows( )[ index ].m_kind );
 			if( kind == row_kind_t::owner || kind == row_kind_t::section ) {
@@ -175,6 +183,7 @@ namespace p2sr::settings {
 		panel.m_fresh = false;
 		panel.settle( );
 		panel.refresh_where( );
+
 		// a tool's bind ran while the panel shows: its row follows.
 		panel.m_sources.m_settings->refresh_tools( );
 		if( map_started( event ) &&
@@ -194,15 +203,19 @@ namespace p2sr::settings {
 				settings.places( ).close( );
 			else
 				close( );
+
 			return;
+
 		case ui_key::up:
 		case ui_key::down:
 			settings.move_page_focus( key == ui_key::up ? -1 : 1 );
 			return;
+
 		case ui_key::home:
 		case ui_key::end:
 			settings.page_focus_edge( key == ui_key::home ? -1 : 1 );
 			return;
+
 		default:
 			settings.page_row_key( key, shift );
 			return;

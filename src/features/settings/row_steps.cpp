@@ -44,6 +44,7 @@ namespace p2sr::settings {
 	step_policy_t row_steps( const char* row ) noexcept {
 		if( !row )
 			return { };
+
 		for( const row_policy_t& each : row_policies ) {
 			if( std::strcmp( each.m_row, row ) == 0 )
 				return each.m_steps;

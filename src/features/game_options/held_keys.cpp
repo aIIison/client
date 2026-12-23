@@ -9,8 +9,10 @@ namespace p2sr::game_options {
 		std::string_view trimmed( std::string_view text ) noexcept {
 			while( !text.empty( ) && ( text.front( ) == ' ' || text.front( ) == '\t' ) )
 				text.remove_prefix( 1 );
+
 			while( !text.empty( ) && ( text.back( ) == ' ' || text.back( ) == '\t' ) )
 				text.remove_suffix( 1 );
+
 			return text;
 		}
 	}
@@ -28,12 +30,14 @@ namespace p2sr::game_options {
 		std::size_t      length{ };
 		bool             first{ true };
 		bool             any{ };
+
 		while( !rest.empty( ) ) {
 			const std::size_t      end  = rest.find( ';' );
 			const std::string_view part = trimmed( rest.substr( 0, end ) );
 			rest                        = end == std::string_view::npos ? std::string_view{ } : rest.substr( end + 1 );
 			const bool by_game          = first && coded;
 			first                       = false;
+
 			if( by_game || part.size( ) < 2 || part.front( ) != '+' )
 				continue;
 
@@ -41,12 +45,14 @@ namespace p2sr::game_options {
 			char number[ 16 ]{ };
 			if( coded && rest.empty( ) )
 				std::snprintf( number, sizeof( number ), " %d", code );
+
 			const int written = std::snprintf( line + length, size - length, "%s-%.*s%s", length ? ";" : "",
 			                                   static_cast< int >( part.size( ) - 1 ), part.data( ) + 1, number );
 			if( written < 0 || static_cast< std::size_t >( written ) >= size - length ) {
 				line[ length ] = '\0';
 				break;
 			}
+
 			length += static_cast< std::size_t >( written );
 		}
 
@@ -61,10 +67,12 @@ namespace p2sr::game_options {
 		// with a '+'.
 		std::string_view rest{ pressed || bind[ 0 ] == '+' ? bind : "" };
 		bool             first{ true };
+
 		while( !rest.empty( ) ) {
 			const std::size_t      end  = rest.find( ';' );
 			const std::string_view part = trimmed( rest.substr( 0, end ) );
 			rest                        = end == std::string_view::npos ? std::string_view{ } : rest.substr( end + 1 );
+
 			if( part.empty( ) )
 				continue;
 			if( !pressed && first ) {
@@ -77,12 +85,14 @@ namespace p2sr::game_options {
 				visit( context, part );
 			first = false;
 		}
+
 		if( pressed )
 			return;
 
 		char line[ max_bind_length + 32 ];
 		if( !missing_releases( bind, 0, line, sizeof( line ) ) )
 			return;
+
 		for( std::string_view sent{ line }; !sent.empty( ); ) {
 			const std::size_t      end     = sent.find( ';' );
 			const std::string_view command = trimmed( sent.substr( 0, end ) );

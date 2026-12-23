@@ -18,14 +18,18 @@ namespace p2sr::mods {
 				if( part > 0 ) {
 					if( position >= text.size( ) || text[ position ] != '.' )
 						return false;
+
 					++position;
 				}
+
 				const std::size_t start = position;
 				while( position < text.size( ) && text[ position ] >= '0' && text[ position ] <= '9' )
 					++position;
+
 				if( position == start || ( text[ start ] == '0' && position - start > 1 ) )
 					return false;
 			}
+
 			consumed = position;
 			return true;
 		}
@@ -40,12 +44,14 @@ namespace p2sr::mods {
 			// a pre-release tag: -[0-9A-Za-z.-]+
 			if( version[ consumed ] != '-' || consumed + 1 == version.size( ) )
 				return false;
+
 			for( std::size_t index = consumed + 1; index < version.size( ); ++index ) {
 				const char value = version[ index ];
 				if( !( ( value >= '0' && value <= '9' ) || ( value >= 'a' && value <= 'z' ) ||
 				       ( value >= 'A' && value <= 'Z' ) || value == '.' || value == '-' ) )
 					return false;
 			}
+
 			return true;
 		}
 
@@ -65,8 +71,10 @@ namespace p2sr::mods {
 					return false;
 				if( slash == std::string::npos )
 					break;
+
 				start = slash + 1;
 			}
+
 			return true;
 		}
 
@@ -76,11 +84,13 @@ namespace p2sr::mods {
 				bool known = false;
 				for( const char* allowed : keys )
 					known = known || key == allowed;
+
 				if( !known ) {
 					error = std::string( "unknown key \"" ) + key + "\" in " + where;
 					return false;
 				}
 			}
+
 			return true;
 		}
 
@@ -90,14 +100,17 @@ namespace p2sr::mods {
 			if( !value ) {
 				if( required )
 					error = std::string( "\"" ) + key + "\" is missing";
+
 				return !required;
 			}
+
 			if( value->m_type != json::type_t::string || ( required && value->m_text.empty( ) ) ||
 			    value->m_text.size( ) > maximum ) {
 				error = std::string( "\"" ) + key + "\" must be text of at most " + std::to_string( maximum ) +
 				        " characters";
 				return false;
 			}
+
 			out = value->m_text;
 			return true;
 		}
@@ -118,6 +131,7 @@ namespace p2sr::mods {
 					error = where + " must be an object";
 					return false;
 				}
+
 				if( !( hud ? only_keys( item, { "id", "document", "label", "x", "y" }, where.c_str( ), error )
 				           : only_keys( item, { "id", "document", "title" }, where.c_str( ), error ) ) )
 					return false;
@@ -132,6 +146,7 @@ namespace p2sr::mods {
 					error = where + " needs a snake_case id and a relative .rml path";
 					return false;
 				}
+
 				if( hud ) {
 					document.m_x = static_cast< float >( json::number( item, "x", 0.0 ) );
 					document.m_y = static_cast< float >( json::number( item, "y", 0.0 ) );
@@ -140,8 +155,10 @@ namespace p2sr::mods {
 						return false;
 					}
 				}
+
 				out.push_back( std::move( document ) );
 			}
+
 			return true;
 		}
 
@@ -154,14 +171,17 @@ namespace p2sr::mods {
 				error = std::string( "\"" ) + key + "\" must be a list";
 				return false;
 			}
+
 			for( const json::value_t& item : list->m_items ) {
 				if( item.m_type != json::type_t::string || !valid_relative_path( item.m_text ) ||
 				    !ends_with( item.m_text, extension ) ) {
 					error = std::string( "\"" ) + key + "\" holds relative " + extension + " paths";
 					return false;
 				}
+
 				out.push_back( item.m_text );
 			}
+
 			return true;
 		}
 
@@ -171,6 +191,7 @@ namespace p2sr::mods {
 				error = "\"platforms\" must list \"windows\" and/or \"linux\"";
 				return false;
 			}
+
 			for( const json::value_t& platform : platforms->m_items ) {
 				bool& flag = platform.m_text == "windows" ? manifest.m_windows : manifest.m_linux;
 				if( platform.m_type != json::type_t::string ||
@@ -178,6 +199,7 @@ namespace p2sr::mods {
 					error = "\"platforms\" must list \"windows\" and/or \"linux\", each once";
 					return false;
 				}
+
 				flag = true;
 			}
 
@@ -201,6 +223,7 @@ namespace p2sr::mods {
 				error = "\"native\" paths must stay inside the mod folder";
 				return false;
 			}
+
 			if( ( manifest.m_windows && manifest.m_native_windows.empty( ) ) ||
 			    ( manifest.m_linux && manifest.m_native_linux.empty( ) ) ) {
 				error = "\"native\" needs a library for every OS in \"platforms\"";
@@ -215,14 +238,17 @@ namespace p2sr::mods {
 		manifest = { };
 		json::value_t root;
 		std::string   parse_error;
+
 		if( !json::parse( text_data, size, root, &parse_error ) ) {
 			error = "mod.json isn't valid JSON: " + parse_error;
 			return false;
 		}
+
 		if( root.m_type != json::type_t::object ) {
 			error = "mod.json must hold one object";
 			return false;
 		}
+
 		if( !only_keys( root,
 		                { "$schema", "id", "name", "version", "author", "description", "license", "homepage",
 		                  "api_version", "platforms", "run_status", "native", "screens", "hud_elements", "stylesheets",
@@ -247,6 +273,7 @@ namespace p2sr::mods {
 			error = "\"id\" must be 2 to 32 lowercase letters, digits and underscores, starting with a letter";
 			return false;
 		}
+
 		if( !valid_version( manifest.m_version ) ) {
 			error = "\"version\" must look like 1.2.3";
 			return false;
@@ -257,6 +284,7 @@ namespace p2sr::mods {
 			error = "\"api_version\" must look like 1.0";
 			return false;
 		}
+
 		manifest.m_api_major =
 		    static_cast< std::uint32_t >( std::stoul( api_version.substr( 0, api_version.find( '.' ) ) ) );
 		manifest.m_api_minor =

@@ -54,6 +54,7 @@ namespace p2sr::custom_actions {
 			const std::string trimmed = trim( name ? name : "" );
 			char              cut[ CustomActions::max_name + 1 ];
 			copy_text( cut, trimmed );
+
 			return cut;
 		}
 
@@ -84,6 +85,7 @@ namespace p2sr::custom_actions {
 		const char* const end   = start + std::strlen( start );
 		std::uint32_t     parsed{ };
 		const auto        result = std::from_chars( start, end, parsed );
+
 		if( result.ec != std::errc{ } || result.ptr != end || parsed == 0 )
 			return false;
 
@@ -121,6 +123,7 @@ namespace p2sr::custom_actions {
 		out.member( "version", static_cast< std::int64_t >( CustomActions::file_version ) );
 		out.key( "actions" );
 		out.begin_array( );
+
 		for( const action_t& action : actions ) {
 			out.begin_object( );
 			out.member( "id", static_cast< std::int64_t >( action.m_id ) );
@@ -129,6 +132,7 @@ namespace p2sr::custom_actions {
 			out.member( "only_in", settings::condition_words( action.m_condition ) );
 			out.key( "steps" );
 			out.begin_array( );
+
 			for( const step_t& step : action.m_steps ) {
 				out.begin_object( );
 				out.member( "kind", kind_words[ static_cast< std::size_t >( step.m_kind ) ] );
@@ -136,11 +140,14 @@ namespace p2sr::custom_actions {
 				out.member( "value", step.m_value );
 				out.end_object( );
 			}
+
 			out.end_array( );
 			out.end_object( );
 		}
+
 		out.end_array( );
 		out.end_object( );
+
 		return out.str( ) + "\n";
 	}
 
@@ -173,12 +180,14 @@ namespace p2sr::custom_actions {
 
 			action.m_id                = static_cast< std::uint32_t >( id );
 			const json::value_t* steps = json::member( item, "steps" );
+
 			for( std::size_t index = 0; steps && steps->m_type == json::type_t::array && index < steps->m_items.size( );
 			     ++index ) {
 				const json::value_t& each = steps->m_items[ index ];
 				step_t               step;
 				step.m_row   = json::text( each, "row" );
 				step.m_value = json::text( each, "value" );
+
 				// a second game action can't have been saved; one that was is dropped.
 				if( parse_kind( json::text( each, "kind" ), step.m_kind ) && !step.m_row.empty( ) &&
 				    action.m_steps.size( ) < CustomActions::max_steps &&
@@ -186,6 +195,7 @@ namespace p2sr::custom_actions {
 				    ( step.m_kind != step_kind_t::key_remap || remap_ok( step.m_row, step.m_value ) ) )
 					action.m_steps.push_back( step );
 			}
+
 			actions.push_back( action );
 		}
 
@@ -235,8 +245,10 @@ namespace p2sr::custom_actions {
 			if( !write_file_durable( m_path, actions_text( m_actions ) ) )
 				return true;
 		}
+
 		if( !m_path.empty( ) && config.text( setting )[ 0 ] )
 			config.reset( setting );
+
 		++m_serial;
 		return true;
 	}
@@ -253,6 +265,7 @@ namespace p2sr::custom_actions {
 		++m_serial;
 		if( !m_path.empty( ) && !m_newer )
 			write_file_durable( m_path, actions_text( m_actions ) );
+
 		return true;
 	}
 
@@ -286,6 +299,7 @@ namespace p2sr::custom_actions {
 	std::string CustomActions::free_name( const char* base ) const {
 		const std::string start = kept_name( base );
 		std::string       name  = start;
+
 		for( std::size_t number = 2; name_taken( name ); ++number )
 			name = kept_name( ( start + " " + std::to_string( number ) ).c_str( ) );
 
@@ -305,11 +319,13 @@ namespace p2sr::custom_actions {
 		std::uint32_t id = 1;
 		for( const action_t& action : m_actions )
 			id = std::max( id, action.m_id + 1 );
+
 		action_t action;
 		action.m_id   = id;
 		action.m_name = kept;
 		m_actions.push_back( action );
 		changed( );
+
 		return id;
 	}
 
@@ -348,6 +364,7 @@ namespace p2sr::custom_actions {
 		m_actions.erase( std::remove_if( m_actions.begin( ), m_actions.end( ),
 		                                 [ id ]( const action_t& action ) { return action.m_id == id; } ),
 		                 m_actions.end( ) );
+
 		return changed( );
 	}
 
@@ -358,6 +375,7 @@ namespace p2sr::custom_actions {
 
 		restore( id );
 		action->m_mode = mode;
+
 		return changed( );
 	}
 
@@ -373,6 +391,7 @@ namespace p2sr::custom_actions {
 	bool CustomActions::add_step( std::uint32_t id, const step_t& given, const char** why ) {
 		action_t* action = action_of( id );
 		step_t    step   = given;
+
 		// a key is kept by the engine's name for it, so it is the same key however it was typed.
 		if( step.m_kind == step_kind_t::key_remap && remap_ok( step.m_row, step.m_value ) )
 			step.m_row = settings::engine_key_name( settings::key_named( step.m_row.c_str( ) ) );
@@ -390,9 +409,11 @@ namespace p2sr::custom_actions {
 			         return other.m_kind == step.m_kind && other.m_row == step.m_row;
 		         } ) )
 			refused = step.m_kind == step_kind_t::key_remap ? same_key : same_row;
+
 		if( refused ) {
 			if( why )
 				*why = refused;
+
 			return false;
 		}
 
@@ -400,6 +421,7 @@ namespace p2sr::custom_actions {
 		action->m_steps.push_back( step );
 		if( step.m_kind == step_kind_t::game_action )
 			action->m_steps.back( ).m_value.clear( );
+
 		return changed( );
 	}
 
@@ -412,6 +434,7 @@ namespace p2sr::custom_actions {
 
 		restore( id );
 		action->m_steps[ index ].m_value = value;
+
 		return changed( );
 	}
 
@@ -428,6 +451,7 @@ namespace p2sr::custom_actions {
 
 		restore( id );
 		action->m_steps[ index ].m_row = key;
+
 		return changed( );
 	}
 
@@ -438,6 +462,7 @@ namespace p2sr::custom_actions {
 
 		restore( id );
 		action->m_steps.erase( action->m_steps.begin( ) + static_cast< std::ptrdiff_t >( index ) );
+
 		return changed( );
 	}
 
@@ -455,6 +480,7 @@ namespace p2sr::custom_actions {
 			if( step.m_kind == step_kind_t::game_action ) {
 				if( m_targets.m_command && m_targets.m_command( m_targets.m_context, step.m_row.c_str( ) ) )
 					active.m_game_action = step.m_row;
+
 				continue;
 			}
 
@@ -483,10 +509,12 @@ namespace p2sr::custom_actions {
 			if( m_targets.m_write )
 				m_targets.m_write( m_targets.m_context, saved->m_step, saved->m_step.m_value.c_str( ) );
 		}
+
 		if( active->m_remapped )
 			m_remaps.remove( id );
 		if( !active->m_game_action.empty( ) && m_targets.m_command )
 			m_targets.m_command( m_targets.m_context, release_of( active->m_game_action ).c_str( ) );
+
 		const std::uint32_t gone = active->m_id;
 		m_active.erase( std::remove_if( m_active.begin( ), m_active.end( ),
 		                                [ gone ]( const active_t& each ) { return each.m_id == gone; } ),
@@ -505,15 +533,19 @@ namespace p2sr::custom_actions {
 			if( !pressed ) {
 				if( !on )
 					return pressed_t::nothing;
+
 				restore( id );
 				return pressed_t::released;
 			}
+
 			if( !holds( *action ) )
 				return pressed_t::elsewhere;
+
 			restore( id );
 			active_t active = apply( *action, false );
 			if( !active.m_game_action.empty( ) || active.m_remapped )
 				m_active.push_back( active );
+
 			return pressed_t::applied;
 		}
 
@@ -524,18 +556,22 @@ namespace p2sr::custom_actions {
 				restore( id );
 				return pressed_t::restored;
 			}
+
 			break;
 
 		case mode_t::hold:
 			if( !pressed ) {
 				if( !on )
 					return pressed_t::nothing;
+
 				restore( id );
 				return pressed_t::restored;
 			}
+
 			// a second key on the same action while it is held.
 			if( on )
 				return pressed_t::nothing;
+
 			break;
 		}
 
@@ -543,6 +579,7 @@ namespace p2sr::custom_actions {
 		// key let go of somewhere the condition doesn't hold still ends it.
 		if( !holds( *action ) )
 			return pressed_t::elsewhere;
+
 		m_active.push_back( apply( *action, true ) );
 		return pressed_t::applied;
 	}

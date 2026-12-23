@@ -27,6 +27,7 @@ namespace p2sr::modpacks {
 		std::string first_difference( const approved_pack_t& pack, const manifest_t& manifest ) {
 			std::size_t approved{ };
 			std::size_t found{ };
+
 			for( ; approved < pack.m_count && found < manifest.size( ); ++approved, ++found ) {
 				const std::string      want = pack.m_files[ approved ].m_path;
 				const manifest_file_t& file = manifest[ found ];
@@ -38,6 +39,7 @@ namespace p2sr::modpacks {
 					return file.m_path +
 					       ( file.m_hash.empty( ) ? " couldn't be read" : " differs from the approved version" );
 			}
+
 			if( approved < pack.m_count )
 				return std::string{ pack.m_files[ approved ].m_path } + " is missing from the approved version";
 			if( found < manifest.size( ) )
@@ -53,6 +55,7 @@ namespace p2sr::modpacks {
 				out += std::isalnum( static_cast< unsigned char >( letter ) )
 				           ? static_cast< char >( std::tolower( static_cast< unsigned char >( letter ) ) )
 				           : '_';
+
 			return out;
 		}
 	}
@@ -73,6 +76,7 @@ namespace p2sr::modpacks {
 	               std::string& why ) {
 		why.clear( );
 		const approved_pack_t* named{ };
+
 		for( const approved_pack_t* pack = list; pack && pack->m_name; ++pack ) {
 			if( same_files( *pack, manifest ) )
 				return true;
@@ -83,6 +87,7 @@ namespace p2sr::modpacks {
 		why = named ? first_difference( *named, manifest ) : "it isn't on the approved list";
 		if( why.empty( ) )
 			why = "it isn't on the approved list";
+
 		return false;
 	}
 
@@ -91,11 +96,14 @@ namespace p2sr::modpacks {
 		std::vector< std::string > lines;
 		lines.push_back( "// " + name + ", manifest " + manifest_hash( manifest ) );
 		lines.push_back( "constexpr approved_file_t " + array + "[]{" );
+
 		for( const manifest_file_t& file : manifest )
 			lines.push_back( "    { \"" + file.m_path + "\", \"" + file.m_hash + "\" }," );
+
 		lines.push_back( "};" );
 		lines.push_back( "// in approved_list:" );
 		lines.push_back( "{ \"" + name + "\", " + array + ", std::size( " + array + " ) }," );
+
 		return lines;
 	}
 }

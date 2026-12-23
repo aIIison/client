@@ -23,6 +23,7 @@ namespace p2sr::modpacks {
 
 			std::memcpy( &value, bytes.data( ) + at, sizeof( value ) );
 			at += sizeof( value );
+
 			return true;
 		}
 
@@ -34,6 +35,7 @@ namespace p2sr::modpacks {
 
 			out.assign( bytes, at, terminator - at );
 			at = terminator + 1;
+
 			return true;
 		}
 
@@ -52,6 +54,7 @@ namespace p2sr::modpacks {
 		std::string lowercase_text( std::string text ) {
 			for( char& letter : text )
 				letter = lowercase( letter );
+
 			return text;
 		}
 	}
@@ -84,6 +87,7 @@ namespace p2sr::modpacks {
 		std::string extension;
 		std::string folder;
 		std::string name;
+
 		for( ;; ) {
 			if( !read_string( bytes, at, end, extension ) )
 				return false;
@@ -107,6 +111,7 @@ namespace p2sr::modpacks {
 					std::uint16_t archive{ };
 					std::uint32_t length{ };
 					std::uint16_t terminator{ };
+
 					if( !read_value( bytes, at, file.m_crc ) || !read_value( bytes, at, preload ) ||
 					    !read_value( bytes, at, archive ) || !read_value( bytes, at, file.m_offset ) ||
 					    !read_value( bytes, at, length ) || !read_value( bytes, at, terminator ) ||
@@ -117,8 +122,10 @@ namespace p2sr::modpacks {
 					file.m_size = length + preload;
 					file.m_path = folder == empty_part ? std::string{ } : folder + "/";
 					file.m_path += name;
+
 					if( extension != empty_part )
 						file.m_path += "." + extension;
+
 					file.m_path = lowercase_text( file.m_path );
 					files.push_back( std::move( file ) );
 				}
@@ -137,6 +144,7 @@ namespace p2sr::modpacks {
 			const std::string folder = slash == std::string::npos ? empty_part : file.m_path.substr( 0, slash );
 			const std::string leaf   = slash == std::string::npos ? file.m_path : file.m_path.substr( slash + 1 );
 			const std::size_t dot    = leaf.rfind( '.' );
+
 			if( leaf.empty( ) || dot == 0 || folder.empty( ) )
 				return { };
 
@@ -161,10 +169,13 @@ namespace p2sr::modpacks {
 					write_value< std::uint32_t >( body, file->m_size );
 					write_value< std::uint16_t >( body, entry_terminator );
 				}
+
 				body.push_back( '\0' );
 			}
+
 			body.push_back( '\0' );
 		}
+
 		body.push_back( '\0' );
 
 		std::string out;
@@ -172,6 +183,7 @@ namespace p2sr::modpacks {
 		write_value< std::uint32_t >( out, 1 );
 		write_value< std::uint32_t >( out, static_cast< std::uint32_t >( body.size( ) ) );
 		out += body;
+
 		return out;
 	}
 }

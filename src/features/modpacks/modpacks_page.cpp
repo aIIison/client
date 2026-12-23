@@ -51,6 +51,7 @@ namespace p2sr::modpacks {
 		append_count( detail, pack.m_unused, "other file not loaded", "other files not loaded" );
 		copy_text( row.m_detail, detail.empty( ) ? "Empty: nothing in the game's layout" : detail.c_str( ) );
 		copy_text( row.m_error, !pack.m_run_refusal.empty( ) ? pack.m_run_refusal : pack.m_error );
+
 		// a switched-on one that isn't allowed still loads, in every mode.
 		if( run_warned( pack ) && pack.m_run_refusal.empty( ) )
 			copy_text( row.m_warning, run_warning );
@@ -72,11 +73,13 @@ namespace p2sr::modpacks {
 		copy_text( m_folder, sources.m_modpacks->folder( ) );
 		Ui& ui  = *sources.m_ui;
 		m_model = ui.create_model( model_name );
+
 		if( m_model == invalid_model )
 			return false;
 
 		const bool bound = bind_model( ) && ( !sources.m_settings || add_to_settings( *sources.m_settings ) ) &&
 		                   ui.add_screen( screen_id, document );
+
 		// the list is there when the page first opens.
 		sources.m_modpacks->reload( );
 		refresh( );
@@ -106,6 +109,7 @@ namespace p2sr::modpacks {
 		bind.event< &ModpacksPage::toggle_watch >( "watch" );
 		bind.event< &ModpacksPage::reload >( "reload" );
 		bind.event< &ModpacksPage::open_folder >( "open_folder" );
+
 		// a click on a row moves the keys there, without the ring.
 		bind.event< &ModpacksPage::focus >( "point" );
 		bind.event< &ModpacksPage::key >( "key" );
@@ -144,6 +148,7 @@ namespace p2sr::modpacks {
 		const char*         order = section_labels[ load_order ];
 		add( sink, { "Apply changes on their own", "Reloads a modpack a moment after a file in its folder changes.",
 		             order, "watch reload", load_order, 0 } );
+
 		for( std::size_t index = 0; index < page.m_count; ++index )
 			add( sink, { page.m_rows[ index ].m_name, page.m_rows[ index ].m_detail, order, nullptr, load_order,
 			             static_cast< std::int32_t >( index ) + 1 } );
@@ -154,6 +159,7 @@ namespace p2sr::modpacks {
 		const std::int32_t index = page.page_index( );
 		if( index < 0 || !page.m_sources.m_settings->show( index, section ) )
 			return false;
+
 		page.focus( item, true );
 		return true;
 	}
@@ -162,9 +168,11 @@ namespace p2sr::modpacks {
 		if( m_model != invalid_model ) {
 			if( m_sources.m_settings )
 				m_sources.m_settings->unbind_navigation( m_model );
+
 			m_sources.m_ui->close( screen_id );
 			m_sources.m_ui->destroy_model( m_model );
 		}
+
 		m_model = invalid_model;
 		m_count = 0;
 	}
@@ -177,6 +185,7 @@ namespace p2sr::modpacks {
 		const std::vector< pack_info_t >& packs    = modpacks.packs( );
 		std::size_t                       on{ };
 		m_count = 0;
+
 		for( const pack_info_t& pack : packs ) {
 			if( m_count >= max_rows )
 				break;
@@ -204,6 +213,7 @@ namespace p2sr::modpacks {
 		else
 			copy_text( m_notice, "The first modpack in the list wins where two hold the same file. Reload applies what "
 			                     "changed without restarting the game." );
+
 		m_busy  = modpacks.busy( );
 		m_watch = modpacks.watch_enabled( );
 		if( m_focus > static_cast< std::int32_t >( m_count ) )
@@ -218,6 +228,7 @@ namespace p2sr::modpacks {
 
 		const bool done = m_sources.m_modpacks->set_pack_enabled( m_names[ index ], !m_rows[ index ].m_enabled );
 		refresh( );
+
 		return done;
 	}
 
@@ -232,6 +243,7 @@ namespace p2sr::modpacks {
 
 		const bool done = m_sources.m_modpacks->move_pack( m_names[ index ], places );
 		refresh( );
+
 		return done;
 	}
 
@@ -258,6 +270,7 @@ namespace p2sr::modpacks {
 				settings->end_search( );
 			else
 				close( );
+
 			return;
 		}
 
@@ -268,29 +281,36 @@ namespace p2sr::modpacks {
 			turn( key == ui_key::page_up ? -1 : 1 );
 			return;
 		}
+
 		// the other keys act on the load order's rows.
 		const auto last = static_cast< std::int32_t >( m_count );
 		const auto pack = static_cast< std::size_t >( m_focus - 1 );
+
 		switch( key ) {
 		case ui_key::up:
 		case ui_key::down:
 		case ui_key::home:
 		case ui_key::end: {
 			const std::int32_t direction = key == ui_key::up || key == ui_key::home ? -1 : 1;
+
 			// Shift moves the focused modpack, and the focus goes with it.
 			if( shift && ( key == ui_key::up || key == ui_key::down ) && m_focus_shown && m_focus > 0 ) {
 				if( move( pack, direction ) )
 					focus( std::clamp( m_focus + direction, std::int32_t{ 1 }, last ), true );
+
 				return;
 			}
+
 			std::int32_t row = m_focus;
 			if( m_focus_shown )
 				row = key == ui_key::home  ? 0
 				      : key == ui_key::end ? last
 				                           : std::clamp( m_focus + direction, std::int32_t{ 0 }, last );
+
 			focus( row, true );
 			return;
 		}
+
 		case ui_key::left:
 		case ui_key::right:
 		case ui_key::enter:
@@ -300,14 +320,17 @@ namespace p2sr::modpacks {
 				focus( m_focus, true );
 				return;
 			}
+
 			const bool on   = m_focus == 0 ? m_watch : m_rows[ pack ].m_enabled;
 			const bool flip = ( key != ui_key::left && key != ui_key::right ) || on != ( key == ui_key::right );
 			if( flip && m_focus == 0 )
 				toggle_watch( );
 			else if( flip )
 				toggle( pack );
+
 			return;
 		}
+
 		default:
 			return;
 		}
@@ -334,8 +357,10 @@ namespace p2sr::modpacks {
 		if( section >= 0 && section < section_count ) {
 			settings->set_subsection( m_model, section );
 			focus( 0, section == load_order );
+
 			return;
 		}
+
 		settings->turn_from( page_id, direction );
 	}
 

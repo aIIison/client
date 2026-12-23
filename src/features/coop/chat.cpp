@@ -6,10 +6,11 @@
 #include "shell.h"
 #include "text.h"
 
+#include <algorithm>
 #include <cstdio>
-#include <cstdlib>
 #include <cstring>
 
+// the chat: the lines the game hands it, the box's input, and the frame that shows both.
 namespace p2sr::chat {
 	namespace {
 		// RmlUi's key identifiers the chat box reads beyond ui_key's.
@@ -48,45 +49,63 @@ namespace p2sr::chat {
 
 		remove( );
 		m_sources = sources;
+
+		// how long a line stays.
 		if( m_sources.m_config ) {
-			Config& config = *m_sources.m_config;
-			m_line_setting = find_or_add(
-			    config, { line_seconds_setting, "client", "Chat", "Seconds a chat line stays",
-			              "How long a chat line stays at the bottom left of the screen, in seconds, before it fades.",
-			              setting_type_t::integer, default_line_seconds, 1.0, max_line_seconds, nullptr } );
-			m_listening_config = config.add_listener( &on_setting, this );
+			setting_info_t info{ };
+			info.m_name    = line_seconds_setting;
+			info.m_owner   = "client";
+			info.m_section = "Chat";
+			info.m_label   = "Seconds a chat line stays";
+			info.m_description =
+			    "How long a chat line stays at the bottom left of the screen, in seconds, before it fades.";
+			info.m_type    = setting_type_t::integer;
+			info.m_default = default_line_seconds;
+			info.m_minimum = 1.0;
+			info.m_maximum = max_line_seconds;
+
+			Config& config     = *m_sources.m_config;
+			m_line_setting     = find_or_add( config, info );
+			m_listening_config = config.add_listener( member_callback< &Chat::on_setting >, this );
 		}
 
+		// the box and the feed.
 		Ui& ui  = *m_sources.m_ui;
 		m_model = ui.create_model( model_name );
 		if( m_model == invalid_model )
 			return false;
 
-		if( !bind_model( ) || !ui.add_screen( screen_id, document ) ||
-		    !ui.add_hud_element( feed_element, feed_document ) ||
-		    !m_sources.m_events->add_listener< frame_event_t >( &on_frame, this ) ) {
+		const bool shown = bind_model( ) && ui.add_screen( screen_id, document ) &&
+		                   ui.add_hud_element( feed_element, feed_document );
+		if( !shown || !m_sources.m_events->add_listener< frame_event_t >( member_callback< &Chat::on_frame >, this ) ) {
 			remove( );
 			return false;
 		}
 
-		// the feed grows up from its bottom left corner, above the game's
-		// own HUD at the bottom; hidden until a line comes.
+		// the feed grows up from its bottom left corner, above the game's own HUD; hidden until a line
+		// comes.
 		ui.set_hud_element_anchor( feed_element, 0.0f, 1.0f );
 		ui.set_hud_element_position( feed_element, feed_x, feed_y );
 		ui.set_hud_element_visible( feed_element, false );
 		m_installed = true;
+
 		return true;
 	}
 
 	bool Chat::bind_model( ) {
 		model_binder_t bind{ *m_sources.m_ui, m_model, this };
+
+		// the line being typed.
 		bind.value( "input_before", m_input_view.m_before );
 		bind.value( "input_marked", m_input_view.m_marked );
 		bind.value( "input_after", m_input_view.m_after );
 		bind.value( "input_caret_first", m_input_view.m_caret_first );
+
 		bind.value( "team", m_team_view );
 		bind.value( "focus_input", m_focus_input );
 		bind.value( "scrolled", m_scrolled );
+
+		// the lines.
 		bind.list( "feed", row_fields, m_feed_rows, m_feed_count );
 		bind.list( "lines", row_fields, m_history_rows, m_history_count );
 		bind_events( bind );
@@ -95,15 +114,18 @@ namespace p2sr::chat {
 	}
 
 	void Chat::bind_events( model_binder_t& bind ) {
+		// the keys.
 		bind.event< &Chat::key >( "key" );
 		bind.event< &Chat::text >( "text" );
 		bind.event< &Chat::wheel >( "scroll" );
-		bind.event( "field_press", &on_field_press );
-		bind.event( "field_drag", &on_field_drag );
-		bind.event( "line_press", &on_line_press );
-		bind.event( "line_drag", &on_line_drag );
+		bind.event< &Chat::action >( "action" );
+
+		// the mouse.
+		bind.event< &Chat::press_field >( "field_press" );
+		bind.event< &Chat::drag_field >( "field_drag" );
+		bind.event< &Chat::press_line >( "line_press" );
+		bind.event< &Chat::drag_line >( "line_drag" );
 		bind.event< &Chat::release >( "release" );
-		bind.event( "action", &on_action );
 	}
 
 	void Chat::wheel( float notches ) {
@@ -115,109 +137,83 @@ namespace p2sr::chat {
 		m_drag = drag_t::none;
 	}
 
-	// a press on the line: the left button puts the caret under the mouse
-	// (Shift selects to it) and starts a drag; the right one pastes.
-	// arguments: text offset, button, shift.
-	void Chat::on_field_press( void* context, const char* const* arguments, std::size_t count ) {
-		std::size_t  offset{ console::LineEditor::capacity };
-		std::int32_t button{ };
-		std::int32_t shift{ };
-		if( !argument_number( arguments, count, button, 1 ) )
-			return;
+	// the left button puts the caret under the mouse (Shift selects to it) and starts a drag; the right one pastes.
+	void Chat::press_field( std::optional< std::size_t > offset, std::int32_t button, bool shift ) {
+		const std::lock_guard lock{ m_mutex };
+		m_history_focus = false;
 
-		console::argument_size( arguments, count, offset, 0 );
-		argument_number( arguments, count, shift, 2 );
-		auto&                 chat = *static_cast< Chat* >( context );
-		const std::lock_guard lock{ chat.m_mutex };
-		chat.m_history_focus = false;
-		if( button == right_button )
-			chat.m_paste = true;
-		else if( button == left_button ) {
-			chat.m_input.place( offset, shift != 0 );
-			chat.m_drag = drag_t::input;
+		// past the text there is no offset: the caret goes to the end.
+		if( button == right_button ) {
+			m_paste = true;
+		} else if( button == left_button ) {
+			m_input.place( offset.value_or( console::LineEditor::capacity ), shift );
+			m_drag = drag_t::input;
 		}
-		++chat.m_state_revision;
+
+		++m_state_revision;
 	}
 
-	void Chat::on_field_drag( void* context, const char* const* arguments, std::size_t count ) {
-		std::size_t offset{ };
-		if( !console::argument_size( arguments, count, offset, 0 ) )
+	void Chat::drag_field( std::size_t offset ) {
+		const std::lock_guard lock{ m_mutex };
+		if( m_drag != drag_t::input )
 			return;
 
-		auto&                 chat = *static_cast< Chat* >( context );
-		const std::lock_guard lock{ chat.m_mutex };
-		if( chat.m_drag != drag_t::input )
-			return;
-
-		chat.m_input.place( offset, true );
-		++chat.m_state_revision;
+		m_input.place( offset, true );
+		++m_state_revision;
 	}
 
-	// a press on a line above the box: the left button starts a selection
-	// there (Shift extends the one there is); the right one copies it.
-	// arguments: row, text offset, button, shift.
-	void Chat::on_line_press( void* context, const char* const* arguments, std::size_t count ) {
-		std::size_t  row{ };
-		std::size_t  offset{ };
-		std::int32_t button{ };
-		std::int32_t shift{ };
-		if( !console::argument_size( arguments, count, row, 0 ) || !argument_number( arguments, count, button, 2 ) )
-			return;
+	// a line above the box: the left button starts a selection there (Shift extends the one there is),
+	// the right one copies it.
+	void Chat::press_line( std::size_t row, std::optional< std::size_t > offset, std::int32_t button, bool shift ) {
+		const std::lock_guard lock{ m_mutex };
+		m_history_focus = true;
 
-		console::argument_size( arguments, count, offset, 1 );
-		argument_number( arguments, count, shift, 3 );
-		auto&                 chat = *static_cast< Chat* >( context );
-		const std::lock_guard lock{ chat.m_mutex };
-		chat.m_history_focus = true;
-		if( button == right_button )
-			chat.m_copy = true;
-		else if( button == left_button ) {
-			chat.press_history( row, offset, shift != 0 );
-			chat.m_drag = drag_t::history;
+		if( button == right_button ) {
+			m_copy = true;
+		} else if( button == left_button ) {
+			press_history( row, offset.value_or( 0 ), shift );
+			m_drag = drag_t::history;
 		}
-		++chat.m_state_revision;
+
+		++m_state_revision;
 	}
 
-	void Chat::on_line_drag( void* context, const char* const* arguments, std::size_t count ) {
-		std::size_t   row{ };
-		std::size_t   offset{ };
+	void Chat::drag_line( std::size_t row, std::size_t offset ) {
+		const std::lock_guard lock{ m_mutex };
+
 		std::uint64_t line{ };
-		if( !console::argument_size( arguments, count, row, 0 ) ||
-		    !console::argument_size( arguments, count, offset, 1 ) )
+		if( m_drag != drag_t::history || !row_line( row, line ) )
 			return;
 
-		auto&                 chat = *static_cast< Chat* >( context );
-		const std::lock_guard lock{ chat.m_mutex };
-		if( chat.m_drag != drag_t::history || !chat.row_line( row, line ) )
-			return;
-
-		chat.m_selection.extend( { line, offset } );
-		++chat.m_state_revision;
+		m_selection.extend( { line, offset } );
+		++m_state_revision;
 	}
 
-	void Chat::on_action( void* context, const char* const* arguments, std::size_t count ) {
-		auto&                 chat = *static_cast< Chat* >( context );
-		const std::lock_guard lock{ chat.m_mutex };
-		const char*           action = count > 0 && arguments[ 0 ] ? arguments[ 0 ] : "";
+	void Chat::action( const char* action ) {
+		const std::lock_guard lock{ m_mutex };
 		if( std::strcmp( action, "close" ) == 0 )
-			chat.m_close = true;
+			m_close = true;
 		else if( std::strcmp( action, "newest" ) == 0 )
-			chat.m_scroll = 0;
-		++chat.m_state_revision;
+			m_scroll = 0;
+
+		++m_state_revision;
 	}
 
 	void Chat::remove( ) {
 		close( );
+
 		if( m_sources.m_events )
 			m_sources.m_events->remove_listeners( this );
 		if( m_sources.m_config && m_listening_config )
-			m_sources.m_config->remove_listener( &on_setting, this );
+			m_sources.m_config->remove_listener( member_callback< &Chat::on_setting >, this );
+
 		m_listening_config = false;
 		if( m_sources.m_ui && m_model != invalid_model ) {
 			m_sources.m_ui->close( screen_id );
 			m_sources.m_ui->remove_hud_element( feed_element );
 			m_sources.m_ui->destroy_model( m_model );
 		}
+
 		m_model         = invalid_model;
 		m_line_setting  = invalid_setting;
 		m_installed     = false;
@@ -230,12 +226,17 @@ namespace p2sr::chat {
 		m_sources = { };
 	}
 
-	// ---- the game's lines and binds -------------------------------------------------
+	// -- the game's lines and binds --
+
+	bool Chat::hud_shown( ) const {
+		return !m_sources.m_hud || m_sources.m_hud( m_sources.m_context );
+	}
 
 	bool Chat::receive( std::int32_t player, std::int32_t filter, const char* text, const void* source ) {
-		if( !m_installed || ( m_sources.m_hud && !m_sources.m_hud( m_sources.m_context ) ) )
+		if( !m_installed || !hud_shown( ) )
 			return false;
 
+		// the line, and what it is judged against.
 		char clean[ line_t::text_capacity ];
 		clean_text( text, clean, sizeof( clean ) );
 
@@ -247,9 +248,11 @@ namespace p2sr::chat {
 		context.m_client_names      = names;
 		context.m_client_name_count = m_renames.names( time, names );
 
+		// does it show? count and remember those that don't.
 		const verdict_t   verdict = judge_line( player, filter, clean, context );
 		const std::size_t index   = static_cast< std::size_t >( verdict );
 		++m_judged[ index ];
+
 		if( verdict != verdict_t::shown ) {
 			copy_text( m_kept_out[ index ], clean );
 			return true;
@@ -257,6 +260,7 @@ namespace p2sr::chat {
 
 		if( m_history.add( clean, player, time, source ) )
 			m_feed_dirty = true;
+
 		return true;
 	}
 
@@ -267,15 +271,19 @@ namespace p2sr::chat {
 	}
 
 	bool Chat::open( bool team ) {
-		if( !m_installed || ( m_sources.m_hud && !m_sources.m_hud( m_sources.m_context ) ) )
+		if( !m_installed || !hud_shown( ) )
 			return false;
 
 		Ui& ui = *m_sources.m_ui;
-		if( !ui.available( ) || !( ui.open( screen_id ) || ui.showing( screen_id ) ) )
+		if( !ui.available( ) )
+			return false;
+		if( !ui.open( screen_id ) && !ui.showing( screen_id ) )
 			return false;
 
 		m_open = true;
 		m_swallow_text.store( true, std::memory_order_relaxed );
+
+		// a fresh box.
 		{
 			const std::lock_guard lock{ m_mutex };
 			m_team          = team;
@@ -290,9 +298,11 @@ namespace p2sr::chat {
 			m_pending.clear( );
 			++m_state_revision;
 		}
+
 		// the feed hides while the box shows the same lines.
 		m_feed_dirty = true;
 		frame( );
+
 		return true;
 	}
 
@@ -303,11 +313,12 @@ namespace p2sr::chat {
 		m_open = false;
 		if( m_sources.m_ui )
 			m_sources.m_ui->close( screen_id );
+
 		// the feed shows again from its next frame.
 		m_feed_dirty = true;
 	}
 
-	// ---- the screen's input ---------------------------------------------------------
+	// -- the screen's input --
 
 	void Chat::key( std::int32_t key, bool control, bool shift ) {
 		const std::lock_guard lock{ m_mutex };
@@ -315,60 +326,75 @@ namespace p2sr::chat {
 		if( control ) {
 			control_key( key, shift );
 			++m_state_revision;
+
 			return;
 		}
 
+		// Shift+Insert pastes.
 		if( shift && key == key_insert ) {
 			m_paste = true;
 			++m_state_revision;
+
 			return;
 		}
 
+		// any other key belongs to the line, not to the lines above.
 		if( key != ui_key::page_up && key != ui_key::page_down )
 			m_history_focus = false;
 
 		switch( key ) {
 		case ui_key::enter:
 		case ui_key::numpad_enter: {
-			// Enter sends and closes, as the game's box does; a blank line
-			// only closes.
+			// Enter sends and closes, as the game's box does; a blank line only closes.
 			char line[ console::LineEditor::capacity + 16 ];
 			if( say_line( m_input.text( ), m_team, line, sizeof( line ) ) )
 				m_pending.emplace_back( line );
+
 			m_input.clear( );
 			m_close = true;
 			break;
 		}
+
 		case ui_key::escape:
 			m_close = true;
 			break;
+
 		case ui_key::page_up:
 			scroll_by( static_cast< std::ptrdiff_t >( box_rows - 1 ) );
 			break;
+
 		case ui_key::page_down:
 			scroll_by( -static_cast< std::ptrdiff_t >( box_rows - 1 ) );
 			break;
+
 		case ui_key::left:
 			m_input.left( shift );
 			break;
+
 		case ui_key::right:
 			m_input.right( shift );
 			break;
+
 		case ui_key::home:
 			m_input.home( shift );
 			break;
+
 		case ui_key::end:
 			m_input.end( shift );
 			break;
+
 		case key_backspace:
 			m_input.backspace( );
 			break;
+
 		case ui_key::del:
 			m_input.erase( );
 			break;
+
 		default:
 			return;
 		}
+
 		++m_state_revision;
 	}
 
@@ -396,8 +422,7 @@ namespace p2sr::chat {
 		if( !text || !text[ 0 ] )
 			return;
 
-		// the say bind's own character, typed as it opened the box: no key
-		// went down since.
+		// the say bind's own character, typed as it opened the box: no key went down since.
 		if( m_swallow_text.exchange( false, std::memory_order_relaxed ) )
 			return;
 
@@ -413,15 +438,18 @@ namespace p2sr::chat {
 
 	void Chat::scroll( float lines ) {
 		const std::lock_guard lock{ m_mutex };
+
 		// the wheel's delta is positive towards the user: down, to newer lines.
 		scroll_by( static_cast< std::ptrdiff_t >( -lines ) );
 	}
 
+	// up for more, but never past the newest line.
 	void Chat::scroll_by( std::ptrdiff_t lines ) {
 		if( lines < 0 && static_cast< std::size_t >( -lines ) >= m_scroll )
 			m_scroll = 0;
 		else
 			m_scroll += static_cast< std::size_t >( lines );
+
 		++m_state_revision;
 	}
 
@@ -436,7 +464,7 @@ namespace p2sr::chat {
 		key( ui_key::enter, false, false );
 	}
 
-	// ---- selections -----------------------------------------------------------------
+	// -- selections --
 
 	bool Chat::row_line( std::size_t row, std::uint64_t& line ) const noexcept {
 		if( row >= m_row_line_count )
@@ -457,8 +485,8 @@ namespace p2sr::chat {
 			m_selection.start( { line, offset } );
 	}
 
-	// Ctrl+C and Ctrl+X in the line: its selection goes on the clipboard at
-	// the next frame, the game thread's; a cut takes it out now.
+	// the line's selection goes on the clipboard at the next frame, the game thread's; a cut takes it
+	// out now.
 	void Chat::copy_field( bool cut ) {
 		if( !m_input.selected( ) )
 			return;
@@ -473,9 +501,12 @@ namespace p2sr::chat {
 	                           std::size_t to_offset ) {
 		const std::lock_guard lock{ m_mutex };
 		std::uint64_t         line{ };
+
 		press_history( from_row, from_offset, false );
+
 		if( row_line( to_row, line ) )
 			m_selection.extend( { line, to_offset } );
+
 		m_history_focus = true;
 		++m_state_revision;
 	}
@@ -497,11 +528,12 @@ namespace p2sr::chat {
 		const std::lock_guard lock{ m_mutex };
 		start = m_input.selection_start( );
 		end   = m_input.selection_end( );
+
 		return m_input.selected( );
 	}
 
-	// the clipboard is read here, on the game thread, as the OS layer asks;
-	// pasted lines join with spaces into one chat line.
+	// the clipboard is read on the game thread, as the OS layer asks; pasted lines join into one chat
+	// line.
 	void Chat::paste( ) {
 		std::string clipboard;
 		if( os::paste_text( clipboard ) )
@@ -509,17 +541,21 @@ namespace p2sr::chat {
 	}
 
 	void Chat::copy_history( ) {
+		// what is selected now.
 		console::OutputSelection selection;
 		{
 			const std::lock_guard lock{ m_mutex };
 			selection = m_selection;
 		}
+
 		if( selection.empty( ) )
 			return;
 
+		// put it on the clipboard, and say so.
 		std::size_t       lines{ };
 		const std::string text   = selection_text( m_history, selection, lines );
 		const bool        copied = os::copy_text( text.c_str( ) );
+
 		if( m_sources.m_ui ) {
 			char message[ 64 ];
 			std::snprintf( message, sizeof( message ),
@@ -528,25 +564,22 @@ namespace p2sr::chat {
 		}
 	}
 
-	// ---- the frame ------------------------------------------------------------------
+	// -- the frame --
 
-	void Chat::on_frame( void* context, const frame_event_t& ) {
-		auto& chat = *static_cast< Chat* >( context );
+	void Chat::on_frame( const frame_event_t& ) {
 		// nothing to do while the feed is empty and the box closed.
-		if( !chat.m_open && chat.m_feed_count == 0 && !chat.m_feed_dirty )
+		if( !m_open && m_feed_count == 0 && !m_feed_dirty )
 			return;
 
-		chat.frame( );
+		frame( );
 	}
 
-	void Chat::on_setting( void* context, setting_id_t setting ) {
-		auto& chat = *static_cast< Chat* >( context );
-		if( setting == chat.m_line_setting && chat.m_feed_count > 0 )
-			chat.m_feed_dirty = true;
+	void Chat::on_setting( setting_id_t setting ) {
+		if( setting == m_line_setting && m_feed_count > 0 )
+			m_feed_dirty = true;
 	}
 
-	// the feed's clock, in seconds; read only when a line comes or
-	// something shows.
+	// the feed's clock, in seconds; read only when a line comes or something shows.
 	double Chat::now( ) const {
 		if( m_sources.m_clock )
 			return m_sources.m_clock( m_sources.m_context );
@@ -565,42 +598,10 @@ namespace p2sr::chat {
 		if( !m_installed )
 			return;
 
-		const bool enabled = !m_sources.m_hud || m_sources.m_hud( m_sources.m_context );
-		if( m_open ) {
-			bool                       close_now{ };
-			bool                       copy_now{ };
-			bool                       paste_now{ };
-			bool                       put_clipboard{ };
-			std::vector< std::string > pending;
-			std::string                clipboard;
-			{
-				const std::lock_guard lock{ m_mutex };
-				close_now       = m_close || !enabled;
-				copy_now        = m_copy;
-				paste_now       = m_paste;
-				put_clipboard   = m_put_clipboard;
-				m_close         = false;
-				m_copy          = false;
-				m_paste         = false;
-				m_put_clipboard = false;
-				pending.swap( m_pending );
-				clipboard.swap( m_clipboard );
-			}
-			if( put_clipboard )
-				os::copy_text( clipboard.c_str( ) );
-			if( copy_now )
-				copy_history( );
-			if( paste_now )
-				paste( );
-			for( const std::string& line : pending ) {
-				m_sources.m_run( m_sources.m_context, line.c_str( ) );
-				if( m_sent.size( ) == sent_kept )
-					m_sent.erase( m_sent.begin( ) );
-				m_sent.push_back( line );
-			}
-			if( close_now )
-				close( );
-		}
+		const bool enabled = hud_shown( );
+		if( m_open )
+			run_box( enabled );
+
 		// the HUD off, the feed lets its lines go; the game's own chat has the next.
 		if( !enabled ) {
 			m_feed_count    = 0;
@@ -609,82 +610,140 @@ namespace p2sr::chat {
 			m_feed_dirty    = true;
 		}
 
+		// show both.
 		update_feed( now( ) );
 		if( m_open )
 			build_box( );
 	}
+	// does what the box's input asked for since the last frame.
+	void Chat::run_box( bool enabled ) {
+		bool                       close_now{ };
+		bool                       copy_now{ };
+		bool                       paste_now{ };
+		bool                       put_clipboard{ };
+		std::vector< std::string > pending;
+		std::string                clipboard;
 
-	// the feed's rows: the lines that came since it last started over, each
-	// faded once it has stayed its time or feed_shown newer lines came. faded rows keep
-	// their place (the feed grows up from its bottom, so they sit above
-	// the shown ones) until every row has faded; then the rows go and the
-	// feed starts over. the work runs only when a line comes or a row is due
-	// to fade, never on the frames between.
+		// take the requests, holding the lock only for that.
+		{
+			const std::lock_guard lock{ m_mutex };
+			close_now       = m_close || !enabled;
+			copy_now        = m_copy;
+			paste_now       = m_paste;
+			put_clipboard   = m_put_clipboard;
+			m_close         = false;
+			m_copy          = false;
+			m_paste         = false;
+			m_put_clipboard = false;
+			pending.swap( m_pending );
+			clipboard.swap( m_clipboard );
+		}
+
+		// the clipboard.
+		if( put_clipboard )
+			os::copy_text( clipboard.c_str( ) );
+		if( copy_now )
+			copy_history( );
+		if( paste_now )
+			paste( );
+
+		// the say lines.
+		for( const std::string& line : pending ) {
+			m_sources.m_run( m_sources.m_context, line.c_str( ) );
+			if( m_sent.size( ) == sent_kept )
+				m_sent.erase( m_sent.begin( ) );
+
+			m_sent.push_back( line );
+		}
+
+		if( close_now )
+			close( );
+	}
+
+	// faded rows keep their place, above the shown ones, until every row has faded; then the feed starts
+	// over. it works only when a line comes or a row is due to fade, never on the frames between.
 	void Chat::update_feed( double time ) {
 		if( !m_feed_dirty && time < m_next_change )
 			return;
 
-		m_feed_dirty         = false;
-		const double seconds = line_seconds( );
-		for( ;; ) {
+		m_feed_dirty = false;
+		add_feed_lines( time );
+		fades_t fades = fade_rows( time );
+
+		// every row faded: they go once the last fade is over.
+		while( m_feed_count > 0 && !fades.m_any_shown && time >= fades.m_last + fade_seconds ) {
+			m_feed_count    = 0;
+			m_feed_flushing = false;
+
+			// lines that waited for a full feed come in now.
+			if( !m_history.size( ) || m_history.newest( ).m_sequence <= m_feed_last )
+				break;
+
 			add_feed_lines( time );
-
-			double next{ time + 3600.0 };
-			double last_fade{ };
-			bool   any_shown{ };
-			for( std::size_t index = 0; index < m_feed_count; ++index ) {
-				row_t&        row  = m_feed_rows[ index ];
-				const line_t* line = m_history.find( row.m_line );
-				double        fade = line ? line->m_time + seconds : time;
-				if( index + feed_shown < m_feed_count ) {
-					const line_t* newer = m_history.find( m_feed_rows[ index + feed_shown ].m_line );
-					if( newer && newer->m_time < fade )
-						fade = newer->m_time;
-				}
-				if( m_feed_flushing && m_flush_time < fade )
-					fade = m_flush_time;
-				row.m_faded = time >= fade;
-				if( !row.m_faded && fade < next )
-					next = fade;
-				any_shown = any_shown || !row.m_faded;
-				if( fade > last_fade )
-					last_fade = fade;
-			}
-
-			// every row faded: they go once the last fade is over.
-			if( m_feed_count > 0 && !any_shown ) {
-				if( time < last_fade + fade_seconds )
-					next = last_fade + fade_seconds;
-				else {
-					m_feed_count    = 0;
-					m_feed_flushing = false;
-					// lines that waited for a full feed come in now.
-					if( m_history.size( ) && m_history.newest( ).m_sequence > m_feed_last )
-						continue;
-				}
-			}
-			m_next_change = next;
-			break;
+			fades = fade_rows( time );
 		}
 
+		const bool fading_out = m_feed_count > 0 && !fades.m_any_shown;
+		m_next_change         = fading_out ? fades.m_last + fade_seconds : fades.m_next;
+
+		// the feed hides while the box shows the same lines.
 		const bool shown = m_feed_count > 0 && !m_open;
 		if( shown != m_feed_shown ) {
 			m_feed_shown = shown;
 			m_sources.m_ui->set_hud_element_visible( feed_element, shown );
 		}
+
 		m_sources.m_ui->dirty( m_model, "feed" );
 	}
 
-	// new lines join while there is room; a full feed fades every row
-	// and starts over (rare: feed_capacity lines in one line's time).
+	// marks the rows that have faded by time.
+	Chat::fades_t Chat::fade_rows( double time ) {
+		fades_t fades{ };
+		fades.m_next = time + 3600.0;
+
+		for( std::size_t index = 0; index < m_feed_count; ++index ) {
+			row_t&       row  = m_feed_rows[ index ];
+			const double fade = fade_time( index, time );
+			row.m_faded       = time >= fade;
+
+			if( !row.m_faded )
+				fades.m_next = std::min( fades.m_next, fade );
+
+			fades.m_last      = std::max( fades.m_last, fade );
+			fades.m_any_shown = fades.m_any_shown || !row.m_faded;
+		}
+
+		return fades;
+	}
+
+	// when a row fades: once it has stayed its time, feed_shown newer lines came, or a full feed goes.
+	double Chat::fade_time( std::size_t index, double time ) const {
+		const line_t* line = m_history.find( m_feed_rows[ index ].m_line );
+		double        fade = line ? line->m_time + line_seconds( ) : time;
+
+		if( index + feed_shown < m_feed_count ) {
+			const line_t* newer = m_history.find( m_feed_rows[ index + feed_shown ].m_line );
+			if( newer )
+				fade = std::min( fade, newer->m_time );
+		}
+
+		if( m_feed_flushing )
+			fade = std::min( fade, m_flush_time );
+
+		return fade;
+	}
+
+	// new lines join while there is room; a full feed fades every row and starts over.
 	void Chat::add_feed_lines( double time ) {
 		for( std::size_t index = 0; !m_feed_flushing && index < m_history.size( ); ++index ) {
 			const line_t& line = m_history.at( index );
 			if( line.m_sequence <= m_feed_last )
 				continue;
+
 			if( m_feed_count == feed_capacity ) {
 				m_feed_flushing = true;
 				m_flush_time    = time;
+
 				return;
 			}
 
@@ -693,29 +752,39 @@ namespace p2sr::chat {
 		}
 	}
 
-	// the box's lines: the newest box_rows (scrolled up by m_scroll), oldest
-	// first, with what is selected of them, and the line being typed.
+	// the box's lines: the newest box_rows (scrolled up by m_scroll), oldest first, and the line being
+	// typed.
 	void Chat::build_box( ) {
 		const std::lock_guard lock{ m_mutex };
-		const std::uint64_t   newest = m_history.size( ) ? m_history.newest( ).m_sequence : 0;
+
+		// did anything change since it was built?
+		const std::uint64_t newest = m_history.size( ) ? m_history.newest( ).m_sequence : 0;
 		if( m_built_revision == m_state_revision && m_built_newest == newest )
 			return;
 
-		m_built_revision            = m_state_revision;
-		m_built_newest              = newest;
+		m_built_revision = m_state_revision;
+		m_built_newest   = newest;
+
+		// no further up than the oldest line.
 		const std::size_t size      = m_history.size( );
 		const std::size_t max_lines = size > box_rows ? size - box_rows : 0;
+
 		if( m_scroll > max_lines )
 			m_scroll = max_lines;
+
+		// the lines in view, with what is selected of them.
 		const std::size_t end   = size - m_scroll;
 		const std::size_t start = end > box_rows ? end - box_rows : 0;
 		m_history_count         = end - start;
 		m_row_line_count        = m_history_count;
+
 		for( std::size_t index = 0; index < m_history_count; ++index ) {
 			const line_t& line = m_history.at( start + index );
 			make_row( line, m_selection, m_history_rows[ index ] );
 			m_row_lines[ index ] = line.m_sequence;
 		}
+
+		// the line being typed.
 		console::view_field( m_input, m_input_view );
 		m_team_view   = m_team;
 		m_focus_input = !m_history_focus;

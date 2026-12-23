@@ -18,6 +18,7 @@ namespace p2sr::modpacks {
 			for( const mount_t& mount : mounts )
 				for( const file_state_t& file : mount.m_files )
 					found.emplace( file.m_path, winner_t{ &mount, &file } );
+
 			return found;
 		}
 
@@ -59,12 +60,14 @@ namespace p2sr::modpacks {
 				else
 					out.push_back( index );
 			}
+
 			return out;
 		}
 
 		const std::size_t kept = kept_tail( before, after );
 		for( std::size_t index = 0; index + kept < before.size( ); ++index )
 			out.push_back( index );
+
 		return out;
 	}
 
@@ -74,9 +77,11 @@ namespace p2sr::modpacks {
 
 		const std::vector< std::size_t > out = leaving( before, after );
 		std::vector< mount_t >           now;
+
 		for( std::size_t index = 0; index < before.size( ); ++index )
 			if( before[ index ].m_streams || std::find( out.begin( ), out.end( ), index ) == out.end( ) )
 				now.push_back( before[ index ] );
+
 		return now;
 	}
 
@@ -85,6 +90,7 @@ namespace p2sr::modpacks {
 		for( const mount_t& mount : mounts )
 			if( !mount.m_run_refused )
 				kept.push_back( mount );
+
 		return kept;
 	}
 
@@ -99,6 +105,7 @@ namespace p2sr::modpacks {
 			if( now == new_winners.end( ) || !same_winner( winner, now->second ) )
 				changed.push_back( path );
 		}
+
 		for( const auto& [ path, winner ] : new_winners )
 			if( old_winners.find( path ) == old_winners.end( ) )
 				changed.push_back( path );
@@ -129,17 +136,21 @@ namespace p2sr::modpacks {
 			case reload_t::material:
 				changes.m_materials.push_back( path );
 				break;
+
 			case reload_t::model:
 				++changes.m_models;
 				break;
+
 			case reload_t::sound:
 				changes.m_sounds.push_back( path );
 				break;
+
 			case reload_t::later:
 				++changes.m_later;
 				break;
 			}
 		}
+
 		std::sort( changes.m_materials.begin( ), changes.m_materials.end( ) );
 		std::sort( changes.m_sounds.begin( ), changes.m_sounds.end( ) );
 
@@ -160,6 +171,7 @@ namespace p2sr::modpacks {
 		for( const std::size_t index : leaving( mounted, plan ) )
 			if( mounted[ index ].m_streams )
 				return wait_t::streaming;
+
 		if( changes.m_models > 0 )
 			return models_reload ? wait_t::level_end : wait_t::models;
 
@@ -191,11 +203,14 @@ namespace p2sr::modpacks {
 
 		for( const char* at = path; *at; ++at ) {
 			const char letter = *at == '\\' ? '/' : lowercase( *at );
+
 			// one slash between parts, none in front.
 			if( letter == '/' && ( out.empty( ) || out.back( ) == '/' ) )
 				continue;
+
 			out.push_back( letter );
 		}
+
 		while( out.compare( 0, 2, "./" ) == 0 )
 			out.erase( 0, 2 );
 
@@ -238,6 +253,7 @@ namespace p2sr::modpacks {
 				if( valid_pack_name( pack.m_name ) && !seen )
 					order.push_back( std::move( pack ) );
 			}
+
 			entry.clear( );
 			if( *at == '\0' )
 				break;
@@ -251,6 +267,7 @@ namespace p2sr::modpacks {
 		for( const pack_order_t& pack : order ) {
 			if( !text.empty( ) )
 				text += ',';
+
 			text += pack.m_name + ( pack.m_enabled ? ":1" : ":0" );
 		}
 
@@ -263,6 +280,7 @@ namespace p2sr::modpacks {
 		for( const pack_order_t& pack : saved )
 			if( std::find( found.begin( ), found.end( ), pack.m_name ) != found.end( ) )
 				merged.push_back( pack );
+
 		for( const std::string& name : found ) {
 			const bool known = std::any_of( merged.begin( ), merged.end( ),
 			                                [ &name ]( const pack_order_t& pack ) { return pack.m_name == name; } );

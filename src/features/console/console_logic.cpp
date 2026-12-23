@@ -24,6 +24,7 @@ namespace p2sr::console {
 			std::size_t length{ };
 			while( typed[ length ] && typed[ length ] != ' ' && typed[ length ] != '\t' )
 				++length;
+
 			return length;
 		}
 	}
@@ -50,6 +51,7 @@ namespace p2sr::console {
 		for( const char* at = text; *at; ) {
 			const std::size_t size = character_size( *at );
 			std::size_t       have{ 1 };
+
 			while( have < size && at[ have ] && continuation( at[ have ] ) )
 				++have;
 
@@ -62,8 +64,10 @@ namespace p2sr::console {
 				m_caret += size;
 				inserted = true;
 			}
+
 			at += have;
 		}
+
 		m_anchor = m_caret;
 
 		return inserted;
@@ -80,6 +84,7 @@ namespace p2sr::console {
 		std::memmove( m_text + m_caret, m_text + end, m_length - end + 1 );
 		m_length -= end - m_caret;
 		m_anchor = m_caret;
+
 		return true;
 	}
 
@@ -95,6 +100,7 @@ namespace p2sr::console {
 		m_length -= m_caret - start;
 		m_caret  = start;
 		m_anchor = start;
+
 		return true;
 	}
 
@@ -105,6 +111,7 @@ namespace p2sr::console {
 		--m_caret;
 		while( m_caret > 0 && continuation( m_text[ m_caret ] ) )
 			--m_caret;
+
 		return true;
 	}
 
@@ -115,6 +122,7 @@ namespace p2sr::console {
 		++m_caret;
 		while( m_caret < m_length && continuation( m_text[ m_caret ] ) )
 			++m_caret;
+
 		return true;
 	}
 
@@ -123,6 +131,7 @@ namespace p2sr::console {
 			moved    = moved || m_anchor != m_caret;
 			m_anchor = m_caret;
 		}
+
 		return moved;
 	}
 
@@ -131,6 +140,7 @@ namespace p2sr::console {
 			m_caret = selection_start( );
 			return moved( true, false );
 		}
+
 		return moved( step_left( ), extend );
 	}
 
@@ -139,6 +149,7 @@ namespace p2sr::console {
 			m_caret = selection_end( );
 			return moved( true, false );
 		}
+
 		return moved( step_right( ), extend );
 	}
 
@@ -146,8 +157,10 @@ namespace p2sr::console {
 		const std::size_t from = m_caret;
 		while( m_caret > 0 && m_text[ m_caret - 1 ] == ' ' )
 			--m_caret;
+
 		while( m_caret > 0 && m_text[ m_caret - 1 ] != ' ' )
 			--m_caret;
+
 		return moved( m_caret != from, extend );
 	}
 
@@ -155,20 +168,24 @@ namespace p2sr::console {
 		const std::size_t from = m_caret;
 		while( m_caret < m_length && m_text[ m_caret ] != ' ' )
 			++m_caret;
+
 		while( m_caret < m_length && m_text[ m_caret ] == ' ' )
 			++m_caret;
+
 		return moved( m_caret != from, extend );
 	}
 
 	bool LineEditor::home( bool extend ) noexcept {
 		const bool at_start = m_caret == 0;
 		m_caret             = 0;
+
 		return moved( !at_start, extend );
 	}
 
 	bool LineEditor::end( bool extend ) noexcept {
 		const bool at_end = m_caret == m_length;
 		m_caret           = m_length;
+
 		return moved( !at_end, extend );
 	}
 
@@ -176,6 +193,7 @@ namespace p2sr::console {
 		m_caret = offset < m_length ? offset : m_length;
 		while( m_caret > 0 && continuation( m_text[ m_caret ] ) )
 			--m_caret;
+
 		moved( true, extend );
 	}
 
@@ -198,6 +216,7 @@ namespace p2sr::console {
 		m_length -= end - start;
 		m_caret  = start;
 		m_anchor = start;
+
 		return true;
 	}
 
@@ -240,13 +259,16 @@ namespace p2sr::console {
 
 		const std::string* single{ };
 		std::string        joined;
+
 		for( const std::string& line : lines ) {
 			const std::string trimmed = trim( line );
 			if( trimmed.empty( ) )
 				continue;
+
 			single = joined.empty( ) ? &line : nullptr;
 			if( !joined.empty( ) )
 				joined += separator ? separator : "; ";
+
 			joined += trimmed;
 		}
 
@@ -264,6 +286,7 @@ namespace p2sr::console {
 				m_entries.erase( m_entries.begin( ), m_entries.begin( ) + static_cast< std::ptrdiff_t >(
 				                                                              m_entries.size( ) - max_entries ) );
 		}
+
 		reset( );
 	}
 
@@ -289,19 +312,23 @@ namespace p2sr::console {
 			text += entry;
 			text += '\n';
 		}
+
 		return text;
 	}
 
 	void History::load( const std::string& text ) {
 		m_entries.clear( );
 		std::size_t start{ };
+
 		while( start < text.size( ) ) {
 			std::size_t end = text.find( '\n', start );
 			if( end == std::string::npos )
 				end = text.size( );
+
 			add( text.substr( start, end - start ).c_str( ) );
 			start = end + 1;
 		}
+
 		reset( );
 	}
 
@@ -360,6 +387,7 @@ namespace p2sr::console {
 
 		while( *typed == ' ' || *typed == '\t' )
 			++typed;
+
 		const std::size_t length = word_length( typed );
 		if( length == 0 )
 			return;
@@ -371,6 +399,7 @@ namespace p2sr::console {
 					return;
 				}
 			}
+
 			return;
 		}
 
@@ -378,6 +407,7 @@ namespace p2sr::console {
 			if( starts_without_case( entry.m_name.c_str( ), typed, length ) && !visit( entry ) )
 				return;
 		}
+
 		for( const command_entry_t& entry : m_entries ) {
 			if( !starts_without_case( entry.m_name.c_str( ), typed, length ) &&
 			    contains_without_case( entry.m_name.c_str( ), typed ) && !visit( entry ) )
@@ -392,12 +422,14 @@ namespace p2sr::console {
 
 		match_list_t list{ out, max, first, 0 };
 		each_match( typed, [ &list ]( const command_entry_t& entry ) { return list.add( entry ); } );
+
 		return list.m_count;
 	}
 
 	std::size_t Completions::total( const char* typed ) const {
 		std::size_t count{ };
 		each_match( typed, [ &count ]( const command_entry_t& ) { return ++count > 0; } );
+
 		return count;
 	}
 
@@ -407,6 +439,7 @@ namespace p2sr::console {
 
 		while( *typed == ' ' || *typed == '\t' )
 			++typed;
+
 		const std::size_t length = word_length( typed );
 		return length > 0 && typed[ length ] != '\0';
 	}
@@ -418,6 +451,7 @@ namespace p2sr::console {
 		const auto count = static_cast< std::int32_t >( total );
 		if( selected < 0 || selected >= count )
 			return back ? count - 1 : 0;
+
 		return ( selected + ( back ? count - 1 : 1 ) ) % count;
 	}
 
@@ -430,6 +464,7 @@ namespace p2sr::console {
 			return index;
 		if( index >= first + shown )
 			return index - shown + 1;
+
 		return first;
 	}
 
@@ -440,9 +475,11 @@ namespace p2sr::console {
 		case console_kind_t::colored:
 			std::snprintf( out, sizeof( out ), "#%06X", static_cast< unsigned >( line.m_color & 0xFFFFFFu ) );
 			break;
+
 		case console_kind_t::developer:
 			copy_text( out, "#868C96" );
 			break;
+
 		default:
 			copy_text( out, "#C9CDD3" );
 			break;
@@ -459,11 +496,13 @@ namespace p2sr::console {
 				out[ length++ ] = line.m_text[ at ];
 				continue;
 			}
+
 			// to the next multiple of four columns, counting bytes.
 			do
 				out[ length++ ] = ' ';
 			while( length % 4 != 0 && length + 1 < capacity );
 		}
+
 		out[ length ] = '\0';
 		return length;
 	}
@@ -488,6 +527,7 @@ namespace p2sr::console {
 			start( at );
 			return;
 		}
+
 		m_focus = at;
 	}
 
@@ -506,8 +546,10 @@ namespace p2sr::console {
 		if( m_all ) {
 			from = 0;
 			to   = length;
+
 			return true;
 		}
+
 		if( empty( ) )
 			return false;
 
@@ -518,6 +560,7 @@ namespace p2sr::console {
 
 		from = line == first.m_line ? std::min( first.m_offset, length ) : 0;
 		to   = line == last.m_line ? std::min( last.m_offset, length ) : length;
+
 		return true;
 	}
 
@@ -543,11 +586,14 @@ namespace p2sr::console {
 			const std::size_t length = shown_text( line, shown, sizeof( shown ) );
 			std::size_t       from{ };
 			std::size_t       to{ };
+
 			if( !copy.m_selection->range( line.m_sequence, length, from, to ) )
 				// older than the selection: nothing further back is in it.
 				return !copy.m_reached;
+
 			copy.m_reached = true;
 			copy.m_pieces.push_back( { std::string{ shown + from, to - from }, line.m_continued } );
+
 			return true;
 		}
 	}
@@ -565,8 +611,10 @@ namespace p2sr::console {
 		for( auto piece = copy.m_pieces.rbegin( ); piece != copy.m_pieces.rend( ); ++piece ) {
 			if( piece != copy.m_pieces.rbegin( ) && !piece->m_continued )
 				text += '\n';
+
 			text += piece->m_text;
 		}
+
 		lines = copy.m_pieces.size( );
 		return text;
 	}
@@ -577,8 +625,10 @@ namespace p2sr::console {
 			const std::size_t length = std::strlen( row.m_text );
 			std::size_t       from{ };
 			std::size_t       to{ };
+
 			if( !selection.range( row.m_line, length, from, to ) )
 				from = to = length;
+
 			copy_text( row.m_before, sizeof( row.m_before ), row.m_text, from );
 			copy_text( row.m_marked, sizeof( row.m_marked ), row.m_text + from, to - from );
 			copy_text( row.m_after, sizeof( row.m_after ), row.m_text + to );
@@ -617,19 +667,23 @@ namespace p2sr::console {
 				walk.m_result.m_any    = true;
 				walk.m_result.m_newest = line.m_sequence;
 			}
+
 			if( !matches( line, request.m_filter ) )
 				return true;
 
 			++walk.m_result.m_matching;
+
 			// newer than the anchor while scrolled up: the view stays put, above them.
 			if( !walk.m_follow && line.m_sequence > request.m_anchor ) {
 				++walk.m_scroll;
 				return true;
 			}
+
 			if( walk.m_seen++ < walk.m_request->m_scroll )
 				return true;
 			if( walk.m_result.m_rows < walk.m_capacity )
 				format( line, walk.m_rows[ walk.m_result.m_rows++ ] );
+
 			// without a filter every line matches: the count needs no walk past the rows.
 			return walk.m_result.m_rows < walk.m_capacity || ( request.m_filter && request.m_filter[ 0 ] );
 		}
@@ -640,8 +694,10 @@ namespace p2sr::console {
 			    &request, rows, capacity, request.m_scroll, { }, 0, request.m_scroll == 0 || !request.m_anchored };
 			const std::size_t total = log.count( );
 			log.visit( &visit_line, &walk );
+
 			if( !request.m_filter || !request.m_filter[ 0 ] )
 				walk.m_result.m_matching = std::max( walk.m_result.m_matching, total );
+
 			return walk;
 		}
 	}
@@ -668,6 +724,7 @@ namespace p2sr::console {
 	float console_height_pixels( float percent, float screen, float dp ) noexcept {
 		const float least = console_min_height_dp * dp;
 		const float most  = std::max< float >( least, screen - console_bottom_margin_dp * dp );
+
 		return std::clamp( percent * screen / 100.0f, least, most );
 	}
 

@@ -15,9 +15,11 @@ namespace p2sr::settings {
 		while( *query ) {
 			while( *query == ' ' )
 				++query;
+
 			std::size_t length = 0;
 			while( query[ length ] && query[ length ] != ' ' )
 				++length;
+
 			if( length == 0 )
 				break;
 
@@ -27,6 +29,7 @@ namespace p2sr::settings {
 			bool found{ };
 			for( std::size_t index = 0; index < text_count && !found; ++index )
 				found = texts[ index ] && contains_without_case( texts[ index ], word );
+
 			if( !found )
 				return false;
 		}
@@ -44,6 +47,7 @@ namespace p2sr::settings {
 			return;
 
 		m_changed = true;
+
 		// a row that goes shows nothing at once; one that shows something
 		// new fades in.
 		const bool turned = kept.m_turned;
@@ -75,11 +79,13 @@ namespace p2sr::settings {
 		const char* const texts[]{ entry.m_label,    entry.m_description,    entry.m_section,
 		                           entry.m_keywords, search.m_page->m_label, entry.m_places };
 		const bool        placed = entry.m_places && entry.m_places[ 0 ];
+
 		if( !entry.m_label || !matches( search.m_query, texts, sizeof( texts ) / sizeof( texts[ 0 ] ) ) ||
 		    ( search.m_by_place && !placed ) )
 			return;
 
 		++search.m_matches;
+
 		// a match keeps its headings with it: room for both, or none of them.
 		const bool new_section = entry.m_section && entry.m_section[ 0 ] &&
 		                         std::strcmp( entry.m_section, search.m_section ) != 0;
@@ -93,10 +99,12 @@ namespace p2sr::settings {
 			search.push( result_kind_t::page, search.m_page->m_label, nullptr, nullptr );
 			search.m_page_heading = true;
 		}
+
 		if( new_section ) {
 			search.push( result_kind_t::section, entry.m_section, nullptr, &entry );
 			copy_text( search.m_section, entry.m_section );
 		}
+
 		search.push( result_kind_t::match, entry.m_label, search.m_by_place ? entry.m_places : entry.m_description,
 		             &entry );
 	}
@@ -106,6 +114,7 @@ namespace p2sr::settings {
 		const char* first = query ? query : "";
 		while( *first == ' ' )
 			++first;
+
 		if( !*first && !by_place ) {
 			clear( );
 			return;
@@ -125,6 +134,7 @@ namespace p2sr::settings {
 			m_page         = &page;
 			m_page_heading = false;
 			m_section[ 0 ] = '\0';
+
 			if( page.m_source.m_entries ) {
 				page.m_source.m_entries( page.m_source.m_context, &add, this );
 				continue;
@@ -135,6 +145,7 @@ namespace p2sr::settings {
 			std::snprintf( label, sizeof( label ), "Open the %s page", page.m_label );
 			add( this, { label, nullptr, nullptr, nullptr, -1, -1 } );
 		}
+
 		m_page = nullptr;
 
 		blank( m_count );
@@ -153,6 +164,7 @@ namespace p2sr::settings {
 	void SettingsSearch::blank( std::size_t from ) noexcept {
 		search_result_t none{ };
 		none.m_kind = static_cast< std::int32_t >( result_kind_t::none );
+
 		for( std::size_t index = from; index < m_rows; ++index )
 			put( index, none );
 	}

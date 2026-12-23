@@ -15,6 +15,7 @@ namespace p2sr::settings {
 			const std::size_t length = std::strcspn( at, stops );
 			std::string       text{ at, length };
 			at += length;
+
 			return text;
 		}
 
@@ -58,6 +59,7 @@ namespace p2sr::settings {
 	std::string place_text( const place_t& place ) {
 		std::string text = condition_words( place.m_where & only_in::every );
 		std::replace( text.begin( ), text.end( ), '+', ' ' );
+
 		for( const std::string& map : place.m_maps )
 			text += ( text.empty( ) ? "" : " " ) + map;
 
@@ -92,8 +94,10 @@ namespace p2sr::settings {
 			for( std::size_t index = 0; index < row.m_exceptions.size( ); ++index ) {
 				const exception_t& exception = row.m_exceptions[ index ];
 				text += ( index ? "|" : "" ) + condition_words( exception.m_place.m_where & only_in::every );
+
 				for( std::size_t map = 0; map < exception.m_place.m_maps.size( ); ++map )
 					text += ( map ? "," : "@" ) + exception.m_place.m_maps[ map ];
+
 				text += ":" + number_text( exception.m_value );
 			}
 		}
@@ -106,17 +110,20 @@ namespace p2sr::settings {
 		for( const char* at = text; at && *at; ) {
 			row_places_t row;
 			row.m_setting = part( at, "=;" );
+
 			while( *at == '=' || *at == '|' ) {
 				++at;
 				exception_t       exception;
 				const std::string words   = part( at, "@:|;" );
 				exception.m_place.m_where = parse_condition( words.c_str( ) );
+
 				while( *at == '@' || *at == ',' ) {
 					++at;
 					std::string map = part( at, ",:|;" );
 					if( !map.empty( ) )
 						exception.m_place.m_maps.push_back( std::move( map ) );
 				}
+
 				double value{ };
 				if( *at == ':' ) {
 					++at;
@@ -126,8 +133,10 @@ namespace p2sr::settings {
 						row.m_exceptions.push_back( std::move( exception ) );
 					}
 				}
+
 				part( at, "|;" );
 			}
+
 			if( !row.m_setting.empty( ) && !row.m_exceptions.empty( ) && !find_places( rows, row.m_setting.c_str( ) ) )
 				rows.push_back( std::move( row ) );
 			if( *at == ';' )
@@ -141,15 +150,19 @@ namespace p2sr::settings {
 	                                         const std::vector< exception_t >& exceptions ) {
 		std::vector< row_places_t > result;
 		bool                        placed{ };
+
 		for( const row_places_t& row : rows ) {
 			if( setting && row.m_setting == setting ) {
 				if( !exceptions.empty( ) )
 					result.push_back( { row.m_setting, exceptions } );
+
 				placed = true;
 				continue;
 			}
+
 			result.push_back( row );
 		}
+
 		if( !placed && setting && setting[ 0 ] && !exceptions.empty( ) )
 			result.push_back( { setting, exceptions } );
 
@@ -161,11 +174,13 @@ namespace p2sr::settings {
 		char tag[ 128 ]{ };
 		condition_tag( place.m_where, tag, sizeof( tag ) );
 		std::string label = tag;
+
 		for( const char* long_form : { "Challenge mode", "challenge mode" } ) {
 			const std::size_t at = label.find( long_form );
 			if( short_form && at != std::string::npos )
 				label.replace( at, std::strlen( long_form ), "CM" );
 		}
+
 		if( place.m_maps.size( ) == 1 )
 			label += ( label.empty( ) ? "" : middle_dot ) + map_label( place.m_maps.front( ) );
 		else if( !place.m_maps.empty( ) )

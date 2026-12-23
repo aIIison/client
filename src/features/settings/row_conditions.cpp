@@ -54,6 +54,7 @@ namespace p2sr::settings {
 
 		out[ 0 ] = '\0';
 		std::string tag;
+
 		for( const condition_t group : groups ) {
 			if( !( condition & group ) )
 				continue;
@@ -61,6 +62,7 @@ namespace p2sr::settings {
 			bool first = true;
 			if( !tag.empty( ) )
 				tag += " \xC2\xB7 ";  // U+00B7, the middle dot
+
 			for( const condition_name_t& name : condition_names ) {
 				if( !( name.m_bit & group & condition ) )
 					continue;
@@ -68,13 +70,16 @@ namespace p2sr::settings {
 				// the first label keeps its capital, the rest go on in lowercase.
 				if( !first )
 					tag += " or ";
+
 				const std::size_t start = tag.size( );
 				tag += name.m_label;
 				if( !first )
 					tag[ start ] = lowercase( tag[ start ] );
+
 				first = false;
 			}
 		}
+
 		copy_text( out, size, tag );
 	}
 
@@ -86,6 +91,7 @@ namespace p2sr::settings {
 
 			if( !words.empty( ) )
 				words += '+';
+
 			words += name.m_word;
 		}
 
@@ -97,10 +103,12 @@ namespace p2sr::settings {
 		for( const char* word = words; word && *word; ) {
 			const char*       end    = word + std::strcspn( word, "+;" );
 			const std::size_t length = static_cast< std::size_t >( end - word );
+
 			for( const condition_name_t& name : condition_names ) {
 				if( std::strlen( name.m_word ) == length && std::strncmp( word, name.m_word, length ) == 0 )
 					condition |= name.m_bit;
 			}
+
 			if( *end != '+' )
 				break;
 
@@ -121,15 +129,19 @@ namespace p2sr::settings {
 		// every other entry as it was, then this row's.
 		std::string       result;
 		const std::string prefix = std::string{ setting ? setting : "" } + "=";
+
 		for( const char* entry = list; entry && *entry; ) {
 			const char*       end    = std::strchr( entry, ';' );
 			const std::string text   = end ? std::string{ entry, end } : std::string{ entry };
 			const bool        others = !text.empty( ) && text.compare( 0, prefix.size( ), prefix ) != 0;
+
 			if( others ) {
 				if( !result.empty( ) )
 					result += ';';
+
 				result += text;
 			}
+
 			entry = end ? end + 1 : nullptr;
 		}
 
@@ -137,6 +149,7 @@ namespace p2sr::settings {
 		if( setting && setting[ 0 ] && !words.empty( ) ) {
 			if( !result.empty( ) )
 				result += ';';
+
 			result += prefix + words;
 		}
 

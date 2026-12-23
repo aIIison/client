@@ -111,6 +111,7 @@ namespace p2sr::settings {
 		std::size_t page = 0;
 		while( id && page < layout_page_count && std::strcmp( id, layout_pages[ page ].m_id ) != 0 )
 			++page;
+
 		return id ? page : layout_page_count;
 	}
 
@@ -122,6 +123,7 @@ namespace p2sr::settings {
 
 		const char* section = info.m_section && info.m_section[ 0 ] ? info.m_section : "General";
 		const char* to      = moved( moved_sections, std::size( moved_sections ), section );
+
 		return to ? to : section;
 	}
 
@@ -130,6 +132,7 @@ namespace p2sr::settings {
 		while( rank < std::size( layout_sections ) &&
 		       ( !section || std::strcmp( section, layout_sections[ rank ].m_section ) != 0 ) )
 			++rank;
+
 		return rank;
 	}
 
@@ -158,24 +161,28 @@ namespace p2sr::settings {
 	std::size_t row_groups( const char* section, const row_group_t*& out ) noexcept {
 		std::size_t count = 0;
 		out               = nullptr;
+
 		for( const row_group_t& group : groups ) {
 			if( section && std::strcmp( group.m_section, section ) == 0 ) {
 				out = out ? out : &group;
 				++count;
 			}
 		}
+
 		return count;
 	}
 
 	bool grouped( const char* section, const char* name ) noexcept {
 		const row_group_t* list{ };
 		const std::size_t  count = row_groups( section, list );
+
 		for( std::size_t group = 0; group < count; ++group ) {
 			for( std::size_t row = 0; row < list[ group ].m_count; ++row ) {
 				if( name && std::strcmp( list[ group ].m_rows[ row ], name ) == 0 )
 					return true;
 			}
 		}
+
 		return false;
 	}
 }

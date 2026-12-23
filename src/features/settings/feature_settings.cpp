@@ -279,6 +279,7 @@ namespace p2sr::settings {
 				copy_text( descriptions[ index ], description );
 				return;
 			}
+
 			std::snprintf( descriptions[ index ], sizeof( descriptions[ index ] ), "%s.",
 			               feature_table[ index ].m_help );
 			descriptions[ index ][ 0 ] =
@@ -291,6 +292,7 @@ namespace p2sr::settings {
 			constexpr const char  word[]{ " unavailable" };
 			constexpr std::size_t length = sizeof( word ) - 1;
 			const std::size_t     size   = std::strlen( reason );
+
 			return size > length && std::strcmp( reason + size - length, word ) == 0 ? size - length : size;
 		}
 
@@ -305,8 +307,10 @@ namespace p2sr::settings {
 			const char*          rest = line + length;
 			if( std::strncmp( rest, unavailable, sizeof( unavailable ) - 1 ) == 0 )
 				rest += sizeof( unavailable ) - 1;
+
 			while( *rest == ':' || *rest == ' ' )
 				++rest;
+
 			return rest;
 		}
 	}
@@ -429,9 +433,11 @@ namespace p2sr::settings {
 		m_old_places     = invalid_setting;
 		m_old_conditions = invalid_setting;
 		bool ok          = true;
+
 		for( const row_label_t& label : row_labels ) {
 			const auto            index = static_cast< std::size_t >( label.m_feature );
 			const feature_info_t& row   = feature_table[ index ];
+
 			// the switch for every performance row leads their section.
 			if( performance_row( label.m_feature ) && m_performance == invalid_setting &&
 			    m_sources.m_set_performance ) {
@@ -463,12 +469,14 @@ namespace p2sr::settings {
 			                     static_cast< double >( row_minimum( label.m_feature ) ),
 			                     toggle ? 0.0 : static_cast< double >( row.m_maximum ),
 			                     nullptr };
+
 			// a client started again finds its settings still there.
 			m_ids[ index ] = find_or_add( config, info );
 			if( m_ids[ index ] == invalid_setting ) {
 				ok = false;
 				continue;
 			}
+
 			read_places( m_ids[ index ] );
 
 			// the saved value, which the config applied as the setting was
@@ -476,12 +484,14 @@ namespace p2sr::settings {
 			// a session row starts at its default, whatever an older file saved.
 			if( m_session )
 				m_session->start( );
+
 			apply( index, true );
 		}
 
 		// the other rows' exceptions, then an older file's left to move.
 		for( setting_id_t setting = 0; setting < config.count( ); ++setting )
 			read_places( setting );
+
 		// always registered: what a mod that isn't loaded had there waits,
 		// across starts, until the mod is back. empty, they're in no file.
 		m_old_places     = add_old_values( places_setting, "By place" );
@@ -492,6 +502,7 @@ namespace p2sr::settings {
 		follow_performance( );
 		follow_groups( );
 		migrate_places( );
+
 		return ok;
 	}
 
@@ -508,6 +519,7 @@ namespace p2sr::settings {
 		    name, "client", "Settings", label,  "Moved into each row's values by place.", setting_type_t::text,
 		    0.0,  0.0,      0.0,        nullptr };
 		info.m_store = setting_store_t::state;
+
 		return find_or_add( *m_config, info );
 	}
 
@@ -519,6 +531,7 @@ namespace p2sr::settings {
 		m_config->set_file_order( nullptr, nullptr );
 		if( m_session )
 			m_session->set_arbiter( nullptr, nullptr );
+
 		m_installed = false;
 	}
 
@@ -566,6 +579,7 @@ namespace p2sr::settings {
 
 		std::vector< exception_t > exceptions;
 		setting_variant_t          variant{ };
+
 		for( std::size_t index = 0; info->m_type != setting_type_t::text && info->m_type != setting_type_t::choice &&
 		                            m_config->variant( setting, index, variant );
 		     ++index ) {
@@ -573,6 +587,7 @@ namespace p2sr::settings {
 			if( !exception.m_place.empty( ) && exceptions.size( ) < max_exceptions )
 				exceptions.push_back( std::move( exception ) );
 		}
+
 		if( !exceptions.empty( ) || find_places( m_places, info->m_name ) )
 			m_places = with_places( m_places, info->m_name, exceptions );
 	}
@@ -590,6 +605,7 @@ namespace p2sr::settings {
 				else if( places( setting ).empty( ) )
 					set_places( setting, row.m_exceptions );
 			}
+
 			changed = m_config->set_text( m_old_places, places_text( left ).c_str( ) );
 		}
 
@@ -604,6 +620,7 @@ namespace p2sr::settings {
 			left    = with_condition( left.c_str( ), info->m_name, only_in::anywhere );
 			changed = true;
 		}
+
 		if( !changed )
 			return;
 
@@ -679,6 +696,7 @@ namespace p2sr::settings {
 
 		for( setting_id_t setting = 0; setting < m_config->count( ); ++setting )
 			read_places( setting );
+
 		apply_plain_rows( );
 		migrate_places( );
 	}
@@ -706,6 +724,7 @@ namespace p2sr::settings {
 	bool FeatureSettings::place_moved( place_change_t& change ) const {
 		const exception_t* before = change.m_place;
 		change.m_place            = holding_here( change.m_setting );
+
 		return change.m_place != before;
 	}
 
@@ -714,6 +733,7 @@ namespace p2sr::settings {
 			if( m_ids[ index ] != invalid_setting )
 				reapply( index );
 		}
+
 		apply_plain_rows( );
 	}
 
@@ -727,6 +747,7 @@ namespace p2sr::settings {
 		const auto  same   = [ loaded, possible ]( const here_t& here ) {
             return here.m_possible == possible && here.m_map == loaded;
 		};
+
 		const bool gameplay = gameplay_free && !same( m_gameplay_here );
 		if( same( m_here ) && !gameplay )
 			return changes;
@@ -735,8 +756,10 @@ namespace p2sr::settings {
 		m_here  = { possible, loaded };
 		if( gameplay )
 			m_gameplay_here = m_here;
+
 		reapply_rows( );
 		changed_places( changes );
+
 		return changes;
 	}
 
@@ -757,6 +780,7 @@ namespace p2sr::settings {
 		m_section_held = false;
 		reapply_rows( );
 		changed_places( changes );
+
 		return changes;
 	}
 
@@ -768,13 +792,17 @@ namespace p2sr::settings {
 		const feature_t which = feature_of( setting );
 		if( which != feature_t::count )
 			return effective( static_cast< std::size_t >( which ) );
+
 		switch( info->m_type ) {
 		case setting_type_t::toggle:
 			return m_config->toggle( setting ) ? 1.0 : 0.0;
+
 		case setting_type_t::integer:
 			return m_config->integer( setting );
+
 		case setting_type_t::decimal:
 			return m_config->decimal( setting );
+
 		default:
 			return 0.0;
 		}
@@ -791,6 +819,7 @@ namespace p2sr::settings {
 	std::vector< exception_t > FeatureSettings::places( setting_id_t setting ) const {
 		const setting_info_t* info = placeable( setting ) ? m_config->info( setting ) : nullptr;
 		const row_places_t*   row  = info ? find_places( m_places, info->m_name ) : nullptr;
+
 		return row ? row->m_exceptions : std::vector< exception_t >{ };
 	}
 
@@ -802,6 +831,7 @@ namespace p2sr::settings {
 		// number, 0 or 1 for a switch.
 		const setting_info_t&      info = *m_config->info( setting );
 		std::vector< exception_t > kept;
+
 		for( exception_t exception : exceptions ) {
 			if( exception.m_place.empty( ) )
 				continue;
@@ -811,6 +841,7 @@ namespace p2sr::settings {
 				exception.m_value = std::clamp( exception.m_value, info.m_minimum, info.m_maximum );
 			if( info.m_type == setting_type_t::integer )
 				exception.m_value = std::round( exception.m_value );
+
 			kept.push_back( std::move( exception ) );
 		}
 
@@ -819,14 +850,18 @@ namespace p2sr::settings {
 		// place editor reads it back); the own listener stays out.
 		std::vector< std::string >       texts;
 		std::vector< setting_variant_t > variants;
+
 		for( const exception_t& exception : kept )
 			texts.push_back( place_text( exception.m_place ) );
+
 		for( std::size_t index = 0; index < kept.size( ); ++index )
 			variants.push_back( { texts[ index ].c_str( ), kept[ index ].m_value, nullptr } );
+
 		m_places          = with_places( m_places, info.m_name, kept );
 		m_writing         = true;
 		const bool stored = m_config->set_variants( setting, variants.data( ), variants.size( ) );
 		m_writing         = false;
+
 		if( !stored ) {
 			read_places( setting );
 			return false;
@@ -837,6 +872,7 @@ namespace p2sr::settings {
 			reapply( static_cast< std::size_t >( which ) );
 		else
 			apply_plain( setting );
+
 		return true;
 	}
 
@@ -850,6 +886,7 @@ namespace p2sr::settings {
 		const double          now  = m_config->saved( setting );
 		const double          off  = info.m_type == setting_type_t::toggle ? 0.0 : info.m_default;
 		condition &= only_in::every;
+
 		if( condition == only_in::anywhere || now == off )
 			return true;
 
@@ -862,6 +899,7 @@ namespace p2sr::settings {
 		                    : info.m_type == setting_type_t::integer
 		                        ? m_config->set_integer( setting, static_cast< std::int32_t >( std::lround( off ) ) )
 		                        : m_config->set_decimal( setting, static_cast< float >( off ) );
+
 		return set_places( setting, exceptions ) && stored;
 	}
 
@@ -885,11 +923,13 @@ namespace p2sr::settings {
 			copy_text( note, size, self.m_locked_note );
 			return;
 		}
+
 		// Run mode locks a Settings section's practice-only rows; the
 		// Session settings panel says so once at its top instead.
 		if( self.m_installed && self.run_mode( ) ) {
 			const char*       sections[ max_practice_sections ]{ };
 			const std::size_t count = self.practice_sections( sections, max_practice_sections );
+
 			for( std::size_t index = 0; section && index < count; ++index ) {
 				if( std::strcmp( sections[ index ], section ) == 0 )
 					copy_text( note, size, practice_note );
@@ -924,6 +964,7 @@ namespace p2sr::settings {
 	bool FeatureSettings::practice_locked( setting_id_t setting ) const {
 		const setting_info_t* info  = m_installed ? m_config->info( setting ) : nullptr;
 		const feature_t       owner = info ? owner_of( info->m_name ) : feature_t::count;
+
 		return owner != feature_t::count && feature_info( owner ).m_run_status == run_status_t::practice_only &&
 		       run_mode( );
 	}
@@ -937,10 +978,13 @@ namespace p2sr::settings {
 				continue;
 			if( panel_only( info->m_name ) )
 				continue;
+
 			const char* section = shown_section( *info );
 			bool        listed  = false;
+
 			for( std::size_t index = 0; index < count && !listed; ++index )
 				listed = std::strcmp( sections[ index ], section ) == 0;
+
 			if( !listed && count < capacity )
 				sections[ count++ ] = section;
 		}
@@ -965,6 +1009,7 @@ namespace p2sr::settings {
 			    m_plain_holds.end( ) );
 			if( hold != hold_t::none )
 				m_plain_holds.push_back( { setting, hold } );
+
 			apply_plain( setting );
 			return true;
 		}
@@ -972,6 +1017,7 @@ namespace p2sr::settings {
 		const auto index = static_cast< std::size_t >( which );
 		m_holds[ index ] = hold;
 		reapply( index );
+
 		return true;
 	}
 
@@ -1012,6 +1058,7 @@ namespace p2sr::settings {
 
 		const setting_type_t type   = m_config->info( setting )->m_type;
 		const bool           number = type == setting_type_t::integer || type == setting_type_t::decimal;
+
 		return row_offer::places | ( type == setting_type_t::toggle ? row_offer::toggle_bind | row_offer::hold_binds
 		                             : number                       ? row_offer::value_bind
 		                                                            : 0u );
@@ -1022,6 +1069,7 @@ namespace p2sr::settings {
 		const std::vector< exception_t > exceptions = self.places( setting );
 		copy_text( tag, size,
 		           exceptions.empty( ) ? std::string{ } : places_tag( exceptions, *self.m_config->info( setting ) ) );
+
 		return self.offers( setting );
 	}
 
@@ -1037,6 +1085,7 @@ namespace p2sr::settings {
 		m_writing          = true;
 		const bool written = m_config->toggle( m_performance ) != on && m_config->set_toggle( m_performance, on );
 		m_writing          = false;
+
 		return written;
 	}
 
@@ -1079,10 +1128,12 @@ namespace p2sr::settings {
 		m_writing     = false;
 		follow_performance( );
 		follow_groups( );
+
 		// the client took the value as it is; where the row's exception or a
 		// hold says otherwise, it gets the effective one.
 		m_applied[ index ] = value;
 		reapply( index );
+
 		return ok;
 	}
 
@@ -1097,6 +1148,7 @@ namespace p2sr::settings {
 		if( setting == self.m_performance ) {
 			self.m_sources.m_set_performance( self.m_sources.m_context, self.m_config->toggle( setting ) );
 			self.follow_performance( );
+
 			return;
 		}
 
@@ -1114,8 +1166,10 @@ namespace p2sr::settings {
 				self.m_writing = false;
 				self.apply( index, true );
 			}
+
 			self.follow_performance( );
 			self.follow_groups( );
+
 			return;
 		}
 
@@ -1126,6 +1180,7 @@ namespace p2sr::settings {
 		self.apply( static_cast< std::size_t >( which ), true );
 		if( performance_row( which ) )
 			self.follow_performance( );
+
 		self.follow_groups( );
 	}
 
@@ -1159,15 +1214,18 @@ namespace p2sr::settings {
 		const group_row_t& group = group_rows[ slot ];
 		bool               works{ };
 		bool               pending{ };
+
 		for( std::size_t member = 0; member < group.m_count; ++member ) {
 			const feature_t which = group.m_members[ member ];
 			works   = works || !m_sources.m_available || m_sources.m_available( m_sources.m_context, which );
 			pending = pending || feature_info( which ).m_run_status == run_status_t::pending_approval;
 		}
+
 		if( !works )
 			return note_unavailable( group.m_members[ 0 ], note, size );
 		if( pending )
 			copy_text( note, size, pending_note );
+
 		return false;
 	}
 
@@ -1177,14 +1235,17 @@ namespace p2sr::settings {
 		// mode, keeping its value; its section or panel says why once.
 		if( section_lock( setting ) || practice_locked( setting ) )
 			return true;
+
 		const setting_info_t* info = m_config->info( setting );
 		if( const char* lock = info && m_sources.m_locked ? m_sources.m_locked( m_sources.m_context, info->m_name )
 		                                                  : nullptr ) {
 			copy_text( note, size, lock );
 			return true;
 		}
+
 		if( info && note_need( owner_of( info->m_name ), note, size ) )
 			return false;
+
 		// a row that follows another says so while that one is off.
 		for( const dependent_t& dependent : dependents ) {
 			const setting_id_t parent = m_config->find( dependent.m_parent );
@@ -1194,6 +1255,7 @@ namespace p2sr::settings {
 				return true;
 			}
 		}
+
 		note_elsewhere( setting, note, size );
 		return false;
 	}
@@ -1205,22 +1267,27 @@ namespace p2sr::settings {
 		const run_status_t status = feature_info( which ).m_run_status;
 		const run_mode_t   mode   = m_sources.m_mode ? m_sources.m_mode( m_sources.m_context ) : run_mode_t::run;
 		const bool run_allowed    = m_sources.m_run_allowed && m_sources.m_run_allowed( m_sources.m_context, which );
+
 		if( status == run_status_t::practice_only && mode == run_mode_t::run && !run_allowed ) {
 			// locked; the Session settings panel says why once. The
 			// funnel is a run option, so its row says it itself.
 			if( which == feature_t::funnel_into_portals )
 				copy_text( note, size, funnel_note );
+
 			return true;
 		}
+
 		// a locked section: the row keeps the value it has and only
 		// fades; the note is once under the heading (heading_state).
 		if( section_lock( setting ) )
 			return true;
 		if( note_need( which, note, size ) )
 			return false;
+
 		// a row that doesn't act here says so first: its value isn't used.
 		if( note_elsewhere( setting, note, size ) )
 			return false;
+
 		// a rate the rules allow only from a minimum on: below it the
 		// row is off in Run mode, and the note says so there.
 		const int minimum = feature_info( which ).m_run_minimum;
@@ -1229,8 +1296,10 @@ namespace p2sr::settings {
 			               minimum - 1 );
 			return false;
 		}
+
 		if( status == run_status_t::pending_approval )
 			copy_text( note, size, pending_note );
+
 		return false;
 	}
 
@@ -1238,6 +1307,7 @@ namespace p2sr::settings {
 		const char* reason = m_sources.m_reason ? m_sources.m_reason( m_sources.m_context, which ) : nullptr;
 		if( !reason || !reason[ 0 ] )
 			reason = "it couldn't start in this game session";
+
 		std::snprintf( note, size, "Unavailable: %.*s", static_cast< int >( without_unavailable( reason ) ), reason );
 		return true;
 	}

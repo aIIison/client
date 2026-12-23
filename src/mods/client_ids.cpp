@@ -69,6 +69,7 @@ namespace p2sr::mods {
 		    game_options::GameOptionsScreen::screen_ids[ 1 ],
 		    game_options::GameOptionsScreen::screen_ids[ 2 ],
 		};
+
 		return ids;
 	}
 

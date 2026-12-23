@@ -118,6 +118,7 @@ namespace p2sr::console {
 		m_sources = sources;
 		if( m_sources.m_config )
 			add_settings( *m_sources.m_config );
+
 		m_start_pending = true;
 		m_height_pending.store( true, std::memory_order_release );
 
@@ -134,6 +135,7 @@ namespace p2sr::console {
 
 		load_history( );
 		m_installed = true;
+
 		return true;
 	}
 
@@ -199,8 +201,10 @@ namespace p2sr::console {
 		bind.event( "field_drag", &on_field_drag );
 		bind.event( "output_press", &on_output_press );
 		bind.event( "output_drag", &on_output_drag );
+
 		// the left button let go anywhere: the drag ends.
 		bind.event< &Console::release >( "release" );
+
 		// the bottom edge's handle: a left press starts sizing the
 		// console; the mouse moving anywhere on the screen sizes it; a double
 		// click puts the default height back. arguments: the mouse's y, the
@@ -221,6 +225,7 @@ namespace p2sr::console {
 			const std::lock_guard lock{ m_mutex };
 			m_drag = drag_t::none;
 		}
+
 		resize_release( );
 	}
 
@@ -237,6 +242,7 @@ namespace p2sr::console {
 		std::int32_t button{ };
 		std::int32_t shift{ };
 		std::size_t  offset{ LineEditor::capacity };
+
 		if( !argument_number( arguments, count, field ) || !argument_number( arguments, count, button, 2 ) )
 			return;
 
@@ -247,12 +253,14 @@ namespace p2sr::console {
 		console.m_field        = field == 1 ? field_t::filter : field_t::input;
 		console.m_output_focus = false;
 		console.m_menu         = false;
+
 		if( button == right_button )
 			console.m_paste = true;
 		else if( button == left_button ) {
 			console.editor( ).place( offset, shift != 0 );
 			console.m_drag = console.m_field == field_t::filter ? drag_t::filter : drag_t::input;
 		}
+
 		++console.m_state_revision;
 	}
 
@@ -280,6 +288,7 @@ namespace p2sr::console {
 		std::size_t  offset{ };
 		std::int32_t button{ };
 		std::int32_t shift{ };
+
 		if( !argument_size( arguments, count, row, 0 ) || !argument_number( arguments, count, button, 2 ) )
 			return;
 
@@ -289,6 +298,7 @@ namespace p2sr::console {
 		const std::lock_guard lock{ console.m_mutex };
 		console.m_output_focus = true;
 		console.m_menu         = button == right_button;
+
 		if( button == right_button ) {
 			argument_number( arguments, count, console.m_menu_x, 4 );
 			argument_number( arguments, count, console.m_menu_y, 5 );
@@ -296,6 +306,7 @@ namespace p2sr::console {
 			console.press_output( row, offset, shift != 0 );
 			console.m_drag = drag_t::output;
 		}
+
 		++console.m_state_revision;
 	}
 
@@ -303,6 +314,7 @@ namespace p2sr::console {
 		std::size_t   row{ };
 		std::size_t   offset{ };
 		std::uint64_t line{ };
+
 		if( !argument_size( arguments, count, row, 0 ) || !argument_size( arguments, count, offset, 1 ) )
 			return;
 
@@ -331,6 +343,7 @@ namespace p2sr::console {
 		const std::lock_guard lock{ console.m_mutex };
 		const char*           action = count > 0 ? arguments[ 0 ] : "";
 		console.m_menu               = false;
+
 		if( std::strcmp( action, "copy" ) == 0 )
 			console.m_copy = true;
 		else if( std::strcmp( action, "select_all" ) == 0 ) {
@@ -344,6 +357,7 @@ namespace p2sr::console {
 			console.m_close = true;
 		else if( std::strcmp( action, "newest" ) == 0 )
 			console.m_scroll = 0;
+
 		++console.m_state_revision;
 	}
 
@@ -354,6 +368,7 @@ namespace p2sr::console {
 			m_sources.m_events->remove_listeners( this );
 		if( m_sources.m_config && m_listening_config )
 			m_sources.m_config->remove_listener( &on_setting, this );
+
 		m_listening_config = false;
 		if( m_installed )
 			save_history( );
@@ -361,6 +376,7 @@ namespace p2sr::console {
 			m_sources.m_ui->close( screen_id );
 			m_sources.m_ui->destroy_model( m_model );
 		}
+
 		m_model     = invalid_model;
 		m_open      = false;
 		m_paused    = false;
@@ -396,8 +412,10 @@ namespace p2sr::console {
 			m_menu         = false;
 			++m_state_revision;
 		}
+
 		m_rows_stale = true;
 		frame( );
+
 		return true;
 	}
 
@@ -410,9 +428,11 @@ namespace p2sr::console {
 			m_sources.m_ui->close( screen_id );
 		if( m_paused && m_sources.m_resume )
 			m_sources.m_resume( m_sources.m_context );
+
 		m_paused = false;
 		save_history( );
 		store_filter( );
+
 		// the next open lists what the game has registered by then.
 		m_completions.clear( );
 	}
@@ -425,6 +445,7 @@ namespace p2sr::console {
 	bool Console::console_key( std::int32_t code ) const noexcept {
 		if( code <= 0 || code >= 128 )
 			return false;
+
 		return ( m_keys[ code / 64 ].load( std::memory_order_relaxed ) >> ( code % 64 ) ) & 1u;
 	}
 
@@ -441,10 +462,13 @@ namespace p2sr::console {
 			console.m_swallow_text.store( true, std::memory_order_relaxed );
 			if( console.m_key_to_game.load( std::memory_order_relaxed ) )
 				return false;
+
 			console.m_toggle.store( true, std::memory_order_release );
 		}
+
 		if( !down )
 			console.m_key_held.store( false, std::memory_order_relaxed );
+
 		return true;
 	}
 
@@ -463,15 +487,18 @@ namespace p2sr::console {
 		LineEditor& field = editor( );
 		const bool  menu  = m_menu;
 		m_menu            = false;
+
 		if( control ) {
 			control_key( key, shift );
 			++m_state_revision;
+
 			return;
 		}
 
 		if( shift && key == key_insert ) {
 			m_paste = true;
 			++m_state_revision;
+
 			return;
 		}
 
@@ -490,13 +517,17 @@ namespace p2sr::console {
 		case ui_key::numpad_enter:
 			submit_line( );
 			break;
+
 		case ui_key::escape:
 			leave_field( );
 			break;
+
 		case ui_key::tab:
 			if( m_field == field_t::input )
 				cycle( shift );
+
 			break;
+
 		// with suggestions shown the arrows walk them, as Tab does (Up the
 		// one before); otherwise they browse the history.
 		case ui_key::up:
@@ -507,36 +538,49 @@ namespace p2sr::console {
 				else
 					browse( key == ui_key::up );
 			}
+
 			break;
+
 		case ui_key::page_up:
 			scroll_by( static_cast< std::ptrdiff_t >( page_lines ) );
 			break;
+
 		case ui_key::page_down:
 			scroll_by( -static_cast< std::ptrdiff_t >( page_lines ) );
 			break;
+
 		case ui_key::left:
 			field.left( shift );
 			break;
+
 		case ui_key::right:
 			field.right( shift );
 			break;
+
 		case ui_key::home:
 			field.home( shift );
 			break;
+
 		case ui_key::end:
 			field.end( shift );
 			break;
+
 		case key_backspace:
 			if( field.backspace( ) && m_field == field_t::input )
 				input_changed( );
+
 			break;
+
 		case ui_key::del:
 			if( field.erase( ) && m_field == field_t::input )
 				input_changed( );
+
 			break;
+
 		default:
 			return;
 		}
+
 		++m_state_revision;
 	}
 
@@ -562,6 +606,7 @@ namespace p2sr::console {
 			m_paste = true;
 		else if( key == ui_key::f )
 			m_field = field_t::filter;
+
 		// by words, as the chat box does.
 		else if( key == ui_key::left )
 			field.word_left( shift );
@@ -581,6 +626,7 @@ namespace p2sr::console {
 			m_history.add( m_input.text( ) );
 			m_history_dirty = true;
 		}
+
 		m_input.clear( );
 		m_draft.clear( );
 		m_scroll = 0;
@@ -594,6 +640,7 @@ namespace p2sr::console {
 				m_filter.clear( );
 			else
 				m_field = field_t::input;
+
 			m_scroll = 0;
 		} else if( m_cycling ) {
 			m_input.set( m_cycle_prefix.c_str( ) );
@@ -630,6 +677,7 @@ namespace p2sr::console {
 
 	void Console::scroll( float lines ) {
 		const std::lock_guard lock{ m_mutex };
+
 		// the wheel's delta is positive towards the user: down, to newer lines.
 		scroll_by( static_cast< std::ptrdiff_t >( -lines ) );
 	}
@@ -639,6 +687,7 @@ namespace p2sr::console {
 			m_scroll = 0;
 		else
 			m_scroll += static_cast< std::size_t >( lines );
+
 		++m_state_revision;
 	}
 
@@ -699,8 +748,10 @@ namespace p2sr::console {
 		const std::lock_guard lock{ m_mutex };
 		std::uint64_t         line{ };
 		press_output( from_row, from_offset, false );
+
 		if( row_line( to_row, line ) )
 			m_selection.extend( { line, to_offset } );
+
 		m_output_focus = true;
 		++m_state_revision;
 	}
@@ -723,6 +774,7 @@ namespace p2sr::console {
 		const std::lock_guard lock{ m_mutex };
 		start = m_input.selection_start( );
 		end   = m_input.selection_end( );
+
 		return m_input.selected( );
 	}
 
@@ -745,6 +797,7 @@ namespace p2sr::console {
 		const bool        arguments = typing_arguments( prefix );
 		const std::size_t total     = arguments ? ( argument_list( prefix ) ? m_arguments.size( ) : 0 )
 		                                        : m_completions.total( prefix );
+
 		if( total == 0 ) {
 			m_cycling = false;
 			return;
@@ -760,8 +813,10 @@ namespace p2sr::console {
 				m_cycling = false;
 				return;
 			}
+
 			m_input.set( ( match[ 0 ]->m_name + ' ' ).c_str( ) );
 		}
+
 		m_history.reset( );
 		++m_state_revision;
 	}
@@ -814,6 +869,7 @@ namespace p2sr::console {
 
 		ConsoleLog* log = m_sources.m_log ? m_sources.m_log( m_sources.m_context ) : nullptr;
 		m_have_log.store( log != nullptr, std::memory_order_relaxed );
+
 		// the binds change rarely; a few seconds late is fine.
 		if( m_frames++ % binding_interval_frames == 0 )
 			refresh_keys( );
@@ -821,6 +877,7 @@ namespace p2sr::console {
 		const bool enabled = m_enabled.load( std::memory_order_relaxed );
 		if( ( m_start_pending || m_engine_pending ) && enabled )
 			apply_engine_settings( );
+
 		// the height while open; while closed only when the edge's drag or
 		// the setting changed it, or it was never read.
 		if( m_open || m_height_pending.exchange( false, std::memory_order_acquire ) )
@@ -831,6 +888,7 @@ namespace p2sr::console {
 			else
 				open( );
 		}
+
 		if( !m_open ) {
 			m_key_to_game.store( enabled && log && m_sources.m_key_to_game &&
 			                         m_sources.m_key_to_game( m_sources.m_context ),
@@ -854,6 +912,7 @@ namespace p2sr::console {
 			const std::lock_guard lock{ m_mutex };
 			state = m_state_revision;
 		}
+
 		if( state == m_built_revision && revision == m_built_log && !m_rows_stale )
 			return;
 
@@ -861,6 +920,7 @@ namespace p2sr::console {
 			store_filter( );
 			build_fields( );
 		}
+
 		build_rows( *log );
 		m_built_revision = state;
 		m_built_log      = revision;
@@ -885,13 +945,16 @@ namespace p2sr::console {
 		for( const std::string& line : now.m_pending ) {
 			if( equal_without_case( trim( line ), "clear" ) )
 				now.m_clear = true;
+
 			m_sources.m_run( m_sources.m_context, line.c_str( ) );
 		}
+
 		if( now.m_clear ) {
 			log.clear( );
 			const std::lock_guard lock{ m_mutex };
 			m_selection.clear( );
 		}
+
 		if( now.m_copy )
 			copy_output( log );
 		if( now.m_put_clipboard )
@@ -923,7 +986,9 @@ namespace p2sr::console {
 				config->set_integer( m_height_setting, default_height );
 			else if( save )
 				config->set_integer( m_height_setting, static_cast< std::int32_t >( std::lround( live ) ) );
+
 			const std::int32_t stored = config->integer( m_height_setting );
+
 			// the drag's own height stays shown, not the whole percent saved.
 			if( save && !reset )
 				m_height_stored = stored;
@@ -953,6 +1018,7 @@ namespace p2sr::console {
 			return;
 
 		const std::lock_guard lock{ m_mutex };
+
 		// the edge where it shows, held where the mouse took it.
 		const float edge = console_height_pixels( m_live_height, screen, dp );
 		m_resizing       = true;
@@ -1015,6 +1081,7 @@ namespace p2sr::console {
 			    },
 			    &m_completions );
 		}
+
 		m_completions.finish( );
 	}
 
@@ -1033,10 +1100,13 @@ namespace p2sr::console {
 					m_arguments_known = false;
 					++m_state_revision;
 				}
+
 				return;
 			}
+
 			if( m_arguments_known && m_arguments_for == typed )
 				return;
+
 			wanted = typed;
 		}
 
@@ -1096,8 +1166,10 @@ namespace p2sr::console {
 			const std::lock_guard lock{ m_mutex };
 			if( std::strcmp( m_filter.text( ), m_sources.m_config->text( m_filter_setting ) ) == 0 )
 				return;
+
 			copy_text( text, m_filter.text( ) );
 		}
+
 		m_sources.m_config->set_text( m_filter_setting, text );
 	}
 
@@ -1108,6 +1180,7 @@ namespace p2sr::console {
 
 	void Console::on_setting( void* context, setting_id_t setting ) {
 		auto& console = *static_cast< Console* >( context );
+
 		// the Settings row: the box shows its text.
 		if( setting == console.m_filter_setting && console.m_sources.m_config ) {
 			const char*           text = console.m_sources.m_config->text( setting );
@@ -1118,10 +1191,12 @@ namespace p2sr::console {
 				++console.m_state_revision;
 			}
 		}
+
 		for( std::size_t index = 0; index < engine_setting_count; ++index ) {
 			if( setting == console.m_engine_settings[ index ] )
 				console.m_engine_pending |= 1u << index;
 		}
+
 		if( setting == console.m_height_setting )
 			console.m_height_pending.store( true, std::memory_order_release );
 	}
@@ -1135,6 +1210,7 @@ namespace p2sr::console {
 		const command_entry_t* matches[ suggestion_capacity ]{ };
 		std::size_t            count{ };
 		const bool             arguments = argument_list( typed );
+
 		if( arguments ) {
 			// the game's lines for the command's arguments: whole lines, no value or help.
 			for( std::size_t index = first; index < m_arguments.size( ) && count < suggestion_capacity; ++index )
@@ -1142,6 +1218,7 @@ namespace p2sr::console {
 		} else {
 			count = m_completions.match( typed, matches, suggestion_capacity, first );
 		}
+
 		for( std::size_t index = 0; index < count; ++index ) {
 			suggestion_t&          suggestion = m_suggestions[ index ];
 			const command_entry_t& entry      = *matches[ index ];
@@ -1154,6 +1231,7 @@ namespace p2sr::console {
 			suggestion.m_variable = value != nullptr;
 			suggestion.m_selected = static_cast< std::int32_t >( first + index ) == m_selected;
 		}
+
 		m_suggestion_count = count;
 
 		view_field( m_input, m_input_view );
@@ -1185,12 +1263,15 @@ namespace p2sr::console {
 		m_scrolled  = view.m_scroll > 0;
 		{
 			const std::lock_guard lock{ m_mutex };
+
 			// the scroll the view kept: on the same lines, or clamped at the top.
 			if( m_scroll == scroll )
 				m_scroll = view.m_scroll;
+
 			// what a press on a row names, for the UI's events.
 			for( std::size_t row = 0; row < view.m_rows; ++row )
 				m_row_lines[ row ] = m_rows[ row ].m_line;
+
 			m_row_line_count = view.m_rows;
 		}
 
@@ -1209,12 +1290,14 @@ namespace p2sr::console {
 			filter    = m_filter.text( );
 			selection = m_selection;
 		}
+
 		if( selection.empty( ) )
 			selection.select_all( );
 
 		std::size_t       lines{ };
 		const std::string text   = selection_text( log, filter.c_str( ), selection, lines );
 		const bool        copied = os::copy_text( text.c_str( ) );
+
 		if( m_sources.m_ui ) {
 			char message[ 64 ];
 			std::snprintf( message, sizeof( message ),
@@ -1246,9 +1329,11 @@ namespace p2sr::console {
 			const std::lock_guard lock{ m_mutex };
 			if( !m_history_dirty || m_sources.m_history_path.empty( ) )
 				return;
+
 			text            = m_history.save( );
 			m_history_dirty = false;
 		}
+
 		write_file( m_sources.m_history_path, text );
 	}
 

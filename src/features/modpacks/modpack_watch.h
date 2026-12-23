@@ -32,8 +32,10 @@ namespace p2sr::modpacks {
 				m_seen    = changes;
 				m_last    = now;
 				m_pending = true;
+
 				return false;
 			}
+
 			if( !m_pending || now - m_last < quiet )
 				return false;
 

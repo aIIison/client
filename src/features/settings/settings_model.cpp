@@ -24,6 +24,7 @@ namespace p2sr::settings {
 			std::size_t count = 0;
 			while( count < info.m_choice_count && info.m_choices[ count ].m_id )
 				++count;
+
 			return count;
 		}
 
@@ -33,6 +34,7 @@ namespace p2sr::settings {
 			for( std::size_t index = 0; index < count; ++index )
 				if( std::strcmp( info.m_choices[ index ].m_id, id ) == 0 )
 					return index;
+
 			return 0;
 		}
 
@@ -64,8 +66,10 @@ namespace p2sr::settings {
 
 			format_fixed( target, size, value, 2 );
 			char* end = target + std::strlen( target ) - 1;
+
 			while( end > target && *end == '0' )
 				*end-- = '\0';
+
 			if( end > target && *end == '.' )
 				*end = '\0';
 		}
@@ -117,14 +121,17 @@ namespace p2sr::settings {
 		row.m_anchor = anchor;
 		row.m_kind   = static_cast< std::int32_t >( kind );
 		copy_text( row.m_label, label );
+
 		for( const heading_button_t& button : m_buttons ) {
 			if( button.m_label[ 0 ] && std::strcmp( button.m_section, name ) == 0 )
 				copy_text( row.m_button, button.m_label );
 		}
+
 		for( const heading_image_t& image : m_images ) {
 			if( image.m_source[ 0 ] && std::strcmp( image.m_section, name ) == 0 )
 				copy_text( row.m_image, image.m_source );
 		}
+
 		if( m_heading_state )
 			m_heading_state( m_heading_state_context, name, row.m_note, sizeof( row.m_note ) );
 	}
@@ -138,11 +145,14 @@ namespace p2sr::settings {
 			if( button.m_label[ 0 ] && std::strcmp( button.m_section, section ) == 0 ) {
 				copy_text( button.m_label, label ? label : "" );
 				rebuild( );
+
 				return true;
 			}
+
 			if( !button.m_label[ 0 ] && !free )
 				free = &button;
 		}
+
 		if( !label || !label[ 0 ] )
 			return true;
 		if( !free )
@@ -151,6 +161,7 @@ namespace p2sr::settings {
 		copy_text( free->m_section, section );
 		copy_text( free->m_label, label );
 		rebuild( );
+
 		return true;
 	}
 
@@ -163,11 +174,14 @@ namespace p2sr::settings {
 			if( image.m_source[ 0 ] && std::strcmp( image.m_section, section ) == 0 ) {
 				copy_text( image.m_source, source ? source : "" );
 				rebuild( );
+
 				return true;
 			}
+
 			if( !image.m_source[ 0 ] && !free )
 				free = &image;
 		}
+
 		if( !source || !source[ 0 ] )
 			return true;
 		if( !free )
@@ -176,6 +190,7 @@ namespace p2sr::settings {
 		copy_text( free->m_section, section );
 		copy_text( free->m_source, source );
 		rebuild( );
+
 		return true;
 	}
 
@@ -200,6 +215,7 @@ namespace p2sr::settings {
 		// a row of buttons only shows no switch.
 		if( buttons_only( setting ) )
 			row.m_type = -1;
+
 		fill_value( row, setting, info );
 
 		if( m_row_state ) {
@@ -208,6 +224,7 @@ namespace p2sr::settings {
 			if( note[ 0 ] )
 				copy_text( row.m_note, note );
 		}
+
 		if( m_row_menu && !tool )
 			row.m_menu = m_row_menu( m_row_menu_context, setting, row.m_tag, sizeof( row.m_tag ) ) != 0;
 		if( tool )
@@ -248,8 +265,10 @@ namespace p2sr::settings {
 			rgba_t swatch{ };
 			bool   alpha{ };
 			row.m_colour = colour( setting, swatch, alpha );
+
 			if( row.m_colour )
 				format_hex_colour( swatch, colour_format_t::rgba, row.m_swatch, sizeof( row.m_swatch ) );
+
 			break;
 		}
 
@@ -265,8 +284,10 @@ namespace p2sr::settings {
 			row.m_capturing         = m_capturing == setting;
 			const char* name        = key_display_name( code );
 			copy_text( row.m_value, row.m_capturing ? "Press a key" : name ? name : "Unknown key" );
+
 			if( code != key_none )
 				note_same_key( row, setting, code );
+
 			break;
 		}
 		}
@@ -281,6 +302,7 @@ namespace p2sr::settings {
 			    m_config.key( other ) == code ) {
 				row.m_conflict = true;
 				std::snprintf( row.m_note, sizeof( row.m_note ), "Also bound to %s", other_info->m_label );
+
 				return;
 			}
 		}
@@ -292,16 +314,19 @@ namespace p2sr::settings {
 		char* const icons[ max_row_actions ]{ row.m_action_icon0, row.m_action_icon1 };
 		char* const tips[ max_row_actions ]{ row.m_action_tip0, row.m_action_tip1 };
 		char* const labels[ max_row_actions ]{ row.m_action_label0, row.m_action_label1 };
+
 		for( std::size_t index = 0; index < max_row_actions && ( tool.m_icons[ index ] || tool.m_labels[ index ] );
 		     ++index ) {
 			if( tool.m_icons[ index ] )
 				std::snprintf( icons[ index ], sizeof( row.m_action_icon0 ), "/p2sr/theme/icons/%s.tga",
 				               tool.m_icons[ index ] );
+
 			copy_text( labels[ index ], sizeof( row.m_action_label0 ),
 			           tool.m_labels[ index ] ? tool.m_labels[ index ] : "" );
 			copy_text( tips[ index ], sizeof( row.m_action_tip0 ), tool.m_tips[ index ] ? tool.m_tips[ index ] : "" );
 			row.m_actions = static_cast< std::int32_t >( index + 1 );
 		}
+
 		if( row.m_actions > 1 && tool.m_second_shown && !tool.m_second_shown( tool.m_context ) )
 			row.m_actions = 1;
 		if( tool.m_note ) {
@@ -321,6 +346,7 @@ namespace p2sr::settings {
 				above.m_changed = true;
 				section         = true;
 			}
+
 			if( above.m_kind == static_cast< std::int32_t >( row_kind_t::owner ) ) {
 				above.m_changed = true;
 				break;
@@ -337,10 +363,13 @@ namespace p2sr::settings {
 		case setting_type_t::text:
 		case setting_type_t::choice:
 			return std::strcmp( m_config.text( setting ), info->m_default_text ? info->m_default_text : "" ) != 0;
+
 		case setting_type_t::key:
 			return m_config.key( setting ) != static_cast< std::int32_t >( info->m_default );
+
 		case setting_type_t::decimal:
 			return static_cast< float >( stored( setting ) ) != static_cast< float >( info->m_default );
+
 		default:
 			return stored( setting ) != info->m_default;
 		}
@@ -359,6 +388,7 @@ namespace p2sr::settings {
 	std::uint32_t SettingsModel::offers( setting_id_t setting, char* tag, std::size_t size ) const {
 		if( tag && size )
 			tag[ 0 ] = '\0';
+
 		return m_row_menu && tag && size ? m_row_menu( m_row_menu_context, setting, tag, size ) : 0;
 	}
 
@@ -391,11 +421,13 @@ namespace p2sr::settings {
 	bool SettingsModel::in_section( const setting_info_t& info, const section_key_t& key ) const {
 		if( key.m_owner != info.m_owner || !listed( info ) )
 			return false;
+
 		// a section of the Session settings panel: its rows by the panel's table.
 		if( key.m_session ) {
 			const session_row_t* row = find_session_row( info.m_name );
 			return row && key.m_section == row->m_section;
 		}
+
 		if( key.m_owner == client_owner )
 			return !panel_only( info.m_name ) && !hidden_row( info.m_name ) && key.m_section == shown_section( info ) &&
 			       follows_shown( find_session_row( info.m_name ) );
@@ -436,6 +468,7 @@ namespace p2sr::settings {
 					add_setting( setting, *m_config.info( setting ) );
 				}
 			}
+
 			return;
 		}
 
@@ -443,15 +476,18 @@ namespace p2sr::settings {
 		// layout's order; a group with no row to show has no heading.
 		const row_group_t* groups{ };
 		const std::size_t  group_count = key.m_owner == client_owner ? row_groups( key.m_section.c_str( ), groups ) : 0;
+
 		for( std::size_t group = 0; group < group_count; ++group ) {
 			const std::size_t heading = m_count;
 			add_heading( row_kind_t::section, groups[ group ].m_label, "", -1 );
+
 			for( std::size_t row = 0; row < groups[ group ].m_count; ++row ) {
 				const setting_id_t    setting = m_config.find( groups[ group ].m_rows[ row ] );
 				const setting_info_t* info    = m_config.info( setting );
 				if( info && in_section( *info, key ) )
 					add_setting( setting, *info );
 			}
+
 			if( m_count == heading + 1 )
 				m_count = heading;
 		}
@@ -466,12 +502,14 @@ namespace p2sr::settings {
 
 	std::vector< SettingsModel::section_key_t > SettingsModel::sections_on( std::size_t layout ) const {
 		std::vector< section_key_t > keys;
+
 		// the Session settings panel: its sections in its order, each where
 		// it applies and has a row to show.
 		if( layout == session_page ) {
 			for( const session_section_t& section : session_sections ) {
 				if( !session_shows( section.m_when, m_where ) )
 					continue;
+
 				for( const session_row_t& row : session_rows ) {
 					if( std::strcmp( row.m_section, section.m_name ) == 0 && session_row_shown( row ) ) {
 						keys.push_back( { client_owner, section.m_name, true } );
@@ -479,6 +517,7 @@ namespace p2sr::settings {
 					}
 				}
 			}
+
 			return keys;
 		}
 
@@ -492,9 +531,11 @@ namespace p2sr::settings {
 				                  [ info ]( const section_key_t& key ) { return key.m_owner == info->m_owner; } ) )
 					keys.push_back( { info->m_owner, {} } );
 			}
+
 			std::sort( keys.begin( ), keys.end( ), []( const section_key_t& left, const section_key_t& right ) {
 				return left.m_owner < right.m_owner;
 			} );
+
 			return keys;
 		}
 
@@ -512,6 +553,7 @@ namespace p2sr::settings {
 			                  [ section ]( const section_key_t& key ) { return key.m_section == section; } ) )
 				keys.push_back( { client_owner, section } );
 		}
+
 		std::stable_sort( keys.begin( ), keys.end( ), []( const section_key_t& left, const section_key_t& right ) {
 			return section_rank( left.m_section.c_str( ) ) < section_rank( right.m_section.c_str( ) );
 		} );
@@ -539,6 +581,7 @@ namespace p2sr::settings {
 			if( m_page_id == m_pages[ index ].m_id )
 				m_page = static_cast< std::int32_t >( index );
 		}
+
 		if( m_page < 0 && !m_game_pages && m_page_count > 0 )
 			m_page = 0;
 		if( m_page >= 0 )
@@ -548,9 +591,11 @@ namespace p2sr::settings {
 	void SettingsModel::rebuild( ) {
 		for( std::size_t index = 0; index < m_tool_count; ++index )
 			m_tool_shown[ index ] = !m_tools[ index ].m_shown || m_tools[ index ].m_shown( m_tools[ index ].m_context );
+
 		build_pages( );
 		m_count         = 0;
 		m_section_count = 0;
+
 		if( m_page < 0 ) {
 			blank_rows( );
 			return;
@@ -565,6 +610,7 @@ namespace p2sr::settings {
 			const bool client = key.m_owner == client_owner;
 			if( !client && !m_owner.empty( ) && key.m_owner != m_owner )
 				continue;
+
 			add_section( key );
 		}
 
@@ -576,8 +622,10 @@ namespace p2sr::settings {
 			if( m_keys[ index ].m_owner == m_selection.m_owner && m_keys[ index ].m_section == m_selection.m_section )
 				m_selected = static_cast< std::int32_t >( index );
 		}
+
 		if( m_section_count > 0 )
 			m_selection = m_keys[ static_cast< std::size_t >( m_selected ) ];
+
 		mark_focus( );
 		blank_rows( );
 	}
@@ -593,6 +641,7 @@ namespace p2sr::settings {
 		m_keys[ m_section_count++ ] = key;
 
 		add_heading( row_kind_t::owner, label, client ? label : "", section );
+
 		// a panel section's note on what resets when the game restarts.
 		const session_section_t* panel = key.m_session ? find_session_section( label ) : nullptr;
 		if( panel && panel->m_note && m_count > 0 && !m_rows[ m_count - 1 ].m_note[ 0 ] )
@@ -601,6 +650,7 @@ namespace p2sr::settings {
 			add_settings( key );
 			return;
 		}
+
 		for( const std::string& name : sections_of( key.m_owner ) ) {
 			add_heading( row_kind_t::section, name.c_str( ), name.c_str( ), -1 );
 			add_settings( { key.m_owner, name } );
@@ -634,6 +684,7 @@ namespace p2sr::settings {
 			m_rows[ index ].m_anchor = -1;
 			m_rows[ index ].m_kind   = static_cast< std::int32_t >( row_kind_t::none );
 		}
+
 		m_listed = std::max( m_listed, m_count );
 	}
 
@@ -685,6 +736,7 @@ namespace p2sr::settings {
 
 		m_selected  = static_cast< std::int32_t >( section );
 		m_selection = m_keys[ section ];
+
 		return true;
 	}
 
@@ -695,8 +747,10 @@ namespace p2sr::settings {
 
 		const std::size_t layout = std::strcmp( info->m_owner, client_owner ) == 0 ? shown_page( *info ) : mods_page;
 		std::size_t       page   = 0;
+
 		while( page < m_page_count && m_layouts[ page ] != layout )
 			++page;
+
 		if( page >= m_page_count )
 			return false;
 
@@ -704,11 +758,13 @@ namespace p2sr::settings {
 		const bool turn = static_cast< std::int32_t >( page ) != m_page;
 		m_page_id       = m_pages[ page ].m_id;
 		rebuild( );
+
 		for( std::size_t index = 0; index < m_section_count; ++index ) {
 			if( in_section( *info, m_keys[ index ] ) ) {
 				m_selected  = static_cast< std::int32_t >( index );
 				m_selection = m_keys[ index ];
 				jump( m_selected, row_of_setting( setting ), turn );
+
 				return true;
 			}
 		}
@@ -735,6 +791,7 @@ namespace p2sr::settings {
 			const char*                      label    = client ? key.m_section.c_str( ) : owner_label( key.m_owner );
 			const std::vector< std::string > sections = client ? std::vector< std::string >{ key.m_section }
 			                                                   : sections_of( key.m_owner );
+
 			for( const std::string& section : sections ) {
 				const section_key_t part{ key.m_owner, section };
 				for( setting_id_t setting = 0; setting < m_config.count( ); ++setting ) {
@@ -746,6 +803,7 @@ namespace p2sr::settings {
 					char places[ sizeof( row_t::m_tag ) ]{ };
 					if( m_row_menu && !tool( setting ) )
 						m_row_menu( m_row_menu_context, setting, places, sizeof( places ) );
+
 					add( sink,
 					     { info->m_label, info->m_description, label, info->m_name,
 					       static_cast< std::int32_t >( index ), static_cast< std::int32_t >( setting ), places } );
@@ -768,14 +826,17 @@ namespace p2sr::settings {
 			if( std::strcmp( m_tools[ index ].m_setting, tool.m_setting ) == 0 ) {
 				m_tools[ index ] = tool;
 				rebuild( );
+
 				return true;
 			}
 		}
+
 		if( m_tool_count >= m_tools.size( ) )
 			return false;
 
 		m_tools[ m_tool_count++ ] = tool;
 		rebuild( );
+
 		return true;
 	}
 
@@ -796,6 +857,7 @@ namespace p2sr::settings {
 		if( !tool || !tool->m_act || locked( setting ) || action < 0 ||
 		    action >= static_cast< std::int32_t >( max_row_actions ) )
 			return false;
+
 		// a toggle's action is 0; a button's is its index, when it has one.
 		if( !( action == 0 && tool->m_state ) && !tool->m_icons[ action ] && !tool->m_labels[ action ] )
 			return false;
@@ -804,6 +866,7 @@ namespace p2sr::settings {
 
 		tool->m_act( tool->m_context, action );
 		rebuild( );
+
 		return true;
 	}
 
@@ -815,6 +878,7 @@ namespace p2sr::settings {
 	bool SettingsModel::buttons_only( setting_id_t setting ) const {
 		const setting_info_t* info = m_config.info( setting );
 		const row_tool_t*     tool = this->tool( setting );
+
 		return info && tool && !tool->m_state && info->m_type == setting_type_t::toggle;
 	}
 
@@ -825,10 +889,12 @@ namespace p2sr::settings {
 			if( tool.m_shown && tool.m_shown( tool.m_context ) != m_tool_shown[ index ] )
 				return true;
 		}
+
 		for( std::size_t index = 0; index < m_count; ++index ) {
 			const row_t& row = m_rows[ index ];
 			if( !row.m_tool || row.m_kind != static_cast< std::int32_t >( row_kind_t::setting ) )
 				continue;
+
 			const row_tool_t* tool = this->tool( static_cast< setting_id_t >( row.m_id ) );
 			if( tool && tool->m_state && tool->m_state( tool->m_context ) != row.m_on )
 				return true;
@@ -849,6 +915,7 @@ namespace p2sr::settings {
 		const setting_info_t* info = m_config.info( setting );
 		if( !info || info->m_type != setting_type_t::toggle || locked( setting ) )
 			return false;
+
 		// a tool's toggle does what its bind does; a row of buttons
 		// only runs its first.
 		if( this->tool( setting ) )
@@ -891,6 +958,7 @@ namespace p2sr::settings {
 			if( std::strcmp( m_colour_alphas[ index ].m_colour, info->m_name ) == 0 )
 				return &m_colour_alphas[ index ];
 		}
+
 		return nullptr;
 	}
 
@@ -900,6 +968,7 @@ namespace p2sr::settings {
 
 		const setting_id_t    alpha      = m_config.find( pair->m_alpha );
 		const setting_info_t* alpha_info = m_config.info( alpha );
+
 		return alpha_info && alpha_info->m_type == setting_type_t::integer ? alpha : invalid_setting;
 	}
 
@@ -911,14 +980,17 @@ namespace p2sr::settings {
 		// a value edited by hand into something else shows as the default.
 		if( !parse_hex_colour( m_config.text( setting ), out ) )
 			parse_hex_colour( m_config.info( setting )->m_default_text, out );
+
 		const colour_alpha_t* pair   = colour_alpha( setting );
 		const setting_id_t    paired = paired_alpha( pair );
 		const bool            digits = pair && !pair->m_alpha[ 0 ];
 		alpha                        = format == colour_format_t::rgba || digits || paired != invalid_setting;
+
 		if( paired != invalid_setting )
 			out.m_a = static_cast< std::uint8_t >( std::clamp( m_config.integer( paired ), 0, 255 ) );
 		else if( !alpha )
 			out.m_a = 255;
+
 		return true;
 	}
 
@@ -937,6 +1009,7 @@ namespace p2sr::settings {
 		const bool written = m_config.set_text( setting, text );
 		const bool opacity = paired != invalid_setting && !locked( paired ) &&
 		                     m_config.set_integer( paired, colour.m_a );
+
 		return changed( written || opacity );
 	}
 
@@ -950,9 +1023,11 @@ namespace p2sr::settings {
 			if( std::strcmp( m_colour_alphas[ index ].m_colour, colour ) == 0 ) {
 				copy_text( m_colour_alphas[ index ].m_alpha, alpha );
 				rebuild( );
+
 				return true;
 			}
 		}
+
 		if( m_colour_alpha_count >= m_colour_alphas.size( ) )
 			return false;
 
@@ -960,6 +1035,7 @@ namespace p2sr::settings {
 		copy_text( pair.m_colour, colour );
 		copy_text( pair.m_alpha, alpha );
 		rebuild( );
+
 		return true;
 	}
 
@@ -993,6 +1069,7 @@ namespace p2sr::settings {
 
 		char text[ 32 ]{ };
 		format_number( text, value, info.m_type == setting_type_t::integer );
+
 		return text;
 	}
 
@@ -1046,6 +1123,7 @@ namespace p2sr::settings {
 		if( m_session && m_session->session( setting ) ) {
 			const bool done = m_session->reset( setting );
 			rebuild( );
+
 			return done;
 		}
 
@@ -1060,14 +1138,17 @@ namespace p2sr::settings {
 		if( m_session && m_session->session( setting ) ) {
 			const bool done = m_session->set( setting, value );
 			rebuild( );
+
 			return done;
 		}
 
 		switch( m_config.info( setting )->m_type ) {
 		case setting_type_t::toggle:
 			return changed( m_config.set_toggle( setting, value != 0.0 ) );
+
 		case setting_type_t::integer:
 			return changed( m_config.set_integer( setting, static_cast< std::int32_t >( std::lround( value ) ) ) );
+
 		default:
 			return changed( m_config.set_decimal( setting, static_cast< float >( value ) ) );
 		}
@@ -1080,27 +1161,32 @@ namespace p2sr::settings {
 		// its rows run to the next heading of its level or above.
 		const std::int32_t          level = m_rows[ heading ].m_kind;
 		std::vector< setting_id_t > settings;
+
 		for( std::size_t index = heading + 1; index < m_count && m_rows[ index ].m_kind > level; ++index ) {
 			const row_t& row = m_rows[ index ];
 			if( row.m_kind == static_cast< std::int32_t >( row_kind_t::setting ) && row.m_changed )
 				settings.push_back( static_cast< setting_id_t >( row.m_id ) );
 		}
+
 		if( settings.empty( ) )
 			return false;
 
 		m_capturing  = invalid_setting;
 		bool reset   = false;
 		bool session = false;
+
 		for( const setting_id_t setting : settings ) {
 			if( m_session && m_session->session( setting ) )
 				session = m_session->reset( setting ) || session;
 			else
 				reset = m_config.reset( setting ) || reset;
 		}
+
 		if( session && !reset ) {
 			rebuild( );
 			return true;
 		}
+
 		return changed( reset || session );
 	}
 

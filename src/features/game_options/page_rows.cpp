@@ -39,6 +39,7 @@ namespace p2sr::game_options {
 		row.m_id          = id;
 		row.m_page        = static_cast< std::int32_t >( page );
 		row.m_section     = section;
+
 		return row;
 	}
 
@@ -46,6 +47,7 @@ namespace p2sr::game_options {
 		option_row_t& heading = add_row( -1, page, section );
 		heading.m_heading     = true;
 		copy_text( heading.m_label, label );
+
 		return heading;
 	}
 
@@ -158,6 +160,7 @@ namespace p2sr::game_options {
 		const char* command = key_command( option );
 		row.m_capturing     = m_capturing == option;
 		std::string keys;
+
 		for( std::int32_t code = 1; code < static_cast< std::int32_t >( bind_code_count ); ++code ) {
 			const char* current = m_binds.m_commands[ static_cast< std::size_t >( code ) ].data( );
 			if( !settings::bind_has( current, command ) )
@@ -165,20 +168,25 @@ namespace p2sr::game_options {
 
 			if( !keys.empty( ) )
 				keys += ", ";
+
 			keys += key_label( code );
 			if( row.m_key_count < static_cast< std::int32_t >( row_keys ) ) {
 				row.m_key_codes[ row.m_key_count ] = code;
 				copy_text( row.m_key_names[ row.m_key_count ], key_label( code ) );
 			}
+
 			++row.m_key_count;
 		}
+
 		// whatever else its keys do: the game runs all of it.
 		for( const other_command_t& other : others_of( option ) ) {
 			if( row.m_other_count < static_cast< std::int32_t >( row_others ) )
 				std::snprintf( row.m_others[ row.m_other_count ], sizeof( row.m_others[ 0 ] ), "%s also does %s",
 				               key_label( other.m_code ), label_of_command( other.m_command ).c_str( ) );
+
 			++row.m_other_count;
 		}
+
 		row.m_resettable = valid( option ) && has_default_keys( command );
 		row.m_at_default = !row.m_resettable || at_default( option );
 		copy_text( row.m_value, row.m_capturing ? "Press a key" : keys.empty( ) ? "Not bound" : keys.c_str( ) );
@@ -197,6 +205,7 @@ namespace p2sr::game_options {
 	std::vector< GameOptionsModel::other_command_t > GameOptionsModel::others_of( std::size_t option ) const {
 		std::vector< other_command_t > others;
 		const char*                    command = key_command( option );
+
 		for( std::int32_t code = 1; command && code < static_cast< std::int32_t >( bind_code_count ); ++code ) {
 			const char* current = m_binds.m_commands[ static_cast< std::size_t >( code ) ].data( );
 			if( !settings::bind_has( current, command ) )
@@ -262,6 +271,7 @@ namespace p2sr::game_options {
 			const bool kept    = setting && option - setting_bind_base < m_setting_bind_count &&
 			                  m_setting_binds[ option - setting_bind_base ].m_kept;
 			const bool unbound = key_option( option ) && keys_of( key_command( option ) ).empty( );
+
 			if( !key_option( option ) || ( m_capturing != option && !( kept && unbound ) ) )
 				continue;
 
@@ -350,10 +360,12 @@ namespace p2sr::game_options {
 			for( std::int32_t& section : joins.m_own[ page ] )
 				section = -1;
 		}
+
 		for( std::size_t index = 0; index < m_client_row_count; ++index ) {
 			const client_row_t& client = m_client_rows[ index ];
 			const auto          page   = static_cast< std::size_t >( client.m_page );
 			const auto          k      = static_cast< std::size_t >( client.m_section );
+
 			if( k >= max_client_sections )
 				continue;
 
@@ -393,6 +405,7 @@ namespace p2sr::game_options {
 	                                         std::int32_t ( &page_sections )[ page_count ] ) {
 		std::int32_t last_section{ -1 };
 		page_t       last_page{ };
+
 		for( std::size_t index = 0; index < m_client_row_count && m_count < max_rows; ++index ) {
 			const client_row_t& client = m_client_rows[ index ];
 			const auto          page   = static_cast< std::size_t >( client.m_page );
@@ -401,11 +414,13 @@ namespace p2sr::game_options {
 			const std::int32_t seg     = m_slots[ page ][ k ].m_seg;
 			const std::int32_t place   = m_slots[ page ][ k ].m_place;
 			const std::int32_t section = place >= 0 ? place : joins.m_own[ page ][ k ];
+
 			// a new section, unless it is joined to one of the page's own
 			// (its section and heading are the page's).
 			const bool new_section = client.m_page != last_page || static_cast< std::int32_t >( k ) != last_section;
 			last_page              = client.m_page;
 			last_section           = static_cast< std::int32_t >( k );
+
 			if( new_section && place >= 0 ) {
 				page_sections[ page ]++;
 				add_section( client.m_page, section, client.m_section_label );
@@ -435,6 +450,7 @@ namespace p2sr::game_options {
 			if( !row.m_client && joins.m_split[ row.m_page ] >= 0 && row.m_section > joins.m_split[ row.m_page ] )
 				row.m_seg = 1;
 		}
+
 		std::stable_sort( m_rows.begin( ), m_rows.begin( ) + static_cast< std::ptrdiff_t >( m_count ),
 		                  []( const option_row_t& left, const option_row_t& right ) {
 			                  return left.m_page != right.m_page ? left.m_page < right.m_page
