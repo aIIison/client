@@ -85,6 +85,6 @@ if ($failed) {
     Write-Host "user data kept in $($folders -join ', ')"
     exit 1
 }
-$folders | ForEach-Object { Remove-Item -LiteralPath $_ -Recurse -Force -ErrorAction SilentlyContinue }
+$folders | ForEach-Object { Remove-Item -LiteralPath $_ -Recurse -Force -ErrorAction Continue }
 Write-Host 'PASS'
 exit 0

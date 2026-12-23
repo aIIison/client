@@ -7,7 +7,9 @@
 #   pwsh tests/game/position_eye.ps1
 param(
     [string]$Build = '',
-    [string]$Game = ''
+    [string]$Game = '',
+    # keep the run's user data folder (logs, captures) after a pass
+    [switch]$KeepData
 )
 
 $ErrorActionPreference = 'Stop'
@@ -24,5 +26,5 @@ if ($Game) { $arguments.Game = $Game }
 & (Join-Path $repo 'scripts/game_test.ps1') @arguments | Out-Null
 $passed = $LASTEXITCODE -eq 0
 Get-Content -LiteralPath (Join-Path $folder 'logs/console.log') | Where-Object { $_ -match 'position_eye|hud values|client player|server player|hud layout|view offset' } | ForEach-Object { Write-Host $_ }
-Write-Host "user data kept in $folder"
+if ($passed -and -not $KeepData) { Remove-Item -LiteralPath $folder -Recurse -Force -ErrorAction Continue } else { Write-Host "user data kept in $folder" }
 exit $(if ($passed) { 0 } else { 1 })

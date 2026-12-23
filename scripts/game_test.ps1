@@ -156,7 +156,7 @@ try {
     }
     if ($started) { Stop-BackgroundGame $started }
     if (Test-Path -LiteralPath $log) { Get-Content -LiteralPath $log | ForEach-Object { Write-Host "  $_" } }
-    if ($KeepData) { Write-Host "user data kept in $data" } else { Remove-Item -LiteralPath $runFolder -Recurse -Force -ErrorAction SilentlyContinue }
+    if ($KeepData) { Write-Host "user data kept in $data" } else { Remove-Item -LiteralPath $runFolder -Recurse -Force -ErrorAction Continue }
 }
 
 if ($result -match '\[p2sr\] test PASS') { Write-Host 'PASS'; exit 0 }

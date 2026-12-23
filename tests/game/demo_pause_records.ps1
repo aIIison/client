@@ -54,6 +54,6 @@ $counted = if ($secondPauses.Count -eq 1 -and $secondPauses[0] -match 'timed: (\
 Test-Check 'the Wakeup pause is timed with the timer''s ticks' ($counted -eq $timerTicks) ($secondPauses -join ' | ')
 Test-Check 'the report''s sum is the timer''s' (@($second | Where-Object { $_ -match "pauses: 1, 1 timed, $timerTicks ticks the timer counted" }).Count -eq 1) 'pauses line'
 
-Remove-Item -LiteralPath $data -Recurse -Force -ErrorAction SilentlyContinue
+Remove-Item -LiteralPath $data -Recurse -Force -ErrorAction Continue
 if ($failed) { exit 1 }
 Write-Host 'PASS'

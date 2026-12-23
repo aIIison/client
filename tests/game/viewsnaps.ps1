@@ -114,6 +114,6 @@ $failed = 0
 foreach ($check in $checks.GetEnumerator()) {
     if ($check.Value) { Write-Host "ok    $($check.Key): $($check.Value)" } else { Write-Host "FAIL  $($check.Key)"; $failed++ }
 }
-Remove-Item -LiteralPath $data -Recurse -Force -ErrorAction SilentlyContinue
+Remove-Item -LiteralPath $data -Recurse -Force -ErrorAction Continue
 if ($failed) { Write-Host $log; exit 1 }
 exit 0

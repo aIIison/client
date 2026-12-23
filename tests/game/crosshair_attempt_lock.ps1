@@ -66,6 +66,6 @@ $secondSize = @($second | Where-Object { $_ -match 'crosshair_size' })
 Test-Check 'both demos record size 6' ($firstSize.Count -gt 0 -and ($firstSize -join ' ') -match 'crosshair_size\D+6\b' -and ($secondSize -join ' ') -match 'crosshair_size\D+6\b' -and ($secondSize -join ' ') -notmatch '18') (($firstSize + $secondSize) -join ' | ')
 Test-Check 'neither records a value by place' (@($first + $second | Where-Object { $_ -match 'by place:' }).Count -eq 0) 'by place lines'
 
-Remove-Item -LiteralPath $data -Recurse -Force -ErrorAction SilentlyContinue
+Remove-Item -LiteralPath $data -Recurse -Force -ErrorAction Continue
 if ($failed) { exit 1 }
 Write-Host 'PASS'

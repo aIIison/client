@@ -150,6 +150,7 @@ their way.
 - `game_test.ps1` and `bench.ps1` make sure Steam is running and signed in before every game
   start: they start it minimised (`-silent`) when it isn't and wait for it. Never close or
   restart a Steam you didn't start.
+- Leave nothing on the disk: outputs go under your worktree and are deleted before you report.
 - If a check truly needs a human to look or play, stop and ask in the issue or chat instead.
 
 ## Reverse engineering: use REA

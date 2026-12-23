@@ -90,7 +90,7 @@ try {
     $kept = Get-Match $next $history.Replace('this session (\d+) attempts?, 1 PB', 'this session \d+ attempts?, \d+ PBs?')
     Test-Check 'the PB and its demo are still there after a restart' ($kept -and $kept.Groups[1].Value -eq $pb -and $kept.Groups[2].Value -eq $demo) (($next | Where-Object { $_ -match 'run history' }) -join ' | ')
 } finally {
-    Remove-Item -LiteralPath $root -Recurse -Force -ErrorAction SilentlyContinue
+    Remove-Item -LiteralPath $root -Recurse -Force -ErrorAction Continue
 }
 
 # a log there may also change while the player plays or another agent's

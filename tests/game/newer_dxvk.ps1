@@ -52,7 +52,7 @@ foreach ($case in @(@{ Name = 'on'; Value = 1 }, @{ Name = 'off'; Value = 0 })) 
         Write-Host "FAIL: expected exactly $expected"
         $failures++
     }
-    Remove-Item -LiteralPath $folder -Recurse -Force -ErrorAction SilentlyContinue
+    Remove-Item -LiteralPath $folder -Recurse -Force -ErrorAction Continue
 }
 
 $after = Get-BinHashes

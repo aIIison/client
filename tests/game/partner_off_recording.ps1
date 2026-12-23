@@ -118,7 +118,7 @@ foreach ($scenario in $scenarios.Keys) {
         $on = if ($stand) { Find-Line $lines 'recorded_partner: its body goes on from track tick 726 after (\d+) ticks \(sync\)' $stand.Index } else { $null }
         Test-Check 'goes on with the player' ($null -ne $on) $(if ($on) { "after $($on.Match.Groups[1].Value) ticks" })
     }
-    Remove-Item -LiteralPath $data -Recurse -Force -ErrorAction SilentlyContinue
+    Remove-Item -LiteralPath $data -Recurse -Force -ErrorAction Continue
 }
 
 Write-Host "logs in $Out"
