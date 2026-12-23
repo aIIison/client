@@ -90,6 +90,9 @@ namespace p2sr {
 				events.set_available( static_cast< event_t >( index ), false );
 		}
 
+		if( !m_debug.follow_mode( ) )
+			add_problem( "engine bridge: a debug log left on doesn't end in run mode: no room for its listener" );
+
 		// the watcher waits for the game's modules on its own thread.
 		m_instance = this;
 		m_stop.store( false, std::memory_order_relaxed );
@@ -128,6 +131,7 @@ namespace p2sr {
 			remove_hooks( );
 		}
 
+		m_debug.stop( );
 		m_steam_user.disconnect( );
 
 		if( m_instance == this )

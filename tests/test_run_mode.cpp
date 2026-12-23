@@ -1,7 +1,11 @@
+#include "bridge/debug_commands.h"
 #include "bridge/engine_bridge.h"
 #include "client.h"
+#include "client/game_part.h"
+#include "console.h"
 #include "console_commands.h"
 #include "events.h"
+#include "fake_command.h"
 #include "feature_table.h"
 #include "hud/hud.h"
 #include "menus/screen_shared.h"
@@ -15,9 +19,11 @@
 #include "version.h"
 
 #include <chrono>
+#include <cstdarg>
 #include <cstdio>
 #include <cstring>
 #include <filesystem>
+#include <initializer_list>
 #include <string>
 #include <system_error>
 
@@ -876,6 +882,144 @@ namespace p2sr::tests {
 			return refused && fresh && acts && left_on && still && off;
 		}
 
+		// what the console was given, instead of tier0's Msg.
+		std::string g_console;
+
+		void P2SR_CDECL keep_console( const char* format, ... ) {
+			char    text[ 1024 ];
+			va_list arguments;
+			va_start( arguments, format );
+			std::vsnprintf( text, sizeof( text ), format, arguments );
+			va_end( arguments );
+			g_console += text;
+		}
+
+		// what a development command prints when it is run with these words.
+		std::string printed_by( ConsoleCommandRegistry::callback_fn_t callback,
+		                        std::initializer_list< const char* >  words ) {
+			g_console.clear( );
+			callback( fake_command_t{ words }.command( ) );
+
+			return g_console;
+		}
+
+		std::string refusal( const char* command ) {
+			return std::string{ "[p2sr] " } + command +
+			       " is a development command and is off in run mode; switch with Run / Practice in the pause menu\n";
+		}
+
+		// the listeners of p2sr_debug_events and p2sr_debug_pause_trace, besides the client's own.
+		std::size_t log_listeners( Client& client ) {
+			return client.events( ).listener_count( event_t::frame ) +
+			       client.events( ).listener_count( event_t::crouch_fly );
+		}
+
+		// what prints live gameplay says only that it is off, asked or told to act.
+		bool readouts_refused( ) {
+			using commands_t = DebugCommands;
+			return printed_by( &commands_t::EventsCommand, { "", "1" } ) == refusal( "p2sr_debug_events" ) &&
+			       printed_by( &commands_t::PauseTraceCommand, { "" } ) == refusal( "p2sr_debug_pause_trace" ) &&
+			       printed_by( &commands_t::ProjectCommand, { "" } ) == refusal( "p2sr_debug_project" ) &&
+			       printed_by( &commands_t::CoopCommand, { "" } ) == refusal( "p2sr_debug_coop" ) &&
+			       printed_by( &commands_t::DriveCommand, { "" } ) == refusal( "p2sr_debug_drive" ) &&
+			       printed_by( &commands_t::DriveCommand, { "", "0", "60" } ) == refusal( "p2sr_debug_drive" ) &&
+			       printed_by( &commands_t::ClientPlayerCommand, { "" } ) == refusal( "p2sr_debug_client_player" ) &&
+			       printed_by( &commands_t::ClientPlayerCommand, { "", "0" } ) == refusal( "p2sr_debug_client_player" );
+		}
+
+		// turning something off says nothing of the player, and the client's settings still print.
+		bool settings_print( ) {
+			using commands_t = DebugCommands;
+			const bool off   = printed_by( &commands_t::EventsCommand, { "", "0" } ).empty( ) &&
+			                 printed_by( &commands_t::PauseTraceCommand, { "", "0" } ).empty( ) &&
+			                 printed_by( &commands_t::ClientPlayerCommand, { "", "-1" } ) ==
+			                     "[p2sr] p2sr_debug_client_player: off\n";
+
+			// this process has no game, so each answers that it found nothing.
+			return off &&
+			       printed_by( &commands_t::BindsCommand, { "" } ).find( "engine client" ) != std::string::npos &&
+			       printed_by( &commands_t::AliasCommand, { "", "a" } ).find( "no such alias" ) != std::string::npos &&
+			       printed_by( &commands_t::VideoModeCommand, { "" } ).find( "unknown" ) != std::string::npos;
+		}
+
+		// practice prints; the switch to run mode ends both logs and leaves the slot's reading, which marks the run.
+		bool readouts_end_with_practice( Client& client ) {
+			using commands_t        = DebugCommands;
+			const std::size_t quiet = log_listeners( client );
+
+			client.set_mode( run_mode_t::practice );
+			const bool logs = printed_by( &commands_t::EventsCommand, { "", "2" } ).empty( ) &&
+			                  printed_by( &commands_t::PauseTraceCommand, { "", "1" } ).empty( ) &&
+			                  log_listeners( client ) == quiet + 3;
+			const bool prints =
+			    printed_by( &commands_t::DriveCommand, { "" } ).find( "player 1 known 0 at" ) != std::string::npos &&
+			    printed_by( &commands_t::ClientPlayerCommand, { "", "0" } ).find( "known 0 at" ) != std::string::npos;
+
+			g_console.clear( );
+			client.set_mode( run_mode_t::run );
+			const bool ended = log_listeners( client ) == quiet &&
+			                   g_console == "[p2sr] run mode: p2sr_debug_events and p2sr_debug_pause_trace are off\n";
+
+			std::string status;
+			client.print_status( &add_line, &status );
+
+			return logs && prints && ended && status.find( reason_text( reason_t::development ) ) != std::string::npos;
+		}
+
+		// the commands themselves in an ordinary launch: run mode, practice and back.
+		bool test_readouts( ) {
+			const TempFolder temp{ "run_mode_readouts" };
+			Client           client;
+
+			if( !client.startup( { temp.path( ), false, false } ) )
+				return false;
+
+			console_connect( &keep_console );
+			const std::size_t quiet   = log_listeners( client );
+			const bool        refused = readouts_refused( ) && log_listeners( client ) == quiet;
+			const bool        ended   = settings_print( ) && readouts_end_with_practice( client );
+			const bool        after   = readouts_refused( ) && settings_print( ) && log_listeners( client ) == quiet;
+
+			client.shutdown( );
+			console_connect( nullptr );
+
+			return refused && ended && after;
+		}
+
+		// a test launch, which is never legal, prints in run mode too and still changes nothing there.
+		bool test_readouts_in_tests( ) {
+			using commands_t = DebugCommands;
+			const TempFolder temp{ "run_mode_readouts_tests" };
+			Client           client;
+
+			if( !client.startup( { temp.path( ), false, true } ) )
+				return false;
+
+			console_connect( &keep_console );
+			const std::size_t quiet  = log_listeners( client );
+			const bool        prints = printed_by( &commands_t::EventsCommand, { "", "1" } ).empty( ) &&
+			                    log_listeners( client ) == quiet + 1 &&
+			                    printed_by( &commands_t::DriveCommand, { "" } ).find( "known 0 at" ) !=
+			                        std::string::npos;
+			const bool refused =
+			    printed_by( &commands_t::DriveCommand, { "", "0", "60" } ) == refusal( "p2sr_debug_drive" ) &&
+			    printed_by( &commands_t::ClientPlayerCommand, { "", "0" } ) == refusal( "p2sr_debug_client_player" );
+
+			std::string status;
+			client.print_status( &add_line, &status );
+			client.shutdown( );
+			console_connect( nullptr );
+
+			return prints && refused && status.find( "Test mode: started with -p2sr_test" ) != std::string::npos;
+		}
+
+		// p2sr_ui_probe clicks and scrolls in a game test only.
+		bool test_probe_action( ) {
+			return std::strcmp( GamePart::probe_action( "play()", true ), "play()" ) == 0 &&
+			       GamePart::probe_action( "play()", false )[ 0 ] == '\0' &&
+			       GamePart::probe_action( nullptr, true )[ 0 ] == '\0';
+		}
+
 		// before the engine is up the bridge has no console to give, and this process loads no server plugin.
 		bool test_bridge_offline( ) {
 			EngineBridge bridge;
@@ -1031,6 +1175,9 @@ namespace p2sr::tests {
 		    { "run_mode_instant_savestates", &test_instant_savestates },
 		    { "run_mode_instant_default", &test_instant_default },
 		    { "run_mode_development_refused", &test_development_refused },
+		    { "run_mode_readouts", &test_readouts },
+		    { "run_mode_readouts_in_tests", &test_readouts_in_tests },
+		    { "run_mode_probe_action", &test_probe_action },
 		    { "run_mode_bridge_offline", &test_bridge_offline },
 		    { "run_mode_client", &test_client_modes },
 		    { "run_mode_client_mods", &test_client_mods },

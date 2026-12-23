@@ -160,7 +160,11 @@ client logs the result and quits the game.
 
 The client always runs `cl_mouseenable 0` first, so a test copy never takes the mouse, whatever
 the script does. The client's own commands (`p2sr_status`, `p2sr_debug_events`, a feature's
-`p2sr_...` commands) are console commands like any other.
+`p2sr_...` commands) are console commands like any other. The ones that print live gameplay
+(`p2sr_debug_events`, `_pause_trace`, `_project`, `_coop`, `_drive`, `_client_player`) work in
+Practice, and in Run mode only in a test launch. A switch to Run turns `p2sr_debug_events` and
+`p2sr_debug_pause_trace` off, in a test too: a script that needs them after it turns them on again.
+`p2sr_ui_probe` clicks, types and scrolls only in a test launch; elsewhere it just reports.
 
 The client's status lines and traces (a feature's "the panel was kept hidden", the loading
 lines, the recorded partner's waits) print only while Settings > General > Show client details

@@ -48,6 +48,9 @@ namespace p2sr {
 		void install_save_redirect( );
 		void add_commands( );
 
+		// what p2sr_ui_probe may do on a screen: the action asked for in a game test, else none.
+		static const char* probe_action( const char* asked, bool test_mode ) noexcept;
+
 		// -- the display --
 
 		// the UI takes the window's input from the first frame on.

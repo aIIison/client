@@ -1,5 +1,6 @@
 #include "engine_signatures.h"
 #include "events.h"
+#include "fake_command.h"
 #include "fake_object.h"
 #include "game_state.h"
 #include "hide_cm_popup.h"
@@ -17,7 +18,6 @@
 
 #include <cstdint>
 #include <cstring>
-#include <initializer_list>
 #include <string>
 #include <vector>
 
@@ -169,34 +169,16 @@ namespace p2sr::tests {
 			}
 		};
 
-		// an engine CCommand as callbacks receive it: argc first, argv at 1032.
-		struct popup_command_t {
-			alignas( 8 ) std::uint8_t m_bytes[ sizeof( sdk::CCommand ) ]{ };
-
-			popup_command_t( std::initializer_list< const char* > arguments ) {
-				const int count = static_cast< int >( arguments.size( ) );
-				std::memcpy( m_bytes, &count, sizeof( count ) );
-				std::size_t index = 0;
-
-				for( const char* argument : arguments )
-					std::memcpy( m_bytes + 1032 + index++ * sizeof( const char* ), &argument, sizeof( argument ) );
-			}
-
-			const sdk::CCommand& command( ) const noexcept {
-				return *reinterpret_cast< const sdk::CCommand* >( m_bytes );
-			}
-		};
-
 		// which command lines the row drops: opening ones only.
 		bool test_cm_popup_lines( ) {
-			return HideCmPopup::drops_open( popup_command_t{ "+leaderboard", "4" }.command( ) ) &&
-			       HideCmPopup::drops_open( popup_command_t{ "+leaderboard" }.command( ) ) &&
-			       HideCmPopup::drops_open( popup_command_t{ "leaderboard_open", "1" }.command( ) ) &&
-			       HideCmPopup::drops_open( popup_command_t{ "LEADERBOARD_OPEN", "1", "0" }.command( ) ) &&
-			       !HideCmPopup::drops_open( popup_command_t{ "leaderboard_open", "0" }.command( ) ) &&
-			       !HideCmPopup::drops_open( popup_command_t{ "leaderboard_open" }.command( ) ) &&
-			       !HideCmPopup::drops_open( popup_command_t{ "-leaderboard" }.command( ) ) &&
-			       !HideCmPopup::drops_open( popup_command_t{ "map", "sp_a1_intro3" }.command( ) );
+			return HideCmPopup::drops_open( fake_command_t{ "+leaderboard", "4" }.command( ) ) &&
+			       HideCmPopup::drops_open( fake_command_t{ "+leaderboard" }.command( ) ) &&
+			       HideCmPopup::drops_open( fake_command_t{ "leaderboard_open", "1" }.command( ) ) &&
+			       HideCmPopup::drops_open( fake_command_t{ "LEADERBOARD_OPEN", "1", "0" }.command( ) ) &&
+			       !HideCmPopup::drops_open( fake_command_t{ "leaderboard_open", "0" }.command( ) ) &&
+			       !HideCmPopup::drops_open( fake_command_t{ "leaderboard_open" }.command( ) ) &&
+			       !HideCmPopup::drops_open( fake_command_t{ "-leaderboard" }.command( ) ) &&
+			       !HideCmPopup::drops_open( fake_command_t{ "map", "sp_a1_intro3" }.command( ) );
 		}
 
 		// the commands wrapped: opening calls dropped while the row is on,
@@ -222,17 +204,17 @@ namespace p2sr::tests {
 			// with the row on, opening is dropped and closing goes through.
 			ConCommand& open = popup_cvar_t::open_command;
 			ConCommand& show = popup_cvar_t::show_command;
-			open.m_fnCommandCallback( popup_command_t{ "leaderboard_open", "1", "0" }.command( ) );
-			show.m_fnCommandCallback( popup_command_t{ "+leaderboard", "4" }.command( ) );
+			open.m_fnCommandCallback( fake_command_t{ "leaderboard_open", "1", "0" }.command( ) );
+			show.m_fnCommandCallback( fake_command_t{ "+leaderboard", "4" }.command( ) );
 			const bool dropped = popup_cvar_t::open_calls == 0 && popup_cvar_t::show_calls == 0;
-			open.m_fnCommandCallback( popup_command_t{ "leaderboard_open", "0" }.command( ) );
-			show.m_fnCommandCallback( popup_command_t{ "-leaderboard" }.command( ) );
+			open.m_fnCommandCallback( fake_command_t{ "leaderboard_open", "0" }.command( ) );
+			show.m_fnCommandCallback( fake_command_t{ "-leaderboard" }.command( ) );
 			const bool closed = popup_cvar_t::open_calls == 1 && popup_cvar_t::show_calls == 1;
 
 			// with the row off everything goes through.
 			popup.set_enabled( false );
-			open.m_fnCommandCallback( popup_command_t{ "leaderboard_open", "1" }.command( ) );
-			show.m_fnCommandCallback( popup_command_t{ "+leaderboard", "4" }.command( ) );
+			open.m_fnCommandCallback( fake_command_t{ "leaderboard_open", "1" }.command( ) );
+			show.m_fnCommandCallback( fake_command_t{ "+leaderboard", "4" }.command( ) );
 			const bool off = popup_cvar_t::open_calls == 2 && popup_cvar_t::show_calls == 2;
 
 			// removing restores the callbacks.
@@ -354,17 +336,16 @@ namespace p2sr::tests {
 
 			// the line keeps the arguments; a bare map, a second command or too long a line is refused.
 			char       line[ 64 ];
-			const bool forward = MapFromChallenge::forward_line( popup_command_t{ "map", "sp_a1_intro4" }.command( ),
+			const bool forward = MapFromChallenge::forward_line( fake_command_t{ "map", "sp_a1_intro4" }.command( ),
 			                                                     line, sizeof( line ) ) &&
 			                     std::strcmp( line, "disconnect; map sp_a1_intro4" ) == 0;
-			const bool two = MapFromChallenge::forward_line( popup_command_t{ "map", "sp_a1_intro4", "x" }.command( ),
+			const bool two = MapFromChallenge::forward_line( fake_command_t{ "map", "sp_a1_intro4", "x" }.command( ),
 			                                                 line, sizeof( line ) ) &&
 			                 std::strcmp( line, "disconnect; map sp_a1_intro4 x" ) == 0;
 			const bool refused =
-			    !MapFromChallenge::forward_line( popup_command_t{ "map" }.command( ), line, sizeof( line ) ) &&
-			    !MapFromChallenge::forward_line( popup_command_t{ "map", "a;quit" }.command( ), line,
-			                                     sizeof( line ) ) &&
-			    !MapFromChallenge::forward_line( popup_command_t{ "map", "sp_a1_intro4" }.command( ), line, 12 );
+			    !MapFromChallenge::forward_line( fake_command_t{ "map" }.command( ), line, sizeof( line ) ) &&
+			    !MapFromChallenge::forward_line( fake_command_t{ "map", "a;quit" }.command( ), line, sizeof( line ) ) &&
+			    !MapFromChallenge::forward_line( fake_command_t{ "map", "sp_a1_intro4" }.command( ), line, 12 );
 
 			return menu && level && cm && loading && forward && two && refused;
 		}
@@ -408,17 +389,17 @@ namespace p2sr::tests {
 				return false;
 
 			ConCommand& map = map_cvar_t::command;
-			map.m_fnCommandCallback( popup_command_t{ "map", "sp_a1_intro4" }.command( ) );
+			map.m_fnCommandCallback( fake_command_t{ "map", "sp_a1_intro4" }.command( ) );
 			const bool forwarded = map_cvar_t::calls == 0 && engine.m_commands.size( ) == 1 &&
 			                       engine.m_commands[ 0 ] == "disconnect; map sp_a1_intro4" && wrap.forwarded( ) == 1;
 
 			// the forwarded map, while the snapshot still says challenge mode.
-			map.m_fnCommandCallback( popup_command_t{ "map", "sp_a1_intro4" }.command( ) );
+			map.m_fnCommandCallback( fake_command_t{ "map", "sp_a1_intro4" }.command( ) );
 			const bool through = map_cvar_t::calls == 1 && engine.m_commands.size( ) == 1;
 
 			// outside challenge mode it runs as it was.
 			engine.m_state.m_challenge_mode = false;
-			map.m_fnCommandCallback( popup_command_t{ "map", "sp_a1_intro5" }.command( ) );
+			map.m_fnCommandCallback( fake_command_t{ "map", "sp_a1_intro5" }.command( ) );
 			const bool plain = map_cvar_t::calls == 2 && engine.m_commands.size( ) == 1;
 			wrap.remove( );
 

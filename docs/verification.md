@@ -80,7 +80,8 @@ Banned commands: every banned game row on the list is a console variable (`vm_de
 cheat ConVar, the `net_fake*` rows cheat ConVars, per the game's own help), so setting one is the
 change the badge sees; there is no banned game command to watch. The client's own counterparts
 of banned SAR commands (teleports, savestates, noclip, debug drawing) are `practice_only` rows or
-development commands refused in Run mode (#978).
+development commands refused in Run mode (#978), which the ones that print live gameplay are too
+(#1761).
 
 The list's SAR rows aren't checked: the client keeps SAR out (R-ext). Where a client feature
 mirrors one:

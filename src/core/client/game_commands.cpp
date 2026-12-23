@@ -227,9 +227,9 @@ namespace p2sr {
 
 		// -- development --
 
-		// p2sr_ui_probe <screen> [action]: what clicks on the screen's elements reach, and a click on the element
-		// with that action ("play()"), for the game tests (tests/game/demo_menu.cfg). the report comes with the
-		// next p2sr_ui_probe, after a frame ran it.
+		// p2sr_ui_probe <screen> [action]: what clicks on the screen's elements reach, and in a game test a click on
+		// the element with that action ("play()", tests/game/demo_menu.cfg). the report comes with the next
+		// p2sr_ui_probe, after a frame ran it.
 		void P2SR_CDECL ui_probe_command( const sdk::CCommand& command ) {
 			// the last probe's report, line by line.
 			std::string report;
@@ -245,9 +245,16 @@ namespace p2sr {
 				}
 			}
 
+			if( command.ArgC( ) < 2 )
+				return;
+
 			// the next probe.
-			if( command.ArgC( ) > 1 )
-				UiBackend::instance( ).request_probe( command.Arg( 1 ), command.Arg( 2 ) );
+			const char* asked  = command.Arg( 2 );
+			const char* action = GamePart::probe_action( asked, g_client.test_mode( ) );
+			if( action[ 0 ] != asked[ 0 ] )
+				console_print( "[p2sr] p2sr_ui_probe only reports here: it acts on a screen in game tests\n" );
+
+			UiBackend::instance( ).request_probe( command.Arg( 1 ), action );
 		}
 
 		// a row that isn't offered reads Off and takes nothing else.
@@ -294,11 +301,15 @@ namespace p2sr {
 		}
 	}
 
+	const char* GamePart::probe_action( const char* asked, bool test_mode ) noexcept {
+		return asked && test_mode ? asked : "";
+	}
+
 	void GamePart::add_commands( ) {
 		// development.
 		m_engine.add_command( "p2sr_ui_probe",
 		                      "Check what clicks on an open screen reach: p2sr_ui_probe <screen> [action to "
-		                      "click]; without a screen, print the last report.",
+		                      "click, in game tests only]; without a screen, print the last report.",
 		                      &ui_probe_command );
 
 		m_engine.add_command( "p2sr_latency_mode",

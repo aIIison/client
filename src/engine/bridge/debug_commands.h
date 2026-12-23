@@ -17,26 +17,30 @@ namespace p2sr {
 	class EngineBridge;
 	struct player_command_t;
 
-	// a development command that changes something asks this first, with its name; false: it does nothing.
+	// a development command asks this first, with its name; false: it does nothing.
 	using development_gate_fn_t = bool ( * )( void* context, const char* command );
 
-	// the bridge's p2sr_debug_* console commands: checks run by hand or by the test scripts. the ones that only print
-	// work in every mode. game thread only.
+	// the bridge's p2sr_debug_* console commands: checks run by hand or by the test scripts. the ones that print the
+	// client's settings work in every mode, the others only in practice mode. game thread only.
 	class DebugCommands {
 	public:
 		explicit DebugCommands( EngineBridge& bridge ) : m_bridge{ bridge } {
 		}
 
-		// null: the commands always act.
-		void set_gate( development_gate_fn_t gate, void* context ) noexcept {
+		// null: the commands always act. a test launch, never a legal run, prints live gameplay in Run mode too.
+		void set_gate( development_gate_fn_t gate, void* context, bool test_launch ) noexcept {
 			m_gate         = gate;
 			m_gate_context = context;
+			m_test_launch  = test_launch;
 		}
+
+		// a switch to Run mode ends p2sr_debug_events and p2sr_debug_pause_trace; false: it goes unheard.
+		bool follow_mode( ) noexcept;
 
 		void add( );
 		void add_coop( );
 
-		// p2sr_debug_drive and p2sr_debug_events end with the bridge's hooks.
+		// everything that goes on ends with the bridge.
 		void stop( );
 
 		// whether p2sr_debug_draw draws, and this frame's drawing.
@@ -51,14 +55,7 @@ namespace p2sr {
 			return m_draw || m_drive.m_player >= 0;
 		}
 
-	private:
-		// p2sr_debug_drive's walk.
-		struct drive_t {
-			std::int32_t m_player{ -1 };
-			std::int32_t m_first_tick{ -1 };
-			std::int32_t m_ticks{ };
-		};
-
+		// what the console calls.
 		static void P2SR_CDECL TeleportCommand( const sdk::CCommand& command );
 		static void P2SR_CDECL DriveCommand( const sdk::CCommand& command );
 		static void P2SR_CDECL ProjectCommand( const sdk::CCommand& command );
@@ -74,14 +71,28 @@ namespace p2sr {
 		static void P2SR_CDECL CoopCommand( const sdk::CCommand& command );
 		static void P2SR_CDECL ClientPlayerCommand( const sdk::CCommand& command );
 
+	private:
+		// p2sr_debug_drive's walk.
+		struct drive_t {
+			std::int32_t m_player{ -1 };
+			std::int32_t m_first_tick{ -1 };
+			std::int32_t m_ticks{ };
+		};
+
 		static bool DriveSource( void* context, std::int32_t tick, player_command_t& command );
 		static void pause_trace_frame( void* context, const frame_event_t& event );
 
-		// asks the gate.
+		// asks the gate: for what changes something, and for what prints live gameplay.
 		bool allowed( const char* command ) const;
+		bool readable( const char* command ) const;
 
 		// 0 off, 1 every event but frame, 2 frame too.
 		void set_events( int level );
+		void set_pause_trace( bool on );
+
+		void on_mode_changed( const mode_changed_event_t& event );
+
+		void print_places( ) const;
 
 		// the entity with that index, or up to limit of that class.
 		std::size_t entities_of( const char* wanted, std::int32_t* out, std::size_t limit ) const;
@@ -95,6 +106,7 @@ namespace p2sr {
 		EngineBridge&         m_bridge;
 		development_gate_fn_t m_gate{ };
 		void*                 m_gate_context{ };
+		bool                  m_test_launch{ };
 		drive_t               m_drive{ };
 		int                   m_event_level{ };
 		bool                  m_draw{ };
