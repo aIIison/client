@@ -378,8 +378,12 @@ namespace p2sr::sandbox {
 			// the PB's time, and the gold segments so far.
 			const split_t& split = input.m_splits[ index ].m_split;
 			copy_text( pb.m_splits[ index ].m_name, split.m_name );
-			pb.m_splits[ index ].m_ticks = index + 1 == count ? input.m_previous_pb
-			                                                  : split.m_ticks + ( index % 2 == 0 ? 8 : -8 );
+			pb.m_splits[ index ].m_ticks = split.m_ticks + ( index % 2 == 0 ? 8 : -8 );
+
+			// the last split is the finish.
+			if( index + 1 == count )
+				pb.m_splits[ index ].m_ticks = input.m_previous_pb;
+
 			golds += input.m_splits[ index ].m_gold;
 			best.m_splits[ index ]         = pb.m_splits[ index ];
 			best.m_splits[ index ].m_ticks = golds;

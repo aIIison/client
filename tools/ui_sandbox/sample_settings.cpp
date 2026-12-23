@@ -383,10 +383,14 @@ namespace p2sr::sandbox {
 	void add_sample_latency_rows( Config& config, const std::string& gpu, const std::string& value ) {
 		// the config keeps pointers into the rows' lists: they live as long.
 		// the rows outlive this call.
-		static LatencyRows   rows;
-		const latency_path_t have = gpu == "nvidia" ? latency_path_t::reflex
-		                            : gpu == "amd"  ? latency_path_t::anti_lag
-		                                            : latency_path_t::client;
+		static LatencyRows rows;
+		latency_path_t     have = latency_path_t::client;
+
+		if( gpu == "nvidia" )
+			have = latency_path_t::reflex;
+
+		if( gpu == "amd" )
+			have = latency_path_t::anti_lag;
 
 		if( !rows.add( config ) )
 			return;

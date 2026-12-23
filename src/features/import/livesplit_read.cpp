@@ -105,18 +105,7 @@ namespace p2sr::livesplit_import {
 	void LivesplitImport::start_read( std::shared_ptr< read_job_t > job ) {
 		// the work owns the job, so it can outlive the screen.
 		m_read          = job;
-		const auto work = [ job ] {
-			std::vector< std::string > paths;
-			read_files( std::move( job->m_paths ), job->m_folder, job->m_problem, paths );
-
-			for( const std::string& path : paths ) {
-				read_file_t& file = job->m_files.emplace_back( );
-				file.m_path       = path;
-				file.m_read       = read_lss( path, file.m_run, file.m_problem );
-			}
-
-			job->m_done.store( true, std::memory_order_release );
-		};
+		const auto work = [ job ] { run_read( *job ); };
 
 		try {
 			std::thread{ work }.detach( );
@@ -126,6 +115,19 @@ namespace p2sr::livesplit_import {
 
 		listen( );
 		publish( );
+	}
+
+	void LivesplitImport::run_read( read_job_t& job ) {
+		std::vector< std::string > paths;
+		read_files( std::move( job.m_paths ), job.m_folder, job.m_problem, paths );
+
+		for( const std::string& path : paths ) {
+			read_file_t& file = job.m_files.emplace_back( );
+			file.m_path       = path;
+			file.m_read       = read_lss( path, file.m_run, file.m_problem );
+		}
+
+		job.m_done.store( true, std::memory_order_release );
 	}
 
 	void LivesplitImport::take_read( read_job_t& job ) {

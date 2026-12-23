@@ -10,18 +10,18 @@
 
 namespace p2sr::sandbox {
 	namespace {
+		// the system's temp folder, or the current one without it.
+		std::filesystem::path temp_folder( ) {
+			std::error_code             error;
+			const std::filesystem::path temp = std::filesystem::temp_directory_path( error );
+
+			return error ? "." : temp;
+		}
+
 		// the sample's user data folder, in the system's temp folder so a
 		// sandbox run never leaves files in the folder it was started from.
 		const std::string& user_data( ) {
-			static const std::string folder = [] {
-				std::error_code       error;
-				std::filesystem::path temp = std::filesystem::temp_directory_path( error );
-
-				if( error )
-					temp = ".";
-
-				return ( temp / "p2sr-sandbox" / "user data" ).u8string( );
-			}( );
+			static const std::string folder = ( temp_folder( ) / "p2sr-sandbox" / "user data" ).u8string( );
 
 			return folder;
 		}

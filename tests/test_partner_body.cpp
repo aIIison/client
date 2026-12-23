@@ -959,10 +959,12 @@ namespace p2sr::tests {
 					door.m_demo.m_outcomes.push_back( outcome );
 					door.build( );
 
-					if( !verdict_is( door, kind_t::gate,
-					                 open == 15    ? verdict_t::required
-					                 : press == 23 ? verdict_t::ignored
-					                               : verdict_t::trusted ) )
+					verdict_t expected = press == 23 ? verdict_t::ignored : verdict_t::trusted;
+
+					if( open == 15 )
+						expected = verdict_t::required;
+
+					if( !verdict_is( door, kind_t::gate, expected ) )
 						return false;
 				}
 			}
@@ -1036,6 +1038,14 @@ namespace p2sr::tests {
 			       takeoff( jump_onto( 70, 15 ), none ) == body_reason_t::floor;
 		}
 
+		// where the run's runner is around tick 25: on the way, at its place, and past it.
+		float placing_x( std::int32_t tick ) {
+			if( tick < 24 )
+				return 500.0f;
+
+			return tick < 27 ? 1000.0f : 1500.0f;
+		}
+
 		bool test_takeoff( ) {
 			// what was there at the run's takeoff has to be there.
 			game_t all, none;
@@ -1059,7 +1069,7 @@ namespace p2sr::tests {
 			// their moment of 26 shows).
 			run_t runs = jump_through( 1, 25 );
 			for( demos::track_moment_t& moment : runs.m_demo.m_runner_moments )
-				moment.m_position.m_x = moment.m_tick < 24 ? 500.0f : moment.m_tick < 27 ? 1000.0f : 1500.0f;
+				moment.m_position.m_x = placing_x( moment.m_tick );
 
 			if( takeoff( runs, none, 500.0f ) != body_reason_t::none ||
 			    takeoff( runs, none, 1000.0f ) != body_reason_t::ready ||
@@ -1229,6 +1239,15 @@ namespace p2sr::tests {
 			return flight_blocked( run.m_demo, run.m_demo.m_flights[ 0 ], world ) == body_reason_t::none;
 		}
 
+		player_state_t runner_state( const vector_t& at, float speed, bool grounded ) {
+			player_state_t runner{ };
+			runner.m_position     = at;
+			runner.m_velocity.m_x = speed;
+			runner.m_grounded     = grounded;
+
+			return runner;
+		}
+
 		// before a jump into the runner: only one who stands still, where the
 		// run's runner didn't.
 		bool test_takeoff_runner( ) {
@@ -1238,12 +1257,7 @@ namespace p2sr::tests {
 			run.build( );
 			const vector_t on_path{ 130.0f, 0.0f, 0.0f };
 			const auto     jumps = [ & ]( const vector_t& at, float speed, bool grounded, bool collide = true ) {
-                player_state_t runner{ };
-                runner.m_position     = at;
-                runner.m_velocity.m_x = speed;
-                runner.m_grounded     = grounded;
-
-                return jumps_past( run, runner, collide );
+                return jumps_past( run, runner_state( at, speed, grounded ), collide );
 			};
 
 			// held by one standing on the path; not by one moving, in the air, passable or elsewhere.
@@ -1272,7 +1286,10 @@ namespace p2sr::tests {
 			now.m_runner.m_grounded = now.m_runner.m_known = true;
 			const body_reason_t reason = flight_blocked( run.m_demo, run.m_demo.m_flights[ 0 ], now );
 
-			return reason == body_reason_t::none ? 1 : reason == body_reason_t::bridge ? 0 : -1;
+			if( reason == body_reason_t::none )
+				return 1;
+
+			return reason == body_reason_t::bridge ? 0 : -1;
 		}
 
 		// a light bridge across the jump's way at 34, up in the run until a tick.

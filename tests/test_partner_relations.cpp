@@ -215,6 +215,12 @@ namespace p2sr::tests {
 			return bytes;
 		}
 
+		bool box_is( const demos::bridge_box_t& box, const demos::bridge_box_t& expected ) {
+			return box.m_tick == expected.m_tick && box.m_until == expected.m_until &&
+			       box.m_projected == expected.m_projected && box.m_source == expected.m_source &&
+			       apart( box.m_mins, expected.m_mins ) == 0.0f && apart( box.m_maxs, expected.m_maxs ) == 0.0f;
+		}
+
 		// a bridge from its projector, then out of a portal, then the same again
 		// (no new stretch), then turned upright, then out of view.
 		bool test_bridge_boxes( ) {
@@ -235,15 +241,10 @@ namespace p2sr::tests {
 			const bool                          read = demos::read_carriers( demo.data( ), demo.size( ), uses, boxes );
 
 			// one stretch for each place it was in.
-			const auto is = [ & ]( std::size_t index, std::int32_t from, std::int32_t until, std::int32_t portal,
-			                       const vector_t& high ) {
-				const demos::bridge_box_t& box = boxes[ index ];
-				return box.m_tick == from && box.m_until == until && box.m_projected == wall_entity &&
-				       box.m_source == portal && apart( box.m_mins, mins ) == 0.0f && apart( box.m_maxs, high ) == 0.0f;
-			};
-
-			const bool ok = read && uses.empty( ) && boxes.size( ) == 3 && is( 0, 1010, 1020, -1, maxs ) &&
-			                is( 1, 1020, 1040, 62, maxs ) && is( 2, 1040, 1050, 62, up );
+			const bool ok = read && uses.empty( ) && boxes.size( ) == 3 &&
+			                box_is( boxes[ 0 ], { 1010, 1020, wall_entity, -1, mins, maxs } ) &&
+			                box_is( boxes[ 1 ], { 1020, 1040, wall_entity, 62, mins, maxs } ) &&
+			                box_is( boxes[ 2 ], { 1040, 1050, wall_entity, 62, mins, up } );
 			if( !ok ) {
 				std::printf( "    bridge boxes: read %d, %zu boxes\n", read, boxes.size( ) );
 
@@ -387,9 +388,10 @@ namespace p2sr::tests {
 
 			// the one touch of the run, tied or not; null for none.
 			const touch_t* touched( ) const noexcept {
-				return !m_demo.m_ties.empty( ) ? &m_demo.m_ties.front( ).m_touch
-				       : !m_untied.empty( )    ? &m_untied.front( ).m_touch
-				                               : nullptr;
+				if( !m_demo.m_ties.empty( ) )
+					return &m_demo.m_ties.front( ).m_touch;
+
+				return m_untied.empty( ) ? nullptr : &m_untied.front( ).m_touch;
 			}
 
 			bool touched( thing_kind_t kind, bool hit, std::int32_t first, std::int32_t last ) const noexcept {

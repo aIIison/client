@@ -277,10 +277,16 @@ namespace p2sr::tests {
 
 		bool flow_cvar( void* context, const char* name, float& value ) {
 			const std::string cvar = name;
-			value                  = cvar == "m_rawinput"    ? static_cast< flow_rig_t* >( context )->m_rawinput
-			                         : cvar == "sensitivity" ? 3.0f
-			                         : cvar == "m_filter"    ? 0.0f
-			                                                 : 0.022f;
+			value                  = 0.022f;
+
+			if( cvar == "m_rawinput" )
+				value = static_cast< flow_rig_t* >( context )->m_rawinput;
+
+			if( cvar == "sensitivity" )
+				value = 3.0f;
+
+			if( cvar == "m_filter" )
+				value = 0.0f;
 
 			return true;
 		}
@@ -439,10 +445,16 @@ namespace p2sr::tests {
 		bool cm_cvar( void* context, const char* name, float& value ) {
 			const auto&       self = *static_cast< const cm_rig_t* >( context );
 			const std::string cvar = name;
-			value                  = cvar == "sensitivity"  ? self.m_sensitivity
-			                         : cvar == "m_yaw"      ? self.m_yaw
-			                         : cvar == "m_rawinput" ? 1.0f
-			                                                : 0.022f;
+			value                  = 0.022f;
+
+			if( cvar == "sensitivity" )
+				value = self.m_sensitivity;
+
+			if( cvar == "m_yaw" )
+				value = self.m_yaw;
+
+			if( cvar == "m_rawinput" )
+				value = 1.0f;
 
 			return cvar != "m_filter" && cvar != "m_customaccel";
 		}

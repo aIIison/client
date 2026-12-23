@@ -613,6 +613,21 @@ namespace p2sr::tests {
 			return stopped;
 		}
 
+		const char* screen_step( ui_command_t::kind_t kind ) {
+			switch( kind ) {
+				case ui_command_t::kind_t::remove_screen:
+					return "remove ";
+				case ui_command_t::kind_t::add_screen:
+					return "add ";
+				case ui_command_t::kind_t::open:
+					return "open ";
+				case ui_command_t::kind_t::close:
+					return "close ";
+				default:
+					return "other ";
+			}
+		}
+
 		// what was queued for one screen, in order.
 		std::string queued_screen_steps( const char* screen ) {
 			std::string screen_steps;
@@ -621,11 +636,7 @@ namespace p2sr::tests {
 				if( queued.second != screen )
 					continue;
 
-				screen_steps += queued.first == ui_command_t::kind_t::remove_screen ? "remove "
-				                : queued.first == ui_command_t::kind_t::add_screen  ? "add "
-				                : queued.first == ui_command_t::kind_t::open        ? "open "
-				                : queued.first == ui_command_t::kind_t::close       ? "close "
-				                                                                    : "other ";
+				screen_steps += screen_step( queued.first );
 			}
 
 			return screen_steps;

@@ -860,7 +860,8 @@ namespace p2sr::tests {
 			const Config&         config = client.config( );
 			const setting_id_t    id     = config.find( "feature_trigger_view" );
 			const setting_info_t* info   = config.info( id );
-			const int             on     = info && info->m_default == 0.0 ? ( config.toggle( id ) ? 1 : 0 ) : -1;
+			const bool            off    = info && info->m_default == 0.0;
+			const int             on     = off ? static_cast< int >( config.toggle( id ) ) : -1;
 			client.shutdown( );
 
 			return on;

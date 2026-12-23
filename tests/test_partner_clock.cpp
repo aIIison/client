@@ -583,6 +583,24 @@ namespace p2sr::tests {
 			return rig;
 		}
 
+		// a part undone isn't one, so the partner still stands; then a part stays.
+		bool undone_part_holds( hold_rig_t& rig ) {
+			rig.m_replay.heard( "manager", "SetStateATrue", "", 1100 );
+			rig.m_replay.heard( "manager", "SetStateAFalse", "", 1100 );
+			rig.m_replay.heard( "manager", "SetValue", "1", 1100 );
+			rig.m_replay.heard( "manager", "SetValue", "0", 1100 );
+			rig.follow( 1151, 1151 );
+			const bool holds = rig.m_replay.track( ) == 650.0;
+			rig.m_replay.heard( "manager", "SetStateATrue", "", 1152 );
+
+			return holds;
+		}
+
+		void bring_cube( hold_rig_t& rig, const vector_t& place ) {
+			rig.m_entities[ 7 ].m_class    = "prop_weighted_cube";
+			rig.m_entities[ 7 ].m_position = place;
+		}
+
 		// a group's press is heard from its parts.
 		bool press_heard_goes( ) {
 			link_t group       = link_at( link_kind_t::press, link_side_t::wait );
@@ -591,17 +609,7 @@ namespace p2sr::tests {
 			auto heard = rig_at_link( group );
 			bool part  = true;
 
-			const auto free = [ & ] {
-				// a part undone isn't one.
-				heard->m_replay.heard( "manager", "SetStateATrue", "", 1100 );
-				heard->m_replay.heard( "manager", "SetStateAFalse", "", 1100 );
-				heard->m_replay.heard( "manager", "SetValue", "1", 1100 );
-				heard->m_replay.heard( "manager", "SetValue", "0", 1100 );
-				heard->follow( 1151, 1151 );
-				part = heard->m_replay.track( ) == 650.0;
-				heard->m_replay.heard( "manager", "SetStateATrue", "", 1152 );
-			};
-
+			const auto free = [ & ] { part = undone_part_holds( *heard ); };
 			const bool goes = stands_then_goes( *heard, free, "press heard" );
 
 			return goes && part;
@@ -626,12 +634,8 @@ namespace p2sr::tests {
 			link_t object      = link_at( link_kind_t::object, link_side_t::wait );
 			object.m_place     = place;
 			auto       brought = rig_at_link( object );
-			const auto bring   = [ & ] {
-                brought->m_entities[ 7 ].m_class    = "prop_weighted_cube";
-                brought->m_entities[ 7 ].m_position = place;
-			};
-
-			all = stands_then_goes( *brought, bring, "object" ) && all;
+			const auto bring   = [ & ] { bring_cube( *brought, place ); };
+			all                = stands_then_goes( *brought, bring, "object" ) && all;
 
 			// a gate the runner has to be ready at.
 			link_t ready        = link_at( link_kind_t::gate, link_side_t::ready );

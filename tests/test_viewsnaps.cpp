@@ -548,7 +548,7 @@ namespace p2sr::tests {
 				while( at != point ) {
 					std::int32_t step = point - at;
 					const auto   most = 1 + random.next( 60 );
-					step              = step > most ? most : step < -most ? -most : step;
+					step              = std::clamp( step, -most, most );
 
 					// now and then a read a little past where the hand was headed.
 					if( random.next( 8 ) == 0 && point - at - step != 0 )

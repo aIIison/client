@@ -573,9 +573,13 @@ namespace p2sr::tests {
 
 			for( std::size_t index = 0; index < config.variant_count( setting ); ++index ) {
 				setting_variant_t variant{ };
-				if( config.variant( setting, index, variant ) && std::strcmp( variant.m_place, place ) == 0 )
-					return numbers ? std::to_string( variant.m_value )
-					               : std::string( variant.m_text ? variant.m_text : "" );
+				if( !config.variant( setting, index, variant ) || std::strcmp( variant.m_place, place ) != 0 )
+					continue;
+
+				if( numbers )
+					return std::to_string( variant.m_value );
+
+				return variant.m_text ? variant.m_text : "";
 			}
 
 			return std::string( "(none)" );
