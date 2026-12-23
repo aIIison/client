@@ -276,7 +276,7 @@ handed to calls that read or copy it; see [Who owns the trees](#who-owns-the-tre
   so its flags are `2`, `FCVAR_DEVELOPMENTONLY`; the check reads its parent's `m_nValue`.
 - **Used by:** `MatchLobby::on_event` (the guest's readiness), `MatchLobby::hold_auto_start`
   (`ui_lobby_noautostart 1` while hosting, `0` otherwise, through the engine's command runner),
-  and `src/engine/bridge/engine_bridge.cpp` (clears the development-only flag so the command reaches it).
+  and `src/engine/bridge/bridge_install.cpp` (clears the development-only flag so the command reaches it).
 - **Signature:** n/a (event and ConVar names).
 - **Matches:** the ConVar's name is pushed once in `client.dll`.
 - **How found:** the string `Command::Portal2::ClientReadyToStart` to `0x10302730`; the string

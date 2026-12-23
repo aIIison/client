@@ -40,11 +40,9 @@ namespace p2sr {
 		std::int32_t m_start_tick;
 	};
 
-	// follows the game's challenge mode timer. Portal 2 keeps it as the
-	// player's seconds-taken statistic, which the server adds the frame time
-	// to every tick and which is what it submits when the chamber is done
-	// (docs/re/engine_events.md), so the bridge samples it once per server
-	// tick and reports where it started and stopped.
+	// follows the game's challenge mode timer: the player's seconds-taken statistic, which
+	// the server adds to every tick and submits when the chamber is done. sampled once per
+	// server tick, it says where the timer started and stopped (docs/re/engine_events.md).
 	class CmTimerTracker {
 	public:
 		// one server tick. the timer starts once the value counts in a
@@ -158,10 +156,9 @@ namespace p2sr {
 		bool m_flying{ };
 	};
 
-	// the level lifecycle from the client's level hooks and a look at the
-	// engine every frame: map_loaded once a map's entities are in,
-	// level_start once the game runs it, level_end when it shuts down, and
-	// restart when the same map comes back without a trip to the menu.
+	// the level lifecycle from the client's level hooks and a look at the engine every frame:
+	// map_loaded once a map's entities are in, level_start once the game runs it, level_end
+	// when it shuts down, and restart when the same map comes back without a trip to the menu.
 	class LevelTracker {
 	public:
 		// the client loaded the map's entities. true: fire map_loaded.
@@ -256,11 +253,9 @@ namespace p2sr {
 	inline constexpr std::size_t player_info_name{ 8 };
 	inline constexpr std::size_t player_info_name_size{ 32 };
 
-	// the console line that names Solo Co-op's second splitscreen player
-	// (docs/re/coop.md): name2 "<name>". the name keeps at most 31
-	// bytes, never half a UTF-8 character, and loses the quotes, semicolons
-	// and control characters that would end or split the line. false when
-	// nothing is left of it or out is too small.
+	// the console line that names Solo Co-op's second splitscreen player (docs/re/coop.md): name2 "<name>". the
+	// name keeps at most 31 bytes, never half a UTF-8 character, and loses the quotes, semicolons and control
+	// characters that would end or split the line. false when nothing is left of it or out is too small.
 	bool second_player_name_command( const char* name, char* out, std::size_t size ) noexcept;
 
 	// the playdemo line for a demo at path; false when path doesn't end in .dem (any
@@ -270,11 +265,9 @@ namespace p2sr {
 
 	// ---- user commands ---------------------------------------------------
 
-	// the buttons of one batch of user commands a player's ProcessUsercmds
-	// receives (docs/re/input_hud.md), OR'd together. the batch holds the
-	// count newest commands first, then total - count backups of older ones;
-	// the newest and, after dropped packets, that many backups are the ones
-	// the server runs. none while paused: the server clears their buttons.
+	// the buttons of the commands the server runs from one batch of a player's ProcessUsercmds,
+	// OR'd together (docs/re/input_hud.md): the batch has the count newest first, then backups,
+	// of which as many run as packets were dropped. none while paused: the server clears them.
 	std::uint32_t batch_buttons( const sdk::CUserCmd* commands, std::int32_t count, std::int32_t total,
 	                             std::int32_t dropped, bool paused ) noexcept;
 
@@ -301,10 +294,9 @@ namespace p2sr {
 	// server's ProcessUsercmds: it must not allocate or block.
 	using command_source_fn_t = bool ( * )( void* context, std::int32_t tick, player_command_t& command );
 
-	// puts the source's inputs into every command of a batch, the backups
-	// included: their numbers, ticks and random seeds stay, so the server
-	// still orders and drops them as before. the commands the source
-	// refuses are left alone.
+	// puts the source's inputs into every command of a batch, the backups included:
+	// their numbers, ticks and random seeds stay, so the server still orders and drops
+	// them as before. the commands the source refuses are left alone.
 	void replace_commands( sdk::CUserCmd* commands, std::int32_t total, command_source_fn_t source,
 	                       void* context ) noexcept;
 
@@ -334,17 +326,14 @@ namespace p2sr {
 
 	// ---- a server entity's data map field by name -----------------------
 
-	// where a named field of one class's data map sits and what type it is,
-	// looked up once and kept, so the recorded partner can read a gate's own
-	// state (docs/re/entity_fields.md). a field the map doesn't have is kept
-	// too, so it isn't looked for again. game thread only.
+	// where a named field of one class's data map sits and what type it is, looked up once and
+	// kept, so the recorded partner can read a gate's own state (docs/re/entity_fields.md). a
+	// field the map doesn't have is kept too, so it isn't looked for again. game thread only.
 	class entity_field_cache_t {
 	public:
-		// the field called name (dotted through embedded structures, as
-		// field_offset) in map or its base maps, when it has a type
-		// entity_field_value reads: from the cache, or looked up and kept.
-		// false for none. never allocates; once the cache is full, or for a
-		// name too long to keep, it looks the field up every time.
+		// the field called name (dotted through embedded structures, as field_offset) in map or its base maps, when
+		// it has a type entity_field_value reads: from the cache, or looked up and kept. false for none. never
+		// allocates; once the cache is full, or for a name too long to keep, it looks the field up every time.
 		bool find( const sdk::datamap_t* map, const char* name, sdk::fieldtype_t& type,
 		           std::ptrdiff_t& offset ) noexcept;
 
@@ -361,10 +350,9 @@ namespace p2sr {
 		std::size_t                  m_used{ };
 	};
 
-	// the field of type at offset in entity as a whole number: an integer,
-	// boolean, short or character widened, a float rounded (as a demo gate's
-	// value), an entity handle as its entity's index (-1 for none).
-	// false for a null entity or any other type.
+	// the field of type at offset in entity as a whole number: an integer, boolean, short
+	// or character widened, a float rounded (as a demo gate's value), an entity handle as
+	// its entity's index (-1 for none). false for a null entity or any other type.
 	bool entity_field_value( const void* entity, sdk::fieldtype_t type, std::ptrdiff_t offset,
 	                         std::int64_t& value ) noexcept;
 

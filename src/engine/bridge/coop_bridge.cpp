@@ -12,10 +12,8 @@
 #include <string_view>
 
 // the engine bridge in coop (docs/re/coop.md): the finish both sides read from
-// ScoreboardTempUpdate, coop level timing, and the channel two P2SR players
-// find each other through. nothing here sends anything a stock partner would
-// see: a userinfo setting it stores and never reads, and commands only to a
-// guest whose setting said it runs P2SR. coop_guest.cpp has a guest's own events.
+// ScoreboardTempUpdate, coop level timing, and the channel two P2SR players find each
+// other through, which a stock partner never notices. a guest's own: coop_guest.cpp.
 
 namespace p2sr {
 
@@ -120,10 +118,9 @@ namespace p2sr {
 		install_coop_level_timing( );
 	}
 
-	// coop level timing (docs/re/coop.md "Coop level timing"): the
-	// transition commands go through CommandWrap, the variable through the
-	// console's global change callback. all three are client.dll's, and a
-	// guest runs them as the host does, so both events need no server.
+	// coop level timing (docs/re/coop.md "Coop level timing"): the transition commands go
+	// through CommandWrap, the variable through the console's global change callback. all three
+	// are client.dll's, and a guest runs them as the host does, so both events need no server.
 	void EngineBridge::install_coop_level_timing( ) {
 		sdk::ICvar* cvar  = m_interfaces.cvar( );
 		const bool  video = m_transition_video.install( cvar, coop_transition_video_command, &TransitionVideoCommand );
@@ -175,10 +172,9 @@ namespace p2sr {
 		return m_force_user && m_force_user->GetInt( ) == 1 ? 1 : 0;
 	}
 
-	// the game takes the second player's name from name2 only when name2
-	// changes, never when the player joins (it joins as "split"), and the
-	// setting is archived: while renamed it leaves the game's config, so a
-	// runner's name is never saved there (docs/re/coop.md).
+	// the game takes the second player's name from name2 only when name2 changes, never when
+	// the player joins (it joins as "split"), and the setting is archived: while renamed it
+	// leaves the game's config, so a runner's name is never saved there (docs/re/coop.md).
 	bool EngineBridge::name_second_player( const char* name ) {
 		constexpr int archive{ 1 << 7 };
 
@@ -258,10 +254,9 @@ namespace p2sr {
 		return m_role != coop_role_t::none && !m_game_state->m_demo_playback && !challenge_mode( );
 	}
 
-	// playvideo_end_level_transition <video> <time>: the server sends it to
-	// every player as the level ends; the transition is the first one. a
-	// coop loading video never starts: the game's callback would only
-	// open its panel, which nothing else waits on.
+	// playvideo_end_level_transition <video> <time>: the server sends it to every player as
+	// the level ends; the transition is the first one. a coop loading video never starts:
+	// the game's callback would only open its panel, which nothing else waits on.
 	void P2SR_CDECL EngineBridge::TransitionVideoCommand( const sdk::CCommand& command ) {
 		EngineBridge* bridge = m_instance;
 		if( !bridge )
@@ -292,10 +287,9 @@ namespace p2sr {
 		bridge->m_transition_fadeout.call_original( command );
 	}
 
-	// playvideo_exitcommand_nointerrupt <video> <exit command>: a logic_playmovie's
-	// movie, live or replayed from a demo. the AMC intro opens as the game opens it,
-	// then stopvideos closes it at once, which runs its exit command. called directly:
-	// the engine refuses a queued stopvideos from a command the server sent.
+	// playvideo_exitcommand_nointerrupt <video> <exit command>: a logic_playmovie's movie, live or replayed
+	// from a demo. the AMC intro opens as the game opens it, then stopvideos closes it at once, which runs its
+	// exit command. called directly: the engine refuses a queued stopvideos from a command the server sent.
 	void P2SR_CDECL EngineBridge::IntroVideoCommand( const sdk::CCommand& command ) {
 		EngineBridge* bridge = m_instance;
 		if( !bridge )
@@ -416,11 +410,9 @@ namespace p2sr {
 		return value ? value : "";
 	}
 
-	// the official coop result reaches every player, host and guest, as the
-	// level ends: the timer stops finished with the time the game sent. the
-	// game sends it only inside a match session that never had cheats on
-	// (docs/re/coop.md), so the flags finish the timer first and
-	// this only finishes one still running.
+	// the official coop result reaches every player, host and guest, as the level ends: the timer stops
+	// finished with the time the game sent. the game sends it only inside a match session that never had cheats
+	// on (docs/re/coop.md), so the flags finish the timer first and this only finishes one still running.
 	void EngineBridge::on_scoreboard( std::int32_t portals, std::int32_t centiseconds ) {
 		m_scoreboard_portals      = portals;
 		m_scoreboard_centiseconds = centiseconds;

@@ -12,11 +12,9 @@
 #include <cstring>
 #include <iterator>
 
-// the p2sr_debug_* console commands: checks for the world drawing, the
-// events, the game options and the coop code, run by hand or by the test
-// scripts. the ones that only print work in every mode; the ones that
-// change something (drawing, driving or moving a player) ask the
-// development gate first, which refuses them in Run mode.
+// the p2sr_debug_* console commands: checks for the world drawing, the events, the game options and the coop code,
+// run by hand or by the test scripts. the ones that only print work in every mode; the ones that change something
+// (drawing, driving or moving a player) ask the development gate first, which refuses them in Run mode.
 
 namespace p2sr {
 	namespace {
@@ -411,10 +409,9 @@ namespace p2sr {
 		               origin.m_z, direction.m_x, direction.m_y, direction.m_z, eye.m_x, eye.m_y, eye.m_z );
 	}
 
-	// p2sr_debug_draw: a zone-style box around the player, a line along
-	// their view and a label at its end in the world overlay's look,
-	// following the player every frame; again turns it off, which works in
-	// every mode.
+	// p2sr_debug_draw: a zone-style box around the player, a line along their view and
+	// a label at its end in the world overlay's look, following the player every frame;
+	// again turns it off, which works in every mode.
 	void P2SR_CDECL EngineBridge::DebugDrawCommand( const sdk::CCommand& ) {
 		EngineBridge* bridge = m_instance;
 		if( !bridge || ( !bridge->m_debug_draw && !bridge->development_allowed( "p2sr_debug_draw" ) ) )

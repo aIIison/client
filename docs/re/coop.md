@@ -1735,7 +1735,7 @@ The HUD's **Coop connection** reads what the engine's own net channel measures. 
     `0x4002` and the help text `0x12c5394`.
   - On both, flags `0x4002` are `FCVAR_CHEAT | FCVAR_DEVELOPMENTONLY`.
 - **Used by:**
-  - `src/engine/bridge/engine_bridge.cpp` clears `FCVAR_DEVELOPMENTONLY`, so the console reaches the
+  - `src/engine/bridge/bridge_install.cpp` clears `FCVAR_DEVELOPMENTONLY`, so the console reaches the
     ConVar; `remove( )` restores it.
   - `src/features/coop/robot_switch.cpp` runs `in_forceuser <0|1>` through the console.
   - `EngineBridge::controlled_slot` reads it: the active splitscreen slot stays 0 between frames,

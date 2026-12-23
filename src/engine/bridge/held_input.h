@@ -20,10 +20,9 @@ namespace p2sr {
 		class IInputSystem;
 	}
 
-	// the kbutton_t a "+name" or "-name" command's callback hands KeyDown or
-	// KeyUp, and that function: its first push imm32 followed at once by a
-	// direct call, in the first length bytes of its code (docs/re/savestates.md,
-	// "Held keys"). false when there is none.
+	// the kbutton_t a "+name" or "-name" command's callback hands KeyDown or KeyUp, and that
+	// function: its first push imm32 followed at once by a direct call, in the first length
+	// bytes of its code (docs/re/savestates.md, "Held keys"). false when there is none.
 	struct button_call_t {
 		Address m_button;
 		Address m_function;

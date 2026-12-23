@@ -6,11 +6,9 @@
 #include <cstddef>
 #include <cstdint>
 
-// instant savestates on the engine bridge's frame (docs/re/savestates.md): a save
-// or load runs at the start of a later frame, once the engine's threads have
-// nothing in flight; until it is done its threading cvars are off. adapted from
-// ChocolateLoading (MIT, Copyright (c) 2026 Blenderiste09; see
-// savestates/arena.h).
+// instant savestates on the engine bridge's frame (docs/re/savestates.md): a save or load runs at the start
+// of a later frame, once the engine's threads have nothing in flight; until it is done its threading cvars
+// are off. adapted from ChocolateLoading (MIT, Copyright (c) 2026 Blenderiste09; see savestates/arena.h).
 namespace p2sr {
 
 	enum class savestate_op_t : std::uint8_t {

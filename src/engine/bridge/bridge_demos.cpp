@@ -20,11 +20,9 @@ namespace p2sr {
 		constexpr const char* run_save_path_id{ "P2SR_SAVES" };
 	}
 
-	// the recorder is found the way p2boost finds it: the operand of
-	// `mov ecx, [recorder]` in CClientState::Disconnect. SAR may have swapped
-	// its vtable for a copy, so the slots are hooked in whatever vtable the
-	// recorder has now, after checking the RTTI locator in front of slot 0
-	// still belongs to the engine.
+	// the recorder is found the way p2boost finds it: the operand of `mov ecx, [recorder]` in
+	// CClientState::Disconnect. SAR may have swapped its vtable for a copy, so the slots are hooked in whatever
+	// vtable the recorder has now, after checking the RTTI locator in front of slot 0 still belongs to the engine.
 	void EngineBridge::install_demo_recorder( ) {
 		const Address disconnect = m_modules.m_engine.find( m_signatures->client_state_disconnect );
 
@@ -224,10 +222,9 @@ namespace p2sr {
 		if( !bridge || bridge->m_hooks_removed || self != bridge->m_demo_recorder )
 			return result;
 
-		// the recorder refuses some starts (during playback, for one). one
-		// that starts in a level records nothing until the full update it
-		// asks for arrives, a few ticks later: demo_start fires then
-		// (SetSignonState), with the tick the demo counts from.
+		// the recorder refuses some starts (during playback, for one). one that starts in a
+		// level records nothing until the full update it asks for arrives, a few ticks later:
+		// demo_start fires then (SetSignonState), with the tick the demo counts from.
 		if( self->IsRecording( ) ) {
 			copy_text( bridge->m_demo_name, name );
 			bridge->m_demo_waiting = true;

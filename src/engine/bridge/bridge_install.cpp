@@ -159,10 +159,9 @@ namespace p2sr {
 		// so the console couldn't. it stays a cheat: sv_cheats still decides.
 		m_commands.remove_flags( "in_forceuser", cvar_flag_development_only );
 
-		// Slow walk's speeds (game_options/cvar_rows.h): cheats, so
-		// challenge mode refused them without sv_cheats. SAR, which the
-		// rules allow, frees them the same way; the rules still cap
-		// them at the game's 175 (run/rules.h).
+		// Slow walk's speeds (game_options/cvar_rows.h): cheats, so challenge mode
+		// refused them without sv_cheats. SAR, which the rules allow, frees them the
+		// same way; the rules still cap them at the game's 175 (run/rules.h).
 		for( const char* name : { "cl_forwardspeed", "cl_backspeed", "cl_sidespeed" } )
 			m_commands.remove_flags( name, cvar_flag_cheat | cvar_flag_development_only | cvar_flag_hidden );
 
@@ -172,10 +171,9 @@ namespace p2sr {
 		m_side_speed    = m_commands.find_variable( "cl_sidespeed" );
 	}
 
-	// a test run's config stays out of the player's Steam Cloud
-	// (docs/re/cloud_config.md). the value is set directly, as SetValue's change
-	// callback would write it into the player's registry, and kept until the game
-	// exits: its config is written after the hooks come out.
+	// a test run's config stays out of the player's Steam Cloud (docs/re/cloud_config.md).
+	// set directly: SetValue's callback would write it into the player's registry. never put
+	// back: the game writes its config at quit, before the hooks come out.
 	void EngineBridge::turn_cloud_config_off( ) {
 		ConVar* cloud = m_commands.find_variable( "cl_cloud_settings" );
 		if( cloud && cloud->m_pParent ) {
@@ -291,10 +289,9 @@ namespace p2sr {
 		find_single_player_start( );
 	}
 
-	// the level hooks: map_loaded and level_start follow the client's
-	// level init, level_end its level shutdown, and the client's shutdown
-	// fires client_shutdown, then takes every hook out while the game's
-	// modules are still loaded.
+	// the level hooks: map_loaded and level_start follow the client's level init,
+	// level_end its level shutdown, and the client's shutdown fires client_shutdown,
+	// then takes every hook out while the game's modules are still loaded.
 	void EngineBridge::hook_levels( ) {
 		sdk::IBaseClientDLL* base_client = m_interfaces.base_client( );
 		m_original_client_shutdown.store( reinterpret_cast< client_void_fn_t >( *base_client->ShutdownSlot( ) ),
@@ -656,10 +653,9 @@ namespace p2sr {
 		}
 	}
 
-	// an event can fire when its hook is in, and, for the server-only ones,
-	// when the server runs in this process (single player or coop host). a
-	// coop guest fires some of those from what the client sees instead
-	// (coop_guest.cpp); the rest stay off there.
+	// an event can fire when its hook is in, and, for the server-only ones, when the server
+	// runs in this process (single player or coop host). a coop guest fires some of those
+	// from what the client sees instead (coop_guest.cpp); the rest stay off there.
 	void EngineBridge::update_availability( ) {
 		if( !m_events )
 			return;

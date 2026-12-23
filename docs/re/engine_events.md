@@ -761,9 +761,9 @@ first and calls the function at the menu, since leaving a map ends the session
     `[0x10e5c5c0]`: slot 15 (`+0x3c`, `CreateSession`), slot 12 (`+0x30`, `GetMatchSession`)
     and the session's slot 3 (`+0xc`, `Command`) with a new `KeyValues( "Start" )`, and
     deletes both KeyValues. Its only direct caller is the fade-out screen above.
-- **Used by:** `src/engine/bridge/bridge_install.cpp: EngineBridge::install_client` and
-  `start_challenge_mode` (#85), which call `InitiateSinglePlayerPlay( map, nullptr, "challenge" )`
-  on the singleton. The main menu's Continue (`Client`) and `p2sr_challenge_mode <map>` use it.
+- **Used by:** `src/engine/bridge/engine_bridge.cpp: EngineBridge::start_challenge_mode` (#85;
+  found by `find_single_player_start`, `bridge_install.cpp`), which calls
+  `InitiateSinglePlayerPlay( map, nullptr, "challenge" )` on the singleton. The main menu's Continue (`Client`) and `p2sr_challenge_mode <map>` use it.
 - **Signature (Windows):** `57 50 8D 8E ? ? ? ? E8 ? ? ? ? 50 E8 ? ? ? ? 8B C8 E8 ? ? ? ? 5B 5F 5E 8B E5 5D C3`.
   `xref_start_single_player_ui = 14` and `xref_start_single_player_play = 21`: the two `E8`
   calls. The bridge follows both with `Address::call_target` (which checks for `E8`) and

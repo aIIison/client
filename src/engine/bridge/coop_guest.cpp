@@ -158,10 +158,9 @@ namespace p2sr {
 			add_problem( "coop guest: the model lookup isn't available on this OS yet; cm_flags is off as a guest" );
 	}
 
-	// a guest's buttons: every key bound to a button runs "+name
-	// <key>" when it goes down and "-name <key>" when it comes up, in the
-	// client's own console, so the guest sees its presses without the
-	// server's user commands (docs/re/coop.md "A guest's own player").
+	// a guest's buttons: every key bound to a button runs "+name <key>" when it goes down and
+	// "-name <key>" when it comes up, in the client's own console, so the guest sees its
+	// presses without the server's user commands (docs/re/coop.md "A guest's own player").
 	void EngineBridge::install_client_buttons( ) {
 		sdk::ICvar* cvar = m_interfaces.cvar( );
 		bool        all  = true;
@@ -311,8 +310,10 @@ namespace p2sr {
 	bool EngineBridge::portal_gun( std::int32_t slot, portal_gun_t& out ) const noexcept {
 		out                           = { };
 		const client_fields_t& fields = m_client_fields;
-		const bool             in_map = !m_hooks_removed && m_game_state->m_map[ 0 ];
-		if( !in_map || !m_engine_client || !m_entity_list || !fields.gun_known( ) )
+		if( m_hooks_removed || !m_engine_client || !m_entity_list || !fields.gun_known( ) )
+			return false;
+
+		if( !m_game_state->m_map[ 0 ] )
 			return false;
 
 		const void* player =

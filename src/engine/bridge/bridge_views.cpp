@@ -110,10 +110,9 @@ namespace p2sr {
 		return width > 0.0f && height > 0.0f;
 	}
 
-	// the engine's view calls act for the active split-screen player: for
-	// another, it acts for that one and then for the one before again. the
-	// slot is clamped to the players there are, so outside split screen
-	// only player 0 is acted for.
+	// the engine's view calls act for the active split-screen player: for another, it
+	// acts for that one and then for the one before again. the slot is clamped to the
+	// players there are, so outside split screen only player 0 is acted for.
 	bool EngineBridge::act_for( std::int32_t player, bool ( *act )( sdk::IVEngineClient& engine, void* context ),
 	                            void*        context ) noexcept {
 		const bool in_game = !m_hooks_removed && m_engine_client && m_engine_client->IsInGame( );

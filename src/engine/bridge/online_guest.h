@@ -19,10 +19,9 @@ namespace p2sr {
 		class INetworkStringTableContainer;
 	}
 
-	// which of a guest's confirmed ticks the server may hear after a load:
-	// until the guest has the full update it goes on confirming ticks from
-	// before the load, and one of those would make the server free the
-	// update's own frame, or send changes from a frame the guest doesn't have.
+	// which of a guest's confirmed ticks the server may hear after a load: until the guest has the
+	// full update it goes on confirming ticks from before the load, and one of those would make the
+	// server free the update's own frame, or send changes from a frame the guest doesn't have.
 	class ConfirmedTicks {
 	public:
 		// a load just ran, and the next snapshot is a full update.
@@ -34,10 +33,9 @@ namespace p2sr {
 			m_waiting = false;
 		}
 
-		// full_tick: the tick of the full update the server waits for, 0 or
-		// less before it went out. arrived: nothing reliable is on its way to
-		// the guest, so it has the update. a negative tick asks for another
-		// full update, which the server always hears.
+		// full_tick: the tick of the full update the server waits for, 0 or less before it went
+		// out. arrived: nothing reliable is on its way to the guest, so it has the update. a
+		// negative tick asks for another full update, which the server always hears.
 		bool accepts( std::int32_t tick, std::int32_t full_tick, bool arrived ) noexcept {
 			if( !m_waiting || tick < 0 )
 				return true;
@@ -57,10 +55,9 @@ namespace p2sr {
 	// (docs/re/savestates_online.md, "The connection").
 	bool nothing_reliable_waits( const void* channel, const game::online_guest_layout_t& layout ) noexcept;
 
-	// a host's savestates while an online coop guest is connected
-	// (docs/re/savestates_online.md): a load keeps the channel's counters, runs only
-	// while nothing reliable is on its way, and has the guest sent one full update of
-	// the loaded world. game thread only.
+	// a host's savestates while an online coop guest is connected (docs/re/savestates_online.md): a
+	// load keeps the channel's counters, runs only while nothing reliable is on its way, and has
+	// the guest sent one full update of the loaded world. game thread only.
 	class OnlineGuest {
 	public:
 		OnlineGuest( ) = default;

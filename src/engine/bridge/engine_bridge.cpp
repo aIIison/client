@@ -253,10 +253,9 @@ namespace p2sr {
 		if( !can_start_challenge_mode( ) || !map || !map[ 0 ] )
 			return false;
 
-		// a session made while a map runs ends with that map: the server's
-		// `map` for it, or the disconnect a map from challenge mode adds,
-		// leaves the map, which ends every match session. the map is left
-		// first, and on_frame starts the chamber at the menu.
+		// a session made while a map runs ends with that map: the server's `map` for it, or the
+		// disconnect a map from challenge mode adds, leaves the map, which ends every match
+		// session. the map is left first, and on_frame starts the chamber at the menu.
 		if( m_engine_client && m_engine_client->IsConnected( ) ) {
 			if( !m_challenge_start.queue( map ) )
 				return false;
@@ -320,10 +319,9 @@ namespace p2sr {
 		if( !sound || m_hooks_removed || !file || !file[ 0 ] )
 			return false;
 
-		// marked a UI sound, as the stock menus' sounds are, so the mixer
-		// plays it while the game is paused instead of holding it until
-		// the game resumes. the mark stays on the engine's entry
-		// for the file.
+		// marked a UI sound, as the stock menus' sounds are, so the mixer plays it
+		// while the game is paused instead of holding it until the game resumes. the
+		// mark stays on the engine's entry for the file.
 		if( m_find_sound ) {
 			if( auto* sfx = static_cast< std::uint8_t* >( m_find_sound( file ) ) )
 				sfx[ m_signatures->sfx_flags ] |= m_signatures->sfx_ui_sound;
@@ -563,10 +561,9 @@ namespace p2sr {
 			console_print( "[p2sr] challenge mode: %s couldn't start at the menu\n", map );
 	}
 
-	// while the 3D views reach the scene depth's call, the shapes are
-	// projected there, with each view's own matrix (SceneFrame); while they
-	// don't (a load, the menu, no call found), here, and drawn whole over the
-	// picture.
+	// while the 3D views reach the scene depth's call, the shapes are projected there,
+	// with each view's own matrix (SceneFrame); while they don't (a load, the menu, no
+	// call found), here, and drawn whole over the picture.
 	void EngineBridge::draw_overlay_without_views( ) {
 		const std::uint32_t views = m_scene_depth.views( );
 
@@ -743,10 +740,9 @@ namespace p2sr {
 		refresh_players( in_game, max_clients > 1 );
 	}
 
-	// the players come from the server's last tick. a coop guest doesn't
-	// see the server: its players come from the client's entities and
-	// its button commands instead, as do its events (coop_guest.cpp).
-	// p2sr_debug_client_player reads a splitscreen slot that way.
+	// the players come from the server's last tick. a coop guest doesn't see the server: its
+	// players come from the client's entities and its button commands instead, as do its events
+	// (coop_guest.cpp). p2sr_debug_client_player reads a splitscreen slot that way.
 	void EngineBridge::refresh_players( bool in_game, bool two_players ) {
 		game_state_t& state     = *m_game_state;
 		const bool    no_server = m_role == coop_role_t::guest && !m_server_active;

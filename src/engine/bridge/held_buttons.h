@@ -2,10 +2,9 @@
 
 #include <cstddef>
 
-// letting go of the player's held buttons once a demo stops playing: it runs the
-// recording's "+moveleft" and "-moveleft", and left between the two the button
-// stays down in the next map (docs/re/demo_playback.md). only the player's key
-// buttons: other pairs act on the game's UI as they go up.
+// letting go of the player's held buttons once a demo stops playing: it runs the recording's "+moveleft" and
+// "-moveleft", and left between the two the button stays down in the next map (docs/re/demo_playback.md). only
+// the player's key buttons: other pairs act on the game's UI as they go up.
 namespace p2sr {
 	// the buttons let go of, by name without the '-'. Each one's "-name" in
 	// client.dll releases the key state only (docs/re/demo_playback.md).
