@@ -70,8 +70,9 @@ namespace p2sr::sar_import {
 				const sar_value_t& pair = row.m_values[ index ];
 				double             listed{ };
 
-				if( equal_without_case( value, pair.m_sar ) ||
-				    ( numeric && parse_decimal( pair.m_sar, listed ) && listed == number ) ) {
+				const bool same_number = numeric && parse_decimal( pair.m_sar, listed ) && listed == number;
+
+				if( same_number || equal_without_case( value, pair.m_sar ) ) {
 					out = pair.m_row;
 					return true;
 				}

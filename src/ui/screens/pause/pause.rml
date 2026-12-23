@@ -10,7 +10,7 @@
 	<link type="text/template" href="../coop_lobby/invite_card.rml"/>
 	<link type="text/rcss" href="../coop_lobby/invite_card.rcss"/>
 	<!--
-		The pause menu (task 3.14), over the paused game, bound to the 'pause'
+		The pause menu, over the paused game, bound to the 'pause'
 		data model from features/menus. focus is the highlighted entry: 0
 		Resume, 1 Restart (the chamber, or Restart run when restart_run: the
 		whole fullgame or chapter run, as the restart key does), 6 Select
@@ -98,6 +98,7 @@
 		</div>
 	</div>
 
+	<!-- the menu -->
 	<div class="column grow entries screen-body swap" data-class-hidden="picking">
 		<div class="menu-item large" data-class-selected="focus == 0" data-event-mouseover="focus(0)" data-event-click="select(0)">
 			<div class="menu-icon"><img src="../../theme/icons/play.tga"/></div>
@@ -143,6 +144,7 @@
 		<div class="menu-link" data-class-focused="focus == 4" data-event-mouseover="focus(4)" data-event-click="select(4)">Quit to desktop<span class="menu-tag ask swap" data-class-hidden="confirm != 4">Press again</span></div>
 	</div>
 
+	<!-- Select chamber, in the menu's place -->
 	<div class="column grow picker swap" data-class-hidden="!picking">
 		<div class="row spread browser-tools screen-body">
 			<div class="chapters">

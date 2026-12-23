@@ -19,6 +19,7 @@
 <head>
 </head>
 <body>
+	<!-- a page's heading -->
 	<div class="row spread owner-heading" data-if="row.kind == 0">
 		<span>{{ row.label }}</span>
 		<div class="heading-buttons">
@@ -26,6 +27,8 @@
 			<div class="button small" data-if="row.button != ''" data-event-click="heading_button(row.label)"><label-tween data-attr-text="row.button"/></div>
 		</div>
 	</div>
+
+	<!-- a section's heading -->
 	<div class="row spread section-heading" data-if="row.kind == 1">
 		<span class="eyebrow">{{ row.label }}</span>
 		<div class="heading-buttons">
@@ -35,6 +38,8 @@
 	</div>
 	<div class="empty-state reveal" data-if="row.kind != 2" data-class-hidden="row.kind == 2 || row.note == ''">{{ row.note }}</div>
 	<div class="heading-image" data-if="row.kind != 2 &amp;&amp; row.image != ''"><img data-attr-src="row.image"/></div>
+
+	<!-- a setting: its text, its controls, its menu and Reset -->
 	<div class="setting" number-row="" data-if="row.kind == 2" data-class-disabled="row.locked" data-class-highlighted="row.id == highlight || row.id == menu_owner || row.id == place_owner" data-class-focused="row.focused" data-event-mousedown="row_press(row.id, ev.button)">
 		<keep-in-view class="whole-row" data-attrif-on="row.focused"/>
 		<div class="setting-text">

@@ -40,11 +40,11 @@ namespace p2sr::recorded_partner {
 	}
 
 	void Replay::clear_aside( ) {
-		aside_at_t none{ };
-		none.m_tick = -1;
+		aside_at_t unset{ };
+		unset.m_tick = none;
 
 		m_aside = { };
-		std::fill( std::begin( m_asides ), std::end( m_asides ), none );
+		std::fill( std::begin( m_asides ), std::end( m_asides ), unset );
 	}
 
 	// -- standing, and let go --

@@ -488,12 +488,19 @@ namespace p2sr::sar_import {
 			}
 		}
 
+		// a row that follows another is stored when it can't be set: the other may be off.
+		bool write_setting( const setting_change_t& change, const apply_targets_t& targets ) {
+			const char* value = change.m_step.m_value.c_str( );
+
+			if( targets.m_write && targets.m_write( targets.m_context, change.m_step, value ) )
+				return true;
+
+			return change.m_follows && targets.m_store && targets.m_store( targets.m_context, change.m_step, value );
+		}
+
 		void write_settings( const plan_t& plan, const apply_targets_t& targets, applied_t& result ) {
 			for( const setting_change_t& change : plan.m_settings ) {
-				const char* value = change.m_step.m_value.c_str( );
-				if( ( targets.m_write && targets.m_write( targets.m_context, change.m_step, value ) ) ||
-				    ( change.m_follows && targets.m_store &&
-				      targets.m_store( targets.m_context, change.m_step, value ) ) )
+				if( write_setting( change, targets ) )
 					++result.m_settings;
 				else
 					result.m_failed.push_back( change.m_label + " refused " + change.m_after_label + "." );
@@ -633,8 +640,11 @@ namespace p2sr::sar_import {
 
 		for( const kept_bind_t& key : keep ) {
 			const char* now = targets.m_binding ? targets.m_binding( targets.m_context, key.m_code ) : nullptr;
-			if( now && plain_bind( now ) == plain_bind( key.m_file_bind ) && targets.m_bind &&
-			    targets.m_bind( targets.m_context, key.m_code, key.m_bind.c_str( ) ) )
+			// did the file bind it again?
+			if( !now || plain_bind( now ) != plain_bind( key.m_file_bind ) )
+				continue;
+
+			if( targets.m_bind && targets.m_bind( targets.m_context, key.m_code, key.m_bind.c_str( ) ) )
 				++bound;
 		}
 

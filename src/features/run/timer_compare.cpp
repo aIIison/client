@@ -79,7 +79,7 @@ namespace p2sr::timer {
 
 		// and the one from the last split to the finish.
 		const std::int32_t finish = finish_segment( checkpoints.data( ), folded, ticks, route.data( ), route_count );
-		if( is_gold( finish, m_finish_gold ) )
+		if( beats_gold( finish, m_finish_gold ) )
 			m_finish_gold = finish;
 	}
 
@@ -93,9 +93,11 @@ namespace p2sr::timer {
 		std::int32_t board     = m_stored_board_ticks;
 		std::size_t  own_count = 0;
 
-		if( m_sources.m_board_run && m_map[ 0 ] &&
-		    m_sources.m_board_run( m_sources.m_context, m_map, comparison_t::personal_best, own ) &&
-		    own.m_ticks != no_time ) {
+		const bool can_ask = m_sources.m_board_run && m_map[ 0 ];
+		const bool known   = can_ask &&
+		                   m_sources.m_board_run( m_sources.m_context, m_map, comparison_t::personal_best, own );
+
+		if( known && own.m_ticks != no_time ) {
 			board     = own.m_ticks;
 			own_count = std::min( own.m_split_count, own.m_split_capacity );
 		}
@@ -320,7 +322,7 @@ namespace p2sr::timer {
 		if( m_state == timer_state_t::finished && counted > 0 ) {
 			const std::int32_t segment = m_ticks - m_checkpoints[ counted - 1 ].m_split.m_ticks;
 
-			if( is_gold( segment, finish ) )
+			if( beats_gold( segment, finish ) )
 				finish = segment;
 		}
 

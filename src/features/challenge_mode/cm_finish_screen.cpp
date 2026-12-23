@@ -494,9 +494,11 @@ namespace p2sr::cm {
 			return;
 		}
 
-		const bool own = runner >= 0 && runner < 2 && row->m_coop && row->m_has_runner_demo[ runner ];
-		m_watch_map    = m_cursor;
-		m_watch_demo   = own ? row->m_runner_demo[ runner ] : row->m_demo;
+		const bool a_runner = runner >= 0 && runner <= 1;
+		const bool own      = a_runner && row->m_coop && row->m_has_runner_demo[ runner ];
+
+		m_watch_map  = m_cursor;
+		m_watch_demo = own ? row->m_runner_demo[ runner ] : row->m_demo;
 		leave( board_watch_after_leave );
 	}
 

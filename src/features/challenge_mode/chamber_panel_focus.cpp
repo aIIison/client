@@ -120,7 +120,7 @@ namespace p2sr::cm {
 
 	// the button in the same place stays if the row has it, else its first.
 	void ChamberPanel::focus_button( const boards::board_row_t& row ) {
-		if( !has_button( row, static_cast< board_button_t >( m_board_button ) ) )
+		if( !offers_button( row, static_cast< board_button_t >( m_board_button ) ) )
 			m_board_button = std::max( 0, next_button( row, -1, 1 ) );
 	}
 
@@ -258,7 +258,7 @@ namespace p2sr::cm {
 			break;
 		case panel_focus_t::board_row: {
 			const boards::board_row_t* row = focused_row( );
-			if( row && has_button( *row, static_cast< board_button_t >( m_board_button ) ) )
+			if( row && offers_button( *row, static_cast< board_button_t >( m_board_button ) ) )
 				press( *row, static_cast< board_button_t >( m_board_button ) );
 
 			break;
@@ -268,7 +268,7 @@ namespace p2sr::cm {
 		}
 	}
 
-	bool ChamberPanel::has_button( const boards::board_row_t& row, board_button_t button ) const noexcept {
+	bool ChamberPanel::offers_button( const boards::board_row_t& row, board_button_t button ) const noexcept {
 		switch( button ) {
 		case board_button_t::compare:
 			return m_can_compare;
@@ -310,7 +310,7 @@ namespace p2sr::cm {
 			place = count - 1;
 
 		for( ; place >= 0 && place < count; place += step ) {
-			if( has_button( row, order[ place ] ) )
+			if( offers_button( row, order[ place ] ) )
 				return static_cast< std::int32_t >( order[ place ] );
 		}
 

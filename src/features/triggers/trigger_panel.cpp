@@ -457,7 +457,7 @@ namespace p2sr::triggers {
 
 			row.m_index    = static_cast< std::int32_t >( index );
 			row.m_selected = row.m_index == m_editor.selected( );
-			row.m_zone     = has_zone( rule.m_kind );
+			row.m_zone     = uses_zone( rule.m_kind );
 			row.m_missing  = m_entities_read && missing_from_map( rule, m_entities );
 			copy_text( row.m_name, rule.m_name.c_str( ) );
 			copy_text( row.m_kind, kind_label( rule.m_kind ) );

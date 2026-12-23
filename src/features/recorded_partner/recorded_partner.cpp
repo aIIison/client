@@ -396,7 +396,7 @@ namespace p2sr::recorded_partner {
 		name_partner( );
 	}
 
-	bool RecordedPartner::is_exact( ) const noexcept {
+	bool RecordedPartner::strict_timing( ) const noexcept {
 		const char* timing = m_sources.m_config->text( m_timing_setting );
 		return timing && std::strcmp( timing, "strict" ) == 0;
 	}
@@ -495,7 +495,7 @@ namespace p2sr::recorded_partner {
 		if( partner.m_robot == robot_t::blue )
 			partner.m_sources.m_run( partner.m_sources.m_context, "p2sr_switch_robot" );
 
-		partner.m_replay.set_exact( partner.is_exact( ) );
+		partner.m_replay.set_exact( partner.strict_timing( ) );
 
 		const bool waits = partner.m_sources.m_run_start_waits &&
 		                   partner.m_sources.m_run_start_waits( partner.m_sources.m_context );
@@ -604,7 +604,7 @@ namespace p2sr::recorded_partner {
 			m_replay.timer_ticks( state.m_tick, m_sources.m_timer_ticks( m_sources.m_context ) );
 
 		// Partner timing, for the next level start.
-		m_replay.set_exact( is_exact( ) );
+		m_replay.set_exact( strict_timing( ) );
 		m_replay.watch( state.m_player );
 
 		// once per server tick it follows its run; a placement the game refuses ends the partner.

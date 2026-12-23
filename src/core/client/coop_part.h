@@ -57,12 +57,12 @@ namespace p2sr {
 		coop_lobby::coop_progress_t coop_progress( ) const;
 
 		// coop_part.cpp: what Switch robot and the partner view ask of the client.
-		bool             in_splitscreen_level( ) const;
-		bool             solo_category_chosen( ) const;
+		bool          in_splitscreen_level( ) const;
+		bool          solo_category_chosen( ) const;
 		const ConVar* server_cheats( ) const;
-		bool             cheats_on( ) const;
-		void             release_held_buttons( );
-		bool             demo_plays( ) const;
+		bool          cheats_on( ) const;
+		void          release_held_buttons( );
+		bool          demo_plays( ) const;
 
 		// coop_part.cpp: what the link asks of the client, and what comes over it.
 		coop::link_sources_t   link_sources( ) const;
@@ -78,9 +78,8 @@ namespace p2sr {
 		MatchLobby::sources_t            match_sources( ) const;
 		void                             partner_gone( disconnect_reason_t reason, const lobby_state_t& before );
 
-		// coop_lobby.cpp: the host swap. client_shutdown.cpp removes its frame
-		// listener by this function, so it takes the context itself.
-		static void          host_swap_frame( void* client, const frame_event_t& event );
+		// coop_lobby.cpp: the host swap. client_shutdown.cpp removes its frame listener.
+		void                 host_swap_frame( const frame_event_t& event );
 		coop::swap_actions_t swap_actions( ) const;
 		std::uint64_t        own_steam_id( ) const;
 		void                 open_new_lobby( );

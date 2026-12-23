@@ -557,10 +557,12 @@ namespace p2sr::hud {
 		std::size_t used = 0;
 		for( std::size_t index = 0; index < m_split_count && used < size; ++index ) {
 			const split_row_t& row     = m_splits[ index ];
-			const bool         reached = row.m_delta[ 0 ] != '\0';
+			const char*        comma   = index ? ", " : "";
+			const char*        reached = row.m_delta[ 0 ] ? "x" : "-";
+			const char*        next    = row.m_current ? "*" : "";
 
-			const int written = std::snprintf( line + used, size - used, "%s%s %s%s", index ? ", " : "", row.m_name,
-			                                   reached ? "x" : "-", row.m_current ? "*" : "" );
+			const int written = std::snprintf( line + used, size - used, "%s%s %s%s", comma, row.m_name, reached,
+			                                   next );
 			if( written < 0 )
 				break;
 

@@ -22,6 +22,7 @@
 <head>
 </head>
 <body>
+	<!-- the route's row -->
 	<div class="route appear" data-class-open="route.open">
 		<keep-in-view data-attrif-on="route.open"/>
 		<div class="route-text">
@@ -38,6 +39,8 @@
 			<div class="button small" data-event-click="cancel()">Cancel</div>
 		</div>
 	</div>
+
+	<!-- its snaps, while open -->
 	<div class="route-editor appear" data-if="route.open">
 		<div class="controls name-line" data-if="editable">
 			<span class="eyebrow">Name</span>
@@ -56,6 +59,8 @@
 					<icon-button class="button small icon-button ghost danger" data-event-click="remove(step.index)" tip="Remove snap"><img src="../../theme/icons/remove.tga"/></icon-button>
 				</div>
 			</div>
+
+			<!-- the snap's kind and axis lock -->
 			<div class="snap-choices" data-if="step.pickable">
 				<div class="segmented">
 					<div class="segment" data-for="choice : kinds" data-class-selected="step.kind == choice.kind" data-event-click="kind(step.index, choice.kind)">{{ choice.label }}</div>
@@ -66,6 +71,8 @@
 			</div>
 			<span class="body-s text">{{ step.move }}</span>
 			<span class="caption text-3">{{ step.hint }} &#183; {{ step.detail }}</span>
+
+			<!-- its angles and hint -->
 			<div class="snap-fields" data-if="editable">
 				<span class="snap-field" data-if="step.angles"><span>From</span><input type="text" class="text-field" data-attr-value="step.from_pitch" data-event-commit="field(step.index, 0, ev.value)"/><input type="text" class="text-field" data-attr-value="step.from_yaw" data-event-commit="field(step.index, 1, ev.value)"/></span>
 				<span class="snap-field" data-if="step.angles"><span>To</span><input type="text" class="text-field" data-attr-value="step.to_pitch" data-event-commit="field(step.index, 2, ev.value)"/><input type="text" class="text-field" data-attr-value="step.to_yaw" data-event-commit="field(step.index, 3, ev.value)"/></span>

@@ -60,8 +60,10 @@ namespace p2sr::recorded_partner {
 			const demos::gate_t& one = touch.m_gates[ 0 ];
 			const demos::gate_t& two = touch.m_gates[ 1 ];
 
-			return ( by_gate( from, one, shift.m_in ) && by_gate( to, two, shift.m_out ) ) ||
-			       ( by_gate( from, two, shift.m_out ) && by_gate( to, one, shift.m_in ) );
+			const bool forth = by_gate( from, one, shift.m_in ) && by_gate( to, two, shift.m_out );
+			const bool back  = by_gate( from, two, shift.m_out ) && by_gate( to, one, shift.m_in );
+
+			return forth || back;
 		}
 
 		// a box moved from one place to another.
@@ -117,16 +119,21 @@ namespace p2sr::recorded_partner {
 		const live_pair_t pair = live_pair( slot );
 
 		// a link of one portal (no exit): that one placed is enough.
-		if( !exit.m_name[ 0 ] )
-			return ( pair.m_has_first && serves( entry, pair.m_first ) ) ||
-			       ( pair.m_has_second && serves( entry, pair.m_second ) );
+		if( !exit.m_name[ 0 ] ) {
+			const bool first_serves  = pair.m_has_first && serves( entry, pair.m_first );
+			const bool second_serves = pair.m_has_second && serves( entry, pair.m_second );
+
+			return first_serves || second_serves;
+		}
 
 		if( !pair.m_has_first || !pair.m_has_second )
 			return false;
 
 		// either way round.
-		return ( serves( entry, pair.m_first ) && serves( exit, pair.m_second ) ) ||
-		       ( serves( entry, pair.m_second ) && serves( exit, pair.m_first ) );
+		const bool as_placed = serves( entry, pair.m_first ) && serves( exit, pair.m_second );
+		const bool swapped   = serves( entry, pair.m_second ) && serves( exit, pair.m_first );
+
+		return as_placed || swapped;
 	}
 
 	bool Replay::pair_serves( const demos::gate_t& entry, const demos::gate_t& exit ) {

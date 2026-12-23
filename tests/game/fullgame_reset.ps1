@@ -1,4 +1,15 @@
 #!/usr/bin/env pwsh
+# The Restart key out of challenge mode: runs fullgame_reset.cfg and
+# fullgame_reset_vault.cfg and checks console.log. Exit code 0 when every check
+# holds.
+#
+#   pwsh tests/game/fullgame_reset.ps1
+param(
+    [string]$Build = '',
+    [string]$Game = ''
+)
+
+# What it checks:
 # The Restart key out of challenge mode: runs tests/game/fullgame_reset.cfg
 # (a Chapter 2 run reset on its second map) and tests/game/fullgame_reset_vault.cfg
 # (the full game's Vault save start reloaded) through scripts/game_test.ps1, each
@@ -12,12 +23,6 @@
 # The Vault run makes its own p2sr_vault save in the build's saves/ (the client
 # folder's, where the save redirect keeps run saves); a save that wasn't there
 # before is removed afterwards. Exit code 0 when every check holds.
-#
-#   pwsh tests/game/fullgame_reset.ps1
-param(
-    [string]$Build = '',
-    [string]$Game = ''
-)
 
 $ErrorActionPreference = 'Stop'
 $repo = Split-Path -Parent (Split-Path -Parent $PSScriptRoot)

@@ -19,7 +19,7 @@ namespace p2sr::settings {
 			return info.m_section && info.m_section[ 0 ] ? info.m_section : "General";
 		}
 
-		bool has_owner( const setting_info_t& info, const char* owner ) noexcept {
+		bool owned_by( const setting_info_t& info, const char* owner ) noexcept {
 			return std::strcmp( info.m_owner, owner ) == 0;
 		}
 	}
@@ -34,7 +34,7 @@ namespace p2sr::settings {
 
 		// the client's keys are game binds on the Controls page; its old key settings stay only to move a
 		// player's keys there.
-		if( info.m_type == setting_type_t::key && info.m_owner && has_owner( info, client_owner ) )
+		if( info.m_type == setting_type_t::key && info.m_owner && owned_by( info, client_owner ) )
 			return false;
 
 		// a choice that offers nothing here has no row: e.g. NVIDIA Reflex on a GPU without it
@@ -66,13 +66,16 @@ namespace p2sr::settings {
 		return info->m_label;
 	}
 
-	bool SettingsModel::has_rows( const char* owner ) const {
+	bool SettingsModel::any_rows( const char* owner ) const {
 		if( !owner || !owner[ 0 ] || std::strcmp( owner, client_owner ) == 0 )
 			return false;
 
 		for( setting_id_t setting = 0; setting < m_config.count( ); ++setting ) {
 			const setting_info_t* info = m_config.info( setting );
-			if( info && info->m_owner && has_owner( *info, owner ) && listed( *info ) )
+			if( !info || !info->m_owner )
+				continue;
+
+			if( owned_by( *info, owner ) && listed( *info ) )
 				return true;
 		}
 
@@ -234,7 +237,7 @@ namespace p2sr::settings {
 		std::vector< section_key_t > keys;
 		for( setting_id_t setting = 0; setting < m_config.count( ); ++setting ) {
 			const setting_info_t* info = m_config.info( setting );
-			if( !info || !listed( *info ) || has_owner( *info, client_owner ) )
+			if( !info || !listed( *info ) || owned_by( *info, client_owner ) )
 				continue;
 
 			const auto same = [ info ]( const section_key_t& key ) { return key.m_owner == info->m_owner; };
@@ -256,7 +259,7 @@ namespace p2sr::settings {
 		std::vector< section_key_t > keys;
 		for( setting_id_t setting = 0; setting < m_config.count( ); ++setting ) {
 			const setting_info_t* info = m_config.info( setting );
-			if( !info || !listed( *info ) || !has_owner( *info, client_owner ) )
+			if( !info || !listed( *info ) || !owned_by( *info, client_owner ) )
 				continue;
 			if( panel_only( info->m_name ) || hidden_row( info->m_name ) )
 				continue;
@@ -367,9 +370,12 @@ namespace p2sr::settings {
 
 		// a panel section's note on what resets when the game restarts.
 		const session_section_t* panel = key.m_session ? find_session_section( label ) : nullptr;
-		const bool               noted = m_count > 0 && m_rows[ m_count - 1 ].m_note[ 0 ];
-		if( panel && panel->m_note && m_count > 0 && !noted )
-			copy_text( m_rows[ m_count - 1 ].m_note, panel->m_note );
+
+		if( panel && panel->m_note && m_count > 0 ) {
+			row_t& heading = m_rows[ m_count - 1 ];
+			if( !heading.m_note[ 0 ] )
+				copy_text( heading.m_note, panel->m_note );
+		}
 
 		// its rows; a mod's under its own sections.
 
@@ -479,7 +485,7 @@ namespace p2sr::settings {
 			return false;
 
 		// the page that lists it.
-		const bool        client = has_owner( *info, client_owner );
+		const bool        client = owned_by( *info, client_owner );
 		const std::size_t layout = client ? shown_page( *info ) : mods_page;
 		std::size_t       page   = 0;
 		while( page < m_page_count && m_layouts[ page ] != layout )

@@ -1,4 +1,21 @@
 #!/usr/bin/env pwsh
+# modpacks: runs modpacks.cfg, writes the modpack's files while the game runs and
+# checks what p2sr_modpacks printed at each step. Exit code 0 when every check holds.
+#
+#   pwsh tests/game/modpacks.ps1 [-Watch | -Players | -Vpk | -TopVpk | -SoundFiles]
+param(
+    [string]$Build = '',
+    [string]$Game = '',
+    # keep the run's user data folder (logs, captures) after a pass
+    [switch]$KeepData,
+    [switch]$Watch,
+    [switch]$Players,
+    [switch]$Vpk,
+    [switch]$TopVpk,
+    [switch]$SoundFiles
+)
+
+# What it checks, and the cases:
 # modpacks: runs tests/game/modpacks.cfg through scripts/game_test.ps1
 # with a user data folder of the test's own holding a modpack "p2sr_test",
 # writes the modpack's files while the game runs (see the cfg) and checks
@@ -28,19 +45,6 @@
 #
 # -SoundFiles is a case of its own too: a modpack's sounds that the game hasn't
 # played yet, and the game's sound cache left as it was at quit.
-#
-#   pwsh tests/game/modpacks.ps1 [-Watch | -Players | -Vpk | -TopVpk | -SoundFiles]
-param(
-    [string]$Build = '',
-    [string]$Game = '',
-    # keep the run's user data folder (logs, captures) after a pass
-    [switch]$KeepData,
-    [switch]$Watch,
-    [switch]$Players,
-    [switch]$Vpk,
-    [switch]$TopVpk,
-    [switch]$SoundFiles
-)
 
 $ErrorActionPreference = 'Stop'
 $repo = Split-Path -Parent (Split-Path -Parent $PSScriptRoot)
@@ -93,6 +97,7 @@ function New-BeepWav([int]$Samples) {
 function Read-GameVpkFiles([string[]]$Paths) {
     $directory = [IO.File]::ReadAllBytes((Join-Path $Game 'portal2/pak01_dir.vpk'))
     $treeEnd = 12 + [BitConverter]::ToUInt32($directory, 8)
+
     # where the reader is in the tree; a table, so the block below moves it.
     $cursor = @{ At = 12 }
     $next = {
@@ -168,18 +173,18 @@ function Get-PropChange([string]$Empty, [string]$First, [string]$Second) {
     $base = [Drawing.Bitmap]::new($Empty)
     $left = [Drawing.Bitmap]::new($First)
     $right = [Drawing.Bitmap]::new($Second)
-    function Test-Far($p, $q) {
-        return [Math]::Abs($p.R - $q.R) + [Math]::Abs($p.G - $q.G) + [Math]::Abs($p.B - $q.B) -gt 60
+    function Test-Far($first, $second) {
+        return [Math]::Abs($first.R - $second.R) + [Math]::Abs($first.G - $second.G) + [Math]::Abs($first.B - $second.B) -gt 60
     }
     try {
         $footprint = 0; $changed = 0; $total = 0
         for ($y = [int]($left.Height * 0.35); $y -lt [int]($left.Height * 0.6); $y += 2) {
             for ($x = [int]($left.Width * 0.42); $x -lt [int]($left.Width * 0.58); $x += 2) {
-                $e = $base.GetPixel($x, $y); $a = $left.GetPixel($x, $y); $b = $right.GetPixel($x, $y)
+                $baseColour = $base.GetPixel($x, $y); $leftColour = $left.GetPixel($x, $y); $rightColour = $right.GetPixel($x, $y)
                 ++$total
-                if (-not ((Test-Far $e $a) -or (Test-Far $e $b))) { continue }
+                if (-not ((Test-Far $baseColour $leftColour) -or (Test-Far $baseColour $rightColour))) { continue }
                 ++$footprint
-                if (Test-Far $a $b) { ++$changed }
+                if (Test-Far $leftColour $rightColour) { ++$changed }
             }
         }
         return @{ Changed = $changed / [Math]::Max($footprint, 1); Footprint = $footprint / [Math]::Max($total, 1) }
@@ -205,6 +210,7 @@ function Get-ColourShare([string]$Path, [ValidateSet('red', 'green', 'blue')][st
         return $hits / [Math]::Max($total, 1)
     } finally { $image.Dispose() }
 }
+
 # the game folder's files and their write times, to show nothing was written there.
 function Get-GameFiles {
     $files = @{}
@@ -259,17 +265,20 @@ function Invoke-CaseRun([string]$Data, [string]$Name, [string]$Cfg, [scriptblock
 function Get-MarkerState([string[]]$Lines, [string]$Marker) {
     $at = [array]::IndexOf($Lines, $Marker)
     if ($at -lt 0) { return '' }
+
     # the engine's own errors (a model's checksum while the models reload) may come first
     $state = $Lines[($at + 1)..([Math]::Min($at + 40, $Lines.Count - 1))] |
         Where-Object { $_ -notmatch '^(Error |CModelRenderSystem::)' }
     return (@($state)[0..2] -join ' | ')
 }
+
 function Get-MarkerLoads([string[]]$Lines, [string]$From, [string]$To) {
     $start = [array]::IndexOf($Lines, $From)
     $end = [array]::IndexOf($Lines, $To)
     if ($start -lt 0 -or $end -le $start) { return -1 }
     return @($Lines[$start..$end] | Where-Object { $_ -match '^\[p2sr\] event map_loaded ' }).Count
 }
+
 # the mean colour distance of two captures in the patch where a prop spawns
 # (under the crosshair, as Get-PropChange looks).
 function Get-MiddleDifference([string]$First, [string]$Second) {
@@ -280,13 +289,14 @@ function Get-MiddleDifference([string]$First, [string]$Second) {
         $sum = 0; $count = 0
         for ($y = [int]($left.Height * 0.35); $y -lt [int]($left.Height * 0.6); $y += 2) {
             for ($x = [int]($left.Width * 0.42); $x -lt [int]($left.Width * 0.58); $x += 2) {
-                $a = $left.GetPixel($x, $y); $b = $right.GetPixel($x, $y)
-                $sum += [Math]::Abs($a.R - $b.R) + [Math]::Abs($a.G - $b.G) + [Math]::Abs($a.B - $b.B); ++$count
+                $leftColour = $left.GetPixel($x, $y); $rightColour = $right.GetPixel($x, $y)
+                $sum += [Math]::Abs($leftColour.R - $rightColour.R) + [Math]::Abs($leftColour.G - $rightColour.G) + [Math]::Abs($leftColour.B - $rightColour.B); ++$count
             }
         }
         return $sum / [Math]::Max($count, 1)
     } finally { $left.Dispose(); $right.Dispose() }
 }
+
 function Write-Checks($Checks) {
     $failed = $false
     foreach ($check in $Checks.GetEnumerator()) {
@@ -397,6 +407,7 @@ p2sr_test_capture players_hub_off
 p2sr_wait 30
 p2sr_pass
 "@
+
     $run = Invoke-CaseRun $data 'modpacks_players' $cfg
     $lines = $run.Lines
     $checks = [ordered]@{}
@@ -408,6 +419,7 @@ p2sr_pass
             $state -match 'Reloaded every loaded model: 12 model files changed\.' -and
             $state -match 'Restarted the level so every change shows\.' -and
                 (Get-MarkerLoads $lines "[players] $step" "[players] $step done") -eq 1
+
         # the models changed between the level's end and the next map's load.
         $from = [array]::IndexOf($lines, "[players] $step")
         $end = @(
@@ -612,6 +624,7 @@ p2sr_test_capture vpk_off
 p2sr_wait 30
 p2sr_pass
 "@
+
     $run = Invoke-CaseRun $data 'modpacks_vpk' $cfg {
         param($lines)
         $start = [array]::IndexOf($lines, '[vpk] crosshair')
@@ -733,6 +746,7 @@ quit
 p2sr_wait 600
 p2sr_fail the game didn't quit
 '@
+
     $run = Invoke-CaseRun $data 'sounds' $cfg
     $start = [array]::IndexOf($run.Lines, '[sounds] played')
     $end = [array]::IndexOf($run.Lines, '[sounds] end')
@@ -803,6 +817,7 @@ $editedAgain = $false
 $swapped = $false
 $sounded = $false
 $resounded = $false
+
 # the game closes only through game_test.ps1, so this waits for it whatever happens here.
 try {
     while ($run.State -eq 'Running') {
@@ -854,6 +869,7 @@ try {
 } finally {
     Wait-Job $run | Out-Null
 }
+
 $output = Receive-Job $run
 $output | ForEach-Object { Write-Host $_ }
 $passed = ($output | Select-Object -Last 1) -eq 'PASS'
@@ -863,6 +879,7 @@ $console = Join-Path $data 'logs/console.log'
 $lines = @()
 if (Test-Path -LiteralPath $console) { $lines = @(Get-Content -LiteralPath $console | ForEach-Object { $_.Trim() }) }
 $gameLines = @(Get-ConsoleLines)
+
 # the number soundlist prints for the test's beep between two markers.
 function Get-BeepLength([string]$step) {
     foreach ($source in @($lines, $gameLines)) {
@@ -876,6 +893,7 @@ function Get-BeepLength([string]$step) {
     }
     return 0
 }
+
 # p2sr_modpacks' lines after a step's marker. the game's own lines (a disconnect's,
 # say) may come between, so they start at the first "modpacks:" line after it.
 function Get-StepState([string]$step) {
@@ -888,6 +906,7 @@ function Get-StepState([string]$step) {
     }
     return ($lines[$from..([Math]::Min($from + 3, $lines.Count - 1))] -join ' | ')
 }
+
 # the level loads between two markers: p2sr_debug_events' map_loaded lines.
 function Get-LoadCount([string]$from, [string]$to) {
     $start = [array]::IndexOf($lines, "[modpacks] $from")
@@ -895,6 +914,7 @@ function Get-LoadCount([string]$from, [string]$to) {
     if ($start -lt 0 -or $end -le $start) { return -1 }
     return @($lines[$start..$end] | Where-Object { $_ -match '^\[p2sr\] event map_loaded ' }).Count
 }
+
 $restarts = [ordered]@{
     'on' = Get-LoadCount 'crosshair end' 'on'
     'edited' = Get-LoadCount 'edit' 'edited'
@@ -906,6 +926,7 @@ $restarts = [ordered]@{
     'between the steps' = Get-LoadCount 'crosshair end' 'sound waiting'
     'sound waiting, then the menu' = Get-LoadCount 'sound edit' 'sound applied'
 }
+
 Write-Host ('level loads: ' + (($restarts.GetEnumerator() | ForEach-Object { "$($_.Key) $($_.Value)" }) -join ', '))
 
 $checks = [ordered]@{
@@ -966,6 +987,7 @@ $change = @{ Changed = 0; Footprint = 0 }
 if ((Test-Path -LiteralPath $empty) -and (Test-Path -LiteralPath $desk) -and (Test-Path -LiteralPath $sign)) {
     $change = Get-PropChange $empty $desk $sign
 }
+
 Write-Host (
     'the prop covers {0:P1} of the patch around it; {1:P1} of that differs between the desk and the sign' -f $change.Footprint,
         $change.Changed
@@ -1004,6 +1026,7 @@ foreach ($check in $checks.GetEnumerator()) {
     Write-Host ('{0}: {1}' -f ($(if ($check.Value) { 'ok' } else { 'FAIL' })), $check.Key)
     $failed = $failed -or -not $check.Value
 }
+
 Write-Host "steps: on '$(Get-StepState 'on')'; edited '$(Get-StepState 'edited')'; model swapped '$(Get-StepState 'model swapped')'; sound on '$(Get-StepState 'sound on')'; sound waiting '$(Get-StepState 'sound waiting')'; sound applied '$(Get-StepState 'sound applied')'; off '$(Get-StepState 'off')'"
 Write-Host "captures in $data/logs (modpacks_stock, _on, _edited, _model_desk, _model_sign, _off .bmp)"
 if ($failed) { exit 1 }

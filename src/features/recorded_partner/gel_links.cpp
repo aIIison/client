@@ -1,5 +1,6 @@
 #include "link_build.h"
 
+#include "maths.h"
 #include "replay.h"
 #include "text.h"
 
@@ -230,7 +231,7 @@ namespace p2sr::recorded_partner {
 	// -- where the gel came from --
 
 	namespace {
-		bool is_sprayer( const demos::map_io_entity_t& entity ) noexcept {
+		bool sprays_gel( const demos::map_io_entity_t& entity ) noexcept {
 			return equal_without_case( entity.m_class_name, "info_paint_sprayer" );
 		}
 
@@ -239,7 +240,7 @@ namespace p2sr::recorded_partner {
 		template < typename test_t >
 		bool any_sprayer( const demos::map_io_t& io, const char* name, test_t test ) {
 			for( const demos::map_io_entity_t& entity : io.m_entities ) {
-				if( is_sprayer( entity ) && equal_without_case( entity.m_target_name, name ) && test( entity ) )
+				if( sprays_gel( entity ) && equal_without_case( entity.m_target_name, name ) && test( entity ) )
 					return true;
 			}
 
@@ -258,14 +259,14 @@ namespace p2sr::recorded_partner {
 		// Follow the arc when a map needs it.
 		bool in_stream( const demos::map_io_entity_t& sprayer, const vector_t& place ) noexcept {
 			// the way it aims.
-			constexpr float    radians = 3.14159265f / 180.0f;
-			const std::string* angles  = demos::map_value( sprayer, "angles" );
+			const std::string* angles = demos::map_value( sprayer, "angles" );
 			char*              yaw_text{ };
 			const float        pitch = angles ? std::strtof( angles->c_str( ), &yaw_text ) : 0.0f;
 			const float        yaw   = angles ? std::strtof( yaw_text, nullptr ) : 0.0f;
 
-			const vector_t aim{ std::cos( pitch * radians ) * std::cos( yaw * radians ),
-			                    std::cos( pitch * radians ) * std::sin( yaw * radians ), -std::sin( pitch * radians ) };
+			const vector_t aim{ std::cos( pitch * radians_per_degree ) * std::cos( yaw * radians_per_degree ),
+			                    std::cos( pitch * radians_per_degree ) * std::sin( yaw * radians_per_degree ),
+			                    -std::sin( pitch * radians_per_degree ) };
 
 			// how far along that is the place?
 			const vector_t& from  = sprayer.m_origin;
@@ -348,6 +349,14 @@ namespace p2sr::recorded_partner {
 			link.m_made       = std::max( { source.m_open, entry->m_open, exit->m_open } );
 		}
 
+		// a link for this press, through this portal.
+		bool link_for_press( const link_t& link, std::int32_t pressed, const demos::gate_t& portal ) noexcept {
+			if( link.m_kind != link_kind_t::portal || link.m_used != pressed )
+				return false;
+
+			return link.m_gates[ 0 ].m_entity == portal.m_entity && link.m_gates[ 0 ].m_open == portal.m_open;
+		}
+
 		// 1: before the partner's own press of a button that switched a gel link's sprayer on, the stream's
 		// portal the runner placed first, alone. the sprayer runs for a while only, so pressed before the
 		// runner got that far, its gel misses the pair for good.
@@ -375,10 +384,7 @@ namespace p2sr::recorded_partner {
 					continue;
 
 				// one link for a press, however many moves its gel makes.
-				const auto same = [ & ]( const link_t& one ) {
-					return one.m_kind == link_kind_t::portal && one.m_used == pressed &&
-					       one.m_gates[ 0 ].m_entity == first.m_entity && one.m_gates[ 0 ].m_open == first.m_open;
-				};
+				const auto same = [ & ]( const link_t& link ) { return link_for_press( link, pressed, first ); };
 
 				if( std::any_of( out.begin( ), out.end( ), same ) )
 					continue;
@@ -411,7 +417,7 @@ namespace p2sr::recorded_partner {
 
 	void gel_links( const replay_demo_t& demo, const demos::map_io_t& io, const demos::robot_track_t& partner,
 	                const demos::robot_track_t* runner, std::vector< link_t >& out ) {
-		if( std::none_of( io.m_entities.begin( ), io.m_entities.end( ), &is_sprayer ) )
+		if( std::none_of( io.m_entities.begin( ), io.m_entities.end( ), &sprays_gel ) )
 			return;
 
 		std::vector< gel_move_t > moves;

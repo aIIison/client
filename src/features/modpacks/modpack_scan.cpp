@@ -100,7 +100,7 @@ namespace p2sr::modpacks {
 			return path.substr( 0, at );
 		}
 
-		bool has_file( const path_list_t& files, const std::string& path ) {
+		bool contains_file( const path_list_t& files, const std::string& path ) {
 			return std::any_of( files.begin( ), files.end( ),
 			                    [ &path ]( const auto& file ) { return file.first == path; } );
 		}
@@ -131,7 +131,7 @@ namespace p2sr::modpacks {
 
 				// an archive without its directory file is a single file VPK of that name.
 				const std::string base = archive_base( path );
-				if( base.empty( ) || !has_file( files, base + dir_suffix ) )
+				if( base.empty( ) || !contains_file( files, base + dir_suffix ) )
 					vpks.push_back( { where, { }, true } );
 			}
 

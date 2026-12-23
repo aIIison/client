@@ -742,7 +742,7 @@ namespace p2sr::tests {
 		bool save_run_resets( fullgame_screen_t& fixture, fullgame::Timer& timer, const char* start ) {
 			fullgame::FullgameScreen& screen = fixture.m_screen;
 			game_state_t              state{ };
-			state.m_interval_per_tick = 1.0f / 60.0f;
+			state.m_interval_per_tick = default_interval_per_tick;
 
 			const fullgame::start_choice_t& choice = *fullgame::find_start_choice( start );
 			fixture.m_config.set_text( fixture.m_start, start );

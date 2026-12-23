@@ -48,6 +48,7 @@ function Test-Report($Report, [string]$Heading, [string]$Line) {
     $Report[0] -match $Heading -and
         $(if ($Line) { $cheats.Count -eq 1 -and $cheats[0] -match $Line } else { $cheats.Count -eq 0 })
 }
+
 $values = @(
     $lines |
         Where-Object { $_ -match '^"sv_cheats" = "(\d)"' } |
@@ -81,6 +82,7 @@ foreach ($check in $checks) {
     Write-Host "$(if ($check.Ok) { 'ok  ' } else { 'FAIL' }) $($check.Name)"
     if (-not $check.Ok) { $failures++ }
 }
+
 Remove-Item -LiteralPath $folder -Recurse -Force -ErrorAction Continue
 if ($failures) { exit 1 }
 Write-Host 'PASS'

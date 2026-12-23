@@ -108,7 +108,7 @@ namespace p2sr::fullgame {
 
 		live.m_pb_delta = pb ? timer::delta( ticks, pb->m_ticks ) : no_time;
 		live.m_gold     = gold ? gold->m_ticks : no_time;
-		live.m_new_gold = timer::is_gold( live.m_segment, live.m_gold );
+		live.m_new_gold = timer::beats_gold( live.m_segment, live.m_gold );
 
 		++m_split_count;
 

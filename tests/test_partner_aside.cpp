@@ -309,14 +309,14 @@ namespace p2sr::tests {
 
 		bool test_aside_steps( ) {
 			// what a played run is asked: is it off its path, and how long did it walk?
-			const auto is_off = []( const vector_t& off ) { return apart( off, { } ) > 0.0f; };
+			const auto displaced = []( const vector_t& off ) { return apart( off, { } ) > 0.0f; };
 
 			// from far before: as late as it can.
 			const replay_demo_t team = team_retrieval( );
 			const played_t      far  = play( team, 600, 760, { 0.0f, 75.5f, 0.0f }, { } );
-			const bool          late = !is_off( far.m_off[ 726 ] ) && is_off( far.m_off[ 727 ] ) &&
+			const bool          late = !displaced( far.m_off[ 726 ] ) && displaced( far.m_off[ 727 ] ) &&
 			                  far.m_off[ 752 ].m_y == 75.5f && far.m_even && walks( far ) == 0 &&
-			                  !is_off( far.m_off[ 758 ] );
+			                  !displaced( far.m_off[ 758 ] );
 
 			// from its place before the wall: it walks first.
 			const played_t at    = play( team, 752, 760, { 0.0f, 75.5f, 0.0f }, { } );
@@ -331,24 +331,24 @@ namespace p2sr::tests {
 			trip->m_clear = trip->m_stand = 975 + 261;
 			used.m_acts                   = { 963 + 261 };
 			const played_t use            = play( used, 1100, 1240, { 0.0f, -94.6f, 0.0f }, { } );
-			const bool     acts           = !is_off( use.m_off[ 963 + 261 ] ) && use.m_walked[ 963 + 261 ] == 21 &&
+			const bool     acts           = !displaced( use.m_off[ 963 + 261 ] ) && use.m_walked[ 963 + 261 ] == 21 &&
 			                  walks( use ) == 21 && near_to( use.m_off[ 975 + 261 ], { 0.0f, -94.6f, 0.0f }, 0.001f );
 
 			// a jump drifts over while in the air.
 			const played_t jump   = play( laser_crusher( ), 800, 890, { 0.0f, 69.3f, 0.0f }, { } );
-			const bool     drifts = !is_off( jump.m_off[ 856 ] ) && is_off( jump.m_off[ 857 ] ) &&
+			const bool     drifts = !displaced( jump.m_off[ 856 ] ) && displaced( jump.m_off[ 857 ] ) &&
 			                    jump.m_off[ 880 ].m_y == 69.3f && walks( jump ) == 0 && jump.m_even;
 
 			// a shift on the far side is there at once, and walked off after.
 			const played_t out  = play( turret_warehouse( ), 1100, 1400, { }, { -184.6f, 0.0f, 0.0f } );
-			const bool     back = !is_off( out.m_off[ 1265 ] ) && out.m_off[ 1266 ].m_x == -184.6f &&
-			                  out.m_off[ 1269 ].m_x == -184.6f && is_off( out.m_off[ 1332 ] ) &&
-			                  !is_off( out.m_off[ 1333 ] ) && walks( out ) == 0 && out.m_even;
+			const bool     back = !displaced( out.m_off[ 1265 ] ) && out.m_off[ 1266 ].m_x == -184.6f &&
+			                  out.m_off[ 1269 ].m_x == -184.6f && displaced( out.m_off[ 1332 ] ) &&
+			                  !displaced( out.m_off[ 1333 ] ) && walks( out ) == 0 && out.m_even;
 
 			// no shift at all never leaves the path.
 			const played_t none = play( turret_warehouse( ), 1100, 1400, { }, { } );
 
-			const bool never = std::none_of( none.m_off.begin( ), none.m_off.end( ), is_off ) && walks( none ) == 0;
+			const bool never = std::none_of( none.m_off.begin( ), none.m_off.end( ), displaced ) && walks( none ) == 0;
 			if( !( late && stood && acts && drifts && back && never ) )
 				std::printf( "    aside steps: late %d stood %d (%d) acts %d (%d) drifts %d back %d never %d\n", late,
 				             stood, at.m_walked[ 752 ], acts, use.m_walked[ 1224 ], drifts, back, never );

@@ -362,9 +362,18 @@ namespace p2sr::sar_import {
 		publish( );
 	}
 
+	bool SarImportScreen::folds( section_t section, std::int32_t line ) const noexcept {
+		if( section != section_t::files || line < 0 )
+			return false;
+
+		const std::vector< entry_t >& files = m_entries[ 0 ];
+		const std::size_t             file  = static_cast< std::size_t >( line );
+
+		return file < files.size( ) && files[ file ].m_below > 0;
+	}
+
 	void SarImportScreen::fold_line( section_t section, std::int32_t index ) {
-		if( section != section_t::files || index < 0 || static_cast< std::size_t >( index ) >= m_entries[ 0 ].size( ) ||
-		    m_entries[ 0 ][ static_cast< std::size_t >( index ) ].m_below == 0 )
+		if( !folds( section, index ) )
 			return;
 
 		const std::size_t file = static_cast< std::size_t >( index );
@@ -409,7 +418,9 @@ namespace p2sr::sar_import {
 		const bool field = key == m_field_key;
 		m_field_key      = -1;
 
-		if( field && key != ui_key::up && key != ui_key::down && key != ui_key::escape )
+		const bool leaves_field = key == ui_key::up || key == ui_key::down || key == ui_key::escape;
+
+		if( field && !leaves_field )
 			return;
 
 		switch( key ) {
@@ -554,8 +565,12 @@ namespace p2sr::sar_import {
 
 		// find the cursor, preferring its line over its heading.
 		for( std::size_t index = 0; index < all.size( ); ++index ) {
-			if( all[ index ].m_section == m_cursor.m_section &&
-			    ( all[ index ].m_line == m_cursor.m_line || ( at < 0 && all[ index ].m_line < 0 ) ) )
+			const place_t& place = all[ index ];
+
+			if( place.m_section != m_cursor.m_section )
+				continue;
+
+			if( place.m_line == m_cursor.m_line || ( at < 0 && place.m_line < 0 ) )
 				at = static_cast< std::int32_t >( index );
 		}
 
@@ -578,9 +593,7 @@ namespace p2sr::sar_import {
 		const bool      heading = m_cursor.m_line < 0;
 		bool            open    = heading && section_open( static_cast< std::size_t >( m_cursor.m_section ) );
 
-		const bool branch = !heading && section == section_t::files &&
-		                    static_cast< std::size_t >( m_cursor.m_line ) < m_entries[ 0 ].size( ) &&
-		                    m_entries[ 0 ][ static_cast< std::size_t >( m_cursor.m_line ) ].m_below > 0;
+		const bool branch = folds( section, m_cursor.m_line );
 		if( branch )
 			open = file_open( static_cast< std::size_t >( m_cursor.m_line ) );
 
@@ -590,8 +603,11 @@ namespace p2sr::sar_import {
 			return;
 		}
 
-		const bool already = ( key == ui_key::left && !open ) || ( key == ui_key::right && open );
-		if( already || ( !heading && !branch ) )
+		if( !heading && !branch )
+			return;
+
+		// it is folded or open that way already.
+		if( ( key == ui_key::left && !open ) || ( key == ui_key::right && open ) )
 			return;
 
 		if( heading )

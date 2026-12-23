@@ -685,7 +685,7 @@ namespace p2sr::game_options {
 	// Windows, and the game's own list doesn't change either. on Linux they are known once the game's
 	// video started.
 	void GameOptionsScreen::read_display_sizes( ) {
-		if( m_model.has_display_sizes( ) )
+		if( m_model.display_sizes_known( ) )
 			return;
 
 		os::display_size_t sizes[ os::max_display_sizes ];

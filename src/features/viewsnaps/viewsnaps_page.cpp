@@ -31,7 +31,7 @@ namespace p2sr::viewsnaps {
 		    { "confirm", ui_value_t::text, offsetof( page_row_t, m_confirm ), sizeof( page_row_t::m_confirm ) },
 		};
 
-		bool has_map( const std::vector< route_file_t >& files, const std::string& map ) {
+		bool any_for_map( const std::vector< route_file_t >& files, const std::string& map ) {
 			return std::any_of( files.begin( ), files.end( ),
 			                    [ & ]( const route_file_t& file ) { return file.m_map == map; } );
 		}
@@ -97,8 +97,8 @@ namespace p2sr::viewsnaps {
 		               std::vector< page_row_t >& rows ) {
 			// what holds for the whole map.
 			const std::string used     = used_pick( file.m_routes, picks_get( all.m_picks, file.m_map ) );
-			const bool        replaced = !yours && has_map( all.m_yours, file.m_map );
-			const bool        has_base = has_map( all.m_base, file.m_map );
+			const bool        replaced = !yours && any_for_map( all.m_yours, file.m_map );
+			const bool        has_base = any_for_map( all.m_base, file.m_map );
 			const bool        current  = all.m_current_map && all.m_current_map[ 0 ] && file.m_map == all.m_current_map;
 			const std::string title    = settings::map_label( file.m_map );
 
@@ -167,12 +167,7 @@ namespace p2sr::viewsnaps {
 		if( !sources.m_ui || !sources.m_config || !sources.m_viewsnaps )
 			return false;
 
-		// the folders' names are kept past this call.
-		m_sources               = sources;
-		m_base_folder           = sources.m_base_folder ? sources.m_base_folder : "";
-		m_user_folder           = sources.m_user_folder ? sources.m_user_folder : "";
-		m_sources.m_base_folder = m_base_folder.c_str( );
-		m_sources.m_user_folder = m_user_folder.c_str( );
+		m_sources = sources;
 		m_rows.assign( max_rows, page_row_t{ } );
 
 		Ui& ui  = *sources.m_ui;
@@ -289,8 +284,8 @@ namespace p2sr::viewsnaps {
 			return;
 
 		// read the files, and what each map arms.
-		const std::vector< route_file_t > yours    = read_route_files( m_user_folder, false );
-		const std::vector< route_file_t > base     = read_route_files( m_base_folder, true );
+		const std::vector< route_file_t > yours    = read_route_files( m_sources.m_user_folder, false );
+		const std::vector< route_file_t > base     = read_route_files( m_sources.m_base_folder, true );
 		const setting_id_t                picks_id = m_sources.m_viewsnaps->picks_id( );
 		const std::string picks = picks_id != invalid_setting ? m_sources.m_config->text( picks_id ) : "";
 		const char*       map   = m_sources.m_state ? m_sources.m_state->m_map : "";
@@ -329,9 +324,10 @@ namespace p2sr::viewsnaps {
 			return false;
 
 		// read the row's file again.
-		const page_row_t& row   = m_rows[ index ];
-		const std::string map   = row.m_map;
-		const auto        files = read_route_files( row.m_yours ? m_user_folder : m_base_folder, !row.m_yours );
+		const page_row_t& row    = m_rows[ index ];
+		const std::string map    = row.m_map;
+		const char*       folder = row.m_yours ? m_sources.m_user_folder : m_sources.m_base_folder;
+		const auto        files  = read_route_files( folder, !row.m_yours );
 
 		const auto file = std::find_if( files.begin( ), files.end( ),
 		                                [ & ]( const route_file_t& each ) { return each.m_map == map; } );

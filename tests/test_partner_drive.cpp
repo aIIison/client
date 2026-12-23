@@ -1,0 +1,739 @@
+#include "config.h"
+#include "config_file.h"
+#include "events.h"
+#include "practice/practice.h"
+#include "practice/practice_logic.h"
+#include "practice_support.h"
+#include "recorded_partner/recorded_partner.h"
+#include "recorded_partner/test_drive.h"
+#include "recorded_partner/view_check.h"
+#include "settings/settings_layout.h"
+#include "settings/settings_model.h"
+#include "test_demo_files.h"
+#include "test_support.h"
+#include "tests.h"
+#include "text.h"
+
+#include <chrono>
+#include <cmath>
+#include <cstring>
+#include <iterator>
+#include <string>
+#include <thread>
+#include <vector>
+
+namespace p2sr::tests {
+	namespace {
+		using namespace practice;
+		using namespace recorded_partner;
+
+		// the Practice screen's view: You play reads and writes the partner robot, and the demo is asked for
+		// the partner's side, except while the partner in play waits for another map's.
+		bool test_recorded_partner_practice_view( ) {
+			partner_rig_t rig;
+			rig.m_state = recorded_partner::demo_state_t::downloading;
+			Events                            events;
+			Config                            config;
+			recorded_partner::RecordedPartner partner;
+			if( !( partner.demo( "mp_coop_doors" ) == recorded_partner::demo_state_t::unknown &&
+			       partner.player_robot( ) == robot_t::blue ) )
+				return false;
+
+			if( !partner.install( rig.sources( events, config ) ) )
+				return false;
+
+			partner.set_enabled( true );
+
+			const setting_id_t setting = config.find( recorded_partner::robot_setting );
+			if( !( partner.player_robot( ) == robot_t::blue && std::strcmp( config.text( setting ), "orange" ) == 0 ) )
+				return false;
+
+			partner.set_player_robot( robot_t::orange );
+			if( !( partner.player_robot( ) == robot_t::orange && std::strcmp( config.text( setting ), "blue" ) == 0 ) )
+				return false;
+
+			partner.set_player_robot( robot_t::none );
+			if( !( partner.player_robot( ) == robot_t::orange ) )
+				return false;
+
+			if( !( partner.demo( "mp_coop_doors" ) == recorded_partner::demo_state_t::downloading &&
+			       rig.m_maps.size( ) == 1 && rig.m_maps[ 0 ] == "mp_coop_doors" ) )
+				return false;
+
+			// the partner in play waits for Doors: Lasers isn't asked for.
+			if( !( partner.arm( "mp_coop_doors" ) ) )
+				return false;
+
+			rig.m_maps.clear( );
+			if( !( partner.demo( "mp_coop_lasers" ) == recorded_partner::demo_state_t::unknown && rig.m_maps.empty( ) &&
+			       partner.demo( "mp_coop_doors" ) == recorded_partner::demo_state_t::downloading &&
+			       rig.m_maps.size( ) == 1 ) )
+				return false;
+
+			partner.remove( );
+
+			return true;
+		}
+
+		// the engine a replay drives: its sources, and what it was told.
+		struct replay_rig_t {
+			command_source_fn_t         m_source[ 2 ]{ };
+			void*                       m_context[ 2 ]{ };
+			std::vector< std::int32_t > m_moved;  // the players teleported
+			std::vector< vector_t >     m_teleported;
+			std::vector< vector_t >     m_placed;
+			std::vector< vector_t >     m_views;
+			std::vector< std::string >  m_problems;
+			bool                        m_refuse{ };
+
+			static bool set_source( void* context, std::int32_t player, command_source_fn_t source,
+			                        void* source_context ) {
+				auto& rig = *static_cast< replay_rig_t* >( context );
+
+				if( player < 0 || player > 1 )
+					return false;
+
+				rig.m_source[ player ]  = source;
+				rig.m_context[ player ] = source_context;
+
+				return true;
+			}
+
+			static bool teleport( void* context, std::int32_t player, const vector_t* position, const vector_t*,
+			                      const vector_t* ) {
+				auto& rig = *static_cast< replay_rig_t* >( context );
+				rig.m_moved.push_back( player );
+
+				if( position )
+					rig.m_teleported.push_back( *position );
+
+				return true;
+			}
+
+			static bool place( void* context, std::int32_t, const vector_t& position, const vector_t& ) {
+				auto& rig = *static_cast< replay_rig_t* >( context );
+				rig.m_placed.push_back( position );
+
+				return !rig.m_refuse;
+			}
+
+			static bool run( void*, const char* ) {
+				return true;
+			}
+
+			static void on_problem( void* context, const char* why ) {
+				static_cast< replay_rig_t* >( context )->m_problems.emplace_back( why );
+			}
+
+			static bool set_view( void* context, std::int32_t, const vector_t& angles ) {
+				static_cast< replay_rig_t* >( context )->m_views.push_back( angles );
+
+				return true;
+			}
+
+			recorded_partner::replay_sources_t sources( ) {
+				recorded_partner::replay_sources_t sources{ };
+				sources.m_set_source = set_source;
+				sources.m_teleport   = teleport;
+				sources.m_place      = place;
+				sources.m_run        = run;
+				sources.m_context    = this;
+
+				return sources;
+			}
+		};
+
+		// a run going +x a unit a tick from 600 to 699, its view turning a degree a tick.
+		recorded_partner::replay_demo_t straight_run( ) {
+			recorded_partner::replay_demo_t demo{ };
+
+			for( std::int32_t tick = 600; tick < 700; ++tick ) {
+				const float          into = static_cast< float >( tick - 600 );
+				demos::usercmd_t     command{ };
+				demos::demo_moment_t moment{ };
+				command.m_angles = { 0.0f, into, 0.0f };
+				moment           = { tick, { into, 0.0f, 0.0f }, { 60.0f, 0.0f, 0.0f }, command.m_angles, 0, 0, tick };
+				demo.m_commands.push_back( { tick, 0, command } );
+				demo.m_moments.push_back( moment );
+			}
+
+			demo.m_run_start = 600;
+			demo.m_lag       = 0;
+
+			return demo;
+		}
+
+		// our 1005 is the first run's 545, our 2005 the second's 575.
+		bool drives_own_commands( replay_rig_t& rig ) {
+			player_command_t one{ }, other{ };
+			if( !( rig.m_source[ 0 ]( rig.m_context[ 0 ], 1005, one ) && one.m_angles.m_y == 545.0f &&
+			       rig.m_source[ 1 ]( rig.m_context[ 1 ], 2005, other ) && other.m_angles.m_y == 575.0f ) )
+				return false;
+
+			return true;
+		}
+
+		// our timer's start stands for the run's; each tick the run is where its timer counted as many
+		// ticks as ours, and a demo without its timer keeps its start.
+		bool follows_timers( replay_rig_t& rig, recorded_partner::Replay& first, recorded_partner::Replay& second ) {
+			player_command_t one{ };
+
+			first.timer_started( 1003 );
+			if( !( first.start_tick( ) == 1003 && rig.m_source[ 0 ]( rig.m_context[ 0 ], 1008, one ) &&
+			       one.m_angles.m_y == 545.0f && second.start_tick( ) == 2000 ) )
+				return false;
+
+			// each tick, the run is where its timer counted as many ticks as
+			// ours: a tick our timer missed holds the run back; a demo
+			// without its timer keeps its start.
+			first.timer_ticks( 1010, 7 );
+			second.timer_ticks( 2010, 7 );
+			if( !( first.start_tick( ) == 1003 && second.start_tick( ) == 2000 ) )
+				return false;
+
+			first.timer_ticks( 1010, -1 );
+			if( !( first.start_tick( ) == 1003 ) )
+				return false;
+
+			first.timer_started( 1000 );
+
+			return true;
+		}
+
+		// a player far off is moved alone; letting one go keeps the other's.
+		bool moves_and_releases( replay_rig_t& rig, recorded_partner::Replay& first,
+		                         recorded_partner::Replay& second ) {
+			// // a player far from both runs.
+			player_state_t strayed{ };
+			strayed.m_known    = true;
+			strayed.m_position = { 500.0f, 0.0f, 0.0f };
+			if( !( first.follow( 1010, strayed ) == follow_t::none && rig.m_moved.size( ) == 1 &&
+			       rig.m_moved[ 0 ] == 0 && second.follow( 2010, strayed ) == follow_t::none &&
+			       rig.m_moved.size( ) == 2 && rig.m_moved[ 1 ] == 1 && first.jumps( ) == 1 && second.jumps( ) == 1 ) )
+				return false;
+
+			// // letting one go keeps the other.
+			first.release( );
+			if( !( !rig.m_source[ 0 ] && rig.m_source[ 1 ] && !first.started( ) && second.started( ) &&
+			       first.ready( ) ) )
+				return false;
+
+			second.clear( );
+
+			if( !( !rig.m_source[ 1 ] && !second.ready( ) && second.slot( ) == -1 ) )
+				return false;
+
+			return true;
+		}
+
+		// two replays drive two players at once, each from its own demo, clock and command source; moving or
+		// letting go of one keeps the other's.
+		bool test_replay_two_slots( ) {
+			replay_rig_t           rig;
+			const replay_sources_t sources = rig.sources( );
+
+			// one demo, two runs, to its end: 60 ticks from the server's 540, 30
+			// from 570.
+			const std::string demo  = partner_demo( );
+			const auto*       bytes = reinterpret_cast< const std::uint8_t* >( demo.data( ) );
+			replay_demo_t     blue, orange;
+			if( !( read_replay( bytes, demo.size( ), 0, 60 - demo_tail, blue ) &&
+			       read_replay( bytes, demo.size( ), 1, 30 - demo_tail, orange ) && blue.m_run_start == 540 &&
+			       orange.m_run_start == 570 && std::strcmp( blue.m_map, "mp_coop_doors" ) == 0 ) )
+				return false;
+
+			Replay first, second;
+			first.set_sources( sources, "test" );
+			second.set_sources( sources, "test" );
+			blue.m_timer_start = blue.m_run_start;  // as if its timer was read
+			first.use( blue, 0 );
+			second.use( orange, 1 );
+			if( !( first.start( 1000 ) && second.start( 2000 ) && rig.m_context[ 0 ] == &first &&
+			       rig.m_context[ 1 ] == &second ) )
+				return false;
+
+			return drives_own_commands( rig ) && follows_timers( rig, first, second ) &&
+			       moves_and_releases( rig, first, second );
+		}
+
+		// the run's own timer and crouch from its demo's packets.
+		bool reads_runner_state( ) {
+			// // packet states of a single-player and a coop run.
+			const std::vector< demos::runner_state_t > single{ { 100, 4.0f / 60.0f, false, true },
+			                                                   { 102, 6.0f / 60.0f, false, true },
+			                                                   { 668, 572.0f / 60.0f, false, false } };
+			const std::vector< demos::runner_state_t > coop{ { 112, 15.0f / 60.0f, false, true },
+			                                                 { 300, 203.0f / 60.0f, false, true },
+			                                                 { 322, 1.0f / 60.0f, true, true },
+			                                                 { 323, -1.0f, true, false },
+			                                                 { 1433, 1112.0f / 60.0f, false, false } };
+			const float                                interval = 1.0f / 60.0f;
+
+			// // the timer's first and last tick.
+			if( !( demos::timer_start_tick( single, interval ) == 96 &&
+			       demos::timer_start_tick( coop, interval ) == 321 && demos::timer_start_tick( { }, interval ) == -1 &&
+			       demos::timer_start_tick( { { 10, -1.0f, false, false } }, interval ) == -1 &&
+			       demos::timer_last_tick( coop ) == 1433 &&
+			       demos::timer_last_tick( { { 10, 0.0f, false, false }, { 13, -1.0f, false, false } } ) == 10 &&
+			       demos::timer_last_tick( { } ) == -1 ) )
+				return false;
+
+			// // the state at a tick, and the crouch window.
+			if( !( demos::runner_at( coop, 111 ) == nullptr && demos::runner_at( coop, 322 )->m_ducked &&
+			       demos::runner_at( coop, 400 )->m_tick == 323 && demos::runner_at( coop, 5000 )->m_tick == 1433 ) )
+				return false;
+
+			if( !( crouched_near( coop, 319 ) && crouched_near( coop, 900 ) && !crouched_near( coop, 318 ) &&
+			       !crouched_near( coop, 1436 ) && !crouched_near( { }, 5 ) ) )
+				return false;
+
+			return true;
+		}
+
+		// the view: the packet's after the command, which has a portal's turn; between a guest's packets,
+		// the command's own.
+		bool reads_view( ) {
+			// // commands turning 10 degrees a tick and one packet view.
+			std::vector< demos::demo_usercmd_t > commands( 3 );
+
+			for( std::int32_t index = 0; index < 3; ++index ) {
+				commands[ static_cast< std::size_t >( index ) ].m_tick                 = 600 + index;
+				commands[ static_cast< std::size_t >( index ) ].m_command.m_angles.m_y = 10.0f *
+				                                                                         static_cast< float >( index );
+			}
+
+			std::vector< demos::demo_moment_t > moments( 1 );
+			moments[ 0 ].m_tick   = 597;
+			moments[ 0 ].m_angles = { -10.0f, 170.0f, 0.0f };
+			vector_t view{ };
+
+			// // the packet's view, else the command's.
+			if( !( view_at( commands, moments, 4, 601, view ) && view.m_x == -10.0f && view.m_y == 170.0f ) )
+				return false;
+
+			if( !( view_at( commands, moments, 0, 602, view ) && view.m_y == 20.0f &&
+			       view_at( commands, moments, 0, 900, view ) && view.m_y == 20.0f &&
+			       !view_at( commands, moments, 0, 599, view ) ) )
+				return false;
+
+			// // how far two views are apart.
+			if( !( view_apart( { 0.0f, 179.0f, 0.0f }, { 0.5f, -179.0f, 0.0f } ) == 2.0f &&
+			       view_apart( { 3.0f, 10.0f, 0.0f }, { 0.0f, 10.0f, 0.0f } ) == 3.0f ) )
+				return false;
+
+			return true;
+		}
+
+		// the run's own timer and crouch from its demo's packets, and what its player saw at a tick.
+		bool test_drive_run_state( ) {
+			return reads_runner_state( ) && reads_view( );
+		}
+
+		// near its run it is placed; far off it is teleported; it is put beside the other player.
+		bool places_near_and_far( recorded_partner::Replay& replay, replay_rig_t& rig ) {
+			player_state_t player{ };
+			player.m_known = true;
+
+			player.m_position = { 9.5f, 0.0f, 0.0f };
+			replay.follow( 1010, player );
+			if( !( rig.m_placed.size( ) == 1 && rig.m_placed[ 0 ].m_x == 9.0f && rig.m_teleported.empty( ) ) )
+				return false;
+
+			// far off: a teleport, counted as a jump.
+			player.m_position  = { 500.0f, 0.0f, 0.0f };
+			const follow_t far = replay.follow( 1011, player );
+			if( !( far == follow_t::none && rig.m_teleported.size( ) == 1 && rig.m_teleported[ 0 ].m_x == 9.0f &&
+			       replay.jumps( ) == 1 ) )
+				return false;
+
+			// the other player where its run is: it is put beside them.
+			player_state_t other{ };
+			other.m_known    = true;
+			other.m_position = { 10.0f, 4.0f, 0.0f };
+			replay.watch( other );
+			player.m_position = { 10.0f, 0.0f, 0.0f };
+			replay.follow( 1012, player );
+			if( !( rig.m_placed.size( ) == 2 && std::fabs( rig.m_placed[ 1 ].m_y + 28.05f ) < 0.001f &&
+			       rig.m_placed[ 1 ].m_x == 9.0f ) )
+				return false;
+
+			replay.watch( player_state_t{ } );
+
+			return true;
+		}
+
+		// our timer's start begins the timeline again; past the run's end it ends once.
+		bool restarts_and_ends( recorded_partner::Replay& replay, replay_rig_t& rig ) {
+			player_state_t player{ };
+			player.m_known = true;
+
+			replay.timer_started( 1005 );
+			if( !( replay.start_tick( ) == 1005 && replay.player_tick( 1012 ) == 607 ) )
+				return false;
+
+			// past the run's last command it ends, once, and isn't placed.
+			player.m_position = { 99.0f, 0.0f, 0.0f };
+			if( !( replay.follow( 1105, player ) == follow_t::ended && rig.m_placed.size( ) == 2 ) )
+				return false;
+
+			if( !( replay.follow( 1106, player ) == follow_t::none && rig.m_placed.size( ) == 2 ) )
+				return false;
+
+			replay.release( );
+
+			return true;
+		}
+
+		// a placement the game refuses stops it, and the problem is said once.
+		bool stops_on_refusal( recorded_partner::Replay& replay, replay_rig_t& rig ) {
+			player_state_t player{ };
+			player.m_known = true;
+
+			rig.m_refuse = true;
+			replay.start( 2000 );
+			player.m_position = { 10.0f, 0.0f, 0.0f };
+
+			if( !( replay.follow( 2010, player ) == follow_t::failed && !replay.started( ) &&
+			       rig.m_problems.size( ) == 1 && replay.follow( 2011, player ) == follow_t::none ) )
+				return false;
+
+			return true;
+		}
+
+		// placed playback: the partner is put where its run is each tick and clear of the other player; our
+		// timer restarts the timeline, and a refused placement stops it, said once.
+		bool test_partner_placed( ) {
+			replay_demo_t    demo = straight_run( );
+			replay_rig_t     rig;
+			replay_sources_t sources = rig.sources( );
+			sources.m_problem        = replay_rig_t::on_problem;
+
+			Replay           unplaced;
+			replay_sources_t without = sources;
+			without.m_place          = nullptr;
+			unplaced.set_sources( without, "test" );
+			unplaced.set_exact( true );
+			replay_demo_t copy = demo;
+			unplaced.use( copy, 0 );
+			if( !( !unplaced.start( 1000 ) && !unplaced.started( ) ) )
+				return false;
+
+			// Exact: a body (Adaptive) stops at the other player instead.
+			Replay replay;
+			replay.set_sources( sources, "test" );
+			replay.set_exact( true );
+			replay.use( demo, 0 );
+			player_command_t command{ };
+			if( !( replay.start( 1000 ) && rig.m_source[ 0 ] &&
+			       rig.m_source[ 0 ]( rig.m_context[ 0 ], 1009, command ) ) )
+				return false;
+
+			return places_near_and_far( replay, rig ) && restarts_and_ends( replay, rig ) &&
+			       stops_on_refusal( replay, rig );
+		}
+
+		// it is placed where the player's newest command left the run, and each frame the view is where
+		// the client draws.
+		bool places_and_draws( recorded_partner::Replay& replay, replay_rig_t& rig ) {
+			player_command_t command{ };
+
+			player_state_t player{ };
+			player.m_known    = true;
+			player.m_position = { 9.0f, 0.0f, -4.0f };
+			replay.follow( 1010, player );
+			player.m_position = { 11.0f, 0.0f, -2.0f };
+			if( !( rig.m_source[ 0 ]( rig.m_context[ 0 ], 1011, command ) ) )
+				return false;
+
+			replay.follow( 1012, player );
+			if( !( rig.m_placed.size( ) == 2 && std::fabs( rig.m_placed[ 0 ].m_x - 9.0f ) < 1e-4f &&
+			       rig.m_placed[ 0 ].m_z == 0.0f && std::fabs( rig.m_placed[ 1 ].m_x - 11.0f ) < 1e-4f &&
+			       replay.player_tick( 1012 ) == 611 ) )
+				return false;
+
+			// each frame the view where the client draws: a step behind the
+			// player's newest command, plus the time since it came.
+			const double first = replay.view( 1012, 0.5f / 60.0f );
+			rig.m_source[ 0 ]( rig.m_context[ 0 ], 1013, command );
+			const double second = replay.view( 1014, 0.5f / 60.0f );
+			if( !( std::fabs( first - 610.5 ) < 1e-4 && std::fabs( second - 611.5 ) < 1e-4 &&
+			       rig.m_views.size( ) == 2 && std::fabs( rig.m_views[ 0 ].m_y - 10.5f ) < 1e-3f &&
+			       std::fabs( rig.m_views[ 1 ].m_y - 11.5f ) < 1e-3f ) )
+				return false;
+
+			return true;
+		}
+
+		// the drawn eye bobs once where the run went level; a step across a portal isn't counted.
+		bool measures_motion( ) {
+			std::vector< frame_sample_t > frames;
+
+			for( int index = 0; index < 5; ++index ) {
+				const float    x = static_cast< float >( index );
+				frame_sample_t frame{
+				    0.017f * x,        0,   0,     0.0,       { x, 0.0f, index == 1 ? 67.0f : 64.0f }, { }, { },
+				    { x, 0.0f, 0.0f }, { }, false, index == 4 };
+				frames.push_back( frame );
+			}
+
+			const motion_t motion = compare_motion( frames.data( ), frames.size( ) );
+
+			if( !( motion.m_steps == 3 && motion.m_up_most == 3.0f &&
+			       std::fabs( motion.m_up - std::sqrt( 6.0f ) ) < 1e-4f && motion.m_across == 0.0f &&
+			       motion.m_turn == 0.0f && motion.m_hitches == 2 ) )
+				return false;
+
+			return true;
+		}
+
+		// what keeps a driven view steady: it is placed against the newest command, the view goes between the
+		// run's ticks, and the drawn motion is measured against the run's.
+		bool test_drive_motion( ) {
+			// // between two ticks, and the tick the client draws.
+			const vector_t half = view_between( { 0.0f, 170.0f, 0.0f }, { 10.0f, -170.0f, 0.0f }, 0.5f );
+			if( !( half.m_x == 5.0f && half.m_y == 180.0f ) )
+				return false;
+
+			if( !( drawn_tick( 100, 2, 0.0f ) == 98.0 &&
+			       std::fabs( drawn_tick( 100, 2, 0.5f / 60.0f ) - 98.5 ) < 1e-4 &&
+			       drawn_tick( 100, 2, 1.0f ) == 100.0 ) )
+				return false;
+
+			// // a straight run, between its ticks.
+			replay_demo_t demo = straight_run( );
+			vector_t      view{ };
+			path_t        path{ };
+			if( !( view_at( demo.m_commands, demo.m_moments, 0, 610.25, view ) && view.m_y == 10.25f &&
+			       path_at( demo.m_moments, 610.25, path ) && path.m_position.m_x == 10.25f ) )
+				return false;
+
+			// // started on a replay.
+			replay_rig_t     rig;
+			replay_sources_t sources = rig.sources( );
+			sources.m_set_view       = replay_rig_t::set_view;
+
+			Replay replay;
+			replay.set_sources( sources, "test" );
+			replay.use( demo, 0 );
+			player_command_t command{ };
+			if( !( replay.start( 1000 ) && rig.m_source[ 0 ] &&
+			       rig.m_source[ 0 ]( rig.m_context[ 0 ], 1009, command ) ) )
+				return false;
+
+			return places_and_draws( replay, rig ) && measures_motion( );
+		}
+
+		// the run's yaw at a tick, -1 before it starts.
+		float yaw_at( const recorded_partner::replay_demo_t& demo, double tick ) {
+			vector_t view{ };
+
+			return recorded_partner::view_at( demo.m_commands, demo.m_moments, 0, tick, view ) ? view.m_y : -1.0f;
+		}
+
+		// packets two ticks apart to 610, through a portal at 606, then one at 620; a command holds its packet's view.
+		recorded_partner::replay_demo_t stepped_run( ) {
+			replay_demo_t demo{ };
+
+			for( std::int32_t tick = 600; tick < 630; ++tick ) {
+				const std::int32_t packet = tick - tick % 2;
+				demos::usercmd_t   command{ };
+				command.m_angles = { 0.0f, static_cast< float >( packet - 600 ), 0.0f };
+				demo.m_commands.push_back( { tick, 0, command } );
+				const bool through = tick >= 606;  // through a portal at 606
+
+				if( tick % 2 == 0 && tick <= 610 ) {
+					const vector_t place{ static_cast< float >( tick - 600 ) + ( through ? 1000.0f : 0.0f ), 0.0f,
+					                      0.0f };
+					const vector_t angles{
+					    0.0f, through ? 90.0f + static_cast< float >( tick - 606 ) : static_cast< float >( tick - 600 ),
+					    0.0f };
+					demo.m_moments.push_back( { tick, place, { 60.0f, 0.0f, 0.0f }, angles, 0, 0, tick } );
+				}
+			}
+
+			demo.m_moments.push_back(
+			    { 620, { 1020.0f, 0.0f, 0.0f }, { 60.0f, 0.0f, 0.0f }, { 0.0f, 104.0f, 0.0f }, 0, 0, 620 } );
+
+			return demo;
+		}
+
+		// a drawn view standing still while the run turns on is a hold; standing still at the end, or
+		// while the run's view does too, isn't.
+		bool counts_holds( ) {
+			const float                   yaws[]{ 0.0f, 1.0f, 2.0f, 2.0f, 2.0f, 2.0f, 3.0f, 4.0f, 4.0f, 4.0f };
+			std::vector< frame_sample_t > frames, punched;
+
+			for( std::size_t index = 0; index < std::size( yaws ); ++index ) {
+				frame_sample_t frame{ };
+				frame.m_time = 0.01f * static_cast< float >( index );
+				frame.m_view = { 0.0f, yaws[ index ], 0.0f };
+				punched.push_back( frame );
+				frame.m_run_view = { 0.0f, static_cast< float >( index ), 0.0f };
+				frames.push_back( frame );
+			}
+
+			const motion_t motion = compare_motion( frames.data( ), frames.size( ) );
+
+			if( !( motion.m_holds == 1 && std::fabs( motion.m_held - 0.03f ) < 1e-4f &&
+			       compare_motion( punched.data( ), punched.size( ) ).m_holds == 0 ) )
+				return false;
+
+			return true;
+		}
+
+		// packets two ticks apart with the older view held between them: the drawn view goes evenly from one
+		// to the next, and a view standing still in a turn counts.
+		bool test_drive_view_steps( ) {
+			const replay_demo_t demo = stepped_run( );
+
+			if( !( yaw_at( demo, 600.5 ) == 0.5f && yaw_at( demo, 601.0 ) == 1.0f && yaw_at( demo, 601.5 ) == 1.5f &&
+			       yaw_at( demo, 602.0 ) == 2.0f ) )
+				return false;
+
+			if( !( yaw_at( demo, 604.0 ) == 4.0f && yaw_at( demo, 605.0 ) == 90.0f && yaw_at( demo, 606.0 ) == 90.0f &&
+			       yaw_at( demo, 607.0 ) == 91.0f ) )
+				return false;
+
+			if( !( yaw_at( demo, 615.5 ) == 15.0f && yaw_at( demo, 616.5 ) == 16.0f ) )
+				return false;
+
+			if( !( yaw_at( demo, 599.0 ) == -1.0f ) )
+				return false;
+
+			return counts_holds( );
+		}
+
+		// a view checked against the run's shows how far apart in ticks and degrees they are.
+		bool test_partner_view_check( ) {
+			// // a run turning a degree a tick.
+			replay_demo_t demo{ };
+
+			for( std::int32_t tick = 600; tick < 700; ++tick ) {
+				demos::usercmd_t command{ };
+				command.m_angles = { 0.0f, static_cast< float >( tick - 600 ), 0.0f };
+				demo.m_commands.push_back( { tick, 0, command } );
+				demo.m_moments.push_back( { tick, { }, { }, command.m_angles, 0, 0, tick } );
+			}
+
+			demo.m_lag = 0;
+
+			// // one view ahead of it and one standing still.
+			view_check_t ahead{ }, still{ };
+
+			for( std::int32_t tick = 610; tick < 690; ++tick ) {
+				check_view( ahead, demo, { 1.0f, static_cast< float >( tick + 2 - 600 ), 0.0f },
+				            static_cast< double >( tick ) );
+				check_view( still, demo, { 0.0f, 0.0f, 0.0f }, static_cast< double >( tick ) );
+			}
+
+			// // how far apart each came out.
+			const double samples = static_cast< double >( ahead.m_samples );
+			if( !( ahead.m_samples == 80 && std::fabs( ahead.m_pitch / samples - 1.0 ) < 1e-6 &&
+			       std::fabs( ahead.m_yaw / samples - 2.0 ) < 1e-6 &&
+			       ahead.m_apart[ view_check_lags + 2 ] / samples == 1.0 && ahead.m_most == 2.0f ) )
+				return false;
+
+			if( !( still.m_samples == 80 && still.m_most == 89.0f && still.m_apart[ view_check_lags ] / 80.0 == 49.5 ) )
+				return false;
+
+			return true;
+		}
+
+		player_state_t nobody( void*, std::int32_t ) {
+			return player_state_t{ };
+		}
+
+		std::int32_t partner_slot( void* context ) {
+			return static_cast< partner_rig_t* >( context )->m_partner_slot;
+		}
+
+		// the drive starts on its map's level start, never on the recorded partner's player; off gives
+		// the controls back.
+		bool drives_on_level_start( Events& events, recorded_partner::TestDrive& drive, partner_rig_t& rig ) {
+			// // another map's level start does nothing.
+			game_state_t state{ };
+			events.dispatch( frame_event_t{ 1, 0.016f, &state } );
+			events.dispatch( level_start_event_t{ "mp_coop_laser_2", 500 } );
+			if( !( drive.replay( 0 ).ready( ) && !drive.replay( 0 ).started( ) && rig.m_player < 0 ) )
+				return false;
+
+			// // its own starts the drive.
+			events.dispatch( level_start_event_t{ "mp_coop_doors", 1000 } );
+			player_command_t command{ };
+			if( !( drive.replay( 0 ).started( ) && rig.m_player == 0 &&
+			       rig.m_source( rig.m_source_context, 1005, command ) && command.m_angles.m_y == 545.0f ) )
+				return false;
+
+			// // never on the partner's player; off lets go.
+			rig.m_partner_slot = 0;
+			events.dispatch( level_start_event_t{ "mp_coop_doors", 2000 } );
+			if( !( !drive.replay( 0 ).started( ) && rig.m_source == nullptr ) )
+				return false;
+
+			rig.m_partner_slot = 1;
+			events.dispatch( level_start_event_t{ "mp_coop_doors", 3000 } );
+			drive.stop( );
+			if( !( rig.m_source == nullptr && !drive.replay( 0 ).ready( ) && same_run( 600, 640 ) &&
+			       !same_run( 600, 700 ) ) )
+				return false;
+
+			return true;
+		}
+
+		// the test drive: a wrong player or file is refused, a demo starts on its map's level start and never
+		// on the recorded partner's player, and off gives the controls back.
+		bool test_test_drive( ) {
+			// // an installed drive with a demo to read.
+			TempFolder    folder{ "test_drive" };
+			partner_rig_t rig;
+			rig.m_path = folder.file( "blue.dem" );
+			write_file( rig.m_path, partner_demo( ) );
+			Events                            events;
+			Config                            config;
+			const recorded_partner::sources_t partner = rig.sources( events, config );
+			test_drive_sources_t              sources{ };
+			sources.m_events       = &events;
+			sources.m_replay       = recorded_partner::replay_sources( partner );
+			sources.m_player       = nobody;
+			sources.m_partner_slot = partner_slot;
+
+			TestDrive drive;
+
+			if( !drive.install( sources ) )
+				return false;
+
+			// // a wrong player or file, then a good one.
+			if( !( !drive.drive( 2, rig.m_path, 0 ) && !drive.drive( 0, folder.file( "none.dem" ), 0 ) ) )
+				return false;
+
+			if( !( drive.drive( 0, rig.m_path, 60 - recorded_partner::demo_tail ) ) )
+				return false;
+
+			for( int wait = 0; wait < 200 && !drive.replay( 0 ).done( ); ++wait )
+				std::this_thread::sleep_for( std::chrono::milliseconds( 10 ) );
+
+			if( !drives_on_level_start( events, drive, rig ) )
+				return false;
+
+			drive.remove( );
+
+			return true;
+		}
+
+		constexpr test_t tests[]{
+		    { "practice replay two slots", test_replay_two_slots },
+		    { "practice test drive", test_test_drive },
+		    { "practice test drive run state", test_drive_run_state },
+		    { "practice test drive motion", test_drive_motion },
+		    { "practice recorded partner placed", test_partner_placed },
+		    { "practice test drive view steps", test_drive_view_steps },
+		    { "practice recorded partner view check", test_partner_view_check },
+		    { "practice recorded partner practice view", test_recorded_partner_practice_view },
+		};
+	}
+
+	// partner drive tests go here, in this file only.
+	test_table_t partner_drive_tests( ) noexcept {
+		return make_table( tests );
+	}
+}

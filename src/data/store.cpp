@@ -57,6 +57,44 @@ namespace p2sr {
 		m_wake.notify_one( );
 	}
 
+	// -- what the writes put in a job --
+
+	void Store::impl_t::job_t::set_attempt( const attempt_t& attempt, const split_t* splits, std::size_t split_count,
+	                                        const split_t& finish ) {
+		m_attempt = attempt;
+		m_finish  = finish;
+		std::copy( splits, splits + split_count, m_splits.begin( ) );
+		m_split_count = split_count;
+	}
+
+	void Store::impl_t::job_t::set_response( const char* key, const char* body, std::size_t size,
+	                                         std::int64_t fetched_at ) {
+		m_owner = key;
+		m_value.assign( body ? body : "", size );
+		m_time = fetched_at;
+	}
+
+	// no value removes the key.
+	void Store::impl_t::job_t::set_mod_value( const char* mod_id, const char* key, const char* value ) {
+		m_owner = mod_id;
+		m_key   = key;
+		m_value = value ? value : "";
+		m_erase = !value;
+	}
+
+	void Store::impl_t::job_t::set_board_import( const char* category, std::unique_ptr< import_t > import ) {
+		m_owner  = category;
+		m_import = std::move( import );
+	}
+
+	// no category removes the source's imports in every one.
+	void Store::impl_t::job_t::set_removed_import( const char* source, const char* category ) {
+		m_owner = source;
+		m_key   = category ? category : "";
+	}
+
+	// -- waiting for the worker --
+
 	// block until every write queued before the call is on disk.
 	void Store::impl_t::wait_for_writes( ) {
 		std::unique_lock    lock{ m_queue_mutex };
@@ -205,12 +243,11 @@ namespace p2sr {
 
 		// splits beyond the record's capacity are dropped rather than the whole attempt.
 		const std::size_t count = std::min( split_count, max_store_splits );
-		m_impl->enqueue( impl_t::job_kind_t::attempt, [ & ]( impl_t::job_t& job ) {
-			job.m_finish  = count == split_count ? finish : split_t{ };
-			job.m_attempt = attempt;
-			std::copy( splits, splits + count, job.m_splits.begin( ) );
-			job.m_split_count = count;
-		} );
+		if( count < split_count )
+			finish = { };
+
+		m_impl->enqueue( impl_t::job_kind_t::attempt,
+		                 [ & ]( impl_t::job_t& job ) { job.set_attempt( attempt, splits, count, finish ); } );
 	}
 
 	void Store::record_demo( const demo_t& demo ) {
@@ -224,10 +261,10 @@ namespace p2sr {
 		if( !file || !file[ 0 ] )
 			return;
 
-		m_impl->enqueue( impl_t::job_kind_t::forget_demo, [ & ]( impl_t::job_t& job ) {
-			job.m_demo = { };
-			copy_text( job.m_demo.m_file, file );
-		} );
+		demo_t forgotten{ };
+		copy_text( forgotten.m_file, file );
+
+		m_impl->enqueue( impl_t::job_kind_t::forget_demo, [ & ]( impl_t::job_t& job ) { job.m_demo = forgotten; } );
 	}
 
 	// -- reading from the cache --
@@ -288,7 +325,10 @@ namespace p2sr {
 
 	std::size_t Store::reset_segments( const char* map, const char* category, std::uint32_t* counts,
 	                                   std::size_t capacity ) const {
-		if( !map || !category || !counts || !capacity )
+		if( !map || !category )
+			return 0;
+
+		if( !counts || !capacity )
 			return 0;
 
 		const std::lock_guard    lock{ m_impl->m_cache_mutex };
@@ -403,14 +443,14 @@ namespace p2sr {
 	// -- the boards' responses and the mods' values --
 
 	void Store::cache_response( const char* key, const char* body, std::size_t size, std::int64_t fetched_at ) {
-		if( !key || !key[ 0 ] || ( size && !body ) )
+		if( !key || !key[ 0 ] )
 			return;
 
-		m_impl->enqueue( impl_t::job_kind_t::board, [ & ]( impl_t::job_t& job ) {
-			job.m_owner = key;
-			job.m_value.assign( body ? body : "", size );
-			job.m_time = fetched_at;
-		} );
+		if( size && !body )
+			return;
+
+		m_impl->enqueue( impl_t::job_kind_t::board,
+		                 [ & ]( impl_t::job_t& job ) { job.set_response( key, body, size, fetched_at ); } );
 	}
 
 	bool Store::cached_response( const char* key, std::string& body, std::int64_t& fetched_at ) const {
@@ -441,7 +481,10 @@ namespace p2sr {
 	}
 
 	void Store::mod_set( const char* mod_id, const char* key, const char* value ) {
-		if( !mod_id || !mod_id[ 0 ] || !key || !key[ 0 ] )
+		if( !mod_id || !mod_id[ 0 ] )
+			return;
+
+		if( !key || !key[ 0 ] )
 			return;
 
 		if( !opened( ) )
@@ -459,12 +502,8 @@ namespace p2sr {
 				m_impl->m_mod_values.erase( name );
 		}
 
-		m_impl->enqueue( impl_t::job_kind_t::mod_value, [ & ]( impl_t::job_t& job ) {
-			job.m_owner = mod_id;
-			job.m_key   = key;
-			job.m_value = value ? value : "";
-			job.m_erase = !value;
-		} );
+		m_impl->enqueue( impl_t::job_kind_t::mod_value,
+		                 [ & ]( impl_t::job_t& job ) { job.set_mod_value( mod_id, key, value ); } );
 		m_impl->m_revision.fetch_add( 1, std::memory_order_release );
 	}
 
@@ -560,15 +599,16 @@ namespace p2sr {
 			if( gold.m_map[ 0 ] && gold.m_segment.m_name[ 0 ] && gold.m_segment.m_ticks >= 0 )
 				data->m_golds.push_back( gold );
 
-		m_impl->enqueue( impl_t::job_kind_t::board_import, [ & ]( impl_t::job_t& job ) {
-			job.m_owner  = category;
-			job.m_import = std::move( data );
-		} );
+		m_impl->enqueue( impl_t::job_kind_t::board_import,
+		                 [ & ]( impl_t::job_t& job ) { job.set_board_import( category, std::move( data ) ); } );
 	}
 
 	void Store::import_splits( const splits_import_t& import, rows_t< split_t > pb_splits, rows_t< split_t > golds,
 	                           rows_t< pb_t > history ) {
-		if( !import.m_source[ 0 ] || !import.m_map[ 0 ] || !import.m_category[ 0 ] || !opened( ) )
+		if( !opened( ) )
+			return;
+
+		if( !import.m_source[ 0 ] || !import.m_map[ 0 ] || !import.m_category[ 0 ] )
 			return;
 
 		if( !pb_splits.valid( ) || !golds.valid( ) || !history.valid( ) )
@@ -599,7 +639,10 @@ namespace p2sr {
 		if( !source || !source[ 0 ] || !opened( ) )
 			return;
 
-		if( ( attempt_count && !attempts ) || ( split_count && !splits ) )
+		if( attempt_count && !attempts )
+			return;
+
+		if( split_count && !splits )
 			return;
 
 		// the worker gets a copy.
@@ -636,9 +679,7 @@ namespace p2sr {
 		if( !source || !source[ 0 ] )
 			return;
 
-		m_impl->enqueue( impl_t::job_kind_t::splits_remove, [ & ]( impl_t::job_t& job ) {
-			job.m_owner = source;
-			job.m_key   = category ? category : "";
-		} );
+		m_impl->enqueue( impl_t::job_kind_t::splits_remove,
+		                 [ & ]( impl_t::job_t& job ) { job.set_removed_import( source, category ); } );
 	}
 }

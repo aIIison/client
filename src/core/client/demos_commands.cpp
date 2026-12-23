@@ -104,7 +104,7 @@ namespace p2sr {
 
 			// the controls.
 			const char* controls = playback.showing( ) ? "showing" : "hidden";
-			const char* seek_bar = playback.has_length( ) ? "shown" : "hidden";
+			const char* seek_bar = playback.length_known( ) ? "shown" : "hidden";
 			const char* ui       = playback.clean( ) ? "hidden" : "shown";
 			const char* bar      = playback.bar_hidden( ) ? "hidden" : "shown";
 			const char* paused   = playback.paused( ) ? "paused" : "playing";

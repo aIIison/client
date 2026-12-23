@@ -46,8 +46,12 @@ namespace p2sr::sar_import {
 		for( const place_change_t& place : loads.m_places ) {
 			const std::vector< std::string >& only = loads.m_switched_on;
 			const bool taken = std::find( only.begin( ), only.end( ), place.m_step.m_row ) != only.end( );
-			if( !( taken && !place.m_normal_off && place.m_place.m_maps.empty( ) && place.m_step.m_value == "0" ) )
-				m_plan.m_places.push_back( place );
+			const bool off   = place.m_step.m_value == "0" && place.m_place.m_maps.empty( );
+
+			if( taken && off && !place.m_normal_off )
+				continue;
+
+			m_plan.m_places.push_back( place );
 		}
 	}
 

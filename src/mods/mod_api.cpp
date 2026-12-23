@@ -140,7 +140,10 @@ namespace p2sr::mods {
 		static p2sr_bool_t P2SR_CALL add_command( p2sr_mod_t* mod, const p2sr_command_info_t* info ) {
 			instance_t* instance = of( mod );
 			ModConsole* console  = instance ? services( instance ).m_console : nullptr;
-			if( !console || !info || !info->m_callback || !valid_name( info->m_name ) )
+			if( !console || !info )
+				return P2SR_FALSE;
+
+			if( !info->m_callback || !valid_name( info->m_name ) )
 				return P2SR_FALSE;
 
 			// the console keeps a pointer to it, so it is stored before it is added.
@@ -228,7 +231,10 @@ namespace p2sr::mods {
 
 		static p2sr_setting_t P2SR_CALL add_setting( p2sr_mod_t* mod, const p2sr_setting_info_t* info ) {
 			instance_t* instance = of( mod );
-			if( !instance || !info || !services( instance ).m_config || !valid_name( info->m_name ) )
+			if( !instance || !info )
+				return P2SR_INVALID_SETTING;
+
+			if( !services( instance ).m_config || !valid_name( info->m_name ) )
 				return P2SR_INVALID_SETTING;
 			if( !info->m_description || !info->m_description[ 0 ] )
 				return P2SR_INVALID_SETTING;
@@ -349,7 +355,11 @@ namespace p2sr::mods {
 		// a document inside the mod's folder.
 		static bool relative_document( const char* path ) {
 			const std::string text = path ? path : "";
-			if( text.empty( ) || text[ 0 ] == '/' || ( text.size( ) >= 2 && text[ 1 ] == ':' ) )
+			if( text.empty( ) || text[ 0 ] == '/' )
+				return false;
+
+			// a drive letter.
+			if( text.size( ) >= 2 && text[ 1 ] == ':' )
 				return false;
 
 			return text.find( '\\' ) == std::string::npos && text.find( ".." ) == std::string::npos;
@@ -357,7 +367,10 @@ namespace p2sr::mods {
 
 		static p2sr_bool_t P2SR_CALL add_screen( p2sr_mod_t* mod, const p2sr_screen_info_t* info ) {
 			instance_t* instance = of( mod );
-			if( !instance || !info || !local_id( info->m_id ) || !relative_document( info->m_document ) )
+			if( !instance || !info )
+				return P2SR_FALSE;
+
+			if( !local_id( info->m_id ) || !relative_document( info->m_document ) )
 				return P2SR_FALSE;
 
 			const std::string id = instance->prefixed( info->m_id );
@@ -394,7 +407,10 @@ namespace p2sr::mods {
 
 		static p2sr_bool_t P2SR_CALL add_hud_element( p2sr_mod_t* mod, const p2sr_hud_element_info_t* info ) {
 			instance_t* instance = of( mod );
-			if( !instance || !info || !local_id( info->m_id ) || !relative_document( info->m_document ) )
+			if( !instance || !info )
+				return P2SR_FALSE;
+
+			if( !local_id( info->m_id ) || !relative_document( info->m_document ) )
 				return P2SR_FALSE;
 
 			const std::string id = instance->prefixed( info->m_id );
@@ -480,7 +496,10 @@ namespace p2sr::mods {
 		                                         std::uint32_t text_capacity ) {
 			instance_t* instance = of( mod );
 			const bool  text     = type == P2SR_VALUE_TEXT;
-			if( !instance || !valid_name( name ) || ( text && text_capacity == 0 ) )
+			if( !instance || !valid_name( name ) )
+				return 0;
+
+			if( text && text_capacity == 0 )
 				return 0;
 			if( type < P2SR_VALUE_TOGGLE || type > P2SR_VALUE_TEXT )
 				return 0;

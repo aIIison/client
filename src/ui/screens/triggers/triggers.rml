@@ -4,7 +4,7 @@
 	<link type="text/template" href="../../theme/screen.rml"/>
 	<link type="text/rcss" href="../settings/settings.rcss"/>
 	<!--
-		The Triggers page in Settings (task 3.13). Every map with a split
+		The Triggers page in Settings. Every map with a split
 		trigger set in user data comes from the 'triggers' data model
 		(features/triggers/triggers_page): set.user is the player's own set,
 		which wins over the base set and can be reverted (only the player's

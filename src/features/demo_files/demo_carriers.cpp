@@ -10,8 +10,6 @@
 // which light bridge or funnel each robot used, packet by packet, and where the bridges were.
 namespace p2sr::demos {
 	namespace {
-		constexpr std::size_t max_entities{ handle_index_mask + 1 };
-
 		enum class class_t : std::uint8_t {
 			other,
 			player,

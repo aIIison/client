@@ -14,22 +14,22 @@ namespace p2sr::demos {
 
 		// -- a map's entities --
 
-		bool is_class( const map_io_entity_t& entity, const char* name ) noexcept {
+		bool of_class( const map_io_entity_t& entity, const char* name ) noexcept {
 			return equal_without_case( entity.m_class_name, name );
 		}
 
 		// a trigger with a box.
-		bool is_trigger( const map_io_entity_t& entity ) noexcept {
+		bool box_trigger( const map_io_entity_t& entity ) noexcept {
 			return entity.m_box && starts_without_case( entity.m_class_name.c_str( ), "trigger_" );
 		}
 
 		// something a robot presses: a button, a floor button, a lever (a
 		// rotating door in the lever instance).
-		bool is_press( const map_io_entity_t& entity ) noexcept {
+		bool pressable( const map_io_entity_t& entity ) noexcept {
 			for( const char* name :
 			     { "prop_button", "prop_under_button", "prop_floor_button", "prop_under_floor_button",
 			       "prop_floor_ball_button", "prop_floor_cube_button", "func_button", "func_door_rotating" } ) {
-				if( is_class( entity, name ) )
+				if( of_class( entity, name ) )
 					return true;
 			}
 
@@ -122,14 +122,14 @@ namespace p2sr::demos {
 
 		// the inputs that make a relay-like entity fire output.
 		std::vector< const char* > inputs_firing( const map_io_entity_t& entity, const std::string& output ) {
-			if( is_class( entity, "logic_relay" ) && equal_without_case( output, "OnTrigger" ) )
+			if( of_class( entity, "logic_relay" ) && equal_without_case( output, "OnTrigger" ) )
 				return { "Trigger" };
 
-			if( is_class( entity, "func_instance_io_proxy" ) && starts_without_case( output.c_str( ), "OnProxyRelay" ) )
+			if( of_class( entity, "func_instance_io_proxy" ) && starts_without_case( output.c_str( ), "OnProxyRelay" ) )
 				return { output.c_str( ) };
 
 			// the rest is a manager's: a state set or cleared by either robot.
-			if( !is_class( entity, "logic_coop_manager" ) )
+			if( !of_class( entity, "logic_coop_manager" ) )
 				return { };
 
 			if( equal_without_case( output, "OnChangeToAnyTrue" ) )
@@ -172,7 +172,7 @@ namespace p2sr::demos {
 				back.m_depth     = path.m_depth + 1;
 
 				const std::vector< const char* > firing = inputs_firing( entity, output.m_output );
-				const bool relay = !is_trigger( entity ) && !is_press( entity ) && !firing.empty( );
+				const bool relay = !box_trigger( entity ) && !pressable( entity ) && !firing.empty( );
 
 				// can it be followed further back?
 				if( relay && !entity.m_target_name.empty( ) && path.m_depth < max_depth ) {
@@ -227,7 +227,7 @@ namespace p2sr::demos {
 				return true;
 			}
 
-			if( !is_class( entity, "func_door_rotating" ) )
+			if( !of_class( entity, "func_door_rotating" ) )
 				return false;
 
 			held = lever_time( entity );
@@ -279,7 +279,7 @@ namespace p2sr::demos {
 		                  const std::vector< input_source_t >& cleared, std::vector< map_press_t >& presses ) {
 			for( const input_source_t& source : set ) {
 				const map_io_entity_t& entity = io.m_entities[ source.m_entity ];
-				const float            lasts  = is_press( entity ) ? press_length( io, source, cleared ) : -1.0f;
+				const float            lasts  = pressable( entity ) ? press_length( io, source, cleared ) : -1.0f;
 
 				if( lasts < 0.0f )
 					return false;
@@ -350,17 +350,17 @@ namespace p2sr::demos {
 			const map_io_t&    io   = inputs.m_io;
 			const std::string& name = logic.m_target_name;
 
-			if( is_class( logic, "logic_branch_listener" ) )
+			if( of_class( logic, "logic_branch_listener" ) )
 				return fires( io, logic, "OnAllTrue" ) && listener_presses( inputs, logic, presses );
 
 			// the others hear by their name.
 			if( name.empty( ) )
 				return false;
 
-			if( is_class( logic, "logic_coop_manager" ) )
+			if( of_class( logic, "logic_coop_manager" ) )
 				return fires( io, logic, "OnChangeToAllTrue" ) && manager_presses( inputs, name, presses );
 
-			if( !is_class( logic, "math_counter" ) || !( key_number( logic, "max" ) >= 2.0f ) )
+			if( !of_class( logic, "math_counter" ) || !( key_number( logic, "max" ) >= 2.0f ) )
 				return false;
 
 			return fires( io, logic, "OnHitMax" ) && add_input( inputs, name, "Add", "Subtract", presses );

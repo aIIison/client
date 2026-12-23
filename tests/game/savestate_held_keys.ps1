@@ -59,10 +59,10 @@ foreach ($line in $lines) {
     $frame = [regex]::Match($line, 'event frame .* buttons=0x([0-9a-f]+)')
     if ($frame.Success) { $buttons[$marker] += [Convert]::ToInt32($frame.Groups[1].Value, 16) }
 }
-function Get-Distance([string]$a, [string]$b) {
-    if (-not $places.ContainsKey($a) -or -not $places.ContainsKey($b)) { return -1 }
+function Get-Distance([string]$from, [string]$to) {
+    if (-not $places.ContainsKey($from) -or -not $places.ContainsKey($to)) { return -1 }
     return [math]::Sqrt(
-        [math]::Pow($places[$a][0] - $places[$b][0], 2) + [math]::Pow($places[$a][1] - $places[$b][1], 2)
+        [math]::Pow($places[$from][0] - $places[$to][0], 2) + [math]::Pow($places[$from][1] - $places[$to][1], 2)
     )
 }
 function Test-Buttons([string]$name, [string]$marker, [int]$bit, [bool]$down) {

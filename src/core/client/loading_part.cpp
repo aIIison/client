@@ -121,9 +121,13 @@ namespace p2sr {
 		// when the client's is off.
 		game.m_hide_stock_menu.load_started( shown );
 
-		console_detail( "[p2sr] loading: %s started (%s server); the stock front end was %s; %s loading screen\n",
-		                level ? level : "(no name)", local_server ? "local" : "remote", hidden ? "hidden" : "shown",
-		                shown ? "the client's" : "the stock" );
+		const char* name      = level ? level : "(no name)";
+		const char* server    = local_server ? "local" : "remote";
+		const char* front_end = hidden ? "hidden" : "shown";
+		const char* screen    = shown ? "the client's" : "the stock";
+
+		console_detail( "[p2sr] loading: %s started (%s server); the stock front end was %s; %s loading screen\n", name,
+		                server, front_end, screen );
 	}
 
 	void LoadingPart::load_finished( ) {

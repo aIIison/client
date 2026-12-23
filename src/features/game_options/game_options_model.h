@@ -273,7 +273,7 @@ namespace p2sr::game_options {
 		// from the next refresh( ) on; none keeps a fixed list of common ones.
 		void set_display_sizes( const os::display_size_t* sizes, std::size_t count ) noexcept;
 
-		bool has_display_sizes( ) const noexcept {
+		bool display_sizes_known( ) const noexcept {
 			return m_display_size_count > 0;
 		}
 

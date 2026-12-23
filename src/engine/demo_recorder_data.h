@@ -15,12 +15,9 @@ namespace p2sr {
 		class ICvar;
 	}
 
-	// the engine's demo recorder (docs/re/engine_events.md), for the demo stamps (features/demos/demo_stamps.h). it
-	// writes custom data into the recording the way SourceAutoRecord does, so stock Portal 2 still plays the demo. the
-	// engine bridge owns this and tells it the recorder's starts, sign-on states and stops; game thread only.
-	//
-	// a recording that goes on through a level change is one file per level: the engine closes the file at the next
-	// level's SIGNONSTATE_NEW and opens "<name>_<n>.dem" at its SIGNONSTATE_FULL.
+	// writes custom data into the engine's recording as SourceAutoRecord does, so stock Portal 2 still plays the demo
+	// (docs/re/engine_events.md). a level change goes on in a new file: the old one closes at SIGNONSTATE_NEW, and
+	// "<name>_<n>.dem" opens at SIGNONSTATE_FULL. the engine bridge owns this and reports both; game thread only.
 	class DemoRecorderData {
 	public:
 		// the most bytes one write takes, after the 8 cursor bytes that callback 0 of the recorder reads first.

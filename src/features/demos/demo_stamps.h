@@ -9,6 +9,7 @@
 #include "setting_stamps.h"
 #include "stamp_format.h"
 #include "stamped_files.h"
+#include "ticks.h"
 
 #include <array>
 #include <atomic>
@@ -311,7 +312,7 @@ namespace p2sr::demos {
 		bool         m_paused{ };
 		std::int64_t m_paused_at{ };
 		std::int32_t m_paused_counted{ };
-		float        m_interval{ 1.0f / 60.0f };
+		float        m_interval{ default_interval_per_tick };
 
 		// the timer run going, for the result message.
 		bool                                  m_running{ };

@@ -4,7 +4,7 @@
 	<link type="text/rcss" href="../theme/theme.rcss"/>
 	<link type="text/rcss" href="../theme/components.rcss"/>
 	<!--
-		The render check for task 1.2: opened in the game with -p2sr_ui_test and
+		The render check: opened in the game with -p2sr_ui_test and
 		in ui_sandbox. It covers alpha (translucent panels over the game),
 		scissor (the clipped list on the right), both fonts and a texture.
 	-->

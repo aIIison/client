@@ -20,12 +20,9 @@ namespace p2sr::run_mode {
 		// the engine produce NaN or infinite movement. m_value is the game's
 		// own, what the pre-run check sets back.
 		finite,
-		// "Banned": the player may not change it, so it stays at the
-		// game's own value: m_value, the game's default and the value the
-		// list gives, or the value the setting had when the client first
-		// read it, when that lies in [m_min, m_max]. the engine sets rate
-		// from Steam's own setting as it starts (docs/re/rules.md), anywhere
-		// from 1000 to 30000; the list's 10000 stays allowed beside it.
+		// "Banned": it stays at m_value, the game's default and the list's value, or at what the client first read when
+		// that lies in [m_min, m_max]: the engine sets rate from Steam's setting as it starts, from 1000 to 30000
+		// (docs/re/rules.md).
 		game,
 		// not a console variable: ticks per second, from the game's tick
 		// interval, read as a map comes in. the game's own is m_value; the
@@ -99,20 +96,18 @@ namespace p2sr::run_mode {
 	}
 	static_assert( tickrate_rule( ) < rule_count, "the rules hold the tickrate" );
 
-	// the Action commands (R-script): the scripting rules allow at most
-	// one per key press and one per release. The command list's Action rows at
-	// 3cb8816, and the rest of the player's movement and view buttons, which
-	// the rules' definition counts as Action commands ("all player movement
-	// commands") though the list has no row for them (+jump, +moveup, +speed,
-	// +walk). +remote_view (Non-functional), +zoom and +mouse_menu
-	// (Functional) aren't. stopvideos is an Action only in a cutscene video,
-	// and a key's bind can't tell, so it isn't counted.
+	// the Action commands (R-script), of which the rules allow at most one per key press and one per release: the
+	// command list's Action rows at 3cb8816, and +jump, +moveup, +speed and +walk, which only the rules' definition
+	// covers ("all player movement commands").
 	inline constexpr const char* action_commands[]{
 	    "+forward",  "-forward",  "+back",       "-back",      "+moveleft",   "-moveleft", "+moveright", "-moveright",
 	    "+left",     "-left",     "+right",      "-right",     "+duck",       "-duck",     "+jump",      "-jump",
 	    "+moveup",   "-moveup",   "+movedown",   "-movedown",  "+speed",      "-speed",    "+walk",      "-walk",
 	    "+use",      "-use",      "+attack",     "-attack",    "+attack2",    "-attack2",  "+lookup",    "-lookup",
 	    "+lookdown", "-lookdown", "+quick_ping", "+coop_ping", "-mouse_menu", "load",
+
+	    // not here: +remote_view (Non-functional), +zoom and +mouse_menu (Functional), and stopvideos, an Action
+	    // only in a cutscene video, which a key's bind can't tell.
 	};
 
 	// whether a command (its name, then its arguments) is an Action command;

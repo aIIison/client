@@ -23,6 +23,7 @@ if ($LASTEXITCODE -ne 0) {
     Write-Host 'FAIL: the game test itself failed'
     exit 1
 }
+
 $kept = $output |
     ForEach-Object { [regex]::Match($_, 'user data kept in (.+)$') } |
     Where-Object Success |
@@ -32,12 +33,14 @@ if (-not (Test-Path -LiteralPath $console)) {
     Write-Host "FAIL: no console.log at $console"
     exit 1
 }
+
 $lines = Get-Content -LiteralPath $console -Encoding UTF8
 
 $failed = $false
 function Test-Check([string]$name, [bool]$ok, [string]$detail) {
     if ($ok) { Write-Host "ok: $name" } else { Write-Host "FAIL: $name ($detail)"; $script:failed = $true }
 }
+
 function Find-Lines([string]$pattern) { @($lines | Where-Object { $_ -match $pattern }) }
 
 # p2sr_demo_verify on the attempt's demo.

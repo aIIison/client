@@ -1,6 +1,19 @@
 #!/usr/bin/env pwsh
-# The one-click restart and instant savestates for one game,
-# hidden, in three starts of the game that share one user data folder:
+# The one-click restart and instant savestates for one game, hidden, in three
+# starts of the game. Exit code 0 when every check holds, 2 when it cannot run.
+#
+#   powershell -File tests/game/game_restart.ps1 [-Splitscreen] [-BackToRuns]
+# -Splitscreen and -BackToRuns: see "The three starts" below.
+param(
+    [string]$Build = '',
+    [string]$Game = '',
+    [int]$TimeoutSeconds = 600,
+    [switch]$Splitscreen,
+    [switch]$BackToRuns,
+    [switch]$KeepData
+)
+
+# The three starts, which share one user data folder:
 #   1. a default start, which the boot step doesn't ask about: no instant
 #      savestate hook, tier0's allocator table unpatched (p2sr_status), a
 #      savestate only says what it needs; then Restart with instant
@@ -30,17 +43,6 @@
 # headless compositor game_test.ps1 uses, which the p2sr a restart starts
 # inherits too; there is no cover window there, so the game quits after the
 # core's 3 s wait for one.
-# Exit code 0 when every check holds, 2 when it can't run.
-#
-#   powershell -File tests/game/game_restart.ps1 [-Splitscreen] [-BackToRuns]
-param(
-    [string]$Build = '',
-    [string]$Game = '',
-    [int]$TimeoutSeconds = 600,
-    [switch]$Splitscreen,
-    [switch]$BackToRuns,
-    [switch]$KeepData
-)
 
 $ErrorActionPreference = 'Stop'
 $onWindows = ($PSVersionTable.PSEdition -eq 'Desktop') -or $IsWindows
@@ -54,6 +56,7 @@ if (-not $Build) {
         Join-Path $repo 'build/linux-x86/Release'
     }
 }
+
 $boot = (Resolve-Path -LiteralPath (Join-Path $Build $(if ($onWindows) { 'p2sr.exe' } else { 'p2sr' }))).Path
 if (-not $Game) {
     try { $Game = Find-GameRoot } catch { Write-Error 'Portal 2 not found; pass -Game <folder>.'; exit 2 }
@@ -74,6 +77,7 @@ $default = $common + @('p2sr_mode practice', $start, 'p2sr_wait_event level_star
     'p2sr_savestate save 1', 'p2sr_wait 10', 'p2sr_setting_toggle feature_auto_restart',
     "p2sr_test_restart instant ""$($scripts.instant)""",
         'p2sr_wait_seconds 60', 'p2sr_fail the game did not restart')
+
 # the resume file starts the map a few frames after the main menu shows.
 $end = if ($BackToRuns) {
     @(
@@ -83,6 +87,7 @@ $end = if ($BackToRuns) {
 } else {
     @('quit')
 }
+
 $instant = @('p2sr_wait_event level_start 240', "p2sr_expect_state map $map", 'p2sr_wait 60', 'p2sr_status',
     'p2sr_savestate save 1', 'p2sr_wait 60', 'p2sr_savestate load 1', 'p2sr_wait 120',
     'p2sr_setting_toggle feature_pb_ghost') + $end
@@ -92,6 +97,7 @@ Set-Content -LiteralPath $scripts.default -Value ($default -join "`n") -Encoding
 Set-Content -LiteralPath $scripts.instant -Value ($instant -join "`n") -Encoding ASCII
 Set-Content -LiteralPath $scripts.runs -Value ($runs -join "`n") -Encoding ASCII
 Set-Content -LiteralPath $scripts.asked -Value ($asked -join "`n") -Encoding ASCII
+
 # no start of this test may wait on the boot step's question: start 3's
 # answer, which start 1 and the restart's start (never asked) inherit.
 $answer = @{ P2SR_INSTANT_ANSWER = 'without' }
@@ -111,6 +117,7 @@ function Get-BuildProcesses {
     }
     @(& pgrep -f -- "p2sr_data $data" | ForEach-Object { [int]$_ })
 }
+
 if ((Get-BuildProcesses).Count) { Write-Host "a p2sr.exe of $Build runs already"; exit 2 }
 
 $job = 'game-restart-' + [guid]::NewGuid().ToString('N').Substring(0, 8)
@@ -123,6 +130,7 @@ try {
         '-p2sr_data', $data, '-p2sr_test', $scripts.default
     ) -Job $job -Environment $answer
     Write-Host "started Portal 2 (pid $($started.Root)), hidden on a desktop of its own"
+
     # each restart line, timed as it first shows in either log.
     $split = if ($Splitscreen) { ', split screen' } else { '' }
     $marks = @('instant savestates: this start without them \(the last game ran without them\)',
@@ -143,6 +151,8 @@ try {
     if ($BackToRuns) { $marks += "restart: resumed $map in run mode$split, instant savestates off" }
     $deadline = (Get-Date).AddSeconds($TimeoutSeconds)
     $test = Join-Path $logs 'test.log'
+
+    # starts 1 and 2: note each restart line until the result, or both games are gone.
     while ((Get-Date) -lt $deadline) {
         foreach ($name in 'p2sr.previous.log', 'p2sr.log') {
             $path = Join-Path $logs $name
@@ -157,6 +167,7 @@ try {
             $final = Get-Content -LiteralPath $test | Where-Object { $_ -match $pattern } | Select-Object -Last 1
             if ($final) { $result = $final; break }
         }
+
         # the restart's start quits by itself.
         if ($seen.Count -ge 4 -and -not (Get-BuildProcesses).Count) {
             Start-Sleep -Seconds 5; if (-not (Get-BuildProcesses).Count) { break }
@@ -170,6 +181,7 @@ try {
     } else {
         @()
     }
+
     # the restarts' processes first, then the first one with its profile and desktop.
     foreach ($id in Get-BuildProcesses) {
         if (-not $started -or $id -ne $started.Root) { Stop-Process -Id $id -Force -ErrorAction SilentlyContinue }
@@ -196,6 +208,7 @@ if (-not $result -and -not $BackToRuns) {
             }
             Start-Sleep -Milliseconds 250
         }
+
         # the test quits the game once it passes; its console log is whole then.
         $closing = (Get-Date).AddSeconds(30)
         while ((Get-BuildProcesses).Count -and (Get-Date) -lt $closing) { Start-Sleep -Milliseconds 250 }
@@ -208,14 +221,17 @@ if (-not $result -and -not $BackToRuns) {
     }
     $askedLog = Get-Content -LiteralPath (Join-Path $logs 'p2sr.log') -Raw -ErrorAction SilentlyContinue
 }
+
 if ($KeepData -and $lines.Count) {
     Set-Content -LiteralPath (Join-Path $logs 'console.log') -Value $lines -Encoding UTF8
 }
 
+# the checks, over the console logs of every start.
 function Test-Line([string]$pattern, [string]$what) {
     $hit = $lines | Where-Object { $_ -match $pattern } | Select-Object -First 1
     if ($hit) { Write-Host "ok: $what ($($hit.Trim()))" } else { Write-Host "FAIL: $what"; $script:failures++ }
 }
+
 Write-Host "result: $result"
 if ($result -notmatch '\[p2sr\] test PASS') { $failures++ }
 Test-Line 'instant savestates: off this start \(not chosen\): none of their hooks is installed; tier0''s allocator table: (\d+) of \1 slots are tier0''s own \(unpatched\)' 'the default start has no hook and an unpatched allocator'
@@ -230,11 +246,13 @@ if ($markLeft) {
 } else {
     Write-Host 'FAIL: the game with them left no mark'; $failures++
 }
+
 if ($askedLog -match 'instant savestates: this start without them \(asked: the test''s answer\)') {
     Write-Host 'ok: the launch after it asks, and the answer starts it without them'
 } else {
     Write-Host 'FAIL: the launch after the game with them did not ask'; $failures++
 }
+
 $off = @(
     $lines |
         Where-Object {
@@ -246,15 +264,18 @@ if ($off -ge 2) {
 } else {
     Write-Host "FAIL: the third start is without them again ($off default status lines)"; $failures++
 }
+
 if (-not (Test-Path -LiteralPath $markFile)) {
     Write-Host 'ok: the start without them took the mark away'
 } else {
     Write-Host 'FAIL: the mark is still there after a start without them'; $failures++
 }
 }
+
 foreach ($line in $marks) {
     if (-not $seen.ContainsKey($line)) { Write-Host "FAIL: no '$line' in p2sr.log"; $failures++ }
 }
+
 # what was changed last is saved, on both ways out.
 $saved = Get-Content -LiteralPath (Join-Path $data 'settings.ini') -Raw
 foreach ($name in 'feature_auto_restart', 'feature_pb_ghost') {
@@ -264,6 +285,7 @@ foreach ($name in 'feature_auto_restart', 'feature_pb_ghost') {
         Write-Host "FAIL: $name, changed right before the game ended, isn't in settings.ini"; $failures++
     }
 }
+
 # every game that ended stopped the client to the end: one that crashed there has no such line.
 $ended = if ($BackToRuns) { 2 } else { 3 }
 $stopped = @(
@@ -276,6 +298,7 @@ if ($stopped -ge $ended) {
 } else {
     Write-Host "FAIL: the client stopped to the end in $stopped of $ended games"; $failures++
 }
+
 # the first game's end (Windows, where p2sr.exe outlives it): from its engine's return to the new one going on, about 0.3 s. it took 6 s
 # and more while closing the loaded pages was slow.
 $swap = @(
@@ -291,8 +314,11 @@ if ($gap -ge 0 -and $gap -lt 3) {
 } else {
     Write-Host ('FAIL: the first game was gone {0:0.00} s after its engine ended' -f $gap); $failures++
 }
+
+# how long a restart took.
 $withTime = if ($seen.Count -eq $marks.Count) { ($seen[$marks[3]] - $seen[$marks[1]]).TotalSeconds } else { -1 }
 Write-Host ('restart with instant savestates: {0:0.0} s from the click to the map' -f $withTime)
+
 # the restart's stages, from the logs' own times.
 foreach ($name in 'p2sr.previous.log', 'p2sr.log') {
     $path = Join-Path $logs $name
@@ -304,11 +330,13 @@ foreach ($name in 'p2sr.previous.log', 'p2sr.log') {
             ForEach-Object { Write-Host "  $name $_" }
     }
 }
+
 if ($KeepData) {
     Write-Host "user data kept in $data"
 } else {
     Remove-Item -LiteralPath $data -Recurse -Force -ErrorAction Continue
 }
+
 if ($failures) { Write-Host "FAIL ($failures)"; exit 1 }
 Write-Host 'PASS'
 exit 0

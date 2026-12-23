@@ -906,7 +906,7 @@ namespace p2sr::tests {
 			// a challenge run on the good map: start, one split, stop.
 			Events&      events = client.events( );
 			game_state_t state{ };
-			state.m_interval_per_tick = 1.0f / 60.0f;
+			state.m_interval_per_tick = default_interval_per_tick;
 			copy_text( state.m_map, "sp_a1_intro3" );
 			events.dispatch( map_loaded_event_t{ "sp_a1_intro3" } );
 			events.dispatch( level_start_event_t{ "sp_a1_intro3", 100 } );
@@ -1041,7 +1041,7 @@ namespace p2sr::tests {
 
 			Events&      events = client.events( );
 			game_state_t state{ };
-			state.m_interval_per_tick = 1.0f / 60.0f;
+			state.m_interval_per_tick = default_interval_per_tick;
 			std::uint64_t frame{ };
 
 			// the attempt starts on its first map and changes to Wakeup.

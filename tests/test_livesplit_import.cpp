@@ -496,7 +496,7 @@ namespace p2sr::tests {
 			game_state_t                 state{ };
 			fullgame::Timer              timer;
 			fullgame::fullgame_sources_t sources{ &events, &store, nullptr, nullptr };
-			state.m_interval_per_tick = 1.0f / 60.0f;
+			state.m_interval_per_tick = default_interval_per_tick;
 
 			if( !timer.install( sources ) || !timer.set_category( "sp_ch1", false ) )
 				return false;

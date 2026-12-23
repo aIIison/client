@@ -60,8 +60,10 @@ namespace p2sr::sar_import {
 			return true;
 		}
 
-		if( ( name == "mat_ambient_light_r" || name == "mat_ambient_light_g" || name == "mat_ambient_light_b" ) &&
-		    numeric ) {
+		const bool ambient = name == "mat_ambient_light_r" || name == "mat_ambient_light_g" ||
+		                     name == "mat_ambient_light_b";
+
+		if( ambient && numeric ) {
 			out.push_back( { { step_kind_t::setting, fullbright_row, number > 0.0 ? "1" : "0" }, false } );
 
 			if( number > 0.0 && number <= 1.0 )
@@ -72,7 +74,9 @@ namespace p2sr::sar_import {
 
 		// Slow walk has no row of its own, only its key: its step
 		// makes a bind (one_row) and is no plain change.
-		if( ( name == "cl_forwardspeed" || name == "cl_backspeed" || name == "cl_sidespeed" ) && numeric ) {
+		const bool walk_speed = name == "cl_forwardspeed" || name == "cl_backspeed" || name == "cl_sidespeed";
+
+		if( walk_speed && numeric ) {
 			out.push_back( { { step_kind_t::setting, slow_walk_row, number < normal_speed ? "1" : "0" }, false } );
 
 			if( number < normal_speed && number >= 0.0 )
@@ -232,9 +236,10 @@ namespace p2sr::sar_import {
 		const std::string amount = player_svar( fullbright_amount_svar );
 		double            value{ };
 
-		if( parse_decimal( amount, value ) && value >= 0.0 && value <= 1.0 &&
-		    make_change( { step_kind_t::setting, brightness_row, settings::value_text( value ) },
-		                 "srconfigs' fullbright_amount", change ) )
+		const bool brightness = parse_decimal( amount, value ) && value >= 0.0 && value <= 1.0;
+
+		if( brightness && make_change( { step_kind_t::setting, brightness_row, settings::value_text( value ) },
+		                               "srconfigs' fullbright_amount", change ) )
 			add_change( change );
 
 		const std::string fullscreen = player_svar( solocoop_fullscreen_svar );

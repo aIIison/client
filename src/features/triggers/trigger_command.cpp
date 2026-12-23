@@ -110,16 +110,18 @@ namespace p2sr::triggers {
 		// the view: the map's zones, and whether they are drawn.
 		std::size_t zones = 0;
 		for( const rule_t& rule : m_view_set.m_rules )
-			zones += has_zone( rule.m_kind ) ? 1 : 0;
+			zones += uses_zone( rule.m_kind ) ? 1 : 0;
 
-		const WorldDraw* draw    = m_sources.m_draw;
-		const char*      view    = m_view_enabled.load( std::memory_order_relaxed ) ? "on" : "off";
-		const char*      overlay = m_drawn ? "drawn" : "empty";
-		const char*      lines   = draw && draw->busy( ) ? "showing" : "none";
+		const WorldDraw*  draw    = m_sources.m_draw;
+		const char*       view    = m_view_enabled.load( std::memory_order_relaxed ) ? "on" : "off";
+		const char*       overlay = m_drawn ? "drawn" : "empty";
+		const char*       lines   = draw && draw->busy( ) ? "showing" : "none";
+		const char*       map     = m_map[ 0 ] ? m_map : "none";
+		const std::size_t shapes  = draw ? draw->count( ) : 0;
 
 		std::snprintf( line, sizeof( line ),
 		               "[p2sr] trigger view: %s, map %s, %zu zones loaded, overlay %s (%zu shapes, lines %s)", view,
-		               m_map[ 0 ] ? m_map : "none", zones, overlay, draw ? draw->count( ) : 0, lines );
+		               map, zones, overlay, shapes, lines );
 		print( context, line );
 
 		// the map triggers: how many are tied to rules, each with its rule.

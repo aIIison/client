@@ -40,8 +40,8 @@ namespace p2sr {
 		};
 
 		// whether part of a key's bind is setting's, of this kind. command gets it as it was made.
-		bool is_row_bind( const std::string& part, settings::bind_kind_t kind, const char* setting,
-		                  std::string& command ) {
+		bool binds_row( const std::string& part, settings::bind_kind_t kind, const char* setting,
+		                std::string& command ) {
 			settings::bind_kind_t found{ };
 			std::string           name;
 
@@ -92,7 +92,7 @@ namespace p2sr {
 			// a key's bind can hold several commands.
 			for( std::int32_t code = 1; code < code_count; ++code ) {
 				for( const std::string& part : settings::bind_parts( engine.key_binding( code ) ) ) {
-					if( is_row_bind( part, kind, setting, command ) )
+					if( binds_row( part, kind, setting, command ) )
 						add_row_bind( binds, command, code );
 				}
 			}

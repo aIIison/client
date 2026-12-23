@@ -2,6 +2,7 @@
 
 #include "bridge/bridge_logic.h"
 #include "demo_files/demo_carried.h"
+#include "demo_files/demo_entities.h"
 #include "demo_files/demo_lasers.h"
 #include "demos/demo_values.h"
 #include "run_path.h"
@@ -26,7 +27,7 @@ namespace p2sr::recorded_partner {
 	inline constexpr float own_reach{ 512.0f };
 
 	// the edicts looked through for it.
-	inline constexpr std::int32_t max_entity_index{ 2048 };
+	inline constexpr std::int32_t max_entity_index{ demos::max_entities };
 
 	// one of our server's entities by index; false for none.
 	using entity_fn_t = bool ( * )( void* context, std::int32_t index, server_entity_t& entity );

@@ -20,12 +20,14 @@
 <body>
 	<div id="place-editor" class="place-editor reveal" data-class-hidden="!place_shown">
 		<div class="place-editor-body">
+			<!-- the row's value everywhere else -->
 			<div class="place-row place-own">
 				<div class="place-where"><span>Everywhere else</span></div>
 				<div class="place-value"><span class="place-value-text">{{ place_own }}</span></div>
 				<div class="place-tools"/>
 			</div>
 			<div data-for="line : place_lines">
+				<!-- one place and its value -->
 				<div class="place-row" data-class-selected="line.selected">
 					<div class="place-where place-pickable" data-class-draft="line.draft" data-event-click="place_pick(line.index)"><img class="place-fold" src="/p2sr/theme/icons/chevron-right.tga"/><img class="place-fold open" src="/p2sr/theme/icons/chevron-down.tga"/><span>{{ line.place }}</span></div>
 					<div class="place-value">
@@ -40,6 +42,8 @@
 						<icon-button class="button small icon-button ghost" data-event-click="place_remove(line.index)" tip="Remove"><img src="/p2sr/theme/icons/remove.tga"/></icon-button>
 					</div>
 				</div>
+
+				<!-- where the picked place is -->
 				<div class="place-detail" data-if="line.selected">
 					<div class="place-line">
 						<span class="place-name">Where</span>
@@ -66,6 +70,8 @@
 					<div class="place-note" data-if="place_note != ''">{{ place_note }}</div>
 				</div>
 			</div>
+
+			<!-- add and close -->
 			<div class="place-row place-add">
 				<div class="button compact" data-class-disabled="place_full" data-event-click="place_add()">Add a place</div>
 				<div class="button compact primary" data-event-click="place_close()">Done</div>

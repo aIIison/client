@@ -20,12 +20,9 @@ namespace p2sr {
 		class IFileSystem;
 	}
 
-	// the reload of changed sounds (docs/re/modpacks.md "Sounds"). the engine keeps the CAudioSource of every sound it
-	// has played, with the header it read and its data, and a cache of headers by file (audiosourcecache), whose size
-	// check runs once. so a changed sound file plays the old data until both are dropped.
-	//
-	// reload( ) does that as the map load's purge does for sounds the new map doesn't use. the next play makes a new
-	// source from the file the file system finds now. nothing is hooked. game thread only, never per frame.
+	// the reload of changed sounds (docs/re/modpacks.md "Sounds"). the engine keeps each played sound's CAudioSource
+	// and cached header, so reload( ) drops both, as the map load's purge does, and the next play reads the file found
+	// then. it hooks nothing. game thread only, never per frame.
 	class SoundReload {
 	public:
 		using contains_fn_t = bool ( * )( void* context, const char* name );

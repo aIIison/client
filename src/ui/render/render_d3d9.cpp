@@ -239,7 +239,10 @@ namespace p2sr {
 	}
 
 	bool D3d9RenderInterface::begin_frame( std::int32_t width, std::int32_t height ) {
-		if( !m_device || m_in_frame || width <= 0 || height <= 0 )
+		if( !m_device || m_in_frame )
+			return false;
+
+		if( width <= 0 || height <= 0 )
 			return false;
 
 		if( !create_shaders( ) || !save_state( ) )

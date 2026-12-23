@@ -10,7 +10,7 @@
 	<link type="text/template" href="settings_row.rml"/>
 	<link type="text/rcss" href="settings.rcss"/>
 	<!--
-		The settings screen (task 2.5). Every row comes from the config's
+		The settings screen. Every row comes from the config's
 		metadata through the 'settings' data model (features/settings), in
 		the p2sr-settings-row template (settings_row.rml), which the game
 		pages' client rows share: kind 0

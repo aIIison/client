@@ -841,7 +841,10 @@ namespace p2sr::boards {
 		if( !state.m_loading )
 			--m_seek_frames;
 
-		return !playing && m_showing && enabled && ( state.m_loading || m_seek_frames > 0 );
+		if( playing || !m_showing || !enabled )
+			return false;
+
+		return state.m_loading || m_seek_frames > 0;
 	}
 
 	// the seek waits until the demo before it stopped and this one settled, but no

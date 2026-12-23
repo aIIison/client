@@ -11,8 +11,7 @@
 	board). The runs are one page: the last finished attempts, the attempt
 	stats and the PB history, one under the other. The PB, WR, gap and rank
 	head the runs; on the board they fold into one compact line, so more
-	rows fit. The board is the chamber's (task
-	3.11), all of it in one scrolling list: a row-window element
+	rows fit. The board is the chamber's, all of it in one scrolling list: a row-window element
 	(ui/elements/row_window.h) binds board_rows, the places from the window's first
 	on, each placed at its own place in a box as tall as the board; its jump and serial
 	scroll it to a place (My PB, WR, the keyboard's row). panel_window is
@@ -53,6 +52,7 @@
 	<link type="text/rcss" href="../../theme/board.rcss"/>
 </head>
 <body>
+	<!-- the chamber: chapter and name, over the tabs -->
 	<div class="column" style="gap: 4dp; min-width: 0dp;">
 		<span class="eyebrow">{{ eyebrow }}</span>
 		<span class="card-title detail-name">{{ name }}</span>
@@ -63,6 +63,7 @@
 	</div>
 
 	<div class="detail-body">
+		<!-- your best time beside the board's numbers -->
 		<div class="pb-summary swap" data-class-hidden="panel_tab != 0" data-class-waiting="panel_waiting == 2">
 			<div class="pb-numbers">
 				<div class="stat large"><div class="stat-label">Personal best</div><div class="stat-value pending" data-class-empty="!has_pb"><span class="late">{{ pb }}</span><span class="pending-text loading">Loading the board…</span></div></div>
@@ -75,6 +76,7 @@
 			<span class="caption text-5 pb-note late">{{ pb_note }}</span>
 		</div>
 
+		<!-- the same numbers in one line, on the board tab -->
 		<div class="pb-compact swap" data-class-hidden="panel_tab != 1" data-class-waiting="panel_waiting == 2">
 			<span class="compact-stat"><span class="compact-label">PB</span><span class="mono compact-value pending" data-class-empty="!has_pb"><span class="late">{{ pb }}</span><span class="pending-text">—</span></span></span>
 			<span class="compact-stat"><span class="compact-label">WR</span><span class="mono compact-value pending"><span class="late">{{ world_record }}</span><span class="pending-text">—</span></span></span>
@@ -82,6 +84,7 @@
 			<span class="compact-stat"><span class="compact-label">Rank</span><span class="mono compact-value pending"><span class="late">{{ rank }}</span><span class="pending-text">—</span></span></span>
 		</div>
 
+		<!-- a demo download, on either tab -->
 		<div class="download swap" data-class-hidden="!downloading">
 			<span class="board-line">{{ download }}</span>
 			<div class="download-bar"><div class="download-fill" data-style-width="download_percent + '%'"><span/></div></div>
@@ -89,6 +92,7 @@
 		</div>
 		<span class="board-line swap" data-class-hidden="downloading || download == ''">{{ download }}</span>
 
+		<!-- the board tab -->
 		<div class="board swap" data-class-hidden="panel_tab != 1">
 			<div class="row spread board-head">
 				<span class="session-line">{{ board_rank }}</span>
@@ -109,6 +113,8 @@
 			<div class="board-list" data-for="win : panel_window">
 				<row-window data-attr-rows="win.total" data-attr-first="win.first" data-attr-capacity="win.capacity" data-attr-index="win.jump" data-attr-serial="win.serial" data-attrif-nearest="win.nearest" data-event-windowchange="scroll_panel(ev.first)" pitch="34"/>
 				<div class="board-rows">
+
+				<!-- one place: rank, the player or the coop pair, buttons and time -->
 				<div data-for="entry : board_rows" class="board-row" p2sr-layout-boundary="1" data-style-top="(entry.row * 34) + 'dp'" data-class-coop="entry.coop" data-class-you="entry.you" data-class-compared="entry.compared" data-class-focused="panel_focus == 4 + entry.row">
 					<span class="mono board-rank">{{ entry.rank }}</span>
 					<div class="board-player solo swap" data-class-hidden="entry.coop"><div class="board-avatar"><div class="avatar-pic"><img class="appear" data-if="entry.avatar != ''" data-attr-src="entry.avatar"/></div><div class="friend-badge swap" title="Steam friend" data-class-hidden="!entry.runner_friend"><img src="../../theme/icons/friend.tga"/></div></div><span class="board-name">{{ entry.name }}</span></div>

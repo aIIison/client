@@ -28,12 +28,14 @@ $log = ''
 if (-not $Build) {
     $Build = Join-Path $repo $(if ($onWindows) { 'build/vs2022-x86/Release' } else { 'build/linux-x86/Release' })
 }
+
 if (-not $Game) { $Game = Find-GameRoot }
 
 # start 1: runs viewsnaps.cfg until its last status line is in the game's console log,
 # then ends the game by force with the snap still armed.
 New-Item -ItemType Directory -Force -Path (Join-Path $data 'logs') | Out-Null
 Initialize-TestConfig -UserData $data -FpsMax 60
+
 # the player's own Repulsion Intro set: the seamshot, then a mini-snap with pitch locked.
 $routes = Join-Path $data 'viewsnaps/user'
 New-Item -ItemType Directory -Force -Path $routes | Out-Null
@@ -119,6 +121,7 @@ $checks = [ordered]@{
     'a killed game gets 0.76 back'  = Get-After 'restored' 'armed 0 of 0, needs 0 0 counts, sensitivity 0\.76 m_yaw 0\.022, saved none'
     'and raw input as it was'       = Get-After 'restored' '"m_rawinput" = "0"'
 }
+
 $failed = 0
 foreach ($check in $checks.GetEnumerator()) {
     if ($check.Value) {
@@ -127,6 +130,7 @@ foreach ($check in $checks.GetEnumerator()) {
         Write-Host "FAIL  $($check.Key)"; $failed++
     }
 }
+
 Remove-Item -LiteralPath $data -Recurse -Force -ErrorAction Continue
 if ($failed) { Write-Host $log; exit 1 }
 exit 0
