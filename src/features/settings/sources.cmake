@@ -1,5 +1,7 @@
 list(APPEND P2SR_LIBRARY_SOURCES
   src/features/settings/about_page.cpp
+  src/features/settings/feature_places.cpp
+  src/features/settings/feature_row_state.cpp
   src/features/settings/feature_settings.cpp
   src/features/settings/row_steps.cpp
   src/features/settings/menu_sounds.cpp
@@ -7,6 +9,11 @@ list(APPEND P2SR_LIBRARY_SOURCES
   src/features/settings/row_places.cpp
   src/features/settings/place_editor.cpp
   src/features/settings/row_menu.cpp
+  src/features/settings/settings_model_edits.cpp
+  src/features/settings/settings_model_rows.cpp
+  src/features/settings/settings_page_rows.cpp
+  src/features/settings/settings_screen_navigation.cpp
+  src/features/settings/settings_screen_search.cpp
   src/features/settings/value_bind.cpp
   src/features/settings/setting_binds.cpp
   src/features/settings/settings_keys.cpp

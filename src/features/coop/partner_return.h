@@ -4,11 +4,8 @@
 
 #include <cstdint>
 
-// back to the coop lobby when the coop partner is gone. The engine
-// says why it left a map (frontend/match_lobby.h, disconnect_reason_t); a
-// partner who left, or a connection that was lost, takes this player to the
-// coop lobby instead of the main menu, where a host's lobby still hosts and
-// invites. Everything else goes to the main menu as before.
+// back to the coop lobby when the coop partner left or the connection was lost, instead of the main
+// menu: a host's lobby still hosts there and can invite again.
 namespace p2sr::coop_lobby {
 
 	enum class after_disconnect_t : std::uint8_t {
@@ -16,6 +13,7 @@ namespace p2sr::coop_lobby {
 		lobby,  // the coop lobby, at the menu
 	};
 
+	// what is known when the engine leaves a map.
 	struct disconnect_facts_t {
 		disconnect_reason_t m_reason;
 		lobby_role_t        m_role;            // this game's part in the session in the map

@@ -36,65 +36,67 @@ namespace p2sr::settings {
 		inline constexpr std::uint32_t places{ 1u << 4 };
 	}
 
-	// a tool's row: the tools that act only when used get rows that
-	// do what their bind does, so the menu works with nothing bound. A
-	// toggle row shows the tool's state (m_state) and switching it runs the
-	// tool's action (m_act with 0), as the bind does; its setting is only
-	// the row's place, never read. Any row can carry buttons too, which run
-	// m_act with their index (Save and Load beside a slot row); a toggle
-	// setting's row without m_state is buttons only, with no switch (the
-	// LiveSplit import's, #1244; Enter presses its first button). A button
-	// can be text (m_labels) in place of an icon; m_shown hides the row
-	// while it has nothing to do, m_second_shown its second button, and
-	// m_note gives its note (an import's date); all are read each frame the page shows,
-	// so they only read what their owner keeps. Tool rows have no Reset
-	// and no bind menu: the tool's own bind is on Controls.
+	// a tool's row: it does what the tool's bind does, so the menu works with nothing bound. switching it runs
+	// m_act with 0 and it shows m_state; its setting is only the row's place, never read. buttons run m_act with
+	// their index; a row without m_state is buttons only. no Reset and no bind menu.
 	inline constexpr std::size_t max_row_actions{ 2 };
+
 	struct row_tool_t {
 		const char* m_setting{ };
 		bool ( *m_state )( void* context ){ };  // a toggle's: the tool is on; null for a row with buttons only
 		void ( *m_act )( void* context, std::int32_t action ){ };
-		void*       m_context{ };
+		void* m_context{ };
+
 		const char* m_icons[ max_row_actions ]{ };  // a button's icon file in the theme's icons ("save"); null for none
 		const char* m_tips[ max_row_actions ]{ };
 		const char* m_labels[ max_row_actions ]{ };  // a text button ("Undo") in place of an icon; null for none
 		bool ( *m_shown )( void* context ){ };       // null: always listed
 		const char* ( *m_note )(void* context){ };   // null or "": the row's own note
+
 		// the second button shows only while this says so (an import's
 		// Undo, while there is an import); null: always.
 		bool ( *m_second_shown )( void* context ){ };
 	};
 
 	// one row as RML binds it (plain fields, fixed buffers).
+	// where it is in the list, and what it is.
 	struct row_t {
-		std::int32_t m_id;         // the setting id; -1 for headings
-		std::int32_t m_index;      // its place in the list, for reset_section( index )
-		std::int32_t m_anchor;     // a heading the navigation lists: that section's index; -1 for other rows
-		std::int32_t m_kind;       // row_kind_t
-		std::int32_t m_type;       // setting_type_t, settings only
-		bool         m_on;         // a toggle's value
-		bool         m_capturing;  // a key row waiting for a key
-		bool         m_conflict;   // a key row sharing its key with another
-		bool         m_locked;     // its row state locks it (set_row_state): shown greyed, edits refused
-		bool         m_menu;       // it has a menu (set_row_menu): right-click or Shift+Enter
-		bool  m_changed;  // a setting: its value isn't its default; a heading: a row under it isn't (and can be reset)
-		bool  m_focused;  // the keyboard's row (focus), while the keyboard is in use
-		float m_number;   // integer and decimal value
+		std::int32_t m_id;      // the setting id; -1 for headings
+		std::int32_t m_index;   // its place in the list, for reset_section( index )
+		std::int32_t m_anchor;  // a heading the navigation lists: that section's index; -1 for other rows
+		std::int32_t m_kind;    // row_kind_t
+		std::int32_t m_type;    // setting_type_t, settings only
+
+		// how it stands.
+		bool m_on;         // a toggle's value
+		bool m_capturing;  // a key row waiting for a key
+		bool m_conflict;   // a key row sharing its key with another
+		bool m_locked;     // its row state locks it (set_row_state): shown greyed, edits refused
+		bool m_menu;       // it has a menu (set_row_menu): right-click or Shift+Enter
+		bool m_changed;    // a setting: its value isn't its default; a heading: a row under it isn't
+		bool m_focused;    // the keyboard's row (focus), while the keyboard is in use
+
+		// its value as a number.
+		float m_number;
 		float m_minimum;
 		float m_maximum;
-		char  m_label[ 64 ];
-		char  m_description[ 192 ];
-		char  m_value[ 512 ];  // the value as text (text, key, numbers; a choice's label); room for a list
-		char  m_range[ 48 ];   // a number's range ("0 to 1000"), the same on every number row
-		char  m_note[ 160 ];   // conflict or row state note; a heading's note (set_heading_state)
-		char  m_button[ 32 ];  // a heading's button (set_heading_button); empty for none
-		char  m_tag[ 96 ];     // its values by place ("CM: 60 · +2", set_row_menu); empty for none
-		char  m_image[ 48 ];   // a heading's picture source (set_heading_image); empty for none
+
+		// its texts.
+		char m_label[ 64 ];
+		char m_description[ 192 ];
+		char m_value[ 512 ];  // the value as text (text, key, numbers; a choice's label); room for a list
+		char m_range[ 48 ];   // a number's range ("0 to 1000"), the same on every number row
+		char m_note[ 160 ];   // conflict or row state note; a heading's note (set_heading_state)
+		char m_button[ 32 ];  // a heading's button (set_heading_button); empty for none
+		char m_tag[ 96 ];     // its values by place ("CM: 60 · +2", set_row_menu); empty for none
+		char m_image[ 48 ];   // a heading's picture source (set_heading_image); empty for none
+
 		// a game page's client rows (set_page_slots): the part of the page it
 		// shows in, and the navigation section it counts as (-1: the game's
 		// own section it joined, whose heading the page shows).
 		std::int32_t m_seg;
 		std::int32_t m_place;
+
 		// a tool's row (set_row_tool): it has no Reset, and these buttons.
 		bool         m_tool;
 		std::int32_t m_actions;  // how many buttons
@@ -104,10 +106,15 @@ namespace p2sr::settings {
 		char         m_action_tip1[ 48 ];
 		char         m_action_label0[ 32 ];  // a text button's label; "" for an icon
 		char         m_action_label1[ 32 ];
+
 		// a colour row (SettingsModel::colour_format): its swatch's colour
 		// as "#RRGGBBAA", whatever the value's own format.
 		bool m_colour;
 		char m_swatch[ 12 ];
+
+		bool is( row_kind_t kind ) const noexcept {
+			return m_kind == static_cast< std::int32_t >( kind );
+		}
 	};
 
 	// where a game page shows one of its client sections: the part of the
@@ -255,31 +262,23 @@ namespace p2sr::settings {
 		std::size_t current_choice( setting_id_t setting ) const noexcept;
 		bool        choose( setting_id_t setting, std::size_t index );
 
-		// a colour row: a text setting whose default is a hex
-		// colour ("#RRGGBB" or "#RRGGBBAA", util/colour.h). Its row shows a
-		// swatch that opens the colour picker (ui/elements/colour_picker.h) beside
-		// its hex field. colour_format is how its value is stored, none for
-		// any other setting. colour reads it (the default while the text
-		// isn't a colour) and says whether it has alpha: its own digits, or
-		// the setting paired with it (set_colour_alpha). set_colour writes it
-		// in its own format, upper case, and the paired alpha, as set_value
-		// does; false for no colour row, a locked one or no change.
+		// a colour row: a text setting whose default is a hex colour (util/colour.h), a swatch beside its hex
+		// field. colour_format is how it is stored, none for other settings; colour reads it, and whether it has
+		// alpha; set_colour writes it and the paired alpha, false for no colour row, a locked one or no change.
 		colour_format_t colour_format( setting_id_t setting ) const noexcept;
 		bool            colour( setting_id_t setting, rgba_t& out, bool& alpha ) const noexcept;
 		bool            set_colour( setting_id_t setting, const rgba_t& colour );
 
-		// a "#RRGGBB" colour row that has an alpha all the same: with alpha
-		// null, in two more digits of its own, written only while it isn't
-		// solid (the crosshair's colours); otherwise in the whole-number
-		// setting (0 to 255) alpha names. The picker's alpha strip and A
-		// field edit it. Settings by name, found when used. false for a full
-		// table.
+		// a "#RRGGBB" row that has an alpha all the same: with alpha null in two more digits of its own,
+		// written only while it isn't solid, otherwise in the whole-number setting (0 to 255) alpha names.
+		// false for a full table.
 		bool set_colour_alpha( const char* colour, const char* alpha );
 
 		// the bind editor: capture waits for the next key on one key setting;
 		// Escape cancels, anything else the engine can bind is taken.
 		bool begin_capture( setting_id_t setting );
 		bool capture_key( std::int32_t engine_code );
+
 		void cancel_capture( );
 		bool capturing( ) const noexcept {
 			return m_capturing != invalid_setting;
@@ -316,16 +315,13 @@ namespace p2sr::settings {
 		// what a number or switch row stands at: this session's value, else the saved one.
 		double stored( setting_id_t setting ) const noexcept;
 
-		// the keyboard: one setting row has the focus, kept by its
-		// setting across rebuilds. move_focus goes to the previous (< 0) or
-		// next setting row, staying at the ends; with none focused (or the
-		// focused one gone) it takes the first. focus_edge takes the first
-		// (< 0) or last. showing_focus is whether the keyboard is in use, so
-		// the row shows its ring; the mouse ends it (set_focus with false).
-		// focus_section takes a section's first row.
-		bool         move_focus( std::int32_t direction );
-		bool         focus_edge( std::int32_t direction );
-		bool         focus_section( std::size_t section );
+		// the keyboard's focus: one setting row, kept by its setting across rebuilds. move_focus goes to
+		// the previous (< 0) or next one, staying at the ends; focus_edge takes the first (< 0) or last,
+		// focus_section a section's first. showing_focus: the row shows its ring; the mouse ends it.
+		bool move_focus( std::int32_t direction );
+		bool focus_edge( std::int32_t direction );
+		bool focus_section( std::size_t section );
+
 		void         set_focus( setting_id_t setting, bool shown );
 		setting_id_t focused( ) const noexcept {
 			return m_focus;
@@ -380,7 +376,7 @@ namespace p2sr::settings {
 		bool buttons_only( setting_id_t setting ) const;
 
 		// a heading's note, shown once under it for the whole section
-		// (#1012: the Crosshair section is locked while a map is loaded):
+		// (the Crosshair section is locked while a map is loaded):
 		// written to note, left empty for none. null for no notes.
 		using heading_state_fn_t = void ( * )( void* context, const char* section, char* note, std::size_t size );
 		void set_heading_state( heading_state_fn_t heading_state, void* context ) noexcept {
@@ -422,12 +418,9 @@ namespace p2sr::settings {
 		static double      stepped( const setting_info_t& info, double value, double steps ) noexcept;
 		static bool        typed( const setting_info_t& info, const char* text, double& value );
 
-		// a value the client remembers (setting_store_t::state) has no row.
-		// a dotted name ("mods.<id>") belongs to a Settings page, which shows
-		// it itself (SettingsScreen::add_page), or to a tool such as the HUD
-		// layout editor (hud.<layout>.<id>); the list leaves it out, and a
-		// HUD element's settings from before the layouts, and the
-		// client's key settings: its keys are game binds on the Controls page.
+		// whether the list shows it: not a value the client remembers, not a dotted name (a page or a tool
+		// shows those itself: "mods.<id>", "hud.<layout>.<id>"), not a HUD element's settings from before
+		// the layouts, and not a key, which is a game bind on the Controls page.
 		static bool listed( const setting_info_t& info ) noexcept;
 
 	private:
@@ -438,72 +431,114 @@ namespace p2sr::settings {
 			bool        m_session{ };  // a section of the Session settings panel (session_rows.h)
 		};
 
+		// the pages, and the sections of a layout page, in order.
 		void                         build_pages( );
-		void                         entries_on( std::size_t layout, search_add_fn_t add,
-		                                         void* sink ) const;           // search_entries of a layout page
-		std::vector< section_key_t > sections_on( std::size_t layout ) const;  // a layout page's, in order
+		std::vector< section_key_t > sections_on( std::size_t layout ) const;
+		std::vector< section_key_t > panel_sections( ) const;
+		std::vector< section_key_t > mod_sections( ) const;
+		std::vector< section_key_t > client_sections( std::size_t layout ) const;
+		std::vector< std::string >   sections_of( const std::string& owner ) const;  // a mod's
+		const char*                  owner_label( const std::string& owner ) const;
+		bool                         in_section( const setting_info_t& info, const section_key_t& key ) const;
+		void                         entries_on( std::size_t layout, search_add_fn_t add, void* sink ) const;
+
+		// a section's rows.
+		void add_section( const section_key_t& key );
+		void add_settings( const section_key_t& key );
+		void add_panel_settings( const section_key_t& key );
+		void add_group( const row_group_t& group, const section_key_t& key );
+		void place_slot_rows( );
+		void blank_rows( );  // the listed rows after the page's
+
+		// a row of the Session settings panel: its setting, and whether it shows where the player is, under
+		// a switch that is on (null: no switch above it).
+		setting_id_t session_setting( const session_row_t& row ) const;
+		bool         session_row_shown( const session_row_t& row ) const;
+		bool         follows_shown( const session_row_t* row ) const;
+
+		// one row: settings_model_rows.cpp.
 		void add_heading( row_kind_t kind, const char* label, const char* name, std::int32_t anchor );
 		void add_setting( setting_id_t setting, const setting_info_t& info );
-		void add_settings( const section_key_t& key );
-		bool follows_shown( const session_row_t* row ) const;      // null: no switch above it
-		bool session_row_shown( const session_row_t& row ) const;  // where the player is, and under a switch that is on
-		std::vector< std::string > sections_of( const std::string& owner ) const;  // a mod's
-		const char*                owner_label( const std::string& owner ) const;
-		bool                       in_section( const setting_info_t& info, const section_key_t& key ) const;
-		bool                       changed( bool result );
-		bool                       put( setting_id_t setting,
-		                                // a switch or number row's new value, saved unless it is a session row
-		                                double value );
-		void                       jump( std::int32_t section, std::int32_t row, bool instant );
-		void                       mark_focus( );  // each row's m_focused
-		void                       blank_rows( );  // the listed rows after the page's
-		std::int32_t               row_of_setting( setting_id_t setting ) const noexcept;  // -1 for none
+		void fill_value( row_t& row, setting_id_t setting, const setting_info_t& info ) const;
+		void fill_number( row_t& row, setting_id_t setting, const setting_info_t& info ) const;
+		void note_same_key( row_t& row, setting_id_t setting, std::int32_t code ) const;
+		void fill_tool( row_t& row, const row_tool_t& tool ) const;
+		bool tool_changed( const row_t& row ) const;
+		void mark_headings_changed( );
 
-		Config&                                      m_config;
-		SessionRows*                                 m_session{ };
-		session_where_t                              m_where{ true, true, true, true };
-		bool                                         m_game_pages{ };
-		std::array< row_t, max_rows >                m_rows{ };
-		std::size_t                                  m_count{ };
-		std::size_t                                  m_listed{ };
+		// what an edit does: a switch or number row's new value, saved unless it is a session row's, and the
+		// rows again. settings_model_edits.cpp.
+		bool               put( setting_id_t setting, double value );
+		bool               changed( bool result );
+		static std::size_t offered_count( const setting_info_t& info ) noexcept;
+
+		// where the list scrolls to, and the keyboard's row.
+		void         jump( std::int32_t section, std::int32_t row, bool instant );
+		void         mark_focus( );
+		std::int32_t row_of_setting( setting_id_t setting ) const noexcept;  // -1 for none
+
+		Config&         m_config;
+		SessionRows*    m_session{ };
+		session_where_t m_where{ true, true, true, true };
+		bool            m_game_pages{ };
+
+		// the rows, and how many the list keeps.
+		std::array< row_t, max_rows > m_rows{ };
+		std::size_t                   m_count{ };
+		std::size_t                   m_listed{ };
+
+		// the pages, the one shown, by its place and kept by id so it survives new settings, and its one
+		// mod.
 		std::array< list_page_t, layout_page_count > m_pages{ };
 		std::array< std::size_t, layout_page_count > m_layouts{ };  // each shown page's place in layout_pages
 		std::size_t                                  m_page_count{ };
 		std::int32_t                                 m_page{ };
-		std::string                                  m_page_id;  // kept by id, so it survives new settings
-		std::string                                  m_owner;    // the one mod show_page shows; empty for every one
-		std::array< section_t, max_sections >        m_sections{ };
-		std::array< section_key_t, max_sections >    m_keys{ };
-		std::array< page_slot_t, max_sections >      m_slots{ };
-		std::size_t                                  m_slot_count{ };
-		std::size_t                                  m_section_count{ };
-		std::int32_t                                 m_selected{ };
-		section_key_t                                m_selection{ };  // kept by name, so it survives new settings
-		std::int32_t                                 m_jump_section{ };
-		std::int32_t                                 m_jump_row{ -1 };
-		std::int32_t                                 m_jump_serial{ };
-		bool                                         m_jump_instant{ };
-		setting_id_t                                 m_capturing{ invalid_setting };
-		setting_id_t                                 m_focus{ invalid_setting };
-		bool                                         m_focus_shown{ };
-		row_state_fn_t                               m_row_state{ };
-		void*                                        m_row_state_context{ };
-		heading_state_fn_t                           m_heading_state{ };
-		void*                                        m_heading_state_context{ };
-		row_menu_fn_t                                m_row_menu{ };
-		void*                                        m_row_menu_context{ };
-		std::array< row_tool_t, max_row_tools >      m_tools{ };
-		std::size_t                                  m_tool_count{ };
-		std::array< bool, max_row_tools >            m_tool_shown{ };  // each tool's m_shown at the last rebuild
+		std::string                                  m_page_id;
+		std::string                                  m_owner;  // empty for every mod
+
+		// the page's sections, and the highlighted one, kept by name so it survives new settings.
+		std::array< section_t, max_sections >     m_sections{ };
+		std::array< section_key_t, max_sections > m_keys{ };
+		std::array< page_slot_t, max_sections >   m_slots{ };
+		std::size_t                               m_slot_count{ };
+		std::size_t                               m_section_count{ };
+		std::int32_t                              m_selected{ };
+		section_key_t                             m_selection{ };
+
+		// what the list scrolls to.
+		std::int32_t m_jump_section{ };
+		std::int32_t m_jump_row{ -1 };
+		std::int32_t m_jump_serial{ };
+		bool         m_jump_instant{ };
+
+		// the key row that waits for a key, and the keyboard's row.
+		setting_id_t m_capturing{ invalid_setting };
+		setting_id_t m_focus{ invalid_setting };
+		bool         m_focus_shown{ };
+
+		// what the config doesn't hold: a row's state, a heading's note and a row's menu.
+		row_state_fn_t     m_row_state{ };
+		void*              m_row_state_context{ };
+		heading_state_fn_t m_heading_state{ };
+		void*              m_heading_state_context{ };
+		row_menu_fn_t      m_row_menu{ };
+		void*              m_row_menu_context{ };
+
+		// the tools' rows, and each one's m_shown at the last rebuild.
+		std::array< row_tool_t, max_row_tools > m_tools{ };
+		std::size_t                             m_tool_count{ };
+		std::array< bool, max_row_tools >       m_tool_shown{ };
 
 		// colours that have an alpha (set_colour_alpha).
 		struct colour_alpha_t {
 			char m_colour[ 48 ];
 			char m_alpha[ 48 ];  // "": the colour's own digits
 		};
+
 		static constexpr std::size_t                    max_colour_alphas{ 4 };
 		std::array< colour_alpha_t, max_colour_alphas > m_colour_alphas{ };
 		std::size_t                                     m_colour_alpha_count{ };
+
 		const colour_alpha_t* colour_alpha( setting_id_t setting ) const noexcept;        // null for none
 		setting_id_t          paired_alpha( const colour_alpha_t* pair ) const noexcept;  // invalid_setting for none
 

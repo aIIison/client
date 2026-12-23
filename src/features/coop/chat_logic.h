@@ -7,21 +7,22 @@
 #include <cstdint>
 #include <string>
 
-// the client's chat without the UI or the engine: which of the game's
-// chat lines show, the lines kept for the feed and its history, what is
-// selected in them and the say line Enter sends. plain data, so the unit
-// tests drive all of it. the input line is the console's LineEditor.
+// the client's chat without the UI or the engine: which of the game's chat lines show, the lines
+// kept, what is selected in them, and the say line Enter sends. plain data, so the unit tests drive
+// all of it.
 namespace p2sr::chat {
 
-	// the filter bits a chat line comes with (the public SDK's
-	// hud_basechat.h, ChatFilters; docs/re/chat.md): 0 for a player's line.
+	// the filter bits a chat line comes with (the public SDK's hud_basechat.h, ChatFilters;
+	// docs/re/chat.md): 0 for a player's line.
 	inline constexpr std::int32_t filter_join_leave{ 0x1 };
 	inline constexpr std::int32_t filter_name_change{ 0x2 };
 	inline constexpr std::int32_t filter_public_chat{ 0x4 };
 	inline constexpr std::int32_t filter_server_message{ 0x8 };
 	inline constexpr std::int32_t filter_team_change{ 0x10 };
+
 	// what Portal 2's ChatPrintf drops whatever cl_chatfilters says.
 	inline constexpr std::int32_t filter_never_shown{ filter_join_leave | filter_team_change };
+
 	// cl_chatfilters' default: every bit above.
 	inline constexpr std::int32_t default_filter_flags{ 31 };
 
@@ -42,14 +43,12 @@ namespace p2sr::chat {
 		std::size_t        m_client_name_count;
 	};
 
-	// a line's text without the game's colour codes and other control
-	// characters, into out (cut at a whole character); its length.
+	// a line's text without the game's colour codes and other control characters, into out (cut at a
+	// whole character); its length.
 	std::size_t clean_text( const char* text, char* out, std::size_t capacity ) noexcept;
 
-	// a player's line, "<name>: <message>" (Portal2_Coloured_Chat_Format,
-	// "%s1: %s2"; other languages put spaces before the colon): how long the
-	// name is, its spaces left out, and where the message starts. no colon:
-	// no name, the message the whole text.
+	// a player's line, "<name>: <message>": how long the name is, its spaces left out, and where the
+	// message starts. no colon: no name, the message the whole text.
 	struct sender_t {
 		std::size_t m_name_length;
 		std::size_t m_message;
@@ -57,31 +56,28 @@ namespace p2sr::chat {
 
 	sender_t split_sender( const char* text ) noexcept;
 
-	// a cleaned line from the game's ChatPrintf: player is its sender (0 for
-	// the game's own lines), filter its filter bits. a real player's chat
-	// always shows unless it is one of SAR's sync lines (fixes/coop/hide_sar_chat's
-	// sar_chat_line, on the message part); a name change shows unless it
-	// names one of the client's names; the rest as the game's filters say.
+	// a cleaned line from the game's ChatPrintf: player is its sender (0 for the game's own lines). a
+	// real player's chat always shows, unless it is one of SAR's sync lines; the rest as the game's
+	// filters say.
 	verdict_t judge_line( std::int32_t player, std::int32_t filter, const char* text,
 	                      const line_context_t& context ) noexcept;
 
-	// the console line Enter runs: say "<text>" (say_team for the team box),
-	// the text trimmed, its double quotes made single so it stays one
-	// argument, and no control characters. false when nothing is left.
+	// the console line Enter runs: say "<text>" (say_team for the team box), the text trimmed, its
+	// double quotes made single so it stays one argument. false when nothing is left.
 	bool say_line( const char* text, bool team, char* out, std::size_t capacity ) noexcept;
 
-	// the names the client gave a player lately, each for a while: the
-	// name-change lines that name one are the client's own doing.
+	// the names the client gave a player lately, each for a while: the name-change lines that name one
+	// are its own doing.
 	class Renames {
 	public:
 		static constexpr std::size_t capacity{ 4 };
 		static constexpr std::size_t name_capacity{ 32 };
+
 		// a rename's line comes within a second; a map load can hold it up.
 		static constexpr double keep_seconds{ 30.0 };
 
-		// name was given (or taken back) at now; the oldest drops out. kept
-		// as the game shows it: without the quotes, semicolons and control
-		// characters name2 drops, at most 31 bytes.
+		// name was given (or taken back) at now; the oldest drops out. kept as the game shows it, without
+		// the characters name2 drops.
 		void note( const char* name, double now ) noexcept;
 
 		// the names still kept at now, into names; how many.
@@ -110,9 +106,8 @@ namespace p2sr::chat {
 		const void*   m_source;    // the chat HUD that printed it
 	};
 
-	// the lines kept, oldest first, at most capacity. split screen gives
-	// each player a chat HUD and the game prints a player's line in each:
-	// the same text from another HUD within duplicate_seconds is one line.
+	// the lines kept, oldest first. split screen gives each player a chat HUD and the game prints a
+	// line in each: the same text from another HUD within duplicate_seconds is one line.
 	class History {
 	public:
 		static constexpr std::size_t capacity{ 64 };
@@ -150,19 +145,20 @@ namespace p2sr::chat {
 		return now - line.m_time >= seconds;
 	}
 
-	// one line as the screen binds it: the sender's name and the message,
-	// each split around the selected part, the whole text, who said it
-	// (the colour of their robot) and whether it has faded.
+	// one line as the screen binds it: the sender's name and the message, each split around the
+	// selected part.
 	struct row_t {
 		static constexpr std::size_t text_capacity{ line_t::text_capacity };
 
-		char          m_name_before[ text_capacity ];
-		char          m_name_marked[ text_capacity ];
-		char          m_name_after[ text_capacity ];
-		char          m_before[ text_capacity ];
-		char          m_marked[ text_capacity ];
-		char          m_after[ text_capacity ];
-		char          m_text[ text_capacity ];
+		char m_name_before[ text_capacity ];
+		char m_name_marked[ text_capacity ];
+		char m_name_after[ text_capacity ];
+		char m_before[ text_capacity ];
+		char m_marked[ text_capacity ];
+		char m_after[ text_capacity ];
+		char m_text[ text_capacity ];
+
+		// who said it (the colour of their robot), which line it is, and whether it has faded.
 		std::int32_t  m_player;
 		std::uint64_t m_line;
 		bool          m_faded;
@@ -171,8 +167,7 @@ namespace p2sr::chat {
 	// fills row from line, split around what selection holds of it.
 	void make_row( const line_t& line, const console::OutputSelection& selection, row_t& row ) noexcept;
 
-	// the selected text of the kept lines, oldest first, one per line;
-	// how many lines into lines.
+	// the selected text of the kept lines, oldest first, one per line; how many lines into lines.
 	std::string selection_text( const History& history, const console::OutputSelection& selection, std::size_t& lines );
 
 }
