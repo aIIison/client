@@ -643,7 +643,7 @@ namespace p2sr {
 	// an event can fire when its hook is in, and, for the server-only ones,
 	// when the server runs in this process (single player or coop host). a
 	// coop guest fires some of those from what the client sees instead
-	// (coop_bridge.cpp); the rest stay off there.
+	// (coop_guest.cpp); the rest stay off there.
 	void EngineBridge::update_availability( ) {
 		if( !m_events )
 			return;

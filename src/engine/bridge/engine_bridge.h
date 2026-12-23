@@ -991,6 +991,12 @@ namespace p2sr {
 			sdk::entity_field_t< std::uint8_t >  m_can_fire_orange;  // CWeaponPortalgun m_bCanFirePortal2
 			sdk::entity_field_t< vector_t >      m_blue_portal;      // CWeaponPortalgun m_vecBluePortalPos
 			sdk::entity_field_t< vector_t >      m_orange_portal;    // CWeaponPortalgun m_vecOrangePortalPos
+
+			// whether every field that part reads was found.
+			bool own_player_known( ) const noexcept;
+			bool gun_known( ) const noexcept;
+			bool portals_known( ) const noexcept;
+			bool end_node_known( ) const noexcept;
 		};
 
 		// one of the local player's portals and where it was last seen.
@@ -1001,14 +1007,49 @@ namespace p2sr {
 
 		// coop_bridge.cpp
 		void install_coop( );
+
+		// false when a P2SR host couldn't reach this client.
+		bool add_coop_commands( );
+
+		// tells the server this client runs P2SR.
+		void announce_coop( );
+		bool hook_scoreboard( );
+
+		// whether this side plays as role with a P2SR partner.
+		bool linked( coop_role_t role ) const noexcept;
 		void install_coop_level_timing( );
 		void remove_coop_level_timing( );
 		bool coop_level_timed( ) const noexcept;
 		void coop_frame( bool playing );
 		void coop_game_frame( );
+
+		// coop_guest.cpp
+		void find_client_fields( );
+		void report_missing_fields( );
+		void find_guest_sources( bool scoreboard );
+
+		// whether a guest's own client can fire the event.
+		bool guest_fires( event_t event ) const noexcept {
+			return m_guest_source[ static_cast< std::size_t >( event ) ];
+		}
+
+		void set_guest_source( event_t event, bool fires ) noexcept {
+			m_guest_source[ static_cast< std::size_t >( event ) ] = fires;
+		}
+
 		void guest_frame( );
 		void guest_portals( const void* player, std::int32_t local, std::int32_t tick );
 		void guest_flags( const void* player, std::int32_t tick );
+
+		// takes the statistic's new count; true when the portals that are there
+		// now are only to be noted, not reported.
+		bool count_guest_portals( std::int32_t placed );
+
+		// whether the portal stands elsewhere than when it was last seen.
+		bool guest_portal_moved( std::int32_t index, const vector_t& origin );
+
+		bool find_end_node( );
+		void print_client_player( ) const;
 		void install_client_buttons( );
 		void remove_client_buttons( );
 
@@ -1017,6 +1058,9 @@ namespace p2sr {
 		void  client_players( std::int32_t slot, player_state_t& player, player_state_t& partner );
 		void  on_scoreboard( std::int32_t portals, std::int32_t centiseconds );
 		void* client_entity( std::int32_t index ) const noexcept;
+
+		// the entity at index when it is of that class, else null.
+		const void* entity_of_class( std::int32_t index, const sdk::client_class_t* wanted ) const;
 
 		// runs act with the engine acting for a split-screen player (0, 1),
 		// then for the one before again (bridge_views.cpp).
@@ -1275,7 +1319,7 @@ namespace p2sr {
 		int         m_second_name_flags{ };
 		bool        m_second_named{ };
 
-		// a guest's own players (coop_bridge.cpp): its buttons from
+		// a guest's own players (coop_guest.cpp): its buttons from
 		// the client's button commands, wrapped ('+' then '-' per button),
 		// and, for the game test, a splitscreen slot read the guest's way.
 		ClientButtons m_client_buttons;

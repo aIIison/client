@@ -739,7 +739,7 @@ namespace p2sr {
 
 	// the players come from the server's last tick. a coop guest doesn't
 	// see the server: its players come from the client's entities and
-	// its button commands instead, as do its events (coop_bridge.cpp).
+	// its button commands instead, as do its events (coop_guest.cpp).
 	// p2sr_debug_client_player reads a splitscreen slot that way.
 	void EngineBridge::refresh_players( bool in_game, bool two_players ) {
 		game_state_t& state     = *m_game_state;
