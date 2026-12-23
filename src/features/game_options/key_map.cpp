@@ -4,7 +4,6 @@
 #include "challenge_mode/cm_model.h"
 #include "game_options_model.h"
 #include "settings/settings_keys.h"
-#include "text.h"
 
 #include <algorithm>
 #include <cstring>
@@ -43,7 +42,7 @@ namespace p2sr::game_options {
 		    { "Demos", job_kind_t::game },         { "Game", job_kind_t::game },
 		};
 
-		// names that are too long for a key.
+		// names that are too long for a key, or too wide to break there.
 		struct short_name_t {
 			const char* m_label;
 			const char* m_short;
@@ -70,6 +69,9 @@ namespace p2sr::game_options {
 		    { "Hide playback bar", "Hide bar" },
 		    { "Drop a split zone", "Drop a split" },
 		    { "Voice chat", "Voice" },
+		    { "Gestures", "Gesture" },
+		    { "Screenshot", "Screen shot" },
+		    { "Timescale", "Time scale" },
 		};
 
 		std::string short_name( const std::string& label ) {
@@ -357,7 +359,7 @@ namespace p2sr::game_options {
 		return keys;
 	}
 
-	std::vector< map_action_t > KeyMap::actions( map_place_t place, map_filter_t filter, const char* query ) const {
+	std::vector< map_action_t > KeyMap::actions( map_place_t place, map_filter_t filter ) const {
 		std::vector< map_action_t > actions;
 
 		for( const GameOptionsModel::key_command_t& row : m_model.key_commands( ) ) {
@@ -385,9 +387,8 @@ namespace p2sr::game_options {
 			const bool wanted = filter == map_filter_t::all ||
 			                    ( filter == map_filter_t::no_key && found.m_keys.empty( ) ) ||
 			                    ( filter == map_filter_t::used_twice && found.m_keys.size( ) > 1 );
-			const bool named  = !query || contains_without_case( found.m_name.m_label.c_str( ), query );
 
-			if( wanted && named )
+			if( wanted )
 				actions.push_back( std::move( found ) );
 		}
 

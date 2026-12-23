@@ -79,12 +79,17 @@ namespace p2sr::tests {
 			const bool old_name = renamed && renamed->m_item == static_cast< std::int32_t >( option_row(
 			                                                        screen, "r_portal_use_pvs_optimization" ) );
 
+			screen.model( ).bind( settings::key_named( "SPACE" ), "+jump" );
+			screen.fill( );
 			settings.set_query( "jump" );
 			const auto                       action = static_cast< std::int32_t >( screen.model( ).find( "+jump" ) );
 			const settings::search_result_t* jump   = settings.search( ).first_match( );
-			const bool                       binds  = jump && jump->m_page == 0 && jump->m_item == action &&
-			                   settings.open_result( static_cast< std::size_t >( jump->m_index ) ) &&
-			                   ui.showing( GameOptionsScreen::screen_id ) && screen.highlight( ) == action;
+			const bool                       opened = jump && jump->m_page == 0 && jump->m_item == action &&
+			                    settings.open_result( static_cast< std::size_t >( jump->m_index ) ) &&
+			                    ui.showing( GameOptionsScreen::screen_id );
+
+			// the key map goes to its key.
+			const bool binds = opened && screen.key_map( ).chosen_code( ) == settings::key_named( "SPACE" );
 
 			if( !( audio && variable && old_name && binds ) )
 				std::printf( "\n  audio=%d variable=%d old_name=%d binds=%d\n", audio, variable, old_name, binds );
@@ -249,6 +254,8 @@ namespace p2sr::tests {
 			auto& [ ui, config, settings, game, screen ] = pages;
 			const settings::SettingsModel& rows          = settings.page_model( );
 
+			// the key map as a list.
+			screen.show_map( false );
 			screen.key( ui_key::home, false, false );
 			const bool keys = screen.focus( ) >= 0 && rows.focused( ) == invalid_setting;
 

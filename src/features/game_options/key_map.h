@@ -105,8 +105,8 @@ namespace p2sr::game_options {
 		// how many keys differ in a place.
 		std::size_t differing( map_place_t place ) const;
 
-		// everything a key can do, the page's own rows first; query filters by name.
-		std::vector< map_action_t > actions( map_place_t place, map_filter_t filter, const char* query ) const;
+		// everything a key can do, the page's own rows first.
+		std::vector< map_action_t > actions( map_place_t place, map_filter_t filter ) const;
 
 	private:
 		const custom_actions::action_t* action_of( const key_job_t& job ) const noexcept;

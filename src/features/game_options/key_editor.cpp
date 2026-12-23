@@ -400,15 +400,33 @@ namespace p2sr::game_options {
 		const std::string   name   = m_map.name_of( *found ).m_label;
 		const auto          before = m_model.before_edit( );
 		const std::uint32_t action = action_of( code, *found );
-		bool                done   = action != 0;
-
-		// one made here for a command is no longer just that.
-		if( done && mode == custom_actions::mode_t::toggle && single_command( *actions( ).find( action ) ) )
-			actions( ).rename( action, actions( ).free_name( ( name + " toggle" ).c_str( ) ).c_str( ) );
-
-		done = done && actions( ).set_mode( action, mode );
+		const bool          done   = action != 0 && set_action_mode( action, mode );
 
 		return finish( before, "Changed how " + name + " works", done );
+	}
+
+	bool KeyEditor::set_action_mode( std::uint32_t action, custom_actions::mode_t mode ) {
+		const custom_actions::action_t& found = *actions( ).find( action );
+
+		const bool command = found.m_steps.size( ) == 1 &&
+		                     found.m_steps[ 0 ].m_kind == custom_actions::step_kind_t::game_action;
+		if( !command )
+			return actions( ).set_mode( action, mode );
+
+		// one made here for a command is no longer just that as a toggle.
+		const std::string name   = m_map.name_of( found.m_steps[ 0 ].m_row ).m_label;
+		const std::string toggle = name + " toggle";
+
+		if( mode == custom_actions::mode_t::toggle && single_command( found ) )
+			actions( ).rename( action, actions( ).free_name( toggle.c_str( ) ).c_str( ) );
+
+		// and is again while held: a command lasts as long as its key is down by itself.
+		if( mode == custom_actions::mode_t::hold && found.m_name.compare( 0, toggle.size( ), toggle ) == 0 ) {
+			actions( ).rename( action, actions( ).free_name( name.c_str( ) ).c_str( ) );
+			mode = custom_actions::mode_t::press;
+		}
+
+		return actions( ).set_mode( action, mode );
 	}
 
 	bool KeyEditor::set_place( std::int32_t code, std::size_t job, const settings::place_t& place ) {
@@ -476,23 +494,6 @@ namespace p2sr::game_options {
 		finish( before, "Added " + name, action != 0 );
 
 		return action;
-	}
-
-	bool KeyEditor::erase( std::uint32_t action ) {
-		const custom_actions::action_t* const found = m_model.custom_actions( ) ? actions( ).find( action ) : nullptr;
-		if( !found )
-			return false;
-
-		const std::string text   = "Deleted " + found->m_name;
-		const std::string bind   = custom_actions::action_bind( action );
-		const auto        before = m_model.before_edit( );
-
-		for( std::int32_t code = 1; code <= settings::key_last; ++code ) {
-			if( settings::bind_has( m_model.command_on( code ), bind.c_str( ) ) )
-				m_model.take_off( code, bind.c_str( ) );
-		}
-
-		return finish( before, text, actions( ).erase( action ) );
 	}
 
 	// moves an action's keys where its place says: into the action, or to the game's binds.

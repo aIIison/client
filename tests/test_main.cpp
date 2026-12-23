@@ -104,6 +104,7 @@ namespace p2sr::tests {
 		    game_options_settings_tests,
 		    key_bindings_tests,
 		    key_map_tests,
+		    key_map_screen_tests,
 		    cvar_rows_tests,
 		    boards_tests,
 		    board_compare_tests,

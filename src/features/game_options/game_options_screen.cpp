@@ -53,8 +53,14 @@ namespace p2sr::game_options {
 		      offsetof( option_row_t, m_key_names ) + 3 * sizeof( option_row_t::m_key_names[ 0 ] ),
 		      sizeof( option_row_t::m_key_names[ 0 ] ) },
 		};
+
 		static_assert( row_keys == 4 && row_others == 3,
 		               "one code and key field per shown key, one field per other command" );
+
+		// the bar while a row waits for a key.
+		constexpr const char* capture_text{
+		    "Press a key, a mouse button or the wheel to add it. Esc cancels."
+		};
 	}
 
 	GameOptionsScreen::~GameOptionsScreen( ) {
@@ -80,7 +86,7 @@ namespace p2sr::game_options {
 		settings.set_game_rows( &m_model );
 		settings.set_page_press( member_callback< &GameOptionsScreen::press_settings_row >, this );
 
-		const bool bound = bind_model( ) && add_to_settings( );
+		const bool bound = install_map( ) && bind_model( ) && add_to_settings( );
 
 		// the display's sizes, now at the game's start: listing them takes 15 to 35 ms on Windows.
 		read_display_sizes( );
@@ -99,6 +105,7 @@ namespace p2sr::game_options {
 		m_settings->unbind_navigation( m_handle );
 
 		m_ui->close( screen_id );
+		m_key_map.remove( );
 		m_ui->destroy_model( m_handle );
 		m_handle = invalid_model;
 	}
@@ -109,6 +116,8 @@ namespace p2sr::game_options {
 		// the rows, and where the keyboard is on them.
 		bind.list( "rows", row_fields, m_model.rows( ), *m_model.row_count( ) );
 		bind.value( "capturing", m_capturing );
+		bind.value( "capture_text", m_capture_text );
+		bind.value( "map_view", m_map_view );
 		bind.value( "highlight", m_highlight );
 		bind.value( "focus", m_focus );
 		bind.value( "focus_shown", m_focus_shown );
@@ -132,6 +141,9 @@ namespace p2sr::game_options {
 		// picking a section ends a search, as on the settings list.
 		bind.event< &GameOptionsScreen::select_section >( "section" );
 
+		// the key map as a picture or as rows.
+		bind.event< &GameOptionsScreen::show_map >( "show_map" );
+
 		// Restore defaults, and the undo bar: Undo, and its time running out.
 		bind.event< &GameOptionsScreen::on_restore >( "restore" );
 		bind.event< &GameOptionsScreen::on_undo >( "undo" );
@@ -151,13 +163,75 @@ namespace p2sr::game_options {
 	void GameOptionsScreen::on_undo( ) {
 		m_model.undo( );
 		m_settings->undo_page_rows( );
+		refresh_actions( );
 		publish( );
 	}
 
+	// the bar goes. key edits can still be taken back, one after the other.
 	void GameOptionsScreen::on_undo_over( ) {
-		m_model.forget_undo( );
+		m_undo_over = true;
 		m_settings->forget_page_undo( );
 		publish( );
+	}
+
+	// -- the key map --
+
+	bool GameOptionsScreen::install_map( ) {
+		KeyMapScreen::page_t page{ };
+		page.m_changed     = member_callback< &GameOptionsScreen::map_changed >;
+		page.m_show_list   = member_callback< &GameOptionsScreen::list_from_map >;
+		page.m_edit_action = member_callback< &GameOptionsScreen::edit_action >;
+		page.m_steps       = member_callback< &GameOptionsScreen::steps_of >;
+		page.m_context     = this;
+
+		return m_key_map.install( *m_ui, page );
+	}
+
+	bool GameOptionsScreen::map_shown( ) const noexcept {
+		return m_map_view && m_settings->subsection( m_handle ) == key_section &&
+		       !m_settings->search( ).searching( );
+	}
+
+	void GameOptionsScreen::show_map( bool map ) {
+		m_map_view  = map;
+		m_highlight = -1;
+		m_settings->set_subsection( m_handle, key_section, -1, true );
+		publish( );
+	}
+
+	void GameOptionsScreen::map_changed( ) {
+		// a new edit: Undo takes back this one alone, and the custom actions' list has what it changed.
+		if( m_model.undo_serial( ) + m_settings->page_undo_serial( ) != m_undo_serial ) {
+			m_settings->forget_page_undo( );
+			refresh_actions( );
+		}
+
+		publish( );
+	}
+
+	void GameOptionsScreen::refresh_actions( ) {
+		if( m_owners.m_actions_opened )
+			m_owners.m_actions_opened( m_owners.m_context );
+	}
+
+	void GameOptionsScreen::list_from_map( ) {
+		show_map( false );
+	}
+
+	void GameOptionsScreen::edit_action( std::uint32_t action ) {
+		reveal( action_section( ), static_cast< std::int32_t >( action ) );
+	}
+
+	std::string GameOptionsScreen::steps_of( std::uint32_t action ) {
+		return m_owners.m_action_steps ? m_owners.m_action_steps( m_owners.m_context, action ) : std::string{ };
+	}
+
+	bool GameOptionsScreen::set_action_condition( std::uint32_t action, settings::condition_t condition ) {
+		KeyEditor  editor{ m_model };
+		const bool done = editor.set_condition( action, condition );
+		publish( );
+
+		return done;
 	}
 
 	// -- a key row's controls --
@@ -208,14 +282,27 @@ namespace p2sr::game_options {
 	}
 
 	void GameOptionsScreen::on_captured( const char* const* arguments, std::size_t count ) {
+		const std::int32_t code = settings::key_from_capture( arguments, count );
+
+		if( m_key_map.waiting( ) ) {
+			m_key_map.captured( code );
+			return;
+		}
+
 		if( !m_model.capturing( ) )
 			return;
 
-		m_model.capture_key( settings::key_from_capture( arguments, count ) );
+		// the picture goes to the key that got something to do.
+		if( m_model.capture_key( code ) && map_shown( ) )
+			m_key_map.select_key( code );
+
 		publish( );
 	}
 
 	void GameOptionsScreen::on_cancel( ) {
+		if( m_key_map.waiting( ) )
+			m_key_map.stop_waiting( );
+
 		m_model.cancel_capture( );
 		publish( );
 	}
@@ -274,6 +361,7 @@ namespace p2sr::game_options {
 		m_model.refresh( );
 		m_settings->show_page_rows( page_id );
 		publish( );
+		m_key_map.publish( );
 	}
 
 	// a value the keyboard or a command set shows on Settings' rows too.
@@ -285,6 +373,9 @@ namespace p2sr::game_options {
 		m_shown_rows.assign( m_model.rows( ), m_model.rows( ) + *m_model.row_count( ) );
 		m_ui->dirty_all( m_handle );
 		m_settings->game_rows_changed( );
+
+		if( map_shown( ) )
+			m_key_map.publish( );
 	}
 
 	// only what opening the page changes is shown again, and the rows only when reading the binds again
@@ -295,10 +386,13 @@ namespace p2sr::game_options {
 
 		prepare( );
 		constexpr const char* names[]{
-		    "capturing", "highlight", "focus", "focus_shown", "undo_shown", "undo_flip", "undo_text",
+		    "capturing",  "capture_text", "highlight", "focus",    "focus_shown",
+		    "undo_shown", "undo_flip",    "undo_text", "map_view",
 		};
 		for( const char* name : names )
 			m_ui->dirty( m_handle, name );
+
+		m_key_map.publish( );
 
 		const std::size_t count = *m_model.row_count( );
 		const bool        same  = m_shown_rows.size( ) == count &&
@@ -315,17 +409,21 @@ namespace p2sr::game_options {
 
 		// the bars. a key edit says what it was, Restore defaults the same for both kinds of rows.
 		const bool keys = m_model.can_undo( );
-		m_capturing     = m_model.capturing( );
-		m_undo_shown    = keys || m_settings->page_model( ).can_undo( );
-		if( m_undo_shown )
-			copy_text( m_undo_text, keys ? m_model.undo_text( ) : "Restored the defaults" );
+		m_capturing     = m_model.capturing( ) || m_key_map.waiting( );
+		if( m_capturing )
+			copy_text( m_capture_text, m_key_map.waiting( ) ? m_key_map.wait_text( ) : capture_text );
 
 		// a new undoable edit: its time starts over.
 		const std::uint32_t serial = m_model.undo_serial( ) + m_settings->page_undo_serial( );
-		if( m_undo_serial != serial )
+		if( m_undo_serial != serial ) {
 			m_undo_flip = !m_undo_flip;
+			m_undo_over = false;
+		}
 
 		m_undo_serial = serial;
+		m_undo_shown  = !m_undo_over && ( keys || m_settings->page_model( ).can_undo( ) );
+		if( m_undo_shown )
+			copy_text( m_undo_text, keys ? m_model.undo_text( ) : "Restored the defaults" );
 	}
 
 	// -- going to a row --
@@ -357,7 +455,22 @@ namespace p2sr::game_options {
 		}
 
 		m_settings->set_subsection( m_handle, section, item, true );
-		m_highlight = item;
+
+		// on the picture, the key, or the first one that does what the row does.
+		if( map_shown( ) ) {
+			const auto               option = static_cast< std::size_t >( item );
+			const bound_key_t* const key    = m_model.bound_key( option );
+			const char* const        name   = m_model.name_of( option );
+
+			if( key )
+				m_key_map.select_key( key->m_code );
+			else if( name )
+				m_key_map.select_command( name );
+		}
+		else {
+			m_highlight = item;
+		}
+
 		publish( );
 
 		return true;
@@ -418,13 +531,13 @@ namespace p2sr::game_options {
 		m_model.cancel_capture( );
 		m_model.forget_undo( );
 		m_settings->forget_page_undo( );
+		m_key_map.opened( );
 
 		// the values and keys now.
 		read_display_sizes( );
 		m_model.refresh( );
 		m_settings->show_page_rows( page_id );
-		if( m_owners.m_actions_opened )
-			m_owners.m_actions_opened( m_owners.m_context );
+		refresh_actions( );
 
 		take_pending_bind( );
 		publish_opened( );
@@ -479,6 +592,9 @@ namespace p2sr::game_options {
 			return;
 
 		m_model.cancel_capture( );
+		if( m_key_map.waiting( ) )
+			m_key_map.stop_waiting( );
+
 		m_settings->close_popups( );
 		m_settings->end_search( );
 		m_ui->close( screen_id );

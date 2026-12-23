@@ -163,7 +163,7 @@ namespace p2sr::custom_actions {
 	}
 
 	bool CustomActionsPage::set_condition( setting_id_t action, settings::condition_t condition ) {
-		const bool done = m_sources.m_actions->set_condition( action, condition );
+		const bool done = m_sources.m_set_condition( m_sources.m_context, action, condition );
 		publish( );
 
 		return done;
@@ -270,8 +270,13 @@ namespace p2sr::custom_actions {
 		copy_text( row.m_keys, keys.empty( ) ? "No key" : keys.c_str( ) );
 	}
 
-	// "Field of view 60, Sensitivity 0.2, Duck. While held, only in Coop."
-	std::string CustomActionsPage::summary_of( const action_t& action ) const {
+	std::string CustomActionsPage::steps_text( std::uint32_t id ) const {
+		const action_t* const action = m_sources.m_actions->find( id );
+		return action ? steps_of( *action ) : std::string{ };
+	}
+
+	// "Field of view 60, Sensitivity 0.2, Duck"
+	std::string CustomActionsPage::steps_of( const action_t& action ) const {
 		std::string summary;
 		for( const step_t& step : action.m_steps ) {
 			step_view_t view{ };
@@ -287,9 +292,12 @@ namespace p2sr::custom_actions {
 				summary += std::string{ " " } + view.m_value;
 		}
 
-		if( summary.empty( ) )
-			summary = "No steps yet";
+		return summary.empty( ) ? "No steps yet" : summary;
+	}
 
+	// "Field of view 60, Sensitivity 0.2, Duck. While held, only in Coop."
+	std::string CustomActionsPage::summary_of( const action_t& action ) const {
+		std::string summary = steps_of( action );
 		summary += std::string{ ". " } + mode_label( action.m_mode );
 
 		const std::string where = settings::place_label( action.m_place );

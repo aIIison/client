@@ -1,0 +1,138 @@
+<!--
+	Template for the key map on Keys and mouse (p2sr-key-map), in the 'key_map'
+	data model (features/game_options/key_map_screen.h): the places, the picture
+	of the keyboard with the mouse or the number pad beside it, then what the
+	chosen key does and everything a key can do.
+
+	A key's box is in percent of the picture (part: 0 keyboard, 1 number pad, 2
+	mouse). act(n) is a control of the chosen key's panel and control the one the
+	keyboard is on: 1 to 3 the key's own buttons, a job's base with a number added
+	for the job's (map_control in key_map_views.h), 100000 and up a map.
+
+	Inject it with an inline template element whose src is p2sr-key-map, in a
+	document that links settings.rcss and key_map.rcss. Keep markup out of this
+	comment: RmlUi finds the template's head and body by searching for their tags.
+-->
+<template name="p2sr-key-map">
+<head>
+</head>
+<body>
+	<!-- the places, and the list instead -->
+	<div class="map-bar">
+		<span class="map-bar-label">Keys in</span>
+		<div class="segmented places">
+			<div class="segment" data-for="tab : places" data-class-selected="tab.index == place" data-event-click="set_place(tab.index)">{{ tab.label }}<span class="place-count" data-class-none="tab.count == 0">{{ tab.count }}</span></div>
+		</div>
+		<div class="segmented">
+			<div class="segment selected">Keyboard</div>
+			<div class="segment" data-event-click="show_list()">List</div>
+		</div>
+	</div>
+
+	<!-- the picture -->
+	<div class="board" data-event-mousedown="press_button(ev.button)" data-event-mousescroll="turn_wheel(ev.wheel_delta_y)">
+		<div class="mouse-body reveal" data-class-hidden="pad"/>
+		<div class="mouse-speed reveal" data-class-hidden="pad">Sensitivity<span class="mouse-speed-value">{{ sensitivity }}</span></div>
+		<div class="map-key reveal" data-for="key : keys" data-style-left="key.left + '%'" data-style-top="key.top + '%'" data-style-width="key.width + '%'" data-style-height="key.height + '%'" data-class-known="key.known" data-class-bound="key.bound" data-class-lit="key.lit" data-class-faded="key.faded" data-class-chosen="key.index == chosen" data-class-left-button="key.shape == 1" data-class-right-button="key.shape == 2" data-class-hidden="( key.part == 1 &amp;&amp; !pad ) || ( key.part == 2 &amp;&amp; pad )" data-event-click="click_key(key.index)" data-event-dragstart="drag_key(key.index)" data-event-dragdrop="drop(key.index)" data-event-dragend="end_drag()">
+			<div class="key-label">{{ key.label }}</div>
+			<div class="key-job page-turn" data-class-turned="key.turned">{{ key.job }}</div>
+			<div class="key-edge" data-style-background-color="key.colour"/>
+			<div class="key-tag swap" data-class-hidden="key.tag == ''" data-class-warning="key.warning">{{ key.tag }}</div>
+			<div class="key-ring"/>
+		</div>
+	</div>
+
+	<!-- what the colours and tags mean, and the number pad -->
+	<div class="map-legend">
+		<span data-for="kind : kinds"><span class="kind-dot" data-style-background-color="kind.colour"/>{{ kind.label }}</span>
+		<span class="notes">
+			<span class="swap" data-class-hidden="place != 0"><b>CM</b> works there only &#160; <b class="warning">2</b> does two things at once</span>
+			<span class="swap" data-class-hidden="place == 0"><b>Lit</b>: different here. Faded: the same as everywhere.</span>
+		</span>
+		<div class="segmented">
+			<div class="segment" data-class-selected="!pad" data-event-click="show_pad(0)">Mouse</div>
+			<div class="segment" data-class-selected="pad" data-event-click="show_pad(1)">Number pad</div>
+		</div>
+	</div>
+
+	<div class="map-panels">
+		<!-- the chosen key -->
+		<div class="map-panel key-panel">
+			<div class="panel-head"><span class="kbd panel-key">{{ key_name }}</span><span class="panel-title">{{ title }}</span></div>
+
+			<div class="job appear" data-for="job : jobs" data-class-open="job.open">
+				<div class="job-head">
+					<div class="job-text" data-class-focused="control == job.base" data-event-click="act(job.base)">
+						<keep-in-view data-attrif-on="control == job.base"/>
+						<div><span class="job-name">{{ job.name }}</span><span class="badge accent job-place" data-class-none="job.place == ''">{{ job.place }}</span></div>
+						<div class="job-detail">{{ job.detail }}</div>
+					</div>
+					<div class="button compact" data-if="job.edit" data-class-focused="control == job.base + 4" data-event-click="act(job.base + 4)">Edit</div>
+					<div class="button compact" data-if="job.change" data-class-focused="control == job.base + 1" data-event-click="act(job.base + 1)">Change</div>
+					<div class="button compact" data-if="job.remove" data-class-focused="control == job.base + 2" data-event-click="act(job.base + 2)">Remove</div>
+					<div class="button compact" data-if="job.go_to" data-class-focused="control == job.base + 3" data-event-click="act(job.base + 3)">Go to</div>
+				</div>
+				<div class="swap" data-class-hidden="!job.open">
+					<div class="job-line swap" data-class-hidden="job.mode &lt; 0">
+						<span class="job-label">Works</span>
+						<div class="segmented">
+							<div class="segment" data-if="job.press" data-class-selected="job.mode == 0" data-class-focused="control == job.base + 10" data-event-click="act(job.base + 10)">Each press</div>
+							<div class="segment" data-class-selected="job.mode == 1" data-class-focused="control == job.base + 11" data-event-click="act(job.base + 11)">Toggle</div>
+							<div class="segment" data-class-selected="job.mode == 2" data-class-focused="control == job.base + 12" data-event-click="act(job.base + 12)">While held</div>
+						</div>
+					</div>
+					<div class="job-line swap" data-class-hidden="!job.placeable">
+						<span class="job-label">Only in</span>
+						<div class="job-chips" data-if="job.open">
+							<div class="button compact" data-for="chip : chips" data-class-chosen="chip.on" data-class-focused="control == job.base + 20 + chip.index" data-event-click="act(job.base + 20 + chip.index)">{{ chip.label }}</div>
+							<div class="button compact" data-class-chosen="job.maps != ''" data-class-focused="control == job.base + 28" data-event-click="act(job.base + 28)">Maps…</div>
+						</div>
+					</div>
+					<div class="job-maps swap" data-class-hidden="job.maps == ''">{{ job.maps }}</div>
+					<div class="job-line swap" data-class-hidden="job.runs_too &lt; 0">
+						<span class="job-label">{{ job.usual }}</span>
+						<div class="segmented">
+							<div class="segment" data-class-selected="job.runs_too == 0" data-class-focused="control == job.base + 30" data-event-click="act(job.base + 30)">Stays off here</div>
+							<div class="segment" data-class-selected="job.runs_too == 1" data-class-focused="control == job.base + 31" data-event-click="act(job.base + 31)">Runs too</div>
+						</div>
+					</div>
+				</div>
+			</div>
+
+			<!-- the maps the open job works in -->
+			<div class="place-picker map-picker swap" data-class-hidden="!choosing_maps">
+				<keep-in-view data-attrif-on="choosing_maps"/>
+				<input type="text" class="text-field" style="tab-index: none;" placeholder="Search maps and chapters" data-attr-value="map_query" data-event-change="search_maps(ev.value)" data-event-keydown="map_field_key(ev.key_identifier)"/>
+				<div class="place-picker-list">
+					<div class="place-pick" data-for="map : maps" data-class-checked="map.checked" data-class-focused="control == map.index + 100000" data-event-click="act(map.index + 100000)"><keep-in-view data-attrif-on="control == map.index + 100000"/><img src="/p2sr/theme/icons/check.tga"/><span>{{ map.name }}</span><span class="place-pick-where">{{ map.where }}</span></div>
+					<div class="empty-state swap" data-class-hidden="maps.size != 0">No map matches.</div>
+				</div>
+			</div>
+
+			<div class="panel-note" data-class-none="note == ''">{{ note }}</div>
+			<div class="panel-buttons">
+				<keep-in-view data-attrif-on="control &gt; 0 &amp;&amp; control &lt; 100"/>
+				<div class="button small swap" data-class-primary="!adds" data-class-hidden="!can_give" data-class-focused="control == 1" data-event-click="act(1)">{{ give_text }}</div>
+				<div class="button small swap" data-class-hidden="!can_move" data-class-focused="control == 2" data-event-click="act(2)">Move to another key</div>
+				<div class="button small swap" data-class-hidden="!can_clear" data-class-focused="control == 3" data-event-click="act(3)">{{ place == 0 ? 'Clear' : 'Clear the key' }}</div>
+			</div>
+			<div class="panel-help swap" data-class-hidden="place != 0">Press any key or mouse button to jump to it.<br/>Drag an action from the list onto a key, or a key onto another to swap them.</div>
+		</div>
+
+		<!-- everything a key can do -->
+		<div class="map-panel action-panel">
+			<div class="panel-head">
+				<span class="panel-title">{{ list_title }}</span>
+				<div class="button compact" data-class-chosen="filter == 0" data-class-focused="filter_focus &amp;&amp; filter == 0" data-event-click="set_filter(0)">All</div>
+				<div class="button compact" data-class-chosen="filter == 1" data-class-focused="filter_focus &amp;&amp; filter == 1" data-event-click="set_filter(1)">No key yet</div>
+				<div class="button compact" data-class-chosen="filter == 2" data-class-focused="filter_focus &amp;&amp; filter == 2" data-event-click="set_filter(2)">In use twice</div>
+			</div>
+			<div class="action-columns">
+				<div class="action-column"><div data-for="row : actions0"><template src="p2sr-key-map-action"/></div></div>
+				<div class="action-column"><div data-for="row : actions1"><template src="p2sr-key-map-action"/></div></div>
+				<div class="action-column"><div data-for="row : actions2"><template src="p2sr-key-map-action"/></div></div>
+			</div>
+		</div>
+	</div>
+</body>
+</template>

@@ -41,11 +41,9 @@ namespace p2sr::game_options {
 		// whether the key's normal jobs run in the job's place too.
 		bool set_runs_too( std::int32_t code, std::size_t job, bool runs_too );
 
-		// the player's own actions, as their page changes them: "Only in", a new one (0 when the list is full), and one
-		// gone from the list and off its keys.
+		// the player's own actions: "Only in", and a new one (0 when the list is full).
 		bool          set_condition( std::uint32_t action, settings::condition_t condition );
 		std::uint32_t new_action( );
-		bool          erase( std::uint32_t action );
 
 	private:
 		custom_actions::CustomActions& actions( ) const noexcept {
@@ -66,6 +64,7 @@ namespace p2sr::game_options {
 
 		const key_job_t* job_of( std::int32_t code, std::size_t job ) const noexcept;
 		std::uint32_t    action_of( std::int32_t code, const key_job_t& job );
+		bool             set_action_mode( std::uint32_t action, custom_actions::mode_t mode );
 		bool             move_action( std::uint32_t action, const settings::place_t& place );
 		bool             settle( std::uint32_t action );
 

@@ -25,7 +25,7 @@ namespace p2sr::sandbox {
 
 		// joins Keys & mouse, once that is there, and shows the state: list; editor, the step editor with its step
 		// search open and a second game action refused; remap_key and remap, the "Key does..." step; keys, the end
-		// of Your keys.
+		// of Your keys; map, the key map over a runner's keys.
 		bool start( const std::string& state );
 
 	private:
@@ -39,6 +39,7 @@ namespace p2sr::sandbox {
 		bool install_page( );
 		void set_owners( );
 		bool show_keys( );
+		bool show_map( );
 		void show_editor( );
 		bool show_remap( bool search );
 
@@ -47,6 +48,7 @@ namespace p2sr::sandbox {
 		std::string                               key_labels( const char* command );
 		bool                                      capture_key( const char* command );
 		bool                                      clear_key( const char* command );
+		bool                                      set_condition( std::uint32_t action, settings::condition_t condition );
 		setting_id_t                              setting_named( const char* name ) const;
 
 		Ui&                               m_ui;

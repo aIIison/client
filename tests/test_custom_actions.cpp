@@ -329,7 +329,7 @@ namespace p2sr::tests {
 			ok = ok && actions.install( config, folder.path( ) ) && actions.actions( ).size( ) == 2 &&
 			     actions.find( 3 ) && actions.find( 3 )->m_steps.size( ) == 2 &&
 			     config.text( config.find( CustomActions::list_setting ) )[ 0 ] == '\0' && read_file( file, before ) &&
-			     before.find( "\"version\": 1" ) != std::string::npos &&
+			     before.find( "\"version\": 2" ) != std::string::npos &&
 			     before.find( "\n    {\n" ) != std::string::npos;
 
 			// a second start changes nothing.
@@ -340,7 +340,7 @@ namespace p2sr::tests {
 
 			// a file from a newer client is read but never written.
 			ok = ok &&
-			     write_file( file, R"({ "version": 2, "actions": [ { "id": 1, "name": "x", "mode": "press" } ] })" ) &&
+			     write_file( file, R"({ "version": 3, "actions": [ { "id": 1, "name": "x", "mode": "press" } ] })" ) &&
 			     actions.install( config, folder.path( ) ) && actions.actions( ).size( ) == 1 &&
 			     actions.add( "y" ) == 2 && read_file( file, after ) && after.find( "\"y\"" ) == std::string::npos;
 			actions.remove( );

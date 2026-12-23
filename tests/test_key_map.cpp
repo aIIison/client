@@ -272,14 +272,16 @@ namespace p2sr::tests {
 
 			// a job made here goes by its command: its name, its colour, and no row of its own in the list.
 			expect( map.face( key( "f" ), cm ).m_kind == job_kind_t::runs, "a run's colour" );
-			for( const game_options::map_action_t& action : map.actions( everywhere, map_filter_t::all, "Duck" ) )
-				expect( action.m_command == "+duck" && action.m_keys.size( ) == 1, "duck once" );
+			for( const game_options::map_action_t& action : map.actions( everywhere, map_filter_t::all ) ) {
+				if( action.m_name.m_label == "Duck" )
+					expect( action.m_command == "+duck" && action.m_keys.size( ) == 1, "duck once" );
+			}
 
 			// the filters.
 			editor.give( key( "j" ), "+jump", everywhere, false );
-			const auto twice = map.actions( everywhere, map_filter_t::used_twice, "" );
+			const auto twice = map.actions( everywhere, map_filter_t::used_twice );
 			expect( twice.size( ) == 1 && twice[ 0 ].m_command == "+jump", "jump on two keys" );
-			for( const game_options::map_action_t& action : map.actions( everywhere, map_filter_t::no_key, "" ) )
+			for( const game_options::map_action_t& action : map.actions( everywhere, map_filter_t::no_key ) )
 				expect( action.m_keys.empty( ), "no key yet" );
 
 			return expect.m_passed;

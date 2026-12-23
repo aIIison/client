@@ -6,6 +6,11 @@ list(APPEND P2SR_LIBRARY_SOURCES
   src/features/game_options/key_board.cpp
   src/features/game_options/key_editor.cpp
   src/features/game_options/key_map.cpp
+  src/features/game_options/key_map_actions.cpp
+  src/features/game_options/key_map_keys.cpp
+  src/features/game_options/key_map_panel.cpp
+  src/features/game_options/key_map_screen.cpp
+  src/features/game_options/key_map_views.cpp
   src/features/game_options/key_overview.cpp
   src/features/game_options/key_undo.cpp
   src/features/game_options/old_keys.cpp

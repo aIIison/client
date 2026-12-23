@@ -9,6 +9,7 @@
 #include "feature_table.h"
 #include "find_or_add.h"
 #include "game_part.h"
+#include "keyboard_layout.h"
 #include "loading_part.h"
 #include "menus_part.h"
 #include "os.h"
@@ -16,6 +17,7 @@
 #include "run_part.h"
 #include "run/run_mode.h"
 #include "settings/button_row.h"
+#include "settings/keyboard.h"
 #include "settings/settings_keys.h"
 #include "settings/settings_layout.h"
 #include "settings/settings_model.h"
@@ -311,6 +313,11 @@ namespace p2sr {
 	// rows of Settings' pages, and Keys & mouse. their values are the game's cvars and binds, changed through console
 	// commands as the stock menu does; the game writes its config itself.
 	void SettingsPart::install_game_options( ) {
+		// what the player's keyboard says on its keys. the game reads the layout once at its start too.
+		os::layout_key_t  layout[ os::typing_place_count ];
+		const std::size_t keys = os::keyboard_layout( layout, os::typing_place_count );
+		settings::set_keyboard( layout, keys );
+
 		const bool installed = m_game_options.install( game_option_sources( ), m_client->ui( ), m_settings );
 
 		m_client->require( installed, "the game's options couldn't start: the UI refused their document or data" );
@@ -325,6 +332,7 @@ namespace p2sr {
 		owners.m_show_action    = custom_actions_callback< &custom_actions::CustomActionsPage::show_action >;
 		owners.m_actions_opened = custom_actions_callback< &custom_actions::CustomActionsPage::refresh >;
 		owners.m_actions_escape = custom_actions_callback< &custom_actions::CustomActionsPage::escape >;
+		owners.m_action_steps   = custom_actions_callback< &custom_actions::CustomActionsPage::steps_text >;
 
 		m_game_options.set_owners( owners );
 	}
@@ -421,6 +429,8 @@ namespace p2sr {
 		    settings_callback< &SettingsPart::m_game_options, &game_options::GameOptionsScreen::capture_setting_bind >;
 		sources.m_unbind =
 		    settings_callback< &SettingsPart::m_game_options, &game_options::GameOptionsScreen::clear_setting_bind >;
+		sources.m_set_condition =
+		    settings_callback< &SettingsPart::m_game_options, &game_options::GameOptionsScreen::set_action_condition >;
 
 		const bool installed = m_custom_actions_page.install( sources );
 
