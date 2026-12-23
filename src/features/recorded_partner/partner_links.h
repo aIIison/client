@@ -155,7 +155,7 @@ namespace p2sr::recorded_partner {
 	void build_links( replay_demo_t& demo, const demos::map_io_t* io, const demos::robot_track_t* runner,
 	                  const demos::robot_track_t* partner = nullptr );
 
-	// ---- shared with the partner's clock and its relations (partner_clock.cpp, live_state.cpp, partner_relations.cpp) ----
+	// ---- shared with partner_clock.cpp, live_state.cpp and partner_relations.cpp ----
 
 	// owner's portal up at tick nearest to at, within gate_reach; null for none.
 	const demos::gate_t* portal_near( const std::vector< demos::gate_t >& gates, std::int32_t owner, std::int32_t tick,

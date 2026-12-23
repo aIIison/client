@@ -220,8 +220,9 @@ namespace p2sr::recorded_partner {
 				                                 change.m_position );
 				if( away > use_reach )
 					continue;
-				const auto              same    = std::find_if( used.begin( ), used.end( ),
-				                                                [ use ]( const used_t& one ) { return one.m_use == use; } );
+				const auto same = std::find_if( used.begin( ), used.end( ),
+				                                [ use ]( const used_t& one ) { return one.m_use == use; } );
+
 				const partner_outcome_t outcome = make_outcome( change.m_tick, outcome_kind_t::use, change.m_entity,
 				                                                change.m_name, change.m_position );
 				if( same == used.end( ) ) {
