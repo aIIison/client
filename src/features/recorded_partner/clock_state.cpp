@@ -117,8 +117,9 @@ namespace p2sr::recorded_partner {
 		save.m_ended      = m_ended;
 
 		// where its body is.
-		save.m_fell = m_fell;
-		save.m_off  = m_aside.m_off;
+		save.m_fell   = m_fell;
+		save.m_off    = m_aside.m_off;
+		save.m_damage = m_damage;
 
 		// what holds it.
 		save.m_links = m_states;
@@ -128,6 +129,16 @@ namespace p2sr::recorded_partner {
 			save.m_holds.push_back( hold.m_state );
 
 		save.m_ties = m_tie_states;
+	}
+
+	bool Replay::resume( const clock_save_t& save ) {
+		if( !save.m_kept || !take_controls( ) )
+			return false;
+
+		m_start_tick = save.m_start_tick;
+		load_clock( save );
+
+		return true;
 	}
 
 	void Replay::load_clock( const clock_save_t& save ) {
@@ -149,6 +160,7 @@ namespace p2sr::recorded_partner {
 		m_waited     = save.m_waited;
 		m_ended      = save.m_ended;
 		m_fell       = save.m_fell;
+		m_damage     = save.m_damage;
 
 		// what holds it.
 		m_states = save.m_links;
@@ -169,6 +181,10 @@ namespace p2sr::recorded_partner {
 		std::fill( std::begin( m_ring_ticks ), std::end( m_ring_ticks ), -1 );
 		clear_aside( );
 		set_aside( save.m_off, false );
+
+		// what is heard on the same tick again isn't the last one doubled.
+		m_heard_tick     = -1;
+		m_bridges_looked = -1;
 
 		// no command was given on it, and no shot waits.
 		m_last_tick     = -1;

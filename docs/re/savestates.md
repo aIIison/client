@@ -264,7 +264,8 @@ the arrival elevator lets the player walk 20 units, the old one 38.
 
 On sp_a3_crazy_box a savestate from before the level loaded again (`restart_level`, or left and started again) hangs the
 game as it loads, the player's own slots too. sp_a1_intro4 has no paint and loads it fine. Open: instant restarts drop
-their kept start at every level's end instead (`src/features/run/instant_restart.cpp`), the player's slots stay.
+their kept start at every level's end instead (`src/features/run/instant_restart.cpp`), and so does a takeover its
+lead-in (`src/features/takeover/takeover_retry.cpp`); the player's slots stay.
 
 - **Where:** the main thread never leaves `client.dll` `0x10420ab0`, called from `CSectionBlobRenderer::EndTile`
   (`0x10422dd0`), which draws the paint blobs. It waits for a tile's fragments to be drawn and calls `0x1041fd80`

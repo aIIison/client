@@ -175,6 +175,10 @@ namespace p2sr::recorded_partner {
 		void save_clock( clock_save_t& save ) const;
 		void load_clock( const clock_save_t& save );
 
+		// a savestate of the same level is loaded after release( ): the run goes on from there as start( ) begins it.
+		// false as there, or when nothing was saved.
+		bool resume( const clock_save_t& save );
+
 		// -- where its track is --
 
 		// the track's position: its tick, with the fraction of a tick played.
@@ -310,6 +314,9 @@ namespace p2sr::recorded_partner {
 		// objects, presses and outcomes, all still to come.
 		void reset_clock( );
 		void reset_objects( );
+
+		// false when it can't be placed in this game, or its controls are refused.
+		bool take_controls( );
 
 		// our game answers a hull trace: the partner can have a body.
 		bool traces( ) const;
@@ -468,8 +475,8 @@ namespace p2sr::recorded_partner {
 		void hear_links( const char* target, const char* input, const char* parameter, std::int32_t server_tick );
 		void hear_outcome( std::int32_t entity, bool down, std::int32_t server_tick );
 
-		void rewind_outcomes( std::int32_t tick );
-		void reset_outcomes( std::size_t from, std::int32_t tick = -1 );
+		void rewind_outcomes( std::int32_t tick, std::int32_t server_tick );
+		void reset_outcomes( std::size_t from, std::int32_t tick = -1, std::int32_t server_tick = -1 );
 
 		// -- presses made together (presses.cpp) --
 

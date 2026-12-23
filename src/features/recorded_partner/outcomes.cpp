@@ -48,6 +48,14 @@ namespace p2sr::recorded_partner {
 
 			return equal_without_case( target, link.m_target );
 		}
+
+		// was it done in our game before this server tick?
+		bool done_before( const partner_outcome_t& outcome, std::int32_t server_tick ) noexcept {
+			const bool landed    = outcome.m_landed >= 0 && outcome.m_landed < server_tick;
+			const bool delivered = outcome.m_delivered >= 0 && outcome.m_delivered < server_tick;
+
+			return landed || delivered;
+		}
 	}
 
 	// -- one outcome --
@@ -175,7 +183,7 @@ namespace p2sr::recorded_partner {
 			return;
 
 		if( tick < m_outcome_tick )
-			rewind_outcomes( tick );
+			rewind_outcomes( tick, server_tick );
 
 		close_portals( tick, server_tick );
 		m_outcome_tick = tick;
@@ -206,9 +214,9 @@ namespace p2sr::recorded_partner {
 		}
 	}
 
-	// back in time (a savestate, a restart) they come again. the entities may have lost the relay's outputs:
-	// they are set up again, and a doubled one is heard once.
-	void Replay::rewind_outcomes( std::int32_t tick ) {
+	// back in time (a savestate, a restart) those still ahead come again. the entities may have lost the relay's
+	// outputs: they are set up again, and a doubled one is heard once.
+	void Replay::rewind_outcomes( std::int32_t tick, std::int32_t server_tick ) {
 		const std::vector< partner_outcome_t >& list = m_demo.m_outcomes;
 
 		m_relayed.clear( );
@@ -217,18 +225,23 @@ namespace p2sr::recorded_partner {
 		while( m_next_outcome < list.size( ) && list[ m_next_outcome ].m_tick + outcome_late < tick )
 			++m_next_outcome;
 
-		reset_outcomes( m_next_outcome, tick );
+		reset_outcomes( m_next_outcome, tick, server_tick );
 	}
 
-	void Replay::reset_outcomes( std::size_t from, std::int32_t tick ) {
+	void Replay::reset_outcomes( std::size_t from, std::int32_t tick, std::int32_t server_tick ) {
 		std::vector< partner_outcome_t >& outcomes = m_demo.m_outcomes;
 
 		for( std::size_t index = from; index < outcomes.size( ); ++index ) {
 			partner_outcome_t& outcome = outcomes[ index ];
-			outcome.m_landed           = -1;
-			outcome.m_delivered        = -1;
-			outcome.m_armed            = -1;
-			outcome.m_shot             = -1;
+
+			// the game that came back has it already: a second press would undo it.
+			if( done_before( outcome, server_tick ) )
+				continue;
+
+			outcome.m_landed    = -1;
+			outcome.m_delivered = -1;
+			outcome.m_armed     = -1;
+			outcome.m_shot      = -1;
 
 			// a shot from before that tick went where it went.
 			if( outcome.m_tick >= tick ) {

@@ -67,6 +67,11 @@ namespace p2sr {
 		       !m_client->tools( ).instant_problem( );
 	}
 
+	// a takeover goes back to its lead-in, anything else to the level's start. false when the level has to load.
+	bool RunPart::restart_at_once( ) {
+		return m_takeover.on( ) ? m_takeover.retry( ) : m_instant_restart.restart( );
+	}
+
 	// a recorded partner that is the first player leaves the person the second.
 	std::int32_t RunPart::own_player( ) const {
 		return m_client->coop( ).m_recorded_partner.slot( ) == 0 ? 1 : 0;

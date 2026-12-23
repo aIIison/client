@@ -4,6 +4,7 @@
 #include "text.h"
 #include "ui_bind.h"
 
+#include <cstdio>
 #include <cstring>
 
 namespace p2sr::takeover {
@@ -23,6 +24,7 @@ namespace p2sr::takeover {
 		bind.value( "name", m_name );
 		bind.value( "time", m_time );
 		bind.value( "has_time", m_has_time );
+		bind.value( "history", m_history );
 
 		// the line sits below the crosshair.
 		hud::hud_element_t line{ };
@@ -93,6 +95,9 @@ namespace p2sr::takeover {
 			m_ui->dirty( m_model, "has_time" );
 		}
 
+		if( view.m_line )
+			show_tries( view );
+
 		if( view.m_line != m_line ) {
 			m_line = view.m_line;
 			m_registry->hold( element_id, !m_line );
@@ -102,5 +107,28 @@ namespace p2sr::takeover {
 			m_covered = view.m_covered;
 			m_ui->set_hud_element_visible( cover_id, m_covered );
 		}
+	}
+
+	void TakeoverHud::show_tries( const takeover_view_t& view ) {
+		if( view.m_tries == m_tries && view.m_best_gap == m_best_gap )
+			return;
+
+		m_tries    = view.m_tries;
+		m_best_gap = view.m_best_gap;
+
+		// the try to come, and the best of those that finished.
+		char best[ 16 ];
+		bool behind{ };
+
+		if( m_tries == 0 )
+			copy_text( m_history, "" );
+		else if( m_best_gap == no_time )
+			std::snprintf( m_history, sizeof( m_history ), "Try %d", m_tries + 1 );
+		else {
+			display::format_gap( m_best_gap, 0, best, sizeof( best ), behind );
+			std::snprintf( m_history, sizeof( m_history ), "Try %d, best %s", m_tries + 1, best );
+		}
+
+		m_ui->dirty( m_model, "history" );
 	}
 }
