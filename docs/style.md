@@ -75,28 +75,29 @@ the eyes and never look cramped. This is the default for every new line, in `src
 `tools/` and `examples/` alike.
 
 ```cpp
-// the run's player becomes the recorded partner, and you play the other robot.
-bool MenusPart::practice_with_partner( const char* map, std::int64_t demo ) {
-	robot_t partner{ };
+// plays the faster PB: the one on the boards or the local one.
+bool MenusPart::watch_pb( const char* map ) {
+	// one download at a time.
+	if( m_boards.downloading( ) ) {
+		m_client->ui( ).toast( "Another demo is still downloading", toast_t::info );
+		return true;
+	}
 
-	// the demo has to be here, and say which robot it plays.
-	if( m_boards.demo_robot( map, demo, partner ) != boards::run_status_t::ready )
-		return false;
+	// is there a local PB?
+	demo_t             local{ };
+	const bool         has_local   = m_client->demos( ).local_pb( map, local );
+	const std::int32_t local_ticks = has_local ? local.m_ticks : no_time;
 
-	// make their run the one you compare against.
-	if( !m_boards.compare_demo( map, demo ) )
-		return false;
+	// play the boards' PB: they only answer when theirs is faster.
+	const bool boards_on = m_client->feature_active( feature_t::leaderboards );
 
-	m_client->run( ).m_timer.set_comparison( timer::comparison_t::board_run );
+	if( boards_on && m_boards.watch_own( map, local_ticks ) ) {
+		m_client->ui( ).toast( "Getting your PB's demo from the boards", toast_t::info );
+		return true;
+	}
 
-	// you play the robot they didn't.
-	const bool blue = partner == robot_t::blue;
-	m_client->coop( ).m_recorded_partner.set_player_robot( blue ? robot_t::orange : robot_t::blue );
-
-	// the chamber was started from the browser, so come back to it.
-	return_to_browser( );
-
-	return m_client->coop( ).start_partner( map );
+	// play the local one.
+	return has_local && m_client->demos( ).play_local_pb( map );
 }
 ```
 

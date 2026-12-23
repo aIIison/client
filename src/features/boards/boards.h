@@ -172,25 +172,15 @@ namespace p2sr::boards {
 		run_status_t run_demo( const char* map, timer::comparison_t comparison, robot_t robot, char* path,
 		                       std::size_t size );
 
-		// the same for the recorded partner, with a download of its own so it never cancels the ghost's: the demo of
-		// the player who was robot in a board run. ticks, when not null, gets the run's final time in ticks while it
-		// is ready. each robot's has its own download, so the partner can have both halves of a run.
+		// the same for the recorded partner: the demo of the player who was robot in a board run. each robot's has its
+		// own download, beside the ghost's. ticks, when not null, gets the run's final time in ticks while it is ready.
+		// offline when the board itself can't be reached, no_demo when it has no run.
 		run_status_t partner_demo( const char* map, timer::comparison_t comparison, robot_t robot, char* path,
 		                           std::size_t size, std::int32_t* ticks );
 
-		// the partner demos' failed downloads are forgotten, so the next ask
-		// downloads it again (the Practice screen's Retry download);
-		// runs_revision( ) moves. nothing while none failed.
+		// the partner demos' failed downloads and the boards that couldn't be reached are forgotten, so the next ask
+		// tries again (the Practice screen's Retry download); runs_revision( ) moves. nothing while none failed.
 		void retry_partner_demo( );
-
-		// which robot the runner of a coop board run with this demo played: ready with robot set once known. when the
-		// board doesn't say, the demo is downloaded to find out: downloading until revision( ) moves. unreadable when
-		// the demo doesn't say either.
-		run_status_t demo_robot( const char* map, std::int64_t demo, robot_t& robot );
-
-		// Compare against the run with this demo, as compare does for its
-		// place; false without one.
-		bool compare_demo( const char* map, std::int64_t demo );
 
 		// tests (-p2sr_test only): the runner of a place (into the entries)
 		// of a loaded board becomes "you", as if the game ran as them; not
@@ -279,6 +269,11 @@ namespace p2sr::boards {
 			// the player's own time from their scores; no_time for none.
 			std::int32_t m_pb_ticks{ no_time };
 			std::int64_t m_pb_set_at{ };
+
+			// the last answer was a failure, and the cache has nothing either.
+			bool unreachable( ) const noexcept {
+				return m_known && m_entries.empty( ) && !holds_data( m_status );
+			}
 		};
 
 		// a run to compare against: its key, its row as the panel shows it, and
@@ -456,6 +451,5 @@ namespace p2sr::boards {
 
 		demo_slot_t m_ghost_demo;         // the raced run's, for the ghost
 		demo_slot_t m_partner_demo[ 2 ];  // the recorded partner's, blue's and orange's
-		demo_slot_t m_role_demo;          // read to learn who was which robot in an older coop run
 	};
 }

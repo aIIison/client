@@ -819,16 +819,16 @@ namespace p2sr::tests {
 			return true;
 		}
 
-		bool log_lobby( void* context, const char* map, bool practice ) {
+		bool log_lobby( void* context, const char* map ) {
 			auto& log = *static_cast< cm_log_t* >( context );
-			log.m_log += std::string( "lobby:" ) + map + ( practice ? ":practice " : ":play " );
+			log.m_log += std::string( "lobby:" ) + map + " ";
 
 			return log.m_lobby;
 		}
 
-		// Play and Practice on a coop chamber without a partner open the
-		// lobby on it and never start the map; without the lobby the browser
-		// only says so.
+		// Play on a coop chamber without a partner opens the lobby on it and
+		// never starts the map; without the lobby the browser only says so.
+		// Practice needs no partner.
 		bool test_cm_opens_lobby( ) {
 			cm_log_t log;
 
@@ -862,12 +862,11 @@ namespace p2sr::tests {
 
 			// playing a coop map asks for a partner.
 			const bool played = screen.play_map( "mp_coop_doors" ) && screen.needs_partner( ) &&
-			                    log.m_log == "lobby:mp_coop_doors:play ";
-			const bool practiced = screen.practice( ) &&
-			                       log.m_log == "lobby:mp_coop_doors:play lobby:mp_coop_doors:practice ";
-			log.m_lobby        = false;
-			const bool refused = !screen.play( ) && log.m_log.find( "play:" ) == std::string::npos;
-			const bool single  = screen.play_map( "sp_a1_intro2" ) &&
+			                    log.m_log == "lobby:mp_coop_doors ";
+			const bool practiced = screen.practice( ) && log.m_log == "lobby:mp_coop_doors practice:mp_coop_doors ";
+			log.m_lobby          = false;
+			const bool refused   = !screen.play( ) && log.m_log.find( "play:" ) == std::string::npos;
+			const bool single    = screen.play_map( "sp_a1_intro2" ) &&
 			                    log.m_log.find( "play:sp_a1_intro2 " ) != std::string::npos;
 
 			screen.remove( );

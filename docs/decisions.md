@@ -24,6 +24,16 @@ each one still in force, and rewrites or drops the lines of the decisions it rep
 
 ## New entries
 
+### 2026-12-23 · maintainer · Practice is set up on the Practice screen only
+**Decision:** how a chamber is practiced is chosen in one place, the Practice screen. The boards have no button that
+starts practice with a run's player, and Practice in the challenge mode browser opens the Practice screen at the
+chamber instead of starting it. There a coop chamber starts with the recorded partner unless the player chose
+otherwise, so Challenge mode is on by default too.
+**Means:** issue 1747. To play with another run's player: Compare on its row, then Practice. From the browser the
+Challenge mode switch goes on, and Back returns to the browser at that chamber. Without a demo of the partner (none,
+a failed download, the boards offline or off) Start plays alone, and with a partner online it starts for both.
+`docs/recorded_partner.md` is updated.
+
 ### 2026-12-23 · maintainer · A slider's steps suit its setting
 **Decision:** every slider moves in steps chosen for what it changes, never in a general one.
 **Means:** #1744. The steps are in `settings/row_steps.cpp`, in the units the row shows; a unit test fails for a slider

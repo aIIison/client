@@ -224,7 +224,6 @@ namespace p2sr::boards {
 		}
 
 		cancel_slot( m_ghost_demo );
-		cancel_slot( m_role_demo );
 
 		for( demo_slot_t& slot : m_partner_demo )
 			cancel_slot( slot );
@@ -280,68 +279,26 @@ namespace p2sr::boards {
 
 	run_status_t Boards::partner_demo( const char* map, timer::comparison_t comparison, robot_t robot, char* path,
 	                                   std::size_t size, std::int32_t* ticks ) {
+		// with the boards off no demo ever comes, and a map without a board has none.
+		if( !m_enabled )
+			return run_status_t::offline;
+
+		map_board_t* board = find_board( map );
+		if( !board )
+			return run_status_t::no_demo;
+
 		// nothing else may have asked for this map's board yet (the
 		// Practice screen doesn't); asking again within its age is free.
-		if( map_board_t* board = enabled_board( map ) )
-			ask( board_index( *board ), false );
+		ask( board_index( *board ), false );
+
+		// the answer is in: is there a run to play?
+		if( board->unreachable( ) )
+			return run_status_t::offline;
+
+		if( board->m_known && board->m_entries.empty( ) )
+			return run_status_t::no_demo;
 
 		return slot_demo( m_partner_demo[ robot == robot_t::blue ? 0 : 1 ], map, comparison, robot, path, size, ticks );
-	}
-
-	run_status_t Boards::demo_robot( const char* map, std::int64_t demo, robot_t& robot ) {
-		robot              = robot_t::none;
-		map_board_t* board = enabled_board( map );
-		if( !board || !board->m_known || demo <= 0 )
-			return run_status_t::unknown;
-
-		const std::size_t                 index = board_index( *board );
-		const leaderboard::board_entry_t* entry = demo_entry( index, demo );
-		if( !entry || entry->m_runner_count < 2 )
-			return run_status_t::unknown;
-
-		// the board says who was which.
-		if( entry->m_roles ) {
-			robot = entry->m_runners[ 0 ].m_demo_id == demo ? robot_t::blue : robot_t::orange;
-			return run_status_t::ready;
-		}
-
-		// an older run doesn't say who was which: its demo does, once read
-		// (learn_robots). a download that ended without roles failed.
-		const run_key_t key{ static_cast< std::int32_t >( index ), demo, board->m_source, 0 };
-		if( !same_run( key, m_role_demo.m_key ) ) {
-			cancel_slot( m_role_demo );
-			m_role_demo       = { };
-			m_role_demo.m_key = key;
-		}
-
-		// it is here, and says no more than the board did.
-		if( !m_role_demo.m_path.empty( ) )
-			return run_status_t::unreadable;
-
-		if( m_role_demo.m_failure != run_status_t::ready )
-			return m_role_demo.m_failure;
-
-		// start the download, once.
-		if( m_role_demo.m_request == invalid_board_request ) {
-			m_role_demo.m_request = m_sources.m_leaderboard
-			                            ? m_sources.m_leaderboard->request_demo( demo, board->m_source )
-			                            : invalid_board_request;
-			if( m_role_demo.m_request == invalid_board_request ) {
-				m_role_demo.m_failure = run_status_t::download_failed;
-				return m_role_demo.m_failure;
-			}
-		}
-
-		return run_status_t::downloading;
-	}
-
-	bool Boards::compare_demo( const char* map, std::int64_t demo ) {
-		map_board_t* board = enabled_board( map );
-		if( !board || !board->m_known || demo <= 0 )
-			return false;
-
-		const leaderboard::board_entry_t* entry = demo_entry( board_index( *board ), demo );
-		return entry && compare( map, static_cast< std::int32_t >( entry - board->m_entries.data( ) ) );
 	}
 
 	void Boards::retry_partner_demo( ) {
@@ -350,6 +307,16 @@ namespace p2sr::boards {
 		for( demo_slot_t& slot : m_partner_demo ) {
 			failed         = failed || slot.m_failure != run_status_t::ready;
 			slot.m_failure = run_status_t::ready;
+		}
+
+		// a board that couldn't be reached is asked for anew.
+		for( map_board_t& board : m_boards ) {
+			if( !board.unreachable( ) )
+				continue;
+
+			board.m_known    = false;
+			board.m_asked_at = 0;
+			failed           = true;
 		}
 
 		if( failed )

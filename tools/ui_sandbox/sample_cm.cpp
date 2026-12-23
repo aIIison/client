@@ -280,24 +280,19 @@ namespace p2sr::sandbox {
 	cm::cm_actions_t SampleChambers::actions( ) {
 		// the screen's questions and presses go to the members below.
 		cm::cm_actions_t actions{ };
-		actions.m_context          = this;
-		actions.m_board            = member_callback< &SampleChambers::board >;
-		actions.m_feature          = member_callback< &SampleChambers::feature >;
-		actions.m_set_feature      = member_callback< &SampleChambers::set_feature >;
-		actions.m_board_panel      = member_callback< &SampleChambers::panel >;
-		actions.m_watch_run        = member_callback< &SampleChambers::watch_run >;
-		actions.m_watch_video      = member_callback< &SampleChambers::watch_video >;
-		actions.m_compare_run      = member_callback< &SampleChambers::compare_run >;
-		actions.m_board_revision   = member_callback< &SampleChambers::revision >;
-		actions.m_board_history    = member_callback< &SampleChambers::history >;
-		actions.m_board_pending    = member_callback< &SampleChambers::pending >;
-		actions.m_practice_partner = member_callback< &SampleChambers::practice_partner >;
-
-		// the sample knows every coop player's robot at once.
-		actions.m_partner_ready   = []( void*, const char*, std::int64_t ) { return cm::partner_ready_t::ready; };
-		actions.m_partner_offered = []( void* ) { return true; };
-		actions.m_friend_ids      = &friend_ids;
-		actions.m_avatar          = &runner_avatar;
+		actions.m_context        = this;
+		actions.m_board          = member_callback< &SampleChambers::board >;
+		actions.m_feature        = member_callback< &SampleChambers::feature >;
+		actions.m_set_feature    = member_callback< &SampleChambers::set_feature >;
+		actions.m_board_panel    = member_callback< &SampleChambers::panel >;
+		actions.m_watch_run      = member_callback< &SampleChambers::watch_run >;
+		actions.m_watch_video    = member_callback< &SampleChambers::watch_video >;
+		actions.m_compare_run    = member_callback< &SampleChambers::compare_run >;
+		actions.m_board_revision = member_callback< &SampleChambers::revision >;
+		actions.m_board_history  = member_callback< &SampleChambers::history >;
+		actions.m_board_pending  = member_callback< &SampleChambers::pending >;
+		actions.m_friend_ids     = &friend_ids;
+		actions.m_avatar         = &runner_avatar;
 
 		return actions;
 	}
@@ -437,7 +432,7 @@ namespace p2sr::sandbox {
 	}
 
 	bool SampleChambers::practice( const char* map ) {
-		return say( "The game would switch to practice and start %s now", map );
+		return say( "The Practice screen would open at %s now", map );
 	}
 
 	bool SampleChambers::watch( const char* map ) {
@@ -632,35 +627,6 @@ namespace p2sr::sandbox {
 			return false;
 
 		m_timer.set_comparison( timer::comparison_t::board_run );
-
-		return true;
-	}
-
-	// as in the client: the player's run becomes the chosen one, then the
-	// chamber would start with them as the recorded partner.
-	bool SampleChambers::practice_partner( const char* map, std::int64_t demo ) {
-		// the run whose demo was picked becomes the comparison.
-		const auto* entries = m_boards.entries( map );
-
-		if( !entries || !m_boards.compare_demo( map, demo ) )
-			return false;
-
-		m_timer.set_comparison( timer::comparison_t::board_run );
-
-		// whose demo is it?
-		const char* name = "this player";
-
-		for( const leaderboard::board_entry_t& entry : *entries ) {
-			for( const leaderboard::runner_t& runner : entry.m_runners ) {
-				if( runner.m_demo_id == demo )
-					name = runner.m_name;
-			}
-		}
-
-		// the game is named what it would start.
-		char text[ 160 ];
-		std::snprintf( text, sizeof( text ), "The game would start %s with %s as the recorded partner now", map, name );
-		m_ui.toast( text, toast_t::success );
 
 		return true;
 	}

@@ -10,13 +10,12 @@
 namespace p2sr::cm {
 	namespace {
 		// a row's buttons left to right: a single runner's Compare, Watch and
-		// Video; each of a coop run's players' Watch, Video and Practice with
-		// this partner, then the run's one Compare.
+		// Video; each of a coop run's players' Watch and Video, then the run's
+		// one Compare.
 		constexpr board_button_t single_order[]{ board_button_t::compare, board_button_t::watch,
 		                                         board_button_t::video };
-		constexpr board_button_t coop_order[]{ board_button_t::watch,         board_button_t::video,
-		                                       board_button_t::practice,      board_button_t::watch_partner,
-		                                       board_button_t::video_partner, board_button_t::practice_partner,
+		constexpr board_button_t coop_order[]{ board_button_t::watch, board_button_t::video,
+		                                       board_button_t::watch_partner, board_button_t::video_partner,
 		                                       board_button_t::compare };
 
 		// the stop after at, of count; -1 leaves the panel. at -1 comes in from outside.
@@ -280,10 +279,6 @@ namespace p2sr::cm {
 			return row.m_has_video[ 0 ];
 		case board_button_t::video_partner:
 			return row.m_coop && row.m_has_video[ 1 ];
-		case board_button_t::practice:
-			return row.m_coop && m_can_practice && row.m_has_demo[ 0 ];
-		case board_button_t::practice_partner:
-			return row.m_coop && m_can_practice && row.m_has_demo[ 1 ];
 		default:
 			return false;
 		}
@@ -336,12 +331,6 @@ namespace p2sr::cm {
 			break;
 		case board_button_t::video_partner:
 			watch_video( place, 1 );
-			break;
-		case board_button_t::practice:
-			practice_partner( place, 0 );
-			break;
-		case board_button_t::practice_partner:
-			practice_partner( place, 1 );
 			break;
 		default:
 			break;

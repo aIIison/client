@@ -229,16 +229,8 @@ namespace p2sr::cm {
 			return m_run_rank;
 		}
 
-		// a board run's player's video, and practice with them as the
-		// recorded partner: at once when the client knows which
-		// robot they played, else once a download of their demo says.
+		// a board run's player's video.
 		void video_board( std::int32_t place, std::int32_t runner );
-		void practice_board( std::int32_t place, std::int32_t runner );
-
-		// the demo whose player's robot practice waits for; 0 for none.
-		std::int64_t practice_waiting( ) const noexcept {
-			return m_practice_demo;
-		}
 
 		// where Watch's demo goes back to once it has ended: the screen the
 		// session started from, set at each start from a chamber list and
@@ -276,7 +268,6 @@ namespace p2sr::cm {
 		void select_action( std::int32_t action );
 		void watch_board_event( const char* const* arguments, std::size_t count );
 		void video_board_event( const char* const* arguments, std::size_t count );
-		void practice_board_event( const char* const* arguments, std::size_t count );
 
 		bool fill_dropdown( std::int32_t owner, Dropdown& list );
 		void pick_dropdown( std::int32_t owner, std::size_t index );
@@ -322,7 +313,6 @@ namespace p2sr::cm {
 
 		// a board place's row while bound; null outside the window.
 		const finish_board_row_t* bound_place( std::int32_t place ) const noexcept;
-		void                      start_practice( std::int64_t demo );
 
 		// the dropdowns' owners: the level select's chapter, the Splits tab's comparison.
 		static constexpr std::int32_t chapter_owner = 0;
@@ -330,10 +320,9 @@ namespace p2sr::cm {
 
 		// what leave( ) does at the menu: a chamber to start (an index into
 		// cm_maps), or one of these.
-		static constexpr std::int32_t menu_after_leave           = -1;
-		static constexpr std::int32_t watch_after_leave          = -2;
-		static constexpr std::int32_t board_watch_after_leave    = -3;
-		static constexpr std::int32_t board_practice_after_leave = -4;  // practice with m_watch_demo's player
+		static constexpr std::int32_t menu_after_leave        = -1;
+		static constexpr std::int32_t watch_after_leave       = -2;
+		static constexpr std::int32_t board_watch_after_leave = -3;
 
 		void leave( std::int32_t next );
 		void act_at_menu( );
@@ -361,8 +350,6 @@ namespace p2sr::cm {
 		std::int32_t m_after_leave{ menu_after_leave };  // the chamber to start at the menu, or one of the three above
 		std::int32_t m_watch_map{ -1 };
 		std::int64_t m_watch_demo{ };
-		std::int64_t m_practice_demo{ };  // practice waits for this demo's player's robot
-		std::int32_t m_practice_map{ -1 };
 		chamber_list_t m_chamber_list{ chamber_list_t::browser };
 		chamber_list_t m_watch_list{ chamber_list_t::browser };  // after the demo this screen played
 
@@ -370,8 +357,7 @@ namespace p2sr::cm {
 		finish_view_t m_view{ };
 		bool          m_can_next{ };
 		bool          m_can_watch{ };
-		bool          m_can_practice{ };  // a coop board's players have Practice with this partner
-		bool          m_board_coop{ };    // the board is a coop chamber's: its players have their own buttons
+		bool          m_board_coop{ };  // the board is a coop chamber's: its players have their own buttons
 		bool          m_has_eyebrow{ };
 		bool          m_has_fix{ };
 

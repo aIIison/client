@@ -87,15 +87,14 @@ namespace p2sr::cm {
 		m_model   = invalid_model;
 
 		// the chamber it showed, and where the player was in it.
-		m_index         = -1;
-		m_tab           = static_cast< std::int32_t >( panel_tab_t::runs );
-		m_tab_setting   = invalid_setting;
-		m_focus         = static_cast< std::int32_t >( panel_focus_t::none );
-		m_detail        = { };
-		m_panel         = { };
-		m_window        = { };
-		m_fresh         = true;
-		m_practice_demo = 0;
+		m_index       = -1;
+		m_tab         = static_cast< std::int32_t >( panel_tab_t::runs );
+		m_tab_setting = invalid_setting;
+		m_focus       = static_cast< std::int32_t >( panel_focus_t::none );
+		m_detail      = { };
+		m_panel       = { };
+		m_window      = { };
+		m_fresh       = true;
 
 		m_avatars.release( );
 		m_avatars.set_source( nullptr, nullptr );
@@ -111,8 +110,7 @@ namespace p2sr::cm {
 			if( m_focus >= first_row )
 				m_focus = static_cast< std::int32_t >( panel_focus_t::none );
 
-			m_fresh         = true;
-			m_practice_demo = 0;
+			m_fresh = true;
 		}
 
 		m_index = chamber;
@@ -174,10 +172,8 @@ namespace p2sr::cm {
 			jump_to( m_panel.m_own >= 0 ? m_panel.m_own : 0, false );
 		}
 
-		// what its rows offer.
-		const bool partners = actions.m_practice_partner && actions.m_partner_ready && actions.m_partner_offered;
-		m_can_practice      = partners && actions.m_partner_offered( actions.m_context );
-		m_board_coop        = m_panel.m_count > 0 && m_panel.m_rows[ 0 ].m_coop;
+		// two players a row, or one?
+		m_board_coop = m_panel.m_count > 0 && m_panel.m_rows[ 0 ].m_coop;
 
 		keep_focus( );
 	}
@@ -259,11 +255,6 @@ namespace p2sr::cm {
 			return false;
 
 		build( );
-
-		// practice waits for the boards to say who was which robot.
-		if( m_practice_demo > 0 )
-			start_practice( m_practice_demo );
-
 		return true;
 	}
 
@@ -508,58 +499,6 @@ namespace p2sr::cm {
 		publish( );
 
 		return chosen;
-	}
-
-	// the run is the one the partner plays, with this runner as the
-	// partner, and the chamber starts with it.
-	bool ChamberPanel::practice_partner( std::int32_t row, std::int32_t runner ) {
-		const boards::board_row_t* bound = bound_row( row );
-		if( !bound || runner < 0 || runner > 1 || !bound->m_coop ) {
-			notice( "The chamber couldn't start with this partner" );
-			return false;
-		}
-
-		m_practice_demo = 0;
-		return start_practice( bound->m_demos[ runner ] );
-	}
-
-	// an older run doesn't say which robot each player was: practice waits
-	// for their demo to say (update asks again as the boards answer).
-	bool ChamberPanel::start_practice( std::int64_t demo ) {
-		const cm_actions_t& actions = m_sources.m_actions;
-		const bool          waited  = m_practice_demo == demo;
-		m_practice_demo             = 0;
-
-		if( m_index < 0 || !m_can_practice || !actions.m_partner_ready || demo <= 0 )
-			return false;
-
-		// does the client know which robot they were?
-		const char* map = cm_maps[ m_index ].m_file;
-		switch( actions.m_partner_ready( actions.m_context, map, demo ) ) {
-		case partner_ready_t::ready:
-			break;
-		case partner_ready_t::waiting:
-			m_practice_demo = demo;
-
-			if( !waited )
-				notice( "Reading this player's demo to see which robot they were" );
-
-			return false;
-		default:
-			notice( "Couldn't tell which robot this player was" );
-			return false;
-		}
-
-		// their run is the chamber's chosen one from now on.
-		const bool started = actions.m_practice_partner( actions.m_context, map, demo );
-		if( !started )
-			notice( "The chamber couldn't start with this partner" );
-
-		read_comparison( );
-		build_board( );
-		publish( );
-
-		return started;
 	}
 
 	bool ChamberPanel::watch_video( std::int32_t row, std::int32_t runner ) {
