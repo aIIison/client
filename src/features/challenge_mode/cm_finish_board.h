@@ -8,11 +8,14 @@
 #include <cstdint>
 #include <vector>
 
+// the finish screen's board: the places on it, the rows in view, and the PB
+// history's bars.
 namespace p2sr::cm {
+	// Settings, Leaderboards: where the board opens.
 	const setting_info_t& board_start_setting( ) noexcept;
 
-	// A compact index over the sorted cache. Only the window in view needs
-	// formatted text and avatars. A negative entry denotes a local time.
+	// one place on the board. only the places in view get text and pictures
+	// (finish_row). a negative entry is a time that is only on this computer.
 	struct finish_place_t {
 		std::int32_t  m_entry;
 		std::int32_t  m_ticks;
@@ -30,6 +33,9 @@ namespace p2sr::cm {
 		bool                          m_has_friends{ };
 	};
 
+	// the places in order, with the player's own where it belongs: their local
+	// PB (pb) when it beats their entry, else that entry. sorted_ids are their
+	// friends' SteamID64s; friends_only leaves everyone else out.
 	void build_finish_list( finish_list_t& list, const std::vector< leaderboard::board_entry_t >& entries,
 	                        const char* profile, const std::vector< std::uint64_t >& sorted_ids, std::int32_t pb,
 	                        bool friends_only );
@@ -70,6 +76,7 @@ namespace p2sr::cm {
 
 	inline constexpr std::size_t max_finish_board_rows{ 24 };
 
+	// a place as the board shows it; pb is what its gap is measured to.
 	finish_board_row_t finish_row( const finish_place_t&                            place,
 	                               const std::vector< leaderboard::board_entry_t >& entries, std::int32_t pb ) noexcept;
 

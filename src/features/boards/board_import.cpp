@@ -2,6 +2,7 @@
 
 #include "board_maps.h"
 #include "board_runs.h"
+#include "boards.h"
 #include "checkpoints.h"
 #include "challenge_mode/cm_model.h"
 #include "text.h"
@@ -9,6 +10,7 @@
 #include "run/timer.h"
 
 #include <algorithm>
+#include <chrono>
 #include <cstdio>
 #include <cstring>
 #include <system_error>
@@ -18,19 +20,23 @@ namespace p2sr::boards {
 		out.clear( );
 
 		for( const leaderboard::score_t& score : scores ) {
+			// only the maps the client knows, with a time.
 			const std::int32_t index = board_map_index( score.m_map );
 			if( index < 0 || score.m_score < 0 )
 				continue;
 
 			const char*        map   = cm_maps[ static_cast< std::size_t >( index ) ].m_file;
 			const std::int32_t ticks = ticks_from_centiseconds( score.m_score, default_interval_per_tick );
-			const auto         known = std::find_if(
-                out.begin( ), out.end( ), [ & ]( const board_pb_t& pb ) { return std::strcmp( pb.m_map, map ) == 0; } );
+
+			// a map the boards list twice keeps its best time.
+			const auto known = std::find_if(
+			    out.begin( ), out.end( ), [ & ]( const board_pb_t& pb ) { return std::strcmp( pb.m_map, map ) == 0; } );
 			if( known != out.end( ) ) {
 				known->m_ticks = std::min( known->m_ticks, ticks );
 				continue;
 			}
 
+			// the first time on this map.
 			board_pb_t pb{ };
 			copy_text( pb.m_map, map );
 			pb.m_ticks  = ticks;
@@ -45,8 +51,7 @@ namespace p2sr::boards {
 		if( !id )
 			return;
 
-		// the chamber's runs only; each replaced the one after it, and the
-		// oldest replaced nothing the boards know of.
+		// the chamber's own runs, newest first.
 		std::vector< const leaderboard::change_t* > runs;
 
 		for( const leaderboard::change_t& change : changes ) {
@@ -54,6 +59,7 @@ namespace p2sr::boards {
 				runs.push_back( &change );
 		}
 
+		// each run replaced the one after it; the oldest replaced none the boards know of.
 		for( std::size_t index = 0; index < runs.size( ); ++index ) {
 			pb_t pb{ };
 			copy_text( pb.m_map, map );
@@ -73,14 +79,13 @@ namespace p2sr::boards {
 		if( !map || !segments || count == 0 )
 			return;
 
-		// a segment is the time from the split before, as the store's golds
-		// count it for a run played here.
+		// the splits of the run that this chamber's rules name.
 		std::array< split_t, max_store_splits > splits{ };
 		const std::size_t matched = match_segments( set, segments, count, splits.data( ), max_store_splits );
 		if( matched == 0 )
 			return;
 
-		// the segment to the finish is every one after the last split.
+		// the finish is at the end of every segment.
 		std::int64_t total{ };
 
 		for( std::size_t index = 0; index < count; ++index )
@@ -90,13 +95,17 @@ namespace p2sr::boards {
 		copy_text( finish.m_name, triggers::finish_name( set ) );
 		finish.m_ticks = static_cast< std::int32_t >( total );
 
+		// turn the split times into segment times, as the store counts golds for a run played here.
 		std::array< split_t, max_run_segments > bests{ };
 		const std::size_t best_count = run_segments( splits.data( ), matched, finish, bests.data( ), bests.size( ) );
+
 		for( std::size_t index = 0; index < best_count; ++index ) {
 			const split_t& split = bests[ index ];
 			const auto     gold  = std::find_if( golds.begin( ), golds.end( ), [ & ]( const board_gold_t& known ) {
                 return std::strcmp( known.m_map, map ) == 0 && std::strcmp( known.m_segment.m_name, split.m_name ) == 0;
             } );
+
+			// a gold that is known already keeps the faster time.
 			if( gold != golds.end( ) ) {
 				gold->m_segment.m_ticks = std::min( gold->m_segment.m_ticks, split.m_ticks );
 				continue;
@@ -114,9 +123,13 @@ namespace p2sr::boards {
 		if( !buffer || size == 0 )
 			return;
 
+		const char* pb_word      = pbs == 1 ? "PB" : "PBs";
+		const char* gold_word    = golds == 1 ? "gold" : "golds";
+		const char* history_word = history == 1 ? "PB history entry" : "PB history entries";
+
 		std::snprintf( buffer, size, "Imported from the boards: %u %s, %u %s and %u %s", static_cast< unsigned >( pbs ),
-		               pbs == 1 ? "PB" : "PBs", static_cast< unsigned >( golds ), golds == 1 ? "gold" : "golds",
-		               static_cast< unsigned >( history ), history == 1 ? "PB history entry" : "PB history entries" );
+		               pb_word, static_cast< unsigned >( golds ), gold_word, static_cast< unsigned >( history ),
+		               history_word );
 	}
 
 	BoardImport::~BoardImport( ) {
@@ -125,13 +138,19 @@ namespace p2sr::boards {
 
 	void BoardImport::start( const char* profile, const char* user_data, std::int64_t interval_ms ) {
 		stop_loader( );
-		m_state       = import_state_t::running;
-		m_phase       = phase_t::scores;
+
+		// remember who to import, and how fast to ask.
 		m_profile     = profile ? profile : "";
 		m_user_data   = user_data ? user_data : "";
 		m_interval_ms = interval_ms;
-		m_next_at_ms  = 0;
-		m_request     = invalid_board_request;
+
+		// begin with their scores, right away.
+		m_state      = import_state_t::running;
+		m_phase      = phase_t::scores;
+		m_next_at_ms = 0;
+		m_request    = invalid_board_request;
+
+		// forget what an earlier import collected.
 		m_maps.clear( );
 		m_map_cursor = 0;
 		m_changes.clear( );
@@ -140,31 +159,34 @@ namespace p2sr::boards {
 		m_history.clear( );
 		m_golds.clear( );
 
-		// the sets are read while the first requests are out; without a
-		// folder (or a thread) there are none, and so no golds.
 		for( triggers::trigger_set_t& set : m_sets )
 			set = { };
 
+		// without a folder there are no trigger sets, and so no golds.
 		m_sets_ready.store( m_user_data.empty( ), std::memory_order_release );
 
 		if( m_user_data.empty( ) )
 			return;
 
+		// read the trigger sets while the first requests are out; without a thread there are none.
 		try {
-			m_loader = std::thread{ [ this ] {
-				std::string error;
-
-				for( std::size_t index = 0; index < cm_map_count; ++index ) {
-					if( !triggers::load_for_map( m_user_data.c_str( ), cm_maps[ index ].m_file, m_sets[ index ],
-					                             error ) )
-						m_sets[ index ] = { };
-				}
-
-				m_sets_ready.store( true, std::memory_order_release );
-			} };
+			m_loader = std::thread{ [ this ] { load_sets( ); } };
 		} catch( const std::system_error& ) {
 			m_sets_ready.store( true, std::memory_order_release );
 		}
+	}
+
+	// on the loader's thread: every chamber's trigger set.
+	void BoardImport::load_sets( ) {
+		std::string error;
+
+		for( std::size_t index = 0; index < cm_map_count; ++index ) {
+			if( !triggers::load_for_map( m_user_data.c_str( ), cm_maps[ index ].m_file, m_sets[ index ], error ) )
+				m_sets[ index ] = { };
+		}
+
+		// from here on the game thread may read them.
+		m_sets_ready.store( true, std::memory_order_release );
 	}
 
 	void BoardImport::cancel( Leaderboard* leaderboard ) {
@@ -200,56 +222,60 @@ namespace p2sr::boards {
 	void BoardImport::take( board_result_t& result ) {
 		m_request = invalid_board_request;
 
-		// a cached answer from when the boards were last reached is still
-		// the player's data; anything else stops the import.
-		if( result.m_status != board_status_t::ok && result.m_status != board_status_t::stale ) {
+		// a cached answer is still the player's data; anything else stops the import.
+		if( !has_data( result.m_status ) ) {
 			fail( );
 			return;
 		}
 
 		switch( m_phase ) {
 		case phase_t::scores:
-			import_pbs( result.m_scores, m_pbs );
-
-			for( const board_pb_t& pb : m_pbs ) {
-				const std::int32_t index = cm::map_index( pb.m_map );
-				if( index >= 0 )
-					m_maps.push_back( static_cast< std::size_t >( index ) );
-			}
-
-			std::sort( m_maps.begin( ), m_maps.end( ) );
-			m_map_cursor = 0;
-			m_phase      = m_maps.empty( ) ? phase_t::write : phase_t::changelog;
-
-			return;
+			take_scores( result );
+			break;
 		case phase_t::changelog:
 			m_changes = std::move( result.m_changes );
 			import_history( cm_maps[ m_maps[ m_map_cursor ] ].m_file, m_changes, m_history );
 			m_change_cursor = 0;
 			m_phase         = phase_t::segments;
 
-			return;
+			break;
 		case phase_t::segments: {
 			const std::size_t map = m_maps[ m_map_cursor ];
 			import_golds( m_sets[ map ], cm_maps[ map ].m_file, result.m_segments.data( ), result.m_segments.size( ),
 			              m_golds );
 
+			// that was the chamber's last run.
 			if( ++m_change_cursor >= m_changes.size( ) )
 				next_chamber( );
 
-			return;
+			break;
 		}
 		default:
-			return;
+			break;
 		}
 	}
 
+	// the scores say which chambers have a PB, and so a history to ask for.
+	void BoardImport::take_scores( const board_result_t& result ) {
+		import_pbs( result.m_scores, m_pbs );
+
+		for( const board_pb_t& pb : m_pbs ) {
+			const std::int32_t index = cm::map_index( pb.m_map );
+			if( index >= 0 )
+				m_maps.push_back( static_cast< std::size_t >( index ) );
+		}
+
+		std::sort( m_maps.begin( ), m_maps.end( ) );
+		m_map_cursor = 0;
+		m_phase      = m_maps.empty( ) ? phase_t::write : phase_t::changelog;
+	}
+
 	import_state_t BoardImport::step( Leaderboard& leaderboard, Store& store, std::int64_t now_ms ) {
+		// nothing to do while an answer is still out.
 		if( !running( ) || m_request != invalid_board_request )
 			return m_state;
 
-		// a chamber whose set has no split rules (or no runs) asks for no
-		// segments: nothing would match them.
+		// skip the chambers whose segments would match nothing: no split rules, or no runs.
 		while( m_phase == phase_t::segments ) {
 			if( !m_sets_ready.load( std::memory_order_acquire ) )
 				return m_state;
@@ -260,6 +286,7 @@ namespace p2sr::boards {
 			next_chamber( );
 		}
 
+		// every answer is in: write all of it at once.
 		if( m_phase == phase_t::write ) {
 			store.import_board( timer::cm_category, m_pbs.data( ), m_pbs.size( ), m_history.data( ), m_history.size( ),
 			                    m_golds.data( ), m_golds.size( ) );
@@ -269,9 +296,11 @@ namespace p2sr::boards {
 			return m_state;
 		}
 
+		// not too fast: the boards get a pause between two requests.
 		if( now_ms < m_next_at_ms )
 			return m_state;
 
+		// ask for what comes next.
 		switch( m_phase ) {
 		case phase_t::scores:
 			m_request = leaderboard.request_scores( m_profile.c_str( ) );
@@ -292,5 +321,115 @@ namespace p2sr::boards {
 
 		m_next_at_ms = now_ms + m_interval_ms;
 		return m_state;
+	}
+
+	// -- started and driven by Boards --
+
+	// the player's data is imported once per Steam ID, as soon as the game told
+	// who they are.
+	void Boards::first_import( ) {
+		Config* config = m_sources.m_config;
+		if( !m_sources.m_first_import || m_import.running( ) )
+			return;
+
+		if( !config || m_imported_setting == invalid_setting )
+			return;
+
+		// it was done for them already.
+		if( std::strcmp( config->text( m_imported_setting ), m_profile ) == 0 )
+			return;
+
+		start_import( );
+	}
+
+	bool Boards::import_again( ) {
+		// one runs already: say how far it got.
+		if( m_import.running( ) ) {
+			char text[ 96 ];
+
+			if( m_import.chamber_count( ) > 0 )
+				std::snprintf( text, sizeof( text ), "Importing your times from the boards: %u / %u chambers",
+				               static_cast< unsigned >( m_import.chambers_done( ) ),
+				               static_cast< unsigned >( m_import.chamber_count( ) ) );
+			else
+				copy_text( text, "Importing your times from the boards" );
+
+			toast( text, toast_t::info );
+			return true;
+		}
+
+		if( start_import( ) )
+			return true;
+
+		// say why it can't start.
+		if( !m_enabled || !m_installed || !m_sources.m_leaderboard )
+			toast( "Switch the leaderboards on to import your times", toast_t::warning );
+		else if( !m_profile[ 0 ] )
+			toast( "Your times can be imported once the game knows your Steam ID", toast_t::warning );
+		else
+			toast( "Your times can't be imported: the run history isn't available", toast_t::warning );
+
+		return false;
+	}
+
+	bool Boards::start_import( ) {
+		Store*     store      = m_sources.m_store;
+		const bool boards_on  = m_installed && m_enabled && m_sources.m_leaderboard;
+		const bool store_open = store && store->opened( );
+		if( !boards_on || !store_open || !m_profile[ 0 ] )
+			return false;
+
+		const std::int64_t interval_ms = m_sources.m_import_interval_ms > 0 ? m_sources.m_import_interval_ms
+		                                                                    : BoardImport::request_interval_ms;
+		cancel_import( );
+		m_import.start( m_profile, m_sources.m_user_data, interval_ms );
+		toast( "Importing your times from the boards", toast_t::info );
+		++m_revision;
+
+		return true;
+	}
+
+	void Boards::cancel_import( ) {
+		if( m_import.running( ) )
+			++m_revision;
+
+		m_import.cancel( m_sources.m_leaderboard );
+	}
+
+	// the import's next request, once its interval passed; its end.
+	void Boards::step_import( Leaderboard& source ) {
+		if( !m_import.running( ) || !m_sources.m_store )
+			return;
+
+		const std::int64_t now_ms = std::chrono::duration_cast< std::chrono::milliseconds >(
+		                                std::chrono::steady_clock::now( ).time_since_epoch( ) )
+		                                .count( );
+
+		const import_state_t state = m_import.step( source, *m_sources.m_store, now_ms );
+		if( state != import_state_t::running )
+			finish_import( state );
+	}
+
+	// done: remembered for this Steam ID, so the next start doesn't import
+	// again. failed: nothing was written, and the next start tries again.
+	void Boards::finish_import( import_state_t state ) {
+		++m_revision;
+
+		if( state == import_state_t::failed ) {
+			toast( "Your times couldn't be imported: the boards can't be reached. The next start tries again",
+			       toast_t::warning );
+
+			return;
+		}
+
+		Config* config = m_sources.m_config;
+		if( config && m_imported_setting != invalid_setting )
+			config->set_text( m_imported_setting, m_import.profile( ) );
+
+		// say what came in.
+		char text[ 128 ];
+		format_import_summary( m_import.pb_count( ), m_import.gold_count( ), m_import.history_count( ), text,
+		                       sizeof( text ) );
+		toast( text, toast_t::success );
 	}
 }

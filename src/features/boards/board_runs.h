@@ -18,17 +18,10 @@ namespace p2sr::triggers {
 	struct trigger_set_t;
 }
 
-// the split times of a run from a chamber's board. First the
-// boards' own: the segments they read from the run's demo when it carries
-// SAR's mtrigger data, matched to the chamber's split rules by name. Else
-// worked out from its demo: where the player was on
-// each tick, replayed through the chamber's split triggers, which works for
-// zone rules only. Else, for the pace, the path the player took in the
-// demo. The timer compares against them when it compares against the WR or
-// a run chosen on the Board tab. Matching, reading and replaying run on
-// RunReader's worker; the game thread only hands it the boards' answer or a
-// downloaded demo and picks the result up, and keeps the results in a
-// RunCache that never allocates.
+// the split times of a run from a chamber's board, so the timer can compare
+// against it. They come from the boards' own segments of the run, else from
+// its demo replayed through the chamber's split triggers. A run that gives
+// neither still has a path, which the timer shows the pace against.
 namespace p2sr::boards {
 	// how far a run's splits got. anything but ready leaves the comparison
 	// at the run's final time, with "-" for every split; path_only adds the
@@ -68,8 +61,8 @@ namespace p2sr::boards {
 	};
 
 	inline bool same_run( const run_key_t& left, const run_key_t& right ) noexcept {
-		return left.m_map == right.m_map && left.m_demo == right.m_demo && left.m_source == right.m_source &&
-		       left.m_changelog == right.m_changelog;
+		const bool same_demo = left.m_demo == right.m_demo && left.m_source == right.m_source;
+		return same_demo && left.m_map == right.m_map && left.m_changelog == right.m_changelog;
 	}
 
 	// one run's splits as the cache keeps them.
@@ -83,18 +76,15 @@ namespace p2sr::boards {
 		std::uint32_t                           m_used;        // 0: the slot is free
 	};
 
-	// the boards' segments of a run as splits of a chamber's set: a
-	// segment named "<set name> - <rule>" (or "<any category> - <rule>", or
-	// just "<rule>") is the split of that split rule, at the segments' ticks
-	// added up to its end, so segments the set doesn't have (an older or
-	// newer category) still count toward the time. an older category's
-	// name for one coop player's split ("Ground B", "Ground O", "<rule> -
-	// Blue") matches that player's rule. when no name matches but
-	// there is one segment per split rule plus the final one, they match in
-	// order, unless the set is one a demo replays (triggers::replayable),
-	// whose demo gives the times instead of a guess, or has one coop
-	// player's rules, whose order changes from run to run. returns the
-	// split count in run order; 0 when nothing matches.
+	// the boards' segments of a run as splits of a chamber's set, matched by
+	// name: "<set name> - <rule>", "<any category> - <rule>" or just "<rule>".
+	// segments without a rule still count toward the time. an older category's
+	// name for one coop player's split ("Ground B", "<rule> - Blue") matches that
+	// player's rule.
+	//
+	// when no name matches, a run with one segment per split rule and one for
+	// the finish is matched in order; see match_in_order.
+	// returns the split count in run order; 0 when nothing matches.
 	std::size_t match_segments( const triggers::trigger_set_t& set, const leaderboard::segment_t* segments,
 	                            std::size_t count, split_t* splits, std::size_t capacity );
 
@@ -136,21 +126,19 @@ namespace p2sr::boards {
 	void demo_path( const demos::demo_position_t* positions, std::size_t count,
 	                std::vector< timer::path_point_t >& path );
 
-	// works out a demo's split times for a map: reads where the player was
-	// on each tick (demos::read_run_positions_file) and replays the map's split set (user file, else base, as
-	// triggers::load_for_map) for challenge mode. when no split can be
-	// replayed, path gets the run's path (path_only). a single player run
-	// is placed in its demo by its own timer, a coop run on its
-	// commands' ticks from its timer's start (demos::coop_positions);
-	// without the timer final_ticks, the run's time, places it; no_time when
-	// unknown. run_start, when given, gets the tick the run starts on once
-	// the demo is read: the demo's own in single player, the server's in
-	// coop. with game_root (the folder holding bin), the set's entity and
-	// portal rules are judged from the demo's entity data and the map's
-	// outputs (demo_rules.h): the splits of the rules judged, when
-	// the unjudged ones only split; unjudged, when given, gets their names
-	// ("" for none), and every name when none of the splits are right.
-	// reads files: never on the game thread.
+	// works out a demo's split times for a map: where the player was on each
+	// tick, replayed through the map's trigger set (user file, else base, as
+	// triggers::load_for_map). when no split can be replayed, run_path gets the
+	// run's path (path_only). reads files: never on the game thread.
+	//
+	// final_ticks: the run's time, which places a coop run in its demo when the
+	// demo lacks its timer's start (demos::coop_positions); no_time when unknown.
+	// run_start: gets the tick the run starts on, the demo's own in single
+	// player and the server's in coop. may be null.
+	// game_root: the folder holding bin; with it, entity and portal rules are
+	// judged too (demo_rules.h). may be null.
+	// unjudged: gets the names of the rules that couldn't be judged, all of them
+	// when none of the splits are right. may be null.
 	run_status_t replay_demo( const char* path, const char* user_data, const char* map, std::int32_t final_ticks,
 	                          split_t* splits, std::size_t capacity, std::size_t& count,
 	                          std::vector< timer::path_point_t >& run_path, std::int32_t* run_start = nullptr,
@@ -216,6 +204,13 @@ namespace p2sr::boards {
 		bool queue( const run_key_t& key, std::string& path, std::vector< leaderboard::segment_t >& segments,
 		            std::int32_t final_ticks );
 		void work( );
+
+		// the oldest job in a state; null for none. m_mutex is held.
+		job_t* oldest_job( slot_t state ) noexcept;
+
+		// the worker's own job, without the lock.
+		run_status_t        read_job( job_t& job, std::size_t& count ) const;
+		static run_status_t unread_status( const job_t& job ) noexcept;
 
 		std::string                     m_user_data;
 		std::thread                     m_worker;

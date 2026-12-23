@@ -11,23 +11,30 @@
 #include <algorithm>
 #include <cstdio>
 
+// the finish screen's board column: the leaderboard or the splits and the PB
+// history, for the chamber the cursor is on.
 namespace p2sr::cm {
 	// the sparkline: the chamber's PB history, local and board PBs merged.
 	void CmFinishScreen::build_spark( const cm_map_t& map ) {
 		if( !m_sources.m_store )
 			return;
 
+		// the PBs of this computer and of the boards.
 		std::array< pb_t, max_history_sources >        local{ };
 		std::array< pb_record_t, max_history_sources > from_board{ };
-		std::array< pb_record_t, max_pb_bars + 1 >     merged{ };
 		const board_source_t                           source = board( );
+
 		const std::size_t local_count = m_sources.m_store->pb_history( map.m_file, timer::cm_category, local.data( ),
 		                                                               local.size( ) );
-		const std::size_t board_count = source.m_history ? source.m_history( source.m_context, map.m_file,
-		                                                                     from_board.data( ), from_board.size( ) )
-		                                                 : 0;
-		std::size_t       records     = merge_history( local.data( ), local_count, from_board.data( ), board_count,
-		                                               merged.data( ) + 1, merged.size( ) - 1 );
+		std::size_t       board_count{ };
+
+		if( source.m_history )
+			board_count = source.m_history( source.m_context, map.m_file, from_board.data( ), from_board.size( ) );
+
+		// merge them, leaving room in front.
+		std::array< pb_record_t, max_pb_bars + 1 > merged{ };
+		std::size_t records = merge_history( local.data( ), local_count, from_board.data( ), board_count,
+		                                     merged.data( ) + 1, merged.size( ) - 1 );
 
 		// a new PB is the newest, whether or not the store has it yet.
 		if( m_view.m_new_pb && ( records == 0 || merged[ 1 ].m_ticks != m_view.m_ticks ) ) {
@@ -39,6 +46,7 @@ namespace p2sr::cm {
 			           merged.begin( ) );
 		}
 
+		// draw them, when there is a history to show.
 		m_spark_count = build_pb_bars( merged.data( ), records, m_spark.data( ), m_spark.size( ) );
 		m_has_spark   = m_spark_count > 1;
 		if( !m_has_spark )
@@ -49,19 +57,25 @@ namespace p2sr::cm {
 		               m_spark[ m_spark_count - 1 ].m_time );
 	}
 
-	// The result remains the finished chamber even while the player browses.
+	// starts the column over for the chamber the cursor is on; refresh keeps the
+	// place the player looks at.
 	void CmFinishScreen::build_board( bool refresh ) {
-		const auto cursor = m_board_cursor;
-		const bool keep   = refresh && m_total > 0;
+		const std::int32_t cursor = m_board_cursor;
+		const bool         keep   = refresh && m_total > 0;
+
+		// nothing is known until the board is read.
 		m_board_count     = 0;
 		m_total           = 0;
 		m_board_cursor    = 0;
 		m_board_note[ 0 ] = '\0';
-		m_has_board = m_has_pb = m_can_wr = false;
+		m_has_board       = false;
+		m_has_pb          = false;
+		m_can_wr          = false;
 
 		if( !keep )
 			m_first = 0;
 
+		// is it another chamber than the one just run?
 		m_picking    = m_cursor >= 0 && m_cursor != m_current;
 		m_board_coop = m_cursor >= 0 && coop_map( cm_maps[ m_cursor ].m_file );
 		copy_text( m_picked, m_picking ? cm_maps[ m_cursor ].m_name : "" );
@@ -79,6 +93,7 @@ namespace p2sr::cm {
 			return;
 		}
 
+		// stay where the player was, else open at their place or at the WR.
 		if( keep ) {
 			m_board_cursor = std::min( cursor, m_total - 1 );
 			show_window( m_first );
@@ -87,6 +102,7 @@ namespace p2sr::cm {
 			focus_place( m_start_wr || !m_has_pb ? 0 : m_list.m_own, false );
 	}
 
+	// the splits are the finished run's, with its chamber's PB history under them.
 	void CmFinishScreen::show_splits( ) {
 		m_avatars.release( );
 		m_spark_count = 0;
@@ -102,6 +118,7 @@ namespace p2sr::cm {
 			return nullptr;
 		}
 
+		// ask for the board, which also says how fresh it is.
 		const char* map     = cm_maps[ m_cursor ].m_file;
 		const auto& browser = m_sources.m_browser;
 		m_panel             = { };
@@ -112,6 +129,7 @@ namespace p2sr::cm {
 		if( entries && !entries->empty( ) )
 			return entries;
 
+		// nothing to show: say why.
 		if( !m_board_note[ 0 ] )
 			copy_text( m_board_note, m_panel.m_loading ? "Loading the board" : "No times on this board yet." );
 
@@ -119,21 +137,25 @@ namespace p2sr::cm {
 	}
 
 	void CmFinishScreen::read_board( const std::vector< leaderboard::board_entry_t >& entries ) {
+		// the PB on this chamber.
 		const char*     map = cm_maps[ m_cursor ].m_file;
 		chamber_stats_t stats{ };
-		m_pb = m_sources.m_store && m_sources.m_store->chamber( map, timer::cm_category, stats ) ? stats.m_pb_ticks
-		                                                                                         : no_time;
+		const bool      stored = m_sources.m_store && m_sources.m_store->chamber( map, timer::cm_category, stats );
+		m_pb                   = stored ? stats.m_pb_ticks : no_time;
 
 		if( !m_picking ) {
+			// the store may not have this run yet.
 			const auto pb = m_view.m_new_pb ? m_view.m_ticks : m_view.m_previous_pb;
 			if( pb != no_time && ( m_pb == no_time || pb < m_pb ) )
 				m_pb = pb;
 
+			// the summary shows this board's WR.
 			const auto first     = boards::entry_row( entries.front( ), 0 );
 			m_view.m_board_known = true;
 			copy_text( m_view.m_world_record, first.m_time );
 		}
 
+		// put the player's own time in its place.
 		m_can_wr         = true;
 		m_cache_revision = m_sources.m_boards->revision( );
 		build_finish_list( m_list, entries, m_sources.m_boards->profile( ), m_friends, m_pb, m_friends_only );
@@ -143,6 +165,7 @@ namespace p2sr::cm {
 			const auto& own = m_list.m_places[ static_cast< std::size_t >( m_list.m_own ) ];
 			m_pb            = own.m_ticks;
 
+			// the summary shows their rank too.
 			if( !m_picking ) {
 				m_run_rank = m_list.m_global_rank;
 				display::format_rank( m_run_rank, m_view.m_rank, sizeof( m_view.m_rank ) );
@@ -156,16 +179,20 @@ namespace p2sr::cm {
 		m_has_board = m_total > 0;
 	}
 
+	// fills the rows in view from first on.
 	void CmFinishScreen::show_window( std::int32_t first ) {
 		if( !m_total || m_cursor < 0 )
 			return;
 
+		// the list was built from an older answer: refresh_boards builds it again.
 		const auto* entries = m_sources.m_boards->entries( cm_maps[ m_cursor ].m_file );
 		if( !entries || m_sources.m_boards->revision( ) != m_cache_revision )
 			return;
 
 		m_first       = std::clamp( first, 0, std::max( 0, m_total - m_capacity ) );
 		m_board_count = static_cast< std::size_t >( std::min( m_total - m_first, m_capacity ) );
+
+		// the rows, and the pictures and letters they need.
 		std::array< std::uint64_t, AvatarCache::capacity > portraits{ };
 		std::size_t                                        count{ };
 		std::uint32_t                                      scripts{ };
@@ -174,18 +201,23 @@ namespace p2sr::cm {
 			const auto  at    = m_first + static_cast< std::int32_t >( i );
 			const auto& place = m_list.m_places[ static_cast< std::size_t >( at ) ];
 			auto&       row   = m_board_rows[ row_window_slot( at, m_capacity ) ];
-			row               = finish_row( place, *entries, m_pb );
-			row.m_place       = at;
 
+			row         = finish_row( place, *entries, m_pb );
+			row.m_place = at;
+
+			// the run that just set this PB: its demo is on this computer.
 			if( row.m_you && !m_picking && m_view.m_new_pb && row.m_ticks == m_view.m_ticks && m_can_watch ) {
 				row.m_run      = true;
 				row.m_has_demo = true;
 			}
 
-			for( std::size_t side = 0; m_steam && row.m_coop && side < 2; ++side )
-				row.m_friends[ side ] = row.m_ids[ side ] &&
-				                        std::binary_search( m_friends.begin( ), m_friends.end( ), row.m_ids[ side ] );
+			// a coop run's friends.
+			for( std::size_t side = 0; m_steam && row.m_coop && side < 2; ++side ) {
+				const std::uint64_t id = row.m_ids[ side ];
+				row.m_friends[ side ]  = id && std::binary_search( m_friends.begin( ), m_friends.end( ), id );
+			}
 
+			// whose pictures to load.
 			if( m_steam ) {
 				if( !row.m_coop && row.m_profile && count < portraits.size( ) )
 					portraits[ count++ ] = row.m_profile;
@@ -194,6 +226,7 @@ namespace p2sr::cm {
 					portraits[ count++ ] = row.m_ids[ side ];
 			}
 
+			// which alphabets the names are in.
 			if( row.m_coop )
 				scripts |= missing_font_scripts( row.m_runners[ 0 ] ) | missing_font_scripts( row.m_runners[ 1 ] );
 			else
@@ -214,6 +247,7 @@ namespace p2sr::cm {
 		}
 	}
 
+	// moves the cursor to a place; nearest scrolls only as far as needed.
 	void CmFinishScreen::focus_place( std::int32_t index, bool nearest ) {
 		if( index < 0 || index >= m_total )
 			return;
@@ -230,9 +264,10 @@ namespace p2sr::cm {
 		if( wr ? !m_can_wr : !m_has_pb )
 			return;
 
-		m_column   = static_cast< std::int32_t >( finish_column_t::board );
+		focus( finish_column_t::board );
 		m_start_wr = wr;
 
+		// the WR may be nobody's friend, so it is shown on the whole board.
 		if( wr && m_friends_only ) {
 			m_friends_only = false;
 			build_board( );
@@ -249,8 +284,9 @@ namespace p2sr::cm {
 			return;
 		}
 
-		m_column       = static_cast< std::int32_t >( finish_column_t::board );
+		focus( finish_column_t::board );
 		m_friends_only = !m_friends_only;
+
 		if( m_friends_only )
 			m_start_wr = false;
 

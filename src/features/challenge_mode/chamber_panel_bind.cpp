@@ -1,3 +1,4 @@
+#include "callback.h"
 #include "chamber_panel.h"
 #include "cm_bind.h"
 #include "screen_input.h"
@@ -70,6 +71,7 @@ namespace p2sr::cm {
 
 	// the numbers, the runs tab and the toggles.
 	void ChamberPanel::bind_runs( model_binder_t& bind ) {
+		// the chamber's times.
 		bind.value( "eyebrow", m_detail.m_eyebrow );
 		bind.value( "name", m_detail.m_name );
 		bind.value( "pb", m_detail.m_pb );
@@ -79,11 +81,14 @@ namespace p2sr::cm {
 		bind.value( "has_gap", m_detail.m_has_gap );
 		bind.value( "gap_behind", m_detail.m_gap_behind );
 		bind.value( "rank", m_detail.m_rank );
+
+		// the runs tab's attempts.
 		bind.value( "median", m_detail.m_median );
 		bind.value( "session", m_detail.m_session );
 		bind.list( "bars", bar_fields, m_detail.m_bars.data( ), m_detail.m_bar_count );
 		bind.list( "resets", reset_fields, m_detail.m_resets.data( ), m_detail.m_reset_count );
 
+		// the toggles.
 		bind.value( "ghost", m_toggles[ 0 ] );
 		bind.value( "auto_restart", m_toggles[ 1 ] );
 		bind.value( "record_demo", m_toggles[ 2 ] );
@@ -97,6 +102,7 @@ namespace p2sr::cm {
 	}
 
 	void ChamberPanel::bind_board( model_binder_t& bind ) {
+		// the board and its rows.
 		bind.value( "has_board", m_has_board );
 		bind.value( "panel_tab", m_tab );
 		bind.value( "panel_waiting", m_waiting );
@@ -104,9 +110,13 @@ namespace p2sr::cm {
 		bind.value( "board_rank", m_panel.m_rank );
 		bind.value( "board_note", m_panel.m_note );
 		bind.value( "board_coop", m_board_coop );
+
+		// a demo on its way.
 		bind.value( "downloading", m_panel.m_downloading );
 		bind.value( "download_percent", m_panel.m_download_percent );
 		bind.value( "download", m_panel.m_download );
+
+		// what a row offers, and the run compared against.
 		bind.value( "can_compare", m_can_compare );
 		bind.value( "can_practice", m_can_practice );
 		bind.value( "comparing", m_panel.m_comparing );
@@ -124,67 +134,81 @@ namespace p2sr::cm {
 	}
 
 	void ChamberPanel::bind_events( model_binder_t& bind ) {
+		// Compare against.
 		Dropdown::source_t dropdown{ };
 		dropdown.m_context = this;
-		dropdown.m_fill    = &fill_comparisons;
-		dropdown.m_step    = &step_comparison;
-		dropdown.m_pick    = []( void* context, std::int32_t, std::size_t index ) {
-            static_cast< ChamberPanel* >( context )->choose_comparison( index );
-		};
+		dropdown.m_fill    = member_callback< &ChamberPanel::fill_comparisons >;
+		dropdown.m_step    = member_callback< &ChamberPanel::step_comparison >;
+		dropdown.m_pick    = member_callback< &ChamberPanel::pick_comparison >;
 
 		bind.list( "compare_rows", choice_fields, &m_compare, m_compare_count );
 		bind.also( m_dropdown.bind( *m_sources.m_ui, m_model, dropdown ) );
+		bind.event< &ChamberPanel::compare_with >( "compare_with" );
 
-		bind.event( "compare_with", []( void* context, const char* const* arguments, std::size_t count ) {
-			std::int32_t entry{ };
-			if( argument_number( arguments, count, entry ) && entry >= 0 )
-				static_cast< ChamberPanel* >( context )->choose_comparison( static_cast< std::size_t >( entry ) );
-		} );
-		bind.event( "toggle", []( void* context, const char* const* arguments, std::size_t count ) {
-			std::int32_t which{ };
-			if( argument_number( arguments, count, which ) && which >= 0 &&
-			    which < static_cast< std::int32_t >( toggle_t::count ) )
-				static_cast< ChamberPanel* >( context )->toggle( static_cast< toggle_t >( which ) );
-		} );
-		bind.event( "board_tab", []( void* context, const char* const* arguments, std::size_t count ) {
-			std::int32_t board{ };
-			if( argument_number( arguments, count, board ) )
-				static_cast< ChamberPanel* >( context )->show_board( board != 0 );
-		} );
-		bind.event( "watch_run", []( void* context, const char* const* arguments, std::size_t count ) {
-			std::int32_t row{ };
-			std::int32_t runner{ };
-			if( argument_number( arguments, count, row ) && argument_number( arguments, count, runner, 1 ) )
-				static_cast< ChamberPanel* >( context )->watch_run( row, runner );
-		} );
-		bind.event( "watch_video", []( void* context, const char* const* arguments, std::size_t count ) {
-			std::int32_t row{ };
-			std::int32_t runner{ };
-			if( argument_number( arguments, count, row ) && argument_number( arguments, count, runner, 1 ) )
-				static_cast< ChamberPanel* >( context )->watch_video( row, runner );
-		} );
+		// the toggles and the tabs.
+		bind.event< &ChamberPanel::toggle_event >( "toggle" );
+		bind.event< &ChamberPanel::board_tab_event >( "board_tab" );
+
+		// a board row's buttons.
+		bind.event( "watch_run", member_callback< &ChamberPanel::watch_run_event > );
+		bind.event( "watch_video", member_callback< &ChamberPanel::watch_video_event > );
 		bind.event< &ChamberPanel::compare_run >( "compare_run" );
-		bind.event( "practice_partner", []( void* context, const char* const* arguments, std::size_t count ) {
-			std::int32_t row{ };
-			std::int32_t runner{ };
-			if( argument_number( arguments, count, row ) && argument_number( arguments, count, runner, 1 ) )
-				static_cast< ChamberPanel* >( context )->practice_partner( row, runner );
-		} );
-		bind.event( "scroll_panel", []( void* context, const char* const* arguments, std::size_t count ) {
-			auto*        panel = static_cast< ChamberPanel* >( context );
-			std::int32_t first{ };
-			if( argument_number( arguments, count, first ) && first != panel->m_panel.m_first )
-				panel->show_window( first );
-		} );
-		bind.event( "panel_jump_to", []( void* context, const char* const* arguments, std::size_t count ) {
-			std::int32_t wr{ };
-			if( argument_number( arguments, count, wr ) )
-				static_cast< ChamberPanel* >( context )->jump_board( wr != 0 );
-		} );
-		bind.event( "cancel_download", []( void* context, const char* const*, std::size_t ) {
-			const cm_actions_t& actions = static_cast< ChamberPanel* >( context )->m_sources.m_actions;
-			if( actions.m_cancel_download )
-				actions.m_cancel_download( actions.m_context );
-		} );
+		bind.event( "practice_partner", member_callback< &ChamberPanel::practice_partner_event > );
+		bind.event< &ChamberPanel::cancel_download >( "cancel_download" );
+
+		// the board's scrolling.
+		bind.event< &ChamberPanel::scroll_panel >( "scroll_panel" );
+		bind.event< &ChamberPanel::panel_jump_to >( "panel_jump_to" );
+	}
+
+	void ChamberPanel::compare_with( std::int32_t entry ) {
+		if( entry >= 0 )
+			choose_comparison( static_cast< std::size_t >( entry ) );
+	}
+
+	void ChamberPanel::toggle_event( std::int32_t which ) {
+		if( which >= 0 && which < static_cast< std::int32_t >( toggle_t::count ) )
+			toggle( static_cast< toggle_t >( which ) );
+	}
+
+	void ChamberPanel::board_tab_event( std::int32_t board ) {
+		show_board( board != 0 );
+	}
+
+	void ChamberPanel::scroll_panel( std::int32_t first ) {
+		if( first != m_panel.m_first )
+			show_window( first );
+	}
+
+	void ChamberPanel::panel_jump_to( std::int32_t wr ) {
+		jump_board( wr != 0 );
+	}
+
+	void ChamberPanel::cancel_download( ) {
+		const cm_actions_t& actions = m_sources.m_actions;
+		if( actions.m_cancel_download )
+			actions.m_cancel_download( actions.m_context );
+	}
+
+	// watch_run(row, runner), and the same for the two below.
+	void ChamberPanel::watch_run_event( const char* const* arguments, std::size_t count ) {
+		std::int32_t row{ };
+		std::int32_t runner{ };
+		if( argument_number( arguments, count, row ) && argument_number( arguments, count, runner, 1 ) )
+			watch_run( row, runner );
+	}
+
+	void ChamberPanel::watch_video_event( const char* const* arguments, std::size_t count ) {
+		std::int32_t row{ };
+		std::int32_t runner{ };
+		if( argument_number( arguments, count, row ) && argument_number( arguments, count, runner, 1 ) )
+			watch_video( row, runner );
+	}
+
+	void ChamberPanel::practice_partner_event( const char* const* arguments, std::size_t count ) {
+		std::int32_t row{ };
+		std::int32_t runner{ };
+		if( argument_number( arguments, count, row ) && argument_number( arguments, count, runner, 1 ) )
+			practice_partner( row, runner );
 	}
 }

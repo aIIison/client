@@ -7,6 +7,8 @@
 #include <cmath>
 #include <limits>
 
+// a demo's split rules on entity inputs and portals: which of them the demo
+// shows, and when they fired.
 namespace p2sr::boards {
 	namespace {
 		// how far an input is followed back through relays and proxies.
@@ -47,18 +49,20 @@ namespace p2sr::boards {
 			           : 0;
 		}
 
+		// "door*" against "door_1".
+		bool prefix_matches( const std::string& pattern, const std::string& name ) noexcept {
+			return pattern.back( ) == '*' &&
+			       starts_without_case( name.c_str( ), pattern.c_str( ), pattern.size( ) - 1 );
+		}
+
 		// an entity name against an output's or a rule's target, either of
 		// which may end in '*'; names don't care for case in the engine.
 		bool names_match( const std::string& left, const std::string& right ) noexcept {
 			if( left.empty( ) || right.empty( ) )
 				return false;
 
-			const auto prefix = []( const std::string& pattern, const std::string& name ) {
-				return pattern.back( ) == '*' &&
-				       starts_without_case( name.c_str( ), pattern.c_str( ), pattern.size( ) - 1 );
-			};
-
-			return equal_without_case( left, right.c_str( ) ) || prefix( left, right ) || prefix( right, left );
+			return equal_without_case( left, right.c_str( ) ) || prefix_matches( left, right ) ||
+			       prefix_matches( right, left );
 		}
 
 		// follows inputs back to what sends them.
@@ -79,10 +83,11 @@ namespace p2sr::boards {
 				sources.clear( );
 				const std::string* parameter = rule.m_has_parameter ? &rule.m_parameter : nullptr;
 
+				// an entity by name.
 				if( !rule.m_target_name.empty( ) )
 					return input( rule.m_target_name, rule.m_input_name, parameter, 0, 0, sources );
 
-				// a class: each of its entities, by name, and the class.
+				// a class: the inputs sent to each of its entities by name.
 				bool any{ };
 
 				for( const demos::map_io_entity_t& entity : m_map.m_entities ) {
@@ -96,15 +101,15 @@ namespace p2sr::boards {
 						return false;
 				}
 
-				const bool by_class = std::any_of(
-				    m_map.m_outputs.begin( ), m_map.m_outputs.end( ), [ & ]( const demos::map_io_output_t& output ) {
-					    return equal_without_case( output.m_input, rule.m_input_name.c_str( ) ) &&
-					           names_match( output.m_target, rule.m_class_name );
-				    } );
+				if( !any )
+					return false;
 
-				return any &&
-				       ( !by_class || input( rule.m_class_name, rule.m_input_name, parameter, 0, 0, sources ) ) &&
-				       !sources.empty( );
+				// and those sent to the class itself.
+				if( sent( rule.m_class_name, rule.m_input_name.c_str( ) ) &&
+				    !input( rule.m_class_name, rule.m_input_name, parameter, 0, 0, sources ) )
+					return false;
+
+				return !sources.empty( );
 			}
 
 		private:
@@ -116,8 +121,8 @@ namespace p2sr::boards {
 					return false;
 
 				// a button used or pressed goes down, whoever did it.
-				if( !parameter &&
-				    ( equal_without_case( input_name, "Use" ) || equal_without_case( input_name, "Press" ) ) ) {
+				const bool press = equal_without_case( input_name, "Use" ) || equal_without_case( input_name, "Press" );
+				if( press && !parameter ) {
 					const std::size_t button = named( name );
 					if( button < m_map.m_entities.size( ) &&
 					    demos::is_button( m_map.m_entities[ button ].m_class_name ) ) {
@@ -128,8 +133,9 @@ namespace p2sr::boards {
 
 				// a movie played: the server has each player run its line, which
 				// the demo keeps (docs/re/coop.md, "The AMC intro").
-				if( !parameter && ( equal_without_case( input_name, "PlayMovieForAllPlayers" ) ||
-				                    equal_without_case( input_name, "PlayMovie" ) ) ) {
+				const bool play_movie = equal_without_case( input_name, "PlayMovieForAllPlayers" ) ||
+				                        equal_without_case( input_name, "PlayMovie" );
+				if( play_movie && !parameter ) {
 					const std::size_t movie = named( name );
 					if( movie < m_map.m_entities.size( ) &&
 					    equal_without_case( m_map.m_entities[ movie ].m_class_name, "logic_playmovie" ) ) {
@@ -138,12 +144,15 @@ namespace p2sr::boards {
 					}
 				}
 
+				// every output in the map that sends it; each has to be one the demo shows.
 				bool any{ };
 
 				for( std::size_t index = 0; index < m_map.m_outputs.size( ); ++index ) {
 					const demos::map_io_output_t& output = m_map.m_outputs[ index ];
-					if( !equal_without_case( output.m_input, input_name.c_str( ) ) ||
-					    !names_match( output.m_target, name ) || ( parameter && output.m_parameter != *parameter ) )
+					if( !sends( output, name, input_name.c_str( ) ) )
+						continue;
+
+					if( parameter && output.m_parameter != *parameter )
 						continue;
 
 					any = true;
@@ -155,24 +164,29 @@ namespace p2sr::boards {
 				if( any )
 					return true;
 
-				// nothing in the map sends it: a relay's own refire, after
-				// its outputs (docs/re/demo_entity_rules.md).
+				// nothing in the map does.
+				return equal_without_case( input_name, "EnableRefire" ) && refire( name, delay, depth, sources );
+			}
+
+			// a relay lets itself fire again, after its last output
+			// (docs/re/demo_entity_rules.md).
+			bool refire( const std::string& name, std::int32_t delay, int depth,
+			             std::vector< source_t >& sources ) const {
 				const std::size_t relay = named( name );
-				if( equal_without_case( input_name, "EnableRefire" ) && relay < m_map.m_entities.size( ) ) {
-					const demos::map_io_entity_t& entity = m_map.m_entities[ relay ];
-					if( !equal_without_case( entity.m_class_name, "logic_relay" ) || ( entity.m_spawnflags & 3 ) != 0 )
-						return false;
+				if( relay >= m_map.m_entities.size( ) )
+					return false;
 
-					float longest{ };
+				const demos::map_io_entity_t& entity = m_map.m_entities[ relay ];
+				if( !equal_without_case( entity.m_class_name, "logic_relay" ) || ( entity.m_spawnflags & 3 ) != 0 )
+					return false;
 
-					for( std::size_t output = 0; output < entity.m_output_count; ++output )
-						longest = std::max( longest, m_map.m_outputs[ entity.m_first_output + output ].m_delay );
+				// so it is as late as its longest delay.
+				float longest{ };
 
-					return this->input( name, "Trigger", nullptr, delay + delay_ticks( longest + 0.001f ), depth + 1,
-					                    sources );
-				}
+				for( std::size_t output = 0; output < entity.m_output_count; ++output )
+					longest = std::max( longest, m_map.m_outputs[ entity.m_first_output + output ].m_delay );
 
-				return false;
+				return input( name, "Trigger", nullptr, delay + delay_ticks( longest + 0.001f ), depth + 1, sources );
 			}
 
 			// the only entity called name; none (the map's count) for no
@@ -193,12 +207,64 @@ namespace p2sr::boards {
 				return found;
 			}
 
-			// whether anything in the map sends input to the entities called name.
+			// the output sends input to the entities called name.
+			static bool sends( const demos::map_io_output_t& output, const std::string& name,
+			                   const char* input_name ) noexcept {
+				return equal_without_case( output.m_input, input_name ) && names_match( output.m_target, name );
+			}
+
+			// whether anything in the map does.
 			bool sent( const std::string& name, const char* input_name ) const noexcept {
-				return std::any_of(
-				    m_map.m_outputs.begin( ), m_map.m_outputs.end( ), [ & ]( const demos::map_io_output_t& output ) {
-					    return equal_without_case( output.m_input, input_name ) && names_match( output.m_target, name );
-				    } );
+				for( const demos::map_io_output_t& output : m_map.m_outputs ) {
+					if( sends( output, name, input_name ) )
+						return true;
+				}
+
+				return false;
+			}
+
+			// a trigger fires output: the player touched it, or left it.
+			bool trigger_sender( std::size_t index, const demos::map_io_output_t& output, std::int32_t delay, int depth,
+			                     std::vector< source_t >& sources ) const {
+				const demos::map_io_entity_t& entity = m_map.m_entities[ index ];
+				const std::string&            fired  = output.m_output;
+
+				// one only some entities touch isn't the player's alone; in
+				// coop the partner touches it too.
+				if( m_coop || !entity.m_filter.empty( ) || ( entity.m_spawnflags & 1 ) == 0 )
+					return false;
+
+				// one that can be turned off may be off when touched.
+				if( !entity.m_target_name.empty( ) && sent( entity.m_target_name, "Disable" ) )
+					return false;
+
+				const bool leaves = equal_without_case( fired, "OnEndTouch" ) ||
+				                    equal_without_case( fired, "OnEndTouchAll" );
+				const bool touches = equal_without_case( fired, "OnStartTouch" ) ||
+				                     equal_without_case( fired, "OnStartTouchAll" ) ||
+				                     equal_without_case( fired, "OnTrigger" );
+				const bool catapults = equal_without_case( fired, "OnCatapulted" ) &&
+				                       equal_without_case( entity.m_class_name, "trigger_catapult" );
+				if( !leaves && !touches && !catapults )
+					return false;
+
+				const bool trigger_once = equal_without_case( entity.m_class_name, "trigger_once" );
+				if( leaves && trigger_once )
+					return false;
+
+				source_t source{ };
+				source.m_kind   = leaves ? source_kind_t::leave : source_kind_t::touch;
+				source.m_entity = index;
+				source.m_delay  = delay;
+				source.m_once   = output.m_times == 1 || trigger_once;
+
+				// one that starts off fires once something turns it on.
+				if( entity.m_start_disabled &&
+				    ( leaves || !input( entity.m_target_name, "Enable", nullptr, 0, depth + 1, source.m_enable ) ) )
+					return false;
+
+				sources.push_back( std::move( source ) );
+				return true;
 			}
 
 			// the entity at index fires output: what makes it.
@@ -213,38 +279,9 @@ namespace p2sr::boards {
 					return input( entity.m_target_name, "FireUser" + fired.substr( 6 ), nullptr, delay, depth + 1,
 					              sources );
 
-				if( starts_without_case( entity.m_class_name.c_str( ), "trigger_" ) && entity.m_box ) {
-					// one only some entities touch isn't the player's alone; in
-					// coop the partner touches it too. one that can be turned
-					// off may be off when touched.
-					if( m_coop || !entity.m_filter.empty( ) || ( entity.m_spawnflags & 1 ) == 0 ||
-					    ( !entity.m_target_name.empty( ) && sent( entity.m_target_name, "Disable" ) ) )
-						return false;
-
-					const bool trigger_once = equal_without_case( entity.m_class_name, "trigger_once" );
-					source_t   source{ source_kind_t::touch, index, delay, once || trigger_once };
-
-					if( equal_without_case( fired, "OnEndTouch" ) || equal_without_case( fired, "OnEndTouchAll" ) )
-						source.m_kind = source_kind_t::leave;
-					else if( !equal_without_case( fired, "OnStartTouch" ) &&
-					         !equal_without_case( fired, "OnStartTouchAll" ) &&
-					         !equal_without_case( fired, "OnTrigger" ) &&
-					         !( equal_without_case( fired, "OnCatapulted" ) &&
-					            equal_without_case( entity.m_class_name, "trigger_catapult" ) ) )
-						return false;
-
-					if( source.m_kind == source_kind_t::leave && trigger_once )
-						return false;
-
-					// one that starts off fires once something turns it on.
-					if( entity.m_start_disabled &&
-					    ( source.m_kind == source_kind_t::leave ||
-					      !input( entity.m_target_name, "Enable", nullptr, 0, depth + 1, source.m_enable ) ) )
-						return false;
-
-					sources.push_back( std::move( source ) );
-					return true;
-				}
+				// a trigger, from the player who meets its box.
+				if( starts_without_case( entity.m_class_name.c_str( ), "trigger_" ) && entity.m_box )
+					return trigger_sender( index, output, delay, depth, sources );
 
 				// any portal placed in its box: the moon shot's (sp_a4_finale4).
 				if( equal_without_case( entity.m_class_name, "func_portal_detector" ) && entity.m_box ) {
@@ -255,6 +292,7 @@ namespace p2sr::boards {
 					return true;
 				}
 
+				// a button that goes down or comes back up.
 				if( demos::is_button( entity.m_class_name ) ) {
 					if( equal_without_case( fired, "OnPressed" ) ) {
 						sources.push_back( { source_kind_t::press, index, delay, once } );
@@ -269,6 +307,7 @@ namespace p2sr::boards {
 					return false;
 				}
 
+				// a relay or a proxy only passes on what was sent to it.
 				if( equal_without_case( entity.m_class_name, "logic_relay" ) &&
 				    equal_without_case( fired, "OnTrigger" ) )
 					return !entity.m_start_disabled &&
@@ -279,10 +318,13 @@ namespace p2sr::boards {
 					return input( entity.m_target_name, fired, nullptr, delay, depth + 1, sources );
 
 				// a chamber door says it opens or closes as it is told to.
-				if( equal_without_case( entity.m_class_name, "prop_testchamber_door" ) &&
-				    ( equal_without_case( fired, "OnOpen" ) || equal_without_case( fired, "OnClose" ) ) )
-					return input( entity.m_target_name, equal_without_case( fired, "OnOpen" ) ? "Open" : "Close",
-					              nullptr, delay, depth + 1, sources );
+				if( equal_without_case( entity.m_class_name, "prop_testchamber_door" ) ) {
+					if( equal_without_case( fired, "OnOpen" ) )
+						return input( entity.m_target_name, "Open", nullptr, delay, depth + 1, sources );
+
+					if( equal_without_case( fired, "OnClose" ) )
+						return input( entity.m_target_name, "Close", nullptr, delay, depth + 1, sources );
+				}
 
 				return false;
 			}
@@ -294,15 +336,20 @@ namespace p2sr::boards {
 
 		// the player's box meets an entity's at a position.
 		bool inside( const demos::map_io_entity_t& entity, const vector_t& feet ) noexcept {
-			return feet.m_x + hull_half > entity.m_mins.m_x && feet.m_x - hull_half < entity.m_maxs.m_x &&
-			       feet.m_y + hull_half > entity.m_mins.m_y && feet.m_y - hull_half < entity.m_maxs.m_y &&
-			       feet.m_z + hull_height > entity.m_mins.m_z && feet.m_z < entity.m_maxs.m_z;
+			const bool meets_x = feet.m_x + hull_half > entity.m_mins.m_x && feet.m_x - hull_half < entity.m_maxs.m_x;
+			const bool meets_y = feet.m_y + hull_half > entity.m_mins.m_y && feet.m_y - hull_half < entity.m_maxs.m_y;
+			const bool meets_z = feet.m_z + hull_height > entity.m_mins.m_z && feet.m_z < entity.m_maxs.m_z;
+
+			return meets_x && meets_y && meets_z;
 		}
 
 		// a point in an entity's box.
 		bool contains( const demos::map_io_entity_t& entity, const vector_t& point ) noexcept {
-			return point.m_x >= entity.m_mins.m_x && point.m_x <= entity.m_maxs.m_x && point.m_y >= entity.m_mins.m_y &&
-			       point.m_y <= entity.m_maxs.m_y && point.m_z >= entity.m_mins.m_z && point.m_z <= entity.m_maxs.m_z;
+			const bool inside_x = point.m_x >= entity.m_mins.m_x && point.m_x <= entity.m_maxs.m_x;
+			const bool inside_y = point.m_y >= entity.m_mins.m_y && point.m_y <= entity.m_maxs.m_y;
+			const bool inside_z = point.m_z >= entity.m_mins.m_z && point.m_z <= entity.m_maxs.m_z;
+
+			return inside_x && inside_y && inside_z;
 		}
 
 		// a movie's line names the logic_playmovie last ("playvideo_exitcommand_nointerrupt
@@ -311,6 +358,7 @@ namespace p2sr::boards {
 			if( !starts_without_case( command.c_str( ), "playvideo_exitcommand" ) || name.empty( ) )
 				return false;
 
+			// the line's last word.
 			std::size_t end = command.size( );
 			while( end > 0 && ( command[ end - 1 ] == ' ' || command[ end - 1 ] == '\n' || command[ end - 1 ] == ';' ) )
 				--end;
@@ -327,12 +375,15 @@ namespace p2sr::boards {
 		// line between them.
 		std::int32_t crossing( const demos::map_io_entity_t& entity, const demos::demo_position_t& from,
 		                       const demos::demo_position_t& to, bool entering ) noexcept {
+			// the entity's box, grown by the player's, and the way the player went.
 			const float low[ 3 ]{ entity.m_mins.m_x - hull_half, entity.m_mins.m_y - hull_half,
 			                      entity.m_mins.m_z - hull_height };
 			const float high[ 3 ]{ entity.m_maxs.m_x + hull_half, entity.m_maxs.m_y + hull_half, entity.m_maxs.m_z };
 			const float start[ 3 ]{ from.m_origin.m_x, from.m_origin.m_y, from.m_origin.m_z };
 			const float end[ 3 ]{ to.m_origin.m_x, to.m_origin.m_y, to.m_origin.m_z };
-			float       fraction = entering ? 0.0f : 1.0f;
+
+			// how far along that way the last axis goes in, or the first one out.
+			float fraction = entering ? 0.0f : 1.0f;
 
 			for( int axis = 0; axis < 3; ++axis ) {
 				const float step = end[ axis ] - start[ axis ];
@@ -366,77 +417,128 @@ namespace p2sr::boards {
 			       std::fabs( press.m_position.m_z - entity.m_origin.m_z ) < 1.0f;
 		}
 
+		void source_ticks( const demos::map_io_t& map, const source_t& source, const demo_shows_t& shows,
+		                   std::vector< std::int32_t >& ticks );
+
+		constexpr std::int32_t always{ std::numeric_limits< std::int32_t >::min( ) };
+		constexpr std::int32_t never{ std::numeric_limits< std::int32_t >::max( ) };
+
+		// the tick a trigger is on from: the first of what turns it on.
+		std::int32_t turned_on_at( const demos::map_io_t& map, const source_t& source, const demo_shows_t& shows ) {
+			if( source.m_enable.empty( ) )
+				return always;
+
+			std::int32_t                on = never;
+			std::vector< std::int32_t > enabled;
+
+			for( const source_t& enable : source.m_enable ) {
+				source_ticks( map, enable, shows, enabled );
+
+				if( !enabled.empty( ) )
+					on = std::min( on, enabled.front( ) + enable.m_delay );
+			}
+
+			return on;
+		}
+
+		// the ticks the player's box met a trigger's on, or left it.
+		void touch_ticks( const demos::map_io_entity_t& entity, bool entering, std::int32_t on,
+		                  const std::vector< demos::demo_position_t >& positions, std::vector< std::int32_t >& ticks ) {
+			if( on == never )
+				return;
+
+			bool was{ };
+			bool turned_on = on == always;
+
+			for( std::size_t index = 0; index < positions.size( ); ++index ) {
+				const bool is = inside( entity, positions[ index ].m_origin );
+
+				if( !turned_on && positions[ index ].m_tick >= on ) {
+					// on with the player in it: it fires then.
+					turned_on = true;
+
+					if( is && entering )
+						ticks.push_back( on );
+				}
+				else if( turned_on && is != was && is == entering ) {
+					// between the last position and this one, but not before it was on.
+					const std::int32_t tick = index == 0 ? positions[ 0 ].m_tick
+					                                     : std::max( on, crossing( entity, positions[ index - 1 ],
+					                                                               positions[ index ], entering ) );
+					ticks.push_back( tick );
+				}
+
+				was = is;
+			}
+		}
+
+		// a portal was placed: a gate change says so.
+		bool portal_placed( const demos::gate_change_t& gate ) noexcept {
+			return gate.m_kind == demos::gate_kind_t::portal && gate.m_prop == demos::gate_prop_t::activated &&
+			       gate.m_value == 1;
+		}
+
+		// the ticks portals were placed in a detector's box on.
+		void portal_ticks( const demos::map_io_entity_t& entity, const demo_shows_t& shows,
+		                   std::vector< std::int32_t >& ticks ) {
+			if( !shows.m_gates )
+				return;
+
+			for( const demos::gate_change_t& gate : *shows.m_gates ) {
+				if( portal_placed( gate ) && contains( entity, gate.m_position ) )
+					ticks.push_back( shown_tick( shows, gate.m_tick ) );
+			}
+		}
+
+		// the ticks the player was told to play a movie on.
+		void movie_ticks( const demos::map_io_entity_t& entity, const demo_shows_t& shows,
+		                  std::vector< std::int32_t >& ticks ) {
+			if( !shows.m_commands )
+				return;
+
+			for( const demos::console_command_t& command : *shows.m_commands ) {
+				if( plays_movie( command.m_text, entity.m_target_name ) )
+					ticks.push_back( command.m_tick );
+			}
+		}
+
+		// the ticks a button went down on, or came back up.
+		void button_ticks( const demos::map_io_entity_t& entity, bool down, const demo_shows_t& shows,
+		                   std::vector< std::int32_t >& ticks ) {
+			if( !shows.m_presses )
+				return;
+
+			for( const demos::press_change_t& press : *shows.m_presses ) {
+				if( press.m_down != down || !same_button( entity, press ) )
+					continue;
+
+				const std::int32_t tick = shown_tick( shows, press.m_tick );
+				if( tick >= 0 )
+					ticks.push_back( tick );
+			}
+		}
+
 		// the ticks a source sends its input on.
 		void source_ticks( const demos::map_io_t& map, const source_t& source, const demo_shows_t& shows,
 		                   std::vector< std::int32_t >& ticks ) {
 			ticks.clear( );
 			const demos::map_io_entity_t& entity = map.m_entities[ source.m_entity ];
 
-			if( source.m_kind == source_kind_t::touch || source.m_kind == source_kind_t::leave ) {
-				// a trigger that starts off is on from the first of what
-				// turns it on.
-				std::int32_t on = std::numeric_limits< std::int32_t >::min( );
-
-				if( !source.m_enable.empty( ) ) {
-					on = std::numeric_limits< std::int32_t >::max( );
-					std::vector< std::int32_t > enabled;
-
-					for( const source_t& enable : source.m_enable ) {
-						source_ticks( map, enable, shows, enabled );
-
-						if( !enabled.empty( ) )
-							on = std::min( on, enabled.front( ) + enable.m_delay );
-					}
-				}
-
-				const std::vector< demos::demo_position_t >& positions = *shows.m_positions;
-				const bool                                   entering  = source.m_kind == source_kind_t::touch;
-				bool                                         was{ };
-				bool turned_on = on == std::numeric_limits< std::int32_t >::min( );
-
-				for( std::size_t index = 0;
-				     index < positions.size( ) && on != std::numeric_limits< std::int32_t >::max( ); ++index ) {
-					const bool is = inside( entity, positions[ index ].m_origin );
-
-					if( !turned_on && positions[ index ].m_tick >= on ) {
-						// on with the player in it: it fires then.
-						turned_on = true;
-
-						if( is && entering )
-							ticks.push_back( on );
-					}
-					else if( turned_on && is != was && is == entering ) {
-						ticks.push_back( index == 0 ? positions[ 0 ].m_tick
-						                            : std::max( on, crossing( entity, positions[ index - 1 ],
-						                                                      positions[ index ], entering ) ) );
-					}
-
-					was = is;
-				}
-			}
-			else if( source.m_kind == source_kind_t::portal ) {
-				for( std::size_t index = 0; shows.m_gates && index < shows.m_gates->size( ); ++index ) {
-					const demos::gate_change_t& gate = ( *shows.m_gates )[ index ];
-					if( gate.m_kind == demos::gate_kind_t::portal && gate.m_prop == demos::gate_prop_t::activated &&
-					    gate.m_value == 1 && contains( entity, gate.m_position ) )
-						ticks.push_back( shown_tick( shows, gate.m_tick ) );
-				}
-			}
-			else if( source.m_kind == source_kind_t::movie ) {
-				for( std::size_t index = 0; shows.m_commands && index < shows.m_commands->size( ); ++index ) {
-					if( plays_movie( ( *shows.m_commands )[ index ].m_text, entity.m_target_name ) )
-						ticks.push_back( ( *shows.m_commands )[ index ].m_tick );
-				}
-			}
-			else if( shows.m_presses ) {
-				const bool down = source.m_kind == source_kind_t::press;
-
-				for( const demos::press_change_t& press : *shows.m_presses ) {
-					const std::int32_t tick =
-					    press.m_down == down && same_button( entity, press ) ? shown_tick( shows, press.m_tick ) : -1;
-					if( tick >= 0 )
-						ticks.push_back( tick );
-				}
+			switch( source.m_kind ) {
+			case source_kind_t::touch:
+			case source_kind_t::leave:
+				touch_ticks( entity, source.m_kind == source_kind_t::touch, turned_on_at( map, source, shows ),
+				             *shows.m_positions, ticks );
+				break;
+			case source_kind_t::portal:
+				portal_ticks( entity, shows, ticks );
+				break;
+			case source_kind_t::movie:
+				movie_ticks( entity, shows, ticks );
+				break;
+			default:
+				button_ticks( entity, source.m_kind == source_kind_t::press, shows, ticks );
+				break;
 			}
 
 			if( source.m_once && ticks.size( ) > 1 )
@@ -451,13 +553,15 @@ namespace p2sr::boards {
 		const Senders           senders{ map ? *map : none, coop };
 		std::vector< source_t > sources;
 
+		// what does the demo show of each rule?
 		for( std::size_t index = 0; index < set.m_rules.size( ); ++index ) {
 			const triggers::rule_t& rule = set.m_rules[ index ];
-			if( triggers::replayable_rule( set, rule ) )
-				judged[ index ] = rule.m_kind == triggers::rule_kind_t::flags ||
-				                          rule.m_kind == triggers::rule_kind_t::end
-				                      ? judgement_t::skipped
-				                      : judgement_t::judged;
+			if( triggers::replayable_rule( set, rule ) ) {
+				// the positions show it; a rule that only ends the run is left to the boards' time.
+				const bool ends = rule.m_kind == triggers::rule_kind_t::flags ||
+				                  rule.m_kind == triggers::rule_kind_t::end;
+				judged[ index ] = ends ? judgement_t::skipped : judgement_t::judged;
+			}
 			else if( rule.m_kind == triggers::rule_kind_t::portal )
 				judged[ index ] = judgement_t::judged;
 			else if( rule.m_kind == triggers::rule_kind_t::entity && map && senders.rule( rule, sources ) )
@@ -491,9 +595,10 @@ namespace p2sr::boards {
 			const triggers::action_t action = rule.m_action == triggers::action_t::inherit ? set.m_default_action
 			                                                                               : rule.m_action;
 			const bool start = action == triggers::action_t::start || action == triggers::action_t::force_start;
+			const bool minor = action == triggers::action_t::split || action == triggers::action_t::stop;
 
-			if( judged[ index ] == judgement_t::unjudged && action != triggers::action_t::split &&
-			    action != triggers::action_t::stop )
+			// one that starts, pauses or resumes the run is missing: every time after it is wrong.
+			if( judged[ index ] == judgement_t::unjudged && !minor )
 				return false;
 
 			starts = starts || start;
@@ -526,6 +631,7 @@ namespace p2sr::boards {
 		std::vector< std::int32_t > ticks;
 		bool                        portals{ };
 
+		// the entity rules: every time one of their senders fired.
 		for( std::size_t index = 0; index < set.m_rules.size( ); ++index ) {
 			const triggers::rule_t& rule = set.m_rules[ index ];
 
@@ -548,16 +654,20 @@ namespace p2sr::boards {
 		// a portal placed: its gun's player (an edict, 1 or 2) and which one.
 		if( portals && shows.m_gates ) {
 			for( const demos::gate_change_t& gate : *shows.m_gates ) {
-				const std::int32_t tick = gate.m_kind == demos::gate_kind_t::portal &&
-				                                  gate.m_prop == demos::gate_prop_t::activated && gate.m_value == 1
-				                              ? shown_tick( shows, gate.m_tick )
-				                              : -1;
-				if( tick >= 0 )
-					events.push_back(
-					    { tick, nullptr, gate.m_owner == 2 ? 1 : 0, gate.m_portal == 2 ? 1 : 0, gate.m_position } );
+				const std::int32_t tick = portal_placed( gate ) ? shown_tick( shows, gate.m_tick ) : -1;
+				if( tick < 0 )
+					continue;
+
+				triggers::replay_event_t event{ };
+				event.m_tick     = tick;
+				event.m_player   = gate.m_owner == 2 ? 1 : 0;
+				event.m_portal   = gate.m_portal == 2 ? 1 : 0;
+				event.m_position = gate.m_position;
+				events.push_back( event );
 			}
 		}
 
+		// in tick order; those of one tick stay in the rules' order.
 		std::stable_sort( events.begin( ), events.end( ),
 		                  []( const triggers::replay_event_t& left, const triggers::replay_event_t& right ) {
 			                  return left.m_tick < right.m_tick;
@@ -581,6 +691,7 @@ namespace p2sr::boards {
 		if( !read )
 			return;
 
+		// read what the demo shows of them.
 		std::vector< demos::press_change_t >    presses;
 		std::vector< demos::gate_change_t >     gates;
 		std::vector< demos::server_tick_t >     ticks;
@@ -588,10 +699,19 @@ namespace p2sr::boards {
 		demos::read_presses( bytes, size, presses );
 		demos::read_gate_changes( bytes, size, demos::seen_by_blue, gates );
 
+		// a coop run's positions are on the server's clock already.
 		if( !coop )
 			demos::read_server_ticks( bytes, size, ticks );
 
 		demos::read_console_commands( bytes, size, commands );
-		rule_events( io, set, judged, { &positions, &presses, &gates, &ticks, coop, &commands }, events );
+
+		demo_shows_t shows{ };
+		shows.m_positions    = &positions;
+		shows.m_presses      = &presses;
+		shows.m_gates        = &gates;
+		shows.m_server_ticks = &ticks;
+		shows.m_coop         = coop;
+		shows.m_commands     = &commands;
+		rule_events( io, set, judged, shows, events );
 	}
 }

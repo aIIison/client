@@ -7,6 +7,8 @@
 #include <algorithm>
 #include <cstdio>
 
+// what the run-finished panel says about an attempt, and whether it goes to the
+// boards.
 namespace p2sr::cm {
 	namespace {
 		// one phrase per run mode reason, in its order.
@@ -90,16 +92,19 @@ namespace p2sr::cm {
 	}
 
 	bool may_upload( const upload_check_t& check, const char*& why ) noexcept {
+		// a scripted check never goes to the boards.
 		if( check.m_test_mode ) {
 			why = test_phrase;
 			return false;
 		}
 
+		// nor does a run nobody timed.
 		if( !check.m_timed ) {
 			why = untimed_phrase;
 			return false;
 		}
 
+		// nor one that doesn't count.
 		if( const char* reason = not_counted_reason( check.m_practice, check.m_not_legal ) ) {
 			why = reason;
 			return false;
@@ -131,7 +136,10 @@ namespace p2sr::cm {
 		}
 	}
 
+	// -- the panel --
+
 	namespace {
+		// which chamber this was, and which one Next starts.
 		void name_chambers( const char* map, finish_view_t& view ) {
 			if( view.m_index >= 0 ) {
 				format_eyebrow( view.m_index, view.m_eyebrow, sizeof( view.m_eyebrow ) );
@@ -157,9 +165,14 @@ namespace p2sr::cm {
 			view.m_previous_pb = input.m_previous_pb;
 			timer::format_time( input.m_ticks, view.m_time, sizeof( view.m_time ) );
 			display::format_time( input.m_previous_pb, view.m_pb, sizeof( view.m_pb ) );
+
+			// how far from it?
 			view.m_has_delta = display::format_gap( input.m_ticks, input.m_previous_pb, view.m_delta,
 			                                        sizeof( view.m_delta ), view.m_behind );
-			view.m_new_pb = view.m_saved && ( input.m_previous_pb == no_time || input.m_ticks < input.m_previous_pb );
+
+			// is it a new PB? a first finish is one too.
+			const bool faster = input.m_previous_pb == no_time || input.m_ticks < input.m_previous_pb;
+			view.m_new_pb     = view.m_saved && faster;
 
 			// the PB that still stands is just "PB"; a new one makes it the previous.
 			copy_text( view.m_pb_label, view.m_new_pb ? "Previous PB" : "PB" );
@@ -170,6 +183,8 @@ namespace p2sr::cm {
 		// save columns or the sum of best.
 		void count_golds( const finish_input_t& input, finish_view_t& view ) {
 			view.m_golds_shown = !input.m_check.m_practice;
+
+			// how many were set?
 			std::size_t golds{ };
 
 			for( std::size_t index = 0; input.m_splits && index < input.m_split_count; ++index )
@@ -191,8 +206,8 @@ namespace p2sr::cm {
 				std::snprintf( view.m_golds, sizeof( view.m_golds ), "%zu new gold%s \xC2\xB7 %zu split%s", golds,
 				               golds == 1 ? "" : "s", input.m_split_count, plural );
 
-			display::format_time( view.m_golds_shown ? input.m_sum_of_best : no_time, view.m_sum_of_best,
-			                      sizeof( view.m_sum_of_best ) );
+			const std::int32_t sum_of_best = view.m_golds_shown ? input.m_sum_of_best : no_time;
+			display::format_time( sum_of_best, view.m_sum_of_best, sizeof( view.m_sum_of_best ) );
 		}
 
 		// each split; a gold one only marked as such when the attempt counts,
@@ -203,12 +218,15 @@ namespace p2sr::cm {
 			for( std::size_t index = 0; index < view.m_split_count; ++index ) {
 				const timer::live_split_t& live = input.m_splits[ index ];
 				finish_split_t&            row  = view.m_splits[ index ];
+
+				// its name and time.
 				copy_text( row.m_name, live.m_split.m_name );
 				copy_text( row.m_split, live.m_split.m_name );
 				row.m_ticks = live.m_split.m_ticks;
 				timer::format_time( live.m_split.m_ticks, row.m_time, sizeof( row.m_time ) );
-				const bool gold = view.m_golds_shown && live.m_new_gold;
-				row.m_gold      = gold && view.m_saved;
+
+				const bool golds_count = view.m_golds_shown && view.m_saved;
+				row.m_gold             = live.m_new_gold && golds_count;
 
 				if( !input.m_players )
 					continue;
@@ -218,8 +236,8 @@ namespace p2sr::cm {
 				copy_text( row.m_name, players.m_name );
 				pill_view( players.m_players[ 0 ], row.m_blue );
 				pill_view( players.m_players[ 1 ], row.m_orange );
-				row.m_blue.m_gold   = row.m_blue.m_gold && view.m_golds_shown && view.m_saved;
-				row.m_orange.m_gold = row.m_orange.m_gold && view.m_golds_shown && view.m_saved;
+				row.m_blue.m_gold   = row.m_blue.m_gold && golds_count;
+				row.m_orange.m_gold = row.m_orange.m_gold && golds_count;
 			}
 		}
 
@@ -227,6 +245,7 @@ namespace p2sr::cm {
 		void tell_status( const finish_input_t& input, finish_view_t& view ) {
 			const char* reason = not_counted_reason( input.m_check.m_practice, input.m_check.m_not_legal );
 
+			// was it saved, and if not, what would make the next one count?
 			if( view.m_saved )
 				copy_text( view.m_status, "Saved" );
 			else if( reason ) {
@@ -237,6 +256,7 @@ namespace p2sr::cm {
 				copy_text( view.m_status, "Not saved" );
 			}
 
+			// does the game send it to the boards?
 			const char* why{ };
 			if( may_upload( input.m_check, why ) )
 				copy_text( view.m_boards, input.m_cheat_session ? marked_text : submitted_text );
@@ -252,6 +272,7 @@ namespace p2sr::cm {
 	}
 
 	void build_finish( const finish_input_t& input, finish_view_t& view ) {
+		// which chamber, and does the attempt count?
 		view              = { };
 		view.m_index      = input.m_map ? map_index( input.m_map ) : -1;
 		view.m_next       = next_chamber( view.m_index );
@@ -268,6 +289,7 @@ namespace p2sr::cm {
 		if( input.m_partner_sync )
 			partner_waits( *input.m_partner_sync, view );
 
+		// the time, the golds and the splits.
 		compare_pb( input, view );
 		count_golds( input, view );
 		list_splits( input, view );
@@ -291,9 +313,12 @@ namespace p2sr::cm {
 			const split_t*     reference = splits ? timer::find_split( splits, count, row.m_split ) : nullptr;
 			const std::int32_t ticks     = reference ? reference->m_ticks : no_time;
 			std::int64_t       centiseconds{ };
+
+			// the comparison's time at this split.
 			row.m_compared = ticks != no_time;
 			display::format_time( ticks, row.m_compare, sizeof( row.m_compare ) );
 
+			// and how far from it this run was.
 			if( timer::delta_centiseconds( row.m_ticks, ticks, centiseconds ) )
 				timer::format_delta_centiseconds( centiseconds, row.m_delta, sizeof( row.m_delta ) );
 			else
@@ -303,6 +328,7 @@ namespace p2sr::cm {
 			row.m_behind = row.m_compared && centiseconds > 0;
 		}
 
+		// the footer: the final time against the comparison's.
 		std::snprintf( view.m_gap_label, sizeof( view.m_gap_label ), "Gap to %s",
 		               timer::comparison_short_label( comparison ) );
 		view.m_has_gap = display::format_gap( view.m_ticks, final_ticks, view.m_gap, sizeof( view.m_gap ),
