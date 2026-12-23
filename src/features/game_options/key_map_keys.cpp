@@ -25,7 +25,7 @@ namespace p2sr::game_options {
 	}
 
 	bool KeyMapScreen::key( std::int32_t key, bool shift, bool control ) {
-		// the map search's field had it.
+		// a search field had it.
 		if( key == m_field_key ) {
 			m_field_key = -1;
 			return true;
@@ -85,9 +85,12 @@ namespace p2sr::game_options {
 		if( m_choosing_maps ) {
 			m_choosing_maps = false;
 		}
-		else if( m_pick != pick_t::none || m_zone != zone_t::board ) {
-			m_pick = pick_t::none;
+		else if( m_adding || m_zone != zone_t::board ) {
+			m_adding = false;
 			enter_board( );
+		}
+		else if( m_action_query[ 0 ] ) {
+			m_action_query[ 0 ] = '\0';
 		}
 		else {
 			return false;
@@ -123,8 +126,11 @@ namespace p2sr::game_options {
 
 	void KeyMapScreen::press( ) {
 		if( m_zone == zone_t::board ) {
-			if( m_can_give )
-				start_pick( pick_t::give );
+			// to the list, from what the key does now.
+			if( takes_action( ) ) {
+				enter_actions( );
+				publish( );
+			}
 		}
 		else if( m_zone == zone_t::panel ) {
 			act( m_control );
@@ -145,12 +151,12 @@ namespace p2sr::game_options {
 			return;
 		}
 
-		if( m_zone == zone_t::actions || !m_can_clear )
+		if( m_zone == zone_t::actions || !takes_action( ) || m_job_count == 0 )
 			return;
 
 		const bool done = m_editor.clear( code, place( ) );
 
-		open_place_job( );
+		open_job( -1 );
 		edited( done );
 	}
 
@@ -184,6 +190,12 @@ namespace p2sr::game_options {
 	}
 
 	void KeyMapScreen::move_on_board( std::int32_t across, std::int32_t down ) {
+		// without a key it starts on W.
+		if( chosen( ) >= m_board.size( ) ) {
+			select_key( settings::key_named( "w" ) );
+			return;
+		}
+
 		const board_part_t hidden = m_pad ? board_part_t::mouse : board_part_t::number_pad;
 		const std::size_t  next   = next_key( m_board, chosen( ), across, down, hidden );
 
@@ -251,13 +263,13 @@ namespace p2sr::game_options {
 		m_action_focus = -1;
 	}
 
-	// left and right change the filter. up is the board again, unless it asks for an action.
+	// left and right change the filter, and up is the board again.
 	void KeyMapScreen::move_in_filters( std::int32_t across, std::int32_t down ) {
 		if( across != 0 )
 			set_filter( m_filter + across );
 		else if( down > 0 )
 			enter_actions( );
-		else if( m_pick == pick_t::none )
+		else
 			enter_board( );
 	}
 
@@ -280,9 +292,7 @@ namespace p2sr::game_options {
 
 		// left from the first column is the panel.
 		if( across < 0 && column == 0 ) {
-			if( m_pick == pick_t::none )
-				enter_panel( );
-
+			enter_panel( );
 			return;
 		}
 

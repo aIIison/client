@@ -1,4 +1,4 @@
-// what the chosen key does: its jobs with how and where each works, and the buttons for the key itself.
+// what the chosen key does: its jobs, each with an x and its rare options under More, and Add another.
 #include "key_map_screen.h"
 
 #include "settings/settings_keys.h"
@@ -51,24 +51,29 @@ namespace p2sr::game_options {
 	}
 
 	void KeyMapScreen::publish_panel( ) {
-		const bool escape = chosen_code( ) == settings::key_escape;
-
 		// "X does", "X in challenge mode".
 		std::string title = m_map.face( chosen_code( ), place( ) ).m_job.empty( ) ? "does nothing" : "does";
 
-		if( place( ) != map_place_t::everywhere ) {
-			title      = map_place_label( place( ) );
-			title[ 0 ] = lowercase( title[ 0 ] );
-			title      = "in " + title;
-		}
+		if( place( ) != map_place_t::everywhere )
+			title = in_place( place( ) );
+		if( chosen_code( ) == settings::key_escape )
+			title = "opens the menu";
+		if( chosen_code( ) == settings::key_none )
+			title = "Pick a key";
 
 		copy_text( m_key_name, short_key_name( chosen_code( ) ) );
-		copy_text( m_title, escape ? "opens the menu" : title.c_str( ) );
+		copy_text( m_title, title );
+		copy_text( m_help, help_text( ) );
 
 		m_lines.clear( );
 		publish_jobs( );
 		publish_maps( );
-		publish_buttons( );
+
+		// Add another, under the jobs.
+		m_can_add = takes_action( ) && m_job_count > 0;
+		m_adding  = m_adding && m_can_add;
+		if( m_can_add )
+			m_lines.push_back( { map_control::add } );
 
 		// what the keyboard is on may be gone.
 		bool there = false;
@@ -77,6 +82,17 @@ namespace p2sr::game_options {
 
 		if( m_zone == zone_t::panel && !there )
 			enter_panel( );
+	}
+
+	// what to do next, and what a place's tab changes.
+	std::string KeyMapScreen::help_text( ) const {
+		if( chosen_code( ) == settings::key_none )
+			return "Click a key or press it, then click what it should do. Or click an action first, then press its "
+			       "key.";
+		if( place( ) != map_place_t::everywhere )
+			return "Changes here only count " + in_place( place( ) ) + ".";
+
+		return "A click on an action puts it here. Drag this key onto another one to swap them.";
 	}
 
 	void KeyMapScreen::publish_jobs( ) {
@@ -101,6 +117,8 @@ namespace p2sr::game_options {
 
 		if( m_refused )
 			copy_text( m_note, "That couldn't be done: the key can't take it, or your custom actions are full." );
+		else if( m_wait == wait_t::swap )
+			copy_text( m_note, "Press the key to swap with, or click it above. Esc cancels." );
 	}
 
 	// a place shows what the key does there and everywhere; Everywhere shows it all.
@@ -109,8 +127,10 @@ namespace p2sr::game_options {
 	}
 
 	void KeyMapScreen::show_job( const key_job_t& job, std::size_t index, bool open ) {
-		const bool remap = job.m_source == key_source_t::remap;
-		const bool usual = place( ) != map_place_t::everywhere && job.m_place.empty( );
+		const bool       remap      = job.m_source == key_source_t::remap;
+		const bool       usual      = place( ) != map_place_t::everywhere && job.m_place.empty( );
+		const key_face_t face       = m_map.face( chosen_code( ), place( ) );
+		const bool       only_usual = usual && !face.m_lit && !face.m_warning;
 
 		job_view_t& view = m_jobs[ m_job_count++ ];
 		view             = { };
@@ -118,42 +138,44 @@ namespace p2sr::game_options {
 		copy_text( view.m_name, m_map.name_of( job ).m_label );
 		copy_text( view.m_detail, detail_of( job ) );
 
-		// a place changes what is its own; the rest is a step away.
-		view.m_change = !remap && !usual;
-		view.m_remove = !remap && !usual;
-		view.m_go_to  = remap || usual;
-
-		view.m_edit = !usual && own_action( job );
+		// under a place, what the key does everywhere can only be held back there; the rest is that tab's.
+		view.m_more   = !remap && !usual;
+		view.m_remove = !remap && ( !usual || only_usual );
+		view.m_go_to  = remap;
+		view.m_edit   = !usual && own_action( job );
 
 		// its place, unless that is just the one picked.
 		const std::string label = settings::place_label( job.m_place );
 		if( label != map_place_label( place( ) ) )
 			copy_text( view.m_place, label );
 
-		// the keyboard's way through it.
-		std::vector< std::int32_t > line;
-
-		if( !view.m_go_to )
-			line.push_back( view.m_base + map_control::open );
-		if( view.m_edit )
-			line.push_back( view.m_base + map_control::edit );
-		if( view.m_change )
-			line.push_back( view.m_base + map_control::change );
-		if( view.m_remove )
-			line.push_back( view.m_base + map_control::remove );
-		if( view.m_go_to )
-			line.push_back( view.m_base + map_control::go_to );
-
-		m_lines.push_back( line );
-
 		view.m_mode     = -1;
 		view.m_runs_too = -1;
-		view.m_open     = open && !view.m_go_to;
+		view.m_open     = open && view.m_more;
+		show_controls( view );
 
 		if( view.m_open ) {
 			show_mode( job, view );
 			show_place( job, view );
+			m_lines.push_back( { map_control::swap } );
 		}
+	}
+
+	// the keyboard's way through a job's buttons.
+	void KeyMapScreen::show_controls( const job_view_t& view ) {
+		std::vector< std::int32_t > line;
+
+		if( view.m_go_to )
+			line.push_back( view.m_base + map_control::go_to );
+		if( view.m_edit )
+			line.push_back( view.m_base + map_control::edit );
+		if( view.m_more )
+			line.push_back( view.m_base + map_control::open );
+		if( view.m_remove )
+			line.push_back( view.m_base + map_control::remove );
+
+		if( !line.empty( ) )
+			m_lines.push_back( line );
 	}
 
 	// how it works: each press, a toggle, or while the key is down; -1 when there is nothing to choose.
@@ -187,17 +209,20 @@ namespace p2sr::game_options {
 		m_lines.push_back( line );
 	}
 
-	// where it works, and what becomes of the key's usual job there.
+	// the robot and the maps it is only for, and what becomes of the key's usual job there.
 	void KeyMapScreen::show_place( const key_job_t& job, job_view_t& view ) {
-		view.m_placeable = m_model.custom_actions( ) != nullptr;
-		if( !view.m_placeable )
+		if( !m_model.custom_actions( ) )
 			return;
 
 		std::vector< std::int32_t > line;
 
-		for( const settings::condition_name_t& name : settings::condition_names ) {
-			chip_t& chip = m_chips[ m_chip_count ];
-			chip.m_index = static_cast< std::int32_t >( m_chip_count++ );
+		for( std::size_t index = 0; index < std::size( settings::condition_names ); ++index ) {
+			const settings::condition_name_t& name = settings::condition_names[ index ];
+			if( !( name.m_bit & settings::only_in::colours ) )
+				continue;
+
+			chip_t& chip = m_chips[ m_chip_count++ ];
+			chip.m_index = static_cast< std::int32_t >( index );
 			chip.m_on    = ( job.m_place.m_where & name.m_bit ) != 0;
 			copy_text( chip.m_label, name.m_label );
 
@@ -263,35 +288,6 @@ namespace p2sr::game_options {
 		return detail;
 	}
 
-	void KeyMapScreen::publish_buttons( ) {
-		const key_face_t face       = m_map.face( chosen_code( ), place( ) );
-		const bool       everywhere = place( ) == map_place_t::everywhere;
-		const bool       escape     = chosen_code( ) == settings::key_escape;
-
-		m_adds      = !everywhere && face.m_lit;
-		m_can_give  = !escape;
-		m_can_move  = !escape && m_job_count > 0;
-		m_can_clear = !escape && m_job_count > 0;
-
-		const char* text = face.m_job.empty( ) ? "Give it something to do" : "Give it something else to do";
-		if( !everywhere )
-			text = m_adds ? "Add another" : "Give it something else here";
-
-		copy_text( m_give_text, text );
-
-		// the last line of the keyboard's way.
-		std::vector< std::int32_t > line;
-
-		if( m_can_give )
-			line.push_back( map_control::give );
-		if( m_can_move )
-			line.push_back( map_control::move );
-		if( m_can_clear )
-			line.push_back( map_control::clear );
-		if( !line.empty( ) )
-			m_lines.push_back( line );
-	}
-
 	// -- a control --
 
 	void KeyMapScreen::act( std::int32_t control ) {
@@ -304,20 +300,10 @@ namespace p2sr::game_options {
 		else if( control >= map_control::job_stride )
 			act_on_job( static_cast< std::size_t >( control / map_control::job_stride - 1 ),
 			            control % map_control::job_stride );
-		else
-			act_on_key( control );
-	}
-
-	void KeyMapScreen::act_on_key( std::int32_t control ) {
-		const std::string name = short_key_name( chosen_code( ) );
-
-		if( control == map_control::give )
-			start_pick( m_adds ? pick_t::beside : pick_t::give );
-		else if( control == map_control::move )
-			wait_for( wait_t::swap,
-			          "Press the key to move it to. What that key does comes to " + name + ". Esc cancels." );
-		else if( control == map_control::clear )
-			clear( );
+		else if( control == map_control::add )
+			start_adding( );
+		else if( control == map_control::swap )
+			wait_for( wait_t::swap );
 	}
 
 	void KeyMapScreen::act_on_job( std::size_t job, std::int32_t control ) {
@@ -333,18 +319,11 @@ namespace p2sr::game_options {
 			publish( );
 			return;
 
-		case map_control::change:
-			start_pick( pick_t::change, job );
-			return;
-
 		case map_control::remove:
-			edited( m_editor.remove( chosen_code( ), job, place( ) ) );
+			remove_job( job );
 			return;
 
 		case map_control::go_to:
-			go_to( key->m_jobs[ job ] );
-			return;
-
 		case map_control::edit:
 			m_page.m_edit_action( m_page.m_context, key->m_jobs[ job ].m_action );
 			return;
@@ -365,6 +344,16 @@ namespace p2sr::game_options {
 		}
 	}
 
+	// under a place, the job a key has everywhere is only held back there.
+	void KeyMapScreen::remove_job( std::size_t job ) {
+		const bool usual = place( ) != map_place_t::everywhere && chosen_key( )->m_jobs[ job ].m_place.empty( );
+		const bool done  = usual ? m_editor.clear( chosen_code( ), place( ) )
+		                         : m_editor.remove( chosen_code( ), job, place( ) );
+
+		open_job( -1 );
+		edited( done );
+	}
+
 	// how it works, where, and whether the usual job runs too.
 	void KeyMapScreen::change_job( std::size_t job, std::int32_t control ) {
 		const std::int32_t code = chosen_code( );
@@ -375,7 +364,7 @@ namespace p2sr::game_options {
 			return;
 		}
 
-		// a place chip.
+		// a colour chip.
 		const auto chip = static_cast< std::size_t >( control - map_control::place );
 
 		if( control >= map_control::place && chip < std::size( settings::condition_names ) ) {
@@ -425,24 +414,6 @@ namespace p2sr::game_options {
 		m_map_query[ 0 ] = '\0';
 	}
 
-	// a place opens what the key does only there.
-	void KeyMapScreen::open_place_job( ) {
-		open_job( -1 );
-
-		const bound_key_t* const key = chosen_key( );
-		if( !key || place( ) == map_place_t::everywhere )
-			return;
-
-		for( std::size_t index = 0; index < key->m_jobs.size( ); ++index ) {
-			const key_job_t& job = key->m_jobs[ index ];
-
-			if( job.m_source != key_source_t::remap && place_in( job.m_place, place( ) ) ) {
-				open_job( static_cast< std::int32_t >( index ) );
-				return;
-			}
-		}
-	}
-
 	// the job just edited stays open. it may stand elsewhere in the key's entry now, one of the game's as an action.
 	void KeyMapScreen::reopen( const key_job_t& old ) {
 		m_open = -1;
@@ -473,14 +444,6 @@ namespace p2sr::game_options {
 			m_place = static_cast< std::int32_t >( map_place_t::everywhere );
 	}
 
-	// a usual job is changed at Everywhere; a remap in its action.
-	void KeyMapScreen::go_to( const key_job_t& job ) {
-		if( job.m_source == key_source_t::remap )
-			m_page.m_edit_action( m_page.m_context, job.m_action );
-		else
-			set_place( static_cast< std::int32_t >( map_place_t::everywhere ) );
-	}
-
 	// -- the maps of its place --
 
 	void KeyMapScreen::publish_maps( ) {
@@ -504,7 +467,7 @@ namespace p2sr::game_options {
 		publish( );
 	}
 
-	void KeyMapScreen::map_field_key( std::int32_t key ) {
+	void KeyMapScreen::field_key( std::int32_t key ) {
 		m_field_key = key;
 	}
 }

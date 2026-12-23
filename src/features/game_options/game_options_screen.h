@@ -202,6 +202,7 @@ namespace p2sr::game_options {
 
 		// the page's document was shown: its values, and the display's sizes once they are known.
 		void opened( );
+		void left( );
 		void read_display_sizes( );
 
 		// capture_setting_bind's bind: its row in Your keys, scrolled to and waiting for a key.
@@ -222,7 +223,6 @@ namespace p2sr::game_options {
 
 		// bound: the section highlighted, and where the list scrolls, are the navigation's.
 		bool         m_capturing{ };
-		char         m_capture_text[ 128 ]{ };
 		bool         m_map_view{ true };  // the key map is the picture, not the rows
 		std::int32_t m_highlight{ -1 };
 

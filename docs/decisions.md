@@ -24,6 +24,15 @@ each one still in force, and rewrites or drops the lines of the decisions it rep
 
 ## New entries
 
+### 2026-12-23 · maintainer · One clear way to change a key on the key map
+**Decision:** the key map keeps its look and gets a simpler way to change keys. A change shows at once and Undo takes it
+back. With a key picked, a click on an action puts it there instead of what the key did; an action's own key box asks
+for a key, which is pressed or clicked on the picture. Each action on a key has an x, and Add another lets a key do two
+things. The place's tab decides where a change counts. What is rarely needed (toggle or hold, a robot, maps, runs too,
+swap) is under More. The search narrows the list and dims the other keys, and the picture stays.
+**Means:** #1768. The game runs a bind only in its next frame, so nothing reads its binds back right after an edit: the
+page's own copy is what counts until it opens again. `src/features/game_options/key_map_*`, `key_editor.*`.
+
 ### 2026-12-23 · maintainer · An unapproved content mod marks the run unverified
 **Decision:** a content mod whose files aren't on the client's approved list, or were changed, or can't be read, makes
 the run unverified. It is neither blocked nor unloaded, in Run mode or on the switch from Practice. The approved list

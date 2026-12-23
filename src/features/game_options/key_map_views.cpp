@@ -85,6 +85,13 @@ namespace p2sr::game_options {
 		return kind_of( kind ).m_label;
 	}
 
+	std::string in_place( map_place_t place ) {
+		std::string label = map_place_label( place );
+		label[ 0 ]        = lowercase( label[ 0 ] );
+
+		return "in " + label;
+	}
+
 	std::string short_key_name( std::int32_t code ) {
 		if( code >= settings::key_mouse_1 && code <= settings::key_mouse_5 )
 			return "M" + std::to_string( code - settings::key_mouse_1 + 1 );
@@ -162,7 +169,7 @@ namespace p2sr::game_options {
 	// -- the actions --
 
 	std::vector< action_view_t > action_column( const std::vector< map_action_t >& actions, std::size_t column,
-	                                            std::int32_t chosen ) {
+	                                            std::int32_t chosen, bool searching ) {
 		std::vector< action_view_t > rows;
 
 		for( const job_kind_t kind : kind_order ) {
@@ -182,7 +189,7 @@ namespace p2sr::game_options {
 			}
 
 			// the way to a new one, after the player's own.
-			if( kind == job_kind_t::own ) {
+			if( kind == job_kind_t::own && !searching ) {
 				action_view_t added{ };
 				added.m_index = static_cast< std::int32_t >( actions.size( ) );
 				added.m_new   = true;
@@ -191,7 +198,7 @@ namespace p2sr::game_options {
 				rows.push_back( added );
 			}
 
-			// a kind a filter leaves nothing of has no heading.
+			// a kind that a filter or a search leaves nothing of has no heading.
 			if( rows.back( ).m_heading )
 				rows.pop_back( );
 		}
