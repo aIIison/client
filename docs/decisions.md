@@ -40,6 +40,12 @@ everywhere stays the game's own bind; one for a place is a custom action with "O
 there is one system and nothing is written into the game's config for a place. `src/features/game_options/key_*`,
 `custom_actions/place_keys.*`, `docs/re/key_codes.md`, `docs/map.md`, `docs/verification.md` (`0x30`).
 
+### 2026-12-23 · maintainer · A slider's steps suit its setting
+**Decision:** every slider moves in steps chosen for what it changes, never in a general one.
+**Means:** #1744. The steps are in `settings/row_steps.cpp`, in the units the row shows; a unit test fails for a slider
+without any. A range whose useful part is small, such as the practice timescale, gets a list of values, which the slider
+shows evenly far apart. Any other value can still be typed.
+
 ### 2026-12-23 · maintainer · Settings are laid out by what a player does
 **Decision:** a row is on the page where a player looks for it, not where the code has it, and there is no page of
 essentials. Rarely needed rows are folded under Advanced at the end of their section. A slider is only for a value
@@ -987,6 +993,7 @@ snap hint on by default" (#1396); the reset part still holds.
   `state.ini` for what menus remember, JSON files for custom actions and HUD layouts, a one-time
   automatic migration from `config.ini` with a backup, and the task breakdown. No issues are
   opened until the maintainer agrees with the plan.
+
 ### 2026-12-18 · maintainer · Viewsnap axis lock, no per-snap divider, route choices from data (#1326)
 
 - **Decision:** mini-snaps need srconfigs' one-axis lock (only one axis turns while armed), and
@@ -1025,6 +1032,7 @@ snap hint on by default" (#1396); the reset part still holds.
   switch (`m_follows`) now hide with it on the list pages too (Auto-restart margin as well).
   The Practice screen's Edit viewsnaps button and its start-then-open plumbing are gone. The
   wiki's Viewsnaps, Settings and Practice-mode pages match.
+
 ### 2026-12-18 · maintainer · Viewsnap routes are per-map sets like trigger sets (#1315)
 
 - **Decision:** the viewsnap route editor works on the map loaded now only, with no list of other
@@ -1328,6 +1336,7 @@ What-counts-as-a-legal-run.
 - **Means:** #1254. `import/sar_import_screen.*` and `ui/screens/sar_import/`; the per-line
   choices are `chosen_plan` in `sar_apply.*`, applied before Apply so Undo restores exactly what
   went in. A key whose custom action is left out goes with it.
+
 ### 2026-12-16 · maintainer · The SAR import matches every SAR setting the client has, but no HUD or crosshair
 
 - **Decision:** the SAR setup import goes through SAR's whole list of settings and commands and

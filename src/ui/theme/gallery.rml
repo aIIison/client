@@ -264,7 +264,7 @@
 				<div class="setting">
 					<div class="setting-text"><div class="setting-label">Field of view</div><div class="setting-description">45 to 140</div></div>
 					<div class="number-field">
-						<number-slider minimum="45" maximum="140" value="100"><div class="slider-track"/><div class="slider-fill"/><div class="slider-knob"/></number-slider>
+						<number-slider place="0.58"><div class="slider-track"/><div class="slider-fill"/><div class="slider-knob"/></number-slider>
 						<input type="text" class="text-field number wide" value="100"/>
 					</div>
 				</div>

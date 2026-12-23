@@ -28,8 +28,7 @@ namespace p2sr {
 			void OnAttributeChange( const Rml::ElementAttributes& changed ) override {
 				Rml::Element::OnAttributeChange( changed );
 
-				m_changed = m_changed || changed.count( "value" ) != 0 || changed.count( "minimum" ) != 0 ||
-				            changed.count( "maximum" ) != 0;
+				m_changed = m_changed || changed.count( "place" ) != 0;
 			}
 
 			void OnUpdate( ) override {
@@ -39,7 +38,7 @@ namespace p2sr {
 					return;
 
 				m_changed = false;
-				place( share( ) );
+				show( std::clamp( GetAttribute< float >( "place", 0.0f ), 0.0f, 1.0f ) );
 			}
 
 			void ProcessDefaultAction( Rml::Event& event ) override {
@@ -70,30 +69,17 @@ namespace p2sr {
 			}
 
 		private:
-			// where the value is between the ends, 0 to 1.
-			float share( ) const {
-				const float minimum = GetAttribute< float >( "minimum", 0.0f );
-				const float maximum = GetAttribute< float >( "maximum", 1.0f );
-				const float value   = GetAttribute< float >( "value", 0.0f );
-
-				return maximum > minimum ? std::clamp( ( value - minimum ) / ( maximum - minimum ), 0.0f, 1.0f ) : 0.0f;
-			}
-
-			// the value under the mouse, to the model.
+			// the place under the mouse, 0 to 1, to the model.
 			void slide( Rml::Event& event ) {
 				const float width = GetClientWidth( );
 				if( width <= 0.0f )
 					return;
 
-				const float minimum = GetAttribute< float >( "minimum", 0.0f );
-				const float maximum = GetAttribute< float >( "maximum", 1.0f );
-				const float along   = event.GetParameter< float >( "mouse_x", 0.0f ) - GetAbsoluteLeft( );
-				const float at      = std::clamp( along / width, 0.0f, 1.0f );
-
-				DispatchEvent( "slide", { { "value", Rml::Variant( minimum + at * ( maximum - minimum ) ) } } );
+				const float along = event.GetParameter< float >( "mouse_x", 0.0f ) - GetAbsoluteLeft( );
+				DispatchEvent( "slide", { { "place", Rml::Variant( std::clamp( along / width, 0.0f, 1.0f ) ) } } );
 			}
 
-			void place( float at ) {
+			void show( float at ) {
 				for( int index = 0; index < GetNumChildren( ); ++index ) {
 					Rml::Element& part = *GetChild( index );
 
