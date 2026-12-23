@@ -1115,16 +1115,20 @@ namespace p2sr::tests {
 		// a native mod is first-party only when its library hashes to the list's entry for its id,
 		// wherever it sits; else the run has "unverified mods". each is listed with its hash for demos.
 		bool test_first_party_hash( ) {
-			mod_folder_t       client;
+			mod_folder_t       client, changed_client;
 			const mod_folder_t user;
 
-			if( !client.install_test_mod( ) )
+			if( !client.install_test_mod( ) || !changed_client.install_test_mod( ) )
 				return false;
 
-			const std::string library = test_mod_library( client );
-			std::string       hash;
+			std::string hash;
 
-			if( !file_sha256( library, hash ) || hash.size( ) != 64 )
+			if( !file_sha256( test_mod_library( client ), hash ) || hash.size( ) != 64 )
+				return false;
+
+			// the changed library has its own folder: for a moment after a library is unloaded, Windows can still
+			// refuse to replace its file.
+			if( !flip_last_byte( test_mod_library( changed_client ) ) )
 				return false;
 
 			// a list naming this library's hash, and one naming another mod.
@@ -1135,6 +1139,7 @@ namespace p2sr::tests {
 			Events               events;
 			FakeConsole          console;
 			const std::string    client_path = client.path( ), user_path = user.path( );
+			const std::string    changed_path = changed_client.path( );
 			mods::mod_services_t services{ };
 			services.m_events           = &events;
 			services.m_console          = &console;
@@ -1149,19 +1154,14 @@ namespace p2sr::tests {
 			const bool matched = only_test_mod( loader, true ) && loader.native_mods( )[ 0 ].m_sha256 == hash;
 			loader.stop( );
 
-			// the same file with its last byte changed.
-			if( !flip_last_byte( library ) )
-				return false;
-
+			// the same library with its last byte changed.
+			services.m_client_folder = changed_path.c_str( );
 			loader.start( services );
 			const bool changed = only_test_mod( loader, false ) && loader.native_mods( )[ 0 ].m_sha256 != hash;
 			loader.stop( );
 
-			// put the byte back.
-			if( !flip_last_byte( library ) )
-				return false;
-
 			// in the client's folder, the hash right, but the list doesn't name it.
+			services.m_client_folder    = client_path.c_str( );
 			services.m_first_party_mods = others;
 			loader.start( services );
 			const bool unlisted = only_test_mod( loader, false );
