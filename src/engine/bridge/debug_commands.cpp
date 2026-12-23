@@ -11,6 +11,7 @@
 #include <cstdlib>
 #include <cstring>
 #include <iterator>
+#include <string_view>
 
 // the p2sr_debug_* console commands: checks for the world drawing, the events, the game options and the coop code,
 // run by hand or by the test scripts. the ones that only print work in every mode; the ones that change something
@@ -31,6 +32,12 @@ namespace p2sr {
 			return { static_cast< float >( std::atof( command.Arg( first ) ) ),
 			         static_cast< float >( std::atof( command.Arg( first + 1 ) ) ),
 			         static_cast< float >( std::atof( command.Arg( first + 2 ) ) ) };
+		}
+
+		const char* vector_text( const vector_t& vector, char ( &out )[ 64 ] ) {
+			std::snprintf( out, sizeof( out ), "%.1f %.1f %.1f", static_cast< double >( vector.m_x ),
+			               static_cast< double >( vector.m_y ), static_cast< double >( vector.m_z ) );
+			return out;
 		}
 
 		// p2sr_debug_events: one console line per event.
@@ -653,7 +660,7 @@ namespace p2sr {
 		               coop_partner_name( m_coop.partner( ) ), m_coop.protocol( ),
 		               m_game_state->m_splitscreen ? 1 : 0 );
 
-		const client_fields_t& fields = m_client_fields;
+		const client_fields_t& fields = m_guest.fields( );
 		console_print( "[p2sr] coop fields seconds %d portals %d team %d skin %d model %d portal origin %d secondary "
 		               "%d activated %d fired_by %d\n",
 		               fields.m_seconds_taken.offset( ), fields.m_portals_placed.offset( ), fields.m_team.offset( ),
@@ -661,11 +668,11 @@ namespace p2sr {
 		               fields.m_portal_secondary.offset( ), fields.m_portal_activated.offset( ),
 		               fields.m_portal_fired_by.offset( ) );
 
-		const std::int32_t local  = m_engine_client->GetLocalPlayer( );
-		const void*        player = client_entity( local );
-		const bool         known  = fields.m_seconds_taken.known( ) && fields.m_portals_placed.known( );
+		const void* player = m_guest.own_player( );
+		const bool  known  = fields.m_seconds_taken.known( ) && fields.m_portals_placed.known( );
 		if( player && known && fields.m_team.known( ) )
-			console_print( "[p2sr] coop client player %d seconds %.4f portals %d team %d tick %d\n", local,
+			console_print( "[p2sr] coop client player %d seconds %.4f portals %d team %d tick %d\n",
+			               m_engine_client->GetLocalPlayer( ),
 			               static_cast< double >( fields.m_seconds_taken.of( player ) ),
 			               fields.m_portals_placed.of( player ), fields.m_team.of( player ), current_tick( ) );
 
@@ -676,10 +683,7 @@ namespace p2sr {
 
 	// what ends a level, and the connection.
 	void EngineBridge::print_coop_end( ) {
-		const bool skin_known = m_end_node && m_client_fields.m_skin.known( );
-		console_print( "[p2sr] coop end node model %d entity %d skin %d\n", end_node_model( ),
-		               m_end_node ? m_end_node_index : -1,
-		               skin_known ? static_cast< int >( m_client_fields.m_skin.of( m_end_node ) ) : -1 );
+		m_guest.print_end_node( );
 		console_print( "[p2sr] coop scoreboard portals %d centiseconds %d\n", m_scoreboard_portals,
 		               m_scoreboard_centiseconds );
 
@@ -693,6 +697,54 @@ namespace p2sr {
 		               static_cast< double >( connection.m_choke ) * 100.0,
 		               m_engine_client->GetNetChannelInfo( ) ? "yes" : "no",
 		               m_engine_server && m_engine_server->GetPlayerNetInfo( 2 ) ? "yes" : "no" );
+	}
+
+	void P2SR_CDECL EngineBridge::DebugClientPlayerCommand( const sdk::CCommand& command ) {
+		EngineBridge* bridge = m_instance;
+		if( !bridge )
+			return;
+
+		// reading a slot is development; -1 stops in every mode.
+		const std::string_view text = command.ArgC( ) == 2 ? command.Arg( 1 ) : "";
+		if( text == "-1" ) {
+			bridge->m_guest.read_slot( -1 );
+		}
+		else if( text == "0" || text == "1" ) {
+			if( !bridge->development_allowed( "p2sr_debug_client_player" ) )
+				return;
+
+			bridge->m_guest.read_slot( text[ 0 ] - '0' );
+		}
+		else if( command.ArgC( ) != 1 ) {
+			console_print( "[p2sr] usage: p2sr_debug_client_player [-1|0|1]\n" );
+			return;
+		}
+
+		bridge->print_client_player( );
+	}
+
+	void EngineBridge::print_client_player( ) const {
+		const client_fields_t& fields  = m_guest.fields( );
+		const player_state_t&  player  = m_game_state->m_player;
+		const player_state_t&  partner = m_game_state->m_partner;
+		console_print( "[p2sr] client player: slot %d, fields origin %d other %d velocity %d flags %d, buttons %s; ",
+		               m_guest.view_slot( ), fields.m_local_origin.offset( ), fields.m_other_origin.offset( ),
+		               fields.m_velocity.offset( ), fields.m_flags.offset( ),
+		               m_guest.buttons_wrapped( ) ? "wrapped" : "not wrapped" );
+
+		char place[ 64 ];
+		char velocity[ 64 ];
+		console_print( "known %d at %s velocity %s grounded %d ducked %d buttons 0x%x seen 0x%x; ",
+		               player.m_known ? 1 : 0, vector_text( player.m_position, place ),
+		               vector_text( player.m_velocity, velocity ), player.m_grounded ? 1 : 0, player.m_ducked ? 1 : 0,
+		               player.m_buttons, player.m_buttons_seen );
+		console_print( "partner known %d at %s\n", partner.m_known ? 1 : 0, vector_text( partner.m_position, place ) );
+
+		if( m_server_active ) {
+			const player_state_t& server = m_server_players[ m_guest.view_slot( ) == 1 ? 1 : 0 ];
+			console_print( "[p2sr] server player: known %d at %s velocity %s\n", server.m_known ? 1 : 0,
+			               vector_text( server.m_position, place ), vector_text( server.m_velocity, velocity ) );
+		}
 	}
 
 }

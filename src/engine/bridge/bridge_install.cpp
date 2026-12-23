@@ -640,7 +640,7 @@ namespace p2sr {
 
 		m_variable_callback = false;
 		m_variable_listener = nullptr;
-		remove_client_buttons( );
+		m_guest.disconnect( );
 		m_game_config.remove( );
 		name_second_player( nullptr );
 		m_second_name = nullptr;
@@ -654,13 +654,10 @@ namespace p2sr {
 		m_client_globals  = nullptr;
 		m_demo_recorder   = nullptr;
 		m_engine_server   = nullptr;
-		m_entity_list     = nullptr;
 		m_model_info      = nullptr;
-		m_end_node        = nullptr;
 
 		for( std::size_t index = 0; index < event_count; ++index ) {
-			m_hooked[ index ]       = false;
-			m_guest_source[ index ] = false;
+			m_hooked[ index ] = false;
 
 			if( m_events && static_cast< event_t >( index ) != event_t::mode_changed )
 				m_events->set_available( static_cast< event_t >( index ), false );
@@ -680,7 +677,7 @@ namespace p2sr {
 				continue;
 
 			const bool guest = m_role == coop_role_t::guest && server_only( event );
-			m_events->set_available( event, guest ? m_guest_source[ index ] : m_hooked[ index ] );
+			m_events->set_available( event, guest ? m_guest.fires( event ) : m_hooked[ index ] );
 		}
 	}
 }

@@ -35,8 +35,7 @@ namespace p2sr {
 	}
 
 	bool EngineBridge::add_coop_commands( ) {
-		// the guest's half of the channel: commands a remote server may run,
-		// silently (FCVAR_SERVER_CAN_EXECUTE).
+		// the guest's half of the channel: commands a remote server may run, silently (FCVAR_SERVER_CAN_EXECUTE).
 		const bool hello = m_commands.add( coop_hello_command,
 		                                   "Coop: the P2SR host says it runs P2SR (the host sends it).",
 		                                   &CoopHelloCommand, nullptr, cvar_flag_server_can_execute );
@@ -66,9 +65,8 @@ namespace p2sr {
 		return hello;
 	}
 
-	// setinfo makes each a userinfo ConVar the engine owns, and every change of
-	// it goes to the server, so they are set once per game. the link's settings
-	// go first: a host that sees the protocol already has them all.
+	// setinfo makes each a userinfo ConVar the engine owns, and every change of it goes to the server, so they are set
+	// once per game. the link's settings go first: a host that sees the protocol already has them all.
 	void EngineBridge::announce_coop( ) {
 		for( const char* name : coop_link_settings )
 			set_user_setting( name, coop_setting_none );
@@ -95,7 +93,6 @@ namespace p2sr {
 	void EngineBridge::install_coop( ) {
 		m_coop_epoch    = std::chrono::steady_clock::now( );
 		m_engine_server = m_interfaces.engine_server( );
-		m_entity_list   = m_interfaces.entity_list( );
 		m_model_info    = m_interfaces.model_info( );
 
 		// the channel two P2SR players find each other through.
@@ -106,16 +103,30 @@ namespace p2sr {
 			add_problem(
 			    "coop: the engine's server interface wasn't found; as a host, a P2SR guest is taken for stock" );
 
-		// what a guest reads from its own client.
-		find_client_fields( );
-		install_client_buttons( );
-
 		const bool scoreboard = hook_scoreboard( );
 		if( !scoreboard )
 			add_problem( "coop: the client's user messages couldn't be hooked; a coop run never stops finished" );
 
-		find_guest_sources( scoreboard );
+		connect_guest( scoreboard );
 		install_coop_level_timing( );
+	}
+
+	// what a guest reads from its own client.
+	void EngineBridge::connect_guest( bool scoreboard ) {
+		CoopGuest::sources_t sources{ };
+		sources.m_events      = m_events;
+		sources.m_cvar        = m_interfaces.cvar( );
+		sources.m_base_client = m_interfaces.base_client( );
+		sources.m_engine      = m_engine_client;
+		sources.m_entities    = m_interfaces.entity_list( );
+		sources.m_models      = m_signatures->model_info_get_model_index_slot ? m_model_info : nullptr;
+		sources.m_challenges  = m_bonus_challenge != nullptr;
+		sources.m_scoreboard  = scoreboard;
+
+		m_guest.connect(
+		    sources,
+		    []( void* bridge, const char* text ) { static_cast< EngineBridge* >( bridge )->add_problem( text ); },
+		    this );
 	}
 
 	// coop level timing (docs/re/coop.md "Coop level timing"): the transition commands go
@@ -127,8 +138,7 @@ namespace p2sr {
 		const bool  fadeout = m_transition_fadeout.install( cvar, coop_transition_fadeout_command,
 		                                                    &TransitionFadeoutCommand );
 
-		// the resume needs the fadeout and the variable it changes; the video alone is
-		// enough for the transition.
+		// the resume needs the fadeout and the variable it changes; the video alone is enough for the transition.
 		m_primary_fullscreen = cvar ? static_cast< const ConVar* >( cvar->FindVar( coop_primary_fullscreen_variable ) )
 		                            : nullptr;
 		if( fadeout && m_primary_fullscreen ) {
@@ -245,7 +255,7 @@ namespace p2sr {
 		const std::int32_t index = slot_player( m_game_state->m_splitscreen, controlled_slot( ),
 		                                        m_engine_client->GetLocalPlayer( ) );
 
-		return m_player_model.show( *pose, client_entity( index ), robot( ) );
+		return m_player_model.show( *pose, m_guest.entity( index ), robot( ) );
 	}
 
 	// the rules time coop levels this way only in a coop session out of
@@ -274,8 +284,7 @@ namespace p2sr {
 		bridge->m_transition_video.call_original( command );
 	}
 
-	// stop_transition_videos_fadeout <time>: the server sends it to each
-	// player once the level's start fade begins.
+	// stop_transition_videos_fadeout <time>: the server sends it to each player once the level's start fade begins.
 	void P2SR_CDECL EngineBridge::TransitionFadeoutCommand( const sdk::CCommand& command ) {
 		EngineBridge* bridge = m_instance;
 		if( !bridge )
@@ -307,9 +316,8 @@ namespace p2sr {
 		}
 	}
 
-	// every ConVar set anywhere reaches this, changed or not: one compare
-	// for all but ss_force_primary_fullscreen, which the local player sets
-	// to 0 once the transition fade is over.
+	// every ConVar set anywhere reaches this, changed or not: one compare for all but ss_force_primary_fullscreen,
+	// which the local player sets to 0 once the transition fade is over.
 	void P2SR_CDECL EngineBridge::ConVarChanged( void* variable, const char*, float ) {
 		EngineBridge* bridge = active( );
 		if( !bridge || !bridge->m_primary_fullscreen || ConVar::of( variable ) != bridge->m_primary_fullscreen )
@@ -322,15 +330,52 @@ namespace p2sr {
 	void EngineBridge::coop_frame( bool playing ) {
 		const float now = std::chrono::duration< float >( std::chrono::steady_clock::now( ) - m_coop_epoch ).count( );
 
-		// the host sees its guest's player on the server; a guest only
-		// counts the time it plays.
-		// a coop demo looks like a guest's game, but nobody plays it.
+		// the host sees its guest's player on the server; a guest only counts the time it plays. a coop
+		// demo looks like a guest's game, but nobody plays it.
 		const coop_role_t role    = m_game_state->m_demo_playback ? coop_role_t::none : m_role;
 		const bool        present = role == coop_role_t::host ? m_server_players[ 1 ].m_known : playing;
 		m_coop.frame( role, m_game_state->m_splitscreen, present, now );
 
 		if( role == coop_role_t::guest && playing )
 			guest_frame( );
+	}
+
+	// a guest's events from its own client entities. the server sends the local player its statistics (the
+	// seconds taken as the exact float it holds) and every client the end node's skin, a snapshot late.
+	void EngineBridge::guest_frame( ) {
+		const void* player = m_guest.own_player( );
+		if( !player )
+			return;
+
+		const std::int32_t tick     = current_tick( );
+		const float        interval = m_game_state->m_interval_per_tick;
+		const bool         timed    = m_guest.fires( event_t::cm_timer_start );
+
+		// the client's tick follows the server tick of the snapshots it gets, so the tick the count
+		// began is this one less the count.
+		if( timed )
+			apply_cm_timer( m_cm_timer.sample( challenge_mode( ), m_guest.seconds_taken( player ), tick, interval ) );
+
+		if( m_guest.fires( event_t::portal_placed ) )
+			m_guest.report_portals( player, tick );
+
+		if( !m_guest.fires( event_t::cm_flags ) )
+			return;
+
+		// both flags in: the game ended the run, and the statistic stopped with it. ScoreboardTempUpdate may
+		// never come.
+		const bool ended = m_guest.report_flags( player, tick, m_flags_touched );
+		if( ended && timed && challenge_mode( ) )
+			apply_cm_timer( m_cm_timer.finish( m_guest.seconds_taken( player ), tick, interval ) );
+	}
+
+	bool EngineBridge::portal_gun( std::int32_t slot, portal_gun_t& out ) const noexcept {
+		out = { };
+		if( m_hooks_removed || !m_engine_client || !m_game_state->m_map[ 0 ] )
+			return false;
+
+		const std::int32_t local = m_engine_client->GetLocalPlayer( );
+		return m_guest.portal_gun( slot_player( m_game_state->m_splitscreen, slot, local ), out );
 	}
 
 	// the host's half of the channel, once per server tick: read the
@@ -421,7 +466,7 @@ namespace p2sr {
 			return;
 
 		const bool host = m_role == coop_role_t::host;
-		if( !( host ? hooked( event_t::cm_timer_stop ) : guest_fires( event_t::cm_timer_stop ) ) )
+		if( !( host ? hooked( event_t::cm_timer_stop ) : m_guest.fires( event_t::cm_timer_stop ) ) )
 			return;
 
 		const std::int32_t ticks = ticks_from_centiseconds( centiseconds, m_game_state->m_interval_per_tick );
