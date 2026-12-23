@@ -13,7 +13,24 @@
 // them and the worlds are made here.
 namespace p2sr::tests {
 	namespace {
-		using namespace recorded_partner;
+		using recorded_partner::apart;
+		using recorded_partner::aside_state_t;
+		using recorded_partner::aside_step;
+		using recorded_partner::aside_step_t;
+		using recorded_partner::ask_again;
+		using recorded_partner::body_choice_t;
+		using recorded_partner::body_item_kind_t;
+		using recorded_partner::body_item_t;
+		using recorded_partner::body_reason_t;
+		using recorded_partner::body_step_t;
+		using recorded_partner::body_world_t;
+		using recorded_partner::build_body;
+		using recorded_partner::go_aside;
+		using recorded_partner::portal_shift;
+		using recorded_partner::replay_demo_t;
+		using recorded_partner::trip_t;
+		using recorded_partner::walk_step;
+		using recorded_partner::way_free;
 
 		constexpr std::int32_t runner_entity{ 2 };
 
@@ -280,17 +297,19 @@ namespace p2sr::tests {
 			return played;
 		}
 
+		// the ticks a played run walked in all.
+		std::int32_t walks( const played_t& played ) {
+			std::int32_t all{ };
+
+			for( const std::int32_t ticks : played.m_walked )
+				all += ticks;
+
+			return all;
+		}
+
 		bool test_aside_steps( ) {
 			// what a played run is asked: is it off its path, and how long did it walk?
 			const auto is_off = []( const vector_t& off ) { return apart( off, { } ) > 0.0f; };
-			const auto walks  = []( const played_t& played ) {
-                std::int32_t all{ };
-
-                for( const std::int32_t ticks : played.m_walked )
-                    all += ticks;
-
-                return all;
-			};
 
 			// from far before: as late as it can.
 			const replay_demo_t team = team_retrieval( );
@@ -308,7 +327,7 @@ namespace p2sr::tests {
 			replay_demo_t used = turret_warehouse( );
 
 			// the trip and the use are later here, so the use is on the way.
-			body_item_t* trip = const_cast< body_item_t* >( only_trip( used ) );
+			body_item_t* trip = used.m_items.data( ) + ( only_trip( used ) - used.m_items.data( ) );
 			trip->m_clear = trip->m_stand = 975 + 261;
 			used.m_acts                   = { 963 + 261 };
 			const played_t use            = play( used, 1100, 1240, { 0.0f, -94.6f, 0.0f }, { } );
@@ -348,51 +367,61 @@ namespace p2sr::tests {
 			float    m_floor_from{ -1e6f }, m_floor_to{ 1e6f };  // a floor from one x to another
 			int      m_asked{ };                                 // the sweeps
 
+			static bool sweep( void* context, const vector_t&, const vector_t& to, const vector_t&,
+			                   const vector_t& maxs, const std::int32_t* only, std::size_t count, std::int32_t skip,
+			                   sweep_t& out ) {
+				game_t& game = *static_cast< game_t* >( context );
+				++game.m_asked;
+				out          = { };
+				out.m_entity = 0;
+
+				// a sweep for given entities hits nothing.
+				if( only )
+					return true;
+
+				// a floor's slab is a unit high.
+				if( maxs.m_z == 1.0f )
+					out.m_hit = count == 1 || ( to.m_x > game.m_floor_from && to.m_x < game.m_floor_to );
+
+				// else the body, against the walls.
+				else
+					out.m_hit = skip == 2 && ( to.m_y >= game.m_wall_y || to.m_x >= game.m_wall_x );
+
+				return true;
+			}
+
+			static bool pair_serves( void* context, const demos::gate_t&, const demos::gate_t& ) {
+				const game_t& game = *static_cast< game_t* >( context );
+				return game.m_there && apart( game.m_in, { } ) == 0.0f && apart( game.m_out, { } ) == 0.0f;
+			}
+
+			static bool pair_shift( void* context, const demos::gate_t&, const demos::gate_t&, vector_t& in,
+			                        vector_t& out ) {
+				const game_t& game = *static_cast< game_t* >( context );
+				in                 = game.m_in;
+				out                = game.m_out;
+
+				return game.m_there;
+			}
+
 			body_world_t world( ) {
 				body_world_t world{ };
-				world.m_context = this;
-				world.m_sweep   = []( void* context, const vector_t&, const vector_t& to, const vector_t&,
-                                    const vector_t& maxs, const std::int32_t* only, std::size_t count,
-                                    std::int32_t skip, sweep_t& out ) {
-                    game_t& game = *static_cast< game_t* >( context );
-                    ++game.m_asked;
-                    out          = { };
-                    out.m_entity = 0;
-
-                    // a sweep for given entities hits nothing.
-                    if( only )
-                        return true;
-
-                    // a floor's slab is a unit high.
-                    if( maxs.m_z == 1.0f )
-                        out.m_hit = count == 1 || ( to.m_x > game.m_floor_from && to.m_x < game.m_floor_to );
-                    else
-                        out.m_hit = skip == 2 && ( to.m_y >= game.m_wall_y || to.m_x >= game.m_wall_x );
-
-                    return true;
-				};
-
-				world.m_pair_serves = []( void* context, const demos::gate_t&, const demos::gate_t& ) {
-					const game_t& game = *static_cast< game_t* >( context );
-					return game.m_there && apart( game.m_in, { } ) == 0.0f && apart( game.m_out, { } ) == 0.0f;
-				};
-
+				world.m_context        = this;
+				world.m_sweep          = sweep;
+				world.m_pair_serves    = pair_serves;
 				world.m_carrier_serves = []( void*, const demos::carrier_use_t& ) { return true; };
 				world.m_gate_open      = []( void*, const demos::gate_change_t&, std::int32_t ) { return true; };
 				world.m_portal_near    = []( void*, const vector_t&, float ) { return false; };
-				world.m_pair_shift     = []( void* context, const demos::gate_t&, const demos::gate_t&, vector_t& in,
-                                         vector_t& out ) {
-                    const game_t& game = *static_cast< game_t* >( context );
-                    in                 = game.m_in;
-                    out                = game.m_out;
+				world.m_pair_shift     = pair_shift;
+				world.m_runner_entity  = runner_entity;
 
-                    return game.m_there;
-				};
-
-				world.m_runner_entity = runner_entity;
 				return world;
 			}
 		};
+
+		bool free_at( const replay_demo_t& demo, game_t& game, std::int32_t tick ) {
+			return way_free( demo, tick, { }, game.world( ) );
+		}
 
 		bool test_way_free( ) {
 			// a pair a little beside the run's, and the question asked at a tick.
@@ -400,7 +429,7 @@ namespace p2sr::tests {
 			game_t              game;
 			game.m_in       = { 0.0f, 75.5f, 0.0f };
 			const auto free = [ & ]( const replay_demo_t& demo, std::int32_t tick ) {
-				return way_free( demo, tick, { }, game.world( ) );
+				return free_at( demo, game, tick );
 			};
 
 			// open, then with a wall across the way.
@@ -479,26 +508,77 @@ namespace p2sr::tests {
 			}
 		};
 
-		bool test_go_aside( ) {
-			const replay_demo_t team = team_retrieval( );
+		// what a run beside the path did.
+		struct went_t {
+			bool m_stands, m_waits, m_goes;
+		};
 
-			// a wall across the way: it stays on its path and stands clear of the portal's.
+		// a wall across the way: it stays on its path and stands clear of the portal's,
+		// and asks again only after a while.
+		went_t stands_at_a_wall( const replay_demo_t& team ) {
+			went_t went{ };
 			game_t game;
 			game.m_in     = { 0.0f, 75.5f, 0.0f };
 			game.m_wall_y = 470.0f;
 			partner_t blocked{ team, game, 700 };
 			blocked.run( 100 );
-			const bool stands = blocked.stands_at( 752 );
+			went.m_stands = blocked.stands_at( 752 );
 
 			// the wall goes: it asks again within ask_again ticks, no sooner.
 			const std::int32_t asked = blocked.m_state.m_asked;
 			game.m_wall_y            = 1e6f;
 			blocked.run( asked + ask_again - blocked.m_server );
-			const bool waits = blocked.stands_at( 752 );
+			went.m_waits = blocked.stands_at( 752 );
 			blocked.run( 1 );
-			const bool goes = blocked.m_step.m_reason == body_reason_t::aside;
+			went.m_goes = blocked.m_step.m_reason == body_reason_t::aside;
+
+			return went;
+		}
+
+		// one that serves is nothing new.
+		bool follows_as_ever( const replay_demo_t& team ) {
+			game_t    served;
+			partner_t on{ team, served, 700 };
+			bool      as_ever = true;
+
+			for( std::int32_t tick = 0; tick < 200; ++tick ) {
+				on.run( 1 );
+				as_ever = as_ever && !on.m_way_free && on.m_step.m_choice == body_choice_t::go &&
+				          apart( on.m_state.m_off, { } ) == 0.0f;
+			}
+
+			return as_ever;
+		}
+
+		// the pair goes while the partner is beside its path: back, then it stands.
+		bool comes_back( const replay_demo_t& team, game_t& gone ) {
+			gone.m_in = { 0.0f, 75.5f, 0.0f };
+			partner_t returns{ team, gone, 700 };
+
+			while( returns.m_state.m_off.m_y < 40.0f )
+				returns.run( 1 );
+
+			gone.m_there = false;
+			bool even    = true;
+
+			for( std::int32_t tick = 0; tick < 60; ++tick ) {
+				const float was = returns.m_state.m_off.m_y;
+				returns.run( 1 );
+				even = even && was - returns.m_state.m_off.m_y <= walk_step + 0.011f;
+			}
+
+			return even && returns.stands_at( 752 );
+		}
+
+		bool test_go_aside( ) {
+			const replay_demo_t team = team_retrieval( );
+
+			// a wall across the way, then gone.
+			const auto [ stands, waits, goes ] = stands_at_a_wall( team );
 
 			// a pair that moves is asked for at once.
+			game_t game;
+			game.m_in     = { 0.0f, 75.5f, 0.0f };
 			game.m_wall_y = 470.0f;
 			partner_t moves{ team, game, 752 };
 			moves.run( 3 );
@@ -512,34 +592,10 @@ namespace p2sr::tests {
 			moves.run( 40 );
 			const bool through = moves.m_tick > 758 && apart( moves.m_state.m_off, { } ) == 0.0f;
 
-			// one that serves is nothing new.
-			game_t    served;
-			partner_t on{ team, served, 700 };
-			bool      as_ever = true;
-
-			for( std::int32_t tick = 0; tick < 200; ++tick ) {
-				on.run( 1 );
-				as_ever = as_ever && !on.m_way_free && on.m_step.m_choice == body_choice_t::go &&
-				          apart( on.m_state.m_off, { } ) == 0.0f;
-			}
-
-			// it goes while the partner is beside its path: back, then it stands.
-			game_t gone;
-			gone.m_in = { 0.0f, 75.5f, 0.0f };
-			partner_t returns{ team, gone, 700 };
-			while( returns.m_state.m_off.m_y < 40.0f )
-				returns.run( 1 );
-
-			gone.m_there = false;
-			bool even    = true;
-
-			for( std::int32_t tick = 0; tick < 60; ++tick ) {
-				const float was = returns.m_state.m_off.m_y;
-				returns.run( 1 );
-				even = even && was - returns.m_state.m_off.m_y <= walk_step + 0.011f;
-			}
-
-			const bool back = even && returns.stands_at( 752 );
+			// a pair that serves, and one that goes.
+			const bool as_ever = follows_as_ever( team );
+			game_t     gone;
+			const bool back = comes_back( team, gone );
 
 			// one the run's pair came just in time for keeps going, up to the portal.
 			const replay_demo_t late = team_retrieval( 750 );

@@ -131,6 +131,12 @@ namespace p2sr::tests {
 			return ok;
 		}
 
+		// the line the partner says for a wait at a tick, if it says one.
+		bool say_at( partner_sync::Lines& lines, std::int32_t tick, wait_t wait, bool fell, char ( &text )[ 160 ] ) {
+			lines.waits( tick );
+			return lines.say( "Nova", wait, fell, text, sizeof( text ) );
+		}
+
 		// each line once a wait, also when the partner goes on a few ticks
 		// between; again in the next wait; nothing by itself after a restart. the
 		// chat takes it as the runner's, for either robot.
@@ -139,25 +145,31 @@ namespace p2sr::tests {
 			partner_sync::Lines lines;
 			char                text[ 160 ]{ };
 			const auto          says = [ & ]( std::int32_t tick, wait_t wait, bool fell ) {
-                lines.waits( tick );
-                return lines.say( "Nova", wait, fell, text, sizeof( text ) );
+                return say_at( lines, tick, wait, fell, text );
 			};
 
 			// the line comes once in its wait.
-			const bool first = says( 1000, wait_t::way, false ) && std::strcmp( text, "Nova: You're in my way" ) == 0;
-			bool       ok    = first && !says( 1001, wait_t::way, false );
+			if( !says( 1000, wait_t::way, false ) || std::strcmp( text, "Nova: You're in my way" ) != 0 ||
+			    says( 1001, wait_t::way, false ) )
+				return false;
 
 			// another reason in the same wait, and back.
-			ok                      = ok && says( 1002, wait_t::door, false ) && !says( 1003, wait_t::way, false );
-			ok                      = ok && !says( 1003 + partner_sync::min_wait_ticks - 1, wait_t::way, false );
+			if( !says( 1002, wait_t::door, false ) || says( 1003, wait_t::way, false ) )
+				return false;
+
+			// gone on for too short a time, then long enough for a new wait.
+			if( says( 1003 + partner_sync::min_wait_ticks - 1, wait_t::way, false ) )
+				return false;
+
 			const std::int32_t next = 1008 + partner_sync::min_wait_ticks;
-			ok                      = ok && says( next, wait_t::way, false ) && says( next + 1, wait_t::way, true ) &&
-			     !says( next + 2, wait_t::way, true );
-			ok = ok && !says( next + 3, wait_t::press, true );
+
+			if( !says( next, wait_t::way, false ) || !says( next + 1, wait_t::way, true ) ||
+			    says( next + 2, wait_t::way, true ) || says( next + 3, wait_t::press, true ) )
+				return false;
 
 			// after a restart it may say it again.
 			lines.clear( );
-			ok = ok && says( 10, wait_t::way, true ) && std::strcmp( text, "Nova: Fell, you were in my way" ) == 0;
+			bool ok = says( 10, wait_t::way, true ) && std::strcmp( text, "Nova: Fell, you were in my way" ) == 0;
 
 			// the chat shows it as the runner's own line.
 			for( const std::int32_t player : { 1, 2 } ) {
