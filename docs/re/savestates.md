@@ -51,7 +51,8 @@ game's memory, taken and put back between two frames while every other thread is
    allocator's slots go to an arena (1 GB of address space, write-watched). ntdll's reservations
    and file calls are followed, and the guards hook the modules they need as those load.
 2. **Save** (`snapshots.cpp`): the arena, the writable sections of the game's modules and the
-   memory the engine reserved itself go to page-file backed stores.
+   memory the engine reserved itself (`segments.cpp`) go to page-file backed stores
+   (`store_copy.cpp`).
 3. **Load:** only the pages written since the save are copied back. Going back to another
    savestate copies all of it.
 4. **Guards** (`guard_*.cpp`): what the game refers to outside that memory (Direct3D objects,

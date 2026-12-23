@@ -35,6 +35,7 @@ namespace p2sr::savestates::arena {
 		constexpr std::uint32_t first_level_count{ 26 };
 		constexpr std::size_t   commit_step{ 4u << 20 };
 		constexpr std::uint32_t grow_min{ 1u << 20 };
+		constexpr std::size_t   max_request{ 0x7fff0000 };
 
 		struct header_t {
 			std::uint32_t m_previous_size;
@@ -129,6 +130,10 @@ namespace p2sr::savestates::arena {
 			return reinterpret_cast< header_t* >( address );
 		}
 
+		std::uintptr_t address_of( const header_t* block ) noexcept {
+			return reinterpret_cast< std::uintptr_t >( block );
+		}
+
 		int highest_bit( std::uint32_t value ) noexcept {
 			int bit = -1;
 			while( value ) {
@@ -152,6 +157,7 @@ namespace p2sr::savestates::arena {
 			return bit;
 		}
 
+		// the size class a block of this size is listed in.
 		void mapping( std::uint32_t size, std::uint32_t& first, std::uint32_t& second ) noexcept {
 			if( size < small_size ) {
 				first  = 0;
@@ -169,6 +175,8 @@ namespace p2sr::savestates::arena {
 			std::uint32_t first{ };
 			std::uint32_t second{ };
 			mapping( block_size( block ), first, second );
+
+			// it goes first in its class's list.
 			header_t* head             = g_control->m_heads[ first ][ second ];
 			links( block )->m_next     = head;
 			links( block )->m_previous = nullptr;
@@ -176,6 +184,7 @@ namespace p2sr::savestates::arena {
 			if( head )
 				links( head )->m_previous = block;
 
+			// the class has a block now.
 			g_control->m_heads[ first ][ second ] = block;
 			g_control->m_first_bitmap |= 1u << first;
 			g_control->m_second_bitmap[ first ] |= 1u << second;
@@ -186,6 +195,7 @@ namespace p2sr::savestates::arena {
 			std::uint32_t second{ };
 			mapping( block_size( block ), first, second );
 
+			// its neighbours in the list point past it.
 			links_t* link = links( block );
 			if( link->m_previous )
 				links( link->m_previous )->m_next = link->m_next;
@@ -195,6 +205,7 @@ namespace p2sr::savestates::arena {
 			if( link->m_next )
 				links( link->m_next )->m_previous = link->m_previous;
 
+			// was it the last one of its class?
 			if( !g_control->m_heads[ first ][ second ] ) {
 				g_control->m_second_bitmap[ first ] &= ~( 1u << second );
 
@@ -226,6 +237,7 @@ namespace p2sr::savestates::arena {
 			if( first >= first_level_count )
 				return nullptr;
 
+			// a class with blocks at least this big, else the next bigger range of classes.
 			std::uint32_t second_map = g_control->m_second_bitmap[ first ] & ( ~0u << second );
 			if( !second_map ) {
 				const std::uint32_t first_map = first + 1 < 32 ? g_control->m_first_bitmap & ( ~0u << ( first + 1 ) )
@@ -241,6 +253,7 @@ namespace p2sr::savestates::arena {
 			return g_control->m_heads[ first ][ second ];
 		}
 
+		// make the arena's memory usable up to end, in steps of commit_step.
 		bool ensure_commit( std::uintptr_t end ) noexcept {
 			if( end <= g_commit_end )
 				return true;
@@ -262,6 +275,7 @@ namespace p2sr::savestates::arena {
 			std::uintptr_t       delta   = ( static_cast< std::uintptr_t >( need ) + grow_min + 0xffff ) &
 			                       ~static_cast< std::uintptr_t >( 0xffff );
 
+			// near the end of the reservation, whatever still fits.
 			std::uintptr_t new_top = old_top + delta;
 			if( new_top + header_size > g_reserve_end ) {
 				delta = ( g_reserve_end - header_size - old_top ) & ~static_cast< std::uintptr_t >( alignment - 1 );
@@ -284,6 +298,7 @@ namespace p2sr::savestates::arena {
 			g_control->m_top          = static_cast< std::uint32_t >( new_top );
 			g_high                    = new_top;
 
+			// it joins the free block before it.
 			if( block->m_size_flags & flag_previous_free ) {
 				header_t* previous = previous_block( block );
 				remove_free( previous );
@@ -303,9 +318,10 @@ namespace p2sr::savestates::arena {
 			const std::uint32_t remainder = size - need;
 			const std::uint32_t keep      = block->m_size_flags & flag_previous_free;
 
+			// is there enough left over for a block of its own?
 			if( remainder >= min_block ) {
 				block->m_size_flags    = need | keep;
-				header_t* rest         = at( reinterpret_cast< std::uintptr_t >( block ) + need );
+				header_t* rest         = at( address_of( block ) + need );
 				rest->m_size_flags     = remainder | flag_free;
 				header_t* after        = next_block( rest );
 				after->m_previous_size = remainder;
@@ -321,8 +337,9 @@ namespace p2sr::savestates::arena {
 		// really free a used block, merging it with free neighbours. lock held.
 		void release( header_t* block ) noexcept {
 			std::uint32_t size = block_size( block );
-			header_t*     next = at( reinterpret_cast< std::uintptr_t >( block ) + size );
+			header_t*     next = at( address_of( block ) + size );
 
+			// join the free blocks on both sides.
 			if( block->m_size_flags & flag_previous_free ) {
 				header_t* previous = previous_block( block );
 				remove_free( previous );
@@ -335,8 +352,9 @@ namespace p2sr::savestates::arena {
 				size += block_size( next );
 			}
 
+			// tell the block after it.
 			block->m_size_flags    = size | flag_free;
-			header_t* after        = at( reinterpret_cast< std::uintptr_t >( block ) + size );
+			header_t* after        = at( address_of( block ) + size );
 			after->m_previous_size = size;
 			after->m_size_flags |= flag_previous_free;
 			insert_free( block );
@@ -350,7 +368,7 @@ namespace p2sr::savestates::arena {
 		}
 
 		void* allocate_locked( std::size_t size ) noexcept {
-			if( size > 0x7fff0000u )
+			if( size > max_request )
 				return nullptr;
 
 			const std::uint32_t need  = need_for( size );
@@ -377,6 +395,7 @@ namespace p2sr::savestates::arena {
 			if( block->m_size_flags & flag_free )
 				return;  // freed twice: ignored
 
+			// a snapshot needs it: it is freed when that is dropped.
 			if( ( block->m_size_flags & flag_frozen ) && g_snapshot ) {
 				g_deferred.push( block );
 				return;
@@ -392,12 +411,97 @@ namespace p2sr::savestates::arena {
 			for( std::size_t index = 0; index < g_snapshot_free.m_count; ++index )
 				g_usable.push( g_snapshot_free.m_data[ index ] );
 
-			if( current_top > g_snapshot_top ) {
-				if( g_usable.m_count && g_usable.m_data[ g_usable.m_count - 1 ].m_end == g_snapshot_top )
-					g_usable.m_data[ g_usable.m_count - 1 ].m_end = current_top;
-				else
-					g_usable.push( range_t{ g_snapshot_top, current_top } );
+			if( current_top <= g_snapshot_top )
+				return;
+
+			// the growth joins a free range that ended at the snapshot's top.
+			if( g_usable.m_count && g_usable.m_data[ g_usable.m_count - 1 ].m_end == g_snapshot_top )
+				g_usable.m_data[ g_usable.m_count - 1 ].m_end = current_top;
+			else
+				g_usable.push( range_t{ g_snapshot_top, current_top } );
+		}
+
+		// what is wrong with a block, given the one before it; null when nothing is.
+		const char* block_problem( header_t* block, bool previous_free, std::uint32_t previous_size ) noexcept {
+			const std::uint32_t  length = block_size( block );
+			const std::uintptr_t start  = address_of( block );
+			if( length < min_block || start + length > g_control->m_top )
+				return "bad block size";
+
+			if( length % alignment || ( start + header_size ) % alignment )
+				return "misaligned block";
+
+			const bool says_free = ( block->m_size_flags & flag_previous_free ) != 0;
+			if( says_free != previous_free || ( previous_free && block->m_previous_size != previous_size ) )
+				return "previous block mismatch";
+
+			if( previous_free && ( block->m_size_flags & flag_free ) )
+				return "adjacent free blocks";
+
+			return nullptr;
+		}
+
+		// walk every block from the bottom to the sentinel, counting the free ones.
+		bool check_blocks( std::size_t& free_blocks, char* error, std::size_t size ) noexcept {
+			header_t*       block         = at( g_heap_start );
+			header_t* const top           = at( g_control->m_top );
+			bool            previous_free = false;
+			std::uint32_t   previous_size = 0;
+
+			while( block < top ) {
+				if( const char* const problem = block_problem( block, previous_free, previous_size ) ) {
+					std::snprintf( error, size, "%s at %p", problem, static_cast< void* >( block ) );
+					return false;
+				}
+
+				previous_free = ( block->m_size_flags & flag_free ) != 0;
+				previous_size = block_size( block );
+				free_blocks += previous_free;
+				block = next_block( block );
 			}
+
+			const bool says_free = ( top->m_size_flags & flag_previous_free ) != 0;
+			if( block != top || says_free != previous_free ) {
+				std::snprintf( error, size, "the walk doesn't end at the sentinel" );
+				return false;
+			}
+
+			return true;
+		}
+
+		// is the entry a free block in the list of its own class, linked both ways?
+		bool listed_right( header_t* entry, header_t* previous, std::uint32_t first, std::uint32_t second ) noexcept {
+			std::uint32_t own_first{ };
+			std::uint32_t own_second{ };
+			mapping( block_size( entry ), own_first, own_second );
+
+			const bool is_free = ( entry->m_size_flags & flag_free ) != 0;
+			return is_free && own_first == first && own_second == second && links( entry )->m_previous == previous;
+		}
+
+		// walk every free list, counting the entries. more of them than free
+		// blocks is a list that runs in a circle.
+		bool check_lists( std::size_t free_blocks, std::size_t& listed, char* error, std::size_t size ) noexcept {
+			for( std::uint32_t index = 0; index < first_level_count * second_level_count; ++index ) {
+				const std::uint32_t first  = index / second_level_count;
+				const std::uint32_t second = index % second_level_count;
+				header_t*           entry  = g_control->m_heads[ first ][ second ];
+
+				const bool marked = ( g_control->m_second_bitmap[ first ] >> second ) & 1;
+				if( marked != ( entry != nullptr ) ) {
+					std::snprintf( error, size, "bitmap mismatch at class %u/%u", first, second );
+					return false;
+				}
+
+				for( header_t* previous = nullptr; entry; previous = entry, entry = links( entry )->m_next ) {
+					if( !listed_right( entry, previous, first, second ) || ++listed > free_blocks ) {
+						std::snprintf( error, size, "bad free list entry %p", static_cast< void* >( entry ) );
+						return false;
+					}
+				}
+			}
+
+			return true;
 		}
 
 		void apply_deferred_locked( ) noexcept {
@@ -480,39 +584,25 @@ namespace p2sr::savestates::arena {
 		if( size <= current )
 			return pointer;
 
-		if( size > 0x7fff0000u )
+		if( size > max_request )
 			return nullptr;
 
 		const std::uint32_t           need = need_for( size );
 		std::lock_guard< std::mutex > guard{ g_lock };
 
 		// grow in place into a free neighbour, unless a snapshot froze it.
-		if( !( block->m_size_flags & flag_frozen ) ) {
-			header_t* next = next_block( block );
-			if( ( next->m_size_flags & flag_free ) && block_size( block ) + block_size( next ) >= need ) {
-				const std::uint32_t total     = block_size( block ) + block_size( next );
-				const std::uint32_t keep      = block->m_size_flags & flag_previous_free;
-				const std::uint32_t remainder = total - need;
-				remove_free( next );
+		header_t*           next   = next_block( block );
+		const std::uint32_t total  = block_size( block ) + block_size( next );
+		const bool          frozen = ( block->m_size_flags & flag_frozen ) != 0;
+		if( !frozen && ( next->m_size_flags & flag_free ) && total >= need ) {
+			remove_free( next );
+			block->m_size_flags = total | ( block->m_size_flags & flag_previous_free );
+			take( block, need );
 
-				if( remainder >= min_block ) {
-					block->m_size_flags    = need | keep;
-					header_t* rest         = at( reinterpret_cast< std::uintptr_t >( block ) + need );
-					rest->m_size_flags     = remainder | flag_free;
-					header_t* after        = next_block( rest );
-					after->m_previous_size = remainder;
-					after->m_size_flags |= flag_previous_free;
-					insert_free( rest );
-				}
-				else {
-					block->m_size_flags = total | keep;
-					at( reinterpret_cast< std::uintptr_t >( block ) + total )->m_size_flags &= ~flag_previous_free;
-				}
-
-				return pointer;
-			}
+			return pointer;
 		}
 
+		// else into a new block.
 		void* moved = allocate_locked( size );
 		if( moved ) {
 			std::memcpy( moved, pointer, current );
@@ -530,40 +620,6 @@ namespace p2sr::savestates::arena {
 		g_lock.unlock( );
 	}
 
-	bool snapshot_active( ) noexcept {
-		return g_snapshot;
-	}
-
-	stats_t stats( ) {
-		stats_t                       out{ };
-		std::lock_guard< std::mutex > guard{ g_lock };
-
-		if( !g_control )
-			return out;
-
-		header_t*       block = at( g_heap_start );
-		header_t* const top   = at( g_control->m_top );
-		while( block < top && block_size( block ) ) {
-			if( block->m_size_flags & flag_free ) {
-				++out.m_free_blocks;
-			}
-			else {
-				++out.m_used_blocks;
-				out.m_used_bytes += block_size( block );
-
-				if( block->m_size_flags & flag_frozen )
-					++out.m_frozen_blocks;
-			}
-
-			block = next_block( block );
-		}
-
-		out.m_heap_bytes = g_control->m_top - g_heap_start;
-		out.m_committed  = g_commit_end - g_base;
-
-		return out;
-	}
-
 	bool check( char* error, std::size_t size ) {
 		std::lock_guard< std::mutex > guard{ g_lock };
 
@@ -572,82 +628,19 @@ namespace p2sr::savestates::arena {
 			return false;
 		}
 
-		header_t*       block         = at( g_heap_start );
-		header_t* const top           = at( g_control->m_top );
-		bool            previous_free = false;
-		std::uint32_t   previous_size = 0;
-		std::size_t     free_walked   = 0;
-		while( block < top ) {
-			const std::uint32_t length = block_size( block );
-			if( length < min_block ||
-			    reinterpret_cast< std::uintptr_t >( block ) + length > reinterpret_cast< std::uintptr_t >( top ) ) {
-				std::snprintf( error, size, "bad block size %u at %p", length, static_cast< void* >( block ) );
-				return false;
-			}
-
-			if( ( length & ( alignment - 1 ) ) ||
-			    ( ( reinterpret_cast< std::uintptr_t >( block ) + header_size ) & ( alignment - 1 ) ) ) {
-				std::snprintf( error, size, "misaligned block at %p", static_cast< void* >( block ) );
-				return false;
-			}
-
-			if( ( ( block->m_size_flags & flag_previous_free ) != 0 ) != previous_free ||
-			    ( previous_free && block->m_previous_size != previous_size ) ) {
-				std::snprintf( error, size, "previous block mismatch at %p", static_cast< void* >( block ) );
-				return false;
-			}
-
-			const bool is_free = ( block->m_size_flags & flag_free ) != 0;
-			if( is_free && previous_free ) {
-				std::snprintf( error, size, "adjacent free blocks at %p", static_cast< void* >( block ) );
-				return false;
-			}
-
-			free_walked += is_free;
-			previous_free = is_free;
-			previous_size = length;
-			block         = next_block( block );
-		}
-
-		if( block != top || ( ( top->m_size_flags & flag_previous_free ) != 0 ) != previous_free ) {
-			std::snprintf( error, size, "the walk doesn't end at the sentinel" );
+		std::size_t free_walked = 0;
+		if( !check_blocks( free_walked, error, size ) )
 			return false;
-		}
 
 		std::size_t free_listed = 0;
-
-		for( std::uint32_t first = 0; first < first_level_count; ++first ) {
-			for( std::uint32_t second = 0; second < second_level_count; ++second ) {
-				header_t*  entry = g_control->m_heads[ first ][ second ];
-				const bool bit   = ( g_control->m_second_bitmap[ first ] >> second ) & 1;
-				if( bit != ( entry != nullptr ) ) {
-					std::snprintf( error, size, "bitmap mismatch at class %u/%u", first, second );
-					return false;
-				}
-
-				for( header_t* previous = nullptr; entry; previous = entry, entry = links( entry )->m_next ) {
-					std::uint32_t entry_first{ };
-					std::uint32_t entry_second{ };
-					mapping( block_size( entry ), entry_first, entry_second );
-
-					if( !( entry->m_size_flags & flag_free ) || entry_first != first || entry_second != second ||
-					    links( entry )->m_previous != previous || ++free_listed > free_walked ) {
-						std::snprintf( error, size, "bad free list entry %p", static_cast< void* >( entry ) );
-						return false;
-					}
-				}
-			}
-		}
+		if( !check_lists( free_walked, free_listed, error, size ) )
+			return false;
 
 		if( free_listed != free_walked ) {
 			std::snprintf( error, size, "%u free blocks, %u listed", static_cast< unsigned >( free_walked ),
 			               static_cast< unsigned >( free_listed ) );
-
 			return false;
 		}
-
-		if( size )
-			error[ 0 ] = '\0';
 
 		return true;
 	}
@@ -656,12 +649,14 @@ namespace p2sr::savestates::arena {
 		apply_deferred_locked( );
 		g_out_of_memory = false;
 		g_snapshot_free.clear( );
+
+		// freeze every used block, and list the free ones.
 		header_t*       block = at( g_heap_start );
 		header_t* const top   = at( g_control->m_top );
 		while( block < top && block_size( block ) ) {
 			if( block->m_size_flags & flag_free ) {
 				block->m_size_flags &= ~flag_frozen;
-				const auto start = reinterpret_cast< std::uintptr_t >( block );
+				const std::uintptr_t start = address_of( block );
 				g_snapshot_free.push( range_t{ start, start + block_size( block ) } );
 			}
 			else {
@@ -706,6 +701,7 @@ namespace p2sr::savestates::arena {
 		g_out_of_memory                  = false;
 		g_snapshot_free.clear( );
 
+		// its free ranges are the snapshot's from now on.
 		for( std::size_t index = 0; index < count; ++index )
 			g_snapshot_free.push( free_ranges[ index ] );
 
@@ -750,18 +746,20 @@ namespace p2sr::savestates::arena {
 		return os::written_pages( reinterpret_cast< const void* >( start ), end - start, out, max, overflow );
 	}
 
-	bool finish_restore( char* error, std::size_t size ) {
+	void finish_restore( ) {
 		// the control block is the snapshot's now: rebuild its free lists over
 		// the usable ranges, every block allocated since the snapshot freed.
 		std::uintptr_t current_top = g_usable.m_count ? g_usable.m_data[ g_usable.m_count - 1 ].m_end : 0;
 		if( current_top < g_snapshot_top )
 			current_top = g_snapshot_top;
 
+		// start with empty lists.
 		std::memset( g_control->m_second_bitmap, 0, sizeof( g_control->m_second_bitmap ) );
 		std::memset( g_control->m_heads, 0, sizeof( g_control->m_heads ) );
 		g_control->m_first_bitmap = 0;
 		g_control->m_top          = static_cast< std::uint32_t >( current_top );
 
+		// every usable range becomes one free block.
 		for( std::size_t index = 0; index < g_usable.m_count; ++index ) {
 			const range_t range = g_usable.m_data[ index ];
 			header_t*     block = at( range.m_start );
@@ -771,7 +769,6 @@ namespace p2sr::savestates::arena {
 			// the block after the range: the sentinel at the top, else a frozen
 			// block of the image.
 			header_t* after = at( range.m_end );
-
 			if( range.m_end == current_top )
 				after->m_size_flags = 0;
 
@@ -786,11 +783,6 @@ namespace p2sr::savestates::arena {
 		g_high = current_top;
 		g_deferred.clear( );
 		os::reset_written( reinterpret_cast< void* >( g_base ), g_commit_end - g_base );
-
-		if( size )
-			error[ 0 ] = '\0';
-
-		return true;
 	}
 
 	void heap_span( std::uintptr_t& low, std::uintptr_t& high ) noexcept {

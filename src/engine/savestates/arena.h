@@ -59,17 +59,6 @@ namespace p2sr::savestates::arena {
 	void*       reallocate( void* pointer, std::size_t size );  // null when full; pointer stays valid then
 	std::size_t usable_size( const void* pointer ) noexcept;
 
-	struct stats_t {
-		std::size_t m_heap_bytes;  // start to top
-		std::size_t m_committed;
-		std::size_t m_used_bytes;  // allocated blocks, headers included
-		std::size_t m_used_blocks;
-		std::size_t m_free_blocks;
-		std::size_t m_frozen_blocks;
-	};
-
-	stats_t stats( );
-
 	// a full consistency walk; false with the reason in error when broken.
 	bool check( char* error, std::size_t size );
 
@@ -77,7 +66,6 @@ namespace p2sr::savestates::arena {
 	// need every other thread stopped.
 	void lock( );
 	void unlock( );
-	bool snapshot_active( ) noexcept;
 
 	// apply the deferred frees, freeze every allocated block and record the
 	// free ranges. the image to save is [base, the returned end); 0 when the
@@ -108,8 +96,8 @@ namespace p2sr::savestates::arena {
 	                           bool& overflow );
 
 	// rebuild the free lists around the restored image, with every zombie
-	// freed; write tracking starts over. false with the reason in error.
-	bool finish_restore( char* error, std::size_t size );
+	// freed; write tracking starts over.
+	void finish_restore( );
 
 	// [low, high) holds every block.
 	void heap_span( std::uintptr_t& low, std::uintptr_t& high ) noexcept;
