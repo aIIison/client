@@ -52,6 +52,10 @@ their own.
 - `void shutdown( )`: removes features in an explicit, commented order (features first, then
   the UI, then the store so queued writes land); safe to call twice. The destructor calls it.
 - Services: `events( )`, `config( )`, `store( )`, `ui( )`, and `game_state( )` (read-only).
+- Parts: `game( )`, `loading( )`, `settings( )`, `mods( )`, `run( )`, `tools( )`, `hud( )`, `menus( )`,
+  `demos( )`, `coop( )` and `imports( )`, each the struct that owns its area's features
+  (`src/core/client/x_part.h`). They and the helpers `client.h` marks as theirs are for
+  `src/core/client/` and tests, not for features.
 - Run mode: `mode( )`, `set_mode( run_mode_t )` reapplies every feature and fires `mode_changed`.
 - Features: `feature( )`, `set_feature( )` (bounded by the row's maximum; refuses to switch on a
   feature that failed to install), `feature_available( )`, `feature_active( )`, `run_status( )`
@@ -62,13 +66,11 @@ their own.
   once the console is connected (#8, #17); tests read them directly.
 - `errors( )`: the install failures, in order.
 
-**Adding a feature to the client** is the one expected edit of `client.h` and the `client*.cpp`
-files outside a contract issue, and it is append-only: the feature's member, one
-`require( feature_t::x, ... )` line in its area's `install_x( )` (`client_run.cpp`,
-`client_menu.cpp`, `client_screens.cpp` or `client_engine.cpp`; `install_features( )` in
-`client.cpp` calls them in order), one `remove( )` line in `shutdown( )` at the place its
+**Adding a feature to the client** edits its part and `client.cpp`, not `client.h`: the feature's
+member in `x_part.h`, one `require( feature_t::x, ... )` line in an install function of the part
+(`client.cpp` calls them in order), one `remove( )` line in `client_shutdown.cpp` at the place its
 dependencies demand (with a comment saying why), and one
-`m_x.set_enabled( feature_active( feature_t::x ) )` line in `apply_enabled_state( )`. Changing
+`x( ).m_x.set_enabled( feature_active( feature_t::x ) )` line in `apply_enabled_state( )`. Changing
 any existing public member is a contract change.
 
 ## `core/feature_table.h`

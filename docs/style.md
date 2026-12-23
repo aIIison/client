@@ -100,7 +100,7 @@ namespace p2sr {
 - **Put testable logic in free functions declared in the feature's header**, so tests can call
   them without the game. Example: `split_delta( ... )`, `format_time( ... )`.
 - When a class is split across files, comment the private section with the file that implements it:
-  `// client_commands.cpp`.
+  `// settings_pages.cpp`.
 - No file headers and no license headers. A file starts with `#pragma once` or `#include`.
 
 ---
@@ -137,11 +137,13 @@ namespace p2sr {
 ## Patterns
 
 ### Feature lifecycle
-- Every feature is a **member object of `Client`**, not a self-registering global.
-- `Client::install_features( )` calls each feature's `install( ... )`, passing dependencies by
-  reference or as non-owning pointers, and wraps the call in `require( ok, "reason" )`.
+- Every feature is a **member object of its area's part of `Client`** (`src/core/client/x_part.h`),
+  not a self-registering global. A part's functions install its features; `client.cpp` calls them in
+  order. A callback's context is the `Client`, never the part.
+- A part calls each feature's `install( ... )`, passing dependencies by reference or as non-owning
+  pointers, and wraps the call in `require( ok, "reason" )`.
   A failure is collected and shown by `p2sr_status`. It never crashes the game.
-  Its sources table binds a client member in one line with `member_callback< ... >`
+  A sources table binds a member of a part in one line with `member_callback< ... >`
   (`util/callback.h`); a lambda is only for a callback with logic of its own.
 - `bool install( ... )`, an idempotent `void remove( )` (also called from the destructor),
   `installed( ) const noexcept`, `set_enabled( bool ) noexcept` backed by a `std::atomic_bool`
@@ -188,7 +190,9 @@ Use these instead of writing the steps out; `src/features/menus/menu_screen.cpp`
 - Fetch interfaces once at startup through `InterfaceFactory`, and hand features non-owning pointers.
 
 ### Console
-- Commands live in a static `command_t` table (name, help, handler, completion).
+- Each part adds its commands in `add_commands( )` (`src/core/client/x_commands.cpp`), one
+  `add_command( name, help, function )` each; a handler longer than a few lines is a named function.
+  Commands for tests only come after the `test_mode( )` check.
 - Parse arguments strictly and reject bad input rather than coercing it.
 - All output goes through `console_print( "[p2sr] ...\n" )`:
   lowercase after the tag, printf-style formatting, ending in `\n`. Text from worker threads is

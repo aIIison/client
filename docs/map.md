@@ -14,8 +14,8 @@ in [style.md](style.md); the headers you may not change without asking are in
 - `EngineBridge` turns those hooks into **events** ("a map loaded", "a frame", "the challenge mode
   timer stopped") and a snapshot of the game, `game_state_t`. Features listen to events and read the
   snapshot. They never hook anything themselves.
-- `Client` (one object, `g_client`) owns every feature as a member. It creates them in a fixed order
-  and passes each one what it needs.
+- `Client` (one object, `g_client`) owns every feature, in one **part** per area. It creates them in a
+  fixed order and passes each one what it needs.
 - Screens and HUD elements are RML and RCSS files, close to HTML and CSS, drawn by RmlUi. The C++
   side gives them values under a name, the **data model**.
 
@@ -91,21 +91,31 @@ how each address in the game was found.
 
 ### Who owns what
 
-`Client` is declared in `src/core/client.h`, and every feature is a member of it. The order they start
-in is `Client::install_features( )` in `src/core/client.cpp`; the order they stop in is
-`Client::shutdown( )` in the same file. Both orders matter, and the comments there say why. The
-details of each area are in `src/core/client/`:
+`Client` is declared in `src/core/client.h`. It holds the shared services (events, config, store, UI)
+and one part per area; a part is a struct that owns its area's features, installs them and adds their
+console commands. `g_client.run( ).m_timer` is the challenge mode timer. The order everything starts in
+is `Client::install_features( )` and the functions it calls in `src/core/client.cpp`; the order it stops
+in is `Client::shutdown( )` in `src/core/client/client_shutdown.cpp`. Both orders matter, and the
+comments there say why.
 
-| Looking for | File |
-|---|---|
-| renderer, engine bridge, fixes, demo recording, loading screens | `src/core/client/client_engine.cpp` |
-| timer, restart, triggers, ghost, coop link, fullgame, Run mode; starting a map | `src/core/client/client_run.cpp` |
-| main menu and the screens it opens | `src/core/client/client_menu.cpp` |
-| HUD, Settings pages, pause menu, pre-run check, coop lobby, console, chat | `src/core/client/client_screens.cpp` |
-| closing and starting the game again | `src/core/client/client_restart.cpp` |
-| SAR and LiveSplit imports | `src/core/client/client_import.cpp` |
-| console commands | `src/core/client/client_commands.cpp` |
-| what `p2sr_status` prints | `src/core/client/client_status.cpp` |
+Each part has its members in `src/core/client/x_part.h`, its install functions in `x_part.cpp`, its
+console commands in `x_commands.cpp`, and a file of its own for each bigger subject:
+
+| Part | Looking for | Files |
+|---|---|---|
+| `game( )` | renderer, engine bridge, fixes, stock menu, plugin block; Vulkan layer and latency | `game_part`, `game_display` |
+| `loading( )` | loading and boot screens, instant savestates; closing and starting the game again | `loading_part`, `loading_restart` |
+| `settings( )` | feature rows, Settings and its pages, the game's own options, custom actions | `settings_part`, `settings_options`, `settings_pages` |
+| `mods( )` | mods, modpacks and their pages | `mods_part` |
+| `run( )` | timer, restart, ghost, fullgame timer, Run mode; starting a map | `run_part`, `run_start` |
+| `tools( )` | practice tools, split triggers, viewsnaps | `tools_part`, `tools_practice`, `tools_viewsnaps` |
+| `hud( )` | HUD, its editor, crosshair | `hud_part` |
+| `menus( )` | main menu, challenge mode browser, leaderboards; Fullgame and Practice; pause menu; pre-run check; console | `menus_part`, `menus_browser`, `menus_fullgame`, `menus_pause`, `menus_preflight`, `menus_console` |
+| `demos( )` | recording, the Demos screen, playback, watching, what a demo is stamped with | `demos_part`, `demos_play`, `demos_stamps` |
+| `coop( )` | coop link, Solo Co-op, lobby, host swap, chat, recorded partner | `coop_part`, `coop_lobby`, `coop_partner` |
+| `imports( )` | SAR and LiveSplit imports | `import_part` |
+
+What `p2sr_status` prints is in `client_status.cpp`.
 
 ## How it runs
 
@@ -126,8 +136,8 @@ details of each area are in `src/core/client/`:
 5. The first `FrameStageNotify` runs `EngineBridge::install_game_thread( )`: it recognises the game
    version, finds the interfaces and puts in the other hooks.
 6. The first frame event finishes the work that needed the engine: the window's input,
-   `Client::connect_console( )` adds the console commands, and `Fixes::install_game_thread( )`
-   (`src/fixes/fixes.cpp`) installs the fixes. `Client::fixes_installed( )` then switches on the rows
+   `Client::connect_console( )` has every part add its console commands, and `Fixes::install_game_thread( )`
+   (`src/fixes/fixes.cpp`) installs the fixes. `GamePart::fixes_installed( )` then switches on the rows
    that worked.
 7. `MenuScreen::on_frame( )` (`src/features/menus/menu_screen.cpp`) sees that no map is running and
    opens the main menu.
@@ -160,18 +170,18 @@ events that belong to an exact tick.
 2. If a map was running, `EngineBridge::LevelShutdown( )` sends `level_end_event_t`. Don't rely on
    whether this or step 1 comes first.
 3. The new map's objects exist: `EngineBridge::LevelInitPostEntity( )` sends `map_loaded_event_t`.
-   `Client::map_loaded( )` reads the map's split triggers, and the timer looks up the chamber's PB.
+   `RunPart::map_loaded( )` reads the map's split triggers, and the timer looks up the chamber's PB.
    Slow work such as reading a file belongs here, not in a frame.
 4. The load finishes, and `LoadingScreen::finish( )` lets the cover go.
-5. The first frame in the level sends `level_start_event_t`. `Client::level_started( )` puts the
+5. The first frame in the level sends `level_start_event_t`. `RunPart::level_started( )` puts the
    player's options back, and `Demos::on_level_start( )` (`src/features/demos/demos.cpp`) starts
    recording.
 
 ### A challenge mode run, start to finish
 
-1. **Play** on a chamber calls `Client::play_chamber( )`. The pre-run check
+1. **Play** on a chamber calls `RunPart::play_chamber( )`. The pre-run check
    (`PreflightScreen::start( )`, `src/features/run/preflight_screen.cpp`) holds the start if something
-   would keep the run from counting. Otherwise `Client::start_map( )` asks the bridge to start the
+   would keep the run from counting. Otherwise `RunPart::start_map( )` asks the bridge to start the
    chamber the way the game's own menu does. The map loads as above.
 2. The game starts its own timer. The bridge notices at the next tick and sends
    `cm_timer_start_event_t`; `Timer::start( )` (`src/features/run/timer.cpp`) begins the attempt and
@@ -185,10 +195,10 @@ events that belong to an exact tick.
    First `Demos::on_timer_stop( )` ends the demo. Then `Timer::end( )` takes the game's own tick
    count as the time, hands an attempt that counts to `Store::record_attempt( )`
    (`src/data/store.cpp`, written to disk by a worker) and sends `timer_finish_event_t`.
-6. `Client::finish_opened( )` fills the run-finished panel
+6. `RunPart::finish_opened( )` fills the run-finished panel
    (`src/features/challenge_mode/cm_finish_screen.cpp`). `LeaderboardGuard`
    (`src/frontend/leaderboard_guard.cpp`) lets the game upload the time only if the run counts.
-7. **Restart** calls `Client::request_restart( )`, then `Restart::request( )`
+7. **Restart** calls `RunPart::request_restart( )`, then `Restart::request( )`
    (`src/features/run/restart.cpp`). The level loads again. An attempt still running ends as a reset.
 
 A fullgame run has its own timer, `src/features/fullgame/fullgame.cpp`. It goes on across maps and
@@ -226,8 +236,8 @@ Example: the viewsnap hint, a card with a few lines of text.
 2. The class: `src/features/viewsnaps/viewsnap_hud.h` and `src/features/viewsnaps/viewsnap_hud.cpp`.
    `install( )` creates the model, binds the values and adds the element to the `HudRegistry`, which
    gives it a place in the HUD editor. `show( )` changes the values and marks them dirty.
-3. The owner: a member in `src/core/client.h`, `install( )` in `Client::install_hud( )`
-   (`src/core/client/client_screens.cpp`), `remove( )` in `Client::shutdown( )`.
+3. The owner: a member in `src/core/client/hud_part.h`, `install( )` in `HudPart::install_hud( )`
+   (`src/core/client/hud_part.cpp`), `remove( )` in `src/core/client/client_shutdown.cpp`.
 4. The preview: `tools/ui_sandbox/sample_hud.cpp`, so it can be seen without the game.
 5. Tests: `tests/test_hud.cpp`.
 
@@ -239,9 +249,9 @@ The built-in elements (timer, speed, inputs and so on) share one model and live 
 Example: `p2sr_preflight`, which prints the pre-run check.
 
 1. Put the work in a function of the feature: `PreflightScreen::print( )`.
-2. Add the command with `add_command( name, help, function )` in `Client::connect_console( )`,
-   `src/core/client/client_commands.cpp`. If only tests need it, add it under `m_test_mode` and call
-   it `p2sr_test_…`.
+2. Add the command with `add_command( name, help, function )` in the `add_commands( )` of its part,
+   here `MenusPart::add_commands( )` in `src/core/client/menus_commands.cpp`. If only tests need it,
+   add it after the `test_mode( )` check there and call it `p2sr_test_…`.
 3. Use it from a game script, as `tests/game/preflight.cfg` does.
 
 Commands are for development and tests. Whatever a player needs must also have a button, a setting
@@ -275,9 +285,10 @@ Example: the pre-run check.
    `src/features/run/preflight_screen.cpp`. `install( )` creates the model, binds values and button
    events and calls `Ui::add_screen( )`. `open( )` and `close( )` use the helpers in
    `src/features/menus/screen_shared.h`.
-4. The owner: a member in `src/core/client.h`, an install function in
-   `src/core/client/client_screens.cpp` that fills the screen's callbacks and is called from
-   `Client::install_features( )`, and `remove( )` in `Client::shutdown( )`.
+4. The owner: a member in `src/core/client/menus_part.h`, an install function that fills the screen's
+   callbacks (here `MenusPart::install_preflight( )`, `src/core/client/menus_preflight.cpp`) and is
+   called from `src/core/client.cpp` at its place in the order, and `remove( )` in
+   `src/core/client/client_shutdown.cpp`.
 5. The preview: a sample in `tools/ui_sandbox/`. This one is in `tools/ui_sandbox/sample_pause.cpp`,
    as the check opens over the pause menu.
 6. Tests: `tests/test_preflight.cpp`.
