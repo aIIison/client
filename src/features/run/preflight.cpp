@@ -59,7 +59,7 @@ namespace p2sr::preflight {
 		}
 
 		// a line about the run so far. the next attempt starts without it, so it
-		// holds a start only when that start doesn't clear it (stays, #1639).
+		// holds a start only when that start doesn't clear it (stays).
 		void add_earlier( writer_t& writer, const char* title, const char* note, bool stays ) noexcept {
 			line_t* line = writer.add( fix_t::none, true, title, "", "" );
 			wait( line, note, next_attempt );
@@ -147,52 +147,59 @@ namespace p2sr::preflight {
 				}
 			}
 		}
-	}
 
-	std::size_t build_lines( const setup_t& setup, line_t* lines, std::size_t capacity ) noexcept {
-		writer_t                 writer( lines, capacity );
-		const run_mode::badge_t& badge = setup.m_badge;
-		if( badge.has( reason_t::practice ) )
-			writer.add( fix_t::run_mode, true, "Practice mode",
-			            "Practice tools work, and no attempt is saved, counts as a PB or goes to the boards.",
-			            "Switch to Run" );
-		if( badge.has( reason_t::cheats ) )
-			writer.add( fix_t::cheats, true, "Cheats are on", "The game's sv_cheats is on, so no attempt counts.",
-			            "Turn cheats off" );
-		if( badge.has( reason_t::timescale ) )
-			writer.add( fix_t::timescale, true, "Game speed changed",
-			            "The game's host_timescale isn't 1, so no attempt counts.", "Set to 1" );
-		// settings already set back still mark the attempt or run they were on in.
-		if( badge.has( reason_t::cheats_earlier ) )
-			add_earlier(
-			    writer, "Cheats were on",
-			    "sv_cheats was on during this run, so it doesn't count even with cheats off now. Start a new attempt.",
-			    setup.m_run_goes_on || setup.m_session_marked );
-		if( badge.has( reason_t::timescale_earlier ) )
-			add_earlier(
-			    writer, "Game speed was changed",
-			    "host_timescale wasn't 1 during this run, so it doesn't count even at 1 now. Start a new attempt.",
-			    setup.m_run_goes_on );
-		if( badge.has( reason_t::game_unknown ) )
-			wait( writer.add( fix_t::none, true, "Game settings can't be read", "", "" ),
-			      "The client can't read sv_cheats or the timescale, so it can't vouch for a run. Restart the game to "
-			      "read them again.",
-			      next_start );
-		if( badge.has( reason_t::plugins ) )
-			wait(
-			    writer.add( fix_t::none, true, "A server plugin is loaded", "", "" ),
-			    "A plugin such as SourceAutoRecord runs in the game, so no attempt counts. Start the game without it.",
-			    next_start );
-		if( badge.has( reason_t::mods ) ) {
-			line_t* line = writer.add( fix_t::mods_off, true, "Unverified mods loaded",
-			                           "A native mod runs code verifiers haven't checked, so no attempt counts.",
-			                           "Turn them off" );
-			if( setup.m_mods_next_off )
-				wait( line, "Switched off: they stay loaded until the next start.", next_start );
+		// what the player set in the game: the mode, cheats and the speed.
+		void add_game_settings( const setup_t& setup, writer_t& writer ) {
+			const run_mode::badge_t& badge = setup.m_badge;
+			if( badge.has( reason_t::practice ) )
+				writer.add( fix_t::run_mode, true, "Practice mode",
+				            "Practice tools work, and no attempt is saved, counts as a PB or goes to the boards.",
+				            "Switch to Run" );
+			if( badge.has( reason_t::cheats ) )
+				writer.add( fix_t::cheats, true, "Cheats are on", "The game's sv_cheats is on, so no attempt counts.",
+				            "Turn cheats off" );
+			if( badge.has( reason_t::timescale ) )
+				writer.add( fix_t::timescale, true, "Game speed changed",
+				            "The game's host_timescale isn't 1, so no attempt counts.", "Set to 1" );
+
+			// settings already set back still mark the attempt or run they were on in.
+			if( badge.has( reason_t::cheats_earlier ) )
+				add_earlier( writer, "Cheats were on",
+				             "sv_cheats was on during this run, so it doesn't count even with cheats off now. Start a "
+				             "new attempt.",
+				             setup.m_run_goes_on || setup.m_session_marked );
+			if( badge.has( reason_t::timescale_earlier ) )
+				add_earlier(
+				    writer, "Game speed was changed",
+				    "host_timescale wasn't 1 during this run, so it doesn't count even at 1 now. Start a new attempt.",
+				    setup.m_run_goes_on );
 		}
+
+		// what the game loaded: its settings out of reach, plugins and mods.
+		void add_loaded( const setup_t& setup, writer_t& writer ) {
+			const run_mode::badge_t& badge = setup.m_badge;
+			if( badge.has( reason_t::game_unknown ) )
+				wait( writer.add( fix_t::none, true, "Game settings can't be read", "", "" ),
+				      "The client can't read sv_cheats or the timescale, so it can't vouch for a run. Restart the game "
+				      "to read them again.",
+				      next_start );
+			if( badge.has( reason_t::plugins ) )
+				wait( writer.add( fix_t::none, true, "A server plugin is loaded", "", "" ),
+				      "A plugin such as SourceAutoRecord runs in the game, so no attempt counts. Start the game "
+				      "without it.",
+				      next_start );
+			if( badge.has( reason_t::mods ) ) {
+				line_t* line = writer.add( fix_t::mods_off, true, "Unverified mods loaded",
+				                           "A native mod runs code verifiers haven't checked, so no attempt counts.",
+				                           "Turn them off" );
+				if( setup.m_mods_next_off )
+					wait( line, "Switched off: they stay loaded until the next start.", next_start );
+			}
+		}
+
 		// a modpack Run mode doesn't allow, mounted: the run is unverified but
 		// still counts.
-		if( badge.has( reason_t::modpacks ) ) {
+		void add_modpack( const setup_t& setup, writer_t& writer ) {
 			const char* name = setup.m_modpack[ 0 ] ? setup.m_modpack : "A modpack";
 			char        note[ 224 ];
 			std::snprintf( note, sizeof( note ),
@@ -208,6 +215,58 @@ namespace p2sr::preflight {
 				wait( line, note, "Leaving the map" );
 			}
 		}
+
+		// how the game was started: as a test, by a development build, with
+		// instant savestates.
+		void add_session( const setup_t& setup, writer_t& writer ) {
+			const run_mode::badge_t& badge = setup.m_badge;
+			// a game test's session: nothing to fix, and no start waits for it.
+			if( badge.has( reason_t::test_mode ) ) {
+				line_t* line = writer.add( fix_t::none, false, "Test mode", "", "" );
+				wait(
+				    line,
+				    "The game was started for a scripted test, whose commands move and drive players. Nothing goes to "
+				    "the boards.",
+				    next_start );
+				if( line )
+					line->m_holds = false;
+			}
+			// a development build's demos can't be verified: nothing to fix here.
+			if( badge.has( reason_t::development_build ) ) {
+				line_t* line = writer.add( fix_t::none, false, "Development build", "", "" );
+				wait(
+				    line,
+				    "This is a development build, whose demos carry the development key verifiers don't accept. Use a "
+				    "release build for runs.",
+				    next_start );
+				if( line )
+					line->m_holds = false;
+			}
+			// instant savestates replaced the game's allocator as it started: only
+			// a start without them clears it.
+			if( badge.has( reason_t::instant_savestates ) ) {
+				line_t* line =
+				    writer.add( fix_t::restart, true, "Instant savestates on",
+				                "The game started with instant savestates, which replace its memory allocator, "
+				                "so no attempt counts. Restarting brings you back here without them.",
+				                "Restart for runs" );
+				if( badge.m_restart != run_mode::restart_offer_t::for_runs )
+					wait( line,
+					      "The game started with instant savestates, which replace its memory allocator, so no attempt "
+					      "counts. Close the game and start it again: the next start asks, and Start for runs leaves "
+					      "them off.",
+					      next_start );
+			}
+		}
+	}
+
+	std::size_t build_lines( const setup_t& setup, line_t* lines, std::size_t capacity ) noexcept {
+		writer_t                 writer( lines, capacity );
+		const run_mode::badge_t& badge = setup.m_badge;
+		add_game_settings( setup, writer );
+		add_loaded( setup, writer );
+		if( badge.has( reason_t::modpacks ) )
+			add_modpack( setup, writer );
 		if( badge.has( reason_t::development ) )
 			add_earlier( writer, "Development command used",
 			             "A development command was used in Run mode, or was still on when it began, so this run "
@@ -215,40 +274,7 @@ namespace p2sr::preflight {
 			             setup.m_run_goes_on || setup.m_development_on );
 		if( badge.has( reason_t::rules ) )
 			add_rules( setup, writer );
-		// a game test's session: nothing to fix, and no start waits for it.
-		if( badge.has( reason_t::test_mode ) ) {
-			line_t* line = writer.add( fix_t::none, false, "Test mode", "", "" );
-			wait( line,
-			      "The game was started for a scripted test, whose commands move and drive players. Nothing goes to "
-			      "the boards.",
-			      next_start );
-			if( line )
-				line->m_holds = false;
-		}
-		// a development build's demos can't be verified: nothing to fix here.
-		if( badge.has( reason_t::development_build ) ) {
-			line_t* line = writer.add( fix_t::none, false, "Development build", "", "" );
-			wait( line,
-			      "This is a development build, whose demos carry the development key verifiers don't accept. Use a "
-			      "release build for runs.",
-			      next_start );
-			if( line )
-				line->m_holds = false;
-		}
-		// instant savestates replaced the game's allocator as it started: only
-		// a start without them clears it.
-		if( badge.has( reason_t::instant_savestates ) ) {
-			line_t* line = writer.add( fix_t::restart, true, "Instant savestates on",
-			                           "The game started with instant savestates, which replace its memory allocator, "
-			                           "so no attempt counts. Restarting brings you back here without them.",
-			                           "Restart for runs" );
-			if( badge.m_restart != run_mode::restart_offer_t::for_runs )
-				wait( line,
-				      "The game started with instant savestates, which replace its memory allocator, so no attempt "
-				      "counts. Close the game and start it again: the next start asks, and Start for runs leaves them "
-				      "off.",
-				      next_start );
-		}
+		add_session( setup, writer );
 		if( badge.has( reason_t::fixes ) )
 			add_fixes( setup, writer );
 

@@ -69,7 +69,7 @@ namespace p2sr::hud {
 	// the screens' dp (ui_dp_ratio, the Interface scale): the bar's height
 	// and its gap from the edge. On a
 	// screen narrower than editor_bar_wrap_aspect (4:3, 5:4) the bar takes
-	// two rows (#875; the document's @media rule).
+	// two rows (the document's @media rule).
 	inline constexpr float editor_bar_dp{ 64.0f };
 	inline constexpr float editor_bar_wrapped_dp{ 104.0f };
 	inline constexpr float editor_bar_wrap_aspect{ 1.5f };

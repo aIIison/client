@@ -1,6 +1,7 @@
 #include "hud_registry.h"
 
 #include "files.h"
+#include "find_or_add.h"
 #include "text.h"
 
 #include <algorithm>
@@ -15,12 +16,8 @@ namespace p2sr::hud {
 	}
 
 	setting_id_t old_setting( Config& config, setting_info_t info ) {
-		const setting_id_t existing = config.find( info.m_name );
-		if( existing != invalid_setting )
-			return existing;
-
 		info.m_store = setting_store_t::state;
-		return config.add( info );
+		return find_or_add( config, info );
 	}
 
 	HudRegistry::~HudRegistry( ) {

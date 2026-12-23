@@ -18,8 +18,8 @@
 // with its fix, and says Run · legal when there is nothing left. it reads
 // the setup when it opens, after every fix and whenever the badge changes;
 // a map starting or ending under it, or the game resuming, closes it.
-// it also comes up by itself before a start that could be submitted (#934,
-// start( )): then it holds the start, and offers Play anyway and Cancel
+// it also comes up by itself before a start that could be submitted
+// (start( )): then it holds the start, and offers Play anyway and Cancel
 // beside the fixes. Everything on the game thread.
 namespace p2sr::preflight {
 	// what the screen asks of the client. any may be null.

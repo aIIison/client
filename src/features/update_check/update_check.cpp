@@ -2,6 +2,7 @@
 
 #include "boot_update.h"
 #include "events.h"
+#include "find_or_add.h"
 #include "leaderboard.h"
 #include "settings/about_page.h"
 #include "settings/settings_screen.h"
@@ -14,6 +15,22 @@
 
 namespace p2sr::update_check {
 	namespace {
+		// the three Updates rows, all on by default. pre-releases count
+		// until the first full release is out.
+		const setting_info_t setting_rows[]{
+		    { UpdateCheck::setting_name, "client", "Updates", "Check for updates",
+		      "At every start, ask whether a newer P2SR Client is out and say so.", setting_type_t::toggle, 1.0, 0.0,
+		      1.0, nullptr },
+		    { UpdateCheck::prereleases_setting, "client", "Updates", "Include pre-releases",
+		      "Test versions that come out before a full release count as updates too. Turn it off to wait for full "
+		      "releases.",
+		      setting_type_t::toggle, 1.0, 0.0, 1.0, nullptr },
+		    { UpdateCheck::install_setting, "client", "Updates", "Install updates automatically",
+		      "Download a newer version in the background and install it the next time you start the game. When it is "
+		      "off, you're only told a new version is out.",
+		      setting_type_t::toggle, 1.0, 0.0, 1.0, nullptr },
+		};
+
 		// the Updates heading's button.
 		bool pressed( void* context ) {
 			return static_cast< UpdateCheck* >( context )->press_install( );
@@ -44,26 +61,9 @@ namespace p2sr::update_check {
 		if( !config )
 			return false;
 
-		// the three Updates rows, all on by default. pre-releases count
-		// until the first full release is out.
-		const setting_info_t rows[]{
-		    { setting_name, "client", "Updates", "Check for updates",
-		      "At every start, ask whether a newer P2SR Client is out and say so.", setting_type_t::toggle, 1.0, 0.0,
-		      1.0, nullptr },
-		    { prereleases_setting, "client", "Updates", "Include pre-releases",
-		      "Test versions that come out before a full release count as updates too. Turn it off to wait for full "
-		      "releases.",
-		      setting_type_t::toggle, 1.0, 0.0, 1.0, nullptr },
-		    { install_setting, "client", "Updates", "Install updates automatically",
-		      "Download a newer version in the background and install it the next time you start the game. When it is "
-		      "off, you're only told a new version is out.",
-		      setting_type_t::toggle, 1.0, 0.0, 1.0, nullptr },
-		};
 		setting_id_t ids[ 3 ]{ };
 		for( std::size_t index = 0; index < 3; ++index ) {
-			ids[ index ] = config->find( rows[ index ].m_name );
-			if( ids[ index ] == invalid_setting )
-				ids[ index ] = config->add( rows[ index ] );
+			ids[ index ] = find_or_add( *config, setting_rows[ index ] );
 			if( ids[ index ] == invalid_setting )
 				return false;
 		}
@@ -72,37 +72,7 @@ namespace p2sr::update_check {
 		m_install                  = config->toggle( ids[ 2 ] ) && sources.m_client_folder && sources.m_package;
 		m_client_folder            = sources.m_client_folder ? sources.m_client_folder : "";
 
-		// the stub address and its key only count in a scripted test, and
-		// its assets only from 127.0.0.1.
-		m_url = releases_url;
-		m_test_origin.clear( );
-		m_has_test_key = false;
-		if( sources.m_test_mode ) {
-			setting_info_t test{ };
-			test.m_owner        = "client";
-			test.m_section      = "Updates";
-			test.m_type         = setting_type_t::text;
-			test.m_default_text = "";
-			test.m_name         = test_url_setting;
-			test.m_label        = "Releases address (tests)";
-			test.m_description  = "Where a game test's update check reads the releases.";
-			setting_id_t url    = config->find( test_url_setting );
-			if( url == invalid_setting )
-				url = config->add( test );
-			if( url != invalid_setting && config->text( url )[ 0 ] ) {
-				m_url         = config->text( url );
-				m_test_origin = test_origin( m_url );
-			}
-			test.m_name        = test_key_setting;
-			test.m_label       = "Release key (tests)";
-			test.m_description = "The public key a game test's package is signed with.";
-			setting_id_t key   = config->find( test_key_setting );
-			if( key == invalid_setting )
-				key = config->add( test );
-			const char* hex = key != invalid_setting ? config->text( key ) : "";
-			m_has_test_key  = parse_hex( hex, std::strlen( hex ), m_test_key.data( ), m_test_key.size( ) );
-		}
-
+		read_test_address( *config );
 		m_enabled = config->toggle( setting );
 		if( !m_enabled || is_dev_build( m_version.c_str( ) ) ) {
 			m_done = true;
@@ -122,6 +92,36 @@ namespace p2sr::update_check {
 		show_about( );
 
 		return true;
+	}
+
+	void UpdateCheck::read_test_address( Config& config ) {
+		// the stub address and its key only count in a scripted test, and
+		// its assets only from 127.0.0.1.
+		m_url = releases_url;
+		m_test_origin.clear( );
+		m_has_test_key = false;
+		if( !m_sources.m_test_mode )
+			return;
+
+		setting_info_t test{ };
+		test.m_owner           = "client";
+		test.m_section         = "Updates";
+		test.m_type            = setting_type_t::text;
+		test.m_default_text    = "";
+		test.m_name            = test_url_setting;
+		test.m_label           = "Releases address (tests)";
+		test.m_description     = "Where a game test's update check reads the releases.";
+		const setting_id_t url = find_or_add( config, test );
+		if( url != invalid_setting && config.text( url )[ 0 ] ) {
+			m_url         = config.text( url );
+			m_test_origin = test_origin( m_url );
+		}
+		test.m_name            = test_key_setting;
+		test.m_label           = "Release key (tests)";
+		test.m_description     = "The public key a game test's package is signed with.";
+		const setting_id_t key = find_or_add( config, test );
+		const char*        hex = key != invalid_setting ? config.text( key ) : "";
+		m_has_test_key         = parse_hex( hex, std::strlen( hex ), m_test_key.data( ), m_test_key.size( ) );
 	}
 
 	void UpdateCheck::remove( ) {

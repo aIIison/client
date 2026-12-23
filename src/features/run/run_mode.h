@@ -18,8 +18,8 @@
 // how legal the setup is and why, the p2sr_mode command, and the check every
 // practice tool makes before it acts. The badge reads the feature table, the
 // native mods and the game's own settings: sv_cheats, host_timescale and
-// server plugins such as SAR (the default chosen on #96). sv_cheats and
-// host_timescale are remembered for the attempt or run going on: one that
+// server plugins such as SAR. sv_cheats and host_timescale
+// are remembered for the attempt or run going on: one that
 // had them stays not legal after they are set back. It also says when
 // the client runs as a game test, when a development command was used, and
 // when a console variable is outside the rules' command list (rules.h).
@@ -140,7 +140,7 @@ namespace p2sr::run_mode {
 
 	// the strictest run status of this setup, what Client::run_status( )
 	// gives: the strictest status in the feature table (modpacks count by
-	// what is mounted, on the badge: #464, #1338).
+	// what is mounted, on the badge).
 	run_status_t setup_run_status( run_mode_t mode, const feature_values_t& values,
 	                               const feature_flags_t& available ) noexcept;
 

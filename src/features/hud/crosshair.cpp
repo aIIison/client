@@ -1,5 +1,6 @@
 #include "crosshair.h"
 
+#include "find_or_add.h"
 #include "console.h"
 #include "crosshair_migration.h"
 #include "shell.h"
@@ -84,7 +85,7 @@ namespace p2sr::crosshair {
 		      0.0, default_orange },
 		};
 
-		// the settings before #1415 and #1484, hidden: only folded into the
+		// the settings before the one compact set, hidden: only folded into the
 		// ones above (crosshair_migration.h), then reset. The pictures and the
 		// size mode as text, so a value no longer offered still reads; the
 		// thickness and the window height in their old ranges.
@@ -212,11 +213,6 @@ namespace p2sr::crosshair {
 		remove( );
 	}
 
-	setting_id_t Crosshair::add_setting( const setting_info_t& info ) {
-		const setting_id_t existing = m_sources.m_config->find( info.m_name );
-		return existing != invalid_setting ? existing : m_sources.m_config->add( info );
-	}
-
 	// a style's list: its shapes, then the pictures as prefix and name,
 	// labelled with what they are, then a null id.
 	void Crosshair::fill_choices( picture_choices_t& out, const setting_choice_t* shapes, std::size_t shape_count,
@@ -292,7 +288,7 @@ namespace p2sr::crosshair {
 		bool        ok   = true;
 		std::size_t slot = 0;
 		const auto  add  = [ & ]( const setting_info_t& info ) {
-            m_settings[ slot ] = add_setting( info );
+            m_settings[ slot ] = find_or_add( *m_sources.m_config, info );
             ok                 = ok && m_settings[ slot ] != invalid_setting;
             ++slot;
 		};
@@ -305,7 +301,7 @@ namespace p2sr::crosshair {
 		// the old settings, hidden, folded in once.
 		for( setting_info_t info : old_settings ) {
 			info.m_store = setting_store_t::state;
-			ok           = ok && add_setting( info ) != invalid_setting;
+			ok           = ok && find_or_add( *m_sources.m_config, info ) != invalid_setting;
 		}
 		// a crosshair picture keeps the width it was drawn at.
 		const auto picture_width = []( void* context, const char* name ) {
@@ -575,135 +571,142 @@ namespace p2sr::crosshair {
 	}
 
 	void Crosshair::on_frame( void* context, const frame_event_t& event ) {
-		auto* self = static_cast< Crosshair* >( context );
+		static_cast< Crosshair* >( context )->follow( *event.m_state );
+	}
+
+	void Crosshair::follow( const game_state_t& state ) {
 		// both off, or the crosshair off and the portal indicator hidden:
 		// this branch is the whole cost, after one frame that takes the
 		// shapes away.
-		const bool quickhud = self->quickhud_drawn( );
-		if( !self->m_crosshair && !quickhud && !self->m_shown )
+		const bool quickhud = quickhud_drawn( );
+		if( !m_crosshair && !quickhud && !m_shown )
 			return;
 
 		// a picture put in the folder shows in Settings' lists within a
 		// second while Settings is open, from the main menu only.
-		if( ( self->m_crosshair || quickhud ) && !self->m_in_map && self->m_sources.m_settings_open &&
-		    self->m_sources.m_settings_open( self->m_sources.m_context ) &&
-		    seconds( ) - self->m_last_scan >= scan_interval && self->scan( ) ) {
-			self->load_pictures( true );
-			self->build_preview( );
+		if( ( m_crosshair || quickhud ) && !m_in_map && m_sources.m_settings_open &&
+		    m_sources.m_settings_open( m_sources.m_context ) && seconds( ) - m_last_scan >= scan_interval && scan( ) ) {
+			load_pictures( true );
+			build_preview( );
 		}
 
-		// in a map, and where the game would draw its own crosshair:
-		// its own check says yes, and the game isn't paused, as in the pause
-		// menu, where that check still says yes. In split screen each slot's
-		// HUD answers for its own view.
-		const game_state_t& state    = *event.m_state;
-		const bool          in_level = state.m_map[ 0 ] && !state.m_loading;
-		const bool          split    = state.m_splitscreen;
-		if( split != self->m_split ) {
-			self->m_split           = split;
-			self->m_states[ 1 ]     = { };
-			self->m_slot_draws[ 1 ] = true;
-			self->m_dirty           = true;
+		const bool in_level = state.m_map[ 0 ] && !state.m_loading;
+		if( state.m_splitscreen != m_split ) {
+			m_split           = state.m_splitscreen;
+			m_states[ 1 ]     = { };
+			m_slot_draws[ 1 ] = true;
+			m_dirty           = true;
 		}
-		const std::size_t slots      = split ? split_slots : 1;
-		bool              game_draws = false;
-		for( std::size_t slot = 0; slot < slots; ++slot ) {
-			const bool draws = !in_level || ( !state.m_paused &&
-			                                  ( !self->m_sources.m_game_draws ||
-			                                    self->m_sources.m_game_draws( self->m_sources.m_context,
-			                                                                  static_cast< std::int32_t >( slot ) ) ) );
-			game_draws       = game_draws || draws;
-			if( draws == self->m_slot_draws[ slot ] )
-				continue;
-			self->m_slot_draws[ slot ] = draws;
-			self->m_dirty              = true;
-			// one line when a view's answer changes; the game tests read it.
-			if( split )
-				console_detail( "[p2sr] custom_crosshair: slot %d: the game %s its crosshair\n",
-				                static_cast< int >( slot ), draws ? "draws" : "hides" );
-		}
-		if( game_draws != self->m_game_draws ) {
-			self->m_game_draws = game_draws;
-			// one line when it changes; the game tests read it.
-			console_detail( "[p2sr] custom_crosshair: the game %s its crosshair\n", game_draws ? "draws" : "hides" );
-		}
-		if( !in_level || !game_draws || ( !self->m_crosshair && !quickhud ) ) {
-			if( self->m_shown ) {
-				self->m_sources.m_draw->clear( draw_layer_t::crosshair );
-				self->show_rows( 0 );
-				self->flush_retired( );
-				self->m_shown = false;
-				self->m_dirty = true;
-			}
+
+		follow_game_draws( in_level, state.m_paused );
+		if( !in_level || !m_game_draws || ( !m_crosshair && !quickhud ) ) {
+			if( m_shown )
+				hide( );
 			return;
 		}
 
 		// the sizes as they are, or with Scale with resolution with the window.
-		const float scale = resolution_scale(
-		    self->m_resolution,
-		    self->m_resolution ? self->m_sources.m_window_height( self->m_sources.m_context ) : 0.0f );
-		if( scale != self->m_scale ) {
-			self->m_scale = scale;
-			self->m_dirty = true;
+		const float scale = resolution_scale( m_resolution,
+		                                      m_resolution ? m_sources.m_window_height( m_sources.m_context ) : 0.0f );
+		if( scale != m_scale ) {
+			m_scale = scale;
+			m_dirty = true;
 		}
-		if( split ) {
-			// the views on the screen and their centres, for the pictures;
-			// none known: the controlled robot's, at the screen's centre.
-			bool         shown[ split_slots ]{ };
-			std::int32_t centres[ split_slots ][ 2 ]{ };
-			for( std::size_t slot = 0; slot < split_slots; ++slot ) {
-				shown[ slot ] = self->m_sources.m_view_centre &&
-				                self->m_sources.m_view_centre( self->m_sources.m_context,
-				                                               static_cast< std::int32_t >( slot ),
-				                                               centres[ slot ][ 0 ], centres[ slot ][ 1 ] );
-				if( !shown[ slot ] )
-					centres[ slot ][ 0 ] = centres[ slot ][ 1 ] = 0;
-			}
-			if( !shown[ 0 ] && !shown[ 1 ] )
-				shown[ self->m_sources.m_controlled_slot &&
-				               self->m_sources.m_controlled_slot( self->m_sources.m_context ) == 1
-				           ? 1
-				           : 0 ] = true;
-			for( std::size_t slot = 0; slot < split_slots; ++slot ) {
-				if( shown[ slot ] == self->m_views_shown[ slot ] &&
-				    centres[ slot ][ 0 ] == self->m_centres[ slot ][ 0 ] &&
-				    centres[ slot ][ 1 ] == self->m_centres[ slot ][ 1 ] )
-					continue;
-				self->m_views_shown[ slot ]  = shown[ slot ];
-				self->m_centres[ slot ][ 0 ] = centres[ slot ][ 0 ];
-				self->m_centres[ slot ][ 1 ] = centres[ slot ][ 1 ];
-				self->m_dirty                = self->m_dirty || ( self->m_crosshair && self->crosshair_picture( ) ) ||
-				                ( quickhud && self->quickhud_pictures( ) );
-			}
+		if( m_split )
+			follow_views( );
+		if( quickhud )
+			follow_guns( );
+		if( m_dirty || !m_shown )
+			build( );
+	}
+
+	// where the game would draw its own crosshair in a map: its own check
+	// says yes, and the game isn't paused, as in the pause menu, where that
+	// check still says yes. In split screen each slot's HUD answers for its
+	// own view.
+	void Crosshair::follow_game_draws( bool in_level, bool paused ) {
+		const std::size_t slots      = slot_count( );
+		bool              game_draws = false;
+		for( std::size_t slot = 0; slot < slots; ++slot ) {
+			const bool draws =
+			    !in_level ||
+			    ( !paused && ( !m_sources.m_game_draws ||
+			                   m_sources.m_game_draws( m_sources.m_context, static_cast< std::int32_t >( slot ) ) ) );
+			game_draws = game_draws || draws;
+			if( draws == m_slot_draws[ slot ] )
+				continue;
+			m_slot_draws[ slot ] = draws;
+			m_dirty              = true;
+			// one line when a view's answer changes; the game tests read it.
+			if( m_split )
+				console_detail( "[p2sr] custom_crosshair: slot %d: the game %s its crosshair\n",
+				                static_cast< int >( slot ), draws ? "draws" : "hides" );
 		}
-		if( quickhud ) {
-			// each robot's view shows its own gun.
-			// hud_quickinfo 0: the game draws no brackets, so no side shows.
-			const bool quickinfo = !self->m_sources.m_quickinfo ||
-			                       self->m_sources.m_quickinfo( self->m_sources.m_context );
-			for( std::size_t slot = 0; slot < slots; ++slot ) {
-				quickhud_state_t gun{ };
-				if( !quickinfo || !self->m_sources.m_portal_gun( self->m_sources.m_context,
-				                                                 static_cast< std::int32_t >( slot ), gun ) )
-					gun = { };
-				if( gun == self->m_states[ slot ] )
-					continue;
-				self->m_states[ slot ] = gun;
-				self->m_dirty          = true;
-				// one line when the portals change; the game tests read it.
-				constexpr const char* slot_names[]{ "slot 0: ", "slot 1: " };
-				console_detail( "[p2sr] custom_quickhud: %sgun %s, blue %s, orange %s\n",
-				                split ? slot_names[ slot ] : "", gun.m_held ? "held" : "not held",
-				                !gun.m_can_fire[ 0 ] ? "can't fire"
-				                : gun.m_placed[ 0 ]  ? "placed"
-				                                     : "not placed",
-				                !gun.m_can_fire[ 1 ] ? "can't fire"
-				                : gun.m_placed[ 1 ]  ? "placed"
-				                                     : "not placed" );
-			}
+		if( game_draws != m_game_draws ) {
+			m_game_draws = game_draws;
+			// one line when it changes; the game tests read it.
+			console_detail( "[p2sr] custom_crosshair: the game %s its crosshair\n", game_draws ? "draws" : "hides" );
 		}
-		if( self->m_dirty || !self->m_shown )
-			self->build( );
+	}
+
+	void Crosshair::hide( ) {
+		m_sources.m_draw->clear( draw_layer_t::crosshair );
+		show_rows( 0 );
+		flush_retired( );
+		m_shown = false;
+		m_dirty = true;
+	}
+
+	// the views on the screen and their centres, for the pictures;
+	// none known: the controlled robot's, at the screen's centre.
+	void Crosshair::follow_views( ) {
+		bool         shown[ split_slots ]{ };
+		std::int32_t centres[ split_slots ][ 2 ]{ };
+		for( std::size_t slot = 0; slot < split_slots; ++slot ) {
+			shown[ slot ] = m_sources.m_view_centre &&
+			                m_sources.m_view_centre( m_sources.m_context, static_cast< std::int32_t >( slot ),
+			                                         centres[ slot ][ 0 ], centres[ slot ][ 1 ] );
+			if( !shown[ slot ] )
+				centres[ slot ][ 0 ] = centres[ slot ][ 1 ] = 0;
+		}
+		if( !shown[ 0 ] && !shown[ 1 ] )
+			shown[ m_sources.m_controlled_slot && m_sources.m_controlled_slot( m_sources.m_context ) == 1 ? 1 : 0 ] =
+			    true;
+		for( std::size_t slot = 0; slot < split_slots; ++slot ) {
+			if( shown[ slot ] == m_views_shown[ slot ] && centres[ slot ][ 0 ] == m_centres[ slot ][ 0 ] &&
+			    centres[ slot ][ 1 ] == m_centres[ slot ][ 1 ] )
+				continue;
+			m_views_shown[ slot ]  = shown[ slot ];
+			m_centres[ slot ][ 0 ] = centres[ slot ][ 0 ];
+			m_centres[ slot ][ 1 ] = centres[ slot ][ 1 ];
+			m_dirty                = m_dirty || ( m_crosshair && crosshair_picture( ) ) ||
+			          ( quickhud_drawn( ) && quickhud_pictures( ) );
+		}
+	}
+
+	// each robot's view shows its own gun.
+	void Crosshair::follow_guns( ) {
+		// hud_quickinfo 0: the game draws no brackets, so no side shows.
+		const bool quickinfo = !m_sources.m_quickinfo || m_sources.m_quickinfo( m_sources.m_context );
+		for( std::size_t slot = 0; slot < slot_count( ); ++slot ) {
+			quickhud_state_t gun{ };
+			if( !quickinfo || !m_sources.m_portal_gun( m_sources.m_context, static_cast< std::int32_t >( slot ), gun ) )
+				gun = { };
+			if( gun == m_states[ slot ] )
+				continue;
+			m_states[ slot ] = gun;
+			m_dirty          = true;
+			// one line when the portals change; the game tests read it.
+			constexpr const char* slot_names[]{ "slot 0: ", "slot 1: " };
+			console_detail( "[p2sr] custom_quickhud: %sgun %s, blue %s, orange %s\n", m_split ? slot_names[ slot ] : "",
+			                gun.m_held ? "held" : "not held",
+			                !gun.m_can_fire[ 0 ] ? "can't fire"
+			                : gun.m_placed[ 0 ]  ? "placed"
+			                                     : "not placed",
+			                !gun.m_can_fire[ 1 ] ? "can't fire"
+			                : gun.m_placed[ 1 ]  ? "placed"
+			                                     : "not placed" );
+		}
 	}
 
 	void Crosshair::build( ) {

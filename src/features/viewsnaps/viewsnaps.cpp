@@ -1,5 +1,6 @@
 #include "viewsnaps.h"
 
+#include "find_or_add.h"
 #include "viewsnaps_base.h"
 #include "text.h"
 
@@ -44,12 +45,6 @@ namespace p2sr::viewsnaps {
 		remove( );
 	}
 
-	setting_id_t Viewsnaps::find_or_add( const setting_info_t& info ) {
-		Config&            config  = *m_sources.m_config;
-		const setting_id_t setting = config.find( info.m_name );
-		return setting != invalid_setting ? setting : config.add( info );
-	}
-
 	bool Viewsnaps::install( const sources_t& sources ) {
 		remove( );
 		if( !sources.m_events || !sources.m_config || !sources.m_run || !sources.m_cvar || !sources.m_where )
@@ -74,7 +69,7 @@ namespace p2sr::viewsnaps {
 		static_assert( std::size( ids ) == row_count, "one id for each row" );
 		const setting_info_t* infos = rows( );
 		for( std::size_t index = 0; index < row_count; ++index )
-			*ids[ index ] = find_or_add( infos[ index ] );
+			*ids[ index ] = find_or_add( *m_sources.m_config, infos[ index ] );
 
 		bool ok = true;
 		for( setting_id_t* const setting : ids )
@@ -147,9 +142,9 @@ namespace p2sr::viewsnaps {
 		// a value the retired choice settings kept becomes the pick of each
 		// map with a route of that choice and variant, unless the map has one.
 		for( const char* name : retired_choice_settings ) {
-			const setting_id_t setting =
-			    find_or_add( { name, "client", section, "Retired viewsnap route choice", "", setting_type_t::text, 0.0,
-			                   0.0, 0.0, "", nullptr, 0, setting_store_t::state } );
+			const setting_id_t setting = find_or_add(
+			    *m_sources.m_config, { name, "client", section, "Retired viewsnap route choice", "",
+			                           setting_type_t::text, 0.0, 0.0, 0.0, "", nullptr, 0, setting_store_t::state } );
 			const std::string value = setting != invalid_setting ? m_sources.m_config->text( setting ) : "";
 			if( value.empty( ) )
 				continue;
@@ -299,7 +294,7 @@ namespace p2sr::viewsnaps {
 			                           text.m_ids[ 0 ].c_str( ),
 			                           text.m_choices.data( ),
 			                           text.m_choices.size( ) };
-			row.m_setting = find_or_add( info );
+			row.m_setting = find_or_add( *m_sources.m_config, info );
 			if( row.m_setting == invalid_setting ) {
 				route_row_texts( ).pop_back( );
 				continue;

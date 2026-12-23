@@ -1,6 +1,7 @@
 #include "viewsnaps_base.h"
 
 #include "files.h"
+#include "find_or_add.h"
 #include "srconfigs_routes.h"
 #include "viewsnaps.h"
 
@@ -160,12 +161,11 @@ namespace p2sr::viewsnaps {
 	}
 
 	bool base_updates_enabled( Config& config ) {
-		setting_id_t updates = config.find( update_setting );
-		if( updates == invalid_setting )
-			updates = config.add( { update_setting, "client", section, "Update the community viewsnap routes",
-			                        "Once a day, download newer viewsnap routes from p2sr/srconfigs; your own routes "
-			                        "in viewsnaps/user are never changed.",
-			                        setting_type_t::toggle, 1.0, 0.0, 1.0, nullptr } );
+		const setting_id_t updates =
+		    find_or_add( config, { update_setting, "client", section, "Update the community viewsnap routes",
+		                           "Once a day, download newer viewsnap routes from p2sr/srconfigs; your own routes "
+		                           "in viewsnaps/user are never changed.",
+		                           setting_type_t::toggle, 1.0, 0.0, 1.0, nullptr } );
 		return updates == invalid_setting || config.toggle( updates );
 	}
 }
