@@ -6,6 +6,7 @@
 #include "abi.h"
 #include "call_site.h"
 #include "os.h"
+#include "page_array.h"
 #include "patches.h"
 #include "pin_set.h"
 
@@ -68,14 +69,21 @@ namespace p2sr::savestates::guards::steam {
 			std::size_t    m_callback_count;
 			call_result_t* m_results;
 			std::size_t    m_result_count;
+
+			bool allocate( ) noexcept {
+				if( !m_callbacks )
+					m_callbacks = allocate_array< callback_t >( max_callbacks );
+
+				if( !m_results )
+					m_results = allocate_array< call_result_t >( max_call_results );
+
+				return m_callbacks && m_results;
+			}
 		};
 
 		slot_t        g_slots[ max_slots ]{ };
 		callback_t    g_work_callbacks[ max_callbacks ]{ };
 		call_result_t g_work_results[ max_call_results ]{ };
-
-		constexpr std::size_t slot_bytes{ max_callbacks * sizeof( callback_t ) +
-		                                  max_call_results * sizeof( call_result_t ) };
 
 		bool has_callback( const callback_t* list, std::size_t count, void* object, int id ) {
 			for( std::size_t index = 0; index < count; ++index )
@@ -132,8 +140,8 @@ namespace p2sr::savestates::guards::steam {
 			if( !object || !call_site::game_caller( ) )
 				return;
 
+			// a full list forgets its oldest.
 			std::lock_guard< std::mutex > guard{ g_mutex };
-
 			if( g_result_count == max_call_results ) {
 				--g_result_count;
 				std::memmove( g_results, g_results + 1, g_result_count * sizeof( call_result_t ) );
@@ -184,15 +192,9 @@ namespace p2sr::savestates::guards::steam {
 			return;
 
 		slot_t& saved = g_slots[ slot ];
-		if( !saved.m_callbacks ) {
-			saved.m_callbacks =
-			    static_cast< callback_t* >( os::allocate_pages( slot_bytes, os::protection_t::read_write ) );
-			if( !saved.m_callbacks ) {
-				g_overflow = true;
-				return;
-			}
-
-			saved.m_results = reinterpret_cast< call_result_t* >( saved.m_callbacks + max_callbacks );
+		if( !saved.allocate( ) ) {
+			g_overflow = true;
+			return;
 		}
 
 		std::lock_guard< std::mutex > guard{ g_mutex };
@@ -203,7 +205,7 @@ namespace p2sr::savestates::guards::steam {
 	}
 
 	void before_restore( std::size_t slot ) {
-		if( !valid( slot ) || !g_slots[ slot ].m_callbacks )
+		if( !valid( slot ) || !g_slots[ slot ].m_callbacks || !g_slots[ slot ].m_results )
 			return;
 
 		const slot_t& saved     = g_slots[ slot ];
@@ -212,15 +214,19 @@ namespace p2sr::savestates::guards::steam {
 		{
 			std::lock_guard< std::mutex > guard{ g_mutex };
 
-			for( std::size_t index = 0; index < g_result_count; ++index )
-				if( find_result( saved.m_results, saved.m_result_count, g_results[ index ].m_object,
-				                 g_results[ index ].m_call ) == saved.m_result_count )
-					g_work_results[ results++ ] = g_results[ index ];
+			// what the savestate didn't have.
+			for( std::size_t index = 0; index < g_result_count; ++index ) {
+				const call_result_t& result = g_results[ index ];
+				if( find_result( saved.m_results, saved.m_result_count, result.m_object, result.m_call ) ==
+				    saved.m_result_count )
+					g_work_results[ results++ ] = result;
+			}
 
-			for( std::size_t index = 0; index < g_callback_count; ++index )
-				if( !has_callback( saved.m_callbacks, saved.m_callback_count, g_callbacks[ index ].m_object,
-				                   g_callbacks[ index ].m_id ) )
-					g_work_callbacks[ callbacks++ ] = g_callbacks[ index ];
+			for( std::size_t index = 0; index < g_callback_count; ++index ) {
+				const callback_t& callback = g_callbacks[ index ];
+				if( !has_callback( saved.m_callbacks, saved.m_callback_count, callback.m_object, callback.m_id ) )
+					g_work_callbacks[ callbacks++ ] = callback;
+			}
 		}
 
 		// the objects still hold their current state, which steam_api reads to find them.
@@ -233,7 +239,7 @@ namespace p2sr::savestates::guards::steam {
 	}
 
 	void after_restore( std::size_t slot ) {
-		if( !valid( slot ) || !g_slots[ slot ].m_callbacks )
+		if( !valid( slot ) || !g_slots[ slot ].m_callbacks || !g_slots[ slot ].m_results )
 			return;
 
 		const slot_t& saved = g_slots[ slot ];
@@ -241,18 +247,20 @@ namespace p2sr::savestates::guards::steam {
 		{
 			std::lock_guard< std::mutex > guard{ g_mutex };
 
-			for( std::size_t index = 0; index < saved.m_callback_count; ++index )
-				if( !has_callback( g_callbacks, g_callback_count, saved.m_callbacks[ index ].m_object,
-				                   saved.m_callbacks[ index ].m_id ) )
-					g_work_callbacks[ again++ ] = saved.m_callbacks[ index ];
+			// what was withdrawn since the save.
+			for( std::size_t index = 0; index < saved.m_callback_count; ++index ) {
+				const callback_t& callback = saved.m_callbacks[ index ];
+				if( !has_callback( g_callbacks, g_callback_count, callback.m_object, callback.m_id ) )
+					g_work_callbacks[ again++ ] = callback;
+			}
 
+			// the lists are the savestate's now.
 			std::memcpy( g_callbacks, saved.m_callbacks, saved.m_callback_count * sizeof( callback_t ) );
 			g_callback_count = saved.m_callback_count;
 			std::memcpy( g_results, saved.m_results, saved.m_result_count * sizeof( call_result_t ) );
 			g_result_count = saved.m_result_count;
 		}
 
-		// registered in the restored timeline but not any more.
 		for( std::size_t index = 0; index < again; ++index )
 			reinterpret_cast< register_fn_t >( g_register.original( ) )( g_work_callbacks[ index ].m_object,
 			                                                             g_work_callbacks[ index ].m_id );
@@ -262,9 +270,8 @@ namespace p2sr::savestates::guards::steam {
 		if( !valid( slot ) )
 			return;
 
-		if( g_slots[ slot ].m_callbacks )
-			os::free_pages( g_slots[ slot ].m_callbacks, slot_bytes );
-
+		free_array( g_slots[ slot ].m_callbacks, max_callbacks );
+		free_array( g_slots[ slot ].m_results, max_call_results );
 		g_slots[ slot ] = slot_t{ };
 	}
 

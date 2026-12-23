@@ -40,7 +40,9 @@ namespace p2sr::savestates::address_space {
 
 		void add( std::uintptr_t base, std::size_t size ) {
 			std::lock_guard< std::mutex > guard{ g_writers };
-			const long                    count = g_count.load( );
+
+			// a known one that is reserved again with another size.
+			const long count = g_count.load( );
 			for( long index = 0; index < count; ++index ) {
 				if( g_reservations[ index ].m_base == base ) {
 					g_reservations[ index ].m_size = size;
@@ -70,6 +72,7 @@ namespace p2sr::savestates::address_space {
 			if( !found )
 				return;
 
+			// the last one takes its place.
 			std::lock_guard< std::mutex > guard{ g_writers };
 			const long                    now = g_count.load( );
 			for( long index = 0; index < now; ++index ) {
@@ -87,15 +90,21 @@ namespace p2sr::savestates::address_space {
 			                                                                                   size, type, protection );
 
 			// any protection: the hunk reserves no-access and commits read-write later.
-			if( status >= 0 && ( type & mem_reserve ) && process == current_process && base && *base && size &&
-			    *size >= min_reservation && call_site::game_caller( ) )
+			const bool reserved = status >= 0 && ( type & mem_reserve ) && process == current_process;
+			const bool filled   = base && *base && size;
+			if( !reserved || !filled || *size < min_reservation )
+				return status;
+
+			// only what the game itself asked for.
+			if( call_site::game_caller( ) )
 				add( reinterpret_cast< std::uintptr_t >( *base ), *size );
 
 			return status;
 		}
 
 		long P2SR_STDCALL release( void* process, void** base, std::size_t* size, unsigned long type ) {
-			if( ( type & mem_release ) && process == current_process && base && *base )
+			const bool releases = ( type & mem_release ) && process == current_process;
+			if( releases && base && *base )
 				remove( reinterpret_cast< std::uintptr_t >( *base ) );
 
 			return reinterpret_cast< free_fn_t >( g_free.trampoline( ) )( process, base, size, type );
@@ -109,11 +118,16 @@ namespace p2sr::savestates::address_space {
 		if( g_installed )
 			return true;
 
-		const std::uintptr_t ntdll    = os::find_module( "ntdll.dll" );
-		void* const allocate_function = ntdll ? os::module_export( ntdll, "NtAllocateVirtualMemory" ) : nullptr;
-		void* const free_function     = ntdll ? os::module_export( ntdll, "NtFreeVirtualMemory" ) : nullptr;
-		g_installed                   = allocate_function && free_function &&
-		              detour( g_allocate, allocate_function, reinterpret_cast< void* >( &allocate ) ) &&
+		const std::uintptr_t ntdll = os::find_module( "ntdll.dll" );
+		if( !ntdll )
+			return false;
+
+		void* const allocate_function = os::module_export( ntdll, "NtAllocateVirtualMemory" );
+		void* const free_function     = os::module_export( ntdll, "NtFreeVirtualMemory" );
+		if( !allocate_function || !free_function )
+			return false;
+
+		g_installed = detour( g_allocate, allocate_function, reinterpret_cast< void* >( &allocate ) ) &&
 		              detour( g_free, free_function, reinterpret_cast< void* >( &release ) );
 
 		return g_installed;

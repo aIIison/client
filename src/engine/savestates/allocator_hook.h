@@ -5,7 +5,7 @@
 
 // routes every allocation of tier0's allocator (g_pMemAlloc, the IMemAlloc
 // every Source module uses) and of vstdlib's KeyValues pool into the arena,
-// for instant savestates (#619, docs/re/savestates.md). adapted from
+// for instant savestates (docs/re/savestates.md). adapted from
 // ChocolateLoading (MIT, Copyright (c) 2026 Blenderiste09; see arena.h).
 namespace p2sr::savestates::allocator_hook {
 
@@ -21,7 +21,7 @@ namespace p2sr::savestates::allocator_hook {
 	bool installed( ) noexcept;
 	bool key_values_installed( ) noexcept;
 
-	// tier0's allocator table as it is now, for p2sr_status (#1019): how many
+	// tier0's allocator table as it is now, for p2sr_status: how many
 	// of the slots install_early would patch it found, and how many of those
 	// point outside tier0. false when the table can't be read this way (it
 	// isn't found, or the OS hooks imports instead).

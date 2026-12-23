@@ -26,7 +26,7 @@
 #include <cstdint>
 
 // the heap every engine allocation goes to while instant savestates are on
-// (#619, docs/re/savestates.md): a TLSF allocator in one write-watched
+// (docs/re/savestates.md): a TLSF allocator in one write-watched
 // reservation. its bookkeeping lives inside the range too, so copying
 // [base, image end) captures the whole heap and copying it back restores it,
 // and a restore of the last snapshot only copies the pages written since.

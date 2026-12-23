@@ -64,11 +64,14 @@ namespace p2sr::savestates::guards {
 			const game::engine_signatures_t& signatures = game::portal2_engine_signatures( );
 			void** const vtable = rtti::find_vtable( Module{ Address{ base } }, signatures.audio_type );
 
-			const int popped = signatures.audio_decoder_popped_bytes;
+			if( !vtable )
+				return false;
 
-			if( !vtable ||
-			    ( popped >= 0 && ( x86::popped_bytes( vtable[ signatures.audio_create_decoder_slot ] ) != popped ||
-			                       x86::popped_bytes( vtable[ signatures.audio_destroy_decoder_slot ] ) != popped ) ) )
+			// both functions pop the expected bytes of arguments, or the layout changed.
+			void* const create  = vtable[ signatures.audio_create_decoder_slot ];
+			void* const destroy = vtable[ signatures.audio_destroy_decoder_slot ];
+			const int   popped  = signatures.audio_decoder_popped_bytes;
+			if( popped >= 0 && ( x86::popped_bytes( create ) != popped || x86::popped_bytes( destroy ) != popped ) )
 				return false;
 
 			static PinSet< 512 > decoders;
@@ -155,12 +158,14 @@ namespace p2sr::savestates::guards {
 			const game::engine_signatures_t& signatures     = game::portal2_engine_signatures( );
 			void* const                      open_function  = exported( base, signatures.bink_open_export );
 			void* const                      close_function = exported( base, signatures.bink_close_export );
-			static PinSet< 256 >             videos;
+			if( !open_function || !close_function )
+				return false;
+
+			static PinSet< 256 > videos;
 			g_videos = &videos;
 
 			// close first: it must know the videos before open tracks them.
-			g_hooked = open_function && close_function &&
-			           detour( g_close, close_function, reinterpret_cast< void* >( &closing ) ) &&
+			g_hooked = detour( g_close, close_function, reinterpret_cast< void* >( &closing ) ) &&
 			           detour( g_open, open_function, reinterpret_cast< void* >( &open ) );
 
 			return g_hooked;

@@ -3,6 +3,7 @@
 // THIRD_PARTY_NOTICES.md for the full notice.
 #include "arena.h"
 
+#include "page_array.h"
 #include "snapshot_memory.h"
 #include "os.h"
 
@@ -36,6 +37,8 @@ namespace p2sr::savestates::arena {
 		constexpr std::size_t   commit_step{ 4u << 20 };
 		constexpr std::uint32_t grow_min{ 1u << 20 };
 		constexpr std::size_t   max_request{ 0x7fff0000 };
+		constexpr std::size_t   least_reserve{ 256u << 20 };
+		constexpr std::size_t   reserve_step{ 128u << 20 };
 
 		struct header_t {
 			std::uint32_t m_previous_size;
@@ -65,22 +68,9 @@ namespace p2sr::savestates::arena {
 			std::size_t m_capacity{ };
 
 			bool push( const value_t& value ) {
-				if( m_count == m_capacity ) {
-					const std::size_t capacity = m_capacity ? m_capacity * 2 : 4096;
-					auto*             data     = static_cast< value_t* >(
-                        os::allocate_pages( capacity * sizeof( value_t ), os::protection_t::read_write ) );
-					if( !data ) {
-						g_out_of_memory = true;
-						return false;
-					}
-
-					if( m_data ) {
-						std::memcpy( data, m_data, m_count * sizeof( value_t ) );
-						os::free_pages( m_data, m_capacity * sizeof( value_t ) );
-					}
-
-					m_data     = data;
-					m_capacity = capacity;
+				if( m_count == m_capacity && !grow( ) ) {
+					g_out_of_memory = true;
+					return false;
 				}
 
 				m_data[ m_count++ ] = value;
@@ -89,6 +79,23 @@ namespace p2sr::savestates::arena {
 
 			void clear( ) noexcept {
 				m_count = 0;
+			}
+
+			bool grow( ) {
+				const std::size_t capacity = m_capacity ? m_capacity * 2 : 4096;
+				value_t* const    data     = allocate_array< value_t >( capacity );
+				if( !data )
+					return false;
+
+				// move the values over.
+				if( m_data )
+					std::memcpy( data, m_data, m_count * sizeof( value_t ) );
+
+				free_array( m_data, m_capacity );
+				m_data     = data;
+				m_capacity = capacity;
+
+				return true;
 			}
 		};
 
@@ -517,8 +524,15 @@ namespace p2sr::savestates::arena {
 		if( g_control )
 			return true;
 
-		reserve     = ( reserve + 0xffff ) & ~static_cast< std::size_t >( 0xffff );
-		void* range = os::reserve_watched( reserve );
+		// the requested size, else smaller ones.
+		void* range = nullptr;
+		for( reserve = ( reserve + 0xffff ) & ~std::size_t{ 0xffff }; reserve >= least_reserve;
+		     reserve -= reserve_step ) {
+			range = os::reserve_watched( reserve );
+			if( range )
+				break;
+		}
+
 		if( !range )
 			return false;
 

@@ -4,7 +4,7 @@
 #include <cstdint>
 
 // a few threads that share a savestate's large copies with the game thread
-// (#619). every other thread is stopped then, so the cores are free; these
+//. every other thread is stopped then, so the cores are free; these
 // are made once, stay running through the stop (thread_ids), and never
 // allocate, lock anything the game holds or log while they copy. adapted
 // from ChocolateLoading (MIT, Copyright (c) 2026 Blenderiste09; see arena.h).

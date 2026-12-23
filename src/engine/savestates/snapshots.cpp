@@ -17,6 +17,7 @@
 #include "kept_memory.h"
 #include "module.h"
 #include "os.h"
+#include "page_array.h"
 #include "rtti.h"
 #include "segments.h"
 #include "snapshot_memory.h"
@@ -44,20 +45,6 @@ namespace p2sr::savestates {
 
 		std::size_t round_up( std::size_t value, std::size_t to ) noexcept {
 			return ( value + to - 1 ) & ~( to - 1 );
-		}
-
-		template < typename value_t >
-		value_t* allocate_array( std::size_t count ) noexcept {
-			return static_cast< value_t* >(
-			    os::allocate_pages( count * sizeof( value_t ), os::protection_t::read_write ) );
-		}
-
-		template < typename value_t >
-		void free_array( value_t*& array, std::size_t count ) noexcept {
-			if( array )
-				os::free_pages( array, count * sizeof( value_t ) );
-
-			array = nullptr;
 		}
 
 		// ---- the engine's side: what is stopped, cleared and kept ----------------

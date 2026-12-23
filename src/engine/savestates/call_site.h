@@ -2,7 +2,7 @@
 
 #include <cstddef>
 
-// whether a hooked OS function was called by the game itself (#619). the
+// whether a hooked OS function was called by the game itself. the
 // address space, file and Steam hooks see every call of the process: heap
 // growth in ntdll, the GPU driver, Steam, the overlay, the client. only the
 // game's own concern a savestate. walking the stack out of the hook, the

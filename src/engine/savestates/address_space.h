@@ -3,7 +3,7 @@
 #include <cstddef>
 #include <cstdint>
 
-// the memory the engine reserves directly instead of through tier0 (#619):
+// the memory the engine reserves directly instead of through tier0:
 // above all the hunk, a CMemoryStack in engine.dll that reserves its range
 // once and commits pages as it grows. it holds the BSP's data, such as each
 // surface's head into the shadow decal list, whose nodes are in the arena;

@@ -12,7 +12,7 @@ namespace p2sr::sdk {
 	class IInputSystem;
 }
 
-// instant savestates (#619, docs/re/savestates.md): a savestate is a copy of
+// instant savestates (docs/re/savestates.md): a savestate is a copy of
 // the game's memory in RAM, taken and put back between two frames, so a load
 // takes milliseconds and shows no loading screen. what is copied:
 // - the arena (arena.h), the heap every engine allocation goes to from the
@@ -41,7 +41,7 @@ namespace p2sr::savestates {
 	// loaded already; nothing is hooked then.
 	bool install_early( char* error, std::size_t size );
 
-	// what install_early left in this process, for p2sr_status (#1019).
+	// what install_early left in this process, for p2sr_status.
 	// m_attempted: it ran past its first check, so hooks may be in;
 	// without it none of its hooks (ntdll's memory and file calls, the
 	// thread waits, the module guards, the allocator) was installed.
@@ -63,8 +63,7 @@ namespace p2sr::savestates {
 		sdk::IEngineSound*   m_engine_sound;  // every sound stopped before a load
 		sdk::IInputSystem*   m_input_system;  // its keys let go after a load without m_held_input
 
-		// the player's held input, which a load leaves as it is (#1402,
-		// engine/held_input.h); none: the keys go up after a load instead.
+		// the player's held input, which a load leaves as it is (engine/held_input.h); none: the keys go up after a load instead.
 		const kept_span_t* m_held_input;
 		std::size_t        m_held_input_count;
 	};
@@ -77,7 +76,7 @@ namespace p2sr::savestates {
 	// install_early and attach both worked.
 	bool available( ) noexcept;
 
-	// a load keeps engine_t::m_held_input as it is (#1402); false: it lets
+	// a load keeps engine_t::m_held_input as it is; false: it lets
 	// go of the input system's keys instead.
 	bool keeps_held_input( ) noexcept;
 
@@ -96,7 +95,7 @@ namespace p2sr::savestates {
 	bool save( std::size_t slot, const char* map, outcome_t& outcome );
 
 	// kept: memory of this load alone that stays as it is, such as an online
-	// guest's connection (#1624); null for none.
+	// guest's connection; null for none.
 	bool restore( std::size_t slot, const char* map, const kept_span_t* kept, outcome_t& outcome );
 
 	// slot holds a savestate of map.

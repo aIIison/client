@@ -3,8 +3,7 @@
 #include <cstddef>
 #include <cstdint>
 
-// what a savestate refers to outside the memory it copies (#619,
-// docs/re/savestates.md "Guards"): MP3 decoders, Bink videos, Steam callback
+// what a savestate refers to outside the memory it copies (docs/re/savestates.md "Guards"): MP3 decoders, Bink videos, Steam callback
 // registrations, open files and Direct3D objects. each guard pins at save
 // time what the savestate refers to, undoes what the discarded timeline made
 // around a restore, and lets go once no savestate needs it. that is also

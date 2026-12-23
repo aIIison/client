@@ -7,6 +7,7 @@
 #include "engine_signatures.h"
 #include "module.h"
 #include "os.h"
+#include "page_array.h"
 #include "patches.h"
 #include "pin_set.h"
 #include "snapshot_memory.h"
@@ -84,7 +85,6 @@ namespace p2sr::savestates::guards::graphics {
 
 		constexpr std::size_t capacity{ std::size_t{ 1 } << 17 };
 		constexpr std::size_t max_live{ capacity / 4 * 3 };
-		constexpr std::size_t table_bytes{ capacity * sizeof( object_t ) };
 
 		object_t*   g_table{ };
 		object_t*   g_work{ };  // a copy to change reference counts from without the lock
@@ -131,11 +131,10 @@ namespace p2sr::savestates::guards::graphics {
 				if( !g_table[ next ].m_object )
 					break;
 
-				const std::size_t wanted = home( g_table[ next ].m_object );
-
-				const bool move = index <= next ? ( wanted <= index || wanted > next )
-				                                : ( wanted <= index && wanted > next );
-				if( move ) {
+				// how far it is from its home, and from the gap.
+				const std::size_t from_home = ( next - home( g_table[ next ].m_object ) ) & ( capacity - 1 );
+				const std::size_t from_gap  = ( next - index ) & ( capacity - 1 );
+				if( from_home >= from_gap ) {
 					g_table[ index ] = g_table[ next ];
 					index            = next;
 				}
@@ -163,7 +162,8 @@ namespace p2sr::savestates::guards::graphics {
 			std::lock_guard< std::mutex > guard{ g_mutex };
 
 			for( std::size_t index = 0; index < capacity; ++index ) {
-				if( !g_table[ index ].m_object || ( filter && !( g_table[ index ].m_mask & filter ) ) )
+				const bool picked = !filter || ( g_table[ index ].m_mask & filter );
+				if( !g_table[ index ].m_object || !picked )
 					continue;
 
 				g_work[ count++ ] = g_table[ index ];
@@ -185,6 +185,19 @@ namespace p2sr::savestates::guards::graphics {
 			std::size_t m_count;
 			std::size_t m_capacity;
 			bool        m_intact;
+
+			bool make_room( std::size_t count ) noexcept {
+				if( m_capacity >= count )
+					return true;
+
+				free_array( m_objects, m_capacity );
+				m_capacity = count + count / 2 + 256;
+				m_objects  = allocate_array< saved_t >( m_capacity );
+				if( !m_objects )
+					m_capacity = 0;
+
+				return m_objects != nullptr;
+			}
 		};
 
 		slot_t      g_slots[ max_slots ]{ };
@@ -607,8 +620,8 @@ namespace p2sr::savestates::guards::graphics {
 
 	bool hook_runtime( std::uintptr_t base ) {
 		if( !g_table ) {
-			g_table = static_cast< object_t* >( os::allocate_pages( table_bytes, os::protection_t::read_write ) );
-			g_work  = static_cast< object_t* >( os::allocate_pages( table_bytes, os::protection_t::read_write ) );
+			g_table = allocate_array< object_t >( capacity );
+			g_work  = allocate_array< object_t >( capacity );
 		}
 
 		if( !g_table || !g_work || g_runtimes == max_runtimes )
@@ -642,23 +655,13 @@ namespace p2sr::savestates::guards::graphics {
 		slot_t& saved = g_slots[ slot ];
 
 		const std::size_t count = copy_entries( 0, 0 );
-		if( saved.m_capacity < count ) {
-			if( saved.m_objects )
-				os::free_pages( saved.m_objects, saved.m_capacity * sizeof( saved_t ) );
-
-			saved.m_capacity = count + count / 2 + 256;
-			saved.m_objects  = static_cast< saved_t* >(
-                os::allocate_pages( saved.m_capacity * sizeof( saved_t ), os::protection_t::read_write ) );
-			if( !saved.m_objects ) {
-				saved.m_capacity = 0;
-				g_overflow       = true;
-
-				return;
-			}
+		if( !saved.make_room( count ) ) {
+			g_overflow = true;
+			return;
 		}
 
+		// take a reference to every object the engine holds.
 		saved.m_count = 0;
-
 		for( std::size_t index = 0; index < count; ++index ) {
 			const object_t& entry = g_work[ index ];
 
@@ -673,12 +676,13 @@ namespace p2sr::savestates::guards::graphics {
 
 			// the new reference is this savestate's.
 			saved.m_objects[ saved.m_count++ ] = saved_t{ entry.m_object, engine };
-			std::lock_guard< std::mutex > guard{ g_mutex };
 
+			std::lock_guard< std::mutex > guard{ g_mutex };
 			if( object_t* const object = find( entry.m_object ) )
 				object->m_mask |= slot_bit( slot );
 		}
 
+		// sorted, for saved_references.
 		std::sort( saved.m_objects, saved.m_objects + saved.m_count,
 		           []( const saved_t& left, const saved_t& right ) { return left.m_object < right.m_object; } );
 		saved.m_intact = true;
@@ -718,9 +722,7 @@ namespace p2sr::savestates::guards::graphics {
 		slot_t& saved = g_slots[ slot ];
 		drop_slot( slot );
 
-		if( saved.m_objects )
-			os::free_pages( saved.m_objects, saved.m_capacity * sizeof( saved_t ) );
-
+		free_array( saved.m_objects, saved.m_capacity );
 		saved = slot_t{ };
 	}
 
