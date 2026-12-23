@@ -429,14 +429,27 @@ namespace p2sr {
 
 		// Run mode refuses development commands, and one left on from practice marks the run.
 		m_run_mode.set_development_source( run_callback< &RunPart::development_on >, m_client );
-		m_client->game( ).m_engine.set_development_gate( run_callback< &RunPart::allow_development >, m_client,
-		                                                 m_client->test_mode( ) );
+		m_client->game( ).m_engine.debug( ).set_gate( run_callback< &RunPart::allow_development >, m_client,
+		                                              m_client->test_mode( ) );
 	}
 
 	bool RunPart::development_on( ) const {
 		GamePart& game = m_client->game( );
 
-		return game.m_engine.development_on( ) || game.m_fixes.coop_spawn( ).test( );
+		return game.m_engine.debug( ).on( ) || game.m_fixes.coop_spawn( ).test( ) ||
+		       game.m_fixes.frame_limiter( ).forced_pace_interval( ) > 0.0;
+	}
+
+	void RunPart::end_development( ) {
+		GamePart&  game    = m_client->game( );
+		const bool changed = development_on( );
+		const bool logged  = game.m_engine.debug( ).stop( );
+
+		game.m_fixes.coop_spawn( ).set_test( false );
+		game.m_fixes.frame_limiter( ).force_pace_interval( 0.0 );
+
+		if( changed || logged )
+			console_print( "[p2sr] run mode: what development commands left on is off\n" );
 	}
 
 	bool RunPart::allow_development( const char* command ) {

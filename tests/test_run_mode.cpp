@@ -2,6 +2,7 @@
 #include "bridge/engine_bridge.h"
 #include "client.h"
 #include "client/game_part.h"
+#include "client/run_part.h"
 #include "console.h"
 #include "console_commands.h"
 #include "events.h"
@@ -942,7 +943,7 @@ namespace p2sr::tests {
 			       printed_by( &commands_t::VideoModeCommand, { "" } ).find( "unknown" ) != std::string::npos;
 		}
 
-		// practice prints; the switch to run mode ends both logs and leaves the slot's reading, which marks the run.
+		// practice prints; the switch to run mode ends both logs and the slot's reading, which has marked the run.
 		bool readouts_end_with_practice( Client& client ) {
 			using commands_t        = DebugCommands;
 			const std::size_t quiet = log_listeners( client );
@@ -958,12 +959,49 @@ namespace p2sr::tests {
 			g_console.clear( );
 			client.set_mode( run_mode_t::run );
 			const bool ended = log_listeners( client ) == quiet &&
-			                   g_console == "[p2sr] run mode: p2sr_debug_events and p2sr_debug_pause_trace are off\n";
+			                   g_console == "[p2sr] run mode: what development commands left on is off\n";
 
 			std::string status;
 			client.print_status( &add_line, &status );
 
 			return logs && prints && ended && status.find( reason_text( reason_t::development ) ) != std::string::npos;
+		}
+
+		// what development commands change in the game ends with practice: it marks the attempt going on as run mode
+		// begins, and is gone from the next one.
+		bool test_overrides_end( ) {
+			const TempFolder temp{ "run_mode_overrides" };
+			Client           client;
+
+			if( !client.startup( { temp.path( ), false, false } ) )
+				return false;
+
+			CoopSpawn&    spawn   = client.game( ).m_fixes.coop_spawn( );
+			FrameLimiter& limiter = client.game( ).m_fixes.frame_limiter( );
+			const auto    marked  = [ & ] { return client.run( ).m_run_mode.badge( ).has( reason_t::development ); };
+
+			// each on its own marks the run and is off once run mode is on.
+			client.set_mode( run_mode_t::practice );
+			limiter.force_pace_interval( 0.010 );
+			client.set_mode( run_mode_t::run );
+			const bool paced = marked( ) && limiter.forced_pace_interval( ) == 0.0;
+
+			// the next attempt has nothing of it.
+			client.events( ).dispatch( timer_start_event_t{ timer_kind_t::challenge_mode, "sp_a1_intro3", "cm", 0 } );
+			const bool fresh = !marked( );
+
+			client.set_mode( run_mode_t::practice );
+			spawn.set_test( true );
+			client.set_mode( run_mode_t::run );
+			const bool spawned = marked( ) && !spawn.test( );
+
+			// and a switch with nothing on marks nothing.
+			client.set_mode( run_mode_t::practice );
+			client.set_mode( run_mode_t::run );
+			const bool clean = !marked( );
+
+			client.shutdown( );
+			return paced && fresh && spawned && clean;
 		}
 
 		// the commands themselves in an ordinary launch: run mode, practice and back.
@@ -1175,6 +1213,7 @@ namespace p2sr::tests {
 		    { "run_mode_instant_savestates", &test_instant_savestates },
 		    { "run_mode_instant_default", &test_instant_default },
 		    { "run_mode_development_refused", &test_development_refused },
+		    { "run_mode_overrides_end", &test_overrides_end },
 		    { "run_mode_readouts", &test_readouts },
 		    { "run_mode_readouts_in_tests", &test_readouts_in_tests },
 		    { "run_mode_probe_action", &test_probe_action },

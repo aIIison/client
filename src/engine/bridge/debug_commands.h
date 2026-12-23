@@ -34,14 +34,14 @@ namespace p2sr {
 			m_test_launch  = test_launch;
 		}
 
-		// a switch to Run mode ends p2sr_debug_events and p2sr_debug_pause_trace; false: it goes unheard.
-		bool follow_mode( ) noexcept;
-
 		void add( );
 		void add_coop( );
 
-		// everything that goes on ends with the bridge.
-		void stop( );
+		// the drawing, a drive or the client player's view is on.
+		bool on( ) const noexcept;
+
+		// ends those and both logs; false when nothing went on.
+		bool stop( );
 
 		// whether p2sr_debug_draw draws, and this frame's drawing.
 		bool drawing( ) const noexcept {
@@ -49,11 +49,6 @@ namespace p2sr {
 		}
 
 		void draw_frame( ) noexcept;
-
-		// the drawing or a drive is on.
-		bool on( ) const noexcept {
-			return m_draw || m_drive.m_player >= 0;
-		}
 
 		// what the console calls.
 		static void P2SR_CDECL TeleportCommand( const sdk::CCommand& command );
@@ -89,8 +84,6 @@ namespace p2sr {
 		// 0 off, 1 every event but frame, 2 frame too.
 		void set_events( int level );
 		void set_pause_trace( bool on );
-
-		void on_mode_changed( const mode_changed_event_t& event );
 
 		void print_places( ) const;
 

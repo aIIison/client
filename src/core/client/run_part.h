@@ -123,7 +123,10 @@ namespace p2sr {
 		bool give_chapter_setup( const fullgame::chapter_setup_t& setup, const char*& why );
 
 		void show_badge( const run_mode::badge_t& badge );
+		// what development commands changed: whether any of it is on, and ends all of it, their logs too. every
+		// override of theirs belongs in both.
 		bool development_on( ) const;
+		void end_development( );
 		bool allow_development( const char* command );
 
 		// each split's coop players, for the run-finished panel.

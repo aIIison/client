@@ -81,7 +81,7 @@ cheat ConVar, the `net_fake*` rows cheat ConVars, per the game's own help), so s
 change the badge sees; there is no banned game command to watch. The client's own counterparts
 of banned SAR commands (teleports, savestates, noclip, debug drawing) are `practice_only` rows or
 development commands refused in Run mode (#978), which the ones that print live gameplay are too
-(#1761).
+(#1761), and turned off with a switch to it (#1764).
 
 The list's SAR rows aren't checked: the client keeps SAR out (R-ext). Where a client feature
 mirrors one:

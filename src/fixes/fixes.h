@@ -198,6 +198,11 @@ namespace p2sr {
 			return m_coop_spawn;
 		}
 
+		// Low latency's pacing, which p2sr_pacing_test forces.
+		FrameLimiter& frame_limiter( ) noexcept {
+			return m_frame_limiter;
+		}
+
 		// the raw mouse read, whose count divider viewsnaps set (docs/viewsnaps-plan.md).
 		RawMouse& raw_mouse( ) noexcept {
 			return m_raw_mouse;
