@@ -68,9 +68,6 @@ namespace p2sr {
 		// the Restart key doesn't load the level here (run/instant_restart.h).
 		bool restarts_instantly( ) const;
 
-		// after a modpack change the kept start is out of date.
-		bool restart_for_modpacks( );
-
 		// what decides whether the game may upload a finish: the timer's attempt
 		// and its legality, and test mode.
 		cm::upload_check_t upload_check( ) const noexcept;

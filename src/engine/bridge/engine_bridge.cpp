@@ -681,7 +681,7 @@ namespace p2sr {
 
 		// the options and keys are the player's, not the savestate's.
 		if( m_savestates.op( ) == savestate_op_t::load && m_savestates.runs( frame ) )
-			m_game_config.keep( m_kept_variables );
+			m_game_config.keep( m_restarts ? with_restart_variables( m_kept_variables ) : m_kept_variables );
 
 		savestate_done_t done{ };
 		if( !m_savestates.frame_start( frame, done ) )

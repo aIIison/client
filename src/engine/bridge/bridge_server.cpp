@@ -67,6 +67,10 @@ namespace p2sr {
 				continue;
 			}
 
+			// the first player came in.
+			if( number == 0 && !player.m_known )
+				m_start_hold.player_came( tick );
+
 			// the player as this tick left it.
 			const std::uint32_t flags   = entity->m_fFlags( );
 			const auto&         command = entity->m_LastCmd( );
@@ -220,12 +224,11 @@ namespace p2sr {
 		ConVar*         value  = m_timescale->m_pParent ? m_timescale->m_pParent : m_timescale;
 		ConVar*         cheats = m_cheats->m_pParent ? m_cheats->m_pParent : m_cheats;
 
-		if( on ) {
-			m_unhurried_speed  = value->m_fValue;
-			m_unhurried_cheats = cheats->m_nValue;
-		}
+		if( on )
+			m_unhurried_speed = value->m_fValue;
 
-		cheats->m_nValue = on ? 1 : m_unhurried_cheats;
+		// its text stays what it was last set to, also meanwhile.
+		cheats->m_nValue = on ? 1 : std::atoi( cheats->GetString( ) );
 		cheats->m_fValue = static_cast< float >( cheats->m_nValue );
 
 		// one set meanwhile stays.

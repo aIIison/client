@@ -439,6 +439,10 @@ namespace p2sr::viewsnaps {
 	// first counts are divided, and any the mouse made during the load. the level start may come after
 	// the game first reads the mouse.
 	void Viewsnaps::map_loaded( const map_loaded_event_t& ) {
+		level_loads( );
+	}
+
+	void Viewsnaps::level_loads( ) {
 		m_load_armed = false;
 
 		if( !m_enabled || !m_ready || !load_arms( ) )

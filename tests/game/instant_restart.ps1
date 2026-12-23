@@ -39,9 +39,9 @@ foreach ($map in $Maps) {
     # the first attempt shows when the player can go: they walk off, or a door opens for them.
     $lines += 'p2sr_debug_events 1', 'p2sr_wait 60', 'p2sr_test_key w down', 'p2sr_wait_seconds 5', 'p2sr_test_key w up'
 
-    # the one that keeps the start, and a real restart after it: to compare with, and the start stays kept.
-    $lines += "echo MAKING $map", 'p2sr_restart', 'p2sr_wait_event level_start 180', $play
+    # a real restart to compare with, then the one that keeps the start: a load would end it.
     $lines += "echo REAL $map", 'p2sr_restart full', 'p2sr_wait_event level_start 180', $play
+    $lines += "echo MAKING $map", 'p2sr_restart', 'p2sr_wait_event level_start 180', $play
 
     for ($restart = 1; $restart -le $Restarts; ++$restart) {
         if ($restart -eq 2) { $lines += 'p2sr_test_key w down', 'p2sr_wait 5' }

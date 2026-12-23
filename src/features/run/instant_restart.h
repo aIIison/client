@@ -26,9 +26,10 @@ namespace p2sr::instant_restart {
 		// switched on, in practice, alone, in a game with instant savestates.
 		bool ( *m_works )( void* context );
 
-		// the savestate of the start: whether this map's is there, and asking for one to be made or loaded. saved( )
-		// and loaded( ) then hear how it went.
+		// the savestate of the start: whether this map's is there, letting go of it, and asking for one to be made or
+		// loaded. saved( ), loaded( ) or left( ) then hears how it went.
 		bool ( *m_kept )( void* context );
+		void ( *m_drop )( void* context );
 		bool ( *m_save )( void* context );
 		bool ( *m_load )( void* context );
 
@@ -37,7 +38,9 @@ namespace p2sr::instant_restart {
 		void ( *m_hold_until )( void* context, std::int32_t tick );
 		void ( *m_let_go )( void* context );
 
-		// the player's view and commands.
+		// the server tick the player came in at, whether they fly through the walls, and their view and commands.
+		std::int32_t ( *m_spawn_tick )( void* context );
+		bool ( *m_noclip )( void* context );
 		bool ( *m_view )( void* context, std::int32_t player, vector_t& angles );
 		bool ( *m_set_view )( void* context, std::int32_t player, const vector_t& angles );
 		bool ( *m_set_commands )( void* context, std::int32_t player, command_source_fn_t source, void* own );
@@ -68,14 +71,16 @@ namespace p2sr::instant_restart {
 			return m_step != step_t::idle;
 		}
 
-		// the kept start is out of date (another modpack): the next restart makes a new one.
-		void forget( ) noexcept {
-			m_landing = none;
-		}
+		// the kept start is out of date (another modpack) or of no use: its memory is free again, and the next restart
+		// makes a new one.
+		void forget( );
 
 		// how the savestate asked for went; why is the reason it didn't work.
 		void saved( bool worked, const char* why );
 		void loaded( bool worked, const char* why );
+
+		// the level went before the savestate was made or loaded: the next one is no restart's.
+		void left( );
 
 	private:
 		static constexpr std::int32_t none{ -1 };
@@ -102,7 +107,7 @@ namespace p2sr::instant_restart {
 
 		void begin_making( );
 		void make( const frame_event_t& event );
-		void player_arrived( const game_state_t& state );
+		void player_arrived( );
 		void end_making( );
 		void abandon( );
 		void give_up( const char* why );

@@ -4,6 +4,7 @@
 #include "game_part.h"
 #include "game_state.h"
 #include "part_callbacks.h"
+#include "practice/practice.h"
 #include "savestates/savestates.h"
 #include "tools_part.h"
 #include "ui.h"
@@ -28,13 +29,16 @@ namespace p2sr {
 		// the savestate.
 		sources.m_works = run_callback< &RunPart::restarts_instantly >;
 		sources.m_kept  = run_callback< &RunPart::start_kept >;
+		sources.m_drop  = []( void* ) { savestates::drop( savestates::level_start_slot ); };
 		sources.m_save = []( void* client ) { return static_cast< Client* >( client )->run( ).request_start( false ); };
 		sources.m_load = []( void* client ) { return static_cast< Client* >( client )->run( ).request_start( true ); };
 
-		// the level while it is made.
-		sources.m_hold         = engine_callback< &EngineBridge::hold_level_start >;
-		sources.m_hold_until   = engine_callback< &EngineBridge::hold_level_start_until >;
-		sources.m_let_go       = engine_callback< &EngineBridge::let_level_start >;
+		// the level while it is made, and the player in it.
+		sources.m_hold         = engine_callback< &EngineBridge::start_hold, &StartHold::hold >;
+		sources.m_hold_until   = engine_callback< &EngineBridge::start_hold, &StartHold::hold_until >;
+		sources.m_let_go       = engine_callback< &EngineBridge::start_hold, &StartHold::let_go >;
+		sources.m_spawn_tick   = engine_callback< &EngineBridge::start_hold, &StartHold::spawn_tick >;
+		sources.m_noclip       = tools_part_callback< &ToolsPart::m_practice_tools, &practice::Practice::noclipping >;
 		sources.m_view         = engine_callback< &EngineBridge::client_view >;
 		sources.m_set_view     = engine_callback< &EngineBridge::set_view_angles >;
 		sources.m_set_commands = engine_callback< &EngineBridge::set_command_source >;
@@ -70,6 +74,10 @@ namespace p2sr {
 		if( !asked )
 			return false;
 
+		// the snap for the level's start is set before the player is there, as in a real restart.
+		if( load )
+			m_client->tools( ).m_viewsnaps.level_loads( );
+
 		// the multicore fix leaves the render mode alone until it is done.
 		game.m_fixes.hold_render_threading( true );
 		return true;
@@ -80,15 +88,11 @@ namespace p2sr {
 
 		m_client->tools( ).savestate_ran( loaded && result.m_ok );
 
-		if( loaded )
+		if( result.m_level_gone )
+			m_instant_restart.left( );
+		else if( loaded )
 			m_instant_restart.loaded( result.m_ok, result.m_error );
 		else
 			m_instant_restart.saved( result.m_ok, result.m_error );
-	}
-
-	bool RunPart::restart_for_modpacks( ) {
-		m_instant_restart.forget( );
-
-		return m_restart.request( );
 	}
 }

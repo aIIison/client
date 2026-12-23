@@ -20,7 +20,7 @@ namespace p2sr::instant_restart {
 		void watch( ) noexcept;
 		void stop( ) noexcept;
 
-		void frame( const game_state_t& state ) noexcept;
+		void frame( const player_state_t& player, std::int32_t spawn_tick ) noexcept;
 		void input( const entity_input_event_t& event ) noexcept;
 
 		bool watching( ) const noexcept {
@@ -48,6 +48,7 @@ namespace p2sr::instant_restart {
 		bool         m_spawned{ };
 		std::int32_t m_spawn_tick{ };
 		vector_t     m_spawn{ };
+		vector_t     m_last{ };  // where they were a frame ago
 	};
 
 	// how long after the spawn the player lands: lead ticks before the moment, or at once when it comes earlier.

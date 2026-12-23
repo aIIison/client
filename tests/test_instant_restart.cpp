@@ -47,6 +47,7 @@ namespace p2sr::tests {
 			return lets_go( door_opens( ) ) &&
 			       lets_go( entity_input( "room-arrival_elevator-open", "logic_relay", "Trigger" ) ) &&
 			       lets_go( entity_input( "old_entrance_lift_door_1_movelinear", "func_movelinear", "Open" ) ) &&
+			       lets_go( entity_input( "a-entrance_lift_doortop_movelinear", "func_movelinear", "open" ) ) &&
 			       lets_go( entity_input( "camera", "point_viewcontrol", "Disable" ) ) &&
 
 			       !lets_go( entity_input( "arrival_elevator-open", "logic_relay", "EnableRefire" ) ) &&
@@ -57,18 +58,17 @@ namespace p2sr::tests {
 
 		// a player who walks was free from the spawn on; one who only rides down wasn't.
 		bool test_moment( ) {
-			game_state_t state{ };
-			StartMoment  moment;
+			player_state_t player{ };
+			StartMoment    moment;
 			moment.watch( );
-			moment.frame( state );
+			moment.frame( player, spawn_tick );
 
-			state.m_player.m_known = true;
-			state.m_tick           = spawn_tick;
-			moment.frame( state );
+			player.m_known = true;
+			moment.frame( player, spawn_tick );
 
 			// down with the elevator.
-			state.m_player.m_position.m_z = -500.0f;
-			moment.frame( state );
+			player.m_position.m_z = -500.0f;
+			moment.frame( player, spawn_tick );
 			if( moment.known( ) )
 				return false;
 
@@ -78,11 +78,27 @@ namespace p2sr::tests {
 
 			moment.forget( );
 			moment.watch( );
-			moment.frame( state );
-			state.m_player.m_position.m_x = 60.0f;
-			moment.frame( state );
+			moment.frame( player, spawn_tick );
+			player.m_position.m_x = 30.0f;
+			moment.frame( player, spawn_tick );
+			player.m_position.m_x = 60.0f;
+			moment.frame( player, spawn_tick );
 
 			return moment.known( ) && moment.ticks( ) == 0;
+		}
+
+		// a bookmark or a savestate takes the player far away in one frame: this start says nothing.
+		bool test_teleport( ) {
+			player_state_t player{ };
+			player.m_known = true;
+
+			StartMoment moment;
+			moment.watch( );
+			moment.frame( player, spawn_tick );
+			player.m_position.m_x = 500.0f;
+			moment.frame( player, spawn_tick );
+
+			return !moment.known( ) && !moment.watching( );
 		}
 
 		bool test_landing( ) {
@@ -119,6 +135,7 @@ namespace p2sr::tests {
 			bool           m_works{ true };
 			bool           m_kept{ };
 			bool           m_can_save{ true };
+			bool           m_flies{ };
 			std::int32_t   m_until{ };
 
 			static instant_rig_t& from( void* context ) {
@@ -131,6 +148,19 @@ namespace p2sr::tests {
 
 			static bool kept( void* context ) {
 				return from( context ).m_kept;
+			}
+
+			// not in m_calls: a start that isn't there is dropped too.
+			static void drop( void* context ) {
+				from( context ).m_kept = false;
+			}
+
+			static std::int32_t came_at( void* ) {
+				return spawn_tick;
+			}
+
+			static bool noclip( void* context ) {
+				return from( context ).m_flies;
 			}
 
 			static bool save( void* context ) {
@@ -196,11 +226,14 @@ namespace p2sr::tests {
 				sources.m_context      = this;
 				sources.m_works        = works;
 				sources.m_kept         = kept;
+				sources.m_drop         = drop;
 				sources.m_save         = save;
 				sources.m_load         = load;
 				sources.m_hold         = hold;
 				sources.m_hold_until   = hold_until;
 				sources.m_let_go       = let_go;
+				sources.m_spawn_tick   = came_at;
+				sources.m_noclip       = noclip;
 				sources.m_view         = view;
 				sources.m_set_view     = set_view;
 				sources.m_set_commands = set_commands;
@@ -218,6 +251,9 @@ namespace p2sr::tests {
 
 			// a level comes in, up to its first frame with the player.
 			void load_map( const char* map ) {
+				if( m_state.m_map[ 0 ] )
+					m_events.dispatch( level_end_event_t{ m_state.m_map, door_tick } );
+
 				copy_text( m_state.m_map, map );
 				m_state.m_player = { };
 				m_events.dispatch( map_loaded_event_t{ map } );
@@ -240,9 +276,8 @@ namespace p2sr::tests {
 
 			// a real restart up to the savestate that is asked for on the way.
 			void restart_level( ) {
-				m_events.dispatch( level_end_event_t{ m_state.m_map, door_tick } );
 				load_map( std::string{ m_state.m_map }.c_str( ) );
-				frame( spawn_tick );
+				frame( spawn_tick + 4 );  // a slow frame: the landing counts from the spawn all the same
 			}
 
 			void start_saved( ) {
@@ -307,7 +342,7 @@ namespace p2sr::tests {
 
 			rig.m_restart.loaded( true, nullptr );
 			rig.m_restart.forget( );
-			if( rig.m_restart.restart( ) )
+			if( rig.m_kept || rig.m_restart.restart( ) )
 				return false;
 
 			// another map: when its player can go isn't known yet, so its first restart only watches.
@@ -316,6 +351,85 @@ namespace p2sr::tests {
 			rig.start_level( );
 
 			return !rig.m_restart.restart( ) && rig.asked( { } );
+		}
+
+		// a full game practice level isn't the challenge mode one of the same map, and the other way round.
+		bool test_challenge_mode( ) {
+			const TempFolder folder{ "instant_restart_mode" };
+			instant_rig_t    rig;
+			if( !rig.install( folder.path( ) ) || !rig.keep_start( ) )
+				return false;
+
+			rig.m_state.m_challenge_mode = false;
+			rig.load_map( elevator_map );
+			rig.start_level( );
+			if( rig.m_kept || rig.m_restart.restart( ) )
+				return false;
+
+			// each mode's first restart keeps a start of its own.
+			rig.restart_level( );
+			rig.start_saved( );
+			if( !rig.m_restart.restart( ) )
+				return false;
+
+			rig.m_restart.loaded( true, nullptr );
+			rig.m_state.m_challenge_mode = true;
+			rig.load_map( elevator_map );
+			rig.start_level( );
+
+			return !rig.m_kept && !rig.m_restart.restart( );
+		}
+
+		// the player leaves before the kept start is there: nothing loads the level, and the next one is no restart's.
+		bool test_left( ) {
+			const TempFolder folder{ "instant_restart_left" };
+			instant_rig_t    rig;
+			if( !rig.install( folder.path( ) ) || !rig.keep_start( ) || !rig.m_restart.restart( ) )
+				return false;
+
+			rig.m_restart.left( );
+			if( rig.m_restart.busy( ) || !rig.asked( { "load" } ) )
+				return false;
+
+			rig.load_map( elevator_map );
+			rig.start_level( );
+
+			// a start from before a load is no use.
+			return rig.asked( { } ) && !rig.m_kept && !rig.m_restart.restart( );
+		}
+
+		// switched off, or in Run mode, its memory is free again.
+		bool test_switched_off( ) {
+			const TempFolder folder{ "instant_restart_switched_off" };
+			instant_rig_t    rig;
+			if( !rig.install( folder.path( ) ) || !rig.keep_start( ) )
+				return false;
+
+			rig.m_works = false;
+			rig.frame( spawn_tick + 2 );
+
+			return !rig.m_kept;
+		}
+
+		// who flies away wasn't free to go.
+		bool test_noclip( ) {
+			const TempFolder folder{ "instant_restart_noclip" };
+			instant_rig_t    rig;
+			if( !rig.install( folder.path( ) ) )
+				return false;
+
+			rig.load_map( elevator_map );
+			rig.start_level( );
+			rig.m_flies = true;
+			rig.frame( spawn_tick + 2 );
+			rig.m_events.dispatch( door_opens( ) );
+			if( rig.m_restart.restart( ) )
+				return false;
+
+			// nothing is known yet, so nothing is kept.
+			rig.restart_level( );
+
+			return rig.asked( { } );
 		}
 
 		// without memory: one notice, and every restart on this map loads the level.
@@ -397,10 +511,15 @@ namespace p2sr::tests {
 		constexpr test_t tests[]{
 		    { "instant restart go inputs", test_go_inputs },
 		    { "instant restart moment", test_moment },
+		    { "instant restart teleport", test_teleport },
 		    { "instant restart landing", test_landing },
 		    { "instant restart hold", test_hold },
 		    { "instant restart", test_restarts },
 		    { "instant restart old starts", test_old_starts },
+		    { "instant restart challenge mode", test_challenge_mode },
+		    { "instant restart left", test_left },
+		    { "instant restart switched off", test_switched_off },
+		    { "instant restart noclip", test_noclip },
 		    { "instant restart no memory", test_no_memory },
 		    { "instant restart failed load", test_failed_load },
 		    { "instant restart off", test_off },

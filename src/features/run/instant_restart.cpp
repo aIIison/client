@@ -112,7 +112,7 @@ namespace p2sr::instant_restart {
 
 		if( !worked ) {
 			console_detail( "[p2sr] instant restart: %s, so the level loads\n", why );
-			m_landing = none;
+			forget( );
 			load_level( );
 
 			return;
@@ -124,6 +124,22 @@ namespace p2sr::instant_restart {
 
 		m_landed = true;
 		m_sources.m_let_go( m_sources.m_context );
+	}
+
+	void InstantRestart::left( ) {
+		if( m_step == step_t::making )
+			end_making( );
+
+		m_step       = step_t::idle;
+		m_restarting = false;
+		forget( );
+	}
+
+	void InstantRestart::forget( ) {
+		m_landing = none;
+
+		if( m_installed )
+			m_sources.m_drop( m_sources.m_context );
 	}
 
 	// the key always restarts.
@@ -139,11 +155,11 @@ namespace p2sr::instant_restart {
 		if( std::strcmp( m_map, event.m_map ) != 0 ) {
 			copy_text( m_map, event.m_map );
 			m_moment.forget( );
-			m_landing = none;
-			m_refused = false;
+			m_refused    = false;
+			m_restarting = false;
 		}
 
-		if( m_restarting && m_moment.known( ) && !m_refused && works( ) && !start_kept( ) )
+		if( m_restarting && m_moment.known( ) && !m_refused && works( ) )
 			begin_making( );
 	}
 
@@ -175,18 +191,33 @@ namespace p2sr::instant_restart {
 		stop_watching( );
 
 		if( m_step == step_t::making )
-			abandon( );
+			end_making( );
+
+		// the level goes for good, unless its kept start is on the way. a later load of the map can't go back to it: in
+		// or out of challenge mode it is another level, and on maps with paint the game would hang.
+		if( m_step == step_t::idle )
+			forget( );
 	}
 
-	// two branches while there is nothing to do.
+	// three branches while there is nothing to do.
 	void InstantRestart::on_frame( const frame_event_t& event ) {
 		if( m_step == step_t::making )
 			make( event );
 
+		// switched off, or Run mode: the memory is of no use any more.
+		if( m_landing != none && m_step == step_t::idle && !works( ) )
+			forget( );
+
 		if( !m_moment.watching( ) )
 			return;
 
-		m_moment.frame( *event.m_state );
+		// flying out of an elevator is no walk.
+		if( m_sources.m_noclip( m_sources.m_context ) ) {
+			stop_watching( );
+			return;
+		}
+
+		m_moment.frame( event.m_state->m_player, m_sources.m_spawn_tick( m_sources.m_context ) );
 		if( !m_moment.watching( ) )
 			stop_watching( );
 	}
@@ -241,7 +272,7 @@ namespace p2sr::instant_restart {
 		}
 
 		if( !m_arrived && event.m_state->m_player.m_known )
-			player_arrived( *event.m_state );
+			player_arrived( );
 
 		// the mouse moves the view under the loading screen too.
 		if( m_arrived )
@@ -249,22 +280,26 @@ namespace p2sr::instant_restart {
 	}
 
 	// the first frame with the player: from here the time to the landing is known.
-	void InstantRestart::player_arrived( const game_state_t& state ) {
+	void InstantRestart::player_arrived( ) {
+		const std::int32_t spawn_tick = m_sources.m_spawn_tick( m_sources.m_context );
+
 		m_arrived = true;
 		m_sources.m_view( m_sources.m_context, 0, m_angles );
 
 		m_landing = landing( );
-		m_go_tick = state.m_tick + m_moment.ticks( );
-		m_sources.m_hold_until( m_sources.m_context, state.m_tick + m_landing );
+		m_go_tick = spawn_tick + m_moment.ticks( );
+		m_sources.m_hold_until( m_sources.m_context, spawn_tick + m_landing );
 
 		if( !m_sources.m_save( m_sources.m_context ) )
 			give_up( "a savestate is being saved or loaded" );
 	}
 
 	void InstantRestart::saved( bool worked, const char* why ) {
-		// the level went meanwhile.
-		if( m_step != step_t::making )
+		// it came too late, for a start that was given up.
+		if( m_step != step_t::making ) {
+			forget( );
 			return;
+		}
 
 		if( worked ) {
 			m_landed = true;
@@ -284,7 +319,7 @@ namespace p2sr::instant_restart {
 	}
 
 	void InstantRestart::abandon( ) {
-		m_landing = none;
+		forget( );
 		end_making( );
 	}
 

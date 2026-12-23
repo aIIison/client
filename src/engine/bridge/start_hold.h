@@ -20,6 +20,15 @@ namespace p2sr {
 			m_until = tick;
 		}
 
+		// the first player is in the level since this server tick, its start held or not.
+		void player_came( std::int32_t tick ) noexcept {
+			m_spawn_tick = tick;
+		}
+
+		std::int32_t spawn_tick( ) const noexcept {
+			return m_spawn_tick;
+		}
+
 		void let_go( ) noexcept {
 			m_late = m_held;
 			m_held = false;
@@ -54,5 +63,6 @@ namespace p2sr {
 		bool         m_held{ };
 		bool         m_late{ };
 		std::int32_t m_until{ later };
+		std::int32_t m_spawn_tick{ };
 	};
 }

@@ -128,18 +128,10 @@ namespace p2sr {
 			return m_restarts;
 		}
 
-		// keeps the loaded level's start back (start_hold.h): game_state_t says the level still loads. a save asked for
-		// meanwhile runs at hold_level_start_until's server tick, up to which the game runs faster.
-		void hold_level_start( ) noexcept {
-			m_start_hold.hold( );
-		}
-
-		void hold_level_start_until( std::int32_t tick ) noexcept {
-			m_start_hold.hold_until( tick );
-		}
-
-		void let_level_start( ) noexcept {
-			m_start_hold.let_go( );
+		// keeps the loaded level's start back: game_state_t says the level still loads. a save asked for meanwhile runs
+		// at its hold_until's server tick, up to which the game runs faster.
+		StartHold& start_hold( ) noexcept {
+			return m_start_hold;
 		}
 
 		// slot holds a savestate of the map that runs.
@@ -916,7 +908,6 @@ namespace p2sr {
 		RunStartHold   m_run_start;
 		StartHold      m_start_hold;
 		float          m_unhurried_speed{ 1.0f };  // the game's speed before hurry( true )
-		int            m_unhurried_cheats{ };      // and its sv_cheats
 		bool           m_hurries{ };
 
 		// instant savestates, and the trackers as each one saw them.
