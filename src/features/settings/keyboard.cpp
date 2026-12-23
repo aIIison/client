@@ -5,6 +5,7 @@
 #include "text.h"
 
 #include <algorithm>
+#include <cctype>
 
 namespace p2sr::settings {
 	namespace {
@@ -23,6 +24,7 @@ namespace p2sr::settings {
 		constexpr std::int32_t last_letter{ 36 };
 		constexpr std::int32_t semicolon{ 55 };
 
+		// key_display_name would ask this keyboard, which isn't made yet.
 		std::vector< keyboard_key_t > us_keyboard( ) {
 			std::vector< keyboard_key_t > keys;
 
@@ -31,12 +33,11 @@ namespace p2sr::settings {
 				key.m_code    = code;
 				key.m_ui_code = code;
 
-				if( code == semicolon )
-					copy_text( key.m_label, ";" );
-				else if( code > last_letter )
-					copy_text( key.m_label, engine_key_name( code ) );
-				else if( code != key_none )
-					copy_text( key.m_label, key_display_name( code ) );
+				// the engine's name, a letter as a capital.
+				if( code != key_none )
+					copy_text( key.m_label, code == semicolon ? ";" : engine_key_name( code ) );
+				if( code <= last_letter )
+					key.m_label[ 0 ] = static_cast< char >( std::toupper( key.m_label[ 0 ] ) );
 
 				keys.push_back( key );
 			}
