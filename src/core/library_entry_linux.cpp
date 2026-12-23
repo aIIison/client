@@ -62,10 +62,13 @@ namespace p2sr {
 		main_fn_t g_main{ };
 
 		// the game's main, with the client started first: what p2sr_core_start does on Windows, before the engine
-		// loads.
+		// loads. and stopped after it, as p2sr_core_stop does there.
 		int start_then_main( int count, char** arguments, char** environment ) {
 			start_core( boot::parse_launch_options( std::vector< std::string >( arguments, arguments + count ) ) );
-			return g_main( count, arguments, environment );
+			const int result = g_main( count, arguments, environment );
+			stop_core( );
+
+			return result;
 		}
 
 		// runs when the dynamic loader initialises the core: before portal2_linux's own initialisers and main when

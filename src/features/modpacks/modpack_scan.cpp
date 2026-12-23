@@ -764,8 +764,13 @@ namespace p2sr::modpacks {
 		}
 
 		result.m_order = merge_order( job.m_order, find_packs( job.m_packs_folder ) );
-		for( const pack_order_t& pack : result.m_order )
+		for( const pack_order_t& pack : result.m_order ) {
+			// the game quits: nobody takes the result.
+			if( job.m_stop && *job.m_stop )
+				return result;
+
 			scan_pack( scan, pack );
+		}
 
 		const auto by_file = []( const hashed_file_t& left, const hashed_file_t& right ) {
 			return left.m_file < right.m_file;

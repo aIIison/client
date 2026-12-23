@@ -1463,6 +1463,56 @@ namespace p2sr::tests {
 			return all;
 		}
 
+		// the RmlUi patch (third_party/rmlui/P2SR_PATCHES.md): an element that leaves finds its data views at once. a
+		// long list goes faster than it was made; walking every view for every element took far longer.
+		bool test_ui_long_list_closes( ) {
+			constexpr std::size_t       row_count{ 6000 };
+			std::vector< shrink_row_t > rows( row_count );
+			std::size_t                 count = row_count;
+
+			list_log_t    log;
+			list_render_t render;
+			Rml::SetSystemInterface( &log );
+			Rml::SetRenderInterface( &render );
+
+			if( !Rml::Initialise( ) )
+				return false;
+
+			// describe a row to RmlUi.
+			UiListDefinition list{ rows.data( ), sizeof( shrink_row_t ), &count };
+			list.m_row.m_members.push_back( { "index", offsetof( shrink_row_t, m_index ),
+			                                  std::make_unique< UiFieldDefinition >( ui_value_t::integer, 0 ) } );
+
+			Rml::Context*             context     = Rml::CreateContext( "long_list", { 640, 360 } );
+			Rml::DataModelConstructor constructor = context->CreateDataModel( "list" );
+			constructor.BindCustomDataVariable( "rows", Rml::DataVariable( &list, &list ) );
+
+			// make it.
+			const auto            start    = std::chrono::steady_clock::now( );
+			Rml::ElementDocument* document = context->LoadDocumentFromMemory(
+			    "<rml><body data-model=\"list\"><div id=\"rows\"><p data-for=\"row : rows\" "
+			    "data-class-odd=\"row.index == 1\" data-class-even=\"row.index == 2\"></p></div></body></rml>" );
+
+			document->Show( );
+			context->Update( );
+
+			const auto made     = std::chrono::steady_clock::now( );
+			const bool complete = document->GetElementById( "rows" )->GetNumChildren( ) == row_count + 1;
+
+			// and close it.
+			Rml::Shutdown( );
+			const auto closed = std::chrono::steady_clock::now( );
+
+			const auto milliseconds = []( auto time ) { return std::chrono::duration< double, std::milli >( time ); };
+			const bool faster       = closed - made < made - start;
+
+			if( !complete || !faster )
+				std::printf( "\n  complete=%d made in %.0f ms, closed in %.0f ms\n", complete,
+				             milliseconds( made - start ).count( ), milliseconds( closed - made ).count( ) );
+
+			return complete && faster;
+		}
+
 		// a hidden document costs nothing a frame: a change made in it
 		// while hidden waits, and is applied on the frame it's shown again.
 		bool test_ui_hidden_document_idle( ) {
@@ -6028,6 +6078,7 @@ namespace p2sr::tests {
 		    { "ui model binder", test_ui_model_binder },
 		    { "ui model binder method", test_ui_model_binder_method },
 		    { "ui list shrinks", test_ui_list_shrinks },
+		    { "ui long list closes", test_ui_long_list_closes },
 		    { "ui hidden document idle", test_ui_hidden_document_idle },
 		    { "ui text keeps layout", test_ui_text_keeps_layout },
 		    { "hud hidden parts free space", test_hud_hidden_parts_free_space },

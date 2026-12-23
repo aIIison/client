@@ -24,6 +24,13 @@ each one still in force, and rewrites or drops the lines of the decisions it rep
 
 ## New entries
 
+### 2026-12-23 · maintainer · A restart is as fast as it can be, and no way out loses a setting
+**Decision:** "Restart with instant savestates" takes as little time as possible, and what a player changed
+is saved however the game ends.
+**Means:** closing the client's screens no longer takes seconds (an RmlUi patch), and the client stops and
+saves right after the game's main returns, before the process ends. `docs/map.md`, "When the game ends", is
+new, `docs/re/boot.md` has the times, and `tests/game/game_restart.ps1` checks both.
+
 ### 2026-12-23 · maintainer · Everything in `src` may be rewritten, shared constants exist once
 **Decision:** all of `src`, code taken from p2boost and the contract headers included, may be rewritten in the
 readable style as long as it works the same. Constants such as pi are defined once and shared.

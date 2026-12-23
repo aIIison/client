@@ -1,3 +1,4 @@
+#include "../mods/livesplit/src/livesplit_os.h"
 #include "board.h"
 #include "clock.h"
 #include "config.h"
@@ -9,6 +10,7 @@
 #include "tests.h"
 #include "ticks.h"
 
+#include <atomic>
 #include <chrono>
 #include <cstdio>
 #include <cstring>
@@ -773,7 +775,47 @@ namespace p2sr::tests {
 			return response.m_status == os::http_status_t::ok && parsed && !entries.empty( ) && demo_valid;
 		}
 
+		void cancel_soon( std::atomic_bool* cancel ) {
+			std::this_thread::sleep_for( std::chrono::milliseconds{ 200 } );
+			*cancel = true;
+		}
+
+		// a request to a server that takes the connection and never answers ends when it is cancelled, not after its
+		// timeout: a game that quits waits for it.
+		bool test_http_cancel_while_waiting( ) {
+			if( !os::http_available( ) || !livesplit_os_startup( ) )
+				return true;
+
+			// the connection waits in the backlog, unanswered.
+			const livesplit_socket_t silent = livesplit_os_listen( "127.0.0.1", 0 );
+			const std::string url = "http://127.0.0.1:" + std::to_string( livesplit_os_bound_port( silent ) ) + "/";
+
+			std::string        body;
+			std::atomic_bool   cancel{ };
+			os::http_request_t request{ };
+			request.m_url          = url.c_str( );
+			request.m_user_agent   = "P2SR-Client/test";
+			request.m_timeout_ms   = 30000;
+			request.m_sink         = &append_reply;
+			request.m_sink_context = &body;
+			request.m_cancel       = &cancel;
+
+			// asked while it waits.
+			const auto  start = std::chrono::steady_clock::now( );
+			std::thread quit{ &cancel_soon, &cancel };
+
+			const os::http_response_t response = os::http_get( request );
+			const auto                waited   = std::chrono::steady_clock::now( ) - start;
+
+			quit.join( );
+			livesplit_os_close( silent );
+			livesplit_os_cleanup( );
+
+			return response.m_status == os::http_status_t::cancelled && waited < std::chrono::seconds{ 15 };
+		}
+
 		constexpr test_t tests[]{
+		    { "http cancel while waiting", test_http_cancel_while_waiting },
 		    { "json values", test_json_values },
 		    { "json strings", test_json_strings },
 		    { "json errors", test_json_errors },

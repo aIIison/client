@@ -5,6 +5,7 @@
 #include <Windows.h>
 #include <winhttp.h>
 
+#include <atomic>
 #include <cstdlib>
 #include <string>
 #include <vector>
@@ -20,8 +21,7 @@ namespace p2sr::os {
 		class Handle {
 		public:
 			~Handle( ) {
-				if( m_handle )
-					WinHttpCloseHandle( m_handle );
+				close( );
 			}
 
 			explicit Handle( HINTERNET handle ) noexcept : m_handle{ handle } {
@@ -34,12 +34,18 @@ namespace p2sr::os {
 				return m_handle;
 			}
 
+			// from any thread; ends a call that waits on it.
+			void close( ) noexcept {
+				if( const HINTERNET handle = m_handle.exchange( nullptr ) )
+					WinHttpCloseHandle( handle );
+			}
+
 			explicit operator bool( ) const noexcept {
 				return m_handle != nullptr;
 			}
 
 		private:
-			HINTERNET m_handle;
+			std::atomic< HINTERNET > m_handle;
 		};
 
 		// a response header as text; empty when the server didn't send it.
@@ -62,18 +68,69 @@ namespace p2sr::os {
 			return value;
 		}
 
+		bool cancelled( const http_request_t& request ) noexcept {
+			return request.m_cancel && request.m_cancel->load( std::memory_order_relaxed );
+		}
+
 		// the status for the last WinHTTP failure.
-		http_response_t failure( http_response_t response, const char* step ) {
+		http_response_t failure( const http_request_t& request, http_response_t response, const char* step ) {
 			const DWORD error = GetLastError( );
 			response.m_status = error == ERROR_WINHTTP_TIMEOUT ? http_status_t::timeout : http_status_t::network_error;
 			response.m_error  = std::string{ step } + " failed (winhttp " + std::to_string( error ) + ")";
 
+			// CancelWatch ended the call.
+			if( cancelled( request ) )
+				response.m_status = http_status_t::cancelled;
+
 			return response;
 		}
 
-		bool cancelled( const http_request_t& request ) noexcept {
-			return request.m_cancel && request.m_cancel->load( std::memory_order_relaxed );
-		}
+		// ends a request that waits for its server once its cancel flag is set: WinHTTP itself only
+		// gives up after the timeout.
+		class CancelWatch {
+		public:
+			~CancelWatch( ) {
+				if( !m_timer )
+					return;
+
+				SetThreadpoolTimer( m_timer, nullptr, 0, 0 );
+				WaitForThreadpoolTimerCallbacks( m_timer, TRUE );
+				CloseThreadpoolTimer( m_timer );
+			}
+
+			CancelWatch( const http_request_t& request, Handle& handle ) noexcept
+			    : m_request{ request }, m_handle{ handle } {
+				if( !request.m_cancel )
+					return;
+
+				m_timer = CreateThreadpoolTimer( &look, this, nullptr );
+				if( !m_timer )
+					return;
+
+				// a relative time, in 100 ns.
+				ULARGE_INTEGER first;
+				first.QuadPart = static_cast< ULONGLONG >( -10000LL * look_ms );
+				FILETIME due{ first.LowPart, first.HighPart };
+				SetThreadpoolTimer( m_timer, &due, look_ms, 0 );
+			}
+
+			CancelWatch( const CancelWatch& )            = delete;
+			CancelWatch& operator=( const CancelWatch& ) = delete;
+
+		private:
+			static constexpr DWORD look_ms{ 50 };
+
+			static void CALLBACK look( PTP_CALLBACK_INSTANCE, void* context, PTP_TIMER ) {
+				auto* watch = static_cast< CancelWatch* >( context );
+
+				if( cancelled( watch->m_request ) )
+					watch->m_handle.close( );
+			}
+
+			const http_request_t& m_request;
+			Handle&               m_handle;
+			PTP_TIMER             m_timer{ };
+		};
 
 		struct url_t {
 			std::wstring  m_host;
@@ -120,10 +177,10 @@ namespace p2sr::os {
 		}
 
 		// hands the body to the request's sink, piece by piece.
-		http_response_t receive_body( const http_request_t& request, HINTERNET handle, http_response_t response ) {
+		http_response_t receive_body( const http_request_t& request, const Handle& handle, http_response_t response ) {
 			// the declared size is only a hint for progress; a compressed body
 			// declares its compressed size.
-			const std::wstring  length_text = query_header( handle, WINHTTP_QUERY_CONTENT_LENGTH );
+			const std::wstring  length_text = query_header( handle.get( ), WINHTTP_QUERY_CONTENT_LENGTH );
 			const std::uint64_t total = length_text.empty( ) ? 0 : std::wcstoull( length_text.c_str( ), nullptr, 10 );
 
 			std::vector< char > buffer( read_size );
@@ -135,8 +192,8 @@ namespace p2sr::os {
 				}
 
 				DWORD read{ };
-				if( !WinHttpReadData( handle, buffer.data( ), read_size, &read ) )
-					return failure( response, "read" );
+				if( !WinHttpReadData( handle.get( ), buffer.data( ), read_size, &read ) )
+					return failure( request, response, "read" );
 
 				if( read == 0 )
 					break;
@@ -184,7 +241,7 @@ namespace p2sr::os {
 		const Handle session{ WinHttpOpen( agent.empty( ) ? nullptr : agent.c_str( ), WINHTTP_ACCESS_TYPE_DEFAULT_PROXY,
 		                                   WINHTTP_NO_PROXY_NAME, WINHTTP_NO_PROXY_BYPASS, 0 ) };
 		if( !session )
-			return failure( response, "open" );
+			return failure( request, response, "open" );
 
 		// resolve, connect, send and each receive get the same limit; a
 		// receive that waits longer than it is a stalled transfer.
@@ -198,14 +255,16 @@ namespace p2sr::os {
 
 		const Handle connection{ WinHttpConnect( session.get( ), url.m_host.c_str( ), url.m_port, 0 ) };
 		if( !connection )
-			return failure( response, "connect" );
+			return failure( request, response, "connect" );
 
 		const DWORD flags = url.m_secure ? WINHTTP_FLAG_SECURE : 0;
 
-		const Handle handle{ WinHttpOpenRequest( connection.get( ), L"GET", url.m_path.c_str( ), nullptr,
-		                                         WINHTTP_NO_REFERER, WINHTTP_DEFAULT_ACCEPT_TYPES, flags ) };
+		Handle handle{ WinHttpOpenRequest( connection.get( ), L"GET", url.m_path.c_str( ), nullptr, WINHTTP_NO_REFERER,
+		                                   WINHTTP_DEFAULT_ACCEPT_TYPES, flags ) };
 		if( !handle )
-			return failure( response, "request" );
+			return failure( request, response, "request" );
+
+		const CancelWatch watch{ request, handle };
 
 		const std::wstring headers = request_headers( request );
 
@@ -213,7 +272,7 @@ namespace p2sr::os {
 		    WinHttpSendRequest( handle.get( ), headers.empty( ) ? WINHTTP_NO_ADDITIONAL_HEADERS : headers.c_str( ),
 		                        headers.empty( ) ? 0 : static_cast< DWORD >( -1 ), WINHTTP_NO_REQUEST_DATA, 0, 0, 0 );
 		if( !sent || !WinHttpReceiveResponse( handle.get( ), nullptr ) )
-			return failure( response, "send" );
+			return failure( request, response, "send" );
 
 		DWORD code{ };
 		DWORD size{ sizeof( code ) };
@@ -235,6 +294,6 @@ namespace p2sr::os {
 			return response;
 		}
 
-		return receive_body( request, handle.get( ), response );
+		return receive_body( request, handle, response );
 	}
 }

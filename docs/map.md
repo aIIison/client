@@ -142,6 +142,19 @@ What `p2sr_status` prints is in `client_status.cpp`.
 7. `MenuScreen::on_frame( )` (`src/features/menus/menu_screen.cpp`) sees that no map is running and
    opens the main menu.
 
+### When the game ends
+
+Every way out (Quit in our menu, the game's own `quit`, the window's close button, a restart) ends with
+the game's main returning.
+
+1. `boot( )` in `src/boot/main_windows.cpp` then calls `p2sr_core_stop`; on Linux `start_then_main( )` in
+   `src/core/library_entry_linux.cpp` does the same.
+2. `stop_core( )` in `src/core/core_start.cpp` runs `Client::shutdown( )` and waits until the settings are
+   on disk. This has to happen before the process ends: Windows ends all other threads first, the ones
+   that save included. DXVK's threads still run here as well. The log then says `client stopped: everything is saved`.
+3. After a restart, the new `p2sr.exe` waits for the old process to be gone, so whatever the client does
+   here makes a restart longer. A worker that is joined here must stop soon when asked.
+
 ### One frame
 
 1. The engine calls `FrameStageNotify` with the frame-start stage, on the game thread.
