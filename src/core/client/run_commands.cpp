@@ -30,6 +30,7 @@ namespace p2sr {
 			console_print( "[p2sr] compare: no row %s on the board of %s yet (a board not loaded yet is "
 			               "asked for now)\n",
 			               argument, map[ 0 ] ? map : "no map" );
+
 			return false;
 		}
 
@@ -108,6 +109,7 @@ namespace p2sr {
 	void RunPart::add_commands( ) {
 		EngineBridge& engine = m_client->game( ).m_engine;
 
+		// for the player's binds and scripts.
 		engine.add_command( "p2sr_restart", "Restart the challenge mode chamber the way the game's own Restart does.",
 		                    &restart_command );
 
@@ -119,6 +121,7 @@ namespace p2sr {
 		if( !m_client->test_mode( ) )
 			return;
 
+		// for the game tests.
 		engine.add_command( "p2sr_test_you",
 		                    "Be the runner of a board row of this chamber (test mode only): p2sr_test_you <row> [map].",
 		                    &test_you_command );

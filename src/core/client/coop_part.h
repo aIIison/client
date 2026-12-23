@@ -34,6 +34,7 @@ namespace p2sr {
 		void install_link( );
 		void connect_link( );
 		void install_coop_lobby( );
+
 		// the host swap: the pause menu's entry, over the coop link and the match lobby.
 		void install_host_swap( );
 		void install_chat( );
@@ -43,6 +44,7 @@ namespace p2sr {
 		// challenge mode session first. the Fullgame screen's Solo Co-op, and the
 		// Practice screen's coop maps without a partner.
 		bool start_solo_coop( const char* map, bool challenge = false );
+
 		// starts a coop map in Practice with a recorded partner.
 		bool start_partner( const char* map );
 
@@ -50,6 +52,7 @@ namespace p2sr {
 		// player challenge mode, in run mode with sv_cheats off: the match
 		// session's cheat mark goes.
 		void clear_session_cheats( const char* map );
+
 		// this player's coop progress in the game's own keeping, for the reset's wait.
 		coop_lobby::coop_progress_t coop_progress( ) const;
 
@@ -114,6 +117,7 @@ namespace p2sr {
 		// level, for the run-finished panel.
 		recorded_partner::RecordedPartner m_recorded_partner;
 		partner_sync::log_t               m_partner_waits;
+
 		// a player driven from a demo's inputs, test mode only.
 		recorded_partner::TestDrive m_test_drive;
 

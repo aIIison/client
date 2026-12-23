@@ -42,8 +42,10 @@ namespace p2sr {
 		// the editor refused (Run mode, no map, switched off; a toast says why),
 		// and the menus stay.
 		bool open_trigger_editor( );
+
 		// the viewsnap route editor panel, over the running game, in Run mode as in Practice.
 		bool open_viewsnap_editor( );
+
 		// the viewsnap base routes read this start (viewsnaps::base_to_read),
 		// chosen once so the feature and its page agree.
 		const std::string& viewsnap_base( );
@@ -89,10 +91,12 @@ namespace p2sr {
 
 		triggers::Matcher       m_triggers;
 		triggers::BaseInstaller m_base_triggers;  // the shipped sets into user data
+
 		// the trigger editor and the trigger view (practice only), drawn in the
 		// world through the engine bridge, and the Triggers page in Settings.
 		triggers::TriggerTools m_trigger_tools;
 		triggers::TriggersPage m_triggers_page;
+
 		// Practice's Edit triggers: that editor opens once this map starts.
 		char m_edit_triggers_map[ max_store_map ]{ };
 

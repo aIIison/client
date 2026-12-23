@@ -215,6 +215,7 @@ namespace p2sr {
 		if( !m_client->feature_available( feature_t::cm_timer ) ) {
 			m_client->require( feature_t::pb_ghost, false,
 			                   "pb_ghost unavailable: it needs the CM timer, which couldn't start" );
+
 			return;
 		}
 

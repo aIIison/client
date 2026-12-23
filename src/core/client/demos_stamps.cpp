@@ -201,11 +201,13 @@ namespace p2sr {
 
 	// the crosshair's and the portal indicator's options, which the console doesn't have, and their pictures.
 	demos::recorded_settings_t DemosPart::stamp_settings( ) {
+		// where the values and the pictures come from.
 		demos::recorded_settings_t settings{ };
 		settings.m_context = m_client;
 		settings.m_config  = &m_client->config( );
 		settings.m_files   = demos_callback< &DemosPart::setting_files >;
 
+		// in the order a demo records them.
 		settings.m_names = {
 		    // the crosshair.
 		    crosshair::style_setting,

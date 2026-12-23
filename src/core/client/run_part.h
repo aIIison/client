@@ -38,6 +38,7 @@ namespace p2sr {
 
 		// a map finished loading: its trigger set is read.
 		void map_loaded( const char* map );
+
 		// a level started: the map start_map loaded gets its challenge mode switch.
 		void level_started( const char* map );
 
@@ -46,9 +47,11 @@ namespace p2sr {
 		// screen. false for a map that isn't official (or without challenge mode,
 		// for challenge), or before the engine is up.
 		bool start_map( const char* map, bool challenge );
+
 		// a chamber in challenge mode: the menu's Continue, the CM browser's
 		// Play. in Run mode the pre-run check may hold it first.
 		bool play_chamber( const char* map );
+
 		// the Restart key, the pause menu's and the run-finished panel's: a new
 		// attempt or run, which the pre-run check may hold first. resume: the
 		// pause menu's, which lets the game run first.
@@ -57,9 +60,11 @@ namespace p2sr {
 		// what decides whether the game may upload a finish: the timer's attempt
 		// and its legality, and test mode.
 		cm::upload_check_t upload_check( ) const noexcept;
+
 		// a challenge mode attempt finished: the run-finished panel opens with
 		// it, unless the stock scoreboard shows.
 		void finish_opened( );
+
 		// a run's timer goes: a challenge mode attempt or a fullgame run, in either mode.
 		bool timer_running( ) const noexcept;
 
@@ -112,8 +117,10 @@ namespace p2sr {
 		attempts::SessionStats m_attempts;  // this session's attempts, for the HUD and the CM browser
 		restart::Restart       m_restart;   // p2sr_restart and auto-restart
 		ghost::Ghost           m_ghost;     // the ghost of the compared run; reads the timer
+
 		// the game's own leaderboard upload, kept from a finish that doesn't count.
 		LeaderboardGuard m_leaderboard_guard;
+
 		// the run badge, p2sr_mode and the game's settings the badge reads.
 		run_mode::RunMode m_run_mode;
 

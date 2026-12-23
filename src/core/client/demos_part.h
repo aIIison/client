@@ -68,6 +68,7 @@ namespace p2sr {
 		std::string               m_demo_folder;  // <user data>/demos
 
 		demos::WatchedRun m_watched_run;  // a challenge mode demo the client plays shows its run on the timer
+
 		// single-player demos the client plays start aligned to their tick pairs;
 		// the watched run and the playback controls wait for it.
 		demos::EngineStartFix m_demo_start_engine;
@@ -76,6 +77,7 @@ namespace p2sr {
 		demos::CommandBlock   m_demo_commands;  // what a playing demo's commands may change
 
 		demos::DemosScreen m_demos_screen;  // the Demos screen the menu opens
+
 		// the CM browser's watch flow (its PB demo and board runs come back to
 		// it), and the playback controls over any demo.
 		boards::DemoWatch        m_cm_watch;

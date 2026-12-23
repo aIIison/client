@@ -93,6 +93,7 @@ namespace p2sr {
 	void ToolsPart::add_commands( ) {
 		EngineBridge& engine = m_client->game( ).m_engine;
 
+		// the practice tools.
 		engine.add_command( "p2sr_bookmark", "Practice: save or load a bookmark: p2sr_bookmark save|load [1-9].",
 		                    &bookmark_command );
 
@@ -121,6 +122,7 @@ namespace p2sr {
 		    "divide <raw x> <raw y> [<raw x> <raw y> ...].",
 		    &viewsnap_command );
 
+		// the trigger editor.
 		engine.add_command( "p2sr_trigger",
 		                    "Edit this map's split triggers: p2sr_trigger edit|zone [name]|inputs|pick "
 		                    "<n>|rename <name>|action <a>|rotate <deg>|list|save|done|view 0|1.",

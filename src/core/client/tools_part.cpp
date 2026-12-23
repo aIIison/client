@@ -21,6 +21,7 @@ namespace p2sr {
 		if( !m_client->feature_available( feature_t::cm_timer ) ) {
 			m_client->require( feature_t::triggers, false,
 			                   "triggers unavailable: they split the CM timer, which couldn't start" );
+
 			return;
 		}
 
@@ -80,6 +81,7 @@ namespace p2sr {
 		sources.m_config    = &m_client->config( );
 		sources.m_state     = &m_client->game_state( );
 		sources.m_user_data = m_client->user_data( ).c_str( );
+
 		// the panel, and the zones in the world. null: without it.
 		sources.m_ui   = game.m_render.installed( ) ? &m_client->ui( ) : nullptr;
 		sources.m_draw = game.m_screen_lines ? &game.m_engine.world_draw( ) : nullptr;

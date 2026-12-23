@@ -75,11 +75,13 @@ namespace p2sr {
 				return;
 			}
 
+			// leaves the session.
 			if( argument_is( command, 1, "leave" ) ) {
 				lobby.leave( );
 				return;
 			}
 
+			// the main button.
 			if( argument_is( command, 1, "start" ) )
 				console_print( lobby.primary( ) ? "[p2sr] coop lobby: started\n"
 				                                : "[p2sr] coop lobby: couldn't start\n" );
@@ -168,6 +170,7 @@ namespace p2sr {
 
 		// the box, the text in it and what is sent. false for any other action.
 		bool act_on_chat_box( chat::Chat& chat, const sdk::CCommand& command ) {
+			// what follows the action.
 			const std::string text = text_argument( command );
 
 			if( argument_is( command, 1, "open" ) )
@@ -219,13 +222,15 @@ namespace p2sr {
 		}
 
 		void print_chat_state( const chat::Chat& chat ) {
+			// the state, then what became of every line so far.
 			const ChatTakeover& takeover = g_client.coop( ).m_chat_takeover;
-			const bool          team     = chat.showing( ) && chat.team( );
+			const char*         box      = chat.showing( ) ? "open" : "closed";
+			const char*         team     = chat.showing( ) && chat.team( ) ? " (team)" : "";
+			const char*         hooked   = takeover.hooked( ) ? "hooked" : "not hooked";
 
 			console_print( "[p2sr] chat: box %s%s, takeover %s, %zu kept, %zu in the feed, %llu shown, %llu by the "
 			               "game's filters, %llu client renames, %llu SAR sync, %llu to the game's feed\n",
-			               chat.showing( ) ? "open" : "closed", team ? " (team)" : "",
-			               takeover.hooked( ) ? "hooked" : "not hooked", chat.history( ).size( ), chat.feed_count( ),
+			               box, team, hooked, chat.history( ).size( ), chat.feed_count( ),
 			               judged( chat, chat::verdict_t::shown ), judged( chat, chat::verdict_t::game_filter ),
 			               judged( chat, chat::verdict_t::client_rename ), judged( chat, chat::verdict_t::sar_sync ),
 			               static_cast< unsigned long long >( takeover.stock_lines( ) ) );
@@ -290,19 +295,20 @@ namespace p2sr {
 		// -- the recorded partner, for the tests --
 
 		void print_gate( const demos::gate_t& gate, std::int32_t run_start ) {
+			// when, counted from the run's start.
 			const std::int32_t open    = gate.m_open - run_start;
 			const double       seconds = static_cast< double >( open ) / 60.0;
 			const vector_t&    at      = gate.m_position;
 
 			// which demos saw it.
-			const bool blue   = ( gate.m_seen & demos::seen_by_blue ) != 0;
-			const bool orange = ( gate.m_seen & demos::seen_by_orange ) != 0;
+			const char* blue   = ( gate.m_seen & demos::seen_by_blue ) ? "blue " : "";
+			const char* orange = ( gate.m_seen & demos::seen_by_orange ) ? "orange" : "";
 
 			console_print( "[p2sr] partner gate: %s %s open %d (%d into the run, %.2f s) close %d at %.0f "
 			               "%.0f %.0f owner %d seen %s%s\n",
 			               demos::gate_kind_name( gate.m_kind ), gate.m_name, gate.m_open, open, seconds, gate.m_close,
 			               static_cast< double >( at.m_x ), static_cast< double >( at.m_y ),
-			               static_cast< double >( at.m_z ), gate.m_owner, blue ? "blue " : "", orange ? "orange" : "" );
+			               static_cast< double >( at.m_z ), gate.m_owner, blue, orange );
 		}
 
 		// p2sr_partner_gates: the gates of the partner's run, as read from both of its demos.
@@ -368,6 +374,7 @@ namespace p2sr {
 			if( !read_drive( command, player, ticks ) ) {
 				console_print( "[p2sr] usage: p2sr_test_drive <0|1> <demo file> [run ticks] [the other robot's "
 				               "demo file] | off\n" );
+
 				return;
 			}
 
@@ -416,6 +423,7 @@ namespace p2sr {
 	void CoopPart::add_commands( ) {
 		EngineBridge& engine = m_client->game( ).m_engine;
 
+		// for the player's binds, and the lobby and the chat.
 		engine.add_command( coop::switch_command,
 		                    "Solo Co-op: hand the controls to the other robot of a splitscreen coop game.",
 		                    &switch_robot_command );
@@ -439,6 +447,7 @@ namespace p2sr {
 		if( !m_client->test_mode( ) )
 			return;
 
+		// the recorded partner and the driven players, for the game tests.
 		engine.add_command( "p2sr_partner_gates", "Print the recorded partner's run's gates (test mode only).",
 		                    &partner_gates_command );
 

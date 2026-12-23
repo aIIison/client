@@ -208,6 +208,7 @@ namespace p2sr {
 
 	// a chamber's newest one.
 	bool DemosPart::local_pb( const char* map, demo_t& pb ) const {
+		// the map's demos, the newest first.
 		std::vector< demo_t > found( 64 );
 		const std::size_t     count = m_client->store( ).demos( map, found.data( ), found.size( ) );
 

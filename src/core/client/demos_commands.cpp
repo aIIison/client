@@ -101,27 +101,41 @@ namespace p2sr {
 		// what the controls show, with the game's tick.
 		void print_playback( const boards::PlaybackControls& playback ) {
 			const game_state_t& state = g_client.game_state( );
-			const float         lift  = g_client.hud( ).m_hud.registry( ).lift( );
+
+			// the controls.
+			const char* controls = playback.showing( ) ? "showing" : "hidden";
+			const char* seek_bar = playback.has_length( ) ? "shown" : "hidden";
+			const char* ui       = playback.clean( ) ? "hidden" : "shown";
+			const char* bar      = playback.bar_hidden( ) ? "hidden" : "shown";
+			const char* paused   = playback.paused( ) ? "paused" : "playing";
+			const char* question = playback.asking( ) ? "open" : "closed";
+
+			// where they are.
+			const int  position = static_cast< int >( playback.position( ) );
+			const int  length   = static_cast< int >( playback.length( ) );
+			const auto lift     = static_cast< double >( g_client.hud( ).m_hud.registry( ).lift( ) );
+
+			// the game.
+			const int   tick    = static_cast< int >( state.m_tick );
+			const char* demo    = state.m_demo_playback ? "plays" : "stopped";
+			const char* loading = state.m_loading ? "yes" : "no";
 
 			console_print( "[p2sr] playback: %s, position %d of %d ticks, seek bar %s, UI %s, bar %s, HUD lift "
 			               "%.2f; game tick %d, demo %s, loading %s; %s, leave question %s\n",
-			               playback.showing( ) ? "showing" : "hidden", static_cast< int >( playback.position( ) ),
-			               static_cast< int >( playback.length( ) ), playback.has_length( ) ? "shown" : "hidden",
-			               playback.clean( ) ? "hidden" : "shown", playback.bar_hidden( ) ? "hidden" : "shown",
-			               static_cast< double >( lift ), static_cast< int >( state.m_tick ),
-			               state.m_demo_playback ? "plays" : "stopped", state.m_loading ? "yes" : "no",
-			               playback.paused( ) ? "paused" : "playing", playback.asking( ) ? "open" : "closed" );
+			               controls, position, length, seek_bar, ui, bar, lift, tick, demo, loading, paused, question );
 		}
 
 		// p2sr_playback state, or <control> [value] (tests/game/demo_menu.cfg, cm_finish_watch.cfg).
 		void P2SR_CDECL playback_command( const sdk::CCommand& command ) {
 			boards::PlaybackControls& playback = g_client.demos( ).m_playback;
 
+			// only asked how they are?
 			if( argument_is( command, 1, "state" ) ) {
 				print_playback( playback );
 				return;
 			}
 
+			// press one.
 			const char* control = command.Arg( 1 );
 			const char* value   = command.Arg( 2 );
 
@@ -218,6 +232,7 @@ namespace p2sr {
 	void DemosPart::add_commands( ) {
 		EngineBridge& engine = m_client->game( ).m_engine;
 
+		// one demo, and what it holds.
 		engine.add_command( "p2sr_demos_play", "Play a recorded demo through the Demos screen: p2sr_demos_play <file>.",
 		                    &demos_play_command );
 
@@ -248,6 +263,7 @@ namespace p2sr {
 		    "the user data folder.",
 		    &demo_watch_command );
 
+		// demos one after another.
 		engine.add_command( "p2sr_demo_watch_list",
 		                    "Watch demos one after another: p2sr_demo_watch_list <file> <file>... (paths that "
 		                    "aren't absolute in the user data folder) or newest <count>.",

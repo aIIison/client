@@ -85,6 +85,7 @@ namespace p2sr {
 
 	// held through the console, and let go of while a demo plays.
 	void CoopPart::install_remote_view( ) {
+		// what it follows, and how it holds the view.
 		coop::remote_view_sources_t sources{ };
 		sources.m_context = m_client;
 		sources.m_events  = &m_client->events( );
@@ -111,6 +112,7 @@ namespace p2sr {
 		if( !m_client->feature_available( feature_t::cm_timer ) ) {
 			m_client->require( feature_t::coop_link, false,
 			                   "coop_link unavailable: it shares the CM timer, which couldn't start" );
+
 			return;
 		}
 
