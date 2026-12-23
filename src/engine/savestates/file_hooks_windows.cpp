@@ -32,7 +32,8 @@ namespace p2sr::savestates::guards::files {
 		Detour g_close;
 
 		void track( long result, void** file, unsigned long access ) {
-			if( result >= 0 && file && *file && call_site::game_caller( ) )
+			const bool worked = result >= 0 && file && *file;
+			if( worked && call_site::game_caller( ) )
 				opened( reinterpret_cast< std::uintptr_t >( *file ), ( access & write_access ) != 0 );
 		}
 
@@ -65,14 +66,18 @@ namespace p2sr::savestates::guards::files {
 	}
 
 	bool install_hooks( ) {
-		const std::uintptr_t ntdll           = os::find_module( "ntdll.dll" );
-		void* const          create_function = ntdll ? os::module_export( ntdll, "NtCreateFile" ) : nullptr;
-		void* const          open_function   = ntdll ? os::module_export( ntdll, "NtOpenFile" ) : nullptr;
-		void* const          close_function  = ntdll ? os::module_export( ntdll, "NtClose" ) : nullptr;
+		const std::uintptr_t ntdll = os::find_module( "ntdll.dll" );
+		if( !ntdll )
+			return false;
+
+		void* const create_function = os::module_export( ntdll, "NtCreateFile" );
+		void* const open_function   = os::module_export( ntdll, "NtOpenFile" );
+		void* const close_function  = os::module_export( ntdll, "NtClose" );
+		if( !create_function || !open_function || !close_function )
+			return false;
 
 		// NtClose first: until it is hooked nothing is tracked, so no close is missed.
-		return create_function && open_function && close_function &&
-		       detour( g_close, close_function, reinterpret_cast< void* >( &close ) ) &&
+		return detour( g_close, close_function, reinterpret_cast< void* >( &close ) ) &&
 		       detour( g_create, create_function, reinterpret_cast< void* >( &create ) ) &&
 		       detour( g_open, open_function, reinterpret_cast< void* >( &open ) );
 	}

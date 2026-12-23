@@ -6,6 +6,7 @@
 #include <pthread.h>
 #include <semaphore.h>
 
+#include <algorithm>
 #include <cstdint>
 #include <cstring>
 #include <mutex>
@@ -14,8 +15,7 @@ namespace p2sr::savestates::waits {
 
 	namespace {
 
-		constexpr std::size_t max_bytes{ sizeof( pthread_cond_t ) > sizeof( sem_t ) ? sizeof( pthread_cond_t )
-		                                                                            : sizeof( sem_t ) };
+		constexpr std::size_t max_bytes{ std::max( sizeof( pthread_cond_t ), sizeof( sem_t ) ) };
 
 		// open addressing with tombstones. an object destroyed while a
 		// savestate has it stays as a dead entry.
@@ -36,20 +36,31 @@ namespace p2sr::savestates::waits {
 			return ( ( reinterpret_cast< std::uintptr_t >( object ) >> 2 ) * 2654435761u ) & ( capacity - 1 );
 		}
 
-		entry_t* find( void* object, bool add ) noexcept {
-			entry_t* room = nullptr;
+		bool in_use( const entry_t& entry ) noexcept {
+			return entry.m_object && entry.m_object != tombstone;
+		}
 
-			for( std::size_t index = home( object ), tried = 0; tried < capacity;
-			     index = ( index + 1 ) & ( capacity - 1 ), ++tried ) {
+		bool has( const entry_t& entry, std::size_t slot ) noexcept {
+			return ( entry.m_mask & slot_bit( slot ) ) != 0;
+		}
+
+		// the object's entry, made when add is set; null when there is none.
+		entry_t* find( void* object, bool add ) noexcept {
+			// up to the first entry that was never used, noting the first free one.
+			entry_t*    room  = nullptr;
+			std::size_t index = home( object );
+			for( std::size_t tried = 0; tried < capacity; ++tried ) {
 				entry_t& entry = g_entries[ index ];
 				if( entry.m_object == object )
 					return &entry;
 
-				if( !room && ( !entry.m_object || entry.m_object == tombstone ) )
+				if( !room && !in_use( entry ) )
 					room = &entry;
 
 				if( !entry.m_object )
 					break;
+
+				index = ( index + 1 ) % capacity;
 			}
 
 			if( !add || !room )
@@ -83,13 +94,6 @@ namespace p2sr::savestates::waits {
 				entry->m_object = tombstone;
 		}
 
-		template < typename function_t >
-		void for_each( function_t function ) {
-			for( entry_t& entry : g_entries )
-				if( entry.m_object && entry.m_object != tombstone )
-					function( entry );
-		}
-
 		int condition_init( pthread_cond_t* condition, const pthread_condattr_t* attributes ) {
 			made( condition, sizeof( *condition ) );
 			return pthread_cond_init( condition, attributes );
@@ -121,41 +125,47 @@ namespace p2sr::savestates::waits {
 
 	void on_save( std::size_t slot ) {
 		std::lock_guard< std::mutex > guard{ g_mutex };
-		for_each( [ slot ]( entry_t& entry ) {
-			if( entry.m_alive )
+
+		for( entry_t& entry : g_entries )
+			if( in_use( entry ) && entry.m_alive )
 				entry.m_mask |= slot_bit( slot );
-		} );
 	}
 
 	void on_drop( std::size_t slot ) {
 		std::lock_guard< std::mutex > guard{ g_mutex };
-		for_each( [ slot ]( entry_t& entry ) {
-			entry.m_mask &= ~slot_bit( slot );
 
+		for( entry_t& entry : g_entries ) {
+			if( !in_use( entry ) )
+				continue;
+
+			// a destroyed one no savestate has any more is forgotten.
+			entry.m_mask &= ~slot_bit( slot );
 			if( !entry.m_alive && !entry.m_mask )
 				entry.m_object = tombstone;
-		} );
+		}
 	}
 
 	// no lock here: a stopped thread may hold it.
 	void keep( std::size_t slot ) {
-		for_each( [ slot ]( entry_t& entry ) {
-			if( entry.m_alive && ( entry.m_mask & slot_bit( slot ) ) )
+		for( entry_t& entry : g_entries )
+			if( in_use( entry ) && entry.m_alive && has( entry, slot ) )
 				std::memcpy( entry.m_bytes, entry.m_object, entry.m_size );
-		} );
 	}
 
 	void put_back( std::size_t slot ) {
-		for_each( [ slot ]( entry_t& entry ) {
-			const bool restored = ( entry.m_mask & slot_bit( slot ) ) != 0;
+		for( entry_t& entry : g_entries ) {
+			if( !in_use( entry ) )
+				continue;
+
+			// the savestate's objects are the live ones now.
+			const bool restored = has( entry, slot );
 			if( restored && entry.m_alive )
 				std::memcpy( entry.m_object, entry.m_bytes, entry.m_size );
 
 			entry.m_alive = restored;
-
 			if( !restored && !entry.m_mask )
 				entry.m_object = tombstone;
-		} );
+		}
 	}
 
 }

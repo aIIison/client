@@ -61,7 +61,9 @@ list(APPEND P2SR_LIBRARY_SOURCES
   src/engine/savestates/patches.cpp
   src/engine/savestates/patches_windows.cpp
   src/engine/savestates/patches_linux.cpp
+  src/engine/savestates/segments.cpp
   src/engine/savestates/snapshots.cpp
+  src/engine/savestates/store_copy.cpp
   src/engine/savestates/waits_windows.cpp
   src/engine/savestates/waits_linux.cpp
   src/engine/signatures_windows.cpp

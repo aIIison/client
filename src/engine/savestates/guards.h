@@ -3,14 +3,10 @@
 #include <cstddef>
 #include <cstdint>
 
-// what a savestate refers to outside the memory it copies (#619,
-// docs/re/savestates.md "Guards"): MP3 decoders, Bink videos, Steam callback
-// registrations, open files and Direct3D objects. each guard pins at save
-// time what the savestate refers to, undoes what the discarded timeline made
-// around a restore, and lets go once no savestate needs it. that is also
-// what lets a savestate outlive a reload of its map (a death or a restart in
-// challenge mode). adapted from ChocolateLoading (MIT, Copyright (c) 2026
-// Blenderiste09; see arena.h).
+// what a savestate refers to outside the memory it copies: open files, sounds,
+// videos, Steam callbacks, Direct3D objects (docs/re/savestates.md, "Guards").
+// each guard keeps those alive for as long as a savestate needs them.
+// adapted from ChocolateLoading (MIT, Copyright (c) 2026 Blenderiste09; see arena.h).
 namespace p2sr::savestates::guards {
 
 	// a module was mapped (os::watch_library_loads): the guard that watches
