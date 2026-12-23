@@ -209,6 +209,31 @@ the arrival elevator lets the player walk 20 units, the old one 38.
   `+forward` held (`tests/game/level_starts.ps1`): on no map did a held player get away before the input in the table.
 - **Confidence:** observed on Windows. The maps are the same on Linux.
 
+### The wait at ten times the speed
+
+Does a start that ran at ten times the speed (`host_timescale`, `EngineBridge::hurry`) end like one at normal speed?
+Yes, as far as two normal starts agree with each other.
+
+- **Checked:** 34 single player chambers, each restarted at both speeds without input, and the 8 coop chambers whose
+  start waits for something the recorded partner's run needs, held until the run's tick (`RunStartHold`). Compared:
+  every entity input with its tick, the place and angles of every solid or moving entity 200, 240 and 480 ticks after
+  the load, and in single player the sounds playing.
+- **The same:** the timer's start, the door's tick, panels, moving platforms, turrets and the droppers.
+- **Not the same, as between two starts at one speed:**
+  - unnamed loose `prop_physics` (debris) on 6 of the 34, up to 5 units off;
+  - random timers (sp_a2_intro's portal gun, ambient sounds) and the script polling in sp_a1_wakeup;
+  - in coop, a dropper's cube may fall a tick earlier or later (3 of the 8, also between two hurried starts), so it lies
+    elsewhere afterwards.
+- **Dialogue** plays the same lines at either speed, up to about 1.5 s further or less far.
+- **How long it takes:** a frame simulates at most a sixth of a second, 10 ticks at 60 frames a second. sp_a1_intro3's
+  start up to the door took 0.34 s at 60 frames a second and 0.29 s uncapped, instead of 3.1. The 8 coop starts, held 168
+  to 494 ticks, took 0.6 to 1.4 s instead of 2.8 to 8.3.
+- **`sv_cheats` has to be on.** The engine heeds `host_timescale` only then. A map started for challenge mode begins
+  without it, so `hurry` does nothing there until the client turns it on. Solo Co-op has it on.
+- **How found:** hidden runs with a script that printed the entities (`script_execute`) and `snd_dumpclientsounds`, with the
+  inputs from `p2sr_debug_events 1`.
+- **Confidence:** observed on Windows.
+
 ---
 
 ### Slots and types
