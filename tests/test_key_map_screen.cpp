@@ -75,8 +75,8 @@ namespace p2sr::tests {
 
 			// an action's place in the list, as it is filtered now.
 			std::size_t action( const char* command ) {
-				const auto actions = game_options::KeyMap{ m_model }.actions(
-				    m_map.place( ), game_options::map_filter_t::all );
+				const auto actions = game_options::KeyMap{ m_model }.actions( m_map.place( ),
+				                                                              game_options::map_filter_t::all );
 
 				std::size_t index = 0;
 				while( actions[ index ].m_command != command )

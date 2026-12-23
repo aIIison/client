@@ -61,8 +61,8 @@ namespace p2sr::game_options {
 		bool m_go_to;
 		bool m_edit;
 
-		std::int32_t m_mode;   // custom_actions::mode_t; -1 when there is nothing to choose
-		bool         m_press;  // each press is a choice too
+		std::int32_t m_mode;      // custom_actions::mode_t; -1 when there is nothing to choose
+		bool         m_press;     // each press is a choice too
 		std::int32_t m_runs_too;  // 0 or 1; -1 without a usual job in its place
 
 		char m_name[ 48 ];
@@ -83,7 +83,7 @@ namespace p2sr::game_options {
 	struct action_view_t {
 		std::int32_t m_index;  // into the actions; -1 for a heading
 		bool         m_heading;
-		bool         m_new;  // "New action", after the player's own
+		bool         m_new;      // "New action", after the player's own
 		bool         m_lit;      // the chosen key does it
 		bool         m_waiting;  // it asks for a key
 

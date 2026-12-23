@@ -442,8 +442,8 @@ namespace p2sr {
 		m_client->require( installed, "the custom actions couldn't show: the UI refused their data" );
 	}
 
-	// every row a step can set, as the page has it. the game isn't read again: a bind just sent is only queued there, so
-	// that would bring back the key from before the edit.
+	// every row a step can set, as the page has it. the game isn't read again: a bind just sent is only queued there,
+	// so that would bring back the key from before the edit.
 	std::vector< custom_actions::step_row_t > SettingsPart::step_rows( ) {
 		return custom_actions::step_rows( m_client->config( ), m_game_options.model( ) );
 	}

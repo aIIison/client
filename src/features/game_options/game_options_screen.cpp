@@ -56,9 +56,6 @@ namespace p2sr::game_options {
 
 		static_assert( row_keys == 4 && row_others == 3,
 		               "one code and key field per shown key, one field per other command" );
-
-		// the bar while a row waits for a key.
-		constexpr const char* capture_text{ "Press a key, a mouse button or the wheel to add it. Esc cancels." };
 	}
 
 	GameOptionsScreen::~GameOptionsScreen( ) {
@@ -114,7 +111,6 @@ namespace p2sr::game_options {
 		// the rows, and where the keyboard is on them.
 		bind.list( "rows", row_fields, m_model.rows( ), *m_model.row_count( ) );
 		bind.value( "capturing", m_capturing );
-		bind.value( "capture_text", m_capture_text );
 		bind.value( "map_view", m_map_view );
 		bind.value( "highlight", m_highlight );
 		bind.value( "focus", m_focus );
@@ -401,8 +397,7 @@ namespace p2sr::game_options {
 
 		prepare( );
 		constexpr const char* names[]{
-		    "capturing",  "capture_text", "highlight", "focus",    "focus_shown",
-		    "undo_shown", "undo_flip",    "undo_text", "map_view",
+		    "capturing", "highlight", "focus", "focus_shown", "undo_shown", "undo_flip", "undo_text", "map_view",
 		};
 		for( const char* name : names )
 			m_ui->dirty( m_handle, name );

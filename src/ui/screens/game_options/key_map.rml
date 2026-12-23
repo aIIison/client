@@ -19,12 +19,13 @@
 <head>
 </head>
 <body>
-	<!-- the places, and the list instead -->
+	<!-- the places, the search over the picture and the actions, and the list instead -->
 	<div class="map-bar">
 		<span class="map-bar-label">Keys in</span>
 		<div class="segmented places">
 			<div class="segment" data-for="tab : places" data-class-selected="tab.index == place" data-event-click="set_place(tab.index)">{{ tab.label }}<span class="place-count" data-class-none="tab.count == 0">{{ tab.count }}</span></div>
 		</div>
+		<input type="text" find-field="" class="text-field action-search" style="tab-index: none;" placeholder="Search a key or an action" data-attr-value="action_query" data-event-change="search_actions(ev.value)" data-event-keydown="action_field_key(ev.key_identifier)"/>
 		<div class="segmented">
 			<div class="segment selected">Keyboard</div>
 			<div class="segment" data-event-click="show_list()">List</div>
@@ -61,7 +62,7 @@
 	<div class="map-panels">
 		<!-- the chosen key -->
 		<div class="map-panel key-panel">
-			<div class="panel-head"><span class="kbd panel-key swap" data-class-none="chosen == keys.size">{{ key_name }}</span><span class="panel-title">{{ title }}</span></div>
+			<div class="panel-head"><span class="kbd panel-key" data-class-none="chosen &lt; 0">{{ key_name }}</span><span class="panel-title">{{ title }}</span></div>
 
 			<div class="job appear" data-for="job : jobs" data-class-open="job.open">
 				<div class="job-head">
@@ -126,7 +127,6 @@
 		<div class="map-panel action-panel">
 			<div class="panel-head">
 				<span class="panel-title" data-class-asking="waiting || adding">{{ list_title }}</span>
-				<input type="text" find-field="" class="text-field action-search" style="tab-index: none;" placeholder="Search a key or an action" data-attr-value="action_query" data-event-change="search_actions(ev.value)" data-event-keydown="action_field_key(ev.key_identifier)"/>
 				<div class="button compact" data-class-chosen="filter == 0" data-class-focused="filter_focus &amp;&amp; filter == 0" data-event-click="set_filter(0)">All</div>
 				<div class="button compact" data-class-chosen="filter == 1" data-class-focused="filter_focus &amp;&amp; filter == 1" data-event-click="set_filter(1)">No key yet</div>
 				<div class="button compact" data-class-chosen="filter == 2" data-class-focused="filter_focus &amp;&amp; filter == 2" data-event-click="set_filter(2)">In use twice</div>

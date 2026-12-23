@@ -194,15 +194,15 @@ namespace p2sr::game_options {
 		void reopen( const key_job_t& old );
 
 		// everything a key can do: key_map_actions.cpp.
-		void publish_actions( );
+		void        publish_actions( );
 		std::string list_title( ) const;
 		std::string help_text( ) const;
-		void start_adding( );
-		void put_on_key( const map_action_t& action );
-		void put_on_key( const std::string& command );
-		void new_action( );
-		void give_dragged( std::int32_t code );
-		bool find_action( std::size_t& column, std::size_t& row ) const noexcept;
+		void        start_adding( );
+		void        put_on_key( const map_action_t& action );
+		void        put_on_key( const std::string& command );
+		void        new_action( );
+		void        give_dragged( std::int32_t code );
+		bool        find_action( std::size_t& column, std::size_t& row ) const noexcept;
 
 		// the keyboard: key_map_keys.cpp.
 		void press( );

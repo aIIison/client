@@ -87,7 +87,8 @@ namespace p2sr::game_options {
 	// what to do next, and what a place's tab changes.
 	std::string KeyMapScreen::help_text( ) const {
 		if( chosen_code( ) == settings::key_none )
-			return "Click a key or press it, then click what it should do. Or click an action first, then press its key.";
+			return "Click a key or press it, then click what it should do. Or click an action first, then press its "
+			       "key.";
 		if( place( ) != map_place_t::everywhere )
 			return "Changes here only count " + in_place( place( ) ) + ".";
 

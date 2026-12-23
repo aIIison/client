@@ -324,7 +324,7 @@ namespace p2sr::tests {
 			game_options::KeyMapScreen& map   = screen.key_map( );
 			const std::int32_t          code  = settings::key_named( "k" );
 			auto&                       binds = pages.m_game.m_binds;
-			const auto                  shown = [ &map ]( ) { return std::string{ map.keys( )[ map.chosen( ) ].m_job }; };
+			const auto shown = [ &map ]( ) { return std::string{ map.keys( )[ map.chosen( ) ].m_job }; };
 
 			map.select_key( code );
 			const std::string before = shown( );

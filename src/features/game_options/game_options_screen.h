@@ -223,7 +223,6 @@ namespace p2sr::game_options {
 
 		// bound: the section highlighted, and where the list scrolls, are the navigation's.
 		bool         m_capturing{ };
-		char         m_capture_text[ 128 ]{ };
 		bool         m_map_view{ true };  // the key map is the picture, not the rows
 		std::int32_t m_highlight{ -1 };
 
