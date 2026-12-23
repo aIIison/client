@@ -87,9 +87,12 @@ foreach ($name in 'first', 'host_loaded', 'guest_loaded') {
         [Math]::Abs($ahead - $later) -lt 0.3
     ) "host $($ours.Seconds) s, guest $($theirs.Seconds) s, printed $([Math]::Round($later, 2)) s later"
 }
-Test-Check "the host's load took the time back" (
-    $guestSides.host_loaded.Seconds -lt $guestSides.first.Seconds
-) "$($guestSides.first.Seconds) s, then $($guestSides.host_loaded.Seconds) s"
+# the load went back from 37 s to 18: far less time passed on the timer than on the clock.
+$passed_on_clock = ($guestSides.host_loaded.Clock - $guestSides.first.Clock + 86400) % 86400
+$passed_on_timer = $guestSides.host_loaded.Seconds - $guestSides.first.Seconds
+Test-Check "the host's load took the guest's time back" (
+    $passed_on_timer -lt $passed_on_clock - 5
+) "$([Math]::Round($passed_on_timer, 2)) s on its timer in $([Math]::Round($passed_on_clock, 2)) s"
 
 # what the guest reads, in this order.
 $expected = @(
