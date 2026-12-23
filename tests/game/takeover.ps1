@@ -23,6 +23,7 @@ param(
 $ErrorActionPreference = 'Stop'
 $repo = Split-Path -Parent (Split-Path -Parent $PSScriptRoot)
 . (Join-Path $repo 'scripts/lib/test_settings.ps1')
+. (Join-Path $repo 'scripts/lib/frame_ticks.ps1')
 
 # one game for a chamber, as the test mode ends a script after 300 seconds; returns its console lines.
 function Read-Takeovers([string]$Map) {
@@ -38,6 +39,7 @@ function Read-Takeovers([string]$Map) {
 
     # the player's own moment, five seconds in.
     $lines += 'p2sr_takeover 0', 'echo HANDOVER own', 'restart_level', 'p2sr_wait_event level_start 60'
+    $lines += $FrameTicksLines + 'p2sr_debug_events 0'
     $lines += 'p2sr_wait_seconds 5', 'p2sr_takeover', 'p2sr_wait 10', 'getpos'
 
     # and the same again.
@@ -90,6 +92,10 @@ foreach ($line in $log) {
     elseif ($line -match 'bookmarks: wait until') { $refusals[$map] = $true }
 }
 
+# a key pressed at the same moment counts in that frame.
+$frame = Get-FrameTicks $log
+Write-Host "a frame here runs up to $frame ticks"
+
 $failed = 0
 foreach ($map in $Maps) {
     foreach ($part in 'point', 'own', 'again') {
@@ -97,7 +103,8 @@ foreach ($map in $Maps) {
         if (-not $handover) { Write-Host "$map ${part}: no handover"; ++$failed; continue }
 
         # the second time at the player's own point is the same moment.
-        $moved = $part -eq 'again' -and $handover.Tick -ne $handovers["$map own"].Tick
+        $apart = [math]::Abs($handover.Tick - $handovers["$map own"].Tick)
+        $moved = $part -eq 'again' -and $apart -gt $frame
         if ($handover.Off -gt $Units -or $moved) { ++$failed }
         Write-Host "$map ${part}: tick $($handover.Tick) ($($handover.Name)), $($handover.Off) units off"
     }

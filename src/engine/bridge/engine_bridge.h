@@ -749,7 +749,8 @@ namespace p2sr {
 		void finish_cm_timer( );
 
 		// the wait for a run's start goes by at ten times the speed.
-		void hurry( bool on ) noexcept;
+		void         hurry( bool on ) noexcept;
+		std::int32_t hurried_frame_ticks( ) const noexcept;
 
 		std::int32_t current_tick( ) const noexcept;
 		bool         challenge_mode( ) const noexcept;
@@ -921,6 +922,7 @@ namespace p2sr {
 		savestate_trackers_t                  m_savestate_trackers[ savestates::slot_limit ]{ };
 		std::uint64_t                         m_frame{ };
 		std::chrono::steady_clock::time_point m_last_frame{ };
+		float                                 m_frame_time{ };     // the last frame's length, in seconds
 		bool                                  m_server_active{ };  // GameFrame ran since the level loaded
 		bool             m_server_seen{ };  // GameFrame ran since the client connected: the role is host
 		coop_role_t      m_role{ coop_role_t::none };

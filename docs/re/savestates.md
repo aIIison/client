@@ -329,7 +329,10 @@ Yes, as far as two normal starts agree with each other.
   - in coop, a dropper's cube may fall a tick earlier or later (3 of the 8, also between two hurried starts), so it lies
     elsewhere afterwards.
 - **Dialogue** plays the same lines at either speed, up to about 1.5 s further or less far.
-- **How long it takes:** a frame simulates at most a sixth of a second, 10 ticks at 60 frames a second. sp_a1_intro3's
+- **How far a frame goes:** ten times its own length: 10 ticks at 60 frames a second, 40 and more at 14 (WSL's software
+  renderer). A frame can't be cut short, so the speed ends as far before the wanted tick as the last frame's length
+  says. With a fixed 12 ticks the landing at 14 frames a second was 20 ticks late, in each of 10 restarts.
+- **How long it takes:** a frame simulates a sixth of a second at 60 frames a second. sp_a1_intro3's
   start up to the door took 0.34 s at 60 frames a second and 0.29 s uncapped, instead of 3.1. The 8 coop starts, held 168
   to 494 ticks, took 0.6 to 1.4 s instead of 2.8 to 8.3.
 - **`sv_cheats` has to be on.** The engine heeds `host_timescale` only then. A map started for challenge mode begins

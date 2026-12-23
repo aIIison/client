@@ -137,10 +137,11 @@ namespace p2sr {
 			return std::exchange( m_rules, nullptr );
 		}
 
-		// kept for a while yet: the game may run faster until shortly before.
-		bool hurries( std::int32_t tick ) const noexcept {
+		// kept for a while yet: the game may run faster until shortly before, and while a frame of that many ticks
+		// can't run past it.
+		bool hurries( std::int32_t tick, std::int32_t frame_ticks ) const noexcept {
 			return m_rules && !m_plays && m_wanted != ( std::numeric_limits< std::int32_t >::max )( ) &&
-			       m_wanted - tick > unhurried_ticks;
+			       m_wanted - tick > ( std::max )( unhurried_ticks, frame_ticks );
 		}
 
 		// what is left of the wait is the player's, at normal speed: an instant restart lands them in it.
