@@ -27,7 +27,6 @@ namespace p2sr {
 		void install_boards( );
 		void install_menu( );
 		void install_browser( );
-		void add_board_actions( cm::cm_actions_t& cm_actions );
 		void install_finish( );
 		void install_fullgame( );
 		void install_practice( );
@@ -50,6 +49,33 @@ namespace p2sr {
 		// switch with its coop check and the badge; Practice switches to practice
 		// mode, and Continue keeps the mode.
 		static void play_in_run_mode( void* context );
+
+		// menus_browser.cpp: what the challenge mode browser's buttons do.
+		cm::cm_actions_t browser_actions( ) const;
+
+		bool play_from_browser( const char* map );
+		bool practice_from_browser( const char* map );
+		void return_to_browser( );
+		bool partner_here( ) const;
+		bool host_in_lobby( const char* map, bool practice );
+		bool practice_in_lobby( const char* map );
+		bool open_lobby( const char* map, const char* );
+		bool watch_pb( const char* map );
+		int  feature_switch( feature_t which, bool& available ) const;
+
+		void                board_panel( const char* map, boards::board_panel_t& panel );
+		bool                compare_with_run( const char* map, std::int32_t row );
+		cm::partner_ready_t partner_ready( const char* map, std::int64_t demo );
+		bool                practice_with_partner( const char* map, std::int64_t demo );
+
+		// menus_browser.cpp: and the run-finished panel's.
+		cm::finish_actions_t finish_actions( ) const;
+
+		void timer_finished( const timer_finish_event_t& event );
+		bool restart_run( );
+		bool next_chamber( const char* map );
+		bool watch_finished_demo( const char* title );
+		bool pause_game( );
 
 		Client* m_client{ };
 
@@ -78,5 +104,9 @@ namespace p2sr {
 		console::Console m_console;
 		ConsoleTakeover  m_console_takeover;
 	};
+
+	// a callback that calls the menus: menus_callback< &MenusPart::leave_map >.
+	template < auto... path >
+	inline constexpr auto menus_callback = member_callback< &Client::menus, path... >;
 
 }

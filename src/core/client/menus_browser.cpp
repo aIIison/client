@@ -14,252 +14,301 @@
 #include <cstdint>
 #include <string>
 
+// the challenge mode browser and the run-finished panel: what their buttons do.
 namespace p2sr {
 
 	namespace {
-		// without a partner, the coop lobby hosts the chamber; the map
-		// starts from there, as a coop session.
-		bool host_in_lobby( void* context, const char* map, bool practice ) {
-			auto& client = *static_cast< Client* >( context );
-			if( !client.feature_active( feature_t::coop_lobby ) )
-				return false;
-			client.menus( ).m_cm_finish.set_chamber_list( cm::chamber_list_t::browser );
-			if( practice ) {
-				if( !client.coop( ).m_coop_lobby.open( map ) )
-					return false;
-				client.set_mode( run_mode_t::practice );
-				return true;
-			}
+		template < auto function >
+		constexpr auto boards_callback = menus_callback< &MenusPart::m_boards, function >;
 
-			// the chamber hosted for a Run-mode attempt: the check may come first.
-			return client.menus( ).m_preflight.start(
-			    { []( void* context, const char* target, const char* ) {
-				     return static_cast< Client* >( context )->coop( ).m_coop_lobby.open( target );
-			     },
-			      context, map, nullptr } );
-		}
-
-		// the faster of the board's PB demo and the local one.
-		bool watch_pb( void* context, const char* map ) {
-			auto& client = *static_cast< Client* >( context );
-			if( client.menus( ).m_boards.downloading( ) ) {
-				client.ui( ).toast( "Another demo is still downloading", toast_t::info );
-				return true;
-			}
-
-			demo_t     local{ };
-			const bool known = client.demos( ).local_pb( map, local );
-			if( client.feature_active( feature_t::leaderboards ) &&
-			    client.menus( ).m_boards.watch_own( map, known ? local.m_ticks : no_time ) ) {
-				client.ui( ).toast( "Getting your PB's demo from the boards", toast_t::info );
-				return true;
-			}
-
-			return known && client.demos( ).play_local_pb( map );
-		}
-
-		// whether the demo of this partner on a board can be played with.
-		cm::partner_ready_t partner_ready( void* context, const char* map, std::int64_t demo ) {
-			robot_t robot{ };
-			switch( static_cast< Client* >( context )->menus( ).m_boards.demo_robot( map, demo, robot ) ) {
-			case boards::run_status_t::ready:
-				return cm::partner_ready_t::ready;
-			case boards::run_status_t::downloading:
-				return cm::partner_ready_t::waiting;
-			default:
-				return cm::partner_ready_t::failed;
-			}
-		}
-
-		// Practice with this partner on a board, with the player whose
-		// demo it is as the partner: their run becomes the chosen
-		// one, which the partner plays and the timer compares against, as
-		// Compare makes it, and the player plays the other robot.
-		bool practice_partner( void* context, const char* map, std::int64_t demo ) {
-			Client& client = *static_cast< Client* >( context );
-			robot_t partner{ };
-			if( client.menus( ).m_boards.demo_robot( map, demo, partner ) != boards::run_status_t::ready ||
-			    !client.menus( ).m_boards.compare_demo( map, demo ) )
-				return false;
-
-			client.run( ).m_timer.set_comparison( timer::comparison_t::board_run );
-			client.coop( ).m_recorded_partner.set_player_robot( partner == robot_t::blue ? robot_t::orange
-			                                                                             : robot_t::blue );
-			console_detail( "[p2sr] board: practice with the %s player of demo %lld on %s\n",
-			                partner == robot_t::blue ? "blue" : "orange", static_cast< long long >( demo ), map );
-			client.menus( ).m_cm_finish.set_chamber_list( cm::chamber_list_t::browser );
-			return client.coop( ).start_partner( map );
-		}
-
-		// Next chamber passes the menu, which ends a recorded-partner
-		// session; the next chamber carries it on. the session keeps
-		// its chamber list, though the browser's Play marks its own.
-		bool next_chamber( void* context, const char* map ) {
-			auto& client = *static_cast< Client* >( context );
-			if( client.coop( ).m_recorded_partner.left_to_menu( ) )
-				return client.coop( ).start_partner( map );
-
-			const cm::chamber_list_t list    = client.menus( ).m_cm_finish.chamber_list( );
-			const bool               started = client.menus( ).m_cm.play_map( map );
-			client.menus( ).m_cm_finish.set_chamber_list( list );
-			return started;
-		}
-
-		// the attempt's demo, filed at the finish, through the
-		// browser's watch flow, which opens the session's list at the end;
-		// the panel asks from the menu, the map left.
-		bool watch_finished_demo( void* context, const char* title ) {
-			auto&             client = *static_cast< Client* >( context );
-			const std::string path   = client.demos( ).m_demos.finished_demo( );
-			if( path.empty( ) )
-				return false;
-
-			// its move into the demos folder lands first.
-			client.demos( ).m_demos.flush( );
-			const bool played = client.demos( ).m_cm_watch.play( path.c_str( ), title );
-			if( played )
-				console_detail( "[p2sr] run finished: watch demo plays: %s\n", path.c_str( ) );
-			else
-				console_print( "[p2sr] run finished: watch demo couldn't play: %s\n", path.c_str( ) );
-			return played;
-		}
+		template < auto function >
+		constexpr auto lobby_callback = member_callback< &Client::coop, &CoopPart::m_match_lobby, function >;
 	}
 
+	// -- the browser --
+
 	void MenusPart::install_browser( ) {
-		cm::cm_actions_t cm_actions{ };
-		cm_actions.m_context  = m_client;
-		cm_actions.m_run_mode = &play_in_run_mode;
+		cm::CmScreen::sources_t sources{ };
 
-		// a chamber started here comes back here.
-		cm_actions.m_play = []( void* context, const char* map ) {
-			auto& client = *static_cast< Client* >( context );
-			client.menus( ).m_cm_finish.set_chamber_list( cm::chamber_list_t::browser );
-			return client.run( ).play_chamber( map );
-		};
-		cm_actions.m_practice = []( void* context, const char* map ) {
-			auto& client = *static_cast< Client* >( context );
-			client.menus( ).m_cm_finish.set_chamber_list( cm::chamber_list_t::browser );
-			client.set_mode( run_mode_t::practice );
-			return client.run( ).play_chamber( map );
-		};
-		cm_actions.m_partner = []( void* context ) {
-			const auto& client = *static_cast< const Client* >( context );
-			return cm::coop_partner_ready( client.game_state( ).m_coop_role, client.game( ).m_engine.coop_partner( ) );
-		};
+		sources.m_ui       = &m_client->ui( );
+		sources.m_store    = &m_client->store( );
+		sources.m_config   = &m_client->config( );
+		sources.m_events   = &m_client->events( );
+		sources.m_attempts = &m_client->run( ).m_attempts;
+		sources.m_actions  = browser_actions( );
 
-		cm_actions.m_coop_lobby = &host_in_lobby;
-		cm_actions.m_feature    = []( void* context, feature_t which, bool& available ) {
-            const auto& client = *static_cast< const Client* >( context );
-            available          = client.feature_available( which );
-            return client.feature( which );
-		};
-		cm_actions.m_set_feature = member_callback< &Client::set_feature >;
+		const bool installed = m_cm.install( sources );
 
-		cm_actions.m_watch = &watch_pb;
-		add_board_actions( cm_actions );
-
-		cm::CmScreen::sources_t cm_sources{ };
-		cm_sources.m_ui       = &m_client->ui( );
-		cm_sources.m_store    = &m_client->store( );
-		cm_sources.m_config   = &m_client->config( );
-		cm_sources.m_events   = &m_client->events( );
-		cm_sources.m_attempts = &m_client->run( ).m_attempts;
-		cm_sources.m_actions  = cm_actions;
-
-		m_client->require( m_cm.install( cm_sources ),
+		m_client->require( installed,
 		                   "the challenge mode browser couldn't start: the UI refused its document or data" );
 	}
 
-	// the boards' part of the browser: its panel, watching, comparing and
-	// practising with a run's partner.
-	void MenusPart::add_board_actions( cm::cm_actions_t& cm_actions ) {
-		cm_actions.m_board       = member_callback< &Client::menus, &MenusPart::m_boards, &boards::Boards::lookup >;
-		cm_actions.m_board_panel = []( void* context, const char* map, boards::board_panel_t& panel ) {
-			Client& client = *static_cast< Client* >( context );
-			client.menus( ).m_boards.panel( map, panel, client.run( ).m_timer.comparison( ) );
-		};
+	cm::cm_actions_t MenusPart::browser_actions( ) const {
+		cm::cm_actions_t actions{ };
+		actions.m_context = m_client;
 
-		// a board run becomes what the timer's splits compare against.
-		cm_actions.m_compare_run = []( void* context, const char* map, std::int32_t row ) {
-			Client& client = *static_cast< Client* >( context );
-			if( !client.menus( ).m_boards.compare( map, row ) )
-				return false;
+		// start a chamber.
+		actions.m_run_mode   = &play_in_run_mode;
+		actions.m_play       = menus_callback< &MenusPart::play_from_browser >;
+		actions.m_practice   = menus_callback< &MenusPart::practice_from_browser >;
+		actions.m_coop_lobby = menus_callback< &MenusPart::host_in_lobby >;
+		actions.m_partner    = menus_callback< &MenusPart::partner_here >;
+		actions.m_watch      = menus_callback< &MenusPart::watch_pb >;
 
-			client.run( ).m_timer.set_comparison( timer::comparison_t::board_run );
+		// the switches under the panel.
+		actions.m_feature     = menus_callback< &MenusPart::feature_switch >;
+		actions.m_set_feature = member_callback< &Client::set_feature >;
+
+		// the chamber's board.
+		actions.m_board           = boards_callback< &boards::Boards::lookup >;
+		actions.m_board_revision  = boards_callback< &boards::Boards::revision >;
+		actions.m_board_history   = boards_callback< &boards::Boards::history >;
+		actions.m_board_pending   = boards_callback< &boards::Boards::pending >;
+		actions.m_board_hold      = boards_callback< &boards::Boards::hold >;
+		actions.m_watch_run       = boards_callback< &boards::Boards::watch >;
+		actions.m_watch_video     = boards_callback< &boards::Boards::watch_video >;
+		actions.m_cancel_download = boards_callback< &boards::Boards::cancel_download >;
+		actions.m_partner_offered = &partner_offered;
+		actions.m_avatar          = lobby_callback< &MatchLobby::avatar >;
+
+		// without the boards, the browser keeps its own panel only.
+		if( m_client->feature_available( feature_t::leaderboards ) ) {
+			actions.m_board_panel      = menus_callback< &MenusPart::board_panel >;
+			actions.m_compare_run      = menus_callback< &MenusPart::compare_with_run >;
+			actions.m_partner_ready    = menus_callback< &MenusPart::partner_ready >;
+			actions.m_practice_partner = menus_callback< &MenusPart::practice_with_partner >;
+		}
+
+		return actions;
+	}
+
+	bool MenusPart::play_from_browser( const char* map ) {
+		return_to_browser( );
+
+		return m_client->run( ).play_chamber( map );
+	}
+
+	bool MenusPart::practice_from_browser( const char* map ) {
+		return_to_browser( );
+		m_client->set_mode( run_mode_t::practice );
+
+		return m_client->run( ).play_chamber( map );
+	}
+
+	// a chamber started from the browser comes back to the browser.
+	void MenusPart::return_to_browser( ) {
+		m_cm_finish.set_chamber_list( cm::chamber_list_t::browser );
+	}
+
+	bool MenusPart::partner_here( ) const {
+		const coop_role_t    role    = m_client->game_state( ).m_coop_role;
+		const coop_partner_t partner = m_client->game( ).m_engine.coop_partner( );
+
+		return cm::coop_partner_ready( role, partner );
+	}
+
+	// without a partner, the coop lobby hosts the chamber and starts the map.
+	bool MenusPart::host_in_lobby( const char* map, bool practice ) {
+		if( !m_client->feature_active( feature_t::coop_lobby ) )
+			return false;
+
+		return_to_browser( );
+
+		if( practice )
+			return practice_in_lobby( map );
+
+		// a run may be held by the pre-run check first.
+		preflight::start_t start{ };
+		start.m_run     = menus_callback< &MenusPart::open_lobby >;
+		start.m_context = m_client;
+		start.m_target  = map;
+
+		return m_preflight.start( start );
+	}
+
+	bool MenusPart::practice_in_lobby( const char* map ) {
+		if( !m_client->coop( ).m_coop_lobby.open( map ) )
+			return false;
+
+		m_client->set_mode( run_mode_t::practice );
+		return true;
+	}
+
+	bool MenusPart::open_lobby( const char* map, const char* ) {
+		return m_client->coop( ).m_coop_lobby.open( map );
+	}
+
+	// plays the faster PB: the one on the boards or the local one.
+	bool MenusPart::watch_pb( const char* map ) {
+		if( m_boards.downloading( ) ) {
+			m_client->ui( ).toast( "Another demo is still downloading", toast_t::info );
 			return true;
-		};
-		cm_actions.m_watch_run = member_callback< &Client::menus, &MenusPart::m_boards, &boards::Boards::watch >;
-		cm_actions.m_watch_video =
-		    member_callback< &Client::menus, &MenusPart::m_boards, &boards::Boards::watch_video >;
-		cm_actions.m_cancel_download =
-		    member_callback< &Client::menus, &MenusPart::m_boards, &boards::Boards::cancel_download >;
-		cm_actions.m_board_revision =
-		    member_callback< &Client::menus, &MenusPart::m_boards, &boards::Boards::revision >;
-		cm_actions.m_board_history = member_callback< &Client::menus, &MenusPart::m_boards, &boards::Boards::history >;
-		cm_actions.m_board_pending = member_callback< &Client::menus, &MenusPart::m_boards, &boards::Boards::pending >;
-		cm_actions.m_board_hold    = member_callback< &Client::menus, &MenusPart::m_boards, &boards::Boards::hold >;
+		}
 
-		cm_actions.m_partner_ready    = &partner_ready;
-		cm_actions.m_practice_partner = &practice_partner;
-		cm_actions.m_partner_offered  = &partner_offered;
-		cm_actions.m_avatar           = member_callback< &Client::coop, &CoopPart::m_match_lobby, &MatchLobby::avatar >;
+		demo_t             local{ };
+		const bool         has_local   = m_client->demos( ).local_pb( map, local );
+		const std::int32_t local_ticks = has_local ? local.m_ticks : no_time;
 
-		// without the boards the browser keeps its own panel only.
-		if( !m_client->feature_available( feature_t::leaderboards ) ) {
-			cm_actions.m_board_panel      = nullptr;
-			cm_actions.m_compare_run      = nullptr;
-			cm_actions.m_partner_ready    = nullptr;
-			cm_actions.m_practice_partner = nullptr;
+		// the boards only answer when theirs is faster.
+		const bool boards_on = m_client->feature_active( feature_t::leaderboards );
+
+		if( boards_on && m_boards.watch_own( map, local_ticks ) ) {
+			m_client->ui( ).toast( "Getting your PB's demo from the boards", toast_t::info );
+			return true;
+		}
+
+		return has_local && m_client->demos( ).play_local_pb( map );
+	}
+
+	int MenusPart::feature_switch( feature_t which, bool& available ) const {
+		available = m_client->feature_available( which );
+
+		return m_client->feature( which );
+	}
+
+	// -- a run on the board --
+
+	void MenusPart::board_panel( const char* map, boards::board_panel_t& panel ) {
+		m_boards.panel( map, panel, m_client->run( ).m_timer.comparison( ) );
+	}
+
+	// the timer's splits compare against this run from now on.
+	bool MenusPart::compare_with_run( const char* map, std::int32_t row ) {
+		if( !m_boards.compare( map, row ) )
+			return false;
+
+		m_client->run( ).m_timer.set_comparison( timer::comparison_t::board_run );
+		return true;
+	}
+
+	// whether this run's demo can be played with: it has to be here, and say which robot it is.
+	cm::partner_ready_t MenusPart::partner_ready( const char* map, std::int64_t demo ) {
+		robot_t robot{ };
+
+		switch( m_boards.demo_robot( map, demo, robot ) ) {
+		case boards::run_status_t::ready:
+			return cm::partner_ready_t::ready;
+
+		case boards::run_status_t::downloading:
+			return cm::partner_ready_t::waiting;
+
+		default:
+			return cm::partner_ready_t::failed;
 		}
 	}
 
+	// the run's player becomes the recorded partner, and you play the other robot.
+	bool MenusPart::practice_with_partner( const char* map, std::int64_t demo ) {
+		robot_t partner{ };
+
+		if( m_boards.demo_robot( map, demo, partner ) != boards::run_status_t::ready )
+			return false;
+
+		if( !m_boards.compare_demo( map, demo ) )
+			return false;
+
+		const bool blue = partner == robot_t::blue;
+
+		m_client->run( ).m_timer.set_comparison( timer::comparison_t::board_run );
+		m_client->coop( ).m_recorded_partner.set_player_robot( blue ? robot_t::orange : robot_t::blue );
+
+		console_detail( "[p2sr] board: practice with the %s player of demo %lld on %s\n", blue ? "blue" : "orange",
+		                static_cast< long long >( demo ), map );
+
+		return_to_browser( );
+		return m_client->coop( ).start_partner( map );
+	}
+
+	// -- the run-finished panel --
+
+	// it takes the place of the stock scoreboard, which hide_cm_popup keeps closed.
 	void MenusPart::install_finish( ) {
-		// the run-finished panel replaces the stock scoreboard,
-		// which hide_cm_popup keeps closed: it opens at each challenge
-		// mode finish while that row is active (finish_opened).
+		cm::CmFinishScreen::sources_t sources{ };
 
-		cm::finish_actions_t finish_actions{ };
-		finish_actions.m_context = m_client;
-		finish_actions.m_restart = []( void* context ) {
-			return static_cast< Client* >( context )->run( ).request_restart( );
-		};
+		sources.m_ui      = &m_client->ui( );
+		sources.m_events  = &m_client->events( );
+		sources.m_actions = finish_actions( );
+		sources.m_store   = &m_client->store( );
+		sources.m_browser = m_cm.actions( );
+		sources.m_boards  = &m_boards;
+		sources.m_config  = &m_client->config( );
 
-		finish_actions.m_next  = &next_chamber;
-		finish_actions.m_leave = member_callback< &Client::menus, &MenusPart::leave_map >;
+		const bool installed = m_cm_finish.install( sources ) &&
+		                       m_client->events( ).add_listener< timer_finish_event_t >(
+		                           menus_callback< &MenusPart::timer_finished >, m_client );
 
-		finish_actions.m_watch = &watch_finished_demo;
+		m_client->require( installed, "the run-finished panel couldn't start: the UI refused its document or data" );
+	}
 
-		// the stock scoreboard pauses the game: its leaderboard_open runs
-		// gameui_activate, and the GameUI's activation sends setpause
-		// nomsg (docs/re/frontend.md). the panel does the same, and the
-		// pause takeover keeps any menu from opening over it; without the
-		// takeover the stock in-game menu would, so the game runs on.
-		// gameui_hide, the stock Resume, ends it after Restart, Watch
-		// demo and Esc; Next and Back leave the map, which ends it.
-		finish_actions.m_pause = []( void* context ) {
-			auto& client = *static_cast< Client* >( context );
-			return client.menus( ).m_pause_takeover.hooked( ) && client.run_command( "gameui_activate" );
-		};
-		finish_actions.m_resume = member_callback< &Client::menus, &MenusPart::resume_game >;
-		finish_actions.m_paused =
-		    member_callback< &Client::menus, &MenusPart::m_pause_takeover, &PauseTakeover::game_ui_visible >;
-		finish_actions.m_watch_board =
-		    member_callback< &Client::menus, &MenusPart::m_boards, &boards::Boards::watch_demo >;
-		finish_actions.m_comparison =
-		    member_callback< &Client::run, &RunPart::m_timer, &timer::Timer::comparison_splits >;
-		finish_actions.m_friend_ids =
-		    member_callback< &Client::coop, &CoopPart::m_match_lobby, &MatchLobby::friend_ids >;
-		finish_actions.m_avatar = member_callback< &Client::coop, &CoopPart::m_match_lobby, &MatchLobby::avatar >;
+	cm::finish_actions_t MenusPart::finish_actions( ) const {
+		cm::finish_actions_t actions{ };
+		actions.m_context = m_client;
 
-		m_client->require(
-		    m_cm_finish.install( { &m_client->ui( ), &m_client->events( ), finish_actions, &m_client->store( ),
-		                           m_cm.actions( ), &m_boards, &m_client->config( ) } ) &&
-		        m_client->events( ).add_listener< timer_finish_event_t >(
-		            []( void* context, const timer_finish_event_t& event ) {
-			            if( event.m_timer == timer_kind_t::challenge_mode )
-				            static_cast< Client* >( context )->run( ).finish_opened( );
-		            },
-		            m_client ),
-		    "the run-finished panel couldn't start: the UI refused its document or data" );
+		actions.m_restart = menus_callback< &MenusPart::restart_run >;
+		actions.m_next    = menus_callback< &MenusPart::next_chamber >;
+		actions.m_leave   = menus_callback< &MenusPart::leave_map >;
+		actions.m_watch   = menus_callback< &MenusPart::watch_finished_demo >;
+
+		actions.m_pause  = menus_callback< &MenusPart::pause_game >;
+		actions.m_resume = menus_callback< &MenusPart::resume_game >;
+		actions.m_paused = menus_callback< &MenusPart::m_pause_takeover, &PauseTakeover::game_ui_visible >;
+
+		actions.m_comparison  = member_callback< &Client::run, &RunPart::m_timer, &timer::Timer::comparison_splits >;
+		actions.m_watch_board = boards_callback< &boards::Boards::watch_demo >;
+		actions.m_friend_ids  = lobby_callback< &MatchLobby::friend_ids >;
+		actions.m_avatar      = lobby_callback< &MatchLobby::avatar >;
+
+		return actions;
+	}
+
+	void MenusPart::timer_finished( const timer_finish_event_t& event ) {
+		if( event.m_timer == timer_kind_t::challenge_mode )
+			m_client->run( ).finish_opened( );
+	}
+
+	bool MenusPart::restart_run( ) {
+		return m_client->run( ).request_restart( );
+	}
+
+	bool MenusPart::next_chamber( const char* map ) {
+		// leaving to the menu ended the session with a recorded partner: this carries it on.
+		if( m_client->coop( ).m_recorded_partner.left_to_menu( ) )
+			return m_client->coop( ).start_partner( map );
+
+		// starting a chamber sets the list it returns to; the session keeps the one it had.
+		const cm::chamber_list_t list    = m_cm_finish.chamber_list( );
+		const bool               started = m_cm.play_map( map );
+
+		m_cm_finish.set_chamber_list( list );
+		return started;
+	}
+
+	bool MenusPart::watch_finished_demo( const char* title ) {
+		demos::Demos&     demos = m_client->demos( ).m_demos;
+		const std::string path  = demos.finished_demo( );
+
+		if( path.empty( ) )
+			return false;
+
+		// wait until the demo is in its folder.
+		demos.flush( );
+
+		const bool played = m_client->demos( ).m_cm_watch.play( path.c_str( ), title );
+
+		if( played )
+			console_detail( "[p2sr] run finished: watch demo plays: %s\n", path.c_str( ) );
+		else
+			console_print( "[p2sr] run finished: watch demo couldn't play: %s\n", path.c_str( ) );
+
+		return played;
+	}
+
+	// pauses as the stock scoreboard does (docs/re/frontend.md). without the takeover the stock
+	// pause menu would open over the panel, so then the game runs on.
+	bool MenusPart::pause_game( ) {
+		if( !m_pause_takeover.hooked( ) )
+			return false;
+
+		return m_client->run_command( "gameui_activate" );
 	}
 }
