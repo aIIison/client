@@ -48,7 +48,7 @@ namespace p2sr {
 
 					if( field.pSaveRestoreOps == outputs )
 						add_actions( *reinterpret_cast< const sdk::CBaseEntityOutput* >( at ), entities );
-					else if( field.fieldType == sdk::field_type_t::embedded_type )
+					else if( field.fieldType == sdk::fieldtype_t::embedded_type )
 						add_outputs( at, field.td, outputs, entities, depth + 1 );
 				}
 			}
@@ -57,7 +57,7 @@ namespace p2sr {
 		// the field called name, length characters long, in map or its base
 		// maps, when it has that type.
 		const sdk::typedescription_t* find_field( const sdk::datamap_t* map, const char* name, std::size_t length,
-		                                          sdk::field_type_t type ) noexcept {
+		                                          sdk::fieldtype_t type ) noexcept {
 			for( std::size_t depth = 0; map && depth < max_depth; map = map->baseMap, ++depth ) {
 				const std::int32_t count = field_count( map );
 				for( std::int32_t index = 0; index < count; ++index ) {
@@ -94,14 +94,14 @@ namespace p2sr {
 		return nullptr;
 	}
 
-	std::ptrdiff_t field_offset( const sdk::datamap_t* map, const char* name, sdk::field_type_t type ) noexcept {
+	std::ptrdiff_t field_offset( const sdk::datamap_t* map, const char* name, sdk::fieldtype_t type ) noexcept {
 		if( !name )
 			return -1;
 
 		std::ptrdiff_t start = 0;
 		while( const char* dot = std::strchr( name, '.' ) ) {
 			const sdk::typedescription_t* embedded = find_field( map, name, static_cast< std::size_t >( dot - name ),
-			                                                     sdk::field_type_t::embedded_type );
+			                                                     sdk::fieldtype_t::embedded_type );
 			if( !embedded )
 				return -1;
 

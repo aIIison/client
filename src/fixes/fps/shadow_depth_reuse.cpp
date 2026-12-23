@@ -71,7 +71,7 @@ namespace p2sr {
 		if( !modules.m_client.contains( globals, sizeof( void* ) ) )
 			return false;
 
-		m_globals   = globals.as< sdk::client_globals_t* const* >( );
+		m_globals   = globals.as< sdk::CGlobalVarsBase* const* >( );
 		m_materials = interfaces.material_system( );
 		m_entries   = { };
 		m_instance  = this;
@@ -159,7 +159,7 @@ namespace p2sr {
 		if( !original )
 			return false;
 
-		const sdk::client_globals_t* globals = reuse->m_globals ? *reuse->m_globals : nullptr;
+		const sdk::CGlobalVarsBase* globals = reuse->m_globals ? *reuse->m_globals : nullptr;
 		if( !depth || !view || !globals ) {
 			reuse->m_rendered.fetch_add( 1, std::memory_order_relaxed );
 			return original( self, color, depth, view );

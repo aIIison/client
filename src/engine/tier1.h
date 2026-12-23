@@ -6,7 +6,7 @@
 namespace p2sr {
 
 	// tier1 CUtlLinkedList< T, unsigned short > header in build 23973718.
-	struct utl_linked_list_t {
+	struct CUtlLinkedList {
 		std::uint8_t* m_memory;
 		int           m_allocation_count;
 		int           m_grow_size;
@@ -21,7 +21,7 @@ namespace p2sr {
 
 	// tier1 CUtlVector< T >, under the public SDK's field names.
 	template < typename element_t >
-	struct utl_vector_t {
+	struct CUtlVector {
 		element_t* m_pMemory;
 		int        m_nAllocationCount;
 		int        m_nGrowSize;
@@ -29,25 +29,25 @@ namespace p2sr {
 		element_t* m_pElements;  // a debugger's copy of m_pMemory
 	};
 
-	static_assert( sizeof( utl_vector_t< int > ) == 0x14, "CUtlVector ABI changed" );
+	static_assert( sizeof( CUtlVector< int > ) == 0x14, "CUtlVector ABI changed" );
 
 	// one list node: the element followed by the previous/next indices. a free
 	// node points at itself through m_previous and chains through m_next.
 	template < typename element_t >
-	struct utl_list_node_t {
+	struct UtlLinkedListElem_t {
 		element_t     m_element;
 		std::uint16_t m_previous;
 		std::uint16_t m_next;
 	};
 
-	static_assert( sizeof( utl_linked_list_t ) == 0x1c, "CUtlLinkedList ABI changed" );
+	static_assert( sizeof( CUtlLinkedList ) == 0x1c, "CUtlLinkedList ABI changed" );
 
 	inline constexpr std::uint16_t invalid_list_index{ 0xffff };
 
 	// tier1 CUtlMap< key, value > with 16-bit indices, and one node of its
 	// red-black tree (the public SDK's utlrbtree.h).
 	template < typename key_t, typename element_t >
-	struct utl_map_node_t {
+	struct UtlRBTreeNode_t {
 		std::uint16_t m_left;
 		std::uint16_t m_right;
 		std::uint16_t m_parent;
@@ -57,18 +57,18 @@ namespace p2sr {
 	};
 
 	template < typename key_t, typename element_t >
-	struct utl_map_t {
-		void*                               m_less;
-		utl_map_node_t< key_t, element_t >* m_memory;
-		int                                 m_allocation_count;
-		int                                 m_grow_size;
-		std::uint16_t                       m_root;
-		std::uint16_t                       m_element_count;
+	struct CUtlMap {
+		void*                                m_less;
+		UtlRBTreeNode_t< key_t, element_t >* m_memory;
+		int                                  m_allocation_count;
+		int                                  m_grow_size;
+		std::uint16_t                        m_root;
+		std::uint16_t                        m_element_count;
 	};
 
-	using utl_pointer_map_t = utl_map_t< void*, void* >;
+	using utl_pointer_map_t = CUtlMap< void*, void* >;
 	static_assert( offsetof( utl_pointer_map_t, m_memory ) == 0x04, "CUtlMap ABI changed" );
 	static_assert( offsetof( utl_pointer_map_t, m_root ) == 0x10, "CUtlMap ABI changed" );
-	static_assert( sizeof( utl_map_node_t< void*, void* > ) == 0x10, "CUtlMap ABI changed" );
+	static_assert( sizeof( UtlRBTreeNode_t< void*, void* > ) == 0x10, "CUtlMap ABI changed" );
 
 }

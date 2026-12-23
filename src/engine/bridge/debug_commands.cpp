@@ -147,9 +147,9 @@ namespace p2sr {
 			return;
 		}
 
-		const sdk::server_globals_t* globals = bridge->m_server_globals;
-		const std::int32_t           count   = globals ? globals->maxEntities : 0;
-		bool                         found   = false;
+		const sdk::CGlobalVars* globals = bridge->m_server_globals;
+		const std::int32_t      count   = globals ? globals->maxEntities : 0;
+		bool                    found   = false;
 
 		for( std::int32_t at = 0; at < count; ++at ) {
 			server_entity_t entity{ };
@@ -511,9 +511,9 @@ namespace p2sr {
 		if( !bridge )
 			return;
 
-		const game_state_t&          state  = *event.m_state;
-		const sdk::server_globals_t* server = bridge->m_server_active ? bridge->m_server_globals : nullptr;
-		const sdk::client_globals_t* client = bridge->m_client_globals ? *bridge->m_client_globals : nullptr;
+		const game_state_t&         state  = *event.m_state;
+		const sdk::CGlobalVars*     server = bridge->m_server_active ? bridge->m_server_globals : nullptr;
+		const sdk::CGlobalVarsBase* client = bridge->m_client_globals ? *bridge->m_client_globals : nullptr;
 		console_print( "[p2sr] pause_trace frame=%llu paused=%d sv_tick=%d sv_time=%.4f cl_tick=%d cl_time=%.4f "
 		               "cl_ft=%.4f pos=%.2f %.2f %.2f vel=%.2f %.2f %.2f\n",
 		               static_cast< unsigned long long >( event.m_frame ), state.m_paused ? 1 : 0,

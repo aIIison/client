@@ -190,8 +190,8 @@ namespace p2sr {
 		static DisplayAdjustments*              m_instance;
 		static std::atomic< set_viewport_fn_t > m_original_set_viewport;
 		ConsoleCommandRegistry                  m_commands;
-		con_var_t*                              m_monitor_gamma{ };
-		con_var_t*                              m_viewport_scale{ };
+		ConVar*                                 m_monitor_gamma{ };
+		ConVar*                                 m_viewport_scale{ };
 		IDirect3DDevice9*                       m_device{ };
 		com_ptr< IDirect3DTexture9 >            m_copy_texture;
 		com_ptr< IDirect3DTexture9 >            m_upscale_texture;

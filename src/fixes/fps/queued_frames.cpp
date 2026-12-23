@@ -185,7 +185,7 @@ namespace p2sr {
 
 		m_in_main_thread     = in_main_thread.as< in_main_thread_fn_t >( );
 		m_vprof_enabled      = vprof ? vprof.add( layout.vprof_enabled ).as< const int* >( ) : nullptr;
-		m_queue_mode_cvar    = immediate< Address >( end_frame, layout.op_queue_mode ).as< con_var_t** >( );
+		m_queue_mode_cvar    = immediate< Address >( end_frame, layout.op_queue_mode ).as< ConVar** >( );
 		m_shader_api         = immediate< Address >( end_frame, layout.op_shader_api ).as< sdk::CShaderAPI** >( );
 		m_thread_pool        = thread_pool.as< sdk::IThreadPool** >( );
 		m_begin_queue        = rel32_target( end_frame, layout.op_begin_queue ).as< begin_queue_fn_t >( );
@@ -253,7 +253,7 @@ namespace p2sr {
 			m_begin_marker     = immediate< Address >( end_frame, layout.op_begin_marker ).as< void* >( );
 			m_queue_functor    = rel32_target( end_frame, layout.op_queue_functor ).as< queue_functor_fn_t >( );
 			m_job_construct    = rel32_target( end_frame, layout.op_job_construct ).as< job_construct_fn_t >( );
-			m_priority_cvar    = immediate< Address >( end_frame, layout.op_priority ).as< con_var_t** >( );
+			m_priority_cvar    = immediate< Address >( end_frame, layout.op_priority ).as< ConVar** >( );
 			m_context_init     = rel32_target( end_frame, layout.op_context_init ).as< context_init_fn_t >( );
 			targets[ count++ ] = reinterpret_cast< const void* >( m_job_finished );
 			targets[ count++ ] = reinterpret_cast< const void* >( m_job_wait );

@@ -370,10 +370,10 @@ namespace p2sr {
 		bool             m_performance_off{ };
 
 		// mat_queue_mode forcing, as p2boost's Plugin keeps it.
-		con_var_t* m_queue_mode{ };
-		int        m_last_queue_mode{ -1 };
-		int        m_original_queue_mode{ -1 };
-		bool       m_queue_mode_forced{ };
+		ConVar* m_queue_mode{ };
+		int     m_last_queue_mode{ -1 };
+		int     m_original_queue_mode{ -1 };
+		bool    m_queue_mode_forced{ };
 	};
 
 }

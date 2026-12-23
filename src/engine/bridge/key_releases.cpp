@@ -62,24 +62,25 @@ namespace p2sr {
 		auto*     input = static_cast< sdk::IInputSystem* >( self );
 		const int count = input->GetEventCount( );
 
-		sdk::InputEvent* events = count > 0 ? const_cast< sdk::InputEvent* >( input->GetEventData( ) ) : nullptr;
+		sdk::InputEvent_t* events = count > 0 ? const_cast< sdk::InputEvent_t* >( input->GetEventData( ) ) : nullptr;
 		for( int index = 0; events && index < count; ++index ) {
 			// a taken key's press and release become those of no key, before
 			// anything else (the game, the releases below) reads them.
 			const int type = events[ index ].m_nType;
 
 			if( releases->m_filter &&
-			    ( type == sdk::InputEvent::button_pressed || type == sdk::InputEvent::button_double_clicked ||
-			      type == sdk::InputEvent::button_released ) &&
+			    ( type == sdk::InputEvent_t::button_pressed || type == sdk::InputEvent_t::button_double_clicked ||
+			      type == sdk::InputEvent_t::button_released ) &&
 			    releases->m_filter( releases->m_filter_context, events[ index ].m_nData,
-			                        type != sdk::InputEvent::button_released ) )
+			                        type != sdk::InputEvent_t::button_released ) )
 				events[ index ].m_nData = 0;
 
-			const bool key = type == sdk::InputEvent::button_pressed ||
-			                 type == sdk::InputEvent::button_double_clicked || type == sdk::InputEvent::button_released;
+			const bool key = type == sdk::InputEvent_t::button_pressed ||
+			                 type == sdk::InputEvent_t::button_double_clicked ||
+			                 type == sdk::InputEvent_t::button_released;
 			if( key && releases->m_count < releases->m_keys.size( ) )
 				releases->m_keys[ releases->m_count++ ] = { events[ index ].m_nData,
-				                                            type != sdk::InputEvent::button_released };
+				                                            type != sdk::InputEvent_t::button_released };
 		}
 	}
 

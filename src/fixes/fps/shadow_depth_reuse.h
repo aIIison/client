@@ -131,18 +131,18 @@ namespace p2sr {
 
 		static ShadowDepthReuse* m_instance;
 
-		VmtHook                       m_update_depth;
-		sdk::client_globals_t* const* m_globals{ };
-		sdk::IMaterialSystem*         m_materials{ };
-		DisplayHooks*                 m_display{ };
-		const void*                   m_viewer{ };
-		vec3_t                        m_viewer_eye{ };
-		std::array< entry_t, 32 >     m_entries{ };
-		std::atomic_bool              m_enabled{ };
-		std::atomic_bool              m_invalidate{ };
-		std::atomic_int               m_max_fps{ };
-		std::atomic< std::uint64_t >  m_rendered{ };
-		std::atomic< std::uint64_t >  m_reused{ };
+		VmtHook                      m_update_depth;
+		sdk::CGlobalVarsBase* const* m_globals{ };
+		sdk::IMaterialSystem*        m_materials{ };
+		DisplayHooks*                m_display{ };
+		const void*                  m_viewer{ };
+		vec3_t                       m_viewer_eye{ };
+		std::array< entry_t, 32 >    m_entries{ };
+		std::atomic_bool             m_enabled{ };
+		std::atomic_bool             m_invalidate{ };
+		std::atomic_int              m_max_fps{ };
+		std::atomic< std::uint64_t > m_rendered{ };
+		std::atomic< std::uint64_t > m_reused{ };
 	};
 
 }

@@ -15,7 +15,7 @@ namespace p2sr {
 
 	namespace {
 		// the r_flashlightmodels value UpdateProjectedTexture reads.
-		int flashlight_models_value( con_var_t* const* parent ) noexcept {
+		int flashlight_models_value( ConVar* const* parent ) noexcept {
 			return parent && *parent ? ( *parent )->m_integer : 0;
 		}
 	}
@@ -112,9 +112,8 @@ namespace p2sr {
 	bool ProjectedShadowCache::read_globals( const Module& client, const game::fixes_signatures_t& game ) {
 		// the private ConVar value controls model receiver projection even when
 		// the shadow entry is unchanged, so it remains part of the cache key.
-		const Address models_xref = client.find( game.flashlight_models );
-		m_flashlight_models_cvar_parent =
-		    models_xref.operand< con_var_t* const* >( game.xref_flashlight_models_global );
+		const Address models_xref       = client.find( game.flashlight_models );
+		m_flashlight_models_cvar_parent = models_xref.operand< ConVar* const* >( game.xref_flashlight_models_global );
 
 		const Address shadow_manager_xref = client.find( game.active_shadow_manager );
 

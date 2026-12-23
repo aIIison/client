@@ -10,17 +10,17 @@ namespace p2sr {
 
 	FlashlightBuckets* FlashlightBuckets::m_instance{ };
 
-	bool release_used_surface_elements( material_buckets_t& buckets ) noexcept {
+	bool release_used_surface_elements( CMaterialsBuckets& buckets ) noexcept {
 		// the buckets and every sort id start with a flush count of -1, so before
 		// the first flush AddElement links surfaces without recording their sort
 		// id. only the stock full scan can find those.
 		if( buckets.m_flush_count == 0 )
 			return false;
 
-		utl_linked_list_t& used     = buckets.m_used_sort_ids;
-		utl_linked_list_t& elements = buckets.m_elements;
-		auto*              sort_ids = reinterpret_cast< sort_id_node_t* >( used.m_memory );
-		auto*              surfaces = reinterpret_cast< surface_node_t* >( elements.m_memory );
+		CUtlLinkedList& used     = buckets.m_used_sort_ids;
+		CUtlLinkedList& elements = buckets.m_elements;
+		auto*           sort_ids = reinterpret_cast< sort_id_node_t* >( used.m_memory );
+		auto*           surfaces = reinterpret_cast< surface_node_t* >( elements.m_memory );
 
 		for( std::uint16_t used_index = used.m_head; used_index != invalid_list_index;
 		     used_index               = sort_ids[ used_index ].m_next ) {
@@ -153,7 +153,7 @@ namespace p2sr {
 
 		for( std::uint16_t flashlight = manager->m_FlashlightStates.m_head; flashlight != invalid_list_index;
 		     flashlight               = states[ flashlight ].m_next ) {
-			material_buckets_t& buckets = states[ flashlight ].m_element.m_MaterialBuckets;
+			CMaterialsBuckets& buckets = states[ flashlight ].m_element.m_MaterialBuckets;
 
 			// CMaterialsBuckets::Flush.
 			++buckets.m_flush_count;

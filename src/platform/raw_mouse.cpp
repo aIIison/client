@@ -82,7 +82,7 @@ namespace p2sr {
 		// m_rawinput is the client's, registered when client.dll starts: it
 		// may come after this, so it is looked up again until it is there.
 		m_cvar         = cvar;
-		m_raw_input    = static_cast< const con_var_t* >( cvar->FindVar( "m_rawinput" ) );
+		m_raw_input    = static_cast< const ConVar* >( cvar->FindVar( "m_rawinput" ) );
 		m_input        = reinterpret_cast< sdk::InputSystemMouse* >( input_system );
 		m_instance     = this;
 		m_start_failed = false;
@@ -195,7 +195,7 @@ namespace p2sr {
 		// until m_rawinput is found, the game counts as not holding the
 		// mouse: Windows' legacy messages stay on.
 		if( !mouse->m_raw_input && ++mouse->m_lookup_polls % lookup_interval == 0 )
-			mouse->m_raw_input = static_cast< const con_var_t* >( mouse->m_cvar->FindVar( "m_rawinput" ) );
+			mouse->m_raw_input = static_cast< const ConVar* >( mouse->m_cvar->FindVar( "m_rawinput" ) );
 
 		const sdk::InputSystemMouse& input = *mouse->m_input;
 

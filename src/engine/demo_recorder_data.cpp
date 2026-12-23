@@ -25,7 +25,7 @@ namespace p2sr {
 
 		// a variable as the record lists it: one the demo records, and not
 		// at its default.
-		const con_var_t* recorded_variable( const con_var_t* variable ) noexcept {
+		const ConVar* recorded_variable( const ConVar* variable ) noexcept {
 			if( !variable || !variable->m_name || ( variable->m_flags & cvar_flag_dont_record ) )
 				return nullptr;
 
@@ -175,8 +175,8 @@ namespace p2sr {
 			    const auto& walk = *static_cast< const walk_t* >( context );
 
 			    // a command isn't a variable: FindVar gives null for it.
-			    if( const con_var_t* variable =
-			            recorded_variable( static_cast< const con_var_t* >( walk.m_cvar->FindVar( name ) ) ) )
+			    if( const ConVar* variable =
+			            recorded_variable( static_cast< const ConVar* >( walk.m_cvar->FindVar( name ) ) ) )
 				    walk.m_visit( walk.m_context, variable->m_name, variable->value_text( ) );
 		    },
 		    &walk );
@@ -214,7 +214,7 @@ namespace p2sr {
 		if( !recorder || !recorder->m_listener || !variable || os::current_thread_id( ) != recorder->m_game_thread )
 			return;
 
-		const con_var_t* changed = con_var_t::of( variable );
+		const ConVar* changed = ConVar::of( variable );
 		if( !changed->m_name || ( changed->m_flags & cvar_flag_dont_record ) )
 			return;
 

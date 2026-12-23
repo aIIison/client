@@ -13,10 +13,10 @@ namespace p2sr {
 
 	// one alias of the console's list (cmd.cpp's cmdalias_t): the list is
 	// singly linked, newest first; the value ends in a newline.
-	struct cmd_alias_t {
-		cmd_alias_t* m_next;
-		char         m_name[ 32 ];
-		char*        m_value;
+	struct cmdalias_t {
+		cmdalias_t* m_next;
+		char        m_name[ 32 ];
+		char*       m_value;
 	};
 
 	// the game's aliases (docs/re/console.md, "Aliases"), read where
@@ -29,7 +29,7 @@ namespace p2sr {
 		              const char*& problem ) noexcept;
 
 		// for the tests: the address of a list's head.
-		void attach( cmd_alias_t* const* head ) noexcept {
+		void attach( cmdalias_t* const* head ) noexcept {
 			m_head = head;
 		}
 
@@ -42,7 +42,7 @@ namespace p2sr {
 		const char* value( std::string_view name ) const noexcept;
 
 	private:
-		cmd_alias_t* const* m_head{ };
+		cmdalias_t* const* m_head{ };
 	};
 
 	// the deepest alias expand_aliases follows inside another; the game

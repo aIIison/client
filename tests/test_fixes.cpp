@@ -607,16 +607,16 @@ namespace p2sr::tests {
 		struct reference_buckets_t {
 			static constexpr std::uint16_t invalid = invalid_list_index;
 
-			std::vector< sort_id_node_t >       sort_ids = std::vector< sort_id_node_t >( 64 );
-			std::vector< surface_node_t >       surfaces = std::vector< surface_node_t >( 512 );
-			std::vector< material_sort_info_t > infos    = std::vector< material_sort_info_t >( 16 );
-			material_buckets_t                  buckets{ };
+			std::vector< sort_id_node_t >     sort_ids = std::vector< sort_id_node_t >( 64 );
+			std::vector< surface_node_t >     surfaces = std::vector< surface_node_t >( 512 );
+			std::vector< MaterialSortInfo_t > infos    = std::vector< MaterialSortInfo_t >( 16 );
+			CMaterialsBuckets                 buckets{ };
 
 			reference_buckets_t( ) {
 				init( buckets.m_used_sort_ids, sort_ids.data( ), static_cast< int >( sort_ids.size( ) ) );
 				init( buckets.m_elements, surfaces.data( ), static_cast< int >( surfaces.size( ) ) );
 
-				for( material_sort_info_t& info : infos )
+				for( MaterialSortInfo_t& info : infos )
 					info = { -1, invalid, 0 };
 
 				buckets.m_sort_info      = infos.data( );
@@ -633,7 +633,7 @@ namespace p2sr::tests {
 			}
 
 			template < typename node_t >
-			static void init( utl_linked_list_t& list, node_t* memory, int count ) {
+			static void init( CUtlLinkedList& list, node_t* memory, int count ) {
 				list                    = { };
 				list.m_memory           = reinterpret_cast< std::uint8_t* >( memory );
 				list.m_allocation_count = count;
@@ -641,12 +641,12 @@ namespace p2sr::tests {
 			}
 
 			template < typename node_t >
-			static node_t& node( utl_linked_list_t& list, std::uint16_t index ) {
+			static node_t& node( CUtlLinkedList& list, std::uint16_t index ) {
 				return reinterpret_cast< node_t* >( list.m_memory )[ index ];
 			}
 
 			template < typename node_t >
-			static std::uint16_t alloc( utl_linked_list_t& list, bool multilist ) {
+			static std::uint16_t alloc( CUtlLinkedList& list, bool multilist ) {
 				std::uint16_t element;
 
 				if( list.m_first_free == invalid ) {
@@ -666,7 +666,7 @@ namespace p2sr::tests {
 			}
 
 			template < typename node_t >
-			static void link_before( utl_linked_list_t& list, std::uint16_t before, std::uint16_t element ) {
+			static void link_before( CUtlLinkedList& list, std::uint16_t before, std::uint16_t element ) {
 				node_t& added = node< node_t >( list, element );
 				if( added.m_previous != element ) {
 					// Unlink: a fresh multilist node counts as linked with invalid neighbors.
@@ -724,14 +724,14 @@ namespace p2sr::tests {
 			}
 
 			bool valid_surface( std::uint16_t index ) const {
-				const utl_linked_list_t& list = buckets.m_elements;
+				const CUtlLinkedList& list = buckets.m_elements;
 				return list.m_last_alloc != invalid && index <= list.m_last_alloc &&
 				       ( surfaces[ index ].m_previous != index || surfaces[ index ].m_next == index );
 			}
 
 			// the stock multilist RemoveAll: scan every slot ever allocated.
 			void remove_all_surfaces( ) {
-				utl_linked_list_t& list = buckets.m_elements;
+				CUtlLinkedList& list = buckets.m_elements;
 				if( list.m_last_alloc == invalid )
 					return;
 
@@ -751,7 +751,7 @@ namespace p2sr::tests {
 			}
 
 			void remove_all_sort_ids( ) {
-				utl_linked_list_t& list = buckets.m_used_sort_ids;
+				CUtlLinkedList& list = buckets.m_used_sort_ids;
 				for( std::uint16_t index = list.m_head; index != invalid; ) {
 					const std::uint16_t next = sort_ids[ index ].m_next;
 					sort_ids[ index ].m_next = list.m_first_free;
@@ -1049,8 +1049,8 @@ namespace p2sr::tests {
 				}
 
 				// both must release every element and leave identical list headers.
-				const utl_linked_list_t& a = stock.buckets.m_elements;
-				const utl_linked_list_t& b = fast.buckets.m_elements;
+				const CUtlLinkedList& a = stock.buckets.m_elements;
+				const CUtlLinkedList& b = fast.buckets.m_elements;
 				if( a.m_head != b.m_head || a.m_tail != b.m_tail || a.m_element_count != b.m_element_count ||
 				    a.m_last_alloc != b.m_last_alloc || stock.buckets.m_flush_count != fast.buckets.m_flush_count )
 					return false;

@@ -319,7 +319,7 @@ namespace p2sr {
 
 	// the player's hud_quickinfo, only read.
 	bool HudPart::quickinfo_on( ) const {
-		static const con_var_t* quickinfo{ };
+		static const ConVar* quickinfo{ };
 
 		// find it once.
 		if( !quickinfo )
