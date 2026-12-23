@@ -727,8 +727,8 @@ namespace p2sr::tests {
 			       wraps.press( raw::left_down, 0x10u ) == legacy::left_double;
 		}
 
-		// the thread that owns the mouse refuses without a window and, on
-		// Linux, always; it reports nothing while stopped.
+		// the thread that owns the mouse refuses without a window, and
+		// reports nothing while stopped.
 		bool test_raw_input_thread_refusals( ) {
 			os::RawInputThread thread;
 			os::RawMouseDeltas deltas;

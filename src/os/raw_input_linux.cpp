@@ -15,6 +15,7 @@ namespace p2sr::os {
 	namespace {
 		// Xlib's and XInput 2's own layouts and values, as far as they are read here (X11/Xlib.h,
 		// X11/extensions/XI2.h and XInput2.h). both are frozen ABIs.
+		constexpr int all_devices{ 0 };         // XIAllDevices
 		constexpr int all_master_devices{ 1 };  // XIAllMasterDevices
 		constexpr int raw_motion{ 17 };         // XI_RawMotion
 		constexpr int generic_event{ 35 };      // GenericEvent
@@ -180,6 +181,19 @@ namespace p2sr::os {
 		bool hears_raw_motion( const event_mask_t& mask ) noexcept {
 			return mask.m_size > raw_motion / 8 && ( mask.m_bits[ raw_motion / 8 ] & 1 << raw_motion % 8 ) != 0;
 		}
+
+		// how many of a device's first two axes say how far it moved.
+		int relative_axes( const device_t& device ) noexcept {
+			int axes = 0;
+
+			for( int index = 0; index < device.m_class_count; ++index ) {
+				const valuator_t& valuator = *device.m_classes[ index ];
+				if( valuator.m_type == valuator_class && valuator.m_number < 2 && valuator.m_mode == mode_relative )
+					++axes;
+			}
+
+			return axes;
+		}
 	}
 
 	struct RawInputThread::impl_t {
@@ -198,8 +212,8 @@ namespace p2sr::os {
 		void* m_display{ };
 		int   m_extension{ };
 
-		std::atomic< const char* >   m_problem{ };
-		std::atomic_bool             m_heard{ };  // the mouse's reports do come here
+		const char*                  m_problem{ };
+		std::atomic_bool             m_heard{ };  // the mouse's reports do come here, and say how far it moved
 		std::atomic_bool             m_holds{ };  // they count, and SDL doesn't hear them
 		std::atomic< std::uint64_t > m_reports{ };
 		std::atomic< std::uint64_t > m_batches{ };
@@ -219,7 +233,7 @@ namespace p2sr::os {
 		}
 
 		bool fail( const char* problem ) noexcept {
-			m_problem.store( problem, std::memory_order_release );
+			m_problem = problem;
 			return false;
 		}
 
@@ -300,22 +314,20 @@ namespace p2sr::os {
 		}
 
 		// whether a device says how far it moved. one that says where it is (a tablet, some virtual machines' mice)
-		// stays with SDL.
+		// stays with SDL. all devices are asked for: the server answers a question about one that is just gone with
+		// an error, which ends the game.
 		bool relative( int id ) noexcept {
 			int             count{ };
-			device_t* const device = m_x11.m_device( m_display, id, &count );
-			if( !device )
-				return false;
+			device_t* const devices = m_x11.m_device( m_display, all_devices, &count );
+			int             axes    = 0;
 
-			int axes = 0;
-
-			for( int index = 0; index < device->m_class_count; ++index ) {
-				const valuator_t& valuator = *device->m_classes[ index ];
-				if( valuator.m_type == valuator_class && valuator.m_number < 2 && valuator.m_mode == mode_relative )
-					++axes;
+			for( int device = 0; devices && device < count; ++device ) {
+				if( devices[ device ].m_id == id )
+					axes = relative_axes( devices[ device ] );
 			}
 
-			m_x11.m_free_device( device );
+			if( devices )
+				m_x11.m_free_device( devices );
 
 			return axes == 2;
 		}
@@ -323,14 +335,12 @@ namespace p2sr::os {
 		// one report: its movement joins the batch's while the game's reads come from here.
 		void read_report( const raw_event_t& report, std::int32_t& batch_x, std::int32_t& batch_y ) noexcept {
 			if( report.m_source != m_source ) {
-				if( !relative( report.m_source ) ) {
-					fail( "the mouse says where it is, not how far it moved" );
-					return;
-				}
-
 				m_source = report.m_source;
-				m_heard.store( true, std::memory_order_release );
+				m_heard.store( relative( m_source ), std::memory_order_release );
 			}
+
+			if( !m_heard.load( std::memory_order_relaxed ) )
+				return;
 
 			m_reports.fetch_add( 1, std::memory_order_relaxed );
 
@@ -429,16 +439,16 @@ namespace p2sr::os {
 	}
 
 	bool RawInputThread::running( ) const noexcept {
-		return m_impl && m_impl->m_thread.joinable( ) && !problem( );
+		return m_impl && m_impl->m_thread.joinable( );
 	}
 
-	// SDL keeps the mouse until a report has come here, so a server that sends the thread nothing leaves the game's
-	// mouse as it was.
+	// SDL keeps the mouse until a report has come here that says how far it moved. so a server that sends the thread
+	// nothing, or a mouse that says where it is, leaves the game's mouse as it was.
 	void RawInputThread::set_game_capture( bool captured ) noexcept {
 		if( !m_impl || !m_impl->m_thread.joinable( ) )
 			return;
 
-		const bool holds = captured && !problem( ) && m_impl->m_heard.load( std::memory_order_acquire );
+		const bool holds = captured && m_impl->m_heard.load( std::memory_order_acquire );
 		if( holds != m_impl->m_holds.load( std::memory_order_relaxed ) )
 			m_impl->hold( holds );
 	}
@@ -460,7 +470,7 @@ namespace p2sr::os {
 	}
 
 	const char* RawInputThread::problem( ) const noexcept {
-		return m_impl ? m_impl->m_problem.load( std::memory_order_acquire ) : nullptr;
+		return m_impl ? m_impl->m_problem : nullptr;
 	}
 
 	void RawInputThread::describe( char* out, std::size_t size ) const noexcept {

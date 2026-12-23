@@ -159,8 +159,8 @@ namespace p2sr {
 
 	void RawMouse::remove( ) {
 		stop( );
-		m_wanted = false;
-		m_failed = false;
+		m_wanted       = false;
+		m_start_failed = false;
 		m_poll.remove( );
 		m_accumulators.remove( );
 		m_mouse_delta.remove( );
@@ -182,12 +182,12 @@ namespace p2sr {
 			return;
 
 		stop( );
-		m_failed = false;
+		m_start_failed = false;
 	}
 
 	void RawMouse::start( void* window ) {
-		m_running = m_thread.start( window, &m_pending );
-		m_failed  = !m_running;
+		m_running      = m_thread.start( window, &m_pending );
+		m_start_failed = !m_running;
 	}
 
 	void RawMouse::stop( ) {
@@ -221,7 +221,7 @@ namespace p2sr {
 	}
 
 	void RawMouse::after_poll( ) {
-		if( !m_wanted || m_failed )
+		if( !m_wanted || m_start_failed )
 			return;
 
 		bool        holds_mouse{ };
@@ -238,14 +238,6 @@ namespace p2sr {
 		// the reports summed by now count in this read, as the game's own
 		// message pump, which just ran, would have counted them.
 		latch( );
-
-		// the thread gave the mouse up: the game reads it again.
-		if( m_thread.problem( ) ) {
-			stop( );
-			m_failed = true;
-
-			return;
-		}
 
 		m_thread.set_game_capture( holds_mouse );
 	}

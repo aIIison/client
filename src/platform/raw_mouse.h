@@ -257,7 +257,7 @@ namespace p2sr {
 		CountDivider           m_divider;
 		bool                   m_wanted{ };   // the row is on
 		bool                   m_running{ };  // the thread holds the mouse
-		bool                   m_failed{ };   // it couldn't, or gave the mouse up
+		bool                   m_start_failed{ };
 
 		// where the client's two dropped reads return to (Windows).
 		const void*   m_taken_return{ };

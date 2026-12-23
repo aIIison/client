@@ -378,8 +378,7 @@ namespace p2sr::os {
 		// batches read since start: one wake reads every report waiting.
 		std::uint64_t batches( ) const noexcept;
 
-		// why the last start failed or, on Linux, why the thread gave the mouse
-		// up since; null while all is well.
+		// why the last start failed, or null.
 		const char* problem( ) const noexcept;
 
 		// how the mouse is shared with the game now, for p2sr_feature.

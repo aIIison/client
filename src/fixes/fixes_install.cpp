@@ -198,8 +198,9 @@ namespace p2sr {
 		              "unfocused game still slows down",
 		              "no_focus_sleep: not ported to this OS yet; an unfocused game still slows down" ) );
 
-		// the mouse, read on a thread of its own. on Linux the game's read of the mouse comes first: the viewsnaps' count
-		// divider works there without the thread too, and the client says so when it isn't there (fixes_installed).
+		// the mouse, read on a thread of its own. on Linux the game's read of the mouse comes first: the viewsnaps'
+		// count divider works there without the thread too, and the client says so when it isn't there
+		// (fixes_installed).
 		m_raw_mouse.install_mouse_delta( m_modules, m_interfaces.engine_client( ) );
 		require(
 		    m_raw_mouse.install( m_modules, m_interfaces.cvar( ) ),
