@@ -4,8 +4,8 @@
 
 #include <cmath>
 
+// compares a player's view with its run's, tick by tick.
 namespace p2sr::recorded_partner {
-
 	void check_view( view_check_t& check, const replay_demo_t& demo, const vector_t& angles, double tick ) noexcept {
 		const std::int32_t lag = demo.m_lag > 0 ? demo.m_lag : 0;
 		vector_t           run{ };
@@ -13,11 +13,13 @@ namespace p2sr::recorded_partner {
 		if( !view_at( demo.m_commands, demo.m_moments, lag, tick, run ) )
 			return;
 
+		// how far off is it at the same tick?
 		const float apart = view_apart( angles, run );
 		check.m_most      = check.m_samples == 0 || apart > check.m_most ? apart : check.m_most;
 		check.m_pitch += static_cast< double >( angles.m_x - run.m_x );
 		check.m_yaw += static_cast< double >( std::remainder( angles.m_y - run.m_y, 360.0f ) );
 
+		// and how far some ticks either side?
 		for( std::int32_t shift = -view_check_lags; shift <= view_check_lags; ++shift ) {
 			vector_t shifted{ };
 
@@ -36,6 +38,7 @@ namespace p2sr::recorded_partner {
 			return;
 		}
 
+		// at which lag was it closest?
 		const double samples = static_cast< double >( check.m_samples );
 		std::int32_t closest = 0;
 

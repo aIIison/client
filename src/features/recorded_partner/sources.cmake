@@ -1,12 +1,21 @@
 list(APPEND P2SR_LIBRARY_SOURCES
+  src/features/recorded_partner/carried_objects.cpp
+  src/features/recorded_partner/clock_state.cpp
+  src/features/recorded_partner/drive_report.cpp
   src/features/recorded_partner/falls.cpp
+  src/features/recorded_partner/gel_links.cpp
+  src/features/recorded_partner/live_lookup.cpp
   src/features/recorded_partner/live_state.cpp
   src/features/recorded_partner/partner_aside.cpp
   src/features/recorded_partner/partner_body.cpp
+  src/features/recorded_partner/partner_body_load.cpp
   src/features/recorded_partner/partner_clock.cpp
+  src/features/recorded_partner/partner_cues.cpp
   src/features/recorded_partner/partner_links.cpp
   src/features/recorded_partner/partner_relations.cpp
+  src/features/recorded_partner/outcome_commands.cpp
   src/features/recorded_partner/outcomes.cpp
+  src/features/recorded_partner/outcomes_load.cpp
   src/features/recorded_partner/partner_run.cpp
   src/features/recorded_partner/partner_sync.cpp
   src/features/recorded_partner/press_ticks.cpp
@@ -15,7 +24,11 @@ list(APPEND P2SR_LIBRARY_SOURCES
   src/features/recorded_partner/recorded_partner.cpp
   src/features/recorded_partner/replay.cpp
   src/features/recorded_partner/replay_load.cpp
+  src/features/recorded_partner/run_lookup.cpp
   src/features/recorded_partner/run_path.cpp
+  src/features/recorded_partner/runner_touches.cpp
+  src/features/recorded_partner/runner_way.cpp
+  src/features/recorded_partner/shots.cpp
   src/features/recorded_partner/test_drive.cpp
   src/features/recorded_partner/view_check.cpp
 )

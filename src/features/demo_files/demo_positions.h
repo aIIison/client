@@ -8,16 +8,14 @@
 #include <string>
 #include <vector>
 
-// where the recording player's origin (feet) was on each recorded tick of a Portal 2
-// demo: each packet frame's first command info (its view origin), for
-// working out split times from a downloaded run; and the demo's first packet
-// tick, for starting its playback aligned. The frame
-// layout is Portal 2's demo protocol 4 (docs/re/engine_events.md has the
-// header): a command byte, the tick, the split-screen slot, then per
-// command: packets and sign-on data carry two command infos (76 bytes each,
-// the view origin at +4), two sequence numbers and a length-prefixed body.
+// where the recording player's origin (feet) was on each recorded tick of a
+// Portal 2 demo, for split times and ghosts: call read_positions( ), then
+// keep_run( ). and the ticks a demo's packets have: its own, the server's and
+// the first. docs/re/engine_events.md has the file's layout.
 namespace p2sr::demos {
 	struct frame_t;  // demo_reader.h
+
+	// -- positions --
 
 	struct demo_position_t {
 		std::int32_t m_tick;
@@ -32,6 +30,8 @@ namespace p2sr::demos {
 	// the same from a file (UTF-8 path). Reads the whole file: not for the
 	// game thread's frame path.
 	bool read_positions_file( const std::string& path, std::vector< demo_position_t >& positions );
+
+	// -- the run in it --
 
 	// the longest a demo starts after its run, in ticks: longer than any
 	// elevator ride. one missing more isn't of the whole run.
@@ -50,20 +50,23 @@ namespace p2sr::demos {
 	// the first position.
 	void keep_run_from( std::vector< demo_position_t >& positions, std::int32_t start );
 
+	// -- whose demo it is --
+
 	// the robot of the player who recorded a coop demo, from the player slot
 	// the server gave them (docs/re/ghost.md); none for a single player demo.
 	// the file version reads the file's start only.
 	robot_t recorded_robot( const std::uint8_t* bytes, std::size_t size );
 	robot_t recorded_robot_file( const std::string& path );
 
+	// -- the server's ticks --
+
 	// a packet's tick in the demo and the server's tick it holds. demos of the
 	// same run from both coop players share the server's ticks; a demo's own
-	// skip where its game waited, so they don't map one to one. the packet
-	// also says the newest command (by its number) the server had run by then.
+	// skip where its game waited, so they don't map one to one.
 	struct server_tick_t {
 		std::int32_t m_tick;
 		std::int32_t m_server;
-		std::int32_t m_acknowledged{ };
+		std::int32_t m_acknowledged{ };  // the newest command (by its number) the server had run by then
 	};
 
 	// the server's tick in a packet frame; false when the packet starts with
@@ -72,6 +75,7 @@ namespace p2sr::demos {
 
 	// every packet's, in file order; empty for a demo that can't be read. the
 	// file version reads the whole file: never per frame.
+	//
 	// about one in five starts with a text, a sound or an effect: only with every
 	// are those in too. command_lag goes by the fewest ticks late, which they pull
 	// below the real lag.
@@ -85,6 +89,8 @@ namespace p2sr::demos {
 
 	// the demo's tick at the packet nearest to a server tick; -1 without any.
 	std::int32_t demo_tick_at( const std::vector< server_tick_t >& ticks, std::int32_t server_tick ) noexcept;
+
+	// -- where its playback starts --
 
 	// the tick of the demo's first packet after its sync tick with a tick
 	// above 0: where its recording's tick pairs start (the demo start fix,

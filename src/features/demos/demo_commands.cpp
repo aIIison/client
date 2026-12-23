@@ -1,5 +1,6 @@
 #include "demo_commands.h"
 
+#include "callback.h"
 #include "console.h"
 #include "demo_files/demo_reader.h"
 #include "demos.h"
@@ -9,6 +10,7 @@
 #include <cstring>
 #include <iterator>
 
+// blocks the console commands a demo carries as it plays.
 namespace p2sr::demos {
 	namespace {
 		constexpr setting_choice_t mode_choices[]{
@@ -44,6 +46,7 @@ namespace p2sr::demos {
 			return statement.substr( 0, length );
 		}
 
+		// does the name begin with this entry, in any case?
 		bool starts( std::string_view name, std::string_view entry ) noexcept {
 			if( entry.empty( ) || entry.size( ) > name.size( ) )
 				return false;
@@ -55,18 +58,26 @@ namespace p2sr::demos {
 
 			return true;
 		}
+
+		bool input_sign( char c ) noexcept {
+			return c == '+' || c == '-';
+		}
 	}
 
 	bool input_command( std::string_view statement ) noexcept {
 		const std::string_view name = name_of( statement );
-		return name.size( ) > 1 && ( name.front( ) == '+' || name.front( ) == '-' );
+
+		return name.size( ) > 1 && input_sign( name.front( ) );
 	}
+
+	// -- the player's list --
 
 	namespace {
 		// the name read so far joins the list, once; input commands never do.
 		void add_name( std::string& entry, std::vector< std::string >& list ) {
-			if( !entry.empty( ) && entry.front( ) != '+' && entry.front( ) != '-' &&
-			    std::find( list.begin( ), list.end( ), entry ) == list.end( ) )
+			const bool command = !entry.empty( ) && !input_sign( entry.front( ) );
+
+			if( command && std::find( list.begin( ), list.end( ), entry ) == list.end( ) )
 				list.push_back( entry );
 
 			entry.clear( );
@@ -77,6 +88,7 @@ namespace p2sr::demos {
 		std::vector< std::string > list;
 		std::string                entry;
 
+		// a comma or white space ends a name.
 		for( const char* at = text ? text : ""; *at; ++at ) {
 			if( *at == ',' || space( *at ) )
 				add_name( entry, list );
@@ -84,6 +96,7 @@ namespace p2sr::demos {
 				entry += lower( *at );
 		}
 
+		// the end of the text ends the last one.
 		add_name( entry, list );
 
 		return list;
@@ -93,9 +106,11 @@ namespace p2sr::demos {
 	                      std::string_view statement ) noexcept {
 		const std::string_view name = name_of( statement );
 
+		// input always runs.
 		if( mode == command_block_t::off || name.empty( ) || input_command( name ) )
 			return false;
 
+		// so does what coop timing needs.
 		for( const char* kept : kept_commands ) {
 			if( starts( name, kept ) )
 				return false;
@@ -104,6 +119,7 @@ namespace p2sr::demos {
 		if( mode == command_block_t::all )
 			return true;
 
+		// is it on the player's list?
 		for( const std::string& entry : list ) {
 			if( starts( name, entry ) )
 				return true;
@@ -111,6 +127,8 @@ namespace p2sr::demos {
 
 		return false;
 	}
+
+	// -- filtering a line --
 
 	namespace {
 		// what is left of a line: its statements that aren't blocked.
@@ -132,6 +150,7 @@ namespace p2sr::demos {
 					return;
 				}
 
+				// is there room for it, and for the ';' before it?
 				const std::size_t needed = statement.size( ) + ( m_length ? 1 : 0 );
 
 				if( m_length + needed >= m_size ) {
@@ -139,6 +158,7 @@ namespace p2sr::demos {
 					return;
 				}
 
+				// it goes after what is there already.
 				if( m_length )
 					m_out[ m_length++ ] = ';';
 
@@ -163,18 +183,22 @@ namespace p2sr::demos {
 		const char* start  = line;
 		bool        quoted = false;
 
+		// cut the line into its statements, and keep the ones that may run.
 		for( const char* at = line;; ++at ) {
 			if( *at == '"' )
 				quoted = !quoted;
 
-			if( *at == '\0' || ( !quoted && ( *at == ';' || *at == '\n' ) ) ) {
-				kept.add( std::string_view( start, static_cast< std::size_t >( at - start ) ) );
+			const bool separator = !quoted && ( *at == ';' || *at == '\n' );
 
-				if( *at == '\0' )
-					break;
+			if( *at != '\0' && !separator )
+				continue;
 
-				start = at + 1;
-			}
+			kept.add( std::string_view( start, static_cast< std::size_t >( at - start ) ) );
+
+			if( *at == '\0' )
+				break;
+
+			start = at + 1;
 		}
 
 		// a line that doesn't fit is blocked whole rather than run in part.
@@ -186,30 +210,19 @@ namespace p2sr::demos {
 		return kept.m_blocked;
 	}
 
+	// -- the feature --
+
 	CommandBlock::~CommandBlock( ) {
 		remove( );
 	}
 
 	bool CommandBlock::install( Config& config ) {
 		remove( );
-		m_mode_id = config.find( mode_setting );
+		add_settings( config );
 
-		if( m_mode_id == invalid_setting )
-			m_mode_id =
-			    config.add( { mode_setting, "client", "Demos", "Block demo commands",
-			                  "Stops commands a demo carries from changing your setup as it plays: the ones on the "
-			                  "list, or all. Its input commands, and the ones coop timing needs, still run.",
-			                  setting_type_t::choice, 0.0, 0.0, 0.0, "all", mode_choices, std::size( mode_choices ) } );
-
-		m_list_id = config.find( list_setting );
-
-		if( m_list_id == invalid_setting )
-			m_list_id = config.add( { list_setting, "client", "Demos", "Blocked demo commands",
-			                          "Command names, or the start of names (m_ is every mouse setting), separated by "
-			                          "commas. Used when Block demo commands is set to the list.",
-			                          setting_type_t::text, 0.0, 0.0, 0.0, default_blocked_commands } );
-
-		if( m_mode_id == invalid_setting || m_list_id == invalid_setting || !config.add_listener( &on_change, this ) ) {
+		// both are there, and we hear of their changes.
+		if( m_mode_id == invalid_setting || m_list_id == invalid_setting ||
+		    !config.add_listener( member_callback< &CommandBlock::setting_changed >, this ) ) {
 			m_mode_id = m_list_id = invalid_setting;
 			return false;
 		}
@@ -220,9 +233,49 @@ namespace p2sr::demos {
 		return true;
 	}
 
+	void CommandBlock::add_settings( Config& config ) {
+		// off, the list or all.
+		m_mode_id = config.find( mode_setting );
+
+		if( m_mode_id == invalid_setting ) {
+			setting_info_t mode{ };
+			mode.m_name        = mode_setting;
+			mode.m_owner       = "client";
+			mode.m_section     = "Demos";
+			mode.m_label       = "Block demo commands";
+			mode.m_description = "Stops commands a demo carries from changing your setup as it plays: the ones on the "
+			                     "list, or all. Its input commands, and the ones coop timing needs, still run.";
+
+			mode.m_type         = setting_type_t::choice;
+			mode.m_default_text = "all";
+			mode.m_choices      = mode_choices;
+			mode.m_choice_count = std::size( mode_choices );
+
+			m_mode_id = config.add( mode );
+		}
+
+		// the player's list.
+		m_list_id = config.find( list_setting );
+
+		if( m_list_id == invalid_setting ) {
+			setting_info_t list{ };
+			list.m_name        = list_setting;
+			list.m_owner       = "client";
+			list.m_section     = "Demos";
+			list.m_label       = "Blocked demo commands";
+			list.m_description = "Command names, or the start of names (m_ is every mouse setting), separated by "
+			                     "commas. Used when Block demo commands is set to the list.";
+
+			list.m_type         = setting_type_t::text;
+			list.m_default_text = default_blocked_commands;
+
+			m_list_id = config.add( list );
+		}
+	}
+
 	void CommandBlock::remove( ) {
 		if( m_config )
-			m_config->remove_listener( &on_change, this );
+			m_config->remove_listener( member_callback< &CommandBlock::setting_changed >, this );
 
 		m_config  = nullptr;
 		m_mode_id = m_list_id = invalid_setting;
@@ -230,24 +283,34 @@ namespace p2sr::demos {
 		m_list.clear( );
 	}
 
-	void CommandBlock::read( ) {
-		const char* mode = m_config->text( m_mode_id );
-		m_mode           = std::strcmp( mode, "off" ) == 0   ? command_block_t::off
-		                   : std::strcmp( mode, "all" ) == 0 ? command_block_t::all
-		                                                     : command_block_t::list;
-		m_list           = parse_command_list( m_config->text( m_list_id ) );
+	void CommandBlock::setting_changed( setting_id_t setting ) {
+		if( setting == m_mode_id || setting == m_list_id )
+			read( );
 	}
 
-	void CommandBlock::on_change( void* context, setting_id_t setting ) {
-		auto& self = *static_cast< CommandBlock* >( context );
+	void CommandBlock::read( ) {
+		const char* mode = m_config->text( m_mode_id );
 
-		if( setting == self.m_mode_id || setting == self.m_list_id )
-			self.read( );
+		if( std::strcmp( mode, "off" ) == 0 )
+			m_mode = command_block_t::off;
+		else if( std::strcmp( mode, "all" ) == 0 )
+			m_mode = command_block_t::all;
+		else
+			m_mode = command_block_t::list;
+
+		m_list = parse_command_list( m_config->text( m_list_id ) );
+	}
+
+	const char* CommandBlock::filter_command( void* context, const char* line ) noexcept {
+		return static_cast< CommandBlock* >( context )->filter( line );
 	}
 
 	const char* CommandBlock::filter( const char* line ) noexcept {
-		if( m_mode == command_block_t::off || !line ||
-		    filter_command_line( m_mode, m_list, line, m_line, sizeof( m_line ) ) == 0 )
+		if( m_mode == command_block_t::off || !line )
+			return line;
+
+		// nothing blocked: the demo's own line runs.
+		if( filter_command_line( m_mode, m_list, line, m_line, sizeof( m_line ) ) == 0 )
 			return line;
 
 		console_detail( "[p2sr] demo: blocked its command \"%s\"%s%s%s\n", line, m_line[ 0 ] ? ", running \"" : "",
@@ -256,18 +319,21 @@ namespace p2sr::demos {
 		return m_line;
 	}
 
-	const char* CommandBlock::filter_command( void* context, const char* line ) noexcept {
-		return static_cast< CommandBlock* >( context )->filter( line );
-	}
+	// -- a demo's commands --
 
 	namespace {
-		void take_command( const frame_t& frame, std::vector< console_command_t >& commands ) {
+		// keeps a frame's command. always true: every frame of the demo is looked at.
+		bool take_command( const frame_t& frame, std::vector< console_command_t >& commands ) {
 			if( frame.m_command != command_console || frame.m_body_size == 0 )
-				return;
+				return true;
 
+			// the text ends at its terminator, or with the frame.
 			const auto* text = reinterpret_cast< const char* >( frame.m_body );
-			commands.push_back(
-			    { frame.m_tick, std::string( text, std::find( text, text + frame.m_body_size, '\0' ) ) } );
+			const auto* end  = std::find( text, text + frame.m_body_size, '\0' );
+
+			commands.push_back( { frame.m_tick, std::string( text, end ) } );
+
+			return true;
 		}
 	}
 
@@ -277,10 +343,10 @@ namespace p2sr::demos {
 
 		demo_header_t header{ };
 
-		return parse_header( bytes, size, header ) &&
-		       walk_frames( bytes, size, header_size, false, [ & ]( const frame_t& frame ) {
-			       take_command( frame, commands );
-			       return true;
-		       } );
+		if( !parse_header( bytes, size, header ) )
+			return false;
+
+		return walk_frames( bytes, size, header_size, false,
+		                    [ & ]( const frame_t& frame ) { return take_command( frame, commands ); } );
 	}
 }

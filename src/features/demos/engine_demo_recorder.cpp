@@ -5,11 +5,15 @@
 #include <filesystem>
 #include <system_error>
 
+// records demos with the engine's recorder, and says when it opens and closes a file.
 namespace p2sr::demos {
+	// -- Demos' recordings --
+
 	bool EngineDemoRecorder::start( const char* name ) {
 		if( !m_engine || !name || !name[ 0 ] )
 			return false;
 
+		// the folder has to be there first.
 		std::error_code error;
 		std::filesystem::create_directories( std::filesystem::u8path( m_folder ), error );
 
@@ -30,13 +34,17 @@ namespace p2sr::demos {
 		listen( );
 	}
 
+	// -- the stamps' data --
+
 	bool EngineDemoRecorder::ready( ) {
 		const DemoRecorderData* recorder = data( );
+
 		return recorder && recorder->ready( );
 	}
 
 	bool EngineDemoRecorder::write( const void* bytes, std::size_t size ) {
 		DemoRecorderData* recorder = data( );
+
 		return recorder && recorder->write( bytes, size );
 	}
 
@@ -54,6 +62,8 @@ namespace p2sr::demos {
 		m_stamps = listener;
 		listen( );
 	}
+
+	// -- the engine's files --
 
 	void EngineDemoRecorder::file_ready( ) const {
 		if( m_stamps.m_ready )

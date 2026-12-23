@@ -7,14 +7,14 @@
 #include <algorithm>
 #include <cstring>
 
+// a demo's user commands, unpacked field by field.
 namespace p2sr::demos {
 	namespace {
+		constexpr std::size_t weapon_bits{ 11 };
+		constexpr std::size_t weapon_subtype_bits{ 6 };
+
 		// a command's bits, lowest first; reading past the end fails.
 		struct command_bits_t {
-			const std::uint8_t* m_bytes;
-			std::size_t         m_bits;
-			std::size_t         m_at;
-
 			bool read( std::size_t count, std::uint32_t& value ) noexcept {
 				if( count > m_bits - m_at )
 					return false;
@@ -29,12 +29,21 @@ namespace p2sr::demos {
 				return true;
 			}
 
-			// a field after its bit: value stays 0 without it.
-			bool field( std::size_t count, std::uint32_t& value ) noexcept {
+			// a field after its bit: 0 without it.
+			template < typename value_t >
+			bool field( std::size_t count, value_t& value ) noexcept {
 				std::uint32_t there{ };
-				value = 0;
+				std::uint32_t raw{ };
 
-				return read( 1, there ) && ( there == 0 || read( count, value ) );
+				if( !read( 1, there ) )
+					return false;
+
+				if( there != 0 && !read( count, raw ) )
+					return false;
+
+				value = static_cast< value_t >( raw );
+
+				return true;
 			}
 
 			bool field_float( float& value ) noexcept {
@@ -47,104 +56,84 @@ namespace p2sr::demos {
 
 				return true;
 			}
+
+			// -- the command --
+
+			const std::uint8_t* m_bytes;
+			std::size_t         m_bits;
+			std::size_t         m_at;  // the next bit to read
 		};
 
-		constexpr std::size_t weapon_bits{ 11 };
-		constexpr std::size_t weapon_subtype_bits{ 6 };
+		// the weapon's subtype has its own bit, read only after a weapon.
+		bool read_weapon( command_bits_t& bits, usercmd_t& out ) noexcept {
+			std::uint32_t there{ };
+
+			if( !bits.read( 1, there ) )
+				return false;
+
+			if( there == 0 )
+				return true;
+
+			std::uint32_t weapon{ };
+
+			if( !bits.read( weapon_bits, weapon ) )
+				return false;
+
+			out.m_weapon = static_cast< std::uint16_t >( weapon );
+
+			return bits.field( weapon_subtype_bits, out.m_weapon_subtype );
+		}
+
+		// false, and not whole, when a command breaks off.
+		bool take_usercmd( const frame_t& frame, std::vector< demo_usercmd_t >& commands, bool& whole ) {
+			if( frame.m_command != command_user_command || frame.m_tick < 0 )
+				return true;
+
+			demo_usercmd_t command{ };
+			command.m_tick = frame.m_tick;
+			command.m_slot = frame.m_slot;
+
+			whole = decode_usercmd( frame.m_body, frame.m_body_size, command.m_command );
+
+			if( whole )
+				commands.push_back( command );
+
+			return whole;
+		}
 	}
 
 	bool decode_usercmd( const std::uint8_t* bytes, std::size_t size, usercmd_t& out ) noexcept {
 		out = { };
 
 		command_bits_t bits{ bytes, bytes ? size * 8 : 0, 0 };
-		std::uint32_t  value{ };
 
-		if( !bits.field( 32, value ) )
+		// which command it is, and the tick it was made on.
+		if( !bits.field( 32, out.m_number ) || !bits.field( 32, out.m_tick ) )
 			return false;
 
-		out.m_number = static_cast< std::int32_t >( value );
-
-		if( !bits.field( 32, value ) )
-			return false;
-
-		out.m_tick = static_cast< std::int32_t >( value );
-
-		for( float* angle :
+		// where the player looks and moves.
+		for( float* part :
 		     { &out.m_angles.m_x, &out.m_angles.m_y, &out.m_angles.m_z, &out.m_forward, &out.m_side, &out.m_up } ) {
-			if( !bits.field_float( *angle ) )
+			if( !bits.field_float( *part ) )
 				return false;
 		}
 
-		if( !bits.field( 32, out.m_buttons ) || !bits.field( 8, value ) )
+		// what they press, and the weapon they take.
+		if( !bits.field( 32, out.m_buttons ) || !bits.field( 8, out.m_impulse ) )
 			return false;
 
-		out.m_impulse = static_cast< std::uint8_t >( value );
-
-		// the weapon's subtype has its own bit, read only after a weapon.
-		std::uint32_t weapon{ };
-
-		if( !bits.read( 1, weapon ) )
+		if( !read_weapon( bits, out ) )
 			return false;
 
-		if( weapon != 0 ) {
-			if( !bits.read( weapon_bits, value ) )
+		// the mouse, and what they use through which portal.
+		for( std::int16_t* part : { &out.m_mouse_x, &out.m_mouse_y, &out.m_used, &out.m_used_through } ) {
+			if( !bits.field( 16, *part ) )
 				return false;
-
-			out.m_weapon = static_cast< std::uint16_t >( value );
-
-			if( !bits.field( weapon_subtype_bits, value ) )
-				return false;
-
-			out.m_weapon_subtype = static_cast< std::uint8_t >( value );
 		}
-
-		if( !bits.field( 16, value ) )
-			return false;
-
-		out.m_mouse_x = static_cast< std::int16_t >( static_cast< std::uint16_t >( value ) );
-
-		if( !bits.field( 16, value ) )
-			return false;
-
-		out.m_mouse_y = static_cast< std::int16_t >( static_cast< std::uint16_t >( value ) );
-
-		for( std::int16_t* field : { &out.m_used, &out.m_used_through } ) {
-			if( !bits.field( 16, value ) )
-				return false;
-
-			*field = static_cast< std::int16_t >( static_cast< std::uint16_t >( value ) );
-		}
-
-		if( !bits.field( 16, value ) )
-			return false;
-
-		out.m_unknown_42 = static_cast< std::uint16_t >( value );
-
-		if( !bits.field( 8, value ) )
-			return false;
-
-		out.m_unknown_44 = static_cast< std::uint8_t >( value );
 
 		// the head-tracking fields after these are written only when the
 		// client turns them on, which the shipped one never does.
-		return true;
-	}
-
-	namespace {
-		// false when a command breaks off.
-		bool take_usercmd( const frame_t& frame, std::vector< demo_usercmd_t >& commands ) {
-			if( frame.m_command != command_user_command || frame.m_tick < 0 )
-				return true;
-
-			demo_usercmd_t command{ frame.m_tick, frame.m_slot, {} };
-
-			if( !decode_usercmd( frame.m_body, frame.m_body_size, command.m_command ) )
-				return false;
-
-			commands.push_back( command );
-
-			return true;
-		}
+		return bits.field( 16, out.m_unknown_42 ) && bits.field( 8, out.m_unknown_44 );
 	}
 
 	bool read_usercmds( const std::uint8_t* bytes, std::size_t size, std::vector< demo_usercmd_t >& commands ) {
@@ -155,10 +144,9 @@ namespace p2sr::demos {
 		if( !parse_header( bytes, size, header ) )
 			return false;
 
-		bool       whole  = true;
+		bool       whole{ true };
 		const bool walked = walk_frames( bytes, size, header_size, false, [ & ]( const frame_t& frame ) {
-			whole = take_usercmd( frame, commands );
-			return whole;
+			return take_usercmd( frame, commands, whole );
 		} );
 
 		return walked && whole;
@@ -177,6 +165,7 @@ namespace p2sr::demos {
 
 	const demo_usercmd_t* usercmd_at( const std::vector< demo_usercmd_t >& commands, std::int32_t tick,
 	                                  std::uint8_t slot ) noexcept {
+		// the first after the tick, then back to one of the slot.
 		auto after = std::upper_bound(
 		    commands.begin( ), commands.end( ), tick,
 		    []( std::int32_t wanted, const demo_usercmd_t& command ) { return wanted < command.m_tick; } );

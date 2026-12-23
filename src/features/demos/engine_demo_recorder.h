@@ -6,12 +6,11 @@
 
 #include <string>
 
+// the engine's demo recorder, for Demos and the demo stamps. connect( ) it to the bridge first.
 namespace p2sr::demos {
-	// the demos feature's recorder: the engine bridge records into
-	// <user data>/demos/recording, outside the game folder, and Demos moves
-	// each finished file into <user data>/demos under its final name. it is
-	// also where the demo stamps write: the bridge's recorder
-	// data, for every recording the engine makes.
+	// Demos records through it into <user data>/demos/recording, outside the game folder, and moves each finished
+	// file into <user data>/demos under its final name. the stamps write through it into every recording the engine
+	// makes.
 	class EngineDemoRecorder final : public DemoRecorder, public StampSink {
 	public:
 		void connect( EngineBridge* engine, const std::string& folder ) {
@@ -19,10 +18,12 @@ namespace p2sr::demos {
 			m_folder = folder;
 		}
 
+		// DemoRecorder: Demos' recordings.
 		bool start( const char* name ) override;
 		void stop( ) override;
 		void set_closed_listener( closed_fn_t closed, void* context ) override;
 
+		// StampSink: the data in every recording.
 		bool ready( ) override;
 		bool write( const void* data, std::size_t size ) override;
 		void visit_variables( variable_fn_t visit, void* context ) override;
@@ -34,14 +35,16 @@ namespace p2sr::demos {
 			return m_engine ? m_engine->demo_recorder_data( ) : nullptr;
 		}
 
-		// the bridge has one file listener: the stamps' and Demos' in turn,
-		// so a closed file's signature is queued before Demos moves it.
+		// the bridge has one file listener: the stamps' and Demos' in turn, so a closed file's signature is queued
+		// before Demos moves it.
 		void listen( );
 		void file_ready( ) const;
 		void file_closed( const char* path, bool continues ) const;
 
-		EngineBridge*   m_engine{ };
-		std::string     m_folder;
+		EngineBridge* m_engine{ };
+		std::string   m_folder;
+
+		// who hears of a file: the stamps, then Demos.
 		file_listener_t m_stamps{ };
 		closed_fn_t     m_closed{ };
 		void*           m_closed_context{ };
