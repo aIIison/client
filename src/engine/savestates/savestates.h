@@ -12,20 +12,9 @@ namespace p2sr::sdk {
 	class IInputSystem;
 }
 
-// instant savestates (docs/re/savestates.md): a savestate is a copy of
-// the game's memory in RAM, taken and put back between two frames, so a load
-// takes milliseconds and shows no loading screen. what is copied:
-// - the arena (arena.h), the heap every engine allocation goes to from the
-//   moment tier0 is mapped (allocator_hook.h);
-// - the writable sections of the game's modules (game_modules);
-// - the memory the engine reserves itself, above all the hunk
-//   (address_space.h).
-// each savestate goes to page-file backed memory of its own. what the game
-// refers to outside that memory (MP3 decoders, videos, Steam callbacks, open
-// files, Direct3D objects) is kept consistent by the guards (guards.h), which
-// also let a savestate outlive a reload of its map (a death or a restart in
-// challenge mode); a different map drops them. adapted from
-// ChocolateLoading (MIT, Copyright (c) 2026 Blenderiste09; see arena.h).
+// instant savestates: copies of the game's memory in RAM, taken and put back
+// between two frames (docs/re/savestates.md, "How it works").
+// adapted from ChocolateLoading (MIT, Copyright (c) 2026 Blenderiste09; see arena.h).
 namespace p2sr::savestates {
 
 	// the slots a savestate can be kept in.

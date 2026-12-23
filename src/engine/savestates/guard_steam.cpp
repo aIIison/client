@@ -15,16 +15,9 @@
 
 namespace p2sr::savestates::guards::steam {
 
-	// the game gets Steam's notifications through CCallback and CCallResult
-	// objects (in the arena or a module's data) it registers with steam_api,
-	// which keeps the pointers on its own heap. a restore would leave it
-	// with registrations the restored game doesn't know: an object
-	// registered after the save is freed or reverted, and its notification
-	// calls into garbage. so the game's own registrations are tracked, each
-	// savestate records them, and around a restore the ones the restored
-	// savestate didn't have are withdrawn (before the copy, while their
-	// objects are intact) and the ones it had that were withdrawn since are
-	// registered again (after it).
+	// steam_api keeps pointers to the game's callback objects on its own heap. so
+	// a load withdraws the registrations the savestate didn't have, and makes
+	// the ones it had again (docs/re/savestates.md, "Guards").
 	namespace {
 
 		// steam_api's flat exports, cdecl; a SteamAPICall_t is a uint64 by value.

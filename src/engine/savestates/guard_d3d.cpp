@@ -18,19 +18,9 @@
 
 namespace p2sr::savestates::guards::graphics {
 
-	// every texture, buffer, surface, shader, declaration and query the
-	// engine draws with is a COM object of the D3D9 runtime (DXVK's
-	// dxvk_d3d9.dll), outside the arena, while the shader API's tables of
-	// them are in it. within one map a restore finds them all alive; after a
-	// level change the engine has released most of them and the restored
-	// pointers would dangle. so every object the shader API creates is
-	// tracked (Direct3DCreate9, CreateDevice, the device's Create* methods,
-	// and each object class's Release to see them die); a savestate holds one
-	// reference to every live object and records the engine's own count; a
-	// restore sets each count back to the restored engine's plus one per
-	// savestate holding it, and an object nothing holds any more dies. a
-	// device reset needs every default-pool resource released: the
-	// references go, and those savestates can't be restored any more.
+	// the Direct3D objects are the runtime's, the shader API's tables of them are
+	// in the arena. so each savestate holds a reference to every live object, and
+	// a load sets the counts to match (docs/re/savestates.md, "Guards").
 	namespace {
 
 		// the COM slots of IUnknown, IDirect3D9 and IDirect3DDevice9 in d3d9.h

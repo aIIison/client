@@ -16,28 +16,18 @@
 
 namespace p2sr::savestates::guards::files {
 
-	// the engine's file objects (pack files, the map's BSP, VPK chunks) are
-	// in the arena, but their OS handles are not. a level change closes the
-	// old map's BSP and opens the new one, which usually gets the same handle
-	// value: after a restore the old pack file would read the new map through
-	// it. so every file the game opens itself is tracked with the savestates
-	// that refer to it: the game closing one a savestate still needs is
-	// deferred (it sees a successful close, the handle stays open and its
-	// value isn't reused), a restore gives the game back the restored
-	// savestate's files with the file pointer and, for a file being written
-	// (a demo), the size they had at save time, and closes the others.
+	// the engine's file objects are in the arena, their OS handles are not. so a
+	// handle a savestate needs stays open when the game closes it, and a load
+	// puts the file pointers back (docs/re/savestates.md, "Guards").
 	namespace {
 
 		bool       g_installed{ };
 		bool       g_overflow{ };
 		std::mutex g_mutex;  // the writers; a close's fast path reads without it
 
-		// the game's open files by handle value, open addressing. on Windows a
-		// close runs for every handle of the process, also while the other
-		// threads are stopped, so it looks a handle up without the lock: entries never
-		// move. a removed one becomes a tombstone, and when they pile up the
-		// live entries go to a fresh table. a reader may still be scanning the
-		// old one, so it is freed only a few rebuilds later.
+		// the game's open files by handle value, open addressing. a close looks a
+		// handle up without the lock, so entries never move: a removed one
+		// becomes a tombstone, and a full table is replaced as a whole (rebuild).
 		constexpr std::uintptr_t empty{ 0 };
 		constexpr std::uintptr_t tombstone{ 1 };  // handle values are multiples of 4
 
@@ -127,7 +117,7 @@ namespace p2sr::savestates::guards::files {
 			g_table.store( fresh, std::memory_order_release );
 			g_used = g_live;
 
-			// the oldest retired table goes, this one joins them.
+			// a reader may still be scanning the old table: it goes a few rebuilds later.
 			free_array( g_retired[ 0 ], capacity );
 
 			std::memmove( g_retired, g_retired + 1, ( retired_tables - 1 ) * sizeof( entry_t* ) );

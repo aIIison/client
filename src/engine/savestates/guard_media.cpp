@@ -14,12 +14,8 @@
 
 namespace p2sr::savestates::guards {
 
-	// MP3 decoders. the engine mixes audio itself but decodes MP3 (voice
-	// lines, music) through vaudio_miles: each decoder is a CMilesMP3 in the
-	// arena wrapping a Miles stream whose state is on Miles' own heap. a
-	// decoder destroyed after the save frees its stream, and a restore brings
-	// back a channel pointing at it (a crash in mssmp3.asi), so destroying a
-	// decoder a savestate refers to waits.
+	// MP3 decoders. each is in the arena, but the Miles stream it wraps is not:
+	// destroying a decoder that a savestate refers to waits.
 	namespace sound {
 
 		namespace {
@@ -114,11 +110,8 @@ namespace p2sr::savestates::guards {
 
 	}
 
-	// Bink videos (elevator screens, video panels). each HBINK is in the
-	// arena, but Bink's reader thread, file handle and globals are not: a
-	// video open at the save and closed later (a level change closes them
-	// all) would come back closed, and one opened after the save would stay
-	// open in Bink while the restore frees its HBINK.
+	// Bink videos (elevator screens, video panels). each is in the arena, but its
+	// reader thread and file are Bink's own: closing one a savestate has waits.
 	namespace video {
 
 		namespace {

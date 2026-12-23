@@ -25,21 +25,9 @@
 #include <cstddef>
 #include <cstdint>
 
-// the heap every engine allocation goes to while instant savestates are on
-// (docs/re/savestates.md): a TLSF allocator in one write-watched
-// reservation. its bookkeeping lives inside the range too, so copying
-// [base, image end) captures the whole heap and copying it back restores it,
-// and a restore of the last snapshot only copies the pages written since.
-//
-// the snapshot model (one active snapshot S at a time):
-// - at S every allocated block is frozen.
-// - after S a frozen block is never reused: freeing it is deferred and
-//   growing it never happens in place, so new blocks only take space that was
-//   free at S or past S's top, and S's image is never overwritten by data a
-//   restore would need to keep.
-// - a restore frees every block allocated after S that is still alive (a
-//   "zombie"; with every allocation in the arena nothing outside it can refer
-//   to one), copies the rest back and rebuilds the free lists.
+// the heap every engine allocation goes to while instant savestates are on: a
+// TLSF allocator in one write-watched reservation, with its bookkeeping inside.
+// what a snapshot asks of it: docs/re/savestates.md, "The arena".
 namespace p2sr::savestates::arena {
 
 	struct range_t {
@@ -47,7 +35,7 @@ namespace p2sr::savestates::arena {
 		std::uintptr_t m_end;  // past the last byte
 	};
 
-	// reserve the range; false when it can't be.
+	// reserve the range, or a smaller one of at least 256 MB. false when neither works.
 	bool           initialize( std::size_t reserve );
 	std::uintptr_t base( ) noexcept;
 	std::uintptr_t end( ) noexcept;  // past the reserved range
