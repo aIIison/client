@@ -33,7 +33,6 @@ namespace p2sr {
 		};
 
 		using color_msg_fn_t = void( P2SR_CDECL* )( const color_t&, const char*, ... );
-		using msg_fn_t       = void( P2SR_CDECL* )( const char*, ... );
 
 		// tier0's spew exports, found by console_connect. a worker thread can
 		// print while the game thread connects, so they are atomic.
@@ -55,6 +54,7 @@ namespace p2sr {
 		// so text from worker threads waits here until the main thread drains it.
 		std::mutex                                             g_pending_mutex;
 		std::vector< std::pair< console_color, std::string > > g_pending;
+		std::atomic_bool                                       g_waiting{ };  // something is in g_pending
 		std::uint32_t                                          g_main_thread{ };
 
 		// Show client details; read from any thread.
@@ -72,6 +72,7 @@ namespace p2sr {
 
 			const std::lock_guard lock{ g_pending_mutex };
 			g_pending.emplace_back( color, text );
+			g_waiting.store( true, std::memory_order_relaxed );
 		}
 
 		void print_arguments( const char* format, va_list arguments ) {
@@ -87,22 +88,23 @@ namespace p2sr {
 		g_color_msg.store(
 		    tier0.export_function< color_msg_fn_t >( game::portal2_engine_signatures( ).con_color_msg_export ),
 		    std::memory_order_release );
-		g_msg.store( tier0.export_function< msg_fn_t >( "Msg" ), std::memory_order_release );
+		console_connect( tier0.export_function< msg_fn_t >( "Msg" ) );
+	}
+
+	void console_connect( msg_fn_t msg ) noexcept {
+		g_msg.store( msg, std::memory_order_release );
 		g_main_thread = os::current_thread_id( );
 	}
 
 	void console_flush( ) {
-		if( !on_main_thread( ) )
+		if( !g_waiting.load( std::memory_order_relaxed ) || !on_main_thread( ) )
 			return;
 
 		std::vector< std::pair< console_color, std::string > > pending;
 		{
 			const std::lock_guard lock{ g_pending_mutex };
-
-			if( g_pending.empty( ) )
-				return;
-
 			pending.swap( g_pending );
+			g_waiting.store( false, std::memory_order_relaxed );
 		}
 
 		for( const auto& [ color, text ] : pending )
