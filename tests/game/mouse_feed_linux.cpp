@@ -466,7 +466,8 @@ namespace {
 		}
 
 		if( m_moved ) {
-			if( m_place > 0 )
+			// the row was switched meanwhile: that rate had some of both.
+			if( m_place > 0 && thread_listens( ) == m_thread )
 				write_cost( );
 
 			m_moved = false;

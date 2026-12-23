@@ -81,7 +81,7 @@ belongs there, after `RawMouseLatch::read`:
 
 **Linux (#1289).** The game reads the mouse through SDL there, from the engine client
 (`GetMouseDelta`, slot 161) and whatever `m_rawinput` is, so the same divider hooks that read
-(docs/re/raw_mouse.md, "Linux"). The thread itself isn't ported (#1165) and isn't needed for it.
+(docs/re/raw_mouse.md, "Linux: the count divider's read"). It works with the mouse thread off too.
 
 ### Auto count divider
 

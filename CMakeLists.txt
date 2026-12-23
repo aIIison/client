@@ -378,6 +378,14 @@ target_compile_definitions(p2sr_tests PRIVATE
   P2SR_TEST_MOD_FOLDER="${CMAKE_CURRENT_SOURCE_DIR}/examples/mods/test_mod"
 )
 
+# the made-up fast mouse tests/game/mouse_cost.ps1 preloads into its hidden game (#1165).
+if(UNIX)
+  add_library(mouse_feed MODULE tests/game/mouse_feed_linux.cpp)
+  p2sr_configure_target(mouse_feed)
+  set_target_properties(mouse_feed PROPERTIES PREFIX "")
+  target_link_libraries(mouse_feed PRIVATE ${CMAKE_DL_LIBS})
+endif()
+
 # the example mods (examples/mods, task 3.10), built with the SDK's helper the
 # way any mod is; the mod tests load the folders it lays out. They go to
 # example_mods/, not mods/: the client loads every mod in its own mods/ folder

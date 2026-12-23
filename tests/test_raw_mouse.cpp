@@ -31,6 +31,7 @@ namespace p2sr::tests {
 		struct mouse_stream_t {
 			mouse_random_t m_random;
 			bool           m_late_batches{ };  // some batches end only after the poll
+			bool           m_at_poll{ };       // Linux: the counts join the game's sums at the poll, not at the read
 
 			// stock: the input system's sums, and the reports waiting for the pump.
 			std::int32_t  m_stock_x{ 7 };
@@ -86,6 +87,9 @@ namespace p2sr::tests {
 					m_late_x += m_batch_x != 0;
 
 				m_latch.latch( m_pending );
+
+				if( m_at_poll )
+					m_latch.read( m_game_x, m_game_y );
 			}
 
 			// the getter: both paths give the same, unless a batch may be late.
@@ -123,7 +127,7 @@ namespace p2sr::tests {
 		// whole: nothing is lost or counted twice.
 		bool test_raw_mouse_equality( ) {
 			for( std::uint32_t seed = 1; seed <= 64; ++seed ) {
-				mouse_stream_t stream{ { seed }, seed % 2 == 0 };
+				mouse_stream_t stream{ { seed }, seed % 2 == 0, seed % 4 < 2 };
 
 				for( int step = 0; step < 4000; ++step ) {
 					const std::uint32_t what = stream.m_random.next( 10 );

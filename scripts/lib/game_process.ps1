@@ -208,7 +208,10 @@ function Start-BackgroundGame {
         [hashtable]$Environment = @{},
         # a folder of the test's own copied into the game's test profile, its
         # first search path, before the game starts.
-        [string]$ProfileFiles = ''
+        [string]$ProfileFiles = '',
+        # Linux: let the game hold the mouse of its own headless display, as a
+        # player's game does (tests/game/mouse_cost.ps1).
+        [switch]$HoldMouse
     )
     # one start at a time, in turn: two that look at once don't both go, and a
     # run that needs the computer alone isn't passed by fast ones for good.
@@ -223,7 +226,7 @@ function Start-BackgroundGame {
             $saved[$name] = [Environment]::GetEnvironmentVariable($name)
             [Environment]::SetEnvironmentVariable($name, $Environment[$name])
         }
-        return Start-GameProcess -GameRoot $GameRoot -Boot $Boot -ArgumentList $ArgumentList -Job $Job -SameDesktop:$SameDesktop -ProfileFiles $ProfileFiles
+        return Start-GameProcess -GameRoot $GameRoot -Boot $Boot -ArgumentList $ArgumentList -Job $Job -SameDesktop:$SameDesktop -ProfileFiles $ProfileFiles -HoldMouse:$HoldMouse
     } finally {
         foreach ($name in $saved.Keys) { [Environment]::SetEnvironmentVariable($name, $saved[$name]) }
         $turn.ReleaseMutex()
@@ -232,7 +235,7 @@ function Start-BackgroundGame {
 }
 
 # Start-BackgroundGame's launch, once Steam is up and the game's environment is set.
-function Start-GameProcess([string]$GameRoot, [string]$Boot, [string[]]$ArgumentList, [string]$Job, [switch]$SameDesktop, [string]$ProfileFiles = '') {
+function Start-GameProcess([string]$GameRoot, [string]$Boot, [string[]]$ArgumentList, [string]$Job, [switch]$SameDesktop, [string]$ProfileFiles = '', [switch]$HoldMouse) {
     # the game's sockets (its server, client and HLTV ports) bind to the ip
     # ConVar's address, or to every address without one (engine
     # NET_OpenSocket). -ip sets it in NET_Init, before any socket opens (+ip
@@ -274,7 +277,7 @@ function Start-GameProcess([string]$GameRoot, [string]$Boot, [string[]]$Argument
         (Join-Path $HOME '.local/share/Steam/ubuntu12_32/steam-runtime/run.sh')) | Where-Object { Test-Path -LiteralPath $_ } | Select-Object -First 1
     if (-not $runtime) { Remove-TestProfile $Job; throw "Steam's Linux runtime (SteamLinuxRuntime) isn't installed; install it in Steam." }
     $command = @($runtime, (Join-Path $GameRoot 'portal2.sh'), '-game', $profileFolder, '-novid', '-condebug', '-nosound',
-        '-windowed', '-w', '640', '-h', '360', '-nomousegrab') + $ArgumentList
+        '-windowed', '-w', '640', '-h', '360') + $(if ($HoldMouse) { @() } else { @('-nomousegrab') }) + $ArgumentList
     if ($Boot) {
         $command = @($Boot) + $command
     }
