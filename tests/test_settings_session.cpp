@@ -346,6 +346,7 @@ namespace p2sr::tests {
 
 			// guest rows are the session's only.
 			ok = ok && !contains_name( listed, "guest_bookmarks" ) && contains_name( session, "guest_bookmarks" ) &&
+			     !contains_name( listed, "guest_savestates" ) && contains_name( session, "guest_savestates" ) &&
 			     !contains_name( listed, "feature_segment_loops" ) && contains_name( listed, "feature_auto_restart" ) &&
 			     contains_name( listed, "feature_cm_timer" );
 			if( !ok )
@@ -362,8 +363,9 @@ namespace p2sr::tests {
 			const bool contexts = run_solo.find( "Run:" ) == 0 && run_solo.find( "Savestates" ) == std::string::npos &&
 			                      run_solo.find( "EHM" ) == std::string::npos &&
 			                      practice.find( "Savestates & bookmarks:bookmark_slot,|" ) != std::string::npos &&
-			                      practice.find( "guest_bookmarks" ) == std::string::npos &&
-			                      hosting.find( "bookmark_slot,guest_bookmarks," ) != std::string::npos &&
+			                      practice.find( "guest_" ) == std::string::npos &&
+			                      hosting.find( "bookmark_slot,guest_bookmarks,guest_savestates," ) !=
+			                          std::string::npos &&
 			                      practice.rfind( "EHM:" ) != std::string::npos;
 
 			if( !contexts )
@@ -404,6 +406,8 @@ namespace p2sr::tests {
 			config.add( { "trigger_view_every_trigger", "client", "Triggers", "Show every map trigger", "",
 			              setting_type_t::toggle, 0.0, 0.0, 0.0, nullptr } );
 			config.add( { "guest_bookmarks", "client", "Practice", "Guest bookmarks", "", setting_type_t::toggle, 1.0,
+			              0.0, 1.0, nullptr } );
+			config.add( { "guest_savestates", "client", "Practice", "Guest savestates", "", setting_type_t::toggle, 1.0,
 			              0.0, 1.0, nullptr } );
 
 			// what Settings lists, then the panel's page.

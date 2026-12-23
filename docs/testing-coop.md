@@ -52,7 +52,9 @@ Windows Firewall never asks and nothing is reachable from outside.
   127.0.0.1 as its own: the guest's `connect 127.0.0.1:27215` goes into its own process's loopback
   queue and is answered by nobody (the guest's console shows `UDP <- loopback: ... OOB '0x71'`
   right after it sends it), and the connect gives up after 10 tries. With it on, the packets go
-  through the sockets to the other copy.
+  through the sockets to the other copy. The host's own client uses them too when it is on before
+  `map`, which no real game does: a host's script that loads savestates with lag sets it after
+  `map_loaded` ([savestates_online.md](re/savestates_online.md), "The client's own test").
 - **`sv_allow_lobby_connect_only 0` on the host.** A server started from the console takes players
   only from a matchmaking lobby unless this is off.
 - **`sv_lan 1` on the host.** The guest is the same Steam account as the host, and Steam's
@@ -72,7 +74,8 @@ Windows Firewall never asks and nothing is reachable from outside.
 
 `tests/game/coop_savestates.ps1` uses all of this for a host's savestates (#1624): it runs its two scripts
 through `coop_test.ps1` and checks both consoles. `tests/game/coop_string_tables.ps1` (#1625) does the same and
-compares the string tables and entities both games print.
+compares the string tables and entities both games print. `tests/game/coop_savestates_guest_asks.ps1` (#1626)
+has both players save and load, and compares the timers and splits both games print after each load.
 
 ## What it can't test
 

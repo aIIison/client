@@ -58,6 +58,7 @@ namespace p2sr::settings {
 		    { "savestate_slot", feature_t::savestates },
 		    { "bookmark_slot", feature_t::teleports },
 		    { "guest_bookmarks", feature_t::teleports },
+		    { "guest_savestates", feature_t::savestates },
 		    { "tool_segment_loop", feature_t::segment_loops },
 		    { "tool_loop_bookmarks", feature_t::segment_loops },
 		    { "split_loop_start", feature_t::segment_loops },

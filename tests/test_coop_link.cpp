@@ -243,6 +243,20 @@ namespace p2sr::tests {
 			return busy && broken;
 		}
 
+		// a savestate takes the host's copy of the guest's setting back: the old request there restarts nothing,
+		// and the guest's next one does.
+		bool restart_after_savestate( pair_t& pair, restart_heard_t& heard ) {
+			pair.m_guest.m_restart = "7.1";
+			pair.m_host.m_link.savestate_done( true, 1 );
+			poll_restart( pair.m_host );
+			const bool quiet = heard.m_runs == 2;
+
+			pair.m_guest.m_link.request_restart( );
+			poll_restart( pair.m_host );
+
+			return quiet && heard.m_runs == 3;
+		}
+
 		// a guest's restart request: the host takes each once, acts and answers, and the guest hears the
 		// answer to its latest once. a value the guest came with is never acted on, a stock host never asked.
 		bool test_coop_link_restart( ) {
@@ -259,7 +273,8 @@ namespace p2sr::tests {
 			host.m_link.set_restart_listener( take_restart, &heard );
 			guest.m_link.set_restart_answer_listener( hear_restart_answer, &heard );
 
-			const bool passed = restart_taken_once( pair, heard ) && restart_refused( pair, heard );
+			const bool passed = restart_taken_once( pair, heard ) && restart_refused( pair, heard ) &&
+			                    restart_after_savestate( pair, heard );
 
 			// unsubscribed again.
 			host.m_link.set_restart_listener( nullptr, nullptr );
@@ -384,7 +399,7 @@ namespace p2sr::tests {
 
 			// many teleports in a row.
 			for( std::int32_t round_of = 0; round_of < 61; ++round_of ) {
-				for( std::uint32_t load = 0; load < coop::max_teleports_per_second; ++load ) {
+				for( std::uint32_t load = 0; load < coop::max_asks_per_second; ++load ) {
 					if( guest.m_link.request_teleport( test_spot ) && pair.ask( guest.m_asks.size( ) - 1 ) )
 						++loads;
 				}

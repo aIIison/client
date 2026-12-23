@@ -7,6 +7,7 @@
 
 // what one player asks of the other over the coop link: the progress reset, the
 // host swap, the host's mode, a guest's restart and bookmark, the spawn fix.
+// savestates are in coop_link_savestates.cpp.
 namespace p2sr::coop {
 	// a line of a kind with its own listener, to the guest.
 	bool Link::send_words( const char* kind, const char* message ) {
@@ -36,7 +37,7 @@ namespace p2sr::coop {
 	// ---- the progress reset --------------------------------------------------------
 
 	// a request's id as text.
-	void Link::reset_answer( std::uint32_t session, std::uint32_t request, char* buffer, std::size_t size ) const {
+	void Link::format_id( std::uint32_t session, std::uint32_t request, char* buffer, std::size_t size ) const {
 		std::snprintf( buffer, size, "%u.%u", static_cast< unsigned >( session ), static_cast< unsigned >( request ) );
 	}
 
@@ -52,7 +53,7 @@ namespace p2sr::coop {
 		// the host sets the same setting first: the engine only reads a guest's setting of a name the host
 		// has itself.
 		char answer[ 32 ];
-		reset_answer( m_sources.m_session, request, answer, sizeof( answer ) );
+		format_id( m_sources.m_session, request, answer, sizeof( answer ) );
 		m_sources.m_set_setting( m_sources.m_context, reset_setting, answer );
 
 		// the line that asks.
@@ -70,7 +71,7 @@ namespace p2sr::coop {
 
 		// the answer it would give to this request.
 		char answer[ 32 ];
-		reset_answer( m_sources.m_session, request, answer, sizeof( answer ) );
+		format_id( m_sources.m_session, request, answer, sizeof( answer ) );
 		const char* value = m_sources.m_partner_setting( m_sources.m_context, reset_setting );
 
 		return value && std::strcmp( value, answer ) == 0;
@@ -190,9 +191,9 @@ namespace p2sr::coop {
 	}
 
 	void Link::on_frame( const frame_event_t& event ) {
-		// the guest's bookmark requests.
-		teleport_follow_role( );
-		count_teleports( event.m_frame_time );
+		// how many requests the guest sent this second.
+		asks_follow_role( );
+		count_asks( event.m_frame_time );
 
 		// without a mode to share, only the restart requests are left.
 		if( !m_sources.m_mode ) {
@@ -215,13 +216,13 @@ namespace p2sr::coop {
 	}
 
 	// starts the count of a guest's requests over once a second.
-	void Link::count_teleports( float frame_time ) {
-		m_teleport_window += frame_time;
-		if( m_teleport_window < 1.0f )
+	void Link::count_asks( float frame_time ) {
+		m_ask_window += frame_time;
+		if( m_ask_window < 1.0f )
 			return;
 
-		m_teleport_window       = 0.0f;
-		m_teleport_window_count = 0;
+		m_ask_window       = 0.0f;
+		m_ask_window_count = 0;
 	}
 
 	// ---- the guest's restart request ----------------------------------------------
@@ -271,15 +272,13 @@ namespace p2sr::coop {
 		}
 
 		// the first value belongs to an older connection: note it, never act on it.
-		const char* value = m_sources.m_partner_setting( m_sources.m_context, restart_setting );
 		if( !m_restart_known ) {
-			m_restart_known = true;
-			copy_text( m_restart_seen, value ? value : "" );
-
+			note_restart( );
 			return;
 		}
 
 		// is there a new request?
+		const char* value = m_sources.m_partner_setting( m_sources.m_context, restart_setting );
 		if( !value || !value[ 0 ] || std::strcmp( value, m_restart_seen ) == 0 )
 			return;
 
@@ -287,6 +286,13 @@ namespace p2sr::coop {
 		copy_text( m_restart_seen, value );
 		if( request_id( value ) )
 			answer_restart( value );
+	}
+
+	// what the guest's setting has now is an old request.
+	void Link::note_restart( ) {
+		const char* value = m_sources.m_partner_setting( m_sources.m_context, restart_setting );
+		copy_text( m_restart_seen, value ? value : "" );
+		m_restart_known = true;
 	}
 
 	// restarts as the guest asked, and tells it how that went.
@@ -318,7 +324,7 @@ namespace p2sr::coop {
 		return true;
 	}
 
-	// ---- the guest's bookmark ------------------------------------------------------
+	// ---- the guest's requests to its host -------------------------------------------
 
 	// the version the partner speaks; 0 without P2SR.
 	std::int32_t Link::partner_protocol( ) const {
@@ -326,16 +332,47 @@ namespace p2sr::coop {
 	}
 
 	// a new connection starts the counts over.
-	void Link::teleport_follow_role( ) {
+	void Link::asks_follow_role( ) {
 		const coop_role_t role = m_sources.m_role( m_sources.m_context );
-		if( role == m_teleport_role )
+		if( role == m_ask_role )
 			return;
 
-		m_teleport_role         = role;
-		m_teleports             = 0;
-		m_teleport_window_count = 0;
-		m_teleport_pending[ 0 ] = '\0';
+		m_ask_role               = role;
+		m_teleports              = 0;
+		m_ask_window_count       = 0;
+		m_teleport_pending[ 0 ]  = '\0';
+		m_savestate_pending[ 0 ] = '\0';
 	}
+
+	// one request's line, under the id after the last one's.
+	bool Link::send_ask( const char* line ) {
+		if( !m_sources.m_ask( m_sources.m_context, line ) )
+			return false;
+
+		++m_ask_request;
+		++m_ask_window_count;
+
+		return true;
+	}
+
+	// a guest's line goes to the taker of its kind.
+	bool Link::receive_ask( std::int32_t count, const char* const* arguments ) {
+		if( !m_sources.m_events || !connected( coop_role_t::host ) )
+			return false;
+		if( count < 1 || !arguments || !arguments[ 0 ] )
+			return false;
+
+		asks_follow_role( );
+
+		if( std::strcmp( arguments[ 0 ], teleport_line_kind ) == 0 )
+			return host_take_teleport( count - 1, arguments + 1 );
+		if( std::strcmp( arguments[ 0 ], savestate_line_kind ) == 0 )
+			return host_take_savestate( count - 1, arguments + 1 );
+
+		return false;
+	}
+
+	// ---- the guest's bookmark ------------------------------------------------------
 
 	// why the guest can't ask now, for the player; null when it can.
 	const char* Link::teleport_problem( ) const {
@@ -343,8 +380,8 @@ namespace p2sr::coop {
 			return "your host doesn't run P2SR, and only the host's game can move a player";
 		if( partner_protocol( ) < coop_teleport_protocol )
 			return "your host's P2SR is older; both players need this version";
-		if( m_teleport_window_count >= max_teleports_per_second )
-			return "more than 10 loads in one second; wait a moment";
+		if( m_ask_window_count >= max_asks_per_second )
+			return "more than 10 requests in one second; wait a moment";
 
 		return nullptr;
 	}
@@ -353,47 +390,36 @@ namespace p2sr::coop {
 		if( !m_sources.m_events )
 			return false;
 
-		teleport_follow_role( );
+		asks_follow_role( );
 		if( teleport_problem( ) )
 			return false;
 
 		// the request's id: this session and the next number.
 		char id[ sizeof( m_teleport_pending ) ];
 		char line[ max_coop_line + 1 ];
-		std::snprintf( id, sizeof( id ), "%u.%u", static_cast< unsigned >( m_sources.m_session ),
-		               static_cast< unsigned >( m_teleport_request + 1 ) );
+		format_id( m_sources.m_session, m_ask_request + 1, id, sizeof( id ) );
 
 		// send it to the host.
-		if( !format_teleport_request( id, request, line, sizeof( line ) ) ||
-		    !m_sources.m_ask( m_sources.m_context, line ) )
+		if( !format_teleport_request( id, request, line, sizeof( line ) ) || !send_ask( line ) )
 			return false;
 
 		// now wait for its answer.
-		++m_teleport_request;
 		++m_teleports;
-		++m_teleport_window_count;
 		copy_text( m_teleport_pending, id );
 
 		return true;
 	}
 
-	bool Link::receive_ask( std::int32_t count, const char* const* arguments ) {
+	bool Link::host_take_teleport( std::int32_t count, const char* const* arguments ) {
 		// only a guest of the teleport protocol asks.
-		if( !m_sources.m_events || !connected( coop_role_t::host ) || partner_protocol( ) < coop_teleport_protocol )
-			return false;
-
-		// is it a teleport request?
-		if( count < 1 || !arguments || !arguments[ 0 ] )
-			return false;
-		if( std::strcmp( arguments[ 0 ], teleport_line_kind ) != 0 )
+		if( partner_protocol( ) < coop_teleport_protocol )
 			return false;
 
 		// where does it want to go?
-		teleport_follow_role( );
 		char               id[ sizeof( m_teleport_pending ) ];
 		teleport_request_t request{ };
 
-		if( !parse_teleport_request( count - 1, arguments + 1, id, sizeof( id ), request ) )
+		if( !parse_teleport_request( count, arguments, id, sizeof( id ), request ) )
 			return false;
 
 		// move the player, if the host allows it.
@@ -415,7 +441,7 @@ namespace p2sr::coop {
 			return false;
 
 		// only the latest request's answer counts, and only once.
-		teleport_follow_role( );
+		asks_follow_role( );
 		if( !m_teleport_pending[ 0 ] || std::strcmp( arguments[ 0 ], m_teleport_pending ) != 0 )
 			return false;
 

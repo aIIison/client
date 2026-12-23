@@ -187,6 +187,9 @@ namespace p2sr::coop {
 		// host's command runs, the engine refuses what the swap does (docs/re/coop.md).
 		bool receive( std::int32_t count, const char* const* arguments );
 
+		// the host's game went back, and its copy of the guest's setting with it: that one is old.
+		void savestate_loaded( );
+
 		// why the swap can't be asked for now; none when it can. from the last frame.
 		swap_blocker_t blocker( ) const noexcept;
 
@@ -238,14 +241,15 @@ namespace p2sr::coop {
 		const char* partner_name( ) const noexcept;
 
 		// the handshake: what this side says, and what it hears in each phase.
-		bool speak( swap_asker_t asker, swap_step_t step );
-		bool ours( const swap_message_t& message ) const noexcept;
-		void hear( const swap_message_t& message );
-		void hear_ask( const swap_message_t& message );
-		void hear_answer( const swap_message_t& message );
-		void hear_go( const swap_message_t& message );
-		void poll( );
-		void follow_link( );
+		bool        speak( swap_asker_t asker, swap_step_t step );
+		bool        ours( const swap_message_t& message ) const noexcept;
+		void        hear( const swap_message_t& message );
+		void        hear_ask( const swap_message_t& message );
+		void        hear_answer( const swap_message_t& message );
+		void        hear_go( const swap_message_t& message );
+		const char* read_setting( ) const;
+		void        poll( );
+		void        follow_link( );
 
 		// from one session to the next: host_swap_session.cpp.
 		void         set_target( );

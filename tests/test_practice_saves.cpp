@@ -154,7 +154,7 @@ namespace p2sr::tests {
 			return true;
 		}
 
-		// online coop refuses.
+		// online coop without the coop link refuses; test_coop_savestates.cpp has it with one.
 		bool refuses_online_coop( Practice& practice, fake_engine_t& engine ) {
 			const char* save[ 3 ]{ "p2sr_savestate", "save", "2" };
 			const char* load[ 3 ]{ "p2sr_savestate", "load", "2" };
@@ -162,33 +162,8 @@ namespace p2sr::tests {
 			engine.m_state.m_coop_role = coop_role_t::host;
 			practice.savestate( 3, save, &collect, &engine );
 			practice.savestate( 3, load, &collect, &engine );
-			if( !( engine.m_commands.size( ) == 2 && engine.said( "don't work in online coop" ) ) )
+			if( !( engine.m_commands.size( ) == 2 && engine.said( "the coop link isn't running" ) ) )
 				return false;
-
-			return true;
-		}
-
-		// a scripted test's host may, its guest may not.
-		bool lets_test_host_save( fake_engine_t& engine, practice_sources_t sources ) {
-			const char* save[ 3 ]{ "p2sr_savestate", "save", "2" };
-
-			sources.m_instant_online_test = true;
-			Practice tested;
-			if( !( tested.install( sources ) ) )
-				return false;
-
-			tested.savestate( 3, save, &collect, &engine );
-			if( !( engine.m_commands.size( ) == 3 ) )
-				return false;
-
-			engine.m_state.m_coop_role = coop_role_t::guest;
-			tested.savestate( 3, save, &collect, &engine );
-			if( !( engine.m_commands.size( ) == 3 ) )
-				return false;
-
-			tested.remove( );
-			engine.m_commands.resize( 2 );
-			engine.m_state.m_coop_role = coop_role_t::host;
 
 			return true;
 		}
@@ -215,8 +190,8 @@ namespace p2sr::tests {
 			return true;
 		}
 
-		// instant savestates go to the bridge, also in challenge mode and split screen, never in online coop;
-		// while they don't work a save says why.
+		// instant savestates go to the bridge, also in challenge mode and split screen, never in online coop
+		// without the link; while they don't work a save says why.
 		bool test_practice_instant_savestates( ) {
 			// // an engine with instant savestates.
 			fake_engine_t engine;
@@ -240,7 +215,7 @@ namespace p2sr::tests {
 			engine.m_timescale = 1.0f;
 
 			if( !( saves_in_practice( practice, engine ) && refuses_online_coop( practice, engine ) &&
-			       lets_test_host_save( engine, sources ) && works_in_splitscreen( practice, engine ) ) )
+			       works_in_splitscreen( practice, engine ) ) )
 				return false;
 
 			practice.remove( );

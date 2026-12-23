@@ -153,6 +153,7 @@ namespace p2sr::tests {
 		bool test_settings_layout( ) {
 			const bool moved = section_shown( "feature_funnel_into_portals", "Movement" ) == "Run" &&
 			                   section_shown( "guest_bookmarks", "Practice" ) == "Savestates & bookmarks" &&
+			                   section_shown( "guest_savestates", "Practice" ) == "Savestates & bookmarks" &&
 			                   section_shown( "feature_prevent_ehm", "Fixes" ) == "EHM" &&
 			                   section_shown( "ehm_slot", "Practice" ) == "EHM" &&
 			                   section_shown( "feature_triggers", "Triggers" ) == "Custom splits" &&

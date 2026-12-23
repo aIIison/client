@@ -98,6 +98,20 @@ namespace p2sr {
 		return change;
 	}
 
+	bool CmTimerTracker::loaded( float seconds ) noexcept {
+		// more than the game counts from one sample to the next, also when a few are late.
+		constexpr float jump_seconds{ 1.0f };
+
+		if( m_load_wait <= 0.0f )
+			return false;
+
+		if( seconds >= m_seconds && seconds - m_seconds < jump_seconds )
+			return false;
+
+		m_load_wait = 0.0f;
+		return true;
+	}
+
 	cm_timer_change_t CmTimerTracker::sample( bool challenge_mode, float seconds, std::int32_t tick,
 	                                          float interval ) noexcept {
 		cm_timer_change_t change{ };
@@ -106,6 +120,16 @@ namespace p2sr {
 		// game counting the same attempt from zero again (coop does, at the
 		// players' full update). the attempt goes on from the new start.
 		const bool reset = seconds < m_seconds;
+
+		// the attempt goes on from the time the host's savestate has.
+		if( loaded( seconds ) ) {
+			m_finished = false;
+			m_running  = challenge_mode && seconds > 0.0f;
+			m_seconds  = seconds;
+			m_ticks    = ticks_from_seconds( seconds, interval );
+
+			return change;
+		}
 
 		if( m_running && !challenge_mode )
 			change = stop( tick, false );
@@ -162,6 +186,7 @@ namespace p2sr {
 	cm_timer_change_t CmTimerTracker::level_end( std::int32_t tick ) noexcept {
 		const cm_timer_change_t change = m_running ? stop( tick, false ) : cm_timer_change_t{ };
 		m_finished                     = false;
+		m_load_wait                    = 0.0f;
 		m_seconds                      = 0.0f;
 		m_ticks                        = 0;
 

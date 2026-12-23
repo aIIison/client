@@ -16,9 +16,9 @@ namespace p2sr {
 
 	// the userinfo setting every P2SR client sets: a P2SR host reads it from its guest, a stock host
 	// only stores it. its value is the coop protocol: 1 the first, 2 adds the host swap, 3 sets every
-	// link setting at start, 4 adds the guest's requests. any number from 1 up is a P2SR client.
+	// link setting at start, 4 adds the guest's requests, 5 savestates. from 1 up it is a P2SR client.
 	inline constexpr const char*  coop_setting{ "p2sr_coop" };
-	inline constexpr std::int32_t coop_protocol{ 4 };
+	inline constexpr std::int32_t coop_protocol{ 5 };
 
 	// the link's userinfo settings (features/coop names each). the engine prints "GetUserSetting: cvar '<name>'
 	// unknown." whenever a host reads one its guest never sent (docs/re/coop.md), so from protocol 3 every client sets
@@ -39,6 +39,34 @@ namespace p2sr {
 		off,       // the host's bookmarks are off or unavailable
 		busy,      // the host is loading or between maps
 		failed,    // the host's server has no player for the guest
+	};
+
+	// savestates with an online partner, from protocol 5 on both sides: the host's game saves and loads,
+	// also for a guest that asks, and tells its guest, whose timer and splits then follow.
+	inline constexpr std::int32_t coop_savestate_protocol{ 5 };
+
+	// what became of a savestate of the host's.
+	enum class coop_savestate_news_t : std::uint8_t {
+		saved,
+		loaded,
+		failed,
+	};
+
+	// the host's answer to a guest that asked for one.
+	enum class coop_savestate_answer_t : std::uint8_t {
+		taken,     // it runs in a moment; the news of it follows
+		refused,   // the host's Guest savestates row is off
+		run_mode,  // the host isn't in Practice mode
+		off,       // the host's savestates are switched off
+		busy,      // the host is loading, or another savestate waits
+		empty,     // nothing is saved there on this map
+		failed,    // the host can't, for the reason that comes with it
+	};
+
+	// m_why: the reason, for failed; empty otherwise.
+	struct coop_savestate_reply_t {
+		coop_savestate_answer_t m_answer;
+		const char*             m_why;
 	};
 
 	// the guest's commands a P2SR host sends, and only to a guest whose

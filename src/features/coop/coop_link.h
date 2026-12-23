@@ -63,7 +63,8 @@ namespace p2sr::coop {
 	inline constexpr const char* teleport_line_kind{ "teleport" };
 
 	// a server drops a client that sends more than 40 string commands in a second (docs/re/coop.md).
-	inline constexpr std::uint32_t max_teleports_per_second{ 10 };
+	// a guest's requests of every kind count together.
+	inline constexpr std::uint32_t max_asks_per_second{ 10 };
 
 	// no coordinate, angle or speed in a request is larger than this.
 	inline constexpr float max_teleport_value{ 1000000.0f };
@@ -90,6 +91,35 @@ namespace p2sr::coop {
 	// finite numbers within max_teleport_value.
 	bool parse_teleport_request( std::int32_t count, const char* const* arguments, char* id, std::size_t id_size,
 	                             teleport_request_t& request ) noexcept;
+
+	// a savestate of the host's game, from the host: "savestate saved|loaded <slot>", or "savestate failed
+	// <slot> <why>" for one its guest asked for, why as one token.
+	inline constexpr const char* savestate_line_kind{ "savestate" };
+
+	// a guest's request, "savestate <session>.<request> save|load <slot>", and the host's answer to it,
+	// "savestate_answer <session>.<request> <answer> [why]".
+	inline constexpr const char* savestate_answer_kind{ "savestate_answer" };
+
+	// slots count from 1 to this.
+	inline constexpr std::size_t max_savestate_slot{ 9 };
+
+	// the host's reason, as its guest reads it.
+	inline constexpr std::size_t max_savestate_reason{ 160 };
+
+	// what a guest asks for.
+	struct savestate_request_t {
+		bool        m_load;
+		std::size_t m_slot;
+	};
+
+	// the words of the news and of the answer, and back; false for an unknown word.
+	const char* savestate_news_name( coop_savestate_news_t news ) noexcept;
+	bool        parse_savestate_news( const char* text, coop_savestate_news_t& news ) noexcept;
+	const char* savestate_answer_name( coop_savestate_answer_t answer ) noexcept;
+	bool        parse_savestate_answer( const char* text, coop_savestate_answer_t& answer ) noexcept;
+
+	// a slot as text; false unless it is a number from 1 to max_savestate_slot.
+	bool parse_savestate_slot( const char* text, std::size_t& slot ) noexcept;
 
 	// ---- sync lines ----------------------------------------------------------
 
@@ -367,6 +397,40 @@ namespace p2sr::coop {
 			return m_teleports;
 		}
 
+		// why this session's savestates can't be used with the partner, for the player; null when they can. the
+		// host's own game may still refuse one.
+		const char* savestate_problem( ) const;
+
+		// the host's half: slot was saved or loaded. keeps the attempt as its guest had it at the save, or
+		// goes back to that, and tells the guest. false when the guest couldn't be told.
+		bool savestate_done( bool load, std::size_t slot );
+
+		// the host's half: the savestate its guest asked for failed.
+		bool savestate_failed( std::size_t slot, const char* why );
+
+		// the guest's half: asks the host for one, a new request each call. false when savestate_problem or
+		// the limit per second keeps it back, or the line didn't go out.
+		bool request_savestate( const savestate_request_t& request );
+
+		// the host's half: what a request does. null answers every request with off.
+		using savestate_fn_t = coop_savestate_reply_t ( * )( void* context, const savestate_request_t& request );
+		void set_savestate_listener( savestate_fn_t listener, void* context ) noexcept {
+			m_savestate_listener = listener;
+			m_savestate_context  = context;
+		}
+
+		// the guest's half: the answer to its latest request, once, and the news of every savestate of the
+		// host's. why is empty but for a failed one. null stops.
+		using savestate_answer_fn_t = void ( * )( void* context, coop_savestate_answer_t answer, const char* why );
+		using savestate_news_fn_t   = void ( * )( void* context, coop_savestate_news_t news, std::size_t slot,
+                                                const char* why );
+		void set_savestate_answer_listener( savestate_answer_fn_t answer, savestate_news_fn_t news,
+		                                    void* context ) noexcept {
+			m_savestate_answer_listener = answer;
+			m_savestate_news_listener   = news;
+			m_savestate_guest_context   = context;
+		}
+
 		// the partner's PB for the chamber running, and its time at a split; no_time when unknown. its
 		// delta is the attempt's time there minus that.
 		std::int32_t partner_pb_ticks( ) const noexcept {
@@ -429,14 +493,27 @@ namespace p2sr::coop {
 
 		// the guest's restart request: the host reads it on its frames, the guest takes the answer line.
 		void host_poll_restart( );
+		void note_restart( );
 		void answer_restart( const char* id );
 		bool guest_take_restart( std::int32_t count, const char* const* arguments );
 
-		// the guest's bookmark: a new connection starts the counts over; the guest takes the answer line.
-		void         teleport_follow_role( );
-		void         count_teleports( float frame_time );
-		bool         guest_take_teleport( std::int32_t count, const char* const* arguments );
+		// the guest's requests: a new connection starts the counts over, one line goes to the host under a new
+		// id, and the host reads each kind.
+		void         asks_follow_role( );
+		void         count_asks( float frame_time );
+		bool         send_ask( const char* line );
+		bool         host_take_teleport( std::int32_t count, const char* const* arguments );
+		bool         host_take_savestate( std::int32_t count, const char* const* arguments );
 		std::int32_t partner_protocol( ) const;
+
+		// the guest: the answers to them, and the news of the host's savestates.
+		bool guest_take_teleport( std::int32_t count, const char* const* arguments );
+		bool guest_take_savestate_answer( std::int32_t count, const char* const* arguments );
+		bool guest_take_savestate( std::int32_t count, const char* const* arguments );
+
+		// the attempt as it is now goes into a slot, or comes back from it.
+		void keep_attempt( std::size_t slot );
+		void bring_back_attempt( std::size_t slot );
 
 		// the partner runs the client and the link is on, as role.
 		bool linked( coop_role_t role ) const;
@@ -479,8 +556,8 @@ namespace p2sr::coop {
 		void read_partner_pb( );
 		void clear_partner_pb( );
 
-		// the reset's answer, "<session>.<request>", into buffer.
-		void reset_answer( std::uint32_t session, std::uint32_t request, char* buffer, std::size_t size ) const;
+		// a request's id, "<session>.<request>", into buffer.
+		void format_id( std::uint32_t session, std::uint32_t request, char* buffer, std::size_t size ) const;
 
 		std::atomic_bool m_enabled{ true };
 		link_sources_t   m_sources{ };
@@ -519,15 +596,23 @@ namespace p2sr::coop {
 		teleport_answer_fn_t m_teleport_answer_listener{ };
 		void*                m_teleport_answer_context{ };
 
+		// the savestate: what the host does, and who hears of it on the guest.
+		savestate_fn_t        m_savestate_listener{ };
+		void*                 m_savestate_context{ };
+		savestate_answer_fn_t m_savestate_answer_listener{ };
+		savestate_news_fn_t   m_savestate_news_listener{ };
+		void*                 m_savestate_guest_context{ };
+
 		// the guest: the seconds of the window that runs, and its requests in it.
-		float         m_teleport_window{ };
-		std::uint32_t m_teleport_window_count{ };
+		float         m_ask_window{ };
+		std::uint32_t m_ask_window_count{ };
 
 		// the connection's role; the guest's request count (never reset, so an id is never used twice), and
-		// the id it waits an answer for.
-		coop_role_t   m_teleport_role{ coop_role_t::none };
-		std::uint32_t m_teleport_request{ };
+		// the ids it waits an answer for.
+		coop_role_t   m_ask_role{ coop_role_t::none };
+		std::uint32_t m_ask_request{ };
 		char          m_teleport_pending[ 32 ]{ };
+		char          m_savestate_pending[ 32 ]{ };
 		std::uint32_t m_teleports{ };
 
 		// the host's mode line: the role it belongs to, whether the guest has it, and the frames to the
@@ -592,6 +677,18 @@ namespace p2sr::coop {
 		};
 		guest_attempt_t m_guest{ };
 		bool            m_in_level{ };
+
+		// the attempt as each savestate saw it. lines arrive in order, so when the guest hears of a save it
+		// has just what the host had sent at it.
+		struct kept_attempt_t {
+			bool                                         m_kept;
+			host_attempt_t                               m_host;
+			guest_attempt_t                              m_guest;
+			std::int32_t                                 m_partner_pb;
+			std::array< std::int32_t, max_store_splits > m_partner_splits;
+			std::size_t                                  m_partner_split_count;
+		};
+		std::array< kept_attempt_t, max_savestate_slot > m_kept_attempts{ };
 
 		// the host's fullgame run as sent: a level or resume line waits until the splits before it went
 		// out.

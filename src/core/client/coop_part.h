@@ -70,6 +70,8 @@ namespace p2sr {
 		void                   connect_spawn_fix( );
 		coop::restart_answer_t restart_for_guest( );
 		coop_teleport_answer_t load_guest_bookmark( const coop::teleport_request_t& request );
+		coop_savestate_reply_t use_guest_savestate( const coop::savestate_request_t& request );
+		void                   follow_host_savestate( coop_savestate_news_t news, std::size_t slot, const char* why );
 
 		// coop_lobby.cpp: the lobby screen and the match session behind it.
 		bool                             start_lobby( );

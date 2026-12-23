@@ -504,11 +504,15 @@ namespace p2sr {
 		bool changed{ };
 
 		for( std::int32_t number = 0; number < 2; ++number ) {
-			if( !touched[ number ] || m_flags_touched[ number ] )
+			if( touched[ number ] == m_flags_touched[ number ] )
 				continue;
 
-			m_flags_touched[ number ] = true;
-			changed                   = true;
+			// a flag that isn't touched any more: a savestate of the host's took it back.
+			m_flags_touched[ number ] = touched[ number ];
+			if( !touched[ number ] )
+				continue;
+
+			changed = true;
 			m_events->dispatch( cm_flags_event_t{ number, tick } );
 		}
 

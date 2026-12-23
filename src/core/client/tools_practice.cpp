@@ -53,17 +53,22 @@ namespace p2sr {
 		sources.m_row           = tools_part_callback< &ToolsPart::row_on >;
 
 		// instant savestates, and what comes back with one besides the game.
-		sources.m_instant             = tools_part_callback< &ToolsPart::request_savestate >;
-		sources.m_instant_problem     = tools_part_callback< &ToolsPart::instant_problem >;
-		sources.m_instant_online_test = m_client->test_mode( );
-		sources.m_timer               = &m_client->run( ).m_timer;
-		sources.m_triggers            = &m_triggers;
-		sources.m_route_line          = &m_client->run( ).m_route_line;
+		sources.m_instant         = tools_part_callback< &ToolsPart::request_savestate >;
+		sources.m_drop_instant    = tools_part_callback< &ToolsPart::drop_savestate >;
+		sources.m_instant_problem = tools_part_callback< &ToolsPart::instant_problem >;
+		sources.m_timer           = &m_client->run( ).m_timer;
+		sources.m_triggers        = &m_triggers;
+		sources.m_route_line      = &m_client->run( ).m_route_line;
 
 		// a coop guest's bookmarks: only its host's server can move a player.
 		sources.m_host_problem   = tools_part_callback< &ToolsPart::host_problem >;
 		sources.m_ask_host       = tools_part_callback< &ToolsPart::ask_host >;
 		sources.m_teleport_guest = tools_part_callback< &ToolsPart::teleport_guest >;
+
+		// savestates in online coop go over the link too.
+		sources.m_partner_problem = tools_part_callback< &ToolsPart::partner_problem >;
+		sources.m_ask_savestate   = tools_part_callback< &ToolsPart::ask_savestate >;
+		sources.m_tell_guest      = tools_part_callback< &ToolsPart::tell_guest >;
 
 		return sources;
 	}
@@ -119,6 +124,10 @@ namespace p2sr {
 		return true;
 	}
 
+	void ToolsPart::drop_savestate( const char* why ) {
+		m_client->game( ).m_engine.drop_savestate( why );
+	}
+
 	void ToolsPart::savestate_done( const savestate_done_t& result ) {
 		Fixes&            fixes  = m_client->game( ).m_fixes;
 		CoopPart&         coop   = m_client->coop( );
@@ -132,6 +141,7 @@ namespace p2sr {
 		if( loaded && result.m_ok ) {
 			fixes.invalidate_render_caches( );
 			m_client->settings( ).put_options_back( );
+			coop.m_host_swap.savestate_loaded( );
 		}
 
 		// the load let go of every held button, the partner view's too.
@@ -188,5 +198,27 @@ namespace p2sr {
 
 	bool ToolsPart::teleport_guest( const vector_t* position, const vector_t* angles, const vector_t* velocity ) {
 		return m_client->game( ).m_engine.teleport( 1, position, angles, velocity );
+	}
+
+	// -- savestates in online coop --
+
+	// why this partner's game couldn't follow one; null when it can.
+	const char* ToolsPart::partner_problem( ) const {
+		if( !m_client->feature_available( feature_t::coop_link ) )
+			return "the coop link couldn't start, so your partner's game couldn't follow";
+
+		return m_client->coop( ).m_coop_link.savestate_problem( );
+	}
+
+	bool ToolsPart::ask_savestate( bool load, std::size_t slot ) {
+		return m_client->coop( ).m_coop_link.request_savestate( { load, slot } );
+	}
+
+	bool ToolsPart::tell_guest( coop_savestate_news_t news, std::size_t slot, const char* why ) {
+		coop::Link& link = m_client->coop( ).m_coop_link;
+		if( news == coop_savestate_news_t::failed )
+			return link.savestate_failed( slot, why );
+
+		return link.savestate_done( news == coop_savestate_news_t::loaded, slot );
 	}
 }

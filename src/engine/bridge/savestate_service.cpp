@@ -62,6 +62,15 @@ namespace p2sr {
 		return true;
 	}
 
+	void SavestateService::drop( const char* why ) {
+		if( !m_pending )
+			return;
+
+		m_pending = false;
+		force_threading( false );
+		finish( savestate_done_t{ m_op, m_slot, false, 0.0, 0, why } );
+	}
+
 	bool SavestateService::frame_start( const frame_t& frame, savestate_done_t& result ) {
 		if( !m_pending )
 			return false;
@@ -118,11 +127,7 @@ namespace p2sr {
 	}
 
 	void SavestateService::level_shutdown( ) {
-		if( m_pending ) {
-			m_pending = false;
-			force_threading( false );
-			finish( savestate_done_t{ m_op, m_slot, false, 0.0, 0, "the level changed" } );
-		}
+		drop( "the level changed" );
 
 		if( available( ) )
 			savestates::level_shutdown( );

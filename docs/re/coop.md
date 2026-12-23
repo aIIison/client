@@ -196,12 +196,33 @@ host with a stock guest: nothing new on either console with `developer 1`. Both 
   (the host's own server then handles it; adding that hook is engine/ work and needs an issue).
   A guest's bookmark load (#1040, coop protocol 4) uses the `cmd` route, with no new hook:
   [A guest's requests to its host](#a-guests-requests-to-its-host-p2sr_coop_ask-1040).
+  A guest's savestates (#1626, coop protocol 5) go the same way: "Savestates over the link" below.
 - **What the guest shows:** the host's times as soon as they arrive; until then its own local
   timer, then corrected to the host's tick when the command arrives (about one round trip).
 - **The official time** is still `ScoreboardTempUpdate`, which both players get from the game
   itself; the synced time must match it to the centisecond, which task 3.12 can test.
 - **With a stock partner:** no sync; each player times locally from what it can see, and a guest
   uses `ScoreboardTempUpdate` for the final time.
+
+**Savestates over the link (#1626, `src/features/coop/coop_link_savestates.cpp`).** Only the host's game saves
+and loads ([savestates_online.md](savestates_online.md)); both players need coop protocol 5.
+- **The guest asks:** `cmd p2sr_coop_ask savestate <session>.<request> save|load <slot>`, within the same 10
+  requests a second as its bookmarks.
+- **The host answers:** `savestate_answer <id> <answer> [why]` on the sync channel. The answers are `taken`,
+  `refused`, `run`, `off`, `busy`, `empty` and `failed`; why is one token, coded as a split's name is.
+- **The host tells:** `savestate saved|loaded <slot>` after every save and load, its own too, and
+  `savestate failed <slot> <why>` only for one the guest asked for.
+- **What follows a load:** both links keep their half of the attempt with each slot at a save and put it back
+  at a load, the attempt number included, so the lines after the load still fit. The guest's timer, splits and
+  route line go back when the line arrives, about half a second before its world jumps.
+- **The guest's own clock:** its challenge mode seconds jump with the host's, down or (after a restart) up.
+  `CmTimerTracker` would take that for a new attempt, so for five seconds after the line it takes the first
+  jump as the load's (`EngineBridge::expect_host_load`).
+- **What goes back with the host's game:** the end flags touched so far, and the server's copy of the guest's
+  settings (it is game memory; read in the code, not tried). An old restart or host swap request there would
+  look new, so the host notes both again after a load (`Link::note_restart`, `HostSwap::savestate_loaded`).
+- **One at a time:** a guest waits for what it asked for before it asks again. A save or load the host took is
+  dropped when the host leaves Practice before it ran, and both players read why.
 
 **As built (#104, `src/features/coop/coop_link.cpp`, `coop::Link`).** The host's CM timer
 events become lines for `p2sr_coop_sync` (`EngineBridge::send_coop_sync`):
@@ -576,7 +597,7 @@ yes|no` for the current session.
   <z> <pitch> <yaw> <roll> <vx> <vy> <vz>` (`EngineBridge::send_coop_ask`), and only to a host
   whose hello said protocol 4 or later, so a stock host never gets it and never prints `Unknown
   command`. The host checks the request and answers on the sync channel (`teleport <id> <answer>`).
-  The guest sends at most 10 requests a second (`max_teleports_per_second`), well under the
+  The guest sends at most 10 requests a second (`max_asks_per_second`), well under the
   quota. The host's own console also reaches the command (the local console runs `FCVAR_GAMEDLL`
   commands with the host as command client, `0x10158f70`); it gets the same checks, so it can only
   do what the host's practice tools already can.

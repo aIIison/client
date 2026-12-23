@@ -85,12 +85,14 @@ namespace p2sr::coop {
 		m_restart_seen[ 0 ]    = '\0';
 		m_restart_pending[ 0 ] = '\0';
 
-		// the guest's bookmark.
-		m_teleport_window       = 0.0f;
-		m_teleport_window_count = 0;
-		m_teleport_role         = coop_role_t::none;
-		m_teleports             = 0;
-		m_teleport_pending[ 0 ] = '\0';
+		// the guest's bookmark and savestate.
+		m_ask_window             = 0.0f;
+		m_ask_window_count       = 0;
+		m_ask_role               = coop_role_t::none;
+		m_teleports              = 0;
+		m_teleport_pending[ 0 ]  = '\0';
+		m_savestate_pending[ 0 ] = '\0';
+		m_kept_attempts.fill( { } );
 
 		clear_partner_pb( );
 	}
@@ -128,8 +130,9 @@ namespace p2sr::coop {
 		m_host                      = { };
 		m_host.m_attempt            = attempt;
 
-		// the guest starts with nothing.
+		// the guest starts with nothing, and no savestate of the last connection fits this one.
 		m_guest = { };
+		m_kept_attempts.fill( { } );
 		clear_partner_pb( );
 		fullgame_role_changed( );
 	}
@@ -275,6 +278,10 @@ namespace p2sr::coop {
 			taken = guest_take_restart( count - 1, arguments + 1 );
 		else if( is( teleport_line_kind ) )
 			taken = guest_take_teleport( count - 1, arguments + 1 );
+		else if( is( savestate_line_kind ) )
+			taken = guest_take_savestate( count - 1, arguments + 1 );
+		else if( is( savestate_answer_kind ) )
+			taken = guest_take_savestate_answer( count - 1, arguments + 1 );
 		else if( is( spawn_line_kind ) )
 			taken = guest_take_spawn( count - 1, arguments + 1 );
 
@@ -307,7 +314,7 @@ namespace p2sr::coop {
 	void Link::take_reset( const sync_line_t& line ) {
 		// tell the host it arrived.
 		char answer[ 32 ];
-		reset_answer( line.m_session, line.m_attempt, answer, sizeof( answer ) );
+		format_id( line.m_session, line.m_attempt, answer, sizeof( answer ) );
 		m_sources.m_set_setting( m_sources.m_context, reset_setting, answer );
 
 		// the lobby shows this player's progress as reset.

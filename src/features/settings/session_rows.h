@@ -129,6 +129,7 @@ namespace p2sr::settings {
 	    { "savestate_slot", savestate_section, false },
 	    { "bookmark_slot", savestate_section, false },
 	    { "guest_bookmarks", savestate_section, true, false, session_when::hosting },
+	    { "guest_savestates", savestate_section, true, false, session_when::hosting },
 	    { "tool_segment_loop", "Segment loops", false },
 	    { "split_loop_start", "Segment loops", true },
 	    { "split_loop_end", "Segment loops", true },
