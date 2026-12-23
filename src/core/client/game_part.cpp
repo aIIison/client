@@ -181,8 +181,8 @@ namespace p2sr {
 		map_sources.m_cvar    = member_callback< &Client::game, &GamePart::m_engine, &EngineBridge::cvar >;
 		map_sources.m_run     = member_callback< &Client::run_command >;
 		map_sources.m_failed  = []( void* context, const char* why ) {
-            static_cast< Client* >( context )->require( false,
-			                                             ( std::string{ "map from challenge mode: " } + why ).c_str( ) );
+            const std::string problem = std::string{ "map from challenge mode: " } + why;
+            static_cast< Client* >( context )->require( false, problem.c_str( ) );
 		};
 
 		m_client->require( m_map_from_challenge.install( map_sources ), "map from challenge mode couldn't start" );

@@ -99,8 +99,9 @@ namespace p2sr {
 			return;
 		const bool restart = !run && m_client->loading( ).can_restart( );
 
-		const char*                         title = m_client->loading( ).m_instant_session ? "Restart for runs"
-		                                                                                   : "Restart with instant savestates";
+		const char* title = m_client->loading( ).m_instant_session ? "Restart for runs"
+		                                                           : "Restart with instant savestates";
+
 		settings::SettingsScreen::open_fn_t on_click{ };
 		if( restart )
 			on_click = []( void* context ) {

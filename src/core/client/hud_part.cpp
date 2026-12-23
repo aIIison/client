@@ -52,9 +52,9 @@ namespace p2sr {
 			sources.m_demo_player_context = &client;
 			sources.m_demo_player         = []( void* context ) {
                 auto& client = *static_cast< Client* >( context );
-                return client.demos( ).m_playback.own_demo( )
-				                   ? client.demos( ).m_demo_values.at( client.demos( ).m_demo_start_engine.playback_tick( ) )
-				                   : player_state_t{ };
+                if( !client.demos( ).m_playback.own_demo( ) )
+                    return player_state_t{ };
+                return client.demos( ).m_demo_values.at( client.demos( ).m_demo_start_engine.playback_tick( ) );
 			};
 
 			// the position's eye: the view offset of the player it shows.
