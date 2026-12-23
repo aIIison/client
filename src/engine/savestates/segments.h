@@ -39,9 +39,13 @@ namespace p2sr::savestates::segments {
 	// the other threads are stopped. false when they don't all fit.
 	bool lay_out( layout_t& layout, std::size_t offset, std::size_t store_size );
 
-	// makes the segment ready to be copied back: pages its owner decommitted
-	// since the save are committed again, because the restored owner believes they
-	// are. false when its memory is gone or was made read-only.
-	bool make_restorable( const layout_t& layout, std::size_t index );
+	// whether every module section can be copied back. a heap that goes back without
+	// them leaves the game with pointers into nothing.
+	bool modules_writable( const layout_t& layout );
+
+	// makes a segment behind the modules' ready to be copied back: pages its
+	// owner decommitted since the save are committed again, because the restored
+	// owner believes they are. false when its memory is gone or was made read-only.
+	bool make_restorable( const segment_t& segment );
 
 }
