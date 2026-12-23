@@ -1,4 +1,5 @@
 #include "config.h"
+#include "console.h"
 #include "console/console.h"
 #include "console/console_logic.h"
 #include "console_log.h"
@@ -13,9 +14,11 @@
 #include "text.h"
 #include "ui.h"
 
+#include <cstdarg>
 #include <cstdio>
 #include <cstring>
 #include <string>
+#include <thread>
 
 namespace p2sr::tests {
 	namespace {
@@ -972,7 +975,44 @@ namespace p2sr::tests {
 			return refused && installed && waiting && events.listener_count( event_t::frame ) == 0;
 		}
 
+		// what the console was given, instead of tier0's Msg.
+		std::string g_printed;
+
+		void P2SR_CDECL keep_printed( const char* format, ... ) {
+			char    text[ 256 ];
+			va_list arguments;
+			va_start( arguments, format );
+			std::vsnprintf( text, sizeof( text ), format, arguments );
+			va_end( arguments );
+			g_printed += text;
+		}
+
+		// another thread's line waits for the main thread's next frame.
+		bool test_other_thread_prints( ) {
+			console_connect( &keep_printed );
+			g_printed.clear( );
+
+			std::string seen_by_thread;
+			std::thread printer{ [ & ] {
+				console_print( "from a thread\n" );
+				console_flush( );
+				seen_by_thread = g_printed;
+			} };
+			printer.join( );
+			const bool waits = seen_by_thread.empty( ) && g_printed.empty( );
+
+			// once, and in one piece.
+			console_flush( );
+			const bool printed = g_printed == "from a thread\n";
+			console_flush( );
+			const bool once = g_printed == "from a thread\n";
+
+			console_connect( nullptr );
+			return waits && printed && once;
+		}
+
 		const test_t tests[]{
+		    { "console text from another thread", &test_other_thread_prints },
 		    { "console log lines", &test_log_lines },
 		    { "console log long lines", &test_log_long_lines },
 		    { "console line editor", &test_line_editor },
