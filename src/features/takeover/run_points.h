@@ -43,6 +43,10 @@ namespace p2sr::takeover {
 	inline constexpr std::int32_t stop_ticks{ static_cast< std::int32_t >( ticks_per_second ) / 2 };
 	inline constexpr float        stop_speed{ 10.0f };
 
+	// the runner has left the start once they are this far from it, in units across: out of the arrival elevator,
+	// however far that rode. a stop before then is the start itself, no point.
+	inline constexpr float start_reach{ 128.0f };
+
 	// a run's points in the order they happen. final_ticks is the run's time, splits its splits
 	// (triggers::replay_splits), none when they aren't known. a run with more than max_points merges points that
 	// are further apart.

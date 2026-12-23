@@ -205,6 +205,25 @@ namespace p2sr::tests {
 			                    { 498, point_kind_t::trip, "Portal trip 2" } } );
 		}
 
+		// the arrival elevator rides up and stands, and the runner shifts about in it: all of that is the start. the
+		// first stop after they left it is a point.
+		bool test_stop_in_elevator( ) {
+			replay_demo_t demo = walking_run( );
+
+			for( demo_moment_t& moment : demo.m_moments ) {
+				const std::int32_t ticks = moment.m_tick - run_start;
+				vector_t&          at    = moment.m_position;
+
+				// up to 100, a step aside at 150, and out of it from 200 on.
+				if( ticks <= 200 )
+					at = { ticks < 150 ? 0.0f : 20.0f, 0.0f, static_cast< float >( std::min( ticks, 100 ) ) * 4.0f };
+				else
+					at = { static_cast< float >( std::min( ticks, 400 ) - 180 ), 0.0f, 400.0f };
+			}
+
+			return all_match( find_points( demo, run_ticks, nullptr, 0 ), { { 400, point_kind_t::stop, "Stop" } } );
+		}
+
 		// a trip between two portals so near each other that the step alone doesn't tell.
 		bool test_near_portals( ) {
 			replay_demo_t demo = walking_run( );
@@ -312,6 +331,7 @@ namespace p2sr::tests {
 		    { "run points merges", test_merges },
 		    { "run points start and end", test_start_and_end },
 		    { "run points trips and stops", test_trips_and_stops },
+		    { "run points stop in the elevator", test_stop_in_elevator },
 		    { "run points near portals", test_near_portals },
 		    { "run points most", test_most_points },
 		    { "run points board demos", test_board_demos },

@@ -8,6 +8,7 @@
 #include "text.h"
 
 #include <algorithm>
+#include <cmath>
 #include <cstdlib>
 #include <cstring>
 #include <string>
@@ -143,11 +144,30 @@ namespace p2sr::takeover {
 			}
 		}
 
+		// the first moment the runner is out of the start; the count of them when they never are.
+		std::size_t left_start( const found_t& found, const std::vector< demo_moment_t >& moments ) noexcept {
+			std::size_t start{ };
+
+			// a coop demo has moments from before the run.
+			while( start < moments.size( ) && moments[ start ].m_tick < found.m_run_start )
+				++start;
+
+			for( std::size_t index = start; index < moments.size( ); ++index ) {
+				const vector_t& from = moments[ start ].m_position;
+				const vector_t& at   = moments[ index ].m_position;
+
+				if( std::hypot( at.m_x - from.m_x, at.m_y - from.m_y ) > start_reach )
+					return index;
+			}
+
+			return moments.size( );
+		}
+
 		void add_stops( found_t& found, const std::vector< demo_moment_t >& moments ) {
-			std::size_t first{ };
+			std::size_t first = left_start( found, moments );
 
 			// each stretch without a move, from its first moment to its last.
-			for( std::size_t index = 1; index <= moments.size( ); ++index ) {
+			for( std::size_t index = first + 1; index <= moments.size( ); ++index ) {
 				if( index < moments.size( ) && stood_still( moments[ index - 1 ], moments[ index ] ) )
 					continue;
 
