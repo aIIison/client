@@ -5,6 +5,7 @@
 #include "interfaces/server.h"
 #include "interfaces/trace.h"
 
+#include <algorithm>
 #include <cstddef>
 #include <cstdint>
 #include <limits>
@@ -63,7 +64,12 @@ namespace p2sr {
 		// a coop guest's host loaded a savestate: if the value jumps within the next
 		// seconds, up or down, that one's time came back and no attempt starts or ends.
 		void expect_load( ) noexcept {
-			m_load_samples = load_samples;
+			m_load_wait = load_seconds;
+		}
+
+		// real time between two samples, which come at any frame rate.
+		void time_passed( float seconds ) noexcept {
+			m_load_wait = ( std::max )( m_load_wait - seconds, 0.0f );
 		}
 
 		bool running( ) const noexcept {
@@ -76,8 +82,8 @@ namespace p2sr {
 		}
 
 	private:
-		// five seconds; the guest's game follows a load in about half a second.
-		static constexpr std::int32_t load_samples{ 300 };
+		// the guest's game follows a load in about half a second.
+		static constexpr float load_seconds{ 5.0f };
 
 		cm_timer_change_t stop( std::int32_t tick, bool finished ) noexcept;
 
@@ -85,10 +91,10 @@ namespace p2sr {
 		bool loaded( float seconds ) noexcept;
 
 		bool         m_running{ };
-		bool         m_finished{ };      // stopped at the flags; waits for a reset or a new level
-		std::int32_t m_load_samples{ };  // how many more samples may be the jump of a load
-		float        m_seconds{ };       // the last value seen
-		std::int32_t m_ticks{ };         // the last value seen, in ticks
+		bool         m_finished{ };   // stopped at the flags; waits for a reset or a new level
+		float        m_load_wait{ };  // for how many more seconds a jump may be a load's
+		float        m_seconds{ };    // the last value seen
+		std::int32_t m_ticks{ };      // the last value seen, in ticks
 	};
 
 	// the game's own start of a coop run (docs/re/coop.md "The run's start"),

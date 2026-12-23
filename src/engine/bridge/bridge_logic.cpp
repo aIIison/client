@@ -102,14 +102,13 @@ namespace p2sr {
 		// more than the game counts from one sample to the next, also when a few are late.
 		constexpr float jump_seconds{ 1.0f };
 
-		if( !m_load_samples )
+		if( m_load_wait <= 0.0f )
 			return false;
 
-		--m_load_samples;
 		if( seconds >= m_seconds && seconds - m_seconds < jump_seconds )
 			return false;
 
-		m_load_samples = 0;
+		m_load_wait = 0.0f;
 		return true;
 	}
 
@@ -187,7 +186,7 @@ namespace p2sr {
 	cm_timer_change_t CmTimerTracker::level_end( std::int32_t tick ) noexcept {
 		const cm_timer_change_t change = m_running ? stop( tick, false ) : cm_timer_change_t{ };
 		m_finished                     = false;
-		m_load_samples                 = 0;
+		m_load_wait                    = 0.0f;
 		m_seconds                      = 0.0f;
 		m_ticks                        = 0;
 

@@ -218,6 +218,11 @@ and loads ([savestates_online.md](savestates_online.md)); both players need coop
 - **The guest's own clock:** its challenge mode seconds jump with the host's, down or (after a restart) up.
   `CmTimerTracker` would take that for a new attempt, so for five seconds after the line it takes the first
   jump as the load's (`EngineBridge::expect_host_load`).
+- **What goes back with the host's game:** the end flags touched so far, and the server's copy of the guest's
+  settings (it is game memory; read in the code, not tried). An old restart or host swap request there would
+  look new, so the host notes both again after a load (`Link::note_restart`, `HostSwap::savestate_loaded`).
+- **One at a time:** a guest waits for what it asked for before it asks again. A save or load the host took is
+  dropped when the host leaves Practice before it ran, and both players read why.
 
 **As built (#104, `src/features/coop/coop_link.cpp`, `coop::Link`).** The host's CM timer
 events become lines for `p2sr_coop_sync` (`EngineBridge::send_coop_sync`):

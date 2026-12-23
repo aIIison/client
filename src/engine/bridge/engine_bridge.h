@@ -33,6 +33,7 @@
 #include "world/scene_depth.h"
 #include "steam_user.h"
 
+#include <array>
 #include <atomic>
 #include <chrono>
 #include <cstddef>
@@ -117,7 +118,16 @@ namespace p2sr {
 		// start of a later frame; done runs once it did, on the game thread. the bridge's own level and challenge
 		// mode timer tracking come back with a load. false when one is waiting already or they aren't available.
 		bool request_savestate( savestate_op_t op, std::size_t slot, savestate_done_fn_t done, void* context ) {
-			return m_savestates.request( op, slot, done, context );
+			if( !m_savestates.request( op, slot, done, context ) )
+				return false;
+
+			m_guest_wait = { };
+			return true;
+		}
+
+		// the one that waits doesn't run; whoever asked hears why.
+		void drop_savestate( const char* why ) {
+			m_savestates.drop( why );
 		}
 
 		bool instant_savestates( ) const noexcept {
@@ -1093,6 +1103,9 @@ namespace p2sr {
 		bool m_hooked[ event_count ]{ };
 		bool m_guest_source[ event_count ]{ };
 
+		// who touched the end flags in this attempt, the local player first.
+		using player_flags_t = std::array< bool, 2 >;
+
 		// frame and level state.
 		LevelTracker   m_level;
 		CmTimerTracker m_cm_timer;
@@ -1105,6 +1118,7 @@ namespace p2sr {
 			LevelTracker   m_level;
 			CmTimerTracker m_cm_timer;
 			RunStartHold   m_run_start;
+			player_flags_t m_flags_touched;
 		};
 
 		SavestateService                      m_savestates;
@@ -1166,7 +1180,7 @@ namespace p2sr {
 		// paint_at's texels: the engine grows it, and it is kept so a query
 		// allocates only when an area has more texels than any before.
 		mutable CUtlVector< std::uint8_t > m_paint_colors{ };
-		bool                               m_flags_touched[ 2 ]{ };
+		player_flags_t                     m_flags_touched{ };
 		std::uint32_t m_buttons_seen[ 2 ]{ };  // every command's buttons since the last snapshot, per player
 		struct command_source_t {
 			command_source_fn_t m_source;

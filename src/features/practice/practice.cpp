@@ -398,8 +398,11 @@ namespace p2sr::practice {
 	// ---- events -------------------------------------------------------------------------
 
 	void Practice::on_mode( const mode_changed_event_t& event ) {
-		// run mode: nothing of the tools may stay.
+		// run mode: nothing of the tools may stay, nor a savestate come after it.
 		if( event.m_mode == run_mode_t::run ) {
+			if( m_sources.m_drop_instant )
+				m_sources.m_drop_instant( m_sources.m_context, "Practice mode ended" );
+
 			stop_segment( );
 			restore( );
 
@@ -420,6 +423,9 @@ namespace p2sr::practice {
 
 	void Practice::on_map( const map_loaded_event_t& event ) {
 		stop_segment( );
+
+		// a new level never hears of what this guest asked for before it.
+		m_asked = { };
 
 		// another map drops the instant savestates; a reload of this one keeps them.
 		const char* map = event.m_map ? event.m_map : "";

@@ -195,6 +195,18 @@ namespace p2sr::coop {
 	}
 
 	// the guest's setting as the host reads it: only a change is a message.
+	// the guest's setting, null without one that fits.
+	const char* HostSwap::read_setting( ) const {
+		const char* value = m_actions.m_read ? m_actions.m_read( m_actions.m_context ) : nullptr;
+		return value && std::strlen( value ) < sizeof( m_seen ) ? value : nullptr;
+	}
+
+	void HostSwap::savestate_loaded( ) {
+		const char* value = m_seen_known ? read_setting( ) : nullptr;
+		if( value )
+			copy_text( m_seen, value );
+	}
+
 	void HostSwap::poll( ) {
 		// time to look again?
 		m_poll += m_frame.m_frame_time;
@@ -204,10 +216,8 @@ namespace p2sr::coop {
 		m_poll = 0.0f;
 
 		// did it change?
-		const char* value = m_actions.m_read ? m_actions.m_read( m_actions.m_context ) : nullptr;
-		if( !value || std::strlen( value ) >= sizeof( m_seen ) )
-			return;
-		if( m_seen_known && std::strcmp( value, m_seen ) == 0 )
+		const char* value = read_setting( );
+		if( !value || ( m_seen_known && std::strcmp( value, m_seen ) == 0 ) )
 			return;
 
 		const bool first = !m_seen_known;

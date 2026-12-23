@@ -764,6 +764,31 @@ namespace p2sr::tests {
 			return first && second && kept && world.idle( ) && world.hosted_by( world.m_guest );
 		}
 
+		// a savestate takes the host's copy of the guest's setting back: the old ask there is no new one, and
+		// the guest's next is.
+		bool test_swap_after_savestate( ) {
+			swap_world_t world;
+
+			// the guest asked, and withdrew it.
+			world.m_guest.m_swap.act( );
+			const std::string old_ask = world.m_guest.m_setting;
+			world.run( 0.5f );
+			world.m_guest.m_swap.act( );
+			world.run( 1.0f );
+			const bool withdrawn = world.idle( ) && world.m_guest.m_setting != old_ask;
+
+			// the host loads a savestate from in between.
+			world.m_guest.m_setting = old_ask;
+			world.m_host.m_swap.savestate_loaded( );
+			world.run( 1.0f );
+			const bool quiet = world.idle( );
+
+			world.m_guest.m_swap.act( );
+			world.run( 0.5f );
+
+			return withdrawn && quiet && world.m_host.m_swap.phase( ) == coop::swap_phase_t::asked;
+		}
+
 		// no entry, or a greyed one that says why.
 		bool entry_refused( const coop::swap_view_t& view, bool shown ) {
 			return shown ? view.m_shown && !view.m_can_act && !view.m_waiting && text_is( view.m_title, "Swap host" ) &&
@@ -964,6 +989,7 @@ namespace p2sr::tests {
 		    { "coop swap guest asks", test_swap_guest_asks },
 		    { "coop swap both ask", test_swap_both_ask },
 		    { "coop swap withdrawn", test_swap_withdrawn },
+		    { "coop swap after savestate", test_swap_after_savestate },
 		    { "coop swap stock partner", test_swap_stock_partner },
 		    { "coop swap timeout", test_swap_timeout },
 		    { "coop swap link drop", test_swap_link_drop },
