@@ -314,7 +314,7 @@ namespace p2sr::fullgame {
 	}
 
 	void FullgameScreen::run_fetch( ) {
-		// the run's links, into the cache folder.
+		// the run's links; the demos go to run_demos/<run id> in the user data folder.
 		run_demos::options_t options{ };
 		options.m_user_data         = m_user_data.c_str( );
 		options.m_user_agent        = m_user_agent.c_str( );

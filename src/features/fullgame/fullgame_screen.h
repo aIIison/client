@@ -162,8 +162,8 @@ namespace p2sr::fullgame {
 
 		void set_badge( const run_mode::badge_t& badge );
 
-		// keyboard: Left/Right the group, Up/Down the category, Enter Play, P Practice, C Continue, S the
-		// stats, Tab the next start the client has (while the start choice shows), Escape back to the menu.
+		// keyboard: Left/Right the group, Up/Down the category, Enter Play, P Practice, C Continue, B the board,
+		// Tab the next start the client has (while the start choice shows), Escape back to the menu.
 		void key( std::int32_t key );
 
 		// a group picks its first offered category.

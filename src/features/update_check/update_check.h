@@ -314,7 +314,7 @@ namespace p2sr::update_check {
 	private:
 		// what the worker runs next.
 		enum class job_t : std::uint8_t {
-			check,    // a release's daily check
+			check,    // a release's check, at every start
 			offers,   // a development build reads what it can install
 			install,  // and stages the one the player confirmed
 		};

@@ -91,7 +91,7 @@ namespace p2sr::fullgame {
 		bool                                          m_has_start_note;
 		char                                          m_start_note[ 640 ];  // which saves this client is missing
 
-		// Continue: "autosave · 5 min ago", or why it's off.
+		// Continue: "Autosave · 5 min ago", or why it's off.
 		bool m_has_continue;
 		char m_continue[ 96 ];
 	};

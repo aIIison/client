@@ -117,7 +117,7 @@ namespace p2sr::update_check {
 	}
 
 	bool UpdateCheck::read_settings( Config& config ) {
-		// the three Updates rows. pre-releases count until the first full release is out.
+		// the three Updates rows. pre-releases count unless the player turns them off.
 		const setting_info_t rows[]{
 		    setting_row( setting_name, "Check for updates",
 		                 "At every start, ask whether a newer P2SR Client is out and say so." ),
@@ -246,7 +246,7 @@ namespace p2sr::update_check {
 
 			return "Version " + result.m_latest + " is downloaded: it installs the next time you start.";
 		case update_state_t::unreachable:
-			return "The check couldn't reach the releases. It tries again tomorrow.";
+			return "The check couldn't reach the releases. It tries again at the next start.";
 		default:
 			return { };
 		}
