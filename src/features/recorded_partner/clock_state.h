@@ -53,8 +53,8 @@ namespace p2sr::recorded_partner {
 		link_state_t m_state;
 	};
 
-	// the clock, the links' and the ties' states as a savestate saw them, and
-	// why the partner was off its track (none: on it): a load puts them back.
+	// the clock, the links' and the ties' states as a savestate saw them, why the partner was off its track (none:
+	// on it) and what its damage was before the run: a load puts them back.
 	struct clock_save_t {
 		bool                        m_kept{ };  // false: nothing saved
 		std::int32_t                m_start_tick{ -1 };
@@ -65,6 +65,7 @@ namespace p2sr::recorded_partner {
 		bool                        m_ended{ };
 		body_reason_t               m_fell{ body_reason_t::none };
 		vector_t                    m_off{ };  // how far beside its path it was (partner_aside.h)
+		std::uint8_t                m_damage{ };
 		std::vector< link_state_t > m_links;
 		std::vector< link_state_t > m_holds;
 		std::vector< tie_state_t >  m_ties;
