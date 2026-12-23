@@ -8,11 +8,10 @@
 #include <cstdint>
 #include <cstring>
 
-// on Linux the game's window is an SDL2 window (launcher.so creates it; see
-// docs/re/loader.md). Its events are routed through an SDL event filter,
-// chained to any filter that was there before: SDL calls the filter as each
-// event is queued, and an event the filter drops never reaches the game.
-// SDL2 is the game's own copy, found already loaded; nothing is linked.
+// on Linux the game's window is an SDL2 window (docs/re/loader.md). its events are
+// routed through an SDL event filter, chained to any filter that was there before:
+// SDL calls it as each event is queued, and an event it drops never reaches the
+// game. SDL2 is the game's own copy, found already loaded.
 namespace p2sr::os {
 	namespace {
 		using event_filter_fn_t = int ( * )( void* data, void* event );
@@ -42,6 +41,11 @@ namespace p2sr::os {
 		std::atomic_bool  g_active{ };
 		bool              g_subscribed{ };
 
+		template < typename function_t >
+		void find_function( void* library, const char* name, function_t& function ) noexcept {
+			function = reinterpret_cast< function_t >( dlsym( library, name ) );
+		}
+
 		// the process's SDL2, if the game (or the sandbox) loaded one.
 		bool load_sdl( ) noexcept {
 			if( g_sdl.m_set_event_filter )
@@ -52,21 +56,14 @@ namespace p2sr::os {
 				return false;
 
 			sdl_t sdl{ };
-			sdl.m_set_event_filter =
-			    reinterpret_cast< decltype( sdl.m_set_event_filter ) >( dlsym( library, "SDL_SetEventFilter" ) );
-			sdl.m_get_event_filter =
-			    reinterpret_cast< decltype( sdl.m_get_event_filter ) >( dlsym( library, "SDL_GetEventFilter" ) );
-			sdl.m_get_window_id =
-			    reinterpret_cast< decltype( sdl.m_get_window_id ) >( dlsym( library, "SDL_GetWindowID" ) );
-			sdl.m_get_window_size =
-			    reinterpret_cast< decltype( sdl.m_get_window_size ) >( dlsym( library, "SDL_GetWindowSize" ) );
-			sdl.m_create_surface_from = reinterpret_cast< decltype( sdl.m_create_surface_from ) >(
-			    dlsym( library, "SDL_CreateRGBSurfaceFrom" ) );
-			sdl.m_set_window_icon =
-			    reinterpret_cast< decltype( sdl.m_set_window_icon ) >( dlsym( library, "SDL_SetWindowIcon" ) );
-			sdl.m_free_surface =
-			    reinterpret_cast< decltype( sdl.m_free_surface ) >( dlsym( library, "SDL_FreeSurface" ) );
-			sdl.m_push_event = reinterpret_cast< decltype( sdl.m_push_event ) >( dlsym( library, "SDL_PushEvent" ) );
+			find_function( library, "SDL_SetEventFilter", sdl.m_set_event_filter );
+			find_function( library, "SDL_GetEventFilter", sdl.m_get_event_filter );
+			find_function( library, "SDL_GetWindowID", sdl.m_get_window_id );
+			find_function( library, "SDL_GetWindowSize", sdl.m_get_window_size );
+			find_function( library, "SDL_CreateRGBSurfaceFrom", sdl.m_create_surface_from );
+			find_function( library, "SDL_SetWindowIcon", sdl.m_set_window_icon );
+			find_function( library, "SDL_FreeSurface", sdl.m_free_surface );
+			find_function( library, "SDL_PushEvent", sdl.m_push_event );
 
 			// the game keeps SDL loaded for its whole life, so the reference
 			// NOLOAD took is simply never released.
@@ -77,24 +74,45 @@ namespace p2sr::os {
 			return true;
 		}
 
-		int filter( void* data, void* event ) {
-			static_cast< void >( data );
+		// hands an event to the listener, which hears all of its parts; true when one
+		// of them must not reach the game.
+		bool consumed( const void* event ) {
+			input_event_t events[ 8 ];
+			const int     count = decode_sdl_event( event, g_window_id, events, 8 );
+			bool          any   = false;
 
-			if( g_active.load( std::memory_order_acquire ) ) {
-				input_event_t events[ 8 ];
-				const int     count    = decode_sdl_event( event, g_window_id, events, 8 );
-				bool          consumed = false;
-
-				for( int index = 0; index < count; ++index )
-					consumed = ( g_listener( g_context, events[ index ] ) &&
-					             !always_reaches_game( events[ index ].m_kind ) ) ||
-					           consumed;
-
-				if( consumed )
-					return 0;
+			for( int index = 0; index < count; ++index ) {
+				const bool taken = g_listener( g_context, events[ index ] );
+				if( taken && !always_reaches_game( events[ index ].m_kind ) )
+					any = true;
 			}
 
+			return any;
+		}
+
+		int filter( void*, void* event ) {
+			if( g_active.load( std::memory_order_acquire ) && consumed( event ) )
+				return 0;
+
 			return g_previous_filter ? g_previous_filter( g_previous_data, event ) : 1;
+		}
+
+		// one key event in SDL2's stable layout, the one decode_sdl_event reads.
+		// SDL_PushEvent stamps the time and runs the event filters, as for a key from
+		// the keyboard; it returns 1 when the event was queued.
+		bool push_key( std::uint32_t window, char letter, bool pressed ) noexcept {
+			const std::uint32_t type     = pressed ? 0x300 : 0x301;  // SDL_KEYDOWN, SDL_KEYUP
+			const std::int32_t  scancode = 4 + ( letter - 'a' );     // SDL_SCANCODE_A is 4
+			const std::int32_t  keycode  = letter;                   // its lowercase character
+
+			alignas( 8 ) std::uint8_t event[ 56 ]{ };
+			std::memcpy( event, &type, sizeof( type ) );
+			std::memcpy( event + 8, &window, sizeof( window ) );
+			event[ 12 ] = pressed ? 1 : 0;
+			std::memcpy( event + 16, &scancode, sizeof( scancode ) );
+			std::memcpy( event + 20, &keycode, sizeof( keycode ) );
+
+			return g_sdl.m_push_event( event ) == 1;
 		}
 	}
 
@@ -156,8 +174,10 @@ namespace p2sr::os {
 	}
 
 	bool set_window_icon( void* window ) noexcept {
-		if( !window || !load_sdl( ) || !g_sdl.m_create_surface_from || !g_sdl.m_set_window_icon ||
-		    !g_sdl.m_free_surface )
+		if( !window || !load_sdl( ) )
+			return false;
+
+		if( !g_sdl.m_create_surface_from || !g_sdl.m_set_window_icon || !g_sdl.m_free_surface )
 			return false;
 
 		// SDL copies the pixels into the window's icon, so the surface over
@@ -179,29 +199,14 @@ namespace p2sr::os {
 		if( !window || letter < 'a' || letter > 'z' || !load_sdl( ) || !g_sdl.m_push_event )
 			return false;
 
-		// an SDL_KeyboardEvent in SDL2's stable layout, the one
-		// decode_sdl_event reads: type at 0 (SDL_KEYDOWN 0x300, SDL_KEYUP
-		// 0x301), the window id at 8, state at 12 (pressed 1, released 0),
-		// keysym.scancode at 16 (SDL_SCANCODE_A is 4), keysym.sym at 20 (a
-		// letter's keycode is its lowercase character), no modifiers.
-		// SDL_PushEvent stamps the time and runs the event filters, as for
-		// a key from the keyboard; it returns 1 when the event was queued.
-		const std::uint32_t window_id = g_sdl.m_get_window_id( window );
-		const auto          push      = [ & ]( std::uint32_t type, std::uint8_t state ) {
-            alignas( 8 ) std::uint8_t event[ 56 ]{ };
-            const std::int32_t        scancode = 4 + ( letter - 'a' );
-            const std::int32_t        keycode  = letter;
-            std::memcpy( event, &type, sizeof( type ) );
-            std::memcpy( event + 8, &window_id, sizeof( window_id ) );
-            event[ 12 ] = state;
-            std::memcpy( event + 16, &scancode, sizeof( scancode ) );
-            std::memcpy( event + 20, &keycode, sizeof( keycode ) );
+		const std::uint32_t id = g_sdl.m_get_window_id( window );
+		if( !id )
+			return false;
 
-            return g_sdl.m_push_event( event ) == 1;
-		};
+		if( post != key_post_t::release && !push_key( id, letter, true ) )
+			return false;
 
-		return window_id != 0 && ( post == key_post_t::release || push( 0x300, 1 ) ) &&
-		       ( post == key_post_t::press || push( 0x301, 0 ) );
+		return post == key_post_t::press || push_key( id, letter, false );
 	}
 
 	bool window_client_size( void* window, std::int32_t& width, std::int32_t& height ) noexcept {

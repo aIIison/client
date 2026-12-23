@@ -2,14 +2,11 @@
 
 #include <chrono>
 
-// a precise wait for the frame limiter, next to os.h like
-// raw_input.h. the engine's own fps_max wait sleeps 1 ms at a time while more
-// than 2.25 ms remain and spins the rest, so it keeps a core busy and spins
-// the whole wait at caps near 1000. this one sleeps on a high-resolution
-// waitable timer (Windows) or clock_nanosleep (Linux) until shortly before the
-// deadline, then spins only the last stretch. how long that stretch is adapts
-// to how late the timer woke up recently (spin_margin below), so the deadline
-// is met as exactly as a spin and the core is free for the rest.
+// a precise wait for the frame limiter. the engine's own fps_max wait spins the
+// last 2.25 ms or more, which keeps a core busy. this one sleeps on a
+// high-resolution timer until shortly before the deadline and spins only the
+// rest, which adapts to how late the timer woke up recently (spin_margin_t), so
+// it is as exact as a spin.
 namespace p2sr::os {
 	using wait_clock_t    = std::chrono::steady_clock;
 	using wait_duration_t = std::chrono::nanoseconds;

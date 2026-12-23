@@ -10,9 +10,31 @@ namespace p2sr::os {
 	namespace {
 
 		bool writable_protection( DWORD protection ) noexcept {
-			const DWORD base = protection & 0xff;
-			return !( protection & PAGE_GUARD ) && ( base == PAGE_READWRITE || base == PAGE_EXECUTE_READWRITE ||
-			                                         base == PAGE_WRITECOPY || base == PAGE_EXECUTE_WRITECOPY );
+			if( protection & PAGE_GUARD )
+				return false;
+
+			const DWORD base          = protection & 0xff;
+			const bool  writable      = base == PAGE_READWRITE || base == PAGE_EXECUTE_READWRITE;
+			const bool  copy_on_write = base == PAGE_WRITECOPY || base == PAGE_EXECUTE_WRITECOPY;
+
+			return writable || copy_on_write;
+		}
+
+		page_state_t state_of( DWORD state ) noexcept {
+			switch( state ) {
+			case MEM_COMMIT:
+				return page_state_t::committed;
+			case MEM_RESERVE:
+				return page_state_t::reserved;
+			default:
+				return page_state_t::free;
+			}
+		}
+
+		// null when this Windows' ntdll has none of that name.
+		template < typename function_t >
+		function_t ntdll_function( const char* name ) noexcept {
+			return reinterpret_cast< function_t >( GetProcAddress( GetModuleHandleA( "ntdll.dll" ), name ) );
 		}
 
 		// the threads suspend_other_threads stopped, until they are resumed.
@@ -49,37 +71,98 @@ namespace p2sr::os {
 		                                          PULONG written );
 
 		std::uint8_t* teb_of( HANDLE thread ) noexcept {
-			static const auto query = reinterpret_cast< query_thread_fn_t >(
-			    GetProcAddress( GetModuleHandleA( "ntdll.dll" ), "NtQueryInformationThread" ) );
-			thread_basic_information_t information{ };
+			static const auto query = ntdll_function< query_thread_fn_t >( "NtQueryInformationThread" );
 
-			return query && query( thread, 0, &information, sizeof( information ), nullptr ) >= 0 ? information.m_teb
-			                                                                                      : nullptr;
+			thread_basic_information_t information{ };
+			if( !query || query( thread, 0, &information, sizeof( information ), nullptr ) < 0 )
+				return nullptr;
+
+			return information.m_teb;
 		}
 
-		// visit( thread id, slot index, slot ) for every slot of the caller and
-		// the stopped threads that points into [start, end).
-		template < typename visit_t >
-		void each_thread_pointer( std::uintptr_t start, std::uintptr_t end, const visit_t& visit ) noexcept {
-			const auto each = [ & ]( std::uint32_t thread, std::uintptr_t* slots, std::size_t count,
-			                         std::size_t first ) {
-				for( std::size_t index = 0; index < count; ++index )
-					if( slots[ index ] >= start && slots[ index ] < end )
-						visit( thread, static_cast< std::uint32_t >( first + index ), slots[ index ] );
-			};
+		// some of one thread's slots.
+		struct thread_slots_t {
+			std::uint32_t   m_thread;
+			std::uintptr_t* m_slots;
+			std::size_t     m_count;
+			std::size_t     m_first;  // the first one's index
+		};
 
+		// visit( thread id, slot index, slot ) for each that points into [start, end).
+		template < typename visit_t >
+		void visit_slots( const thread_slots_t& slots, std::uintptr_t start, std::uintptr_t end,
+		                  visit_t& visit ) noexcept {
+			for( std::size_t index = 0; index < slots.m_count; ++index ) {
+				std::uintptr_t& slot = slots.m_slots[ index ];
+				if( slot >= start && slot < end )
+					visit( slots.m_thread, static_cast< std::uint32_t >( slots.m_first + index ), slot );
+			}
+		}
+
+		// the same for every slot of the caller and the stopped threads.
+		template < typename visit_t >
+		void each_thread_pointer( std::uintptr_t start, std::uintptr_t end, visit_t& visit ) noexcept {
 			for( std::size_t index = 0; index <= g_suspended_count; ++index ) {
+				// the caller comes last.
 				const bool          self = index == g_suspended_count;
 				std::uint8_t* const teb  = teb_of( self ? GetCurrentThread( ) : g_suspended[ index ] );
 				if( !teb )
 					continue;
 
-				const std::uint32_t thread = self ? GetCurrentThreadId( ) : GetThreadId( g_suspended[ index ] );
-				each( thread, reinterpret_cast< std::uintptr_t* >( teb + teb_slots ), teb_slot_count, 0 );
+				thread_slots_t slots{ };
+				slots.m_thread = self ? GetCurrentThreadId( ) : GetThreadId( g_suspended[ index ] );
+				slots.m_slots  = reinterpret_cast< std::uintptr_t* >( teb + teb_slots );
+				slots.m_count  = teb_slot_count;
+				visit_slots( slots, start, end, visit );
 
-				if( auto* const more = *reinterpret_cast< std::uintptr_t** >( teb + teb_more_slots ) )
-					each( thread, more, more_slot_count, teb_slot_count );
+				// the rest, once the thread has set one of them.
+				slots.m_slots = *reinterpret_cast< std::uintptr_t** >( teb + teb_more_slots );
+				slots.m_count = more_slot_count;
+				slots.m_first = teb_slot_count;
+
+				if( slots.m_slots )
+					visit_slots( slots, start, end, visit );
 			}
+		}
+
+		// notes each pointer, as long as there is room.
+		struct pointer_list_t {
+			thread_pointer_t* m_out;
+			std::size_t       m_max;
+			std::size_t       m_count;
+
+			void operator( )( std::uint32_t thread, std::uint32_t slot, std::uintptr_t& value ) noexcept {
+				if( m_count < m_max )
+					m_out[ m_count++ ] = { thread, slot, value };
+			}
+		};
+
+		// puts back what each was when the list was made; null when it isn't in it.
+		struct pointer_restore_t {
+			const thread_pointer_t* m_saved;
+			std::size_t             m_count;
+
+			void operator( )( std::uint32_t thread, std::uint32_t slot, std::uintptr_t& value ) const noexcept {
+				std::uintptr_t then = 0;
+
+				for( std::size_t index = 0; index < m_count; ++index )
+					if( m_saved[ index ].m_thread == thread && m_saved[ index ].m_slot == slot )
+						then = m_saved[ index ].m_value;
+
+				value = then;
+			}
+		};
+
+		// the caller itself, and those that go on.
+		bool kept( DWORD thread, const std::uint32_t* keep, std::size_t keep_count ) noexcept {
+			if( thread == GetCurrentThreadId( ) )
+				return true;
+
+			for( std::size_t index = 0; index < keep_count; ++index )
+				if( keep[ index ] == thread )
+					return true;
+
+			return false;
 		}
 
 		// ntdll's module load notifications (LdrRegisterDllNotification), as
@@ -116,7 +199,10 @@ namespace p2sr::os {
 
 		VOID CALLBACK on_dll_notification( ULONG reason, const dll_notification_t* data, PVOID ) {
 			const std::size_t watches = g_library_watch_count.load( std::memory_order_acquire );
-			if( reason != dll_loaded || !data || !data->m_base_name || !data->m_base_name->m_buffer || !watches )
+			if( reason != dll_loaded || !watches )
+				return;
+
+			if( !data || !data->m_base_name || !data->m_base_name->m_buffer )
 				return;
 
 			// module names are ASCII; anything else can't be one we look for.
@@ -148,9 +234,7 @@ namespace p2sr::os {
 		pages.m_base       = reinterpret_cast< std::uintptr_t >( info.BaseAddress );
 		pages.m_size       = info.RegionSize;
 		pages.m_allocation = reinterpret_cast< std::uintptr_t >( info.AllocationBase );
-		pages.m_state      = info.State == MEM_COMMIT    ? page_state_t::committed
-		                     : info.State == MEM_RESERVE ? page_state_t::reserved
-		                                                 : page_state_t::free;
+		pages.m_state      = state_of( info.State );
 		pages.m_image      = info.Type == MEM_IMAGE;
 		pages.m_writable   = info.State == MEM_COMMIT && writable_protection( info.Protect );
 
@@ -217,14 +301,15 @@ namespace p2sr::os {
 	}
 
 	std::size_t suspend_other_threads( const std::uint32_t* keep, std::size_t keep_count ) noexcept {
-		static const auto next_thread = reinterpret_cast< next_thread_fn_t >(
-		    GetProcAddress( GetModuleHandleA( "ntdll.dll" ), "NtGetNextThread" ) );
+		static const auto next_thread = ntdll_function< next_thread_fn_t >( "NtGetNextThread" );
+
 		g_suspended_count = 0;
 
 		if( !next_thread )
 			return 0;
 
-		const DWORD       self   = GetCurrentThreadId( );
+		// the walk goes on from the handle before, so each one is closed only after the
+		// next was asked for; those of the stopped threads stay open.
 		const ACCESS_MASK access = THREAD_SUSPEND_RESUME | THREAD_GET_CONTEXT | THREAD_QUERY_LIMITED_INFORMATION;
 		HANDLE            current{ };
 		HANDLE            next{ };
@@ -236,12 +321,10 @@ namespace p2sr::os {
 			current      = next;
 			current_kept = false;
 
-			const DWORD id   = GetThreadId( current );
-			bool        skip = id == self;
-			for( std::size_t index = 0; index < keep_count && !skip; ++index )
-				skip = keep[ index ] == id;
+			if( kept( GetThreadId( current ), keep, keep_count ) || g_suspended_count >= max_suspended )
+				continue;
 
-			if( skip || g_suspended_count >= max_suspended || SuspendThread( current ) == static_cast< DWORD >( -1 ) )
+			if( SuspendThread( current ) == static_cast< DWORD >( -1 ) )
 				continue;
 
 			g_suspended[ g_suspended_count++ ] = current;
@@ -274,26 +357,20 @@ namespace p2sr::os {
 
 	std::size_t thread_pointers( std::uintptr_t start, std::uintptr_t end, thread_pointer_t* out,
 	                             std::size_t max ) noexcept {
-		std::size_t count = 0;
-		each_thread_pointer( start, end, [ & ]( std::uint32_t thread, std::uint32_t slot, std::uintptr_t& value ) {
-			if( count < max )
-				out[ count++ ] = { thread, slot, value };
-		} );
+		pointer_list_t list{ };
+		list.m_out = out;
+		list.m_max = max;
+		each_thread_pointer( start, end, list );
 
-		return count;
+		return list.m_count;
 	}
 
 	void restore_thread_pointers( std::uintptr_t start, std::uintptr_t end, const thread_pointer_t* saved,
 	                              std::size_t count ) noexcept {
-		each_thread_pointer( start, end, [ & ]( std::uint32_t thread, std::uint32_t slot, std::uintptr_t& value ) {
-			std::uintptr_t then = 0;
-
-			for( std::size_t index = 0; index < count; ++index )
-				if( saved[ index ].m_thread == thread && saved[ index ].m_slot == slot )
-					then = saved[ index ].m_value;
-
-			value = then;
-		} );
+		pointer_restore_t restore{ };
+		restore.m_saved = saved;
+		restore.m_count = count;
+		each_thread_pointer( start, end, restore );
 	}
 
 	bool watch_library_loads( library_loaded_fn_t loaded, void* context ) noexcept {
@@ -304,8 +381,8 @@ namespace p2sr::os {
 		// one notification for the life of the process, taken by the first
 		// watch; the later ones join its list.
 		if( !count ) {
-			const auto register_notification = reinterpret_cast< register_dll_notification_fn_t >(
-			    GetProcAddress( GetModuleHandleA( "ntdll.dll" ), "LdrRegisterDllNotification" ) );
+			const auto register_notification =
+			    ntdll_function< register_dll_notification_fn_t >( "LdrRegisterDllNotification" );
 
 			PVOID cookie{ };
 			if( !register_notification || register_notification( 0, &on_dll_notification, nullptr, &cookie ) != 0 )
@@ -328,6 +405,7 @@ namespace p2sr::os {
 
 		out[ 0 ] = '\0';
 		__try {
+			// the headers, then the export directory, which names the file.
 			const auto* dos = reinterpret_cast< const IMAGE_DOS_HEADER* >( base );
 			if( dos->e_magic != IMAGE_DOS_SIGNATURE )
 				return;
@@ -356,13 +434,16 @@ namespace p2sr::os {
 	}
 
 	bool file_position( std::uintptr_t file, std::int64_t& position, std::int64_t& size ) noexcept {
-		const auto    handle = reinterpret_cast< HANDLE >( file );
+		const auto handle = reinterpret_cast< HANDLE >( file );
+		if( GetFileType( handle ) != FILE_TYPE_DISK )
+			return false;
+
+		// moving it by 0 says where it is.
 		LARGE_INTEGER zero{ };
 		LARGE_INTEGER at{ };
 
 		LARGE_INTEGER length{ };
-		if( GetFileType( handle ) != FILE_TYPE_DISK || !GetFileSizeEx( handle, &length ) ||
-		    !SetFilePointerEx( handle, zero, &at, FILE_CURRENT ) )
+		if( !GetFileSizeEx( handle, &length ) || !SetFilePointerEx( handle, zero, &at, FILE_CURRENT ) )
 			return false;
 
 		position = at.QuadPart;

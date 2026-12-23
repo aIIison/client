@@ -1,7 +1,7 @@
 #include "raw_input.h"
 
 // Linux has no raw input thread yet: the game reads the mouse through SDL
-// there, without a window message per report (#1162, docs/re/raw_mouse.md).
+// there, without a window message per report (docs/re/raw_mouse.md).
 // start always fails, so the row stays unavailable.
 namespace p2sr::os {
 	struct RawInputThread::impl_t {};

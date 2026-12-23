@@ -11,15 +11,11 @@
 #define P2SR_RETURN_ADDRESS( ) __builtin_return_address( 0 )
 #endif
 
-// the operating system's side of instant savestates
-// (docs/re/savestates.md): write-watched address space, page-file backed
-// stores the copies of the game's memory go to, stopping every other thread
-// for the copy, module load notifications and the handful of file and stack
-// queries the snapshot guards need. the implementations are
-// snapshot_memory_windows.cpp and snapshot_memory_linux.cpp.
-//
-// everything here is safe to call while the other threads are stopped: none
-// of it takes a lock a stopped thread may hold, allocates or logs.
+// the operating system's side of instant savestates (docs/re/savestates.md):
+// write-watched address space, stores for the copies, stopping the other threads,
+// module loads, and the file and stack queries the guards need. everything here
+// is safe while the other threads are stopped: none of it takes a lock a stopped
+// thread may hold, allocates or logs.
 namespace p2sr::os {
 
 	enum class page_state_t : std::uint8_t {
@@ -95,13 +91,14 @@ namespace p2sr::os {
 	void restore_thread_pointers( std::uintptr_t start, std::uintptr_t end, const thread_pointer_t* saved,
 	                              std::size_t count ) noexcept;
 
-	// loaded is called right after a module is mapped, before its own
-	// initialisation runs, with its lower-case file name. it runs under the
-	// loader lock: it must not load a module or wait for another thread.
-	// up to four watches (instant savestates, the server plugin block), each
-	// called in the order it was added; false when there's no room or the
-	// OS's notification can't be had. they are added before the engine loads.
+	// called right after a module is mapped, before its own initialisation runs,
+	// with its lower-case file name. it runs under the loader lock: it must not
+	// load a module or wait for another thread.
 	using library_loaded_fn_t = void ( * )( const char* name, std::uintptr_t base, std::size_t size, void* context );
+
+	// up to four watches, each called in the order it was added; false when there's
+	// no room or the OS's notification can't be had. they are added before the
+	// engine loads.
 	bool watch_library_loads( library_loaded_fn_t loaded, void* context ) noexcept;
 
 	// the return addresses of the calling thread's stack, innermost first.

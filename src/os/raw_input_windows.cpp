@@ -35,11 +35,13 @@ namespace p2sr::os {
 			return false;
 		}
 
+		bool held( int key ) noexcept {
+			return ( GetAsyncKeyState( key ) & 0x8000 ) != 0;
+		}
+
 		// the MK_ flags of the buttons held now, as the legacy messages carry
 		// them (GetAsyncKeyState reads the logical buttons, swapped or not).
 		std::uint32_t held_buttons( ) noexcept {
-			const auto held = []( int key ) { return ( GetAsyncKeyState( key ) & 0x8000 ) != 0; };
-
 			std::uint32_t buttons{ };
 
 			if( held( VK_LBUTTON ) )
@@ -63,15 +65,16 @@ namespace p2sr::os {
 		std::uint32_t held_modifiers( ) noexcept {
 			std::uint32_t modifiers{ };
 
-			if( GetAsyncKeyState( VK_SHIFT ) & 0x8000 )
+			if( held( VK_SHIFT ) )
 				modifiers |= MK_SHIFT;
 
-			if( GetAsyncKeyState( VK_CONTROL ) & 0x8000 )
+			if( held( VK_CONTROL ) )
 				modifiers |= MK_CONTROL;
 
 			return modifiers;
 		}
 
+		// raw_input.h names the SDK's values without its header.
 		static_assert( legacy_mouse::mk_left == MK_LBUTTON && legacy_mouse::mk_right == MK_RBUTTON &&
 		                   legacy_mouse::mk_middle == MK_MBUTTON && legacy_mouse::mk_x1 == MK_XBUTTON1 &&
 		                   legacy_mouse::mk_x2 == MK_XBUTTON2 && legacy_mouse::mk_shift == MK_SHIFT &&
@@ -146,60 +149,63 @@ namespace p2sr::os {
 		// the game's own registration, as it was: from then on its window
 		// gets the mouse's raw input again, with legacy messages.
 		void give_back( ) noexcept {
-			if( m_game_registered ) {
-				RegisterRawInputDevices( &m_game_device, 1, sizeof( RAWINPUTDEVICE ) );
-			}
-			else {
-				const RAWINPUTDEVICE remove{ usage_page_generic, usage_mouse, RIDEV_REMOVE, nullptr };
-				RegisterRawInputDevices( &remove, 1, sizeof( remove ) );
-			}
+			const RAWINPUTDEVICE remove{ usage_page_generic, usage_mouse, RIDEV_REMOVE, nullptr };
+			RegisterRawInputDevices( m_game_registered ? &m_game_device : &remove, 1, sizeof( RAWINPUTDEVICE ) );
 
 			m_legacy_off.store( false, std::memory_order_relaxed );
 		}
 
 		bool register_mouse( bool legacy_off ) noexcept {
-			const RAWINPUTDEVICE device{ usage_page_generic, usage_mouse,
-			                             static_cast< DWORD >( RIDEV_INPUTSINK | ( legacy_off ? RIDEV_NOLEGACY : 0 ) ),
-			                             m_window };
+			const DWORD          flags = RIDEV_INPUTSINK | ( legacy_off ? RIDEV_NOLEGACY : 0 );
+			const RAWINPUTDEVICE device{ usage_page_generic, usage_mouse, flags, m_window };
 
 			return RegisterRawInputDevices( &device, 1, sizeof( device ) ) != FALSE;
 		}
 
-		// one batch of records: the deltas summed and handed over at once,
-		// and, while Windows makes no legacy messages, the button and wheel
-		// messages it would have made, posted to the game's window.
+		// one batch's sums.
+		struct batch_t {
+			impl_t*       m_owner;
+			bool          m_forward;  // Windows makes no legacy messages: they are posted here
+			std::uint32_t m_x;
+			std::uint32_t m_y;
+			std::uint32_t m_reports;
+
+			void operator( )( const raw_mouse_record_t& record ) noexcept {
+				m_x += static_cast< std::uint32_t >( record.m_x );
+				m_y += static_cast< std::uint32_t >( record.m_y );
+				++m_reports;
+
+				if( m_forward && record.m_button_flags )
+					m_owner->post_legacy( record );
+			}
+		};
+
+		// one batch of records: the deltas are summed and handed over at once.
 		void process( const std::uint8_t* data, std::size_t size, std::uint32_t count, std::uint32_t header_size,
 		              bool forward ) noexcept {
-			std::uint32_t sum_x{ };
-			std::uint32_t sum_y{ };
-			std::uint32_t reports{ };
-			for_each_raw_mouse( data, size, count, header_size, [ & ]( const raw_mouse_record_t& record ) {
-				sum_x += static_cast< std::uint32_t >( record.m_x );
-				sum_y += static_cast< std::uint32_t >( record.m_y );
-				++reports;
+			batch_t batch{ };
+			batch.m_owner   = this;
+			batch.m_forward = forward;
+			for_each_raw_mouse( data, size, count, header_size, batch );
 
-				if( forward && record.m_button_flags )
-					post_legacy( record );
-			} );
+			if( batch.m_x || batch.m_y )
+				hand_over( static_cast< std::int32_t >( batch.m_x ), static_cast< std::int32_t >( batch.m_y ) );
 
-			// the mouse moves the game only while its window is the user's
-			// foreground: reports that arrive while another window has it
-			// (RIDEV_INPUTSINK delivers them too) are read and dropped. Windows
-			// is asked each time: the hook's last answer can be stale after an
-			// alt-tab back in, and then every report was dropped (#1471).
-			if( sum_x || sum_y ) {
-				const bool front = game_in_front( );
-				if( front )
-					m_deltas->add( static_cast< std::int32_t >( sum_x ), static_cast< std::int32_t >( sum_y ) );
+			m_reports.fetch_add( batch.m_reports, std::memory_order_relaxed );
+		}
 
-				// the registration follows on the next wake.
-				if( front != m_foreground ) {
-					m_foreground = front;
-					SetEvent( m_wake );
-				}
+		// movement counts only while the game's window is in front. Windows is asked
+		// each time: the hook's last answer can be stale after an alt-tab back in.
+		void hand_over( std::int32_t x, std::int32_t y ) noexcept {
+			const bool front = game_in_front( );
+			if( front )
+				m_deltas->add( x, y );
+
+			// the registration follows on the next wake.
+			if( front != m_foreground ) {
+				m_foreground = front;
+				SetEvent( m_wake );
 			}
-
-			m_reports.fetch_add( reports, std::memory_order_relaxed );
 		}
 
 		bool game_in_front( ) const noexcept {
@@ -212,17 +218,23 @@ namespace p2sr::os {
 			POINT client = screen;
 			ScreenToClient( m_game, &client );
 
-			legacy_mouse_message_t messages[ legacy_mouse::max_per_report ];
+			mouse_moment_t moment{ };
+			moment.m_time_ms   = GetTickCount( );
+			moment.m_x         = screen.x;
+			moment.m_y         = screen.y;
+			moment.m_modifiers = held_modifiers( );
 
-			const std::size_t count = m_legacy.translate( record, GetTickCount( ), screen.x, screen.y,
-			                                              held_modifiers( ), m_rules, messages );
+			legacy_mouse_message_t messages[ legacy_mouse::max_per_report ];
+			const std::size_t      count = m_legacy.translate( record, moment, m_rules, messages );
+
 			for( std::size_t index = 0; index < count; ++index ) {
 				// the wheels carry screen coordinates, the buttons client ones.
-				const bool wheel = messages[ index ].m_message == legacy_mouse::wheel ||
-				                   messages[ index ].m_message == legacy_mouse::hwheel;
+				const legacy_mouse_message_t& message = messages[ index ];
+
+				const bool wheel = message.m_message == legacy_mouse::wheel ||
+				                   message.m_message == legacy_mouse::hwheel;
 				const POINT& at = wheel ? screen : client;
-				PostMessageW( m_game, messages[ index ].m_message, messages[ index ].m_wparam,
-				              MAKELPARAM( at.x, at.y ) );
+				PostMessageW( m_game, message.m_message, message.m_wparam, MAKELPARAM( at.x, at.y ) );
 			}
 		}
 
@@ -247,38 +259,47 @@ namespace p2sr::os {
 				m_batches.fetch_add( 1, std::memory_order_relaxed );
 		}
 
-		// legacy messages off only while the game holds the mouse and its
-		// window has the focus: a click on the window of a game in the
-		// background must still reach it. what is waiting is read under the
-		// old registration first.
+		// the game registered the mouse again: what is waiting is read first.
+		void take_back( ) noexcept {
+			RAWINPUTDEVICE current{ };
+			if( registered_mouse( current ) && current.hwndTarget == m_window )
+				return;
+
+			drain( );
+
+			if( register_mouse( m_legacy_off.load( std::memory_order_relaxed ) ) )
+				m_reclaims.fetch_add( 1, std::memory_order_relaxed );
+		}
+
+		// what the legacy messages need, as it is when Windows stops making them.
+		void read_rules( ) noexcept {
+			m_rules.m_double_click_ms     = GetDoubleClickTime( );
+			m_rules.m_double_click_width  = GetSystemMetrics( SM_CXDOUBLECLK );
+			m_rules.m_double_click_height = GetSystemMetrics( SM_CYDOUBLECLK );
+			m_rules.m_double_clicks       = ( GetClassLongW( m_game, GCL_STYLE ) & CS_DBLCLKS ) != 0;
+			m_rules.m_swapped             = GetSystemMetrics( SM_SWAPBUTTON ) != 0;
+			m_legacy.reset( held_buttons( ) );
+		}
+
+		// legacy messages off only while the game holds the mouse and its window has
+		// the focus: a click on the window of a game in the background must still
+		// reach it.
 		void update_registration( ) noexcept {
 			if( m_pausing )
 				return;
 
-			if( m_reclaim.exchange( false, std::memory_order_relaxed ) ) {
-				RAWINPUTDEVICE current{ };
-				if( !registered_mouse( current ) || current.hwndTarget != m_window ) {
-					drain( );
-
-					if( register_mouse( m_legacy_off.load( std::memory_order_relaxed ) ) )
-						m_reclaims.fetch_add( 1, std::memory_order_relaxed );
-				}
-			}
+			if( m_reclaim.exchange( false, std::memory_order_relaxed ) )
+				take_back( );
 
 			const bool off = m_capture.load( std::memory_order_relaxed ) && m_foreground;
 			if( off == m_legacy_off.load( std::memory_order_relaxed ) )
 				return;
 
+			// what is waiting is read under the old registration first.
 			drain( );
 
-			if( off ) {
-				m_rules.m_double_click_ms     = GetDoubleClickTime( );
-				m_rules.m_double_click_width  = GetSystemMetrics( SM_CXDOUBLECLK );
-				m_rules.m_double_click_height = GetSystemMetrics( SM_CYDOUBLECLK );
-				m_rules.m_double_clicks       = ( GetClassLongW( m_game, GCL_STYLE ) & CS_DBLCLKS ) != 0;
-				m_rules.m_swapped             = GetSystemMetrics( SM_SWAPBUTTON ) != 0;
-				m_legacy.reset( held_buttons( ) );
-			}
+			if( off )
+				read_rules( );
 
 			if( register_mouse( off ) )
 				m_legacy_off.store( off, std::memory_order_relaxed );
@@ -301,8 +322,10 @@ namespace p2sr::os {
 			if( message == WM_INPUT && self && self->m_window == window ) {
 				RAWINPUT input{ };
 				UINT     size = sizeof( input );
-				if( GetRawInputData( reinterpret_cast< HRAWINPUT >( lparam ), RID_INPUT, &input, &size,
-				                     sizeof( RAWINPUTHEADER ) ) != static_cast< UINT >( -1 ) )
+
+				const UINT got = GetRawInputData( reinterpret_cast< HRAWINPUT >( lparam ), RID_INPUT, &input, &size,
+				                                  sizeof( RAWINPUTHEADER ) );
+				if( got != static_cast< UINT >( -1 ) )
 					self->process( reinterpret_cast< const std::uint8_t* >( &input ), sizeof( input ), 1,
 					               raw_input::header_size, self->m_legacy_off.load( std::memory_order_relaxed ) );
 			}
@@ -318,6 +341,7 @@ namespace p2sr::os {
 			if( IsWow64Process( GetCurrentProcess( ), &wow64 ) && wow64 )
 				m_header_size = raw_input::header_size_wow64;
 
+			// its own message-only window gets the reports.
 			WNDCLASSEXW window{ };
 			window.cbSize        = sizeof( window );
 			window.lpfnWndProc   = &WindowProc;
@@ -341,6 +365,7 @@ namespace p2sr::os {
 				return false;
 			}
 
+			// told when another window comes to the front.
 			m_foreground      = game_in_front( );
 			m_foreground_hook = SetWinEventHook( EVENT_SYSTEM_FOREGROUND, EVENT_SYSTEM_FOREGROUND, nullptr,
 			                                     &ForegroundChanged, 0, 0, WINEVENT_OUTOFCONTEXT );
@@ -423,57 +448,50 @@ namespace p2sr::os {
 
 	bool RawInputThread::start( void* game_window, RawMouseDeltas* deltas ) {
 		stop( );
-		auto impl = std::make_unique< impl_t >( );
-		m_impl    = nullptr;
+		m_impl = std::make_unique< impl_t >( );
+
+		impl_t& impl = *m_impl;
 
 		if( !game_window || !deltas ) {
-			impl->m_problem = "the game has no window yet";
-			m_impl          = std::move( impl );
-
+			impl.m_problem = "the game has no window yet";
 			return false;
 		}
 
-		if( !impl->create_events( ) ) {
-			impl->m_problem = "its events couldn't be made";
-			m_impl          = std::move( impl );
-
+		if( !impl.create_events( ) ) {
+			impl.m_problem = "its events couldn't be made";
 			return false;
 		}
 
-		impl->m_game            = static_cast< HWND >( game_window );
-		impl->m_deltas          = deltas;
-		impl->m_game_registered = registered_mouse( impl->m_game_device );
+		impl.m_game            = static_cast< HWND >( game_window );
+		impl.m_deltas          = deltas;
+		impl.m_game_registered = registered_mouse( impl.m_game_device );
+		impl.m_thread          = std::thread{ &impl_t::run, &impl };
 
-		impl_t* running = impl.get( );
-		impl->m_thread  = std::thread{ [ running ] { running->run( ); } };
+		const bool answered = WaitForSingleObject( impl.m_started, start_timeout_ms ) == WAIT_OBJECT_0;
+		if( answered && impl.m_start_ok )
+			return true;
 
-		const bool answered = WaitForSingleObject( impl->m_started, start_timeout_ms ) == WAIT_OBJECT_0;
-		if( !answered || !impl->m_start_ok ) {
-			if( !answered )
-				impl->m_problem = "its thread didn't start in time";
+		if( !answered )
+			impl.m_problem = "its thread didn't start in time";
 
-			SetEvent( impl->m_pause );
-			SetEvent( impl->m_exit );
-			impl->m_thread.join( );
+		SetEvent( impl.m_pause );
+		SetEvent( impl.m_exit );
+		impl.m_thread.join( );
 
-			// a thread that took the mouse after all gives it back.
-			if( impl->m_start_ok )
-				impl->give_back( );
+		// a thread that took the mouse after all gives it back.
+		if( impl.m_start_ok )
+			impl.give_back( );
 
-			impl->m_start_ok = false;
-			m_impl           = std::move( impl );
-
-			return false;
-		}
-
-		m_impl = std::move( impl );
-		return true;
+		impl.m_start_ok = false;
+		return false;
 	}
 
 	void RawInputThread::stop( ) {
 		if( !m_impl || !m_impl->m_thread.joinable( ) )
 			return;
 
+		// the thread stops registering, the game's registration comes back, and the
+		// thread reads what is left.
 		impl_t& impl = *m_impl;
 		SetEvent( impl.m_pause );
 		WaitForSingleObject( impl.m_paused, INFINITE );

@@ -3,20 +3,15 @@
 #include <cstdint>
 #include <string>
 
-// a restart's cover window: between the game a restart replaces and
-// the one it starts, p2sr.exe shows the old game's last frame (its switching
-// screen, saved as a picture) at the old game's place, its bar easing on,
-// until the new game's boot screen is on screen. the old game names its
-// window and the picture when it starts the boot step again
-// (relaunch_after_exit); the boot step opens the cover before it waits for
-// the old game to exit; the new game's core, in the same process, takes the
-// cover's bar and closes it. the cover takes the foreground only when the
-// old game had it. not part of os.h; restart_cover_windows.cpp and
-// restart_cover_linux.cpp (no restart on Linux yet, so no cover).
+// a restart's cover window: from the game a restart replaces to the boot screen
+// of the one it starts, p2sr.exe shows the old game's last frame at its place,
+// its bar easing on. the old game names it, the boot step opens it before it
+// waits for the old game to exit, and the new game's core takes over its bar and
+// closes it. Windows only so far.
 namespace p2sr::os {
-	// the old game, as it starts the boot step again: what the new process's
-	// cover needs, in its environment. picture: a top-down 32-bit BMP of the
-	// game's client area as last presented; percent: the bar in it.
+	// the old game, as it starts the boot step again: puts what the cover needs in
+	// the environment. picture is a top-down 32-bit BMP of the game's client area
+	// as last presented, percent the bar in it.
 	void name_restart_cover( const std::string& picture, float percent );
 
 	// the old game: right after the new process started; lets it take the

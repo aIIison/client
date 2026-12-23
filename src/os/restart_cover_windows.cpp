@@ -11,8 +11,9 @@
 #include <cstring>
 #include <cwchar>
 #include <filesystem>
+#include <memory>
+#include <string>
 #include <system_error>
-#include <type_traits>
 #include <vector>
 
 namespace p2sr::os {
@@ -36,53 +37,49 @@ namespace p2sr::os {
 		// goes by itself.
 		constexpr ULONGLONG give_up_ms{ 90000 };
 
-		// the old game's window: its own visible top-level window with the
-		// engine's window class.
+		// the first top-level window of one process with that class.
+		struct window_search_t {
+			DWORD          m_process;
+			const wchar_t* m_class;
+			bool           m_visible;  // only one that is on screen
+			HWND           m_found;
+		};
+
+		BOOL CALLBACK check_window( HWND window, LPARAM context ) {
+			auto& search = *reinterpret_cast< window_search_t* >( context );
+
+			DWORD process{ };
+			GetWindowThreadProcessId( window, &process );
+
+			if( process != search.m_process || ( search.m_visible && !IsWindowVisible( window ) ) )
+				return TRUE;
+
+			wchar_t name[ 32 ]{ };
+
+			if( !GetClassNameW( window, name, 32 ) || std::wcscmp( name, search.m_class ) != 0 )
+				return TRUE;
+
+			search.m_found = window;
+			return FALSE;
+		}
+
+		// this process's game window, by the engine's window class.
 		HWND game_window( ) {
-			struct search_t {
-				DWORD m_process;
-				HWND  m_found;
-			} search{ GetCurrentProcessId( ), nullptr };
-			EnumWindows(
-			    []( HWND window, LPARAM context ) -> BOOL {
-				    auto* found = reinterpret_cast< search_t* >( context );
-				    DWORD process{ };
-				    GetWindowThreadProcessId( window, &process );
-				    wchar_t name[ 32 ]{ };
-
-				    if( process != found->m_process || !IsWindowVisible( window ) ||
-				        !GetClassNameW( window, name, 32 ) || std::wcscmp( name, L"Valve001" ) != 0 )
-					    return TRUE;
-
-				    found->m_found = window;
-				    return FALSE;
-			    },
-			    reinterpret_cast< LPARAM >( &search ) );
+			window_search_t search{ };
+			search.m_process = GetCurrentProcessId( );
+			search.m_class   = L"Valve001";
+			search.m_visible = true;
+			EnumWindows( &check_window, reinterpret_cast< LPARAM >( &search ) );
 
 			return search.m_found;
 		}
 
 		// a process's cover window.
 		HWND cover_window( DWORD process ) {
-			struct search_t {
-				DWORD m_process;
-				HWND  m_found;
-			} search{ process, nullptr };
-			EnumWindows(
-			    []( HWND window, LPARAM context ) -> BOOL {
-				    auto* found = reinterpret_cast< search_t* >( context );
-				    DWORD process{ };
-				    GetWindowThreadProcessId( window, &process );
-				    wchar_t name[ 32 ]{ };
-
-				    if( process != found->m_process || !GetClassNameW( window, name, 32 ) ||
-				        std::wcscmp( name, cover_class ) != 0 )
-					    return TRUE;
-
-				    found->m_found = window;
-				    return FALSE;
-			    },
-			    reinterpret_cast< LPARAM >( &search ) );
+			window_search_t search{ };
+			search.m_process = process;
+			search.m_class   = cover_class;
+			EnumWindows( &check_window, reinterpret_cast< LPARAM >( &search ) );
 
 			return search.m_found;
 		}
@@ -156,6 +153,7 @@ namespace p2sr::os {
 			if( bar.m_top >= height || bar.m_bottom - bar.m_top < 1 )
 				return { };
 
+			// along the bar from the middle: the track's columns.
 			const std::int32_t  row        = ( bar.m_top + bar.m_bottom ) / 2;
 			const std::uint32_t background = pixel( 1, row );
 			std::int32_t        x          = middle;
@@ -204,10 +202,12 @@ namespace p2sr::os {
 			if( !bar.m_found )
 				return;
 
+			// how far it moves on, at most to where its rounded end meets the track's.
 			const float        length = static_cast< float >( bar.m_right - bar.m_left );
+			const float        moved  = ( percent - cover.m_from ) / 100.0f * length + 0.5f;
 			const std::int32_t limit  = bar.m_right - bar.m_cap - ( bar.m_end + 2 * bar.m_cap );
-			const std::int32_t shift  = std::min< std::int32_t >(
-                limit, static_cast< std::int32_t >( ( percent - cover.m_from ) / 100.0f * length + 0.5f ) );
+
+			const std::int32_t shift = std::min< std::int32_t >( limit, static_cast< std::int32_t >( moved ) );
 			if( shift <= 0 )
 				return;
 
@@ -215,6 +215,7 @@ namespace p2sr::os {
 				const std::uint32_t* from = cover.m_picture.data( ) + static_cast< std::size_t >( y ) * cover.m_width;
 				std::uint32_t*       to   = cover.m_frame.data( ) + static_cast< std::size_t >( y ) * cover.m_width;
 
+				// the last column of its body again and again, then its rounded end.
 				for( std::int32_t x = 0; x < shift; ++x )
 					to[ bar.m_end + x ] = from[ bar.m_end - 1 ];
 
@@ -230,6 +231,7 @@ namespace p2sr::os {
 			GetClientRect( window, &client );
 			compose( cover, shown_percent( cover ) );
 
+			// the picture as large as the window.
 			BITMAPINFO info{ };
 			info.bmiHeader.biSize        = sizeof( info.bmiHeader );
 			info.bmiHeader.biWidth       = cover.m_width;
@@ -296,6 +298,19 @@ namespace p2sr::os {
 			return DefWindowProcW( window, message, wparam, lparam );
 		}
 
+		// where the cover goes: right above the old game, under whatever was above it;
+		// over everything while the game had the foreground.
+		HWND place_of( const cover_t& cover ) {
+			if( cover.m_foreground )
+				return HWND_TOPMOST;
+
+			if( !cover.m_above || !IsWindow( cover.m_above ) )
+				return HWND_TOP;
+
+			const HWND above = GetWindow( cover.m_above, GW_HWNDPREV );
+			return above ? above : HWND_TOP;
+		}
+
 		DWORD WINAPI cover_thread( void* parameter ) {
 			auto* cover = static_cast< cover_t* >( parameter );
 
@@ -318,19 +333,11 @@ namespace p2sr::os {
 				return 0;
 			}
 
-			// right above the old game, under whatever was above it; over
-			// everything while the game had the foreground, which it then hands
-			// over to the cover, and the cover to the new game.
-			HWND after = cover->m_foreground ? HWND_TOPMOST : HWND_TOP;
-
-			if( !cover->m_foreground && cover->m_above && IsWindow( cover->m_above ) ) {
-				const HWND above = GetWindow( cover->m_above, GW_HWNDPREV );
-				after            = above ? above : HWND_TOP;
-			}
-
-			SetWindowPos( window, after, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE | SWP_SHOWWINDOW );
+			SetWindowPos( window, place_of( *cover ), 0, 0, 0, 0,
+			              SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE | SWP_SHOWWINDOW );
 			UpdateWindow( window );
 
+			// the game hands the foreground to the cover, and the cover to the new game.
 			if( cover->m_foreground )
 				SetForegroundWindow( window );
 
@@ -348,30 +355,56 @@ namespace p2sr::os {
 
 		// the picture the old game saved: a top-down 32-bit BMP.
 		bool read_picture( const std::string& path, cover_t& cover ) {
-			std::string bytes;
+			BITMAPFILEHEADER file{ };
+			BITMAPINFOHEADER info{ };
+			std::string      bytes;
 
-			if( !read_file( path, bytes, 256 * 1024 * 1024 ) || bytes.size( ) < 54 || bytes[ 0 ] != 'B' ||
-			    bytes[ 1 ] != 'M' )
+			if( !read_file( path, bytes, 256 * 1024 * 1024 ) || bytes.size( ) < sizeof( file ) + sizeof( info ) )
 				return false;
 
-			std::int32_t  width{ }, height{ };
-			std::uint32_t offset{ };
-			std::uint16_t bits{ };
-			std::memcpy( &offset, bytes.data( ) + 10, 4 );
-			std::memcpy( &width, bytes.data( ) + 18, 4 );
-			std::memcpy( &height, bytes.data( ) + 22, 4 );
-			std::memcpy( &bits, bytes.data( ) + 28, 2 );
+			std::memcpy( &file, bytes.data( ), sizeof( file ) );
+			std::memcpy( &info, bytes.data( ) + sizeof( file ), sizeof( info ) );
 
-			height = -height;
-			if( bits != 32 || width <= 0 || height <= 0 || width > 16384 || height > 16384 ||
-			    bytes.size( ) <
-			        offset + static_cast< std::size_t >( width ) * static_cast< std::size_t >( height ) * 4 )
+			if( bytes[ 0 ] != 'B' || bytes[ 1 ] != 'M' || info.biBitCount != 32 )
+				return false;
+
+			// a negative height is a top-down picture.
+			const std::int32_t width  = info.biWidth;
+			const std::int32_t height = -info.biHeight;
+			if( width <= 0 || height <= 0 || width > 16384 || height > 16384 )
+				return false;
+
+			const std::size_t pixels = static_cast< std::size_t >( width ) * static_cast< std::size_t >( height );
+			if( bytes.size( ) < file.bfOffBits + pixels * 4 )
 				return false;
 
 			cover.m_width  = width;
 			cover.m_height = height;
-			cover.m_picture.resize( static_cast< std::size_t >( width ) * static_cast< std::size_t >( height ) );
-			std::memcpy( cover.m_picture.data( ), bytes.data( ) + offset, cover.m_picture.size( ) * 4 );
+			cover.m_picture.resize( pixels );
+			std::memcpy( cover.m_picture.data( ), bytes.data( ) + file.bfOffBits, pixels * 4 );
+
+			return true;
+		}
+
+		// what name_restart_cover wrote, up to the picture's name after the '|'.
+		constexpr const wchar_t* cover_format = L"%ld %ld %ld %ld %d %d %llu %lf";
+
+		bool read_cover( const wchar_t* value, const std::string& picture, cover_t& cover ) {
+			long               x{ }, y{ }, width{ }, height{ };
+			int                foreground{ }, fullscreen{ };
+			unsigned long long above{ };
+			double             percent{ };
+
+			const int read = swscanf_s( value, cover_format, &x, &y, &width, &height, &foreground, &fullscreen, &above,
+			                            &percent );
+			if( read != 8 || width <= 0 || height <= 0 || !read_picture( picture, cover ) )
+				return false;
+
+			cover.m_rect       = { x, y, x + width, y + height };
+			cover.m_foreground = foreground != 0;
+			cover.m_fullscreen = fullscreen != 0;
+			cover.m_above      = reinterpret_cast< HWND >( static_cast< std::uintptr_t >( above ) );
+			cover.m_from       = static_cast< float >( percent );
 
 			return true;
 		}
@@ -385,12 +418,16 @@ namespace p2sr::os {
 
 		POINT corner{ 0, 0 };
 		ClientToScreen( window, &corner );
-		const RECT monitor    = monitor_rect( window );
-		const bool fullscreen = corner.x == monitor.left && corner.y == monitor.top &&
-		                        client.right == monitor.right - monitor.left &&
-		                        client.bottom == monitor.bottom - monitor.top;
+
+		// fullscreen: the client area is the whole monitor.
+		const RECT monitor   = monitor_rect( window );
+		const bool at_corner = corner.x == monitor.left && corner.y == monitor.top;
+		const bool as_large  = client.right == monitor.right - monitor.left &&
+		                      client.bottom == monitor.bottom - monitor.top;
+		const bool fullscreen = at_corner && as_large;
 		const bool foreground = GetForegroundWindow( ) == window;
 
+		// read back by read_cover.
 		wchar_t value[ 64 ];
 		std::swprintf( value, sizeof( value ) / sizeof( value[ 0 ] ), L"%ld %ld %ld %ld %d %d %llu %.3f|", corner.x,
 		               corner.y, client.right, client.bottom, foreground ? 1 : 0, fullscreen ? 1 : 0,
@@ -420,54 +457,31 @@ namespace p2sr::os {
 		if( !bar )
 			return false;
 
-		auto*              cover = new cover_t{ };
-		long               x{ }, y{ }, width{ }, height{ };
-		int                foreground{ }, fullscreen{ };
-		unsigned long long above{ };
-		double             percent{ };
-		const std::string  picture = to_utf8( std::wstring{ bar + 1 } );
-		const wchar_t*     at      = value;
-		wchar_t*           end{ };
-		const auto         next = [ & ]( auto& field ) {
-            const double number = std::wcstod( at, &end );
+		auto              cover   = std::make_unique< cover_t >( );
+		const std::string picture = to_utf8( std::wstring{ bar + 1 } );
+		const bool        read    = read_cover( value, picture, *cover );
 
-            if( end == at )
-                return false;
-            field = static_cast< std::remove_reference_t< decltype( field ) > >( number );
-            at    = end;
-
-            return true;
-		};
-
-		const bool read = next( x ) && next( y ) && next( width ) && next( height ) && next( foreground ) &&
-		                  next( fullscreen ) && next( above ) && next( percent ) && width > 0 && height > 0 &&
-		                  read_picture( picture, *cover );
 		std::error_code error;
 		std::filesystem::remove( std::filesystem::u8path( picture ), error );
 
-		if( !read ) {
-			delete cover;
+		if( !read )
 			return false;
-		}
 
-		cover->m_rect       = { x, y, x + width, y + height };
-		cover->m_foreground = foreground != 0;
-		cover->m_fullscreen = fullscreen != 0;
-		cover->m_above      = reinterpret_cast< HWND >( static_cast< std::uintptr_t >( above ) );
-		cover->m_from       = static_cast< float >( percent );
-		cover->m_bar        = find_bar( *cover );
-		cover->m_start      = GetTickCount64( );
-		cover->m_shown      = CreateEventW( nullptr, TRUE, FALSE, nullptr );
-		g_cover             = cover;
+		cover->m_bar   = find_bar( *cover );
+		cover->m_start = GetTickCount64( );
+		cover->m_shown = CreateEventW( nullptr, TRUE, FALSE, nullptr );
+		if( !cover->m_shown )
+			return false;
 
 		// the cover lives as long as this process: its thread ends with its
 		// window, and the little it holds goes with the process.
-		const HANDLE thread = cover->m_shown ? CreateThread( nullptr, 0, &cover_thread, cover, 0, nullptr ) : nullptr;
+		g_cover             = cover.release( );
+		const HANDLE thread = CreateThread( nullptr, 0, &cover_thread, g_cover, 0, nullptr );
 		if( !thread )
 			return false;
 
 		CloseHandle( thread );
-		WaitForSingleObject( cover->m_shown, 1000 );
+		WaitForSingleObject( g_cover->m_shown, 1000 );
 
 		return restart_cover_shown( GetCurrentProcessId( ) );
 	}

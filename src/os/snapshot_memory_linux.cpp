@@ -42,6 +42,7 @@ namespace p2sr::os {
 
 		std::uintptr_t hexadecimal( const char*& cursor ) noexcept {
 			std::uintptr_t value = 0;
+
 			for( ;; ++cursor ) {
 				const char character = *cursor;
 				if( character >= '0' && character <= '9' )
@@ -61,17 +62,35 @@ namespace p2sr::os {
 			const std::uintptr_t start = hexadecimal( line );
 			const std::uintptr_t end   = hexadecimal( ++line );
 			const bool           held  = line[ 1 ] == 'r' || line[ 2 ] == 'w' || line[ 3 ] == 'x';
-			const bool           own   = line[ 4 ] == 'p';
+
 			// a module's zeroed data isn't told from other memory here, so
 			// every private run counts as a module's.
-			g_runs[ g_run_count++ ] = pages_t{ start, end - start,
-			                                   start, held ? page_state_t::committed : page_state_t::reserved,
-			                                   own,   line[ 2 ] == 'w' };
+			pages_t& run     = g_runs[ g_run_count++ ];
+			run.m_base       = start;
+			run.m_size       = end - start;
+			run.m_allocation = start;
+			run.m_state      = held ? page_state_t::committed : page_state_t::reserved;
+			run.m_image      = line[ 4 ] == 'p';
+			run.m_writable   = line[ 2 ] == 'w';
+		}
+
+		// adds every whole line of text; returns where the unfinished last one starts.
+		char* add_runs( char* text, const char* end ) noexcept {
+			for( ;; ) {
+				void* const line_end = std::memchr( text, '\n', static_cast< std::size_t >( end - text ) );
+				if( !line_end )
+					return text;
+
+				add_run( text );
+				text = static_cast< char* >( line_end ) + 1;
+			}
 		}
 
 		bool read_runs( ) noexcept {
+			// the map read a moment ago still holds.
 			timespec now{ };
 			clock_gettime( CLOCK_MONOTONIC, &now );
+
 			if( g_run_count && now.tv_sec == g_runs_read.tv_sec && now.tv_nsec - g_runs_read.tv_nsec < runs_fresh_ns )
 				return true;
 
@@ -79,22 +98,23 @@ namespace p2sr::os {
 			if( file < 0 )
 				return false;
 
+			// a line cut off by the buffer's end goes to its start, before the next read.
 			static char buffer[ 0x10000 ];
 			std::size_t kept = 0;
 			g_run_count      = 0;
+
 			for( ssize_t got; ( got = ::read( file, buffer + kept, sizeof( buffer ) - kept - 1 ) ) > 0; ) {
-				const std::size_t length = kept + static_cast< std::size_t >( got );
-				buffer[ length ]         = '\0';
-				char* line               = buffer;
-				for( char* end; ( end = static_cast< char* >( std::memchr(
-				                      line, '\n', length - static_cast< std::size_t >( line - buffer ) ) ) ) != nullptr;
-				     line = end + 1 )
-					add_run( line );
-				kept = length - static_cast< std::size_t >( line - buffer );
-				std::memmove( buffer, line, kept );
+				char* const end = buffer + kept + got;
+				*end            = '\0';
+
+				const char* const rest = add_runs( buffer, end );
+				kept                   = static_cast< std::size_t >( end - rest );
+				std::memmove( buffer, rest, kept );
 			}
+
 			::close( file );
 			g_runs_read = now;
+
 			return g_run_count != 0;
 		}
 
@@ -114,6 +134,7 @@ namespace p2sr::os {
 			std::uint32_t  m_id;
 			std::uintptr_t m_control;
 		};
+
 		constexpr std::size_t      max_noted{ 512 };
 		stopped_thread_t           g_noted[ max_noted ]{ };
 		std::atomic< std::size_t > g_noted_count{ };
@@ -121,23 +142,28 @@ namespace p2sr::os {
 		stopped_thread_t this_thread( ) noexcept {
 			std::uintptr_t control{ };
 			__asm__( "movl %%gs:0, %0" : "=r"( control ) );
+
 			return { static_cast< std::uint32_t >( syscall( SYS_gettid ) ), control };
 		}
 
 		void on_stop( int ) {
 			const int error = errno;
 			const int stop  = g_stop.load( );
+
 			// 0: a late signal, the copy is over.
 			if( stop ) {
 				const std::size_t index = g_noted_count.fetch_add( 1 );
 				if( index < max_noted )
 					g_noted[ index ] = this_thread( );
+
 				// last: whoever counts the stopped threads then reads the note.
 				g_stopped.fetch_add( 1 );
 				while( g_stop.load( ) == stop )
 					syscall( SYS_futex, &g_stop, FUTEX_WAIT_PRIVATE, stop, nullptr, nullptr, 0 );
+
 				g_stopped.fetch_sub( 1 );
 			}
+
 			errno = error;
 		}
 
@@ -151,9 +177,11 @@ namespace p2sr::os {
 				wanted.sa_handler = &on_stop;
 				wanted.sa_flags   = SA_RESTART;
 				sigfillset( &wanted.sa_mask );
+
 				if( sigaction( number, &wanted, nullptr ) == 0 )
 					g_signal = number;
 			}
+
 			return g_signal != 0;
 		}
 
@@ -162,6 +190,7 @@ namespace p2sr::os {
 		bool blocks_signal( const char* thread ) noexcept {
 			char path[ 64 ];
 			std::snprintf( path, sizeof( path ), "/proc/self/task/%s/status", thread );
+
 			const int file = ::open( path, O_RDONLY | O_CLOEXEC );
 			if( file < 0 )
 				return true;  // gone already
@@ -169,12 +198,68 @@ namespace p2sr::os {
 			char          buffer[ 2048 ];
 			const ssize_t got = ::read( file, buffer, sizeof( buffer ) - 1 );
 			::close( file );
+
 			if( got <= 0 )
 				return true;
+
+			// "SigBlk:" and the blocked signals as hexadecimal bits.
 			buffer[ got ]               = '\0';
 			const char* const   at      = std::strstr( buffer, "SigBlk:" );
 			const std::uint64_t blocked = at ? std::strtoull( at + 7, nullptr, 16 ) : 0;
+
 			return ( blocked >> ( g_signal - 1 ) ) & 1;
+		}
+
+		// one entry of a directory, as the kernel hands them out.
+		struct directory_entry_t {
+			std::uint64_t  m_inode;
+			std::int64_t   m_offset;
+			unsigned short m_length;
+			unsigned char  m_type;
+			char           m_name[ 1 ];
+		};
+
+		// the threads that go on.
+		struct kept_threads_t {
+			const std::uint32_t* m_ids;
+			std::size_t          m_count;
+
+			bool has( std::uint32_t thread ) const noexcept {
+				for( std::size_t index = 0; index < m_count; ++index )
+					if( m_ids[ index ] == thread )
+						return true;
+
+				return false;
+			}
+		};
+
+		// sends the stop signal to the thread of that name in /proc/self/task; false
+		// for one that goes on, and for "." and "..".
+		bool ask_to_stop( const char* name, const kept_threads_t& kept ) noexcept {
+			const auto id   = static_cast< std::uint32_t >( std::strtoul( name, nullptr, 10 ) );
+			const auto self = static_cast< std::uint32_t >( syscall( SYS_gettid ) );
+			if( !id || id == self || kept.has( id ) || blocks_signal( name ) )
+				return false;
+
+			return syscall( SYS_tgkill, getpid( ), id, g_signal ) == 0;
+		}
+
+		// returns how many were asked.
+		int ask_every_thread( int directory, const kept_threads_t& kept ) noexcept {
+			alignas( 8 ) char buffer[ 4096 ];
+			int               asked = 0;
+
+			for( long got; ( got = syscall( SYS_getdents64, directory, buffer, sizeof( buffer ) ) ) > 0; ) {
+				for( long at = 0; at < got; ) {
+					const auto& entry = *reinterpret_cast< const directory_entry_t* >( buffer + at );
+					at += entry.m_length;
+
+					if( ask_to_stop( entry.m_name, kept ) )
+						++asked;
+				}
+			}
+
+			return asked;
 		}
 
 		// ---- thread-local memory ---------------------------------------------------
@@ -185,6 +270,7 @@ namespace p2sr::os {
 			std::size_t m_module;  // the loader's number for it, from 1.
 			std::size_t m_words;
 		};
+
 		constexpr std::size_t max_storages{ 256 };
 		thread_storage_t      g_storages[ max_storages ]{ };
 		std::size_t           g_storage_count{ };
@@ -192,10 +278,12 @@ namespace p2sr::os {
 		int add_storage( dl_phdr_info* module, std::size_t, void* ) {
 			for( int index = 0; index < module->dlpi_phnum && g_storage_count < max_storages; ++index ) {
 				const ElfW( Phdr )& part = module->dlpi_phdr[ index ];
+
 				if( part.p_type == PT_TLS && module->dlpi_tls_modid )
 					g_storages[ g_storage_count++ ] = { module->dlpi_tls_modid,
 					                                    part.p_memsz / sizeof( std::uintptr_t ) };
 			}
+
 			return 0;
 		}
 
@@ -220,6 +308,7 @@ namespace p2sr::os {
 			std::uint32_t   m_slot;
 			std::uintptr_t* m_where;
 		};
+
 		constexpr std::size_t max_found{ 1024 };
 		found_pointer_t       g_found[ max_found ]{ };
 		std::size_t           g_found_count{ };
@@ -248,6 +337,7 @@ namespace p2sr::os {
 			for( std::size_t word = 0; word < storage.m_words; ++word ) {
 				if( words[ word ] < start || words[ word ] >= end || g_found_count == max_found )
 					continue;
+
 				const auto slot            = static_cast< std::uint32_t >( storage.m_module << 16 | word );
 				g_found[ g_found_count++ ] = { thread.m_id, slot, &words[ word ] };
 			}
@@ -260,8 +350,10 @@ namespace p2sr::os {
 
 			const stopped_thread_t self  = this_thread( );
 			const std::size_t      noted = std::min( g_noted_count.load( ), max_noted );
+
 			for( std::size_t which = 0; which < g_storage_count; ++which ) {
 				find_in_storage( self, g_storages[ which ], start, end );
+
 				for( std::size_t index = 0; index < noted; ++index )
 					find_in_storage( g_noted[ index ], g_storages[ which ], start, end );
 			}
@@ -273,16 +365,9 @@ namespace p2sr::os {
 			for( std::size_t index = 0; index < count; ++index )
 				if( saved[ index ].m_thread == found.m_thread && saved[ index ].m_slot == found.m_slot )
 					return saved[ index ].m_value;
+
 			return 0;
 		}
-
-		struct directory_entry_t {
-			std::uint64_t  m_inode;
-			std::int64_t   m_offset;
-			unsigned short m_length;
-			unsigned char  m_type;
-			char           m_name[ 1 ];
-		};
 
 		// ---- module loads ----------------------------------------------------------
 
@@ -305,6 +390,7 @@ namespace p2sr::os {
 			for( std::size_t index = 0; index < g_seen_count; ++index )
 				if( g_seen[ index ] == object )
 					return true;
+
 			return false;
 		}
 
@@ -312,9 +398,11 @@ namespace p2sr::os {
 			const char* path = object.l_name;
 			if( !path || !path[ 0 ] )
 				return;
+
 			const char* const slash = std::strrchr( path, '/' );
 			char              name[ 64 ]{ };
 			std::snprintf( name, sizeof( name ), "%s", slash ? slash + 1 : path );
+
 			const std::size_t watches = g_library_watch_count.load( std::memory_order_acquire );
 			for( std::size_t index = 0; index < watches; ++index )
 				g_library_watches[ index ].m_loaded( name, object.l_addr, 0, g_library_watches[ index ].m_context );
@@ -329,12 +417,15 @@ namespace p2sr::os {
 			static const link_map* fresh[ max_objects ];
 			std::size_t            fresh_count = 0;
 			static const link_map* now[ max_objects ];
+
 			std::size_t            count = 0;
 			for( const link_map* object = g_debug->r_map; object && count < max_objects; object = object->l_next ) {
 				now[ count++ ] = object;
+
 				if( !seen( object ) )
 					fresh[ fresh_count++ ] = object;
 			}
+
 			std::memcpy( g_seen, now, count * sizeof( now[ 0 ] ) );
 			g_seen_count = count;
 
@@ -349,21 +440,28 @@ namespace p2sr::os {
 			if( !code )
 				return false;
 
+			// it must do nothing but return, after the mark for indirect jumps if it has
+			// one: "ret", or "rep ret".
 			static constexpr std::uint8_t endbr[]{ 0xf3, 0x0f, 0x1e, 0xfb };
 			const bool                    marked = std::memcmp( code, endbr, sizeof( endbr ) ) == 0;
+
 			const std::uint8_t* const     body   = code + ( marked ? sizeof( endbr ) : 0 );
-			if( body[ 0 ] != 0xc3 && !( body[ 0 ] == 0xf3 && body[ 1 ] == 0xc3 ) )
+			const bool                    returns = body[ 0 ] == 0xc3 || ( body[ 0 ] == 0xf3 && body[ 1 ] == 0xc3 );
+			if( !returns )
 				return false;
 
 			const std::uintptr_t page = reinterpret_cast< std::uintptr_t >( code ) & ~( page_size - 1 );
 			if( mprotect( reinterpret_cast< void* >( page ), page_size * 2, PROT_READ | PROT_WRITE | PROT_EXEC ) != 0 )
 				return false;
-			const std::int32_t relative =
-			    static_cast< std::int32_t >( reinterpret_cast< std::uintptr_t >( &on_modules_changed ) -
-			                                 reinterpret_cast< std::uintptr_t >( code ) - 5 );
-			code[ 0 ] = 0xe9;
+
+			// jmp on_modules_changed
+			const auto         from     = reinterpret_cast< std::uintptr_t >( code );
+			const auto         to       = reinterpret_cast< std::uintptr_t >( &on_modules_changed );
+			const std::int32_t relative = static_cast< std::int32_t >( to - from - 5 );
+			code[ 0 ]                   = 0xe9;
 			std::memcpy( code + 1, &relative, sizeof( relative ) );
 			mprotect( reinterpret_cast< void* >( page ), page_size * 2, PROT_READ | PROT_EXEC );
+
 			return true;
 		}
 
@@ -377,6 +475,7 @@ namespace p2sr::os {
 			auto& frames = *static_cast< frames_t* >( data );
 			if( frames.m_count == frames.m_max )
 				return _URC_END_OF_STACK;
+
 			frames.m_out[ frames.m_count++ ] = reinterpret_cast< void* >( _Unwind_GetIP( context ) );
 			return _URC_NO_REASON;
 		}
@@ -406,8 +505,10 @@ namespace p2sr::os {
 			else
 				high = middle;
 		}
+
 		if( low == g_run_count || g_runs[ low ].m_base > wanted )
 			return false;
+
 		pages = g_runs[ low ];
 		return true;
 	}
@@ -438,10 +539,12 @@ namespace p2sr::os {
 		const int file = static_cast< int >( syscall( SYS_memfd_create, "p2sr savestate", 1u ) );
 		if( file < 0 )
 			return nullptr;
+
 		if( ftruncate64( file, static_cast< off64_t >( size ) ) != 0 ) {
 			::close( file );
 			return nullptr;
 		}
+
 		return reinterpret_cast< void* >( static_cast< std::intptr_t >( file ) + 1 );
 	}
 
@@ -458,6 +561,7 @@ namespace p2sr::os {
 			std::atomic< void* > m_view;
 			std::size_t          m_size;
 		};
+
 		view_t g_views[ 64 ]{ };
 
 	}
@@ -470,6 +574,7 @@ namespace p2sr::os {
 		                           store_file( store ), static_cast< off64_t >( offset ) );
 		if( view == MAP_FAILED )
 			return nullptr;
+
 		for( view_t& entry : g_views ) {
 			void* none = nullptr;
 			if( entry.m_view.compare_exchange_strong( none, view ) ) {
@@ -477,6 +582,7 @@ namespace p2sr::os {
 				return view;
 			}
 		}
+
 		munmap( view, size );
 		return nullptr;
 	}
@@ -487,6 +593,7 @@ namespace p2sr::os {
 				const std::size_t size = entry.m_size;
 				entry.m_view.store( nullptr );
 				munmap( view, size );
+
 				return;
 			}
 		}
@@ -500,8 +607,10 @@ namespace p2sr::os {
 		char          buffer[ 4096 ];
 		const ssize_t got = ::read( file, buffer, sizeof( buffer ) - 1 );
 		::close( file );
+
 		if( got <= 0 )
 			return 0;
+
 		buffer[ got ] = '\0';
 		return memory_line( buffer, "MemAvailable:" ) + memory_line( buffer, "SwapFree:" );
 	}
@@ -510,6 +619,7 @@ namespace p2sr::os {
 		find_storages( );
 		std::fill( std::begin( g_noted ), std::end( g_noted ), stopped_thread_t{ } );
 		g_noted_count.store( 0 );
+
 		if( !take_signal( ) )
 			return 0;
 
@@ -517,37 +627,31 @@ namespace p2sr::os {
 		if( directory < 0 )
 			return 0;
 
+		// each stop has its own number, so a thread that wakes late from the one before
+		// doesn't wait for this one.
 		static int stops{ };
 		stops = stops == INT_MAX ? 1 : stops + 1;
 		g_stop.store( stops );
-		const pid_t       process = getpid( );
-		const auto        self    = static_cast< std::uint32_t >( syscall( SYS_gettid ) );
-		int               asked   = 0;
-		alignas( 8 ) char buffer[ 4096 ];
-		for( long got; ( got = syscall( SYS_getdents64, directory, buffer, sizeof( buffer ) ) ) > 0; ) {
-			for( long at = 0; at < got; ) {
-				const auto& entry = *reinterpret_cast< const directory_entry_t* >( buffer + at );
-				at += entry.m_length;
-				const auto id   = static_cast< std::uint32_t >( std::strtoul( entry.m_name, nullptr, 10 ) );
-				bool       skip = !id || id == self;
-				for( std::size_t index = 0; index < keep_count && !skip; ++index )
-					skip = keep[ index ] == id;
-				if( !skip && !blocks_signal( entry.m_name ) && syscall( SYS_tgkill, process, id, g_signal ) == 0 )
-					++asked;
-			}
-		}
+
+		kept_threads_t kept{ };
+		kept.m_ids      = keep;
+		kept.m_count    = keep_count;
+		const int asked = ask_every_thread( directory, kept );
 		::close( directory );
 
+		// until each one is in its handler.
 		for( int attempt = 0; g_stopped.load( ) < asked && attempt < stop_tries; ++attempt ) {
 			const timespec pause{ 0, stop_wait_ns };
 			nanosleep( &pause, nullptr );
 		}
+
 		return static_cast< std::size_t >( asked );
 	}
 
 	void resume_other_threads( ) noexcept {
 		g_stop.store( 0 );
 		syscall( SYS_futex, &g_stop, FUTEX_WAKE_PRIVATE, INT_MAX, nullptr, nullptr, 0 );
+
 		// each one has left its handler before the next stop counts them.
 		for( int attempt = 0; g_stopped.load( ) > 0 && attempt < stop_tries; ++attempt )
 			sched_yield( );
@@ -560,6 +664,7 @@ namespace p2sr::os {
 		const std::size_t count = std::min( g_found_count, max );
 		for( std::size_t index = 0; index < count; ++index )
 			out[ index ] = { g_found[ index ].m_thread, g_found[ index ].m_slot, *g_found[ index ].m_where };
+
 		return count;
 	}
 
@@ -583,9 +688,11 @@ namespace p2sr::os {
 			if( !g_debug )
 				return false;
 
-			for( const link_map* object = g_debug->r_map; object && g_seen_count < max_objects;
-			     object                 = object->l_next )
-                g_seen[ g_seen_count++ ] = object;
+			// the modules that are loaded already aren't news.
+			const link_map* object = g_debug->r_map;
+			for( ; object && g_seen_count < max_objects; object = object->l_next )
+				g_seen[ g_seen_count++ ] = object;
+
 			if( !take_debugger_hook( ) ) {
 				g_seen_count = 0;
 				return false;
@@ -594,12 +701,14 @@ namespace p2sr::os {
 
 		g_library_watches[ count ] = { loaded, context };
 		g_library_watch_count.store( count + 1, std::memory_order_release );
+
 		return true;
 	}
 
 	std::size_t capture_stack( void** frames, std::size_t max ) noexcept {
 		frames_t out{ frames, max, 0 };
 		_Unwind_Backtrace( &add_frame, &out );
+
 		return out.m_count;
 	}
 
@@ -613,10 +722,13 @@ namespace p2sr::os {
 		auto* const   stream = reinterpret_cast< FILE* >( file );
 		struct stat64 information{ };
 		std::fflush( stream );
+
 		if( fstat64( fileno( stream ), &information ) != 0 || !S_ISREG( information.st_mode ) )
 			return false;
+
 		position = ftello64( stream );
 		size     = information.st_size;
+
 		return position >= 0;
 	}
 
@@ -627,6 +739,7 @@ namespace p2sr::os {
 	bool truncate_file( std::uintptr_t file, std::int64_t size ) noexcept {
 		auto* const stream = reinterpret_cast< FILE* >( file );
 		std::fflush( stream );
+
 		return ftruncate64( fileno( stream ), size ) == 0;
 	}
 

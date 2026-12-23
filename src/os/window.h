@@ -131,14 +131,13 @@ namespace p2sr::os {
 	// everything through, so the chain is never broken.
 	void unsubscribe_window_input( ) noexcept;
 
-	// take the routing out of the window's chain, then put it back first:
-	// around a change that hooks or unhooks the window's handler itself.
-	// DXVK hooks it on the way into exclusive fullscreen and, on the way
-	// out, unhooks it only if its handler is still first; with ours above
-	// it, DXVK's stays and hands every message to the default handler
-	// instead of the game's, so the keyboard and Alt+F4 go dead.
-	// The listener stays subscribed; nothing reaches it in between. Safe to
-	// call when not subscribed; on Linux (SDL's event filter) nothing to do.
+	// take the routing out of the window's chain, then put it back first: around a
+	// change that hooks or unhooks the window's handler itself. DXVK does for
+	// exclusive fullscreen, and unhooks only while its handler is still first; with
+	// ours above it, its own stays and the keyboard and Alt+F4 go dead.
+	//
+	// the listener stays subscribed; nothing reaches it in between. safe to call
+	// when not subscribed; nothing to do on Linux (SDL's event filter).
 	void suspend_window_input( ) noexcept;
 	void resume_window_input( ) noexcept;
 
@@ -158,23 +157,20 @@ namespace p2sr::os {
 		release,
 	};
 
-	// for game tests only: a letter key's press and release (a to z) posted
-	// to the window the way the keyboard sends them, so a test shows a game
-	// bind running without the user's keyboard, cursor or focus (on Linux
-	// as SDL key events pushed into the game's SDL queue). false for
-	// an invalid window or another character.
+	// for game tests only: a letter key (a to z) posted to the window the way the
+	// keyboard sends it, so a test shows a game bind running without the user's
+	// keyboard, cursor or focus. false for an invalid window or another character.
 	bool post_letter_key( void* window, char letter, key_post_t post = key_post_t::tap ) noexcept;
 
-	// SDL2, which owns the game's window on Linux, read without its headers:
-	// these take the raw bytes of an SDL_Event (56 bytes in SDL2's stable
-	// ABI). They are portable so the tests run them on every OS.
+	// SDL2 owns the game's window on Linux and is read without its headers: these
+	// take the raw bytes of an SDL_Event (56 in its stable ABI). they are portable,
+	// so the tests run them on every OS.
 
 	// the UI key for an SDL_Keycode; unknown for keys the UI doesn't use.
 	key_t key_from_sdl( std::int32_t keycode ) noexcept;
 
-	// translates one SDL_Event for window_id (0: any window) into up to
-	// capacity input events and returns how many; typed text gives one event
-	// per code point. Events for other windows, and kinds the UI doesn't use,
-	// give none.
+	// one SDL_Event for window_id (0: any window) as up to capacity input events;
+	// returns how many. typed text gives one per code point; other windows' events,
+	// and kinds the UI doesn't use, give none.
 	int decode_sdl_event( const void* event, std::uint32_t window_id, input_event_t* events, int capacity ) noexcept;
 }

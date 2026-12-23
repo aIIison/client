@@ -4,13 +4,9 @@
 
 // calling conventions and compiler attributes for 32-bit x86, the one place
 // besides build defines where the project uses macros (docs/style.md).
-//
-// on Windows the game is built with MSVC: member functions are __thiscall
-// (this in ecx, the callee pops its arguments), COM and Win32 are __stdcall.
-// on Linux the game is built with GCC: every function is cdecl, member
-// functions take this as the first stack argument, and DXVK-native's COM
-// methods are cdecl too (its windows_base.h defines __stdcall away). so every
-// convention below expands to nothing on Linux, where the default is right.
+// Windows' game is built with MSVC: member functions are __thiscall, COM and
+// Win32 __stdcall. Linux' is built with GCC and DXVK-native, where all of them
+// are cdecl with this as the first argument, so the macros expand to nothing.
 #if !defined( _M_IX86 ) && !defined( __i386__ )
 #error "Portal 2 is 32-bit x86; build with the vs2022-x86 or linux-x86 preset"
 #endif
@@ -24,12 +20,10 @@
 // free functions, varargs and engine callbacks such as console commands.
 #define P2SR_CDECL __cdecl
 
-// a hook callback that replaces a member function. MSVC can't declare a
-// static function __thiscall, so the callback is __fastcall: this arrives in
-// ecx and edx is an unused second register argument, which P2SR_EDX names.
-// write a callback as
+// a hook callback that replaces a member function. MSVC can't declare a static
+// function __thiscall, so it is __fastcall, where P2SR_EDX names the unused
+// second register argument. the original is called through P2SR_THISCALL:
 //     static void P2SR_THISCALL_HOOK Paint( void* self P2SR_EDX, int mode );
-// and call the original through a P2SR_THISCALL function pointer.
 #define P2SR_THISCALL_HOOK __fastcall
 #define P2SR_EDX           , void*
 
@@ -63,12 +57,9 @@
 #define P2SR_NOINLINE    __attribute__( ( noinline ) )
 #define P2SR_NAKED       __attribute__( ( naked ) )
 
-// the same thunk as the MSVC version, in AT&T syntax. GCC-built code expects
-// a 16-byte aligned stack at every call, which a patched call site doesn't
-// promise after pushal, so the thunk realigns it and keeps the old stack
-// pointer in ebx (callee-saved, restored by popal). dispatch has C linkage,
-// so the assembler sees its plain name; hidden visibility keeps the call a
-// direct one inside our own module.
+// the same thunk in AT&T syntax. GCC-built code expects a 16-byte aligned stack
+// at every call, so the thunk realigns it and keeps the old one in ebx, which
+// dispatch saves and popal restores. hidden visibility keeps the call direct.
 // clang-format off
 #define P2SR_REGISTER_THUNK( name, dispatch )                                                                   \
 	extern "C" __attribute__( ( visibility( "hidden" ) ) ) void dispatch( ::p2sr::os::registers_t* registers ); \
@@ -92,16 +83,10 @@
 namespace p2sr::os {
 
 	// every general register at a patched call site, in pushad order.
-	//
-	// P2SR_REGISTER_THUNK( name, dispatch ) defines a thunk that a
-	// CallSitePatch can call from code with no usable calling convention (a
-	// value live in esi, a frame read through ebp). it saves every register,
-	// aligns the stack to 16 bytes where GCC-built code expects it, and calls
-	//     extern "C" void P2SR_CDECL dispatch( os::registers_t* registers );
-	// then restores the registers, including any the dispatch function
-	// changed, and returns to the patched code. flags are not preserved, as
-	// after any call. dispatch has C linkage, so its name must be unique in
-	// the program; name it after the hook. use the macro at namespace scope.
+	// P2SR_REGISTER_THUNK( name, dispatch ), used at namespace scope, defines a
+	// thunk that a CallSitePatch calls from code with no usable convention. it
+	// calls dispatch with the registers and restores them, changes included, but
+	// not the flags. dispatch has C linkage, so its name is unique in the program.
 	struct registers_t {
 		std::uint32_t m_edi;
 		std::uint32_t m_esi;

@@ -16,12 +16,10 @@
 
 extern char** environ;
 
-// the restart on Linux. The boot step execs the game, so the game's
-// process is the one p2sr started as, with its environment: the boot step
-// keeps its path and arguments there, and the game starts p2sr again as a
-// child in a session of its own. Under Steam's scout runtime the game runs
-// on the host (LD_LIBRARY_PATH, no container), so that p2sr outlives it, and
-// Steam's reaper adopts it and counts the new game as the same launch.
+// the restart on Linux. the boot step execs the game, so the game's process is
+// the one p2sr started as, with its environment; it starts p2sr again as a child
+// in a session of its own. under Steam's scout runtime the game runs on the host,
+// so that p2sr outlives it, and Steam's reaper adopts it as the same launch.
 namespace p2sr::os {
 	namespace {
 		// process environment only: nothing is written.
@@ -40,24 +38,25 @@ namespace p2sr::os {
 
 		std::vector< std::string > split_arguments( const std::string& joined ) {
 			std::vector< std::string > arguments;
-			std::size_t                start = 0;
-			while( start <= joined.size( ) && !joined.empty( ) ) {
-				const std::size_t end = joined.find( argument_separator, start );
-				arguments.push_back(
-				    joined.substr( start, end == std::string::npos ? std::string::npos : end - start ) );
 
-				if( end == std::string::npos )
-					break;
+			if( joined.empty( ) )
+				return arguments;
 
+			std::size_t start = 0;
+			std::size_t end   = joined.find( argument_separator );
+			while( end != std::string::npos ) {
+				arguments.push_back( joined.substr( start, end - start ) );
 				start = end + 1;
+				end   = joined.find( argument_separator, start );
 			}
 
+			arguments.push_back( joined.substr( start ) );
 			return arguments;
 		}
 
 		// gone, or a zombie its parent hasn't collected yet: it holds
 		// nothing any more.
-		bool has_exited( pid_t id ) {
+		bool exited( pid_t id ) {
 			if( kill( id, 0 ) != 0 && errno == ESRCH )
 				return true;
 
@@ -70,6 +69,49 @@ namespace p2sr::os {
 
 			const std::size_t name_end = line.rfind( ')' );
 			return name_end != std::string::npos && name_end + 2 < line.size( ) && line[ name_end + 2 ] == 'Z';
+		}
+
+		// this environment, with the variable naming this process in place of any
+		// other. wait is what the list's entry points at.
+		std::vector< char* > child_environment( std::string& wait ) {
+			wait = std::string{ wait_variable } + "=" + std::to_string( getpid( ) );
+
+			const std::size_t    name = std::strlen( wait_variable );
+			std::vector< char* > entries;
+
+			for( char** entry = environ; entry && *entry; ++entry ) {
+				if( std::strncmp( *entry, wait_variable, name ) != 0 || ( *entry )[ name ] != '=' )
+					entries.push_back( *entry );
+			}
+
+			entries.push_back( wait.data( ) );
+			entries.push_back( nullptr );
+
+			return entries;
+		}
+
+		// the child of the fork: becomes p2sr, or reports why not. only calls what is
+		// safe in a copy of a threaded process.
+		[[noreturn]] void become_boot( char* const* argv, char* const* envp, int report ) noexcept {
+			// a session of its own: the game's process group can end without it.
+			setsid( );
+			execve( argv[ 0 ], argv, envp );
+
+			const int                      error   = errno;
+			[[maybe_unused]] const ssize_t written = write( report, &error, sizeof( error ) );
+			_exit( 127 );
+		}
+
+		// what the child reported: 0 when the exec closed the pipe.
+		int read_report( int report ) noexcept {
+			int     error = 0;
+			ssize_t got;
+
+			do
+				got = read( report, &error, sizeof( error ) );
+			while( got < 0 && errno == EINTR );
+
+			return got == static_cast< ssize_t >( sizeof( error ) ) ? error : 0;
 		}
 	}
 
@@ -90,10 +132,10 @@ namespace p2sr::os {
 			return false;
 		}
 
-		// everything the child needs is made before the fork: after it, the
-		// child only calls what is safe in a copy of a threaded process.
+		// everything the child needs is made before the fork.
 		std::vector< std::string > arguments = split_arguments( variable( boot_arguments_variable ) );
 		arguments.insert( arguments.begin( ), path );
+
 		std::vector< char* > argv;
 
 		for( std::string& argument : arguments )
@@ -101,18 +143,8 @@ namespace p2sr::os {
 
 		argv.push_back( nullptr );
 
-		// this environment, with the variable naming this process.
-		const std::string    wait = std::string( wait_variable ) + "=" + std::to_string( getpid( ) );
-		const std::size_t    name = std::strlen( wait_variable );
-		std::vector< char* > envp;
-
-		for( char** entry = environ; entry && *entry; ++entry ) {
-			if( std::strncmp( *entry, wait_variable, name ) != 0 || ( *entry )[ name ] != '=' )
-				envp.push_back( *entry );
-		}
-
-		envp.push_back( const_cast< char* >( wait.c_str( ) ) );
-		envp.push_back( nullptr );
+		std::string                wait;
+		const std::vector< char* > envp = child_environment( wait );
 
 		// the exec's error comes back through a pipe that closes when the
 		// exec succeeds.
@@ -124,33 +156,23 @@ namespace p2sr::os {
 		}
 
 		const pid_t child = fork( );
-		if( child == 0 ) {
-			// a session of its own: the game's process group can end without it.
-			setsid( );
-			execve( argv[ 0 ], argv.data( ), envp.data( ) );
-			const int                      error   = errno;
-			[[maybe_unused]] const ssize_t written = write( report[ 1 ], &error, sizeof( error ) );
-			_exit( 127 );
-		}
+		if( child == 0 )
+			become_boot( argv.data( ), envp.data( ), report[ 1 ] );
 
+		const int fork_error = errno;
 		close( report[ 1 ] );
 
 		if( child < 0 ) {
-			problem = std::string( "p2sr couldn't start: " ) + std::strerror( errno );
+			problem = std::string( "p2sr couldn't start: " ) + std::strerror( fork_error );
 			close( report[ 0 ] );
 
 			return false;
 		}
 
-		int     error = 0;
-		ssize_t read_bytes;
-
-		do
-			read_bytes = read( report[ 0 ], &error, sizeof( error ) );
-		while( read_bytes < 0 && errno == EINTR );
+		const int error = read_report( report[ 0 ] );
 		close( report[ 0 ] );
 
-		if( read_bytes == static_cast< ssize_t >( sizeof( error ) ) ) {
+		if( error != 0 ) {
 			problem = path + " couldn't start: " + std::strerror( error );
 			return false;
 		}
@@ -170,8 +192,9 @@ namespace p2sr::os {
 		if( id <= 0 )
 			return true;
 
+		// asked again and again: it isn't this process's child.
 		const auto deadline = std::chrono::steady_clock::now( ) + std::chrono::milliseconds{ timeout_ms };
-		while( !has_exited( static_cast< pid_t >( id ) ) ) {
+		while( !exited( static_cast< pid_t >( id ) ) ) {
 			if( std::chrono::steady_clock::now( ) >= deadline ) {
 				problem = "the game before the restart didn't close within " + std::to_string( timeout_ms / 1000 ) +
 				          " seconds";

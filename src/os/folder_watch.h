@@ -6,10 +6,9 @@
 #include <string>
 #include <vector>
 
-// watching folders for changed files, next to os.h like shell.h: on Windows
-// ReadDirectoryChangesW, on Linux inotify, each on a thread of the watcher's
-// own that sleeps until the OS reports something. the owner reads a count
-// of changes from any thread; nothing calls back into the game.
+// watching folders for changed files, on a thread of the watcher's own that sleeps
+// until the OS reports something. the owner reads a count of changes from any thread;
+// nothing calls back into the game.
 namespace p2sr::os {
 	class FolderWatch {
 	public:

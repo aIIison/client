@@ -45,12 +45,13 @@ namespace p2sr::os {
 			if( !add_one( root ) )
 				return false;
 
-			std::error_code error;
+			constexpr auto options = std::filesystem::directory_options::skip_permission_denied;
 
-			for( std::filesystem::recursive_directory_iterator
-			         it{ root, std::filesystem::directory_options::skip_permission_denied, error },
-			     end;
-			     !error && it != end; it.increment( error ) ) {
+			std::error_code                                     error;
+			std::filesystem::recursive_directory_iterator       it{ root, options, error };
+			const std::filesystem::recursive_directory_iterator end{ };
+
+			for( ; !error && it != end; it.increment( error ) ) {
 				if( it->is_directory( error ) && !it->is_symlink( error ) )
 					add_one( it->path( ).generic_string( ) );
 			}
@@ -86,6 +87,7 @@ namespace p2sr::os {
 				if( ( waits[ 0 ].revents & POLLIN ) == 0 )
 					return;
 
+				// one read holds several events, each with its name behind it.
 				const ssize_t size = read( m_inotify, buffer, sizeof( buffer ) );
 				if( size <= 0 )
 					continue;
@@ -103,10 +105,9 @@ namespace p2sr::os {
 					m_changes.fetch_add( 1, std::memory_order_relaxed );
 
 					// a folder made or moved in is watched with all it holds.
-					const auto folder = m_paths.find( event.wd );
-
-					if( ( event.mask & IN_ISDIR ) && ( event.mask & ( IN_CREATE | IN_MOVED_TO ) ) && event.len > 0 &&
-					    folder != m_paths.end( ) )
+					const bool appeared = ( event.mask & IN_ISDIR ) && ( event.mask & ( IN_CREATE | IN_MOVED_TO ) );
+					const auto folder   = m_paths.find( event.wd );
+					if( appeared && event.len > 0 && folder != m_paths.end( ) )
 						add( folder->second + "/" + event.name );
 				}
 			}
@@ -142,9 +143,8 @@ namespace p2sr::os {
 		if( roots == 0 )
 			return false;
 
-		impl_t* running = impl.get( );
-		impl->m_thread  = std::thread{ [ running ] { running->run( ); } };
-		m_impl          = std::move( impl );
+		impl->m_thread = std::thread{ &impl_t::run, impl.get( ) };
+		m_impl         = std::move( impl );
 
 		return true;
 	}
@@ -153,6 +153,7 @@ namespace p2sr::os {
 		if( !m_impl )
 			return;
 
+		// wakes the thread, which then returns.
 		const std::uint64_t            one     = 1;
 		[[maybe_unused]] const ssize_t written = write( m_impl->m_stop, &one, sizeof( one ) );
 

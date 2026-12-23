@@ -19,6 +19,14 @@ namespace p2sr::os {
 	inline constexpr std::int32_t min_display_width{ 640 };
 	inline constexpr std::int32_t min_display_height{ 480 };
 
+	// the order of the list: by width, then height.
+	inline bool smaller( const display_size_t& left, const display_size_t& right ) noexcept {
+		if( left.m_width != right.m_width )
+			return left.m_width < right.m_width;
+
+		return left.m_height < right.m_height;
+	}
+
 	// adds a size to a list kept sorted by width, then height, without
 	// duplicates. false when it is there already, the list is full or the
 	// size isn't positive. portable, so both OSes and the tests share it.
@@ -27,21 +35,24 @@ namespace p2sr::os {
 		if( !sizes || width <= 0 || height <= 0 )
 			return false;
 
+		const display_size_t added{ width, height };
+
 		std::size_t place = 0;
-		while( place < count && ( sizes[ place ].m_width < width ||
-		                          ( sizes[ place ].m_width == width && sizes[ place ].m_height < height ) ) )
+		while( place < count && smaller( sizes[ place ], added ) )
 			++place;
 
-		if( place < count && sizes[ place ].m_width == width && sizes[ place ].m_height == height )
+		// neither is smaller: the list has it.
+		if( place < count && !smaller( added, sizes[ place ] ) )
 			return false;
 
 		if( count >= capacity )
 			return false;
 
+		// make room, then put it in its place.
 		for( std::size_t index = count; index > place; --index )
 			sizes[ index ] = sizes[ index - 1 ];
 
-		sizes[ place ] = { width, height };
+		sizes[ place ] = added;
 		++count;
 
 		return true;
