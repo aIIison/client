@@ -152,9 +152,8 @@ namespace p2sr::console {
 		const std::lock_guard lock{ m_mutex };
 		m_swallow_text.store( false, std::memory_order_relaxed );
 
-		LineEditor& field = editor( );
-		const bool  menu  = m_menu;
-		m_menu            = false;
+		const bool menu = m_menu;
+		m_menu          = false;
 
 		// with Ctrl.
 		if( control ) {
@@ -220,6 +219,20 @@ namespace p2sr::console {
 			scroll_by( -static_cast< std::ptrdiff_t >( page_lines ) );
 			break;
 
+		default:
+			if( !edit_key( key, shift ) )
+				return;
+
+			break;
+		}
+
+		++m_state_revision;
+	}
+
+	// the keys that move in the field or take a character out; false for any other key.
+	bool Console::edit_key( std::int32_t key, bool shift ) {
+		LineEditor& field = editor( );
+		switch( key ) {
 		case ui_key::left:
 			field.left( shift );
 			break;
@@ -249,10 +262,10 @@ namespace p2sr::console {
 			break;
 
 		default:
-			return;
+			return false;
 		}
 
-		++m_state_revision;
+		return true;
 	}
 
 	// the keys with Ctrl.

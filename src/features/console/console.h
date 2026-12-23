@@ -263,6 +263,7 @@ namespace p2sr::console {
 		// the keys, under m_mutex: console_input.cpp.
 		void input_changed( );
 		void control_key( std::int32_t key, bool shift );
+		bool edit_key( std::int32_t key, bool shift );
 		void submit_line( );  // Enter
 		void leave_field( );  // Escape
 		void press_output( std::size_t row, std::size_t offset, bool extend );
