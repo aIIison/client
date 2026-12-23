@@ -268,6 +268,11 @@ before a poll counting one poll later, the same kind of edge the stock pump has 
 message loop. Game time is unchanged: a hidden run at `fps_max 300` read 1.00102 with the row on,
 0.99940 off and 0.99945 on again (one tick of boundary, within the 0.2% the test allows). A
 hidden game has no mouse, so these runs show timing only; the deltas rest on the unit test.
+On Linux (#1165) the thread's counts join the launcher's sums right after the game's own event pump, where
+the pump would have added them, and the game reads them as before. `tests/game/mouse_cost.ps1` sends a
+hidden game 1000, 4000 and 8000 made-up reports a second: it reads every count, with the row off and on.
+The stock pump throws an event away when more than 100 wait for it, and a report's counts with it; with
+the thread those counts arrive.
 
 **Every row on by default** (#1169). `tests/game/timescale.ps1` on the grouped page's defaults
 (every performance row on, the mouse thread and Low latency included, `no_focus_sleep` on), Windows,

@@ -1,8 +1,9 @@
-# Raw mouse: the input system's mouse path (#1162)
+# Raw mouse: the game's mouse path (#1162, Linux #1165)
 
 The raw mouse thread (`raw_mouse_thread`, `src/platform/raw_mouse.{h,cpp}` and
 `src/os/raw_input*.{h,cpp}`) takes the mouse's raw input away from the game's window and hands the
-deltas back through the input system's own getter. This note has every slot, offset and byte
+deltas back where the game reads them: through the input system's own getter on Windows, in the
+launcher's own sums on Linux ("Linux: the thread" below). This note has every slot, offset and byte
 check it depends on. Format: [README](README.md). The research it builds on is #1158, sections 2
 and 4, and [latency.md](latency.md).
 
@@ -55,15 +56,15 @@ REA `read_bytes`, evidence `ev_0a96df759129`) are `0x100014d0 0x10001520 0x10002
 
 ### poll_input_state_slot (12)
 
-- **Module:** `inputsystem.dll` (Windows); Linux not used.
-- **Function:** `PollInputState`, `0x10003540` (RVA `0x3540`). Already in
+- **Module:** `inputsystem.dll` (Windows), `inputsystem.so` (Linux).
+- **Function:** `PollInputState`, `0x10003540` (RVA `0x3540`), on Linux `0x11d80`. Already in
   [latency.md](latency.md) and hooked by `KeyReleases`.
 - **Used by:** `RawMouse::PollInputState` (`src/platform/raw_mouse.cpp`): after the original, it
   latches the thread's sums (the same read the pump would have summed their `WM_INPUT` in) and
   checks whether the game holds the mouse. The hook chains with `KeyReleases`'s (`VmtHook`).
 - **Signature (Windows):** n/a, a vtable slot; `install` checks the slot and its target lie in
   the module.
-- **Signature (Linux):** none, port issue #1165.
+- **Signature (Linux):** n/a, the same slot and the same check.
 - **Matches:** n/a.
 - **How found:** [latency.md](latency.md).
 - **Evidence:** [latency.md](latency.md).
@@ -80,7 +81,7 @@ REA `read_bytes`, evidence `ev_0a96df759129`) are `0x100014d0 0x10001520 0x10002
   to that window and checks it for the foreground.
 - **Signature (Windows):** `8B 81 90 09 00 00 C3` at the slot's target
   (`platform_signatures_t::attached_window_code`).
-- **Signature (Linux):** none, port issue #1165.
+- **Signature (Linux):** none, not needed: SDL says whether the game holds the mouse.
 - **Matches:** 1 in the whole image (`0x10001360`, `search_bytes`, `ev_0c3a044ce792`); the client
   only compares it at the slot's target.
 - **How found:** `AttachToWindow` (`0x10003390`, found from its `SetWindowLongW` and
@@ -102,7 +103,7 @@ REA `read_bytes`, evidence `ev_0a96df759129`) are `0x100014d0 0x10001520 0x10002
   so no menu, console or client screen that shows one.
 - **Signature (Windows):** `55 8B EC 8B 45 08 50 89 81 60 3E 00 00 FF 15`
   (`set_cursor_icon_code`).
-- **Signature (Linux):** none, port issue #1165.
+- **Signature (Linux):** none, not needed: SDL says whether the game holds the mouse.
 - **Matches:** 1 (`0x100019f0`, `ev_0a9f8efd8b75`).
 - **How found:** the input stack's recompute (`0x100010b0`, see [frontend.md](frontend.md)) calls
   slot 44 with the cursor or 0, then 46 or 47; slot 44's body.
@@ -121,7 +122,7 @@ REA `read_bytes`, evidence `ev_0a96df759129`) are `0x100014d0 0x10001520 0x10002
   game holds the mouse.
 - **Signature (Windows):** `55 8B EC 56 8B 75 08 57 8B F9 39 B7 C4 3D 00 00`
   (`set_mouse_capture_code`).
-- **Signature (Linux):** none, port issue #1165.
+- **Signature (Linux):** none, not needed: SDL says whether the game holds the mouse.
 - **Matches:** 1 (`0x10001a30`, `ev_9a8011de8de3`).
 - **How found:** the input stack's recompute calls slot 46 with `GetAttachedWindow` when the
   mouse is captured and slot 47 when it isn't.
@@ -141,7 +142,7 @@ REA `read_bytes`, evidence `ev_0a96df759129`) are `0x100014d0 0x10001520 0x10002
   runs asks it to take the registration back (at most once every 100 reads).
 - **Signature (Windows):** `55 8B EC 8B 81 BC 3D 00 00 8B 55 08 89 02 8B 81 C0 3D 00 00`
   (`raw_mouse_accumulators_code`).
-- **Signature (Linux):** none, port issue #1165.
+- **Signature (Linux):** none, not needed: SDL says whether the game holds the mouse.
 - **Matches:** 1 (`0x10001a80`, `ev_94ce2b574006`).
 - **How found:** the `WM_INPUT` branch of the window procedure (`0x10002640`) adds to
   `+0x3dbc`/`+0x3dc0`; slot 50 is the one reader. `client.dll 0x1015a220` calls it at vtable
@@ -215,14 +216,15 @@ on.
 
 ## Linux: the count divider's read (#1289)
 
-The thread isn't ported (#1165). The viewsnaps' count divider is: the Linux client never asks the
-input system for raw sums. It reads the mouse from the engine client, whatever `m_rawinput` is.
+The Linux client never asks the input system for raw sums. It reads the mouse from the engine client,
+whatever `m_rawinput` is. The viewsnaps' count divider acts on that read, with the mouse thread on or off.
 
 | File | SHA-256 |
 |---|---|
 | `portal2/bin/linux32/client.so` | `4fac338d52f587c0582eae527e6f1ecb000dbed19d160e75209b60bf3e603d76` |
 | `bin/linux32/engine.so` | `1825b391ab3ac1c91f7e88d85c1c4c89ba86673a853ebe5d51db69bba75f79f8` |
 | `bin/linux32/launcher.so` | `279807f46fe2c9cd62b1c1ff6c17118b9b81257f6aeb54874d89c74967c8757b` |
+| `bin/linux32/inputsystem.so` | `68637105028c5444261d8b6c0a81c7416239a655bf49185d97d7d6e37fe28830` |
 
 Read in IDA 9 (idalib), statically.
 
@@ -249,6 +251,98 @@ Read in IDA 9 (idalib), statically.
 - **Matches:** 1.
 - **Risks:** an update that moves the slot fails the check, and `viewsnaps` is unavailable with
   its reason in `p2sr_status`.
+
+## Linux: the thread (#1165)
+
+What the stock game does with each report of the mouse, all on its main thread:
+
+- The launcher asks SDL for relative mouse mode (`0x36b70`) while the game holds the mouse and
+  `m_rawinput` is 1. SDL then takes its motion from XInput 2's raw motion events, which it asked for
+  on the root window when it started, and drops the ordinary motion events.
+- The engine's input step (`engine.so`, `0x5764d0`) calls the launcher's event pump (`CSDLMgr` slot 18,
+  `0x395f0`), then the input system's `PollInputState` (slot 12), then hands every event to the
+  game. A report goes through X, SDL, the launcher's queue, the input system's queue and the
+  game's event handlers, one by one, although only the launcher's sums turn the view.
+- One pump takes at most 100 events. The next one that waits is read and thrown away, and a
+  report's counts with it. With enough reports for each pump, the stock game loses counts.
+
+What the client does (`src/os/raw_input_linux.cpp`):
+
+- The thread opens an X connection of its own to SDL's server and asks for the same raw motion. Since
+  XInput 2.1 a server sends it to everyone who asks, also while another client has grabbed the
+  pointer; an older server leaves the mouse with SDL. It sums the first two axes in whole counts, as
+  SDL does.
+- While SDL holds the mouse for the focused window (`SDL_GetRelativeMouseMode`,
+  `SDL_GetKeyboardFocus`), the client takes raw motion out of what SDL asked its connection for
+  (`XIGetSelectedEvents`, `XISelectEvents`), so no report comes to the main thread. When the game lets go of
+  the mouse, or the row goes off, SDL's own request goes back as it was.
+- It takes the mouse only once a report has come over the new connection from a device that says how
+  far it moved. A server that sends it nothing, or a device that says where it is (a tablet, the
+  mouse of some virtual machines), stays with SDL.
+- After each `PollInputState` the sums go into the launcher's own (`CSDLMgr` `+0x24`, `+0x28`), where the
+  pump would have put them. The scale, the zeroing and the count divider's read stay the game's.
+- At the moment the mouse changes hands, a report on its way may be missed or count twice. The game
+  drops its first read after it takes the mouse anyway.
+- The libraries are the ones SDL has loaded. Their few structs are declared in the file, so a build
+  needs no X headers.
+
+### mouse_sums_code (CSDLMgr slot 21)
+
+- **Module:** `launcher.so` (Linux).
+- **Function:** `CSDLMgr::GetMouseDelta`, `0x36800`: hands out the sums at `+0x24` and `+0x28` times the window's
+  scale (`+0xd0`, `+0xd4`), and zeroes them.
+- **Used by:** `RawMouse::find_launcher` checks it before it uses `sdk::CSDLMgr`'s two sums. The object
+  itself comes from the first instruction of `mouse_delta_code` above, which loads the engine's
+  pointer to it.
+- **Signature (Linux):** the whole function, `8B 44 24 04 66 0F EF C0 … C7 40 28 00 00 00 00 C7 40 24 00 00 00 00 C3`
+  (`signatures_linux.cpp`), checked at the slot's target.
+- **Signature (Windows):** none, the counts go through slot 50 above.
+- **Matches:** 1.
+- **How found:** `CEngineClient`'s slot 161 jumps to it (`+0x54` of the launcher's vtable).
+- **Evidence:** read in IDA 9 (idalib); in the game, `tests/game/mouse_cost.ps1` sends counts and reads
+  the same ones back through it.
+- **Confidence:** observed.
+- **Status:** verified in game.
+- **Risks:** an update that moves the sums changes the code: the check fails, the row is unavailable
+  with its reason in `p2sr_status`, and the game reads the mouse itself.
+
+## Linux: what a fast mouse costs (#1165)
+
+`tests/game/mouse_cost.ps1` measures it without a mouse and without anyone at the computer. It starts a
+hidden game with a small library preloaded (`tests/game/mouse_feed_linux.cpp`). The library puts reports
+into what the game's X connections read, as the server would have sent them: raw motion for each
+connection that asked for it, and the ordinary motion event for the game's window. It times the three
+calls of the engine's input step on the main thread, and compares the counts it sent with those the
+game read from the launcher. The library finds that step by its code
+(`83 EC 28 A1 ? ? ? ? 8B 10 50 FF 52 48 A1 ? ? ? ? 8B 10 89 04 24 FF 52 30`, 1 match).
+
+2026-12-23, Ryzen 7 7800X3D, Ubuntu in WSL2 with Xvfb, `sp_a1_intro3` at `fps_max 300` with nothing
+drawn, two rounds of 4 s a rate. What the reports add to the main thread's input:
+
+| Reports a second | Row off | a report | Row on | a report |
+|---:|---:|---:|---:|---:|
+| 1000 | 4.1 ms/s | 4.1 us | 0.8 ms/s | 0.8 us |
+| 4000 | 8.6 ms/s | 2.2 us | 1.8 ms/s | 0.5 us |
+| 8000 | 14.8 ms/s | 1.9 us | 2.5 ms/s | 0.3 us |
+
+The game read every count sent, on and off. What is left with the row on is the ordinary motion
+event, which SDL reads and drops. The mouse thread itself took 142 ms/s at 8000 reports a second, on
+another core: it wakes for almost every report, so that a read never misses one that has come. Part
+of that is the test's own work in its `poll`.
+
+With all of the main thread's time instead of the input's, runs differ by more than the mouse costs.
+
+Without a thread, joining all of a pump's reports into one event saved only a third (13.2 to 9.1 ms/s
+at 8000, without the ordinary motion events): most of the cost is in X and SDL, once for each report.
+
+The stock game also lost counts in one run on a busy computer, when more than 100 events waited for a
+pump: at 4000 a second it read 15,986 of 15,989, and at 8000 a second 31,975 of 31,991.
+
+Not tested, as only a real mouse and screen could show it:
+
+- A real X server's raw motion reaching the second connection while SDL has grabbed the pointer, under Xorg,
+  XWayland and gamescope. If it doesn't come, SDL keeps the mouse.
+- A real fast mouse, and how it feels.
 
 ## Open questions
 
