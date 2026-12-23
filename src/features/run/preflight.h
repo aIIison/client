@@ -18,7 +18,7 @@ namespace p2sr::preflight {
 		cheats,        // sv_cheats 0
 		timescale,     // host_timescale 1
 		feature_off,   // switch the line's feature row off
-		mods_off,      // switch the unverified native mods off, from the next start
+		mods_off,      // switch the unverified mods off, from the next start
 		modpacks_off,  // switch every modpack off that Run mode doesn't allow
 		rule_value,    // set the line's console variable to its value: the nearest the rules allow, or the game's own
 		restart,       // start the game again without instant savestates, back where the player is

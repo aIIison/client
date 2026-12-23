@@ -221,6 +221,13 @@ namespace p2sr::hud {
 		// install, which adds its elements at once); release writes.
 		void hold_writes( bool held );
 
+		// told when a mod's element may show elsewhere, or not any more: added, saved, another layout, or hidden with
+		// the rest. a drag tells once, when it is dropped, and nothing tells per frame. null: nobody.
+		void set_mods_listener( void ( *listener )( void* context ), void* context ) noexcept {
+			m_mods_listener = listener;
+			m_mods_context  = context;
+		}
+
 		// an old setting whose value moved in, reset once the file is written.
 		void moved( setting_id_t setting );
 
@@ -253,6 +260,7 @@ namespace p2sr::hud {
 		void        migrate_names( );
 		void save( entry_t& entry, layout_id_t layout, const placement_t& placement, const option_values_t& values );
 		void store( const entry_t& entry );
+		void tell_mods( ) const;
 
 		// what the file holds for an element in one layout: what differs from its defaults.
 		json::value_t changed_fields( const entry_t& entry, std::size_t layout ) const;
@@ -286,6 +294,9 @@ namespace p2sr::hud {
 		float                  m_lift_share{ };
 		double                 m_switch_at{ };
 		std::vector< entry_t > m_elements;
+
+		void ( *m_mods_listener )( void* context ){ };
+		void* m_mods_context{ };
 	};
 
 	// an older setting, registered only to read the file's value for it,

@@ -23,6 +23,11 @@ namespace p2sr {
 
 		m_client->require( started, "mods unavailable: the loader couldn't start" );
 
+		// a recording follows what the content mods show on the HUD.
+		hud::HudRegistry& elements = m_client->hud( ).m_hud.registry( );
+		elements.set_mods_listener( member_callback< &demos::DemoStamps::content_hud_changed >,
+		                            &m_client->demos( ).m_demo_stamps );
+
 		tell_failed_mods( );
 	}
 

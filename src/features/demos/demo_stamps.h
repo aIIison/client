@@ -129,6 +129,10 @@ namespace p2sr::demos {
 		// the modpacks mounted now, first wins. null: none.
 		void ( *m_modpacks )( void* context, std::vector< stamp::modpack_t >& packs ){ };
 
+		// the loaded content mods, and their HUD elements showing now. null: none.
+		void ( *m_content_mods )( void* context, std::vector< stamp::content_mod_t >& mods ){ };
+		void ( *m_content_hud )( void* context, std::vector< stamp::content_element_t >& elements ){ };
+
 		// the Settings rows' values by place holding now, written at each file's start. null: none.
 		void ( *m_places )( void* context, std::vector< stamp::place_t >& places ){ };
 
@@ -173,6 +177,10 @@ namespace p2sr::demos {
 		// what is mounted of the modpacks may have changed: a recording writes the list again when it did.
 		// called on the modpacks' changes, never per frame.
 		void modpacks_changed( );
+
+		// the content mods' HUD elements may show elsewhere, or not any more: a recording writes them again when they
+		// do. called on the HUD's changes, never per frame.
+		void content_hud_changed( );
 
 		// a key's press or release in Run mode that ran Action commands (stamp::input): at the recording's tick,
 		// only while a demo file takes data. called on key events, never per frame.
@@ -258,6 +266,8 @@ namespace p2sr::demos {
 		void write_files( );
 		void write_settings( );
 		void write_modpacks( bool always );
+		void write_content_mods( );
+		void write_content_hud( bool always );
 		void write_places( );
 		void write_variable( const char* name, const char* value );
 
@@ -312,6 +322,9 @@ namespace p2sr::demos {
 		bool                            m_badge_written{ };
 		run_mode::badge_level_t         m_badge_level{ };
 		std::uint32_t                   m_badge_reasons{ };
+
+		// and the content mods' HUD elements.
+		std::vector< stamp::content_element_t > m_content_hud;
 
 		// a pause going: when it started, and the timer's paused ticks then.
 		bool         m_paused{ };

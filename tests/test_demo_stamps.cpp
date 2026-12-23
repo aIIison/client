@@ -208,13 +208,13 @@ namespace p2sr::tests {
 			events.dispatch( timer_start_event_t{ timer_kind_t::challenge_mode, "sp_a1_intro3", "cm", 100 } );
 			const bool waited = sink.m_writes == 0;
 
-			// the file opens: the record, the snapshot (time, client, mode,
-			// status, badge, features, test mode, variables, modpacks: none),
-			// the timer entry that waited and the mod's start.
+			// the file opens: the record, the snapshot (time, client, mode, status, badge, features, test mode,
+			// variables, modpacks, content mods and their HUD elements: none), the timer entry that waited and the
+			// mod's start.
 			sink.m_tick = 2;
 			sink.open( );
 			const bool snapshot = stamps.stamping( ) && stamps.recording( ) && sink.m_listener &&
-			                      sink.m_writes == 1 + 1 + 1 + 3 + feature_count + 1 + 2 + 1 + 1 + 1;
+			                      sink.m_writes == 1 + 1 + 1 + 3 + feature_count + 1 + 2 + 1 + 2 + 1 + 1;
 
 			// a frame that changes nothing writes nothing.
 			sink.m_tick              = 3;
@@ -843,6 +843,95 @@ namespace p2sr::tests {
 			return passed;
 		}
 
+		// what the stamps are told of the content mods.
+		std::vector< demos::stamp::content_element_t > g_content_hud;
+
+		// the values of the report's entries of one type, a line each, after the tick a change was at.
+		std::string values_of( const demos::stamp::report_t& report, demos::stamp::message_t type ) {
+			std::string values;
+
+			for( const demos::stamp::entry_t& entry : report.m_entries ) {
+				if( entry.m_type != type )
+					continue;
+
+				values += entry.m_change ? std::to_string( entry.m_tick ) + ": " : "";
+				values += entry.m_value + "\n";
+			}
+
+			return values;
+		}
+
+		// the content mods, with their hashes, and their HUD elements go into every demo at the start, and the elements
+		// again when they change; "none" is said, and a demo without the message says it isn't recorded.
+		bool test_content_stamps( ) {
+			namespace stamp = demos::stamp;
+			const TempFolder folder{ "content_stamps" };
+			blake3_digest_t  hash{ };
+			hash.fill( 0x5a );
+			g_content_hud = { { "theme_timer", "top_left at 0.4200 0.0300" } };
+
+			// an approved mod and one that couldn't be read.
+			Events                  events;
+			FakeSink                sink;
+			demos::DemoStamps       stamps;
+			demos::stamps_sources_t sources = stamp_sources( events, sink );
+			sources.m_context               = &hash;
+			sources.m_content_mods          = []( void* context, std::vector< stamp::content_mod_t >& mods ) {
+                mods = { { "theme", true, *static_cast< blake3_digest_t* >( context ) }, { "broken", false } };
+			};
+			sources.m_content_hud = []( void*, std::vector< stamp::content_element_t >& elements ) {
+				elements = g_content_hud;
+			};
+			const bool installed = stamps.install( sources );
+
+			// the element moves, the same is told again, and it hides.
+			stamps.content_hud_changed( );  // not recording: nothing
+			sink.m_tick = 2;
+			sink.open( );
+			sink.m_tick   = 10;
+			g_content_hud = { { "theme_timer", "top_right at 0.9000 0.0300" } };
+			stamps.content_hud_changed( );
+			stamps.content_hud_changed( );
+			sink.m_tick = 20;
+			g_content_hud.clear( );
+			stamps.content_hud_changed( );
+			const std::string path = folder.file( "demo.dem" );
+			sink.m_tick            = 30;
+			sink.close( path, false );
+			stamps.flush_hashes( );
+			stamps.remove( );
+
+			// read them back.
+			stamp::report_t   report;
+			const bool        read = stamp::read_file( path, report ) && stamp::valid( report );
+			const std::string mods = values_of( report, stamp::message_content_mods );
+			const std::string hud  = values_of( report, stamp::message_content_hud );
+			const bool same = mods == "theme approved " + blake3_hex( hash ) + "; broken not approved unreadable\n" &&
+			                  hud == "theme_timer top_left at 0.4200 0.0300\n"
+			                         "10: theme_timer top_right at 0.9000 0.0300\n20: none\n";
+
+			// the report has a line for each, and says when a demo has none of it.
+			std::string printed, old;
+			demos::print_report( report, &append_line, &printed );
+			report.m_entries.erase( std::remove_if( report.m_entries.begin( ), report.m_entries.end( ),
+			                                        []( const stamp::entry_t& entry ) {
+				                                        return entry.m_type == stamp::message_content_mods;
+			                                        } ),
+			                        report.m_entries.end( ) );
+			demos::print_report( report, &append_line, &old );
+			const bool lines = printed.find( "start, tick 2: content mod broken not approved unreadable\n" ) !=
+			                       std::string::npos &&
+			                   printed.find( "change at tick 20: content HUD none\n" ) != std::string::npos &&
+			                   printed.find( "not recorded" ) == std::string::npos &&
+			                   old.find( "content mods: not recorded\n" ) != std::string::npos;
+
+			if( !( installed && read && same && lines ) )
+				std::printf( "  installed=%d read=%d lines=%d\n%s%s%s", installed, read, lines, mods.c_str( ),
+				             hud.c_str( ), printed.c_str( ) );
+
+			return installed && read && same && lines;
+		}
+
 		// a key's press or release and the Action commands it ran; a
 		// verifier sees each one that ran more than one flagged.
 		bool test_input_stamps( ) {
@@ -980,6 +1069,7 @@ namespace p2sr::tests {
 		    { "demos dropped stamps", test_dropped_stamps },
 		    { "demos setting stamps", test_setting_stamps },
 		    { "demos modpack stamps", test_modpack_stamps },
+		    { "demos content stamps", test_content_stamps },
 		    { "demos input stamps", test_input_stamps },
 		    { "demos place stamps", test_place_stamps },
 		};

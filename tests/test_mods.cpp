@@ -1,10 +1,12 @@
 #include "../sdk/p2sr_mod.h"
 #include "client_ids.h"
 #include "config.h"
+#include "content_files.h"
 #include "demos/plugin_data_host.h"
 #include "events.h"
 #include "feature_table.h"
 #include "game_state.h"
+#include "held_files.h"
 #include "mod_loader.h"
 #include "mod_manifest.h"
 #include "mods_screen.h"
@@ -21,6 +23,7 @@
 #include <cstring>
 #include <filesystem>
 #include <map>
+#include <memory>
 #include <string>
 #include <system_error>
 #include <type_traits>
@@ -1097,19 +1100,198 @@ namespace p2sr::tests {
 			return write_file( path, bytes );
 		}
 
-		// a content mod has no library: no hash, never unverified.
-		bool content_mod_is_never_unverified( mods::ModLoader& loader, mods::mod_services_t services ) {
-			mod_folder_t content;
-			content.write( "theme", "mod.json", manifest( "theme", "" ) );
-			const std::string content_path = content.path( );
-			services.m_client_folder       = content_path.c_str( );
-			loader.start( services );
-			const std::vector< mods::mod_status_t > themes = loader.status( );
-			const bool plain = themes.size( ) == 1 && themes[ 0 ].m_loaded && themes[ 0 ].m_sha256.empty( ) &&
-			                   loader.native_mods( ).empty( ) && !loader.unverified_loaded( );
+		// the loader's one content mod is loaded, and approved or not as wanted, wherever that is said.
+		bool only_theme( const mods::ModLoader& loader, bool approved, bool read = true ) {
+			const std::vector< mods::mod_status_t >  all     = loader.status( );
+			const std::vector< mods::content_mod_t > content = loader.content_mods( );
+			mods::mod_row_t                          row{ };
+
+			if( all.size( ) != 1 || content.size( ) != 1 )
+				return false;
+
+			mods::mod_row( all[ 0 ], row );
+
+			// it never counts as a native mod.
+			const bool native = !loader.native_mods( ).empty( ) || loader.unverified_loaded( ) ||
+			                    !all[ 0 ].m_sha256.empty( );
+
+			return !native && all[ 0 ].m_loaded && all[ 0 ].m_active && all[ 0 ].m_approved == approved &&
+			       row.m_unverified != approved && loader.unapproved_content_loaded( ) != approved &&
+			       content[ 0 ].m_id == "theme" && content[ 0 ].m_approved == approved &&
+			       content[ 0 ].m_hash.empty( ) != read && content[ 0 ].m_hash == all[ 0 ].m_content_hash;
+		}
+
+		// a theme whose style includes a second file.
+		void write_theme( const mod_folder_t& folder ) {
+			folder.write( "theme", "mod.json", manifest( "theme", R"(, "stylesheets": ["accent.rcss"])" ) );
+			folder.write( "theme", "accent.rcss", ".button { background-color: #FF9A4D; }" );
+			folder.write( "theme", "art/panel.rcss", "body { color: #FFF; }" );
+		}
+
+		// a loader started again and again, each time with other folders and another approved list.
+		struct approval_bench_t {
+			Events          m_events;
+			mods::ModLoader m_loader;
+
+			bool starts( const std::string& user_folder, const char* client_folder,
+			             const mods::approved_content_t* approved ) {
+				m_loader.stop( );
+
+				mods::mod_services_t services{ };
+				services.m_events           = &m_events;
+				services.m_user_data        = user_folder.c_str( );
+				services.m_client_folder    = client_folder;
+				services.m_approved_content = approved;
+
+				return m_loader.start( services );
+			}
+		};
+
+		// a content mod is approved only by its id and the hash of all its files: not by its manifest's run_status, nor
+		// by sitting in the client's own folder. one with a changed or unreadable file still loads, unverified.
+		bool test_content_approval( ) {
+			mod_folder_t user, client;
+			write_theme( user );
+			write_theme( client );
+
+			const std::string text = read_text( user.path( ) + "/mods/theme/mod.json" );
+			const std::string hash = mods::read_content( user.path( ) + "/mods/theme", text ).m_hash;
+
+			// another mod's hash approves nothing.
+			const mods::approved_content_t list[]{ { "theme", hash.c_str( ) }, { nullptr, nullptr } };
+			const mods::approved_content_t other[]{ { "other", hash.c_str( ) }, { nullptr, nullptr } };
+
+			approval_bench_t  bench;
+			mods::ModLoader&  loader      = bench.m_loader;
+			const std::string user_path   = user.path( );
+			const std::string client_path = client.path( );
+
+			// no mod at all.
+			const mod_folder_t empty;
+			const std::string  empty_path = empty.path( );
+			const bool none = bench.starts( empty_path, nullptr, list ) && !loader.unapproved_content_loaded( ) &&
+			                  loader.content_mods( ).empty( ) && loader.content_elements( ).empty( );
+
+			// the manifest says "allowed" in each of these.
+			const bool approved  = bench.starts( user_path, nullptr, list ) && only_theme( loader, true );
+			const bool unlisted  = bench.starts( user_path, nullptr, other ) && only_theme( loader, false );
+			const bool in_client = bench.starts( empty_path, client_path.c_str( ), other ) &&
+			                       only_theme( loader, false );
+			const bool said = printed_status( loader ).find( "loaded (unverified)" ) != std::string::npos;
+
+			// one file edited, one added, and one too large to read, all under the approved id.
+			user.write( "theme", "art/panel.rcss", "body { color: #000; }" );
+			const bool edited = bench.starts( user_path, nullptr, list ) && only_theme( loader, false );
+			write_theme( user );
+			user.write( "theme", "extra.txt", "" );
+			const bool added = bench.starts( user_path, nullptr, list ) && only_theme( loader, false );
+			fs::resize_file( fs::u8path( user_path ) / "mods/theme/extra.txt", mods::max_content_bytes + 1 );
+			const bool unreadable = bench.starts( user_path, nullptr, list ) && only_theme( loader, false, false );
 			loader.stop( );
 
-			return plain;
+			const bool passed = hash.size( ) == 64 && none && approved && unlisted && in_client && said && edited &&
+			                    added && unreadable;
+
+			if( !passed )
+				std::printf( "  none=%d approved=%d unlisted=%d client=%d said=%d edited=%d added=%d unreadable=%d\n",
+				             none, approved, unlisted, in_client, said, edited, added, unreadable );
+
+			return passed;
+		}
+
+		// while a content mod is loaded the UI reads its files as they were hashed: what changes in the folder, or
+		// comes into it, never shows.
+		bool test_content_held( ) {
+			mod_folder_t user;
+			write_theme( user );
+
+			Events               events;
+			const std::string    user_path = user.path( );
+			const std::string    folder    = user_path + "/mods/theme/";
+			mods::mod_services_t services{ };
+			mods::ModLoader      loader;
+			services.m_events    = &events;
+			services.m_user_data = user_path.c_str( );
+
+			std::shared_ptr< const std::string > bytes;
+			const bool                           before = !held_ui_file( folder + "accent.rcss", bytes );
+
+			if( !loader.start( services ) )
+				return false;
+
+			user.write( "theme", "art/panel.rcss", "changed" );
+			user.write( "theme", "late.rcss", "new" );
+			const bool kept = held_ui_file( folder + "art/../art/panel.rcss", bytes ) && bytes &&
+			                  *bytes == "body { color: #FFF; }";
+			const bool late  = held_ui_file( folder + "late.rcss", bytes ) && !bytes;
+			const bool apart = !held_ui_file( user_path + "/mods/theme_two/accent.rcss", bytes );
+			loader.stop( );
+
+			return before && kept && late && apart && !held_ui_file( folder + "accent.rcss", bytes );
+		}
+
+		// the example is on the client's own list, by the hash of the folder the SDK's helper lays out. its HUD element
+		// is told where the player's layout has it, and the registry says when that changes.
+		bool test_content_elements( ) {
+			mod_folder_t user;
+
+			if( !user.install( P2SR_HUD_THEME_FOLDER ) )
+				return false;
+
+			// the HUD's registry, counting what it tells.
+			Events            events;
+			Config            config;
+			Ui                ui;
+			hud::HudRegistry  registry;
+			int               told{ };
+			const std::string user_path = user.path( );
+			registry.install( ui, &config );
+			registry.set_mods_listener( []( void* context ) { ++*static_cast< int* >( context ); }, &told );
+
+			mods::mod_services_t services{ };
+			mods::ModLoader      loader;
+			services.m_events    = &events;
+			services.m_config    = &config;
+			services.m_ui        = &ui;
+			services.m_hud       = &registry;
+			services.m_user_data = user_path.c_str( );
+
+			if( !loader.start( services ) || loader.content_mods( ).size( ) != 1 )
+				return false;
+
+			const mods::content_mod_t example = loader.content_mods( )[ 0 ];
+
+			if( !example.m_approved || loader.unapproved_content_loaded( ) ) {
+				std::printf( "  hud_theme isn't approved: its hash is now %s\n", example.m_hash.c_str( ) );
+				return false;
+			}
+
+			// where its manifest puts it.
+			const std::vector< mods::content_element_t > first = loader.content_elements( );
+			const bool shown = told == 1 && first.size( ) == 1 && first[ 0 ].m_id == "hud_theme_big_timer" &&
+			                   first[ 0 ].m_anchor == hud::anchor_t::top_left && first[ 0 ].m_x == 0.42f &&
+			                   first[ 0 ].m_y == 0.03f;
+
+			// moved to the bottom right, then the same again.
+			const hud::layout_t corner{ hud::anchor_t::bottom_right, -0.25f, -0.5f };
+			registry.set_layout( 0, corner );
+			registry.set_layout( 0, corner );
+			const std::vector< mods::content_element_t > second = loader.content_elements( );
+			const bool moved = told == 2 && second.size( ) == 1 && second[ 0 ].m_anchor == corner.m_anchor &&
+			                   second[ 0 ].m_x == 0.75f && second[ 0 ].m_y == 0.5f;
+
+			// hidden; another layout has it where it began.
+			registry.set_visible( 0, false );
+			const bool hidden = told == 3 && loader.content_elements( ).empty( );
+			registry.select( hud::layout_id_t::practice, 0.0, false );
+			const bool switched = told == 4 && loader.content_elements( ).size( ) == 1;
+			loader.stop( );
+
+			if( !shown || !moved || !hidden || !switched )
+				std::printf( "  told=%d shown=%d moved=%d hidden=%d switched=%d\n", told, shown, moved, hidden,
+				             switched );
+
+			return shown && moved && hidden && switched;
 		}
 
 		// a native mod is first-party only when its library hashes to the list's entry for its id,
@@ -1167,9 +1349,7 @@ namespace p2sr::tests {
 			const bool unlisted = only_test_mod( loader, false );
 			loader.stop( );
 
-			const bool plain = content_mod_is_never_unverified( loader, services );
-
-			return matched && changed && unlisted && plain;
+			return matched && changed && unlisted;
 		}
 
 		// the build's own list (cmake/first_party_mods.cmake) names the
@@ -1233,6 +1413,9 @@ namespace p2sr::tests {
 		    { "mod first party", test_first_party },
 		    { "mod first party by hash", test_first_party_hash },
 		    { "mod build first party list", test_build_first_party_list },
+		    { "mod content approval", test_content_approval },
+		    { "mod content held", test_content_held },
+		    { "mod content elements", test_content_elements },
 		};
 	}
 

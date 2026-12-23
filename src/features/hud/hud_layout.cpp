@@ -179,6 +179,14 @@ namespace p2sr::hud {
 		return info( anchor ) ? static_cast< float >( static_cast< std::size_t >( anchor ) / 3 ) * 0.5f : 0.0f;
 	}
 
+	float screen_x( const layout_t& layout ) noexcept {
+		return std::clamp( anchor_x( layout.m_anchor ) + layout.m_x, 0.0f, 1.0f );
+	}
+
+	float screen_y( const layout_t& layout ) noexcept {
+		return std::clamp( anchor_y( layout.m_anchor ) + layout.m_y, 0.0f, 1.0f );
+	}
+
 	const char* anchor_name( anchor_t anchor ) noexcept {
 		const setting_choice_t* found = info( anchor );
 		return found ? found->m_id : nullptr;

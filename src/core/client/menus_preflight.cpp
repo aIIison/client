@@ -22,9 +22,9 @@
 namespace p2sr {
 
 	namespace {
-		// a mod that runs its own code and isn't ours keeps a run from showing as verified.
-		bool unverified( const mods::mod_status_t& mod ) {
-			return mod.m_loaded && mod.m_native && !mod.m_first_party;
+		// a loaded mod that keeps a run from showing as verified.
+		bool marks_runs( const mods::mod_status_t& mod ) {
+			return mod.m_loaded && mods::unverified( mod );
 		}
 	}
 
@@ -137,7 +137,7 @@ namespace p2sr {
 
 		// which unverified mods run now, and is one of them still switched on?
 		for( const mods::mod_status_t& mod : m_client->mods( ).m_mods.status( ) ) {
-			if( !unverified( mod ) )
+			if( !marks_runs( mod ) )
 				continue;
 
 			any_unverified = true;
@@ -201,7 +201,7 @@ namespace p2sr {
 		bool any_off{ };
 
 		for( const mods::mod_status_t& mod : m_client->mods( ).m_mods.status( ) ) {
-			if( !unverified( mod ) || mod.m_switch == invalid_setting )
+			if( !marks_runs( mod ) || mod.m_switch == invalid_setting )
 				continue;
 
 			const bool switched = m_client->config( ).set_toggle( mod.m_switch, false );

@@ -94,8 +94,8 @@ namespace p2sr::tests {
 			return ok && fix_of( reason_t::practice ) == fix_t::run_mode &&
 			       fix_of( reason_t::cheats ) == fix_t::cheats && fix_of( reason_t::timescale ) == fix_t::timescale &&
 			       fix_of( reason_t::game_unknown ) == fix_t::none && fix_of( reason_t::plugins ) == fix_t::none &&
-			       fix_of( reason_t::mods ) == fix_t::mods_off && fix_of( reason_t::fixes ) == fix_t::none &&
-			       fix_of( reason_t::modpacks ) == fix_t::modpacks_off &&
+			       fix_of( reason_t::mods ) == fix_t::mods_off && fix_of( reason_t::content_mods ) == fix_t::mods_off &&
+			       fix_of( reason_t::fixes ) == fix_t::none && fix_of( reason_t::modpacks ) == fix_t::modpacks_off &&
 			       fix_of( reason_t::test_mode ) == fix_t::none && fix_of( reason_t::development ) == fix_t::none &&
 			       fix_of( reason_t::rules ) == fix_t::rule_value;
 		}
@@ -292,6 +292,17 @@ namespace p2sr::tests {
 			if( count != 2 || lines[ 0 ].m_can_fix || !text_is( lines[ 0 ].m_when, "Next start" ) ||
 			    !text_is( lines[ 0 ].m_title, "Unverified mods loaded" ) || lines[ 1 ].m_can_fix ||
 			    !text_is( lines[ 1 ].m_when, "Leaving the map" ) )
+				return false;
+
+			// a content mod alone is said and doesn't keep the run from counting; with a native one it is one line.
+			line_t            content[ preflight::max_lines ]{ };
+			const std::size_t alone = lines_for( stock_setup( bit( reason_t::content_mods ) ), content );
+
+			if( alone != 1 || content[ 0 ].m_counts || !content[ 0 ].m_can_fix )
+				return false;
+
+			if( lines_for( stock_setup( bit( reason_t::content_mods ) | bit( reason_t::mods ) ), content ) != 1 ||
+			    !content[ 0 ].m_counts )
 				return false;
 
 			// too little room drops the rest, never writes past it.

@@ -12,6 +12,7 @@
 #include <algorithm>
 #include <filesystem>
 #include <type_traits>
+#include <utility>
 
 namespace p2sr::mods {
 	namespace {
@@ -144,6 +145,14 @@ namespace p2sr::mods {
 			std::sort( names.begin( ), names.end( ) );
 			return names;
 		}
+
+		// what the log adds for a loaded content mod: its hash, by which it is approved.
+		std::string content_note( const mod_status_t& status, const content_files_t& content ) {
+			if( content.m_hash.empty( ) )
+				return ", unverified: " + content.m_problem;
+
+			return ( status.m_approved ? ", approved: " : ", not approved, so a run is unverified: " ) + content.m_hash;
+		}
 	}
 
 	bool ModLoader::start( const mod_services_t& services ) {
@@ -204,15 +213,27 @@ namespace p2sr::mods {
 		status.m_first_party      = client_folder;
 
 		const std::string          folder = root + "/mods/" + folder_name;
+		std::string                text;
 		mod_manifest_t             manifest;
-		std::optional< refusal_t > refusal = read_manifest( root, folder_name, client_folder, manifest, status );
+		std::optional< refusal_t > refusal = read_manifest( root, folder_name, client_folder, manifest, status, text );
 		const std::string library = manifest.native( ) ? folder + "/" + native_library( manifest ) : std::string( );
+
+		// before the switch, so a switched-off content mod still says whether it is approved.
+		content_files_t content;
+		if( !refusal && !manifest.native( ) )
+			content = check_content( folder, text, status );
+
 		if( !refusal )
 			refusal = check_start( manifest, folder, library, status );
 		if( refusal ) {
 			refuse( status, *refusal );
 			return;
 		}
+
+		// the UI shows the files that were hashed, not what the folder holds later.
+		const std::string note = manifest.native( ) ? std::string( ) : content_note( status, content );
+		if( !content.m_hash.empty( ) )
+			hold_ui_files( folder, std::move( content.m_files ) );
 
 		instance_t& instance = add_instance( manifest, folder, status );
 		add_declared( instance );
@@ -240,7 +261,7 @@ namespace p2sr::mods {
 		if( manifest.native( ) && m_services.m_demo_data )
 			m_services.m_demo_data->libraries_changed( );
 
-		instance.log( "", ( "loaded " + manifest.m_version ).c_str( ) );
+		instance.log( "", ( "loaded " + manifest.m_version + note ).c_str( ) );
 	}
 
 	ModLoader::instance_t& ModLoader::add_instance( const mod_manifest_t& manifest, const std::string& folder,
@@ -279,9 +300,8 @@ namespace p2sr::mods {
 
 	std::optional< ModLoader::refusal_t > ModLoader::read_manifest(
 	    const std::string& root, const std::string& folder_name, bool client_folder, mod_manifest_t& manifest,
-	    mod_status_t& status ) const {
+	    mod_status_t& status, std::string& text ) const {
 		const std::string folder = root + "/mods/" + folder_name;
-		std::string       text;
 		std::string       error;
 		if( !read_file( folder + "/mod.json", text ) )
 			return refusal_t{ "no mod.json" };
@@ -308,6 +328,19 @@ namespace p2sr::mods {
 			                  "\" ships with the client; this copy stays off (remove it from " + root + "/mods)" };
 
 		return std::nullopt;
+	}
+
+	// neither the manifest's run_status nor the client's own folder approves one: only its hash does.
+	content_files_t ModLoader::check_content( const std::string& folder, const std::string& text,
+	                                          mod_status_t& status ) const {
+		const approved_content_t* given   = m_services.m_approved_content;
+		const approved_content_t* list    = given ? given : approved_content_mods( );
+		content_files_t           content = read_content( folder, text );
+
+		status.m_content_hash = content.m_hash;
+		status.m_approved     = approved_content( list, status.m_id, content.m_hash );
+
+		return content;
 	}
 
 	std::optional< ModLoader::refusal_t > ModLoader::check_start(
@@ -450,6 +483,7 @@ namespace p2sr::mods {
 		instance.m_setting_listeners.clear( );
 		drop_console( instance );
 		drop_ui( instance );
+		release_ui_files( instance.m_folder );
 
 		// the Config keeps the settings (it has no removal); they stay saved.
 		instance.m_demo_callback = nullptr;

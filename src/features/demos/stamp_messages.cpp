@@ -286,27 +286,67 @@ namespace p2sr::demos::stamp {
 			return true;
 		}
 
-		// "<name> <manifest BLAKE3 hash>" each, "; " between them (a modpack's name has no ';'), or "none".
-		bool modpacks_entry( message_reader_t& reader, entry_t& entry ) {
+		// each item of a counted list in turn, "; " between them, or "none".
+		bool list_entry( const char* name, message_reader_t& reader, entry_t& entry,
+		                 bool ( *read_item )( message_reader_t& reader, std::string& item ) ) {
 			std::uint8_t count{ };
 
 			if( !reader.byte( count ) )
 				return false;
 
 			for( std::uint8_t index = 0; index < count; ++index ) {
-				std::string     name;
-				blake3_digest_t digest{ };
+				std::string item;
 
-				if( !reader.text( name ) || name.empty( ) || !reader.bytes( digest.data( ), digest.size( ) ) )
+				if( !read_item( reader, item ) )
 					return false;
 
-				entry.m_value += ( entry.m_value.empty( ) ? "" : "; " ) + name + " " + blake3_hex( digest );
+				entry.m_value += ( index ? "; " : "" ) + item;
 			}
 
-			entry.m_name = "modpacks";
+			entry.m_name = name;
 
-			if( entry.m_value.empty( ) )
+			if( count == 0 )
 				entry.m_value = "none";
+
+			return true;
+		}
+
+		// "<name> <manifest BLAKE3 hash>" (a modpack's name has no ';').
+		bool modpack_item( message_reader_t& reader, std::string& item ) {
+			blake3_digest_t digest{ };
+
+			if( !reader.text( item ) || item.empty( ) || !reader.bytes( digest.data( ), digest.size( ) ) )
+				return false;
+
+			item += " " + blake3_hex( digest );
+
+			return true;
+		}
+
+		// "<id> <approved or not approved> <BLAKE3 or unreadable>"
+		bool content_mod_item( message_reader_t& reader, std::string& item ) {
+			std::uint8_t    approved{ };
+			blake3_digest_t digest{ };
+
+			if( !reader.text( item ) || item.empty( ) || !reader.byte( approved ) )
+				return false;
+
+			if( approved > 1 || !reader.bytes( digest.data( ), digest.size( ) ) )
+				return false;
+
+			item += ( approved ? " approved " : " not approved " ) + digest_text( digest );
+
+			return true;
+		}
+
+		// "<id> <anchor> at <x> <y>"
+		bool content_element_item( message_reader_t& reader, std::string& item ) {
+			std::string place;
+
+			if( !reader.text( item ) || item.empty( ) || !reader.text( place ) )
+				return false;
+
+			item += " " + place;
 
 			return true;
 		}
@@ -403,7 +443,15 @@ namespace p2sr::demos::stamp {
 
 		case message_modpacks:
 		case message_modpacks_more:
-			return modpacks_entry( reader, entry );
+			return list_entry( "modpacks", reader, entry, &modpack_item );
+
+		case message_content_mods:
+		case message_content_mods_more:
+			return list_entry( "content mods", reader, entry, &content_mod_item );
+
+		case message_content_hud:
+		case message_content_hud_more:
+			return list_entry( "content HUD", reader, entry, &content_element_item );
 
 		case message_dropped:
 			return dropped_entry( reader, entry );

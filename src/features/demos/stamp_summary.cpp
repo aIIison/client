@@ -89,6 +89,8 @@ namespace p2sr::demos {
 				case stamp::message_setting:
 				case stamp::message_picture:
 				case stamp::message_modpacks:
+				case stamp::message_content_mods:
+				case stamp::message_content_hud:
 				case stamp::message_feature:
 					m_changes += entry.m_change ? 1 : 0;
 					break;
@@ -277,18 +279,21 @@ namespace p2sr::demos {
 			}
 		}
 
-		// a line per mounted modpack: "modpack <name> <manifest BLAKE3 hash>", or "modpacks none".
-		void print_modpacks( const std::string& where, const std::string& modpacks, print_fn_t print, void* context ) {
-			if( modpacks == "none" ) {
-				print_line( print, context, "%s: modpacks %s", where.c_str( ), "none" );
+		// a line per item of a list, "<one> <item>" ("modpack <name> <manifest BLAKE3 hash>"), or "<list> none".
+		void print_list( const std::string& where, const stamp::entry_t& list, const std::string& one, print_fn_t print,
+		                 void* context ) {
+			const std::string& items = list.m_value;
+
+			if( items == "none" ) {
+				print_line( print, context, "%s: %s none", where.c_str( ), list.m_name.c_str( ) );
 				return;
 			}
 
-			for( std::size_t start = 0; start < modpacks.size( ); ) {
-				const std::size_t end     = std::min( modpacks.find( "; ", start ), modpacks.size( ) );
-				const std::string modpack = modpacks.substr( start, end - start );
+			for( std::size_t start = 0; start < items.size( ); ) {
+				const std::size_t end  = std::min( items.find( "; ", start ), items.size( ) );
+				const std::string item = one + " " + items.substr( start, end - start );
 
-				print_line( print, context, "%s: modpack %s", where.c_str( ), modpack.c_str( ) );
+				print_line( print, context, "%s: %s", where.c_str( ), item.c_str( ) );
 				start = end + 2;
 			}
 		}
@@ -332,7 +337,15 @@ namespace p2sr::demos {
 			}
 
 			case stamp::message_modpacks:
-				print_modpacks( where, entry.m_value, print, context );
+				print_list( where, entry, "modpack", print, context );
+				break;
+
+			case stamp::message_content_mods:
+				print_list( where, entry, "content mod", print, context );
+				break;
+
+			case stamp::message_content_hud:
+				print_list( where, entry, "content HUD element", print, context );
 				break;
 
 			default: {
@@ -342,6 +355,14 @@ namespace p2sr::demos {
 				break;
 			}
 			}
+		}
+
+		// a client from before the content mods were recorded says nothing of them, which isn't "none".
+		void print_missing_content( const stamp::report_t& report, print_fn_t print, void* context ) {
+			const bool ours = stamp::find( report, stamp::message_client ) != nullptr;
+
+			if( ours && !stamp::find( report, stamp::message_content_mods ) )
+				print( context, "content mods: not recorded" );
 		}
 
 		// the pauses the timer counted add up to what it added for them, each once.
@@ -409,6 +430,8 @@ namespace p2sr::demos {
 		// what the client wrote, and what a verifier looks at twice.
 		for( const stamp::entry_t& entry : report.m_entries )
 			print_entry( entry, print, context );
+
+		print_missing_content( report, print, context );
 
 		for( const std::string& flag : stamp::input_flags( report ) )
 			print_line( print, context, "flag: %s%s", flag.c_str( ), "" );

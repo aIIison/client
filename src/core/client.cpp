@@ -568,6 +568,7 @@ namespace p2sr {
 		run( ).m_restart.set_auto( feature_active( feature_t::auto_restart ) );
 		run( ).m_ghost.set_enabled( feature_active( feature_t::pb_ghost ) );
 		hud( ).m_hud.set_enabled( feature_active( feature_t::hud ) );
+		demos( ).m_demo_stamps.content_hud_changed( );
 
 		// while the route line's row is on, its run is kept in Run mode too: a PB set there leads through practice.
 		run( ).m_route_line.set_enabled( feature_active( feature_t::route_line ) );

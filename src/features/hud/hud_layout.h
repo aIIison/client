@@ -47,6 +47,10 @@ namespace p2sr::hud {
 		float    m_y{ };
 	};
 
+	// where the element's anchor point is on the screen, as fractions of it, kept inside.
+	float screen_x( const layout_t& layout ) noexcept;
+	float screen_y( const layout_t& layout ) noexcept;
+
 	// the HUD layouts: one per mode, each with its own elements
 	// shown and their places. coop challenge mode is challenge mode.
 	enum class layout_id_t : std::int32_t {

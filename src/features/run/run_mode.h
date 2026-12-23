@@ -40,6 +40,7 @@ namespace p2sr::run_mode {
 		game_unknown,
 		plugins,
 		mods,
+		content_mods,  // a content mod that isn't approved is loaded: unverified, the run still counts
 		fixes,
 		modpacks,            // a modpack Run mode doesn't allow is mounted: unverified, the run still counts
 		test_mode,           // started with -p2sr_test, whose commands move and drive players
@@ -67,6 +68,7 @@ namespace p2sr::run_mode {
 		bool m_instant_savestates{ };  // the session started with instant savestates' hooks: for the whole session
 		bool m_restart_possible{ };    // the client can restart the game by itself on this OS
 		bool m_development{ };         // a development command was refused, or was on when Run mode began
+		bool m_content_mods{ };        // a content mod that isn't approved is loaded
 		std::uint32_t m_rules{ };      // one bit per entry of rules[] whose value is outside it
 
 		// one bit per entry of rules[] that was outside it at some point while
@@ -105,10 +107,11 @@ namespace p2sr::run_mode {
 	const char* level_class( badge_level_t level ) noexcept;
 
 	// the reasons that keep an attempt from being saved or submitted. the others only show on the badge:
-	// unverified fixes and modpacks (the run submits, unverified), test mode (cm::may_upload keeps it off
-	// the boards) and a development build, whose attempts keep saving for whoever builds it.
+	// unverified fixes, content mods and modpacks (the run submits, unverified), test mode (cm::may_upload keeps it
+	// off the boards) and a development build, whose attempts keep saving for whoever builds it.
 	constexpr std::uint32_t counting_reasons( std::uint32_t reasons ) noexcept {
-		return reasons & ~( ( 1u << static_cast< std::uint32_t >( reason_t::fixes ) ) |
+		return reasons & ~( ( 1u << static_cast< std::uint32_t >( reason_t::content_mods ) ) |
+		                    ( 1u << static_cast< std::uint32_t >( reason_t::fixes ) ) |
 		                    ( 1u << static_cast< std::uint32_t >( reason_t::modpacks ) ) |
 		                    ( 1u << static_cast< std::uint32_t >( reason_t::test_mode ) ) |
 		                    ( 1u << static_cast< std::uint32_t >( reason_t::development_build ) ) );
@@ -206,9 +209,9 @@ namespace p2sr::run_mode {
 		// and handed to m_badge if it changed.
 		void update( run_mode_t mode, const feature_values_t& values, const feature_flags_t& available );
 
-		// whether a native mod is loaded; the client connects the mod loader.
-		// null: none is.
-		void set_mods_source( bool ( *unverified )( void* context ), void* context );
+		// whether an unverified native mod is loaded, and whether a content mod that isn't approved is; the client
+		// connects the mod loader. null: none is.
+		void set_mods_source( bool ( *native )( void* context ), bool ( *content )( void* context ), void* context );
 
 		// whether the run's category allows sv_cheats right now: Solo
 		// Co-op's robot switch needs it, and the rules allow it for that
@@ -319,6 +322,7 @@ namespace p2sr::run_mode {
 		feature_values_t m_values{ };
 		feature_flags_t  m_available{ };
 		bool ( *m_unverified_mods )( void* context ){ };
+		bool ( *m_unapproved_content )( void* context ){ };
 		void* m_mods_context{ };
 		bool ( *m_cheats_allowed )( void* context ){ };
 		void* m_cheats_context{ };

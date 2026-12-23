@@ -24,6 +24,14 @@ each one still in force, and rewrites or drops the lines of the decisions it rep
 
 ## New entries
 
+### 2026-12-23 · maintainer · An unapproved content mod marks the run unverified
+**Decision:** a content mod whose files aren't on the client's approved list, or were changed, or can't be read, makes
+the run unverified. It is neither blocked nor unloaded, in Run mode or on the switch from Practice. The approved list
+sits beside the native mods' hashes, and the client's own content mods are on it from the start.
+**Means:** issue 1758. Content mods are no longer always fine. The files are hashed once, as the mod loads, and the UI
+draws those bytes. Demos record the loaded content mods, their hashes, and what they show on the HUD and where. As for
+an unapproved modpack, the run still counts. `docs/modding.md` and `docs/verification.md` are updated.
+
 ### 2026-12-23 · maintainer · The viewsnap recorder follows the two decimal limit
 **Decision:** in Run mode, what the recorder says about the view after the first press has at most two decimals, like
 the HUD's angles. Practice shows them in full, and the snap keeps the full angles in both (#1760).

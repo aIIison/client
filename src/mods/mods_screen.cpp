@@ -47,7 +47,7 @@ namespace p2sr::mods {
 		row.m_enabled           = status.m_enabled;
 		row.m_pending           = switch_pending( status );
 		row.m_first_party       = status.m_first_party;
-		row.m_unverified        = status.m_native && !status.m_first_party;
+		row.m_unverified        = unverified( status );
 		copy_text( row.m_id, status.m_id );
 		copy_text( row.m_name, status.m_name.empty( ) ? status.m_id : status.m_name );
 		copy_text( row.m_version, status.m_version );
