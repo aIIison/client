@@ -425,7 +425,7 @@ namespace p2sr {
 		// a savestate waits for the engine's threads: the fix that lets frames
 		// queue hands back what it keeps of them.
 		if( fixes->m_hold_render_threading )
-			fixes->m_queued_frames.release_context( );
+			fixes->m_queued_frames.prepare_savestate( );
 
 		// Mel's logic_auto re-forces mat_queue_mode 0 after map spawn;
 		// re-assert multicore every frame so the override never sticks.
