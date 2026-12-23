@@ -249,11 +249,14 @@ namespace p2sr::tests {
 			    has( ball, "OnPhysGunDrop" ) && !relay_command( portal, 1, nullptr, at, none ) &&
 			    !relay_command( press, 2, nullptr, at, none ) && !relay_command( pickup, 0, nullptr, at, none );
 
-			// a name that would end the script's string is refused.
-			partner_outcome_t bad = press;
-			copy_text( bad.m_name, sizeof( bad.m_name ), "a\"b" );
-			const bool refused = !relay_command( bad, 1, nullptr, at, quoted ) &&
-			                     !deliver_command( bad, 1, nullptr, at, quoted );
+			// a name that would end the script's string or the console line is refused.
+			bool refused = true;
+			for( const char* name : { "a\"b", "a\nquit\n", "a\rquit", "a;quit", "a\\" } ) {
+				partner_outcome_t bad = press;
+				copy_text( bad.m_name, sizeof( bad.m_name ), name );
+				refused = refused && !relay_command( bad, 1, nullptr, at, quoted ) &&
+				          !deliver_command( bad, 1, nullptr, at, quoted );
+			}
 
 			// an unnamed button: the one of its class where the run's stood.
 			partner_outcome_t unnamed = press;
