@@ -192,7 +192,8 @@ namespace p2sr::os {
 			for( int index = 0; index < module->dlpi_phnum && g_storage_count < max_storages; ++index ) {
 				const ElfW( Phdr )& part = module->dlpi_phdr[ index ];
 				if( part.p_type == PT_TLS && module->dlpi_tls_modid )
-					g_storages[ g_storage_count++ ] = { module->dlpi_tls_modid, part.p_memsz / sizeof( std::uintptr_t ) };
+					g_storages[ g_storage_count++ ] = { module->dlpi_tls_modid,
+					                                    part.p_memsz / sizeof( std::uintptr_t ) };
 			}
 			return 0;
 		}
@@ -210,7 +211,7 @@ namespace p2sr::os {
 			std::uintptr_t m_to_free;
 		};
 		static_assert( sizeof( storage_entry_t ) == 8 );
-		constexpr std::uintptr_t no_storage{ ~std::uintptr_t{ } };
+		constexpr std::uintptr_t no_storage{ ~std::uintptr_t{} };
 
 		// visit( thread, slot, value ) for every word in the thread-local memory
 		// of the caller and the stopped threads that points into [start, end).
@@ -219,8 +220,8 @@ namespace p2sr::os {
 		void each_thread_pointer( std::uintptr_t start, std::uintptr_t end, const visit_t& visit ) noexcept {
 			const std::size_t noted = std::min( g_noted_count.load( ), max_noted );
 			for( std::size_t index = 0; index <= noted; ++index ) {
-				const stopped_thread_t thread  = index == noted ? this_thread( ) : g_noted[ index ];
-				const auto* const      entries = reinterpret_cast< const storage_entry_t* const* >( thread.m_control )[ 1 ];
+				const stopped_thread_t thread = index == noted ? this_thread( ) : g_noted[ index ];
+				const auto* const entries = reinterpret_cast< const storage_entry_t* const* >( thread.m_control )[ 1 ];
 				for( std::size_t which = 0; entries && which < g_storage_count; ++which ) {
 					const thread_storage_t& storage = g_storages[ which ];
 					if( storage.m_module > entries[ -1 ].m_value )
@@ -231,7 +232,8 @@ namespace p2sr::os {
 					auto* const words = reinterpret_cast< std::uintptr_t* >( memory );
 					for( std::size_t word = 0; word < storage.m_words; ++word )
 						if( words[ word ] >= start && words[ word ] < end )
-							visit( thread.m_id, static_cast< std::uint32_t >( storage.m_module << 16 | word ), words[ word ] );
+							visit( thread.m_id, static_cast< std::uint32_t >( storage.m_module << 16 | word ),
+							       words[ word ] );
 				}
 			}
 		}

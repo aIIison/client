@@ -300,6 +300,12 @@ namespace p2sr {
 		m_contexts[ 2 ] = nullptr;
 	}
 
+	void QueuedFrames::prepare_savestate( ) {
+		if( m_job_pool && m_materials )
+			m_job_pool( m_materials );
+		release_context( );
+	}
+
 	// the render context this thread records into, as the engine keeps it.
 	void* QueuedFrames::tls_context( ) const noexcept {
 		if( m_tls_address )

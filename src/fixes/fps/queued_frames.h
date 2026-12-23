@@ -43,6 +43,11 @@ namespace p2sr {
 		// savestate that brings an older state of it back can't keep it.
 		// game thread only.
 		void release_context( );
+		// each frame while a savestate waits for the engine's threads. also
+		// has the material system make its own job pool (GCC only; its first
+		// queued frame would): a load of a savestate from before that takes
+		// the pool's sleeping worker's objects away, and the worker crashes.
+		void prepare_savestate( );
 
 		// frames in flight on the render thread: 1 is the engine's behaviour.
 		void set_depth( int depth ) noexcept {

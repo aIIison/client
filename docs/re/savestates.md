@@ -120,7 +120,7 @@ start-up to the map: 1498 CRT blocks, each found by both, every one with 1 and 0
 return address; the panel's 15 blocks found by neither. Linux has no such scan (one shared C
 library). `tests/game/portal_panel.ps1` checks the panel's frames.
 
-**Thread-local pointers (Windows, #1638; Linux: #1646).** A thread's own slots (`TlsAlloc`) aren't game memory, but some
+**Thread-local pointers (Windows, #1638; Linux: #1646, below).** A thread's own slots (`TlsAlloc`) aren't game memory, but some
 point into it. The engine keeps each thread's active split screen player in a 4-byte block that the thread
 allocates the first time it asks (`engine.dll` `0x1009ec00`, the slot's index at `0x1050f844`). A pool worker that
 first asked after the save kept its pointer over the load, to memory that is free again in the restored heap.
@@ -255,6 +255,19 @@ Task #706. The design is the same; what it hooks and how differs (the `*_linux.c
 - **No write watch:** every load copies the whole arena back.
 - **Module data** starts with pages the loader made read-only after relocating them (RELRO). They
   can't change, so they aren't copied.
+- **Thread-local pointers** are compiler thread-locals (`__thread`), not `pthread_setspecific` keys. Each module
+  with such variables has a block per thread, outside the arena. `engine.so` keeps the active split screen
+  player as on Windows: `CSplitScreen` (vtable `0x777538`, slot 5, `0x3c54f0`) reads a pointer from its block and
+  allocates 4 bytes the first time a thread asks. `libtier0.so` keeps the thread's `CThread` in the second word of
+  its block (`CThread::GetCurrentCThread`, `0x184a2`). A stopped thread notes its control block (`%gs:0`) in the
+  signal's handler, and the main thread finds the blocks through glibc's table there (the second word, 8 bytes
+  for each module), so nothing asks the loader while a stopped thread may hold its lock.
+- **The render queue's worker.** `materialsystem.so` has a job pool of its own ("MatQueue", one thread; Windows
+  uses the engine's), made by its getter (`0x46d00`, the pool at `+0x2ba4`) on the first frame drawn through the
+  queue. A savestate taken before that, about 0.1 s into the session's first level, didn't have it. A load then
+  took the sleeping worker's object, mutex and condition variable away, and glibc ended the game
+  (`pthread_mutex_lock.c`, `mutex->__data.__owner == 0`). So a save has the pool made first
+  (`QueuedFrames::prepare_savestate`).
 
 Found with the class names GCC keeps: the name, the type_info that points at it and the vtable
 after that. Slots were matched to the Windows ones above by their bodies.
