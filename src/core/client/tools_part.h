@@ -83,6 +83,7 @@ namespace p2sr {
 		void             viewsnap_toast( const char* text, bool warning );
 		void             where_player( settings::here_t& here, bool& challenge, std::string& category ) const;
 		settings::play_t play_now( ) const;
+		bool             in_run_mode( ) const;
 		bool             zoom_held( ) const;
 		bool             player_view( float& pitch, float& yaw ) const;
 		void             set_count_divider( std::uint32_t x, std::uint32_t y );

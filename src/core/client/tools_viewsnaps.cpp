@@ -41,9 +41,10 @@ namespace p2sr {
 		sources.m_held = &m_client->settings( ).m_held_values;
 
 		// the player.
-		sources.m_where  = tools_part_callback< &ToolsPart::where_player >;
-		sources.m_view   = tools_part_callback< &ToolsPart::player_view >;
-		sources.m_zoomed = tools_part_callback< &ToolsPart::zoom_held >;
+		sources.m_where    = tools_part_callback< &ToolsPart::where_player >;
+		sources.m_view     = tools_part_callback< &ToolsPart::player_view >;
+		sources.m_zoomed   = tools_part_callback< &ToolsPart::zoom_held >;
+		sources.m_run_mode = tools_part_callback< &ToolsPart::in_run_mode >;
 
 		// what they show.
 		sources.m_toast = tools_part_callback< &ToolsPart::viewsnap_toast >;
@@ -115,6 +116,10 @@ namespace p2sr {
 		yaw   = state.m_player.m_angles.m_y;
 
 		return state.m_map[ 0 ] != '\0' && state.m_player.m_known;
+	}
+
+	bool ToolsPart::in_run_mode( ) const {
+		return m_client->mode( ) == run_mode_t::run;
 	}
 
 	bool ToolsPart::zoom_held( ) const {

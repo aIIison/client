@@ -1,6 +1,7 @@
 #include "viewsnaps.h"
 
 #include "find_or_add.h"
+#include "hud/hud_readouts.h"
 #include "text.h"
 
 #include <algorithm>
@@ -55,6 +56,14 @@ namespace p2sr::viewsnaps {
 			}
 
 			return false;
+		}
+
+		// an angle rounded to the decimals a readout may have in Run mode.
+		float run_readout( float value ) noexcept {
+			const double steps = std::pow( 10.0, static_cast< double >( hud::run_readout_decimals ) );
+
+			// adding zero makes a rounded -0 read as 0.
+			return static_cast< float >( std::round( value * steps ) / steps + 0.0 );
 		}
 	}
 
@@ -580,11 +589,19 @@ namespace p2sr::viewsnaps {
 		m_from    = { clamp_pitch( pitch ), wrap_yaw( yaw ) };
 		m_from_on = true;
 
-		const std::string text = "Snap start kept at " + format_decimal( m_from.m_pitch ) + "\xC2\xB0, " +
-		                         format_decimal( m_from.m_yaw ) +
-		                         "\xC2\xB0. Turn to where it lands and press Record snap again.";
+		const std::string text = "Snap start kept at " + recorded_from_text( ) +
+		                         ". Turn to where it lands and press Record snap again.";
 		toast( text.c_str( ), false );
 		tell_changed( );
+	}
+
+	std::string Viewsnaps::recorded_from_text( ) const {
+		const bool run_mode = m_sources.m_run_mode && m_sources.m_run_mode( m_sources.m_context );
+
+		const float pitch = run_mode ? run_readout( m_from.m_pitch ) : m_from.m_pitch;
+		const float yaw   = run_mode ? run_readout( m_from.m_yaw ) : m_from.m_yaw;
+
+		return format_decimal( pitch ) + "\xC2\xB0, " + format_decimal( yaw ) + "\xC2\xB0";
 	}
 
 	std::int32_t Viewsnaps::record_target( std::vector< snap_route_t >& set ) const {

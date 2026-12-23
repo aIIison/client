@@ -111,6 +111,7 @@ namespace p2sr::tests {
 			viewsnaps::Viewsnaps       m_snaps;
 			float                      m_pitch{ 89.0f };
 			float                      m_yaw{ 45.0f };
+			bool                       m_run_mode{ true };
 			std::string                m_map{ "sp_a2_bts3" };
 			std::vector< std::string > m_toasts;
 		};
@@ -139,6 +140,10 @@ namespace p2sr::tests {
 			yaw   = static_cast< recorder_rig_t* >( context )->m_yaw;
 
 			return true;
+		}
+
+		bool rig_in_run_mode( void* context ) {
+			return static_cast< recorder_rig_t* >( context )->m_run_mode;
 		}
 
 		void collect_into_rig( viewsnaps::sources_t& sources ) {
@@ -356,6 +361,51 @@ namespace p2sr::tests {
 			return records_first_snap( rig, base_count ) && keeps_recorded_set( rig, user, base_count ) &&
 			       adopts_old_file( rig, sources, user ) && rewrites_version_2( rig, sources, user ) &&
 			       makes_yours( rig, sources, user ) && moves_config_routes( rig, sources, user );
+		}
+
+		// the first press says where the view is: with at most two decimals in Run mode, in full in Practice. the snap
+		// keeps the full angles in both.
+		bool says_and_keeps_start( bool run_mode, const std::string& shown ) {
+			recorder_rig_t rig;
+			rig.m_run_mode = run_mode;
+			rig.m_pitch    = 12.34567f;
+			rig.m_yaw      = -98.76543f;
+
+			TempFolder           data{ "viewsnaps_readout" };
+			const std::string    user = data.file( "viewsnaps/user" );
+			viewsnaps::sources_t sources{ };
+			sources.m_events      = &rig.m_events;
+			sources.m_config      = &rig.m_config;
+			sources.m_held        = &rig.m_held;
+			sources.m_context     = &rig;
+			sources.m_user_folder = user.c_str( );
+			collect_into_rig( sources );
+			sources.m_view     = read_view;
+			sources.m_run_mode = rig_in_run_mode;
+
+			// Viewsnaps is off, as it is until the player turns it on.
+			if( !rig.m_snaps.install( sources ) )
+				return false;
+
+			rig.m_events.dispatch( level_start_event_t{ "sp_a2_bts3", 1 } );
+
+			// the notification and the recorder panel say the same angles.
+			const bool said = rig.m_snaps.record( ) && rig.m_toasts.size( ) == 1 &&
+			                  rig.m_toasts[ 0 ].find( "kept at " + shown + "." ) != std::string::npos &&
+			                  rig.m_snaps.recorded_from_text( ) == shown;
+
+			rig.m_pitch = -20.0f;
+			if( !said || !rig.m_snaps.record( ) || rig.m_snaps.map_set( ).empty( ) )
+				return false;
+
+			const snap_route_t& mine = *rig.m_snaps.map_set( ).back( );
+			return mine.m_steps.size( ) == 1 && mine.m_steps[ 0 ].m_from_pitch == 12.34567f &&
+			       mine.m_steps[ 0 ].m_from_yaw == -98.76543f;
+		}
+
+		bool test_recorder_readout( ) {
+			return says_and_keeps_start( true, "12.35\xC2\xB0, -98.77\xC2\xB0" ) &&
+			       says_and_keeps_start( false, "12.34567\xC2\xB0, -98.76543\xC2\xB0" );
 		}
 
 		// the route a map arms is picked per map and kept (viewsnaps.picks);
@@ -715,6 +765,7 @@ namespace p2sr::tests {
 		constexpr test_t tests[]{
 		    { "viewsnaps player routes in the config", test_player_routes_text },
 		    { "viewsnaps record snap from this view", test_recorder },
+		    { "viewsnaps recorder shows two decimals in run mode", test_recorder_readout },
 		    { "viewsnaps route picked per map", test_picks },
 		    { "viewsnaps route files", test_route_files },
 		    { "viewsnaps page rows", test_page_rows },

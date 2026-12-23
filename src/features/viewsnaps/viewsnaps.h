@@ -96,6 +96,9 @@ namespace p2sr::viewsnaps {
 		// where the player is: the place and srconfigs' category for it.
 		void ( *m_where )( void* context, settings::here_t& here, bool& challenge_mode, std::string& category ){ };
 
+		// Run mode is on: the recorder shows the angles as the HUD's readouts do there. null: it isn't.
+		bool ( *m_run_mode )( void* context ){ };
+
 		// the player holds zoom (+zoom).
 		bool ( *m_zoomed )( void* context ){ };
 
@@ -229,9 +232,9 @@ namespace p2sr::viewsnaps {
 			return m_from_on;
 		}
 
-		const view_t& recorded_from( ) const noexcept {
-			return m_from;
-		}
+		// the kept start as the player reads it, "12.35°, -98.77°": in Run mode with the decimals the speedrun rules
+		// allow, else in full. the snap itself always keeps the full angles.
+		std::string recorded_from_text( ) const;
 
 		// the step the last Record snap added to the route being edited
 		// (editing( )); -1 once any other edit came after it.
