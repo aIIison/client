@@ -18,10 +18,15 @@
 		The Viewsnaps page in Settings: its settings, then a row for every
 		route from the 'viewsnaps' data model (features/viewsnaps/viewsnaps_page.h).
 
-		The player's routes replace the community's for a map. Use picks which of a
-		map's routes arms; Edit opens the route editor on the player's; Make it
-		yours copies the community's first. Revert, or Delete where the community
-		has none, asks in the row (confirm is the row asking, -1 for none).
+		The player's routes come first (yours of them) and replace the community's
+		for their map; in both lists the map loaded now comes first. Tags say whose
+		a route is, whether its map arms it and which map is loaded, and the line on
+		top counts both lists.
+
+		Use picks which of a map's routes arms; Edit opens the route editor on the
+		player's; Make it yours copies the community's first. Revert, or Delete
+		where the community has none, asks in the row (confirm is the row asking,
+		-1 for none).
 	-->
 </head>
 <body template="p2sr-screen" screen-group="settings" data-model="viewsnaps" data-event-show="opened()" data-event-keydown="key(ev.key_identifier, ev.shift_key, ev.ctrl_key)">
@@ -36,6 +41,8 @@
 						<div class="nav-section" data-class-selected="subsection == 0 &amp;&amp; !searching" data-event-click="subsection(0)">Viewsnaps</div>
 						<div class="nav-section" data-class-selected="subsection == 1 &amp;&amp; !searching" data-event-click="subsection(1)">Mouse</div>
 						<div class="nav-section" data-class-selected="subsection == 2 &amp;&amp; !searching" data-event-click="subsection(2)">Routes</div>
+						<div class="nav-section" data-class-selected="subsection == 3 &amp;&amp; !searching" data-event-click="subsection(3)">Your routes</div>
+						<div class="nav-section" data-class-selected="subsection == 4 &amp;&amp; !searching" data-event-click="subsection(4)">Community routes</div>
 					</div>
 				</div>
 			</div>
@@ -43,6 +50,7 @@
 
 		<div class="settings-main">
 			<template src="p2sr-settings-bar"/>
+			<div class="status page-counts" data-class-hidden="searching">Your routes: {{ yours }} &#183; Community routes: {{ routes.size - yours }}</div>
 
 			<div class="settings-list page-turn" data-class-turned="turned" data-class-searching="searching">
 				<scroll-spy data-attr-section="jump_section" data-attr-row="jump_row" data-attrif-instant="jump_instant" data-attr-serial="jump_serial" data-event-spy="spied(ev.section)"/>
@@ -52,22 +60,30 @@
 				<div class="swap page-row" data-model="settings" data-for="row : page_rows" data-class-hidden="row.kind == 3" data-attr-spy-row="row.id + 1048576" data-attr-spy-section="row.anchor"><template src="p2sr-settings-row"/></div>
 				<div data-model="settings"><template src="p2sr-place-editor"/></div>
 
-				<!-- the map loaded now, while it has no routes -->
-				<div class="swap" data-class-hidden="searching || !can_make">
-					<div class="setting">
+				<!-- the player's own routes, and the map loaded now while it has none -->
+				<div class="swap" spy-section="3" data-class-hidden="searching">
+					<div class="owner-heading">Your routes</div>
+					<div class="empty-state swap" data-class-hidden="yours != 0 || can_make">None yet. Make a community route yours to change it.</div>
+					<div class="setting swap" data-class-hidden="!can_make">
 						<div class="setting-text">
-							<div class="setting-label">{{ loaded }}</div>
+							<div class="setting-label">{{ loaded }}<span class="map-name" data-if="loaded != loaded_map">{{ loaded_map }}</span><span class="badge behind map-tag">Loaded now</span></div>
 							<div class="setting-description">No routes yet.</div>
 						</div>
 						<div class="setting-controls"><div class="button small" data-event-click="make()">Make a route</div><div class="icon-slot"/></div>
 					</div>
 				</div>
 
-				<!-- every map's routes: the player's, then the community's -->
-				<div class="swap" data-class-hidden="searching" data-for="route : routes" data-attr-spy-row="route.index">
+				<!-- every map's routes: the player's, then the community's under their heading -->
+				<div class="swap" data-class-hidden="searching" data-for="route : routes" data-attr-spy-row="route.index" data-attr-spy-section="route.index == yours ? 4 : -1">
+					<div class="owner-heading" data-if="route.index == yours">Community routes</div>
 					<div class="setting" data-class-highlighted="route.index == jump_row">
 						<div class="setting-text">
-							<div class="setting-label">{{ route.title }}<span class="map-name" data-if="route.name != ''">{{ route.name }}</span></div>
+							<div class="setting-label map-line">
+								{{ route.title }}<span data-if="route.name != ''"> &#183; {{ route.name }}</span><span class="map-name" data-if="route.title != route.map">{{ route.map }}</span>
+								<span class="badge map-tag" data-class-accent="route.yours">{{ route.yours ? 'Your route' : 'Community route' }}</span>
+								<span class="badge accent map-tag swap" data-class-hidden="route.can_use">In use</span>
+								<span class="badge behind map-tag swap" data-class-hidden="!route.current">Loaded now</span>
+							</div>
 							<div class="setting-description">{{ route.detail }}</div>
 						</div>
 						<div class="setting-controls swap" data-class-hidden="confirm == route.index">
@@ -83,6 +99,10 @@
 							<div class="button small" data-event-click="cancel()">Cancel<span class="kbd">Esc</span></div>
 						</div>
 					</div>
+				</div>
+				<div class="swap" data-class-hidden="searching || routes.size != yours" data-attr-spy-section="routes.size == yours ? 4 : -1">
+					<div class="owner-heading">Community routes</div>
+					<div class="empty-state">No community routes yet.</div>
 				</div>
 			</div>
 

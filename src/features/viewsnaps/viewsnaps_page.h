@@ -21,21 +21,24 @@ namespace p2sr::viewsnaps {
 		std::int32_t m_index;    // for use( index ), edit( index ) and so on
 		std::int32_t m_route;    // its place in its map's file, which use( index ) picks
 		bool         m_yours;    // from the player's file
-		bool         m_can_use;  // the map arms another of its routes
+		bool         m_can_use;  // the map arms another of its routes; false: this one is in use
 		bool         m_current;  // the map loaded now
 		char         m_map[ 64 ];
 		char         m_title[ 64 ];    // the map's name (settings::map_label)
 		char         m_name[ 64 ];     // the route's own name (route_label); empty when it is only the map's name
-		char         m_detail[ 128 ];  // "Yours. 4 snaps. Loaded now."
+		char         m_detail[ 128 ];  // "Orange. 4 snaps. Replaces the community routes."
 		char         m_revert[ 16 ];   // "Revert", or "Delete" with no community routes to go back to
 		char         m_confirm[ 96 ];  // what the second press does
 	};
 
-	// the page's route rows: the player's first, then the community's for the other maps, each map's routes together in
-	// file order. picks is picks_setting's text. It never reads a file itself.
+	// the page's route rows: the player's first, then the community's for the other maps, the map loaded now first in
+	// each, and each map's routes together in file order. picks is picks_setting's text. It never reads a file itself.
 	std::vector< page_row_t > list_rows( const std::vector< route_file_t >& yours,
 	                                     const std::vector< route_file_t >& community, const std::string& picks,
 	                                     const char* current_map );
+
+	// how many of the rows are the player's own routes; the others are the community's.
+	std::int32_t yours_count( const std::vector< page_row_t >& rows ) noexcept;
 
 	// where the player's route that Revert asked about is in rows now; -1 when it is gone.
 	std::int32_t question_row( const std::vector< page_row_t >& rows, const page_row_t& asked ) noexcept;
@@ -64,9 +67,10 @@ namespace p2sr::viewsnaps {
 		static constexpr const char* document   = "screens/viewsnaps/page.rml";
 		static constexpr std::size_t max_rows{ 512 };
 
-		// the page's sections: Viewsnaps, Mouse and Routes, whose rows the route list follows.
-		static constexpr std::int32_t section_count{ 3 };
-		static constexpr std::int32_t routes_section{ 2 };
+		// the page's sections: Viewsnaps, Mouse and Routes, whose rows are settings, then the two lists.
+		static constexpr std::int32_t section_count{ 5 };
+		static constexpr std::int32_t yours_section{ 3 };
+		static constexpr std::int32_t community_section{ 4 };
 
 		ViewsnapsPage( ) = default;
 		~ViewsnapsPage( );
@@ -138,7 +142,9 @@ namespace p2sr::viewsnaps {
 		std::vector< page_row_t > m_rows;  // max_rows, made at install and never resized
 		std::size_t               m_count{ };
 		std::int32_t              m_confirm{ -1 };
+		std::int32_t              m_yours{ };         // rows that are the player's own routes, listed first
 		bool                      m_can_make{ };      // a map without routes is loaded: Make a route shows
 		char                      m_loaded[ 64 ]{ };  // that map's name
+		char                      m_loaded_map[ 64 ]{ };
 	};
 }

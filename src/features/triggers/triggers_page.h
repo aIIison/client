@@ -42,7 +42,7 @@ namespace p2sr::triggers {
 		bool         m_current;  // the map loaded now
 		char         m_map[ 64 ];
 		char         m_title[ 64 ];    // the chamber's name, or the map
-		char         m_detail[ 96 ];   // "5 splits. Loaded now."
+		char         m_detail[ 96 ];   // "5 splits. Replaces the community set."
 		char         m_revert[ 16 ];   // "Revert", or "Delete" with no base set to go back to
 		char         m_confirm[ 96 ];  // what the second press does
 	};
@@ -130,6 +130,11 @@ namespace p2sr::triggers {
 			return m_count;
 		}
 
+		// how many of the rows are the player's own sets; the others are the community's.
+		std::int32_t yours_count( ) const noexcept {
+			return m_yours;
+		}
+
 	private:
 		void bind_events( model_binder_t& bind );
 
@@ -162,6 +167,7 @@ namespace p2sr::triggers {
 		std::int32_t              m_yours{ };         // rows that are the player's own sets, listed first
 		bool                      m_can_make{ };      // a map without a set is loaded: Make a set shows
 		char                      m_loaded[ 64 ]{ };  // that map's name
+		char                      m_loaded_map[ 64 ]{ };
 		bool                      m_listening{ };
 	};
 }

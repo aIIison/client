@@ -501,7 +501,7 @@ namespace p2sr::tests {
 			page_row_t row;
 			page_row( sets[ 0 ], 2, "mp_coop_doors", row );
 			if( !( row.m_user && row.m_current && std::strcmp( row.m_title, "Doors" ) == 0 &&
-			       std::strcmp( row.m_detail, "2 splits. Loaded now." ) == 0 ) )
+			       std::strcmp( row.m_detail, "2 splits. Replaces the community set." ) == 0 ) )
 				return false;
 
 			page_row( sets[ 1 ], 1, "mp_coop_doors", row );
@@ -513,7 +513,8 @@ namespace p2sr::tests {
 				return false;
 
 			page_row( sets[ 2 ], 2, "mp_coop_doors", row );
-			return std::strcmp( row.m_revert, "Delete" ) == 0 && std::strstr( row.m_confirm, "no community set" );
+			return std::strcmp( row.m_detail, "2 splits." ) == 0 && std::strcmp( row.m_revert, "Delete" ) == 0 &&
+			       std::strstr( row.m_confirm, "no community set" );
 		}
 
 		// Make it yours copies the base set for a map without one of the player's; revert deletes the user file only.
@@ -566,8 +567,8 @@ namespace p2sr::tests {
 				return false;
 
 			// the player's own sets come first, then the community's.
-			if( !( !page.rows( )[ 1 ].m_user && std::strcmp( page.rows( )[ 1 ].m_map, "mp_coop_doors" ) == 0 &&
-			       !page.rows( )[ 2 ].m_user ) )
+			if( !( page.yours_count( ) == 1 && !page.rows( )[ 1 ].m_user &&
+			       std::strcmp( page.rows( )[ 1 ].m_map, "mp_coop_doors" ) == 0 && !page.rows( )[ 2 ].m_user ) )
 				return false;
 
 			// revert asks first; cancel takes the question back, a base set's row never asks.
@@ -592,6 +593,13 @@ namespace p2sr::tests {
 			page.refresh( );
 			if( !( page.edit( 0 ) && edits == 1 && !page.edit( 1 ) && edits == 1 && page.edit_loaded( ) &&
 			       edits == 2 ) )
+				return false;
+
+			// the loaded map comes first in its list.
+			copy_text( state.m_map, "sp_a1_intro1" );
+			page.refresh( );
+			if( !( page.yours_count( ) == 0 && page.rows( )[ 0 ].m_current && !page.rows( )[ 1 ].m_current &&
+			       std::strcmp( page.rows( )[ 0 ].m_map, "sp_a1_intro1" ) == 0 ) )
 				return false;
 
 			page.remove( );

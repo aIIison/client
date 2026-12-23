@@ -15,6 +15,8 @@ namespace p2sr::viewsnaps {
 		    { "index", ui_value_t::integer, offsetof( page_row_t, m_index ), 0 },
 		    { "yours", ui_value_t::toggle, offsetof( page_row_t, m_yours ), 0 },
 		    { "can_use", ui_value_t::toggle, offsetof( page_row_t, m_can_use ), 0 },
+		    { "current", ui_value_t::toggle, offsetof( page_row_t, m_current ), 0 },
+		    { "map", ui_value_t::text, offsetof( page_row_t, m_map ), sizeof( page_row_t::m_map ) },
 		    { "title", ui_value_t::text, offsetof( page_row_t, m_title ), sizeof( page_row_t::m_title ) },
 		    { "name", ui_value_t::text, offsetof( page_row_t, m_name ), sizeof( page_row_t::m_name ) },
 		    { "detail", ui_value_t::text, offsetof( page_row_t, m_detail ), sizeof( page_row_t::m_detail ) },
@@ -56,26 +58,26 @@ namespace p2sr::viewsnaps {
 			const std::vector< route_file_t >& m_community;
 			const std::string&                 m_picks;
 			const char*                        m_current_map;
+
+			bool loaded_now( const route_file_t& file ) const {
+				return m_current_map && m_current_map[ 0 ] && file.m_map == m_current_map;
+			}
 		};
 
-		// "Yours. Orange. 3 snaps. In use. Loaded now.": the place tells routes of one name apart, and "In use" the
-		// one of several that arms.
-		void write_detail( const snap_route_t& route, bool several, page_row_t& row ) {
-			std::string detail = row.m_yours ? "Yours. " : "Community. ";
+		// "Orange. 3 snaps. Replaces the community routes.": the place tells routes of one name apart.
+		void write_detail( const snap_route_t& route, bool replaces, page_row_t& row ) {
+			std::string detail;
 
 			settings::place_t place = route.m_places;
 			place.m_maps.clear( );
 			if( !place.empty( ) )
-				detail += settings::place_label( place ) + ". ";
+				detail = settings::place_label( place ) + ". ";
 
 			const std::size_t snaps = route.m_steps.size( );
 			detail += std::to_string( snaps ) + ( snaps == 1 ? " snap." : " snaps." );
 
-			if( several && !row.m_can_use )
-				detail += " In use.";
-
-			if( row.m_current )
-				detail += " Loaded now.";
+			if( replaces )
+				detail += " Replaces the community routes.";
 
 			copy_text( row.m_detail, detail );
 		}
@@ -86,8 +88,8 @@ namespace p2sr::viewsnaps {
 			// what holds for the whole map.
 			const std::string used      = used_pick( file.m_routes, picks_get( all.m_picks, file.m_map ) );
 			const bool        community = any_for_map( all.m_community, file.m_map );
-			const bool        current = all.m_current_map && all.m_current_map[ 0 ] && file.m_map == all.m_current_map;
-			const std::string title   = settings::map_label( file.m_map );
+			const bool        current   = all.loaded_now( file );
+			const std::string title     = settings::map_label( file.m_map );
 
 			for( std::size_t at = 0; at < file.m_routes.size( ) && rows.size( ) < ViewsnapsPage::max_rows; ++at ) {
 				const snap_route_t& route = file.m_routes[ at ];
@@ -103,11 +105,24 @@ namespace p2sr::viewsnaps {
 				copy_text( row.m_title, title );
 				copy_text( row.m_name, own_name( route, file.m_map, all.m_community ) );
 				copy_text( row.m_revert, community ? "Revert" : "Delete" );
-				copy_text( row.m_confirm, community
-				                              ? "Go back to the community routes? Your file for this map is deleted."
-				                              : "Delete your routes? This map has no community routes to go back to." );
-				write_detail( route, file.m_routes.size( ) > 1, row );
+				copy_text( row.m_confirm, community ? "Go back to the community routes? Yours are deleted."
+				                                    : "Delete your routes? This map has no community routes." );
+				write_detail( route, yours && community, row );
 				rows.push_back( row );
+			}
+		}
+
+		// the rows of the player's files or the community's, the map loaded now first.
+		void add_list( const std::vector< route_file_t >& files, bool yours, const page_routes_t& all,
+		               std::vector< page_row_t >& rows ) {
+			for( const bool current : { true, false } ) {
+				for( const route_file_t& file : files ) {
+					// the player's file replaces the community's for its map.
+					const bool replaced = !yours && any_for_map( all.m_yours, file.m_map );
+
+					if( !replaced && all.loaded_now( file ) == current )
+						add_rows( file, yours, all, rows );
+				}
 			}
 		}
 	}
@@ -128,16 +143,18 @@ namespace p2sr::viewsnaps {
 		const page_routes_t       all{ yours, community, picks, current_map };
 		std::vector< page_row_t > rows;
 
-		for( const route_file_t& file : yours )
-			add_rows( file, true, all, rows );
-
-		// the player's file replaces the community's for its map.
-		for( const route_file_t& file : community ) {
-			if( !any_for_map( yours, file.m_map ) )
-				add_rows( file, false, all, rows );
-		}
+		add_list( yours, true, all, rows );
+		add_list( community, false, all, rows );
 
 		return rows;
+	}
+
+	std::int32_t yours_count( const std::vector< page_row_t >& rows ) noexcept {
+		std::int32_t yours{ };
+		for( const page_row_t& row : rows )
+			yours += row.m_yours ? 1 : 0;
+
+		return yours;
 	}
 
 	ViewsnapsPage::~ViewsnapsPage( ) {
@@ -177,6 +194,8 @@ namespace p2sr::viewsnaps {
 		bind.value( "confirm", m_confirm );
 		bind.value( "can_make", m_can_make );
 		bind.value( "loaded", m_loaded );
+		bind.value( "loaded_map", m_loaded_map );
+		bind.value( "yours", m_yours );
 
 		bind.event< &ViewsnapsPage::use >( "use" );
 		bind.event< &ViewsnapsPage::revert_pressed >( "revert" );
@@ -215,12 +234,13 @@ namespace p2sr::viewsnaps {
 		m_sources.m_settings->page_entries( page_id, 0, add, sink );
 
 		for( std::size_t index = 0; index < m_count; ++index ) {
+			const bool               yours = m_rows[ index ].m_yours;
 			settings::search_entry_t route{ };
 			route.m_label         = m_rows[ index ].m_title;
 			route.m_description   = m_rows[ index ].m_detail;
-			route.m_section       = "Routes";
+			route.m_section       = yours ? "Your routes" : "Community routes";
 			route.m_keywords      = m_rows[ index ].m_name;
-			route.m_section_index = routes_section;
+			route.m_section_index = yours ? yours_section : community_section;
 			route.m_item          = m_rows[ index ].m_index;
 			add( sink, route );
 		}
@@ -290,6 +310,7 @@ namespace p2sr::viewsnaps {
 		const std::vector< page_row_t > rows = list_rows( yours, community, picks, map );
 		m_count                              = std::min( rows.size( ), m_rows.size( ) );
 		std::copy( rows.begin( ), rows.begin( ) + static_cast< std::ptrdiff_t >( m_count ), m_rows.begin( ) );
+		m_yours = yours_count( rows );
 
 		// the question stays with its route (the page's own show reads again).
 		m_confirm = question_row( rows, asked );
@@ -297,6 +318,7 @@ namespace p2sr::viewsnaps {
 		// a loaded map without routes offers to make one.
 		m_can_make = map[ 0 ] && !any_for_map( yours, map ) && !any_for_map( community, map );
 		copy_text( m_loaded, settings::map_label( map ) );
+		copy_text( m_loaded_map, map );
 
 		m_sources.m_ui->dirty_all( m_model );
 	}
