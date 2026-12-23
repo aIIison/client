@@ -42,10 +42,6 @@ namespace p2sr::modpacks {
 			return true;
 		}
 
-		bool pending( ) const noexcept {
-			return m_pending;
-		}
-
 	private:
 		std::uint64_t             m_seen{ };
 		watch_clock_t::time_point m_last{ };

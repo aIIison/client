@@ -52,11 +52,6 @@ namespace p2sr::custom_actions {
 			m_sources.m_active( m_sources.m_context, false );
 	}
 
-	bool KeyRemaps::has( std::uint32_t owner ) const noexcept {
-		return std::any_of( m_remaps.begin( ), m_remaps.end( ),
-		                    [ owner ]( const remap_t& remap ) { return remap.m_owner == owner; } );
-	}
-
 	bool KeyRemaps::event( std::int32_t code, bool pressed ) {
 		for( auto remap = m_remaps.rbegin( ); remap != m_remaps.rend( ); ++remap ) {
 			if( remap->m_code != code )

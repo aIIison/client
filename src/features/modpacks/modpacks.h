@@ -88,10 +88,6 @@ namespace p2sr::modpacks {
 		// out, approved or not.
 		void set_approved_only( bool on );
 
-		bool approved_only( ) const noexcept {
-			return m_approved_only;
-		}
-
 		// the first modpack mounted right now that Run mode doesn't allow (run_allowed), or empty: what Run
 		// mode's badge checks, whatever the mode.
 		std::string unapproved_mounted( ) const;

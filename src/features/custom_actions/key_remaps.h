@@ -40,8 +40,6 @@ namespace p2sr::custom_actions {
 			return !m_remaps.empty( );
 		}
 
-		bool has( std::uint32_t owner ) const noexcept;
-
 		// a key event, by its engine code: true when a remap took it (the
 		// game must not see it) and ran the action instead.
 		bool event( std::int32_t code, bool pressed );
