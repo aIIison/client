@@ -7,6 +7,7 @@
 #include "part_callbacks.h"
 #include "run/run_mode.h"
 #include "run/timer.h"
+#include "run_part.h"
 #include "ui.h"
 #include "update_check/update_check.h"
 
@@ -47,6 +48,9 @@ namespace p2sr {
 		sources.m_chat    = coop_callback< &CoopPart::show_partner_chat >;
 		sources.m_name    = coop_callback< &CoopPart::name_partner >;
 		sources.m_problem = coop_callback< &CoopPart::partner_problem >;
+
+		// a takeover of the other half of its run.
+		sources.m_in_step = run_callback< &RunPart::m_takeover, &takeover::Takeover::in_run >;
 
 		add_engine_sources( sources );
 		return sources;

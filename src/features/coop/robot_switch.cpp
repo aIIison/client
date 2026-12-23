@@ -27,7 +27,7 @@ namespace p2sr::coop {
 		// every part of it is needed.
 		const bool game   = sources.m_events && sources.m_run && sources.m_release;
 		const bool level  = sources.m_splitscreen && sources.m_loading;
-		const bool robots = sources.m_controlled && sources.m_own;
+		const bool robots = sources.m_controlled && sources.m_own && sources.m_run_plays;
 		const bool rules  = sources.m_solo_category && sources.m_mode;
 		const bool cheats = sources.m_cheats != nullptr;
 		if( !game || !level || !robots || !rules || !cheats )
@@ -68,6 +68,12 @@ namespace p2sr::coop {
 		const bool       solo        = m_sources.m_solo_category( context );
 		if( const char* why = switch_refusal( splitscreen, loading, mode, solo ) ) {
 			say( why );
+			return false;
+		}
+
+		// a run plays on with the player on their own robot, which they still get at its level's start.
+		if( m_sources.m_run_plays( context ) && m_sources.m_controlled( context ) == m_sources.m_own( context ) ) {
+			say( "[p2sr] switch robot: wait until the takeover gives you the controls" );
 			return false;
 		}
 

@@ -1,8 +1,7 @@
 # Instant restarts, takeover and the route line: plan
 
-Plan of 2026-12-23. Built: the route line, a run's points, instant restarts in single player and Solo Co-op, and
-takeover in single player (issues 1 and 3 to 6; what differs from the plan is under "As built"). The rest comes from
-reading our code and docs, no game was run. What isn't proven is marked **guess** or **to check**. p2-practice (by
+Plan of 2026-12-23. Built: all of it but cubes in single player (issues 1 and 3 to 8; what differs from the plan is
+under "As built"). The rest comes from reading our code and docs, no game was run. What isn't proven is marked **guess** or **to check**. p2-practice (by
 PortalRex) has all three features. It has no licence, so it is a reference for behaviour only: its code and text are
 never copied, and its author can be asked.
 
@@ -258,14 +257,23 @@ that needs no signature.
 
 - **Single player:** all three, on both OSes from the same code. On Linux savestate loads take 0.24 to 0.4 s in
   WSL; no real computer was measured.
-- **Solo Co-op:** the route line for the robot the player controls at once; instant restarts too. Takeover
-  later (8).
+- **Solo Co-op:** all three, the route line and the takeover for the robot the player controls.
 - **Online coop:** the route line for host and guest. Instant restart for a host only after #1626; no takeover.
 
 **With the recorded partner** the run starts at the run's own server tick, and the wait goes by at 10 times the speed
-(`RunStartHold`). There the state is made a lead-in before the wait is over, as in single player. Takeover is two
-Replays of one run, which `tests/game/partner_full_runs.ps1 -Drive exact` already plays; from the
-handover the partner goes by the player's Partner timing.
+(`RunStartHold`). There the state is made a lead-in before the wait is over, as in single player.
+
+**Takeover in Solo Co-op, as built** (`src/features/takeover/`, `tests/game/takeover_coop.ps1`):
+- **With a recorded partner** it plays the other half of the partner's run, whatever the splits compare against: two
+  runs don't fit together. The partner is Exact while the run plays (`Replay::keep_in_step`). At the handover what the
+  runner had done by then counts as done, and it goes on by the player's Partner timing.
+- **Without one** both robots play the compared run, each its own demo, and both are the player's at the handover: they
+  start with the robot they controlled and may switch. A run without both demos is refused. So is a local PB: its demo
+  is one file, which isn't read for both robots.
+- **Switch robot** is refused while the run plays, so no savestate of a lead-in has the wrong robot at the controls.
+- The partner's clock is kept with the lead-in's state, beside the player's nine slots.
+- Measured on `mp_coop_doors` and `mp_coop_fling_3`, as either robot: 10 retries and a full restart hand over on the
+  run's tick (a frame of two ticks can make it one early), 3 units off at most, and the partner is on the same tick.
 
 ## Issues
 

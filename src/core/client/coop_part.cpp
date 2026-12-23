@@ -38,6 +38,7 @@ namespace p2sr {
 		sources.m_solo_category = coop_callback< &CoopPart::solo_category_chosen >;
 		sources.m_controlled    = engine_callback< &EngineBridge::controlled_slot >;
 		sources.m_own           = run_callback< &RunPart::own_player >;
+		sources.m_run_plays     = run_callback< &RunPart::m_takeover, &takeover::Takeover::in_run >;
 		sources.m_mode          = member_callback< &Client::mode >;
 		sources.m_cheats        = coop_callback< &CoopPart::cheats_on >;
 

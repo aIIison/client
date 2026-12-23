@@ -27,6 +27,7 @@ namespace p2sr::tests {
 			bool                       m_cheats{ };
 			std::int32_t               m_controlled{ };
 			std::int32_t               m_own{ };
+			bool                       m_run_plays{ };
 		};
 
 		// the command is logged, and sv_cheats and the robot follow it.
@@ -63,6 +64,7 @@ namespace p2sr::tests {
 			sources.m_mode          = []( void* context ) { return static_cast< robot_rig_t* >( context )->m_mode; };
 			sources.m_controlled = []( void* context ) { return static_cast< robot_rig_t* >( context )->m_controlled; };
 			sources.m_own        = []( void* context ) { return static_cast< robot_rig_t* >( context )->m_own; };
+			sources.m_run_plays  = []( void* context ) { return static_cast< robot_rig_t* >( context )->m_run_plays; };
 			sources.m_cheats     = []( void* context ) { return static_cast< robot_rig_t* >( context )->m_cheats; };
 			sources.m_release    = []( void* context ) {
                 static_cast< robot_rig_t* >( context )->m_log.emplace_back( "release" );
@@ -125,6 +127,20 @@ namespace p2sr::tests {
 			return rig.m_log.empty( );
 		}
 
+		// while a takeover's run plays: only over to the player's own robot, at the level's start.
+		bool run_keeps_robots( ) {
+			robot_rig_t rig;
+			if( !install_robot_switch( rig ) )
+				return false;
+
+			rig.m_run_plays = true;
+			if( rig.m_switch.request( ) || !rig.m_log.empty( ) )
+				return false;
+
+			rig.m_own = 1;
+			return rig.m_switch.request( ) && rig.m_controlled == 1 && !rig.m_switch.request( );
+		}
+
 		// the Switch robot key: nothing out of splitscreen, and in run mode only with a Solo Co-op category.
 		// it turns sv_cheats on once, releases held buttons before each switch and alternates in_forceuser; a
 		// map that isn't coop puts sv_cheats back off.
@@ -143,7 +159,7 @@ namespace p2sr::tests {
 			                      !coop::switch_refusal( true, false, run_mode_t::run, true );
 
 			return refusals && robot_switches_in_solo_run( rig ) && robot_switch_stays_off( rig ) &&
-			       other_robot_lets_go( );
+			       other_robot_lets_go( ) && run_keeps_robots( );
 		}
 
 		// what the view reads and what it ran.

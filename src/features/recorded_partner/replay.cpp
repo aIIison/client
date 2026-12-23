@@ -175,6 +175,9 @@ namespace p2sr::recorded_partner {
 			m_no_trace = true;
 		}
 
+		m_adapts = !m_exact;
+		m_exact  = m_exact || m_in_step;
+
 		reset_clock( );
 		reset_objects( );
 		m_ended = false;
@@ -337,7 +340,7 @@ namespace p2sr::recorded_partner {
 		m_player_at = player.m_position;
 
 		// our entities its links and its body read, once a level.
-		if( !m_looked_up && !m_exact ) {
+		if( !m_looked_up && m_adapts ) {
 			look_up( m_keep_rest );
 			look_up_body( m_keep_rest );
 			m_looked_up = true;
