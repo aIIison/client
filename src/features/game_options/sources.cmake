@@ -5,5 +5,6 @@ list(APPEND P2SR_LIBRARY_SOURCES
   src/features/game_options/held_keys.cpp
   src/features/game_options/key_overview.cpp
   src/features/game_options/old_keys.cpp
+  src/features/game_options/page_rows.cpp
   src/features/game_options/remembered_cvar.cpp
 )

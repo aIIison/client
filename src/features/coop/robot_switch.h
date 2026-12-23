@@ -13,7 +13,7 @@
 // held movement and fire buttons are let go first, so nothing sticks, then
 // in_forceuser picks the robot (docs/re/coop.md, "in_forceuser"). The game
 // allows in_forceuser only with sv_cheats on, which the rules allow for Solo
-// Co-op alone (the maintainer's answer on #401): in run mode the key works
+// Co-op alone (the maintainer's answer): in run mode the key works
 // only while the Solo Co-op category is chosen, and anywhere in practice
 // mode. The key turns sv_cheats on when it is off and turns it off again
 // once a map loads that isn't splitscreen coop. Nothing runs per frame.

@@ -1,6 +1,7 @@
 #include "settings_screen.h"
 
 #include "elements/number_steps.h"
+#include "find_or_add.h"
 #include "screen_input.h"
 #include "settings_keys.h"
 #include "text.h"
@@ -662,20 +663,6 @@ namespace p2sr::settings {
 		const auto open_list = []( void* context, const char* const*, std::size_t ) {
 			static_cast< SettingsScreen* >( context )->show( -1 );
 		};
-		// the navigation's place: a list page or an added one.
-		const auto open_page = []( void* context, const char* const* arguments, std::size_t count ) {
-			auto*        screen = static_cast< SettingsScreen* >( context );
-			std::int32_t page{ };
-			if( !argument_number( arguments, count, page ) || page < 0 )
-				return;
-			if( static_cast< std::size_t >( page ) >= screen->m_nav_count )
-				return;
-			const nav_target_t& target = screen->m_nav_targets[ static_cast< std::size_t >( page ) ];
-			if( target.m_list )
-				screen->show_list_page( target.m_index );
-			else
-				screen->show( static_cast< std::int32_t >( target.m_index ) );
-		};
 		// the event names no model, so its context is the slot.
 		const auto open_subsection = []( void* context, const char* const* arguments, std::size_t count ) {
 			const navigation_t& slot = *static_cast< navigation_t* >( context );
@@ -695,7 +682,7 @@ namespace p2sr::settings {
 		             m_ui.bind_integer( model, "subsection", &slot->m_subsection ) &&
 		             m_ui.bind_toggle( model, "turned", &slot->m_turned ) &&
 		             m_ui.bind_event( model, "settings", open_list, this ) &&
-		             m_ui.bind_event( model, "page", open_page, this ) &&
+		             m_ui.bind_event( model, "page", &model_binder_t::run< &SettingsScreen::open_nav_page >, this ) &&
 		             m_ui.bind_event( model, "subsection", open_subsection, slot );
 		// the list's own model scrolls by its own (SettingsModel's jump).
 		if( model != m_handle )
@@ -708,6 +695,17 @@ namespace p2sr::settings {
 			slot->m_model = model;
 
 		return bound;
+	}
+
+	void SettingsScreen::open_nav_page( std::int32_t place ) {
+		if( place < 0 || static_cast< std::size_t >( place ) >= m_nav_count )
+			return;
+
+		const nav_target_t& target = m_nav_targets[ static_cast< std::size_t >( place ) ];
+		if( target.m_list )
+			show_list_page( target.m_index );
+		else
+			show( static_cast< std::int32_t >( target.m_index ) );
 	}
 
 	bool SettingsScreen::bind_search( ui_model_t model ) {
@@ -925,9 +923,7 @@ namespace p2sr::settings {
 		if( m_handle != invalid_model )
 			return true;
 
-		m_interface_scale = m_config.find( interface_scale_setting );
-		if( m_interface_scale == invalid_setting )
-			m_interface_scale = m_config.add( interface_scale_info );
+		m_interface_scale = find_or_add( m_config, interface_scale_info );
 		apply_interface_scale( );
 
 		m_model.rebuild( );
@@ -935,8 +931,19 @@ namespace p2sr::settings {
 		if( m_handle == invalid_model )
 			return false;
 
-		// a choice row's dropdown picks and steps through the model, as the
-		// rows' other controls do.
+		const bool bound = bind_model( );
+		// changes made elsewhere (a mod, a console command) show up too.
+		m_listening = m_config.add_listener( &on_config_changed, this );
+
+		const bool added = bound && m_ui.add_screen( screen_id, document );
+		publish( );
+
+		return added;
+	}
+
+	// a choice row's dropdown picks and steps through the model, as the
+	// rows' other controls do.
+	Dropdown::source_t SettingsScreen::dropdown_source( ) {
 		Dropdown::source_t dropdown{ };
 		dropdown.m_fill = []( void* context, std::int32_t owner, Dropdown& list ) {
 			const SettingsModel& model   = static_cast< SettingsScreen* >( context )->m_model;
@@ -958,9 +965,12 @@ namespace p2sr::settings {
 			screen->publish( );
 		};
 		dropdown.m_context = this;
+		return dropdown;
+	}
 
-		// a colour row's picker reads and stores through the model, as the
-		// rows' other controls do.
+	// a colour row's picker reads and stores through the model, as the
+	// rows' other controls do.
+	ColourPicker::source_t SettingsScreen::colour_source( ) {
 		ColourPicker::source_t colours{ };
 		colours.m_read = []( void* context, std::int32_t owner, rgba_t& colour, colour_format_t& format, bool& alpha ) {
 			const SettingsModel& model   = static_cast< SettingsScreen* >( context )->m_model;
@@ -974,163 +984,169 @@ namespace p2sr::settings {
 			screen->publish( );
 		};
 		colours.m_context = this;
+		return colours;
+	}
 
-		bool bound = m_ui.bind_list( m_handle, "rows", row_fields, sizeof( row_fields ) / sizeof( row_fields[ 0 ] ),
-		                             m_model.rows( ), sizeof( row_t ), m_model.listed_count( ) ) &&
-		             m_ui.bind_list( m_handle, "page_rows", row_fields,
-		                             sizeof( row_fields ) / sizeof( row_fields[ 0 ] ), m_page_model.rows( ),
-		                             sizeof( row_t ), m_page_model.listed_count( ) ) &&
-		             m_ui.bind_list( m_handle, "sections", section_fields,
-		                             sizeof( section_fields ) / sizeof( section_fields[ 0 ] ), m_model.sections( ),
-		                             sizeof( section_t ), m_model.section_count( ) ) &&
-		             m_ui.bind_integer( m_handle, "section", &m_section ) &&
-		             m_ui.bind_integer( m_handle, "list_page", &m_list_page ) &&
-		             m_ui.bind_integer( m_handle, "jump_section", &m_jump_section ) &&
-		             m_ui.bind_integer( m_handle, "jump_row", &m_jump_row ) &&
-		             m_ui.bind_integer( m_handle, "jump_serial", &m_jump_serial ) &&
-		             m_ui.bind_toggle( m_handle, "jump_instant", &m_jump_instant ) &&
+	bool SettingsScreen::bind_model( ) {
+		model_binder_t bind{ m_ui, m_handle, this };
+		bind.list( "rows", row_fields, m_model.rows( ), *m_model.listed_count( ) );
+		bind.list( "page_rows", row_fields, m_page_model.rows( ), *m_page_model.listed_count( ) );
+		bind.list( "sections", section_fields, m_model.sections( ), *m_model.section_count( ) );
+		bind.value( "section", m_section );
+		bind.value( "list_page", m_list_page );
+		bind.value( "jump_section", m_jump_section );
+		bind.value( "jump_row", m_jump_row );
+		bind.value( "jump_serial", m_jump_serial );
+		bind.value( "jump_instant", m_jump_instant );
+		bind.value( "highlight", m_highlight );
+		bind.value( "capturing", m_capturing );
+		bind.value( "page_settling", m_page_settling );
+		bind.value( "page_kept", m_page_kept );
 
-		             m_ui.bind_integer( m_handle, "highlight", &m_highlight ) &&
-		             m_ui.bind_toggle( m_handle, "capturing", &m_capturing ) &&
-		             m_ui.bind_toggle( m_handle, "page_settling", &m_page_settling ) &&
-		             m_ui.bind_integer( m_handle, "page_kept", &m_page_kept ) && bind_navigation( m_handle ) &&
-		             bind_search( m_handle ) && m_dropdown.bind( m_ui, m_handle, dropdown ) &&
-		             m_colours.bind( m_ui, m_handle, colours ) && m_menu.bind( m_ui, m_handle ) &&
-		             m_values.bind( m_ui, m_handle ) && m_places.bind( m_ui, m_handle );
+		bind.also( bind_navigation( m_handle ) );
+		bind.also( bind_search( m_handle ) );
+		bind.also( m_dropdown.bind( m_ui, m_handle, dropdown_source( ) ) );
+		bind.also( m_colours.bind( m_ui, m_handle, colour_source( ) ) );
+		bind.also( m_menu.bind( m_ui, m_handle ) );
+		bind.also( m_values.bind( m_ui, m_handle ) );
+		bind.also( m_places.bind( m_ui, m_handle ) );
 
 		// each event edits the model, then the screen shows the result.
-		const auto event = [ this, &bound ]( const char* name, ui_event_fn_t callback ) {
-			bound = bound && m_ui.bind_event( m_handle, name, callback, this );
-		};
-		// picking a section ends a search and the highlight, and scrolls to it.
-		event( "section", []( void* context, const char* const* arguments, std::size_t count ) {
-			auto*        screen = static_cast< SettingsScreen* >( context );
-			std::int32_t section{ };
-			if( !argument_number( arguments, count, section ) || section < 0 )
-				return;
-			// another section by the mouse: the keyboard starts at its top again.
-			if( section != screen->m_model.selected( ) )
-				screen->m_model.set_focus( invalid_setting, false );
-			if( screen->m_model.select( static_cast< std::size_t >( section ) ) ) {
-				screen->m_search.clear( );
-				screen->m_highlight = -1;
-				screen->publish( );
-			}
-		} );
-		// the section the list's scroll shows: only the navigation changes.
-		event( "spied", []( void* context, const char* const* arguments, std::size_t count ) {
-			auto*        screen = static_cast< SettingsScreen* >( context );
-			std::int32_t section{ };
-			if( screen->m_search.searching( ) || !argument_number( arguments, count, section ) || section < 0 ||
-			    !screen->m_model.spied( static_cast< std::size_t >( section ) ) )
-				return;
-			screen->m_section = screen->m_model.selected( );
-			screen->m_ui.dirty( screen->m_handle, "section" );
-		} );
-		event( "toggle", []( void* context, const char* const* arguments, std::size_t count ) {
+		bind_row_events( bind );
+		bind_capture_events( bind );
+		bind_screen_events( bind );
+
+		return bind.m_bound;
+	}
+
+	void SettingsScreen::bind_row_events( model_binder_t& bind ) {
+		bind.event( "section", &on_section );
+		bind.event( "spied", &on_spied );
+		bind.event( "toggle", []( void* context, const char* const* arguments, std::size_t count ) {
 			auto* screen = static_cast< SettingsScreen* >( context );
 			screen->m_model.toggle( argument_setting( arguments, count ) );
 			screen->publish( );
 		} );
 		// a tool row's button: Save and Load beside a slot.
-		event( "tool_action", []( void* context, const char* const* arguments, std::size_t count ) {
+		bind.event( "tool_action", []( void* context, const char* const* arguments, std::size_t count ) {
 			auto*        screen = static_cast< SettingsScreen* >( context );
 			std::int32_t action{ };
 			if( argument_number( arguments, count, action, 1 ) )
 				screen->m_model.act( argument_setting( arguments, count ), action );
 			screen->publish( );
 		} );
-		event( "set", []( void* context, const char* const* arguments, std::size_t count ) {
+		bind.event( "set", []( void* context, const char* const* arguments, std::size_t count ) {
 			auto* screen = static_cast< SettingsScreen* >( context );
 			if( count >= 2 )
 				screen->m_model.set_value( argument_setting( arguments, count ), arguments[ 1 ] );
 			screen->publish( );
 		} );
-		event( "step", []( void* context, const char* const* arguments, std::size_t count ) {
+		bind.event( "step", []( void* context, const char* const* arguments, std::size_t count ) {
 			auto* screen = static_cast< SettingsScreen* >( context );
 			screen->m_model.step( argument_setting( arguments, count ), argument_steps( arguments, count, 1 ) );
 			screen->publish( );
 		} );
-		event( "reset", []( void* context, const char* const* arguments, std::size_t count ) {
+		bind.event( "reset", []( void* context, const char* const* arguments, std::size_t count ) {
 			auto* screen = static_cast< SettingsScreen* >( context );
 			screen->m_model.reset( argument_setting( arguments, count ) );
 			screen->publish( );
 		} );
-		// a key row binds on the rows that show it: the list's, or a page's
-		// (a mod's keys on Mods, #1150).
-		event( "capture", []( void* context, const char* const* arguments, std::size_t count ) {
+	}
+
+	// picking a section ends a search and the highlight, and scrolls to it.
+	void SettingsScreen::on_section( void* context, const char* const* arguments, std::size_t count ) {
+		auto*        screen = static_cast< SettingsScreen* >( context );
+		std::int32_t section{ };
+		if( !argument_number( arguments, count, section ) || section < 0 )
+			return;
+		// another section by the mouse: the keyboard starts at its top again.
+		if( section != screen->m_model.selected( ) )
+			screen->m_model.set_focus( invalid_setting, false );
+		if( screen->m_model.select( static_cast< std::size_t >( section ) ) ) {
+			screen->m_search.clear( );
+			screen->m_highlight = -1;
+			screen->publish( );
+		}
+	}
+
+	// the section the list's scroll shows: only the navigation changes.
+	void SettingsScreen::on_spied( void* context, const char* const* arguments, std::size_t count ) {
+		auto*        screen = static_cast< SettingsScreen* >( context );
+		std::int32_t section{ };
+		if( screen->m_search.searching( ) || !argument_number( arguments, count, section ) || section < 0 ||
+		    !screen->m_model.spied( static_cast< std::size_t >( section ) ) )
+			return;
+		screen->m_section = screen->m_model.selected( );
+		screen->m_ui.dirty( screen->m_handle, "section" );
+	}
+
+	// a key row binds on the rows that show it: the list's, or a page's
+	// (a mod's keys on Mods).
+	void SettingsScreen::bind_capture_events( model_binder_t& bind ) {
+		bind.event( "capture", []( void* context, const char* const* arguments, std::size_t count ) {
 			auto* screen = static_cast< SettingsScreen* >( context );
 			screen->shown_model( ).begin_capture( argument_setting( arguments, count ) );
 			screen->publish( );
 		} );
-		event( "clear", []( void* context, const char* const* arguments, std::size_t count ) {
+		bind.event( "clear", []( void* context, const char* const* arguments, std::size_t count ) {
 			auto* screen = static_cast< SettingsScreen* >( context );
 			screen->shown_model( ).clear_key( argument_setting( arguments, count ) );
 			screen->publish( );
 		} );
 		// the capture's key, mouse button or wheel notch (ui_capture), and
 		// its Cancel.
-		event( "captured", []( void* context, const char* const* arguments, std::size_t count ) {
+		bind.event( "captured", []( void* context, const char* const* arguments, std::size_t count ) {
 			auto* screen = static_cast< SettingsScreen* >( context );
 			if( SettingsModel& model = screen->shown_model( ); model.capturing( ) ) {
 				model.capture_key( key_from_capture( arguments, count ) );
 				screen->publish( );
 			}
 		} );
-		event( "cancel", []( void* context, const char* const*, std::size_t ) {
+		bind.event( "cancel", []( void* context, const char* const*, std::size_t ) {
 			auto* screen = static_cast< SettingsScreen* >( context );
 			screen->shown_model( ).cancel_capture( );
 			screen->publish( );
 		} );
+	}
+
+	void SettingsScreen::bind_screen_events( model_binder_t& bind ) {
 		// Escape clears a search, or else leaves the screen; a capture takes
 		// its keys before they get here.
-		event( "key", []( void* context, const char* const* arguments, std::size_t count ) {
+		bind.event( "key", []( void* context, const char* const* arguments, std::size_t count ) {
 			std::int32_t key{ };
 			std::int32_t shift{ };
 			argument_number( arguments, count, shift, 1 );
 			if( argument_number( arguments, count, key ) )
 				static_cast< SettingsScreen* >( context )->key( key, shift != 0 );
 		} );
-		event( "field_key", []( void* context, const char* const* arguments, std::size_t count ) {
-			std::int32_t key{ };
-			if( argument_number( arguments, count, key ) )
-				static_cast< SettingsScreen* >( context )->field_key( key );
-		} );
+		bind.event< &SettingsScreen::field_key >( "field_key" );
 		// a press on a row: the keyboard's row, and the right button's menu.
-		event( "row_press", []( void* context, const char* const* arguments, std::size_t count ) {
+		bind.event( "row_press", []( void* context, const char* const* arguments, std::size_t count ) {
 			std::int32_t setting{ -1 };
 			std::int32_t button{ -1 };
 			if( argument_number( arguments, count, setting ) && setting >= 0 &&
 			    argument_number( arguments, count, button, 1 ) )
 				static_cast< SettingsScreen* >( context )->press_row( static_cast< setting_id_t >( setting ), button );
 		} );
-		event( "reset_section", []( void* context, const char* const* arguments, std::size_t count ) {
+		bind.event( "reset_section", []( void* context, const char* const* arguments, std::size_t count ) {
 			auto*        screen = static_cast< SettingsScreen* >( context );
 			std::int32_t heading{ -1 };
 			if( argument_number( arguments, count, heading ) && heading >= 0 &&
 			    screen->shown_model( ).reset_section( static_cast< std::size_t >( heading ) ) )
 				screen->publish( );
 		} );
-		event( "close", []( void* context, const char* const*, std::size_t ) {
-			static_cast< SettingsScreen* >( context )->close( );
-		} );
-		event( "heading_button", []( void* context, const char* const* arguments, std::size_t count ) {
-			auto* screen = static_cast< SettingsScreen* >( context );
-			for( const heading_action_t& action : screen->m_heading_actions ) {
-				if( count > 0 && action.m_open && std::strcmp( action.m_section, arguments[ 0 ] ) == 0 ) {
-					action.m_open( action.m_context );
-					return;
-				}
+		bind.event< &SettingsScreen::close >( "close" );
+		bind.event( "heading_button", &on_heading_button );
+	}
+
+	void SettingsScreen::on_heading_button( void* context, const char* const* arguments, std::size_t count ) {
+		auto* screen = static_cast< SettingsScreen* >( context );
+		for( const heading_action_t& action : screen->m_heading_actions ) {
+			if( count > 0 && action.m_open && std::strcmp( action.m_section, arguments[ 0 ] ) == 0 ) {
+				action.m_open( action.m_context );
+				return;
 			}
-		} );
-
-		// changes made elsewhere (a mod, a console command) show up too.
-		m_listening = m_config.add_listener( &on_config_changed, this );
-
-		bound = bound && m_ui.add_screen( screen_id, document );
-		publish( );
-
-		return bound;
+		}
 	}
 
 	bool SettingsScreen::set_heading_button( const char* section, const char* label, open_fn_t open, void* context ) {

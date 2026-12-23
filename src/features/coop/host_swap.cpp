@@ -238,7 +238,7 @@ namespace p2sr::coop {
 		m_seen_known = false;
 		m_poll       = 0.0f;
 		// a guest that agreed and lost its server: the host left before its
-		// go arrived (it leaves on its own after handover_seconds, #819) and
+		// go arrived (it leaves on its own after handover_seconds) and
 		// waits for this player's session, which never comes, so it hosts
 		// again; this player takes that invite.
 		if( m_phase == swap_phase_t::agreed && m_frame.m_role == coop_role_t::none ) {
@@ -563,18 +563,22 @@ namespace p2sr::coop {
 			}
 			return;
 		}
-		if( !failed )
-			return;
+		if( failed )
+			hosting_failed( );
+	}
 
-		// the new host couldn't host: the former host hosts again, and this
-		// player takes its invite. the former host couldn't host again
-		// either: nothing more to try by itself.
+	// the new host couldn't host: the former host hosts again, and this
+	// player takes its invite. the former host couldn't host again
+	// either: nothing more to try by itself.
+	void HostSwap::hosting_failed( ) {
+		char text[ 160 ];
 		if( m_fallback ) {
 			std::snprintf( text, sizeof( text ), "The host swap failed: create the lobby again and invite %s",
 			               partner_name( ) );
 			finish( text );
 			return;
 		}
+
 		std::snprintf( text, sizeof( text ), "Couldn't create the session: %s hosts again and invites you back",
 		               partner_name( ) );
 		notice( text );
@@ -714,51 +718,7 @@ namespace p2sr::coop {
 		switch( m_phase ) {
 		case swap_phase_t::idle:
 			copy_text( view.m_title, "Swap host" );
-			switch( blocker( ) ) {
-			case swap_blocker_t::none:
-				view.m_shown   = true;
-				view.m_can_act = true;
-				std::snprintf( view.m_note, sizeof( view.m_note ),
-				               host ? "%s hosts instead once you both press it"
-				                    : "You host instead once you and %s press it",
-				               partner_name( ) );
-				return;
-			// where a swap never can be, there is no entry.
-			case swap_blocker_t::not_coop:
-			case swap_blocker_t::splitscreen:
-			case swap_blocker_t::stock_partner:
-				return;
-			// everywhere else it shows greyed and says why: hidden,
-			// a player whose partner runs the client can't tell it exists.
-			case swap_blocker_t::off:
-			case swap_blocker_t::incomplete:
-				copy_text( view.m_note, "Needs the client's coop lobby and Coop link (Settings, Challenge mode) on" );
-				break;
-			case swap_blocker_t::link_off:
-				copy_text( view.m_note, "Needs Coop link on (Settings, Challenge mode)" );
-				break;
-			case swap_blocker_t::unknown:
-				copy_text( view.m_note, "Checking whether your partner runs the client" );
-				break;
-			case swap_blocker_t::older:
-				copy_text( view.m_note, "Your partner's client is too old to swap hosts: they need to update it" );
-				break;
-			case swap_blocker_t::no_steam_id:
-				copy_text( view.m_note, "Your Steam account isn't known yet" );
-				break;
-			case swap_blocker_t::no_session:
-				copy_text( view.m_note, "Only in a session from the coop lobby or Play with a friend" );
-				break;
-			case swap_blocker_t::wrong_mode:
-				copy_text( view.m_note, "Only in campaign and challenge mode sessions" );
-				break;
-			case swap_blocker_t::partner_away:
-				std::snprintf( view.m_note, sizeof( view.m_note ), "Once %s is in the map", partner_name( ) );
-				break;
-			case swap_blocker_t::running:
-				break;
-			}
-			view.m_shown = true;
+			blocker_view( view );
 			return;
 		case swap_phase_t::asking:
 			view.m_shown   = true;
@@ -784,6 +744,56 @@ namespace p2sr::coop {
 			                                                        : "Both of you go to a new session" );
 			return;
 		}
+	}
+
+	// the entry with no swap going on: whether it shows, and what keeps it
+	// from acting.
+	void HostSwap::blocker_view( swap_view_t& view ) const {
+		switch( blocker( ) ) {
+		case swap_blocker_t::none:
+			view.m_shown   = true;
+			view.m_can_act = true;
+			std::snprintf( view.m_note, sizeof( view.m_note ),
+			               m_frame.m_role == coop_role_t::host ? "%s hosts instead once you both press it"
+			                                                   : "You host instead once you and %s press it",
+			               partner_name( ) );
+			return;
+		// where a swap never can be, there is no entry.
+		case swap_blocker_t::not_coop:
+		case swap_blocker_t::splitscreen:
+		case swap_blocker_t::stock_partner:
+			return;
+		// everywhere else it shows greyed and says why: hidden,
+		// a player whose partner runs the client can't tell it exists.
+		case swap_blocker_t::off:
+		case swap_blocker_t::incomplete:
+			copy_text( view.m_note, "Needs the client's coop lobby and Coop link (Settings, Challenge mode) on" );
+			break;
+		case swap_blocker_t::link_off:
+			copy_text( view.m_note, "Needs Coop link on (Settings, Challenge mode)" );
+			break;
+		case swap_blocker_t::unknown:
+			copy_text( view.m_note, "Checking whether your partner runs the client" );
+			break;
+		case swap_blocker_t::older:
+			copy_text( view.m_note, "Your partner's client is too old to swap hosts: they need to update it" );
+			break;
+		case swap_blocker_t::no_steam_id:
+			copy_text( view.m_note, "Your Steam account isn't known yet" );
+			break;
+		case swap_blocker_t::no_session:
+			copy_text( view.m_note, "Only in a session from the coop lobby or Play with a friend" );
+			break;
+		case swap_blocker_t::wrong_mode:
+			copy_text( view.m_note, "Only in campaign and challenge mode sessions" );
+			break;
+		case swap_blocker_t::partner_away:
+			std::snprintf( view.m_note, sizeof( view.m_note ), "Once %s is in the map", partner_name( ) );
+			break;
+		case swap_blocker_t::running:
+			break;
+		}
+		view.m_shown = true;
 	}
 
 	void HostSwap::print_status( print_fn_t print, void* context ) const {

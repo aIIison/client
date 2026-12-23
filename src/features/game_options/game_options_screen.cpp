@@ -141,8 +141,18 @@ namespace p2sr::game_options {
 		settings.set_page_press(
 		    []( void* context, setting_id_t setting ) { screen_of( context ).press_client( setting ); }, this );
 
-		// a choice row's dropdown picks and steps through the model, as the
-		// rows' other controls do.
+		const bool bound = bind_model( ) && add_to_settings( );
+		// the display's sizes, now at the game's start: listing them takes
+		// 15 to 35 ms on Windows.
+		read_display_sizes( );
+		publish( );
+
+		return bound;
+	}
+
+	// a choice row's dropdown picks and steps through the model, as the
+	// rows' other controls do.
+	Dropdown::source_t GameOptionsScreen::dropdown_source( ) {
 		Dropdown::source_t dropdown{ };
 		dropdown.m_fill = []( void* context, std::int32_t owner, Dropdown& list ) {
 			const GameOptionsModel& model   = screen_of( context ).m_model;
@@ -166,118 +176,132 @@ namespace p2sr::game_options {
 			screen.publish( );
 		};
 		dropdown.m_context = this;
+		return dropdown;
+	}
 
-		bool bound = ui.bind_list( m_handle, "rows", row_fields, sizeof( row_fields ) / sizeof( row_fields[ 0 ] ),
-		                           m_model.rows( ), sizeof( option_row_t ), m_model.row_count( ) ) &&
-		             ui.bind_list( m_handle, "sections", section_fields,
-		                           sizeof( section_fields ) / sizeof( section_fields[ 0 ] ), m_model.sections( ),
-		                           sizeof( option_section_t ), m_model.section_count( ) ) &&
-		             ui.bind_toggle( m_handle, "capturing", &m_capturing ) &&
-		             ui.bind_integer( m_handle, "highlight", &m_highlight ) &&
-		             ui.bind_integer( m_handle, "focus", &m_focus ) &&
-		             ui.bind_toggle( m_handle, "focus_shown", &m_focus_shown ) &&
-		             ui.bind_toggle( m_handle, "undo_shown", &m_undo_shown ) &&
-		             ui.bind_toggle( m_handle, "undo_flip", &m_undo_flip ) &&
-		             ui.bind_text( m_handle, "undo_text", m_undo_text, sizeof( m_undo_text ) ) &&
-		             ui.bind_toggle( m_handle, "trial_shown", &m_trial_shown ) &&
-		             ui.bind_toggle( m_handle, "trial_flip", &m_trial_flip ) &&
-		             m_dropdown.bind( ui, m_handle, dropdown ) && m_values.bind( ui, m_handle );
+	bool GameOptionsScreen::bind_model( ) {
+		Ui&            ui = *m_ui;
+		model_binder_t bind{ ui, m_handle, this };
+		bind.list( "rows", row_fields, m_model.rows( ), *m_model.row_count( ) );
+		bind.list( "sections", section_fields, m_model.sections( ), *m_model.section_count( ) );
+		bind.value( "capturing", m_capturing );
+		bind.value( "highlight", m_highlight );
+		bind.value( "focus", m_focus );
+		bind.value( "focus_shown", m_focus_shown );
+		bind.value( "undo_shown", m_undo_shown );
+		bind.value( "undo_flip", m_undo_flip );
+		bind.value( "undo_text", m_undo_text );
+		bind.value( "trial_shown", m_trial_shown );
+		bind.value( "trial_flip", m_trial_flip );
+		bind.also( m_dropdown.bind( ui, m_handle, dropdown_source( ) ) );
+		bind.also( m_values.bind( ui, m_handle ) );
 		m_values.set_capture( member_callback< &GameOptionsScreen::capture_setting_bind >, this );
 
 		// each event edits the model, then the page shows the result.
-		const auto event = [ this, &ui, &bound ]( const char* name, ui_event_fn_t callback ) {
-			bound = bound && ui.bind_event( m_handle, name, callback, this );
-		};
-		event( "opened", []( void* context, const char* const*, std::size_t ) { screen_of( context ).opened( ); } );
+		bind_value_events( bind );
+		bind_page_events( bind );
+		bind_key_events( bind );
+
+		return bind.m_bound;
+	}
+
+	// a row's controls.
+	void GameOptionsScreen::bind_value_events( model_binder_t& bind ) {
+		bind.event< &GameOptionsScreen::opened >( "opened" );
 		// picking a sub-section ends a search, as on the settings list.
-		event( "section", []( void* context, const char* const* arguments, std::size_t count ) {
-			std::int32_t section{ };
-			if( argument_number( arguments, count, section ) )
-				screen_of( context ).select_section( section );
-		} );
-		event( "toggle", []( void* context, const char* const* arguments, std::size_t count ) {
+		bind.event< &GameOptionsScreen::select_section >( "section" );
+		bind.event( "toggle", []( void* context, const char* const* arguments, std::size_t count ) {
 			GameOptionsScreen& screen = screen_of( context );
 			screen.m_model.toggle( argument_option( arguments, count ) );
 			screen.publish( );
 		} );
-		event( "step", []( void* context, const char* const* arguments, std::size_t count ) {
+		bind.event( "step", []( void* context, const char* const* arguments, std::size_t count ) {
 			GameOptionsScreen& screen = screen_of( context );
 			screen.m_model.step( argument_option( arguments, count ), argument_steps( arguments, count, 1 ) );
 			screen.publish( );
 		} );
-		event( "set", []( void* context, const char* const* arguments, std::size_t count ) {
+		bind.event( "set", []( void* context, const char* const* arguments, std::size_t count ) {
 			GameOptionsScreen& screen = screen_of( context );
 			if( count >= 2 )
 				screen.m_model.set_value( argument_option( arguments, count ), arguments[ 1 ] );
 			screen.publish( );
 		} );
-		event( "capture", []( void* context, const char* const* arguments, std::size_t count ) {
+		bind.event( "capture", []( void* context, const char* const* arguments, std::size_t count ) {
 			GameOptionsScreen& screen = screen_of( context );
 			screen.m_model.begin_capture( argument_option( arguments, count ) );
 			screen.publish( );
 		} );
-		event( "clear", []( void* context, const char* const* arguments, std::size_t count ) {
+		bind.event( "clear", []( void* context, const char* const* arguments, std::size_t count ) {
 			GameOptionsScreen& screen = screen_of( context );
 			screen.m_model.clear_key( argument_option( arguments, count ) );
 			screen.publish( );
 		} );
 		// a Your keys entry's row or custom action.
-		event( "go_to", []( void* context, const char* const* arguments, std::size_t count ) {
+		bind.event( "go_to", []( void* context, const char* const* arguments, std::size_t count ) {
 			screen_of( context ).go_to( argument_option( arguments, count ) );
 		} );
+	}
+
+	// back to the defaults, the undo bar, a new video mode's trial, and the
+	// focus.
+	void GameOptionsScreen::bind_page_events( model_binder_t& bind ) {
 		// a row back to its default, and the page's Restore defaults.
-		event( "reset", []( void* context, const char* const* arguments, std::size_t count ) {
+		bind.event( "reset", []( void* context, const char* const* arguments, std::size_t count ) {
 			GameOptionsScreen& screen = screen_of( context );
 			screen.m_model.reset( argument_option( arguments, count ) );
 			screen.publish( );
 		} );
-		event( "restore", []( void* context, const char* const*, std::size_t ) {
+		bind.event( "restore", []( void* context, const char* const*, std::size_t ) {
 			GameOptionsScreen& screen = screen_of( context );
 			screen.m_model.restore_defaults( static_cast< page_t >( screen.m_page ) );
 			screen.publish( );
 		} );
 		// the undo bar: Undo, and its time running out.
-		event( "undo", []( void* context, const char* const*, std::size_t ) {
+		bind.event( "undo", []( void* context, const char* const*, std::size_t ) {
 			GameOptionsScreen& screen = screen_of( context );
 			screen.m_model.undo( );
 			screen.publish( );
 		} );
-		event( "undo_over", []( void* context, const char* const*, std::size_t ) {
+		bind.event( "undo_over", []( void* context, const char* const*, std::size_t ) {
 			GameOptionsScreen& screen = screen_of( context );
 			screen.m_model.forget_undo( );
 			screen.publish( );
 		} );
 		// a new video mode's trial: Keep, Revert, and its time running out.
-		event( "keep", []( void* context, const char* const*, std::size_t ) {
+		bind.event( "keep", []( void* context, const char* const*, std::size_t ) {
 			GameOptionsScreen& screen = screen_of( context );
 			screen.m_model.keep_video( );
 			screen.publish( );
 		} );
-		event( "revert", []( void* context, const char* const*, std::size_t ) {
+		bind.event( "revert", []( void* context, const char* const*, std::size_t ) {
 			GameOptionsScreen& screen = screen_of( context );
 			screen.m_model.revert_video( );
 			screen.publish( );
 		} );
 		// an option's tag opens its values by place under it.
-		event( "places", []( void* context, const char* const* arguments, std::size_t count ) {
+		bind.event( "places", []( void* context, const char* const* arguments, std::size_t count ) {
 			std::int32_t id{ -1 };
 			if( argument_number( arguments, count, id ) && id >= 0 )
 				screen_of( context ).open_places( id );
 		} );
 		// a press on a row moves the keyboard's focus there, without its ring;
 		// the right button opens a number's Key & conditions.
-		event( "press_row", []( void* context, const char* const* arguments, std::size_t count ) {
+		bind.event( "press_row", []( void* context, const char* const* arguments, std::size_t count ) {
 			std::int32_t id{ -1 };
 			std::int32_t button{ -1 };
 			if( argument_number( arguments, count, id ) && id >= 0 && argument_number( arguments, count, button, 1 ) )
 				screen_of( context ).press_row( id, button );
 		} );
 		// a text field took or lost the focus.
-		event( "editing", []( void* context, const char* const* arguments, std::size_t count ) {
+		bind.event( "editing", []( void* context, const char* const* arguments, std::size_t count ) {
 			std::int32_t on{ };
 			screen_of( context ).m_editing = argument_number( arguments, count, on ) && on != 0;
 		} );
-		event( "remove", []( void* context, const char* const* arguments, std::size_t count ) {
+	}
+
+	// a key row's keys, and the keyboard.
+	void GameOptionsScreen::bind_key_events( model_binder_t& bind ) {
+		bind.event( "remove", []( void* context, const char* const* arguments, std::size_t count ) {
 			GameOptionsScreen& screen = screen_of( context );
 			std::int32_t       code{ };
 			if( argument_number( arguments, count, code, 1 ) )
@@ -285,7 +309,7 @@ namespace p2sr::game_options {
 			screen.publish( );
 		} );
 		// what else a row's keys do: one of them off its key.
-		event( "remove_other", []( void* context, const char* const* arguments, std::size_t count ) {
+		bind.event( "remove_other", []( void* context, const char* const* arguments, std::size_t count ) {
 			GameOptionsScreen& screen = screen_of( context );
 			std::int32_t       index{ };
 			if( argument_number( arguments, count, index, 1 ) && index >= 0 )
@@ -294,20 +318,20 @@ namespace p2sr::game_options {
 		} );
 		// the capture's key, mouse button or wheel notch (ui_capture), and
 		// its Cancel.
-		event( "captured", []( void* context, const char* const* arguments, std::size_t count ) {
+		bind.event( "captured", []( void* context, const char* const* arguments, std::size_t count ) {
 			GameOptionsScreen& screen = screen_of( context );
 			if( screen.m_model.capturing( ) ) {
 				screen.m_model.capture_key( settings::key_from_capture( arguments, count ) );
 				screen.publish( );
 			}
 		} );
-		event( "cancel", []( void* context, const char* const*, std::size_t ) {
+		bind.event( "cancel", []( void* context, const char* const*, std::size_t ) {
 			GameOptionsScreen& screen = screen_of( context );
 			screen.m_model.cancel_capture( );
 			screen.publish( );
 		} );
 		// the keyboard; a capture takes its keys before they get here.
-		event( "key", []( void* context, const char* const* arguments, std::size_t count ) {
+		bind.event( "key", []( void* context, const char* const* arguments, std::size_t count ) {
 			std::int32_t key{ };
 			std::int32_t shift{ };
 			std::int32_t control{ };
@@ -316,15 +340,21 @@ namespace p2sr::game_options {
 			if( argument_number( arguments, count, key ) )
 				screen_of( context ).key( key, shift != 0, control != 0 );
 		} );
-		event( "close", []( void* context, const char* const*, std::size_t ) { screen_of( context ).close( ); } );
+		bind.event< &GameOptionsScreen::close >( "close" );
+	}
 
-		// the pages sit in Settings' navigation, which the document shows too.
-		bound = bound && settings.bind_navigation( m_handle ) && settings.bind_search( m_handle );
-		for( std::size_t page = 0; page < page_count; ++page )
-			bound = bound && ui.add_screen( screen_ids[ page ], document ) &&
-			        settings.add_page( page_ids[ page ], titles[ page ], screen_ids[ page ] );
+	// the pages sit in Settings' navigation, which the document shows too, and
+	// every page's rows in its search.
+	bool GameOptionsScreen::add_to_settings( ) {
+		if( !m_settings->bind_navigation( m_handle ) || !m_settings->bind_search( m_handle ) )
+			return false;
 
-		// every page's rows in Settings' search.
+		for( std::size_t page = 0; page < page_count; ++page ) {
+			if( !m_ui->add_screen( screen_ids[ page ], document ) ||
+			    !m_settings->add_page( page_ids[ page ], titles[ page ], screen_ids[ page ] ) )
+				return false;
+		}
+
 		settings::search_source_t search{ };
 		search.m_entries = []( void* context, settings::search_add_fn_t add, void* sink ) {
 			const search_page_t& page = *static_cast< search_page_t* >( context );
@@ -337,15 +367,11 @@ namespace p2sr::game_options {
 		for( std::size_t page = 0; page < page_count; ++page ) {
 			m_search_pages[ page ] = { this, static_cast< page_t >( page ) };
 			search.m_context       = &m_search_pages[ page ];
-			bound                  = bound && settings.add_search_source( page_ids[ page ], search );
+			if( !m_settings->add_search_source( page_ids[ page ], search ) )
+				return false;
 		}
 
-		// the display's sizes, now at the game's start: listing them takes
-		// 15 to 35 ms on Windows.
-		read_display_sizes( );
-		publish( );
-
-		return bound;
+		return true;
 	}
 
 	void GameOptionsScreen::fill( ) {
@@ -499,20 +525,7 @@ namespace p2sr::game_options {
 		}
 
 		if( key == ui_key::escape ) {
-			if( m_model.capturing( ) ) {
-				m_model.cancel_capture( );
-				publish( );
-			} else if( m_values.showing( ) ) {
-				m_values.close( );
-			} else if( m_settings->values( ).showing( ) ) {
-				m_settings->values( ).close( );
-			} else if( m_settings->places( ).showing( ) ) {
-				m_settings->places( ).close( );
-			} else if( m_settings->search( ).searching( ) ) {
-				m_settings->end_search( );
-			} else {
-				close( );
-			}
+			escape( );
 			return;
 		}
 
@@ -527,28 +540,18 @@ namespace p2sr::game_options {
 			return;
 		}
 
-		// the page is one list: the focus goes on through its sub-sections.
-		// Up or Down first shows where it is after a click or a picked
-		// sub-section, as on Settings' list.
-		const auto move = [ this ]( std::int32_t direction ) {
-			if( m_focus < 0 || m_focus_shown || ( direction != 1 && direction != -1 ) )
-				m_focus = next_focus( m_model.rows( ), *m_model.row_count( ), m_page, -1, m_focus, direction );
-			m_focus_shown = true;
-			m_highlight   = -1;
-			publish( );
-		};
 		switch( key ) {
 		case ui_key::up:
-			move( -1 );
+			move_focus( -1 );
 			break;
 		case ui_key::down:
-			move( 1 );
+			move_focus( 1 );
 			break;
 		case ui_key::home:
-			move( focus_first );
+			move_focus( focus_first );
 			break;
 		case ui_key::end:
-			move( focus_last );
+			move_focus( focus_last );
 			break;
 		case ui_key::left:
 		case ui_key::right:
@@ -575,6 +578,35 @@ namespace p2sr::game_options {
 		default:
 			break;
 		}
+	}
+
+	// Escape ends what is open first, then leaves the page.
+	void GameOptionsScreen::escape( ) {
+		if( m_model.capturing( ) ) {
+			m_model.cancel_capture( );
+			publish( );
+		} else if( m_values.showing( ) ) {
+			m_values.close( );
+		} else if( m_settings->values( ).showing( ) ) {
+			m_settings->values( ).close( );
+		} else if( m_settings->places( ).showing( ) ) {
+			m_settings->places( ).close( );
+		} else if( m_settings->search( ).searching( ) ) {
+			m_settings->end_search( );
+		} else {
+			close( );
+		}
+	}
+
+	// the page is one list: the focus goes on through its sub-sections.
+	// Up or Down first shows where it is after a click or a picked
+	// sub-section, as on Settings' list.
+	void GameOptionsScreen::move_focus( std::int32_t direction ) {
+		if( m_focus < 0 || m_focus_shown || ( direction != 1 && direction != -1 ) )
+			m_focus = next_focus( m_model.rows( ), *m_model.row_count( ), m_page, -1, m_focus, direction );
+		m_focus_shown = true;
+		m_highlight   = -1;
+		publish( );
 	}
 
 	// the focused row's value: a switch off (Left) or on (Right), a number

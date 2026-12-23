@@ -47,65 +47,43 @@ namespace p2sr::custom_actions {
 				return { };
 			}
 		}
-	}
 
-	std::vector< step_row_t > step_rows( const Config& config, const game_options::GameOptionsModel& options ) {
-		std::vector< step_row_t > rows;
-
-		step_row_t remap;
-		remap.m_kind       = step_kind_t::key_remap;
-		remap.m_value_kind = value_kind_t::key_remap;
-		remap.m_label      = "Key does\xE2\x80\xA6";
-		remap.m_where      = "A key runs a game action instead of its own while this action is on";
-		rows.push_back( remap );
-
-		// Settings' rows a player sets with a switch, a number or a list.
-		for( setting_id_t setting = 0; setting < config.count( ); ++setting ) {
-			const setting_info_t* info = config.info( setting );
-			if( !info || !settings::SettingsModel::listed( *info ) ||
-			    options.find( info->m_name ) < game_options::GameOptionsModel::option_count( ) )
-				continue;
-
-			step_row_t row;
+		// a Settings row a player sets with a switch, a number or a list;
+		// false for any other.
+		bool setting_row( const Config& config, setting_id_t setting, const setting_info_t& info, step_row_t& row ) {
 			row.m_kind  = step_kind_t::setting;
-			row.m_row   = info->m_name;
-			row.m_label = info->m_label;
-			row.m_where = setting_where( *info );
-			row.m_value = saved_text( config, setting, *info );
-			switch( info->m_type ) {
+			row.m_row   = info.m_name;
+			row.m_label = info.m_label;
+			row.m_where = setting_where( info );
+			row.m_value = saved_text( config, setting, info );
+			switch( info.m_type ) {
 			case setting_type_t::toggle:
 				row.m_value_kind = value_kind_t::toggle;
 				break;
 			case setting_type_t::integer:
 			case setting_type_t::decimal:
 				row.m_value_kind = value_kind_t::number;
-				row.m_whole      = info->m_type == setting_type_t::integer;
-				row.m_minimum    = info->m_minimum;
-				row.m_maximum    = info->m_maximum;
-				row.m_steps      = settings::row_steps( info->m_name );
+				row.m_whole      = info.m_type == setting_type_t::integer;
+				row.m_minimum    = info.m_minimum;
+				row.m_maximum    = info.m_maximum;
+				row.m_steps      = settings::row_steps( info.m_name );
 				break;
 			case setting_type_t::choice:
 				row.m_value_kind = value_kind_t::choice;
-				for( std::size_t index = 0; index < offered_count( *info ); ++index )
-					row.m_choices.push_back( { info->m_choices[ index ].m_id, info->m_choices[ index ].m_label } );
+				for( std::size_t index = 0; index < offered_count( info ); ++index )
+					row.m_choices.push_back( { info.m_choices[ index ].m_id, info.m_choices[ index ].m_label } );
 				if( row.m_choices.empty( ) )
-					continue;
+					return false;
 				break;
 			default:
-				continue;
+				return false;
 			}
-			rows.push_back( row );
+			return true;
 		}
 
-		// the game options' switches and numbers, then the game's actions.
-		std::vector< step_row_t > actions;
-		for( std::size_t index = 0; index < *options.row_count( ); ++index ) {
-			const game_options::option_row_t& shown  = options.rows( )[ index ];
-			const auto                        option = static_cast< std::size_t >( shown.m_id );
-			const char* name = shown.m_heading || shown.m_id < 0 ? nullptr : options.name_of( option );
-			if( !name || !name[ 0 ] || option >= game_options::GameOptionsModel::option_count( ) )
-				continue;
-
+		// a game option's switch or number goes to rows, a game action to actions.
+		void add_option_row( const game_options::GameOptionsModel& options, const game_options::option_row_t& shown,
+		                     const char* name, std::vector< step_row_t >& rows, std::vector< step_row_t >& actions ) {
 			step_row_t row;
 			row.m_kind  = step_kind_t::option;
 			row.m_row   = name;
@@ -120,7 +98,7 @@ namespace p2sr::custom_actions {
 
 			case game_options::option_kind_t::number: {
 				settings::value_row_t value{ };
-				if( !options.value_row( option, value ) )
+				if( !options.value_row( static_cast< std::size_t >( shown.m_id ), value ) )
 					break;
 				row.m_value_kind = value_kind_t::number;
 				row.m_whole      = value.m_whole;
@@ -148,6 +126,40 @@ namespace p2sr::custom_actions {
 			case game_options::option_kind_t::bound:
 				break;
 			}
+		}
+	}
+
+	std::vector< step_row_t > step_rows( const Config& config, const game_options::GameOptionsModel& options ) {
+		std::vector< step_row_t > rows;
+
+		step_row_t remap;
+		remap.m_kind       = step_kind_t::key_remap;
+		remap.m_value_kind = value_kind_t::key_remap;
+		remap.m_label      = "Key does\xE2\x80\xA6";
+		remap.m_where      = "A key runs a game action instead of its own while this action is on";
+		rows.push_back( remap );
+
+		// Settings' rows a player sets with a switch, a number or a list.
+		for( setting_id_t setting = 0; setting < config.count( ); ++setting ) {
+			const setting_info_t* info = config.info( setting );
+			if( !info || !settings::SettingsModel::listed( *info ) ||
+			    options.find( info->m_name ) < game_options::GameOptionsModel::option_count( ) )
+				continue;
+
+			if( step_row_t row; setting_row( config, setting, *info, row ) )
+				rows.push_back( row );
+		}
+
+		// the game options' switches and numbers, then the game's actions.
+		std::vector< step_row_t > actions;
+		for( std::size_t index = 0; index < *options.row_count( ); ++index ) {
+			const game_options::option_row_t& shown  = options.rows( )[ index ];
+			const auto                        option = static_cast< std::size_t >( shown.m_id );
+			const char* name = shown.m_heading || shown.m_id < 0 ? nullptr : options.name_of( option );
+			if( !name || !name[ 0 ] || option >= game_options::GameOptionsModel::option_count( ) )
+				continue;
+
+			add_option_row( options, shown, name, rows, actions );
 		}
 		rows.insert( rows.end( ), actions.begin( ), actions.end( ) );
 

@@ -75,7 +75,7 @@ namespace p2sr::settings {
 
 	// one ';' part of a bind: whether it is a setting bind, and which. the
 	// setting is a whole word of letters, digits, '_' and '.'; for a number's
-	// binds the value_pair. a bind saved before #903 ("p2sr_setting_switch")
+	// binds the value_pair. an older bind ("p2sr_setting_switch")
 	// is the number's toggle.
 	bool parse_setting_bind( const char* part, bind_kind_t& kind, std::string& setting );
 

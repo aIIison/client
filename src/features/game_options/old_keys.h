@@ -45,7 +45,7 @@ namespace p2sr::game_options {
 	};
 
 	inline constexpr old_command_t old_commands[]{
-	    // the Controls page's before #712: the game's own commands.
+	    // the Controls page's old ones: the game's own commands now.
 	    { "save_quick", "save quick" },
 	    { "load_quick", "load quick" },
 	    // Slow walk's switch, before it became a held key.

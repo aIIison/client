@@ -1,5 +1,6 @@
 #include "chat.h"
 
+#include "find_or_add.h"
 #include "qpc.h"
 #include "screen_input.h"
 #include "shell.h"
@@ -25,16 +26,16 @@ namespace p2sr::chat {
 		// the say lines kept for p2sr_chat.
 		constexpr std::size_t sent_kept{ 8 };
 
-		// a whole number event argument that can't be negative.
-		bool argument_size( const char* const* arguments, std::size_t count, std::size_t& value,
-		                    std::size_t index ) noexcept {
-			std::int32_t number{ };
-			if( !argument_number( arguments, count, number, index ) || number < 0 )
-				return false;
-
-			value = static_cast< std::size_t >( number );
-			return true;
-		}
+		const ui_field_t row_fields[]{
+		    { "name_before", ui_value_t::text, offsetof( row_t, m_name_before ), sizeof( row_t::m_name_before ) },
+		    { "name_marked", ui_value_t::text, offsetof( row_t, m_name_marked ), sizeof( row_t::m_name_marked ) },
+		    { "name_after", ui_value_t::text, offsetof( row_t, m_name_after ), sizeof( row_t::m_name_after ) },
+		    { "before", ui_value_t::text, offsetof( row_t, m_before ), sizeof( row_t::m_before ) },
+		    { "marked", ui_value_t::text, offsetof( row_t, m_marked ), sizeof( row_t::m_marked ) },
+		    { "after", ui_value_t::text, offsetof( row_t, m_after ), sizeof( row_t::m_after ) },
+		    { "player", ui_value_t::integer, offsetof( row_t, m_player ), 0 },
+		    { "faded", ui_value_t::toggle, offsetof( row_t, m_faded ), 0 },
+		};
 	}
 
 	Chat::~Chat( ) {
@@ -49,12 +50,10 @@ namespace p2sr::chat {
 		m_sources = sources;
 		if( m_sources.m_config ) {
 			Config& config = *m_sources.m_config;
-			m_line_setting = config.find( line_seconds_setting );
-			if( m_line_setting == invalid_setting )
-				m_line_setting = config.add(
-				    { line_seconds_setting, "client", "Chat", "Seconds a chat line stays",
-				      "How long a chat line stays at the bottom left of the screen, in seconds, before it fades.",
-				      setting_type_t::integer, default_line_seconds, 1.0, max_line_seconds, nullptr } );
+			m_line_setting = find_or_add(
+			    config, { line_seconds_setting, "client", "Chat", "Seconds a chat line stays",
+			              "How long a chat line stays at the bottom left of the screen, in seconds, before it fades.",
+			              setting_type_t::integer, default_line_seconds, 1.0, max_line_seconds, nullptr } );
 			m_listening_config = config.add_listener( &on_setting, this );
 		}
 
@@ -63,138 +62,9 @@ namespace p2sr::chat {
 		if( m_model == invalid_model )
 			return false;
 
-		const ui_field_t row_fields[]{
-		    { "name_before", ui_value_t::text, offsetof( row_t, m_name_before ), sizeof( row_t::m_name_before ) },
-		    { "name_marked", ui_value_t::text, offsetof( row_t, m_name_marked ), sizeof( row_t::m_name_marked ) },
-		    { "name_after", ui_value_t::text, offsetof( row_t, m_name_after ), sizeof( row_t::m_name_after ) },
-		    { "before", ui_value_t::text, offsetof( row_t, m_before ), sizeof( row_t::m_before ) },
-		    { "marked", ui_value_t::text, offsetof( row_t, m_marked ), sizeof( row_t::m_marked ) },
-		    { "after", ui_value_t::text, offsetof( row_t, m_after ), sizeof( row_t::m_after ) },
-		    { "player", ui_value_t::integer, offsetof( row_t, m_player ), 0 },
-		    { "faded", ui_value_t::toggle, offsetof( row_t, m_faded ), 0 },
-		};
-		constexpr std::size_t row_field_count = sizeof( row_fields ) / sizeof( row_fields[ 0 ] );
-
-		bool bound = ui.bind_text( m_model, "input_before", m_input_view.m_before, sizeof( m_input_view.m_before ) ) &&
-		             ui.bind_text( m_model, "input_marked", m_input_view.m_marked, sizeof( m_input_view.m_marked ) ) &&
-		             ui.bind_text( m_model, "input_after", m_input_view.m_after, sizeof( m_input_view.m_after ) ) &&
-		             ui.bind_toggle( m_model, "input_caret_first", &m_input_view.m_caret_first ) &&
-		             ui.bind_toggle( m_model, "team", &m_team_view ) &&
-		             ui.bind_toggle( m_model, "focus_input", &m_focus_input ) &&
-		             ui.bind_toggle( m_model, "scrolled", &m_scrolled ) &&
-		             ui.bind_list( m_model, "feed", row_fields, row_field_count, m_feed_rows, sizeof( row_t ),
-		                           &m_feed_count ) &&
-		             ui.bind_list( m_model, "lines", row_fields, row_field_count, m_history_rows, sizeof( row_t ),
-		                           &m_history_count );
-
-		const auto event = [ & ]( const char* name, ui_event_fn_t callback ) {
-			bound = bound && ui.bind_event( m_model, name, callback, this );
-		};
-		event( "key", []( void* context, const char* const* arguments, std::size_t count ) {
-			std::int32_t key{ };
-			std::int32_t control{ };
-			std::int32_t shift{ };
-			argument_number( arguments, count, control, 1 );
-			argument_number( arguments, count, shift, 2 );
-			if( argument_number( arguments, count, key ) )
-				static_cast< Chat* >( context )->key( key, control != 0, shift != 0 );
-		} );
-		event( "text", []( void* context, const char* const* arguments, std::size_t count ) {
-			if( count > 0 )
-				static_cast< Chat* >( context )->text( arguments[ 0 ] );
-		} );
-		event( "scroll", []( void* context, const char* const* arguments, std::size_t count ) {
-			if( count > 0 && arguments[ 0 ] )
-				static_cast< Chat* >( context )->scroll( std::strtof( arguments[ 0 ], nullptr ) * wheel_lines );
-		} );
-		// a press on the line: the left button puts the caret under the mouse
-		// (Shift selects to it) and starts a drag; the right one pastes.
-		// arguments: text offset, button, shift.
-		event( "field_press", []( void* context, const char* const* arguments, std::size_t count ) {
-			std::size_t  offset{ console::LineEditor::capacity };
-			std::int32_t button{ };
-			std::int32_t shift{ };
-			if( !argument_number( arguments, count, button, 1 ) )
-				return;
-			argument_size( arguments, count, offset, 0 );
-			argument_number( arguments, count, shift, 2 );
-			auto&                 chat = *static_cast< Chat* >( context );
-			const std::lock_guard lock{ chat.m_mutex };
-			chat.m_history_focus = false;
-			if( button == right_button )
-				chat.m_paste = true;
-			else if( button == left_button ) {
-				chat.m_input.place( offset, shift != 0 );
-				chat.m_drag = drag_t::input;
-			}
-			++chat.m_state_revision;
-		} );
-		event( "field_drag", []( void* context, const char* const* arguments, std::size_t count ) {
-			std::size_t offset{ };
-			if( !argument_size( arguments, count, offset, 0 ) )
-				return;
-			auto&                 chat = *static_cast< Chat* >( context );
-			const std::lock_guard lock{ chat.m_mutex };
-			if( chat.m_drag != drag_t::input )
-				return;
-			chat.m_input.place( offset, true );
-			++chat.m_state_revision;
-		} );
-		// a press on a line above the box: the left button starts a selection
-		// there (Shift extends the one there is); the right one copies it.
-		// arguments: row, text offset, button, shift.
-		event( "line_press", []( void* context, const char* const* arguments, std::size_t count ) {
-			std::size_t  row{ };
-			std::size_t  offset{ };
-			std::int32_t button{ };
-			std::int32_t shift{ };
-			if( !argument_size( arguments, count, row, 0 ) || !argument_number( arguments, count, button, 2 ) )
-				return;
-			argument_size( arguments, count, offset, 1 );
-			argument_number( arguments, count, shift, 3 );
-			auto&                 chat = *static_cast< Chat* >( context );
-			const std::lock_guard lock{ chat.m_mutex };
-			chat.m_history_focus = true;
-			if( button == right_button )
-				chat.m_copy = true;
-			else if( button == left_button ) {
-				chat.press_history( row, offset, shift != 0 );
-				chat.m_drag = drag_t::history;
-			}
-			++chat.m_state_revision;
-		} );
-		event( "line_drag", []( void* context, const char* const* arguments, std::size_t count ) {
-			std::size_t   row{ };
-			std::size_t   offset{ };
-			std::uint64_t line{ };
-			if( !argument_size( arguments, count, row, 0 ) || !argument_size( arguments, count, offset, 1 ) )
-				return;
-			auto&                 chat = *static_cast< Chat* >( context );
-			const std::lock_guard lock{ chat.m_mutex };
-			if( chat.m_drag != drag_t::history || !chat.row_line( row, line ) )
-				return;
-			chat.m_selection.extend( { line, offset } );
-			++chat.m_state_revision;
-		} );
-		event( "release", []( void* context, const char* const*, std::size_t ) {
-			auto&                 chat = *static_cast< Chat* >( context );
-			const std::lock_guard lock{ chat.m_mutex };
-			chat.m_drag = drag_t::none;
-		} );
-		event( "action", []( void* context, const char* const* arguments, std::size_t count ) {
-			auto&                 chat = *static_cast< Chat* >( context );
-			const std::lock_guard lock{ chat.m_mutex };
-			const char*           action = count > 0 && arguments[ 0 ] ? arguments[ 0 ] : "";
-			if( std::strcmp( action, "close" ) == 0 )
-				chat.m_close = true;
-			else if( std::strcmp( action, "newest" ) == 0 )
-				chat.m_scroll = 0;
-			++chat.m_state_revision;
-		} );
-
-		bound = bound && ui.add_screen( screen_id, document ) && ui.add_hud_element( feed_element, feed_document ) &&
-		        m_sources.m_events->add_listener< frame_event_t >( &on_frame, this );
-		if( !bound ) {
+		if( !bind_model( ) || !ui.add_screen( screen_id, document ) ||
+		    !ui.add_hud_element( feed_element, feed_document ) ||
+		    !m_sources.m_events->add_listener< frame_event_t >( &on_frame, this ) ) {
 			remove( );
 			return false;
 		}
@@ -206,6 +76,143 @@ namespace p2sr::chat {
 		ui.set_hud_element_visible( feed_element, false );
 		m_installed = true;
 		return true;
+	}
+
+	bool Chat::bind_model( ) {
+		model_binder_t bind{ *m_sources.m_ui, m_model, this };
+		bind.value( "input_before", m_input_view.m_before );
+		bind.value( "input_marked", m_input_view.m_marked );
+		bind.value( "input_after", m_input_view.m_after );
+		bind.value( "input_caret_first", m_input_view.m_caret_first );
+		bind.value( "team", m_team_view );
+		bind.value( "focus_input", m_focus_input );
+		bind.value( "scrolled", m_scrolled );
+		bind.list( "feed", row_fields, m_feed_rows, m_feed_count );
+		bind.list( "lines", row_fields, m_history_rows, m_history_count );
+		bind_events( bind );
+
+		return bind.m_bound;
+	}
+
+	void Chat::bind_events( model_binder_t& bind ) {
+		bind.event( "key", []( void* context, const char* const* arguments, std::size_t count ) {
+			std::int32_t key{ };
+			std::int32_t control{ };
+			std::int32_t shift{ };
+			argument_number( arguments, count, control, 1 );
+			argument_number( arguments, count, shift, 2 );
+			if( argument_number( arguments, count, key ) )
+				static_cast< Chat* >( context )->key( key, control != 0, shift != 0 );
+		} );
+		bind.event( "text", []( void* context, const char* const* arguments, std::size_t count ) {
+			if( count > 0 )
+				static_cast< Chat* >( context )->text( arguments[ 0 ] );
+		} );
+		bind.event( "scroll", []( void* context, const char* const* arguments, std::size_t count ) {
+			if( count > 0 && arguments[ 0 ] )
+				static_cast< Chat* >( context )->scroll( std::strtof( arguments[ 0 ], nullptr ) * wheel_lines );
+		} );
+		bind.event( "field_press", &on_field_press );
+		bind.event( "field_drag", &on_field_drag );
+		bind.event( "line_press", &on_line_press );
+		bind.event( "line_drag", &on_line_drag );
+		bind.event( "release", []( void* context, const char* const*, std::size_t ) {
+			auto&                 chat = *static_cast< Chat* >( context );
+			const std::lock_guard lock{ chat.m_mutex };
+			chat.m_drag = drag_t::none;
+		} );
+		bind.event( "action", &on_action );
+	}
+
+	// a press on the line: the left button puts the caret under the mouse
+	// (Shift selects to it) and starts a drag; the right one pastes.
+	// arguments: text offset, button, shift.
+	void Chat::on_field_press( void* context, const char* const* arguments, std::size_t count ) {
+		std::size_t  offset{ console::LineEditor::capacity };
+		std::int32_t button{ };
+		std::int32_t shift{ };
+		if( !argument_number( arguments, count, button, 1 ) )
+			return;
+
+		console::argument_size( arguments, count, offset, 0 );
+		argument_number( arguments, count, shift, 2 );
+		auto&                 chat = *static_cast< Chat* >( context );
+		const std::lock_guard lock{ chat.m_mutex };
+		chat.m_history_focus = false;
+		if( button == right_button )
+			chat.m_paste = true;
+		else if( button == left_button ) {
+			chat.m_input.place( offset, shift != 0 );
+			chat.m_drag = drag_t::input;
+		}
+		++chat.m_state_revision;
+	}
+
+	void Chat::on_field_drag( void* context, const char* const* arguments, std::size_t count ) {
+		std::size_t offset{ };
+		if( !console::argument_size( arguments, count, offset, 0 ) )
+			return;
+
+		auto&                 chat = *static_cast< Chat* >( context );
+		const std::lock_guard lock{ chat.m_mutex };
+		if( chat.m_drag != drag_t::input )
+			return;
+
+		chat.m_input.place( offset, true );
+		++chat.m_state_revision;
+	}
+
+	// a press on a line above the box: the left button starts a selection
+	// there (Shift extends the one there is); the right one copies it.
+	// arguments: row, text offset, button, shift.
+	void Chat::on_line_press( void* context, const char* const* arguments, std::size_t count ) {
+		std::size_t  row{ };
+		std::size_t  offset{ };
+		std::int32_t button{ };
+		std::int32_t shift{ };
+		if( !console::argument_size( arguments, count, row, 0 ) || !argument_number( arguments, count, button, 2 ) )
+			return;
+
+		console::argument_size( arguments, count, offset, 1 );
+		argument_number( arguments, count, shift, 3 );
+		auto&                 chat = *static_cast< Chat* >( context );
+		const std::lock_guard lock{ chat.m_mutex };
+		chat.m_history_focus = true;
+		if( button == right_button )
+			chat.m_copy = true;
+		else if( button == left_button ) {
+			chat.press_history( row, offset, shift != 0 );
+			chat.m_drag = drag_t::history;
+		}
+		++chat.m_state_revision;
+	}
+
+	void Chat::on_line_drag( void* context, const char* const* arguments, std::size_t count ) {
+		std::size_t   row{ };
+		std::size_t   offset{ };
+		std::uint64_t line{ };
+		if( !console::argument_size( arguments, count, row, 0 ) ||
+		    !console::argument_size( arguments, count, offset, 1 ) )
+			return;
+
+		auto&                 chat = *static_cast< Chat* >( context );
+		const std::lock_guard lock{ chat.m_mutex };
+		if( chat.m_drag != drag_t::history || !chat.row_line( row, line ) )
+			return;
+
+		chat.m_selection.extend( { line, offset } );
+		++chat.m_state_revision;
+	}
+
+	void Chat::on_action( void* context, const char* const* arguments, std::size_t count ) {
+		auto&                 chat = *static_cast< Chat* >( context );
+		const std::lock_guard lock{ chat.m_mutex };
+		const char*           action = count > 0 && arguments[ 0 ] ? arguments[ 0 ] : "";
+		if( std::strcmp( action, "close" ) == 0 )
+			chat.m_close = true;
+		else if( std::strcmp( action, "newest" ) == 0 )
+			chat.m_scroll = 0;
+		++chat.m_state_revision;
 	}
 
 	void Chat::remove( ) {
@@ -315,23 +322,7 @@ namespace p2sr::chat {
 		const std::lock_guard lock{ m_mutex };
 		m_swallow_text.store( false, std::memory_order_relaxed );
 		if( control ) {
-			// Ctrl+A and Ctrl+C act on the lines above after a press in them.
-			if( key == ui_key::a && m_history_focus )
-				m_selection.select_all( );
-			else if( key == ui_key::a )
-				m_input.select_all( );
-			else if( key == ui_key::c && !m_history_focus )
-				copy_field( false );
-			else if( key == ui_key::c )
-				m_copy = true;
-			else if( key == ui_key::x )
-				copy_field( true );
-			else if( key == ui_key::v )
-				m_paste = true;
-			else if( key == ui_key::left )
-				m_input.word_left( shift );
-			else if( key == ui_key::right )
-				m_input.word_right( shift );
+			control_key( key, shift );
 			++m_state_revision;
 			return;
 		}
@@ -388,6 +379,26 @@ namespace p2sr::chat {
 			return;
 		}
 		++m_state_revision;
+	}
+
+	void Chat::control_key( std::int32_t key, bool shift ) {
+		// Ctrl+A and Ctrl+C act on the lines above after a press in them.
+		if( key == ui_key::a && m_history_focus )
+			m_selection.select_all( );
+		else if( key == ui_key::a )
+			m_input.select_all( );
+		else if( key == ui_key::c && !m_history_focus )
+			copy_field( false );
+		else if( key == ui_key::c )
+			m_copy = true;
+		else if( key == ui_key::x )
+			copy_field( true );
+		else if( key == ui_key::v )
+			m_paste = true;
+		else if( key == ui_key::left )
+			m_input.word_left( shift );
+		else if( key == ui_key::right )
+			m_input.word_right( shift );
 	}
 
 	void Chat::text( const char* text ) {
@@ -625,22 +636,7 @@ namespace p2sr::chat {
 		m_feed_dirty         = false;
 		const double seconds = line_seconds( );
 		for( ;; ) {
-			// new lines join while there is room; a full feed fades every row
-			// and starts over (rare: feed_capacity lines in one line's time).
-			if( !m_feed_flushing ) {
-				for( std::size_t index = 0; index < m_history.size( ); ++index ) {
-					const line_t& line = m_history.at( index );
-					if( line.m_sequence <= m_feed_last )
-						continue;
-					if( m_feed_count == feed_capacity ) {
-						m_feed_flushing = true;
-						m_flush_time    = time;
-						break;
-					}
-					m_feed_last = line.m_sequence;
-					make_row( line, console::OutputSelection{ }, m_feed_rows[ m_feed_count++ ] );
-				}
-			}
+			add_feed_lines( time );
 
 			double next{ time + 3600.0 };
 			double last_fade{ };
@@ -686,6 +682,24 @@ namespace p2sr::chat {
 			m_sources.m_ui->set_hud_element_visible( feed_element, shown );
 		}
 		m_sources.m_ui->dirty( m_model, "feed" );
+	}
+
+	// new lines join while there is room; a full feed fades every row
+	// and starts over (rare: feed_capacity lines in one line's time).
+	void Chat::add_feed_lines( double time ) {
+		for( std::size_t index = 0; !m_feed_flushing && index < m_history.size( ); ++index ) {
+			const line_t& line = m_history.at( index );
+			if( line.m_sequence <= m_feed_last )
+				continue;
+			if( m_feed_count == feed_capacity ) {
+				m_feed_flushing = true;
+				m_flush_time    = time;
+				return;
+			}
+
+			m_feed_last = line.m_sequence;
+			make_row( line, console::OutputSelection{ }, m_feed_rows[ m_feed_count++ ] );
+		}
 	}
 
 	// the box's lines: the newest box_rows (scrolled up by m_scroll), oldest

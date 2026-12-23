@@ -12,7 +12,7 @@
 // file's path and BLAKE3 hash, must be exactly one on the approved list. a file
 // changed, added or removed is no longer the approved modpack. the list is
 // compiled into the client (approved_modpacks.cpp), so the demos' checksum of
-// the client's binaries covers it, as #979's list of first-party mods.
+// the client's binaries covers it, as it does the list of first-party mods.
 namespace p2sr::modpacks {
 	// one file of a modpack: its path relative to the modpack's folder as
 	// normalize_path spells it (a VPK that is a modpack of its own: its file

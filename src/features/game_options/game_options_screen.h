@@ -169,6 +169,18 @@ namespace p2sr::game_options {
 		}
 
 	private:
+		// install's parts.
+		Dropdown::source_t dropdown_source( );
+		bool               bind_model( );
+		void               bind_value_events( model_binder_t& bind );
+		void               bind_page_events( model_binder_t& bind );
+		void               bind_key_events( model_binder_t& bind );
+		bool               add_to_settings( );
+
+		// key's parts.
+		void escape( );
+		void move_focus( std::int32_t direction );
+
 		// the model changed: the document and the navigation show it.
 		void publish( );
 		// a page opened: only what that changes (publish_opened).

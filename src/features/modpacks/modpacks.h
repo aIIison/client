@@ -23,7 +23,7 @@ namespace p2sr {
 // the player's order, first wins, over the game's own files and its DLC.
 // a modpack's loose materials and models are built into a VPK in the
 // client's cache (the engine reads every VPK before any folder), its loose
-// sounds into another, and its own VPKs are copied there (#606: the
+// sounds into another, and its own VPKs are copied there (the
 // engine keeps a mounted VPK open, so the modpack's may change under it);
 // nothing is written into the game folder or the modpack. a change reloads
 // only the materials and textures whose file changed and every loaded model

@@ -12,6 +12,7 @@
 #include "partner_return.h"
 #include "progress_reset.h"
 #include "ui.h"
+#include "ui_bind.h"
 
 #include <array>
 #include <atomic>
@@ -309,6 +310,12 @@ namespace p2sr::coop_lobby {
 		}
 
 	private:
+		void build_courses( );
+		bool bind_model( );
+		void bind_events( model_binder_t& bind );
+		bool friend_key( std::int32_t key );
+		void move_chamber( std::int32_t step );
+
 		void                 refresh( );
 		void                 refresh_friends( );
 		void                 order( );
@@ -331,6 +338,7 @@ namespace p2sr::coop_lobby {
 
 		// a step of the way back to the lobby; true when it is over.
 		bool step_return( const game_state_t* game, float frame_time );
+		void notice_return( );
 		void end_return( const char* outcome );
 
 		// this game hosts a coop map that finished loading.

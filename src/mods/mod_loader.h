@@ -15,6 +15,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <memory>
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -188,6 +189,27 @@ namespace p2sr::mods {
 
 		std::unique_ptr< instance_t >& add_instance( );
 		void load( const std::string& root, const std::string& folder_name, bool client_folder );
+
+		// load's steps. why a mod doesn't load, an error or a reason it stays
+		// off; none when it does. either way the mod is listed.
+		struct refusal_t {
+			std::string m_reason;
+			bool        m_error{ true };
+		};
+		void                       refuse( mod_status_t status, const refusal_t& refusal );
+		std::optional< refusal_t > read_manifest( const std::string& root, const std::string& folder_name,
+		                                          bool client_folder, mod_manifest_t& manifest,
+		                                          mod_status_t& status ) const;
+		// the switch, the API version, the platform, the library's hash, and
+		// the files the manifest names.
+		std::optional< refusal_t > check_start( const mod_manifest_t& manifest, const std::string& folder,
+		                                        const std::string& library, mod_status_t& status );
+		// the screens, stylesheets and fonts.
+		void add_declared( instance_t& instance );
+		// loads the library and runs its init; why it failed, empty when it didn't.
+		std::string start_library( instance_t& instance, const std::string& library_path );
+		void        add_hud_elements( instance_t& instance );
+
 		void unload( instance_t& instance );
 		void update_listeners( );
 		bool allowed( const instance_t& instance ) const noexcept;

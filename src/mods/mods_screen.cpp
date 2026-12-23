@@ -98,138 +98,7 @@ namespace p2sr::mods {
 		if( m_model == invalid_model )
 			return false;
 
-		bool bound = ui.bind_list( m_model, "mods", row_fields, sizeof( row_fields ) / sizeof( row_fields[ 0 ] ),
-		                           m_rows.data( ), sizeof( mod_row_t ), &m_count ) &&
-		             ui.bind_text( m_model, "status", m_status, sizeof( m_status ) ) &&
-		             ui.bind_text( m_model, "notice", m_notice, sizeof( m_notice ) ) &&
-		             ui.bind_text( m_model, "folder", m_folder, sizeof( m_folder ) ) &&
-		             ui.bind_toggle( m_model, "focus_shown", &m_focus_shown ) &&
-		             ui.bind_toggle( m_model, "pending", &m_pending ) &&
-		             ui.bind_toggle( m_model, "confirm", &m_confirm ) &&
-		             ui.bind_toggle( m_model, "can_quit", &m_can_quit ) &&
-		             ui.bind_integer( m_model, "viewing", &m_viewing ) &&
-		             ui.bind_text( m_model, "view_name", m_view_name, sizeof( m_view_name ) ) &&
-		             ui.bind_text( m_model, "view_version", m_view_version, sizeof( m_view_version ) );
-
-		const auto event = [ this, &ui, &bound ]( const char* name, ui_event_fn_t callback ) {
-			bound = bound && ui.bind_event( m_model, name, callback, this );
-		};
-		event( "toggle", []( void* context, const char* const* arguments, std::size_t count ) {
-			std::int32_t index{ };
-			if( argument_number( arguments, count, index ) && index >= 0 )
-				static_cast< ModsScreen* >( context )->toggle( static_cast< std::size_t >( index ) );
-		} );
-		// a click on a row moves the keys there; one in the navigation shows it.
-		event( "point", []( void* context, const char* const* arguments, std::size_t count ) {
-			std::int32_t index{ };
-			std::int32_t shown{ };
-			argument_number( arguments, count, shown, 1 );
-			if( argument_number( arguments, count, index ) )
-				static_cast< ModsScreen* >( context )->focus( index, shown != 0 );
-		} );
-		// a mod's settings: its button, the navigation, and Back.
-		event( "open_settings", []( void* context, const char* const* arguments, std::size_t count ) {
-			std::int32_t index{ };
-			if( argument_number( arguments, count, index ) )
-				static_cast< ModsScreen* >( context )->open_settings( index );
-		} );
-		event( "pick", []( void* context, const char* const* arguments, std::size_t count ) {
-			std::int32_t index{ };
-			if( argument_number( arguments, count, index ) )
-				static_cast< ModsScreen* >( context )->pick( index );
-		} );
-		event( "back", []( void* context, const char* const*, std::size_t ) {
-			static_cast< ModsScreen* >( context )->back( );
-		} );
-		event( "opened", []( void* context, const char* const*, std::size_t ) {
-			static_cast< ModsScreen* >( context )->opened( );
-		} );
-		event( "left", []( void* context, const char* const*, std::size_t ) {
-			static_cast< ModsScreen* >( context )->m_left = true;
-		} );
-		event( "key", []( void* context, const char* const* arguments, std::size_t count ) {
-			std::int32_t key{ };
-			std::int32_t shift{ };
-			argument_number( arguments, count, shift, 1 );
-			if( argument_number( arguments, count, key ) )
-				static_cast< ModsScreen* >( context )->key( key, shift != 0 );
-		} );
-		event( "editing", []( void* context, const char* const* arguments, std::size_t count ) {
-			std::int32_t editing{ };
-			argument_number( arguments, count, editing );
-			static_cast< ModsScreen* >( context )->m_editing = editing != 0;
-		} );
-		event( "quit", []( void* context, const char* const*, std::size_t ) {
-			static_cast< ModsScreen* >( context )->quit( );
-		} );
-		event( "cancel_quit", []( void* context, const char* const*, std::size_t ) {
-			static_cast< ModsScreen* >( context )->cancel_quit( );
-		} );
-		event( "open_folder", []( void* context, const char* const*, std::size_t ) {
-			static_cast< ModsScreen* >( context )->open_folder( );
-		} );
-		event( "close", []( void* context, const char* const*, std::size_t ) {
-			static_cast< ModsScreen* >( context )->close( );
-		} );
-
-		// the page sits in Settings' navigation and search, which its
-		// document shows too; the search finds each mod by its name (section
-		// 0, by its row) and each mod's settings under its name (section 1,
-		// by the setting), which open on that mod's settings.
-		if( settings::SettingsScreen* settings = sources.m_settings ) {
-			bound = bound && settings->bind_navigation( m_model ) && settings->bind_search( m_model ) &&
-			        settings->add_page( page_id, "Mods", screen_id );
-
-			settings::search_source_t search{ };
-			search.m_entries = []( void* context, settings::search_add_fn_t add, void* sink ) {
-				const ModsScreen& screen = *static_cast< ModsScreen* >( context );
-				for( std::size_t index = 0; index < screen.m_count; ++index ) {
-					const mod_row_t& row = screen.m_rows[ index ];
-					add( sink, { row.m_name, row.m_detail, nullptr, row.m_author, 0, row.m_index } );
-				}
-
-				struct settings_sink_t {
-					settings::search_add_fn_t m_add;
-					void*                     m_sink;
-				} rows{ add, sink };
-				screen.m_sources.m_settings->page_entries(
-				    page_id,
-				    []( void* context, const settings::search_entry_t& entry ) {
-					    const auto&              to  = *static_cast< settings_sink_t* >( context );
-					    settings::search_entry_t row = entry;
-					    row.m_section_index          = 1;
-					    to.m_add( to.m_sink, row );
-				    },
-				    &rows );
-			};
-			search.m_show = []( void* context, std::int32_t section, std::int32_t item ) {
-				ModsScreen&        screen = *static_cast< ModsScreen* >( context );
-				const std::int32_t page   = screen.page_index( );
-				// on the page already, it stays: opening it again would go to the list.
-				const bool opening = !screen.m_sources.m_ui->showing( screen_id );
-				if( page < 0 || ( opening && !screen.m_sources.m_settings->show( page ) ) )
-					return false;
-				if( section == 0 ) {
-					screen.back( );
-					screen.focus( item, true );
-					return true;
-				}
-
-				// a mod's setting: that mod's settings, the row in view.
-				screen.refresh( );
-				const setting_info_t* info =
-				    screen.m_sources.m_config ? screen.m_sources.m_config->info( static_cast< setting_id_t >( item ) )
-				                              : nullptr;
-				for( std::size_t index = 0; info && info->m_owner && index < screen.m_count; ++index ) {
-					if( std::strcmp( screen.m_rows[ index ].m_id, info->m_owner ) == 0 )
-						return screen.open_settings( static_cast< std::int32_t >( index ),
-						                             static_cast< setting_id_t >( item ) );
-				}
-				return false;
-			};
-			search.m_context = this;
-			bound            = bound && settings->add_search_source( page_id, search );
-		}
+		bool bound = bind_model( ) && ( !sources.m_settings || add_to_settings( *sources.m_settings ) );
 		if( sources.m_events )
 			m_listening = sources.m_events->add_listener< mode_changed_event_t >( &on_mode, this );
 
@@ -237,6 +106,126 @@ namespace p2sr::mods {
 		refresh( );
 
 		return bound;
+	}
+
+	bool ModsScreen::bind_model( ) {
+		model_binder_t bind{ *m_sources.m_ui, m_model, this };
+		bind.list( "mods", row_fields, m_rows.data( ), m_count );
+		bind.value( "status", m_status );
+		bind.value( "notice", m_notice );
+		bind.value( "folder", m_folder );
+		bind.value( "focus_shown", m_focus_shown );
+		bind.value( "pending", m_pending );
+		bind.value( "confirm", m_confirm );
+		bind.value( "can_quit", m_can_quit );
+		bind.value( "viewing", m_viewing );
+		bind.value( "view_name", m_view_name );
+		bind.value( "view_version", m_view_version );
+		bind_events( bind );
+
+		return bind.m_bound;
+	}
+
+	void ModsScreen::bind_events( model_binder_t& bind ) {
+		bind.event( "toggle", []( void* context, const char* const* arguments, std::size_t count ) {
+			std::int32_t index{ };
+			if( argument_number( arguments, count, index ) && index >= 0 )
+				static_cast< ModsScreen* >( context )->toggle( static_cast< std::size_t >( index ) );
+		} );
+		// a click on a row moves the keys there; one in the navigation shows it.
+		bind.event( "point", []( void* context, const char* const* arguments, std::size_t count ) {
+			std::int32_t index{ };
+			std::int32_t shown{ };
+			argument_number( arguments, count, shown, 1 );
+			if( argument_number( arguments, count, index ) )
+				static_cast< ModsScreen* >( context )->focus( index, shown != 0 );
+		} );
+		// a mod's settings: its button, the navigation, and Back.
+		bind.event( "open_settings", []( void* context, const char* const* arguments, std::size_t count ) {
+			std::int32_t index{ };
+			if( argument_number( arguments, count, index ) )
+				static_cast< ModsScreen* >( context )->open_settings( index );
+		} );
+		bind.event< &ModsScreen::pick >( "pick" );
+		bind.event< &ModsScreen::back >( "back" );
+		bind.event< &ModsScreen::opened >( "opened" );
+		bind.event( "left", []( void* context, const char* const*, std::size_t ) {
+			static_cast< ModsScreen* >( context )->m_left = true;
+		} );
+		bind.event( "key", []( void* context, const char* const* arguments, std::size_t count ) {
+			std::int32_t key{ };
+			std::int32_t shift{ };
+			argument_number( arguments, count, shift, 1 );
+			if( argument_number( arguments, count, key ) )
+				static_cast< ModsScreen* >( context )->key( key, shift != 0 );
+		} );
+		bind.event( "editing", []( void* context, const char* const* arguments, std::size_t count ) {
+			std::int32_t editing{ };
+			argument_number( arguments, count, editing );
+			static_cast< ModsScreen* >( context )->m_editing = editing != 0;
+		} );
+		bind.event< &ModsScreen::quit >( "quit" );
+		bind.event< &ModsScreen::cancel_quit >( "cancel_quit" );
+		bind.event< &ModsScreen::open_folder >( "open_folder" );
+		bind.event< &ModsScreen::close >( "close" );
+	}
+
+	// the page sits in Settings' navigation and search, which its
+	// document shows too; the search finds each mod by its name (section
+	// 0, by its row) and each mod's settings under its name (section 1,
+	// by the setting), which open on that mod's settings.
+	bool ModsScreen::add_to_settings( settings::SettingsScreen& settings ) {
+		const settings::search_source_t search{ &search_entries, &show_result, this };
+		return settings.bind_navigation( m_model ) && settings.bind_search( m_model ) &&
+		       settings.add_page( page_id, "Mods", screen_id ) && settings.add_search_source( page_id, search );
+	}
+
+	void ModsScreen::search_entries( void* context, settings::search_add_fn_t add, void* sink ) {
+		const ModsScreen& screen = *static_cast< ModsScreen* >( context );
+		for( std::size_t index = 0; index < screen.m_count; ++index ) {
+			const mod_row_t& row = screen.m_rows[ index ];
+			add( sink, { row.m_name, row.m_detail, nullptr, row.m_author, 0, row.m_index } );
+		}
+
+		struct settings_sink_t {
+			settings::search_add_fn_t m_add;
+			void*                     m_sink;
+		} rows{ add, sink };
+		screen.m_sources.m_settings->page_entries(
+		    page_id,
+		    []( void* context, const settings::search_entry_t& entry ) {
+			    const auto&              to  = *static_cast< settings_sink_t* >( context );
+			    settings::search_entry_t row = entry;
+			    row.m_section_index          = 1;
+			    to.m_add( to.m_sink, row );
+		    },
+		    &rows );
+	}
+
+	bool ModsScreen::show_result( void* context, std::int32_t section, std::int32_t item ) {
+		ModsScreen&        screen = *static_cast< ModsScreen* >( context );
+		const std::int32_t page   = screen.page_index( );
+		// on the page already, it stays: opening it again would go to the list.
+		const bool opening = !screen.m_sources.m_ui->showing( screen_id );
+		if( page < 0 || ( opening && !screen.m_sources.m_settings->show( page ) ) )
+			return false;
+		if( section == 0 ) {
+			screen.back( );
+			screen.focus( item, true );
+			return true;
+		}
+
+		// a mod's setting: that mod's settings, the row in view.
+		screen.refresh( );
+		const setting_info_t* info = screen.m_sources.m_config
+		                                 ? screen.m_sources.m_config->info( static_cast< setting_id_t >( item ) )
+		                                 : nullptr;
+		for( std::size_t index = 0; info && info->m_owner && index < screen.m_count; ++index ) {
+			if( std::strcmp( screen.m_rows[ index ].m_id, info->m_owner ) == 0 )
+				return screen.open_settings( static_cast< std::int32_t >( index ),
+				                             static_cast< setting_id_t >( item ) );
+		}
+		return false;
 	}
 
 	void ModsScreen::remove( ) {
@@ -337,19 +326,7 @@ namespace p2sr::mods {
 
 	void ModsScreen::key( std::int32_t key, bool shift ) {
 		if( key == ui_key::escape ) {
-			if( m_confirm )
-				cancel_quit( );
-			else if( m_sources.m_settings && m_sources.m_settings->search( ).searching( ) )
-				m_sources.m_settings->end_search( );
-			else if( m_viewing >= 0 && m_sources.m_settings->values( ).showing( ) )
-				m_sources.m_settings->values( ).close( );
-			else if( m_viewing >= 0 && m_sources.m_settings->places( ).showing( ) )
-				m_sources.m_settings->places( ).close( );
-			else if( m_viewing >= 0 ) {
-				back( );
-				focus( m_focus, true );
-			} else
-				close( );
+			escape( );
 			return;
 		}
 
@@ -419,6 +396,24 @@ namespace p2sr::mods {
 		default:
 			return;
 		}
+	}
+
+	// Escape closes what is open first: the quit question, a search, a popup,
+	// a mod's settings, then the page.
+	void ModsScreen::escape( ) {
+		if( m_confirm )
+			cancel_quit( );
+		else if( m_sources.m_settings && m_sources.m_settings->search( ).searching( ) )
+			m_sources.m_settings->end_search( );
+		else if( m_viewing >= 0 && m_sources.m_settings->values( ).showing( ) )
+			m_sources.m_settings->values( ).close( );
+		else if( m_viewing >= 0 && m_sources.m_settings->places( ).showing( ) )
+			m_sources.m_settings->places( ).close( );
+		else if( m_viewing >= 0 ) {
+			back( );
+			focus( m_focus, true );
+		} else
+			close( );
 	}
 
 	void ModsScreen::settings_key( std::int32_t key, bool shift ) {

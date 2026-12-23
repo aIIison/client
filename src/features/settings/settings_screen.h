@@ -8,6 +8,7 @@
 #include "settings_model.h"
 #include "settings_search.h"
 #include "ui.h"
+#include "ui_bind.h"
 #include "value_bind.h"
 
 #include <array>
@@ -16,7 +17,7 @@
 
 // the settings screen: binds SettingsModel to the UI as the "settings" data
 // model and screen (screens/settings/settings.rml). Whoever owns the Config
-// and Ui creates one and opens it (the main menu, #11; ui_sandbox --settings).
+// and Ui creates one and opens it (the main menu; ui_sandbox --settings).
 // The navigation lists the settings list's pages (Timer & splits, Practice,
 // ... settings_layout.h), the shown one with its sections under it, then the
 // other pages (Video, Mods, Triggers...), each its own screen. A list page
@@ -400,12 +401,27 @@ namespace p2sr::settings {
 		}
 
 		// a setting no list shows whose values by place a game page's row
-		// edits (the FPS cap's, #1269), by name: its id, and its values by
+		// edits (the FPS cap's), by name: its id, and its values by
 		// place as a row's tag sums them up ("Practice: 60"); invalid_setting
 		// when there is none or it doesn't change by place.
 		setting_id_t place_tag( const char* name, char* tag, std::size_t size ) const;
 
 	private:
+		// install's parts.
+		Dropdown::source_t     dropdown_source( );
+		ColourPicker::source_t colour_source( );
+		bool                   bind_model( );
+		void                   bind_row_events( model_binder_t& bind );
+		void                   bind_capture_events( model_binder_t& bind );
+		void                   bind_screen_events( model_binder_t& bind );
+
+		static void on_section( void* context, const char* const* arguments, std::size_t count );
+		static void on_spied( void* context, const char* const* arguments, std::size_t count );
+		static void on_heading_button( void* context, const char* const* arguments, std::size_t count );
+
+		// the navigation's entry at a place: a list page or an added one.
+		void open_nav_page( std::int32_t place );
+
 		// pushes everything the document shows after the model changed.
 		void publish( );
 

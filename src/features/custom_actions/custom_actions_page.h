@@ -5,6 +5,7 @@
 #include "settings/settings_screen.h"
 #include "step_rows.h"
 #include "ui.h"
+#include "ui_bind.h"
 
 #include <cstddef>
 #include <cstdint>
@@ -181,9 +182,19 @@ namespace p2sr::custom_actions {
 		}
 
 	private:
+		bool bind_model( );
+		void bind_events( model_binder_t& bind );
+		void set_menu_source( );
+
+		// the page in Settings' navigation and search.
+		bool        add_to_settings( settings::SettingsScreen& settings );
+		static void search_entries( void* context, settings::search_add_fn_t add, void* sink );
+		static bool show_result( void* context, std::int32_t section, std::int32_t item );
+
 		// the list and the editor from the actions, and the UI told.
 		void              publish( );
 		void              publish_editor( );
+		void              show_step( const step_t& step, step_view_t& view ) const;
 		void              publish_picks( );
 		void              end_remap( );
 		const action_t*   edited( ) const noexcept;

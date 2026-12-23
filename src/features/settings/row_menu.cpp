@@ -114,47 +114,51 @@ namespace p2sr::settings {
 			for( const condition_name_t& name : condition_names )
 				add( action_t::condition, name.m_label, name.m_bit );
 		}
-		if( offers & ( row_offer::toggle_bind | row_offer::hold_binds | row_offer::value_bind ) ) {
-			// each kind names the keys it is on, and can be taken off them
-			// here as well as on the Controls page.
-			char        keys[ bind_kind_count ][ 32 ]{ };
-			bool        bound[ bind_kind_count ]{ };
-			std::size_t bound_count{ };
-			char        label[ sizeof( row_menu_item_t::m_label ) ];
-
-			add( action_t::heading, "Bind" );
-			for( std::size_t index = 0; index < bind_kind_count; ++index ) {
-				const bind_kind_t kind = kinds[ index ];
-				if( !( offers & offer_of( kind ) ) )
-					continue;
-
-				bound[ index ] = m_source.m_bound && m_source.m_bound( m_source.m_context, setting, kind, keys[ index ],
-				                                                       sizeof( keys[ index ] ) );
-				bound_count += bound[ index ] ? 1 : 0;
-				if( bound[ index ] )
-					std::snprintf( label, sizeof( label ), "%s (%s)", bind_kind_label( kind ), keys[ index ] );
-				else
-					copy_text( label, bind_kind_label( kind ) );
-				add( action_t::bind, label, only_in::anywhere, kind );
-			}
-
-			for( std::size_t index = 0; m_source.m_unbind && index < bind_kind_count; ++index ) {
-				if( !bound[ index ] )
-					continue;
-
-				std::snprintf( label, sizeof( label ), "Remove: %s on %s", bind_kind_label( kinds[ index ] ),
-				               keys[ index ] );
-				add( action_t::unbind, label, only_in::anywhere, kinds[ index ] );
-			}
-			if( m_source.m_unbind && bound_count > 1 )
-				add( action_t::unbind_all, "Remove all binds" );
-		}
+		if( offers & ( row_offer::toggle_bind | row_offer::hold_binds | row_offer::value_bind ) )
+			add_binds( offers );
 
 		for( std::size_t index = 0; index < m_count; ++index ) {
 			const entry_t& entry       = m_entries[ index ];
 			m_items[ index ].m_checked = ( entry.m_action == action_t::anywhere && condition == only_in::anywhere ) ||
 			                             ( entry.m_action == action_t::condition && ( condition & entry.m_bit ) );
 		}
+	}
+
+	// each kind names the keys it is on, and can be taken off them
+	// here as well as on the Controls page.
+	void RowMenu::add_binds( std::uint32_t offers ) {
+		const auto  setting = static_cast< setting_id_t >( m_owner );
+		char        keys[ bind_kind_count ][ 32 ]{ };
+		bool        bound[ bind_kind_count ]{ };
+		std::size_t bound_count{ };
+		char        label[ sizeof( row_menu_item_t::m_label ) ];
+
+		add( action_t::heading, "Bind" );
+		for( std::size_t index = 0; index < bind_kind_count; ++index ) {
+			const bind_kind_t kind = kinds[ index ];
+			if( !( offers & offer_of( kind ) ) )
+				continue;
+
+			bound[ index ] = m_source.m_bound && m_source.m_bound( m_source.m_context, setting, kind, keys[ index ],
+			                                                       sizeof( keys[ index ] ) );
+			bound_count += bound[ index ] ? 1 : 0;
+			if( bound[ index ] )
+				std::snprintf( label, sizeof( label ), "%s (%s)", bind_kind_label( kind ), keys[ index ] );
+			else
+				copy_text( label, bind_kind_label( kind ) );
+			add( action_t::bind, label, only_in::anywhere, kind );
+		}
+
+		for( std::size_t index = 0; m_source.m_unbind && index < bind_kind_count; ++index ) {
+			if( !bound[ index ] )
+				continue;
+
+			std::snprintf( label, sizeof( label ), "Remove: %s on %s", bind_kind_label( kinds[ index ] ),
+			               keys[ index ] );
+			add( action_t::unbind, label, only_in::anywhere, kinds[ index ] );
+		}
+		if( m_source.m_unbind && bound_count > 1 )
+			add( action_t::unbind_all, "Remove all binds" );
 	}
 
 	bool RowMenu::open( setting_id_t setting ) {

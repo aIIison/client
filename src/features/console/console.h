@@ -5,6 +5,7 @@
 #include "console_logic.h"
 #include "events.h"
 #include "ui.h"
+#include "ui_bind.h"
 
 #include <atomic>
 #include <cstddef>
@@ -26,8 +27,8 @@
 // copies the selection (everything shown when nothing is selected). The
 // input line keeps a history (saved in the user data folder), completes
 // command and variable names with each variable's value and help, and a
-// command's arguments through the game's own completion (map names for map;
-// #847), Tab going through every match while the list of 8 scrolls, and
+// command's arguments through the game's own completion (map names for map),
+// Tab going through every match while the list of 8 scrolls, and
 // selects with Shift and the arrows, a drag or Ctrl+A for Ctrl+C and Ctrl+X;
 // Ctrl+V, Shift+Insert or a right click pastes into it.
 // The console key (whatever toggleconsole or showconsole is bound to, ` by
@@ -238,6 +239,19 @@ namespace p2sr::console {
 			output,
 		};
 
+		void add_settings( Config& config );
+		bool bind_model( );
+		void bind_events( model_binder_t& bind );
+
+		// the mouse on the fields and the output, a suggestion picked, and the
+		// right click menu.
+		static void on_field_press( void* context, const char* const* arguments, std::size_t count );
+		static void on_field_drag( void* context, const char* const* arguments, std::size_t count );
+		static void on_output_press( void* context, const char* const* arguments, std::size_t count );
+		static void on_output_drag( void* context, const char* const* arguments, std::size_t count );
+		static void on_complete( void* context, const char* const* arguments, std::size_t count );
+		static void on_action( void* context, const char* const* arguments, std::size_t count );
+
 		static void on_frame( void* context, const frame_event_t& event );
 
 		LineEditor& editor( ) noexcept {
@@ -249,6 +263,9 @@ namespace p2sr::console {
 
 		// under m_mutex.
 		void input_changed( );
+		void control_key( std::int32_t key, bool shift );
+		void submit_line( );  // Enter
+		void leave_field( );  // Escape
 		void press_output( std::size_t row, std::size_t offset, bool extend );
 		bool row_line( std::size_t row, std::uint64_t& line ) const noexcept;
 		void copy_field( bool cut );
@@ -260,7 +277,20 @@ namespace p2sr::console {
 		void browse( bool older );
 		void scroll_by( std::ptrdiff_t lines );
 
+		// what the UI's events left for the frame to do.
+		struct requests_t {
+			bool                       m_close{ };
+			bool                       m_copy{ };
+			bool                       m_paste{ };
+			bool                       m_clear{ };
+			bool                       m_put_clipboard{ };
+			std::vector< std::string > m_pending;
+			std::string                m_clipboard;
+		};
+
 		// the frame's parts, game thread.
+		void        take_requests( requests_t& now );
+		void        run_requests( requests_t& now, ConsoleLog& log );
 		void        refresh_keys( );
 		void        refresh_commands( );
 		void        refresh_arguments( );

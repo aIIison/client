@@ -3,6 +3,7 @@
 #include "config.h"
 #include "row_places.h"
 #include "ui.h"
+#include "ui_bind.h"
 
 #include <array>
 #include <cstddef>
@@ -157,6 +158,7 @@ namespace p2sr::settings {
 			std::string m_where;
 		};
 
+		void                       bind_events( model_binder_t& bind );
 		const setting_info_t*      info( ) const;
 		std::vector< exception_t > stored( ) const;
 		exception_t*               line_of( std::size_t line ) noexcept;

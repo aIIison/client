@@ -164,6 +164,51 @@ namespace p2sr::mods {
 			}
 			return true;
 		}
+
+		bool parse_platforms( const json::value_t& root, mod_manifest_t& manifest, std::string& error ) {
+			const json::value_t* platforms = json::member( root, "platforms" );
+			if( !platforms || platforms->m_type != json::type_t::array || platforms->m_items.empty( ) ) {
+				error = "\"platforms\" must list \"windows\" and/or \"linux\"";
+				return false;
+			}
+			for( const json::value_t& platform : platforms->m_items ) {
+				bool& flag = platform.m_text == "windows" ? manifest.m_windows : manifest.m_linux;
+				if( platform.m_type != json::type_t::string ||
+				    ( platform.m_text != "windows" && platform.m_text != "linux" ) || flag ) {
+					error = "\"platforms\" must list \"windows\" and/or \"linux\", each once";
+					return false;
+				}
+				flag = true;
+			}
+
+			return true;
+		}
+
+		// after the platforms: each one needs its library.
+		bool parse_native( const json::value_t& root, mod_manifest_t& manifest, std::string& error ) {
+			const json::value_t* native = json::member( root, "native" );
+			if( !native )
+				return true;
+
+			if( native->m_type != json::type_t::object || native->m_keys.empty( ) ||
+			    !only_keys( *native, { "windows", "linux" }, "\"native\"", error ) )
+				return error.empty( ) ? ( error = "\"native\" must name a library per OS", false ) : false;
+			if( !text( *native, "windows", manifest.m_native_windows, false, 200, error ) ||
+			    !text( *native, "linux", manifest.m_native_linux, false, 200, error ) )
+				return false;
+			if( ( !manifest.m_native_windows.empty( ) && !valid_relative_path( manifest.m_native_windows ) ) ||
+			    ( !manifest.m_native_linux.empty( ) && !valid_relative_path( manifest.m_native_linux ) ) ) {
+				error = "\"native\" paths must stay inside the mod folder";
+				return false;
+			}
+			if( ( manifest.m_windows && manifest.m_native_windows.empty( ) ) ||
+			    ( manifest.m_linux && manifest.m_native_linux.empty( ) ) ) {
+				error = "\"native\" needs a library for every OS in \"platforms\"";
+				return false;
+			}
+
+			return true;
+		}
 	}
 
 	bool parse_manifest( const char* text_data, std::size_t size, mod_manifest_t& manifest, std::string& error ) {
@@ -226,39 +271,8 @@ namespace p2sr::mods {
 			return false;
 		}
 
-		const json::value_t* platforms = json::member( root, "platforms" );
-		if( !platforms || platforms->m_type != json::type_t::array || platforms->m_items.empty( ) ) {
-			error = "\"platforms\" must list \"windows\" and/or \"linux\"";
+		if( !parse_platforms( root, manifest, error ) || !parse_native( root, manifest, error ) )
 			return false;
-		}
-		for( const json::value_t& platform : platforms->m_items ) {
-			bool& flag = platform.m_text == "windows" ? manifest.m_windows : manifest.m_linux;
-			if( platform.m_type != json::type_t::string ||
-			    ( platform.m_text != "windows" && platform.m_text != "linux" ) || flag ) {
-				error = "\"platforms\" must list \"windows\" and/or \"linux\", each once";
-				return false;
-			}
-			flag = true;
-		}
-
-		if( const json::value_t* native = json::member( root, "native" ) ) {
-			if( native->m_type != json::type_t::object || native->m_keys.empty( ) ||
-			    !only_keys( *native, { "windows", "linux" }, "\"native\"", error ) )
-				return error.empty( ) ? ( error = "\"native\" must name a library per OS", false ) : false;
-			if( !text( *native, "windows", manifest.m_native_windows, false, 200, error ) ||
-			    !text( *native, "linux", manifest.m_native_linux, false, 200, error ) )
-				return false;
-			if( ( !manifest.m_native_windows.empty( ) && !valid_relative_path( manifest.m_native_windows ) ) ||
-			    ( !manifest.m_native_linux.empty( ) && !valid_relative_path( manifest.m_native_linux ) ) ) {
-				error = "\"native\" paths must stay inside the mod folder";
-				return false;
-			}
-			if( ( manifest.m_windows && manifest.m_native_windows.empty( ) ) ||
-			    ( manifest.m_linux && manifest.m_native_linux.empty( ) ) ) {
-				error = "\"native\" needs a library for every OS in \"platforms\"";
-				return false;
-			}
-		}
 
 		return documents( root, "screens", false, manifest.m_screens, error ) &&
 		       documents( root, "hud_elements", true, manifest.m_hud_elements, error ) &&

@@ -993,6 +993,21 @@ namespace p2sr::mods {
 		return m_mods.back( );
 	}
 
+	// the folders in <root>/mods, in name order.
+	static std::vector< std::string > mod_folders( const char* root ) {
+		std::vector< std::string > names;
+		std::error_code            error;
+		const fs::path             mods = fs::u8path( std::string( root ? root : "" ) + "/mods" );
+		if( root && fs::is_directory( mods, error ) ) {
+			for( const fs::directory_entry& entry : fs::directory_iterator( mods, error ) ) {
+				if( entry.is_directory( error ) )
+					names.push_back( entry.path( ).filename( ).u8string( ) );
+			}
+		}
+		std::sort( names.begin( ), names.end( ) );
+		return names;
+	}
+
 	bool ModLoader::start( const mod_services_t& services ) {
 		if( !services.m_events )
 			return false;
@@ -1028,117 +1043,38 @@ namespace p2sr::mods {
 		m_started = true;
 
 		// every folder in <client>/mods, then in <user data>/mods, each in name order.
-		const auto folders = []( const char* root ) {
-			std::vector< std::string > names;
-			std::error_code            error;
-			const fs::path             mods = fs::u8path( std::string( root ? root : "" ) + "/mods" );
-			if( root && fs::is_directory( mods, error ) ) {
-				for( const fs::directory_entry& entry : fs::directory_iterator( mods, error ) ) {
-					if( entry.is_directory( error ) )
-						names.push_back( entry.path( ).filename( ).u8string( ) );
-				}
-			}
-			std::sort( names.begin( ), names.end( ) );
-			return names;
-		};
-		m_client_mods = folders( services.m_client_folder );
+		m_client_mods = mod_folders( services.m_client_folder );
 		for( const std::string& folder : m_client_mods )
 			load( services.m_client_folder, folder, true );
-		for( const std::string& folder : folders( services.m_user_data ) )
+		for( const std::string& folder : mod_folders( services.m_user_data ) )
 			load( services.m_user_data, folder, false );
 
 		return true;
 	}
 
 	void ModLoader::load( const std::string& root, const std::string& folder_name, bool client_folder ) {
-		mod_status_t failed{ };
-		failed.m_id               = folder_name;
-		const std::string folder  = root + "/mods/" + folder_name;
-		failed.m_enabled_at_start = true;
-		failed.m_first_party      = client_folder;
-		// an error, or a reason it stays off (error false); either way it is listed.
-		const auto fail = [ & ]( const std::string& reason, bool error = true ) {
-			( error ? failed.m_error : failed.m_off ) = reason;
-			m_failed.push_back( failed );
-			if( m_services.m_log ) {
-				const std::string line = "[p2sr] mod " + folder_name + " not loaded: " + reason;
-				m_services.m_log( m_services.m_log_context, line.c_str( ) );
-			}
-		};
+		mod_status_t status{ };
+		status.m_id               = folder_name;
+		status.m_enabled_at_start = true;
+		status.m_first_party      = client_folder;
 
-		std::string    text;
-		mod_manifest_t manifest;
-		std::string    error;
-		if( !read_file( folder + "/mod.json", text ) )
-			return fail( "no mod.json" );
-		if( !parse_manifest( text.data( ), text.size( ), manifest, error ) )
-			return fail( error );
+		const std::string folder = root + "/mods/" + folder_name;
+		mod_manifest_t    manifest;
 
-		failed.m_name          = manifest.m_name;
-		failed.m_version       = manifest.m_version;
-		failed.m_author        = manifest.m_author;
-		failed.m_description   = manifest.m_description;
-		failed.m_native        = manifest.native( );
-		failed.m_practice_only = manifest.m_run_status == mod_run_status_t::practice_only;
-		if( manifest.m_id != folder_name )
-			return fail( "the folder must be named after the mod id (" + manifest.m_id + ")" );
-		if( client_id( manifest.m_id ) )
-			return fail( "the id \"" + manifest.m_id + "\" is reserved for the client's own screens and data" );
-		// a first-party mod keeps its id: the user's copy is refused, never loaded twice.
-		if( !client_folder &&
-		    std::find( m_client_mods.begin( ), m_client_mods.end( ), manifest.m_id ) != m_client_mods.end( ) )
-			return fail( "a mod with the id \"" + manifest.m_id +
-			             "\" ships with the client; this copy stays off (remove it from " + root + "/mods)" );
-
-		// the Mods screen's switch; read once, so a change waits for the next start.
-		if( m_services.m_config ) {
-			failed.m_switch           = add_switch( *m_services.m_config, manifest.m_id, manifest.m_name );
-			failed.m_enabled_at_start = failed.m_switch == invalid_setting ||
-			                            m_services.m_config->toggle( failed.m_switch );
+		std::optional< refusal_t > refusal = read_manifest( root, folder_name, client_folder, manifest, status );
+		const std::string library = manifest.native( ) ? folder + "/" + native_library( manifest ) : std::string( );
+		if( !refusal )
+			refusal = check_start( manifest, folder, library, status );
+		if( refusal ) {
+			refuse( status, *refusal );
+			return;
 		}
-		const std::uint32_t wanted = ( manifest.m_api_major << 16 ) | manifest.m_api_minor;
-		if( !P2SR_API_COMPATIBLE( P2SR_API_VERSION, wanted ) )
-			return fail( "made for mod API " + std::to_string( manifest.m_api_major ) + "." +
-			             std::to_string( manifest.m_api_minor ) + "; this client offers " +
-			             std::to_string( P2SR_API_VERSION_MAJOR ) + "." + std::to_string( P2SR_API_VERSION_MINOR ) );
-		if( !supports_platform( manifest ) )
-			return fail( std::string( "not made for " ) + current_platform( ) );
-
-		// a native mod is first-party only when its library hashes to the
-		// build's entry for it, wherever it sits: the one hash it gets,
-		// taken before the switch so a switched-off one still shows as built in.
-		const std::string library_path = manifest.native( ) ? folder + "/" + native_library( manifest )
-		                                                    : std::string( );
-		if( manifest.native( ) ) {
-			const first_party_mod_t* list = m_services.m_first_party_mods ? m_services.m_first_party_mods
-			                                                              : build_first_party_mods( );
-			file_sha256( library_path, failed.m_sha256 );
-			failed.m_first_party = !failed.m_sha256.empty( ) && first_party( list, manifest.m_id, failed.m_sha256 );
-		}
-		if( m_services.m_safe_mode )
-			return fail( "safe mode (-p2sr_safe) loads no mods", false );
-		if( !failed.m_enabled_at_start )
-			return fail( "switched off on the Mods page", false );
-
-		std::error_code missing;
-		if( manifest.native( ) && !fs::exists( fs::u8path( library_path ), missing ) )
-			return fail( "the library " + native_library( manifest ) + " is missing" );
-		for( const std::vector< std::string >* files : { &manifest.m_stylesheets, &manifest.m_fonts } ) {
-			for( const std::string& file : *files ) {
-				if( !fs::exists( fs::u8path( folder + "/" + file ), missing ) )
-					return fail( "the file " + file + " is missing" );
-			}
-		}
-
-		// a first-party mod's writable folder is in the user data too.
-		if( !m_services.m_user_data )
-			return fail( "no user data folder for its mod_data folder" );
 
 		instance_t& instance   = *add_instance( );
 		instance.m_manifest    = manifest;
 		instance.m_folder      = folder;
 		instance.m_data_folder = std::string( m_services.m_user_data ) + "/mod_data/" + manifest.m_id;
-		instance.m_status      = failed;
+		instance.m_status      = status;
 		std::error_code create_error;
 		fs::create_directories( fs::u8path( instance.m_data_folder ), create_error );
 
@@ -1148,66 +1084,20 @@ namespace p2sr::mods {
 		mod.m_folder      = instance.m_folder.c_str( );
 		mod.m_data_folder = instance.m_data_folder.c_str( );
 
-		// what the manifest declares is there for content and native mods alike.
-		for( const mod_document_t& screen : manifest.m_screens ) {
-			const p2sr_screen_info_t info{ sizeof( p2sr_screen_info_t ), screen.m_id.c_str( ),
-			                               screen.m_document.c_str( ), screen.m_title.c_str( ) };
-			api_access_t::add_screen( &mod, &info );
-		}
-		if( Ui* ui = m_services.m_ui ) {
-			for( const std::string& stylesheet : manifest.m_stylesheets ) {
-				const std::string id = instance.prefixed( std::to_string( instance.m_stylesheets.size( ) ).c_str( ) );
-				if( ui->add_stylesheet( id.c_str( ), ( folder + "/" + stylesheet ).c_str( ) ) )
-					instance.m_stylesheets.push_back( id );
-			}
-			// RmlUi can't drop a font face, so a font stays until the game closes.
-			for( const std::string& font : manifest.m_fonts )
-				ui->add_font( ( folder + "/" + font ).c_str( ) );
-		}
-
+		add_declared( instance );
 		if( manifest.native( ) ) {
-			instance.m_library_path = library_path;
-			instance.m_library      = os::load_library( library_path.c_str( ) );
-			const auto  init        = instance.m_library ? reinterpret_cast< p2sr_mod_init_fn_t >(
-                                                       os::library_symbol( instance.m_library, P2SR_MOD_INIT_NAME ) )
-			                                             : nullptr;
-			std::string reason      = !instance.m_library ? "the library couldn't be loaded"
-			                          : !init             ? "the library has no " P2SR_MOD_INIT_NAME
-			                                              : "";
-
-			// listeners added during init already count as the mod's own.
-			instance.m_initialised = true;
-			if( reason.empty( ) && init( &g_api, &mod ) == P2SR_FALSE )
-				reason = P2SR_MOD_INIT_NAME " refused to load (see the log)";
-			if( reason.empty( ) && !P2SR_API_COMPATIBLE( P2SR_API_VERSION, mod.m_api_version ) )
-				reason = "the library was built against another mod API version";
-
-			if( !reason.empty( ) ) {
+			if( const std::string reason = start_library( instance, library ); !reason.empty( ) ) {
 				// drop what it registered; init failing means no shutdown call.
 				mod.m_shutdown = nullptr;
 				unload( instance );
-				instance.m_status.m_error = reason;
-				m_failed.push_back( instance.m_status );
+				status = instance.m_status;
 				m_mods.pop_back( );
-				if( m_services.m_log ) {
-					const std::string line = "[p2sr] mod " + folder_name + " not loaded: " + reason;
-					m_services.m_log( m_services.m_log_context, line.c_str( ) );
-				}
+				refuse( status, { reason } );
 				update_listeners( );
 				return;
 			}
 		}
-
-		// a HUD element's document loads when it is added, and binds to the
-		// mod's data model only if that exists by then. A native mod's init is
-		// where its values (and so the model) are made, so the declared
-		// elements come after it, not before.
-		for( const mod_document_t& element : manifest.m_hud_elements ) {
-			const p2sr_hud_element_info_t info{
-			    sizeof( p2sr_hud_element_info_t ), element.m_id.c_str( ), element.m_document.c_str( ),
-			    element.m_title.c_str( ),          element.m_x,           element.m_y };
-			api_access_t::add_hud_element( &mod, &info );
-		}
+		add_hud_elements( instance );
 
 		instance.m_initialised     = true;
 		instance.m_status.m_loaded = true;
@@ -1216,6 +1106,149 @@ namespace p2sr::mods {
 		if( manifest.native( ) && m_services.m_demo_data )
 			m_services.m_demo_data->libraries_changed( );
 		instance.log( "", ( "loaded " + manifest.m_version ).c_str( ) );
+	}
+
+	void ModLoader::refuse( mod_status_t status, const refusal_t& refusal ) {
+		( refusal.m_error ? status.m_error : status.m_off ) = refusal.m_reason;
+		m_failed.push_back( status );
+		if( m_services.m_log ) {
+			const std::string line = "[p2sr] mod " + status.m_id + " not loaded: " + refusal.m_reason;
+			m_services.m_log( m_services.m_log_context, line.c_str( ) );
+		}
+	}
+
+	std::optional< ModLoader::refusal_t > ModLoader::read_manifest(
+	    const std::string& root, const std::string& folder_name, bool client_folder, mod_manifest_t& manifest,
+	    mod_status_t& status ) const {
+		const std::string folder = root + "/mods/" + folder_name;
+		std::string       text;
+		std::string       error;
+		if( !read_file( folder + "/mod.json", text ) )
+			return refusal_t{ "no mod.json" };
+		if( !parse_manifest( text.data( ), text.size( ), manifest, error ) )
+			return refusal_t{ error };
+
+		status.m_name          = manifest.m_name;
+		status.m_version       = manifest.m_version;
+		status.m_author        = manifest.m_author;
+		status.m_description   = manifest.m_description;
+		status.m_native        = manifest.native( );
+		status.m_practice_only = manifest.m_run_status == mod_run_status_t::practice_only;
+		if( manifest.m_id != folder_name )
+			return refusal_t{ "the folder must be named after the mod id (" + manifest.m_id + ")" };
+		if( client_id( manifest.m_id ) )
+			return refusal_t{ "the id \"" + manifest.m_id + "\" is reserved for the client's own screens and data" };
+		// a first-party mod keeps its id: the user's copy is refused, never loaded twice.
+		if( !client_folder &&
+		    std::find( m_client_mods.begin( ), m_client_mods.end( ), manifest.m_id ) != m_client_mods.end( ) )
+			return refusal_t{ "a mod with the id \"" + manifest.m_id +
+			                  "\" ships with the client; this copy stays off (remove it from " + root + "/mods)" };
+
+		return std::nullopt;
+	}
+
+	std::optional< ModLoader::refusal_t > ModLoader::check_start(
+	    const mod_manifest_t& manifest, const std::string& folder, const std::string& library, mod_status_t& status ) {
+		// the Mods screen's switch; read once, so a change waits for the next start.
+		if( m_services.m_config ) {
+			status.m_switch           = add_switch( *m_services.m_config, manifest.m_id, manifest.m_name );
+			status.m_enabled_at_start = status.m_switch == invalid_setting ||
+			                            m_services.m_config->toggle( status.m_switch );
+		}
+		const std::uint32_t wanted = ( manifest.m_api_major << 16 ) | manifest.m_api_minor;
+		if( !P2SR_API_COMPATIBLE( P2SR_API_VERSION, wanted ) )
+			return refusal_t{ "made for mod API " + std::to_string( manifest.m_api_major ) + "." +
+			                  std::to_string( manifest.m_api_minor ) + "; this client offers " +
+			                  std::to_string( P2SR_API_VERSION_MAJOR ) + "." +
+			                  std::to_string( P2SR_API_VERSION_MINOR ) };
+		if( !supports_platform( manifest ) )
+			return refusal_t{ std::string( "not made for " ) + current_platform( ) };
+
+		// a native mod is first-party only when its library hashes to the
+		// build's entry for it, wherever it sits: the one hash it gets,
+		// taken before the switch so a switched-off one still shows as built in.
+		if( manifest.native( ) ) {
+			const first_party_mod_t* list = m_services.m_first_party_mods ? m_services.m_first_party_mods
+			                                                              : build_first_party_mods( );
+			file_sha256( library, status.m_sha256 );
+			status.m_first_party = !status.m_sha256.empty( ) && first_party( list, manifest.m_id, status.m_sha256 );
+		}
+		if( m_services.m_safe_mode )
+			return refusal_t{ "safe mode (-p2sr_safe) loads no mods", false };
+		if( !status.m_enabled_at_start )
+			return refusal_t{ "switched off on the Mods page", false };
+
+		std::error_code missing;
+		if( manifest.native( ) && !fs::exists( fs::u8path( library ), missing ) )
+			return refusal_t{ "the library " + native_library( manifest ) + " is missing" };
+		for( const std::vector< std::string >* files : { &manifest.m_stylesheets, &manifest.m_fonts } ) {
+			for( const std::string& file : *files ) {
+				if( !fs::exists( fs::u8path( folder + "/" + file ), missing ) )
+					return refusal_t{ "the file " + file + " is missing" };
+			}
+		}
+
+		// a first-party mod's writable folder is in the user data too.
+		if( !m_services.m_user_data )
+			return refusal_t{ "no user data folder for its mod_data folder" };
+
+		return std::nullopt;
+	}
+
+	void ModLoader::add_declared( instance_t& instance ) {
+		// what the manifest declares is there for content and native mods alike.
+		const mod_manifest_t& manifest = instance.m_manifest;
+		for( const mod_document_t& screen : manifest.m_screens ) {
+			const p2sr_screen_info_t info{ sizeof( p2sr_screen_info_t ), screen.m_id.c_str( ),
+			                               screen.m_document.c_str( ), screen.m_title.c_str( ) };
+			api_access_t::add_screen( &instance.m_slot.m_mod, &info );
+		}
+
+		if( Ui* ui = m_services.m_ui ) {
+			for( const std::string& stylesheet : manifest.m_stylesheets ) {
+				const std::string id = instance.prefixed( std::to_string( instance.m_stylesheets.size( ) ).c_str( ) );
+				if( ui->add_stylesheet( id.c_str( ), ( instance.m_folder + "/" + stylesheet ).c_str( ) ) )
+					instance.m_stylesheets.push_back( id );
+			}
+			// RmlUi can't drop a font face, so a font stays until the game closes.
+			for( const std::string& font : manifest.m_fonts )
+				ui->add_font( ( instance.m_folder + "/" + font ).c_str( ) );
+		}
+	}
+
+	std::string ModLoader::start_library( instance_t& instance, const std::string& library_path ) {
+		p2sr_mod_t& mod = instance.m_slot.m_mod;
+
+		instance.m_library_path = library_path;
+		instance.m_library      = os::load_library( library_path.c_str( ) );
+		const auto  init        = instance.m_library ? reinterpret_cast< p2sr_mod_init_fn_t >(
+                                                   os::library_symbol( instance.m_library, P2SR_MOD_INIT_NAME ) )
+		                                             : nullptr;
+		std::string reason      = !instance.m_library ? "the library couldn't be loaded"
+		                          : !init             ? "the library has no " P2SR_MOD_INIT_NAME
+		                                              : "";
+
+		// listeners added during init already count as the mod's own.
+		instance.m_initialised = true;
+		if( reason.empty( ) && init( &g_api, &mod ) == P2SR_FALSE )
+			reason = P2SR_MOD_INIT_NAME " refused to load (see the log)";
+		if( reason.empty( ) && !P2SR_API_COMPATIBLE( P2SR_API_VERSION, mod.m_api_version ) )
+			reason = "the library was built against another mod API version";
+
+		return reason;
+	}
+
+	// a HUD element's document loads when it is added, and binds to the
+	// mod's data model only if that exists by then. A native mod's init is
+	// where its values (and so the model) are made, so the declared
+	// elements come after it, not before.
+	void ModLoader::add_hud_elements( instance_t& instance ) {
+		for( const mod_document_t& element : instance.m_manifest.m_hud_elements ) {
+			const p2sr_hud_element_info_t info{
+			    sizeof( p2sr_hud_element_info_t ), element.m_id.c_str( ), element.m_document.c_str( ),
+			    element.m_title.c_str( ),          element.m_x,           element.m_y };
+			api_access_t::add_hud_element( &instance.m_slot.m_mod, &info );
+		}
 	}
 
 	void ModLoader::unload( instance_t& instance ) {

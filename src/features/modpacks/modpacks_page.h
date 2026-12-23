@@ -3,6 +3,7 @@
 #include "modpacks.h"
 #include "settings/settings_screen.h"
 #include "ui.h"
+#include "ui_bind.h"
 
 #include <cstddef>
 #include <cstdint>
@@ -100,6 +101,14 @@ namespace p2sr::modpacks {
 		}
 
 	private:
+		bool bind_model( );
+		void bind_events( model_binder_t& bind );
+
+		// the page in Settings' navigation and search.
+		bool        add_to_settings( settings::SettingsScreen& settings );
+		static void search_entries( void* context, settings::search_add_fn_t add, void* sink );
+		static bool show_result( void* context, std::int32_t section, std::int32_t item );
+
 		// this page's place in Settings' navigation; -1 for none.
 		std::int32_t page_index( ) const noexcept;
 		// the next sub-section, past the ends the page before or after.

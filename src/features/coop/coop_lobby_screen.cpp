@@ -42,11 +42,6 @@ namespace p2sr::coop_lobby {
 		    { "index", ui_value_t::integer, offsetof( invite_row_t, m_index ), 0 },
 		};
 
-		template < std::size_t count >
-		constexpr std::size_t field_count( const ui_field_t ( & )[ count ] ) noexcept {
-			return count;
-		}
-
 		// the coop chapters of cm_chapters, in order: the course pills.
 		const cm_chapter_t* coop_course( std::int32_t course ) noexcept {
 			std::int32_t at = 0;
@@ -169,14 +164,7 @@ namespace p2sr::coop_lobby {
 		m_sources = sources;
 		load_stars( );
 		m_card.set_sources( { sources.m_actions.m_invites, sources.m_actions.m_join, sources.m_actions.m_context } );
-		m_course_count = 0;
-		for( std::int32_t course = 0; const cm_chapter_t* chapter = coop_course( course ); ++course ) {
-			if( m_course_count == course_capacity )
-				break;
-			course_row_t& row = m_courses[ m_course_count++ ];
-			std::snprintf( row.m_label, sizeof( row.m_label ), "%u", static_cast< unsigned >( course + 1 ) );
-			row.m_index = course;
-		}
+		build_courses( );
 		m_course   = 0;
 		m_selected = -1;
 		m_campaign = false;
@@ -198,99 +186,95 @@ namespace p2sr::coop_lobby {
 		if( m_model == invalid_model )
 			return false;
 
-		const auto text = [ & ]( const char* name, char* buffer, std::size_t size ) {
-			return ui.bind_text( m_model, name, buffer, size );
-		};
-		const auto toggle  = [ & ]( const char* name, bool* value ) { return ui.bind_toggle( m_model, name, value ); };
-		lobby_view_t& view = m_view;
-		bool          bound =
-		    ui.bind_integer( m_model, "role", &view.m_role ) && ui.bind_integer( m_model, "phase", &view.m_phase ) &&
-		    text( "status", view.m_status, sizeof( view.m_status ) ) &&
-		    text( "partner", view.m_partner, sizeof( view.m_partner ) ) &&
-		    text( "lobby_map", view.m_map, sizeof( view.m_map ) ) && toggle( "has_partner", &view.m_has_partner ) &&
-		    toggle( "partner_ready", &view.m_partner_ready ) && toggle( "you_ready", &view.m_you_ready ) &&
-		    toggle( "in_session", &view.m_in_session ) && toggle( "can_pick", &view.m_can_pick ) &&
-		    toggle( "can_start", &view.m_can_start ) && toggle( "can_invite", &view.m_can_invite ) &&
-		    toggle( "steam", &m_steam ) && toggle( "campaign", &view.m_campaign ) &&
-		    text( "campaign_label", m_campaign_label, sizeof( m_campaign_label ) ) &&
-		    text( "reset_status", m_reset_status, sizeof( m_reset_status ) ) && toggle( "can_reset", &m_can_reset ) &&
-		    toggle( "confirm_reset", &m_confirm_reset ) && toggle( "resetting", &m_resetting ) &&
-		    toggle( "you_reset", &m_you_reset ) && ui.bind_integer( m_model, "partner_reset", &m_partner_reset ) &&
-		    ui.bind_integer( m_model, "course", &m_course ) &&
-		    text( "course_name", m_course_name, sizeof( m_course_name ) ) &&
-		    ui.bind_integer( m_model, "selected", &m_selected ) && ui.bind_integer( m_model, "mode", &m_mode ) &&
-		    m_backdrop.bind( ui, m_model ) &&
-		    ui.bind_list( m_model, "courses", course_fields, field_count( course_fields ), m_courses.data( ),
-		                  sizeof( course_row_t ), &m_course_count ) &&
-		    ui.bind_list( m_model, "chambers", chamber_fields, field_count( chamber_fields ), m_chambers.data( ),
-		                  sizeof( chamber_row_t ), &m_chamber_count ) &&
-		    ui.bind_integer( m_model, "friend_focus", &m_friend_focus ) &&
-		    ui.bind_list( m_model, "friends", friend_fields, field_count( friend_fields ), m_friends.data( ),
-		                  sizeof( friend_row_t ), &m_friend_count ) &&
-		    ui.bind_list( m_model, "invites", invite_fields, field_count( invite_fields ), m_invites.data( ),
-		                  sizeof( invite_row_t ), &m_invite_count );
+		m_installed = bind_model( ) && ui.add_screen( screen_id, document );
+		return m_installed;
+	}
 
-		const auto event = [ & ]( const char* name, ui_event_fn_t callback ) {
-			bound = bound && ui.bind_event( m_model, name, callback, this );
-		};
-		event( "course", []( void* context, const char* const* arguments, std::size_t count ) {
-			std::int32_t course{ };
-			if( argument_number( arguments, count, course ) )
-				static_cast< CoopLobbyScreen* >( context )->select_course( course );
-		} );
-		event( "pick", []( void* context, const char* const* arguments, std::size_t count ) {
-			std::int32_t index{ };
-			if( argument_number( arguments, count, index ) )
-				static_cast< CoopLobbyScreen* >( context )->pick( index );
-		} );
-		event( "primary", []( void* context, const char* const*, std::size_t ) {
-			static_cast< CoopLobbyScreen* >( context )->primary( );
-		} );
-		event( "leave", []( void* context, const char* const*, std::size_t ) {
-			static_cast< CoopLobbyScreen* >( context )->leave( );
-		} );
-		event( "reset", []( void* context, const char* const*, std::size_t ) {
-			static_cast< CoopLobbyScreen* >( context )->reset_progress( );
-		} );
-		event( "cancel_reset", []( void* context, const char* const*, std::size_t ) {
-			static_cast< CoopLobbyScreen* >( context )->cancel_reset( );
-		} );
-		event( "invite_overlay", []( void* context, const char* const*, std::size_t ) {
+	void CoopLobbyScreen::build_courses( ) {
+		m_course_count = 0;
+		for( std::int32_t course = 0; const cm_chapter_t* chapter = coop_course( course ); ++course ) {
+			if( m_course_count == course_capacity )
+				break;
+			course_row_t& row = m_courses[ m_course_count++ ];
+			std::snprintf( row.m_label, sizeof( row.m_label ), "%u", static_cast< unsigned >( course + 1 ) );
+			row.m_index = course;
+		}
+	}
+
+	bool CoopLobbyScreen::bind_model( ) {
+		Ui&            ui = *m_sources.m_ui;
+		model_binder_t bind{ ui, m_model, this };
+		bind.value( "role", m_view.m_role );
+		bind.value( "phase", m_view.m_phase );
+		bind.value( "status", m_view.m_status );
+		bind.value( "partner", m_view.m_partner );
+		bind.value( "lobby_map", m_view.m_map );
+		bind.value( "has_partner", m_view.m_has_partner );
+		bind.value( "partner_ready", m_view.m_partner_ready );
+		bind.value( "you_ready", m_view.m_you_ready );
+		bind.value( "in_session", m_view.m_in_session );
+		bind.value( "can_pick", m_view.m_can_pick );
+		bind.value( "can_start", m_view.m_can_start );
+		bind.value( "can_invite", m_view.m_can_invite );
+		bind.value( "steam", m_steam );
+		bind.value( "campaign", m_view.m_campaign );
+		bind.value( "campaign_label", m_campaign_label );
+		bind.value( "reset_status", m_reset_status );
+		bind.value( "can_reset", m_can_reset );
+		bind.value( "confirm_reset", m_confirm_reset );
+		bind.value( "resetting", m_resetting );
+		bind.value( "you_reset", m_you_reset );
+		bind.value( "partner_reset", m_partner_reset );
+		bind.value( "course", m_course );
+		bind.value( "course_name", m_course_name );
+		bind.value( "selected", m_selected );
+		bind.value( "mode", m_mode );
+		bind.also( m_backdrop.bind( ui, m_model ) );
+		bind.list( "courses", course_fields, m_courses.data( ), m_course_count );
+		bind.list( "chambers", chamber_fields, m_chambers.data( ), m_chamber_count );
+		bind.value( "friend_focus", m_friend_focus );
+		bind.list( "friends", friend_fields, m_friends.data( ), m_friend_count );
+		bind.list( "invites", invite_fields, m_invites.data( ), m_invite_count );
+		bind_events( bind );
+
+		return bind.m_bound;
+	}
+
+	void CoopLobbyScreen::bind_events( model_binder_t& bind ) {
+		bind.event< &CoopLobbyScreen::select_course >( "course" );
+		bind.event< &CoopLobbyScreen::pick >( "pick" );
+		bind.event< &CoopLobbyScreen::primary >( "primary" );
+		bind.event< &CoopLobbyScreen::leave >( "leave" );
+		bind.event< &CoopLobbyScreen::reset_progress >( "reset" );
+		bind.event< &CoopLobbyScreen::cancel_reset >( "cancel_reset" );
+		bind.event( "invite_overlay", []( void* context, const char* const*, std::size_t ) {
 			static_cast< CoopLobbyScreen* >( context )->key( ui_key::i );
 		} );
-		event( "invite", []( void* context, const char* const* arguments, std::size_t count ) {
+		bind.event( "invite", []( void* context, const char* const* arguments, std::size_t count ) {
 			std::int32_t row{ };
 			if( argument_number( arguments, count, row ) && row >= 0 )
 				static_cast< CoopLobbyScreen* >( context )->invite( static_cast< std::size_t >( row ) );
 		} );
-		event( "star", []( void* context, const char* const* arguments, std::size_t count ) {
+		bind.event( "star", []( void* context, const char* const* arguments, std::size_t count ) {
 			std::int32_t row{ };
 			if( argument_number( arguments, count, row ) && row >= 0 )
 				static_cast< CoopLobbyScreen* >( context )->toggle_star( static_cast< std::size_t >( row ) );
 		} );
-		event( "accept", []( void* context, const char* const* arguments, std::size_t count ) {
+		bind.event( "accept", []( void* context, const char* const* arguments, std::size_t count ) {
 			std::int32_t row{ };
 			if( argument_number( arguments, count, row ) && row >= 0 )
 				static_cast< CoopLobbyScreen* >( context )->accept( static_cast< std::size_t >( row ) );
 		} );
-		event( "refresh", []( void* context, const char* const*, std::size_t ) {
+		bind.event( "refresh", []( void* context, const char* const*, std::size_t ) {
 			static_cast< CoopLobbyScreen* >( context )->key( ui_key::r );
 		} );
-		event( "mode", []( void* context, const char* const* arguments, std::size_t count ) {
+		bind.event( "mode", []( void* context, const char* const* arguments, std::size_t count ) {
 			auto&        screen = *static_cast< CoopLobbyScreen* >( context );
 			std::int32_t mode{ };
 			if( argument_number( arguments, count, mode ) && mode != screen.m_mode )
 				screen.switch_mode( );
 		} );
-		event( "key", []( void* context, const char* const* arguments, std::size_t count ) {
-			std::int32_t key{ };
-			if( argument_number( arguments, count, key ) )
-				static_cast< CoopLobbyScreen* >( context )->key( key );
-		} );
-
-		bound       = bound && ui.add_screen( screen_id, document );
-		m_installed = bound;
-		return bound;
+		bind.event< &CoopLobbyScreen::key >( "key" );
 	}
 
 	void CoopLobbyScreen::remove( ) {
@@ -878,34 +862,8 @@ namespace p2sr::coop_lobby {
 
 	void CoopLobbyScreen::key( std::int32_t key ) {
 		const coop_lobby_actions_t& actions = m_sources.m_actions;
-		// the friends list has the keys: it shows only while inviting.
-		if( m_friend_focus >= 0 && ( !m_view.m_can_invite || m_friend_count == 0 ) )
-			m_friend_focus = -1;
-		if( m_friend_focus >= 0 ) {
-			std::size_t row = 0;
-			while( row < m_friend_count && m_friends[ row ].m_place != m_friend_focus )
-				++row;
-			switch( key ) {
-			case ui_key::up:
-			case ui_key::down:
-				move_friend_focus( key == ui_key::up ? -1 : 1 );
-				return;
-			case ui_key::enter:
-			case ui_key::numpad_enter:
-				invite( row );
-				return;
-			case ui_key::s:
-				toggle_star( row );
-				return;
-			case ui_key::f:
-			case ui_key::escape:
-				m_friend_focus = -1;
-				publish( );
-				return;
-			default:
-				break;
-			}
-		}
+		if( friend_key( key ) )
+			return;
 
 		switch( key ) {
 		case ui_key::f:
@@ -915,20 +873,9 @@ namespace p2sr::coop_lobby {
 			}
 			break;
 		case ui_key::up:
-		case ui_key::down: {
-			// the next chamber of the course, from the selected one; a
-			// campaign run has none to pick.
-			if( m_view.m_campaign )
-				break;
-			std::size_t row = 0;
-			while( row < m_chamber_count && m_chambers[ row ].m_index != m_selected )
-				++row;
-			const std::int32_t step = key == ui_key::up ? -1 : 1;
-			const std::int32_t next = row == m_chamber_count ? 0 : static_cast< std::int32_t >( row ) + step;
-			if( next >= 0 && static_cast< std::size_t >( next ) < m_chamber_count )
-				pick( m_chambers[ static_cast< std::size_t >( next ) ].m_index );
+		case ui_key::down:
+			move_chamber( key == ui_key::up ? -1 : 1 );
 			break;
-		}
 		case ui_key::left:
 			select_course( m_course - 1 );
 			break;
@@ -959,6 +906,53 @@ namespace p2sr::coop_lobby {
 		default:
 			break;
 		}
+	}
+
+	// the friends list has the keys: it shows only while inviting. false for a
+	// key it has no use for.
+	bool CoopLobbyScreen::friend_key( std::int32_t key ) {
+		if( m_friend_focus >= 0 && ( !m_view.m_can_invite || m_friend_count == 0 ) )
+			m_friend_focus = -1;
+		if( m_friend_focus < 0 )
+			return false;
+
+		std::size_t row = 0;
+		while( row < m_friend_count && m_friends[ row ].m_place != m_friend_focus )
+			++row;
+		switch( key ) {
+		case ui_key::up:
+		case ui_key::down:
+			move_friend_focus( key == ui_key::up ? -1 : 1 );
+			return true;
+		case ui_key::enter:
+		case ui_key::numpad_enter:
+			invite( row );
+			return true;
+		case ui_key::s:
+			toggle_star( row );
+			return true;
+		case ui_key::f:
+		case ui_key::escape:
+			m_friend_focus = -1;
+			publish( );
+			return true;
+		default:
+			return false;
+		}
+	}
+
+	// the next chamber of the course, from the selected one; a
+	// campaign run has none to pick.
+	void CoopLobbyScreen::move_chamber( std::int32_t step ) {
+		if( m_view.m_campaign )
+			return;
+
+		std::size_t row = 0;
+		while( row < m_chamber_count && m_chambers[ row ].m_index != m_selected )
+			++row;
+		const std::int32_t next = row == m_chamber_count ? 0 : static_cast< std::int32_t >( row ) + step;
+		if( next >= 0 && static_cast< std::size_t >( next ) < m_chamber_count )
+			pick( m_chambers[ static_cast< std::size_t >( next ) ].m_index );
 	}
 
 	// a guest plays in the host's mode, so only the host or a player
@@ -1133,6 +1127,16 @@ namespace p2sr::coop_lobby {
 			return true;
 		}
 
+		notice_return( );
+		end_return( hosts  ? "the coop lobby, hosting again"
+		            : host ? "the coop lobby, still hosting"
+		                   : "the coop lobby" );
+		return true;
+	}
+
+	// says why the lobby is back.
+	void CoopLobbyScreen::notice_return( ) {
+		const bool  host = m_return.m_role == lobby_role_t::host;
 		char        text[ 112 ];
 		const char* partner = m_return.m_partner[ 0 ] ? m_return.m_partner : host ? "Your partner" : "the host";
 		if( m_return.m_reason == disconnect_reason_t::partner_left )
@@ -1143,10 +1147,6 @@ namespace p2sr::coop_lobby {
 			                    : "Lost the connection to %s",
 			               partner );
 		notice( text );
-		end_return( hosts  ? "the coop lobby, hosting again"
-		            : host ? "the coop lobby, still hosting"
-		                   : "the coop lobby" );
-		return true;
 	}
 
 	void CoopLobbyScreen::end_return( const char* outcome ) {

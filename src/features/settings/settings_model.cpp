@@ -183,8 +183,8 @@ namespace p2sr::settings {
 		if( m_count >= max_rows )
 			return;
 
-		const row_tool_t* listed_tool = tool( setting );
-		if( listed_tool && listed_tool->m_shown && !listed_tool->m_shown( listed_tool->m_context ) )
+		const row_tool_t* tool = this->tool( setting );
+		if( tool && tool->m_shown && !tool->m_shown( tool->m_context ) )
 			return;
 
 		row_t& row   = m_rows[ m_count ];
@@ -197,10 +197,31 @@ namespace p2sr::settings {
 		copy_text( row.m_label, info.m_label );
 		copy_text( row.m_description, info.m_description );
 
-		const row_tool_t* tool = this->tool( setting );
 		// a row of buttons only shows no switch.
 		if( buttons_only( setting ) )
 			row.m_type = -1;
+		fill_value( row, setting, info );
+
+		if( m_row_state ) {
+			char note[ sizeof( row.m_note ) ]{ };
+			row.m_locked = m_row_state( m_row_state_context, setting, note, sizeof( note ) );
+			if( note[ 0 ] )
+				copy_text( row.m_note, note );
+		}
+		if( m_row_menu && !tool )
+			row.m_menu = m_row_menu( m_row_menu_context, setting, row.m_tag, sizeof( row.m_tag ) ) != 0;
+		if( tool )
+			fill_tool( row, *tool );
+
+		// Reset shows only where it does something. A tool toggle has nothing
+		// to reset.
+		row.m_changed = !row.m_locked && !( tool && tool->m_state ) && changed_from_default( setting );
+		if( row.m_changed )
+			mark_headings_changed( );
+	}
+
+	// the row's value as its control shows it.
+	void SettingsModel::fill_value( row_t& row, setting_id_t setting, const setting_info_t& info ) const {
 		switch( info.m_type ) {
 		case setting_type_t::toggle:
 			row.m_on = on( setting );
@@ -244,62 +265,57 @@ namespace p2sr::settings {
 			row.m_capturing         = m_capturing == setting;
 			const char* name        = key_display_name( code );
 			copy_text( row.m_value, row.m_capturing ? "Press a key" : name ? name : "Unknown key" );
-
-			// another key setting on the same key.
-			if( code != key_none ) {
-				const std::size_t count = m_config.count( );
-				for( setting_id_t other = 0; other < count; ++other ) {
-					const setting_info_t* other_info = m_config.info( other );
-					if( other != setting && other_info && other_info->m_type == setting_type_t::key &&
-					    m_config.key( other ) == code ) {
-						row.m_conflict = true;
-						std::snprintf( row.m_note, sizeof( row.m_note ), "Also bound to %s", other_info->m_label );
-						break;
-					}
-				}
-			}
+			if( code != key_none )
+				note_same_key( row, setting, code );
 			break;
 		}
 		}
+	}
 
-		if( m_row_state ) {
-			char note[ sizeof( row.m_note ) ]{ };
-			row.m_locked = m_row_state( m_row_state_context, setting, note, sizeof( note ) );
-			if( note[ 0 ] )
+	// another key setting on the same key.
+	void SettingsModel::note_same_key( row_t& row, setting_id_t setting, std::int32_t code ) const {
+		const std::size_t count = m_config.count( );
+		for( setting_id_t other = 0; other < count; ++other ) {
+			const setting_info_t* other_info = m_config.info( other );
+			if( other != setting && other_info && other_info->m_type == setting_type_t::key &&
+			    m_config.key( other ) == code ) {
+				row.m_conflict = true;
+				std::snprintf( row.m_note, sizeof( row.m_note ), "Also bound to %s", other_info->m_label );
+				return;
+			}
+		}
+	}
+
+	// a tool row's buttons and its note.
+	void SettingsModel::fill_tool( row_t& row, const row_tool_t& tool ) const {
+		row.m_tool = true;
+		char* const icons[ max_row_actions ]{ row.m_action_icon0, row.m_action_icon1 };
+		char* const tips[ max_row_actions ]{ row.m_action_tip0, row.m_action_tip1 };
+		char* const labels[ max_row_actions ]{ row.m_action_label0, row.m_action_label1 };
+		for( std::size_t index = 0; index < max_row_actions && ( tool.m_icons[ index ] || tool.m_labels[ index ] );
+		     ++index ) {
+			if( tool.m_icons[ index ] )
+				std::snprintf( icons[ index ], sizeof( row.m_action_icon0 ), "/p2sr/theme/icons/%s.tga",
+				               tool.m_icons[ index ] );
+			copy_text( labels[ index ], sizeof( row.m_action_label0 ),
+			           tool.m_labels[ index ] ? tool.m_labels[ index ] : "" );
+			copy_text( tips[ index ], sizeof( row.m_action_tip0 ), tool.m_tips[ index ] ? tool.m_tips[ index ] : "" );
+			row.m_actions = static_cast< std::int32_t >( index + 1 );
+		}
+		if( row.m_actions > 1 && tool.m_second_shown && !tool.m_second_shown( tool.m_context ) )
+			row.m_actions = 1;
+		if( tool.m_note ) {
+			const char* note = tool.m_note( tool.m_context );
+			if( note && note[ 0 ] )
 				copy_text( row.m_note, note );
 		}
-		if( m_row_menu && !tool )
-			row.m_menu = m_row_menu( m_row_menu_context, setting, row.m_tag, sizeof( row.m_tag ) ) != 0;
-		if( tool ) {
-			row.m_tool = true;
-			char* const icons[ max_row_actions ]{ row.m_action_icon0, row.m_action_icon1 };
-			char* const tips[ max_row_actions ]{ row.m_action_tip0, row.m_action_tip1 };
-			char* const labels[ max_row_actions ]{ row.m_action_label0, row.m_action_label1 };
-			for( std::size_t index = 0;
-			     index < max_row_actions && ( tool->m_icons[ index ] || tool->m_labels[ index ] ); ++index ) {
-				if( tool->m_icons[ index ] )
-					std::snprintf( icons[ index ], sizeof( row.m_action_icon0 ), "/p2sr/theme/icons/%s.tga",
-					               tool->m_icons[ index ] );
-				copy_text( labels[ index ], sizeof( row.m_action_label0 ),
-				           tool->m_labels[ index ] ? tool->m_labels[ index ] : "" );
-				copy_text( tips[ index ], sizeof( row.m_action_tip0 ),
-				           tool->m_tips[ index ] ? tool->m_tips[ index ] : "" );
-				row.m_actions = static_cast< std::int32_t >( index + 1 );
-			}
-			if( row.m_actions > 1 && tool->m_second_shown && !tool->m_second_shown( tool->m_context ) )
-				row.m_actions = 1;
-			if( tool->m_note ) {
-				const char* note = tool->m_note( tool->m_context );
-				if( note && note[ 0 ] )
-					copy_text( row.m_note, note );
-			}
-		}
+	}
 
-		// Reset shows only where it does something; a heading's Reset section
-		// does when a row under it would. A tool toggle has nothing to reset.
-		row.m_changed = !row.m_locked && !( tool && tool->m_state ) && changed_from_default( setting );
-		bool section  = false;
-		for( std::size_t index = m_count - 1; row.m_changed && index-- > 0; ) {
+	// a heading's Reset section shows when a row under it can be reset: the
+	// last row's section and owner.
+	void SettingsModel::mark_headings_changed( ) {
+		bool section = false;
+		for( std::size_t index = m_count - 1; index-- > 0; ) {
 			row_t& above = m_rows[ index ];
 			if( above.m_kind == static_cast< std::int32_t >( row_kind_t::section ) && !section ) {
 				above.m_changed = true;
@@ -549,39 +565,10 @@ namespace p2sr::settings {
 			const bool client = key.m_owner == client_owner;
 			if( !client && !m_owner.empty( ) && key.m_owner != m_owner )
 				continue;
-			const auto  section = static_cast< std::int32_t >( m_section_count );
-			const char* label   = client ? key.m_section.c_str( ) : owner_label( key.m_owner );
-			section_t&  entry   = m_sections[ m_section_count ];
-			entry.m_index       = section;
-			entry.m_row         = static_cast< std::int32_t >( m_count );
-			copy_text( entry.m_label, label );
-			m_keys[ m_section_count++ ] = key;
-
-			add_heading( row_kind_t::owner, label, client ? label : "", section );
-			// a panel section's note on what resets when the game restarts.
-			const session_section_t* panel = key.m_session ? find_session_section( label ) : nullptr;
-			if( panel && panel->m_note && m_count > 0 && !m_rows[ m_count - 1 ].m_note[ 0 ] )
-				copy_text( m_rows[ m_count - 1 ].m_note, panel->m_note );
-			if( client ) {
-				add_settings( key );
-				continue;
-			}
-			for( const std::string& name : sections_of( key.m_owner ) ) {
-				add_heading( row_kind_t::section, name.c_str( ), name.c_str( ), -1 );
-				add_settings( { key.m_owner, name } );
-			}
+			add_section( key );
 		}
 
-		// a game page's rows know the part of the page they show in.
-		std::int32_t section{ -1 };
-		for( std::size_t index = 0; m_slot_count > 0 && index < m_count; ++index ) {
-			if( m_rows[ index ].m_kind == static_cast< std::int32_t >( row_kind_t::owner ) )
-				section = m_rows[ index ].m_anchor;
-			if( section >= 0 && static_cast< std::size_t >( section ) < m_slot_count ) {
-				m_rows[ index ].m_seg   = m_slots[ static_cast< std::size_t >( section ) ].m_seg;
-				m_rows[ index ].m_place = m_slots[ static_cast< std::size_t >( section ) ].m_place;
-			}
-		}
+		place_slot_rows( );
 
 		// the highlighted section by name; the first when it's gone.
 		m_selected = 0;
@@ -593,6 +580,44 @@ namespace p2sr::settings {
 			m_selection = m_keys[ static_cast< std::size_t >( m_selected ) ];
 		mark_focus( );
 		blank_rows( );
+	}
+
+	void SettingsModel::add_section( const section_key_t& key ) {
+		const bool  client  = key.m_owner == client_owner;
+		const auto  section = static_cast< std::int32_t >( m_section_count );
+		const char* label   = client ? key.m_section.c_str( ) : owner_label( key.m_owner );
+		section_t&  entry   = m_sections[ m_section_count ];
+		entry.m_index       = section;
+		entry.m_row         = static_cast< std::int32_t >( m_count );
+		copy_text( entry.m_label, label );
+		m_keys[ m_section_count++ ] = key;
+
+		add_heading( row_kind_t::owner, label, client ? label : "", section );
+		// a panel section's note on what resets when the game restarts.
+		const session_section_t* panel = key.m_session ? find_session_section( label ) : nullptr;
+		if( panel && panel->m_note && m_count > 0 && !m_rows[ m_count - 1 ].m_note[ 0 ] )
+			copy_text( m_rows[ m_count - 1 ].m_note, panel->m_note );
+		if( client ) {
+			add_settings( key );
+			return;
+		}
+		for( const std::string& name : sections_of( key.m_owner ) ) {
+			add_heading( row_kind_t::section, name.c_str( ), name.c_str( ), -1 );
+			add_settings( { key.m_owner, name } );
+		}
+	}
+
+	// a game page's rows know the part of the page they show in.
+	void SettingsModel::place_slot_rows( ) {
+		std::int32_t section{ -1 };
+		for( std::size_t index = 0; m_slot_count > 0 && index < m_count; ++index ) {
+			if( m_rows[ index ].m_kind == static_cast< std::int32_t >( row_kind_t::owner ) )
+				section = m_rows[ index ].m_anchor;
+			if( section >= 0 && static_cast< std::size_t >( section ) < m_slot_count ) {
+				m_rows[ index ].m_seg   = m_slots[ static_cast< std::size_t >( section ) ].m_seg;
+				m_rows[ index ].m_place = m_slots[ static_cast< std::size_t >( section ) ].m_place;
+			}
+		}
 	}
 
 	void SettingsModel::set_page_slots( const page_slot_t* slots, std::size_t count ) noexcept {

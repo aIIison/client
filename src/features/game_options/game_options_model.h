@@ -177,7 +177,7 @@ namespace p2sr::game_options {
 
 	// keyboard navigation: the row after (move 1) or before (-1) the
 	// focused one among a page's sub-section's rows (section -1: all the
-	// page's rows, #902), focus_first or focus_last for their ends; the
+	// page's rows), focus_first or focus_last for their ends; the
 	// first or last row when focus isn't one of them. -1 when there are none.
 	inline constexpr std::int32_t focus_first{ -2 };
 	inline constexpr std::int32_t focus_last{ 2 };
@@ -187,6 +187,8 @@ namespace p2sr::game_options {
 	// a resolution as the list shows it: "1920 Ã— 1080 (16:9)"; an unusual
 	// ratio shows reduced when its terms are small ("1280 Ã— 768 (5:3)").
 	void resolution_label( char* buffer, std::size_t size, std::int32_t width, std::int32_t height ) noexcept;
+
+	struct option_t;  // option_table.h
 
 	class GameOptionsModel {
 	public:
@@ -502,24 +504,48 @@ namespace p2sr::game_options {
 		std::vector< other_command_t > others_of( std::size_t option ) const;
 		std::string                    label_of_command( const std::string& command ) const;
 
-		void read( );
-		void read_binds( );
-		void read_setting_binds( );  // the kept rows, and every setting bind the game holds
-		void read_custom_actions( );
-		void read_bound_keys( );  // key_overview.h, after the binds and actions
+		void        read( );
+		void        read_binds( );
+		void        read_setting_binds( );  // the kept rows, and every setting bind the game holds
+		void        read_custom_actions( );
+		static bool key_text( void* context, const std::string& command, key_text_t& named );
+		void        read_bound_keys( );  // key_overview.h, after the binds and actions
 		// a setting bind's section (m_setting_section); empty for any other command.
 		std::string setting_section( const char* command ) const;
 		void        read_client_rows( );
 		static void add_client_row( void* sink, const settings::search_entry_t& entry );
-		// the client rows' sub-sections and rows, after every page's own.
-		void build_client_rows( std::int32_t ( &page_sections )[ page_count ] );
 		// the setting binds and the rows again, after a key changed; a capture
 		// keeps its row.
 		void relist( );
 		// a setting bind's row no longer waits for its first key.
 		void drop_kept( const char* command ) noexcept;
-		void build( );
-		void build_key_row( option_row_t& row, std::size_t option );
+
+		// page_rows.cpp. page_sections counts each page's sub-sections so far.
+		void          build( );
+		void          add_section( page_t page, std::int32_t index, const char* label );
+		option_row_t& add_row( std::int32_t id, page_t page, std::int32_t section );
+		option_row_t& add_heading( page_t page, std::int32_t section, const char* label );
+		void          build_options( std::int32_t ( &page_sections )[ page_count ] );
+		void          fill_option( option_row_t& row, std::size_t index );
+		void          fill_choice( option_row_t& row, const option_t& option, float value ) const;
+		void          build_key_row( option_row_t& row, std::size_t option );
+		void          note_last_key( option_row_t& row, std::size_t option ) const;
+		void          build_keys( std::int32_t section );
+		std::size_t   build_waiting_keys( std::int32_t section );
+
+		// each client section: the own sub-section of the same name it joins
+		// (-1 for none), and the sub-section after which a page's first such
+		// join shows the client's rows. The rest keep a place of their own.
+		struct client_joins_t {
+			std::int32_t m_own[ page_count ][ max_client_sections ];
+			std::int32_t m_split[ page_count ];
+		};
+		// the client rows' sub-sections and rows, after every page's own.
+		void build_client_rows( std::int32_t ( &page_sections )[ page_count ] );
+		void join_client_sections( client_joins_t& joins );
+		void place_client_sections( client_joins_t& joins );
+		void list_client_rows( const client_joins_t& joins, std::int32_t ( &page_sections )[ page_count ] );
+		void order_rows( const client_joins_t& joins );
 
 		// a key option's command, label and whether the option is one: the
 		// page's own key rows, the Settings rows' binds and the custom

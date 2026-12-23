@@ -43,7 +43,7 @@ namespace p2sr::settings {
 	// the row's place, never read. Any row can carry buttons too, which run
 	// m_act with their index (Save and Load beside a slot row); a toggle
 	// setting's row without m_state is buttons only, with no switch (the
-	// LiveSplit import's, #1244; Enter presses its first button). A button
+	// LiveSplit import's; Enter presses its first button). A button
 	// can be text (m_labels) in place of an icon; m_shown hides the row
 	// while it has nothing to do, m_second_shown its second button, and
 	// m_note gives its note (an import's date); all are read each frame the page shows,
@@ -380,7 +380,7 @@ namespace p2sr::settings {
 		bool buttons_only( setting_id_t setting ) const;
 
 		// a heading's note, shown once under it for the whole section
-		// (#1012: the Crosshair section is locked while a map is loaded):
+		// (the Crosshair section is locked while a map is loaded):
 		// written to note, left empty for none. null for no notes.
 		using heading_state_fn_t = void ( * )( void* context, const char* section, char* note, std::size_t size );
 		void set_heading_state( heading_state_fn_t heading_state, void* context ) noexcept {
@@ -443,7 +443,13 @@ namespace p2sr::settings {
 		                                         void* sink ) const;           // search_entries of a layout page
 		std::vector< section_key_t > sections_on( std::size_t layout ) const;  // a layout page's, in order
 		void add_heading( row_kind_t kind, const char* label, const char* name, std::int32_t anchor );
+		void add_section( const section_key_t& key );
+		void place_slot_rows( );
 		void add_setting( setting_id_t setting, const setting_info_t& info );
+		void fill_value( row_t& row, setting_id_t setting, const setting_info_t& info ) const;
+		void note_same_key( row_t& row, setting_id_t setting, std::int32_t code ) const;
+		void fill_tool( row_t& row, const row_tool_t& tool ) const;
+		void mark_headings_changed( );
 		void add_settings( const section_key_t& key );
 		bool follows_shown( const session_row_t* row ) const;      // null: no switch above it
 		bool session_row_shown( const session_row_t& row ) const;  // where the player is, and under a switch that is on

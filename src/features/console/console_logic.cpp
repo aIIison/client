@@ -1,5 +1,6 @@
 #include "console_logic.h"
 
+#include "screen_input.h"
 #include "text.h"
 
 #include <algorithm>
@@ -207,6 +208,16 @@ namespace p2sr::console {
 		copy_text( view.m_marked, sizeof( view.m_marked ), editor.text( ) + start, end - start );
 		copy_text( view.m_after, sizeof( view.m_after ), editor.text( ) + end );
 		view.m_caret_first = editor.caret( ) == start && start != end;
+	}
+
+	bool argument_size( const char* const* arguments, std::size_t count, std::size_t& value,
+	                    std::size_t index ) noexcept {
+		std::int32_t number{ };
+		if( !argument_number( arguments, count, number, index ) || number < 0 )
+			return false;
+
+		value = static_cast< std::size_t >( number );
+		return true;
 	}
 
 	// ---- paste ----------------------------------------------------------------------

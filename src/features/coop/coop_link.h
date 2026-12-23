@@ -16,7 +16,7 @@
 // the coop link (docs/re/coop.md "Timer and split sync"): when both
 // coop players run the client, the host's challenge mode timer is the one
 // both show. the host sends its start, splits and stop as sync lines over the
-// channel #103 opened (EngineBridge::send_coop_sync, only to a guest that
+// client's own channel (EngineBridge::send_coop_sync, only to a guest that
 // said hello); the guest's timer follows them (Timer::follow_*). each player
 // also shares its PB for the chamber, the host in its lines and the guest in
 // a userinfo setting the host reads, so each side can compare the shared run
@@ -448,6 +448,12 @@ namespace p2sr::coop {
 		void mode_follow_role( );
 		void host_send_mode( );
 		bool guest_take_mode( std::int32_t count, const char* const* arguments );
+
+		// receive's parts: the lines that aren't an attempt's, a progress
+		// reset's, and a CM attempt's.
+		bool receive_other( std::int32_t count, const char* const* arguments, bool& taken );
+		void take_reset( const sync_line_t& line );
+		bool guest_attempt_receive( const sync_line_t& line );
 
 		// the guest's restart request: the host reads it on its frames,
 		// the guest takes the answer line.

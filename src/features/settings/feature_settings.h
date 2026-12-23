@@ -64,7 +64,7 @@ namespace p2sr::settings {
 			const char* ( *m_reason )( void* context, feature_t which );
 			// what a row that works still needs, as the note under it and
 			// its own rows' (savestates in a start without Instant
-			// savestates, #1019); null or empty for nothing.
+			// savestates); null or empty for nothing.
 			const char* ( *m_need )( void* context, feature_t which );
 			run_mode_t ( *m_mode )( void* context );
 
@@ -74,7 +74,7 @@ namespace p2sr::settings {
 			void ( *m_set_performance )( void* context, bool on );
 
 			// a practice_only row Run mode lets the player switch where
-			// they are (#1212: Funnel into portals in a challenge mode
+			// they are (Funnel into portals in a challenge mode
 			// run); null: none.
 			bool ( *m_run_allowed )( void* context, feature_t which ){ };
 
@@ -91,7 +91,7 @@ namespace p2sr::settings {
 		// a row's exceptions are its setting's values by place in the Config
 		// (row_places.h: place_text). An older file kept them in two text
 		// settings, every row's exceptions and the "Only in"s from before
-		// #1269: while no row has an exception yet those are read once,
+		// exceptions: while no row has an exception yet those are read once,
 		// each row's entries become its exceptions as the row is added and
 		// leave the text; once rows have exceptions they aren't registered.
 		static constexpr const char* places_setting     = "settings.by_place";
@@ -170,7 +170,7 @@ namespace p2sr::settings {
 		std::vector< exception_t > places( setting_id_t setting ) const;
 		bool                       set_places( setting_id_t setting, const std::vector< exception_t >& exceptions );
 
-		// an "Only in" condition as #609 had it: the row's value only counts
+		// an "Only in" condition as older versions had it: the row's value only counts
 		// there. It becomes the exception "there: the value" after the row's
 		// own, and the row's normal value off (its default for a number).
 		// Old configs and the SAR import's place-only switches go through it.
@@ -183,7 +183,7 @@ namespace p2sr::settings {
 		const exception_t* holding_here( setting_id_t setting ) const;
 
 		// every row of one section locked, with a note, until it is called
-		// again with null (#1012: the Crosshair section while a map is
+		// again with null (the Crosshair section while a map is
 		// loaded). The section and note are kept, so they must outlive it.
 		// Its rows can't be changed from the menu, a bind or set( ).
 		void lock_section( const char* section, const char* note ) noexcept {
@@ -191,7 +191,7 @@ namespace p2sr::settings {
 			m_locked_note    = note;
 		}
 		// the locked section's rows keep the place they see now, their values
-		// by place included, until let go (#1375: the Crosshair section for a
+		// by place included, until let go (the Crosshair section for a
 		// whole Run mode attempt, across its maps); set_context moves the
 		// other rows only. Holding needs a locked section and keeps it while
 		// held. Letting go applies where the player is now and returns the
@@ -270,6 +270,19 @@ namespace p2sr::settings {
 			setting_id_t m_setting;
 			hold_t       m_hold;
 		};
+
+		setting_id_t add_switch_row( const char* name, const char* section, const char* label,
+		                             const char* description );
+		setting_id_t add_old_values( const char* name, const char* label );
+
+		// row_state for each kind of row, and the notes they share.
+		bool performance_state( char* note, std::size_t size ) const;
+		bool group_state( std::size_t slot, char* note, std::size_t size ) const;
+		bool plain_state( setting_id_t setting, char* note, std::size_t size ) const;
+		bool feature_state( feature_t which, setting_id_t setting, char* note, std::size_t size ) const;
+		bool note_unavailable( feature_t which, char* note, std::size_t size ) const;
+		bool note_elsewhere( setting_id_t setting, char* note, std::size_t size ) const;
+		bool note_need( feature_t owner, char* note, std::size_t size ) const;
 
 		static void   on_change( void* context, setting_id_t setting );
 		feature_t     feature_of( setting_id_t setting ) const noexcept;

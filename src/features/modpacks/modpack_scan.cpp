@@ -522,6 +522,88 @@ namespace p2sr::modpacks {
 				info.m_bytes += file.m_size;
 			result.m_mounts.push_back( std::move( mount ) );
 		}
+
+		// one of a pack's own VPKs that can be mounted.
+		struct ready_vpk_t {
+			std::size_t m_index;  // which of the pack's files it is
+			mount_t     m_mount;
+		};
+
+		// its own VPKs, read for a pack that is off too: the page shows
+		// a refusal before the pack is switched on.
+		std::vector< ready_vpk_t > read_pack_vpks( const std::string& name, const pack_files_t& files, bool mounting,
+		                                           pack_info_t& info ) {
+			std::vector< ready_vpk_t > vpks;
+			for( std::size_t index = 0; index < files.m_vpks.size( ); ++index ) {
+				mount_t     mount;
+				std::string why;
+				const bool  read = read_pack_vpk( name, files.m_vpks[ index ], mount, why );
+				if( mounting && !why.empty( ) && info.m_error.empty( ) )
+					info.m_error = why;
+				if( !read ) {
+					// what it holds can't be vouched for.
+					note_file( info, normalize_path( files.m_vpks[ index ].m_file.filename( ).u8string( ).c_str( ) ) );
+					continue;
+				}
+
+				for( const file_state_t& file : mount.m_files )
+					note_file( info, file.m_path );
+				if( why.empty( ) )
+					vpks.push_back( { index, std::move( mount ) } );
+			}
+
+			return vpks;
+		}
+
+		// a pack's files read, and its mounts made when it is on.
+		void scan_pack( const scan_job_t& job, const pack_order_t& pack, scan_result_t& result ) {
+			const fs::path packs = fs::u8path( job.m_packs_folder );
+			const fs::path cache = fs::u8path( job.m_cache_folder );
+
+			pack_info_t info;
+			info.m_name            = pack.m_name;
+			info.m_enabled         = pack.m_enabled;
+			const fs::path  folder = packs / fs::u8path( pack.m_name );
+			std::error_code type_error;
+			// a folder, or one VPK at the top of the modpacks folder.
+			const pack_files_t files = fs::is_regular_file( folder, type_error ) ? list_vpk_pack( packs, folder, info )
+			                                                                     : list_pack( folder, info );
+
+			const bool                 mounting = pack.m_enabled && !job.m_list_only;
+			std::vector< ready_vpk_t > vpks     = read_pack_vpks( pack.m_name, files, mounting, info );
+			if( !mounting ) {
+				result.m_packs.push_back( std::move( info ) );
+				return;
+			}
+
+			// its loose files first: they win over its own VPKs, so a file
+			// being edited shows over the packed one. the sounds in a VPK of
+			// their own, so an edited material never takes out a VPK a sound
+			// may stream from.
+			check_approval( job, files, info, result );
+			const std::size_t first_mount = result.m_mounts.size( );
+			mount_loose( job, folder, cache, files.m_loose, false, info, result );
+			mount_loose( job, folder, cache, files.m_sounds, true, info, result );
+
+			for( ready_vpk_t& vpk : vpks ) {
+				mount_t&    mount = vpk.m_mount;
+				std::string why;
+				if( !copy_pack_vpk( job, cache, files.m_vpks[ vpk.m_index ], mount, result, why ) ) {
+					if( info.m_error.empty( ) )
+						info.m_error = why;
+					continue;
+				}
+				for( const file_state_t& file : mount.m_files )
+					info.m_bytes += file.m_size;
+				result.m_mounts.push_back( std::move( mount ) );
+			}
+			for( std::size_t index = first_mount; index < result.m_mounts.size( ); ++index ) {
+				result.m_mounts[ index ].m_run_allowed   = run_allowed( info );
+				result.m_mounts[ index ].m_run_refused   = !info.m_physics_file.empty( );
+				result.m_mounts[ index ].m_manifest_hash = info.m_manifest_hash;
+			}
+			result.m_packs.push_back( std::move( info ) );
+		}
 	}
 
 	scan_result_t scan( const scan_job_t& job ) {
@@ -539,73 +621,8 @@ namespace p2sr::modpacks {
 		}
 
 		result.m_order = merge_order( job.m_order, find_packs( job.m_packs_folder ) );
-		for( const pack_order_t& pack : result.m_order ) {
-			pack_info_t info;
-			info.m_name            = pack.m_name;
-			info.m_enabled         = pack.m_enabled;
-			const fs::path  folder = packs / fs::u8path( pack.m_name );
-			std::error_code type_error;
-			// a folder, or one VPK at the top of the modpacks folder.
-			const pack_files_t files = fs::is_regular_file( folder, type_error ) ? list_vpk_pack( packs, folder, info )
-			                                                                     : list_pack( folder, info );
-
-			// its own VPKs, read for a pack that is off too: the page shows
-			// a refusal before the pack is switched on.
-			const bool                 mounting = pack.m_enabled && !job.m_list_only;
-			std::vector< mount_t >     vpks;
-			std::vector< std::size_t > vpk_index;  // which of files.m_vpks each is
-			for( std::size_t index = 0; index < files.m_vpks.size( ); ++index ) {
-				mount_t     mount;
-				std::string why;
-				const bool  read = read_pack_vpk( pack.m_name, files.m_vpks[ index ], mount, why );
-				if( mounting && !why.empty( ) && info.m_error.empty( ) )
-					info.m_error = why;
-				if( !read ) {
-					// what it holds can't be vouched for.
-					note_file( info, normalize_path( files.m_vpks[ index ].m_file.filename( ).u8string( ).c_str( ) ) );
-					continue;
-				}
-
-				for( const file_state_t& file : mount.m_files )
-					note_file( info, file.m_path );
-				if( why.empty( ) ) {
-					vpks.push_back( std::move( mount ) );
-					vpk_index.push_back( index );
-				}
-			}
-			if( !mounting ) {
-				result.m_packs.push_back( std::move( info ) );
-				continue;
-			}
-
-			// its loose files first: they win over its own VPKs, so a file
-			// being edited shows over the packed one. the sounds in a VPK of
-			// their own, so an edited material never takes out a VPK a sound
-			// may stream from.
-			check_approval( job, files, info, result );
-			const std::size_t first_mount = result.m_mounts.size( );
-			mount_loose( job, folder, cache, files.m_loose, false, info, result );
-			mount_loose( job, folder, cache, files.m_sounds, true, info, result );
-
-			for( std::size_t index = 0; index < vpks.size( ); ++index ) {
-				mount_t&    mount = vpks[ index ];
-				std::string why;
-				if( !copy_pack_vpk( job, cache, files.m_vpks[ vpk_index[ index ] ], mount, result, why ) ) {
-					if( info.m_error.empty( ) )
-						info.m_error = why;
-					continue;
-				}
-				for( const file_state_t& file : mount.m_files )
-					info.m_bytes += file.m_size;
-				result.m_mounts.push_back( std::move( mount ) );
-			}
-			for( std::size_t index = first_mount; index < result.m_mounts.size( ); ++index ) {
-				result.m_mounts[ index ].m_run_allowed   = run_allowed( info );
-				result.m_mounts[ index ].m_run_refused   = !info.m_physics_file.empty( );
-				result.m_mounts[ index ].m_manifest_hash = info.m_manifest_hash;
-			}
-			result.m_packs.push_back( std::move( info ) );
-		}
+		for( const pack_order_t& pack : result.m_order )
+			scan_pack( job, pack, result );
 		std::sort( result.m_hashes.begin( ), result.m_hashes.end( ),
 		           []( const hashed_file_t& left, const hashed_file_t& right ) { return left.m_file < right.m_file; } );
 

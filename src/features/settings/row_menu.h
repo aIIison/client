@@ -11,7 +11,7 @@
 
 // a Settings row's menu ("Key & conditions"): right-click a row, or
 // Shift+Enter on it (SettingsScreen::key), for "By place" (the row's values
-// in certain places, #1269: each one, and Add a place, which open the place
+// in certain places: each one, and Add a place, which open the place
 // editor, place_editor.h), or "Only in" (where a custom action acts), and
 // "Bind" (a key that toggles the row or holds it on or off; for a number,
 // toggles between two values or holds one of them). It looks like the
@@ -140,6 +140,7 @@ namespace p2sr::settings {
 
 		// the row's entries, as its offers and condition say now.
 		void fill( );
+		void add_binds( std::uint32_t offers );
 		void add( action_t action, const char* label, condition_t bit = only_in::anywhere,
 		          bind_kind_t kind = bind_kind_t::toggle, std::int32_t place = -1 );
 

@@ -1,5 +1,6 @@
 #include "feature_settings.h"
 
+#include "find_or_add.h"
 #include "game_options/cvar_rows.h"
 #include "game_options/remembered_cvar.h"
 #include "settings_layout.h"
@@ -20,7 +21,7 @@ namespace p2sr::settings {
 		// one; the rest are left out (FeatureSettings::listed), and so are
 		// fixes and menu takeovers that only correct the game, with nothing
 		// to lose by having them on: they stay on, and p2sr_status
-		// lists them (fix_viewmodel, #546, and send_heavy_entities, #547,
+		// lists them (fix_viewmodel and send_heavy_entities
 		// among them). keep_steam_logon and frametime_uncap have rows all
 		// the same, as the speedrun moderators asked. modpacks too:
 		// the Modpacks page switches each modpack, so the row has nothing to
@@ -434,26 +435,20 @@ namespace p2sr::settings {
 			// the switch for every performance row leads their section.
 			if( performance_row( label.m_feature ) && m_performance == invalid_setting &&
 			    m_sources.m_set_performance ) {
-				m_performance = config.find( performance_setting );
-				if( m_performance == invalid_setting )
-					m_performance =
-					    config.add( { performance_setting, "client", label.m_section, "All performance fixes",
-					                  "Switches every performance fix on this page off, or back on, at once. Newer "
-					                  "DXVK and the rows under Fixes keep their own switches.",
-					                  setting_type_t::toggle, 1.0, 0.0, 0.0, nullptr } );
+				m_performance =
+				    add_switch_row( performance_setting, label.m_section, "All performance fixes",
+				                    "Switches every performance fix on this page off, or back on, at once. Newer "
+				                    "DXVK and the rows under Fixes keep their own switches." );
 				ok = ok && m_performance != invalid_setting;
 			}
 
 			// a group's row leads its members, in their section.
 			if( const group_row_t* group = group_of( label.m_feature );
 			    group && group->m_members[ 0 ] == label.m_feature ) {
-				const auto   slot    = static_cast< std::size_t >( group - group_rows );
-				setting_id_t setting = config.find( group->m_setting );
-				if( setting == invalid_setting )
-					setting = config.add( { group->m_setting, "client", label.m_section, group->m_label,
-					                        group->m_description, setting_type_t::toggle, 1.0, 0.0, 0.0, nullptr } );
-				m_groups[ slot ] = setting;
-				ok               = ok && setting != invalid_setting;
+				const setting_id_t setting = add_switch_row( group->m_setting, label.m_section, group->m_label,
+				                                             group->m_description );
+				m_groups[ static_cast< std::size_t >( group - group_rows ) ] = setting;
+				ok                                                           = ok && setting != invalid_setting;
 			}
 
 			fill_texts( index, label.m_description );
@@ -469,9 +464,7 @@ namespace p2sr::settings {
 			                     toggle ? 0.0 : static_cast< double >( row.m_maximum ),
 			                     nullptr };
 			// a client started again finds its settings still there.
-			m_ids[ index ] = config.find( info.m_name );
-			if( m_ids[ index ] == invalid_setting )
-				m_ids[ index ] = config.add( info );
+			m_ids[ index ] = find_or_add( config, info );
 			if( m_ids[ index ] == invalid_setting ) {
 				ok = false;
 				continue;
@@ -491,16 +484,8 @@ namespace p2sr::settings {
 			read_places( setting );
 		// always registered: what a mod that isn't loaded had there waits,
 		// across starts, until the mod is back. empty, they're in no file.
-		const auto old = [ &config ]( const char* name, const char* label ) {
-			const setting_id_t found = config.find( name );
-			setting_info_t     info{
-                name, "client", "Settings", label,  "Moved into each row's values by place.", setting_type_t::text,
-                0.0,  0.0,      0.0,        nullptr };
-			info.m_store = setting_store_t::state;
-			return found != invalid_setting ? found : config.add( info );
-		};
-		m_old_places     = old( places_setting, "By place" );
-		m_old_conditions = old( conditions_setting, "Only in" );
+		m_old_places     = add_old_values( places_setting, "By place" );
+		m_old_conditions = add_old_values( conditions_setting, "Only in" );
 
 		ok          = config.add_listener( &on_change, this ) && ok;
 		m_installed = true;
@@ -508,6 +493,22 @@ namespace p2sr::settings {
 		follow_groups( );
 		migrate_places( );
 		return ok;
+	}
+
+	// a switch over several rows: on by default.
+	setting_id_t FeatureSettings::add_switch_row( const char* name, const char* section, const char* label,
+	                                              const char* description ) {
+		return find_or_add( *m_config, { name, "client", section, label, description, setting_type_t::toggle, 1.0, 0.0,
+		                                 0.0, nullptr } );
+	}
+
+	// an older file's text setting.
+	setting_id_t FeatureSettings::add_old_values( const char* name, const char* label ) {
+		setting_info_t info{
+		    name, "client", "Settings", label,  "Moved into each row's values by place.", setting_type_t::text,
+		    0.0,  0.0,      0.0,        nullptr };
+		info.m_store = setting_store_t::state;
+		return find_or_add( *m_config, info );
 	}
 
 	void FeatureSettings::remove( ) {
@@ -1126,106 +1127,81 @@ namespace p2sr::settings {
 	}
 
 	bool FeatureSettings::row_state( void* context, setting_id_t setting, char* note, std::size_t size ) {
-		const auto&      self        = *static_cast< const FeatureSettings* >( context );
-		const sources_t& sources     = self.m_sources;
-		const auto       unavailable = [ & ]( feature_t which ) {
-            const char* reason = sources.m_reason ? sources.m_reason( sources.m_context, which ) : nullptr;
-            if( !reason || !reason[ 0 ] )
-                reason = "it couldn't start in this game session";
-            std::snprintf( note, size, "Unavailable: %.*s", static_cast< int >( without_unavailable( reason ) ),
-			                     reason );
-            return true;
-		};
-
-		// the switch for all of them works while any of them does.
-		if( setting == self.m_performance && setting != invalid_setting ) {
-			for( std::size_t index = 0; index < feature_count; ++index ) {
-				const auto which = static_cast< feature_t >( index );
-				if( performance_row( which ) && self.m_ids[ index ] != invalid_setting &&
-				    ( !sources.m_available || sources.m_available( sources.m_context, which ) ) )
-					return false;
-			}
-
-			return unavailable( feature_t::frame_limiter );
-		}
-
-		// a group's row works while any member does, and waits for the
-		// verifiers while any member does.
-		if( const std::size_t slot = self.group_index( setting ); slot != max_groups ) {
-			const group_row_t& group = group_rows[ slot ];
-			bool               works{ };
-			bool               pending{ };
-			for( std::size_t member = 0; member < group.m_count; ++member ) {
-				const feature_t which = group.m_members[ member ];
-				works   = works || !sources.m_available || sources.m_available( sources.m_context, which );
-				pending = pending || feature_info( which ).m_run_status == run_status_t::pending_approval;
-			}
-			if( !works )
-				return unavailable( group.m_members[ 0 ] );
-			if( pending )
-				copy_text( note, size, pending_note );
-			return false;
-		}
-
-		// where an exception holds, the row says what it is there.
-		const auto elsewhere = [ & ] {
-			const exception_t*    place = self.holding_here( setting );
-			const setting_info_t* info  = self.m_config->info( setting );
-			if( !place || !info )
-				return false;
-
-			copy_text( note, size,
-			           place_label( place->m_place ) + " here: " + SettingsModel::value_text( *info, place->m_value ) );
-			return true;
-		};
-
-		// a locked section: the row keeps the value it has and only
-		// fades; the note is once under the heading (heading_state).
-		const auto section_locked = [ & ] { return self.section_lock( setting ) != nullptr; };
-
-		// what a feature that works still needs.
-		const auto needs = [ & ]( feature_t owner ) {
-			const char* need = owner != feature_t::count && sources.m_need ? sources.m_need( sources.m_context, owner )
-			                                                               : nullptr;
-			if( !need || !need[ 0 ] )
-				return false;
-			copy_text( note, size, need );
-			return true;
-		};
+		const auto& self = *static_cast< const FeatureSettings* >( context );
+		if( setting == self.m_performance && setting != invalid_setting )
+			return self.performance_state( note, size );
+		if( const std::size_t slot = self.group_index( setting ); slot != max_groups )
+			return self.group_state( slot, note, size );
 
 		const feature_t which = self.feature_of( setting );
-		if( which == feature_t::count ) {
-			// a practice-only tool's own row or tuning: locked in Run
-			// mode, keeping its value; its section or panel says why once.
-			if( section_locked( ) || self.practice_locked( setting ) )
-				return true;
-			const setting_info_t* info = self.m_config->info( setting );
-			if( const char* lock = info && sources.m_locked ? sources.m_locked( sources.m_context, info->m_name )
-			                                                : nullptr ) {
-				copy_text( note, size, lock );
-				return true;
-			}
-			if( info && needs( owner_of( info->m_name ) ) )
+		return which == feature_t::count ? self.plain_state( setting, note, size )
+		                                 : self.feature_state( which, setting, note, size );
+	}
+
+	// the switch for all of them works while any of them does.
+	bool FeatureSettings::performance_state( char* note, std::size_t size ) const {
+		for( std::size_t index = 0; index < feature_count; ++index ) {
+			const auto which = static_cast< feature_t >( index );
+			if( performance_row( which ) && m_ids[ index ] != invalid_setting &&
+			    ( !m_sources.m_available || m_sources.m_available( m_sources.m_context, which ) ) )
 				return false;
-			// a row that follows another says so while that one is off.
-			for( const dependent_t& dependent : dependents ) {
-				const setting_id_t parent = self.m_config->find( dependent.m_parent );
-				if( info && std::strcmp( info->m_name, dependent.m_setting ) == 0 && parent != invalid_setting &&
-				    !self.m_config->toggle( parent ) ) {
-					copy_text( note, size, dependent.m_note );
-					return true;
-				}
-			}
-			elsewhere( );
-			return false;
 		}
 
-		if( sources.m_available && !sources.m_available( sources.m_context, which ) )
-			return unavailable( which );
+		return note_unavailable( feature_t::frame_limiter, note, size );
+	}
 
-		const run_status_t status      = feature_info( which ).m_run_status;
-		const run_mode_t   mode        = sources.m_mode ? sources.m_mode( sources.m_context ) : run_mode_t::run;
-		const bool         run_allowed = sources.m_run_allowed && sources.m_run_allowed( sources.m_context, which );
+	// a group's row works while any member does, and waits for the
+	// verifiers while any member does.
+	bool FeatureSettings::group_state( std::size_t slot, char* note, std::size_t size ) const {
+		const group_row_t& group = group_rows[ slot ];
+		bool               works{ };
+		bool               pending{ };
+		for( std::size_t member = 0; member < group.m_count; ++member ) {
+			const feature_t which = group.m_members[ member ];
+			works   = works || !m_sources.m_available || m_sources.m_available( m_sources.m_context, which );
+			pending = pending || feature_info( which ).m_run_status == run_status_t::pending_approval;
+		}
+		if( !works )
+			return note_unavailable( group.m_members[ 0 ], note, size );
+		if( pending )
+			copy_text( note, size, pending_note );
+		return false;
+	}
+
+	// a row that isn't a feature's.
+	bool FeatureSettings::plain_state( setting_id_t setting, char* note, std::size_t size ) const {
+		// a practice-only tool's own row or tuning: locked in Run
+		// mode, keeping its value; its section or panel says why once.
+		if( section_lock( setting ) || practice_locked( setting ) )
+			return true;
+		const setting_info_t* info = m_config->info( setting );
+		if( const char* lock = info && m_sources.m_locked ? m_sources.m_locked( m_sources.m_context, info->m_name )
+		                                                  : nullptr ) {
+			copy_text( note, size, lock );
+			return true;
+		}
+		if( info && note_need( owner_of( info->m_name ), note, size ) )
+			return false;
+		// a row that follows another says so while that one is off.
+		for( const dependent_t& dependent : dependents ) {
+			const setting_id_t parent = m_config->find( dependent.m_parent );
+			if( info && std::strcmp( info->m_name, dependent.m_setting ) == 0 && parent != invalid_setting &&
+			    !m_config->toggle( parent ) ) {
+				copy_text( note, size, dependent.m_note );
+				return true;
+			}
+		}
+		note_elsewhere( setting, note, size );
+		return false;
+	}
+
+	bool FeatureSettings::feature_state( feature_t which, setting_id_t setting, char* note, std::size_t size ) const {
+		if( m_sources.m_available && !m_sources.m_available( m_sources.m_context, which ) )
+			return note_unavailable( which, note, size );
+
+		const run_status_t status = feature_info( which ).m_run_status;
+		const run_mode_t   mode   = m_sources.m_mode ? m_sources.m_mode( m_sources.m_context ) : run_mode_t::run;
+		const bool run_allowed    = m_sources.m_run_allowed && m_sources.m_run_allowed( m_sources.m_context, which );
 		if( status == run_status_t::practice_only && mode == run_mode_t::run && !run_allowed ) {
 			// locked; the Session settings panel says why once. The
 			// funnel is a run option, so its row says it itself.
@@ -1233,12 +1209,14 @@ namespace p2sr::settings {
 				copy_text( note, size, funnel_note );
 			return true;
 		}
-		if( section_locked( ) )
+		// a locked section: the row keeps the value it has and only
+		// fades; the note is once under the heading (heading_state).
+		if( section_lock( setting ) )
 			return true;
-		if( needs( which ) )
+		if( note_need( which, note, size ) )
 			return false;
 		// a row that doesn't act here says so first: its value isn't used.
-		if( elsewhere( ) )
+		if( note_elsewhere( setting, note, size ) )
 			return false;
 		// a rate the rules allow only from a minimum on: below it the
 		// row is off in Run mode, and the note says so there.
@@ -1251,5 +1229,36 @@ namespace p2sr::settings {
 		if( status == run_status_t::pending_approval )
 			copy_text( note, size, pending_note );
 		return false;
+	}
+
+	bool FeatureSettings::note_unavailable( feature_t which, char* note, std::size_t size ) const {
+		const char* reason = m_sources.m_reason ? m_sources.m_reason( m_sources.m_context, which ) : nullptr;
+		if( !reason || !reason[ 0 ] )
+			reason = "it couldn't start in this game session";
+		std::snprintf( note, size, "Unavailable: %.*s", static_cast< int >( without_unavailable( reason ) ), reason );
+		return true;
+	}
+
+	// where an exception holds, the row says what it is there.
+	bool FeatureSettings::note_elsewhere( setting_id_t setting, char* note, std::size_t size ) const {
+		const exception_t*    place = holding_here( setting );
+		const setting_info_t* info  = m_config->info( setting );
+		if( !place || !info )
+			return false;
+
+		copy_text( note, size,
+		           place_label( place->m_place ) + " here: " + SettingsModel::value_text( *info, place->m_value ) );
+		return true;
+	}
+
+	// what a feature that works still needs.
+	bool FeatureSettings::note_need( feature_t owner, char* note, std::size_t size ) const {
+		const char* need =
+		    owner != feature_t::count && m_sources.m_need ? m_sources.m_need( m_sources.m_context, owner ) : nullptr;
+		if( !need || !need[ 0 ] )
+			return false;
+
+		copy_text( note, size, need );
+		return true;
 	}
 }

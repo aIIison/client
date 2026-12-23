@@ -10,10 +10,10 @@
 
 // the disk side of modpacks: what the modpack folders hold and the VPKs
 // the client builds from a modpack's loose materials and models and
-// from its loose sounds, and the copies of its own VPKs (#606: a
+// from its loose sounds, and the copies of its own VPKs (a
 // single .vpk, or a <name>_dir.vpk with its archives, at the top of its
 // folder, or such a VPK at the top of the modpacks folder as a modpack of
-// its own, #837; version 1 only, docs/re/modpacks.md "The VPK format").
+// its own; version 1 only, docs/re/modpacks.md "The VPK format").
 // reads and writes files,
 // so it runs on the modpacks' worker, never on the game thread. everything
 // it writes goes to the client's own cache folder; a modpack folder is only

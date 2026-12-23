@@ -5,6 +5,7 @@
 #include "mod_loader.h"
 #include "settings/settings_screen.h"
 #include "ui.h"
+#include "ui_bind.h"
 
 #include <array>
 #include <cstddef>
@@ -160,6 +161,14 @@ namespace p2sr::mods {
 		}
 
 	private:
+		bool bind_model( );
+		void bind_events( model_binder_t& bind );
+
+		// the page in Settings' navigation and search.
+		bool        add_to_settings( settings::SettingsScreen& settings );
+		static void search_entries( void* context, settings::search_add_fn_t add, void* sink );
+		static bool show_result( void* context, std::int32_t section, std::int32_t item );
+
 		static void on_mode( void* context, const mode_changed_event_t& event );
 
 		// the page opened (its document's show): its rows read again, and
@@ -167,6 +176,7 @@ namespace p2sr::mods {
 		// were opened (the navigation); one asked for as it opens (the
 		// search's match) stays.
 		void opened( );
+		void escape( );
 		// a key on a mod's settings.
 		void settings_key( std::int32_t key, bool shift );
 

@@ -104,6 +104,10 @@ namespace p2sr::console {
 
 	void view_field( const LineEditor& editor, field_view_t& view ) noexcept;
 
+	// a whole number event argument that can't be negative.
+	bool argument_size( const char* const* arguments, std::size_t count, std::size_t& value,
+	                    std::size_t index ) noexcept;
+
 	// clipboard text as one line for the input line: a single line keeps its
 	// spacing (tabs become spaces); several lines, each trimmed and blank ones
 	// dropped, are joined with separator: "; " for the console, so a pasted

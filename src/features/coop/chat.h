@@ -4,6 +4,7 @@
 #include "config.h"
 #include "events.h"
 #include "ui.h"
+#include "ui_bind.h"
 
 #include <atomic>
 #include <cstddef>
@@ -160,10 +161,21 @@ namespace p2sr::chat {
 			history,
 		};
 
+		bool bind_model( );
+		void bind_events( model_binder_t& bind );
+
+		// the mouse on the line and the lines above it, and the box's buttons.
+		static void on_field_press( void* context, const char* const* arguments, std::size_t count );
+		static void on_field_drag( void* context, const char* const* arguments, std::size_t count );
+		static void on_line_press( void* context, const char* const* arguments, std::size_t count );
+		static void on_line_drag( void* context, const char* const* arguments, std::size_t count );
+		static void on_action( void* context, const char* const* arguments, std::size_t count );
+
 		static void on_frame( void* context, const frame_event_t& event );
 		static void on_setting( void* context, setting_id_t setting );
 
 		// under m_mutex.
+		void control_key( std::int32_t key, bool shift );
 		void copy_field( bool cut );
 		void press_history( std::size_t row, std::size_t offset, bool extend );
 		bool row_line( std::size_t row, std::uint64_t& line ) const noexcept;
@@ -172,6 +184,7 @@ namespace p2sr::chat {
 
 		// the frame's parts, game thread.
 		void   update_feed( double time );
+		void   add_feed_lines( double time );
 		void   build_box( );
 		void   paste( );
 		void   copy_history( );

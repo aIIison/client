@@ -238,6 +238,8 @@ namespace p2sr::coop {
 		void print_status( print_fn_t print, void* context ) const;
 
 	private:
+		void blocker_view( swap_view_t& view ) const;
+
 		// this player's side in the handshake.
 		swap_asker_t own_side( ) const noexcept {
 			return m_frame.m_role == coop_role_t::host ? swap_asker_t::host : swap_asker_t::guest;
@@ -258,6 +260,7 @@ namespace p2sr::coop {
 		bool        close_session( );
 		void        step_handing_over( );
 		void        step_hosting( );
+		void        hosting_failed( );
 		void        step_joining( );
 		void        enter( swap_phase_t phase );
 		void        finish( const char* text );

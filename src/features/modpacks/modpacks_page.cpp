@@ -85,102 +85,100 @@ namespace p2sr::modpacks {
 		if( m_model == invalid_model )
 			return false;
 
-		bool bound = ui.bind_list( m_model, "modpacks", row_fields, sizeof( row_fields ) / sizeof( row_fields[ 0 ] ),
-		                           m_rows.data( ), sizeof( page_row_t ), &m_count ) &&
-		             ui.bind_text( m_model, "status", m_status, sizeof( m_status ) ) &&
-		             ui.bind_text( m_model, "notice", m_notice, sizeof( m_notice ) ) &&
-		             ui.bind_text( m_model, "folder", m_folder, sizeof( m_folder ) ) &&
-		             ui.bind_toggle( m_model, "busy", &m_busy ) && ui.bind_toggle( m_model, "watch", &m_watch ) &&
-		             ui.bind_integer( m_model, "focus", &m_focus ) &&
-		             ui.bind_toggle( m_model, "focus_shown", &m_focus_shown );
+		const bool bound = bind_model( ) && ( !sources.m_settings || add_to_settings( *sources.m_settings ) ) &&
+		                   ui.add_screen( screen_id, document );
+		// the list is there when the page first opens.
+		sources.m_modpacks->reload( );
+		refresh( );
 
-		const auto event = [ this, &ui, &bound ]( const char* name, ui_event_fn_t callback ) {
-			bound = bound && ui.bind_event( m_model, name, callback, this );
-		};
-		event( "toggle", []( void* context, const char* const* arguments, std::size_t count ) {
+		return bound;
+	}
+
+	bool ModpacksPage::bind_model( ) {
+		model_binder_t bind{ *m_sources.m_ui, m_model, this };
+		bind.list( "modpacks", row_fields, m_rows.data( ), m_count );
+		bind.value( "status", m_status );
+		bind.value( "notice", m_notice );
+		bind.value( "folder", m_folder );
+		bind.value( "busy", m_busy );
+		bind.value( "watch", m_watch );
+		bind.value( "focus", m_focus );
+		bind.value( "focus_shown", m_focus_shown );
+		bind_events( bind );
+
+		return bind.m_bound;
+	}
+
+	void ModpacksPage::bind_events( model_binder_t& bind ) {
+		bind.event( "toggle", []( void* context, const char* const* arguments, std::size_t count ) {
 			std::size_t index{ };
 			if( row_event( arguments, count, index ) )
 				static_cast< ModpacksPage* >( context )->toggle( index );
 		} );
-		event( "up", []( void* context, const char* const* arguments, std::size_t count ) {
+		bind.event( "up", []( void* context, const char* const* arguments, std::size_t count ) {
 			std::size_t index{ };
 			if( row_event( arguments, count, index ) )
 				static_cast< ModpacksPage* >( context )->move( index, -1 );
 		} );
-		event( "down", []( void* context, const char* const* arguments, std::size_t count ) {
+		bind.event( "down", []( void* context, const char* const* arguments, std::size_t count ) {
 			std::size_t index{ };
 			if( row_event( arguments, count, index ) )
 				static_cast< ModpacksPage* >( context )->move( index, 1 );
 		} );
-		event( "watch", []( void* context, const char* const*, std::size_t ) {
-			static_cast< ModpacksPage* >( context )->toggle_watch( );
-		} );
-		event( "reload", []( void* context, const char* const*, std::size_t ) {
+		bind.event< &ModpacksPage::toggle_watch >( "watch" );
+		bind.event( "reload", []( void* context, const char* const*, std::size_t ) {
 			auto& page = *static_cast< ModpacksPage* >( context );
 			page.m_sources.m_modpacks->reload( );
 			page.refresh( );
 		} );
-		event( "open_folder", []( void* context, const char* const*, std::size_t ) {
-			static_cast< ModpacksPage* >( context )->open_folder( );
-		} );
+		bind.event< &ModpacksPage::open_folder >( "open_folder" );
 		// a click on a row moves the keys there, without the ring.
-		event( "point", []( void* context, const char* const* arguments, std::size_t count ) {
+		bind.event( "point", []( void* context, const char* const* arguments, std::size_t count ) {
 			std::int32_t row{ };
 			if( argument_number( arguments, count, row ) )
 				static_cast< ModpacksPage* >( context )->focus( row, false );
 		} );
-		event( "key", []( void* context, const char* const* arguments, std::size_t count ) {
+		bind.event( "key", []( void* context, const char* const* arguments, std::size_t count ) {
 			std::int32_t key{ };
 			std::int32_t shift{ };
 			argument_number( arguments, count, shift, 1 );
 			if( argument_number( arguments, count, key ) )
 				static_cast< ModpacksPage* >( context )->key( key, shift != 0 );
 		} );
-		event( "editing", []( void* context, const char* const* arguments, std::size_t count ) {
+		bind.event( "editing", []( void* context, const char* const* arguments, std::size_t count ) {
 			std::int32_t editing{ };
 			argument_number( arguments, count, editing );
 			static_cast< ModpacksPage* >( context )->m_editing = editing != 0;
 		} );
-		event( "close", []( void* context, const char* const*, std::size_t ) {
-			static_cast< ModpacksPage* >( context )->close( );
-		} );
+		bind.event< &ModpacksPage::close >( "close" );
+	}
 
-		// the page sits in Settings' navigation and search, which its
-		// document shows too; the search finds the switch and each modpack.
-		if( settings::SettingsScreen* settings = sources.m_settings ) {
-			bound = bound && settings->bind_navigation( m_model ) && settings->bind_search( m_model ) &&
-			        settings->add_page( page_id, "Modpacks", screen_id ) &&
-			        settings->set_page_sections( page_id, section_count );
+	// the page sits in Settings' navigation and search, which its
+	// document shows too; the search finds the switch and each modpack.
+	bool ModpacksPage::add_to_settings( settings::SettingsScreen& settings ) {
+		const settings::search_source_t search{ &search_entries, &show_result, this };
+		return settings.bind_navigation( m_model ) && settings.bind_search( m_model ) &&
+		       settings.add_page( page_id, "Modpacks", screen_id ) &&
+		       settings.set_page_sections( page_id, section_count ) && settings.add_search_source( page_id, search );
+	}
 
-			settings::search_source_t search{ };
-			search.m_entries = []( void* context, settings::search_add_fn_t add, void* sink ) {
-				const ModpacksPage& page  = *static_cast< ModpacksPage* >( context );
-				const char*         order = section_labels[ load_order ];
-				add( sink,
-				     { "Apply changes on their own", "Reloads a modpack a moment after a file in its folder changes.",
-				       order, "watch reload", load_order, 0 } );
-				for( std::size_t index = 0; index < page.m_count; ++index )
-					add( sink, { page.m_rows[ index ].m_name, page.m_rows[ index ].m_detail, order, nullptr, load_order,
-					             static_cast< std::int32_t >( index ) + 1 } );
-			};
-			search.m_show = []( void* context, std::int32_t section, std::int32_t item ) {
-				ModpacksPage&      page  = *static_cast< ModpacksPage* >( context );
-				const std::int32_t index = page.page_index( );
-				if( index < 0 || !page.m_sources.m_settings->show( index, section ) )
-					return false;
-				page.focus( item, true );
-				return true;
-			};
-			search.m_context = this;
-			bound            = bound && settings->add_search_source( page_id, search );
-		}
+	void ModpacksPage::search_entries( void* context, settings::search_add_fn_t add, void* sink ) {
+		const ModpacksPage& page  = *static_cast< ModpacksPage* >( context );
+		const char*         order = section_labels[ load_order ];
+		add( sink, { "Apply changes on their own", "Reloads a modpack a moment after a file in its folder changes.",
+		             order, "watch reload", load_order, 0 } );
+		for( std::size_t index = 0; index < page.m_count; ++index )
+			add( sink, { page.m_rows[ index ].m_name, page.m_rows[ index ].m_detail, order, nullptr, load_order,
+			             static_cast< std::int32_t >( index ) + 1 } );
+	}
 
-		bound = bound && ui.add_screen( screen_id, document );
-		// the list is there when the page first opens.
-		sources.m_modpacks->reload( );
-		refresh( );
-
-		return bound;
+	bool ModpacksPage::show_result( void* context, std::int32_t section, std::int32_t item ) {
+		ModpacksPage&      page  = *static_cast< ModpacksPage* >( context );
+		const std::int32_t index = page.page_index( );
+		if( index < 0 || !page.m_sources.m_settings->show( index, section ) )
+			return false;
+		page.focus( item, true );
+		return true;
 	}
 
 	void ModpacksPage::remove( ) {

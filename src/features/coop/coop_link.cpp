@@ -655,60 +655,66 @@ namespace p2sr::coop {
 			return false;
 
 		follow_role( );
-		// the host's mode line, the link on or not.
-		if( count >= 1 && arguments && arguments[ 0 ] && std::strcmp( arguments[ 0 ], mode_line_kind ) == 0 ) {
-			if( !guest_take_mode( count - 1, arguments + 1 ) )
-				return false;
-			++m_lines;
-			return true;
-		}
-		// the host's answer to a restart request, the link on or not.
-		if( count >= 1 && arguments && arguments[ 0 ] && std::strcmp( arguments[ 0 ], restart_line_kind ) == 0 ) {
-			if( !guest_take_restart( count - 1, arguments + 1 ) )
-				return false;
-			++m_lines;
-			return true;
-		}
-		// the host's answer to a bookmark load, the link on or not.
-		if( count >= 1 && arguments && arguments[ 0 ] && std::strcmp( arguments[ 0 ], teleport_line_kind ) == 0 ) {
-			if( !guest_take_teleport( count - 1, arguments + 1 ) )
-				return false;
-			++m_lines;
-			return true;
-		}
-		// a host spawn line goes to the spawn fix as it is, the link on or not.
-		if( count >= 1 && arguments && arguments[ 0 ] && std::strcmp( arguments[ 0 ], spawn_line_kind ) == 0 ) {
-			if( !connected( coop_role_t::guest ) || !m_spawn_listener ||
-			    !m_spawn_listener( m_spawn_context, count - 1, arguments + 1 ) )
-				return false;
-			++m_lines;
-			return true;
-		}
+		if( bool taken{ }; receive_other( count, arguments, taken ) )
+			return taken;
 		if( !linked( coop_role_t::guest ) )
 			return false;
-		// a host swap line goes to the swap as it is.
-		if( count >= 1 && arguments && arguments[ 0 ] && std::strcmp( arguments[ 0 ], swap_line_kind ) == 0 ) {
-			if( !m_swap_listener || !m_swap_listener( m_swap_context, count - 1, arguments + 1 ) )
-				return false;
-			++m_lines;
-			return true;
-		}
+
 		sync_line_t line{ };
 		if( !parse_sync_line( count, arguments, line ) )
 			return false;
+
 		// a reset belongs to no attempt: it is answered whenever it comes.
 		if( line.m_kind == sync_kind_t::reset_progress ) {
-			char answer[ 32 ];
-			reset_answer( line.m_session, line.m_attempt, answer, sizeof( answer ) );
-			m_sources.m_set_setting( m_sources.m_context, reset_setting, answer );
-			if( m_reset_listener )
-				m_reset_listener( m_reset_context );
-			++m_lines;
+			take_reset( line );
 			return true;
 		}
 		if( line.m_kind >= sync_kind_t::fullgame_start )
 			return guest_fullgame_receive( line );
 
+		return guest_attempt_receive( line );
+	}
+
+	// a line that isn't an attempt's goes to its own taker as it is. true when
+	// this is one of them; taken: it was taken.
+	bool Link::receive_other( std::int32_t count, const char* const* arguments, bool& taken ) {
+		if( count < 1 || !arguments || !arguments[ 0 ] )
+			return false;
+
+		const auto is = [ & ]( const char* kind ) { return std::strcmp( arguments[ 0 ], kind ) == 0; };
+		// the host's mode, its answers to a restart request and a bookmark
+		// load, and its spawn lines: the link on or not.
+		if( is( mode_line_kind ) )
+			taken = guest_take_mode( count - 1, arguments + 1 );
+		else if( is( restart_line_kind ) )
+			taken = guest_take_restart( count - 1, arguments + 1 );
+		else if( is( teleport_line_kind ) )
+			taken = guest_take_teleport( count - 1, arguments + 1 );
+		else if( is( spawn_line_kind ) )
+			taken = connected( coop_role_t::guest ) && m_spawn_listener &&
+			        m_spawn_listener( m_spawn_context, count - 1, arguments + 1 );
+		// a host swap line only with the link on.
+		else if( is( swap_line_kind ) )
+			taken = linked( coop_role_t::guest ) && m_swap_listener &&
+			        m_swap_listener( m_swap_context, count - 1, arguments + 1 );
+		else
+			return false;
+
+		if( taken )
+			++m_lines;
+		return true;
+	}
+
+	void Link::take_reset( const sync_line_t& line ) {
+		char answer[ 32 ];
+		reset_answer( line.m_session, line.m_attempt, answer, sizeof( answer ) );
+		m_sources.m_set_setting( m_sources.m_context, reset_setting, answer );
+		if( m_reset_listener )
+			m_reset_listener( m_reset_context );
+		++m_lines;
+	}
+
+	bool Link::guest_attempt_receive( const sync_line_t& line ) {
 		// the run id: a new host session starts over, an older attempt's
 		// line, or one of an attempt whose level already ended, is stale.
 		guest_attempt_t& attempt = m_guest;
