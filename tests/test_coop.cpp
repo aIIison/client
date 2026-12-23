@@ -307,6 +307,47 @@ namespace p2sr::tests {
 			return same && sends && stored && guest.m_timer.splits( )[ 0 ].m_split.m_ticks == 200;
 		}
 
+		// the two starts of an attempt that arrive swapped: the later one stays.
+		bool test_coop_link_starts_swapped( ) {
+			pair_t    pair;
+			player_t& host  = pair.m_host;
+			player_t& guest = pair.m_guest;
+
+			if( !pair.install( ) )
+				return false;
+
+			host.start( 156 );
+			host.start( 218 );
+			const bool taken = pair.deliver( 1 ) && pair.deliver( 0 );
+			guest.frame( 318 );
+
+			return taken && guest.m_timer.following( ) && guest.m_timer.ticks( ) == 100;
+		}
+
+		// a restart in the middle of an attempt: the new start is the next attempt's, never a second one of
+		// the old.
+		bool test_coop_link_restart_midway( ) {
+			pair_t    pair;
+			player_t& host  = pair.m_host;
+			player_t& guest = pair.m_guest;
+
+			if( !pair.install( ) )
+				return false;
+
+			host.start( 100 );
+			host.m_events.dispatch( restart_event_t{ coop_map, 200 } );
+			host.start( 300 );
+			pair.deliver_all( );
+			guest.frame( 350 );
+
+			// the first attempt's start and stop, then the second's start.
+			const bool lines = host.m_sent.size( ) == 3 && host.m_sent[ 0 ].find( " 1 100 " ) != std::string::npos &&
+			                   host.m_sent[ 1 ].rfind( "stop ", 0 ) == 0 &&
+			                   host.m_sent[ 2 ].find( " 2 300 " ) != std::string::npos;
+
+			return lines && guest.m_timer.ticks( ) == 50;
+		}
+
 		// lines that come out of order still apply in order: a split waits
 		// for the start, the stop for every split; a start that comes while
 		// the guest still loads waits for its level.
@@ -617,6 +658,8 @@ namespace p2sr::tests {
 		    { "coop settings known", test_coop_settings_known },
 		    { "coop link run", test_coop_link_run },
 		    { "coop link start again", test_coop_link_start_again },
+		    { "coop link starts swapped", test_coop_link_starts_swapped },
+		    { "coop link restart midway", test_coop_link_restart_midway },
 		    { "coop link reorder", test_coop_link_reorder },
 		    { "coop link late", test_coop_link_late },
 		    { "coop link disconnect", test_coop_link_disconnect },
