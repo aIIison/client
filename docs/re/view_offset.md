@@ -20,7 +20,7 @@ on both OSes and survives a layout change.
   by `field_offset( map, "m_vecViewOffset", FIELD_VECTOR )` (`src/engine/world/map_entities.cpp`), which
   walks the base maps: the field is `CBaseEntity`'s (`DEFINE_FIELD( m_vecViewOffset,
   FIELD_VECTOR )` in the public SDK's data description).
-- **Used by:** `src/engine/bridge/engine_bridge.cpp` (`player_view_offset`, for a player the server in
+- **Used by:** `src/engine/bridge/bridge_views.cpp` (`player_view_offset`, for a player the server in
   this process runs: single player, a coop host, split screen's player in control), #1405. Looked
   up once, with the first player asked about; not found, the HUD's eye shows an em dash and
   `p2sr_status` lists "the player's view offset field wasn't found".
@@ -36,7 +36,7 @@ on both OSes and survives a layout change.
   "m_vecViewOffset[0]" )` (`src/engine/bridge/coop_logic.cpp`) finds it in the local player's own data
   table, which the server sends only to that player's client; `[1]` and `[2]` follow it as one
   `Vector`.
-- **Used by:** `src/engine/bridge/engine_bridge.cpp` (`player_view_offset`, where the game state's player
+- **Used by:** `src/engine/bridge/bridge_views.cpp` (`player_view_offset`, where the game state's player
   comes from the client's entity: a coop guest, `p2sr_debug_client_player`, and a demo's
   recording player while it plays), #1405. Not found, `p2sr_status` lists "the client's view
   offset field wasn't found".

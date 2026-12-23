@@ -2,6 +2,7 @@
 #include "coop_logic.h"
 #include "engine_bridge.h"
 #include "engine_signatures.h"
+#include "maths.h"
 #include "text.h"
 
 #include <algorithm>
@@ -19,7 +20,6 @@
 
 namespace p2sr {
 	namespace {
-		constexpr float radians_per_degree{ 3.14159265f / 180.0f };
 
 		// an argument that is a number and nothing else.
 		bool whole_number( const char* text, std::int32_t& out ) noexcept {
