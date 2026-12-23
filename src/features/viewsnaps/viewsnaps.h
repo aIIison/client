@@ -232,10 +232,6 @@ namespace p2sr::viewsnaps {
 			return m_from_on;
 		}
 
-		const view_t& recorded_from( ) const noexcept {
-			return m_from;
-		}
-
 		// the kept start as the player reads it, "12.35°, -98.77°": in Run mode with the decimals the speedrun rules
 		// allow, else in full. the snap itself always keeps the full angles.
 		std::string recorded_from_text( ) const;
