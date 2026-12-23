@@ -385,6 +385,7 @@ namespace p2sr {
 		engine.add_command( custom_actions::release_command,
 		                    "Let go of +p2sr_action: a held action puts its values back.", &custom_action_command );
 
+		// a row's values by place.
 		engine.add_command(
 		    "p2sr_by_place",
 		    "Read or change a Settings row's values by place: p2sr_by_place <setting> [clear | add <place> <value>]; a "
