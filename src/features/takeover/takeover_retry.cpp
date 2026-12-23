@@ -33,6 +33,7 @@ namespace p2sr::takeover {
 		if( worked ) {
 			m_savestate = savestate_t::kept;
 			m_replay.save_clock( m_kept_clock );
+			m_other.save_clock( m_kept_other );
 
 			return;
 		}
@@ -78,12 +79,16 @@ namespace p2sr::takeover {
 		return true;
 	}
 
+	bool Takeover::resume_run( ) {
+		return m_replay.resume( m_kept_clock ) && ( !m_robots.m_both || m_other.resume( m_kept_other ) );
+	}
+
 	void Takeover::loaded( bool worked, const char* why ) {
 		// the takeover or the level ended meanwhile.
 		if( m_phase != phase_t::loading )
 			return;
 
-		if( !worked || !m_replay.resume( m_kept_clock ) ) {
+		if( !worked || !resume_run( ) ) {
 			console_detail( "[p2sr] takeover: %s, so the chamber loads\n", worked ? "the run can't go on" : why );
 			forget_lead_in( );
 			restart_chamber( );

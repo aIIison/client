@@ -593,7 +593,7 @@ namespace p2sr::recorded_partner {
 		if( !ready( ) || m_start_tick < 0 )
 			return;
 
-		if( !m_exact )
+		if( m_adapts )
 			hear_links( target, input, parameter, server_tick );
 
 		// is it the relay's, about this player?

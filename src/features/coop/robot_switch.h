@@ -28,6 +28,9 @@ namespace p2sr::coop {
 		// the level loads, or its start is being kept: a switch would be kept with it.
 		bool ( *m_loading )( void* context );
 
+		// a takeover's run has the robots.
+		bool ( *m_run_plays )( void* context );
+
 		// the fullgame category chosen is a Solo Co-op one.
 		bool ( *m_solo_category )( void* context );
 

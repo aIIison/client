@@ -35,6 +35,10 @@ namespace p2sr::recorded_partner {
 	// needed the player and keeps what they still need, or Exact, where it repeats its run tick for tick.
 	setting_info_t timing_setting_info( ) noexcept;
 
+	// the savestates its clock is kept with: the player's nine, and a takeover's lead-in.
+	inline constexpr std::size_t lead_in_slot{ 10 };
+	inline constexpr std::size_t saved_slots{ lead_in_slot };
+
 	// the split-screen player a robot is: blue the first, orange the second.
 	inline std::int32_t robot_slot( robot_t robot ) noexcept {
 		return robot == robot_t::blue ? 0 : 1;
@@ -137,6 +141,9 @@ namespace p2sr::recorded_partner {
 		// starts a coop chamber with a partner (Client::start_partner, which
 		// arms it), for a role changed in a session.
 		bool ( *m_start )( void* context, const char* map );
+
+		// a takeover plays the player's robot on the run, so the partner keeps to it too. optional.
+		bool ( *m_in_step )( void* context );
 	};
 
 	// the replay's part of the partner's engine side, which the test mode's
@@ -204,6 +211,17 @@ namespace p2sr::recorded_partner {
 		bool run_clock( const char* map, std::int32_t& run_start, std::int32_t& timer_seen,
 		                std::int32_t& last_command ) const noexcept;
 
+		// the files of the run in play, the partner's demo first, for a takeover of the other half; null until it is
+		// read.
+		const run_files_t* run_files( ) const noexcept {
+			return armed( ) && m_replay.ready( ) ? &m_files : nullptr;
+		}
+
+		// how many runs were read so far: another number, another answer.
+		std::uint32_t runs_read( ) const noexcept {
+			return m_runs_read;
+		}
+
 		// test mode: the partner in play stands ticks server ticks at into ticks into its run, slower than its run, so
 		// the player gets ahead of it (tests/game/partner_links_flings_standing.cfg). false, saying why, without its
 		// demo.
@@ -237,8 +255,8 @@ namespace p2sr::recorded_partner {
 		void         set_player_robot( robot_t robot );
 		demo_state_t demo( const char* map ) const;
 
-		// an instant savestate of slot (1 to 9) was saved or loaded: the
-		// partner's clock and links' states are kept with it, and put back.
+		// an instant savestate of slot (1 to 9, or a takeover's lead-in) was saved or loaded: the partner's clock and
+		// links' states are kept with it, and put back.
 		void savestate_done( bool load, std::size_t slot, bool worked );
 
 	private:
@@ -271,6 +289,7 @@ namespace p2sr::recorded_partner {
 		// each frame.
 		void frame( const game_state_t& state, float frame_time );
 		bool replays_here( const game_state_t& state ) const noexcept;
+		bool in_step( ) const;
 		void check_view( const game_state_t& state, double drawn );
 		void report_view( );
 
@@ -297,14 +316,14 @@ namespace p2sr::recorded_partner {
 		bool m_left_to_menu{ };
 
 		// the partner in play: its map, robot and demo, and its replay.
-		char         m_map[ max_map_name ]{ };
-		robot_t      m_robot{ robot_t::orange };
-		bool         m_fetching{ };
-		std::string  m_demo_path;      // the partner's demo, once there, while the other robot's comes
-		std::int32_t m_demo_ticks{ };  // the run's time
-		bool         m_named{ };       // the scoreboard names the partner after its runner
-		bool         m_end_said{ };    // the time it waited was said this level
-		Replay       m_replay;
+		char          m_map[ max_map_name ]{ };
+		robot_t       m_robot{ robot_t::orange };
+		bool          m_fetching{ };
+		std::uint32_t m_runs_read{ };
+		run_files_t   m_files;        // the partner's demo first, once there; then the other robot's
+		bool          m_named{ };     // the scoreboard names the partner after its runner
+		bool          m_end_said{ };  // the time it waited was said this level
+		Replay        m_replay;
 
 		// what it says of its waits: the link whose wait was said, our server tick of the run's start, the
 		// link it stands at, and a savestate load not yet said.
@@ -317,8 +336,8 @@ namespace p2sr::recorded_partner {
 		partner_sync::Lines m_lines;  // said in the wait it is in
 
 		// the clock as each savestate slot saw it, and its map.
-		clock_save_t m_saved[ 9 ]{ };
-		char         m_saved_map[ 9 ][ max_map_name ]{ };
+		clock_save_t m_saved[ saved_slots ]{ };
+		char         m_saved_map[ saved_slots ][ max_map_name ]{ };
 
 		// test mode: the partner's view on the server, on the client
 		// and as the server sent it, against the run's, once a tick.

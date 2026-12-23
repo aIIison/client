@@ -268,12 +268,13 @@ namespace p2sr {
 		m_client->require( feature_t::route_line, installed, "route_line couldn't start: no room for its listeners" );
 	}
 
-	// the boards' answer about a run's demo, as the ghost knows it.
 	ghost::demo_state_t RunPart::ghost_demo( const char* map, timer::comparison_t comparison, robot_t robot, char* path,
 	                                         std::size_t size ) {
-		boards::Boards& boards = m_client->menus( ).m_boards;
+		return demo_state( m_client->menus( ).m_boards.run_demo( map, comparison, robot, path, size ) );
+	}
 
-		switch( boards.run_demo( map, comparison, robot, path, size ) ) {
+	ghost::demo_state_t RunPart::demo_state( boards::run_status_t status ) noexcept {
+		switch( status ) {
 		case boards::run_status_t::ready:
 			return ghost::demo_state_t::ready;
 

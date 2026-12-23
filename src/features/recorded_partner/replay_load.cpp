@@ -444,68 +444,67 @@ namespace p2sr::recorded_partner {
 		}
 	}
 
-	// -- on a thread of its own --
-
-	void Replay::load( const std::string& path, std::int32_t slot, std::int32_t final_ticks, const std::string& other,
-	                   const std::string& game_root ) {
-		join_loader( );
-		set_slot( slot );
-		forget( );
-		m_loader = std::thread( &Replay::load_on_thread, this, path, slot, final_ticks, other, game_root );
-	}
-
-	void Replay::load_on_thread( const std::string& path, std::int32_t slot, std::int32_t final_ticks,
-	                             const std::string& other, const std::string& game_root ) {
-		m_load_ok = read_run( path, slot, final_ticks, other, game_root );
-		m_loaded.store( true, std::memory_order_release );
-	}
-
-	bool Replay::read_run( const std::string& path, std::int32_t slot, std::int32_t final_ticks,
-	                       const std::string& other, const std::string& game_root ) {
+	bool read_run_demo( const run_files_t& files, std::int32_t slot, const char* name, replay_demo_t& demo ) {
 		std::string bytes;
 
-		if( !read_file( path, bytes, max_demo_bytes ) ||
-		    !read_replay( data_of( bytes ), bytes.size( ), slot, final_ticks, m_load ) )
+		if( !read_file( files.m_path, bytes, max_demo_bytes ) ||
+		    !read_replay( data_of( bytes ), bytes.size( ), slot, files.m_ticks, demo ) )
 			return false;
 
 		// both robots, as this demo shows them.
-		const robot_t runner = m_load.m_robot == robot_t::blue ? robot_t::orange : robot_t::blue;
+		const robot_t runner = demo.m_robot == robot_t::blue ? robot_t::orange : robot_t::blue;
 		run_tracks_t  tracks;
 
-		tracks.m_has_partner = demos::read_robot_track( data_of( bytes ), bytes.size( ), m_load.m_robot,
+		tracks.m_has_partner = demos::read_robot_track( data_of( bytes ), bytes.size( ), demo.m_robot,
 		                                                tracks.m_partner );
 		tracks.m_has_runner  = demos::read_robot_track( data_of( bytes ), bytes.size( ), runner, tracks.m_runner );
 
-		if( !other.empty( ) && read_file( other, bytes, max_demo_bytes ) )
-			take_other( bytes, runner, m_load, tracks );
+		if( !files.m_other.empty( ) && read_file( files.m_other, bytes, max_demo_bytes ) )
+			take_other( bytes, runner, demo, tracks );
 
 		// the map's own file, for what its entities link.
-		demos::map_io_t        map_io;
-		const std::string      map = game_root.empty( ) ? std::string{ } : demos::map_file( game_root, m_load.m_map );
-		const demos::map_io_t* io  = !map.empty( ) && demos::read_map_io( map, map_io ) ? &map_io : nullptr;
+		const std::string& root = files.m_game_root;
+		const std::string  map  = root.empty( ) ? std::string{ } : demos::map_file( root, demo.m_map );
 
-		take_tracks( m_load, tracks );
+		demos::map_io_t        map_io;
+		const demos::map_io_t* io = !map.empty( ) && demos::read_map_io( map, map_io ) ? &map_io : nullptr;
+
+		take_tracks( demo, tracks );
 
 		// what the partner needs of the world, and of the runner.
 		const demos::robot_track_t* runner_track  = tracks.m_has_runner ? &tracks.m_runner : nullptr;
 		const demos::robot_track_t* partner_track = tracks.m_has_partner ? &tracks.m_partner : nullptr;
 
 		if( partner_track )
-			build_body( m_load, *partner_track, runner_track );
+			build_body( demo, *partner_track, runner_track );
 
-		build_links( m_load, io, runner_track, partner_track );
+		build_links( demo, io, runner_track, partner_track );
 
 		// what the runner uses of the partner's, and what it does about it (Rule 5).
 		std::vector< untied_t > untied;
 
 		if( tracks.m_has_partner && tracks.m_has_runner )
-			build_relations( m_load, io, tracks.m_runner, tracks.m_partner, &untied );
+			build_relations( demo, io, tracks.m_runner, tracks.m_partner, &untied );
 
 		for( const untied_t& one : untied )
-			console_detail( "[p2sr] %s: no tie for the runner's touch of its %s at run tick %d: %s\n", m_name,
+			console_detail( "[p2sr] %s: no tie for the runner's touch of its %s at run tick %d: %s\n", name,
 			                thing_kind_name( one.m_touch.m_kind ), one.m_touch.m_first, one.m_why );
 
 		return true;
+	}
+
+	// -- on a thread of its own --
+
+	void Replay::load( const run_files_t& files, std::int32_t slot ) {
+		join_loader( );
+		set_slot( slot );
+		forget( );
+		m_loader = std::thread( &Replay::load_on_thread, this, files, slot );
+	}
+
+	void Replay::load_on_thread( const run_files_t& files, std::int32_t slot ) {
+		m_load_ok = read_run_demo( files, slot, m_name, m_load );
+		m_loaded.store( true, std::memory_order_release );
 	}
 
 	bool Replay::take( ) {

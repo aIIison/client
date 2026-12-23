@@ -157,6 +157,21 @@ namespace p2sr::recorded_partner {
 	// false, and the gates as they were, for a demo of another run or one whose entities can't be read.
 	bool share_gates( const std::uint8_t* other, std::size_t size, replay_demo_t& demo );
 
+	// -- all of it --
+
+	// the files of a run: the player's demo, the other robot's of the same run (empty: none), and the game's root,
+	// whose map tells what its entities link (empty: without). and the run's time, 0 when it isn't known.
+	struct run_files_t {
+		std::string  m_path;
+		std::string  m_other;
+		std::string  m_game_root;
+		std::int32_t m_ticks{ };
+	};
+
+	// reads them for the split-screen player slot; false when the player's demo can't be read. name is what its console
+	// lines start with. it takes a while: for a thread of its own.
+	bool read_run_demo( const run_files_t& files, std::int32_t slot, const char* name, replay_demo_t& demo );
+
 	// -- on the ground --
 
 	// a robot going no faster than this, in units a second, stands.

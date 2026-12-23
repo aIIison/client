@@ -72,8 +72,12 @@ namespace p2sr {
 		return m_takeover.on( ) ? m_takeover.retry( ) : m_instant_restart.restart( );
 	}
 
-	// a recorded partner that is the first player leaves the person the second.
+	// a recorded partner that is the first player leaves the person the second, and a takeover of both robots the one
+	// they started it with.
 	std::int32_t RunPart::own_player( ) const {
+		if( const std::int32_t taken = m_takeover.own_slot( ); taken >= 0 )
+			return taken;
+
 		return m_client->coop( ).m_recorded_partner.slot( ) == 0 ? 1 : 0;
 	}
 

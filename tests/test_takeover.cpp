@@ -6,6 +6,7 @@
 #include "test_support.h"
 #include "tests.h"
 
+#include <algorithm>
 #include <chrono>
 #include <cmath>
 #include <cstdio>
@@ -71,6 +72,11 @@ namespace p2sr::tests {
 			std::int64_t m_life{ };         // the player's m_lifeState: 0 is alive
 			std::int64_t m_damage{ 2 };     // their m_takedamage: at 0 nothing hurts them
 
+			// the robots it plays, the other one's demo, and whether the level's run is still to start.
+			takeover::robots_t m_robots{ };
+			std::string        m_other_demo;
+			bool               m_waits{ };
+
 			std::int32_t m_hurried_ticks{ 2 };  // the ticks of a frame at ten times the speed
 
 			// what it was asked for.
@@ -78,7 +84,10 @@ namespace p2sr::tests {
 			std::vector< std::string > m_toasts;
 			std::int32_t               m_restarts{ };
 			bool                       m_driven{ };
+			bool                       m_other_driven{ };
 			vector_t                   m_player{ };
+			vector_t                   m_other{ };
+			std::int32_t               m_run_start{ -1 };
 			vector_t                   m_view{ };
 			takeover_view_t            m_shown{ };
 
@@ -87,6 +96,7 @@ namespace p2sr::tests {
 				bool         m_there{ };
 				std::int32_t m_tick{ };
 				vector_t     m_player{ };
+				vector_t     m_other{ };
 				std::int64_t m_damage{ };
 			};
 			kept_t       m_kept{ };
@@ -110,21 +120,29 @@ namespace p2sr::tests {
 
 			// -- what the takeover asks --
 
-			static bool set_source( void* context, std::int32_t, command_source_fn_t source, void* ) {
-				of( context ).m_driven = source != nullptr;
+			// where one of the two players is.
+			vector_t& place_of( std::int32_t slot ) {
+				return slot == m_robots.m_slot ? m_player : m_other;
+			}
+
+			static bool set_source( void* context, std::int32_t slot, command_source_fn_t source, void* ) {
+				game_t& game   = of( context );
+				bool&   driven = slot == game.m_robots.m_slot ? game.m_driven : game.m_other_driven;
+				driven         = source != nullptr;
+
 				return true;
 			}
 
-			static bool teleport( void* context, std::int32_t, const vector_t* position, const vector_t*,
+			static bool teleport( void* context, std::int32_t slot, const vector_t* position, const vector_t*,
 			                      const vector_t* ) {
 				if( position )
-					of( context ).m_player = *position;
+					of( context ).place_of( slot ) = *position;
 
 				return true;
 			}
 
-			static bool place( void* context, std::int32_t, const vector_t& position, const vector_t& ) {
-				of( context ).m_player = position;
+			static bool place( void* context, std::int32_t slot, const vector_t& position, const vector_t& ) {
+				of( context ).place_of( slot ) = position;
 				return true;
 			}
 
@@ -138,9 +156,9 @@ namespace p2sr::tests {
 				return true;
 			}
 
-			static player_state_t player( void* context, std::int32_t ) {
+			static player_state_t player( void* context, std::int32_t slot ) {
 				player_state_t state{ };
-				state.m_position = of( context ).m_player;
+				state.m_position = of( context ).place_of( slot );
 				state.m_known    = true;
 
 				return state;
@@ -151,9 +169,11 @@ namespace p2sr::tests {
 				return true;
 			}
 
-			static demo_state_t run_demo( void* context, const char*, std::string& path, std::int32_t& ticks ) {
-				path  = of( context ).m_demo;
-				ticks = run_ticks;
+			static demo_state_t run_demo( void* context, const char*, const takeover::robots_t&,
+			                              recorded_partner::run_files_t& files ) {
+				files.m_path  = of( context ).m_demo;
+				files.m_other = of( context ).m_other_demo;
+				files.m_ticks = run_ticks;
 
 				return of( context ).m_demo_state;
 			}
@@ -193,7 +213,7 @@ namespace p2sr::tests {
 			}
 
 			void make_savestate( ) {
-				m_kept = { m_memory, m_state.m_tick, m_player, m_damage };
+				m_kept = { m_memory, m_state.m_tick, m_player, m_other, m_damage };
 				m_made += m_memory ? 1 : 0;
 				m_takeover.kept( m_memory, "no memory" );
 			}
@@ -204,6 +224,7 @@ namespace p2sr::tests {
 				if( worked ) {
 					m_state.m_tick = m_kept.m_tick;
 					m_player       = m_kept.m_player;
+					m_other        = m_kept.m_other;
 					m_damage       = m_kept.m_damage;
 					++m_loaded;
 				}
@@ -228,11 +249,13 @@ namespace p2sr::tests {
 
 				sources.m_player          = &player;
 				sources.m_timer_ticks     = []( void* ) { return -1; };
-				sources.m_run_start_waits = []( void* ) { return false; };
-				sources.m_cvar            = &cvar;
-				sources.m_cheats_on       = &cheats_on;
-				sources.m_can_cover       = &can_cover;
+				sources.m_run_start_waits = []( void* context ) { return of( context ).m_waits; };
+				sources.m_set_run_start = []( void* context, std::int32_t tick ) { of( context ).m_run_start = tick; };
+				sources.m_cvar          = &cvar;
+				sources.m_cheats_on     = &cheats_on;
+				sources.m_can_cover     = &can_cover;
 
+				sources.m_robots       = []( void* context ) { return of( context ).m_robots; };
 				sources.m_run_demo     = &run_demo;
 				sources.m_run_revision = []( void* context ) { return of( context ).m_revision; };
 				sources.m_user_data    = m_folder.path( );
@@ -797,15 +820,131 @@ namespace p2sr::tests {
 		}
 
 		bool test_problems( ) {
-			return refuses( "single player chambers", []( game_t& game ) { game.m_state.m_challenge_mode = false; } ) &&
+			return refuses( "challenge mode chambers",
+			                []( game_t& game ) { game.m_state.m_challenge_mode = false; } ) &&
 			       refuses( "has no demo", []( game_t& game ) { game.m_demo_state = demo_state_t::no_demo; } ) &&
 			       refuses( "downloading", []( game_t& game ) { game.m_demo_state = demo_state_t::downloading; } ) &&
-			       refuses( "single player chambers", []( game_t& game ) { game.m_state.m_demo_playback = true; } ) &&
+			       refuses( "challenge mode chambers", []( game_t& game ) { game.m_state.m_demo_playback = true; } ) &&
 			       refuses( "is broken",
 			                []( game_t& game ) { write_file( game.m_demo, walked_run( chamber, true ) ); } ) &&
 			       refuses( "can't be read", []( game_t& game ) { write_file( game.m_demo, "not a demo" ); } ) &&
 			       refuses( "another map",
 			                []( game_t& game ) { write_file( game.m_demo, walked_run( "sp_a1_intro4" ) ); } );
+		}
+
+		// -- Solo Co-op --
+
+		// a split screen game whose player has that robot. its two demos are the same walk.
+		void play_coop( game_t& game, std::int32_t slot, bool both ) {
+			game.m_state.m_splitscreen = true;
+			game.m_state.m_coop_role   = coop_role_t::host;
+			game.m_robots.m_slot       = slot;
+			game.m_robots.m_both       = both;
+			game.m_other_demo          = game.m_folder.file( "other.dem" );
+			write_file( game.m_other_demo, walked_run( chamber ) );
+		}
+
+		// both robots are on the run at the handover, and again after a retry; then both are the player's.
+		bool both_robots( std::int32_t slot ) {
+			game_t game;
+			play_coop( game, slot, true );
+			game.m_savestates = true;
+
+			if( !game.install( ) )
+				return false;
+
+			game.m_takeover.start( );
+
+			if( !game.wait_for_restart( ) || !game.pick( "Exit" ) || game.m_run_start < 0 )
+				return false;
+
+			game.start_level( chamber );
+
+			const auto switches = std::count( game.m_commands.begin( ), game.m_commands.end( ), "p2sr_switch_robot" );
+
+			if( switches != slot || !game.m_other_driven || !game.m_takeover.in_run( ) ||
+			    game.m_takeover.own_slot( ) != slot )
+				return false;
+
+			if( !game.play_to_handover( ) || game.m_other_driven || !near( game.m_other, 200.0f ) )
+				return false;
+
+			const vector_t other = game.m_other;
+			game.m_other         = { };
+
+			if( game.m_takeover.in_run( ) || !game.retry( ) || !game.m_other_driven || !game.play_to_handover( ) )
+				return false;
+
+			game.m_takeover.stop( );
+			return game.m_other.m_x == other.m_x && !game.m_other_driven && game.m_run_start == -1;
+		}
+
+		// a recorded partner plays the other robot, and says itself when the run starts.
+		bool beside_a_partner( std::int32_t slot ) {
+			game_t game;
+			play_coop( game, slot, false );
+
+			if( !game.take_over_with_savestates( ) || !near( game.m_player, 200.0f ) )
+				return false;
+
+			const bool left_alone = !game.m_other_driven && game.m_other.m_x == 0.0f && game.m_run_start < 0 &&
+			                        game.m_takeover.own_slot( ) < 0;
+
+			// it goes: the next start has another run to play.
+			game.m_robots.m_both = true;
+			game.restart_level( );
+
+			return left_alone && !game.m_takeover.on( ) && game.said( "Your partner changed" );
+		}
+
+		bool test_coop( ) {
+			return both_robots( 0 ) && both_robots( 1 ) && beside_a_partner( 0 ) && beside_a_partner( 1 );
+		}
+
+		// the wait for a coop run's start has its own hurry: ours comes after it.
+		bool test_coop_wait( ) {
+			game_t game;
+			play_coop( game, 0, true );
+
+			if( !game.install( ) )
+				return false;
+
+			game.m_takeover.start( );
+
+			if( !game.wait_for_restart( ) || !game.pick( "Exit" ) )
+				return false;
+
+			// the players come in and go again before it.
+			game.m_waits = true;
+			game.start_level( chamber );
+			game.frame( );
+			game.m_life = 2;
+			game.frame( );
+
+			if( !game.m_shown.m_covered || !game.m_commands.empty( ) )
+				return false;
+
+			// the run starts, and our timer with it.
+			game.m_waits = false;
+			game.m_events.dispatch( cm_timer_start_event_t{ game.m_state.m_tick } );
+			game.frame( );
+
+			// and are dropped in.
+			game.m_life = 0;
+			game.frame( );
+
+			return game.ran( "host_timescale 10" ) && game.play_to_handover( ) && near( game.m_player, 200.0f );
+		}
+
+		void miss_a_half( game_t& game ) {
+			play_coop( game, 0, true );
+			game.m_demo_state = demo_state_t::no_demo;
+		}
+
+		bool test_coop_problems( ) {
+			return refuses( "challenge mode chambers",
+			                []( game_t& game ) { game.m_state.m_coop_role = coop_role_t::host; } ) &&
+			       refuses( "both robots' demos", &miss_a_half );
 		}
 
 		// a downloaded demo is found once the boards say something changed.
@@ -846,6 +985,9 @@ namespace p2sr::tests {
 		    { "takeover best gap", test_best_gap },
 		    { "takeover problems", test_problems },
 		    { "takeover after a download", test_download },
+		    { "takeover in Solo Co-op", test_coop },
+		    { "takeover waits for a coop run", test_coop_wait },
+		    { "takeover coop problems", test_coop_problems },
 		};
 	}
 

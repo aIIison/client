@@ -216,7 +216,7 @@ namespace p2sr::recorded_partner {
 		hold_run_start( -1 );
 		m_map[ 0 ] = '\0';
 		m_fetching = false;
-		m_demo_path.clear( );
+		m_files    = { };
 		m_cued = m_wait_link = -1;
 		m_stand_cued         = body_reason_t::none;
 	}
@@ -270,7 +270,7 @@ namespace p2sr::recorded_partner {
 	// it on a thread of its own.
 	void RecordedPartner::fetch( ) {
 		// the partner's is there: the other robot's next.
-		if( !m_demo_path.empty( ) ) {
+		if( !m_files.m_path.empty( ) ) {
 			fetch_other( );
 			return;
 		}
@@ -302,8 +302,8 @@ namespace p2sr::recorded_partner {
 			break;
 		}
 
-		m_demo_path  = path;
-		m_demo_ticks = ticks;
+		m_files.m_path  = path;
+		m_files.m_ticks = ticks;
 		fetch_other( );
 	}
 
@@ -317,14 +317,17 @@ namespace p2sr::recorded_partner {
 		if( state == demo_state_t::unknown || state == demo_state_t::downloading )
 			return;
 
-		const bool usable = state == demo_state_t::ready && m_demo_path != path;
-		m_fetching        = false;
+		if( state == demo_state_t::ready && m_files.m_path != path )
+			m_files.m_other = path;
+
+		if( m_sources.m_game_root )
+			m_files.m_game_root = m_sources.m_game_root( );
+
+		m_fetching = false;
 
 		// read in a moment, and then the run's start is known.
 		hold_run_start( starts_later );
-		m_replay.load( m_demo_path, robot_slot( m_robot ), m_demo_ticks, usable ? std::string{ path } : std::string{ },
-		               m_sources.m_game_root ? m_sources.m_game_root( ) : std::string{ } );
-		m_demo_path.clear( );
+		m_replay.load( m_files, robot_slot( m_robot ) );
 	}
 
 	namespace {
@@ -368,6 +371,8 @@ namespace p2sr::recorded_partner {
 			return;
 		}
 
+		++m_runs_read;
+
 		// the run's start is known now.
 		const replay_demo_t& demo = m_replay.demo( );
 		hold_run_start( demo.m_run_start );
@@ -382,7 +387,7 @@ namespace p2sr::recorded_partner {
 		                m_map, robot, runner, demo.m_commands.size( ), demo.m_run_start, start_source( demo ),
 		                m_replay.last_command( ), demo.m_commands.front( ).m_tick, std::max( demo.m_lag, 0 ),
 		                demo.m_lag < 0 ? " (no packet tells)" : "", demo.m_signals.size( ), demo.m_drops.size( ),
-		                m_demo_ticks );
+		                m_files.m_ticks );
 		log_links( demo );
 		log_ties( demo );
 
@@ -492,6 +497,7 @@ namespace p2sr::recorded_partner {
 			partner.m_sources.m_run( partner.m_sources.m_context, "p2sr_switch_robot" );
 
 		partner.m_replay.set_exact( partner.strict_timing( ) );
+		partner.m_replay.keep_in_step( partner.in_step( ) );
 
 		const bool waits = partner.m_sources.m_run_start_waits &&
 		                   partner.m_sources.m_run_start_waits( partner.m_sources.m_context );
@@ -601,6 +607,7 @@ namespace p2sr::recorded_partner {
 
 		// Partner timing, for the next level start.
 		m_replay.set_exact( strict_timing( ) );
+		m_replay.keep_in_step( in_step( ) );
 		m_replay.watch( state.m_player );
 
 		// once per server tick it follows its run; a placement the game refuses ends the partner.
@@ -642,6 +649,10 @@ namespace p2sr::recorded_partner {
 			return false;
 
 		return !armed( ) || std::strcmp( state.m_map, m_map ) == 0;
+	}
+
+	bool RecordedPartner::in_step( ) const {
+		return m_sources.m_in_step && m_sources.m_in_step( m_sources.m_context );
 	}
 
 	void RecordedPartner::say_end( const char* first ) {

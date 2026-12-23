@@ -61,11 +61,9 @@ namespace p2sr::recorded_partner {
 		// (a literal). the replay in play is cleared first.
 		void set_sources( const replay_sources_t& sources, const char* name );
 
-		// reads the demo at path for player slot (0, 1) on a thread of its own; done says when take has it. the demo in
-		// play goes, but a level already started for the slot keeps its start. other, when not empty, is the other
-		// robot's demo of the run; game_root, when given, is where the map's own file is read.
-		void load( const std::string& path, std::int32_t slot, std::int32_t final_ticks, const std::string& other = { },
-		           const std::string& game_root = { } );
+		// reads the run for player slot (0, 1) on a thread of its own; done says when take has it. the demo in play
+		// goes, but a level already started for the slot keeps its start.
+		void load( const run_files_t& files, std::int32_t slot );
 
 		// the read is done; take( ) makes it the replay's, false (and nothing
 		// to play) when the demo couldn't be read.
@@ -153,6 +151,10 @@ namespace p2sr::recorded_partner {
 		bool exact( ) const noexcept {
 			return m_exact;
 		}
+
+		// a takeover plays the other half of its run: as long as that lasts, this one is Exact too. from then on it
+		// goes by the timing its level started with, as if it had all along.
+		void keep_in_step( bool in_step );
 
 		// the tests' slower player: the track stands at its tick for ticks server ticks, as at a link that is
 		// freed after that long blocked. kept in both choices of Partner timing; each level start stands again.
@@ -298,12 +300,13 @@ namespace p2sr::recorded_partner {
 	private:
 		// -- the demo (replay_load.cpp) --
 
-		// on the loader's thread: a run's demos read into m_load; false when the partner's can't be read.
-		void load_on_thread( const std::string& path, std::int32_t slot, std::int32_t final_ticks,
-		                     const std::string& other, const std::string& game_root );
-		bool read_run( const std::string& path, std::int32_t slot, std::int32_t final_ticks, const std::string& other,
-		               const std::string& game_root );
+		// on the loader's thread: a run's demos read into m_load.
+		void load_on_thread( const run_files_t& files, std::int32_t slot );
 		void join_loader( );
+
+		// -- the takeover's end (partner_clock.cpp) --
+
+		void settle_the_past( );
 
 		// -- each tick (replay.cpp) --
 
@@ -756,6 +759,8 @@ namespace p2sr::recorded_partner {
 		std::int32_t m_waited{ };      // server ticks stood since the level's start
 		bool         m_exact{ };       // Exact, this level
 		bool         m_exact_next{ };  // from the next level start
+		bool         m_adapts{ };      // Adaptive was chosen for this level
+		bool         m_in_step{ };     // but it is Exact for now (keep_in_step)
 
 		// -- the body (partner_body.h) --
 

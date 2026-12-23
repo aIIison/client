@@ -6,7 +6,6 @@
 
 #include <algorithm>
 #include <array>
-#include <cstring>
 #include <system_error>
 #include <utility>
 
@@ -65,51 +64,76 @@ namespace p2sr::takeover {
 			return true;
 		}
 
+		// -- one robot's part --
+
+		// a coop run is read with the other robot's demo, which knows its timer and doors better.
+		bool read_demo( const recorded_partner::run_files_t& files, std::int32_t slot, replay_demo_t& demo ) {
+			if( !files.m_other.empty( ) )
+				return recorded_partner::read_run_demo( files, slot, "takeover", demo );
+
+			std::string bytes;
+
+			if( !read_file( files.m_path, bytes, recorded_partner::max_demo_bytes ) )
+				return false;
+
+			const auto* data = reinterpret_cast< const std::uint8_t* >( bytes.data( ) );
+			return recorded_partner::read_replay( data, bytes.size( ), slot, files.m_ticks, demo );
+		}
+
+		// null, or why it can't be played.
+		const char* read_robot( const recorded_partner::run_files_t& files, std::int32_t slot, const std::string& map,
+		                        replay_demo_t& demo ) {
+			if( !read_demo( files, slot, demo ) )
+				return "This run's demo can't be read.";
+
+			// the game would take any number for the player's place.
+			if( !finite_player( demo ) || !finite_objects( demo ) )
+				return "This run's demo is broken.";
+
+			// is it a run of this chamber?
+			if( map != demo.m_map )
+				return "This run's demo is of another map.";
+
+			return nullptr;
+		}
+
 		// -- its points --
 
 		// the splits come from the demo itself, played through the chamber's split triggers.
 		void find_run_points( const run_file_t& file, loaded_run_t& run ) {
+			const std::string&                      root = file.m_files.m_game_root;
 			std::array< split_t, max_store_splits > splits{ };
 
 			boards::demo_replay_t replay{ };
-			replay.m_path        = file.m_path.c_str( );
+			replay.m_path        = file.m_files.m_path.c_str( );
 			replay.m_user_data   = file.m_user_data.c_str( );
 			replay.m_map         = file.m_map.c_str( );
-			replay.m_game_root   = file.m_game_root.empty( ) ? nullptr : file.m_game_root.c_str( );
-			replay.m_final_ticks = file.m_ticks;
+			replay.m_game_root   = root.empty( ) ? nullptr : root.c_str( );
+			replay.m_final_ticks = file.m_files.m_ticks;
 			replay.m_splits      = splits.data( );
 			replay.m_capacity    = splits.size( );
 
 			boards::replayed_run_t replayed{ };
 			boards::replay_demo( replay, replayed );
 
-			run.m_points = find_points( run.m_demo, file.m_ticks, splits.data( ), replayed.m_count );
+			run.m_points = find_points( run.m_demo, file.m_files.m_ticks, splits.data( ), replayed.m_count );
 		}
 	}
 
 	const char* read_run( const run_file_t& file, loaded_run_t& run ) {
-		constexpr const char* unreadable{ "This run's demo can't be read." };
-
-		std::string bytes;
-
-		if( !read_file( file.m_path, bytes, recorded_partner::max_demo_bytes ) )
-			return unreadable;
-
-		const auto* data = reinterpret_cast< const std::uint8_t* >( bytes.data( ) );
-
-		if( !recorded_partner::read_replay( data, bytes.size( ), 0, file.m_ticks, run.m_demo ) )
-			return unreadable;
-
-		// the game would take any number for the player's place.
-		if( !finite_player( run.m_demo ) || !finite_objects( run.m_demo ) )
-			return "This run's demo is broken.";
-
-		// is it a run of this chamber?
-		if( std::strcmp( run.m_demo.m_map, file.m_map.c_str( ) ) != 0 )
-			return "This run's demo is of another map.";
+		if( const char* problem = read_robot( file.m_files, file.m_robots.m_slot, file.m_map, run.m_demo ) )
+			return problem;
 
 		find_run_points( file, run );
-		return nullptr;
+
+		if( !file.m_robots.m_both )
+			return nullptr;
+
+		// the same run from the other robot's side.
+		recorded_partner::run_files_t files = file.m_files;
+		std::swap( files.m_path, files.m_other );
+
+		return read_robot( files, 1 - file.m_robots.m_slot, file.m_map, run.m_other );
 	}
 
 	RunLoader::~RunLoader( ) {

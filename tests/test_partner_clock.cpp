@@ -680,6 +680,37 @@ namespace p2sr::tests {
 			return loaded && cleared;
 		}
 
+		// beside a takeover it is Exact until the player has the controls; then it goes by its own timing.
+		bool test_clock_in_step( ) {
+			// a door the runner had open by 610, shut in our game, and one still to come.
+			link_t past   = link_at( link_kind_t::gate, link_side_t::wait );
+			past.m_made   = 610;
+			link_t coming = past;
+			coming.m_made = 640;
+
+			for( const link_t& door : { past, coming } ) {
+				hold_rig_t rig( linked_run( { door } ) );
+				door_world( rig, 0 );
+				rig.m_replay.keep_in_step( true );
+				rig.m_replay.start( 1000 );
+
+				// in step it is on the recording's time.
+				if( !on_time( rig, 1000, 1020 ) || !rig.m_replay.exact( ) )
+					return false;
+
+				// then what the runner did by then is done, and what is to come is waited for.
+				rig.m_replay.keep_in_step( false );
+				rig.follow( 1021, 1080 );
+
+				const double track = door.m_made == 610 ? 680.0 : 650.0;
+
+				if( rig.m_replay.exact( ) || rig.m_replay.track( ) != track )
+					return false;
+			}
+
+			return true;
+		}
+
 		// Exact: the track plays one tick a tick whatever the links and the runner do, no link's state touched, no
 		// loitering skipped, signals at their ticks; its last command played as recorded, then it ends. the choice
 		// takes effect at the next start.
@@ -1113,6 +1144,7 @@ namespace p2sr::tests {
 		    { "partner clock free links", test_clock_free },
 		    { "partner clock link kinds", test_clock_link_kinds },
 		    { "partner clock savestates", test_clock_savestates },
+		    { "partner clock in step", test_clock_in_step },
 		    { "partner clock exact", test_clock_exact },
 		    { "partner clock body", test_clock_body },
 		    { "partner clock command once", test_clock_command_once },

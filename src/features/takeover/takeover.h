@@ -11,9 +11,9 @@
 #include <cstdint>
 #include <string>
 
-// takeover: the run the splits compare against plays in the player's own view up to a point of it, then the player has
-// the controls, with the run's place, view, speed and portals. single player challenge mode in Practice; while it is
-// on, every start of the chamber plays up to the point again, and a retry only its lead-in. game thread only.
+// takeover: in Practice a run plays in the player's own view up to a point, then they have the controls, with its
+// place, view, speed and portals; in Solo Co-op the other robot goes along on the same run. while it is on, every start
+// of the chamber plays up to the point again, and a retry only its lead-in. game thread only.
 namespace p2sr::takeover {
 	// -- settings --
 
@@ -45,12 +45,14 @@ namespace p2sr::takeover {
 		// the engine's side of the player it plays; its context is every callback's here.
 		recorded_partner::replay_sources_t m_replay;
 
-		// the local player as the server has it, and the ticks the challenge mode timer has counted (-1: not running).
+		// a player as the server has them, and the ticks the challenge mode timer has counted (-1: not running).
 		player_state_t ( *m_player )( void* context, std::int32_t slot );
 		std::int32_t ( *m_timer_ticks )( void* context );
 
-		// the challenge mode run of the level is still to start.
+		// the challenge mode run of the level is still to start; and starts a coop run at that server tick, -1 at its
+		// own. with a recorded partner that is the partner's to say.
 		bool ( *m_run_start_waits )( void* context );
+		void ( *m_set_run_start )( void* context, std::int32_t tick );
 
 		// an engine console variable as a number; false when it isn't there.
 		bool ( *m_cvar )( void* context, const char* name, float& value );
@@ -59,8 +61,11 @@ namespace p2sr::takeover {
 		bool ( *m_cheats_on )( void* context );
 		bool ( *m_can_cover )( void* context );
 
-		// the demo of the compared run on a map and that run's time, and a number that changes when the answer may.
-		ghost::demo_state_t ( *m_run_demo )( void* context, const char* map, std::string& path, std::int32_t& ticks );
+		// the robots it plays on the map, the demos of their run there and its time, and a number that changes when
+		// the answer may.
+		robots_t ( *m_robots )( void* context );
+		ghost::demo_state_t ( *m_run_demo )( void* context, const char* map, const robots_t& robots,
+		                                     recorded_partner::run_files_t& files );
 		std::uint32_t ( *m_run_revision )( void* context );
 
 		// where the trigger sets and the game are.
@@ -87,7 +92,7 @@ namespace p2sr::takeover {
 
 	// -- the feature --
 
-	inline constexpr const char* not_a_chamber{ "Takeover is for single player chambers in challenge mode." };
+	inline constexpr const char* not_a_chamber{ "Takeover is for challenge mode chambers, alone or in Solo Co-op." };
 
 	class Takeover {
 	public:
@@ -125,6 +130,16 @@ namespace p2sr::takeover {
 		// the run has the controls: what the game holds of the player is only lent to it.
 		bool plays( ) const noexcept {
 			return m_phase == phase_t::hurrying || m_phase == phase_t::playing;
+		}
+
+		// the run has the robots, or gets them back with the level or savestate on its way.
+		bool in_run( ) const noexcept {
+			return on( ) && m_phase != phase_t::reading && m_phase != phase_t::yours;
+		}
+
+		// the player's own robot while it plays both; -1 otherwise.
+		std::int32_t own_slot( ) const noexcept {
+			return on( ) && m_robots.m_both ? m_robots.m_slot : -1;
 		}
 
 		// why there is no run to take over from here; null when there is one.
@@ -179,25 +194,33 @@ namespace p2sr::takeover {
 		void play_again( );
 		void restart_chamber( );
 
-		void begin( std::int32_t level_tick );
-		void pick_point( );
-		void hurry( );
-		void end_hurry( );
-		void show_run( );
-		bool at_lead_in( ) const;
-		void come_into_view( std::int32_t ran );
-		void play( const game_state_t& state, float frame_time );
-		bool can_play( const game_state_t& state );
-		bool player_died( ) const;
-		void hand_over( const player_state_t& player );
-		void show( );
-		void hide( );
-		void end( const char* why );
-		void run( const char* command );
+		bool                       robots_changed( ) const;
+		void                       begin( std::int32_t level_tick );
+		bool                       start_run( std::int32_t tick );
+		void                       release( );
+		void                       pick_point( );
+		void                       hurry( );
+		void                       speed_up( );
+		void                       end_hurry( );
+		void                       show_run( );
+		bool                       at_lead_in( ) const;
+		void                       come_into_view( std::int32_t ran );
+		void                       play( const game_state_t& state, float frame_time );
+		recorded_partner::follow_t play_robot( recorded_partner::Replay& replay, const player_state_t& player,
+		                                       const game_state_t& state, float frame_time );
+		bool                       can_play( const game_state_t& state );
+		bool                       player_died( );
+		bool                       dead( std::int32_t slot ) const;
+		void                       hand_over( const player_state_t& player );
+		void                       show( );
+		void                       hide( );
+		void                       end( const char* why );
+		void                       run( const char* command );
 
 		// -- the retries (takeover_retry.cpp) --
 
 		void keep_lead_in( );
+		bool resume_run( );
 		void forget_lead_in( );
 		void count_try( );
 
@@ -209,8 +232,10 @@ namespace p2sr::takeover {
 		setting_id_t m_point_setting{ invalid_setting };
 		setting_id_t m_lead_in_setting{ invalid_setting };
 
-		// the run, and what the last answer about it was for.
+		// the run, the other robot's half of it when both are played, and what the last answer about it was for.
 		recorded_partner::Replay m_replay;
+		recorded_partner::Replay m_other;
+		robots_t                 m_robots;
 		PointList                m_points;
 		RunLoader                m_loader;
 		std::string              m_map;
@@ -226,16 +251,19 @@ namespace p2sr::takeover {
 		std::int32_t m_lead_in{ };
 		std::int32_t m_own_point{ -1 };
 		bool         m_picked{ };  // the key was pressed for it, and the next frame hands over
+		bool         m_alive{ };   // the robots it plays were alive in this run
 		char         m_point_name[ max_store_split_name ]{ };
 
 		float m_timescale{ 1.0f };  // the game's speed before the hurry
+		bool  m_fast{ };            // and it was changed
 		bool  m_covered{ };
 
-		// the savestate at the lead-in, the point and lead-in it is for, and the run's clock in it.
+		// the savestate at the lead-in, the point and lead-in it is for, and the run's clocks in it.
 		savestate_t                    m_savestate{ savestate_t::none };
 		std::int32_t                   m_kept_target{ -1 };
 		std::int32_t                   m_kept_lead_in{ };
 		recorded_partner::clock_save_t m_kept_clock;
+		recorded_partner::clock_save_t m_kept_other;
 		bool                           m_refused{ };  // none could be kept: the retries play the run again
 
 		// how often the player took over at a point, and the least they finished behind the run from there.

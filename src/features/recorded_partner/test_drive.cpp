@@ -84,14 +84,18 @@ namespace p2sr::recorded_partner {
 			return false;
 		}
 
-		// read on a thread of its own; only a drive with a body has links, which need the game's maps.
-		std::string game_root;
+		run_files_t files{ };
+		files.m_path  = path;
+		files.m_other = other;
+		files.m_ticks = run_ticks;
 
+		// only a drive with a body has links, which need the game's maps.
 		if( m_adapt && m_sources.m_game_root )
-			game_root = m_sources.m_game_root( );
+			files.m_game_root = m_sources.m_game_root( );
 
+		// read on a thread of its own.
 		drive_t& drive = m_drives[ slot ];
-		drive.m_replay.load( path, slot, run_ticks, other, game_root );
+		drive.m_replay.load( files, slot );
 		drive.m_run_ticks = run_ticks;
 		drive.m_shared    = false;
 		drive.m_checked   = -1;

@@ -118,11 +118,13 @@ namespace p2sr::recorded_partner {
 		const std::int32_t ran = std::max( server_tick - m_track_tick, 0 );
 
 		// what the runner did: it frees links and ties.
-		if( !m_exact ) {
+		if( m_adapts ) {
 			watch_ties( server_tick );
 			watch_links( server_tick );
-			skip_loitering( );
 		}
+
+		if( !m_exact )
+			skip_loitering( );
 
 		// the first link it may not pass.
 		const bool  stood = m_rate <= 0.0;
@@ -184,6 +186,45 @@ namespace p2sr::recorded_partner {
 		m_ring_ticks[ slot ]  = server_tick;
 		m_runner_before       = m_watched.m_position;
 		m_runner_before_known = m_watched.m_known;
+	}
+
+	void Replay::keep_in_step( bool in_step ) {
+		if( in_step == m_in_step )
+			return;
+
+		m_in_step = in_step;
+
+		if( !m_adapts )
+			return;
+
+		m_exact = in_step;
+
+		if( in_step || m_start_tick < 0 )
+			return;
+
+		settle_the_past( );
+		console_detail( "[p2sr] %s: goes by its own timing from track tick %.1f\n", m_name, track( ) );
+	}
+
+	// both robots were on the run up to here, so what the runner had done by now is done, also where a hurried frame
+	// ran past it.
+	void Replay::settle_the_past( ) {
+		const std::int32_t now = whole_tick( );
+
+		for( std::size_t index = 0; index < m_demo.m_links.size( ); ++index ) {
+			const link_t& link = m_demo.m_links[ index ];
+
+			// where the runner has to be is read again.
+			const bool lasts = link.m_side == link_side_t::wait || kept( link );
+
+			if( lasts && link.m_made <= now )
+				m_states[ index ].m_free = true;
+		}
+
+		for( std::size_t index = 0; index < m_demo.m_ties.size( ); ++index ) {
+			if( m_demo.m_ties[ index ].m_touch.m_last <= now )
+				m_tie_states[ index ].m_over = true;
+		}
 	}
 
 	// -- the links --
@@ -373,7 +414,7 @@ namespace p2sr::recorded_partner {
 
 		for( const body_item_t& item : m_demo.m_items ) {
 			// only a door or moving part still ahead.
-			if( m_exact || item.m_state < 0 || now >= static_cast< double >( item.m_tick ) )
+			if( !m_adapts || item.m_state < 0 || now >= static_cast< double >( item.m_tick ) )
 				continue;
 
 			// asking whether it is open keeps since when it is.

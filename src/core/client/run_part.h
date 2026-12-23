@@ -1,5 +1,6 @@
 #pragma once
 
+#include "boards/board_runs.h"
 #include "bridge/savestate_service.h"
 #include "callback.h"
 #include "challenge_mode/cm_finish_screen.h"
@@ -98,6 +99,9 @@ namespace p2sr {
 		ghost::demo_state_t    ghost_demo( const char* map, timer::comparison_t comparison, robot_t robot, char* path,
 		                                   std::size_t size );
 
+		// the boards' answer about a run's demo, as the ghost knows it.
+		static ghost::demo_state_t demo_state( boards::run_status_t status ) noexcept;
+
 		// run_instant.cpp: what an instant restart asks of the client.
 		instant_restart::sources_t instant_restart_sources( );
 
@@ -125,17 +129,23 @@ namespace p2sr {
 
 		// run_takeover.cpp: the run a takeover plays, and what it asks of the client.
 		takeover::takeover_sources_t takeover_sources( );
-		ghost::demo_state_t          takeover_demo( const char* map, std::string& path, std::int32_t& ticks );
-		ghost::demo_state_t          local_pb_demo( const char* map, std::string& path, std::int32_t& ticks ) const;
-		std::uint32_t                takeover_revision( ) const;
-		bool                         restart_for_takeover( );
-		bool                         cheats_for_takeover( );
-		bool                         can_cover_takeover( ) const;
-		bool                         can_keep_lead_in( ) const;
-		bool                         request_lead_in( bool load );
-		void                         lead_in_done( const savestate_done_t& result );
-		void                         show_takeover_state( );
-		bool                         switch_takeover( );
+		takeover::robots_t           takeover_robots( ) const;
+		ghost::demo_state_t          takeover_demo( const char* map, const takeover::robots_t& robots,
+		                                            recorded_partner::run_files_t& files );
+		ghost::demo_state_t          compared_demo( const char* map, recorded_partner::run_files_t& files );
+		ghost::demo_state_t          partner_run( recorded_partner::run_files_t& files ) const;
+		ghost::demo_state_t both_demos( const char* map, std::int32_t slot, recorded_partner::run_files_t& files );
+		ghost::demo_state_t local_pb_demo( const char* map, recorded_partner::run_files_t& files ) const;
+		std::uint32_t       takeover_revision( ) const;
+		void                start_run_at( std::int32_t tick );
+		bool                restart_for_takeover( );
+		bool                cheats_for_takeover( );
+		bool                can_cover_takeover( ) const;
+		bool                can_keep_lead_in( ) const;
+		bool                request_lead_in( bool load );
+		void                lead_in_done( const savestate_done_t& result );
+		void                show_takeover_state( );
+		bool                switch_takeover( );
 
 		// run_start.cpp: the steps of a start, a level start and a map load.
 		bool partner_ready( ) const;
