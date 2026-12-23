@@ -57,13 +57,10 @@ namespace p2sr {
 	// (docs/re/savestates_online.md, "The connection").
 	bool nothing_reliable_waits( const void* channel, const game::online_guest_layout_t& layout ) noexcept;
 
-	// a host's savestates while an online coop guest is connected (#1624,
-	// docs/re/savestates_online.md). a load puts the server's end of the
-	// connection back while the guest's goes on, so this keeps the channel's
-	// counters over it, lets it run only while nothing reliable is on its way,
-	// and has the guest sent one full update of the loaded world. it runs only
-	// while a savestate waits, plus once per packet of a client since the
-	// first one. game thread only.
+	// a host's savestates while an online coop guest is connected
+	// (docs/re/savestates_online.md): a load keeps the channel's counters, runs only
+	// while nothing reliable is on its way, and has the guest sent one full update of
+	// the loaded world. game thread only.
 	class OnlineGuest {
 	public:
 		OnlineGuest( ) = default;

@@ -287,13 +287,10 @@ namespace p2sr {
 		bridge->m_transition_fadeout.call_original( command );
 	}
 
-	// playvideo_exitcommand_nointerrupt <video> <exit command>: a
-	// logic_playmovie's movie, live or replayed from a demo. the AMC intro
-	// opens as the game opens it, then the game's stopvideos closes
-	// it at once, which runs its exit command as a runner's own does. called
-	// directly: the server sent this command, and the engine refuses a
-	// queued stopvideos from it (no FCVAR_SERVER_CAN_EXECUTE). stopvideos
-	// reads no arguments, so it gets this command's.
+	// playvideo_exitcommand_nointerrupt <video> <exit command>: a logic_playmovie's
+	// movie, live or replayed from a demo. the AMC intro opens as the game opens it,
+	// then stopvideos closes it at once, which runs its exit command. called directly:
+	// the engine refuses a queued stopvideos from a command the server sent.
 	void P2SR_CDECL EngineBridge::IntroVideoCommand( const sdk::CCommand& command ) {
 		EngineBridge* bridge = m_instance;
 		if( !bridge )
@@ -341,7 +338,8 @@ namespace p2sr {
 	// the host's half of the channel, once per server tick: read the
 	// guest's setting now and then, and say hello once it says P2SR.
 	void EngineBridge::coop_game_frame( ) {
-		if( m_role != coop_role_t::host || m_game_state->m_splitscreen || !m_engine_server || !m_server_globals )
+		const bool online_host = m_role == coop_role_t::host && !m_game_state->m_splitscreen;
+		if( !online_host || !m_engine_server || !m_server_globals )
 			return;
 
 		if( m_host_poll ) {

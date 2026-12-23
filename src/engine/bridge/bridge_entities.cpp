@@ -137,7 +137,8 @@ namespace p2sr {
 
 	bool EngineBridge::paint_at( const vector_t& place, std::int32_t& power ) const noexcept {
 		const bool traces = m_signatures && m_signatures->engine_server_sphere_trace_paint_surface_slot != 0;
-		if( !server_here( ) || !traces || !m_engine_server || !m_model_info )
+		const bool ready  = m_engine_server && m_model_info;
+		if( !server_here( ) || !traces || !ready )
 			return false;
 
 		// the world's model is the first the map precaches.

@@ -205,12 +205,9 @@ namespace p2sr {
 		expired,  // the menu never came: the start is dropped
 	};
 
-	// a challenge mode chamber asked for while a map runs. leaving a map ends
-	// every match session, the one a start made just before too, so the
-	// chamber's session has to be made at the menu (docs/re/frontend.md): the
-	// bridge leaves the map, and this says when the menu is there. it starts
-	// on the second frame in a row at the menu, as the run-finished panel's
-	// Next chamber does, and gives up when the menu doesn't come.
+	// a challenge mode chamber asked for while a map runs. leaving a map ends every
+	// match session, so the bridge leaves it first and this says when the menu is
+	// there (docs/re/frontend.md): on the second frame in a row at the menu.
 	class ChallengeStart {
 	public:
 		// frames a start waits for the menu before it is dropped.
@@ -266,12 +263,9 @@ namespace p2sr {
 	// nothing is left of it or out is too small.
 	bool second_player_name_command( const char* name, char* out, std::size_t size ) noexcept;
 
-	// the playdemo line for a demo at path: true and the command in out when
-	// path ends in .dem (any case) and has no character that would break the
-	// console line (quote, semicolon, newline). The command keeps the .dem:
-	// playdemo adds it only to a name without an extension, so a name with
-	// another dot ("..._2.83") would lose it. An absolute path plays
-	// from anywhere, the user data folder included.
+	// the playdemo line for a demo at path; false when path doesn't end in .dem (any
+	// case) or has a character that would break the console line. the command keeps
+	// the .dem: playdemo adds it only to a name without a dot.
 	bool play_demo_command( const char* path, char* out, std::size_t size ) noexcept;
 
 	// ---- user commands ---------------------------------------------------
@@ -316,13 +310,8 @@ namespace p2sr {
 
 	// ---- a server entity for a feature -----------------------------------
 
-	// one of the server's entities as a feature sees it: its class name
-	// (the server's, prop_weighted_cube; it lives as long as the entity),
-	// where it is and how it moves.
-	// a portal's own fields (docs/re/portal_placement.md): the
-	// linkage group of its pair (the one its portal gun has), and whether
-	// it is the pair's second and placed; a portal gun's linkage group; a
-	// player's active weapon. -1 where the entity has none.
+	// one of the server's entities as a feature sees it. m_class lives as long as the
+	// entity; what an entity doesn't have is -1 (docs/re/portal_placement.md).
 	struct server_entity_t {
 		const char*  m_class;
 		vector_t     m_position;

@@ -877,13 +877,13 @@ namespace p2sr {
 		if( !bridge || !bridge->m_trace )
 			return;
 
-		const char* text = command.ArgC( ) == 2 ? command.Arg( 1 ) : nullptr;
-		if( !text || ( text[ 0 ] != '0' && text[ 0 ] != '1' ) || text[ 1 ] ) {
+		const std::string_view text = command.ArgC( ) == 2 ? command.Arg( 1 ) : "";
+		if( text != "0" && text != "1" ) {
 			console_print( "[p2sr] usage: p2sr_trace 0|1\n" );
 			return;
 		}
 
-		bridge->m_trace( bridge->m_trace_context, text[ 0 ] == '1' );
+		bridge->m_trace( bridge->m_trace_context, text == "1" );
 	}
 
 	const char* EngineBridge::key_binding( std::int32_t code ) const noexcept {

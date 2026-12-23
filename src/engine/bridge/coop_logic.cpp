@@ -27,7 +27,14 @@ namespace p2sr {
 	}
 
 	const char* coop_role_name( coop_role_t role ) noexcept {
-		return role == coop_role_t::host ? "host" : role == coop_role_t::guest ? "guest" : "none";
+		switch( role ) {
+		case coop_role_t::host:
+			return "host";
+		case coop_role_t::guest:
+			return "guest";
+		default:
+			return "none";
+		}
 	}
 
 	const char* coop_link_name( coop_link_t link ) noexcept {
@@ -188,7 +195,11 @@ namespace p2sr {
 		std::size_t length{ };
 		for( const char* character = text; *character; ++character, ++length ) {
 			const auto value = static_cast< unsigned char >( *character );
-			if( length >= max_coop_line || value < 0x20 || value > 0x7e || value == '"' || value == ';' )
+			if( length >= max_coop_line || value < 0x20 || value > 0x7e )
+				return false;
+
+			// either would end the console command it goes in.
+			if( value == '"' || value == ';' )
 				return false;
 		}
 
@@ -278,7 +289,8 @@ namespace p2sr {
 	}
 
 	bool CoopPartnerTracker::host_setting( const char* value ) noexcept {
-		if( m_role != coop_role_t::host || m_splitscreen || !m_present || !host_reads_setting( ) )
+		const bool guest_here = m_role == coop_role_t::host && !m_splitscreen && m_present;
+		if( !guest_here || !host_reads_setting( ) )
 			return false;
 
 		std::int32_t protocol{ };
@@ -402,7 +414,10 @@ namespace p2sr {
 	}
 
 	float button_move( std::uint32_t buttons, std::uint32_t positive, std::uint32_t negative ) noexcept {
-		return ( ( buttons & positive ) ? 1.0f : 0.0f ) - ( ( buttons & negative ) ? 1.0f : 0.0f );
+		const float forth = buttons & positive ? 1.0f : 0.0f;
+		const float back  = buttons & negative ? 1.0f : 0.0f;
+
+		return forth - back;
 	}
 
 }

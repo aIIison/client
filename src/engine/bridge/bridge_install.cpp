@@ -173,12 +173,9 @@ namespace p2sr {
 	}
 
 	// a test run's config stays out of the player's Steam Cloud
-	// (docs/re/cloud_config.md): the config writer copies each file it
-	// writes into remote storage only while cl_cloud_settings' value
-	// has bit 0 set. the value is set directly, as SetValue's change
-	// callback would write it into the player's registry. kept until
-	// the game exits: its config is written at quit before the hooks
-	// come out.
+	// (docs/re/cloud_config.md). the value is set directly, as SetValue's change
+	// callback would write it into the player's registry, and kept until the game
+	// exits: its config is written after the hooks come out.
 	void EngineBridge::turn_cloud_config_off( ) {
 		con_var_t* cloud = m_commands.find_variable( "cl_cloud_settings" );
 		if( cloud && cloud->m_parent ) {
@@ -246,8 +243,11 @@ namespace p2sr {
 			                 ? held_problem
 			                 : "savestates: the held keys can't be kept through a load; a load lets go of every key" );
 
-		if( m_savestates.available( ) &&
-		    !( m_signatures && m_modules.m_engine && m_online_guest.install( m_modules.m_engine, *m_signatures ) ) )
+		if( !m_savestates.available( ) )
+			return;
+
+		const bool known = m_signatures && m_modules.m_engine;
+		if( !known || !m_online_guest.install( m_modules.m_engine, *m_signatures ) )
 			add_problem(
 			    "savestates: a guest's connection wasn't recognized in this engine; they stay off in online coop" );
 	}

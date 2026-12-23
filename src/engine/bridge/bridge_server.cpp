@@ -124,12 +124,10 @@ namespace p2sr {
 		m_challenge_at_init = challenge;
 	}
 
-	// the end flags' spawner reads sv_bonus_challenge's integer straight
-	// from the variable during level init (docs/re/engine_events.md), so
-	// writing the value fields is enough for it. the text stays as it was:
-	// the console set at level start (Client::level_started) then sees a
-	// change if there is one, puts the text in step and sends the value to
-	// a guest.
+	// the end flags' spawner reads sv_bonus_challenge's integer straight from the
+	// variable during level init (docs/re/engine_events.md), so writing the value
+	// fields is enough. the text stays: the console set at level start then puts it in
+	// step and tells a guest.
 	bool P2SR_THISCALL_HOOK EngineBridge::LevelInit( void* self P2SR_EDX, const char* map, const char* entities,
 	                                                 const char* old_level, const char* landmark, bool load_game,
 	                                                 bool background ) {
@@ -176,8 +174,15 @@ namespace p2sr {
 		const char* class_name  = self->m_iClassname( );
 		char        parameter[ 256 ];
 		format_variant( value, parameter, sizeof( parameter ) );
-		bridge->m_events->dispatch( entity_input_event_t{ target_name ? target_name : "", class_name ? class_name : "",
-		                                                  input ? input : "", parameter, bridge->current_tick( ) } );
+
+		// the event has no null texts.
+		entity_input_event_t event{ };
+		event.m_target_name = target_name ? target_name : "";
+		event.m_class_name  = class_name ? class_name : "";
+		event.m_input_name  = input ? input : "";
+		event.m_parameter   = parameter;
+		event.m_tick        = bridge->current_tick( );
+		bridge->m_events->dispatch( event );
 	}
 
 	void EngineBridge::set_run_start( std::int32_t tick ) noexcept {
@@ -272,13 +277,10 @@ namespace p2sr {
 		m_original_process_usercmds.load( std::memory_order_acquire )( self, commands, count, total, dropped, paused );
 	}
 
-	// the end flags' touch handler runs while a player touches them; the
-	// first touch per player per level is the event. in single player the
-	// game submits its time from inside this call, so that is where the
-	// timer stops finished. in coop the run ends when both players' flags
-	// are in, inside the second one's call: the game's own result
-	// message comes only in a match session without cheats, so the timer
-	// doesn't wait for it.
+	// the end flags' touch handler runs while a player touches them; the first touch
+	// per player per level is the event. the timer stops inside this call too: in
+	// single player the game submits its time from it, in coop both players' flags are
+	// in with the second one's.
 	void P2SR_THISCALL_HOOK EngineBridge::EndNodeTouch( void* self P2SR_EDX, void* other ) {
 		EngineBridge* bridge = active( );
 		if( !bridge ) {

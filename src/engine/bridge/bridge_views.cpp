@@ -179,22 +179,12 @@ namespace p2sr {
 		if( m_hooks_removed || !m_game_state || !m_engine_client )
 			return false;
 
-		// the same player as the game state's (update_game_state): the
-		// client's entity where the server's isn't read, and a demo's
-		// recording player, the client's local one while it plays.
+		// the same player as the game state's: the client's entity where the
+		// server's isn't read, and while a demo plays.
 		const game_state_t& state     = *m_game_state;
 		const bool          no_server = state.m_coop_role == coop_role_t::guest && !m_server_active;
-		if( state.m_demo_playback || m_client_view_slot >= 0 || no_server ) {
-			const std::int32_t local = m_client_view_slot >= 0 ? m_client_view_slot + 1
-			                                                   : m_engine_client->GetLocalPlayer( );
-
-			void* entity = m_client_fields.m_view_offset.known( ) ? client_entity( local ) : nullptr;
-			if( !entity )
-				return false;
-
-			offset = m_client_fields.m_view_offset.of( entity );
-			return true;
-		}
+		if( state.m_demo_playback || m_client_view_slot >= 0 || no_server )
+			return client_view_offset( offset );
 
 		const std::int32_t slot   = state.m_splitscreen ? controlled_slot( ) : 0;
 		sdk::CBasePlayer*  entity = m_server_active ? player_entity( slot ) : nullptr;
@@ -202,17 +192,8 @@ namespace p2sr {
 			return false;
 
 		// every player is the same class: its data description names the field.
-		if( !m_view_offset_looked ) {
-			m_view_offset_looked = true;
-
-			if( game::portal2_engine_signatures( ).base_entity_get_data_desc_map_slot )
-				m_view_offset = field_offset( entity->GetDataDescMap( ), "m_vecViewOffset",
-				                              sdk::field_type_t::vector_type );
-
-			if( !m_view_offset.known( ) )
-				add_problem(
-				    "engine bridge: the player's view offset field wasn't found; the HUD's position shows no eye" );
-		}
+		if( !m_view_offset_looked )
+			find_view_offset( *entity );
 
 		if( !m_view_offset.known( ) )
 			return false;
@@ -221,10 +202,31 @@ namespace p2sr {
 		return true;
 	}
 
+	bool EngineBridge::client_view_offset( vector_t& offset ) const noexcept {
+		const bool         slot_read = m_client_view_slot >= 0;
+		const std::int32_t local     = slot_read ? m_client_view_slot + 1 : m_engine_client->GetLocalPlayer( );
+		const void*        entity    = m_client_fields.m_view_offset.known( ) ? client_entity( local ) : nullptr;
+		if( !entity )
+			return false;
+
+		offset = m_client_fields.m_view_offset.of( entity );
+		return true;
+	}
+
+	void EngineBridge::find_view_offset( sdk::CBasePlayer& player ) noexcept {
+		m_view_offset_looked = true;
+
+		if( game::portal2_engine_signatures( ).base_entity_get_data_desc_map_slot )
+			m_view_offset = field_offset( player.GetDataDescMap( ), "m_vecViewOffset", sdk::field_type_t::vector_type );
+
+		if( !m_view_offset.known( ) )
+			add_problem(
+			    "engine bridge: the player's view offset field wasn't found; the HUD's position shows no eye" );
+	}
+
 	bool EngineBridge::crosshair_drawn( std::int32_t slot, bool& shown ) const noexcept {
-		const std::int8_t drawn =
-		    m_crosshair_drawn[ view_slot( m_game_state && m_game_state->m_splitscreen, slot ) ].load(
-		        std::memory_order_relaxed );
+		const bool        split = m_game_state && m_game_state->m_splitscreen;
+		const std::int8_t drawn = m_crosshair_drawn[ view_slot( split, slot ) ].load( std::memory_order_relaxed );
 		if( drawn < 0 || !m_crosshair_should_draw.installed( ) )
 			return false;
 
@@ -233,7 +235,8 @@ namespace p2sr {
 	}
 
 	bool EngineBridge::split_view_centre( std::int32_t slot, std::int32_t& x, std::int32_t& y ) const noexcept {
-		if( slot < 0 || slot > 1 || !m_game_state || !m_game_state->m_splitscreen )
+		const bool split = m_game_state && m_game_state->m_splitscreen;
+		if( !split || slot < 0 || slot > 1 )
 			return false;
 
 		// seen in this frame or the one before: the views are drawn after
@@ -254,14 +257,15 @@ namespace p2sr {
 	// asks its own panel with that slot active.
 	bool P2SR_THISCALL_HOOK EngineBridge::CrosshairShouldDraw( void* self P2SR_EDX ) {
 		const bool    shown  = m_original_crosshair_should_draw.load( std::memory_order_acquire )( self );
-		EngineBridge* bridge = m_instance;
-		if( bridge && !bridge->m_hooks_removed ) {
-			const bool split = bridge->m_game_state->m_splitscreen && bridge->m_engine_client;
-			const auto slot  = split ? view_slot( true, bridge->m_engine_client->GetActiveSplitScreenPlayerSlot( ) )
-			                         : std::uint8_t{ 0 };
-			bridge->m_crosshair_drawn[ slot ].store( shown ? 1 : 0, std::memory_order_relaxed );
-		}
+		EngineBridge* bridge = active( );
+		if( !bridge )
+			return shown;
 
+		std::uint8_t slot{ };
+		if( bridge->m_game_state->m_splitscreen && bridge->m_engine_client )
+			slot = view_slot( true, bridge->m_engine_client->GetActiveSplitScreenPlayerSlot( ) );
+
+		bridge->m_crosshair_drawn[ slot ].store( shown ? 1 : 0, std::memory_order_relaxed );
 		return shown;
 	}
 }

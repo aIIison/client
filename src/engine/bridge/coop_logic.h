@@ -14,12 +14,10 @@ namespace p2sr {
 	// from the hooks so the tests can drive them without the game. nothing
 	// here allocates.
 
-	// the userinfo setting every P2SR client sets: a P2SR host reads it from
-	// its guest, a stock host stores it and never reads it. its value is the
-	// coop protocol: 1 the first, 2 adds the host swap, 3 sets every
-	// link setting at start (below), 4 adds the guest's requests (below),
-	// the first its bookmarks.
-	// any number from 1 up is a P2SR client, so an older partner still links.
+	// the userinfo setting every P2SR client sets: a P2SR host reads it from its
+	// guest, a stock host only stores it. its value is the coop protocol: 1 the first,
+	// 2 adds the host swap, 3 sets every link setting at start, 4 adds the guest's
+	// requests. any number from 1 up is a P2SR client.
 	inline constexpr const char*  coop_setting{ "p2sr_coop" };
 	inline constexpr std::int32_t coop_protocol{ 4 };
 
@@ -104,13 +102,9 @@ namespace p2sr {
 		float       m_choke;    // the share of the server's updates it held back, 0 to 1
 	};
 
-	// the connection from the channel that holds it: a host's own to its
-	// guest on the server (VEngineServer GetPlayerNetInfo), a guest's or a
-	// split screen's own to the server (VEngineClient GetNetChannelInfo).
-	// the flows are those the game's own net_graph and scoreboard read: the
-	// ping on the way out, the loss on the way in, and the choke on the
-	// server's way out (the host's outgoing flow, the guest's incoming one).
-	// a number that isn't finite reads 0; the shares stay in 0 to 1.
+	// the connection from the channel that holds it: a host's to its guest on the
+	// server, else the client's own to the server. the same flows as the game's
+	// net_graph reads. a number that isn't finite reads 0; the shares stay in 0 to 1.
 	coop_connection_t read_coop_connection( coop_role_t role, bool splitscreen,
 	                                        sdk::INetChannelInfo* channel ) noexcept;
 
@@ -254,12 +248,10 @@ namespace p2sr {
 		std::uint32_t  m_setting_reads{ };
 	};
 
-	// a coop guest's own buttons: the server's user commands aren't
-	// in its process, so the bridge wraps the client's '+' and '-' button
-	// commands ("+jump", "-jump", ...) and keeps their state here, per
-	// splitscreen slot, the way the public SDK's kbutton_t does: up to two
-	// keys hold a button, a press typed at the console (no key) counts as
-	// one key, and a release typed at the console lets go of every key.
+	// a coop guest's own buttons: its user commands are read by a server in another
+	// process, so the bridge wraps the client's '+' and '-' commands and keeps their
+	// state here, per splitscreen slot. two keys may hold a button; one typed at the
+	// console counts as a key, and its release lets go of all.
 	inline constexpr std::size_t client_button_count{ 9 };
 	inline constexpr std::size_t client_button_slots{ 2 };
 
