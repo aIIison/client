@@ -5,7 +5,6 @@
 #include "engine_signatures.h"
 #include "fixes_signatures.h"
 #include "game_profile.h"
-#include "platform_signatures.h"
 
 // puts every fix into the running game, hands them the display adjustments, and takes them out again.
 
@@ -199,17 +198,12 @@ namespace p2sr {
 		              "unfocused game still slows down",
 		              "no_focus_sleep: not ported to this OS yet; an unfocused game still slows down" ) );
 
-		// the mouse, read on a thread of its own.
-		require( m_raw_mouse.install( m_modules, m_interfaces.cvar( ) ),
-		         why( game::portal2_platform_signatures( ).raw_mouse_accumulators_code,
-		              "raw_mouse_thread: the input system's mouse code wasn't found on this build; the game reads the "
-		              "mouse itself",
-		              "raw_mouse_thread: not ported to this OS yet; the game reads the mouse itself" ) );
-
-		// the viewsnaps' count divider still works without that thread, on Linux, through a read of its
-		// own. the client says so when it isn't there (fixes_installed).
-		if( !m_raw_mouse.installed( ) )
-			m_raw_mouse.install_mouse_delta( m_modules, m_interfaces.engine_client( ) );
+		// the mouse, read on a thread of its own. on Linux the game's read of the mouse comes first: the viewsnaps' count
+		// divider works there without the thread too, and the client says so when it isn't there (fixes_installed).
+		m_raw_mouse.install_mouse_delta( m_modules, m_interfaces.engine_client( ) );
+		require(
+		    m_raw_mouse.install( m_modules, m_interfaces.cvar( ) ),
+		    "raw_mouse_thread: the game's mouse code wasn't found on this build; the game reads the mouse itself" );
 
 		// the view's drift while the mouse is still.
 		require( m_angle_decay.install( m_modules, m_interfaces.entity_list( ) ),

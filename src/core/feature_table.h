@@ -362,8 +362,8 @@ namespace p2sr {
 	      run_status_t::allowed, feature_group_t::client },
 	    { "raw_mouse_thread", 1, 1,
 	      "read the mouse on a thread of its own, so a 4000 or 8000 Hz mouse no longer costs frame rate; the game gets "
-	      "the same mouse movement on the same frames, and menus, clicks and the wheel work as before (Windows, with "
-	      "m_rawinput 1)",
+	      "the same mouse movement on the same frames, and menus, clicks and the wheel work as before (with m_rawinput "
+	      "1)",
 	      run_status_t::allowed, feature_group_t::performance },
 	    { "low_latency", 1, 1,
 	      "start each frame just in time when frames would queue behind the GPU or the display, so less time passes "

@@ -373,10 +373,10 @@ namespace p2sr {
 			return;
 		}
 
-		std::snprintf( out, size, "%llu reports in %llu batches, %llu reads, legacy %s, game had 0x%x%s, %llu reclaims",
-		               printed( thread.reports( ) ), printed( thread.batches( ) ), printed( m_raw_mouse.reads( ) ),
-		               thread.legacy_off( ) ? "off" : "on", static_cast< unsigned >( thread.game_flags( ) ),
-		               thread.game_registered( ) ? "" : " (none)", printed( thread.reclaims( ) ) );
+		char shared[ 96 ]{ };
+		thread.describe( shared, sizeof( shared ) );
+		std::snprintf( out, size, "%llu reports in %llu batches, %llu reads, %s", printed( thread.reports( ) ),
+		               printed( thread.batches( ) ), printed( m_raw_mouse.reads( ) ), shared );
 	}
 
 	void Fixes::describe( feature_t which, char* out, std::size_t size ) const {

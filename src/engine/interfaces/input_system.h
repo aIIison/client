@@ -33,8 +33,8 @@ namespace p2sr::sdk {
 		static constexpr std::size_t button_code_to_string_slot{ 29 };
 		static constexpr std::size_t string_to_button_code_slot{ 31 };
 
-		// Windows only (docs/re/raw_mouse.md). raw_mouse hooks poll_input_state_slot and
-		// raw_mouse_accumulators_slot, and checks the code of the other three before it reads InputSystemMouse.
+		// Windows only (docs/re/raw_mouse.md). raw_mouse hooks raw_mouse_accumulators_slot, and checks the code of
+		// the other three before it reads InputSystemMouse.
 		static constexpr std::size_t attached_window_slot{ 41 };    // the window the input system is attached to
 		static constexpr std::size_t set_cursor_icon_slot{ 44 };    // the cursor it shows; null hides it
 		static constexpr std::size_t set_mouse_capture_slot{ 46 };  // the window that holds the mouse; null frees it
@@ -83,5 +83,17 @@ namespace p2sr::sdk {
 	static_assert( offsetof( InputSystemMouse, m_nRawMouseY ) == 0x3dc0 );
 	static_assert( offsetof( InputSystemMouse, m_hCaptureWnd ) == 0x3dc4 );
 	static_assert( offsetof( InputSystemMouse, m_hCursor ) == 0x3e60 );
+
+	// the launcher's SDL manager on Linux (launcher.so 279807f4…, docs/re/raw_mouse.md): the mouse's movement since the
+	// game last read it.
+	struct CSDLMgr {
+		static constexpr std::size_t get_mouse_delta_slot{ 21 };  // hands the sums out, scaled, and zeroes them
+
+		std::uint8_t m_pad0[ 0x24 ];
+		int          m_nMouseX;  // the sums, to which the event pump adds each SDL_MOUSEMOTION
+		int          m_nMouseY;
+	};
+	static_assert( offsetof( CSDLMgr, m_nMouseX ) == 0x24 );
+	static_assert( offsetof( CSDLMgr, m_nMouseY ) == 0x28 );
 
 }

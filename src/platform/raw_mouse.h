@@ -12,12 +12,13 @@ namespace p2sr {
 	namespace sdk {
 		class ICvar;
 		class IVEngineClient;
+		struct CSDLMgr;
 		struct InputSystemMouse;
 	}
 
 	struct ConVar;
 
-	// whether the game holds the mouse for mouse look: captured, the cursor hidden (a level
+	// Windows: whether the game holds the mouse for mouse look: captured, the cursor hidden (a level
 	// with no menu, console or client screen open) and m_rawinput 1. only then may the thread
 	// take Windows' legacy mouse messages away.
 	inline bool raw_mouse_game_capture( bool captured, bool cursor_hidden, int raw_input ) noexcept {
@@ -148,9 +149,9 @@ namespace p2sr {
 			divider.apply( x, y );
 	}
 
-	// the game's reads of the mouse (docs/re/raw_mouse.md): raw_mouse_thread, which on Windows
-	// takes a 4000 to 8000 Hz mouse's reports off the game thread and hands it the same counts
-	// in the same frames, and the count divider on both OSes.
+	// the game's reads of the mouse (docs/re/raw_mouse.md): raw_mouse_thread, which takes a 4000 to
+	// 8000 Hz mouse's reports off the game thread and hands it the same counts in the same frames,
+	// and the count divider.
 	class RawMouse {
 	public:
 		RawMouse( ) = default;
@@ -158,27 +159,27 @@ namespace p2sr {
 		RawMouse( const RawMouse& )            = delete;
 		RawMouse& operator=( const RawMouse& ) = delete;
 
-		// hooks the input system's read and raw mouse getter once their code matches the
-		// fields it reads; false, changing nothing, when this OS has no signatures or the code
-		// differs.
-		bool install( const portal2_modules_t& modules, sdk::ICvar* cvar );
-
-		// hooks the engine client's mouse read, for the count divider alone; false, changing
-		// nothing, when this OS's client doesn't read the mouse there or the code differs.
+		// Linux, before install: hooks the engine client's mouse read, which is all the count
+		// divider needs; false, changing nothing, on Windows, whose client doesn't read the
+		// mouse there, and when the code differs.
 		bool install_mouse_delta( const portal2_modules_t& modules, sdk::IVEngineClient* engine_client );
+
+		// what the thread needs: the input system's read, and the place its counts go to, once
+		// their code matches the fields it uses; false, changing nothing, when it differs.
+		bool install( const portal2_modules_t& modules, sdk::ICvar* cvar );
 		void remove( );
 
 		// starts or stops the thread. game thread.
 		void set_enabled( bool enabled );
 
 		bool installed( ) const noexcept {
-			return m_poll.installed( ) && m_accumulators.installed( );
+			return m_poll.installed( );
 		}
 
 		// the game's read of the mouse goes through the count divider, and the reads it drops
 		// are told apart.
 		bool divider_installed( ) const noexcept {
-			return ( installed( ) && m_taken_return && m_cleared_return ) || m_mouse_delta.installed( );
+			return ( m_accumulators.installed( ) && m_taken_return && m_cleared_return ) || m_mouse_delta.installed( );
 		}
 
 		bool running( ) const noexcept {
@@ -230,16 +231,23 @@ namespace p2sr {
 		static void P2SR_THISCALL_HOOK GetRawMouseAccumulators( void* self P2SR_EDX, int* x, int* y );
 		static void P2SR_THISCALL_HOOK GetMouseDelta( void* self P2SR_EDX, int* x, int* y, bool ignore_next );
 
-		void start( );
-		void stop( );
-		void follow_capture( ) noexcept;
+		bool install_poll( const portal2_modules_t& modules, void** input_system );
+		bool install_accumulators( const portal2_modules_t& modules, sdk::ICvar* cvar, void** input_system );
+		bool find_launcher( );
+
+		void  start( void* window );
+		void  stop( );
+		void  latch( ) noexcept;
+		void  after_poll( );
+		void* game_window( bool& holds_mouse ) noexcept;
 
 		static RawMouse* m_instance;
 
 		VmtHook                m_poll;
 		VmtHook                m_accumulators;
 		VmtHook                m_mouse_delta;
-		sdk::InputSystemMouse* m_input{ };
+		sdk::InputSystemMouse* m_input{ };     // Windows
+		sdk::CSDLMgr*          m_launcher{ };  // Linux
 		sdk::ICvar*            m_cvar{ };
 		const ConVar*          m_raw_input{ };  // null until the client registers it
 		std::uint32_t          m_lookup_polls{ };
@@ -249,8 +257,7 @@ namespace p2sr {
 		CountDivider           m_divider;
 		bool                   m_wanted{ };   // the row is on
 		bool                   m_running{ };  // the thread holds the mouse
-		bool                   m_start_failed{ };
-		bool                   m_capture{ };  // what the thread was last told
+		bool                   m_failed{ };   // it couldn't, or gave the mouse up
 
 		// where the client's two dropped reads return to (Windows).
 		const void*   m_taken_return{ };
