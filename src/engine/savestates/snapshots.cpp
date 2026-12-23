@@ -723,6 +723,21 @@ namespace p2sr::savestates {
 		g_no_memory = true;
 	}
 
+	void file_closing( ) noexcept {
+		guards::files::closing_next( );
+	}
+
+	bool file_closed( const char* path ) {
+		const slot_mask_t writers = guards::files::closed( path );
+
+		for( std::size_t slot = 0; slot < slot_limit; ++slot ) {
+			if( writers & slot_bit( slot ) )
+				release( slot, false );
+		}
+
+		return !writers;
+	}
+
 	void drop( std::size_t slot ) {
 		if( slot < slot_limit )
 			release( slot, false );

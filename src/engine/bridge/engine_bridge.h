@@ -727,6 +727,7 @@ namespace p2sr {
 		void savestate_frame( bool in_map );
 		void end_level( );
 		void savestate_loaded( const savestate_trackers_t& trackers );
+		void follow_recording( const demo_recording_t& saved );
 		void trace_frame( );
 		void start_level( bool connected, bool in_game, bool loading );
 		void on_stage( int stage );

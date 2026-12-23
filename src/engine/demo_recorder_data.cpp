@@ -1,10 +1,12 @@
 #include "demo_recorder_data.h"
 
 #include "callback.h"
+#include "console.h"
 #include "console_capture.h"
 #include "console_commands.h"
 #include "interfaces.h"
 #include "os.h"
+#include "savestates/savestates.h"
 #include "text.h"
 #include "vmt.h"
 
@@ -89,15 +91,14 @@ namespace p2sr {
 
 		m_recorder  = nullptr;
 		m_cvar      = nullptr;
-		m_ready     = false;
-		m_file_open = false;
-		m_name[ 0 ] = '\0';
+		m_recording = { };
 	}
 
 	void DemoRecorderData::started( const char* name ) noexcept {
-		copy_text( m_name, name ? name : "" );
-		m_file_number = 1;
-		m_file_open   = false;
+		m_recording          = { };
+		m_recording.m_number = ++m_recordings;
+		m_recording.m_file   = 1;
+		copy_text( m_recording.m_name, name ? name : "" );
 
 		// a new recording's messages lead with zeros until the radial menu writes a cursor of its own.
 		m_cursor.fill( 0 );
@@ -108,11 +109,11 @@ namespace p2sr {
 	void DemoRecorderData::signon_state( int state, bool recording ) {
 		// a new level ends the open file.
 		if( state == signon_state_new ) {
-			m_ready = false;
+			m_recording.m_takes_data = false;
 
-			if( m_file_open ) {
+			if( m_recording.m_file_open ) {
 				close_file( true );
-				++m_file_number;
+				++m_recording.m_file;
 			}
 
 			return;
@@ -122,39 +123,84 @@ namespace p2sr {
 			return;
 
 		// in the level, a recording has its next file open and takes writes.
-		m_ready     = recording && m_recorder && m_name[ 0 ];
-		m_file_open = m_ready;
+		m_recording.m_takes_data = recording && m_recorder && m_recording.m_name[ 0 ];
+		m_recording.m_file_open  = m_recording.m_takes_data;
 
-		if( m_ready && m_file_listener.m_ready )
+		if( m_recording.m_takes_data && m_file_listener.m_ready )
 			m_file_listener.m_ready( m_file_listener.m_context );
 	}
 
 	void DemoRecorderData::stopped( ) {
-		m_ready = false;
+		m_recording.m_takes_data = false;
 
-		if( m_file_open )
+		if( m_recording.m_file_open )
 			close_file( false );
 
-		m_name[ 0 ] = '\0';
+		m_recording = { };
 	}
 
 	void DemoRecorderData::close_file( bool continues ) {
-		m_file_open = false;
+		m_recording.m_file_open = false;
 
 		const std::string path = file_path( );
-		if( m_file_listener.m_closed && !path.empty( ) )
-			m_file_listener.m_closed( m_file_listener.m_context, path.c_str( ), continues );
+		if( path.empty( ) )
+			return;
+
+		// a savestate from before now still writes into the file the engine closed: this one stays as it is.
+		const file_listener_t& listener = m_file_listener;
+		const bool             ours     = listener.m_ours && listener.m_ours( listener.m_context, path.c_str( ) );
+		if( !savestates::file_closed( ours ? path.c_str( ) : nullptr ) )
+			console_print( "[p2sr] savestates saved while %s was recording are gone: loading one would cut that demo\n",
+			               path.c_str( ) );
+
+		if( listener.m_closed )
+			listener.m_closed( listener.m_context, path.c_str( ), continues );
+	}
+
+	bool DemoRecorderData::savestate_loaded( const recording_t& saved ) {
+		const file_listener_t& listener = m_file_listener;
+		const bool             same     = saved.m_number == m_recording.m_number;
+
+		// the file goes on from the savestate, or nothing is recorded, now and then.
+		if( same && saved.m_file == m_recording.m_file ) {
+			m_recording = saved;
+			return true;
+		}
+
+		if( m_recording.m_number && listener.m_undone ) {
+			const std::string path = m_recording.m_file_open ? file_path( ) : std::string{ };
+			listener.m_undone( listener.m_context, path.c_str( ) );
+		}
+
+		m_recording = saved;
+
+		if( !saved.m_number )
+			return true;
+
+		// stopped since: whoever started it says whether it goes on.
+		const bool goes_on = listener.m_brought_back &&
+		                     listener.m_brought_back( listener.m_context, file_path( ).c_str( ) );
+
+		if( !goes_on && !same ) {
+			m_recording = { };
+			return false;
+		}
+
+		if( m_recording.m_takes_data && listener.m_ready )
+			listener.m_ready( listener.m_context );
+
+		return true;
 	}
 
 	std::string DemoRecorderData::file_path( ) const {
-		if( !m_name[ 0 ] )
+		if( !m_recording.m_name[ 0 ] )
 			return { };
 
 		// the engine's own "%s.dem" and "%s_%i.dem".
-		std::string name = m_name;
+		std::string name = m_recording.m_name;
 
-		if( m_file_number > 1 )
-			name += "_" + std::to_string( m_file_number );
+		if( m_recording.m_file > 1 )
+			name += "_" + std::to_string( m_recording.m_file );
 
 		name += ".dem";
 
@@ -166,7 +212,7 @@ namespace p2sr {
 	}
 
 	bool DemoRecorderData::ready( ) const {
-		return m_ready && static_cast< sdk::CDemoRecorder* >( m_recorder )->GetRecordingTick( ) >= 0;
+		return m_recording.m_takes_data && static_cast< sdk::CDemoRecorder* >( m_recorder )->GetRecordingTick( ) >= 0;
 	}
 
 	bool DemoRecorderData::write( const void* data, std::size_t size ) {
@@ -174,7 +220,7 @@ namespace p2sr {
 			return false;
 
 		const record_custom_data_fn_t original = m_original.load( std::memory_order_acquire );
-		if( !m_ready || !original )
+		if( !m_recording.m_takes_data || !original )
 			return false;
 
 		// the cursor comes first. the stock game hands callback 0's data to the coop radial menu as it plays the demo,

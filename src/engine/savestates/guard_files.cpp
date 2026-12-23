@@ -12,6 +12,7 @@
 #include <atomic>
 #include <cstring>
 #include <mutex>
+#include <utility>
 
 namespace p2sr::savestates::guards::files {
 
@@ -56,6 +57,7 @@ namespace p2sr::savestates::guards::files {
 		std::size_t             g_live{ };
 		std::size_t             g_used{ };
 		entry_t*                g_retired[ retired_tables ]{ };  // oldest first
+		std::uintptr_t          g_kept_file{ };  // the last written file closed since closing_next( ) that is kept open
 
 		std::size_t home( std::uintptr_t handle ) noexcept {
 			return static_cast< std::size_t >( ( ( handle >> 2 ) * 2654435761u ) & ( capacity - 1 ) );
@@ -279,11 +281,35 @@ namespace p2sr::savestates::guards::files {
 		// current timeline, and so does one that closed it before.
 		if( entry->m_state != state_t::open || closed_by_game( *entry ) ) {
 			entry->m_state = state_t::closed;
+
+			if( entry->m_object == object_t::written_file )
+				g_kept_file = handle;
+
 			return false;
 		}
 
 		remove( *entry );
 		return true;
+	}
+
+	void closing_next( ) noexcept {
+		std::lock_guard< std::recursive_mutex > guard{ g_mutex };
+		g_kept_file = 0;
+	}
+
+	slot_mask_t closed( const char* path ) {
+		std::uintptr_t file{ };
+		slot_mask_t    writers{ };
+		{
+			std::lock_guard< std::recursive_mutex > guard{ g_mutex };
+			file = std::exchange( g_kept_file, 0 );
+
+			// no savestate has it: it is closed.
+			if( const entry_t* const entry = file ? find( file ) : nullptr )
+				writers = entry->m_mask;
+		}
+
+		return writers && path && os::copy_file_to( file, path ) ? 0 : writers;
 	}
 
 	bool install( ) {

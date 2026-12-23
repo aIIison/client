@@ -95,6 +95,14 @@ namespace p2sr::savestates {
 	// the game quits: every savestate goes, and what they kept of the game.
 	void shutdown( );
 
+	// a file the engine closes stays open while a savestate refers to it, and a load writes into it again. so call
+	// file_closing( ) before it closes one that has to stay as it is (a demo), then file_closed( ).
+	void file_closing( ) noexcept;
+
+	// the file at path becomes a copy, which no load reaches. without a path, or when that fails, the savestates that
+	// refer to the file go instead: false then.
+	bool file_closed( const char* path );
+
 	// for the game tests: from now on a new savestate finds no memory for it.
 	void test_without_memory( ) noexcept;
 

@@ -375,8 +375,14 @@ namespace p2sr::demos {
 
 		m_files.start( );
 
-		if( m_sources.m_recorder )
-			m_sources.m_recorder->set_closed_listener( member_callback< &Demos::file_closed >, this );
+		if( m_sources.m_recorder ) {
+			DemoRecorder::recording_listener_t listener{ };
+			listener.m_context      = this;
+			listener.m_closed       = member_callback< &Demos::file_closed >;
+			listener.m_undone       = member_callback< &Demos::recording_undone >;
+			listener.m_brought_back = member_callback< &Demos::recording_brought_back >;
+			m_sources.m_recorder->set_recording_listener( listener );
+		}
 
 		// a level's attempt.
 		Events& events = *sources.m_events;
@@ -405,7 +411,7 @@ namespace p2sr::demos {
 				end_run( -1, false );
 
 			if( m_sources.m_recorder )
-				m_sources.m_recorder->set_closed_listener( nullptr, nullptr );
+				m_sources.m_recorder->set_recording_listener( { } );
 		}
 
 		m_files.stop( );
@@ -460,6 +466,37 @@ namespace p2sr::demos {
 			m_recording     = false;
 			m_run_recording = false;
 		}
+	}
+
+	// a savestate load went back to before the recording: it never happened, and its file has no end.
+	void Demos::recording_undone( const char* path ) {
+		m_recording     = false;
+		m_run_recording = false;
+
+		if( path[ 0 ] )
+			m_files.post( [ file = std::string{ path } ] { remove_demo( file, false ); } );
+	}
+
+	// a savestate load went back to an attempt whose demo is filed already: from here on it is another attempt, with a
+	// demo of its own that starts where the first one did.
+	bool Demos::recording_brought_back( ) {
+		// a run going keeps its recording, as it does when the setting goes off.
+		if( !m_enabled && !m_run )
+			return false;
+
+		// the first one was recorded under the same name, and may still be on its way out.
+		m_files.flush( );
+		m_finished.clear( );
+
+		m_in_level      = true;
+		m_recording     = true;
+		m_run_recording = m_run;
+		m_started_at    = m_sources.m_unix_time( );
+
+		// the first one may be the PB by now.
+		m_previous_pb = pb_ticks( m_map.c_str( ), "cm" );
+
+		return true;
 	}
 
 	// an attempt's file moves into the demos folder under its final name, and goes into the index.

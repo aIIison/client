@@ -697,8 +697,9 @@ namespace p2sr {
 			if( m_start_hold.held( ) )
 				m_run_start.play_rest( );
 
-			m_savestate_trackers[ done.m_slot ] = savestate_trackers_t{ m_level, m_coop_level, m_cm_timer, m_run_start,
-			                                                            m_flags_touched };
+			const demo_recording_t demo{ m_demo_recorder_data.recording( ), m_demo_waiting };
+			m_savestate_trackers[ done.m_slot ] = savestate_trackers_t{ m_level,     m_coop_level,    m_cm_timer,
+			                                                            m_run_start, m_flags_touched, demo };
 		}
 		else if( done.m_ok ) {
 			if( guest )
@@ -717,6 +718,7 @@ namespace p2sr {
 		m_cm_timer      = trackers.m_cm_timer;
 		m_flags_touched = trackers.m_flags_touched;
 		m_run_start.restore( trackers.m_run_start );
+		follow_recording( trackers.m_demo );
 
 		// the load kept the held keys as they are; a button it
 		// couldn't keep is as it was at the save, so it goes up.
