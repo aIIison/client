@@ -38,9 +38,4 @@ namespace p2sr::cm {
 	    { "height", ui_value_t::integer, offsetof( bar_t, m_height ), 0 },
 	    { "pb", ui_value_t::toggle, offsetof( bar_t, m_pb ), 0 },
 	};
-
-	template < std::size_t count >
-	constexpr std::size_t field_count( const ui_field_t ( & )[ count ] ) noexcept {
-		return count;
-	}
 }

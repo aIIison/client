@@ -393,6 +393,64 @@ namespace p2sr::livesplit_import {
 		return seconds > 0;
 	}
 
+	namespace {
+		void read_segment( const node_t& segment, lss_run_t& run ) {
+			lss_segment_t& out = run.m_segments.emplace_back( );
+			out.m_name         = std::string{ child_text( &segment, "Name" ) };
+			out.m_pb_ticks     = time_of( personal_best( segment ), run.m_game_time );
+			out.m_gold_ticks   = time_of( segment.child( "BestSegmentTime" ), run.m_game_time );
+
+			// its time in each attempt; an id that isn't a number is no attempt.
+			const node_t* times = segment.child( "SegmentHistory" );
+			if( times )
+				out.m_history.reserve( times->m_children.size( ) );
+			for( std::size_t index = 0; times && index < times->m_children.size( ); ++index ) {
+				const node_t&      time    = times->m_children[ index ];
+				const std::string* text_id = time.attribute( "id" );
+				std::int64_t       id{ };
+				if( time.m_name == "Time" && text_id && signed_whole( *text_id, id ) )
+					out.m_history.push_back( { static_cast< std::int32_t >( id ), time_of( &time, run.m_game_time ) } );
+			}
+
+			// the comparisons, named once, in the first segment's order.
+			const node_t* split_times = segment.child( "SplitTimes" );
+			for( std::size_t index = 0; split_times && index < split_times->m_children.size( ); ++index ) {
+				const std::string* name = split_times->m_children[ index ].attribute( "name" );
+				if( name && *name != "Personal Best" &&
+				    std::find( run.m_comparisons.begin( ), run.m_comparisons.end( ), *name ) ==
+				        run.m_comparisons.end( ) )
+					run.m_comparisons.push_back( *name );
+			}
+		}
+
+		void read_metadata( const node_t& metadata, lss_run_t& run ) {
+			run.m_platform          = std::string{ child_text( &metadata, "Platform" ) };
+			run.m_region            = std::string{ child_text( &metadata, "Region" ) };
+			const node_t* variables = metadata.child( "Variables" );
+			for( std::size_t index = 0; variables && index < variables->m_children.size( ); ++index ) {
+				const node_t&      variable = variables->m_children[ index ];
+				const std::string* name     = variable.attribute( "name" );
+				if( variable.m_name == "Variable" && name )
+					run.m_variables.push_back( { *name, std::string{ trimmed( variable.m_text ) } } );
+			}
+		}
+
+		void read_attempt( const node_t& attempt, lss_run_t& run ) {
+			lss_attempt_t out{ 0, time_of( &attempt, run.m_game_time ), 0, 0 };
+			std::int64_t  id{ };
+			if( const std::string* text_id = attempt.attribute( "id" ); text_id && signed_whole( *text_id, id ) )
+				out.m_id = static_cast< std::int32_t >( id );
+			std::int64_t when{ };
+			if( const std::string* started = attempt.attribute( "started" ); started && parse_date( *started, when ) )
+				out.m_started_at = when;
+			if( const std::string* ended = attempt.attribute( "ended" ); ended && parse_date( *ended, when ) )
+				out.m_ended_at = when;
+			else
+				out.m_ended_at = out.m_started_at;
+			run.m_attempts.push_back( out );
+		}
+	}
+
 	bool parse_lss( std::string_view text, lss_run_t& run, std::string& problem ) {
 		run = { };
 		node_t root;
@@ -424,66 +482,17 @@ namespace p2sr::livesplit_import {
 			run.m_game_time = run.m_game_time || has_game_time( &history->m_children[ index ] );
 
 		for( const node_t& segment : segments->m_children ) {
-			if( segment.m_name != "Segment" )
-				continue;
-
-			lss_segment_t& out = run.m_segments.emplace_back( );
-			out.m_name         = std::string{ child_text( &segment, "Name" ) };
-			out.m_pb_ticks     = time_of( personal_best( segment ), run.m_game_time );
-			out.m_gold_ticks   = time_of( segment.child( "BestSegmentTime" ), run.m_game_time );
-
-			// its time in each attempt; an id that isn't a number is no attempt.
-			const node_t* times = segment.child( "SegmentHistory" );
-			if( times )
-				out.m_history.reserve( times->m_children.size( ) );
-			for( std::size_t index = 0; times && index < times->m_children.size( ); ++index ) {
-				const node_t&      time    = times->m_children[ index ];
-				const std::string* text_id = time.attribute( "id" );
-				std::int64_t       id{ };
-				if( time.m_name == "Time" && text_id && signed_whole( *text_id, id ) )
-					out.m_history.push_back( { static_cast< std::int32_t >( id ), time_of( &time, run.m_game_time ) } );
-			}
-
-			// the comparisons, named once, in the first segment's order.
-			const node_t* split_times = segment.child( "SplitTimes" );
-			for( std::size_t index = 0; split_times && index < split_times->m_children.size( ); ++index ) {
-				const std::string* name = split_times->m_children[ index ].attribute( "name" );
-				if( name && *name != "Personal Best" &&
-				    std::find( run.m_comparisons.begin( ), run.m_comparisons.end( ), *name ) ==
-				        run.m_comparisons.end( ) )
-					run.m_comparisons.push_back( *name );
-			}
+			if( segment.m_name == "Segment" )
+				read_segment( segment, run );
 		}
 
-		if( const node_t* metadata = root.child( "Metadata" ) ) {
-			run.m_platform          = std::string{ child_text( metadata, "Platform" ) };
-			run.m_region            = std::string{ child_text( metadata, "Region" ) };
-			const node_t* variables = metadata->child( "Variables" );
-			for( std::size_t index = 0; variables && index < variables->m_children.size( ); ++index ) {
-				const node_t&      variable = variables->m_children[ index ];
-				const std::string* name     = variable.attribute( "name" );
-				if( variable.m_name == "Variable" && name )
-					run.m_variables.push_back( { *name, std::string{ trimmed( variable.m_text ) } } );
-			}
-		}
+		if( const node_t* metadata = root.child( "Metadata" ) )
+			read_metadata( *metadata, run );
 
 		for( std::size_t index = 0; history && index < history->m_children.size( ); ++index ) {
 			const node_t& attempt = history->m_children[ index ];
-			if( attempt.m_name != "Attempt" )
-				continue;
-
-			lss_attempt_t out{ 0, time_of( &attempt, run.m_game_time ), 0, 0 };
-			std::int64_t  id{ };
-			if( const std::string* text_id = attempt.attribute( "id" ); text_id && signed_whole( *text_id, id ) )
-				out.m_id = static_cast< std::int32_t >( id );
-			std::int64_t when{ };
-			if( const std::string* started = attempt.attribute( "started" ); started && parse_date( *started, when ) )
-				out.m_started_at = when;
-			if( const std::string* ended = attempt.attribute( "ended" ); ended && parse_date( *ended, when ) )
-				out.m_ended_at = when;
-			else
-				out.m_ended_at = out.m_started_at;
-			run.m_attempts.push_back( out );
+			if( attempt.m_name == "Attempt" )
+				read_attempt( attempt, run );
 		}
 
 		if( run.m_segments.empty( ) ) {

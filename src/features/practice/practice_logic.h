@@ -9,7 +9,7 @@
 #include <cstdint>
 #include <memory>
 
-// the practice tools' pure logic (task 3.6): bookmark slots, the segment
+// the practice tools' pure logic: bookmark slots, the segment
 // loop's state machine, the split zones a loop can pick and what
 // leaving practice mode puts back. No engine, and no allocation after
 // construction: the tests drive it directly.

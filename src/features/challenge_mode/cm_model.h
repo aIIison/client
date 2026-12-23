@@ -171,7 +171,7 @@ namespace p2sr::cm {
 	pb_source_t pb_source( const chamber_stats_t& stats ) noexcept;
 
 	// a chamber's PB history: the store's PBs (newest first; the rows it
-	// imported from the boards count as board runs, #523) and the board's
+	// imported from the boards count as board runs) and the board's
 	// (newest first) merged, newest first, each
 	// time once. a board run and a local PB of the same time are one run,
 	// dated when it was first seen. a local PB slower than a board time set

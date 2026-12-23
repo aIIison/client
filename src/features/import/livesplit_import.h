@@ -7,6 +7,7 @@
 #include "import/livesplit_match.h"
 #include "store.h"
 #include "ui.h"
+#include "ui_bind.h"
 
 #include <array>
 #include <atomic>
@@ -34,7 +35,7 @@
 // import is pending.
 namespace p2sr::livesplit_import {
 	// the Settings row (a row of buttons in Settings > General > Import,
-	// with the SAR setup's, #1246): Import, Undo.
+	// with the SAR setup's): Import, Undo.
 	inline constexpr const char* row_setting{ "livesplit_import" };
 	inline constexpr const char* row_section{ "Import" };
 	// when the last import was made (unix seconds), "" after Undo: state,
@@ -45,6 +46,13 @@ namespace p2sr::livesplit_import {
 
 	// the most files one review holds.
 	inline constexpr std::size_t max_pages{ 12 };
+	// what a segment that isn't in the route shows, and picks in its dropdown.
+	inline constexpr const char* skip_label{ "Skip" };
+
+	// "s" for a count other than one.
+	inline const char* plural( std::uint32_t count ) noexcept {
+		return count == 1 ? "" : "s";
+	}
 
 	// the most segments a file may have: twice a full game's maps.
 	inline constexpr std::size_t max_segments{ 128 };
@@ -273,6 +281,13 @@ namespace p2sr::livesplit_import {
 			settings,
 		};
 
+		// install( )'s steps, and the dropdowns' callbacks.
+		void        add_settings( Config& config );
+		bool        bind_model( );
+		static bool fill_dropdown( void* context, std::int32_t owner, Dropdown& dropdown );
+		static void pick_dropdown( void* context, std::int32_t owner, std::size_t index );
+		static void step_dropdown( void* context, std::int32_t owner, std::int32_t direction );
+
 		static void on_frame( void* context, const frame_event_t& event );
 		static void build( apply_job_t& job );
 		void        listen( );
@@ -283,6 +298,13 @@ namespace p2sr::livesplit_import {
 		bool        show( );
 		void        rebuild( page_t& page );
 		void        publish( );
+		void        publish_pages( );
+		void        publish_page( const page_t& page );
+		std::size_t publish_segments( const page_t& page );  // how many are skipped
+		void        describe_file( const lss_run_t& run );
+		void        describe_warning( const page_t& page );
+		void        describe_summary( const page_t& page, std::size_t skipped_count );
+		void        describe_history( const page_t& page );
 		void        store_key( page_t& page ) const;
 		void        set_imported( std::int64_t at );
 		void        set_folder( const std::string& folder );

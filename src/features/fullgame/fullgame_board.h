@@ -91,8 +91,8 @@ namespace p2sr::fullgame {
 	// none of. demos with no robot known are all kept.
 	std::vector< std::string > watch_paths( const std::vector< run_demos::demo_t >& demos );
 
-	// a watched run's time through its demos (paths, in the run's order;
-	// #1478). a run whose last demo has its speedrun timer's count (SAR's,
+	// a watched run's time through its demos (paths, in the run's order).
+	// a run whose last demo has its speedrun timer's count (SAR's,
 	// demos::stamp::run_segments) gets each demo's time from it, as the
 	// board times the run, and ends on board_ticks (the board's time;
 	// no_time: the count's). without one, each demo counts its length as

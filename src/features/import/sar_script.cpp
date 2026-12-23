@@ -285,36 +285,31 @@ namespace p2sr::sar_import {
 		run_line( body, inner );
 	}
 
-	void Interpreter::run( const std::vector< std::string >& words, const frame_t& frame ) {
-		if( words.empty( ) || words[ 0 ].empty( ) || ++m_steps > max_steps || frame.m_depth > max_depth )
-			return;
-
-		const std::string name = lowercase( words[ 0 ] );
-		frame_t           sar  = frame;
-		sar.m_sar              = true;
-		if( frame.m_sar || starts_with( name, "sar_" ) || starts_with( name, "svar_" ) || name == "cond" ||
-		    name == "conds" )
-			m_used_sar = true;
+	// what decides which lines run: exec, aliases, conditions and waits.
+	bool Interpreter::run_flow( const std::string& name, const std::vector< std::string >& words,
+	                            const frame_t& frame ) {
+		frame_t sar = frame;
+		sar.m_sar   = true;
 
 		if( name == "exec" || name == "execifexists" ) {
 			if( words.size( ) >= 2 )
 				run_file( words[ 1 ], frame, name == "execifexists" );
-			return;
+			return true;
 		}
 
 		if( name == "alias" || name == "sar_alias" || name == "sar_function" ) {
 			if( words.size( ) < 3 )
-				return;
+				return true;
 			definition_t& definition = m_script.m_definitions[ lowercase( words[ 1 ] ) ];
 			definition = { cfg_body( words, 2 ), name != "alias", name == "sar_function", frame.m_srconfigs,
 			               frame.m_origin };
-			return;
+			return true;
 		}
 
 		if( name == "cond" ) {
 			if( words.size( ) >= 3 && holds( words[ 1 ], frame ) )
 				run_line( cfg_body( words, 2 ), sar );
-			return;
+			return true;
 		}
 
 		if( name == "conds" ) {
@@ -322,40 +317,45 @@ namespace p2sr::sar_import {
 			for( ; index + 1 < words.size( ); index += 2 ) {
 				if( holds( words[ index ], frame ) ) {
 					run_line( words[ index + 1 ], sar );
-					return;
+					return true;
 				}
 			}
 			if( index < words.size( ) )
 				run_line( words[ index ], sar );
-			return;
+			return true;
 		}
 
 		if( name == "sar_expand" ) {
 			run_line( expand_svars( cfg_body( words, 1 ) ), sar );
-			return;
+			return true;
 		}
 
 		// SAR's waits run their command a little later; here at once.
 		if( name == "hwait" || name == "wait_to" || name == "wait_for" ) {
 			if( words.size( ) >= 3 )
 				run_line( cfg_body( words, 2 ), sar );
-			return;
+			return true;
 		}
 		if( name == "wait" )
-			return;
+			return true;
 
+		return false;
+	}
+
+	bool Interpreter::run_svar( const std::string& name, const std::vector< std::string >& words,
+	                            const frame_t& frame ) {
 		if( name == "svar_set" ) {
 			if( words.size( ) >= 2 ) {
 				m_script.m_svars[ words[ 1 ] ] = cfg_body( words, 2 );
 				if( !frame.m_srconfigs )
 					m_script.m_player_svars.insert( words[ 1 ] );
 			}
-			return;
+			return true;
 		}
 		if( name == "svar_from_cvar" ) {
 			if( words.size( ) >= 3 )
 				m_script.m_svars[ words[ 1 ] ] = cvar_value( words[ 2 ] );
-			return;
+			return true;
 		}
 		if( name == "svar_add" || name == "svar_sub" ) {
 			if( words.size( ) >= 3 ) {
@@ -363,68 +363,98 @@ namespace p2sr::sar_import {
 				std::string by    = found != m_script.m_svars.end( ) ? found->second : words[ 2 ];
 				add_number( m_script.m_svars[ words[ 1 ] ], by, name == "svar_add" ? 1.0 : -1.0 );
 			}
-			return;
+			return true;
 		}
 		if( name == "svar_persist" || name == "svar_no_persist" || name == "svar_get" || name == "svar_count" )
-			return;
+			return true;
 		if( starts_with( name, "svar_" ) ) {
 			skip( name, "An svar computed this way can't be followed outside SAR.", frame );
-			return;
+			return true;
 		}
+
+		return false;
+	}
+
+	// SAR's events, and the trigger sets of its speedrun timer.
+	bool Interpreter::run_event( const std::string& name, const std::vector< std::string >& words,
+	                             const frame_t& frame ) {
+		frame_t sar = frame;
+		sar.m_sar   = true;
 
 		if( name == "sar_on_load" ) {
 			if( words.size( ) < 2 )
-				return;
+				return true;
 			// a trigger set's hookup goes with its set.
 			if( words.size( ) == 5 && lowercase( words[ 1 ] ) == "cond" &&
 			    lowercase( words[ 3 ] ) == "sar_speedrun_category" ) {
 				if( !shipped_triggers( frame ) )
 					m_script.m_triggers += "sar_on_load " + join_cfg_words( words, 1 ) + "\n";
-				return;
+				return true;
 			}
 			m_script.m_loads.push_back( { cfg_body( words, 1 ), frame.m_origin, frame.m_srconfigs } );
-			return;
+			return true;
 		}
 		if( name == "sar_on_config_exec" ) {
 			run_line( cfg_body( words, 1 ), sar );
-			return;
+			return true;
 		}
 		if( name == "sar_on_exit" ) {
 			skip( cfg_body( words, 1 ),
 			      "Runs as the game quits; the client puts back what its own rows change by itself.", frame );
-			return;
+			return true;
 		}
 		if( starts_with( name, "sar_on_" ) ) {
 			skip( join_cfg_words( words ), "Runs on a SAR event the client has no rule for.", frame );
-			return;
+			return true;
 		}
 
 		if( starts_with( name, "sar_speedrun_cc_" ) ) {
 			if( shipped_triggers( frame ) )
-				return;
+				return true;
 			m_script.m_triggers += join_cfg_words( words ) + "\n";
-			return;
+			return true;
 		}
 		if( name == "sar_speedrun_category" )
-			return;
+			return true;
 
+		return false;
+	}
+
+	bool Interpreter::run_bind( const std::string& name, const std::vector< std::string >& words,
+	                            const frame_t& frame ) {
 		if( name == "bind" || name == "unbind" ) {
 			const bool bind = name == "bind";
 			if( words.size( ) < ( bind ? 3u : 2u ) )
-				return;
+				return true;
 			const std::string command = bind ? cfg_body( words, 2 ) : std::string{ };
 			// a key press that rebinds a key changes what that key does, not the start's binds.
 			if( m_effects )
 				m_effects->push_back( { effect_t::kind_t::rebind, lowercase( words[ 1 ] ), command } );
 			else
 				m_script.m_binds[ lowercase( words[ 1 ] ) ] = { command, frame.m_origin };
-			return;
+			return true;
 		}
 		if( name == "unbindall" ) {
 			m_script.m_binds.clear( );
 			m_script.m_unbind_all = true;
-			return;
+			return true;
 		}
+
+		return false;
+	}
+
+	void Interpreter::run( const std::vector< std::string >& words, const frame_t& frame ) {
+		if( words.empty( ) || words[ 0 ].empty( ) || ++m_steps > max_steps || frame.m_depth > max_depth )
+			return;
+
+		const std::string name = lowercase( words[ 0 ] );
+		if( frame.m_sar || starts_with( name, "sar_" ) || starts_with( name, "svar_" ) || name == "cond" ||
+		    name == "conds" )
+			m_used_sar = true;
+
+		if( run_flow( name, words, frame ) || run_svar( name, words, frame ) || run_event( name, words, frame ) ||
+		    run_bind( name, words, frame ) )
+			return;
 
 		// an alias or a function by this name runs its body.
 		const auto definition = m_script.m_definitions.find( name );
@@ -438,6 +468,8 @@ namespace p2sr::sar_import {
 			return;
 
 		if( starts_with( name, "sar_" ) ) {
+			frame_t sar = frame;
+			sar.m_sar   = true;
 			if( words.size( ) == 2 )
 				set_cvar( name, words[ 1 ], sar );
 			else

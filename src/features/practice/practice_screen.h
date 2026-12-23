@@ -8,6 +8,7 @@
 #include "recorded_partner/recorded_partner.h"
 #include "robot.h"
 #include "ui.h"
+#include "ui_bind.h"
 #include "menus/screen_shared.h"
 
 #include <array>
@@ -193,6 +194,10 @@ namespace p2sr::practice {
 		}
 
 	private:
+		void add_settings( Config& config );
+		bool bind_model( );
+		void bind_events( model_binder_t& bind );
+
 		void build( );
 		void build_partner( );
 		void publish( );

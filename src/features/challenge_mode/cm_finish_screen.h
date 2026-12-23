@@ -7,6 +7,7 @@
 #include "events.h"
 #include "store.h"
 #include "ui.h"
+#include "ui_bind.h"
 
 #include <array>
 #include <cstdint>
@@ -275,15 +276,35 @@ namespace p2sr::cm {
 		}
 
 	private:
-		void          publish( );
-		void          publish_rows( );
-		void          notice( const char* text );
-		void          resume( );
-		void          move_column( std::int32_t step );
-		void          step( std::int32_t step );
-		void          act_on_column( std::int32_t runner = -1 );
-		void          build_levels( );
-		void          build_board( bool refresh = false );
+		// the data model (cm_finish_bind.cpp).
+		bool bind_model( );
+		void bind_columns( model_binder_t& bind );
+		void bind_finish( model_binder_t& bind );
+		void bind_events( model_binder_t& bind );
+
+		static bool fill_dropdown( void* context, std::int32_t owner, Dropdown& list );
+		static void pick_dropdown( void* context, std::int32_t owner, std::size_t index );
+
+		// open( )'s steps.
+		void show_finish( const finish_view_t& view, bool can_watch );
+		void read_comparison( );
+		void read_board_start( );
+
+		void publish( );
+		void publish_rows( );
+		void notice( const char* text );
+		void resume( );
+		void move_column( std::int32_t step );
+		void step( std::int32_t step );
+		void act_on_column( std::int32_t runner = -1 );
+		void build_levels( );
+		void build_board( bool refresh = false );
+		void show_splits( );
+		// the board of the chamber the cursor is on; null when it has none to
+		// show, and m_board_note says why.
+		const std::vector< leaderboard::board_entry_t >* board_entries( );
+		// the board's places, the PB and the WR on it.
+		void          read_board( const std::vector< leaderboard::board_entry_t >& entries );
 		void          show_window( std::int32_t first );
 		void          focus_place( std::int32_t index, bool nearest );
 		void          show_avatars( );

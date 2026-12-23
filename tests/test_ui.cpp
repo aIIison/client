@@ -1109,6 +1109,29 @@ namespace p2sr::tests {
 			                                           "binder_text",   "binder_rows",    "binder_event" };
 			return bound && refused && !bind.m_bound && names == expected;
 		}
+
+		// an event bound to a method calls it, with the first argument when
+		// the method takes a number, and not at all without that number.
+		bool test_ui_model_binder_method( ) {
+			struct screen_t {
+				std::int32_t m_key{ };
+				int          m_closed{ };
+
+				void key( std::int32_t key ) {
+					m_key = key;
+				}
+				bool close( ) {
+					return ++m_closed > 0;
+				}
+			};
+			screen_t          screen;
+			const char* const key[]{ "27" };
+			model_binder_t::run< &screen_t::key >( &screen, key, 1 );
+			model_binder_t::run< &screen_t::key >( &screen, nullptr, 0 );
+			model_binder_t::run< &screen_t::close >( &screen, nullptr, 0 );
+			return screen.m_key == 27 && screen.m_closed == 1;
+		}
+
 		// a list that gets shorter (a search, the PBs-only filter) drops
 		// its rows' elements without RmlUi reading past the producer's rows
 		// (#570): the views on the repeated element itself update level with
@@ -4992,6 +5015,7 @@ namespace p2sr::tests {
 		    { "ui event arguments", test_ui_event_arguments },
 		    { "ui lists", test_ui_lists },
 		    { "ui model binder", test_ui_model_binder },
+		    { "ui model binder method", test_ui_model_binder_method },
 		    { "ui list shrinks", test_ui_list_shrinks },
 		    { "ui hidden document idle", test_ui_hidden_document_idle },
 		    { "ui text keeps layout", test_ui_text_keeps_layout },
