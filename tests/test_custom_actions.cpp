@@ -19,7 +19,25 @@
 
 namespace p2sr::tests {
 	namespace {
-		using namespace custom_actions;
+		using custom_actions::action_bind;
+		using custom_actions::action_t;
+		using custom_actions::CustomActions;
+		using custom_actions::find_row;
+		using custom_actions::game_action_count;
+		using custom_actions::mode_t;
+		using custom_actions::parse_action_bind;
+		using custom_actions::parse_actions;
+		using custom_actions::pressed_t;
+		using custom_actions::read_step;
+		using custom_actions::step_kind_t;
+		using custom_actions::step_row_t;
+		using custom_actions::step_rows;
+		using custom_actions::step_t;
+		using custom_actions::stepped_value;
+		using custom_actions::targets_t;
+		using custom_actions::value_kind_t;
+		using custom_actions::value_label;
+		using custom_actions::write_step;
 
 		constexpr setting_choice_t colours[]{ { "red", "Red" }, { "blue", "Blue" } };
 
@@ -262,8 +280,6 @@ namespace p2sr::tests {
 			return ok;
 		}
 
-		// press sets the steps once; toggle sets them and puts them back at
-		// the next press; hold while the key is down. A game action follows.
 		// a list the old setting held moves to the file once, and the setting
 		// goes; the next start reads the file and changes nothing.
 		bool test_migration( ) {
@@ -300,6 +316,22 @@ namespace p2sr::tests {
 			return ok;
 		}
 
+		// the made-up game and rows as the bench starts them.
+		bool at_start( bench_t& bench ) {
+			return bench.variables[ "cl_fov" ] == 90.0f && bench.variables[ "sensitivity" ] == 2.0f &&
+			       !bench.on( "test_switch" ) &&
+			       std::strcmp( bench.config.text( bench.config.find( "test_colour" ) ), "red" ) == 0;
+		}
+
+		// every step of the zoom action is in.
+		bool applied( bench_t& bench ) {
+			return bench.variables[ "cl_fov" ] == 60.0f && bench.variables[ "sensitivity" ] == 1.5f &&
+			       bench.on( "test_switch" ) &&
+			       std::strcmp( bench.config.text( bench.config.find( "test_colour" ) ), "blue" ) == 0;
+		}
+
+		// press sets the steps once; toggle sets them and puts them back at the next press;
+		// hold keeps them while the key is down. a game action follows.
 		bool test_modes( ) {
 			bool       ok    = false;
 			const auto bench = make_bench( ok );
@@ -313,44 +345,32 @@ namespace p2sr::tests {
 			     list.add_step( id, { step_kind_t::setting, "test_colour", "blue" } ) &&
 			     list.add_step( id, { step_kind_t::game_action, "+duck", "" } );
 
-			// the values before and after the steps.
-			const auto at_start = [ & ] {
-				return bench->variables[ "cl_fov" ] == 90.0f && bench->variables[ "sensitivity" ] == 2.0f &&
-				       !bench->on( "test_switch" ) &&
-				       std::strcmp( bench->config.text( bench->config.find( "test_colour" ) ), "red" ) == 0;
-			};
-
-			const auto applied = [ & ] {
-				return bench->variables[ "cl_fov" ] == 60.0f && bench->variables[ "sensitivity" ] == 1.5f &&
-				       bench->on( "test_switch" ) &&
-				       std::strcmp( bench->config.text( bench->config.find( "test_colour" ) ), "blue" ) == 0;
-			};
-
 			// press: the steps stay after the key comes up; the duck doesn't.
-			ok = ok && at_start( ) && list.press( id, true ) == pressed_t::applied && applied( ) &&
-			     list.press( id, false ) == pressed_t::released && applied( ) && bench->commands == "+duck;-duck;";
+			ok = ok && at_start( *bench ) && list.press( id, true ) == pressed_t::applied && applied( *bench ) &&
+			     list.press( id, false ) == pressed_t::released && applied( *bench ) &&
+			     bench->commands == "+duck;-duck;";
 
 			// toggle: the next press puts back what was there before.
 			bench->variables[ "cl_fov" ]      = 90.0f;
 			bench->variables[ "sensitivity" ] = 2.0f;
 			ok                                = ok && bench->model.toggle( bench->config.find( "test_switch" ) ) &&
-			     bench->model.set_value( bench->config.find( "test_colour" ), "red" ) && at_start( );
+			     bench->model.set_value( bench->config.find( "test_colour" ), "red" ) && at_start( *bench );
 			bench->commands.clear( );
 			ok = ok && list.set_mode( id, mode_t::toggle ) && list.press( id, true ) == pressed_t::applied &&
-			     applied( ) && list.active( id ) && list.press( id, false ) == pressed_t::nothing && applied( ) &&
-			     list.press( id, true ) == pressed_t::restored && at_start( ) && !list.active( id ) &&
-			     bench->commands == "+duck;-duck;";
+			     applied( *bench ) && list.active( id ) && list.press( id, false ) == pressed_t::nothing &&
+			     applied( *bench ) && list.press( id, true ) == pressed_t::restored && at_start( *bench ) &&
+			     !list.active( id ) && bench->commands == "+duck;-duck;";
 
 			// hold: on while the key is down, a second key changes nothing.
 			bench->commands.clear( );
 			ok = ok && list.set_mode( id, mode_t::hold ) && list.press( id, true ) == pressed_t::applied &&
-			     applied( ) && list.press( id, true ) == pressed_t::nothing &&
-			     list.press( id, false ) == pressed_t::restored && at_start( ) &&
+			     applied( *bench ) && list.press( id, true ) == pressed_t::nothing &&
+			     list.press( id, false ) == pressed_t::restored && at_start( *bench ) &&
 			     list.press( id, false ) == pressed_t::nothing && bench->commands == "+duck;-duck;";
 
 			// an edit while it is on puts the values back first.
-			ok = ok && list.press( id, true ) == pressed_t::applied && list.remove_step( id, 0 ) && at_start( ) &&
-			     !list.active( id );
+			ok = ok && list.press( id, true ) == pressed_t::applied && list.remove_step( id, 0 ) &&
+			     at_start( *bench ) && !list.active( id );
 
 			// an unknown action does nothing.
 			ok = ok && list.press( 99, true ) == pressed_t::unknown;
@@ -373,7 +393,6 @@ namespace p2sr::tests {
 			     !list.add_step( id, { step_kind_t::option, "cl_fov", "70" }, &why ) && why == CustomActions::same_row;
 
 			// with the duck gone, another one fits.
-			// with the duck gone, another one fits.
 			ok = ok && list.remove_step( id, 0 ) && list.add_step( id, { step_kind_t::game_action, "+use", "" } );
 
 			// the step picker lists the game's actions, and none of the client's commands.
@@ -387,68 +406,113 @@ namespace p2sr::tests {
 			return ok;
 		}
 
-		// a step goes in as the player's own edit: kept in its range, refused
-		// by a practice_only row in Run mode, and still under its row's
-		// condition; the action's condition decides whether a press acts.
-		bool test_rows_rules( ) {
-			bool       ok    = false;
-			const auto bench = make_bench( ok );
-			auto&      list  = bench->actions;
+		// a step's value stays in its row's range.
+		bool steps_stay_in_range( bench_t& bench ) {
+			auto& list = bench.actions;
+			bool  ok   = true;
 
-			// ranges.
+			// each value is cut to its row's range.
 			const std::uint32_t wide = list.add( "Too wide" );
 			ok                       = ok && list.add_step( wide, { step_kind_t::option, "cl_fov", "200" } ) &&
 			     list.add_step( wide, { step_kind_t::setting, "test_size", "50" } ) &&
 			     list.add_step( wide, { step_kind_t::option, "volume", "250" } ) &&
-			     list.press( wide, true ) == pressed_t::applied && bench->variables[ "cl_fov" ] == 140.0f &&
-			     bench->number( "test_size" ) == 10.0 && bench->variables[ "volume" ] == 1.0f;
+			     list.press( wide, true ) == pressed_t::applied && bench.variables[ "cl_fov" ] == 140.0f &&
+			     bench.number( "test_size" ) == 10.0 && bench.variables[ "volume" ] == 1.0f;
+
+			return ok;
+		}
+
+		// a practice_only row refuses the step in Run mode.
+		bool practice_rows_refuse_in_run_mode( bench_t& bench ) {
+			auto& list = bench.actions;
+			bool  ok   = true;
 
 			// practice_only: funnel's row refuses in Run mode, and nothing is put back.
 			const std::uint32_t funnel = list.add( "Funnel" );
 			ok = ok && feature_info( feature_t::funnel_into_portals ).m_run_status == run_status_t::practice_only &&
 			     list.set_mode( funnel, mode_t::toggle ) &&
 			     list.add_step( funnel, { step_kind_t::setting, "feature_funnel_into_portals", "0" } );
-			const bool funnel_before = bench->on( "feature_funnel_into_portals" );
+			const bool funnel_before = bench.on( "feature_funnel_into_portals" );
 			ok                       = ok && list.press( funnel, true ) == pressed_t::applied &&
-			     bench->on( "feature_funnel_into_portals" ) == funnel_before &&
+			     bench.on( "feature_funnel_into_portals" ) == funnel_before &&
 			     list.press( funnel, true ) == pressed_t::restored &&
-			     bench->on( "feature_funnel_into_portals" ) == funnel_before;
+			     bench.on( "feature_funnel_into_portals" ) == funnel_before;
 
 			// in Practice mode the same step sets it, and the toggle puts it back.
-			bench->mode = run_mode_t::practice;
-			ok          = ok && list.press( funnel, true ) == pressed_t::applied &&
-			     !bench->on( "feature_funnel_into_portals" ) && list.press( funnel, true ) == pressed_t::restored &&
-			     bench->on( "feature_funnel_into_portals" ) == funnel_before;
-			bench->mode = run_mode_t::run;
+			bench.mode = run_mode_t::practice;
+			ok = ok && list.press( funnel, true ) == pressed_t::applied && !bench.on( "feature_funnel_into_portals" ) &&
+			     list.press( funnel, true ) == pressed_t::restored &&
+			     bench.on( "feature_funnel_into_portals" ) == funnel_before;
+			bench.mode = run_mode_t::run;
+
+			return ok;
+		}
+
+		// a row off by place still takes the player's own value.
+		bool places_stand_in_for_the_step( bench_t& bench ) {
+			auto& list = bench.actions;
+			bool  ok   = true;
 
 			// a row off by place here (single player): the step sets the
 			// player's own value, which the place still stands in for, as by hand.
-			const setting_id_t  limited = bench->config.find( "test_switch" );
+			const setting_id_t  limited = bench.config.find( "test_switch" );
 			const std::uint32_t lights  = list.add( "Switch" );
 			ok                          = ok &&
-			     bench->rows.set_places( limited,
-			                             { settings::exception_t{ { settings::only_in::single_player, {} }, 0.0 } } ) &&
+			     bench.rows.set_places( limited,
+			                            { settings::exception_t{ { settings::only_in::single_player, {} }, 0.0 } } ) &&
 			     list.add_step( lights, { step_kind_t::setting, "test_switch", "1" } ) &&
-			     list.press( lights, true ) == pressed_t::applied && bench->on( "test_switch" ) &&
-			     !bench->config.toggle( limited );
-
-			// the action's own condition: a press outside it does nothing.
-			const std::uint32_t coop     = list.add( "Coop zoom" );
-			bench->variables[ "cl_fov" ] = 90.0f;
-			ok                           = ok && list.set_condition( coop, settings::only_in::coop ) &&
-			     list.add_step( coop, { step_kind_t::option, "cl_fov", "60" } ) &&
-			     list.press( coop, true ) == pressed_t::elsewhere && bench->variables[ "cl_fov" ] == 90.0f;
-			bench->possible = settings::only_in::coop | settings::only_in::blue | settings::only_in::practice;
-			ok = ok && list.press( coop, true ) == pressed_t::applied && bench->variables[ "cl_fov" ] == 60.0f;
-
-			// a hold that came on in coop still ends after the condition stops holding.
-			bench->variables[ "cl_fov" ] = 90.0f;
-			ok = ok && list.set_mode( coop, mode_t::hold ) && list.press( coop, true ) == pressed_t::applied &&
-			     bench->variables[ "cl_fov" ] == 60.0f;
-			bench->possible = settings::only_in::single_player;
-			ok = ok && list.press( coop, false ) == pressed_t::restored && bench->variables[ "cl_fov" ] == 90.0f;
+			     list.press( lights, true ) == pressed_t::applied && bench.on( "test_switch" ) &&
+			     !bench.config.toggle( limited );
 
 			return ok;
+		}
+
+		// the action's condition decides whether a press acts.
+		bool condition_gates_the_press( bench_t& bench ) {
+			auto& list = bench.actions;
+			bool  ok   = true;
+
+			// the action's own condition: a press outside it does nothing.
+			const std::uint32_t coop    = list.add( "Coop zoom" );
+			bench.variables[ "cl_fov" ] = 90.0f;
+			ok                          = ok && list.set_condition( coop, settings::only_in::coop ) &&
+			     list.add_step( coop, { step_kind_t::option, "cl_fov", "60" } ) &&
+			     list.press( coop, true ) == pressed_t::elsewhere && bench.variables[ "cl_fov" ] == 90.0f;
+			bench.possible = settings::only_in::coop | settings::only_in::blue | settings::only_in::practice;
+			ok = ok && list.press( coop, true ) == pressed_t::applied && bench.variables[ "cl_fov" ] == 60.0f;
+
+			// a hold that came on in coop still ends after the condition stops holding.
+			bench.variables[ "cl_fov" ] = 90.0f;
+			ok = ok && list.set_mode( coop, mode_t::hold ) && list.press( coop, true ) == pressed_t::applied &&
+			     bench.variables[ "cl_fov" ] == 60.0f;
+			bench.possible = settings::only_in::single_player;
+			ok = ok && list.press( coop, false ) == pressed_t::restored && bench.variables[ "cl_fov" ] == 90.0f;
+
+			return ok;
+		}
+
+		// a step goes in as the player's own edit: kept in its range, refused
+		// by a practice_only row in Run mode, and still under its row's
+		// condition; the action's condition decides whether a press acts.
+		bool test_rows_rules( ) {
+			bool       ok    = false;
+			const auto bench = make_bench( ok );
+
+			return ok && steps_stay_in_range( *bench ) && practice_rows_refuse_in_run_mode( *bench ) &&
+			       places_stand_in_for_the_step( *bench ) && condition_gates_the_press( *bench );
+		}
+
+		// the row of a key in Your keys, or of the option waiting: its label and description.
+		std::string row_text( bench_t& bench, std::int32_t section, const char* label, std::int32_t id_wanted ) {
+			for( std::size_t index = 0; index < *bench.options.row_count( ); ++index ) {
+				const game_options::option_row_t& row = bench.options.rows( )[ index ];
+
+				if( !row.m_heading && row.m_section == section &&
+				    ( std::strcmp( row.m_label, label ) == 0 || row.m_id == id_wanted ) )
+					return std::string{ row.m_label } + "|" + row.m_description;
+			}
+
+			return { };
 		}
 
 		// Controls lists each action's keys in Your keys; a key bound
@@ -470,24 +534,13 @@ namespace p2sr::tests {
 			                                                          game_options::GameOptionsModel::keys_section );
 			ok = ok && option == game_options::GameOptionsModel::custom_action_base && section >= 0;
 
-			// the row of a key in Your keys, or of the option waiting: its label and description.
-			const auto row_text = [ & ]( const char* label, std::int32_t id_wanted ) -> std::string {
-				for( std::size_t index = 0; index < *bench->options.row_count( ); ++index ) {
-					const game_options::option_row_t& row = bench->options.rows( )[ index ];
-					if( !row.m_heading && row.m_section == section &&
-					    ( std::strcmp( row.m_label, label ) == 0 || row.m_id == id_wanted ) )
-						return std::string{ row.m_label } + "|" + row.m_description;
-				}
-
-				return { };
-			};
-
 			// waiting for a key shows "Not bound"; the key pressed is bound to the action.
-			ok = ok && row_text( "F", -2 ).empty( ) && bench->options.begin_capture( option ) &&
-			     row_text( "", static_cast< std::int32_t >( option ) ) == "Not bound|Zoom \xC2\xB7 Custom action" &&
+			ok = ok && row_text( *bench, section, "F", -2 ).empty( ) && bench->options.begin_capture( option ) &&
+			     row_text( *bench, section, "", static_cast< std::int32_t >( option ) ) ==
+			         "Not bound|Zoom \xC2\xB7 Custom action" &&
 			     bench->options.capture_key( settings::key_named( "f" ) ) &&
 			     bench->binds[ settings::key_named( "f" ) ] == command &&
-			     row_text( "F", -2 ) == "F|Zoom \xC2\xB7 Custom action" &&
+			     row_text( *bench, section, "F", -2 ) == "F|Zoom \xC2\xB7 Custom action" &&
 			     bench->options.key_labels_of( command.c_str( ) ) == "F" &&
 			     bench->options.keys_of( command.c_str( ) ) == "f";
 
@@ -495,12 +548,11 @@ namespace p2sr::tests {
 			ok = ok && list.rename( id, "FOV zoom" );
 			bench->options.refresh( );
 			ok = ok && bench->options.find( command.c_str( ) ) == option &&
-			     row_text( "F", -2 ) == "F|FOV zoom \xC2\xB7 Custom action";
+			     row_text( *bench, section, "F", -2 ) == "F|FOV zoom \xC2\xB7 Custom action";
 
 			return ok;
 		}
 
-		// the editor's value controls.
 		// a percent row's value reads as its row shows it.
 		bool percent_label( ) {
 			step_row_t volume;
@@ -540,69 +592,86 @@ namespace p2sr::tests {
 			       value_label( number, "60" ) == "60" && percent_label( );
 		}
 
-		// "Key does...": while the action is on, the key runs the game action
-		// and its release lets go, in each mode; a release mid-press lets go.
-		bool test_key_remap( ) {
-			bool       ok     = false;
-			const auto bench  = make_bench( ok );
-			auto&      list   = bench->actions;
-			auto&      remap  = list.remaps( );
-			const auto expect = [ &ok ]( bool value ) { ok = ok && value; };
-			const auto sent   = [ & ]( const char* expected ) {
-                const bool same = bench->commands == expected;
-                bench->commands.clear( );
+		// checks that all run, and are only then judged.
+		struct checks_t {
+			bool m_passed{ true };
 
-                return same;
-			};
+			void operator( )( bool value ) {
+				m_passed = m_passed && value;
+			}
+		};
 
-			const std::int32_t  wheel = settings::key_wheel_up;
-			const std::uint32_t id    = list.add( "Scroll jump" );
-			expect( list.set_mode( id, mode_t::hold ) );
-			expect( list.add_step( id, { step_kind_t::key_remap, "MWHEELUP", "+jump" } ) );
+		// whether exactly these commands were sent; forgets them.
+		bool sent( bench_t& bench, const char* expected ) {
+			const bool same = bench.commands == expected;
+			bench.commands.clear( );
+
+			return same;
+		}
+
+		// off the key is the game's; on, it does the action.
+		void remap_takes_the_key( checks_t& expect, bench_t& bench, std::uint32_t id ) {
+			auto&              list  = bench.actions;
+			auto&              remap = list.remaps( );
+			const std::int32_t wheel = settings::key_wheel_up;
 
 			// off: the key is the game's.
 			expect( !remap.event( wheel, true ) );
 			expect( !remap.event( wheel, false ) );
-			expect( !bench->remapping );
-			expect( sent( "" ) );
+			expect( !bench.remapping );
+			expect( sent( bench, "" ) );
 
 			// on: the key does the action, its release lets go of it.
 			expect( list.press( id, true ) == pressed_t::applied );
-			expect( bench->remapping );
+			expect( bench.remapping );
 			expect( remap.event( wheel, true ) );
-			expect( sent( "+jump 112;" ) );
+			expect( sent( bench, "+jump 112;" ) );
 			expect( remap.event( wheel, true ) );
-			expect( sent( "" ) );
+			expect( sent( bench, "" ) );
 			expect( remap.event( wheel, false ) );
-			expect( sent( "-jump 112;" ) );
+			expect( sent( bench, "-jump 112;" ) );
 			expect( !remap.event( settings::key_named( "k" ), true ) );
-			expect( sent( "" ) );
+			expect( sent( bench, "" ) );
+		}
+
+		// the action or the key let go first, each ends what it started.
+		void remap_releases_in_any_order( checks_t& expect, bench_t& bench, std::uint32_t id ) {
+			auto&              list  = bench.actions;
+			auto&              remap = list.remaps( );
+			const std::int32_t wheel = settings::key_wheel_up;
 
 			// let go of the action mid-press: the action lets go of its key at once, the key's own release is the
 			// game's.
 			expect( remap.event( wheel, true ) );
-			expect( sent( "+jump 112;" ) );
+			expect( sent( bench, "+jump 112;" ) );
 			expect( list.press( id, false ) == pressed_t::restored );
-			expect( sent( "-jump 112;" ) );
-			expect( !bench->remapping );
+			expect( sent( bench, "-jump 112;" ) );
+			expect( !bench.remapping );
 			expect( !remap.event( wheel, false ) );
 			expect( !remap.event( wheel, true ) );
-			expect( sent( "" ) );
+			expect( sent( bench, "" ) );
 
 			// a key already down when the remap starts still ends its own bind.
 			expect( list.press( id, true ) == pressed_t::applied );
 			expect( !remap.event( wheel, false ) );
 			expect( list.press( id, false ) == pressed_t::restored );
-			expect( sent( "" ) );
+			expect( sent( bench, "" ) );
+		}
+
+		// toggle and press mode: how long the remap lasts.
+		void remap_lasts_as_its_mode_says( checks_t& expect, bench_t& bench, std::uint32_t id ) {
+			auto&              list  = bench.actions;
+			auto&              remap = list.remaps( );
+			const std::int32_t wheel = settings::key_wheel_up;
 
 			// toggle: on at one press, off at the next.
 			expect( list.set_mode( id, mode_t::toggle ) );
 			expect( list.press( id, true ) == pressed_t::applied );
 			expect( list.press( id, false ) == pressed_t::nothing );
 			expect( remap.event( wheel, true ) );
-			expect( sent( "+jump 112;" ) );
+			expect( sent( bench, "+jump 112;" ) );
 			expect( list.press( id, true ) == pressed_t::restored );
-			expect( sent( "-jump 112;" ) );
+			expect( sent( bench, "-jump 112;" ) );
 			expect( !remap.active( ) );
 			expect( !remap.event( wheel, true ) );
 
@@ -610,30 +679,43 @@ namespace p2sr::tests {
 			expect( list.set_mode( id, mode_t::press ) );
 			expect( list.press( id, true ) == pressed_t::applied );
 			expect( remap.event( wheel, true ) );
-			expect( sent( "+jump 112;" ) );
+			expect( sent( bench, "+jump 112;" ) );
 			expect( list.press( id, false ) == pressed_t::released );
-			expect( sent( "-jump 112;" ) );
+			expect( sent( bench, "-jump 112;" ) );
 			expect( !remap.active( ) );
+		}
+
+		// "Key does...": while the action is on, the key runs the game action
+		// and its release lets go, in each mode; a release mid-press lets go.
+		bool test_key_remap( ) {
+			bool       ok    = false;
+			const auto bench = make_bench( ok );
+			auto&      list  = bench->actions;
+			checks_t   expect{ ok };
+
+			// an action that makes the wheel jump.
+			const std::uint32_t id = list.add( "Scroll jump" );
+			expect( list.set_mode( id, mode_t::hold ) );
+			expect( list.add_step( id, { step_kind_t::key_remap, "MWHEELUP", "+jump" } ) );
+
+			// each part goes on from where the one before left the action.
+			remap_takes_the_key( expect, *bench, id );
+			remap_releases_in_any_order( expect, *bench, id );
+			remap_lasts_as_its_mode_says( expect, *bench, id );
 
 			// the hook was told on and off in pairs, and nothing is ever bound.
 			expect( bench->remap_changes % 2 == 0 );
 			expect( !bench->remapping );
 			expect( bench->binds.empty( ) );
 
-			return ok;
+			return expect.m_passed;
 		}
 
-		// several remaps in one action, beside the action's one game action;
-		// a key twice, Escape and an unknown key are refused; where it acts.
-		bool test_key_remap_steps( ) {
-			bool       ok     = false;
-			const auto bench  = make_bench( ok );
-			auto&      list   = bench->actions;
-			auto&      remap  = list.remaps( );
-			const auto expect = [ &ok ]( bool value ) { ok = ok && value; };
+		// adds the two remaps and the game action; what is refused and why.
+		void remap_steps_are_added( checks_t& expect, bench_t& bench, std::uint32_t id ) {
+			auto& list = bench.actions;
 
-			const std::uint32_t id  = list.add( "Wheel" );
-			const char*         why = nullptr;
+			const char* why = nullptr;
 			expect( list.set_mode( id, mode_t::hold ) );
 			expect( list.add_step( id, { step_kind_t::key_remap, "MWHEELUP", "+jump" } ) );
 			expect( list.add_step( id, { step_kind_t::key_remap, "MWHEELDOWN", "+duck" } ) );
@@ -648,16 +730,22 @@ namespace p2sr::tests {
 			expect( !list.add_step( id, { step_kind_t::key_remap, "nokey", "+use" } ) );
 			expect( !list.add_step( id, { step_kind_t::key_remap, "k", "jump" } ) );
 			expect( !list.set_step_value( id, 0, "+use" ) );
+		}
+
+		// the remaps run beside the game action, and only where the action acts.
+		void remap_steps_run( checks_t& expect, bench_t& bench, std::uint32_t id ) {
+			auto& list  = bench.actions;
+			auto& remap = list.remaps( );
 
 			expect( list.press( id, true ) == pressed_t::applied );
 			expect( remap.event( settings::key_wheel_up, true ) );
 			expect( remap.event( settings::key_wheel_down, true ) );
-			expect( bench->commands == "+use;+jump 112;+duck 113;" );
-			bench->commands.clear( );
+			expect( bench.commands == "+use;+jump 112;+duck 113;" );
+			bench.commands.clear( );
 			expect( list.press( id, false ) == pressed_t::restored );
-			expect( bench->commands == "-jump 112;-duck 113;-use;" );
+			expect( bench.commands == "-jump 112;-duck 113;-use;" );
 			expect( !remap.active( ) );
-			bench->commands.clear( );
+			bench.commands.clear( );
 
 			// not where it acts: no remap at all.
 			expect( list.set_condition( id, settings::only_in::coop ) );
@@ -665,10 +753,13 @@ namespace p2sr::tests {
 			expect( !remap.active( ) );
 			expect( !remap.event( settings::key_wheel_up, true ) );
 			expect( list.set_condition( id, settings::only_in::anywhere ) );
+		}
 
-			// the steps are kept with the list; a step with a key the game doesn't name isn't.
+		// the steps are kept with the list; a step with a key the game doesn't name isn't.
+		void remap_steps_are_kept( checks_t& expect, bench_t& bench, std::uint32_t id ) {
+
 			CustomActions again;
-			expect( again.install( bench->config, bench->folder.path( ) ) );
+			expect( again.install( bench.config, bench.folder.path( ) ) );
 			const action_t* found = again.find( id );
 			expect( found && found->m_steps.size( ) == 3 );
 			expect( found && found->m_steps[ 0 ].m_kind == step_kind_t::key_remap &&
@@ -680,16 +771,36 @@ namespace p2sr::tests {
 			    R"({ "kind": "key_remap", "row": "k", "value": "jump" }, { "kind": "key_remap", "row": "k", "value": "+jump" } ] }])";
 			expect( parse_actions( text, parsed ) );
 			expect( parsed.size( ) == 1 && parsed[ 0 ].m_steps.size( ) == 1 && parsed[ 0 ].m_steps[ 0 ].m_row == "k" );
+		}
 
-			// deleting an action that is on lets go of its keys.
+		// deleting an action that is on lets go of its keys.
+		void deleted_action_lets_go( checks_t& expect, bench_t& bench, std::uint32_t id ) {
+			auto& list  = bench.actions;
+			auto& remap = list.remaps( );
+
 			expect( list.press( id, true ) == pressed_t::applied );
 			expect( remap.event( settings::key_wheel_down, true ) );
-			bench->commands.clear( );
+			bench.commands.clear( );
 			expect( list.erase( id ) );
-			expect( bench->commands.find( "-duck 113;" ) != std::string::npos );
+			expect( bench.commands.find( "-duck 113;" ) != std::string::npos );
 			expect( !remap.active( ) );
+		}
 
-			return ok;
+		// several remaps in one action, beside the action's one game action;
+		// a key twice, Escape and an unknown key are refused; where it acts.
+		bool test_key_remap_steps( ) {
+			bool       ok    = false;
+			const auto bench = make_bench( ok );
+			checks_t   expect{ ok };
+
+			// each part goes on from where the one before left the action.
+			const std::uint32_t id = bench->actions.add( "Wheel" );
+			remap_steps_are_added( expect, *bench, id );
+			remap_steps_run( expect, *bench, id );
+			remap_steps_are_kept( expect, *bench, id );
+			deleted_action_lets_go( expect, *bench, id );
+
+			return expect.m_passed;
 		}
 
 		constexpr test_t tests[]{

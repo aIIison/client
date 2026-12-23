@@ -18,19 +18,59 @@
 
 namespace p2sr::tests {
 	namespace {
+		// log visitor: adds one line and a '|' to the string.
+		bool join_line( void* context, const console_line_t& line ) {
+			auto& text = *static_cast< std::string* >( context );
+			text += std::string{ line.m_text, line.m_length } + "|";
+
+			return true;
+		}
+
 		// the lines from the newest back, joined with '|'.
 		std::string newest_lines( const ConsoleLog& log ) {
 			std::string out;
-			log.visit(
-			    []( void* context, const console_line_t& line ) {
-				    auto& text = *static_cast< std::string* >( context );
-				    text += std::string{ line.m_text, line.m_length } + "|";
-
-				    return true;
-			    },
-			    &out );
+			log.visit( &join_line, &out );
 
 			return out;
+		}
+
+		// log visitor: keeps the newest line and stops.
+		bool keep_newest( void* context, const console_line_t& line ) {
+			*static_cast< const console_line_t** >( context ) = &line;
+			return false;
+		}
+
+		// log visitor: keeps the text of the last line visited, the oldest one.
+		bool keep_text( void* context, const console_line_t& line ) {
+			*static_cast< std::string* >( context ) = line.m_text;
+			return true;
+		}
+
+		// log visitor: keeps the sequence of the last line visited, the oldest one.
+		bool keep_sequence( void* context, const console_line_t& line ) {
+			*static_cast< std::uint64_t* >( context ) = line.m_sequence;
+			return true;
+		}
+
+		// the two slots a long print became.
+		struct seen_slots_t {
+			std::string m_lines[ 2 ];
+			bool        m_continued[ 2 ]{ };
+			std::size_t m_count{ };
+		};
+
+		// log visitor: notes each slot's text, and whether it goes on with the same colour.
+		bool keep_slot( void* context, const console_line_t& line ) {
+			auto& seen = *static_cast< seen_slots_t* >( context );
+
+			if( seen.m_count < 2 ) {
+				seen.m_lines[ seen.m_count ]     = std::string{ line.m_text, line.m_length };
+				seen.m_continued[ seen.m_count ] = line.m_continued && line.m_kind == console_kind_t::colored &&
+				                                   line.m_color == 0x123456;
+			}
+
+			++seen.m_count;
+			return true;
 		}
 
 		// prints end lines at '\n', an open line takes the next print, control
@@ -48,12 +88,7 @@ namespace p2sr::tests {
 			log.append( console_kind_t::developer, 0, "dev " );
 			log.append( console_kind_t::colored, 0x00FF00, "still dev\n" );
 			const console_line_t* newest{ };
-			log.visit(
-			    []( void* context, const console_line_t& line ) {
-				    *static_cast< const console_line_t** >( context ) = &line;
-				    return false;
-			    },
-			    &newest );
+			log.visit( &keep_newest, &newest );
 
 			// it keeps the colour and kind it started with.
 			ok = ok && log.revision( ) > revision && newest && newest->m_kind == console_kind_t::developer &&
@@ -67,12 +102,7 @@ namespace p2sr::tests {
 			}
 
 			std::string oldest;
-			log.visit(
-			    []( void* context, const console_line_t& line ) {
-				    *static_cast< std::string* >( context ) = line.m_text;
-				    return true;
-			    },
-			    &oldest );
+			log.visit( &keep_text, &oldest );
 			ok = ok && log.count( ) == ConsoleLog::line_capacity && oldest == "line 10";
 
 			// clear leaves nothing.
@@ -90,26 +120,10 @@ namespace p2sr::tests {
 			log.append( console_kind_t::colored, 0x123456, text.c_str( ) );
 
 			// collect the two slots it became.
-			struct seen_t {
-				std::string m_lines[ 2 ];
-				bool        m_continued[ 2 ]{ };
-				std::size_t m_count{ };
-			} seen;
-			log.visit(
-			    []( void* context, const console_line_t& line ) {
-				    auto& seen = *static_cast< seen_t* >( context );
-				    if( seen.m_count < 2 ) {
-					    seen.m_lines[ seen.m_count ]     = std::string{ line.m_text, line.m_length };
-					    seen.m_continued[ seen.m_count ] = line.m_continued && line.m_kind == console_kind_t::colored &&
-					                                       line.m_color == 0x123456;
-				    }
+			seen_slots_t seen;
+			log.visit( &keep_slot, &seen );
 
-				    ++seen.m_count;
-				    return true;
-			    },
-			    &seen );
-
-			// the second slot is marked as going on, and the Ã© starts it whole.
+			// the second slot is marked as going on, and the é starts it whole.
 			return seen.m_count == 2 && seen.m_lines[ 0 ] == "\xC3\xA9z" && seen.m_continued[ 0 ] &&
 			       !seen.m_continued[ 1 ] && seen.m_lines[ 1 ] == std::string( console_line_t::text_capacity - 2, 'a' );
 		}
@@ -225,12 +239,7 @@ namespace p2sr::tests {
 			ConsoleLog log;
 			log.append( console_kind_t::normal, 0, "zero\nportal one\ntwo\tx\nportal three\nfour\n" );
 			std::uint64_t first{ };
-			log.visit(
-			    []( void* context, const console_line_t& line ) {
-				    *static_cast< std::uint64_t* >( context ) = line.m_sequence;
-				    return true;
-			    },
-			    &first );
+			log.visit( &keep_sequence, &first );
 
 			console::OutputSelection selection;
 			std::size_t              lines{ };
@@ -484,8 +493,40 @@ namespace p2sr::tests {
 			std::string                   m_ran;
 			std::string                   m_applied;          // the console's own settings
 			std::int32_t                  m_also_console{ };  // a second key bound to toggleconsole
-			static constexpr std::int32_t grave_code{ 57 };   // the engine's KEY_BACKQUOTE
+			bool                          m_in_level{ };
+			int                           m_pauses{ };
+			static constexpr std::int32_t grave_code{ 57 };  // the engine's KEY_BACKQUOTE
 		};
+
+		ConsoleLog* fake_log( void* context ) {
+			auto& game = *static_cast< fake_game_t* >( context );
+			return game.m_have_log ? &game.m_log : nullptr;
+		}
+
+		// the console key and m_also_console open the console; 12 jumps.
+		const char* fake_binding( void* context, std::int32_t code ) {
+			if( code == fake_game_t::grave_code || code == static_cast< fake_game_t* >( context )->m_also_console )
+				return "toggleconsole";
+
+			return code == 12 ? "+jump" : nullptr;
+		}
+
+		void fake_run( void* context, const char* line ) {
+			static_cast< fake_game_t* >( context )->m_ran += std::string{ line } + ";";
+		}
+
+		void fake_apply( void* context, const char* line ) {
+			static_cast< fake_game_t* >( context )->m_applied += std::string{ line } + ";";
+		}
+
+		bool fake_in_level( void* context ) {
+			return static_cast< fake_game_t* >( context )->m_in_level;
+		}
+
+		bool fake_pause( void* context ) {
+			++static_cast< fake_game_t* >( context )->m_pauses;
+			return true;
+		}
 
 		console::console_sources_t fake_sources( Ui& ui, Events& events, Config& config, fake_game_t& game,
 		                                         const std::string& history ) {
@@ -494,31 +535,17 @@ namespace p2sr::tests {
 			sources.m_events  = &events;
 			sources.m_config  = &config;
 			sources.m_context = &game;
-			sources.m_log     = []( void* context ) -> ConsoleLog* {
-                auto& game = *static_cast< fake_game_t* >( context );
-                return game.m_have_log ? &game.m_log : nullptr;
-			};
-
-			sources.m_binding = []( void* context, std::int32_t code ) -> const char* {
-				if( code == fake_game_t::grave_code || code == static_cast< fake_game_t* >( context )->m_also_console )
-					return "toggleconsole";
-
-				return code == 12 ? "+jump" : nullptr;
-			};
-
-			sources.m_run = []( void* context, const char* line ) {
-				static_cast< fake_game_t* >( context )->m_ran += std::string{ line } + ";";
-			};
+			sources.m_log     = &fake_log;
+			sources.m_binding = &fake_binding;
+			sources.m_run     = &fake_run;
 
 			sources.m_history_path = history;
 			return sources;
 		}
 
-		// developer 1 and no penetration error boxes once at the
-		// start, with no setting; contimes and con_notifytime follow their
-		// settings, at the first frame and on a change (only the one that
-		// changed), without echoing; contimes gets two more than the lines
-		// asked for, since the game shows two fewer.
+		// developer 1 and no penetration error boxes run once at the start; contimes and con_notifytime
+		// follow their settings, only the one that changed, without echoing. contimes gets two more
+		// than the lines asked for, since the game shows two fewer.
 		bool test_engine_settings( ) {
 			Ui                         ui;
 			Events                     events;
@@ -526,9 +553,7 @@ namespace p2sr::tests {
 			fake_game_t                game;
 			console::Console           console;
 			console::console_sources_t sources = fake_sources( ui, events, config, game, "" );
-			sources.m_apply                    = []( void* context, const char* line ) {
-                static_cast< fake_game_t* >( context )->m_applied += std::string{ line } + ";";
-			};
+			sources.m_apply                    = &fake_apply;
 
 			game_state_t state{ };
 			bool         ok = console.install( sources ) && config.find( "console_developer" ) == invalid_setting;
@@ -587,13 +612,12 @@ namespace p2sr::tests {
 			game.m_have_log = false;
 			events.dispatch( frame_event_t{ 0, 0.0f, &state } );
 
-			// the console key is taken, other keys aren't.
+			// without output to show, the console key isn't taken.
 			ok = ok && !console::Console::on_shortcut( &console, ui_grave, true );
 
+			// turned off, with the output back, it isn't taken either.
 			console.set_enabled( false );
 			game.m_have_log = true;
-
-			// install and show one frame.
 			events.dispatch( frame_event_t{ 0, 0.0f, &state } );
 			ok = ok && !console::Console::on_shortcut( &console, ui_grave, true ) && !console.open( );
 
@@ -601,10 +625,8 @@ namespace p2sr::tests {
 			return ok && events.listener_count( event_t::frame ) == 0;
 		}
 
-		// in a running level the console key's press goes to the
-		// game, whose bind opens the console through the takeover and pauses
-		// at the stock console's moment; elsewhere the shortcut opens it. a
-		// console that couldn't open paused nothing.
+		// in a level the console key's press goes to the game, whose bind opens the console and pauses
+		// at the stock moment; elsewhere the shortcut opens it. a console that couldn't open paused nothing.
 		bool test_key_to_game( ) {
 			Ui                         ui;
 			Events                     events;
@@ -614,15 +636,9 @@ namespace p2sr::tests {
 			console::console_sources_t sources = fake_sources( ui, events, config, game, "" );
 
 			// a game that says whether it is in a level, and counts pauses.
-			static bool in_level{ };
-			static int  pauses{ };
-			in_level              = true;
-			pauses                = 0;
-			sources.m_key_to_game = []( void* ) { return in_level; };
-			sources.m_pause       = []( void* ) {
-                ++pauses;
-                return true;
-			};
+			game.m_in_level       = true;
+			sources.m_key_to_game = &fake_in_level;
+			sources.m_pause       = &fake_pause;
 
 			game_state_t           state{ };
 			constexpr std::int32_t ui_grave{ 44 };  // RmlUi's KI_OEM_3
@@ -633,16 +649,16 @@ namespace p2sr::tests {
 			ok = ok && !console::Console::on_shortcut( &console, ui_grave, true ) &&
 			     console::Console::on_shortcut( &console, ui_grave, false );
 			events.dispatch( frame_event_t{ 1, 0.0f, &state } );
-			ok = ok && !console.showing( ) && pauses == 0;
+			ok = ok && !console.showing( ) && game.m_pauses == 0;
 
 			// at the menu: the shortcut takes the key and toggles it (no UI
 			// here, so it doesn't open, and nothing pauses).
-			in_level = false;
+			game.m_in_level = false;
 			events.dispatch( frame_event_t{ 2, 0.0f, &state } );
 			ok = ok && console::Console::on_shortcut( &console, ui_grave, true ) &&
 			     console::Console::on_shortcut( &console, ui_grave, false );
 			events.dispatch( frame_event_t{ 3, 0.0f, &state } );
-			ok = ok && !console.showing( ) && !console.holding_pause( ) && pauses == 0;
+			ok = ok && !console.showing( ) && !console.holding_pause( ) && game.m_pauses == 0;
 
 			console.remove( );
 			return ok;
@@ -771,100 +787,161 @@ namespace p2sr::tests {
 			return ok;
 		}
 
-		// the bottom edge's drag sizes the console within limits in
-		// dp (the header, the input, the footer and about 3 lines; the screen
-		// less a margin), saved as the setting when it ends and read back
-		// the next session; a double click puts the default back.
+		bool near_value( float value, float expected ) {
+			return value > expected - 0.01f && value < expected + 0.01f;
+		}
+
+		// the percent and pixel sizes stay within their limits.
+		bool height_sizes_have_limits( ) {
+			return near_value( console::console_height_percent( 540.0f, 1080.0f, 1.0f ), 50.0f ) &&
+			       near_value( console::console_height_percent( 10.0f, 1080.0f, 1.0f ), 22000.0f / 1080.0f ) &&
+			       near_value( console::console_height_percent( 5000.0f, 1080.0f, 1.0f ),
+			                   ( 1080.0f - 48.0f ) * 100.0f / 1080.0f ) &&
+			       near_value( console::console_height_percent( 10.0f, 1080.0f, 1.5f ), 33000.0f / 1080.0f ) &&
+			       near_value( console::console_height_pixels( 99.0f, 2160.0f, 2.0f ), 2160.0f - 96.0f ) &&
+			       near_value( console::console_height_pixels( 40.0f, 1080.0f, 1.0f ), 432.0f );
+		}
+
+		// one session's console and config, and the frames it is given.
+		struct height_session_t {
+			Config           m_config;
+			console::Console m_console;
+			Events&          m_events;
+			std::uint64_t    m_frame{ };
+			game_state_t     m_state{ };
+
+			void next( ) {
+				m_events.dispatch( frame_event_t{ m_frame++, 0.0f, &m_state } );
+			}
+		};
+
+		bool height_follows_drag( height_session_t& session, setting_id_t height ) {
+			console::Console& console = session.m_console;
+			Config&           config  = session.m_config;
+
+			// it starts at the default.
+			session.next( );
+
+			if( !( near_value( console.height( ), 40.0f ) && config.integer( height ) == 40 ) )
+				return false;
+
+			// held 6 px below the edge (at 432 px of 1080): the edge keeps that offset and follows at once.
+			console.resize_press( 438.0f, 1080.0f, 1.0f );
+			console.resize_move( 654.0f );
+			session.next( );
+
+			if( !( near_value( console.height( ), 60.0f ) && config.integer( height ) == 40 ) )
+				return false;
+
+			// the height is saved on release.
+			console.resize_move( 650.0f );
+			console.resize_release( );
+			session.next( );
+
+			return near_value( console.height( ), 64400.0f / 1080.0f ) && config.integer( height ) == 60;
+		}
+
+		bool height_stops_at_limits( height_session_t& session, setting_id_t height ) {
+			console::Console& console = session.m_console;
+			Config&           config  = session.m_config;
+
+			// past the bottom: the screen less the margin.
+			console.resize_press( 650.0f, 1080.0f, 1.0f );
+			console.resize_move( 4000.0f );
+			console.resize_release( );
+			session.next( );
+
+			if( !( near_value( console.height( ), 103200.0f / 1080.0f ) && config.integer( height ) == 96 ) )
+				return false;
+
+			// past the top: the least height, here at 1.5 dp per pixel.
+			console.resize_press( 1032.0f, 1080.0f, 1.5f );
+			console.resize_move( 0.0f );
+			console.resize_release( );
+			session.next( );
+
+			return near_value( console.height( ), 33000.0f / 1080.0f ) && config.integer( height ) == 31;
+		}
+
+		bool height_resets_and_follows_the_setting( height_session_t& session, setting_id_t height ) {
+			console::Console& console = session.m_console;
+			Config&           config  = session.m_config;
+
+			// a double click: the default, and the drag it started ends.
+			console.resize_press( 330.0f, 1080.0f, 1.0f );
+			console.resize_reset( );
+			console.resize_move( 900.0f );
+			console.resize_release( );
+			session.next( );
+
+			if( !( near_value( console.height( ), 40.0f ) && config.integer( height ) == 40 ) )
+				return false;
+
+			// the Settings row: shown as it changes.
+			if( !config.set_integer( height, 72 ) )
+				return false;
+
+			session.next( );
+
+			if( !near_value( console.height( ), 72.0f ) )
+				return false;
+
+			// a last drag, to half the screen.
+			console.resize_press( 777.6f, 1080.0f, 1.0f );
+			console.resize_move( 540.0f );
+			console.resize_release( );
+			session.next( );
+
+			return near_value( console.height( ), 50.0f ) && config.integer( height ) == 50;
+		}
+
+		// the bottom edge's drag sizes the console within limits in dp (header, input, footer and about
+		// 3 lines; the screen less a margin), saved as the setting and read back the next session.
+		// a double click puts the default back.
 		bool test_height_drag( ) {
-			// the percent and pixel sizes stay within their limits.
-			const auto near = []( float value, float expected ) {
-				return value > expected - 0.01f && value < expected + 0.01f;
-			};
+			if( !height_sizes_have_limits( ) )
+				return false;
 
-			bool ok = near( console::console_height_percent( 540.0f, 1080.0f, 1.0f ), 50.0f ) &&
-			          near( console::console_height_percent( 10.0f, 1080.0f, 1.0f ), 22000.0f / 1080.0f ) &&
-			          near( console::console_height_percent( 5000.0f, 1080.0f, 1.0f ),
-			                ( 1080.0f - 48.0f ) * 100.0f / 1080.0f ) &&
-			          near( console::console_height_percent( 10.0f, 1080.0f, 1.5f ), 33000.0f / 1080.0f ) &&
-			          near( console::console_height_pixels( 99.0f, 2160.0f, 2.0f ), 2160.0f - 96.0f ) &&
-			          near( console::console_height_pixels( 40.0f, 1080.0f, 1.0f ), 432.0f );
+			TempFolder  folder{ "console_height" };
+			Ui          ui;
+			Events      events;
+			fake_game_t game;
 
-			// a console with a config, at the default height.
-			TempFolder    folder{ "console_height" };
-			Ui            ui;
-			Events        events;
-			fake_game_t   game;
-			game_state_t  state{ };
-			std::uint64_t frame{ };
-			const auto    next = [ & ] { events.dispatch( frame_event_t{ frame++, 0.0f, &state } ); };
+			// the first session drags the edge about.
 			{
-				Config           config;
-				console::Console console;
-				ok = ok && config.load( folder.path( ) ) &&
-				     console.install( fake_sources( ui, events, config, game, "" ) );
+				height_session_t  session{ { }, { }, events };
+				Config&           config  = session.m_config;
+				console::Console& console = session.m_console;
+
+				if( !( config.load( folder.path( ) ) &&
+				       console.install( fake_sources( ui, events, config, game, "" ) ) ) )
+					return false;
+
 				const setting_id_t height = config.find( console::Console::height_setting );
-				next( );
-				ok = ok && near( console.height( ), 40.0f ) && config.integer( height ) == 40;
 
-				// held 6 px below the edge (at 432 px of 1080): the edge keeps
-				// that offset, follows the mouse at once and is saved on release.
-				console.resize_press( 438.0f, 1080.0f, 1.0f );
-				console.resize_move( 654.0f );
-				next( );
-				ok = ok && near( console.height( ), 60.0f ) && config.integer( height ) == 40;
-				console.resize_move( 650.0f );
-				console.resize_release( );
-				next( );
-				ok = ok && near( console.height( ), 64400.0f / 1080.0f ) && config.integer( height ) == 60;
+				if( !( height_follows_drag( session, height ) && height_stops_at_limits( session, height ) &&
+				       height_resets_and_follows_the_setting( session, height ) ) )
+					return false;
 
-				// past the limits: the screen less the margin, and the least height (here at 1.5 dp per pixel).
-				console.resize_press( 650.0f, 1080.0f, 1.0f );
-				console.resize_move( 4000.0f );
-				console.resize_release( );
-				next( );
-				ok = ok && near( console.height( ), 103200.0f / 1080.0f ) && config.integer( height ) == 96;
-				console.resize_press( 1032.0f, 1080.0f, 1.5f );
-				console.resize_move( 0.0f );
-				console.resize_release( );
-				next( );
-				ok = ok && near( console.height( ), 33000.0f / 1080.0f ) && config.integer( height ) == 31;
-
-				// a double click: the default, and the drag it started ends.
-				console.resize_press( 330.0f, 1080.0f, 1.0f );
-				console.resize_reset( );
-				console.resize_move( 900.0f );
-				console.resize_release( );
-				next( );
-				ok = ok && near( console.height( ), 40.0f ) && config.integer( height ) == 40;
-
-				// the Settings row: shown as it changes.
-				ok = ok && config.set_integer( height, 72 );
-				next( );
-				ok = ok && near( console.height( ), 72.0f );
-
-				// a last drag, to half the screen.
-				console.resize_press( 777.6f, 1080.0f, 1.0f );
-				console.resize_move( 540.0f );
-				console.resize_release( );
-				next( );
-				ok = ok && near( console.height( ), 50.0f ) && config.integer( height ) == 50;
 				console.remove( );
 
 				// the Client saves; the console only set the value.
-				ok = ok && config.save( );
-				if( !ok )
+				if( !config.save( ) )
 					return false;
 			}
 
 			// the next session starts at the saved height.
-			Config           config;
-			console::Console console;
-			ok = config.load( folder.path( ) ) && console.install( fake_sources( ui, events, config, game, "" ) );
-			next( );
-			ok = ok && near( console.height( ), 50.0f );
-			console.remove( );
+			height_session_t session{ { }, { }, events };
 
-			return ok;
+			if( !( session.m_config.load( folder.path( ) ) &&
+			       session.m_console.install( fake_sources( ui, events, session.m_config, game, "" ) ) ) )
+				return false;
+
+			session.next( );
+			const bool restored = near_value( session.m_console.height( ), 50.0f );
+			session.m_console.remove( );
+
+			return restored;
 		}
 
 		// the takeover hooks only once the client module is there; never in a test.
@@ -875,13 +952,16 @@ namespace p2sr::tests {
 			sources.m_events = &events;
 			sources.m_open   = []( void* ) { return true; };
 
+			// where the takeover isn't supported it installs nothing.
 			if( !ConsoleTakeover::supported( ) )
 				return !takeover.install( sources ) && events.listener_count( event_t::frame ) == 0;
 
+			// missing callbacks are refused; a whole set installs.
 			const bool   refused   = !takeover.install( { &events, nullptr, nullptr, nullptr } );
 			const bool   installed = takeover.install( sources ) && events.listener_count( event_t::frame ) == 1;
 			game_state_t state{ };
 
+			// with no client module it keeps waiting, and remove stops it.
 			for( std::uint32_t frame = 0; frame <= ConsoleTakeover::find_interval_frames; ++frame )
 				events.dispatch( frame_event_t{ frame, 0.0f, &state } );
 
