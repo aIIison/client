@@ -73,19 +73,9 @@ namespace p2sr::game_options {
 		// its binds in Your keys; null or empty for none.
 		const char* ( *m_setting_section )( void* context, const char* setting );
 
-		// the player's custom actions, which take a key each:
-		// the index'th one's bind command and name; false past the last.
-		// null for none.
-		bool ( *m_custom_action )( void* context, std::size_t index, char* command, std::size_t command_size,
-		                           char* name, std::size_t name_size );
-
-		// the custom actions' "Key does..." steps, for Your keys:
-		// the index'th one; false past the last. null for none.
-		bool ( *m_key_remap )( void* context, std::size_t index, key_remap_t& remap );
-
-		// moves a "Key does..." step to another key, or takes the step away
-		// for settings::key_none; false when the action refused. null for none.
-		bool ( *m_remap_key )( void* context, std::uint32_t action, std::size_t step, std::int32_t code );
+		// the player's custom actions, which take keys as the page's own rows do.
+		// their "Key does..." steps show in Your keys. null for none.
+		custom_actions::CustomActions* m_actions;
 
 		void* m_context;
 	};
@@ -161,7 +151,7 @@ namespace p2sr::game_options {
 		// key can be captured for it.
 		static constexpr std::size_t max_setting_binds{ 32 };
 		static constexpr std::size_t setting_bind_base{ max_options };
-		static constexpr std::size_t max_custom_actions{ 32 };
+		static constexpr std::size_t max_custom_actions{ custom_actions::CustomActions::max_actions };
 		static constexpr std::size_t custom_action_base{ setting_bind_base + max_setting_binds };
 
 		// Your keys: every bound key with its jobs (key_overview.h), option ids key_base and up, after the page's other
@@ -257,17 +247,33 @@ namespace p2sr::game_options {
 		bool reset( std::size_t option ) override;
 		bool restore_keys( );
 
-		// the last Clear, key row Reset or Restore defaults can be taken back: undo sets every key it changed back,
-		// unless something else changed that one since. undo_text says what it was.
+		// the edits of keys and custom actions that can be taken back, the last one first: undo puts back what one
+		// changed, unless something else changed that since. undo_text says what the last one was.
+		static constexpr std::size_t max_undo{ 50 };
+
 		bool undo( );
 		void forget_undo( ) noexcept;
 
 		bool can_undo( ) const noexcept {
-			return m_undo_text[ 0 ] != '\0';
+			return !m_edits.empty( );
 		}
 
 		const char* undo_text( ) const noexcept {
-			return m_undo_text.data( );
+			return m_edits.empty( ) ? "" : m_edits.back( ).m_text.c_str( );
+		}
+
+		// an edit of several steps, for Undo: what the keys and actions are before it, and its text once it is done.
+		struct before_t {
+			std::unique_ptr< bind_table_t >         m_binds;
+			std::vector< custom_actions::action_t > m_actions;
+		};
+
+		before_t before_edit( ) const;
+		void     keep_undo( const before_t& before, const char* text );
+
+		// the custom actions; null for none.
+		custom_actions::CustomActions* custom_actions( ) const noexcept {
+			return m_sources.m_actions;
 		}
 
 		// counts the undoable edits made, so a page sees a new one.
@@ -291,6 +297,21 @@ namespace p2sr::game_options {
 
 		// a Your keys entry by its option id; null for none.
 		const bound_key_t* bound_key( std::size_t option ) const noexcept;
+
+		// every bound key with its jobs, as Your keys lists them.
+		const std::vector< bound_key_t >& keys( ) const noexcept {
+			return m_bound_keys;
+		}
+
+		// everything a key can do: the page's own key rows, the Settings rows' binds and the custom actions, whose
+		// group is empty.
+		struct key_command_t {
+			const char* m_command;
+			const char* m_label;
+			const char* m_group;
+		};
+
+		std::vector< key_command_t > key_commands( ) const;
 
 		// takes every job off a Your keys entry's key: its bind, and the custom actions' remap steps on it. Clear
 		// (clear_key) does this for an entry, and a capture on one (begin_capture) moves them all to the key pressed
@@ -352,6 +373,14 @@ namespace p2sr::game_options {
 		// with a '"' or too long for the console's line.
 		bool bind( std::int32_t code, const char* command );
 
+		// what the game's bind has on a key, and one command added to that or taken off it.
+		const char* command_on( std::int32_t code ) const noexcept;
+		bool        also_bind( std::int32_t code, const char* command );
+		bool        take_off( std::int32_t code, const char* command );
+
+		// the rows again, after keys or actions changed; a capture keeps its row.
+		void relist( );
+
 		const option_row_t* rows( ) const noexcept {
 			return m_rows.data( );
 		}
@@ -372,11 +401,24 @@ namespace p2sr::game_options {
 			std::string  m_command;
 		};
 
-		// what an undoable edit changed, before and after.
+		// what an undoable edit changed, before and after: a key's bind, or a custom action. an id of 0 is an action
+		// that wasn't there.
 		struct bind_change_t {
 			std::int32_t m_code;
 			std::string  m_before;
 			std::string  m_after;
+		};
+
+		struct action_change_t {
+			std::size_t              m_index;  // its place in the list before
+			custom_actions::action_t m_before;
+			custom_actions::action_t m_after;
+		};
+
+		struct edit_t {
+			std::string                    m_text;
+			std::vector< bind_change_t >   m_binds;
+			std::vector< action_change_t > m_actions;
 		};
 
 		// a custom action's key option; a Settings row's bind's below.
@@ -403,15 +445,17 @@ namespace p2sr::game_options {
 		bool set_video_mode( std::int32_t width, std::int32_t height, display_mode_t display );
 		bool try_video_mode( const video_mode_t& mode );
 
-		// the defaults, and an undoable edit: keep_undo keeps the keys that changed since before, with its text.
-		using before_t = std::unique_ptr< bind_table_t >;
-		bool     default_value( std::size_t option, float& value ) const noexcept;  // false for none
-		bool     at_default( std::size_t option ) const noexcept;
-		bool     keys_at_default( const char* command ) const noexcept;
-		bool     reset_value( std::size_t option );
-		bool     reset_keys( std::size_t option );
-		before_t binds_now( ) const;
-		void     keep_undo( const before_t& before, const char* text );
+		// the defaults.
+		bool default_value( std::size_t option, float& value ) const noexcept;  // false for none
+		bool at_default( std::size_t option ) const noexcept;
+		bool keys_at_default( const char* command ) const noexcept;
+		bool reset_value( std::size_t option );
+		bool reset_keys( std::size_t option );
+
+		// what an edit changed, and one action of it put back.
+		std::vector< bind_change_t >   changed_binds( const before_t& before ) const;
+		std::vector< action_change_t > changed_actions( const before_t& before ) const;
+		bool                           undo_action( const action_change_t& change );
 
 		// the key options: option_keys.cpp. the page's own key rows, the Settings rows' binds and the custom
 		// actions alike, by their ids in that order (no_option past the last).
@@ -435,21 +479,20 @@ namespace p2sr::game_options {
 		void        read_custom_actions( );
 		void        read_bound_keys( );
 		bool        key_text( const std::string& command, key_text_t& named ) const;
-		const char* command_on( std::int32_t code ) const noexcept;
 
-		// the setting binds and the rows again, after a key changed; a capture keeps its row.
-		void relist( );
+		// relist's parts: a kept option after the list changed, and a bind that no longer waits for a key.
 		void list_again( std::size_t& option, const std::string& command ) const;
-		void drop_kept( const char* command ) noexcept;  // it no longer waits for its first key
+		void drop_kept( const char* command ) noexcept;
 
 		// what a key change does: a captured key, a Your keys entry's jobs on another key, a command added to
 		// what a key does already, or off every key.
 		bool add_key( std::int32_t code );
 		bool move_key( std::size_t option, std::int32_t code );
 		bool move_binds( const bound_key_t& key, std::int32_t code );
-		bool move_remaps( const bound_key_t& key, std::int32_t code );
-		bool also_bind( std::int32_t code, const char* command );
-		bool take_off( std::int32_t code, const char* command );
+		bool move_actions( const bound_key_t& key, std::int32_t code );
+		bool give_key( std::int32_t code, const char* command );
+		bool take_key( std::int32_t code, const char* command );
+		bool on_key( std::int32_t code, const char* command ) const;
 		bool take_off_all( const char* command );
 		bool unbind_command( const char* command );
 		void refuse_key( std::size_t option, std::int32_t code );
@@ -503,9 +546,8 @@ namespace p2sr::game_options {
 		std::array< option_row_t, max_rows > m_rows{ };
 		std::size_t                          m_count{ };
 
-		// what the last undoable edit changed.
-		std::vector< bind_change_t > m_undo_binds;
-		std::array< char, 96 >       m_undo_text{ };
-		std::uint32_t                m_undo_serial{ };
+		// the edits that can be taken back, the last one at the end.
+		std::vector< edit_t > m_edits;
+		std::uint32_t         m_undo_serial{ };
 	};
 }

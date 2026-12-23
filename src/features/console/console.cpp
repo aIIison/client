@@ -4,6 +4,7 @@
 #include "files.h"
 #include "find_or_add.h"
 #include "screen_input.h"
+#include "settings/keyboard.h"
 #include "settings/settings_keys.h"
 #include "shell.h"
 #include "text.h"
@@ -327,7 +328,13 @@ namespace p2sr::console {
 	}
 
 	bool Console::on_shortcut( void* context, std::int32_t ui_key, bool down ) {
-		return static_cast< Console* >( context )->shortcut( settings::key_from_ui( ui_key ), down );
+		Console& console = *static_cast< Console* >( context );
+
+		// a layout without a ` key as the game counts them opens it with the one the UI calls so, or with what the
+		// game takes that for.
+		const std::int32_t code = settings::key_from_ui( ui_key );
+
+		return console.shortcut( console.console_key( code ) ? code : settings::typed_key( code ), down );
 	}
 
 	// the window thread. true keeps the key from the game.

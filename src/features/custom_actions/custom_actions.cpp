@@ -103,16 +103,77 @@ namespace p2sr::custom_actions {
 			}
 		}
 
+		// whether an action can have the key for itself: one the engine names, but not Escape, which leaves menus.
+		bool ownable( std::int32_t code ) noexcept {
+			return code != settings::key_escape && settings::engine_key_name( code );
+		}
+
+		// an item's texts under a name; none when it has no such list.
+		std::vector< std::string > read_texts( const json::value_t& item, const char* name ) {
+			std::vector< std::string > texts;
+			const json::value_t*       list = json::member( item, name );
+
+			if( !list || list->m_type != json::type_t::array )
+				return texts;
+
+			for( const json::value_t& each : list->m_items ) {
+				if( each.m_type == json::type_t::string && !each.m_text.empty( ) )
+					texts.push_back( each.m_text );
+			}
+
+			return texts;
+		}
+
+		// the keys an action has for itself, by the engine's names for them.
+		void read_keys( const json::value_t& item, action_t& action ) {
+			for( const std::string& name : read_texts( item, "keys" ) ) {
+				const std::int32_t code = settings::key_named( name.c_str( ) );
+				if( code != settings::key_none && ownable( code ) )
+					action.m_keys.push_back( code );
+			}
+		}
+
+		void write_texts( json::writer_t& out, const char* name, const std::vector< std::string >& texts ) {
+			if( texts.empty( ) )
+				return;
+
+			out.key( name );
+			out.begin_array( );
+			for( const std::string& text : texts )
+				out.string( text );
+
+			out.end_array( );
+		}
+
+		// where an action works, and the keys it has only there.
+		void write_place( json::writer_t& out, const action_t& action ) {
+			std::vector< std::string > keys;
+			for( const std::int32_t code : action.m_keys )
+				keys.push_back( settings::engine_key_name( code ) );
+
+			out.member( "only_in", settings::condition_words( action.m_place.m_where ) );
+			write_texts( out, "maps", action.m_place.m_maps );
+			write_texts( out, "keys", keys );
+
+			if( action.m_runs_too )
+				out.member( "runs_too", true );
+		}
+
 		// one action of the file; false when it can't be read.
 		bool read_action( const json::value_t& item, action_t& action ) {
 			const std::int64_t id = json::integer( item, "id" );
 			if( id <= 0 || id > 0xFFFFFFFF || !parse_mode( json::text( item, "mode" ), action.m_mode ) )
 				return false;
 
-			action.m_id        = static_cast< std::uint32_t >( id );
-			action.m_name      = kept_name( json::text( item, "name" ).c_str( ) );
-			action.m_condition = settings::parse_condition( json::text( item, "only_in" ).c_str( ) );
+			action.m_id   = static_cast< std::uint32_t >( id );
+			action.m_name = kept_name( json::text( item, "name" ).c_str( ) );
 			read_steps( item, action );
+
+			// where it works, and its keys there.
+			action.m_place.m_where = settings::parse_condition( json::text( item, "only_in" ).c_str( ) );
+			action.m_place.m_maps  = read_texts( item, "maps" );
+			action.m_runs_too      = json::boolean( item, "runs_too" );
+			read_keys( item, action );
 
 			return !action.m_name.empty( );
 		}
@@ -190,6 +251,21 @@ namespace p2sr::custom_actions {
 		                    [ & ]( const step_t& step ) { return step.m_kind == kind && step.m_row == row; } );
 	}
 
+	bool operator==( const action_t& left, const action_t& right ) noexcept {
+		const auto same_step = []( const step_t& one, const step_t& other ) {
+			return one.m_kind == other.m_kind && one.m_row == other.m_row && one.m_value == other.m_value;
+		};
+
+		const bool named = left.m_id == right.m_id && left.m_name == right.m_name && left.m_mode == right.m_mode;
+		const bool placed =
+		    left.m_place.m_where == right.m_place.m_where && left.m_place.m_maps == right.m_place.m_maps;
+		const bool keyed = left.m_keys == right.m_keys && left.m_runs_too == right.m_runs_too;
+
+		return named && placed && keyed &&
+		       std::equal( left.m_steps.begin( ), left.m_steps.end( ), right.m_steps.begin( ), right.m_steps.end( ),
+		                   same_step );
+	}
+
 	// -- the file --
 
 	std::string actions_text( const std::vector< action_t >& actions ) {
@@ -204,7 +280,7 @@ namespace p2sr::custom_actions {
 			out.member( "id", static_cast< std::int64_t >( action.m_id ) );
 			out.member( "name", action.m_name );
 			out.member( "mode", mode_word( action.m_mode ) );
-			out.member( "only_in", settings::condition_words( action.m_condition ) );
+			write_place( out, action );
 			out.key( "steps" );
 			out.begin_array( );
 
@@ -258,7 +334,7 @@ namespace p2sr::custom_actions {
 
 		KeyRemaps::sources_t remaps{ };
 		remaps.m_run     = member_callback< &CustomActions::run_command >;
-		remaps.m_active  = member_callback< &CustomActions::tell_remapping >;
+		remaps.m_active  = member_callback< &CustomActions::follow_filter >;
 		remaps.m_context = this;
 		m_remaps.set_sources( remaps );
 	}
@@ -266,11 +342,6 @@ namespace p2sr::custom_actions {
 	void CustomActions::run_command( const char* command ) const {
 		if( m_targets.m_command )
 			m_targets.m_command( m_targets.m_context, command );
-	}
-
-	void CustomActions::tell_remapping( bool active ) const {
-		if( m_targets.m_remapping )
-			m_targets.m_remapping( m_targets.m_context, active );
 	}
 
 	CustomActions::~CustomActions( ) {
@@ -318,6 +389,8 @@ namespace p2sr::custom_actions {
 			config.reset( setting );
 
 		++m_serial;
+		follow_filter( m_remaps.active( ) );
+
 		return true;
 	}
 
@@ -325,12 +398,16 @@ namespace p2sr::custom_actions {
 		m_path.clear( );
 		m_read_only = false;
 		m_actions.clear( );
+		m_held_keys.clear( );
 		m_remaps.clear( );
 		m_active.clear( );
+		set_filter( false );
 	}
 
 	bool CustomActions::changed( ) {
 		++m_serial;
+		follow_filter( m_remaps.active( ) );
+
 		if( !m_path.empty( ) && !m_read_only )
 			write_file_durable( m_path, actions_text( m_actions ) );
 
@@ -409,9 +486,9 @@ namespace p2sr::custom_actions {
 		const action_t      copy  = *source;
 		const std::uint32_t added = add( free_name( ( copy.m_name + " copy" ).c_str( ) ).c_str( ) );
 		if( action_t* action = added ? action_of( added ) : nullptr ) {
-			action->m_mode      = copy.m_mode;
-			action->m_condition = copy.m_condition;
-			action->m_steps     = copy.m_steps;
+			action->m_mode  = copy.m_mode;
+			action->m_place = copy.m_place;
+			action->m_steps = copy.m_steps;
 			changed( );
 		}
 
@@ -456,7 +533,69 @@ namespace p2sr::custom_actions {
 		if( !action )
 			return false;
 
-		action->m_condition = condition & settings::only_in::every;
+		action->m_place.m_where = condition & settings::only_in::every;
+		return changed( );
+	}
+
+	bool CustomActions::set_maps( std::uint32_t id, const std::vector< std::string >& maps ) {
+		action_t* action = action_of( id );
+		if( !action )
+			return false;
+
+		action->m_place.m_maps = maps;
+		return changed( );
+	}
+
+	bool CustomActions::add_key( std::uint32_t id, std::int32_t code ) {
+		action_t* action = action_of( id );
+		if( !action || !ownable( code ) )
+			return false;
+
+		// one it has already.
+		std::vector< std::int32_t >& keys = action->m_keys;
+		if( std::find( keys.begin( ), keys.end( ), code ) != keys.end( ) )
+			return true;
+
+		keys.push_back( code );
+		return changed( );
+	}
+
+	bool CustomActions::remove_key( std::uint32_t id, std::int32_t code ) {
+		action_t* action = action_of( id );
+		if( !action )
+			return false;
+
+		const auto found = std::find( action->m_keys.begin( ), action->m_keys.end( ), code );
+		if( found == action->m_keys.end( ) )
+			return false;
+
+		action->m_keys.erase( found );
+		return changed( );
+	}
+
+	bool CustomActions::set_runs_too( std::uint32_t id, bool runs_too ) {
+		action_t* action = action_of( id );
+		if( !action )
+			return false;
+
+		action->m_runs_too = runs_too;
+		return changed( );
+	}
+
+	bool CustomActions::put( std::size_t index, const action_t& action ) {
+		restore( action.m_id );
+
+		if( action_t* const now = action_of( action.m_id ) ) {
+			*now = action;
+			return changed( );
+		}
+
+		if( m_actions.size( ) >= max_actions )
+			return false;
+
+		const auto at = static_cast< std::ptrdiff_t >( std::min( index, m_actions.size( ) ) );
+		m_actions.insert( m_actions.begin( ) + at, action );
+
 		return changed( );
 	}
 
@@ -532,10 +671,7 @@ namespace p2sr::custom_actions {
 	// -- a key press --
 
 	bool CustomActions::holds( const action_t& action ) const {
-		if( !m_targets.m_possible )
-			return settings::condition_holds( action.m_condition, settings::only_in::every );
-
-		return settings::condition_holds( action.m_condition, m_targets.m_possible( m_targets.m_context ) );
+		return !m_targets.m_here || works_here( action.m_place, m_targets.m_here( m_targets.m_context ) );
 	}
 
 	// each step through its row's own way in; keep: it goes back later.
@@ -545,7 +681,10 @@ namespace p2sr::custom_actions {
 
 		for( const step_t& step : action.m_steps ) {
 			if( step.m_kind == step_kind_t::game_action ) {
-				if( m_targets.m_command && m_targets.m_command( m_targets.m_context, step.m_row.c_str( ) ) )
+				const bool sent = m_targets.m_command && m_targets.m_command( m_targets.m_context, step.m_row.c_str( ) );
+
+				// only a "+" command has something to let go of.
+				if( sent && step.m_row[ 0 ] == '+' )
 					active.m_game_action = step.m_row;
 
 				continue;

@@ -600,6 +600,7 @@ namespace p2sr::practice {
 			select_chapter( m_chapter + 1 );
 			break;
 		case ui_key::enter:
+		case ui_key::numpad_enter:
 			start( );
 			break;
 		case ui_key::tab:

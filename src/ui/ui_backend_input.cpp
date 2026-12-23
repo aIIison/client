@@ -25,6 +25,76 @@ namespace p2sr {
 	               ui_key::up == Rml::Input::KI_UP && ui_key::down == Rml::Input::KI_DOWN &&
 	               ui_key::left == Rml::Input::KI_LEFT && ui_key::right == Rml::Input::KI_RIGHT );
 
+	namespace {
+		// the keys that type a sign, the number pad's, the right-hand modifiers and the locks.
+		int rml_sign_key( os::key_t key ) noexcept {
+			using os::key_t;
+
+			switch( key ) {
+			case key_t::minus:
+				return Rml::Input::KI_OEM_MINUS;
+			case key_t::equals:
+				return Rml::Input::KI_OEM_PLUS;
+			case key_t::left_bracket:
+				return Rml::Input::KI_OEM_4;
+			case key_t::right_bracket:
+				return Rml::Input::KI_OEM_6;
+			case key_t::backslash:
+				return Rml::Input::KI_OEM_5;
+			case key_t::semicolon:
+				return Rml::Input::KI_OEM_1;
+			case key_t::apostrophe:
+				return Rml::Input::KI_OEM_7;
+			case key_t::comma:
+				return Rml::Input::KI_OEM_COMMA;
+			case key_t::period:
+				return Rml::Input::KI_OEM_PERIOD;
+			case key_t::slash:
+				return Rml::Input::KI_OEM_2;
+			case key_t::numpad_decimal:
+				return Rml::Input::KI_DECIMAL;
+			case key_t::numpad_enter:
+				return Rml::Input::KI_NUMPADENTER;
+			case key_t::numpad_add:
+				return Rml::Input::KI_ADD;
+			case key_t::numpad_subtract:
+				return Rml::Input::KI_SUBTRACT;
+			case key_t::numpad_multiply:
+				return Rml::Input::KI_MULTIPLY;
+			case key_t::numpad_divide:
+				return Rml::Input::KI_DIVIDE;
+			case key_t::right_shift:
+				return Rml::Input::KI_RSHIFT;
+			case key_t::right_control:
+				return Rml::Input::KI_RCONTROL;
+			case key_t::right_alt:
+				return Rml::Input::KI_RMENU;
+			case key_t::left_windows:
+				return Rml::Input::KI_LWIN;
+			case key_t::right_windows:
+				return Rml::Input::KI_RWIN;
+			case key_t::menu:
+				return Rml::Input::KI_APPS;
+			case key_t::caps_lock:
+				return Rml::Input::KI_CAPITAL;
+			case key_t::num_lock:
+				return Rml::Input::KI_NUMLOCK;
+			case key_t::scroll_lock:
+				return Rml::Input::KI_SCROLL;
+			case key_t::pause:
+				return Rml::Input::KI_PAUSE;
+			default:
+				return Rml::Input::KI_UNKNOWN;
+			}
+		}
+
+		// a number pad digit arrives as one only while Num Lock is on: without the bit a text field would move its
+		// cursor instead.
+		bool numpad_digit( os::key_t key ) noexcept {
+			return ( key >= os::key_t::numpad_0 && key <= os::key_t::numpad_9 ) || key == os::key_t::numpad_decimal;
+		}
+	}
+
 	int rml_key( os::key_t key ) noexcept {
 		using os::key_t;
 		const int value = static_cast< int >( key );
@@ -38,6 +108,9 @@ namespace p2sr {
 
 		if( key >= key_t::f1 && key <= key_t::f12 )
 			return Rml::Input::KI_F1 + ( value - static_cast< int >( key_t::f1 ) );
+
+		if( key >= key_t::numpad_0 && key <= key_t::numpad_9 )
+			return Rml::Input::KI_NUMPAD0 + ( value - static_cast< int >( key_t::numpad_0 ) );
 
 		// the others have a name of their own.
 		switch( key ) {
@@ -80,7 +153,7 @@ namespace p2sr {
 		case key_t::grave:
 			return Rml::Input::KI_OEM_3;
 		default:
-			return Rml::Input::KI_UNKNOWN;
+			return rml_sign_key( key );
 		}
 	}
 
@@ -317,7 +390,8 @@ namespace p2sr {
 			return;
 
 		// the screens.
-		const int  modifiers = static_cast< int >( event.m_modifiers );
+		const int  num_lock  = numpad_digit( event.m_key ) ? Rml::Input::KM_NUMLOCK : 0;
+		const int  modifiers = static_cast< int >( event.m_modifiers ) | num_lock;
 		const auto key       = static_cast< Rml::Input::KeyIdentifier >( rml_key( event.m_key ) );
 
 		switch( event.m_kind ) {

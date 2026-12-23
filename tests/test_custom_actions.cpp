@@ -63,6 +63,7 @@ namespace p2sr::tests {
 			std::string                           commands;  // the game actions sent, ';' after each
 			int                   remap_changes{ };  // how often the key hook was told a remap came on or went off
 			bool                  remapping{ };
+			settings::here_t      here{ };
 			run_mode_t            mode{ run_mode_t::run };
 			settings::condition_t possible{ settings::only_in::single_player | settings::only_in::practice };
 
@@ -117,19 +118,6 @@ namespace p2sr::tests {
 				const auto  found = binds.find( code );
 
 				return found == binds.end( ) ? nullptr : found->second.c_str( );
-			}
-
-			// Keys & mouse lists the actions from here.
-			static bool list_action( void* context, std::size_t index, char* command, std::size_t command_size,
-			                         char* name, std::size_t name_size ) {
-				const auto& list = static_cast< bench_t* >( context )->actions.actions( );
-				if( index >= list.size( ) )
-					return false;
-
-				std::snprintf( command, command_size, "%s", action_bind( list[ index ].m_id ).c_str( ) );
-				std::snprintf( name, name_size, "%s", list[ index ].m_name.c_str( ) );
-
-				return true;
 			}
 
 			// steps read and write as the client does.
@@ -201,7 +189,7 @@ namespace p2sr::tests {
 
 				game.m_binding = &read_binding;
 
-				game.m_custom_action = &list_action;
+				game.m_actions = &actions;
 
 				options.set_sources( game );
 				options.refresh( );
@@ -218,9 +206,14 @@ namespace p2sr::tests {
 
 				targets.m_command = &record_command;
 
-				targets.m_remapping = &count_remapping;
+				targets.m_filter = &count_remapping;
 
-				targets.m_possible = []( void* context ) { return static_cast< bench_t* >( context )->possible; };
+				targets.m_here = []( void* context ) -> const settings::here_t& {
+					auto& self           = *static_cast< bench_t* >( context );
+					self.here.m_possible = self.possible;
+
+					return self.here;
+				};
 				actions.set_targets( targets );
 
 				return ok && held.install( config, { this, &read_held, &send_held } ) &&
@@ -299,7 +292,7 @@ namespace p2sr::tests {
 			const action_t* found = again.find( zoom );
 			ok                    = ok && again.actions( ).size( ) == 2 && found && found->m_name == "Zoom" &&
 			     found->m_mode == mode_t::hold &&
-			     found->m_condition == ( settings::only_in::coop | settings::only_in::orange ) &&
+			     found->m_place.m_where == ( settings::only_in::coop | settings::only_in::orange ) &&
 			     found->m_steps.size( ) == 2 && found->m_steps[ 1 ].m_kind == step_kind_t::setting &&
 			     found->m_steps[ 1 ].m_value == "blue" && again.find( duck )->m_mode == mode_t::toggle;
 
@@ -636,51 +629,55 @@ namespace p2sr::tests {
 			return same;
 		}
 
+		// one of the player's keys going down or up: whether the actions keep it from the game.
+		bool key( bench_t& bench, std::int32_t code, bool pressed ) {
+			std::vector< std::uint32_t > ran;
+			return bench.actions.key_event( code, pressed, ran );
+		}
+
 		// off the key is the game's; on, it does the action.
 		void remap_takes_the_key( checks_t& expect, bench_t& bench, std::uint32_t id ) {
 			auto&              list  = bench.actions;
-			auto&              remap = list.remaps( );
 			const std::int32_t wheel = settings::key_wheel_up;
 
 			// off: the key is the game's.
-			expect( !remap.event( wheel, true ) );
-			expect( !remap.event( wheel, false ) );
+			expect( !key( bench, wheel, true ) );
+			expect( !key( bench, wheel, false ) );
 			expect( !bench.remapping );
 			expect( sent( bench, "" ) );
 
 			// on: the key does the action, its release lets go of it.
 			expect( list.press( id, true ) == pressed_t::applied );
 			expect( bench.remapping );
-			expect( remap.event( wheel, true ) );
+			expect( key( bench, wheel, true ) );
 			expect( sent( bench, "+jump 112;" ) );
-			expect( remap.event( wheel, true ) );
+			expect( key( bench, wheel, true ) );
 			expect( sent( bench, "" ) );
-			expect( remap.event( wheel, false ) );
+			expect( key( bench, wheel, false ) );
 			expect( sent( bench, "-jump 112;" ) );
-			expect( !remap.event( settings::key_named( "k" ), true ) );
+			expect( !key( bench, settings::key_named( "k" ), true ) );
 			expect( sent( bench, "" ) );
 		}
 
 		// the action or the key let go first, each ends what it started.
 		void remap_releases_in_any_order( checks_t& expect, bench_t& bench, std::uint32_t id ) {
 			auto&              list  = bench.actions;
-			auto&              remap = list.remaps( );
 			const std::int32_t wheel = settings::key_wheel_up;
 
 			// let go of the action mid-press: the action lets go of its key at once, the key's own release is the
 			// game's.
-			expect( remap.event( wheel, true ) );
+			expect( key( bench, wheel, true ) );
 			expect( sent( bench, "+jump 112;" ) );
 			expect( list.press( id, false ) == pressed_t::restored );
 			expect( sent( bench, "-jump 112;" ) );
 			expect( !bench.remapping );
-			expect( !remap.event( wheel, false ) );
-			expect( !remap.event( wheel, true ) );
+			expect( !key( bench, wheel, false ) );
+			expect( !key( bench, wheel, true ) );
 			expect( sent( bench, "" ) );
 
 			// a key already down when the remap starts still ends its own bind.
 			expect( list.press( id, true ) == pressed_t::applied );
-			expect( !remap.event( wheel, false ) );
+			expect( !key( bench, wheel, false ) );
 			expect( list.press( id, false ) == pressed_t::restored );
 			expect( sent( bench, "" ) );
 		}
@@ -688,28 +685,27 @@ namespace p2sr::tests {
 		// toggle and press mode: how long the remap lasts.
 		void remap_lasts_as_its_mode_says( checks_t& expect, bench_t& bench, std::uint32_t id ) {
 			auto&              list  = bench.actions;
-			auto&              remap = list.remaps( );
 			const std::int32_t wheel = settings::key_wheel_up;
 
 			// toggle: on at one press, off at the next.
 			expect( list.set_mode( id, mode_t::toggle ) );
 			expect( list.press( id, true ) == pressed_t::applied );
 			expect( list.press( id, false ) == pressed_t::nothing );
-			expect( remap.event( wheel, true ) );
+			expect( key( bench, wheel, true ) );
 			expect( sent( bench, "+jump 112;" ) );
 			expect( list.press( id, true ) == pressed_t::restored );
 			expect( sent( bench, "-jump 112;" ) );
-			expect( !remap.active( ) );
-			expect( !remap.event( wheel, true ) );
+			expect( !bench.remapping );
+			expect( !key( bench, wheel, true ) );
 
 			// each press: the remap lasts as long as the key is down.
 			expect( list.set_mode( id, mode_t::press ) );
 			expect( list.press( id, true ) == pressed_t::applied );
-			expect( remap.event( wheel, true ) );
+			expect( key( bench, wheel, true ) );
 			expect( sent( bench, "+jump 112;" ) );
 			expect( list.press( id, false ) == pressed_t::released );
 			expect( sent( bench, "-jump 112;" ) );
-			expect( !remap.active( ) );
+			expect( !bench.remapping );
 		}
 
 		// "Key does...": while the action is on, the key runs the game action
@@ -762,23 +758,22 @@ namespace p2sr::tests {
 		// the remaps run beside the game action, and only where the action acts.
 		void remap_steps_run( checks_t& expect, bench_t& bench, std::uint32_t id ) {
 			auto& list  = bench.actions;
-			auto& remap = list.remaps( );
 
 			expect( list.press( id, true ) == pressed_t::applied );
-			expect( remap.event( settings::key_wheel_up, true ) );
-			expect( remap.event( settings::key_wheel_down, true ) );
+			expect( key( bench, settings::key_wheel_up, true ) );
+			expect( key( bench, settings::key_wheel_down, true ) );
 			expect( bench.commands == "+use;+jump 112;+duck 113;" );
 			bench.commands.clear( );
 			expect( list.press( id, false ) == pressed_t::restored );
 			expect( bench.commands == "-jump 112;-duck 113;-use;" );
-			expect( !remap.active( ) );
+			expect( !bench.remapping );
 			bench.commands.clear( );
 
 			// not where it acts: no remap at all.
 			expect( list.set_condition( id, settings::only_in::coop ) );
 			expect( list.press( id, true ) == pressed_t::elsewhere );
-			expect( !remap.active( ) );
-			expect( !remap.event( settings::key_wheel_up, true ) );
+			expect( !bench.remapping );
+			expect( !key( bench, settings::key_wheel_up, true ) );
 			expect( list.set_condition( id, settings::only_in::anywhere ) );
 		}
 
@@ -803,14 +798,13 @@ namespace p2sr::tests {
 		// deleting an action that is on lets go of its keys.
 		void deleted_action_lets_go( checks_t& expect, bench_t& bench, std::uint32_t id ) {
 			auto& list  = bench.actions;
-			auto& remap = list.remaps( );
 
 			expect( list.press( id, true ) == pressed_t::applied );
-			expect( remap.event( settings::key_wheel_down, true ) );
+			expect( key( bench, settings::key_wheel_down, true ) );
 			bench.commands.clear( );
 			expect( list.erase( id ) );
 			expect( bench.commands.find( "-duck 113;" ) != std::string::npos );
-			expect( !remap.active( ) );
+			expect( !bench.remapping );
 		}
 
 		// what a toggle sets is held while it is on, and the player's own values come back: with a snap over the

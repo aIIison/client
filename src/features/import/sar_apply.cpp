@@ -401,7 +401,7 @@ namespace p2sr::sar_import {
 				ids[ index ] = id;
 				snapshot.m_actions.push_back( id );
 				targets.m_actions->set_mode( id, action.m_mode );
-				targets.m_actions->set_condition( id, action.m_condition );
+				targets.m_actions->set_condition( id, action.m_place.m_where );
 
 				for( const step_t& step : action.m_steps ) {
 					const char* why = nullptr;
@@ -447,11 +447,18 @@ namespace p2sr::sar_import {
 					continue;
 				}
 
-				if( targets.m_bind &&
-				    targets.m_bind( targets.m_context, change.m_code, bind_text( change, id ).c_str( ) ) )
+				const std::string bind = bind_text( change, id );
+
+				// SAR runs the rest of the bind there as well.
+				if( change.m_own_key ) {
+					targets.m_actions->add_key( id, change.m_code );
+					targets.m_actions->set_runs_too( id, !bind.empty( ) );
+				}
+
+				if( targets.m_bind && targets.m_bind( targets.m_context, change.m_code, bind.c_str( ) ) )
 					++result.m_binds;
 				else
-					result.m_failed.push_back( "A bind was refused: " + bind_text( change, id ) );
+					result.m_failed.push_back( "A bind was refused: " + bind );
 			}
 		}
 

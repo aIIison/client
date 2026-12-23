@@ -2,8 +2,9 @@
 
 #include "config.h"
 #include "key_remaps.h"
+#include "place_keys.h"
 #include "settings/held_values.h"
-#include "settings/row_conditions.h"
+#include "settings/row_places.h"
 
 #include <cstddef>
 #include <cstdint>
@@ -27,7 +28,7 @@ namespace p2sr::custom_actions {
 	enum class step_kind_t : std::int32_t {
 		setting,      // a Settings row, by its setting's name
 		option,       // a game option (Video, Audio, Keys & mouse), by its variable
-		game_action,  // one of the game's + actions, by its command ("+duck")
+		game_action,  // one of the game's actions, by its command ("+duck", "p2sr_restart")
 		// a key does a game action instead of its bind: the key's engine name and the command ("MWHEELUP", "+jump")
 		key_remap,
 	};
@@ -43,9 +44,16 @@ namespace p2sr::custom_actions {
 		std::uint32_t         m_id{ };  // stable: the binds name it, so a rename keeps them
 		std::string           m_name;
 		mode_t                m_mode{ mode_t::press };
-		settings::condition_t m_condition{ settings::only_in::anywhere };
+		settings::place_t     m_place;  // where it works; empty for anywhere
 		std::vector< step_t > m_steps;
+
+		// the keys it has in its place only (place_keys.h), by the engine's codes. a key it has everywhere is one of
+		// the game's binds.
+		std::vector< std::int32_t > m_keys;
+		bool                        m_runs_too{ };  // the keys' normal jobs run there as well
 	};
+
+	bool operator==( const action_t& left, const action_t& right ) noexcept;
 
 	// the bind: "+p2sr_action <id>". the engine runs "-p2sr_action <id>" when the key comes up, which
 	// only a hold, and a press's game action, use.
@@ -95,13 +103,15 @@ namespace p2sr::custom_actions {
 		// remap's "+jump 112" and "-jump 112" too.
 		bool ( *m_command )( void* context, const char* command );
 
-		// the first key remap came on or the last went off: the key
-		// hook takes keys only while one is on. null: nothing to tell.
-		void ( *m_remapping )( void* context, bool active );
+		// whether key_event wants the keys: while a remap is on or an
+		// action has a key of its own. null: nothing to tell.
+		void ( *m_filter )( void* context, bool active );
 
-		// where the player is (settings::possible_conditions), for the
-		// action's condition. null: anywhere.
-		settings::condition_t ( *m_possible )( void* context );
+		// where the player is, for the action's place. null: anywhere.
+		const settings::here_t& ( *m_here )( void* context );
+
+		// whether the game takes keys now, not a menu or a demo. null: it does.
+		bool ( *m_playing )( void* context );
 	};
 
 	// what a key press did, for the console's line.
@@ -119,9 +129,9 @@ namespace p2sr::custom_actions {
 		// every action, in <user data>/custom_actions.json. a hidden text setting held them before; install
 		// moves its list to the file once.
 		static constexpr const char*  file_name{ "custom_actions.json" };
-		static constexpr std::int64_t file_version{ 1 };
+		static constexpr std::int64_t file_version{ 2 };  // 2: maps, keys and runs_too
 		static constexpr const char*  list_setting{ "custom_actions.list" };
-		static constexpr std::size_t  max_actions{ 32 };
+		static constexpr std::size_t  max_actions{ 64 };
 		static constexpr std::size_t  max_steps{ 12 };
 		static constexpr std::size_t  max_name{ 47 };  // bytes
 
@@ -146,10 +156,12 @@ namespace p2sr::custom_actions {
 
 		void set_targets( const targets_t& targets ) noexcept;
 
-		// the key hook's way in: true for a key a remap took.
-		KeyRemaps& remaps( ) noexcept {
-			return m_remaps;
-		}
+		// a key event, by its engine code: true when the game must not see it, as a remap or an action with the key
+		// took it. what an action's own key ran is added to ran.
+		bool key_event( std::int32_t code, bool pressed, std::vector< std::uint32_t >& ran );
+
+		// the player is somewhere else: a toggle turned on by its own key ends where that key does its normal job.
+		void place_changed( );
 
 		const std::vector< action_t >& actions( ) const noexcept {
 			return m_actions;
@@ -172,6 +184,15 @@ namespace p2sr::custom_actions {
 		bool          erase( std::uint32_t id );
 		bool          set_mode( std::uint32_t id, mode_t mode );
 		bool          set_condition( std::uint32_t id, settings::condition_t condition );
+		bool          set_maps( std::uint32_t id, const std::vector< std::string >& maps );
+
+		// a key it has in its place only, and whether the keys' normal jobs run there too.
+		bool add_key( std::uint32_t id, std::int32_t code );
+		bool remove_key( std::uint32_t id, std::int32_t code );
+		bool set_runs_too( std::uint32_t id, bool runs_too );
+
+		// an action as it was, for Undo: over the one with its id, or back in the list at index.
+		bool put( std::size_t index, const action_t& action );
 
 		// a new step at the end; false with why (one of the texts above) for
 		// a second game action, a full list or a row it has.
@@ -198,11 +219,17 @@ namespace p2sr::custom_actions {
 			std::uint32_t m_id{ };
 			std::string   m_game_action;  // "+duck" while it is held; empty for none
 			bool          m_remapped{ };  // its key remaps are on
+			bool          m_own_key{ };   // turned on by a key of its own
 		};
 
-		// what the remaps need of the game (targets_t).
+		// a remap's command, and whether key_event wants the keys now.
 		void run_command( const char* command ) const;
-		void tell_remapping( bool active ) const;
+		void follow_filter( bool remapping );
+		void set_filter( bool active );
+
+		// a key of the actions' own: place_keys.cpp.
+		bool press_key( std::int32_t code, std::vector< std::uint32_t >& ran );
+		bool release_key( std::int32_t code, std::vector< std::uint32_t >& ran );
 
 		bool name_taken( const std::string& name ) const;
 
@@ -219,6 +246,11 @@ namespace p2sr::custom_actions {
 		KeyRemaps               m_remaps;
 		std::vector< action_t > m_actions;
 		std::vector< active_t > m_active;
+
+		// the actions' own keys that are down, and whether key_event gets the keys.
+		std::vector< held_key_t > m_held_keys;
+		bool                      m_filtering{ };
+
 		std::uint32_t           m_serial{ };
 		bool                    m_read_only{ };  // the file is from a newer client or couldn't be read: never written
 	};

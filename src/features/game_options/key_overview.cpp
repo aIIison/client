@@ -51,23 +51,79 @@ namespace p2sr::game_options {
 			return job;
 		}
 
-		// a custom action's "Key does..." step on the key.
-		key_job_t remap_job( const key_remap_t& remap, key_text_fn_t text, void* context ) {
+		// an action that has the key for itself.
+		key_job_t own_job( const custom_actions::action_t& action ) {
 			key_job_t job;
-			job.m_source  = key_source_t::remap;
-			job.m_command = remap.m_command;
-			job.m_action  = remap.m_action;
-			job.m_step    = remap.m_step;
-			job.m_where   = remap.m_name;
-
-			key_text_t named;
-			const bool row = text && text( context, remap.m_command, named );
-			job.m_what     = row && !named.m_label.empty( ) ? named.m_label : remap.m_command;
+			job.m_source   = key_source_t::action;
+			job.m_command  = custom_actions::action_bind( action.m_id );
+			job.m_action   = action.m_id;
+			job.m_what     = action.m_name;
+			job.m_where    = "Custom action";
+			job.m_own_key  = true;
+			job.m_place    = action.m_place;
+			job.m_runs_too = action.m_runs_too;
 
 			return job;
 		}
 
-		// the bind's jobs (the first parts), those set up in one place together, then the remaps.
+		// a custom action's "Key does..." step.
+		key_job_t remap_job( const custom_actions::action_t& action, std::size_t step, key_text_fn_t text,
+		                     void* context ) {
+			const std::string& command = action.m_steps[ step ].m_value;
+
+			key_job_t job;
+			job.m_source  = key_source_t::remap;
+			job.m_command = command;
+			job.m_action  = action.m_id;
+			job.m_step    = step;
+			job.m_where   = action.m_name;
+			job.m_place   = action.m_place;
+
+			key_text_t named;
+			const bool row = text && text( context, command, named );
+			job.m_what     = row && !named.m_label.empty( ) ? named.m_label : command;
+
+			return job;
+		}
+
+		// the actions that have the key for themselves.
+		void add_own_jobs( const std::vector< custom_actions::action_t >& actions, bound_key_t& key ) {
+			for( const custom_actions::action_t& action : actions ) {
+				const std::vector< std::int32_t >& codes = action.m_keys;
+
+				if( std::find( codes.begin( ), codes.end( ), key.m_code ) != codes.end( ) )
+					key.m_jobs.push_back( own_job( action ) );
+			}
+		}
+
+		// the "Key does..." steps on the key.
+		void add_remap_jobs( const std::vector< custom_actions::action_t >& actions, key_text_fn_t text, void* context,
+		                     bound_key_t& key ) {
+			for( const custom_actions::action_t& action : actions ) {
+				for( std::size_t step = 0; step < action.m_steps.size( ); ++step ) {
+					const custom_actions::step_t& each  = action.m_steps[ step ];
+					const bool                    remap = each.m_kind == custom_actions::step_kind_t::key_remap;
+
+					if( remap && settings::key_named( each.m_row.c_str( ) ) == key.m_code )
+						key.m_jobs.push_back( remap_job( action, step, text, context ) );
+				}
+			}
+		}
+
+		// an action on the key's bind works in its place, as the bind's other parts run there too.
+		void place_bound_actions( const std::vector< custom_actions::action_t >& actions, bound_key_t& key ) {
+			for( key_job_t& job : key.m_jobs ) {
+				for( const custom_actions::action_t& action : actions ) {
+					if( job.m_source != key_source_t::action || job.m_action != action.m_id )
+						continue;
+
+					job.m_place    = action.m_place;
+					job.m_runs_too = true;
+				}
+			}
+		}
+
+		// the bind's jobs (the first parts), those set up in one place together, then the actions' own and the remaps.
 		std::string what_of( const std::vector< key_job_t >& jobs, std::size_t parts ) {
 			std::string what;
 			for( std::size_t index = 0; index < parts; ++index ) {
@@ -84,7 +140,12 @@ namespace p2sr::game_options {
 
 			for( std::size_t index = parts; index < jobs.size( ); ++index ) {
 				const key_job_t& job = jobs[ index ];
-				what += ( what.empty( ) ? "" : "; " ) + job.m_where + " makes it " + job.m_what + " while on";
+				what += what.empty( ) ? "" : "; ";
+
+				if( job.m_source == key_source_t::remap )
+					what += job.m_where + " makes it " + job.m_what + " while on";
+				else
+					what += job.m_what + ", only in " + settings::place_label( job.m_place );
 			}
 
 			return what;
@@ -106,24 +167,6 @@ namespace p2sr::game_options {
 		}
 	}
 
-	bool remap_at( const std::vector< custom_actions::action_t >& actions, std::size_t index, key_remap_t& remap ) {
-		for( const custom_actions::action_t& action : actions ) {
-			for( std::size_t step = 0; step < action.m_steps.size( ); ++step ) {
-				const custom_actions::step_t& found = action.m_steps[ step ];
-				if( found.m_kind != custom_actions::step_kind_t::key_remap )
-					continue;
-				if( index-- > 0 )
-					continue;
-
-				remap = { settings::key_named( found.m_row.c_str( ) ), found.m_value, action.m_id, step,
-				          action.m_name };
-				return true;
-			}
-		}
-
-		return false;
-	}
-
 	bool owned( const key_job_t& job ) noexcept {
 		return job.m_source != key_source_t::game || !job.m_target.empty( );
 	}
@@ -137,29 +180,31 @@ namespace p2sr::game_options {
 		return code >= settings::key_mouse_1 && code <= settings::key_wheel_down ? 3 : 2;
 	}
 
-	std::vector< bound_key_t > bound_keys( const bind_table_t& binds, const std::vector< key_remap_t >& remaps,
-	                                       key_text_fn_t text, void* context ) {
+	std::vector< bound_key_t > bound_keys( const bind_table_t&                              binds,
+	                                       const std::vector< custom_actions::action_t >& actions, key_text_fn_t text,
+	                                       void* context ) {
 		std::vector< bound_key_t > keys;
 		for( std::int32_t code = 1; code < static_cast< std::int32_t >( bind_code_count ); ++code ) {
 			bound_key_t key;
 			key.m_code = code;
 
-			// what its bind does, then the actions that remap it.
+			// what its bind does, then the actions that have it or remap it.
 			const char* bind = binds.m_commands[ static_cast< std::size_t >( code ) ].data( );
 			for( const std::string& part : settings::bind_parts( bind ) )
 				key.m_jobs.push_back( bind_job( part, text, context ) );
 
 			const std::size_t parts = key.m_jobs.size( );
-			for( const key_remap_t& remap : remaps ) {
-				if( remap.m_code == code )
-					key.m_jobs.push_back( remap_job( remap, text, context ) );
-			}
+			place_bound_actions( actions, key );
+			add_own_jobs( actions, key );
+
+			const std::size_t placed = key.m_jobs.size( );
+			add_remap_jobs( actions, text, context, key );
 
 			if( key.m_jobs.empty( ) )
 				continue;
 
 			key.m_what = what_of( key.m_jobs, parts );
-			key.m_note = note_of( parts, key.m_jobs.size( ) - parts );
+			key.m_note = note_of( parts, key.m_jobs.size( ) - placed );
 			keys.push_back( std::move( key ) );
 		}
 

@@ -159,7 +159,7 @@ namespace p2sr::custom_actions {
 
 	settings::condition_t CustomActionsPage::condition_of( setting_id_t action ) const {
 		const action_t* found = m_sources.m_actions->find( action );
-		return found ? found->m_condition : settings::only_in::anywhere;
+		return found ? found->m_place.m_where : settings::only_in::anywhere;
 	}
 
 	bool CustomActionsPage::set_condition( setting_id_t action, settings::condition_t condition ) {
@@ -292,9 +292,8 @@ namespace p2sr::custom_actions {
 
 		summary += std::string{ ". " } + mode_label( action.m_mode );
 
-		char where[ 96 ]{ };
-		settings::condition_tag( action.m_condition, where, sizeof( where ) );
-		if( where[ 0 ] )
+		const std::string where = settings::place_label( action.m_place );
+		if( !where.empty( ) )
 			summary += std::string{ ", only in " } + where;
 
 		return summary + ".";
@@ -313,7 +312,7 @@ namespace p2sr::custom_actions {
 
 		copy_text( m_name, action->m_name );
 		m_mode = static_cast< std::int32_t >( action->m_mode );
-		settings::condition_tag( action->m_condition, m_where, sizeof( m_where ) );
+		copy_text( m_where, settings::place_label( action->m_place ) );
 
 		if( !m_where[ 0 ] )
 			copy_text( m_where, "Anywhere" );

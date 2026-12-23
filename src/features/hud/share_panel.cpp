@@ -349,7 +349,7 @@ namespace p2sr::share {
 
 		if( key == ui_key::escape )
 			close( );
-		else if( key == ui_key::enter && m_ready )
+		else if( ( key == ui_key::enter || key == ui_key::numpad_enter ) && m_ready )
 			keep( );
 
 		return true;

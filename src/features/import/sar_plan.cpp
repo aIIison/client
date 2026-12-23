@@ -19,6 +19,9 @@ namespace p2sr::sar_import {
 		std::string out;
 
 		for( const std::string& part : change.m_parts ) {
+			if( part.empty( ) && change.m_own_key )
+				continue;
+
 			const std::string text = part.empty( ) ? custom_actions::action_bind( action_id ) : part;
 			out += ( out.empty( ) ? "" : "; " ) + text;
 		}
@@ -227,7 +230,8 @@ namespace p2sr::sar_import {
 				break;
 			}
 
-			change.m_action = static_cast< std::int32_t >( m_plan.m_actions.size( ) );
+			change.m_action  = static_cast< std::int32_t >( m_plan.m_actions.size( ) );
+			change.m_own_key = !part.m_action.m_action.m_place.empty( );
 			m_plan.m_actions.push_back( part.m_action );
 			change.m_parts.emplace_back( );
 			whats.push_back( part.m_what );

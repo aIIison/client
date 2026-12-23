@@ -81,7 +81,7 @@ namespace p2sr {
 		bool read_held( settings::held_kind_t kind, const char* name, std::string& text );
 		bool send_held( settings::held_kind_t kind, const char* name, const char* text, bool locks );
 
-		void filter_keys( bool active );  // a key remap takes keys only while one is on
+		void filter_keys( bool active );  // the custom actions see the keys only while they have some
 
 		// -- where the player is, which the values by place follow (settings_part.cpp) --
 
@@ -151,7 +151,19 @@ namespace p2sr {
 		// Action commands it ran (stamp_key).
 		void release_keys( const frame_event_t& event );
 		void key_moved( std::int32_t code, bool pressed, bool stamps );
-		void stamp_key( std::int32_t code, bool pressed );
+		bool playing( ) const;
+
+		// what the custom actions did with a key event, until its frame stamps it.
+		struct key_run_t {
+			std::int32_t                 m_code{ };
+			bool                         m_pressed{ };
+			bool                         m_taken{ };    // the game didn't see it
+			std::vector< std::uint32_t > m_actions;  // that it ran
+		};
+
+		bool      filter_key( std::int32_t code, bool pressed );
+		key_run_t take_key_run( std::int32_t code, bool pressed );
+		void      stamp_key( const key_run_t& run );
 
 		// -- the Session settings rows of the tools that act when used (settings_pages.cpp) --
 
@@ -186,16 +198,11 @@ namespace p2sr {
 
 		// -- the pages (settings_pages.cpp) --
 
-		game_options::sources_t game_option_sources( ) const;
+		game_options::sources_t game_option_sources( );
 
 		bool        video_mode( game_options::video_mode_t& mode ) const;
 		bool        setting_text( const char* setting, const char*& label, const char*& description ) const;
 		const char* setting_section( const char* setting ) const;
-
-		bool custom_action_at( std::size_t index, char* command, std::size_t command_size, char* name,
-		                       std::size_t name_size ) const;
-		bool key_remap_at( std::size_t index, game_options::key_remap_t& remap ) const;
-		bool move_key_remap( std::uint32_t action, std::size_t step, std::int32_t code );
 
 		std::vector< custom_actions::step_row_t > step_rows( );
 		std::string                               key_labels( const char* command );
@@ -253,6 +260,7 @@ namespace p2sr {
 		// the player's own actions and their section of Keys & mouse; each step
 		// goes through Settings' and the game options' own models.
 		custom_actions::CustomActions     m_custom_actions;
+		std::vector< key_run_t >          m_key_runs;
 		custom_actions::CustomActionsPage m_custom_actions_page;
 	};
 

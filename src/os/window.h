@@ -73,6 +73,49 @@ namespace p2sr::os {
 		control,
 		alt,
 		grave,  // ` and ~, where the console key sits on most layouts
+
+		// the other keys that type a sign, by what they type on a US keyboard.
+		minus,
+		equals,
+		left_bracket,
+		right_bracket,
+		backslash,
+		semicolon,
+		apostrophe,
+		comma,
+		period,
+		slash,
+
+		// the number pad, while Num Lock is on for its digits.
+		numpad_0,
+		numpad_1,
+		numpad_2,
+		numpad_3,
+		numpad_4,
+		numpad_5,
+		numpad_6,
+		numpad_7,
+		numpad_8,
+		numpad_9,
+		numpad_decimal,
+		numpad_enter,
+		numpad_add,
+		numpad_subtract,
+		numpad_multiply,
+		numpad_divide,
+
+		// the right-hand modifiers; shift, control and alt are the left ones.
+		right_shift,
+		right_control,
+		right_alt,
+		left_windows,
+		right_windows,
+		menu,
+
+		caps_lock,
+		num_lock,
+		scroll_lock,
+		pause,
 		count
 	};
 

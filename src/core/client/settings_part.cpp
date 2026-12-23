@@ -336,9 +336,10 @@ namespace p2sr {
 		targets.m_sent = settings_callback< &SettingsPart::sent_text >;
 		targets.m_held = &m_held_values;
 
-		// a key remap, and where the player is, for an action's condition.
-		targets.m_remapping = settings_callback< &SettingsPart::filter_keys >;
-		targets.m_possible  = rows_callback< &settings::FeatureSettings::context >;
+		// the keys the actions have themselves, and where the player is, for an action's place.
+		targets.m_filter  = settings_callback< &SettingsPart::filter_keys >;
+		targets.m_here    = rows_callback< &settings::FeatureSettings::here >;
+		targets.m_playing = settings_callback< &SettingsPart::playing >;
 
 		m_custom_actions.set_targets( targets );
 
@@ -415,8 +416,7 @@ namespace p2sr {
 		KeyReleases::filter_fn_t filter{ };
 
 		if( active )
-			filter = settings_callback< &SettingsPart::m_custom_actions, &custom_actions::CustomActions::remaps,
-			                            &custom_actions::KeyRemaps::event >;
+			filter = settings_callback< &SettingsPart::filter_key >;
 
 		m_client->game( ).m_engine.key_releases( ).set_filter( filter, m_client );
 	}
@@ -485,6 +485,9 @@ namespace p2sr {
 		const place_changes_t changes = m_feature_settings.set_context( possible, map, gameplay_free );
 
 		stamp_places( changes, trigger );
+
+		// the keys may do something else here.
+		m_custom_actions.place_changed( );
 	}
 
 	// a demo records each value by place that starts or stops holding, with what made it.

@@ -51,7 +51,7 @@ namespace p2sr::tests {
 			       os::key_from_sdl( 27 ) == os::key_t::escape && os::key_from_sdl( 0x4000003A ) == os::key_t::f1 &&
 			       os::key_from_sdl( 0x40000045 ) == os::key_t::f12 &&
 			       os::key_from_sdl( 0x40000052 ) == os::key_t::up &&
-			       os::key_from_sdl( 0x400000E5 ) == os::key_t::shift &&
+			       os::key_from_sdl( 0x400000E5 ) == os::key_t::right_shift &&
 			       os::key_from_sdl( 0x40000046 ) == os::key_t::unknown &&
 			       os::key_from_sdl( 'A' ) == os::key_t::unknown;
 		}

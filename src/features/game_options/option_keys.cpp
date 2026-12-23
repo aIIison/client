@@ -84,6 +84,24 @@ namespace p2sr::game_options {
 		return bind < m_setting_bind_count ? m_setting_binds[ bind ].m_label : "";
 	}
 
+	std::vector< GameOptionsModel::key_command_t > GameOptionsModel::key_commands( ) const {
+		std::vector< key_command_t > commands;
+
+		for( std::size_t position = 0; option_at( position ) != no_option; ++position ) {
+			const std::size_t option = option_at( position );
+			if( !key_command( option ) )
+				continue;
+
+			key_command_t found{ };
+			found.m_command = key_command( option );
+			found.m_label   = key_label_of( option );
+			found.m_group   = valid( option ) ? options[ option ].m_group : "";
+			commands.push_back( found );
+		}
+
+		return commands;
+	}
+
 	// -- the Settings rows' binds --
 
 	std::size_t GameOptionsModel::add_setting_bind( const char* command ) {
@@ -120,6 +138,7 @@ namespace p2sr::game_options {
 		const std::string last      = command_of( m_last_option );
 
 		read_setting_binds( );
+		read_custom_actions( );
 		read_bound_keys( );
 
 		list_again( m_capturing, capturing );
@@ -232,15 +251,14 @@ namespace p2sr::game_options {
 
 	void GameOptionsModel::read_custom_actions( ) {
 		m_custom_action_count = 0;
-		while( m_sources.m_custom_action && m_custom_action_count < max_custom_actions ) {
-			custom_action_row_t& row = m_custom_actions[ m_custom_action_count ];
-			row                      = { };
-			const bool found = m_sources.m_custom_action( m_sources.m_context, m_custom_action_count, row.m_command,
-			                                              sizeof( row.m_command ), row.m_label, sizeof( row.m_label ) );
-			if( !found )
-				break;
+		if( !m_sources.m_actions )
+			return;
 
-			++m_custom_action_count;
+		for( const custom_actions::action_t& action : m_sources.m_actions->actions( ) ) {
+			custom_action_row_t& row = m_custom_actions[ m_custom_action_count++ ];
+			row                      = { };
+			copy_text( row.m_command, custom_actions::action_bind( action.m_id ) );
+			copy_text( row.m_label, action.m_name );
 		}
 	}
 
@@ -258,16 +276,10 @@ namespace p2sr::game_options {
 	}
 
 	void GameOptionsModel::read_bound_keys( ) {
-		std::vector< key_remap_t > remaps;
-		while( m_sources.m_key_remap ) {
-			key_remap_t remap;
-			if( !m_sources.m_key_remap( m_sources.m_context, remaps.size( ), remap ) )
-				break;
+		const std::vector< custom_actions::action_t > none;
+		const auto& actions = m_sources.m_actions ? m_sources.m_actions->actions( ) : none;
 
-			remaps.push_back( std::move( remap ) );
-		}
-
-		m_bound_keys = bound_keys( m_binds, remaps, member_callback< &GameOptionsModel::key_text >, this );
+		m_bound_keys = bound_keys( m_binds, actions, member_callback< &GameOptionsModel::key_text >, this );
 		if( m_bound_keys.size( ) > max_bound_keys )
 			m_bound_keys.resize( max_bound_keys );
 	}
@@ -398,13 +410,13 @@ namespace p2sr::game_options {
 		m_last_option       = index;
 
 		// a key the action has already: nothing to send.
-		if( settings::bind_has( command_on( code ), command ) ) {
+		if( on_key( code, command ) ) {
 			build( );
 			return true;
 		}
 
 		// added to what the key does already.
-		const bool done = also_bind( code, command );
+		const bool done = give_key( code, command );
 		if( done )
 			drop_kept( command );
 		else
@@ -412,6 +424,42 @@ namespace p2sr::game_options {
 
 		relist( );
 		return done;
+	}
+
+	// a custom action that works in one place gets the key for itself there; any other command goes on its bind.
+	bool GameOptionsModel::give_key( std::int32_t code, const char* command ) {
+		std::uint32_t id{ };
+		if( !m_sources.m_actions || !custom_actions::parse_action_bind( command, id ) )
+			return also_bind( code, command );
+
+		const custom_actions::action_t* const action = m_sources.m_actions->find( id );
+		if( !action || action->m_place.empty( ) )
+			return also_bind( code, command );
+
+		return m_sources.m_actions->add_key( id, code );
+	}
+
+	// and off again, wherever the command is.
+	bool GameOptionsModel::take_key( std::int32_t code, const char* command ) {
+		if( settings::bind_has( command_on( code ), command ) )
+			return take_off( code, command );
+
+		std::uint32_t id{ };
+		return m_sources.m_actions && custom_actions::parse_action_bind( command, id ) &&
+		       m_sources.m_actions->remove_key( id, code );
+	}
+
+	// whether a key has the command: on its bind, or as the custom action's own.
+	bool GameOptionsModel::on_key( std::int32_t code, const char* command ) const {
+		if( settings::bind_has( command_on( code ), command ) )
+			return true;
+
+		std::uint32_t id{ };
+		if( !m_sources.m_actions || !custom_actions::parse_action_bind( command, id ) )
+			return false;
+
+		const custom_actions::action_t* const action = m_sources.m_actions->find( id );
+		return action && std::find( action->m_keys.begin( ), action->m_keys.end( ), code ) != action->m_keys.end( );
 	}
 
 	// why the last key couldn't be added, for the row it was for.
@@ -425,13 +473,13 @@ namespace p2sr::game_options {
 			return false;
 
 		const char* command = key_command( index );
-		if( !settings::bind_has( command_on( code ), command ) )
+		if( !on_key( code, command ) )
 			return false;
 
 		if( m_last_option == index )
 			m_last_note[ 0 ] = '\0';
 
-		const bool done = take_off( code, command );
+		const bool done = take_key( code, command );
 		drop_kept( command );
 		relist( );
 
@@ -462,7 +510,7 @@ namespace p2sr::game_options {
 		const std::string command = key_command( index );
 		const std::string text    = std::string{ "Cleared the keys of " } + key_label_of( index );
 
-		const before_t before = binds_now( );
+		const before_t before = before_edit( );
 		const bool     done   = unbind_command( command.c_str( ) );
 		keep_undo( before, text.c_str( ) );
 
@@ -531,18 +579,16 @@ namespace p2sr::game_options {
 			return true;
 		}
 
-		// the bind's jobs join what the new key does, as one undoable edit; a remap's key is its action's step.
-		const auto bound = []( const key_job_t& job ) { return job.m_source != key_source_t::remap; };
-		bool       done  = true;
-		if( std::any_of( key.m_jobs.begin( ), key.m_jobs.end( ), bound ) ) {
-			const std::string text   = std::string{ key_label( key.m_code ) } + " moved to " + key_label( code );
-			const before_t    before = binds_now( );
-			done                     = move_binds( key, code );
-			keep_undo( before, text.c_str( ) );
-		}
+		// the key's jobs join what the new key does, as one undoable edit.
+		const std::string text   = std::string{ key_label( key.m_code ) } + " moved to " + key_label( code );
+		const before_t    before = before_edit( );
 
-		done = move_remaps( key, code ) && done;
+		bool done = move_binds( key, code );
+		done      = move_actions( key, code ) && done;
+
+		keep_undo( before, text.c_str( ) );
 		relist( );
+
 		if( !done ) {
 			refuse_key( option, code );
 			build( );
@@ -551,31 +597,46 @@ namespace p2sr::game_options {
 		return done;
 	}
 
-	// the "Key does..." steps on the key: to another key, or away for settings::key_none.
-	bool GameOptionsModel::move_remaps( const bound_key_t& key, std::int32_t code ) {
-		bool done = true;
-		for( const key_job_t& job : key.m_jobs ) {
-			if( job.m_source != key_source_t::remap )
-				continue;
+	// the actions that have the key and the "Key does..." steps on it: to another key, or away for settings::key_none.
+	bool GameOptionsModel::move_actions( const bound_key_t& key, std::int32_t code ) {
+		custom_actions::CustomActions* const actions = m_sources.m_actions;
+		bool                                 done    = true;
 
-			done = m_sources.m_remap_key &&
-			       m_sources.m_remap_key( m_sources.m_context, job.m_action, job.m_step, code ) && done;
+		for( const key_job_t& job : key.m_jobs ) {
+			if( job.m_own_key ) {
+				done = actions->remove_key( job.m_action, key.m_code ) && done;
+
+				if( code != settings::key_none )
+					done = actions->add_key( job.m_action, code ) && done;
+			}
+
+			if( job.m_source == key_source_t::remap && code != settings::key_none )
+				done = actions->set_remap_key( job.m_action, job.m_step, code ) && done;
+		}
+
+		if( code != settings::key_none )
+			return done;
+
+		// a step taken away moves the ones after it, so the last goes first.
+		for( auto job = key.m_jobs.rbegin( ); job != key.m_jobs.rend( ); ++job ) {
+			if( job->m_source == key_source_t::remap )
+				done = actions->remove_step( job->m_action, job->m_step ) && done;
 		}
 
 		return done;
 	}
 
 	bool GameOptionsModel::move_binds( const bound_key_t& key, std::int32_t code ) {
-		bool moved = true;
-		for( const key_job_t& job : key.m_jobs ) {
-			if( moved && job.m_source != key_source_t::remap )
-				moved = also_bind( code, job.m_command.c_str( ) );
+		const std::vector< std::string > parts = settings::bind_parts( command_on( key.m_code ) );
+		if( parts.empty( ) )
+			return true;
+
+		for( const std::string& part : parts ) {
+			if( !also_bind( code, part.c_str( ) ) )
+				return false;
 		}
 
-		moved = moved && bind( key.m_code, "" );
-		relist( );
-
-		return moved;
+		return bind( key.m_code, "" );
 	}
 
 	bool GameOptionsModel::clear_bound( std::size_t option ) {
@@ -587,17 +648,15 @@ namespace p2sr::game_options {
 		if( m_capturing == option )
 			m_capturing = no_option;
 
-		bool done = true;
-		if( command_on( key.m_code )[ 0 ] ) {
-			const std::string text   = std::string{ "Cleared " } + key_label( key.m_code );
-			const before_t    before = binds_now( );
-			done                     = bind( key.m_code, "" );
-			keep_undo( before, text.c_str( ) );
-		}
+		const std::string text   = std::string{ "Cleared " } + key_label( key.m_code );
+		const before_t    before = before_edit( );
 
-		done = move_remaps( key, settings::key_none ) && done;
+		bool done = !command_on( key.m_code )[ 0 ] || bind( key.m_code, "" );
+		done      = move_actions( key, settings::key_none ) && done;
 
+		keep_undo( before, text.c_str( ) );
 		relist( );
+
 		return done;
 	}
 
@@ -654,7 +713,7 @@ namespace p2sr::game_options {
 		std::string keys;
 		for( std::int32_t code = 1; code < key_end; ++code ) {
 			const char* key = name( code );
-			if( !key || !settings::bind_has( command_on( code ), command ) )
+			if( !key || !on_key( code, command ) )
 				continue;
 
 			if( !keys.empty( ) )

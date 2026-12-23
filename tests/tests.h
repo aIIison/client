@@ -118,6 +118,7 @@ namespace p2sr::tests {
 	test_table_t game_options_tests( ) noexcept;
 	test_table_t game_options_settings_tests( ) noexcept;
 	test_table_t key_bindings_tests( ) noexcept;
+	test_table_t key_map_tests( ) noexcept;
 	test_table_t cvar_rows_tests( ) noexcept;
 	test_table_t boards_tests( ) noexcept;
 	test_table_t board_compare_tests( ) noexcept;

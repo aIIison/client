@@ -329,7 +329,7 @@ namespace p2sr {
 		m_game_options.set_owners( owners );
 	}
 
-	game_options::sources_t SettingsPart::game_option_sources( ) const {
+	game_options::sources_t SettingsPart::game_option_sources( ) {
 		game_options::sources_t sources{ };
 		sources.m_context = m_client;
 
@@ -344,10 +344,8 @@ namespace p2sr {
 		sources.m_setting_text    = settings_callback< &SettingsPart::setting_text >;
 		sources.m_setting_section = settings_callback< &SettingsPart::setting_section >;
 
-		// the player's custom actions get a key row each, and their "Key does..." steps join Your keys.
-		sources.m_custom_action = settings_callback< &SettingsPart::custom_action_at >;
-		sources.m_key_remap     = settings_callback< &SettingsPart::key_remap_at >;
-		sources.m_remap_key     = settings_callback< &SettingsPart::move_key_remap >;
+		// the player's custom actions get a key row each, and what they do with keys joins Your keys.
+		sources.m_actions = &m_custom_actions;
 
 		return sources;
 	}
@@ -407,32 +405,6 @@ namespace p2sr {
 	}
 
 	// -- the custom actions, on Keys & mouse --
-
-	// the action's bind command and its name; false past the last.
-	bool SettingsPart::custom_action_at( std::size_t index, char* command, std::size_t command_size, char* name,
-	                                     std::size_t name_size ) const {
-		const std::vector< custom_actions::action_t >& actions = m_custom_actions.actions( );
-
-		if( index >= actions.size( ) )
-			return false;
-
-		copy_text( command, command_size, custom_actions::action_bind( actions[ index ].m_id ) );
-		copy_text( name, name_size, actions[ index ].m_name );
-
-		return true;
-	}
-
-	bool SettingsPart::key_remap_at( std::size_t index, game_options::key_remap_t& remap ) const {
-		return game_options::remap_at( m_custom_actions.actions( ), index, remap );
-	}
-
-	// no key takes the step away.
-	bool SettingsPart::move_key_remap( std::uint32_t action, std::size_t step, std::int32_t code ) {
-		if( code == settings::key_none )
-			return m_custom_actions.remove_step( action, step );
-
-		return m_custom_actions.set_remap_key( action, step, code );
-	}
 
 	void SettingsPart::install_custom_actions_page( ) {
 		custom_actions::page_sources_t sources{ };

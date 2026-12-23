@@ -586,6 +586,7 @@ namespace p2sr::demos {
 			case ui_key::page_up:
 			case ui_key::page_down:
 			case ui_key::enter:
+			case ui_key::numpad_enter:
 			case ui_key::escape:
 				return true;
 			default:
@@ -657,6 +658,7 @@ namespace p2sr::demos {
 			start_rename( );
 			break;
 		case ui_key::enter:
+		case ui_key::numpad_enter:
 			play( );
 			break;
 		case ui_key::del:

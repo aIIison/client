@@ -402,53 +402,6 @@ namespace p2sr::game_options {
 		return ( value == 0.0f || value == 1.0f ) && apply( index, value );
 	}
 
-	// -- taking an edit back --
-
-	GameOptionsModel::before_t GameOptionsModel::binds_now( ) const {
-		return std::make_unique< bind_table_t >( m_binds );
-	}
-
-	void GameOptionsModel::keep_undo( const before_t& before, const char* text ) {
-		forget_undo( );
-
-		// the binds that changed.
-		for( std::int32_t code = 1; code < key_end; ++code ) {
-			const char* old = before->m_commands[ static_cast< std::size_t >( code ) ].data( );
-			const char* now = command_on( code );
-			if( std::strcmp( old, now ) != 0 )
-				m_undo_binds.push_back( { code, old, now } );
-		}
-
-		if( m_undo_binds.empty( ) )
-			return;
-
-		copy_text( m_undo_text.data( ), m_undo_text.size( ), text );
-		++m_undo_serial;
-	}
-
-	bool GameOptionsModel::undo( ) {
-		if( !can_undo( ) )
-			return false;
-
-		// each key back, unless something else changed it since.
-		const std::vector< bind_change_t > binds = std::move( m_undo_binds );
-		forget_undo( );
-
-		bool done = true;
-		for( const bind_change_t& change : binds ) {
-			if( change.m_after == command_on( change.m_code ) )
-				done = bind( change.m_code, change.m_before.c_str( ) ) && done;
-		}
-
-		relist( );
-		return done;
-	}
-
-	void GameOptionsModel::forget_undo( ) noexcept {
-		m_undo_binds.clear( );
-		m_undo_text[ 0 ] = '\0';
-	}
-
 	bool GameOptionsModel::take_off( std::int32_t code, const char* command ) {
 		return bind( code, settings::bind_without( command_on( code ), command ).c_str( ) );
 	}
@@ -456,8 +409,8 @@ namespace p2sr::game_options {
 	bool GameOptionsModel::take_off_all( const char* command ) {
 		bool done = true;
 		for( std::int32_t code = 1; code < key_end; ++code ) {
-			if( settings::bind_has( command_on( code ), command ) )
-				done = take_off( code, command ) && done;
+			if( on_key( code, command ) )
+				done = take_key( code, command ) && done;
 		}
 
 		return done;
@@ -524,7 +477,7 @@ namespace p2sr::game_options {
 			return false;
 
 		const std::string text   = std::string{ "Reset the keys of " } + options[ index ].m_label;
-		const before_t    before = binds_now( );
+		const before_t    before = before_edit( );
 		const bool        done   = reset_keys( index );
 		keep_undo( before, text.c_str( ) );
 
@@ -533,7 +486,7 @@ namespace p2sr::game_options {
 
 	// a key row without the game's own keys stays.
 	bool GameOptionsModel::restore_keys( ) {
-		const before_t before = binds_now( );
+		const before_t before = before_edit( );
 		bool           done   = true;
 
 		for( std::size_t index = 0; index < options_size; ++index ) {

@@ -307,6 +307,7 @@ add_executable(p2sr_tests
   tests/test_game_options.cpp
   tests/test_game_options_settings.cpp
   tests/test_key_bindings.cpp
+  tests/test_key_map.cpp
   tests/test_cvar_rows.cpp
   tests/test_boards.cpp
   tests/test_boards_compare.cpp

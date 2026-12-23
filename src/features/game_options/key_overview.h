@@ -21,20 +21,7 @@ namespace p2sr::game_options {
 		remap,    // a custom action's "Key does..." step
 	};
 
-	// a custom action's "Key does..." step, as the list reads it.
-	struct key_remap_t {
-		std::int32_t  m_code{ };
-		std::string   m_command;  // the game action the key does: "+jump"
-		std::uint32_t m_action{ };
-		std::size_t   m_step{ };  // its place among the action's steps
-		std::string   m_name;     // the action's name
-	};
-
-	// the index'th "Key does..." step of the actions, in their order, for
-	// sources_t::m_key_remap; false past the last.
-	bool remap_at( const std::vector< custom_actions::action_t >& actions, std::size_t index, key_remap_t& remap );
-
-	// one job of one key: a ';' part of its bind, or a remap.
+	// one job of one key: a ';' part of its bind, an action that has the key for itself, or a remap.
 	struct key_job_t {
 		key_source_t m_source{ };
 		std::string  m_command;  // the bind's part; a remap's game action
@@ -46,6 +33,11 @@ namespace p2sr::game_options {
 		std::string   m_what;       // "Jump", "Split per chapter: toggle", "Crouch toggle", a remap's "Duck"
 		// "Keys & mouse", "Console or cfg", the setting's section, "Custom action"; a remap: its action's name.
 		std::string m_where;
+
+		// an action's place, and whether the key's normal job runs there too; an empty place is everywhere.
+		settings::place_t m_place;
+		bool              m_own_key{ };  // the action has the key itself, not through the game's bind
+		bool              m_runs_too{ };
 	};
 
 	// whether Go to has something to open for a job: a row or an action.
@@ -54,7 +46,7 @@ namespace p2sr::game_options {
 	// one bound key and its jobs.
 	struct bound_key_t {
 		std::int32_t             m_code{ };
-		std::vector< key_job_t > m_jobs;  // the bind's parts in order, then the remaps
+		std::vector< key_job_t > m_jobs;  // the bind's parts in order, the actions with the key, then the remaps
 		// "Move forward, Remote view · Keys & mouse", "Jump · Keys & mouse; Scroll jump makes it Duck while on".
 		std::string m_what;
 		std::string m_note;  // the conflict: several jobs on one press; empty for none
@@ -78,6 +70,7 @@ namespace p2sr::game_options {
 	// every bound key, in key_rank's order, then by code. a key whose bind does several things on one
 	// press is a conflict; a custom action's remap of a key is meant, so it isn't one unless several
 	// actions remap the key.
-	std::vector< bound_key_t > bound_keys( const bind_table_t& binds, const std::vector< key_remap_t >& remaps,
-	                                       key_text_fn_t text, void* context );
+	std::vector< bound_key_t > bound_keys( const bind_table_t&                              binds,
+	                                       const std::vector< custom_actions::action_t >& actions, key_text_fn_t text,
+	                                       void* context );
 }
