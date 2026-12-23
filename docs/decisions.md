@@ -48,6 +48,15 @@ sits beside the native mods' hashes, and the client's own content mods are on it
 draws those bytes. Demos record the loaded content mods, their hashes, and what they show on the HUD and where. As for
 an unapproved modpack, the run still counts. `docs/modding.md` and `docs/verification.md` are updated.
 
+### 2026-12-23 · maintainer · Settings only holds what isn't set better elsewhere
+**Decision:** a row that belongs to the map or the session leaves Settings when the Practice screen, a chamber's page,
+the Full game screen or Session settings has it. Prevent EHM is on by default, allowed in runs, and only in Session
+settings. Instant restarts are no option: in Practice they are always on, and only the time before the start is set.
+**Means:** issue 1769. Settings has no Practice page; compare against, ghost, restart when behind and its margin, the
+full game category and its single player start, funnel into portals and the EHM rows are gone from it too. Its search
+still finds them all, and opens or names the place. A row that only Session settings has is saved, unless it is a
+tool that acts at once. This replaces the 2026-12-22 layout's Practice page.
+
 ### 2026-12-23 · maintainer · The viewsnap recorder follows the two decimal limit
 **Decision:** in Run mode, what the recorder says about the view after the first press has at most two decimals, like
 the HUD's angles. Practice shows them in full, and the snap keeps the full angles in both (#1760).

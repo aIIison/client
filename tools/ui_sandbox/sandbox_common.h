@@ -295,7 +295,6 @@ namespace p2sr::sandbox {
 		void session_place( settings::session_where_t& where ) const;
 
 		// the headings' buttons and the imports' rows.
-		bool press_practice( );
 		void press_edit_layout( std::int32_t );
 		void press_import_times( std::int32_t );
 		void press_open_folder( std::int32_t );

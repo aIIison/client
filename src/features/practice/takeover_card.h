@@ -2,6 +2,7 @@
 
 #include "config.h"
 #include "elements/dropdown.h"
+#include "number_row.h"
 #include "run/comparison.h"
 #include "run/ghost.h"
 #include "ui.h"
@@ -55,23 +56,14 @@ namespace p2sr::practice {
 		// the start choice: with a takeover while on.
 		static constexpr const char* start_setting{ "practice.take_over" };
 
+		// the lead-in's row in the document's events, which the screen passes on.
+		static constexpr std::int32_t lead_in_row{ 0 };
+
 		struct sources_t {
 			Ui*                m_ui;
 			Config*            m_config;  // may be null: the choices aren't remembered
 			takeover_actions_t m_actions;
 			void*              m_context;
-		};
-
-		// a row as the theme's number and dropdown templates bind it.
-		struct row_t {
-			std::int32_t m_id;
-			char         m_value[ 64 ];
-			float        m_number;
-			float        m_minimum;
-			float        m_maximum;
-			float        m_along;  // the slider's knob, 0 to 1
-			bool         m_slider;
-			bool         m_locked;
 		};
 
 		TakeoverCard( )                                = default;
@@ -106,18 +98,17 @@ namespace p2sr::practice {
 			return m_run;
 		}
 
-		const row_t& point( ) const noexcept {
+		const card_row_t& point( ) const noexcept {
 			return m_point;
 		}
 
-		const row_t& lead_in( ) const noexcept {
+		NumberRow& lead_in( ) noexcept {
 			return m_lead_in;
 		}
 
 		void choose( bool take_over );
 		void compare( timer::comparison_t comparison );
 		void step_point( std::int32_t direction );
-		void set_lead_in( double seconds );
 
 	private:
 		void bind_events( model_binder_t& bind );
@@ -138,9 +129,6 @@ namespace p2sr::practice {
 		void pick_start( std::int32_t take_over );
 		void pick_run( std::int32_t comparison );
 		void next_run( );
-		void type_lead_in( std::int32_t row, const char* text );
-		void press_lead_in( std::int32_t row, control_steps_t steps );
-		void slide_lead_in( std::int32_t row, float place );
 		void longer_lead_in( );
 		void retry( );
 
@@ -149,7 +137,6 @@ namespace p2sr::practice {
 
 		setting_id_t m_start_setting{ invalid_setting };
 		setting_id_t m_point_setting{ invalid_setting };
-		setting_id_t m_lead_in_setting{ invalid_setting };
 
 		// the chamber shown.
 		const char* m_map{ };
@@ -167,9 +154,8 @@ namespace p2sr::practice {
 		takeover_run_t m_run{ };
 		char           m_time[ 16 ]{ };
 		char           m_demo[ 64 ]{ };
-		row_t          m_point{ };
-		row_t          m_lead_in{ };
-		std::size_t    m_row_count{ 1 };
+		card_row_t     m_point{ };
+		NumberRow      m_lead_in;
 		Dropdown       m_points;
 		std::uint32_t  m_revision{ };
 	};

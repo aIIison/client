@@ -78,30 +78,6 @@ namespace p2sr {
 		m_client->menus( ).m_boards.import_again( );
 	}
 
-	// -- headings that follow the mode --
-
-	void SettingsPart::practice_headings( ) {
-		// the button acts in Run mode; Practice takes it away.
-		settings::SettingsScreen::open_fn_t to_practice{ };
-
-		if( in_run_mode( ) )
-			to_practice = menus_callback< &MenusPart::switch_to_practice >;
-
-		// one on each page with practice-only rows.
-		const char*       sections[ settings::FeatureSettings::max_practice_sections ]{ };
-		const std::size_t count = m_feature_settings.practice_sections( sections, std::size( sections ) );
-
-		for( std::size_t index = 0; index < count; ++index )
-			m_settings.set_heading_button( sections[ index ], "Switch to Practice", to_practice, m_client );
-
-		// the takeover's Start.
-		m_client->run( ).show_takeover_state( );
-	}
-
-	bool SettingsPart::in_run_mode( ) const {
-		return m_client->mode( ) == run_mode_t::run;
-	}
-
 	// -- the tools' rows on Session settings --
 
 	// each does what its bind does, through the same Practice action, so Run mode refuses both.

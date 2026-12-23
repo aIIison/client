@@ -1,4 +1,5 @@
 list(APPEND P2SR_LIBRARY_SOURCES
+  src/features/practice/number_row.cpp
   src/features/practice/practice.cpp
   src/features/practice/practice_actions.cpp
   src/features/practice/practice_logic.cpp

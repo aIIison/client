@@ -2,6 +2,7 @@
 
 #include "display_format.h"
 #include "find_or_add.h"
+#include "run/instant_restart.h"
 #include "screen_input.h"
 #include "text.h"
 
@@ -107,6 +108,8 @@ namespace p2sr::practice {
 		m_takeover.install(
 		    { m_sources.m_ui, m_sources.m_config, m_sources.m_actions.m_takeover, m_sources.m_actions.m_context } );
 
+		m_restart_lead.follow( m_sources.m_config, instant_restart::lead_setting, restart_lead_row );
+
 		// the document and the values it shows.
 		Ui& ui  = *m_sources.m_ui;
 		m_model = ui.create_model( model_name );
@@ -166,6 +169,9 @@ namespace p2sr::practice {
 		bind.value( "partner_exact", m_partner_exact );
 		bind.value( "partner_timing_offered", m_timing_offered );
 
+		// its restarts.
+		bind_card_row( bind, "restart_leads", m_restart_lead.row( ) );
+
 		// the chapter tabs and their maps.
 		bind.list( "rows", row_fields, m_rows.data( ), m_row_count );
 		bind.list( "sp_chapters", tab_fields, m_tabs.data( ), m_single_player_count );
@@ -185,6 +191,11 @@ namespace p2sr::practice {
 		bind.event< &PracticeScreen::pick_robot >( "robot" );
 		bind.event< &PracticeScreen::pick_timing >( "timing" );
 		bind.event< &PracticeScreen::toggle_challenge >( "toggle_challenge" );
+
+		// the number fields', named as their template names them.
+		bind.event< &PracticeScreen::type_number >( "set" );
+		bind.event< &PracticeScreen::press_number >( "step" );
+		bind.event< &PracticeScreen::slide_number >( "slide" );
 		bind.event< &PracticeScreen::close >( "back" );
 		bind.event< &PracticeScreen::key >( "key" );
 	}
@@ -209,6 +220,25 @@ namespace p2sr::practice {
 
 	void PracticeScreen::toggle_challenge( ) {
 		set_challenge( !m_challenge );
+	}
+
+	NumberRow& PracticeScreen::number_row( std::int32_t row ) noexcept {
+		return row == restart_lead_row ? m_restart_lead : m_takeover.lead_in( );
+	}
+
+	void PracticeScreen::type_number( std::int32_t row, const char* text ) {
+		number_row( row ).type( text );
+		publish( );
+	}
+
+	void PracticeScreen::press_number( std::int32_t row, control_steps_t steps ) {
+		number_row( row ).press( steps );
+		publish( );
+	}
+
+	void PracticeScreen::slide_number( std::int32_t row, float place ) {
+		number_row( row ).slide( place );
+		publish( );
 	}
 
 	void PracticeScreen::edit_triggers( ) {
@@ -356,6 +386,8 @@ namespace p2sr::practice {
 			row        = 0;
 			m_selected = m_row_count > 0 ? m_rows[ 0 ].m_index : -1;
 		}
+
+		m_restart_lead.read( );
 
 		// the card: the map's name, where it is and its picture.
 		m_name[ 0 ]  = '\0';

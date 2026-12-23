@@ -289,7 +289,7 @@ namespace p2sr::tests {
 		bool test_settings_choice( ) {
 			constexpr setting_choice_t choices[]{
 			    { "pb", "Personal best" }, { "sum_of_best", "Sum of best" }, { "none", "Nothing" } };
-			setting_info_t info{ "timer_compare",
+			setting_info_t info{ "compare_with",
 			                     "client",
 			                     "Timer",
 			                     "Compare against",

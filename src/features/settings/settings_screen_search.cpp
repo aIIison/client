@@ -9,6 +9,7 @@
 #include <algorithm>
 #include <array>
 #include <cstddef>
+#include <string>
 
 namespace p2sr::settings {
 	namespace {
@@ -91,18 +92,37 @@ namespace p2sr::settings {
 		return { m_model.pages( )[ index ].m_label, -1 - page, source };
 	}
 
+	// a hidden page of the layout: its rows are on another screen. a match's page is -1, as one on the list.
+	search_page_t SettingsScreen::searched_elsewhere( std::size_t layout ) {
+		list_source_t& list = m_elsewhere_sources[ layout ];
+		list                = { this, layout };
+
+		search_source_t source{ };
+		source.m_entries = member_callback< &list_source_t::add_elsewhere >;
+		source.m_context = &list;
+
+		return { layout_pages[ layout ].m_label, -1, source };
+	}
+
 	void SettingsScreen::set_query( const char* query ) {
 		const bool stale = m_stale;
 		refresh( );
 
 		// every page in the navigation's order.
 		publish_navigation( );
-		std::array< search_page_t, layout_page_count + max_pages > pages{ };
+		std::array< search_page_t, 2 * layout_page_count + max_pages > pages{ };
+		std::size_t                                                    page_count = m_nav_count;
 		for( std::size_t place = 0; place < m_nav_count; ++place )
 			pages[ place ] = searched_page( place );
 
+		// then the rows that are on another screen.
+		for( std::size_t layout = 0; layout < layout_page_count; ++layout ) {
+			if( layout_pages[ layout ].m_hidden )
+				pages[ page_count++ ] = searched_elsewhere( layout );
+		}
+
 		const bool was = m_search.searching( );
-		m_search.run( query, pages.data( ), m_nav_count, m_by_place );
+		m_search.run( query, pages.data( ), page_count, m_by_place );
 		if( m_search.searching( ) )
 			m_highlight = -1;
 
@@ -197,8 +217,26 @@ namespace p2sr::settings {
 		return false;
 	}
 
+	bool SettingsScreen::open_elsewhere( const setting_info_t& info ) {
+		const layout_section_t* section{ };
+		if( !find_layout_row( info.m_name, &section ) )
+			return false;
+
+		// the search is over, whether its screen opens or not.
+		publish( );
+		if( m_open_elsewhere && m_open_elsewhere( m_elsewhere_context, section->m_id ) )
+			return true;
+
+		m_ui.toast( ( std::string{ info.m_label } + ": " + section->m_where ).c_str( ), toast_t::info );
+		return true;
+	}
+
 	bool SettingsScreen::reveal_setting( setting_id_t setting ) {
 		m_search.clear( );
+
+		const setting_info_t* info = m_config.info( setting );
+		if( info && off_settings( *info ) )
+			return open_elsewhere( *info );
 		if( reveal_on_own_page( setting ) )
 			return true;
 

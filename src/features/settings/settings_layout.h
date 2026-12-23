@@ -12,7 +12,7 @@ namespace p2sr::settings {
 		const char* m_label;      // as the navigation shows it
 		const char* m_group;      // the group the page starts in the navigation; null for one inside it
 		bool        m_own{ };     // it has its own document, which shows its rows itself
-		bool        m_hidden{ };  // in no navigation: the Session settings panel's
+		bool        m_hidden{ };  // in no navigation: its rows are on another screen, and the search says where
 	};
 
 	// the pages, in the navigation's order.
@@ -24,7 +24,6 @@ namespace p2sr::settings {
 	    { "challenge_mode", "Challenge mode", "Runs & practice" },
 	    { "fullgame", "Full game", nullptr },
 	    { "coop", "Coop", nullptr },
-	    { "practice", "Practice", nullptr },
 	    { "viewsnaps", "Viewsnaps", nullptr, true },
 	    { "triggers", "Split triggers", nullptr, true },
 	    { "demos", "Demos & boards", nullptr },
@@ -33,6 +32,7 @@ namespace p2sr::settings {
 	    { "import", "Import", nullptr },
 	    { "general", "General", nullptr },
 	    { "session", "Session settings", nullptr, true, true },
+	    { "fullgame_screen", "Full game screen", nullptr, true, true },
 	};
 	inline constexpr std::size_t layout_page_count{ sizeof( layout_pages ) / sizeof( layout_pages[ 0 ] ) };
 
@@ -44,19 +44,21 @@ namespace p2sr::settings {
 	inline constexpr std::size_t challenge_mode_page{ 4 };
 	inline constexpr std::size_t fullgame_page{ 5 };
 	inline constexpr std::size_t coop_page{ 6 };
-	inline constexpr std::size_t practice_page{ 7 };
-	inline constexpr std::size_t viewsnaps_page{ 8 };
-	inline constexpr std::size_t triggers_page{ 9 };
-	inline constexpr std::size_t demos_page{ 10 };
-	inline constexpr std::size_t performance_page{ 11 };
-	inline constexpr std::size_t mods_page{ 12 };
-	inline constexpr std::size_t import_page{ 13 };
-	inline constexpr std::size_t general_page{ 14 };
+	inline constexpr std::size_t viewsnaps_page{ 7 };
+	inline constexpr std::size_t triggers_page{ 8 };
+	inline constexpr std::size_t demos_page{ 9 };
+	inline constexpr std::size_t performance_page{ 10 };
+	inline constexpr std::size_t mods_page{ 11 };
+	inline constexpr std::size_t import_page{ 12 };
+	inline constexpr std::size_t general_page{ 13 };
 
 	// the Session settings panel's rows (session_rows.h): a page in the style of those with their own document,
 	// which the pause menu opens.
-	inline constexpr std::size_t session_page{ 15 };
+	inline constexpr std::size_t session_page{ 14 };
 	inline constexpr const char* session_page_id{ "session" };
+
+	// the rows a player sets on the Full game screen, before a run.
+	inline constexpr std::size_t fullgame_screen_page{ 15 };
 
 	// how a row shows.
 	enum class shown_as_t {
@@ -80,6 +82,7 @@ namespace p2sr::settings {
 		const char*         m_advanced;  // what its Advanced row says is in it; null for none
 		const layout_row_t* m_rows;
 		std::size_t         m_row_count;
+		const char*         m_where{ };  // on a hidden page, where a player finds its rows; null on any other
 
 		const layout_row_t* begin( ) const noexcept {
 			return m_rows;
@@ -97,6 +100,11 @@ namespace p2sr::settings {
 	inline constexpr const char* tools_section{ "Tools" };
 	inline constexpr const char* takeover_section{ "Takeover" };
 	inline constexpr const char* updates_section{ "Updates" };
+
+	// the sections of what is set on another screen, not in Settings.
+	inline constexpr const char* run_section{ "Run" };
+	inline constexpr const char* recorded_partner_section{ "Recorded partner" };
+	inline constexpr const char* fullgame_run_section{ "Full game run" };
 
 	// the row that restarts the game with or without instant savestates.
 	inline constexpr const char* instant_savestates_row{ "tool_instant_savestates" };
@@ -120,6 +128,9 @@ namespace p2sr::settings {
 
 	// the page a client row shows on.
 	std::size_t shown_page( const setting_info_t& info ) noexcept;
+
+	// a row none of Settings' own pages shows: it is on a hidden one.
+	bool off_settings( const setting_info_t& info ) noexcept;
 
 	// the page a section sits on: general_page for one the layout doesn't name.
 	std::size_t section_page( const char* id ) noexcept;
