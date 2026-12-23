@@ -489,6 +489,7 @@ namespace p2sr {
 	}
 
 	void SettingsPart::level_started( const level_start_event_t& event ) {
+		m_held_values.end_record( );
 		follow_play( event.m_map, true, std::string{ "level " } + event.m_map + " started" );
 		follow_funnel( );
 	}

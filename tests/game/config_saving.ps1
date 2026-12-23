@@ -12,11 +12,12 @@ param(
 )
 
 # The two starts:
-#   1. at the main menu: an option, a key and a client setting change, with a held value on (Fullbright).
+#   1. at the main menu: an option, a key and a client setting change, with Fullbright and a custom action on.
 #      a few seconds later the test ends its own game the hard way, as a crash would;
 #   2. the game starts with the config.cfg the first one left. both changes are there. in a map a savestate
 #      is made, the option, the key and the setting change, and the savestate is loaded: the changes stay.
-#      then the game quits with Fullbright on, slow walk held, a viewsnap armed and a custom action on.
+#      then the game quits with Fullbright on, slow walk held, a viewsnap armed and a custom action on that sets
+#      the same sensitivity.
 # The player's own config can't be reached: the test profile's config.cfg starts read-only, as in every run
 # (docs/testing.md), so Steam Cloud's copy never gets in. it is made writable only once the client has turned
 # the game's cloud config off, which a config of another name proves first ("[Cloud]" lines).
@@ -48,9 +49,9 @@ $step = '{ "kind": "mini", "lock": "both", "from_pitch": 0, "from_yaw": -90, "to
 [IO.File]::WriteAllText((Join-Path $routes 'sp_a3_jump_intro.viewsnaps.json'),
     "{ ""version"": 3, ""routes"": [ { ""name"": ""Config test"", ""maps"": [ ""sp_a3_jump_intro"" ], ""steps"": [ $step ] } ] }")
 
-# a toggle that holds a game option and a client setting.
+# a toggle that holds two game options, one of them a viewsnap's too, and a client setting.
 [IO.File]::WriteAllText((Join-Path $data 'custom_actions.json'),
-    '{ "version": 1, "actions": [ { "id": 1, "name": "Quiet", "mode": "toggle", "only_in": "", "steps": [ { "kind": "option", "row": "snd_musicvolume", "value": "35" }, { "kind": "setting", "row": "viewsnap_hint", "value": "0" } ] } ] }')
+    '{ "version": 1, "actions": [ { "id": 1, "name": "Quiet", "mode": "toggle", "only_in": "", "steps": [ { "kind": "option", "row": "snd_musicvolume", "value": "35" }, { "kind": "option", "row": "sensitivity", "value": "1" }, { "kind": "setting", "row": "viewsnap_hint", "value": "0" } ] } ] }')
 
 # -- the two scripts --
 
@@ -62,12 +63,16 @@ $crash = $unlock + @(
     'p2sr_options set sensitivity 1.25',
     'p2sr_options bind +jump KP_5',
     'p2sr_setting_toggle fullbright',
+    'p2sr_wait_seconds 1',
+    '+p2sr_action 1',
     'p2sr_wait_seconds 5',
+    'echo p2sr_config held',
+    'sensitivity',
     'echo p2sr_config ready',
     'p2sr_wait_seconds 60'
 )
 
-$quit = @('p2sr_wait 30', 'echo p2sr_config restarted', 'sensitivity', 'p2sr_debug_binds') + $unlock + @(
+$quit = @('p2sr_wait 30', 'echo p2sr_config restarted', 'sensitivity', 'snd_musicvolume', 'p2sr_debug_binds') + $unlock + @(
     'p2sr_feature viewsnaps 1',
     'p2sr_mode practice',
     'map sp_a3_jump_intro',
@@ -92,8 +97,11 @@ $quit = @('p2sr_wait 30', 'echo p2sr_config restarted', 'sensitivity', 'p2sr_deb
     'echo p2sr_config hold',
     '+p2sr_setting_on slow_walk',
     'p2sr_viewsnap next',
+    'p2sr_wait_seconds 1',
+    'sensitivity',
     '+p2sr_action 1',
     'p2sr_wait_seconds 2',
+    'echo p2sr_config held_twice',
     'sensitivity',
     'snd_musicvolume',
     'p2sr_viewsnap status',
@@ -216,12 +224,21 @@ $cloud = Get-CloudState
 
 try {
     $first = Invoke-Start 'crash' $crash
+
+    # a build that can't hook the game's writer would leave what the action held in the file.
+    $own = Get-ConfigValue 'crash' 'snd_musicvolume'
+    $text = [IO.File]::ReadAllText($keptConfig) -replace '(?m)^"?snd_musicvolume"? ".*"', 'snd_musicvolume "0.35"'
+    [IO.File]::WriteAllText($keptConfig, $text)
+
     $second = Invoke-Start 'quit' $quit -InstantSavestates
     $cloudAfter = Get-CloudState
 
+    Test-Check 'a custom action holds the option at the crash' ((Get-LiveValue $first 'held' 'sensitivity') -eq '1')
     Test-ConfigValue 'a crash keeps a changed option' 'crash' 'sensitivity' '1.25'
     Test-ConfigBind 'a crash keeps a changed key' 'crash' 'KP_5' '+jump'
     Test-Check 'the next start has the option' ((Get-LiveValue $second 'restarted' 'sensitivity') -eq '1.25')
+    $music = Get-LiveValue $second 'restarted' 'snd_musicvolume'
+    Test-Check 'the next start puts back what a config kept of a held option' ($own -ne '0.35' -and [double]$music -eq [double]$own) "snd_musicvolume is '$music'"
 
     Test-Check 'the option changes before the load' ((Get-LiveValue $second 'changed' 'sensitivity') -eq '2.5')
     Test-Check 'a savestate load leaves the option' ((Get-LiveValue $second 'loaded' 'sensitivity') -eq '2.5')
@@ -232,6 +249,7 @@ try {
 
     $held = Get-LiveValue $second 'hold' 'sensitivity'
     Test-Check 'a viewsnap holds the sensitivity at the quit' ($held -and $held -ne '2.5') "sensitivity is '$held'"
+    Test-Check 'a custom action holds it over the viewsnap' ((Get-LiveValue $second 'held_twice' 'sensitivity') -eq '1')
     Test-ConfigValue "the quit writes the player's sensitivity" 'quit' 'sensitivity' '2.5'
     Test-ConfigValue "the quit writes the player's m_yaw" 'quit' 'm_yaw' '0.022'
 

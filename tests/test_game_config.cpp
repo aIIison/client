@@ -181,7 +181,7 @@ namespace p2sr::tests {
 			expect( !config.write_changes( false ) && game_t::writes == 2 );
 
 			// a read-only config isn't written, and the change stays to be written once it can be.
-			game_t::binds[ 1 ] = "+jump";
+			game_t::binds[ 1 ]        = "+jump";
 			constexpr fs::perms write = fs::perms::owner_write | fs::perms::group_write | fs::perms::others_write;
 			fs::permissions( file, write, fs::perm_options::remove );
 			expect( !config.write_changes( false ) && !config.write_changes( false ) );

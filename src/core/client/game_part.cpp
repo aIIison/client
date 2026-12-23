@@ -154,7 +154,7 @@ namespace p2sr {
 		m_client->apply_enabled_state( );
 
 		// the options of the last session come back, now that hold_fov and hold_viewmodel_fov are known to be
-		// active. this is the first frame, once: the game's own startup config has run.
+		// active. this is the first frame, once: the game's config has run, and runs again once Steam has answered.
 		m_client->settings( ).restore_options( false );
 		m_client->settings( ).m_cvar_rows.set_ready( );
 

@@ -96,8 +96,11 @@ ghost's model anew.
 back every option and key changed since the save, and the config written at the quit then kept the old ones.
 `GameConfig` (`src/engine/bridge/game_config.h`) reads the archived cvars, the ones the client keeps or sets
 itself and every bind just before the load, and sets what differs right after it (`ExecuteClientCmd`, at once).
-A bind of a key without a console name in our table (a controller's) stays the savestate's. In the game:
-`tests/game/config_saving.ps1`.
+A key's name for `bind` comes from the input system: `IInputSystem` slots 29 (`ButtonCodeToString`, `0x100013e0`) and
+31 (`StringToButtonCode`, `0x10001420`) in `inputsystem.dll` `1f7315aa…`, vtable `0x10018394`; Linux has the same slots
+(vtable `0x37638`, read statically, not run). The second controller's keys (codes 146 on) are named as the first one's,
+so the console can't set them: a name counts only when slot 31 gives the same code back, and those binds stay the
+savestate's. In the game: `tests/game/config_saving.ps1` (a keyboard key; no controller was tried).
 
 **Keys after a load (#801, #1402).** The input system's, the engine's and the client's button
 state are game memory, so a plain load brings back the keys as they were at the save. The input

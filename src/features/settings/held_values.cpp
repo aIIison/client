@@ -31,15 +31,18 @@ namespace p2sr::settings {
 		constexpr char option_mark{ 'o' };
 		constexpr char row_mark{ 'r' };
 
-		struct record_t {
-			held_kind_t m_kind{ };
-			std::string m_name;
-			std::string m_sent;
-			std::string m_own;
-		};
-
 		bool recordable( const std::string& text ) noexcept {
 			return !text.empty( ) && text.find_first_of( "|;\"\r\n" ) == std::string::npos;
+		}
+
+		// empty for a text the record can't carry.
+		template < typename value_t >
+		std::string record_text( const value_t& value ) {
+			if( !recordable( value.m_sent ) || !recordable( value.m_own ) )
+				return { };
+
+			return ( value.m_kind == held_kind_t::option ? option_mark : row_mark ) + value.m_name + "|" +
+			       value.m_sent + "|" + value.m_own + ";";
 		}
 
 		// takes the text up to the mark, and the mark, off the front.
@@ -49,28 +52,6 @@ namespace p2sr::settings {
 			text.erase( 0, end + 1 );
 
 			return taken;
-		}
-
-		// false for a damaged one. an option goes to the console, so its name is one word and its value a number.
-		bool read_record( std::string text, record_t& record ) {
-			std::string marked = take_until( text, '|' );
-			record.m_sent      = take_until( text, '|' );
-			record.m_own       = text;
-
-			if( marked.size( ) < 2 || !recordable( record.m_sent ) || !recordable( record.m_own ) )
-				return false;
-
-			record.m_kind = marked[ 0 ] == option_mark ? held_kind_t::option : held_kind_t::row;
-			record.m_name = marked.substr( 1 );
-
-			if( marked[ 0 ] == row_mark )
-				return true;
-
-			constexpr const char* word{ "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_" };
-			double                number{ };
-
-			return marked[ 0 ] == option_mark && record.m_name.find_first_not_of( word ) == std::string::npos &&
-			       parse_decimal( record.m_own, number );
 		}
 	}
 
@@ -89,6 +70,7 @@ namespace p2sr::settings {
 
 	void HeldValues::remove( ) {
 		m_held.clear( );
+		m_left.clear( );
 		m_config  = nullptr;
 		m_sources = { };
 		m_setting = 0;
@@ -175,6 +157,9 @@ namespace p2sr::settings {
 	}
 
 	void HeldValues::frame( bool loading ) {
+		if( !m_left.empty( ) )
+			put_back_left( );
+
 		if( m_held.empty( ) )
 			return;
 
@@ -229,6 +214,10 @@ namespace p2sr::settings {
 
 		if( sent.empty( ) || change.m_before.empty( ) || !m_config )
 			return;
+
+		m_left.erase( std::remove_if( m_left.begin( ), m_left.end( ),
+		                              [ & ]( const left_t& left ) { return left.m_name == change.m_name; } ),
+		              m_left.end( ) );
 
 		held_t* held = find( change.m_kind, change.m_name );
 
@@ -288,8 +277,10 @@ namespace p2sr::settings {
 
 		for( held_t& held : m_held ) {
 			std::vector< layer_t >& layers = held.m_layers;
-			const auto              layer  = std::find_if( layers.begin( ), layers.end( ),
-			                                               [ holder ]( const layer_t& each ) { return each.m_holder == holder; } );
+			auto                    layer  = layers.begin( );
+
+			while( layer != layers.end( ) && layer->m_holder != holder )
+				++layer;
 
 			if( layer == layers.end( ) )
 				continue;
@@ -320,34 +311,68 @@ namespace p2sr::settings {
 	void HeldValues::keep_record( ) {
 		std::string text;
 
-		for( const held_t& held : m_held ) {
-			if( !recordable( held.m_sent ) || !recordable( held.m_own ) )
-				continue;
-
-			text += held.m_kind == held_kind_t::option ? option_mark : row_mark;
-			text += held.m_name + "|" + held.m_sent + "|" + held.m_own + ";";
-		}
+		const auto add = [ &text ]( const auto& each ) { text += record_text( each ); };
+		std::for_each( m_held.begin( ), m_held.end( ), add );
+		std::for_each( m_left.begin( ), m_left.end( ), add );
 
 		if( m_config )
 			m_config->set_text( m_record, text.c_str( ) );
 	}
 
+	// false for a damaged one. an option goes to the console, so its name is one word and its value a number.
+	bool HeldValues::read_left( std::string text, left_t& left ) {
+		const std::string marked = take_until( text, '|' );
+		left.m_sent              = take_until( text, '|' );
+		left.m_own               = text;
+
+		if( marked.size( ) < 2 || !recordable( left.m_sent ) || !recordable( left.m_own ) )
+			return false;
+
+		left.m_kind = marked[ 0 ] == option_mark ? held_kind_t::option : held_kind_t::row;
+		left.m_name = marked.substr( 1 );
+
+		if( marked[ 0 ] == row_mark )
+			return true;
+
+		constexpr const char* word{ "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_" };
+		double                number{ };
+
+		return marked[ 0 ] == option_mark && left.m_name.find_first_not_of( word ) == std::string::npos &&
+		       parse_decimal( left.m_own, number );
+	}
+
 	void HeldValues::put_back_record( ) {
-		if( !m_config )
-			return;
+		std::string text = m_config ? m_config->text( m_record ) : "";
 
-		std::string text = m_config->text( m_record );
-
-		// a value that isn't the held one is the player's own already.
 		while( !text.empty( ) ) {
-			record_t record;
+			left_t left;
 
-			if( read_record( take_until( text, ';' ), record ) &&
-			    same_value( read( record.m_kind, record.m_name ), record.m_sent ) )
-				write( record.m_kind, record.m_name, record.m_own, false );
+			if( read_left( take_until( text, ';' ), left ) )
+				m_left.push_back( left );
 		}
 
-		m_config->set_text( m_record, "" );
+		put_back_left( );
+		keep_record( );
+	}
+
+	// a value that isn't the one left is the player's own already.
+	void HeldValues::put_back_left( ) {
+		for( left_t& left : m_left ) {
+			const bool there = same_value( read( left.m_kind, left.m_name ), left.m_sent );
+
+			if( there && !left.m_going )
+				write( left.m_kind, left.m_name, left.m_own, false );
+
+			left.m_going = there;
+		}
+	}
+
+	void HeldValues::end_record( ) {
+		if( m_left.empty( ) )
+			return;
+
+		m_left.clear( );
+		keep_record( );
 	}
 
 	void HeldValues::end_rows( ) {

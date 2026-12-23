@@ -86,6 +86,12 @@ namespace p2sr::tests {
 				next.m_held.put_back_record( );
 				next.frame( );
 
+				// the game runs its config again, then a level starts.
+				next.m_values[ "sensitivity" ] = live;
+				next.frame( );
+				next.frame( );
+				next.m_held.end_record( );
+
 				return next.record( ).empty( ) ? next.m_values[ "sensitivity" ] : "a record left";
 			}
 		};
@@ -210,6 +216,7 @@ namespace p2sr::tests {
 			                            "osensitivity;quit|2|1;", "|||;;;" } ) {
 				rig.m_config.set_text( rig.m_config.find( HeldValues::record_setting ), record );
 				rig.m_held.put_back_record( );
+				rig.frame( );
 				expect( rig.m_queued.empty( ) && rig.record( ).empty( ) );
 			}
 

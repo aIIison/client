@@ -31,7 +31,8 @@ stays the game's business; the client itself still touches no file in the Portal
 **Means:** the client has the game write its `config.cfg` when a bind or an archived option changed: in the main
 menu, a pause or Settings once the change has settled, as they close, and as a level ends, never during play. A
 value the client holds only for a while (a viewsnap, a custom action that is on, the second player's name) goes in
-as the player's own. Options and keys stay as they are now through an instant savestate's load, as held keys do
+as the player's own, which one place knows (`src/features/settings/held_values.h`): whoever holds a value first or
+last, the player's comes back, and a value the player changes while it is held stays. Options and keys stay as they are now through an instant savestate's load, as held keys do
 (#1402). A settings line that doesn't fit is kept, and a file that can't be read is never written over.
 `docs/plan.md` ("The game's own writes in normal play"), `docs/re/loads.md`, `docs/re/savestates.md`.
 

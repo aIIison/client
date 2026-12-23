@@ -73,8 +73,12 @@ namespace p2sr::settings {
 		// lets go of every value the player changed since it was set.
 		void look( );
 
-		// the first frame: what the last game left in place of the player's values goes back.
+		// the first frame: what the last game left in place of the player's values goes back, now and when the
+		// game's second run of its config brings it again.
 		void put_back_record( );
+
+		// a level starts: the config has run for good.
+		void end_record( );
 
 		// the game quits: the rows go back at once. an option's command wouldn't run any more, so the record
 		// keeps it.
@@ -96,6 +100,18 @@ namespace p2sr::settings {
 			bool                   m_refused{ };  // its row didn't take the own value back
 		};
 
+		// one the last game left.
+		struct left_t {
+			held_kind_t m_kind{ };
+			std::string m_name;
+			std::string m_sent;  // what it left
+			std::string m_own;
+			bool        m_going{ };  // the own value is on its way
+		};
+
+		static bool read_left( std::string text, left_t& left );
+		void        put_back_left( );
+
 		std::string read( held_kind_t kind, const std::string& name ) const;
 		held_t*     find( held_kind_t kind, const std::string& name ) noexcept;
 		bool        still_held( held_t& held ) const;
@@ -108,6 +124,7 @@ namespace p2sr::settings {
 		Config*               m_config{ };
 		setting_id_t          m_record{ invalid_setting };
 		std::vector< held_t > m_held;
+		std::vector< left_t > m_left;
 
 		int m_setting{ };  // how many values are being set: a row's change may set another
 		int m_looks{ };    // the frames still followed

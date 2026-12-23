@@ -7,7 +7,6 @@
 #include "text.h"
 
 #include <algorithm>
-#include <cmath>
 #include <filesystem>
 
 namespace p2sr::sar_import {

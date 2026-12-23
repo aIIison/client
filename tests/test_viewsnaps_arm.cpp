@@ -205,6 +205,7 @@ namespace p2sr::tests {
 
 			next.m_held.put_back_record( );
 			next.run_console( );
+			next.m_held.end_record( );
 			if( !( next.own( sensitivity ) ) )
 				return false;
 

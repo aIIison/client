@@ -25,9 +25,9 @@ namespace p2sr {
 		GameConfig( const GameConfig& )            = delete;
 		GameConfig& operator=( const GameConfig& ) = delete;
 
-		// what they are now counts as written: the game has just run its config. false, and nothing is written
-		// or kept, when the console's list or the writer's command isn't known.
-		// without an input system, a savestate's binds stay.
+		// what they are now counts as written: the game has run its config. false, and nothing is written or kept,
+		// when the console's list or the writer's command isn't known. without an input system, a savestate's
+		// binds stay.
 		bool install( sdk::ICvar* cvar, sdk::IVEngineClient* engine, sdk::IInputSystem* input_system );
 		void remove( );
 

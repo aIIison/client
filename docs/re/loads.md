@@ -187,15 +187,20 @@ What the numbers and the binary say:
   `host_writeconfig` writes nothing any more; commands queued there never run either. Seen in the game: a snap armed
   at the quit left its `sensitivity` and `m_yaw` in `config.cfg`.
 - **Used by:** `src/engine/bridge/game_config.cpp: GameConfig`. It is detoured, so a held cvar's text is the player's
-  while the writer runs; and `host_writeconfig`'s callback is called when a setting changed, at moments outside play
+  while the writer runs (`name2`, which the client takes out of the config, is archived again for that long; a cvar the
+  game doesn't archive never gets a line); and `host_writeconfig`'s callback is called when a setting changed, at moments outside play
   (`SettingsPart::write_game_config`). The callback is called directly, so a demo that records gets no command.
+- **When the game runs it:** before the client's first frame, and again a little after it, once Steam's stats arrived
+  (`Execing config: config.cfg`; docs/re/cloud_config.md). Seen in the game: a `sensitivity` of the file is there at
+  the first frame.
 - **Archived, of what the client holds for a while:** `sensitivity`, `m_yaw`, `m_customaccel`, `m_rawinput` (viewsnaps),
   the options a custom action holds, and `name2`. Not archived (`cvarlist`): `cl_forwardspeed`, `cl_backspeed`,
   `cl_sidespeed`, `mat_ambient_light_*`, `sv_player_funnel_into_portals`, `mat_queue_mode`, `ss_pipsplit`, `fps_max`,
   `cl_fov`, `cl_viewmodelfov`.
 - **Signature (Windows):** `55 8B EC 81 EC 4C 01 00 00 56 8B 75 0C 85 F6 75 05 BE`; the prologue moved is its first
   9 bytes (`push ebp; mov ebp, esp; sub esp, 14Ch`).
-- **Signature (Linux):** missing; it needs the Linux binary. Until then a quit there saves a held value.
+- **Signature (Linux):** missing; it needs the Linux binary. Until then a quit there saves a held value, and the next
+  start puts the player's back (`src/features/settings/held_values.h`, the `held_values` record in `state.ini`).
 - **Matches:** 1 in each Windows build.
 - **How found:** from the string `Host_WriteConfiguration: Wrote %s` (docs/re/cloud_config.md), then its callers;
   read with a disassembler (Capstone) on a copy of the file.

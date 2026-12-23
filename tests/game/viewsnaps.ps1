@@ -58,11 +58,11 @@ try {
         $file = Join-Path $started.Profile 'console.log'
         if (Test-Path -LiteralPath $file) {
             $text = (Get-Content -LiteralPath $file -Raw -Encoding UTF8)
-            # the Client saves within a second: kill only once state.ini holds the saved values.
+            # the Client saves within a second: kill only once state.ini holds the player's values.
             $state = Join-Path $data 'state.ini'
             if ($text -match 'viewsnaps check armed_at_close[\s\S]*divider 500 500, auto off' -and
                 (Test-Path -LiteralPath $state) -and
-                    ((Get-Content -LiteralPath $state -Raw) -match '(?m)^saved = "?0\.76 0\.022 0 0')) {
+                    ((Get-Content -LiteralPath $state -Raw) -match '(?m)^held_values = "?osensitivity\|[^|]+\|0\.76;')) {
                     break
                 }
         }
@@ -74,7 +74,7 @@ try {
     Stop-BackgroundGame $started
 }
 
-# start 2: the client restores the saved values on its first frame.
+# start 2: the player's values are there.
 & $runner -Script (Join-Path $PSScriptRoot 'viewsnaps_restore.cfg') -KeepData @common | Out-Null
 if (Test-Path -LiteralPath $console) { $log += [IO.File]::ReadAllText($console); Remove-Item -LiteralPath $console }
 
