@@ -5,6 +5,7 @@
 
 #include <malloc.h>
 
+#include <algorithm>
 #include <atomic>
 #include <cstdio>
 #include <cstdlib>
@@ -52,6 +53,7 @@ namespace p2sr::savestates::allocator_hook {
 		}
 
 		void* reallocate( void* pointer, std::size_t size ) {
+			// the C library's rules for an empty side.
 			if( !pointer )
 				return allocate( size );
 
@@ -64,10 +66,10 @@ namespace p2sr::savestates::allocator_hook {
 				if( void* const moved = arena::reallocate( pointer, size ) )
 					return moved;
 
+			// into a new block: from outside to the arena, or from a full arena.
 			void* const moved = allocate( size );
 			if( moved ) {
-				const std::size_t old = usable_size( pointer );
-				std::memcpy( moved, pointer, old < size ? old : size );
+				std::memcpy( moved, pointer, std::min( usable_size( pointer ), size ) );
 				free( pointer );
 			}
 
@@ -87,16 +89,12 @@ namespace p2sr::savestates::allocator_hook {
 		if( g_installed )
 			return true;
 
-		// the arena: the requested size, else smaller ones down to 256 MB.
-		std::size_t reserve = arena_reserve;
-		while( reserve >= ( 256u << 20 ) && !arena::initialize( reserve ) )
-			reserve -= 128u << 20;
-
-		if( reserve < ( 256u << 20 ) ) {
+		if( !arena::initialize( arena_reserve ) ) {
 			std::snprintf( error, size, "the arena's address space couldn't be reserved" );
 			return false;
 		}
 
+		// all of them, or blocks end up in the wrong heap.
 		g_installed = replace_import( "malloc", reinterpret_cast< void* >( &allocate ) ) &&
 		              replace_import( "calloc", reinterpret_cast< void* >( &allocate_cleared ) ) &&
 		              replace_import( "realloc", reinterpret_cast< void* >( &reallocate ) ) &&

@@ -7,6 +7,7 @@
 #include "os.h"
 #include "snapshot_memory.h"
 
+#include <algorithm>
 #include <atomic>
 #include <cstdio>
 #include <cstdint>
@@ -41,7 +42,6 @@ namespace p2sr::savestates::call_site {
 
 		bool game_module( const char* name ) noexcept {
 			char key[ 40 ];
-
 			if( std::strlen( name ) > 36 )
 				return false;
 
@@ -50,9 +50,26 @@ namespace p2sr::savestates::call_site {
 		}
 
 		bool api_layer( const char* name ) noexcept {
-			return !std::strcmp( name, "kernelbase.dll" ) || !std::strcmp( name, "kernel32.dll" ) ||
-			       !std::strcmp( name, "apphelp.dll" ) || !std::strcmp( name, "acgenral.dll" ) ||
-			       !std::strcmp( name, "aclayers.dll" ) || !std::strcmp( name, "acspecfc.dll" );
+			constexpr const char* layers[]{ "kernelbase.dll", "kernel32.dll", "apphelp.dll",
+			                                "acgenral.dll",   "aclayers.dll", "acspecfc.dll" };
+			for( const char* const layer : layers )
+				if( !std::strcmp( name, layer ) )
+					return true;
+
+			return false;
+		}
+
+		kind_t kind_of( const char* name ) noexcept {
+			if( !*name )
+				return kind_t::other;
+
+			if( api_layer( name ) )
+				return kind_t::api;
+
+			if( !std::strcmp( name, "gameoverlayrenderer.dll" ) )
+				return kind_t::hooker;
+
+			return game_module( name ) ? kind_t::game : kind_t::other;
 		}
 
 		kind_t classify( std::uintptr_t address, const char*& name ) noexcept {
@@ -65,9 +82,8 @@ namespace p2sr::savestates::call_site {
 			if( base == g_client_base )
 				return kind_t::client;
 
-			const long count = g_module_count.load( ) < static_cast< long >( max_modules )
-			                       ? g_module_count.load( )
-			                       : static_cast< long >( max_modules );
+			// a module seen before?
+			const long count = std::min( g_module_count.load( ), static_cast< long >( max_modules ) );
 			for( long index = 0; index < count; ++index ) {
 				if( g_modules[ index ].m_ready.load( ) && g_modules[ index ].m_base == base ) {
 					name = g_modules[ index ].m_name;
@@ -77,12 +93,9 @@ namespace p2sr::savestates::call_site {
 
 			char found[ 64 ]{ };
 			os::image_name( base, found, sizeof( found ) );
-			const kind_t kind = !found[ 0 ]                                        ? kind_t::other
-			                    : api_layer( found )                               ? kind_t::api
-			                    : !std::strcmp( found, "gameoverlayrenderer.dll" ) ? kind_t::hooker
-			                    : game_module( found )                             ? kind_t::game
-			                                                                       : kind_t::other;
+			const kind_t kind = kind_of( found );
 
+			// remember it, while there is room.
 			const long index = g_module_count.fetch_add( 1 );
 			if( index < static_cast< long >( max_modules ) ) {
 				module_entry_t& entry = g_modules[ index ];
@@ -104,11 +117,13 @@ namespace p2sr::savestates::call_site {
 		std::size_t length = 0;
 		list[ length++ ]   = ' ';
 
+		// in lower case, as image names are compared.
 		for( const char* character = modules; *character && length + 2 < sizeof( list ); ++character ) {
 			const char value = *character;
 			list[ length++ ] = value >= 'A' && value <= 'Z' ? static_cast< char >( value + 32 ) : value;
 		}
 
+		// a space on both sides of every name.
 		list[ length ] = ' ';
 		std::memcpy( g_game_modules, list, sizeof( list ) );
 	}

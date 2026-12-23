@@ -4,7 +4,7 @@
 
 #include <cstdint>
 
-// the hooks instant savestates install (#619). a vtable slot stays patched
+// the hooks instant savestates install. a vtable slot stays patched
 // for the rest of the process, never undone: the game allocates and frees
 // through tier0's slots until it exits, after the client's own globals are
 // gone, and an arena block can only ever go back to the arena.

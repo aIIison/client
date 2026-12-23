@@ -3,15 +3,9 @@
 #include <cstddef>
 #include <cstdint>
 
-// the memory the engine reserves directly instead of through tier0 (#619):
-// above all the hunk, a CMemoryStack in engine.dll that reserves its range
-// once and commits pages as it grows. it holds the BSP's data, such as each
-// surface's head into the shadow decal list, whose nodes are in the arena;
-// left out of a savestate, the two halves disagree after a restore and the
-// engine spins forever. ntdll's NtAllocateVirtualMemory and
-// NtFreeVirtualMemory are hooked, and a reservation is recorded only when
-// the game itself asked for it (call_site.h). adapted from ChocolateLoading
-// (MIT, Copyright (c) 2026 Blenderiste09; see arena.h).
+// the memory the engine reserves itself instead of through tier0, above all the
+// hunk with the map's data (docs/re/savestates.md, "The engine's own reservations").
+// adapted from ChocolateLoading (MIT, Copyright (c) 2026 Blenderiste09; see arena.h).
 namespace p2sr::savestates::address_space {
 
 	// hook ntdll before the engine makes the hunk; modules are the game's
