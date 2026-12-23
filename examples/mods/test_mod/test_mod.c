@@ -150,7 +150,7 @@ static int32_t check_console( const p2sr_api_t* api, p2sr_mod_t* mod ) {
 	p2sr_command_info_t command;
 	p2sr_cvar_info_t    cvar_info;
 	p2sr_cvar_t         cvar;
-	int32_t failures = 0;
+	int32_t             failures = 0;
 
 	memset( &command, 0, sizeof( command ) );
 	command.m_size     = sizeof( command );
@@ -183,7 +183,7 @@ static int32_t check_settings( const p2sr_api_t* api, p2sr_mod_t* mod ) {
 	p2sr_setting_info_t setting;
 	p2sr_setting_t      name_setting;
 	p2sr_setting_t      enabled;
-	int32_t failures = 0;
+	int32_t             failures = 0;
 
 	memset( &setting, 0, sizeof( setting ) );
 	setting.m_size        = sizeof( setting );
@@ -238,7 +238,7 @@ static int32_t check_settings( const p2sr_api_t* api, p2sr_mod_t* mod ) {
 static int32_t check_screens( const p2sr_api_t* api, p2sr_mod_t* mod ) {
 	p2sr_screen_info_t      screen;
 	p2sr_hud_element_info_t hud;
-	int32_t failures = 0;
+	int32_t                 failures = 0;
 
 	memset( &screen, 0, sizeof( screen ) );
 	screen.m_size     = sizeof( screen );
@@ -270,7 +270,7 @@ static int32_t check_screens( const p2sr_api_t* api, p2sr_mod_t* mod ) {
 static int32_t check_values( const p2sr_api_t* api, p2sr_mod_t* mod ) {
 	p2sr_value_t flag;
 	p2sr_value_t speed;
-	int32_t failures = 0;
+	int32_t      failures = 0;
 
 	g_frames = api->add_value( mod, "frames", P2SR_VALUE_INTEGER, 0 );
 	g_map    = api->add_value( mod, "map", P2SR_VALUE_TEXT, 8 );
@@ -295,7 +295,7 @@ static int32_t check_values( const p2sr_api_t* api, p2sr_mod_t* mod ) {
 
 // the key/value store.
 static int32_t check_storage( const p2sr_api_t* api, p2sr_mod_t* mod ) {
-	char text[ 64 ];
+	char    text[ 64 ];
 	int32_t failures = 0;
 
 	failures += !api->store_set( mod, "hello", "world" );

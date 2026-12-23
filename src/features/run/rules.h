@@ -63,9 +63,9 @@ namespace p2sr::run_mode {
 	    { "m_side", rule_kind_t::finite, 0.0f, 0.0f, 0.8f, false },
 	    { "zoom_sensitivity_ratio", rule_kind_t::finite, 0.0f, 0.0f, 0.5f, false },
 	    { "cl_anglespeedkey", rule_kind_t::finite, 0.0f, 0.0f, 0.67f, false },
-	// banned: the list's value is the game's own (cl_interp 0.1, cl_interp_ratio 2, rate 10000), or none, which leaves
-	// them at the game's 0. cl_cmdrate and cl_updaterate aren't on the list; they are the network rates the rules
-	// leave at the game's.
+	    // banned: the list's value is the game's own (cl_interp 0.1, cl_interp_ratio 2, rate 10000), or none, which
+	    // leaves them at the game's 0. cl_cmdrate and cl_updaterate aren't on the list; they are the network rates
+	    // the rules leave at the game's.
 	    { "cl_interp", rule_kind_t::game, 0.1f, 0.1f, 0.1f, false },
 	    { "cl_interp_ratio", rule_kind_t::game, 2.0f, 2.0f, 2.0f, false },
 	    { "rate", rule_kind_t::game, 1000.0f, 30000.0f, 10000.0f, false },
