@@ -222,8 +222,7 @@ namespace p2sr::os {
 		int m_source{ -1 };
 
 		~impl_t( ) {
-			if( m_display )
-				m_x11.m_close( m_display );
+			disconnect( );
 
 			if( m_sdl_masks )
 				m_x11.m_free( m_sdl_masks );
@@ -284,6 +283,14 @@ namespace p2sr::os {
 			m_x11.m_flush( m_display );
 
 			return true;
+		}
+
+		// a connection nobody reads would have the server keep every report for it.
+		void disconnect( ) noexcept {
+			if( m_display )
+				m_x11.m_close( m_display );
+
+			m_display = nullptr;
 		}
 
 		// SDL's connection hears the raw motion or doesn't, and hears the rest as it did. game thread.
@@ -416,12 +423,17 @@ namespace p2sr::os {
 		if( !game_window || !deltas )
 			return impl.fail( "the game has no window yet" );
 
-		if( !impl.read_sdl_masks( game_window ) || !impl.connect( ) )
-			return false;
-
 		impl.m_exit = eventfd( 0, EFD_CLOEXEC | EFD_NONBLOCK );
 		if( impl.m_exit < 0 )
 			return impl.fail( "its event couldn't be made" );
+
+		if( !impl.read_sdl_masks( game_window ) )
+			return false;
+
+		if( !impl.connect( ) ) {
+			impl.disconnect( );
+			return false;
+		}
 
 		impl.m_deltas = deltas;
 		impl.m_thread = std::thread{ &impl_t::run, &impl };
@@ -436,6 +448,7 @@ namespace p2sr::os {
 		set_game_capture( false );
 		eventfd_write( m_impl->m_exit, 1 );
 		m_impl->m_thread.join( );
+		m_impl->disconnect( );
 	}
 
 	bool RawInputThread::running( ) const noexcept {
