@@ -39,15 +39,33 @@ param(
 )
 
 $ErrorActionPreference = 'Stop'
+
 $onWindows = ($PSVersionTable.PSEdition -eq 'Desktop') -or $IsWindows
-if (-not $onWindows) { Write-Error 'coop_test.ps1 runs on Windows only for now (docs/testing-coop.md).'; exit 2 }
+if (-not $onWindows) {
+    Write-Error 'coop_test.ps1 runs on Windows only for now (docs/testing-coop.md).'
+    exit 2
+}
+
 $repo = Split-Path -Parent $PSScriptRoot
 . (Join-Path $PSScriptRoot 'lib/game_process.ps1')
 
+# find the boot binary, the game and both scripts.
 if (-not $Build) { $Build = Join-Path $repo 'build/vs2022-x86/Release' }
 $boot = Join-Path $Build 'p2sr.exe'
-if (-not (Test-Path -LiteralPath $boot)) { Write-Error "no boot binary at $boot; run scripts/build.ps1 first."; exit 2 }
-if (-not $Game) { try { $Game = Find-GameRoot } catch { Write-Error 'Portal 2 not found; pass -Game <folder>.'; exit 2 } }
+if (-not (Test-Path -LiteralPath $boot)) {
+    Write-Error "no boot binary at $boot; run scripts/build.ps1 first."
+    exit 2
+}
+
+if (-not $Game) {
+    try {
+        $Game = Find-GameRoot
+    } catch {
+        Write-Error 'Portal 2 not found; pass -Game <folder>.'
+        exit 2
+    }
+}
+
 $HostScript = (Resolve-Path -LiteralPath $HostScript).Path
 $GuestScript = (Resolve-Path -LiteralPath $GuestScript).Path
 
@@ -75,6 +93,8 @@ function New-Side([string]$Name, [string]$Script, [string[]]$Extra, [switch]$Ins
 function Start-Side($Side) {
     $variables = @{ DXVK_LOG_PATH = Join-Path $Side.Data 'logs'; P2SR_INSTANT_ANSWER = $Side.Instant }
     $saved = @{}
+
+    # these go to the new game through the environment.
     foreach ($name in $variables.Keys) {
         $saved[$name] = [Environment]::GetEnvironmentVariable($name)
         [Environment]::SetEnvironmentVariable($name, $variables[$name])
@@ -91,8 +111,14 @@ function Start-Side($Side) {
 function Update-Side($Side) {
     if ($Side.Result) { return }
     if (Test-Path -LiteralPath $Side.Log) {
-        $final = Get-Content -LiteralPath $Side.Log | Where-Object { $_ -match '\[p2sr\] test (PASS|FAIL)' } | Select-Object -Last 1
-        if ($final) { $Side.Result = $final; return }
+        $final = Get-Content -LiteralPath $Side.Log |
+            Where-Object { $_ -match '\[p2sr\] test (PASS|FAIL)' } |
+            Select-Object -Last 1
+
+        if ($final) {
+            $Side.Result = $final
+            return
+        }
     }
     if ($Side.Game -and -not (Test-BackgroundGameRunning $Side.Game)) {
         $last = if (Test-Path -LiteralPath $Side.Log) { Get-Content -LiteralPath $Side.Log | Select-Object -Last 1 }
@@ -112,6 +138,8 @@ function Invoke-CoopRun($Sides) {
     $failed = ''
     try {
         Start-Side $hostSide
+
+        # start the host and wait until it says it is ready.
         $deadline = (Get-Date).AddSeconds($ReadySeconds)
         while (-not (Test-HostReady $hostSide)) {
             Update-Side $hostSide
@@ -120,6 +148,7 @@ function Invoke-CoopRun($Sides) {
             Start-Sleep -Milliseconds 500
         }
 
+        # start the guest and wait for both results.
         Start-Side $guestSide
         $deadline = (Get-Date).AddSeconds($TimeoutSeconds)
         while ((Get-Date) -lt $deadline) {
@@ -129,24 +158,46 @@ function Invoke-CoopRun($Sides) {
             if (@($Sides | Where-Object { $_.Result -and $_.Result -notmatch 'test PASS' }).Count) { break }
             Start-Sleep -Milliseconds 500
         }
+
+        # say why each side that didn't pass failed.
         foreach ($side in $Sides | Where-Object { $_.Result -notmatch '\[p2sr\] test PASS' }) {
-            $why = if ($side.Result) { $side.Result } elseif ((Get-Date) -lt $deadline) { 'stopped when the other side ended' } else { "no result within $TimeoutSeconds seconds" }
-            $failed += "$(if ($failed) { '; ' })$($side.Name): $why"
+            $why = "no result within $TimeoutSeconds seconds"
+
+            if ($side.Result) {
+                $why = $side.Result
+            } elseif ((Get-Date) -lt $deadline) {
+                $why = 'stopped when the other side ended'
+            }
+
+            if ($failed) { $failed += '; ' }
+            $failed += "$($side.Name): $why"
         }
         return $failed
     } finally {
+        # stop both games first.
         foreach ($side in $Sides) {
             if (-not $side.Game) { continue }
             $console = Join-Path ([IO.Path]::GetTempPath()) "p2sr-test/$($side.Job)/portal2/console.log"
-            if ($KeepData -and (Test-Path -LiteralPath $console)) { Copy-Item -LiteralPath $console -Destination (Join-Path $side.Data 'logs/console.log') }
+
+            if ($KeepData -and (Test-Path -LiteralPath $console)) {
+                Copy-Item -LiteralPath $console -Destination (Join-Path $side.Data 'logs/console.log')
+            }
+
             Stop-BackgroundGame $side.Game
         }
+
+        # then show their logs and delete their data.
         foreach ($side in $Sides) {
             if (Test-Path -LiteralPath $side.Log) {
                 Write-Host "$($side.Name):"
                 Get-Content -LiteralPath $side.Log | ForEach-Object { Write-Host "  $_" }
             }
-            if ($KeepData) { Write-Host "$($side.Name) user data kept in $($side.Data)" } else { Remove-Item -LiteralPath $side.Data -Recurse -Force -ErrorAction Continue }
+
+            if ($KeepData) {
+                Write-Host "$($side.Name) user data kept in $($side.Data)"
+            } else {
+                Remove-Item -LiteralPath $side.Data -Recurse -Force -ErrorAction Continue
+            }
         }
     }
 }
@@ -162,10 +213,20 @@ try {
 $env:SteamAppId = '620'
 $env:SteamGameId = '620'
 
+# run, and run again only when a game crashed.
 for ($attempt = 1; $attempt -le $Attempts; ++$attempt) {
-    $sides = @((New-Side 'host' $HostScript (@('-port', "$Port") + $HostArguments) -InstantSavestates:$HostInstantSavestates), (New-Side 'guest' $GuestScript $GuestArguments))
+    $hostSwitches = @('-port', "$Port") + $HostArguments
+    $sides = @(
+        (New-Side 'host' $HostScript $hostSwitches -InstantSavestates:$HostInstantSavestates),
+        (New-Side 'guest' $GuestScript $GuestArguments)
+    )
     $failed = Invoke-CoopRun $sides
-    if (-not $failed) { Write-Host 'PASS'; exit 0 }
+
+    if (-not $failed) {
+        Write-Host 'PASS'
+        exit 0
+    }
+
     if (-not @($sides | Where-Object Crashed).Count -or $attempt -eq $Attempts) { break }
     Write-Host "a game crashed (run $attempt of $Attempts): $failed; starting over"
 }

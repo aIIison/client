@@ -10,16 +10,8 @@
 
 #include <string>
 
-// ui_sandbox --viewsnaps [builtin | edit | reset | share | record | run |
-// menu | left | collapsed | empty] (docs/viewsnaps-plan.md, V7): the viewsnap
-// route editor's panel over the base routes as the tests have them, in Crazy
-// Box in challenge mode: the map's base set; its first route open; the set
-// made the player's own by a recorded snap; Reset to base asking to confirm;
-// the Share panel's export side; a snap's start kept by Record snap; Run
-// mode, where Record snap works too; page | page-revert: the Viewsnaps page in
-// Settings, over the base routes and a file of the player's own for the
-// map (page-revert: asking before it is deleted); at the menu, with no map loaded; and
-// the panel on the left, and folded; and a map with no route. Nothing arms here.
+// ui_sandbox --viewsnaps: the viewsnap route editor's panel, or the Viewsnaps page, over the base routes, in Crazy
+// Box in challenge mode (docs/viewsnaps-plan.md, V7). nothing arms here.
 namespace p2sr::sandbox {
 	class SampleViewsnaps {
 	public:
@@ -28,11 +20,28 @@ namespace p2sr::sandbox {
 		SampleViewsnaps( const SampleViewsnaps& )            = delete;
 		SampleViewsnaps& operator=( const SampleViewsnaps& ) = delete;
 
-		// adds the panel and shows the state.
+		// adds the panel and shows the state:
+		//   builtin: the map's base set, its first route open; edit: the set made the player's own by a recorded
+		//   snap; reset: Reset to base asking to confirm; share: the Share panel's export side; record: a snap's
+		//   start kept by Record snap; run: Run mode, where Record snap works too.
+		//   page, page-revert: the Viewsnaps page in Settings, over the base routes and a file of the player's own
+		//   for the map (page-revert: asking before it is deleted).
+		//   menu: no map loaded; left, collapsed: the panel on the left, or folded; empty: a map with no route.
 		bool start( const std::string& state );
 
 	private:
+		// start's steps.
+		void write_own_routes( );
+		bool install_viewsnaps( );
+		bool show_page( const std::string& state );
+		bool show_panel( const std::string& state );
+		void record_snap( );
 		bool open_named( const char* name );
+
+		// the made-up game's answers to the viewsnaps.
+		void toast( const char* text, bool warning );
+		void where( settings::here_t& here, bool& challenge, std::string& category ) const;
+		bool view( float& pitch, float& yaw ) const;
 
 		Ui&                       m_ui;
 		Config&                   m_config;

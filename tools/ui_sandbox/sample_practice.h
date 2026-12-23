@@ -7,10 +7,8 @@
 
 #include <string>
 
-// ui_sandbox --practice: the Practice screen, opened at a remembered map in
-// chapter 3. Start says what the game would do. --practice partner [state]
-// [orange] opens it at Doors with a recorded partner offered, its demo in
-// that state (#857).
+// ui_sandbox --practice: the Practice screen, opened at a remembered map in chapter 3. Start says what the game
+// would do.
 namespace p2sr::sandbox {
 	class SamplePractice {
 	public:
@@ -24,10 +22,15 @@ namespace p2sr::sandbox {
 		bool start( const std::string& badge, const std::string& partner );
 
 	private:
-		static bool start_map( void* context, const char* map, bool challenge );
-		static bool start_partner( void* context, const char* map );
-		static void partner_run( void* context, const char* map, practice::partner_run_t& run );
-		static void set_player_robot( void* context, robot_t robot );
+		bool install_screen( bool partner );
+
+		// the screen's actions: each says what the game would do.
+		bool say( const char* format, const char* map );
+		bool edit_triggers( const char* map, bool challenge );
+		bool start_map( const char* map, bool challenge );
+		bool start_partner( const char* map );
+		void partner_run( const char* map, practice::partner_run_t& run );
+		void set_player_robot( robot_t robot );
 
 		Ui&                            m_ui;
 		Config                         m_config;

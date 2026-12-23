@@ -60,7 +60,12 @@ $repo = Split-Path -Parent $PSScriptRoot
 if (-not $OutputDirectory) {
     $OutputDirectory = Join-Path $repo ('artifacts/latency/' + (Get-Date -Format 'yyyyMMdd-HHmmss'))
 }
-$output = [IO.Path]::GetFullPath($(if ([IO.Path]::IsPathRooted($OutputDirectory)) { $OutputDirectory } else { Join-Path $repo $OutputDirectory }))
+# a relative output folder is under the repository.
+if (-not [IO.Path]::IsPathRooted($OutputDirectory)) {
+    $OutputDirectory = Join-Path $repo $OutputDirectory
+}
+
+$output = [IO.Path]::GetFullPath($OutputDirectory)
 New-Item -ItemType Directory -Force -Path $output | Out-Null
 # borderless and fullscreen cover the screen, as they do for a player. The test
 # copy can't change the screen's mode, so a smaller fullscreen size would still
@@ -69,6 +74,7 @@ New-Item -ItemType Directory -Force -Path $output | Out-Null
 # its swapchain is told apart from borderless's in DXVK's log, which has no
 # times; fullscreen's is the one after a reset that asked for a fullscreen one.
 # On Linux the game runs under gamescope's own 1280x720 output.
+# the window modes' sizes; the screen's own where Windows says.
 $screen = @{ Width = 1280; Height = 720 }
 if ($onWindows) {
     $controller = Get-CimInstance -ClassName Win32_VideoController | Where-Object { $_.CurrentHorizontalResolution } | Select-Object -First 1
@@ -79,8 +85,12 @@ $modes = @{
     borderless = @{ Width = $screen.Width; Height = $screen.Height; Windowed = 1; NoBorder = 1 }
     fullscreen = @{ Width = $screen.Width; Height = $screen.Height; Windowed = 0; NoBorder = 0 }
 }
+
+# what the client's log lines look like.
 $displayPattern = 'input to display \((\d+) frames\) p50 ([\d.]+) p90 ([\d.]+) p99 ([\d.]+) max ([\d.]+) ms'
 $summaryPattern = 'trace summary: frames (\d+), average ([\d.]+) fps, 1% low ([\d.]+) fps, 0\.1% low ([\d.]+) fps, frame time sd ([\d.]+) ms; input to present \((\d+) frames\) p50 ([\d.]+) p90 ([\d.]+) p99 ([\d.]+) max ([\d.]+) ms; mouse messages per frame \((\d+) frames\) average ([\d.]+) max (\d+)'
+
+# what is read out of each run, by mode.
 $results = @{}
 $swapchains = @{}
 $presentPaths = @{}
@@ -104,8 +114,11 @@ function Invoke-Run([string]$Name, [string[]]$RunModes, [bool]$OwnDesktop) {
     $data = Join-Path $output $Name
     New-Item -ItemType Directory -Force -Path $data | Out-Null
     # the run's settings: the client applies fps_max from its config too.
-    [IO.File]::WriteAllText((Join-Path $data 'config.ini'), "version = 2`ngame_options.fps_max = $FpsMax`n$(if ($LatencyMode) { $latencyRows[$LatencyMode] })")
+    $latencyRow = if ($LatencyMode) { $latencyRows[$LatencyMode] }
+    $config = "version = 2`ngame_options.fps_max = $FpsMax`n$latencyRow"
+    [IO.File]::WriteAllText((Join-Path $data 'config.ini'), $config)
 
+    # the run's test script: set up, then trace each mode in turn.
     $lines = [Collections.Generic.List[string]]::new()
     $lines.Add('// written by scripts/latency_bench.ps1 (#1161); a fixed scene, no input.')
     $lines.Add('p2sr_wait 30')
@@ -116,6 +129,7 @@ function Invoke-Run([string]$Name, [string[]]$RunModes, [bool]$OwnDesktop) {
     $lines.Add("mat_vsync $Vsync")
     foreach ($command in $Commands) { $lines.Add($command) }
     if ($WarmupSeconds) { $lines.Add("p2sr_wait_seconds $WarmupSeconds") }
+
     foreach ($modeName in $RunModes) {
         $video = $modes[$modeName]
         $lines.Add("mat_setvideomode $($video.Width) $($video.Height) $($video.Windowed) $($video.NoBorder)")
@@ -135,10 +149,18 @@ function Invoke-Run([string]$Name, [string[]]$RunModes, [bool]$OwnDesktop) {
     $scriptPath = Join-Path $output "$Name.cfg"
     [IO.File]::WriteAllText($scriptPath, ($lines -join "`n") + "`n")
 
-    $arguments = @{ Script = $scriptPath; DataFolder = $data; SameDesktop = (-not $OwnDesktop); TimeoutSeconds = 120 + $WarmupSeconds + $RunModes.Count * ($Seconds + $SettleSeconds + 10) }
+    # a warm-up, then each mode's settle and capture, with room to spare.
+    $timeout = 120 + $WarmupSeconds + $RunModes.Count * ($Seconds + $SettleSeconds + 10)
+    $arguments = @{
+        Script         = $scriptPath
+        DataFolder     = $data
+        SameDesktop    = (-not $OwnDesktop)
+        TimeoutSeconds = $timeout
+    }
     if ($Build) { $arguments.Build = $Build }
     if ($Game) { $arguments.Game = $Game }
     # the game inherits this process's environment (scripts/lib/game_launcher.cs).
+    # run it, with the DXVK switches set only while it runs.
     $savedConfig = $env:DXVK_CONFIG
     $savedLayer = $env:P2SR_NO_VULKAN_LAYER
     if ($DxvkConfig) { $env:DXVK_CONFIG = $DxvkConfig }
@@ -154,6 +176,7 @@ function Invoke-Run([string]$Name, [string[]]$RunModes, [bool]$OwnDesktop) {
     if (Test-Path -LiteralPath $trace) { Copy-Item -LiteralPath $trace -Destination (Join-Path $output "frame_metrics-$Name.csv") }
 
     # the trace summaries, each after its mode's marker.
+    # read the console: each mode's marker, then what the client said about it.
     $console = Join-Path $data 'logs/console.log'
     $current = ''
     $last = ''
@@ -181,6 +204,8 @@ function Invoke-Run([string]$Name, [string[]]$RunModes, [bool]$OwnDesktop) {
             $last = ''
             continue
         }
+
+        # the trace summary closes a mode.
         $match = [regex]::Match($line, $summaryPattern)
         if ($match.Success -and $current) {
             $values = @($match.Groups | Select-Object -Skip 1 | ForEach-Object { [double]$_.Value })
@@ -203,7 +228,14 @@ function Invoke-Run([string]$Name, [string[]]$RunModes, [bool]$OwnDesktop) {
             $display = [regex]::Match($line, $displayPattern)
             if ($display.Success) {
                 $shown = @($display.Groups | Select-Object -Skip 1 | ForEach-Object { [double]$_.Value })
-                $results[$current] | Add-Member -NotePropertyMembers @{ DisplayFrames = [int]$shown[0]; DisplayP50Ms = $shown[1]; DisplayP90Ms = $shown[2]; DisplayP99Ms = $shown[3]; DisplayMaxMs = $shown[4] } -Force
+                $members = @{
+                    DisplayFrames = [int]$shown[0]
+                    DisplayP50Ms  = $shown[1]
+                    DisplayP90Ms  = $shown[2]
+                    DisplayP99Ms  = $shown[3]
+                    DisplayMaxMs  = $shown[4]
+                }
+                $results[$current] | Add-Member -NotePropertyMembers $members -Force
             }
             $last = $current
             $current = ''
@@ -216,6 +248,7 @@ function Invoke-Run([string]$Name, [string[]]$RunModes, [bool]$OwnDesktop) {
     # (the test copy keeps the desktop's mode), so its is the last one made
     # after a reset that asked for "Windowed: false", or the borderless one
     # it kept.
+    # each swapchain DXVK logged, to say how each mode presented.
     $dxvkLog = Get-ChildItem -LiteralPath (Join-Path $data 'logs') -Filter '*d3d9*.log' -ErrorAction SilentlyContinue | Select-Object -First 1
     $blocks = [Collections.Generic.List[object]]::new()
     $block = $null
@@ -237,9 +270,17 @@ function Invoke-Run([string]$Name, [string[]]$RunModes, [bool]$OwnDesktop) {
             $block = $null
         }
     }
+
+    # a mode's own swapchain is told apart by windowed and size.
     foreach ($modeName in $RunModes) {
         $size = "$($modes[$modeName].Width)x$($modes[$modeName].Height)"
-        $own = if ($modeName -eq 'fullscreen') { @($blocks | Where-Object { -not $_.Windowed }) } else { @($blocks | Where-Object { $_.Windowed -and $_.Size -eq $size }) }
+
+        if ($modeName -eq 'fullscreen') {
+            $own = @($blocks | Where-Object { -not $_.Windowed })
+        } else {
+            $own = @($blocks | Where-Object { $_.Windowed -and $_.Size -eq $size })
+        }
+
         # a reset to the size the swapchain already has keeps it: the last one of that size.
         if (-not $own) { $own = @($blocks | Where-Object { $_.Size -eq $size }) }
         $swapchains[$modeName] = @($own) | Select-Object -Last 1
@@ -260,20 +301,49 @@ if ($SameDesktop) {
     if ($Mode -contains 'fullscreen') { Invoke-Run 'fullscreen' @('fullscreen') $false }
 }
 
+# write the summary.
 $text = [Text.StringBuilder]::new()
 $os = if ($onWindows) { 'Windows' } else { 'Linux' }
-$hidden = if (-not $onWindows) {
-    if (Get-Command gamescope -ErrorAction SilentlyContinue) { 'under gamescope''s headless backend' } else { 'under xvfb-run' }
-} elseif ($SameDesktop) { 'every mode on your desktop with focus blocked' } else { 'windowed modes on a desktop of their own, fullscreen on yours with focus blocked' }
-$core = Join-Path $(if ($Build) { $Build } elseif ($onWindows) { Join-Path $repo 'build/vs2022-x86/Release' } else { Join-Path $repo 'build/linux-x86' }) $(if ($onWindows) { 'p2sr_core.dll' } else { 'p2sr_core.so' })
-$hash = if (Test-Path -LiteralPath $core) { (Get-FileHash -LiteralPath $core -Algorithm SHA256).Hash.Substring(0, 12) } else { '?' }
+
+# how the game was kept out of sight.
+$hidden = 'windowed modes on a desktop of their own, fullscreen on yours with focus blocked'
+if ($SameDesktop) { $hidden = 'every mode on your desktop with focus blocked' }
+
+if (-not $onWindows) {
+    $hidden = 'under xvfb-run'
+    if (Get-Command gamescope -ErrorAction SilentlyContinue) { $hidden = 'under gamescope''s headless backend' }
+}
+
+# the core that ran, told apart by the start of its hash.
+$builtTo = Join-Path $repo 'build/linux-x86'
+if ($onWindows) { $builtTo = Join-Path $repo 'build/vs2022-x86/Release' }
+if ($Build) { $builtTo = $Build }
+
+$coreName = if ($onWindows) { 'p2sr_core.dll' } else { 'p2sr_core.so' }
+$core = Join-Path $builtTo $coreName
+$hash = '?'
+
+if (Test-Path -LiteralPath $core) {
+    $hash = (Get-FileHash -LiteralPath $core -Algorithm SHA256).Hash.Substring(0, 12)
+}
+
 [void]$text.AppendLine("# Latency bench $(Split-Path -Leaf $output)")
 [void]$text.AppendLine()
-[void]$text.AppendLine("Map ``$Map``, fps_max $FpsMax, mat_vsync $Vsync,$(if ($LatencyMode) { " latency mode $LatencyMode (Video rows)," })$(if ($DxvkConfig) { " DXVK_CONFIG ``$DxvkConfig``," })$(if ($NoLayer) { ' without the client''s Vulkan layer,' })$(if ($Commands) { ' commands ``' + ($Commands -join '; ') + '``,' }) $Seconds s per mode, $os, hidden game ($hidden), borderless and fullscreen at $($screen.Width)x$($screen.Height), core ``$hash``, DXVK $(if ($script:dxvkVersion) { $script:dxvkVersion } else { 'unknown' })$(if ($script:dxvkDevice) { " on $script:dxvkDevice" }).")
+# the line under the heading: what was run, and on what.
+$settings = "Map ``$Map``, fps_max $FpsMax, mat_vsync $Vsync,"
+if ($LatencyMode) { $settings += " latency mode $LatencyMode (Video rows)," }
+if ($DxvkConfig) { $settings += " DXVK_CONFIG ``$DxvkConfig``," }
+if ($NoLayer) { $settings += ' without the client''s Vulkan layer,' }
+if ($Commands) { $settings += ' commands ``' + ($Commands -join '; ') + '``,' }
+$dxvk = if ($script:dxvkVersion) { $script:dxvkVersion } else { 'unknown' }
+if ($script:dxvkDevice) { $dxvk += " on $script:dxvkDevice" }
+[void]$text.AppendLine("$settings $Seconds s per mode, $os, hidden game ($hidden), borderless and fullscreen at $($screen.Width)x$($screen.Height), core ``$hash``, DXVK $dxvk.")
 [void]$text.AppendLine()
 [void]$text.AppendLine('| Mode | Frames | Avg FPS | 1% low | 0.1% low | Frame time SD ms | Input to present p50 / p90 / p99 / max ms | Input to display p50 / p90 / p99 / max ms | Mouse msgs per frame avg / max | Present mode | Images |')
 [void]$text.AppendLine('|---|---:|---:|---:|---:|---:|---|---|---|---|---:|')
 $failed = $false
+
+# one table row per mode.
 foreach ($name in $Mode) {
     $result = $results[$name]
     $swapchain = $swapchains[$name]
@@ -284,16 +354,49 @@ foreach ($name in $Mode) {
         [void]$text.AppendLine("| $name | no trace summary | | | | | | | | $present | $images |")
         continue
     }
-    $latency = if ($result.LatencyFrames) { '{0:N3} / {1:N3} / {2:N3} / {3:N3} ({4} frames)' -f $result.LatencyP50Ms, $result.LatencyP90Ms, $result.LatencyP99Ms, $result.LatencyMaxMs, $result.LatencyFrames } else { 'no paired frames' }
-    $display = if ($result.DisplayFrames) { '{0:N3} / {1:N3} / {2:N3} / {3:N3} ({4} frames)' -f $result.DisplayP50Ms, $result.DisplayP90Ms, $result.DisplayP99Ms, $result.DisplayMaxMs, $result.DisplayFrames } else { 'not timed' }
+
+    $percentiles = '{0:N3} / {1:N3} / {2:N3} / {3:N3} ({4} frames)'
+    $latency = 'no paired frames'
+
+    if ($result.LatencyFrames) {
+        $latency = $percentiles -f $result.LatencyP50Ms, $result.LatencyP90Ms, $result.LatencyP99Ms,
+            $result.LatencyMaxMs, $result.LatencyFrames
+    }
+
+    $display = 'not timed'
+
+    if ($result.DisplayFrames) {
+        $display = $percentiles -f $result.DisplayP50Ms, $result.DisplayP90Ms, $result.DisplayP99Ms,
+            $result.DisplayMaxMs, $result.DisplayFrames
+    }
+
     $mouse = if ($result.MouseFrames) { '{0:N2} / {1}' -f $result.MouseAverage, $result.MouseMax } else { 'not counted' }
     [void]$text.AppendLine(('| {0} | {1} | {2:N1} | {3:N1} | {4:N1} | {5:N3} | {6} | {7} | {8} | {9} | {10} |' -f
         $name, $result.Frames, $result.AverageFps, $result.Low1Fps, $result.Low01Fps, $result.FrameSdMs, $latency, $display, $mouse, $present, $images))
 }
 [void]$text.AppendLine()
-[void]$text.AppendLine("Input to present runs from the frame's last input read (IInputSystem::PollInputState) to its Present returning from DXVK; input to display to the driver saying it showed that present (vkWaitForPresentKHR in the client's Vulkan layer). $(if ($onWindows) { 'The game has no focus and no input here, so mouse messages are near 0; whether a mode presents by independent flip or is composed needs PresentMon next to a game in front' } else { 'Mouse messages aren''t counted on Linux (SDL takes the mouse, no window message per report); MangoHud times the frames from outside' }) (docs/benchmarking.md).")
-foreach ($name in $Mode) { if ($presentPaths[$name]) { [void]$text.AppendLine("- $name, as p2sr_status saw it: $($presentPaths[$name]); low latency: $(if ($lowLatency[$name]) { $lowLatency[$name] } else { 'not reported' })") } }
-foreach ($name in $Mode) { if ($timingLines[$name]) { [void]$text.AppendLine("- $name, driver timings (vkGetLatencyTimingsNV): $($timingLines[$name])") } }
+
+# what the columns measure, and what this system can't say.
+$caveat = 'Mouse messages aren''t counted on Linux (SDL takes the mouse, no window message per report); MangoHud times the frames from outside'
+
+if ($onWindows) {
+    $caveat = 'The game has no focus and no input here, so mouse messages are near 0; whether a mode presents by independent flip or is composed needs PresentMon next to a game in front'
+}
+
+[void]$text.AppendLine("Input to present runs from the frame's last input read (IInputSystem::PollInputState) to its Present returning from DXVK; input to display to the driver saying it showed that present (vkWaitForPresentKHR in the client's Vulkan layer). $caveat (docs/benchmarking.md).")
+foreach ($name in $Mode) {
+    if (-not $presentPaths[$name]) { continue }
+
+    $low = if ($lowLatency[$name]) { $lowLatency[$name] } else { 'not reported' }
+    [void]$text.AppendLine("- $name, as p2sr_status saw it: $($presentPaths[$name]); low latency: $low")
+}
+
+foreach ($name in $Mode) {
+    if (-not $timingLines[$name]) { continue }
+
+    [void]$text.AppendLine("- $name, driver timings (vkGetLatencyTimingsNV): $($timingLines[$name])")
+}
+
 foreach ($run in $runs) { [void]$text.AppendLine("- $run") }
 $text.ToString() | Set-Content -LiteralPath (Join-Path $output 'summary.md')
 Write-Host

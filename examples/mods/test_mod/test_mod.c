@@ -27,6 +27,7 @@ static void P2SR_CALL on_event( void* context, p2sr_event_t event, const void* p
 	char text[ 160 ];
 	(void)context;
 
+	// note down what each event carried.
 	if( event == P2SR_EVENT_LEVEL_START ) {
 		const p2sr_level_start_event_t* start = (const p2sr_level_start_event_t*)payload;
 		g_api->set_value_text( g_mod, g_map, start->m_map );
@@ -86,6 +87,7 @@ static void P2SR_CALL on_demo_data( void* context ) {
 
 static void P2SR_CALL on_command( void* context, int32_t count, const char* const* arguments ) {
 	(void)context;
+
 	++g_commands;
 	store_number( "commands", g_commands );
 
@@ -132,11 +134,12 @@ P2SR_MOD_EXPORT p2sr_bool_t P2SR_CALL p2sr_mod_init( const p2sr_api_t* api, p2sr
 
 	mod->m_api_version = P2SR_API_VERSION;
 	mod->m_shutdown    = shutdown;
-	g_api              = api;
-	g_mod              = mod;
-	g_frame_count      = 0;
-	g_setting_changes  = 0;
-	g_commands         = 0;
+
+	g_api             = api;
+	g_mod             = mod;
+	g_frame_count     = 0;
+	g_setting_changes = 0;
+	g_commands        = 0;
 
 	api->log( mod, P2SR_LOG_INFO, "init" );
 
@@ -150,6 +153,8 @@ P2SR_MOD_EXPORT p2sr_bool_t P2SR_CALL p2sr_mod_init( const p2sr_api_t* api, p2sr
 	failures += !api->add_listener( mod, P2SR_EVENT_TIMER_RESET, on_event, NULL );
 	failures += !api->add_listener( mod, P2SR_EVENT_TIMER_FINISH, on_event, NULL );
 	failures += !api->add_listener( mod, P2SR_EVENT_ENTITY_INPUT, on_event, NULL );
+
+	// calls that have to be refused, then one removed listener.
 	failures += api->timer_ticks( mod, P2SR_TIMER_FULLGAME ) != 0;           // no timer in the tests
 	failures += api->timer_ticks( mod, 7 ) != 0;                             // no such timer
 	failures += api->add_listener( mod, P2SR_EVENT_FRAME, on_event, NULL );  // a pair only once
@@ -167,6 +172,8 @@ P2SR_MOD_EXPORT p2sr_bool_t P2SR_CALL p2sr_mod_init( const p2sr_api_t* api, p2sr
 	command.m_help     = "Counts how often it ran.";
 	command.m_callback = on_command;
 	failures += !api->add_command( mod, &command );
+
+	// a name with a space is refused.
 	command.m_name = "Bad Name";
 	failures += api->add_command( mod, &command );
 
@@ -198,6 +205,7 @@ P2SR_MOD_EXPORT p2sr_bool_t P2SR_CALL p2sr_mod_init( const p2sr_api_t* api, p2sr
 	setting.m_per_profile = P2SR_FALSE;
 	failures += g_jumps == P2SR_INVALID_SETTING;
 
+	// a toggle and a text too; one without a description is refused.
 	setting.m_name         = "enabled";
 	setting.m_type         = P2SR_SETTING_TOGGLE;
 	setting.m_default      = 1;
@@ -212,6 +220,7 @@ P2SR_MOD_EXPORT p2sr_bool_t P2SR_CALL p2sr_mod_init( const p2sr_api_t* api, p2sr
 	setting.m_description  = NULL;
 	failures += api->add_setting( mod, &setting ) != P2SR_INVALID_SETTING;
 
+	// read and write them.
 	failures += !api->add_setting_listener( mod, on_setting, NULL );
 	failures += api->setting_integer( mod, g_jumps ) != 3;
 	failures += !api->set_setting_integer( mod, g_jumps, 5 );
@@ -251,6 +260,7 @@ P2SR_MOD_EXPORT p2sr_bool_t P2SR_CALL p2sr_mod_init( const p2sr_api_t* api, p2sr
 	failures += !api->add_hud_element( mod, &hud );
 	api->remove_hud_element( mod, "spare" );
 
+	// one value of each type.
 	g_frames = api->add_value( mod, "frames", P2SR_VALUE_INTEGER, 0 );
 	g_map    = api->add_value( mod, "map", P2SR_VALUE_TEXT, 8 );
 	flag     = api->add_value( mod, "flag", P2SR_VALUE_TOGGLE, 0 );
@@ -263,6 +273,7 @@ P2SR_MOD_EXPORT p2sr_bool_t P2SR_CALL p2sr_mod_init( const p2sr_api_t* api, p2sr
 	failures += !api->set_value_text( mod, g_map, "start" );
 	failures += api->set_value_integer( mod, flag, 1 );  // wrong type
 	failures += !api->add_ui_event( mod, "press", on_ui_event, NULL );
+
 	api->toast( mod, "test_mod loaded", P2SR_TOAST_SUCCESS );
 	api->set_status( mod, "first" );
 	api->set_status( mod, NULL );

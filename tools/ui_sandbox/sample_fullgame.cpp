@@ -22,6 +22,7 @@ namespace p2sr::sandbox {
 	}
 
 	bool SampleFullgame::start( ) {
+		// a store in a temp folder of its own.
 		std::error_code error;
 		const auto      path = std::filesystem::temp_directory_path( error ) /
 		                  ( "p2sr_ui_sandbox_fullgame_" +
@@ -69,6 +70,7 @@ namespace p2sr::sandbox {
 	}
 
 	void SampleFullgame::play( const char* map, std::int32_t from, std::int32_t to ) {
+		// the map loads and the level starts.
 		std::snprintf( m_state.m_map, sizeof( m_state.m_map ), "%s", map );
 		m_events.dispatch( map_loaded_event_t{ map } );
 		m_events.dispatch( level_start_event_t{ map, from } );
@@ -77,6 +79,7 @@ namespace p2sr::sandbox {
 			m_events.dispatch(
 			    entity_input_event_t{ "camera_intro", "point_viewcontrol", "TeleportToView", "", from } );
 
+		// then it is played to the end.
 		m_state.m_tick = to;
 		m_events.dispatch( frame_event_t{ ++m_frame, 1.0f / 60.0f, &m_state } );
 		m_events.dispatch( level_end_event_t{ map, to } );
