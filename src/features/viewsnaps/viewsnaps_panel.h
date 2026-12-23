@@ -7,24 +7,13 @@
 
 #include <cstddef>
 #include <cstdint>
+#include <string>
 #include <vector>
 
-// the viewsnap route editor (docs/viewsnaps-plan.md, V7): an in-game panel
-// like the trigger editor's (screens/viewsnaps/editor.rml), over the running
-// game, in Run mode as in Practice: editing and recording only read the view
-// and change no gameplay. It edits the map loaded now's set only, as the
-// trigger editor does (Viewsnaps::map_set): the base set until the first
-// edit makes it the player's own file, which Reset to base deletes (a
-// second press confirms). Each route opens under its row with its name and
-// steps, each step a row (from, to, kind, lock, hint) with its fields, Up,
-// Down and Remove. Share exports the set, or imports one for this map
-// (hud/share_panel.h). Which route a map arms isn't chosen here. Record snap from this view adds a step to the open
-// route: the first press keeps the view as the start, the second adds the step to the view now. The panel moves to
-// either side and folds to its title bar. It opens from Edit viewsnaps on Session settings' Run heading (where the
-// viewsnap rows are) and on a chamber in Practice, and the key bound to p2sr_viewsnap edit
-// (Client::open_viewsnap_editor).
-// The "viewsnap_editor" data model. All calls on the game thread, when the
-// panel opens or the player acts there; never per frame.
+// the viewsnap route editor (docs/viewsnaps-plan.md): an in-game panel like the trigger editor's. It
+// edits the set of the map loaded now: the base set until the first edit makes it the player's own
+// file. Each route opens under its row with its snaps, and Share exports or imports the set. It only
+// reads the view and changes no gameplay, so it works in both modes.
 namespace p2sr::viewsnaps {
 	// one route of the map's set as RML binds it.
 	struct route_row_t {
@@ -76,6 +65,9 @@ namespace p2sr::viewsnaps {
 		const char* m_user_data;  // the Share panel's files; null: none
 	};
 
+	// "6 snaps", or "No snaps yet".
+	std::string snaps_text( std::size_t count );
+
 	class ViewsnapsPanel {
 	public:
 		static constexpr const char* screen_id  = "viewsnap_editor";
@@ -101,7 +93,7 @@ namespace p2sr::viewsnaps {
 		bool install( const panel_sources_t& sources );
 		void remove( );
 
-		// the routes and where the player is, read again.
+		// shows the routes and where the player is, read again.
 		void refresh( );
 
 		// the list's buttons, by row (the route's place in the set).
@@ -173,25 +165,53 @@ namespace p2sr::viewsnaps {
 		}
 
 	private:
+		// install( )'s steps.
 		void list_choices( );
 		bool bind_model( );
 		void bind_events( model_binder_t& bind );
+		bool bind_share( );
 
-		void                        publish( );
-		void                        set_open( std::int32_t index );  // the open route, which Record adds to
-		void                        publish_steps( const snap_route_t& route );
-		std::vector< snap_route_t > set( ) const;  // the set shown: an import's preview, else the map's
-		const snap_route_t*         open_route_of( ) const noexcept;
-		bool                        save( std::vector< snap_route_t > routes );
-		bool                        edit( const snap_route_t& route );  // the open route replaced
+		// what the panel shows, a part at a time (refresh).
+		void list_routes( );
+		void describe_set( );
+		void describe_record( );
+		void list_steps( const snap_route_t& route );
+		void list_step( const snap_step_t& step, step_row_t& row ) const;
+
+		// the set shown: an import's preview, else the map's.
+		std::vector< snap_route_t > set( ) const;
+
+		// the open route, which Record adds to; null for none. editable_route is null while an import is
+		// previewed too, or when it has no such step.
+		void                set_open( std::int32_t index );
+		const snap_route_t* open_route_of( ) const;
+		const snap_route_t* editable_route( std::size_t step ) const;
+
+		// keep an edit: the whole set, or the open route in it.
+		bool save( std::vector< snap_route_t > routes );
+		bool edit( const snap_route_t& route );
+
+		// why an edit was refused, shown in the panel. Always false, for the edit to return.
+		bool refuse( const char* why );
+
+		// what the buttons and fields send: a row, and for some a value.
+		template < bool ( ViewsnapsPanel::*method )( std::size_t row ) >
+		void row_pressed( const char* const* arguments, std::size_t count );
+		bool move_up( std::size_t step );
+		bool move_down( std::size_t step );
+		void name_typed( const char* const* arguments, std::size_t count );
+		void field_typed( const char* const* arguments, std::size_t count );
+		void kind_picked( const char* const* arguments, std::size_t count );
+		void lock_picked( const char* const* arguments, std::size_t count );
+		void switch_side( );
+		void switch_collapsed( );
 
 		// the Share panel's actions (share::panel_actions_t).
-		static void share_name( void* context, std::string& name );
-		static bool share_export( void* context, const std::string& name, std::string& payload, std::string& error );
-		static bool share_preview( void* context, const std::string& payload, std::string& name, std::string& summary,
-		                           std::string& error );
-		static bool share_keep( void* context, const std::string& name, std::string& error );
-		static void share_drop( void* context );
+		void share_name( std::string& name );
+		bool share_export( const std::string& name, std::string& payload, std::string& error );
+		bool share_preview( const std::string& payload, std::string& name, std::string& summary, std::string& error );
+		bool share_keep( const std::string& name, std::string& error );
+		void share_drop( );
 
 		panel_sources_t   m_sources{ };
 		ui_model_t        m_model{ invalid_model };

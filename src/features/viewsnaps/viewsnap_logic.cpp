@@ -9,8 +9,7 @@
 
 namespace p2sr::viewsnaps {
 	namespace {
-		// the shortest text the game reads back as the same float (it keeps
-		// a cvar's value as one): 0.0001, not 0.000100000005.
+		// the shortest text the game reads back as the same float: 0.0001, not 0.000100000005.
 		std::string formatted( double value ) {
 			char text[ 32 ];
 
@@ -34,10 +33,14 @@ namespace p2sr::viewsnaps {
 		if( !text || !*text || std::strlen( text ) > 64 )
 			return false;
 
+		// the whole text has to be one number, and not one spelled "inf" or "nan".
 		char*        end{ };
 		const double value = std::strtod( text, &end );
 
-		return end != text && *end == '\0' && std::isfinite( value ) && std::strchr( "+-.0123456789", text[ 0 ] );
+		if( end == text || *end != '\0' )
+			return false;
+
+		return std::isfinite( value ) && std::strchr( "+-.0123456789", text[ 0 ] );
 	}
 
 	std::string kept_text( const char* text, double value ) {
@@ -61,6 +64,7 @@ namespace p2sr::viewsnaps {
 		if( !text )
 			return false;
 
+		// split it at the spaces.
 		std::vector< std::string > words;
 
 		for( const char* at = text; *at; ) {
@@ -75,6 +79,7 @@ namespace p2sr::viewsnaps {
 				words.emplace_back( start, at );
 		}
 
+		// sensitivity, m_yaw and m_customaccel, and m_rawinput in newer configs.
 		if( words.size( ) != 3 && words.size( ) != 4 )
 			return false;
 
@@ -83,10 +88,18 @@ namespace p2sr::viewsnaps {
 				return false;
 		}
 
+		// nobody plays at sensitivity 0: that text is broken.
 		if( !( kept_value( words[ 0 ] ) > 0.0f ) )
 			return false;
 
-		out = { words[ 0 ], words[ 1 ], words[ 2 ], words.size( ) == 4 ? words[ 3 ] : std::string{} };
+		out               = { };
+		out.m_sensitivity = words[ 0 ];
+		out.m_yaw         = words[ 1 ];
+		out.m_customaccel = words[ 2 ];
+
+		if( words.size( ) == 4 )
+			out.m_rawinput = words[ 3 ];
+
 		return true;
 	}
 
@@ -116,6 +129,8 @@ namespace p2sr::viewsnaps {
 
 	std::string player_hint( const std::string& hint ) {
 		std::string text = hint;
+
+		// the longer spellings first, so the joining comma isn't doubled.
 		replace_all( text, ", viewsnap_next", ", then Arm next snap" );
 		replace_all( text, " viewsnap_next", ", then Arm next snap" );
 		replace_all( text, "viewsnap_next", "Arm next snap" );

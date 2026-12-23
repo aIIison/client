@@ -7,13 +7,9 @@
 #include <string>
 #include <vector>
 
-// the viewsnap base set in user data, as the trigger base sets are
-// (docs/viewsnaps-plan.md, "Data model"): <user data>/viewsnaps/base/ is
-// installed from the shipped set (<core folder>/viewsnaps/base) on a
-// worker and, once a day, replaced by a newer srconfigs commit's
-// viewsnap.cfg converted by parse_srconfigs_routes. Only the converted
-// snap data is kept; srconfigs itself is never shipped or kept.
-// viewsnaps/user/ is never touched.
+// the viewsnap base set in user data (docs/viewsnaps-plan.md, "Data model"): copied there from the
+// set that ships with the client, and replaced once a day by a newer srconfigs commit's routes.
+// Only the converted routes are kept, never srconfigs itself, and the player's own are never touched.
 namespace p2sr::viewsnaps {
 	// the repository the base set is converted from, and its file with the snaps.
 	inline constexpr const char* base_upstream{ "p2sr/srconfigs" };
@@ -22,9 +18,8 @@ namespace p2sr::viewsnaps {
 	// <user data>/viewsnaps/base.
 	std::string installed_base( const char* user_data );
 
-	// the base folder to read at start: the installed one unless the shipped
-	// set is from a later commit or none is installed yet (the first start,
-	// before the worker copied it), then the shipped one.
+	// the base folder to read at start: the installed one, or the shipped one when none is installed
+	// yet or the shipped set is from a later commit.
 	std::string base_to_read( const char* shipped, const char* user_data );
 
 	// routes into folder as one <map>.viewsnaps.json per map, crediting
@@ -33,17 +28,13 @@ namespace p2sr::viewsnaps {
 	bool write_base( const std::vector< snap_route_t >& routes, const upstream::commit_t& commit,
 	                 const std::string& folder );
 
-	// brings <user data>/viewsnaps/base/ up to the shipped set in shipped:
-	// when it differs (another commit, a file missing, changed or extra) it
-	// is replaced as a whole by a copy. when the installed set came online
-	// from a later commit than the shipped one, nothing changes. false when
-	// anything couldn't be read or written; result says what.
+	// brings <user data>/viewsnaps/base/ up to the shipped set: when anything differs, a copy replaces
+	// it as a whole. A set that came online from a later commit stays. false when anything couldn't be
+	// read or written; result says what.
 	bool install_base( const char* shipped, const char* user_data, upstream::install_t& result );
 
-	// upstream::update for <user data>/viewsnaps and base_upstream: a later
-	// commit's upstream_cfg converted with parse_srconfigs_routes replaces
-	// <user data>/viewsnaps/base/ as a whole. any failure leaves the
-	// installed set as it was. blocking: call it on a worker.
+	// replaces <user data>/viewsnaps/base/ with a later srconfigs commit's routes. Any failure leaves
+	// the installed set as it was. It waits for the network, so call it on a worker.
 	bool update_base( const char* user_data, const upstream::options_t& options, upstream::result_t& result );
 
 	// whether the online update is on: the "viewsnaps_base_updates" setting,

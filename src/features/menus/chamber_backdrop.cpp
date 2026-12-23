@@ -2,9 +2,11 @@
 
 #include "board_maps.h"
 #include "text.h"
+#include "ui_bind.h"
 
 #include <cstdio>
 #include <cstring>
+#include <utility>
 
 namespace p2sr {
 	bool chamber_picture( const char* map, char* buffer, std::size_t size ) noexcept {
@@ -18,6 +20,7 @@ namespace p2sr {
 		if( !id )
 			return false;
 
+		// a cut path would load nothing.
 		const int written = std::snprintf( buffer, size, "/p2sr/theme/chambers/%s.jpg", id );
 		if( written < 0 || static_cast< std::size_t >( written ) >= size ) {
 			buffer[ 0 ] = '\0';
@@ -28,17 +31,20 @@ namespace p2sr {
 	}
 
 	bool ChamberBackdrop::bind( Ui& ui, ui_model_t model ) {
-		layer_t& first  = m_layers[ 0 ];
-		layer_t& second = m_layers[ 1 ];
+		layer_t&       first  = m_layers[ 0 ];
+		layer_t&       second = m_layers[ 1 ];
+		model_binder_t bind{ ui, model };
 
-		return ui.bind_text( model, "backdrop_a", first.m_decorator, sizeof( first.m_decorator ) ) &&
-		       ui.bind_text( model, "backdrop_b", second.m_decorator, sizeof( second.m_decorator ) ) &&
-		       ui.bind_integer( model, "backdrop_front", &m_front ) &&
-		       ui.bind_text( model, "backdrop_name_a", first.m_name, sizeof( first.m_name ) ) &&
-		       ui.bind_text( model, "backdrop_name_b", second.m_name, sizeof( second.m_name ) ) &&
-		       ui.bind_integer( model, "backdrop_motion_a", &first.m_motion ) &&
-		       ui.bind_integer( model, "backdrop_motion_b", &second.m_motion ) &&
-		       ui.bind_toggle( model, "backdrop_pictured", &m_pictured );
+		bind.value( "backdrop_a", first.m_decorator );
+		bind.value( "backdrop_b", second.m_decorator );
+		bind.value( "backdrop_front", m_front );
+		bind.value( "backdrop_name_a", first.m_name );
+		bind.value( "backdrop_name_b", second.m_name );
+		bind.value( "backdrop_motion_a", first.m_motion );
+		bind.value( "backdrop_motion_b", second.m_motion );
+		bind.value( "backdrop_pictured", m_pictured );
+
+		return bind.m_bound;
 	}
 
 	bool ChamberBackdrop::apply( const char* map, bool force ) {
@@ -59,6 +65,7 @@ namespace p2sr {
 		else
 			copy_text( layer.m_decorator, "none" );
 
+		// its chamber's name.
 		const cm_map_t* chamber = find_cm_map( map );
 		copy_text( layer.m_name, chamber ? chamber->m_name : "" );
 
@@ -68,6 +75,7 @@ namespace p2sr {
 		else
 			layer.m_motion = 0;
 
+		// bring it to the front.
 		m_front = m_front == 0 ? 1 : 0;
 		copy_text( m_map, map );
 
@@ -86,6 +94,7 @@ namespace p2sr {
 		if( std::strcmp( map, m_has_pending ? m_pending : m_map ) == 0 )
 			return false;
 
+		// the first change after a quiet moment shows at once, the next ones wait (tick).
 		const bool settled = m_quiet >= settle_seconds;
 		m_quiet            = 0.0f;
 
@@ -105,9 +114,8 @@ namespace p2sr {
 		return cm_maps[ chamber ].m_file;
 	}
 
-	bool ChamberBackdrop::start_slideshow( const char* first, std::uint32_t seed, bool cycle ) {
-		// a Fisher-Yates shuffle on xorshift32: no repeats until every
-		// chamber has shown.
+	// a Fisher-Yates shuffle on xorshift32: no repeats until every chamber has shown.
+	void ChamberBackdrop::shuffle( std::uint32_t seed ) noexcept {
 		for( std::size_t index = 0; index < m_order.size( ); ++index )
 			m_order[ index ] = static_cast< std::uint8_t >( index );
 
@@ -117,25 +125,28 @@ namespace p2sr {
 			state ^= state << 13;
 			state ^= state >> 17;
 			state ^= state << 5;
-			const std::size_t  other = state % ( index + 1 );
-			const std::uint8_t swap  = m_order[ index ];
-			m_order[ index ]         = m_order[ other ];
-			m_order[ other ]         = swap;
+			std::swap( m_order[ index ], m_order[ state % ( index + 1 ) ] );
 		}
+	}
+
+	// a map's chamber moves to the front of the order.
+	void ChamberBackdrop::lead_with( const char* map ) noexcept {
+		for( std::uint8_t& chamber : m_order ) {
+			if( std::strcmp( cm_maps[ chamber ].m_file, map ) == 0 ) {
+				std::swap( m_order[ 0 ], chamber );
+				return;
+			}
+		}
+	}
+
+	bool ChamberBackdrop::start_slideshow( const char* first, std::uint32_t seed, bool cycle ) {
+		shuffle( seed );
 
 		// the Continue card's chamber leads, when it has a picture.
 		char picture[ 48 ];
 
-		if( chamber_picture( first, picture, sizeof( picture ) ) ) {
-			for( std::size_t index = 0; index < m_order.size( ); ++index ) {
-				if( std::strcmp( cm_maps[ m_order[ index ] ].m_file, first ) == 0 ) {
-					const std::uint8_t swap = m_order[ 0 ];
-					m_order[ 0 ]            = m_order[ index ];
-					m_order[ index ]        = swap;
-					break;
-				}
-			}
-		}
+		if( chamber_picture( first, picture, sizeof( picture ) ) )
+			lead_with( first );
 
 		m_cycling     = cycle;
 		m_has_pending = false;
@@ -160,11 +171,13 @@ namespace p2sr {
 		bool changed{ };
 		m_quiet += seconds;
 
+		// the list stopped: its picture shows.
 		if( m_has_pending && m_quiet >= settle_seconds ) {
 			m_has_pending = false;
 			changed       = apply( m_pending, false );
 		}
 
+		// time for the next slide?
 		if( m_cycling ) {
 			m_slide += seconds;
 

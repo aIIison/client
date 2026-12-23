@@ -7,13 +7,10 @@
 #include <cstddef>
 #include <cstdint>
 
-// the chamber pictures behind the menus. A chamber's picture, blurred
-// when it was made (scripts/chamber_images.py, src/ui/theme/chambers/), fills
-// the screen behind a screen's content and fades into the theme. Two layers
-// crossfade when the chamber changes; on the main menu they also drift slowly
-// and cycle through every chamber. A screen binds the backdrop to its model,
-// puts the markup from theme/backdrop.rcss first in its body and calls tick
-// from its frame listener while it is open. Everything on the game thread.
+// the chamber pictures behind the menus. A chamber's blurred picture (scripts/chamber_images.py)
+// fills the screen behind a screen's content; two layers crossfade when the chamber changes, and on
+// the main menu they drift and cycle. A screen binds it to its model, puts theme/backdrop.rcss's
+// markup first in its body and calls tick from its frame listener while it is open.
 namespace p2sr {
 	// where a chamber's picture is, as documents load it
 	// ("/p2sr/theme/chambers/47458.jpg"); false and empty for a map without one.
@@ -28,12 +25,7 @@ namespace p2sr {
 		// how long the main menu shows each picture before the next.
 		static constexpr float slide_seconds{ 10.0f };
 
-		// the layers' values: "backdrop_a" and "backdrop_b" (each layer's
-		// decorator: its picture, or none), "backdrop_front" (the layer shown,
-		// 0 or 1), "backdrop_name_a" and "backdrop_name_b" (its chamber's
-		// name) and "backdrop_motion_a" and "backdrop_motion_b" (0 still, 1
-		// or 2: one of the layer's two drifts) and "backdrop_pictured" (the
-		// front layer has a picture, so the shade over it shows).
+		// adds the layers' values to the screen's model: "backdrop_front" and the others.
 		bool bind( Ui& ui, ui_model_t model );
 
 		// crossfades to the map's picture now, or to the plain background
@@ -81,23 +73,28 @@ namespace p2sr {
 
 	private:
 		struct layer_t {
-			char         m_decorator[ 80 ];
-			char         m_name[ 48 ];
-			std::int32_t m_motion;
+			char         m_decorator[ 80 ];  // its picture, or "none"
+			char         m_name[ 48 ];       // its chamber's name
+			std::int32_t m_motion;           // 0 still, 1 or 2: one of its two drifts
 		};
 
 		// puts map on the back layer and brings it to the front; false when
 		// it already shows, unless force.
 		bool        apply( const char* map, bool force );
 		const char* next_slide( ) noexcept;
+		void        shuffle( std::uint32_t seed ) noexcept;
+		void        lead_with( const char* map ) noexcept;
 
+		// bound values.
 		std::array< layer_t, 2 > m_layers{ { { "none", "", 0 }, { "none", "", 0 } } };
-		std::int32_t             m_front{ };
-		bool                     m_pictured{ };
-		char                     m_map[ 64 ]{ };
-		char                     m_pending[ 64 ]{ };
-		bool                     m_has_pending{ };
-		float                    m_quiet{ settle_seconds };  // since the selection last changed
+		std::int32_t             m_front{ };     // the layer shown, 0 or 1
+		bool                     m_pictured{ };  // it has a picture, so the shade over it shows
+
+		// the map shown, and the one selected that waits until the selection settles.
+		char  m_map[ 64 ]{ };
+		char  m_pending[ 64 ]{ };
+		bool  m_has_pending{ };
+		float m_quiet{ settle_seconds };  // since the selection last changed
 
 		// the slideshow: indexes into cm_maps.
 		std::array< std::uint8_t, cm_map_count > m_order{ };

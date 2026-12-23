@@ -2,8 +2,20 @@
 
 #include "display_format.h"
 #include "text.h"
+#include "ui_bind.h"
 
 namespace p2sr::viewsnaps {
+	namespace {
+		// a row shows while it has a text; without one the old text stays while the row fades out.
+		template < std::size_t size >
+		void show_row( const std::string& from, char ( &text )[ size ], bool& shown ) {
+			shown = !from.empty( );
+
+			if( shown )
+				copy_text( text, from );
+		}
+	}
+
 	ViewsnapHud::~ViewsnapHud( ) {
 		remove( );
 	}
@@ -16,42 +28,31 @@ namespace p2sr::viewsnaps {
 		if( m_model == invalid_model )
 			return false;
 
-		const struct {
-			const char* m_name;
-			char*       m_text;
-			std::size_t m_size;
-		} texts[]{
-		    { "title", m_title, sizeof( m_title ) }, { "count", m_count, sizeof( m_count ) },
-		    { "label", m_label, sizeof( m_label ) }, { "move", m_move, sizeof( m_move ) },
-		    { "aim", m_aim, sizeof( m_aim ) },       { "lock", m_lock, sizeof( m_lock ) },
-		    { "note", m_note, sizeof( m_note ) },
-		};
+		// the card's texts, and whether each row shows.
+		model_binder_t bind{ ui, m_model };
+		bind.value( "title", m_title );
+		bind.value( "count", m_count );
+		bind.value( "label", m_label );
+		bind.value( "move", m_move );
+		bind.value( "aim", m_aim );
+		bind.value( "lock", m_lock );
+		bind.value( "note", m_note );
 
-		const struct {
-			const char* m_name;
-			bool*       m_value;
-		} toggles[]{ { "has_count", &m_has_count },
-		             { "has_move", &m_has_move },
-		             { "has_aim", &m_has_aim },
-		             { "has_lock", &m_has_lock },
-		             { "has_note", &m_has_note } };
-		bool bound = true;
+		bind.value( "has_count", m_has_count );
+		bind.value( "has_move", m_has_move );
+		bind.value( "has_aim", m_has_aim );
+		bind.value( "has_lock", m_has_lock );
+		bind.value( "has_note", m_has_note );
 
-		for( const auto& text : texts )
-			bound = bound && ui.bind_text( m_model, text.m_name, text.m_text, text.m_size );
-
-		for( const auto& toggle : toggles )
-			bound = bound && ui.bind_toggle( m_model, toggle.m_name, toggle.m_value );
-
-		// the bottom left corner, in from the edges as the status chips are from theirs; a player who moved it keeps
-		// their place.
+		// the bottom left corner, as far in as the status chips; a player who moved it keeps their place.
 		const hud::hud_element_t element{ element_id,     document, "Viewsnap hint",           hud::margin_x,
 		                                  -hud::margin_y, true,     hud::anchor_t::bottom_left };
-		if( !bound || !registry.add( element ) ) {
+		if( !bind.m_bound || !registry.add( element ) ) {
 			remove( );
 			return false;
 		}
 
+		// it stays hidden until there is a hint.
 		m_registry = &registry;
 		m_registry->hold( element_id, true );
 
@@ -74,27 +75,27 @@ namespace p2sr::viewsnaps {
 		if( !m_ui || !m_registry )
 			return;
 
-		// the texts stay while the card, or a row, fades out.
-		if( view.m_shown ) {
-			const auto row = [ & ]( const std::string& from, char* text, std::size_t size, bool& has ) {
-				has = !from.empty( );
-				if( has )
-					copy_text( text, size, from );
-			};
-
-			copy_text( m_title, view.m_title.c_str( ) );
-			m_has_count = view.m_step > 0 && view.m_steps > 0;
-			if( m_has_count )
-				display::format_count( view.m_step, view.m_steps, m_count, sizeof( m_count ) );
-
-			copy_text( m_label, view.m_label.c_str( ) );
-			row( view.m_move, m_move, sizeof( m_move ), m_has_move );
-			row( view.m_aim, m_aim, sizeof( m_aim ), m_has_aim );
-			row( view.m_lock, m_lock, sizeof( m_lock ), m_has_lock );
-			row( view.m_note, m_note, sizeof( m_note ), m_has_note );
-			m_ui->dirty_all( m_model );
+		// nothing to show: the card fades out with the texts it has.
+		if( !view.m_shown ) {
+			m_registry->hold( element_id, true );
+			return;
 		}
 
-		m_registry->hold( element_id, !view.m_shown );
+		// the title, and "2 / 3" while a snap is armed.
+		copy_text( m_title, view.m_title );
+		m_has_count = view.m_step > 0 && view.m_steps > 0;
+
+		if( m_has_count )
+			display::format_count( view.m_step, view.m_steps, m_count, sizeof( m_count ) );
+
+		// a row for each instruction.
+		copy_text( m_label, view.m_label );
+		show_row( view.m_move, m_move, m_has_move );
+		show_row( view.m_aim, m_aim, m_has_aim );
+		show_row( view.m_lock, m_lock, m_has_lock );
+		show_row( view.m_note, m_note, m_has_note );
+
+		m_ui->dirty_all( m_model );
+		m_registry->hold( element_id, false );
 	}
 }

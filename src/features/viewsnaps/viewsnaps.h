@@ -14,31 +14,10 @@
 #include <string>
 #include <vector>
 
-// viewsnaps (docs/viewsnaps-plan.md, V5): per map, a route of steps that
-// each turn one mouse count up and one right into an exact view change.
-// Arm next snap saves the player's sensitivity, m_yaw, m_customaccel and
-// m_rawinput as the engine's own text, which every restore sets back
-// verbatim (into the config too, so a crash while armed puts them back at
-// the next start), sets them for the step (m_rawinput 1: the divider acts
-// on the raw read only) and sets the raw mouse read's count divider, so the
-// game sees one count only after the mouse moved that many: what a lower
-// mouse DPI does. Previous snap arms the step before, Reset mouse puts
-// everything back. The client never moves the view: the player's own mouse
-// does. With the Auto count divider row on, the divider is picked per axis
-// for each snap instead, so it fires after the same hand movement the
-// player's own sensitivity needs to turn that far; off, it is srconfigs'
-// one value on both axes. Aiming between snaps is never divided.
-// A map's routes are its set, as a trigger set is (triggers.h): the
-// player's own file for the map when there is one, else the base file;
-// never both. An edit in the route editor panel or Record snap from this
-// view writes the whole set as the player's file; resetting to base
-// deletes it. Mouse filtering and zoom are named on the hint, never
-// changed. Like srconfigs the client never notices a snap landing:
-// nothing runs per frame, the hint shows only text and the player arms the
-// next snap themselves. With the Arm at a challenge mode load row on (the
-// default), a challenge mode load arms the route's first step on its own
-// (the rules allow automatic changes at a load there); nowhere else does a
-// load arm anything. A restart or a reset run puts the mouse back.
+// viewsnaps (docs/viewsnaps-plan.md): per map, a route of steps that each turn a mouse count or a few
+// into an exact view change. Arming a step sets the player's sensitivity, m_yaw and count divider for
+// it, and Reset mouse puts their own back. The client never moves the view: the player's mouse does.
+// It doesn't notice a snap landing either, so nothing runs per frame.
 namespace p2sr::viewsnaps {
 	inline constexpr const char* divider_setting{ "viewsnap_divider" };
 	inline constexpr const char* auto_divider_setting{ "viewsnap_auto_divider" };
@@ -47,18 +26,13 @@ namespace p2sr::viewsnaps {
 	// a challenge mode load arms the route's first snap (on by default).
 	inline constexpr const char* auto_arm_setting{ "viewsnap_auto_arm" };
 
-	// the settings that kept srconfigs' route choices before the picks
-	// (their svars, viewsnap_crazy_box=hard): kept, never listed
-	// (settings::hidden_row), only so install moves a value there into the
-	// picks once and empties it. A route's choice and variant come from
-	// its file; the SAR import sets the picks through the route rows.
+	// where srconfigs' route choices were kept before the picks. They are never listed; install moves a
+	// value there into the picks once.
 	inline constexpr const char* retired_choice_settings[]{ "viewsnap_crazy_box", "viewsnap_secret_panel" };
 
-	// the route choice for each map that has more than one: a choice row
-	// "viewsnap_route_<map>" (route_row_prefix) in Settings and, for the map
-	// loaded, Session settings. Each reads and writes picks_setting; a
-	// choice's id is its route's pick key after the ':' (route_choice_id),
-	// e.g. "viewsnap_crazy_box=hard" or the route's name.
+	// each map with more than one route has a choice row, "viewsnap_route_<map>", in Settings and, for
+	// the map loaded, Session settings. It reads and writes picks_setting; a choice's id is its route's
+	// pick key after the ':' (route_choice_id).
 	inline constexpr const char* route_row_prefix{ "viewsnap_route_" };
 
 	// kept, never listed (a '.' in the name): the saved values while armed.
@@ -86,13 +60,19 @@ namespace p2sr::viewsnaps {
 	// instruction, each empty for none. m_shown false holds it hidden.
 	struct hint_view_t {
 		bool m_shown{ };
-		std::string
-		    m_title;  // the armed snap's kind ("Snap", "Mini-snap"), "Armed", or the route's name before its first snap
-		std::size_t m_step{ };  // the armed snap, from 1, of m_steps; 0 for none
+
+		// the armed snap's kind ("Snap", "Mini-snap"), "Armed", or the route's name before its first snap.
+		std::string m_title;
+
+		// the armed snap, from 1, of m_steps; 0 for none.
+		std::size_t m_step{ };
 		std::size_t m_steps{ };
-		std::string m_label;  // the first row's: "Move", "Setup" (the route's intro), "Reset"
-		std::string
-		    m_move;  // what to do: which way ("1 up 1 right") or the route's own hint ("1 down, then Arm next snap")
+
+		// the first row's label: "Move", "Setup" (the route's intro) or "Reset".
+		std::string m_label;
+
+		// what to do: which way ("1 up 1 right") or the route's own hint ("1 down, then Arm next snap").
+		std::string m_move;
 		std::string m_aim;   // a mini-snap's rough turn, aimed by eye (mini_aim)
 		std::string m_lock;  // the axis held still: "Pitch locked" (lock_hint)
 		std::string m_note;  // one short warning: mouse smoothing or zoom
@@ -160,18 +140,12 @@ namespace p2sr::viewsnaps {
 		// the binds: next, prev, reset or record. false for an unknown action.
 		bool action( const char* name );
 
-		// p2sr_viewsnap: status, arm <step>, divide <raw x> <raw y> [...]
-		// (the live divider's answer to reads of raw counts, and the view the
-		// game's float math gives after them, read by read, from the armed
-		// step's start). for the game test.
+		// p2sr_viewsnap, for the game test: status, arm <step>, or divide <raw x> <raw y> [...], which
+		// says what the live divider makes of these raw reads and where the armed step's view ends up.
 		void command( int count, const char* const* arguments, print_fn_t print, void* context );
 
 		// puts every value back before the game closes.
 		void shutdown( );
-
-		std::size_t route_count( ) const noexcept {
-			return m_routes.size( );
-		}
 
 		// every map's routes in use: the player's set for a map that has
 		// one, else the base set's.
@@ -287,73 +261,119 @@ namespace p2sr::viewsnaps {
 		}
 
 	private:
-		bool                        run( const std::string& command ) const;
-		float                       cvar( const char* name, float fallback ) const;
-		std::string                 cvar_text( const char* name, float fallback ) const;
-		void                        toast( const char* text, bool warning ) const;
-		void                        find_route( );
-		bool                        arm( std::size_t step, bool quiet );
-		void                        restore( );
-		std::uint32_t               row_divider( ) const;
-		void                        show( );
-		void                        migrate_choices( );
-		void                        add_route_rows( );
-		void                        set_pick( const std::string& map, const std::string& key );
-		void                        sync_route_rows( );
-		void                        changed_routes( );
+		// install( )'s steps.
+		void read_sets( );
+		bool add_settings( );
+		bool listen( );
+
+		// the game's console, and our own setting writes.
+		bool          run( const std::string& command ) const;
+		float         cvar( const char* name, float fallback ) const;
+		std::string   cvar_text( const char* name, float fallback ) const;
+		void          toast( const char* text, bool warning ) const;
+		void          write_setting( setting_id_t setting, const std::string& text );
+		std::uint32_t row_divider( ) const;
+
+		// arming: the player's values are saved before the first step and put back by restore.
+		bool arm( std::size_t step, bool quiet );
+		void arm_next( );
+		void save_mouse( );
+		void restore( );
+		void disarm( );
+		bool load_arms( ) const;
+
+		// the hint.
+		const char* note( ) const;
+		hint_view_t make_hint( ) const;
+		void        show( );
+
+		// the sets: the player's for a map that has one, else the base set's.
 		void                        rebuild( );
 		bool                        user_map( const std::string& map ) const;
 		std::vector< snap_route_t > set_of( const std::string& map ) const;
-		std::string                 pick_of( const std::string& map ) const;
-		void                        move_config_routes( );
-		void                        migrate( std::vector< route_file_t >& files );
-		const char*                 note( ) const;
-		bool                        load_arms( ) const;
+		void                        keep_set( const std::string& map, const std::vector< snap_route_t >& routes );
+		void                        changed_routes( );
+		void                        tell_changed( );
 
-		static void on_setting( void* context, setting_id_t setting );
-		static void on_map_loaded( void* context, const map_loaded_event_t& event );
-		static void on_level_start( void* context, const level_start_event_t& event );
-		template < typename event_type >
-		static void on_reset( void* context, const event_type& event );
-		static void on_first_frame( void* context, const frame_event_t& event );
+		// what older versions kept elsewhere.
+		void migrate( std::vector< route_file_t >& files );
+		void move_config_routes( );
+		void migrate_choices( );
 
-		sources_t m_sources{ };
-		std::vector< snap_route_t >
-		                    m_routes;  // in use: m_user, then m_base's for the maps without a set of the player's
-		const snap_route_t* m_route{ };
-		std::int32_t        m_armed{ -1 };  // the step armed; -1 for none
-		snap_step_t         m_step{ };      // the armed step, and the values it set
-		snap_values_t       m_values{ };
-		axis_dividers_t     m_dividers{ };  // the divider the armed step set
-		bool                m_enabled{ };
-		bool                m_installed{ };
-		bool                m_ready{ };       // the first frame came: the console takes commands
-		bool                m_load_armed{ };  // this load's map_loaded armed the snap; its level start hasn't come
-		bool                m_from_load{ };   // the step armed was armed by a map load (p2sr_viewsnap status)
-		bool                m_saved_on{ };
-		saved_mouse_t       m_saved{ };
-		saved_mouse_t       m_put_back{ };     // the values the last restore queued
-		bool                m_put_back_on{ };  // no arm read the values since
-		bool                m_applying{ };     // our own setting writes, which the listener ignores
-		hint_view_t         m_view;
-		std::vector< snap_route_t > m_base;       // the base set, every map
-		std::vector< snap_route_t > m_user;       // the player's sets, every map
-		std::vector< std::string >  m_user_maps;  // the maps with a file of the player's (an empty set too)
-		std::int32_t                m_editing{ -1 };
-		std::int32_t                m_recorded{ -1 };
+		// the route a map arms, and its row in Settings.
+		void        find_route( );
+		std::string pick_of( const std::string& map ) const;
+		void        set_pick( const std::string& map, const std::string& key );
+		void        add_route_rows( );
+		void        add_route_row( const std::string& map );
+		void        sync_route_rows( );
+		void        pick_from_row( setting_id_t setting );
+
+		// Record snap's two presses. record_target is the route in set the step goes to, a new one added
+		// to it when there is none; -1 without room.
+		void         keep_start( float pitch, float yaw );
+		std::int32_t record_target( std::vector< snap_route_t >& set ) const;
+
+		// p2sr_viewsnap's answers.
+		void divide_command( int count, const char* const* arguments, print_fn_t print, void* context ) const;
+		void print_status( print_fn_t print, void* context ) const;
+
+		void setting_changed( setting_id_t setting );
+		void map_loaded( const map_loaded_event_t& event );
+		void level_started( const level_start_event_t& event );
+		void map_restarted( const restart_event_t& event );
+		void run_reset( const timer_reset_event_t& event );
+		void first_frame( const frame_event_t& event );
+
+		// a map's route row, and each choice's pick key.
 		struct route_row_t {
 			setting_id_t               m_setting;
 			std::string                m_map;
-			std::vector< std::string > m_keys;  // each choice's pick key (pick_key)
+			std::vector< std::string > m_keys;
 		};
 
-		std::vector< route_row_t > m_route_rows;
-		bool                       m_from_on{ };
-		view_t                     m_from{ };
+		sources_t   m_sources{ };
+		std::string m_user_folder;
+
+		bool m_enabled{ };
+		bool m_installed{ };
+		bool m_ready{ };     // the first frame came: the console takes commands
+		bool m_applying{ };  // our own setting writes, which setting_changed ignores
+
+		// the routes in use, and where they come from.
+		std::vector< snap_route_t > m_routes;
+		std::vector< snap_route_t > m_base;       // the base set, every map
+		std::vector< snap_route_t > m_user;       // the player's sets, every map
+		std::vector< std::string >  m_user_maps;  // the maps with a file of the player's (an empty set too)
+		std::vector< route_row_t >  m_route_rows;
+		const snap_route_t*         m_route{ };
+
+		// the armed step, and what it set.
+		std::int32_t    m_armed{ -1 };  // its place in the route; -1 for none
+		snap_step_t     m_step{ };
+		snap_values_t   m_values{ };
+		axis_dividers_t m_dividers{ };
+		bool            m_load_armed{ };  // this load armed it, and its level start hasn't come
+		bool            m_from_load{ };   // a map load armed it (p2sr_viewsnap status)
+		hint_view_t     m_view;
+
+		// the player's mouse values.
+		bool          m_saved_on{ };
+		saved_mouse_t m_saved{ };
+		saved_mouse_t m_put_back{ };     // the values the last restore queued
+		bool          m_put_back_on{ };  // no arm read the values since
+
+		// the route editor's open route, and Record snap.
+		std::int32_t m_editing{ -1 };
+		std::int32_t m_recorded{ -1 };
+		bool         m_from_on{ };
+		view_t       m_from{ };
 		void ( *m_changed )( void* context ){ };
-		void*        m_changed_context{ };
-		setting_id_t m_divider{ invalid_setting };
+		void* m_changed_context{ };
+
+		// the settings, in the order of rows( ).
 		setting_id_t m_auto_divider{ invalid_setting };
+		setting_id_t m_divider{ invalid_setting };
 		setting_id_t m_auto_arm{ invalid_setting };
 		setting_id_t m_show_hint{ invalid_setting };
 		setting_id_t m_saved_setting{ invalid_setting };

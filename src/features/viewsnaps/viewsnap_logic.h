@@ -8,10 +8,8 @@
 #include <string>
 #include <vector>
 
-// the viewsnaps feature's pure parts (docs/viewsnaps-plan.md): the player's
-// mouse values kept while a snap is armed (and across a crash), which route is for where the player is, when a
-// load may arm, and the hints in the client's words. Portable and UI-free;
-// used when the player arms, resets or changes a row, never per frame.
+// the viewsnaps feature's pure parts (docs/viewsnaps-plan.md): the player's mouse values kept while
+// a snap is armed, which route is for where the player is, and the hints in the client's words.
 namespace p2sr::viewsnaps {
 	inline constexpr std::uint32_t max_divider{ 10000 };
 
@@ -25,8 +23,8 @@ namespace p2sr::viewsnaps {
 		std::string m_rawinput;  // empty: not kept (a config from before it was)
 	};
 
-	// text that is one finite number and nothing else (no spaces, no
-	// second command), as the saved values must be to go to the console.
+	// text that is one finite number and nothing else, as the saved values must be to go to the console:
+	// no spaces, no second command.
 	bool number_text( const char* text );
 
 	// a cvar's text to keep: the engine's own when it is a number, else the
@@ -36,9 +34,8 @@ namespace p2sr::viewsnaps {
 	// the float the engine reads from a kept text, as it does: atof, then float.
 	float kept_value( const std::string& text );
 
-	// as the config keeps them: "<sensitivity> <m_yaw> <m_customaccel>
-	// <m_rawinput>", each text verbatim. parse is false for text that isn't
-	// three or four numbers with a positive sensitivity (empty: nothing saved).
+	// the saved values as the config keeps them, separated by spaces, each text verbatim. parse_saved is
+	// false for text that isn't three or four numbers with a positive sensitivity (empty: nothing saved).
 	std::string saved_text( const saved_mouse_t& saved );
 	bool        parse_saved( const char* text, saved_mouse_t& out );
 
