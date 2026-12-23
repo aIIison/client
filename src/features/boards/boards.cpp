@@ -2,6 +2,7 @@
 
 #include "board_maps.h"
 #include "clock.h"
+#include "find_or_add.h"
 #include "text.h"
 #include "ticks.h"
 #include "run/timer.h"
@@ -48,35 +49,17 @@ namespace p2sr::boards {
 			m_sources.m_clock = &unix_time;
 
 		if( Config* config = m_sources.m_config ) {
-			m_steam_id_setting = config->find( steam_id_setting );
-			if( m_steam_id_setting == invalid_setting ) {
-				setting_info_t info{ };
-				info.m_name         = steam_id_setting;
-				info.m_owner        = "client";
-				info.m_section      = "Leaderboards";
-				info.m_label        = "Your Steam ID";
-				info.m_description  = "The account whose rank and place the boards show; filled in when a map loads.";
-				info.m_type         = setting_type_t::text;
-				info.m_default_text = "";
-				info.m_store        = setting_store_t::state;
-				m_steam_id_setting  = config->add( info );
-			}
+			m_steam_id_setting =
+			    find_or_add( *config, { steam_id_setting, "client", "Leaderboards", "Your Steam ID",
+			                            "The account whose rank and place the boards show; filled in when a map loads.",
+			                            setting_type_t::text, 0.0, 0.0, 0.0, "", nullptr, 0, setting_store_t::state } );
 			if( m_steam_id_setting != invalid_setting && profile_text( config->text( m_steam_id_setting ) ) )
 				copy_text( m_profile, config->text( m_steam_id_setting ) );
 
-			m_imported_setting = config->find( imported_setting );
-			if( m_imported_setting == invalid_setting ) {
-				setting_info_t info{ };
-				info.m_name         = imported_setting;
-				info.m_owner        = "client";
-				info.m_section      = "Leaderboards";
-				info.m_label        = "Imported Steam ID";
-				info.m_description  = "The account whose times, golds and PB history were imported from the boards.";
-				info.m_type         = setting_type_t::text;
-				info.m_default_text = "";
-				info.m_store        = setting_store_t::state;
-				m_imported_setting  = config->add( info );
-			}
+			m_imported_setting =
+			    find_or_add( *config, { imported_setting, "client", "Leaderboards", "Imported Steam ID",
+			                            "The account whose times, golds and PB history were imported from the boards.",
+			                            setting_type_t::text, 0.0, 0.0, 0.0, "", nullptr, 0, setting_store_t::state } );
 		}
 
 		// board runs' demos are read on a worker that starts with the first.
