@@ -12,6 +12,7 @@
 #include "fullgame/speedrun_boards.h"
 #include "store.h"
 #include "ui.h"
+#include "ui_bind.h"
 #include "menus/screen_shared.h"
 
 #include <array>
@@ -28,7 +29,7 @@
 // of best and attempts, single player's start choice (a new game or one of
 // the client's run saves), Play, Practice and Continue (the game's newest
 // save), on one card like the challenge mode browser's chamber panel:
-// Your runs (the numbers and the category's attempt stats, #614)
+// Your runs (the numbers and the category's attempt stats)
 // and Board. Play starts a timed run of the category in Run mode,
 // ending a run going as a reset; Practice switches to practice mode first. A coop category needs a
 // partner, so it goes to the coop lobby for a campaign run instead of
@@ -312,7 +313,7 @@ namespace p2sr::fullgame {
 		bool practise_run( std::int32_t row );
 		bool practise_partner( );
 		// plays a run's demo files as one list, shown on the fullgame timer
-		// from and to bounds (watch_bounds, #1478): Watch's, and
+		// from and to bounds (watch_bounds): Watch's, and
 		// p2sr_fullgame_watch_list's for the game tests. false when none
 		// played.
 		bool watch_list( const std::vector< std::string >& paths, const char* title, const watch_bounds_t& bounds );
@@ -334,6 +335,10 @@ namespace p2sr::fullgame {
 		void set_demo_transport( run_demos::transport_fn_t transport, void* context ) noexcept;
 
 	private:
+		bool bind_model( );
+		void bind_board( model_binder_t& bind );
+		void bind_events( model_binder_t& bind );
+
 		const category_t&     current( ) const noexcept;
 		const start_choice_t& start( ) const noexcept;
 		bool                  experimental( ) const noexcept;

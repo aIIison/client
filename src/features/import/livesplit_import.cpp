@@ -3,6 +3,7 @@
 #include "clock.h"
 #include "display_format.h"
 #include "files.h"
+#include "find_or_add.h"
 #include "screen_input.h"
 #include "menus/screen_shared.h"
 #include "text.h"
@@ -40,8 +41,6 @@ namespace p2sr::livesplit_import {
 		    { "selected", ui_value_t::toggle, offsetof( page_row_t, m_selected ), 0 },
 		};
 
-		constexpr const char* skip_label{ "Skip" };
-
 		// LiveSplit's settings file, in its folder.
 		constexpr const char* settings_file{ "settings.cfg" };
 
@@ -56,21 +55,6 @@ namespace p2sr::livesplit_import {
 			return dot != std::string::npos && dot > 0 && equal_without_case( file.substr( dot ).c_str( ), ".lss" )
 			           ? file.substr( 0, dot )
 			           : file;
-		}
-
-		// the date of a unix time in local time: "2026-11-30".
-		void format_day( std::int64_t at, char* out, std::size_t size ) {
-			char date[ 32 ]{ };
-			display::format_local_date( at, date, sizeof( date ) );
-			const char* space = std::strchr( date, ' ' );
-			if( space )
-				date[ space - date ] = '\0';
-			copy_text( out, size, date );
-		}
-
-		// "s" for a count other than one.
-		const char* plural( std::uint32_t count ) noexcept {
-			return count == 1 ? "" : "s";
 		}
 
 		// a read thread's work: the folder's recent Portal 2 files, then each file.
@@ -108,149 +92,140 @@ namespace p2sr::livesplit_import {
 		if( !m_sources.m_store )
 			return false;
 
-		// the Settings row's place: a toggle that is never read, shown as
-		// the row's two buttons.
-		if( Config* config = m_sources.m_config ) {
-			if( config->find( row_setting ) == invalid_setting )
-				config->add( { row_setting, "client", row_section, "Import LiveSplit splits",
-				               "Bring over your PB, golds and every attempt with its resets from LiveSplit's splits "
-				               "files (.lss).",
-				               setting_type_t::toggle, 0.0, 0.0, 1.0, nullptr } );
-			m_imported_setting = config->find( imported_setting );
-			if( m_imported_setting == invalid_setting )
-				m_imported_setting = config->add( { imported_setting, "client", row_section, "Imported at",
-				                                    "When the last LiveSplit import was made.", setting_type_t::text,
-				                                    0.0, 0.0, 0.0, "", nullptr, 0, setting_store_t::state } );
-			m_folder_setting = config->find( folder_setting );
-			if( m_folder_setting == invalid_setting )
-				m_folder_setting = config->add( { folder_setting, "client", row_section, "LiveSplit folder",
-				                                  "Where LiveSplit's settings.cfg is.", setting_type_t::text, 0.0, 0.0,
-				                                  0.0, "", nullptr, 0, setting_store_t::state } );
-			set_imported( m_imported_setting != invalid_setting
-			                  ? std::strtoll( config->text( m_imported_setting ), nullptr, 10 )
-			                  : 0 );
-			m_folder = m_folder_setting != invalid_setting ? config->text( m_folder_setting ) : "";
-		}
+		if( Config* config = m_sources.m_config )
+			add_settings( *config );
 
-		bool bound = true;
-		if( Ui* ui = m_sources.m_ui ) {
-			m_model = ui->create_model( model_name );
-			bound   = m_model != invalid_model && ui->bind_text( m_model, "file", m_file, sizeof( m_file ) ) &&
-			        ui->bind_text( m_model, "source", m_source, sizeof( m_source ) ) &&
-			        ui->bind_text( m_model, "summary", m_summary, sizeof( m_summary ) ) &&
-			        ui->bind_text( m_model, "history", m_history, sizeof( m_history ) ) &&
-			        ui->bind_text( m_model, "skipped_note", m_skipped, sizeof( m_skipped ) ) &&
-			        ui->bind_text( m_model, "warning", m_warning, sizeof( m_warning ) ) &&
-			        ui->bind_text( m_model, "progress_text", m_progress_text, sizeof( m_progress_text ) ) &&
-			        ui->bind_text( m_model, "import_label", m_import_label, sizeof( m_import_label ) ) &&
-			        ui->bind_text( m_model, "empty_note", m_empty_note, sizeof( m_empty_note ) ) &&
-			        ui->bind_integer( m_model, "progress", &m_progress ) &&
-			        ui->bind_toggle( m_model, "can_import", &m_can_import ) &&
-			        ui->bind_toggle( m_model, "chapters", &m_chapters_shown ) &&
-			        ui->bind_toggle( m_model, "empty", &m_empty_shown ) &&
-			        ui->bind_toggle( m_model, "busy", &m_busy_shown ) &&
-			        ui->bind_toggle( m_model, "applying", &m_applying_shown ) &&
-			        ui->bind_list( m_model, "pages", page_fields, std::size( page_fields ), m_page_rows.data( ),
-			                       sizeof( page_row_t ), &m_page_row_count ) &&
-			        ui->bind_list( m_model, "category_rows", category_fields, std::size( category_fields ),
-			                       m_category_rows.data( ), sizeof( category_row_t ), &m_category_count ) &&
-			        ui->bind_list( m_model, "segments", segment_fields, std::size( segment_fields ), m_rows.data( ),
-			                       sizeof( segment_row_t ), &m_row_count );
-
-			const auto event = [ & ]( const char* name, ui_event_fn_t callback ) {
-				bound = bound && ui->bind_event( m_model, name, callback, this );
-			};
-			event( "import", []( void* context, const char* const*, std::size_t ) {
-				static_cast< LivesplitImport* >( context )->apply( );
-			} );
-			event( "close", []( void* context, const char* const*, std::size_t ) {
-				static_cast< LivesplitImport* >( context )->close( );
-			} );
-			event( "choose", []( void* context, const char* const*, std::size_t ) {
-				static_cast< LivesplitImport* >( context )->choose_file( );
-			} );
-			event( "find", []( void* context, const char* const*, std::size_t ) {
-				static_cast< LivesplitImport* >( context )->find_files( );
-			} );
-			event( "remove_page", []( void* context, const char* const*, std::size_t ) {
-				static_cast< LivesplitImport* >( context )->remove_page( );
-			} );
-			event( "page", []( void* context, const char* const* arguments, std::size_t count ) {
-				std::int32_t index{ };
-				if( argument_number( arguments, count, index ) && index >= 0 )
-					static_cast< LivesplitImport* >( context )->set_page( static_cast< std::size_t >( index ) );
-			} );
-			event( "toggle_chapters", []( void* context, const char* const*, std::size_t ) {
-				auto* screen = static_cast< LivesplitImport* >( context );
-				screen->set_chapters( !screen->chapters( ) );
-			} );
-			event( "key", []( void* context, const char* const* arguments, std::size_t count ) {
-				std::int32_t key{ };
-				if( argument_number( arguments, count, key ) )
-					static_cast< LivesplitImport* >( context )->key( key );
-			} );
-			bound = bound && ui->add_screen( screen_id, document );
-		}
-
-		// the category's dropdown lists every category; a segment's, Skip and the route.
 		Dropdown::source_t source{ };
 		source.m_context = this;
-		source.m_fill    = []( void* context, std::int32_t owner, Dropdown& dropdown ) {
-            auto& screen = *static_cast< LivesplitImport* >( context );
-            if( screen.m_pages.empty( ) || screen.m_apply )
-                return false;
-            const page_t& page = *screen.m_pages[ screen.m_page ];
-            if( owner == category_id ) {
-                for( const fullgame::category_t& category : fullgame::categories )
-                    dropdown.add( category.m_name, &category == page.m_category );
-                return true;
-            }
+		source.m_fill    = &fill_dropdown;
+		source.m_pick    = &pick_dropdown;
+		source.m_step    = &step_dropdown;
 
-            const auto segment = static_cast< std::size_t >( owner - segment_id_base );
-            if( owner < segment_id_base || segment >= page.m_match.size( ) || !page.m_category )
-                return false;
-            dropdown.add( skip_label, page.m_match[ segment ] == skipped );
-            for( std::size_t index = 0; index < page.m_route.m_count; ++index )
-                dropdown.add( page.m_route.m_splits[ index ].m_name,
-				                 page.m_match[ segment ] == static_cast< std::int32_t >( index ) );
-            return true;
-		};
-		source.m_pick = []( void* context, std::int32_t owner, std::size_t index ) {
-			auto& screen = *static_cast< LivesplitImport* >( context );
-			if( owner == category_id )
-				screen.set_category( index );
-			else if( owner >= segment_id_base )
-				screen.set_split( static_cast< std::size_t >( owner - segment_id_base ),
-				                  static_cast< std::int32_t >( index ) - 1 );
-		};
-		source.m_step = []( void* context, std::int32_t owner, std::int32_t direction ) {
-			auto& screen = *static_cast< LivesplitImport* >( context );
-			if( screen.m_pages.empty( ) )
-				return;
-			const page_t& page = *screen.m_pages[ screen.m_page ];
-			if( owner == category_id ) {
-				const std::ptrdiff_t at   = page.m_category ? page.m_category - fullgame::categories : -1;
-				const std::ptrdiff_t next = at + direction;
-				if( next >= 0 && next < static_cast< std::ptrdiff_t >( fullgame::category_count ) )
-					screen.set_category( static_cast< std::size_t >( next ) );
-				return;
-			}
-
-			const auto segment = static_cast< std::size_t >( owner - segment_id_base );
-			if( owner < segment_id_base || segment >= page.m_match.size( ) )
-				return;
-			const std::int32_t next = page.m_match[ segment ] + direction;
-			if( next >= skipped && next < static_cast< std::int32_t >( page.m_route.m_count ) )
-				screen.set_split( segment, next );
-		};
-		if( m_sources.m_ui )
-			bound = bound && m_dropdown.bind( *m_sources.m_ui, m_model, source );
-		else
+		m_installed = true;
+		if( Ui* ui = m_sources.m_ui ) {
+			m_model     = ui->create_model( model_name );
+			m_installed = m_model != invalid_model && bind_model( ) && ui->add_screen( screen_id, document ) &&
+			              m_dropdown.bind( *ui, m_model, source );
+		} else
 			m_dropdown.set_source( source );
-
-		m_installed = bound;
 		publish( );
-		return bound;
+		return m_installed;
+	}
+
+	void LivesplitImport::add_settings( Config& config ) {
+		// the Settings row's place: a toggle that is never read, shown as
+		// the row's two buttons.
+		find_or_add( config, { row_setting, "client", row_section, "Import LiveSplit splits",
+		                       "Bring over your PB, golds and every attempt with its resets from LiveSplit's splits "
+		                       "files (.lss).",
+		                       setting_type_t::toggle, 0.0, 0.0, 1.0, nullptr } );
+
+		m_imported_setting = find_or_add( config, { imported_setting, "client", row_section, "Imported at",
+		                                            "When the last LiveSplit import was made.", setting_type_t::text,
+		                                            0.0, 0.0, 0.0, "", nullptr, 0, setting_store_t::state } );
+
+		m_folder_setting = find_or_add( config, { folder_setting, "client", row_section, "LiveSplit folder",
+		                                          "Where LiveSplit's settings.cfg is.", setting_type_t::text, 0.0, 0.0,
+		                                          0.0, "", nullptr, 0, setting_store_t::state } );
+
+		set_imported( m_imported_setting != invalid_setting
+		                  ? std::strtoll( config.text( m_imported_setting ), nullptr, 10 )
+		                  : 0 );
+		m_folder = m_folder_setting != invalid_setting ? config.text( m_folder_setting ) : "";
+	}
+
+	bool LivesplitImport::bind_model( ) {
+		model_binder_t bind{ *m_sources.m_ui, m_model, this };
+		bind.value( "file", m_file );
+		bind.value( "source", m_source );
+		bind.value( "summary", m_summary );
+		bind.value( "history", m_history );
+		bind.value( "skipped_note", m_skipped );
+		bind.value( "warning", m_warning );
+		bind.value( "progress_text", m_progress_text );
+		bind.value( "import_label", m_import_label );
+		bind.value( "empty_note", m_empty_note );
+		bind.value( "progress", m_progress );
+		bind.value( "can_import", m_can_import );
+		bind.value( "chapters", m_chapters_shown );
+		bind.value( "empty", m_empty_shown );
+		bind.value( "busy", m_busy_shown );
+		bind.value( "applying", m_applying_shown );
+		bind.list( "pages", page_fields, m_page_rows.data( ), m_page_row_count );
+		bind.list( "category_rows", category_fields, m_category_rows.data( ), m_category_count );
+		bind.list( "segments", segment_fields, m_rows.data( ), m_row_count );
+
+		bind.event< &LivesplitImport::apply >( "import" );
+		bind.event< &LivesplitImport::close >( "close" );
+		bind.event< &LivesplitImport::choose_file >( "choose" );
+		bind.event< &LivesplitImport::find_files >( "find" );
+		bind.event< &LivesplitImport::remove_page >( "remove_page" );
+		bind.event( "page", []( void* context, const char* const* arguments, std::size_t count ) {
+			std::int32_t index{ };
+			if( argument_number( arguments, count, index ) && index >= 0 )
+				static_cast< LivesplitImport* >( context )->set_page( static_cast< std::size_t >( index ) );
+		} );
+		bind.event( "toggle_chapters", []( void* context, const char* const*, std::size_t ) {
+			auto* screen = static_cast< LivesplitImport* >( context );
+			screen->set_chapters( !screen->chapters( ) );
+		} );
+		bind.event< &LivesplitImport::key >( "key" );
+
+		return bind.m_bound;
+	}
+
+	// the category's dropdown lists every category; a segment's, Skip and the route.
+	bool LivesplitImport::fill_dropdown( void* context, std::int32_t owner, Dropdown& dropdown ) {
+		auto& screen = *static_cast< LivesplitImport* >( context );
+		if( screen.m_pages.empty( ) || screen.m_apply )
+			return false;
+
+		const page_t& page = *screen.m_pages[ screen.m_page ];
+		if( owner == category_id ) {
+			for( const fullgame::category_t& category : fullgame::categories )
+				dropdown.add( category.m_name, &category == page.m_category );
+			return true;
+		}
+
+		const auto segment = static_cast< std::size_t >( owner - segment_id_base );
+		if( owner < segment_id_base || segment >= page.m_match.size( ) || !page.m_category )
+			return false;
+		dropdown.add( skip_label, page.m_match[ segment ] == skipped );
+		for( std::size_t index = 0; index < page.m_route.m_count; ++index )
+			dropdown.add( page.m_route.m_splits[ index ].m_name,
+			              page.m_match[ segment ] == static_cast< std::int32_t >( index ) );
+		return true;
+	}
+
+	void LivesplitImport::pick_dropdown( void* context, std::int32_t owner, std::size_t index ) {
+		auto& screen = *static_cast< LivesplitImport* >( context );
+		if( owner == category_id )
+			screen.set_category( index );
+		else if( owner >= segment_id_base )
+			screen.set_split( static_cast< std::size_t >( owner - segment_id_base ),
+			                  static_cast< std::int32_t >( index ) - 1 );
+	}
+
+	void LivesplitImport::step_dropdown( void* context, std::int32_t owner, std::int32_t direction ) {
+		auto& screen = *static_cast< LivesplitImport* >( context );
+		if( screen.m_pages.empty( ) )
+			return;
+
+		const page_t& page = *screen.m_pages[ screen.m_page ];
+		if( owner == category_id ) {
+			const std::ptrdiff_t at   = page.m_category ? page.m_category - fullgame::categories : -1;
+			const std::ptrdiff_t next = at + direction;
+			if( next >= 0 && next < static_cast< std::ptrdiff_t >( fullgame::category_count ) )
+				screen.set_category( static_cast< std::size_t >( next ) );
+			return;
+		}
+
+		const auto segment = static_cast< std::size_t >( owner - segment_id_base );
+		if( owner < segment_id_base || segment >= page.m_match.size( ) )
+			return;
+		const std::int32_t next = page.m_match[ segment ] + direction;
+		if( next >= skipped && next < static_cast< std::int32_t >( page.m_route.m_count ) )
+			screen.set_split( segment, next );
 	}
 
 	void LivesplitImport::remove( ) {
@@ -766,157 +741,5 @@ namespace p2sr::livesplit_import {
 		match_segments( page.m_run, page.m_route, page.m_match );
 		store_key( page );
 		build_import( page.m_run, *page.m_category, page.m_key, page.m_route, page.m_match, page.m_plan );
-	}
-
-	void LivesplitImport::publish( ) {
-		m_busy_shown     = busy( );
-		m_applying_shown = m_apply != nullptr;
-		m_empty_shown    = m_pages.empty( );
-		copy_text( m_import_label, m_pages.size( ) > 1 ? "Import all" : "Import" );
-		if( !m_apply ) {
-			m_progress = 0;
-			copy_text( m_progress_text, m_read ? "Reading the splits files" : "" );
-		}
-
-		m_page_row_count = m_pages.size( ) > 1 ? m_pages.size( ) : 0;
-		for( std::size_t index = 0; index < m_page_row_count; ++index ) {
-			page_row_t& row = m_page_rows[ index ];
-			row.m_index     = static_cast< std::int32_t >( index );
-			row.m_selected  = index == m_page;
-			copy_text( row.m_name, m_pages[ index ]->m_name.c_str( ) );
-		}
-
-		m_can_import = std::any_of( m_pages.begin( ), m_pages.end( ), []( const std::shared_ptr< page_t >& page ) {
-			return page->m_category != nullptr;
-		} );
-		m_category_rows[ 0 ].m_id = category_id;
-		m_row_count               = 0;
-		m_warning[ 0 ]            = '\0';
-		m_skipped[ 0 ]            = '\0';
-		m_history[ 0 ]            = '\0';
-		if( m_pages.empty( ) ) {
-			m_file[ 0 ]   = '\0';
-			m_source[ 0 ] = '\0';
-			copy_text( m_category_rows[ 0 ].m_value, "Choose a category" );
-			m_chapters_shown = false;
-			copy_text( m_summary, "" );
-			if( m_sources.m_ui && m_model != invalid_model )
-				m_sources.m_ui->dirty_all( m_model );
-			return;
-		}
-
-		const page_t&    page = *m_pages[ m_page ];
-		const lss_run_t& run  = page.m_run;
-		copy_text( m_file, page.m_name.c_str( ) );
-
-		// what the file says about itself, its speedrun.com variables too.
-		std::string about = run.m_category.empty( ) ? std::string{ "No category name" } : run.m_category;
-		std::string details;
-		for( const lss_variable_t& variable : run.m_variables )
-			details += ( details.empty( ) ? "" : ", " ) + variable.m_value;
-		if( !run.m_platform.empty( ) )
-			details += ( details.empty( ) ? "" : ", " ) + run.m_platform;
-		if( !details.empty( ) )
-			about += " (" + details + ")";
-		std::snprintf( m_source, sizeof( m_source ), "%s · %s · %u segments · %s",
-		               run.m_game.empty( ) ? "No game name" : run.m_game.c_str( ), about.c_str( ),
-		               static_cast< unsigned >( run.m_segments.size( ) ), run.m_game_time ? "Game Time" : "Real Time" );
-
-		copy_text( m_category_rows[ 0 ].m_value, page.m_category ? page.m_category->m_name : "Choose a category" );
-		m_chapters_shown = page.m_chapters;
-
-		// the warnings, most important first.
-		bool shared_category = false;
-		for( std::size_t index = m_page + 1; page.m_category && index < m_pages.size( ); ++index )
-			shared_category = shared_category || ( m_pages[ index ]->m_category &&
-			                                       std::strcmp( m_pages[ index ]->m_key, page.m_key ) == 0 );
-		if( !page.m_category )
-			copy_text( m_warning, "The file's category wasn't recognised: choose the one it is for." );
-		else if( shared_category )
-			copy_text( m_warning, "A later file is for this category too. Only the later one is imported." );
-		else if( offset_differs( run, start_ticks( page ) ) ) {
-			char file_start[ 16 ], here[ 16 ];
-			display::format_time( run.m_offset_ticks < 0 ? -run.m_offset_ticks : run.m_offset_ticks, file_start,
-			                      sizeof( file_start ) );
-			display::format_time( start_ticks( page ), here, sizeof( here ) );
-			const fullgame::start_choice_t* choice = start_choice( page );
-			char                            start[ 48 ]{ };
-			if( choice )
-				std::snprintf( start, sizeof( start ), " (%s)", choice->m_name );
-			// "5.00 in" for a run already going, "at -1.50" for a countdown.
-			std::snprintf(
-			    m_warning, sizeof( m_warning ),
-			    "LiveSplit starts this run %s%s%s; the client starts it at %s%s. Times are imported unchanged.",
-			    run.m_offset_ticks < 0 ? "at -" : "", file_start, run.m_offset_ticks < 0 ? "" : " in", here, start );
-		}
-
-		std::size_t skipped_count = 0;
-		for( std::size_t index = 0; index < run.m_segments.size( ) && m_row_count < m_rows.size( ); ++index ) {
-			const lss_segment_t& segment = run.m_segments[ index ];
-			segment_row_t&       row     = m_rows[ m_row_count++ ];
-			const std::int32_t   split   = index < page.m_match.size( ) ? page.m_match[ index ] : skipped;
-			row.m_id                     = static_cast< std::int32_t >( index ) + segment_id_base;
-			row.m_index                  = static_cast< std::int32_t >( index );
-			const std::string name{ segment_name( segment.m_name ) };
-			copy_text( row.m_name, name.empty( ) ? display::missing_text : name.c_str( ) );
-			copy_text( row.m_section, section_opened( run, index ).c_str( ) );
-			display::format_time( segment.m_pb_ticks, row.m_pb, sizeof( row.m_pb ) );
-			display::format_time( segment.m_gold_ticks, row.m_gold, sizeof( row.m_gold ) );
-			row.m_skipped = split == skipped;
-			copy_text( row.m_value, row.m_skipped ? skip_label : page.m_route.m_splits[ split ].m_name );
-			skipped_count += row.m_skipped ? 1 : 0;
-		}
-
-		if( page.m_category ) {
-			char pb[ 16 ];
-			display::format_time( page.m_plan.m_import.m_pb_ticks, pb, sizeof( pb ) );
-			int written = std::snprintf( m_summary, sizeof( m_summary ), "PB %s · %u golds · %u PBs in its history", pb,
-			                             static_cast< unsigned >( page.m_plan.m_golds.size( ) ),
-			                             static_cast< unsigned >( page.m_plan.m_history.size( ) ) );
-			if( skipped_count && written > 0 && static_cast< std::size_t >( written ) < sizeof( m_summary ) )
-				std::snprintf( m_summary + written, sizeof( m_summary ) - static_cast< std::size_t >( written ),
-				               " · %u segment%s skipped", static_cast< unsigned >( skipped_count ),
-				               plural( static_cast< std::uint32_t >( skipped_count ) ) );
-		} else
-			copy_text( m_summary, display::missing_text );
-
-		// the history: "412 attempts: 380 resets and 32 finished runs in 38
-		// sessions, 2019-04-02 to 2026-11-30", and what only counts.
-		const history_summary_t& history = page.m_history;
-
-		const std::uint32_t total = std::max< std::uint32_t >( run.m_attempt_count,
-		                                                       static_cast< std::uint32_t >( run.m_attempts.size( ) ) );
-		if( history.m_attempts ) {
-			char first[ 16 ], last[ 16 ];
-			format_day( history.m_first_at, first, sizeof( first ) );
-			format_day( history.m_last_at, last, sizeof( last ) );
-			int written = std::snprintf( m_history, sizeof( m_history ),
-			                             "%u attempt%s: %u reset%s and %u finished run%s in %u session%s, %s to %s",
-			                             static_cast< unsigned >( history.m_attempts ), plural( history.m_attempts ),
-			                             static_cast< unsigned >( history.m_resets ), plural( history.m_resets ),
-			                             static_cast< unsigned >( history.m_finished ), plural( history.m_finished ),
-			                             static_cast< unsigned >( history.m_sessions ), plural( history.m_sessions ),
-			                             first, last );
-			if( total > history.m_attempts && written > 0 &&
-			    static_cast< std::size_t >( written ) < sizeof( m_history ) )
-				std::snprintf( m_history + written, sizeof( m_history ) - static_cast< std::size_t >( written ),
-				               " · %u older only counted", static_cast< unsigned >( total - history.m_attempts ) );
-		} else if( total )
-			std::snprintf( m_history, sizeof( m_history ), "%u attempt%s counted; the file keeps no history of them",
-			               static_cast< unsigned >( total ), plural( total ) );
-		else
-			copy_text( m_history, "No attempts yet" );
-
-		// what stays behind: LiveSplit's other comparisons.
-		if( !run.m_comparisons.empty( ) ) {
-			std::string names;
-			for( const std::string& comparison : run.m_comparisons )
-				names += ( names.empty( ) ? "" : ", " ) + comparison;
-			std::snprintf( m_skipped, sizeof( m_skipped ),
-			               "Not imported: %s. The client compares with your PB and golds.", names.c_str( ) );
-		}
-
-		if( m_sources.m_ui && m_model != invalid_model )
-			m_sources.m_ui->dirty_all( m_model );
 	}
 }

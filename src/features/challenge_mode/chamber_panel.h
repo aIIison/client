@@ -10,6 +10,7 @@
 #include "feature_table.h"
 #include "store.h"
 #include "ui.h"
+#include "ui_bind.h"
 
 #include <array>
 #include <cstddef>
@@ -305,6 +306,15 @@ namespace p2sr::cm {
 		}
 
 	private:
+		// the data model (chamber_panel_bind.cpp).
+		bool bind_model( );
+		void bind_runs( model_binder_t& bind );
+		void bind_board( model_binder_t& bind );
+		void bind_events( model_binder_t& bind );
+
+		static bool fill_comparisons( void* context, std::int32_t owner, Dropdown& list );
+		static void step_comparison( void* context, std::int32_t owner, std::int32_t direction );
+
 		void build( );
 		void build_board( );
 		void fill_board( std::int32_t first );

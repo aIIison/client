@@ -1,5 +1,6 @@
 #pragma once
 
+#include "screen_input.h"
 #include "ui.h"
 
 #include <cstddef>
@@ -41,9 +42,37 @@ namespace p2sr {
 			m_bound = m_bound && m_ui.bind_event( m_model, name, callback, m_context );
 		}
 
+		// an event that calls a method of the context: one without arguments, or
+		// one that takes the event's first argument as a number and isn't called
+		// without it.
+		template < auto Method >
+		void event( const char* name ) {
+			event( name, &run< Method > );
+		}
+
+		// the callback event< Method > binds.
+		template < auto Method >
+		static void run( void* context, const char* const* arguments, std::size_t count ) {
+			call( Method, context, arguments, count );
+		}
+
 		// what binds itself, such as the run badge: its result counts too.
 		void also( bool bound ) {
 			m_bound = m_bound && bound;
+		}
+
+	private:
+		template < typename Screen, typename Result >
+		static void call( Result ( Screen::*method )( ), void* context, const char* const*, std::size_t ) {
+			( static_cast< Screen* >( context )->*method )( );
+		}
+
+		template < typename Screen, typename Result >
+		static void call( Result ( Screen::*method )( std::int32_t ), void* context, const char* const* arguments,
+		                  std::size_t count ) {
+			std::int32_t number{ };
+			if( argument_number( arguments, count, number ) )
+				( static_cast< Screen* >( context )->*method )( number );
 		}
 	};
 }

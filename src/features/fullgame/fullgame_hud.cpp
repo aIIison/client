@@ -2,6 +2,7 @@
 
 #include "display_format.h"
 #include "text.h"
+#include "ui_bind.h"
 
 namespace p2sr::fullgame {
 	namespace {
@@ -28,15 +29,18 @@ namespace p2sr::fullgame {
 		if( m_model == invalid_model )
 			return false;
 
-		const bool bound = ui.bind_text( m_model, "category", m_category, sizeof( m_category ) ) &&
-		                   ui.bind_text( m_model, "time", m_time, sizeof( m_time ) ) &&
-		                   ui.bind_text( m_model, "split", m_split, sizeof( m_split ) ) &&
-		                   ui.bind_text( m_model, "delta", m_delta, sizeof( m_delta ) ) &&
-		                   ui.bind_toggle( m_model, "delta_ahead", &m_delta_ahead ) &&
-		                   ui.bind_toggle( m_model, "delta_behind", &m_delta_behind ) &&
-		                   ui.bind_toggle( m_model, "gold", &m_gold ) && ui.bind_toggle( m_model, "flash", &m_flash ) &&
-		                   ui.bind_text( m_model, "sum_of_best", m_sum_of_best, sizeof( m_sum_of_best ) ) &&
-		                   ui.bind_toggle( m_model, "show_sum_of_best", &m_show_sum_of_best );
+		model_binder_t bind{ ui, m_model };
+		bind.value( "category", m_category );
+		bind.value( "time", m_time );
+		bind.value( "split", m_split );
+		bind.value( "delta", m_delta );
+		bind.value( "delta_ahead", m_delta_ahead );
+		bind.value( "delta_behind", m_delta_behind );
+		bind.value( "gold", m_gold );
+		bind.value( "flash", m_flash );
+		bind.value( "sum_of_best", m_sum_of_best );
+		bind.value( "show_sum_of_best", m_show_sum_of_best );
+
 		// the CM timer's corner, which the fullgame layout leaves to it.
 		const hud::hud_element_t element{ element_id,
 		                                  document,
@@ -51,7 +55,7 @@ namespace p2sr::fullgame {
 		                                  option_count,
 		                                  &on_options,
 		                                  this };
-		if( !bound || !registry.add( element ) ) {
+		if( !bind.m_bound || !registry.add( element ) ) {
 			remove( );
 			return false;
 		}
@@ -140,37 +144,41 @@ namespace p2sr::fullgame {
 			timer::format_time( m_last_ticks, m_time, sizeof( m_time ), timer.interval_per_tick( ) );
 			push( "time" );
 		}
-		if( timer.split_count( ) != m_last_splits ) {
-			// a split just reached that set a gold lights its row up.
-			const bool reached = m_last_splits != static_cast< std::size_t >( -1 ) &&
-			                     timer.split_count( ) > m_last_splits;
-			m_last_splits = timer.split_count( );
-			m_delta[ 0 ]  = '\0';
-			m_split[ 0 ]  = '\0';
-			m_delta_ahead = m_delta_behind = m_gold = false;
-			m_flash                                 = false;
-			if( m_last_splits > 0 ) {
-				const timer::live_split_t& last = timer.splits( )[ m_last_splits - 1 ];
-				copy_text( m_split, last.m_split.m_name );
-				m_gold  = last.m_new_gold;
-				m_flash = reached && m_gold && m_gold_flash;
-				if( m_flash )
-					m_flash_until = m_clock + hud::gold_flash_seconds;
-				std::int64_t centiseconds{ };
-				if( timer::delta_centiseconds( last.m_split.m_ticks,
-				                               last.m_pb_delta == no_time ? no_time
-				                                                          : last.m_split.m_ticks - last.m_pb_delta,
-				                               centiseconds, timer.interval_per_tick( ) ) ) {
-					timer::format_delta_centiseconds( centiseconds, m_delta, sizeof( m_delta ) );
-					m_delta_ahead  = centiseconds < 0;
-					m_delta_behind = centiseconds > 0;
-				}
+		if( timer.split_count( ) != m_last_splits )
+			show_splits( timer );
+	}
+
+	// the last split, its delta and the sum of best.
+	void FullgameHud::show_splits( const Timer& timer ) {
+		// a split just reached that set a gold lights its row up.
+		const bool reached = m_last_splits != static_cast< std::size_t >( -1 ) && timer.split_count( ) > m_last_splits;
+
+		m_last_splits = timer.split_count( );
+		m_delta[ 0 ]  = '\0';
+		m_split[ 0 ]  = '\0';
+		m_delta_ahead = m_delta_behind = m_gold = false;
+		m_flash                                 = false;
+
+		if( m_last_splits > 0 ) {
+			const timer::live_split_t& last = timer.splits( )[ m_last_splits - 1 ];
+			copy_text( m_split, last.m_split.m_name );
+			m_gold  = last.m_new_gold;
+			m_flash = reached && m_gold && m_gold_flash;
+			if( m_flash )
+				m_flash_until = m_clock + hud::gold_flash_seconds;
+			std::int64_t centiseconds{ };
+			if( timer::delta_centiseconds(
+			        last.m_split.m_ticks, last.m_pb_delta == no_time ? no_time : last.m_split.m_ticks - last.m_pb_delta,
+			        centiseconds, timer.interval_per_tick( ) ) ) {
+				timer::format_delta_centiseconds( centiseconds, m_delta, sizeof( m_delta ) );
+				m_delta_ahead  = centiseconds < 0;
+				m_delta_behind = centiseconds > 0;
 			}
-			display::format_time( timer.sum_of_best( ), m_sum_of_best, sizeof( m_sum_of_best ),
-			                      timer.interval_per_tick( ) );
-			for( const char* name :
-			     { "split", "delta", "delta_ahead", "delta_behind", "gold", "flash", "sum_of_best" } )
-				push( name );
 		}
+
+		display::format_time( timer.sum_of_best( ), m_sum_of_best, sizeof( m_sum_of_best ),
+		                      timer.interval_per_tick( ) );
+		for( const char* name : { "split", "delta", "delta_ahead", "delta_behind", "gold", "flash", "sum_of_best" } )
+			push( name );
 	}
 }

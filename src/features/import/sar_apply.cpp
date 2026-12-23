@@ -282,69 +282,77 @@ namespace p2sr::sar_import {
 		return !user_data.empty( ) && fs::is_regular_file( fs::u8path( undo_path( user_data ) ), error );
 	}
 
-	bool apply_plan( const plan_t& plan, const apply_targets_t& targets, applied_t& result, std::string& error ) {
-		result = { };
-		error.clear( );
+	namespace {
+		// ---- what the snapshot remembers before anything changes ----
 
-		// an earlier import's snapshot keeps its values: Undo goes back to
-		// before the first.
-		snapshot_t snapshot;
-		if( can_undo( targets.m_user_data ) && !read_snapshot( targets.m_user_data, snapshot, error ) )
-			return false;
+		void remember_row( const step_t& step, const apply_targets_t& targets, snapshot_t& snapshot ) {
+			for( const setting_before_t& row : snapshot.m_settings ) {
+				if( row.m_step.m_kind == step.m_kind && row.m_step.m_row == step.m_row )
+					return;
+			}
 
-		for( const bind_change_t& change : plan.m_binds ) {
-			bool known = false;
-			for( const bind_before_t& bind : snapshot.m_binds )
-				known = known || bind.m_code == change.m_code;
-			const char* before = targets.m_binding ? targets.m_binding( targets.m_context, change.m_code ) : nullptr;
-			if( !known )
-				snapshot.m_binds.push_back( { change.m_code, before ? before : "" } );
-		}
-		for( const setting_change_t& change : plan.m_settings ) {
-			bool known = false;
-			for( const setting_before_t& row : snapshot.m_settings )
-				known = known ||
-				        ( row.m_step.m_kind == change.m_step.m_kind && row.m_step.m_row == change.m_step.m_row );
-			step_t before = change.m_step;
-			if( !known && targets.m_read && targets.m_read( targets.m_context, change.m_step, before.m_value ) )
+			step_t before = step;
+			if( targets.m_read && targets.m_read( targets.m_context, step, before.m_value ) )
 				snapshot.m_settings.push_back( { before } );
 		}
-		// a row's places as they were, and its value when a place turns it off elsewhere.
-		for( const place_change_t& change : targets.m_places ? plan.m_places : std::vector< place_change_t >{ } ) {
-			const std::string& row   = change.m_step.m_row;
-			bool               known = false;
-			for( const places_before_t& places : snapshot.m_places )
-				known = known || places.m_setting == row;
-			if( !known )
-				snapshot.m_places.push_back(
-				    { row,
-				      settings::places_text( { { row, targets.m_places( targets.m_context, row.c_str( ) ) } } ) } );
 
-			known = false;
-			for( const setting_before_t& setting : snapshot.m_settings )
-				known = known || ( setting.m_step.m_kind == change.m_step.m_kind && setting.m_step.m_row == row );
-			step_t before = change.m_step;
-			if( change.m_normal_off && !known && targets.m_read &&
-			    targets.m_read( targets.m_context, change.m_step, before.m_value ) )
-				snapshot.m_settings.push_back( { before } );
-		}
-		for( const triggers::trigger_set_t& set : plan.m_triggers ) {
-			for( const std::string& map : set_maps( set ) ) {
+		void remember_binds( const plan_t& plan, const apply_targets_t& targets, snapshot_t& snapshot ) {
+			for( const bind_change_t& change : plan.m_binds ) {
 				bool known = false;
-				for( const trigger_before_t& file : snapshot.m_triggers )
-					known = known || file.m_map == map;
-				if( known )
-					continue;
-				trigger_before_t file{ map, false, {} };
-				file.m_existed = read_file( triggers::user_path( targets.m_user_data.c_str( ), map.c_str( ) ),
-				                            file.m_before );
-				snapshot.m_triggers.push_back( file );
+				for( const bind_before_t& bind : snapshot.m_binds )
+					known = known || bind.m_code == change.m_code;
+				const char* before = targets.m_binding ? targets.m_binding( targets.m_context, change.m_code )
+				                                       : nullptr;
+				if( !known )
+					snapshot.m_binds.push_back( { change.m_code, before ? before : "" } );
 			}
 		}
 
-		// the actions first: the binds name their ids.
-		std::vector< std::uint32_t > ids( plan.m_actions.size( ) );
-		if( targets.m_actions ) {
+		// a row's places as they were, and its value when a place turns it off elsewhere.
+		void remember_places( const plan_t& plan, const apply_targets_t& targets, snapshot_t& snapshot ) {
+			if( !targets.m_places )
+				return;
+
+			for( const place_change_t& change : plan.m_places ) {
+				const std::string& row   = change.m_step.m_row;
+				bool               known = false;
+				for( const places_before_t& places : snapshot.m_places )
+					known = known || places.m_setting == row;
+				if( !known )
+					snapshot.m_places.push_back(
+					    { row,
+					      settings::places_text( { { row, targets.m_places( targets.m_context, row.c_str( ) ) } } ) } );
+
+				if( change.m_normal_off )
+					remember_row( change.m_step, targets, snapshot );
+			}
+		}
+
+		void remember_triggers( const plan_t& plan, const apply_targets_t& targets, snapshot_t& snapshot ) {
+			for( const triggers::trigger_set_t& set : plan.m_triggers ) {
+				for( const std::string& map : set_maps( set ) ) {
+					bool known = false;
+					for( const trigger_before_t& file : snapshot.m_triggers )
+						known = known || file.m_map == map;
+					if( known )
+						continue;
+					trigger_before_t file{ map, false, {} };
+					file.m_existed = read_file( triggers::user_path( targets.m_user_data.c_str( ), map.c_str( ) ),
+					                            file.m_before );
+					snapshot.m_triggers.push_back( file );
+				}
+			}
+		}
+
+		// ---- what Apply changes ----
+
+		// the actions first: the binds name their ids. 0 for one that was refused.
+		void add_actions( const plan_t& plan, const apply_targets_t& targets, std::vector< std::uint32_t >& ids,
+		                  snapshot_t& snapshot, applied_t& result ) {
+			ids.assign( plan.m_actions.size( ), 0 );
+			if( !targets.m_actions )
+				return;
+
 			for( std::size_t index = 0; index < plan.m_actions.size( ); ++index ) {
 				const custom_actions::action_t& action = plan.m_actions[ index ].m_action;
 				const std::string               name   = targets.m_actions->free_name( action.m_name.c_str( ) );
@@ -366,20 +374,122 @@ namespace p2sr::sar_import {
 				++result.m_actions;
 			}
 		}
+
 		// the keys a cfg binds again: the newest import's bind is kept.
-		for( const bind_change_t& change : plan.m_binds ) {
-			snapshot.m_keep.erase(
-			    std::remove_if( snapshot.m_keep.begin( ), snapshot.m_keep.end( ),
-			                    [ & ]( const kept_bind_t& keep ) { return keep.m_code == change.m_code; } ),
-			    snapshot.m_keep.end( ) );
-			const bool added = change.m_action < 0 || ( static_cast< std::size_t >( change.m_action ) < ids.size( ) &&
-			                                            ids[ static_cast< std::size_t >( change.m_action ) ] );
-			if( !change.m_file.empty( ) && added )
-				snapshot.m_keep.push_back(
-				    { change.m_code, change.m_before,
-				      bind_text( change,
-				                 change.m_action >= 0 ? ids[ static_cast< std::size_t >( change.m_action ) ] : 0 ) } );
+		void keep_file_binds( const plan_t& plan, const std::vector< std::uint32_t >& ids, snapshot_t& snapshot ) {
+			for( const bind_change_t& change : plan.m_binds ) {
+				snapshot.m_keep.erase(
+				    std::remove_if( snapshot.m_keep.begin( ), snapshot.m_keep.end( ),
+				                    [ & ]( const kept_bind_t& keep ) { return keep.m_code == change.m_code; } ),
+				    snapshot.m_keep.end( ) );
+				const bool added = change.m_action < 0 ||
+				                   ( static_cast< std::size_t >( change.m_action ) < ids.size( ) &&
+				                     ids[ static_cast< std::size_t >( change.m_action ) ] );
+				if( !change.m_file.empty( ) && added )
+					snapshot.m_keep.push_back(
+					    { change.m_code, change.m_before,
+					      bind_text( change, change.m_action >= 0 ? ids[ static_cast< std::size_t >( change.m_action ) ]
+					                                              : 0 ) } );
+			}
 		}
+
+		void write_binds( const plan_t& plan, const apply_targets_t& targets, const std::vector< std::uint32_t >& ids,
+		                  applied_t& result ) {
+			for( const bind_change_t& change : plan.m_binds ) {
+				if( change.m_action >= 0 && ( static_cast< std::size_t >( change.m_action ) >= ids.size( ) ||
+				                              !ids[ static_cast< std::size_t >( change.m_action ) ] ) ) {
+					result.m_failed.push_back( "A key's custom action couldn't be added, so its bind stays." );
+					continue;
+				}
+				const std::uint32_t id = change.m_action >= 0 ? ids[ static_cast< std::size_t >( change.m_action ) ]
+				                                              : 0;
+				if( targets.m_bind &&
+				    targets.m_bind( targets.m_context, change.m_code, bind_text( change, id ).c_str( ) ) )
+					++result.m_binds;
+				else
+					result.m_failed.push_back( "A bind was refused: " + bind_text( change, id ) );
+			}
+		}
+
+		void write_settings( const plan_t& plan, const apply_targets_t& targets, applied_t& result ) {
+			for( const setting_change_t& change : plan.m_settings ) {
+				const char* value = change.m_step.m_value.c_str( );
+				if( ( targets.m_write && targets.m_write( targets.m_context, change.m_step, value ) ) ||
+				    ( change.m_follows && targets.m_store &&
+				      targets.m_store( targets.m_context, change.m_step, value ) ) )
+					++result.m_settings;
+				else
+					result.m_failed.push_back( change.m_label + " refused " + change.m_after_label + "." );
+			}
+		}
+
+		// the sar_on_load rules for certain places, after each row's own; a
+		// switch on only there goes off elsewhere.
+		void write_places( const plan_t& plan, const apply_targets_t& targets, applied_t& result ) {
+			if( !targets.m_places || !targets.m_set_places )
+				return;
+
+			for( const place_change_t& change : plan.m_places ) {
+				const char*                          row        = change.m_step.m_row.c_str( );
+				std::vector< settings::exception_t > exceptions = targets.m_places( targets.m_context, row );
+				double                               value{ };
+				if( change.m_normal_off && targets.m_write )
+					targets.m_write( targets.m_context, { change.m_step.m_kind, change.m_step.m_row, "0" }, "0" );
+				// an import again finds its own already there.
+				const auto same = [ & ]( const settings::exception_t& exception ) {
+					return exception.m_place.m_where == change.m_place.m_where &&
+					       exception.m_place.m_maps == change.m_place.m_maps && exception.m_value == value;
+				};
+				bool added = parse_decimal( change.m_step.m_value, value ) &&
+				             std::any_of( exceptions.begin( ), exceptions.end( ), same );
+				if( !added && exceptions.size( ) < settings::max_exceptions &&
+				    parse_decimal( change.m_step.m_value, value ) ) {
+					exceptions.push_back( { change.m_place, value } );
+					added = targets.m_set_places( targets.m_context, row, exceptions );
+				}
+				if( added )
+					++result.m_places;
+				else
+					result.m_failed.push_back( change.m_label + ": " + settings::place_label( change.m_place ) +
+					                           " couldn't be added." );
+			}
+		}
+
+		void write_triggers( const plan_t& plan, const apply_targets_t& targets, applied_t& result ) {
+			for( const triggers::trigger_set_t& set : plan.m_triggers ) {
+				const std::string text = triggers::write_set( set );
+				for( const std::string& map : set_maps( set ) ) {
+					const std::string path = triggers::user_path( targets.m_user_data.c_str( ), map.c_str( ) );
+					std::error_code   folder_error;
+					fs::create_directories( fs::u8path( path ).parent_path( ), folder_error );
+					if( write_file( path, text ) )
+						++result.m_triggers;
+					else
+						result.m_failed.push_back( path + " couldn't be written." );
+				}
+			}
+		}
+	}
+
+	bool apply_plan( const plan_t& plan, const apply_targets_t& targets, applied_t& result, std::string& error ) {
+		result = { };
+		error.clear( );
+
+		// an earlier import's snapshot keeps its values: Undo goes back to
+		// before the first.
+		snapshot_t snapshot;
+		if( can_undo( targets.m_user_data ) && !read_snapshot( targets.m_user_data, snapshot, error ) )
+			return false;
+
+		remember_binds( plan, targets, snapshot );
+		for( const setting_change_t& change : plan.m_settings )
+			remember_row( change.m_step, targets, snapshot );
+		remember_places( plan, targets, snapshot );
+		remember_triggers( plan, targets, snapshot );
+
+		std::vector< std::uint32_t > ids;
+		add_actions( plan, targets, ids, snapshot, result );
+		keep_file_binds( plan, ids, snapshot );
 		snapshot.m_time = unix_time( );
 		if( !write_snapshot( targets.m_user_data, snapshot, error ) ) {
 			for( const std::uint32_t id : ids ) {
@@ -389,66 +499,10 @@ namespace p2sr::sar_import {
 			return false;
 		}
 
-		for( const bind_change_t& change : plan.m_binds ) {
-			if( change.m_action >= 0 && ( static_cast< std::size_t >( change.m_action ) >= ids.size( ) ||
-			                              !ids[ static_cast< std::size_t >( change.m_action ) ] ) ) {
-				result.m_failed.push_back( "A key's custom action couldn't be added, so its bind stays." );
-				continue;
-			}
-			const std::uint32_t id = change.m_action >= 0 ? ids[ static_cast< std::size_t >( change.m_action ) ] : 0;
-			if( targets.m_bind && targets.m_bind( targets.m_context, change.m_code, bind_text( change, id ).c_str( ) ) )
-				++result.m_binds;
-			else
-				result.m_failed.push_back( "A bind was refused: " + bind_text( change, id ) );
-		}
-		for( const setting_change_t& change : plan.m_settings ) {
-			const char* value = change.m_step.m_value.c_str( );
-			if( ( targets.m_write && targets.m_write( targets.m_context, change.m_step, value ) ) ||
-			    ( change.m_follows && targets.m_store && targets.m_store( targets.m_context, change.m_step, value ) ) )
-				++result.m_settings;
-			else
-				result.m_failed.push_back( change.m_label + " refused " + change.m_after_label + "." );
-		}
-		// the sar_on_load rules for certain places, after each row's own; a
-		// switch on only there goes off elsewhere.
-		for( const place_change_t& change :
-		     targets.m_places&& targets.m_set_places ? plan.m_places : std::vector< place_change_t >{ } ) {
-			const char*                          row        = change.m_step.m_row.c_str( );
-			std::vector< settings::exception_t > exceptions = targets.m_places( targets.m_context, row );
-			double                               value{ };
-			if( change.m_normal_off && targets.m_write )
-				targets.m_write( targets.m_context, { change.m_step.m_kind, change.m_step.m_row, "0" }, "0" );
-			// an import again finds its own already there.
-			const auto same = [ & ]( const settings::exception_t& exception ) {
-				return exception.m_place.m_where == change.m_place.m_where &&
-				       exception.m_place.m_maps == change.m_place.m_maps && exception.m_value == value;
-			};
-			bool added = parse_decimal( change.m_step.m_value, value ) &&
-			             std::any_of( exceptions.begin( ), exceptions.end( ), same );
-			if( !added && exceptions.size( ) < settings::max_exceptions &&
-			    parse_decimal( change.m_step.m_value, value ) ) {
-				exceptions.push_back( { change.m_place, value } );
-				added = targets.m_set_places( targets.m_context, row, exceptions );
-			}
-			if( added )
-				++result.m_places;
-			else
-				result.m_failed.push_back( change.m_label + ": " + settings::place_label( change.m_place ) +
-				                           " couldn't be added." );
-		}
-		for( const triggers::trigger_set_t& set : plan.m_triggers ) {
-			const std::string text = triggers::write_set( set );
-			for( const std::string& map : set_maps( set ) ) {
-				const std::string path = triggers::user_path( targets.m_user_data.c_str( ), map.c_str( ) );
-				std::error_code   folder_error;
-				fs::create_directories( fs::u8path( path ).parent_path( ), folder_error );
-				if( write_file( path, text ) )
-					++result.m_triggers;
-				else
-					result.m_failed.push_back( path + " couldn't be written." );
-			}
-		}
-
+		write_binds( plan, targets, ids, result );
+		write_settings( plan, targets, result );
+		write_places( plan, targets, result );
+		write_triggers( plan, targets, result );
 		return true;
 	}
 

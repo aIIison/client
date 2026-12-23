@@ -6,6 +6,7 @@
 #include "sar_files.h"
 #include "sar_plan.h"
 #include "ui.h"
+#include "ui_bind.h"
 
 #include <array>
 #include <cstddef>
@@ -38,6 +39,13 @@ namespace p2sr::sar_import {
 		skipped,
 	};
 	inline constexpr std::size_t section_count{ 7 };
+
+	inline constexpr const char* middle_dot{ " \xC2\xB7 " };
+
+	// "3 key binds"; "1 key bind".
+	inline std::string count_text( std::size_t count, const char* one, const char* many ) {
+		return std::to_string( count ) + " " + ( count == 1 ? one : many );
+	}
 
 	// one line of a section, as RML binds it. The texts are RML, the
 	// search's matches marked.
@@ -180,10 +188,34 @@ namespace p2sr::sar_import {
 			std::size_t                  m_count{ };
 		};
 
+		bool bind_model( );
+		void bind_lines( model_binder_t& bind, const char* name, list_t& lines, std::size_t size );
+		void bind_events( model_binder_t& bind );
+
 		void replan( );
-		void make_entries( );
 		void run_search( );
+
+		std::vector< entry_t >& entries( section_t section ) {
+			return m_entries[ static_cast< std::size_t >( section ) ];
+		}
+
+		// the plan as entries, a section at a time.
+		class SourceLines;
+		void make_entries( );
+		void list_files( );
+		void list_binds( SourceLines& lines );
+		void list_settings( SourceLines& lines );
+		void list_actions( SourceLines& lines );
+		void list_triggers( );
+		void list_places( SourceLines& lines );
+		void list_skipped( SourceLines& lines );
+
+		// the entries as bound rows.
 		void publish( );
+		void publish_section( std::size_t section, const std::string& query );
+		void publish_line( std::size_t section, std::size_t index, const std::string& query );
+		void publish_files( );
+		void publish_summary( );
 
 		bool searching( ) const noexcept {
 			return m_query[ 0 ] != '\0';

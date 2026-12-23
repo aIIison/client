@@ -109,99 +109,71 @@ namespace p2sr::boards {
 		if( m_model == invalid_model )
 			return false;
 
-		const auto text = [ & ]( const char* name, char* buffer, std::size_t size ) {
-			return ui.bind_text( m_model, name, buffer, size );
-		};
-		bool bound =
-		    text( "title", m_title, sizeof( m_title ) ) && text( "elapsed", m_elapsed, sizeof( m_elapsed ) ) &&
-		    text( "length", m_length, sizeof( m_length ) ) && text( "speed", m_speed_text, sizeof( m_speed_text ) ) &&
-		    text( "side", m_side, sizeof( m_side ) ) && text( "side_note", m_side_note, sizeof( m_side_note ) ) &&
-		    ui.bind_toggle( m_model, "paused", &m_paused ) && ui.bind_toggle( m_model, "clean", &m_clean ) &&
-		    ui.bind_toggle( m_model, "bar_hidden", &m_bar_hidden ) && ui.bind_toggle( m_model, "asking", &m_asking ) &&
-		    ui.bind_toggle( m_model, "has_length", &m_has_length ) &&
-		    ui.bind_list( m_model, "segments", segment_fields, sizeof( segment_fields ) / sizeof( segment_fields[ 0 ] ),
-		                  m_segments.data( ), sizeof( segment_t ), &m_segment_count ) &&
-		    ui.bind_toggle( m_model, "has_list", &m_has_list ) &&
-		    ui.bind_toggle( m_model, "has_previous", &m_has_previous ) &&
-		    ui.bind_toggle( m_model, "has_next", &m_has_next ) &&
-		    ui.bind_toggle( m_model, "maps_shown", &m_maps_shown ) &&
-		    ui.bind_list( m_model, "rows", row_fields, sizeof( row_fields ) / sizeof( row_fields[ 0 ] ), m_rows.data( ),
-		                  sizeof( list_row_t ), &m_row_count );
+		// the controls follow the game's own playback state, whoever started
+		// the demo: one comparison per frame while none plays.
+		m_installed = bind_model( ) && ui.add_screen( screen_id, document ) &&
+		              m_sources.m_events->add_listener< frame_event_t >( &on_frame, this );
+		return m_installed;
+	}
 
-		const auto event = [ & ]( const char* name, ui_event_fn_t callback ) {
-			bound = bound && ui.bind_event( m_model, name, callback, this );
-		};
-		event( "pause", []( void* context, const char* const*, std::size_t ) {
-			static_cast< PlaybackControls* >( context )->toggle_pause( );
-		} );
-		event( "seek", []( void* context, const char* const* arguments, std::size_t count ) {
+	bool PlaybackControls::bind_model( ) {
+		model_binder_t bind{ *m_sources.m_ui, m_model, this };
+		bind.value( "title", m_title );
+		bind.value( "elapsed", m_elapsed );
+		bind.value( "length", m_length );
+		bind.value( "speed", m_speed_text );
+		bind.value( "side", m_side );
+		bind.value( "side_note", m_side_note );
+		bind.value( "paused", m_paused );
+		bind.value( "clean", m_clean );
+		bind.value( "bar_hidden", m_bar_hidden );
+		bind.value( "asking", m_asking );
+		bind.value( "has_length", m_has_length );
+		bind.list( "segments", segment_fields, m_segments.data( ), m_segment_count );
+		bind.value( "has_list", m_has_list );
+		bind.value( "has_previous", m_has_previous );
+		bind.value( "has_next", m_has_next );
+		bind.value( "maps_shown", m_maps_shown );
+		bind.list( "rows", row_fields, m_rows.data( ), m_row_count );
+
+		bind_events( bind );
+		return bind.m_bound;
+	}
+
+	void PlaybackControls::bind_events( model_binder_t& bind ) {
+		bind.event< &PlaybackControls::toggle_pause >( "pause" );
+		bind.event( "seek", []( void* context, const char* const* arguments, std::size_t count ) {
 			std::int32_t step{ };
 			if( argument_number( arguments, count, step ) )
 				static_cast< PlaybackControls* >( context )->seek( step * seek_step_ticks );
 		} );
-		event( "seek_to", []( void* context, const char* const* arguments, std::size_t count ) {
-			std::int32_t segment{ };
-			if( argument_number( arguments, count, segment ) )
-				static_cast< PlaybackControls* >( context )->seek_segment( segment );
-		} );
-		event( "step", []( void* context, const char* const*, std::size_t ) {
-			static_cast< PlaybackControls* >( context )->step( );
-		} );
-		event( "restart", []( void* context, const char* const*, std::size_t ) {
-			static_cast< PlaybackControls* >( context )->restart( );
-		} );
-		event( "speed", []( void* context, const char* const* arguments, std::size_t count ) {
+		bind.event< &PlaybackControls::seek_segment >( "seek_to" );
+		bind.event< &PlaybackControls::step >( "step" );
+		bind.event< &PlaybackControls::restart >( "restart" );
+		bind.event( "speed", []( void* context, const char* const* arguments, std::size_t count ) {
 			auto*        controls = static_cast< PlaybackControls* >( context );
 			std::int32_t step{ };
 			if( argument_number( arguments, count, step ) )
 				controls->set_speed( controls->m_speed + ( step < 0 ? -1 : 1 ) );
 		} );
-		event( "side", []( void* context, const char* const*, std::size_t ) {
-			static_cast< PlaybackControls* >( context )->switch_side( );
-		} );
-		event( "previous", []( void* context, const char* const*, std::size_t ) {
-			static_cast< PlaybackControls* >( context )->previous_demo( );
-		} );
-		event( "next", []( void* context, const char* const*, std::size_t ) {
-			static_cast< PlaybackControls* >( context )->next_demo( );
-		} );
-		event( "play_demo", []( void* context, const char* const* arguments, std::size_t count ) {
-			std::int32_t demo{ };
-			if( argument_number( arguments, count, demo ) )
-				static_cast< PlaybackControls* >( context )->play_demo( demo );
-		} );
-		event( "maps", []( void* context, const char* const*, std::size_t ) {
+		bind.event< &PlaybackControls::switch_side >( "side" );
+		bind.event< &PlaybackControls::previous_demo >( "previous" );
+		bind.event< &PlaybackControls::next_demo >( "next" );
+		bind.event< &PlaybackControls::play_demo >( "play_demo" );
+		bind.event( "maps", []( void* context, const char* const*, std::size_t ) {
 			auto* controls = static_cast< PlaybackControls* >( context );
 			controls->show_maps( !controls->m_maps_shown );
 		} );
-		event( "hide", []( void* context, const char* const*, std::size_t ) {
+		bind.event( "hide", []( void* context, const char* const*, std::size_t ) {
 			static_cast< PlaybackControls* >( context )->set_clean( true );
 		} );
-		event( "hide_bar", []( void* context, const char* const*, std::size_t ) {
+		bind.event( "hide_bar", []( void* context, const char* const*, std::size_t ) {
 			static_cast< PlaybackControls* >( context )->set_bar_hidden( true );
 		} );
-		event( "stop", []( void* context, const char* const*, std::size_t ) {
-			static_cast< PlaybackControls* >( context )->stop( );
-		} );
-		event( "ask_leave", []( void* context, const char* const*, std::size_t ) {
-			static_cast< PlaybackControls* >( context )->ask_leave( );
-		} );
-		event( "cancel", []( void* context, const char* const*, std::size_t ) {
-			static_cast< PlaybackControls* >( context )->cancel_leave( );
-		} );
-		event( "key", []( void* context, const char* const* arguments, std::size_t count ) {
-			std::int32_t key{ };
-			if( argument_number( arguments, count, key ) )
-				static_cast< PlaybackControls* >( context )->key( key );
-		} );
-
-		// the controls follow the game's own playback state, whoever started
-		// the demo: one comparison per frame while none plays.
-		bound = bound && ui.add_screen( screen_id, document ) &&
-		        m_sources.m_events->add_listener< frame_event_t >( &on_frame, this );
-		m_installed = bound;
-
-		return bound;
+		bind.event< &PlaybackControls::stop >( "stop" );
+		bind.event< &PlaybackControls::ask_leave >( "ask_leave" );
+		bind.event< &PlaybackControls::cancel_leave >( "cancel" );
+		bind.event< &PlaybackControls::key >( "key" );
 	}
 
 	void PlaybackControls::remove( ) {

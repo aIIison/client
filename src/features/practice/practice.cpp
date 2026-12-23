@@ -1,6 +1,7 @@
 #include "practice.h"
 
 #include "console.h"
+#include "find_or_add.h"
 #include "run/run_mode.h"
 #include "text.h"
 #include "run/timer.h"
@@ -31,12 +32,6 @@ namespace p2sr::practice {
 			practice.m_sources.m_toast( practice.m_sources.m_context, shown( line ) );
 	}
 
-	setting_id_t Practice::find_or_add( const setting_info_t& info ) {
-		Config&            config  = *m_sources.m_config;
-		const setting_id_t setting = config.find( info.m_name );
-		return setting != invalid_setting ? setting : config.add( info );
-	}
-
 	std::size_t Practice::bookmark_slot( ) const noexcept {
 		const std::int32_t slot = m_slot_setting != invalid_setting ? m_sources.m_config->integer( m_slot_setting ) : 1;
 		return slot >= 1 && slot <= static_cast< std::int32_t >( bookmark_slots ) ? static_cast< std::size_t >( slot )
@@ -60,38 +55,73 @@ namespace p2sr::practice {
 		    !sources.m_mode || !sources.m_row )
 			return false;
 
-		m_sources = sources;
-		bool ok   = m_sources.m_events->add_listener< mode_changed_event_t >( &on_mode, this ) &&
-		          m_sources.m_events->add_listener< map_loaded_event_t >( &on_map, this );
-		m_slot_setting =
-		    find_or_add( { bookmark_slot_setting, "client", "Practice", "Bookmark slot",
-		                   "The bookmark, 1 to 9, that Save bookmark and Load bookmark use.", setting_type_t::integer,
-		                   1.0, 1.0, static_cast< double >( bookmark_slots ), nullptr } );
-		m_savestate_slot_setting =
-		    find_or_add( { savestate_slot_setting, "client", "Practice", "Savestate slot",
-		                   "The savestate, 1 to 9, that Save savestate and Load savestate use.",
-		                   setting_type_t::integer, 1.0, 1.0, static_cast< double >( bookmark_slots ), nullptr } );
-		// #1102: the tools' rows, on the Session settings panel.
-		m_tool_settings[ 0 ] = find_or_add( { noclip_row_setting, "client", "Practice", "Noclip",
+		m_sources            = sources;
+		const bool listening = m_sources.m_events->add_listener< mode_changed_event_t >( &on_mode, this ) &&
+		                       m_sources.m_events->add_listener< map_loaded_event_t >( &on_map, this );
+		const bool added = add_settings( *m_sources.m_config );
+		m_installed      = true;
+		return listening && added;
+	}
+
+	// in the order Settings lists them.
+	bool Practice::add_settings( Config& config ) {
+		add_tool_settings( config );
+		add_loop_settings( config );
+		add_server_settings( config );
+
+		const setting_id_t settings[]{ m_slot_setting,       m_savestate_slot_setting,  m_timescale_setting,
+		                               m_loop_start_setting, m_loop_end_setting,        m_ehm_slot_setting,
+		                               m_ehm_serial_setting, m_guest_bookmarks_setting, m_tool_settings[ 0 ],
+		                               m_tool_settings[ 1 ], m_tool_settings[ 2 ],      m_tool_settings[ 3 ] };
+		for( const setting_id_t setting : settings ) {
+			if( setting == invalid_setting )
+				return false;
+		}
+		return true;
+	}
+
+	// the slots, and the tools' rows on the Session settings panel.
+	void Practice::add_tool_settings( Config& config ) {
+		m_slot_setting = find_or_add( config, { bookmark_slot_setting, "client", "Practice", "Bookmark slot",
+		                                        "The bookmark, 1 to 9, that Save bookmark and Load bookmark use.",
+		                                        setting_type_t::integer, 1.0, 1.0,
+		                                        static_cast< double >( bookmark_slots ), nullptr } );
+
+		m_savestate_slot_setting = find_or_add(
+		    config, { savestate_slot_setting, "client", "Practice", "Savestate slot",
+		              "The savestate, 1 to 9, that Save savestate and Load savestate use.", setting_type_t::integer,
+		              1.0, 1.0, static_cast< double >( bookmark_slots ), nullptr } );
+
+		m_tool_settings[ 0 ] = find_or_add( config,
+		                                    { noclip_row_setting, "client", "Practice", "Noclip",
 		                                      "Flies through walls and floors while on. The same as the Noclip bind.",
 		                                      setting_type_t::toggle, 0.0, 0.0, 1.0, nullptr } );
+
 		m_tool_settings[ 1 ] =
-		    find_or_add( { timescale_row_setting, "client", "Practice", "Timescale",
-		                   "Plays at the Practice timescale while on. The same as the Timescale bind.",
-		                   setting_type_t::toggle, 0.0, 0.0, 1.0, nullptr } );
-		m_timescale_setting  = find_or_add( { timescale_setting, "client", "Practice", "Practice timescale",
-		                                      "The game's speed while the Timescale bind has it switched on.",
-		                                      setting_type_t::decimal, 0.5, 0.1, 10.0, nullptr } );
-		m_tool_settings[ 2 ] = find_or_add( { loop_row_setting, "client", "Practice", "Loop between splits",
+		    find_or_add( config, { timescale_row_setting, "client", "Practice", "Timescale",
+		                           "Plays at the Practice timescale while on. The same as the Timescale bind.",
+		                           setting_type_t::toggle, 0.0, 0.0, 1.0, nullptr } );
+
+		m_timescale_setting = find_or_add( config, { timescale_setting, "client", "Practice", "Practice timescale",
+		                                             "The game's speed while the Timescale bind has it switched on.",
+		                                             setting_type_t::decimal, 0.5, 0.1, 10.0, nullptr } );
+
+		m_tool_settings[ 2 ] = find_or_add( config,
+		                                    { loop_row_setting, "client", "Practice", "Loop between splits",
 		                                      "Plays the segment from the Loop start split to the Loop end split over "
 		                                      "and over while on. The same as the Loop between splits bind.",
 		                                      setting_type_t::toggle, 0.0, 0.0, 1.0, nullptr } );
-		m_tool_settings[ 3 ] = find_or_add( { bookmark_loop_row_setting, "client", "Practice", "Loop between bookmarks",
+
+		m_tool_settings[ 3 ] = find_or_add( config,
+		                                    { bookmark_loop_row_setting, "client", "Practice", "Loop between bookmarks",
 		                                      "Plays the segment from bookmark 1 to bookmark 2 on this map over and "
 		                                      "over while on. The same as the Loop between bookmarks bind.",
 		                                      setting_type_t::toggle, 0.0, 0.0, 1.0, nullptr } );
-		// #309: the loop between two split zones, picked from the map's
-		// split set (the lists change with the map, see refresh_zones).
+	}
+
+	// the loop between two split zones, picked from the map's
+	// split set (the lists change with the map, see refresh_zones).
+	void Practice::add_loop_settings( Config& config ) {
 		setting_info_t zone{ split_loop_start_setting,
 		                     "client",
 		                     "Practice",
@@ -104,35 +134,34 @@ namespace p2sr::practice {
 		                     first_zone_choice };
 		zone.m_choices       = m_zones.start_choices( );
 		zone.m_choice_count  = SplitZones::choice_count;
-		m_loop_start_setting = find_or_add( zone );
+		m_loop_start_setting = find_or_add( config, zone );
 		zone.m_name          = split_loop_end_setting;
 		zone.m_label         = "Loop end split";
 		zone.m_description   = "The split zone that ends a pass of Loop between splits.";
 		zone.m_default_text  = next_zone_choice;
 		zone.m_choices       = m_zones.end_choices( );
-		m_loop_end_setting   = find_or_add( zone );
-		// #547: custom EHM's slot (one of the server's 8192) and serial (15
+		m_loop_end_setting   = find_or_add( config, zone );
+	}
+
+	void Practice::add_server_settings( Config& config ) {
+		// custom EHM's slot (one of the server's 8192) and serial (15
 		// bits; 16384 is the one that misreads a handle).
-		m_ehm_slot_setting   = find_or_add( { ehm_slot_setting, "client", "Practice", "EHM entity slot",
-		                                      "The entity slot, 0 to 8191, whose serial Set slot serial changes.",
-		                                      setting_type_t::integer, 0.0, 0.0, 8191.0, nullptr } );
-		m_ehm_serial_setting = find_or_add( { ehm_serial_setting, "client", "Practice", "EHM serial",
+		m_ehm_slot_setting = find_or_add( config, { ehm_slot_setting, "client", "Practice", "EHM entity slot",
+		                                            "The entity slot, 0 to 8191, whose serial Set slot serial changes.",
+		                                            setting_type_t::integer, 0.0, 0.0, 8191.0, nullptr } );
+
+		m_ehm_serial_setting = find_or_add( config,
+		                                    { ehm_serial_setting, "client", "Practice", "EHM serial",
 		                                      "The serial, 0 to 32767, Set slot serial gives the slot the next time "
 		                                      "its entity is removed. 16384 is the one that causes EHM.",
 		                                      setting_type_t::integer, 16384.0, 0.0, 32767.0, nullptr } );
-		// #1040: the host's say over its coop guest's bookmarks.
-		m_guest_bookmarks_setting = find_or_add( { guest_bookmarks_setting, "client", "Practice", "Guest bookmarks",
+
+		// the host's say over its coop guest's bookmarks.
+		m_guest_bookmarks_setting = find_or_add( config,
+		                                         { guest_bookmarks_setting, "client", "Practice", "Guest bookmarks",
 		                                           "In Practice mode, lets your coop guest load its bookmarks, which "
 		                                           "moves its player in your game. Off refuses them.",
 		                                           setting_type_t::toggle, 1.0, 0.0, 1.0, nullptr } );
-		const setting_id_t settings[]{ m_slot_setting,       m_savestate_slot_setting,  m_timescale_setting,
-		                               m_loop_start_setting, m_loop_end_setting,        m_ehm_slot_setting,
-		                               m_ehm_serial_setting, m_guest_bookmarks_setting, m_tool_settings[ 0 ],
-		                               m_tool_settings[ 1 ], m_tool_settings[ 2 ],      m_tool_settings[ 3 ] };
-		for( const setting_id_t setting : settings )
-			ok = ok && setting != invalid_setting;
-		m_installed = true;
-		return ok;
 	}
 
 	bool Practice::action( const char* name ) {
@@ -788,7 +817,7 @@ namespace p2sr::practice {
 		practice.segment( 4, arguments, &action_say, context );
 	}
 
-	// #309: the segment between the two split zones picked in Settings, or
+	// the segment between the two split zones picked in Settings, or
 	// the end of the loop.
 	void Practice::loop_splits_action( void* context ) {
 		auto& practice = *static_cast< Practice* >( context );
@@ -803,7 +832,7 @@ namespace p2sr::practice {
 		practice.segment( 4, arguments, &action_say, context );
 	}
 
-	// #547: custom EHM. the fixes own the server's entity removal; the key
+	// custom EHM. the fixes own the server's entity removal; the key
 	// asks them through their command, which prints what it did, and the
 	// player sees a toast.
 	void Practice::slot_serial_action( void* context ) {
@@ -826,5 +855,4 @@ namespace p2sr::practice {
 		if( practice.m_sources.m_toast )
 			practice.m_sources.m_toast( practice.m_sources.m_context, line );
 	}
-
 }

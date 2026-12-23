@@ -335,9 +335,16 @@ namespace p2sr::boards {
 		void         push_pbs( );
 		bool         waiting_since( std::int64_t first_ask ) const;
 		void         answer( board_result_t& result );
-		void         take( board_result_t& result );
-		void         take_scores( board_result_t& result );
-		void         take_changes( board_result_t& result );
+		// poll( )'s steps.
+		bool fetching_runs( ) const noexcept;
+		void take_answer( board_result_t& result );
+		void take_demo( board_result_t& result );
+		void take_segments( board_result_t& result );
+		void step_import( Leaderboard& source );
+		void show_progress( Leaderboard& source );
+		void take( board_result_t& result );
+		void take_scores( board_result_t& result );
+		void take_changes( board_result_t& result );
 		// the import: started once per player, its answers routed
 		// from poll, and its end reported.
 		void first_import( );
