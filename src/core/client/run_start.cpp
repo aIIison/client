@@ -10,6 +10,7 @@
 #include "game_state.h"
 #include "import_part.h"
 #include "menus_part.h"
+#include "part_callbacks.h"
 #include "settings_part.h"
 #include "text.h"
 #include "tools_part.h"
@@ -19,142 +20,251 @@
 #include <cstdio>
 #include <cstring>
 
+// starting a map and restarting a run, and what happens when a map loads and its level starts.
 namespace p2sr {
 
-	// challenge mode starts the way the game's challenge mode menu does.
-	// without that path (p2sr_status says why), and for every other start,
-	// the map loads and sv_bonus_challenge is set once it started
-	// (level_started): a level load recomputes it from the match session,
-	// and one left from a challenge mode run could otherwise keep it on.
+	namespace {
+		// an official map; challenge mode has only its chambers.
+		bool can_start( const char* map, bool challenge ) {
+			if( !map )
+				return false;
+
+			// every chamber is official.
+			if( find_cm_map( map ) )
+				return true;
+
+			// so are the maps between them, but they have no challenge mode.
+			return !challenge && find_transition_map( map );
+		}
+
+		bool same_map( const char* map, const char* other ) {
+			return map && std::strcmp( map, other ) == 0;
+		}
+	}
+
+	// -- starting a map --
+
 	bool RunPart::start_map( const char* map, bool challenge ) {
-		if( !map || ( challenge ? !find_cm_map( map ) : !find_cm_map( map ) && !find_transition_map( map ) ) )
+		// is it an official map?
+		if( !can_start( map, challenge ) )
 			return false;
 
-		// a coop map never starts in single player: only the host of
-		// a coop session with its partner there starts one, and changelevel
-		// keeps the partner where disconnect and the challenge mode menu's
-		// path would drop them.
-		const bool coop = cm::coop_map( map );
-		if( coop &&
-		    !cm::coop_partner_ready( m_client->game_state( ).m_coop_role, m_client->game( ).m_engine.coop_partner( ) ) )
+		EngineBridge& engine = m_client->game( ).m_engine;
+		const bool    coop   = cm::coop_map( map );
+
+		// a coop map never starts in single player.
+		if( coop && !partner_ready( ) )
 			return false;
 
-		// the game's own challenge mode session keeps it on by itself.
-		if( !coop && challenge && m_client->game( ).m_engine.start_challenge_mode( map ) ) {
-			m_start_map[ 0 ] = '\0';
-			m_client->game( ).m_engine.challenge_at_level_init( nullptr, false );
+		// the game's own challenge mode session keeps challenge mode on by itself.
+		if( !coop && challenge && engine.start_challenge_mode( map ) ) {
+			forget_start_map( );
 			return true;
 		}
 
-		// a map command straight from a challenge mode session ends in a
-		// fatal error in client.dll (seen in game); leaving the map
-		// first doesn't. at the menu it does nothing.
+		// changelevel keeps the partner. alone, the map is left first: a map command
+		// straight from a challenge mode session ends in a fatal error in client.dll.
 		char command[ 96 ];
 		std::snprintf( command, sizeof( command ), "%s %s", coop ? "changelevel" : "disconnect; map", map );
-		if( !m_client->game( ).m_engine.run_command( command ) )
+
+		if( !engine.run_command( command ) )
 			return false;
 
+		// a level load resets challenge mode, so its start sets it (keep_challenge_mode).
 		copy_text( m_start_map, map );
 		m_start_challenge = challenge;
 
 		// a coop map's end flags need it before the level spawns.
-		m_client->game( ).m_engine.challenge_at_level_init( coop ? map : nullptr, challenge );
+		engine.challenge_at_level_init( coop ? map : nullptr, challenge );
 		return true;
 	}
 
-	bool RunPart::play_chamber( const char* map ) {
-		return m_client->menus( ).m_preflight.start( { []( void* context, const char* target, const char* ) {
-			                                              return static_cast< Client* >( context )->run( ).start_map(
-			                                                  target, true );
-		                                              },
-		                                               m_client, map, nullptr } );
+	// only the host starts a coop map, with its partner there.
+	bool RunPart::partner_ready( ) const {
+		const coop_role_t    role    = m_client->game_state( ).m_coop_role;
+		const coop_partner_t partner = m_client->game( ).m_engine.coop_partner( );
+
+		return cm::coop_partner_ready( role, partner );
 	}
 
-	bool RunPart::request_restart( bool resume ) {
-		static constexpr auto restart = []( void* context, const char*, const char* ) {
-			return static_cast< Client* >( context )->run( ).m_restart.request( );
-		};
-		static constexpr auto resume_restart = []( void* context, const char*, const char* ) {
-			auto& client = *static_cast< Client* >( context );
-			return client.menus( ).resume_game( ) && client.run( ).m_restart.request( );
-		};
+	void RunPart::forget_start_map( ) {
+		m_start_map[ 0 ] = '\0';
+		m_client->game( ).m_engine.challenge_at_level_init( nullptr, false );
+	}
 
+	bool RunPart::play_chamber( const char* map ) {
+		// the check starts it once nothing holds the run.
+		preflight::start_t start{ };
+		start.m_run     = run_callback< &RunPart::start_chamber >;
+		start.m_context = m_client;
+		start.m_target  = map;
+
+		return m_client->menus( ).m_preflight.start( start );
+	}
+
+	bool RunPart::start_chamber( const char* map, const char* ) {
+		return start_map( map, true );
+	}
+
+	// -- restarting --
+
+	bool RunPart::request_restart( bool resume ) {
 		// nothing to restart: the restart says why, and nothing waits.
 		if( m_restart.plan( ).m_kind == restart::reset_kind_t::unavailable )
 			return m_restart.request( );
 
-		return m_client->menus( ).m_preflight.start(
-		    { resume ? +resume_restart : +restart, m_client, nullptr, nullptr } );
+		// the check restarts it once nothing holds the run.
+		preflight::start_t start{ };
+		start.m_context = m_client;
+
+		// from the pause menu, the game has to run first.
+		if( resume )
+			start.m_run = run_callback< &RunPart::resume_and_restart >;
+		else
+			start.m_run = run_callback< &RunPart::restart_now >;
+
+		return m_client->menus( ).m_preflight.start( start );
 	}
 
+	bool RunPart::restart_now( const char*, const char* ) {
+		return m_restart.request( );
+	}
+
+	bool RunPart::resume_and_restart( const char*, const char* ) {
+		return m_client->menus( ).resume_game( ) && m_restart.request( );
+	}
+
+	// -- a level starts --
+
 	void RunPart::level_started( const char* map ) {
+		SettingsPart& settings = m_client->settings( );
+
+		// a clean level takes the session's cheat mark away.
 		m_client->coop( ).clear_session_cheats( map );
-		m_client->settings( ).remember_options( );
-		m_client->settings( ).restore_options( true );
-		m_client->settings( ).m_cvar_rows.level_started( );
 
-		// the client's old key settings become game binds
-		// once. not on the first frame: the game runs its config,
-		// which starts with unbindall, a little later (a game run saw a
-		// bind made then wiped), and by a level start it surely has.
-		if( !m_client->settings( ).m_old_keys_moved ) {
-			m_client->settings( ).m_old_keys_moved = true;
-			game_options::sources_t binds{ };
-			binds.m_binding = member_callback< &Client::game, &GamePart::m_engine, &EngineBridge::key_binding >;
-			binds.m_command = member_callback< &Client::run_command >;
-			binds.m_context = m_client;
-			game_options::move_old_commands( binds );
-			const std::size_t moved = game_options::move_old_keys( m_client->config( ), binds );
-			if( moved > 0 )
-				console_detail( "[p2sr] binds: %u keys of the client's old key settings are game binds now (the "
-				                "Controls page lists them)\n",
-				                static_cast< unsigned >( moved ) );
-		}
+		// the player's options, which the level start may have reset.
+		settings.remember_options( );
+		settings.restore_options( true );
+		settings.m_cvar_rows.level_started( );
 
-		// Practice's Edit triggers started this map: that editor opens now.
-		if( m_client->tools( ).m_edit_triggers_map[ 0 ] ) {
-			const bool edit = map && std::strcmp( map, m_client->tools( ).m_edit_triggers_map ) == 0;
-			m_client->tools( ).m_edit_triggers_map[ 0 ] = '\0';
-			if( edit )
-				m_client->tools( ).open_trigger_editor( );
-		}
+		// what waited for this start.
+		move_old_keys_once( );
+		open_awaited_editor( map );
+		keep_challenge_mode( map );
+	}
 
+	// the client's old key settings become game binds. at the first frame it would be too
+	// early: the game's config runs a little later and starts with unbindall.
+	void RunPart::move_old_keys_once( ) {
+		SettingsPart& settings = m_client->settings( );
+
+		// once per session.
+		if( settings.m_old_keys_moved )
+			return;
+
+		settings.m_old_keys_moved = true;
+
+		// how to read a bind and set one.
+		game_options::sources_t binds{ };
+		binds.m_context = m_client;
+		binds.m_binding = engine_callback< &EngineBridge::key_binding >;
+		binds.m_command = member_callback< &Client::run_command >;
+
+		// move them.
+		game_options::move_old_commands( binds );
+		const std::size_t moved = game_options::move_old_keys( m_client->config( ), binds );
+
+		// tell the player where they are now.
+		if( moved > 0 )
+			console_detail( "[p2sr] binds: %u keys of the client's old key settings are game binds now (the "
+			                "Controls page lists them)\n",
+			                static_cast< unsigned >( moved ) );
+	}
+
+	// Practice's Edit triggers started a map: its editor opens there. any other map ends the wait.
+	void RunPart::open_awaited_editor( const char* map ) {
+		ToolsPart& tools = m_client->tools( );
+
+		// is an editor waiting for its map?
+		if( !tools.m_edit_triggers_map[ 0 ] )
+			return;
+
+		// it waits for one map load only.
+		const bool arrived = same_map( map, tools.m_edit_triggers_map );
+
+		tools.m_edit_triggers_map[ 0 ] = '\0';
+
+		// this is the map: open it.
+		if( arrived )
+			tools.open_trigger_editor( );
+	}
+
+	// every start of the map from start_map sets challenge mode again, a restart too. another map ends that.
+	void RunPart::keep_challenge_mode( const char* map ) {
+		// did start_map load a map?
 		if( !m_start_map[ 0 ] )
 			return;
 
-		// every start of that level, a restart too, since a level load
-		// resets it; another map ends it.
-		if( map && std::strcmp( map, m_start_map ) == 0 )
-			m_client->game( ).m_engine.run_command( m_start_challenge ? "sv_bonus_challenge 1"
-			                                                          : "sv_bonus_challenge 0" );
-		else {
-			m_start_map[ 0 ] = '\0';
-			m_client->game( ).m_engine.challenge_at_level_init( nullptr, false );
+		// another map: it is over.
+		if( !same_map( map, m_start_map ) ) {
+			forget_start_map( );
+			return;
 		}
+
+		// the same map: set it again.
+		const char* command = m_start_challenge ? "sv_bonus_challenge 1" : "sv_bonus_challenge 0";
+
+		m_client->game( ).m_engine.run_command( command );
 	}
 
-	// once per map load, never during the level: the set is read from disk here.
-	void RunPart::map_loaded( const char* map ) {
-		// a recorded partner's session doesn't go on out of challenge mode. a
-		// map started here gets it for sure only at its level start (level_started).
-		const bool started = map && std::strcmp( map, m_start_map ) == 0;
-		if( m_client->coop( ).m_recorded_partner.session( ) &&
-		    !( started ? m_start_challenge : m_client->game_state( ).m_challenge_mode ) )
-			m_client->coop( ).m_recorded_partner.stop( );
+	// -- a map loads --
 
-		// a cfg the player ran by hand bound imported keys again.
+	void RunPart::map_loaded( const char* map ) {
+		// the partner leaves when challenge mode ends.
+		end_partner_session( map );
+
+		// a cfg the player ran by hand may have bound imported keys again.
 		m_client->imports( ).keep_imported_binds( );
-		const bool coop = m_client->game_state( ).m_coop_role != coop_role_t::none;
-		if( m_client->tools( ).m_triggers.load_map( m_client->user_data( ).c_str( ),
-		                                            m_client->feature_active( feature_t::triggers ) ? map : nullptr,
-		                                            coop, timer::cm_category ) )
+
+		// the map's split triggers.
+		load_triggers( map );
+	}
+
+	// a recorded partner's session doesn't go on out of challenge mode.
+	void RunPart::end_partner_session( const char* map ) {
+		recorded_partner::RecordedPartner& partner = m_client->coop( ).m_recorded_partner;
+
+		// is there a session to end?
+		if( !partner.session( ) )
+			return;
+
+		// a map from start_map gets challenge mode only at its level start.
+		const bool started   = same_map( map, m_start_map );
+		const bool challenge = started ? m_start_challenge : m_client->game_state( ).m_challenge_mode;
+
+		// without challenge mode the partner goes.
+		if( !challenge )
+			partner.stop( );
+	}
+
+	// reads the map's set from disk, so only here, never during the level.
+	void RunPart::load_triggers( const char* map ) {
+		triggers::Matcher& triggers  = m_client->tools( ).m_triggers;
+		const char*        user_data = m_client->user_data( ).c_str( );
+
+		// with the row off, no map has a set.
+		const bool active = m_client->feature_active( feature_t::triggers );
+		const bool coop   = m_client->game_state( ).m_coop_role != coop_role_t::none;
+
+		// read it.
+		if( triggers.load_map( user_data, active ? map : nullptr, coop, timer::cm_category ) )
 			return;
 
 		// a broken file is the player's to fix, so they hear about it.
-		console_print( "[p2sr] triggers: %s\n", m_client->tools( ).m_triggers.status( ) );
+		console_print( "[p2sr] triggers: %s\n", triggers.status( ) );
+
 		char toast[ 192 ];
-		std::snprintf( toast, sizeof( toast ), "This map's split triggers couldn't be read: %s",
-		               m_client->tools( ).m_triggers.status( ) );
+		std::snprintf( toast, sizeof( toast ), "This map's split triggers couldn't be read: %s", triggers.status( ) );
 		m_client->ui( ).toast( toast, toast_t::warning );
 	}
 }
