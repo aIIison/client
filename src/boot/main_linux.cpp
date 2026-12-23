@@ -18,10 +18,9 @@
 #include <string>
 #include <vector>
 
-// the Linux boot step, which the desktop entry (or Steam's %command% after it) runs: it
-// puts the core in LD_PRELOAD, adds the default switches after the game's start script
-// and becomes that command. the dynamic loader then starts the core inside
-// portal2_linux before the game's own code runs (docs/re/loader.md).
+// the Linux boot step, which the desktop entry (or Steam's %command% after it) runs: it puts the core in
+// LD_PRELOAD, adds the default switches after the game's start script and becomes that command. the dynamic
+// loader then starts the core inside portal2_linux before the game's own code runs (docs/re/loader.md).
 namespace p2sr::boot {
 	namespace {
 		constexpr const char* core_name = "p2sr_core.so";

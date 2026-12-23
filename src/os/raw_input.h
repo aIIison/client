@@ -6,10 +6,9 @@
 #include <cstring>
 #include <memory>
 
-// the mouse's raw input on a thread of its own, so a 4000 Hz mouse doesn't cost
-// the game thread thousands of messages a second (docs/re/raw_mouse.md). the
-// decoding is plain code, so its tests run on every OS; the thread is Windows
-// only (raw_input_windows.cpp) and never starts on Linux.
+// the mouse's raw input on a thread of its own, so a 4000 Hz mouse doesn't cost the game thread
+// thousands of messages a second (docs/re/raw_mouse.md). the decoding is plain code, so its tests
+// run on every OS; the thread is Windows only (raw_input_windows.cpp) and never starts on Linux.
 namespace p2sr::os {
 
 	// the parts of RAWINPUT the decoding reads, by the Windows SDK's values
@@ -55,10 +54,9 @@ namespace p2sr::os {
 		std::int16_t  m_button_data;  // the wheel's delta while wheel or hwheel is set
 	};
 
-	// calls visit( record ) for each mouse report among the count records of
-	// a GetRawInputBuffer read, laid out with the given header size; other
-	// devices' records are stepped over. stops at a record that doesn't fit.
-	// returns how many records were stepped through.
+	// calls visit( record ) for each mouse report among the count records of a GetRawInputBuffer
+	// read, laid out with the given header size; other devices' records are stepped over. stops at
+	// a record that doesn't fit. returns how many records were stepped through.
 	template < typename visit_t >
 	std::uint32_t for_each_raw_mouse( const std::uint8_t* data, std::size_t size, std::uint32_t count,
 	                                  std::uint32_t header_size, visit_t&& visit ) noexcept {
@@ -189,10 +187,9 @@ namespace p2sr::os {
 		bool          m_swapped;        // SM_SWAPBUTTON: the left and right messages trade places
 	};
 
-	// the legacy button and wheel messages Windows would have made for raw reports,
-	// while the mouse is registered with RIDEV_NOLEGACY and it makes none. it
-	// tracks the buttons held, which every message carries, and the last press for
-	// double clicks. the thread's own state; not thread safe.
+	// the legacy button and wheel messages Windows would have made for raw reports, while the mouse is
+	// registered with RIDEV_NOLEGACY and it makes none. it tracks the buttons held, which every message
+	// carries, and the last press for double clicks. the thread's own state; not thread safe.
 	class LegacyMouse {
 	public:
 		// start from the buttons held now (MK_ flags), with no last press.
@@ -321,11 +318,9 @@ namespace p2sr::os {
 		std::int32_t  m_last_y{ };
 	};
 
-	// the thread that owns the mouse's raw input (Windows; on Linux start fails).
-	// the mouse's reports go to its own window instead of the game's, and their
-	// deltas to the RawMouseDeltas it was given while the game is in front. while
-	// the game also holds the mouse, Windows makes no legacy messages, and the
-	// thread posts the button and wheel ones itself (LegacyMouse).
+	// the thread that owns the mouse's raw input (docs/re/raw_mouse.md); on Linux start fails.
+	// the reports go to its own window and their deltas to the RawMouseDeltas it was given
+	// while the game is in front; button and wheel messages it posts itself (LegacyMouse).
 	class RawInputThread {
 	public:
 		RawInputThread( );

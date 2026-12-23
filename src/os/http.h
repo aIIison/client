@@ -53,11 +53,9 @@ namespace p2sr::os {
 	// Runtime or the system. never loads anything twice.
 	bool http_available( ) noexcept;
 
-	// perform one GET and wait for it: a blocking call meant for a worker
-	// thread, never the game thread. accepts gzip and deflate and decodes
-	// them before the sink sees the body, follows redirects, and verifies
-	// TLS with the system's certificates. any thread may call it; requests
-	// on different threads run independently.
+	// perform one GET and wait for it: a blocking call meant for a worker thread, never the game thread. accepts
+	// gzip and deflate and decodes them before the sink sees the body, follows redirects, and verifies TLS with the
+	// system's certificates. any thread may call it; requests on different threads run independently.
 	http_response_t http_get( const http_request_t& request );
 
 	// the name of a status, for logs and p2sr_status.

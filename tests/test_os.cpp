@@ -20,6 +20,7 @@
 #include <cstring>
 #include <filesystem>
 #include <fstream>
+#include <functional>
 #include <initializer_list>
 #include <string>
 #include <thread>
@@ -104,6 +105,27 @@ namespace p2sr::tests {
 			       !os::allocate_pages( 0, os::protection_t::read );
 		}
 
+		struct module_walk_t {
+			std::uintptr_t m_self;
+			std::size_t    m_count;
+			bool           m_found;
+			bool           m_named;
+		};
+
+		bool note_module( const os::module_info_t& module, void* data ) {
+			auto& walk = *static_cast< module_walk_t* >( data );
+			++walk.m_count;
+			walk.m_found = walk.m_found || ( module.m_base == walk.m_self && module.m_size > 0 );
+			walk.m_named = walk.m_named && module.m_path;
+
+			return true;
+		}
+
+		bool stop_at_first( const os::module_info_t&, void* count ) {
+			++*static_cast< std::size_t* >( count );
+			return false;
+		}
+
 		// the running executable is found by name, by path and by address.
 		bool test_module_lookup( ) {
 			const std::string path = os::executable_path( );
@@ -116,33 +138,14 @@ namespace p2sr::tests {
 			    os::module_path( self ) != path )
 				return false;
 
-			struct context_t {
-				std::uintptr_t m_self;
-				std::size_t    m_count;
-				bool           m_found;
-				bool           m_named;
-			} context{ self, 0, false, true };
-			os::for_each_module(
-			    []( const os::module_info_t& module, void* data ) {
-				    auto& state = *static_cast< context_t* >( data );
-				    ++state.m_count;
-				    state.m_found = state.m_found || ( module.m_base == state.m_self && module.m_size > 0 );
-				    state.m_named = state.m_named && module.m_path;
-
-				    return true;
-			    },
-			    &context );
+			module_walk_t walk{ self, 0, false, true };
+			os::for_each_module( &note_module, &walk );
 
 			// returning false stops the walk.
 			std::size_t first_only{ };
-			os::for_each_module(
-			    []( const os::module_info_t&, void* data ) {
-				    ++*static_cast< std::size_t* >( data );
-				    return false;
-			    },
-			    &first_only );
+			os::for_each_module( &stop_at_first, &first_only );
 
-			return context.m_found && context.m_named && context.m_count > 1 && first_only == 1 &&
+			return walk.m_found && walk.m_named && walk.m_count > 1 && first_only == 1 &&
 			       !os::find_module( "p2sr_no_such_module" ) && !os::find_module( nullptr ) &&
 			       !os::module_containing( nullptr );
 		}
@@ -368,7 +371,7 @@ namespace p2sr::tests {
 			       os::display_sizes( sizes, 0 ) == 0;
 		}
 
-		// #417: waits up to two seconds for the watch to count past since.
+		// waits up to two seconds for the watch to count past since.
 		bool counted_past( const os::FolderWatch& watch, std::uint64_t since ) {
 			for( int tries = 0; tries < 200; ++tries ) {
 				if( watch.changes( ) > since )
@@ -501,6 +504,11 @@ namespace p2sr::tests {
 			return true;
 		}
 
+		void add_deltas( os::RawMouseDeltas& deltas, int times ) {
+			for( int index = 0; index < times; ++index )
+				deltas.add( 3, -2 );
+		}
+
 		// the packed sums: both halves at once, wrapping as the game's ints
 		// do, and zero after a take; adds from another thread all arrive.
 		bool test_raw_mouse_deltas( ) {
@@ -527,10 +535,7 @@ namespace p2sr::tests {
 				return false;
 
 			constexpr int adds{ 20000 };
-			std::thread   adder{ [ & ] {
-                for( int index = 0; index < adds; ++index )
-                    deltas.add( 3, -2 );
-            } };
+			std::thread   adder{ &add_deltas, std::ref( deltas ), adds };
 			std::int64_t  sum_x{ };
 			std::int64_t  sum_y{ };
 			while( sum_x < adds * 3 ) {

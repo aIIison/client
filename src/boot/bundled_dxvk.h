@@ -4,10 +4,9 @@
 
 #include <string>
 
-// the newer DXVK that comes with the client (newer_dxvk), which scripts/lib/dxvk.ps1
-// fetches. the game's own is never replaced: this copy is loaded first, while the
-// client starts, and the loader gives the game the module already loaded under that
-// name (docs/re/renderer.md).
+// the newer DXVK that comes with the client (newer_dxvk), which scripts/lib/dxvk.ps1 fetches.
+// the game's own is never replaced: this copy is loaded first, while the client starts, and the
+// loader gives the game the module already loaded under that name (docs/re/renderer.md).
 namespace p2sr::boot {
 	// the module name shaderapivk imports DXVK by, and where the bundled
 	// copy sits in the client folder (os/dxvk.h).

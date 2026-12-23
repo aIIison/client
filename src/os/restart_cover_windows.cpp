@@ -92,10 +92,9 @@ namespace p2sr::os {
 			return info.rcMonitor;
 		}
 
-		// the bar in the picture, found by its pixels: the switching screen's
-		// meter (screens/boot/boot.rcss), a rounded track with a rounded fill
-		// from its left end. the cover moves the fill's end by repeating a
-		// column of its body and shifting its rounded end.
+		// the bar in the picture, found by its pixels: the switching screen's meter
+		// (screens/boot/boot.rcss), a rounded track with a rounded fill from its left end. the cover
+		// moves the fill's end by repeating a column of its body and shifting its rounded end.
 		struct bar_t {
 			bool         m_found{ };
 			std::int32_t m_top{ }, m_bottom{ };  // rows, bottom exclusive

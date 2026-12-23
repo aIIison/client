@@ -4,10 +4,9 @@
 
 #include <cstdint>
 
-// the few Vulkan declarations the client's layer (vulkan_layer.h) uses, written from the
-// public Vulkan specification and its loader-layer interface (vk_layer.h) instead of
-// vendoring the headers. names and values are the specification's. its VKAPI_CALL is
-// P2SR_STDCALL (os/abi.h).
+// the few Vulkan declarations the client's layer (vulkan_layer.h) uses, written from the public
+// Vulkan specification and its loader-layer interface (vk_layer.h) instead of vendoring the
+// headers. names and values are the specification's. its VKAPI_CALL is P2SR_STDCALL (os/abi.h).
 namespace p2sr::vk {
 	using VkResult = std::int32_t;
 	using VkBool32 = std::uint32_t;

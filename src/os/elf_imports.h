@@ -12,11 +12,9 @@ namespace p2sr::os {
 		void*       m_replacement;
 	};
 
-	// make the module's own imports of these names lead to the replacements;
-	// no other module is affected. for a module that was just mapped
-	// (watch_library_loads), before any of its code runs. reads only the
-	// module's image, so it is safe inside the dynamic loader. false when the
-	// image has no dynamic symbols or can't be written.
+	// make the module's own imports of these names lead to the replacements; no other module is affected. for a module
+	// that was just mapped (watch_library_loads), before any of its code runs. reads only the module's image, so it is
+	// safe inside the dynamic loader. false when the image has no dynamic symbols or can't be written.
 	bool redirect_imports( std::uintptr_t base, const import_t* imports, std::size_t count ) noexcept;
 
 	// the address of a function the module at base exports, read from its

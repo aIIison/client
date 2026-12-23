@@ -109,21 +109,16 @@ namespace p2sr::os {
 	// the thread that owns the window, the game's main thread.
 	using input_fn_t = bool ( * )( void* context, const input_event_t& event );
 
-	// events the game gets even when the listener consumed them: focus
-	// changes, and key releases. the engine hands a release only to whoever
-	// took the key's press, so a key held in a map when a screen opens is let
-	// go there (+forward ends), and a release of a key whose press a screen
-	// took is ignored. that is how the game's own console lets go of held
-	// keys (docs/re/console.md, "Key releases").
+	// events the game gets even when the listener consumed them. a release ends a key held in
+	// the map when a screen opens; the engine drops it when it didn't see the press
+	// (docs/re/console.md, "Key releases").
 	inline bool always_reaches_game( input_kind_t kind ) noexcept {
 		return kind == input_kind_t::focus_lost || kind == input_kind_t::key_up;
 	}
 
-	// route a window's mouse and keyboard input through listener first. window
-	// is the native handle the renderer reports: an HWND on Windows, the
-	// SDL_Window* DXVK-native was given on Linux. one window at a time; false
-	// when the window is invalid, already subscribed, or input can't be
-	// intercepted on this OS yet.
+	// route a window's mouse and keyboard input through listener first. window is the native handle the
+	// renderer reports: an HWND on Windows, the SDL_Window* DXVK-native was given on Linux. one window at a
+	// time; false when the window is invalid, already subscribed, or input can't be intercepted on this OS yet.
 	bool subscribe_window_input( void* window, input_fn_t listener, void* context ) noexcept;
 
 	// stop routing; safe to call when not subscribed. if something else
@@ -131,12 +126,8 @@ namespace p2sr::os {
 	// everything through, so the chain is never broken.
 	void unsubscribe_window_input( ) noexcept;
 
-	// take the routing out of the window's chain, then put it back first: around a
-	// change that hooks or unhooks the window's handler itself. DXVK does for
-	// exclusive fullscreen, and unhooks only while its handler is still first; with
-	// ours above it, its own stays and the keyboard and Alt+F4 go dead.
-	//
-	// the listener stays subscribed; nothing reaches it in between. safe to call
+	// take the routing out of the window's chain, then put it back first: around DXVK's change
+	// into or out of exclusive fullscreen (docs/re/renderer.md, "Present, Reset"). safe
 	// when not subscribed; nothing to do on Linux (SDL's event filter).
 	void suspend_window_input( ) noexcept;
 	void resume_window_input( ) noexcept;

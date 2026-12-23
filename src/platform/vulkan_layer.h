@@ -16,12 +16,9 @@ namespace p2sr {
 	struct layer_instance_t;
 	struct layer_device_t;
 
-	// the client's Vulkan layer, between DXVK and the driver (docs/re/latency.md): the core
-	// is its library. it turns on the vendors' low latency, which DXVK never does, gives a
-	// window vsync, and times when each traced frame is shown.
-	//
-	// anything missing (the layer, an extension, a driver call) leaves the client's own
-	// pacing in charge, and problem( ) says why.
+	// the client's Vulkan layer, between DXVK and the driver (docs/re/latency.md), whose library
+	// is the core: the vendors' low latency, a window's vsync and the display times. anything
+	// missing leaves the client's own pacing in charge, and problem( ) says why.
 	class VulkanLayer {
 	public:
 		// ---- the loader's side: vulkan_layer.cpp ----------------------------

@@ -30,12 +30,9 @@ namespace p2sr {
 
 	const char* render_state_text( render_state_t state ) noexcept;
 
-	// the UI's way onto the screen: draws it from the Present of the game's D3D9 device on
-	// DXVK (docs/re/renderer.md).
-	//
-	// the core loads before the engine, so a watcher thread waits for the renderer's modules
-	// and the device, checks the module chain and hooks the device's vtable. a wrong chain or
-	// a missing device leaves the game as it is.
+	// draws the UI from the Present of the game's D3D9 device on DXVK (docs/re/renderer.md). the
+	// core loads before the engine, so a watcher thread waits for the renderer and hooks the
+	// device. a wrong module chain or no device leaves the game as it is.
 	class RenderHook {
 	public:
 		// how long the watcher waits between looks, and how long in all.
@@ -75,7 +72,7 @@ namespace p2sr {
 		}
 
 		// null takes any of these three out; until then the object outlives the hook's use.
-		//
+
 		// the display adjustments' passes run from this hook's Present and Reset: their
 		// scaled-view expansion before the UI, the gamma pass after it.
 		void set_display( DisplayAdjustments* display ) noexcept {

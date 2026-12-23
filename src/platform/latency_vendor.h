@@ -44,11 +44,8 @@ namespace p2sr {
 	latency_choice_t choose_latency_path( const latency_device_t& device ) noexcept;
 
 	// the present id a Present carries (VkPresentIdKHR), strictly above the last one as Vulkan
-	// requires. frames' own ids are a stride apart, so the Presents without a frame (a load's)
-	// take the ids between two.
-	//
-	// a frame whose id isn't above the last one any more (more than a stride of loading
-	// Presents) takes the next free id, and its markers simply don't match it.
+	// requires: a frame's own, a stride apart, or for a Present without a frame (a load's), and
+	// a frame whose id was passed already, the next free one.
 	constexpr std::uint64_t frame_id_stride{ 1024 };
 
 	constexpr std::uint64_t frame_present_id( std::uint64_t frame ) noexcept {
@@ -57,15 +54,9 @@ namespace p2sr {
 
 	std::uint64_t next_present_id( std::uint64_t last, std::uint64_t frame ) noexcept;
 
-	// which game frame each Present of the game's device shows, so the Reflex markers of one
-	// frame and its Present carry one id. begin and end run on the game thread, present on the
-	// presenting thread.
-	//
-	// - a Present on the game thread (queued rendering off, a load) shows the running frame,
-	//   once.
-	// - one on the render thread (mat_queue_mode 2) shows the oldest frame that ended and has
-	//   no Present yet. a frame that never got one expires after stale_ns, so the pairing heals
-	//   by itself.
+	// which game frame each Present of the game's device shows, so the frame's Reflex markers
+	// and its Present carry one id (docs/re/latency.md, "Frame ids and markers"). begin and end
+	// run on the game thread, present on the presenting thread.
 	class LatencyFrames {
 	public:
 		static constexpr std::int64_t stale_ns{ 100'000'000 };
@@ -76,7 +67,9 @@ namespace p2sr {
 		// the running frame ended at now (steady clock, ns).
 		void end( std::int64_t now ) noexcept;
 
-		// the frame a Present at now shows; 0 for none.
+		// the frame a Present at now shows, 0 for none: on the game thread the running one, once;
+		// on the render thread (mat_queue_mode 2) the oldest that ended within stale_ns and has
+		// no Present yet.
 		std::uint64_t present( bool game_thread, std::int64_t now ) noexcept;
 
 		// the frame begin( ) gives next.
@@ -109,12 +102,8 @@ namespace p2sr {
 	};
 
 	// which game frames each vkQueuePresentKHR shows: hand on the presenting thread, take on
-	// DXVK's.
-	//
-	// DXVK presents a D3D9 Present later, on its own thread, in order and at most once, so each
-	// vkQueuePresentKHR takes the oldest. it presents none when it couldn't take a swapchain
-	// image, but then it recreates the swapchain first: that drops the older ones (resync), as
-	// everything before was shown or never will be.
+	// DXVK's, which presents them later in order. it skips one only when it recreates the
+	// swapchain, and what was handed over before that never shows (resync).
 	class PresentHandoff {
 	public:
 		// a D3D9 Present of these frames starts; its sequence number.

@@ -418,7 +418,7 @@ namespace p2sr::os {
 			std::size_t            fresh_count = 0;
 			static const link_map* now[ max_objects ];
 
-			std::size_t            count = 0;
+			std::size_t count = 0;
 			for( const link_map* object = g_debug->r_map; object && count < max_objects; object = object->l_next ) {
 				now[ count++ ] = object;
 
@@ -445,8 +445,8 @@ namespace p2sr::os {
 			static constexpr std::uint8_t endbr[]{ 0xf3, 0x0f, 0x1e, 0xfb };
 			const bool                    marked = std::memcmp( code, endbr, sizeof( endbr ) ) == 0;
 
-			const std::uint8_t* const     body   = code + ( marked ? sizeof( endbr ) : 0 );
-			const bool                    returns = body[ 0 ] == 0xc3 || ( body[ 0 ] == 0xf3 && body[ 1 ] == 0xc3 );
+			const std::uint8_t* const body    = code + ( marked ? sizeof( endbr ) : 0 );
+			const bool                returns = body[ 0 ] == 0xc3 || ( body[ 0 ] == 0xf3 && body[ 1 ] == 0xc3 );
 			if( !returns )
 				return false;
 

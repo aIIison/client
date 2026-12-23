@@ -15,7 +15,7 @@ namespace p2sr {
 			function = reinterpret_cast< function_t >( device.m_next( device.m_device, name ) );
 		}
 
-		bool has_extension( const std::vector< VkExtensionProperties >& extensions, const char* name ) noexcept {
+		bool lists_extension( const std::vector< VkExtensionProperties >& extensions, const char* name ) noexcept {
 			for( const VkExtensionProperties& extension : extensions )
 				if( std::strcmp( extension.extensionName, name ) == 0 )
 					return true;
@@ -67,9 +67,9 @@ namespace p2sr {
 		// the two vendors' features, asked for only where the extension is there.
 		void read_features( const layer_instance_t& instance, VkPhysicalDevice physical,
 		                    const std::vector< VkExtensionProperties >& extensions, latency_device_t& device ) {
-			const bool has_present_id = has_extension( extensions, khr_present_id_name );
-			const bool has_anti_lag   = has_extension( extensions, amd_anti_lag_name );
-			if( !instance.m_features || ( !has_present_id && !has_anti_lag ) )
+			const bool id_listed  = lists_extension( extensions, khr_present_id_name );
+			const bool lag_listed = lists_extension( extensions, amd_anti_lag_name );
+			if( !instance.m_features || ( !id_listed && !lag_listed ) )
 				return;
 
 			// VkPhysicalDeviceFeatures2: the head, then 55 flags; room to spare.
@@ -79,23 +79,23 @@ namespace p2sr {
 			} features{ };
 			features.m_head.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_FEATURES_2;
 
-			VkPhysicalDeviceFlagFeature present_id{ };
-			VkPhysicalDeviceFlagFeature anti_lag{ };
-			present_id.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_PRESENT_ID_FEATURES_KHR;
-			anti_lag.sType   = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_ANTI_LAG_FEATURES_AMD;
+			VkPhysicalDeviceFlagFeature id_feature{ };
+			VkPhysicalDeviceFlagFeature lag_feature{ };
+			id_feature.sType  = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_PRESENT_ID_FEATURES_KHR;
+			lag_feature.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_ANTI_LAG_FEATURES_AMD;
 
 			void** tail = &features.m_head.pNext;
-			if( has_present_id ) {
-				*tail = &present_id;
-				tail  = &present_id.pNext;
+			if( id_listed ) {
+				*tail = &id_feature;
+				tail  = &id_feature.pNext;
 			}
 
-			if( has_anti_lag )
-				*tail = &anti_lag;
+			if( lag_listed )
+				*tail = &lag_feature;
 
 			instance.m_features( physical, &features );
-			device.m_present_id = has_present_id && present_id.enabled;
-			device.m_anti_lag   = has_anti_lag && anti_lag.enabled;
+			device.m_present_id = id_listed && id_feature.enabled;
+			device.m_anti_lag   = lag_listed && lag_feature.enabled;
 		}
 
 		// the path of DXVK's first adapter: the first discrete GPU, else the first.
@@ -212,7 +212,7 @@ namespace p2sr {
 			device.m_vendor = read_properties( instance, physical ).vendorID;
 
 		const std::vector< VkExtensionProperties > extensions = read_extensions( instance, physical );
-		device.m_low_latency2                                 = has_extension( extensions, nv_low_latency2_name );
+		device.m_low_latency2                                 = lists_extension( extensions, nv_low_latency2_name );
 		read_features( instance, physical, extensions, device );
 
 		return device;

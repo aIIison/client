@@ -247,6 +247,23 @@ namespace p2sr::tests {
 			       !image::pe_import( Address{ make_elf_image( ).data( ) }, "GetProcAddress" );
 		}
 
+		struct module_search_t {
+			std::uintptr_t m_base;
+			std::size_t    m_size;
+			bool           m_found;
+		};
+
+		bool find_by_base( const os::module_info_t& module, void* data ) {
+			auto& search = *static_cast< module_search_t* >( data );
+			if( module.m_base != search.m_base )
+				return true;
+
+			search.m_size  = module.m_size;
+			search.m_found = true;
+
+			return false;
+		}
+
 		// Module reads the running executable the same way the OS reports it:
 		// a PE image on Windows, an ELF image on Linux.
 		bool test_module_self( ) {
@@ -254,25 +271,10 @@ namespace p2sr::tests {
 			if( !self || !self.contains( Address{ reinterpret_cast< const void* >( &test_module_self ) } ) )
 				return false;
 
-			struct context_t {
-				std::uintptr_t m_base;
-				std::size_t    m_size;
-				bool           m_found;
-			} context{ self.base( ).as< std::uintptr_t >( ), 0, false };
-			os::for_each_module(
-			    []( const os::module_info_t& module, void* data ) {
-				    auto& state = *static_cast< context_t* >( data );
-				    if( module.m_base != state.m_base )
-					    return true;
+			module_search_t listed{ self.base( ).as< std::uintptr_t >( ), 0, false };
+			os::for_each_module( &find_by_base, &listed );
 
-				    state.m_size  = module.m_size;
-				    state.m_found = true;
-
-				    return false;
-			    },
-			    &context );
-
-			if( !context.m_found || context.m_size != self.size( ) )
+			if( !listed.m_found || listed.m_size != self.size( ) )
 				return false;
 
 			// the code of this test sits in exactly one executable section.

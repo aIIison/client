@@ -11,11 +11,9 @@
 #define P2SR_RETURN_ADDRESS( ) __builtin_return_address( 0 )
 #endif
 
-// the operating system's side of instant savestates (docs/re/savestates.md):
-// write-watched address space, stores for the copies, stopping the other threads,
-// module loads, and the file and stack queries the guards need. everything here
-// is safe while the other threads are stopped: none of it takes a lock a stopped
-// thread may hold, allocates or logs.
+// the operating system's side of instant savestates (docs/re/savestates.md). everything here is
+// safe while the other threads are stopped: none of it takes a lock a stopped thread may hold,
+// allocates or logs.
 namespace p2sr::os {
 
 	enum class page_state_t : std::uint8_t {

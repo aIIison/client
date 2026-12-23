@@ -24,11 +24,9 @@ namespace p2sr {
 		return captured && cursor_hidden && raw_input != 0;
 	}
 
-	// the thread's sums, handed to the game on the stock schedule. game thread only.
-	//
-	// each of the input system's reads (PollInputState, which pumps the window messages) moves
-	// what the thread summed so far to ready, as that pump would have added the same reports'
-	// WM_INPUT. so they land in the same read, and frame, as they would without the thread.
+	// the thread's sums, handed to the game on the stock schedule: latched at each of the input
+	// system's reads (PollInputState), whose message pump would have added the same reports, so
+	// they land in the same read and frame. game thread only.
 	class RawMouseLatch {
 	public:
 		void latch( os::RawMouseDeltas& pending ) noexcept {
@@ -62,15 +60,9 @@ namespace p2sr {
 		std::int32_t m_y{ };
 	};
 
-	// the viewsnaps' count divider (docs/viewsnaps-plan.md): one game count for every n raw
-	// ones, with its own n on each axis, as a mouse set to a lower DPI gives. game thread only.
-	//
-	// it quantizes the hand's position in bins n raw counts wide, with the hand at set( ) in
-	// the middle of one. the game's counts since then are the bins it moved across,
-	// floor( ( total + n / 2 ) / n ), and each read hands out what its sum changes that by.
-	//
-	// so the same hand movement gives the same counts however the reads split it, and a hand
-	// back where it started gives every count back. at 1 on both axes the sums pass untouched.
+	// the viewsnaps' count divider (docs/viewsnaps-plan.md, "Where the divider lives"): one game
+	// count for every n raw ones, as a mouse set to a lower DPI gives. it counts the bins of n
+	// that the hand moved across since set( ). game thread only.
 	class CountDivider {
 	public:
 		// x and y raw counts per game count from now on, starting afresh: the hand is in the
@@ -156,20 +148,9 @@ namespace p2sr {
 			divider.apply( x, y );
 	}
 
-	// raw_mouse_thread (docs/re/raw_mouse.md), Windows only: a 4000 to 8000 Hz mouse costs the
-	// game a third of its frame rate, because it reads each report on the game thread and
-	// Windows adds WM_MOUSEMOVE on top.
-	//
-	// with the row on, the raw input goes to a thread of the client's (os::RawInputThread),
-	// which reads it in batches. the input system's raw mouse getter returns the game's own
-	// sums plus the thread's (RawMouseLatch): the same counts in the same frames.
-	//
-	// while the game holds the mouse with m_rawinput 1 and its window has the focus, Windows
-	// makes no legacy mouse messages and the thread posts the button and wheel ones itself. a
-	// menu, the cursor, focus loss or m_rawinput 0 brings Windows' own back.
-	//
-	// the count divider acts on the same read. on Linux the client reads the mouse from the
-	// engine client (GetMouseDelta), whatever m_rawinput is, so the divider hooks that.
+	// the game's reads of the mouse (docs/re/raw_mouse.md): raw_mouse_thread, which on Windows
+	// takes a 4000 to 8000 Hz mouse's reports off the game thread and hands it the same counts
+	// in the same frames, and the count divider on both OSes.
 	class RawMouse {
 	public:
 		RawMouse( ) = default;

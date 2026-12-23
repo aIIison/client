@@ -16,10 +16,9 @@
 
 extern char** environ;
 
-// the restart on Linux. the boot step execs the game, so the game's process is
-// the one p2sr started as, with its environment; it starts p2sr again as a child
-// in a session of its own. under Steam's scout runtime the game runs on the host,
-// so that p2sr outlives it, and Steam's reaper adopts it as the same launch.
+// the restart on Linux. the boot step execs the game, so the game's process is the one p2sr started as, with
+// its environment; it starts p2sr again as a child in a session of its own. under Steam's scout runtime the
+// game runs on the host, so that p2sr outlives it, and Steam's reaper adopts it as the same launch.
 namespace p2sr::os {
 	namespace {
 		// process environment only: nothing is written.

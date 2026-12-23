@@ -58,9 +58,8 @@ namespace p2sr::os {
 		return true;
 	}
 
-	// the sizes the primary display supports, deduplicated and sorted, at
-	// least min_display_width by min_display_height; how many were written.
-	// 0 when they can't be read (no display; on Linux, SDL2 not loaded or
-	// its video not started). reads the OS's mode list, so never per frame.
+	// the sizes the primary display supports, deduplicated and sorted, at least min_display_width by
+	// min_display_height; how many were written. 0 when they can't be read (no display; on Linux, SDL2
+	// not loaded or its video not started). reads the OS's mode list, so never per frame.
 	std::size_t display_sizes( display_size_t* sizes, std::size_t capacity ) noexcept;
 }

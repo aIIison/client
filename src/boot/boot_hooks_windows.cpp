@@ -118,10 +118,9 @@ namespace p2sr::boot {
 			return true;
 		}
 
-		// a callable entry two bytes into a hot-patched function. Control Flow
-		// Guard only lets p2sr.exe call function starts, so the call goes to a
-		// jump in memory of our own: executable memory we allocate is a valid
-		// call target.
+		// a callable entry two bytes into a hot-patched function. Control Flow Guard
+		// only lets p2sr.exe call function starts, so the call goes to a jump in memory
+		// of our own: executable memory we allocate is a valid call target.
 		void* make_original( std::uint8_t* target ) {
 			void* const stub = os::allocate_pages( 5, os::protection_t::read_write );
 			if( !stub )

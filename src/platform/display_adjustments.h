@@ -58,10 +58,8 @@ namespace p2sr {
 	                            std::vector< std::uint8_t >& patched );
 
 	// two display controls that Portal 2's DXVK path doesn't finish, after p2boost's class:
-	//
-	// - render scale (mat_viewportscale) is expanded to the slot before VGUI draws, always.
-	// - monitor gamma (mat_monitorgamma, in a window) and r_intensity are applied after every
-	//   final UI draw, the client's included.
+	// render scale (mat_viewportscale) is expanded to its slot before VGUI draws, and monitor
+	// gamma (in a window) and r_intensity are applied after every final UI draw.
 	class DisplayAdjustments final : public DisplayHooks {
 	public:
 		~DisplayAdjustments( );

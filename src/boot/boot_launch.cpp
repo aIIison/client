@@ -288,7 +288,7 @@ namespace p2sr::boot {
 		return split( arguments, false );
 	}
 
-	bool is_game_executable( const std::string& path ) {
+	bool game_executable( const std::string& path ) {
 		return equal_without_case( base_name( path ), game_executable_name );
 	}
 
@@ -299,7 +299,7 @@ namespace p2sr::boot {
 		// arguments[ 0 ] is p2sr.exe itself.
 		std::size_t first_game_argument = 1;
 
-		if( arguments.size( ) >= 2 && is_game_executable( arguments[ 1 ].m_value ) ) {
+		if( arguments.size( ) >= 2 && game_executable( arguments[ 1 ].m_value ) ) {
 			launch.m_game_executable = arguments[ 1 ].m_value;
 			first_game_argument      = 2;
 		}
@@ -310,7 +310,7 @@ namespace p2sr::boot {
 		return launch;
 	}
 
-	bool has_switch( const std::string& arguments, const char* name ) {
+	bool switch_given( const std::string& arguments, const char* name ) {
 		for( const argument_t& argument : split_arguments( arguments ) )
 			if( equal_without_case( argument.m_value, name ) )
 				return true;
@@ -344,7 +344,7 @@ namespace p2sr::boot {
 		std::string result;
 
 		for( const char* name : default_switches )
-			if( !has_switch( arguments, name ) )
+			if( !switch_given( arguments, name ) )
 				add_word( result, name );
 
 		if( !arguments.empty( ) )

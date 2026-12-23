@@ -2,11 +2,9 @@
 
 #include <cstdint>
 
-// calling conventions and compiler attributes for 32-bit x86, the one place
-// besides build defines where the project uses macros (docs/style.md).
-// Windows' game is built with MSVC: member functions are __thiscall, COM and
-// Win32 __stdcall. Linux' is built with GCC and DXVK-native, where all of them
-// are cdecl with this as the first argument, so the macros expand to nothing.
+// calling conventions and compiler attributes for 32-bit x86 (docs/contracts.md), the one
+// place besides build defines where the project uses macros. on Linux every call is cdecl with
+// this as the first argument, so the conventions expand to nothing.
 #if !defined( _M_IX86 ) && !defined( __i386__ )
 #error "Portal 2 is 32-bit x86; build with the vs2022-x86 or linux-x86 preset"
 #endif
@@ -20,9 +18,8 @@
 // free functions, varargs and engine callbacks such as console commands.
 #define P2SR_CDECL __cdecl
 
-// a hook callback that replaces a member function. MSVC can't declare a static
-// function __thiscall, so it is __fastcall, where P2SR_EDX names the unused
-// second register argument. the original is called through P2SR_THISCALL:
+// a hook callback that replaces a member function. MSVC can't declare a static function
+// __thiscall, so it is __fastcall, where P2SR_EDX names the unused second argument:
 //     static void P2SR_THISCALL_HOOK Paint( void* self P2SR_EDX, int mode );
 #define P2SR_THISCALL_HOOK __fastcall
 #define P2SR_EDX           , void*
@@ -32,10 +29,9 @@
 // a function without prologue or epilogue; its body is inline assembly only.
 #define P2SR_NAKED __declspec( naked )
 
-// defines `void P2SR_CDECL name( )`, a thunk for a patched call site that has
-// no ordinary calling convention (see registers_t below). MSVC code needs
-// only 4-byte stack alignment, so the pointer to the saved registers is
-// pushed as is.
+// defines `void P2SR_CDECL name( )`, a thunk for a patched call site that has no
+// ordinary calling convention (see registers_t below). MSVC code needs only 4-byte
+// stack alignment, so the pointer to the saved registers is pushed as is.
 #define P2SR_REGISTER_THUNK( name, dispatch )                                                                          \
 	extern "C" void P2SR_CDECL dispatch( ::p2sr::os::registers_t* registers );                                         \
 	P2SR_NAKED void P2SR_CDECL name( ) {                                                                               \
@@ -57,9 +53,8 @@
 #define P2SR_NOINLINE    __attribute__( ( noinline ) )
 #define P2SR_NAKED       __attribute__( ( naked ) )
 
-// the same thunk in AT&T syntax. GCC-built code expects a 16-byte aligned stack
-// at every call, so the thunk realigns it and keeps the old one in ebx, which
-// dispatch saves and popal restores. hidden visibility keeps the call direct.
+// the same thunk in AT&T syntax. GCC-built code expects a 16-byte aligned stack at every
+// call; the old one stays in ebx, which dispatch saves.
 // clang-format off
 #define P2SR_REGISTER_THUNK( name, dispatch )                                                                   \
 	extern "C" __attribute__( ( visibility( "hidden" ) ) ) void dispatch( ::p2sr::os::registers_t* registers ); \
@@ -82,11 +77,9 @@
 
 namespace p2sr::os {
 
-	// every general register at a patched call site, in pushad order.
-	// P2SR_REGISTER_THUNK( name, dispatch ), used at namespace scope, defines a
-	// thunk that a CallSitePatch calls from code with no usable convention. it
-	// calls dispatch with the registers and restores them, changes included, but
-	// not the flags. dispatch has C linkage, so its name is unique in the program.
+	// every general register at a patched call site, in pushad order. P2SR_REGISTER_THUNK
+	// defines a thunk for a CallSitePatch in code with no usable convention: it calls dispatch
+	// with them and restores them, changes included, but not the flags.
 	struct registers_t {
 		std::uint32_t m_edi;
 		std::uint32_t m_esi;

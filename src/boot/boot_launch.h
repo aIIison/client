@@ -46,7 +46,7 @@ namespace p2sr::boot {
 	std::vector< argument_t > split_arguments( const std::string& arguments );
 
 	// the path's file name is portal2.exe, in any case.
-	bool is_game_executable( const std::string& path );
+	bool game_executable( const std::string& path );
 
 	// p2sr.exe's own command line, split into the game it should start and
 	// the arguments for it. without a portal2.exe path every argument is the
@@ -54,7 +54,7 @@ namespace p2sr::boot {
 	launch_t parse_launch( const std::string& command_line );
 
 	// a switch is present, compared without case the way tier0 does.
-	bool has_switch( const std::string& arguments, const char* name );
+	bool switch_given( const std::string& arguments, const char* name );
 
 	// what the client reads from the game's command line.
 	struct launch_options_t {

@@ -3,9 +3,8 @@
 #include <string>
 
 // the client's Vulkan layer (platform/vulkan_layer.h) goes into the Vulkan loader's
-// environment before the game's renderer makes its instance. its manifest is written
-// into the user data folder and names the core's own library; nothing goes into the
-// game folder.
+// environment before the game's renderer makes its instance. its manifest is written into
+// the user data folder and names the core's own library; nothing goes into the game folder.
 namespace p2sr::boot {
 	// the manifest for library (the core's full path), as the loader reads it.
 	std::string vulkan_layer_manifest( const std::string& library );

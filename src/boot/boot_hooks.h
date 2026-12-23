@@ -2,10 +2,9 @@
 
 #include <string>
 
-// p2sr.exe lives outside the game folder, but launcher.dll and the modules it loads take
-// the game's folder and command line from the process (docs/re/loader.md). these hooks
-// make it report the game's instead. they patch Windows' kernelbase, which only the boot
-// step loads, so they stay here.
+// p2sr.exe lives outside the game folder, but launcher.dll and the modules it loads take the game's
+// folder and command line from the process (docs/re/loader.md). these hooks make it report the game's
+// instead. they patch Windows' kernelbase, which only the boot step loads, so they stay here.
 namespace p2sr::boot {
 	// from now on, GetModuleFileNameA/W report game_executable for the main module and
 	// GetCommandLineA/W return command_line (both UTF-8 here); never undone. on failure

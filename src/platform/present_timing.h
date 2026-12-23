@@ -7,12 +7,8 @@
 
 namespace p2sr {
 	// what the presenting thread tells Low latency's pacing (fixes/latency/latency_pacer.h)
-	// about each Present of the game's device: how long DXVK's Present held it, and when it
-	// returned.
-	//
-	// DXVK's Present waits while its queue of frames is full, so a long one means the frames
-	// back up behind the GPU or the display, and the game thread then waits for the presenting
-	// thread after it read its input.
+	// about each Present of the game's device. DXVK's Present waits while its queue of frames
+	// is full, so a long one means they back up behind the GPU or the display.
 	struct present_timing_t {
 		std::atomic_bool             m_enabled{ };         // only then is a Present timed
 		std::atomic_bool             m_raise_priority{ };  // of the presenting thread

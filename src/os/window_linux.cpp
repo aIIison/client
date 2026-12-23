@@ -8,10 +8,9 @@
 #include <cstdint>
 #include <cstring>
 
-// on Linux the game's window is an SDL2 window (docs/re/loader.md). its events are
-// routed through an SDL event filter, chained to any filter that was there before:
-// SDL calls it as each event is queued, and an event it drops never reaches the
-// game. SDL2 is the game's own copy, found already loaded.
+// on Linux the game's window is an SDL2 window (docs/re/loader.md). its events are routed through an
+// SDL event filter, chained to any filter that was there before: SDL calls it as each event is queued,
+// and an event it drops never reaches the game. SDL2 is the game's own copy, found already loaded.
 namespace p2sr::os {
 	namespace {
 		using event_filter_fn_t = int ( * )( void* data, void* event );
