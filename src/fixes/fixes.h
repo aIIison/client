@@ -56,36 +56,36 @@ namespace p2sr {
 		return feature_table[ index ].m_group == feature_group_t::performance;
 	}
 
-	// a row Fixes owns and Fixes::apply reads: every performance row, and
-	// hold_fov, hold_viewmodel_fov, hide_coop_score and
-	// hide_sar_chat, ugc_download_guard,
-	// stock_cm_timer, the viewmodel rows and
-	// SourceAutoRecord's server fixes, no_focus_sleep,
-	// frametime_uncap, coop_spawn_fix and
-	// ss_fullscreen_active, crosshair_pixels, dialogue_mute, the angle decay rows, fixes
-	// that aren't about performance, so p2sr_performance leaves them alone.
+	// a row Fixes owns and Fixes::apply reads: every performance row, and the
+	// fixes that aren't about performance, so p2sr_performance leaves them
+	// alone.
 	inline bool fixes_row( std::size_t index ) noexcept {
-		return performance_row( index ) || index == static_cast< std::size_t >( feature_t::hold_fov ) ||
-		       index == static_cast< std::size_t >( feature_t::hold_viewmodel_fov ) ||
-		       index == static_cast< std::size_t >( feature_t::hide_coop_score ) ||
-		       index == static_cast< std::size_t >( feature_t::hide_sar_chat ) ||
-		       index == static_cast< std::size_t >( feature_t::ugc_download_guard ) ||
-		       index == static_cast< std::size_t >( feature_t::stock_cm_timer ) ||
-		       index == static_cast< std::size_t >( feature_t::no_weapon_sway ) ||
-		       index == static_cast< std::size_t >( feature_t::no_viewmodel_shadow ) ||
-		       index == static_cast< std::size_t >( feature_t::fix_viewmodel ) ||
-		       index == static_cast< std::size_t >( feature_t::send_heavy_entities ) ||
-		       index == static_cast< std::size_t >( feature_t::keep_steam_logon ) ||
-		       index == static_cast< std::size_t >( feature_t::prevent_ehm ) ||
-		       index == static_cast< std::size_t >( feature_t::custom_ehm ) ||
-		       index == static_cast< std::size_t >( feature_t::no_focus_sleep ) ||
-		       index == static_cast< std::size_t >( feature_t::frametime_uncap ) ||
-		       index == static_cast< std::size_t >( feature_t::coop_spawn_fix ) ||
-		       index == static_cast< std::size_t >( feature_t::ss_fullscreen_active ) ||
-		       index == static_cast< std::size_t >( feature_t::crosshair_pixels ) ||
-		       index == static_cast< std::size_t >( feature_t::dialogue_mute ) ||
-		       index == static_cast< std::size_t >( feature_t::no_minor_angle_decay ) ||
-		       index == static_cast< std::size_t >( feature_t::no_small_angle_decay );
+		switch( static_cast< feature_t >( index ) ) {
+		case feature_t::hold_fov:
+		case feature_t::hold_viewmodel_fov:
+		case feature_t::hide_coop_score:
+		case feature_t::hide_sar_chat:
+		case feature_t::ugc_download_guard:
+		case feature_t::stock_cm_timer:
+		case feature_t::no_weapon_sway:
+		case feature_t::no_viewmodel_shadow:
+		case feature_t::fix_viewmodel:
+		case feature_t::send_heavy_entities:
+		case feature_t::keep_steam_logon:
+		case feature_t::prevent_ehm:
+		case feature_t::custom_ehm:
+		case feature_t::no_focus_sleep:
+		case feature_t::frametime_uncap:
+		case feature_t::coop_spawn_fix:
+		case feature_t::ss_fullscreen_active:
+		case feature_t::crosshair_pixels:
+		case feature_t::dialogue_mute:
+		case feature_t::no_minor_angle_decay:
+		case feature_t::no_small_angle_decay:
+			return true;
+		default:
+			return performance_row( index );
+		}
 	}
 
 	// p2boost's performance fixes, owned together the way p2boost's Plugin
@@ -208,7 +208,7 @@ namespace p2sr {
 		// the stock crosshair's parts a custom one draws in place of:
 		// its dots while a custom crosshair is on, its portal brackets while
 		// a custom quickhud is; and the window height crosshair_pixels'
-		// pixels are of (Scale with resolution, #1484; 0: screen pixels).
+		// pixels are of (Scale with resolution; 0: screen pixels).
 		void stock_crosshair( bool hide_dots, bool hide_brackets, int reference_height );
 
 		// install failures, fixed strings, for p2sr_status.
@@ -223,8 +223,6 @@ namespace p2sr {
 	private:
 		static Fixes* m_instance;
 
-		static void P2SR_CDECL PerformanceCommand( const sdk::CCommand& command );
-
 		// p2boost's plugin callbacks, from the client's events.
 		static void on_frame( void* context, const frame_event_t& event );
 		static void on_map_loaded( void* context, const map_loaded_event_t& event );
@@ -235,22 +233,43 @@ namespace p2sr {
 		static void on_cm_timer_start( void* context, const cm_timer_start_event_t& event );
 		static void on_client_shutdown( void* context, const client_shutdown_event_t& event );
 
+		// fixes_commands.cpp
+		static void P2SR_CDECL PerformanceCommand( const sdk::CCommand& command );
 		static void P2SR_CDECL LoadsCommand( const sdk::CCommand& command );
 		static void P2SR_CDECL CoopSpawnTestCommand( const sdk::CCommand& command );
 		static void P2SR_CDECL AngleDecayTestCommand( const sdk::CCommand& command );
 		static void P2SR_CDECL PacingTestCommand( const sdk::CCommand& command );
 		static void P2SR_CDECL LatencyTimingsCommand( const sdk::CCommand& command );
 
-		// fixes.cpp
+		void performance_command( const sdk::CCommand& command );
+		void loads_command( const sdk::CCommand& command );
+		// the instance while its fixes are in the game, else null.
+		static Fixes* running( ) noexcept;
+		// asks the host's development gate; false: the command doesn't act.
+		bool development_allowed( const char* command ) const;
+
+		// fixes_install.cpp: install_fixes and its steps, in their order.
 		void        install_game_thread( );
+		void        add_commands( );
 		void        install_fixes( );
+		void        install_load_fixes( );
+		void        install_hud_fixes( );
+		void        install_viewmodel_fixes( );
+		void        install_input_fixes( );
+		void        install_engine_fixes( );
+		void        install_server_fixes( );
+		void        install_screen_fixes( );
+		void        install_frame_limiter( );
+		void        install_render_fixes( );
 		const char* hand_over_display( );
 		void        remove_hooks( );
 		void        require( bool installed, const char* problem ) noexcept;
-		void        enforce_render_threading( ) noexcept;
-		void        restore_render_threading( ) noexcept;
-		void        performance_command( const sdk::CCommand& command );
-		void        loads_command( const sdk::CCommand& command );
+
+		// fixes.cpp
+		void enforce_render_threading( ) noexcept;
+		void restore_render_threading( ) noexcept;
+		void describe_low_latency( char* out, std::size_t size ) const;
+		void describe_raw_mouse( char* out, std::size_t size ) const;
 
 		Events* m_events{ };
 		host_t  m_host{ };

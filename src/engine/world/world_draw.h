@@ -114,7 +114,7 @@ namespace p2sr {
 		// labels within width dp of one side of the screen show at
 		// label_shade_alpha of their strength, and those a little nearer the
 		// middle partly so: an open panel lies over that side (the trigger
-		// editor's, #874), and a pill half under its edge shouldn't read as
+		// editor's), and a pill half under its edge shouldn't read as
 		// cut. the dimming and its width tween in 0.12 s; none ends it.
 		void set_label_shade( shade_side_t side, float width ) noexcept;
 
@@ -180,6 +180,8 @@ namespace p2sr {
 			std::uint32_t m_from_b;
 			char          m_text[ screen_label_t::max_text + 1 ];
 		};
+
+		struct projection_t;  // world_draw.cpp: one view being drawn
 
 		// a new shape at the end of the list in these colours, matched with
 		// the cleared shape it replaces (of the same slot); null when the list

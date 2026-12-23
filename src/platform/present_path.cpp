@@ -76,7 +76,7 @@ namespace p2sr {
 		char refresh[ 24 ]{ };
 		if( !path.m_windowed && path.m_refresh )
 			std::snprintf( refresh, sizeof( refresh ), " at %u Hz", static_cast< unsigned >( path.m_refresh ) );
-		// the game never asks DXVK for vsync in a window (#1158 section 2);
+		// the game never asks DXVK for vsync in a window;
 		// mat_vsync acts there through the client's layer.
 		const char* sync = path.m_sync == 0
 		                       ? path.m_windowed ? "no vsync asked (a window never asks for it)" : "vsync off"

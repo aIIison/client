@@ -155,7 +155,7 @@ namespace p2sr {
 		// plays a sound file under sound/ ("ui/menu_focus.wav") the way the
 		// stock menus do: on the local player, through the engine's sound
 		// system and its master volume, never into a demo (the menus'
-		// sounds, #584). volume 0 to 1. game thread only; false before the
+		// sounds). volume 0 to 1. game thread only; false before the
 		// engine's sound interface is reached.
 		bool play_ui_sound( const char* file, float volume );
 
@@ -187,7 +187,7 @@ namespace p2sr {
 		const con_var_t* find_variable( const char* name ) const;
 
 		// one listener for every console variable set on the game thread
-		// from now on (the run badge's rules, #978), through the console's
+		// from now on (the run badge's rules), through the console's
 		// global change callback; null stops. game thread, from the first
 		// frame event on.
 		using variable_fn_t = void ( * )( void* context, const con_var_t* variable );
@@ -308,7 +308,7 @@ namespace p2sr {
 			return m_demo_player.installed( ) && !m_hooks_removed ? &m_demo_player : nullptr;
 		}
 
-		// how many demos played to their own end (DemoPlayer::ends, #1480).
+		// how many demos played to their own end (DemoPlayer::ends).
 		std::uint32_t demo_ends( ) noexcept {
 			const DemoPlayer* player = demo_player( );
 			return player ? player->ends( ) : 0;
@@ -385,8 +385,8 @@ namespace p2sr {
 		bool place_player( std::int32_t player, const vector_t& position, const vector_t& velocity );
 
 		// sets the counter of one of the server's global states, which a
-		// changelevel keeps (#1343: the coop dialogue flags the progress
-		// reset clears). false when the server doesn't run in this process
+		// changelevel keeps (the coop dialogue flags the progress reset
+		// clears). false when the server doesn't run in this process
 		// (a coop guest), the state doesn't exist, or the functions weren't
 		// found. game thread only.
 		bool set_server_global( const char* name, std::int32_t counter );
@@ -693,8 +693,6 @@ namespace p2sr {
 		}
 
 	private:
-		// whether the engine's demo recorder is recording right now.
-
 		// the game tick the running recording's first tick is.
 		std::int32_t recording_first_tick( ) const noexcept;
 
@@ -821,22 +819,52 @@ namespace p2sr {
 
 		// engine_bridge.cpp
 		void watch( );
-		void install_game_thread( );
-		void install_client( );
-		void install_demo_recorder( );
-		void install_ui_sound( );
-		void install_server( );
-		void remove_hooks( );
-		void update_availability( );
-		// VFileSystem017, fetched the first time a feature needs it.
-		sdk::IFileSystem* file_system( );
-		// takes out the search path redirect_saves added.
-		void remove_save_search_paths( );
 		void add_problem( const char* text ) noexcept;
 		void set_state( bridge_state_t state ) noexcept;
 
+		// bridge_install.cpp: install_game_thread and its steps, in their order.
+		void install_game_thread( );
+		void connect_game( );
+		void install_ui_sound( );
+		void add_commands( );
+		void connect_variables( );
+		void turn_cloud_config_off( );
+		void install_client( );
+		void hook_client( );
+		void hook_levels( );
+		void find_single_player_start( );
+		void install_server( );
+		void hook_level_init( sdk::IServerGameDLL& game_dll );
+		void hook_entity_inputs( );
+		void hook_portal_placement( );
+		void hook_coop_start( );
+		void hook_usercmds( );
+		void hook_challenge_mode_end( );
+		void find_seconds_taken( );
+		void find_player_placement( );
+		void find_global_states( );
+		void check_entity_fields( );
+		void install_world( );
+		void install_savestates( sdk::IInputSystem* input_system, const char* held_problem );
+		void remove_hooks( );
+		void update_availability( );
+		// the event's hook is in: it can fire.
+		void set_hooked( event_t event ) noexcept {
+			m_hooked[ static_cast< std::size_t >( event ) ] = true;
+		}
+
+		// bridge_demos.cpp
+		void install_demo_recorder( );
+		// VFileSystem017, fetched the first time a feature needs it.
+		sdk::IFileSystem* file_system( );
+		// take out the search paths start_recording and redirect_saves added.
+		void remove_demo_search_path( );
+		void remove_save_search_paths( );
+
 		// the per-frame and per-tick work.
 		void on_frame( );
+		void start_pending_challenge( bool at_menu );
+		void draw_overlay_without_views( );
 		void savestate_frame( bool in_map );
 		void wait_for_guest( bool online, sdk::INetChannelInfo* guest, SavestateService::frame_t& frame );
 		void refresh_state( bool connected, bool in_game, bool loading );
@@ -920,7 +948,7 @@ namespace p2sr {
 		void  on_scoreboard( std::int32_t portals, std::int32_t centiseconds );
 		void* client_entity( std::int32_t index ) const noexcept;
 		// runs act with the engine acting for a split-screen player (0, 1),
-		// then for the one before again (engine_bridge.cpp).
+		// then for the one before again (bridge_views.cpp).
 		bool         act_for( std::int32_t player, bool ( *act )( sdk::IVEngineClient& engine, void* context ),
 		                      void*        context ) noexcept;
 		std::int32_t end_node_model( ) const noexcept;
@@ -1023,7 +1051,7 @@ namespace p2sr {
 		VmtHook m_dispatch_user_message;
 		VmtHook m_crosshair_should_draw;
 		// what the stock crosshair's ShouldDraw last answered, for each
-		// split-screen slot (#1412; only the first outside it): -1 not yet, 0 or 1.
+		// split-screen slot (only the first outside it): -1 not yet, 0 or 1.
 		std::atomic< std::int8_t > m_crosshair_drawn[ 2 ]{ -1, -1 };
 
 		// split screen: each slot's view centre from the screen's and the

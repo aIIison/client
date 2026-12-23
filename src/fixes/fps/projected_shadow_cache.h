@@ -17,6 +17,10 @@
 
 namespace p2sr {
 
+	namespace game {
+		struct fixes_signatures_t;
+	}
+
 	class FrameMetrics;
 
 	// reuse a byte-identical projected-light rebuild. lights projected through
@@ -95,7 +99,10 @@ namespace p2sr {
 		                                                     std::uint16_t* output, int* high_priority_count );
 		static void P2SR_THISCALL_HOOK FrameStageNotify( void* self P2SR_EDX, int stage );
 		static bool P2SR_THISCALL_HOOK ChangeInstance( void* self P2SR_EDX, unsigned short handle, void* renderable );
+		bool                           read_globals( const Module& client, const game::fixes_signatures_t& game );
 		state_iterator_t               find_state( std::uint16_t handle ) noexcept;
+		// whether the projection cached for this shadow is still its result; under m_state_mutex.
+		bool reusable( std::uint16_t index, const sdk::ClientShadow_t& entry, int models_value ) noexcept;
 
 		static ProjectedShadowCache* m_instance;
 
