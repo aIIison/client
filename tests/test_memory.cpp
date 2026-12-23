@@ -29,7 +29,6 @@ namespace p2sr::tests {
 		bool test_hook_chain( ) {
 			void*   table[ 1 ] = { reinterpret_cast< void* >( &original ) };
 			VmtHook hook;
-
 			if( !hook.install( &table[ 0 ], reinterpret_cast< void* >( &replacement ) ) )
 				return false;
 
@@ -37,12 +36,10 @@ namespace p2sr::tests {
 			    hook.previous( ) != reinterpret_cast< void* >( &original ) )
 				return false;
 
-			table[ 0 ] = reinterpret_cast< void* >( &original );  // simulate a later owner replacing our method.
-
-			if( hook.remove( ) )
-				return false;  // must not overwrite the later owner.
-
-			return table[ 0 ] == reinterpret_cast< void* >( &original );
+			// a later owner replaced our method: removing ours must not
+			// overwrite it.
+			table[ 0 ] = reinterpret_cast< void* >( &original );
+			return !hook.remove( ) && table[ 0 ] == reinterpret_cast< void* >( &original );
 		}
 
 		bool test_address_and_stack_frame( ) {
@@ -77,15 +74,13 @@ namespace p2sr::tests {
 
 			// a target further away than a signed 32-bit distance, as between a
 			// Linux library and the executable, is reached by wrapping around.
-			const auto   far = x86::relative_call( Address{ std::uintptr_t{ 0xf7000000u } },
-			                                       Address{ std::uintptr_t{ 0x56000000u } } );
-			std::int32_t wrapped{ };
-
+			const auto far = x86::relative_call( Address{ std::uintptr_t{ 0xf7000000u } },
+			                                     Address{ std::uintptr_t{ 0x56000000u } } );
 			if( far.size( ) != 5 )
 				return false;
 
+			std::int32_t wrapped{ };
 			std::memcpy( &wrapped, far.data( ) + 1, sizeof( wrapped ) );
-
 			if( static_cast< std::uint32_t >( wrapped ) != 0x5efffffbu )
 				return false;
 
@@ -159,8 +154,7 @@ namespace p2sr::tests {
 
 			// construct a minimal mapped PE image to exercise uniqueness checks.
 			std::vector< std::uint8_t > image = make_pe_image( 512 );
-
-			const std::uint8_t unique_bytes[]{ 0xde, 0xad, 0x11, 0xef };
+			const std::uint8_t          unique_bytes[]{ 0xde, 0xad, 0x11, 0xef };
 			std::memcpy( image.data( ) + 256, unique_bytes, sizeof( unique_bytes ) );
 
 			const Address base{ image.data( ) };
@@ -181,13 +175,12 @@ namespace p2sr::tests {
 				return false;
 
 			const std::uint8_t unique_bytes[]{ 0xde, 0xad, 0x11, 0xef };
+			// the gap isn't mapped in a real image.
 			std::memcpy( image.data( ) + 300, unique_bytes, sizeof( unique_bytes ) );
-
 			if( pattern::find_unique( base, "DE AD ? EF" ) )
-				return false;  // the gap isn't mapped in a real image.
+				return false;
 
 			std::memcpy( image.data( ) + 200, unique_bytes, sizeof( unique_bytes ) );
-
 			if( pattern::find_unique( base, "DE AD ? EF" ) != base.add( 200 ) )
 				return false;
 
@@ -285,7 +278,6 @@ namespace p2sr::tests {
 			// the code of this test sits in exactly one executable section.
 			const image::sections_t sections = self.sections( );
 			std::size_t             holding{ };
-
 			for( std::size_t index = 0; index < sections.m_count; ++index ) {
 				const image::section_t& section = sections.m_sections[ index ];
 				const auto              address = reinterpret_cast< std::uintptr_t >( &test_module_self );
@@ -430,7 +422,6 @@ namespace p2sr::tests {
 
 			int width = 0, height = 0;
 			call_virtual< void, int&, int& >( object, 2, width, height );
-
 			if( width != 10 || height != 20 )
 				return false;
 

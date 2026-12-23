@@ -30,12 +30,12 @@ namespace p2sr {
 
 	const char* render_state_text( render_state_t state ) noexcept;
 
-	// the UI's way onto the screen: finds the game's D3D9 device on DXVK
-	// (docs/re/renderer.md) and draws the UI from IDirect3DDevice9::Present.
-	// the core loads before the engine, so install( ) starts a watcher thread
-	// that waits for the renderer modules and the device, checks the module
-	// chain, and hooks Present and Reset on the device's vtable. everything
-	// fails closed: a wrong chain or a missing device leaves the game as is.
+	// the UI's way onto the screen: draws it from the Present of the game's D3D9 device on
+	// DXVK (docs/re/renderer.md).
+	//
+	// the core loads before the engine, so a watcher thread waits for the renderer's modules
+	// and the device, checks the module chain and hooks the device's vtable. a wrong chain or
+	// a missing device leaves the game as it is.
 	class RenderHook {
 	public:
 		// how long the watcher waits between looks, and how long in all.
@@ -47,8 +47,8 @@ namespace p2sr {
 		RenderHook( const RenderHook& )            = delete;
 		RenderHook& operator=( const RenderHook& ) = delete;
 
-		// ui_folder holds the documents and the theme; log_file (may be
-		// empty) receives one line per state change.
+		// ui_folder holds the documents and the theme; log_file (may be empty) receives one
+		// line per state change.
 		bool install( const char* ui_folder, const char* log_file );
 		void remove( );
 
@@ -68,56 +68,50 @@ namespace p2sr {
 			return m_device.load( std::memory_order_acquire );
 		}
 
-		// the display adjustments' passes run from this hook's Present and
-		// Reset: their scaled-view expansion before the UI, the gamma
-		// pass after it. null takes them out; the object outlives the hook's
-		// use of it until it is set to null.
-		void set_display( DisplayAdjustments* display ) noexcept {
-			m_display.store( display, std::memory_order_release );
-		}
-
-		// the present path the game asked for at the device's creation or
-		// its last Reset; not known before drawing( ).
+		// the present path the game asked for at the device's creation or its last Reset; not
+		// known before drawing( ).
 		present_path_t present_path( ) const noexcept {
 			return unpack_present_path( m_present_path.load( std::memory_order_relaxed ) );
 		}
 
-		// the frame trace: each Present of the game's device is timed
-		// for it, when called and when DXVK returns. null takes it out; it
-		// belongs to the client and outlives the hook's use of it.
+		// null takes any of these three out; until then the object outlives the hook's use.
+		//
+		// the display adjustments' passes run from this hook's Present and Reset: their
+		// scaled-view expansion before the UI, the gamma pass after it.
+		void set_display( DisplayAdjustments* display ) noexcept {
+			m_display.store( display, std::memory_order_release );
+		}
+
+		// the frame trace: each Present of the game's device is timed for it, when called and
+		// when DXVK returns.
 		void set_frame_trace( FrameMetrics* metrics ) noexcept {
 			m_metrics.store( metrics, std::memory_order_release );
 		}
 
-		// Low latency's pacing: each Present of the game's device is
-		// timed for it while it asks, and the presenting thread's priority
-		// follows it. null takes it out; it belongs to the fixes and outlives
-		// the hook's use of it.
+		// Low latency's pacing: each Present is timed for it while it asks, and the presenting
+		// thread's priority follows it.
 		void set_present_timing( present_timing_t* timing ) noexcept {
 			m_timing.store( timing, std::memory_order_release );
 		}
 
-		// --- presents during a load ---
-		// while a load runs the engine presents only when its progress bar
-		// moves, sometimes a second apart. between set_load_presents( true )
-		// and ( false ), present_ui( ) draws the UI on the back buffer and
-		// presents it, at most once per min_interval_us since the last
-		// present (the engine's or its own). it must be called only where
-		// the engine itself may present during a load: on the game thread,
-		// from IEngineVGui::UpdateProgressBar (docs/re/loading_thread.md).
-		// false when it didn't present: too soon, no device, UI not
-		// attached, or a present failed during this load.
-		void set_load_presents( bool enabled ) noexcept;
-		bool present_ui( std::int64_t min_interval_us );
-
-		// the engine runs frames, so its own window handlers are in place:
-		// the UI takes the window's input at the next Present. until
-		// then it draws (the boot screen) without it. any thread.
+		// any thread, once the engine runs frames and its own window handlers are in place:
+		// the UI takes the window's input at the next Present. until then it only draws.
 		void attach_input( ) noexcept;
 
-		// since the last set_load_presents( true ): how many times
-		// present_ui( ) presented and the time it spent doing so, which is
-		// what it adds to the load. game thread.
+		// ---- presents during a load ------------------------------------------
+
+		// while a load runs the engine presents only when its progress bar moves, sometimes
+		// a second apart. between set_load_presents( true ) and ( false ), present_ui( )
+		// presents the UI itself.
+		void set_load_presents( bool enabled ) noexcept;
+
+		// at most once per min_interval_us since the last present, the engine's or its own.
+		// only where the engine itself may present: on the game thread, from
+		// IEngineVGui::UpdateProgressBar (docs/re/loading_thread.md). false when it didn't.
+		bool present_ui( std::int64_t min_interval_us );
+
+		// since the last set_load_presents( true ): how many times present_ui( ) presented, and
+		// the time that added to the load. game thread.
 		std::uint32_t load_presents( ) const noexcept {
 			return m_ui_presents;
 		}
@@ -139,13 +133,16 @@ namespace p2sr {
 		                                     HWND window, const RGNDATA* dirty );
 		static HRESULT P2SR_STDCALL Reset( IDirect3DDevice9* device, D3DPRESENT_PARAMETERS* parameters );
 
-		// render_hook.cpp
-		void watch( );
-		bool hook_device( IDirect3DDevice9* device );
-		void read_back_buffer( IDirect3DDevice9* device ) noexcept;
-		void draw_ui( DisplayAdjustments* display );
-		bool attach( UiBackend& backend, bool with_input );
-		void set_state( render_state_t state );
+		void           watch( );
+		render_state_t look( const portal2_modules_t& modules );
+		bool           hook_device( IDirect3DDevice9* device );
+		void           read_back_buffer( IDirect3DDevice9* device ) noexcept;
+		void           set_present_path( const D3DPRESENT_PARAMETERS& parameters ) noexcept;
+		void           reset_done( HRESULT result, const D3DPRESENT_PARAMETERS* parameters );
+		void           draw_ui( DisplayAdjustments* display );
+		bool           draw_over_frame( IDirect3DDevice9* device, DisplayAdjustments* display );
+		bool           attach( UiBackend& backend, bool with_input );
+		void           set_state( render_state_t state );
 
 		// appends a printf-style line to the log file, if there is one.
 		void log( const char* format, ... );

@@ -1,7 +1,6 @@
 #include "mouse_message_count.h"
 
 namespace p2sr {
-
 	MouseMessageCount::~MouseMessageCount( ) {
 		stop( );
 	}
@@ -15,5 +14,4 @@ namespace p2sr {
 	void MouseMessageCount::stop( ) {
 		m_hook = nullptr;
 	}
-
 }

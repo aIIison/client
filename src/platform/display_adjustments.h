@@ -21,21 +21,20 @@ namespace p2sr {
 	// return the final-frame exponent relative to Source's neutral 2.2 curve.
 	float monitor_gamma_curve( float monitor_gamma ) noexcept;
 
-	// what one final-frame pass applies: the curve's exponent and the linear
-	// multiplier before it.
+	// what one final-frame pass applies: the curve's exponent and the linear multiplier
+	// before it.
 	struct final_pass_t {
 		float m_curve{ 1.0f };
 		float m_intensity{ 1.0f };
 	};
 
-	// the pass for this frame; false when there is nothing to do. DXVK
-	// applies the game's own gamma ramp to a fullscreen swap chain only
-	// (docs/re/display_adjustments.md), so the curve is ours only in a window
-	// (borderless included); in exclusive fullscreen only r_intensity is left.
+	// the pass for this frame; false when there is nothing to do. in exclusive fullscreen
+	// DXVK applies the game's own gamma ramp (docs/re/display_adjustments.md), so only
+	// r_intensity is left there; a window (borderless included) needs the curve too.
 	bool final_pass( bool windowed, float monitor_gamma, float intensity, final_pass_t& pass ) noexcept;
 
-	// describe one low-resolution view and the slot it must fill. Portal 2
-	// preserves split-screen origins while scaling only each slot's dimensions.
+	// one low-resolution view and the slot it must fill. Portal 2 keeps split-screen origins
+	// and scales only each slot's size.
 	struct viewport_scale_t {
 		RECT m_source{ };
 		RECT m_destination{ };
@@ -44,33 +43,25 @@ namespace p2sr {
 	bool scaled_viewport_rect( const D3DVIEWPORT9& viewport, const D3DSURFACE_DESC& target, float scale,
 	                           viewport_scale_t& result ) noexcept;
 
-	// mat_viewportscale is below 1: the only case the scaled-view path, the
-	// zero-size clamp and the CommitSetViewports patch take effect.
+	// mat_viewportscale is below 1: the only case the scaled-view path, the zero-size clamp
+	// and the CommitSetViewports patch take effect.
 	bool viewport_scale_active( float scale ) noexcept;
 
-	// clamp a degenerate 0-size viewport to one pixel so D3D9 does not silently
-	// keep the previous (possibly fullscreen) viewport for a hidden split-slot.
+	// a 0-size viewport as one pixel: D3D9 would silently keep the previous (possibly
+	// fullscreen) viewport for a hidden split-screen slot.
 	D3DVIEWPORT9 clamp_degenerate_viewport( const D3DVIEWPORT9& viewport ) noexcept;
 
-	// the bytes the CommitSetViewports patch rewrites at a match of
-	// signature: every `74 ??` in the signature is one of the two zero-size
-	// branches (je short), and expected runs from the match to the end of the
-	// second, as code has it; patched has both branches NOP'd. false unless
-	// the signature has exactly two.
+	// the bytes the CommitSetViewports patch rewrites at a match of signature, whose two
+	// `74 ??` are the zero-size branches (je short): expected runs from the match to the end
+	// of the second, and patched has both NOP'd. false unless there are exactly two.
 	bool viewport_commit_patch( const std::uint8_t* code, const char* signature, std::vector< std::uint8_t >& expected,
 	                            std::vector< std::uint8_t >& patched );
 
-	// p2boost's DisplayAdjustments: restores two display controls that Portal
-	// 2's DXVK path does not finish. viewport scaling (mat_viewportscale) is
-	// expanded before VGUI, always: the client has no switch for the upscale.
-	// monitor gamma (mat_monitorgamma, in a window) and r_intensity are applied
-	// after every final UI draw, the client's included.
+	// two display controls that Portal 2's DXVK path doesn't finish, after p2boost's class:
 	//
-	// the render hook owns Present and Reset (render_hook.h) and calls
-	// begin_present, end_present and before_reset from them, so the pass
-	// lands after the UI; this class hooks SetViewport itself. install( )
-	// runs on the game thread at the first frame (the console), attach( )
-	// once the render hook found the device.
+	// - render scale (mat_viewportscale) is expanded to the slot before VGUI draws, always.
+	// - monitor gamma (mat_monitorgamma, in a window) and r_intensity are applied after every
+	//   final UI draw, the client's included.
 	class DisplayAdjustments final : public DisplayHooks {
 	public:
 		~DisplayAdjustments( );
@@ -79,15 +70,14 @@ namespace p2sr {
 		DisplayAdjustments( const DisplayAdjustments& )            = delete;
 		DisplayAdjustments& operator=( const DisplayAdjustments& ) = delete;
 
-		// the cvars, the r_intensity command, and mat_viewportscale without
-		// its cheat flag so the Video page's Render scale can set it. false
-		// when a cvar is missing.
+		// game thread, at the first frame (the console): the cvars, the r_intensity command,
+		// and mat_viewportscale without its cheat flag, so the Video page's Render scale can
+		// set it. false when a cvar is missing.
 		bool install( sdk::ICvar* cvar );
 
-		// hooks SetViewport on the device and finds the shader API's
-		// zero-size viewport skip, patched only while the scale is below 1.
-		// false when SetViewport couldn't be hooked; the commit patch is
-		// optional (viewport_commit_found( )).
+		// once the render hook found the device: hooks SetViewport on it and finds the shader
+		// API's zero-size viewport skip. false when SetViewport couldn't be hooked; the skip
+		// is optional (viewport_commit_found( )).
 		bool attach( IDirect3DDevice9* device, const portal2_modules_t& modules );
 		void remove( );
 
@@ -99,11 +89,9 @@ namespace p2sr {
 			return m_attached.load( std::memory_order_acquire );
 		}
 
-		// the shader API's CommitSetViewports skips zero-size viewports, which
-		// leaves the previous (possibly fullscreen) viewport active when a hidden
-		// split-screen slot renders at a scale below 1. this is the engine-side
-		// companion to the degenerate-viewport clamp in SetViewport: found at
-		// attach, applied by begin_present only while the scale is below 1.
+		// the shader API's CommitSetViewports skips zero-size viewports, so a hidden
+		// split-screen slot would keep the previous viewport. found at attach; begin_present
+		// patches it only while the scale is below 1, and SetViewport clamps what gets through.
 		bool viewport_commit_found( ) const noexcept {
 			return m_viewport_commit_address != nullptr;
 		}
@@ -120,14 +108,13 @@ namespace p2sr {
 			return m_viewport_passes.load( std::memory_order_relaxed );
 		}
 
-		// the swap chain is windowed (borderless included) as of the last
-		// Reset; false in exclusive fullscreen.
+		// the swap chain is windowed (borderless included) as of the last Reset.
 		bool windowed( ) const noexcept {
 			return m_windowed.load( std::memory_order_relaxed );
 		}
 
-		// Quake-style r_intensity: a linear RGB multiplier applied to the final
-		// frame before the monitor-gamma curve. 1.0 is neutral.
+		// Quake-style r_intensity: a linear RGB multiplier applied to the final frame before
+		// the monitor-gamma curve. 1.0 is neutral.
 		float intensity( ) const noexcept {
 			return m_intensity.load( std::memory_order_relaxed );
 		}
@@ -136,34 +123,34 @@ namespace p2sr {
 			m_intensity.store( std::clamp( intensity, min_intensity, max_intensity ), std::memory_order_relaxed );
 		}
 
-		// render thread, from the render hook's Present: begin_present
-		// applies or removes the commit patch as the scale crosses 1 and
-		// finishes a pending scaled view before the UI draws; set_ui_drawing
-		// brackets the UI's own viewports, which are never game views;
-		// draw_final_pass draws the gamma pass after the UI and says whether
-		// it did; end_present, after the real Present, puts back the frame the
-		// pass read.
+		// ---- the render thread, from the render hook's Present and Reset -----
+
+		// before the UI draws: applies or removes the commit patch as the scale crosses 1,
+		// and finishes a scaled view that is still pending.
 		void begin_present( IDirect3DDevice9* device );
+
+		// brackets the UI's own viewports, which are never game views.
 		void set_ui_drawing( bool drawing ) noexcept {
 			m_internal_viewport = drawing;
 		}
 
+		// after the UI: the gamma and intensity pass. when it drew (true), end_present puts
+		// back the frame it read once that was shown, or a loading frame that stays in the
+		// back buffer would go through the pass again and again.
 		bool draw_final_pass( IDirect3DDevice9* device );
-		void end_present( IDirect3DDevice9* device, bool drawn );
+		void end_present( IDirect3DDevice9* device );
 
-		// from the render hook's Reset, before the real one: default-pool
-		// resources go, and the new parameters say windowed or fullscreen.
+		// before the real Reset: default-pool resources go, and the new parameters say
+		// windowed or fullscreen.
 		void before_reset( const D3DPRESENT_PARAMETERS* parameters );
 
-		// render thread: finish the pending expansion of the scaled slot whose
-		// final rect is destination now, instead of at its next unscaled
-		// viewport. a feature that copies the slot's final picture calls this
-		// first, since a slot without HUD draws may not set that viewport.
+		// render thread: expands the scaled slot whose final rect is destination now, instead
+		// of at its next unscaled viewport. a feature that copies the slot's final picture
+		// calls this first, since a slot without HUD draws may not set that viewport.
 		void finish_scaled_view( IDirect3DDevice9* device, const RECT& destination ) override;
 
-		// other features' default-pool resources and render-target contents
-		// must also be dropped at IDirect3DDevice9::Reset; this one hook already
-		// owns that boundary. a context registers at most one listener.
+		// other features' default-pool resources and render-target contents must also go at
+		// IDirect3DDevice9::Reset. a context registers at most one listener.
 		bool add_reset_listener( reset_listener_fn_t listener, void* context ) noexcept override;
 		void remove_reset_listener( void* context ) noexcept override;
 
@@ -174,10 +161,11 @@ namespace p2sr {
 
 		bool apply_viewport_scale( IDirect3DDevice9* device, const viewport_scale_t& view );
 		bool ensure_upscale_target( IDirect3DDevice9* device, LONG width, LONG height );
-		void clear_back_buffer_rects( IDirect3DDevice9* device, const D3DRECT* rects, DWORD count );
-		bool copy_back_buffer( IDirect3DDevice9* device, const RECT* source, const RECT* destination,
-		                       D3DTEXTUREFILTERTYPE filter );
-		bool restore_back_buffer( IDirect3DDevice9* device );
+		void clear_upscale_target( IDirect3DDevice9* device );
+		void expand_scaled_view( IDirect3DDevice9* device );
+		void clear_back_buffer( IDirect3DDevice9* device, const RECT& area );
+		void track_view( IDirect3DDevice9* device, const D3DVIEWPORT9& viewport, float scale );
+		bool copy_back_buffer( IDirect3DDevice9* device );
 		bool draw_fullscreen_copy( IDirect3DDevice9* device, float curve, float intensity );
 		bool ensure_copy_target( IDirect3DDevice9* device, const D3DSURFACE_DESC& description );
 		bool ensure_gamma_resources( IDirect3DDevice9* device );
@@ -224,5 +212,4 @@ namespace p2sr {
 
 		std::array< reset_listener_t, 2 > m_reset_listeners{ };
 	};
-
 }

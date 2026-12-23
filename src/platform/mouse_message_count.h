@@ -3,12 +3,9 @@
 namespace p2sr {
 	class FrameMetrics;
 
-	// counts the mouse messages the game thread takes from its queue, for
-	// the frame trace: WM_INPUT and the WM_MOUSE* messages its
-	// input system pumps every frame (docs/re/latency.md). on Windows a
-	// message hook on that thread does it, only between start( ) and
-	// stop( ), so nothing runs while the trace is off. Linux delivers the
-	// mouse through SDL with no message per report, and counts nothing.
+	// counts the mouse messages the game thread takes from its queue (WM_INPUT and WM_MOUSE*),
+	// for the frame trace (docs/re/latency.md): a message hook on that thread, only between
+	// start( ) and stop( ). on Linux SDL delivers the mouse without them, so none are counted.
 	class MouseMessageCount {
 	public:
 		MouseMessageCount( ) = default;
@@ -16,8 +13,8 @@ namespace p2sr {
 		MouseMessageCount( const MouseMessageCount& )            = delete;
 		MouseMessageCount& operator=( const MouseMessageCount& ) = delete;
 
-		// on the game thread: counts its messages into metrics, which
-		// outlives the count. false when this OS can't count them.
+		// on the game thread: counts its messages into metrics, which outlives the count.
+		// false when this OS can't count them.
 		bool start( FrameMetrics* metrics );
 		void stop( );
 

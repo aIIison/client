@@ -13,4 +13,6 @@ list(APPEND P2SR_LIBRARY_SOURCES
   src/platform/signatures_windows.cpp
   src/platform/signatures_linux.cpp
   src/platform/vulkan_layer.cpp
+  src/platform/vulkan_layer_device.cpp
+  src/platform/vulkan_layer_latency.cpp
 )

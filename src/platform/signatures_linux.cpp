@@ -1,7 +1,6 @@
 #include "platform_signatures.h"
 
 namespace p2sr::game {
-
 	namespace {
 		// Portal 2 on Linux. module names, not byte patterns: see the
 		// renderer chain in docs/re/renderer.md. shaderapidx9.so is the
@@ -31,5 +30,4 @@ namespace p2sr::game {
 		static const platform_signatures_t signatures{ portal2_linux( ) };
 		return signatures;
 	}
-
 }

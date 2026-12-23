@@ -17,21 +17,18 @@ namespace p2sr {
 
 	struct ConVar;
 
-	// whether the game holds the mouse for mouse look, from the input
-	// system's state: the mouse captured, the cursor hidden (a level with
-	// no menu, console or client screen open) and m_rawinput 1. only then
-	// may the thread take Windows' legacy mouse messages away.
+	// whether the game holds the mouse for mouse look: captured, the cursor hidden (a level
+	// with no menu, console or client screen open) and m_rawinput 1. only then may the thread
+	// take Windows' legacy mouse messages away.
 	inline bool raw_mouse_game_capture( bool captured, bool cursor_hidden, int raw_input ) noexcept {
 		return captured && cursor_hidden && raw_input != 0;
 	}
 
-	// the thread's sums, handed to the game on the stock schedule: each of
-	// the input system's reads (PollInputState, which pumps the window
-	// messages) moves what the thread summed so far to ready, as that pump
-	// would have added the same reports' WM_INPUT; the game's getter adds
-	// ready to its own sums and zeroes it. so the reports land in the same
-	// read, and the same frame, as they would without the thread. game
-	// thread only.
+	// the thread's sums, handed to the game on the stock schedule. game thread only.
+	//
+	// each of the input system's reads (PollInputState, which pumps the window messages) moves
+	// what the thread summed so far to ready, as that pump would have added the same reports'
+	// WM_INPUT. so they land in the same read, and frame, as they would without the thread.
 	class RawMouseLatch {
 	public:
 		void latch( os::RawMouseDeltas& pending ) noexcept {
@@ -42,8 +39,7 @@ namespace p2sr {
 			m_y = add( m_y, y );
 		}
 
-		// the game's own sums plus ready, as the getter returns them; ready
-		// is zero after.
+		// the game's own sums plus ready, as the getter returns them; ready is zero after.
 		void read( int& x, int& y ) noexcept {
 			x   = add( x, m_x );
 			y   = add( y, m_y );
@@ -66,23 +62,19 @@ namespace p2sr {
 		std::int32_t m_y{ };
 	};
 
-	// the viewsnaps' count divider (docs/viewsnaps-plan.md): the game gets
-	// one count for every n raw ones, with its own n on each axis, as a
-	// mouse set to a lower DPI (X and Y apart, as some mice allow) does. It
-	// quantizes the hand's position as a coarser sensor would: its bins are
-	// n raw counts wide, the hand at set( ) in the middle of one, and the
-	// game counts since set( ) are the bins the hand moved across:
-	// floor( ( total + n / 2 ) / n ), the total the net raw counts since
-	// then. Each read hands out what its sum changes that by. So the same
-	// hand movement gives the same counts however the reads split it, a hand
-	// back where it started gives every count back, and k counts need the
-	// hand k bins out, give or take half a bin. at 1 on both axes a read is
-	// one compare and the sums pass untouched, wrap and all. game thread
-	// only.
+	// the viewsnaps' count divider (docs/viewsnaps-plan.md): one game count for every n raw
+	// ones, with its own n on each axis, as a mouse set to a lower DPI gives. game thread only.
+	//
+	// it quantizes the hand's position in bins n raw counts wide, with the hand at set( ) in
+	// the middle of one. the game's counts since then are the bins it moved across,
+	// floor( ( total + n / 2 ) / n ), and each read hands out what its sum changes that by.
+	//
+	// so the same hand movement gives the same counts however the reads split it, and a hand
+	// back where it started gives every count back. at 1 on both axes the sums pass untouched.
 	class CountDivider {
 	public:
-		// x and y raw counts per game count from now on, starting afresh:
-		// the hand is in the middle of a bin now. 0 counts as 1.
+		// x and y raw counts per game count from now on, starting afresh: the hand is in the
+		// middle of a bin now. 0 counts as 1.
 		void set( std::uint32_t x, std::uint32_t y ) noexcept {
 			m_nx     = x ? x : 1;
 			m_ny     = y ? y : 1;
@@ -107,8 +99,8 @@ namespace p2sr {
 			return m_ny;
 		}
 
-		// how far the hand is from the middle of its bin, in raw counts:
-		// within half a bin either way.
+		// how far the hand is from the middle of its bin, in raw counts: within half a bin
+		// either way.
 		std::int64_t carry_x( ) const noexcept {
 			return m_x.carry( m_nx );
 		}
@@ -127,8 +119,8 @@ namespace p2sr {
 				return shifted >= 0 ? shifted / n : -( ( -shifted + n - 1 ) / n );
 			}
 
-			// at n == 1 the read passes untouched (wrapped sums too). at n >= 2
-			// the out is at most half an int past the read plus one: it fits.
+			// at n == 1 the read passes untouched (wrapped sums too). at n >= 2 the result is
+			// at most half an int past the read plus one: it fits.
 			int add( int counts, std::uint32_t n ) noexcept {
 				if( n == 1 )
 					return counts;
@@ -153,11 +145,9 @@ namespace p2sr {
 		bool          m_active{ };
 	};
 
-	// what one of the game's reads gets: its own sums (x and y) with the
-	// thread's, through the divider. dropped: the game throws the read away,
-	// as when it takes the mouse after a load. it empties the sums like any
-	// other, but the view doesn't turn by it, so the divider doesn't see it:
-	// the hand stays where in its bin it was. game thread only.
+	// what one of the game's reads gets: its own sums (x and y) with the thread's, through the
+	// divider. a dropped read, which the game throws away as when it takes the mouse after a
+	// load, empties the sums, but the hand stays where in its bin it was. game thread only.
 	inline void hand_out_mouse_read( RawMouseLatch& latch, CountDivider& divider, int& x, int& y,
 	                                 bool dropped ) noexcept {
 		latch.read( x, y );
@@ -166,22 +156,20 @@ namespace p2sr {
 			divider.apply( x, y );
 	}
 
-	// raw_mouse_thread (#1162): a 4000 to 8000 Hz mouse costs the game a
-	// third of its frame rate on Windows, because the input system reads
-	// each report on the game thread (one WM_INPUT, one GetRawInputData) and
-	// Windows adds WM_MOUSEMOVE on top. with the row on, the mouse's raw
-	// input goes to a thread of the client's own (os::RawInputThread), which
-	// reads it in batches; the input system's raw mouse getter (slot 50)
-	// returns the game's own sums plus the thread's, latched at each of the
-	// input system's reads (RawMouseLatch), so the game sees the same counts
-	// in the same frames. while the game holds the mouse with m_rawinput 1
-	// and its window has the focus, Windows makes no legacy mouse messages
-	// and the thread posts the button and wheel ones itself; a menu, the
-	// cursor, focus loss or m_rawinput 0 brings Windows' own back. Windows
-	// only (docs/re/raw_mouse.md); Linux is #1165.
-	// the count divider acts on the same read on Windows. on Linux the client
-	// reads the mouse from the engine client (GetMouseDelta), whatever
-	// m_rawinput is, so the divider hooks that (#1289).
+	// raw_mouse_thread (docs/re/raw_mouse.md), Windows only: a 4000 to 8000 Hz mouse costs the
+	// game a third of its frame rate, because it reads each report on the game thread and
+	// Windows adds WM_MOUSEMOVE on top.
+	//
+	// with the row on, the raw input goes to a thread of the client's (os::RawInputThread),
+	// which reads it in batches. the input system's raw mouse getter returns the game's own
+	// sums plus the thread's (RawMouseLatch): the same counts in the same frames.
+	//
+	// while the game holds the mouse with m_rawinput 1 and its window has the focus, Windows
+	// makes no legacy mouse messages and the thread posts the button and wheel ones itself. a
+	// menu, the cursor, focus loss or m_rawinput 0 brings Windows' own back.
+	//
+	// the count divider acts on the same read. on Linux the client reads the mouse from the
+	// engine client (GetMouseDelta), whatever m_rawinput is, so the divider hooks that.
 	class RawMouse {
 	public:
 		RawMouse( ) = default;
@@ -189,14 +177,13 @@ namespace p2sr {
 		RawMouse( const RawMouse& )            = delete;
 		RawMouse& operator=( const RawMouse& ) = delete;
 
-		// hooks the input system's read and raw mouse getter once their code
-		// matches the fields it reads; false, changing nothing, when this OS
-		// has no signatures or the code differs.
+		// hooks the input system's read and raw mouse getter once their code matches the
+		// fields it reads; false, changing nothing, when this OS has no signatures or the code
+		// differs.
 		bool install( const portal2_modules_t& modules, sdk::ICvar* cvar );
 
-		// hooks the engine client's mouse read, for the count divider alone;
-		// false, changing nothing, when this OS's client doesn't read the mouse
-		// there or the code differs.
+		// hooks the engine client's mouse read, for the count divider alone; false, changing
+		// nothing, when this OS's client doesn't read the mouse there or the code differs.
 		bool install_mouse_delta( const portal2_modules_t& modules, sdk::IVEngineClient* engine_client );
 		void remove( );
 
@@ -207,8 +194,8 @@ namespace p2sr {
 			return m_poll.installed( ) && m_accumulators.installed( );
 		}
 
-		// the game's read of the mouse goes through the count divider, and the
-		// reads it drops are told apart.
+		// the game's read of the mouse goes through the count divider, and the reads it drops
+		// are told apart.
 		bool divider_installed( ) const noexcept {
 			return ( installed( ) && m_taken_return && m_cleared_return ) || m_mouse_delta.installed( );
 		}
@@ -226,10 +213,9 @@ namespace p2sr {
 			return m_reads;
 		}
 
-		// the count divider on every read of the mouse, with or without the
-		// thread (CountDivider; 1 1 = off). it acts only while
-		// divider_installed( ) and, on Windows, the game reads the mouse raw
-		// (m_rawinput 1). game thread.
+		// the count divider on every read of the mouse, with or without the thread (1 1 = off).
+		// it acts only while divider_installed( ) and, on Windows, with m_rawinput 1. game
+		// thread.
 		void set_count_divider( std::uint32_t x, std::uint32_t y ) noexcept {
 			m_divider.set( x, y );
 			m_divider_read = m_reads;
@@ -265,6 +251,7 @@ namespace p2sr {
 
 		void start( );
 		void stop( );
+		void follow_capture( ) noexcept;
 
 		static RawMouse* m_instance;
 
@@ -292,5 +279,4 @@ namespace p2sr {
 		std::uint64_t m_map_read{ };
 		std::uint64_t m_reclaim_read{ };  // the read that last asked for a reclaim
 	};
-
 }
