@@ -1,6 +1,5 @@
 // Adapted from ChocolateLoading (https://github.com/Blenderiste09/ChocolateLoading).
-// Copyright (c) 2026 Blenderiste09. MIT License: see arena.h and
-// THIRD_PARTY_NOTICES.md for the full notice.
+// Copyright (c) 2026 Blenderiste09. MIT License: see THIRD_PARTY_NOTICES.md for the full notice.
 #include "guards.h"
 
 #include "abi.h"
@@ -78,7 +77,7 @@ namespace p2sr::savestates::guards::steam {
 		callback_t    g_work_callbacks[ max_callbacks ]{ };
 		call_result_t g_work_results[ max_call_results ]{ };
 
-		bool has_callback( const callback_t* list, std::size_t count, void* object, int id ) {
+		bool listed( const callback_t* list, std::size_t count, void* object, int id ) {
 			for( std::size_t index = 0; index < count; ++index )
 				if( list[ index ].m_object == object && list[ index ].m_id == id )
 					return true;
@@ -103,7 +102,7 @@ namespace p2sr::savestates::guards::steam {
 
 			std::lock_guard< std::mutex > guard{ g_mutex };
 
-			if( has_callback( g_callbacks, g_callback_count, object, id ) )
+			if( listed( g_callbacks, g_callback_count, object, id ) )
 				return;
 
 			if( g_callback_count < max_callbacks )
@@ -217,7 +216,7 @@ namespace p2sr::savestates::guards::steam {
 
 			for( std::size_t index = 0; index < g_callback_count; ++index ) {
 				const callback_t& callback = g_callbacks[ index ];
-				if( !has_callback( saved.m_callbacks, saved.m_callback_count, callback.m_object, callback.m_id ) )
+				if( !listed( saved.m_callbacks, saved.m_callback_count, callback.m_object, callback.m_id ) )
 					g_work_callbacks[ callbacks++ ] = callback;
 			}
 		}
@@ -243,7 +242,7 @@ namespace p2sr::savestates::guards::steam {
 			// what was withdrawn since the save.
 			for( std::size_t index = 0; index < saved.m_callback_count; ++index ) {
 				const callback_t& callback = saved.m_callbacks[ index ];
-				if( !has_callback( g_callbacks, g_callback_count, callback.m_object, callback.m_id ) )
+				if( !listed( g_callbacks, g_callback_count, callback.m_object, callback.m_id ) )
 					g_work_callbacks[ again++ ] = callback;
 			}
 

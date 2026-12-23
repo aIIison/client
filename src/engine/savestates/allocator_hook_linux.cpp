@@ -13,10 +13,9 @@
 
 namespace p2sr::savestates::allocator_hook {
 
-	// tier0's allocator takes its memory from the C library's malloc, and the
-	// game's modules call it themselves too. all of them import these
-	// instead. a block from outside (a library's, or one from a full arena)
-	// is told by its address and goes back where it came from.
+	// tier0's allocator takes its memory from the C library's malloc, which the game's modules call themselves too: all
+	// of them import these instead. a block from outside (a library's, or from a full arena) is told by its address and
+	// goes back where it came from.
 	namespace {
 
 		bool             g_installed{ };

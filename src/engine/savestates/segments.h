@@ -3,10 +3,9 @@
 #include <cstddef>
 #include <cstdint>
 
-// what a savestate copies besides the arena: the writable sections of the
-// game's modules, and the committed pages of the memory the engine reserves
-// itself (address_space.h). adapted from ChocolateLoading (MIT, Copyright
-// (c) 2026 Blenderiste09; see arena.h).
+// what a savestate copies besides the arena: the writable sections of the game's modules, and the committed pages of
+// the memory the engine reserves itself (address_space.h).
+// adapted from ChocolateLoading (MIT, Copyright (c) 2026 Blenderiste09; see THIRD_PARTY_NOTICES.md).
 namespace p2sr::savestates::segments {
 
 	// one run of memory, and where its copy is in the store. m_allocation is

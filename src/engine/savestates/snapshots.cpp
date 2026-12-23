@@ -1,6 +1,5 @@
 // Adapted from ChocolateLoading (https://github.com/Blenderiste09/ChocolateLoading).
-// Copyright (c) 2026 Blenderiste09. MIT License: see arena.h and
-// THIRD_PARTY_NOTICES.md for the full notice.
+// Copyright (c) 2026 Blenderiste09. MIT License: see THIRD_PARTY_NOTICES.md for the full notice.
 #include "savestates.h"
 
 #include "address_space.h"
@@ -457,10 +456,8 @@ namespace p2sr::savestates {
 			return problem;
 		}
 
-		// the held input is as it was before the load. without it the input
-		// system's keys are as they were at the save, where a key held then
-		// would swallow its next press: all of them go up. either way the
-		// client's mouse starts afresh.
+		// the held input is as it was before the load. where it isn't kept, the keys are as they were at the save, and
+		// one held then would swallow its next press: all of them go up. the client's mouse starts afresh.
 		void settle_input( ) {
 			if( g_input_system && !g_held_input )
 				g_input_system->ResetInputState( );

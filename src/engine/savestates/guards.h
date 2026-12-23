@@ -3,10 +3,9 @@
 #include <cstddef>
 #include <cstdint>
 
-// what a savestate refers to outside the memory it copies: open files, sounds,
-// videos, Steam callbacks, Direct3D objects (docs/re/savestates.md, "Guards").
-// each guard keeps those alive for as long as a savestate needs them.
-// adapted from ChocolateLoading (MIT, Copyright (c) 2026 Blenderiste09; see arena.h).
+// what a savestate refers to outside the memory it copies: open files, sounds, videos, Steam callbacks, Direct3D
+// objects. each guard keeps those alive for as long as a savestate needs them (docs/re/savestates.md, "Guards").
+// adapted from ChocolateLoading (MIT, Copyright (c) 2026 Blenderiste09; see THIRD_PARTY_NOTICES.md).
 namespace p2sr::savestates::guards {
 
 	// a module was mapped (os::watch_library_loads): the guard that watches

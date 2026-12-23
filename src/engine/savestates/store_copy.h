@@ -5,7 +5,7 @@
 
 // copies between the game's memory and a savestate's store (page-file backed
 // memory, os::create_store). one job at a time, on the game thread. adapted
-// from ChocolateLoading (MIT, Copyright (c) 2026 Blenderiste09; see arena.h).
+// from ChocolateLoading (MIT, Copyright (c) 2026 Blenderiste09; see THIRD_PARTY_NOTICES.md).
 namespace p2sr::savestates::store_copy {
 
 	// list memory for the next job, with its offset in the store. false when

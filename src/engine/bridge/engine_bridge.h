@@ -597,9 +597,6 @@ namespace p2sr {
 		                                                   int output );
 		static void report_input( sdk::CBaseEntity* self, const char* input, const sdk::variant_t& value );
 		static void P2SR_THISCALL_HOOK CoopStart( void* self P2SR_EDX );
-
-		// the wait for a run's start goes by at ten times the speed.
-		void                           hurry( bool on ) noexcept;
 		static void P2SR_THISCALL_HOOK PortalPlacement( sdk::CProp_Portal* self P2SR_EDX );
 		static void P2SR_THISCALL_HOOK EndNodeTouch( void* self P2SR_EDX, void* other );
 		static void P2SR_THISCALL_HOOK ProcessUsercmds( void* self P2SR_EDX, sdk::CUserCmd* commands, int count,
@@ -609,43 +606,46 @@ namespace p2sr {
 
 		static void P2SR_CDECL StatusCommand( const sdk::CCommand& command );
 		static void P2SR_CDECL TraceCommand( const sdk::CCommand& command );
-		static void P2SR_CDECL DebugTeleportCommand( const sdk::CCommand& command );
-		static void P2SR_CDECL DebugDriveCommand( const sdk::CCommand& command );
-		static bool            DebugDriveSource( void* context, std::int32_t tick, player_command_t& command );
-		static void P2SR_CDECL DebugProjectCommand( const sdk::CCommand& command );
-		static void P2SR_CDECL DebugDrawCommand( const sdk::CCommand& command );
-		void                   debug_draw_frame( ) noexcept;
-
-		// asks the development gate; false: the command doesn't act.
-		bool                   development_allowed( const char* command ) const;
-		static void P2SR_CDECL VariableChanged( void* variable, const char* old_text, float old_value );
-
-		// scene_depth.h's projection: this frame's shapes for its first 3D
-		// view, or for each player's view in split screen.
-		static screen_frame_t* SceneFrame( void* context, const screen_view_t& area );
-		void                   add_debug_commands( );
-		static void P2SR_CDECL DebugEventsCommand( const sdk::CCommand& command );
-		static void P2SR_CDECL DebugPauseTraceCommand( const sdk::CCommand& command );
-		static void            pause_trace_frame( void* context, const frame_event_t& event );
-		static void P2SR_CDECL DebugBindsCommand( const sdk::CCommand& command );
-		static void P2SR_CDECL DebugVideoModeCommand( const sdk::CCommand& command );
-		static void P2SR_CDECL DebugAliasCommand( const sdk::CCommand& command );
-		static void P2SR_CDECL DebugEntityFieldCommand( const sdk::CCommand& command );
-		void print_entity_field( std::int32_t index, const char* wanted, const char* class_name, const char* field );
-		static void P2SR_CDECL DebugPaintCommand( const sdk::CCommand& command );
-		void                   print_paint( const char* what, const vector_t& place );
-		static void P2SR_CDECL DebugSweepCommand( const sdk::CCommand& command );
-
-		// the entity with that index, or up to limit of that class.
-		std::size_t            entities_of( const char* wanted, std::int32_t* out, std::size_t limit ) const;
 		static void P2SR_CDECL ChallengeModeCommand( const sdk::CCommand& command );
 		static void P2SR_CDECL CoopHelloCommand( const sdk::CCommand& command );
 		static void P2SR_CDECL CoopSyncCommand( const sdk::CCommand& command );
 		static void P2SR_CDECL CoopAskCommand( const sdk::CCommand& command );
+		static void P2SR_CDECL VariableChanged( void* variable, const char* old_text, float old_value );
+
+		// scene_depth.h's projection: this frame's shapes for its first 3D view, or for each player's view in split
+		// screen.
+		static screen_frame_t* SceneFrame( void* context, const screen_view_t& area );
+
+		// the development commands (debug_commands.cpp). development_allowed asks the gate; false: it doesn't act.
+		void                   add_debug_commands( );
+		bool                   development_allowed( const char* command ) const;
+		static void P2SR_CDECL DebugTeleportCommand( const sdk::CCommand& command );
+		static void P2SR_CDECL DebugDriveCommand( const sdk::CCommand& command );
+		static void P2SR_CDECL DebugProjectCommand( const sdk::CCommand& command );
+		static void P2SR_CDECL DebugDrawCommand( const sdk::CCommand& command );
+		static void P2SR_CDECL DebugEventsCommand( const sdk::CCommand& command );
+		static void P2SR_CDECL DebugPauseTraceCommand( const sdk::CCommand& command );
+		static void P2SR_CDECL DebugBindsCommand( const sdk::CCommand& command );
+		static void P2SR_CDECL DebugVideoModeCommand( const sdk::CCommand& command );
+		static void P2SR_CDECL DebugAliasCommand( const sdk::CCommand& command );
+		static void P2SR_CDECL DebugEntityFieldCommand( const sdk::CCommand& command );
+		static void P2SR_CDECL DebugPaintCommand( const sdk::CCommand& command );
+		static void P2SR_CDECL DebugSweepCommand( const sdk::CCommand& command );
 		static void P2SR_CDECL DebugCoopCommand( const sdk::CCommand& command );
-		void                   print_coop_sides( );
-		void                   print_coop_end( );
 		static void P2SR_CDECL DebugClientPlayerCommand( const sdk::CCommand& command );
+
+		// and what they use. set_debug_events: 0 off, 1 every event but frame, 2 frame too. entities_of: the entity
+		// with that index, or up to limit of that class.
+		static bool DebugDriveSource( void* context, std::int32_t tick, player_command_t& command );
+		static void pause_trace_frame( void* context, const frame_event_t& event );
+		void        debug_draw_frame( ) noexcept;
+		void        set_debug_events( int level );
+		std::size_t entities_of( const char* wanted, std::int32_t* out, std::size_t limit ) const;
+		void print_entity_field( std::int32_t index, const char* wanted, const char* class_name, const char* field );
+		void print_paint( const char* what, const vector_t& place );
+		void print_coop_sides( );
+		void print_coop_end( );
+		void print_client_player( ) const;
 
 		// coop level timing: the game's transition commands, wrapped, and every ConVar change (coop_bridge.cpp).
 		static void P2SR_CDECL TransitionVideoCommand( const sdk::CCommand& command );
@@ -743,6 +743,9 @@ namespace p2sr {
 		bool run_ended( std::int32_t player ) const noexcept;
 		void finish_cm_timer( );
 
+		// the wait for a run's start goes by at ten times the speed.
+		void hurry( bool on ) noexcept;
+
 		std::int32_t current_tick( ) const noexcept;
 		bool         challenge_mode( ) const noexcept;
 
@@ -783,22 +786,18 @@ namespace p2sr {
 		void remove_coop_level_timing( );
 		bool coop_level_timed( ) const noexcept;
 		void coop_frame( bool playing );
+		void coop_game_frame( );
 
 		// a guest's events, from what its client sees.
 		void guest_frame( );
-		void coop_game_frame( );
 
 		// runs act with the engine acting for a split-screen player (0, 1),
 		// then for the one before again (bridge_views.cpp).
 		bool act_for( std::int32_t player, bool ( *act )( sdk::IVEngineClient& engine, void* context ),
 		              void*        context ) noexcept;
 		void on_scoreboard( std::int32_t portals, std::int32_t centiseconds );
-		void print_client_player( ) const;
 		void print_coop_status( print_fn_t print, void* context ) const;
 		bool set_user_setting( const char* name, const char* value );
-
-		// p2sr_debug_events: 0 off, 1 every event but frame, 2 frame too.
-		void set_debug_events( int level );
 
 		// the values in the signature file, for the running OS.
 		const game::engine_signatures_t* m_signatures{ };

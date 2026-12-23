@@ -252,8 +252,8 @@ namespace p2sr {
 		}
 
 		// the partner: its position only, a snapshot late; its velocity and buttons never reach this client.
-		const bool  two   = m_fields.m_other_origin.known( ) && ( number == 1 || number == 2 );
-		const void* other = two ? entity( 3 - number ) : nullptr;
+		const bool  coop  = m_fields.m_other_origin.known( ) && ( number == 1 || number == 2 );
+		const void* other = coop ? entity( 3 - number ) : nullptr;
 		if( other ) {
 			partner.m_position = m_fields.m_other_origin.of( other );
 			partner.m_known    = true;
