@@ -111,8 +111,8 @@ namespace p2sr::tests {
 			bool drains( ) {
 				end_batch( );
 				m_latch.latch( m_pending );
-				int x{ };
-				int y{ };
+				int x{ m_game_x };
+				int y{ m_game_y };
 				m_latch.read( x, y );
 				m_read_x += static_cast< std::uint32_t >( x );
 
