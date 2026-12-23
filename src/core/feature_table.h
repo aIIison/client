@@ -146,6 +146,8 @@ namespace p2sr {
 		load_delay,
 		// a line in the world along the way of the run the splits compare against
 		route_line,
+		// the compared run plays up to a point, then the player has the controls
+		takeover,
 
 		count
 	};
@@ -386,6 +388,9 @@ namespace p2sr {
 	      "coop runners use it to set where Bridge Testing's ball cycle is when they start",
 	      run_status_t::allowed, feature_group_t::client },
 	    { "route_line", 0, 1, "draw a line in the world where the run your splits compare against goes next",
+	      run_status_t::practice_only, feature_group_t::practice },
+	    { "takeover", 1, 1,
+	      "play the run your splits compare against in your own view up to a point of it, then hand you the controls",
 	      run_status_t::practice_only, feature_group_t::practice },
 	};
 

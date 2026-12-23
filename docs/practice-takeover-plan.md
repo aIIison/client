@@ -1,6 +1,7 @@
 # Instant restarts, takeover and the route line: plan
 
-Plan of 2026-12-23; step 1, the route line, is built. The rest comes from reading our code and docs, no game was run.
+Plan of 2026-12-23. Built: the route line, a run's points and takeover in single player (issues 1, 4 and 6). The rest
+comes from reading our code and docs, no game was run.
 What isn't proven is marked **guess** or **to check**. p2-practice (by PortalRex) has all three features. It has no
 licence, so it is a reference for behaviour only: its code and text are never copied, and its author can be asked.
 
@@ -151,24 +152,24 @@ nowhere**; issue 2 measures it, as it lengthens the first restart.
 2. **The run plays the player:** a `Replay` in Exact drives them from the run's start, as `TestDrive` does. It shoots
    the run's portals itself, and places one that landed elsewhere. Because the run is really played, the game's own
    timer, our splits, doors and buttons are right by themselves: nothing has to be set to a time.
-3. **Up to the lead-in it goes fast** (`hurry`, 10 times), with the picture covered (**guess**: `LoadingScreen` can do
-that).
+3. **Up to the lead-in it goes fast** (10 times), with the picture covered by a page of its own
+   (`src/ui/screens/hud/takeover_cover.rml`).
 4. **At the lead-in** normal speed returns. With instant savestates the state is saved now, in the second hidden slot,
    with the timer, the triggers and the replay's clock.
 5. **At the point** `Replay::release` gives the controls back, at the start of a frame: single player runs two ticks a
-   frame (`docs/re/demo_playback.md`), so half a frame would mix both. A point right after a portal trip, or in a
-   stretch where the run hangs in an edge glitch, moves to just before it, as in p2-practice.
+   frame (`docs/re/demo_playback.md`), so half a frame would mix both. A point right after a portal trip moves to just
+   before it.
 6. **A retry** loads that state (tens of ms) and plays only the lead-in. Without savestates it is steps 1 to 5 again:
    0.7 s plus a tenth of the time up to the point.
 
 ### The points
 
-Found once when the demo is read, on its thread: its portals placed, doors and fizzlers (`demo_gates`), portal trips and
-stops of half a second or more (from the path), and the chamber's split triggers with their own names (`replay_splits`).
-A split's name wins over a door's, a door's over a portal's. Points within a third of a second become one, none lies in
-the last half second, and there are at most 32. Splits, stops and the zones' names go beyond p2-practice. A demo shows a
-door only while its player could see it, so some are missed; `demo_gates` was written for coop demos (issue 4 checks
-single player ones).
+Found once when the demo is read, on its thread: its portals placed, what the player picks up, doors and fizzlers
+(`demo_gates`), portal trips and stops of half a second or more (from the path), and the chamber's split triggers with
+their own names (`replay_splits`). A split's name wins over a door's, a door's over a portal's. Points within a third of
+a second become one, none lies in the last half second, and there are at most 32. Splits, stops and the zones' names go
+beyond p2-practice. A demo shows a door only while its player could see it, so some are missed; `demo_gates` was written
+for coop demos (issue 4 checks single player ones).
 
 ### What is uncertain, and how to find out cheaply
 
@@ -177,7 +178,6 @@ single player ones).
 | Exact in single player is proven on one chamber | issue 2: `p2sr_test_drive` over 15 to 20 board demos, hidden, comparing the finish |
 | **Cubes in single player:** `demos::read_carried` gives nothing for a single player demo, so a cube flies by our physics | the same runs, half of them cube chambers. If they drift, the cube issue under 8 reads the objects from the demo |
 | Replaying at 10 times the speed | the same script with `hurry` on; else 4 times |
-| Does the player's own held key count at once after `release`? | one hidden run with a key held through the handover |
 | A run with noclip, or on a changed map | the finish check of the first play: more than a few ticks off says "This run can't be replayed here" |
 
 ## 3. The route line

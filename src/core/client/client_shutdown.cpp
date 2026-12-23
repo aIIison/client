@@ -200,6 +200,7 @@ namespace p2sr {
 		hud( ).m_fullgame_hud.remove( );
 		tools( ).m_viewsnaps.remove( );
 		hud( ).m_viewsnap_hud.remove( );
+		hud( ).m_takeover_hud.remove( );
 		hud( ).m_hud.remove( );
 	}
 
@@ -217,6 +218,7 @@ namespace p2sr {
 		tools( ).m_practice_tools.remove( );
 
 		// they hand the players' controls back before the bridge goes.
+		run( ).m_takeover.remove( );
 		coop( ).m_test_drive.remove( );
 		coop( ).m_recorded_partner.remove( );
 

@@ -57,6 +57,7 @@ namespace p2sr {
 		bool        run_allowed( feature_t which ) const;
 		void        set_performance( bool on );
 		void        follow_coop_session( const frame_event_t& event );
+		void        heading_note( const char* section, char* note, std::size_t size );
 
 		// -- each row's menu: its values by place and its binds (settings_part.cpp) --
 

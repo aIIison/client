@@ -90,6 +90,7 @@ namespace p2sr::sandbox {
 		m_playback.remove( );
 		m_editor.remove( );
 		m_fullgame_hud.remove( );
+		m_takeover_hud.remove( );
 		m_viewsnap_hud.remove( );
 		m_hud.remove( );
 		m_fullgame.remove( );
@@ -158,6 +159,9 @@ namespace p2sr::sandbox {
 
 		if( layout == "viewsnap" )
 			show_viewsnap( );
+
+		if( layout == "takeover" || layout == "takeover-cover" )
+			show_takeover( layout == "takeover-cover" );
 
 		set_mode( badge, layout );
 		set_up_game( coop );
@@ -328,7 +332,7 @@ namespace p2sr::sandbox {
 		                    m_fullgame.install( { &m_events, &m_store, &m_config, nullptr } );
 
 		return timers && m_fullgame_hud.install( m_ui, m_events, m_hud.registry( ), m_fullgame ) &&
-		       m_viewsnap_hud.install( m_ui, m_hud.registry( ) );
+		       m_viewsnap_hud.install( m_ui, m_hud.registry( ) ) && m_takeover_hud.install( m_ui, m_hud.registry( ) );
 	}
 
 	// --hud viewsnap: Crazy Box's hard route, its first snap armed, its yaw locked and mouse smoothing on.
@@ -346,9 +350,20 @@ namespace p2sr::sandbox {
 		m_viewsnap_hud.show( view );
 	}
 
-	// the badge and its mode. --hud practice: practice mode, which the badge says too.
+	// --hud takeover: the run plays up to a portal; covered: it still hurries there.
+	void SampleHud::show_takeover( bool covered ) {
+		takeover::takeover_view_t view{ };
+		view.m_covered = covered;
+		view.m_line    = !covered;
+		view.m_name    = "Blue portal 2";
+		view.m_ticks   = 120;
+		m_takeover_hud.show( view );
+	}
+
+	// the badge and its mode. --hud practice and takeover: practice mode, which the badge says too.
 	void SampleHud::set_mode( const std::string& badge, const std::string& layout ) {
-		const std::string       badge_state = badge.empty( ) && layout == "practice" ? "practice" : badge;
+		const bool              practice    = layout == "practice" || layout.rfind( "takeover", 0 ) == 0;
+		const std::string       badge_state = badge.empty( ) && practice ? "practice" : badge;
 		const run_mode_t        mode        = sample_mode( badge_state );
 		const run_mode::badge_t shown       = sample_badge( badge_state, mode );
 		m_hud.set_badge( shown.m_text, shown.m_level );

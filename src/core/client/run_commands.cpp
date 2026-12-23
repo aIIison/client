@@ -18,6 +18,29 @@ namespace p2sr {
 			g_client.run( ).request_restart( );
 		}
 
+		// p2sr_takeover: what the Take over bind runs. game tests also print the points, and pick one by its number.
+		void P2SR_CDECL takeover_command( const sdk::CCommand& command ) {
+			takeover::Takeover& takeover = g_client.run( ).m_takeover;
+
+			if( command.ArgC( ) < 2 ) {
+				takeover.press( );
+				return;
+			}
+
+			Config&                 config  = g_client.config( );
+			const setting_choice_t* choices = takeover.points( ).choices( );
+			std::int32_t            picked{ -1 };
+
+			parse_whole( command.Arg( 1 ), picked );
+
+			for( std::size_t index = 0; index < takeover::PointList::choice_count && choices[ index ].m_id; ++index ) {
+				console_print( "[p2sr] takeover: %zu %s\n", index, choices[ index ].m_label );
+
+				if( static_cast< std::int32_t >( index ) == picked )
+					config.set_text( config.find( takeover::point_setting ), choices[ index ].m_id );
+			}
+		}
+
 		// -- p2sr_compare: what the timer's splits compare against --
 
 		// run <row>: a row of the loaded chamber's board, as the Board tab's Compare picks it.
@@ -112,6 +135,11 @@ namespace p2sr {
 		// for the player's binds and scripts.
 		engine.add_command( "p2sr_restart", "Restart the challenge mode chamber the way the game's own Restart does.",
 		                    &restart_command );
+
+		engine.add_command( "p2sr_takeover",
+		                    "Practice: start a takeover, take the controls, or play up to the point again; "
+		                    "p2sr_takeover points|<n> lists the run's points and picks one.",
+		                    &takeover_command );
 
 		engine.add_command(
 		    "p2sr_compare",

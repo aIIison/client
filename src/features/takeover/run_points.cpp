@@ -108,6 +108,11 @@ namespace p2sr::takeover {
 			}
 		}
 
+		void add_pickups( found_t& found, const replay_demo_t& demo ) {
+			for( const recorded_partner::partner_held_t& held : demo.m_held )
+				found.add( point_kind_t::pickup, held.m_from, "Pickup" );
+		}
+
 		// the step from one moment to the next went through a portal.
 		bool went_through( const std::vector< gate_t >& gates, const demo_moment_t& from,
 		                   const demo_moment_t& to ) noexcept {
@@ -237,6 +242,7 @@ namespace p2sr::takeover {
 		// everything that happens in the run.
 		add_splits( found, splits, split_count );
 		add_gates( found, demo );
+		add_pickups( found, demo );
 		add_trips( found, demo );
 		add_stops( found, demo.m_moments );
 
@@ -258,5 +264,26 @@ namespace p2sr::takeover {
 		number_names( points );
 
 		return points;
+	}
+
+	std::int32_t takeover_tick( const replay_demo_t& demo, std::int32_t tick ) {
+		const std::vector< demo_moment_t >& moments = demo.m_moments;
+
+		// from the last moment up to the tick back to the first one too near it.
+		for( std::size_t index = moments.size( ); index-- > 1; ) {
+			const demo_moment_t& before = moments[ index - 1 ];
+			const demo_moment_t& after  = moments[ index ];
+
+			if( before.m_tick >= tick )
+				continue;
+
+			if( after.m_tick < tick - trip_ticks )
+				break;
+
+			if( went_through( demo.m_gates, before, after ) )
+				return before.m_tick;
+		}
+
+		return tick;
 	}
 }

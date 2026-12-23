@@ -1,0 +1,33 @@
+<rml>
+<head>
+	<title>Takeover cover</title>
+	<link type="text/rcss" href="../../theme/theme.rcss"/>
+	<link type="text/rcss" href="../../theme/components.rcss"/>
+	<!-- covers the game while a takeover's run hurries to its lead-in
+	     (features/takeover), with the point it goes to. It is the size of the
+	     screen and in the loading screen's colour, which it follows. -->
+	<style>
+		body {
+			display: flex;
+			flex-direction: column;
+			align-items: center;
+			justify-content: center;
+			gap: 8dp;
+			width: 100vw;
+			height: 100vh;
+			background-color: #0E0F11;
+			z-index: 50;
+		}
+
+		.point {
+			font-size: 28dp;
+			font-weight: 600;
+			color: #ECEDEF;
+		}
+	</style>
+</head>
+<body data-model="takeover">
+	<div class="point">{{ name }}</div>
+	<div class="text-3">The run plays up to here</div>
+</body>
+</rml>

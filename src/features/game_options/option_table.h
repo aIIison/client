@@ -200,6 +200,10 @@ namespace p2sr::game_options {
 	    { page_t::controls, option_kind_t::key, special_t::none, "Practice", "Restart segment",
 	      "Practice mode: go back to the start of the segment that loops.", "p2sr_practice restart_segment", 0, 0,
 	      false, 0, false, nullptr, 0 },
+	    { page_t::controls, option_kind_t::key, special_t::none, "Practice", "Take over",
+	      "Practice mode: play the run you compare with up to the point picked in Session settings, then you play on. "
+	      "While the run plays, take the controls at once.",
+	      "p2sr_takeover", 0, 0, false, 0, false, nullptr, 0 },
 	    { page_t::controls, option_kind_t::key, special_t::none, "Practice", "Loop between bookmarks",
 	      "Practice mode: loop the segment from bookmark 1 to bookmark 2 on this map, or stop the loop.",
 	      "p2sr_practice loop_bookmarks", 0, 0, false, 0, false, nullptr, 0 },

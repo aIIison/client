@@ -243,6 +243,7 @@ namespace p2sr {
 		tools( ).install_triggers( );
 		run( ).install_ghost( );
 		run( ).install_route_line( );
+		run( ).install_takeover( );
 		coop( ).install_link( );
 
 		// they hear a map load and a level start after everything above.
@@ -563,6 +564,7 @@ namespace p2sr {
 		// while the route line's row is on, its run is kept in Run mode too: a PB set there leads through practice.
 		run( ).m_route_line.set_enabled( feature_active( feature_t::route_line ) );
 		run( ).m_ghost.set_needed( feature( feature_t::route_line ) != 0 );
+		run( ).m_takeover.set_enabled( feature_active( feature_t::takeover ) );
 
 		// the main menu's row covers every screen it opens.
 		menus( ).m_menu.set_enabled( menu_on );
