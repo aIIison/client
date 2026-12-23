@@ -27,6 +27,7 @@ namespace p2sr::os {
 				std::thread{ [ target = std::move( target ), verb ] {
 					const HRESULT com = CoInitializeEx( nullptr, COINIT_APARTMENTTHREADED | COINIT_DISABLE_OLE1DDE );
 					ShellExecuteW( nullptr, verb, target.c_str( ), nullptr, nullptr, SW_SHOWNORMAL );
+
 					if( SUCCEEDED( com ) )
 						CoUninitialize( );
 				} }.detach( );
@@ -52,6 +53,7 @@ namespace p2sr::os {
 			return false;
 
 		std::error_code error;
+
 		if( !std::filesystem::is_directory( std::filesystem::u8path( path ), error ) )
 			return false;
 
@@ -66,7 +68,8 @@ namespace p2sr::os {
 
 		const std::wstring wide  = to_wide( text );
 		const SIZE_T       bytes = ( wide.size( ) + 1 ) * sizeof( wchar_t );
-		HGLOBAL            block = GlobalAlloc( GMEM_MOVEABLE, bytes );
+
+		HGLOBAL block = GlobalAlloc( GMEM_MOVEABLE, bytes );
 		if( !block )
 			return false;
 
@@ -75,6 +78,7 @@ namespace p2sr::os {
 			GlobalFree( block );
 			return false;
 		}
+
 		std::memcpy( data, wide.c_str( ), bytes );
 		GlobalUnlock( block );
 
@@ -83,8 +87,10 @@ namespace p2sr::os {
 			GlobalFree( block );
 			return false;
 		}
+
 		const bool set = EmptyClipboard( ) && SetClipboardData( CF_UNICODETEXT, block );
 		CloseClipboard( );
+
 		if( !set )
 			GlobalFree( block );
 
@@ -93,6 +99,7 @@ namespace p2sr::os {
 
 	bool paste_text( std::string& out ) {
 		out.clear( );
+
 		if( !IsClipboardFormatAvailable( CF_UNICODETEXT ) || !OpenClipboard( nullptr ) )
 			return false;
 
@@ -104,6 +111,7 @@ namespace p2sr::os {
 				GlobalUnlock( block );
 			}
 		}
+
 		CloseClipboard( );
 
 		return !out.empty( );

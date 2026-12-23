@@ -28,11 +28,13 @@ namespace p2sr::savestates {
 
 		// false, adding nothing, for an empty span or one that doesn't fit.
 		bool add( const kept_span_t& span ) noexcept {
-			if( !span.m_start || !span.m_size || !span.m_count || ( span.m_count > 1 && span.m_stride < span.m_size ) || m_count == span_limit ||
-			    span.m_size * span.m_count > byte_limit - m_bytes )
+			if( !span.m_start || !span.m_size || !span.m_count || ( span.m_count > 1 && span.m_stride < span.m_size ) ||
+			    m_count == span_limit || span.m_size * span.m_count > byte_limit - m_bytes )
 				return false;
+
 			m_spans[ m_count++ ] = span;
 			m_bytes += span.m_size * span.m_count;
+
 			return true;
 		}
 
@@ -61,14 +63,17 @@ namespace p2sr::savestates {
 	private:
 		void copy( bool out ) noexcept {
 			std::uint8_t* kept = m_kept.data( );
+
 			for( std::size_t index = 0; index < m_count; ++index ) {
 				const kept_span_t& span = m_spans[ index ];
 				for( std::size_t field = 0; field < span.m_count; ++field ) {
 					std::uint8_t* const memory = span.m_start + field * span.m_stride;
+
 					if( out )
 						std::memcpy( kept, memory, span.m_size );
 					else
 						std::memcpy( memory, kept, span.m_size );
+
 					kept += span.m_size;
 				}
 			}

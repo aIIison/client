@@ -44,6 +44,7 @@ namespace p2sr {
 		const auto event = [ this, &ui, model, &bound ]( const char* name, ui_event_fn_t callback ) {
 			bound = bound && ui.bind_event( model, name, callback, this );
 		};
+
 		// a click on a row's button (or Enter and Space on it) opens its list;
 		// while it is open, a click on the button is outside the list and closes it.
 		event( "dropdown_open", []( void* context, const char* const* arguments, std::size_t count ) {
@@ -85,8 +86,10 @@ namespace p2sr {
 			return false;
 
 		copy_text( m_labels[ m_count ].data( ), m_labels[ m_count ].size( ), label );
+
 		if( current )
 			m_current = m_count;
+
 		++m_count;
 
 		return true;
@@ -96,9 +99,11 @@ namespace p2sr {
 		m_owner   = no_owner;
 		m_count   = 0;
 		m_current = max_items;
+
 		if( owner < 0 || !m_source.m_fill || !m_source.m_fill( m_source.m_context, owner, *this ) || m_count == 0 ) {
 			m_count = 0;
 			publish( );
+
 			return false;
 		}
 
@@ -137,14 +142,17 @@ namespace p2sr {
 			close( );
 			return;
 		}
+
 		if( wheel != 0 ) {
 			const std::size_t last = m_count > shown_items ? m_count - shown_items : 0;
 			scroll_to( wheel < 0 ? ( m_first > 0 ? m_first - 1 : 0 ) : ( m_first < last ? m_first + 1 : last ) );
 			publish( );
+
 			return;
 		}
 
 		const std::size_t last = m_count - 1;
+
 		switch( key ) {
 		case ui_key::up:
 			move_to( m_highlighted > 0 ? m_highlighted - 1 : 0 );
@@ -176,6 +184,7 @@ namespace p2sr {
 		default:
 			if( const char letter = ui_key::character( key ) )
 				move_to( next_starting( letter ) );
+
 			break;
 		}
 	}
@@ -195,16 +204,19 @@ namespace p2sr {
 		// closed first: the pick may rebuild the rows the list sits in.
 		const std::int32_t owner = m_owner;
 		close( );
+
 		if( m_source.m_pick )
 			m_source.m_pick( m_source.m_context, owner, index );
 	}
 
 	void Dropdown::move_to( std::size_t index ) {
 		m_highlighted = index;
+
 		if( index < m_first )
 			scroll_to( index );
 		else if( index >= m_first + shown_items )
 			scroll_to( index + 1 - shown_items );
+
 		publish( );
 	}
 

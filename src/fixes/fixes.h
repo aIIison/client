@@ -118,6 +118,7 @@ namespace p2sr {
 			    m_metrics;  // the client's frame trace (p2sr_trace); the shadow cache adds its work. may be null
 			LoadHooks*
 			    m_load_hooks;  // the engine's load calls (frontend/load_hooks.h): whether a load runs. may be null
+
 			// after a hand-over later than install_game_thread, to read available( ) again; problem says why
 			// partner_view_fps stays off, or null
 			display_handed_fn_t m_display_handed;
@@ -243,8 +244,10 @@ namespace p2sr {
 
 		void performance_command( const sdk::CCommand& command );
 		void loads_command( const sdk::CCommand& command );
+
 		// the instance while its fixes are in the game, else null.
 		static Fixes* running( ) noexcept;
+
 		// asks the host's development gate; false: the command doesn't act.
 		bool development_allowed( const char* command ) const;
 
@@ -350,6 +353,7 @@ namespace p2sr {
 
 		// the crosshair drawn a chosen number of pixels across.
 		CrosshairScale m_crosshair_scale;
+
 		// the stock dots, hidden under a custom crosshair.
 		StockCrosshairDots m_stock_dots;
 

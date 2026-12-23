@@ -18,10 +18,12 @@ namespace p2sr::json {
 
 			bool document( value_t& out ) {
 				skip_space( );
+
 				if( !value( out, 0 ) )
 					return false;
 
 				skip_space( );
+
 				if( m_position != m_end )
 					return fail( "trailing characters" );
 
@@ -60,6 +62,7 @@ namespace p2sr::json {
 			bool value( value_t& out, std::size_t depth ) {
 				if( depth > max_depth )
 					return fail( "nested too deep" );
+
 				if( m_position >= m_end )
 					return fail( "unexpected end" );
 
@@ -70,17 +73,21 @@ namespace p2sr::json {
 					return array( out, depth );
 				case '"':
 					out.m_type = type_t::string;
+
 					return string( out.m_text );
 				case 't':
 					out.m_type    = type_t::boolean;
 					out.m_boolean = true;
+
 					return literal( "true" ) || fail( "bad literal" );
 				case 'f':
 					out.m_type    = type_t::boolean;
 					out.m_boolean = false;
+
 					return literal( "false" ) || fail( "bad literal" );
 				case 'n':
 					out.m_type = type_t::null;
+
 					return literal( "null" ) || fail( "bad literal" );
 				default:
 					return number( out );
@@ -91,6 +98,7 @@ namespace p2sr::json {
 				out.m_type = type_t::object;
 				++m_position;
 				skip_space( );
+
 				if( m_position < m_end && *m_position == '}' ) {
 					++m_position;
 					return true;
@@ -98,14 +106,17 @@ namespace p2sr::json {
 
 				for( ;; ) {
 					skip_space( );
+
 					if( m_position >= m_end || *m_position != '"' )
 						return fail( "expected a key" );
 
 					std::string key;
+
 					if( !string( key ) )
 						return false;
 
 					skip_space( );
+
 					if( m_position >= m_end || *m_position != ':' )
 						return fail( "expected ':'" );
 
@@ -113,16 +124,20 @@ namespace p2sr::json {
 					skip_space( );
 					out.m_keys.push_back( std::move( key ) );
 					out.m_items.emplace_back( );
+
 					if( !value( out.m_items.back( ), depth + 1 ) )
 						return false;
 
 					skip_space( );
+
 					if( m_position >= m_end )
 						return fail( "unexpected end" );
+
 					if( *m_position == '}' ) {
 						++m_position;
 						return true;
 					}
+
 					if( *m_position != ',' )
 						return fail( "expected ',' or '}'" );
 
@@ -134,6 +149,7 @@ namespace p2sr::json {
 				out.m_type = type_t::array;
 				++m_position;
 				skip_space( );
+
 				if( m_position < m_end && *m_position == ']' ) {
 					++m_position;
 					return true;
@@ -142,16 +158,20 @@ namespace p2sr::json {
 				for( ;; ) {
 					skip_space( );
 					out.m_items.emplace_back( );
+
 					if( !value( out.m_items.back( ), depth + 1 ) )
 						return false;
 
 					skip_space( );
+
 					if( m_position >= m_end )
 						return fail( "unexpected end" );
+
 					if( *m_position == ']' ) {
 						++m_position;
 						return true;
 					}
+
 					if( *m_position != ',' )
 						return fail( "expected ',' or ']'" );
 
@@ -162,8 +182,10 @@ namespace p2sr::json {
 			static int hex_digit( char character ) noexcept {
 				if( character >= '0' && character <= '9' )
 					return character - '0';
+
 				if( character >= 'a' && character <= 'f' )
 					return character - 'a' + 10;
+
 				if( character >= 'A' && character <= 'F' )
 					return character - 'A' + 10;
 
@@ -175,6 +197,7 @@ namespace p2sr::json {
 					return false;
 
 				out = 0;
+
 				for( int index = 0; index < 4; ++index ) {
 					const int digit = hex_digit( m_position[ index ] );
 					if( digit < 0 )
@@ -182,6 +205,7 @@ namespace p2sr::json {
 
 					out = ( out << 4 ) | static_cast< std::uint32_t >( digit );
 				}
+
 				m_position += 4;
 
 				return true;
@@ -190,14 +214,17 @@ namespace p2sr::json {
 			static void append_utf8( std::string& out, std::uint32_t code_point ) {
 				if( code_point < 0x80 ) {
 					out += static_cast< char >( code_point );
-				} else if( code_point < 0x800 ) {
+				}
+				else if( code_point < 0x800 ) {
 					out += static_cast< char >( 0xC0 | ( code_point >> 6 ) );
 					out += static_cast< char >( 0x80 | ( code_point & 0x3F ) );
-				} else if( code_point < 0x10000 ) {
+				}
+				else if( code_point < 0x10000 ) {
 					out += static_cast< char >( 0xE0 | ( code_point >> 12 ) );
 					out += static_cast< char >( 0x80 | ( ( code_point >> 6 ) & 0x3F ) );
 					out += static_cast< char >( 0x80 | ( code_point & 0x3F ) );
-				} else {
+				}
+				else {
 					out += static_cast< char >( 0xF0 | ( code_point >> 18 ) );
 					out += static_cast< char >( 0x80 | ( ( code_point >> 12 ) & 0x3F ) );
 					out += static_cast< char >( 0x80 | ( ( code_point >> 6 ) & 0x3F ) );
@@ -207,6 +234,7 @@ namespace p2sr::json {
 
 			bool string( std::string& out ) {
 				++m_position;
+
 				for( ;; ) {
 					if( m_position >= m_end )
 						return fail( "unterminated string" );
@@ -214,8 +242,10 @@ namespace p2sr::json {
 					const char character = *m_position++;
 					if( character == '"' )
 						return true;
+
 					if( static_cast< unsigned char >( character ) < 0x20 )
 						return fail( "control character in string" );
+
 					if( character != '\\' ) {
 						out += character;
 						continue;
@@ -254,17 +284,21 @@ namespace p2sr::json {
 						// a high surrogate must be followed by its low half.
 						if( code_point >= 0xD800 && code_point <= 0xDBFF ) {
 							std::uint32_t low{ };
+
 							if( m_end - m_position < 2 || m_position[ 0 ] != '\\' || m_position[ 1 ] != 'u' )
 								return fail( "unpaired surrogate" );
 
 							m_position += 2;
+
 							if( !hex4( low ) || low < 0xDC00 || low > 0xDFFF )
 								return fail( "unpaired surrogate" );
 
 							code_point = 0x10000 + ( ( code_point - 0xD800 ) << 10 ) + ( low - 0xDC00 );
-						} else if( code_point >= 0xDC00 && code_point <= 0xDFFF ) {
+						}
+						else if( code_point >= 0xDC00 && code_point <= 0xDFFF ) {
 							return fail( "unpaired surrogate" );
 						}
+
 						append_utf8( out, code_point );
 						break;
 					}
@@ -281,8 +315,10 @@ namespace p2sr::json {
 				const bool  negative = m_position < m_end && *m_position == '-';
 				if( negative )
 					++m_position;
+
 				if( m_position >= m_end || *m_position < '0' || *m_position > '9' )
 					return fail( "unexpected character" );
+
 				if( *m_position == '0' && m_position + 1 < m_end && m_position[ 1 ] >= '0' && m_position[ 1 ] <= '9' )
 					return fail( "leading zero" );
 
@@ -292,17 +328,21 @@ namespace p2sr::json {
 				while( m_position < m_end && *m_position >= '0' && *m_position <= '9' ) {
 					const int digit = *m_position - '0';
 					value           = value * 10.0 + digit;
+
 					if( integer > ( ( std::numeric_limits< std::int64_t >::max )( ) - digit ) / 10 )
 						integer_fits = false;
 					else
 						integer = integer * 10 + digit;
+
 					++m_position;
 				}
 
 				bool integral{ true };
+
 				if( m_position < m_end && *m_position == '.' ) {
 					integral = false;
 					++m_position;
+
 					if( m_position >= m_end || *m_position < '0' || *m_position > '9' )
 						return fail( "bad fraction" );
 
@@ -318,8 +358,10 @@ namespace p2sr::json {
 					integral = false;
 					++m_position;
 					bool exponent_negative{ };
+
 					if( m_position < m_end && ( *m_position == '+' || *m_position == '-' ) )
 						exponent_negative = *m_position++ == '-';
+
 					if( m_position >= m_end || *m_position < '0' || *m_position > '9' )
 						return fail( "bad exponent" );
 
@@ -327,8 +369,10 @@ namespace p2sr::json {
 					while( m_position < m_end && *m_position >= '0' && *m_position <= '9' ) {
 						if( exponent < 10000 )
 							exponent = exponent * 10 + ( *m_position - '0' );
+
 						++m_position;
 					}
+
 					value *= std::pow( 10.0, exponent_negative ? -exponent : exponent );
 				}
 
@@ -359,10 +403,12 @@ namespace p2sr::json {
 			const bool  negative = text[ 0 ] == '-';
 			if( negative )
 				index = 1;
+
 			if( index >= text.size( ) )
 				return false;
 
 			std::int64_t value{ };
+
 			for( ; index < text.size( ); ++index ) {
 				if( text[ index ] < '0' || text[ index ] > '9' )
 					return false;
@@ -373,6 +419,7 @@ namespace p2sr::json {
 
 				value = value * 10 + digit;
 			}
+
 			out = negative ? -value : value;
 
 			return true;
@@ -381,9 +428,11 @@ namespace p2sr::json {
 
 	bool parse( const char* text, std::size_t size, value_t& out, std::string* error ) {
 		out = { };
+
 		if( !text ) {
 			if( error )
 				*error = "no input";
+
 			return false;
 		}
 
@@ -411,6 +460,7 @@ namespace p2sr::json {
 		const value_t* found = member( object, key );
 		if( !found )
 			return fallback;
+
 		if( found->m_type == type_t::number )
 			return found->m_integer;
 
@@ -431,8 +481,10 @@ namespace p2sr::json {
 		const value_t* found = member( object, key );
 		if( !found )
 			return fallback;
+
 		if( found->m_type == type_t::boolean )
 			return found->m_boolean;
+
 		if( found->m_type == type_t::number )
 			return found->m_integer != 0;
 
@@ -443,8 +495,10 @@ namespace p2sr::json {
 		const value_t* found = member( object, key );
 		if( !found )
 			return { };
+
 		if( found->m_type == type_t::string )
 			return found->m_text;
+
 		if( found->m_type == type_t::number && found->m_integral )
 			return std::to_string( found->m_integer );
 
@@ -453,16 +507,20 @@ namespace p2sr::json {
 
 	std::string quoted( const std::string& text ) {
 		std::string out = "\"";
+
 		for( const char character : text ) {
 			const auto byte = static_cast< unsigned char >( character );
+
 			if( character == '"' || character == '\\' ) {
 				out += '\\';
 				out += character;
-			} else if( byte < 0x20 ) {
+			}
+			else if( byte < 0x20 ) {
 				char escape[ 8 ];
 				std::snprintf( escape, sizeof( escape ), "\\u%04x", byte );
 				out += escape;
-			} else {
+			}
+			else {
 				out += character;
 			}
 		}
@@ -475,11 +533,13 @@ namespace p2sr::json {
 			m_after_key = false;
 			return;
 		}
+
 		if( m_levels.empty( ) )
 			return;
 
 		if( m_levels.back( ).m_filled )
 			m_text += ',';
+
 		m_levels.back( ).m_filled = true;
 		m_text += '\n';
 		m_text.append( m_levels.size( ) * 2, ' ' );
@@ -493,12 +553,15 @@ namespace p2sr::json {
 
 	void writer_t::close( char bracket ) {
 		const bool filled = !m_levels.empty( ) && m_levels.back( ).m_filled;
+
 		if( !m_levels.empty( ) )
 			m_levels.pop_back( );
+
 		if( filled ) {
 			m_text += '\n';
 			m_text.append( m_levels.size( ) * 2, ' ' );
 		}
+
 		m_text += bracket;
 	}
 
@@ -536,6 +599,7 @@ namespace p2sr::json {
 
 	void writer_t::number( double value ) {
 		value_prefix( );
+
 		if( !std::isfinite( value ) ) {
 			m_text += "null";
 			return;
@@ -544,8 +608,10 @@ namespace p2sr::json {
 		// the shortest of 15 and 17 digits that reads back the same
 		char text[ 32 ];
 		std::snprintf( text, sizeof( text ), "%.15g", value );
+
 		if( std::strtod( text, nullptr ) != value )
 			std::snprintf( text, sizeof( text ), "%.17g", value );
+
 		m_text += text;
 	}
 

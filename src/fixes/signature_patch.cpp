@@ -8,6 +8,7 @@ namespace p2sr {
 	                      std::vector< std::uint8_t >& original, std::vector< std::uint8_t >& patched ) {
 		original.clear( );
 		patched.clear( );
+
 		if( !signature || !replacement )
 			return false;
 
@@ -20,11 +21,14 @@ namespace p2sr {
 			if( site[ offset + index ].m_wildcard || bytes[ index ].m_wildcard ) {
 				original.clear( );
 				patched.clear( );
+
 				return false;
 			}
+
 			original.push_back( site[ offset + index ].m_value );
 			patched.push_back( bytes[ index ].m_value );
 		}
+
 		return true;
 	}
 

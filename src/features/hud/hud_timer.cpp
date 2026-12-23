@@ -60,6 +60,7 @@ namespace p2sr::hud {
 			                                   timer.interval_per_tick( ) );
 			ahead = behind = false;
 			text[ 0 ]      = '\0';
+
 			if( !shown )
 				return;
 
@@ -80,6 +81,7 @@ namespace p2sr::hud {
 		std::size_t digits = 0;
 		while( point[ 1 + digits ] >= '0' && point[ 1 + digits ] <= '9' )
 			++digits;
+
 		if( digits <= decimals )
 			return;
 
@@ -113,6 +115,7 @@ namespace p2sr::hud {
 		    { "partner_behind", ui_value_t::toggle, offsetof( split_row_t, m_partner_behind ), 0 },
 		    { "flash", ui_value_t::toggle, offsetof( split_row_t, m_flash ), 0 },
 		};
+
 		pill_fields( offsetof( split_row_t, m_blue ), offsetof( split_row_t, m_orange ), split_fields + 13 );
 
 		bind.value( "chamber", m_chamber );
@@ -149,13 +152,16 @@ namespace p2sr::hud {
 		const auto          timer_state    = static_cast< std::int32_t >( timer.state( ) );
 		const std::int32_t  partner_pb     = m_sources.m_link ? m_sources.m_link->partner_pb_ticks( ) : no_time;
 		const std::uint32_t route_revision = m_sources.m_triggers ? m_sources.m_triggers->revision( ) : 0;
+
 		if( timer.state( ) == timer::timer_state_t::running || timer.watching( ) )
 			m_hits_stale = false;
+
 		// a gold's highlight ends with its animation; still, this is one branch.
 		if( m_flashing && m_clock >= m_flash_until ) {
 			m_flashing         = false;
 			m_last_split_count = static_cast< std::size_t >( -1 );
 		}
+
 		if( timer.split_count( ) != m_last_split_count || timer_state != m_last_timer_state ||
 		    partner_pb != m_last_partner_pb || timer.revision( ) != m_last_timer_revision ||
 		    route_revision != m_last_route_revision ) {
@@ -182,6 +188,7 @@ namespace p2sr::hud {
 		const bool          flash = m_last_split_count != static_cast< std::size_t >( -1 ) && !m_hits_stale &&
 		                   m_views[ timer_element ][ timer_gold_flash ] != 0;
 		m_flashing = m_flashing && m_flash_split < timer.checkpoint_count( );
+
 		for( std::size_t index = m_last_checkpoint_count; flash && index < timer.checkpoint_count( ); ++index ) {
 			if( !timer.checkpoints( )[ index ].m_new_gold )
 				continue;
@@ -213,10 +220,12 @@ namespace p2sr::hud {
 		char target[ 16 ];
 		timer::format_time( timer.compare_ticks( ), target, sizeof( target ), timer.interval_per_tick( ) );
 		trim_decimals( target, decimals( ) );
+
 		if( timer.compare_ticks( ) == no_time )
 			std::snprintf( m_comparison, sizeof( m_comparison ), "vs %s", timer.compare_label( ) );
 		else
 			std::snprintf( m_comparison, sizeof( m_comparison ), "vs %s %s", timer.compare_label( ), target );
+
 		push( "comparison" );
 		m_last_pace = no_time;
 
@@ -234,6 +243,7 @@ namespace p2sr::hud {
 		std::int64_t        centiseconds{ };
 		m_delta_full[ 0 ] = '\0';
 		m_delta_ahead = m_delta_behind = false;
+
 		const bool known = finished ? timer::delta_centiseconds( timer.ticks( ), timer.compare_ticks( ), centiseconds,
 		                                                         timer.interval_per_tick( ) )
 		                            : last && compare &&
@@ -244,6 +254,7 @@ namespace p2sr::hud {
 			m_delta_ahead  = centiseconds < 0;
 			m_delta_behind = centiseconds > 0;
 		}
+
 		trim_into( m_delta, sizeof( m_delta ), m_delta_full );
 		push( "delta" );
 		push( "delta_ahead" );
@@ -259,6 +270,7 @@ namespace p2sr::hud {
 		                last ? checkpoint_hit( timer, last->m_split.m_name ) : 0, m_partner_delta_full,
 		                sizeof( m_partner_delta_full ), m_partner, m_partner_ahead, m_partner_behind );
 		trim_into( m_partner_delta, sizeof( m_partner_delta ), m_partner_delta_full );
+
 		if( m_partner || shown ) {
 			push( "partner_delta" );
 			push( "partner" );
@@ -318,6 +330,7 @@ namespace p2sr::hud {
             std::size_t index = 0;
             while( index < live_count && std::strcmp( timer.checkpoints( )[ index ].m_split.m_name, name ) != 0 )
                 ++index;
+
             return index;
 		};
 
@@ -328,13 +341,16 @@ namespace p2sr::hud {
 		                                                    : 0;
 		std::array< split_t, max_splits > names{ };
 		std::array< split_t, max_splits > route{ };
+
 		for( std::size_t index = 0; index < rule_count; ++index )
 			copy_text( names[ index ].m_name, rules[ index ] );
+
 		const std::size_t route_count = fold_checkpoints( names.data( ), rule_count, route.data( ), route.size( ) );
 		for( std::size_t index = 0; index < route_count; ++index ) {
 			const char* name = route[ index ].m_name;
 			add_split_row( name, live_index( name ), timer::find_split( compare, compare_count, name ), compare_timed );
 		}
+
 		for( std::size_t index = 0; index < live_count; ++index ) {
 			const char* name = timer.checkpoints( )[ index ].m_split.m_name;
 			if( !timer::find_split( route.data( ), route_count, name ) )
@@ -364,13 +380,15 @@ namespace p2sr::hud {
 		name_split_row( name, out );
 
 		// a trigger set's split the comparison lacks is in its route without a time.
-		const bool timed    = reference && reference->m_ticks != no_time;
-		const bool reached  = live || out.m_blue.m_reached || out.m_orange.m_reached;
+		const bool timed   = reference && reference->m_ticks != no_time;
+		const bool reached = live || out.m_blue.m_reached || out.m_orange.m_reached;
+
 		const bool compared = timed || out.m_blue.m_compared || out.m_orange.m_compared;
 		if( !split_row_shown( reached, compared, compare_timed ) )
 			return;
 
 		++m_row_count;
+
 		if( !live ) {
 			// the comparison's time is the target, in the time column; the
 			// delta waits for the split. the first such row is the next to reach.
@@ -379,6 +397,7 @@ namespace p2sr::hud {
 			                              []( const split_row_t& row ) { return row.m_current; } );
 			out.m_target = timed;
 			display::format_time( timed ? reference->m_ticks : no_time, out.m_time, sizeof( out.m_time ), interval );
+
 			return;
 		}
 
@@ -387,12 +406,14 @@ namespace p2sr::hud {
 		out.m_gold  = live->m_new_gold;
 		out.m_flash = m_flashing && live_index == m_flash_split;
 		std::int64_t centiseconds{ };
+
 		if( reference &&
 		    timer::delta_centiseconds( live->m_split.m_ticks, reference->m_ticks, centiseconds, interval ) ) {
 			timer::format_delta_centiseconds( centiseconds, out.m_delta, sizeof( out.m_delta ) );
 			out.m_ahead  = centiseconds < 0;
 			out.m_behind = centiseconds > 0;
-		} else
+		}
+		else
 			copy_text( out.m_delta, display::missing_text );
 
 		partner_values( m_sources.m_link, timer, checkpoint_hit( timer, name ), out.m_partner_delta,
@@ -406,12 +427,14 @@ namespace p2sr::hud {
 		const timer::Timer&  timer = *m_sources.m_timer;
 		timer::row_players_t row{ };
 		timer.players( name, row );
+
 		if( m_hits_stale ) {
 			for( timer::player_pill_t& pill : row.m_players ) {
 				pill.m_ticks = no_time;
 				pill.m_gold  = false;
 			}
 		}
+
 		copy_text( out.m_name, row.m_name );
 		pill_view( row.m_players[ 0 ], out.m_blue, timer.interval_per_tick( ) );
 		pill_view( row.m_players[ 1 ], out.m_orange, timer.interval_per_tick( ) );
@@ -432,6 +455,7 @@ namespace p2sr::hud {
 		std::size_t focus = 0;
 		while( focus < m_row_count && !m_rows[ focus ].m_current )
 			++focus;
+
 		if( focus == m_row_count ) {
 			focus = 0;
 			while( focus < m_row_count && m_rows[ focus ].m_delta[ 0 ] != '\0' )
@@ -442,6 +466,7 @@ namespace p2sr::hud {
 		                                    static_cast< std::size_t >( m_views[ timer_element ][ timer_splits ] ) );
 		const std::size_t first = split_window( m_row_count, focus, shown );
 		const std::size_t keep  = decimals( );
+
 		for( std::size_t index = 0; index < shown; ++index ) {
 			split_row_t& row = m_splits[ index ];
 			row              = m_rows[ first + index ];
@@ -451,6 +476,7 @@ namespace p2sr::hud {
 			trim_decimals( row.m_blue.m_text, keep );
 			trim_decimals( row.m_orange.m_text, keep );
 		}
+
 		m_split_count = shown;
 		push( "splits" );
 
@@ -459,10 +485,12 @@ namespace p2sr::hud {
 		// the panel keeps its solo width.
 		bool partner = false;
 		bool pills   = false;
+
 		for( std::size_t index = 0; index < m_row_count; ++index ) {
 			partner = partner || m_rows[ index ].m_partner;
 			pills   = pills || m_rows[ index ].m_blue.m_shown || m_rows[ index ].m_orange.m_shown;
 		}
+
 		partner = partner && !pills;
 		if( partner != m_partner_column ) {
 			m_partner_column = partner;
@@ -492,10 +520,12 @@ namespace p2sr::hud {
 		for( std::size_t index = 0; index < m_split_count && used < size; ++index ) {
 			const split_row_t& row     = m_splits[ index ];
 			const bool         reached = row.m_delta[ 0 ] != '\0';
+
 			const int written = std::snprintf( line + used, size - used, "%s%s %s%s", index ? ", " : "", row.m_name,
 			                                   reached ? "x" : "-", row.m_current ? "*" : "" );
 			if( written < 0 )
 				break;
+
 			used += static_cast< std::size_t >( written );
 		}
 	}
@@ -506,12 +536,15 @@ namespace p2sr::hud {
 			    { "Entry", "1.96", "-0.04", false, false, true, false, true, "", false, false, false, false },
 			    { "Button", "5.12", "+0.11", false, false, false, true, false, "", false, false, false, false },
 			    { "Exit", "9.41", "", true, true, false, false, false, "", false, false, false, false } };
+
 			for( const split_row_t& sample : samples )
 				m_rows[ m_row_count++ ] = sample;
+
 			show_splits( );
 			copy_text( m_sum_of_best_full, "8.83" );
 			trim_into( m_sum_of_best, sizeof( m_sum_of_best ), m_sum_of_best_full );
 		}
+
 		if( m_comparison[ 0 ] == '\0' )
 			copy_text( m_comparison, "vs PB" );
 	}

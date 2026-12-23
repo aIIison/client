@@ -50,6 +50,7 @@ namespace p2sr::cm {
 		bind_columns( bind );
 		bind_finish( bind );
 		bind_events( bind );
+
 		return bind.m_bound;
 	}
 
@@ -146,6 +147,7 @@ namespace p2sr::cm {
 		    { "time", ui_value_t::text, offsetof( finish_wait_t, m_time ), sizeof( finish_wait_t::m_time ) },
 		    { "waited", ui_value_t::text, offsetof( finish_wait_t, m_waited ), sizeof( finish_wait_t::m_waited ) },
 		};
+
 		bind.list( "waits", wait_fields, m_view.m_waits, m_view.m_wait_count );
 	}
 
@@ -186,6 +188,7 @@ namespace p2sr::cm {
 		bind.event( "load", []( void* context, const char* const* arguments, std::size_t count ) {
 			std::int32_t index{ };
 			auto*        screen = static_cast< CmFinishScreen* >( context );
+
 			if( argument_number( arguments, count, index ) ) {
 				screen->pick_level( index );
 				screen->act_on_column( );
@@ -194,18 +197,21 @@ namespace p2sr::cm {
 		bind.event< &CmFinishScreen::set_board_tab >( "tab" );
 		bind.event< &CmFinishScreen::pick_split >( "pick_split" );
 		bind.event< &CmFinishScreen::pick_board >( "pick_board" );
+
 		// watch_board(place) plays the place's demo; a coop row's players
 		// pass their own runner, watch_board(place, runner).
 		bind.event( "watch_board", []( void* context, const char* const* arguments, std::size_t count ) {
 			std::int32_t row{ };
 			std::int32_t runner{ -1 };
 			auto*        screen = static_cast< CmFinishScreen* >( context );
+
 			if( argument_number( arguments, count, row ) ) {
 				argument_number( arguments, count, runner, 1 );
 				screen->pick_board( row );
 				screen->act_on_column( runner );
 			}
 		} );
+
 		// a board run's player's video, and practice with them as the
 		// recorded partner: video_board(place, runner),
 		// practice_board(place, runner).

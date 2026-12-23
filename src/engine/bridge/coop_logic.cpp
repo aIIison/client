@@ -57,6 +57,7 @@ namespace p2sr {
 			return { };
 
 		const coop_link_t link = splitscreen ? coop_link_t::local : coop_link_t::online;
+
 		if( !channel )
 			return { splitscreen ? coop_link_t::local : coop_link_t::waiting, 0.0f, 0.0f, 0.0f };
 
@@ -65,6 +66,7 @@ namespace p2sr {
 		const bool server   = role == coop_role_t::host && !splitscreen;
 		const int  updates  = server ? channel_t::flow_outgoing : channel_t::flow_incoming;
 		const auto infinity = ( std::numeric_limits< float >::max )( );
+
 		return { link, channel_value( channel->GetAvgLatency( channel_t::flow_outgoing ), infinity ),
 		         channel_value( channel->GetAvgLoss( channel_t::flow_incoming ), 1.0f ),
 		         channel_value( channel->GetAvgChoke( updates ), 1.0f ) };
@@ -76,6 +78,7 @@ namespace p2sr {
 
 		flags.m_first  = skin == 0 || skin == 1;
 		flags.m_second = skin == 0 || skin == 2;
+
 		return true;
 	}
 
@@ -105,6 +108,7 @@ namespace p2sr {
 				const sdk::recv_prop_t& prop = table->m_pProps[ index ];
 				if( !prop.m_pDataTable )
 					continue;
+
 				const std::int32_t offset = find_prop( prop.m_pDataTable, part, length, depth + 1, found );
 				if( offset >= 0 )
 					return prop.m_Offset + offset;
@@ -133,12 +137,14 @@ namespace p2sr {
 				return -1;
 
 			total += offset;
+
 			if( !dot )
 				return total;
 
 			// the next name is a field of this one's own table.
 			table = prop->m_pDataTable;
 			part  = dot + 1;
+
 			if( !table )
 				return -1;
 		}
@@ -163,9 +169,11 @@ namespace p2sr {
 			return false;
 
 		std::int32_t value{ };
+
 		for( const char* character = text; *character; ++character ) {
 			if( *character < '0' || *character > '9' || value > 100000 )
 				return false;
+
 			value = value * 10 + ( *character - '0' );
 		}
 
@@ -208,10 +216,12 @@ namespace p2sr {
 	bool coop_loading_video( const char* name ) noexcept {
 		if( !name )
 			return false;
+
 		for( const char* video : coop_loading_videos ) {
 			if( equal_without_case( name, video ) )
 				return true;
 		}
+
 		return false;
 	}
 
@@ -233,11 +243,13 @@ namespace p2sr {
 			m_present       = false;
 			m_hello_sent    = false;
 			m_setting_reads = 0;
+
 			if( role == coop_role_t::none )
 				m_partner = coop_partner_t::none;
 			else
 				m_partner = splitscreen ? coop_partner_t::splitscreen : coop_partner_t::unknown;
 		}
+
 		if( m_role == coop_role_t::none || m_splitscreen )
 			return;
 
@@ -245,12 +257,14 @@ namespace p2sr {
 		// only waits while it plays, so a load doesn't count.
 		if( !present ) {
 			m_present = false;
+
 			if( m_role == coop_role_t::host ) {
 				m_partner       = coop_partner_t::unknown;
 				m_protocol      = 0;
 				m_hello_sent    = false;
 				m_setting_reads = 0;
 			}
+
 			return;
 		}
 
@@ -258,6 +272,7 @@ namespace p2sr {
 			m_present       = true;
 			m_present_since = now;
 		}
+
 		if( m_partner == coop_partner_t::unknown && now - m_present_since >= stock_after_seconds )
 			m_partner = coop_partner_t::stock;
 	}
@@ -272,14 +287,17 @@ namespace p2sr {
 			// toward the cap: a P2SR guest's reads never run it out, so one
 			// that doesn't parse (cleared, or gone for a moment) is read again.
 			++m_setting_reads;
+
 			if( m_partner == coop_partner_t::p2sr )
 				m_partner = coop_partner_t::stock;
+
 			return false;
 		}
 
 		m_partner       = coop_partner_t::p2sr;
 		m_protocol      = protocol;
 		m_setting_reads = 0;
+
 		if( m_hello_sent )
 			return false;
 
@@ -293,6 +311,7 @@ namespace p2sr {
 
 		m_partner  = coop_partner_t::p2sr;
 		m_protocol = protocol;
+
 		return true;
 	}
 
@@ -303,6 +322,7 @@ namespace p2sr {
 	std::int32_t slot_player( bool splitscreen, std::int32_t slot, std::int32_t local_player ) noexcept {
 		if( !splitscreen )
 			return local_player;
+
 		return slot == 1 ? 2 : 1;
 	}
 
@@ -314,6 +334,7 @@ namespace p2sr {
 			if( std::strcmp( name + 1, client_buttons[ button ].m_name ) == 0 ) {
 				index = button;
 				down  = name[ 0 ] == '+';
+
 				return true;
 			}
 		}
@@ -329,6 +350,7 @@ namespace p2sr {
 		std::int32_t  code{ };
 		for( const char* digit = key; digit && *digit >= '0' && *digit <= '9' && code < 100000; ++digit )
 			code = code * 10 + ( *digit - '0' );
+
 		if( code == 0 )
 			code = typed_key;
 
@@ -340,12 +362,15 @@ namespace p2sr {
 				keys[ 0 ] = 0;
 			else if( keys[ 1 ] == code )
 				keys[ 1 ] = 0;
+
 			return;
 		}
 
 		m_seen[ slot ] |= client_buttons[ index ].m_bit;
+
 		if( keys[ 0 ] == code || keys[ 1 ] == code )
 			return;
+
 		if( !keys[ 0 ] )
 			keys[ 0 ] = code;
 		else if( !keys[ 1 ] )
@@ -357,6 +382,7 @@ namespace p2sr {
 			return 0;
 
 		std::uint32_t bits{ };
+
 		for( std::size_t index = 0; index < client_button_count; ++index ) {
 			if( m_keys[ slot ][ index ][ 0 ] || m_keys[ slot ][ index ][ 1 ] )
 				bits |= client_buttons[ index ].m_bit;
@@ -371,6 +397,7 @@ namespace p2sr {
 
 		const std::uint32_t seen = m_seen[ slot ] | held( slot );
 		m_seen[ slot ]           = 0;
+
 		return seen;
 	}
 

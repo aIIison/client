@@ -32,8 +32,10 @@ namespace p2sr {
 		bool begin( present_timing_t* timing ) noexcept {
 			m_timing = timing && timing->m_enabled.load( std::memory_order_relaxed ) ? timing : nullptr;
 			update_priority( timing );
+
 			if( m_timing )
 				m_called = os::wait_clock_t::now( );
+
 			return m_timing != nullptr;
 		}
 
@@ -58,6 +60,7 @@ namespace p2sr {
 		static void update_priority( present_timing_t* timing ) noexcept {
 			thread_local os::thread_priority_t priority{ };
 			thread_local bool                  raised{ };
+
 			const bool wanted = timing && timing->m_raise_priority.load( std::memory_order_relaxed );
 			if( wanted == raised )
 				return;
@@ -66,6 +69,7 @@ namespace p2sr {
 				priority = os::raise_thread_priority( );
 			else
 				os::restore_thread_priority( priority );
+
 			raised = wanted;
 		}
 

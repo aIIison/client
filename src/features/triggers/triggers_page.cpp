@@ -38,6 +38,7 @@ namespace p2sr::triggers {
 		// the maps with a set file in one folder.
 		void add_maps( const std::string& folder, bool user, std::vector< set_entry_t >& entries ) {
 			std::error_code error;
+
 			for( const fs::directory_entry& file : fs::directory_iterator( fs::u8path( folder ), error ) ) {
 				const std::string name   = file.path( ).filename( ).u8string( );
 				const std::size_t length = std::strlen( set_extension );
@@ -52,6 +53,7 @@ namespace p2sr::triggers {
 					entries.push_back( { map, false, false } );
 					found = entries.end( ) - 1;
 				}
+
 				( user ? found->m_user : found->m_base ) = true;
 			}
 		}
@@ -69,6 +71,7 @@ namespace p2sr::triggers {
 
 	std::vector< set_entry_t > list_sets( const char* user_data ) {
 		std::vector< set_entry_t > entries;
+
 		if( !user_data || !user_data[ 0 ] )
 			return entries;
 
@@ -85,10 +88,12 @@ namespace p2sr::triggers {
 		error.clear( );
 		const std::string path = user_path( user_data, map );
 		std::error_code   remove_error;
+
 		if( !map || !map[ 0 ] || !fs::is_regular_file( fs::u8path( path ), remove_error ) ) {
 			error = std::string{ "no set of yours for " } + ( map ? map : "this map" );
 			return false;
 		}
+
 		if( !fs::remove( fs::u8path( path ), remove_error ) ) {
 			error = path + " couldn't be deleted: " + remove_error.message( );
 			return false;
@@ -101,12 +106,14 @@ namespace p2sr::triggers {
 		error.clear( );
 		path.clear( );
 		std::string text;
+
 		if( !map || !map[ 0 ] || !read_file( user_path( user_data, map ), text ) ) {
 			error = std::string{ "no set of yours for " } + ( map ? map : "this map" );
 			return false;
 		}
 
 		trigger_set_t set;
+
 		if( !read_set( text.data( ), text.size( ), set, error ) ) {
 			error = std::string{ "your set for " } + map + " can't be read: " + error;
 			return false;
@@ -115,10 +122,12 @@ namespace p2sr::triggers {
 		const std::string folder = std::string{ user_data } + "/triggers/export";
 		std::error_code   folder_error;
 		fs::create_directories( fs::u8path( folder ), folder_error );
+
 		path = folder + "/" + map + ".cfg";
 		if( !write_file( path, export_sar( set ) ) ) {
 			error = path + " couldn't be written";
 			path.clear( );
+
 			return false;
 		}
 
@@ -141,6 +150,7 @@ namespace p2sr::triggers {
 		                                       : "Delete your set? This map has no base set to go back to." );
 
 		const bool has_commit = commit && commit[ 0 ];
+
 		if( entry.m_user && entry.m_base )
 			std::snprintf( row.m_detail, sizeof( row.m_detail ), "Replaces the base set%s%.7s",
 			               has_commit ? " at " : "", has_commit ? commit : "" );
@@ -165,6 +175,7 @@ namespace p2sr::triggers {
 	bool TriggersPage::install( const page_sources_t& sources ) {
 		if( m_model != invalid_model )
 			return true;
+
 		if( !sources.m_ui || !sources.m_user_data )
 			return false;
 
@@ -173,7 +184,8 @@ namespace p2sr::triggers {
 		m_sources.m_user_data = m_user_data.c_str( );
 		m_rows.assign( max_rows, page_row_t{ } );
 		std::snprintf( m_folder, sizeof( m_folder ), "%s/triggers", m_user_data.c_str( ) );
-		Ui& ui  = *sources.m_ui;
+		Ui& ui = *sources.m_ui;
+
 		m_model = ui.create_model( model_name );
 		if( m_model == invalid_model )
 			return false;
@@ -218,23 +230,28 @@ namespace p2sr::triggers {
 		if( settings::SettingsScreen* settings = sources.m_settings )
 			bind.also( settings->bind_navigation( m_model ) && settings->add_page( page_id, "Triggers", screen_id ) &&
 			           settings->set_page_sections( page_id, section_count ) );
+
 		if( sources.m_events )
 			m_listening = sources.m_events->add_listener< map_loaded_event_t >( &on_map_loaded, this );
 
 		const bool installed = bind.m_bound && ui.add_screen( screen_id, document );
 		refresh( );
+
 		return installed;
 	}
 
 	void TriggersPage::remove( ) {
 		if( m_listening )
 			m_sources.m_events->remove_listener< map_loaded_event_t >( &on_map_loaded, this );
+
 		if( m_model != invalid_model ) {
 			if( m_sources.m_settings )
 				m_sources.m_settings->unbind_navigation( m_model );
+
 			m_sources.m_ui->close( screen_id );
 			m_sources.m_ui->destroy_model( m_model );
 		}
+
 		m_listening = false;
 		m_model     = invalid_model;
 		m_count     = 0;
@@ -256,6 +273,7 @@ namespace p2sr::triggers {
 		m_count                                 = 0;
 		m_confirm                               = -1;
 		m_can_make                              = loaded && loaded[ 0 ];
+
 		// the player's own sets first, then the base sets, each under its
 		// heading: the first base set's row carries the second.
 		for( const bool user : { true, false } ) {
@@ -274,6 +292,7 @@ namespace p2sr::triggers {
 		}
 
 		m_yours = static_cast< std::int32_t >( yours );
+
 		if( entries.empty( ) )
 			copy_text( m_status, "No sets yet" );
 		else
@@ -288,11 +307,13 @@ namespace p2sr::triggers {
 
 		m_confirm = static_cast< std::int32_t >( index );
 		m_sources.m_ui->dirty( m_model, "confirm" );
+
 		return true;
 	}
 
 	void TriggersPage::cancel_revert( ) {
 		m_confirm = -1;
+
 		if( m_model != invalid_model )
 			m_sources.m_ui->dirty( m_model, "confirm" );
 	}
@@ -306,6 +327,7 @@ namespace p2sr::triggers {
 			               "The trigger editor works in the map you are playing: load %s, then press Edit.",
 			               m_rows[ index ].m_title );
 			m_sources.m_ui->dirty( m_model, "notice" );
+
 			return false;
 		}
 
@@ -322,7 +344,8 @@ namespace p2sr::triggers {
 
 		const page_row_t& row = m_rows[ index ];
 		std::string       error;
-		const bool        reverted = revert_to_base( m_user_data.c_str( ), row.m_map, error );
+
+		const bool reverted = revert_to_base( m_user_data.c_str( ), row.m_map, error );
 		if( reverted && row.m_base )
 			std::snprintf( m_notice, sizeof( m_notice ), "%s uses the base set again; your file was deleted.",
 			               row.m_title );
@@ -335,6 +358,7 @@ namespace p2sr::triggers {
 		// the map being played follows at once.
 		if( reverted && row.m_current && m_sources.m_reload )
 			m_sources.m_reload( m_sources.m_context );
+
 		refresh( );
 		return reverted;
 	}
@@ -345,7 +369,8 @@ namespace p2sr::triggers {
 
 		std::string path;
 		std::string error;
-		const bool  exported = export_user_set( m_user_data.c_str( ), m_rows[ index ].m_map, path, error );
+
+		const bool exported = export_user_set( m_user_data.c_str( ), m_rows[ index ].m_map, path, error );
 		if( exported )
 			std::snprintf( m_notice, sizeof( m_notice ), "Exported for SAR to %s", path.c_str( ) );
 		else
@@ -362,6 +387,7 @@ namespace p2sr::triggers {
 				cancel_revert( );
 			else
 				close( );
+
 			return;
 		}
 

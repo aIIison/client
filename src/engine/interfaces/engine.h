@@ -118,8 +118,10 @@ namespace p2sr::sdk {
 		static constexpr std::size_t active_split_screen_slot{ 127 };
 		static constexpr std::size_t set_active_split_screen_slot{ 128 };
 		static constexpr std::size_t is_split_screen_active_slot{ 132 };
+
 		// Linux: the mouse's counts since the last read (docs/re/raw_mouse.md).
 		static constexpr std::size_t get_mouse_delta_slot{ 161 };
+
 		// the engine's ButtonCode_t count: Key_BindingForKey answers null for a
 		// code at or past it (docs/re/engine_events.md).
 		static constexpr int button_code_count{ 0x2a3 };
@@ -277,6 +279,7 @@ namespace p2sr::sdk {
 	public:
 		static constexpr const char* version{ "VEngineVGui001" };
 		static constexpr std::size_t paint_slot{ 14 };
+
 		// the public SDK's VGuiPanel_t: the panel every other one is below.
 		static constexpr int panel_root{ 0 };
 

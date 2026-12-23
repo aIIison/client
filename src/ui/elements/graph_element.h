@@ -25,8 +25,10 @@ namespace p2sr {
 	inline char graph_point( float fraction ) noexcept {
 		if( !( fraction > 0.0f ) )
 			return graph_lowest;
+
 		const float top   = static_cast< float >( graph_levels - 1 );
 		const float level = fraction >= 1.0f ? top : fraction * top + 0.5f;
+
 		return static_cast< char >( graph_lowest + static_cast< int >( level ) );
 	}
 
@@ -35,6 +37,7 @@ namespace p2sr {
 	inline float graph_fraction( char point ) noexcept {
 		if( point < graph_lowest || point >= static_cast< char >( graph_lowest + graph_levels ) )
 			return -1.0f;
+
 		return static_cast< float >( point - graph_lowest ) / static_cast< float >( graph_levels - 1 );
 	}
 

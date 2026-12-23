@@ -41,6 +41,7 @@ namespace p2sr::ghost {
 		} catch( const std::bad_alloc& ) {
 			m_record = { };
 			m_ghost  = { };
+
 			return false;
 		}
 
@@ -56,7 +57,8 @@ namespace p2sr::ghost {
 
 		Events& events = *sources.m_events;
 		m_installed    = true;
-		const bool ok  = events.add_listener< map_loaded_event_t >( &on_map_loaded, this ) &&
+
+		const bool ok = events.add_listener< map_loaded_event_t >( &on_map_loaded, this ) &&
 		                events.add_listener< cm_timer_start_event_t >( &on_start, this ) &&
 		                events.add_listener< cm_timer_stop_event_t >( &on_stop, this ) &&
 		                events.add_listener< restart_event_t >( &on_restart, this ) &&
@@ -67,6 +69,7 @@ namespace p2sr::ghost {
 			remove( );
 			return false;
 		}
+
 		return true;
 	}
 
@@ -76,12 +79,15 @@ namespace p2sr::ghost {
 
 		m_sources.m_events->remove_listeners( this );
 		hide( );
+
 		// queued writes still land: a PB set just before quitting keeps its ghost.
 		{
 			std::lock_guard lock{ m_mutex };
 			m_stop = true;
 		}
+
 		m_wake.notify_all( );
+
 		if( m_worker.joinable( ) )
 			m_worker.join( );
 
@@ -98,6 +104,7 @@ namespace p2sr::ghost {
 			std::lock_guard lock{ m_mutex };
 			m_jobs.push_back( std::move( job ) );
 		}
+
 		m_wake.notify_one( );
 	}
 
@@ -108,8 +115,10 @@ namespace p2sr::ghost {
 			{
 				std::unique_lock lock{ m_mutex };
 				m_wake.wait( lock, [ this ] { return m_stop || !m_jobs.empty( ); } );
+
 				if( m_jobs.empty( ) )
 					return;
+
 				job = std::move( m_jobs.front( ) );
 				m_jobs.pop_front( );
 				m_busy = true;
@@ -118,31 +127,40 @@ namespace p2sr::ghost {
 			if( job.m_write ) {
 				std::error_code error;
 				std::filesystem::create_directories( std::filesystem::u8path( job.m_path ).parent_path( ), error );
+
 				if( !write_file( job.m_path,
 				                 write_ghost( job.m_header, job.m_samples.data( ), job.m_samples.size( ) ) ) )
 					job.m_error = "the ghost couldn't be written to " + job.m_path;
+
 				std::lock_guard lock{ m_mutex };
+
 				if( !job.m_error.empty( ) )
 					copy_text( m_problem, job.m_error.c_str( ) );
-			} else if( job.m_demo ) {
+			}
+			else if( job.m_demo ) {
 				read_demo( job );
 				std::lock_guard lock{ m_mutex };
 				m_loaded = std::move( job );
 				m_load_done.store( true, std::memory_order_release );
-			} else {
+			}
+			else {
 				// no file is no ghost yet, not a problem.
 				std::string     bytes;
 				std::error_code missing;
-				const bool      exists = std::filesystem::exists( std::filesystem::u8path( job.m_path ), missing );
+
+				const bool exists = std::filesystem::exists( std::filesystem::u8path( job.m_path ), missing );
 				if( exists && read_file( job.m_path, bytes ) ) {
 					const std::string map = job.m_header.m_map;
+
 					if( !read_ghost( bytes, job.m_header, job.m_samples, job.m_error ) )
 						job.m_error = job.m_path + ": " + job.m_error + "; it is ignored";
 					else if( map != job.m_header.m_map )
 						job.m_error = job.m_path + ": the ghost is for " + job.m_header.m_map + "; it is ignored";
-				} else if( exists ) {
+				}
+				else if( exists ) {
 					job.m_error = job.m_path + " can't be read; it is ignored";
 				}
+
 				std::lock_guard lock{ m_mutex };
 				m_loaded = std::move( job );
 				m_load_done.store( true, std::memory_order_release );
@@ -152,6 +170,7 @@ namespace p2sr::ghost {
 				std::lock_guard lock{ m_mutex };
 				m_busy = false;
 			}
+
 			m_idle.notify_all( );
 		}
 	}
@@ -164,6 +183,7 @@ namespace p2sr::ghost {
 		const std::string unreadable = std::string{ "the " } + race_label( job.m_race ) +
 		                               "'s demo couldn't be read for the ghost";
 		std::string bytes;
+
 		if( !read_file( job.m_path, bytes ) ) {
 			job.m_error = unreadable;
 			return;
@@ -174,9 +194,12 @@ namespace p2sr::ghost {
 		if( job.m_robot != robot_t::none && recorded != robot_t::none && recorded != job.m_robot ) {
 			job.m_error = std::string{ "the " } + race_label( job.m_race ) + "'s demo is the " +
 			              robot_name( recorded ) + " player's, not " + robot_name( job.m_robot ) + "'s";
+
 			return;
 		}
+
 		std::vector< demos::demo_position_t > positions;
+
 		if( !demos::read_run_positions( data, bytes.size( ), find_cm_map( job.m_header.m_map ) != nullptr,
 		                                job.m_header.m_ticks, positions ) ||
 		    demo_samples( positions.data( ), positions.size( ), job.m_samples ) == 0 )
@@ -189,6 +212,7 @@ namespace p2sr::ghost {
 	void Ghost::take_loaded( ) {
 		std::lock_guard lock{ m_mutex };
 		m_load_done.store( false, std::memory_order_relaxed );
+
 		if( m_loaded.m_path.empty( ) || m_loaded.m_serial != m_load_serial.load( std::memory_order_relaxed ) )
 			return;
 
@@ -200,6 +224,7 @@ namespace p2sr::ghost {
 			m_ghost_ready  = true;
 			m_cursor       = 0;
 		}
+
 		m_loaded = { };
 	}
 
@@ -208,6 +233,7 @@ namespace p2sr::ghost {
 			std::unique_lock lock{ m_mutex };
 			m_idle.wait( lock, [ this ] { return m_jobs.empty( ) && !m_busy; } );
 		}
+
 		if( m_load_done.load( std::memory_order_acquire ) )
 			take_loaded( );
 	}
@@ -244,28 +270,35 @@ namespace p2sr::ghost {
 		race_t       race  = race_for( timer->comparison( ), timer->pb_from_board( ) );
 		demo_state_t state = demo_state_t::unknown;
 		char         path[ 512 ]{ };
+
 		if( race != race_t::local_pb && m_sources.m_run_demo )
 			state = m_sources.m_run_demo( m_sources.m_context, m_map, race_comparison( race ), m_robot, path,
 			                              sizeof( path ) );
+
 		// the board run is the PB but has no demo to race (yet): the local
 		// PB's ghost races meanwhile.
 		if( race == race_t::board_pb && state != demo_state_t::ready )
 			race = race_t::local_pb;
+
 		m_demo_state = state;
 
 		if( race == race_t::local_pb ) {
 			if( m_race != race_t::local_pb || !m_demo_path.empty( ) )
 				load_file( );
+
 			return;
 		}
+
 		// the WR or a chosen run without its demo (yet): no ghost, and the
 		// status says why.
 		if( state != demo_state_t::ready ) {
 			if( m_race != race || m_ghost_ready || !m_demo_path.empty( ) )
 				drop( );
+
 			m_race = race;
 			return;
 		}
+
 		if( m_race == race && m_demo_path == path )
 			return;
 
@@ -297,6 +330,7 @@ namespace p2sr::ghost {
 		auto* ghost          = static_cast< Ghost* >( context );
 		ghost->m_recording   = false;
 		const bool restarted = event.m_map && std::strncmp( ghost->m_map, event.m_map, sizeof( ghost->m_map ) ) == 0;
+
 		// a restart loads the same map again: the run racing there stays.
 		if( restarted && ghost->m_ghost_ready )
 			return;
@@ -305,6 +339,7 @@ namespace p2sr::ghost {
 		ghost->m_ghost_ready = false;
 		ghost->m_ghost.clear( );
 		ghost->load_file( );
+
 		// the compared run at once, not the PB until a frame picks it: an
 		// attempt may start before that, and keeps the ghost it starts with.
 		if( ghost->m_enabled.load( std::memory_order_relaxed ) )
@@ -331,6 +366,7 @@ namespace p2sr::ghost {
 		auto* ghost = static_cast< Ghost* >( context );
 		if( !ghost->m_recording )
 			return;
+
 		ghost->m_recording = false;
 
 		// the timer's listener ran first: it holds this attempt's time and
@@ -347,6 +383,7 @@ namespace p2sr::ghost {
 		const bool pb = local && ( ghost->m_race == race_t::local_pb ||
 		                           ( ghost->m_race == race_t::board_pb &&
 		                             ( timer->pb_ticks( ) == no_time || event.m_ticks < timer->pb_ticks( ) ) ) );
+
 		// the recording of an attempt that controlled both robots is nobody's.
 		if( !local || ghost->m_record.empty( ) || ghost->m_robots_mixed ) {
 			ghost->m_record.clear( );
@@ -370,8 +407,10 @@ namespace p2sr::ghost {
 		} catch( const std::bad_alloc& ) {
 			copy_text( ghost->m_problem, "the new PB's ghost couldn't be saved: out of memory" );
 		}
+
 		if( !job.m_samples.empty( ) )
 			ghost->post( std::move( job ) );
+
 		if( !pb ) {
 			ghost->m_record.clear( );
 			return;
@@ -385,6 +424,7 @@ namespace p2sr::ghost {
 		ghost->m_cursor       = 0;
 		ghost->m_race         = race_t::local_pb;
 		ghost->m_demo_path.clear( );
+
 		// a load still on its way is older than this PB.
 		ghost->m_load_serial.fetch_add( 1, std::memory_order_relaxed );
 	}
@@ -400,21 +440,26 @@ namespace p2sr::ghost {
 	void Ghost::on_mode_changed( void* context, const mode_changed_event_t& event ) {
 		auto* ghost            = static_cast< Ghost* >( context );
 		ghost->m_practice_mode = event.m_mode == run_mode_t::practice;
+
 		if( ghost->m_recording )
 			ghost->m_practice = ghost->m_practice || ghost->m_practice_mode;
 	}
 
 	void Ghost::on_frame( void* context, const frame_event_t& event ) {
 		auto* ghost = static_cast< Ghost* >( context );
+
 		// switched off: this branch is the whole cost, after one frame that
 		// takes a showing ghost away.
 		if( !ghost->m_enabled.load( std::memory_order_relaxed ) ) {
 			if( ghost->m_shown )
 				ghost->hide( );
+
 			return;
 		}
+
 		if( ghost->m_load_done.load( std::memory_order_acquire ) )
 			ghost->take_loaded( );
+
 		const robot_t robot = ghost->m_sources.m_robot ? ghost->m_sources.m_robot( ghost->m_sources.m_context )
 		                                               : robot_t::none;
 		if( robot != ghost->m_robot )
@@ -427,12 +472,14 @@ namespace p2sr::ghost {
 		const std::uint32_t board_revision =
 		    ghost->m_sources.m_board_revision ? ghost->m_sources.m_board_revision( ghost->m_sources.m_context ) : 0;
 		const std::uint32_t timer_revision = ghost->m_sources.m_timer ? ghost->m_sources.m_timer->revision( ) : 0;
+
 		if( ( !ghost->m_recording || !ghost->m_ghost_ready ) &&
 		    ( board_revision != ghost->m_board_revision || timer_revision != ghost->m_timer_revision ) ) {
 			ghost->m_board_revision = board_revision;
 			ghost->m_timer_revision = timer_revision;
 			ghost->pick_ghost( );
 		}
+
 		ghost->frame( *event.m_state, event.m_frame_time );
 	}
 
@@ -446,6 +493,7 @@ namespace p2sr::ghost {
 			hide( );
 			return;
 		}
+
 		const std::int32_t tick = counting ? timer->ticks( ) : state.m_tick - m_start_tick;
 
 		// one sample per tick of the local player; frames that repeat a tick
@@ -454,6 +502,7 @@ namespace p2sr::ghost {
 		    ( m_record.empty( ) || tick > m_record.back( ).m_tick ) ) {
 			m_record.push_back( { tick, state.m_player.m_position, state.m_player.m_angles, state.m_player.m_ducked,
 			                      !state.m_player.m_grounded } );
+
 			if( state.m_interval_per_tick > 0.0f )
 				m_interval = state.m_interval_per_tick;
 		}
@@ -463,29 +512,35 @@ namespace p2sr::ghost {
 			hide( );
 			return;
 		}
+
 		m_clock = ghost_clock( m_clock, tick, frame_time, m_interval );
 		vector_t position{ }, angles{ };
 		if( !sample_at( m_ghost.data( ), m_ghost.size( ), m_clock, m_cursor, position, angles ) ) {
 			hide( );
 			return;
 		}
+
 		// the trail: where it was the last few steps back, from a copy of the
 		// cursor so playing forward stays constant time.
 		vector_t    trail[ trail_points ];
 		std::size_t trail_count = 0;
 		std::size_t cursor      = m_cursor;
+
 		for( std::size_t point = 1; point <= trail_points; ++point ) {
 			const double at = m_clock - static_cast< double >( point * trail_step );
 			vector_t     ignored{ };
+
 			if( at < m_ghost.front( ).m_tick ||
 			    !sample_at( m_ghost.data( ), m_ghost.size( ), at, cursor, trail[ trail_count ], ignored ) )
 				break;
+
 			++trail_count;
 		}
 
 		// faded by how far it is from the player's eyes.
 		float opacity = 1.0f;
 		m_apart       = -1.0f;
+
 		if( state.m_player.m_known ) {
 			const vector_t& player = state.m_player.m_position;
 			const float     dx = position.m_x - player.m_x, dy = position.m_y - player.m_y,
@@ -497,27 +552,33 @@ namespace p2sr::ghost {
 		}
 
 		m_sources.m_draw->clear( draw_layer_t::ghost );
+
 		if( opacity > 0.0f )
 			draw_trail( *m_sources.m_draw, position, trail, trail_count, opacity, m_race );
 
 		// the player model where the game can draw it, else the figure. it
 		// stands as the sample does, moving as it did over the last step.
 		vector_t velocity{ };
+
 		if( trail_count > 0 && m_interval > 0.0f ) {
 			const float rate = 1.0f / ( static_cast< float >( trail_step ) * m_interval );
 			velocity         = { ( position.m_x - trail[ 0 ].m_x ) * rate, ( position.m_y - trail[ 0 ].m_y ) * rate,
 			                     ( position.m_z - trail[ 0 ].m_z ) * rate };
 		}
+
 		sample_t sample          = m_ghost[ m_cursor ];
 		sample.m_position        = position;
 		sample.m_angles          = angles;
 		const player_pose_t pose = ghost_pose( sample, velocity, m_clock * m_interval, opacity, m_race );
-		m_modelled               = m_sources.m_model && m_sources.m_model( m_sources.m_context, &pose );
+
+		m_modelled = m_sources.m_model && m_sources.m_model( m_sources.m_context, &pose );
 		if( !m_modelled && opacity > 0.0f )
 			draw_figure( *m_sources.m_draw, position, angles, m_ghost[ m_cursor ].m_ducked, opacity, m_race );
+
 		m_labelled = label_shown( m_labelled, opacity );
 		if( m_labelled )
 			draw_label( *m_sources.m_draw, position, m_ghost[ m_cursor ].m_ducked, m_race );
+
 		m_at    = { tick, position, angles };
 		m_shown = true;
 		++m_drawn;
@@ -527,8 +588,10 @@ namespace p2sr::ghost {
 	void Ghost::hide( ) noexcept {
 		if( m_shown && m_sources.m_draw )
 			m_sources.m_draw->clear( draw_layer_t::ghost );
+
 		if( m_shown && m_modelled )
 			m_sources.m_model( m_sources.m_context, nullptr );
+
 		m_shown    = false;
 		m_modelled = false;
 		m_labelled = false;
@@ -633,8 +696,10 @@ namespace p2sr::ghost {
 
 		std::uint32_t lighter( std::uint32_t colour ) noexcept {
 			std::uint32_t light{ };
+
 			for( const std::uint32_t shift : { 16u, 8u, 0u } )
 				light |= ( ( ( ( colour >> shift ) & 0xFFu ) + 0xFFu ) / 2u ) << shift;
+
 			return light;
 		}
 
@@ -656,6 +721,7 @@ namespace p2sr::ghost {
 		float smooth( float from, float to, float value ) noexcept {
 			float fraction = ( value - from ) / ( to - from );
 			fraction       = fraction < 0.0f ? 0.0f : ( fraction > 1.0f ? 1.0f : fraction );
+
 			return fraction * fraction * ( 3.0f - 2.0f * fraction );
 		}
 	}
@@ -687,6 +753,7 @@ namespace p2sr::ghost {
 		const double turns = seconds / ( moving ? 1.2 : 3.0 );
 		pose.m_cycle       = static_cast< float >( turns - std::floor( turns ) );
 		pose.m_colour      = scale_alpha( model_colour( race ), opacity );
+
 		return pose;
 	}
 
@@ -694,8 +761,10 @@ namespace p2sr::ghost {
 		const double latest = static_cast< double >( tick );
 		if( !( clock >= latest - 2.0 && clock <= latest ) )
 			return latest;
+
 		if( interval > 0.0f && frame_time > 0.0f )
 			clock += static_cast< double >( frame_time ) / static_cast< double >( interval );
+
 		return clock < latest - 1.0 ? latest - 1.0 : ( clock > latest ? latest : clock );
 	}
 
@@ -708,8 +777,10 @@ namespace p2sr::ghost {
 	void draw_trail( WorldDraw& draw, const vector_t& position, const vector_t* trail, std::size_t trail_count,
 	                 float opacity, race_t race ) noexcept {
 		const std::uint32_t trail_colour = with_alpha( race_colour( race ), trail_alpha );
+
 		// a ribbon through the points it passed, narrowing and fading out.
 		vector_t from = above( position, trail_height );
+
 		for( std::size_t point = 0; trail && point < trail_count; ++point ) {
 			const vector_t to       = above( trail[ point ], trail_height );
 			const float    near_end = 1.0f - static_cast< float >( point ) / static_cast< float >( trail_count );
@@ -758,22 +829,27 @@ namespace p2sr::ghost {
 			std::lock_guard lock{ m_mutex };
 			copy_text( problem, m_problem );
 		}
+
 		// "blue PB ghost", "no orange ghost": coop has one of each.
 		const char* robot = robot_name( m_robot );
 		const char* space = robot[ 0 ] ? " " : "";
 		char        drawing[ 160 ]{ };
+
 		if( !m_sources.m_draw )
 			copy_text( drawing, "; not drawn: no UI" );
 		else if( m_shown ) {
 			// how far from the player it is, for the game tests.
 			char apart[ 32 ]{ };
+
 			if( m_apart >= 0.0f )
 				std::snprintf( apart, sizeof( apart ), ", %.0f units from you", static_cast< double >( m_apart ) );
+
 			std::snprintf( drawing, sizeof( drawing ), "; racing it now, %d ticks in at (%.0f, %.0f, %.0f)%s%s",
 			               static_cast< int >( m_at.m_tick ), static_cast< double >( m_at.m_position.m_x ),
 			               static_cast< double >( m_at.m_position.m_y ), static_cast< double >( m_at.m_position.m_z ),
 			               apart, m_modelled ? ", as the player model" : ", as the figure" );
 		}
+
 		if( !m_enabled.load( std::memory_order_relaxed ) )
 			std::snprintf( buffer, size, "off" );
 		else if( problem[ 0 ] )
@@ -785,14 +861,16 @@ namespace p2sr::ghost {
 			               race_label( m_race ), m_ghost_header.m_map, static_cast< unsigned >( m_ghost.size( ) ),
 			               static_cast< int >( m_ghost_header.m_ticks ),
 			               sources[ static_cast< std::size_t >( m_race ) ], drawing );
-		} else if( m_race == race_t::world_record || m_race == race_t::board_run ) {
+		}
+		else if( m_race == race_t::world_record || m_race == race_t::board_run ) {
 			// the compared run's demo isn't there (yet).
 			static constexpr const char* reasons[]{ "the boards don't know the run yet", "its demo is downloading",
 			                                        "its demo is loading", "it has no demo on the board",
 			                                        "its demo couldn't be downloaded" };
 			std::snprintf( buffer, size, "no %s%s%s ghost for %s: %s", robot, space, race_label( m_race ),
 			               m_map[ 0 ] ? m_map : "this map", reasons[ static_cast< std::size_t >( m_demo_state ) ] );
-		} else
+		}
+		else
 			std::snprintf( buffer, size, "no %s%sghost for %s yet%s", robot, space, m_map[ 0 ] ? m_map : "this map",
 			               drawing );
 	}

@@ -22,6 +22,7 @@ namespace p2sr::sandbox {
 
 		label       = info->m_label;
 		description = info->m_description;
+
 		return true;
 	}
 
@@ -47,21 +48,27 @@ namespace p2sr::sandbox {
 			return true;
 
 		const std::string name( command, space );
+
 		if( options.m_menu_sounds.set( name.c_str( ), space + 1 ) )
 			return true;
+
 		if( options.m_variables.count( name ) ) {
 			options.m_variables[ name ] = std::strtof( space + 1, nullptr );
-		} else if( name == "bind" || name == "unbind" ) {
+		}
+		else if( name == "bind" || name == "unbind" ) {
 			const char*       key_start = std::strchr( space, '"' ) + 1;
 			const char*       key_end   = std::strchr( key_start, '"' );
 			const std::string key( key_start, key_end );
 			std::string       bound;
+
 			if( name == "bind" ) {
 				const char* bind_start = std::strchr( key_end + 1, '"' ) + 1;
 				bound.assign( bind_start, std::strchr( bind_start, '"' ) );
 			}
+
 			options.m_binds[ settings::key_named( key.c_str( ) ) ] = bound;
 		}
+
 		return true;
 	}
 
@@ -73,6 +80,7 @@ namespace p2sr::sandbox {
 	const char* SampleGameOptions::binding( void* context, std::int32_t code ) {
 		const auto& binds = static_cast< SampleGameOptions* >( context )->m_binds;
 		const auto  found = binds.find( code );
+
 		return found == binds.end( ) ? "" : found->second.c_str( );
 	}
 
@@ -101,6 +109,7 @@ namespace p2sr::sandbox {
 		    { "snd_musicvolume", 0.0f },  { "voice_scale", 1.0f },      { "snd_mute_losefocus", 1.0f },
 		    { "sensitivity", 0.42f },     { "m_pitch", 0.022f },        { "m_rawinput", 1.0f },
 		};
+
 		const char* binds[][ 2 ]{
 		    { "w", "+forward; +remote_view" },
 		    { "s", "+back" },
@@ -125,8 +134,10 @@ namespace p2sr::sandbox {
 		    { "F7", "p2sr_practice load_bookmark" },
 		    { "v", "p2sr_practice noclip" },
 		};
+
 		for( const auto& bind : binds )
 			m_binds[ settings::key_named( bind[ 0 ] ) ] = bind[ 1 ];
+
 		for( const auto& bind : m_extra_binds )
 			m_binds[ settings::key_named( bind.first.c_str( ) ) ] = bind.second;
 
@@ -139,32 +150,41 @@ namespace p2sr::sandbox {
 		sources.m_setting_section = []( void* context, const char* setting ) -> const char* {
 			const Config&         config = static_cast< SampleGameOptions* >( context )->m_config;
 			const setting_info_t* info   = config.info( config.find( setting ) );
+
 			return info ? settings::shown_section( *info ) : nullptr;
 		};
+
 		if( m_actions ) {
 			sources.m_custom_action = []( void* context, std::size_t index, char* command, std::size_t command_size,
 			                              char* name, std::size_t name_size ) {
 				const auto& actions = static_cast< SampleGameOptions* >( context )->m_actions->actions( );
 				if( index >= actions.size( ) )
 					return false;
+
 				copy_text( command, command_size, custom_actions::action_bind( actions[ index ].m_id ) );
 				copy_text( name, name_size, actions[ index ].m_name );
+
 				return true;
 			};
+
 			sources.m_key_remap = []( void* context, std::size_t index, game_options::key_remap_t& remap ) {
 				return game_options::remap_at( static_cast< SampleGameOptions* >( context )->m_actions->actions( ),
 				                               index, remap );
 			};
 		}
+
 		sources.m_context = this;
+
 		if( !m_screen.install( sources, m_ui, m_settings ) )
 			return false;
 
 		m_page = game_options::page_t::video;
+
 		if( page == "audio" )
 			m_page = game_options::page_t::audio;
 		else if( page == "controls" )
 			m_page = game_options::page_t::controls;
+
 		return m_screen.open( m_page );
 	}
 }

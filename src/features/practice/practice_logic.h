@@ -103,6 +103,7 @@ namespace p2sr::practice {
 	// the zone rules the choice lists hold; a set rarely has more than a few.
 	inline constexpr std::size_t max_split_zones{ 32 };
 	inline constexpr std::size_t split_zone_name_length{ 64 };
+
 	// the choices that name no zone: the set's first zone rule, and the zone
 	// rule after the start in the set's order. they are the defaults, so the
 	// key loops between a map's first two zones until the player picks others.
@@ -129,6 +130,7 @@ namespace p2sr::practice {
 		// the set's zone rules, in its order; a name too long for the list is
 		// left out.
 		void set( const triggers::trigger_set_t& set ) noexcept;
+
 		// no map, no zones: only the first entries.
 		void clear( ) noexcept;
 

@@ -50,6 +50,7 @@ namespace p2sr::menu {
 		m_sources = sources;
 		if( !m_sources.m_unix_time )
 			m_sources.m_unix_time = &unix_time;
+
 		std::snprintf( m_version, sizeof( m_version ), "v%s", version( ) );
 
 		if( m_sources.m_config )
@@ -126,6 +127,7 @@ namespace p2sr::menu {
 		    { "text", ui_value_t::text, offsetof( status_row_t, m_text ), sizeof( status_row_t::m_text ) },
 		    { "on", ui_value_t::toggle, offsetof( status_row_t, m_on ), 0 },
 		};
+
 		bind.list( "status", status_fields, m_status.data( ), m_status_count );
 
 		bind_events( bind );
@@ -151,11 +153,13 @@ namespace p2sr::menu {
 		bind.event< &MenuScreen::key >( "key" );
 		bind.event< &MenuScreen::open_recent >( "recent" );
 		bind.event< &MenuScreen::open_status >( "status" );
+
 		// the import offer's buttons: offer('sar'), offer('livesplit') and
 		// offer('close'), which sounds as going back.
 		bind.event( "offer", []( void* context, const char* const* arguments, std::size_t count ) {
 			const char* answer = count > 0 && arguments[ 0 ] ? arguments[ 0 ] : "";
 			auto*       screen = static_cast< MenuScreen* >( context );
+
 			if( std::strcmp( answer, "sar" ) == 0 )
 				screen->answer_offer( offer_answer_t::sar );
 			else if( std::strcmp( answer, "livesplit" ) == 0 )
@@ -168,12 +172,15 @@ namespace p2sr::menu {
 	void MenuScreen::remove( ) {
 		if( m_sources.m_events )
 			m_sources.m_events->remove_listeners( this );
+
 		if( m_sources.m_invite_card )
 			m_sources.m_invite_card->unbind( m_model );
+
 		if( m_sources.m_ui && m_model != invalid_model ) {
 			m_sources.m_ui->close( screen_id );
 			m_sources.m_ui->destroy_model( m_model );
 		}
+
 		m_model     = invalid_model;
 		m_open      = false;
 		m_installed = false;
@@ -185,15 +192,19 @@ namespace p2sr::menu {
 		    m_sources.m_config && m_last_chamber != invalid_setting ? m_sources.m_config->text( m_last_chamber ) : "";
 		const menu_actions_t& actions = m_sources.m_actions;
 		std::int32_t          world_record{ no_time };
+
 		if( last[ 0 ] &&
 		    ( !actions.m_world_record || !actions.m_world_record( actions.m_context, last, world_record ) ) )
 			world_record = no_time;
+
 		m_waiting        = last[ 0 ] && actions.m_board_pending && actions.m_board_pending( actions.m_context, last );
 		m_board_revision = actions.m_board_revision ? actions.m_board_revision( actions.m_context ) : 0;
+
 		if( m_sources.m_store )
 			build_view( *m_sources.m_store, last, m_sources.m_unix_time( ), world_record, m_view );
 		else
 			m_view = { };
+
 		publish( );
 	}
 
@@ -212,9 +223,11 @@ namespace p2sr::menu {
 		m_confirm_quit       = false;
 		const Config* config = m_sources.m_config;
 		const bool    cycle  = !config || m_cycle_pictures == invalid_setting || config->toggle( m_cycle_pictures );
+
 		if( m_backdrop.start_slideshow( m_view.m_has_continue ? m_view.m_continue_map : "",
 		                                static_cast< std::uint32_t >( m_sources.m_unix_time( ) ), cycle ) )
 			publish( );
+
 		m_open = m_sources.m_ui->open( screen_id ) || m_sources.m_ui->showing( screen_id );
 		return m_open;
 	}
@@ -222,9 +235,11 @@ namespace p2sr::menu {
 	void MenuScreen::close( ) {
 		if( m_installed && m_open )
 			m_sources.m_ui->close( screen_id );
+
 		// nothing moves or changes behind a running map.
 		if( m_backdrop.stop( ) )
 			publish( );
+
 		m_open = false;
 	}
 
@@ -236,6 +251,7 @@ namespace p2sr::menu {
 			               texts && texts[ index ] ? texts[ index ] : "" );
 			m_status[ index ].m_on = on && on[ index ];
 		}
+
 		publish( );
 	}
 
@@ -252,6 +268,7 @@ namespace p2sr::menu {
 		// another entry drops Quit's question.
 		if( focus != m_focus )
 			m_confirm_quit = false;
+
 		m_focus = focus;
 		publish( );
 	}
@@ -263,14 +280,17 @@ namespace p2sr::menu {
 
 	void MenuScreen::key( std::int32_t key ) {
 		const auto resume = static_cast< std::int32_t >( entry_t::resume );
+
 		switch( key ) {
 		case ui_key::up:
 			if( m_focus != resume )
 				set_focus( m_focus > 0 ? m_focus - 1 : 0 );
+
 			break;
 		case ui_key::down:
 			if( m_focus != resume )
 				set_focus( m_focus < last_list_entry ? m_focus + 1 : last_list_entry );
+
 			break;
 		case ui_key::right:
 			set_focus( resume );
@@ -278,6 +298,7 @@ namespace p2sr::menu {
 		case ui_key::left:
 			if( m_focus == resume )
 				set_focus( static_cast< std::int32_t >( entry_t::challenge_mode ) );
+
 			break;
 		case ui_key::enter:
 		case ui_key::numpad_enter:
@@ -287,17 +308,21 @@ namespace p2sr::menu {
 			if( m_confirm_quit ) {
 				m_confirm_quit = false;
 				publish( );
-			} else if( m_offer_shown )
+			}
+			else if( m_offer_shown )
 				answer_offer( offer_answer_t::not_now );
+
 			break;
 		case ui_key::tab:
 			if( m_sources.m_actions.m_set_mode )
 				m_sources.m_actions.m_set_mode( m_sources.m_actions.m_context,
 				                                m_mode == 0 ? run_mode_t::practice : run_mode_t::run );
+
 			break;
 		case ui_key::c:
 			if( g_badge_click.m_open )
 				g_badge_click.m_open( g_badge_click.m_context );
+
 			break;
 		case ui_key::f1:
 			activate( entry_t::settings );
@@ -315,17 +340,23 @@ namespace p2sr::menu {
 			// the first press asks; the next one quits.
 			m_confirm_quit = !m_confirm_quit;
 			publish( );
+
 			if( !m_confirm_quit && actions.m_quit )
 				actions.m_quit( actions.m_context );
+
 			return;
 		}
+
 		m_confirm_quit = false;
+
 		if( entry == entry_t::resume ) {
 			if( !m_view.m_has_continue || !actions.m_resume ||
 			    !actions.m_resume( actions.m_context, m_view.m_continue_map ) )
 				notice( "Nothing to resume yet" );
+
 			return;
 		}
+
 		if( entry >= entry_t::quit )
 			return;
 
@@ -339,8 +370,10 @@ namespace p2sr::menu {
 
 	bool MenuScreen::open_recent( std::int32_t index ) {
 		const menu_actions_t& actions = m_sources.m_actions;
+
 		if( index < 0 || static_cast< std::size_t >( index ) >= m_view.m_recent_count )
 			return false;
+
 		if( actions.m_open_chamber && actions.m_open_chamber( actions.m_context, m_view.m_recent[ index ].m_map ) )
 			return true;
 
@@ -350,8 +383,10 @@ namespace p2sr::menu {
 
 	bool MenuScreen::open_status( std::int32_t index ) {
 		const menu_actions_t& actions = m_sources.m_actions;
+
 		if( index < 0 || static_cast< std::size_t >( index ) >= m_status_count )
 			return false;
+
 		if( actions.m_open_setting && actions.m_open_setting( actions.m_context, m_status[ index ].m_text ) )
 			return true;
 
@@ -374,6 +409,7 @@ namespace p2sr::menu {
 		// doesn't ask again.
 		if( Config* config = m_sources.m_config; config && m_import_offered != invalid_setting )
 			config->set_toggle( m_import_offered, true );
+
 		m_offer           = offer;
 		m_offer_sar       = sar;
 		m_offer_livesplit = livesplit;
@@ -383,6 +419,7 @@ namespace p2sr::menu {
 		                               "splits file."
 		                             : "Bring your PBs, golds and attempts over from a LiveSplit splits file." );
 		publish( );
+
 		return true;
 	}
 
@@ -394,6 +431,7 @@ namespace p2sr::menu {
 		publish( );
 		const import_offer_t offer = m_offer;
 		m_offer                    = { };
+
 		if( answer == offer_answer_t::sar && m_offer_sar )
 			offer.m_import_sar( offer.m_context );
 		else if( answer == offer_answer_t::livesplit && m_offer_livesplit )
@@ -416,7 +454,8 @@ namespace p2sr::menu {
 	// the game's own menu is up when no map runs and none is loading; only
 	// the changes cost anything.
 	void MenuScreen::on_frame( void* context, const frame_event_t& event ) {
-		auto*      screen  = static_cast< MenuScreen* >( context );
+		auto* screen = static_cast< MenuScreen* >( context );
+
 		const bool at_menu = screen->m_enabled.load( std::memory_order_relaxed ) && event.m_state->m_map[ 0 ] == '\0' &&
 		                     !event.m_state->m_loading;
 		if( at_menu && !screen->m_open )
@@ -427,6 +466,7 @@ namespace p2sr::menu {
 		         screen->m_sources.m_actions.m_board_revision( screen->m_sources.m_actions.m_context ) !=
 		             screen->m_board_revision )
 			screen->refresh( );
+
 		// the next picture, every ChamberBackdrop::slide_seconds.
 		if( screen->m_open && screen->m_backdrop.tick( event.m_frame_time ) )
 			screen->publish( );

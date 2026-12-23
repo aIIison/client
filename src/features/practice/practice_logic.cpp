@@ -18,6 +18,7 @@ namespace p2sr::practice {
 		bookmark.m_position = player.m_position;
 		bookmark.m_angles   = player.m_angles;
 		bookmark.m_velocity = player.m_velocity;
+
 		return true;
 	}
 
@@ -35,6 +36,7 @@ namespace p2sr::practice {
 
 		const float x = point.m_x - segment.m_end.m_x, y = point.m_y - segment.m_end.m_y,
 		            z = point.m_z - segment.m_end.m_z;
+
 		return x * x + y * y + z * z <= segment_end_radius * segment_end_radius;
 	}
 
@@ -62,6 +64,7 @@ namespace p2sr::practice {
 	                       const triggers::rule_t*& first, const triggers::rule_t*& second ) noexcept {
 		first  = nullptr;
 		second = nullptr;
+
 		if( !start || !end )
 			return false;
 
@@ -76,6 +79,7 @@ namespace p2sr::practice {
 			else if( first && !second && std::strcmp( end, next_zone_choice ) == 0 )
 				second = &rule;
 		}
+
 		if( !first )
 			return false;
 
@@ -106,9 +110,11 @@ namespace p2sr::practice {
 
 	void SplitZones::set( const triggers::trigger_set_t& set ) noexcept {
 		clear( );
+
 		for( const triggers::rule_t& rule : set.m_rules ) {
 			if( m_count == max_split_zones )
 				break;
+
 			if( !triggers::has_zone( rule.m_kind ) || rule.m_name.empty( ) ||
 			    rule.m_name.size( ) >= split_zone_name_length )
 				continue;
@@ -132,16 +138,20 @@ namespace p2sr::practice {
 
 	std::size_t Restore::take_commands( char ( &out )[ max_commands ][ command_length ] ) noexcept {
 		std::size_t count = 0;
+
 		if( m_noclip )
 			copy_text( out[ count++ ], command_length, "noclip 0" );
+
 		if( m_saved ) {
 			char value[ 24 ];
 			format_fixed( value, sizeof( value ), m_timescale, 3 );
 			std::snprintf( out[ count++ ], command_length, "host_timescale %s", value );
 			std::snprintf( out[ count++ ], command_length, "sv_cheats %d", static_cast< int >( m_cheats ) );
 		}
+
 		m_saved  = false;
 		m_noclip = false;
+
 		return count;
 	}
 

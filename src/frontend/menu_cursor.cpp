@@ -25,12 +25,14 @@ namespace p2sr {
 	bool MenuCursor::install( Events& events, wanted_fn_t wanted, void* context ) {
 		if( !wanted )
 			return false;
+
 		remove( );
 		m_events         = &events;
 		m_wanted         = wanted;
 		m_wanted_context = context;
 		m_problem        = nullptr;
 		events.add_listener< frame_event_t >( &on_frame, this );
+
 		return true;
 	}
 
@@ -40,6 +42,7 @@ namespace p2sr {
 		// it is on stay as they are, so installing again reuses it.
 		if( m_events )
 			m_events->remove_listeners( this );
+
 		m_events         = nullptr;
 		m_wanted         = nullptr;
 		m_wanted_context = nullptr;
@@ -60,6 +63,7 @@ namespace p2sr {
 		if( !m_input_context ) {
 			m_input_stack = nullptr;
 			m_problem     = "the input system didn't give it an input context";
+
 			return false;
 		}
 
@@ -74,6 +78,7 @@ namespace p2sr {
 		m_client = engine.client_clear_input_slot
 		               ? frontend::find_interface< sdk::IBaseClientDLL >( engine.client_module )
 		               : nullptr;
+
 		return true;
 	}
 

@@ -24,6 +24,7 @@ namespace p2sr::rtti {
 					if( found( address ) )
 						return address;
 			}
+
 			return 0;
 		}
 
@@ -45,6 +46,7 @@ namespace p2sr::rtti {
 			return *reinterpret_cast< const char* >( address + 8 ) == type_name[ 0 ] &&
 			       std::memcmp( reinterpret_cast< const void* >( address + 8 ), type_name, length ) == 0;
 		} );
+
 		if( !descriptor )
 			return nullptr;
 
@@ -53,6 +55,7 @@ namespace p2sr::rtti {
 			return fields[ 0 ] == 0 && fields[ 1 ] == 0 && fields[ 3 ] == descriptor &&
 			       module.contains( Address{ static_cast< std::uintptr_t >( fields[ 4 ] ) } );
 		} );
+
 		if( !locator )
 			return nullptr;
 
@@ -61,6 +64,7 @@ namespace p2sr::rtti {
 			       module.contains( Address{
 			           static_cast< std::uintptr_t >( *reinterpret_cast< const std::uint32_t* >( address + 4 ) ) } );
 		} );
+
 		return before ? reinterpret_cast< void** >( before + 4 ) : nullptr;
 	}
 
@@ -83,8 +87,10 @@ namespace p2sr::rtti {
 			info = detail::scan( module, 4, [ & ]( std::uintptr_t address ) {
 				return reinterpret_cast< const std::uint32_t* >( address )[ 1 ] == name;
 			} );
+
 			return info != 0;
 		} );
+
 		if( !info )
 			return nullptr;
 
@@ -93,6 +99,7 @@ namespace p2sr::rtti {
 			return fields[ 0 ] == 0 && fields[ 1 ] == info &&
 			       module.contains( Address{ static_cast< std::uintptr_t >( fields[ 2 ] ) } );
 		} );
+
 		return before ? reinterpret_cast< void** >( before + 8 ) : nullptr;
 	}
 
@@ -120,6 +127,7 @@ namespace p2sr::rtti {
 				if( begin[ slot ] == vtable )
 					return begin + slot;
 		}
+
 		return nullptr;
 	}
 

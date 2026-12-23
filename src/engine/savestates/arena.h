@@ -67,6 +67,7 @@ namespace p2sr::savestates::arena {
 		std::size_t m_free_blocks;
 		std::size_t m_frozen_blocks;
 	};
+
 	stats_t stats( );
 
 	// a full consistency walk; false with the reason in error when broken.
@@ -82,11 +83,14 @@ namespace p2sr::savestates::arena {
 	// free ranges. the image to save is [base, the returned end); 0 when the
 	// bookkeeping couldn't be allocated (no snapshot then).
 	std::uintptr_t begin_snapshot( );
+
 	// the free ranges and top of the last begin_snapshot, which a snapshot
 	// keeps for a whole-image restore.
 	const range_t* snapshot_free_ranges( std::size_t& count, std::uintptr_t& top ) noexcept;
+
 	// after the image was copied: write tracking starts over.
 	void end_snapshot( );
+
 	// forget the snapshot: the deferred frees happen.
 	void drop_snapshot( );
 
@@ -100,7 +104,8 @@ namespace p2sr::savestates::arena {
 	// may be restored then). the caller then copies back the pages
 	// written_pages lists.
 	bool        collect_zombies( );
-	std::size_t written_pages( std::uintptr_t start, std::uintptr_t end, std::uintptr_t* out, std::size_t max, bool& overflow );
+	std::size_t written_pages( std::uintptr_t start, std::uintptr_t end, std::uintptr_t* out, std::size_t max,
+	                           bool& overflow );
 
 	// rebuild the free lists around the restored image, with every zombie
 	// freed; write tracking starts over. false with the reason in error.

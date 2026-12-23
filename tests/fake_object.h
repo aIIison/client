@@ -34,6 +34,7 @@ namespace p2sr::tests {
 		auto* fake       = static_cast< fake_object_t* >( self );
 		fake->m_slot     = static_cast< int >( slot );
 		fake->m_argument = argument;
+
 		return fake->m_results[ slot ];
 	}
 

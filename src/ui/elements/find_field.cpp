@@ -16,6 +16,7 @@ namespace p2sr::find_field {
 		Rml::Element* shown_field( Rml::Element* element ) {
 			if( !element || !element->IsVisible( ) || element->IsClassSet( ui_capture::hidden_class ) )
 				return nullptr;
+
 			if( element->HasAttribute( attribute ) )
 				return element;
 
@@ -31,6 +32,7 @@ namespace p2sr::find_field {
 	action_t action_for( const os::input_event_t& event, bool filled ) noexcept {
 		if( event.m_kind != os::input_kind_t::key_down )
 			return action_t::none;
+
 		if( event.m_key == os::key_t::f && ( event.m_modifiers & os::modifier_control ) )
 			return action_t::focus;
 
@@ -46,13 +48,16 @@ namespace p2sr::find_field {
 			Rml::Element* field = shown_field( focused ? focused->GetOwnerDocument( ) : nullptr );
 			if( !field )
 				return false;
+
 			field->Focus( true );
 			context.ProcessKeyDown( Rml::Input::KI_A, Rml::Input::KM_CTRL );
+
 			return true;
 		}
 		case action_t::clear:
 			context.ProcessKeyDown( Rml::Input::KI_A, Rml::Input::KM_CTRL );
 			context.ProcessKeyDown( Rml::Input::KI_BACK, 0 );
+
 			return true;
 		}
 

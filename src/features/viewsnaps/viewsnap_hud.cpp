@@ -10,7 +10,8 @@ namespace p2sr::viewsnaps {
 
 	bool ViewsnapHud::install( Ui& ui, hud::HudRegistry& registry ) {
 		remove( );
-		m_ui    = &ui;
+		m_ui = &ui;
+
 		m_model = ui.create_model( model_name );
 		if( m_model == invalid_model )
 			return false;
@@ -25,6 +26,7 @@ namespace p2sr::viewsnaps {
 		    { "aim", m_aim, sizeof( m_aim ) },       { "lock", m_lock, sizeof( m_lock ) },
 		    { "note", m_note, sizeof( m_note ) },
 		};
+
 		const struct {
 			const char* m_name;
 			bool*       m_value;
@@ -34,8 +36,10 @@ namespace p2sr::viewsnaps {
 		             { "has_lock", &m_has_lock },
 		             { "has_note", &m_has_note } };
 		bool bound = true;
+
 		for( const auto& text : texts )
 			bound = bound && ui.bind_text( m_model, text.m_name, text.m_text, text.m_size );
+
 		for( const auto& toggle : toggles )
 			bound = bound && ui.bind_toggle( m_model, toggle.m_name, toggle.m_value );
 
@@ -47,16 +51,20 @@ namespace p2sr::viewsnaps {
 			remove( );
 			return false;
 		}
+
 		m_registry = &registry;
 		m_registry->hold( element_id, true );
+
 		return true;
 	}
 
 	void ViewsnapHud::remove( ) {
 		if( m_registry )
 			m_registry->remove_element( element_id );
+
 		if( m_ui && m_model != invalid_model )
 			m_ui->destroy_model( m_model );
+
 		m_registry = nullptr;
 		m_model    = invalid_model;
 		m_ui       = nullptr;
@@ -73,10 +81,12 @@ namespace p2sr::viewsnaps {
 				if( has )
 					copy_text( text, size, from );
 			};
+
 			copy_text( m_title, view.m_title.c_str( ) );
 			m_has_count = view.m_step > 0 && view.m_steps > 0;
 			if( m_has_count )
 				display::format_count( view.m_step, view.m_steps, m_count, sizeof( m_count ) );
+
 			copy_text( m_label, view.m_label.c_str( ) );
 			row( view.m_move, m_move, sizeof( m_move ), m_has_move );
 			row( view.m_aim, m_aim, sizeof( m_aim ), m_has_aim );
@@ -84,6 +94,7 @@ namespace p2sr::viewsnaps {
 			row( view.m_note, m_note, sizeof( m_note ), m_has_note );
 			m_ui->dirty_all( m_model );
 		}
+
 		m_registry->hold( element_id, !view.m_shown );
 	}
 }

@@ -33,6 +33,7 @@ namespace p2sr {
 		m_toast_document = m_context->LoadDocumentFromMemory( toast_rml, "toasts.rml" );
 		if( m_toast_document )
 			m_toast_document->Show( Rml::ModalFlag::None, Rml::FocusFlag::None );
+
 		m_toast_style = adopt( m_toast_document );
 	}
 
@@ -46,14 +47,18 @@ namespace p2sr {
 			m_sounds.request( ui_sound_t::success, ui_clock( ) );
 		else if( index == static_cast< int >( p2sr::toast_t::error ) )
 			m_sounds.request( ui_sound_t::error, ui_clock( ) );
+
 		// a fourth makes the oldest one still showing leave.
 		const double now   = Rml::GetSystemInterface( )->GetElapsedTime( );
 		std::size_t  shown = 0;
+
 		for( const toast_t& shown_toast : m_toasts )
 			shown += shown_toast.m_leaving ? 0 : 1;
+
 		for( toast_t& old : m_toasts ) {
 			if( shown < toast_stack::max_shown )
 				break;
+
 			if( !old.m_leaving ) {
 				leave_toast( old, now );
 				--shown;
@@ -81,6 +86,7 @@ namespace p2sr {
 		               toast_tween, 1, false, 0.0f, &empty );
 		m_toasts.push_back(
 		    { slot, toast, now + toast_stack::seconds( static_cast< p2sr::toast_t >( index ) ), grown, false } );
+
 		// the first toast of a stack starts where it belongs, without moving there.
 		place_toasts( first );
 	}
@@ -99,6 +105,7 @@ namespace p2sr {
 			return;
 
 		const double now = Rml::GetSystemInterface( )->GetElapsedTime( );
+
 		for( auto it = m_toasts.begin( ); it != m_toasts.end( ); ) {
 			if( it->m_expires > now ) {
 				++it;
@@ -111,9 +118,11 @@ namespace p2sr {
 				++it;
 				continue;
 			}
+
 			auto* element = static_cast< Rml::Element* >( it->m_element );
 			if( element->GetParentNode( ) )
 				element->GetParentNode( )->RemoveChild( element );
+
 			it = m_toasts.erase( it );
 		}
 	}
@@ -129,11 +138,13 @@ namespace p2sr {
 		void clear_marked( Rml::Element* element, const clear_t& clear ) {
 			if( !element->IsVisible( ) )
 				return;
+
 			if( std::any_of( std::begin( clear_classes ), std::end( clear_classes ),
 			                 [ & ]( const Rml::String& name ) { return element->IsClassSet( name ); } ) ) {
 				clear( element, element->GetBox( ).GetSize( Rml::BoxArea::Border ) );
 				return;
 			}
+
 			for( int index = 0, count = element->GetNumChildren( ); index < count; ++index )
 				clear_marked( element->GetChild( index ), clear );
 		}
@@ -155,6 +166,7 @@ namespace p2sr {
 			    static_cast< Rml::Element* >( toast.m_toast )->GetBox( ).GetSize( Rml::BoxArea::Margin ).y;
 			if( toast.m_leaving || !toast_stack::refit( toast.m_height, fitted ) )
 				continue;
+
 			toast.m_height = fitted;
 			static_cast< Rml::Element* >( toast.m_element )
 			    ->Animate( Rml::PropertyId::Height, Rml::Property( fitted, Rml::Unit::PX ), toast_stack::move_seconds,
@@ -169,12 +181,14 @@ namespace p2sr {
             const Rml::Vector2f offset = element->GetAbsoluteOffset( Rml::BoxArea::Border );
             bottom = toast_stack::clear( bottom, { offset.x, offset.y, size.x, size.y }, width, height, dp );
 		};
+
 		if( m_hud_visible.load( std::memory_order_relaxed ) ) {
 			for( const hud_t& element : m_hud ) {
 				if( element.m_document && element.m_visible && element.m_document->IsVisible( ) )
 					clear( element.m_document, content_size( element.m_document ) );
 			}
 		}
+
 		for( const screen_t& screen : m_screens ) {
 			if( screen.m_open && screen.m_document )
 				clear_marked( screen.m_document, clear );
@@ -185,6 +199,7 @@ namespace p2sr {
 
 		m_toast_bottom = bottom;
 		const Rml::Property target( bottom, Rml::Unit::PX );
+
 		if( jump )
 			container->SetProperty( Rml::PropertyId::Bottom, target );
 		else

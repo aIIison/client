@@ -37,6 +37,7 @@ namespace p2sr {
 			Events*     m_events;
 			cvar_fn_t   m_cvar;
 			failed_fn_t m_failed;  // may be null: the commands, and the row with them
+
 			// may be null: the cheated-run popup alone couldn't be dropped;
 			// the row still keeps the other popups closed.
 			failed_fn_t m_problem;

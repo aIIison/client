@@ -32,6 +32,7 @@ namespace p2sr {
 		m_problem  = nullptr;
 		m_thread   = os::current_thread_id( );
 		m_instance = this;
+
 		// a core loaded after the engine (never through p2sr) finds tier0 there.
 		if( const std::uintptr_t base = os::find_module( tier0 ) ) {
 			hook( base );
@@ -42,6 +43,7 @@ namespace p2sr {
 		if( !m_watching && !os::watch_library_loads( &library_loaded, nullptr ) ) {
 			m_instance = nullptr;
 			m_problem  = "module loads can't be watched";
+
 			return false;
 		}
 
@@ -71,18 +73,21 @@ namespace p2sr {
 	void StartupStages::hook( std::uintptr_t tier0 ) {
 		const game::frontend_signatures_t& names = game::portal2_frontend_signatures( );
 		const Module                       module{ Address{ tier0 } };
-		const Address                      log{ os::module_export( tier0, names.startup_stage_export ) };
+
+		const Address log{ os::module_export( tier0, names.startup_stage_export ) };
 		if( !log || !module.matches( log, names.startup_stage_log ) ) {
 			m_problem = "tier0's COM_TimestampedLog wasn't found";
 			return;
 		}
 
 		m_original.store( nullptr, std::memory_order_relaxed );
+
 		if( !m_detour.install( log.as< void* >( ), names.startup_stage_log_prologue,
 		                       reinterpret_cast< void* >( &COM_TimestampedLog ) ) ) {
 			m_problem = "tier0's COM_TimestampedLog couldn't be patched";
 			return;
 		}
+
 		m_original.store( reinterpret_cast< log_fn_t >( m_detour.trampoline( ) ), std::memory_order_release );
 	}
 
@@ -103,6 +108,7 @@ namespace p2sr {
 			++instance->m_stages;
 			instance->m_listener( instance->m_listener_context, format );
 		}
+
 		original( "%s", message );
 	}
 

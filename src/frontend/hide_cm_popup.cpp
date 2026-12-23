@@ -25,26 +25,32 @@ namespace p2sr {
 		m_sources  = sources;
 		m_frames   = 0;
 		m_instance = this;
+
 		return m_sources.m_events->add_listener< frame_event_t >( &on_frame, this );
 	}
 
 	void HideCmPopup::remove( ) {
 		if( m_sources.m_events )
 			m_sources.m_events->remove_listeners( this );
+
 		m_open.remove( );
 		m_show.remove( );
+
 		// a trampoline another tool's hook may still call stays allocated
 		// (Detour::remove), and the original pointer with it.
 		if( m_cheat_session.installed( ) && m_cheat_session.remove( ) )
 			m_cheat_session_original.store( nullptr, std::memory_order_release );
+
 		if( m_instance == this )
 			m_instance = nullptr;
+
 		m_sources = { };
 	}
 
 	bool HideCmPopup::drops_open( const sdk::CCommand& command ) noexcept {
 		if( equal_without_case( command.Arg( 0 ), "+leaderboard" ) )
 			return true;
+
 		// the game reads the first argument as a number: 0 closes, anything else opens.
 		return equal_without_case( command.Arg( 0 ), "leaderboard_open" ) && command.ArgC( ) > 1 &&
 		       std::atoi( command.Arg( 1 ) ) != 0;
@@ -59,12 +65,14 @@ namespace p2sr {
 
 	void HideCmPopup::fail( const char* why ) {
 		console_print( "[p2sr] hide_cm_popup: %s\n", why );
+
 		if( m_sources.m_failed )
 			m_sources.m_failed( m_sources.m_context, why );
 	}
 
 	void HideCmPopup::problem( const char* why ) {
 		console_print( "[p2sr] hide_cm_popup: %s\n", why );
+
 		if( m_sources.m_problem )
 			m_sources.m_problem( m_sources.m_context, why );
 	}
@@ -74,15 +82,19 @@ namespace p2sr {
 			problem( "the client's ChallengeModeCheatSession handler wasn't found; the stock cheated-run popup stays" );
 			return false;
 		}
+
 		// the game thread is the only one that runs the handler, and it is
 		// this one, so the original is in place before the next call.
 		if( !m_cheat_session.install( handler, prologue, reinterpret_cast< void* >( &cheat_session ) ) ) {
 			problem( "the client's ChallengeModeCheatSession handler couldn't be hooked; the stock cheated-run popup "
 			         "stays" );
+
 			return false;
 		}
+
 		m_cheat_session_original.store( reinterpret_cast< cheat_session_fn_t >( m_cheat_session.trampoline( ) ),
 		                                std::memory_order_release );
+
 		return true;
 	}
 
@@ -91,14 +103,17 @@ namespace p2sr {
 			fail( "the engine's VEngineCvar007 wasn't found; the stock challenge mode popups stay" );
 			return false;
 		}
+
 		if( !m_open.install( cvar, "leaderboard_open", &leaderboard_open ) ||
 		    !m_show.install( cvar, "+leaderboard", &show_leaderboard ) ) {
 			m_open.remove( );
 			m_show.remove( );
 			fail( "leaderboard_open or +leaderboard isn't a console command of this game; the stock challenge mode "
 			      "popups stay" );
+
 			return false;
 		}
+
 		return true;
 	}
 
@@ -129,6 +144,7 @@ namespace p2sr {
 			console_detail( "[p2sr] hide_cm_popup: kept the stock popup closed (ChallengeModeCheatSession)\n" );
 			return;
 		}
+
 		const cheat_session_fn_t original = m_cheat_session_original.load( std::memory_order_acquire );
 		if( original )
 			original( message );
@@ -138,10 +154,12 @@ namespace p2sr {
 		HideCmPopup* hide = m_instance;
 		if( !hide )
 			return;
+
 		if( hide->m_enabled.load( std::memory_order_relaxed ) && drops_open( command ) ) {
 			hide->dropped( command );
 			return;
 		}
+
 		hide->m_open.call_original( command );
 	}
 
@@ -149,10 +167,12 @@ namespace p2sr {
 		HideCmPopup* hide = m_instance;
 		if( !hide )
 			return;
+
 		if( hide->m_enabled.load( std::memory_order_relaxed ) && drops_open( command ) ) {
 			hide->dropped( command );
 			return;
 		}
+
 		hide->m_show.call_original( command );
 	}
 

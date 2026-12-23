@@ -25,18 +25,24 @@ namespace p2sr::preflight {
 	// what the screen asks of the client. any may be null.
 	struct preflight_actions_t {
 		void ( *m_read )( void* context, setup_t& setup );
+
 		// carry out a line's fix; feature is the row for feature_off.
 		bool ( *m_fix )( void* context, fix_t fix, feature_t feature );
+
 		// rule_value's fix: set a console variable to a value.
 		bool ( *m_set_variable )( void* context, const char* name, float value );
+
 		// in a map, the game's UI is still up (the pause menu); null: always.
 		bool ( *m_paused )( void* context );
+
 		// the client's pause menu shows: a start held in a map waits over it.
 		bool ( *m_menu_up )( void* context );
+
 		// a start held in a running map: pause the game under the check, as
 		// the run-finished panel does; true when it did. null: such a start
 		// isn't held, it runs.
 		bool ( *m_pause )( void* context );
+
 		// let the game run again after m_pause, when the start is cancelled
 		// or goes ahead.
 		bool ( *m_resume )( void* context );
@@ -50,6 +56,7 @@ namespace p2sr::preflight {
 		void*       m_context;
 		const char* m_target;  // a map or a save; may be null
 		const char* m_extra;   // may be null
+
 		// it goes on with the run that is going, so what that run had still
 		// holds it; any other start begins a new attempt.
 		bool m_run_goes_on{ };
@@ -82,6 +89,7 @@ namespace p2sr::preflight {
 
 		// reads the setup and shows it; true when it is up.
 		bool open( );
+
 		// closes it; a held start is dropped (Cancel).
 		void close( );
 		bool showing( ) const noexcept {

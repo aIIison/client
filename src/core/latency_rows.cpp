@@ -26,6 +26,7 @@ namespace p2sr {
 		                                    "pacing (stacked, both only add delay).",
 		                                    setting_type_t::choice, 0.0, 0.0, 0.0, "off", m_anti_lag_choices,
 		                                    std::size( m_anti_lag_choices ) } );
+
 		return m_reflex != invalid_setting && m_anti_lag != invalid_setting;
 	}
 
@@ -33,6 +34,7 @@ namespace p2sr {
 		// a null first id ends the list at once: the row isn't listed.
 		if( have != latency_path_t::reflex )
 			m_reflex_choices[ 0 ] = setting_choice_t{ };
+
 		if( have != latency_path_t::anti_lag )
 			m_anti_lag_choices[ 0 ] = setting_choice_t{ };
 	}
@@ -41,6 +43,7 @@ namespace p2sr {
 		// a row that isn't offered reads as its default, Off (Config::text).
 		if( m_reflex != invalid_setting && !is( config, m_reflex, "off" ) )
 			return latency_path_t::reflex;
+
 		if( is( config, m_anti_lag, "on" ) )
 			return latency_path_t::anti_lag;
 

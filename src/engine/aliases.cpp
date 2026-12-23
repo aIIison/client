@@ -14,9 +14,11 @@ namespace p2sr {
 	                       const char*& problem ) noexcept {
 		problem = nullptr;
 		m_head  = nullptr;
+
 		if( !signatures.alias_command || !signatures.xref_alias_list ) {
 			problem = "aliases: the game's alias list isn't known on this OS; a key bound to an alias records no "
 			          "Action commands in a run's demo";
+
 			return false;
 		}
 
@@ -26,6 +28,7 @@ namespace p2sr {
 		if( !head || !modules.m_engine.contains( head, sizeof( void* ) ) ) {
 			problem = "aliases: the game's alias list wasn't found; a key bound to an alias records no Action commands "
 			          "in a run's demo";
+
 			return false;
 		}
 
@@ -40,12 +43,15 @@ namespace p2sr {
 		for( const cmd_alias_t* alias = *m_head; alias; alias = alias->m_next ) {
 			if( std::strlen( alias->m_name ) != name.size( ) )
 				continue;
+
 			bool same{ true };
 			for( std::size_t index = 0; same && index < name.size( ); ++index )
 				same = lowercase( alias->m_name[ index ] ) == lowercase( name[ index ] );
+
 			if( same )
 				return alias->m_value;
 		}
+
 		return nullptr;
 	}
 
@@ -56,6 +62,7 @@ namespace p2sr {
 				text.remove_prefix( 1 );
 			while( !text.empty( ) && blanks.find( text.back( ) ) != std::string_view::npos )
 				text.remove_suffix( 1 );
+
 			return text;
 		}
 
@@ -77,6 +84,7 @@ namespace p2sr {
 			std::string_view rest{ runs };
 			bool             quoted{ };
 			std::size_t      start{ };
+
 			for( std::size_t index = 0; index <= rest.size( ); ++index ) {
 				const char letter = index < rest.size( ) ? rest[ index ] : ';';
 				if( letter == '"' )

@@ -20,19 +20,23 @@ namespace p2sr::game_restart {
 
 	bool mark_instant( const std::string& folder, bool instant ) {
 		const std::string path = folder + "/" + instant_mark_name;
+
 		if( instant )
 			return write_file( path, "the last game ran with instant savestates: the next start asks (#1218)\n" );
 
 		std::error_code error;
 		std::filesystem::remove( std::filesystem::u8path( path ), error );
+
 		return !error;
 	}
 
 	answer_t parse_answer( const std::string& text ) noexcept {
 		if( text == "with" )
 			return answer_t::with;
+
 		if( text == "without" )
 			return answer_t::without;
+
 		return answer_t::unavailable;
 	}
 
@@ -42,6 +46,7 @@ namespace p2sr::game_restart {
 		// old to use is the core's to throw away, and this start goes without.
 		if( exists( folder + "/" + file_name ) )
 			return { false, false, true, "a restart never asks" };
+
 		if( !ran_with_instant( folder ) )
 			return { false, false, false, "the last game ran without them" };
 
@@ -52,6 +57,7 @@ namespace p2sr::game_restart {
 		const answer_t answer = ask ? ask( ) : answer_t::unavailable;
 		if( answer == answer_t::unavailable )
 			return { false, true, false, "no dialog could be shown here, so the game starts without them" };
+
 		return { answer == answer_t::with, true, false, "the player's answer" };
 	}
 }

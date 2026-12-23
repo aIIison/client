@@ -100,24 +100,30 @@ namespace p2sr::boards {
 			Ui*               m_ui;
 			Events*           m_events;
 			hud::HudRegistry* m_hud;  // may be null: the HUD stays when the demo UI hides
+
 			// a console command line (EngineBridge::run_command).
 			bool ( *m_command )( void* context, const char* command );
 			void* m_context;
+
 			// the demo doesn't count as started yet (demos::DemoStart):
 			// the controls wait for it. null: a demo counts from its first frame.
 			bool ( *m_starting )( void* context ){ };
+
 			// the playing demo's own tick, so the position the controls open at
 			// is the demo's (a demo started aligned is a few ticks in). null:
 			// they open at 0.
 			std::int32_t ( *m_demo_tick )( void* context ){ };
+
 			// the parity of the ticks a jump in the playing demo may land on
 			// (demos::DemoStart::seek_parity): 0 even, 1 odd, -1 any.
 			// null: any.
 			std::int32_t ( *m_seek_parity )( void* context ){ };
+
 			// a jump to tick is about to run (demos::DemoStart::jump), in a demo
 			// with a parity: it plays one tick a frame until it runs on aligned.
 			// null: nothing to tell.
 			void ( *m_jumping )( void* context, std::int32_t tick ){ };
+
 			// the coop partner's side of the playing run (Boards::other_side,
 			// switch_side), asked for again when the revision moves. null: no demo
 			// has one.
@@ -125,14 +131,17 @@ namespace p2sr::boards {
 			                        std::size_t note_size ){ };
 			bool ( *m_switch_side )( void* context, const char* path ){ };
 			std::uint32_t ( *m_boards_revision )( void* context ){ };
+
 			// how many demos played to their stop frame (EngineBridge::
 			// demo_ends): one that did shows its whole length as it goes. null:
 			// the bar stays where the demo's last frame left it.
 			std::uint32_t ( *m_demo_ends )( void* context ){ };
+
 			// the list the demo plays in (a fullgame run's), asked for
 			// when a demo shows: up to capacity demos in order, current the one
 			// that plays; 0 for none, and Previous, Next and the maps don't show.
 			std::size_t ( *m_list )( void* context, list_demo_t* demos, std::size_t capacity, std::size_t& current ){ };
+
 			// plays the list's demo index in place of the one that plays.
 			bool ( *m_list_play )( void* context, std::size_t index ){ };
 		};
@@ -226,6 +235,7 @@ namespace p2sr::boards {
 		bool step( );
 		bool restart( );
 		bool set_speed( std::int32_t speed );
+
 		// stops the demo at once, answering an open question.
 		bool stop( );
 		bool switch_side( );
@@ -276,6 +286,7 @@ namespace p2sr::boards {
 		void bind_events( model_binder_t& bind );
 
 		bool run( const char* command );
+
 		// demo_togglepause, question or not.
 		bool          flip_pause( );
 		void          show( const game_state_t& state );
@@ -284,8 +295,10 @@ namespace p2sr::boards {
 		std::uint32_t demo_ends( ) const {
 			return m_sources.m_demo_ends ? m_sources.m_demo_ends( m_sources.m_context ) : 0;
 		}
+
 		void show_position( std::int32_t position );
 		void seeking( std::int32_t target );
+
 		// an absolute seek to target, landing on an aligned tick in the
 		// jump's direction (demos::aligned_tick).
 		bool         jump( std::int32_t target, std::int32_t direction, bool pause );

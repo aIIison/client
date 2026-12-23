@@ -133,6 +133,7 @@ namespace p2sr {
 		std::atomic< float >         m_volume{ 1.0f };
 		std::atomic< play_fn_t >     m_player{ };
 		std::atomic< void* >         m_context{ };
+
 		// when, in ui_clock milliseconds plus one (0 for never): the last
 		// hover, the last sound other than a screen's, and the last press.
 		std::atomic< std::uint32_t > m_last_hover{ };

@@ -31,8 +31,10 @@ namespace p2sr::speedrun {
 
 			runner.m_user_id = json::text( player, "id" );
 			runner.m_weblink = json::text( player, "weblink" );
+
 			if( const json::value_t* names = json::member( player, "names" ) )
 				runner.m_name = json::text( *names, "international" );
+
 			return runner;
 		}
 
@@ -45,17 +47,21 @@ namespace p2sr::speedrun {
 				const json::value_t* data = json::member( players, "data" );
 				if( !data || data->m_type != json::type_t::array )
 					return false;
+
 				for( const json::value_t& player : data->m_items )
 					runners.push_back( runner_from( player ) );
+
 				return true;
 			}
+
 			if( players.m_type != json::type_t::array )
 				return false;
 
 			for( const json::value_t& reference : players.m_items ) {
 				const bool guest = json::text( reference, "rel" ) == "guest";
 				const auto key   = json::text( reference, guest ? "name" : "id" );
-				bool       found = false;
+
+				bool found = false;
 				for( std::size_t at = 0; embedded && at < embedded->m_items.size( ) && !found; ++at ) {
 					const json::value_t& player = embedded->m_items[ at ];
 					if( ( json::text( player, "rel" ) == "guest" ) == guest &&
@@ -75,6 +81,7 @@ namespace p2sr::speedrun {
 					runners.push_back( runner );
 				}
 			}
+
 			return true;
 		}
 
@@ -93,9 +100,11 @@ namespace p2sr::speedrun {
 			const json::value_t* times = json::member( value, "times" );
 			if( !times )
 				return false;
+
 			const double seconds = json::number( *times, "primary_t", -1.0 );
 			if( !( seconds >= 0.0 ) )
 				return false;
+
 			run.m_time_ms = static_cast< std::int64_t >( std::llround( seconds * 1000.0 ) );
 
 			if( const json::value_t* videos = json::member( value, "videos" ) ) {
@@ -117,21 +126,25 @@ namespace p2sr::speedrun {
 	const board_key_t* board_key( const char* client_category ) noexcept {
 		if( !client_category )
 			return nullptr;
+
 		for( const board_key_t& key : board_keys ) {
 			if( std::strcmp( key.m_client, client_category ) == 0 )
 				return &key;
 		}
+
 		return nullptr;
 	}
 
 	bool valid_id( const char* text ) noexcept {
 		if( !text )
 			return false;
+
 		std::size_t size = 0;
 		for( ; text[ size ]; ++size ) {
 			if( size >= 16 || !is_alnum( text[ size ] ) )
 				return false;
 		}
+
 		return size > 0;
 	}
 
@@ -142,8 +155,10 @@ namespace p2sr::speedrun {
 
 		std::string url = std::string{ api_base } + "/leaderboards/" + game_id + "/category/" + key->m_category +
 		                  "?top=" + std::to_string( top ) + "&embed=players";
+
 		if( key->m_variable )
 			url += std::string{ "&var-" } + key->m_variable + "=" + key->m_value;
+
 		return url;
 	}
 
@@ -154,6 +169,7 @@ namespace p2sr::speedrun {
 	bool parse_board( const char* text, std::size_t size, std::vector< run_t >& runs ) {
 		runs.clear( );
 		json::value_t document;
+
 		if( !json::parse( text, size, document ) )
 			return false;
 
@@ -164,22 +180,27 @@ namespace p2sr::speedrun {
 
 		const json::value_t* players  = json::member( *data, "players" );
 		const json::value_t* embedded = players ? json::member( *players, "data" ) : nullptr;
+
 		for( const json::value_t& item : items->m_items ) {
 			const json::value_t* value = json::member( item, "run" );
 			run_t                run;
+
 			if( !value || !read_run( *value, embedded, run ) ) {
 				runs.clear( );
 				return false;
 			}
+
 			run.m_place = static_cast< std::int32_t >( json::integer( item, "place" ) );
 			runs.push_back( std::move( run ) );
 		}
+
 		return true;
 	}
 
 	bool parse_run( const char* text, std::size_t size, run_t& run ) {
 		run = { };
 		json::value_t document;
+
 		if( !json::parse( text, size, document ) )
 			return false;
 

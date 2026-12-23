@@ -18,6 +18,7 @@ namespace p2sr::sdk {
 		int GetIntValue( ) const noexcept {
 			int value{ };
 			std::memcpy( &value, reinterpret_cast< const std::uint8_t* >( this ) + int_value_offset, sizeof( value ) );
+
 			return value;
 		}
 	};
@@ -132,6 +133,7 @@ namespace p2sr::sdk {
 		static constexpr std::size_t override_depth_enable_slot{ 75 };
 		static constexpr std::size_t push_render_target_slot{ 108 };
 		static constexpr std::size_t pop_render_target_slot{ 111 };
+
 		// CMatQueuedRenderContext returns &m_CallQueueExternal (MSVC: lea eax,
 		// [ecx+X]; ret. GCC: mov eax, [esp+4]; add eax, X; ret); the immediate
 		// context returns null (xor eax,eax; ret, 33 C0 or 31 C0).
@@ -188,8 +190,9 @@ namespace p2sr::sdk {
 			if( !module.contains( function, 3 ) )
 				return false;
 
-			const auto* bytes     = function.as< const std::uint8_t* >( );
-			const bool  immediate = ( bytes[ 0 ] == 0x33 || bytes[ 0 ] == 0x31 ) && bytes[ 1 ] == 0xc0 &&
+			const auto* bytes = function.as< const std::uint8_t* >( );
+
+			const bool immediate = ( bytes[ 0 ] == 0x33 || bytes[ 0 ] == 0x31 ) && bytes[ 1 ] == 0xc0 &&
 			                       bytes[ 2 ] == 0xc3;
 			if( immediate )
 				return true;
@@ -199,6 +202,7 @@ namespace p2sr::sdk {
 			const bool queued_gcc = module.contains( function, 10 ) && bytes[ 0 ] == 0x8b && bytes[ 1 ] == 0x44 &&
 			                        bytes[ 2 ] == 0x24 && bytes[ 3 ] == 0x04 && bytes[ 4 ] == 0x05 &&
 			                        bytes[ 9 ] == 0xc3;
+
 			return queued_msvc || queued_gcc;
 		}
 	};
@@ -234,6 +238,7 @@ namespace p2sr::sdk {
 		value_t read( std::size_t offset ) const noexcept {
 			value_t value{ };
 			std::memcpy( &value, reinterpret_cast< const std::uint8_t* >( this ) + offset, sizeof( value ) );
+
 			return value;
 		}
 	};
@@ -248,11 +253,13 @@ namespace p2sr::sdk {
 	class IMaterialSystem : public Interface {
 	public:
 		static constexpr const char* version{ "VMaterialSystem080" };
+
 		// returns the material system's one config (mov eax, offset; ret).
 		static constexpr std::size_t get_current_config_slot{ 21 };
 		static constexpr std::size_t reload_textures_slot{ 79 };
 		static constexpr std::size_t reload_materials_slot{ 80 };
 		static constexpr std::size_t get_render_context_slot{ 113 };
+
 		// FindMaterial( name, group, complain, filter ) and
 		// CreateNamedRenderTargetTextureEx2( name, width, height, size mode,
 		// format, depth mode, texture flags, rt flags ).

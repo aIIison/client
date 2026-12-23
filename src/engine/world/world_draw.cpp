@@ -15,6 +15,7 @@ namespace p2sr {
 		                  vector_t ( &corners )[ 8 ] ) noexcept {
 			const float radians = yaw * pi / 180.0f;
 			const float cosine = std::cos( radians ), sine = std::sin( radians );
+
 			for( int index = 0; index < 8; ++index ) {
 				const float x    = ( index & 1 ? 0.5f : -0.5f ) * size.m_x;
 				const float y    = ( index & 2 ? 0.5f : -0.5f ) * size.m_y;
@@ -30,6 +31,7 @@ namespace p2sr {
 				return to;
 
 			std::uint32_t result = 0;
+
 			for( int shift = 0; shift < 32; shift += 8 ) {
 				const float start = static_cast< float >( ( from >> shift ) & 0xFFu ),
 				            end   = static_cast< float >( ( to >> shift ) & 0xFFu );
@@ -71,6 +73,7 @@ namespace p2sr {
 
 		// every pair of corners that differs in exactly one axis bit.
 		int edge = 0;
+
 		for( int from = 0; from < 8; ++from ) {
 			for( int bit = 1; bit < 8; bit <<= 1 ) {
 				if( !( from & bit ) ) {
@@ -92,9 +95,11 @@ namespace p2sr {
 		const float                   radians = yaw * pi / 180.0f;
 		const float                   cosine = std::cos( radians ), sine = std::sin( radians );
 		const vector_t axes[ 3 ]{ { cosine, sine, 0.0f }, { -sine, cosine, 0.0f }, { 0.0f, 0.0f, 1.0f } };
+
 		for( int face = 0; face < 6; ++face ) {
 			for( int corner = 0; corner < 4; ++corner )
 				faces[ face ][ corner ] = corners[ rounds[ face ][ corner ] ];
+
 			const vector_t& axis = axes[ face / 2 ];
 			const float     sign = face % 2 ? 1.0f : -1.0f;
 			normals[ face ]      = { axis.m_x * sign, axis.m_y * sign, axis.m_z * sign };
@@ -105,12 +110,14 @@ namespace p2sr {
 		// the buffer keeps a + b / w (world_view.h).
 		const float nearer = std::fmax( depth - ( 1.0f + depth * 0.002f ), near > 0.0f ? near : 1.0f );
 		const float value  = map.m_a + map.m_b / nearer;
+
 		return value < 0.0f ? 0.0f : ( value > 1.0f ? 1.0f : value );
 	}
 
 	std::uint32_t text_key( const char* text ) noexcept {
 		// FNV-1a; never 0, which means no key.
 		std::uint32_t hash = 2166136261u;
+
 		for( ; text && *text; ++text )
 			hash = ( hash ^ static_cast< std::uint8_t >( *text ) ) * 16777619u;
 
@@ -123,11 +130,13 @@ namespace p2sr {
 		// or not.
 		if( m_count >= max_shapes ) {
 			std::size_t kept = 0;
+
 			for( std::size_t index = 0; index < m_count; ++index ) {
 				const shape_t& shape = m_shapes[ index ];
 				if( !shape.m_cleared || shape.m_layer != layer )
 					m_shapes[ kept++ ] = shape;
 			}
+
 			m_count = kept;
 			if( m_count >= max_shapes )
 				return nullptr;
@@ -143,6 +152,7 @@ namespace p2sr {
 		shape.m_from     = colour;
 		shape.m_from_b   = colour_b;
 		shape.m_tween    = 1.0f;
+
 		// a new keyed shape in a layer that shows fades in; anything else
 		// shows with its layer.
 		shape.m_shown = key != 0 && m_layer_shown[ static_cast< std::size_t >( layer ) ] > 0.0f ? 0.0f : 1.0f;
@@ -150,6 +160,7 @@ namespace p2sr {
 		if( key != 0 ) {
 			// the n-th such shape drawn now takes the place of the n-th cleared one.
 			std::size_t place = 0;
+
 			for( std::size_t index = 0; index < m_count; ++index ) {
 				const shape_t& other = m_shapes[ index ];
 				place += !other.m_cleared && other.m_layer == layer && other.m_key == key && other.m_kind == kind &&
@@ -157,6 +168,7 @@ namespace p2sr {
 				             ? 1
 				             : 0;
 			}
+
 			for( std::size_t index = 0; index < m_count; ++index ) {
 				const shape_t& old = m_shapes[ index ];
 				if( !old.m_cleared || old.m_layer != layer || old.m_key != key || old.m_kind != kind ||
@@ -164,19 +176,24 @@ namespace p2sr {
 					continue;
 
 				shape.m_shown = old.m_shown;
+
 				// a new colour tweens from the one on the screen now.
 				const float progress = overlay::ease_out( old.m_tween );
+
 				if( colour != old.m_colour || colour_b != old.m_colour_b ) {
 					shape.m_from   = mix( old.m_from, old.m_colour, progress );
 					shape.m_from_b = mix( old.m_from_b, old.m_colour_b, progress );
 					shape.m_tween  = 0.0f;
-				} else {
+				}
+				else {
 					shape.m_from   = old.m_from;
 					shape.m_from_b = old.m_from_b;
 					shape.m_tween  = old.m_tween;
 				}
+
 				for( std::size_t after = index + 1; after < m_count; ++after )
 					m_shapes[ after - 1 ] = m_shapes[ after ];
+
 				--m_count;
 				break;
 			}
@@ -196,6 +213,7 @@ namespace p2sr {
 		shape->m_b     = size;
 		shape->m_yaw   = yaw;
 		shape->m_focus = focus;
+
 		return true;
 	}
 
@@ -207,6 +225,7 @@ namespace p2sr {
 
 		shape->m_a = from;
 		shape->m_b = to;
+
 		return true;
 	}
 
@@ -222,6 +241,7 @@ namespace p2sr {
 		shape->m_a     = at;
 		shape->m_focus = focus;
 		copy_text( shape->m_text, text );
+
 		return true;
 	}
 
@@ -236,6 +256,7 @@ namespace p2sr {
 
 		shape->m_a      = at;
 		shape->m_size_a = radius;
+
 		return true;
 	}
 
@@ -250,6 +271,7 @@ namespace p2sr {
 
 		shape->m_a = { x, y, 0.0f };
 		shape->m_b = { width, height, 0.0f };
+
 		return true;
 	}
 
@@ -265,6 +287,7 @@ namespace p2sr {
 		shape->m_a      = a;
 		shape->m_b      = b;
 		shape->m_size_a = radius;
+
 		return true;
 	}
 
@@ -278,6 +301,7 @@ namespace p2sr {
 		shape->m_b      = to;
 		shape->m_size_a = from_width;
 		shape->m_size_b = to_width;
+
 		return true;
 	}
 
@@ -290,6 +314,7 @@ namespace p2sr {
 
 	std::size_t WorldDraw::count( ) const noexcept {
 		std::size_t drawn = 0;
+
 		for( std::size_t index = 0; index < m_count; ++index )
 			drawn += m_shapes[ index ].m_cleared ? 0 : 1;
 
@@ -299,6 +324,7 @@ namespace p2sr {
 	void WorldDraw::set_label_shade( shade_side_t side, float width ) noexcept {
 		m_shade_side   = side;
 		m_shade_target = width > 0.0f ? width : 0.0f;
+
 		// a side that starts dimming starts at its full width.
 		const std::size_t index = side == shade_side_t::left ? 0 : 1;
 		if( side != shade_side_t::none && m_shade_amount[ index ] <= 0.0f )
@@ -309,11 +335,13 @@ namespace p2sr {
 		// labels this far past the panel's edge start to dim, in dp.
 		constexpr float ramp = 48.0f;
 		float           kept = 1.0f;
+
 		if( m_shade_amount[ 0 ] > 0.0f ) {
 			const float edge = m_shade_width[ 0 ] * dp;
 			kept -= ( 1.0f - label_shade_alpha ) * overlay::ease_out( m_shade_amount[ 0 ] ) *
 			        ( 1.0f - overlay::smooth( edge, edge + ramp * dp, x ) );
 		}
+
 		if( m_shade_amount[ 1 ] > 0.0f ) {
 			const float edge = width - m_shade_width[ 1 ] * dp;
 			kept -= ( 1.0f - label_shade_alpha ) * overlay::ease_out( m_shade_amount[ 1 ] ) *
@@ -330,6 +358,7 @@ namespace p2sr {
 			const bool  on         = m_shade_side == ( side == 0 ? shade_side_t::left : shade_side_t::right );
 			const float amount     = m_shade_amount[ side ] + ( on ? step : -step );
 			m_shade_amount[ side ] = amount < 0.0f ? 0.0f : ( amount > 1.0f ? 1.0f : amount );
+
 			if( on ) {
 				const float gap       = m_shade_target - m_shade_width[ side ];
 				m_shade_width[ side ] = std::fabs( gap ) < 0.5f || step >= 1.0f ? m_shade_target
@@ -339,8 +368,10 @@ namespace p2sr {
 
 		constexpr std::size_t layers = static_cast< std::size_t >( draw_layer_t::count );
 		bool                  live[ layers ]{ };
+
 		for( std::size_t index = 0; index < m_count; ++index )
 			live[ static_cast< std::size_t >( m_shapes[ index ].m_layer ) ] |= !m_shapes[ index ].m_cleared;
+
 		for( std::size_t layer = 0; layer < layers; ++layer ) {
 			const float shown      = m_layer_shown[ layer ] + ( live[ layer ] ? step : -step );
 			m_layer_shown[ layer ] = shown < 0.0f ? 0.0f : ( shown > 1.0f ? 1.0f : shown );
@@ -350,21 +381,27 @@ namespace p2sr {
 		// one fades out on its own, the others go now. a layer with nothing
 		// drawn again keeps its shapes until it has faded out.
 		std::size_t kept = 0;
+
 		for( std::size_t index = 0; index < m_count; ++index ) {
 			shape_t&          shape = m_shapes[ index ];
 			const std::size_t layer = static_cast< std::size_t >( shape.m_layer );
 			bool              keep  = true;
+
 			if( !shape.m_cleared ) {
 				shape.m_shown = shape.m_shown + step > 1.0f ? 1.0f : shape.m_shown + step;
 				shape.m_tween = shape.m_tween + step > 1.0f ? 1.0f : shape.m_tween + step;
-			} else if( live[ layer ] ) {
+			}
+			else if( live[ layer ] ) {
 				shape.m_shown -= step;
 				keep = shape.m_key != 0 && shape.m_shown > 0.0f;
-			} else
+			}
+			else
 				keep = m_layer_shown[ layer ] > 0.0f;
+
 			if( keep )
 				m_shapes[ kept++ ] = shape;
 		}
+
 		m_count = kept;
 	}
 
@@ -374,6 +411,7 @@ namespace p2sr {
 		// centre and radius reach furthest that way; between the two arcs
 		// the neighbouring points join along the tangent.
 		constexpr float step = 2.0f * pi / static_cast< float >( outline_points );
+
 		for( std::size_t index = 0; index < outline_points; ++index ) {
 			const float            angle = step * static_cast< float >( index );
 			const float            nx = std::cos( angle ), ny = std::sin( angle );
@@ -406,6 +444,7 @@ namespace p2sr {
 		const auto ring = [ & ]( std::size_t point, std::size_t level ) -> shape_vertex_t {
 			const outline_point_t& at     = outline[ point % outline_points ];
 			const screen_circle_t& circle = at.m_on_b ? b : a;
+
 			return { at.m_x + at.m_nx * offsets[ level ],
 			         at.m_y + at.m_ny * offsets[ level ],
 			         circle.m_depth,
@@ -413,6 +452,7 @@ namespace p2sr {
 			         0.0f,
 			         0.0f };
 		};
+
 		const auto centre = [ & ]( std::size_t point ) -> shape_vertex_t {
 			const screen_circle_t& circle = outline[ point % outline_points ].m_on_b ? b : a;
 			return { circle.m_x, circle.m_y, circle.m_depth, middle, 0.0f, 0.0f };
@@ -420,10 +460,13 @@ namespace p2sr {
 
 		for( std::size_t point = 0; point < outline_points; ++point ) {
 			const std::size_t next = point + 1;
+
 			// the middle: from the line between the centres to the fill's edge.
 			sink.add( centre( point ), ring( point, 0 ), ring( next, 0 ) );
+
 			if( outline[ point ].m_on_b != outline[ next % outline_points ].m_on_b )
 				sink.add( centre( point ), ring( next, 0 ), centre( next ) );
+
 			for( std::size_t level = 0; level < 3; ++level ) {
 				sink.add( ring( point, level ), ring( point, level + 1 ), ring( next, level + 1 ) );
 				sink.add( ring( point, level ), ring( next, level + 1 ), ring( next, level ) );
@@ -473,6 +516,7 @@ namespace p2sr {
 		}
 
 		void add_line( const vector_t& from, const vector_t& to, float line_weight, std::uint32_t colour ) noexcept;
+
 		// a world ball on the screen; false when it isn't wholly in front.
 		bool circle( const vector_t& centre, float radius, screen_circle_t& on_screen ) const noexcept;
 
@@ -508,6 +552,7 @@ namespace p2sr {
 		screen_point_t a{ }, b{ };
 		if( !segment_to_screen( m_view, from, to, m_area.m_width, m_area.m_height, m_near, a, b ) )
 			return;
+
 		const overlay::line_depth_t ends{ depth( a.m_w ), depth( b.m_w ) };
 		overlay::add_line( m_sink, a.m_x, a.m_y, b.m_x, b.m_y, line_weight, colour, &ends );
 	}
@@ -518,8 +563,10 @@ namespace p2sr {
 		if( !world_to_screen( m_view, centre, m_area.m_width, m_area.m_height, on_screen.m_x, on_screen.m_y, w ) ||
 		    w < radius || w < m_near )
 			return false;
+
 		on_screen.m_radius = radius * m_scale / w;
 		on_screen.m_depth  = depth( w - radius );
+
 		return true;
 	}
 
@@ -550,6 +597,7 @@ namespace p2sr {
 		                                   ? box_fade( w )
 		                                   : 1.0f );
 		const float filled = shape.m_focus ? focus_fill : 1.0f;
+
 		// faces toward the camera a little lighter as well as more
 		// opaque, as a lit volume.
 		const std::uint32_t front = scale_alpha( mix( colour, colour | 0x00FFFFFFu, front_lighten ),
@@ -568,6 +616,7 @@ namespace p2sr {
 			const std::size_t   count = polygon_to_screen( m_view, faces[ face ], 4, m_area.m_width, m_area.m_height,
 			                                               m_near, points );
 			const std::uint32_t fill  = toward ? front : back;
+
 			for( std::size_t point = 1; point + 1 < count && m_sink.room( 1 ); ++point )
 				m_sink.add( vertex( points[ 0 ], fill ), vertex( points[ point ], fill ),
 				            vertex( points[ point + 1 ], fill ) );
@@ -577,6 +626,7 @@ namespace p2sr {
 		box_edges( shape.m_a, shape.m_b, shape.m_yaw, edges );
 		const float         edge_weight_px = shape.m_focus ? std::fmax( focus_weight * m_dp, 2.0f ) : m_weight;
 		const std::uint32_t edge_colour    = scale_alpha( colour, ( shape.m_focus ? 1.0f : edge_alpha ) * fade );
+
 		for( const auto& edge : edges )
 			add_line( edge[ 0 ], edge[ 1 ], edge_weight_px, edge_colour );
 	}
@@ -586,6 +636,7 @@ namespace p2sr {
 		if( !world_to_screen( m_view, shape.m_a, m_area.m_width, m_area.m_height, at.m_x, at.m_y, at.m_w ) ||
 		    at.m_w < m_near )
 			return;
+
 		overlay::edge_point_t outline[ dot_points ];
 		overlay::circle_outline( at.m_x, at.m_y, std::fmax( shape.m_size_a * m_dp, 2.5f ), outline, dot_points );
 		overlay::add_shape( m_sink, outline, dot_points, fill, rim, std::fmax( 1.5f * m_dp, 1.0f ), depth( at.m_w ) );
@@ -604,7 +655,8 @@ namespace p2sr {
 	void WorldDraw::projection_t::add_screen_rect( const shape_t& shape, std::uint32_t colour, float alpha ) noexcept {
 		const float left = std::floor( m_area.m_width * 0.5f ) + shape.m_a.m_x,
 		            top  = std::floor( m_area.m_height * 0.5f ) + shape.m_a.m_y;
-		cover_span_t      columns[ 3 ], rows[ 3 ];
+		cover_span_t columns[ 3 ], rows[ 3 ];
+
 		const std::size_t column_count = cover_spans( left, left + shape.m_b.m_x, columns ),
 		                  row_count    = cover_spans( top, top + shape.m_b.m_y, rows );
 		if( !m_sink.room( column_count * row_count * 2 ) )
@@ -628,6 +680,7 @@ namespace p2sr {
 		// half its width either side of the middle, at least a pixel,
 		// across the way it runs on the screen.
 		screen_circle_t from{ }, to{ };
+
 		if( !m_sink.room( 4 ) || !circle( shape.m_a, shape.m_size_a * 0.5f, from ) ||
 		    !circle( shape.m_b, shape.m_size_b * 0.5f, to ) )
 			return;
@@ -648,7 +701,9 @@ namespace p2sr {
 		    { to.m_x, to.m_y, to.m_depth, end, 0.0f, 0.0f },
 		    { to.m_x - nx * to_half, to.m_y - ny * to_half, to.m_depth, end & 0x00FFFFFFu, 0.0f, 0.0f },
 		};
+
 		static constexpr std::uint8_t order[ 4 ][ 3 ]{ { 0, 1, 4 }, { 0, 4, 3 }, { 1, 2, 5 }, { 1, 5, 4 } };
+
 		for( const auto& triangle : order )
 			m_sink.add( corners[ triangle[ 0 ] ], corners[ triangle[ 1 ] ], corners[ triangle[ 2 ] ] );
 	}
@@ -661,6 +716,7 @@ namespace p2sr {
 			m_sink.m_vertices[ corner ].m_x += m_area.m_x;
 			m_sink.m_vertices[ corner ].m_y += m_area.m_y;
 		}
+
 		for( std::size_t label = 0; label < m_label_count; ++label ) {
 			m_labels[ label ].m_x += m_area.m_x;
 			m_labels[ label ].m_y += m_area.m_y;
@@ -673,6 +729,7 @@ namespace p2sr {
 		out.m_label_count = 0;
 		out.m_area        = area;
 		out.m_view        = tag;
+
 		if( !busy( ) )
 			return;
 
@@ -681,13 +738,16 @@ namespace p2sr {
 		double elapsed = m_last_frame < 0.0 ? 0.0 : now - m_last_frame;
 		if( elapsed < 0.0 || elapsed > 0.25 )
 			elapsed = 1.0 / 60.0;
+
 		m_last_frame = now;
 		advance( static_cast< float >( elapsed ) / overlay::fade_seconds );
 
 		projection_t to{ out, view, area, tag, screen_width, screen_height };
+
 		for( std::size_t index = 0; index < m_count; ++index ) {
 			const shape_t& shape = m_shapes[ index ];
-			const float    alpha = overlay::ease_out( shape.m_shown ) *
+
+			const float alpha = overlay::ease_out( shape.m_shown ) *
 			                    overlay::ease_out( m_layer_shown[ static_cast< std::size_t >( shape.m_layer ) ] );
 			if( alpha <= 0.002f )
 				continue;
@@ -695,6 +755,7 @@ namespace p2sr {
 			const float         progress = overlay::ease_out( shape.m_tween );
 			const std::uint32_t colour   = mix( shape.m_from, shape.m_colour, progress );
 			const std::uint32_t colour_b = mix( shape.m_from_b, shape.m_colour_b, progress );
+
 			switch( shape.m_kind ) {
 			case shape_kind_t::line:
 				to.add_line( shape.m_a, shape.m_b, to.m_weight, scale_alpha( colour, alpha ) );
@@ -715,6 +776,7 @@ namespace p2sr {
 				// one kept to a slot shows in that slot's view only.
 				if( shape.m_slot == every_slot || shape.m_slot == m_slot )
 					to.add_screen_rect( shape, colour, alpha );
+
 				break;
 			case shape_kind_t::ribbon:
 				to.add_ribbon( shape, scale_alpha( colour, alpha ), scale_alpha( colour_b, alpha ) );
@@ -731,20 +793,27 @@ namespace p2sr {
 	std::size_t cover_spans( float from, float to, cover_span_t ( &out )[ 3 ] ) noexcept {
 		if( !( to > from ) )
 			return 0;
+
 		const float first = std::floor( from ), last = std::ceil( to );
+
 		// within one pixel: that pixel, as much as it covers.
 		if( last - first <= 1.0f ) {
 			out[ 0 ] = { first, last, to - from };
 			return 1;
 		}
+
 		const float inner_from = std::ceil( from ), inner_to = std::floor( to );
 		std::size_t count = 0;
+
 		if( inner_from > from )
 			out[ count++ ] = { first, inner_from, inner_from - from };
+
 		if( inner_to > inner_from )
 			out[ count++ ] = { inner_from, inner_to, 1.0f };
+
 		if( to > inner_to )
 			out[ count++ ] = { inner_to, last, to - inner_to };
+
 		return count;
 	}
 
@@ -753,10 +822,12 @@ namespace p2sr {
 		if( area.m_x < 0.0f || area.m_y < 0.0f || area.m_width < 2.0f || area.m_height < 2.0f ||
 		    area.m_x + area.m_width > screen_width || area.m_y + area.m_height > screen_height )
 			return false;
+
 		x = static_cast< std::int32_t >( area.m_x + std::floor( area.m_width * 0.5f ) -
 		                                 std::floor( screen_width * 0.5f ) );
 		y = static_cast< std::int32_t >( area.m_y + std::floor( area.m_height * 0.5f ) -
 		                                 std::floor( screen_height * 0.5f ) );
+
 		return true;
 	}
 }

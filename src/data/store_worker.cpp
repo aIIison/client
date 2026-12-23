@@ -19,7 +19,9 @@ namespace p2sr {
 			m_started = true;
 			m_running = ready;
 		}
+
 		m_done.notify_all( );
+
 		if( !ready ) {
 			close_database( );
 			return;
@@ -29,6 +31,7 @@ namespace p2sr {
 			{
 				std::unique_lock lock{ m_queue_mutex };
 				m_wake.wait( lock, [ this ] { return m_stop || !m_pending.empty( ); } );
+
 				if( m_pending.empty( ) )
 					break;
 
@@ -40,14 +43,17 @@ namespace p2sr {
 			{
 				const std::lock_guard lock{ m_queue_mutex };
 				m_completed += m_batch.size( );
+
 				for( job_t* job : m_batch ) {
 					job->m_import.reset( );
 					job->m_splits_import.reset( );
 					job->m_attempts_import.reset( );
 					m_free.push_back( job );
 				}
+
 				m_batch.clear( );
 			}
+
 			m_done.notify_all( );
 		}
 
@@ -55,6 +61,7 @@ namespace p2sr {
 			const std::lock_guard lock{ m_queue_mutex };
 			m_running = false;
 		}
+
 		m_done.notify_all( );
 		close_database( );
 	}
@@ -63,11 +70,13 @@ namespace p2sr {
 		for( int attempt = 0; attempt < 2; ++attempt ) {
 			const open_result_t result = open_database( m_path, store_schema_version, m_database );
 			int                 error  = SQLITE_OK;
+
 			if( result == open_result_t::opened ) {
 				error = load_cache( );
 				if( error == SQLITE_OK ) {
 					prune_board_cache( );
 					open_reader( );
+
 					return true;
 				}
 
@@ -76,6 +85,7 @@ namespace p2sr {
 
 			const bool corrupt = result == open_result_t::corrupt ||
 			                     ( result == open_result_t::opened && corrupt_code( error ) );
+
 			const std::string moved_to = corrupt && attempt == 0 ? move_database_aside( m_path ) : std::string{ };
 			if( moved_to.empty( ) )
 				return false;
@@ -118,9 +128,11 @@ namespace p2sr {
 
 	void Store::impl_t::write_batch( ) {
 		const bool transaction = exec( m_database, "begin immediate" ) == SQLITE_OK;
+
 		for( const job_t* job : m_batch ) {
 			// a job that fails is rolled back alone; the others still land.
 			exec( m_database, "savepoint job" );
+
 			if( write( *job ) )
 				exec( m_database, "release job" );
 			else
@@ -165,6 +177,7 @@ namespace p2sr {
 	bool Store::impl_t::write_session( const job_t& job ) {
 		Statement insert{ m_database, "insert into sessions ( started_at ) values ( ? )" };
 		insert.bind( 1, job.m_time );
+
 		if( insert.run( ) != SQLITE_OK )
 			return false;
 
@@ -174,6 +187,7 @@ namespace p2sr {
 		const std::lock_guard lock{ m_cache_mutex };
 		m_cache.m_session    = { job.m_time, 0, 0, 0 };
 		m_cache.m_in_session = true;
+
 		for( chamber_t& chamber : m_cache.m_chambers ) {
 			chamber.m_stats.m_session_attempts   = 0;
 			chamber.m_stats.m_session_best_ticks = no_time;
@@ -187,6 +201,7 @@ namespace p2sr {
 		written_attempt_t written{ };
 		written.m_map      = field( attempt.m_map, sizeof( attempt.m_map ) );
 		written.m_category = field( attempt.m_category, sizeof( attempt.m_category ) );
+
 		if( !insert_attempt( job, written ) )
 			return false;
 
@@ -200,7 +215,8 @@ namespace p2sr {
 		const std::int32_t previous_pb = chamber ? chamber->m_stats.m_pb_ticks : no_time;
 		written.m_previous_pb          = previous_pb;
 		written.m_set_at               = attempt.m_started_at + attempt.m_ticks / store_ticks_per_second;
-		written.m_pb                   = attempt.m_result == attempt_result_t::finished && !attempt.m_practice &&
+
+		written.m_pb = attempt.m_result == attempt_result_t::finished && !attempt.m_practice &&
 		               ( previous_pb == no_time || attempt.m_ticks < previous_pb );
 		if( written.m_pb && !write_pb( written, attempt.m_ticks ) )
 			return false;
@@ -208,12 +224,14 @@ namespace p2sr {
 		if( !attempt.m_practice ) {
 			if( chamber )
 				written.m_golds = chamber->m_golds;
+
 			if( !update_golds( job, written ) )
 				return false;
 		}
 
 		if( m_session_id )
 			m_session_ticks += attempt.m_ticks;
+
 		cache_attempt( job, written );
 
 		return true;
@@ -225,10 +243,12 @@ namespace p2sr {
             m_database,
             "insert into attempts ( session_id, map, category, result, ticks, started_at, coop, practice, demo ) "
 		           "values ( ?, ?, ?, ?, ?, ?, ?, ?, ? )" };
+
 		if( m_session_id )
 			insert.bind( 1, m_session_id );
 		else
 			insert.bind_null( 1 );
+
 		insert.bind( 2, written.m_map );
 		insert.bind( 3, written.m_category );
 		insert.bind( 4, static_cast< std::int64_t >( attempt.m_result ) );
@@ -237,6 +257,7 @@ namespace p2sr {
 		insert.bind( 7, static_cast< std::int64_t >( attempt.m_coop ) );
 		insert.bind( 8, static_cast< std::int64_t >( attempt.m_practice ) );
 		insert.bind( 9, field( attempt.m_demo, sizeof( attempt.m_demo ) ) );
+
 		if( insert.run( ) != SQLITE_OK )
 			return false;
 
@@ -251,6 +272,7 @@ namespace p2sr {
 			insert.bind( 2, static_cast< std::int64_t >( index ) );
 			insert.bind( 3, field( splits[ index ].m_name, sizeof( splits[ index ].m_name ) ) );
 			insert.bind( 4, static_cast< std::int64_t >( splits[ index ].m_ticks ) );
+
 			if( insert.run( ) != SQLITE_OK )
 				return false;
 		}
@@ -269,6 +291,7 @@ namespace p2sr {
 		pb.bind( 3, written.m_id );
 		pb.bind( 4, static_cast< std::int64_t >( ticks ) );
 		pb.bind( 5, written.m_set_at );
+
 		if( pb.run( ) != SQLITE_OK )
 			return false;
 
@@ -279,10 +302,12 @@ namespace p2sr {
 		history.bind( 3, static_cast< std::int64_t >( ticks ) );
 		history.bind( 4, static_cast< std::int64_t >( written.m_previous_pb ) );
 		history.bind( 5, written.m_set_at );
+
 		if( m_session_id )
 			history.bind( 6, m_session_id );
 		else
 			history.bind_null( 6 );
+
 		return history.run( ) == SQLITE_OK;
 	}
 
@@ -298,6 +323,7 @@ namespace p2sr {
 		                  "on conflict ( map, category, name ) do update set ticks = excluded.ticks, source = 0" };
 
 		std::array< split_t, max_run_segments > segments{ };
+
 		const std::size_t count = run_segments( job.m_splits.data( ), job.m_split_count, job.m_finish, segments.data( ),
 		                                        segments.size( ) );
 		for( std::size_t index = 0; index < count; ++index ) {
@@ -308,6 +334,7 @@ namespace p2sr {
 			                          [ & ]( const split_t& existing ) { return name == existing.m_name; } );
 			if( gold != golds.end( ) && gold->m_ticks <= segment )
 				continue;
+
 			if( gold == golds.end( ) ) {
 				if( golds.size( ) >= max_store_splits )
 					continue;
@@ -324,6 +351,7 @@ namespace p2sr {
 			upsert.bind( 3, name );
 			upsert.bind( 4, static_cast< std::int64_t >( gold - golds.begin( ) ) );
 			upsert.bind( 5, static_cast< std::int64_t >( segment ) );
+
 			if( upsert.run( ) != SQLITE_OK )
 				return false;
 
@@ -342,8 +370,10 @@ namespace p2sr {
 		chamber_t&            entry = add_chamber( m_cache, written.m_map, written.m_category );
 		chamber_stats_t&      stats = entry.m_stats;
 		++stats.m_attempts;
+
 		if( finished )
 			++stats.m_finished;
+
 		stats.m_last_attempt_at = std::max( stats.m_last_attempt_at, attempt.m_started_at );
 
 		if( m_session_id ) {
@@ -354,8 +384,10 @@ namespace p2sr {
 
 		if( finished && timed ) {
 			entry.m_history.push_back( attempt.m_ticks );
+
 			if( entry.m_history.size( ) > max_store_history )
 				entry.m_history.erase( entry.m_history.begin( ) );
+
 			if( m_session_id &&
 			    ( stats.m_session_best_ticks == no_time || attempt.m_ticks < stats.m_session_best_ticks ) )
 				stats.m_session_best_ticks = attempt.m_ticks;
@@ -383,11 +415,14 @@ namespace p2sr {
 		record.m_ticks          = job.m_attempt.m_ticks;
 		record.m_previous_ticks = written.m_previous_pb;
 		record.m_set_at         = written.m_set_at;
+
 		for( std::vector< pb_t >* list : { &m_cache.m_recent_pbs, &chamber.m_pbs } ) {
 			list->insert( list->begin( ), record );
+
 			if( list->size( ) > max_store_history )
 				list->pop_back( );
 		}
+
 		if( m_session_id )
 			++m_cache.m_session.m_pbs;
 	}
@@ -406,6 +441,7 @@ namespace p2sr {
 		upsert.bind( 3, static_cast< std::int64_t >( demo.m_ticks ) );
 		upsert.bind( 4, demo.m_recorded_at );
 		upsert.bind( 5, static_cast< std::int64_t >( demo.m_pb ) );
+
 		if( upsert.run( ) != SQLITE_OK )
 			return false;
 
@@ -420,6 +456,7 @@ namespace p2sr {
 		    std::find_if( m_cache.m_demos.begin( ), m_cache.m_demos.end( ),
 		                  [ & ]( const demo_t& existing ) { return existing.m_recorded_at <= stored.m_recorded_at; } );
 		m_cache.m_demos.insert( position, stored );
+
 		return true;
 	}
 
@@ -427,11 +464,13 @@ namespace p2sr {
 		const std::string file = field( job.m_demo.m_file, sizeof( job.m_demo.m_file ) );
 		Statement         remove{ m_database, "delete from demos where file = ?" };
 		remove.bind( 1, file );
+
 		if( remove.run( ) != SQLITE_OK )
 			return false;
 
 		const std::lock_guard lock{ m_cache_mutex };
 		erase_demo( file );
+
 		return true;
 	}
 
@@ -448,6 +487,7 @@ namespace p2sr {
 		upsert.bind( 1, job.m_owner );
 		upsert.bind_blob( 2, job.m_value );
 		upsert.bind( 3, job.m_time );
+
 		return upsert.run( ) == SQLITE_OK;
 	}
 
@@ -456,6 +496,7 @@ namespace p2sr {
 			Statement remove{ m_database, "delete from mod_values where mod_id = ? and key = ?" };
 			remove.bind( 1, job.m_owner );
 			remove.bind( 2, job.m_key );
+
 			return remove.run( ) == SQLITE_OK;
 		}
 
@@ -464,6 +505,7 @@ namespace p2sr {
 		upsert.bind( 1, job.m_owner );
 		upsert.bind( 2, job.m_key );
 		upsert.bind( 3, job.m_value );
+
 		return upsert.run( ) == SQLITE_OK;
 	}
 }

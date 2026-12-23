@@ -94,6 +94,7 @@ namespace p2sr {
 		bool keep( void* rules, std::int32_t tick ) noexcept {
 			m_started = m_wanted <= tick;
 			m_rules   = m_started ? nullptr : rules;
+
 			return !m_started;
 		}
 
@@ -101,6 +102,7 @@ namespace p2sr {
 		void* due( std::int32_t tick ) noexcept {
 			if( !m_rules || m_wanted > tick )
 				return nullptr;
+
 			m_started = true;
 			return std::exchange( m_rules, nullptr );
 		}
@@ -146,6 +148,7 @@ namespace p2sr {
 			const bool flying  = beam_count > 0 && beam_handle == invalid_handle;
 			const bool started = flying && !m_flying;
 			m_flying           = flying;
+
 			return started;
 		}
 
@@ -363,6 +366,7 @@ namespace p2sr {
 			sdk::field_type_t     m_type;  // void_type when map has no such field
 			std::ptrdiff_t        m_offset;
 		};
+
 		static constexpr std::size_t capacity{ 64 };
 		slot_t                       m_slots[ capacity ]{ };
 		std::size_t                  m_used{ };

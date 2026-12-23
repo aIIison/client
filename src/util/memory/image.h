@@ -115,6 +115,7 @@ namespace p2sr::image {
 	inline constexpr std::uint32_t elf_execute{ 1 };  // PF_X
 	inline constexpr std::uint32_t elf_write{ 2 };    // PF_W
 	inline constexpr std::uint32_t elf_read{ 4 };     // PF_R
+
 	// the loader maps ELF segments in whole i386 pages.
 	inline constexpr std::uint32_t elf_page_size{ 0x1000 };
 
@@ -148,6 +149,7 @@ namespace p2sr::image {
 			return write  ? os::protection_t::read_write_execute
 			       : read ? os::protection_t::read_execute
 			              : os::protection_t::execute;
+
 		if( write )
 			return os::protection_t::read_write;
 
@@ -182,6 +184,7 @@ namespace p2sr::image {
 		const auto*   headers = module.add( elf->m_program_headers ).as< const elf_program_header_t* >( );
 		std::uint32_t lowest{ 0xffffffff };
 		std::uint32_t highest{ };
+
 		for( std::uint16_t index = 0; index < elf->m_program_header_count; ++index ) {
 			const elf_program_header_t& header = headers[ index ];
 			if( header.m_type != elf_load )
@@ -189,14 +192,17 @@ namespace p2sr::image {
 
 			if( header.m_virtual_address < lowest )
 				lowest = header.m_virtual_address;
+
 			if( header.m_virtual_address + header.m_memory_size > highest )
 				highest = header.m_virtual_address + header.m_memory_size;
 		}
+
 		if( highest <= lowest )
 			return false;
 
 		first = lowest & ~( elf_page_size - 1 );
 		end   = highest;
+
 		return true;
 	}
 
@@ -211,6 +217,7 @@ namespace p2sr::image {
 		case format_t::elf: {
 			std::uint32_t first{ };
 			std::uint32_t end{ };
+
 			return elf_span( module, first, end ) ? end - first : 0;
 		}
 		case format_t::none:
@@ -224,6 +231,7 @@ namespace p2sr::image {
 	// more than max_sections of them.
 	inline bool sections( Address module, sections_t& out ) noexcept {
 		out = { };
+
 		switch( format( module ) ) {
 		case format_t::pe: {
 			const auto* dos = module.as< const pe_dos_header_t* >( );
@@ -232,6 +240,7 @@ namespace p2sr::image {
 			    Address{ nt }
 			        .add( offsetof( pe_nt_headers_t, m_optional ) + nt->m_file.m_optional_header_size )
 			        .as< const pe_section_header_t* >( );
+
 			if( nt->m_file.m_section_count > max_sections )
 				return false;
 
@@ -245,6 +254,7 @@ namespace p2sr::image {
 				                                   ( header.m_characteristics & pe_section_write ) != 0,
 				                                   ( header.m_characteristics & pe_section_execute ) != 0 );
 			}
+
 			return true;
 		}
 		case format_t::elf: {
@@ -255,10 +265,12 @@ namespace p2sr::image {
 
 			const auto* elf     = module.as< const elf_header_t* >( );
 			const auto* headers = module.add( elf->m_program_headers ).as< const elf_program_header_t* >( );
+
 			for( std::uint16_t index = 0; index < elf->m_program_header_count; ++index ) {
 				const elf_program_header_t& header = headers[ index ];
 				if( header.m_type != elf_load )
 					continue;
+
 				if( out.m_count == max_sections )
 					return false;
 
@@ -269,6 +281,7 @@ namespace p2sr::image {
 				                                   ( header.m_flags & elf_write ) != 0,
 				                                   ( header.m_flags & elf_execute ) != 0 );
 			}
+
 			return true;
 		}
 		case format_t::none:

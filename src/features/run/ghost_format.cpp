@@ -32,8 +32,10 @@ namespace p2sr::ghost {
 
 		std::uint32_t get_u32( const std::string& in, std::size_t at ) noexcept {
 			std::uint32_t value = 0;
+
 			for( int index = 3; index >= 0; --index )
 				value = ( value << 8 ) | static_cast< std::uint8_t >( in[ at + static_cast< std::size_t >( index ) ] );
+
 			return value;
 		}
 
@@ -41,6 +43,7 @@ namespace p2sr::ghost {
 			const std::uint32_t bits = get_u32( in, at );
 			float               value{ };
 			std::memcpy( &value, &bits, sizeof( value ) );
+
 			return value;
 		}
 
@@ -55,6 +58,7 @@ namespace p2sr::ghost {
 			const void* end = std::memchr( in.data( ) + at, '\0', width );
 			if( !end )
 				return false;
+
 			copy_text( out, width, in.data( ) + at );
 			return true;
 		}
@@ -75,14 +79,18 @@ namespace p2sr::ghost {
 		put_f32( out, header.m_interval_per_tick );
 		put_u32( out, static_cast< std::uint32_t >( header.m_ticks ) );
 		put_u32( out, static_cast< std::uint32_t >( count ) );
+
 		for( std::size_t index = 0; index < count; ++index ) {
 			const sample_t& sample = samples[ index ];
 			put_u32( out, static_cast< std::uint32_t >( sample.m_tick ) );
+
 			for( const float value : { sample.m_position.m_x, sample.m_position.m_y, sample.m_position.m_z,
 			                           sample.m_angles.m_x, sample.m_angles.m_y, sample.m_angles.m_z } )
 				put_f32( out, value );
+
 			put_u32( out, ( sample.m_ducked ? ducked_bit : 0 ) | ( sample.m_airborne ? airborne_bit : 0 ) );
 		}
+
 		return out;
 	}
 
@@ -90,6 +98,7 @@ namespace p2sr::ghost {
 	                 std::string& error ) {
 		header = { };
 		samples.clear( );
+
 		if( bytes.size( ) < header_size || std::memcmp( bytes.data( ), magic, sizeof( magic ) ) != 0 ) {
 			error = "not a ghost file";
 			return false;
@@ -98,31 +107,39 @@ namespace p2sr::ghost {
 		std::size_t         at      = sizeof( magic );
 		const std::uint32_t version = get_u32( bytes, at );
 		at += 4;
+
 		if( version == 0 || version > format_version ) {
 			error = "ghost format " + std::to_string( version ) + " is newer than this client reads";
 			return false;
 		}
+
 		const std::uint32_t source = get_u32( bytes, at );
 		at += 4;
+
 		if( source > static_cast< std::uint32_t >( ghost_source_t::demo ) ) {
 			error = "unknown ghost source " + std::to_string( source );
 			return false;
 		}
+
 		header.m_source = static_cast< ghost_source_t >( source );
+
 		if( !get_text( bytes, at, max_store_map, header.m_map ) ||
 		    !get_text( bytes, at + max_store_map, max_store_category, header.m_category ) ) {
 			error = "a damaged map or category name";
 			return false;
 		}
+
 		at += max_store_map + max_store_category;
 		header.m_interval_per_tick = get_f32( bytes, at );
 		header.m_ticks             = static_cast< std::int32_t >( get_u32( bytes, at + 4 ) );
 		const std::uint32_t count  = get_u32( bytes, at + 8 );
 		at += 12;
+
 		if( !std::isfinite( header.m_interval_per_tick ) || header.m_interval_per_tick <= 0.0f || header.m_ticks < 0 ) {
 			error = "a damaged tick interval or time";
 			return false;
 		}
+
 		// version 1 has no flags: its samples stand.
 		const std::size_t step = version > 1 ? sample_size : sample_size - 4;
 		if( count > max_samples || bytes.size( ) != header_size + static_cast< std::size_t >( count ) * step ) {
@@ -131,6 +148,7 @@ namespace p2sr::ghost {
 		}
 
 		samples.resize( count );
+
 		for( std::uint32_t index = 0; index < count; ++index, at += step ) {
 			sample_t& sample  = samples[ index ];
 			sample.m_tick     = static_cast< std::int32_t >( get_u32( bytes, at ) );
@@ -139,9 +157,11 @@ namespace p2sr::ghost {
 			const std::uint32_t flags = version > 1 ? get_u32( bytes, at + 28 ) : 0;
 			sample.m_ducked           = ( flags & ducked_bit ) != 0;
 			sample.m_airborne         = ( flags & airborne_bit ) != 0;
+
 			if( index > 0 && sample.m_tick <= samples[ index - 1 ].m_tick ) {
 				error = "sample ticks go backwards";
 				samples.clear( );
+
 				return false;
 			}
 		}
@@ -155,8 +175,10 @@ namespace p2sr::ghost {
 			if( character == '/' || character == '\\' )
 				character = '_';
 		}
+
 		if( robot != robot_t::none )
 			name = name + "." + robot_name( robot );
+
 		return ( std::filesystem::u8path( user_data ? user_data : "" ) / "ghosts" /
 		         std::filesystem::u8path( category ? category : "" ) / std::filesystem::u8path( name + ".ghost" ) )
 		    .u8string( );
@@ -168,6 +190,7 @@ namespace p2sr::ghost {
 			difference -= 360.0f;
 		else if( difference < -180.0f )
 			difference += 360.0f;
+
 		return a + difference * fraction;
 	}
 
@@ -175,6 +198,7 @@ namespace p2sr::ghost {
 	                vector_t& angles ) noexcept {
 		if( !samples || count == 0 )
 			return false;
+
 		if( cursor >= count )
 			cursor = count - 1;
 
@@ -189,6 +213,7 @@ namespace p2sr::ghost {
 		if( tick <= from.m_tick || cursor + 1 >= count ) {
 			position = from.m_position;
 			angles   = from.m_angles;
+
 			return true;
 		}
 
@@ -201,18 +226,21 @@ namespace p2sr::ghost {
 		angles   = { lerp_angle( from.m_angles.m_x, to.m_angles.m_x, fraction ),
 		             lerp_angle( from.m_angles.m_y, to.m_angles.m_y, fraction ),
 		             lerp_angle( from.m_angles.m_z, to.m_angles.m_z, fraction ) };
+
 		return true;
 	}
 
 	std::size_t demo_samples( const demos::demo_position_t* positions, std::size_t count,
 	                          std::vector< sample_t >& samples ) {
 		samples.clear( );
+
 		if( !positions || count == 0 )
 			return 0;
 
 		// a tick that repeats or goes back adds nothing, as when recording.
 		samples.reserve( std::min( count, max_samples ) );
 		const std::int32_t first = positions[ 0 ].m_tick;
+
 		for( std::size_t index = 0; index < count && samples.size( ) < max_samples; ++index ) {
 			const demos::demo_position_t& position = positions[ index ];
 			const std::int32_t            tick     = position.m_tick - first;
@@ -225,6 +253,7 @@ namespace p2sr::ghost {
 		// facing the way to the next sample; a step under a unit keeps the
 		// last direction, and the last sample keeps the one before it.
 		float yaw{ };
+
 		for( std::size_t index = 0; index < samples.size( ); ++index ) {
 			if( index + 1 < samples.size( ) ) {
 				const float x = samples[ index + 1 ].m_position.m_x - samples[ index ].m_position.m_x;
@@ -232,6 +261,7 @@ namespace p2sr::ghost {
 				if( x * x + y * y >= 1.0f )
 					yaw = std::atan2( y, x ) * 180.0f / 3.14159265f;
 			}
+
 			samples[ index ].m_angles = { 0.0f, yaw, 0.0f };
 		}
 

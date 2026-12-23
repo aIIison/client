@@ -143,6 +143,7 @@ namespace p2sr {
 
 		// looks the group names up; mixer mutex held.
 		void resolve_groups( ) noexcept;
+
 		// resolve_groups now and then while none was found (a mod without
 		// these groups looks them up rarely); mixer mutex held.
 		bool has_groups( ) noexcept;

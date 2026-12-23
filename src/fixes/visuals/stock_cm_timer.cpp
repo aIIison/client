@@ -24,15 +24,18 @@ namespace p2sr {
 
 		m_seen.store( seen_t::nothing, std::memory_order_relaxed );
 		m_instance = this;
+
 		if( !m_should_draw.install( slot, reinterpret_cast< void* >( &ShouldDraw ) ) ) {
 			m_instance = nullptr;
 			return false;
 		}
+
 		return true;
 	}
 
 	void StockCmTimer::remove( ) {
 		m_should_draw.remove( );
+
 		if( m_instance == this )
 			m_instance = nullptr;
 	}
@@ -45,6 +48,7 @@ namespace p2sr {
 			return;
 
 		m_seen.store( seen, std::memory_order_relaxed );
+
 		if( seen == seen_t::hidden )
 			console_detail(
 			    "[p2sr] stock_cm_timer: the challenge mode timer panel asked to draw and was kept hidden\n" );
@@ -66,6 +70,7 @@ namespace p2sr {
 
 		const bool enabled = timer->m_enabled.load( std::memory_order_relaxed );
 		timer->report( enabled ? seen_t::shown : seen_t::hidden );
+
 		return draws( enabled, stock );
 	}
 

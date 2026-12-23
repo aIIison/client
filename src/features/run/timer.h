@@ -129,6 +129,7 @@ namespace p2sr::timer {
 		const split_t* m_route{ };  // the route's checkpoints: the trigger set's with the PB's times, else the PB's
 		std::size_t    m_route_count{ };
 		std::int32_t   m_finish_gold{ };  // the best segment from the last split to the finish; no_time when unknown
+
 		// the runs' own splits, one per player at a coop checkpoint:
 		// the ones above are checkpoints.
 		const split_t* m_pb_hits{ };
@@ -261,6 +262,7 @@ namespace p2sr::timer {
 		std::int32_t   m_ticks;        // its final time; no_time when the demo doesn't finish the run
 		const split_t* m_splits;       // cumulative, in the run's time, in route order; may be null
 		std::size_t    m_split_count;  // 0 while they aren't read yet
+
 		// the game's tick at the run's start, which then says the time;
 		// no_time: it is counted from the first frame shown.
 		std::int32_t m_start_tick{ no_time };
@@ -401,6 +403,7 @@ namespace p2sr::timer {
 		// for a moment still marks the attempt. null: every attempt counts
 		// (the tests' rigs; the client always connects run mode).
 		std::uint32_t ( *m_not_legal )( void* context ){ };
+
 		// the board run a comparison measures against on a map, from what
 		// the boards know now: the WR for world_record, the run chosen on
 		// the Board tab for board_run, and the player's own run for
@@ -408,13 +411,16 @@ namespace p2sr::timer {
 		// (board_run_t). false when there is none. asking never waits.
 		// null: board runs are unknown.
 		bool ( *m_board_run )( void* context, const char* map, comparison_t comparison, board_run_t& run ){ };
+
 		// the same for comparison_splits, which only shows a comparison: its
 		// fetches must never replace the one m_board_run waits on.
 		// null: m_board_run answers.
 		bool ( *m_view_board_run )( void* context, const char* map, comparison_t comparison, board_run_t& run ){ };
+
 		// the chamber's split triggers: the route while there is no PB.
 		// null: only the PB says it.
 		const triggers::Matcher* m_triggers{ };
+
 		// bumped when what m_board_run answers may have changed (a run's
 		// splits arrived); the timer then asks again. null: asked only at
 		// an attempt's start and when the setting changes.

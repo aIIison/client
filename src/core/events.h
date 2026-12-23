@@ -311,6 +311,7 @@ namespace p2sr {
 		void dispatch( const event_payload_t& event ) const noexcept {
 			const auto  index     = static_cast< std::size_t >( event_payload_t::type );
 			const auto& listeners = m_listeners[ index ];
+
 			for( std::size_t slot = 0; slot < m_used[ index ]; ++slot ) {
 				const listener_t listener = listeners[ slot ];
 				if( listener.m_function )

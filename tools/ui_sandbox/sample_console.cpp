@@ -40,6 +40,7 @@ namespace p2sr::sandbox {
 				if( equal_without_case( name, command.m_name ) )
 					return &command;
 			}
+
 			return nullptr;
 		}
 
@@ -55,11 +56,13 @@ namespace p2sr::sandbox {
 			log.append( console_kind_t::normal, 0, "Unknown command \"joy_advancedupdate\"\n" );
 			log.append( console_kind_t::colored, 0xFF9A4D,
 			            "Warning: the material \"models/props/glados_damage\" is missing a texture\n" );
+
 			for( int line = 0; line < 30; ++line ) {
 				char text[ 96 ];
 				std::snprintf( text, sizeof( text ), "Precaching sound\t\"portal2/world/ambience_%02d.wav\"\n", line );
 				log.append( line % 3 == 0 ? console_kind_t::developer : console_kind_t::normal, 0, text );
 			}
+
 			log.append( console_kind_t::normal, 0, "Map: sp_a1_intro3\nPlayers: 1 (1 max)\n" );
 			log.append( console_kind_t::colored, 0x7FD1B9,
 			            "[p2sr] cm timer: 0:24.400 on sp_a1_intro3, a new personal best\n" );
@@ -81,6 +84,7 @@ namespace p2sr::sandbox {
 	SampleConsole::~SampleConsole( ) {
 		if( UiBackend::alive( ) )
 			UiBackend::instance( ).set_shortcut_listener( nullptr, nullptr );
+
 		m_console.remove( );
 	}
 
@@ -95,6 +99,7 @@ namespace p2sr::sandbox {
 		std::sscanf( line, "%63s", name );
 		const sample_command_t* command = find_command( name );
 		char                    answer[ 300 ];
+
 		if( !command )
 			std::snprintf( answer, sizeof( answer ), "Unknown command \"%s\"\n", name );
 		else if( command->m_value )
@@ -102,6 +107,7 @@ namespace p2sr::sandbox {
 			               command->m_help );
 		else
 			std::snprintf( answer, sizeof( answer ), "%s: the sandbox has no game to run it in\n", command->m_name );
+
 		sample.m_log.append( command ? console_kind_t::normal : console_kind_t::colored, 0xFF9A4D, answer );
 	}
 
@@ -117,16 +123,21 @@ namespace p2sr::sandbox {
 		sources.m_commands = []( void*, console_command_visit_fn_t visit, void* visit_context ) {
 			for( const sample_command_t& command : commands )
 				visit( visit_context, command.m_name, command.m_help, 0 );
+
 			return true;
 		};
+
 		sources.m_value = []( void*, const char* name ) -> const char* {
 			const sample_command_t* command = find_command( name );
 			return command ? command->m_value : nullptr;
 		};
+
 		sources.m_binding = []( void*, std::int32_t code ) -> const char* {
 			return code == 57 ? "toggleconsole" : nullptr;  // ` as in the game's default binds
 		};
+
 		sources.m_run = &run;
+
 		if( !m_console.install( sources ) || !m_console.open( ) )
 			return false;
 
@@ -138,22 +149,27 @@ namespace p2sr::sandbox {
 			m_console.set_input( "sv_" );
 			m_console.key( ui_key::tab, false, false );
 		}
+
 		// search: Ctrl+F, then the filter typed.
 		else if( state == "search" ) {
 			m_console.key( ui_key::f, true, false );
 			m_console.text( "p2sr" );
 		}
+
 		// select: part of the output selected across three lines, as a drag
 		// leaves it, and the value in a typed line selected with Shift.
 		else if( state == "select" ) {
 			m_console.select_output( 4, 9, 2, 12 );
 			m_console.set_input( "sv_gravity 300" );
+
 			for( int character = 0; character < 3; ++character )
 				m_console.key( ui_key::left, false, true );
-		} else if( state == "drag" ) {
+		}
+		else if( state == "drag" ) {
 			m_console.set_input( "sv_gravity 300" );
 			m_drag = true;
 		}
+
 		// tall, short: the bottom edge dragged past the screen's margin and
 		// past the least height; hover: the mouse resting on it (#1228).
 		else if( state == "tall" )
@@ -162,6 +178,7 @@ namespace p2sr::sandbox {
 			m_edge = edge_t::low;
 		else if( state == "hover" )
 			m_edge = edge_t::hover;
+
 		return true;
 	}
 
@@ -177,6 +194,7 @@ namespace p2sr::sandbox {
 			os::input_kind_t m_kind;
 			std::int32_t     m_y;
 		};
+
 		const step_t steps[]{
 		    { 10, os::input_kind_t::mouse_move, on_edge },
 		    { 11, os::input_kind_t::mouse_down, on_edge },
@@ -185,16 +203,19 @@ namespace p2sr::sandbox {
 		    { 14, os::input_kind_t::mouse_up, to },
 		    { 15, os::input_kind_t::mouse_move, on_edge + 200 },
 		};
+
 		for( const step_t& step : steps ) {
 			// hover: the mouse only moves onto the edge and stays.
 			if( step.m_frame != m_frames || ( m_edge == edge_t::hover && step.m_frame != 10 ) )
 				continue;
+
 			os::input_event_t event{ };
 			event.m_kind = step.m_kind;
 			event.m_x    = x;
 			event.m_y    = step.m_y;
 			UiBackend::instance( ).push_input( event );
 		}
+
 		if( m_frames == 20 )
 			std::printf( "console edge: height %.2f%%, saved %d%%\n", m_console.height( ),
 			             m_config.integer( m_config.find( console::Console::height_setting ) ) );
@@ -211,6 +232,7 @@ namespace p2sr::sandbox {
 			std::int32_t     m_y;
 			std::int32_t     m_button;  // 0 left, 1 right
 		};
+
 		constexpr step_t steps[]{
 		    { 10, os::input_kind_t::mouse_move, 100, 172, 0 }, { 11, os::input_kind_t::mouse_down, 100, 172, 0 },
 		    { 12, os::input_kind_t::mouse_move, 200, 200, 0 }, { 13, os::input_kind_t::mouse_move, 300, 229, 0 },
@@ -219,9 +241,11 @@ namespace p2sr::sandbox {
 		    { 19, os::input_kind_t::mouse_up, 60, 303, 0 },    { 20, os::input_kind_t::mouse_move, 400, 191, 0 },
 		    { 20, os::input_kind_t::mouse_down, 400, 191, 1 }, { 21, os::input_kind_t::mouse_up, 400, 191, 1 },
 		};
+
 		for( const step_t& step : steps ) {
 			if( step.m_frame != m_frames )
 				continue;
+
 			os::input_event_t event{ };
 			event.m_kind   = step.m_kind;
 			event.m_x      = step.m_x;
@@ -229,6 +253,7 @@ namespace p2sr::sandbox {
 			event.m_button = step.m_button;
 			UiBackend::instance( ).push_input( event );
 		}
+
 		if( m_frames != 22 )
 			return;
 
@@ -237,6 +262,7 @@ namespace p2sr::sandbox {
 			if( shown.m_marked[ 0 ] )
 				std::printf( "console drag: line marked [%s]\n", shown.m_marked );
 		}
+
 		std::size_t       start{ };
 		std::size_t       end{ };
 		const bool        selected = m_console.input_selection( start, end );
@@ -247,15 +273,19 @@ namespace p2sr::sandbox {
 	void SampleConsole::frame( ) {
 		if( m_drag )
 			drag( );
+
 		if( m_edge != edge_t::none )
 			edge( );
+
 		m_events.dispatch( frame_event_t{ m_frames, 0.0f, &m_state } );
+
 		// a line now and then, so the view follows new output.
 		if( ++m_frames % 120 == 0 ) {
 			char text[ 64 ];
 			std::snprintf( text, sizeof( text ), "Autosave: frame %u\n", m_frames );
 			m_log.append( console_kind_t::developer, 0, text );
 		}
+
 		// closed (Esc, the close button): ` or a moment opens it again.
 		if( !m_console.showing( ) && m_frames % 180 == 0 )
 			m_console.open( );

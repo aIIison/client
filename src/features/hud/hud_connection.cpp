@@ -58,12 +58,15 @@ namespace p2sr::hud {
 		const connection_reading_t reading = read_connection( connection );
 		const bool                 ping    = online && reading.m_ping >= ping_warning_ms;
 		const bool                 loss    = online && reading.m_loss >= loss_warning_percent;
-		const bool                 choke   = online && reading.m_choke >= choke_warning_percent;
+
+		const bool choke = online && reading.m_choke >= choke_warning_percent;
 		if( ping || loss || choke )
 			m_warn_until = now + connection_warning_hold_seconds;
+
 		const bool warning = online && now < m_warn_until;
 
 		bool changed = false;
+
 		for( const auto& [ value, number ] :
 		     { std::pair{ &m_view.m_ping, reading.m_ping }, std::pair{ &m_view.m_loss, reading.m_loss },
 		       std::pair{ &m_view.m_choke, reading.m_choke } } ) {
@@ -72,6 +75,7 @@ namespace p2sr::hud {
 				fit_axis( *value, now, force );  // its width follows
 			}
 		}
+
 		if( force || !m_read || connection.m_link != m_link || warning != m_view.m_warning ||
 		    ping != m_view.m_ping_high || loss != m_view.m_loss_high || choke != m_view.m_choke_high ) {
 			changed             = true;
@@ -107,6 +111,7 @@ namespace p2sr::hud {
 		    { "loss_high", ui_value_t::toggle, offsetof( connection_view_t, m_loss_high ), 0 },
 		    { "choke_high", ui_value_t::toggle, offsetof( connection_view_t, m_choke_high ), 0 },
 		};
+
 		bind.list( "connection", fields, &m_connection.view( ), m_connection_rows );
 	}
 
@@ -123,6 +128,7 @@ namespace p2sr::hud {
 		const bool coop = state.m_coop_role != coop_role_t::none && !state.m_demo_playback && m_sources.m_connection;
 		if( !coop )
 			hold_connection( true );
+
 		if( !coop || !element_shown( connection_element ) ) {
 			m_connection_live = false;
 			return;
@@ -132,7 +138,9 @@ namespace p2sr::hud {
 		const bool start = !m_connection_live;
 		if( start )
 			m_connection.clear( );
+
 		m_connection_live = true;
+
 		if( !start && !m_connection.due( m_clock ) )
 			return;
 
@@ -140,6 +148,7 @@ namespace p2sr::hud {
 		// hidden there, and shown again once a reading has one.
 		const coop_connection_t connection = m_sources.m_connection( m_sources.m_connection_context );
 		hold_connection( connection.m_link == coop_link_t::local );
+
 		if( m_connection.show( connection, m_clock, start ) ) {
 			push( "connection" );
 			m_widths_moved = true;
@@ -159,6 +168,7 @@ namespace p2sr::hud {
 			m_connection.set_status( "Coop only" );
 			m_registry.hold( connection_id, false );
 		}
+
 		push( "connection" );
 		push( "connection_sample" );
 	}
@@ -167,6 +177,7 @@ namespace p2sr::hud {
 	// is held hidden again outside coop.
 	void Hud::end_connection_preview( ) {
 		m_connection_live = false;
+
 		if( !m_connection_sample )
 			return;
 

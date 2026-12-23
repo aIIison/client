@@ -62,6 +62,7 @@ namespace p2sr::viewsnaps {
 		const char*               m_base_folder;  // copied
 		const char*               m_user_folder;  // copied
 		const game_state_t*       m_state;        // the map loaded now; may be null
+
 		// opens the route editor on the map loaded now, closing Settings
 		// (Client::open_viewsnap_editor); false when it was refused. null: no Edit.
 		bool ( *m_edit )( void* context );
@@ -75,6 +76,7 @@ namespace p2sr::viewsnaps {
 		static constexpr const char* model_name = "viewsnaps";
 		static constexpr const char* document   = "screens/viewsnaps/page.rml";
 		static constexpr std::size_t max_rows{ 512 };
+
 		// the sub-sections: the settings (0), the player's routes (1), the base routes (2).
 		static constexpr std::int32_t section_count{ 3 };
 
@@ -93,10 +95,12 @@ namespace p2sr::viewsnaps {
 
 		// Use: the route is picked for its map. false for one that can't be.
 		bool use( std::size_t index );
+
 		// Revert asks first: ask_revert shows the row's confirm, which calls revert.
 		bool ask_revert( std::size_t index );
 		void cancel_revert( );
 		bool revert( std::size_t index );
+
 		// Edit: the editor, for the map loaded now only.
 		bool edit( std::size_t index );
 		bool edit_loaded( );
@@ -104,12 +108,15 @@ namespace p2sr::viewsnaps {
 		std::int32_t confirming( ) const noexcept {
 			return m_confirm;
 		}
+
 		const page_row_t* rows( ) const noexcept {
 			return m_rows.data( );
 		}
+
 		std::size_t row_count( ) const noexcept {
 			return m_count;
 		}
+
 		const char* notice( ) const noexcept {
 			return m_notice;
 		}

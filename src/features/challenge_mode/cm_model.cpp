@@ -50,6 +50,7 @@ namespace p2sr::cm {
 
 	std::uint32_t chamber_number( std::size_t index ) noexcept {
 		std::uint32_t number{ };
+
 		for( std::size_t other = 0; other <= index && index < cm_map_count; ++other ) {
 			if( cm_maps[ other ].m_mode == cm_maps[ index ].m_mode &&
 			    cm_maps[ other ].m_chapter == cm_maps[ index ].m_chapter )
@@ -81,8 +82,10 @@ namespace p2sr::cm {
 		if( search && search[ 0 ] ) {
 			std::snprintf( buffer, size, "%u chamber%s match \xE2\x80\x9C%s\xE2\x80\x9D",
 			               static_cast< unsigned >( matches ), matches == 1 ? "" : "s", search );
+
 			return;
 		}
+
 		if( chapter >= chapter_count ) {
 			copy_text( buffer, size, "" );
 			return;
@@ -144,6 +147,7 @@ namespace p2sr::cm {
 	pb_source_t pb_source( const chamber_stats_t& stats ) noexcept {
 		if( stats.m_pb_ticks == no_time )
 			return pb_source_t::none;
+
 		if( stats.m_pb_ticks == stats.m_local_pb_ticks && stats.m_pb_ticks == stats.m_board_pb_ticks )
 			return pb_source_t::both;
 
@@ -168,13 +172,17 @@ namespace p2sr::cm {
 
 				known.m_board = known.m_board || record.m_board;
 				known.m_local = known.m_local || record.m_local;
+
 				if( record.m_set_at > 0 && ( known.m_set_at <= 0 || record.m_set_at < known.m_set_at ) )
 					known.m_set_at = record.m_set_at;
+
 				return;
 			}
+
 			if( count < all.size( ) )
 				all[ count++ ] = record;
 		};
+
 		// a local PB was a PB only when it beat the player's board run of the
 		// time: one slower than a board time set before it is left out.
 		// the store's rows imported from the boards are board runs.
@@ -184,6 +192,7 @@ namespace p2sr::cm {
 				    timer::board_pb_wins( pb.m_ticks, board[ index ].m_ticks ) )
 					return true;
 			}
+
 			for( std::size_t index = 0; local && index < local_count && index < max_history_sources; ++index ) {
 				if( local[ index ].m_board && local[ index ].m_set_at <= pb.m_set_at &&
 				    timer::board_pb_wins( pb.m_ticks, local[ index ].m_ticks ) )
@@ -192,6 +201,7 @@ namespace p2sr::cm {
 
 			return false;
 		};
+
 		for( std::size_t index = 0; local && index < local_count && index < max_history_sources; ++index ) {
 			const pb_t& pb = local[ index ];
 			if( pb.m_board )
@@ -199,6 +209,7 @@ namespace p2sr::cm {
 			else if( !beaten( pb ) )
 				add( { pb.m_ticks, pb.m_set_at, false, true } );
 		}
+
 		for( std::size_t index = 0; board && index < board_count && index < max_history_sources; ++index )
 			add( { board[ index ].m_ticks, board[ index ].m_set_at, true, false } );
 
@@ -225,22 +236,26 @@ namespace p2sr::cm {
 
 	void build_summary( const Store& store, std::size_t chapter, summary_t& summary ) {
 		summary = { };
+
 		if( chapter >= chapter_count ) {
 			copy_text( summary.m_sum, display::missing_text );
 			copy_text( summary.m_completed, display::missing_text );
+
 			return;
 		}
 
 		std::int64_t  sum{ };
 		std::uint32_t chambers{ };
 		std::uint32_t with_pb{ };
+
 		for( const cm_map_t& map : cm_maps ) {
 			if( !in_chapter( map, chapter ) )
 				continue;
 
 			++chambers;
 			chamber_stats_t stats{ };
-			std::int32_t    pb{ };
+
+			std::int32_t pb{ };
 			if( chamber_pb( store, map.m_file, stats, pb ) != pb_source_t::none ) {
 				sum += pb;
 				++with_pb;
@@ -257,6 +272,7 @@ namespace p2sr::cm {
 	                   const board_source_t& board, detail_t& detail ) {
 		detail         = { };
 		detail.m_index = -1;
+
 		if( index < 0 || static_cast< std::size_t >( index ) >= cm_map_count )
 			return;
 
@@ -276,6 +292,7 @@ namespace p2sr::cm {
 		detail.m_has_gap = display::format_gap( pb, entry.m_world_record_ticks, detail.m_gap, sizeof( detail.m_gap ),
 		                                        detail.m_gap_behind );
 		display::format_rank( entry.m_rank, detail.m_rank, sizeof( detail.m_rank ) );
+
 		switch( detail.m_pb_source ) {
 		case pb_source_t::local:
 			copy_text( detail.m_pb_note, "Set with the client" );
@@ -299,8 +316,9 @@ namespace p2sr::cm {
 		const std::size_t board_count = board.m_history ? board.m_history( board.m_context, map.m_file,
 		                                                                   from_board.data( ), from_board.size( ) )
 		                                                : 0;
-		detail.m_history_count        = merge_history( local.data( ), local_count, from_board.data( ), board_count,
-		                                               merged.data( ), merged.size( ) );
+
+		detail.m_history_count = merge_history( local.data( ), local_count, from_board.data( ), board_count,
+		                                        merged.data( ), merged.size( ) );
 		for( std::size_t row = 0; row < detail.m_history_count; ++row ) {
 			history_row_t& out = detail.m_history[ row ];
 			timer::format_time( merged[ row ].m_ticks, out.m_time, sizeof( out.m_time ) );
@@ -314,6 +332,7 @@ namespace p2sr::cm {
 		const bool                graphed = attempts::chamber_graph( store, map.m_file, timer::cm_category, graph );
 		if( graphed ) {
 			bool shows_pb{ };
+
 			for( std::size_t bar = 0; bar < graph.m_count; ++bar ) {
 				const attempts::graph_bar_t& from = graph.m_bars[ bar ];
 				detail.m_bars[ bar ].m_pb         = from.m_pb;
@@ -322,6 +341,7 @@ namespace p2sr::cm {
 				              : bar_base + static_cast< std::int32_t >( std::lround( from.m_height * bar_range ) );
 				shows_pb = shows_pb || from.m_pb;
 			}
+
 			detail.m_bar_count = graph.m_count;
 
 			char median[ 16 ]{ };
@@ -369,6 +389,7 @@ namespace p2sr::cm {
 	                        std::int32_t sv_cheats ) noexcept {
 		if( mode != run_mode_t::run || !map || sv_cheats != 0 )
 			return false;
+
 		if( coop_map( map ) )
 			return state.m_coop_role == coop_role_t::host;
 

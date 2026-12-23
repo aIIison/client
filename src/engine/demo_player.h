@@ -86,6 +86,7 @@ namespace p2sr {
 		static void* P2SR_CDECL ReachedStop( );
 
 		static DemoPlayer* m_instance;
+
 		// it outlives remove( ): a later patch on top of ours keeps calling it.
 		static std::atomic< read_command_fn_t > m_original;
 		static std::atomic_bool                 m_blocked;

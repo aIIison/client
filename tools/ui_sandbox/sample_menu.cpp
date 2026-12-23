@@ -22,6 +22,7 @@ namespace p2sr::sandbox {
 			out.m_result     = result;
 			out.m_ticks      = ticks;
 			out.m_started_at = started_at;
+
 			return out;
 		}
 	}
@@ -33,8 +34,10 @@ namespace p2sr::sandbox {
 	                                 std::int64_t from, std::int64_t until ) {
 		const std::int32_t count = resets + slower + 1;
 		const std::int32_t step  = count / ( slower + 1 );
+
 		for( std::int32_t index = 0; index < count; ++index ) {
 			const std::int64_t at = from + ( until - from ) * index / ( count - 1 );
+
 			if( index == count - 1 ) {
 				m_store.record_attempt( attempt( map, attempt_result_t::finished, pb, at ), nullptr, 0 );
 				break;
@@ -58,6 +61,7 @@ namespace p2sr::sandbox {
 	SampleMenu::~SampleMenu( ) {
 		m_menu.remove( );
 		m_store.close( );
+
 		if( !m_folder.empty( ) ) {
 			std::error_code error;
 			std::filesystem::remove_all( std::filesystem::u8path( m_folder ), error );
@@ -70,6 +74,7 @@ namespace p2sr::sandbox {
 		const auto      path  = std::filesystem::temp_directory_path( error ) /
 		                  ( "p2sr_ui_sandbox_" + std::to_string( stamp ) );
 		std::filesystem::create_directories( path, error );
+
 		m_folder = path.u8string( );
 		if( !m_store.open( m_folder.c_str( ) ) )
 			return false;
@@ -109,17 +114,23 @@ namespace p2sr::sandbox {
 			char text[ 160 ];
 			std::snprintf( text, sizeof( text ), "The challenge mode browser would open at %s", map );
 			static_cast< SampleMenu* >( context )->m_ui.toast( text, toast_t::success );
+
 			return true;
 		};
+
 		sources.m_actions.m_open_setting = []( void* context, const char* label ) {
 			char text[ 160 ];
 			std::snprintf( text, sizeof( text ), "Settings would open at %s", label );
 			static_cast< SampleMenu* >( context )->m_ui.toast( text, toast_t::success );
+
 			return true;
 		};
+
 		sources.m_invite_card = &m_invite;
+
 		if( invite )
 			sample_invite( m_invite );
+
 		if( !m_menu.install( sources ) )
 			return false;
 
@@ -144,10 +155,12 @@ namespace p2sr::sandbox {
 				static_cast< SampleMenu* >( context )->m_ui.toast( "The SAR setup import's review would open now",
 				                                                   toast_t::success );
 			};
+
 			offer.m_import_livesplit = []( void* context ) {
 				static_cast< SampleMenu* >( context )->m_ui.toast( "The system's file picker would open now",
 				                                                   toast_t::success );
 			};
+
 			m_menu.offer_imports( offer );
 		}
 
@@ -163,11 +176,13 @@ namespace p2sr::sandbox {
 		char text[ 160 ];
 		std::snprintf( text, sizeof( text ), "The game would load %s now", map );
 		static_cast< SampleMenu* >( context )->m_ui.toast( text, toast_t::success );
+
 		return true;
 	}
 
 	bool SampleMenu::open( void* context, const char* screen ) {
 		auto* sample = static_cast< SampleMenu* >( context );
+
 		if( std::strcmp( screen, "settings" ) != 0 )
 			return false;
 

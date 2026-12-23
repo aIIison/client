@@ -38,6 +38,7 @@ namespace p2sr::viewsnaps {
 		    { picks_setting, "client", section, "The viewsnap route picked for each map", "", setting_type_t::text, 0.0,
 		      0.0, 0.0, "", nullptr, 0, setting_store_t::state },
 		};
+
 		return infos;
 	}
 
@@ -47,33 +48,42 @@ namespace p2sr::viewsnaps {
 
 	bool Viewsnaps::install( const sources_t& sources ) {
 		remove( );
+
 		if( !sources.m_events || !sources.m_config || !sources.m_run || !sources.m_cvar || !sources.m_where )
 			return false;
 
 		m_sources = sources;
+
 		if( sources.m_base_folder )
 			m_base = read_route_folder( sources.m_base_folder, true );
+
 		if( sources.m_user_folder ) {
 			std::vector< route_file_t > files = read_route_files( sources.m_user_folder, false );
 			migrate( files );
+
 			for( route_file_t& file : files ) {
 				m_user_maps.push_back( file.m_map );
+
 				for( snap_route_t& route : file.m_routes )
 					m_user.push_back( std::move( route ) );
 			}
 		}
+
 		rebuild( );
 
 		setting_id_t* const ids[]{ &m_auto_divider,  &m_divider,        &m_auto_arm,     &m_show_hint,
 		                           &m_saved_setting, &m_routes_setting, &m_picks_setting };
 		static_assert( std::size( ids ) == row_count, "one id for each row" );
 		const setting_info_t* infos = rows( );
+
 		for( std::size_t index = 0; index < row_count; ++index )
 			*ids[ index ] = find_or_add( *m_sources.m_config, infos[ index ] );
 
 		bool ok = true;
+
 		for( setting_id_t* const setting : ids )
 			ok = ok && *setting != invalid_setting;
+
 		// the base set's online update row sits under the feature's own, before the maps' route rows.
 		base_updates_enabled( *m_sources.m_config );
 		m_installed = true;
@@ -86,6 +96,7 @@ namespace p2sr::viewsnaps {
 		     m_sources.m_events->add_listener< restart_event_t >( &on_reset< restart_event_t >, this ) &&
 		     m_sources.m_events->add_listener< timer_reset_event_t >( &on_reset< timer_reset_event_t >, this ) &&
 		     m_sources.m_events->add_listener< frame_event_t >( &on_first_frame, this );
+
 		return ok;
 	}
 
@@ -122,9 +133,11 @@ namespace p2sr::viewsnaps {
 
 	std::string Viewsnaps::cvar_text( const char* name, float fallback ) const {
 		std::string text;
+
 		if( m_sources.m_cvar_text && m_sources.m_cvar_text( m_sources.m_context, name, text ) &&
 		    number_text( text.c_str( ) ) )
 			return text;
+
 		return kept_text( nullptr, cvar( name, fallback ) );
 	}
 
@@ -145,15 +158,19 @@ namespace p2sr::viewsnaps {
 			const setting_id_t setting = find_or_add(
 			    *m_sources.m_config, { name, "client", section, "Retired viewsnap route choice", "",
 			                           setting_type_t::text, 0.0, 0.0, 0.0, "", nullptr, 0, setting_store_t::state } );
+
 			const std::string value = setting != invalid_setting ? m_sources.m_config->text( setting ) : "";
 			if( value.empty( ) )
 				continue;
+
 			std::string picks = m_sources.m_config->text( m_picks_setting );
+
 			for( const snap_route_t& route : m_routes ) {
 				if( route.m_choice == name && equal_without_case( route.m_variant.c_str( ), value.c_str( ) ) &&
 				    picks_get( picks, file_map( route ) ).empty( ) )
 					picks = picks_set( picks, file_map( route ), pick_key( route ) );
 			}
+
 			m_applying = true;
 			m_sources.m_config->set_text( m_picks_setting, picks.c_str( ) );
 			m_sources.m_config->set_text( setting, "" );
@@ -167,14 +184,18 @@ namespace p2sr::viewsnaps {
 		std::string      category;
 		m_sources.m_where( m_sources.m_context, here, challenge, category );
 		m_route = nullptr;
+
 		// the route picked for this map in its route row, while it holds here.
 		const std::string key = pick_of( here.m_map );
+
 		for( const snap_route_t& route : m_routes ) {
 			if( !m_route && !key.empty( ) && pick_matches( route, key ) && route_holds( route, here, category ) )
 				m_route = &route;
 		}
+
 		if( !m_route )
 			m_route = route_for( m_routes, here, category );
+
 		sync_route_rows( );
 	}
 
@@ -187,6 +208,7 @@ namespace p2sr::viewsnaps {
 		const settings::here_t place = here( );
 		if( !m_installed || place.m_map.empty( ) || !holds_here( route ) )
 			return false;
+
 		if( &route == m_route )
 			return true;
 
@@ -206,12 +228,14 @@ namespace p2sr::viewsnaps {
 		// a snap armed from the route before is put back.
 		if( m_armed >= 0 )
 			restore( );
+
 		m_applying = true;
 		m_sources.m_config->set_text( m_picks_setting,
 		                              picks_set( m_sources.m_config->text( m_picks_setting ), map, key ).c_str( ) );
 		m_applying = false;
 		find_route( );
 		show( );
+
 		if( m_changed )
 			m_changed( m_changed_context );
 	}
@@ -247,6 +271,7 @@ namespace p2sr::viewsnaps {
 	// and the base set's: its value is the map's entry in the picks.
 	void Viewsnaps::add_route_rows( ) {
 		std::vector< std::string > maps;
+
 		for( const std::vector< snap_route_t >* routes : { &m_routes } ) {
 			for( const snap_route_t& route : *routes ) {
 				for( const std::string& map : route.m_places.m_maps ) {
@@ -259,20 +284,25 @@ namespace p2sr::viewsnaps {
 		for( const std::string& map : maps ) {
 			route_row_text_t& text = route_row_texts( ).emplace_back( );
 			route_row_t       row{ invalid_setting, map, {} };
+
 			for( const std::vector< snap_route_t >* routes : { &m_routes } ) {
 				for( const snap_route_t& route : *routes ) {
 					const std::string key = pick_key( route );
+
 					if( std::find( route.m_places.m_maps.begin( ), route.m_places.m_maps.end( ), map ) ==
 					        route.m_places.m_maps.end( ) ||
 					    std::any_of( row.m_keys.begin( ), row.m_keys.end( ),
 					                 [ & ]( const std::string& known ) { return same_pick( known, key ); } ) )
 						continue;
+
 					row.m_keys.push_back( key );
 					text.m_ids.push_back( route_choice_id( key ) );
+
 					// the row is labelled with the map, so each choice is the route's own name.
 					text.m_labels.push_back( route_label( route ) );
 				}
 			}
+
 			if( row.m_keys.size( ) < 2 ) {
 				route_row_texts( ).pop_back( );
 				continue;
@@ -280,8 +310,10 @@ namespace p2sr::viewsnaps {
 
 			text.m_name  = route_row_prefix + map;
 			text.m_label = settings::map_label( map );
+
 			for( std::size_t index = 0; index < text.m_ids.size( ); ++index )
 				text.m_choices.push_back( { text.m_ids[ index ].c_str( ), text.m_labels[ index ].c_str( ) } );
+
 			const setting_info_t info{ text.m_name.c_str( ),
 			                           "client",
 			                           section,
@@ -294,13 +326,16 @@ namespace p2sr::viewsnaps {
 			                           text.m_ids[ 0 ].c_str( ),
 			                           text.m_choices.data( ),
 			                           text.m_choices.size( ) };
+
 			row.m_setting = find_or_add( *m_sources.m_config, info );
 			if( row.m_setting == invalid_setting ) {
 				route_row_texts( ).pop_back( );
 				continue;
 			}
+
 			m_route_rows.push_back( std::move( row ) );
 		}
+
 		sync_route_rows( );
 	}
 
@@ -312,18 +347,21 @@ namespace p2sr::viewsnaps {
 
 		const bool previous = m_applying;
 		m_applying          = true;
+
 		for( const route_row_t& row : m_route_rows ) {
 			std::string key = pick_of( row.m_map );
 			if( key.empty( ) && m_route && !m_route->m_places.m_maps.empty( ) &&
 			    m_route->m_places.m_maps.front( ) == row.m_map )
 				key = pick_key( *m_route );
 
-			const auto        picked = [ & ]( const std::string& each ) { return same_pick( each, key ); };
-			const auto        found  = std::find_if( row.m_keys.begin( ), row.m_keys.end( ), picked );
-			const std::string id     = route_choice_id( found == row.m_keys.end( ) ? row.m_keys.front( ) : *found );
+			const auto picked = [ & ]( const std::string& each ) { return same_pick( each, key ); };
+			const auto found  = std::find_if( row.m_keys.begin( ), row.m_keys.end( ), picked );
+
+			const std::string id = route_choice_id( found == row.m_keys.end( ) ? row.m_keys.front( ) : *found );
 			if( id != m_sources.m_config->text( row.m_setting ) )
 				m_sources.m_config->set_text( row.m_setting, id.c_str( ) );
 		}
+
 		m_applying = previous;
 	}
 
@@ -332,6 +370,7 @@ namespace p2sr::viewsnaps {
 			toast( "Viewsnaps are off: turn them on in Session settings, under Run.", false );
 			return false;
 		}
+
 		if( !pick( route ) ) {
 			toast( "This route isn't for the map you're on.", false );
 			return false;
@@ -345,27 +384,34 @@ namespace p2sr::viewsnaps {
 			return;
 
 		m_enabled = enabled;
+
 		if( m_ready && !enabled )
 			restore( );
+
 		show( );
 	}
 
 	const char* Viewsnaps::note( ) const {
 		if( m_sources.m_zoomed && m_sources.m_zoomed( m_sources.m_context ) )
 			return "Zoomed in: the snap lands off until you zoom out";
+
 		if( cvar( "m_filter", 0.0f ) != 0.0f )
 			return "Mouse smoothing is on: the snap may land a little off";
+
 		return "";
 	}
 
 	bool Viewsnaps::arm( std::size_t index, bool quiet ) {
 		if( !m_enabled || !m_ready )
 			return false;
+
 		if( !m_route || index >= m_route->m_steps.size( ) ) {
 			if( !quiet )
 				toast( "No viewsnaps for this map", false );
+
 			return false;
 		}
+
 		if( !m_sources.m_set_divider ) {
 			toast( "Viewsnaps need the client's raw mouse read, which this system doesn't have yet.", true );
 			return false;
@@ -389,7 +435,8 @@ namespace p2sr::viewsnaps {
 
 		const snap_step_t& step = m_route->m_steps[ index ];
 		snap_values_t      values;
-		const float        own = kept_value( m_saved.m_sensitivity );
+
+		const float own = kept_value( m_saved.m_sensitivity );
 		if( !snap_values( step, own, row_divider( ), values ) ) {
 			toast( "This snap can't be armed with your sensitivity.", true );
 			return false;
@@ -398,6 +445,7 @@ namespace p2sr::viewsnaps {
 		run( value_command( "sensitivity", values.m_sensitivity ) );
 		run( value_command( "m_yaw", values.m_yaw ) );
 		run( "m_customaccel 0" );
+
 		// the divider acts on the raw mouse read, which the game uses only
 		// with raw input; Reset mouse puts the player's own back.
 		run( "m_rawinput 1" );
@@ -410,29 +458,37 @@ namespace p2sr::viewsnaps {
 		m_step      = step;
 		m_values    = values;
 		show( );
+
 		return true;
 	}
 
 	void Viewsnaps::restore( ) {
 		const bool was_armed = m_armed >= 0;
 		m_armed              = -1;
+
 		if( m_saved_on ) {
 			m_put_back    = m_saved;
 			m_put_back_on = true;
+
 			// verbatim: the engine keeps exactly the text it had.
 			run( "sensitivity " + m_saved.m_sensitivity );
 			run( "m_yaw " + m_saved.m_yaw );
 			run( "m_customaccel " + m_saved.m_customaccel );
+
 			if( !m_saved.m_rawinput.empty( ) )
 				run( "m_rawinput " + m_saved.m_rawinput );
+
 			m_saved_on = false;
 			m_applying = true;
 			m_sources.m_config->set_text( m_saved_setting, "" );
 			m_applying = false;
 		}
+
 		m_dividers = { };
+
 		if( was_armed && m_sources.m_set_divider )
 			m_sources.m_set_divider( m_sources.m_context, 1, 1 );
+
 		show( );
 	}
 
@@ -443,12 +499,15 @@ namespace p2sr::viewsnaps {
 		const bool next  = std::strcmp( name, "next" ) == 0;
 		const bool prev  = std::strcmp( name, "prev" ) == 0;
 		const bool reset = std::strcmp( name, "reset" ) == 0;
+
 		if( std::strcmp( name, "record" ) == 0 ) {
 			record( );
 			return true;
 		}
+
 		if( !next && !prev && !reset )
 			return false;
+
 		if( !m_enabled ) {
 			toast( "Viewsnaps are off: turn them on in Session settings, under Run.", false );
 			return true;
@@ -456,15 +515,18 @@ namespace p2sr::viewsnaps {
 
 		if( reset ) {
 			restore( );
-		} else if( next ) {
+		}
+		else if( next ) {
 			// past the last step the route is done: the mouse comes back, as srconfigs' last snap does.
 			if( m_armed >= 0 && m_route && static_cast< std::size_t >( m_armed ) + 1 >= m_route->m_steps.size( ) )
 				restore( );
 			else
 				arm( m_armed >= 0 ? static_cast< std::size_t >( m_armed ) + 1 : 0, false );
-		} else if( m_armed > 0 ) {
+		}
+		else if( m_armed > 0 ) {
 			arm( static_cast< std::size_t >( m_armed ) - 1, false );
 		}
+
 		return true;
 	}
 
@@ -481,25 +543,31 @@ namespace p2sr::viewsnaps {
 		const bool  intro = m_route && !m_route->m_intro.empty( );
 		view.m_shown      = m_enabled && m_installed && m_sources.m_config->toggle( m_show_hint ) &&
 		               ( m_armed >= 0 || intro );
+
 		if( m_armed >= 0 && m_route && static_cast< std::size_t >( m_armed ) < m_route->m_steps.size( ) ) {
 			view.m_title = kind_label( m_step.m_kind );
 			view.m_step  = static_cast< std::size_t >( m_armed ) + 1;
 			view.m_steps = m_route->m_steps.size( );
 			view.m_label = "Move";
+
 			// a mini-snap is aimed by eye: its rough turn has a row of its own.
 			if( m_step.m_kind == snap_kind_t::mini ) {
 				view.m_move = player_hint( m_step.m_hint );
 				view.m_aim  = mini_aim( m_step );
-			} else {
+			}
+			else {
 				view.m_move = player_hint( m_step.m_hint.empty( ) ? direction_hint( m_step ) : m_step.m_hint );
 			}
+
 			view.m_lock = lock_hint( m_step );
 			view.m_note = note( );
-		} else if( m_armed >= 0 ) {
+		}
+		else if( m_armed >= 0 ) {
 			view.m_title = "Armed";
 			view.m_label = "Reset";
 			view.m_move  = "Reset mouse puts your mouse back";
-		} else if( intro ) {
+		}
+		else if( intro ) {
 			view.m_title = m_route->m_name.empty( ) ? "Viewsnap" : m_route->m_name;
 			view.m_label = "Setup";
 			view.m_move  = player_hint( m_route->m_intro );
@@ -507,7 +575,9 @@ namespace p2sr::viewsnaps {
 
 		if( same_hint( view, m_view ) )
 			return;
+
 		m_view = std::move( view );
+
 		if( m_sources.m_hint )
 			m_sources.m_hint( m_sources.m_context, m_view );
 	}
@@ -521,15 +591,18 @@ namespace p2sr::viewsnaps {
 			// a snap armed for the old divider arms again with the new one.
 			if( self.m_ready && self.m_armed >= 0 )
 				self.arm( static_cast< std::size_t >( self.m_armed ), true );
-		} else if( setting == self.m_picks_setting ) {
+		}
+		else if( setting == self.m_picks_setting ) {
 			self.find_route( );
 			self.show( );
-		} else if( setting == self.m_show_hint ) {
+		}
+		else if( setting == self.m_show_hint ) {
 			self.show( );
-		} else if( const auto row =
-		               std::find_if( self.m_route_rows.begin( ), self.m_route_rows.end( ),
-		                             [ setting ]( const route_row_t& each ) { return each.m_setting == setting; } );
-		           row != self.m_route_rows.end( ) ) {
+		}
+		else if( const auto row =
+		             std::find_if( self.m_route_rows.begin( ), self.m_route_rows.end( ),
+		                           [ setting ]( const route_row_t& each ) { return each.m_setting == setting; } );
+		         row != self.m_route_rows.end( ) ) {
 			// the row's pick: the key its id names.
 			const std::string id = self.m_sources.m_config->text( setting );
 
@@ -537,7 +610,8 @@ namespace p2sr::viewsnaps {
 			                                 [ & ]( const std::string& key ) { return route_choice_id( key ) == id; } );
 			if( found != row->m_keys.end( ) )
 				self.set_pick( row->m_map, *found );
-		} else if( setting == self.m_routes_setting ) {
+		}
+		else if( setting == self.m_routes_setting ) {
 			// an older config brought back: its routes join the files.
 			self.move_config_routes( );
 		}
@@ -552,28 +626,36 @@ namespace p2sr::viewsnaps {
 	void Viewsnaps::on_map_loaded( void* context, const map_loaded_event_t& ) {
 		auto& self        = *static_cast< Viewsnaps* >( context );
 		self.m_load_armed = false;
+
 		if( !self.m_enabled || !self.m_ready || !self.load_arms( ) )
 			return;
 
 		self.find_route( );
+
 		if( self.m_armed >= 0 )
 			self.restore( );
+
 		self.m_load_armed = self.m_route && self.m_route->m_auto_arm && self.arm( 0, true );
 		self.m_from_load  = self.m_load_armed;
 	}
 
 	void Viewsnaps::on_level_start( void* context, const level_start_event_t& ) {
 		auto& self = *static_cast< Viewsnaps* >( context );
+
 		// a start kept on the map before is no start here.
 		if( self.m_from_on ) {
 			self.m_from_on = false;
+
 			if( self.m_changed )
 				self.m_changed( self.m_changed_context );
 		}
+
 		self.find_route( );
+
 		// the map load armed already; the restart before this start left it alone.
 		const bool armed_at_load = self.m_load_armed;
 		self.m_load_armed        = false;
+
 		if( armed_at_load || !self.m_enabled || !self.m_ready || !self.load_arms( ) ) {
 			self.show( );
 			return;
@@ -584,8 +666,10 @@ namespace p2sr::viewsnaps {
 		// stays until the player resets it.
 		if( self.m_armed >= 0 )
 			self.restore( );
+
 		if( self.m_route && self.m_route->m_auto_arm )
 			self.arm( 0, true );
+
 		self.show( );
 	}
 
@@ -594,6 +678,7 @@ namespace p2sr::viewsnaps {
 		bool             challenge{ };
 		std::string      category;
 		m_sources.m_where( m_sources.m_context, here, challenge, category );
+
 		return load_may_arm( challenge ) && m_sources.m_config->toggle( m_auto_arm );
 	}
 
@@ -623,6 +708,7 @@ namespace p2sr::viewsnaps {
 			self.restore( );
 			self.toast( "Your mouse values are back from before the game closed with a snap armed.", false );
 		}
+
 		self.show( );
 	}
 
@@ -630,16 +716,20 @@ namespace p2sr::viewsnaps {
 		settings::here_t here;
 		bool             challenge{ };
 		std::string      words;
+
 		if( m_installed )
 			m_sources.m_where( m_sources.m_context, here, challenge, words );
+
 		if( category )
 			*category = std::move( words );
+
 		return here;
 	}
 
 	bool Viewsnaps::holds_here( const snap_route_t& route ) const {
 		std::string            category;
 		const settings::here_t place = here( &category );
+
 		return route_holds( route, place, category );
 	}
 
@@ -650,6 +740,7 @@ namespace p2sr::viewsnaps {
 	void Viewsnaps::rebuild( ) {
 		m_route  = nullptr;
 		m_routes = m_user;
+
 		for( const snap_route_t& route : m_base ) {
 			if( !user_map( file_map( route ) ) )
 				m_routes.push_back( route );
@@ -658,10 +749,12 @@ namespace p2sr::viewsnaps {
 
 	std::vector< snap_route_t > Viewsnaps::set_of( const std::string& map ) const {
 		std::vector< snap_route_t > set;
+
 		for( const snap_route_t& route : m_routes ) {
 			if( file_map( route ) == map )
 				set.push_back( route );
 		}
+
 		return set;
 	}
 
@@ -671,6 +764,7 @@ namespace p2sr::viewsnaps {
 		rebuild( );
 		find_route( );
 		show( );
+
 		if( m_changed )
 			m_changed( m_changed_context );
 	}
@@ -679,6 +773,7 @@ namespace p2sr::viewsnaps {
 		const std::string map = here( ).m_map;
 		if( user_map( map ) )
 			return set_origin_t::user;
+
 		return set_of( map ).empty( ) ? set_origin_t::none : set_origin_t::base;
 	}
 
@@ -691,10 +786,12 @@ namespace p2sr::viewsnaps {
 	std::vector< const snap_route_t* > Viewsnaps::map_set( ) const {
 		std::vector< const snap_route_t* > set;
 		const std::string                  map = here( ).m_map;
+
 		for( const snap_route_t& route : m_routes ) {
 			if( !map.empty( ) && file_map( route ) == map )
 				set.push_back( &route );
 		}
+
 		return set;
 	}
 
@@ -702,22 +799,28 @@ namespace p2sr::viewsnaps {
 		const std::string map = here( ).m_map;
 		if( !m_installed || map.empty( ) || routes.size( ) > max_player_routes )
 			return false;
+
 		for( snap_route_t& route : routes ) {
 			if( route.m_name.empty( ) || route.m_steps.size( ) > max_steps )
 				return false;
+
 			route.m_builtin = false;
+
 			if( file_map( route ) != map )
 				route.m_places.m_maps.insert( route.m_places.m_maps.begin( ), map );
 		}
 
 		if( m_sources.m_user_folder && !write_route_file( m_sources.m_user_folder, map, routes ) )
 			toast( "Your viewsnap routes couldn't be saved.", true );
+
 		m_user.erase( std::remove_if( m_user.begin( ), m_user.end( ),
 		                              [ & ]( const snap_route_t& route ) { return file_map( route ) == map; } ),
 		              m_user.end( ) );
 		m_user.insert( m_user.end( ), routes.begin( ), routes.end( ) );
+
 		if( !user_map( map ) )
 			m_user_maps.push_back( map );
+
 		changed_routes( );
 		return true;
 	}
@@ -729,6 +832,7 @@ namespace p2sr::viewsnaps {
 	bool Viewsnaps::reset_to_base( const std::string& map ) {
 		if( !m_installed || !user_map( map ) )
 			return false;
+
 		if( m_sources.m_user_folder && !remove_route_file( m_sources.m_user_folder, map ) ) {
 			toast( "Your viewsnap routes for this map couldn't be deleted.", true );
 			return false;
@@ -740,6 +844,7 @@ namespace p2sr::viewsnaps {
 		m_user_maps.erase( std::find( m_user_maps.begin( ), m_user_maps.end( ), map ) );
 		m_editing = -1;
 		changed_routes( );
+
 		return true;
 	}
 
@@ -752,19 +857,23 @@ namespace p2sr::viewsnaps {
 		for( route_file_t& file : files ) {
 			if( file.m_version >= file_version )
 				continue;
+
 			for( const snap_route_t& base : m_base ) {
 				if( file.m_version >= 2 )
 					break;
+
 				const bool replaced =
 				    std::any_of( file.m_routes.begin( ), file.m_routes.end( ), [ & ]( const snap_route_t& mine ) {
 					    return mine.m_name == base.m_name && mine.m_choice == base.m_choice &&
 					           mine.m_variant == base.m_variant;
 				    } );
+
 				if( file_map( base ) == file.m_map && !replaced && file.m_routes.size( ) < max_player_routes ) {
 					file.m_routes.push_back( base );
 					file.m_routes.back( ).m_builtin = false;
 				}
 			}
+
 			write_route_file( m_sources.m_user_folder, file.m_map, file.m_routes );
 		}
 	}
@@ -779,34 +888,44 @@ namespace p2sr::viewsnaps {
 
 		// each map's moved routes join its set (the base set's, the first time), before them.
 		std::vector< std::string > maps;
+
 		for( const snap_route_t& route : moved ) {
 			if( std::find( maps.begin( ), maps.end( ), file_map( route ) ) == maps.end( ) )
 				maps.push_back( file_map( route ) );
 		}
+
 		bool ok = true;
+
 		for( const std::string& map : maps ) {
 			std::vector< snap_route_t > set;
+
 			for( const snap_route_t& route : moved ) {
 				if( file_map( route ) == map )
 					set.push_back( route );
 			}
+
 			for( snap_route_t& route : set_of( map ) ) {
 				if( set.size( ) < max_player_routes )
 					set.push_back( std::move( route ) );
 			}
+
 			for( snap_route_t& route : set )
 				route.m_builtin = false;
+
 			if( !write_route_file( m_sources.m_user_folder, map, set ) ) {
 				ok = false;
 				continue;
 			}
+
 			m_user.erase( std::remove_if( m_user.begin( ), m_user.end( ),
 			                              [ & ]( const snap_route_t& route ) { return file_map( route ) == map; } ),
 			              m_user.end( ) );
 			m_user.insert( m_user.end( ), set.begin( ), set.end( ) );
+
 			if( !user_map( map ) )
 				m_user_maps.push_back( map );
 		}
+
 		// the setting empties only once the files hold them.
 		if( !ok )
 			return;
@@ -820,6 +939,7 @@ namespace p2sr::viewsnaps {
 	bool Viewsnaps::record( ) {
 		if( !m_installed )
 			return false;
+
 		// a route-building tool: it reads the view and changes nothing, so it works in Run mode too.
 		float pitch{ };
 		float yaw{ };
@@ -836,8 +956,10 @@ namespace p2sr::viewsnaps {
 			                         format_decimal( m_from.m_yaw ) +
 			                         "\xC2\xB0. Turn to where it lands and press Record snap again.";
 			toast( text.c_str( ), false );
+
 			if( m_changed )
 				m_changed( m_changed_context );
+
 			return true;
 		}
 
@@ -847,11 +969,13 @@ namespace p2sr::viewsnaps {
                                       holds_here( set[ static_cast< std::size_t >( m_editing ) ] )
 		                                         ? m_editing
 		                                         : -1;
+
 		// on the base set a snap with no route open starts a route of the player's own.
 		for( std::size_t index = 0; target < 0 && origin( ) == set_origin_t::user && index < set.size( ); ++index ) {
 			if( holds_here( set[ index ] ) )
 				target = static_cast< std::int32_t >( index );
 		}
+
 		if( target < 0 && set.size( ) < max_player_routes ) {
 			snap_route_t route;
 			route.m_name = "My route";
@@ -859,6 +983,7 @@ namespace p2sr::viewsnaps {
 			set.push_back( std::move( route ) );
 			target = static_cast< std::int32_t >( set.size( ) - 1 );
 		}
+
 		if( target < 0 || set[ static_cast< std::size_t >( target ) ].m_steps.size( ) >= max_steps ) {
 			toast( target < 0 ? "No room for another route." : "That route has as many snaps as it can take.", true );
 			return false;
@@ -871,10 +996,13 @@ namespace p2sr::viewsnaps {
 		const std::string text  = "Snap " + std::to_string( route.m_steps.size( ) ) + " added to " + route.m_name + ".";
 		const auto        added = static_cast< std::int32_t >( route.m_steps.size( ) - 1 );
 		save_set( std::move( set ) );
+
 		// the panel shows the new snap: it shows again with it marked.
 		m_recorded = added;
+
 		if( m_changed )
 			m_changed( m_changed_context );
+
 		toast( text.c_str( ), false );
 		return true;
 	}
@@ -887,27 +1015,34 @@ namespace p2sr::viewsnaps {
 			std::snprintf( line, sizeof( line ), "[p2sr] viewsnap: arm %ld %s", step,
 			               step >= 1 && arm( static_cast< std::size_t >( step - 1 ), false ) ? "armed" : "refused" );
 			print( context, line );
-		} else if( std::strcmp( what, "divide" ) == 0 && count > 3 ) {
+		}
+		else if( std::strcmp( what, "divide" ) == 0 && count > 3 ) {
 			// pairs of raw x and y, one read each.
-			std::int32_t      raw[ most_divide_reads * 2 ]{ };
-			std::int32_t      game[ most_divide_reads * 2 ]{ };
+			std::int32_t raw[ most_divide_reads * 2 ]{ };
+			std::int32_t game[ most_divide_reads * 2 ]{ };
+
 			const std::size_t reads = std::min( static_cast< std::size_t >( count - 2 ) / 2, most_divide_reads );
 			for( std::size_t index = 0; index < reads * 2; ++index )
 				raw[ index ] = static_cast< std::int32_t >( std::strtol( arguments[ 2 + index ], nullptr, 10 ) );
+
 			if( !m_sources.m_divide || !m_sources.m_divide( m_sources.m_context, raw, reads, game ) ) {
 				print( context, "[p2sr] viewsnap: divide: no count divider here" );
 				return;
 			}
+
 			std::string  text = "[p2sr] viewsnap: divide raw";
 			std::int64_t game_x{ };
 			std::int64_t game_y{ };
+
 			for( std::size_t read = 0; read < reads; ++read ) {
 				text += " " + std::to_string( raw[ read * 2 ] ) + " " + std::to_string( raw[ read * 2 + 1 ] );
 				game_x += game[ read * 2 ];
 				game_y += game[ read * 2 + 1 ];
 			}
+
 			text += " game " + std::to_string( game_x ) + " " + std::to_string( game_y );
 			print( context, text.c_str( ) );
+
 			if( m_armed >= 0 ) {
 				// the game turns right for +x and down for +y, a read at a time.
 				// the target: the locked axis stays where it starts.
@@ -915,8 +1050,10 @@ namespace p2sr::viewsnaps {
 				const view_t turn = step_turn( m_step );
 				const view_t target{ clamp_pitch( from.m_pitch + turn.m_pitch ), wrap_yaw( from.m_yaw + turn.m_yaw ) };
 				view_t       after = from;
+
 				for( std::size_t read = 0; read < reads; ++read )
 					after = apply_counts( after, m_values, game[ read * 2 ], game[ read * 2 + 1 ] );
+
 				const bool lands = std::fabs( after.m_pitch - target.m_pitch ) < 0.001f &&
 				                   std::fabs( wrap_yaw( after.m_yaw - target.m_yaw ) ) < 0.001f;
 				std::snprintf( line, sizeof( line ), "[p2sr] viewsnap: view %.4f %.4f target %.4f %.4f %s (%.9g %.9g)",
@@ -924,7 +1061,8 @@ namespace p2sr::viewsnaps {
 				               lands || !kind_locks( m_step.m_kind ) ? "lands" : "misses", after.m_pitch, after.m_yaw );
 				print( context, line );
 			}
-		} else {
+		}
+		else {
 			std::snprintf( line, sizeof( line ),
 			               "[p2sr] viewsnap: %s, %zu routes, route %s, armed %d of %zu, needs %d %d counts, "
 			               "sensitivity %s m_yaw %s, saved %s, divider %u %u, auto %s%s",

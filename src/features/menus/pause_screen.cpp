@@ -27,6 +27,7 @@ namespace p2sr::pause {
 			while( place < sizeof( shown ) / sizeof( shown[ 0 ] ) &&
 			       static_cast< std::int32_t >( shown[ place ] ) != entry )
 				++place;
+
 			return place;
 		}
 
@@ -54,6 +55,7 @@ namespace p2sr::pause {
 	chamber_select_t chamber_select( const game_state_t& state ) noexcept {
 		if( state.m_demo_playback )
 			return chamber_select_t::demo;
+
 		if( state.m_coop_role == coop_role_t::guest )
 			return chamber_select_t::coop_guest;
 
@@ -63,6 +65,7 @@ namespace p2sr::pause {
 	bool chamber_fits( chamber_select_t select, const char* map ) noexcept {
 		if( !find_cm_map( map ) )
 			return false;
+
 		if( select == chamber_select_t::coop_host )
 			return cm::coop_map( map );
 
@@ -91,27 +94,36 @@ namespace p2sr::pause {
 		using restart::reset_kind_t;
 		view.m_restart_run = plan.m_kind == reset_kind_t::load_save || plan.m_kind == reset_kind_t::start_map ||
 		                     plan.m_kind == reset_kind_t::coop_map || plan.m_kind == reset_kind_t::host_run;
+
 		if( state.m_demo_playback ) {
 			view.m_can_restart = false;
 			copy_text( view.m_restart_note, "Not while a demo plays" );
+
 			return;
 		}
+
 		view.m_can_restart = plan.m_kind != reset_kind_t::unavailable;
+
 		if( view.m_restart_run ) {
 			copy_text( view.m_restart_note, "The whole run again from its start" );
 			return;
 		}
+
 		if( view.m_can_restart ) {
 			copy_text( view.m_restart_note, state.m_challenge_mode ? "A new attempt, like the restart key"
 			                                                       : "The level again from its start" );
+
 			return;
 		}
+
 		// the plan's reason is a console line: "[p2sr] restart: why".
 		constexpr const char prefix[]{ "[p2sr] restart: " };
 		const char*          why = plan.m_why ? plan.m_why : "";
 		if( std::strncmp( why, prefix, sizeof( prefix ) - 1 ) == 0 )
 			why += sizeof( prefix ) - 1;
+
 		copy_text( view.m_restart_note, why );
+
 		if( view.m_restart_note[ 0 ] >= 'a' && view.m_restart_note[ 0 ] <= 'z' )
 			view.m_restart_note[ 0 ] = static_cast< char >( view.m_restart_note[ 0 ] - 'a' + 'A' );
 	}
@@ -140,6 +152,7 @@ namespace p2sr::pause {
 			                                   "(Restart, Exit, Quit) always asks.",
 			                                   setting_type_t::toggle, 1.0, 0.0, 1.0, nullptr } );
 		}
+
 		if( m_sources.m_events )
 			m_sources.m_events->add_listener< mode_changed_event_t >( &on_mode_changed, this );
 
@@ -221,6 +234,7 @@ namespace p2sr::pause {
 			std::int32_t key{ };
 			std::int32_t shift{ };
 			argument_number( arguments, count, shift, 1 );
+
 			if( argument_number( arguments, count, key ) )
 				static_cast< PauseScreen* >( context )->key( key, shift != 0 );
 		} );
@@ -229,12 +243,15 @@ namespace p2sr::pause {
 	void PauseScreen::remove( ) {
 		if( m_sources.m_events )
 			m_sources.m_events->remove_listeners( this );
+
 		if( m_sources.m_invite_card )
 			m_sources.m_invite_card->unbind( m_model );
+
 		if( m_sources.m_ui && m_model != invalid_model ) {
 			m_sources.m_ui->close( screen_id );
 			m_sources.m_ui->destroy_model( m_model );
 		}
+
 		m_panel.unbind( );
 		m_model           = invalid_model;
 		m_open            = false;
@@ -249,28 +266,35 @@ namespace p2sr::pause {
 
 		if( m_sources.m_state ) {
 			build_view( *m_sources.m_state, m_view );
+
 			if( m_sources.m_actions.m_restart_plan )
 				apply_restart_plan( *m_sources.m_state,
 				                    m_sources.m_actions.m_restart_plan( m_sources.m_actions.m_context ), m_view );
-		} else
+		}
+		else
 			m_view = { };
+
 		// without the store or the client's load there is nothing to pick from.
 		if( m_view.m_can_select && ( !m_sources.m_store || !m_sources.m_actions.m_load_chamber ) ) {
 			m_view.m_can_select = false;
 			copy_text( m_view.m_select_note, "Not available here" );
 		}
+
 		// a session started from the Practice screen picks its next chamber there.
 		const pause_actions_t& actions = m_sources.m_actions;
+
 		m_to_practice = m_view.m_can_select && actions.m_back_to_practice && actions.m_practice_session &&
 		                actions.m_practice_session( actions.m_context );
 		if( m_to_practice )
 			copy_text( m_view.m_select_note, "Back to the Practice screen" );
+
 		read_swap( );
 		m_focus          = static_cast< std::int32_t >( entry_t::resume );
 		m_picking        = false;
 		m_confirm        = -1;
 		m_confirm_switch = false;
 		publish( );
+
 		if( m_open )
 			return true;
 
@@ -313,16 +337,19 @@ namespace p2sr::pause {
 		// another entry drops the question.
 		if( focus != m_focus )
 			drop_question( );
+
 		m_focus = focus;
 		publish( );
 	}
 
 	void PauseScreen::move_focus( std::int32_t step ) {
 		const auto count = static_cast< std::int32_t >( sizeof( shown ) / sizeof( shown[ 0 ] ) );
+
 		for( std::int32_t place = static_cast< std::int32_t >( shown_at( m_focus ) ) + step;
 		     place >= 0 && place < count; place += step ) {
 			const auto focus = static_cast< std::int32_t >( shown[ place ] );
 			set_focus( focus );
+
 			if( m_focus == focus )
 				return;
 		}
@@ -334,6 +361,7 @@ namespace p2sr::pause {
 		const cm_mode_t mode = select_mode( m_view.m_select );
 		cm::build_tabs( m_tabs );
 		m_tab_count = 0;
+
 		for( std::size_t chapter = 0; chapter < cm::chapter_count; ++chapter ) {
 			if( cm_chapters[ chapter ].m_mode == mode )
 				m_tabs[ m_tab_count++ ] = m_tabs[ chapter ];
@@ -361,8 +389,10 @@ namespace p2sr::pause {
 	// else it moves to the chapter's first chamber.
 	bool PauseScreen::show_chapter( std::int32_t chapter ) {
 		bool known{ };
+
 		for( std::size_t tab = 0; tab < m_tab_count; ++tab )
 			known = known || m_tabs[ tab ].m_index == chapter;
+
 		if( !picking( ) || !known || !m_sources.m_store )
 			return false;
 
@@ -372,10 +402,13 @@ namespace p2sr::pause {
 		m_built_board_revision = m_panel.board_revision( );
 		cm::format_subtitle( index, "", m_row_count, m_chapter_title, sizeof( m_chapter_title ) );
 		bool kept{ };
+
 		for( std::size_t row = 0; row < m_row_count; ++row )
 			kept = kept || m_rows[ row ].m_index == m_picked;
+
 		if( !kept )
 			m_picked = m_row_count ? m_rows[ 0 ].m_index : -1;
+
 		m_panel.select( m_picked );
 		publish( );
 
@@ -388,6 +421,7 @@ namespace p2sr::pause {
 				m_picked = index;
 				m_panel.select( index );
 				publish( );
+
 				return true;
 			}
 		}
@@ -403,6 +437,7 @@ namespace p2sr::pause {
 			const auto next = static_cast< std::int32_t >( row ) + step;
 			if( next >= 0 && next < static_cast< std::int32_t >( m_row_count ) )
 				pick_chamber( m_rows[ next ].m_index );
+
 			return;
 		}
 	}
@@ -415,6 +450,7 @@ namespace p2sr::pause {
 			const auto next = static_cast< std::int32_t >( tab ) + step;
 			if( next >= 0 && next < static_cast< std::int32_t >( m_tab_count ) )
 				show_chapter( m_tabs[ next ].m_index );
+
 			return;
 		}
 	}
@@ -429,6 +465,7 @@ namespace p2sr::pause {
 			notice( "That chamber can't load in this session" );
 			return;
 		}
+
 		close( );
 		const pause_actions_t& actions = m_sources.m_actions;
 		if( !actions.m_load_chamber || !actions.m_load_chamber( actions.m_context, map ) )
@@ -464,6 +501,7 @@ namespace p2sr::pause {
 			default:
 				break;
 			}
+
 			return;
 		}
 
@@ -483,6 +521,7 @@ namespace p2sr::pause {
 				publish( );
 			else
 				activate( entry_t::resume );
+
 			break;
 		case ui_key::tab:
 			switch_mode( m_mode == 0 ? run_mode_t::practice : run_mode_t::run );
@@ -490,6 +529,7 @@ namespace p2sr::pause {
 		case ui_key::c:
 			if( g_badge_click.m_open )
 				g_badge_click.m_open( g_badge_click.m_context );
+
 			break;
 		case ui_key::f1:
 			activate( entry_t::settings );
@@ -502,73 +542,97 @@ namespace p2sr::pause {
 	void PauseScreen::activate( entry_t entry ) {
 		const pause_actions_t& actions = m_sources.m_actions;
 		void* const            context = actions.m_context;
+
 		if( ask_first( entry ) )
 			return;
 
 		switch( entry ) {
 		case entry_t::resume:
 			close( );
+
 			if( actions.m_resume )
 				actions.m_resume( context );
+
 			break;
 		case entry_t::restart:
 			if( !m_view.m_can_restart ) {
 				notice( m_view.m_restart_note );
 				break;
 			}
+
 			close( );
+
 			if( !actions.m_restart || !actions.m_restart( context ) )
 				notice( m_view.m_restart_run ? "The run couldn't restart" : "The chamber couldn't restart" );
+
 			break;
 		case entry_t::select_chamber:
 			if( !m_view.m_can_select ) {
 				notice( m_view.m_select_note );
 				break;
 			}
+
 			if( m_to_practice ) {
 				close( );
+
 				if( !actions.m_back_to_practice( context ) )
 					notice( "The Practice screen couldn't open" );
+
 				break;
 			}
+
 			set_focus( static_cast< std::int32_t >( entry ) );
 			open_picker( );
 			break;
 		case entry_t::settings:
 			set_focus( static_cast< std::int32_t >( entry ) );
+
 			if( !actions.m_settings || !actions.m_settings( context ) )
 				notice( "Settings isn't available yet" );
+
 			break;
 		case entry_t::exit_to_menu:
 			close( );
+
 			if( !actions.m_exit || !actions.m_exit( context ) )
 				notice( "Couldn't leave the map" );
+
 			break;
 		case entry_t::quit:
 			if( actions.m_quit )
 				actions.m_quit( context );
+
 			break;
 		case entry_t::hud_layout:
 			set_focus( static_cast< std::int32_t >( entry ) );
+
 			if( !actions.m_hud_layout || !actions.m_hud_layout( context ) )
 				notice( "The HUD layout editor isn't available" );
+
 			break;
 		case entry_t::session_settings:
 			set_focus( static_cast< std::int32_t >( entry ) );
+
 			if( !actions.m_session_settings || !actions.m_session_settings( context ) )
 				notice( "Session settings aren't available" );
+
 			break;
 		case entry_t::swap_host:
 			if( !m_swap.m_can_act ) {
 				if( m_swap.m_shown )
 					notice( m_swap.m_note );
+
 				break;
 			}
+
 			set_focus( static_cast< std::int32_t >( entry ) );
+
 			if( !actions.m_swap || !actions.m_swap( context ) )
 				notice( "The host swap couldn't go on" );
+
 			if( read_swap( ) )
 				publish( );
+
 			break;
 		default:
 			break;
@@ -579,6 +643,7 @@ namespace p2sr::pause {
 		const pause_actions_t& actions = m_sources.m_actions;
 		const bool             leaves  = entry == entry_t::exit_to_menu || entry == entry_t::quit ||
 		                    ( entry == entry_t::restart && m_view.m_can_restart );
+
 		const auto index = static_cast< std::int32_t >( entry );
 		if( !leaves || m_confirm == index || !actions.m_run_going || !actions.m_run_going( actions.m_context ) ) {
 			drop_question( );
@@ -589,6 +654,7 @@ namespace p2sr::pause {
 		m_confirm_switch = false;
 		m_confirm        = index;
 		publish( );
+
 		return true;
 	}
 
@@ -596,6 +662,7 @@ namespace p2sr::pause {
 		const bool asked = m_confirm >= 0 || m_confirm_switch;
 		m_confirm        = -1;
 		m_confirm_switch = false;
+
 		return asked;
 	}
 
@@ -607,16 +674,20 @@ namespace p2sr::pause {
 		// Run to Practice ends a going run: the first press asks, while the
 		// setting asks for it.
 		const bool confirms = m_confirm_setting == invalid_setting || m_sources.m_config->toggle( m_confirm_setting );
-		const bool going    = ask && confirms && mode == run_mode_t::practice && actions.m_run_going &&
+
+		const bool going = ask && confirms && mode == run_mode_t::practice && actions.m_run_going &&
 		                   actions.m_run_going( actions.m_context );
 		if( going && !m_confirm_switch ) {
 			m_confirm        = -1;
 			m_confirm_switch = true;
 			publish( );
+
 			return;
 		}
+
 		if( drop_question( ) )
 			publish( );
+
 		actions.m_set_mode( actions.m_context, mode );
 	}
 
@@ -625,8 +696,10 @@ namespace p2sr::pause {
 		screen->m_mode           = event.m_mode == run_mode_t::run ? 0 : 1;
 		screen->m_confirm_switch = false;
 		screen->m_panel.set_practice( event.m_mode == run_mode_t::practice );
+
 		if( screen->picking( ) )
 			screen->m_panel.select( screen->m_picked );
+
 		screen->publish( );
 	}
 
@@ -637,7 +710,8 @@ namespace p2sr::pause {
 		auto*                  screen  = static_cast< PauseScreen* >( context );
 		const pause_actions_t& actions = screen->m_sources.m_actions;
 		const bool             in_map = event.m_state && event.m_state->m_map[ 0 ] != '\0' && !event.m_state->m_loading;
-		const bool             paused = !actions.m_paused || actions.m_paused( actions.m_context );
+
+		const bool paused = !actions.m_paused || actions.m_paused( actions.m_context );
 		if( !screen->m_enabled.load( std::memory_order_relaxed ) || !in_map || !paused ) {
 			screen->close( );
 			return;
@@ -646,11 +720,15 @@ namespace p2sr::pause {
 		// the boards answering fill the picked chamber's panel; the host
 		// swap's entry follows the partner's answer.
 		const bool swap = screen->read_swap( );
+
 		if( screen->picking( ) && screen->m_panel.board_revision( ) != screen->m_built_board_revision )
 			screen->show_chapter( screen->m_chapter );  // the table's WR and gap columns
+
 		const bool changed = screen->picking( ) && screen->m_panel.update( );
+
 		if( screen->picking( ) )
 			screen->m_panel.tick( event.m_frame_time );
+
 		if( changed || swap )
 			screen->publish( );
 	}
@@ -658,15 +736,19 @@ namespace p2sr::pause {
 	bool PauseScreen::read_swap( ) {
 		const pause_actions_t& actions = m_sources.m_actions;
 		coop::swap_view_t      view{ };
+
 		if( actions.m_swap_view )
 			actions.m_swap_view( actions.m_context, view );
+
 		if( std::memcmp( &view, &m_swap, sizeof( view ) ) == 0 )
 			return false;
 
 		m_swap = view;
+
 		// an entry that can't act any more gives the focus back to Resume.
 		if( m_focus == static_cast< std::int32_t >( entry_t::swap_host ) && !m_swap.m_can_act )
 			m_focus = static_cast< std::int32_t >( entry_t::resume );
+
 		return true;
 	}
 }

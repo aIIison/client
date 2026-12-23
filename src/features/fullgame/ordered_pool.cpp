@@ -14,6 +14,7 @@ namespace p2sr::run_demos {
 			worked,
 			failed
 		};
+
 		std::mutex                  mutex;
 		std::condition_variable     changed;
 		std::vector< std::uint8_t > states( count, waiting );
@@ -25,8 +26,10 @@ namespace p2sr::run_demos {
 			std::unique_lock lock{ mutex };
 			while( true ) {
 				changed.wait( lock, [ & ] { return stop || next >= count || next < finished + width; } );
+
 				if( stop || next >= count )
 					return;
+
 				const std::size_t index = next++;
 				lock.unlock( );
 				const bool ok = work( context, index );
@@ -35,7 +38,9 @@ namespace p2sr::run_demos {
 				changed.notify_all( );
 			}
 		};
+
 		std::vector< std::thread > threads;
+
 		for( std::size_t thread = 0; thread < width && thread < count; ++thread )
 			threads.emplace_back( worker );
 
@@ -43,21 +48,29 @@ namespace p2sr::run_demos {
 			std::unique_lock lock{ mutex };
 			while( finished < count ) {
 				changed.wait( lock, [ & ] { return states[ finished ] != waiting; } );
+
 				if( states[ finished ] == failed )
 					break;
+
 				lock.unlock( );
 				const bool go = done( context, finished );
 				lock.lock( );
+
 				if( !go )
 					break;
+
 				++finished;
 				changed.notify_all( );
 			}
+
 			stop = true;
 		}
+
 		changed.notify_all( );
+
 		for( std::thread& thread : threads )
 			thread.join( );
+
 		return finished == count;
 	}
 }

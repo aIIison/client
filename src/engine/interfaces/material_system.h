@@ -52,6 +52,7 @@ namespace p2sr::material_system {
 		std::ptrdiff_t hardware_context;
 		std::ptrdiff_t queued_contexts;
 		std::ptrdiff_t queued_context_size;
+
 		// the CMemoryStack of the queued context's call queue (its
 		// constructor, or CreateRenderContext, reserves it; only its
 		// destructor lets it go); 0: unknown, the context is freed without.
@@ -64,6 +65,7 @@ namespace p2sr::material_system {
 		std::ptrdiff_t in_end_frame;
 		std::ptrdiff_t active_job;
 		std::ptrdiff_t pending_deletions;
+
 		// VProf's enabled flag, from what op_vprof leads to.
 		std::ptrdiff_t vprof_enabled;
 
@@ -117,12 +119,14 @@ namespace p2sr::material_system {
 		operand_t op_context_shutdown;
 		operand_t op_allocate;
 		operand_t op_thread_execute;
+
 		// the render context's TLS slot: MSVC's index variable; GCC's
 		// GOT base (a relocated address plus a constant) and the TLS index's
 		// displacement from it.
 		operand_t op_tls;
 		operand_t op_tls_got;
 		operand_t op_tls_index;
+
 		// MSVC's helpers: the job's IsFinished, WaitForFinish and
 		// constructor, the call-queue markers and their queueing, the
 		// priority cvar, and the context's Init.
@@ -134,6 +138,7 @@ namespace p2sr::material_system {
 		operand_t op_queue_functor;
 		operand_t op_priority;
 		operand_t op_context_init;
+
 		// GCC's inline job: its two vtables, tier0's CThreadEvent
 		// constructor, and the material system's own job pool.
 		operand_t op_job_vtable;
@@ -194,6 +199,7 @@ namespace p2sr::material_system {
 		layout.op_queue_functor = { 0x186, 0xe8 };
 		layout.op_priority      = { 0x237, 0x0d };
 		layout.op_context_init  = { 0x476, 0xe8 };
+
 		return layout;
 	}
 
@@ -261,6 +267,7 @@ namespace p2sr::material_system {
 		layout.op_job_vtable_secondary = { 0x643, 0x04 };
 		layout.op_event_construct      = { 0x633, 0xe8 };
 		layout.op_job_pool             = { 0x65b, 0xe8 };
+
 		return layout;
 	}
 
@@ -310,18 +317,23 @@ namespace p2sr::material_system {
 		                       layout.op_job_vtable,      layout.op_job_vtable_secondary,
 		                       layout.op_event_construct, layout.op_job_pool };
 		const bool      is_gcc = layout.build == build_t::gcc;
+
 		for( const operand_t& operand : common )
 			if( operand.m_offset == 0 )
 				return false;
+
 		for( const operand_t& operand : msvc )
 			if( ( operand.m_offset != 0 ) == is_gcc )
 				return false;
+
 		for( const operand_t& operand : gcc )
 			if( ( operand.m_offset != 0 ) != is_gcc )
 				return false;
+
 		if( is_gcc && ( !layout.job_fields || layout.job_field_count == 0 || layout.vmt_materials_create_context == 0 ||
 		                layout.job_functor == 0 ) )
 			return false;
+
 		return layout.render_data_stack_size > 0 &&
 		       static_cast< std::size_t >( layout.render_data_stack_size ) <= max_render_data_stack_size &&
 		       layout.third_render_data_stack == 2 * layout.render_data_stack_size &&
@@ -397,9 +409,11 @@ namespace p2sr::sdk {
 		bool waiting( ) noexcept {
 			const material_system::layout_t& layout = materials_layout( );
 			const std::int32_t               status = field< std::int32_t >( layout.job_status );
+
 			for( const std::int32_t value : layout.job_waiting )
 				if( status == value )
 					return true;
+
 			return false;
 		}
 

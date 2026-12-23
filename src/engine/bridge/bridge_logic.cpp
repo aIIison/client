@@ -24,6 +24,7 @@ namespace p2sr {
 			return;
 
 		out[ 0 ] = '\0';
+
 		if( !name )
 			return;
 
@@ -33,11 +34,13 @@ namespace p2sr {
 		std::size_t length = std::strlen( name );
 		if( length >= 4 && std::strcmp( name + length - 4, ".bsp" ) == 0 )
 			length -= 4;
+
 		if( length >= size )
 			length = size - 1;
 
 		for( std::size_t index = 0; index < length; ++index )
 			out[ index ] = name[ index ] == '\\' ? '/' : name[ index ];
+
 		out[ length ] = '\0';
 	}
 
@@ -46,6 +49,7 @@ namespace p2sr {
 			return;
 
 		out[ 0 ] = '\0';
+
 		switch( value.fieldType ) {
 		case sdk::field_type_t::string_type:
 			std::snprintf( out, size, "%s", value.iszVal ? value.iszVal : "" );
@@ -90,6 +94,7 @@ namespace p2sr {
 		change.m_ticks     = m_ticks;
 		change.m_finished  = finished;
 		m_running          = false;
+
 		return change;
 	}
 
@@ -104,19 +109,24 @@ namespace p2sr {
 		// update once the level started. the attempt goes on from
 		// the new start, with no stop.
 		const bool reset = seconds < m_seconds;
+
 		if( m_running && !challenge_mode )
 			change = stop( tick, false );
+
 		if( reset )
 			m_finished = false;
+
 		if( m_running && reset ) {
 			m_seconds           = seconds;
 			m_ticks             = ticks_from_seconds( seconds, interval );
 			change.m_started    = true;
 			change.m_start_tick = tick - m_ticks;
+
 			return change;
 		}
 
 		m_seconds = seconds;
+
 		if( m_running )
 			m_ticks = ticks_from_seconds( seconds, interval );
 
@@ -146,6 +156,7 @@ namespace p2sr {
 
 		m_ticks    = ticks;
 		m_finished = true;
+
 		return stop( tick, true );
 	}
 
@@ -154,6 +165,7 @@ namespace p2sr {
 		m_finished                     = false;
 		m_seconds                      = 0.0f;
 		m_ticks                        = 0;
+
 		return change;
 	}
 
@@ -161,11 +173,13 @@ namespace p2sr {
 		copy_map_name( map, m_map, sizeof( m_map ) );
 		m_loaded  = true;
 		m_running = false;
+
 		return true;
 	}
 
 	bool LevelTracker::frame( bool connected, bool in_game, bool loading, bool& restart ) noexcept {
 		restart = false;
+
 		if( !connected ) {
 			m_menu = true;
 			return false;
@@ -177,6 +191,7 @@ namespace p2sr {
 		restart   = !m_menu && m_previous[ 0 ] && std::strcmp( m_previous, m_map ) == 0;
 		m_running = true;
 		m_menu    = false;
+
 		return true;
 	}
 
@@ -189,14 +204,17 @@ namespace p2sr {
 		m_map[ 0 ] = '\0';
 		m_loaded   = false;
 		m_running  = false;
+
 		return true;
 	}
 
 	std::uint64_t steam_id_from_player_info( const std::uint8_t* info ) noexcept {
 		if( !info )
 			return 0;
+
 		std::uint32_t account{ };
 		std::memcpy( &account, info + player_info_friends_id, sizeof( account ) );
+
 		return account ? steam_id_base + account : 0;
 	}
 
@@ -206,25 +224,33 @@ namespace p2sr {
 
 		char        kept[ player_info_name_size ]{ };
 		std::size_t length{ };
+
 		for( const char* at = name; *at; ) {
 			const auto byte = static_cast< unsigned char >( *at );
+
 			// a UTF-8 character's bytes: its lead byte says how many.
 			std::size_t bytes = 1;
+
 			if( byte >= 0xC0u )
 				bytes = byte >= 0xF0u ? 4 : ( byte >= 0xE0u ? 3 : 2 );
+
 			if( byte < 0x20u || byte == 0x7Fu || byte == '"' || byte == ';' ) {
 				++at;
 				continue;
 			}
+
 			std::size_t whole{ };
 			while( whole < bytes && at[ whole ] )
 				++whole;
+
 			if( whole < bytes || length + bytes >= sizeof( kept ) )
 				break;
+
 			std::memcpy( kept + length, at, bytes );
 			length += bytes;
 			at += bytes;
 		}
+
 		if( length == 0 )
 			return false;
 
@@ -235,17 +261,22 @@ namespace p2sr {
 	bool play_demo_command( const char* path, char* out, std::size_t size ) noexcept {
 		if( !path || !out || size == 0 )
 			return false;
+
 		const std::size_t length = std::strlen( path );
 		constexpr char    extension[]{ ".dem" };
+
 		// a quote, semicolon, newline or carriage return would end or split the console line.
 		constexpr char forbidden[]{ 34, 59, 10, 13, 0 };
+
 		if( length <= 4 || std::strpbrk( path, forbidden ) )
 			return false;
+
 		for( std::size_t index = 0; index < 4; ++index ) {
 			const char character = path[ length - 4 + index ];
 			if( lowercase( character ) != extension[ index ] )
 				return false;
 		}
+
 		const int written = std::snprintf( out, size, "playdemo \"%s\"", path );
 		return written > 0 && static_cast< std::size_t >( written ) < size;
 	}
@@ -258,6 +289,7 @@ namespace p2sr {
 		const std::int32_t wanted = dropped > 0 ? count + dropped : count;
 		const std::int32_t run    = wanted < total ? wanted : total;
 		std::uint32_t      buttons{ };
+
 		for( std::int32_t index = 0; index < run; ++index )
 			buttons |= commands[ index ].buttons;
 
@@ -296,6 +328,7 @@ namespace p2sr {
 		m_pending     = true;
 		m_frames      = 0;
 		m_menu_frames = 0;
+
 		return true;
 	}
 
@@ -308,6 +341,7 @@ namespace p2sr {
 			m_pending = false;
 			return challenge_step_t::start;
 		}
+
 		if( ++m_frames >= max_wait_frames ) {
 			m_pending = false;
 			return challenge_step_t::expired;
@@ -332,6 +366,7 @@ namespace p2sr {
 		height                    = config.Height( );
 		windowed                  = ( flags & sdk::MaterialSystemConfig::flag_windowed ) != 0;
 		borderless                = windowed && ( flags & sdk::MaterialSystemConfig::flag_no_window_border ) != 0;
+
 		return true;
 	}
 
@@ -339,12 +374,15 @@ namespace p2sr {
 	                                 std::ptrdiff_t& offset ) noexcept {
 		if( !map || !name )
 			return false;
+
 		const std::size_t length = std::strlen( name );
+
 		for( std::size_t index = 0; index < m_used; ++index ) {
 			const slot_t& slot = m_slots[ index ];
 			if( slot.m_map == map && std::strcmp( slot.m_name, name ) == 0 ) {
 				type   = slot.m_type;
 				offset = slot.m_offset;
+
 				return type != sdk::field_type_t::void_type;
 			}
 		}
@@ -357,6 +395,7 @@ namespace p2sr {
 		                                        sdk::field_type_t::tick_type };
 		type   = sdk::field_type_t::void_type;
 		offset = -1;
+
 		for( const sdk::field_type_t candidate : readable ) {
 			offset = field_offset( map, name, candidate );
 			if( offset >= 0 ) {
@@ -372,6 +411,7 @@ namespace p2sr {
 			slot.m_type   = type;
 			slot.m_offset = offset;
 		}
+
 		return type != sdk::field_type_t::void_type;
 	}
 
@@ -379,37 +419,45 @@ namespace p2sr {
 	                         std::int64_t& value ) noexcept {
 		if( !entity || offset < 0 )
 			return false;
+
 		const std::uint8_t* at = static_cast< const std::uint8_t* >( entity ) + offset;
+
 		switch( type ) {
 		case sdk::field_type_t::integer_type:
 		case sdk::field_type_t::tick_type: {
 			std::int32_t read;
 			std::memcpy( &read, at, sizeof( read ) );
 			value = read;
+
 			return true;
 		}
 		case sdk::field_type_t::short_type: {
 			std::int16_t read;
 			std::memcpy( &read, at, sizeof( read ) );
 			value = read;
+
 			return true;
 		}
 		case sdk::field_type_t::boolean_type:
 			value = *at != 0 ? 1 : 0;
+
 			return true;
 		case sdk::field_type_t::character_type:
 			value = *at;
+
 			return true;
 		case sdk::field_type_t::float_type: {
 			float read;
 			std::memcpy( &read, at, sizeof( read ) );
 			value = static_cast< std::int64_t >( std::llround( read ) );
+
 			return true;
 		}
 		case sdk::field_type_t::ehandle_type: {
 			std::uint32_t read;
 			std::memcpy( &read, at, sizeof( read ) );
 			value = read == 0xffffffffu ? -1 : handle_index( read );
+
 			return true;
 		}
 		default:
@@ -430,6 +478,7 @@ namespace p2sr {
 		const auto square = []( const vector_t& of ) { return of.m_x * of.m_x + of.m_y * of.m_y + of.m_z * of.m_z; };
 		ray.m_IsRay       = square( ray.m_Extents ) < 1e-6f;
 		ray.m_IsSwept     = square( ray.m_Delta ) != 0.0f;
+
 		return ray;
 	}
 

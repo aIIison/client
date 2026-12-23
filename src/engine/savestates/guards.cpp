@@ -81,17 +81,24 @@ namespace p2sr::savestates::guards {
 
 	const char* level_change_blocker( ) {
 		const game::engine_signatures_t& signatures = game::portal2_engine_signatures( );
+
 		if( !graphics::healthy( ) )
-			return graphics::active( ) ? "not every Direct3D object could be tracked" : "Direct3D objects aren't tracked";
+			return graphics::active( ) ? "not every Direct3D object could be tracked"
+			                           : "Direct3D objects aren't tracked";
+
 		if( !files::intact( ) )
 			return "the game's open files aren't tracked";
+
 		// the audio, Steam and video guards matter only once their module is in.
 		if( loaded( signatures.audio_module ) && !sound::hooked( ) )
 			return "MP3 decoders aren't guarded";
+
 		if( loaded( signatures.steam_api_module ) && !steam::hooked( ) )
 			return "Steam callbacks aren't guarded";
+
 		if( loaded( signatures.bink_module ) && !video::hooked( ) )
 			return "Bink videos aren't guarded";
+
 		return nullptr;
 	}
 

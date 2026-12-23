@@ -33,6 +33,7 @@ namespace p2sr {
 
 		const float ratio = height / ui_base_height;
 		const float scale = percent > 0 ? static_cast< float >( percent ) / 100.0f : std::max( ui_min_scale, ratio );
+
 		return std::min( scale, height / ui_layout_height );
 	}
 

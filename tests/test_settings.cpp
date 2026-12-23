@@ -118,6 +118,7 @@ namespace p2sr::tests {
 			// every combination comes back from its words.
 			for( condition_t condition = 0; condition <= only_in::every; ++condition )
 				ok = ok && parse_condition( condition_words( condition ).c_str( ) ) == condition;
+
 			ok = ok && condition_words( only_in::coop | only_in::challenge_mode ) == "coop+cm" &&
 			     parse_condition( "coop+nowhere+orange" ) == ( only_in::coop | only_in::orange ) &&
 			     parse_condition( "anywhere" ) == only_in::anywhere && parse_condition( nullptr ) == only_in::anywhere;
@@ -133,6 +134,7 @@ namespace p2sr::tests {
 			     find_condition( list.c_str( ), "feature_hud_x" ) == only_in::practice &&
 			     find_condition( list.c_str( ), "feature_pb_ghost" ) == only_in::anywhere;
 			list = with_condition( list.c_str( ), "feature_hud_x", only_in::anywhere );
+
 			return ok && list == "feature_hud=single_player+blue";
 		}
 
@@ -157,6 +159,7 @@ namespace p2sr::tests {
 			const int  noclip = effective_value( feature_t::noclip, 0, nullptr, hold_t::on );
 			const bool run    = noclip == 1 && !feature_active( feature_t::noclip, noclip, true, run_mode_t::run ) &&
 			                 feature_active( feature_t::noclip, noclip, true, run_mode_t::practice );
+
 			return toggle && number && held && run;
 		}
 
@@ -173,6 +176,7 @@ namespace p2sr::tests {
 			bool ok = !place_holds( cm, single ) && place_holds( cm, coop_cm ) && place_holds( intro, single ) &&
 			          !place_holds( intro, coop_cm ) && !place_holds( both, single ) &&
 			          place_holds( intro, { single.m_possible, "Sp_A1_Intro4" } ) && !place_holds( place_t{ }, single );
+
 			// at the menu the player is in no place yet.
 			ok = ok && !place_holds( intro, menu ) && !place_holds( cm, menu ) && !holding( { { cm, 1.0 } }, menu );
 
@@ -197,8 +201,10 @@ namespace p2sr::tests {
 			ok = ok && parse_places( "x=:1|cm:|bad;=cm:1;y=@:2" ).empty( ) &&
 			     with_places( rows, "feature_hud", { } ).size( ) == 1;
 			std::string many = "z=";
+
 			for( int index = 0; index < 10; ++index )
 				many += std::string{ index ? "|" : "" } + "cm:" + std::to_string( index );
+
 			ok = ok && parse_places( many.c_str( ) ).front( ).m_exceptions.size( ) == max_exceptions;
 
 			// a place as the settings file writes it beside the value, and back.
@@ -216,6 +222,7 @@ namespace p2sr::tests {
 			     text_is( place_label( intro ).c_str( ), "2 maps" ) &&
 			     text_is( place_label( both ).c_str( ), "Practice \xC2\xB7 Portal Gun" ) &&
 			     text_is( place_label( { only_in::anywhere, { "my_map" } } ).c_str( ), "my_map" );
+
 			return ok;
 		}
 
@@ -235,12 +242,14 @@ namespace p2sr::tests {
                     client.m_values[ static_cast< std::size_t >( which ) ] = value;
                     ++client.m_applied;
 				};
+
 				sources.m_available = []( void*, feature_t ) { return true; };
 				sources.m_mode      = []( void* context ) { return static_cast< fake_client_t* >( context )->m_mode; };
 				sources.m_locked    = []( void* context, const char* setting ) -> const char* {
                     return std::strcmp( setting, static_cast< fake_client_t* >( context )->m_locked ) == 0 ? "Not here"
 					                                                                                          : nullptr;
 				};
+
 				return sources;
 			}
 
@@ -254,6 +263,7 @@ namespace p2sr::tests {
 				                                  feature_active( which, value( which ), true, m_mode ) };
 				char                         text[ 64 ];
 				demos::feature_text( text, sizeof( text ), which, row );
+
 				return text;
 			}
 		};
@@ -286,6 +296,7 @@ namespace p2sr::tests {
 			const int applied = client.m_applied;
 			ok = ok && rows.set_context( in_level( false, false, false, false, false ), "sp_a1_intro3" ).empty( );
 			ok = ok && client.m_applied == applied;
+
 			// #1339: what a demo records as changed by the client itself.
 			const auto coop = rows.set_context( in_level( true, false, true, false, false ), "mp_coop_doors" );
 			ok              = ok && coop.size( ) == 1 && coop[ 0 ].m_setting == ghost && coop[ 0 ].m_place &&
@@ -322,6 +333,7 @@ namespace p2sr::tests {
 			     !rows.set_places( ghost, std::vector< exception_t >( max_exceptions + 1,
 			                                                          exception_t{ { only_in::coop, {} }, 1.0 } ) );
 			rows.remove( );
+
 			return ok;
 		}
 
@@ -347,6 +359,7 @@ namespace p2sr::tests {
 			     config.saved( config.find( "feature_pb_ghost" ) ) == 0.0 &&
 			     config.saved( rate ) == feature_info( feature_t::partner_view_fps ).m_default &&
 			     rows.places( config.find( "feature_hud" ) ).empty( );
+
 			// a row added later converts when it comes; then nothing is left.
 			ok              = ok && text_is( config.text( only ), "late_row=coop" );
 			const auto late = config.add( { "late_row", "client", "Interface", "Late", "Added after the features.",
@@ -358,6 +371,7 @@ namespace p2sr::tests {
 			ok = ok && client.value( feature_t::pb_ghost ) == 1 && client.value( feature_t::partner_view_fps ) == 500 &&
 			     config.toggle( late );
 			rows.remove( );
+
 			return ok;
 		}
 
@@ -379,6 +393,7 @@ namespace p2sr::tests {
 				ok = ok && rows.places( ghost ).size( ) == 2 && rows.places( ghost )[ 1 ].m_place.m_maps.size( ) == 1 &&
 				     rows.places( config.find( "feature_partner_view_fps" ) ).size( ) == 1 &&
 				     text_is( config.text( config.find( FeatureSettings::places_setting ) ), "mod_row=coop:1" );
+
 				// the mod's row converts when it comes, and nothing is left.
 				config.add( { "mod_row", "client", "Interface", "Mod row", "Added after the features.",
 				              setting_type_t::toggle, 0.0, 0.0, 0.0, nullptr } );
@@ -388,6 +403,7 @@ namespace p2sr::tests {
 				rows.remove( );
 				config.save( );
 			}
+
 			const std::string written = read_text( folder.file( "settings.ini" ) );
 			ok = ok && written.find( "feature_pb_ghost @ coop orange = on" ) != std::string::npos &&
 			     written.find( "feature_pb_ghost @ mp_coop_doors = off" ) != std::string::npos &&
@@ -404,6 +420,7 @@ namespace p2sr::tests {
 			rows.set_context( in_level( true, false, true, true, false ), "mp_coop_race_2" );
 			ok = ok && client.value( feature_t::partner_view_fps ) == 250;
 			rows.remove( );
+
 			return ok;
 		}
 
@@ -421,6 +438,7 @@ namespace p2sr::tests {
 				ok = config.load( folder.path( ) ) && rows.install( config, client.sources( ) ) && config.save( );
 				rows.remove( );
 			}
+
 			{
 				// a start without the mod: the line stays.
 				Config          config;
@@ -430,6 +448,7 @@ namespace p2sr::tests {
 				     !config.save( );
 				rows.remove( );
 			}
+
 			// the mod is back: its row gets the value, and nothing is left.
 			Config          config;
 			FeatureSettings rows;
@@ -440,6 +459,7 @@ namespace p2sr::tests {
 			ok = ok && rows.places( mod ).size( ) == 1 &&
 			     text_is( config.text( config.find( FeatureSettings::places_setting ) ), "" );
 			rows.remove( );
+
 			return ok;
 		}
 
@@ -463,6 +483,7 @@ namespace p2sr::tests {
 			ok = ok && client.value( feature_t::trigger_view ) == 1 &&
 			     stamp_is( client, feature_t::trigger_view, "1 off practice_only" );
 			rows.remove( );
+
 			return ok;
 		}
 
@@ -494,6 +515,7 @@ namespace p2sr::tests {
 			ok = ok && !rows.hold( config.find( "feature_partner_view_fps" ), hold_t::on ) &&
 			     !rows.hold( invalid_setting, hold_t::on );
 			rows.remove( );
+
 			return ok;
 		}
 
@@ -513,6 +535,7 @@ namespace p2sr::tests {
 			     model.step( size, -1.0 ) && model.step( size, -1.0 ) && value( size ) == 20.0;
 			ok = ok && row_steps( "crosshair_line_thickness" ).m_rule == step_rule_t::fixed &&
 			     row_steps( "crosshair_line_thickness" ).m_size == 0.5;
+
 			// #1172: a rate row walks the frame rates, its range's ends
 			// included; a row not named steps automatically, by its value's size.
 			ok = ok && row_steps( "feature_partner_view_fps" ).m_values == frame_rates &&
@@ -522,6 +545,7 @@ namespace p2sr::tests {
 			     model.step( rate, 1.0 ) && value( rate ) == 1000.0 &&
 			     row_steps( "feature_frame_queue_depth" ).m_rule == step_rule_t::automatic &&
 			     row_steps( nullptr ).m_rule == step_rule_t::automatic;
+
 			// the table names rows by their settings' own names.
 			const auto named = []( const char* row ) { return row_steps( row ).m_rule != step_rule_t::automatic; };
 			ok               = ok && named( crosshair::size_setting ) && named( crosshair::gap_setting ) &&
@@ -530,6 +554,7 @@ namespace p2sr::tests {
 			     named( game_options::remembered_viewmodel_fov.m_setting ) &&
 			     named( game_options::remembered_fps_max.m_setting ) &&
 			     named( game_options::remembered_fps_max.m_cvar ) && named( game_options::remembered_fov.m_cvar );
+
 			// a row not in the table, from 0 to 1000, steps by its value's size.
 			const auto loading = config.add(
 			    { "test_rate", "client", "Test", "Rate", "", setting_type_t::integer, 0.0, 0.0, 1000.0, nullptr } );
@@ -537,6 +562,7 @@ namespace p2sr::tests {
 			     model.set_value( loading, "10" ) && model.step( loading, -1.0 ) && value( loading ) == 9.0 &&
 			     model.step( loading, 1.0 ) && model.step( loading, 1.0 ) && value( loading ) == 20.0;
 			rows.remove( );
+
 			return ok;
 		}
 
@@ -560,11 +586,13 @@ namespace p2sr::tests {
                 auto& tool = *static_cast< fake_tool_t* >( context );
                 tool.m_on  = !tool.m_on;
 			};
+
 			thing.m_context = &tool;
 			row_tool_t buttons{ "thing_slot", nullptr, nullptr, &tool, { "save", "export" }, { "Save", "Load" } };
 			buttons.m_act = []( void* context, std::int32_t action ) {
 				static_cast< fake_tool_t* >( context )->m_actions.push_back( action );
 			};
+
 			bool ok = model.set_row_tool( thing ) && model.set_row_tool( buttons ) && model.set_row_tool( thing );
 
 			const auto row = [ & ]( setting_id_t setting ) -> const row_t* {
@@ -572,20 +600,25 @@ namespace p2sr::tests {
 					if( model.rows( )[ index ].m_id == static_cast< std::int32_t >( setting ) )
 						return &model.rows( )[ index ];
 				}
+
 				return nullptr;
 			};
+
 			ok = ok && row( toggle ) && row( toggle )->m_tool && !row( toggle )->m_on && !row( toggle )->m_menu;
 			ok = ok && model.toggle( toggle ) && tool.m_on && row( toggle )->m_on && !row( toggle )->m_changed &&
 			     config.saved( toggle ) == 0.0 && !config.toggle( toggle );
+
 			// the tool changed on its own (its bind): the row says so once rebuilt.
 			tool.m_on = false;
 			ok        = ok && model.tools_changed( );
 			model.rebuild( );
 			ok = ok && !model.tools_changed( ) && !row( toggle )->m_on;
+
 			// buttons: their index; none past the ones given, and the toggle's 0 only for a toggle.
 			ok = ok && row( slot )->m_actions == 2 && std::strcmp( row( slot )->m_action_tip0, "Save" ) == 0 &&
 			     model.act( slot, 1 ) && model.act( slot, 0 ) && !model.act( slot, 2 ) &&
 			     tool.m_actions == std::vector< std::int32_t >{ 1, 0 };
+
 			// a setting without a tool has no actions.
 			ok = ok && !model.act( config.find( "feature_pb_ghost" ), 0 );
 
@@ -631,6 +664,7 @@ namespace p2sr::tests {
 			imports.m_act         = []( void* context, std::int32_t action ) {
                 static_cast< fake_undo_t* >( context )->m_presses += action == 1 ? 10 : 1;
 			};
+
 			imports.m_second_shown = []( void* context ) { return static_cast< fake_undo_t* >( context )->m_shown; };
 			undo.m_presses         = 0;
 			ok = ok && model.set_row_tool( imports ) && row( import_row ) && row( import_row )->m_actions == 1 &&
@@ -641,6 +675,7 @@ namespace p2sr::tests {
 			model.rebuild( );
 			ok = ok && !model.tools_changed( ) && row( import_row )->m_actions == 2 && model.act( import_row, 1 ) &&
 			     undo.m_presses == 11;
+
 			return ok;
 		}
 
@@ -695,6 +730,7 @@ namespace p2sr::tests {
 			client.m_locked = "";
 			ok              = ok && !model.locked( noclip );
 			rows.remove( );
+
 			return ok;
 		}
 
@@ -729,13 +765,16 @@ namespace p2sr::tests {
 			// the row shows its menu and its first place, then how many more.
 			const auto tag_of = [ & ]( setting_id_t setting ) -> std::string {
 				model.reveal( setting );
+
 				for( std::size_t index = 0; index < *model.row_count( ); ++index ) {
 					const row_t& row = model.rows( )[ index ];
 					if( row.m_id == static_cast< std::int32_t >( setting ) && row.m_menu )
 						return row.m_tag;
 				}
+
 				return "(no row)";
 			};
+
 			ok = ok && rows.set_places( restart, one_place( only_in::coop | only_in::orange, 1.0 ) ) &&
 			     text_is( tag_of( restart ).c_str( ), "Coop \xC2\xB7 Orange: On" );
 			ok = ok &&
@@ -745,6 +784,7 @@ namespace p2sr::tests {
 			     text_is( tag_of( rate ).c_str( ), "CM: 60 \xC2\xB7 +2" ) && rows.set_places( rate, { } ) &&
 			     text_is( tag_of( rate ).c_str( ), "" );
 			rows.remove( );
+
 			return ok;
 		}
 
@@ -798,6 +838,7 @@ namespace p2sr::tests {
 			// the number of demos kept never reads as another: it would delete demos.
 			ok = ok && model.offers( keep ) == 0 && !rows.set_places( keep, one_place( only_in::coop, 5.0 ) );
 			rows.remove( );
+
 			return ok;
 		}
 
@@ -842,6 +883,7 @@ namespace p2sr::tests {
 			     client.value( feature_t::crosshair_pixels ) == 21 && rows.release_section_places( ).empty( );
 			rows.lock_section( nullptr, nullptr );
 			rows.remove( );
+
 			return ok;
 		}
 
@@ -852,12 +894,15 @@ namespace p2sr::tests {
 				fake_client_t   client;
 				Config          config;
 				FeatureSettings rows;
+
 				if( !config.load( folder.path( ) ) || !rows.install( config, client.sources( ) ) ||
 				    !rows.set_places(
 				        config.find( "feature_pb_ghost" ),
 				        one_place( only_in::challenge_mode | only_in::practice, 1.0, { "sp_a1_intro3" } ) ) )
 					return false;
+
 				rows.remove( );
+
 				// the Client's save, at its next save point.
 				config.save( );
 			}
@@ -874,6 +919,7 @@ namespace p2sr::tests {
 			rows.set_context( in_level( false, false, false, false, true ), "sp_a1_intro3" );
 			ok = ok && client.value( feature_t::pb_ghost ) == 1;
 			rows.remove( );
+
 			return ok;
 		}
 
@@ -893,19 +939,23 @@ namespace p2sr::tests {
 				       : setting == 8 ? row_offer::toggle_bind
 				                      : 0u;
 			};
+
 			source.m_condition = []( void* context, setting_id_t ) {
 				return static_cast< row_source_t* >( context )->m_condition;
 			};
+
 			source.m_set_condition = []( void* context, setting_id_t, condition_t condition ) {
 				static_cast< row_source_t* >( context )->m_condition = condition;
 				return true;
 			};
+
 			source.m_bind = []( void* context, setting_id_t setting, bind_kind_t kind ) {
 				auto& self           = *static_cast< row_source_t* >( context );
 				self.m_bound_setting = setting;
 				self.m_bound_kinds |= 1u << static_cast< std::uint32_t >( kind );
 				++self.m_binds;
 			};
+
 			source.m_bound = []( void* context, setting_id_t setting, bind_kind_t kind, char* keys, std::size_t size ) {
 				const auto& self = *static_cast< row_source_t* >( context );
 				if( self.m_bound_setting != setting ||
@@ -915,6 +965,7 @@ namespace p2sr::tests {
 				copy_text( keys, size, "F5" );
 				return true;
 			};
+
 			source.m_unbind = []( void* context, setting_id_t setting, bind_kind_t kind ) {
 				auto& self = *static_cast< row_source_t* >( context );
 				if( self.m_bound_setting != setting ||
@@ -924,6 +975,7 @@ namespace p2sr::tests {
 				self.m_bound_kinds &= ~( 1u << static_cast< std::uint32_t >( kind ) );
 				return true;
 			};
+
 			source.m_context = &row;
 
 			RowMenu menu;
@@ -1003,6 +1055,7 @@ namespace p2sr::tests {
 			ok = ok && row.m_binds == 2 && row.m_bound_setting == 8 &&
 			     row.m_bound_kinds == ( 1u << static_cast< std::uint32_t >( bind_kind_t::toggle ) ) &&
 			     !menu.open( 9 ) && !menu.showing( );
+
 			return ok;
 		}
 
@@ -1023,6 +1076,7 @@ namespace p2sr::tests {
 			                    !parse_setting_bind( "+p2sr_setting_on a b", kind, setting ) &&
 			                    !parse_setting_bind( "+p2sr_setting_onx a", kind, setting ) &&
 			                    !parse_setting_bind( "+jump", kind, setting );
+
 			return made && parsed && std::strcmp( bind_kind_label( bind_kind_t::hold_on ), "On while held" ) == 0;
 		}
 
@@ -1057,10 +1111,12 @@ namespace p2sr::tests {
 			ok = ok && press_value( bind_kind_t::values, pair, 40.0, true, value ) && value == 60.0 &&
 			     press_value( bind_kind_t::values, pair, 60.0, true, value ) && value == 40.0 &&
 			     !press_value( bind_kind_t::values, pair, 40.0, false, value );
+
 			// second while held: 60 down, 40 up, wherever the row was.
 			ok = ok && press_value( bind_kind_t::hold_second, pair, 40.0, true, value ) && value == 60.0 &&
 			     press_value( bind_kind_t::hold_second, pair, 60.0, false, value ) && value == 40.0 &&
 			     press_value( bind_kind_t::hold_second, pair, 50.0, true, value ) && value == 60.0;
+
 			// first while held: 40 down, 60 up.
 			ok = ok && press_value( bind_kind_t::hold_first, pair, 60.0, true, value ) && value == 40.0 &&
 			     press_value( bind_kind_t::hold_first, pair, 40.0, false, value ) && value == 60.0;
@@ -1096,6 +1152,7 @@ namespace p2sr::tests {
 			ok = ok && !screen.press_value( bind_kind_t::hold_second, { "feature_pb_ghost", 0.0, 1.0 }, true ) &&
 			     !screen.press_value( bind_kind_t::values, { "no_such_row", 0.0, 1.0 }, true );
 			rows.remove( );
+
 			return ok;
 		}
 
@@ -1122,22 +1179,26 @@ namespace p2sr::tests {
 			source.m_offers  = []( void* context, setting_id_t setting ) {
                 return static_cast< row_source_t* >( context )->m_rows->offers( setting );
 			};
+
 			source.m_place = []( void* context, setting_id_t setting, std::size_t index, char* label,
 			                     std::size_t size ) {
 				const auto& self = *static_cast< row_source_t* >( context );
 				return place_item( self.m_rows->places( setting ), *self.m_config->info( setting ), index, label,
 				                   size );
 			};
+
 			source.m_edit_place = []( void* context, setting_id_t setting, std::int32_t index ) {
 				auto& self    = *static_cast< row_source_t* >( context );
 				self.m_edited = setting;
 				self.m_index  = index;
 			};
+
 			RowMenu menu;
 			menu.set_source( source );
 			const auto label_is = [ & ]( std::size_t index, const char* label ) {
 				return index < menu.count( ) && text_is( menu.items( )[ index ].m_label, label );
 			};
+
 			menu.press( static_cast< std::int32_t >( rate ), 1 );
 			ok = ok && menu.showing( ) && label_is( 0, "By place" ) && menu.items( )[ 0 ].m_heading &&
 			     label_is( 1, "Challenge mode: 60" ) && label_is( 2, "Portal Gun: 30" ) &&
@@ -1155,6 +1216,7 @@ namespace p2sr::tests {
 			ok = ok && label_is( max_exceptions, "Coop: 30" ) && label_is( max_exceptions + 1, "Bind" );
 			menu.close( );
 			rows.remove( );
+
 			return ok;
 		}
 
@@ -1174,10 +1236,12 @@ namespace p2sr::tests {
 			source.m_places  = []( void* context, setting_id_t setting ) {
                 return static_cast< FeatureSettings* >( context )->places( setting );
 			};
+
 			source.m_set_places = []( void* context, setting_id_t setting,
 			                          const std::vector< exception_t >& exceptions ) {
 				return static_cast< FeatureSettings* >( context )->set_places( setting, exceptions );
 			};
+
 			editor.set_source( source );
 
 			// a new place for a switch starts on (the row is off), picked, and
@@ -1196,9 +1260,11 @@ namespace p2sr::tests {
 			// maps from the search, by name; Any map clears them.
 			editor.open_maps( );
 			editor.search_maps( "portal gun" );
+
 			ok = ok && editor.map_count( ) == 1 && text_is( editor.maps( )[ 0 ].m_name, "Portal Gun" );
 			if( ok )
 				editor.toggle_map( static_cast< std::size_t >( editor.maps( )[ 0 ].m_index ) );
+
 			ok = ok && rows.places( ghost )[ 0 ].m_place.m_maps == std::vector< std::string >{ "sp_a1_intro3" } &&
 			     editor.maps( )[ 0 ].m_checked;
 			editor.any_map( );
@@ -1245,6 +1311,7 @@ namespace p2sr::tests {
 			// an index past the list, or a row with no value to set, opens nothing.
 			ok = ok && !editor.open( rate, 5 ) && !editor.open( invalid_setting, -1 );
 			rows.remove( );
+
 			return ok;
 		}
 
@@ -1261,6 +1328,7 @@ namespace p2sr::tests {
 			source.m_offers = []( void* context, setting_id_t setting ) {
 				return static_cast< FeatureSettings* >( context )->offers( setting );
 			};
+
 			source.m_context = &rows;
 			screen.set_row_menu( &FeatureSettings::row_menu, &rows, source );
 			const auto ghost = config.find( "feature_pb_ghost" );
@@ -1274,6 +1342,7 @@ namespace p2sr::tests {
 			ok = ok && screen.menu( ).showing( ) && screen.menu( ).owner( ) == static_cast< std::int32_t >( ghost ) &&
 			     screen.menu( ).count( ) > 0;
 			rows.remove( );
+
 			return ok;
 		}
 
@@ -1338,6 +1407,7 @@ namespace p2sr::tests {
 			bar.close( );
 			bar.set( 1, "110" );
 			bar.choose_key( );
+
 			return ok && taken.empty( );
 		}
 
@@ -1356,6 +1426,7 @@ namespace p2sr::tests {
 		// the one row with the focus ring; invalid_setting for none.
 		setting_id_t ringed( const SettingsModel& model ) {
 			setting_id_t found = invalid_setting;
+
 			for( std::size_t index = 0; index < *model.row_count( ); ++index ) {
 				if( model.rows( )[ index ].m_focused )
 					found = found == invalid_setting ? static_cast< setting_id_t >( model.rows( )[ index ].m_id )
@@ -1410,6 +1481,7 @@ namespace p2sr::tests {
 			const bool section = model.select_page( 2 ) && model.focus_section( 1 ) &&
 			                     ringed( model ) == config.find( "kb_console" ) && model.move_focus( -1 ) &&
 			                     ringed( model ) == config.find( "kb_menu" ) && !model.focus_section( 2 );
+
 			return start && down && kept && mouse && other && section;
 		}
 
@@ -1431,6 +1503,7 @@ namespace p2sr::tests {
 
 			// HUD has fewer rows: the list stays as long, the rest blank.
 			bool blank = model.select_page( 1 ) && *model.row_count( ) < timer && *model.listed_count( ) == timer;
+
 			for( std::size_t index = *model.row_count( ); index < *model.listed_count( ); ++index ) {
 				const row_t& row = model.rows( )[ index ];
 				blank = blank && row.m_kind == static_cast< std::int32_t >( row_kind_t::none ) && row.m_id == -1 &&
@@ -1439,8 +1512,10 @@ namespace p2sr::tests {
 
 			// back on Timer, every listed row is one of its own again.
 			bool back = model.select_page( 0 ) && *model.row_count( ) == timer && *model.listed_count( ) == timer;
+
 			for( std::size_t index = 0; index < timer; ++index )
 				back = back && model.rows( )[ index ].m_kind != static_cast< std::int32_t >( row_kind_t::none );
+
 			return first && blank && back;
 		}
 
@@ -1480,6 +1555,7 @@ namespace p2sr::tests {
 			const bool reset = model.reset_section( 0 ) && config.toggle( on ) && config.decimal( number ) == 0.5f &&
 			                   std::strcmp( config.text( text ), "run" ) == 0 && config.toggle( locked ) &&
 			                   !heading( ).m_changed && !model.reset_section( 0 );
+
 			return clean && shown && reset;
 		}
 
@@ -1502,6 +1578,7 @@ namespace p2sr::tests {
 				const char* m_name;
 				const char* m_section;
 			};
+
 			constexpr client_setting_t others[]{
 			    { "timer_compare", "Timer" },
 			    { "auto_restart_margin", "Challenge mode" },
@@ -1546,17 +1623,21 @@ namespace p2sr::tests {
 			    { "leaderboards.steam_id", "Leaderboards" },
 			    { "audio.menu_sounds", "Audio" },
 			};
+
 			for( const client_setting_t& other : others )
 				ok = ok && config.add( { other.m_name, "client", other.m_section, other.m_name, "",
 				                         setting_type_t::toggle, 0.0, 0.0, 0.0, nullptr } ) != invalid_setting;
+
 			ok = ok && config.add( { "zeta_enabled", "zeta", "Display", "Show zeta", "A mod setting.",
 			                         setting_type_t::toggle, 0.0, 0.0, 0.0, nullptr } ) != invalid_setting;
 
 			// before: the rows the old page listed, every listed setting.
 			std::vector< std::string > before;
+
 			for( setting_id_t setting = 0; setting < config.count( ); ++setting ) {
 				// a row under a switch shows only while the switch is as it wants, which the defaults don't give.
 				const session_row_t* under = find_session_row( config.info( setting )->m_name );
+
 				if( SettingsModel::listed( *config.info( setting ) ) && !hidden_row( config.info( setting )->m_name ) &&
 				    !( under && under->m_follows ) )
 					before.emplace_back( config.info( setting )->m_name );
@@ -1567,40 +1648,52 @@ namespace p2sr::tests {
 			model.rebuild( );
 			std::vector< std::string > after;
 			std::string                tree;
+
 			for( std::size_t page = 0; page < model.page_count( ); ++page ) {
 				ok = ok && model.select_page( page );
 				tree += std::string( model.pages( )[ page ].m_label ) + ":";
+
 				for( std::size_t row = 0; row < *model.row_count( ); ++row ) {
 					const row_t& shown = model.rows( )[ row ];
 					if( shown.m_anchor >= 0 )
 						tree += std::string( " " ) + shown.m_label;
+
 					if( shown.m_kind == static_cast< std::int32_t >( row_kind_t::setting ) )
 						after.emplace_back( config.info( static_cast< setting_id_t >( shown.m_id ) )->m_name );
 				}
+
 				tree += "|";
 			}
+
 			// and the game's own pages' client rows (#1064). The Session settings
 			// panel's Run section shows rows that stay in Settings: each once
 			// more, in the panel's order.
 			std::vector< std::string > shortcuts;
 			SettingsModel              game( config, true );
+
 			for( std::size_t layout = 0; layout < layout_page_count; ++layout ) {
 				if( !layout_pages[ layout ].m_game || !game.show_page( layout_pages[ layout ].m_id ) )
 					continue;
+
 				tree += std::string( layout_pages[ layout ].m_label ) + ":";
+
 				for( std::size_t row = 0; row < *game.row_count( ); ++row ) {
 					const row_t& shown = game.rows( )[ row ];
 					if( shown.m_anchor >= 0 )
 						tree += std::string( " " ) + shown.m_label;
+
 					if( shown.m_kind != static_cast< std::int32_t >( row_kind_t::setting ) )
 						continue;
+
 					const char*          name      = config.info( static_cast< setting_id_t >( shown.m_id ) )->m_name;
 					const session_row_t* panel_row = find_session_row( name );
 					( layout == session_page && panel_row && panel_row->m_shared ? shortcuts : after )
 					    .emplace_back( name );
 				}
+
 				tree += "|";
 			}
+
 			// the shared rows, in the panel's order: Auto-restart margin only while auto-restart is on.
 			ok = ok &&
 			     shortcuts == std::vector< std::string >{ "timer_compare", "feature_pb_ghost", "feature_auto_restart",
@@ -1610,6 +1703,7 @@ namespace p2sr::tests {
 			const bool same = !before.empty( ) && before == after &&
 			                  std::adjacent_find( after.begin( ), after.end( ) ) == after.end( ) &&
 			                  std::find( after.begin( ), after.end( ), "leaderboards.steam_id" ) == after.end( );
+
 			const bool shape = tree == "Timer & splits: Timer Custom splits Challenge mode Fullgame|"
 			                           "HUD & crosshair: HUD Crosshair|"
 			                           "Demos & boards: Demos Leaderboards|"
@@ -1623,6 +1717,7 @@ namespace p2sr::tests {
 			                           "Recorded partner Coop Trigger tools EHM|";
 			if( !shape )
 				std::printf( "\n  tree: %s\n", tree.c_str( ) );
+
 			rows.remove( );
 			return ok && same && shape;
 		}
@@ -1633,6 +1728,7 @@ namespace p2sr::tests {
 		// row, and the saved file from before the panel starts at the default.
 		bool test_session_rows( ) {
 			TempFolder folder{ "session_rows" };
+
 			// the load delay as #1460 saved it, value and place: a coop session's own now (#1468).
 			write_file( folder.file( "config.ini" ), "version = 2\nfeature_trigger_view = 1\nbookmark_slot = "
 			                                         "4\ntrigger_view_every_trigger = 1\nfeature_load_delay = 1500\n" );
@@ -1678,12 +1774,14 @@ namespace p2sr::tests {
 				ok = ok && model.toggle( every ) && config.toggle( every ) && rows.hold( every, hold_t::off ) &&
 				     !config.toggle( every ) && model.stored( every ) == 1.0 && rows.hold( every, hold_t::none ) &&
 				     config.toggle( every );
+
 				// so does an exception, and the row is the session's again where it doesn't hold.
 				ok = ok && rows.set_places( every, one_place( only_in::coop, 0.0 ) );
 				rows.set_context( in_level( true, true, false, true, false ), "mp_coop_doors" );
 				ok = ok && !config.toggle( every ) && model.stored( every ) == 1.0;
 				rows.set_context( in_level( false, false, false, false, false ), "sp_a1_intro3" );
 				ok = ok && config.toggle( every );
+
 				// p2sr_feature edits a session row the same way.
 				ok = ok && rows.set( feature_t::trigger_view, 1 ) && config.toggle( view ) &&
 				     config.saved( view ) == 0.0;
@@ -1737,6 +1835,7 @@ namespace p2sr::tests {
 				rows.remove( );
 				saved.save( );
 			}
+
 			return ok && read_text( older.file( "settings.ini" ) ).find( "feature_load_delay" ) == std::string::npos;
 		}
 
@@ -1764,10 +1863,12 @@ namespace p2sr::tests {
 			panel.set_session( &session );
 			ok = ok && panel.show_page( session_page_id ) && text_is( panel.sections( )[ 0 ].m_label, run_section );
 			std::vector< std::string > run;
+
 			for( std::size_t index = 0; index < *panel.row_count( ); ++index ) {
 				const row_t& shown = panel.rows( )[ index ];
 				if( shown.m_kind == static_cast< std::int32_t >( row_kind_t::owner ) && !run.empty( ) )
 					break;
+
 				if( shown.m_kind == static_cast< std::int32_t >( row_kind_t::setting ) ) {
 					const char* name = config.info( static_cast< setting_id_t >( shown.m_id ) )->m_name;
 					run.emplace_back( name );
@@ -1775,6 +1876,7 @@ namespace p2sr::tests {
 					     session.kept( static_cast< setting_id_t >( shown.m_id ) ) == find_session_row( name )->m_kept;
 				}
 			}
+
 			// Funnel into portals is a run option too (#1212), the panel's own and not saved.
 			ok = ok && run == std::vector< std::string >{ timer::compare_setting, "feature_pb_ghost",
 			                                              "feature_auto_restart", "feature_auto_demos",
@@ -1790,17 +1892,21 @@ namespace p2sr::tests {
 			// the chamber panel's switch: the panel shows it, and it is saved.
 			ok = ok && rows.set( feature_t::pb_ghost, 1 ) && panel.stored( ghost ) == 1.0 &&
 			     config.saved( ghost ) == 1.0;
+
 			// the panel's switch: the feature (what the chamber panel reads) follows, saved.
 			ok = ok && panel.toggle( ghost ) && client.value( feature_t::pb_ghost ) == 0 &&
 			     config.saved( ghost ) == 0.0;
+
 			// the comparison: a choice row the panel changes, and the chamber panel's pick shows in it.
 			ok = ok && panel.step( compare, 1.0 ) && text_is( config.text( compare ), "world_record" ) &&
 			     config.set_text( compare, "personal_best" );
 			panel.rebuild( );
 			bool shows_pb{ };
+
 			for( std::size_t index = 0; index < *panel.row_count( ); ++index )
 				shows_pb = shows_pb || ( panel.rows( )[ index ].m_id == static_cast< std::int32_t >( compare ) &&
 				                         text_is( panel.rows( )[ index ].m_value, "PB" ) );
+
 			rows.remove( );
 			return ok && shows_pb;
 		}
@@ -1824,8 +1930,10 @@ namespace p2sr::tests {
 			SettingsModel list( config );
 			list.rebuild( );
 			std::vector< std::string > listed;
+
 			for( std::size_t page = 0; page < list.page_count( ); ++page ) {
 				list.select_page( page );
+
 				for( std::size_t row = 0; row < *list.row_count( ); ++row ) {
 					if( list.rows( )[ row ].m_kind == static_cast< std::int32_t >( row_kind_t::setting ) )
 						listed.emplace_back(
@@ -1836,6 +1944,7 @@ namespace p2sr::tests {
 			// the Viewsnaps page shows its rows itself, as a page of the game's does.
 			SettingsModel viewsnaps( config, true );
 			ok = ok && viewsnaps.show_page( "viewsnaps" );
+
 			for( std::size_t row = 0; row < *viewsnaps.row_count( ); ++row ) {
 				if( viewsnaps.rows( )[ row ].m_kind == static_cast< std::int32_t >( row_kind_t::setting ) )
 					listed.emplace_back(
@@ -1846,6 +1955,7 @@ namespace p2sr::tests {
 			ok = ok && panel.show_page( session_page_id );
 			std::vector< std::string > session;
 			std::string                outline;
+
 			for( std::size_t row = 0; row < *panel.row_count( ); ++row ) {
 				const row_t& shown = panel.rows( )[ row ];
 				if( shown.m_kind == static_cast< std::int32_t >( row_kind_t::owner ) )
@@ -1860,10 +1970,12 @@ namespace p2sr::tests {
 			const auto in = []( const std::vector< std::string >& names, const char* name ) {
 				return std::find( names.begin( ), names.end( ), name ) != names.end( );
 			};
+
 			for( const session_row_t& row : session_rows ) {
 				if( config.find( row.m_name ) != invalid_setting && !row.m_follows )
 					ok = ok && in( session, row.m_name ) && in( listed, row.m_name ) == row.m_shared;
 			}
+
 			ok = ok && !in( listed, "guest_bookmarks" ) && in( session, "guest_bookmarks" ) &&
 			     !in( listed, "feature_segment_loops" ) && in( listed, "feature_auto_restart" ) &&
 			     in( listed, "feature_cm_timer" );
@@ -1875,6 +1987,7 @@ namespace p2sr::tests {
 				panel.set_where( where );
 				panel.rebuild( );
 				std::string text;
+
 				for( std::size_t row = 0; row < *panel.row_count( ); ++row ) {
 					const row_t& shown = panel.rows( )[ row ];
 					if( shown.m_kind == static_cast< std::int32_t >( row_kind_t::owner ) )
@@ -1882,8 +1995,10 @@ namespace p2sr::tests {
 					else if( shown.m_kind == static_cast< std::int32_t >( row_kind_t::setting ) )
 						text += std::string( config.info( static_cast< setting_id_t >( shown.m_id ) )->m_name ) + ",";
 				}
+
 				return text;
 			};
+
 			const std::string run_solo = shows( { false, false, false, false } );
 			const std::string practice = shows( { true, false, false, false } );
 			const std::string hosting  = shows( { true, true, true, true } );
@@ -1893,12 +2008,14 @@ namespace p2sr::tests {
 			                      practice.find( "guest_bookmarks" ) == std::string::npos &&
 			                      hosting.find( "bookmark_slot,guest_bookmarks," ) != std::string::npos &&
 			                      practice.rfind( "EHM:" ) != std::string::npos;
+
 			// Auto-restart margin shows under its switch only while it is on.
 			const setting_id_t margin =
 			    config.add( { "auto_restart_margin", "client", "Challenge mode", "Auto-restart margin", "",
 			                  setting_type_t::decimal, 0.5, 0.0, 60.0, nullptr } );
 			const bool off = shows( { false, false, false, false } ).find( "auto_restart_margin" ) == std::string::npos;
 			config.set_toggle( config.find( "feature_auto_restart" ), true );
+
 			const bool under =
 			    shows( { false, false, false, false } ).find( "feature_auto_restart,auto_restart_margin," ) !=
 			        std::string::npos &&
@@ -1906,8 +2023,10 @@ namespace p2sr::tests {
 			if( !contexts || !off || !under )
 				std::printf( "\n  run: %s\n  practice: %s\n  hosting: %s\n", run_solo.c_str( ), practice.c_str( ),
 				             hosting.c_str( ) );
+
 			ok = ok && contexts && off && under;
 			rows.remove( );
+
 			return ok;
 		}
 
@@ -1934,6 +2053,7 @@ namespace p2sr::tests {
 				++static_cast< editor_t* >( context )->m_opened;
 				return true;
 			};
+
 			SessionPanel panel;
 			ok = ok && screen.install( ) && panel.install( sources ) && !panel.showing( ) && panel.open( ) &&
 			     panel.showing( ) && ui.showing( SessionPanel::screen_id );
@@ -1958,6 +2078,7 @@ namespace p2sr::tests {
 			ok = ok && !panel.showing( ) && !ui.showing( SessionPanel::screen_id );
 			panel.remove( );
 			rows.remove( );
+
 			return ok;
 		}
 
@@ -1969,6 +2090,7 @@ namespace p2sr::tests {
 			              0.0, 0.0, 1.0, nullptr } );
 			SettingsModel model( config, true );
 			model.show_page( session_page_id );
+
 			return *model.section_count( ) == 1 && text_is( model.sections( )[ 0 ].m_label, "Trigger tools" ) &&
 			       text_is( model.rows( )[ 0 ].m_label, "Trigger tools" ) && *model.row_count( ) == 2 &&
 			       text_is( shown_section( *config.info( other ) ), "Trigger tools" );
@@ -1982,6 +2104,7 @@ namespace p2sr::tests {
 			sources.m_available                = []( void*, feature_t which ) {
                 return which != feature_t::shadow_depth_reuse && which != feature_t::shadow_depth_fps;
 			};
+
 			sources.m_reason = []( void*, feature_t ) { return "optional shadow-depth reuse unavailable"; };
 			Config          config;
 			FeatureSettings rows;
@@ -1989,15 +2112,18 @@ namespace p2sr::tests {
 
 			const char* const internal[]{ "fps_max",  "O(",       "+remote_view",    "mat_queue", "VGUI",
 			                              "re-probe", "occluder", "projected-light", "buckets" };
+
 			for( std::size_t index = 0; index < feature_count; ++index ) {
 				const feature_group_t group = feature_table[ index ].m_group;
 				const setting_id_t    id =
 				    config.find( ( std::string( "feature_" ) + feature_table[ index ].m_name ).c_str( ) );
+
 				const setting_info_t* info = config.info( id );
 				if( !info || ( group != feature_group_t::performance && std::strcmp( info->m_section, "Fixes" ) != 0 ) )
 					continue;
 
 				ok = ok && std::strlen( info->m_description ) < sizeof( row_t::m_description );
+
 				for( const char* word : internal ) {
 					if( std::strstr( info->m_description, word ) ) {
 						std::printf( "\n  %s says %s\n", feature_table[ index ].m_name, word );
@@ -2019,6 +2145,7 @@ namespace p2sr::tests {
 			const setting_id_t group = config.find( "performance_rendering" );
 			model.reveal( group );
 			const row_t* faster = row_for( model, group );
+
 			return ok && faster && !faster->m_locked && !faster->m_note[ 0 ] &&
 			       !row_for( model, config.find( "feature_shadow_depth_reuse" ) );
 		}
@@ -2033,6 +2160,7 @@ namespace p2sr::tests {
 				const setting_info_t* info = config.info( config.find( name ) );
 				return info && SettingsModel::listed( *info );
 			};
+
 			bool ok = section_page( LatencyRows::section ) == video_page;
 
 			// before the GPU is known both are offered, both Off. both switch
@@ -2043,6 +2171,7 @@ namespace p2sr::tests {
 				ok = ok && rows.add( config ) && shown( config, LatencyRows::reflex_setting ) &&
 				     shown( config, LatencyRows::anti_lag_setting ) &&
 				     rows.chosen( config ) == latency_path_t::client && !rows.boost( config );
+
 				for( const char* name : { LatencyRows::reflex_setting, LatencyRows::anti_lag_setting } ) {
 					const setting_info_t* info = config.info( config.find( name ) );
 					ok                         = ok && info && !std::strstr( info->m_description, "next start" );
@@ -2104,8 +2233,10 @@ namespace p2sr::tests {
 			TempFolder folder{ "settings_file_order" };
 			{
 				Config config;
+
 				if( !config.load( folder.path( ) ) )
 					return false;
+
 				config.set_file_order( &file_place, nullptr );
 
 				setting_info_t remembered{ "menu.last_chamber",
@@ -2130,6 +2261,7 @@ namespace p2sr::tests {
 				const setting_id_t mod =
 				    config.add( { "mod.speedometer.size", "speedometer", "HUD", "Size", "How big it is.",
 				                  setting_type_t::integer, 1.0, 1.0, 5.0, nullptr } );
+
 				const setting_id_t memory = config.add( remembered );
 				if( SettingsModel::listed( *config.info( memory ) ) ||
 				    !SettingsModel::listed( *config.info( timer ) ) || !config.set_toggle( timer, false ) ||
@@ -2143,6 +2275,7 @@ namespace p2sr::tests {
 			const std::size_t hud    = text.find( "\n[hud]\n# --- Crosshair ---\n" );
 			const std::size_t timers = text.find( "\n[timer]\n# --- Timer ---\n" );
 			const std::size_t mods   = text.find( "\n[mod.speedometer]\n# --- HUD ---\n" );
+
 			return video != std::string::npos && hud != std::string::npos && timers != std::string::npos &&
 			       mods != std::string::npos && video < hud && hud < timers && timers < mods &&
 			       text.find( "last_chamber" ) == std::string::npos &&

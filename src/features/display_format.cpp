@@ -18,6 +18,7 @@ namespace p2sr::display {
 	                 bool& behind ) noexcept {
 		std::int64_t gap{ };
 		behind = false;
+
 		if( !timer::delta_centiseconds( ticks, reference, gap ) ) {
 			copy_text( buffer, size, missing_text );
 			return false;
@@ -25,6 +26,7 @@ namespace p2sr::display {
 
 		timer::format_delta_centiseconds( gap, buffer, size );
 		behind = gap > 0;
+
 		return true;
 	}
 
@@ -95,6 +97,7 @@ namespace p2sr::display {
 	void format_duration( std::int64_t seconds, char* buffer, std::size_t size ) noexcept {
 		if( !buffer || size == 0 )
 			return;
+
 		if( seconds < 0 )
 			seconds = 0;
 
@@ -110,6 +113,7 @@ namespace p2sr::display {
 	void format_size( std::int64_t bytes, char* buffer, std::size_t size ) noexcept {
 		if( !buffer || size == 0 )
 			return;
+
 		if( bytes < 0 ) {
 			copy_text( buffer, size, "Missing" );
 			return;

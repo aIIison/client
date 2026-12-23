@@ -32,8 +32,10 @@ namespace p2sr {
 		const game::profile_t* profile = game::active( ) ? game::active( ) : game::detect( m_modules );
 		if( !profile || !profile->fixes ) {
 			require( false, "performance fixes: the running game wasn't recognized; every fix is off" );
+
 			if( m_host.m_client && m_host.m_installed )
 				m_host.m_installed( *m_host.m_client );
+
 			return;
 		}
 
@@ -128,6 +130,7 @@ namespace p2sr {
 		// the loading screen's waits are cvars, on every OS.
 		require( m_load_screen_delays.install( m_commands, m_interfaces.engine_client( ) ),
 		         "load_screen_delays: the loading screen's cvars weren't found" );
+
 		// fps_max during loads is a cvar, on every OS.
 		require( m_load_uncap.install( m_commands, m_interfaces.engine_client( ) ),
 		         "load_uncap: fps_max wasn't found; loads keep the frame cap" );
@@ -145,16 +148,19 @@ namespace p2sr {
 		require( m_hold_viewmodel_fov.install( m_modules, held_cvar_t::viewmodel_fov ),
 		         "hold_viewmodel_fov: the client's cl_viewmodelfov reset wasn't found on this build; cl_viewmodelfov "
 		         "still works, but the game puts it back to 50 on every load" );
+
 		// the console's help text.
 		require( m_help_text.install( m_modules ),
 		         "help text: the engine's or vstdlib's help format wasn't found on this build; descriptions printed "
 		         "with it stop after 80 characters" );
+
 		// the coop HUD's two hooks.
 		require(
 		    m_hide_coop_score.install( m_modules ),
 		    "hide_coop_score: the coop score panel's draw test wasn't found on this build; the panel shows in coop" );
 		require( m_hide_sar_chat.install( m_modules ), "hide_sar_chat: the chat HUD's SayText2 handler wasn't found on "
 		                                               "this build; SAR's sync lines show in chat" );
+
 		// the challenge mode timer panel's draw test.
 		require( m_stock_cm_timer.install( m_modules ),
 		         why( names.cm_stats_should_draw,
@@ -195,16 +201,19 @@ namespace p2sr {
 		              "no_focus_sleep: the input system or its SleepUntilInput slot wasn't found on this build; an "
 		              "unfocused game still slows down",
 		              "no_focus_sleep: not ported to this OS yet; an unfocused game still slows down" ) );
+
 		// the mouse's raw input on a thread of its own.
 		require( m_raw_mouse.install( m_modules, m_interfaces.cvar( ) ),
 		         why( game::portal2_platform_signatures( ).raw_mouse_accumulators_code,
 		              "raw_mouse_thread: the input system's mouse code wasn't found on this build; the game reads the "
 		              "mouse itself",
 		              "raw_mouse_thread: not ported to this OS yet; the game reads the mouse itself" ) );
+
 		// Linux: the viewsnaps' count divider has a read of its own; the client
 		// says so when it isn't there (fixes_installed).
 		if( !m_raw_mouse.installed( ) )
 			m_raw_mouse.install_mouse_delta( m_modules, m_interfaces.engine_client( ) );
+
 		// the view's drift while the mouse is still.
 		require( m_angle_decay.install( m_modules, m_interfaces.entity_list( ) ),
 		         "no_small_angle_decay: the client's ApplyMouse wasn't found on this build; the view drifts as the "
@@ -228,6 +237,7 @@ namespace p2sr {
 		              "dialogue_mute: the mixer's channel paint, its duck update or its mix group lookup wasn't found "
 		              "on this build; voice lines play as the game has them",
 		              "dialogue_mute: not ported to this OS yet; voice lines play as the game has them" ) );
+
 		// the frame time floor above 1000 fps.
 		require(
 		    m_frametime_uncap.install( m_modules ),
@@ -235,6 +245,7 @@ namespace p2sr {
 		         "frametime_uncap: Host_AccumulateTime's frame time floor wasn't found on this build; above 1000 "
 		         "fps game time runs ahead of real time",
 		         "frametime_uncap: not ported to this OS yet; above 1000 fps game time runs ahead of real time" ) );
+
 		// workshop maps don't download. p2sr_status names the mode that
 		// installed.
 		require( m_ugc_download_guard.install( m_modules ),
@@ -265,6 +276,7 @@ namespace p2sr {
 		                       "prevent_ehm: not ported to this OS yet" ) );
 		require( serials, why( server_ported, "custom_ehm: the server's entity removal wasn't found on this build",
 		                       "custom_ehm: not ported to this OS yet" ) );
+
 		// the coop partner's respawn and drop.
 		require( m_coop_spawn.install( m_modules, m_interfaces, m_commands ),
 		         why( names.portal_player_constructor,
@@ -279,10 +291,12 @@ namespace p2sr {
 		require( m_splitscreen_fullscreen.install( m_modules, m_commands ),
 		         "ss_fullscreen_active: the client's split-screen layout wasn't found on this build; split screen "
 		         "shows both robots" );
+
 		// the crosshair's sizes.
 		require( m_crosshair_scale.install( m_modules, m_interfaces ),
 		         "crosshair_pixels: the crosshair panel's sizes weren't found on this build; the crosshair keeps its "
 		         "stock size" );
+
 		// the stock dots under a custom crosshair.
 		require( m_stock_dots.install( m_modules ), "custom_crosshair: the stock crosshair's dots weren't found on "
 		                                            "this build; they show under a custom crosshair" );
@@ -294,6 +308,7 @@ namespace p2sr {
 		require( m_frame_limiter.install( m_modules ),
 		         why( names.frame_host_call, "frame_limiter: frame-limiter signature mismatch",
 		              "frame_limiter: not ported to this OS yet" ) );
+
 		// the precise wait and Low latency's pacing time the next frame from
 		// the frame's start in CEngine and tier0's clock.
 		require(
@@ -327,6 +342,7 @@ namespace p2sr {
 		require( m_vgui_screen_shadow_skip.install( m_modules ),
 		         why( names.current_view_id_store, "vgui_shadow_skip: vgui-screen shadow-skip signature mismatch",
 		              "vgui_shadow_skip: not ported to this OS yet (docs/re/fixes.md)" ) );
+
 		// depth reuse needs shadow_cache to tell it whose view each depth map
 		// renders for; without it every view would count as the same viewer,
 		// which is wrong in split screen. So it only installs with the cache.
@@ -337,6 +353,7 @@ namespace p2sr {
 			require( m_shadow_depth_reuse.install( m_modules, m_interfaces ),
 			         why( names.globals_frame, "shadow_depth_reuse: optional shadow-depth reuse unavailable",
 			              "shadow_depth_reuse: not ported to this OS yet" ) );
+
 		// before queued frames, whose detour changes the bytes ForceSingleThreaded is found by.
 		require( m_material_cache_flush.install( m_modules, m_interfaces ),
 		         why( names.materials_cache_used_slot,
@@ -353,6 +370,7 @@ namespace p2sr {
 	// or null when it installed.
 	const char* Fixes::hand_over_display( ) {
 		DisplayHooks* display = m_display.display( );
+
 		// the first frame can come before the device does.
 		if( !m_device )
 			m_device = find_dxvk_device( m_modules );
@@ -360,6 +378,7 @@ namespace p2sr {
 		// picture reuse is the whole of partner_view_fps; a RenderView hook
 		// that can never cap anything is taken back out, so it costs nothing.
 		m_partner_view.install( m_modules, m_interfaces, m_commands, m_device, display );
+
 		if( m_partner_view.available( ) && !m_partner_view.reuse_available( ) )
 			m_partner_view.remove( );
 
@@ -369,8 +388,10 @@ namespace p2sr {
 
 		if( m_partner_view.reuse_available( ) )
 			return nullptr;
+
 		if( !game::portal2_fixes_signatures( ).split_view_player )
 			return "partner_view_fps: not ported to this OS yet";
+
 		return display ? "partner_view_fps: optional partner-view hooks unavailable"
 		               : "partner_view_fps: needs the display adjustments, which didn't attach (see their own line)";
 	}
@@ -380,6 +401,7 @@ namespace p2sr {
 			return;
 
 		const char* problem = hand_over_display( );
+
 		if( m_host.m_client && m_host.m_display_handed )
 			m_host.m_display_handed( *m_host.m_client, problem );
 	}

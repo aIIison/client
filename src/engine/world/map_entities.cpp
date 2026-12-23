@@ -45,6 +45,7 @@ namespace p2sr {
 				for( std::int32_t index = 0; index < count; ++index ) {
 					const sdk::typedescription_t& field = map->dataDesc[ index ];
 					const std::uint8_t*           at    = base + field.fieldOffset;
+
 					if( field.pSaveRestoreOps == outputs )
 						add_actions( *reinterpret_cast< const sdk::CBaseEntityOutput* >( at ), entities );
 					else if( field.fieldType == sdk::field_type_t::embedded_type )
@@ -79,6 +80,7 @@ namespace p2sr {
 		// the root of the chain is CBaseEntity's map.
 		for( std::size_t depth = 0; map && map->baseMap && depth < max_depth; ++depth )
 			map = map->baseMap;
+
 		if( !map || map->baseMap )
 			return nullptr;
 
@@ -102,6 +104,7 @@ namespace p2sr {
 			                                                     sdk::field_type_t::embedded_type );
 			if( !embedded )
 				return -1;
+
 			start += embedded->fieldOffset;
 			map  = embedded->td;
 			name = dot + 1;
@@ -124,6 +127,7 @@ namespace p2sr {
 		const vector_t mins = entity->m_vecMins( );
 		const vector_t maxs = entity->m_vecMaxs( );
 		added.m_size        = { maxs.m_x - mins.m_x, maxs.m_y - mins.m_y, maxs.m_z - mins.m_z };
+
 		added.m_bounds = sensible( added.m_size.m_x ) && sensible( added.m_size.m_y ) && sensible( added.m_size.m_z );
 		if( added.m_bounds ) {
 			const vector_t origin = entity->m_vecAbsOrigin( );
@@ -140,8 +144,10 @@ namespace p2sr {
 		}
 
 		const std::size_t first = entities.m_outputs.size( );
+
 		if( outputs && map )
 			add_outputs( reinterpret_cast< const std::uint8_t* >( entity ), map, outputs, entities, 0 );
+
 		added.m_first_output = static_cast< std::uint32_t >( first );
 		added.m_output_count = static_cast< std::uint32_t >( entities.m_outputs.size( ) - first );
 		if( added.m_bounds || added.m_output_count != 0 )

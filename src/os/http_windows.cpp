@@ -47,10 +47,12 @@ namespace p2sr::os {
 			DWORD size{ };
 			WinHttpQueryHeaders( request, header, WINHTTP_HEADER_NAME_BY_INDEX, WINHTTP_NO_OUTPUT_BUFFER, &size,
 			                     WINHTTP_NO_HEADER_INDEX );
+
 			if( GetLastError( ) != ERROR_INSUFFICIENT_BUFFER || size == 0 )
 				return { };
 
 			std::wstring value( size / sizeof( wchar_t ) + 1, L'\0' );
+
 			if( !WinHttpQueryHeaders( request, header, WINHTTP_HEADER_NAME_BY_INDEX, value.data( ), &size,
 			                          WINHTTP_NO_HEADER_INDEX ) )
 				return { };
@@ -87,6 +89,7 @@ namespace p2sr::os {
 			parts.dwHostNameLength  = static_cast< DWORD >( -1 );
 			parts.dwUrlPathLength   = static_cast< DWORD >( -1 );
 			parts.dwExtraInfoLength = static_cast< DWORD >( -1 );
+
 			if( url.empty( ) || !WinHttpCrackUrl( url.c_str( ), 0, 0, &parts ) ||
 			    ( parts.nScheme != INTERNET_SCHEME_HTTPS && parts.nScheme != INTERNET_SCHEME_HTTP ) )
 				return false;
@@ -94,8 +97,10 @@ namespace p2sr::os {
 			out.m_host.assign( parts.lpszHostName, parts.dwHostNameLength );
 			out.m_path.assign( parts.lpszUrlPath, parts.dwUrlPathLength );
 			out.m_path.append( parts.lpszExtraInfo, parts.dwExtraInfoLength );
+
 			if( out.m_path.empty( ) )
 				out.m_path = L"/";
+
 			out.m_port   = parts.nPort;
 			out.m_secure = parts.nScheme == INTERNET_SCHEME_HTTPS;
 
@@ -104,8 +109,10 @@ namespace p2sr::os {
 
 		std::wstring request_headers( const http_request_t& request ) {
 			std::wstring headers;
+
 			if( request.m_if_none_match && request.m_if_none_match[ 0 ] )
 				headers += L"If-None-Match: " + to_wide( request.m_if_none_match ) + L"\r\n";
+
 			if( request.m_if_modified_since && request.m_if_modified_since[ 0 ] )
 				headers += L"If-Modified-Since: " + to_wide( request.m_if_modified_since ) + L"\r\n";
 
@@ -120,6 +127,7 @@ namespace p2sr::os {
 			const std::uint64_t total = length_text.empty( ) ? 0 : std::wcstoull( length_text.c_str( ), nullptr, 10 );
 
 			std::vector< char > buffer( read_size );
+
 			for( ;; ) {
 				if( cancelled( request ) ) {
 					response.m_status = http_status_t::cancelled;
@@ -129,14 +137,17 @@ namespace p2sr::os {
 				DWORD read{ };
 				if( !WinHttpReadData( handle, buffer.data( ), read_size, &read ) )
 					return failure( response, "read" );
+
 				if( read == 0 )
 					break;
 
 				response.m_received += read;
+
 				if( !request.m_sink( request.m_sink_context, buffer.data( ), read ) ) {
 					response.m_status = http_status_t::cancelled;
 					return response;
 				}
+
 				if( request.m_progress &&
 				    !request.m_progress( request.m_progress_context, response.m_received, total ) ) {
 					response.m_status = http_status_t::cancelled;
@@ -156,6 +167,7 @@ namespace p2sr::os {
 
 	http_response_t http_get( const http_request_t& request ) {
 		http_response_t response{ };
+
 		if( !request.m_url || !request.m_sink ) {
 			response.m_error = "no url or sink";
 			return response;
@@ -168,6 +180,7 @@ namespace p2sr::os {
 		}
 
 		const std::wstring agent = to_wide( request.m_user_agent ? request.m_user_agent : "" );
+
 		const Handle session{ WinHttpOpen( agent.empty( ) ? nullptr : agent.c_str( ), WINHTTP_ACCESS_TYPE_DEFAULT_PROXY,
 		                                   WINHTTP_NO_PROXY_NAME, WINHTTP_NO_PROXY_BYPASS, 0 ) };
 		if( !session )
@@ -187,14 +200,16 @@ namespace p2sr::os {
 		if( !connection )
 			return failure( response, "connect" );
 
-		const DWORD  flags = url.m_secure ? WINHTTP_FLAG_SECURE : 0;
+		const DWORD flags = url.m_secure ? WINHTTP_FLAG_SECURE : 0;
+
 		const Handle handle{ WinHttpOpenRequest( connection.get( ), L"GET", url.m_path.c_str( ), nullptr,
 		                                         WINHTTP_NO_REFERER, WINHTTP_DEFAULT_ACCEPT_TYPES, flags ) };
 		if( !handle )
 			return failure( response, "request" );
 
 		const std::wstring headers = request_headers( request );
-		const BOOL         sent =
+
+		const BOOL sent =
 		    WinHttpSendRequest( handle.get( ), headers.empty( ) ? WINHTTP_NO_ADDITIONAL_HEADERS : headers.c_str( ),
 		                        headers.empty( ) ? 0 : static_cast< DWORD >( -1 ), WINHTTP_NO_REQUEST_DATA, 0, 0, 0 );
 		if( !sent || !WinHttpReceiveResponse( handle.get( ), nullptr ) )
@@ -216,6 +231,7 @@ namespace p2sr::os {
 		if( code < 200 || code >= 300 ) {
 			response.m_status = http_status_t::http_error;
 			response.m_error  = "http " + std::to_string( code );
+
 			return response;
 		}
 

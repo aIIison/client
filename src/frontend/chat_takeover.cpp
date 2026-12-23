@@ -33,21 +33,26 @@ namespace p2sr {
 		m_sources  = sources;
 		m_frames   = 0;
 		m_instance = this;
+
 		return m_sources.m_events->add_listener< frame_event_t >( &on_frame, this );
 	}
 
 	void ChatTakeover::remove( ) {
 		if( m_sources.m_events )
 			m_sources.m_events->remove_listeners( this );
+
 		m_start_message_mode.remove( );
 		m_chat_printf.remove( );
+
 		if( m_instance == this )
 			m_instance = nullptr;
+
 		m_sources = { };
 	}
 
 	void ChatTakeover::fail( const char* why ) {
 		console_print( "[p2sr] chat: %s\n", why );
+
 		if( m_sources.m_failed )
 			m_sources.m_failed( m_sources.m_context, why );
 	}
@@ -57,7 +62,8 @@ namespace p2sr {
 	bool ChatTakeover::hook( ) {
 		const game::frontend_signatures_t& names = game::portal2_frontend_signatures( );
 		const Module                       client{ game::portal2_engine_signatures( ).client_module };
-		void**                             vtable = rtti::find_vtable( client, names.chat_type );
+
+		void** vtable = rtti::find_vtable( client, names.chat_type );
 		if( !vtable ) {
 			fail( "the client's CHudChat wasn't found; the game's own chat stays" );
 			return false;
@@ -70,11 +76,13 @@ namespace p2sr {
 		m_original_chat_printf.store( reinterpret_cast< chat_printf_fn_t >( *chat_printf ), std::memory_order_release );
 		m_original_start_message_mode.store( reinterpret_cast< start_message_mode_fn_t >( *start_message_mode ),
 		                                     std::memory_order_release );
+
 		if( !m_chat_printf.install( chat_printf, reinterpret_cast< void* >( &ChatPrintf ) ) ||
 		    !m_start_message_mode.install( start_message_mode, reinterpret_cast< void* >( &StartMessageMode ) ) ) {
 			m_start_message_mode.remove( );
 			m_chat_printf.remove( );
 			fail( "CHudChat's ChatPrintf or StartMessageMode couldn't be hooked; the game's own chat stays" );
+
 			return false;
 		}
 
@@ -105,6 +113,7 @@ namespace p2sr {
 		va_start( arguments, format );
 		const int written = format ? std::vsnprintf( text, sizeof( text ), format, arguments ) : -1;
 		va_end( arguments );
+
 		if( written < 0 )
 			text[ 0 ] = '\0';
 
@@ -115,6 +124,7 @@ namespace p2sr {
 
 		if( takeover )
 			takeover->m_stock_lines.fetch_add( 1, std::memory_order_relaxed );
+
 		if( const chat_printf_fn_t original = m_original_chat_printf.load( std::memory_order_acquire ) )
 			original( self, player, filter, "%s", text );
 	}

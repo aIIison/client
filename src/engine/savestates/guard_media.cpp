@@ -43,11 +43,13 @@ namespace p2sr::savestates::guards {
 					void* decoder = g_create( self, events );
 					if( decoder )
 						g_decoders->created( decoder );
+
 					return decoder;
 				}
 
 				static void P2SR_THISCALL_HOOK Destroy( void* self P2SR_EDX, void* decoder ) {
 					g_audio = self;
+
 					if( decoder && g_decoders->destroyed( decoder ) )
 						g_destroy( self, decoder );
 				}
@@ -60,17 +62,26 @@ namespace p2sr::savestates::guards {
 				return true;
 
 			const game::engine_signatures_t& signatures = game::portal2_engine_signatures( );
-			void** const                     vtable     = rtti::find_vtable( Module{ Address{ base } }, signatures.audio_type );
-			const int                        popped     = signatures.audio_decoder_popped_bytes;
-			if( !vtable || ( popped >= 0 && ( x86::popped_bytes( vtable[ signatures.audio_create_decoder_slot ] ) != popped ||
-			                                  x86::popped_bytes( vtable[ signatures.audio_destroy_decoder_slot ] ) != popped ) ) )
+			void** const vtable = rtti::find_vtable( Module{ Address{ base } }, signatures.audio_type );
+
+			const int popped = signatures.audio_decoder_popped_bytes;
+
+			if( !vtable ||
+			    ( popped >= 0 && ( x86::popped_bytes( vtable[ signatures.audio_create_decoder_slot ] ) != popped ||
+			                       x86::popped_bytes( vtable[ signatures.audio_destroy_decoder_slot ] ) != popped ) ) )
 				return false;
 
 			static PinSet< 512 > decoders;
 			g_decoders = &decoders;
+
 			// destroy first: it must know the decoders before create tracks them.
-			g_hooked = patch_slot( &vtable[ signatures.audio_destroy_decoder_slot ], reinterpret_cast< void* >( &hooks_t::Destroy ), reinterpret_cast< void** >( &g_destroy ) ) &&
-			           patch_slot( &vtable[ signatures.audio_create_decoder_slot ], reinterpret_cast< void* >( &hooks_t::Create ), reinterpret_cast< void** >( &g_create ) );
+			g_hooked = patch_slot( &vtable[ signatures.audio_destroy_decoder_slot ],
+			                       reinterpret_cast< void* >( &hooks_t::Destroy ),
+			                       reinterpret_cast< void** >( &g_destroy ) ) &&
+			           patch_slot( &vtable[ signatures.audio_create_decoder_slot ],
+			                       reinterpret_cast< void* >( &hooks_t::Create ),
+			                       reinterpret_cast< void** >( &g_create ) );
+
 			return g_hooked;
 		}
 
@@ -126,6 +137,7 @@ namespace p2sr::savestates::guards {
 				void* video = reinterpret_cast< open_fn_t >( g_open.trampoline( ) )( name, flags );
 				if( video )
 					g_videos->created( video );
+
 				return video;
 			}
 
@@ -145,9 +157,12 @@ namespace p2sr::savestates::guards {
 			void* const                      close_function = exported( base, signatures.bink_close_export );
 			static PinSet< 256 >             videos;
 			g_videos = &videos;
+
 			// close first: it must know the videos before open tracks them.
-			g_hooked = open_function && close_function && detour( g_close, close_function, reinterpret_cast< void* >( &closing ) ) &&
+			g_hooked = open_function && close_function &&
+			           detour( g_close, close_function, reinterpret_cast< void* >( &closing ) ) &&
 			           detour( g_open, open_function, reinterpret_cast< void* >( &open ) );
+
 			return g_hooked;
 		}
 

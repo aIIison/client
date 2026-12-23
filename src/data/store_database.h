@@ -73,6 +73,7 @@ namespace p2sr::store_database {
 		// run a statement without results and make it ready to bind again.
 		int run( ) noexcept {
 			const int result = step( );
+
 			if( m_statement ) {
 				sqlite3_reset( m_statement );
 				sqlite3_clear_bindings( m_statement );
@@ -116,6 +117,7 @@ namespace p2sr::store_database {
 			const int result = statement.step( );
 			if( result == SQLITE_DONE )
 				return SQLITE_OK;
+
 			if( result != SQLITE_ROW )
 				return result;
 

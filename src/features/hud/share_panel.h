@@ -24,18 +24,23 @@ namespace p2sr::share {
 	struct panel_actions_t {
 		// the name of what the editor shows: the export's first name.
 		void ( *m_name )( void* context, std::string& name );
+
 		// what the editor shows as a payload, named name; false with the
 		// reason the player reads.
 		bool ( *m_export )( void* context, const std::string& name, std::string& payload, std::string& error );
+
 		// shows a payload instead of what the editor showed. false with the
 		// reason the player reads when it can't be used, and nothing
 		// changes; else name is its name and summary what it holds.
 		bool ( *m_preview )( void* context, const std::string& payload, std::string& name, std::string& summary,
 		                     std::string& error );
+
 		// keeps what is previewed, under name; false with the reason.
 		bool ( *m_keep )( void* context, const std::string& name, std::string& error );
+
 		// drops what is previewed: what the editor showed before comes back.
 		void ( *m_drop )( void* context );
+
 		// a side opens, so the editor can put away what the panel would
 		// cover; may be null.
 		void ( *m_opening )( void* context );

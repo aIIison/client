@@ -80,28 +80,34 @@ namespace p2sr {
 			if( !armed( ) )
 				return;
 
-			const std::int64_t  since = now_us - m_start_us.load( std::memory_order_relaxed );
-			const bool          other = thread != m_thread.load( std::memory_order_relaxed );
+			const std::int64_t since = now_us - m_start_us.load( std::memory_order_relaxed );
+			const bool         other = thread != m_thread.load( std::memory_order_relaxed );
+
 			const std::uint32_t index = m_presents.fetch_add( 1, std::memory_order_relaxed );
 			if( index < max_frames )
 				m_frames[ index ] = { static_cast< std::int32_t >( since ), opacity,
 				                      static_cast< std::uint8_t >( still ? 1 : 0 ),
 				                      static_cast< std::uint8_t >( other ? 1 : 0 ) };
+
 			if( still )
 				m_stilled.fetch_add( 1, std::memory_order_relaxed );
+
 			if( opacity < covered && !still )
 				m_uncovered.fetch_add( 1, std::memory_order_relaxed );
 			else if( m_first_covered_us.load( std::memory_order_relaxed ) < 0 )
 				m_first_covered_us.store( since, std::memory_order_relaxed );
+
 			if( other )
 				m_other_thread.fetch_add( 1, std::memory_order_relaxed );
 
 			const std::int64_t last = m_last_us.load( std::memory_order_relaxed );
 			if( last < 0 ) {
 				m_first_us.store( since, std::memory_order_relaxed );
-			} else if( since - last > m_max_interval_us.load( std::memory_order_relaxed ) ) {
+			}
+			else if( since - last > m_max_interval_us.load( std::memory_order_relaxed ) ) {
 				m_max_interval_us.store( since - last, std::memory_order_relaxed );
 			}
+
 			m_last_us.store( since, std::memory_order_relaxed );
 		}
 

@@ -50,11 +50,13 @@ namespace p2sr::boards {
 		const std::vector< demos::demo_position_t >* m_positions;  // the run's, the recording player's feet
 		const std::vector< demos::press_change_t >*  m_presses;
 		const std::vector< demos::gate_change_t >*   m_gates;
+
 		// a single player demo's server ticks, which put the presses' and
 		// gates' ticks on the demo's; empty in coop, whose positions are on
 		// the server's clock already.
 		const std::vector< demos::server_tick_t >* m_server_ticks;
 		bool                                       m_coop;
+
 		// the demo's commands, on the positions' ticks; null: no movie is judged.
 		const std::vector< demos::console_command_t >* m_commands{ };
 	};

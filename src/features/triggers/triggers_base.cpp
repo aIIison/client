@@ -28,6 +28,7 @@ namespace p2sr::triggers {
 
 		void fail( base_install_t& result, const std::string& problem ) {
 			++result.m_failed;
+
 			if( result.m_problem.empty( ) )
 				result.m_problem = problem;
 		}
@@ -36,6 +37,7 @@ namespace p2sr::triggers {
 		std::vector< std::string > maps_in( const fs::path& folder ) {
 			std::vector< std::string > maps;
 			std::error_code            error_code;
+
 			for( fs::directory_iterator it{ folder, error_code }, end; !error_code && it != end;
 			     it.increment( error_code ) ) {
 				std::string map = map_of( it->path( ) );
@@ -59,13 +61,16 @@ namespace p2sr::triggers {
 	                 const std::string& folder, std::string& error ) {
 		// one file per map: a second category for a map would replace the first.
 		std::vector< std::string > written;
+
 		for( const trigger_set_t& set : sets ) {
 			const std::string text = write_set( set );
+
 			for( const std::string& map : set.m_maps ) {
 				if( std::find( written.begin( ), written.end( ), map ) != written.end( ) ) {
 					error = map + " has more than one category (" + set.m_source.m_file + ")";
 					return false;
 				}
+
 				written.push_back( map );
 				const std::string path = ( fs::u8path( folder ) / ( map + set_extension ) ).u8string( );
 				if( !write_file( path, text ) ) {
@@ -89,6 +94,7 @@ namespace p2sr::triggers {
 		sets.clear( );
 		const fs::path  root = fs::u8path( checkout ? checkout : "" );
 		std::error_code error_code;
+
 		if( !fs::is_directory( root, error_code ) ) {
 			error = std::string( checkout ? checkout : "" ) + " is not a folder";
 			return false;
@@ -96,29 +102,35 @@ namespace p2sr::triggers {
 
 		// sorted, so the output is the same on every OS and every run.
 		std::vector< fs::path > files;
+
 		for( fs::recursive_directory_iterator it{ root, error_code }, end; !error_code && it != end;
 		     it.increment( error_code ) ) {
 			if( it->path( ).extension( ) == ".cfg" && it->path( ).filename( ) != "mtriggers.cfg" )
 				files.push_back( it->path( ) );
 		}
+
 		if( error_code ) {
 			error = root.u8string( ) + ": " + error_code.message( );
 			return false;
 		}
+
 		std::sort( files.begin( ), files.end( ) );
 
 		for( const fs::path& path : files ) {
 			const std::string            file = path.lexically_relative( root ).generic_u8string( );
 			std::string                  text;
 			std::vector< trigger_set_t > imported;
+
 			if( !read_file( path.u8string( ), text ) ) {
 				error = file + ": can't be read";
 				return false;
 			}
+
 			if( !import_sar( text.data( ), text.size( ), imported, error ) ) {
 				error = file + ": " + error;
 				return false;
 			}
+
 			for( trigger_set_t& set : imported ) {
 				set.m_source = { base_upstream, commit ? commit : "", file };
 				sets.push_back( std::move( set ) );
@@ -134,13 +146,15 @@ namespace p2sr::triggers {
 		                           "Once a day, download newer split triggers from p2sr/portal2-mtriggers; your own "
 		                           "sets in triggers/user are never changed.",
 		                           setting_type_t::toggle, 1.0, 0.0, 1.0, nullptr } );
+
 		return updates == invalid_setting || config.toggle( updates );
 	}
 
 	bool install_base( const char* shipped, const char* user_data, base_install_t& result ) {
 		result = { };
 		std::error_code error_code;
-		const fs::path  from = fs::u8path( shipped ? shipped : "" );
+
+		const fs::path from = fs::u8path( shipped ? shipped : "" );
 		if( !fs::is_directory( from, error_code ) ) {
 			fail( result, "no base set ships next to the core (" + from.u8string( ) + ")" );
 			return false;
@@ -151,29 +165,35 @@ namespace p2sr::triggers {
 		const fs::path  to = fs::u8path( user_data ? user_data : "" ) / "triggers" / "base";
 		std::error_code make_error;
 		fs::create_directories( to, make_error );
+
 		if( !fs::is_directory( to, error_code ) ) {
 			fail( result,
 			      "can't make " + to.u8string( ) + ( make_error ? ": " + make_error.message( ) : std::string{ } ) );
+
 			return false;
 		}
 
 		// an online update from a later commit than the shipped one stays.
 		upstream_commit_t shipped_commit, installed_commit;
-		const bool        shipped_known   = read_upstream( from.u8string( ), shipped_commit );
-		const bool        installed_known = read_upstream( to.u8string( ), installed_commit );
+		const bool        shipped_known = read_upstream( from.u8string( ), shipped_commit );
+
+		const bool installed_known = read_upstream( to.u8string( ), installed_commit );
 		if( installed_known && installed_commit.m_commit != shipped_commit.m_commit &&
 		    installed_commit.m_committed_at > shipped_commit.m_committed_at ) {
 			result.m_sets       = maps_in( to ).size( );
 			result.m_commit     = installed_commit.m_commit;
 			result.m_kept_newer = true;
+
 			return true;
 		}
 
 		// the shipped set replaces another commit as a whole: maps it doesn't have go.
 		std::vector< std::string > shipped_maps = maps_in( from );
+
 		if( installed_commit.m_commit != shipped_commit.m_commit ) {
 			for( const std::string& map : maps_in( to ) ) {
 				std::error_code remove_error;
+
 				if( std::find( shipped_maps.begin( ), shipped_maps.end( ), map ) == shipped_maps.end( ) &&
 				    !fs::remove( fs::u8path( base_path( user_data, map.c_str( ) ) ), remove_error ) )
 					fail( result, "can't remove the old " + map + " set" );
@@ -189,11 +209,13 @@ namespace p2sr::triggers {
 			++result.m_sets;
 			std::string   text, error;
 			trigger_set_t set;
+
 			if( !read_file( it->path( ).u8string( ), text ) || !read_set( text.data( ), text.size( ), set, error ) ) {
 				fail( result,
 				      "the shipped " + map + " set is damaged" + ( error.empty( ) ? std::string{ } : ": " + error ) );
 				continue;
 			}
+
 			if( result.m_commit.empty( ) )
 				result.m_commit = set.m_source.m_commit;
 
@@ -202,6 +224,7 @@ namespace p2sr::triggers {
 			const std::string path = base_path( user_data, map.c_str( ) );
 			std::string       installed_text;
 			trigger_set_t     installed;
+
 			if( read_file( path, installed_text ) &&
 			    read_set( installed_text.data( ), installed_text.size( ), installed, error ) &&
 			    installed.m_source.m_commit == set.m_source.m_commit )
@@ -212,6 +235,7 @@ namespace p2sr::triggers {
 			else
 				fail( result, "can't write " + path );
 		}
+
 		if( error_code )
 			fail( result, from.u8string( ) + ": " + error_code.message( ) );
 

@@ -43,6 +43,7 @@ namespace p2sr::run_mode {
 		float       m_max;
 		float       m_value;  // finite, game and tickrate: the game's own value; range: unused
 		bool        m_whole;
+
 		// range: what the pre-run check sets a value outside the rules to,
 		// the best one for a run (fps_max 999, full movement speed); NaN for
 		// the allowed value nearest the player's (cl_fov is their choice).
@@ -86,6 +87,7 @@ namespace p2sr::run_mode {
 	    // the miscellaneous rules: the tickrate can't change.
 	    { "tickrate", rule_kind_t::tickrate, 60.0f, 60.0f, 60.0f, false },
 	};
+
 	inline constexpr std::size_t rule_count = sizeof( rules ) / sizeof( rules[ 0 ] );
 	static_assert( rule_count <= 32, "the badge keeps one bit per rule" );
 
@@ -120,13 +122,16 @@ namespace p2sr::run_mode {
 	// names match without case, as the console's do.
 	inline bool action_command( std::string_view command ) noexcept {
 		const std::string_view name = command.substr( 0, command.find_first_of( " \t" ) );
+
 		for( const char* action : action_commands ) {
 			const std::string_view text{ action };
 			if( text.size( ) != name.size( ) )
 				continue;
+
 			std::size_t index = 0;
 			while( index < name.size( ) && ( name[ index ] | 0x20 ) == ( text[ index ] | 0x20 ) )
 				++index;
+
 			if( index == name.size( ) )
 				return true;
 		}

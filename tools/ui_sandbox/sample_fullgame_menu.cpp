@@ -33,6 +33,7 @@ namespace p2sr::sandbox {
 		    { 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0 },
 		    { -1.4, 3.8, -2.6, 2.1, -0.9, 1.7, -3.3, 4.4, -0.6 },
 		};
+
 		constexpr std::size_t resets = 37;
 
 		// how many chapters each reset finished, in turn: most end early, in
@@ -49,6 +50,7 @@ namespace p2sr::sandbox {
 			static const char* const names[]{ "moonlit", "tachyon", "brightlane", "kestrel", "quietfox",
 			                                  "ember",   "lumen",   "orbit",      "sable",   "wren" };
 			std::string              runs;
+
 			for( std::int32_t place = 1; place <= std::min( top, long_board_runs ); ++place ) {
 				char run[ 768 ];
 				std::snprintf( run, sizeof( run ),
@@ -62,6 +64,7 @@ namespace p2sr::sandbox {
 				               1 + place % 12, 1 + place % 28, 3294.5 + place * 4.137, names[ place % 10 ], place );
 				runs += run;
 			}
+
 			return "{\"data\":{\"runs\":[" + runs + "],\"players\":{\"data\":[]}}}";
 		}
 
@@ -76,6 +79,7 @@ namespace p2sr::sandbox {
 			const long long units = std::llround( seconds * 1e7 );
 			std::snprintf( text, sizeof( text ), "%lld:%02lld:%02lld.%07lld", units / 36000000000LL,
 			               units / 600000000LL % 60, units / 10000000LL % 60, units % 10000000LL );
+
 			return text;
 		}
 
@@ -86,6 +90,7 @@ namespace p2sr::sandbox {
 			display::format_date( at - at % 60, iso, sizeof( iso ) );
 			char text[ 32 ];
 			std::snprintf( text, sizeof( text ), "%.2s/%.2s/%.4s %.5s:00", iso + 5, iso + 8, iso, iso + 11 );
+
 			return text;
 		}
 
@@ -104,6 +109,7 @@ namespace p2sr::sandbox {
 			constexpr std::size_t           attempts = 412;
 			constexpr std::size_t           reach[]{ 0, 0, 2, 1, 0, 2, 9, 4, 0, 10, 2, 13, 1, 0, 15, 5, 2, 11 };
 			std::vector< sample_attempt_t > out;
+
 			for( std::size_t index = 0; index < attempts; ++index ) {
 				const std::size_t  session = index * sessions / attempts;
 				const std::int64_t evening = 1709406000 + static_cast< std::int64_t >( session ) * 2264400;
@@ -114,6 +120,7 @@ namespace p2sr::sandbox {
 				                 done ? 0.4 * static_cast< double >( 3 - out.size( ) % 4 )
 				                      : 0.8 + static_cast< double >( index % 7 ) * 0.3 } );
 			}
+
 			return out;
 		}
 
@@ -132,14 +139,18 @@ namespace p2sr::sandbox {
 			    variables + "</Variables></Metadata><Offset>" + offset + "</Offset><AttemptCount>" +
 			    std::to_string( history.size( ) ) + "</AttemptCount><AttemptHistory>";
 			double pb_total{ };
+
 			for( const auto& segment : segments )
 				pb_total += segment.second;
+
 			for( std::size_t index = 0; index < history.size( ); ++index ) {
 				const sample_attempt_t& attempt  = history[ index ];
 				const bool              finished = attempt.m_reached == segments.size( );
 				double                  ran      = 20.0;
+
 				for( std::size_t segment = 0; segment < attempt.m_reached; ++segment )
 					ran += segments[ segment ].second + attempt.m_pace;
+
 				text +=
 				    "<Attempt id=\"" + std::to_string( index + 1 ) + "\" started=\"" + lss_date( attempt.m_started ) +
 				    "\" isStartedSynced=\"True\" ended=\"" +
@@ -150,8 +161,10 @@ namespace p2sr::sandbox {
 				               : std::string{ } ) +
 				    "</Attempt>";
 			}
+
 			text += "</AttemptHistory><Segments>";
 			double total{ };
+
 			for( std::size_t segment = 0; segment < segments.size( ); ++segment ) {
 				total += segments[ segment ].second;
 				text += "<Segment><Name>" + std::string{ segments[ segment ].first } +
@@ -162,13 +175,16 @@ namespace p2sr::sandbox {
 				              ? std::string{ }
 				              : "<GameTime>" + lss_time( segments[ segment ].second - 1.7 ) + "</GameTime>" ) +
 				        "</BestSegmentTime><SegmentHistory>";
+
 				for( std::size_t index = 0; index < history.size( ); ++index ) {
 					if( segment < history[ index ].m_reached )
 						text += "<Time id=\"" + std::to_string( index + 1 ) + "\"><GameTime>" +
 						        lss_time( segments[ segment ].second + history[ index ].m_pace ) + "</GameTime></Time>";
 				}
+
 				text += "</SegmentHistory></Segment>";
 			}
+
 			return text + "</Segments><AutoSplitterSettings /></Run>";
 		}
 
@@ -183,8 +199,10 @@ namespace p2sr::sandbox {
 			                               "-Laser over Goo", "-Coffee break",    "-Catapult Intro",
 			                               "-Trust Fling",    "-Pit Flings",      "{The Cold Boot}Fizzler Intro" };
 			std::vector< std::pair< const char*, double > > segments;
+
 			for( std::size_t index = 0; index < std::size( names ); ++index )
 				segments.emplace_back( names[ index ], 38.0 + static_cast< double >( ( index * 37 ) % 29 ) );
+
 			return sample_file( "Single Player", "<Variable name=\"Glitches\">Inbounds</Variable>", segments,
 			                    "00:00:05.0000000" );
 		}
@@ -194,8 +212,10 @@ namespace p2sr::sandbox {
 			constexpr const char* names[]{ "Tube Ride",       "Long Fall", "Underground", "Cave Johnson",
 			                               "Repulsion Intro", "Bomb",      "Jump" };
 			std::vector< std::pair< const char*, double > > segments;
+
 			for( std::size_t index = 0; index < std::size( names ); ++index )
 				segments.emplace_back( names[ index ], 24.0 + static_cast< double >( ( index * 13 ) % 17 ) );
+
 			return sample_file( "Chapter 6", "<Variable name=\"Betsrighter\">Yes</Variable>", segments, "00:00:00" );
 		}
 	}
@@ -207,6 +227,7 @@ namespace p2sr::sandbox {
 		m_import.remove( );
 		m_screen.remove( );
 		m_store.close( );
+
 		if( !m_folder.empty( ) ) {
 			std::error_code error;
 			std::filesystem::remove_all( std::filesystem::u8path( m_folder ), error );
@@ -225,6 +246,7 @@ namespace p2sr::sandbox {
 		m_run_saves = ( path / "saves" ).u8string( );
 		std::ofstream{ path / "save" / "12345" / "quick.sav" } << "sample";
 		std::ofstream{ path / "saves" / "p2sr_containerride.sav" } << "sample";
+
 		if( !m_store.open( m_folder.c_str( ) ) )
 			return false;
 
@@ -248,6 +270,7 @@ namespace p2sr::sandbox {
 		sources.m_saves     = m_saves.c_str( );
 		sources.m_run_saves = m_run_saves.c_str( );
 		sources.m_actions   = { &start_map, &load, nullptr, this };
+
 		// the Board tab: its cache in the throwaway folder; Watch says what
 		// the game would play.
 		sources.m_user_data           = m_folder.c_str( );
@@ -256,26 +279,32 @@ namespace p2sr::sandbox {
 			std::printf( "[ui_sandbox] would play %s (%s)\n", path, title );
 			return true;
 		};
+
 		sources.m_actions.m_open_url = []( void*, const char* url ) {
 			std::printf( "[ui_sandbox] would open %s\n", url );
 			return true;
 		};
+
 		m_stage = stats;
 		m_screen.set_board_transport( &board_answer, this );
 		m_screen.set_demo_transport( &demo_answer, nullptr );
+
 		if( !m_screen.install( sources ) )
 			return false;
 
 		const run_mode_t        mode  = sample_mode( badge );
 		const run_mode::badge_t shown = sample_badge( badge, mode );
 		m_screen.set_badge( shown );
+
 		if( !m_screen.open( ) )
 			return false;
 
 		if( stats == "livesplit" || stats == "livesplit-one" || stats == "livesplit-start" || stats == "imported" )
 			return start_import( stats );
+
 		if( stats.rfind( "board", 0 ) == 0 )
 			return start_board( stats );
+
 		return true;
 	}
 
@@ -292,12 +321,14 @@ namespace p2sr::sandbox {
 		const fullgame::category_t& category = fullgame::categories[ 0 ];
 		char                        key[ max_store_category ]{ };
 		fullgame::store_category( category, key, sizeof( key ) );
+
 		const std::size_t reset_count = stats == "many" ? many_resets : resets;
 		for( std::size_t reset = 0; reset < reset_count; ++reset ) {
 			// the chapters it finished, with their splits.
 			const std::size_t chapters = reached[ reset % ( sizeof( reached ) / sizeof( reached[ 0 ] ) ) ];
 			split_t           splits[ chapter_count ]{ };
 			double            total{ };
+
 			for( std::size_t chapter = 0; chapter < chapters; ++chapter ) {
 				total += chapter_seconds[ chapter ] + 6.0;
 				std::snprintf( splits[ chapter ].m_name, sizeof( splits[ chapter ].m_name ), "Chapter %u",
@@ -312,9 +343,11 @@ namespace p2sr::sandbox {
 			attempt.m_ticks  = ticks( total + 120.0 );
 			m_store.record_attempt( attempt, splits, chapters );
 		}
+
 		for( const auto& offsets : run_offsets ) {
 			split_t splits[ chapter_count ]{ };
 			double  total{ };
+
 			for( std::size_t chapter = 0; chapter < chapter_count; ++chapter ) {
 				total += chapter_seconds[ chapter ] + offsets[ chapter ];
 				std::snprintf( splits[ chapter ].m_name, sizeof( splits[ chapter ].m_name ), "Chapter %u",
@@ -354,6 +387,7 @@ namespace p2sr::sandbox {
 		const std::string& stage  = static_cast< SampleFullgameMenu* >( context )->m_stage;
 		const std::size_t  top    = url.find( "top=" );
 		const std::int32_t places = top != std::string::npos ? std::atoi( url.c_str( ) + top + 4 ) : 0;
+
 		if( stage == "board-long" || stage.rfind( "board-more", 0 ) == 0 ) {
 			const auto late = std::chrono::steady_clock::now( ) + std::chrono::seconds{ 3 };
 			while( places > 100 && stage == "board-more" && std::chrono::steady_clock::now( ) < late ) {
@@ -361,25 +395,32 @@ namespace p2sr::sandbox {
 					response.m_status = os::http_status_t::cancelled;
 					return response;
 				}
+
 				std::this_thread::sleep_for( std::chrono::milliseconds{ 20 } );
 			}
+
 			if( places > 100 && stage == "board-more-failed" ) {
 				response.m_status = os::http_status_t::http_error;
 				response.m_code   = 500;
+
 				return response;
 			}
+
 			body = long_board_answer( places );
 			name = nullptr;
 		}
+
 		if( name ) {
 			const auto file = std::filesystem::path{ __FILE__ }.parent_path( ).parent_path( ).parent_path( ) / "tests" /
 			                  "fixtures" / "speedrun" / name;
 			std::ifstream in{ file, std::ios::binary };
 			body.assign( std::istreambuf_iterator< char >{ in }, std::istreambuf_iterator< char >{ } );
 		}
+
 		if( body.empty( ) ) {
 			response.m_status = os::http_status_t::http_error;
 			response.m_code   = 404;
+
 			return response;
 		}
 
@@ -387,6 +428,7 @@ namespace p2sr::sandbox {
 		response.m_status   = os::http_status_t::ok;
 		response.m_code     = 200;
 		response.m_received = body.size( );
+
 		return response;
 	}
 
@@ -396,6 +438,7 @@ namespace p2sr::sandbox {
 		while( !( request.m_cancel && request.m_cancel->load( ) ) &&
 		       ( !request.m_progress || request.m_progress( request.m_progress_context, total * 45 / 100, total ) ) )
 			std::this_thread::sleep_for( std::chrono::milliseconds{ 20 } );
+
 		response.m_status = os::http_status_t::cancelled;
 		return response;
 	}
@@ -405,10 +448,12 @@ namespace p2sr::sandbox {
 	bool SampleFullgameMenu::start_board( const std::string& stage ) {
 		const bool  long_board = stage == "board-long" || stage.rfind( "board-more", 0 ) == 0;
 		const char* category   = stage == "board-sp" || long_board ? "sp" : "coop_amc";
+
 		for( std::size_t index = 0; index < fullgame::category_count; ++index ) {
 			if( std::strcmp( fullgame::categories[ index ].m_id, category ) == 0 )
 				m_screen.select_category( static_cast< std::int32_t >( index ) );
 		}
+
 		m_screen.show_board( true );
 		const auto deadline = std::chrono::steady_clock::now( ) + std::chrono::seconds{ 10 };
 		for( std::uint64_t frame = 1; m_screen.board( ).m_loading && std::chrono::steady_clock::now( ) < deadline;
@@ -416,6 +461,7 @@ namespace p2sr::sandbox {
 			m_events.dispatch( frame_event_t{ frame, 1.0f / 60.0f, &m_state } );
 			std::this_thread::sleep_for( std::chrono::milliseconds{ 10 } );
 		}
+
 		if( m_screen.board( ).m_loading || m_screen.board( ).m_count == 0 )
 			return false;
 
@@ -426,9 +472,11 @@ namespace p2sr::sandbox {
 			const fullgame::board_pages_t& pages = m_screen.board_pages( );
 			if( !pages.m_asking ) {
 				m_screen.jump_board( static_cast< std::int32_t >( m_screen.board_runs( ) ) - 1 );
+
 				if( pages.m_ended || pages.m_failed || stage == "board-more" )
 					break;
 			}
+
 			m_events.dispatch( frame_event_t{ frame, 1.0f / 60.0f, &m_state } );
 			std::this_thread::sleep_for( std::chrono::milliseconds{ 10 } );
 		}
@@ -436,11 +484,13 @@ namespace p2sr::sandbox {
 		if( stage == "board-download" ) {
 			if( !m_screen.watch_run( 0 ) )
 				return false;
+
 			for( std::uint64_t frame = 1000; frame < 1100 && m_screen.board( ).m_download_percent == 0; ++frame ) {
 				m_events.dispatch( frame_event_t{ frame, 1.0f / 60.0f, &m_state } );
 				std::this_thread::sleep_for( std::chrono::milliseconds{ 10 } );
 			}
 		}
+
 		return true;
 	}
 
@@ -450,37 +500,47 @@ namespace p2sr::sandbox {
 		sources.m_events = &m_events;
 		sources.m_store  = &m_store;
 		sources.m_config = &m_config;
+
 		if( !m_import.install( sources ) )
 			return false;
+
 		// livesplit-start: the review before a file is in it.
 		if( stage == "livesplit-start" )
 			return m_import.open( );
 
 		livesplit_import::lss_run_t run, chapter;
 		std::string                 problem;
+
 		if( !livesplit_import::parse_lss( sample_lss( ), run, problem ) ||
 		    !livesplit_import::parse_lss( sample_chapter_lss( ), chapter, problem ) )
 			return false;
+
 		const bool both = stage == "livesplit";
+
 		if( !m_import.review( std::move( run ), "Portal 2 - Single Player.lss", "Portal 2 - Single Player.lss" ) ||
 		    ( both &&
 		      !m_import.review( std::move( chapter ), "Portal 2 - Chapter 6.lss", "Portal 2 - Chapter 6.lss" ) ) )
 			return false;
+
 		if( both )
 			return m_import.set_page( 0 );
+
 		if( stage == "livesplit-one" )
 			return true;
 
 		// Import, then the screen's runs page and its stats once the store's worker wrote it.
 		const fullgame::category_t& category = fullgame::categories[ 0 ];
+
 		if( !m_import.apply( ) )
 			return false;
+
 		m_import.finish_apply( );
 		const auto      deadline = std::chrono::steady_clock::now( ) + std::chrono::seconds{ 20 };
 		chamber_stats_t chamber{ };
 		while( std::chrono::steady_clock::now( ) < deadline &&
 		       ( !m_store.chamber( category.m_first_map, "fullgame:sp", chamber ) || chamber.m_attempts == 0 ) )
 			std::this_thread::sleep_for( std::chrono::milliseconds{ 10 } );
+
 		m_screen.close( );
 		return m_screen.open( );
 	}
@@ -492,6 +552,7 @@ namespace p2sr::sandbox {
 		                        : "The game would start a run at %s now",
 		               map );
 		static_cast< SampleFullgameMenu* >( context )->m_ui.toast( text, toast_t::success );
+
 		return true;
 	}
 
@@ -501,6 +562,7 @@ namespace p2sr::sandbox {
 		               practice ? "The game would switch to practice and load %s now" : "The game would load %s now",
 		               save );
 		static_cast< SampleFullgameMenu* >( context )->m_ui.toast( text, toast_t::success );
+
 		return true;
 	}
 }

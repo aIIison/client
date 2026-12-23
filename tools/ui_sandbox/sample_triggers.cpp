@@ -22,6 +22,7 @@ namespace p2sr::sandbox {
 			            b      = -near_plane * far_plane / ( far_plane - near_plane );
 			const float aspect = height > 0.0f ? width / height : 1.0f;
 			const float x = -150.0f, y = 0.0f, z = 160.0f;
+
 			return { { { 0, -1, 0, y }, { 0, 0, aspect, -z * aspect }, { a, 0, 0, -x * a + b }, { 1, 0, 0, -x } } };
 		}
 
@@ -30,6 +31,7 @@ namespace p2sr::sandbox {
 			rule.m_name = name;
 			rule.m_kind = kind;
 			rule.m_zone = zone;
+
 			return rule;
 		}
 
@@ -59,6 +61,7 @@ namespace p2sr::sandbox {
 			set.m_rules.push_back( door );
 			set.m_rules.push_back( zone_rule( "Exit", triggers::rule_kind_t::zone,
 			                                  { { 560.0f, 0.0f, 40.0f }, { 96.0f, 160.0f, 80.0f }, 30.0f } ) );
+
 			return set;
 		}
 	}
@@ -69,8 +72,10 @@ namespace p2sr::sandbox {
 	SampleTriggers::~SampleTriggers( ) {
 		m_tools.remove( );
 		m_page.remove( );
+
 		if( m_lines )
 			UiBackend::instance( ).set_screen_lines( nullptr );
+
 		if( !m_folder.empty( ) ) {
 			std::error_code error;
 			std::filesystem::remove_all( std::filesystem::u8path( m_folder ), error );
@@ -91,9 +96,11 @@ namespace p2sr::sandbox {
 		                              { "sp_a1_intro3", "Portal Gun" },       { "sp_a1_intro4", "Smooth Jazz" },
 		                              { "sp_a2_laser_intro", "Laser Intro" }, { "mp_coop_doors", "Doors" },
 		                              { "mp_coop_race_2", "Buttons" } };
+
 		for( const auto& map : base_maps )
 			write_file( triggers::base_path( m_folder.c_str( ), map[ 0 ] ),
 			            triggers::write_set( sample_set( map[ 0 ], map[ 1 ] ) ) );
+
 		write_file( m_folder + "/triggers/base/" + triggers::upstream_file,
 		            triggers::write_upstream( { "a3c59923d2f0b1c4e5f60718293a4b5c6d7e8f90", 1764000000 } ) );
 		write_file( triggers::user_path( m_folder.c_str( ), "sp_a1_intro4" ),
@@ -112,18 +119,23 @@ namespace p2sr::sandbox {
 		page.m_settings  = &m_settings;
 		page.m_user_data = m_folder.c_str( );
 		page.m_state     = &m_state;
+
 		if( !m_page.install( page ) )
 			return false;
+
 		// revert: the player's own set for Smooth Jazz asking before it goes.
 		if( screen == "revert" ) {
 			if( !m_page.open( ) )
 				return false;
+
 			for( std::size_t index = 0; index < m_page.row_count( ); ++index ) {
 				if( std::strcmp( m_page.rows( )[ index ].m_map, "sp_a1_intro4" ) == 0 )
 					return m_page.ask_revert( index );
 			}
+
 			return false;
 		}
+
 		if( screen == "page" || screen == "make" || screen.empty( ) )
 			return m_page.open( );
 
@@ -138,17 +150,21 @@ namespace p2sr::sandbox {
 		if( screen == "ghosts" ) {
 			const ghost::race_t races[]{ ghost::race_t::local_pb, ghost::race_t::world_record,
 			                             ghost::race_t::board_run };
+
 			for( std::size_t index = 0; index < 3; ++index ) {
 				const float    y = 180.0f - 180.0f * static_cast< float >( index );
 				const vector_t feet{ 380.0f, y, 0.0f };
 				vector_t       trail[ ghost::trail_points ];
+
 				for( std::size_t point = 0; point < ghost::trail_points; ++point )
 					trail[ point ] = { feet.m_x - 18.0f * static_cast< float >( point + 1 ),
 					                   y + 6.0f * static_cast< float >( point + 1 ), 0.0f };
+
 				ghost::draw_trail( *m_draw, feet, trail, ghost::trail_points, 1.0f, races[ index ] );
 				ghost::draw_figure( *m_draw, feet, { 0.0f, 20.0f, 0.0f }, false, 1.0f, races[ index ] );
 				ghost::draw_label( *m_draw, feet, false, races[ index ] );
 			}
+
 			return true;
 		}
 
@@ -163,9 +179,12 @@ namespace p2sr::sandbox {
             width              = sample.m_width;
             height             = sample.m_height;
             matrix             = camera( width, height );
+
             return true;
 		};
+
 		tools.m_mode = []( void* ) { return run_mode_t::practice; };
+
 		// the level's entities: the exit door's trigger, and another trigger.
 		// nothing is named like the set's lift, so its rule says so.
 		tools.m_map_entities = []( void*, map_entities_t& entities, const char*& reason ) {
@@ -180,6 +199,7 @@ namespace p2sr::sandbox {
 				entity.m_output_count = outputs;
 				entities.m_entities.push_back( entity );
 			};
+
 			entities = { };
 			map_output_t open{ };
 			copy_text( open.m_target, "@exit_door" );
@@ -188,9 +208,12 @@ namespace p2sr::sandbox {
 			add( "trigger_once", "exit_trigger", { 700.0f, -220.0f, 40.0f }, { 80.0f, 120.0f, 80.0f }, 1 );
 			add( "trigger_multiple", "music_trigger", { 800.0f, 240.0f, 40.0f }, { 96.0f, 96.0f, 80.0f }, 0 );
 			reason = "";
+
 			return true;
 		};
+
 		tools.m_context = this;
+
 		if( !m_tools.install( tools ) )
 			return false;
 
@@ -198,6 +221,7 @@ namespace p2sr::sandbox {
 		m_tools.set_view_enabled( true );
 		m_events.set_available( event_t::entity_input, true );
 		m_events.dispatch( map_loaded_event_t{ m_state.m_map } );
+
 		if( !m_tools.edit( ) )
 			return false;
 
@@ -226,6 +250,7 @@ namespace p2sr::sandbox {
 			m_tools.show_inputs( true );
 
 		share::SharePanel& panel = m_tools.share_panel( );
+
 		if( screen == "share" )
 			panel.open( share::panel_mode_t::exporting );
 		else if( screen == "import" ) {
@@ -247,10 +272,12 @@ namespace p2sr::sandbox {
 
 		m_width  = static_cast< float >( width );
 		m_height = static_cast< float >( height );
+
 		// the sandbox has no scene depth: every frame is drawn whole.
 		screen_frame_t* frame = m_lines->begin( );
 		if( !frame )
 			return;
+
 		m_draw->frame( *frame, camera( m_width, m_height ), m_width, m_height, seconds );
 		m_lines->publish( frame );
 	}

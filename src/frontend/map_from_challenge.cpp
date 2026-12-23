@@ -23,15 +23,19 @@ namespace p2sr {
                 return false;
             std::memcpy( out + length, text, count );
             length += count;
+
             return true;
 		};
+
 		if( !append( "disconnect; map" ) )
 			return false;
+
 		for( int index = 1; index < command.ArgC( ); ++index ) {
 			const char* argument = command.Arg( index );
 			if( std::strpbrk( argument, ";\"\r\n" ) || !append( " " ) || !append( argument ) )
 				return false;
 		}
+
 		out[ length ] = '\0';
 		return true;
 	}
@@ -48,21 +52,26 @@ namespace p2sr {
 		m_sources    = sources;
 		m_forwarding = false;
 		m_instance   = this;
+
 		return m_sources.m_events->add_listener< frame_event_t >( &on_frame, this );
 	}
 
 	void MapFromChallenge::remove( ) {
 		if( m_sources.m_events )
 			m_sources.m_events->remove_listeners( this );
+
 		m_map.remove( );
+
 		if( m_instance == this )
 			m_instance = nullptr;
+
 		m_sources    = { };
 		m_forwarding = false;
 	}
 
 	void MapFromChallenge::fail( const char* why ) {
 		console_print( "[p2sr] map from challenge mode: %s\n", why );
+
 		if( m_sources.m_failed )
 			m_sources.m_failed( m_sources.m_context, why );
 	}
@@ -72,6 +81,7 @@ namespace p2sr {
 			fail( "the engine's map command couldn't be wrapped; a map from challenge mode stays as the game does it" );
 			return false;
 		}
+
 		return true;
 	}
 
@@ -96,20 +106,26 @@ namespace p2sr {
 		if( self->m_forwarding || !needs_disconnect( *self->m_sources.m_state ) ) {
 			self->m_forwarding = false;
 			self->m_map.call_original( command );
+
 			return;
 		}
 
 		char line[ 288 ];
+
 		if( !forward_line( command, line, sizeof( line ) ) ) {
 			self->m_map.call_original( command );
 			return;
 		}
+
 		self->m_forwarding = true;
+
 		if( !self->m_sources.m_run( self->m_sources.m_context, line ) ) {
 			self->m_forwarding = false;
 			self->m_map.call_original( command );
+
 			return;
 		}
+
 		++self->m_forwarded;
 		console_detail( "[p2sr] map from challenge mode: leaving the challenge mode map first\n" );
 	}

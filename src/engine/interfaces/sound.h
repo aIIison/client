@@ -16,6 +16,7 @@ namespace p2sr::sdk {
 	public:
 		static constexpr const char* version{ "IEngineSoundClient003" };
 		static constexpr std::size_t emit_ambient_sound_slot{ 12 };
+
 		// PITCH_NORM in the public SDK's soundflags.h.
 		static constexpr int pitch_normal{ 100 };
 

@@ -50,6 +50,7 @@ namespace p2sr::attempts {
 		chamber_stats_t     m_chamber;  // attempts, finished and the best finished run-mode time
 		const std::int32_t* m_history;  // finished run-mode times, oldest first
 		std::size_t         m_history_count;
+
 		// reset attempts by the number of splits they reached (0 the first
 		// segment); null without a store. the last counts every
 		// attempt that got further.

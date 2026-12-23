@@ -9,18 +9,23 @@ namespace p2sr {
 
 		auto&       listeners = m_listeners[ index ];
 		std::size_t free_slot = m_used[ index ];
+
 		for( std::size_t slot = 0; slot < m_used[ index ]; ++slot ) {
 			if( listeners[ slot ].m_function == function && listeners[ slot ].m_context == context )
 				return false;
+
 			if( !listeners[ slot ].m_function && free_slot == m_used[ index ] )
 				free_slot = slot;
 		}
+
 		if( free_slot == max_listeners )
 			return false;
 
 		listeners[ free_slot ] = { function, context };
+
 		if( free_slot == m_used[ index ] )
 			++m_used[ index ];
+
 		return true;
 	}
 
@@ -32,6 +37,7 @@ namespace p2sr {
 		// clear the slot instead of compacting, so a dispatch in progress never
 		// skips or repeats a listener.
 		auto& listeners = m_listeners[ index ];
+
 		for( std::size_t slot = 0; slot < m_used[ index ]; ++slot )
 			if( listeners[ slot ].m_function == function && listeners[ slot ].m_context == context )
 				listeners[ slot ] = { };
@@ -43,6 +49,7 @@ namespace p2sr {
 	void Events::remove_listeners( void* context ) noexcept {
 		for( std::size_t index = 0; index < event_count; ++index ) {
 			auto& listeners = m_listeners[ index ];
+
 			for( std::size_t slot = 0; slot < m_used[ index ]; ++slot )
 				if( listeners[ slot ].m_function && listeners[ slot ].m_context == context )
 					listeners[ slot ] = { };
@@ -69,8 +76,10 @@ namespace p2sr {
 			return 0;
 
 		std::size_t count = 0;
+
 		for( std::size_t slot = 0; slot < m_used[ index ]; ++slot )
 			count += m_listeners[ index ][ slot ].m_function != nullptr;
+
 		return count;
 	}
 

@@ -7,6 +7,7 @@ namespace p2sr {
 		factor = factor < 0.0f ? 0.0f : ( factor > 1.0f ? 1.0f : factor );
 		const std::uint32_t alpha =
 		    static_cast< std::uint32_t >( static_cast< float >( colour >> 24 ) * factor + 0.5f );
+
 		return ( alpha << 24 ) | ( colour & 0x00FFFFFFu );
 	}
 
@@ -27,17 +28,20 @@ namespace p2sr {
 		float smooth( float from, float to, float value ) noexcept {
 			float fraction = ( value - from ) / ( to - from );
 			fraction       = fraction < 0.0f ? 0.0f : ( fraction > 1.0f ? 1.0f : fraction );
+
 			return fraction * fraction * ( 3.0f - 2.0f * fraction );
 		}
 
 		std::uint32_t over( std::uint32_t top, std::uint32_t bottom ) noexcept {
 			const float top_alpha    = static_cast< float >( top >> 24 ) / 255.0f;
 			const float bottom_alpha = static_cast< float >( bottom >> 24 ) / 255.0f * ( 1.0f - top_alpha );
-			const float alpha        = top_alpha + bottom_alpha;
+
+			const float alpha = top_alpha + bottom_alpha;
 			if( alpha <= 0.0f )
 				return 0;
 
 			std::uint32_t result = static_cast< std::uint32_t >( alpha * 255.0f + 0.5f ) << 24;
+
 			for( int shift = 0; shift < 24; shift += 8 ) {
 				const float channel = ( static_cast< float >( ( top >> shift ) & 0xFFu ) * top_alpha +
 				                        static_cast< float >( ( bottom >> shift ) & 0xFFu ) * bottom_alpha ) /
@@ -63,6 +67,7 @@ namespace p2sr {
 				colour = scale_alpha( colour, width );
 				width  = 1.0f;
 			}
+
 			const float ux = dx / length, uy = dy / length;
 			const float nx = -uy, ny = ux;
 			const float half    = width / 2.0f;
@@ -73,6 +78,7 @@ namespace p2sr {
 			const float         offsets[ 4 ]{ -half - feather, -half, half, half + feather };
 			const std::uint32_t clear = colour & 0x00FFFFFFu;
 			const std::uint32_t colours[ 4 ]{ clear, colour, colour, clear };
+
 			// a world edge: its depth at either end, and pixels along it
 			// from where it starts.
 			const float start_z = depth ? depth->m_from : 0.0f, end_z = depth ? depth->m_to : 0.0f;
@@ -92,6 +98,7 @@ namespace p2sr {
                                              0.0f,
                                              edge };
 			};
+
 			for( int level = 0; level < 3; ++level ) {
 				sink.add( at( false, level ), at( false, level + 1 ), at( true, level + 1 ) );
 				sink.add( at( false, level ), at( true, level + 1 ), at( true, level ) );
@@ -104,6 +111,7 @@ namespace p2sr {
 		                      edge_point_t ( &points )[ rounded_points ] ) noexcept {
 			const float shorter = right - left < bottom - top ? right - left : bottom - top;
 			radius              = radius < 0.0f ? 0.0f : ( radius > shorter / 2.0f ? shorter / 2.0f : radius );
+
 			// clockwise on the screen (y down): top left, top right, bottom
 			// right, bottom left, each a quarter turn of its own.
 			const float centres[ 4 ][ 2 ]{
@@ -112,7 +120,9 @@ namespace p2sr {
 			    { right - radius, bottom - radius },
 			    { left + radius, bottom - radius },
 			};
+
 			std::size_t point = 0;
+
 			for( std::size_t corner = 0; corner < 4; ++corner ) {
 				for( std::size_t step = 0; step <= corner_steps; ++step ) {
 					const float angle = pi + ( static_cast< float >( corner ) +
@@ -140,10 +150,12 @@ namespace p2sr {
 				return false;
 
 			float centre_x = 0, centre_y = 0;
+
 			for( std::size_t point = 0; point < count; ++point ) {
 				centre_x += points[ point ].m_x;
 				centre_y += points[ point ].m_y;
 			}
+
 			centre_x /= static_cast< float >( count );
 			centre_y /= static_cast< float >( count );
 
@@ -155,14 +167,18 @@ namespace p2sr {
 				const edge_point_t& at = points[ point % count ];
 				return { at.m_x + at.m_nx * offset, at.m_y + at.m_ny * offset, depth, colour, 0.0f, 0.0f };
 			};
+
 			const shape_vertex_t centre{ centre_x, centre_y, depth, fill, 0.0f, 0.0f };
+
 			for( std::size_t point = 0; point < count; ++point ) {
 				const std::size_t next = point + 1;
 				sink.add( centre, ring( point, inset, fill ), ring( next, inset, fill ) );
+
 				if( bordered ) {
 					sink.add( ring( point, inset, border ), ring( point, 0.0f, border ), ring( next, 0.0f, border ) );
 					sink.add( ring( point, inset, border ), ring( next, 0.0f, border ), ring( next, inset, border ) );
 				}
+
 				sink.add( ring( point, 0.0f, edge ), ring( point, feather, edge & 0x00FFFFFFu ),
 				          ring( next, feather, edge & 0x00FFFFFFu ) );
 				sink.add( ring( point, 0.0f, edge ), ring( next, feather, edge & 0x00FFFFFFu ),
@@ -178,13 +194,16 @@ namespace p2sr {
 				return a.m_x < b.m_x + b.m_width + gap && b.m_x < a.m_x + a.m_width + gap &&
 				       a_y < b_y + b.m_height + gap && b_y < a_y + a.m_height + gap;
 			};
+
 			for( std::size_t index = 0; index < count; ++index ) {
 				label_box_t& box = boxes[ index ];
 				float        y   = box.m_y;
+
 				// each move puts it above one placed box, which it then never
 				// meets again: at most one move per box before it.
 				for( bool moved = true; moved; ) {
 					moved = false;
+
 					for( std::size_t before = 0; before < index; ++before ) {
 						const label_box_t& placed = boxes[ before ];
 						if( placed.m_placed && placed.m_group == box.m_group && overlap( box, y, placed ) ) {
@@ -193,6 +212,7 @@ namespace p2sr {
 						}
 					}
 				}
+
 				box.m_shift  = box.m_y - y;
 				box.m_placed = box.m_shift <= max_shift;
 			}

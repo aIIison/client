@@ -42,11 +42,13 @@ namespace p2sr {
 		bool plain_map( const char* map ) noexcept {
 			if( !map || !*map || std::strlen( map ) >= sizeof( lobby_state_t::m_map ) )
 				return false;
+
 			for( const char* at = map; *at; ++at ) {
 				const char c = *at;
 				if( !( ( c >= 'a' && c <= 'z' ) || ( c >= 'A' && c <= 'Z' ) || ( c >= '0' && c <= '9' ) || c == '_' ) )
 					return false;
 			}
+
 			return true;
 		}
 
@@ -60,6 +62,7 @@ namespace p2sr {
 		void* steam_interface( const char* name ) {
 			using interface_fn_t = void*(P2SR_CDECL*)( );
 			const auto get       = steam_export< interface_fn_t >( name );
+
 			return get ? get( ) : nullptr;
 		}
 
@@ -73,6 +76,7 @@ namespace p2sr {
 			using count_fn_t = int( P2SR_CDECL* )( void* self, int flags );
 			const auto count = steam_export< count_fn_t >( "SteamAPI_ISteamFriends_GetFriendCount" );
 			const auto index = steam_export< friend_list_t::index_fn_t >( "SteamAPI_ISteamFriends_GetFriendByIndex" );
+
 			return { friends && count && index ? count( friends, friend_flag_immediate ) : -1, index };
 		}
 
@@ -80,11 +84,13 @@ namespace p2sr {
 		std::int32_t game_symbol( void* context, const char* name, bool create, std::int32_t& case_sensitive ) {
 			auto* keys     = static_cast< sdk::IKeyValuesSystem* >( context );
 			case_sensitive = sdk::key_symbols_t::invalid_symbol;
+
 			if( !create )
 				return keys->GetSymbolForString( name, false );
 
 			std::int32_t case_insensitive = sdk::key_symbols_t::invalid_symbol;
 			case_sensitive                = keys->GetSymbolForStringCaseSensitive( case_insensitive, name, true );
+
 			return case_insensitive;
 		}
 
@@ -126,6 +132,7 @@ namespace p2sr {
 		m_sources = sources;
 		m_frames  = 0;
 		m_gave_up = false;
+
 		// connected or not, frames refresh the state after an event.
 		return m_sources.m_events->add_listener< frame_event_t >( &on_frame, this );
 	}
@@ -135,14 +142,17 @@ namespace p2sr {
 			m_sources.m_events->remove_listeners( this );
 
 		const game::frontend_signatures_t& names = game::portal2_frontend_signatures( );
+
 		// at process exit the game's modules may be gone before the client.
 		if( m_subscription && names.matchmaking_module && Module{ names.matchmaking_module } )
 			m_subscription->Unsubscribe( &m_sink );
+
 		if( ( m_callback.m_flags & callback_registered ) != 0 ) {
 			using unregister_fn_t = void( P2SR_CDECL* )( void* callback );
 			if( const auto unregister = steam_export< unregister_fn_t >( "SteamAPI_UnregisterCallback" ) )
 				unregister( &m_callback );
 		}
+
 		hold_auto_start( false );
 
 		m_sources           = { };
@@ -167,6 +177,7 @@ namespace p2sr {
 	void MatchLobby::fail( const char* why ) {
 		m_gave_up = true;
 		console_print( "[p2sr] coop_lobby: %s\n", why );
+
 		if( m_sources.m_failed )
 			m_sources.m_failed( m_sources.m_context, why );
 	}
@@ -174,6 +185,7 @@ namespace p2sr {
 	bool MatchLobby::connect( ) {
 		const game::frontend_signatures_t& names  = game::portal2_frontend_signatures( );
 		const game::engine_signatures_t&   engine = game::portal2_engine_signatures( );
+
 		if( !Module{ names.matchmaking_module } )
 			return false;
 
@@ -188,19 +200,23 @@ namespace p2sr {
 		                                   ? Module{ engine.vstdlib_module }.export_function< key_values_system_fn_t >(
 		                                         names.key_values_system_export )
 		                                   : nullptr;
-		m_key_values_system          = key_values_system ? static_cast< sdk::IKeyValuesSystem* >( key_values_system( ) )
-		                                                 : nullptr;
+
+		m_key_values_system = key_values_system ? static_cast< sdk::IKeyValuesSystem* >( key_values_system( ) )
+		                                        : nullptr;
 		if( !m_key_values_system ) {
 			m_framework = nullptr;
 			fail( "the game's KeyValues system wasn't found; the stock coop lobby stays" );
+
 			return false;
 		}
+
 		m_symbols = { &game_symbol, &game_symbol_name, m_key_values_system };
 
 		sdk::IMatchEventsSubscription* subscription = m_framework->GetEventsSubscription( );
 		if( !subscription ) {
 			m_framework = nullptr;
 			fail( "the match framework's events weren't found; the stock coop lobby stays" );
+
 			return false;
 		}
 
@@ -213,6 +229,7 @@ namespace p2sr {
 
 		connect_steam( );
 		m_dirty = true;
+
 		return true;
 	}
 
@@ -224,16 +241,19 @@ namespace p2sr {
 		const auto friends     = steam_export< interface_fn_t >( "SteamAPI_SteamFriends_v017" );
 		const auto matchmaking = steam_export< interface_fn_t >( "SteamAPI_SteamMatchmaking_v009" );
 		const auto utils       = steam_export< interface_fn_t >( "SteamAPI_SteamUtils_v010" );
-		const auto add         = steam_export< register_fn_t >( "SteamAPI_RegisterCallback" );
+
+		const auto add = steam_export< register_fn_t >( "SteamAPI_RegisterCallback" );
 		if( !friends || !matchmaking || !utils || !add ) {
 			console_print( "[p2sr] coop_lobby: the Steam API's friends and invites weren't found; invite through the "
 			               "Steam overlay\n" );
+
 			return;
 		}
 
 		m_friends     = friends( );
 		m_matchmaking = matchmaking( );
-		m_utils       = utils( );
+
+		m_utils = utils( );
 		if( !m_friends || !m_matchmaking || !m_utils ) {
 			m_friends = m_matchmaking = m_utils = nullptr;
 			return;
@@ -244,6 +264,7 @@ namespace p2sr {
 		m_callback_vmt[ names.steam_callback_run_result_slot ] = reinterpret_cast< void* >( &RunInviteResult );
 		m_callback_vmt[ names.steam_callback_size_slot ]       = reinterpret_cast< void* >( &InviteSize );
 		m_callback                                             = { m_callback_vmt, 0, lobby_invite_callback, this };
+
 		// Steam sets the registered flag and the ID itself.
 		add( &m_callback, lobby_invite_callback );
 	}
@@ -253,9 +274,11 @@ namespace p2sr {
 		if( !lobby.m_subscription ) {
 			if( lobby.m_gave_up || lobby.m_frames++ % find_interval_frames != 0 )
 				return;
+
 			if( !lobby.connect( ) )
 				return;
 		}
+
 		if( lobby.m_dirty )
 			lobby.refresh( );
 	}
@@ -298,30 +321,37 @@ namespace p2sr {
 			const char* state = sdk::key_text( m_symbols, event, "state" );
 			if( std::strcmp( state, "progress" ) == 0 )
 				return;
+
 			if( std::strcmp( state, "error" ) == 0 ) {
 				m_failed = true;
 				copy_text( m_error, m_joining ? "Couldn't join the session: it may be full or gone"
 				                              : "The session reported an error" );
 			}
+
 			m_dirty = true;
-		} else if( std::strcmp( name, "Command::Portal2::ClientReadyToStart" ) == 0 ) {
+		}
+		else if( std::strcmp( name, "Command::Portal2::ClientReadyToStart" ) == 0 ) {
 			// the guest's game is ready for the map: the stock readiness.
 			m_partner_ready = true;
 			m_dirty         = true;
-		} else if( std::strcmp( name, "OnPlayerMachinesDisconnected" ) == 0 ||
-		           std::strcmp( name, "OnPlayerRemoved" ) == 0 ) {
+		}
+		else if( std::strcmp( name, "OnPlayerMachinesDisconnected" ) == 0 ||
+		         std::strcmp( name, "OnPlayerRemoved" ) == 0 ) {
 			m_partner_ready = false;
 			m_dirty         = true;
-		} else if( std::strcmp( name, "OnPlayerMachinesConnected" ) == 0 ||
-		           std::strcmp( name, "OnPlayerUpdated" ) == 0 ) {
+		}
+		else if( std::strcmp( name, "OnPlayerMachinesConnected" ) == 0 ||
+		         std::strcmp( name, "OnPlayerUpdated" ) == 0 ) {
 			m_dirty = true;
-		} else if( std::strcmp( name, "OnEngineDisconnectReason" ) == 0 ) {
+		}
+		else if( std::strcmp( name, "OnEngineDisconnectReason" ) == 0 ) {
 			// the engine left a map with a reason: the server's, a timeout,
 			// or a disconnect command's argument. m_state is still the
 			// session as it was in the map.
 			if( m_sources.m_disconnected )
 				m_sources.m_disconnected( m_sources.m_context,
 				                          disconnect_reason( sdk::key_text( m_symbols, event, "reason" ) ), m_state );
+
 			m_dirty = true;
 		}
 	}
@@ -331,12 +361,16 @@ namespace p2sr {
 	disconnect_reason_t MatchLobby::disconnect_reason( const char* text ) noexcept {
 		if( !text )
 			return disconnect_reason_t::other;
+
 		if( starts_without_case( text, "Partner disconnected" ) )
 			return disconnect_reason_t::partner_left;
+
 		if( starts_without_case( text, "Connection to server timed out" ) )
 			return disconnect_reason_t::connection_lost;
+
 		if( starts_without_case( text, "Server shutting down" ) )
 			return disconnect_reason_t::server_shutdown;
+
 		return disconnect_reason_t::other;
 	}
 
@@ -348,10 +382,13 @@ namespace p2sr {
 	const char* MatchLobby::invite_refusal( const steam_invite_t& invite, int relationship ) noexcept {
 		if( !portal2_game( invite.m_game ) )
 			return "it is for another game";
+
 		if( ( ( invite.m_lobby >> 52 ) & 0xf ) != account_type_chat )
 			return "it isn't for a Steam lobby";
+
 		if( relationship != friend_relationship )
 			return "the sender isn't a friend";
+
 		return nullptr;
 	}
 
@@ -359,9 +396,10 @@ namespace p2sr {
 	// (strangers and bots send those): only a friend's Portal 2 one shows.
 	void MatchLobby::on_invite( const steam_invite_t& steam_invite ) {
 		using relationship_fn_t = int( P2SR_CDECL* )( void* self, std::uint64_t id );
-		const auto  relation    = steam_export< relationship_fn_t >( "SteamAPI_ISteamFriends_GetFriendRelationship" );
-		const int   known       = m_friends && relation ? relation( m_friends, steam_invite.m_from ) : -1;
-		const char* refusal     = invite_refusal( steam_invite, known );
+		const auto relation     = steam_export< relationship_fn_t >( "SteamAPI_ISteamFriends_GetFriendRelationship" );
+		const int  known        = m_friends && relation ? relation( m_friends, steam_invite.m_from ) : -1;
+
+		const char* refusal = invite_refusal( steam_invite, known );
 		if( refusal ) {
 			console_detail( "[p2sr] coop_lobby: an invite was dropped: %s\n", refusal );
 			return;
@@ -370,6 +408,7 @@ namespace p2sr {
 		const std::uint64_t from  = steam_invite.m_from;
 		const std::uint64_t lobby = steam_invite.m_lobby;
 		forget_invite( lobby );
+
 		if( m_invite_count == max_invites ) {
 			std::memmove( m_invites, m_invites + 1, sizeof( lobby_invite_t ) * ( max_invites - 1 ) );
 			--m_invite_count;
@@ -381,6 +420,7 @@ namespace p2sr {
 		const auto  name_of    = steam_export< name_fn_t >( "SteamAPI_ISteamFriends_GetFriendPersonaName" );
 		const char* name       = m_friends && name_of ? name_of( m_friends, from ) : nullptr;
 		copy_text( invite.m_name, name && *name ? name : "A friend" );
+
 		if( m_sources.m_changed )
 			m_sources.m_changed( m_sources.m_context );
 	}
@@ -389,9 +429,11 @@ namespace p2sr {
 		for( std::size_t index = 0; index < m_invite_count; ++index ) {
 			if( m_invites[ index ].m_lobby != lobby )
 				continue;
+
 			std::memmove( m_invites + index, m_invites + index + 1,
 			              sizeof( lobby_invite_t ) * ( m_invite_count - index - 1 ) );
 			--m_invite_count;
+
 			return;
 		}
 	}
@@ -400,6 +442,7 @@ namespace p2sr {
 		const std::size_t count = std::min( capacity, m_invite_count );
 		if( out && count )
 			std::memcpy( out, m_invites + ( m_invite_count - count ), sizeof( lobby_invite_t ) * count );
+
 		return out ? count : 0;
 	}
 
@@ -410,6 +453,7 @@ namespace p2sr {
 	void MatchLobby::read_session( const sdk::key_symbols_t& symbols, const sdk::key_values_t* system,
 	                               const sdk::key_values_t* settings, lobby_state_t& state ) {
 		state = { };
+
 		// the single-player sessions (challenge mode, the campaign) are
 		// offline; only an online coop session is a lobby.
 		if( !equal_without_case( sdk::key_text( symbols, settings, "system/network" ), "LIVE" ) ||
@@ -417,9 +461,10 @@ namespace p2sr {
 			return;
 
 		const char* type = sdk::key_text( symbols, system, "type" );
-		state.m_role     = std::strcmp( type, "host" ) == 0     ? lobby_role_t::host
-		                   : std::strcmp( type, "client" ) == 0 ? lobby_role_t::guest
-		                                                        : lobby_role_t::none;
+
+		state.m_role = std::strcmp( type, "host" ) == 0     ? lobby_role_t::host
+		               : std::strcmp( type, "client" ) == 0 ? lobby_role_t::guest
+		                                                    : lobby_role_t::none;
 		if( state.m_role == lobby_role_t::none )
 			return;
 
@@ -430,6 +475,7 @@ namespace p2sr {
 		state.m_partner  = state.m_machines >= 2;
 		copy_text( state.m_map, sdk::key_text( symbols, settings, "game/map" ) );
 		copy_text( state.m_mode, sdk::key_text( symbols, settings, "game/mode" ) );
+
 		if( !state.m_partner )
 			return;
 
@@ -452,34 +498,42 @@ namespace p2sr {
 		}
 
 		lobby_state_t state{ };
+
 		if( found )
 			read_session( m_symbols, found->GetSessionSystemData( ), found->GetSessionSettings( ), state );
 
 		if( state.m_role != lobby_role_t::none ) {
 			m_joining = false;
 			m_failed  = false;
+
 			// a new lobby or a partner gone: the next guest says it is ready again.
 			if( !state.m_partner || state.m_lobby != m_state.m_lobby )
 				m_partner_ready = false;
+
 			// a guest's partner is the host, who is ready by hosting.
 			state.m_partner_ready = state.m_role == lobby_role_t::guest ? state.m_partner
 			                                                            : m_partner_ready && state.m_partner;
-		} else {
+		}
+		else {
 			m_partner_ready = false;
+
 			if( m_failed ) {
 				m_joining     = false;
 				state.m_phase = lobby_phase_t::failed;
 				copy_text( state.m_error, m_error );
-			} else if( m_joining ) {
+			}
+			else if( m_joining ) {
 				state.m_phase = lobby_phase_t::joining;
 			}
 		}
 
 		hold_auto_start( state.m_role == lobby_role_t::host && m_enabled.load( std::memory_order_relaxed ) );
+
 		if( std::memcmp( &state, &m_state, sizeof( state ) ) == 0 )
 			return;
 
 		m_state = state;
+
 		if( m_sources.m_changed )
 			m_sources.m_changed( m_sources.m_context );
 	}
@@ -509,6 +563,7 @@ namespace p2sr {
 		                 out, size,
 		                 "system { network LIVE access private } game { mode %s map %s } options { action create }",
 		                 mode_text( mode ), map );
+
 		return written > 0 && static_cast< std::size_t >( written ) < size;
 	}
 
@@ -519,17 +574,20 @@ namespace p2sr {
 		sdk::IMatchSession* current = session( );
 		const bool          update  = m_state.m_role == lobby_role_t::host && current;
 		char                text[ 192 ];
+
 		if( !session_text( map, mode, update, text, sizeof( text ) ) )
 			return false;
 
 		if( update ) {
 			if( !call_with_tree( current, &sdk::IMatchSession::UpdateSessionSettings, m_symbols, "settings", text ) )
 				return false;
-		} else {
+		}
+		else {
 			// the framework copies the settings.
 			hold_auto_start( m_enabled.load( std::memory_order_relaxed ) );
 			m_partner_ready = false;
 			m_failed        = false;
+
 			if( !call_with_tree( m_framework, &sdk::IMatchFramework::CreateSession, m_symbols, "settings", text ) )
 				return false;
 		}
@@ -550,6 +608,7 @@ namespace p2sr {
 	bool MatchLobby::leave( ) {
 		m_joining = false;
 		m_failed  = false;
+
 		if( !m_subscription || !session( ) ) {
 			m_dirty = true;
 			return false;
@@ -557,6 +616,7 @@ namespace p2sr {
 
 		m_framework->CloseSession( );
 		m_dirty = true;
+
 		return true;
 	}
 
@@ -575,8 +635,10 @@ namespace p2sr {
 		const bool ran = call_with_tree( m_framework, &sdk::IMatchFramework::MatchSession, m_symbols, "settings",
 		                                 text );
 		m_joining      = ran;
+
 		if( ran )
 			forget_invite( lobby );
+
 		m_dirty = true;
 		return ran;
 	}
@@ -586,6 +648,7 @@ namespace p2sr {
 		using dialog_fn_t  = void( P2SR_CDECL* )( void* self, std::uint64_t lobby );
 		const auto enabled = steam_export< enabled_fn_t >( "SteamAPI_ISteamUtils_IsOverlayEnabled" );
 		const auto dialog  = steam_export< dialog_fn_t >( "SteamAPI_ISteamFriends_ActivateGameOverlayInviteDialog" );
+
 		if( !usable( ) || !m_friends || m_state.m_role != lobby_role_t::host || !m_state.m_lobby || !enabled ||
 		    !dialog || !enabled( m_utils ) )
 			return false;
@@ -606,17 +669,20 @@ namespace p2sr {
 
 	bool MatchLobby::friend_ids( std::vector< std::uint64_t >& ids ) const {
 		ids.clear( );
-		void*      friends = m_friends ? m_friends : steam_interface( "SteamAPI_SteamFriends_v017" );
-		const auto list    = friend_list( friends );
+		void* friends = m_friends ? m_friends : steam_interface( "SteamAPI_SteamFriends_v017" );
+
+		const auto list = friend_list( friends );
 		if( list.m_count < 0 )
 			return false;
 
 		ids.reserve( static_cast< std::size_t >( list.m_count ) );
+
 		for( int at = 0; at < list.m_count; ++at ) {
 			const std::uint64_t id = list.m_index( friends, at, friend_flag_immediate );
 			if( id )
 				ids.push_back( id );
 		}
+
 		return true;
 	}
 
@@ -627,13 +693,15 @@ namespace p2sr {
 		const auto state  = steam_export< state_fn_t >( "SteamAPI_ISteamFriends_GetFriendPersonaState" );
 		const auto name   = steam_export< name_fn_t >( "SteamAPI_ISteamFriends_GetFriendPersonaName" );
 		const auto played = steam_export< played_fn_t >( "SteamAPI_ISteamFriends_GetFriendGamePlayed" );
-		const auto list   = friend_list( m_friends );
+
+		const auto list = friend_list( m_friends );
 		if( !out || !capacity || !state || !name || !played || list.m_count < 0 )
 			return 0;
 
 		// online friends only (persona state 0 is offline), Portal 2 players
 		// first: a full list keeps them.
 		std::size_t found = 0;
+
 		for( int pass = 0; pass < 2; ++pass ) {
 			for( int at = 0; at < list.m_count && found < capacity; ++at ) {
 				const std::uint64_t id = list.m_index( m_friends, at, friend_flag_immediate );
@@ -645,6 +713,7 @@ namespace p2sr {
 				std::uint64_t game{ };
 				const bool    playing = played( m_friends, id, info );
 				std::memcpy( &game, info, sizeof( game ) );
+
 				const bool in_game = playing && portal2_game( game );
 				if( in_game != ( pass == 0 ) )
 					continue;
@@ -659,6 +728,7 @@ namespace p2sr {
 		std::sort( out, out + found, []( const lobby_friend_t& left, const lobby_friend_t& right ) {
 			if( left.m_in_game != right.m_in_game )
 				return left.m_in_game;
+
 			for( const char *a = left.m_name, *b = right.m_name;; ++a, ++b ) {
 				const char x = lowercase( *a ), y = lowercase( *b );
 				if( x != y || !x )
@@ -678,7 +748,8 @@ namespace p2sr {
 		const auto size    = steam_export< size_fn_t >( "SteamAPI_ISteamUtils_GetImageSize" );
 		const auto rgba    = steam_export< rgba_fn_t >( "SteamAPI_ISteamUtils_GetImageRGBA" );
 		void*      friends = m_friends ? m_friends : steam_interface( "SteamAPI_SteamFriends_v017" );
-		void*      utils   = m_utils ? m_utils : steam_interface( "SteamAPI_SteamUtils_v010" );
+
+		void* utils = m_utils ? m_utils : steam_interface( "SteamAPI_SteamUtils_v010" );
 		if( !id || !friends || !utils || !ask || !small || !size || !rgba )
 			return avatar_status_t::none;
 
@@ -695,14 +766,17 @@ namespace p2sr {
 
 		constexpr auto side = static_cast< std::uint32_t >( avatar_t::max_side );
 		std::uint32_t  width{ };
-		std::uint32_t  height{ };
+
+		std::uint32_t height{ };
 		if( !size( utils, image, &width, &height ) || width == 0 || height == 0 || width > side || height > side )
 			return avatar_status_t::none;
+
 		if( !rgba( utils, image, out.m_rgba, static_cast< int >( width * height * 4 ) ) )
 			return avatar_status_t::none;
 
 		out.m_width  = static_cast< std::int32_t >( width );
 		out.m_height = static_cast< std::int32_t >( height );
+
 		return avatar_status_t::ready;
 	}
 
@@ -725,6 +799,7 @@ namespace p2sr {
 		const sdk::key_values_t* system = current->GetSessionSystemData( );
 		if( std::strcmp( sdk::key_text( m_symbols, system, "type" ), "client" ) == 0 )
 			return false;
+
 		if( !call_with_tree( current, &sdk::IMatchSession::UpdateSessionSettings, m_symbols, "settings",
 		                     cheat_mark_delete ) )
 			return false;
@@ -737,29 +812,36 @@ namespace p2sr {
 		sdk::IMatchTitle*    title   = m_framework ? m_framework->GetMatchTitle( ) : nullptr;
 		sdk::IMatchSystem*   system  = m_framework ? m_framework->GetMatchSystem( ) : nullptr;
 		sdk::IPlayerManager* players = system ? system->GetPlayerManager( ) : nullptr;
+
 		return title && players ? maps_complete( title->DescribeTitleDataStorage( ), players->GetLocalPlayer( 0 ) )
 		                        : -1;
 	}
 
 	std::int32_t MatchLobby::maps_complete( const sdk::title_data_field_t* fields, sdk::IPlayerLocal* player ) {
 		static constexpr char prefix[]{ "MP.complete." };
+
 		if( !fields || !player )
 			return -1;
 
 		std::int32_t found{ };
 		std::int32_t complete{ };
+
 		for( const sdk::title_data_field_t* field = fields; field->m_name; ++field ) {
 			if( std::strncmp( field->m_name, prefix, sizeof( prefix ) - 1 ) != 0 )
 				continue;
+
 			const std::uint8_t* block = field->m_size == sdk::title_data_field_t::single_bit && field->m_offset >= 0
 			                                ? player->GetPlayerTitleData( field->m_block )
 			                                : nullptr;
 			if( !block )
 				return -1;
+
 			++found;
+
 			if( ( block[ field->m_offset / 8 ] & ( 1u << ( field->m_offset % 8 ) ) ) != 0 )
 				++complete;
 		}
+
 		return found ? complete : -1;
 	}
 

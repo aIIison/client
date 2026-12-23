@@ -29,6 +29,7 @@ namespace p2sr::sdk {
 			const int remaining = m_references.fetch_sub( 1, std::memory_order_acq_rel ) - 1;
 			if( remaining == 0 )
 				static_cast< derived_t* >( this )->Released( );
+
 			return remaining;
 		}
 

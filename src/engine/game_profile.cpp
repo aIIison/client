@@ -21,12 +21,15 @@ namespace p2sr::game {
 		std::string lower( std::string value ) {
 			std::string out;
 			out.reserve( value.size( ) );
+
 			for( char character : value ) {
 				character = lowercase( character );
 				if( character == '/' && !out.empty( ) && out.back( ) == '/' )
 					continue;
+
 				out += character;
 			}
+
 			return out;
 		}
 
@@ -37,6 +40,7 @@ namespace p2sr::game {
 			const std::string expected = lower( suffix );
 			if( path.size( ) < expected.size( ) )
 				return false;
+
 			return path.compare( path.size( ) - expected.size( ), expected.size( ), expected ) == 0;
 		}
 
@@ -45,11 +49,13 @@ namespace p2sr::game {
 	const profile_t& portal2( ) noexcept {
 		static const profile_t instance{ "Portal 2", &portal2_engine_signatures( ), &portal2_platform_signatures( ),
 		                                 &portal2_fixes_signatures( ), &portal2_frontend_signatures( ) };
+
 		return instance;
 	}
 
 	const profile_t* detect( const portal2_modules_t& modules ) noexcept {
 		g_active = nullptr;
+
 		if( !modules.m_client )
 			return nullptr;
 
@@ -60,6 +66,7 @@ namespace p2sr::game {
 		const std::string client_path = lower( modules.m_client.path( ) );
 		if( path_ends_with( client_path, portal2( ).engine->client_path ) )
 			g_active = &portal2( );
+
 		return g_active;
 	}
 

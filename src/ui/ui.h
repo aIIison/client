@@ -64,6 +64,7 @@ namespace p2sr {
 		void close( const char* screen );
 		void close_all( );
 		bool showing( const char* screen ) const noexcept;
+
 		// appended: takes a screen away. closes it if open, unloads
 		// its document and forgets the id, so opening it again does nothing
 		// until it is added again. adding an id that is there replaces that

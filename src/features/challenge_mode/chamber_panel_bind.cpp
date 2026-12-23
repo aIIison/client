@@ -64,6 +64,7 @@ namespace p2sr::cm {
 		bind.also( m_stats.bind( { m_sources.m_ui, m_sources.m_store }, m_model ) );
 		bind_board( bind );
 		bind_events( bind );
+
 		return bind.m_bound;
 	}
 
@@ -130,6 +131,7 @@ namespace p2sr::cm {
 		dropdown.m_pick    = []( void* context, std::int32_t, std::size_t index ) {
             static_cast< ChamberPanel* >( context )->choose_comparison( index );
 		};
+
 		bind.list( "compare_rows", choice_fields, &m_compare, m_compare_count );
 		bind.also( m_dropdown.bind( *m_sources.m_ui, m_model, dropdown ) );
 

@@ -56,11 +56,13 @@ namespace p2sr::tests {
 				const std::int32_t length = static_cast< std::int32_t >( bytes.size( ) - demos::header_size );
 				std::memcpy( bytes.data( ) + 16 + 1044 + 8, &length, sizeof( length ) );
 			};
+
 			const auto console = []( std::vector< std::uint8_t >& bytes, std::int32_t tick, const char* line ) {
 				add_frame( bytes, 4, tick );
 				add_int( bytes, static_cast< std::int32_t >( std::strlen( line ) + 1 ) );
 				bytes.insert( bytes.end( ), line, line + std::strlen( line ) + 1 );
 			};
+
 			std::vector< std::uint8_t > bytes = demo_bytes( "sp_a1_intro6", -552 );
 			signon( bytes );
 			add_frame( bytes, 3, 0 );
@@ -82,6 +84,7 @@ namespace p2sr::tests {
 			console( saved, -19458, "setpause nomsg" );  // paused and unpaused: plays on
 			console( saved, -19458, "unpause nomsg" );
 			add_frame( saved, 7, -19458 );
+
 			// a coop level's: paused at 5024 for good, its stop at 5211.
 			std::vector< std::uint8_t > coop = demo_bytes( "mp_coop_start", 5211 );
 			signon( coop );
@@ -103,6 +106,7 @@ namespace p2sr::tests {
 			                demos::playback_ticks( paused ) == 5024 &&
 			                demos::playback_ticks( ( folder / "none.dem" ).u8string( ) ) == 0;
 			fs::remove_all( folder, error );
+
 			return ok;
 		}
 
@@ -185,6 +189,7 @@ namespace p2sr::tests {
 			if( !( read && ended && cut && refused && bad_length && not_demo ) )
 				std::printf( "  read=%d ended=%d cut=%d refused=%d bad_length=%d not_demo=%d\n", read, ended, cut,
 				             refused, bad_length, not_demo );
+
 			return read && ended && cut && refused && bad_length && not_demo;
 		}
 
@@ -196,17 +201,22 @@ namespace p2sr::tests {
 				std::int32_t m_tick;
 				float        m_x;
 			};
+
 			const auto played = []( const std::vector< std::uint8_t >& demo ) {
 				std::vector< demos::demo_position_t > positions;
 				std::vector< view_t >                 views;
 				demos::read_positions( demo.data( ), demo.size( ), positions );
+
 				for( const demos::demo_position_t& position : positions )
 					views.push_back( { position.m_tick, position.m_origin.m_x } );
+
 				return views;
 			};
+
 			// the packets the view's speed changes at; every one without a demo.
 			const auto changes = []( const std::vector< view_t >& views ) {
 				std::size_t count{ views.empty( ) ? std::size_t{ 1000 } : 0 };
+
 				for( std::size_t at = 2; at < views.size( ); ++at ) {
 					const float moved = ( views[ at ].m_x - views[ at - 1 ].m_x ) *
 					                    static_cast< float >( views[ at - 1 ].m_tick - views[ at - 2 ].m_tick );
@@ -214,18 +224,22 @@ namespace p2sr::tests {
 					                     static_cast< float >( views[ at ].m_tick - views[ at - 1 ].m_tick );
 					count += std::fabs( moved - before ) > 0.1f ? 1 : 0;
 				}
+
 				return count;
 			};
+
 			const auto recorded = []( std::uint32_t players ) {
 				std::vector< std::uint8_t > demo = demo_bytes( "mp_coop_doors", 200 );
 				add_player( demo, 0, players );
 				add_frame( demo, 3, 0 );
+
 				return demo;
 			};
 
 			// two packets on a tick, then none; a user command with each.
 			const auto clumped = [ & ]( std::uint32_t players ) {
 				std::vector< std::uint8_t > demo = recorded( players );
+
 				for( std::int32_t tick = 1; tick <= 200; ++tick ) {
 					add_server_packet( demo, tick + tick % 2, static_cast< std::uint32_t >( 5000 + tick ),
 					                   { static_cast< float >( tick ) * 4.0f, 0.0f, 0.0f } );
@@ -233,9 +247,11 @@ namespace p2sr::tests {
 					add_int( demo, tick );
 					add_int( demo, 0 );
 				}
+
 				add_frame( demo, 7, 201 );
 				return demo;
 			};
+
 			std::vector< std::uint8_t > host   = clumped( 2 );
 			const std::size_t           before = changes( played( host ) );
 			const bool                  evened = demos::even_playback( host.data( ), host.size( ) ) && before > 100 &&
@@ -250,13 +266,16 @@ namespace p2sr::tests {
 					                    ordered = ordered && frame.m_tick >= last && frame.m_tick <= 202;
 					                    last    = frame.m_tick;
 				                    }
+
 				                    return true;
 			                    } );
 
 			std::vector< std::uint8_t > guest = recorded( 2 );
+
 			for( std::int32_t tick = 3; tick <= 300; tick += 3 )
 				add_server_packet( guest, tick, static_cast< std::uint32_t >( 5000 + tick ),
 				                   { static_cast< float >( tick / 2 ) * 8.0f, 0.0f, 0.0f } );
+
 			const std::size_t stepped = changes( played( guest ) );
 			const bool        paired  = demos::even_playback( guest.data( ), guest.size( ) ) && stepped > 90 &&
 			                    changes( played( guest ) ) <= 2;
@@ -265,11 +284,13 @@ namespace p2sr::tests {
 			std::vector< std::uint8_t >       alone = clumped( 1 );
 			std::vector< std::uint8_t >       empty = recorded( 2 );
 			const std::vector< std::uint8_t > same  = alone;
+
 			const bool left = !demos::even_playback( alone.data( ), alone.size( ) ) && alone == same &&
 			                  !demos::even_playback( empty.data( ), empty.size( ) ) &&
 			                  !demos::even_playback( nullptr, 0 );
 			if( !( evened && ordered && paired && left ) )
 				std::printf( "even playback: evened=%d ordered=%d paired=%d left=%d\n", evened, ordered, paired, left );
+
 			return evened && ordered && paired && left;
 		}
 
@@ -298,6 +319,7 @@ namespace p2sr::tests {
 			const bool plain = demos::even_demo( alone, folder.u8string( ) ) == alone &&
 			                   demos::even_demo( path, ( folder / "none" ).u8string( ) ) == path;
 			fs::remove_all( folder, error );
+
 			return wrote && copies && plain;
 		}
 
@@ -305,8 +327,10 @@ namespace p2sr::tests {
 		// the recording player's slot after the server's text.
 		bool test_coop_demo( ) {
 			std::vector< demos::demo_position_t > positions;
+
 			for( std::int32_t tick = 0; tick <= 30; tick += 3 )
 				positions.push_back( { tick, { static_cast< float >( tick ), 0.0f, 0.0f } } );
+
 			auto run = positions;
 			demos::keep_run( run, 20 );
 			const bool kept = run.size( ) == 8 && run[ 0 ].m_tick == 10 && run[ 0 ].m_origin.m_x == 9.0f &&
@@ -333,6 +357,7 @@ namespace p2sr::tests {
 			const bool told = ticks.size( ) == 3 && demos::demo_tick_at( ticks, 113 ) == 3 &&
 			                  demos::demo_tick_at( ticks, 125 ) == 60 && demos::demo_tick_at( ticks, 1 ) == 0 &&
 			                  ticks[ 0 ].m_acknowledged == 2;
+
 			// the last packet's tick is read behind a text (16, "a") too (#1553).
 			add_packet( demo, 2, 63, { }, 12 );
 			bit_writer_t text;
@@ -342,6 +367,7 @@ namespace p2sr::tests {
 			text.put( 4, 6 );
 			text.put( 133, 32 );
 			std::copy( text.m_bytes.begin( ), text.m_bytes.end( ), demo.end( ) - 12 );
+
 			const bool behind = demos::last_server_tick( demo.data( ), demo.size( ) ) == 133 &&
 			                    demos::last_server_tick( nullptr, 0 ) == -1;
 			if( !silent || !told || !behind )
@@ -351,8 +377,10 @@ namespace p2sr::tests {
 				std::vector< std::uint8_t > bytes = demo_bytes( "mp_coop_doors", 10 );
 				add_player( bytes, slot, players );
 				add_frame( bytes, 7, 10 );
+
 				return demos::recorded_robot( bytes.data( ), bytes.size( ) );
 			};
+
 			const bool robots = recorded( 0, 2 ) == robot_t::blue && recorded( 1, 2 ) == robot_t::orange &&
 			                    recorded( 0, 1 ) == robot_t::none &&
 			                    demos::recorded_robot( nullptr, 0 ) == robot_t::none;
@@ -368,29 +396,37 @@ namespace p2sr::tests {
 				made.m_slot             = slot;
 				made.m_command.m_number = number;
 				made.m_command.m_tick   = tick_count;
+
 				return made;
 			};
+
 			// commands 1000 on, one a tick from tick_count 300; another
 			// slot's and one without a tick_count don't count.
 			std::vector< demos::demo_usercmd_t > commands;
+
 			for( std::int32_t index = 0; index < 400; ++index )
 				commands.push_back( command( 0, 1000 + index, 300 + index ) );
+
 			commands.push_back( command( 1, 5000, 300 ) );
 			commands.push_back( command( 0, 6000, 0 ) );
 
 			// a host's: packet S says it had the command of tick S - 1.
 			std::vector< demos::server_tick_t > host;
+
 			for( std::int32_t server = 301; server < 700; ++server )
 				host.push_back( { server, server, 1000 + server - 301 } );
+
 			// a guest's: a packet every three ticks, each with the commands
 			// up to 4 ticks back, or 5 or 6 when the network held them; one
 			// second only ever late, and packets naming no command of the
 			// demo (another slot's, one long gone).
 			std::vector< demos::server_tick_t > guest;
+
 			for( std::int32_t server = 306; server < 700; server += 3 ) {
 				const std::int32_t late = server >= 480 && server < 540 ? 7 : 4 + server / 3 % 3;
 				guest.push_back( { server, server, 1000 + server - 1 - late - 300 } );
 			}
+
 			guest.push_back( { 700, 700, 5000 } );
 			guest.push_back( { 701, 701, 6000 } );
 			guest.push_back( { 702, 702, 12 } );
@@ -399,6 +435,7 @@ namespace p2sr::tests {
 			// before they were made, or more than half a second after.
 			const std::vector< demos::server_tick_t > none{
 			    { 400, 400, 5000 }, { 401, 401, 1200 }, { 402, 402, 1001 } };
+
 			const bool lag = demos::command_lag( commands, host ) == 0 && demos::command_lag( commands, guest ) == 4 &&
 			                 demos::command_lag( commands, none ) == -1 && demos::command_lag( { }, host ) == -1 &&
 			                 demos::command_lag( commands, { } ) == -1;
@@ -415,6 +452,7 @@ namespace p2sr::tests {
 			moments[ 1 ].m_tick         = 2;
 			moments[ 1 ].m_command_tick = 1017;
 			demos::take_server_ticks( moments, spike );
+
 			const bool ran = moments[ 0 ].m_command_tick == 1009 && moments[ 1 ].m_command_tick == 1012 &&
 			                 demos::ran_tick( spike, 1004 ) == 1011 && demos::ran_tick( spike, 1006 ) == 1012 &&
 			                 demos::ran_tick( spike, 1002 ) == -1 && demos::ran_tick( spike, 1007 ) == -1 &&
@@ -422,6 +460,7 @@ namespace p2sr::tests {
 			if( !ran )
 				std::printf( "    command lag: a late packet's moment at %d, its shot at %d\n",
 				             moments[ 1 ].m_command_tick, demos::ran_tick( spike, 1004 ) );
+
 			return lag && ran;
 		}
 
@@ -439,8 +478,10 @@ namespace p2sr::tests {
 				made.m_server_tick = static_cast< std::uint32_t >( 1000 + tick );
 				made.m_conditions  = conditions;
 				made.m_taunt       = taunt;
+
 				return made;
 			};
+
 			coop_packet_t start = packet( 100, 0, "" );
 			start.m_enters      = true;
 			add_coop_packet( demo, start );
@@ -494,6 +535,7 @@ namespace p2sr::tests {
 				std::printf(
 				    "    partner signals: read %d (%zu) ping %d point %d taunt %d refused %d alone %d names %d\n", read,
 				    signals.size( ), ping, point, taunt, refused, alone, names );
+
 			return ping && point && taunt && refused && alone && names;
 		}
 
@@ -513,11 +555,15 @@ namespace p2sr::tests {
 			info.put( 2, 8 );
 			info.put_float( 1.0f / 60.0f );
 			info.put( 'w', 8 );
+
 			for( int text = 0; text < 4; ++text )
 				info.put_string( "" );
+
 			add_message_frame( bytes, 1, -1, { }, info );
+
 			if( baseline_in_packet ) {  // the two tables' creation: no entries yet
 				bit_writer_t created;
+
 				for( const char* name : { "downloadables", "instancebaseline" } ) {
 					created.put( 12, 6 );
 					created.put_string( name );
@@ -527,6 +573,7 @@ namespace p2sr::tests {
 					created.put( 0, 1 );
 					created.put( 0, 2 );
 				}
+
 				add_message_frame( bytes, 1, -1, { }, created );
 			}
 
@@ -540,12 +587,14 @@ namespace p2sr::tests {
                 tables.put_float( 1.0f );
                 tables.put( bits, 7 );
 			};
+
 			const auto table = [ & ]( const char* name, std::uint32_t props ) {
 				tables.put( 1, 1 );
 				tables.put( 0, 1 );
 				tables.put_string( name );
 				tables.put( props, 10 );
 			};
+
 			table( "DT_World", 1 );
 			prop( 0, "m_nWorld", 1, 4 );
 			table( "DT_Portal_Player", 1 );
@@ -563,11 +612,13 @@ namespace p2sr::tests {
 			const char* classes[][ 2 ]{ { "CWorld", "DT_World" },
 			                            { "CPortal_Player", "DT_Portal_Player" },
 			                            { "CPropWeightedCube", "DT_PropWeightedCube" } };
+
 			for( std::uint32_t index = 0; index < 3; ++index ) {
 				tables.put( index, 16 );
 				tables.put_string( classes[ index ][ 0 ] );
 				tables.put_string( classes[ index ][ 1 ] );
 			}
+
 			add_frame( bytes, 6, 0 );
 			add_int( bytes, static_cast< std::int32_t >( tables.m_bytes.size( ) ) );
 			bytes.insert( bytes.end( ), tables.m_bytes.begin( ), tables.m_bytes.end( ) );
@@ -576,10 +627,12 @@ namespace p2sr::tests {
 			// world's middle).
 			bit_writer_t baseline;
 			baseline.put( 1, 1 );
+
 			for( std::uint32_t field = 0; field < 4; ++field ) {
 				baseline.put( 1, 1 );
 				baseline.put( field == 0 ? 5u : 512u, field == 0 ? 5 : 10 );
 			}
+
 			baseline.put( 0, 2 );
 			baseline.put( 127, 7 );
 			baseline.put( 127, 7 );
@@ -590,17 +643,21 @@ namespace p2sr::tests {
 			strings.put( 0, 1 );
 			strings.put_string( "instancebaseline" );
 			strings.put( baseline_in_packet ? 0u : 1u, 16 );
+
 			if( !baseline_in_packet ) {
 				strings.put_string( "2" );
 				strings.put( 1, 1 );
 				strings.put( static_cast< std::uint32_t >( baseline.m_bytes.size( ) ), 16 );
+
 				for( const std::uint8_t byte : baseline.m_bytes )
 					strings.put( byte, 8 );
 			}
+
 			strings.put( 0, 1 );
 			add_frame( bytes, 9, 0 );
 			add_int( bytes, static_cast< std::int32_t >( strings.m_bytes.size( ) ) );
 			bytes.insert( bytes.end( ), strings.m_bytes.begin( ), strings.m_bytes.end( ) );
+
 			if( !baseline_in_packet )
 				return;
 
@@ -622,8 +679,10 @@ namespace p2sr::tests {
 			entries.put_string( "" );
 			entries.put( 1, 1 );
 			entries.put( static_cast< std::uint32_t >( baseline.m_bytes.size( ) ), 14 );
+
 			for( const std::uint8_t byte : baseline.m_bytes )
 				entries.put( byte, 8 );
+
 			bit_writer_t update;
 			update.put( 13, 6 );
 			update.put( 1, 5 );
@@ -655,14 +714,18 @@ namespace p2sr::tests {
                     out.put( 1, 1 );
                     out.put( static_cast< std::uint32_t >( index - last - 1 ), 3 );
                 }
+
                 last = index;
 			};
+
 			const auto end = [ & ]( bit_writer_t& out ) {
 				out.put( 0, 2 );
 				out.put( 127, 7 );
 				out.put( 127, 7 );
 			};
+
 			std::int32_t entity{ -1 };
+
 			// the player enters with the cube, holding nothing.
 			if( packet.m_attached >= 0 || packet.m_enters ) {
 				++updated;
@@ -670,10 +733,12 @@ namespace p2sr::tests {
 				entity = 2;
 				entities.put( 0, 1 );
 				entities.put( packet.m_enters ? 1u : 0u, 1 );
+
 				if( packet.m_enters ) {
 					entities.put( 1, 2 );
 					entities.put( 0, 10 );
 				}
+
 				entities.put( 1, 1 );
 				std::int32_t last{ -1 };
 				fields( entities, last, 0 );
@@ -681,36 +746,45 @@ namespace p2sr::tests {
 				              21 );
 				end( entities );
 			}
+
 			if( packet.m_enters || packet.m_cell_x >= 0 || packet.m_offset.m_x >= 0.0f || packet.m_awake >= 0 ) {
 				++updated;
 				entities.put( static_cast< std::uint32_t >( 5 - entity - 1 ), 6 );
 				entities.put( 0, 1 );
 				entities.put( packet.m_enters ? 1u : 0u, 1 );
+
 				if( packet.m_enters ) {
 					entities.put( 2, 2 );
 					entities.put( 0, 10 );
 				}
+
 				entities.put( 1, 1 );
 				std::int32_t last{ -1 };
+
 				if( packet.m_cell_x >= 0 ) {
 					fields( entities, last, 1 );
 					entities.put( static_cast< std::uint32_t >( packet.m_cell_x ), 10 );
 				}
+
 				if( packet.m_offset.m_x >= 0.0f ) {
 					fields( entities, last, 4 );
+
 					for( const float part : { packet.m_offset.m_x, packet.m_offset.m_y, packet.m_offset.m_z } ) {
 						entities.put( static_cast< std::uint32_t >( part ), 5 );
 						entities.put( static_cast< std::uint32_t >( ( part - std::floor( part ) ) * 32.0f ), 5 );
 					}
+
 					fields( entities, last, 5 );
 					entities.put_float( 0.0f );
 					entities.put_float( packet.m_yaw );
 					entities.put_float( 0.0f );
 				}
+
 				if( packet.m_awake >= 0 ) {
 					fields( entities, last, 6 );
 					entities.put( static_cast< std::uint32_t >( packet.m_awake ), 1 );
 				}
+
 				end( entities );
 			}
 
@@ -752,11 +826,14 @@ namespace p2sr::tests {
 			std::vector< demos::object_place_t > objects;
 			const bool read = demos::read_carried( demo.data( ), demo.size( ), carried, nullptr, &objects ) &&
 			                  carried.size( ) == 2;
+
 			// every place of it, and whose hands it was in when.
 			std::string went;
+
 			for( const demos::object_place_t& one : objects )
 				went += std::to_string( one.m_place.m_tick ) + "mhdg"[ static_cast< std::size_t >( one.m_event ) ] +
 				        ' ';
+
 			const auto at = [ & ]( std::size_t index, std::int32_t tick, float x, float y, float z, float yaw ) {
 				const std::vector< demos::demo_moment_t >& path = carried[ index ].m_path;
 				return std::any_of( path.begin( ), path.end( ), [ & ]( const demos::demo_moment_t& point ) {
@@ -764,6 +841,7 @@ namespace p2sr::tests {
 					       point.m_position.m_z == z && point.m_angles.m_y == yaw;
 				} );
 			};
+
 			const bool first = read && carried[ 0 ].m_entity == 5 &&
 			                   std::strcmp( carried[ 0 ].m_class, "CPropWeightedCube" ) == 0 &&
 			                   carried[ 0 ].m_picked == 1110 && carried[ 0 ].m_held == 1116 &&
@@ -818,14 +896,17 @@ namespace p2sr::tests {
 			std::vector< std::uint8_t > single = demo_bytes( "sp_a1_intro1", 10 );
 			add_frame( single, 7, 10 );
 			const bool alone = !demos::read_carried( single.data( ), single.size( ), carried ) && carried.empty( );
+
 			const bool every = went == "1100m 1110h 1113m 1116m 1119d 1119m 1122m 1125m 1130h 1140m " &&
 			                   objects[ 2 ].m_place.m_position.m_x == 36.5f;
 			if( !every )
 				std::printf( "    partner carried: objects %s\n", went.c_str( ) );
+
 			if( !( first && second && cells && others && updated && returned && alone ) )
 				std::printf( "    partner carried: read %d (%zu) first %d second %d cells %d others %d updated %d "
 				             "returned %d alone %d\n",
 				             read, carried.size( ), first, second, cells, others, updated, returned, alone );
+
 			return first && second && cells && others && updated && returned && alone && every;
 		}
 
@@ -843,8 +924,10 @@ namespace p2sr::tests {
 		bool test_prune( ) {
 			demo_t      index[ 5 ]{ };
 			const char* files[]{ "e.dem", "d.dem", "c.dem", "b.dem", "a.dem" };  // newest first
+
 			for( int entry = 0; entry < 5; ++entry )
 				copy_text( index[ entry ].m_file, files[ entry ] );
+
 			index[ 1 ].m_pb = true;
 			index[ 4 ].m_pb = true;
 
@@ -871,14 +954,19 @@ namespace p2sr::tests {
 				m_recording = true;
 				m_open      = true;  // the full update it asks for comes in a few ticks
 				++m_starts;
+
 				return true;
 			}
+
 			void stop( ) override {
 				++m_stops;
+
 				if( m_open )
 					close( false );
+
 				m_recording = false;
 			}
+
 			void set_closed_listener( closed_fn_t closed, void* context ) override {
 				m_closed  = closed;
 				m_context = context;
@@ -888,18 +976,22 @@ namespace p2sr::tests {
 			void sign_on_new( ) {
 				if( !m_open )
 					return;
+
 				close( true );
 				++m_file;
 				++m_continued;
 			}
+
 			// SIGNONSTATE_FULL: a recording going on opens its next file.
 			void full_update( ) {
 				m_open = m_recording;
 			}
+
 			// the engine stops the recording itself: a disconnect, `stop`.
 			void engine_stop( ) {
 				if( m_open )
 					close( false );
+
 				m_recording = false;
 			}
 
@@ -918,6 +1010,7 @@ namespace p2sr::tests {
 				const std::string path = ( m_folder / file ).u8string( );
 				const std::vector< std::uint8_t > bytes = demo_bytes( "sp_a1_intro2", 565 );
 				write_file( path, std::string( bytes.begin( ), bytes.end( ) ) );
+
 				if( m_closed )
 					m_closed( m_context, path.c_str( ), continues );
 			}
@@ -975,6 +1068,7 @@ namespace p2sr::tests {
 				store.close( );  // the store's writes land; then the next prune sees them
 				store.open( user.c_str( ) );
 			}
+
 			const bool pruned = fs::exists( first ) &&
 			                    !fs::exists( root / "demos" / "sp_a1_intro2_20231114-221321_reset.dem" ) &&
 			                    fs::exists( root / "demos" / "sp_a1_intro2_20231114-221322_reset.dem" ) &&
@@ -983,8 +1077,10 @@ namespace p2sr::tests {
 			demo_t            index[ 8 ]{ };
 			const std::size_t count   = store.demos( "sp_a1_intro2", index, 8 );
 			bool              pb_kept = false;
+
 			for( std::size_t entry = 0; entry < count; ++entry )
 				pb_kept = pb_kept || ( index[ entry ].m_pb && index[ entry ].m_ticks == 565 );
+
 			const bool indexed = count == 3 && pb_kept;
 
 			// another tool (SAR) already records: no second recording.
@@ -1002,9 +1098,11 @@ namespace p2sr::tests {
 
 			demos.remove( );
 			store.close( );
+
 			if( !( ok && pruned && indexed && coexist && disabled ) )
 				std::printf( "  ok=%d pruned=%d indexed=%d (count %zu) coexist=%d disabled=%d\n", ok, pruned, indexed,
 				             count, coexist, disabled );
+
 			return ok && pruned && indexed && coexist && disabled;
 		}
 
@@ -1056,9 +1154,11 @@ namespace p2sr::tests {
 			ok = ok && demos.recording( ) && demos.finished_demo( ).empty( );
 
 			demos.remove( );
+
 			if( !ok )
 				std::printf( "  stops=%d starts=%d finished=%s\n", recorder.m_stops, recorder.m_starts,
 				             demos.finished_demo( ).c_str( ) );
+
 			return ok;
 		}
 
@@ -1084,22 +1184,27 @@ namespace p2sr::tests {
 			                     "fullgame/sp/b_reset/01_a.dem",
 			                     "fullgame/sp/a_9-41/01_a.dem",
 			                     "y.dem" };  // newest first
+
 			for( int entry = 0; entry < 8; ++entry )
 				copy_text( index[ entry ].m_file, files[ entry ] );
+
 			index[ 6 ].m_pb = true;  // one PB demo keeps its whole folder
 
 			// keep two: the newest folder and z stay; b's folder goes whole, y goes.
 			const std::vector< std::string > prune    = demos::to_prune( index, 8, 2 );
 			const std::vector< std::string > expected = { "fullgame/sp/b_reset/02_b.dem",
 			                                              "fullgame/sp/b_reset/01_a.dem", "y.dem" };
+
 			// keep one: z goes too.
 			const std::vector< std::string > tighter = demos::to_prune( index, 8, 1 );
+
 			const bool ok = prune == expected && tighter.size( ) == 4 && tighter[ 0 ] == "z.dem" &&
 			                demos::to_prune( index, 8, 0 ).empty( );
 			if( !ok ) {
 				for( const std::string& file : prune )
 					std::printf( "  pruned %s\n", file.c_str( ) );
 			}
+
 			return ok;
 		}
 
@@ -1120,15 +1225,21 @@ namespace p2sr::tests {
 		bool run_holds( const fs::path& folder, const std::vector< std::string >& names ) {
 			std::vector< std::string > found;
 			std::error_code            error;
+
 			for( const auto& entry : fs::directory_iterator( folder, error ) )
 				found.push_back( entry.path( ).filename( ).u8string( ) );
+
 			std::sort( found.begin( ), found.end( ) );
+
 			if( found != names ) {
 				std::printf( "  %s holds %zu demos:", folder.u8string( ).c_str( ), found.size( ) );
+
 				for( const std::string& name : found )
 					std::printf( " %s", name.c_str( ) );
+
 				std::printf( "\n" );
 			}
+
 			return found == names;
 		}
 
@@ -1193,6 +1304,7 @@ namespace p2sr::tests {
 				store.close( );
 				store.open( user.c_str( ) );
 			}
+
 			const fs::path older = root / "demos" / "fullgame" / "sp" / "20231114-221323_reset";
 			const fs::path newer = root / "demos" / "fullgame" / "sp" / "20231114-221325_reset";
 			const bool     reset = !fs::exists( older ) &&
@@ -1202,11 +1314,13 @@ namespace p2sr::tests {
 			demo_t            index[ 16 ]{ };
 			const std::size_t count = store.demos( nullptr, index, 16 );
 			std::size_t       pbs   = 0;
+
 			for( std::size_t entry = 0; entry < count; ++entry )
 				pbs += index[ entry ].m_pb && index[ entry ].m_ticks == 1565 &&
 				               std::strncmp( index[ entry ].m_file, "fullgame/sp/20231114-221320_26-08/", 34 ) == 0
 				           ? 1
 				           : 0;
+
 			const bool indexed = count == 5 && pbs == 3 &&
 			                     std::strcmp( index[ 0 ].m_file,
 			                                  "fullgame/sp/20231114-221325_reset/02_sp_a1_intro2.dem" ) == 0;
@@ -1218,9 +1332,11 @@ namespace p2sr::tests {
 
 			demos.remove( );
 			store.close( );
+
 			if( !( ok && reset && indexed && chamber ) )
 				std::printf( "  ok=%d reset=%d indexed=%d (count %zu, pbs %zu) chamber=%d\n", ok, reset, indexed, count,
 				             pbs, chamber );
+
 			return ok && reset && indexed && chamber;
 		}
 
@@ -1244,6 +1360,7 @@ namespace p2sr::tests {
 
 			events.dispatch( level_start_event_t{ "sp_a1_intro1", 100 } );
 			events.dispatch( timer_start_event_t{ timer_kind_t::fullgame, "sp_a1_intro1", "fullgame:sp", 160 } );
+
 			// a reload: the level ends, the file rolls over, the level restarts.
 			events.dispatch( level_end_event_t{ "sp_a1_intro1", 400 } );
 			recorder.sign_on_new( );
@@ -1268,9 +1385,11 @@ namespace p2sr::tests {
 			ok = ok && run_holds( run, { "01_sp_a1_intro1.dem", "02_sp_a1_intro1.dem", "03_sp_a1_intro2.dem" } );
 
 			demos.remove( );
+
 			if( !ok )
 				std::printf( "  starts=%d stops=%d continued=%d\n", recorder.m_starts, recorder.m_stops,
 				             recorder.m_continued );
+
 			return ok;
 		}
 
@@ -1307,6 +1426,7 @@ namespace p2sr::tests {
 			play_level( events, recorder, "sp_a2_laser_stairs", 100 );
 			events.dispatch( map_loaded_event_t{ "sp_a2_dual_lasers" } );
 			events.dispatch( timer_finish_event_t{ timer_kind_t::fullgame, 1000, 1.0f / 60.0f, 1000.0 / 60.0 } );
+
 			// the next map is no part of it.
 			play_level( events, recorder, "sp_a2_dual_lasers", 100 );
 			demos.flush( );
@@ -1324,8 +1444,10 @@ namespace p2sr::tests {
 
 			demos.remove( );
 			store.close( );
+
 			if( !( ok && no_pb ) )
 				std::printf( "  ok=%d no_pb=%d (count %zu)\n", ok, no_pb, count );
+
 			return ok && no_pb;
 		}
 
@@ -1336,6 +1458,7 @@ namespace p2sr::tests {
 			const setting_id_t setting = config.find( "demos_keep" );
 			ok                         = ok && setting != invalid_setting && config.set_integer( setting, 7 ) &&
 			     demos::keep_setting( config ) == 7;
+
 			return ok && config.set_integer( setting, 0 ) && demos::keep_setting( config ) == 0;
 		}
 
@@ -1350,6 +1473,7 @@ namespace p2sr::tests {
 			                                      "C:\\data\\demos" ) == "fullgame/any/01_sp_a1_intro3.dem" &&
 			                   demos::index_name( "/data/cache/run.dem", "/data/demos" ).empty( ) &&
 			                   demos::index_name( "/data/demosx/run.dem", "/data/demos" ).empty( );
+
 			// a board run outside the folder is one; a fullgame run's demo
 			// downloaded from speedrun.com, on a chamber's map, isn't (#1475).
 			const bool kinds = demos::challenge_mode_demo( "sp_a1_intro3", "sp_a1_intro3_x.dem", false ) &&
@@ -1374,22 +1498,26 @@ namespace p2sr::tests {
 			std::error_code   error;
 			fs::create_directories( fs::u8path( demos ), error );
 			Store store;
+
 			if( !write_file( demos + "/" + file, walking_demo( "sp_a1_intro3" ) ) ||
 			    !write_file( demos + "/credits.dem", walking_demo( "sp_a5_credits" ) ) ||
 			    !write_walk_set( user_data.c_str( ), "sp_a1_intro3" ) || !store.open( user_data.c_str( ) ) )
 				return false;
+
 			demo_t indexed{ };
 			copy_text( indexed.m_file, file );
 			copy_text( indexed.m_map, "sp_a1_intro3" );
 			indexed.m_ticks = 40;
 			store.record_demo( indexed );
 			store.close( );
+
 			if( !store.open( user_data.c_str( ) ) )
 				return false;
 
 			Events            events;
 			timer::Timer      timer;
 			demos::WatchedRun watched;
+
 			if( !timer.install( { &events, &store, nullptr } ) ||
 			    !watched.install( { &timer, &store, demos, user_data } ) )
 				return false;
@@ -1409,6 +1537,7 @@ namespace p2sr::tests {
                 state.m_tick = tick;
                 events.dispatch( frame_event_t{ ++frame, 0.016f, &state } );
 			};
+
 			state.m_interval_per_tick = 1.0f / 60.0f;
 			state.m_demo_playback     = true;
 			std::snprintf( state.m_map, sizeof( state.m_map ), "sp_a1_intro3" );
@@ -1430,6 +1559,7 @@ namespace p2sr::tests {
 			timer.remove( );
 			store.close( );
 			chamber_stats_t stats{ };
+
 			const bool untouched = store.open( user_data.c_str( ) ) && !store.chamber( "sp_a1_intro3", "cm", stats );
 			if( !( names && kinds && times && other && armed && started && door && done && untouched ) )
 				std::printf( "  names=%d kinds=%d times=%d other=%d armed=%d started=%d door=%d done=%d untouched=%d "
@@ -1452,6 +1582,7 @@ namespace p2sr::tests {
 			                                                  { 102, 6.0f / 60.0f, false, true },
 			                                                  { 129, 33.0f / 60.0f, false, true } };
 			std::vector< demos::server_tick_t >        ticks;
+
 			for( std::int32_t tick = 0; tick < 30; ++tick )
 				ticks.push_back( { tick, tick + 100, 0 } );
 
@@ -1476,8 +1607,10 @@ namespace p2sr::tests {
 			// the player walks 10 units a tick from x 5: in the Door zone (x 90
 			// to 110) from the demo's tick 9, Exit (190 to 210) from 19.
 			std::vector< demos::demo_position_t > positions;
+
 			for( std::int32_t tick = 0; tick < 30; ++tick )
 				positions.push_back( { tick, { static_cast< float >( tick ) * 10.0f + 5.0f, 0.0f, 0.0f } } );
+
 			std::vector< demos::demo_position_t > placed = positions;
 			demos::keep_run_from( placed, -4 );
 			const bool kept = placed.size( ) == 31 && placed.front( ).m_tick == -4 &&
@@ -1487,12 +1620,16 @@ namespace p2sr::tests {
 			const std::string       root = folder.path( );
 			triggers::trigger_set_t set;
 			std::string             error;
+
 			if( !write_walk_set( root.c_str( ), "sp_a1_intro3" ) ||
 			    !triggers::load_for_map( root.c_str( ), "sp_a1_intro3", set, error ) )
 				return false;
+
 			std::vector< triggers::replay_point_t > points;
+
 			for( const demos::demo_position_t& position : placed )
 				points.push_back( { position.m_tick, position.m_origin } );
+
 			split_t           splits[ 4 ]{ };
 			const std::size_t count = triggers::replay_splits( set, timer::cm_category, points.data( ), points.size( ),
 			                                                   splits, 4 );
@@ -1524,6 +1661,7 @@ namespace p2sr::tests {
 				             "%d) cut %d untimed %d\n",
 				             before, later, inside, restart, none, kept, zones, static_cast< unsigned >( count ),
 				             splits[ 0 ].m_ticks, splits[ 1 ].m_ticks, cut, untimed );
+
 			return before && later && inside && restart && none && kept && zones && cut && untimed;
 		}
 
@@ -1566,15 +1704,19 @@ namespace p2sr::tests {
 			demos::begin_start_fix( fix, first );
 			bool ok = fix_frame( fix, false, 0, false, true ) == action_t::none &&
 			          fix_frame( fix, false, 0 ) == action_t::none;
+
 			for( std::int32_t tick = 0; tick < first + 3; ++tick )
 				ok = ok && fix_frame( fix, true, tick ) == action_t::none;
+
 			ok = ok && fix_frame( fix, true, first + 3 ) == action_t::skip &&
 			     fix.m_phase == demos::start_phase_t::skipping;
+
 			// the command runs next frame; then the reload.
 			ok = ok && fix_frame( fix, true, first + 4 ) == action_t::none &&
 			     fix_frame( fix, false, 0 ) == action_t::none &&
 			     fix_frame( fix, false, 0, false, true ) == action_t::none &&
 			     fix.m_phase == demos::start_phase_t::settling;
+
 			// skipping to tick 1 holds the check.
 			return ok && fix_frame( fix, true, 0, true ) == action_t::none &&
 			       fix.m_phase == demos::start_phase_t::settling;
@@ -1590,6 +1732,7 @@ namespace p2sr::tests {
 
 			bool held = fix_to_check( fix, 2 ) && fix_frame( fix, true, 2 ) == action_t::hold &&
 			            fix.m_phase == demos::start_phase_t::aligning;
+
 			// two ticks a frame keep the parity; the held tick flips it.
 			held = held && fix_frame( fix, true, 2 ) == action_t::none && fix_frame( fix, true, 4 ) == action_t::none &&
 			       fix_frame( fix, true, 5 ) == action_t::finish && fix.m_phase == demos::start_phase_t::playing &&
@@ -1604,19 +1747,25 @@ namespace p2sr::tests {
 			// one paused while held is left as it is.
 			demos::begin_start_fix( fix, 1 );
 			bool paused = true;
+
 			for( std::uint32_t frame = 0; frame < demos::start_still_frames; ++frame )
 				paused = paused && fix_frame( fix, true, 1 ) == action_t::none;
+
 			paused     = paused && fix_frame( fix, true, 1 ) == action_t::skip;
 			bool still = fix_to_check( fix, 1 ) && fix_frame( fix, true, 1 ) == action_t::hold;
+
 			for( std::uint32_t frame = 1; frame < demos::start_still_frames; ++frame )
 				still = still && fix_frame( fix, true, 1 ) == action_t::none;
+
 			still = still && fix_frame( fix, true, 1 ) == action_t::finish;
 
 			// #568: frames that each run an even number of ticks never show
 			// the held tick: after start_hold_frames the fix lets go.
 			bool even = fix_to_check( fix, 2 ) && fix_frame( fix, true, 20 ) == action_t::hold;
+
 			for( std::uint32_t frame = 1; frame < demos::start_hold_frames; ++frame )
 				even = even && fix_frame( fix, true, 20 + static_cast< std::int32_t >( frame ) * 12 ) == action_t::none;
+
 			even = even &&
 			       fix_frame( fix, true, 20 + static_cast< std::int32_t >( demos::start_hold_frames ) * 12 ) ==
 			           action_t::unaligned &&
@@ -1625,6 +1774,7 @@ namespace p2sr::tests {
 			if( !( off && held && aligned && odd && odd_ok && paused && still && even ) )
 				std::printf( "  off=%d held=%d aligned=%d odd=%d odd_ok=%d paused=%d still=%d even=%d\n", off, held,
 				             aligned, odd, odd_ok, paused, still, even );
+
 			return off && held && aligned && odd && odd_ok && paused && still && even;
 		}
 
@@ -1636,26 +1786,33 @@ namespace p2sr::tests {
 			demos::start_fix_t fix{ };
 			bool               held = fix_to_check( fix, 2 ) && fix_frame( fix, true, 2 ) == action_t::hold &&
 			            fix_frame( fix, false, 0 ) == action_t::release;
+
 			for( std::uint32_t frame = 1; frame < demos::start_gap_frames; ++frame )
 				held = held && fix_frame( fix, false, 0 ) == action_t::none &&
 				       fix_frame( fix, false, 0, false, true ) == action_t::none;
+
 			held = held && fix_frame( fix, false, 0 ) == action_t::abandon && fix.m_phase == demos::start_phase_t::off;
 
 			demos::begin_start_fix( fix, 2 );
 			bool never = true;
+
 			for( std::uint32_t frame = 0; frame < demos::start_wait_frames; ++frame )
 				never = never && fix_frame( fix, false, 0 ) == action_t::none;
+
 			never = never && fix_frame( fix, false, 0 ) == action_t::abandon;
 
 			// stopped while waiting for its third tick.
 			demos::begin_start_fix( fix, 2 );
 			bool early = fix_frame( fix, true, 1 ) == action_t::none;
+
 			for( std::uint32_t frame = 0; frame < demos::start_gap_frames; ++frame )
 				early = early && fix_frame( fix, false, 0 ) == action_t::none;
+
 			early = early && fix_frame( fix, false, 0 ) == action_t::abandon;
 
 			if( !( held && never && early ) )
 				std::printf( "  held=%d never=%d early=%d\n", held, never, early );
+
 			return held && never && early;
 		}
 
@@ -1685,6 +1842,7 @@ namespace p2sr::tests {
 			            fix_frame( fix, true, 600, true ) == action_t::none &&
 			            fix_frame( fix, true, 600 ) == action_t::hold &&
 			            fix_frame( fix, true, 601 ) == action_t::finish;
+
 			// a seek back while held: the reload releases.
 			held = held && fix_to_check( fix, 2 ) && fix_frame( fix, true, 4 ) == action_t::hold &&
 			       fix_frame( fix, false, 0, false, true ) == action_t::release &&
@@ -1696,12 +1854,14 @@ namespace p2sr::tests {
 				return fix_to_check( fix, 2 ) && fix_frame( fix, true, 3 ) == action_t::finish &&
 				       fix_frame( fix, true, 5 ) == action_t::none;
 			};
+
 			bool later = started( ) && fix_frame( fix, true, 5, true ) == action_t::none &&
 			             fix_frame( fix, true, 301 ) == action_t::none && fix_frame( fix, true, 303 ) == action_t::none;
 			later = later && fix_frame( fix, true, 600 ) == action_t::none &&
 			        fix_frame( fix, true, 600 ) == action_t::none && fix_frame( fix, true, 602 ) == action_t::hold &&
 			        fix_frame( fix, true, 604 ) == action_t::none && fix_frame( fix, true, 605 ) == action_t::release &&
 			        fix_frame( fix, true, 607 ) == action_t::realigned;
+
 			// back: the demo loads again. a hold that lasted two ticks changed
 			// nothing, so the next one lets go after two frames.
 			later = later && fix_frame( fix, false, 0, false, true ) == action_t::none &&
@@ -1710,37 +1870,47 @@ namespace p2sr::tests {
 			        fix_frame( fix, true, 46 ) == action_t::hold && fix_frame( fix, true, 46 ) == action_t::none &&
 			        fix_frame( fix, true, 48 ) == action_t::release && fix_frame( fix, true, 49 ) == action_t::none &&
 			        fix_frame( fix, true, 51 ) == action_t::realigned;
+
 			// another seek while held lets go and checks again; one that never helps gives up.
 			later = later && fix_frame( fix, true, 100 ) == action_t::none &&
 			        fix_frame( fix, true, 102 ) == action_t::hold &&
 			        fix_frame( fix, true, 102, true ) == action_t::release;
 			std::size_t tries = 0;
+
 			for( std::int32_t tick = 200; tick < 1600; tick += 2 )
 				tries += fix_frame( fix, true, tick ) == action_t::hold ? 1 : 0;
+
 			later = later && tries == demos::start_tries && fix.m_phase == demos::start_phase_t::playing;
 
 			// paused: frame steps and any wait hold nothing until it runs on.
 			bool paused = started( );
+
 			for( std::int32_t step = 6; step < 11; ++step ) {
 				for( std::uint32_t wait = 0; wait < 2 * demos::start_still_frames; ++wait )
 					paused = paused && fix_frame( fix, true, step ) == action_t::none;
 			}
+
 			paused = paused && fix_frame( fix, true, 12 ) == action_t::hold;
+
 			// paused while held: normal ticks until it runs on again.
 			for( std::uint32_t wait = 1; wait < demos::start_still_frames; ++wait )
 				paused = paused && fix_frame( fix, true, 12 ) == action_t::none;
+
 			paused = paused && fix_frame( fix, true, 12 ) == action_t::release &&
 			         fix_frame( fix, true, 12 ) == action_t::none && fix_frame( fix, true, 14 ) == action_t::hold;
 
 			// stopped: nothing left to watch.
 			bool stopped = started( );
+
 			for( std::uint32_t frame = 0; frame <= demos::start_gap_frames; ++frame )
 				stopped = stopped && fix_frame( fix, false, 0 ) == action_t::none;
+
 			stopped = stopped && fix.m_phase == demos::start_phase_t::off;
 
 			if( !( ahead && back && held && later && paused && stopped ) )
 				std::printf( "  ahead=%d back=%d held=%d later=%d paused=%d stopped=%d\n", ahead, back, held, later,
 				             paused, stopped );
+
 			return ahead && back && held && later && paused && stopped;
 		}
 
@@ -1764,6 +1934,7 @@ namespace p2sr::tests {
 			                  demos::aligned_tick( 301, 0, 0, 600 ) == 300 &&
 			                  demos::aligned_tick( 300, 1, 0, 600 ) == 300 &&
 			                  demos::aligned_tick( 300, -1, 0, 600 ) == 300;
+
 			// odd ticks the same way round.
 			const bool odd = demos::aligned_tick( 300, 1, 1, 600 ) == 301 &&
 			                 demos::aligned_tick( 300, -1, 1, 600 ) == 299 &&
@@ -1773,6 +1944,7 @@ namespace p2sr::tests {
 			const bool start = demos::aligned_tick( 0, -1, 0, 600 ) == 0 && demos::aligned_tick( 0, -1, 1, 600 ) == 1 &&
 			                   demos::aligned_tick( -40, -1, 1, 600 ) == 1 &&
 			                   demos::aligned_tick( -40, -1, 0, 600 ) == 0;
+
 			// the end: forward past it is the last tick of the parity inside.
 			const bool end = demos::aligned_tick( 600, 1, 1, 600 ) == 599 &&
 			                 demos::aligned_tick( 900, 1, 1, 600 ) == 599 &&
@@ -1782,6 +1954,7 @@ namespace p2sr::tests {
 			if( !( parity && any && even && odd && start && end ) )
 				std::printf( "  parity=%d any=%d even=%d odd=%d start=%d end=%d\n", parity, any, even, odd, start,
 				             end );
+
 			return parity && any && even && odd && start && end;
 		}
 
@@ -1810,8 +1983,10 @@ namespace p2sr::tests {
 
 			bool run( const char* command_line ) override {
 				m_commands.emplace_back( command_line );
+
 				if( std::strncmp( command_line, "sv_alternateticks ", 18 ) == 0 )
 					m_alternate = command_line + 18;
+
 				return true;
 			}
 
@@ -1837,11 +2012,14 @@ namespace p2sr::tests {
 			const auto       write_demo = [ & ]( const char* map ) {
                 std::vector< std::uint8_t > bytes = demo_bytes( map, 30 );
                 add_frame( bytes, 3, 0 );
+
                 for( std::int32_t tick = 2; tick < 30; ++tick )
                     add_packet( bytes, 2, tick, { }, 0 );
                 const std::string path = std::string( folder.path( ) ) + "/" + map + ".dem";
+
                 return write_file( path, std::string( bytes.begin( ), bytes.end( ) ) ) ? path : std::string( );
 			};
+
 			const std::string single = write_demo( "sp_a1_intro3" );
 			const std::string coop   = write_demo( "mp_coop_doors" );
 			if( single.empty( ) || coop.empty( ) )
@@ -1858,6 +2036,7 @@ namespace p2sr::tests {
 				                                           into->m_tick = tick;
 			                                           },
 			                                           &started };
+
 			if( !start.install( sources ) )
 				return false;
 
@@ -1888,6 +2067,7 @@ namespace p2sr::tests {
 			play( true, 3 );
 			aligned = aligned && engine.m_commands.size( ) == 3 && engine.m_commands[ 2 ] == "sv_alternateticks 1" &&
 			          !engine.m_blocked && !start.starting( ) && started.m_path == single && started.m_tick == 3;
+
 			// #1130: its jumps aim at the first packet tick's parity (2: even).
 			aligned = aligned && start.seek_parity( ) == 0;
 
@@ -1901,6 +2081,7 @@ namespace p2sr::tests {
 			jumped = jumped && engine.m_alternate == "0";
 			play( true, 302 );  // one more onto the wrong tick: the next is aligned
 			jumped = jumped && engine.m_alternate == "1" && !engine.m_blocked && started.m_tick == 3;
+
 			// landed on the wrong parity, then paused: held until it runs on.
 			start.jump( 400 );
 			play( true, 400 );
@@ -1910,10 +2091,13 @@ namespace p2sr::tests {
 			play( true, 401 );
 			play( true, 402 );
 			jumped = jumped && engine.m_alternate == "1" && !engine.m_blocked;
+
 			// a jump that never gets there lets go after start_hold_frames.
 			start.jump( 900 );
+
 			for( std::uint32_t index = 0; index <= demos::start_hold_frames; ++index )
 				play( true, 405 + static_cast< std::int32_t >( index ) * 2 );
+
 			jumped = jumped && engine.m_alternate == "1" && !engine.m_blocked && started.m_tick == 3;
 			play( false, 0, true );
 
@@ -1925,6 +2109,7 @@ namespace p2sr::tests {
 			bool sought = engine.m_alternate == "0" && engine.m_blocked && !start.starting( );
 			play( true, 113 );
 			sought = sought && engine.m_alternate == "1" && !engine.m_blocked && started.m_tick == -1;
+
 			// stopped while held after a seek: back to the value it had.
 			play( false, 0, true );
 			play( true, 10 );
@@ -1941,8 +2126,10 @@ namespace p2sr::tests {
 			play( false, 0, true );
 			play( true, 2 );
 			bool stopped = engine.m_alternate == "0";
+
 			for( std::uint32_t index = 0; index <= demos::start_gap_frames; ++index )
 				play( false, 0 );
+
 			stopped = stopped && engine.m_alternate == "2" && !engine.m_blocked && !start.starting( ) &&
 			          started.m_tick == -1;
 
@@ -1955,8 +2142,10 @@ namespace p2sr::tests {
 			play( false, 0, true );
 			play( true, 20 );
 			bool unaligned = engine.m_alternate == "0" && start.starting( );
+
 			for( std::uint32_t index = 1; index <= demos::start_hold_frames; ++index )
 				play( true, 20 + static_cast< std::int32_t >( index ) * 12 );
+
 			unaligned = unaligned && engine.m_alternate == "1" && !engine.m_blocked && !start.starting( ) &&
 			            started.m_path == single &&
 			            started.m_tick == 20 + static_cast< std::int32_t >( demos::start_hold_frames ) * 12;
@@ -1990,6 +2179,7 @@ namespace p2sr::tests {
 				    "  sought=%d aligned=%d stopped=%d unaligned=%d replaced=%d pairless=%d removed=%d commands=%u\n",
 				    sought, aligned, stopped, unaligned, replaced, pairless, removed,
 				    static_cast< unsigned >( engine.m_commands.size( ) ) );
+
 			return aligned && jumped && sought && stopped && unaligned && replaced && pairless && removed;
 		}
 
@@ -2018,13 +2208,16 @@ namespace p2sr::tests {
 			const std::vector< std::string > named = demos::parse_command_list( "+jump, -jump +forward" );
 			bool input = named.empty( ) && demos::input_command( "+forward" ) && demos::input_command( " -jump 32" ) &&
 			             !demos::input_command( "-" ) && !demos::input_command( "forward" );
+
 			for( const char* command : { "+forward", "-forward", "+jump", "-jump", "+attack 107", "-duck", "+use" } )
 				input = input && !blocked( mode_t::list, command ) && !blocked( mode_t::all, command );
 
 			bool kept = true;
+
 			for( const char* command : demos::kept_commands )
 				kept = kept && !blocked( mode_t::all, command ) &&
 				       !demos::command_blocked( mode_t::list, { "playvideo", "stop_", "ss_" }, command );
+
 			kept = kept && blocked( mode_t::all, "playvideo intro" );
 
 			const bool modes = !blocked( mode_t::off, "exec autoexec" ) && blocked( mode_t::all, "echo hi" ) &&
@@ -2049,6 +2242,7 @@ namespace p2sr::tests {
 			if( !( prefixes && input && kept && modes && lines ) )
 				std::printf( "  prefixes=%d input=%d kept=%d modes=%d lines=%d out=%s\n", prefixes, input, kept, modes,
 				             lines, out );
+
 			return prefixes && input && kept && modes && lines;
 		}
 
@@ -2081,12 +2275,15 @@ namespace p2sr::tests {
 			                    block.list( ) == std::vector< std::string >{ "echo", "bind" } &&
 			                    block.filter( exec ) == exec && block.filter( "echo hi" )[ 0 ] == '\0' &&
 			                    std::strcmp( block.filter( "+jump" ), "+jump" ) == 0;
+
 			// a long list shows whole in its row.
 			model.rebuild( );
 			bool shown = false;
+
 			for( std::size_t row = 0; row < *model.row_count( ); ++row )
 				shown = shown || ( model.rows( )[ row ].m_id == static_cast< std::int32_t >( list ) &&
 				                   std::strcmp( model.rows( )[ row ].m_value, "Echo, bind  ,+jump" ) == 0 );
+
 			const bool reset = model.reset( list ) &&
 			                   block.list( ) == demos::parse_command_list( demos::default_blocked_commands );
 			const bool modes = model.choose( mode, 2 ) && block.mode( ) == demos::command_block_t::all &&
@@ -2102,6 +2299,7 @@ namespace p2sr::tests {
 			if( !( installed && default_on && listed && edited && shown && reset && modes && removed && kept ) )
 				std::printf( "  installed=%d default_on=%d edited=%d shown=%d reset=%d modes=%d removed=%d kept=%d\n",
 				             installed, default_on, edited, shown, reset, modes, removed, kept );
+
 			return installed && default_on && listed && edited && shown && reset && modes && removed && kept;
 		}
 
@@ -2115,6 +2313,7 @@ namespace p2sr::tests {
 			add_int( bytes, callback );
 			add_int( bytes, static_cast< std::int32_t >( demos::stamp::cursor_bytes + size ) );
 			bytes.insert( bytes.end( ), demos::stamp::cursor_bytes, 0 );
+
 			if( size )
 				bytes.insert( bytes.end( ), data, data + size );
 		}
@@ -2128,6 +2327,7 @@ namespace p2sr::tests {
 		                                         std::uint8_t fill ) {
 			demos::stamp::plugin_entry_t entry{ kind, name, file, {} };
 			entry.m_hash.fill( fill );
+
 			return entry;
 		}
 
@@ -2148,14 +2348,17 @@ namespace p2sr::tests {
 			std::vector< std::uint8_t > bytes  = demo_bytes( "sp_a1_intro3", 60 );
 			const stamp::segment_t      segs[] = { { "Door", 30 }, { "finish", 20 } };
 			add_packet( bytes, 2, 1, { }, 4 );
+
 			// the engine's own table of callback names, on callback -1.
 			const char callbacks[] = "\x01\0\0\0RadialMenuMouseCallback";
 			add_frame( bytes, 8, 0 );
 			add_int( bytes, -1 );
 			add_int( bytes, static_cast< std::int32_t >( sizeof( callbacks ) ) );
 			bytes.insert( bytes.end( ), callbacks, callbacks + sizeof( callbacks ) );
+
 			for( const stamp::MessageWriter& message : stamp::record( test_record( ) ) )
 				add_message( bytes, 5, message );
+
 			add_message( bytes, 5, stamp::timestamp( 1700000000 ) );
 			add_message( bytes, 5, stamp::client( 0xc0ffee00u, "release", "test" ) );
 			add_message( bytes, 5, stamp::text_message( stamp::message_mode, "run" ) );
@@ -2171,6 +2374,7 @@ namespace p2sr::tests {
 			ghost.bytes( "\x01\x02\x03", 3 );
 			add_message( bytes, 50, ghost );
 			add_frame( bytes, 7, 60 );
+
 			return bytes;
 		}
 
@@ -2180,6 +2384,7 @@ namespace p2sr::tests {
 			const std::vector< std::uint8_t > tail = demos::stamp::seal( bytes.data( ), bytes.size( ), summary, key,
 			                                                             0xc0ffee00u );
 			bytes.insert( bytes.end( ), tail.begin( ), tail.end( ) );
+
 			return bytes;
 		}
 
@@ -2188,6 +2393,7 @@ namespace p2sr::tests {
 			demos::signature::signing_key_t key{ { }, demos::signature::key_kind_t::release };
 			for( std::size_t index = 0; index < key.m_seed.size( ); ++index )
 				key.m_seed[ index ] = static_cast< std::uint8_t >( index * 7 + 1 );
+
 			return key;
 		}
 
@@ -2211,6 +2417,7 @@ namespace p2sr::tests {
 			const auto      entry = [ & ]( stamp::message_t type, const char* text ) {
                 report.m_entries.push_back( { 0, type, "", text, true } );
 			};
+
 			entry( stamp::message_timer, "start 2026-12-14 10:00:00.000 UTC cm 100 cm sp_a1_intro3" );
 			entry( stamp::message_timer, "split 2026-12-14 10:00:01.000 UTC cm 0 50 50 Old" );
 			entry( stamp::message_timer, "reset 2026-12-14 10:00:02.000 UTC cm 80" );
@@ -2239,21 +2446,26 @@ namespace p2sr::tests {
 			std::error_code   error;
 			fs::create_directories( fs::u8path( demos ), error );
 			std::vector< std::uint8_t > bytes = demo_bytes( "sp_a1_intro3", 30 );
+
 			for( std::int32_t tick = 0; tick < 30; ++tick ) {
 				add_packet( bytes, 2, tick, { static_cast< float >( tick ) * 10.0f, 0.0f, 0.0f }, 0 );
+
 				if( tick == 0 )
 					add_message( bytes, tick,
 					             stamp::text_message( stamp::message_timer,
 					                                  "start 2026-12-14 10:00:00.000 UTC cm 0 cm sp_a1_intro3" ) );
+
 				if( tick == 10 )
 					add_message( bytes, tick,
 					             stamp::text_message( stamp::message_timer,
 					                                  "split 2026-12-14 10:00:00.200 UTC cm 0 21 21 Door" ) );
+
 				if( tick == 20 )
 					add_message( bytes, tick,
 					             stamp::text_message( stamp::message_timer,
 					                                  "split 2026-12-14 10:00:00.400 UTC cm 1 31 10 Exit" ) );
 			}
+
 			add_frame( bytes, 7, 30 );
 			const std::string set =
 			    R"({ "version": 1, "name": "Entity", "maps": [ "sp_a1_intro3" ], "rules": [ { "name": "Start", "kind": "load", "action": "force_start" },)"
@@ -2262,9 +2474,11 @@ namespace p2sr::tests {
 			const std::string set_path = triggers::user_path( user_data.c_str( ), "sp_a1_intro3" );
 			fs::create_directories( fs::u8path( set_path ).parent_path( ), error );
 			Store store;
+
 			if( !write_file( demos + "/" + file, std::string( bytes.begin( ), bytes.end( ) ) ) ||
 			    !write_file( set_path, set ) || !store.open( user_data.c_str( ) ) )
 				return false;
+
 			demo_t indexed{ };
 			copy_text( indexed.m_file, file );
 			copy_text( indexed.m_map, "sp_a1_intro3" );
@@ -2278,15 +2492,18 @@ namespace p2sr::tests {
 			const split_t pb_splits[]{ { "Door", 25 }, { "Exit", 35 } };
 			store.record_attempt( pb, pb_splits, 2 );
 			store.close( );
+
 			if( !store.open( user_data.c_str( ) ) )
 				return false;
 
 			Events            events;
 			timer::Timer      timer;
 			demos::WatchedRun watched;
+
 			if( !timer.install( { &events, &store, nullptr } ) ||
 			    !watched.install( { &timer, &store, demos, user_data } ) )
 				return false;
+
 			const bool armed = watched.watch( ( demos + "/" + file ).c_str( ) ) && timer.watching( ) &&
 			                   timer.pb_ticks( ) == 48;
 			watched.flush( );
@@ -2300,6 +2517,7 @@ namespace p2sr::tests {
                 state.m_tick = tick;
                 events.dispatch( frame_event_t{ ++frame, 0.016f, &state } );
 			};
+
 			state.m_interval_per_tick = 1.0f / 60.0f;
 			state.m_demo_playback     = true;
 			std::snprintf( state.m_map, sizeof( state.m_map ), "sp_a1_intro3" );
@@ -2316,6 +2534,7 @@ namespace p2sr::tests {
 			                  timer.splits( )[ 1 ].m_split.m_ticks == 31 && timer.splits( )[ 1 ].m_pb_delta == -4;
 			watched.remove( );
 			timer.remove( );
+
 			if( !( parsed && bounds && armed && door && back && done ) )
 				std::printf( "  parsed=%d bounds=%d armed=%d door=%d back=%d done=%d splits=%u\n", parsed, bounds,
 				             armed, door, back, done, static_cast< unsigned >( timer.split_count( ) ) );
@@ -2336,8 +2555,10 @@ namespace p2sr::tests {
 		std::int32_t board_run( void* context, const char* path, std::vector< leaderboard::segment_t >& segments ) {
 			const auto* run = static_cast< const board_run_t* >( context );
 			segments.clear( );
+
 			if( run->m_path != path )
 				return no_time;
+
 			segments = run->m_segments;
 			return run->m_ticks;
 		}
@@ -2353,11 +2574,13 @@ namespace p2sr::tests {
 			const auto set = [ & ]( const char* map, const std::string& rules ) {
 				const std::string path = triggers::user_path( user_data.c_str( ), map );
 				fs::create_directories( fs::u8path( path ).parent_path( ), error );
+
 				return write_file(
 				    path, std::string{ R"({ "version": 1, "name": "Board", "maps": [ ")" } + map +
 				              R"(" ], "rules": [ { "name": "Start", "kind": "load", "action": "force_start" }, )" +
 				              rules + " ] }" );
 			};
+
 			const bool sets =
 			    set(
 			        "sp_a1_intro3",
@@ -2371,17 +2594,22 @@ namespace p2sr::tests {
 			// a single player SAR demo of 30 ticks, and a coop one whose packets
 			// carry the server's ticks 1000 to 1299: the run of 290 ends with it.
 			std::vector< std::uint8_t > solo = demo_bytes( "sp_a1_intro3", 30 );
+
 			for( std::int32_t tick = 0; tick < 30; ++tick )
 				add_packet( solo, 2, tick, { static_cast< float >( tick ) * 10.0f, 0.0f, 0.0f }, 0 );
+
 			add_frame( solo, 7, 30 );
 			std::vector< std::uint8_t > coop = demo_bytes( "mp_coop_doors", 300 );
 			add_player( coop, 0, 2 );
+
 			for( std::int32_t tick = 0; tick < 300; ++tick )
 				add_server_packet( coop, tick, static_cast< std::uint32_t >( 1000 + tick ), { 500.0f, 0.0f, 0.0f } );
+
 			add_frame( coop, 7, 300 );
 			const std::string solo_path = cache + "/board_1.dem";
 			const std::string coop_path = cache + "/board_2.dem";
 			const std::string unknown   = cache + "/board_3.dem";
+
 			if( !sets || !write_file( solo_path, std::string( solo.begin( ), solo.end( ) ) ) ||
 			    !write_file( unknown, std::string( solo.begin( ), solo.end( ) ) ) ||
 			    !write_file( coop_path, std::string( coop.begin( ), coop.end( ) ) ) )
@@ -2389,8 +2617,10 @@ namespace p2sr::tests {
 
 			// the PBs the deltas are against.
 			Store store;
+
 			if( !store.open( user_data.c_str( ) ) )
 				return false;
+
 			const auto pb = [ & ]( const char* map, std::int32_t ticks, const split_t* splits, std::size_t count ) {
 				attempt_t attempt{ };
 				copy_text( attempt.m_map, map );
@@ -2399,11 +2629,13 @@ namespace p2sr::tests {
 				attempt.m_ticks  = ticks;
 				store.record_attempt( attempt, splits, count );
 			};
+
 			const split_t solo_pb[]{ { "Door", 25 }, { "Exit", 35 } };
 			const split_t coop_pb[]{ { "Ground Blue", 141 }, { "Ground Orange", 149 }, { "Portal", 241 } };
 			pb( "sp_a1_intro3", 48, solo_pb, 2 );
 			pb( "mp_coop_doors", 300, coop_pb, 3 );
 			store.close( );
+
 			if( !store.open( user_data.c_str( ) ) )
 				return false;
 
@@ -2411,6 +2643,7 @@ namespace p2sr::tests {
 			Events       events;
 			timer::Timer timer;
 			demos::WatchedRun watched;
+
 			if( !timer.install( { &events, &store, nullptr } ) ||
 			    !watched.install( { &timer, &store, demos, user_data, nullptr, &board_run, &run } ) )
 				return false;
@@ -2421,6 +2654,7 @@ namespace p2sr::tests {
                 state.m_tick = tick;
                 events.dispatch( frame_event_t{ ++frame, 0.016f, &state } );
 			};
+
 			state.m_interval_per_tick = 1.0f / 60.0f;
 			state.m_demo_playback     = true;
 
@@ -2468,6 +2702,7 @@ namespace p2sr::tests {
 			                    std::strcmp( timer.splits( )[ 2 ].m_split.m_name, "Portal" ) == 0 &&
 			                    timer.splits( )[ 2 ].m_split.m_ticks == 230 && timer.splits( )[ 2 ].m_pb_delta == -11 &&
 			                    ground.m_players[ 0 ].m_ticks == 139 && ground.m_players[ 0 ].m_compare == 141;
+
 			// p2sr_compare's line of them: each player's time and delta.
 			char       rows[ 256 ];
 			const bool printed = timer::format_player_rows( timer, rows, sizeof( rows ) ) > 0 &&
@@ -2475,6 +2710,7 @@ namespace p2sr::tests {
 			                         nullptr;
 			watched.remove( );
 			timer.remove( );
+
 			if( !( solo_armed && door && exit && other && coop_armed && half && portal && printed ) )
 				std::printf( "  solo_armed=%d door=%d exit=%d other=%d coop_armed=%d half=%d portal=%d printed=%d (%s) "
 				             "splits=%u\n",
@@ -2501,6 +2737,7 @@ namespace p2sr::tests {
 			const auto same = []( const stamp::MessageWriter& message, const std::uint8_t* bytes, std::size_t size ) {
 				return message.size( ) == size && std::memcmp( message.data( ), bytes, size ) == 0;
 			};
+
 			const bool layouts = same( variable, variable_bytes, sizeof( variable_bytes ) ) &&
 			                     same( time, time_bytes, sizeof( time_bytes ) ) &&
 			                     same( sum, sum_bytes, sizeof( sum_bytes ) ) &&
@@ -2519,18 +2756,24 @@ namespace p2sr::tests {
 			// a record too long for one message goes on in more, each within
 			// the limit, the first a record and the rest its continuation.
 			std::vector< stamp::plugin_entry_t > many;
+
 			for( int index = 0; index < 60; ++index )
 				many.push_back( test_entry( stamp::kind_first_party, "",
 				                            "bin/" + std::string( 40, 'm' ) + std::to_string( index ) + ".dll",
 				                            static_cast< std::uint8_t >( index ) ) );
+
 			const std::vector< stamp::MessageWriter > split = stamp::record( many );
 			bool                                      fits  = split.size( ) > 1;
+
 			for( std::size_t index = 0; index < split.size( ); ++index )
 				fits = fits && split[ index ].ok( ) && split[ index ].size( ) <= stamp::max_message &&
 				       split[ index ].data( )[ 7 ] == ( index == 0 ? 0x00 : 0x01 );
+
 			std::vector< std::uint8_t > demo = demo_bytes( "sp_a1_intro3", 10 );
+
 			for( const stamp::MessageWriter& message : split )
 				add_message( demo, 2, message );
+
 			add_frame( demo, 7, 10 );
 			stamp::report_t report;
 			stamp::read( demo.data( ), demo.size( ), report );
@@ -2543,6 +2786,7 @@ namespace p2sr::tests {
 			if( !( layouts && overflow && names && fits && joined && timer ) )
 				std::printf( "  layouts=%d overflow=%d names=%d fits=%d (%u) joined=%d timer=%d (%s)\n", layouts,
 				             overflow, names, fits, static_cast< unsigned >( split.size( ) ), joined, timer, text );
+
 			return layouts && overflow && names && fits && joined && timer;
 		}
 
@@ -2594,6 +2838,7 @@ namespace p2sr::tests {
 			// one changed byte anywhere fails the signature: header, frames,
 			// the block and the signature itself.
 			std::size_t passed = 0;
+
 			for( std::size_t at = 0; at < release.size( ); ++at ) {
 				std::vector< std::uint8_t > edited = release;
 				edited[ at ] ^= 0x20;
@@ -2609,16 +2854,20 @@ namespace p2sr::tests {
 			const auto breaks_format = [ & ]( const std::vector< std::uint8_t >& bytes ) {
 				stamp::report_t broken;
 				stamp::read( bytes.data( ), bytes.size( ), broken, keys );
+
 				return !stamp::valid( broken ) && !broken.m_problems.empty( );
 			};
+
 			const auto with_message = [ & ]( std::int32_t tick, const std::uint8_t* bytes, std::size_t size,
 			                                 std::int32_t callback ) {
 				std::vector< std::uint8_t > edited = demo;
 				edited.resize( edited.size( ) - 6 );  // the stop
 				add_custom( edited, tick, bytes, size, callback );
 				add_frame( edited, 7, 60 );
+
 				return sealed( edited, test_record( ), test_release_key( ) );
 			};
+
 			std::vector< std::uint8_t > appended = release;
 			appended.push_back( 0 );
 			const std::vector< stamp::plugin_entry_t > record   = test_record( );
@@ -2692,6 +2941,7 @@ namespace p2sr::tests {
 				    report.m_problems.empty( ) ? "" : ( ": " + report.m_problems[ 0 ] ).c_str( ), dev,
 				    static_cast< unsigned >( passed ), breaks, file, shown, release_summary.m_client,
 				    release_summary.m_settings, lines.empty( ) ? "" : lines[ 0 ].c_str( ) );
+
 			return entries && dev && passed == 0 && breaks && file && shown;
 		}
 
@@ -2705,8 +2955,10 @@ namespace p2sr::tests {
 			record.push_back( test_entry( stamp::kind_registered, "", "dxvk/dxvk_d3d9.dll", 0 ) );
 			std::vector< std::uint8_t > bytes = demo_bytes( "sp_a1_intro3", 20 );
 			add_packet( bytes, 2, 1, { }, 4 );
+
 			for( const stamp::MessageWriter& message : stamp::record( record ) )
 				add_message( bytes, 5, message );
+
 			add_message( bytes, 5, stamp::hash_missing( "bin/engine.dll", "the file couldn't be read" ) );
 			add_frame( bytes, 7, 20 );
 			const std::vector< std::uint8_t > demo = sealed( bytes, record, test_release_key( ) );
@@ -2732,6 +2984,7 @@ namespace p2sr::tests {
 			const auto has = [ & ]( const char* line ) {
 				return std::find( lines.begin( ), lines.end( ), line ) != lines.end( );
 			};
+
 			const bool shown = text_is( summary.m_plugins, "4 recorded \xC2\xB7 2 without a hash" ) &&
 			                   has( "library verification: INCOMPLETE" ) &&
 			                   has( "signed library: first-party bin/engine.dll hash unavailable" ) &&
@@ -2755,6 +3008,7 @@ namespace p2sr::tests {
 				std::printf( "  read=%d (%u missing, %u problems) shown=%d (%s) complete=%d\n", read,
 				             static_cast< unsigned >( missing.size( ) ),
 				             static_cast< unsigned >( report.m_problems.size( ) ), shown, summary.m_plugins, complete );
+
 			return read && shown && complete;
 		}
 
@@ -2783,6 +3037,7 @@ namespace p2sr::tests {
 
 			if( !matches )
 				std::printf( "  matches=%d rfc=%d\n", matches, rfc );
+
 			return matches;
 		}
 
@@ -2840,6 +3095,7 @@ namespace p2sr::tests {
 			if( !( picked && left && found && classified ) )
 				std::printf( "  picked=%d left=%d found=%d (%u) classified=%d\n", picked, left, found,
 				             static_cast< unsigned >( files.size( ) ), classified );
+
 			return picked && left && found && classified;
 		}
 
@@ -2853,6 +3109,7 @@ namespace p2sr::tests {
 			bool write( const void* data, std::size_t size ) override {
 				add_custom( m_bytes, m_tick, static_cast< const std::uint8_t* >( data ), size );
 				++m_writes;
+
 				return true;
 			}
 
@@ -2904,15 +3161,18 @@ namespace p2sr::tests {
 			demos::DemoStamps stamps;
 			static run_mode_t mode;
 			mode = run_mode_t::run;
+
 			// a library the test process has loaded stands in for a native mod's:
 			// one with a file to hash (not Linux's vDSO).
 			g_stamp_mod_library.clear( );
 			os::for_each_module(
 			    []( const os::module_info_t& module, void* ) {
 				    std::error_code error;
+
 				    if( demos::fold_path( module.m_path ) != demos::fold_path( os::executable_path( ) ) &&
 				        std::filesystem::is_regular_file( std::filesystem::u8path( module.m_path ), error ) )
 					    g_stamp_mod_library = module.m_path;
+
 				    return g_stamp_mod_library.empty( );
 			    },
 			    nullptr );
@@ -2930,13 +3190,16 @@ namespace p2sr::tests {
                     "Run",
                     mode == run_mode_t::practice ? 1u << static_cast< std::uint32_t >( run_mode::reason_t::practice )
 				                                             : 0u };
+
                 for( std::size_t index = 0; index < feature_count; ++index )
                     state.m_features[ index ] = { feature_table[ index ].m_default, true,
                                                   feature_table[ index ].m_default != 0 };
 			};
+
 			sources.m_native_mods = []( void*, std::vector< demos::stamp_mod_t >& mods ) {
 				mods.push_back( { "ghost", g_stamp_mod_library } );
 			};
+
 			sources.m_test_mode         = []( void* ) { return g_stamp_test_mode; };
 			sources.m_timed_pause_ticks = []( void* ) { return g_stamp_timed_pauses; };
 			g_stamp_test_mode           = true;
@@ -2984,6 +3247,7 @@ namespace p2sr::tests {
 			mode = run_mode_t::practice;
 			events.dispatch( frame_event_t{ 2, 0.016f, &state } );
 			events.dispatch( timer_split_event_t{ timer_kind_t::challenge_mode, "Door", 0, 30, 30, true } );
+
 			// #1341: an ordinary pause the timer adds nothing for is untimed;
 			// one on Wakeup for which it adds 45 ticks says so, apart from
 			// how long it lasted.
@@ -3038,19 +3302,24 @@ namespace p2sr::tests {
 				// (the bundled DXVK, when a build has it): unnamed, the client's.
 				if( report.m_records.size( ) != 1 || report.m_records[ 0 ].m_entries.size( ) < 2 )
 					return false;
+
 				const std::vector< stamp::plugin_entry_t >& entries = report.m_records[ 0 ].m_entries;
 				for( std::size_t index = 2; index < entries.size( ); ++index ) {
 					if( entries[ index ].m_kind != stamp::kind_registered || !entries[ index ].m_name.empty( ) )
 						return false;
 				}
+
 				return entries[ 0 ].m_name == stamp::client_name && entries[ 0 ].m_hash == exe_hash &&
 				       entries[ 1 ].m_name == "Ghost" && report.m_summary == entries;
 			};
+
 			std::vector< std::string > paused;
+
 			for( const stamp::entry_t& entry : first_report.m_entries ) {
 				if( entry.m_type == stamp::message_pause )
 					paused.push_back( entry.m_value );
 			}
+
 			std::vector< std::string > lines;
 			demos::print_report(
 			    first_report,
@@ -3063,6 +3332,7 @@ namespace p2sr::tests {
 			                   std::find( lines.begin( ), lines.end( ),
 			                              "pauses: 2, 1 timed, 45 ticks the timer counted for them" ) != lines.end( );
 			std::size_t timers{ }, pauses{ }, results{ };
+
 			for( const stamp::entry_t& entry : second_report.m_entries ) {
 				timers += entry.m_type == stamp::message_timer ? 1 : 0;
 				pauses += entry.m_type == stamp::message_pause ? 1 : 0;
@@ -3071,6 +3341,7 @@ namespace p2sr::tests {
 				               ? 1
 				               : 0;
 			}
+
 			const auto* test_mode = stamp::find( first_report, stamp::message_test_mode );
 			const auto* resume    = stamp::find( first_report, stamp::message_timer );
 			const auto* mode_now  = stamp::find( second_report, stamp::message_mode );
@@ -3092,6 +3363,7 @@ namespace p2sr::tests {
 			stamps.remove( );
 			g_stamp_test_mode  = false;
 			const bool removed = !sink.m_files.m_ready;
+
 			if( !( installed && named && waited && snapshot && quiet && queued && stopped && entries && summarized &&
 			       removed ) )
 				std::printf(
@@ -3105,6 +3377,7 @@ namespace p2sr::tests {
 				        ? ( second_report.m_problems.empty( ) ? "" : ( ", " + second_report.m_problems[ 0 ] ).c_str( ) )
 				        : ( ", " + first_report.m_problems[ 0 ] ).c_str( ),
 				    summarized, summary.m_client, summary.m_plugins, summary.m_settings, removed );
+
 			return installed && named && waited && snapshot && quiet && queued && stopped && entries && summarized &&
 			       removed;
 		}
@@ -3147,6 +3420,7 @@ namespace p2sr::tests {
 			sources.m_settings.m_names   = { "crosshair_style", "crosshair_size", "crosshair_scale_x",
 			                                 "crosshair_picture" };
 			sources.m_settings.m_context = &config;
+
 			// the files resolve inside the test's folder.
 			static std::string picture_folder;
 			picture_folder             = folder.path( );
@@ -3154,12 +3428,14 @@ namespace p2sr::tests {
 			                                 std::vector< demos::setting_file_t >& files ) {
 				if( std::strcmp( setting, "crosshair_picture" ) != 0 )
 					return;
+
 				const auto& config = *static_cast< const Config* >( context );
 
 				const std::string name = config.text( config.find( setting ) ) == std::string{ "cross" } ? "cross.png"
 				                                                                                         : "other.PNG";
 				files.push_back( { name, picture_folder + "/" + name } );
 			};
+
 			const bool installed = stamps.install( sources );
 
 			// before any demo, the command prints what one would record.
@@ -3198,9 +3474,11 @@ namespace p2sr::tests {
 			const bool      read = stamp::read_file( path, report ) && stamp::valid( report );
 			std::size_t     start{ }, changes{ };
 			bool            size_change{ }, picture_start{ }, picture_change{ };
+
 			for( const stamp::entry_t& entry : report.m_entries ) {
 				if( entry.m_type != stamp::message_setting && entry.m_type != stamp::message_picture )
 					continue;
+
 				start += entry.m_change ? 0 : 1;
 				changes += entry.m_change ? 1 : 0;
 				size_change    = size_change || ( entry.m_change && entry.m_tick == 20 &&
@@ -3211,6 +3489,7 @@ namespace p2sr::tests {
 				                 ( entry.m_change && entry.m_tick == 25 && entry.m_type == stamp::message_picture &&
 				                   entry.m_value == "other.PNG " + blake3_hex( second_hash ) );
 			}
+
 			const bool recorded = read && start == 5 && changes == 3 && size_change && picture_start && picture_change;
 
 			// editing a recorded value ("9" to "8") fails the signature.
@@ -3220,6 +3499,7 @@ namespace p2sr::tests {
 			                                                   16 ) );
 			stamp::report_t   edited;
 			bool              refused{ };
+
 			if( at != std::string::npos ) {
 				bytes[ at + 15 ] = '8';
 				write_file( path, bytes );
@@ -3231,6 +3511,7 @@ namespace p2sr::tests {
 				             listed, recorded, read, static_cast< unsigned >( start ),
 				             static_cast< unsigned >( changes ), size_change, picture_start, picture_change, refused,
 				             printed.c_str( ) );
+
 			return installed && listed && recorded && refused;
 		}
 
@@ -3264,6 +3545,7 @@ namespace p2sr::tests {
                 save = { "vault", 18980, g_run_save_path };
                 return true;
             };
+
             const bool installed = stamps.install( sources );
 
             // a challenge mode run in the first file, then a fullgame run.
@@ -3292,20 +3574,25 @@ namespace p2sr::tests {
             const std::string expected = "vault, 18980 ticks, p2sr_vault.sav " + blake3_hex( save_hash );
             const auto        saves    = [ & ]( const std::string& path, std::int32_t tick ) {
                 stamp::report_t report;
+
                 if( !stamp::read_file( path, report ) || !stamp::valid( report ) )
                     return -1;
                 int found{ };
+
                 for( const stamp::entry_t& entry : report.m_entries )
                     found += entry.m_type == stamp::message_run_save && entry.m_value == expected &&
                                      entry.m_tick == tick
 					                              ? 1
 					                              : 0;
+
                 return found;
             };
+
             const int  in_first = saves( first, 10 ), in_second = saves( second, 2 ), in_third = saves( third, 2 );
             const bool ok = installed && in_first == 1 && in_second == 1 && in_third == 0;
             if( !ok )
                 std::printf( "  installed=%d first=%d second=%d third=%d\n", installed, in_first, in_second, in_third );
+
             return ok;
 		}
 
@@ -3332,6 +3619,7 @@ namespace p2sr::tests {
                 sink.m_tick  = 40;
                 sink.m_takes = false;
                 sink.close( closing, true );
+
                 for( int index = 0; index < changes; ++index )
                     sink.m_listener( sink.m_context, "sv_cheats", std::to_string( index ).c_str( ) );
                 events.dispatch( map_loaded_event_t{ map } );
@@ -3339,6 +3627,7 @@ namespace p2sr::tests {
                 sink.m_takes = true;
                 sink.open( );
 			};
+
 			events.dispatch( map_loaded_event_t{ "sp_a1_intro1" } );
 			sink.m_tick = 2;
 			sink.open( );
@@ -3351,17 +3640,22 @@ namespace p2sr::tests {
 
 			const auto dropped = [ & ]( const std::string& path ) {
 				stamp::report_t report;
+
 				if( !stamp::read_file( path, report ) || !stamp::valid( report ) )
 					return std::string{ "unreadable" };
+
 				const stamp::entry_t* entry = stamp::find( report, stamp::message_dropped );
 				return entry ? std::to_string( entry->m_tick ) + " " + entry->m_value : std::string{ "none" };
 			};
+
 			const std::string in_first = dropped( first ), in_second = dropped( second ), in_third = dropped( third );
-			const bool        ok = installed && in_first == "none" &&
+
+			const bool ok = installed && in_first == "none" &&
 			                in_second == "2 8 messages, sp_a1_intro1 to sp_a1_intro2" && in_third == "none";
 			if( !ok )
 				std::printf( "  installed=%d first=%s second=%s third=%s\n", installed, in_first.c_str( ),
 				             in_second.c_str( ), in_third.c_str( ) );
+
 			return ok;
 		}
 
@@ -3373,8 +3667,10 @@ namespace p2sr::tests {
 			const auto                             pack = []( const std::string& name, std::uint8_t fill ) {
                 stamp::modpack_t made{ name, {} };
                 made.m_manifest.fill( fill );
+
                 return made;
 			};
+
 			mounted = { pack( "first", 0x11 ) };
 
 			Events                  events;
@@ -3398,12 +3694,15 @@ namespace p2sr::tests {
 			sink.m_tick = 20;
 			mounted     = { pack( "second", 0x22 ), pack( "first", 0x11 ) };
 			stamps.modpacks_changed( );
+
 			// more than one message holds: 30 of the longest names.
 			sink.m_tick = 25;
 			mounted.clear( );
+
 			for( int index = 0; index < 30; ++index )
 				mounted.push_back( pack( std::string( 46, 'm' ) + std::to_string( 10 + index ),
 				                         static_cast< std::uint8_t >( index ) ) );
+
 			stamps.modpacks_changed( );
 			sink.m_tick = 28;
 			mounted.clear( );
@@ -3417,15 +3716,19 @@ namespace p2sr::tests {
 			stamp::report_t                      report;
 			const bool                           read = stamp::read_file( path, report ) && stamp::valid( report );
 			std::vector< const stamp::entry_t* > lists;
+
 			for( const stamp::entry_t& entry : report.m_entries ) {
 				if( entry.m_type == stamp::message_modpacks )
 					lists.push_back( &entry );
 			}
+
 			const std::string first_hash = blake3_hex( pack( "", 0x11 ).m_manifest );
 			std::string       long_list;
+
 			for( int index = 0; index < 30; ++index )
 				long_list += ( index ? "; " : "" ) + std::string( 46, 'm' ) + std::to_string( 10 + index ) + " " +
 				             blake3_hex( pack( "", static_cast< std::uint8_t >( index ) ).m_manifest );
+
 			const bool recorded = read && lists.size( ) == 4 && !lists[ 0 ]->m_change &&
 			                      lists[ 0 ]->m_value == "first " + first_hash && lists[ 1 ]->m_tick == 20 &&
 			                      lists[ 1 ]->m_change &&
@@ -3454,6 +3757,7 @@ namespace p2sr::tests {
 			if( !( installed && recorded && lines && none ) )
 				std::printf( "  installed=%d read=%d lists=%u lines=%d none=%d\n%s", installed, read,
 				             static_cast< unsigned >( lists.size( ) ), lines, none, printed.c_str( ) );
+
 			return installed && recorded && lines && none;
 		}
 
@@ -3492,10 +3796,12 @@ namespace p2sr::tests {
 			stamp::report_t                      report;
 			const bool                           read = stamp::read_file( path, report ) && stamp::valid( report );
 			std::vector< const stamp::entry_t* > keys;
+
 			for( const stamp::entry_t& entry : report.m_entries ) {
 				if( entry.m_type == stamp::message_input )
 					keys.push_back( &entry );
 			}
+
 			const bool recorded = read && keys.size( ) == 4 && keys[ 0 ]->m_tick == 10 &&
 			                      keys[ 0 ]->m_name == "press SPACE" && keys[ 0 ]->m_value == "+jump; +use" &&
 			                      keys[ 1 ]->m_tick == 10 && keys[ 1 ]->m_name == "press w" &&
@@ -3528,6 +3834,7 @@ namespace p2sr::tests {
 				std::printf( "  installed=%d read=%d keys=%u flags=%u lines=%d actions=%d\n%s", installed, read,
 				             static_cast< unsigned >( keys.size( ) ), static_cast< unsigned >( flags.size( ) ), lines,
 				             actions, printed.c_str( ) );
+
 			return installed && recorded && flagged && lines && actions;
 		}
 
@@ -3549,6 +3856,7 @@ namespace p2sr::tests {
 			sources.m_places         = []( void*, std::vector< stamp::place_t >& places ) {
                 places.push_back( { "feature_pb_ghost", "1", "coop", "ignored" } );
 			};
+
 			const bool installed = stamps.install( sources );
 
 			stamps.place_changed( { "fps_max", "300", "cm", "map x loaded" } );  // not recording: nothing
@@ -3565,10 +3873,12 @@ namespace p2sr::tests {
 			stamp::report_t                      report;
 			const bool                           read = stamp::read_file( path, report ) && stamp::valid( report );
 			std::vector< const stamp::entry_t* > places;
+
 			for( const stamp::entry_t& entry : report.m_entries ) {
 				if( entry.m_type == stamp::message_place )
 					places.push_back( &entry );
 			}
+
 			const bool recorded = read && places.size( ) == 2 && !places[ 0 ]->m_change &&
 			                      places[ 0 ]->m_name == "feature_pb_ghost" &&
 			                      places[ 0 ]->m_value == "1 (coop holds; holding at the start)" &&
@@ -3590,6 +3900,7 @@ namespace p2sr::tests {
 			if( !( installed && recorded && lines ) )
 				std::printf( "  installed=%d read=%d places=%u lines=%d\n%s", installed, read,
 				             static_cast< unsigned >( places.size( ) ), lines, printed.c_str( ) );
+
 			return installed && recorded && lines;
 		}
 
@@ -3606,10 +3917,12 @@ namespace p2sr::tests {
                         message[ at / 8 ] = static_cast< std::uint8_t >( message[ at / 8 ] | one << ( at % 8 ) );
                     }
 				};
+
 				for( const bool set : { true, true, true, false, false, true, false, false } ) {
 					put( set ? 1 : 0, 1 );
 					put( 0xFFFFFFFFu, set ? 32 : 0 );
 				}
+
 				put( buttons ? 1 : 0, 1 );
 				put( buttons, buttons ? 32 : 0 );
 				add_frame( demo, 5, tick );
@@ -3647,6 +3960,7 @@ namespace p2sr::tests {
 			// before its first moment, and with a file that isn't a demo: nothing.
 			const bool early = !values.at( 1 ).m_known;
 			values.read( folder.file( "missing.dem" ) );
+
 			return none && right && early && !values.at( 4 ).m_known;
 		}
 
@@ -3660,6 +3974,7 @@ namespace p2sr::tests {
 				for( std::size_t bit = 0; bit < count; ++bit, ++m_at ) {
 					if( m_at / 8 >= m_bytes.size( ) )
 						m_bytes.push_back( 0 );
+
 					m_bytes[ m_at / 8 ] = static_cast< std::uint8_t >( m_bytes[ m_at / 8 ] | ( ( value >> bit ) & 1u )
 					                                                                             << ( m_at % 8 ) );
 				}
@@ -3667,6 +3982,7 @@ namespace p2sr::tests {
 
 			void field( bool there, std::uint32_t value, std::size_t count ) {
 				put( there ? 1 : 0, 1 );
+
 				if( there )
 					put( value, count );
 			}
@@ -3699,6 +4015,7 @@ namespace p2sr::tests {
 			writer.field( true, static_cast< std::uint16_t >( -300 ), 16 );
 			writer.field( true, 1, 16 );
 			writer.field( true, 9, 8 );
+
 			return writer.m_bytes;
 		}
 
@@ -3725,8 +4042,10 @@ namespace p2sr::tests {
 
 			// nothing there: every field 0. 17 bits, as the game writes it.
 			command_writer_t empty;
+
 			for( int field = 0; field < 17; ++field )
 				empty.put( 0, 1 );
+
 			command.m_number = 1;
 			const bool none  = demos::decode_usercmd( empty.m_bytes.data( ), empty.m_bytes.size( ), command ) &&
 			                  command.m_number == 0 && command.m_forward == 0.0f && command.m_buttons == 0 &&
@@ -3738,16 +4057,20 @@ namespace p2sr::tests {
 			mixed.field( false, 0, 32 );
 			mixed.field_float( false, 0.0f );
 			mixed.field_float( true, 45.0f );
+
 			for( int field = 0; field < 4; ++field )
 				mixed.field_float( false, 0.0f );
+
 			mixed.field( true, button_use, 32 );
 			mixed.field( false, 0, 8 );
 			mixed.field( true, 2047, 11 );
 			mixed.field( false, 0, 6 );
 			mixed.field( false, 0, 16 );
 			mixed.field( true, static_cast< std::uint16_t >( -1 ), 16 );
+
 			for( int field = 0; field < 4; ++field )
 				mixed.put( 0, 1 );
+
 			const bool some = demos::decode_usercmd( mixed.m_bytes.data( ), mixed.m_bytes.size( ), command ) &&
 			                  command.m_number == 40 && command.m_tick == 0 && command.m_angles.m_y == 45.0f &&
 			                  command.m_buttons == button_use && command.m_weapon == 2047 &&
@@ -3788,6 +4111,7 @@ namespace p2sr::tests {
 
 			std::printf( "    usercmds: every %d none %d some %d cut %d read %d looked %d refused %d\n", every, none,
 			             some, cut, read, looked, refused );
+
 			return every && none && some && cut && read && looked && refused;
 		}
 

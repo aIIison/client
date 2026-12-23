@@ -26,6 +26,7 @@ namespace p2sr::os {
 	void PreciseWait::close( ) {
 		if( m_timer )
 			CloseHandle( m_timer );
+
 		m_timer = nullptr;
 	}
 
@@ -57,7 +58,8 @@ namespace p2sr::os {
 	thread_priority_t raise_thread_priority( ) noexcept {
 		thread_priority_t priority{ };
 		const HANDLE      thread = GetCurrentThread( );
-		priority.m_previous      = GetThreadPriority( thread );
+
+		priority.m_previous = GetThreadPriority( thread );
 		if( priority.m_previous == THREAD_PRIORITY_ERROR_RETURN || priority.m_previous >= THREAD_PRIORITY_ABOVE_NORMAL )
 			return priority;
 

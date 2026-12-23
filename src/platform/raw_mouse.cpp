@@ -24,7 +24,8 @@ namespace p2sr {
 		// the slot's function starts with code.
 		bool slot_code( void** vtable, std::size_t slot, const char* code, const Module& module ) noexcept {
 			void** entry = vtable + slot;
-			if( !code || !module.contains( Address{ entry }, sizeof( void* ) ) || !module.contains( Address{ *entry }, 1 ) )
+			if( !code || !module.contains( Address{ entry }, sizeof( void* ) ) ||
+			    !module.contains( Address{ *entry }, 1 ) )
 				return false;
 
 			const pattern::bytes_t bytes = pattern::parse( code );
@@ -54,17 +55,22 @@ namespace p2sr {
 		if( m_instance || installed( ) || !modules.m_input_system || !cvar || !game.raw_mouse_accumulators_code )
 			return false;
 
-		auto* input_system = static_cast< void*** >( sdk::InterfaceFactory{ modules.m_input_system }.get( sdk::IInputSystem::version ) );
+		auto* input_system =
+		    static_cast< void*** >( sdk::InterfaceFactory{ modules.m_input_system }.get( sdk::IInputSystem::version ) );
 		if( !input_system || !*input_system )
 			return false;
 
 		// the fields InputSystemMouse names are the ones this build's code
 		// reads and writes (docs/re/raw_mouse.md).
 		void** vtable = *input_system;
-		if( !slot_code( vtable, sdk::IInputSystem::attached_window_slot, game.attached_window_code, modules.m_input_system ) ||
-		    !slot_code( vtable, sdk::IInputSystem::set_cursor_icon_slot, game.set_cursor_icon_code, modules.m_input_system ) ||
-		    !slot_code( vtable, sdk::IInputSystem::set_mouse_capture_slot, game.set_mouse_capture_code, modules.m_input_system ) ||
-		    !slot_code( vtable, sdk::IInputSystem::raw_mouse_accumulators_slot, game.raw_mouse_accumulators_code, modules.m_input_system ) )
+		if( !slot_code( vtable, sdk::IInputSystem::attached_window_slot, game.attached_window_code,
+		                modules.m_input_system ) ||
+		    !slot_code( vtable, sdk::IInputSystem::set_cursor_icon_slot, game.set_cursor_icon_code,
+		                modules.m_input_system ) ||
+		    !slot_code( vtable, sdk::IInputSystem::set_mouse_capture_slot, game.set_mouse_capture_code,
+		                modules.m_input_system ) ||
+		    !slot_code( vtable, sdk::IInputSystem::raw_mouse_accumulators_slot, game.raw_mouse_accumulators_code,
+		                modules.m_input_system ) )
 			return false;
 
 		// KeyReleases hooks PollInputState first, so the slot may point into
@@ -80,13 +86,17 @@ namespace p2sr {
 		m_input        = reinterpret_cast< sdk::InputSystemMouse* >( input_system );
 		m_instance     = this;
 		m_start_failed = false;
+
 		if( !m_poll.install( poll, reinterpret_cast< void* >( &PollInputState ) ) ||
-		    !m_accumulators.install( vtable + sdk::IInputSystem::raw_mouse_accumulators_slot, reinterpret_cast< void* >( &GetRawMouseAccumulators ) ) ) {
+		    !m_accumulators.install( vtable + sdk::IInputSystem::raw_mouse_accumulators_slot,
+		                             reinterpret_cast< void* >( &GetRawMouseAccumulators ) ) ) {
 			remove( );
 			return false;
 		}
+
 		m_taken_return   = dropped_read( modules.m_client, game.mouse_taken_read );
 		m_cleared_return = dropped_read( modules.m_client, game.mouse_cleared_read );
+
 		return true;
 	}
 
@@ -100,10 +110,13 @@ namespace p2sr {
 			return false;
 
 		m_instance = this;
-		if( !m_mouse_delta.install( vtable + sdk::IVEngineClient::get_mouse_delta_slot, reinterpret_cast< void* >( &GetMouseDelta ) ) ) {
+
+		if( !m_mouse_delta.install( vtable + sdk::IVEngineClient::get_mouse_delta_slot,
+		                            reinterpret_cast< void* >( &GetMouseDelta ) ) ) {
 			remove( );
 			return false;
 		}
+
 		return true;
 	}
 
@@ -118,15 +131,18 @@ namespace p2sr {
 		m_raw_input      = nullptr;
 		m_taken_return   = nullptr;
 		m_cleared_return = nullptr;
+
 		if( m_instance == this )
 			m_instance = nullptr;
 	}
 
 	void RawMouse::set_enabled( bool enabled ) {
 		m_wanted = enabled;
+
 		if( !enabled ) {
 			stop( );
 			m_start_failed = false;
+
 			return;
 		}
 
@@ -152,6 +168,7 @@ namespace p2sr {
 		m_thread.stop( );
 		m_running = false;
 		m_capture = false;
+
 		// what the thread read last is handed to the game at its next read.
 		m_latch.latch( m_pending );
 	}
@@ -163,9 +180,11 @@ namespace p2sr {
 			return;
 
 		original( self );
+
 		if( !mouse->m_running ) {
 			if( mouse->m_wanted && !mouse->m_start_failed )
 				mouse->start( );
+
 			return;
 		}
 
@@ -177,8 +196,12 @@ namespace p2sr {
 		// mouse: Windows' legacy messages stay on.
 		if( !mouse->m_raw_input && ++mouse->m_lookup_polls % lookup_interval == 0 )
 			mouse->m_raw_input = static_cast< const con_var_t* >( mouse->m_cvar->FindVar( "m_rawinput" ) );
-		const sdk::InputSystemMouse& input   = *mouse->m_input;
-		const bool                   capture = mouse->m_raw_input && raw_mouse_game_capture( input.m_hCaptureWnd != nullptr, input.m_hCursor == nullptr, mouse->m_raw_input->value_integer( ) );
+
+		const sdk::InputSystemMouse& input = *mouse->m_input;
+
+		const bool capture = mouse->m_raw_input &&
+		                     raw_mouse_game_capture( input.m_hCaptureWnd != nullptr, input.m_hCursor == nullptr,
+		                                             mouse->m_raw_input->value_integer( ) );
 		if( capture != mouse->m_capture ) {
 			mouse->m_capture = capture;
 			mouse->m_thread.set_game_capture( capture );
@@ -186,9 +209,10 @@ namespace p2sr {
 	}
 
 	void P2SR_THISCALL_HOOK RawMouse::GetRawMouseAccumulators( void* self P2SR_EDX, int* x, int* y ) {
-		const void* const caller   = P2SR_RETURN_ADDRESS( );
-		RawMouse*         mouse    = m_instance;
-		const auto        original = mouse ? mouse->m_accumulators.previous< accumulators_fn_t >( ) : nullptr;
+		const void* const caller = P2SR_RETURN_ADDRESS( );
+		RawMouse*         mouse  = m_instance;
+
+		const auto original = mouse ? mouse->m_accumulators.previous< accumulators_fn_t >( ) : nullptr;
 		if( !original )
 			return;
 
@@ -198,10 +222,12 @@ namespace p2sr {
 		const bool dropped = caller == mouse->m_taken_return || caller == mouse->m_cleared_return;
 		if( !dropped )
 			++mouse->m_reads;
+
 		if( mouse->m_running && ( *x || *y ) && mouse->m_reads - mouse->m_reclaim_read >= reclaim_interval ) {
 			mouse->m_reclaim_read = mouse->m_reads;
 			mouse->m_thread.reclaim( );
 		}
+
 		hand_out_mouse_read( mouse->m_latch, mouse->m_divider, *x, *y, dropped );
 	}
 
@@ -212,6 +238,7 @@ namespace p2sr {
 			return;
 
 		original( self, x, y, ignore_next );
+
 		// ignore_next: the game takes the mouse and throws away what it did
 		// before that, so the view doesn't turn by it and it isn't the hand's
 		// movement either.

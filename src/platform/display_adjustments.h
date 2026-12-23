@@ -147,6 +147,7 @@ namespace p2sr {
 		void set_ui_drawing( bool drawing ) noexcept {
 			m_internal_viewport = drawing;
 		}
+
 		bool draw_final_pass( IDirect3DDevice9* device );
 		void end_present( IDirect3DDevice9* device, bool drawn );
 
@@ -220,6 +221,7 @@ namespace p2sr {
 			std::atomic< reset_listener_fn_t > m_listener{ };
 			void*                              m_context{ };
 		};
+
 		std::array< reset_listener_t, 2 > m_reset_listeners{ };
 	};
 

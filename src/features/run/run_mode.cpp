@@ -71,6 +71,7 @@ namespace p2sr::run_mode {
 		// practice_only rows are never active in run mode, so in a run the
 		// strictest status is at most pending_approval.
 		const bool pending = strictest_run_status( values, available, mode ) == run_status_t::pending_approval;
+
 		// a setting outside the rules earlier in the run still marks it.
 		const std::uint32_t rules_earlier = game.m_rules_seen & ~game.m_rules;
 		std::uint32_t       reasons =
@@ -88,17 +89,21 @@ namespace p2sr::run_mode {
 		    ( game.m_instant_savestates ? bit( reason_t::instant_savestates ) : 0u );
 
 		badge_t badge{ badge_level_t::legal, "Run \xC2\xB7 legal", reasons, game.m_rules, rules_earlier };
+
 		if( game.m_restart_possible && game.m_instant_savestates )
 			badge.m_restart = restart_offer_t::for_runs;
 		else if( game.m_restart_possible )
 			badge.m_restart = restart_offer_t::with_instant;
+
 		if( mode == run_mode_t::practice ) {
 			badge.m_level = badge_level_t::practice;
 			badge.m_text  = "Practice";
-		} else if( reasons & not_legal_reasons ) {
+		}
+		else if( reasons & not_legal_reasons ) {
 			badge.m_level = badge_level_t::not_legal;
 			badge.m_text  = "Run \xC2\xB7 not legal";
-		} else if( reasons ) {
+		}
+		else if( reasons ) {
 			// one reason is named; several share the general word.
 			badge.m_level = badge_level_t::unverified;
 			badge.m_text  = reasons == bit( reason_t::fixes )      ? "Run \xC2\xB7 fixes not verified"
@@ -147,8 +152,10 @@ namespace p2sr::run_mode {
 	float nearest_allowed( const rule_t& rule, float value, float start ) noexcept {
 		if( rule.m_kind != rule_kind_t::range )
 			return game_value( rule, start );
+
 		if( !( value >= rule.m_min ) )
 			return rule.m_min;
+
 		if( value > rule.m_max )
 			return rule.m_max;
 
@@ -172,6 +179,7 @@ namespace p2sr::run_mode {
 
 		const double low  = static_cast< double >( rule.m_min );
 		const double high = static_cast< double >( rule.m_max );
+
 		if( rule.m_kind == rule_kind_t::finite )
 			std::snprintf( out, size, "any number" );
 		else if( rule.m_kind != rule_kind_t::range )
@@ -190,6 +198,7 @@ namespace p2sr::run_mode {
 
 		char allowed[ 32 ];
 		allowed_text( rule, start, allowed, sizeof( allowed ) );
+
 		switch( rule.m_kind ) {
 		case rule_kind_t::range:
 			std::snprintf( out, size, "%s is outside the rules (allowed %s)", rule.m_name, allowed );
@@ -209,6 +218,7 @@ namespace p2sr::run_mode {
 
 	std::uint32_t rules_broken( const float* values, const bool* known, const float* starts ) noexcept {
 		std::uint32_t broken{ };
+
 		for( std::size_t index = 0; values && known && starts && index < rule_count; ++index ) {
 			if( known[ index ] && !inside_rule( rules[ index ], values[ index ], starts[ index ] ) )
 				broken |= 1u << index;
@@ -238,6 +248,7 @@ namespace p2sr::run_mode {
 		console_print(
 		    "[p2sr] %s is a practice tool and is off in run mode; switch with Run / Practice in the pause menu\n",
 		    tool ? tool : "this" );
+
 		return false;
 	}
 
@@ -252,6 +263,7 @@ namespace p2sr::run_mode {
 	bool RunMode::install( const sources_t& sources ) {
 		remove( );
 		m_sources = sources;
+
 		if( Events* events = sources.m_events ) {
 			if( !events->add_listener< frame_event_t >( &on_frame, this ) ||
 			    !events->add_listener< map_loaded_event_t >( &on_map_loaded, this ) ||
@@ -260,23 +272,27 @@ namespace p2sr::run_mode {
 			    !events->add_listener< timer_finish_event_t >( &on_timer_finish, this ) ) {
 				events->remove_listeners( this );
 				m_sources = { };
+
 				return false;
 			}
 		}
 
 		m_instance  = this;
 		m_installed = true;
+
 		return true;
 	}
 
 	void RunMode::remove( ) {
 		if( m_sources.m_events )
 			m_sources.m_events->remove_listeners( this );
+
 		if( m_connected && m_sources.m_engine )
 			m_sources.m_engine->set_variable_listener( nullptr, nullptr );
 
 		if( m_instance == this )
 			m_instance = nullptr;
+
 		m_sources   = { };
 		m_installed = false;
 		m_connected = false;
@@ -305,13 +321,16 @@ namespace p2sr::run_mode {
 			m_game.m_timescale_seen = false;
 			m_game.m_rules_seen     = 0;
 		}
+
 		m_mode      = mode;
 		m_values    = values;
 		m_available = available;
+
 		if( begins ) {
 			m_game.m_development = mode == run_mode_t::run && development_on( );
 			check_rules( );
 		}
+
 		refresh( );
 	}
 
@@ -352,6 +371,7 @@ namespace p2sr::run_mode {
 			               command ? command : "this" );
 			print( context, line );
 		}
+
 		if( !m_game.m_development ) {
 			m_game.m_development = true;
 			refresh( );
@@ -369,6 +389,7 @@ namespace p2sr::run_mode {
 			m_rule_starts[ index ]    = m_rule_variables[ index ] ? m_rule_variables[ index ]->value_float( )
 			                                                      : ( std::numeric_limits< float >::quiet_NaN )( );
 		}
+
 		check_rules( );
 	}
 
@@ -393,6 +414,7 @@ namespace p2sr::run_mode {
 	// one read per rule; refresh( ) only when the broken set changed.
 	void RunMode::check_rules( ) {
 		std::array< bool, rule_count > known{ };
+
 		for( std::size_t index = 0; index < rule_count; ++index ) {
 			if( rules[ index ].m_kind == rule_kind_t::tickrate ) {
 				known[ index ] = m_tick_known;
@@ -402,6 +424,7 @@ namespace p2sr::run_mode {
 			known[ index ]         = m_rule_variables[ index ] != nullptr;
 			m_rule_values[ index ] = known[ index ] ? m_rule_variables[ index ]->value_float( ) : 0.0f;
 		}
+
 		const std::uint32_t broken = rules_broken( m_rule_values.data( ), known.data( ), m_rule_starts.data( ) );
 		if( broken == m_game.m_rules ) {
 			remember_rules( );
@@ -478,15 +501,18 @@ namespace p2sr::run_mode {
 		// Solo Co-op's runs keep sv_cheats on, as the rules allow.
 		const bool cheats = m_cheats && m_cheats->value_integer( ) != 0 &&
 		                    !( m_cheats_allowed && m_cheats_allowed( m_cheats_context ) );
+
 		// the wait for a run's start isn't part of it (EngineBridge::hurry).
 		const bool timescale = m_timescale && m_timescale->value_float( ) != 1.0f &&
 		                       !( m_sources.m_engine && m_sources.m_engine->run_start_waits( ) );
+
 		// the attempt or run going on remembers what it had while a map was
 		// played: between maps Solo Co-op's allowance can't be told, so a
 		// load never marks its run.
 		const bool remember       = m_running != 0 && m_playing;
 		const bool cheats_seen    = m_game.m_cheats_seen || ( remember && cheats );
 		const bool timescale_seen = m_game.m_timescale_seen || ( remember && timescale );
+
 		if( cheats == m_game.m_cheats && timescale == m_game.m_timescale && cheats_seen == m_game.m_cheats_seen &&
 		    timescale_seen == m_game.m_timescale_seen )
 			return;
@@ -502,6 +528,7 @@ namespace p2sr::run_mode {
 	// development command still on.
 	void RunMode::forget( ) {
 		const bool development = m_mode == run_mode_t::run && development_on( );
+
 		if( !m_game.m_cheats_seen && !m_game.m_timescale_seen && !m_game.m_rules_seen &&
 		    development == m_game.m_development )
 			return;
@@ -523,12 +550,16 @@ namespace p2sr::run_mode {
 		                         "print the mode and the run badge.",
 		                         &ModeCommand ) )
 			m_problem = "run mode: the console couldn't be reached; p2sr_mode is missing";
+
 		watch( engine.find_variable( "sv_cheats" ), engine.find_variable( "host_timescale" ) );
 		set_plugins( engine.server_plugins_loaded( ) );
+
 		// the rules' settings: read now, then again only when one is set.
 		std::array< const con_var_t*, rule_count > variables{ };
+
 		for( std::size_t index = 0; index < rule_count; ++index )
 			variables[ index ] = engine.find_variable( rules[ index ].m_name );
+
 		watch_rules( variables.data( ) );
 		engine.set_variable_listener( &on_variable, this );
 
@@ -563,6 +594,7 @@ namespace p2sr::run_mode {
 		char line[ 160 ];
 		std::snprintf( line, sizeof( line ), "[p2sr]   badge: %s", m_badge.m_text ? m_badge.m_text : "-" );
 		print( context, line );
+
 		for( std::size_t index = 0; index < static_cast< std::size_t >( reason_t::count ); ++index ) {
 			const auto reason = static_cast< reason_t >( index );
 			if( !m_badge.has( reason ) )
@@ -573,11 +605,13 @@ namespace p2sr::run_mode {
 				print( context, line );
 				continue;
 			}
+
 			if( reason != reason_t::rules ) {
 				std::snprintf( line, sizeof( line ), "[p2sr]     - %s", reason_text( reason ) );
 				print( context, line );
 				continue;
 			}
+
 			// each setting outside the rules on a line of its own, then those
 			// that were outside earlier in the run.
 			for( std::size_t rule = 0; rule < rule_count; ++rule ) {
@@ -593,6 +627,7 @@ namespace p2sr::run_mode {
 				print( context, line );
 			}
 		}
+
 		if( m_problem ) {
 			std::snprintf( line, sizeof( line ), "[p2sr]     - %s", m_problem );
 			print( context, line );
@@ -609,14 +644,17 @@ namespace p2sr::run_mode {
 		const bool playing  = event.m_state->m_map[ 0 ] && !event.m_state->m_loading;
 		if( playing != run_mode->m_playing ) {
 			run_mode->m_playing = playing;
+
 			// a map came in: its tick interval, read once per map; the
 			// check also marks the run going on with any setting outside.
 			if( playing )
 				run_mode->set_tick_interval( event.m_state->m_interval_per_tick );
 		}
+
 		if( !run_mode->m_connected ) {
 			if( run_mode->m_sources.m_engine )
 				run_mode->connect( );
+
 			return;
 		}
 
@@ -634,6 +672,7 @@ namespace p2sr::run_mode {
 		auto* run_mode = static_cast< RunMode* >( context );
 		if( run_mode->m_connected && run_mode->m_sources.m_engine )
 			run_mode->set_plugins( run_mode->m_sources.m_engine->server_plugins_loaded( ) );
+
 		if( run_mode->m_running == 0 )
 			run_mode->forget( );
 	}
@@ -648,6 +687,7 @@ namespace p2sr::run_mode {
 		run_mode->m_running |= static_cast< std::uint8_t >( 1u << static_cast< std::uint32_t >( event.m_timer ) );
 		run_mode->forget( );
 		run_mode->remember_rules( );
+
 		if( run_mode->m_connected )
 			run_mode->check_variables( );
 	}
@@ -657,6 +697,7 @@ namespace p2sr::run_mode {
 	void RunMode::on_timer_reset( void* context, const timer_reset_event_t& event ) {
 		auto* run_mode = static_cast< RunMode* >( context );
 		run_mode->m_running &= static_cast< std::uint8_t >( ~( 1u << static_cast< std::uint32_t >( event.m_timer ) ) );
+
 		if( run_mode->m_running == 0 )
 			run_mode->forget( );
 	}

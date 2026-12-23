@@ -17,6 +17,7 @@ namespace p2sr::sdk {
 		bool next_token( const char*& cursor, token_t& token ) noexcept {
 			while( *cursor == ' ' || *cursor == '\t' || *cursor == '\r' || *cursor == '\n' )
 				++cursor;
+
 			if( !*cursor )
 				return false;
 
@@ -24,13 +25,17 @@ namespace p2sr::sdk {
 				token = { cursor++, 1, true };
 				return true;
 			}
+
 			if( *cursor == '"' ) {
 				const char* start = ++cursor;
 				while( *cursor && *cursor != '"' )
 					++cursor;
+
 				token = { start, static_cast< std::size_t >( cursor - start ), false };
+
 				if( *cursor )
 					++cursor;
+
 				return true;
 			}
 
@@ -38,6 +43,7 @@ namespace p2sr::sdk {
 			while( *cursor && *cursor != ' ' && *cursor != '\t' && *cursor != '\r' && *cursor != '\n' &&
 			       *cursor != '{' && *cursor != '}' && *cursor != '"' )
 				++cursor;
+
 			token = { start, static_cast< std::size_t >( cursor - start ), false };
 			return true;
 		}
@@ -45,12 +51,14 @@ namespace p2sr::sdk {
 		// a path segment's case-insensitive symbol, without adding the name.
 		std::int32_t find_symbol( const key_symbols_t& symbols, const char* name, std::size_t length ) noexcept {
 			char segment[ 64 ];
+
 			if( !symbols.m_symbol || length == 0 || length >= sizeof( segment ) )
 				return key_symbols_t::invalid_symbol;
 
 			std::memcpy( segment, name, length );
 			segment[ length ] = '\0';
 			std::int32_t case_sensitive{ };
+
 			return symbols.m_symbol( symbols.m_context, segment, false, case_sensitive );
 		}
 
@@ -58,6 +66,7 @@ namespace p2sr::sdk {
 			key_values_t** link = &parent->m_sub;
 			while( *link )
 				link = &( *link )->m_peer;
+
 			*link = child;
 		}
 	}
@@ -69,6 +78,7 @@ namespace p2sr::sdk {
 		const std::int32_t case_sensitive = static_cast< std::int32_t >(
 		    ( node->m_key >> 24 ) | ( static_cast< std::uint32_t >( node->m_key_case_high ) << 8 ) );
 		const char* name = symbols.m_name( symbols.m_context, case_sensitive );
+
 		return name ? name : "";
 	}
 
@@ -88,6 +98,7 @@ namespace p2sr::sdk {
 			const key_values_t* child = node->m_sub;
 			while( child && ( child->m_key & symbol_mask ) != ( static_cast< std::uint32_t >( symbol ) & symbol_mask ) )
 				child = child->m_peer;
+
 			node = child;
 			path = *end ? end + 1 : end;
 		}
@@ -113,6 +124,7 @@ namespace p2sr::sdk {
 		case key_values_t::type_float: {
 			float value{ };
 			std::memcpy( &value, &key->m_value, sizeof( value ) );
+
 			return static_cast< std::int32_t >( value );
 		}
 		case key_values_t::type_uint64:
@@ -135,8 +147,10 @@ namespace p2sr::sdk {
 		case key_values_t::type_uint64: {
 			if( !key->m_string )
 				return fallback;
+
 			std::uint64_t value{ };
 			std::memcpy( &value, key->m_string, sizeof( value ) );
+
 			return value;
 		}
 		case key_values_t::type_int:
@@ -156,6 +170,7 @@ namespace p2sr::sdk {
 		std::memcpy( kept, text, length );
 		kept[ length ] = '\0';
 		m_text_used += length + 1;
+
 		return kept;
 	}
 
@@ -176,12 +191,14 @@ namespace p2sr::sdk {
 		const auto upper        = static_cast< std::uint32_t >( case_sensitive );
 		created.m_key           = ( static_cast< std::uint32_t >( symbol ) & symbol_mask ) | ( ( upper & 0xff ) << 24 );
 		created.m_key_case_high = static_cast< std::uint16_t >( upper >> 8 );
+
 		return &created;
 	}
 
 	key_values_t* KeyValuesBuilder::build( const key_symbols_t& symbols, const char* root, const char* text ) noexcept {
 		m_node_count = 0;
 		m_text_used  = 0;
+
 		if( !root || !text )
 			return nullptr;
 
@@ -199,6 +216,7 @@ namespace p2sr::sdk {
 				// a block only closes; it opens after its name.
 				if( token.m_text[ 0 ] != '}' || depth == 0 )
 					return nullptr;
+
 				--depth;
 				continue;
 			}
@@ -209,15 +227,18 @@ namespace p2sr::sdk {
 				return nullptr;
 
 			append( open[ depth ], key );
+
 			if( value.m_brace ) {
 				if( value.m_text[ 0 ] != '{' || depth + 1 >= max_depth )
 					return nullptr;
+
 				open[ ++depth ] = key;
 				continue;
 			}
 
 			key->m_string = keep( value.m_text, value.m_length );
 			key->m_type   = key_values_t::type_string;
+
 			if( !key->m_string )
 				return nullptr;
 		}

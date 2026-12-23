@@ -34,8 +34,10 @@ namespace p2sr {
 
 		explicit entity_handle_t( std::uint32_t value ) noexcept : m_value( value ) {
 		}
+
 		entity_handle_t( const entity_handle_t& other ) noexcept : m_value( other.m_value ) {
 		}
+
 		entity_handle_t& operator=( const entity_handle_t& ) = delete;
 	};
 

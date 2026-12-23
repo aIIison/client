@@ -77,6 +77,7 @@ namespace p2sr::run_mode {
 		bool m_restart_possible{ };    // the client can restart the game by itself on this OS
 		bool m_development{ };         // a development command was refused, or was on when Run mode began
 		std::uint32_t m_rules{ };      // one bit per entry of rules[] whose value is outside it
+
 		// one bit per entry of rules[] that was outside it at some point while
 		// a map was played in the attempt or run going on.
 		std::uint32_t m_rules_seen{ };
@@ -289,14 +290,18 @@ namespace p2sr::run_mode {
 		// bridge report every change; tests hand in their own. read now, when
 		// each one's start value is kept, and on each change.
 		void watch_rules( const con_var_t* const* variables );
+
 		// a console variable was set: read it again when it is one of rules[].
 		void variable_changed( const con_var_t* variable );
+
 		// the game's seconds per tick, as a map comes in; 0 or less: unknown.
 		void set_tick_interval( float interval );
+
 		// the value of a rules[] entry as last read; 0 when unknown.
 		float rule_value( std::size_t index ) const noexcept {
 			return index < rule_count ? m_rule_values[ index ] : 0.0f;
 		}
+
 		// the value a rules[] entry had when watch_rules( ) first read it;
 		// NaN when unknown.
 		float rule_start( std::size_t index ) const noexcept {

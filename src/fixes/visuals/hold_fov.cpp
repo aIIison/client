@@ -52,21 +52,25 @@ namespace p2sr {
 	                       std::vector< std::uint8_t >& skip ) {
 		original.clear( );
 		skip.clear( );
+
 		if( !write.m_write || !write.m_skip || write.m_call < 0 )
 			return false;
 
 		const pattern::bytes_t call_bytes = pattern::parse( write.m_write );
 		const pattern::bytes_t patch      = pattern::parse( write.m_skip );
-		const auto             call       = static_cast< std::size_t >( write.m_call );
+
+		const auto call = static_cast< std::size_t >( write.m_call );
 		if( call >= call_bytes.size( ) || patch.size( ) != call_bytes.size( ) - call )
 			return false;
 
 		for( std::size_t index = 0; index < patch.size( ); ++index ) {
 			if( call_bytes[ call + index ].m_wildcard || patch[ index ].m_wildcard )
 				return false;
+
 			original.push_back( call_bytes[ call + index ].m_value );
 			skip.push_back( patch[ index ].m_value );
 		}
+
 		return true;
 	}
 
@@ -87,6 +91,7 @@ namespace p2sr {
             return inside( name, name_size, image_begin, image_end ) &&
                    std::memcmp( reinterpret_cast< const void* >( name ), write.m_name, name_size ) == 0;
 		};
+
 		Address construct{ };
 		Address call_site{ };
 		try {
@@ -95,15 +100,19 @@ namespace p2sr {
 				if( named( match ) ) {
 					if( construct )
 						return { };
+
 					construct = match;
 				}
+
 				const std::size_t used = match.as< std::uintptr_t >( ) - function.as< std::uintptr_t >( ) + 1;
 				match = used < length ? pattern::find( match.add( 1 ), length - used, bytes ) : Address{ };
 			}
+
 			call_site = find_once( function, length, write.m_write );
 		} catch( ... ) {
 			return { };
 		}
+
 		if( !construct || !call_site )
 			return { };
 
@@ -120,6 +129,7 @@ namespace p2sr {
 		} catch( ... ) {
 			return { };
 		}
+
 		const Address call = call_site.add( write.m_call );
 		if( !inside( call.as< std::uintptr_t >( ), original.size( ), image_begin, image_end ) ||
 		    std::memcmp( call.as< const void* >( ), original.data( ), original.size( ) ) != 0 )
@@ -134,8 +144,9 @@ namespace p2sr {
 
 	bool HoldFov::install( const portal2_modules_t& modules, held_cvar_t cvar ) {
 		remove( );
-		const game::fixes_signatures_t* game   = game::fixes( );
-		const Module&                   client = modules.m_client;
+		const game::fixes_signatures_t* game = game::fixes( );
+
+		const Module& client = modules.m_client;
 		if( !game || !client || !game->fov_layout_add )
 			return false;
 
@@ -149,17 +160,21 @@ namespace p2sr {
 		const char* const                 layouts[ copy_count ]{ game->fov_layout_add, game->fov_layout_remove };
 		std::array< Address, copy_count > sites{ };
 		std::size_t                       count = 0;
+
 		for( const char* layout : layouts ) {
 			if( !layout )
 				continue;
+
 			sites[ count ] = cvar_write_call( client.find( layout ), client.base( ), client.end( ),
 			                                  game->fov_search_length, write );
+
 			if( !sites[ count++ ] )
 				return false;
 		}
 
 		m_sites = sites;
 		m_count = count;
+
 		return true;
 	}
 
@@ -176,15 +191,18 @@ namespace p2sr {
 		if( !enabled ) {
 			for( BytePatch& patch : m_patches )
 				patch.remove( );
+
 			return;
 		}
 
 		for( std::size_t index = 0; index < m_count; ++index ) {
 			if( m_patches[ index ].installed( ) )
 				continue;
+
 			if( !m_patches[ index ].install( m_sites[ index ].as< void* >( ), m_original, m_skip ) ) {
 				for( BytePatch& patch : m_patches )
 					patch.remove( );
+
 				return;
 			}
 		}

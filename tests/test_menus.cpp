@@ -44,9 +44,11 @@ namespace p2sr::tests {
 		bool test_game_maps( ) {
 			const cm_map_t* maps = game_maps( );
 			bool            once = game_map_count == cm_map_count + transition_map_count;
+
 			for( std::size_t index = 0; index < game_map_count; ++index ) {
 				once = once && maps[ index ].m_name && maps[ index ].m_name[ 0 ] && maps[ index ].m_chapter > 0 &&
 				       game_index( maps[ index ].m_file ) == index;
+
 				// single player first, chapters never going back.
 				if( index > 0 ) {
 					const cm_map_t& before = maps[ index - 1 ];
@@ -55,6 +57,7 @@ namespace p2sr::tests {
 					                                               : before.m_mode == cm_mode_t::single_player );
 				}
 			}
+
 			for( const cm_map_t& map : cm_maps )
 				once = once && game_index( map.m_file ) < game_map_count;
 
@@ -79,6 +82,7 @@ namespace p2sr::tests {
 			practice::map_row_t rows[ practice::max_rows ]{ };
 			std::size_t         total{ };
 			std::size_t         longest{ };
+
 			for( std::size_t chapter = 0; chapter < cm::chapter_count; ++chapter ) {
 				const std::size_t count = practice::build_rows( chapter, rows, practice::max_rows );
 				total += count;
@@ -113,8 +117,10 @@ namespace p2sr::tests {
 
 			std::error_code error;
 			std::filesystem::create_directories( std::filesystem::u8path( folder.file( "1234" ) ), error );
+
 			for( const char* name : { "1234/autosave.sav", "1234/quick.sav", "1234/quick.tga", "top.sav" } )
 				std::ofstream{ std::filesystem::u8path( folder.file( name ) ) } << "save";
+
 			const auto now = std::filesystem::file_time_type::clock::now( );
 			std::filesystem::last_write_time( std::filesystem::u8path( folder.file( "1234/autosave.sav" ) ),
 			                                  now - std::chrono::minutes{ 10 }, error );
@@ -153,11 +159,13 @@ namespace p2sr::tests {
 			bool fill( ) {
 				if( !m_store.open( m_folder.path( ) ) )
 					return false;
+
 				record( "sp", attempt_result_t::finished, 6000, 10000 );
 				record( "sp", attempt_result_t::finished, 5000, 10600 );
 				record( "sp", attempt_result_t::reset, 0, 900 );
 				record( "sp_ch3", attempt_result_t::finished, 2000, 3000 );
 				m_store.close( );
+
 				return m_store.open( m_folder.path( ) );
 			}
 		};
@@ -169,6 +177,7 @@ namespace p2sr::tests {
 		// the ids of a view's category rows, joined by spaces.
 		std::string row_ids( const fullgame::menu_view_t& view ) {
 			std::string ids;
+
 			for( std::size_t row = 0; row < view.m_category_count; ++row ) {
 				ids += row ? " " : "";
 				ids += fullgame::categories[ view.m_categories[ row ].m_index ].m_id;
@@ -182,6 +191,7 @@ namespace p2sr::tests {
 		// the same way), Courses (coop, then Solo Co-op).
 		bool test_menu_groups( ) {
 			fullgame_store_t store;
+
 			if( !store.fill( ) )
 				return false;
 
@@ -210,6 +220,7 @@ namespace p2sr::tests {
 
 			// every category is in exactly one group.
 			std::size_t grouped = 0;
+
 			for( const char* id : { "sp", "sp_ch1", "coop_c1" } ) {
 				ids( id, true );
 				grouped += view.m_category_count;
@@ -222,6 +233,7 @@ namespace p2sr::tests {
 		// key; Continue shows the newest save.
 		bool test_menu_view( ) {
 			fullgame_store_t store;
+
 			if( !store.fill( ) )
 				return false;
 
@@ -230,6 +242,7 @@ namespace p2sr::tests {
 			const fullgame::saves_found_t found{ true, true, true };
 			fullgame::build_menu_view( store.m_store, fullgame::categories[ 0 ], false, fullgame::start_choices[ 0 ],
 			                           found, save, view );
+
 			// Single Player: PB 10000 ticks (2:46.66), golds 5000 + 4000.
 			char pb[ 16 ]{ };
 			timer::format_time( 10000, pb, sizeof( pb ) );
@@ -283,6 +296,7 @@ namespace p2sr::tests {
 		// it; Solo Co-op can't start yet.
 		bool test_menu_starts( ) {
 			fullgame_store_t store;
+
 			if( !store.fill( ) )
 				return false;
 
@@ -311,8 +325,10 @@ namespace p2sr::tests {
 			TempFolder                    folder{ "run_saves" };
 			const fullgame::saves_found_t none = fullgame::find_run_saves( folder.path( ) );
 			const fullgame::saves_found_t null = fullgame::find_run_saves( nullptr );
+
 			for( const char* name : { "p2sr_vault.sav", "vault.sav", "p2sr_containerride.txt" } )
 				std::ofstream{ std::filesystem::u8path( folder.file( name ) ) } << "save";
+
 			const fullgame::saves_found_t some = fullgame::find_run_saves( folder.path( ) );
 
 			return none[ 0 ] && !none[ 1 ] && !none[ 2 ] && null[ 0 ] && !null[ 1 ] && !null[ 2 ] && some[ 0 ] &&
@@ -333,6 +349,7 @@ namespace p2sr::tests {
 				log += practice ? "practice " : "start ";
 				log += map;
 				log += ';';
+
 				return true;
 			}
 
@@ -341,6 +358,7 @@ namespace p2sr::tests {
 				log += practice ? "practice load " : "load ";
 				log += save;
 				log += ';';
+
 				return true;
 			}
 
@@ -349,6 +367,7 @@ namespace p2sr::tests {
 				log += practice ? "splitscreen practice " : "splitscreen ";
 				log += map;
 				log += ';';
+
 				return true;
 			}
 
@@ -359,6 +378,7 @@ namespace p2sr::tests {
 				log += " (";
 				log += category;
 				log += ");";
+
 				return true;
 			}
 		};
@@ -400,6 +420,7 @@ namespace p2sr::tests {
 				sources.m_actions.m_run_mode = &fullgame_log_t::run_mode;
 				sources.m_timer              = m_screen_timer;
 				sources.m_user_data          = user_data;
+
 				return m_store.fill( ) && m_screen.install( sources );
 			}
 
@@ -407,6 +428,7 @@ namespace p2sr::tests {
 			std::string take( ) {
 				std::string log;
 				log.swap( m_log.m_log );
+
 				return log;
 			}
 		};
@@ -416,6 +438,7 @@ namespace p2sr::tests {
 		// timer's setting); Continue only with a save; no frame while closed.
 		bool test_fullgame_screen( ) {
 			fullgame_screen_t fixture;
+
 			if( !fixture.install( ) || fixture.m_events.listener_count( event_t::frame ) != 0 )
 				return false;
 
@@ -467,6 +490,7 @@ namespace p2sr::tests {
 				auto* network = static_cast< board_network_t* >( context );
 				++network->m_requests;
 				os::http_response_t response;
+
 				if( network->m_fail.exchange( false ) ) {
 					response.m_status = os::http_status_t::network_error;
 					return response;
@@ -475,17 +499,20 @@ namespace p2sr::tests {
 				const std::string url = request.m_url;
 				const int         top = std::atoi( url.c_str( ) + url.find( "top=" ) + 4 );
 				std::string       body{ "{\"data\":{\"runs\":[" };
+
 				for( int place = 1; place <= std::min( top, 150 ); ++place ) {
 					body += ( place > 1 ? ",{\"place\":" : "{\"place\":" ) + std::to_string( place ) +
 					        ",\"run\":{\"id\":\"r" + std::to_string( place ) +
 					        "\",\"times\":{\"primary_t\":" + std::to_string( 3000 + place ) +
 					        "},\"players\":[{\"rel\":\"guest\",\"name\":\"g\"}]}}";
 				}
+
 				body += "]}}";
 				request.m_sink( request.m_sink_context, body.data( ), body.size( ) );
 				response.m_status   = os::http_status_t::ok;
 				response.m_code     = 200;
 				response.m_received = body.size( );
+
 				return response;
 			}
 		};
@@ -493,12 +520,16 @@ namespace p2sr::tests {
 		// frames until the board's page is in.
 		bool board_page_in( fullgame_screen_t& fixture ) {
 			const game_state_t state{ };
+
 			for( std::uint64_t frame = 1; frame < 1000; ++frame ) {
 				fixture.m_events.dispatch( frame_event_t{ frame, 0.01f, &state } );
+
 				if( !fixture.m_screen.board_pages( ).m_asking )
 					return true;
+
 				std::this_thread::sleep_for( std::chrono::milliseconds{ 5 } );
 			}
+
 			return false;
 		}
 
@@ -511,41 +542,52 @@ namespace p2sr::tests {
 			board_network_t   network;
 			fullgame_screen_t fixture;
 			fixture.m_screen.set_board_transport( &board_network_t::answer, &network );
+
 			if( !fixture.install( true, data.path( ) ) || !fixture.m_screen.open( ) )
 				return false;
 
 			fullgame::FullgameScreen&     screen = fixture.m_screen;
 			const fullgame::board_view_t& board  = screen.board( );
 			screen.show_board( true );
+
 			if( !board_page_in( fixture ) || screen.board_runs( ) != 100 || network.m_requests != 1 || board.m_more )
 				return false;
 
 			// far from the end, nothing; near it, the next page, which fails.
 			screen.scroll_board( 10 );
+
 			if( network.m_requests != 1 || screen.board_pages( ).m_asking )
 				return false;
+
 			network.m_fail = true;
 			screen.scroll_board( 76 );
 			screen.scroll_board( 76 );
+
 			if( !board.m_more || board.m_more_failed || board.m_more_row != 100 || !board_page_in( fixture ) )
 				return false;
+
 			screen.scroll_board( 76 );
+
 			if( network.m_requests != 2 || !board.m_more || !board.m_more_failed || screen.board_runs( ) != 100 )
 				return false;
 
 			// Retry asks it again: the board's last 50 runs end it, under the
 			// first 100.
 			screen.retry_board( );
+
 			if( !board_page_in( fixture ) || network.m_requests != 3 || screen.board_runs( ) != 150 ||
 			    !screen.board_pages( ).m_ended || board.m_more )
 				return false;
+
 			screen.scroll_board( 140 );
 			bool placed = board.m_count == fullgame::board_window_rows;
+
 			for( std::size_t slot = 0; slot < board.m_count; ++slot ) {
 				const fullgame::board_row_t& row = board.m_rows[ slot ];
 				placed = placed && row.m_run >= 126 && row.m_run < 150 && row_window_slot( row.m_run, 24 ) == slot &&
 				         text_is( row.m_rank, ( "#" + std::to_string( row.m_run + 1 ) ).c_str( ) );
 			}
+
 			return placed && network.m_requests == 3;
 		}
 
@@ -554,6 +596,7 @@ namespace p2sr::tests {
 		// selection; Escape closes the screen.
 		bool test_fullgame_stats( ) {
 			fullgame_screen_t fixture;
+
 			if( !fixture.install( ) || !fixture.m_screen.open( ) )
 				return false;
 
@@ -581,6 +624,7 @@ namespace p2sr::tests {
 		// its map (#401).
 		bool test_fullgame_play( ) {
 			fullgame_screen_t fixture;
+
 			if( !fixture.install( ) )
 				return false;
 
@@ -648,6 +692,7 @@ namespace p2sr::tests {
 			fullgame_screen_t fixture;
 			fullgame::Timer   timer;
 			fixture.m_screen_timer = &timer;
+
 			if( !fixture.install( ) || !timer.install( { &fixture.m_events, nullptr, &fixture.m_config, nullptr } ) )
 				return false;
 
@@ -660,6 +705,7 @@ namespace p2sr::tests {
 			game_state_t state{ };
 			state.m_interval_per_tick = 1.0f / 60.0f;
 			bool all                  = true;
+
 			for( const char* start : { "container_ride", "vault" } ) {
 				const fullgame::start_choice_t& choice = *fullgame::find_start_choice( start );
 				fixture.m_config.set_text( fixture.m_start, start );
@@ -685,6 +731,7 @@ namespace p2sr::tests {
 				// the save's start input starts the next run at the save's time.
 				timer.start( 500 );
 				const bool fresh = timer.state( ) == timer::timer_state_t::running && timer.ticks( ) == choice.m_ticks;
+
 				const bool practised = screen.practice( ) && fixture.take( ) == "practice " + loaded &&
 				                       timer.state( ) == timer::timer_state_t::idle && timer.ticks( ) == 0;
 				if( !( running && kept && played && fresh && practised ) ) {
@@ -702,6 +749,7 @@ namespace p2sr::tests {
 
 			screen.close( );
 			timer.remove( );
+
 			return all && new_game;
 		}
 
@@ -710,15 +758,19 @@ namespace p2sr::tests {
 		// (#390).
 		bool test_fullgame_coop_lobby( ) {
 			fullgame_screen_t fixture;
+
 			if( !fixture.install( ) || !fixture.m_screen.open( ) )
 				return false;
 
 			bool every = true;
+
 			for( const fullgame::category_t& category : fullgame::categories ) {
 				if( !category.m_coop || category.m_session != fullgame::session_t::coop )
 					continue;
+
 				if( !fixture.m_config.set_text( fixture.m_category, category.m_id ) )
 					return false;
+
 				const bool        started  = fixture.m_screen.play( );
 				const std::string expected = std::string( "lobby " ) + category.m_first_map + " (" + category.m_name +
 				                             ");";
@@ -742,6 +794,7 @@ namespace p2sr::tests {
 			auto& log = *static_cast< std::string* >( context );
 			log += map;
 			log += challenge ? " cm;" : ";";
+
 			return true;
 		}
 
@@ -759,6 +812,7 @@ namespace p2sr::tests {
 			sources.m_config  = &config;
 			sources.m_events  = &events;
 			sources.m_actions = { &practice_start, &log };
+
 			if( !screen.install( sources ) || events.listener_count( event_t::frame ) != 0 )
 				return false;
 
@@ -806,6 +860,7 @@ namespace p2sr::tests {
 			const bool off = !config.toggle( challenge ) && again.start_map( "sp_a1_intro4" ) &&
 			                 log == "sp_a3_01;mp_coop_doors;sp_a1_intro3 cm;sp_a1_intro4;";
 			again.remove( );
+
 			return opened && closed && next && started && coop && escaped && console && cm && kept && off;
 		}
 
@@ -825,6 +880,7 @@ namespace p2sr::tests {
 			sources.m_config  = &config;
 			sources.m_events  = &events;
 			sources.m_actions = { &practice_start, &log };
+
 			if( !screen.install( sources ) )
 				return false;
 
@@ -832,6 +888,7 @@ namespace p2sr::tests {
 			const bool at = screen.open_at( "sp_a2_bts6" ) && screen.chapter( ) == 4 &&
 			                screen.selected( ) == static_cast< std::int32_t >( game_index( "sp_a2_bts6" ) );
 			screen.close( );
+
 			// closing remembered the map it showed, so an unknown map opens there.
 			const bool unknown = screen.open_at( "my_workshop_map" ) && screen.chapter( ) == 4 &&
 			                     screen.selected( ) == static_cast< std::int32_t >( game_index( "sp_a2_bts6" ) ) &&
@@ -896,11 +953,13 @@ namespace p2sr::tests {
 				++static_cast< partner_card_t* >( context )->m_partner_starts;
 				return true;
 			};
+
 			sources.m_actions.m_retry_partner = []( void* context ) {
 				auto& card = *static_cast< partner_card_t* >( context );
 				++card.m_retries;
 				card.m_demo = recorded_partner::demo_state_t::downloading;
 			};
+
 			sources.m_actions.m_partner_offered = []( void* ) { return true; };
 			sources.m_actions.m_partner_run     = []( void* context, const char* map, practice::partner_run_t& run ) {
                 auto& card = *static_cast< partner_card_t* >( context );
@@ -910,12 +969,15 @@ namespace p2sr::tests {
                 run.m_ticks  = 1054;
                 copy_text( run.m_runners, "a & b (WR)" );
 			};
+
 			sources.m_actions.m_set_player_robot = []( void* context, robot_t robot ) {
 				static_cast< partner_card_t* >( context )->m_player = robot;
 			};
+
 			sources.m_actions.m_partner_revision = []( void* context ) {
 				return static_cast< partner_card_t* >( context )->m_revision;
 			};
+
 			if( !screen.install( sources ) )
 				return false;
 
@@ -978,6 +1040,7 @@ namespace p2sr::tests {
 			std::printf( "    practice partner card: single %d doors %d orange %d idle %d ready %d choice %d failed %d "
 			             "retried %d kept %d words %d\n",
 			             single, doors, orange, idle, ready, with_partner, failed, retried, kept, words );
+
 			return single && doors && orange && idle && ready && with_partner && failed && retried && kept && words;
 		}
 
@@ -990,6 +1053,7 @@ namespace p2sr::tests {
 				int           m_asked{ };
 				std::uint32_t m_revision{ };
 			};
+
 			Ui       ui;
 			Config   config;
 			Events   events;
@@ -1009,14 +1073,17 @@ namespace p2sr::tests {
 				static_cast< starts_t* >( context )->m_log += "partner;";
 				return true;
 			};
+
 			sources.m_actions.m_partner_offered = []( void* ) { return true; };
 			sources.m_actions.m_partner_run     = []( void* context, const char*, practice::partner_run_t& run ) {
                 ++static_cast< starts_t* >( context )->m_asked;
                 run.m_demo = recorded_partner::demo_state_t::ready;
 			};
+
 			sources.m_actions.m_partner_revision = []( void* context ) {
 				return static_cast< starts_t* >( context )->m_revision;
 			};
+
 			if( !screen.install( sources ) )
 				return false;
 
@@ -1052,9 +1119,11 @@ namespace p2sr::tests {
 			const bool agrees = screen.start_map( "mp_coop_doors", true ) && screen.challenge( ) &&
 			                    starts.m_log == "partner;partner;";
 			screen.remove( );
+
 			if( !on || !off || !quiet || !back || !agrees )
 				std::printf( "    practice partner needs challenge: on %d off %d (%s) quiet %d back %d agrees %d\n", on,
 				             off, starts.m_log.c_str( ), quiet, back, agrees );
+
 			return on && off && quiet && back && agrees;
 		}
 

@@ -35,10 +35,12 @@ namespace p2sr::hud {
 		std::string text;
 		m_file      = !m_folder.empty( ) && read_file( m_folder + "/" + layouts_file_name, text );
 		m_migrating = config && !m_file;
+
 		if( m_file && read_layouts( text, m_stored ) ) {
 			for( std::size_t index = 0; index < layout_count; ++index )
 				m_names[ index ] = m_stored[ index ].m_name;
 		}
+
 		if( m_migrating )
 			migrate_names( );
 	}
@@ -46,18 +48,22 @@ namespace p2sr::hud {
 	void HudRegistry::remove( ) {
 		if( m_dirty )
 			save_file( );
+
 		if( m_ui ) {
 			for( const entry_t& entry : m_elements )
 				m_ui->remove_hud_element( entry.m_element.m_id.c_str( ) );
 		}
+
 		m_elements.clear( );
 		m_switching = false;
 		m_ui        = nullptr;
 		m_config    = nullptr;
 		m_folder.clear( );
 		m_stored = { };
+
 		for( std::string& name : m_names )
 			name.clear( );
+
 		m_moved.clear( );
 		m_dirty     = false;
 		m_file      = false;
@@ -69,18 +75,22 @@ namespace p2sr::hud {
 		if( !m_ui || !valid_identifier( element.m_id, 1, 32 ) || element.m_document.empty( ) ||
 		    !valid_options( element.m_options, element.m_option_count ) )
 			return false;
+
 		for( const entry_t& entry : m_elements ) {
 			if( entry.m_element.m_id == element.m_id )
 				return false;
 		}
+
 		if( !m_ui->add_hud_element( element.m_id.c_str( ), element.m_document.c_str( ) ) )
 			return false;
 
 		entry_t entry;
 		entry.m_element = element;
+
 		for( std::size_t index = 0; index < layout_count; ++index ) {
-			entry.m_places[ index ]       = default_placement( element, static_cast< layout_id_t >( index ) );
-			entry.m_values[ index ]       = default_values( table( entry ) );
+			entry.m_places[ index ] = default_placement( element, static_cast< layout_id_t >( index ) );
+			entry.m_values[ index ] = default_values( table( entry ) );
+
 			const stored_layout_t& stored = m_stored[ index ];
 			for( std::size_t at = 0; at < stored.m_ids.size( ); ++at ) {
 				if( stored.m_ids[ at ] == element.m_id )
@@ -88,11 +98,14 @@ namespace p2sr::hud {
 					             entry.m_values[ index ] );
 			}
 		}
+
 		const bool moved = m_migrating && migrate( entry, old_default );
 		m_elements.push_back( entry );
 		apply( m_elements.back( ) );
+
 		if( moved && !m_holding )
 			save_file( );
+
 		return true;
 	}
 
@@ -102,9 +115,11 @@ namespace p2sr::hud {
 	bool HudRegistry::migrate( entry_t& entry, const layout_t* old_default ) {
 		const hud_element_t& element = entry.m_element;
 		bool                 moved{ };
+
 		for( std::size_t index = 0; index < layout_count; ++index ) {
 			const std::string name = std::string{ "hud." } + layout_name( static_cast< layout_id_t >( index ) ) + "." +
 			                         element.m_id;
+
 			const setting_id_t setting = old_setting( *m_config,
 			                                          { keep_text( name ), "client", "HUD", keep_text( name ),
 			                                            "An element's place in one layout, before hud_layouts.json.",
@@ -116,6 +131,7 @@ namespace p2sr::hud {
 			option_values_t values = entry.m_values[ index ];
 			if( parse_setting( m_config->text( setting ), table( entry ), place, values ) )
 				moved = save( entry, static_cast< layout_id_t >( index ), place, values ) || moved;
+
 			m_moved.push_back( setting );
 		}
 
@@ -138,18 +154,22 @@ namespace p2sr::hud {
                                  minimum,
                                  maximum,
                                  text };
+
             if( type == setting_type_t::choice ) {
                 info.m_choices      = anchor_choices( );
                 info.m_choice_count = anchor_count;
             }
+
             return old_setting( *m_config, info );
 		};
+
 		const setting_id_t single_settings[]{
 		    setting( "_visible", setting_type_t::toggle, element.m_visible ? 1.0 : 0.0, 0.0, 0.0, nullptr ),
 		    setting( "_anchor", setting_type_t::choice, 0.0, 0.0, 0.0, anchor_name( element.m_anchor ) ),
 		    setting( "_x", setting_type_t::decimal, element.m_x, -1.0, 1.0, nullptr ),
 		    setting( "_y", setting_type_t::decimal, element.m_y, -1.0, 1.0, nullptr ),
 		};
+
 		for( const setting_id_t id : single_settings ) {
 			if( id == invalid_setting )
 				return false;
@@ -173,6 +193,7 @@ namespace p2sr::hud {
 			                       single.m_visible && ( element.m_hidden_in & layout_bit( layout ) ) == 0 };
 			save( entry, layout, placement, entry.m_values[ index ] );
 		}
+
 		for( const setting_id_t id : single_settings )
 			m_moved.push_back( id );
 
@@ -182,7 +203,8 @@ namespace p2sr::hud {
 	// each layout's hud_name.<layout>, its name before hud_layouts.json.
 	void HudRegistry::migrate_names( ) {
 		for( std::size_t index = 0; index < layout_count; ++index ) {
-			const std::string  name = std::string{ "hud_name." } + layout_name( static_cast< layout_id_t >( index ) );
+			const std::string name = std::string{ "hud_name." } + layout_name( static_cast< layout_id_t >( index ) );
+
 			const setting_id_t setting = old_setting( *m_config,
 			                                          { keep_text( name ), "client", "HUD", keep_text( name ),
 			                                            "A HUD layout's name, before hud_layouts.json.",
@@ -212,6 +234,7 @@ namespace p2sr::hud {
 
 	void HudRegistry::hold_writes( bool held ) {
 		m_holding = held;
+
 		if( !held && m_migrating )
 			save_file( );
 	}
@@ -232,12 +255,15 @@ namespace p2sr::hud {
 			std::size_t at = 0;
 			while( at < stored.m_ids.size( ) && stored.m_ids[ at ] != entry.m_element.m_id )
 				++at;
+
 			if( at == stored.m_ids.size( ) ) {
 				if( fields.m_items.empty( ) )
 					continue;
+
 				stored.m_ids.push_back( entry.m_element.m_id );
 				stored.m_fields.emplace_back( );
 			}
+
 			stored.m_fields[ at ] = fields;
 		}
 	}
@@ -246,25 +272,31 @@ namespace p2sr::hud {
 		// the elements here in the order added, then the ones kept for
 		// elements not added; an element at its defaults is left out.
 		stored_layouts_t layouts{ };
+
 		for( std::size_t index = 0; index < layout_count; ++index ) {
 			stored_layout_t& layout = layouts[ index ];
 			layout.m_name           = m_names[ index ];
+
 			for( const entry_t& entry : m_elements ) {
 				json::value_t fields = element_fields(
 				    entry.m_places[ index ], default_placement( entry.m_element, static_cast< layout_id_t >( index ) ),
 				    table( entry ), entry.m_values[ index ] );
 				if( fields.m_items.empty( ) )
 					continue;
+
 				layout.m_ids.push_back( entry.m_element.m_id );
 				layout.m_fields.push_back( std::move( fields ) );
 			}
+
 			const stored_layout_t& stored = m_stored[ index ];
 			for( std::size_t at = 0; at < stored.m_ids.size( ); ++at ) {
 				const bool added = std::any_of( m_elements.begin( ), m_elements.end( ), [ & ]( const entry_t& entry ) {
 					return entry.m_element.m_id == stored.m_ids[ at ];
 				} );
+
 				if( added || stored.m_fields[ at ].m_items.empty( ) )
 					continue;
+
 				layout.m_ids.push_back( stored.m_ids[ at ] );
 				layout.m_fields.push_back( stored.m_fields[ at ] );
 			}
@@ -273,15 +305,19 @@ namespace p2sr::hud {
 		if( !m_folder.empty( ) ) {
 			if( m_file && !m_dirty && m_moved.empty( ) )
 				return true;
+
 			if( !write_file_durable( m_folder + "/" + layouts_file_name, write_layouts( layouts ) ) )
 				return false;
+
 			m_file = true;
 		}
+
 		m_dirty = false;
 
 		// what moved in is in the file now.
 		for( const setting_id_t setting : m_moved )
 			m_config->reset( setting );
+
 		m_moved.clear( );
 		return true;
 	}
@@ -292,9 +328,11 @@ namespace p2sr::hud {
 				store( *it );
 				m_ui->remove_hud_element( id );
 				m_elements.erase( it );
+
 				return true;
 			}
 		}
+
 		return false;
 	}
 
@@ -337,8 +375,10 @@ namespace p2sr::hud {
 		entry.m_styled    = true;
 		entry.m_applied   = values;
 		const char* id    = entry.m_element.m_id.c_str( );
+
 		if( common )
 			m_ui->set_hud_element_style( id, scale_of( values ), opacity_of( values ), panel_of( values ) );
+
 		if( entry.m_element.m_apply )
 			entry.m_element.m_apply( entry.m_element.m_apply_context, id, values );
 	}
@@ -350,6 +390,7 @@ namespace p2sr::hud {
 
 	void HudRegistry::apply( ) {
 		m_switching = false;
+
 		for( entry_t& entry : m_elements )
 			apply( entry );
 	}
@@ -360,6 +401,7 @@ namespace p2sr::hud {
 
 		const layout_id_t from = m_layout;
 		m_layout               = layout;
+
 		if( !fade || m_away ) {
 			apply( );
 			return;
@@ -368,18 +410,22 @@ namespace p2sr::hud {
 		// the first half: what goes, moves or looks different fades out where
 		// it is; the rest waits for tick( ), so nothing jumps.
 		bool waiting = m_switching;
+
 		for( const entry_t& entry : m_elements ) {
 			const placement_t& before_place = entry.m_places[ static_cast< std::size_t >( from ) ];
 			const placement_t& after_place  = entry.m_places[ static_cast< std::size_t >( layout ) ];
 			const bool         before       = shown( entry, from );
 			const bool         after        = shown( entry, layout );
+
 			const bool moved = !same_placement( { before_place.m_layout, true }, { after_place.m_layout, true } ) ||
 			                   entry.m_values[ static_cast< std::size_t >( from ) ] !=
 			                       entry.m_values[ static_cast< std::size_t >( layout ) ];
 			if( before && ( !after || moved ) )
 				m_ui->set_hud_element_visible( entry.m_element.m_id.c_str( ), false );
+
 			waiting = waiting || ( after && ( !before || moved ) );
 		}
+
 		m_switching = waiting;
 		m_switch_at = now + screen_fade_seconds;
 	}
@@ -387,6 +433,7 @@ namespace p2sr::hud {
 	void HudRegistry::tick( double now ) {
 		if( m_switching && now >= m_switch_at )
 			apply( );
+
 		if( m_lifting )
 			step_lift( now );
 	}
@@ -398,12 +445,15 @@ namespace p2sr::hud {
 			m_lift_started = true;
 			m_lift.tween( m_lifted ? 1.0f : 0.0f, now );
 		}
+
 		m_lift_share = m_lift.opacity( now );
 		m_lifting    = !m_lift.done( now );
+
 		if( !m_ui || m_switching )
 			return;
 
 		const layout_id_t layout = m_layout;
+
 		for( entry_t& entry : m_elements ) {
 			const layout_t& place = entry.m_places[ static_cast< std::size_t >( layout ) ].m_layout;
 			if( anchor_y( place.m_anchor ) == 1.0f )
@@ -423,6 +473,7 @@ namespace p2sr::hud {
 		const entry_t& entry = m_elements[ index ];
 		placement_t    place = entry.m_places[ static_cast< std::size_t >( layout ) ];
 		place.m_visible      = place.m_visible && allowed( entry, layout );
+
 		return place;
 	}
 
@@ -445,10 +496,12 @@ namespace p2sr::hud {
 		m_dirty = m_dirty || !same_placement( entry.m_places[ index ], placement ) || entry.m_values[ index ] != values;
 		entry.m_places[ index ] = placement;
 		entry.m_values[ index ] = values;
-		const bool listed       = !m_elements.empty( ) && &entry >= m_elements.data( ) &&
+
+		const bool listed = !m_elements.empty( ) && &entry >= m_elements.data( ) &&
 		                    &entry < m_elements.data( ) + m_elements.size( );
 		if( listed && layout == m_layout && !m_switching )
 			apply( entry );
+
 		return true;
 	}
 
@@ -504,6 +557,7 @@ namespace p2sr::hud {
 
 		option_values_t changed = values( index );
 		changed[ option ]       = value;
+
 		return set_values( index, m_layout, changed );
 	}
 
@@ -531,6 +585,7 @@ namespace p2sr::hud {
 			return;
 
 		m_away = away;
+
 		if( m_ui )
 			apply( );
 	}
@@ -550,6 +605,7 @@ namespace p2sr::hud {
 				continue;
 
 			entry.m_held = held;
+
 			if( !m_switching )
 				apply( entry );
 		}

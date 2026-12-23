@@ -23,6 +23,7 @@ namespace p2sr::tests {
 			    read_text( fixture_path( ( std::string{ "fixtures/speedrun/" } + name ).c_str( ) ) );
 			std::vector< speedrun::run_t > runs;
 			speedrun::parse_board( body.data( ), body.size( ), runs );
+
 			return runs;
 		}
 
@@ -30,6 +31,7 @@ namespace p2sr::tests {
 		board_row_t unbound( ) {
 			board_row_t row{ };
 			row.m_run = -1;
+
 			return row;
 		}
 
@@ -42,6 +44,7 @@ namespace p2sr::tests {
 		bool test_coop_rows( ) {
 			const std::vector< speedrun::run_t > runs = board( "board_coop_amc.json" );
 			std::vector< board_row_t >           rows( board_window_rows, unbound( ) );
+
 			if( runs.size( ) != 5 || fill_board_window( runs, 0, rows.data( ), rows.size( ) ) != 5 )
 				return false;
 
@@ -49,15 +52,18 @@ namespace p2sr::tests {
 			if( first.m_run != 0 || !same( first.m_rank, "#1" ) || !first.m_coop ||
 			    !same( first.m_runners[ 0 ], "Led_Astray" ) || !same( first.m_runners[ 1 ], "Rattlery" ) )
 				return false;
+
 			if( !same( first.m_name, "Led_Astray & Rattlery" ) || !same( first.m_time, "25:00.15" ) ||
 			    !same( first.m_date, "2026-12-17" ) || !first.m_has_video )
 				return false;
+
 			if( first.m_demos != static_cast< std::int32_t >( demo_links_t::downloadable ) || first.m_demos_note[ 0 ] )
 				return false;
 
 			// a Drive folder counts too; a run linking none says so, without a date.
 			const board_row_t& folder = rows[ 1 ];
 			const board_row_t& none   = rows[ 4 ];
+
 			return folder.m_demos == static_cast< std::int32_t >( demo_links_t::downloadable ) &&
 			       same( rows[ 3 ].m_rank, "#52" ) && same( none.m_rank, "#303" ) &&
 			       none.m_demos == static_cast< std::int32_t >( demo_links_t::none ) &&
@@ -69,6 +75,7 @@ namespace p2sr::tests {
 		bool test_sp_rows( ) {
 			const std::vector< speedrun::run_t > runs = board( "board_sp.json" );
 			std::vector< board_row_t >           rows( board_window_rows, unbound( ) );
+
 			if( fill_board_window( runs, 0, rows.data( ), rows.size( ) ) != 3 )
 				return false;
 
@@ -87,6 +94,7 @@ namespace p2sr::tests {
 			run.m_runners.push_back( { "solo", "", "", true } );
 			run.m_comment = "demos at https://example.com/run.zip and https://youtu.be/abc";
 			char note[ 96 ];
+
 			if( demo_links( run, note, sizeof( note ) ) != demo_links_t::link_only ||
 			    !same( note, "Demos on a site the client can't fetch" ) )
 				return false;
@@ -103,6 +111,7 @@ namespace p2sr::tests {
 			format_board_head( 100, head, sizeof( head ) );
 			const bool hundred = same( head, "100 runs from speedrun.com" );
 			format_board_head( 0, head, sizeof( head ) );
+
 			return hundred && same( head, "No runs on this board yet" );
 		}
 
@@ -112,10 +121,12 @@ namespace p2sr::tests {
 		bool test_board_window( ) {
 			const std::vector< speedrun::run_t > runs = board( "board_coop_amc.json" );
 			board_row_t                          two[ 2 ]{ unbound( ), unbound( ) };
+
 			if( fill_board_window( runs, 0, two, 2 ) != 2 || two[ 0 ].m_run != 0 || !same( two[ 1 ].m_rank, "#2" ) )
 				return false;
 
 			copy_text( two[ 1 ].m_name, "kept" );
+
 			if( fill_board_window( runs, 1, two, 2 ) != 2 || two[ 0 ].m_run != 2 || two[ 1 ].m_run != 1 ||
 			    !same( two[ 1 ].m_name, "kept" ) )
 				return false;
@@ -127,11 +138,13 @@ namespace p2sr::tests {
 		// runs at these places, as speedrun.com lists a board's top.
 		std::vector< speedrun::run_t > placed( std::int32_t from, std::int32_t to ) {
 			std::vector< speedrun::run_t > runs;
+
 			for( std::int32_t place = from; place <= to; ++place ) {
 				runs.emplace_back( );
 				runs.back( ).m_id    = "run" + std::to_string( place );
 				runs.back( ).m_place = place;
 			}
+
 			return runs;
 		}
 
@@ -140,9 +153,12 @@ namespace p2sr::tests {
 		bool test_board_pages( ) {
 			board_pages_t                  pages{ };
 			std::vector< speedrun::run_t > held;
+
 			if( next_page( pages, 0, 0 ) != speedrun::board_top )
 				return false;
+
 			pages.m_asking = true;
+
 			if( next_page( pages, 0, 0 ) != 0 || retry_page( pages ) != 0 )
 				return false;
 
@@ -150,6 +166,7 @@ namespace p2sr::tests {
 			std::vector< speedrun::run_t > answer = placed( 1, 100 );
 			answer.push_back( answer.back( ) );
 			answer.back( ).m_id = "tied";
+
 			if( take_page( pages, &answer, held ) != 101 || pages.m_top != 100 || pages.m_ended || pages.m_asking )
 				return false;
 
@@ -157,7 +174,9 @@ namespace p2sr::tests {
 			if( next_page( pages, held.size( ), 20 ) != 0 ||
 			    next_page( pages, held.size( ), 101 - board_page_margin ) != 200 )
 				return false;
+
 			pages.m_asking = true;
+
 			if( next_page( pages, held.size( ), 101 ) != 0 )
 				return false;
 
@@ -165,8 +184,10 @@ namespace p2sr::tests {
 			if( take_page( pages, nullptr, held ) != 0 || !pages.m_failed || held.size( ) != 101 ||
 			    next_page( pages, held.size( ), 101 ) != 0 )
 				return false;
+
 			if( retry_page( pages ) != 200 || pages.m_failed || retry_page( pages ) != 0 )
 				return false;
+
 			pages.m_asking = true;
 
 			// the board to 200 appends the runs past the tie, in place.
@@ -174,6 +195,7 @@ namespace p2sr::tests {
 			answer.push_back( answer.back( ) );
 			const std::vector< speedrun::run_t > deeper = placed( 102, 200 );
 			answer.insert( answer.end( ), deeper.begin( ), deeper.end( ) );
+
 			if( take_page( pages, &answer, held ) != 99 || held.size( ) != 200 || held[ 100 ].m_id != "tied" ||
 			    held[ 101 ].m_place != 102 || pages.m_ended )
 				return false;
@@ -188,9 +210,11 @@ namespace p2sr::tests {
 			// a full page that adds nothing ends it too.
 			board_pages_t                  same_pages{ 100, true, false, false };
 			std::vector< speedrun::run_t > same_held = placed( 1, 100 );
-			answer                                   = placed( 1, 200 );
+
+			answer = placed( 1, 200 );
 			for( speedrun::run_t& run : answer )
 				run.m_place = std::min( run.m_place, 100 );
+
 			return take_page( same_pages, &answer, same_held ) == 0 && same_pages.m_ended;
 		}
 
@@ -202,19 +226,23 @@ namespace p2sr::tests {
 				made.m_path  = path;
 				made.m_map   = map;
 				made.m_robot = robot;
+
 				return made;
 			};
+
 			const std::vector< run_demos::demo_t > both{
 			    demo( "a", "mp_coop_start", robot_t::blue ),    demo( "b", "mp_coop_start", robot_t::orange ),
 			    demo( "c", "mp_coop_doors", robot_t::blue ),    demo( "d", "mp_coop_doors", robot_t::orange ),
 			    demo( "e", "mp_coop_race_2", robot_t::orange ),
 			};
+
 			const std::vector< std::string > blue = watch_paths( both );
 			if( blue != std::vector< std::string >{ "a", "c", "e" } )
 				return false;
 
 			const std::vector< run_demos::demo_t > unknown{ demo( "x", "mp_coop_start", robot_t::none ),
 			                                                demo( "y", "mp_coop_doors", robot_t::none ) };
+
 			return watch_paths( unknown ).size( ) == 2 && watch_paths( { } ).empty( );
 		}
 
@@ -230,6 +258,7 @@ namespace p2sr::tests {
 			const std::filesystem::path folder = std::filesystem::u8path( root ) / "portal2" / "maps";
 			std::error_code             error;
 			std::filesystem::create_directories( folder, error );
+
 			return write_file( ( folder / ( std::string{ map } + ".bsp" ) ).u8string( ), bytes + entities );
 		}
 
@@ -246,17 +275,22 @@ namespace p2sr::tests {
 
 			const auto demo = [ & ]( const char* name, const char* map, const char* command, std::int32_t at ) {
 				std::vector< std::uint8_t > bytes = demo_bytes( map, 600 );
+
 				for( std::int32_t tick = 0; tick <= 600; tick += 100 )
 					add_packet( bytes, 2, tick, { static_cast< float >( tick ), 0.0f, 0.0f }, 4 );
+
 				if( command ) {
 					add_frame( bytes, 4, at );
 					add_int( bytes, static_cast< std::int32_t >( std::strlen( command ) + 1 ) );
 					bytes.insert( bytes.end( ), command, command + std::strlen( command ) + 1 );
 				}
+
 				add_frame( bytes, 7, 600 );
 				const std::string path = root.file( name );
+
 				return write_file( path, std::string( bytes.begin( ), bytes.end( ) ) ) ? path : std::string{ };
 			};
+
 			const std::vector< std::string > coop{
 			    demo( "a.dem", "mp_coop_start", nullptr, 0 ),
 			    demo( "b.dem", "mp_coop_paint_longjump_intro",
@@ -279,6 +313,7 @@ namespace p2sr::tests {
 				             static_cast< int >( outro.m_end_demo ), static_cast< int >( outro.m_end_tick ),
 				             static_cast< int >( no_map.m_end_demo ), static_cast< int >( chapter.m_start_ticks ),
 				             static_cast< int >( chapter.m_end_demo ), static_cast< int >( chapter.m_end_tick ) );
+
 			return ok;
 		}
 
@@ -295,13 +330,17 @@ namespace p2sr::tests {
 				add_packet( bytes, 1, last == 1404 ? 19390 : 0, { }, 4 );
 				const std::int32_t signon = static_cast< std::int32_t >( bytes.size( ) - demos::header_size );
 				std::memcpy( bytes.data( ) + 1068, &signon, sizeof( signon ) );
+
 				for( std::int32_t tick = 0; tick < last; tick += 100 )
 					add_packet( bytes, 2, tick, { }, 4 );
+
 				add_packet( bytes, 2, last, { }, 4 );
+
 				if( counted ) {
 					std::vector< std::uint8_t > body( 8, 0 );
 					body.push_back( 0x0a );
 					add_int( body, 2 );
+
 					for( const auto& [ split, ticks ] :
 					     { std::pair{ "sp_a1_intro1", 20041 }, std::pair{ "sp_a1_intro2", 2268 } } ) {
 						for( int copy = 0; copy < 2; ++copy ) {
@@ -309,6 +348,7 @@ namespace p2sr::tests {
 							add_int( body, copy == 0 ? 1 : ticks );
 						}
 					}
+
 					add_int( body, 1 );
 					add_int( body, 0 );
 					add_frame( bytes, 8, last );
@@ -316,10 +356,13 @@ namespace p2sr::tests {
 					add_int( bytes, static_cast< std::int32_t >( body.size( ) ) );
 					bytes.insert( bytes.end( ), body.begin( ), body.end( ) );
 				}
+
 				add_frame( bytes, 7, header_ticks );
 				const std::string path = root.file( name );
+
 				return write_file( path, std::string( bytes.begin( ), bytes.end( ) ) ) ? path : std::string{ };
 			};
+
 			const std::vector< std::string > run{ demo( "a.dem", "sp_a1_intro1", -19458, 1404, false ),
 			                                      demo( "b.dem", "sp_a1_intro2", 2268, 2268, true ) };
 			const category_t&                sp      = *find_category( "sp", false );
@@ -331,6 +374,7 @@ namespace p2sr::tests {
 			const auto total = []( const watch_bounds_t& bounds ) {
 				return bounds.m_times.empty( ) ? no_time : bounds.m_times.back( ).m_before + bounds.m_end_tick;
 			};
+
 			const bool ok = board.m_times.size( ) == 2 && board.m_times[ 0 ].m_before == 0 &&
 			                board.m_times[ 0 ].m_skip == 1404 - 20041 && board.m_times[ 0 ].m_ticks == 20041 &&
 			                board.m_times[ 1 ].m_before == 20041 && board.m_times[ 1 ].m_skip == 0 &&
@@ -342,6 +386,7 @@ namespace p2sr::tests {
 				             board.m_times.empty( ) ? 0 : static_cast< int >( board.m_times[ 0 ].m_skip ),
 				             static_cast< int >( total( board ) ), static_cast< int >( total( counted ) ),
 				             none.m_times.size( ) );
+
 			return ok;
 		}
 

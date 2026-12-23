@@ -64,12 +64,14 @@ namespace p2sr::leaderboard {
 
 			entry         = { };
 			entry.m_score = static_cast< std::int32_t >( json::integer( *data, "score", -1 ) );
-			entry.m_rank  = static_cast< std::int32_t >( json::integer( row, "rank", 0 ) );
+
+			entry.m_rank = static_cast< std::int32_t >( json::integer( row, "rank", 0 ) );
 			if( entry.m_score < 0 || entry.m_rank <= 0 )
 				return false;
 
 			entry.m_points = static_cast< float >( json::number( row, "points" ) );
 			copy_text( entry.m_timestamp, sizeof( entry.m_timestamp ), json::text( *data, "timestamp" ) );
+
 			if( coop ) {
 				entry.m_runner_count = 2;
 				entry.m_portals      = static_cast< std::int32_t >( json::integer( *data, "portals1", -1 ) );
@@ -81,7 +83,8 @@ namespace p2sr::leaderboard {
 				entry.m_roles             = host && host->m_type == json::type_t::boolean;
 				if( entry.m_roles && !host->m_boolean )
 					std::swap( entry.m_runners[ 0 ], entry.m_runners[ 1 ] );
-			} else {
+			}
+			else {
 				entry.m_runner_count = 1;
 				entry.m_portals      = static_cast< std::int32_t >( json::integer( *data, "portals", -1 ) );
 				read_runner( *data, "", entry.m_runners[ 0 ] );
@@ -93,12 +96,15 @@ namespace p2sr::leaderboard {
 		bool parse_board( const char* body, std::size_t size, bool coop, std::vector< board_entry_t >& out ) {
 			out.clear( );
 			json::value_t root;
+
 			if( !parse_body( body, size, root, json::type_t::array ) )
 				return false;
 
 			out.reserve( root.m_items.size( ) );
+
 			for( const json::value_t& row : root.m_items ) {
 				board_entry_t entry;
+
 				if( read_board_row( row, coop, entry ) )
 					out.push_back( entry );
 			}
@@ -148,6 +154,7 @@ namespace p2sr::leaderboard {
 	bool parse_chapters( const char* body, std::size_t size, std::vector< chapter_t >& out ) {
 		out.clear( );
 		json::value_t root;
+
 		if( !parse_body( body, size, root, json::type_t::array ) )
 			return false;
 
@@ -169,6 +176,7 @@ namespace p2sr::leaderboard {
 	bool parse_maps( const char* body, std::size_t size, std::vector< map_t >& out ) {
 		out.clear( );
 		json::value_t root;
+
 		if( !parse_body( body, size, root, json::type_t::array ) )
 			return false;
 
@@ -202,13 +210,16 @@ namespace p2sr::leaderboard {
 	bool parse_scores( const char* body, std::size_t size, std::vector< score_t >& out ) {
 		out.clear( );
 		json::value_t root;
+
 		if( !parse_body( body, size, root, json::type_t::array ) )
 			return false;
 
 		out.reserve( root.m_items.size( ) );
+
 		for( const json::value_t& item : root.m_items ) {
 			const std::string map = json::text( item, "map_id" );
 			score_t           score{ };
+
 			score.m_score = static_cast< std::int32_t >( json::integer( item, "score", -1 ) );
 			if( !digits_only( map.c_str( ) ) || score.m_score < 0 )
 				continue;
@@ -226,13 +237,15 @@ namespace p2sr::leaderboard {
 	bool parse_changelog( const char* body, std::size_t size, std::vector< change_t >& out ) {
 		out.clear( );
 		json::value_t root;
+
 		if( !parse_body( body, size, root, json::type_t::array ) )
 			return false;
 
 		for( const json::value_t& item : root.m_items ) {
 			const std::string map = json::text( item, "map_id" );
 			change_t          change{ };
-			change.m_id    = json::integer( item, "id" );
+			change.m_id = json::integer( item, "id" );
+
 			change.m_score = static_cast< std::int32_t >( json::integer( item, "score", -1 ) );
 			if( !digits_only( map.c_str( ) ) || change.m_score < 0 || json::boolean( item, "banned" ) ||
 			    !json::boolean( item, "verified", true ) )
@@ -249,10 +262,13 @@ namespace p2sr::leaderboard {
 	bool parse_segments( const char* body, std::size_t size, std::vector< segment_t >& out ) {
 		out.clear( );
 		json::value_t root;
+
 		if( !json::parse( body, size, root ) )
 			return false;
+
 		if( root.m_type == json::type_t::null )
 			return true;
+
 		if( root.m_type != json::type_t::array )
 			return false;
 
@@ -260,6 +276,7 @@ namespace p2sr::leaderboard {
 			segment_t segment{ };
 			segment.m_ticks = static_cast< std::int32_t >( json::integer( item, "ticks", -1 ) );
 			copy_text( segment.m_name, sizeof( segment.m_name ), json::text( item, "name" ) );
+
 			if( segment.m_ticks < 0 || segment.m_name[ 0 ] == '\0' )
 				return false;
 
@@ -273,11 +290,13 @@ namespace p2sr::leaderboard {
 		for( const json::value_t& item : root.m_items ) {
 			const json::value_t* splits = json::member( item, "splits" );
 			bool                 read   = true;
+
 			if( splits && splits->m_type == json::type_t::array && splits->m_items.size( ) > 1 )
 				for( const json::value_t& split : splits->m_items )
 					read = read && add( split );
 			else
 				read = add( item );
+
 			if( !read ) {
 				out.clear( );
 				return false;
@@ -292,6 +311,7 @@ namespace p2sr::leaderboard {
 		constexpr const char* shape = "0000-00-00T00:00:00";
 		if( !timestamp || std::strlen( timestamp ) < std::strlen( shape ) )
 			return 0;
+
 		for( std::size_t index = 0; shape[ index ]; ++index ) {
 			const char character = timestamp[ index ];
 			if( shape[ index ] == '0' ? character < '0' || character > '9'
@@ -301,14 +321,18 @@ namespace p2sr::leaderboard {
 
 		const auto number = [ timestamp ]( std::size_t at, std::size_t digits ) {
 			unsigned value{ };
+
 			for( std::size_t index = at; index < at + digits; ++index )
 				value = value * 10 + static_cast< unsigned >( timestamp[ index ] - '0' );
+
 			return value;
 		};
+
 		const unsigned month  = number( 5, 2 );
 		const unsigned day    = number( 8, 2 );
 		const unsigned hour   = number( 11, 2 );
 		const unsigned minute = number( 14, 2 );
+
 		const unsigned second = number( 17, 2 );
 		if( month < 1 || month > 12 || day < 1 || day > 31 || hour > 23 || minute > 59 || second > 60 )
 			return 0;
@@ -320,6 +344,7 @@ namespace p2sr::leaderboard {
 	bool parse_old_chamber( const char* body, std::size_t size, std::vector< board_entry_t >& out ) {
 		out.clear( );
 		json::value_t root;
+
 		if( !parse_body( body, size, root, json::type_t::object ) )
 			return false;
 
@@ -328,12 +353,14 @@ namespace p2sr::leaderboard {
 		for( std::size_t index = 0; index < root.m_keys.size( ); ++index ) {
 			const json::value_t* score = json::member( root.m_items[ index ], "scoreData" );
 			const json::value_t* user  = json::member( root.m_items[ index ], "userData" );
+
 			if( !score || !digits_only( root.m_keys[ index ].c_str( ) ) )
 				continue;
 
 			board_entry_t entry{ };
 			entry.m_score = static_cast< std::int32_t >( json::integer( *score, "score", -1 ) );
-			entry.m_rank  = static_cast< std::int32_t >( json::integer( *score, "playerRank", 0 ) );
+
+			entry.m_rank = static_cast< std::int32_t >( json::integer( *score, "playerRank", 0 ) );
 			if( entry.m_score < 0 || entry.m_rank <= 0 )
 				continue;
 
@@ -341,11 +368,14 @@ namespace p2sr::leaderboard {
 			entry.m_runner_count = 1;
 			runner_t& runner     = entry.m_runners[ 0 ];
 			copy_text( runner.m_profile, sizeof( runner.m_profile ), root.m_keys[ index ] );
+
 			if( user )
 				copy_text( runner.m_name, sizeof( runner.m_name ), json::text( *user, "boardname" ) );
+
 			copy_text( runner.m_youtube_id, sizeof( runner.m_youtube_id ), json::text( *score, "youtubeID" ) );
 			copy_text( runner.m_autorender_id, sizeof( runner.m_autorender_id ),
 			           json::text( *score, "autorender_id" ) );
+
 			// the old boards serve a run's demo by its changelog id.
 			runner.m_changelog_id = json::integer( *score, "changelogId" );
 			runner.m_demo_id      = runner.m_changelog_id;
@@ -355,6 +385,7 @@ namespace p2sr::leaderboard {
 			std::string date = json::text( *score, "date" );
 			if( !date.empty( ) && date.back( ) == 'Z' )
 				date.pop_back( );
+
 			copy_text( entry.m_timestamp, sizeof( entry.m_timestamp ), date );
 			out.push_back( entry );
 		}
@@ -378,6 +409,7 @@ namespace p2sr::leaderboard {
 	std::vector< std::string > files_to_evict( std::vector< cached_file_t > files, std::uint64_t limit,
 	                                           const std::string& keep ) {
 		std::uint64_t total{ };
+
 		for( const cached_file_t& file : files )
 			total += file.m_size;
 
@@ -385,9 +417,11 @@ namespace p2sr::leaderboard {
 		           []( const cached_file_t& left, const cached_file_t& right ) { return left.m_used < right.m_used; } );
 
 		std::vector< std::string > evict;
+
 		for( const cached_file_t& file : files ) {
 			if( total <= limit )
 				break;
+
 			if( file.m_path == keep )
 				continue;
 

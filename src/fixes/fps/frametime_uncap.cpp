@@ -14,8 +14,9 @@ namespace p2sr {
 
 	bool FrametimeUncap::install( const portal2_modules_t& modules ) {
 		remove( );
-		const game::fixes_signatures_t* game   = game::fixes( );
-		const Module&                   engine = modules.m_engine;
+		const game::fixes_signatures_t* game = game::fixes( );
+
+		const Module& engine = modules.m_engine;
 		if( !game || !engine || !game->frametime_floor )
 			return false;
 
@@ -29,10 +30,13 @@ namespace p2sr {
 		const Address match = engine.find( game->frametime_floor );
 		const Address floor = match ? Address{ match.operand< std::uintptr_t >( game->xref_frametime_floor ) }
 		                            : Address{ };
-		double        value{ };
+
+		double value{ };
 		if( !engine.contains( floor, sizeof( value ) ) )
 			return false;
+
 		std::memcpy( &value, floor.as< const void* >( ), sizeof( value ) );
+
 		if( value != game::frametime_floor_seconds )
 			return false;
 

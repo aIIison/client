@@ -32,6 +32,7 @@ namespace p2sr::tests {
 			bool                 ok    = judge_line( 1, 0, "Alice: hello", none ) == verdict_t::shown;
 			ok                         = ok && judge_line( 2, 0, "Bob: &^!$ 1 2 3", none ) == verdict_t::sar_sync;
 			ok                         = ok && judge_line( 2, 0, "Bob: &^?% synced", named ) == verdict_t::sar_sync;
+
 			// a real partner's chat always shows, even naming the client's name.
 			ok = ok && judge_line( 2, 0, "Bob: RunnerName was fast", named ) == verdict_t::shown;
 			ok = ok && judge_line( 0, filter_name_change, "Player split changed name to RunnerName", named ) ==
@@ -47,6 +48,7 @@ namespace p2sr::tests {
 			ok = ok && judge_line( 0, filter_server_message, "Server says hi", none ) == verdict_t::shown;
 			ok = ok && judge_line( 0, 0, "a plain line", none ) == verdict_t::shown;
 			ok = ok && std::strcmp( verdict_name( verdict_t::client_rename ), "client rename" ) == 0;
+
 			return ok;
 		}
 
@@ -56,6 +58,7 @@ namespace p2sr::tests {
 			                                 "Bob\x01: hi\n",
 			                                 out, sizeof( out ) );
 			bool        ok     = length == 7 && std::strcmp( out, "Bob: hi" ) == 0;
+
 			// a character cut by the end goes whole: "abcdefghijklm" then a 3-byte character.
 			length = clean_text( "abcdefghijklm\xE2\x82\xAC", out, sizeof( out ) );
 			ok     = ok && length == 13 && std::strcmp( out, "abcdefghijklm" ) == 0;
@@ -67,6 +70,7 @@ namespace p2sr::tests {
 			ok                    = ok && spaced.m_name_length == 3 && spaced.m_message == 6;
 			const sender_t none   = split_sender( "no colon here" );
 			ok                    = ok && none.m_name_length == 0 && none.m_message == 0;
+
 			return ok;
 		}
 
@@ -78,6 +82,7 @@ namespace p2sr::tests {
 			     std::strcmp( line, "say_team \"gonow\"" ) == 0;
 			ok = ok && !say_line( "   ", false, line, sizeof( line ) ) && line[ 0 ] == '\0';
 			ok = ok && !say_line( "hi", false, line, 4 );
+
 			// too long for out: cut, still one quoted argument.
 			ok = ok && say_line( "abcdefghij", false, line, 12 ) && std::strcmp( line, "say \"abcde\"" ) == 0;
 			return ok;
@@ -91,6 +96,7 @@ namespace p2sr::tests {
 			renames.note( "", 10.0 );
 			bool ok = renames.names( 10.0, names ) == 1 && std::strcmp( names[ 0 ], "Runner" ) == 0;
 			ok      = ok && renames.names( 10.0 + Renames::keep_seconds, names ) == 0;
+
 			// the oldest drops out once the ring is full.
 			for( int index = 0; index < 5; ++index ) {
 				char name[ 8 ];
@@ -98,9 +104,12 @@ namespace p2sr::tests {
 				name[ 1 ] = '\0';
 				renames.note( name, 20.0 );
 			}
+
 			ok = ok && renames.names( 21.0, names ) == Renames::capacity;
+
 			for( const char* kept : names )
 				ok = ok && std::strcmp( kept, "a" ) != 0;
+
 			return ok;
 		}
 
@@ -111,19 +120,24 @@ namespace p2sr::tests {
 			int     second{ };
 			bool    ok = history.add( "Alice: hi", 1, 1.0, &first ) && !history.add( "Alice: hi", 1, 1.1, &second ) &&
 			          history.size( ) == 1;
+
 			// the same HUD saying it again, or another HUD later, is a new line.
 			ok = ok && history.add( "Alice: hi", 1, 1.2, &first ) && history.add( "Alice: hi", 1, 2.0, &second ) &&
 			     history.size( ) == 3;
 			ok = ok && !history.add( "", 1, 3.0, &first ) && history.at( 0 ).m_name_length == 5 &&
 			     history.at( 0 ).m_message == 7;
 			ok = ok && history.newest( ).m_sequence == 3 && history.find( 2 ) == &history.at( 1 ) && !history.find( 4 );
+
 			// the game's own lines have no sender.
 			ok = ok && history.add( "Player Bob left: bye", 0, 4.0, &first ) && history.newest( ).m_name_length == 0;
+
 			for( int index = 0; index < static_cast< int >( History::capacity ); ++index )
 				history.add( ( "line " + std::to_string( index ) ).c_str( ), 1, 10.0 + index, &first );
+
 			ok = ok && history.size( ) == History::capacity && !history.find( 4 ) &&
 			     std::strcmp( history.newest( ).m_text, "line 63" ) == 0;
 			history.clear( );
+
 			return ok && history.size( ) == 0;
 		}
 
@@ -151,6 +165,7 @@ namespace p2sr::tests {
 			selection.select_all( );
 			ok = ok && selection_text( history, selection, lines ) == "Alice: hello there\nBob: hi" && lines == 2;
 			make_row( history.at( 1 ), console::OutputSelection{ }, row );
+
 			return ok && std::strcmp( row.m_name_before, "Bob" ) == 0 && std::strcmp( row.m_before, ": hi" ) == 0 &&
 			       row.m_marked[ 0 ] == '\0';
 		}
@@ -176,6 +191,7 @@ namespace p2sr::tests {
 			ok = ok && cut == "hello big world" && editor.erase_selection( ) && editor.length( ) == 0;
 			editor.insert( console::paste_line( cut.c_str( ), " " ).c_str( ) );
 			editor.insert( console::paste_line( " again", " " ).c_str( ) );
+
 			// several lines join with spaces into one chat line.
 			editor.insert( console::paste_line( "\nand\r\nmore \n", " " ).c_str( ) );
 			return ok && std::strcmp( editor.text( ), "hello big world againand more" ) == 0;
@@ -196,8 +212,10 @@ namespace p2sr::tests {
 			sources.m_run     = []( void* context, const char* line ) {
                 static_cast< fake_game_t* >( context )->m_ran += std::string{ line } + ";";
 			};
+
 			sources.m_hud   = []( void* context ) { return static_cast< fake_game_t* >( context )->m_hud; };
 			sources.m_clock = []( void* context ) { return static_cast< fake_game_t* >( context )->m_now; };
+
 			return sources;
 		}
 
@@ -211,15 +229,18 @@ namespace p2sr::tests {
 			fake_game_t game;
 			Chat        chat;
 			bool        ok{ true };
+
 			// a frame after a moment the feed changes at, so the checks never
 			// hang on how the last bit of a sum such as 12.0 + 0.2 rounds.
 			constexpr double past = 0.001;
+
 			// the first check that failed, for the log.
 			int        failed_line{ };
 			const auto mark = [ & ]( int line ) {
 				if( !ok && !failed_line )
 					failed_line = line;
 			};
+
 			ok = chat.install( fake_sources( ui, events, config, game ) ) &&
 			     events.listener_count( event_t::frame ) == 1;
 			ok = ok && config.find( Chat::line_seconds_setting ) != invalid_setting;
@@ -267,6 +288,7 @@ namespace p2sr::tests {
 			// more than feed_shown lines: the oldest fade at once.
 			for( std::size_t index = 0; index <= Chat::feed_shown; ++index )
 				chat.receive( 1, 0, ( "Alice: " + std::to_string( index ) ).c_str( ), &hud );
+
 			chat.frame( );
 			ok = ok && chat.feed_count( ) == Chat::feed_shown + 1 && chat.feed_rows( )[ 0 ].m_faded &&
 			     !chat.feed_rows( )[ 1 ].m_faded;
@@ -281,6 +303,7 @@ namespace p2sr::tests {
 			// a full feed fades every row, then starts over with the waiting lines.
 			for( std::size_t index = 0; index < Chat::feed_capacity; ++index )
 				chat.receive( 2, 0, ( "Bob: " + std::to_string( index ) ).c_str( ), &hud );
+
 			chat.frame( );
 			ok = ok && chat.feed_count( ) == Chat::feed_capacity &&
 			     !chat.feed_rows( )[ Chat::feed_capacity - 1 ].m_faded;
@@ -306,8 +329,10 @@ namespace p2sr::tests {
 			chat.remove( );
 			ok = ok && events.listener_count( event_t::frame ) == 0;
 			mark( __LINE__ );
+
 			if( failed_line )
 				std::printf( "    chat feed: the check at line %d failed\n", failed_line );
+
 			return ok;
 		}
 
@@ -341,6 +366,7 @@ namespace p2sr::tests {
 			chat.submit( );
 			ok = ok && chat.input( ).empty( );
 			chat.remove( );
+
 			return ok;
 		}
 
@@ -352,14 +378,17 @@ namespace p2sr::tests {
 			sources.m_events = &events;
 			sources.m_line   = []( void*, std::int32_t, std::int32_t, const char*, const void* ) { return true; };
 			sources.m_open   = []( void*, bool ) { return true; };
+
 			if( !ChatTakeover::supported( ) )
 				return !takeover.install( sources ) && events.listener_count( event_t::frame ) == 0;
 
 			const bool   refused   = !takeover.install( { &events, nullptr, nullptr, nullptr, nullptr } );
 			const bool   installed = takeover.install( sources ) && events.listener_count( event_t::frame ) == 1;
 			game_state_t state{ };
+
 			for( std::uint32_t frame = 0; frame <= ChatTakeover::find_interval_frames; ++frame )
 				events.dispatch( frame_event_t{ frame, 0.0f, &state } );
+
 			const bool waiting = !takeover.hooked( ) && events.listener_count( event_t::frame ) == 1;
 
 			takeover.remove( );

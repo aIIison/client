@@ -85,6 +85,7 @@ namespace p2sr::triggers {
 		Ui& ui = *m_sources.m_ui;
 		m_rule_rows.assign( Matcher::max_rules, editor_rule_row_t{ } );
 		m_input_rows.assign( InputLog::capacity, editor_input_row_t{ } );
+
 		m_model = ui.create_model( model_name );
 		if( m_model == invalid_model )
 			return false;
@@ -176,6 +177,7 @@ namespace p2sr::triggers {
 		} );
 		bind.event< &TriggerTools::save >( "save" );
 		bind.event< &TriggerTools::undo >( "undo" );
+
 		// Stop editing, and its prompt's answers.
 		bind.event< &TriggerTools::request_stop >( "stop" );
 		bind.event( "save_stop", []( void* context, const char* const*, std::size_t ) {
@@ -213,6 +215,7 @@ namespace p2sr::triggers {
 			std::int32_t key{ };
 			std::int32_t control{ };
 			argument_number( arguments, count, control, 1 );
+
 			if( argument_number( arguments, count, key ) )
 				static_cast< TriggerTools* >( context )->key( key, control != 0 );
 		} );
@@ -227,9 +230,11 @@ namespace p2sr::triggers {
 		const char*        binding = m_sources.m_binding && code != settings::key_none
 		                                 ? m_sources.m_binding( m_sources.m_context, code )
 		                                 : nullptr;
+
 		// the Share panel's name field takes the keys; Escape closes it.
 		if( m_share.key( key ) )
 			return;
+
 		if( control && key == ui_key::z )
 			undo( );
 		else if( key == ui_key::escape && m_stop_prompt )
@@ -250,6 +255,7 @@ namespace p2sr::triggers {
 		publish( );
 		m_open = m_sources.m_ui->open( screen_id );
 		update_shade( );
+
 		return m_open;
 	}
 
@@ -259,6 +265,7 @@ namespace p2sr::triggers {
 		m_stop_prompt = false;
 		m_open        = false;
 		update_shade( );
+
 		if( m_model != invalid_model )
 			m_sources.m_ui->close( screen_id );
 	}
@@ -266,6 +273,7 @@ namespace p2sr::triggers {
 	void TriggerTools::set_panel_left( bool left ) {
 		m_panel_left = left;
 		update_shade( );
+
 		if( m_model != invalid_model )
 			m_sources.m_ui->dirty( m_model, "panel_left" );
 	}
@@ -273,6 +281,7 @@ namespace p2sr::triggers {
 	void TriggerTools::set_collapsed( bool collapsed ) {
 		m_collapsed = collapsed;
 		update_shade( );
+
 		if( m_model != invalid_model )
 			m_sources.m_ui->dirty( m_model, "collapsed" );
 	}
@@ -283,8 +292,10 @@ namespace p2sr::triggers {
 
 		const bool   shown = m_open && !m_collapsed && m_editor.editing( );
 		shade_side_t side  = m_panel_left ? shade_side_t::left : shade_side_t::right;
+
 		if( !shown )
 			side = shade_side_t::none;
+
 		m_sources.m_draw->set_label_shade( side, panel_cover );
 	}
 
@@ -293,16 +304,19 @@ namespace p2sr::triggers {
 			return;
 
 		m_message[ 0 ] = '\0';
+
 		if( m_model != invalid_model )
 			m_sources.m_ui->dirty( m_model, "message" );
 	}
 
 	void TriggerTools::say( const char* text ) {
 		copy_text( m_message, text );
+
 		if( m_model == invalid_model )
 			return;
 
 		m_sources.m_ui->dirty( m_model, "message" );
+
 		// from a key or the console the panel may be closed: a toast says it then.
 		if( !m_sources.m_ui->showing( screen_id ) )
 			m_sources.m_ui->toast( text, toast_t::info );
@@ -320,6 +334,7 @@ namespace p2sr::triggers {
 		m_selected_name[ 0 ]          = '\0';
 		m_selected_action             = 0;
 		copy_text( m_selected_kind, "Nothing selected" );
+
 		if( m_has_selection ) {
 			const rule_t&  rule   = set.m_rules[ static_cast< std::size_t >( selected ) ];
 			const action_t action = rule.m_action == action_t::inherit ? set.m_default_action : rule.m_action;
@@ -328,6 +343,7 @@ namespace p2sr::triggers {
 			copy_text( m_selected_name, rule.m_name.c_str( ) );
 			std::snprintf( m_selected_kind, sizeof( m_selected_kind ), "Selected  \xC2\xB7  %s",
 			               kind_label( rule.m_kind ) );
+
 			if( m_selected_zone ) {
 				const zone_t& zone = rule.m_zone;
 				std::snprintf( m_zone_centre, sizeof( m_zone_centre ), "%.0f %.0f %.0f", zone.m_center.m_x,
@@ -335,11 +351,13 @@ namespace p2sr::triggers {
 				std::snprintf( m_zone_size, sizeof( m_zone_size ), "%.0f \xC3\x97 %.0f \xC3\x97 %.0f", zone.m_size.m_x,
 				               zone.m_size.m_y, zone.m_size.m_z );
 				std::snprintf( m_zone_turn, sizeof( m_zone_turn ), "%.0f\xC2\xB0", zone.m_angle );
-			} else if( rule.m_kind == rule_kind_t::entity )
+			}
+			else if( rule.m_kind == rule_kind_t::entity )
 				std::snprintf( m_zone_text, sizeof( m_zone_text ), "%s %s",
 				               rule.m_target_name.empty( ) ? rule.m_class_name.c_str( ) : rule.m_target_name.c_str( ),
 				               rule.m_input_name.c_str( ) );
-		} else if( m_clicked >= 0 && static_cast< std::size_t >( m_clicked ) < m_entities.m_entities.size( ) ) {
+		}
+		else if( m_clicked >= 0 && static_cast< std::size_t >( m_clicked ) < m_entities.m_entities.size( ) ) {
 			// a map trigger no rule is tied to: what it is, and what it sends.
 			const map_entity_t& entity = m_entities.m_entities[ static_cast< std::size_t >( m_clicked ) ];
 			const bool sends = entity.m_output_count != 0 && entity.m_first_output < m_entities.m_outputs.size( );
@@ -349,8 +367,10 @@ namespace p2sr::triggers {
 			               sends ? m_entities.m_outputs[ entity.m_first_output ].m_target : "",
 			               sends ? m_entities.m_outputs[ entity.m_first_output ].m_input : "" );
 		}
+
 		m_dirty    = m_editor.dirty( );
 		m_can_undo = m_editor.can_undo( );
+
 		if( m_model == invalid_model )
 			return;
 
@@ -365,6 +385,7 @@ namespace p2sr::triggers {
 	void TriggerTools::publish( ) {
 		const trigger_set_t& set = m_editor.set( );
 		m_rule_count             = 0;
+
 		if( !m_rule_rows.empty( ) ) {
 			for( std::size_t index = 0; index < set.m_rules.size( ) && index < m_rule_rows.size( ); ++index ) {
 				const rule_t&      rule = set.m_rules[ index ];
@@ -381,6 +402,7 @@ namespace p2sr::triggers {
 		}
 
 		publish_inputs( );
+
 		// a workshop set is named after its map: the name once.
 		if( m_editor.editing( ) && set.m_name != m_editor.map( ) )
 			std::snprintf( m_title, sizeof( m_title ), "%s  \xC2\xB7  %s", set.m_name.c_str( ),
@@ -389,6 +411,7 @@ namespace p2sr::triggers {
 			copy_text( m_title, m_editor.map( ).c_str( ) );
 		else
 			m_title[ 0 ] = '\0';
+
 		switch( m_editor.origin( ) ) {
 		case set_origin_t::user:
 			copy_text( m_origin, "Your own set" );
@@ -400,7 +423,9 @@ namespace p2sr::triggers {
 			copy_text( m_origin, "A new set: drop a zone or pick an input" );
 			break;
 		}
+
 		publish_selection( );
+
 		if( m_model != invalid_model )
 			m_sources.m_ui->dirty_all( m_model );
 	}
@@ -410,11 +435,13 @@ namespace p2sr::triggers {
 		m_can_pick = inputs_available( reason );
 		copy_text( m_inputs_reason, reason );
 		m_input_total = static_cast< std::int32_t >( m_inputs.count( ) );
+
 		// closed, the rows stay as they are while the panel fades.
 		if( !m_inputs_open )
 			return;
 
 		m_input_count = 0;
+
 		for( std::size_t index = 0; index < m_inputs.count( ) && index < m_input_rows.size( ); ++index ) {
 			const logged_input_t& input = m_inputs.newest( index );
 			editor_input_row_t&   row   = m_input_rows[ index ];
@@ -430,6 +457,7 @@ namespace p2sr::triggers {
 	void TriggerTools::show_inputs( bool open ) {
 		m_inputs_open = open;
 		publish_inputs( );
+
 		if( m_model != invalid_model )
 			m_sources.m_ui->dirty_all( m_model );
 	}
@@ -451,12 +479,14 @@ namespace p2sr::triggers {
 		trigger_set_t set = tools.m_editor.set( );
 		set.m_name        = name;
 		payload           = write_set( set );
+
 		return true;
 	}
 
 	bool TriggerTools::share_preview( void* context, const std::string& payload, std::string& name,
 	                                  std::string& summary, std::string& error ) {
 		auto& tools = *static_cast< TriggerTools* >( context );
+
 		// as practice only as making a set by hand: Run mode refuses it the same way.
 		if( !tools.m_editor.editing( ) || !tools.allowed( ) ) {
 			error = tools.m_editor.editing( ) ? tools.m_message : "Nothing is being edited.";
@@ -465,20 +495,26 @@ namespace p2sr::triggers {
 
 		trigger_set_t set;
 		std::string   reason;
+
 		if( !read_set( payload.data( ), payload.size( ), set, reason ) ) {
 			error = "This trigger set can't be read: " + reason + ".";
 			return false;
 		}
+
 		if( set.m_rules.size( ) > Matcher::max_rules ) {
 			error = "This trigger set has more than " + std::to_string( Matcher::max_rules ) +
 			        " rules, more than the client matches.";
+
 			return false;
 		}
+
 		const std::string& map = tools.m_editor.map( );
 		if( std::find( set.m_maps.begin( ), set.m_maps.end( ), map ) == set.m_maps.end( ) ) {
 			std::string maps;
+
 			for( const std::string& other : set.m_maps )
 				maps += ( maps.empty( ) ? "" : ", " ) + other;
+
 			error = "This set is for " + maps + ", not " + map + ". Load that map to import it.";
 			return false;
 		}
@@ -492,14 +528,17 @@ namespace p2sr::triggers {
 		tools.publish( );
 
 		std::size_t splits{ };
+
 		for( const rule_t& rule : set.m_rules )
 			splits += ( rule.m_action == action_t::inherit ? set.m_default_action : rule.m_action ) == action_t::split
 			              ? 1
 			              : 0;
+
 		name    = set.m_name;
 		summary = std::to_string( set.m_rules.size( ) ) + ( set.m_rules.size( ) == 1 ? " rule" : " rules" ) + " for " +
 		          map + ", " + std::to_string( splits ) + ( splits == 1 ? " split" : " splits" ) +
 		          ". Import saves it as your own set for this map.";
+
 		return true;
 	}
 
@@ -518,6 +557,7 @@ namespace p2sr::triggers {
 		auto& tools = *static_cast< TriggerTools* >( context );
 		if( tools.m_editor.editing( ) )
 			tools.m_editor.replace( tools.m_before, tools.m_before_dirty );
+
 		tools.m_before = { };
 		tools.redraw( );
 		tools.publish( );

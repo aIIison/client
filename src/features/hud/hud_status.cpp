@@ -40,6 +40,7 @@ namespace p2sr::hud {
 
 		copy_text( m_status, text );
 		copy_text( m_status_level, level );
+
 		if( m_model != invalid_model ) {
 			push( "status" );
 			push( "status_level" );
@@ -52,6 +53,7 @@ namespace p2sr::hud {
 			m_playback = state.m_demo_playback;
 			show_status( );
 		}
+
 		if( state.m_demo_recording != m_recording || m_first ) {
 			m_recording = state.m_demo_recording;
 			push( "recording" );

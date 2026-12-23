@@ -67,7 +67,8 @@ namespace p2sr {
 		const Address frame_tail     = modules.m_engine.find( game->frame_complete );
 		const Address frame_complete = frame_tail ? frame_tail.add( game->xref_frame_complete ) : Address{ };
 		const auto    length         = static_cast< std::size_t >( game->frame_complete_length );
-		const auto    host_register  = static_cast< std::size_t >( game->frame_host_register );
+
+		const auto host_register = static_cast< std::size_t >( game->frame_host_register );
 		if( !frame_complete || length < 5 || host_register % 4 != 0 || host_register >= sizeof( os::registers_t ) )
 			return false;
 
@@ -76,7 +77,8 @@ namespace p2sr {
 		// of real time by the overshoot, about 2% at fps_max 300.
 		const Address host_site = game->frame_host_call ? modules.m_engine.find( game->frame_host_call ) : Address{ };
 		const Address host_call = host_site ? host_site.add( game->xref_frame_host_call ) : Address{ };
-		const Address host      = host_call ? host_call.call_target( ) : Address{ };
+
+		const Address host = host_call ? host_call.call_target( ) : Address{ };
 		if( !modules.m_engine.contains( host, 1 ) )
 			return false;
 
@@ -108,9 +110,10 @@ namespace p2sr {
 		const Address ready_site = game.frame_ready_call ? modules.m_engine.find( game.frame_ready_call ) : Address{ };
 		const Address ready_call = ready_site ? ready_site.add( game.xref_frame_ready_call ) : Address{ };
 		const Address ready      = ready_call ? ready_call.call_target( ) : Address{ };
-		const auto    float_time = game.float_time_export && modules.m_tier0
-		                               ? modules.m_tier0.export_function< float_time_fn_t >( game.float_time_export )
-		                               : nullptr;
+
+		const auto float_time = game.float_time_export && modules.m_tier0
+		                            ? modules.m_tier0.export_function< float_time_fn_t >( game.float_time_export )
+		                            : nullptr;
 		if( modules.m_engine.contains( ready, 1 ) && float_time && game.frame_start_time > 0 &&
 		    game.frame_current_time > 0 ) {
 			const auto*                       bytes = ready_call.as< const std::uint8_t* >( );
@@ -120,6 +123,7 @@ namespace p2sr {
 			m_start_time   = game.frame_start_time;
 			m_current_time = game.frame_current_time;
 			m_wait.open( );
+
 			if( !m_ready_call.install( ready_call.as< void* >( ), expected_ready,
 			                           reinterpret_cast< void* >( &FrameReady ) ) ) {
 				m_frame_ready = nullptr;
@@ -131,6 +135,7 @@ namespace p2sr {
 
 	void FrameLimiter::remove( ) {
 		m_ready_call.remove( );
+
 		// the tail first, so no carry is left for a host call without the fix.
 		m_frame_complete.remove( );
 		m_host_call.remove( );
@@ -168,9 +173,11 @@ namespace p2sr {
 		const float target = caller.local( static_cast< std::size_t >( game->frame_target_local ) ).to< float >( );
 		engine->m_accumulated_time = carry_frame_overshoot(
 		    engine->m_accumulated_time, target, limiter && limiter->enabled( ) && limiter->wait_available( ) );
+
 		// the next host call takes this back out of its frame time.
 		if( limiter )
 			limiter->m_carried = engine->m_accumulated_time;
+
 		// the frame the vendor's path marked ends here.
 		if( limiter && limiter->m_vendor_frame ) {
 			limiter->m_vendor_frame = false;
@@ -208,6 +215,7 @@ namespace p2sr {
 		// after a "not yet" of ours, the time since it is the outer loop's
 		// (messages, input) before this call: learn it.
 		const double now = Address{ engine }.at< double >( m_start_time );
+
 		if( m_returned_at > 0.0 ) {
 			m_call_gap.observe( now - m_returned_at );
 			m_returned_at = 0.0;
@@ -218,19 +226,22 @@ namespace p2sr {
 
 		// a carry from the last frame holds this one too, even with the
 		// limiter just switched off or fps_max just changed.
-		const double interval  = low_latency && !vendor ? pace( ) : 0.0;
-		const float  limit     = target ? *target : 0.0f;
-		const double due       = precise || low_latency || m_carried > 0.0f
-		                             ? frame_due( now, accumulated, limit, precise, m_last_start, interval, m_carried )
-		                             : 0.0;
+		const double interval = low_latency && !vendor ? pace( ) : 0.0;
+		const float  limit    = target ? *target : 0.0f;
+		const double due      = precise || low_latency || m_carried > 0.0f
+		                            ? frame_due( now, accumulated, limit, precise, m_last_start, interval, m_carried )
+		                            : 0.0;
+
 		const double remaining = due > 0.0 ? due - m_float_time( ) : 0.0;
 		if( !( remaining > 0.0 ) || remaining > max_wait ) {
 			if( ready )
 				start_frame( now, marked );
+
 			return ready;
 		}
 
 		m_waits.fetch_add( 1, std::memory_order_relaxed );
+
 		if( interval > 0.0 && due > frame_due( now, accumulated, limit, precise, 0.0, 0.0, m_carried ) )
 			m_paced.fetch_add( 1, std::memory_order_relaxed );
 
@@ -241,6 +252,7 @@ namespace p2sr {
 		if( remaining > gap + call_gap_t::minimum_split ) {
 			wait_for( remaining - gap );
 			m_returned_at = m_float_time( );
+
 			return not_yet( accumulated, target );
 		}
 
@@ -256,6 +268,7 @@ namespace p2sr {
 		*Address{ engine }.add( m_current_time ).as< double* >( ) = later;
 		*Address{ engine }.add( m_start_time ).as< double* >( )   = later;
 		state->m_accumulated_time                                 = total;
+
 		if( m_frame_ready( engine, total, target ) && !( frame_due( later, total, target ? *target : 0.0f, precise,
 		                                                            m_last_start, interval, m_carried ) > 0.0 ) ) {
 			start_frame( later, marked );
@@ -289,6 +302,7 @@ namespace p2sr {
 		const bool           vendor = path != latency_path_t::client;
 		marked                      = ( low_latency || vendor ) && layer.marking( );
 		m_path.store( path, std::memory_order_relaxed );
+
 		if( ( !low_latency || vendor ) && ( m_seen_presents || m_pacer.interval( ) > 0.0 ) ) {
 			m_pacer.reset( );
 			m_seen_presents    = 0;
@@ -306,12 +320,14 @@ namespace p2sr {
 	bool FrameLimiter::driver_wait( ) noexcept {
 		m_vendor_slept      = true;
 		const double before = m_float_time( );
+
 		if( !presents_recent( ) || !vulkan_layer( ).sleep( ) ||
 		    !( m_float_time( ) - before > m_call_gap.value( ) + call_gap_t::minimum_split ) )
 			return false;
 
 		m_paced.fetch_add( 1, std::memory_order_relaxed );
 		m_returned_at = m_float_time( );
+
 		return true;
 	}
 
@@ -338,7 +354,8 @@ namespace p2sr {
 			m_pacer.present( static_cast< double >( held ) / 1e9, since );
 			m_seen_presents    = presents;
 			m_last_returned_ns = returned;
-		} else if( m_last_returned_ns && steady_ns( ) - m_last_returned_ns > stale_ns ) {
+		}
+		else if( m_last_returned_ns && steady_ns( ) - m_last_returned_ns > stale_ns ) {
 			// no Present for a while (a load): start over.
 			m_pacer.reset( );
 			m_last_returned_ns = 0;
@@ -351,6 +368,7 @@ namespace p2sr {
 	void FrameLimiter::start_frame( double at, bool marked ) noexcept {
 		m_last_start   = at;
 		m_vendor_slept = false;
+
 		// the layer marks the frame from its start to CEngine::Frame's tail.
 		if( marked ) {
 			vulkan_layer( ).frame_begin( );
@@ -371,7 +389,9 @@ namespace p2sr {
 			m_priority = os::raise_thread_priority( );
 		else
 			os::restore_thread_priority( m_priority );
+
 		m_priority_wanted = raise;
+
 		if( !raise )
 			m_priority = { };
 	}
@@ -387,10 +407,13 @@ namespace p2sr {
 			return 0.0;
 
 		double due = 0.0;
+
 		if( precise && std::isfinite( target ) && target > 0.0f && accumulated < target )
 			due = now + static_cast< double >( target ) - static_cast< double >( accumulated );
+
 		if( std::isfinite( pace_interval ) && pace_interval > 0.0 && last_start > 0.0 )
 			due = std::max( due, last_start + pace_interval );
+
 		// the new time, in the float the host call passes (host_frame_time):
 		// waiting for the rest keeps the carry from being counted twice;
 		// rounding the frame time up would count it anyway.

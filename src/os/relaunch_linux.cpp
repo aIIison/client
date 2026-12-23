@@ -28,6 +28,7 @@ namespace p2sr::os {
 		constexpr const char* boot_path_variable      = "P2SR_BOOT_PATH";
 		constexpr const char* boot_arguments_variable = "P2SR_BOOT_ARGUMENTS";
 		constexpr const char* wait_variable           = "P2SR_WAIT_FOR_GAME";
+
 		// between the arguments in boot_arguments_variable: an argument can
 		// hold blanks and quotes, never this.
 		constexpr char argument_separator = '\x1f';
@@ -44,10 +45,13 @@ namespace p2sr::os {
 				const std::size_t end = joined.find( argument_separator, start );
 				arguments.push_back(
 				    joined.substr( start, end == std::string::npos ? std::string::npos : end - start ) );
+
 				if( end == std::string::npos )
 					break;
+
 				start = end + 1;
 			}
+
 			return arguments;
 		}
 
@@ -60,8 +64,10 @@ namespace p2sr::os {
 			// "<pid> (<name>) <state> ...": the state follows the last ')'.
 			std::ifstream stat( "/proc/" + std::to_string( id ) + "/stat" );
 			std::string   line;
+
 			if( !std::getline( stat, line ) )
 				return true;
+
 			const std::size_t name_end = line.rfind( ')' );
 			return name_end != std::string::npos && name_end + 2 < line.size( ) && line[ name_end + 2 ] == 'Z';
 		}
@@ -89,24 +95,29 @@ namespace p2sr::os {
 		std::vector< std::string > arguments = split_arguments( variable( boot_arguments_variable ) );
 		arguments.insert( arguments.begin( ), path );
 		std::vector< char* > argv;
+
 		for( std::string& argument : arguments )
 			argv.push_back( argument.data( ) );
+
 		argv.push_back( nullptr );
 
 		// this environment, with the variable naming this process.
 		const std::string    wait = std::string( wait_variable ) + "=" + std::to_string( getpid( ) );
 		const std::size_t    name = std::strlen( wait_variable );
 		std::vector< char* > envp;
+
 		for( char** entry = environ; entry && *entry; ++entry ) {
 			if( std::strncmp( *entry, wait_variable, name ) != 0 || ( *entry )[ name ] != '=' )
 				envp.push_back( *entry );
 		}
+
 		envp.push_back( const_cast< char* >( wait.c_str( ) ) );
 		envp.push_back( nullptr );
 
 		// the exec's error comes back through a pipe that closes when the
 		// exec succeeds.
 		int report[ 2 ];
+
 		if( pipe2( report, O_CLOEXEC ) != 0 ) {
 			problem = std::string( "p2sr couldn't start: " ) + std::strerror( errno );
 			return false;
@@ -121,19 +132,24 @@ namespace p2sr::os {
 			[[maybe_unused]] const ssize_t written = write( report[ 1 ], &error, sizeof( error ) );
 			_exit( 127 );
 		}
+
 		close( report[ 1 ] );
+
 		if( child < 0 ) {
 			problem = std::string( "p2sr couldn't start: " ) + std::strerror( errno );
 			close( report[ 0 ] );
+
 			return false;
 		}
 
 		int     error = 0;
 		ssize_t read_bytes;
+
 		do
 			read_bytes = read( report[ 0 ], &error, sizeof( error ) );
 		while( read_bytes < 0 && errno == EINTR );
 		close( report[ 0 ] );
+
 		if( read_bytes == static_cast< ssize_t >( sizeof( error ) ) ) {
 			problem = path + " couldn't start: " + std::strerror( error );
 			return false;
@@ -159,10 +175,13 @@ namespace p2sr::os {
 			if( std::chrono::steady_clock::now( ) >= deadline ) {
 				problem = "the game before the restart didn't close within " + std::to_string( timeout_ms / 1000 ) +
 				          " seconds";
+
 				return false;
 			}
+
 			std::this_thread::sleep_for( std::chrono::milliseconds{ 100 } );
 		}
+
 		return true;
 	}
 }

@@ -18,6 +18,7 @@ namespace p2sr {
 		view.m_reached  = pill.m_ticks != no_time;
 		view.m_compared = pill.m_compare != no_time;
 		std::int64_t centiseconds{ };
+
 		if( !view.m_reached ||
 		    !timer::delta_centiseconds( pill.m_ticks, pill.m_compare, centiseconds, interval_per_tick ) ) {
 			copy_text( view.m_text, display::missing_text );
@@ -33,6 +34,7 @@ namespace p2sr {
 		constexpr const char* names[ 2 ][ 4 ]{ { "blue", "blue_shown", "blue_reached", "blue_gold" },
 		                                       { "orange", "orange_shown", "orange_reached", "orange_gold" } };
 		const std::size_t     offsets[ 2 ]{ blue_offset, orange_offset };
+
 		for( std::size_t player = 0; fields && player < 2; ++player ) {
 			ui_field_t* out = fields + player * 4;
 			const auto  at  = offsets[ player ];

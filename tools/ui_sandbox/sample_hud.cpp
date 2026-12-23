@@ -29,6 +29,7 @@ namespace p2sr::sandbox {
 		m_timer.remove( );
 		m_attempts.remove( );
 		m_store.close( );
+
 		if( !m_folder.empty( ) ) {
 			std::error_code error;
 			std::filesystem::remove_all( std::filesystem::u8path( m_folder ), error );
@@ -41,17 +42,20 @@ namespace p2sr::sandbox {
 		// present), wavering, and late after the hitch every two seconds.
 		std::size_t  count{ };
 		const double frame = static_cast< double >( m_frame );
+
 		if( delay && count < max ) {
 			const float ms = ( m_present ? 0.9f : 1.6f ) * 1000.0f / 60.0f + 2.0f +
 			                 static_cast< float >( std::sin( frame * 0.37 ) * 0.9 ) +
 			                 ( m_frame % 120 == 61 ? 14.0f : 0.0f );
 			out[ count++ ] = { ms, m_present ? latency_kind_t::to_present : latency_kind_t::to_screen };
 		}
+
 		// the driver's times come 16 frames at once.
 		for( std::size_t index = 0; render && !m_present && m_frame % 16 == 0 && index < 16 && count < max; ++index )
 			out[ count++ ] = {
 			    5.8f + static_cast< float >( std::sin( ( frame - static_cast< double >( index ) ) * 0.21 ) * 0.6 ),
 			    latency_kind_t::render };
+
 		return count;
 	}
 
@@ -63,6 +67,7 @@ namespace p2sr::sandbox {
 		                  ( "p2sr_ui_sandbox_hud_" +
 		                    std::to_string( std::chrono::steady_clock::now( ).time_since_epoch( ).count( ) ) );
 		std::filesystem::create_directories( path, error );
+
 		m_folder = path.u8string( );
 		if( !m_store.open( m_folder.c_str( ) ) )
 			return false;
@@ -142,27 +147,35 @@ namespace p2sr::sandbox {
 				run.m_split_count = std::min( run.m_split_capacity, std::size( doors ) );
 				std::copy_n( doors, run.m_split_count, run.m_splits );
 				copy_text( run.m_label, "Doors (WR)" );
+
 				return true;
 			}
 
 			run.m_ticks = 1418;
 			copy_text( run.m_label, "i spider (WR)" );
+
 			return true;
 		};
+
 		if( !m_attempts.install( { &m_events, &m_timer } ) || !m_timer.install( timer_sources ) )
 			return false;
+
 		m_events.dispatch( map_loaded_event_t{ "sp_a1_intro2" } );
 		const auto reset = [ & ]( std::int32_t start, std::size_t reached ) {
 			const char* names[]{ "Entry", "Button" };
 			m_events.dispatch( cm_timer_start_event_t{ start } );
+
 			for( std::size_t index = 0; index < reached; ++index )
 				m_timer.split( names[ index ], start + 280 + static_cast< std::int32_t >( index ) * 530 );
+
 			m_events.dispatch( restart_event_t{ "sp_a1_intro2", start + 1000 } );
 		};
+
 		const auto finish = [ & ]( std::int32_t start, std::int32_t ticks ) {
 			m_events.dispatch( cm_timer_start_event_t{ start } );
 			m_events.dispatch( cm_timer_stop_event_t{ start + ticks, ticks, true } );
 		};
+
 		reset( 0, 1 );
 		reset( 0, 2 );
 		reset( 0, 0 );
@@ -172,6 +185,7 @@ namespace p2sr::sandbox {
 
 		// the attempts land in the store on its worker; reopening waits for them.
 		m_store.close( );
+
 		if( !m_store.open( m_folder.c_str( ) ) )
 			return false;
 
@@ -180,8 +194,10 @@ namespace p2sr::sandbox {
 		if( coop ) {
 			const split_t partner[]{ { "Entry", 262 }, { "Button", 810 }, { "Exit", 1560 } };
 			char          value[ coop::max_pb_setting + 1 ];
+
 			if( !coop::format_pb_setting( "sp_a1_intro2", 1560, partner, 3, value, sizeof( value ) ) )
 				return false;
+
 			m_partner_pb = value;
 
 			coop::link_sources_t link{ };
@@ -195,6 +211,7 @@ namespace p2sr::sandbox {
 			link.m_partner_setting = []( void* context, const char* ) {
 				return static_cast< SampleHud* >( context )->m_partner_pb.c_str( );
 			};
+
 			if( !m_link.install( link ) )
 				return false;
 		}
@@ -214,17 +231,20 @@ namespace p2sr::sandbox {
 		sources.m_latency = []( void* context, bool delay, bool render, latency_reading_t* out, std::size_t max ) {
 			return static_cast< const SampleHud* >( context )->sample_latency( delay, render, out, max );
 		};
+
 		// the position's eye (#1405): a standing player's view offset.
 		sources.m_view_offset = []( void*, vector_t& offset ) {
 			offset = { 0.0f, 0.0f, 64.0f };
 			return true;
 		};
+
 		// the fullgame timer's element joins the HUD as in the client; the
 		// layouts decide where it shows.
 		if( !m_hud.install( sources ) || !m_fullgame.install( { &m_events, &m_store, &m_config, nullptr } ) ||
 		    !m_fullgame_hud.install( m_ui, m_events, m_hud.registry( ), m_fullgame ) ||
 		    !m_viewsnap_hud.install( m_ui, m_hud.registry( ) ) )
 			return false;
+
 		// --hud viewsnap: Crazy Box's hard route, its first snap armed (#1286),
 		// its yaw locked and mouse smoothing on (#1309).
 		if( layout == "viewsnap" ) {
@@ -245,12 +265,14 @@ namespace p2sr::sandbox {
 		const run_mode_t        mode        = sample_mode( badge_state );
 		const run_mode::badge_t shown       = sample_badge( badge_state, mode );
 		m_hud.set_badge( shown.m_text, shown.m_level );
+
 		if( mode == run_mode_t::practice )
 			m_events.dispatch( mode_changed_event_t{ mode, run_mode_t::run } );
 
 		m_state.m_interval_per_tick = 1.0f / 60.0f;
 		m_state.m_demo_recording    = !grow;
 		m_state.m_player.m_known    = true;
+
 		if( coop )
 			m_state.m_coop_role = coop_role_t::host;
 
@@ -260,13 +282,16 @@ namespace p2sr::sandbox {
 				std::snprintf( m_state.m_map, sizeof( m_state.m_map ), "%s", map );
 				m_events.dispatch( map_loaded_event_t{ map } );
 				m_events.dispatch( level_start_event_t{ map, from } );
+
 				if( from > 0 )
 					m_events.dispatch(
 					    entity_input_event_t{ "camera_intro", "point_viewcontrol", "TeleportToView", "", from } );
+
 				m_state.m_tick = to;
 				m_events.dispatch( frame_event_t{ ++m_frame, 1.0f / 60.0f, &m_state } );
 				m_events.dispatch( level_end_event_t{ map, to } );
 			};
+
 			play( "sp_a1_intro1", 100, 100 + 21150 );
 			play( "sp_a1_intro2", 0, 1657 );
 			std::snprintf( m_state.m_map, sizeof( m_state.m_map ), "sp_a1_intro3" );
@@ -274,6 +299,7 @@ namespace p2sr::sandbox {
 			m_events.dispatch( level_start_event_t{ m_state.m_map, 0 } );
 			m_state.m_tick = 0;
 			m_fullgame_run = true;
+
 			return true;
 		}
 
@@ -284,22 +310,28 @@ namespace p2sr::sandbox {
 			std::snprintf( m_state.m_map, sizeof( m_state.m_map ), "mp_coop_doors" );
 			m_state.m_challenge_mode = true;
 			m_events.dispatch( map_loaded_event_t{ "mp_coop_doors" } );
+
 			timer::comparison_t comparison{ };
 			if( timer::comparison_named( compare.c_str( ), comparison ) )
 				m_timer.set_comparison( comparison );
+
 			m_events.dispatch( level_start_event_t{ "mp_coop_doors", 1000 } );
 			m_events.dispatch( cm_timer_start_event_t{ 1000 } );
 			const split_t live[]{ { "Ground Blue", 138 },   { "Ground Orange", 152 },      { "Portal", 236 },
 			                      { "Button Orange", 296 }, { "End Trigger Orange", 309 }, { "End Trigger Blue", 333 },
 			                      { "Flags Orange", 368 },  { "Flags Blue", 377 } };
-			const bool    done = layout == "coop-done";
+
+			const bool done = layout == "coop-done";
 			for( std::size_t index = 0; index < ( done ? 8u : 5u ); ++index )
 				m_timer.split( live[ index ].m_name, 1000 + live[ index ].m_ticks );
+
 			// the HUD sees the run going before it ends, as in the game.
 			m_state.m_tick = 1370;
 			m_events.dispatch( frame_event_t{ ++m_frame, 1.0f / 60.0f, &m_state } );
+
 			if( done )
 				m_events.dispatch( cm_timer_stop_event_t{ 1377, 377, true } );
+
 			m_state.m_tick = done ? 1377 : 1345;
 			return true;
 		}
@@ -314,6 +346,7 @@ namespace p2sr::sandbox {
 			set.m_name           = "Polarity";
 			set.m_maps           = { "mp_coop_tbeam_polarity" };
 			set.m_default_action = triggers::action_t::split;
+
 			for( const char* name :
 			     { "Catapult Landing Blue", "Catapult Landing Orange", "Excursion Funnel Reversal Button Orange",
 			       "Button Stick Blue", "Button Stick Orange", "Second Funnel Exit Blue", "Second Funnel Exit Orange",
@@ -324,6 +357,7 @@ namespace p2sr::sandbox {
 				rule.m_zone = { { 0.0f, 0.0f, 0.0f }, { 10.0f, 10.0f, 10.0f }, 0.0f };
 				set.m_rules.push_back( rule );
 			}
+
 			if( !m_matcher.set( set, true, "cm" ) )
 				return false;
 
@@ -337,8 +371,10 @@ namespace p2sr::sandbox {
 			                      { "Excursion Funnel Reversal Button Orange", 398 },
 			                      { "Button Stick Blue", 520 },
 			                      { "Second Funnel Exit Orange", 681 } };
+
 			for( const split_t& split : live )
 				m_timer.split( split.m_name, 1000 + split.m_ticks );
+
 			m_state.m_tick = 1740;
 			return true;
 		}
@@ -346,18 +382,23 @@ namespace p2sr::sandbox {
 		// a run of Portal Carousel 18.00 in, two splits done, ahead of the PB.
 		std::snprintf( m_state.m_map, sizeof( m_state.m_map ), "sp_a1_intro2" );
 		m_state.m_challenge_mode = true;
+
 		timer::comparison_t comparison{ };
 		if( timer::comparison_named( compare.c_str( ), comparison ) )
 			m_timer.set_comparison( comparison );
+
 		m_events.dispatch( level_start_event_t{ "sp_a1_intro2", 1000 } );
 		m_events.dispatch( cm_timer_start_event_t{ 1000 } );
+
 		if( m_grow ) {
 			m_timer.split( "A very long split name that must not overlap anything", 1000 + 216000 );
 			m_timer.split( "Button", 1000 + 252000 );
-		} else {
+		}
+		else {
 			m_timer.split( "Entry", 1264 );
 			m_timer.split( "Button", 1781 );
 		}
+
 		m_state.m_tick = 1000 + ( m_grow ? 288000 : 1080 );
 
 		m_clean   = layout == "clean" || layout == "leave-clean";
@@ -366,12 +407,14 @@ namespace p2sr::sandbox {
 		m_maps    = layout == "maps";
 		m_demo    = m_clean || m_no_bar || m_leave || m_maps || layout == "demo";
 		m_present = layout == "present";
+
 		if( m_demo ) {
 			boards::PlaybackControls::sources_t playback{ };
 			playback.m_ui      = &m_ui;
 			playback.m_events  = &m_events;
 			playback.m_hud     = &m_hud.registry( );
 			playback.m_command = []( void*, const char* ) { return true; };
+
 			// a single player run's first maps, Portal Gun in three demos (two
 			// reloads), its second playing.
 			if( m_maps ) {
@@ -384,16 +427,21 @@ namespace p2sr::sandbox {
 					    { "Future Starter", 1514, 32077 }, { "Secret Panel", 1650, 33727 },
 					    { "Wakeup", 3801, 37528 },         { "Incinerator", 2433, 39961 },
 					};
+
 					const std::size_t count = std::min( capacity, sizeof( run ) / sizeof( run[ 0 ] ) );
 					std::copy( run, run + count, demos );
 					current = 3;
+
 					return count;
 				};
+
 				playback.m_list_play = []( void*, std::size_t ) { return true; };
 			}
+
 			m_playback.set_demo( nullptr, m_maps ? "Run 4/12" : "Portal Carousel" );
 			m_state.m_demo_playback  = true;
 			m_state.m_demo_recording = false;
+
 			if( !m_playback.install( playback ) )
 				return false;
 
@@ -402,6 +450,7 @@ namespace p2sr::sandbox {
 			m_events.dispatch( frame_event_t{ ++m_frame, 1.0f / 60.0f, &m_state } );
 			m_state.m_loading = false;
 		}
+
 		return true;
 	}
 
@@ -410,6 +459,7 @@ namespace p2sr::sandbox {
 		++m_frame;
 		const float wobble = static_cast< float >( std::sin( static_cast< double >( m_frame ) * 0.05 ) ) * 10.0f;
 		m_state.m_player.m_velocity = { 290.0f + wobble, 87.0f, 96.0f };
+
 		// in Portal Carousel's first room, looking a little down and left (the readouts, #501).
 		m_state.m_player.m_position = { -1243.52f + wobble * 0.1f, 418.06f, -127.97f };
 		m_state.m_player.m_angles   = { 12.48f, -97.31f + wobble * 0.05f, 0.0f };
@@ -418,15 +468,19 @@ namespace p2sr::sandbox {
 		// a scroll-wheel jump every one and a half seconds: one command,
 		// one frame, which the HUD keeps lit for hud_inputs_hold.
 		m_state.m_player.m_buttons_seen = m_state.m_player.m_buttons | ( m_frame % 90 == 0 ? button_jump : 0u );
+
 		// --hud long: the run jumps ten minutes on and a demo starts.
 		if( m_grow && m_frame == 240 ) {
 			m_state.m_tick += 600 * 60;
 			m_state.m_demo_recording = true;
 		}
+
 		if( m_clean && m_frame == 25 )
 			m_ui.toast( "A notice over the demo" );
+
 		if( m_clean && m_frame == 30 )
 			m_playback.set_clean( true );
+
 		// the speed and the inputs at the bottom edge, which the HUD lifts
 		// clear of the bar while it shows (#948).
 		if( m_demo && m_frame == 2 ) {
@@ -436,14 +490,19 @@ namespace p2sr::sandbox {
 					m_hud.registry( ).set_visible( index, true );
 			}
 		}
+
 		if( m_no_bar && m_frame == 30 )
 			m_playback.set_bar_hidden( true );
+
 		if( m_leave && m_frame == 32 )
 			m_playback.key( ui_key::escape );
+
 		if( m_maps && m_frame == 20 )
 			m_playback.key( ui_key::m );
+
 		if( m_fullgame_run )
 			++m_state.m_tick;
+
 		// frames around 60 FPS with some jitter and a hitch every two seconds,
 		// for the performance overlay's numbers and graphs (#502).
 		const double frame = static_cast< double >( m_frame );
@@ -463,6 +522,7 @@ namespace p2sr::sandbox {
 		const bool picker_edit = m_edit_state == "picker-edit" || m_edit_state == "picker-edit-right";
 		if( ( m_edit_state == "picker" || m_edit_state == "search" || picker_edit ) && m_frame == 10 ) {
 			m_editor.open_picker( );
+
 			if( m_edit_state == "search" )
 				m_editor.search( "speed" );
 		}
@@ -471,6 +531,7 @@ namespace p2sr::sandbox {
 		// previewing a layout that puts the timer at the bottom.
 		if( ( m_edit_state == "share" || m_edit_state == "import" ) && m_frame == 20 ) {
 			share::SharePanel& panel = m_editor.share_panel( );
+
 			if( m_edit_state == "share" )
 				panel.open( share::panel_mode_t::exporting );
 			else {
@@ -480,6 +541,7 @@ namespace p2sr::sandbox {
 					if( element.m_id == "timer" )
 						element.m_setting = "1 top 0 0.1";
 				}
+
 				panel.open( share::panel_mode_t::importing );
 				panel.load(
 				    share::encode( share::kind_t::hud_layout, hud::share_version, hud::write_shared( theirs ) ) );
@@ -494,8 +556,10 @@ namespace p2sr::sandbox {
 		const bool options_end = m_edit_state == "options-end";
 		if( options_end && m_frame == 30 && m_editor.option_count( ) > 0 )
 			m_editor.focus_option( m_editor.option_count( ) - 1 );
+
 		if( ( m_edit_state == "options" || options_end || picker_edit ) && m_frame == 20 ) {
 			const std::string selected = m_edit_state == "picker-edit-right" ? "mod1_element_2" : m_select;
+
 			for( std::size_t index = 0; index < m_hud.registry( ).count( ); ++index ) {
 				if( m_hud.registry( ).element( index )->m_id == selected )
 					m_editor.select( static_cast< std::int32_t >( index ) );
@@ -509,6 +573,7 @@ namespace p2sr::sandbox {
 		// until its bottom edge is 4 px short of the screen's middle line,
 		// which it snaps to.
 		const bool drag = m_edit_state == "drag";
+
 		if( m_edit_state == "resize" && m_frame == 20 ) {
 			for( std::size_t at = 0; at < m_editor.item_count( ); ++at ) {
 				const hud::editor_item_t& item = m_editor.items( )[ at ];
@@ -520,10 +585,13 @@ namespace p2sr::sandbox {
 				m_editor.press( item.m_left + item.m_width, item.m_top + item.m_height );
 				m_editor.move( item.m_left + item.m_width, m_editor.screen_height( ) * 0.5f - 4.0f, false );
 			}
+
 			return;
 		}
+
 		if( ( !drag && m_edit_state != "top" ) || m_editor.selected( ) >= 0 || m_frame < 20 )
 			return;
+
 		for( std::size_t at = 0; at < m_editor.item_count( ); ++at ) {
 			const hud::editor_item_t& item = m_editor.items( )[ at ];
 			if( std::strcmp( m_hud.registry( ).element( static_cast< std::size_t >( item.m_index ) )->m_id.c_str( ),
@@ -534,6 +602,7 @@ namespace p2sr::sandbox {
 			const float x = item.m_left + item.m_width * 0.5f;
 			const float y = item.m_top + item.m_height * 0.5f;
 			m_editor.press( x, y );
+
 			if( drag ) {
 				m_editor.move( m_editor.screen_width( ) * 0.5f + 5.0f, y - 200.0f, false );
 				continue;
@@ -553,6 +622,7 @@ namespace p2sr::sandbox {
 
 			x = item.m_left + item.m_width * 0.5f;
 			y = item.m_top + item.m_height * 0.5f;
+
 			return true;
 		}
 
@@ -572,6 +642,7 @@ namespace p2sr::sandbox {
 
 	bool SampleHud::set_options( const std::vector< std::string >& words ) {
 		hud::HudRegistry& registry = m_hud.registry( );
+
 		for( std::size_t word = 0; word + 2 < words.size( ); word += 3 ) {
 			std::size_t index = 0;
 			while( index < registry.count( ) && registry.element( index )->m_id != words[ word ] )
@@ -585,6 +656,7 @@ namespace p2sr::sandbox {
 					placement.m_visible        = words[ word + 2 ] == "1";
 					registry.set_placement( index, static_cast< hud::layout_id_t >( layout ), placement );
 				}
+
 				m_select = words[ word ];
 				continue;
 			}
@@ -595,6 +667,7 @@ namespace p2sr::sandbox {
 			const std::size_t          option = table.find( words[ word + 1 ].c_str( ) );
 			const std::string          text   = words[ word + 1 ] + "=" + words[ word + 2 ];
 			const hud::option_values_t parsed = hud::parse_options( table, text.c_str( ) );
+
 			if( index == registry.count( ) || option == table.count( ) )
 				return false;
 
@@ -613,9 +686,12 @@ namespace p2sr::sandbox {
 
 	bool SampleHud::edit( const std::string& state ) {
 		m_edit_state = state;
+
 		if( !m_editor.install( { &m_ui, &m_events, &m_hud, nullptr } ) )
 			return false;
+
 		m_state.m_demo_recording = true;
+
 		if( state == "hidden" ) {
 			for( std::size_t index = 0; index < m_hud.registry( ).count( ); ++index ) {
 				if( m_hud.registry( ).element( index )->m_id == "attempt" )
@@ -629,6 +705,7 @@ namespace p2sr::sandbox {
 			                          "Input display", "Practice aids", "Stream overlay" };
 			const char* const stems[]{ "Route marker", "Speed graph",   "Partner panel",
 			                           "Key overlay",  "Practice note", "Stream label" };
+
 			for( std::size_t mod = 0; mod < 6; ++mod ) {
 				for( std::size_t number = 1; number <= 20; ++number ) {
 					char label[ 48 ];
@@ -641,6 +718,7 @@ namespace p2sr::sandbox {
 					                            0.45f,
 					                            shown };
 					element.m_source = mods[ mod ];
+
 					if( !m_hud.registry( ).add( element ) )
 						return false;
 				}

@@ -55,6 +55,7 @@ namespace p2sr {
 		                                           const char* text );
 		static void P2SR_THISCALL_HOOK Print( display_t* self P2SR_EDX, const char* text );
 		static void P2SR_THISCALL_HOOK DPrint( display_t* self P2SR_EDX, const char* text );
+
 		// the console's text for a dump; the capture keeps none for the engine.
 		static void P2SR_THISCALL_HOOK GetConsoleText( display_t* self P2SR_EDX, char* text, std::size_t size );
 

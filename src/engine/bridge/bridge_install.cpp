@@ -35,6 +35,7 @@ namespace p2sr {
 
 		if( m_engine_client && m_interfaces.base_client( ) )
 			install_client( );
+
 		install_server( );
 
 		// what a savestate load keeps held, read from the client's
@@ -69,6 +70,7 @@ namespace p2sr {
 		if( !m_engine_client )
 			add_problem( "engine bridge: no engine client interface; level, frame and demo events and the key bindings "
 			             "are off" );
+
 		install_ui_sound( );
 
 		// the signed-in Steam account, for the boards from the main menu on.
@@ -88,14 +90,17 @@ namespace p2sr {
 		if( !m_commands.connect( m_interfaces.cvar( ) ) ) {
 			add_problem(
 			    "engine bridge: the console couldn't be reached; p2sr_status and p2sr_debug_events are missing" );
+
 			return;
 		}
 
 		m_commands.add( "p2sr_status", "Print the client's state, its features and every problem.", &StatusCommand );
+
 		if( m_trace )
 			m_commands.add( "p2sr_trace",
 			                "Record frame times; p2sr_trace 0 writes logs/frame_metrics.csv in the user data folder.",
 			                &TraceCommand );
+
 		add_debug_commands( );
 		m_commands.add( "p2sr_challenge_mode",
 		                "Start a challenge mode run of a chamber the way the game's challenge mode menu does: "
@@ -103,6 +108,7 @@ namespace p2sr {
 		                &ChallengeModeCommand );
 
 		connect_variables( );
+
 		if( m_keep_config_out_of_cloud )
 			turn_cloud_config_off( );
 	}
@@ -111,31 +117,38 @@ namespace p2sr {
 	// key binds set: flags that would refuse them come off. disconnect( )
 	// restores the flags.
 	void EngineBridge::connect_variables( ) {
-		m_bonus_challenge  = m_commands.find_variable( "sv_bonus_challenge" );
-		m_cheats           = m_commands.find_variable( "sv_cheats" );
-		m_timescale        = m_commands.find_variable( "host_timescale" );
+		m_bonus_challenge = m_commands.find_variable( "sv_bonus_challenge" );
+		m_cheats          = m_commands.find_variable( "sv_cheats" );
+		m_timescale       = m_commands.find_variable( "host_timescale" );
+
 		m_player_avoidance = m_commands.find_variable( "portal_use_player_avoidance" );
 		if( !m_player_avoidance )
 			add_problem( "engine bridge: portal_use_player_avoidance wasn't found; the robots are taken to block "
 			             "each other" );
+
 		// the match session's cheat mark follows it (docs/re/coop.md);
 		// development-only and hidden, so the console couldn't set it back.
 		m_commands.remove_flags( "sv_cheats_flagged", cvar_flag_development_only | cvar_flag_hidden );
 		m_cheats_flagged = m_commands.find_variable( "sv_cheats_flagged" );
+
 		// the game's own challenge mode menu sets it; development-only and
 		// hidden, so the console couldn't. visible, the client's menu and
 		// test scripts start challenge mode the same way.
 		if( m_bonus_challenge )
 			m_commands.remove_flags( "sv_bonus_challenge", cvar_flag_development_only | cvar_flag_hidden );
+
 		// the coop lobby holds the game's own auto start while it hosts
 		// (frontend/match_lobby.h); development-only, so the console couldn't.
 		m_commands.remove_flags( "ui_lobby_noautostart", cvar_flag_development_only );
+
 		// the Video page's Portal gun field of view; development-only,
 		// so the console couldn't set it.
 		m_commands.remove_flags( "cl_viewmodelfov", cvar_flag_development_only );
+
 		// Solo Co-op's Switch robot key (docs/re/coop.md); development-only,
 		// so the console couldn't. it stays a cheat: sv_cheats still decides.
 		m_commands.remove_flags( "in_forceuser", cvar_flag_development_only );
+
 		// Slow walk's speeds (game_options/cvar_rows.h): cheats, so
 		// challenge mode refused them without sv_cheats. SAR, which the
 		// rules allow, frees them the same way; the rules still cap
@@ -161,7 +174,8 @@ namespace p2sr {
 		if( cloud && cloud->m_parent ) {
 			cloud->m_parent->m_integer = 0;
 			cloud->m_parent->m_float   = 0.0f;
-		} else {
+		}
+		else {
 			add_problem( "engine bridge: cl_cloud_settings wasn't found; this test run's config may reach the "
 			             "player's Steam Cloud" );
 		}
@@ -180,6 +194,7 @@ namespace p2sr {
 		// still name a piece it does without.
 		const char* problem{ };
 		m_demo_player.install( m_modules, *m_signatures, m_engine_client, problem );
+
 		if( problem )
 			add_problem( problem );
 
@@ -191,6 +206,7 @@ namespace p2sr {
 	void EngineBridge::install_world( ) {
 		if( sdk::IBaseClientDLL* base_client = m_interfaces.base_client( ) ) {
 			const char* problem{ };
+
 			if( !m_player_model.install( m_modules, *m_signatures, base_client->GetAllClasses( ), m_model_info,
 			                             m_interfaces.model_render( ), m_material_system, problem ) &&
 			    problem )
@@ -201,6 +217,7 @@ namespace p2sr {
 		// UI draws the overlay whole over the picture.
 		if( m_screen_lines && m_signatures ) {
 			const char* problem{ };
+
 			if( !m_scene_depth.install( m_modules, *m_signatures, m_material_system, m_screen_lines, &SceneFrame, this,
 			                            problem ) &&
 			    problem )
@@ -218,6 +235,7 @@ namespace p2sr {
 			add_problem( held_problem
 			                 ? held_problem
 			                 : "savestates: the held keys can't be kept through a load; a load lets go of every key" );
+
 		if( m_savestates.available( ) &&
 		    !( m_signatures && m_modules.m_engine && m_online_guest.install( m_modules.m_engine, *m_signatures ) ) )
 			add_problem(
@@ -241,10 +259,12 @@ namespace p2sr {
 		const Address should_draw = m_signatures->crosshair_should_draw
 		                                ? m_modules.m_client.find( m_signatures->crosshair_should_draw )
 		                                : Address{ };
-		void**        draw_slot   = should_draw ? m_modules.m_client.unique_slot( should_draw ) : nullptr;
+
+		void** draw_slot = should_draw ? m_modules.m_client.unique_slot( should_draw ) : nullptr;
 		if( draw_slot )
 			m_original_crosshair_should_draw.store( reinterpret_cast< should_draw_fn_t >( *draw_slot ),
 			                                        std::memory_order_release );
+
 		if( !draw_slot ||
 		    !m_crosshair_should_draw.install( draw_slot, reinterpret_cast< void* >( &CrosshairShouldDraw ) ) )
 			add_problem( "engine bridge: the stock crosshair's draw check wasn't found; the custom crosshair draws "
@@ -261,6 +281,7 @@ namespace p2sr {
 		sdk::IBaseClientDLL* base_client = m_interfaces.base_client( );
 		m_original_client_shutdown.store( reinterpret_cast< client_void_fn_t >( *base_client->ShutdownSlot( ) ),
 		                                  std::memory_order_release );
+
 		if( m_client_shutdown.install( base_client->ShutdownSlot( ), reinterpret_cast< void* >( &ClientShutdown ) ) )
 			set_hooked( event_t::client_shutdown );
 		else
@@ -274,13 +295,15 @@ namespace p2sr {
 		                                 std::memory_order_release );
 		const bool level_init = m_level_init_post_entity.install( base_client->LevelInitPostEntitySlot( ),
 		                                                          reinterpret_cast< void* >( &LevelInitPostEntity ) );
-		const bool level_end  = m_level_shutdown.install( base_client->LevelShutdownSlot( ),
-		                                                  reinterpret_cast< void* >( &LevelShutdown ) );
+
+		const bool level_end = m_level_shutdown.install( base_client->LevelShutdownSlot( ),
+		                                                 reinterpret_cast< void* >( &LevelShutdown ) );
 		if( level_init && level_end ) {
 			for( const event_t event :
 			     { event_t::map_loaded, event_t::level_start, event_t::level_end, event_t::restart } )
 				set_hooked( event );
-		} else {
+		}
+		else {
 			m_level_init_post_entity.remove( );
 			m_level_shutdown.remove( );
 			add_problem( "engine bridge: the client's level hooks failed; map_loaded, level_start, level_end and "
@@ -294,12 +317,14 @@ namespace p2sr {
 		const Address start_site = m_modules.m_client.find( m_signatures->start_single_player );
 		const Address ui_game_data =
 		    start_site ? start_site.add( m_signatures->xref_start_single_player_ui ).call_target( ) : Address{ };
+
 		const Address start_play =
 		    start_site ? start_site.add( m_signatures->xref_start_single_player_play ).call_target( ) : Address{ };
 		if( m_modules.m_client.contains( ui_game_data ) && m_modules.m_client.contains( start_play ) ) {
 			m_ui_game_data        = ui_game_data.as< ui_game_data_fn_t >( );
 			m_start_single_player = start_play.as< start_single_player_fn_t >( );
-		} else {
+		}
+		else {
 			add_problem( "engine bridge: the game's single-player start wasn't found; Continue sets sv_bonus_challenge "
 			             "after the level starts instead" );
 		}
@@ -313,9 +338,10 @@ namespace p2sr {
 		// the signature must match the EmitAmbientSound the interface's
 		// vtable points to, and its call must land in the engine.
 		const Address ambient = sound->EmitAmbientSoundAddress( );
-		const Address find    = m_modules.m_engine.matches( ambient, m_signatures->emit_ambient_sound )
-		                            ? ambient.add( m_signatures->xref_emit_ambient_sound_find ).call_target( )
-		                            : Address{ };
+
+		const Address find = m_modules.m_engine.matches( ambient, m_signatures->emit_ambient_sound )
+		                         ? ambient.add( m_signatures->xref_emit_ambient_sound_find ).call_target( )
+		                         : Address{ };
 		if( m_modules.m_engine.contains( find ) )
 			m_find_sound = find.as< find_sound_fn_t >( );
 		else
@@ -327,20 +353,24 @@ namespace p2sr {
 		const sdk::InterfaceFactory factory{ m_modules.m_server };
 		auto*                       game_dll    = factory ? factory.get< sdk::IServerGameDLL >( ) : nullptr;
 		auto*                       player_info = factory ? factory.get< sdk::IPlayerInfoManager >( ) : nullptr;
-		m_server_globals                        = player_info ? player_info->GetGlobalVars( ) : nullptr;
+
+		m_server_globals = player_info ? player_info->GetGlobalVars( ) : nullptr;
 		if( !game_dll || !m_server_globals ) {
 			add_problem(
 			    "engine bridge: the server module or its interfaces weren't found; every server event is off" );
+
 			return;
 		}
 
 		// once per server tick: players, spawns and the challenge mode timer.
 		m_original_game_frame.store( reinterpret_cast< game_frame_fn_t >( *game_dll->GameFrameSlot( ) ),
 		                             std::memory_order_release );
+
 		if( !m_game_frame.install( game_dll->GameFrameSlot( ), reinterpret_cast< void* >( &GameFrame ) ) ) {
 			add_problem( "engine bridge: the server's GameFrame couldn't be hooked; every server event is off" );
 			return;
 		}
+
 		set_hooked( event_t::player_spawn );
 
 		hook_level_init( *game_dll );
@@ -360,6 +390,7 @@ namespace p2sr {
 	void EngineBridge::hook_level_init( sdk::IServerGameDLL& game_dll ) {
 		m_original_level_init.store( reinterpret_cast< level_init_fn_t >( *game_dll.LevelInitSlot( ) ),
 		                             std::memory_order_release );
+
 		if( !m_level_init.install( game_dll.LevelInitSlot( ), reinterpret_cast< void* >( &LevelInit ) ) )
 			add_problem( "engine bridge: the server's LevelInit couldn't be hooked; a coop map started in challenge "
 			             "mode has no end flags" );
@@ -373,6 +404,7 @@ namespace p2sr {
 		const bool    by_pointer   = m_signatures->accept_input_variant_by_pointer;
 		void*         hook         = by_pointer ? reinterpret_cast< void* >( &AcceptInputPointer )
 		                                        : reinterpret_cast< void* >( &AcceptInput );
+
 		if( accept_input &&
 		    m_accept_input.install( accept_input.as< void* >( ), m_signatures->accept_input_prologue, hook ) ) {
 			if( by_pointer )
@@ -382,8 +414,10 @@ namespace p2sr {
 			else
 				m_original_accept_input.store( reinterpret_cast< accept_input_fn_t >( m_accept_input.trampoline( ) ),
 				                               std::memory_order_release );
+
 			set_hooked( event_t::entity_input );
-		} else {
+		}
+		else {
 			add_problem(
 			    "engine bridge: the server's AcceptInput wasn't found or couldn't be hooked; entity_input is off" );
 		}
@@ -397,7 +431,8 @@ namespace p2sr {
 			    reinterpret_cast< portal_placement_fn_t >( m_portal_placement.trampoline( ) ),
 			    std::memory_order_release );
 			set_hooked( event_t::portal_placed );
-		} else {
+		}
+		else {
 			add_problem(
 			    "engine bridge: the portal placement wasn't found or couldn't be hooked; portal_placed is off" );
 		}
@@ -441,9 +476,11 @@ namespace p2sr {
 			m_original_end_touch.store( reinterpret_cast< end_touch_fn_t >( *end_slot ), std::memory_order_release );
 			m_sad_horn = end_touch.operand< std::int32_t >( m_signatures->xref_cm_end_touch_sad_horn );
 		}
+
 		if( end_slot && m_end_touch.install( end_slot, reinterpret_cast< void* >( &EndNodeTouch ) ) ) {
 			set_hooked( event_t::cm_flags );
-		} else {
+		}
+		else {
 			add_problem( "engine bridge: the challenge mode end flags weren't found; cm_flags and cm_timer_stop's "
 			             "finish are off" );
 		}
@@ -452,12 +489,14 @@ namespace p2sr {
 	// the challenge mode timer reads the statistic UpdateSecondsTaken writes.
 	void EngineBridge::find_seconds_taken( ) {
 		const Address seconds = m_modules.m_server.find( m_signatures->update_seconds_taken );
+
 		m_seconds_taken = seconds ? seconds.operand< std::int32_t >( m_signatures->xref_update_seconds_taken_seconds )
 		                          : 0;
 		if( m_seconds_taken.known( ) && m_bonus_challenge && m_end_touch.installed( ) ) {
 			set_hooked( event_t::cm_timer_start );
 			set_hooked( event_t::cm_timer_stop );
-		} else {
+		}
+		else {
 			add_problem( "engine bridge: the challenge mode timer's statistic or sv_bonus_challenge wasn't found; "
 			             "cm_timer_start and cm_timer_stop are off" );
 		}
@@ -465,16 +504,18 @@ namespace p2sr {
 
 	// placing a player every tick.
 	void EngineBridge::find_player_placement( ) {
-		const Address set_origin   = m_signatures->base_entity_set_abs_origin
-		                                 ? m_modules.m_server.find( m_signatures->base_entity_set_abs_origin )
-		                                 : Address{ };
+		const Address set_origin = m_signatures->base_entity_set_abs_origin
+		                               ? m_modules.m_server.find( m_signatures->base_entity_set_abs_origin )
+		                               : Address{ };
+
 		const Address set_velocity = m_signatures->base_entity_set_abs_velocity
 		                                 ? m_modules.m_server.find( m_signatures->base_entity_set_abs_velocity )
 		                                 : Address{ };
 		if( set_origin && set_velocity ) {
 			m_set_abs_origin   = set_origin.as< set_vector_fn_t >( );
 			m_set_abs_velocity = set_velocity.as< set_vector_fn_t >( );
-		} else {
+		}
+		else {
 			add_problem( "engine bridge: the server's SetAbsOrigin or SetAbsVelocity wasn't found; the recorded "
 			             "partner is placed by teleports" );
 		}
@@ -482,16 +523,18 @@ namespace p2sr {
 
 	// the coop progress reset's dialogue flags.
 	void EngineBridge::find_global_states( ) {
-		const Address global_index   = m_signatures->global_entity_get_index
-		                                   ? m_modules.m_server.find( m_signatures->global_entity_get_index )
-		                                   : Address{ };
+		const Address global_index = m_signatures->global_entity_get_index
+		                                 ? m_modules.m_server.find( m_signatures->global_entity_get_index )
+		                                 : Address{ };
+
 		const Address global_counter = m_signatures->global_entity_set_counter
 		                                   ? m_modules.m_server.find( m_signatures->global_entity_set_counter )
 		                                   : Address{ };
 		if( global_index && global_counter ) {
 			m_global_index   = global_index.as< global_index_fn_t >( );
 			m_global_counter = global_counter.as< global_counter_fn_t >( );
-		} else {
+		}
+		else {
 			add_problem( "engine bridge: the server's global states weren't found; the coop progress reset keeps the "
 			             "dialogue flags" );
 		}
@@ -505,9 +548,11 @@ namespace p2sr {
 			             "split zones but not the map's triggers, and crouch_fly is off" );
 		else
 			set_hooked( event_t::crouch_fly );
+
 		if( m_signatures->engine_server_sphere_trace_paint_surface_slot == 0 )
 			add_problem( "engine bridge: the gel on a surface can't be read on this OS; the recorded partner doesn't "
 			             "wait for gel the runner brings" );
+
 		if( !m_interfaces.engine_trace( ) || m_signatures->engine_trace_trace_ray_slot == 0 )
 			add_problem( "engine bridge: the engine's trace isn't known on this OS; what is in the recorded partner's "
 			             "way can't be checked" );
@@ -520,8 +565,10 @@ namespace p2sr {
 		m_end_touch.remove( );
 		m_dispatch_user_message.remove( );
 		m_crosshair_should_draw.remove( );
+
 		for( auto& drawn : m_crosshair_drawn )
 			drawn.store( -1, std::memory_order_relaxed );
+
 		m_process_usercmds.remove( );
 		m_command_sources[ 0 ] = m_command_sources[ 1 ] = { };
 		m_debug_drive                                   = { };
@@ -552,8 +599,10 @@ namespace p2sr {
 
 		set_debug_events( 0 );
 		remove_coop_level_timing( );
+
 		if( m_variable_callback && m_interfaces.cvar( ) )
 			m_interfaces.cvar( )->RemoveGlobalChangeCallback( &VariableChanged );
+
 		m_variable_callback = false;
 		m_variable_listener = nullptr;
 		remove_client_buttons( );
@@ -571,9 +620,11 @@ namespace p2sr {
 		m_entity_list     = nullptr;
 		m_model_info      = nullptr;
 		m_end_node        = nullptr;
+
 		for( std::size_t index = 0; index < event_count; ++index ) {
 			m_hooked[ index ]       = false;
 			m_guest_source[ index ] = false;
+
 			if( m_events && static_cast< event_t >( index ) != event_t::mode_changed )
 				m_events->set_available( static_cast< event_t >( index ), false );
 		}
@@ -591,6 +642,7 @@ namespace p2sr {
 			const auto event = static_cast< event_t >( index );
 			if( event == event_t::mode_changed )
 				continue;
+
 			const bool guest = m_role == coop_role_t::guest && server_only( event );
 			m_events->set_available( event, guest ? m_guest_source[ index ] : m_hooked[ index ] );
 		}

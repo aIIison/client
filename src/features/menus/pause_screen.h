@@ -77,25 +77,32 @@ namespace p2sr::pause {
 		bool ( *m_paused )( void* context );  // the game's UI is still up; null: always
 		void* m_context;
 		bool ( *m_hud_layout )( void* context );  // open the HUD layout editor in place of the menu
+
 		// load the chamber in this session and the current mode (challenge
 		// mode or not); in coop the host's changelevel, which keeps the partner.
 		bool ( *m_load_chamber )( void* context, const char* map );
+
 		// what Restart would do (run/restart.h); null: a chamber restart
 		// in challenge mode only.
 		restart::reset_plan_t ( *m_restart_plan )( void* context );
+
 		// the coop host swap: its entry as it stands, and pressing
 		// it (HostSwap::act). null: no entry.
 		void ( *m_swap_view )( void* context, coop::swap_view_t& view );
 		bool ( *m_swap )( void* context );
+
 		// a run's timer is going in Run mode: leaving the run asks first.
 		// null: never.
 		bool ( *m_run_going )( void* context ){ };
+
 		// open the Session settings panel over the menu (settings/session_panel.h);
 		// null: the entry says it isn't available.
 		bool ( *m_session_settings )( void* context ){ };
+
 		// any click on the menu, after the clicked entry acted: the
 		// Session settings panel beside it closes. null: nothing.
 		void ( *m_clicked )( void* context ){ };
+
 		// the session started from the Practice screen: Select
 		// chamber goes back to it (m_back_to_practice, which leaves the map)
 		// in place of this list. null or false: the list.
@@ -134,12 +141,14 @@ namespace p2sr::pause {
 			const game_state_t* m_state;   // may be null: an empty header, no Restart
 			pause_actions_t     m_actions;
 			const Store*        m_store;  // the chamber list's PBs; null: no Select chamber
+
 			// the chamber panel's (challenge_mode/chamber_panel.h): the CM browser's
 			// actions, of which the panel uses its own; the config for
 			// Compare against and the session's attempts. any may be null.
 			Config*                       m_config;
 			const attempts::SessionStats* m_attempts;
 			cm::cm_actions_t              m_chamber_actions;
+
 			// a friend's coop invite, with Accept; null: none shows.
 			coop_lobby::InviteCard* m_invite_card{ };
 		};
@@ -177,6 +186,7 @@ namespace p2sr::pause {
 		// Escape), and Escape otherwise goes back to the entries.
 		void key( std::int32_t key, bool shift = false );
 		void activate( entry_t entry );
+
 		// a click anywhere on the menu, heard on its body after the clicked
 		// element's own event: tells m_clicked.
 		void clicked( );
@@ -266,11 +276,14 @@ namespace p2sr::pause {
 		void close_picker( );
 		void step_chamber( std::int32_t step );
 		void step_chapter( std::int32_t step );
+
 		// reads the swap's entry; true when it changed.
 		bool read_swap( );
+
 		// the entry leaves a going run: its first press asks; true when it
 		// asked now, so the entry waits.
 		bool ask_first( entry_t entry );
+
 		// drops a question; true when one was up.
 		bool drop_question( );
 

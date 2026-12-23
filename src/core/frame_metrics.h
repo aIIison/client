@@ -172,6 +172,7 @@ namespace p2sr {
 			std::uint32_t m_frame{ };
 			Qpc::tick_t   m_input{ };
 		};
+
 		static constexpr std::size_t                   live_frames{ 16 };
 		std::array< live_frame_t, live_frames >        m_live_frames{ };
 		std::array< latency_reading_t, live_readings > m_live_readings{ };

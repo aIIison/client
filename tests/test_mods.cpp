@@ -147,6 +147,7 @@ namespace p2sr::tests {
 			if( !compatible( version_of( 1, 5 ), version_of( 1, 2 ) ) ||
 			    !compatible( version_of( 1, 2 ), version_of( 1, 2 ) ) )
 				return false;
+
 			if( compatible( version_of( 1, 0 ), version_of( 1, 2 ) ) ||
 			    compatible( version_of( 2, 0 ), version_of( 1, 2 ) ) )
 				return false;
@@ -159,10 +160,12 @@ namespace p2sr::tests {
 		bool test_has_field( ) {
 			p2sr_api_t api{ };
 			api.m_size = sizeof( api );
+
 			if( !P2SR_HAS_FIELD( p2sr_api_t, &api, store_get ) || !P2SR_HAS_FIELD( p2sr_api_t, &api, log ) )
 				return false;
 
 			api.m_size = static_cast< std::uint32_t >( offsetof( p2sr_api_t, store_get ) );
+
 			if( P2SR_HAS_FIELD( p2sr_api_t, &api, store_get ) || !P2SR_HAS_FIELD( p2sr_api_t, &api, store_set ) )
 				return false;
 
@@ -210,23 +213,29 @@ namespace p2sr::tests {
 			bool add_command( const char* name, const char*, command_fn_t callback, void* context ) override {
 				return m_commands.emplace( name, command_t{ callback, context } ).second;
 			}
+
 			void remove_command( const char* name ) override {
 				m_commands.erase( name );
 			}
+
 			bool add_cvar( const char* name, const char*, const char* value ) override {
 				return m_cvars.emplace( name, value ).second;
 			}
+
 			void remove_cvar( const char* name ) override {
 				m_cvars.erase( name );
 			}
+
 			const char* cvar_text( const char* name ) override {
 				const auto found = m_cvars.find( name );
 				return found == m_cvars.end( ) ? nullptr : found->second.c_str( );
 			}
+
 			bool set_cvar_text( const char* name, const char* value ) override {
 				const auto found = m_cvars.find( name );
 				if( found == m_cvars.end( ) )
 					return false;
+
 				found->second = value;
 				return true;
 			}
@@ -236,8 +245,10 @@ namespace p2sr::tests {
 				const auto found = m_commands.find( name );
 				if( found == m_commands.end( ) )
 					return false;
+
 				const char* arguments[]{ name, argument };
 				found->second.m_callback( found->second.m_context, 2, arguments );
+
 				return true;
 			}
 
@@ -252,9 +263,11 @@ namespace p2sr::tests {
 			bool register_name( const char* library, const char* name, std::uint8_t ) override {
 				if( m_names > 0 )
 					return false;
+
 				++m_names;
 				m_library = library;
 				m_name    = name;
+
 				return true;
 			}
 
@@ -303,11 +316,14 @@ namespace p2sr::tests {
 				std::error_code error;
 				const fs::path  target = m_root / "mods" / "test_mod";
 				fs::create_directories( target, error );
+
 				for( const char* file : { "mod.json", "panel.rml", "counter.rml" } )
 					fs::copy_file( fs::u8path( P2SR_TEST_MOD_FOLDER ) / file, target / file,
 					               fs::copy_options::overwrite_existing, error );
+
 				const fs::path library = fs::u8path( P2SR_TEST_MOD_LIBRARY );
 				fs::copy_file( library, target / library.filename( ), fs::copy_options::overwrite_existing, error );
+
 				return !error;
 			}
 
@@ -317,6 +333,7 @@ namespace p2sr::tests {
 				const fs::path  source = fs::u8path( laid_out );
 				fs::copy( source, m_root / "mods" / source.filename( ),
 				          fs::copy_options::recursive | fs::copy_options::overwrite_existing, error );
+
 				return !error;
 			}
 
@@ -351,6 +368,7 @@ namespace p2sr::tests {
 				return !mods::parse_manifest( text.data( ), text.size( ), read, error ) &&
 				       error.find( expected ) != std::string::npos;
 			};
+
 			return ok && fails( manifest( "X", "" ), "\"id\"" ) &&
 			       fails( manifest( "ok_id", R"(, "native": { "windows": "a.dll" })" ), "every OS" ) &&
 			       fails( manifest( "ok_id", R"(, "native": { "windows": "../a.dll", "linux": "a.so" })" ),
@@ -369,8 +387,10 @@ namespace p2sr::tests {
 		// test_mod (the real library) and four mods that must not load.
 		bool test_loader( ) {
 			mod_folder_t folder;
+
 			if( !folder.install_test_mod( ) )
 				return false;
+
 			folder.write( "broken", "mod.json", "{ not json" );
 			folder.write(
 			    "future", "mod.json",
@@ -395,6 +415,7 @@ namespace p2sr::tests {
 			Ui          ui;
 			FakeConsole console;
 			std::string log;
+
 			if( !store.open( folder.path( ).c_str( ) ) )
 				return false;
 
@@ -415,6 +436,7 @@ namespace p2sr::tests {
 			};
 
 			mods::ModLoader loader;
+
 			if( !loader.start( services ) )
 				return false;
 
@@ -424,8 +446,10 @@ namespace p2sr::tests {
                 for( const mods::mod_status_t& entry : status )
                     if( entry.m_id == id )
                         return &entry;
+
                 return nullptr;
 			};
+
 			const bool statuses = status.size( ) == 9 && find( "test_mod" ) && find( "test_mod" )->m_loaded &&
 			                      find( "test_mod" )->m_native && !find( "test_mod" )->m_active &&
 			                      !find( "broken" )->m_loaded &&
@@ -441,6 +465,7 @@ namespace p2sr::tests {
 			if( !statuses ) {
 				for( const mods::mod_status_t& entry : status )
 					std::printf( "  %s loaded=%d %s\n", entry.m_id.c_str( ), entry.m_loaded, entry.m_error.c_str( ) );
+
 				return false;
 			}
 
@@ -448,7 +473,8 @@ namespace p2sr::tests {
 			// registrations carry the mod id. jumps sets m_per_profile, which
 			// is ignored: it registers as one value like any setting.
 			const setting_id_t jumps = config.find( "test_mod_jumps" );
-			const bool         init =
+
+			const bool init =
 			    stored( store, "init_failures" ) == "0" && console.m_commands.count( "test_mod_count" ) == 1 &&
 			    console.m_cvars[ "test_mod_speed" ] == "7" && jumps != invalid_setting &&
 			    config.integer( jumps ) == 5 && std::strcmp( config.info( jumps )->m_owner, "test_mod" ) == 0 &&
@@ -498,8 +524,10 @@ namespace p2sr::tests {
 			on = on && stored( store, "timer_start" ) == "1 sp_a1_intro1 fullgame:sp 12" &&
 			     stored( store, "timer_split" ) == "0 Door 1 300 120 1" && stored( store, "timer_reset" ) == "1 45" &&
 			     stored( store, "timer_finish" ) == "0 600 10.000 0" && stored( store, "last_input" ) == "door Open 33";
+
 			for( const mods::mod_status_t& entry : loader.status( ) )
 				on = on && ( entry.m_id != "test_mod" || ( entry.m_active && entry.m_status_text == "ready" ) );
+
 			std::string printed;
 			loader.print_status(
 			    []( void* context, const char* line ) {
@@ -525,25 +553,32 @@ namespace p2sr::tests {
 			// are read: opened here, removed, then added, opened and closed by
 			// the mod's init, removed.
 			bool restarted = loader.start( services );
+
 			for( const mods::mod_status_t& entry : loader.status( ) )
 				restarted = restarted && ( entry.m_id != "test_mod" || entry.m_loaded );
+
 			loader.stop( );
 			std::string screen_steps;
+
 			for( const auto& queued : UiBackend::instance( ).queued_commands( ) ) {
 				if( queued.second != "test_mod_panel" )
 					continue;
+
 				screen_steps += queued.first == ui_command_t::kind_t::remove_screen ? "remove "
 				                : queued.first == ui_command_t::kind_t::add_screen  ? "add "
 				                : queued.first == ui_command_t::kind_t::open        ? "open "
 				                : queued.first == ui_command_t::kind_t::close       ? "close "
 				                                                                    : "other ";
 			}
+
 			const std::string expected = "open remove add open close remove ";
-			const bool        screens  = opened && restarted && screen_steps.size( ) >= expected.size( ) &&
+
+			const bool screens = opened && restarted && screen_steps.size( ) >= expected.size( ) &&
 			                     screen_steps.compare( screen_steps.size( ) - expected.size( ), expected.size( ),
 			                                           expected ) == 0;
 			if( !screens )
 				std::printf( "  opened=%d restarted=%d screen steps: %s\n", opened, restarted, screen_steps.c_str( ) );
+
 			store.close( );
 
 			return off && on && stopped && screens;
@@ -552,6 +587,7 @@ namespace p2sr::tests {
 		// -p2sr_safe loads nothing, and no mod means no frame listener at all.
 		bool test_safe_mode( ) {
 			mod_folder_t folder;
+
 			if( !folder.install_test_mod( ) )
 				return false;
 
@@ -574,6 +610,7 @@ namespace p2sr::tests {
 			mods::ModLoader none;
 			services.m_safe_mode = false;
 			services.m_user_data = nullptr;
+
 			// no mod listens to entity inputs, so the loader doesn't either (#761).
 			const bool empty = none.start( services ) && none.status( ).empty( ) &&
 			                   events.listener_count( event_t::frame ) == 0 &&
@@ -588,6 +625,7 @@ namespace p2sr::tests {
 		// both HUD elements join the HUD's registry with their settings.
 		bool test_examples( ) {
 			mod_folder_t folder;
+
 			if( !folder.install( P2SR_HUD_THEME_FOLDER ) || !folder.install( P2SR_HUD_VALUE_FOLDER ) )
 				return false;
 
@@ -613,6 +651,7 @@ namespace p2sr::tests {
 			const std::size_t first_queued = UiBackend::instance( ).queued_commands( ).size( );
 
 			mods::ModLoader loader;
+
 			if( !loader.start( services ) )
 				return false;
 
@@ -621,12 +660,14 @@ namespace p2sr::tests {
 				std::printf( "  %u mods\n", static_cast< unsigned >( status.size( ) ) );
 				return false;
 			}
+
 			for( const mods::mod_status_t& entry : status ) {
 				if( mods::mod_state( entry ) != mods::mod_state_t::loaded ) {
 					std::printf( "  %s: %s\n", entry.m_id.c_str( ), entry.m_error.c_str( ) );
 					return false;
 				}
 			}
+
 			const bool kinds = !status[ 0 ].m_native && status[ 1 ].m_native && loader.unverified_loaded( ) &&
 			                   registry.count( ) == 2 &&
 			                   config.find( "hud_hud_value_top_speed_visible" ) != invalid_setting &&
@@ -638,32 +679,38 @@ namespace p2sr::tests {
 			// must be a value the mod publishes: nothing is left unresolved.
 			const auto  queued   = UiBackend::instance( ).queued_commands( );
 			std::size_t model_at = queued.size( ), element_at = queued.size( );
+
 			for( std::size_t index = first_queued; index < queued.size( ); ++index ) {
 				if( queued[ index ].first == ui_command_t::kind_t::create_model &&
 				    queued[ index ].second == "hud_value" && model_at == queued.size( ) )
 					model_at = index;
+
 				if( queued[ index ].first == ui_command_t::kind_t::add_hud &&
 				    queued[ index ].second == "hud_value_top_speed" && element_at == queued.size( ) )
 					element_at = index;
 			}
+
 			std::ifstream      markup{ std::string( P2SR_HUD_VALUE_FOLDER ) + "/top_speed.rml" };
 			std::ostringstream text;
 			text << markup.rdbuf( );
 			const std::string rml = text.str( );
 			std::size_t       bindings{ };
 			bool              resolved = !rml.empty( );
+
 			for( std::size_t open = rml.find( "{{" ); open != std::string::npos; open = rml.find( "{{", open + 2 ) ) {
 				const std::size_t close = rml.find( "}}", open );
 				if( close == std::string::npos ) {
 					resolved = false;
 					break;
 				}
+
 				std::string name = rml.substr( open + 2, close - open - 2 ), shown;
 				name.erase( 0, name.find_first_not_of( " 	" ) );
 				name.erase( name.find_last_not_of( " 	" ) + 1 );
 				resolved = resolved && loader.value_text( "hud_value", name.c_str( ), shown );
 				++bindings;
 			}
+
 			const bool bound = model_at < element_at && element_at < queued.size( ) && resolved && bindings == 1;
 
 			// the top speed of the attempt: it only grows, and a new attempt starts over.
@@ -673,8 +720,10 @@ namespace p2sr::tests {
 				state.m_player.m_velocity = { x, y, 0.0f };
 				events.dispatch( frame_event_t{ 1, 0.016f, &state } );
 				std::string text;
+
 				return loader.value_text( "hud_value", "top_speed", text ) ? text : std::string( "(none)" );
 			};
+
 			events.dispatch( level_start_event_t{ "sp_a2_bts1", 1 } );
 			const bool speed = top_after( 3.0f, 4.0f ) == "5" && top_after( 0.0f, 0.0f ) == "5" &&
 			                   top_after( 300.0f, 400.0f ) == "500";
@@ -694,6 +743,7 @@ namespace p2sr::tests {
 
 			// unloading takes the elements back out of the registry.
 			loader.stop( );
+
 			if( !kinds || !bound || !speed || !restarted || !printed )
 				std::printf(
 				    "  kinds=%d bound=%d (model %zu, element %zu, bindings %zu) speed=%d restarted=%d printed=%d\n%s",
@@ -741,6 +791,7 @@ namespace p2sr::tests {
 			settings::SettingsModel list( config );
 			list.rebuild( );
 			bool hidden = *list.section_count( ) == 1 && *list.row_count( ) == 2;
+
 			for( std::size_t index = 0; index < *list.row_count( ); ++index )
 				hidden = hidden && std::strcmp( list.rows( )[ index ].m_label, "x" ) != 0;
 
@@ -769,16 +820,20 @@ namespace p2sr::tests {
 			services.m_client_folder = client_path.c_str( );
 
 			mods::ModLoader loader;
+
 			if( !loader.start( services ) )
 				return false;
+
 			const std::vector< mods::mod_status_t > all = loader.status( );
 			const auto find = [ & ]( const char* id, bool first_party ) -> const mods::mod_status_t* {
 				for( const mods::mod_status_t& mod : all ) {
 					if( mod.m_id == id && mod.m_first_party == first_party )
 						return &mod;
 				}
+
 				return nullptr;
 			};
+
 			const mods::mod_status_t* builtin = find( "builtin", true );
 			const mods::mod_status_t* shared  = find( "shared", true );
 			const mods::mod_status_t* clash   = find( "shared", false );
@@ -793,11 +848,15 @@ namespace p2sr::tests {
 
 			// the Mods page shows it as built in.
 			mods::mod_row_t row{ };
+
 			if( builtin )
 				mods::mod_row( *builtin, row );
+
 			mods::mod_row_t own_row{ };
+
 			if( own )
 				mods::mod_row( *own, own_row );
+
 			const bool shown = row.m_first_party && !own_row.m_first_party;
 			loader.stop( );
 
@@ -805,20 +864,26 @@ namespace p2sr::tests {
 			services.m_client_folder = nullptr;
 			loader.start( services );
 			bool only_user = loader.status( ).size( ) == 2;
+
 			for( const mods::mod_status_t& mod : loader.status( ) )
 				only_user = only_user && !mod.m_first_party && mod.m_loaded;
+
 			loader.stop( );
 
 			// a native first-party mod ships with the client: it doesn't turn
 			// the run badge to "unverified mods"; the same mod as a user's
 			// does once it is off the list (test_first_party_hash).
 			mod_folder_t native;
+
 			if( !native.install_test_mod( ) )
 				return false;
+
 			const std::string native_path = native.path( );
 			std::string       hash;
+
 			if( !file_sha256( test_mod_library( native ), hash ) )
 				return false;
+
 			const mods::first_party_mod_t list[]{ { "test_mod", hash.c_str( ) }, { nullptr, nullptr } };
 			const mods::first_party_mod_t none[]{ { nullptr, nullptr } };
 			FakeConsole                   console;
@@ -856,12 +921,16 @@ namespace p2sr::tests {
 		bool test_first_party_hash( ) {
 			mod_folder_t       client;
 			const mod_folder_t user;
+
 			if( !client.install_test_mod( ) )
 				return false;
+
 			const std::string library = test_mod_library( client );
 			std::string       hash;
+
 			if( !file_sha256( library, hash ) || hash.size( ) != 64 )
 				return false;
+
 			const mods::first_party_mod_t list[]{
 			    { "livesplit", "00" }, { "test_mod", hash.c_str( ) }, { nullptr, nullptr } };
 			const mods::first_party_mod_t others[]{ { "livesplit", hash.c_str( ) }, { nullptr, nullptr } };
@@ -881,8 +950,10 @@ namespace p2sr::tests {
                 const std::vector< mods::mod_status_t > all    = loader.status( );
                 const std::vector< mods::native_mod_t > native = loader.native_mods( );
                 mods::mod_row_t                         row{ };
+
                 if( all.size( ) == 1 )
                     mods::mod_row( all[ 0 ], row );
+
                 return all.size( ) == 1 && all[ 0 ].m_loaded && all[ 0 ].m_first_party == first_party &&
                        loader.unverified_loaded( ) != first_party && row.m_unverified != first_party &&
                        row.m_first_party == first_party && native.size( ) == 1 && native[ 0 ].m_id == "test_mod" &&
@@ -896,15 +967,20 @@ namespace p2sr::tests {
 
 			// the same file with its last byte changed (padding, so it still loads).
 			std::string bytes;
+
 			if( !read_file( library, bytes ) || bytes.empty( ) )
 				return false;
+
 			bytes.back( ) = static_cast< char >( bytes.back( ) ^ 1 );
+
 			if( !write_file( library, bytes ) )
 				return false;
+
 			loader.start( services );
 			const bool changed = only( false ) && loader.native_mods( )[ 0 ].m_sha256 != hash;
 			loader.stop( );
 			bytes.back( ) = static_cast< char >( bytes.back( ) ^ 1 );
+
 			if( !write_file( library, bytes ) )
 				return false;
 
@@ -935,15 +1011,19 @@ namespace p2sr::tests {
 			std::string          text;
 			mods::mod_manifest_t manifest;
 			std::string          error;
+
 			if( !read_file( ( folder / "mod.json" ).u8string( ), text ) ||
 			    !mods::parse_manifest( text.data( ), text.size( ), manifest, error ) )
 				return false;
+
 			std::string hash;
+
 			if( !file_sha256( ( folder / fs::u8path( mods::native_library( manifest ) ) ).u8string( ), hash ) )
 				return false;
 
 			const mods::first_party_mod_t* list = mods::build_first_party_mods( );
 			std::size_t                    count{ };
+
 			for( const mods::first_party_mod_t* entry = list; entry->m_id; ++entry )
 				++count;
 
@@ -961,11 +1041,13 @@ namespace p2sr::tests {
 			mods[ 1 ].m_loaded = mods[ 1 ].m_practice_only = true;
 			mods[ 2 ].m_id                                 = "broken";
 			mods[ 2 ].m_error                              = "mod.json isn't valid JSON";
+
 			for( std::size_t index = 0; index < 2; ++index ) {
 				mods[ index ].m_switch           = mods::add_switch( config, mods[ index ].m_id, mods[ index ].m_name );
 				mods[ index ].m_enabled_at_start = true;
 				mods[ index ].m_enabled          = config.toggle( mods[ index ].m_switch );
 			}
+
 			return mods;
 		}
 
@@ -977,6 +1059,7 @@ namespace p2sr::tests {
 			Events                   events;
 			settings::SettingsScreen settings( config, ui );
 			mods::ModsScreen         screen;
+
 			if( !settings.install( ) )
 				return false;
 
@@ -988,6 +1071,7 @@ namespace p2sr::tests {
 			sources.m_folder   = "C:/user data/mods";
 			sources.m_context  = &config;
 			sources.m_status   = []( void* context ) { return sample_status( *static_cast< Config* >( context ) ); };
+
 			if( !screen.install( sources ) ) {
 				return false;
 			}
@@ -1027,6 +1111,7 @@ namespace p2sr::tests {
 			settings::SettingsScreen settings( config, ui );
 			mods::ModsScreen         screen;
 			std::size_t              quits{ };
+
 			if( !settings.install( ) )
 				return false;
 
@@ -1041,7 +1126,9 @@ namespace p2sr::tests {
                 ++*static_cast< std::size_t* >( context );
                 return true;
 			};
+
 			sources.m_quit_context = &quits;
+
 			if( !screen.install( sources ) || !screen.open( ) )
 				return false;
 
@@ -1108,6 +1195,7 @@ namespace p2sr::tests {
 				if( std::strcmp( rows.rows( )[ index ].m_label, label ) == 0 )
 					return &rows.rows( )[ index ];
 			}
+
 			return nullptr;
 		}
 
@@ -1121,6 +1209,7 @@ namespace p2sr::tests {
 			Config                   config;
 			settings::SettingsScreen settings( config, ui );
 			mods::ModsScreen         screen;
+
 			if( !settings.install( ) )
 				return false;
 
@@ -1141,14 +1230,17 @@ namespace p2sr::tests {
 			sources.m_folder   = "C:/user data/mods";
 			sources.m_context  = &config;
 			sources.m_status   = []( void* context ) { return sample_status( *static_cast< Config* >( context ) ); };
+
 			if( !screen.install( sources ) || !screen.open( ) )
 				return false;
 
 			// no Mod settings page anywhere in Settings: the list has none, the navigation lists Mods.
 			bool listed = false;
+
 			for( std::size_t page = 0; page < settings.model( ).page_count( ); ++page )
 				listed = listed || std::strcmp( settings.model( ).pages( )[ page ].m_id, "mod_settings" ) == 0 ||
 				         std::strcmp( settings.model( ).pages( )[ page ].m_id, "mods" ) == 0;
+
 			const bool gone = !listed && settings.page_count( ) == 1 &&
 			                  std::strcmp( settings.pages( )[ 0 ].m_id, "mods" ) == 0;
 
@@ -1226,6 +1318,7 @@ namespace p2sr::tests {
 		bool test_client_ids( ) {
 			const std::vector< std::string >& ids = mods::client_ids( );
 			bool                              ok  = ids.size( ) >= 30;
+
 			for( const std::string& id : ids )
 				ok = ok && mods::client_id( id );
 
@@ -1234,6 +1327,7 @@ namespace p2sr::tests {
 			ok = ok && mods::client_id( "main_menu" ) && mods::client_id( "game_options_video" ) &&
 			     mods::client_id( "cm" ) && mods::client_id( "fullgame_menu" ) && mods::client_id( "trigger_editor" ) &&
 			     mods::client_id( "hud" ) && mods::client_id( "settings" );
+
 			return ok && !mods::client_id( "theme" ) && !mods::client_id( "theme_about" );
 		}
 

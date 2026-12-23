@@ -27,14 +27,16 @@ namespace p2sr {
 		// RecomputeOccluderEdgeList reads host_state.worldbrush and walks its
 		// occluders; the signature also pins the numoccluders offset.
 		const Address world = modules.m_engine.find( game->world_occluder_count );
-		m_world_brush       = world ? world.operand< sdk::worldbrushdata_t* const* >( game->xref_world_brush_pointer )
-		                            : nullptr;
+
+		m_world_brush = world ? world.operand< sdk::worldbrushdata_t* const* >( game->xref_world_brush_pointer )
+		                      : nullptr;
 		if( !m_world_brush )
 			return false;
 
 		// the only call to ExtractOccludedRenderables, inside BuildRenderablesList.
-		const Address site   = modules.m_client.find( game->occluded_renderables_call );
-		const Address call   = site ? site.add( game->xref_occluded_renderables_call ) : Address{ };
+		const Address site = modules.m_client.find( game->occluded_renderables_call );
+		const Address call = site ? site.add( game->xref_occluded_renderables_call ) : Address{ };
+
 		const Address target = call ? call.call_target( ) : Address{ };
 		if( !site || !modules.m_client.matches( target, game->occluded_renderables ) ) {
 			m_world_brush = nullptr;
@@ -45,10 +47,12 @@ namespace p2sr {
 		const std::vector< std::uint8_t > expected( bytes, bytes + 5 );
 		m_original = target.as< extract_fn_t >( );
 		m_instance = this;
+
 		if( !m_call.install( call.as< void* >( ), expected, reinterpret_cast< void* >( &ExtractOccluded ) ) ) {
 			m_instance    = nullptr;
 			m_original    = nullptr;
 			m_world_brush = nullptr;
+
 			return false;
 		}
 

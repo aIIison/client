@@ -45,6 +45,7 @@ namespace p2sr::triggers {
 			return false;
 
 		const char* const* names = sar ? sar_kind_names : kind_names;
+
 		for( std::size_t index = 0; index < static_cast< std::size_t >( rule_kind_t::count ); ++index ) {
 			if( std::strcmp( names[ index ], name ) == 0 ) {
 				kind = static_cast< rule_kind_t >( index );
@@ -85,6 +86,7 @@ namespace p2sr::triggers {
 	bool name_matches( const std::string& pattern, const char* name ) noexcept {
 		if( !name )
 			name = "";
+
 		if( !pattern.empty( ) && pattern.back( ) == '*' )
 			return std::strncmp( name, pattern.c_str( ), pattern.size( ) - 1 ) == 0;
 
@@ -96,18 +98,22 @@ namespace p2sr::triggers {
 			error = "unsupported version " + std::to_string( set.m_version );
 			return false;
 		}
+
 		if( set.m_name.empty( ) ) {
 			error = "the set has no name";
 			return false;
 		}
+
 		if( set.m_maps.empty( ) ) {
 			error = "the set names no map";
 			return false;
 		}
+
 		if( set.m_default_action == action_t::inherit || set.m_default_action >= action_t::count ) {
 			error = "the set's default action must be a real action";
 			return false;
 		}
+
 		if( set.m_rules.empty( ) ) {
 			error = "the set has no rules";
 			return false;
@@ -116,47 +122,58 @@ namespace p2sr::triggers {
 		for( std::size_t index = 0; index < set.m_rules.size( ); ++index ) {
 			const rule_t&     rule  = set.m_rules[ index ];
 			const std::string where = "rule " + std::to_string( index + 1 ) + " (" + rule.m_name + "): ";
+
 			if( rule.m_name.empty( ) ) {
 				error = "rule " + std::to_string( index + 1 ) + " has no name";
 				return false;
 			}
+
 			for( std::size_t other = 0; other < index; ++other ) {
 				if( set.m_rules[ other ].m_name == rule.m_name ) {
 					error = where + "the name is used twice";
 					return false;
 				}
 			}
+
 			if( rule.m_kind >= rule_kind_t::count || rule.m_action >= action_t::count ) {
 				error = where + "unknown kind or action";
 				return false;
 			}
+
 			if( rule.m_player < -1 || rule.m_player > 1 ) {
 				error = where + "player must be 0 or 1";
 				return false;
 			}
+
 			if( rule.m_kind == rule_kind_t::entity &&
 			    ( rule.m_input_name.empty( ) || ( rule.m_target_name.empty( ) && rule.m_class_name.empty( ) ) ) ) {
 				error = where + "an entity rule needs an input name and a target or class name";
 				return false;
 			}
+
 			if( has_zone( rule.m_kind ) && ( !( rule.m_zone.m_size.m_x > 0.0f ) || !( rule.m_zone.m_size.m_y > 0.0f ) ||
 			                                 !( rule.m_zone.m_size.m_z > 0.0f ) ) ) {
 				error = where + "the zone needs a size above zero on every axis";
 				return false;
 			}
+
 			if( rule.m_portal < -1 || rule.m_portal > 1 ||
 			    ( rule.m_portal != -1 && rule.m_kind != rule_kind_t::portal ) ) {
 				error = where + "portal is 0 or 1, and only for portal rules";
 				return false;
 			}
+
 			if( rule.m_cycle_every < 0 || ( rule.m_cycle_every == 0 && rule.m_cycle_start != 0 ) ) {
 				error = where + "a cycle needs a positive length";
 				return false;
 			}
+
 			if( !rule.m_after.empty( ) ) {
 				bool found = false;
+
 				for( const rule_t& other : set.m_rules )
 					found = found || ( other.m_name == rule.m_after && &other != &rule );
+
 				if( !found ) {
 					error = where + "it waits for a rule that doesn't exist: " + rule.m_after;
 					return false;

@@ -44,6 +44,7 @@ namespace p2sr::os {
 			LONG          m_priority;
 			LONG          m_base_priority;
 		};
+
 		using query_thread_fn_t = LONG( NTAPI* )( HANDLE thread, ULONG information, PVOID out, ULONG size,
 		                                          PULONG written );
 
@@ -51,6 +52,7 @@ namespace p2sr::os {
 			static const auto query = reinterpret_cast< query_thread_fn_t >(
 			    GetProcAddress( GetModuleHandleA( "ntdll.dll" ), "NtQueryInformationThread" ) );
 			thread_basic_information_t information{ };
+
 			return query && query( thread, 0, &information, sizeof( information ), nullptr ) >= 0 ? information.m_teb
 			                                                                                      : nullptr;
 		}
@@ -65,13 +67,16 @@ namespace p2sr::os {
 					if( slots[ index ] >= start && slots[ index ] < end )
 						visit( thread, static_cast< std::uint32_t >( first + index ), slots[ index ] );
 			};
+
 			for( std::size_t index = 0; index <= g_suspended_count; ++index ) {
 				const bool          self = index == g_suspended_count;
 				std::uint8_t* const teb  = teb_of( self ? GetCurrentThread( ) : g_suspended[ index ] );
 				if( !teb )
 					continue;
+
 				const std::uint32_t thread = self ? GetCurrentThreadId( ) : GetThreadId( g_suspended[ index ] );
 				each( thread, reinterpret_cast< std::uintptr_t* >( teb + teb_slots ), teb_slot_count, 0 );
+
 				if( auto* const more = *reinterpret_cast< std::uintptr_t** >( teb + teb_more_slots ) )
 					each( thread, more, more_slot_count, teb_slot_count );
 			}
@@ -124,6 +129,7 @@ namespace p2sr::os {
 				const wchar_t character = data->m_base_name->m_buffer[ index ];
 				if( character > 0x7f )
 					return;
+
 				name[ index ] = static_cast< char >( std::towlower( character ) );
 			}
 
@@ -147,6 +153,7 @@ namespace p2sr::os {
 		                                                 : page_state_t::free;
 		pages.m_image      = info.Type == MEM_IMAGE;
 		pages.m_writable   = info.State == MEM_COMMIT && writable_protection( info.Protect );
+
 		return true;
 	}
 
@@ -167,6 +174,7 @@ namespace p2sr::os {
 		ULONG_PTR count{ max };
 		DWORD     granularity{ };
 		overflow = false;
+
 		if( GetWriteWatch( 0, const_cast< void* >( start ), size, reinterpret_cast< PVOID* >( out ), &count,
 		                   &granularity ) != 0 ) {
 			overflow = true;
@@ -204,6 +212,7 @@ namespace p2sr::os {
 	std::uint64_t available_commit( ) noexcept {
 		MEMORYSTATUSEX status{ };
 		status.dwLength = sizeof( status );
+
 		return GlobalMemoryStatusEx( &status ) ? status.ullAvailPageFile : 0;
 	}
 
@@ -211,6 +220,7 @@ namespace p2sr::os {
 		static const auto next_thread = reinterpret_cast< next_thread_fn_t >(
 		    GetProcAddress( GetModuleHandleA( "ntdll.dll" ), "NtGetNextThread" ) );
 		g_suspended_count = 0;
+
 		if( !next_thread )
 			return 0;
 
@@ -222,6 +232,7 @@ namespace p2sr::os {
 		while( next_thread( GetCurrentProcess( ), current, access, 0, 0, &next ) >= 0 ) {
 			if( current && !current_kept )
 				CloseHandle( current );
+
 			current      = next;
 			current_kept = false;
 
@@ -229,6 +240,7 @@ namespace p2sr::os {
 			bool        skip = id == self;
 			for( std::size_t index = 0; index < keep_count && !skip; ++index )
 				skip = keep[ index ] == id;
+
 			if( skip || g_suspended_count >= max_suspended || SuspendThread( current ) == static_cast< DWORD >( -1 ) )
 				continue;
 
@@ -267,6 +279,7 @@ namespace p2sr::os {
 			if( count < max )
 				out[ count++ ] = { thread, slot, value };
 		} );
+
 		return count;
 	}
 
@@ -274,9 +287,11 @@ namespace p2sr::os {
 	                              std::size_t count ) noexcept {
 		each_thread_pointer( start, end, [ & ]( std::uint32_t thread, std::uint32_t slot, std::uintptr_t& value ) {
 			std::uintptr_t then = 0;
+
 			for( std::size_t index = 0; index < count; ++index )
 				if( saved[ index ].m_thread == thread && saved[ index ].m_slot == slot )
 					then = saved[ index ].m_value;
+
 			value = then;
 		} );
 	}
@@ -291,6 +306,7 @@ namespace p2sr::os {
 		if( !count ) {
 			const auto register_notification = reinterpret_cast< register_dll_notification_fn_t >(
 			    GetProcAddress( GetModuleHandleA( "ntdll.dll" ), "LdrRegisterDllNotification" ) );
+
 			PVOID cookie{ };
 			if( !register_notification || register_notification( 0, &on_dll_notification, nullptr, &cookie ) != 0 )
 				return false;
@@ -298,6 +314,7 @@ namespace p2sr::os {
 
 		g_library_watches[ count ] = { loaded, context };
 		g_library_watch_count.store( count + 1, std::memory_order_release );
+
 		return true;
 	}
 
@@ -325,11 +342,13 @@ namespace p2sr::os {
 
 			const auto* exports = reinterpret_cast< const IMAGE_EXPORT_DIRECTORY* >( base + directory.VirtualAddress );
 			const char* name    = reinterpret_cast< const char* >( base + exports->Name );
-			std::size_t index   = 0;
+
+			std::size_t index = 0;
 			for( ; index + 1 < size && name[ index ]; ++index ) {
 				const char character = name[ index ];
 				out[ index ] = character >= 'A' && character <= 'Z' ? static_cast< char >( character + 32 ) : character;
 			}
+
 			out[ index ] = '\0';
 		} __except( EXCEPTION_EXECUTE_HANDLER ) {
 			out[ 0 ] = '\0';
@@ -340,6 +359,7 @@ namespace p2sr::os {
 		const auto    handle = reinterpret_cast< HANDLE >( file );
 		LARGE_INTEGER zero{ };
 		LARGE_INTEGER at{ };
+
 		LARGE_INTEGER length{ };
 		if( GetFileType( handle ) != FILE_TYPE_DISK || !GetFileSizeEx( handle, &length ) ||
 		    !SetFilePointerEx( handle, zero, &at, FILE_CURRENT ) )
@@ -347,12 +367,14 @@ namespace p2sr::os {
 
 		position = at.QuadPart;
 		size     = length.QuadPart;
+
 		return true;
 	}
 
 	bool set_file_position( std::uintptr_t file, std::int64_t position ) noexcept {
 		LARGE_INTEGER to{ };
 		to.QuadPart = position;
+
 		return SetFilePointerEx( reinterpret_cast< HANDLE >( file ), to, nullptr, FILE_BEGIN ) != 0;
 	}
 

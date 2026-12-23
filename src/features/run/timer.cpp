@@ -28,6 +28,7 @@ namespace p2sr::timer {
 			const std::int64_t hours      = centiseconds / 360000;
 
 			int written;
+
 			if( hours > 0 )
 				written = std::snprintf( buffer, size, "%s%lld:%02lld:%02lld.%02lld", prefix,
 				                         static_cast< long long >( hours ), static_cast< long long >( minutes ),
@@ -52,11 +53,13 @@ namespace p2sr::timer {
 			if( !buffer || size < 2 ) {
 				if( buffer && size > 0 )
 					buffer[ 0 ] = '\0';
+
 				return 0;
 			}
 
 			buffer[ 0 ] = '-';
 			buffer[ 1 ] = '\0';
+
 			return 1;
 		}
 	}
@@ -68,6 +71,7 @@ namespace p2sr::timer {
 
 		centiseconds = ticks_to_centiseconds( current, interval_per_tick ) -
 		               ticks_to_centiseconds( reference, interval_per_tick );
+
 		return true;
 	}
 
@@ -98,8 +102,10 @@ namespace p2sr::timer {
 	std::int32_t segment_ticks( const split_t* splits, std::size_t count, std::size_t index ) noexcept {
 		if( !splits || index >= count || splits[ index ].m_ticks == no_time )
 			return no_time;
+
 		if( index == 0 )
 			return splits[ 0 ].m_ticks;
+
 		if( splits[ index - 1 ].m_ticks == no_time )
 			return no_time;
 
@@ -125,6 +131,7 @@ namespace p2sr::timer {
 		                           const live_split_t* splits, std::size_t split_count ) noexcept {
 			const split_t* gold = find_split( golds, gold_count, name );
 			std::int32_t   best = gold ? gold->m_ticks : no_time;
+
 			for( std::size_t index = 0; splits && index < split_count; ++index ) {
 				if( splits[ index ].m_new_gold && std::strcmp( splits[ index ].m_split.m_name, name ) == 0 &&
 				    is_gold( splits[ index ].m_segment, best ) )
@@ -177,13 +184,16 @@ namespace p2sr::timer {
 			std::size_t at = 0;
 			while( at < gold_count && std::strcmp( golds[ at ].m_name, name ) != 0 )
 				++at;
+
 			if( at == capacity )
 				continue;
+
 			if( at == gold_count ) {
 				golds[ at ]         = run[ index ];
 				golds[ at ].m_ticks = no_time;
 				++gold_count;
 			}
+
 			if( is_gold( segment, golds[ at ].m_ticks ) )
 				golds[ at ].m_ticks = segment;
 		}
@@ -196,6 +206,7 @@ namespace p2sr::timer {
 		if( !splits || count == 0 || ticks == no_time || splits[ count - 1 ].m_ticks == no_time ||
 		    splits[ count - 1 ].m_ticks > ticks )
 			return no_time;
+
 		if( route && route_count > 0 &&
 		    std::strncmp( route[ route_count - 1 ].m_name, splits[ count - 1 ].m_name, max_store_split_name ) != 0 )
 			return no_time;
@@ -223,6 +234,7 @@ namespace p2sr::timer {
 		    { "wr", "World record" },
 		    { "run", "Board run" },
 		};
+
 		constexpr const char* short_labels[]{ "PB", "Best segments", "WR", "Board run" };
 		static_assert( sizeof( comparisons ) / sizeof( comparisons[ 0 ] ) == comparison_count &&
 		                   sizeof( short_labels ) / sizeof( short_labels[ 0 ] ) == comparison_count,
@@ -260,16 +272,19 @@ namespace p2sr::timer {
 	std::size_t build_comparison( comparison_t comparison, const comparison_source_t& source, split_t* splits,
 	                              std::size_t capacity, std::int32_t& final_ticks ) noexcept {
 		final_ticks = no_time;
+
 		if( !splits )
 			return 0;
 
 		const std::size_t pb_count   = source.m_pb_splits ? source.m_pb_split_count : 0;
 		const std::size_t gold_count = source.m_golds ? source.m_gold_count : 0;
+
 		// while no route is known the golds still list, without a final.
 		const bool        has_route   = source.m_route && source.m_route_count > 0;
 		const split_t*    route       = has_route ? source.m_route : source.m_golds;
 		const std::size_t route_count = has_route ? source.m_route_count : gold_count;
 		std::size_t       count{ };
+
 		switch( comparison ) {
 		case comparison_t::personal_best:
 			count = std::min( pb_count, capacity );
@@ -281,20 +296,24 @@ namespace p2sr::timer {
 			// a missing gold leaves every split after it unknown.
 			count = std::min( route_count, capacity );
 			std::int32_t sum{ };
+
 			for( std::size_t index = 0; index < count; ++index ) {
 				splits[ index ] = route[ index ];
 				sum = add_segment( sum, best_segment( route[ index ].m_name, source.m_golds, gold_count, nullptr, 0 ) );
 				splits[ index ].m_ticks = sum;
 			}
+
 			if( has_route )
 				final_ticks = add_segment( sum_of_best( route, route_count, source.m_golds, gold_count ),
 				                           source.m_finish_gold );
+
 			break;
 		}
 
 		case comparison_t::world_record:
 		case comparison_t::board_run: {
 			final_ticks = source.m_board_run_ticks;
+
 			if( source.m_board_run_splits && source.m_board_run_split_count > 0 ) {
 				count = std::min( source.m_board_run_split_count, capacity );
 				std::copy_n( source.m_board_run_splits, count, splits );
@@ -307,6 +326,7 @@ namespace p2sr::timer {
 				splits[ index ]         = route[ index ];
 				splits[ index ].m_ticks = no_time;
 			}
+
 			break;
 		}
 
@@ -325,6 +345,7 @@ namespace p2sr::timer {
             if( count < capacity )
                 splits[ count++ ] = split;
 		};
+
 		const auto halves = [ & ]( const split_t* hits, std::size_t hit_count ) {
 			for( std::size_t index = 0; hits && index < hit_count; ++index ) {
 				player_split_t player{ };
@@ -332,6 +353,7 @@ namespace p2sr::timer {
 					add( hits[ index ] );
 			}
 		};
+
 		if( !splits )
 			return 0;
 
@@ -349,6 +371,7 @@ namespace p2sr::timer {
 			// a half the route keeps as it is (one player's only) is its own
 			// checkpoint; a pair's halves start at the checkpoint before.
 			const std::size_t gold_count = source.m_golds ? source.m_gold_count : 0;
+
 			for( std::size_t index = 0; compare && index < compare_count; ++index ) {
 				player_split_t player{ };
 				if( player_split( compare[ index ].m_name, player ) ) {
@@ -357,6 +380,7 @@ namespace p2sr::timer {
 				}
 
 				const std::int32_t start = index > 0 ? compare[ index - 1 ].m_ticks : 0;
+
 				for( std::size_t gold = 0; gold < gold_count; ++gold ) {
 					if( !player_split( source.m_golds[ gold ].m_name, player ) ||
 					    std::strcmp( player.m_checkpoint, compare[ index ].m_name ) != 0 )
@@ -367,6 +391,7 @@ namespace p2sr::timer {
 					add( split );
 				}
 			}
+
 			break;
 		}
 
@@ -385,16 +410,20 @@ namespace p2sr::timer {
 			pill.m_ticks   = no_time;
 			pill.m_compare = no_time;
 		}
+
 		if( !row )
 			return;
 
 		copy_text( players.m_name, row );
+
 		// every split name the row's players can come from, in turn.
 		const auto each = [ & ]( auto&& visit ) {
 			for( std::size_t index = 0; rules && index < rule_count; ++index )
 				visit( rules[ index ] );
+
 			for( std::size_t index = 0; hits && index < hit_count; ++index )
 				visit( hits[ index ].m_split.m_name );
+
 			for( std::size_t index = 0; compare && index < compare_count; ++index )
 				visit( compare[ index ].m_name );
 		};
@@ -408,6 +437,7 @@ namespace p2sr::timer {
 
 			each( [ & ]( const char* other ) { coop = coop || std::strcmp( other, player.m_partner ) == 0; } );
 		} );
+
 		if( !coop )
 			return;
 
@@ -417,6 +447,7 @@ namespace p2sr::timer {
 		const bool     single = player_split( row, own );
 		if( single )
 			copy_text( players.m_name, own.m_checkpoint );
+
 		each( [ & ]( const char* name ) {
 			player_split_t player{ };
 			if( !player_split( name, player ) ||
@@ -432,6 +463,7 @@ namespace p2sr::timer {
 
 			const split_t* reference = find_split( compare, compare_count, pill.m_split );
 			pill.m_compare           = reference ? reference->m_ticks : no_time;
+
 			for( std::size_t index = 0; hits && index < hit_count; ++index ) {
 				if( std::strcmp( hits[ index ].m_split.m_name, pill.m_split ) != 0 )
 					continue;
@@ -456,10 +488,12 @@ namespace p2sr::timer {
                                                                       bool along ) noexcept {
             std::size_t best = count;
             float       best_cost{ };
+
             for( std::size_t index = first; index < last; ++index ) {
-                const float x        = path[ index ].m_position.m_x - position.m_x;
-                const float y        = path[ index ].m_position.m_y - position.m_y;
-                const float z        = path[ index ].m_position.m_z - position.m_z;
+                const float x = path[ index ].m_position.m_x - position.m_x;
+                const float y = path[ index ].m_position.m_y - position.m_y;
+                const float z = path[ index ].m_position.m_z - position.m_z;
+
                 const float distance = x * x + y * y + z * z;
                 if( distance >= limit )
                     continue;
@@ -467,12 +501,14 @@ namespace p2sr::timer {
                 const float away = along ? ( index < hint ? 2.0f * static_cast< float >( hint - index )
 				                                           : static_cast< float >( index - hint ) )
 				                          : 0.0f;
+
                 const float cost = distance + away * away;
                 if( best == count || cost < best_cost ) {
                     best      = index;
                     best_cost = cost;
                 }
             }
+
             return best;
 		};
 
@@ -481,6 +517,7 @@ namespace p2sr::timer {
 		// the whole path is searched again.
 		constexpr std::size_t back{ 60 };
 		constexpr std::size_t ahead{ 300 };
+
 		if( hint < count ) {
 			const std::size_t found = nearest( hint > back ? hint - back : 0,
 			                                   count - hint > ahead ? hint + ahead : count, true );
@@ -508,6 +545,7 @@ namespace p2sr::timer {
 
 		line[ 0 ]        = '\0';
 		std::size_t used = 0;
+
 		for( std::size_t index = 0; index < timer.checkpoint_count( ); ++index ) {
 			const split_t& split   = timer.checkpoints( )[ index ].m_split;
 			const split_t* compare = find_split( timer.compare_splits( ), timer.compare_split_count( ), split.m_name );
@@ -515,6 +553,7 @@ namespace p2sr::timer {
 			char           delta[ 16 ];
 			std::int64_t   centiseconds{ };
 			format_time( split.m_ticks, time, sizeof( time ), timer.interval_per_tick( ) );
+
 			if( compare &&
 			    delta_centiseconds( split.m_ticks, compare->m_ticks, centiseconds, timer.interval_per_tick( ) ) )
 				format_delta_centiseconds( centiseconds, delta, sizeof( delta ) );
@@ -525,6 +564,7 @@ namespace p2sr::timer {
 			                                   index == 0 ? "[p2sr] compare: " : ", ", split.m_name, time, delta );
 			if( written < 0 || static_cast< std::size_t >( written ) >= size - used )
 				break;
+
 			used += static_cast< std::size_t >( written );
 		}
 
@@ -542,6 +582,7 @@ namespace p2sr::timer {
             if( written > 0 )
                 used = std::min( used + static_cast< std::size_t >( written ), size - 1 );
 		};
+
 		for( std::size_t index = 0; index < timer.split_count( ); ++index ) {
 			player_split_t player{ };
 			if( !player_split( timer.splits( )[ index ].m_split.m_name, player ) )
@@ -554,18 +595,21 @@ namespace p2sr::timer {
 				before = player_split( timer.splits( )[ earlier ].m_split.m_name, other ) &&
 				         std::strcmp( other.m_checkpoint, player.m_checkpoint ) == 0;
 			}
+
 			if( before )
 				continue;
 
 			// a solo chamber's "Orange Portal Trigger" has no players.
 			row_players_t players{ };
 			timer.players( player.m_checkpoint, players );
+
 			if( !players.m_players[ 0 ].m_split[ 0 ] && !players.m_players[ 1 ].m_split[ 0 ] )
 				continue;
 
 			add( used == 0 ? "[p2sr] compare: players " : "; " );
 			add( players.m_name );
 			add( ":" );
+
 			for( std::size_t side = 0; side < 2; ++side ) {
 				const player_pill_t& pill = players.m_players[ side ];
 				if( !pill.m_split[ 0 ] )
@@ -577,11 +621,14 @@ namespace p2sr::timer {
 				std::int64_t centiseconds{ };
 				copy_text( time, "-" );
 				copy_text( delta, "-" );
+
 				if( pill.m_ticks != no_time )
 					format_time( pill.m_ticks, time, sizeof( time ), timer.interval_per_tick( ) );
+
 				if( pill.m_ticks != no_time && pill.m_compare != no_time &&
 				    delta_centiseconds( pill.m_ticks, pill.m_compare, centiseconds, timer.interval_per_tick( ) ) )
 					format_delta_centiseconds( centiseconds, delta, sizeof( delta ) );
+
 				std::snprintf( text, sizeof( text ), " %s %s (%s)", side == 0 ? "Blue" : "Orange", time, delta );
 				add( text );
 			}
@@ -598,11 +645,13 @@ namespace p2sr::timer {
 		if( !store.opened( ) ) {
 			const int written = std::snprintf( line, size,
 			                                   "[p2sr]   run history: unavailable, so no attempt is saved" );
+
 			return written < 0 ? 0 : std::min( static_cast< std::size_t >( written ), size - 1 );
 		}
 
 		session_stats_t session{ };
 		store.session( session );
+
 		int written = std::snprintf( line, size, "[p2sr]   run history: this session %u attempt%s, %u PB%s",
 		                             static_cast< unsigned >( session.m_attempts ), session.m_attempts == 1 ? "" : "s",
 		                             static_cast< unsigned >( session.m_pbs ), session.m_pbs == 1 ? "" : "s" );
@@ -613,6 +662,7 @@ namespace p2sr::timer {
 		chamber_stats_t   stats{ };
 		if( !store.chamber( map, cm_category, stats ) )
 			stats = { no_time, 0, 0, 0, 0, no_time, no_time, no_time };
+
 		std::array< split_t, max_store_splits > splits{ };
 		const std::size_t split_count = store.pb_splits( map, cm_category, splits.data( ), splits.size( ) );
 		char              pb[ 16 ];
@@ -621,7 +671,8 @@ namespace p2sr::timer {
 		// newest first: the first demo that was a PB when it was recorded is the PB's.
 		std::vector< demo_t > demos( max_store_history );
 		const std::size_t     demo_count = store.demos( map, demos.data( ), demos.size( ) );
-		const char*           pb_demo    = nullptr;
+
+		const char* pb_demo = nullptr;
 		for( std::size_t index = 0; index < demo_count && !pb_demo; ++index ) {
 			if( demos[ index ].m_pb )
 				pb_demo = demos[ index ].m_file;
@@ -649,6 +700,7 @@ namespace p2sr::timer {
 		format_time( timer.pb_ticks( ), pb, sizeof( pb ), timer.interval_per_tick( ) );
 		char local[ 16 ];
 		format_time( timer.local_pb_ticks( ), local, sizeof( local ), timer.interval_per_tick( ) );
+
 		const int written = std::snprintf(
 		    line, size,
 		    "[p2sr] compare: %s (%s) on %s, %u splits, final %s, path %u points, pace %s; this attempt %u splits; your "
@@ -700,8 +752,9 @@ namespace p2sr::timer {
 			}
 		}
 
-		Events&    events = *m_sources.m_events;
-		const bool added  = events.add_listener< map_loaded_event_t >( &on_map_loaded, this ) &&
+		Events& events = *m_sources.m_events;
+
+		const bool added = events.add_listener< map_loaded_event_t >( &on_map_loaded, this ) &&
 		                   events.add_listener< cm_timer_start_event_t >( &on_start, this ) &&
 		                   events.add_listener< cm_timer_stop_event_t >( &on_stop, this ) &&
 		                   events.add_listener< restart_event_t >( &on_restart, this ) &&
@@ -731,6 +784,7 @@ namespace p2sr::timer {
 			m_compare_setting   = find_or_add( *config, info );
 			m_listening         = m_compare_setting != invalid_setting && config->add_listener( &on_setting, this );
 		}
+
 		load_comparison( );
 
 		return true;
@@ -739,8 +793,10 @@ namespace p2sr::timer {
 	void Timer::remove( ) {
 		if( m_sources.m_events )
 			m_sources.m_events->remove_listeners( this );
+
 		if( m_listening && m_sources.m_config )
 			m_sources.m_config->remove_listener( &on_setting, this );
+
 		m_listening       = false;
 		m_compare_setting = invalid_setting;
 		m_sources         = { };
@@ -760,8 +816,10 @@ namespace p2sr::timer {
 		if( std::strncmp( timer->m_map, map, sizeof( timer->m_map ) ) != 0 ) {
 			if( timer->m_state == timer_state_t::running && !timer->m_watching )
 				timer->end_running( );
+
 			copy_text( timer->m_map, map );
 			timer->clear( );
+
 			// the chamber's PB from the start, so the boards are asked for
 			// the player's run before the first attempt.
 			timer->load_pb( );
@@ -817,12 +875,14 @@ namespace p2sr::timer {
 		m_local_pb_split_count = 0;
 		m_gold_count           = 0;
 		m_finish_gold          = no_time;
+
 		if( Store* store = m_sources.m_store; store && m_map[ 0 ] ) {
 			chamber_stats_t stats{ };
 			if( store->chamber( m_map, cm_category, stats ) ) {
 				m_local_pb_ticks     = stats.m_local_pb_ticks;
 				m_stored_board_ticks = stats.m_board_pb_ticks;
 			}
+
 			m_local_pb_split_count = store->pb_splits( m_map, cm_category, m_local_pb_splits.data( ),
 			                                           m_local_pb_splits.size( ) );
 			m_gold_count           = store->gold_splits( m_map, cm_category, m_golds.data( ), m_golds.size( ) );
@@ -835,6 +895,7 @@ namespace p2sr::timer {
 				std::copy( at + 1, m_golds.begin( ) + static_cast< std::ptrdiff_t >( m_gold_count ), at );
 				--m_gold_count;
 			}
+
 			// a run from before checkpoints has no golds of theirs.
 			improve_golds( m_local_pb_splits.data( ), m_local_pb_split_count, m_local_pb_ticks );
 		}
@@ -847,6 +908,7 @@ namespace p2sr::timer {
 	std::size_t Timer::set_route( split_t* route, std::size_t capacity ) const noexcept {
 		const char*                             names[ max_store_splits ]{ };
 		std::array< split_t, max_store_splits > splits{ };
+
 		const std::size_t count = m_sources.m_triggers ? m_sources.m_triggers->split_names( names, max_store_splits )
 		                                               : 0;
 		for( std::size_t index = 0; index < count; ++index ) {
@@ -879,12 +941,14 @@ namespace p2sr::timer {
 		own.m_split_capacity   = m_own_splits.size( );
 		std::int32_t board     = m_stored_board_ticks;
 		std::size_t  own_count = 0;
+
 		if( m_sources.m_board_run && m_map[ 0 ] &&
 		    m_sources.m_board_run( m_sources.m_context, m_map, comparison_t::personal_best, own ) &&
 		    own.m_ticks != no_time ) {
 			board     = own.m_ticks;
 			own_count = std::min( own.m_split_count, own.m_split_capacity );
 		}
+
 		improve_golds( m_own_splits.data( ), own_count, own.m_ticks );
 
 		// a local PB counts only when it beats the board run.
@@ -918,13 +982,16 @@ namespace p2sr::timer {
 		                                 [ & ]( const split_t& split ) {
 			                                 return find_split( m_route.data( ), set_count, split.m_name ) != nullptr;
 		                                 } );
+
 		if( pb_count > 0 && !within ) {
 			std::copy_n( pb.data( ), pb_count, m_route.data( ) );
 			m_route_count = pb_count;
+
 			return;
 		}
 
 		m_route_count = set_count;
+
 		for( std::size_t index = 0; index < pb_count; ++index ) {
 			const split_t* at = find_split( m_route.data( ), set_count, pb[ index ].m_name );
 			m_route[ static_cast< std::size_t >( at - m_route.data( ) ) ].m_ticks = pb[ index ].m_ticks;
@@ -948,6 +1015,7 @@ namespace p2sr::timer {
 		const std::size_t checkpoint_count = fold_checkpoints( run.m_splits, run_count, checkpoints.data( ),
 		                                                       checkpoints.size( ) );
 		const std::size_t pb_count         = m_pb_split_count > 0 ? m_route_count : 0;
+
 		return {
 		    m_route.data( ),     pb_count,         m_pb_ticks,      m_golds.data( ), m_gold_count,  run.m_ticks,
 		    checkpoints.data( ), checkpoint_count, m_route.data( ), m_route_count,   m_finish_gold, m_pb_splits.data( ),
@@ -961,6 +1029,7 @@ namespace p2sr::timer {
 		board_run_t                             run{ };
 		run.m_splits         = run_splits.data( );
 		run.m_split_capacity = run_splits.size( );
+
 		return build_comparison( comparison, comparison_source( comparison, run, checkpoints, true ), splits, capacity,
 		                         final_ticks );
 	}
@@ -969,6 +1038,7 @@ namespace p2sr::timer {
 		load_route( );
 
 		comparison_t chosen = m_chosen;
+
 		if( m_sources.m_config && m_compare_setting != invalid_setting &&
 		    !comparison_named( m_sources.m_config->text( m_compare_setting ), chosen ) )
 			chosen = comparison_t::personal_best;
@@ -978,8 +1048,10 @@ namespace p2sr::timer {
 		run.m_split_capacity = m_board_run_splits.size( );
 		run.m_path           = m_path.data( );
 		run.m_path_capacity  = m_path.size( );
+
 		if( m_sources.m_board_revision )
 			m_board_revision = m_sources.m_board_revision( m_sources.m_context );
+
 		std::array< split_t, max_store_splits > checkpoints{ };
 		const comparison_source_t               source = comparison_source( chosen, run, checkpoints );
 		const bool board       = chosen == comparison_t::world_record || chosen == comparison_t::board_run;
@@ -999,6 +1071,7 @@ namespace p2sr::timer {
 			m_path_match = 0;
 			m_pace       = no_time;
 		}
+
 		update_checkpoints( );
 		++m_revision;
 	}
@@ -1008,6 +1081,7 @@ namespace p2sr::timer {
 
 		// an attempt that touched practice mode is never a PB.
 		timer->m_practice_mode = event.m_mode == run_mode_t::practice;
+
 		if( timer->m_state == timer_state_t::running && !timer->m_watching )
 			timer->m_practice = timer->m_practice || timer->m_practice_mode;
 	}
@@ -1017,6 +1091,7 @@ namespace p2sr::timer {
 		const game_state_t& state = *event.m_state;
 		if( state.m_interval_per_tick > 0.0f )
 			timer->m_interval = state.m_interval_per_tick;
+
 		timer->m_challenge_mode = state.m_challenge_mode;
 
 		// a board, or a compared board run's splits or path, arrived: the
@@ -1026,8 +1101,8 @@ namespace p2sr::timer {
 		    timer->m_sources.m_board_revision( timer->m_sources.m_context ) != timer->m_board_revision ) {
 			timer->pick_pb( );
 			timer->load_comparison( );
-		} else if( timer->m_sources.m_triggers &&
-		           timer->m_sources.m_triggers->revision( ) != timer->m_route_revision ) {
+		}
+		else if( timer->m_sources.m_triggers && timer->m_sources.m_triggers->revision( ) != timer->m_route_revision ) {
 			// another trigger set: the route and the finish's name may have
 			// changed with it.
 			timer->load_pb( );
@@ -1060,7 +1135,8 @@ namespace p2sr::timer {
 		// the pace against a compared run's path, once per tick: the player
 		// standing still falls behind; off the run's route it holds.
 		if( timer->m_path_count > 0 && state.m_player.m_known && state.m_tick != timer->m_pace_tick ) {
-			timer->m_pace_tick      = state.m_tick;
+			timer->m_pace_tick = state.m_tick;
+
 			const std::size_t match = match_path( timer->m_path.data( ), timer->m_path_count, state.m_player.m_position,
 			                                      timer->m_path_match );
 			if( match < timer->m_path_count ) {
@@ -1087,10 +1163,13 @@ namespace p2sr::timer {
 					timer->m_start_tick = event.m_tick;
 					timer->m_ticks      = 0;
 				}
+
 				return;
 			}
+
 			timer->end_running( );
 		}
+
 		if( timer->m_enabled.load( std::memory_order_relaxed ) )
 			timer->start( event.m_tick );
 	}
@@ -1107,8 +1186,10 @@ namespace p2sr::timer {
 				timer->end_running( );
 				return;
 			}
+
 			timer->m_held_finish = event.m_ticks;
 			timer->m_ticks       = event.m_ticks;
+
 			return;
 		}
 
@@ -1162,10 +1243,12 @@ namespace p2sr::timer {
 		m_pace_tick   = snapshot.m_pace_tick;
 		m_pace        = snapshot.m_pace;
 		update_checkpoints( );
+
 		// a loaded savestate is practice: the attempt can never be stored.
 		m_practice = true;
 		m_saved    = false;
 		++m_revision;
+
 		return true;
 	}
 
@@ -1195,6 +1278,7 @@ namespace p2sr::timer {
 		if( m_sources.m_events )
 			m_sources.m_events->dispatch(
 			    timer_start_event_t{ timer_kind_t::challenge_mode, m_map, cm_category, tick } );
+
 		// after the start went out: run mode forgets the last attempt's
 		// settings there, so they don't mark this one.
 		check_legal( );
@@ -1209,6 +1293,7 @@ namespace p2sr::timer {
 		// an attempt that doesn't count is never stored: not as a PB,
 		// a gold or a finished attempt.
 		m_saved = false;
+
 		if( Store* store = m_sources.m_store; store && m_map[ 0 ] && counts( ) ) {
 			attempt_t attempt{ };
 			copy_text( attempt.m_map, m_map );
@@ -1220,6 +1305,7 @@ namespace p2sr::timer {
 			attempt.m_coop       = m_coop;
 
 			std::array< split_t, max_store_splits + 1 > splits{ };
+
 			for( std::size_t index = 0; index < m_split_count; ++index )
 				splits[ index ] = m_splits[ index ].m_split;
 
@@ -1229,7 +1315,9 @@ namespace p2sr::timer {
 				copy_text( splits[ count ].m_name, finish_name( ) );
 				splits[ count++ ].m_ticks = no_time;
 			}
+
 			store->record_attempt( attempt, splits.data( ), count );
+
 			// a store that couldn't open drops the write; the panel then
 			// mustn't say "Saved".
 			m_saved = store->opened( );
@@ -1278,17 +1366,20 @@ namespace p2sr::timer {
 			m_split_count = 0;
 			m_following   = true;
 			update_checkpoints( );
+
 			return true;
 		}
 
 		// a new attempt of the host's while its last one still runs here.
 		if( m_state == timer_state_t::running )
 			end_running( );
+
 		if( !m_enabled.load( std::memory_order_relaxed ) )
 			return false;
 
 		start( tick );
 		m_following = true;
+
 		return true;
 	}
 
@@ -1326,22 +1417,29 @@ namespace p2sr::timer {
 		// checkpoint both passed (player_segment_start), as golds store it;
 		// every other split's is from the split before.
 		std::int32_t previous = m_split_count ? m_splits[ m_split_count - 1 ].m_split.m_ticks : 0;
+
 		// the hits so far and this one, which pairs a half before it too.
 		std::array< split_t, max_store_splits + 1 > hits{ };
+
 		for( std::size_t index = 0; index < m_split_count; ++index )
 			hits[ index ] = m_splits[ index ].m_split;
+
 		copy_text( hits[ m_split_count ].m_name, name );
 		hits[ m_split_count ].m_ticks = ticks;
+
 		// the pairs still to come: the trigger set's, and the comparison's
 		// players without a set, as update_checkpoints waits for them.
 		const char* names[ 2 * max_store_splits ]{ };
 		std::size_t name_count = m_sources.m_triggers ? m_sources.m_triggers->split_names( names, max_store_splits )
 		                                              : 0;
+
 		for( std::size_t index = 0; index < m_compare_player_count; ++index )
 			names[ name_count++ ] = m_compare_players[ index ].m_name;
+
 		player_split_t player{ };
 		if( player_split( name, player ) && paired_split( player, hits.data( ), m_split_count + 1, names, name_count ) )
 			previous = player_segment_start( hits.data( ), m_split_count + 1, m_split_count, names, name_count );
+
 		measure( name, ticks, previous, m_pb_splits.data( ), m_pb_split_count, m_splits[ m_split_count ] );
 	}
 
@@ -1362,6 +1460,7 @@ namespace p2sr::timer {
 		live.m_segment       = live.m_split.m_ticks - previous;
 
 		const split_t* pb = find_split( pb_splits, pb_count, name );
+
 		// no gold in practice: nothing shows one or a time save.
 		const split_t* gold = shows_golds( ) ? find_split( m_golds.data( ), m_gold_count, name ) : nullptr;
 		live.m_pb_delta     = pb ? delta( live.m_split.m_ticks, pb->m_ticks ) : no_time;
@@ -1385,6 +1484,7 @@ namespace p2sr::timer {
 		// half is in the trigger set, or in the comparison without a set.
 		std::array< split_t, max_store_splits > hits{ };
 		std::size_t                             count{ };
+
 		for( std::size_t index = 0; index < m_split_count; ++index ) {
 			player_split_t player{ };
 			if( !player_split( m_splits[ index ].m_split.m_name, player ) || !waits_for( player.m_partner ) )
@@ -1394,6 +1494,7 @@ namespace p2sr::timer {
 		std::array< split_t, max_store_splits > checkpoints{ };
 		m_checkpoint_count = fold_checkpoints( hits.data( ), count, checkpoints.data( ), checkpoints.size( ) );
 		std::int32_t previous{ };
+
 		for( std::size_t index = 0; index < m_checkpoint_count; ++index ) {
 			measure( checkpoints[ index ].m_name, checkpoints[ index ].m_ticks, previous, m_route.data( ),
 			         m_route_count, m_checkpoints[ index ] );
@@ -1479,16 +1580,19 @@ namespace p2sr::timer {
 		if( !state.m_demo_playback || state.m_loading ) {
 			if( !state.m_loading && ++m_watch_idle > ( m_watch_seen ? watch_gap_frames : watch_start_frames ) )
 				stop_watching( );
+
 			return;
 		}
 
 		// the game's tick during playback is the demo's own: counted from
 		// the first frame shown, it holds through a seek back.
 		m_watch_idle = 0;
+
 		if( !m_watch_seen ) {
 			m_watch_seen = true;
 			m_watch_base = state.m_tick;
 		}
+
 		const std::int32_t position = state.m_tick - m_watch_base;
 		show_watched( m_watch_start != no_time ? state.m_tick - m_watch_start
 		                                       : ( position > 0 ? position : 0 ) + m_watch_offset );
@@ -1502,12 +1606,14 @@ namespace p2sr::timer {
 		// past one: then they are taken again from the first.
 		const std::size_t reached = splits_reached( m_watch_splits.data( ), m_watch_split_count, shown );
 		const bool        changed = reached != m_split_count;
+
 		if( reached < m_split_count )
 			m_split_count = 0;
 		while( m_split_count < reached ) {
 			measure_split( m_watch_splits[ m_split_count ].m_name, m_watch_splits[ m_split_count ].m_ticks );
 			++m_split_count;
 		}
+
 		if( changed )
 			update_checkpoints( );
 
@@ -1523,10 +1629,12 @@ namespace p2sr::timer {
 		// doesn't never sets a gold.
 		const std::size_t counted = counts( ) ? m_checkpoint_count : 0;
 		std::int32_t      finish  = m_finish_gold;
+
 		if( m_state == timer_state_t::finished && counted > 0 ) {
 			const std::int32_t segment = m_ticks - m_checkpoints[ counted - 1 ].m_split.m_ticks;
 			finish                     = is_gold( segment, finish ) ? segment : finish;
 		}
+
 		if( m_route_count > 0 )
 			return add_segment( sum_of_best( m_route.data( ), m_route_count, m_golds.data( ), m_gold_count,
 			                                 m_checkpoints.data( ), counted ),

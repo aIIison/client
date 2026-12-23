@@ -39,6 +39,7 @@ namespace p2sr::tests {
 		feature_flags_t all_available( ) {
 			feature_flags_t available{ };
 			available.fill( true );
+
 			return available;
 		}
 
@@ -55,11 +56,13 @@ namespace p2sr::tests {
 
 			const badge_t legal = make_badge( run_mode_t::run, values, available, false, false, clean );
 			const badge_t mods  = make_badge( run_mode_t::run, values, available, true, false, clean );
+
 			// no row is pending approval (the modpacks too since #1455), so
 			// nothing here says "fixes not verified".
 			const badge_t    practice = make_badge( run_mode_t::practice, values, available, true, false, clean );
 			feature_values_t dxvk_only{ };
 			dxvk_only[ static_cast< std::size_t >( feature_t::newer_dxvk ) ] = 1;
+
 			const badge_t dxvk = make_badge( run_mode_t::run, dxvk_only, available, false, false, clean );
 			if( !shows( dxvk, badge_level_t::legal, "Run \xC2\xB7 legal" ) ||
 			    !shows( legal, badge_level_t::legal, "Run \xC2\xB7 legal" ) || legal.m_reasons != 0 ||
@@ -71,6 +74,7 @@ namespace p2sr::tests {
 
 			// no shadows on the portal gun is allowed (#769).
 			values[ static_cast< std::size_t >( feature_t::no_viewmodel_shadow ) ] = 1;
+
 			if( !shows( make_badge( run_mode_t::run, values, available, false, false, clean ), badge_level_t::legal,
 			            "Run \xC2\xB7 legal" ) )
 				return false;
@@ -87,6 +91,7 @@ namespace p2sr::tests {
 			                                      { false, false, false, true } );
 			const badge_t cheating  = make_badge( run_mode_t::practice, values, available, false, false,
 			                                      { true, false, false, false } );
+
 			if( !shows( plugins, badge_level_t::unverified, "Run \xC2\xB7 unverified plugins" ) ||
 			    !shows( cheats, badge_level_t::not_legal, "Run \xC2\xB7 not legal" ) ||
 			    !cheats.has( reason_t::cheats ) || !cheats.has( reason_t::plugins ) || !cheats.has( reason_t::mods ) ||
@@ -103,6 +108,7 @@ namespace p2sr::tests {
 			                                    { false, false, false, false, true, true } );
 			const badge_t again   = make_badge( run_mode_t::run, values, available, false, false,
 			                                    { true, false, false, false, true, false } );
+
 			if( !shows( earlier, badge_level_t::not_legal, "Run \xC2\xB7 not legal" ) ||
 			    !earlier.has( reason_t::cheats_earlier ) || !earlier.has( reason_t::timescale_earlier ) ||
 			    earlier.has( reason_t::cheats ) || counting_reasons( earlier.m_reasons ) != earlier.m_reasons ||
@@ -122,6 +128,7 @@ namespace p2sr::tests {
 			const feature_flags_t available = all_available( );
 			feature_values_t      values{ };
 			std::size_t           rows{ };
+
 			for( std::size_t index = 0; index < feature_count; ++index ) {
 				if( feature_table[ index ].m_run_status != run_status_t::practice_only )
 					continue;
@@ -130,6 +137,7 @@ namespace p2sr::tests {
 				if( feature_active( which, 1, true, run_mode_t::run ) ||
 				    !feature_active( which, 1, true, run_mode_t::practice ) )
 					return false;
+
 				values[ index ] = 1;
 				++rows;
 			}
@@ -165,6 +173,7 @@ namespace p2sr::tests {
 			const badge_t mounted  = make_badge( run_mode_t::run, values, available, false, true, clean );
 			values[ modpacks_row ] = 0;
 			const badge_t leaving  = make_badge( run_mode_t::run, values, available, false, true, clean );
+
 			if( !shows( mounted, badge_level_t::unverified, "Run \xC2\xB7 unverified modpack" ) ||
 			    !mounted.has( reason_t::modpacks ) || mounted.has( reason_t::fixes ) ||
 			    !same_badge( mounted, leaving ) ||
@@ -186,6 +195,7 @@ namespace p2sr::tests {
 			// with cheats on the run is not legal whatever the modpack.
 			game_setup_t cheating{ };
 			cheating.m_cheats = true;
+
 			if( !shows( make_badge( run_mode_t::run, values, available, false, true, cheating ),
 			            badge_level_t::not_legal, "Run \xC2\xB7 not legal" ) )
 				return false;
@@ -226,9 +236,11 @@ namespace p2sr::tests {
 					auto& rig = *static_cast< run_rig_t* >( context );
 					rig.m_run_mode.update( mode, rig.m_values, rig.m_available );
 				};
+
 				sources.m_badge = []( void* context, const badge_t& ) {
 					++static_cast< run_rig_t* >( context )->m_badges;
 				};
+
 				if( !m_run_mode.install( sources ) )
 					return false;
 
@@ -246,12 +258,14 @@ namespace p2sr::tests {
 		// host_timescale are read on a low-rate check, never formatted.
 		bool test_badge_changes( ) {
 			run_rig_t rig;
+
 			if( !rig.install( ) || rig.m_badges != 1 ||
 			    !shows( rig.m_run_mode.badge( ), badge_level_t::legal, "Run \xC2\xB7 legal" ) )
 				return false;
 
 			// the same setup again hands nothing out.
 			rig.m_run_mode.update( run_mode_t::run, rig.m_values, rig.m_available );
+
 			if( rig.m_badges != 1 )
 				return false;
 
@@ -291,6 +305,7 @@ namespace p2sr::tests {
 			const bool plugins = shows( rig.m_run_mode.badge( ), badge_level_t::unverified,
 			                            "Run \xC2\xB7 unverified plugins" );
 			rig.m_run_mode.set_plugins( false );
+
 			// a modpack Run mode doesn't allow mounted and taken out again: one
 			// badge each way (#464, #1013), and p2sr_status names it.
 			const std::size_t unmounted = rig.m_badges;
@@ -328,6 +343,7 @@ namespace p2sr::tests {
 		// doesn't count against the badge; asked only while sv_cheats is on.
 		bool test_cheats_allowed( ) {
 			run_rig_t rig;
+
 			if( !rig.install( ) )
 				return false;
 
@@ -342,6 +358,7 @@ namespace p2sr::tests {
 			    []( void* context ) {
 				    auto& self = *static_cast< allow_t* >( context );
 				    ++self.m_asked;
+
 				    return self.m_allowed;
 			    },
 			    &allow );
@@ -360,6 +377,7 @@ namespace p2sr::tests {
 			rig.frames( RunMode::check_interval_frames );
 			const std::uint32_t asked = allow.m_asked;
 			rig.frames( 10 * RunMode::check_interval_frames );
+
 			return solo && other && allow.m_asked == asked &&
 			       shows( rig.m_run_mode.badge( ), badge_level_t::legal, "Run \xC2\xB7 legal" );
 		}
@@ -370,6 +388,7 @@ namespace p2sr::tests {
 		// switches. outside a run, and on a loading screen, the badge is live.
 		bool test_badge_remembers( ) {
 			run_rig_t rig;
+
 			if( !rig.install( ) )
 				return false;
 
@@ -382,6 +401,7 @@ namespace p2sr::tests {
 			const auto     not_legal = [ & ]( ) {
                 return shows( badge, badge_level_t::not_legal, "Run \xC2\xB7 not legal" );
 			};
+
 			// on for one frame, then back as it was.
 			const auto blink = [ & ]( con_var_t& variable ) {
 				const con_var_t before = variable;
@@ -391,6 +411,7 @@ namespace p2sr::tests {
 				variable = before;
 				rig.frames( 3 );
 			};
+
 			const timer_start_event_t cm_start{ timer_kind_t::challenge_mode, "sp_a1_intro3", "cm", 0 };
 
 			// no attempt going: nothing to remember.
@@ -453,6 +474,7 @@ namespace p2sr::tests {
 		// with a fullgame run going (#1639).
 		bool test_restart_forgets( ) {
 			run_rig_t rig;
+
 			if( !rig.install( ) )
 				return false;
 
@@ -476,6 +498,7 @@ namespace p2sr::tests {
 			rig.m_events.dispatch( timer_reset_event_t{ timer_kind_t::challenge_mode, 100 } );
 			const bool waits = badge.has( reason_t::cheats_earlier );
 			rig.m_events.dispatch( cm_start );
+
 			return marked && waits && shows( badge, badge_level_t::legal, "Run \xC2\xB7 legal" );
 		}
 
@@ -484,6 +507,7 @@ namespace p2sr::tests {
 		// loading screen.
 		bool test_solo_coop_not_remembered( ) {
 			run_rig_t rig;
+
 			if( !rig.install( ) )
 				return false;
 
@@ -514,6 +538,7 @@ namespace p2sr::tests {
 			// cheats off: nothing was remembered.
 			cheats.m_integer = 0;
 			rig.frames( 3 );
+
 			return solo && loads && shows( rig.m_run_mode.badge( ), badge_level_t::legal, "Run \xC2\xB7 legal" );
 		}
 
@@ -525,6 +550,7 @@ namespace p2sr::tests {
 			run_rig_t        rig;
 			Store            store;
 			timer::Timer     timer;
+
 			if( !rig.install( ) || !store.open( temp.path( ) ) )
 				return false;
 
@@ -532,7 +558,9 @@ namespace p2sr::tests {
 			sources.m_not_legal = []( void* context ) {
 				return counting_reasons( static_cast< const RunMode* >( context )->badge( ).m_reasons );
 			};
+
 			sources.m_context = &rig.m_run_mode;
+
 			if( !timer.install( sources ) )
 				return false;
 
@@ -570,6 +598,7 @@ namespace p2sr::tests {
 		// else prints the usage.
 		bool test_mode_command( ) {
 			run_rig_t rig;
+
 			if( !rig.install( ) )
 				return false;
 
@@ -595,6 +624,7 @@ namespace p2sr::tests {
 		bool test_hud_badge( ) {
 			Ui       ui;
 			hud::Hud hud;
+
 			if( !hud.install(
 			        { &ui, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr } ) )
 				return false;
@@ -610,11 +640,13 @@ namespace p2sr::tests {
 
 			// every level reaches the chip as the class every badge takes.
 			bool levels = true;
+
 			for( const badge_level_t level : { badge_level_t::legal, badge_level_t::unverified,
 			                                   badge_level_t::not_legal, badge_level_t::practice } ) {
 				hud.set_badge( "Run", level );
 				levels = levels && std::strcmp( hud.status_level( ), level_class( level ) ) == 0;
 			}
+
 			hud.remove( );
 
 			return once && changed && practice && levels;
@@ -681,6 +713,7 @@ namespace p2sr::tests {
 				if( std::strcmp( rules[ index ].m_name, name ) == 0 )
 					return index;
 			}
+
 			return rule_count;
 		}
 
@@ -752,6 +785,7 @@ namespace p2sr::tests {
 			const std::size_t sense  = rule_index( "sensitivity" );
 			const std::size_t interp = rule_index( "cl_interp" );
 			const float       nan    = std::nanf( "" );
+
 			if( fps == rule_count || fov == rule_count || look == rule_count || ratio == rule_count ||
 			    sense == rule_count || interp == rule_count )
 				return false;
@@ -803,8 +837,10 @@ namespace p2sr::tests {
 			std::array< float, rule_count > starts{ };
 			std::array< bool, rule_count >  known{ };
 			starts.fill( nan );
+
 			for( std::size_t index = 0; index < rule_count; ++index )
 				values[ index ] = inside_value( rules[ index ] );
+
 			values[ fps ]                = 1000.0f;
 			values[ fov ]                = 150.0f;
 			known[ fps ]                 = true;
@@ -846,6 +882,7 @@ namespace p2sr::tests {
 		// each one outside the rules.
 		bool test_rules_on_change( ) {
 			run_rig_t rig;
+
 			if( !rig.install( ) )
 				return false;
 
@@ -855,10 +892,12 @@ namespace p2sr::tests {
 			std::vector< con_var_t > fakes;
 			fakes.reserve( rule_count );
 			std::array< const con_var_t*, rule_count > watched{ };
+
 			for( std::size_t index = 0; index < rule_count; ++index ) {
 				fakes.push_back( variable( rules[ index ].m_name, "", inside_value( rules[ index ] ) ) );
 				watched[ index ] = &fakes.back( );
 			}
+
 			const std::size_t fps = rule_index( "fps_max" );
 			const std::size_t fov = rule_index( "cl_fov" );
 			fakes[ fps ].m_float  = 1000.0f;
@@ -875,6 +914,7 @@ namespace p2sr::tests {
 			fakes[ fps ].m_float = 999.0f;
 			rig.frames( 10 );
 			const bool not_per_frame = rig.m_run_mode.badge( ).has( reason_t::rules );
+
 			// another variable changing reads nothing either.
 			rig.m_run_mode.variable_changed( &cheats );
 			const bool others = rig.m_run_mode.badge( ).has( reason_t::rules );
@@ -904,6 +944,7 @@ namespace p2sr::tests {
 
 			rule_fakes_t( ) {
 				m_fakes.reserve( rule_count );
+
 				for( std::size_t index = 0; index < rule_count; ++index ) {
 					m_fakes.push_back( variable( rules[ index ].m_name, "", inside_value( rules[ index ] ) ) );
 					m_watched[ index ] = &m_fakes.back( );
@@ -923,6 +964,7 @@ namespace p2sr::tests {
 		// them back clears the reason.
 		bool test_rate_start( ) {
 			run_rig_t rig;
+
 			if( !rig.install( ) )
 				return false;
 
@@ -952,6 +994,7 @@ namespace p2sr::tests {
 		// the tickrate is read as a map comes in, never per frame (#992).
 		bool test_tickrate( ) {
 			run_rig_t rig;
+
 			if( !rig.install( ) )
 				return false;
 
@@ -986,6 +1029,7 @@ namespace p2sr::tests {
 		// it. one outside as the attempt starts counts too.
 		bool test_rules_remembered( ) {
 			run_rig_t rig;
+
 			if( !rig.install( ) )
 				return false;
 
@@ -1032,6 +1076,7 @@ namespace p2sr::tests {
 		// test mode is not legal for the whole session, and says so.
 		bool test_test_mode( ) {
 			run_rig_t rig;
+
 			if( !rig.install( ) )
 				return false;
 
@@ -1041,6 +1086,7 @@ namespace p2sr::tests {
 			const bool tested = rig.m_run_mode.test_mode( ) &&
 			                    shows( rig.m_run_mode.badge( ), badge_level_t::not_legal, "Run \xC2\xB7 not legal" ) &&
 			                    status.find( "Test mode: started with -p2sr_test" ) != std::string::npos;
+
 			// a new attempt doesn't clear it.
 			rig.m_events.dispatch( timer_start_event_t{ timer_kind_t::challenge_mode, "sp_a1_intro3", "cm", 0 } );
 			rig.m_events.dispatch( timer_reset_event_t{ timer_kind_t::challenge_mode, 0 } );
@@ -1069,11 +1115,14 @@ namespace p2sr::tests {
 			                  in_practice.m_level == badge_level_t::practice;
 
 			run_rig_t rig;
+
 			if( !rig.install( ) )
 				return false;
+
 			rig.m_run_mode.set_development_build( true );
 			std::string status;
 			rig.m_run_mode.print_status( &collect_line, &status );
+
 			return pure && shows( rig.m_run_mode.badge( ), badge_level_t::not_legal, "Run \xC2\xB7 not legal" ) &&
 			       status.find( "Development build" ) != std::string::npos;
 		}
@@ -1113,11 +1162,14 @@ namespace p2sr::tests {
 			                     screen.m_restart == 2 && !screen.set( next );
 
 			run_rig_t rig;
+
 			if( !rig.install( ) )
 				return false;
+
 			rig.m_run_mode.set_instant_savestates( true, true );
 			std::string status;
 			rig.m_run_mode.print_status( &collect_line, &status );
+
 			return badges && offered &&
 			       shows( rig.m_run_mode.badge( ), badge_level_t::not_legal, "Run \xC2\xB7 not legal" ) &&
 			       status.find( "Instant savestates" ) != std::string::npos &&
@@ -1129,11 +1181,13 @@ namespace p2sr::tests {
 		bool test_instant_default( ) {
 			const TempFolder temp{ "run_mode_instant" };
 			Client           client;
+
 			if( !client.startup( { temp.path( ), false, false } ) )
 				return false;
 
 			std::string status;
 			client.print_status( &collect_line, &status );
+
 			return status.find( "[p2sr]   instant savestates: off this start" ) != std::string::npos &&
 			       status.find( "none of their hooks is installed" ) != std::string::npos &&
 			       status.find( reason_text( reason_t::instant_savestates ) ) == std::string::npos &&
@@ -1145,6 +1199,7 @@ namespace p2sr::tests {
 		// practice marks Run mode as it begins.
 		bool test_development_refused( ) {
 			run_rig_t rig;
+
 			if( !rig.install( ) )
 				return false;
 
@@ -1156,6 +1211,7 @@ namespace p2sr::tests {
 			                     rig.m_run_mode.badge( ).has( reason_t::development ) &&
 			                     rig.m_run_mode.badge( ).m_reasons ==
 			                         ( 1u << static_cast< std::uint32_t >( reason_t::development ) );
+
 			// the next attempt starts afresh.
 			rig.m_events.dispatch( timer_start_event_t{ timer_kind_t::challenge_mode, "sp_a1_intro3", "cm", 0 } );
 			const bool fresh = shows( rig.m_run_mode.badge( ), badge_level_t::legal, "Run \xC2\xB7 legal" );
@@ -1186,6 +1242,7 @@ namespace p2sr::tests {
 		bool test_bridge_offline( ) {
 			EngineBridge bridge;
 			const auto   command = []( const sdk::CCommand& ) {};
+
 			return !bridge.add_command( "p2sr_test_command", "", command ) && !bridge.find_variable( "sv_cheats" ) &&
 			       !bridge.server_plugins_loaded( );
 		}
@@ -1196,6 +1253,7 @@ namespace p2sr::tests {
 			const TempFolder temp{ "run_mode" };
 			const char*      map = "sp_a1_intro3";
 			Client           client;
+
 			// modpacks are on by default and are allowed (#1455), and no
 			// modpack is mounted, so they leave the badge alone (#464).
 			if( !client.startup( { temp.path( ), false, false } ) || client.mode( ) != run_mode_t::run ||
@@ -1204,6 +1262,7 @@ namespace p2sr::tests {
 
 			std::string status;
 			client.print_status( &collect_line, &status );
+
 			// a development build is never legal (#1055); a release build (a
 			// tag's, built with P2SR_VERSION) is, with nothing else on.
 			const bool development = update_check::is_dev_build( version( ) );
@@ -1268,13 +1327,16 @@ namespace p2sr::tests {
 			const fs::path   library = fs::u8path( P2SR_TEST_MOD_LIBRARY );
 			std::error_code  error;
 			fs::create_directories( target, error );
+
 			for( const char* file : { "mod.json", "panel.rml", "counter.rml" } )
 				fs::copy_file( fs::u8path( P2SR_TEST_MOD_FOLDER ) / file, target / file,
 				               fs::copy_options::overwrite_existing, error );
+
 			fs::copy_file( library, target / library.filename( ), fs::copy_options::overwrite_existing, error );
 
 			// no modpack is mounted: the mod is the only reason (#464).
 			Client client;
+
 			if( error || !client.startup( { temp.path( ), false, false } ) )
 				return false;
 
@@ -1288,6 +1350,7 @@ namespace p2sr::tests {
 			        ? "[p2sr]   badge: Run \xC2\xB7 not legal\n[p2sr]     - Unverified mods loaded\n[p2sr]     - "
 			          "Development build"
 			        : "[p2sr]   badge: Run \xC2\xB7 unverified mods\n[p2sr]     - Unverified mods loaded\n";
+
 			return status.find( expected ) != std::string::npos;
 		}
 

@@ -135,6 +135,7 @@ namespace p2sr::hud {
 		bool   m_seen;   // the commands held the key at the last update
 		double m_until;  // the press started at the last rising edge stays lit until this time
 	};
+
 	bool hold_key( key_hold_t& key, bool seen, double now, double hold ) noexcept;
 
 	// the connection to the coop partner (EngineBridge::coop_connection).
@@ -157,25 +158,31 @@ namespace p2sr::hud {
 		timer::Timer*                 m_timer;     // may be null: the timer element shows nothing
 		const attempts::SessionStats* m_attempts;  // may be null: no session numbers
 		const coop::Link*             m_link;      // may be null: no coop partner's deltas
+
 		// the loaded map's split triggers, listed from the map's load; null or
 		// without a set, the splits panel lists the comparison's splits and this attempt's.
 		const triggers::Matcher* m_triggers;
+
 		// may be null: the coop connection element stays hidden.
 		connection_fn_t m_connection;
 		void*           m_connection_context;
+
 		// the recording player at this moment while a demo plays;
 		// m_known false, or null here, and the HUD shows no values of theirs.
 		player_state_t ( *m_demo_player )( void* context ){ };
 		void* m_demo_player_context{ };
+
 		// may be null: the performance overlay's latencies stay unknown.
 		latency_fn_t m_latency{ };
 		void*        m_latency_context{ };
+
 		// the view offset (the eye less the origin) of the player whose
 		// values the HUD shows (EngineBridge::player_view_offset), read
 		// only while the position element shows and points at the eye. false
 		// or null: the eye isn't known, and the element shows no values.
 		bool ( *m_view_offset )( void* context, vector_t& offset ){ };
 		void* m_view_offset_context{ };
+
 		// the user data folder, where hud_layouts.json is; null: the layouts
 		// are never written.
 		const char* m_user_data{ };
@@ -544,6 +551,7 @@ namespace p2sr::hud {
 		std::int32_t  m_last_timer_state{ -1 };
 		std::uint32_t m_last_timer_revision{ };  // Timer::revision( ) the splits were worked out with
 		std::uint32_t m_last_route_revision{ };  // Matcher::revision( ) the splits were worked out with
+
 		// a level started with no attempt running: the last attempt's splits
 		// aren't marked as reached until the next one starts.
 		bool m_hits_stale{ };

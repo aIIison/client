@@ -45,6 +45,7 @@ namespace p2sr::hud {
 		std::int32_t m_loss;
 		std::int32_t m_choke;
 	};
+
 	connection_reading_t read_connection( const coop_connection_t& connection ) noexcept;
 
 	// the element's view, read now and then, and its warning's hold.

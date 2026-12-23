@@ -30,7 +30,8 @@ namespace p2sr::savestates::guards::steam {
 		using register_fn_t    = void( P2SR_CDECL* )( void* object, int id );
 		using unregister_fn_t  = void( P2SR_CDECL* )( void* object );
 		using call_result_fn_t = void( P2SR_CDECL* )( void* object, std::uint64_t call );
-		constexpr const char* exports[]{ "SteamAPI_RegisterCallback", "SteamAPI_UnregisterCallback", "SteamAPI_RegisterCallResult", "SteamAPI_UnregisterCallResult" };
+		constexpr const char* exports[]{ "SteamAPI_RegisterCallback", "SteamAPI_UnregisterCallback",
+		                                 "SteamAPI_RegisterCallResult", "SteamAPI_UnregisterCallResult" };
 
 		struct callback_t {
 			void* m_object;
@@ -68,16 +69,19 @@ namespace p2sr::savestates::guards::steam {
 			call_result_t* m_results;
 			std::size_t    m_result_count;
 		};
+
 		slot_t        g_slots[ max_slots ]{ };
 		callback_t    g_work_callbacks[ max_callbacks ]{ };
 		call_result_t g_work_results[ max_call_results ]{ };
 
-		constexpr std::size_t slot_bytes{ max_callbacks * sizeof( callback_t ) + max_call_results * sizeof( call_result_t ) };
+		constexpr std::size_t slot_bytes{ max_callbacks * sizeof( callback_t ) +
+		                                  max_call_results * sizeof( call_result_t ) };
 
 		bool has_callback( const callback_t* list, std::size_t count, void* object, int id ) {
 			for( std::size_t index = 0; index < count; ++index )
 				if( list[ index ].m_object == object && list[ index ].m_id == id )
 					return true;
+
 			return false;
 		}
 
@@ -85,18 +89,22 @@ namespace p2sr::savestates::guards::steam {
 			for( std::size_t index = 0; index < count; ++index )
 				if( list[ index ].m_object == object && list[ index ].m_call == call )
 					return index;
+
 			return count;
 		}
 
 		void P2SR_CDECL register_callback( void* object, int id ) {
 			reinterpret_cast< register_fn_t >( g_register.original( ) )( object, id );
+
 			// steam_api registers objects of its own too.
 			if( !object || !call_site::game_caller( ) )
 				return;
 
 			std::lock_guard< std::mutex > guard{ g_mutex };
+
 			if( has_callback( g_callbacks, g_callback_count, object, id ) )
 				return;
+
 			if( g_callback_count < max_callbacks )
 				g_callbacks[ g_callback_count++ ] = callback_t{ object, id };
 			else
@@ -106,6 +114,7 @@ namespace p2sr::savestates::guards::steam {
 		void P2SR_CDECL unregister_callback( void* object ) {
 			if( object && call_site::game_caller( ) ) {
 				std::lock_guard< std::mutex > guard{ g_mutex };
+
 				for( std::size_t index = 0; index < g_callback_count; ) {
 					if( g_callbacks[ index ].m_object == object )
 						g_callbacks[ index ] = g_callbacks[ --g_callback_count ];
@@ -113,19 +122,23 @@ namespace p2sr::savestates::guards::steam {
 						++index;
 				}
 			}
+
 			reinterpret_cast< unregister_fn_t >( g_unregister.original( ) )( object );
 		}
 
 		void P2SR_CDECL register_result( void* object, std::uint64_t call ) {
 			reinterpret_cast< call_result_fn_t >( g_register_result.original( ) )( object, call );
+
 			if( !object || !call_site::game_caller( ) )
 				return;
 
 			std::lock_guard< std::mutex > guard{ g_mutex };
+
 			if( g_result_count == max_call_results ) {
 				--g_result_count;
 				std::memmove( g_results, g_results + 1, g_result_count * sizeof( call_result_t ) );
 			}
+
 			g_results[ g_result_count++ ] = call_result_t{ object, call };
 		}
 
@@ -135,9 +148,11 @@ namespace p2sr::savestates::guards::steam {
 				const std::size_t             index = find_result( g_results, g_result_count, object, call );
 				if( index < g_result_count ) {
 					--g_result_count;
-					std::memmove( g_results + index, g_results + index + 1, ( g_result_count - index ) * sizeof( call_result_t ) );
+					std::memmove( g_results + index, g_results + index + 1,
+					              ( g_result_count - index ) * sizeof( call_result_t ) );
 				}
 			}
+
 			reinterpret_cast< call_result_fn_t >( g_unregister_result.original( ) )( object, call );
 		}
 
@@ -156,6 +171,7 @@ namespace p2sr::savestates::guards::steam {
 		           g_unregister.install( base, exports[ 1 ], reinterpret_cast< void* >( &unregister_callback ) ) &&
 		           g_register_result.install( base, exports[ 2 ], reinterpret_cast< void* >( &register_result ) ) &&
 		           g_unregister_result.install( base, exports[ 3 ], reinterpret_cast< void* >( &unregister_result ) );
+
 		return g_hooked;
 	}
 
@@ -169,11 +185,13 @@ namespace p2sr::savestates::guards::steam {
 
 		slot_t& saved = g_slots[ slot ];
 		if( !saved.m_callbacks ) {
-			saved.m_callbacks = static_cast< callback_t* >( os::allocate_pages( slot_bytes, os::protection_t::read_write ) );
+			saved.m_callbacks =
+			    static_cast< callback_t* >( os::allocate_pages( slot_bytes, os::protection_t::read_write ) );
 			if( !saved.m_callbacks ) {
 				g_overflow = true;
 				return;
 			}
+
 			saved.m_results = reinterpret_cast< call_result_t* >( saved.m_callbacks + max_callbacks );
 		}
 
@@ -193,17 +211,23 @@ namespace p2sr::savestates::guards::steam {
 		std::size_t   callbacks = 0;
 		{
 			std::lock_guard< std::mutex > guard{ g_mutex };
+
 			for( std::size_t index = 0; index < g_result_count; ++index )
-				if( find_result( saved.m_results, saved.m_result_count, g_results[ index ].m_object, g_results[ index ].m_call ) == saved.m_result_count )
+				if( find_result( saved.m_results, saved.m_result_count, g_results[ index ].m_object,
+				                 g_results[ index ].m_call ) == saved.m_result_count )
 					g_work_results[ results++ ] = g_results[ index ];
+
 			for( std::size_t index = 0; index < g_callback_count; ++index )
-				if( !has_callback( saved.m_callbacks, saved.m_callback_count, g_callbacks[ index ].m_object, g_callbacks[ index ].m_id ) )
+				if( !has_callback( saved.m_callbacks, saved.m_callback_count, g_callbacks[ index ].m_object,
+				                   g_callbacks[ index ].m_id ) )
 					g_work_callbacks[ callbacks++ ] = g_callbacks[ index ];
 		}
 
 		// the objects still hold their current state, which steam_api reads to find them.
 		for( std::size_t index = 0; index < results; ++index )
-			reinterpret_cast< call_result_fn_t >( g_unregister_result.original( ) )( g_work_results[ index ].m_object, g_work_results[ index ].m_call );
+			reinterpret_cast< call_result_fn_t >( g_unregister_result.original( ) )( g_work_results[ index ].m_object,
+			                                                                         g_work_results[ index ].m_call );
+
 		for( std::size_t index = 0; index < callbacks; ++index )
 			reinterpret_cast< unregister_fn_t >( g_unregister.original( ) )( g_work_callbacks[ index ].m_object );
 	}
@@ -216,9 +240,12 @@ namespace p2sr::savestates::guards::steam {
 		std::size_t   again = 0;
 		{
 			std::lock_guard< std::mutex > guard{ g_mutex };
+
 			for( std::size_t index = 0; index < saved.m_callback_count; ++index )
-				if( !has_callback( g_callbacks, g_callback_count, saved.m_callbacks[ index ].m_object, saved.m_callbacks[ index ].m_id ) )
+				if( !has_callback( g_callbacks, g_callback_count, saved.m_callbacks[ index ].m_object,
+				                   saved.m_callbacks[ index ].m_id ) )
 					g_work_callbacks[ again++ ] = saved.m_callbacks[ index ];
+
 			std::memcpy( g_callbacks, saved.m_callbacks, saved.m_callback_count * sizeof( callback_t ) );
 			g_callback_count = saved.m_callback_count;
 			std::memcpy( g_results, saved.m_results, saved.m_result_count * sizeof( call_result_t ) );
@@ -227,7 +254,8 @@ namespace p2sr::savestates::guards::steam {
 
 		// registered in the restored timeline but not any more.
 		for( std::size_t index = 0; index < again; ++index )
-			reinterpret_cast< register_fn_t >( g_register.original( ) )( g_work_callbacks[ index ].m_object, g_work_callbacks[ index ].m_id );
+			reinterpret_cast< register_fn_t >( g_register.original( ) )( g_work_callbacks[ index ].m_object,
+			                                                             g_work_callbacks[ index ].m_id );
 	}
 
 	void on_drop( std::size_t slot ) {
@@ -236,6 +264,7 @@ namespace p2sr::savestates::guards::steam {
 
 		if( g_slots[ slot ].m_callbacks )
 			os::free_pages( g_slots[ slot ].m_callbacks, slot_bytes );
+
 		g_slots[ slot ] = slot_t{ };
 	}
 

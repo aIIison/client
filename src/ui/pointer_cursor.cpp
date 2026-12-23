@@ -21,6 +21,7 @@ namespace p2sr {
 		float signed_distance( float x, float y, float scale ) noexcept {
 			float nearest = 1e9f;
 			bool  inside{ };
+
 			for( int index = 0; index < arrow_points; ++index ) {
 				const point_t a{ arrow[ index ].m_x * scale, arrow[ index ].m_y * scale };
 				const point_t b{ arrow[ ( index + 1 ) % arrow_points ].m_x * scale,
@@ -30,6 +31,7 @@ namespace p2sr {
 				                              1.0f );
 				const float   dx = x - ( a.m_x + ex * t ), dy = y - ( a.m_y + ey * t );
 				nearest = std::min( nearest, std::sqrt( dx * dx + dy * dy ) );
+
 				if( ( a.m_y > y ) != ( b.m_y > y ) && x < a.m_x + ( y - a.m_y ) * ex / ey )
 					inside = !inside;
 			}
@@ -54,6 +56,7 @@ namespace p2sr {
 	bool PointerCursor::make( IDirect3DDevice9* device, std::int32_t height ) {
 		if( m_texture )
 			m_texture->Release( );
+
 		m_texture = nullptr;
 		m_device  = device;
 		m_height  = height;
@@ -65,6 +68,7 @@ namespace p2sr {
 		m_origin        = std::ceil( rim + 1.0f );
 		m_size          = std::ceil( m_origin + 19.0f * scale + shadow + shift_y + 2.0f );
 		const auto side = static_cast< UINT >( m_size );
+
 		if( FAILED(
 		        device->CreateTexture( side, side, 1, 0, D3DFMT_A8R8G8B8, D3DPOOL_MANAGED, &m_texture, nullptr ) ) ) {
 			m_texture = nullptr;
@@ -74,9 +78,11 @@ namespace p2sr {
 		D3DLOCKED_RECT locked{ };
 		if( FAILED( m_texture->LockRect( 0, &locked, nullptr, 0 ) ) )
 			return false;
+
 		for( UINT row = 0; row < side; ++row ) {
 			auto* pixels = reinterpret_cast< std::uint32_t* >( static_cast< std::uint8_t* >( locked.pBits ) +
 			                                                   row * static_cast< UINT >( locked.Pitch ) );
+
 			for( UINT column = 0; column < side; ++column ) {
 				const float x = static_cast< float >( column ) + 0.5f - m_origin;
 				const float y = static_cast< float >( row ) + 0.5f - m_origin;
@@ -100,6 +106,7 @@ namespace p2sr {
 				                   channel << 8 | channel;
 			}
 		}
+
 		m_texture->UnlockRect( 0 );
 		return true;
 	}
@@ -107,6 +114,7 @@ namespace p2sr {
 	void PointerCursor::draw( IDirect3DDevice9* device, float x, float y, bool down, std::int32_t height ) {
 		if( ( device != m_device || height != m_height ) && !make( device, height ) )
 			return;
+
 		if( !m_texture )
 			return;
 
@@ -124,6 +132,7 @@ namespace p2sr {
 		IDirect3DStateBlock9* saved{ };
 		if( FAILED( device->CreateStateBlock( D3DSBT_ALL, &saved ) ) )
 			return;
+
 		device->BeginScene( );
 		device->SetVertexShader( nullptr );
 		device->SetPixelShader( nullptr );

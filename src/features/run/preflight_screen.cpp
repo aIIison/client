@@ -29,7 +29,8 @@ namespace p2sr::preflight {
 		remove( );
 		m_sources = sources;
 		Ui& ui    = *m_sources.m_ui;
-		m_model   = ui.create_model( model_name );
+
+		m_model = ui.create_model( model_name );
 		if( m_model == invalid_model )
 			return false;
 
@@ -68,10 +69,12 @@ namespace p2sr::preflight {
 	void PreflightScreen::remove( ) {
 		if( m_sources.m_events )
 			m_sources.m_events->remove_listeners( this );
+
 		if( m_sources.m_ui && m_model != invalid_model ) {
 			m_sources.m_ui->close( screen_id );
 			m_sources.m_ui->destroy_model( m_model );
 		}
+
 		m_model       = invalid_model;
 		m_open        = false;
 		m_installed   = false;
@@ -89,6 +92,7 @@ namespace p2sr::preflight {
 		m_focus = -1;
 		move_focus( 1 );
 		publish( );
+
 		if( m_open )
 			return true;
 
@@ -115,6 +119,7 @@ namespace p2sr::preflight {
 		m_held                             = { };
 		m_gate                             = false;
 		m_play_focused                     = false;
+
 		if( paused && actions.m_resume )
 			actions.m_resume( actions.m_context );
 	}
@@ -125,18 +130,22 @@ namespace p2sr::preflight {
 
 		const preflight_actions_t& actions = m_sources.m_actions;
 		const game_state_t*        state   = m_sources.m_state;
+
 		if( m_installed && !m_held.m_run ) {
 			read( start.m_run_goes_on );
+
 			if( check_first( m_mode, problem_key( m_lines.data( ), m_count ), m_accepted ) ) {
 				// in a running map the game pauses under it first, unless
 				// the pause menu already holds it.
 				const bool in_map = state && state->m_map[ 0 ] != '\0' && !state->m_loading;
 				const bool menu   = actions.m_menu_up && actions.m_menu_up( actions.m_context );
-				bool       held   = !in_map || menu;
+
+				bool held = !in_map || menu;
 				if( !held && actions.m_pause && actions.m_pause( actions.m_context ) ) {
 					m_paused_game = true;
 					held          = true;
 				}
+
 				if( held ) {
 					copy_text( m_held_target, start.m_target );
 					copy_text( m_held_extra, start.m_extra );
@@ -144,6 +153,7 @@ namespace p2sr::preflight {
 					m_held.m_target = m_held_target;
 					m_held.m_extra  = m_held_extra;
 					m_gate          = true;
+
 					if( open( ) )
 						return true;
 
@@ -151,13 +161,15 @@ namespace p2sr::preflight {
 					release( );
 				}
 			}
-		} else if( m_held.m_run ) {
+		}
+		else if( m_held.m_run ) {
 			// another start while one waits takes its place.
 			copy_text( m_held_target, start.m_target );
 			copy_text( m_held_extra, start.m_extra );
 			m_held.m_run         = start.m_run;
 			m_held.m_context     = start.m_context;
 			m_held.m_run_goes_on = start.m_run_goes_on;
+
 			return true;
 		}
 
@@ -171,6 +183,7 @@ namespace p2sr::preflight {
 		// what is left now is the set the player chose to play with.
 		read( m_held.m_run_goes_on );
 		m_accepted = problem_key( m_lines.data( ), m_count );
+
 		// the words outlive release( ), which clears the held start.
 		char target[ sizeof( m_held_target ) ];
 		char extra[ sizeof( m_held_extra ) ];
@@ -199,6 +212,7 @@ namespace p2sr::preflight {
 		const feature_t feature = line.m_feature >= 0 ? static_cast< feature_t >( line.m_feature ) : feature_t::count;
 		const bool      rule    = static_cast< fix_t >( line.m_fix ) == fix_t::rule_value && line.m_rule >= 0 &&
 		                  static_cast< std::size_t >( line.m_rule ) < run_mode::rule_count;
+
 		const bool fixed =
 		    rule ? actions.m_set_variable &&
 		               actions.m_set_variable( actions.m_context, run_mode::rules[ line.m_rule ].m_name, line.m_value )
@@ -210,13 +224,16 @@ namespace p2sr::preflight {
 		// (the badge's next refresh); the focus stays on the same place.
 		const std::int32_t focus = m_focus;
 		read( );
+
 		m_focus = -1;
 		for( std::size_t at = 0; at < m_count && m_focus < 0; ++at ) {
 			if( m_lines[ at ].m_can_fix && m_lines[ at ].m_index >= focus )
 				m_focus = m_lines[ at ].m_index;
 		}
+
 		if( m_focus < 0 )
 			move_focus( 1 );
+
 		publish( );
 
 		return fixed;
@@ -238,6 +255,7 @@ namespace p2sr::preflight {
 				play( );
 			else
 				fix( m_focus );
+
 			break;
 		case ui_key::escape:
 			close( );
@@ -249,8 +267,10 @@ namespace p2sr::preflight {
 
 	void PreflightScreen::print( print_fn_t print, void* context ) {
 		read( );
+
 		if( m_open )
 			publish( );
+
 		if( !print )
 			return;
 
@@ -258,8 +278,10 @@ namespace p2sr::preflight {
 		std::snprintf( text, sizeof( text ), "[p2sr] pre-run check: %s, %s%s", m_badge.m_text,
 		               holding( ) ? "a start waits, " : "", m_open ? "open" : "closed" );
 		print( context, text );
+
 		if( !m_count )
 			print( context, "[p2sr]   nothing to fix: the setup is legal" );
+
 		for( std::size_t index = 0; index < m_count; ++index ) {
 			const line_t& line = m_lines[ index ];
 			std::snprintf( text, sizeof( text ), "[p2sr]   %s (%s): %s", line.m_title,
@@ -274,17 +296,20 @@ namespace p2sr::preflight {
 		const preflight_actions_t& actions = m_sources.m_actions;
 		if( actions.m_read )
 			actions.m_read( actions.m_context, setup );
+
 		setup.m_run_goes_on = run_goes_on;
 
 		m_count            = build_lines( setup, m_lines.data( ), m_lines.size( ) );
 		m_counting_count   = 0;
 		m_unverified_count = 0;
+
 		for( std::size_t index = 0; index < m_count; ++index ) {
 			if( m_lines[ index ].m_counts )
 				m_counting[ m_counting_count++ ] = m_lines[ index ];
 			else
 				m_unverified[ m_unverified_count++ ] = m_lines[ index ];
 		}
+
 		m_clear = m_count == 0;
 		m_mode  = setup.m_mode;
 		m_badge.set( setup.m_badge );
@@ -292,6 +317,7 @@ namespace p2sr::preflight {
 
 	void PreflightScreen::publish( ) {
 		m_play_focused = m_focus == play_focus;
+
 		if( m_sources.m_ui && m_model != invalid_model )
 			m_sources.m_ui->dirty_all( m_model );
 	}
@@ -307,16 +333,20 @@ namespace p2sr::preflight {
 				m_focus = play_focus;
 				return;
 			}
+
 			if( m_lines[ at ].m_can_fix ) {
 				m_focus = at;
 				return;
 			}
 		}
+
 		if( m_focus == play_focus ) {
 			if( !m_held.m_run )
 				m_focus = -1;
+
 			return;
 		}
+
 		if( m_focus >= count || ( m_focus >= 0 && !m_lines[ m_focus ].m_can_fix ) )
 			m_focus = -1;
 	}
@@ -328,13 +358,16 @@ namespace p2sr::preflight {
 		auto*                      screen  = static_cast< PreflightScreen* >( context );
 		const preflight_actions_t& actions = screen->m_sources.m_actions;
 		const bool                 in_map  = event.m_state && map_started( event );
-		const bool                 paused  = !actions.m_paused || actions.m_paused( actions.m_context );
+
+		const bool paused = !actions.m_paused || actions.m_paused( actions.m_context );
 		if( paused )
 			screen->m_pause_seen = true;
+
 		if( in_map != screen->m_in_map || ( in_map && !paused && screen->m_pause_seen ) ) {
 			// the pause ended without it: nothing left to let run.
 			if( !paused )
 				screen->m_paused_game = false;
+
 			screen->close( );
 		}
 	}

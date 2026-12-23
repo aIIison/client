@@ -35,6 +35,7 @@ namespace p2sr::os {
 	std::int64_t local_offset_seconds( std::int64_t unix_time ) noexcept {
 		const time_t time = static_cast< time_t >( unix_time );
 		std::tm      local{ };
+
 		return localtime_r( &time, &local ) ? static_cast< std::int64_t >( local.tm_gmtoff ) : 0;
 	}
 

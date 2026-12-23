@@ -61,6 +61,7 @@ namespace p2sr {
 		                                          : Address{ };
 		const Address remote = split_player ? split_player.operand( game::fixes( )->xref_split_view_remote_players )
 		                                    : Address{ };
+
 		if( !modules.m_client.contains( local_mask, sizeof( std::uint32_t ) ) ||
 		    !modules.m_client.contains( remote, 2 * sizeof( std::uint32_t ) ) )
 			return false;
@@ -76,6 +77,7 @@ namespace p2sr {
 			if( const sdk::RenderContextRef context{ m_material_system } )
 				m_reuse_supported = context->CallQueueKnown( modules.m_material_system );
 		}
+
 		if( m_reuse_supported ) {
 			m_device  = device;
 			m_display = display;
@@ -83,10 +85,12 @@ namespace p2sr {
 		}
 
 		m_instance = this;
+
 		if( !m_render_view.install( render_view_slot, reinterpret_cast< void* >( &RenderView ) ) ) {
 			remove( );
 			return false;
 		}
+
 		return true;
 	}
 
@@ -101,6 +105,7 @@ namespace p2sr {
 
 		if( m_display )
 			m_display->remove_reset_listener( this );
+
 		release_device_resources( );
 		m_display            = nullptr;
 		m_device             = nullptr;
@@ -110,6 +115,7 @@ namespace p2sr {
 		m_force_user         = nullptr;
 		m_reuse_supported    = false;
 		m_picture_rect_valid = false;
+
 		if( m_instance == this )
 			m_instance = nullptr;
 	}
@@ -126,6 +132,7 @@ namespace p2sr {
 		for( int slot = 0; slot < 2; ++slot )
 			if( view == &self->m_UserView[ slot ] )
 				return slot;
+
 		return -1;
 	}
 
@@ -146,9 +153,11 @@ namespace p2sr {
 			const int controlled = m_force_user && m_force_user->value_integer( ) == 1 ? 1 : 0;
 			return 1 - controlled;
 		}
+
 		for( int slot = 0; slot <= 1; ++slot )
 			if( slot_is_remote( slot ) )
 				return slot;
+
 		return -1;
 	}
 
@@ -165,10 +174,12 @@ namespace p2sr {
 		// so the device call runs inline at exactly the same point.
 		if( sdk::ICallQueue* queue = context->GetCallQueue( ) ) {
 			queue->QueueFunctor( call );
-		} else {
+		}
+		else {
 			call->Run( );
 			call->Release( );
 		}
+
 		return true;
 	}
 
@@ -238,19 +249,23 @@ namespace p2sr {
 		if( save ) {
 			bool                         saved = false;
 			com_ptr< IDirect3DSurface9 > surface;
+
 			// the HUD normally sets the slot's unscaled viewport, which expands a
 			// scaled scene; a slot that drew no HUD still has it pending here.
 			if( valid_rect && m_display )
 				m_display->finish_scaled_view( device, rect );
+
 			if( valid_rect && ensure_picture( device, width, height, description.Format ) &&
 			    SUCCEEDED( m_picture->GetSurfaceLevel( 0, surface.put( ) ) ) && surface ) {
 				// a multisampled back buffer resolves into the single-sample copy.
 				saved = SUCCEEDED(
 				    device->StretchRect( back_buffer( device ).get( ), &rect, surface.get( ), nullptr, D3DTEXF_NONE ) );
 			}
+
 			m_picture_ready.store( saved, std::memory_order_release );
-		} else if( valid_rect && m_picture && m_picture_ready.load( std::memory_order_acquire ) &&
-		           m_picture_width == width && m_picture_height == height ) {
+		}
+		else if( valid_rect && m_picture && m_picture_ready.load( std::memory_order_acquire ) &&
+		         m_picture_width == width && m_picture_height == height ) {
 			// draw instead of StretchRect: copying into a multisampled back buffer
 			// is not portable D3D9.
 			draw_picture( device, rect );
@@ -263,6 +278,7 @@ namespace p2sr {
 
 		m_picture.reset( );
 		m_picture_ready.store( false, std::memory_order_release );
+
 		if( FAILED( device->CreateTexture( width, height, 1, D3DUSAGE_RENDERTARGET, format, D3DPOOL_DEFAULT,
 		                                   m_picture.put( ), nullptr ) ) ) {
 			m_picture.reset( );
@@ -272,6 +288,7 @@ namespace p2sr {
 		m_picture_width  = width;
 		m_picture_height = height;
 		m_picture_format = format;
+
 		return true;
 	}
 
@@ -280,12 +297,14 @@ namespace p2sr {
 			m_state_block.reset( );
 			return false;
 		}
+
 		if( FAILED( m_state_block->Capture( ) ) )
 			return false;
 
 		D3DSURFACE_DESC description{ };
 		if( !back_buffer_description( device, description ) )
 			return false;
+
 		const D3DVIEWPORT9 viewport{ 0, 0, description.Width, description.Height, 0.0f, 1.0f };
 
 		device->SetViewport( &viewport );

@@ -39,6 +39,7 @@ namespace p2sr::boot {
 		// runs under the loader lock: only kernel32 calls that never load a module.
 		VOID CALLBACK on_dll_notification( ULONG reason, const dll_notification_t* data, PVOID context ) {
 			static_cast< void >( context );
+
 			if( !data || !data->m_full_name || !data->m_full_name->m_buffer )
 				return;
 
@@ -79,6 +80,7 @@ namespace p2sr::boot {
 		va_end( arguments );
 
 		os::debug_print( line );
+
 		if( !g_log_path.empty( ) )
 			os::append_file( g_log_path, line, length );
 	}

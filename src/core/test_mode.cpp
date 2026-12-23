@@ -24,6 +24,7 @@ namespace p2sr {
 					return true;
 				}
 			}
+
 			return false;
 		}
 
@@ -34,6 +35,7 @@ namespace p2sr {
 				if( word.rfind( prefix, 0 ) == 0 )
 					return true;
 			}
+
 			return false;
 		}
 
@@ -45,41 +47,53 @@ namespace p2sr {
 		std::string read_step( const std::string& line, test_step_t& step ) {
 			std::string word, rest;
 			split_word( line, word, rest );
+
 			if( word == "p2sr_wait" ) {
 				step.m_kind = test_step_kind_t::wait_frames;
+
 				if( !whole_number( rest, step.m_number ) )
 					return "p2sr_wait needs a number of frames";
-			} else if( word == "p2sr_wait_seconds" ) {
+			}
+			else if( word == "p2sr_wait_seconds" ) {
 				step.m_kind    = test_step_kind_t::wait_seconds;
 				step.m_seconds = std::strtof( rest.c_str( ), nullptr );
 				if( !( step.m_seconds > 0.0f ) )
 					return "p2sr_wait_seconds needs a positive number of seconds";
-			} else if( word == "p2sr_wait_event" ) {
+			}
+			else if( word == "p2sr_wait_event" ) {
 				step.m_kind = test_step_kind_t::wait_event;
 				std::string name, seconds;
 				split_word( rest, name, seconds );
+
 				if( !event_by_name( name, step.m_number ) )
 					return "unknown event \"" + name + "\"";
+
 				step.m_text    = name;
 				step.m_seconds = seconds.empty( ) ? 60.0f : std::strtof( seconds.c_str( ), nullptr );
 				if( !( step.m_seconds > 0.0f ) )
 					return "the time limit must be a positive number of seconds";
-			} else if( word == "p2sr_expect_state" ) {
+			}
+			else if( word == "p2sr_expect_state" ) {
 				step.m_kind = test_step_kind_t::expect_state;
 				split_word( rest, step.m_text, step.m_value );
+
 				if( step.m_text != "map" && step.m_text != "challenge_mode" && step.m_text != "loading" &&
 				    step.m_text != "demo_playback" && step.m_text != "coop_role" && step.m_text != "partner" )
 					return "p2sr_expect_state checks map, challenge_mode, loading, demo_playback, coop_role or partner";
-			} else if( word == "p2sr_pass" ) {
+			}
+			else if( word == "p2sr_pass" ) {
 				step.m_kind = test_step_kind_t::pass;
-			} else if( word == "p2sr_fail" ) {
+			}
+			else if( word == "p2sr_fail" ) {
 				step.m_kind = test_step_kind_t::fail;
 				step.m_text = rest.empty( ) ? "the script failed" : rest;
-			} else if( looks_like_step( word ) ) {
+			}
+			else if( looks_like_step( word ) ) {
 				// a misspelt step would otherwise go to the console and the
 				// test would carry on without it.
 				return "unknown test command \"" + word + "\"";
-			} else {
+			}
+			else {
 				step.m_kind = test_step_kind_t::command;
 				step.m_text = line;
 			}
@@ -91,6 +105,7 @@ namespace p2sr {
 		std::string state_text( const game_state_t& state, const std::string& name ) {
 			if( name == "map" )
 				return state.m_map;
+
 			if( name == "coop_role" )
 				return state.m_coop_role == coop_role_t::host    ? "host"
 				       : state.m_coop_role == coop_role_t::guest ? "guest"
@@ -100,6 +115,7 @@ namespace p2sr {
 			                : name == "demo_playback" ? state.m_demo_playback
 			                : name == "partner"       ? state.m_partner.m_known
 			                                          : state.m_loading;
+
 			return on ? "1" : "0";
 		}
 	}
@@ -115,17 +131,20 @@ namespace p2sr {
 			const std::size_t comment = line.find( "//" );
 			if( comment != std::string::npos )
 				line.erase( comment );
+
 			line = trim( line );
 			if( line.empty( ) )
 				continue;
 
 			test_step_t step{ };
-			step.m_line               = number;
+			step.m_line = number;
+
 			const std::string problem = read_step( line, step );
 			if( !problem.empty( ) ) {
 				error = "line " + std::to_string( number ) + ": " + problem;
 				return false;
 			}
+
 			steps.push_back( std::move( step ) );
 		}
 
@@ -138,12 +157,15 @@ namespace p2sr {
 
 	bool TestMode::install( Events& events, const char* script_path, log_fn_t log, command_fn_t run_command ) {
 		std::string text;
+
 		if( !read_file( script_path ? script_path : "", text ) ) {
 			if( log )
 				log( ( std::string( "[p2sr] test FAIL: can't read the script " ) + ( script_path ? script_path : "" ) )
 				         .c_str( ) );
+
 			return false;
 		}
+
 		return install_text( events, text, log, run_command );
 	}
 
@@ -153,9 +175,11 @@ namespace p2sr {
 		m_run_command = run_command;
 
 		std::string error;
+
 		if( !parse_test_script( text, m_steps, error ) ) {
 			if( m_log )
 				m_log( ( "[p2sr] test FAIL: " + error ).c_str( ) );
+
 			return false;
 		}
 
@@ -166,6 +190,7 @@ namespace p2sr {
 		m_steps.insert( m_steps.begin( ), mouse );
 
 		m_events = &events;
+
 		// the script runs from these; a full listener table would leave it
 		// waiting forever, so a listener that can't be added fails the test.
 		const bool listening =
@@ -178,8 +203,10 @@ namespace p2sr {
 		if( !listening ) {
 			events.remove_listeners( this );
 			m_events = nullptr;
+
 			if( m_log )
 				m_log( "[p2sr] test FAIL: no room for the test's event listeners" );
+
 			return false;
 		}
 
@@ -190,14 +217,17 @@ namespace p2sr {
 		m_waiting  = false;
 		m_fired.fill( 0 );
 		m_used.fill( 0 );
+
 		if( m_log )
 			m_log( ( "[p2sr] test: " + std::to_string( m_steps.size( ) ) + " steps" ).c_str( ) );
+
 		return true;
 	}
 
 	void TestMode::remove( ) {
 		if( m_events )
 			m_events->remove_listeners( this );
+
 		m_events = nullptr;
 	}
 
@@ -218,10 +248,13 @@ namespace p2sr {
 	void TestMode::finish( bool passed, const std::string& message ) {
 		if( m_finished )
 			return;
+
 		m_finished = true;
 		m_passed   = passed;
+
 		if( m_log )
 			m_log( ( std::string( passed ? "[p2sr] test PASS" : "[p2sr] test FAIL: " ) + message ).c_str( ) );
+
 		if( m_run_command )
 			m_run_command( "quit" );
 	}
@@ -235,6 +268,7 @@ namespace p2sr {
 		if( elapsed > default_timeout_seconds ) {
 			finish( false, "the whole test took longer than " +
 			                   std::to_string( static_cast< int >( default_timeout_seconds ) ) + " seconds" );
+
 			return;
 		}
 
@@ -242,17 +276,22 @@ namespace p2sr {
 		while( m_next < m_steps.size( ) ) {
 			const test_step_t& step  = m_steps[ m_next ];
 			const std::string  where = "line " + std::to_string( step.m_line ) + ": ";
+
 			switch( step.m_kind ) {
 			case test_step_kind_t::command:
 				if( m_log )
 					m_log( ( "[p2sr] test: " + step.m_text ).c_str( ) );
+
 				if( !m_run_command || !m_run_command( step.m_text.c_str( ) ) ) {
 					finish( false, where + "the engine couldn't run \"" + step.m_text + "\"" );
 					return;
 				}
+
 				++m_next;
+
 				// what fired before the command doesn't count for the waits after it.
 				m_used = m_fired;
+
 				// a command takes effect on later frames.
 				return;
 
@@ -261,8 +300,10 @@ namespace p2sr {
 					m_waiting     = true;
 					m_frames_left = step.m_number;
 				}
+
 				if( m_frames_left-- > 0 )
 					return;
+
 				m_waiting = false;
 				++m_next;
 				break;
@@ -272,8 +313,10 @@ namespace p2sr {
 					m_waiting      = true;
 					m_step_started = now;
 				}
+
 				if( std::chrono::duration< float >( now - m_step_started ).count( ) < step.m_seconds )
 					return;
+
 				m_waiting = false;
 				++m_next;
 				break;
@@ -283,16 +326,21 @@ namespace p2sr {
 					m_waiting      = true;
 					m_step_started = now;
 				}
+
 				if( m_used[ static_cast< std::size_t >( step.m_number ) ] ==
 				    m_fired[ static_cast< std::size_t >( step.m_number ) ] ) {
 					if( std::chrono::duration< float >( now - m_step_started ).count( ) > step.m_seconds )
 						finish( false, where + step.m_text + " didn't fire within " +
 						                   std::to_string( static_cast< int >( step.m_seconds ) ) + " seconds" );
+
 					return;
 				}
+
 				++m_used[ static_cast< std::size_t >( step.m_number ) ];
+
 				if( m_log )
 					m_log( ( "[p2sr] test: saw " + step.m_text ).c_str( ) );
+
 				m_waiting = false;
 				++m_next;
 				break;
@@ -303,16 +351,19 @@ namespace p2sr {
 					finish( false, where + step.m_text + " is \"" + actual + "\", expected \"" + step.m_value + "\"" );
 					return;
 				}
+
 				++m_next;
 				break;
 			}
 
 			case test_step_kind_t::pass:
 				finish( true, "" );
+
 				return;
 
 			case test_step_kind_t::fail:
 				finish( false, where + step.m_text );
+
 				return;
 			}
 		}
