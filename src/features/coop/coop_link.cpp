@@ -344,13 +344,7 @@ namespace p2sr::coop {
 		// note what the line says.
 		switch( line.m_kind ) {
 		case sync_kind_t::start:
-			// another start of the running attempt: the host's game counts it again from zero.
-			if( attempt.m_start_applied )
-				m_sources.m_timer->follow_new_start( line.m_tick );
-
-			attempt.m_start      = true;
-			attempt.m_start_tick = line.m_tick;
-			m_partner_pb         = line.m_pb_ticks;
+			guest_take_start( line );
 			break;
 
 		case sync_kind_t::split:
@@ -373,6 +367,22 @@ namespace p2sr::coop {
 		guest_advance( );
 
 		return true;
+	}
+
+	// the host's start of the attempt, with the host's PB; a later one moves it.
+	void Link::guest_take_start( const sync_line_t& line ) {
+		// the host's game counts an attempt again from zero only later in it: an earlier start came late.
+		guest_attempt_t& attempt = m_guest;
+		if( attempt.m_start && line.m_tick < attempt.m_start_tick )
+			return;
+
+		attempt.m_start      = true;
+		attempt.m_start_tick = line.m_tick;
+		m_partner_pb         = line.m_pb_ticks;
+
+		// the attempt runs already: its time goes on from there.
+		if( attempt.m_start_applied )
+			m_sources.m_timer->follow_new_start( line.m_tick );
 	}
 
 	// one split of the host's, with the host's PB there.
