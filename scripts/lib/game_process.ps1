@@ -290,10 +290,15 @@ function Start-GameProcess([string]$GameRoot, [string]$Boot, [string[]]$Argument
     # DXVK would write its log into the game folder; a run that keeps its
     # logs (game_test.ps1, the latency bench's present mode) names a folder.
     if (-not $env:DXVK_LOG_PATH) { $env:DXVK_LOG_PATH = 'none' }
+    # what the launchers and the game print goes into the test profile: a warning of theirs would end a
+    # background job that runs this (Start-Job). the shell opens the file, as PowerShell's own redirection
+    # ends with the first process, and a game that starts itself again prints on.
+    $env:P2SR_TEST_PRINTED = Join-Path $profileFolder 'printed.txt'
+    $redirect = '"exec \"$@\" > \"$P2SR_TEST_PRINTED\" 2>&1"'
     # Start-Process joins the arguments with spaces, so one with a space
     # ("Portal 2") is quoted to stay one argument.
-    $arguments = @($command[1..($command.Length - 1)] | ForEach-Object { if ($_ -match '\s') { '"' + $_ + '"' } else { $_ } })
-    $wrapper = Start-Process -FilePath $command[0] -ArgumentList $arguments -PassThru
+    $arguments = @('-c', $redirect, 'sh') + @($command | ForEach-Object { if ($_ -match '\s') { '"' + $_ + '"' } else { $_ } })
+    $wrapper = Start-Process -FilePath 'sh' -ArgumentList $arguments -PassThru
     return [pscustomobject]@{ Id = 0; Root = $wrapper.Id; Profile = $profileFolder; Job = $Job }
 }
 

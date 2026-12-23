@@ -2,13 +2,7 @@
 
 #include "desktop_linux.h"
 
-#include <fcntl.h>
-#include <spawn.h>
-#include <sys/wait.h>
-#include <unistd.h>
-
 #include <algorithm>
-#include <cerrno>
 #include <cstdlib>
 #include <string>
 #include <thread>
@@ -24,76 +18,17 @@ namespace p2sr::os {
 			missing,  // not installed, or it couldn't start
 		};
 
-		// a null-terminated list of the texts' pointers, as posix_spawn takes it.
-		std::vector< char* > pointers( std::vector< std::string >& texts ) {
-			std::vector< char* > list;
-
-			for( std::string& text : texts )
-				list.push_back( text.data( ) );
-
-			list.push_back( nullptr );
-			return list;
-		}
-
-		// everything until the other end closes.
-		std::string read_all( int file ) {
-			std::string text;
-			char        buffer[ 512 ];
-
-			for( ;; ) {
-				const ssize_t got = read( file, buffer, sizeof( buffer ) );
-				if( got > 0 )
-					text.append( buffer, static_cast< std::size_t >( got ) );
-				else if( got == 0 || errno != EINTR )
-					return text;
-			}
-		}
-
-		// runs a picker program with its output read through a pipe and
-		// waits for it, on the picker's thread. zenity and kdialog print the
-		// chosen path and exit with 0, and exit with 1 when cancelled.
+		// runs a picker program and waits for it, on the picker's thread. zenity and
+		// kdialog print the chosen path and exit with 0, and exit with 1 when cancelled.
 		run_t run_picker( std::vector< std::string > arguments, std::string& path ) {
-			std::vector< std::string > environment = desktop_environment( );
-			std::vector< char* >       envp        = pointers( environment );
-			std::vector< char* >       argv        = pointers( arguments );
-
-			int output[ 2 ]{ };
-
-			if( pipe2( output, O_CLOEXEC ) != 0 )
+			program_result_t result = run_desktop_program( std::move( arguments ) );
+			if( !result.m_ran )
 				return run_t::missing;
 
-			// the child's stdout is the pipe; its stderr (GTK and Qt warnings) goes nowhere.
-			posix_spawn_file_actions_t actions;
-			posix_spawn_file_actions_init( &actions );
-			posix_spawn_file_actions_adddup2( &actions, output[ 1 ], STDOUT_FILENO );
-			posix_spawn_file_actions_addopen( &actions, STDERR_FILENO, "/dev/null", O_WRONLY, 0 );
-
-			pid_t     child{ };
-			const int spawned = posix_spawnp( &child, argv[ 0 ], &actions, nullptr, argv.data( ), envp.data( ) );
-			posix_spawn_file_actions_destroy( &actions );
-
-			// only the child writes, so its end closes the pipe.
-			close( output[ 1 ] );
-
-			if( spawned != 0 ) {
-				close( output[ 0 ] );
-				return run_t::missing;
-			}
-
-			std::string text = read_all( output[ 0 ] );
-			close( output[ 0 ] );
-
-			int status{ };
-			while( waitpid( child, &status, 0 ) < 0 && errno == EINTR ) {
-			}
-
-			// 127: the child couldn't become the program.
-			if( !WIFEXITED( status ) || WEXITSTATUS( status ) == 127 )
-				return run_t::missing;
-
-			if( WEXITSTATUS( status ) != 0 )
+			if( result.m_code != 0 )
 				return run_t::cancelled;
 
+			std::string& text = result.m_output;
 			while( !text.empty( ) && ( text.back( ) == '\n' || text.back( ) == '\r' ) )
 				text.pop_back( );
 

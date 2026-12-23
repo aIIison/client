@@ -434,9 +434,10 @@ moving.
 - **Signature (Windows):** `25 2D 38 30 73 20 2D 20 25 2E 38 30 73 0A 00`, the whole text with its end.
   `help_format_text = 8`: from there `help_format_full` (`25 73 0A 00`, `"%s\n"` and its end) replaces
   `%.80`. The new text is shorter, so it stays within the old one.
-- **Signature (Linux):** the same text, `unverified: needs the Linux binaries`. To check: the text is
-  there exactly once in `engine.so` and `libvstdlib.so`, and its references are in the matching functions.
-- **Matches:** 1 in each Windows module.
+- **Signature (Linux):** the same text, once each in `engine.so` (`1825b391…`, `0x7d7b8c`) and `libvstdlib.so`
+  (`e75a31dd…`, `0x46955`). One function in each uses it: `0x5b6320`, called by `help` (`0x4060a0`), the list of
+  changed variables (`0x406d30`) and four more, and `0x29ec0`, called by `find` (`0x138b0`) alone (read in IDA).
+- **Matches:** 1 in each Windows module, 1 in each Linux one.
 - **How found:** a search for `%.80s` in the install's DLLs, then the references to the text and the
   callers of the two functions.
 - **Evidence:** vstdlib: `27779f06a656` (search_bytes), `821b96324e6b` (xrefs), `b3f8a3c0fa7b`
@@ -446,7 +447,7 @@ moving.
 - **Confidence:** `observed`.
 - **Status:** `verified in game` (Windows): `tests/game/help_text.cfg` prints the 363 characters of
   `m_customaccel`'s description whole from `help`, from the name alone and from `find`, where a build without
-  the fix stops after 80, and `sv_cheats`' short line is the same in both. Not run on Linux.
+  the fix stops after 80, and `sv_cheats`' short line is the same in both. The same on Linux (WSL, 2026-12-23).
 - **Not covered:** `cvarlist` has a format of its own and copies each description into a 128 byte buffer
   first (`0x10168080` for variables, `0x10168240` for commands, the copy in `0x10167fa0`; `4905ec6a15fa`,
   `b08eb5d7ad3e`), so its lines, and the file `cvarlist log` writes, still stop after 127 characters.

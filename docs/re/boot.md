@@ -11,9 +11,8 @@ is busy), [frontend.md](frontend.md) (the load hooks).
 | Windows | `bin/tier0.dll` | `51cae0fcafb86b4a2794365d87dd1ac8936c928d9cd473127dfa8cdc4c98bf1b` | opened in REA (Ghidra 12.2) |
 | Windows | `bin/engine.dll` | `a9c3aa414a063df575a8bc049dfcaf4841a7351089339f7d2c98ed75ef3d713f` | opened in REA (Ghidra 12.2) |
 
-Copies in `research/rea/bin/` were opened; the game folder was only read. Linux: not checked
-(no Linux binaries on the machine); the signatures are left empty there, so the boot screen
-stays off on Linux and reports why (port issue linked from the PR).
+Copies in `research/rea/bin/` were opened; the game folder was only read. Linux is under "The
+start-up stages" below (#1233).
 
 ---
 
@@ -68,6 +67,10 @@ Stages one boot logs, seconds from process start (the boot screen's bar table,
 | `InitGameSystems - End` | 9.83 |
 | `IGameSystem::PostInitAllSystems - Finish` | 10.06 |
 | first frame | about 10.2 |
+
+**Evidence on Linux** (hidden test copies under WSL, software Vulkan, 2026-12-23): the client's log
+says `the boot screen showed 6.631 s, 139 start-up stages, 20 presented, the bar at 100%`, and
+`startup picture: 4 files the client's`.
 
 The device exists from `SetMode`, so the render hook now hooks Present as soon as the DXVK
 device is found and the UI attaches then; the UI's window input is still attached only at the

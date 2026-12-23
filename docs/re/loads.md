@@ -13,8 +13,8 @@ Task #146. Format: [README](README.md). The fixes and their numbers are in
 Copies in `research/rea/bin/` were opened; the game folder was only read. Evidence bundle:
 `research/rea/loads-engine-windows.json` (gitignored).
 
-Linux: no Linux binaries were available on the machine this was done on (no native Linux
-install, no WSL distro with the game). Nothing below is checked on Linux; see each note.
+Linux: read later in IDA, in `bin/linux32/engine.so` (`1825b391ab3ac1c9…`) and
+`portal2/bin/linux32/client.so` (`4fac338d52f587c0…`); each note says what was read there.
 
 ---
 
@@ -63,7 +63,8 @@ What the numbers and the binary say:
 ### `ui_loadingscreen_fadein_time`, `ui_loadingscreen_transition_time`, `ui_loadingscreen_mintransition_time`
 
 - **Module:** `portal2/bin/client.dll` (Windows), the GameUI loading screen (BaseModUI's
-  `LoadingProgress`). Linux: assumed the same cvars in `client.so`, unverified.
+  `LoadingProgress`). Linux: `client.so` registers the same three (`0x6f5180`, IDA), with the
+  same flag (development only) and the defaults 1.0, 1.0 and 0.5.
 - **Function:** three client cvars the loading screen reads: how long it fades in from the
   last game frame, how long its transition runs, and the shortest time it stays up. The game
   marks them development-only (`help ui_loadingscreen_fadein_time` answers `"1.0" client`, but
@@ -74,7 +75,7 @@ What the numbers and the binary say:
   command path; off puts back the values read at install.
 - **Signature (Windows):** n/a, found by name. The names are in `client.dll` once each
   (`0x7efc44`, `0x7efc20`, `0x7efc64`, file offsets, by a byte scan of the hashed copy).
-- **Signature (Linux):** n/a, found by name; not checked.
+- **Signature (Linux):** n/a, found by name (registered at `0x6f5180`).
 - **Matches:** n/a.
 - **How found:** SourceAutoRecord's fast-load preset sets the same three (reference only, no code
   taken). Confirmed in the game: `help` shows them as client cvars, and the timings above change
@@ -83,14 +84,15 @@ What the numbers and the binary say:
   analysing `client.dll`, so the code that reads them isn't described from the binary.
 - **Confidence:** `observed` (runtime) for what they change; `inferred` for which wait each one
   controls (from the names).
-- **Status:** `verified in game` on Windows (the bench); Linux unverified.
+- **Status:** `verified in game` on Windows (the bench). On Linux all three read 0 at the main menu
+  with the row on.
 - **Risks:** a renamed or removed cvar leaves the row unavailable with a `p2sr_status` issue. If
   the game ever archives them, the zero would be saved to the profile's config; the row puts
   the originals back when it is switched off and when the client shuts down.
 
 ### `CEngineVGui::UpdateProgressBar` (the progress repaint)
 
-- **Module:** `bin/engine.dll` (Windows); Linux: `engine.so`, slot inferred (#187).
+- **Module:** `bin/engine.dll` (Windows); Linux: `engine.so`, `0x58bac0`.
 - **Function:** `CEngineVGui::UpdateProgressBar( progress )` at `0x10217960` (RVA `0x217960`),
   the only entry at slot 26 of CEngineVGui's vtable (`0x1039d454`, the vtable the constructor at
   `0x10342b35` stores into the `VEngineVGui001` object at `0x10443ea8`). It returns at once
@@ -107,7 +109,7 @@ What the numbers and the binary say:
 - **Signature (Windows):** none now; the slot is 26 (`docs/re/frontend.md`). The scan #146
   used, kept for reference: `55 8B EC 51 83 3D ? ? ? ? 00 56 8B F1 0F 84 ? ? ? ? FF 15 ? ? ? ? 84 C0 0F 84 ? ? ? ? 8B 0D ? ? ? ? 8B 01 8B 90 A4 00 00 00 FF D2 84 C0 0F 85 ? ? ? ? 83 3D ? ? ? ? 00 0F 84 ? ? ? ? 8B 86 9C 00 00 00`
   (the prologue through the read of the last progress at `+0x9c`).
-- **Signature (Linux):** slot 27, inferred (#187).
+- **Signature (Linux):** slot 27, read in the binary (`docs/re/frontend.md`).
 - **Matches:** 1 in the hashed `engine.dll` (byte scan of the file); the function's address
   appears once in the module (`0x1039d4bc`, slot 26).
 - **How found:** `VEngineVGui001` (`0x1039e074`) is referenced once, by the interface
@@ -123,15 +125,16 @@ What the numbers and the binary say:
   draws and presents a frame (it is what the repaint loop calls; not decompiled further).
 - **Status:** `verified` on Windows (static), and in the game through `tests/game/fast_loads.ps1`
   (the hook installs, loads finish and count the same ticks; one changelevel with the row on
-  let 8 repaints through and skipped about 14,000 calls). Linux:
-  `unverified: needs the Linux binaries`.
+  let 8 repaints through and skipped about 14,000 calls).
+  Linux: static, and hooked in the game (`p2sr_status` shows `load hooks: hooked`).
 - **Risks:** a game update that reorders `IEngineVGui`: the load hooks then stay off and so
   does this row, with a `p2sr_status` line.
 
 ### `fps_max` during a load (`load_uncap`)
 
 - **Module:** `bin/engine.dll` (Windows, `49ac3268…`): the cvar and the config writer. Linux:
-  the same cvar by name in `engine.so`, unverified.
+  the same cvar in `engine.so`, registered with no flags at `0x266130`; the cap (`0x579230`, IDA)
+  keeps the same lower bound of 30 with `sv_cheats 0`, and lets 0 through.
 - **Function:** `fps_max` is the engine's frame cap. With `sv_cheats 0` the engine keeps it at
   30 or above, or 0 (the string at `0x10394d80` says so), so 0 is the uncapped value a player
   may set. The load call itself runs without frames (frontend.md, "The load hooks"); the frames
@@ -156,7 +159,7 @@ What the numbers and the binary say:
   unless something set fps_max since. Both happen in the frame event, never inside the load call.
   Off, `p2sr_performance 0` and the client's shutdown put the value back at once.
 - **Signature (Windows):** n/a, found by name.
-- **Signature (Linux):** n/a, found by name; not checked.
+- **Signature (Linux):** n/a, found by name.
 - **Matches:** n/a.
 - **How found:** SourceAutoRecord's `sar_loads_uncap` sets `fps_max 0` when its session ends
   and puts the old value back at the next sign-on (reference only, no code taken). REA on the
@@ -167,7 +170,7 @@ What the numbers and the binary say:
   `Host_ReadConfiguration` `ev_353456ee5112`. In the game: `tests/game/load_uncap.ps1`.
 - **Confidence:** `observed` (runtime) for the flags and for the value during and after loads;
   `observed` (static) for the shutdown order.
-- **Status:** `verified in game` on Windows; Linux unverified.
+- **Status:** `verified in game` on Windows and Linux (`tests/game/load_uncap.ps1`).
 - **Risks:** a game update that archives fps_max: the row puts the value back on the first
   frame after a load and at shutdown, but a quit inside the load's own frames would then save
   the 0.

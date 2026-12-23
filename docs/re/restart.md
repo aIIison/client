@@ -131,8 +131,8 @@ The question: does the stock game let orange (the online guest) restart a coop c
   pause menu depends on it.
 - **Status:** verified (static, Windows). The guest's side is unverified in game: online coop
   with two clients can't be run hidden here. Split screen (both players on the host) was run
-  hidden: `tests/game/coop_guest_restart.cfg` (#993). Linux: unverified, needs the Linux
-  `server.so` and `client.so` (the same command strings; check that the handler's
-  `mp_restart_level` branch has no player test).
+  hidden, on Windows and Linux: `tests/game/coop_guest_restart.cfg` (#993). Linux, static: in `server.so`
+  the handler is `0x9a2200`, and its `mp_restart_level` branch (`0x9a2f0e`) flushes the statistics
+  of a match session and calls `ChangeLevel` with the current map, with no player test (IDA).
 - **Risks:** a game update that made the command host-only would make a guest's chamber
   restart do nothing; the guest then gets the "didn't restart" toast, nothing breaks.

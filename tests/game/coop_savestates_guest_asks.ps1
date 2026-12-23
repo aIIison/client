@@ -3,7 +3,7 @@
 # coop_savestates_guest_asks_host.cfg and coop_savestates_guest_asks_guest.cfg as two hidden copies through
 # scripts/coop_test.ps1, then compares both consoles: after a load, the host's own or one its guest asked for,
 # both games have the same splits and time, and a guest's request works only while the host allows it.
-# Exit code 0 when every check passed. Windows only for now.
+# Exit code 0 when every check passed.
 #
 #   pwsh tests/game/coop_savestates_guest_asks.ps1
 param(

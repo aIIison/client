@@ -445,6 +445,7 @@ after that. Slots were matched to the Windows ones above by their bodies.
 | `engine_sound_stop_all_slot` | engine | slot 9 |
 | `engine_frame_timing` | engine, `7CEngine` vtable `0x7b9e84` | the frame clock at `+0x10` |
 | `audio_*_slot` | vaudio_miles, `7CVAudio` vtable `0x2533c` | slots 2 and 3, after GCC's two destructors: `0x89a0` makes a 64 byte MP3 decoder, `0x8940` deletes one |
+| `audio_decoder_popped_bytes` | none | Windows only: it checks that both slots pop their own arguments, as MSVC's member functions do. In GCC's convention the caller pops them, so there is nothing to compare |
 | `bink_*_export` | valve_avi, which has Bink built in | `BinkOpen` `0x442b0`, `BinkClose` `0x44bc0`. `engine.so` has a copy too, which plays no video in a level |
 
 - **Status:** verified in game (`tests/game/cm_savestates.cfg`, with and without sound, and in
