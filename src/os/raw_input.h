@@ -6,14 +6,9 @@
 #include <cstring>
 #include <memory>
 
-// the mouse's raw input on a thread of its own (#1162, docs/re/raw_mouse.md),
-// next to os.h like folder_watch.h. the game's input system reads every mouse
-// report on the game thread, one WM_INPUT and one GetRawInputData call each:
-// a 4000 Hz mouse costs thousands of messages a second there. this thread
-// takes the mouse's raw input for the process instead, reads it in batches
-// with GetRawInputBuffer and sums the deltas for the game thread to take.
-// the decoding below is plain code, so its tests run on every OS; the thread
-// is Windows only (raw_input_windows.cpp) and never starts on Linux.
+// the mouse's raw input on a thread of its own, so a 4000 Hz mouse doesn't cost the game thread
+// thousands of messages a second (docs/re/raw_mouse.md). the decoding is plain code, so its tests
+// run on every OS; the thread is Windows only (raw_input_windows.cpp) and never starts on Linux.
 namespace p2sr::os {
 
 	// the parts of RAWINPUT the decoding reads, by the Windows SDK's values
@@ -26,7 +21,13 @@ namespace p2sr::os {
 		// (its handle and WPARAM are 8 bytes each). GetRawInputData doesn't.
 		constexpr std::uint32_t header_size{ 16 };
 		constexpr std::uint32_t header_size_wow64{ 24 };
-		constexpr std::uint32_t mouse_size{ 24 };  // sizeof( RAWMOUSE ): flags, buttons, raw buttons, x, y, extra
+
+		// RAWMOUSE and where its fields are.
+		constexpr std::uint32_t mouse_size{ 24 };
+		constexpr std::size_t   button_flags_offset{ 4 };
+		constexpr std::size_t   button_data_offset{ 6 };
+		constexpr std::size_t   x_offset{ 12 };
+		constexpr std::size_t   y_offset{ 16 };
 
 		// RAWMOUSE's usButtonFlags.
 		constexpr std::uint16_t left_down{ 0x0001 };
@@ -53,13 +54,12 @@ namespace p2sr::os {
 		std::int16_t  m_button_data;  // the wheel's delta while wheel or hwheel is set
 	};
 
-	// calls visit( record ) for each mouse report among the count records of
-	// a GetRawInputBuffer read, laid out with the given header size; other
-	// devices' records are stepped over. stops at a record that doesn't fit.
-	// returns how many records were stepped through.
+	// calls visit( record ) for each mouse report among the count records of a GetRawInputBuffer
+	// read, laid out with the given header size; other devices' records are stepped over. stops at
+	// a record that doesn't fit. returns how many records were stepped through.
 	template < typename visit_t >
 	std::uint32_t for_each_raw_mouse( const std::uint8_t* data, std::size_t size, std::uint32_t count,
-	                                  std::uint32_t header_size, const visit_t& visit ) noexcept {
+	                                  std::uint32_t header_size, visit_t&& visit ) noexcept {
 		// NEXTRAWINPUTBLOCK: records start on pointer-size boundaries.
 		const std::size_t align = header_size == raw_input::header_size_wow64 ? 8 : 4;
 		std::size_t       offset{ };
@@ -69,6 +69,7 @@ namespace p2sr::os {
 			if( !data || offset > size || size - offset < header_size )
 				break;
 
+			// the header starts with the device's type and the record's size.
 			std::uint32_t type{ };
 			std::uint32_t record_size{ };
 			std::memcpy( &type, data + offset, sizeof( type ) );
@@ -81,14 +82,14 @@ namespace p2sr::os {
 				if( record_size < header_size + raw_input::mouse_size )
 					break;
 
-				// RAWMOUSE: usFlags, padding, usButtonFlags (4), usButtonData
-				// (6), ulRawButtons, lLastX (12), lLastY (16).
 				const std::uint8_t* mouse = data + offset + header_size;
 				raw_mouse_record_t  record{ };
-				std::memcpy( &record.m_button_flags, mouse + 4, sizeof( record.m_button_flags ) );
-				std::memcpy( &record.m_button_data, mouse + 6, sizeof( record.m_button_data ) );
-				std::memcpy( &record.m_x, mouse + 12, sizeof( record.m_x ) );
-				std::memcpy( &record.m_y, mouse + 16, sizeof( record.m_y ) );
+				std::memcpy( &record.m_button_flags, mouse + raw_input::button_flags_offset,
+				             sizeof( record.m_button_flags ) );
+				std::memcpy( &record.m_button_data, mouse + raw_input::button_data_offset,
+				             sizeof( record.m_button_data ) );
+				std::memcpy( &record.m_x, mouse + raw_input::x_offset, sizeof( record.m_x ) );
+				std::memcpy( &record.m_y, mouse + raw_input::y_offset, sizeof( record.m_y ) );
 				visit( record );
 			}
 
@@ -108,11 +109,12 @@ namespace p2sr::os {
 
 			for( ;; ) {
 				const std::uint32_t sum_x = static_cast< std::uint32_t >( packed ) + static_cast< std::uint32_t >( x );
-
 				const std::uint32_t sum_y = static_cast< std::uint32_t >( packed >> 32 ) +
 				                            static_cast< std::uint32_t >( y );
-				if( m_packed.compare_exchange_weak( packed, ( static_cast< std::uint64_t >( sum_y ) << 32 ) | sum_x,
-				                                    std::memory_order_acq_rel, std::memory_order_relaxed ) )
+				const std::uint64_t sums = ( static_cast< std::uint64_t >( sum_y ) << 32 ) | sum_x;
+
+				if( m_packed.compare_exchange_weak( packed, sums, std::memory_order_acq_rel,
+				                                    std::memory_order_relaxed ) )
 					return;
 			}
 		}
@@ -168,25 +170,26 @@ namespace p2sr::os {
 		std::uint32_t m_wparam;
 	};
 
-	// what Windows' double click depends on: GetDoubleClickTime, the
-	// SM_CXDOUBLECLK x SM_CYDOUBLECLK box, whether the window's class has
-	// CS_DBLCLKS, and SM_SWAPBUTTON (the left and right messages trade
-	// places; raw input reports the physical buttons).
+	// when and where a report came in.
+	struct mouse_moment_t {
+		std::uint32_t m_time_ms;  // GetTickCount's clock
+		std::int32_t  m_x;        // the cursor
+		std::int32_t  m_y;
+		std::uint32_t m_modifiers;  // MK_SHIFT and MK_CONTROL as they are
+	};
+
+	// what Windows' double click depends on: its time and its box.
 	struct legacy_mouse_rules_t {
 		std::uint32_t m_double_click_ms;
 		std::int32_t  m_double_click_width;
 		std::int32_t  m_double_click_height;
-		bool          m_double_clicks;
-		bool          m_swapped;
+		bool          m_double_clicks;  // the window's class has CS_DBLCLKS
+		bool          m_swapped;        // SM_SWAPBUTTON: the left and right messages trade places
 	};
 
-	// the legacy button and wheel messages Windows would have made for raw
-	// reports, for the time the thread registers the mouse with
-	// RIDEV_NOLEGACY and Windows makes none. it tracks the buttons held (the
-	// MK_ flags every message carries) and the last press, for double
-	// clicks: a press of the same button within the time and the box of the
-	// last one is a double click, and the press after a double click starts
-	// over, as Windows does it. the thread's own state; not thread safe.
+	// the legacy button and wheel messages Windows would have made for raw reports, while the mouse is
+	// registered with RIDEV_NOLEGACY and it makes none. it tracks the buttons held, which every message
+	// carries, and the last press for double clicks. the thread's own state; not thread safe.
 	class LegacyMouse {
 	public:
 		// start from the buttons held now (MK_ flags), with no last press.
@@ -199,40 +202,37 @@ namespace p2sr::os {
 			return m_buttons;
 		}
 
-		// the messages for one report at time_ms (GetTickCount's clock) with
-		// the cursor at x, y, in Windows' order: each button's press, then its
-		// release, left to the second X button, then the wheel and the
-		// horizontal wheel. modifiers are MK_SHIFT and MK_CONTROL as they
-		// are. out holds legacy_mouse::max_per_report; returns how many.
-		std::size_t translate( const raw_mouse_record_t& record, std::uint32_t time_ms, std::int32_t x, std::int32_t y,
-		                       std::uint32_t modifiers, const legacy_mouse_rules_t& rules,
-		                       legacy_mouse_message_t* out ) noexcept {
+		// one report's messages in Windows' order: each button's press, then its
+		// release, left to the second X button, then the wheel and the horizontal
+		// wheel. out holds legacy_mouse::max_per_report; returns how many.
+		std::size_t translate( const raw_mouse_record_t& record, const mouse_moment_t& moment,
+		                       const legacy_mouse_rules_t& rules, legacy_mouse_message_t* out ) noexcept {
 			std::size_t count{ };
 
 			for( std::size_t button = 0; button < button_count; ++button ) {
-				const button_t& physical = buttons_table[ button ];
-
 				// swapped buttons: the left one's reports make right-button
 				// messages and the other way round.
-				const button_t& logical = rules.m_swapped && button < 2 ? buttons_table[ 1 - button ] : physical;
+				const button_t& physical = buttons_table[ button ];
+				const bool      swapped  = rules.m_swapped && button < 2;
+				const button_t& logical  = swapped ? buttons_table[ 1 - button ] : physical;
 
 				if( record.m_button_flags & physical.m_down ) {
 					m_buttons |= logical.m_mk;
-					out[ count++ ] = { press( button_index( logical ), time_ms, x, y, rules ),
-					                   wparam( logical, modifiers ) };
+					out[ count++ ] = { press( button_index( logical ), moment, rules ),
+					                   wparam( logical, moment.m_modifiers ) };
 				}
 
 				if( record.m_button_flags & physical.m_up ) {
 					m_buttons &= ~logical.m_mk;
-					out[ count++ ] = { logical.m_up_message, wparam( logical, modifiers ) };
+					out[ count++ ] = { logical.m_up_message, wparam( logical, moment.m_modifiers ) };
 				}
 			}
 
 			if( record.m_button_flags & raw_input::wheel )
-				out[ count++ ] = { legacy_mouse::wheel, wheel_wparam( record.m_button_data, modifiers ) };
+				out[ count++ ] = { legacy_mouse::wheel, wheel_wparam( record.m_button_data, moment.m_modifiers ) };
 
 			if( record.m_button_flags & raw_input::hwheel )
-				out[ count++ ] = { legacy_mouse::hwheel, wheel_wparam( record.m_button_data, modifiers ) };
+				out[ count++ ] = { legacy_mouse::hwheel, wheel_wparam( record.m_button_data, moment.m_modifiers ) };
 
 			return count;
 		}
@@ -250,18 +250,20 @@ namespace p2sr::os {
 
 		static constexpr std::size_t button_count{ 5 };
 		static constexpr std::size_t no_button{ button_count };
-		static constexpr button_t    buttons_table[ button_count ]{
-            { raw_input::left_down, raw_input::left_up, legacy_mouse::mk_left, legacy_mouse::left_down,
-		         legacy_mouse::left_up, legacy_mouse::left_double, 0 },
-            { raw_input::right_down, raw_input::right_up, legacy_mouse::mk_right, legacy_mouse::right_down,
-		         legacy_mouse::right_up, legacy_mouse::right_double, 0 },
-            { raw_input::middle_down, raw_input::middle_up, legacy_mouse::mk_middle, legacy_mouse::middle_down,
-		         legacy_mouse::middle_up, legacy_mouse::middle_double, 0 },
-            { raw_input::x1_down, raw_input::x1_up, legacy_mouse::mk_x1, legacy_mouse::x_down, legacy_mouse::x_up,
-		         legacy_mouse::x_double, 1 },
-            { raw_input::x2_down, raw_input::x2_up, legacy_mouse::mk_x2, legacy_mouse::x_down, legacy_mouse::x_up,
-		         legacy_mouse::x_double, 2 },
-        };
+
+		// each row in button_t's order.
+		static constexpr button_t buttons_table[ button_count ]{
+		    { raw_input::left_down, raw_input::left_up, legacy_mouse::mk_left, legacy_mouse::left_down,
+		      legacy_mouse::left_up, legacy_mouse::left_double, 0 },
+		    { raw_input::right_down, raw_input::right_up, legacy_mouse::mk_right, legacy_mouse::right_down,
+		      legacy_mouse::right_up, legacy_mouse::right_double, 0 },
+		    { raw_input::middle_down, raw_input::middle_up, legacy_mouse::mk_middle, legacy_mouse::middle_down,
+		      legacy_mouse::middle_up, legacy_mouse::middle_double, 0 },
+		    { raw_input::x1_down, raw_input::x1_up, legacy_mouse::mk_x1, legacy_mouse::x_down, legacy_mouse::x_up,
+		      legacy_mouse::x_double, 1 },
+		    { raw_input::x2_down, raw_input::x2_up, legacy_mouse::mk_x2, legacy_mouse::x_down, legacy_mouse::x_up,
+		      legacy_mouse::x_double, 2 },
+		};
 
 		static std::size_t button_index( const button_t& button ) noexcept {
 			return static_cast< std::size_t >( &button - buttons_table );
@@ -277,27 +279,34 @@ namespace p2sr::os {
 			       ( modifiers & ( legacy_mouse::mk_shift | legacy_mouse::mk_control ) );
 		}
 
-		// the press's message: a double click when it repeats the last press
-		// in time and place (Windows' box is centred on the first press and
-		// leaves out its right and bottom edges).
-		std::uint32_t press( std::size_t button, std::uint32_t time_ms, std::int32_t x, std::int32_t y,
-		                     const legacy_mouse_rules_t& rules ) noexcept {
-			const button_t&    pressed     = buttons_table[ button ];
+		// the box around the last press. Windows leaves out its right and bottom edges.
+		bool near_last_press( const mouse_moment_t& moment, const legacy_mouse_rules_t& rules ) const noexcept {
 			const std::int32_t half_width  = rules.m_double_click_width / 2;
 			const std::int32_t half_height = rules.m_double_click_height / 2;
 
-			const bool repeat = rules.m_double_clicks && m_last_button == button &&
-			                    time_ms - m_last_time < rules.m_double_click_ms && x >= m_last_x - half_width &&
-			                    x < m_last_x + half_width && y >= m_last_y - half_height && y < m_last_y + half_height;
-			if( repeat ) {
+			const bool in_width  = moment.m_x >= m_last_x - half_width && moment.m_x < m_last_x + half_width;
+			const bool in_height = moment.m_y >= m_last_y - half_height && moment.m_y < m_last_y + half_height;
+
+			return in_width && in_height;
+		}
+
+		// the press's message: a double click when it repeats the last press in time
+		// and place. the press after a double click starts over.
+		std::uint32_t press( std::size_t button, const mouse_moment_t& moment,
+		                     const legacy_mouse_rules_t& rules ) noexcept {
+			const button_t& pressed = buttons_table[ button ];
+			const bool      in_time = moment.m_time_ms - m_last_time < rules.m_double_click_ms;
+
+			const bool again = m_last_button == button && in_time && near_last_press( moment, rules );
+			if( rules.m_double_clicks && again ) {
 				m_last_button = no_button;
 				return pressed.m_double_message;
 			}
 
 			m_last_button = button;
-			m_last_time   = time_ms;
-			m_last_x      = x;
-			m_last_y      = y;
+			m_last_time   = moment.m_time_ms;
+			m_last_x      = moment.m_x;
+			m_last_y      = moment.m_y;
 
 			return pressed.m_down_message;
 		}
@@ -309,17 +318,9 @@ namespace p2sr::os {
 		std::int32_t  m_last_y{ };
 	};
 
-	// the thread that owns the mouse's raw input (Windows; on Linux start
-	// fails and nothing runs). while it runs, the mouse's raw input goes to
-	// its own message-only window instead of the game's, registered as the
-	// game registers it (usage page 1, usage 2, RIDEV_INPUTSINK). it reads
-	// the reports in batches and adds their deltas to the RawMouseDeltas it
-	// was given, only while the game's window is in the foreground: what
-	// arrives while another window has it is dropped. while the game holds
-	// the mouse (set_game_capture) and its window is in the foreground, it
-	// adds RIDEV_NOLEGACY, so Windows makes no WM_MOUSEMOVE or button
-	// messages, and posts the button and wheel messages to the game's window
-	// itself (LegacyMouse).
+	// the thread that owns the mouse's raw input (docs/re/raw_mouse.md); on Linux start fails.
+	// the reports go to its own window and their deltas to the RawMouseDeltas it was given
+	// while the game is in front; button and wheel messages it posts itself (LegacyMouse).
 	class RawInputThread {
 	public:
 		RawInputThread( );
@@ -356,8 +357,8 @@ namespace p2sr::os {
 		// why the last start failed, or null.
 		const char* problem( ) const noexcept;
 
-		// what the game had registered for the mouse when the thread
-		// started, for p2sr_status: its flags, and whether there was one.
+		// what the game had registered for the mouse when the thread started:
+		// whether there was anything, and its flags.
 		bool          game_registered( ) const noexcept;
 		std::uint32_t game_flags( ) const noexcept;
 

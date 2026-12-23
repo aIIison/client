@@ -1,8 +1,7 @@
 #include "restart_cover.h"
 
-// no cover window on Linux: the game shows its switching screen,
-// waits the core's 3 s for a cover that never comes, and quits; the new
-// game's boot screen follows.
+// no cover window on Linux: the game shows its switching screen, waits the core's
+// 3 s for a cover that never comes, and quits; the new boot screen follows.
 namespace p2sr::os {
 	void name_restart_cover( const std::string&, float ) {
 	}

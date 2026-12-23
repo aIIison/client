@@ -7,8 +7,8 @@ namespace p2sr::os {
 	const char* const dxvk_module_name  = "libdxvk_d3d9.so";
 	const char* const bundled_dxvk_file = "dxvk/libdxvk_d3d9.so";
 
-	// docs/re/renderer.md, "The bundled DXVK-native": without it the
-	// library throws while the device is created.
+	// DXVK-native 3.0 picks its window system by this when the device is created, and
+	// throws without it; the game's own 2.0 has SDL2 linked in (docs/re/renderer.md).
 	const char* const dxvk_environment_name  = "DXVK_WSI_DRIVER";
 	const char* const dxvk_environment_value = "SDL2";
 }

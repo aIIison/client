@@ -85,6 +85,22 @@ namespace p2sr::os {
 			}
 		}
 
+		// the button a press or release is about: 0 left, 1 right, 2 middle.
+		std::int32_t button_of( UINT message ) noexcept {
+			switch( message ) {
+			case WM_LBUTTONDOWN:
+			case WM_LBUTTONDBLCLK:
+			case WM_LBUTTONUP:
+				return 0;
+			case WM_RBUTTONDOWN:
+			case WM_RBUTTONDBLCLK:
+			case WM_RBUTTONUP:
+				return 1;
+			default:
+				return 2;
+			}
+		}
+
 		// fill an event from a message; false for messages the UI ignores.
 		bool translate( UINT message, WPARAM wparam, LPARAM lparam, input_event_t& event ) noexcept {
 			event             = { };
@@ -104,9 +120,7 @@ namespace p2sr::os {
 			case WM_RBUTTONDBLCLK:
 			case WM_MBUTTONDBLCLK:
 				event.m_kind   = input_kind_t::mouse_down;
-				event.m_button = ( message == WM_LBUTTONDOWN || message == WM_LBUTTONDBLCLK )   ? 0
-				                 : ( message == WM_RBUTTONDOWN || message == WM_RBUTTONDBLCLK ) ? 1
-				                                                                                : 2;
+				event.m_button = button_of( message );
 				event.m_x      = GET_X_LPARAM( lparam );
 				event.m_y      = GET_Y_LPARAM( lparam );
 
@@ -115,7 +129,7 @@ namespace p2sr::os {
 			case WM_RBUTTONUP:
 			case WM_MBUTTONUP:
 				event.m_kind   = input_kind_t::mouse_up;
-				event.m_button = message == WM_LBUTTONUP ? 0 : message == WM_RBUTTONUP ? 1 : 2;
+				event.m_button = button_of( message );
 				event.m_x      = GET_X_LPARAM( lparam );
 				event.m_y      = GET_Y_LPARAM( lparam );
 
@@ -169,12 +183,15 @@ namespace p2sr::os {
 		}
 
 		LRESULT CALLBACK window_procedure( HWND window, UINT message, WPARAM wparam, LPARAM lparam ) {
+			// what the listener takes stops here, but for the few the game always gets.
 			const input_fn_t listener = g_listener.load( std::memory_order_acquire );
 			input_event_t    event;
 
-			if( listener && translate( message, wparam, lparam, event ) &&
-			    listener( g_context.load( std::memory_order_relaxed ), event ) && !always_reaches_game( event.m_kind ) )
-				return 0;
+			if( listener && translate( message, wparam, lparam, event ) ) {
+				const bool taken = listener( g_context.load( std::memory_order_relaxed ), event );
+				if( taken && !always_reaches_game( event.m_kind ) )
+					return 0;
+			}
 
 			return CallWindowProcW( g_previous.load( std::memory_order_acquire ), window, message, wparam, lparam );
 		}
@@ -184,9 +201,8 @@ namespace p2sr::os {
 			       GetWindowLongPtrW( window, GWLP_WNDPROC ) == reinterpret_cast< LONG_PTR >( &window_procedure );
 		}
 
-		// put ours first in the window's chain. SetWindowLongPtrW is safe
-		// from any thread of the owning process; the handler below is
-		// published before ours goes in, so a message in between finds it.
+		// put ours first in the window's chain. the handler below is published before
+		// ours goes in, so a message in between finds it.
 		bool install( HWND window ) noexcept {
 			g_previous.store( reinterpret_cast< WNDPROC >( GetWindowLongPtrW( window, GWLP_WNDPROC ) ),
 			                  std::memory_order_release );
@@ -199,6 +215,61 @@ namespace p2sr::os {
 
 			g_previous.store( reinterpret_cast< WNDPROC >( previous ), std::memory_order_release );
 			return true;
+		}
+
+		// the embedded pixels as a 32-bit bitmap with alpha; null when it can't be made.
+		HBITMAP make_icon_colours( ) noexcept {
+			BITMAPV5HEADER header{ };
+			header.bV5Size        = sizeof( header );
+			header.bV5Width       = app_icon_size;
+			header.bV5Height      = -app_icon_size;  // top-down rows
+			header.bV5Planes      = 1;
+			header.bV5BitCount    = 32;
+			header.bV5Compression = BI_BITFIELDS;
+			header.bV5RedMask     = 0x00ff0000;
+			header.bV5GreenMask   = 0x0000ff00;
+			header.bV5BlueMask    = 0x000000ff;
+			header.bV5AlphaMask   = 0xff000000;
+
+			void*         pixels{ };
+			const HDC     screen  = GetDC( nullptr );
+			const HBITMAP colours = CreateDIBSection( screen, reinterpret_cast< const BITMAPINFO* >( &header ),
+			                                          DIB_RGB_COLORS, &pixels, nullptr, 0 );
+			ReleaseDC( nullptr, screen );
+
+			if( !colours )
+				return nullptr;
+
+			// RGBA to BGRA.
+			auto* out = static_cast< std::uint8_t* >( pixels );
+
+			for( int i = 0; i < app_icon_size * app_icon_size; ++i ) {
+				out[ i * 4 + 0 ] = app_icon_rgba[ i * 4 + 2 ];
+				out[ i * 4 + 1 ] = app_icon_rgba[ i * 4 + 1 ];
+				out[ i * 4 + 2 ] = app_icon_rgba[ i * 4 + 0 ];
+				out[ i * 4 + 3 ] = app_icon_rgba[ i * 4 + 3 ];
+			}
+
+			return colours;
+		}
+
+		HICON make_app_icon( ) noexcept {
+			const HBITMAP colours = make_icon_colours( );
+			if( !colours )
+				return nullptr;
+
+			const HBITMAP mask = CreateBitmap( app_icon_size, app_icon_size, 1, 1, nullptr );
+			if( !mask ) {
+				DeleteObject( colours );
+				return nullptr;
+			}
+
+			ICONINFO    info{ TRUE, 0, 0, mask, colours };
+			const HICON icon = CreateIconIndirect( &info );
+			DeleteObject( colours );
+			DeleteObject( mask );
+
+			return icon;
 		}
 	}
 
@@ -265,56 +336,9 @@ namespace p2sr::os {
 		if( !window || !IsWindow( static_cast< HWND >( window ) ) )
 			return false;
 
-		// made once from the embedded pixels; the window keeps using it for
-		// the process's life, so it is never destroyed.
-		static const HICON icon = [] {
-			BITMAPV5HEADER header{ };
-			header.bV5Size        = sizeof( header );
-			header.bV5Width       = app_icon_size;
-			header.bV5Height      = -app_icon_size;  // top-down rows
-			header.bV5Planes      = 1;
-			header.bV5BitCount    = 32;
-			header.bV5Compression = BI_BITFIELDS;
-			header.bV5RedMask     = 0x00ff0000;
-			header.bV5GreenMask   = 0x0000ff00;
-			header.bV5BlueMask    = 0x000000ff;
-			header.bV5AlphaMask   = 0xff000000;
-
-			void*     pixels{ };
-			const HDC screen = GetDC( nullptr );
-			HBITMAP colour = CreateDIBSection( screen, reinterpret_cast< const BITMAPINFO* >( &header ), DIB_RGB_COLORS,
-			                                   &pixels, nullptr, 0 );
-			ReleaseDC( nullptr, screen );
-
-			HBITMAP mask = CreateBitmap( app_icon_size, app_icon_size, 1, 1, nullptr );
-			if( !colour || !pixels || !mask ) {
-				if( colour )
-					DeleteObject( colour );
-
-				if( mask )
-					DeleteObject( mask );
-
-				return HICON{ };
-			}
-
-			// RGBA to BGRA.
-			auto* out = static_cast< std::uint8_t* >( pixels );
-
-			for( int i = 0; i < app_icon_size * app_icon_size; ++i ) {
-				out[ i * 4 + 0 ] = app_icon_rgba[ i * 4 + 2 ];
-				out[ i * 4 + 1 ] = app_icon_rgba[ i * 4 + 1 ];
-				out[ i * 4 + 2 ] = app_icon_rgba[ i * 4 + 0 ];
-				out[ i * 4 + 3 ] = app_icon_rgba[ i * 4 + 3 ];
-			}
-
-			ICONINFO    info{ TRUE, 0, 0, mask, colour };
-			const HICON made = CreateIconIndirect( &info );
-			DeleteObject( colour );
-			DeleteObject( mask );
-
-			return made;
-		}( );
-
+		// made once; the window keeps using it for the process's life, so it is never
+		// destroyed.
+		static const HICON icon = make_app_icon( );
 		if( !icon )
 			return false;
 
@@ -331,13 +355,15 @@ namespace p2sr::os {
 		// the virtual key of a letter is its capital; lParam holds a repeat
 		// count of 1 and the scan code, and a release sets bits 30 and 31.
 		const WPARAM key  = static_cast< WPARAM >( letter - 'a' + 'A' );
-		const LPARAM down = 1 | static_cast< LPARAM >( MapVirtualKeyW( static_cast< UINT >( key ), MAPVK_VK_TO_VSC )
-		                                               << 16 );
+		const UINT   scan = MapVirtualKeyW( static_cast< UINT >( key ), MAPVK_VK_TO_VSC );
+		const LPARAM down = 1 | static_cast< LPARAM >( scan << 16 );
 		const LPARAM up   = down | static_cast< LPARAM >( 0xC0000000u );
 
-		return ( post == key_post_t::release ||
-		         PostMessageW( static_cast< HWND >( window ), WM_KEYDOWN, key, down ) ) &&
-		       ( post == key_post_t::press || PostMessageW( static_cast< HWND >( window ), WM_KEYUP, key, up ) );
+		const HWND handle = static_cast< HWND >( window );
+		if( post != key_post_t::release && !PostMessageW( handle, WM_KEYDOWN, key, down ) )
+			return false;
+
+		return post == key_post_t::press || PostMessageW( handle, WM_KEYUP, key, up );
 	}
 
 	bool window_client_size( void* window, std::int32_t& width, std::int32_t& height ) noexcept {

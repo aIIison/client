@@ -4,10 +4,9 @@
 #include <cstring>
 #include <string>
 
-// handing things to the desktop: a web page to the system browser, a folder
-// to the file manager, text to and from the clipboard. next to os.h, which stays unchanged, like http.h.
-// both start the other program and return at once: the game thread never
-// waits for it.
+// handing things to the desktop: a web page to the system browser, a folder to the
+// file manager, text to and from the clipboard. a program is started and never
+// waited for.
 namespace p2sr::os {
 	// whether text is a URL open_url accepts: http:// or https://, a host,
 	// and nothing the shell could read as more than one argument (no space,
@@ -16,16 +15,20 @@ namespace p2sr::os {
 		if( !url )
 			return false;
 
-		const std::size_t scheme = std::strncmp( url, "https://", 8 ) == 0  ? 8
-		                           : std::strncmp( url, "http://", 7 ) == 0 ? 7
-		                                                                    : 0;
+		std::size_t scheme = 0;
+
+		if( std::strncmp( url, "https://", 8 ) == 0 )
+			scheme = 8;
+		else if( std::strncmp( url, "http://", 7 ) == 0 )
+			scheme = 7;
+
+		// a host has to follow.
 		if( scheme == 0 || url[ scheme ] == '\0' || url[ scheme ] == '/' )
 			return false;
 
 		for( const char* at = url; *at; ++at ) {
 			const auto character = static_cast< unsigned char >( *at );
-			if( character <= ' ' || character == 0x7F || character == '"' || character == '\'' || character == '\\' ||
-			    character == '`' )
+			if( character <= ' ' || character == 0x7F || std::strchr( "\"'\\`", *at ) )
 				return false;
 		}
 

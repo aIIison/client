@@ -20,6 +20,7 @@
 #include <cstring>
 #include <filesystem>
 #include <fstream>
+#include <functional>
 #include <initializer_list>
 #include <string>
 #include <system_error>
@@ -105,6 +106,27 @@ namespace p2sr::tests {
 			       !os::allocate_pages( 0, os::protection_t::read );
 		}
 
+		struct module_walk_t {
+			std::uintptr_t m_self;
+			std::size_t    m_count;
+			bool           m_found;
+			bool           m_named;
+		};
+
+		bool note_module( const os::module_info_t& module, void* data ) {
+			auto& walk = *static_cast< module_walk_t* >( data );
+			++walk.m_count;
+			walk.m_found = walk.m_found || ( module.m_base == walk.m_self && module.m_size > 0 );
+			walk.m_named = walk.m_named && module.m_path;
+
+			return true;
+		}
+
+		bool stop_at_first( const os::module_info_t&, void* count ) {
+			++*static_cast< std::size_t* >( count );
+			return false;
+		}
+
 		// the running executable is found by name, by path and by address.
 		bool test_module_lookup( ) {
 			const std::string path = os::executable_path( );
@@ -117,33 +139,14 @@ namespace p2sr::tests {
 			    os::module_path( self ) != path )
 				return false;
 
-			struct context_t {
-				std::uintptr_t m_self;
-				std::size_t    m_count;
-				bool           m_found;
-				bool           m_named;
-			} context{ self, 0, false, true };
-			os::for_each_module(
-			    []( const os::module_info_t& module, void* data ) {
-				    auto& state = *static_cast< context_t* >( data );
-				    ++state.m_count;
-				    state.m_found = state.m_found || ( module.m_base == state.m_self && module.m_size > 0 );
-				    state.m_named = state.m_named && module.m_path;
-
-				    return true;
-			    },
-			    &context );
+			module_walk_t walk{ self, 0, false, true };
+			os::for_each_module( &note_module, &walk );
 
 			// returning false stops the walk.
 			std::size_t first_only{ };
-			os::for_each_module(
-			    []( const os::module_info_t&, void* data ) {
-				    ++*static_cast< std::size_t* >( data );
-				    return false;
-			    },
-			    &first_only );
+			os::for_each_module( &stop_at_first, &first_only );
 
-			return context.m_found && context.m_named && context.m_count > 1 && first_only == 1 &&
+			return walk.m_found && walk.m_named && walk.m_count > 1 && first_only == 1 &&
 			       !os::find_module( "p2sr_no_such_module" ) && !os::find_module( nullptr ) &&
 			       !os::module_containing( nullptr );
 		}
@@ -369,7 +372,7 @@ namespace p2sr::tests {
 			       os::display_sizes( sizes, 0 ) == 0;
 		}
 
-		// #417: waits up to two seconds for the watch to count past since.
+		// waits up to two seconds for the watch to count past since.
 		bool counted_past( const os::FolderWatch& watch, std::uint64_t since ) {
 			for( int tries = 0; tries < 200; ++tries ) {
 				if( watch.changes( ) > since )
@@ -502,6 +505,11 @@ namespace p2sr::tests {
 			return true;
 		}
 
+		void add_deltas( os::RawMouseDeltas& deltas, int times ) {
+			for( int index = 0; index < times; ++index )
+				deltas.add( 3, -2 );
+		}
+
 		// the packed sums: both halves at once, wrapping as the game's ints
 		// do, and zero after a take; adds from another thread all arrive.
 		bool test_raw_mouse_deltas( ) {
@@ -528,10 +536,7 @@ namespace p2sr::tests {
 				return false;
 
 			constexpr int adds{ 20000 };
-			std::thread   adder{ [ & ] {
-                for( int index = 0; index < adds; ++index )
-                    deltas.add( 3, -2 );
-            } };
+			std::thread   adder{ &add_deltas, std::ref( deltas ), adds };
 			std::int64_t  sum_x{ };
 			std::int64_t  sum_y{ };
 			while( sum_x < adds * 3 ) {
@@ -571,129 +576,153 @@ namespace p2sr::tests {
 		}
 
 		// the button and wheel messages Windows makes: the held buttons in
+		// a mouse whose reports become legacy messages, the last report's in m_out.
+		struct test_mouse_t {
+			os::LegacyMouse            m_mouse;
+			os::legacy_mouse_rules_t   m_rules{ double_click_rules };
+			os::legacy_mouse_message_t m_out[ os::legacy_mouse::max_per_report ]{ };
+
+			// one report of these button flags, and the wheel's delta; returns how many
+			// messages it made.
+			std::size_t report( int flags, std::int16_t wheel = 0, std::uint32_t modifiers = 0 ) {
+				os::mouse_moment_t moment{ };
+				moment.m_time_ms   = 1000;
+				moment.m_modifiers = modifiers;
+
+				return m_mouse.translate( { 0, 0, static_cast< std::uint16_t >( flags ), wheel }, moment, m_rules,
+				                          m_out );
+			}
+
+			// a button pressed and released; returns the press's message.
+			std::uint32_t press( std::uint16_t down, std::uint32_t time, std::int32_t x = 0, std::int32_t y = 0 ) {
+				os::mouse_moment_t moment{ };
+				moment.m_time_ms = time;
+				moment.m_x       = x;
+				moment.m_y       = y;
+				m_mouse.translate( { 0, 0, down, 0 }, moment, m_rules, m_out );
+				const std::uint32_t message = m_out[ 0 ].m_message;
+
+				// each button's flag for up is the one after its flag for down.
+				const auto up = static_cast< std::uint16_t >( down << 1 );
+				m_mouse.translate( { 0, 0, up, 0 }, moment, m_rules, m_out );
+
+				return message;
+			}
+		};
+
 		// every wParam, the X buttons' number in its high word, the wheel's
 		// delta there, press before release, and the modifiers passed on.
 		bool test_legacy_mouse_messages( ) {
 			namespace legacy = os::legacy_mouse;
 			namespace raw    = os::raw_input;
-			os::LegacyMouse            mouse;
-			os::legacy_mouse_message_t out[ legacy::max_per_report ];
-			mouse.reset( legacy::mk_middle | legacy::mk_shift );
 
-			if( mouse.buttons( ) != legacy::mk_middle )
+			test_mouse_t mouse;
+			mouse.m_mouse.reset( legacy::mk_middle | legacy::mk_shift );
+
+			if( mouse.m_mouse.buttons( ) != legacy::mk_middle )
 				return false;
 
-			std::size_t count = mouse.translate( { 0, 0, raw::left_down, 0 }, 1000, 10, 10, legacy::mk_shift,
-			                                     double_click_rules, out );
-			if( !legacy_is( out, count,
+			std::size_t count = mouse.report( raw::left_down, 0, legacy::mk_shift );
+			if( !legacy_is( mouse.m_out, count,
 			                { { legacy::left_down, legacy::mk_left | legacy::mk_middle | legacy::mk_shift } } ) )
 				return false;
 
-			count = mouse.translate( { 0, 0, static_cast< std::uint16_t >( raw::x1_down | raw::middle_up ), 0 }, 1000,
-			                         10, 10, 0, double_click_rules, out );
-			if( !legacy_is( out, count,
+			count = mouse.report( raw::x1_down | raw::middle_up );
+			if( !legacy_is( mouse.m_out, count,
 			                { { legacy::middle_up, legacy::mk_left },
 			                  { legacy::x_down, ( 1u << 16 ) | legacy::mk_left | legacy::mk_x1 } } ) )
 				return false;
 
-			count = mouse.translate(
-			    { 0, 0, static_cast< std::uint16_t >( raw::x1_up | raw::x2_down | raw::x2_up | raw::wheel ), -240 },
-			    1000, 10, 10, legacy::mk_control, double_click_rules, out );
+			// one button's release, another's press and release, and the wheel at once.
+			constexpr std::uint32_t held  = legacy::mk_left | legacy::mk_control;
+			constexpr std::uint32_t turn  = static_cast< std::uint16_t >( -240 );
+			constexpr int           flags = raw::x1_up | raw::x2_down | raw::x2_up | raw::wheel;
 
-			if( !legacy_is(
-			        out, count,
-			        { { legacy::x_up, ( 1u << 16 ) | legacy::mk_left | legacy::mk_control },
-			          { legacy::x_down, ( 2u << 16 ) | legacy::mk_left | legacy::mk_x2 | legacy::mk_control },
-			          { legacy::x_up, ( 2u << 16 ) | legacy::mk_left | legacy::mk_control },
-			          { legacy::wheel, ( static_cast< std::uint32_t >( static_cast< std::uint16_t >( -240 ) ) << 16 ) |
-			                               legacy::mk_left | legacy::mk_control } } ) )
+			count = mouse.report( flags, -240, legacy::mk_control );
+			if( !legacy_is( mouse.m_out, count,
+			                { { legacy::x_up, ( 1u << 16 ) | held },
+			                  { legacy::x_down, ( 2u << 16 ) | held | legacy::mk_x2 },
+			                  { legacy::x_up, ( 2u << 16 ) | held },
+			                  { legacy::wheel, ( turn << 16 ) | held } } ) )
 				return false;
 
-			count = mouse.translate( { 0, 0, static_cast< std::uint16_t >( raw::left_up | raw::hwheel ), 120 }, 1000,
-			                         10, 10, 0, double_click_rules, out );
-			if( !legacy_is( out, count, { { legacy::left_up, 0 }, { legacy::hwheel, 120u << 16 } } ) ||
-			    mouse.buttons( ) != 0 )
+			count = mouse.report( raw::left_up | raw::hwheel, 120 );
+			if( !legacy_is( mouse.m_out, count, { { legacy::left_up, 0 }, { legacy::hwheel, 120u << 16 } } ) ||
+			    mouse.m_mouse.buttons( ) != 0 )
 				return false;
 
 			// movement alone makes nothing (WM_MOUSEMOVE isn't posted).
-			if( mouse.translate( { 5, 5, 0, 0 }, 1000, 10, 10, 0, double_click_rules, out ) != 0 )
+			if( mouse.report( 0 ) != 0 )
 				return false;
 
 			// swapped buttons: the left button's reports make right-button
 			// messages, the right one's left-button ones.
-			os::legacy_mouse_rules_t swapped = double_click_rules;
-			swapped.m_swapped                = true;
-			count = mouse.translate( { 0, 0, static_cast< std::uint16_t >( raw::left_down | raw::right_down ), 0 },
-			                         1000, 10, 10, 0, swapped, out );
+			mouse.m_rules.m_swapped = true;
+			count                   = mouse.report( raw::left_down | raw::right_down );
 
-			return legacy_is( out, count,
+			return legacy_is( mouse.m_out, count,
 			                  { { legacy::right_down, legacy::mk_right },
 			                    { legacy::left_down, legacy::mk_left | legacy::mk_right } } );
 		}
 
-		// Windows' double click: the same button again within the time and a
-		// box centred on the first press, in a class with CS_DBLCLKS; the
-		// press after a double click starts over.
+		// Windows' double click: the same button again within the time and a box centred
+		// on the first press; the press after a double click starts over.
 		bool test_legacy_mouse_double_clicks( ) {
 			namespace legacy = os::legacy_mouse;
 			namespace raw    = os::raw_input;
-			os::legacy_mouse_message_t out[ legacy::max_per_report ];
-			const auto press = [ & ]( os::LegacyMouse& mouse, std::uint16_t down, std::uint16_t up, std::uint32_t time,
-			                          std::int32_t x, std::int32_t y,
-			                          const os::legacy_mouse_rules_t& rules = double_click_rules ) {
-				mouse.translate( { 0, 0, down, 0 }, time, x, y, 0, rules, out );
-				const std::uint32_t message = out[ 0 ].m_message;
-				mouse.translate( { 0, 0, up, 0 }, time, x, y, 0, rules, out );
 
-				return message;
-			};
+			test_mouse_t mouse;
 
-			os::LegacyMouse mouse;
-
-			if( press( mouse, raw::left_down, raw::left_up, 100, 50, 50 ) != legacy::left_down ||
-			    press( mouse, raw::left_down, raw::left_up, 599, 51, 48 ) != legacy::left_double ||
-			    press( mouse, raw::left_down, raw::left_up, 700, 51, 48 ) != legacy::left_down )
+			if( mouse.press( raw::left_down, 100, 50, 50 ) != legacy::left_down ||
+			    mouse.press( raw::left_down, 599, 51, 48 ) != legacy::left_double ||
+			    mouse.press( raw::left_down, 700, 51, 48 ) != legacy::left_down )
 				return false;
 
-			// too late (the time is a strict bound), too far, another button.
-			os::LegacyMouse late;
+			// too late: the time is a strict bound.
+			test_mouse_t late;
 
-			if( press( late, raw::right_down, raw::right_up, 100, 0, 0 ) != legacy::right_down ||
-			    press( late, raw::right_down, raw::right_up, 600, 0, 0 ) != legacy::right_down )
+			if( late.press( raw::right_down, 100 ) != legacy::right_down ||
+			    late.press( raw::right_down, 600 ) != legacy::right_down )
 				return false;
 
-			os::LegacyMouse far;
+			// too far.
+			test_mouse_t far_off;
 
-			if( press( far, raw::middle_down, raw::middle_up, 100, 10, 10 ) != legacy::middle_down ||
-			    press( far, raw::middle_down, raw::middle_up, 200, 12, 10 ) != legacy::middle_down ||
-			    press( far, raw::middle_down, raw::middle_up, 300, 10, 8 ) != legacy::middle_double )
+			if( far_off.press( raw::middle_down, 100, 10, 10 ) != legacy::middle_down ||
+			    far_off.press( raw::middle_down, 200, 12, 10 ) != legacy::middle_down ||
+			    far_off.press( raw::middle_down, 300, 10, 8 ) != legacy::middle_double )
 				return false;
 
-			os::LegacyMouse other;
+			// another button.
+			test_mouse_t other;
+			return other.press( raw::x1_down, 100 ) == legacy::x_down &&
+			       other.press( raw::x2_down, 150 ) == legacy::x_down &&
+			       other.press( raw::x2_down, 200 ) == legacy::x_double;
+		}
 
-			if( press( other, raw::x1_down, raw::x1_up, 100, 0, 0 ) != legacy::x_down ||
-			    press( other, raw::x2_down, raw::x2_up, 150, 0, 0 ) != legacy::x_down ||
-			    press( other, raw::x2_down, raw::x2_up, 200, 0, 0 ) != legacy::x_double )
+		// a window class without CS_DBLCLKS has none, reset forgets the last press, and
+		// the clock may wrap in between.
+		bool test_legacy_mouse_double_click_state( ) {
+			namespace legacy = os::legacy_mouse;
+			namespace raw    = os::raw_input;
+
+			test_mouse_t single;
+			single.m_rules.m_double_clicks = false;
+
+			if( single.press( raw::left_down, 100 ) != legacy::left_down ||
+			    single.press( raw::left_down, 101 ) != legacy::left_down )
 				return false;
 
-			// no CS_DBLCLKS: never a double click. reset forgets the last press.
-			os::legacy_mouse_rules_t plain = double_click_rules;
-			plain.m_double_clicks          = false;
-			os::LegacyMouse single;
+			test_mouse_t forgot;
+			forgot.press( raw::left_down, 100 );
+			forgot.m_mouse.reset( 0 );
 
-			if( press( single, raw::left_down, raw::left_up, 100, 0, 0, plain ) != legacy::left_down ||
-			    press( single, raw::left_down, raw::left_up, 101, 0, 0, plain ) != legacy::left_down )
+			if( forgot.press( raw::left_down, 101 ) != legacy::left_down )
 				return false;
 
-			os::LegacyMouse forgot;
-			press( forgot, raw::left_down, raw::left_up, 100, 0, 0 );
-			forgot.reset( 0 );
-
-			// the clock wraps: a press just after the wrap still counts as soon.
-			os::LegacyMouse wraps;
-			return press( forgot, raw::left_down, raw::left_up, 101, 0, 0 ) == legacy::left_down &&
-			       press( wraps, raw::left_down, raw::left_up, 0xffffff00u, 0, 0 ) == legacy::left_down &&
-			       press( wraps, raw::left_down, raw::left_up, 0x10u, 0, 0 ) == legacy::left_double;
+			test_mouse_t wraps;
+			return wraps.press( raw::left_down, 0xffffff00u ) == legacy::left_down &&
+			       wraps.press( raw::left_down, 0x10u ) == legacy::left_double;
 		}
 
 		// the thread that owns the mouse refuses without a window and, on
@@ -772,6 +801,7 @@ namespace p2sr::tests {
 		    { "raw_mouse_deltas", test_raw_mouse_deltas },
 		    { "legacy_mouse_messages", test_legacy_mouse_messages },
 		    { "legacy_mouse_double_clicks", test_legacy_mouse_double_clicks },
+		    { "legacy_mouse_double_click_state", test_legacy_mouse_double_click_state },
 		    { "raw_input_thread_refusals", test_raw_input_thread_refusals },
 		};
 	}

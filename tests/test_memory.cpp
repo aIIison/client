@@ -29,7 +29,6 @@ namespace p2sr::tests {
 		bool test_hook_chain( ) {
 			void*   table[ 1 ] = { reinterpret_cast< void* >( &original ) };
 			VmtHook hook;
-
 			if( !hook.install( &table[ 0 ], reinterpret_cast< void* >( &replacement ) ) )
 				return false;
 
@@ -37,12 +36,10 @@ namespace p2sr::tests {
 			    hook.previous( ) != reinterpret_cast< void* >( &original ) )
 				return false;
 
-			table[ 0 ] = reinterpret_cast< void* >( &original );  // simulate a later owner replacing our method.
-
-			if( hook.remove( ) )
-				return false;  // must not overwrite the later owner.
-
-			return table[ 0 ] == reinterpret_cast< void* >( &original );
+			// a later owner replaced our method: removing ours must not
+			// overwrite it.
+			table[ 0 ] = reinterpret_cast< void* >( &original );
+			return !hook.remove( ) && table[ 0 ] == reinterpret_cast< void* >( &original );
 		}
 
 		bool test_address_and_stack_frame( ) {
@@ -77,15 +74,13 @@ namespace p2sr::tests {
 
 			// a target further away than a signed 32-bit distance, as between a
 			// Linux library and the executable, is reached by wrapping around.
-			const auto   far = x86::relative_call( Address{ std::uintptr_t{ 0xf7000000u } },
-			                                       Address{ std::uintptr_t{ 0x56000000u } } );
-			std::int32_t wrapped{ };
-
+			const auto far = x86::relative_call( Address{ std::uintptr_t{ 0xf7000000u } },
+			                                     Address{ std::uintptr_t{ 0x56000000u } } );
 			if( far.size( ) != 5 )
 				return false;
 
+			std::int32_t wrapped{ };
 			std::memcpy( &wrapped, far.data( ) + 1, sizeof( wrapped ) );
-
 			if( static_cast< std::uint32_t >( wrapped ) != 0x5efffffbu )
 				return false;
 
@@ -159,8 +154,7 @@ namespace p2sr::tests {
 
 			// construct a minimal mapped PE image to exercise uniqueness checks.
 			std::vector< std::uint8_t > image = make_pe_image( 512 );
-
-			const std::uint8_t unique_bytes[]{ 0xde, 0xad, 0x11, 0xef };
+			const std::uint8_t          unique_bytes[]{ 0xde, 0xad, 0x11, 0xef };
 			std::memcpy( image.data( ) + 256, unique_bytes, sizeof( unique_bytes ) );
 
 			const Address base{ image.data( ) };
@@ -181,13 +175,12 @@ namespace p2sr::tests {
 				return false;
 
 			const std::uint8_t unique_bytes[]{ 0xde, 0xad, 0x11, 0xef };
+			// the gap isn't mapped in a real image.
 			std::memcpy( image.data( ) + 300, unique_bytes, sizeof( unique_bytes ) );
-
 			if( pattern::find_unique( base, "DE AD ? EF" ) )
-				return false;  // the gap isn't mapped in a real image.
+				return false;
 
 			std::memcpy( image.data( ) + 200, unique_bytes, sizeof( unique_bytes ) );
-
 			if( pattern::find_unique( base, "DE AD ? EF" ) != base.add( 200 ) )
 				return false;
 
@@ -254,6 +247,23 @@ namespace p2sr::tests {
 			       !image::pe_import( Address{ make_elf_image( ).data( ) }, "GetProcAddress" );
 		}
 
+		struct module_search_t {
+			std::uintptr_t m_base;
+			std::size_t    m_size;
+			bool           m_found;
+		};
+
+		bool find_by_base( const os::module_info_t& module, void* data ) {
+			auto& search = *static_cast< module_search_t* >( data );
+			if( module.m_base != search.m_base )
+				return true;
+
+			search.m_size  = module.m_size;
+			search.m_found = true;
+
+			return false;
+		}
+
 		// Module reads the running executable the same way the OS reports it:
 		// a PE image on Windows, an ELF image on Linux.
 		bool test_module_self( ) {
@@ -261,31 +271,15 @@ namespace p2sr::tests {
 			if( !self || !self.contains( Address{ reinterpret_cast< const void* >( &test_module_self ) } ) )
 				return false;
 
-			struct context_t {
-				std::uintptr_t m_base;
-				std::size_t    m_size;
-				bool           m_found;
-			} context{ self.base( ).as< std::uintptr_t >( ), 0, false };
-			os::for_each_module(
-			    []( const os::module_info_t& module, void* data ) {
-				    auto& state = *static_cast< context_t* >( data );
-				    if( module.m_base != state.m_base )
-					    return true;
+			module_search_t listed{ self.base( ).as< std::uintptr_t >( ), 0, false };
+			os::for_each_module( &find_by_base, &listed );
 
-				    state.m_size  = module.m_size;
-				    state.m_found = true;
-
-				    return false;
-			    },
-			    &context );
-
-			if( !context.m_found || context.m_size != self.size( ) )
+			if( !listed.m_found || listed.m_size != self.size( ) )
 				return false;
 
 			// the code of this test sits in exactly one executable section.
 			const image::sections_t sections = self.sections( );
 			std::size_t             holding{ };
-
 			for( std::size_t index = 0; index < sections.m_count; ++index ) {
 				const image::section_t& section = sections.m_sections[ index ];
 				const auto              address = reinterpret_cast< std::uintptr_t >( &test_module_self );
@@ -430,7 +424,6 @@ namespace p2sr::tests {
 
 			int width = 0, height = 0;
 			call_virtual< void, int&, int& >( object, 2, width, height );
-
 			if( width != 10 || height != 20 )
 				return false;
 

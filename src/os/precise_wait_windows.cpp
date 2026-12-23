@@ -40,13 +40,15 @@ namespace p2sr::os {
 			// a relative due time, in 100 ns units.
 			LARGE_INTEGER due{ };
 			due.QuadPart = -static_cast< LONGLONG >( ( wake - now ).count( ) / 100 );
-			if( due.QuadPart < 0 && SetWaitableTimerEx( m_timer, &due, 0, nullptr, nullptr, nullptr, 0 ) &&
-			    WaitForSingleObject( m_timer, INFINITE ) == WAIT_OBJECT_0 ) {
+
+			const bool set = due.QuadPart < 0 && SetWaitableTimerEx( m_timer, &due, 0, nullptr, nullptr, nullptr, 0 );
+			if( set && WaitForSingleObject( m_timer, INFINITE ) == WAIT_OBJECT_0 ) {
 				now = wait_clock_t::now( );
 				m_margin.observe( now > wake ? now - wake : wait_duration_t{ } );
 			}
 		}
 
+		// the last stretch.
 		while( wait_clock_t::now( ) < deadline )
 			spin_pause( );
 	}
