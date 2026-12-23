@@ -54,6 +54,7 @@ namespace p2sr::sandbox {
 		std::string               m_map{ "sp_a3_crazy_box" };
 		float                     m_pitch{ -89.0f };
 		float                     m_yaw{ 90.0f };
+		settings::HeldValues      m_held;  // holds nothing: no game
 		viewsnaps::Viewsnaps      m_viewsnaps;
 		viewsnaps::ViewsnapsPanel m_page;
 		viewsnaps::ViewsnapsPage  m_settings_page;

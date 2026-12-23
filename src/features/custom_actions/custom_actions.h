@@ -2,6 +2,7 @@
 
 #include "config.h"
 #include "key_remaps.h"
+#include "settings/held_values.h"
 #include "settings/row_conditions.h"
 
 #include <cstddef>
@@ -83,6 +84,12 @@ namespace p2sr::custom_actions {
 		// sets the row as the player would; false when it refused (a locked
 		// or practice_only row in Run mode, a value it can't take).
 		bool ( *m_write )( void* context, const step_t& step, const char* value );
+
+		// what write just set, as the game or the setting has it.
+		bool ( *m_sent )( void* context, const step_t& step, std::string& text );
+
+		// keeps the player's own values while a toggle or a hold is on. null: they don't come back.
+		settings::HeldValues* m_held;
 
 		// a game action's press ("+duck") or release ("-duck"); a key
 		// remap's "+jump 112" and "-jump 112" too.
@@ -188,10 +195,9 @@ namespace p2sr::custom_actions {
 	private:
 		// an action that is on, with what ends it.
 		struct active_t {
-			std::uint32_t         m_id{ };
-			std::vector< step_t > m_saved;        // the rows it set, each with its value from before
-			std::string           m_game_action;  // "+duck" while it is held; empty for none
-			bool                  m_remapped{ };  // its key remaps are on
+			std::uint32_t m_id{ };
+			std::string   m_game_action;  // "+duck" while it is held; empty for none
+			bool          m_remapped{ };  // its key remaps are on
 		};
 
 		// what the remaps need of the game (targets_t).
@@ -204,10 +210,9 @@ namespace p2sr::custom_actions {
 		active_t* find_active( std::uint32_t id ) noexcept;
 		bool      holds( const action_t& action ) const;
 		active_t  apply( const action_t& action, bool keep );
+		void      set_value( const step_t& step, std::uint32_t id, bool keep );
 		void      restore( std::uint32_t id );  // and forgets it
 		bool      changed( );                   // writes the file; always true
-
-		// the file, empty for in memory only.
 
 		std::string             m_path;  // the file; empty: in memory only
 		targets_t               m_targets{ };
@@ -215,6 +220,6 @@ namespace p2sr::custom_actions {
 		std::vector< action_t > m_actions;
 		std::vector< active_t > m_active;
 		std::uint32_t           m_serial{ };
-		bool                    m_newer{ };  // the file is from a newer client: never written
+		bool                    m_read_only{ };  // the file is from a newer client or couldn't be read: never written
 	};
 }

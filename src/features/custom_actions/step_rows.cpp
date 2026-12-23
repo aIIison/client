@@ -284,6 +284,14 @@ namespace p2sr::custom_actions {
 		return !value.empty( ) || info->m_type == setting_type_t::choice;
 	}
 
+	bool sent_text( const Config& config, game_options::GameOptionsModel& options, const step_t& step,
+	                std::string& text ) {
+		if( step.m_kind == step_kind_t::option )
+			return options.sent_text( options.find( step.m_row.c_str( ) ), text );
+
+		return read_step( config, options, step, text );
+	}
+
 	bool write_step( const Config& config, settings::SettingsModel& settings, game_options::GameOptionsModel& options,
 	                 const step_t& step, const char* value ) {
 		if( !value )
@@ -306,5 +314,37 @@ namespace p2sr::custom_actions {
 		}
 
 		return settings.set_value( setting, value );
+	}
+
+	bool store_row( Config& config, const step_t& step, const char* value ) {
+		// only a setting row can be stored.
+		const setting_id_t    setting = step.m_kind == step_kind_t::setting ? config.find( step.m_row.c_str( ) )
+		                                                                    : invalid_setting;
+		const setting_info_t* info    = config.info( setting );
+		double                number{ };
+
+		if( !info || !value )
+			return false;
+
+		// text goes in as it is.
+		if( info->m_type == setting_type_t::text || info->m_type == setting_type_t::choice )
+			return config.set_text( setting, value );
+
+		// everything else is a number, kept in the row's range.
+		if( !parse_decimal( value, number ) )
+			return false;
+
+		number = std::clamp( number, info->m_minimum, info->m_maximum );
+
+		switch( info->m_type ) {
+		case setting_type_t::toggle:
+			return config.set_toggle( setting, number != 0.0 );
+		case setting_type_t::integer:
+			return config.set_integer( setting, static_cast< std::int32_t >( std::lround( number ) ) );
+		case setting_type_t::decimal:
+			return config.set_decimal( setting, static_cast< float >( number ) );
+		default:
+			return false;
+		}
 	}
 }

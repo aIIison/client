@@ -169,6 +169,12 @@ namespace p2sr {
 		m_second_name   = m_commands.find_variable( "name2" );
 		m_forward_speed = m_commands.find_variable( "cl_forwardspeed" );
 		m_side_speed    = m_commands.find_variable( "cl_sidespeed" );
+
+		auto* const input_system = sdk::InterfaceFactory{ m_modules.m_input_system }.get< sdk::IInputSystem >( );
+
+		if( !m_game_config.install( m_interfaces.cvar( ), m_engine_client, input_system ) )
+			add_problem( "engine bridge: the game's config writer wasn't found; a crash loses the options and keys "
+			             "changed since the start, and a savestate's load puts them back" );
 	}
 
 	// a test run's config stays out of the player's Steam Cloud (docs/re/cloud_config.md).
@@ -205,6 +211,13 @@ namespace p2sr {
 
 		if( !m_aliases.install( m_modules, *m_signatures, problem ) && problem )
 			add_problem( problem );
+
+		const char*   writer   = m_signatures->write_configuration;
+		const Address function = writer ? m_modules.m_engine.find( writer ) : Address{ };
+
+		if( !m_game_config.hook_writer( function.as< void* >( ), m_signatures->write_configuration_prologue ) )
+			add_problem( "engine bridge: the game's config writer isn't hooked on this build; a quit with a viewsnap "
+			             "armed or a custom action on saves the values they hold until the next start" );
 	}
 
 	// what the client draws in the world: the ghost's model and the overlay.
@@ -628,6 +641,7 @@ namespace p2sr {
 		m_variable_callback = false;
 		m_variable_listener = nullptr;
 		remove_client_buttons( );
+		m_game_config.remove( );
 		name_second_player( nullptr );
 		m_second_name = nullptr;
 		m_console_capture.remove( );

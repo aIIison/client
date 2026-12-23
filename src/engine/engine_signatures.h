@@ -134,6 +134,11 @@ namespace p2sr::game {
 		const char*    alias_command{ };
 		std::ptrdiff_t xref_alias_list{ };
 
+		// Host_WriteConfiguration, which writes a config file (docs/re/loads.md, "The config writer"): detoured, so
+		// a cvar the client holds goes in with the player's value. null: not known on this OS.
+		const char* write_configuration{ };
+		std::size_t write_configuration_prologue{ };
+
 		// the client's HudUpdate, which reads the client's global variables. the operand at
 		// xref_client_hud_update_globals is the address of the pointer to them.
 		const char*    client_hud_update{ };

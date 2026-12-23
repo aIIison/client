@@ -392,7 +392,12 @@ function New-LinuxTestProfile([string]$GameRoot, [string]$Job, [string]$ProfileF
     [IO.File]::WriteAllText((Join-Path $folder 'gameinfo.txt'), ($gameInfo -join "`n") + "`n")
     [IO.File]::WriteAllText((Join-Path $cfg 'autoexec.cfg'), "volume 0`nvoice_enable 0`ncl_mouseenable 0`n")
     $config = Join-Path $cfg 'config.cfg'
-    [IO.File]::WriteAllText($config, "cl_allowdownload 0`ncl_allowupload 0`n")
+    # a test that starts the game twice brings the first start's own.
+    if ($ProfileFiles) {
+        if (-not (Test-Path -LiteralPath $ProfileFiles -PathType Container)) { Remove-TestProfile $Job; throw "no profile files in $ProfileFiles" }
+        Copy-Item -Path (Join-Path $ProfileFiles '*') -Destination $folder -Recurse -Force
+    }
+    if (-not (Test-Path -LiteralPath $config)) { [IO.File]::WriteAllText($config, "cl_allowdownload 0`ncl_allowupload 0`n") }
     & chmod 0444 $config
     if ($LASTEXITCODE -ne 0) { Remove-TestProfile $Job; throw "couldn't make $config read-only" }
 
@@ -417,10 +422,6 @@ function New-LinuxTestProfile([string]$GameRoot, [string]$Job, [string]$ProfileF
     if (Test-Path -LiteralPath $items) {
         New-Item -ItemType Directory -Force -Path (Join-Path $folder 'scripts/items') | Out-Null
         Copy-Item -LiteralPath $items -Destination (Join-Path $folder 'scripts/items/items_game.txt')
-    }
-    if ($ProfileFiles) {
-        if (-not (Test-Path -LiteralPath $ProfileFiles -PathType Container)) { Remove-TestProfile $Job; throw "no profile files in $ProfileFiles" }
-        Copy-Item -Path (Join-Path $ProfileFiles '*') -Destination $folder -Recurse -Force
     }
     return $folder
 }

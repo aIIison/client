@@ -77,10 +77,6 @@ namespace p2sr::sar_import {
 	// files run by hand.
 	std::size_t keep_binds( const std::vector< kept_bind_t >& keep, const apply_targets_t& targets );
 
-	// m_store for the client's config: a Settings row's value set as it
-	// is, kept in its range; false for an option or a value it refuses.
-	bool store_row( Config& config, const custom_actions::step_t& step, const char* value );
-
 	// the lines of a plan the player can leave out in the review, each named so the choice holds when the plan is made
 	// again for other files: a key by its code, an action and a trigger set by their names, a setting and a value by
 	// place by their row (and place) and where the setup says them.

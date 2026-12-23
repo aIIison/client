@@ -106,7 +106,7 @@ console commands in `x_commands.cpp`, and a file of its own for each bigger subj
 |---|---|---|
 | `game( )` | renderer, engine bridge, fixes, stock menu, plugin block; Vulkan layer and latency | `game_part`, `game_display` |
 | `loading( )` | loading and boot screens, instant savestates; closing and starting the game again | `loading_part`, `loading_restart` |
-| `settings( )` | feature rows, Settings and its pages, the game's own options, custom actions | `settings_part`, `settings_options`, `settings_pages` |
+| `settings( )` | feature rows, Settings and its pages, the game's own options, custom actions | `settings_part`, `settings_options`, `settings_game_config`, `settings_pages` |
 | `mods( )` | mods, modpacks and their pages | `mods_part` |
 | `run( )` | timer, restart, ghost, route line, fullgame timer, Run mode; starting a map | `run_part`, `run_start` |
 | `tools( )` | practice tools, split triggers, viewsnaps | `tools_part`, `tools_practice`, `tools_viewsnaps` |

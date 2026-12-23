@@ -13,6 +13,7 @@
 #include "detour.h"
 #include "events.h"
 #include "frame_metrics.h"
+#include "game_config.h"
 #include "game_state.h"
 #include "robot.h"
 #include "held_buttons.h"
@@ -38,6 +39,8 @@
 #include <cstdint>
 #include <string>
 #include <thread>
+#include <utility>
+#include <vector>
 
 namespace p2sr {
 
@@ -291,6 +294,22 @@ namespace p2sr {
 		// the keys that went up since the last frame.
 		KeyReleases& key_releases( ) noexcept {
 			return m_key_releases;
+		}
+
+		// the game's own config, and the settings in it.
+		GameConfig& game_config( ) noexcept {
+			return m_game_config;
+		}
+
+		// the cvars a savestate's load leaves as they are besides the archived ones (GameConfig::keep).
+		void set_kept_variables( std::vector< const char* > names ) {
+			m_kept_variables = std::move( names );
+		}
+
+		// adds name2 while the second player goes by another name.
+		void add_held_name( player_cvars_t& held ) const {
+			if( m_second_named )
+				held.push_back( { "name2", m_second_name_saved, true } );
 		}
 
 		// the material system's current video mode: the size, whether the game runs
@@ -1194,6 +1213,9 @@ namespace p2sr {
 		const ConVar*    m_primary_fullscreen{ };
 		ConVar*          m_force_user{ };       // in_forceuser: the splitscreen player the keyboard and mouse play
 		bool             m_change_callback{ };  // ConVarChanged is installed
+
+		GameConfig                 m_game_config;
+		std::vector< const char* > m_kept_variables;
 
 		// name2, the second splitscreen player's name, and what it had
 		// before name_second_player renamed it.

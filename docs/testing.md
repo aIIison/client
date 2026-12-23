@@ -124,6 +124,10 @@ such setting: there `cl_cloud_settings` starts at 0x7fff or 0 and its change cal
 nothing. It waits until no other Portal 2 is open, so the player's own game can't change the
 files during the run, and names files without the account folder.
 
+`tests/game/config_saving.ps1` has the game write a real `config.cfg`: it makes the profile's own writable once
+the game has shown, with a config of another name, that nothing it writes goes to the cloud. A test's own
+`cfg/config.cfg` (`-ProfileFiles`) replaces the default one, read-only too.
+
 Each Windows test profile also leaves a `HKCU\Software\Valve\Source\<profile path>\Settings`
 registry key, named after its `%TEMP%\p2sr-test\<job>\portal2` folder: the engine's settings key
 for that game folder, apart from the player's own `portal2` key. Nothing of the player's is in

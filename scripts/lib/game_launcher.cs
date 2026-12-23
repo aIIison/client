@@ -85,12 +85,13 @@ public static class GameLauncher {
 		// read-only, so the game's Steam Cloud copy (the player's own config)
 		// can't replace it at startup and the config writer refuses it before
 		// it would copy it into the cloud (docs/testing.md, #866).
-		File.WriteAllText(ConfigPath(profile), "cl_allowdownload 0\r\ncl_allowupload 0\r\n", Encoding.ASCII);
+		// a test that starts the game twice brings the first start's own.
+		if (!string.IsNullOrEmpty(profileFiles)) CopyProfileFiles(Path.GetFullPath(profileFiles), profile);
+		if (!File.Exists(ConfigPath(profile))) File.WriteAllText(ConfigPath(profile), "cl_allowdownload 0\r\ncl_allowupload 0\r\n", Encoding.ASCII);
 		File.SetAttributes(ConfigPath(profile), FileAttributes.ReadOnly);
 		LinkWorkshopMaps(game, profile);
 		CopySoundCache(game, profile);
 		CopyItems(game, profile);
-		if (!string.IsNullOrEmpty(profileFiles)) CopyProfileFiles(Path.GetFullPath(profileFiles), profile);
 
 		var extra = new StringBuilder();
 		foreach (var arg in gameArgs) extra.Append(' ').Append(Quote(arg));

@@ -30,6 +30,8 @@ namespace p2sr::sdk {
 		static constexpr std::size_t event_count_slot{ 19 };
 		static constexpr std::size_t event_data_slot{ 20 };
 		static constexpr std::size_t reset_input_state_slot{ 28 };
+		static constexpr std::size_t button_code_to_string_slot{ 29 };
+		static constexpr std::size_t string_to_button_code_slot{ 31 };
 
 		// Windows only (docs/re/raw_mouse.md). raw_mouse hooks poll_input_state_slot and
 		// raw_mouse_accumulators_slot, and checks the code of the other three before it reads InputSystemMouse.
@@ -51,6 +53,16 @@ namespace p2sr::sdk {
 		// (docs/re/savestates.md, "Keys after a load").
 		void ResetInputState( ) {
 			call_virtual< void >( this, reset_input_state_slot );
+		}
+
+		// a key's name in the console, and the key a name stands for: the second controller's keys are called as
+		// the first one's (docs/re/savestates.md, "The player's options and binds").
+		const char* ButtonCodeToString( int code ) {
+			return call_virtual< const char* >( this, button_code_to_string_slot, code );
+		}
+
+		int StringToButtonCode( const char* name ) {
+			return call_virtual< int >( this, string_to_button_code_slot, name );
 		}
 	};
 

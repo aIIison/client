@@ -478,52 +478,13 @@ namespace p2sr::tests {
 			return in_solo == 1 && in_coop == 1;
 		}
 
-		// the values kept while armed are the cvars' own texts and come back
-		// verbatim: 0.76 stays 0.76, never 0.759999990.
-		bool test_saved_values( ) {
+		// a value goes to the console as the shortest text that gives the same float back.
+		bool test_value_texts( ) {
+			const own_mouse_t own{ "0.76", "0.022", "0", "1" };
 
-			for( const char* sensitivity : { "0.76", "1.2", "3" } ) {
-				const saved_mouse_t saved{ kept_text( sensitivity, 9.0 ), kept_text( "0.022", 9.0 ),
-				                           kept_text( "1", 9.0 ), std::string{} };
-				saved_mouse_t       back{ };
-				if( !( saved.m_sensitivity == sensitivity &&
-				       saved_text( saved ) == std::string{ sensitivity } + " 0.022 1" &&
-				       parse_saved( saved_text( saved ).c_str( ), back ) && back.m_sensitivity == sensitivity &&
-				       back.m_yaw == "0.022" && back.m_customaccel == "1" &&
-				       kept_value( back.m_sensitivity ) == static_cast< float >( std::atof( sensitivity ) ) ) )
-					return false;
-			}
-
-			// m_rawinput is kept as a fourth value.
-			saved_mouse_t       back{ };
-			const saved_mouse_t raw{ "0.76", "0.022", "0", "0" };
-			if( !( saved_text( raw ) == "0.76 0.022 0 0" && parse_saved( "0.76 0.022 0 0", back ) &&
-			       back.m_rawinput == "0" ) )
-				return false;
-
-			// an older config's 9 digits (and no m_rawinput) still read; text
-			// that isn't one number is never kept or sent to the console.
-			if( !( parse_saved( "0.759999990 0.0219999999 0", back ) && back.m_sensitivity == "0.759999990" &&
-			       back.m_rawinput.empty( ) && kept_value( back.m_sensitivity ) == 0.76f ) )
-				return false;
-
-			if( !( kept_text( "1; quit", 0.5 ) == "0.5" && kept_text( " 2", 2.0 ) == "2" &&
-			       kept_text( "", 3.0 ) == "3" && kept_text( "nan", 1.0 ) == "1" &&
-			       kept_text( nullptr, 0.76f ) == "0.76" && number_text( "1e3" ) && !number_text( "1 2" ) &&
-			       !number_text( "inf" ) ) )
-				return false;
-
-			if( !( !parse_saved( "", back ) && !parse_saved( "1 2", back ) && !parse_saved( "0 0.022 0", back ) &&
-			       !parse_saved( "nan 0.022 0", back ) && !parse_saved( "1 2 3 4 5", back ) &&
-			       !parse_saved( "1 0.022 x", back ) && !parse_saved( "1;quit 0.022 0", back ) ) )
-				return false;
-
-			if( !( value_command( "sensitivity", 1.23456789 ) == "sensitivity 1.2345679" &&
-			       value_command( "m_yaw", 0.022 ) == "m_yaw 0.022" &&
-			       value_command( "sensitivity", 0.0001f ) == "sensitivity 0.0001" ) )
-				return false;
-
-			return true;
+			return mouse_text( own ) == "0.76 0.022 0 1" && kept_value( "0.76" ) == 0.76f &&
+			       value_text( 1.23456789 ) == "1.2345679" && value_text( 0.022f ) == "0.022" &&
+			       value_text( 0.0001f ) == "0.0001";
 		}
 
 		struct chunk_random_t {
@@ -780,7 +741,7 @@ namespace p2sr::tests {
 		    { "viewsnaps clamp, wrap and one axis", test_axes },
 		    { "viewsnaps values stay finite", test_finite },
 		    { "viewsnaps route places", test_route_holds },
-		    { "viewsnaps saved values", test_saved_values },
+		    { "viewsnaps value texts", test_value_texts },
 		    { "viewsnaps turn round trip lands exactly", test_turn_round_trip },
 		    { "viewsnaps mini-snap chunkings", test_mini_chunkings },
 		    { "viewsnaps auto count divider", test_auto_divider },

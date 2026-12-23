@@ -5,10 +5,12 @@
 #include "test_support.h"
 #include "tests.h"
 
+#include <chrono>
 #include <cstring>
 #include <filesystem>
 #include <string>
 #include <system_error>
+#include <thread>
 
 namespace p2sr::tests {
 	namespace {
@@ -395,6 +397,95 @@ namespace p2sr::tests {
 			return config.toggle( settings.m_timer ) && config.integer( settings.m_limit ) == 50 &&
 			       std::strcmp( config.text( settings.m_url ), "12" ) == 0 && config.key( settings.m_key ) == 19 &&
 			       config.decimal( settings.m_opacity ) == 0.5f && config.toggle( settings.m_restart );
+		}
+
+		// a value that doesn't fit its setting, as an older build may find it, is written back until the player
+		// changes the setting.
+		bool test_config_unfit_kept( ) {
+			TempFolder folder{ "config_unfit" };
+			write_file( folder.file( settings_file_name ),
+			            "version = 3\n[general]\nhud_timer = off\ndemo_limit = 5000\n" );
+			{
+				Config                config;
+				const file_settings_t settings = add_file_settings( config );
+
+				if( !config.load( folder.path( ) ) || config.integer( settings.m_limit ) != 50 )
+					return false;
+
+				// something else is saved.
+				if( !config.set_toggle( settings.m_timer, true ) || !config.save( ) )
+					return false;
+			}
+
+			if( read_text( folder.file( settings_file_name ) ).find( "demo_limit = 5000\n" ) == std::string::npos )
+				return false;
+
+			// now the setting itself.
+			{
+				Config                config;
+				const file_settings_t settings = add_file_settings( config );
+
+				if( !config.load( folder.path( ) ) || !config.set_integer( settings.m_limit, 20 ) || !config.save( ) )
+					return false;
+			}
+
+			const std::string text = read_text( folder.file( settings_file_name ) );
+			return text.find( "demo_limit = 20\n" ) != std::string::npos && text.find( "5000" ) == std::string::npos;
+		}
+
+		// without a settings.ini, what state.ini remembers is still read.
+		bool test_config_state_alone( ) {
+			TempFolder folder{ "config_state_alone" };
+			write_file( folder.file( state_file_name ), "version = 1\n[cm]\nboard_tab = 2\n" );
+
+			Config         config;
+			setting_info_t tab = toggle_setting( "cm.board_tab", false );
+			tab.m_type         = setting_type_t::integer;
+			tab.m_maximum      = 5.0;
+			tab.m_store        = setting_store_t::state;
+
+			const setting_id_t setting = config.add( tab );
+			return config.load( folder.path( ) ) && config.integer( setting ) == 2;
+		}
+
+		// settings.ini is there but doesn't open (a folder of its name): nothing is written this session.
+		bool test_config_locked( ) {
+			TempFolder folder{ "config_locked" };
+			fs::create_directories( fs::u8path( folder.file( settings_file_name ) ) );
+
+			Config             config;
+			const setting_id_t timer = config.add( toggle_setting( "hud_timer", true ) );
+
+			return !config.load( folder.path( ) ) && config.set_toggle( timer, false ) && !config.save( ) &&
+			       !fs::exists( fs::u8path( folder.file( state_file_name ) ) );
+		}
+
+		// a write that failed is tried again by the next save, though nothing changed since.
+		bool test_config_write_retried( ) {
+			TempFolder     folder{ "config_retry" };
+			const fs::path blocked = fs::u8path( folder.file( settings_file_name ) + ".tmp" );
+			fs::create_directories( blocked );
+			{
+				Config             config;
+				const setting_id_t timer = config.add( toggle_setting( "hud_timer", true ) );
+
+				if( !config.load( folder.path( ) ) || !config.set_toggle( timer, false ) || !config.save( ) )
+					return false;
+
+				// the worker finds out a moment later.
+				bool retried{ };
+
+				for( int wait = 0; wait < 200 && !retried; ++wait ) {
+					std::this_thread::sleep_for( std::chrono::milliseconds{ 10 } );
+					fs::remove( blocked );
+					retried = config.save( );
+				}
+
+				if( !retried )
+					return false;
+			}
+
+			return read_text( folder.file( settings_file_name ) ).find( "hud_timer = off" ) != std::string::npos;
 		}
 
 		// loading tells listeners about every value that changed.
@@ -919,6 +1010,10 @@ namespace p2sr::tests {
 		    { "config_corrupt", test_config_corrupt },
 		    { "config_newer", test_config_newer },
 		    { "config_invalid_values", test_config_invalid_values },
+		    { "config_unfit_kept", test_config_unfit_kept },
+		    { "config_state_alone", test_config_state_alone },
+		    { "config_locked", test_config_locked },
+		    { "config_write_retried", test_config_write_retried },
 		    { "config_load_notifies", test_config_load_notifies },
 		    { "config_format", test_config_format },
 		    { "config_choice", test_config_choice },

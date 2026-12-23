@@ -18,6 +18,7 @@ namespace p2sr::tests {
 		struct engine_rig_t {
 			Events                               m_events;
 			Config                               m_config;
+			settings::HeldValues                 m_held;
 			viewsnaps::Viewsnaps                 m_snaps;
 			std::map< std::string, std::string > m_cvars{ { "sensitivity", "3" },
 			                                              { "m_yaw", "0.022" },
@@ -56,6 +57,14 @@ namespace p2sr::tests {
 				return true;
 			}
 
+			static bool read_held( void* context, settings::held_kind_t, const char* name, std::string& text ) {
+				return read_cvar_text( context, name, text );
+			}
+
+			static bool send_held( void* context, settings::held_kind_t, const char* name, const char* text, bool ) {
+				return run_command( context, ( std::string{ name } + " " + text ).c_str( ) );
+			}
+
 			static bool read_cvar_text( void* context, const char* name, std::string& text ) {
 				const auto& self  = *static_cast< const engine_rig_t* >( context );
 				const auto  found = self.m_cvars.find( name );
@@ -89,11 +98,11 @@ namespace p2sr::tests {
 				sources.m_base_folder = routes.c_str( );
 				sources.m_run         = run_command;
 				sources.m_cvar        = read_cvar;
-				sources.m_cvar_text   = read_cvar_text;
+				sources.m_held        = &m_held;
 				sources.m_where       = where;
 				sources.m_set_divider = set_divider;
 
-				return m_snaps.install( sources );
+				return m_held.install( m_config, { this, read_held, send_held } ) && m_snaps.install( sources );
 			}
 
 			// the player's own values, exactly as they set them (raw input off too).
@@ -171,28 +180,32 @@ namespace p2sr::tests {
 			return true;
 		}
 
-		// quitting, and a crash while armed: the next start's first frame.
-		bool restores_on_quit_and_crash( engine_rig_t& rig, const char* sensitivity ) {
-			// quitting while armed.
+		// the game ends while armed, its commands never run: the config gets the player's values, and a start with the
+		// snap's ones puts them back.
+		bool restores_at_the_next_start( engine_rig_t& rig, const char* sensitivity ) {
 			if( !( rig.m_snaps.action( "next" ) && armed( rig, sensitivity ) ) )
 				return false;
 
-			rig.m_snaps.shutdown( );
-			rig.run_console( );
-			if( !( rig.own( sensitivity ) ) )
+			player_cvars_t held;
+			rig.m_held.add_held( held );
+			if( !( held.size( ) == 4 && held[ 0 ].m_name == "sensitivity" && held[ 0 ].m_text == sensitivity ) )
 				return false;
 
-			// a crash while armed: the next start's first frame.
+			rig.m_held.end_rows( );
+
 			engine_rig_t next;
+			next.m_cvars = rig.m_cvars;
 			if( !( next.install( ) ) )
 				return false;
 
-			if( !( next.m_config.set_text( next.m_config.find( saved_setting ),
-			                               ( std::string{ sensitivity } + " 0.022 1 0" ).c_str( ) ) ) )
+			const char* record = settings::HeldValues::record_setting;
+			if( !( next.m_config.set_text( next.m_config.find( record ),
+			                               rig.m_config.text( rig.m_config.find( record ) ) ) ) )
 				return false;
 
-			next.m_events.dispatch( frame_event_t{ 1, 0.016f, nullptr } );
+			next.m_held.put_back_record( );
 			next.run_console( );
+			next.m_held.end_record( );
 			if( !( next.own( sensitivity ) ) )
 				return false;
 
@@ -242,7 +255,7 @@ namespace p2sr::tests {
 				rig.m_snaps.set_enabled( true );
 
 				if( !restores_on_reset( rig, sensitivity ) || !restores_on_cm_restart( rig, sensitivity ) ||
-				    !restores_on_quit_and_crash( rig, sensitivity ) )
+				    !restores_at_the_next_start( rig, sensitivity ) )
 					return false;
 
 				rig.m_snaps.remove( );
@@ -257,6 +270,7 @@ namespace p2sr::tests {
 		struct flow_rig_t {
 			Events                     m_events;
 			Config                     m_config;
+			settings::HeldValues       m_held;
 			viewsnaps::Viewsnaps       m_snaps;
 			float                      m_rawinput{ 0.0f };
 			std::uint32_t              m_divider_x{ 1 };
@@ -374,13 +388,16 @@ namespace p2sr::tests {
 			sources.m_context     = &rig;
 			sources.m_base_folder = routes.c_str( );
 			sources.m_run         = flow_run;
+			sources.m_held        = &rig.m_held;
 			sources.m_cvar        = flow_cvar;
 			sources.m_toast       = flow_toast;
 			sources.m_where       = flow_where;
 			sources.m_set_divider = flow_divider;
 
 			// in a map with the feature on.
-			if( !( rig.m_snaps.install( sources ) ) )
+			using values_t = rig_values_t< flow_run, flow_cvar >;
+			if( !( rig.m_held.install( rig.m_config, { &rig, values_t::read, values_t::send } ) &&
+			       rig.m_snaps.install( sources ) ) )
 				return false;
 
 			rig.m_events.dispatch( frame_event_t{ 1, 0.016f, nullptr } );
@@ -551,12 +568,15 @@ namespace p2sr::tests {
 			sources.m_context     = &rig;
 			sources.m_base_folder = routes.c_str( );
 			sources.m_run         = cm_run;
+			sources.m_held        = &rig.m_held;
 			sources.m_cvar        = cm_cvar;
 			sources.m_where       = cm_where;
 			sources.m_set_divider = cm_divider;
 
 			// the feature on, no map yet.
-			if( !( rig.m_snaps.install( sources ) ) )
+			using values_t = rig_values_t< cm_run, cm_cvar >;
+			if( !( rig.m_held.install( rig.m_config, { &rig, values_t::read, values_t::send } ) &&
+			       rig.m_snaps.install( sources ) ) )
 				return false;
 
 			rig.m_events.dispatch( frame_event_t{ 1, 0.016f, nullptr } );

@@ -22,6 +22,7 @@ list(APPEND P2SR_LIBRARY_SOURCES
   src/engine/bridge/coop_guest.cpp
   src/engine/bridge/coop_logic.cpp
   src/engine/bridge/engine_bridge.cpp
+  src/engine/bridge/game_config.cpp
   src/engine/game_profile.cpp
   src/engine/bridge/held_input.cpp
   src/engine/bridge/key_releases.cpp

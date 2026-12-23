@@ -99,6 +99,7 @@ namespace p2sr::sandbox {
 		sources.m_base_folder = m_base_folder.c_str( );
 		sources.m_run         = []( void*, const char* ) { return true; };
 		sources.m_cvar        = []( void*, const char*, float& ) { return false; };
+		sources.m_held        = &m_held;
 		sources.m_toast       = member_callback< &SampleViewsnaps::toast >;
 		sources.m_where       = member_callback< &SampleViewsnaps::where >;
 		sources.m_view        = member_callback< &SampleViewsnaps::view >;

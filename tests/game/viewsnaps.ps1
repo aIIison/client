@@ -58,11 +58,11 @@ try {
         $file = Join-Path $started.Profile 'console.log'
         if (Test-Path -LiteralPath $file) {
             $text = (Get-Content -LiteralPath $file -Raw -Encoding UTF8)
-            # the Client saves within a second: kill only once state.ini holds the saved values.
+            # the Client saves within a second: kill only once state.ini holds the player's values.
             $state = Join-Path $data 'state.ini'
             if ($text -match 'viewsnaps check armed_at_close[\s\S]*divider 500 500, auto off' -and
                 (Test-Path -LiteralPath $state) -and
-                    ((Get-Content -LiteralPath $state -Raw) -match '(?m)^saved = "?0\.76 0\.022 0 0')) {
+                    ((Get-Content -LiteralPath $state -Raw) -match '(?m)^held_values = "?osensitivity\|[^|]+\|0\.76;')) {
                     break
                 }
         }
@@ -74,8 +74,14 @@ try {
     Stop-BackgroundGame $started
 }
 
-# start 2: the client restores the saved values on its first frame.
-& $runner -Script (Join-Path $PSScriptRoot 'viewsnaps_restore.cfg') -KeepData @common | Out-Null
+# start 2: the player's values are there, although the config has the armed snap's, as a quit without the client's
+# hook on the game's config writer leaves it.
+$armed = [regex]::Match([IO.File]::ReadAllText((Join-Path $data 'state.ini')), 'osensitivity\|([^|]+)\|')
+$profileFiles = Join-Path $data 'profile'
+New-Item -ItemType Directory -Force -Path (Join-Path $profileFiles 'cfg') | Out-Null
+[IO.File]::WriteAllText((Join-Path $profileFiles 'cfg/config.cfg'),
+    "unbindall`nbind `"ESCAPE`" `"cancelselect`"`nsensitivity `"$($armed.Groups[1].Value)`"`n")
+& $runner -Script (Join-Path $PSScriptRoot 'viewsnaps_restore.cfg') -KeepData -ProfileFiles $profileFiles @common | Out-Null
 if (Test-Path -LiteralPath $console) { $log += [IO.File]::ReadAllText($console); Remove-Item -LiteralPath $console }
 
 # the line a check's echo is followed by: the client's status or divide lines.
@@ -118,7 +124,7 @@ $checks = [ordered]@{
     'armed before the restart'      = Get-After 'restart_armed' 'armed 1 of 1, .*saved 2 0\.022 0 0, divider 500 500'
     'a restart puts the values back'= Get-After 'restarted' 'armed 0 of 1, needs 0 0 counts, sensitivity 2 m_yaw 0\.022, saved none, divider 1 1'
     'a key press arms in a run'     = Get-After 'armed_at_close' 'armed 1 of 1, .*saved 0\.76 0\.022 0 0, divider 500 500, auto off'
-    'a killed game gets 0.76 back'  = Get-After 'restored' 'armed 0 of 0, needs 0 0 counts, sensitivity 0\.76 m_yaw 0\.022, saved none'
+    'the next start gets 0.76 back' = Get-After 'restored' 'armed 0 of 0, needs 0 0 counts, sensitivity 0\.76 m_yaw 0\.022, saved none'
     'and raw input as it was'       = Get-After 'restored' '"m_rawinput" = "0"'
 }
 

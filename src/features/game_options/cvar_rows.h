@@ -65,7 +65,8 @@ namespace p2sr::game_options {
 		// the funnel goes off (funnel_off) or back to the game's.
 		void set_funnel_off( bool off );
 
-		// the game quits: the player's own values come back.
+		// the row's cvars go back to the player's own values. as the game quits these commands don't run any
+		// more, which is fine: none of the cvars is archived (docs/re/loads.md, "The config writer").
 		void restore( );
 
 		// whether a cvar is set by a row right now.
