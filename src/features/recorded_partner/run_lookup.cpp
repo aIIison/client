@@ -9,10 +9,6 @@
 
 // looking things up in a run's recording and in its map.
 namespace p2sr::recorded_partner {
-	namespace {
-		constexpr std::int32_t none{ -1 };
-	}
-
 	// -- a robot's way --
 
 	const demos::track_moment_t* moment_at( const std::vector< demos::track_moment_t >& moments,
@@ -31,7 +27,7 @@ namespace p2sr::recorded_partner {
 
 	bool trip( std::int32_t from_tick, const vector_t& from, std::int32_t to_tick, const vector_t& to ) noexcept {
 		return to_tick > from_tick &&
-		       apart( from, to ) * ticks_per_second >= fastest * static_cast< float >( to_tick - from_tick );
+		       apart( from, to ) * ticks_per_second >= fastest_player * static_cast< float >( to_tick - from_tick );
 	}
 
 	bool tripped( const demos::track_moment_t& from, const demos::track_moment_t& to ) noexcept {
@@ -132,7 +128,7 @@ namespace p2sr::recorded_partner {
 
 	bool meets( const volume_t& volume, const vector_t& feet ) noexcept {
 		const vector_t low{ feet.m_x - hull_half, feet.m_y - hull_half, feet.m_z };
-		const vector_t high{ feet.m_x + hull_half, feet.m_y + hull_half, feet.m_z + hull_height };
+		const vector_t high{ feet.m_x + hull_half, feet.m_y + hull_half, feet.m_z + player_height };
 
 		// do the two boxes overlap?
 		if( volume.m_box ) {
@@ -228,7 +224,7 @@ namespace p2sr::recorded_partner {
 		return equal_without_case( target, name.c_str( ) );
 	}
 
-	bool is_gate_entity( const demos::gate_t& gate, const demos::map_io_entity_t& entity ) noexcept {
+	bool part_of_gate( const demos::gate_t& gate, const demos::map_io_entity_t& entity ) noexcept {
 		if( equal_without_case( entity.m_target_name, gate.m_name ) )
 			return true;
 
@@ -242,8 +238,8 @@ namespace p2sr::recorded_partner {
 		       entity.m_target_name[ length ] == '-';
 	}
 
-	bool is_source( const demos::map_io_entity_t& entity ) noexcept {
-		if( demos::is_button( entity.m_class_name ) )
+	bool gate_source( const demos::map_io_entity_t& entity ) noexcept {
+		if( demos::button_class( entity.m_class_name ) )
 			return true;
 
 		return entity.m_box && starts_without_case( entity.m_class_name.c_str( ), "trigger_", 8 );
@@ -269,7 +265,7 @@ namespace p2sr::recorded_partner {
 
 		// from the gate's own entities,
 		for( std::size_t index = 0; index < io.m_entities.size( ); ++index ) {
-			if( is_gate_entity( gate, io.m_entities[ index ] ) )
+			if( part_of_gate( gate, io.m_entities[ index ] ) )
 				now.push_back( index );
 		}
 
@@ -290,7 +286,7 @@ namespace p2sr::recorded_partner {
 					seen.push_back( owner );
 
 					// a source ends the way.
-					if( !is_source( sender ) )
+					if( !gate_source( sender ) )
 						next.push_back( owner );
 				}
 			}
@@ -306,7 +302,7 @@ namespace p2sr::recorded_partner {
 		for( const std::size_t index : sources ) {
 			const demos::map_io_entity_t& source = io.m_entities[ index ];
 
-			if( demos::is_button( source.m_class_name ) && same_button( source, name, position ) )
+			if( demos::button_class( source.m_class_name ) && same_button( source, name, position ) )
 				return true;
 		}
 

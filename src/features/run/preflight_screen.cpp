@@ -304,9 +304,11 @@ namespace p2sr::preflight {
 			return;
 
 		// the badge, and whether the check is up.
+		const char* waits = holding( ) ? "a start waits, " : "";
+		const char* shown = m_open ? "open" : "closed";
+
 		char text[ 160 ];
-		std::snprintf( text, sizeof( text ), "[p2sr] pre-run check: %s, %s%s", m_badge.m_text,
-		               holding( ) ? "a start waits, " : "", m_open ? "open" : "closed" );
+		std::snprintf( text, sizeof( text ), "[p2sr] pre-run check: %s, %s%s", m_badge.m_text, waits, shown );
 		print( context, text );
 
 		if( !m_count )

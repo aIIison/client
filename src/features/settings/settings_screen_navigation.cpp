@@ -110,9 +110,10 @@ namespace p2sr::settings {
 	}
 
 	bool SettingsScreen::add_page( const char* id, const char* label, const char* screen ) {
-		const bool complete = id && id[ 0 ] && label && label[ 0 ] && screen && screen[ 0 ];
-		if( !complete )
-			return false;
+		for( const char* text : { id, label, screen } ) {
+			if( !text || !text[ 0 ] )
+				return false;
+		}
 
 		page_t* page = added_page( id );
 		if( !page ) {

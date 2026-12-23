@@ -2215,7 +2215,7 @@ namespace p2sr::tests {
 			}
 		}
 
-		bool has_name( const std::vector< std::string >& names, const char* name ) {
+		bool contains_name( const std::vector< std::string >& names, const char* name ) {
 			return std::find( names.begin( ), names.end( ), name ) != names.end( );
 		}
 
@@ -2276,13 +2276,14 @@ namespace p2sr::tests {
 			// each session row is there when its setting is.
 			for( const session_row_t& row : session_rows ) {
 				if( config.find( row.m_name ) != invalid_setting && !row.m_follows )
-					ok = ok && has_name( session, row.m_name ) && has_name( listed, row.m_name ) == row.m_shared;
+					ok = ok && contains_name( session, row.m_name ) &&
+					     contains_name( listed, row.m_name ) == row.m_shared;
 			}
 
 			// guest rows are the session's only.
-			ok = ok && !has_name( listed, "guest_bookmarks" ) && has_name( session, "guest_bookmarks" ) &&
-			     !has_name( listed, "feature_segment_loops" ) && has_name( listed, "feature_auto_restart" ) &&
-			     has_name( listed, "feature_cm_timer" );
+			ok = ok && !contains_name( listed, "guest_bookmarks" ) && contains_name( session, "guest_bookmarks" ) &&
+			     !contains_name( listed, "feature_segment_loops" ) && contains_name( listed, "feature_auto_restart" ) &&
+			     contains_name( listed, "feature_cm_timer" );
 			if( !ok )
 				std::printf( "\n  panel: %s\n", outline.c_str( ) );
 

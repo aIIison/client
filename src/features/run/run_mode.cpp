@@ -545,12 +545,12 @@ namespace p2sr::run_mode {
 	// a few loads and compares; refresh( ) only when one changed.
 	void RunMode::check_variables( ) {
 		// Solo Co-op's runs keep sv_cheats on, as the rules allow.
-		const bool cheats = m_cheats && m_cheats->GetInt( ) != 0 &&
-		                    !( m_cheats_allowed && m_cheats_allowed( m_cheats_context ) );
+		const bool cheats_on = m_cheats && m_cheats->GetInt( ) != 0;
+		const bool cheats    = cheats_on && !( m_cheats_allowed && m_cheats_allowed( m_cheats_context ) );
 
 		// the wait for a run's start isn't part of it (EngineBridge::hurry).
-		const bool timescale = m_timescale && m_timescale->GetFloat( ) != 1.0f &&
-		                       !( m_sources.m_engine && m_sources.m_engine->run_start_waits( ) );
+		const bool timescale_on = m_timescale && m_timescale->GetFloat( ) != 1.0f;
+		const bool timescale    = timescale_on && !( m_sources.m_engine && m_sources.m_engine->run_start_waits( ) );
 
 		// the attempt or run going on remembers what it had while a map was
 		// played: between maps Solo Co-op's allowance can't be told, so a

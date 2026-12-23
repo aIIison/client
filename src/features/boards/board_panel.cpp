@@ -45,7 +45,7 @@ namespace p2sr::boards {
 			return true;
 		}
 
-		bool has_profile( const leaderboard::board_entry_t& entry, const char* profile ) noexcept {
+		bool run_by( const leaderboard::board_entry_t& entry, const char* profile ) noexcept {
 			for( std::int32_t runner = 0; runner < entry.m_runner_count && runner < 2; ++runner ) {
 				if( std::strcmp( entry.m_runners[ runner ].m_profile, profile ) == 0 )
 					return true;
@@ -113,7 +113,7 @@ namespace p2sr::boards {
 			return -1;
 
 		for( std::size_t index = 0; index < count; ++index ) {
-			if( has_profile( entries[ index ], profile ) )
+			if( run_by( entries[ index ], profile ) )
 				return static_cast< std::int32_t >( index );
 		}
 

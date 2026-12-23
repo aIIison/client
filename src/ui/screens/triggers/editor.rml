@@ -5,7 +5,7 @@
 	<link type="text/template" href="../share/share_panel.rml"/>
 	<link type="text/rcss" href="../share/share_panel.rcss"/>
 	<!--
-		The trigger editor's panel (task 3.13), bound to the 'trigger_editor'
+		The trigger editor's panel, bound to the 'trigger_editor'
 		data model from features/triggers/trigger_tools. The game shows
 		through the left side: a press there picks a drag handle of the
 		selected zone, or selects the rule whose zone, map trigger or label is

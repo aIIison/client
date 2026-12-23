@@ -15,11 +15,8 @@
 
 // what stands behind Config (config.h): the settings and their values (config.cpp), and the files they
 // are kept in (config_storage.cpp).
-//
-// everything but the file writes runs on the game thread, so reads are an index into m_entries and never
-// allocate or lock. save( ) formats both files' text on the caller (settings change on a click, never per
-// frame) and hands it to a worker thread. the worker replaces each file through a temporary flushed to disk
-// and a rename, so a crash or a power cut mid-write leaves the old file whole.
+// everything but the file writes runs on the game thread, so reads are an index into m_entries and never allocate or
+// lock.
 
 namespace p2sr {
 	struct Config::impl_t {
@@ -65,8 +62,9 @@ namespace p2sr {
 			origin_t   m_origin;
 		};
 
-		// one save for the worker: both files' text, and whether the old file moves into backups/ once
-		// both are written.
+		// one save for the worker: both files' text, formatted by save( )'s caller, and whether the old file moves into
+		// backups/ once both are written. each file is replaced through a temporary flushed to disk and a rename, so a
+		// crash or a power cut mid-write leaves the old one whole.
 		struct job_t {
 			std::filesystem::path m_folder;
 			std::string           m_settings;

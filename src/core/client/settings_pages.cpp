@@ -150,8 +150,12 @@ namespace p2sr {
 		partner.m_act     = settings_callback< &SettingsPart::toggle_partner >;
 
 		// add them, up to the first the screen refuses.
-		return add_tool_row( noclip ) && add_tool_row( timescale ) && add_tool_row( split_loop ) &&
-		       add_tool_row( bookmark_loop ) && add_tool_row( partner );
+		for( const settings::row_tool_t& tool : { noclip, timescale, split_loop, bookmark_loop, partner } ) {
+			if( !add_tool_row( tool ) )
+				return false;
+		}
+
+		return true;
 	}
 
 	// the rows with buttons: Save and Load beside a slot, Set beside the EHM serial.

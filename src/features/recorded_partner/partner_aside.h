@@ -1,6 +1,7 @@
 #pragma once
 
 #include "partner_body.h"
+#include "ticks.h"
 
 #include <cstdint>
 
@@ -9,7 +10,7 @@
 // no game in here: it asks ours through body_world_t only, and nothing in it allocates.
 namespace p2sr::recorded_partner {
 	// the game's walking speed, a tick.
-	inline constexpr float walk_step{ 175.0f / 60.0f };
+	inline constexpr float walk_step{ 175.0f / ticks_per_second };
 	// one that stands before a portal asks for its way again this often, in server ticks.
 	inline constexpr std::int32_t ask_again{ 30 };
 

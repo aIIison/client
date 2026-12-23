@@ -161,15 +161,25 @@ namespace p2sr::timer {
 		session_stats_t session{ };
 		store.session( session );
 
-		int written = std::snprintf( line, size, "[p2sr]   run history: this session %u attempt%s, %u PB%s",
-		                             static_cast< unsigned >( session.m_attempts ), session.m_attempts == 1 ? "" : "s",
-		                             static_cast< unsigned >( session.m_pbs ), session.m_pbs == 1 ? "" : "s" );
-		if( written < 0 || static_cast< std::size_t >( written ) >= size || !map || !map[ 0 ] )
-			return written < 0 ? 0 : std::min( static_cast< std::size_t >( written ), size - 1 );
+		const char* attempts = session.m_attempts == 1 ? "attempt" : "attempts";
+		const char* pbs      = session.m_pbs == 1 ? "PB" : "PBs";
+
+		int written = std::snprintf( line, size, "[p2sr]   run history: this session %u %s, %u %s",
+		                             static_cast< unsigned >( session.m_attempts ), attempts,
+		                             static_cast< unsigned >( session.m_pbs ), pbs );
+		if( written < 0 )
+			return 0;
+
+		// is there a chamber, and room for it?
+		const std::size_t used = static_cast< std::size_t >( written );
+		if( used >= size )
+			return size - 1;
+
+		if( !map || !map[ 0 ] )
+			return used;
 
 		// the chamber's attempts, its PB and the PB's splits.
-		const std::size_t used = static_cast< std::size_t >( written );
-		chamber_stats_t   stats{ };
+		chamber_stats_t stats{ };
 		if( !store.chamber( map, cm_category, stats ) )
 			stats = { no_time, 0, 0, 0, 0, no_time, no_time, no_time };
 
@@ -189,11 +199,13 @@ namespace p2sr::timer {
 		}
 
 		// a line too long for size is cut there.
-		written = std::snprintf(
-		    line + used, size - used, "; %s: %u attempt%s, %u finished, PB %s with %u split%s, PB demo %s", map,
-		    static_cast< unsigned >( stats.m_attempts ), stats.m_attempts == 1 ? "" : "s",
-		    static_cast< unsigned >( stats.m_finished ), pb, static_cast< unsigned >( split_count ),
-		    split_count == 1 ? "" : "s", pb_demo ? pb_demo : "none" );
+		const char* chamber_attempts = stats.m_attempts == 1 ? "attempt" : "attempts";
+		const char* splits_label     = split_count == 1 ? "split" : "splits";
+
+		written = std::snprintf( line + used, size - used, "; %s: %u %s, %u finished, PB %s with %u %s, PB demo %s",
+		                         map, static_cast< unsigned >( stats.m_attempts ), chamber_attempts,
+		                         static_cast< unsigned >( stats.m_finished ), pb,
+		                         static_cast< unsigned >( split_count ), splits_label, pb_demo ? pb_demo : "none" );
 
 		return written < 0 ? used : std::min( used + static_cast< std::size_t >( written ), size - 1 );
 	}

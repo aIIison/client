@@ -50,9 +50,9 @@ namespace p2sr::viewsnaps {
 		settings::SettingsScreen* m_settings;  // the page joins its navigation; may be null
 		Config*                   m_config;
 		Viewsnaps*                m_viewsnaps;
-		const char*               m_base_folder;  // copied
-		const char*               m_user_folder;  // copied
-		const game_state_t*       m_state;        // the map loaded now; may be null
+		const char*               m_base_folder;  // both folders' names outlive the page
+		const char*               m_user_folder;
+		const game_state_t*       m_state;  // the map loaded now; may be null
 
 		// opens the route editor on the map loaded now, closing Settings
 		// (Client::open_viewsnap_editor); false when it was refused. null: no Edit.
@@ -143,8 +143,6 @@ namespace p2sr::viewsnaps {
 		static bool show_search_entry( void* context, std::int32_t group, std::int32_t item );
 
 		page_sources_t m_sources{ };
-		std::string    m_base_folder;
-		std::string    m_user_folder;
 		ui_model_t     m_model{ invalid_model };
 		bool           m_listening{ };
 

@@ -111,8 +111,7 @@ namespace p2sr::share {
 
 		// whether a file's name keeps the character: a letter, a digit or one of a few marks.
 		bool kept_in_name( char character ) noexcept {
-			const char lower = lowercase( character );
-			if( ( lower >= 'a' && lower <= 'z' ) || ( character >= '0' && character <= '9' ) )
+			if( letter_or_digit( character ) )
 				return true;
 
 			for( const char mark : { ' ', '-', '_', '(', ')' } ) {
@@ -336,7 +335,10 @@ namespace p2sr::share {
 		std::vector< file_t > files;
 
 		const char* suffix = file_suffix( kind );
-		if( !user_data || !user_data[ 0 ] || !suffix || max == 0 )
+		if( !user_data || !user_data[ 0 ] )
+			return files;
+
+		if( !suffix || max == 0 )
 			return files;
 
 		std::error_code              error;

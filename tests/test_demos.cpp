@@ -1270,7 +1270,7 @@ namespace p2sr::tests {
 			FakeRecorder&   recorder = rig.m_recorder;
 			demos::Demos&   demos    = rig.m_demos;
 			game_state_t    state{ };
-			state.m_interval_per_tick = 1.0f / 60.0f;
+			state.m_interval_per_tick = default_interval_per_tick;
 
 			// play the map to its finish.
 			events.dispatch( frame_event_t{ 1, 0.0f, &state } );
@@ -1342,7 +1342,7 @@ namespace p2sr::tests {
 			FakeRecorder& recorder = rig.m_recorder;
 			demos::Demos& demos    = rig.m_demos;
 			game_state_t  state{ };
-			state.m_interval_per_tick = 1.0f / 60.0f;
+			state.m_interval_per_tick = default_interval_per_tick;
 
 			// another tool (SAR) already records: no second recording.
 			state.m_demo_recording = true;
@@ -1760,7 +1760,7 @@ namespace p2sr::tests {
 			std::uint64_t m_frame{ };
 
 			void start( const char* map ) {
-				m_state.m_interval_per_tick = 1.0f / 60.0f;
+				m_state.m_interval_per_tick = default_interval_per_tick;
 				m_state.m_demo_playback     = true;
 				std::snprintf( m_state.m_map, sizeof( m_state.m_map ), "%s", map );
 			}
@@ -3947,7 +3947,7 @@ namespace p2sr::tests {
 			game_state_t&      state  = run.m_state;
 
 			// the timer starts before the recording takes data: its entry waits.
-			state.m_interval_per_tick = 1.0f / 60.0f;
+			state.m_interval_per_tick = default_interval_per_tick;
 			events.dispatch( timer_start_event_t{ timer_kind_t::challenge_mode, "sp_a1_intro3", "cm", 100 } );
 			const bool waited = sink.m_writes == 0;
 

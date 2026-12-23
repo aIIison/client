@@ -1,21 +1,6 @@
 #!/usr/bin/env pwsh
-# timescale: runs tests/game/timescale.cfg through scripts/game_test.ps1
-# and prints, for each stretch, the ticks the game simulated against the wall
-# time that passed: game time / wall time, which is 1 in the stock game. Fails
-# when a stretch is further from 1 than -Tolerance (a fraction).
-#
-# The wall time is the client's log clock at the two echo steps (milliseconds);
-# the ticks come from the frame line p2sr_debug_events 2 prints on the frame
-# after each echo. Both ends are read the same way, so each stretch is off by
-# at most a tick (1/60 s) and the log clock's step.
-#
-# The engine counts a frame as at most 100 ms of game time (Host_AccumulateTime,
-# stock), so a game that gets no CPU for seconds loses that time. The test game
-# runs below normal priority (scripts/lib/game_launcher.cs), and other work on
-# the machine (a build) can starve it for several seconds a frame. The
-# frame lines stay on through each stretch, so the time frames spent over the
-# ceiling is taken off the wall time and shown as "stalled s"; game/wall is
-# measured over the rest.
+# timescale: runs timescale.cfg and fails when the game time of a stretch is
+# further from the wall time than -Tolerance (a fraction).
 #
 #   pwsh tests/game/timescale.ps1
 #   pwsh tests/game/timescale.ps1 -Script tests/game/timescale_latency.cfg   (Low latency's stretches)
@@ -33,6 +18,25 @@ param(
     # keep the run's user data folder after a pass
     [switch]$KeepData
 )
+
+# How it measures:
+# timescale: runs tests/game/timescale.cfg through scripts/game_test.ps1
+# and prints, for each stretch, the ticks the game simulated against the wall
+# time that passed: game time / wall time, which is 1 in the stock game. Fails
+# when a stretch is further from 1 than -Tolerance (a fraction).
+#
+# The wall time is the client's log clock at the two echo steps (milliseconds);
+# the ticks come from the frame line p2sr_debug_events 2 prints on the frame
+# after each echo. Both ends are read the same way, so each stretch is off by
+# at most a tick (1/60 s) and the log clock's step.
+#
+# The engine counts a frame as at most 100 ms of game time (Host_AccumulateTime,
+# stock), so a game that gets no CPU for seconds loses that time. The test game
+# runs below normal priority (scripts/lib/game_launcher.cs), and other work on
+# the machine (a build) can starve it for several seconds a frame. The
+# frame lines stay on through each stretch, so the time frames spent over the
+# ceiling is taken off the wall time and shown as "stalled s"; game/wall is
+# measured over the rest.
 
 $ErrorActionPreference = 'Stop'
 $repo = Split-Path -Parent (Split-Path -Parent $PSScriptRoot)
@@ -130,10 +134,13 @@ if (-not $names) {
     Write-Host 'FAIL: no stretches found'
     exit 1
 }
+
 Write-Host (
     '{0,-16} {1,9} {2,9} {3,10} {4,7} {5,9} {6,8} {7,10}' -f 'stretch', 'wall s', 'stalled s', 'longest ms',
         'ticks', 'game s', 'fps', 'game/wall'
 )
+
+# one row a stretch.
 foreach ($name in $names) {
     if (
         -not $wall.ContainsKey("$name end") -or
@@ -149,6 +156,7 @@ foreach ($name in $names) {
     $count = $ticks["$name end"] - $ticks["$name start"]
     $fps = ($frames["$name end"] - $frames["$name start"]) / $seconds
     $lost = [double]$stalled[$name]
+
     # at least 10 s left to measure, where a tick (1/60 s) is under the tolerance.
     $measured = $seconds - $lost
     $ratio = ($count / 60.0) / $measured
@@ -165,9 +173,11 @@ foreach ($name in $names) {
         )
     )
 }
+
 if ($anyStall) {
     Write-Host 'note: some frames took over 100 ms; the engine counts each as 100 ms, so that time is left out (stalled s). Something else on the machine held the game back.'
 }
+
 if ($failed) { exit 1 }
 if ($own -and -not $KeepData) { Remove-Item -LiteralPath $Folder -Recurse -Force -ErrorAction Continue }
 Write-Host 'PASS'

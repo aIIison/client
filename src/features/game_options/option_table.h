@@ -318,7 +318,7 @@ namespace p2sr::game_options {
 	    { "F7", "load quick" },    { "PAUSE", "pause" },    { "F5", "jpeg" },        { "`", "toggleconsole" },
 	};
 
-	inline bool has_default_keys( const char* command ) noexcept {
+	inline bool bound_by_default( const char* command ) noexcept {
 		for( const default_bind_t& bind : default_binds ) {
 			if( std::strcmp( bind.m_command, command ) == 0 )
 				return true;

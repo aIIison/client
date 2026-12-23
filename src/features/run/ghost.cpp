@@ -4,6 +4,7 @@
 #include "cm_maps.h"
 #include "demo_files/demo_runner.h"
 #include "files.h"
+#include "player_size.h"
 #include "text.h"
 #include "run/timer.h"
 
@@ -18,11 +19,10 @@
 // ghost_look.cpp, the file and the replay maths in ghost_format.cpp.
 namespace p2sr::ghost {
 	namespace {
-		// the player's eyes over its feet standing and ducked, and the
-		// ghost's middle, where its distance is measured to.
-		constexpr float standing_eye_height{ 64.0f };
-		constexpr float ducked_eye_height{ 28.0f };
-		constexpr float ghost_middle{ 36.0f };
+		// a time beats the best one when there is none yet, or it is faster.
+		bool beats( std::int32_t ticks, std::int32_t best ) noexcept {
+			return best == no_time || ticks < best;
+		}
 	}
 
 	Ghost::~Ghost( ) {
@@ -391,23 +391,24 @@ namespace p2sr::ghost {
 		// did it beat the client's own PB? the timer's listener ran first: it holds this attempt's time and
 		// still the PB from before it. an attempt that doesn't count is never a PB.
 		const timer::Timer* timer   = m_sources.m_timer;
-		const bool          counted = event.m_finished && !m_practice && timer &&
-		                     timer->state( ) == timer::timer_state_t::finished && timer->counts( ) &&
-		                     timer->ticks( ) == event.m_ticks;
-		const bool local_pb = counted &&
-		                      ( timer->local_pb_ticks( ) == no_time || event.m_ticks < timer->local_pb_ticks( ) );
+		bool                counted = event.m_finished && !m_practice && timer;
 
-		// it races from now on while the ghost races the PB, unless the player's board run, still faster, is
-		// the ghost. the WR or a chosen run stays.
-		const bool beats_board = m_race == race_t::board_pb && local_pb &&
-		                         ( timer->pb_ticks( ) == no_time || event.m_ticks < timer->pb_ticks( ) );
-		const bool races = local_pb && ( m_race == race_t::local_pb || beats_board );
+		if( counted )
+			counted = timer->state( ) == timer::timer_state_t::finished && timer->counts( ) &&
+			          timer->ticks( ) == event.m_ticks;
+
+		const bool local_pb = counted && beats( event.m_ticks, timer->local_pb_ticks( ) );
 
 		// the recording of an attempt that controlled both robots is nobody's.
 		if( !local_pb || m_record.empty( ) || m_robots_mixed ) {
 			m_record.clear( );
 			return;
 		}
+
+		// it races from now on while the ghost races the PB, unless the player's board run, still faster, is
+		// the ghost. the WR or a chosen run stays.
+		const bool beats_board = m_race == race_t::board_pb && beats( event.m_ticks, timer->pb_ticks( ) );
+		const bool races       = m_race == race_t::local_pb || beats_board;
 
 		ghost_header_t header{ };
 		header.m_source = ghost_source_t::attempt;
@@ -490,8 +491,10 @@ namespace p2sr::ghost {
 		    m_sources.m_board_revision ? m_sources.m_board_revision( m_sources.m_context ) : 0;
 		const std::uint32_t timer_revision = m_sources.m_timer ? m_sources.m_timer->revision( ) : 0;
 
-		if( ( !m_recording || !m_ghost_ready ) &&
-		    ( board_revision != m_board_revision || timer_revision != m_timer_revision ) ) {
+		const bool racing = m_recording && m_ghost_ready;
+		const bool moved  = board_revision != m_board_revision || timer_revision != m_timer_revision;
+
+		if( !racing && moved ) {
 			m_board_revision = board_revision;
 			m_timer_revision = timer_revision;
 			pick_ghost( );
@@ -617,7 +620,7 @@ namespace p2sr::ghost {
 		const float x    = position.m_x - player.m_position.m_x;
 		const float y    = position.m_y - player.m_position.m_y;
 		const float feet = position.m_z - player.m_position.m_z;
-		const float eyes = feet + ghost_middle - ( player.m_ducked ? ducked_eye_height : standing_eye_height );
+		const float eyes = feet + middle_height - ( player.m_ducked ? ducked_eye_height : eye_height );
 		m_apart          = std::sqrt( x * x + y * y + feet * feet );
 
 		return ghost_opacity( std::sqrt( x * x + y * y + eyes * eyes ) );

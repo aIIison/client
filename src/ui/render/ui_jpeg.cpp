@@ -345,7 +345,10 @@ namespace p2sr {
 				for( std::size_t index = 0; index < 16; ++index )
 					total += counts[ index ];
 
-				if( type > 1 || id > 3 || total > 256 || length - offset - 17 < total )
+				if( type > 1 || id > 3 )
+					return false;
+
+				if( total > 256 || length - offset - 17 < total )
 					return false;
 
 				// its values follow the counts.
@@ -366,8 +369,10 @@ namespace p2sr {
 			component.m_v     = entry[ 1 ] & 0x0F;
 			component.m_quant = entry[ 2 ];
 
-			const bool sampled = component.m_h >= 1 && component.m_h <= 2 && component.m_v >= 1 && component.m_v <= 2;
-			return sampled && component.m_quant <= 3;
+			const bool across = component.m_h >= 1 && component.m_h <= 2;
+			const bool down   = component.m_v >= 1 && component.m_v <= 2;
+
+			return across && down && component.m_quant <= 3;
 		}
 
 		// the frame header: 8 bits a sample, the size and the components.
@@ -617,7 +622,10 @@ namespace p2sr {
 	bool decode_jpeg( const std::uint8_t* data, std::size_t size, image_t& out ) {
 		out = { };
 
-		if( !data || size < 4 || data[ 0 ] != 0xFF || data[ 1 ] != start_of_image )
+		if( !data || size < 4 )
+			return false;
+
+		if( data[ 0 ] != 0xFF || data[ 1 ] != start_of_image )
 			return false;
 
 		// large: four Huffman tables of each kind with their lookups.

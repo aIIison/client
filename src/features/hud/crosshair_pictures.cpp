@@ -1,6 +1,7 @@
 #include "crosshair_pictures.h"
 
 #include "files.h"
+#include "text.h"
 
 #include <algorithm>
 #include <cstring>
@@ -14,31 +15,14 @@ namespace p2sr::crosshair {
 		constexpr const char  png_extension[]{ ".png" };
 		constexpr std::size_t png_extension_length{ sizeof( png_extension ) - 1 };
 
-		// in any case.
-		bool ends_with_png( const std::string& name ) noexcept {
-			if( name.size( ) <= png_extension_length )
-				return false;
-
-			const char* end = name.c_str( ) + name.size( ) - png_extension_length;
-
-			for( std::size_t index = 0; index < png_extension_length; ++index ) {
-				char character = end[ index ];
-				if( character >= 'A' && character <= 'Z' )
-					character = static_cast< char >( character - 'A' + 'a' );
-
-				if( character != png_extension[ index ] )
-					return false;
-			}
-
-			return true;
+		// a name before ".png", in any case.
+		bool ends_with_png( const std::string& name ) {
+			return name.size( ) > png_extension_length && ends_with( lowercase( name ), png_extension );
 		}
 
 		// a letter, a digit, a space, '-', '_' or '.'.
 		bool plain_character( char character ) noexcept {
-			const bool letter = ( character >= 'a' && character <= 'z' ) || ( character >= 'A' && character <= 'Z' );
-			const bool digit  = character >= '0' && character <= '9';
-
-			return letter || digit || std::strchr( " -_.", character );
+			return letter_or_digit( character ) || std::strchr( " -_.", character );
 		}
 
 		void add_name( picture_names_t& list, const std::string& name ) {
@@ -107,7 +91,10 @@ namespace p2sr::crosshair {
 	}
 
 	bool picture_name( const char* name ) noexcept {
-		if( !name || name[ 0 ] == '\0' || name[ 0 ] == '.' || name[ 0 ] == ' ' )
+		if( !name || !name[ 0 ] )
+			return false;
+
+		if( name[ 0 ] == '.' || name[ 0 ] == ' ' )
 			return false;
 
 		// that name means the shapes.
@@ -248,7 +235,10 @@ namespace p2sr::crosshair {
 	void draw_picture( const std::uint8_t* picture, std::int32_t width, std::int32_t height,
 	                   const picture_place_t& place, std::int32_t side, std::uint8_t* rgba,
 	                   std::uint32_t tint ) noexcept {
-		if( !picture || !rgba || width <= 0 || height <= 0 || side <= 0 )
+		if( !picture || !rgba )
+			return;
+
+		if( width <= 0 || height <= 0 || side <= 0 )
 			return;
 
 		if( place.m_width <= 0 || place.m_height <= 0 )

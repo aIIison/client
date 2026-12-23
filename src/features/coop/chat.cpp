@@ -13,17 +13,6 @@
 // the chat: the lines the game hands it, the box's input, and the frame that shows both.
 namespace p2sr::chat {
 	namespace {
-		// RmlUi's key identifiers the chat box reads beyond ui_key's.
-		constexpr std::int32_t key_backspace{ 69 };
-		constexpr std::int32_t key_insert{ 98 };
-
-		// mouse buttons, as RmlUi numbers them.
-		constexpr std::int32_t left_button{ 0 };
-		constexpr std::int32_t right_button{ 1 };
-
-		// lines a wheel notch moves.
-		constexpr float wheel_lines{ 3.0f };
-
 		// the say lines kept for p2sr_chat.
 		constexpr std::size_t sent_kept{ 8 };
 
@@ -129,7 +118,7 @@ namespace p2sr::chat {
 	}
 
 	void Chat::wheel( float notches ) {
-		scroll( notches * wheel_lines );
+		scroll( notches * ui_mouse::wheel_lines );
 	}
 
 	void Chat::release( ) {
@@ -143,10 +132,10 @@ namespace p2sr::chat {
 		m_history_focus = false;
 
 		// past the text there is no offset: the caret goes to the end.
-		if( button == right_button ) {
+		if( button == ui_mouse::right ) {
 			m_paste = true;
 		}
-		else if( button == left_button ) {
+		else if( button == ui_mouse::left ) {
 			m_input.place( offset.value_or( console::LineEditor::capacity ), shift );
 			m_drag = drag_t::input;
 		}
@@ -169,10 +158,10 @@ namespace p2sr::chat {
 		const std::lock_guard lock{ m_mutex };
 		m_history_focus = true;
 
-		if( button == right_button ) {
+		if( button == ui_mouse::right ) {
 			m_copy = true;
 		}
-		else if( button == left_button ) {
+		else if( button == ui_mouse::left ) {
 			press_history( row, offset.value_or( 0 ), shift );
 			m_drag = drag_t::history;
 		}
@@ -337,7 +326,7 @@ namespace p2sr::chat {
 		}
 
 		// Shift+Insert pastes.
-		if( shift && key == key_insert ) {
+		if( shift && key == ui_key::insert ) {
 			m_paste = true;
 			++m_state_revision;
 
@@ -389,7 +378,7 @@ namespace p2sr::chat {
 			m_input.end( shift );
 			break;
 
-		case key_backspace:
+		case ui_key::backspace:
 			m_input.backspace( );
 			break;
 

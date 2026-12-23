@@ -16,13 +16,9 @@ namespace p2sr::boards {
 	class Boards;
 }
 
-// the run-finished screen, in place of the game's own scoreboard: the level
-// select, the finished run's summary, and the leaderboard or splits. It opens
-// over the chamber once a challenge mode attempt is finished and pauses the
-// game behind it, until an action runs or it closes. Next, a picked chamber,
-// Main menu and Watch leave the map first and act at the menu. What it does to
-// the game goes through finish_actions_t and the browser's cm_actions_t.
-// While it is closed no frame reaches it. Everything on the game thread.
+// the run-finished screen, in place of the game's own scoreboard. it opens over the chamber after a challenge mode
+// attempt and pauses the game until it closes or an action runs; what goes to another map or the menu leaves first.
+// it acts on the game through finish_actions_t and cm_actions_t. game thread only; closed, no frame reaches it.
 namespace p2sr::cm {
 	// what the action bar does.
 	enum class finish_action_t : std::int32_t {
@@ -137,12 +133,9 @@ namespace p2sr::cm {
 			return m_holding;
 		}
 
-		// keyboard: R restarts, N the next chamber, M the main menu, W
-		// watches the demo, Left and Right move between the columns, Up
-		// and Down within one, Page Up and Page Down the chapter, Tab the
-		// board's view, Space opens the chapter list (the comparison's on
-		// the focused Splits tab), Enter acts on the focused column, Esc
-		// closes.
+		// R restarts, N: next chamber, M: main menu, W: watch the demo, Tab: the board's view, Esc closes.
+		// Left and Right change the column, Up and Down the row, Page Up and Page Down the chapter. Enter acts on
+		// the focused column. Space opens the chapter list, or the comparison's on the focused Splits tab.
 		void key( std::int32_t key );
 		void activate( finish_action_t action );
 
@@ -239,11 +232,6 @@ namespace p2sr::cm {
 		// Global PB rank for the finished chamber, including a pending local PB.
 		std::int32_t run_rank( ) const noexcept {
 			return m_run_rank;
-		}
-
-		// the sparkline's bars of the PB history.
-		std::size_t spark_count( ) const noexcept {
-			return m_spark_count;
 		}
 
 		// a board run's player's video, and practice with them as the

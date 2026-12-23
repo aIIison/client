@@ -19,15 +19,20 @@ namespace p2sr::mods {
 			else if( state == mod_state_t::loaded )
 				detail = mod.m_status_text;
 
-			const char* change = "";
+			const char* separator = detail.empty( ) ? "" : ": ";
+			const char* change    = "";
 			if( switch_pending( mod ) )
 				change = mod.m_enabled ? " (on from the next start)" : " (off from the next start)";
 
+			// what it is.
+			const bool  unverified = mod.m_native && !mod.m_first_party;
+			const char* version    = mod.m_version.empty( ) ? "-" : mod.m_version.c_str( );
+			const char* kind       = mod.m_native ? "native" : "content";
+			const char* warning    = unverified ? " (unverified)" : "";
+
 			char line[ 512 ];
-			std::snprintf( line, sizeof( line ), "[p2sr]     %-24s %-8s %-8s %s%s%s%s%s", mod.m_id.c_str( ),
-			               mod.m_version.empty( ) ? "-" : mod.m_version.c_str( ), mod.m_native ? "native" : "content",
-			               mod_state_name( state ), mod.m_native && !mod.m_first_party ? " (unverified)" : "",
-			               detail.empty( ) ? "" : ": ", detail.c_str( ), change );
+			std::snprintf( line, sizeof( line ), "[p2sr]     %-24s %-8s %-8s %s%s%s%s%s", mod.m_id.c_str( ), version,
+			               kind, mod_state_name( state ), warning, separator, detail.c_str( ), change );
 			print( context, line );
 		}
 	}

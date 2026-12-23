@@ -1,5 +1,6 @@
 #include "demo_rules.h"
 
+#include "player_size.h"
 #include "text.h"
 #include "ticks.h"
 
@@ -13,11 +14,6 @@ namespace p2sr::boards {
 	namespace {
 		// how far an input is followed back through relays and proxies.
 		constexpr int max_depth{ 12 };
-
-		// the standing player's box around their feet: a trigger fires when
-		// it meets the trigger's.
-		constexpr float hull_half{ 16.0f };
-		constexpr float hull_height{ 72.0f };
 
 		enum class source_kind_t : std::uint8_t {
 			touch,    // the player's box met a trigger's
@@ -125,7 +121,7 @@ namespace p2sr::boards {
 				if( press && !parameter ) {
 					const std::size_t button = named( name );
 					if( button < m_map.m_entities.size( ) &&
-					    demos::is_button( m_map.m_entities[ button ].m_class_name ) ) {
+					    demos::button_class( m_map.m_entities[ button ].m_class_name ) ) {
 						sources.push_back( { source_kind_t::press, button, delay, false } );
 						return true;
 					}
@@ -293,7 +289,7 @@ namespace p2sr::boards {
 				}
 
 				// a button that goes down or comes back up.
-				if( demos::is_button( entity.m_class_name ) ) {
+				if( demos::button_class( entity.m_class_name ) ) {
 					if( equal_without_case( fired, "OnPressed" ) ) {
 						sources.push_back( { source_kind_t::press, index, delay, once } );
 						return true;
@@ -338,7 +334,7 @@ namespace p2sr::boards {
 		bool inside( const demos::map_io_entity_t& entity, const vector_t& feet ) noexcept {
 			const bool meets_x = feet.m_x + hull_half > entity.m_mins.m_x && feet.m_x - hull_half < entity.m_maxs.m_x;
 			const bool meets_y = feet.m_y + hull_half > entity.m_mins.m_y && feet.m_y - hull_half < entity.m_maxs.m_y;
-			const bool meets_z = feet.m_z + hull_height > entity.m_mins.m_z && feet.m_z < entity.m_maxs.m_z;
+			const bool meets_z = feet.m_z + player_height > entity.m_mins.m_z && feet.m_z < entity.m_maxs.m_z;
 
 			return meets_x && meets_y && meets_z;
 		}
@@ -359,9 +355,7 @@ namespace p2sr::boards {
 				return false;
 
 			// the line's last word.
-			std::size_t end = command.size( );
-			while( end > 0 && ( command[ end - 1 ] == ' ' || command[ end - 1 ] == '\n' || command[ end - 1 ] == ';' ) )
-				--end;
+			const std::size_t end = command.find_last_not_of( " \n;" ) + 1;
 
 			const std::size_t space = end > 0 ? command.rfind( ' ', end - 1 ) : std::string::npos;
 			const std::size_t start = space == std::string::npos ? 0 : space + 1;
@@ -377,7 +371,7 @@ namespace p2sr::boards {
 		                       const demos::demo_position_t& to, bool entering ) noexcept {
 			// the entity's box, grown by the player's, and the way the player went.
 			const float low[ 3 ]{ entity.m_mins.m_x - hull_half, entity.m_mins.m_y - hull_half,
-			                      entity.m_mins.m_z - hull_height };
+			                      entity.m_mins.m_z - player_height };
 			const float high[ 3 ]{ entity.m_maxs.m_x + hull_half, entity.m_maxs.m_y + hull_half, entity.m_maxs.m_z };
 			const float start[ 3 ]{ from.m_origin.m_x, from.m_origin.m_y, from.m_origin.m_z };
 			const float end[ 3 ]{ to.m_origin.m_x, to.m_origin.m_y, to.m_origin.m_z };
@@ -412,9 +406,14 @@ namespace p2sr::boards {
 			if( !entity.m_target_name.empty( ) )
 				return equal_without_case( entity.m_target_name, press.m_name );
 
-			return !press.m_name[ 0 ] && std::fabs( press.m_position.m_x - entity.m_origin.m_x ) < 1.0f &&
-			       std::fabs( press.m_position.m_y - entity.m_origin.m_y ) < 1.0f &&
-			       std::fabs( press.m_position.m_z - entity.m_origin.m_z ) < 1.0f;
+			if( press.m_name[ 0 ] )
+				return false;
+
+			const bool same_x = std::fabs( press.m_position.m_x - entity.m_origin.m_x ) < 1.0f;
+			const bool same_y = std::fabs( press.m_position.m_y - entity.m_origin.m_y ) < 1.0f;
+			const bool same_z = std::fabs( press.m_position.m_z - entity.m_origin.m_z ) < 1.0f;
+
+			return same_x && same_y && same_z;
 		}
 
 		void source_ticks( const demos::map_io_t& map, const source_t& source, const demo_shows_t& shows,

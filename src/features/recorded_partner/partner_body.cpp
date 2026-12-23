@@ -10,10 +10,6 @@
 // what the partner's body does about its next step, asked of our game every
 // server tick (docs/recorded_partner.md, "The partner's body").
 namespace p2sr::recorded_partner {
-	namespace {
-		constexpr std::int32_t none{ -1 };
-	}
-
 	// -- asking the demo --
 
 	vector_t place_at( const replay_demo_t& demo, std::int32_t tick ) noexcept {
@@ -325,7 +321,7 @@ namespace p2sr::recorded_partner {
 
 			return near( one->m_position.m_x, two->m_position.m_x, at.m_x, 2.0f * hull_half ) &&
 			       near( one->m_position.m_y, two->m_position.m_y, at.m_y, 2.0f * hull_half ) &&
-			       near( one->m_position.m_z, two->m_position.m_z, at.m_z, hull_height );
+			       near( one->m_position.m_z, two->m_position.m_z, at.m_z, player_height );
 		}
 
 		// what the items say of a step to a tick that may meet the runner.
@@ -554,10 +550,14 @@ namespace p2sr::recorded_partner {
 
 		// a bridge went as one of the partner's own portals did.
 		bool ended_by_partner( const replay_demo_t& demo, const demos::bridge_box_t& bridge ) noexcept {
-			return std::any_of( demo.m_gates.begin( ), demo.m_gates.end( ), [ & ]( const demos::gate_t& gate ) {
-				return gate.m_owner == portal_owner( demo.m_robot ) &&
-				       std::abs( gate.m_close - bridge.m_until ) <= outcome_late;
-			} );
+			for( const demos::gate_t& gate : demo.m_gates ) {
+				const bool own = gate.m_owner == portal_owner( demo.m_robot );
+
+				if( own && std::abs( gate.m_close - bridge.m_until ) <= outcome_late )
+					return true;
+			}
+
+			return false;
 		}
 
 		// a light bridge is across the jump's way that the run's runner had ended by

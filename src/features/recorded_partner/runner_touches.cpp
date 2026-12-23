@@ -10,8 +10,6 @@
 // what it held (docs/recorded_partner.md, "Ties").
 namespace p2sr::recorded_partner {
 	namespace {
-		constexpr std::int32_t none{ -1 };
-
 		// a track's error, in units: deeper than this in a thing's box, it is inside it.
 		constexpr float box_slack{ 2.0f };
 
@@ -233,7 +231,9 @@ namespace p2sr::recorded_partner {
 			// and both demos have a handover, some ticks apart.
 			const bool loose = one.m_kind == thing_kind_t::body || one.m_kind == thing_kind_t::object;
 
-			return near && loose && known.m_kind == one.m_kind && known.m_entity == one.m_entity;
+			const bool alike = known.m_kind == one.m_kind && known.m_entity == one.m_entity;
+
+			return near && loose && alike;
 		}
 
 		void add( touch_scan_t& scan, const touch_t& one ) {

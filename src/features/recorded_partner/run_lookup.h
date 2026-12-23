@@ -4,6 +4,7 @@
 #include "demo_files/demo_robot_track.h"
 #include "demo_files/map_io.h"
 #include "demos/demo_values.h"
+#include "player_size.h"
 
 #include <cstddef>
 #include <cstdint>
@@ -16,14 +17,10 @@ namespace p2sr::recorded_partner {
 	struct partner_outcome_t;
 	struct replay_demo_t;
 
-	// -- a robot's way --
+	// no tick, entity, press or link: what a lookup by number answers when there is none.
+	inline constexpr std::int32_t none{ -1 };
 
-	// faster than the game lets a player move (sv_maxvelocity on each axis): a
-	// portal, not a speed.
-	inline constexpr float fastest{ 6100.0f };
-	// a standing player's half width and height around its feet.
-	inline constexpr float hull_half{ 16.0f };
-	inline constexpr float hull_height{ 72.0f };
+	// -- a robot's way --
 
 	// the robot's moment at or before tick, null before the first or in a gap
 	// of the track (max_moment_gap).
@@ -31,7 +28,7 @@ namespace p2sr::recorded_partner {
 	                                        std::int32_t                                tick ) noexcept;
 
 	// a step from one place at a tick to another at a later tick faster
-	// than fastest: a portal trip.
+	// than fastest_player: a portal trip.
 	bool trip( std::int32_t from_tick, const vector_t& from, std::int32_t to_tick, const vector_t& to ) noexcept;
 	// a robot's step from one moment into the next one: that, or marked as one (mark_trips).
 	bool tripped( const demos::track_moment_t& from, const demos::track_moment_t& to ) noexcept;
@@ -124,9 +121,9 @@ namespace p2sr::recorded_partner {
 
 	// the entities of the map that are the gate: its name, and a door's
 	// parts (named gate-...).
-	bool is_gate_entity( const demos::gate_t& gate, const demos::map_io_entity_t& entity ) noexcept;
+	bool part_of_gate( const demos::gate_t& gate, const demos::map_io_entity_t& entity ) noexcept;
 	// a source of a gate: a button, or a trigger with a box.
-	bool is_source( const demos::map_io_entity_t& entity ) noexcept;
+	bool gate_source( const demos::map_io_entity_t& entity ) noexcept;
 	// every entity of the map whose outputs lead to the gate, through any
 	// inputs (a visited list, max_depth): a source ends its way back.
 	std::vector< std::size_t > behind( const demos::map_io_t& io, const demos::gate_t& gate );

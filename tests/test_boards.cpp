@@ -2893,7 +2893,7 @@ namespace p2sr::tests {
 			state.m_demo_playback = true;
 			rig.frame( );
 			const bool kept = controls.showing( ) && ui.showing( boards::PlaybackControls::screen_id ) &&
-			                  controls.length( ) == 600 && controls.has_length( ) && controls.position( ) == 300;
+			                  controls.length( ) == 600 && controls.length_known( ) && controls.position( ) == 300;
 			state.m_loading = false;
 			state.m_tick    = 5010;
 			rig.frame( );
@@ -4148,19 +4148,24 @@ namespace p2sr::tests {
 				return false;
 
 			// replayed against the walked set, on the run's clock of 300 ticks.
-			split_t                            splits[ 4 ]{ };
-			std::size_t                        count{ };
-			std::int32_t                       start{ };
-			std::vector< timer::path_point_t > run_path;
-			const boards::run_status_t status = boards::replay_demo( path.c_str( ), folder.path( ), "mp_coop_laser_2",
-			                                                         300, splits, 4, count, run_path, &start );
+			split_t               splits[ 4 ]{ };
+			boards::demo_replay_t demo{ };
+			demo.m_path        = path.c_str( );
+			demo.m_user_data   = folder.path( );
+			demo.m_map         = "mp_coop_laser_2";
+			demo.m_final_ticks = 300;
+			demo.m_splits      = splits;
+			demo.m_capacity    = 4;
 
-			const bool timed = status == boards::run_status_t::ready && count == 2 && start == 150 &&
+			boards::replayed_run_t     run;
+			const boards::run_status_t status = boards::replay_demo( demo, run );
+
+			const bool timed = status == boards::run_status_t::ready && run.m_count == 2 && run.m_start == 150 &&
 			                   text_is( splits[ 0 ].m_name, "Door" ) && within_a_tick( splits[ 0 ].m_ticks, 90 ) &&
 			                   text_is( splits[ 1 ].m_name, "Exit" ) && within_a_tick( splits[ 1 ].m_ticks, 190 );
 			if( !timed )
-				std::printf( "  status=%d count=%zu start=%d Door %d Exit %d\n", static_cast< int >( status ), count,
-				             start, splits[ 0 ].m_ticks, splits[ 1 ].m_ticks );
+				std::printf( "  status=%d count=%zu start=%d Door %d Exit %d\n", static_cast< int >( status ),
+				             run.m_count, run.m_start, splits[ 0 ].m_ticks, splits[ 1 ].m_ticks );
 
 			return timed;
 		}
@@ -4473,28 +4478,35 @@ namespace p2sr::tests {
 			const std::string user_data = folder.path( );
 			const std::string path      = triggers::user_path( user_data.c_str( ), "sp_a1_intro3" );
 			fs::create_directories( fs::u8path( path ).parent_path( ), error );
-			std::vector< timer::path_point_t > run_path;
-			split_t                            splits[ 8 ]{ };
-			std::size_t                        count{ };
-			std::string                        unjudged;
-			const bool                         replayed =
+			split_t splits[ 8 ]{ };
+
+			boards::demo_replay_t request{ };
+			request.m_path        = demo.c_str( );
+			request.m_user_data   = user_data.c_str( );
+			request.m_map         = "sp_a1_intro3";
+			request.m_game_root   = game.c_str( );
+			request.m_final_ticks = 1346;
+			request.m_splits      = splits;
+			request.m_capacity    = 8;
+
+			boards::replayed_run_t run;
+			const bool             replayed =
 			    write_file( path,
 			                read_text( fixture_path( "../src/features/triggers/base/sp_a1_intro3.triggers.json" ) ) ) &&
-			    boards::replay_demo( demo.c_str( ), user_data.c_str( ), "sp_a1_intro3", 1346, splits, 8, count,
-			                         run_path, nullptr, game.c_str( ), &unjudged ) == boards::run_status_t::ready;
+			    boards::replay_demo( request, run ) == boards::run_status_t::ready;
 			const std::int32_t board[]{ 306, 580,  838,
 			                            898, 1212, 1280 };  // Portal Entry 13.96 and Passthrough 14.96 too
-			bool               close = replayed && count == 6;
+			bool               close = replayed && run.m_count == 6;
 
-			for( std::size_t index = 0; index < count; ++index ) {
+			for( std::size_t index = 0; index < run.m_count; ++index ) {
 				std::printf( "    %s %d (board %d)\n", splits[ index ].m_name, splits[ index ].m_ticks,
 				             index < 6 ? board[ index ] : 0 );
 				close = close && index < 6 && std::abs( splits[ index ].m_ticks - board[ index ] ) <= 2;
 			}
 
 			if( !close )
-				std::printf( "    Portal Gun WR: %u splits, can't judge %s\n", static_cast< unsigned >( count ),
-				             unjudged.c_str( ) );
+				std::printf( "    Portal Gun WR: %u splits, can't judge %s\n", static_cast< unsigned >( run.m_count ),
+				             run.m_unjudged.c_str( ) );
 
 			return close;
 		}

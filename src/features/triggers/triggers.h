@@ -124,10 +124,10 @@ namespace p2sr::triggers {
 	action_t action_of( const trigger_set_t& set, const rule_t& rule ) noexcept;
 
 	// whether a rule kind has a zone: zone, portal and jump.
-	bool has_zone( rule_kind_t kind ) noexcept;
+	bool uses_zone( rule_kind_t kind ) noexcept;
 
 	// whether the zone holds anything: a size above zero on every axis.
-	bool has_size( const zone_t& zone ) noexcept;
+	bool zone_sized( const zone_t& zone ) noexcept;
 
 	// whether point is inside the zone (see zone_t).
 	bool in_zone( const zone_t& zone, const vector_t& point ) noexcept;

@@ -48,44 +48,29 @@ namespace p2sr::demos {
 	// the server's tick of the last packet that has the timer; -1 without any.
 	std::int32_t timer_last_tick( const std::vector< runner_state_t >& states ) noexcept;
 
-	// the demo's tick a single player run started on: the timer's start on the
-	// demo's ticks, by the first packet (ticks, demo_positions.h) with the
-	// server's tick from then on. it may be before the demo's first tick.
-	// false without the timer.
-	//
-	// such a demo starts a few ticks after the timer and ends a few after the
-	// finish, so its length and the run's time don't place the run to the tick.
+	// the demo's tick a single player run started on, by the first packet (ticks, demo_positions.h) from the timer's
+	// start on; it may be before the demo's first tick. false without the timer. the demo starts a few ticks after the
+	// timer and ends a few after the finish, so its length and the run's time don't place the run to the tick.
 	bool run_start_tick( const std::vector< runner_state_t >& states, const std::vector< server_tick_t >& ticks,
 	                     float interval, std::int32_t& tick ) noexcept;
 
-	// the run's tick a coop run started on: the one its timer did (the host's
-	// demo has the timer in every packet, the guest's now and then), else
-	// final_ticks before the last packet's tick. -1 without either.
-	//
-	// a coop demo's own ticks drift from the server's and it ends after the
-	// finish, so counting back from its end put the run 15 to 40 ticks early
-	// (docs/re/ghost.md, "Where a coop run sits in its demo").
+	// the run's tick a coop run started on: the one its timer did (a host's demo has it in every packet, a guest's now
+	// and then), else final_ticks before the last packet's tick, 15 to 40 ticks early (docs/re/ghost.md, "Where a
+	// coop run sits in its demo"). -1 without either.
 	std::int32_t coop_run_start( const std::vector< runner_state_t >& states,
 	                             const std::vector< demo_moment_t >& moments, std::int32_t final_ticks ) noexcept;
 
 	// -- the run's positions --
 
-	// the moments from start on as positions on the run's clock: the first
-	// at start (a demo that starts later waits at its first, as keep_run_from).
-	// all of them for a start below 0; none for a start after the demo.
-	//
-	// each is at the tick after the last command before its packet
-	// (demo_moment_t::m_command_tick): the packet's server tick on a host, the
-	// client's on a guest, the ticks the player's own timer counts.
+	// the moments from start on as positions on the run's clock, the first at start (as keep_run_from): all of them for
+	// a start below 0, none for one after the demo. each is at the tick after the last command before its packet
+	// (demo_moment_t::m_command_tick): the server's on a host, the client's on a guest, as the player's timer counts.
 	void coop_positions( const std::vector< demo_moment_t >& moments, std::int32_t start,
 	                     std::vector< demo_position_t >& positions );
 
-	// a run's demo's positions on the run's own timeline: a coop demo (it
-	// names its player's robot: recorded_robot) on its commands' ticks from
-	// the run's start (coop_positions); a single player one from its timer's
-	// start (keep_run_from) when by_timer and the demo has it, else placed by
-	// final_ticks (keep_run); a coop one without its timer by final_ticks
-	// too. false as read_positions. reads the whole demo: never per frame.
+	// a run's demo's positions on the run's own timeline: a coop demo (it names its player's robot) by coop_positions,
+	// a single player one from its timer's start (keep_run_from) when by_timer. without the timer, final_ticks place
+	// either (keep_run). false as read_positions. reads the whole demo: never per frame.
 	bool read_run_positions( const std::uint8_t* bytes, std::size_t size, bool by_timer, std::int32_t final_ticks,
 	                         std::vector< demo_position_t >& positions );
 	bool read_run_positions_file( const std::string& path, bool by_timer, std::int32_t final_ticks,

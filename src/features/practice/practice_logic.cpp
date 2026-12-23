@@ -9,7 +9,10 @@
 namespace p2sr::practice {
 
 	bool Bookmarks::save( std::size_t slot, const char* map, const player_state_t& player ) noexcept {
-		if( slot < 1 || slot > bookmark_slots || !map || !map[ 0 ] )
+		if( slot < 1 || slot > bookmark_slots )
+			return false;
+
+		if( !map || !map[ 0 ] )
 			return false;
 
 		bookmark_t& bookmark = m_slots[ slot - 1 ];
@@ -78,7 +81,7 @@ namespace p2sr::practice {
 
 		// the start: the first zone, or the one with that name.
 		for( const triggers::rule_t& rule : set.m_rules ) {
-			if( !triggers::has_zone( rule.m_kind ) )
+			if( !triggers::uses_zone( rule.m_kind ) )
 				continue;
 
 			if( !first && ( from_first || equal_without_case( rule.m_name.c_str( ), start ) ) )
@@ -97,7 +100,7 @@ namespace p2sr::practice {
 			if( second )
 				break;
 
-			if( triggers::has_zone( rule.m_kind ) && ( to_first || equal_without_case( rule.m_name.c_str( ), end ) ) )
+			if( triggers::uses_zone( rule.m_kind ) && ( to_first || equal_without_case( rule.m_name.c_str( ), end ) ) )
 				second = &rule;
 		}
 
@@ -127,7 +130,7 @@ namespace p2sr::practice {
 				break;
 
 			const bool fits = !rule.m_name.empty( ) && rule.m_name.size( ) < split_zone_name_length;
-			if( !fits || !triggers::has_zone( rule.m_kind ) )
+			if( !fits || !triggers::uses_zone( rule.m_kind ) )
 				continue;
 
 			char* name = m_lists->m_names[ m_count ];
@@ -171,7 +174,11 @@ namespace p2sr::practice {
 	}
 
 	bool parse_slot( const char* text, std::size_t& slot ) noexcept {
-		if( !text || text[ 0 ] < '1' || text[ 0 ] > '9' || text[ 1 ] )
+		// one digit, from 1.
+		if( !text || !text[ 0 ] || text[ 1 ] )
+			return false;
+
+		if( text[ 0 ] < '1' || text[ 0 ] > '9' )
 			return false;
 
 		slot = static_cast< std::size_t >( text[ 0 ] - '0' );
@@ -180,7 +187,10 @@ namespace p2sr::practice {
 
 	bool parse_timescale( const char* text, float& value ) noexcept {
 		double parsed = 0.0;
-		if( !text || !parse_decimal( text, parsed ) || parsed < 0.1 || parsed > 10.0 )
+		if( !text || !parse_decimal( text, parsed ) )
+			return false;
+
+		if( parsed < 0.1 || parsed > 10.0 )
 			return false;
 
 		value = static_cast< float >( parsed );

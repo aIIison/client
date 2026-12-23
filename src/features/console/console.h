@@ -438,7 +438,7 @@ namespace p2sr::console {
 		char         m_status[ 96 ]{ };
 
 		// the output's rows, made once, off the stack: each row holds its text four times.
-		std::unique_ptr< row_t[] > m_rows{ new row_t[ row_capacity ]{} };
+		std::unique_ptr< row_t[] > m_rows{ std::make_unique< row_t[] >( row_capacity ) };
 		std::size_t                m_row_count{ };
 
 		// the suggestions.

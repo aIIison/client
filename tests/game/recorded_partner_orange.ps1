@@ -1,4 +1,14 @@
 #!/usr/bin/env pwsh
+# You play Blue or Orange with a recorded partner: two hidden runs. Both need the
+# network. Exit code 0 when every check passed.
+#
+#   pwsh tests/game/recorded_partner_orange.ps1
+param(
+    [string]$Build = '',
+    [string]$Game = ''
+)
+
+# What the two runs check:
 # You play Blue or Orange with a recorded partner: two hidden runs
 # through scripts/game_test.ps1, each with a user data folder of its own.
 # - tests/game/recorded_partner_orange.cfg with recorded_partner_robot = blue
@@ -10,23 +20,18 @@
 # - tests/game/recorded_partner_name.cfg with the default config: the WR's
 #   orange partner on Doors is listed under its runner's name, and name2 is
 #   back to its old value once the session ends.
-# Both need the network (the boards and the demos). Exit code 0 when every
-# check passed.
-#
-#   pwsh tests/game/recorded_partner_orange.ps1
-param(
-    [string]$Build = '',
-    [string]$Game = ''
-)
 
 $ErrorActionPreference = 'Stop'
 $repo = Split-Path -Parent (Split-Path -Parent $PSScriptRoot)
 . (Join-Path $repo 'scripts/lib/test_settings.ps1')
 $failed = $false
 $folders = @()
+
+# helpers: a check, a pattern's first group per line, one hidden run.
 function Test-Check([string]$name, [bool]$ok, [string]$detail) {
     if ($ok) { Write-Host "ok: $name ($detail)" } else { Write-Host "FAIL: $name ($detail)"; $script:failed = $true }
 }
+
 function Get-Matches([string[]]$lines, [string]$pattern) {
     return , @(
         $lines |
@@ -35,6 +40,7 @@ function Get-Matches([string[]]$lines, [string]$pattern) {
             ForEach-Object { $_.Groups[1].Value }
     )
 }
+
 # one run of a cfg with this config; its console.log's lines, or null when the run failed.
 function Invoke-Run([string]$cfg, [string]$config) {
     $data = Join-Path ([IO.Path]::GetTempPath()) ('p2sr-test-data-' + [guid]::NewGuid().ToString('N'))
@@ -55,6 +61,8 @@ function Invoke-Run([string]$cfg, [string]$config) {
 # You play Orange.
 $lines = Invoke-Run 'recorded_partner_orange.cfg' "recorded_partner_robot = `"blue`"`n"
 if ($lines) {
+
+    # what the run printed.
     $partners = Get-Matches $lines 'recorded_partner: (mp_coop_\w+ plays \w+) from'
     $forced = Get-Matches $lines '"in_forceuser" = "(\d)"'
     $ghosts = Get-Matches $lines 'ghost: (\w+ WR ghost for mp_coop_\w+)'
@@ -116,6 +124,7 @@ if ($failed) {
     Write-Host "user data kept in $($folders -join ', ')"
     exit 1
 }
+
 $folders | ForEach-Object { Remove-Item -LiteralPath $_ -Recurse -Force -ErrorAction Continue }
 Write-Host 'PASS'
 exit 0

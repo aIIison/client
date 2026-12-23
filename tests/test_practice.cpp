@@ -984,7 +984,7 @@ namespace p2sr::tests {
 			Events        events;
 			Config        config;
 			copy_text( engine.m_state.m_map, sizeof( engine.m_state.m_map ), "sp_a1_intro3" );
-			engine.m_state.m_interval_per_tick = 1.0f / 60.0f;
+			engine.m_state.m_interval_per_tick = default_interval_per_tick;
 			engine.m_mode                      = run_mode_t::practice;
 			Practice practice;
 
@@ -1341,7 +1341,7 @@ namespace p2sr::tests {
 			const setting_id_t start = config.find( split_loop_start_setting );
 			const setting_id_t end   = config.find( split_loop_end_setting );
 
-			engine.m_state.m_interval_per_tick = 1.0f / 60.0f;
+			engine.m_state.m_interval_per_tick = default_interval_per_tick;
 			engine.m_state.m_tick              = 100;
 
 			if( !config.set_text( start, "Portal Passthrough" ) || !config.set_text( end, "Ledge" ) )

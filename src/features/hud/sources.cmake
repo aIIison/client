@@ -4,6 +4,7 @@ list(APPEND P2SR_LIBRARY_SOURCES
   src/features/hud/crosshair_migration.cpp
   src/features/hud/crosshair_shapes.cpp
   src/features/hud/crosshair_pictures.cpp
+  src/features/hud/crosshair_preview.cpp
   src/features/hud/hud.cpp
   src/features/hud/hud_attempt.cpp
   src/features/hud/hud_connection.cpp

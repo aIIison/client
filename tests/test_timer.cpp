@@ -62,8 +62,8 @@ namespace p2sr::tests {
 		// 1/60, and an exact multiple must not lose a cent to it.
 		bool test_ticks_to_centiseconds( ) {
 			// the interval as the engine hands it over, a float worked out at run time.
-			volatile float ticks_per_second = 60.0f;
-			const float    interval         = 1.0f / ticks_per_second;
+			volatile float rate     = ticks_per_second;
+			const float    interval = 1.0f / rate;
 
 			for( std::int64_t ticks = 0; ticks <= 1000000; ++ticks ) {
 				const std::int64_t expected = ticks * 100 / 60;
@@ -87,8 +87,8 @@ namespace p2sr::tests {
 			       timer::find_split( splits, 3, "b" ) == &splits[ 1 ] &&
 			       timer::find_split( splits, 3, "z" ) == nullptr && timer::find_split( splits, 3, "" ) == nullptr &&
 			       timer::delta( 300, 280 ) == 20 && timer::delta( 300, no_time ) == no_time &&
-			       timer::is_gold( 270, 280 ) && !timer::is_gold( 280, 280 ) && timer::is_gold( 500, no_time ) &&
-			       !timer::is_gold( no_time, 280 );
+			       timer::beats_gold( 270, 280 ) && !timer::beats_gold( 280, 280 ) &&
+			       timer::beats_gold( 500, no_time ) && !timer::beats_gold( no_time, 280 );
 		}
 
 		// the sum of best needs a gold for every split of the route:
@@ -175,7 +175,7 @@ namespace p2sr::tests {
 			}
 
 			bool install( const char* folder ) {
-				m_state.m_interval_per_tick = 1.0f / 60.0f;
+				m_state.m_interval_per_tick = default_interval_per_tick;
 				m_state.m_challenge_mode    = true;
 				timer::timer_sources_t sources{ &m_events, &m_store, &fixed_clock };
 				sources.m_not_legal = read_not_legal;

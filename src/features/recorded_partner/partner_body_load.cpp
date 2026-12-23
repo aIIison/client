@@ -14,8 +14,6 @@
 // the loader thread (docs/recorded_partner.md, "The partner's body").
 namespace p2sr::recorded_partner {
 	namespace {
-		constexpr std::int32_t none{ -1 };
-
 		// defined with their items below.
 		void           find_rests( replay_demo_t& demo, const demos::robot_track_t& partner, std::int32_t last );
 		void           needed_shots( replay_demo_t& demo, const body_item_t& trip );
@@ -350,8 +348,10 @@ namespace p2sr::recorded_partner {
 			if( !path_at( demo.m_moments, tick, path ) )
 				return false;
 
-			return ( passed.m_x && std::fabs( path.m_position.m_x - gate.m_position.m_x ) <= hull_half ) ||
-			       ( passed.m_y && std::fabs( path.m_position.m_y - gate.m_position.m_y ) <= hull_half );
+			if( passed.m_x && std::fabs( path.m_position.m_x - gate.m_position.m_x ) <= hull_half )
+				return true;
+
+			return passed.m_y && std::fabs( path.m_position.m_y - gate.m_position.m_y ) <= hull_half;
 		}
 
 		// the state a door or moving part was in at the item's tick: the change

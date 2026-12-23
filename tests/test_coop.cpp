@@ -160,7 +160,7 @@ namespace p2sr::tests {
 			// one player: events, timers and link for its role.
 			bool install( coop_role_t role ) {
 				m_role                      = role;
-				m_state.m_interval_per_tick = 1.0f / 60.0f;
+				m_state.m_interval_per_tick = default_interval_per_tick;
 				m_state.m_challenge_mode    = true;
 				m_state.m_coop_role         = role;
 

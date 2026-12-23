@@ -8,8 +8,6 @@
 // where the run's runner was, and whether ours is as far.
 namespace p2sr::recorded_partner {
 	namespace {
-		constexpr std::int32_t none{ -1 };
-
 		// the runner's moments are a tick later than the partner's own of the same
 		// packet (in all 96 record demos): with the partner on a tick of its track, the
 		// run's runner was where theirs has them on the next.

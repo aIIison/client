@@ -687,7 +687,7 @@ namespace p2sr::tests {
 			ConVar cheats    = variable( "sv_cheats", "0", 0.0f );
 			ConVar timescale = variable( "host_timescale", "1", 1.0f );
 			rig.m_run_mode.watch( &cheats, &timescale );
-			rig.m_state.m_interval_per_tick = 1.0f / 60.0f;
+			rig.m_state.m_interval_per_tick = default_interval_per_tick;
 			rig.m_state.m_challenge_mode    = true;
 			std::snprintf( rig.m_state.m_map, sizeof( rig.m_state.m_map ), "%s", "sp_a1_intro3" );
 			rig.m_events.dispatch( map_loaded_event_t{ "sp_a1_intro3" } );
@@ -1173,7 +1173,7 @@ namespace p2sr::tests {
 				return false;
 
 			// a map at 60 ticks a second.
-			rig.m_state.m_interval_per_tick = 1.0f / 60.0f;
+			rig.m_state.m_interval_per_tick = default_interval_per_tick;
 			std::snprintf( rig.m_state.m_map, sizeof( rig.m_state.m_map ), "sp_a1_intro3" );
 			rig.frames( 2 );
 			const bool normal = shows( rig.m_run_mode.badge( ), badge_level_t::legal, "Run \xC2\xB7 legal" );
@@ -1192,7 +1192,7 @@ namespace p2sr::tests {
 			                         std::string::npos;
 
 			// within a map, the frames don't read it.
-			rig.m_state.m_interval_per_tick = 1.0f / 60.0f;
+			rig.m_state.m_interval_per_tick = default_interval_per_tick;
 			rig.frames( 10 );
 			const bool not_per_frame = rig.m_run_mode.badge( ).has( reason_t::rules );
 
@@ -1452,7 +1452,7 @@ namespace p2sr::tests {
 			Events& events = client.events( );
 			// the first frame: this process has no game, so sv_cheats can't be read. a faster attempt isn't stored.
 			game_state_t state{ };
-			state.m_interval_per_tick = 1.0f / 60.0f;
+			state.m_interval_per_tick = default_interval_per_tick;
 			state.m_challenge_mode    = true;
 			std::snprintf( state.m_map, sizeof( state.m_map ), "%s", map );
 			events.dispatch( frame_event_t{ 1, 0.016f, &state } );

@@ -30,8 +30,10 @@ namespace p2sr::sar_import {
 		bool uses_sar( const std::string& text ) {
 			for( const cfg_command_t& command : split_cfg( text ) ) {
 				const std::string& word = command.m_words[ 0 ];
-				if( starts_without_case( word.c_str( ), "sar_" ) || starts_without_case( word.c_str( ), "svar_" ) ||
-				    equal_without_case( word, "cond" ) || equal_without_case( word, "conds" ) )
+				if( starts_without_case( word.c_str( ), "sar_" ) || starts_without_case( word.c_str( ), "svar_" ) )
+					return true;
+
+				if( equal_without_case( word, "cond" ) || equal_without_case( word, "conds" ) )
 					return true;
 			}
 
@@ -77,8 +79,11 @@ namespace p2sr::sar_import {
 
 			// list those, after it and after one another.
 			for( const file_read_t& file : reached.m_files ) {
-				if( !file.m_found || listed( files, file.m_name ) ||
-				    ( file.m_srconfigs && !equal_without_case( file.m_name, "srconfigs/srconfigs.cfg" ) ) )
+				if( !file.m_found || listed( files, file.m_name ) )
+					continue;
+
+				// of srconfigs' own files, only the one that runs the others.
+				if( file.m_srconfigs && !equal_without_case( file.m_name, "srconfigs/srconfigs.cfg" ) )
 					continue;
 
 				const std::string runner = listed( files, file.m_by ) ? file.m_by : name;
@@ -137,8 +142,10 @@ namespace p2sr::sar_import {
 
 		for( fs::directory_iterator at{ folder, error }, end; !error && at != end; at.increment( error ) ) {
 			const std::string name = at->path( ).filename( ).u8string( );
-			if( !at->is_regular_file( error ) || !ends_with( lowercase( name ), ".cfg" ) || game_file( name ) ||
-			    listed( files, name ) )
+			if( !at->is_regular_file( error ) || !ends_with( lowercase( name ), ".cfg" ) )
+				continue;
+
+			if( game_file( name ) || listed( files, name ) )
 				continue;
 
 			std::string text;

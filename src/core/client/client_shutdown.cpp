@@ -152,7 +152,7 @@ namespace p2sr {
 		menus( ).m_console.remove( );
 
 		// the host swap acts through the match lobby and the link, so it stops hearing frames and lines first.
-		m_events.remove_listener< frame_event_t >( &CoopPart::host_swap_frame, this );
+		m_events.remove_listener< frame_event_t >( coop_callback< &CoopPart::host_swap_frame >, this );
 		m_events.remove_listener< frame_event_t >( &SettingsPart::held_keys_frame, this );
 		m_events.remove_listener< frame_event_t >( &SettingsPart::preload_frame, this );
 		coop( ).m_coop_link.set_swap_listener( nullptr, nullptr );

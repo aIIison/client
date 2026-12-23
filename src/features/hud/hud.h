@@ -203,12 +203,9 @@ namespace p2sr::hud {
 		// frame_time, in seconds, runs the inputs element's hold.
 		void update( const game_state_t& state, float frame_time );
 
-		// the status chip: the run badge's text and level (run_mode.h). the
-		// chip takes the level's class (run_mode::level_class), as every
-		// screen's badge does, so it shows the badge's colours. the client
-		// hands it over only when it changed, and an unchanged one pushes
-		// nothing. while a demo plays the chip says "Demo" instead, in
-		// practice's colours: the badge is about the game being played.
+		// the status chip: the run badge's text and level (run_mode.h), in the badge's colours (run_mode::level_class).
+		// an unchanged one pushes nothing. while a demo plays the chip says "Demo" instead, in practice's colours: the
+		// badge is about the game being played.
 		void set_badge( const char* text, run_mode::badge_level_t level );
 
 		// the HUD layout editor: the HUD shows over whatever is on screen, with

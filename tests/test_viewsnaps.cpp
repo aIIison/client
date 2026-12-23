@@ -94,14 +94,14 @@ namespace p2sr::tests {
 			return pitch && yaw;
 		}
 
-		bool is_waffle( const snap_route_t& route ) {
+		bool waffle_route( const snap_route_t& route ) {
 			return route.m_variant == "waffle";
 		}
 
 		// the waffle route of challenge mode; there is one of another place too.
 		const snap_route_t* challenge_waffle( const std::vector< snap_route_t >& routes ) {
 			for( const snap_route_t& route : routes ) {
-				if( is_waffle( route ) && route.m_places.m_where == challenge_mode )
+				if( waffle_route( route ) && route.m_places.m_where == challenge_mode )
 					return &route;
 			}
 
@@ -163,7 +163,7 @@ namespace p2sr::tests {
 			const snap_route_t* hard    = find_route( routes, "sp_a3_crazy_box", "hard" );
 			const snap_route_t* cm      = find_route( routes, "sp_a3_crazy_box", "cm" );
 			const snap_route_t* waffle  = challenge_waffle( routes );
-			const auto          waffles = std::count_if( routes.begin( ), routes.end( ), is_waffle );
+			const auto          waffles = std::count_if( routes.begin( ), routes.end( ), waffle_route );
 
 			// Crazy Box has one route per choice.
 			if( !( easy && hard && cm && easy->m_choice == "viewsnap_crazy_box" && easy->m_steps.size( ) == 1 &&
@@ -1370,7 +1370,7 @@ namespace p2sr::tests {
 			if( !( builtin && builtin->m_builtin ) )
 				return false;
 
-			if( !( rig.m_snaps.origin( ) == Viewsnaps::set_origin_t::base && rig.m_snaps.has_base( ) ) )
+			if( !( rig.m_snaps.origin( ) == Viewsnaps::set_origin_t::base && rig.m_snaps.base_available( ) ) )
 				return false;
 
 			const std::size_t base_count = rig.m_snaps.map_set( ).size( );

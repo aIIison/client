@@ -2453,7 +2453,7 @@ namespace p2sr::tests {
 				    !m_hud.install( sources ) )
 					return false;
 
-				m_state.m_interval_per_tick = 1.0f / 60.0f;
+				m_state.m_interval_per_tick = default_interval_per_tick;
 				m_state.m_challenge_mode    = true;
 				m_state.m_player.m_known    = true;
 
@@ -3112,7 +3112,7 @@ namespace p2sr::tests {
 			       mods.show_page( "mods", "zeta" ) &&
 			       settings_outline( mods ) == "0:zeta|1:Display|2:Show zeta|1:Binds|2:Restart|" &&
 			       !mods.show_page( "mods", "nobody" ) && !mods.show_page( "mods", "client" ) &&
-			       mods.has_rows( "alpha" ) && !mods.has_rows( "nobody" ) && !mods.has_rows( "client" );
+			       mods.any_rows( "alpha" ) && !mods.any_rows( "nobody" ) && !mods.any_rows( "client" );
 		}
 
 		bool test_settings_sections( ) {

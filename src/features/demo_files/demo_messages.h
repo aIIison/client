@@ -10,6 +10,10 @@
 // ("Reading a coop demo's messages") has every type's layout, from
 // engine.dll's readers. for the files in this folder only.
 namespace p2sr::demos {
+	// the bits of a message's type, and of the server info's fields before the player's slot (docs/re/ghost.md).
+	inline constexpr std::size_t message_type_bits{ 6 };
+	inline constexpr std::size_t bits_before_slot{ 162 };
+
 	enum net_message_type_t : std::uint32_t {
 		net_tick                = 4,
 		net_server_info         = 8,

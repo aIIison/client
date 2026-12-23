@@ -109,7 +109,7 @@ namespace p2sr::tests {
 
 				m_state.m_map[ 0 ]          = 'x';
 				m_state.m_player.m_known    = true;
-				m_state.m_interval_per_tick = 1.0f / 60.0f;
+				m_state.m_interval_per_tick = default_interval_per_tick;
 
 				return true;
 			}
@@ -1952,7 +1952,7 @@ namespace p2sr::tests {
 				    !m_hud.install( sources ) )
 					return false;
 
-				m_state.m_interval_per_tick = 1.0f / 60.0f;
+				m_state.m_interval_per_tick = default_interval_per_tick;
 				m_state.m_challenge_mode    = true;
 				m_state.m_player.m_known    = true;
 				m_state.m_coop_role         = coop_role_t::host;
@@ -2108,7 +2108,7 @@ namespace p2sr::tests {
 				sources.m_events            = &m_events;
 				sources.m_timer             = &m_timer;
 				sources.m_triggers          = &m_matcher;
-				m_state.m_interval_per_tick = 1.0f / 60.0f;
+				m_state.m_interval_per_tick = default_interval_per_tick;
 				m_state.m_challenge_mode    = true;
 				timer::timer_sources_t timer{ &m_events, store, nullptr };
 				timer.m_triggers = &m_matcher;
@@ -2440,7 +2440,7 @@ namespace p2sr::tests {
 				return false;
 
 			game_state_t state{ };
-			state.m_interval_per_tick = 1.0f / 60.0f;
+			state.m_interval_per_tick = default_interval_per_tick;
 			state.m_challenge_mode    = true;
 			state.m_coop_role         = coop_role_t::guest;
 			state.m_server_visible    = false;

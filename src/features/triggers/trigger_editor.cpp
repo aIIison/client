@@ -1,6 +1,7 @@
 #include "trigger_editor.h"
 
 #include "files.h"
+#include "maths.h"
 #include "text.h"
 
 #include <cmath>
@@ -12,8 +13,6 @@
 // the trigger editor's logic: a zone's drag handles, the inputs that just fired, the edited set and its undo.
 namespace p2sr::triggers {
 	namespace {
-		constexpr float degrees_to_radians{ 3.14159265f / 180.0f };
-
 		vector_t add( const vector_t& a, const vector_t& b ) noexcept {
 			return { a.m_x + b.m_x, a.m_y + b.m_y, a.m_z + b.m_z };
 		}
@@ -33,7 +32,7 @@ namespace p2sr::triggers {
 		// a face handle's axis in the world (unit length, pointing out of
 		// the face) and the zone's half size along it.
 		vector_t face_axis( const zone_t& zone, handle_t handle, float& half ) noexcept {
-			const float    radians = zone.m_angle * degrees_to_radians;
+			const float    radians = zone.m_angle * radians_per_degree;
 			const vector_t right{ std::cos( radians ), std::sin( radians ), 0.0f };
 			const vector_t front{ -right.m_y, right.m_x, 0.0f };
 			const vector_t top{ 0.0f, 0.0f, 1.0f };
@@ -296,7 +295,7 @@ namespace p2sr::triggers {
 			return nullptr;
 
 		const rule_t& rule = m_set.m_rules[ static_cast< std::size_t >( m_selected ) ];
-		return has_zone( rule.m_kind ) ? &rule.m_zone : nullptr;
+		return uses_zone( rule.m_kind ) ? &rule.m_zone : nullptr;
 	}
 
 	bool Editor::add_zone( const vector_t& feet ) {
@@ -444,7 +443,7 @@ namespace p2sr::triggers {
 
 	bool Editor::apply_zone( std::size_t index, const zone_t& zone, merge_t merge, const char* verb ) {
 		rule_t* rule = zone_rule( index );
-		if( !rule || !has_size( zone ) )
+		if( !rule || !zone_sized( zone ) )
 			return false;
 
 		remember( verb + rule->m_name + ( merge == merge_t::zone ? "'s zone" : "" ), merge, index );
@@ -534,7 +533,7 @@ namespace p2sr::triggers {
 	}
 
 	rule_t* Editor::zone_rule( std::size_t index ) noexcept {
-		if( index >= m_set.m_rules.size( ) || !has_zone( m_set.m_rules[ index ].m_kind ) )
+		if( index >= m_set.m_rules.size( ) || !uses_zone( m_set.m_rules[ index ].m_kind ) )
 			return nullptr;
 
 		return &m_set.m_rules[ index ];
@@ -579,7 +578,7 @@ namespace p2sr::triggers {
 	void draw_set( WorldDraw& draw, const trigger_set_t& set, std::int32_t selected, bool handles ) noexcept {
 		for( std::size_t index = 0; index < set.m_rules.size( ); ++index ) {
 			const rule_t& rule = set.m_rules[ index ];
-			if( !has_zone( rule.m_kind ) )
+			if( !uses_zone( rule.m_kind ) )
 				continue;
 
 			const zone_t&       zone   = rule.m_zone;

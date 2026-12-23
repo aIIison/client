@@ -64,7 +64,6 @@ namespace p2sr::tests {
 		using recorded_partner::clock_save_t;
 		using recorded_partner::close_portal_command;
 		using recorded_partner::deliver_command;
-		using recorded_partner::eye_height;
 		using recorded_partner::facing;
 		using recorded_partner::fall_tick;
 		using recorded_partner::falls_from;
@@ -93,7 +92,6 @@ namespace p2sr::tests {
 		using recorded_partner::path_t;
 		using recorded_partner::place_clear;
 		using recorded_partner::place_portal_command;
-		using recorded_partner::player_height;
 		using recorded_partner::player_script;
 		using recorded_partner::portal_fallback;
 		using recorded_partner::portal_fallback_t;

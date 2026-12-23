@@ -1,4 +1,37 @@
 #!/usr/bin/env pwsh
+# The recorded partner on every coop challenge mode chamber with its world record
+# demos, start to finish, on each side: one hidden game per map and side. Exits 1
+# when a run failed.
+#
+#   pwsh tests/game/partner_full_runs.ps1 -Demos <folder of board_<id>.dem>
+#   pwsh tests/game/partner_full_runs.ps1 -Maps mp_coop_wall_5 -Sides orange
+#   pwsh tests/game/partner_full_runs.ps1 -Maps mp_coop_fling_3 -Sides orange -Late 120
+#   pwsh tests/game/partner_full_runs.ps1 -Player all -Maps mp_coop_doors -PlayerDemos <folder of the other runs' board_<id>.dem>
+# -Debug and how a run is judged: see below.
+param(
+    # the folder with the board demos; P2SR_TEST_DEMOS by default.
+    [string]$Demos = $env:P2SR_TEST_DEMOS,
+    [string[]]$Maps = @(),
+    [ValidateSet('orange', 'blue')][string[]]$Sides = @('orange', 'blue'),
+    [string]$Out = '',
+    # seconds of game time to let each run play past the level start, over the
+    # map's own figure. with -RealTime seconds of real time: a hidden copy can
+    # run slower than the game's time.
+    [int]$Seconds = 0,
+    # games at once, one map each; -RealTime runs go one by one.
+    [int]$Jobs = 6,
+    [string]$Build = '',
+    [string]$Game = '',
+    [ValidateSet('body', 'exact')][string]$Drive = 'body',
+    [int]$Late = 0,
+    [string[]]$Player = @(),
+    # the folder with the other runs' demos; -Demos by default.
+    [string]$PlayerDemos = '',
+    [switch]$RealTime,
+    [switch]$Debug
+)
+
+# How a run is judged, and -Drive, -Late, -Player, -RealTime and -Debug:
 # The recorded partner on every coop challenge mode chamber, with its world record board demos,
 # from start to finish, on each side: one hidden game per map and
 # side through scripts/game_test.ps1, each with a user data folder of its own
@@ -48,38 +81,11 @@
 # Fast runs go six at once (-Jobs): each frame is one tick, so a busy computer
 # can't change what happens in them. They still wait while the player's own
 # game or a real-time test runs (scripts/lib/game_process.ps1).
-#
-#   pwsh tests/game/partner_full_runs.ps1 -Demos <folder of board_<id>.dem>
-#   pwsh tests/game/partner_full_runs.ps1 -Maps mp_coop_wall_5 -Sides orange
-#   pwsh tests/game/partner_full_runs.ps1 -Maps mp_coop_fling_3 -Sides orange -Late 120
-#   pwsh tests/game/partner_full_runs.ps1 -Player all -Maps mp_coop_doors -PlayerDemos <folder of the other runs' board_<id>.dem>
 # -Debug also keeps the game's portal events and inputs on portals
 # (p2sr_debug_events) and lists the prop_portals a second in and at the
 # end; at the end also both players' places and a picture of the player's
 # view (<Out>/<map>_<side>.bmp), with the whole console log
 # (<map>_<side>.console.log).
-param(
-    # the folder with the board demos; P2SR_TEST_DEMOS by default.
-    [string]$Demos = $env:P2SR_TEST_DEMOS,
-    [string[]]$Maps = @(),
-    [ValidateSet('orange', 'blue')][string[]]$Sides = @('orange', 'blue'),
-    [string]$Out = '',
-    # seconds of game time to let each run play past the level start, over the
-    # map's own figure. with -RealTime seconds of real time: a hidden copy can
-    # run slower than the game's time.
-    [int]$Seconds = 0,
-    # games at once, one map each; -RealTime runs go one by one.
-    [int]$Jobs = 6,
-    [string]$Build = '',
-    [string]$Game = '',
-    [ValidateSet('body', 'exact')][string]$Drive = 'body',
-    [int]$Late = 0,
-    [string[]]$Player = @(),
-    # the folder with the other runs' demos; -Demos by default.
-    [string]$PlayerDemos = '',
-    [switch]$RealTime,
-    [switch]$Debug
-)
 
 $ErrorActionPreference = 'Stop'
 $repo = Split-Path -Parent (Split-Path -Parent $PSScriptRoot)
@@ -87,10 +93,12 @@ $repo = Split-Path -Parent (Split-Path -Parent $PSScriptRoot)
 if (-not $Demos -or -not (Test-Path -LiteralPath $Demos)) {
     Write-Error 'no demo folder: pass -Demos or set P2SR_TEST_DEMOS'; exit 2
 }
+
 if (-not $PlayerDemos) { $PlayerDemos = $Demos }
 if (-not $Out) {
     $Out = Join-Path ([IO.Path]::GetTempPath()) ('p2sr-partner-runs-' + (Get-Date -Format 'yyyyMMdd-HHmmss'))
 }
+
 New-Item -ItemType Directory -Force -Path $Out | Out-Null
 
 # each map's WR (preview.portal2.sr, rank 1 on 2026-12-20): the host's (blue) and the
@@ -158,6 +166,7 @@ $runs = @(
     @{ Map = 'mp_coop_paint_rat_maze'; Name = 'Gel Maze'; Blue = '183767'; Orange = '183768'; Seconds = 45 }
     @{ Map = 'mp_coop_paint_crazy_box'; Name = 'Crazier Box'; Blue = '145511'; Orange = '145512'; Seconds = 49 }
 )
+
 # other people's runs of the map for -Player, at about 1.2 and 1.5 times the
 # record's time, not by its players, whose recording stops with the run
 # (preview.portal2.sr on 2026-12-21, read with read_replay): the
@@ -271,11 +280,13 @@ $others = @{
         Blue = @{ '168135' = 1713; '64881' = 2132 }; Orange = @{ '187522' = 1671; '86764' = 2150 }
     }
 }
+
 # -File passes a list as one string (-Maps a,b).
 $Maps = @($Maps | ForEach-Object { $_ -split ',' } | Where-Object { $_ })
 if ($Maps.Count -gt 0) { $runs = @($runs | Where-Object { $Maps -contains $_.Map -or $Maps -contains $_.Name }) }
 
 $Player = @($Player | ForEach-Object { $_ -split ',' } | Where-Object { $_ })
+
 # those on another route than the record's: a portal, bridge or funnel one robot needs of
 # the other is never there in the other half, or the robots do each other's part.
 $otherRoute = -split @'
@@ -286,6 +297,7 @@ $otherRoute = -split @'
 151356 152082 156594 156952 157429 157524 162162 162187 162806 163823 163913 171283 173720 175594
 185621 186322 187192 187522 187707 187708
 '@
+
 # the same jobs, but one portal on another surface or far off: read the two demos before one that
 # doesn't finish is called another route. And three the driven player can't play: the cube in its
 # hands ends elsewhere than in its demo (53301, 147594), its floor is a swinging panel (53300).
@@ -293,6 +305,7 @@ $unsure = -split @'
 40598 40599 42408 45515 53300 53301 85095 85096 104663 104664 108369 108370 120229 139159 147594
 151298 183687
 '@
+
 # the games of a map: one a side, or one for each of -Player's runs of it.
 function Get-Games($run) {
     foreach ($side in $Sides) {
@@ -304,6 +317,7 @@ function Get-Games($run) {
             ForEach-Object { @{ Side = $side; Id = $_.Key; Ticks = $_.Value } }
     }
 }
+
 # an id is checked against the whole table: with -Jobs each map's copy is given all of them.
 $known = @($others.Values | ForEach-Object { $_.Blue.Keys; $_.Orange.Keys })
 $unknown = @($Player | Where-Object { $_ -ne 'all' -and $known -notcontains $_ })
@@ -350,6 +364,7 @@ if ($Jobs -gt 1 -and $runs.Count -gt 1 -and -not $RealTime) {
 function Get-All([string[]]$lines, [string]$pattern) {
     return , @($lines | ForEach-Object { [regex]::Match($_, $pattern) } | Where-Object Success)
 }
+
 # what a player's body (partner_body.h) did: its stands (reason ticks@track tick), the longest one's
 # ticks, its falls (reason@track tick), and why it still stands ('' when it doesn't).
 function Get-Body([string[]]$lines, [string]$who) {
@@ -376,6 +391,7 @@ function Get-Body([string[]]$lines, [string]$who) {
         Now     = if ($now.Count -and -not $now[-1].Groups[1].Success) { $now[-1].Groups[2].Value } else { '' }
     }
 }
+
 # a time as the finish line writes it (1:02.35 or 6.23) in ticks.
 function ConvertTo-Ticks([string]$time) {
     $parts = $time.Split(':')
@@ -383,6 +399,7 @@ function ConvertTo-Ticks([string]$time) {
     if ($parts.Count -gt 1) { $seconds += 60 * [int]$parts[0] }
     return [int][math]::Round($seconds * 60)
 }
+
 # how a game against another run ended. $stand is the link the partner stands at
 # for good ('gate wait @exit_door'), '' for none; its body's reason comes before it.
 function Get-Verdict([string[]]$lines, [bool]$finished, [bool]$ended, [string]$stand, [string]$route) {
@@ -417,6 +434,7 @@ function Get-Verdict([string[]]$lines, [bool]$finished, [bool]$ended, [string]$s
     }
     return "$(if ($route -eq 'unsure') { 'look' } else { 'FAIL' }): stands for $why, the player$does"
 }
+
 $stands = 'recorded_partner: its body stands at track tick 5 (server tick 6): portals'
 $falls = 'recorded_partner: its body is released at track tick 7 (server tick 8): bridge'
 $goesOn = 'recorded_partner: its body goes on from track tick 5 after 3 ticks (portals)'
@@ -472,9 +490,11 @@ foreach ($run in $runs) {
             )
         }
         Write-TestSettings $data "recorded_partner_robot = `"$side`"`n"
+
         # the driven player is the other robot, from its own half of the run,
         # or from another run, whose time tells where that starts.
         $slot = if ($side -eq 'orange') { 0 } else { 1 }
+
         # like the partner it reads both of the run's demos.
         $pair = if ($slot -eq 0) { $run.Blue, $run.Orange } else { $run.Orange, $run.Blue }
         $driven = "$slot demo_cache/board_$($pair[0]).dem 0 demo_cache/board_$($pair[1]).dem"
@@ -548,6 +568,7 @@ p2sr_pass
         $refused = Get-All $lines 'recorded_partner: the game refused to place it'
         $stood = Get-All $lines 'recorded_partner: stands at track tick (\d+) \(server tick \d+\) for its (\w+ \w+) link \((.*)\)'
         $wentOn = Get-All $lines 'recorded_partner: goes on from track tick (\d+) after (\d+) ticks standing'
+
         # a stand it never went on from: it stood for good.
         $forGood = @(
             $stood |
@@ -564,6 +585,7 @@ p2sr_pass
         $wr = if ($plays.Count) { [int]$plays[-1].Groups[1].Value } else { -1 }
         $time = if ($finish.Count) { ConvertTo-Ticks $finish[-1].Groups[1].Value } else { -1 }
         $counts = if ($outcomes.Count) { $outcomes[-1] } else { $null }
+
         # a run without outcomes reports none.
         $none = if ($plays.Count) { '0' } else { '?' }
         $behind = if ($time -ge 0 -and $wr -ge 0) { $time - $(if ($one.Id) { $one.Ticks } else { $wr }) } else { $null }

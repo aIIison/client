@@ -57,7 +57,10 @@ namespace p2sr::pattern {
 
 	// the first place in a readable range the signature fits; null for none.
 	inline Address find( Address start, size_t length, const bytes_t& signature ) noexcept {
-		if( !start || !length || signature.empty( ) || signature.size( ) > length )
+		if( !start || !length )
+			return { };
+
+		if( signature.empty( ) || signature.size( ) > length )
 			return { };
 
 		// does this byte fit its place in the signature?

@@ -158,7 +158,7 @@ namespace p2sr::triggers {
 			if( rule.m_kind == rule_kind_t::entity )
 				return read_entity( object, rule, error );
 
-			return !has_zone( rule.m_kind ) || read_zone( object, rule, error );
+			return !uses_zone( rule.m_kind ) || read_zone( object, rule, error );
 		}
 
 		bool read_maps( const json::value_t& root, trigger_set_t& set, std::string& error ) {
@@ -296,7 +296,7 @@ namespace p2sr::triggers {
 				if( rule.m_has_parameter )
 					out += text_field( "parameter", rule.m_parameter );
 			}
-			else if( has_zone( rule.m_kind ) ) {
+			else if( uses_zone( rule.m_kind ) ) {
 				out += ", \"center\": " + vector_text( rule.m_zone.m_center );
 				out += ", \"size\": " + vector_text( rule.m_zone.m_size );
 				out += ", \"angle\": " + format_decimal( rule.m_zone.m_angle );
@@ -332,8 +332,10 @@ namespace p2sr::triggers {
 		}
 
 		std::string set_file( const char* user_data, const char* folder, const char* map ) {
-			return std::string( user_data ? user_data : "" ) + "/triggers/" + folder + "/" + ( map ? map : "" ) +
-			       std::string{ set_extension };
+			const std::string root = user_data ? user_data : "";
+			const std::string name = map ? map : "";
+
+			return root + "/triggers/" + folder + "/" + name + std::string{ set_extension };
 		}
 	}
 

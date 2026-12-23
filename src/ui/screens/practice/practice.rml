@@ -6,7 +6,7 @@
 	<link type="text/rcss" href="../../theme/backdrop.rcss"/>
 	<link type="text/rcss" href="../../theme/browser.rcss"/>
 	<!--
-		The Practice screen (task 3.2), bound to the 'practice' data model from
+		The Practice screen, bound to the 'practice' data model from
 		features/practice. chapter is the selected tab (single player
 		chapters, then coop courses); selected is the map's index in the game's
 		map list, which rows and the card share. The selected map's picture
@@ -142,6 +142,7 @@
 			</fit-table>
 		</div>
 
+		<!-- the picked chamber: its settings and Start -->
 		<div class="card detail swap" data-class-hidden="selected &lt; 0">
 			<div class="column" style="gap: 4dp;">
 				<span class="eyebrow">{{ where }}</span>
@@ -153,6 +154,8 @@
 				<div class="setting-text"><span class="setting-label">Challenge mode</span><span class="setting-description">The chamber timer and splits</span></div>
 				<div class="toggle" data-class-on="challenge"><div class="toggle-knob"/></div>
 			</div>
+
+			<!-- the recorded partner, for coop chambers -->
 			<div class="column partner swap" data-class-hidden="!partner">
 				<span class="eyebrow">Recorded partner</span>
 				<div class="setting">
@@ -190,6 +193,8 @@
 				</div>
 				<span class="note swap" data-class-hidden="challenge">A recorded partner needs challenge mode.</span>
 			</div>
+
+			<!-- the card's buttons -->
 			<div class="row actions">
 				<div class="button" data-event-click="edit_triggers()"><img src="../../theme/icons/trigger.tga"/>Edit triggers</div>
 				<div class="button primary" data-event-click="start()"><img src="../../theme/icons/play.tga"/>Start in practice<span class="kbd on-accent">Enter</span></div>
@@ -197,6 +202,7 @@
 		</div>
 	</div>
 
+	<!-- the key hints -->
 	<div class="row spread footer screen-footer">
 		<div class="hints">
 			<span class="hint"><span class="kbd">↑↓</span>Chamber</span>

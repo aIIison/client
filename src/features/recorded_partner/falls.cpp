@@ -86,13 +86,15 @@ namespace p2sr::recorded_partner {
 
 		// a cube at a place would be in a player.
 		bool in_way( const player_state_t& player, const vector_t& cube ) noexcept {
-			constexpr float half_cube{ 20.0f }, half_player{ 16.0f };
-			constexpr float reach = half_cube + half_player;
+			constexpr float half_cube{ 20.0f };
+			constexpr float reach = half_cube + hull_half;
 			const float     over  = cube.m_z - player.m_position.m_z;
 			const bool      level = over > -half_cube && over < player_height + half_cube;
 
-			return player.m_known && level && std::abs( cube.m_x - player.m_position.m_x ) < reach &&
-			       std::abs( cube.m_y - player.m_position.m_y ) < reach;
+			const bool close = std::abs( cube.m_x - player.m_position.m_x ) < reach &&
+			                   std::abs( cube.m_y - player.m_position.m_y ) < reach;
+
+			return player.m_known && level && close;
 		}
 	}
 

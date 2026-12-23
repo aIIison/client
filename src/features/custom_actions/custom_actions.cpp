@@ -77,7 +77,7 @@ namespace p2sr::custom_actions {
 		}
 
 		// whether the action can take one more step, as its file holds it.
-		bool has_room( const action_t& action, const step_t& step ) noexcept {
+		bool step_fits( const action_t& action, const step_t& step ) noexcept {
 			if( action.m_steps.size( ) >= CustomActions::max_steps )
 				return false;
 			if( step.m_kind == step_kind_t::game_action )
@@ -98,7 +98,7 @@ namespace p2sr::custom_actions {
 				step.m_row       = json::text( each, "row" );
 				step.m_value     = json::text( each, "value" );
 
-				if( known && !step.m_row.empty( ) && has_room( action, step ) )
+				if( known && !step.m_row.empty( ) && step_fits( action, step ) )
 					action.m_steps.push_back( step );
 			}
 		}
@@ -117,7 +117,7 @@ namespace p2sr::custom_actions {
 			return !action.m_name.empty( );
 		}
 
-		bool has_id( const std::vector< action_t >& actions, std::uint32_t id ) noexcept {
+		bool id_taken( const std::vector< action_t >& actions, std::uint32_t id ) noexcept {
 			return std::any_of( actions.begin( ), actions.end( ),
 			                    [ id ]( const action_t& action ) { return action.m_id == id; } );
 		}
@@ -131,7 +131,7 @@ namespace p2sr::custom_actions {
 				return CustomActions::full_steps;
 			if( remap && !remappable( step.m_row, step.m_value ) )
 				return CustomActions::no_such_key;
-			if( !has_step( action, step.m_kind, step.m_row ) )
+			if( !contains_step( action, step.m_kind, step.m_row ) )
 				return nullptr;
 
 			return remap ? CustomActions::same_key : CustomActions::same_row;
@@ -185,7 +185,7 @@ namespace p2sr::custom_actions {
 		                   []( const step_t& step ) { return step.m_kind == step_kind_t::game_action; } ) );
 	}
 
-	bool has_step( const action_t& action, step_kind_t kind, const std::string& row ) noexcept {
+	bool contains_step( const action_t& action, step_kind_t kind, const std::string& row ) noexcept {
 		return std::any_of( action.m_steps.begin( ), action.m_steps.end( ),
 		                    [ & ]( const step_t& step ) { return step.m_kind == kind && step.m_row == row; } );
 	}
@@ -242,7 +242,7 @@ namespace p2sr::custom_actions {
 
 		for( const json::value_t& item : list->m_items ) {
 			action_t action;
-			if( !read_action( item, action ) || has_id( actions, action.m_id ) )
+			if( !read_action( item, action ) || id_taken( actions, action.m_id ) )
 				continue;
 			if( actions.size( ) < CustomActions::max_actions )
 				actions.push_back( action );
@@ -505,7 +505,7 @@ namespace p2sr::custom_actions {
 		step_t& step = action->m_steps[ index ];
 		if( step.m_kind != step_kind_t::key_remap || !remappable( key, step.m_value ) )
 			return false;
-		if( has_step( *action, step_kind_t::key_remap, key ) )
+		if( contains_step( *action, step_kind_t::key_remap, key ) )
 			return false;
 
 		restore( id );

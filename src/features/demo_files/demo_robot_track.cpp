@@ -5,6 +5,7 @@
 #include "demo_messages.h"
 #include "demo_reader.h"
 #include "demos/demos.h"
+#include "interfaces/server.h"
 
 #include <algorithm>
 #include <cmath>
@@ -16,8 +17,6 @@
 // one robot's track, read from a coop demo: its own view when it recorded the demo, else what the server sent of it.
 namespace p2sr::demos {
 	namespace {
-		// m_fFlags' crouched bit (const.h).
-		constexpr std::int64_t flag_ducking{ 1 << 1 };
 		// a view's origin and angles in a command info.
 		constexpr std::size_t info_origin{ 4 };
 		constexpr std::size_t info_angles{ 16 };
@@ -193,7 +192,7 @@ namespace p2sr::demos {
 				break;
 
 			case net_packet_entities:
-				if( reading.m_entities.has_tables( ) && !reading.m_entities.read_entities( message ) ) {
+				if( reading.m_entities.tables_read( ) && !reading.m_entities.read_entities( message ) ) {
 					reading.m_failed = true;
 					return false;
 				}
@@ -242,7 +241,7 @@ namespace p2sr::demos {
 			moment.m_tick     = tick;
 			moment.m_position = position;
 			moment.m_angles   = { player.m_pitch, player.m_yaw, 0.0f };
-			moment.m_ducked   = player.m_ducked || ( player.m_flags & flag_ducking ) != 0;
+			moment.m_ducked   = player.m_ducked || ( player.m_flags & sdk::entity_flag_ducking ) != 0;
 
 			// a player's height is sent apart.
 			if( player.m_split_xy )

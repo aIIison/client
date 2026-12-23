@@ -18,4 +18,5 @@ list(APPEND P2SR_LIBRARY_SOURCES
   src/features/demos/stamped_files.cpp
   src/features/demos/watched_run.cpp
   src/features/demos/demos_screen.cpp
+  src/features/demos/demos_screen_files.cpp
 )

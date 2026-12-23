@@ -8,8 +8,6 @@
 // when each laser's beam moved in a demo, which is when it thought.
 namespace p2sr::demos {
 	namespace {
-		constexpr std::size_t max_entities{ handle_index_mask + 1 };
-
 		struct laser_t {
 			bool m_laser{ };
 			bool m_seen{ };  // in an earlier packet

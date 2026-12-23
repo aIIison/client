@@ -184,7 +184,7 @@ namespace p2sr::settings {
 		bool show_page( const char* id, const char* owner = nullptr );
 
 		// whether a mod (its id) has rows, so the Mods page offers its settings.
-		bool has_rows( const char* owner ) const;
+		bool any_rows( const char* owner ) const;
 
 		// a game page's client sections' slots, by section index, before
 		// show_page; each row carries its section's (row_t::m_seg).

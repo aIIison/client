@@ -71,7 +71,10 @@ namespace p2sr {
 
 		// whether a whole range of bytes is in this image.
 		bool contains( Address address, std::size_t length = 1 ) const noexcept {
-			if( !( *this ) || !address || !length || length > m_size )
+			if( !( *this ) || !address )
+				return false;
+
+			if( !length || length > m_size )
 				return false;
 
 			const std::uintptr_t first = address.as< std::uintptr_t >( );

@@ -7,6 +7,8 @@
 #include "demo_files/demo_usercmds.h"
 #include "demos/demo_values.h"
 #include "game_state.h"
+#include "player_size.h"
+#include "ticks.h"
 
 #include <cmath>
 #include <cstddef>
@@ -49,8 +51,6 @@ namespace p2sr::recorded_partner {
 	vector_t view_between( const vector_t& from, const vector_t& to, float part ) noexcept;
 
 	// -- the run's server clock --
-
-	inline constexpr float ticks_per_second{ 60.0f };
 
 	// how long a board demo goes on after its run, in ticks.
 	inline constexpr std::int32_t demo_tail{ 16 };
@@ -103,12 +103,9 @@ namespace p2sr::recorded_partner {
 	// or the one step on one side next to a portal, a gap or an end. the moment's own with neither.
 	vector_t moment_velocity( const std::vector< demos::demo_moment_t >& moments, std::size_t index ) noexcept;
 
-	// where the run had the player at a tick, as p2-practice fills in a run's path. exact on a moment; the
-	// angles are the moment before's; false without any moment.
-	// between two (a guest's demo has one every 3 or 4 ticks) a curve through both with the velocity at
-	// each, on no axis past either.
-	// across a portal (drawn_step says no) each side goes on with its own velocity, the near one up to
-	// half the step. the first moment before the first, the last after the last, and the one before past a gap.
+	// where the run had the player at a tick, as p2-practice fills in a run's path: exact on a moment, a curve between
+	// two, each side's own velocity across a portal. the first moment before the first, the last after the last, the
+	// one before in a gap. the angles are the moment before's. false without any moment.
 	bool path_at( const std::vector< demos::demo_moment_t >& moments, std::int32_t tick, path_t& path ) noexcept;
 
 	// the same between two ticks, as the client draws the player between its positions: part of the way
@@ -151,16 +148,6 @@ namespace p2sr::recorded_partner {
 	double drawn_tick( std::int32_t newest, std::int32_t step, float since ) noexcept;
 
 	// -- placing a player --
-
-	// a player is this wide and this tall standing, this tall crouched.
-	inline constexpr float player_width{ 32.0f };
-	inline constexpr float player_height{ 72.0f };
-	inline constexpr float ducked_height{ 36.0f };
-
-	// how high a player's eye and its middle are above its feet, standing.
-	inline constexpr float eye_height{ 64.0f };
-	inline constexpr float ducked_eye_height{ 28.0f };
-	inline constexpr float middle_height{ 36.0f };
 
 	// where a player is placed at position (its feet) when the other player is in the way there: out of
 	// them the shortest way across or up and down, as a partner who runs into you gives way.

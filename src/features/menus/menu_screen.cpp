@@ -418,7 +418,10 @@ namespace p2sr::menu {
 	bool MenuScreen::offer_imports( const import_offer_t& offer ) {
 		const bool sar       = offer.m_sar && offer.m_import_sar;
 		const bool livesplit = offer.m_import_livesplit != nullptr;
-		if( !m_installed || m_offer_shown || import_offered( ) || ( !sar && !livesplit ) )
+		if( !sar && !livesplit )
+			return false;
+
+		if( !m_installed || m_offer_shown || import_offered( ) )
 			return false;
 
 		// shown once: remembered now, so a game closed before an answer

@@ -5,6 +5,7 @@
 #include "demo_reader.h"
 #include "demos/demos.h"
 #include "text.h"
+#include "ticks.h"
 
 #include <algorithm>
 #include <cstdlib>
@@ -14,14 +15,13 @@
 // a coop demo's pings, pointing and taunts, from its messages and the recording player's entity.
 namespace p2sr::demos {
 	namespace {
-		constexpr float default_interval{ 1.0f / 60.0f };
 		// the delay the server allows a ping.
 		constexpr float longest_delay{ 5.0f };
 
 		struct reading_t {
 			DemoEntities m_entities;
 			std::int32_t m_player{ -1 };  // the recording player's entity
-			float        m_interval{ default_interval };
+			float        m_interval{ default_interval_per_tick };
 			std::int32_t m_tick{ -1 };
 			bool         m_failed{ };
 
@@ -92,7 +92,7 @@ namespace p2sr::demos {
 		// false when a packet's entities can't be read.
 		bool read_entities( reading_t& reading, const net_message_t& message ) {
 			// before the player's slot or the tables there is nobody to follow.
-			if( reading.m_player <= 0 || !reading.m_entities.has_tables( ) )
+			if( reading.m_player <= 0 || !reading.m_entities.tables_read( ) )
 				return true;
 
 			if( reading.m_entities.read_entities( message ) )

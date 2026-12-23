@@ -159,7 +159,7 @@ namespace p2sr::demos::stamp {
 	namespace {
 		// SourceAutoRecord's message ids from before the format.
 		bool legacy_id( std::uint8_t id ) noexcept {
-			return ( id >= 0x01 && id <= 0x14 ) || id == 0xfe || id == 0xff;
+			return ( id >= 0x01 && id <= 0x14 ) || id >= 0xfe;
 		}
 
 		// the custom data frame holds a PLUGIN_DATA message: reader is past its id then.

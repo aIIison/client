@@ -51,6 +51,11 @@ namespace p2sr::sar_import {
 			return value >= '0' && value <= '9';
 		}
 
+		// a character an svar's name can have after a $.
+		bool svar_character( char value ) noexcept {
+			return std::isalnum( static_cast< unsigned char >( value ) ) || value == '_' || value == '-';
+		}
+
 		// the number written at at, which is left past it.
 		std::size_t read_number( const std::string& body, std::size_t& at ) noexcept {
 			std::size_t number = 0;
@@ -147,8 +152,7 @@ namespace p2sr::sar_import {
 			else {
 				// or else an svar's name; a lone $ stays.
 				std::size_t at = index + 1;
-				while( at < body.size( ) && ( std::isalnum( static_cast< unsigned char >( body[ at ] ) ) ||
-				                              body[ at ] == '_' || body[ at ] == '-' ) )
+				while( at < body.size( ) && svar_character( body[ at ] ) )
 					++at;
 
 				if( at == index + 1 ) {
@@ -445,7 +449,11 @@ namespace p2sr::sar_import {
 			return true;
 		}
 
-		if( name == "svar_persist" || name == "svar_no_persist" || name == "svar_get" || name == "svar_count" )
+		// these change no svar.
+		const bool stores = name == "svar_persist" || name == "svar_no_persist";
+		const bool prints = name == "svar_get" || name == "svar_count";
+
+		if( stores || prints )
 			return true;
 
 		if( starts_with( name, "svar_" ) ) {
@@ -543,14 +551,20 @@ namespace p2sr::sar_import {
 	}
 
 	void Interpreter::run( const std::vector< std::string >& words, const frame_t& frame ) {
-		if( words.empty( ) || words[ 0 ].empty( ) || ++m_steps > max_steps || frame.m_depth > max_depth )
+		if( words.empty( ) || words[ 0 ].empty( ) )
+			return;
+
+		// a script that runs itself ends here.
+		if( ++m_steps > max_steps || frame.m_depth > max_depth )
 			return;
 
 		const std::string name = lowercase( words[ 0 ] );
 
 		// did SAR have a part in this?
-		if( frame.m_sar || starts_with( name, "sar_" ) || starts_with( name, "svar_" ) || name == "cond" ||
-		    name == "conds" )
+		const bool sar_command = starts_with( name, "sar_" ) || starts_with( name, "svar_" );
+		const bool condition   = name == "cond" || name == "conds";
+
+		if( frame.m_sar || sar_command || condition )
 			m_used_sar = true;
 
 		// the commands the reader knows by name.

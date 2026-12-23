@@ -85,7 +85,7 @@ namespace p2sr::mods {
 		ui_model_t                 m_model{ invalid_model };
 		std::string                m_setting_text;  // keeps setting_text's pointer valid
 
-		bool has_listener( p2sr_event_t event ) const noexcept {
+		bool listens_to( p2sr_event_t event ) const noexcept {
 			for( const listener_t& listener : m_listeners[ static_cast< std::size_t >( event ) ] ) {
 				if( listener.m_function )
 					return true;

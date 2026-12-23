@@ -226,6 +226,7 @@ namespace p2sr::sar_import {
 
 		bool section_open( std::size_t section ) const noexcept;
 		bool file_open( std::size_t index ) const;
+		bool folds( section_t section, std::int32_t line ) const noexcept;  // a file with others under it
 		bool line_shown( std::size_t section, std::size_t index ) const;
 
 		// the keyboard's place: a section's heading (line -1) or a shown line.

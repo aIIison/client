@@ -70,6 +70,9 @@ namespace p2sr::demos {
 	inline constexpr std::uint32_t handle_index_mask{ 0x7ff };
 	inline constexpr std::uint32_t no_handle{ 0x1fffff };
 
+	// the most networked entities there are, the world among them.
+	inline constexpr std::size_t max_entities{ handle_index_mask + 1 };
+
 	// a handle prop's entity index; -1 for none.
 	std::int32_t handle_index( const prop_value_t& value ) noexcept;
 
@@ -196,7 +199,7 @@ namespace p2sr::demos {
 
 		// -- what was read --
 
-		bool has_tables( ) const noexcept {
+		bool tables_read( ) const noexcept {
 			return !m_tables.empty( );
 		}
 
@@ -216,8 +219,6 @@ namespace p2sr::demos {
 		}
 
 	private:
-		static constexpr std::size_t max_entities{ 2048 };
-
 		static bool valid( std::int32_t entity ) noexcept;
 
 		// the classes after the tables; how many there are.

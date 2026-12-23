@@ -58,6 +58,7 @@ param(
 )
 
 $ErrorActionPreference = 'Stop'
+
 # Windows PowerShell 5.1 has no $IsWindows; it only runs on Windows.
 $onWindows = ($PSVersionTable.PSEdition -eq 'Desktop') -or $IsWindows
 $repo = Split-Path -Parent $PSScriptRoot
@@ -69,6 +70,7 @@ $scriptPath = (Resolve-Path -LiteralPath $Script).Path
 if (-not $Build) {
     $Build = if ($onWindows) { Join-Path $repo 'build/vs2022-x86/Release' } else { Join-Path $repo 'build/linux-x86' }
 }
+
 $bootName = if ($onWindows) { 'p2sr.exe' } else { 'p2sr' }
 $boot = Join-Path $Build $bootName
 if (-not (Test-Path -LiteralPath $boot)) { Write-Error "no boot binary at $boot; run scripts/build.ps1 first."; exit 2 }
@@ -82,9 +84,12 @@ if ($DataFolder) {
 } else {
     $runFolder = Join-Path ([IO.Path]::GetTempPath()) ("p2sr-test-data-" + [guid]::NewGuid().ToString('N'))
 }
+
 New-Item -ItemType Directory -Force -Path $runFolder | Out-Null
 $runFolder = (Resolve-Path -LiteralPath $runFolder).Path
 $gameEnvironment = @{}
+
+# an installed run starts the installed copy; its data folder is under the run's.
 if ($Installed) {
     $client = Join-Path $runFolder 'client'
     & (Join-Path $PSScriptRoot 'install.ps1') -Destination $client -BuildDirectory $Build -NoShortcuts | Out-Null
@@ -99,7 +104,10 @@ if ($Installed) {
 } else {
     $data = $runFolder
 }
+
 New-Item -ItemType Directory -Force -Path (Join-Path $data 'logs') | Out-Null
+
+# a copy of the script that uncaps the frame rate from level_start on.
 if ($Fast) {
     $text = [IO.File]::ReadAllText($scriptPath)
     $levelStart = '(?m)^p2sr_wait_event level_start[^\r\n]*'
@@ -109,18 +117,24 @@ if ($Fast) {
     $scriptPath = Join-Path $runFolder 'fast_test.cfg'
     [IO.File]::WriteAllText($scriptPath, $text)
 }
+
 # the scripts' waits are frames: 60 of them a second, unless the test's own
 # settings name a rate, so that a wait lasts as long on every computer.
 Initialize-TestConfig -UserData $data -FpsMax 60 -InstantSavestates:$InstantSavestates
 $gameEnvironment.P2SR_INSTANT_ANSWER = if ($InstantSavestates) { 'with' } else { $InstantAnswer }
+
 # DXVK's own log (its version, the device it picked) goes with the client's,
 # never into the game folder.
 $gameEnvironment.DXVK_LOG_PATH = (Resolve-Path -LiteralPath (Join-Path $data 'logs')).Path
 $log = Join-Path $data 'logs/test.log'
+
 # a reused folder holds the last run's result; this run writes its own.
 Remove-Item -LiteralPath $log -Force -ErrorAction SilentlyContinue
+
+# the game's command line and job name.
 $gameArgs = if ($Installed) { @('-p2sr_test', $scriptPath) } else { @('-p2sr_data', $data, '-p2sr_test', $scriptPath) }
 $gameArgs += $ExtraArguments
+
 # a profile folder of its own, so two runs on one machine never delete each other's.
 $job = $(if ($Fast) { 'fast-test-' } else { 'game-test-' }) + [guid]::NewGuid().ToString('N').Substring(0, 8)
 
@@ -134,6 +148,8 @@ try {
         exit 2
     }
     Write-Host "started Portal 2 (pid $($started.Root)), $(if ($SameDesktop) { 'hidden on your desktop' } else { 'on a desktop of its own' }) and muted"
+
+    # wait for the result line, the game's end or the timeout.
     $deadline = (Get-Date).AddSeconds($TimeoutSeconds)
     while ((Get-Date) -lt $deadline) {
         if (Test-Path -LiteralPath $log) {
@@ -153,6 +169,7 @@ try {
         # the game's own console log (-condebug) from the test profile, with -KeepData.
         $console = Join-Path $started.Profile 'console.log'
         if ($KeepData -and (Test-Path -LiteralPath $console)) { Copy-Item -LiteralPath $console -Destination (Join-Path $data 'logs/console.log') }
+
         # the profile's copy of the sound cache: for a player the game would have written its own folder.
         $cache = 'maps/soundcache/_master.cache'
         $times = @((Join-Path $Game "portal2/$cache"), (Join-Path $started.Profile $cache)) | ForEach-Object { (Get-Item -LiteralPath $_ -ErrorAction SilentlyContinue).LastWriteTimeUtc }

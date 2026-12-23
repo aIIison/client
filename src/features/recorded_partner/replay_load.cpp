@@ -4,6 +4,7 @@
 #include "demos/demos.h"
 #include "falls.h"
 #include "files.h"
+#include "maths.h"
 #include "press_ticks.h"
 #include "text.h"
 
@@ -222,10 +223,10 @@ namespace p2sr::recorded_partner {
 
 		// three rays from the eye: along the view, and a little to its side
 		// and above, for the surface's normal (facing the eye).
-		constexpr double degrees = 3.14159265358979323846 / 180.0;
+		constexpr double radians = pi_v< double > / 180.0;
 		constexpr double side    = 16.0;
-		const double     pitch   = static_cast< double >( angles.m_x ) * degrees;
-		const double     yaw     = static_cast< double >( angles.m_y ) * degrees;
+		const double     pitch   = static_cast< double >( angles.m_x ) * radians;
+		const double     yaw     = static_cast< double >( angles.m_y ) * radians;
 		const double     reach   = static_cast< double >( point_reach );
 
 		const double ahead[ 3 ]{ std::cos( pitch ) * std::cos( yaw ) * reach,

@@ -1,20 +1,9 @@
 #!/usr/bin/env pwsh
-# Runs one real online coop check on this computer: two copies of Portal 2
-# through the boot binary, a host and a guest, each hidden, muted and
-# unfocused like scripts/game_test.ps1, each with its own profile, user data
-# and -p2sr_test script. The guest connects to the host's listen server over
-# loopback (-ip 127.0.0.1), so nothing leaves the computer and Windows
-# Firewall never asks. See docs/testing-coop.md.
+# Runs one real online coop check on this computer: a host and a guest copy of
+# Portal 2, both hidden, over loopback. See docs/testing-coop.md. Windows only.
 #
 #   pwsh scripts/coop_test.ps1 -HostScript tests/game/coop_real_host.cfg -GuestScript tests/game/coop_real_guest.cfg
-#
-# The host script says it is ready for its guest with the command
-# `echo p2sr_coop_host_ready` (once its map is loaded); the guest starts then,
-# with the host's address in its own `connect` (the scripts use the default
-# port below). PASS when both scripts pass. A game that crashes before its
-# script ends (the NVIDIA Vulkan driver sometimes does with two copies, see
-# the doc) starts the run over, up to -Attempts times. Exit code 0 on PASS,
-# 1 on FAIL or timeout, 2 when the run couldn't start. Windows only for now.
+# Exit code 0 on PASS, 1 on FAIL or timeout, 2 when the run could not start.
 param(
     [Parameter(Mandatory = $true)][string]$HostScript,
     [Parameter(Mandatory = $true)][string]$GuestScript,
@@ -37,6 +26,22 @@ param(
     [string[]]$HostArguments = @(),
     [string[]]$GuestArguments = @()
 )
+
+# How the two games meet:
+# Runs one real online coop check on this computer: two copies of Portal 2
+# through the boot binary, a host and a guest, each hidden, muted and
+# unfocused like scripts/game_test.ps1, each with its own profile, user data
+# and -p2sr_test script. The guest connects to the host's listen server over
+# loopback (-ip 127.0.0.1), so nothing leaves the computer and Windows
+# Firewall never asks. See docs/testing-coop.md.
+#
+# The host script says it is ready for its guest with the command
+# `echo p2sr_coop_host_ready` (once its map is loaded); the guest starts then,
+# with the host's address in its own `connect` (the scripts use the default
+# port below). PASS when both scripts pass. A game that crashes before its
+# script ends (the NVIDIA Vulkan driver sometimes does with two copies, see
+# the doc) starts the run over, up to -Attempts times. Exit code 0 on PASS,
+# 1 on FAIL or timeout, 2 when the run couldn't start. Windows only for now.
 
 $ErrorActionPreference = 'Stop'
 

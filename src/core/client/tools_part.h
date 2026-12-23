@@ -101,10 +101,10 @@ namespace p2sr {
 		char m_edit_triggers_map[ max_store_map ]{ };
 
 		// viewsnaps (docs/viewsnaps-plan.md).
+		std::string               m_user_routes;  // the player's own routes; m_viewsnaps and its page point to it
 		viewsnaps::Viewsnaps      m_viewsnaps;
 		viewsnaps::BaseInstaller  m_base_viewsnaps;  // the shipped routes into user data
 		std::string               m_viewsnap_base;   // viewsnap_base( ), once chosen
-		std::string               m_user_routes;     // the player's own routes; m_viewsnaps keeps a pointer to it
 		viewsnaps::ViewsnapsPanel m_viewsnaps_panel;
 		viewsnaps::ViewsnapsPage  m_viewsnaps_page;
 		bool m_viewsnaps_ready{ };  // installed; available once the raw mouse read is hooked too (fixes_installed)

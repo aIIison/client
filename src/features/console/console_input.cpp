@@ -6,24 +6,10 @@
 #include <cstring>
 
 namespace p2sr::console {
-	namespace {
-		// RmlUi's key identifiers the console reads beyond ui_key's.
-		constexpr std::int32_t key_backspace{ 69 };
-		constexpr std::int32_t key_l{ ui_key::a + ( 'l' - 'a' ) };
-		constexpr std::int32_t key_insert{ 98 };
-
-		// mouse buttons, as RmlUi numbers them.
-		constexpr std::int32_t left_button{ 0 };
-		constexpr std::int32_t right_button{ 1 };
-
-		// lines a wheel notch moves.
-		constexpr float wheel_lines{ 3.0f };
-	}
-
 	// -- the mouse --
 
 	void Console::wheel( float notches ) {
-		scroll( notches * wheel_lines );
+		scroll( notches * ui_mouse::wheel_lines );
 	}
 
 	void Console::release( ) {
@@ -36,7 +22,7 @@ namespace p2sr::console {
 	}
 
 	void Console::edge_press( float y, float screen, float dp, std::int32_t button ) {
-		if( button == left_button )
+		if( button == ui_mouse::left )
 			resize_press( y, screen, dp );
 	}
 
@@ -50,10 +36,10 @@ namespace p2sr::console {
 		m_menu                          = false;
 
 		// past the text there is no offset: the caret goes to the end.
-		if( button == right_button ) {
+		if( button == ui_mouse::right ) {
 			m_paste = true;
 		}
-		else if( button == left_button ) {
+		else if( button == ui_mouse::left ) {
 			editor( ).place( offset.value_or( LineEditor::capacity ), shift );
 			m_drag = on_filter ? drag_t::filter : drag_t::input;
 		}
@@ -77,13 +63,13 @@ namespace p2sr::console {
 	                         std::int32_t x, std::int32_t y ) {
 		const std::lock_guard lock{ m_mutex };
 		m_output_focus = true;
-		m_menu         = button == right_button;
+		m_menu         = button == ui_mouse::right;
 
-		if( button == right_button ) {
+		if( button == ui_mouse::right ) {
 			m_menu_x = x;
 			m_menu_y = y;
 		}
-		else if( button == left_button ) {
+		else if( button == ui_mouse::left ) {
 			press_output( row, offset.value_or( 0 ), shift );
 			m_drag = drag_t::output;
 		}
@@ -164,7 +150,7 @@ namespace p2sr::console {
 		}
 
 		// Shift+Insert pastes.
-		if( shift && key == key_insert ) {
+		if( shift && key == ui_key::insert ) {
 			m_paste = true;
 			++m_state_revision;
 
@@ -249,7 +235,7 @@ namespace p2sr::console {
 			field.end( shift );
 			break;
 
-		case key_backspace:
+		case ui_key::backspace:
 			if( field.backspace( ) && m_field == field_t::input )
 				input_changed( );
 
@@ -284,7 +270,7 @@ namespace p2sr::console {
 			m_copy = true;
 		else if( key == ui_key::x )
 			copy_field( true );
-		else if( key == key_l )
+		else if( key == ui_key::l )
 			m_clear = true;
 		else if( key == ui_key::v )
 			m_paste = true;

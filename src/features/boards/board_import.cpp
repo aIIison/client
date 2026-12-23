@@ -223,7 +223,7 @@ namespace p2sr::boards {
 		m_request = invalid_board_request;
 
 		// a cached answer is still the player's data; anything else stops the import.
-		if( !has_data( result.m_status ) ) {
+		if( !holds_data( result.m_status ) ) {
 			fail( );
 			return;
 		}
@@ -280,7 +280,7 @@ namespace p2sr::boards {
 			if( !m_sets_ready.load( std::memory_order_acquire ) )
 				return m_state;
 
-			if( m_change_cursor < m_changes.size( ) && has_split_rules( m_sets[ m_maps[ m_map_cursor ] ] ) )
+			if( m_change_cursor < m_changes.size( ) && any_rule_splits( m_sets[ m_maps[ m_map_cursor ] ] ) )
 				break;
 
 			next_chamber( );

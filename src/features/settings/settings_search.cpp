@@ -47,12 +47,13 @@ namespace p2sr::settings {
 	// -- the results' rows --
 
 	void SettingsSearch::put( std::size_t index, const search_result_t& row ) noexcept {
-		search_result_t& kept  = m_results[ index ];
-		const bool       moved = kept.m_kind != row.m_kind || kept.m_page != row.m_page ||
-		                   kept.m_section_index != row.m_section_index || kept.m_item != row.m_item;
-		const bool retold = std::strcmp( kept.m_label, row.m_label ) != 0 ||
+		search_result_t& kept = m_results[ index ];
+
+		const bool other_place = kept.m_page != row.m_page || kept.m_section_index != row.m_section_index;
+		const bool other_row   = kept.m_kind != row.m_kind || kept.m_item != row.m_item;
+		const bool retold      = std::strcmp( kept.m_label, row.m_label ) != 0 ||
 		                    std::strcmp( kept.m_description, row.m_description ) != 0;
-		if( !moved && !retold )
+		if( !other_place && !other_row && !retold )
 			return;
 
 		m_changed = true;
@@ -98,9 +99,15 @@ namespace p2sr::settings {
 		++m_matches;
 
 		// a match keeps its headings with it: room for both, or none of them.
-		const bool        in_section  = entry.m_section && entry.m_section[ 0 ];
-		const bool        new_section = in_section && std::strcmp( entry.m_section, m_section ) != 0;
-		const std::size_t headings    = ( m_page_heading ? 0u : 1u ) + ( new_section ? 1u : 0u );
+		const bool  in_section  = entry.m_section && entry.m_section[ 0 ];
+		const bool  new_section = in_section && std::strcmp( entry.m_section, m_section ) != 0;
+		std::size_t headings{ };
+
+		if( !m_page_heading )
+			++headings;
+
+		if( new_section )
+			++headings;
 		if( m_count + headings + 1 > max_results ) {
 			m_truncated = true;
 			return;

@@ -33,12 +33,9 @@ namespace p2sr::demos {
 	// elevator ride. one missing more isn't of the whole run.
 	inline constexpr std::int32_t max_late_start{ 900 };
 
-	// the run on its own timeline: a demo ends with its run, so the final
-	// time says where it began. a coop demo starts before that (its players
-	// load in and drop first) and loses what comes before; one started late,
-	// some way into the elevator (docs/re/ghost.md), waits at its first
-	// position. the first position is then at the run's start. nothing
-	// changes without a time.
+	// the run on its own timeline: a demo ends with its run, so the final time says where it began, and the first
+	// position is then there. a coop demo loses what comes before (its players load in and drop); one started late,
+	// in the elevator (docs/re/ghost.md), waits at its first position. nothing changes without a time.
 	void keep_run( std::vector< demo_position_t >& positions, std::int32_t final_ticks );
 
 	// the same with the demo's tick the run started on known (a single
@@ -69,12 +66,9 @@ namespace p2sr::demos {
 	// another message.
 	bool packet_server_tick( const frame_t& frame, std::int32_t& tick ) noexcept;
 
-	// every packet's, in file order; empty for a demo that can't be read. the
-	// file version reads the whole file: never per frame.
-	//
-	// about one in five starts with a text, a sound or an effect: only with every
-	// are those in too. command_lag goes by the fewest ticks late, which they pull
-	// below the real lag.
+	// every packet's, in file order; empty for a demo that can't be read. about one in five starts with a text, a
+	// sound or an effect: only with every are those in too, as they pull command_lag's fewest ticks late below the
+	// real lag. the file version reads the whole file: never per frame.
 	void read_server_ticks( const std::uint8_t* bytes, std::size_t size, std::vector< server_tick_t >& ticks,
 	                        bool every = false );
 	void read_server_ticks_file( const std::string& path, std::vector< server_tick_t >& ticks );

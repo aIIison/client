@@ -10,12 +10,9 @@
 #include <cstddef>
 #include <cstdint>
 
-// world drawing for the ghost, the trigger view and editor and the crosshair, in the menus' look (docs/style.md, World
-// overlay). the shapes are projected with the engine's world-to-screen matrix every frame. labels go to the UI, which
-// draws them as pills in its own font.
-//
-// where the 3D view ends the shapes are drawn against the scene's depth, and what a wall hides is dimmed with dashed
-// edges (engine/world/scene_depth.h). without that point they are drawn whole over the game's picture.
+// world drawing in the menus' look (docs/style.md, World overlay) for the ghost, the triggers and the crosshair,
+// projected every frame; the UI draws the labels. what a wall hides is dimmed with dashed edges
+// (engine/world/scene_depth.h), or, without the scene's depth, drawn whole.
 namespace p2sr {
 
 	// who drew a shape. each owner adds to and clears only its own layer, so the trigger overlay and the ghost never
@@ -52,12 +49,9 @@ namespace p2sr {
 		float m_height;
 	};
 
-	// the shapes drawn over the world, for the game thread only. they stay until their layer is cleared, and nothing
-	// pops: a layer fades in and out in 0.12 s, and a keyed shape fades on its own and tweens to a new colour.
-	//
-	// a key says which shape is the same one from one draw to the next: when a layer is cleared and drawn again, a
-	// shape with the same key, kind and place among that key's shapes keeps its fade. key 0 is for shapes drawn anew
-	// every frame (the ghost), which only fade with their layer.
+	// the shapes over the world, until their layer is cleared; layers fade in 0.12 s. a shape drawn again with the same
+	// key, kind and place among that key's shapes keeps its fade and tweens its colour. key 0 (the ghost's) is drawn
+	// anew every frame and only fades with its layer. game thread only.
 	class WorldDraw {
 	public:
 		static constexpr std::size_t max_shapes{ 256 };

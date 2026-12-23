@@ -29,6 +29,7 @@ $appData = if ($onWindows) {
 } else {
     Join-Path $HOME '.local/share/p2sr-client'
 }
+
 function Get-PlayerFiles {
     if (-not (Test-Path -LiteralPath $appData)) { return @() }
     @(
@@ -37,6 +38,7 @@ function Get-PlayerFiles {
             ForEach-Object { "$($_.FullName) $($_.Length) $($_.LastWriteTimeUtc.Ticks)" }
     )
 }
+
 $playerBefore = Get-PlayerFiles
 
 $root = Join-Path ([IO.Path]::GetTempPath()) ("p2sr-test-history-" + [guid]::NewGuid().ToString('N'))
@@ -159,6 +161,7 @@ $others = @($changed | Where-Object { $ours -notcontains $_ })
 if ($others.Count -gt 0) {
     Write-Host "note: changed meanwhile without this run's folder in them (the player's game or another build): $($others -join ', ')"
 }
+
 Test-Check "nothing of this run reached the player's user data folder" (
     $ours.Count -eq 0
 ) "changed: $($ours -join ', ')"

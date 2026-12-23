@@ -71,12 +71,6 @@ namespace p2sr::viewsnaps {
 
 		m_sources = sources;
 
-		// every later save writes there, so the folder's name is kept past this call.
-		if( sources.m_user_folder ) {
-			m_user_folder           = sources.m_user_folder;
-			m_sources.m_user_folder = m_user_folder.c_str( );
-		}
-
 		read_sets( );
 
 		const bool settings_added = add_settings( );
@@ -637,16 +631,20 @@ namespace p2sr::viewsnaps {
 		const std::size_t steps       = m_route ? m_route->m_steps.size( ) : 0;
 		const std::string saved       = m_saved_on ? saved_text( m_saved ) : "none";
 
+		// what the armed step turns, and the rows.
+		const int   counts_x     = armed ? m_values.m_counts_x : 0;
+		const int   counts_y     = armed ? m_values.m_counts_y : 0;
+		const char* state        = m_enabled ? "on" : "off";
+		const char* auto_divider = m_sources.m_config->toggle( m_auto_divider ) ? "on" : "off";
+		const char* at_load      = armed && m_from_load ? ", armed at the map load" : "";
+
 		char line[ 512 ];
 		std::snprintf( line, sizeof( line ),
 		               "[p2sr] viewsnap: %s, %zu routes, route %s, armed %d of %zu, needs %d %d counts, "
 		               "sensitivity %s m_yaw %s, saved %s, divider %u %u, auto %s%s",
-		               m_enabled ? "on" : "off", m_routes.size( ), route, m_armed + 1, steps,
-		               armed ? m_values.m_counts_x : 0, armed ? m_values.m_counts_y : 0, sensitivity.c_str( ),
+		               state, m_routes.size( ), route, m_armed + 1, steps, counts_x, counts_y, sensitivity.c_str( ),
 		               yaw.c_str( ), saved.c_str( ), static_cast< unsigned >( m_dividers.m_x ),
-		               static_cast< unsigned >( m_dividers.m_y ),
-		               m_sources.m_config->toggle( m_auto_divider ) ? "on" : "off",
-		               armed && m_from_load ? ", armed at the map load" : "" );
+		               static_cast< unsigned >( m_dividers.m_y ), auto_divider, at_load );
 		print( context, line );
 	}
 }

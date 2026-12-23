@@ -14,8 +14,11 @@
 <head>
 </head>
 <body>
+					<!-- a sub-section's heading -->
 					<div class="owner-heading" data-if="row.heading &amp;&amp; !row.client">{{ row.label }}</div>
 					<div class="empty-state swap" data-if="row.heading &amp;&amp; !row.client" data-class-hidden="row.note == ''">{{ row.note }}</div>
+
+					<!-- an option: its text, then the control its kind shows -->
 					<div class="setting option" number-row="" data-if="!row.heading &amp;&amp; !row.client" data-class-highlighted="row.id == highlight" data-class-focused="row.id == focus &amp;&amp; focus_shown" data-event-mousedown="press_row(row.id, ev.button)">
 						<div class="setting-text">
 							<div class="setting-label"><keep-in-view data-attrif-on="row.id == focus &amp;&amp; focus_shown || row.capturing"/>{{ row.label }}<span class="badge accent row-tag place-tag" data-if="row.tag != ''" data-event-click="places(row.id)">{{ row.tag }}</span></div>

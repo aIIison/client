@@ -85,7 +85,7 @@ namespace p2sr::viewsnaps {
 
 		// the shipped base set (<core folder>/viewsnaps/base) and the
 		// player's own files (<user data>/viewsnaps/user), as routes.h reads
-		// them; null or missing: none.
+		// them; null or missing: none. both names outlive the viewsnaps.
 		const char* m_base_folder{ };
 		const char* m_user_folder{ };
 
@@ -193,7 +193,7 @@ namespace p2sr::viewsnaps {
 		set_origin_t origin( ) const;
 
 		// the map has a base set to reset to.
-		bool has_base( ) const;
+		bool base_available( ) const;
 
 		// the map's routes in the set's order (pointers into routes( ), valid
 		// until the next change); empty at the menu.
@@ -332,8 +332,7 @@ namespace p2sr::viewsnaps {
 			std::vector< std::string > m_keys;
 		};
 
-		sources_t   m_sources{ };
-		std::string m_user_folder;
+		sources_t m_sources{ };
 
 		bool m_enabled{ };
 		bool m_installed{ };

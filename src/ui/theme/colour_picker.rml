@@ -20,8 +20,11 @@
 </head>
 <body>
 	<div class="colour-field">
+		<!-- the row's swatch and hex field -->
 		<div class="colour-swatch" data-class-open="colour_owner == row.id" data-event-click="colour_open(row.id)"><div class="colour-fill" data-style-background-color="row.colour ? row.swatch : 'transparent'"/></div>
 		<input type="text" class="text-field colour-hex" maxlength="9" data-attr-value="row.value" data-event-commit="colour_set(row.id, ev.value)"/>
+
+		<!-- the popover -->
 		<div id="key-capture" class="colour-popover reveal" data-class-hidden="colour_owner != row.id" data-event-keycapture="colour_captured(ev.key_identifier, ev.button, ev.wheel)">
 			<keep-on-screen data-attrif-on="colour_owner == row.id"/>
 			<div class="colour-area" pointer-fraction="" data-style-background-color="colour_hue" data-event-mousedown="colour_area(ev.fraction_x, ev.fraction_y)" data-event-drag="colour_area(ev.fraction_x, ev.fraction_y)">
@@ -42,6 +45,8 @@
 				<div class="colour-strip-fill" data-style-decorator="colour_alpha_fill"/>
 				<div class="colour-knob" data-style-left="colour_alpha_at + '%'"><div class="colour-knob-line"/><div class="colour-knob-fill" data-style-image-color="colour_now"/></div>
 			</div>
+
+			<!-- the typed values and presets -->
 			<div class="colour-inputs">
 				<div class="colour-preview"><div class="colour-fill" data-style-background-color="colour_now"/></div>
 				<input type="text" class="text-field number colour-hex" maxlength="9" data-class-invalid="colour_hex_bad" data-attr-value="colour_hex" data-event-change="colour_typed(0, ev.value)" data-event-commit="colour_done(0, ev.value)"/>
