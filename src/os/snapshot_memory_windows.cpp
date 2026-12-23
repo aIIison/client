@@ -1,5 +1,7 @@
 #include "snapshot_memory.h"
 
+#include "dll_notification_windows.h"
+
 #include <Windows.h>
 
 #include <atomic>
@@ -164,27 +166,6 @@ namespace p2sr::os {
 
 			return false;
 		}
-
-		// ntdll's module load notifications (LdrRegisterDllNotification), as
-		// boot_log_windows.cpp reads them.
-		struct unicode_string_t {
-			USHORT m_length;
-			USHORT m_maximum_length;
-			PWSTR  m_buffer;
-		};
-
-		struct dll_notification_t {
-			ULONG                   m_flags;
-			const unicode_string_t* m_full_name;
-			const unicode_string_t* m_base_name;
-			PVOID                   m_base;
-			ULONG                   m_size;
-		};
-
-		using dll_notification_fn_t = VOID( CALLBACK* )( ULONG reason, const dll_notification_t* data, PVOID context );
-		using register_dll_notification_fn_t = LONG( NTAPI* )( ULONG flags, dll_notification_fn_t callback,
-		                                                       PVOID context, PVOID* cookie );
-		constexpr ULONG dll_loaded{ 1 };
 
 		// everyone watching, in the order they asked. they all ask before the
 		// engine loads, on the thread that starts the client.
@@ -380,14 +361,8 @@ namespace p2sr::os {
 
 		// one notification for the life of the process, taken by the first
 		// watch; the later ones join its list.
-		if( !count ) {
-			const auto register_notification =
-			    ntdll_function< register_dll_notification_fn_t >( "LdrRegisterDllNotification" );
-
-			PVOID cookie{ };
-			if( !register_notification || register_notification( 0, &on_dll_notification, nullptr, &cookie ) != 0 )
-				return false;
-		}
+		if( !count && !register_dll_notification( &on_dll_notification ) )
+			return false;
 
 		g_library_watches[ count ] = { loaded, context };
 		g_library_watch_count.store( count + 1, std::memory_order_release );

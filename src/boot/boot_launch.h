@@ -5,10 +5,9 @@
 #include <string>
 #include <vector>
 
-// the boot step's game-independent logic: reading the command line Steam
-// hands p2sr.exe, building the one the game sees, reading Steam's library
-// files, and the client's switches, which the core reads on both OSes. it is
-// portable and has no OS calls, so the tests run it directly.
+// the boot step's game-independent logic: reading the command line Steam hands
+// p2sr.exe and building the one the game sees, Steam's library files, and the client's
+// switches, which the core reads too. no OS calls, so the tests run it directly.
 namespace p2sr::boot {
 	// the game's executable; Steam's %command% starts with its full path.
 	inline constexpr const char* game_executable_name = "portal2.exe";
@@ -20,10 +19,9 @@ namespace p2sr::boot {
 	// Portal 2's Steam app id.
 	inline constexpr const char* game_app_id = "620";
 
-	// the switches the boot step adds unless the user already set them:
-	// -novid skips the intro videos, -nomenuvid the stock menu's background
-	// movie (the client's menu covers it; docs/re/frontend.md), -vulkan picks
-	// the only renderer we support.
+	// the switches the boot step adds unless the user already set them: no intro videos,
+	// no background movie in the stock menu (the client's covers it), and the only
+	// renderer we support.
 	inline constexpr const char* default_switches[]{ "-novid", "-nomenuvid", "-vulkan" };
 
 	// one argument of a command line, unquoted, with where it sits in the line.
@@ -64,7 +62,7 @@ namespace p2sr::boot {
 		std::string m_test_script;     // -p2sr_test <script>: a scripted in-game check (test_mode.h)
 		bool        m_safe;            // -p2sr_safe: start with every mod disabled
 		bool        m_ui_test;         // -p2sr_ui_test: open the UI test document and capture the screen
-		bool        m_no_focus_sleep;  // -p2sr_no_focus_sleep: turn no_focus_sleep on (the scripts' background games)
+		bool        m_no_focus_sleep;  // -p2sr_no_focus_sleep: turn no_focus_sleep on (background games)
 	};
 
 	// the client's switches in the game's argv (the program first). they
@@ -80,10 +78,9 @@ namespace p2sr::boot {
 	// with the default switches.
 	std::string game_command_line( const std::string& game_executable, const std::string& arguments );
 
-	// where Portal 2 sits in p2sr's Linux arguments: %command% may start with
-	// Steam's runtime or other tools. command.size( ) when the arguments are
-	// only switches for the game (a direct start from the desktop entry), so
-	// the game is found through Steam and goes in front.
+	// where Portal 2 sits in p2sr's Linux arguments: %command% may start with Steam's
+	// runtime or other tools. command.size( ) when they are only switches for the game
+	// (a start from the desktop entry), which is then found through Steam.
 	std::size_t linux_game_index( const std::vector< std::string >& command );
 
 	// inserts the default switches the game's arguments (those after
@@ -98,10 +95,9 @@ namespace p2sr::boot {
 	// the "installdir" of an appmanifest_<id>.acf; empty when it has none.
 	std::string steam_install_dir( const std::string& manifest );
 
-	// copies a module path into a caller's buffer the way GetModuleFileName
-	// does since Vista: the result is always terminated, and a path that
-	// doesn't fit is cut to size - 1 characters. returns the characters
-	// copied, or size when the path was cut, as the API does.
+	// copies a module path into a caller's buffer the way GetModuleFileName does: always
+	// terminated, and cut to size - 1 characters when it doesn't fit. returns the
+	// characters copied, or size when it was cut.
 	template < typename char_t >
 	std::uint32_t copy_module_path( const char_t* path, std::size_t length, char_t* buffer, std::uint32_t size,
 	                                bool& truncated ) noexcept {
