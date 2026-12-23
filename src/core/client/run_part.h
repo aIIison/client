@@ -100,6 +100,8 @@ namespace p2sr {
 		// run_instant.cpp: what an instant restart asks of the client.
 		instant_restart::sources_t instant_restart_sources( );
 
+		std::int32_t own_player( ) const;
+
 		bool start_kept( ) const;
 		bool request_start( bool load );
 		void start_done( const savestate_done_t& result );

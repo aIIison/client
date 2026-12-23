@@ -1768,6 +1768,9 @@ The HUD's **Coop connection** reads what the engine's own net channel measures. 
   - It stays a cheat: the console takes it only with `sv_cheats` on, so the key turns `sv_cheats`
     on (Solo Co-op's rules allow it, the maintainer's answer on #401), and the run badge doesn't
     count it during a Solo Co-op run (`RunMode::set_cheats_source`).
+- **Held keys:** a robot without the controls ignores the keys it holds, but they stay down in its slot, through a
+  level's load and a savestate's too, and it walks off once it gets the controls back. So the client lets go of them
+  before a switch and before a level starts again (`RobotSwitch::level_restarts`); observed in hidden runs, Windows.
 - **Signature:** n/a (a ConVar by name).
 - **How found:** the name string's references in each module; the registration is the one in a
   static initializer, read with IDA (idalib) on the copies in this file's table and

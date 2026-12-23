@@ -29,6 +29,7 @@ namespace p2sr {
 		    "mat_ambient_light_g",
 		    "mat_ambient_light_b",
 		    "sv_player_funnel_into_portals",
+		    "ss_pipsplit",
 		};
 	}
 

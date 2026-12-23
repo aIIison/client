@@ -1,5 +1,6 @@
 #include "run_part.h"
 
+#include "coop_part.h"
 #include "feature_table.h"
 #include "game_part.h"
 #include "game_state.h"
@@ -37,6 +38,8 @@ namespace p2sr {
 		sources.m_hold         = engine_callback< &EngineBridge::start_hold, &StartHold::hold >;
 		sources.m_hold_until   = engine_callback< &EngineBridge::start_hold, &StartHold::hold_until >;
 		sources.m_let_go       = engine_callback< &EngineBridge::start_hold, &StartHold::let_go >;
+		sources.m_run_start    = engine_callback< &EngineBridge::run_start >;
+		sources.m_player       = run_callback< &RunPart::own_player >;
 		sources.m_spawn_tick   = engine_callback< &EngineBridge::start_hold, &StartHold::spawn_tick >;
 		sources.m_noclip       = tools_part_callback< &ToolsPart::m_practice_tools, &practice::Practice::noclipping >;
 		sources.m_view         = engine_callback< &EngineBridge::client_view >;
@@ -51,17 +54,22 @@ namespace p2sr {
 		return sources;
 	}
 
-	// in practice, alone, in a game with instant savestates. not during a takeover, whose run plays from the level's
-	// very start.
+	// in practice, with nobody online, in a game with instant savestates. not during a takeover, whose run plays from
+	// the level's very start.
 	bool RunPart::restarts_instantly( ) const {
 		if( m_takeover.on( ) )
 			return false;
 
-		const game_state_t& state = m_client->game_state( );
-		const bool          alone = state.m_coop_role == coop_role_t::none && !state.m_splitscreen;
+		const game_state_t& state   = m_client->game_state( );
+		const bool          offline = state.m_coop_role == coop_role_t::none || state.m_splitscreen;
 
-		return alone && !state.m_demo_playback && m_client->feature_active( feature_t::instant_restart ) &&
+		return offline && !state.m_demo_playback && m_client->feature_active( feature_t::instant_restart ) &&
 		       !m_client->tools( ).instant_problem( );
+	}
+
+	// a recorded partner that is the first player leaves the person the second.
+	std::int32_t RunPart::own_player( ) const {
+		return m_client->coop( ).m_recorded_partner.slot( ) == 0 ? 1 : 0;
 	}
 
 	bool RunPart::start_kept( ) const {
@@ -79,8 +87,10 @@ namespace p2sr {
 			return false;
 
 		// the snap for the level's start is set before the player is there, as in a real restart.
-		if( load )
+		if( load ) {
 			m_client->tools( ).m_viewsnaps.level_loads( );
+			m_client->coop( ).m_robot_switch.level_restarts( );
+		}
 
 		// the multicore fix leaves the render mode alone until it is done.
 		game.m_fixes.hold_render_threading( true );

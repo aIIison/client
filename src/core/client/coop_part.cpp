@@ -34,7 +34,10 @@ namespace p2sr {
 
 		// whether it may switch now.
 		sources.m_splitscreen   = coop_callback< &CoopPart::in_splitscreen_level >;
+		sources.m_loading       = coop_callback< &CoopPart::level_loads >;
 		sources.m_solo_category = coop_callback< &CoopPart::solo_category_chosen >;
+		sources.m_controlled    = engine_callback< &EngineBridge::controlled_slot >;
+		sources.m_own           = run_callback< &RunPart::own_player >;
 		sources.m_mode          = member_callback< &Client::mode >;
 		sources.m_cheats        = coop_callback< &CoopPart::cheats_on >;
 
@@ -55,6 +58,10 @@ namespace p2sr {
 
 		// are both players on this computer?
 		return m_client->game( ).m_engine.coop_partner( ) == coop_partner_t::splitscreen;
+	}
+
+	bool CoopPart::level_loads( ) const {
+		return m_client->game_state( ).m_loading;
 	}
 
 	bool CoopPart::solo_category_chosen( ) const {

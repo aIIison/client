@@ -36,6 +36,10 @@ namespace p2sr::restart {
 		return static_cast< std::int32_t >( std::lround( seconds / interval_per_tick ) );
 	}
 
+	const char* level_command( const game_state_t& state ) noexcept {
+		return state.m_coop_role == coop_role_t::host ? "mp_restart_level" : "restart_level";
+	}
+
 	reset_plan_t plan_reset( const game_state_t& state, const fullgame::category_t* category,
 	                         const fullgame::start_choice_t* choice, bool practice ) noexcept {
 		const bool guest = state.m_coop_role == coop_role_t::guest;
@@ -55,8 +59,7 @@ namespace p2sr::restart {
 			if( guest )
 				return { reset_kind_t::host_level, "mp_restart_level", nullptr };
 
-			return { reset_kind_t::chamber,
-			         state.m_coop_role == coop_role_t::host ? "mp_restart_level" : "restart_level", nullptr };
+			return { reset_kind_t::chamber, level_command( state ), nullptr };
 		}
 
 		// a run is reset by the host's client for both.

@@ -11,8 +11,6 @@
 
 namespace p2sr::instant_restart {
 	namespace {
-		constexpr const char* reload_command{ "restart_level" };
-
 		// percent, hold, out and in: silent while a start is made, and softly back after it or a load.
 		constexpr const char* mute_command{ "soundfade 100 10 0 0" };
 		constexpr const char* unmute_command{ "soundfade 100 0 0 0.2" };
@@ -47,7 +45,7 @@ namespace p2sr::instant_restart {
 		lead.m_maximum     = 15.0;
 		m_lead_setting     = find_or_add( *sources.m_config, lead );
 
-		// the entity inputs are only heard while a start is watched.
+		// the entity inputs and the spawns are only heard while a start is watched.
 		Events&    events = *sources.m_events;
 		const bool added =
 		    events.add_listener< map_loaded_event_t >( member_callback< &InstantRestart::on_map_loaded >, this ) &&
@@ -87,8 +85,13 @@ namespace p2sr::instant_restart {
 		return landing_ticks( m_moment.ticks( ), lead );
 	}
 
+	// another partner's run, or none any more, starts the level at another time.
+	bool InstantRestart::moment_known( ) const {
+		return m_moment.known( ) && m_run_start == m_sources.m_run_start( m_sources.m_context );
+	}
+
 	bool InstantRestart::start_kept( ) const {
-		return m_moment.known( ) && m_landing == landing( ) && m_sources.m_kept( m_sources.m_context );
+		return moment_known( ) && m_landing == landing( ) && m_sources.m_kept( m_sources.m_context );
 	}
 
 	bool InstantRestart::restart( ) {
@@ -134,6 +137,11 @@ namespace p2sr::instant_restart {
 		forget( );
 	}
 
+	void InstantRestart::player_loads( ) {
+		if( m_moment.watching( ) )
+			stop_watching( );
+	}
+
 	void InstantRestart::forget( ) {
 		m_landing = none;
 
@@ -144,7 +152,7 @@ namespace p2sr::instant_restart {
 	// the key always restarts.
 	void InstantRestart::load_level( ) {
 		m_restarting = true;
-		m_sources.m_run( m_sources.m_context, reload_command );
+		m_sources.m_run( m_sources.m_context, restart::level_command( *m_sources.m_state ) );
 	}
 
 	// ---- the events -----------------------------------------------------------------
@@ -158,7 +166,7 @@ namespace p2sr::instant_restart {
 			m_restarting = false;
 		}
 
-		if( m_restarting && m_moment.known( ) && !m_refused && works( ) )
+		if( m_restarting && moment_known( ) && !m_refused && works( ) )
 			begin_making( );
 	}
 
@@ -172,7 +180,7 @@ namespace p2sr::instant_restart {
 
 		// out of challenge mode a level may also start from a save, anywhere in the map.
 		const bool from_start = restarting || m_sources.m_state->m_challenge_mode;
-		if( from_start && !m_moment.known( ) && works( ) )
+		if( from_start && !moment_known( ) && works( ) )
 			watch_start( );
 	}
 
@@ -224,19 +232,38 @@ namespace p2sr::instant_restart {
 	// ---- when the player can go -----------------------------------------------------
 
 	void InstantRestart::watch_start( ) {
-		if( m_sources.m_events->add_listener< entity_input_event_t >( member_callback< &InstantRestart::on_input >,
-		                                                              this ) )
-			m_moment.watch( );
+		m_moment.forget( );
+		m_run_start = m_sources.m_run_start( m_sources.m_context );
+
+		Events&    events = *m_sources.m_events;
+		const bool heard =
+		    events.add_listener< entity_input_event_t >( member_callback< &InstantRestart::on_input >, this ) &&
+		    events.add_listener< player_spawn_event_t >( member_callback< &InstantRestart::on_spawn >, this );
+
+		if( !heard ) {
+			stop_watching( );
+			return;
+		}
+
+		m_moment.watch( m_sources.m_state->m_coop_role != coop_role_t::none );
 	}
 
 	void InstantRestart::stop_watching( ) {
 		m_moment.stop( );
-		m_sources.m_events->remove_listener< entity_input_event_t >( member_callback< &InstantRestart::on_input >,
-		                                                             this );
+
+		Events& events = *m_sources.m_events;
+		events.remove_listener< entity_input_event_t >( member_callback< &InstantRestart::on_input >, this );
+		events.remove_listener< player_spawn_event_t >( member_callback< &InstantRestart::on_spawn >, this );
 	}
 
 	void InstantRestart::on_input( const entity_input_event_t& event ) {
 		m_moment.input( event );
+	}
+
+	// the drop follows the run's start: not if the partner changed since the level started.
+	void InstantRestart::on_spawn( const player_spawn_event_t& event ) {
+		if( m_run_start == m_sources.m_run_start( m_sources.m_context ) )
+			m_moment.drop( event.m_tick );
 	}
 
 	// ---- keeping a start ------------------------------------------------------------
@@ -244,12 +271,13 @@ namespace p2sr::instant_restart {
 	// the level loaded: nobody hears it start, and the player's keys do nothing, until its start is kept.
 	void InstantRestart::begin_making( ) {
 		m_step    = step_t::making;
+		m_player  = m_sources.m_player( m_sources.m_context );
 		m_arrived = false;
 		m_waited  = 0.0f;
 		m_angles  = { };
 
 		m_sources.m_hold( m_sources.m_context );
-		m_sources.m_set_commands( m_sources.m_context, 0, &stand_still, this );
+		m_sources.m_set_commands( m_sources.m_context, m_player, &stand_still, this );
 		m_sources.m_run( m_sources.m_context, mute_command );
 	}
 
@@ -275,7 +303,7 @@ namespace p2sr::instant_restart {
 
 		// the mouse moves the view under the loading screen too.
 		if( m_arrived )
-			m_sources.m_set_view( m_sources.m_context, 0, m_angles );
+			m_sources.m_set_view( m_sources.m_context, m_player, m_angles );
 	}
 
 	// the first frame with the player: from here the time to the landing is known.
@@ -283,7 +311,7 @@ namespace p2sr::instant_restart {
 		const std::int32_t spawn_tick = m_sources.m_spawn_tick( m_sources.m_context );
 
 		m_arrived = true;
-		m_sources.m_view( m_sources.m_context, 0, m_angles );
+		m_sources.m_view( m_sources.m_context, m_player, m_angles );
 
 		m_landing = landing( );
 		m_go_tick = spawn_tick + m_moment.ticks( );
@@ -312,7 +340,7 @@ namespace p2sr::instant_restart {
 	// the player gets the controls, and the level starts for everyone.
 	void InstantRestart::end_making( ) {
 		m_step = step_t::idle;
-		m_sources.m_set_commands( m_sources.m_context, 0, nullptr, nullptr );
+		m_sources.m_set_commands( m_sources.m_context, m_player, nullptr, nullptr );
 		m_sources.m_run( m_sources.m_context, unmute_command );
 		m_sources.m_let_go( m_sources.m_context );
 	}

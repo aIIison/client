@@ -5,9 +5,11 @@
 
 // the Switch robot key of splitscreen coop.
 namespace p2sr::coop {
-	const char* switch_refusal( bool splitscreen, run_mode_t mode, bool solo_category ) noexcept {
+	const char* switch_refusal( bool splitscreen, bool loading, run_mode_t mode, bool solo_category ) noexcept {
 		if( !splitscreen )
 			return "[p2sr] switch robot: only in splitscreen coop, both robots on this computer";
+		if( loading )
+			return "[p2sr] switch robot: not while the level loads";
 		if( mode == run_mode_t::run && !solo_category )
 			return "[p2sr] switch robot: in run mode only for Solo Co-op runs; practice mode allows it anywhere";
 
@@ -24,9 +26,11 @@ namespace p2sr::coop {
 
 		// every part of it is needed.
 		const bool game   = sources.m_events && sources.m_run && sources.m_release;
-		const bool facts  = sources.m_splitscreen && sources.m_solo_category && sources.m_mode;
+		const bool level  = sources.m_splitscreen && sources.m_loading;
+		const bool robots = sources.m_controlled && sources.m_own;
+		const bool rules  = sources.m_solo_category && sources.m_mode;
 		const bool cheats = sources.m_cheats != nullptr;
-		if( !game || !facts || !cheats )
+		if( !game || !level || !robots || !rules || !cheats )
 			return false;
 
 		m_sources = sources;
@@ -44,7 +48,6 @@ namespace p2sr::coop {
 		m_sources.m_events->remove_listener< map_loaded_event_t >( member_callback< &RobotSwitch::on_map_loaded >,
 		                                                           this );
 		m_installed = false;
-		m_user      = 0;
 		m_cheats_on = false;
 	}
 
@@ -60,9 +63,10 @@ namespace p2sr::coop {
 		// is it allowed here?
 		void* const      context     = m_sources.m_context;
 		const bool       splitscreen = m_sources.m_splitscreen( context );
+		const bool       loading     = m_sources.m_loading( context );
 		const run_mode_t mode        = m_sources.m_mode( context );
 		const bool       solo        = m_sources.m_solo_category( context );
-		if( const char* why = switch_refusal( splitscreen, mode, solo ) ) {
+		if( const char* why = switch_refusal( splitscreen, loading, mode, solo ) ) {
 			say( why );
 			return false;
 		}
@@ -81,25 +85,28 @@ namespace p2sr::coop {
 		m_sources.m_release( context );
 
 		// then the other one.
-		const std::int32_t next = m_user == 0 ? 1 : 0;
+		const std::int32_t next = m_sources.m_controlled( context ) == 0 ? 1 : 0;
 		char               command[ 32 ];
 		std::snprintf( command, sizeof( command ), "in_forceuser %d", static_cast< int >( next ) );
 
-		if( !m_sources.m_run( context, command ) )
-			return false;
+		return m_sources.m_run( context, command );
+	}
 
-		m_user = next;
-		return true;
+	void RobotSwitch::level_restarts( ) {
+		void* const context = m_sources.m_context;
+
+		if( m_installed && m_sources.m_controlled( context ) != m_sources.m_own( context ) )
+			m_sources.m_release( context );
 	}
 
 	// a map load starts with the first robot again, and turns sv_cheats back off outside coop. the
 	// partner isn't known yet at the load, so the map's name decides: every coop map's starts with
 	// mp_coop.
 	void RobotSwitch::on_map_loaded( const map_loaded_event_t& event ) {
-		if( m_user != 0 )
-			m_sources.m_run( m_sources.m_context, "in_forceuser 0" );
+		level_restarts( );
 
-		m_user = 0;
+		if( m_sources.m_controlled( m_sources.m_context ) != 0 )
+			m_sources.m_run( m_sources.m_context, "in_forceuser 0" );
 
 		const bool coop = event.m_map && std::strncmp( event.m_map, "mp_coop", 7 ) == 0;
 		if( m_cheats_on && !coop ) {
