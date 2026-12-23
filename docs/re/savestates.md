@@ -174,6 +174,19 @@ Hidden runs of `tests/game/cm_savestates.ps1`, Release build, sp_a1_intro3 in ch
 | Loading screen | shown | none |
 | Memory for each savestate | a file | 325 to 375 MB |
 
+**Made at the level's start** (`tests/game/savestate_loop.ps1 -LevelStart`, Windows, build 27196539): in challenge
+mode, saved on the first frames after `level_start`, 3 s before an arrival elevator's door, and loaded 50 times in a
+row. No load failed and nothing crashed.
+
+| Map | Save | Size | First load | Later loads (median, longest) |
+|---|---|---|---|---|
+| sp_a1_intro3 | 61 ms | 351 MB | 21 ms | 17 ms, 18 ms |
+| sp_a2_laser_intro | 62 ms | 375 MB | 22 ms | 18 ms, 20 ms |
+| sp_a3_jump_intro | 62 ms | 375 MB | 21 ms | 17 ms, 21 ms |
+
+These are the operation's own time (`savestate_done_t::m_ms`). The four frames the engine's threads take to go idle
+before it (`drain_frames`) come on top. A build that also printed the save's time gave the save column.
+
 ---
 
 ### When the player can go
