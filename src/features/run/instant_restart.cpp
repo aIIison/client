@@ -40,7 +40,7 @@ namespace p2sr::instant_restart {
 		lead.m_owner       = "client";
 		lead.m_section     = "Practice";
 		lead.m_label       = "Time before the start";
-		lead.m_description = "The seconds before you can go that an instant restart leaves you.";
+		lead.m_description = "How many seconds you wait at the start after an instant restart.";
 		lead.m_type        = setting_type_t::decimal;
 		lead.m_default     = 3.0;
 		lead.m_minimum     = 1.0;

@@ -118,7 +118,7 @@ namespace p2sr::sandbox {
 			    number( "practice_timescale", "Practice", "Practice timescale",
 			            "The game's speed while Timescale is on.", setting_type_t::decimal, 0.5, 0.1, 10.0 ),
 			    number( "instant_restart_lead", "Practice", "Time before the start",
-			            "The seconds before you can go that an instant restart leaves you.", setting_type_t::decimal,
+			            "How many seconds you wait at the start after an instant restart.", setting_type_t::decimal,
 			            3.0, 1.0, 15.0 ),
 
 			    // the two loops.
