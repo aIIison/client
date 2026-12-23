@@ -444,14 +444,14 @@ namespace p2sr::tests {
 			screen.sort_by( demos::sort_t::date );
 			const bool oldest_first = !screen.descending( );
 
-			screen.select( 0 );
+			screen.select( screen.rows( )[ 0 ].m_index );
 			screen.request_delete( );
 			screen.request_delete( );
 			const bool below = screen.row_count( ) == 3 && screen.selected( ) >= 0 &&
 			                   text_is( screen.demo( screen.selected( ) ).m_file, rig.m_demos[ 1 ].m_file );
 
 			// the newest is a PB, which takes a third press.
-			screen.select( 2 );
+			screen.select( screen.rows( )[ 2 ].m_index );
 			screen.request_delete( );
 			screen.request_delete( );
 			screen.request_delete( );
