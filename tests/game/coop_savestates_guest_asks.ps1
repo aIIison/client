@@ -60,19 +60,32 @@ function Get-Sides($lines) {
 }
 $hostSides = Get-Sides $hostLines
 $guestSides = Get-Sides $guestLines
+
+# when a game printed each side, in seconds of the day, which both games on this PC share.
+function Add-Clocks($sides, [string]$folder) {
+    foreach ($line in Get-Content -LiteralPath (Join-Path $folder 'logs/p2sr.log') -Encoding UTF8) {
+        if ($line -match '^(\d+):(\d+):([\d.]+) .*test: echo p2sr_side (\w+)' -and $sides[$Matches[4]]) {
+            $sides[$Matches[4]].Clock = 3600 * [int]$Matches[1] + 60 * [int]$Matches[2] + [double]$Matches[3]
+        }
+    }
+}
+Add-Clocks $hostSides $folders.host
+Add-Clocks $guestSides $folders.guest
 foreach ($name in 'first', 'host_loaded', 'guest_loaded') {
     $ours = $hostSides[$name]
     $theirs = $guestSides[$name]
-    Test-Check "both timers run with two splits, $name" (
-        $ours.State -eq 'running' -and $theirs.State -eq 'running' -and $ours.Count -eq 2 -and $theirs.Count -eq 2
+    Test-Check "both timers run with four splits, $name" (
+        $ours.State -eq 'running' -and $theirs.State -eq 'running' -and $ours.Count -eq 4 -and $theirs.Count -eq 4
     ) "host $($ours.State) $($ours.Count), guest $($theirs.State) $($theirs.Count)"
     Test-Check "the same splits, $name" (
         $ours.Splits -and $ours.Splits -eq $theirs.Splits
     ) "host $($ours.Splits) | guest $($theirs.Splits)"
-    # the split's line needs a moment to reach the guest.
+    # the guest printed its own a little later; the timers have to be just as far apart.
+    $later = ($theirs.Clock - $ours.Clock + 86400) % 86400
+    $ahead = $theirs.Seconds - $ours.Seconds
     Test-Check "the same time, $name" (
-        [Math]::Abs($ours.Seconds - $theirs.Seconds) -lt 0.3
-    ) "host $($ours.Seconds) s, guest $($theirs.Seconds) s"
+        [Math]::Abs($ahead - $later) -lt 0.3
+    ) "host $($ours.Seconds) s, guest $($theirs.Seconds) s, printed $([Math]::Round($later, 2)) s later"
 }
 Test-Check "the host's load took the time back" (
     $guestSides.host_loaded.Seconds -lt $guestSides.first.Seconds
