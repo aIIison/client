@@ -18,10 +18,9 @@ namespace p2sr {
 		struct fixes_signatures_t;
 	}
 
-	// frame_queue_depth: lets two recorded frames wait for the render thread instead of one (docs/performance.md).
-	//
-	// with mat_queue_mode 2 CMaterialSystem::EndFrame flips between two queued contexts, so a slow render job stalls
-	// the main thread. this flips over a ring of three; in any other state it drains the ring and lets the engine flip.
+	// frame_queue_depth: lets two recorded frames wait for the render thread instead of one (docs/performance.md). with
+	// mat_queue_mode 2 CMaterialSystem::EndFrame flips between two queued contexts; this flips over a ring of three. in
+	// any other state it drains the ring and lets the engine flip.
 	class QueuedFrames {
 	public:
 		~QueuedFrames( );

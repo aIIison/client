@@ -9,10 +9,9 @@
 #include <string>
 #include <vector>
 
-// the layout of the verification data in a demo: the speedrun moderators' Plugin Demo Data format
-// (docs/verification.md has it in full), written from the format, not from SourceAutoRecord's code.
-// Everything that builds or reads the bytes is here: build messages with message( ), end a demo with
-// seal_file( ), read one back with read_file( ).
+// the layout of the verification data in a demo: the speedrun moderators' Plugin Demo Data format, written from the
+// format in docs/verification.md. everything that builds or reads the bytes is here: message( ) builds one, seal_file(
+// ) ends a demo, read_file( ) reads one back.
 namespace p2sr::demos::stamp {
 	// -- what every message starts with --
 

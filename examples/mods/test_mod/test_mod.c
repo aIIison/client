@@ -1,7 +1,6 @@
-// test_mod: the minimal native mod the loader's tests load on both OSes. It
-// calls every function in p2sr_api_t once during init and reacts to a few
-// events, leaving what it saw in its key/value store and the log, where the
-// tests read it back. Plain C99, like any mod could be.
+// test_mod: the minimal native mod the loader's tests load on both OSes. It calls every function in p2sr_api_t once
+// during init and reacts to a few events, leaving what it saw in its key/value store and the log, where the tests read
+// it back. Plain C99, like any mod could be.
 
 #include "p2sr_mod.h"
 
@@ -116,34 +115,12 @@ static void P2SR_CALL shutdown( p2sr_mod_t* mod ) {
 	g_api->store_set( mod, "shutdown", "1" );
 }
 
-P2SR_MOD_EXPORT p2sr_bool_t P2SR_CALL p2sr_mod_init( const p2sr_api_t* api, p2sr_mod_t* mod ) {
-	char                    text[ 64 ];
-	p2sr_command_info_t     command;
-	p2sr_cvar_info_t        cvar_info;
-	p2sr_setting_info_t     setting;
-	p2sr_screen_info_t      screen;
-	p2sr_hud_element_info_t hud;
-	p2sr_cvar_t             cvar;
-	p2sr_setting_t          name_setting;
-	p2sr_setting_t          enabled;
-	p2sr_value_t            flag, speed;
-	int32_t                 failures = 0;
+// each check returns how many of its calls answered wrong.
 
-	if( !P2SR_API_COMPATIBLE( api->m_version, P2SR_API_VERSION ) )
-		return P2SR_FALSE;
+// the events, and calls that have to be refused.
+static int32_t check_events( const p2sr_api_t* api, p2sr_mod_t* mod ) {
+	int32_t failures = 0;
 
-	mod->m_api_version = P2SR_API_VERSION;
-	mod->m_shutdown    = shutdown;
-
-	g_api             = api;
-	g_mod             = mod;
-	g_frame_count     = 0;
-	g_setting_changes = 0;
-	g_commands        = 0;
-
-	api->log( mod, P2SR_LOG_INFO, "init" );
-
-	// events and state
 	failures += !api->add_listener( mod, P2SR_EVENT_LEVEL_START, on_event, NULL );
 	failures += !api->add_listener( mod, P2SR_EVENT_FRAME, on_event, NULL );
 	failures += !api->add_listener( mod, P2SR_EVENT_CM_TIMER_STOP, on_event, NULL );
@@ -165,7 +142,16 @@ P2SR_MOD_EXPORT p2sr_bool_t P2SR_CALL p2sr_mod_init( const p2sr_api_t* api, p2sr
 	failures += api->game_state( mod ) == NULL || api->game_state( mod )->m_size != sizeof( p2sr_game_state_t );
 	store_number( "run_mode", api->run_mode( mod ) );
 
-	// console
+	return failures;
+}
+
+// a command and a variable.
+static int32_t check_console( const p2sr_api_t* api, p2sr_mod_t* mod ) {
+	p2sr_command_info_t command;
+	p2sr_cvar_info_t    cvar_info;
+	p2sr_cvar_t         cvar;
+	int32_t             failures = 0;
+
 	memset( &command, 0, sizeof( command ) );
 	command.m_size     = sizeof( command );
 	command.m_name     = "count";
@@ -189,7 +175,16 @@ P2SR_MOD_EXPORT p2sr_bool_t P2SR_CALL p2sr_mod_init( const p2sr_api_t* api, p2sr
 	failures += api->cvar_integer( mod, cvar ) != 7;
 	failures += strcmp( api->cvar_text( mod, cvar ), "7" ) != 0;
 
-	// settings
+	return failures;
+}
+
+// a setting of each type, read and written.
+static int32_t check_settings( const p2sr_api_t* api, p2sr_mod_t* mod ) {
+	p2sr_setting_info_t setting;
+	p2sr_setting_t      name_setting;
+	p2sr_setting_t      enabled;
+	int32_t             failures = 0;
+
 	memset( &setting, 0, sizeof( setting ) );
 	setting.m_size        = sizeof( setting );
 	setting.m_name        = "jumps";
@@ -200,7 +195,7 @@ P2SR_MOD_EXPORT p2sr_bool_t P2SR_CALL p2sr_mod_init( const p2sr_api_t* api, p2sr
 	setting.m_default     = 3;
 	setting.m_minimum     = 0;
 	setting.m_maximum     = 10;
-	setting.m_per_profile = P2SR_TRUE;  // ignored since profiles went (#337): still one value
+	setting.m_per_profile = P2SR_TRUE;  // ignored, as there are no profiles: still one value
 	g_jumps               = api->add_setting( mod, &setting );
 	setting.m_per_profile = P2SR_FALSE;
 	failures += g_jumps == P2SR_INVALID_SETTING;
@@ -236,7 +231,15 @@ P2SR_MOD_EXPORT p2sr_bool_t P2SR_CALL p2sr_mod_init( const p2sr_api_t* api, p2sr
 	api->remove_setting_listener( mod, on_setting, NULL );
 	failures += !api->add_setting_listener( mod, on_setting, NULL );
 
-	// UI
+	return failures;
+}
+
+// a screen and HUD elements.
+static int32_t check_screens( const p2sr_api_t* api, p2sr_mod_t* mod ) {
+	p2sr_screen_info_t      screen;
+	p2sr_hud_element_info_t hud;
+	int32_t                 failures = 0;
+
 	memset( &screen, 0, sizeof( screen ) );
 	screen.m_size     = sizeof( screen );
 	screen.m_id       = "panel";
@@ -260,7 +263,15 @@ P2SR_MOD_EXPORT p2sr_bool_t P2SR_CALL p2sr_mod_init( const p2sr_api_t* api, p2sr
 	failures += !api->add_hud_element( mod, &hud );
 	api->remove_hud_element( mod, "spare" );
 
-	// one value of each type.
+	return failures;
+}
+
+// one value of each type, an event and the messages.
+static int32_t check_values( const p2sr_api_t* api, p2sr_mod_t* mod ) {
+	p2sr_value_t flag;
+	p2sr_value_t speed;
+	int32_t      failures = 0;
+
 	g_frames = api->add_value( mod, "frames", P2SR_VALUE_INTEGER, 0 );
 	g_map    = api->add_value( mod, "map", P2SR_VALUE_TEXT, 8 );
 	flag     = api->add_value( mod, "flag", P2SR_VALUE_TOGGLE, 0 );
@@ -279,7 +290,14 @@ P2SR_MOD_EXPORT p2sr_bool_t P2SR_CALL p2sr_mod_init( const p2sr_api_t* api, p2sr
 	api->set_status( mod, NULL );
 	api->set_status( mod, "ready" );
 
-	// storage
+	return failures;
+}
+
+// the key/value store.
+static int32_t check_storage( const p2sr_api_t* api, p2sr_mod_t* mod ) {
+	char    text[ 64 ];
+	int32_t failures = 0;
+
 	failures += !api->store_set( mod, "hello", "world" );
 	failures += api->store_get( mod, "hello", text, sizeof( text ) ) != 5 || strcmp( text, "world" ) != 0;
 	failures += api->store_get( mod, "hello", text, 3 ) != 5 || strcmp( text, "wo" ) != 0;
@@ -287,15 +305,48 @@ P2SR_MOD_EXPORT p2sr_bool_t P2SR_CALL p2sr_mod_init( const p2sr_api_t* api, p2sr
 	failures += !api->store_set( mod, "removed", "x" );
 	failures += !api->store_set( mod, "removed", NULL );
 
-	// demo data (1.2): a name of its own, once; nothing records yet. A
-	// client without a demo data host refuses the name, so that only counts
-	// as a failure when the second claim goes through.
+	return failures;
+}
+
+// demo data: a name of its own, once; nothing records yet.
+static int32_t check_demo_data( const p2sr_api_t* api, p2sr_mod_t* mod ) {
+	int32_t failures = 0;
+
+	// a client without a demo data host refuses the name, so only the second claim going through is a failure.
 	store_number( "demo_data_name", api->register_demo_data( mod, "TestMod", 1 ) );
 	failures += api->register_demo_data( mod, "TestMod2", 1 ) != P2SR_FALSE;
 	failures += api->register_demo_data( mod, "SAR", 1 ) != P2SR_FALSE;
 	failures += api->demo_recording( mod ) != P2SR_FALSE;
 	failures += api->write_demo_data( mod, "x", 1 ) != P2SR_FALSE;
 	api->set_demo_data_callback( mod, on_demo_data, NULL );
+
+	return failures;
+}
+
+P2SR_MOD_EXPORT p2sr_bool_t P2SR_CALL p2sr_mod_init( const p2sr_api_t* api, p2sr_mod_t* mod ) {
+	int32_t failures = 0;
+
+	if( !P2SR_API_COMPATIBLE( api->m_version, P2SR_API_VERSION ) )
+		return P2SR_FALSE;
+
+	mod->m_api_version = P2SR_API_VERSION;
+	mod->m_shutdown    = shutdown;
+
+	g_api             = api;
+	g_mod             = mod;
+	g_frame_count     = 0;
+	g_setting_changes = 0;
+	g_commands        = 0;
+
+	api->log( mod, P2SR_LOG_INFO, "init" );
+
+	failures += check_events( api, mod );
+	failures += check_console( api, mod );
+	failures += check_settings( api, mod );
+	failures += check_screens( api, mod );
+	failures += check_values( api, mod );
+	failures += check_storage( api, mod );
+	failures += check_demo_data( api, mod );
 
 	store_number( "init_failures", failures );
 	api->log( mod, P2SR_LOG_WARNING, failures ? "some calls failed" : "every call answered as expected" );

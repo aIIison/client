@@ -368,10 +368,8 @@ namespace p2sr::boards {
 		return true;
 	}
 
-	// a seek back makes the game play the demo again from its start and
-	// skip to the tick: playback stops and the map loads again. the
-	// controls stay up through that, the same demo with its length, at the
-	// position the seek goes to.
+	// a seek back makes the game play the demo again from its start and skip to the tick: playback stops and the map
+	// loads again. the controls stay up through that, the same demo with its length, at the position the seek goes to.
 	void PlaybackControls::seeking( std::int32_t target ) {
 		m_seek_frames = seek_reload_frames;
 		show_position( target );

@@ -9,10 +9,8 @@
 namespace p2sr {
 
 	// runs the render queue before IMaterialSystem::CacheUsedMaterials, as the engine's own ReloadMaterials does
-	// (docs/re/fixes.md, materials_cache_used_slot).
-	//
-	// with mat_queue_mode 2 its texture pass queues a draw of every listed texture. those of a material released in the
-	// same frame are still listed, and gone when the draw runs, which crashed the render thread.
+	// (docs/re/fixes.md, materials_cache_used_slot). with mat_queue_mode 2 its texture pass queues draws of textures
+	// that may be gone when they run, which crashed the render thread.
 	class MaterialCacheFlush {
 	public:
 		MaterialCacheFlush( ) = default;

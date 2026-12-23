@@ -8,10 +8,9 @@
 
 #include <string>
 
-// ui_sandbox --demos: the Demos screen over a throwaway store and demos
-// folder (in a temp folder, deleted on exit) with a dozen demos of a few
-// chambers, PBs among them and one whose file is gone. Play and Open folder
-// say what the game would do; Delete really deletes in the temp folder.
+// ui_sandbox --demos: the Demos screen over a throwaway store and demos folder (in a temp folder, deleted on exit)
+// with a dozen demos of a few chambers, PBs among them and one whose file is gone. Play and Open folder say what the
+// game would do; Delete really deletes in the temp folder.
 namespace p2sr::sandbox {
 	class SampleDemos {
 	public:

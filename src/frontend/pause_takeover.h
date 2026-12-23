@@ -12,11 +12,9 @@
 
 namespace p2sr {
 
-	// pause_takeover: the client's pause menu opens in place of the stock one (docs/re/frontend.md). Esc
-	// runs the engine's gameui_activate, which pauses the game and, last of all, has CBaseModPanel open the
-	// stock menu. a detour of that last step asks the client's menu first, so the pause itself stays the
-	// game's. when that menu doesn't open, the stock one does. Resume is the engine's gameui_hide, as for
-	// the stock Resume. game thread only.
+	// pause_takeover: the client's pause menu opens in place of the stock one (docs/re/frontend.md). Esc runs the
+	// engine's gameui_activate, which pauses the game and last has CBaseModPanel open the stock menu: a detour of that
+	// step asks the client's menu first. when it doesn't open, the stock one does. game thread only.
 	class PauseTakeover {
 	public:
 		// opens the client's pause menu. true when it did, so the stock one doesn't.

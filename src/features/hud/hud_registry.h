@@ -16,9 +16,8 @@
 // shows and its options, read from and written to hud_layouts.json. What an element says is its
 // owner's; the client's own are in hud.h.
 namespace p2sr::hud {
-	// how far the client's elements sit in from the screen's edges: 2.5% of
-	// the width and 40 of 900 pixels (safe_margin_share), each anchored to
-	// the corner or edge it sits at. A feature's own element in a corner uses
+	// how far the client's elements sit in from the screen's edges: 2.5% of the width and 40 of 900 pixels
+	// (safe_margin_share), each anchored to the corner or edge it sits at. A feature's own element in a corner uses
 	// them too, so it lines up with the built-in ones.
 	inline constexpr float margin_x{ 0.025f };
 	inline constexpr float margin_y{ 0.044f };
@@ -38,10 +37,9 @@ namespace p2sr::hud {
 		float       m_y{ };
 		bool        m_visible{ true };
 
-		// the default anchor: the screen point the element stays attached to
-		// as it grows or shrinks. an element at the right edge grows to the
-		// left only when it is anchored there. top left (m_x and m_y its
-		// top-left corner) for a mod's element, as the mod API places them.
+		// the default anchor: the screen point the element stays attached to as it grows or shrinks. an element at the
+		// right edge grows to the left only when it is anchored there. top left (m_x and m_y its top-left corner) for
+		// a mod's element, as the mod API places them.
 		anchor_t m_anchor{ anchor_t::top_left };
 
 		// the layouts it is wrong for (layout_bit): hidden there by default,
@@ -53,11 +51,9 @@ namespace p2sr::hud {
 		const option_t* m_options{ };
 		std::size_t     m_option_count{ };
 
-		// called whenever its values in the layout shown changed, and once
-		// when it is added; null for an element without options of its own
-		// (a mod's). the common ones (size, opacity, background) need no
-		// help from it: the registry applies them to every element through
-		// Ui::set_hud_element_style.
+		// called whenever its values in the layout shown changed, and once when it is added; null for an element
+		// without options of its own (a mod's). the common ones (size, opacity, background) need no help from it: the
+		// registry applies them to every element through Ui::set_hud_element_style.
 		options_fn_t m_apply{ };
 		void*        m_apply_context{ };
 
@@ -117,10 +113,9 @@ namespace p2sr::hud {
 			return m_layout;
 		}
 
-		// shows another layout. with fade, the elements that go or move fade
-		// out, and screen_fade_seconds later (tick( )) every element takes
-		// its new place, the ones that come or moved fading in; without, all
-		// at once (a hidden HUD).
+		// shows another layout. with fade, the elements that go or move fade out, and screen_fade_seconds later (tick(
+		// )) every element takes its new place, the ones that come or moved fading in; without, all at once (a hidden
+		// HUD).
 		void select( layout_id_t layout, double now, bool fade );
 
 		// a switch is waiting for its second half.
@@ -190,10 +185,9 @@ namespace p2sr::hud {
 			return m_away;
 		}
 
-		// the elements at the bottom edge move up, clear of the demo
-		// playback bar while it shows, or back in their places once it is
-		// hidden. the move starts at the next tick( ) and tweens over
-		// screen_fade_seconds, eased out, from wherever they are.
+		// the elements at the bottom edge move up, clear of the demo playback bar while it shows, or back in their
+		// places once it is hidden. the move starts at the next tick( ) and tweens over screen_fade_seconds, eased
+		// out, from wherever they are.
 		void set_lifted( bool lifted );
 
 		bool lifted( ) const noexcept {

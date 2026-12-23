@@ -8,7 +8,8 @@ reset stays in every mode. The per-axis Auto count divider stays, on by default.
 snap hint and the angle decay patches are on by default. #1396 then made pitch use 0.022, ported
 srconfigs' mini-snap exactly, dropped the zero-count lock, went back to 0.0001 for pitch held,
 saves and restores `m_rawinput`, matches SAR's player for the small angle decay patch and fixed
-the doc claims listed below. The audit below is as written, against `main` at `7e9db0b9`.
+the doc claims listed below. The audit below is as written, against `main` at `7e9db0b9`, so
+some files and functions it names have moved since.
 
 Read-only audit, 2026-12-18. Nothing here is committed. Every claim was checked against code or
 the shipped `client.dll`, not against our docs. Where something could not be checked, it says so.
@@ -68,10 +69,10 @@ Consequences:
 - **Stock yaw locks.** The exact stock "yaw lock" is `m_yaw 0`. srconfigs' `sens_vert_only` uses
   it, and so does any snap whose yaw change is 0.
 - **Our m_pitch bug.** We read `m_pitch`'s raw float (`Client::variable_value` →
-  `ConVar::GetFloat`, `src/core/client/client_engine.cpp:632`, `src/engine/console_commands.h:69`).
+  `ConVar::GetFloat`, `src/core/client/client_engine.cpp`, `src/engine/console_commands.h`).
   We do not read the bounded value the game uses.
-  - `Viewsnaps::arm` divides by `|m_pitch|` (`src/features/viewsnaps/viewsnaps.cpp:363-366`).
-    `auto_dividers` uses it too (`snap_math.h:150-156`).
+  - `Viewsnaps::arm` divides by `|m_pitch|` (`src/features/viewsnaps/viewsnaps.cpp`).
+    `auto_dividers` uses it too (`snap_math.h`).
   - A player whose `m_pitch` isn't ±0.022 gets a pitch snap that **misses**. For example, with
     `m_pitch 0.03` we set sensitivity 27% too low.
   - srconfigs hard-codes 0.022 (`svar_fdiv __tmp 0.022`) and is right.
@@ -100,15 +101,14 @@ load (`Session.cpp:127`).
 
 **Ours.**
 
-- **Binds.** `p2sr_viewsnap next|prev|reset` (`client_commands.cpp:686`) calls
-  `Viewsnaps::action` (`viewsnaps.cpp:409-439`). Next past the last step calls `restore()`
-  (`:431-432`), as srconfigs does.
+- **Binds.** `p2sr_viewsnap next|prev|reset` (`client_commands.cpp`) calls
+  `Viewsnaps::action` (`viewsnaps.cpp`). Next past the last step calls `restore()`, as srconfigs does.
 - **Auto-arm happens always.** There is **no row** to turn auto-arm off. The rows are at
-  `viewsnaps.cpp:15-29`, and `viewsnap_enable_on_load` is dropped on SAR import
-  (`docs/viewsnaps-plan.md:182`).
-  - In CM, `on_map_loaded` (`:517-528`) arms step 0 for every route with `m_auto_arm` (default
-    `true`, `routes.h:58`). `on_level_start` (`:530-555`) arms if the map load couldn't.
-  - `load_may_arm` returns `challenge_mode` (`viewsnap_logic.h:47-49`).
+  `viewsnaps.cpp`, and `viewsnap_enable_on_load` is dropped on SAR import
+  (`docs/viewsnaps-plan.md`).
+  - In CM, `on_map_loaded` arms step 0 for every route with `m_auto_arm` (default
+    `true`, `routes.h`). `on_level_start` arms if the map load couldn't.
+  - `load_may_arm` returns `challenge_mode` (`viewsnap_logic.h`).
 - **Next-snap-on-attack does not exist.** There is no such code on `main`, in PR #1397 or in any
   branch (`git log --all -G attack` over the viewsnap files is empty). If someone believes it
   exists, it doesn't.
@@ -126,13 +126,13 @@ same result with `viewsnap_enable_on_load 1`.
 
 ## 2. Which values change
 
-| Value | srconfigs (`set_sens`, `__viewsnap_h2`, `reset_sens`) | Ours (`viewsnaps.cpp:348-378`) |
+| Value | srconfigs (`set_sens`, `__viewsnap_h2`, `reset_sens`) | Ours (`viewsnaps.cpp`) |
 |---|---|---|
 | `sensitivity` | `|dP| / vsteps / 0.022` (`+customsens`); `__old_sens` is saved once | `|dP| / vsteps / |m_pitch|`; saved once (`m_saved_on`). **Uses the raw `m_pitch`, which is wrong: see above.** |
-| `m_yaw` | `|dY| / hsteps / sensitivity`, where sensitivity is read back from the cvar after its clamp | Same formula, computed from our float sensitivity (`snap_math.h:127-130`) |
-| `m_rawinput` | Saved, set to 1, restored by `reset_sens` | Set to 1 at the **first frame** and whenever the feature is turned on (`raw_input_on`, `:317-324`, `:591-592`, `:312-313`) and at every arm. **Never saved and never restored.** |
+| `m_yaw` | `|dY| / hsteps / sensitivity`, where sensitivity is read back from the cvar after its clamp | Same formula, computed from our float sensitivity (`snap_math.h`) |
+| `m_rawinput` | Saved, set to 1, restored by `reset_sens` | Set to 1 at the **first frame** and whenever the feature is turned on (`raw_input_on`) and at every arm. **Never saved and never restored.** |
 | `m_customaccel` | Saved, set to 0, restored | Saved, set to 0, restored. Same. |
-| `sar_dpi_scale` / divider | `sar_dpi_scale $viewsnap_dpi_scale` (500), one value for both axes; restored | `CountDivider` per axis (`raw_mouse.h:73-126`); 500 on both axes only with **Auto count divider off**. Auto is **on by default** (`viewsnaps.cpp:19`). Restore sets it back to 1/1. |
+| `sar_dpi_scale` / divider | `sar_dpi_scale $viewsnap_dpi_scale` (500), one value for both axes; restored | `CountDivider` per axis (`raw_mouse.h`); 500 on both axes only with **Auto count divider off**. Auto is **on by default** (`viewsnaps.cpp`). Restore sets it back to 1/1. |
 | `m_pitch` | Never touched | Never touched (read only) |
 
 **Equivalent?**
@@ -153,11 +153,11 @@ same result with `viewsnap_enable_on_load 1`.
 Per-axis turn rates come only from `sensitivity × m_yaw` (x) and `sensitivity × 0.022` (y).
 
 **Ours.** `CountDivider` keeps separate `n` for x and y. With Auto on, which is the default, and
-always for mini-snaps (`viewsnaps.cpp:376-377`), `auto_dividers` sets each axis to
+always for mini-snaps (`viewsnaps.cpp`), `auto_dividers` sets each axis to
 `round(angle per game count / player's own angle per raw count)`. An axis the step doesn't turn
-gets **1** (`snap_math.h:150-156`). Examples:
+gets **1** (`snap_math.h`). Examples:
 
-- **Crazy Box at sensitivity 2:** 2045 × 1328 (`docs/verification.md:250`), against srconfigs'
+- **Crazy Box at sensitivity 2:** 2045 × 1328 (`docs/verification.md`), against srconfigs'
   500 × 500.
 - **Pitch-held steps.** For a turn step, or a yaw-only snap such as Prop Intro step 1 or Secret
   Panel waffle CM step 1, y gets divider 1 at sensitivity 0.0001.
@@ -197,10 +197,10 @@ It still turns only by settings the rules allow. It is not srconfigs behaviour.
 - It is cleared **only when the scale value changes** (`if (scale != last_dpi_scale)`). So two
   consecutive snaps at the same 500 carry the first snap's remainder into the second.
 
-**Ours (`main`).** `CountDivider::divide` (`raw_mouse.h:114-119`) uses the same arithmetic:
+**Ours (`main`).** `CountDivider::divide` (`raw_mouse.h`) uses the same arithmetic:
 
 - `carry += counts; out = carry / n; carry -= out*n`, toward zero.
-- `set()` clears the carry on **every** arm, even when `n` doesn't change (`:78-84`).
+- `set()` clears the carry on **every** arm, even when `n` doesn't change.
 
 **Ours (PR #1397).** The output is the net raw total since arming divided by `n` (toward zero),
 and each read hands out the difference. Going out and coming back gives every count back. That
@@ -228,7 +228,7 @@ and of a real mouse.
   `sar_dpi_scale` changes at once and its carry resets because the scale changed. Any
   `GetRawMouseAccumulators` read between the level init and the session start goes through
   undivided.
-- **Ours.** It arms at `map_loaded`, the client's level init (#1382, `viewsnaps.cpp:511-528`). Any
+- **Ours.** It arms at `map_loaded`, the client's level init (#1382, `viewsnaps.cpp`). Any
   counts still summed in the input system are divided at the first read.
 - **Not verified:** whether the stock game reads the mouse at all between the level init and the
   session start. So I can't say how much input this actually catches.
@@ -240,13 +240,13 @@ and of a real mouse.
 - **srconfigs.** `set_sens` and the rest run as one command chain. `sar_dpi_scale` takes effect
   on the next read.
 - **Ours.**
-  - The divider is set synchronously (`m_set_divider`, `client_run.cpp:388-390`).
+  - The divider is set synchronously (`m_set_divider`, `client_run.cpp`).
   - `sensitivity`, `m_yaw` and `m_customaccel` go through `ClientCmd_Unrestricted`
-    (`engine_bridge.cpp:787-793`), which queues them in the command buffer.
+    (`engine_bridge.cpp`), which queues them in the command buffer.
   - From a bind, they should run in the same buffer pass. I didn't verify this.
   - From `map_loaded`, they run at the next buffer pass. For that window the divider is active
     and the old sensitivity still stands. Normally nothing reads the mouse then; not verified.
-  - `arm()` works around a related race with `m_put_back` (`:349-355`).
+  - `arm()` works around a related race with `m_put_back`.
 
 ## 6. Mini-snaps and locks
 
@@ -258,13 +258,13 @@ and of a real mouse.
 - **If dP = 0, srconfigs sets dP := dY.** Pitch then turns at about the player's own speed and is
   free, not locked. This applies to Secret Panel waffle CM step 1 and the `0 -180 0 90 1` mini.
 
-**Ours** (`snap_math.h:113-137`):
+**Ours** (`snap_math.h`):
 
 - Each axis gets `ceil(|Δ| / (20 × m_pitch))`, a cap of **0.44° per count**. The axes are
   computed independently, with no ratio.
 - Each axis gets its own auto divider.
-- The 6th argument (`size`) is ignored by the parser (`srconfigs_routes.cpp:76-80`).
-- An axis that doesn't turn is **locked** (`srconfigs_routes.cpp:69-75`):
+- The 6th argument (`size`) is ignored by the parser (`srconfigs_routes.cpp`).
+- An axis that doesn't turn is **locked** (`srconfigs_routes.cpp`):
   - pitch-locked: sensitivity 0.0001, y divider 1;
   - yaw-locked: `m_yaw 0`.
 - Example, Repulsion Intro (`viewsnap 0 -90 -19.9065 174.831 1`):
@@ -306,15 +306,15 @@ It runs:
 `sar_on_load` runs `viewsnap_reset`, which resets the route position but **not** the mouse
 values. A restart mid-snap therefore keeps the snap sensitivity until the player resets.
 
-**Ours.** `restore()` (`viewsnaps.cpp:389-407`) restores `sensitivity`, `m_yaw` and
+**Ours.** `restore()` (`viewsnaps.cpp`) restores `sensitivity`, `m_yaw` and
 `m_customaccel` from floats formatted with `%.9g`. It does not restore `m_rawinput`. It sets the
 divider to 1/1. It is called:
 
 - by the Reset mouse bind;
 - past the last step;
 - at quit (`shutdown`);
-- at the next start after a crash (`on_first_frame`, `:578-594`);
-- **by the `restart` and `timer_reset` events** (#1358, `on_reset`, `:571-576`), in any mode,
+- at the next start after a crash (`on_first_frame`);
+- **by the `restart` and `timer_reset` events** (#1358, `on_reset`), in any mode,
   including outside CM.
 
 **Equivalent?**
@@ -333,7 +333,7 @@ divider to 1/1. It is called:
 
 **Minor.**
 
-| | SAR (`Client.cpp:681-696`, `:1132-1135`; offset `ApplyMouse_Mid 0x3E1`) | Ours (`src/fixes/visuals/angle_decay.cpp:141-225`; `signatures_windows.cpp:279-280`) |
+| | SAR (`Client.cpp:681-696`, `:1132-1135`; offset `ApplyMouse_Mid 0x3E1`) | Ours (`src/fixes/visuals/angle_decay.cpp`; `signatures_windows.cpp`) |
 |---|---|---|
 | Site | `ApplyMouse + 0x3E1` = `0x103894E1`, `E8 rel32` → `_CIacos` (`0x106b6680`), Windows only | Same address: signature at `0x103894d9`, +8, Windows only |
 | Bytes written | MinHook `E9 rel32` (5 bytes) → mid-hook: `fstp [input]; result = acosf(input); fld [result]; jmp site+5` | `E8 rel32` → own thunk `83 EC 04  D9 1C 24  E8 <precise_acos>  83 C4 04  C3` |
@@ -349,7 +349,7 @@ Consistent with the parity standard. Linux's own ApplyMouse calls the C library'
 
 **Small.**
 
-| | SAR (`Client.cpp:747-788`) | Ours (`angle_decay.h:21-26`, `angle_decay.cpp:274-291`) |
+| | SAR (`Client.cpp:747-788`) | Ours (`angle_decay.h`, `angle_decay.cpp`) |
 |---|---|---|
 | Yaw rule | `mouse_x == 0 && Δyaw != 0` → old yaw | Same |
 | Pitch rule | `(up.z == 1 \|\| |pitch| < 45) && [Win] |pitch| > 15 && mouse_y == 0 && Δpitch != 0` | Same, `min_pitch` 15 on Windows |
@@ -364,21 +364,21 @@ it as Functional (allowed).
 
 **Major patch:** not built, as the rules ban it. Correct.
 
-**Documentation contradictions.** `feature_table.h:233-234` marks both decay rows `allowed`, but
-the Settings help says "Not yet approved for runs" (`feature_settings.cpp:68-69`).
-`docs/viewsnaps-plan.md:88-92` still says "The client has no such fix".
+**Documentation contradictions.** `feature_table.h` marks both decay rows `allowed`, but
+the Settings help says "Not yet approved for runs" (`feature_settings.cpp`).
+`docs/viewsnaps-plan.md` still says "The client has no such fix".
 
 ## 9. What we do automatically that srconfigs needs a key press for
 
 | Automatic in ours | srconfigs | Class |
 |---|---|---|
-| CM arm at map load, always on (`:517-528`, `:552-553`) | Opt-in `viewsnap_enable_on_load 1`, at session start | NEITHER |
-| Restore on restart and timer reset, any mode (`:571-576`) | Never; the player presses `reset_sens` | NEITHER |
-| `m_rawinput 1` at the first frame and when the feature is enabled, never undone (`:317-324`, `:591-592`) | Only while a snap is armed, then restored | CFG (autoexec-like), but not srconfigs |
+| CM arm at map load, always on | Opt-in `viewsnap_enable_on_load 1`, at session start | NEITHER |
+| Restore on restart and timer reset, any mode | Never; the player presses `reset_sens` | NEITHER |
+| `m_rawinput 1` at the first frame and when the feature is enabled, never undone | Only while a snap is armed, then restored | CFG (autoexec-like), but not srconfigs |
 | Divider value picked per snap (Auto) | Fixed `viewsnap_dpi_scale` | DPI on a press (the arm key) |
 | Crash restore at the next start | `sar_on_exit` (clean exit only) | CFG |
-| Re-arm when a divider row changes (`:489-492`) | — | Player-initiated in a menu; fine |
-| Mouse reports dropped while the window isn't in front (`raw_input_windows.cpp:166-170`, `raw_mouse_thread`) | Stock: no `WM_INPUT` without focus | Matches stock |
+| Re-arm when a divider row changes | — | Player-initiated in a menu; fine |
+| Mouse reports dropped while the window isn't in front (`raw_input_windows.cpp`, `raw_mouse_thread`) | Stock: no `WM_INPUT` without focus | Matches stock |
 
 ## Extra: held sensitivity 0.0001 vs 2^-13 (PR #1397)
 
@@ -412,7 +412,7 @@ with `m_yaw = turn / 0.0001`**: 20000 for the 2° turn, as srconfigs.
 | 1c | Next snap on attack | doesn't exist | — | — | No code anywhere |
 | 2a | `sensitivity` from raw `m_pitch` | **not equivalent** (wrong when |m_pitch| ≠ 0.022) | CFG | low | Accuracy bug, not a rules issue |
 | 2b | `m_rawinput` forced, not restored | **looser** | CFG | low | Functional, but set at the first frame without a press |
-| 3 | Per-axis divider (Auto, default on) | **not equivalent** | DPI on X/Y-capable mice | medium | SAR has one scale; the rules list one `sar_dpi_scale`; verifiers haven't ruled (`docs/verification.md:504` says "pending") |
+| 3 | Per-axis divider (Auto, default on) | **not equivalent** | DPI on X/Y-capable mice | medium | SAR has one scale; the rules list one `sar_dpi_scale`; verifiers haven't ruled (`docs/verification.md` says "pending") |
 | 3b | Divider 1 on a pitch-held axis (`main`) | **looser** (45–500× more pitch drift) | DPI | low | Worse snaps, not a rules issue |
 | 4 | Remainder carry (`main`) | equivalent within 1 count | DPI | low | Same arithmetic as SAR; carry clears on every arm |
 | 4b | Net-total divider (#1397) | not equivalent on reversals | DPI (closest to a sensor) | low-medium | Differs from `sar_dpi_scale`, which the rules name |
@@ -466,18 +466,18 @@ with `m_yaw = turn / 0.0001`**: 20000 for the 2° turn, as srconfigs.
 
 ## Doc claims that are false on `main`
 
-- **`docs/viewsnaps-plan.md:24`:** "saves … `m_rawinput` … and the count divider". It doesn't
-  save `m_rawinput` (`viewsnaps.cpp:348-360`).
-- **`docs/viewsnaps-plan.md:64-65` and `docs/verification.md:247-248`:** "arming refuses without
-  [m_rawinput 1]". It sets it to 1 instead (`viewsnaps.cpp:317-324`).
-- **`docs/viewsnaps-plan.md:88-92`:** "The client has no such fix". It does: `src/fixes/visuals/angle_decay.*`.
-- **`docs/viewsnaps-plan.md:320`:** viewsnaps "stay `pending_approval`". They are `allowed`
-  (`feature_table.h:232`). `verification.md:504` still says "pending".
-- **`docs/verification.md:504`:** "a load arms only in Practice mode and challenge mode". The code
-  is challenge mode only (`viewsnap_logic.h:47-49`).
-- **`docs/viewsnaps-plan.md:60-61`:** "as SAR's `sar_dpi_scale` behaves". True except that the
+- **`docs/viewsnaps-plan.md`:** "saves … `m_rawinput` … and the count divider". It doesn't
+  save `m_rawinput` (`viewsnaps.cpp`).
+- **`docs/viewsnaps-plan.md` and `docs/verification.md`:** "arming refuses without
+  [m_rawinput 1]". It sets it to 1 instead (`viewsnaps.cpp`).
+- **`docs/viewsnaps-plan.md`:** "The client has no such fix". It does: `src/fixes/visuals/angle_decay.*`.
+- **`docs/viewsnaps-plan.md`:** viewsnaps "stay `pending_approval`". They are `allowed`
+  (`feature_table.h`). `verification.md` still says "pending".
+- **`docs/verification.md`:** "a load arms only in Practice mode and challenge mode". The code
+  is challenge mode only (`viewsnap_logic.h`).
+- **`docs/viewsnaps-plan.md`:** "as SAR's `sar_dpi_scale` behaves". True except that the
   carry clears on every arm, and SAR has one value for both axes.
-- **`src/features/settings/feature_settings.cpp:68-69`:** "Not yet approved for runs" for the
+- **`src/features/settings/feature_settings.cpp`:** "Not yet approved for runs" for the
   decay rows, which are `allowed`.
 
 ## Not verified

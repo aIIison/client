@@ -49,11 +49,9 @@ namespace p2sr {
 	// the game's own model of a player: Chell, or the coop robot's.
 	const char* default_player_model( robot_t robot ) noexcept;
 
-	// one player model that only this client draws: one of the game's temporary models, which it uses for shells and
-	// gibs. neither the server nor a partner knows of it, and it has no input, physics or collisions.
-	//
-	// it is made when first shown and then moved, so showing it allocates nothing per frame. the engine bridge owns it;
-	// game thread only.
+	// one player model that only this client draws, one of the game's temporary models: no server or partner knows of
+	// it, and it has no input, physics or collisions. it is made when first shown and then moved, so showing it
+	// allocates nothing per frame. the engine bridge owns it; game thread only.
 	class PlayerModel {
 	public:
 		// what the client gives it, besides its own modules and signatures.

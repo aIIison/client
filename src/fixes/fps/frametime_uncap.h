@@ -16,11 +16,9 @@ namespace p2sr {
 		return enabled && !loading;
 	}
 
-	// frametime_uncap: keeps game time equal to real time above 1000 fps (docs/re/frametime.md).
-	//
-	// the engine's Host_AccumulateTime counts every frame as at least 1 ms, so above 1000 fps the game simulates
-	// more time than passes and physics speeds up. while a level runs, a short jump goes over that floor. the
-	// 100 ms ceiling stays, and below 1000 fps nothing changes. everything on the game thread.
+	// frametime_uncap: keeps game time equal to real time above 1000 fps (docs/re/frametime.md). Host_AccumulateTime
+	// counts every frame as at least 1 ms, so physics speeds up there: while a level runs, a short jump goes over that
+	// floor. the 100 ms ceiling stays. game thread only.
 	class FrametimeUncap {
 	public:
 		FrametimeUncap( ) = default;

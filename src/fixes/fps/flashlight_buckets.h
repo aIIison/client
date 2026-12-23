@@ -10,17 +10,14 @@
 
 namespace p2sr {
 
-	// puts every surface element linked since the last flush back on the free list. call it after counting the
-	// flush. false when only the stock scan finds them all.
-	//
-	// AddElement makes each new element the head of its sort id's chain and records the sort id on its first use,
-	// so the chains of the used sort ids are exactly what the stock RemoveAll releases.
+	// puts every surface element linked since the last flush back on the free list; call it after counting the flush.
+	// AddElement records each sort id on its first use, so the chains of the used ones are exactly what the stock
+	// RemoveAll releases. false when only the stock scan finds them all.
 	bool release_used_surface_elements( CMaterialsBuckets& buckets ) noexcept;
 
-	// flashlight_flush: empties the flashlights' material buckets without scanning every slot they ever used.
-	//
-	// replaces CShadowMgr::ClearAllFlashlightMaterialBuckets. the engine flushes every flashlight's buckets twice
-	// per world-list draw in every view, and each stock flush walks the most elements the bucket ever held.
+	// flashlight_flush: empties the flashlights' material buckets without scanning every slot they ever used. replaces
+	// CShadowMgr::ClearAllFlashlightMaterialBuckets, which runs twice per world-list draw in every view and walks the
+	// most elements a bucket ever held.
 	class FlashlightBuckets {
 	public:
 		~FlashlightBuckets( );

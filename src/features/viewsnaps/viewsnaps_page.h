@@ -12,10 +12,9 @@
 #include <string>
 #include <vector>
 
-// the Viewsnaps page in Settings, laid out like the Triggers page (triggers_page.h): the viewsnap
-// rows, the player's own routes, then the base routes. It picks the route a map arms, opens the route
-// editor on the map loaded now, and deletes the player's file for a map. It changes no gameplay, so
-// it works in both modes.
+// the Viewsnaps page in Settings, laid out like the Triggers page (triggers_page.h): the viewsnap rows, the player's
+// own routes, then the base routes. It picks the route a map arms, opens the route editor on the map loaded now, and
+// deletes the player's file for a map. It changes no gameplay, so it works in both modes.
 namespace p2sr::viewsnaps {
 	// one route as RML binds it (plain fields, fixed buffers).
 	struct page_row_t {

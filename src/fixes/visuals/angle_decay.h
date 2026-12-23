@@ -12,10 +12,9 @@
 
 namespace p2sr {
 
-	// the rule of no_small_angle_decay: ApplyMouse turned the view from before to after, and an axis the
-	// mouse didn't move gets its old angle back. the yaw always. the pitch only past min_pitch (15 on
-	// Windows, as SAR has it, 0 on Linux), and only for a player who stands upright (their up is the
-	// world's) or looks less than 45 degrees up or down.
+	// the rule of no_small_angle_decay: ApplyMouse turned the view from before to after, and an axis the mouse didn't
+	// move gets its old angle back. the pitch only past min_pitch (15 on Windows, as SAR has it, 0 on Linux), and only
+	// for a player who stands upright or looks less than 45 degrees up or down.
 	inline void hold_unmoved_angles( const float ( &before )[ 3 ], float ( &after )[ 3 ], float mouse_x, float mouse_y,
 	                                 bool upright, float min_pitch ) noexcept {
 		// the yaw.
@@ -39,11 +38,9 @@ namespace p2sr {
 	// _CIacos.
 	float P2SR_CDECL precise_acos( float cosine ) noexcept;
 
-	// no_minor_angle_decay and no_small_angle_decay (docs/re/angle_decay.md). ApplyMouse rebuilds the view
-	// every frame, and each pass loses a little, so a view held still drifts, above all at the pitch clamp.
-	// minor computes the pitch's arc cosine in float, as the game on Linux does itself. small keeps the
-	// angle of an axis the mouse didn't move. SAR's major patch is banned and never built. off, the game's
-	// bytes are back. game thread only.
+	// no_minor_angle_decay and no_small_angle_decay (docs/re/angle_decay.md): ApplyMouse rebuilds the view every frame
+	// and loses a little, so a view held still drifts. minor computes the pitch's arc cosine in float; small keeps the
+	// angle of an axis the mouse didn't move. SAR's major patch is banned and never built. game thread only.
 	class AngleDecay {
 	public:
 		AngleDecay( ) = default;

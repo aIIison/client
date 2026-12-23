@@ -59,10 +59,8 @@ namespace p2sr::tests {
 			return g_allocations.load( );
 		}
 
-		// a runner on the recording's time: the track is the old run tick on
-		// every server tick, the link free before it gets there, freed
-		// partway through its loitering (630 to 650) and that loitering
-		// played, not skipped.
+		// a runner on the recording's time: the track is the old run tick on every server tick, the link free before
+		// it gets there, freed partway through its loitering (630 to 650) and that loitering played, not skipped.
 		bool test_clock_on_time( ) {
 			// a door the recording's partner loiters before, already open.
 			link_t door   = link_at( link_kind_t::gate, link_side_t::wait );
@@ -585,6 +583,24 @@ namespace p2sr::tests {
 			return rig;
 		}
 
+		// a part undone isn't one, so the partner still stands; then a part stays.
+		bool undone_part_holds( hold_rig_t& rig ) {
+			rig.m_replay.heard( "manager", "SetStateATrue", "", 1100 );
+			rig.m_replay.heard( "manager", "SetStateAFalse", "", 1100 );
+			rig.m_replay.heard( "manager", "SetValue", "1", 1100 );
+			rig.m_replay.heard( "manager", "SetValue", "0", 1100 );
+			rig.follow( 1151, 1151 );
+			const bool holds = rig.m_replay.track( ) == 650.0;
+			rig.m_replay.heard( "manager", "SetStateATrue", "", 1152 );
+
+			return holds;
+		}
+
+		void bring_cube( hold_rig_t& rig, const vector_t& place ) {
+			rig.m_entities[ 7 ].m_class    = "prop_weighted_cube";
+			rig.m_entities[ 7 ].m_position = place;
+		}
+
 		// a group's press is heard from its parts.
 		bool press_heard_goes( ) {
 			link_t group       = link_at( link_kind_t::press, link_side_t::wait );
@@ -593,17 +609,7 @@ namespace p2sr::tests {
 			auto heard = rig_at_link( group );
 			bool part  = true;
 
-			const auto free = [ & ] {
-				// a part undone isn't one.
-				heard->m_replay.heard( "manager", "SetStateATrue", "", 1100 );
-				heard->m_replay.heard( "manager", "SetStateAFalse", "", 1100 );
-				heard->m_replay.heard( "manager", "SetValue", "1", 1100 );
-				heard->m_replay.heard( "manager", "SetValue", "0", 1100 );
-				heard->follow( 1151, 1151 );
-				part = heard->m_replay.track( ) == 650.0;
-				heard->m_replay.heard( "manager", "SetStateATrue", "", 1152 );
-			};
-
+			const auto free = [ & ] { part = undone_part_holds( *heard ); };
 			const bool goes = stands_then_goes( *heard, free, "press heard" );
 
 			return goes && part;
@@ -628,12 +634,8 @@ namespace p2sr::tests {
 			link_t object      = link_at( link_kind_t::object, link_side_t::wait );
 			object.m_place     = place;
 			auto       brought = rig_at_link( object );
-			const auto bring   = [ & ] {
-                brought->m_entities[ 7 ].m_class    = "prop_weighted_cube";
-                brought->m_entities[ 7 ].m_position = place;
-			};
-
-			all = stands_then_goes( *brought, bring, "object" ) && all;
+			const auto bring   = [ & ] { bring_cube( *brought, place ); };
+			all                = stands_then_goes( *brought, bring, "object" ) && all;
 
 			// a gate the runner has to be ready at.
 			link_t ready        = link_at( link_kind_t::gate, link_side_t::ready );
@@ -678,10 +680,9 @@ namespace p2sr::tests {
 			return loaded && cleared;
 		}
 
-		// Exact: the track plays one tick a tick whatever the links
-		// and the runner do, no link's state touched, no loitering skipped,
-		// signals at their ticks; its last command played as recorded,
-		// then it ends. the choice takes effect at the next start.
+		// Exact: the track plays one tick a tick whatever the links and the runner do, no link's state touched, no
+		// loitering skipped, signals at their ticks; its last command played as recorded, then it ends. the choice
+		// takes effect at the next start.
 		bool test_clock_exact( ) {
 			// a shut door, which Exact ignores.
 			link_t door   = link_at( link_kind_t::gate, link_side_t::wait );
@@ -1046,10 +1047,9 @@ namespace p2sr::tests {
 			return rig.m_replay.track( );
 		}
 
-		// a track tick's command is given once: when the second step of two run in
-		// one frame fails after our game ran both, its shot isn't fired again as
-		// the partner goes on; a loaded clock fires it again. a step that was
-		// free as its command was given is taken.
+		// a track tick's command is given once: when the second step of two run in one frame fails after our game ran
+		// both, its shot isn't fired again as the partner goes on; a loaded clock fires it again. a step that was free
+		// as its command was given is taken.
 		bool test_clock_command_once( ) {
 			bool ok = true;
 

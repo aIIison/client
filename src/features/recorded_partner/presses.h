@@ -42,10 +42,9 @@ namespace p2sr::recorded_partner {
 	inline constexpr std::int32_t press_most{ 3 };
 	inline constexpr std::int32_t press_gap{ 10 };
 
-	// twins opened together, at least one by this player's use: they must come as close together as in the
-	// run (Bridge Testing's two end levers hold their state only while they swing).
-	// the other player's first in the run: its press waits for theirs to move in our game (a press link,
-	// partner_links.h). both can be its own (Bridge Testing's orange, 10 ticks apart).
+	// twins opened together, at least one by this player's use: they must come as close together as in the run (Bridge
+	// Testing's two end levers hold their state only while they swing). when the other player's was first in the run,
+	// its press waits for theirs in our game (a press link, partner_links.h).
 	struct press_pair_t {
 		demos::gate_t m_own{ };
 		demos::gate_t m_other{ };

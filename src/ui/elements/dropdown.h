@@ -6,11 +6,9 @@
 #include <cstddef>
 #include <cstdint>
 
-// a dropdown for choice rows: the row's value as a button that opens a list of its entries under it.
-// The markup is the p2sr-dropdown template (theme/dropdown.rml), used in a data-for over rows named row that have an
-// id and a value; this controller shares their data model. An open list takes the keys and the mouse (captured), and
-// on a closed row's button Enter and Space open it, Left and Right step to the previous or next entry.
-// Nothing runs while it is closed, and an open list changes only on input, without allocating. Game thread.
+// a dropdown for choice rows: a button that opens a list of its entries under it. its markup is the p2sr-dropdown
+// template, in a data-for over rows named row with an id and a value. an open list takes the keys and the mouse; on a
+// closed one's button Left and Right step through the entries. nothing runs while it is closed. game thread only.
 namespace p2sr {
 	// one shown entry as RML binds it ({{ item.label }}).
 	struct dropdown_item_t {
@@ -71,10 +69,9 @@ namespace p2sr {
 		// a key on a closed row's button: Left and Right step it.
 		void key( std::int32_t owner, std::int32_t key );
 
-		// what the open list captures: a key (ui_key), a mouse button pressed
-		// outside the list (closes it) or wheel notches. The arrows, page keys,
-		// Home and End move, Enter or Space picks, Escape or Tab closes, and a
-		// letter or digit jumps to the next entry that starts with it.
+		// what the open list captures: a key (ui_key), a mouse button pressed outside the list (closes it) or wheel
+		// notches. The arrows, page keys, Home and End move, Enter or Space picks, Escape or Tab closes, and a letter
+		// or digit jumps to the next entry that starts with it.
 		void captured( std::int32_t key, std::int32_t button, std::int32_t wheel );
 
 		// the mouse over an entry highlights it; a click picks it.

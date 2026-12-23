@@ -5,10 +5,9 @@
 #include <cstddef>
 #include <cstdint>
 
-// the network messages in a demo's packet and sign-on frames, network
-// protocol 2001. each starts with a 6-bit type; docs/re/coop.md
-// ("Reading a coop demo's messages") has every type's layout, from
-// engine.dll's readers. for the files in this folder only.
+// the network messages in a demo's packet and sign-on frames, network protocol 2001. each starts with a 6-bit type;
+// docs/re/coop.md ("Reading a coop demo's messages") has every type's layout, from engine.dll's readers. for the files
+// in this folder only.
 namespace p2sr::demos {
 	// the bits of a message's type, and of the server info's fields before the player's slot (docs/re/ghost.md).
 	inline constexpr std::size_t message_type_bits{ 6 };

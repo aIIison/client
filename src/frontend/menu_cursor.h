@@ -22,11 +22,9 @@ namespace p2sr {
 		class IInputStackSystem;
 	}
 
-	// menu_cursor: the OS cursor in the client's menus (docs/re/frontend.md). the game's input system has a
-	// stack of input contexts, and the topmost enabled one decides whether the cursor shows and the mouse
-	// is captured. the game window's hides and captures it, and vgui's is on only while a stock popup wants
-	// the mouse. so this puts a context of its own on top, with a visible cursor and a free mouse, and
-	// enables it only while a client screen is open.
+	// menu_cursor: the OS cursor in the client's menus (docs/re/frontend.md). the topmost enabled context of the game's
+	// input stack decides whether the cursor shows and the mouse is captured, so this puts one of its own on top, with
+	// a visible cursor and a free mouse, enabled only while a client screen is open.
 	class MenuCursor {
 	public:
 		// whether a client screen takes mouse input, asked once a frame.

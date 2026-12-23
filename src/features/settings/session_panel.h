@@ -79,10 +79,9 @@ namespace p2sr::settings {
 		// in. The panel's own frame listener calls it.
 		void settle( );
 
-		// a key on the panel (ui_key): the arrows and Home and End move
-		// between rows, the rest act on the focused row as in Settings (Left
-		// and Right change, Enter switches, Delete resets, Shift+Enter opens
-		// the row's menu); Escape closes the bar over the top, then the panel.
+		// a key on the panel (ui_key): the arrows and Home and End move between rows, the rest act on the focused row
+		// as in Settings (Left and Right change, Enter switches, Delete resets, Shift+Enter opens the row's menu);
+		// Escape closes the bar over the top, then the panel.
 		void key( std::int32_t key, bool shift = false );
 
 	private:

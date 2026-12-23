@@ -1,7 +1,6 @@
-// livesplit: the client's first-party LiveSplit bridge, a native mod on the public API only. it follows the timers
-// and drives LiveSplit with game time from the client's ticks, so loads and pauses never count. it only reports
-// times, so it is allowed in Run mode. this file runs on the game thread and only queues records
-// (livesplit_bridge.c does the networking).
+// livesplit: the client's LiveSplit bridge, a native mod on the public API only. it drives LiveSplit with game time
+// from the client's ticks, so loads and pauses never count. it only reports times, so Run mode allows it. this file
+// queues records on the game thread; livesplit_bridge.c does the networking.
 
 #include "p2sr_mod.h"
 

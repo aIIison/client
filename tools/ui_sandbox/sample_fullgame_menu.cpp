@@ -98,10 +98,9 @@ namespace p2sr::sandbox {
 			return text;
 		}
 
-		// a made-up history: sessions a few weeks apart, from 2024-03-02 to
-		// 2026-11-28, each an evening of attempts a few minutes apart. Most
-		// reset early (Container Ride, Portal Gun, the lasers), and four
-		// finished, the last one the PB.
+		// a made-up history: sessions a few weeks apart, from 2024-03-02 to 2026-11-28, each an evening of attempts a
+		// few minutes apart. Most reset early (Container Ride, Portal Gun, the lasers), and four finished, the last
+		// one the PB.
 		struct sample_attempt_t {
 			std::int64_t m_started;
 			std::size_t  m_reached;  // segments finished; all of them for a finished run
@@ -131,10 +130,8 @@ namespace p2sr::sandbox {
 			return out;
 		}
 
-		// a made-up splits file: the segments given (each its
-		// PB segment in seconds and a gold a little faster, except every
-		// fifth), the history above, Best Split Times and the run's
-		// speedrun.com variables.
+		// a made-up splits file: the segments given (each its PB segment in seconds and a gold a little faster, except
+		// every fifth), the history above, Best Split Times and the run's speedrun.com variables.
 		std::string sample_file( const char* category, const char* variables,
 		                         const std::vector< std::pair< const char*, double > >& segments, const char* offset ) {
 			const std::vector< sample_attempt_t > history = sample_history( segments.size( ) );

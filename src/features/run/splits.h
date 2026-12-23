@@ -11,22 +11,18 @@
 namespace p2sr::timer {
 	// ---- times --------------------------------------------------------------
 
-	// times show in hundredths truncated like the game's own result
-	// (ticks_to_centiseconds in ticks.h): 565 ticks at 1/60 s is 941.67,
-	// shown 9.41. A tick is 1.67 hundredths, so not every hundredth is a
-	// possible time.
+	// times show in hundredths truncated like the game's own result (ticks_to_centiseconds in ticks.h): 565 ticks at
+	// 1/60 s is 941.67, shown 9.41. A tick is 1.67 hundredths, so not every hundredth is a possible time.
 
-	// the difference between two times as they are shown: each truncated to
-	// hundredths first, so a split shown 9.41 against a PB shown 8.83 reads
-	// +0.58, the gap a reader works out from the two shown times. false when
-	// either time is no_time.
+	// the difference between two times as they are shown: each truncated to hundredths first, so a split shown 9.41
+	// against a PB shown 8.83 reads +0.58, the gap a reader works out from the two shown times. false when either time
+	// is no_time.
 	bool delta_centiseconds( std::int32_t current, std::int32_t reference, std::int64_t& centiseconds,
 	                         float interval_per_tick = default_interval_per_tick ) noexcept;
 
-	// a time into a caller's buffer: "9.42", "1:35.13", "1:02:03.45"; "-"
-	// for no_time. returns the characters written (without the terminator),
-	// 0 when the buffer is too small; the buffer is always terminated when
-	// size > 0. never allocates.
+	// a time into a caller's buffer: "9.42", "1:35.13", "1:02:03.45"; "-" for no_time. returns the characters written
+	// (without the terminator), 0 when the buffer is too small; the buffer is always terminated when size > 0. never
+	// allocates.
 	std::size_t format_time( std::int32_t ticks, char* buffer, std::size_t size,
 	                         float interval_per_tick = default_interval_per_tick ) noexcept;
 
@@ -88,10 +84,9 @@ namespace p2sr::timer {
 	// adds a segment to a sum; the sum stays no_time once one is missing.
 	std::int32_t add_segment( std::int32_t sum, std::int32_t segment ) noexcept;
 
-	// the sum of best of a route: every split of it by name, at its
-	// gold or at the segment of an attempt that beat it. an attempt that
-	// doesn't count never sets a gold, so pass none of its splits. no_time
-	// while any split of the route has no gold, or no route is known.
+	// the sum of best of a route: every split of it by name, at its gold or at the segment of an attempt that beat it.
+	// an attempt that doesn't count never sets a gold, so pass none of its splits. no_time while any split of the
+	// route has no gold, or no route is known.
 	std::int32_t sum_of_best( const split_t* route, std::size_t route_count, const split_t* golds,
 	                          std::size_t gold_count, const live_split_t* splits = nullptr,
 	                          std::size_t split_count = 0 ) noexcept;
@@ -101,19 +96,16 @@ namespace p2sr::timer {
 	// there, which is no gold. true without a route, and for a split the route doesn't have.
 	bool route_segment( const split_t* route, std::size_t route_count, const split_t* run, std::size_t index ) noexcept;
 
-	// the player's own board run as the baseline of the golds: each
-	// of its segments becomes the gold of a split that has none or a slower
-	// one. a split without a time, and the one after it, give none, nor
-	// does a segment that isn't one of the route's (route_segment). returns
-	// the gold count.
+	// the player's own board run as the baseline of the golds: each of its segments becomes the gold of a split that
+	// has none or a slower one. a split without a time, and the one after it, give none, nor does a segment that isn't
+	// one of the route's (route_segment). returns the gold count.
 	std::size_t fold_golds( const split_t* run, std::size_t run_count, split_t* golds, std::size_t gold_count,
 	                        std::size_t capacity, const split_t* route = nullptr,
 	                        std::size_t route_count = 0 ) noexcept;
 
-	// the segment from a run's last split to its finish; no_time without a
-	// split or a time, or when a route is given and the run's last split
-	// isn't the route's last: the rest of the way then holds the route's
-	// splits the run lacks.
+	// the segment from a run's last split to its finish; no_time without a split or a time, or when a route is given
+	// and the run's last split isn't the route's last: the rest of the way then holds the route's splits the run
+	// lacks.
 	std::int32_t finish_segment( const split_t* splits, std::size_t count, std::int32_t ticks,
 	                             const split_t* route = nullptr, std::size_t route_count = 0 ) noexcept;
 

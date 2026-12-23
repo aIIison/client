@@ -7,10 +7,9 @@
 #include <iterator>
 #include <string>
 
-// the SAR setup import's tables: which client row does what a SAR
-// cvar did, and the aliases srconfigs gives runners to bind. Each SAR row
-// names where SAR says what the cvar does (its docs/cvars.md); a cvar with
-// no row here is skipped. Portable data.
+// the SAR setup import's tables: which client row does what a SAR cvar did, and the aliases srconfigs gives runners to
+// bind. Each SAR row names where SAR says what the cvar does (its docs/cvars.md); a cvar with no row here is skipped.
+// Portable data.
 namespace p2sr::sar_import {
 	// how a SAR cvar's value becomes its row's.
 	enum class value_map_t : std::uint8_t {
@@ -312,10 +311,9 @@ namespace p2sr::sar_import {
 	// the row for a SAR cvar; null for one the table doesn't name.
 	const sar_cvar_t* find_sar_cvar( const std::string& name ) noexcept;
 
-	// a SAR value as its row takes it ("1", "0", "110", "all"): a
-	// number kept in range, the row's when it goes to a number row; false
-	// when the value sets nothing (a skip row, sar_autorecord -1,
-	// sar_force_fov 0, sar_demo_blacklist_all 0).
+	// a SAR value as its row takes it ("1", "0", "110", "all"): a number kept in range, the row's when it goes to a
+	// number row; false when the value sets nothing (a skip row, sar_autorecord -1, sar_force_fov 0,
+	// sar_demo_blacklist_all 0).
 	bool sar_cvar_value( const sar_cvar_t& row, const std::string& value, const row_range_t& range, std::string& out );
 
 	// ---- srconfigs ----------------------------------------------------------

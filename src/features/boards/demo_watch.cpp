@@ -110,10 +110,9 @@ namespace p2sr::boards {
 		m_jump  = no_jump;
 	}
 
-	// starts the list's next demo, when this one played to its stop frame. any
-	// other stop (stopdemo, a disconnect, a map, quit) is the player leaving. the
-	// demo's own tick can't tell: a coop level's demo ends paused, its tick short
-	// of its length.
+	// starts the list's next demo, when this one played to its stop frame. any other stop (stopdemo, a disconnect, a
+	// map, quit) is the player leaving. the demo's own tick can't tell: a coop level's demo ends paused, its tick
+	// short of its length.
 	bool DemoWatch::next_in_list( ) {
 		if( m_index + 1 >= m_list.size( ) || !m_sources.m_demo_ends )
 			return false;

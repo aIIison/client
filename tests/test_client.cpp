@@ -1,0 +1,731 @@
+// the client as a whole: its start and end, its rows, settings and a challenge mode run.
+
+#include "boards/boards.h"
+#include "bundled_dxvk.h"
+#include "client.h"
+#include "clock.h"
+#include "config_file.h"
+#include "console.h"
+#include "events.h"
+#include "feature_table.h"
+#include "game_options/remembered_cvar.h"
+#include "menus/menu_screen.h"
+#include "practice/practice_screen.h"
+#include "settings/settings_model.h"
+#include "test_support.h"
+#include "tests.h"
+#include "text.h"
+
+#include <algorithm>
+#include <chrono>
+#include <cstdio>
+#include <cstring>
+#include <cwchar>
+#include <filesystem>
+#include <memory>
+#include <string>
+#include <system_error>
+#include <vector>
+
+namespace p2sr::tests {
+	namespace {
+		void collect_line( void* context, const char* line ) {
+			auto* text = static_cast< std::string* >( context );
+			*text += line;
+			*text += '\n';
+		}
+
+		void count_mode_change( void* context, const mode_changed_event_t& event ) {
+			auto* counter = static_cast< counter_t* >( context );
+			++counter->m_calls;
+			counter->m_last_tick = static_cast< std::int32_t >( event.m_mode );
+		}
+
+		// a client started here must not go online: a check of the base
+		// trigger sets recorded just now makes the next one due tomorrow.
+		void skip_trigger_update( const std::string& user_data ) {
+			std::error_code error;
+			std::filesystem::create_directories( std::filesystem::u8path( user_data ) / "triggers", error );
+			write_file( user_data + "/triggers/update.json",
+			            "{ \"checked_at\": " + std::to_string( unix_time( ) ) + " }\n" );
+		}
+
+		// whether a client started without install problems. Newer DXVK is on
+		// by default, and next to the tests there is no bundled DXVK:
+		// that one problem is expected.
+		bool clean_start( const std::vector< std::string >& errors ) {
+			return std::all_of( errors.begin( ), errors.end( ), []( const std::string& error ) {
+				return error.rfind( "newer_dxvk: ", 0 ) == 0 &&
+				       error.find( boot::bundled_dxvk_file ) != std::string::npos;
+			} );
+		}
+
+		// a client on a new folder creates it and starts a store session.
+		bool fresh_client_starts( const std::filesystem::path& root ) {
+			namespace fs = std::filesystem;
+
+			// on the heap: two clients don't fit the test's stack together.
+			const auto        fresh  = std::make_unique< Client >( );
+			const std::string folder = ( root / "data" ).u8string( );
+			skip_trigger_update( folder );
+			const bool ok = fresh->startup( { folder.c_str( ), false, false } ) && clean_start( fresh->errors( ) ) &&
+			                fs::is_directory( root / "data" );
+
+			// a started client has a store session; cached_response waits
+			// for the queued session write to land.
+			std::string     body;
+			std::int64_t    fetched_at{ };
+			session_stats_t session{ };
+			fresh->store( ).cached_response( "flush", body, fetched_at );
+			const bool in_session = fresh->store( ).session( session ) && session.m_started_at > 0 &&
+			                        session.m_attempts == 0;
+			fresh->shutdown( );
+
+			return in_session && ok;
+		}
+
+		// a client starts only with a user data folder, creates it, lists
+		// failed installs in p2sr_status, refuses to enable what didn't
+		// install, and fires mode_changed.
+		bool test_client_lifecycle( ) {
+			namespace fs = std::filesystem;
+			std::error_code error;
+
+			// a folder to hold the user data.
+			const TempFolder temp{ "client" };
+			const fs::path   root = fs::u8path( temp.file( "client" ) );
+
+			if( !fresh_client_starts( root ) )
+				return false;
+
+			// a user data path that is a file can't hold anything, so the
+			// failure must be listed.
+			fs::create_directories( root, error );
+			const fs::path blocker = root / "not_a_folder";
+			write_file( blocker.u8string( ), std::string( 1, '\0' ) );
+			const std::string blocked = blocker.u8string( );
+
+			// no folder at all fails; a blocked one starts and lists errors.
+			Client client;
+
+			if( client.startup( { nullptr, false, false } ) || client.started( ) )
+				return false;
+
+			if( !client.startup( { blocked.c_str( ), false, false } ) || !client.started( ) )
+				return false;
+
+			if( client.errors( ).empty( ) )
+				return false;
+
+			// the status names them.
+			std::string status;
+			client.print_status( &collect_line, &status );
+
+			if( status.find( "run history unavailable" ) == std::string::npos ||
+			    status.find( "frame_limiter" ) == std::string::npos )
+				return false;
+
+			// a row that didn't install takes 0 only; a value out of range is refused.
+			if( client.set_feature( feature_t::frame_limiter, 1 ) ||
+			    !client.set_feature( feature_t::frame_limiter, 0 ) ||
+			    client.set_feature( feature_t::partner_view_fps, 1001 ) )
+				return false;
+
+			// the boards install without asking, allowed in run mode. modpacks, on by default, await approval but count
+			// only while one is mounted: none is, so the run status stays allowed.
+			if( !client.feature_active( feature_t::modpacks ) || !client.feature_active( feature_t::leaderboards ) ||
+			    client.run_status( ) != run_status_t::allowed )
+				return false;
+
+			// a change of mode fires once.
+			counter_t modes;
+			client.events( ).add_listener< mode_changed_event_t >( &count_mode_change, &modes );
+			client.set_mode( run_mode_t::practice );
+			client.set_mode( run_mode_t::practice );
+
+			if( modes.m_calls != 1 || modes.m_last_tick != static_cast< std::int32_t >( run_mode_t::practice ) )
+				return false;
+
+			// shutting down twice is harmless.
+			client.shutdown( );
+			client.shutdown( );
+
+			return !client.started( );
+		}
+
+		// p2sr_feature lists, describes and sets rows from the client, with
+		// or without the performance fixes.
+		bool test_client_feature_command( ) {
+			// a started client.
+			const TempFolder  temp{ "client_feature" };
+			const std::string folder = temp.file( "data" );
+			Client            client;
+
+			if( !client.startup( { folder.c_str( ), false, false } ) ||
+			    !client.feature_available( feature_t::cm_timer ) )
+				return false;
+
+			// no name lists the rows.
+			std::string list;
+			client.feature_command( 1, "", "", &collect_line, &list );
+
+			if( list.find( "cm_timer" ) == std::string::npos || list.find( "frame_queue_depth" ) == std::string::npos ||
+			    list.find( "says what one does" ) == std::string::npos )
+				return false;
+
+			// a name describes that row.
+			std::string one;
+			client.feature_command( 2, "cm_timer", "", &collect_line, &one );
+
+			if( one.find( feature_table[ static_cast< std::size_t >( feature_t::cm_timer ) ].m_help ) ==
+			    std::string::npos )
+				return false;
+
+			// a value sets it.
+			std::string set;
+			client.feature_command( 3, "cm_timer", "0", &collect_line, &set );
+
+			if( client.feature( feature_t::cm_timer ) != 0 || set.find( "cm_timer" ) == std::string::npos )
+				return false;
+
+			// out of range, not a number, an unknown row, too many words, and
+			// a row whose fix didn't install: nothing changes.
+			std::string refused;
+			client.feature_command( 3, "cm_timer", "2", &collect_line, &refused );
+			client.feature_command( 3, "cm_timer", "-1", &collect_line, &refused );
+			client.feature_command( 2, "no_such_feature", "", &collect_line, &refused );
+			client.feature_command( 4, "cm_timer", "1", &collect_line, &refused );
+			client.feature_command( 3, "frame_limiter", "1", &collect_line, &refused );
+			client.feature_command( 3, "cm_timer", "1", nullptr, nullptr );
+
+			return client.feature( feature_t::cm_timer ) == 0 &&
+			       refused.find( "usage: p2sr_feature cm_timer <0..1>" ) != std::string::npos &&
+			       refused.find( "frame_limiter is unavailable" ) != std::string::npos;
+		}
+
+		// newer_dxvk: next to the tests there is no bundled DXVK, so the row stays off and switchable, p2sr_status says
+		// why, and the badge stays legal. switching it later only changes the next start.
+		bool test_client_newer_dxvk( ) {
+			// a saved config with the row on.
+			const TempFolder temp{ "client_dxvk" };
+			write_file( temp.file( config_file_name ), "version = 2\nfeature_newer_dxvk = 1\n" );
+
+			// loading the bundled DXVK fails and says which file.
+			std::string problem;
+
+			if( boot::load_bundled_dxvk( temp.path( ), problem ) ||
+			    problem.find( boot::bundled_dxvk_file ) == std::string::npos )
+				return false;
+
+			// the Client's end finishes the file write.
+			{
+				Client client;
+
+				if( !client.startup( { temp.path( ), false, false } ) ||
+				    !settings::FeatureSettings::listed( feature_t::newer_dxvk ) )
+					return false;
+
+				// modpacks count only while one is mounted: only newer_dxvk counts here.
+				if( client.feature( feature_t::newer_dxvk ) != 0 ||
+				    !client.feature_available( feature_t::newer_dxvk ) ||
+				    client.run_status( ) != run_status_t::allowed )
+					return false;
+
+				std::string status;
+				client.print_status( &collect_line, &status );
+
+				if( status.find( std::string{ "newer_dxvk: " } + boot::bundled_dxvk_file +
+				                 " is missing from the client folder" ) == std::string::npos ||
+				    status.find( "the game's own DXVK runs" ) == std::string::npos )
+					return false;
+
+				// the setting follows, the row doesn't.
+				const setting_id_t setting = client.config( ).find( "feature_newer_dxvk" );
+				if( !client.set_feature( feature_t::newer_dxvk, 0 ) || client.config( ).toggle( setting ) ||
+				    client.feature( feature_t::newer_dxvk ) != 0 )
+					return false;
+
+				if( !client.config( ).set_toggle( setting, true ) || client.feature( feature_t::newer_dxvk ) != 0 ||
+				    client.run_status( ) != run_status_t::allowed || !client.config( ).save( ) )
+					return false;
+
+				client.shutdown( );
+			}
+
+			// on is the default, so the saved file leaves it out.
+			const std::string text = read_text( temp.file( settings_file_name ) );
+			return text.find( "version = 3\n" ) != std::string::npos &&
+			       text.find( "feature_newer_dxvk" ) == std::string::npos;
+		}
+
+		// the client's chat has no row; a saved file that still has the old switch off loads, and the chat is the
+		// client's all the same.
+		bool test_client_chat_always( ) {
+			const TempFolder temp{ "client_chat_always" };
+			skip_trigger_update( temp.path( ) );
+			write_file( temp.file( config_file_name ), "version = 2\nfeature_chat_takeover = 0\n" );
+
+			// the client starts.
+			Client client;
+
+			if( !client.startup( { temp.path( ), false, false } ) )
+				return false;
+
+			// no row and no setting, and the chat is on.
+			const bool ok = !settings::FeatureSettings::listed( feature_t::chat_takeover ) &&
+			                client.config( ).find( "feature_chat_takeover" ) == invalid_setting &&
+			                client.feature( feature_t::chat_takeover ) == 1 &&
+			                client.feature_active( feature_t::chat_takeover );
+			client.shutdown( );
+
+			return ok;
+		}
+
+		// a tool that does nothing until the player uses it has no on/off row: an old saved switch leaves it at its
+		// default, Run mode keeps the practice ones off, and p2sr_status lists every one.
+		bool test_client_invoked_tools_no_row( ) {
+			const TempFolder temp{ "client_invoked_tools" };
+			skip_trigger_update( temp.path( ) );
+			write_file( temp.file( config_file_name ), "version = 2\nfeature_noclip = 0\nfeature_trigger_editor = "
+			                                           "0\nfeature_savestates = 0\nfeature_recorded_partner = 0\n" );
+
+			Client client;
+
+			if( !client.startup( { temp.path( ), false, false } ) )
+				return false;
+
+			// the client starts in Run mode.
+			std::string status;
+			client.print_status( &collect_line, &status );
+			bool ok = client.mode( ) == run_mode_t::run;
+
+			for( const feature_t which : { feature_t::savestates, feature_t::teleports, feature_t::noclip,
+			                               feature_t::timescale, feature_t::segment_loops, feature_t::custom_ehm,
+			                               feature_t::trigger_editor, feature_t::recorded_partner } ) {
+				char name[ 48 ];
+				std::snprintf( name, sizeof( name ), "feature_%s", feature_info( which ).m_name );
+				if( !( !settings::FeatureSettings::listed( which ) &&
+				       client.config( ).find( name ) == invalid_setting &&
+				       client.feature( which ) == feature_info( which ).m_default && !client.feature_active( which ) &&
+				       status.find( std::string( "   " ) + feature_info( which ).m_name + " " ) != std::string::npos ) )
+					return false;
+			}
+
+			// the switches that change something on their own stay.
+			if( !( settings::FeatureSettings::listed( feature_t::trigger_view ) &&
+			       settings::FeatureSettings::listed( feature_t::funnel_into_portals ) &&
+			       settings::FeatureSettings::listed( feature_t::prevent_ehm ) &&
+			       settings::FeatureSettings::listed( feature_t::pb_ghost ) ) )
+				return false;
+			client.shutdown( );
+
+			return ok;
+		}
+
+		// Settings lists player choices only: what the client keeps for itself and the boards' address are off the list
+		// under their new names, and Newer DXVK is on by default.
+		bool test_client_settings_rows( ) {
+			const TempFolder temp{ "client_settings_rows" };
+			skip_trigger_update( temp.path( ) );
+
+			// a removed row's saved value loads without a problem and
+			// is kept in the file, unread.
+			write_file( temp.file( config_file_name ), "version = 2\nfeature_load_progress_fps = 4\n" );
+
+			// on the heap, so the end of the Client lands its last write.
+			auto    client_owner = std::make_unique< Client >( );
+			Client& client       = *client_owner;
+			if( !client.startup( { temp.path( ), false, false } ) )
+				return false;
+
+			const Config& config = client.config( );
+			bool          rows   = true;
+
+			for( const char* removed : { "menu_last_chamber", "practice_last_map", "leaderboard_steam_id",
+			                             "leaderboard_base_url", "feature_load_progress_fps" } )
+				rows = rows && config.find( removed ) == invalid_setting;
+
+			std::string status;
+			client.print_status( &collect_line, &status );
+			rows = rows && status.find( "load_progress_fps" ) == std::string::npos;
+
+			for( const char* hidden :
+			     { menu::MenuScreen::last_chamber_setting, practice::PracticeScreen::last_map_setting,
+			       practice::PracticeScreen::challenge_setting, boards::Boards::steam_id_setting,
+			       "leaderboards.base_url", game_options::remembered_fps_max.m_setting } ) {
+				const setting_info_t* info = config.info( config.find( hidden ) );
+				if( !info || settings::SettingsModel::listed( *info ) ) {
+					std::printf( "  %s: %s\n", hidden, info ? "still listed" : "missing" );
+					rows = false;
+				}
+			}
+
+			const setting_id_t    dxvk_id = config.find( "feature_newer_dxvk" );
+			const setting_info_t* dxvk    = config.info( dxvk_id );
+			const bool on = default_features( )[ static_cast< std::size_t >( feature_t::newer_dxvk ) ] == 1 && dxvk &&
+			                dxvk->m_default == 1.0 && config.toggle( dxvk_id );
+			client.shutdown( );
+			client_owner.reset( );
+			const bool kept = read_text( temp.file( settings_file_name ) ).find( "feature_load_progress_fps = 4" ) !=
+			                  std::string::npos;
+
+			return rows && on && kept;
+		}
+
+		// the Client saves the settings: a change is written at the
+		// next once-a-second housekeeping tick, with no save of its own, never
+		// on a single frame, and what is still unsaved at shutdown lands.
+		bool test_client_saves_settings( ) {
+			const TempFolder temp{ "client_saves_settings" };
+			skip_trigger_update( temp.path( ) );
+			bool ok{ };
+			{
+				// a started client, and a way to give it frames.
+				Client client;
+
+				if( !client.startup( { temp.path( ), false, false } ) )
+					return false;
+
+				Config&            config  = client.config( );
+				const setting_id_t setting = config.find( "console_details" );
+				config.save( );
+				const auto frame = [ &client ]( float seconds ) {
+					client.events( ).dispatch( frame_event_t{ 1, seconds, &client.game_state( ) } );
+				};
+
+				// one frame: nothing written yet; the change is still to save.
+				ok = config.set_toggle( setting, true );
+				frame( 0.016f );
+				if( !( config.save( ) ) )
+					return false;
+
+				// a second of frames: the tick saved it, nothing is left.
+				if( !( config.set_toggle( setting, false ) && config.set_toggle( setting, true ) ) )
+					return false;
+				frame( 0.5f );
+				frame( 0.6f );
+				if( !( !config.save( ) ) )
+					return false;
+
+				// a change the tick hasn't reached goes with the shutdown.
+				if( !( config.set_integer( config.find( "console_height" ), 60 ) ) )
+					return false;
+				client.shutdown( );
+			}
+
+			// the file has both changes.
+			const std::string text = read_text( temp.file( settings_file_name ) );
+			return ok && text.find( "console_details = on" ) != std::string::npos &&
+			       text.find( "console_height = 60" ) != std::string::npos;
+		}
+
+		// a line settings.ini can't read is skipped, the others load, and the
+		// log and p2sr_status name it, with the copy of the file kept.
+		bool test_client_skipped_setting_line( ) {
+			// a settings file with one bad line.
+			const TempFolder temp{ "client_skipped_line" };
+			skip_trigger_update( temp.path( ) );
+			write_file( temp.file( settings_file_name ), "version = 3\nnot a line\nconsole_details = on\n" );
+			Client client;
+
+			if( !client.startup( { temp.path( ), false, false } ) )
+				return false;
+
+			// the good line loaded and the bad one is reported.
+			std::string status;
+			client.print_status( &collect_line, &status );
+			const bool ok = client.config( ).toggle( client.config( ).find( "console_details" ) ) &&
+			                status.find( "settings: skipped settings.ini line 2: no '='" ) != std::string::npos &&
+			                status.find( "kept as settings.ini.bad-" ) != std::string::npos;
+			client.shutdown( );
+
+			return ok;
+		}
+
+		// Console > Show client details: a Console row, off in a fresh
+		// config, and the console's detail gate follows it both ways.
+		bool test_client_console_details( ) {
+			const TempFolder temp{ "client_console_details" };
+			skip_trigger_update( temp.path( ) );
+			Client client;
+
+			if( !client.startup( { temp.path( ), false, false } ) )
+				return false;
+
+			// the row and its setting.
+			Config&               config  = client.config( );
+			const setting_id_t    setting = config.find( "console_details" );
+			const setting_info_t* info    = config.info( setting );
+			const bool            row     = info && info->m_type == setting_type_t::toggle &&
+			                 std::strcmp( info->m_section, "Console" ) == 0 && settings::SettingsModel::listed( *info );
+
+			// the gate follows it off, on and off again.
+			const bool off  = !config.toggle( setting ) && !console_details( );
+			const bool on   = config.set_toggle( setting, true ) && console_details( );
+			const bool back = config.set_toggle( setting, false ) && !console_details( );
+			client.shutdown( );
+
+			return row && off && on && back;
+		}
+
+		// the trigger view's switch with this config file: 1 or 0, and -1 when it can't be told.
+		int trigger_view_default( const char* file ) {
+			const TempFolder temp{ "client_trigger_view" };
+			skip_trigger_update( temp.path( ) );
+
+			if( file )
+				write_file( temp.file( config_file_name ), file );
+
+			Client client;
+
+			if( !client.startup( { temp.path( ), false, false } ) )
+				return -1;
+
+			const Config&         config = client.config( );
+			const setting_id_t    id     = config.find( "feature_trigger_view" );
+			const setting_info_t* info   = config.info( id );
+			const bool            off    = info && info->m_default == 0.0;
+			const int             on     = off ? static_cast< int >( config.toggle( id ) ) : -1;
+			client.shutdown( );
+
+			return on;
+		}
+
+		// the practice trigger view is off in a fresh config, and a
+		// config that has it on starts it off again: it is a session row.
+		bool test_client_trigger_view_default( ) {
+
+			const bool fresh = default_features( )[ static_cast< std::size_t >( feature_t::trigger_view ) ] == 0 &&
+			                   trigger_view_default( nullptr ) == 0;
+			const bool kept = trigger_view_default( "version = 2\nfeature_trigger_view = 1\n" ) == 0;
+
+			return fresh && kept;
+		}
+
+		// the client wires the challenge mode run: the timer follows cm_timer events, the map's trigger set loads and
+		// splits it, a broken set is reported, and HUD, menu and settings rows come up with their documents.
+		bool test_client_challenge_run( ) {
+			// a user trigger set for one map and a broken one for another.
+			const TempFolder temp{ "client_run" };
+			std::error_code  error;
+			std::filesystem::create_directories( std::filesystem::u8path( temp.file( "triggers/user" ) ), error );
+			write_file(
+			    temp.file( "triggers/user/sp_a1_intro3.triggers.json" ),
+			    R"({ "version": 1, "name": "Test", "maps": [ "sp_a1_intro3" ], "conditions": { "categories": [ "cm" ] }, "rules": [)"
+			    R"({ "name": "Start", "kind": "load", "action": "force_start" }, { "name": "Door", "kind": "entity", "target_name": "door_0", "input": "Open" } ] })" );
+			write_file( temp.file( "triggers/user/sp_a1_intro4.triggers.json" ), "{ not json" );
+			skip_trigger_update( temp.path( ) );
+
+			// the client starts with the run features active.
+			Client client;
+
+			if( !client.startup( { temp.path( ), false, false } ) || !clean_start( client.errors( ) ) )
+				return false;
+
+			for( const feature_t which : { feature_t::cm_timer, feature_t::triggers, feature_t::hud,
+			                               feature_t::main_menu, feature_t::settings_screen } ) {
+				if( !client.feature_active( which ) )
+					return false;
+			}
+
+			// a challenge run on the good map: start, one split, stop.
+			Events&      events = client.events( );
+			game_state_t state{ };
+			state.m_interval_per_tick = default_interval_per_tick;
+			copy_text( state.m_map, "sp_a1_intro3" );
+			events.dispatch( map_loaded_event_t{ "sp_a1_intro3" } );
+			events.dispatch( level_start_event_t{ "sp_a1_intro3", 100 } );
+			events.dispatch( cm_timer_start_event_t{ 100 } );
+			state.m_tick = 160;
+			events.dispatch( frame_event_t{ 1, 1.0f / 60.0f, &state } );
+			events.dispatch( entity_input_event_t{ "door_0", "prop_testchamber_door", "Open", "", 160 } );
+
+			std::string running;
+			client.print_status( &collect_line, &running );
+			events.dispatch( cm_timer_stop_event_t{ 220, 120, true } );
+			std::string finished;
+			client.print_status( &collect_line, &finished );
+
+			// then the map with the broken set.
+			events.dispatch( map_loaded_event_t{ "sp_a1_intro4" } );
+			std::string broken;
+			client.print_status( &collect_line, &broken );
+
+			client.shutdown( );
+			return running.find( "timer: running on sp_a1_intro3, 1.00, 1 splits" ) != std::string::npos &&
+			       running.find( "triggers: Test for sp_a1_intro3, 2 rules" ) != std::string::npos &&
+			       finished.find( "timer: finished on sp_a1_intro3, 2.00, 1 splits" ) != std::string::npos &&
+			       broken.find( "sp_a1_intro4.triggers.json: " ) != std::string::npos;
+		}
+
+		// how long the client takes over a map's load.
+		std::chrono::steady_clock::duration time_map_load( Client& client, const char* map ) {
+			const auto start = std::chrono::steady_clock::now( );
+			client.events( ).dispatch( map_loaded_event_t{ map } );
+
+			return std::chrono::steady_clock::now( ) - start;
+		}
+
+		// one frame with the player in this coop role.
+		void coop_frame( Client& client, game_state_t& state, coop_role_t role ) {
+			state.m_coop_role = role;
+			client.events( ).dispatch( frame_event_t{ 1, 1.0f / 60.0f, &state } );
+		}
+
+		// the load delay waits only in coop and lasts one coop session:
+		// a single player load doesn't wait; a coop load waits, a level change
+		// or restart keeps it, and the session's end sets it back to 0.
+		bool test_client_load_delay_session( ) {
+			const TempFolder temp{ "client_load_delay" };
+			skip_trigger_update( temp.path( ) );
+
+			// a started client.
+			Client client;
+
+			if( !client.startup( { temp.path( ), false, false } ) ||
+			    !client.feature_available( feature_t::load_delay ) )
+				return false;
+
+			game_state_t state{ };
+
+			constexpr std::chrono::milliseconds wait{ 400 };
+
+			// the bridge hears map loads: the first frame keeps the feature.
+			client.events( ).set_available( event_t::map_loaded, true );
+
+			bool ok = client.set_feature( feature_t::load_delay, 400 ) &&
+			          time_map_load( client, "sp_a1_intro3" ) < wait;
+
+			// a coop session starts: the value from before it is gone.
+			coop_frame( client, state, coop_role_t::host );
+			if( !( client.feature( feature_t::load_delay ) == 0 && client.set_feature( feature_t::load_delay, 400 ) &&
+			       time_map_load( client, "mp_coop_doors" ) >= wait ) )
+				return false;
+			coop_frame( client, state, coop_role_t::host );
+			if( !( time_map_load( client, "mp_coop_doors" ) >= wait &&
+			       client.feature( feature_t::load_delay ) == 400 ) )
+				return false;
+
+			// the client leaves the session (disconnect, Exit to menu, the partner's return to the lobby).
+			coop_frame( client, state, coop_role_t::none );
+			if( !( client.feature( feature_t::load_delay ) == 0 && time_map_load( client, "mp_coop_doors" ) < wait ) )
+				return false;
+			client.shutdown( );
+
+			return ok;
+		}
+
+		// one frame at this tick.
+		void frame_at( Events& events, game_state_t& state, std::uint64_t& frame, std::int32_t tick ) {
+			state.m_tick = tick;
+			events.dispatch( frame_event_t{ ++frame, 1.0f / 60.0f, &state } );
+		}
+
+		// the map loads and its level starts at this tick.
+		void load_map( Events& events, game_state_t& state, std::uint64_t& frame, const char* map, std::int32_t tick ) {
+			copy_text( state.m_map, map );
+			events.dispatch( map_loaded_event_t{ map } );
+			events.dispatch( level_start_event_t{ map, tick } );
+			frame_at( events, state, frame, tick );
+		}
+
+		// the level ends at this tick and the map is gone.
+		void end_level( Events& events, game_state_t& state, std::uint64_t& frame, std::int32_t tick ) {
+			frame_at( events, state, frame, tick );
+			events.dispatch( level_end_event_t{ state.m_map, tick } );
+			state.m_map[ 0 ] = '\0';
+		}
+
+		// whether p2sr_status shows a full game attempt running.
+		bool attempt_running( const Client& client ) {
+			std::string status;
+			client.print_status( &collect_line, &status );
+
+			return status.find( "fullgame: " ) != std::string::npos &&
+			       status.find( ", running, " ) != std::string::npos;
+		}
+
+		// a Run mode attempt keeps the Crosshair section across its maps: per place values don't come in and the rows
+		// stay locked between maps; the attempt's end at the menu frees them.
+		bool test_client_crosshair_attempt( ) {
+			const TempFolder temp{ "client_crosshair_attempt" };
+			skip_trigger_update( temp.path( ) );
+			write_file( temp.file( settings_file_name ),
+			            "version = 3\nfeature_crosshair_pixels = 32\nfeature_crosshair_pixels @ sp_a1_wakeup = 48\n" );
+
+			// a size of 32, and 48 on Wakeup.
+			Client client;
+
+			if( !client.startup( { temp.path( ), false, false } ) )
+				return false;
+
+			Config&            config = client.config( );
+			const setting_id_t scale  = config.find( "feature_crosshair_pixels" );
+			bool               ok     = config.integer( scale ) == 32 && config.variant_count( scale ) == 1 &&
+			          client.feature( feature_t::crosshair_pixels ) == 32;
+
+			Events&      events = client.events( );
+			game_state_t state{ };
+			state.m_interval_per_tick = default_interval_per_tick;
+			std::uint64_t frame{ };
+
+			// the attempt starts on its first map and changes to Wakeup.
+			load_map( events, state, frame, "sp_a1_intro1", 100 );
+			events.dispatch( entity_input_event_t{ "camera_intro", "logic_relay", "TeleportToView", "", 200 } );
+			frame_at( events, state, frame, 260 );
+			if( !( attempt_running( client ) && client.feature( feature_t::crosshair_pixels ) == 32 ) )
+				return false;
+			end_level( events, state, frame, 300 );
+			if( !( !client.set_feature( feature_t::crosshair_pixels, 0 ) ) )
+				return false;
+			load_map( events, state, frame, "sp_a1_wakeup", 400 );
+			if( !( attempt_running( client ) && client.feature( feature_t::crosshair_pixels ) == 32 &&
+			       !client.set_feature( feature_t::crosshair_pixels, 0 ) ) )
+				return false;
+
+			// left to the menu, still in the attempt; coming back to its first
+			// map ends it as a reset, and the rows are free after that map.
+			end_level( events, state, frame, 500 );
+			if( !( attempt_running( client ) && client.feature( feature_t::crosshair_pixels ) == 32 &&
+			       !client.set_feature( feature_t::crosshair_pixels, 0 ) ) )
+				return false;
+			load_map( events, state, frame, "sp_a1_intro1", 600 );
+			if( attempt_running( client ) )
+				return false;
+			end_level( events, state, frame, 700 );
+			if( !( client.set_feature( feature_t::crosshair_pixels, 0 ) && config.set_integer( scale, 32 ) ) )
+				return false;
+
+			// outside an attempt Wakeup's value comes in.
+			load_map( events, state, frame, "sp_a1_wakeup", 800 );
+			if( !( client.feature( feature_t::crosshair_pixels ) == 48 ) )
+				return false;
+			end_level( events, state, frame, 900 );
+			if( !( client.feature( feature_t::crosshair_pixels ) == 32 ) )
+				return false;
+			client.shutdown( );
+
+			return ok;
+		}
+
+		constexpr test_t tests[]{
+		    { "client_lifecycle", test_client_lifecycle },
+		    { "client_feature_command", test_client_feature_command },
+		    { "client_newer_dxvk", test_client_newer_dxvk },
+		    { "client_chat_always", test_client_chat_always },
+		    { "client_invoked_tools_no_row", test_client_invoked_tools_no_row },
+		    { "client_settings_rows", test_client_settings_rows },
+		    { "client_console_details", test_client_console_details },
+		    { "client_saves_settings", test_client_saves_settings },
+		    { "client_skipped_setting_line", test_client_skipped_setting_line },
+		    { "client_trigger_view_default", test_client_trigger_view_default },
+		    { "client_challenge_run", test_client_challenge_run },
+		    { "client_crosshair_attempt", test_client_crosshair_attempt },
+		    { "client_load_delay_session", test_client_load_delay_session },
+		};
+	}
+
+	test_table_t client_tests( ) noexcept {
+		return make_table( tests );
+	}
+}

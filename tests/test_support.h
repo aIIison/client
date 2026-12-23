@@ -109,4 +109,10 @@ namespace p2sr::tests {
 		std::printf( "  got \"%s\", expected \"%s\"\n", text, expected );
 		return false;
 	}
+
+	// counts an event's calls.
+	struct counter_t {
+		int          m_calls{ };
+		std::int32_t m_last_tick{ };
+	};
 }

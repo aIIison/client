@@ -62,11 +62,9 @@ namespace p2sr::cm {
 		// the run badge in the corner: its text and level.
 		void set_badge( const run_mode::badge_t& badge );
 
-		// keyboard: Up and Down pick the chamber, Left and Right the chapter,
-		// Enter plays, P practises, W watches the PB demo, Escape goes back. the
-		// panel's keys (ChamberPanel::key) come first. While the search has focus
-		// only Up, Down, Enter and Escape act. key is RmlUi's key identifier;
-		// shift whether Shift is held.
+		// keyboard: Up and Down pick the chamber, Left and Right the chapter, Enter plays, P practises, W watches the
+		// PB demo, Escape goes back. the panel's keys (ChamberPanel::key) come first. While the search has focus only
+		// Up, Down, Enter and Escape act. key is RmlUi's key identifier; shift whether Shift is held.
 		void key( std::int32_t key, bool shift = false );
 
 		void select_chapter( std::size_t chapter );

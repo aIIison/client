@@ -8,10 +8,9 @@
 #include <cstddef>
 #include <cstdint>
 
-// the attempt stats view: one chamber's or fullgame category's attempts, finishes, median, best and reset
-// map, all from the store's history. Its markup is the p2sr-attempt-stats template
-// (ui/screens/attempt_stats/attempt_stats.rml), which StatsView binds into a screen's model. It is built
-// when a screen shows it or the store changes, never per frame. Everything on the game thread.
+// the attempt stats view: one chamber's or fullgame category's attempts, finishes, median, best and reset map, from the
+// store's history. its markup is the p2sr-attempt-stats template, which StatsView binds into a screen's model. built
+// when a screen shows it or the store changes, never per frame. game thread only.
 namespace p2sr::attempts {
 	// one row of the reset map: a segment, named by the split it heads for,
 	// and the reset attempts that ended in it.
@@ -56,10 +55,9 @@ namespace p2sr::attempts {
 		std::size_t          m_split_count;
 	};
 
-	// the view of input; the reset map's segments with a reset, in route
-	// order, named as the HUD names them (hud::reset_rows), and the one with
-	// the most marked. a chamber without splits is one segment and has no
-	// reset map.
+	// the view of input; the reset map's segments with a reset, in route order, named as the HUD names them
+	// (hud::reset_rows), and the one with the most marked. a chamber without splits is one segment and has no reset
+	// map.
 	void build_stats( const stats_input_t& input, stats_view_t& view ) noexcept;
 
 	// the view of a chamber from the store (null: an empty view), map and category as the store keeps them (a

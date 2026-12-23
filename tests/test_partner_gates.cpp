@@ -376,10 +376,9 @@ namespace p2sr::tests {
 			return tapped && changes.size( ) == 3 && changes[ 2 ].m_down;
 		}
 
-		// both demos' changes: the same one within gate_merge_ticks is one,
-		// at the earlier tick and seen by both; one demo's alone stays. a
-		// door's panels are one gate in their middle, opened by the first
-		// and closed by the first to close.
+		// both demos' changes: the same one within gate_merge_ticks is one, at the earlier tick and seen by both; one
+		// demo's alone stays. a door's panels are one gate in their middle, opened by the first and closed by the
+		// first to close.
 		bool test_merge_and_doors( ) {
 			const std::uint8_t           blue = demos::seen_by_blue, orange = demos::seen_by_orange;
 			const gate_prop_t            sequence = gate_prop_t::sequence;
