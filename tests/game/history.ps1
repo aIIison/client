@@ -115,7 +115,7 @@ try {
         exit 1
     }
     Test-Check 'the next attempt compares against the saved PB' (
-        [bool](Get-Match $next "compare: pb on sp_a1_intro3, 2 splits, final $([regex]::Escape($pb));")
+        [bool](Get-Match $next "compare: pb \(PB\) on sp_a1_intro3, .*; your PB $([regex]::Escape($pb)) from the client with 2 splits")
     ) (
         ($next | Where-Object { $_ -match 'compare: pb' }) -join ' | '
     )
