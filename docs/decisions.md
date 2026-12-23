@@ -29,7 +29,8 @@ each one still in force, and rewrites or drops the lines of the decisions it rep
 savestates on, a restart loads a savestate of the level's very start, which the player can't overwrite; it is on by
 default. A player can take over a run from an automatic point or any moment, after a countdown. A line in the world shows
 the run's path, without other marks. The line is practice only. Restart in the pause menu stays a real restart. During
-a takeover the restart key goes back to the takeover's point.
+a takeover the restart key goes back to the takeover's point. An instant restart skips a part of the wait before the
+coop drop or the elevator door and keeps the rest, so it isn't abrupt and a door prewalk can be set up.
 **Means:** `docs/practice-takeover-plan.md` has the design and the eight issues. p2-practice stays a reference for
 behaviour only, as before.
 

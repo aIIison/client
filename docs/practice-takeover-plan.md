@@ -41,11 +41,16 @@ upload. No new guard is needed. The route line is practice only too (Decided, 1)
 ### What the player sees
 
 - In a game started with instant savestates, in Practice, the **Restart** key (`p2sr_restart`) and auto-restart put the
-  level back at once, without a loading screen. Nothing has to be saved first.
+  level back at once, without a loading screen. Nothing has to be saved first: the first restart in a level prepares it
+  and takes about a second longer, every later one is instant.
 - **Session settings > Savestates & bookmarks > Instant restart**, on by default. The row is there because the state
   costs memory. Without instant savestates it says what they need, as the savestate controls do.
 - **A real restart** stays available: **Restart** in the pause menu loads the level again (its note says so), and
   Controls > Practice gets a **Reload level** bind (`p2sr_restart full`).
+- **It isn't jarring.** The player lands a few seconds before the moment they can go: the drop in coop, the opening of
+  the arrival elevator's door in single player. The rest of the wait is skipped. **Lead-in**, a row under it, sets the
+  time: 1 to 6 s or **Whole start**, 3 s by default, which leaves time to place oneself for an elevator door prewalk.
+  The picture and the sound fade in shortly.
 - The state isn't one of the nine slots, so no key or row can overwrite or load it.
 
 Today a challenge mode restart takes 0.6 to 0.7 s with the client's faster loads (`docs/performance.md`). A savestate
@@ -54,19 +59,27 @@ load takes 10 to 24 ms, or 29 to 46 ms when another savestate was the last one s
 
 ### When the state is made
 
-**On the first frame in the map, before our `level_start` goes out, once for each real load of a level.**
-`EngineBridge::on_frame` runs `savestate_frame` before `m_level.frame`, so a save made there has these effects:
-- **The player hasn't acted.** What still has to finish are the 4 waiting frames. The request is made at `map_loaded`
-  and waits through the load instead of being dropped (`SavestateService::frame_start` refuses outside a map today).
-- **No demo is open.** `Demos` starts recording at `level_start` (`src/features/demos/demos.cpp`), so the state holds no
-  half-written file, and each attempt gets a demo of its own as today.
-- **The start events come by themselves after a load:** the saved `LevelTracker` hasn't started its level yet, so the
-  same frame sends `level_start`.
+**At the first restart in a level, a lead-in before the player can go.**
+1. **While the level is first played, the client notes when the player could go**, as a server tick from the level's
+   start: the drop in coop, the elevator door in single player. A level without either has the tick on which the player
+   gets their controls. A restart before that moment is a real one, as today.
+2. **The first restart is a real restart.** The player's keys and mouse are held back and the wait runs at 10 times the
+   speed with the picture covered, as the recorded partner's start does (`hurry`, `RunStartHold`), up to the lead-in.
+   There the state is made and the player gets their controls. So it holds the level's untouched start: nobody has moved
+   in the elevator, whatever they did the first time.
+3. **Every later restart loads that state.** Keys held at that moment count at once (#1402), so a prewalk can be held
+   from the first frame.
 
-**To check first (issue 2):** whether the game is settled enough on that frame (p2-practice draws the level for a while
-before its setup because of a graphics crash), and whether waiting with the engine's threads off slows the load. If so,
-the state is made a few drawn frames later: those ticks are then in every attempt, and the start events are sent by
-hand.
+This is better than a state on the level's first frame. The game has settled, so p2-practice's graphics crash can't come
+up; a level that is played once costs no time and no memory; and the wait is skipped once instead of at every restart.
+
+**The demo:** `Demos` starts recording at `level_start` (`src/features/demos/demos.cpp`). A state must not hold a
+half-written file, so the recording starts only after the state is made or loaded: each attempt gets a demo of its own.
+
+**To check first (issue 2):** which entity or output gives the door and the drop on every map (coop's drop is known:
+`docs/re/coop_spawn.md`), and that the maps' starts, with their doors, dialogue and droppers, are the same after the
+wait
+at 10 times the speed. If not on some map, the wait there runs at normal speed that one time.
 
 ### What a restart does
 
@@ -77,8 +90,8 @@ when there is none. The bridge then does around the load what `LevelShutdown` an
 |---|---|---|
 | The attempt ends as a reset | `m_cm_timer.level_end`, then `level_end` | timer, attempts, demos (filed as a reset), ghost, coop link, HUD |
 | The state loads | `savestates::restore` | sounds stop, held keys stay held (#1402), as with any savestate |
-| Trackers start over | `m_cm_timer` cleared, `m_level` as saved | the timer starts from the game's own count |
-| `restart`, then `level_start` | the order of a real restart; `restart` is set by hand, as the first load has no level before it | ghost, triggers, viewsnaps (mouse put back, armed again), fixes |
+| Trackers start over | `m_cm_timer` and `m_level` as saved | the timer starts from the game's own count |
+| `restart`, then `level_start` | the order of a real restart, sent by hand: the state was made after them | ghost, triggers, viewsnaps (mouse put back, armed again), fixes |
 | `cm_timer_start` | from the next server tick, as always | timer, ghost, recorded partner, auto-restart |
 
 - `src/core/events.h` already names "our instant restart" as a source of `restart`, so no contract changes.
@@ -94,10 +107,11 @@ when there is none. The bridge then does around the load what `LevelShutdown` an
 |---|---|
 | Instant savestates off, Run mode, the row off, a coop guest | restarts exactly as today |
 | Not enough memory | `prepare` (`snapshots.cpp`) refuses when less than the state plus 1 GB is free. One notice says so; restarts are real ones |
-| Practice switched on in the middle of a level | the first restart is a real one and makes the state |
-| Another map, a changed video mode | the state is dropped (as every savestate); the next load makes a new one |
-| The level loads again (a death, Reload level) | a new state replaces it |
-| A save is loaded, outside challenge mode | it must not become the level's start. **To check:** how the bridge tells it from a level's load |
+| Practice switched on in the middle of a level | the moment to go isn't known if it is past; the first restart is a real one and notes it, the second makes the state |
+| Another map, a changed video mode | the state is dropped (as every savestate); the next restart makes a new one |
+| The level loads again (a death, Reload level) | the state stays good; the next restart uses it |
+| Another lead-in is chosen | the next restart makes a new state |
+| A save is loaded, outside challenge mode | nothing changes: the state is only ever made by a restart |
 | The load fails | the console command runs in the same frame, so the key always restarts |
 
 **Settings go back with a savestate.** Console variables and key binds are game memory; what is kept is only held keys
@@ -108,7 +122,7 @@ restart is a real one and makes a new state.
 **Memory.** Each savestate takes 325 to 375 MB on Windows and 490 to 630 MB on Linux in WSL (`docs/re/savestates.md`).
 So on Windows: about 350 MB for restarts, 700 MB with a takeover's state, 1 GB with one slot of the player's as well.
 After the player used a slot of theirs, the next restart takes the 29 to 46 ms. **How long a save takes is written
-nowhere**; issue 2 measures it, as it lengthens each load of a level.
+nowhere**; issue 2 measures it, as it lengthens the first restart.
 
 **New code:** two hidden slots after the nine (`slot_limit` in `savestates.h` to 11; `slot_mask_t` has 32 bits).
 `RecordedPartner`'s nine clocks (`m_saved`) grow too. The player's commands still take 1 to 9.
@@ -137,7 +151,8 @@ nowhere**; issue 2 measures it, as it lengthens each load of a level.
 2. **The run plays the player:** a `Replay` in Exact drives them from the run's start, as `TestDrive` does. It shoots
    the run's portals itself, and places one that landed elsewhere. Because the run is really played, the game's own
    timer, our splits, doors and buttons are right by themselves: nothing has to be set to a time.
-3. **Up to the lead-in it goes fast** (`hurry`, 10 times), with the picture covered (**guess**: `LoadingScreen` can do that).
+3. **Up to the lead-in it goes fast** (`hurry`, 10 times), with the picture covered (**guess**: `LoadingScreen` can do
+that).
 4. **At the lead-in** normal speed returns. With instant savestates the state is saved now, in the second hidden slot,
    with the timer, the triggers and the replay's clock.
 5. **At the point** `Replay::release` gives the controls back, at the start of a frame: single player runs two ticks a
@@ -186,9 +201,9 @@ bind through the row's menu like any row.
 
 ## Reverse engineering
 
-None for the first versions. Only if a check fails, for both OSes: what `engine`, `client` or `shaderapivk` still builds
-on the first frame, if a save there crashes; and which field of a single player demo says what the player holds, if
-cubes drift. Fields are read by name from the demo's own tables, so that one needs no signature.
+None for the first versions, unless issue 2 finds a map whose door or drop no entity output tells. Only if cubes drift:
+which field of a single player demo says what the player holds. Fields are read by name from the demo's own tables, so
+that needs no signature.
 
 ## Where it works
 
@@ -198,13 +213,14 @@ cubes drift. Fields are read by name from the demo's own tables, so that one nee
 - **Online coop:** the route line for host and guest. Instant restart for a host only after #1626; no takeover.
 
 **With the recorded partner** the run starts at the run's own server tick, and the wait goes by at 10 times the speed
-(`RunStartHold`). There the state is made when the wait is over, so a restart skips it, and the start events are sent by
-hand. Takeover is two Replays of one run, which `tests/game/partner_full_runs.ps1 -Drive exact` already plays; from the
+(`RunStartHold`). There the state is made a lead-in before the wait is over, as in single player. Takeover is two
+Replays of one run, which `tests/game/partner_full_runs.ps1 -Drive exact` already plays; from the
 handover the partner goes by the player's Partner timing.
 
 ## Issues
 
-In this order, each merged alone. 1, 2 and 4 share no folder and can run side by side; 3 comes after 1 and 2, and the rest
+In this order, each merged alone. 1, 2 and 4 share no folder and can run side by side; 3 comes after 1 and 2, and the
+rest
 one by one. All are `os:both` unless said, and each updates the wiki page of what it adds and `docs/map.md`.
 
 **1. The route line.** Size M, no RE. Section 3 without colour by speed.
@@ -215,16 +231,19 @@ one by one. All are `os:both` unless said, and each updates the wiki page of wha
 - Checked by: unit tests (thinning, breaks, following a slow, lost and restarted player), one hidden game run.
 
 **2. Checks for the level-start state and single player replays.** Size S, `needs-game`, `os:windows`, no RE.
-- Scope: `tests/game/`, `src/engine/bridge/savestate_service.*` (a request that waits through a load, used by the test
-  mode only until 3), `docs/re/savestates.md`, `docs/re/demo_playback.md`.
-- Accepted when it gives: 50 loads of a first-frame state on 3 chambers without a crash, or the earliest frame that
-  manages it; the save's time and size; the ticks off at the finish of 15 to 20 single player demos, at both speeds.
+- Scope: `tests/game/`, `docs/re/savestates.md`, `docs/re/demo_playback.md`.
+- Accepted when it gives: the moment the player can go, and what tells it, on every challenge mode map; whether the
+  wait at 10 times the speed ends in the same state on them; 50 loads of a state made 3 s before that moment on 3
+  chambers without a crash; the save's time and size; the ticks off at the finish of 15 to 20 single player demos, at
+  both speeds.
 
 **3. Instant restart, single player.** Size M, after 1 and 2, no RE. Section 1.
 - Scope: `src/engine/bridge/`, `src/engine/savestates/savestates.h`, `src/features/run/restart.*`,
   `src/features/practice/`, `src/features/recorded_partner/recorded_partner.h`, `core/client/`, the row, the bind, the
   pause menu's note, `tests/`.
-- Accepted when: key and auto-restart use it; the events come in a real restart's order; each attempt counts once and
+- Accepted when: key and auto-restart use it; the player lands the chosen lead-in before the door or the drop, in the
+  untouched start place, and held keys count at once; the events come in a real restart's order; each attempt counts
+  once and
   has its own demo; each row of "When there is no state" holds; slots 1 to 9 are untouched; nothing is uploaded.
 - Checked by: unit tests (the events' order, when a state is old), a hidden run of 20 restarts, one with a forced memory
   failure.
@@ -256,8 +275,12 @@ robot with the partner on its run (hidden run). **Cubes in single player** get a
 ## Decided
 
 The maintainer settled these on 2026-12-23 (`docs/decisions.md`):
-1. **The route line is practice only.** The written rules don't settle it, and a line ahead of the player shows more than
+1. **The route line is practice only.** The written rules don't settle it, and a line ahead of the player shows more
+than
    a ghost does. If runners want it in Run mode, the moderators are asked first.
 2. **Restart in the pause menu is a real restart**, so everyone finds one without a bind. The key stays instant.
-3. **The restart key retries from the point during a takeover.** The pause menu's Restart goes back to the level's start.
+3. **The restart key retries from the point during a takeover.** The pause menu's Restart goes back to the level's
+start.
 4. **Instant restarts are on by default** in a game with instant savestates. The memory is only used when it is free.
+5. **An instant restart keeps a lead-in**: the player lands shortly before the drop or the elevator door, not in the
+   middle of the action, with time to set up a prewalk. How much is a row.
