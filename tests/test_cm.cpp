@@ -32,6 +32,22 @@ namespace p2sr::tests {
 	namespace {
 		constexpr const char* dash = "\xE2\x80\x94";
 
+		// prints the checks that failed, by their place in the list.
+		bool all_checks( const char* what, std::initializer_list< bool > results ) {
+			bool        all   = true;
+			std::size_t index = 0;
+
+			for( const bool result : results ) {
+				if( !result )
+					std::printf( "  %s check %zu failed\n", what, index );
+
+				all = all && result;
+				++index;
+			}
+
+			return all;
+		}
+
 		// a store in a temp folder, read back after the worker wrote it.
 		struct cm_store_t {
 			TempFolder m_folder{ "cm" };
@@ -174,6 +190,27 @@ namespace p2sr::tests {
 			       cm::map_index( "nope" ) == -1 && chapter && coop && search;
 		}
 
+		// the panel of a chamber with twenty attempts: its labels, and the graph's bars.
+		bool detail_panel_is_right( const cm::detail_t& detail ) {
+			bool pb_bar{ };
+			bool heights = detail.m_bar_count == attempts::max_graph_bars;
+
+			for( std::size_t bar = 0; bar < detail.m_bar_count; ++bar ) {
+				pb_bar  = pb_bar || detail.m_bars[ bar ].m_pb;
+				heights = heights && ( detail.m_bars[ bar ].m_pb ? detail.m_bars[ bar ].m_height == 22
+				                                                 : detail.m_bars[ bar ].m_height >= 28 &&
+				                                                       detail.m_bars[ bar ].m_height <= 94 );
+			}
+
+			return text_is( detail.m_eyebrow, "Chamber 02 \xC2\xB7 Chapter 1" ) &&
+			       text_is( detail.m_name, "Portal Carousel" ) && text_is( detail.m_pb, "9.41" ) &&
+			       text_is( detail.m_world_record, "8.83" ) && text_is( detail.m_gap, "+0.58" ) &&
+			       text_is( detail.m_rank, "#142" ) && pb_bar && heights &&
+			       detail.m_bars[ attempts::max_graph_bars - 1 ].m_height == 94 &&
+			       std::strstr( detail.m_median, "highlighted bar is your PB" ) &&
+			       text_is( detail.m_session, "No attempts this session" ) && detail.m_reset_count == 0;
+		}
+
 		// the panel: PB, the boards' numbers, the history graph's bars and
 		// median, and this session's attempts.
 		bool test_cm_detail( ) {
@@ -202,23 +239,7 @@ namespace p2sr::tests {
 
 			cm::detail_t detail{ };
 			cm::build_detail( store.m_store, &session, false, 1, { &fake_board, nullptr, nullptr }, detail );
-			bool pb_bar{ };
-			bool heights = detail.m_bar_count == attempts::max_graph_bars;
-
-			for( std::size_t bar = 0; bar < detail.m_bar_count; ++bar ) {
-				pb_bar  = pb_bar || detail.m_bars[ bar ].m_pb;
-				heights = heights && ( detail.m_bars[ bar ].m_pb ? detail.m_bars[ bar ].m_height == 22
-				                                                 : detail.m_bars[ bar ].m_height >= 28 &&
-				                                                       detail.m_bars[ bar ].m_height <= 94 );
-			}
-
-			const bool panel = text_is( detail.m_eyebrow, "Chamber 02 \xC2\xB7 Chapter 1" ) &&
-			                   text_is( detail.m_name, "Portal Carousel" ) && text_is( detail.m_pb, "9.41" ) &&
-			                   text_is( detail.m_world_record, "8.83" ) && text_is( detail.m_gap, "+0.58" ) &&
-			                   text_is( detail.m_rank, "#142" ) && pb_bar && heights &&
-			                   detail.m_bars[ attempts::max_graph_bars - 1 ].m_height == 94 &&
-			                   std::strstr( detail.m_median, "highlighted bar is your PB" ) &&
-			                   text_is( detail.m_session, "No attempts this session" ) && detail.m_reset_count == 0;
+			const bool panel = detail_panel_is_right( detail );
 
 			// two attempts this session: one reset, one finished.
 			events.dispatch( map_loaded_event_t{ "sp_a1_intro2" } );
@@ -248,9 +269,8 @@ namespace p2sr::tests {
 			return panel && played && fresh && detail.m_index == -1;
 		}
 
-		// where the store's PB (the better of the local and board PB) comes
-		// from, and the two histories merged newest first, each time once.
-		bool test_cm_board_pbs( ) {
+		// where the store's PB comes from, and the two histories merged.
+		bool pb_sources_and_merge( ) {
 			const auto source_of = []( std::int32_t pb, std::int32_t local, std::int32_t board ) {
 				return cm::pb_source( { pb, 0, 0, 0, 0, no_time, local, board } );
 			};
@@ -289,6 +309,11 @@ namespace p2sr::tests {
 			const bool            beaten = cm::merge_history( local, 2, faster, 1, merged, 8 ) == 2 &&
 			                    merged[ 0 ].m_ticks == 550 && merged[ 1 ].m_ticks == 600 && merged[ 1 ].m_local;
 
+			return picks && merge && cut && nothing && beaten;
+		}
+
+		// the table, the sum and the panel with board times.
+		bool table_and_panel_use_board_pbs( ) {
 			// the table, the sum and the panel with board times.
 			cm_store_t store;
 
@@ -342,7 +367,15 @@ namespace p2sr::tests {
 			const bool none = detail.m_pb_source == cm::pb_source_t::none && detail.m_pb_note[ 0 ] == '\0' &&
 			                  !detail.m_has_pb;
 
-			return picks && merge && cut && nothing && beaten && table && sum && board_pb && same && only && none;
+			return table && sum && board_pb && same && only && none;
+		}
+
+		// where the store's PB (the better of the local and board PB) comes
+		// from, and the two histories merged newest first, each time once.
+		bool test_cm_board_pbs( ) {
+			const bool merged = pb_sources_and_merge( );
+
+			return table_and_panel_use_board_pbs( ) && merged;
 		}
 
 		// what the browser asked the client to do, and the feature rows it switches.
@@ -405,34 +438,8 @@ namespace p2sr::tests {
 			}
 		};
 
-		// keys, actions, toggles, remembering for Continue, and building only
-		// when the store or the chapter changed, with no frame while closed.
-		bool test_cm_screen( ) {
-			cm_store_t store;
-
-			if( !store.fill( ) )
-				return false;
-
-			Ui               ui;
-			Config           config;
-			Events           events;
-			cm_actions_log_t log;
-			log.m_values[ static_cast< std::size_t >( feature_t::auto_demos ) ] = 1;
-			const setting_id_t last = config.add( { menu::MenuScreen::last_chamber_setting, "client", "Menu",
-			                                        "Last chamber", "", setting_type_t::text, 0.0, 0.0, 0.0, "" } );
-			config.set_text( last, "sp_a1_intro3" );
-
-			cm::CmScreen            screen;
-			cm::CmScreen::sources_t sources{ };
-			sources.m_ui      = &ui;
-			sources.m_store   = &store.m_store;
-			sources.m_config  = &config;
-			sources.m_events  = &events;
-			sources.m_actions = log.actions( );
-
-			if( !screen.install( sources ) || events.listener_count( event_t::frame ) != 0 )
-				return false;
-
+		// it opens at Continue's chamber; the arrows, the search and the chapter tabs move the selection.
+		bool screen_opens_and_moves( cm::CmScreen& screen, Ui& ui, Events& events ) {
 			// it opens at Continue's chamber, built once; reopening doesn't rebuild.
 			const bool opened = screen.open( ) && ui.showing( cm::CmScreen::screen_id ) && screen.chapter( ) == 0 &&
 			                    screen.selected( ) == 2 && screen.row_count( ) == 9 &&
@@ -466,6 +473,12 @@ namespace p2sr::tests {
 			const bool coop = screen.row_count( ) == 6 && screen.selected( ) == 60;
 			screen.select_chamber( 1 );
 
+			return opened && closed && once && down && top && next && back && searched && coop;
+		}
+
+		// the keys and actions reach the client, the toggles switch, and Continue remembers.
+		bool screen_plays_and_toggles( cm::CmScreen& screen, Config& config, setting_id_t last, cm_actions_log_t& log,
+		                               const std::string& expected ) {
 			// Enter plays in Run mode and Continue remembers; G toggles the ghost; a row
 			// that can't switch stays off; Practice; no Watch until it can be.
 			screen.key( 72 );
@@ -480,11 +493,14 @@ namespace p2sr::tests {
 			screen.practice( );
 			const bool practiced = std::strcmp( config.text( last ), "sp_a1_intro4" ) == 0 && !screen.watch( );
 
-			const std::string expected =
-			    "play:sp_a1_intro2 set:pb_ghost=1 set:auto_restart=1 set:auto_demos=0 practice:sp_a1_intro4 ";
 			if( log.m_log != expected )
 				std::printf( "  got: %s\n", log.m_log.c_str( ) );
 
+			return remembered && ghost && switches && practiced;
+		}
+
+		// the store catching up rebuilds the browser; a map or Escape closes it.
+		bool screen_rebuilds_and_closes( cm::CmScreen& screen, cm_store_t& store, Ui& ui, Events& events ) {
 			// the store catching up rebuilds the open browser at its next frame.
 			const std::uint32_t builds   = screen.builds( );
 			const std::uint32_t revision = store.m_store.revision( );
@@ -506,6 +522,11 @@ namespace p2sr::tests {
 			screen.key( 81 );
 			const bool escaped = !screen.showing( ) && !ui.showing( cm::CmScreen::screen_id );
 
+			return rebuilt && left && escaped;
+		}
+
+		// the console's play selects a chamber; a coop one needs a partner first.
+		bool screen_plays_from_console( cm::CmScreen& screen, cm_actions_log_t& log ) {
 			// the console's play and a session's next chamber select the chamber in the player's mode;
 			// a coop one says it needs a partner and doesn't start until there is one.
 			const std::size_t run_modes = log.m_run_modes;
@@ -521,9 +542,47 @@ namespace p2sr::tests {
 			const bool console = alone && partnered && single && !screen.play_map( "nope" ) &&
 			                     log.m_run_modes == run_modes;
 
+			return console;
+		}
+
+		// keys, actions, toggles, remembering for Continue, and building only
+		// when the store or the chapter changed, with no frame while closed.
+		bool test_cm_screen( ) {
+			cm_store_t store;
+
+			if( !store.fill( ) )
+				return false;
+
+			Ui               ui;
+			Config           config;
+			Events           events;
+			cm_actions_log_t log;
+			log.m_values[ static_cast< std::size_t >( feature_t::auto_demos ) ] = 1;
+			const setting_id_t last = config.add( { menu::MenuScreen::last_chamber_setting, "client", "Menu",
+			                                        "Last chamber", "", setting_type_t::text, 0.0, 0.0, 0.0, "" } );
+			config.set_text( last, "sp_a1_intro3" );
+
+			cm::CmScreen            screen;
+			cm::CmScreen::sources_t sources{ };
+			sources.m_ui      = &ui;
+			sources.m_store   = &store.m_store;
+			sources.m_config  = &config;
+			sources.m_events  = &events;
+			sources.m_actions = log.actions( );
+
+			if( !screen.install( sources ) || events.listener_count( event_t::frame ) != 0 )
+				return false;
+
+			const std::string expected =
+			    "play:sp_a1_intro2 set:pb_ghost=1 set:auto_restart=1 set:auto_demos=0 practice:sp_a1_intro4 ";
+			const bool moves    = screen_opens_and_moves( screen, ui, events );
+			const bool acts     = screen_plays_and_toggles( screen, config, last, log, expected );
+			const bool rebuilds = screen_rebuilds_and_closes( screen, store, ui, events );
+			const bool console  = screen_plays_from_console( screen, log );
+
 			screen.remove( );
-			return opened && closed && once && down && top && next && back && searched && coop && remembered && ghost &&
-			       switches && practiced && log.m_log.find( expected ) == 0 && rebuilt && left && escaped && console &&
+
+			return moves && acts && rebuilds && console && log.m_log.find( expected ) == 0 &&
 			       events.listener_count( event_t::mode_changed ) == 0;
 		}
 
@@ -665,34 +724,13 @@ namespace p2sr::tests {
 			return first && quick && settled && plain && started && unique && drifts && stopped && still;
 		}
 
-		// the panel's Compare against dropdown is the timer's setting:
-		// hidden without it, and a pick or a step changes the timer's comparison.
-		bool test_cm_compare( ) {
-			cm_store_t store;
-
-			if( !store.fill( ) )
-				return false;
-
-			Ui                      ui;
-			Config                  config;
-			Events                  events;
-			cm_actions_log_t        log;
-			cm::CmScreen            screen;
-			cm::CmScreen::sources_t sources{ };
-			sources.m_ui      = &ui;
-			sources.m_store   = &store.m_store;
-			sources.m_config  = &config;
-			sources.m_events  = &events;
-			sources.m_actions = log.actions( );
-
-			if( !screen.install( sources ) || !screen.open( ) )
-				return false;
-
+		// the row is hidden without a timer, and lists the comparisons with one; a pick applies.
+		bool compare_row_lists_and_picks( cm::CmScreen& screen, Events& events, Config& config, cm_store_t& store,
+		                                  timer::Timer& timer ) {
 			const bool hidden = screen.panel( ).comparison_text( )[ 0 ] == '\0' &&
 			                    !screen.panel( ).choose_comparison( 0 ) && !screen.panel( ).dropdown( ).open( 0 );
 			screen.close( );
 
-			timer::Timer           timer;
 			timer::timer_sources_t timer_sources{ &events, &store.m_store, nullptr };
 			timer_sources.m_config = &config;
 
@@ -714,6 +752,12 @@ namespace p2sr::tests {
 			                    timer.comparison( ) == timer::comparison_t::world_record &&
 			                    !screen.panel( ).dropdown( ).showing( );
 
+			return all_checks( "compare row", { hidden, shown, listed, picked } );
+		}
+
+		// the arrows step through the comparisons; a change elsewhere shows on reopening.
+		bool compare_row_steps( cm::CmScreen& screen, timer::Timer& timer, Config& config ) {
+			const auto owner = static_cast< std::int32_t >( config.find( timer::compare_setting ) );
 			// Right on the closed row steps to the chosen board run, then wraps
 			// to the first entry; Left goes back.
 			screen.panel( ).dropdown( ).key( owner, ui_key::right );
@@ -732,18 +776,13 @@ namespace p2sr::tests {
 			const bool reopened = screen.open( ) &&
 			                      std::strcmp( screen.panel( ).comparison_text( ), "Best segments" ) == 0;
 			screen.close( );
-			timer.remove( );
 
-			if( !( hidden && shown && listed && picked && stepped && back && reopened ) )
-				std::printf( "  hidden=%d shown=%d listed=%d picked=%d stepped=%d back=%d reopened=%d\n", hidden, shown,
-				             listed, picked, stepped, back, reopened );
-
-			return hidden && shown && listed && picked && stepped && back && reopened;
+			return all_checks( "compare steps", { stepped, back, reopened } );
 		}
 
-		// every action has a key: P practises, 1 and 2 open the tabs, C switches vs PB and WR, and Tab walks
-		// the run settings that can change (not auto_restart), where the arrows, Enter and Escape are the panel's.
-		bool test_cm_keys( ) {
+		// the panel's Compare against dropdown is the timer's setting:
+		// hidden without it, and a pick or a step changes the timer's comparison.
+		bool test_cm_compare( ) {
 			cm_store_t store;
 
 			if( !store.fill( ) )
@@ -753,20 +792,28 @@ namespace p2sr::tests {
 			Config                  config;
 			Events                  events;
 			cm_actions_log_t        log;
-			timer::Timer            timer;
-			timer::timer_sources_t  timer_sources{ &events, &store.m_store, nullptr };
 			cm::CmScreen            screen;
 			cm::CmScreen::sources_t sources{ };
-			timer_sources.m_config = &config;
-			sources.m_ui           = &ui;
-			sources.m_store        = &store.m_store;
-			sources.m_config       = &config;
-			sources.m_events       = &events;
-			sources.m_actions      = log.actions( );
+			sources.m_ui      = &ui;
+			sources.m_store   = &store.m_store;
+			sources.m_config  = &config;
+			sources.m_events  = &events;
+			sources.m_actions = log.actions( );
+			timer::Timer timer;
 
-			if( !timer.install( timer_sources ) || !screen.install( sources ) || !screen.open( ) )
+			if( !screen.install( sources ) || !screen.open( ) )
 				return false;
 
+			const bool listed  = compare_row_lists_and_picks( screen, events, config, store, timer );
+			const bool stepped = listed && compare_row_steps( screen, timer, config );
+			screen.close( );
+			timer.remove( );
+
+			return stepped;
+		}
+
+		// P practises, 1 opens the runs tab and C switches what the delta compares against.
+		bool keys_reach_the_actions( cm::CmScreen& screen, cm_actions_log_t& log, timer::Timer& timer ) {
 			cm::ChamberPanel& panel = screen.panel( );
 			screen.key( ui_key::p );
 			screen.key( ui_key::w );
@@ -783,6 +830,12 @@ namespace p2sr::tests {
 			screen.key( ui_key::c );
 			const bool versus = versus_wr && timer.comparison( ) == timer::comparison_t::personal_best;
 
+			return all_checks( "keys actions", { practised, tabs, versus } );
+		}
+
+		// Tab walks the run settings that can change; the arrows, Enter and Escape are then the panel's.
+		bool keys_walk_the_run_settings( cm::CmScreen& screen, cm_actions_log_t& log, timer::Timer& timer ) {
+			cm::ChamberPanel& panel = screen.panel( );
 			// Tab: Compare against, the ghost, then Record demo; past the end
 			// back to the list. Shift+Tab from the list starts at the end.
 			log.m_log.clear( );
@@ -814,17 +867,41 @@ namespace p2sr::tests {
 			screen.key( ui_key::escape );
 			const bool closed = !screen.showing( );
 
+			return all_checks( "keys settings",
+			                   { compare, stepped, ghost, record, out, last, top, opened, back, closed } );
+		}
+
+		// every action has a key: P practises, 1 and 2 open the tabs, C switches vs PB and WR, and Tab walks
+		// the run settings that can change (not auto_restart), where the arrows, Enter and Escape are the panel's.
+		bool test_cm_keys( ) {
+			cm_store_t store;
+
+			if( !store.fill( ) )
+				return false;
+
+			Ui                      ui;
+			Config                  config;
+			Events                  events;
+			cm_actions_log_t        log;
+			timer::Timer            timer;
+			timer::timer_sources_t  timer_sources{ &events, &store.m_store, nullptr };
+			cm::CmScreen            screen;
+			cm::CmScreen::sources_t sources{ };
+			timer_sources.m_config = &config;
+			sources.m_ui           = &ui;
+			sources.m_store        = &store.m_store;
+			sources.m_config       = &config;
+			sources.m_events       = &events;
+			sources.m_actions      = log.actions( );
+
+			if( !timer.install( timer_sources ) || !screen.install( sources ) || !screen.open( ) )
+				return false;
+
+			const bool actions  = keys_reach_the_actions( screen, log, timer );
+			const bool settings = keys_walk_the_run_settings( screen, log, timer );
 			timer.remove( );
 
-			if( !( practised && tabs && versus && compare && stepped && ghost && record && out && last && top &&
-			       opened && back && closed ) )
-				std::printf( "  practised=%d tabs=%d versus=%d compare=%d stepped=%d ghost=%d record=%d out=%d last=%d "
-				             "top=%d opened=%d back=%d closed=%d log=%s\n",
-				             practised, tabs, versus, compare, stepped, ghost, record, out, last, top, opened, back,
-				             closed, log.m_log.c_str( ) );
-
-			return practised && tabs && versus && compare && stepped && ghost && record && out && last && top &&
-			       opened && back && closed;
+			return actions && settings;
 		}
 
 		// the legality gate's words and the upload decision: only a
@@ -919,20 +996,11 @@ namespace p2sr::tests {
 			return pills && single && unsaved;
 		}
 
-		// the panel's model: a new PB or not, golds, missing board data, an
-		// attempt that wasn't saved and why, the boards line, the next chamber.
-		bool test_cm_finish_view( ) {
-			// Entry a gold, Button 0.30 off its gold, Exit a first gold.
-			timer::live_split_t splits[ 3 ]{ { { "Entry", 112 }, 112, no_time, 118, true },
-			                                 { { "Button", 310 }, 198, no_time, 180, false },
-			                                 { { "Exit", 565 }, 255, no_time, no_time, true } };
-
-			// a legal new PB with the boards known.
-			cm::finish_input_t input{ };
+		// a legal new PB with the boards known, each split against a comparison.
+		bool finish_view_of_a_new_pb( cm::finish_input_t& input, cm::finish_view_t& view ) {
 			input.m_map         = "sp_a1_intro3";
 			input.m_ticks       = 565;
 			input.m_previous_pb = 600;
-			input.m_splits      = splits;
 			input.m_split_count = 3;
 			input.m_sum_of_best = 530;
 			input.m_check       = { false, true, false, 0 };
@@ -940,7 +1008,6 @@ namespace p2sr::tests {
 			input.m_guarded     = true;
 			input.m_board_known = true;
 			input.m_board       = { 500, 142 };
-			cm::finish_view_t view{ };
 			cm::build_finish( input, view );
 			const std::int32_t intro3 = cm::map_index( "sp_a1_intro3" );
 			const bool pb = view.m_index == intro3 && text_is( view.m_eyebrow, "Chamber 03 \xC2\xB7 Chapter 1" ) &&
@@ -981,6 +1048,12 @@ namespace p2sr::tests {
 			                        text_is( view.m_gap, dash ) && view.m_splits[ 1 ].m_behind &&
 			                        text_is( view.m_splits[ 1 ].m_delta, "+0.16" ) && !view.m_splits[ 0 ].m_compared;
 
+			return pb && rows && compared && against_pb;
+		}
+
+		// practice, a slower run, the first finish and a run with cheats.
+		bool finish_view_of_other_runs( cm::finish_input_t& input, cm::finish_view_t& view,
+		                                timer::live_split_t ( &splits )[ 3 ] ) {
 			// a practice attempt: no gold count, no sum of best, no
 			// split lit.
 			cm::finish_input_t practice_input = input;
@@ -1028,6 +1101,11 @@ namespace p2sr::tests {
 			                     text_is( view.m_boards, "Not submitted to the boards" ) && !view.m_boards_problem &&
 			                     view.m_split_count == 1 && !view.m_splits[ 0 ].m_gold;
 
+			return practice && slower && first && cheated;
+		}
+
+		// the boards line, coop guests, the next chamber and a recorded partner's wait.
+		bool finish_view_of_boards_and_next( cm::finish_input_t& input, cm::finish_view_t& view ) {
 			// the same without the guard: the panel says the game may still submit it.
 			input.m_guarded = false;
 			cm::build_finish( input, view );
@@ -1080,8 +1158,25 @@ namespace p2sr::tests {
 			cm::build_finish( input, view );
 			const bool waited = view.m_partner_waited && text_is( view.m_partner_wait, "12.00" );
 
-			return pb && rows && compared && against_pb && practice && slower && first && cheated && unguarded &&
-			       marked && test && guest && last && workshop && no_wait && waited;
+			return unguarded && marked && test && guest && last && workshop && no_wait && waited;
+		}
+
+		// the panel's model: a new PB or not, golds, missing board data, an
+		// attempt that wasn't saved and why, the boards line, the next chamber.
+		// the panel's model: a new PB or not, golds, missing board data, an attempt that wasn't saved and why.
+		bool test_cm_finish_view( ) {
+			// Entry a gold, Button 0.30 off its gold, Exit a first gold.
+			timer::live_split_t splits[ 3 ]{ { { "Entry", 112 }, 112, no_time, 118, true },
+			                                 { { "Button", 310 }, 198, no_time, 180, false },
+			                                 { { "Exit", 565 }, 255, no_time, no_time, true } };
+			cm::finish_input_t  input{ };
+			cm::finish_view_t   view{ };
+			input.m_splits = splits;
+
+			const bool new_pb = finish_view_of_a_new_pb( input, view );
+			const bool others = finish_view_of_other_runs( input, view, splits );
+
+			return finish_view_of_boards_and_next( input, view ) && new_pb && others;
 		}
 
 		// what the panel's buttons did, in order.
@@ -1094,6 +1189,65 @@ namespace p2sr::tests {
 		bool finish_action( void* context, const char* name ) {
 			static_cast< finish_log_t* >( context )->m_log += std::string( name ) + ";";
 			return true;
+		}
+
+		// the finish screen's actions, logged by name.
+		bool log_restart( void* context ) {
+			return finish_action( context, "restart" );
+		}
+
+		bool log_leave( void* context ) {
+			return finish_action( context, "leave" );
+		}
+
+		bool log_next( void* context, const char* map ) {
+			return finish_action( context, ( std::string( "next " ) + map ).c_str( ) );
+		}
+
+		bool log_watch( void* context, const char* title ) {
+			return finish_action( context, ( std::string( "watch " ) + title ).c_str( ) );
+		}
+
+		bool log_watch_only( void* context, const char* ) {
+			return finish_action( context, "watch" );
+		}
+
+		bool log_watch_board( void* context, const char* map, std::int64_t demo ) {
+			return finish_action( context, ( std::string( "watch " ) + map + " " + std::to_string( demo ) ).c_str( ) );
+		}
+
+		bool log_pause( void* context ) {
+			finish_action( context, "pause" );
+			return static_cast< finish_log_t* >( context )->m_can_pause;
+		}
+
+		void log_resume( void* context ) {
+			finish_action( context, "resume" );
+		}
+
+		bool log_paused( void* context ) {
+			return static_cast< finish_log_t* >( context )->m_paused;
+		}
+
+		void boards_panel( void* context, const char* map, boards::board_panel_t& panel ) {
+			static_cast< boards::Boards* >( context )->panel( map, panel );
+		}
+
+		// the comparisons as the client's timer would build them: the golds added up, and the WR without its Button split.
+		std::size_t fake_comparison( void*, timer::comparison_t comparison, split_t* splits, std::size_t capacity,
+		                             std::int32_t& final_ticks ) {
+			final_ticks = comparison == timer::comparison_t::best_segments  ? 540
+			              : comparison == timer::comparison_t::world_record ? 500
+			                                                                : no_time;
+
+			if( capacity < 2 || final_ticks == no_time )
+				return 0;
+
+			splits[ 0 ] = { "Entry", comparison == timer::comparison_t::best_segments ? 110 : 120 };
+			splits[ 1 ] = comparison == timer::comparison_t::best_segments ? split_t{ "Button", 300 }
+			                                                               : split_t{ "Exit", 500 };
+
+			return 2;
 		}
 
 		// the Splits tab opens at the timer's Compare against, and a
@@ -1113,22 +1267,8 @@ namespace p2sr::tests {
 				return false;
 
 			// the comparisons as the client's timer would build them: the
-			// golds added up, and the WR without its Button split.
 			cm::finish_actions_t actions{ };
-			actions.m_comparison = []( void*, timer::comparison_t comparison, split_t* splits, std::size_t capacity,
-			                           std::int32_t& final_ticks ) -> std::size_t {
-				final_ticks = comparison == timer::comparison_t::best_segments  ? 540
-				              : comparison == timer::comparison_t::world_record ? 500
-				                                                                : no_time;
-				if( capacity < 2 || final_ticks == no_time )
-					return 0;
-
-				splits[ 0 ] = { "Entry", comparison == timer::comparison_t::best_segments ? 110 : 120 };
-				splits[ 1 ] = comparison == timer::comparison_t::best_segments ? split_t{ "Button", 300 }
-				                                                               : split_t{ "Exit", 500 };
-
-				return 2;
-			};
+			actions.m_comparison = fake_comparison;
 
 			cm::CmFinishScreen screen;
 
@@ -1175,44 +1315,24 @@ namespace p2sr::tests {
 			return defaulted && picked && refused && reopened;
 		}
 
-		// the screen opens with a finish, its keys and buttons reach the
-		// client, it closes with the map, and Next chamber, Main menu and a
-		// picked chamber act only once the game is at its menu.
-		bool test_cm_finish_screen( ) {
-			Ui                   ui;
-			Events               events;
-			finish_log_t         log;
-			cm::CmFinishScreen   screen;
-			cm::finish_actions_t actions{ };
-			actions.m_context = &log;
-			actions.m_restart = []( void* context ) { return finish_action( context, "restart" ); };
-			actions.m_next    = []( void* context, const char* map ) {
-                return finish_action( context, ( std::string( "next " ) + map ).c_str( ) );
-			};
+		// one frame with the game in that state.
+		void step_frame( Events& events, game_state_t& state ) {
+			events.dispatch( frame_event_t{ 0, 0.0f, &state } );
+		}
 
-			actions.m_leave = []( void* context ) { return finish_action( context, "leave" ); };
-			actions.m_watch = []( void* context, const char* title ) {
-				return finish_action( context, ( std::string( "watch " ) + title ).c_str( ) );
-			};
+		// leaves the map, waits two frames at the menu, then the map is loaded again.
+		void pass_through_menu( Events& events, game_state_t& state, const char* map ) {
+			step_frame( events, state );
+			state.m_map[ 0 ] = '\0';
+			step_frame( events, state );
+			step_frame( events, state );
+			copy_text( state.m_map, map );
+		}
 
-			if( !screen.install( { &ui, &events, actions } ) || events.listener_count( event_t::frame ) != 0 )
-				return false;
-
-			cm::finish_input_t input{ };
-			input.m_map         = "sp_a1_intro3";
-			input.m_ticks       = 565;
-			input.m_previous_pb = no_time;
-			input.m_check       = { false, true, false, 0 };
-			input.m_saved       = true;
-			input.m_guarded     = true;
-			cm::finish_view_t view{ };
-			cm::build_finish( input, view );
-
-			game_state_t state{ };
-			copy_text( state.m_map, "sp_a1_intro3" );
-			state.m_challenge_mode = true;
-			const auto frame       = [ & ] { events.dispatch( frame_event_t{ 0, 0.0f, &state } ); };
-
+		// opened, the columns move by the arrows, and N leaves before the next chamber starts.
+		bool finish_screen_opens_and_goes_on( cm::CmFinishScreen& screen, Ui& ui, Events& events, finish_log_t& log,
+		                                      const cm::finish_view_t& view, game_state_t& state ) {
+			const auto frame = [ & ] { step_frame( events, state ); };
 			// opened without a demo: the summary has the focus, so Enter
 			// restarts; the arrows move between the columns and stop at the ends.
 			const bool opened = screen.open( view, false ) && screen.showing( ) &&
@@ -1246,6 +1366,13 @@ namespace p2sr::tests {
 			                  events.listener_count( event_t::frame ) == 0;
 			copy_text( state.m_map, "sp_a1_intro3" );
 
+			return all_checks( "finish screen", { opened, right, left, no_demo, next } );
+		}
+
+		// Enter and R restart, W watches the demo from the menu, a loading map closes, M goes to the menu.
+		bool finish_screen_restarts_and_watches( cm::CmFinishScreen& screen, Ui& ui, Events& events, finish_log_t& log,
+		                                         const cm::finish_view_t& view, game_state_t& state ) {
+			const auto frame = [ & ] { step_frame( events, state ); };
 			// Enter on the summary and R restart; W watches this attempt's
 			// demo when it was recorded: it leaves the map, and the demo plays
 			// from the menu, where the game doesn't stop it at once.
@@ -1286,6 +1413,14 @@ namespace p2sr::tests {
 			frame( );
 			const bool main_menu = log.m_log == "leave;" && events.listener_count( event_t::frame ) == 0;
 
+			return all_checks( "finish screen", { keys, closed, menu, main_menu } );
+		}
+
+		// a session from Practice goes back there, and a coop guest only restarts.
+		bool finish_screen_returns_and_serves_guests( cm::CmFinishScreen& screen, Events& events, finish_log_t& log,
+		                                              cm::finish_input_t& input, cm::finish_view_t& view,
+		                                              game_state_t& state ) {
+			const auto frame = [ & ] { step_frame( events, state ); };
 			// a session started from Practice goes back there once the
 			// demo this screen played has ended, and then to the browser again.
 			screen.set_chamber_list( cm::chamber_list_t::practice );
@@ -1320,18 +1455,48 @@ namespace p2sr::tests {
 			const bool escaped = !screen.showing( ) && log.m_log == "restart;";
 
 			screen.remove( );
-			const bool results[]{ opened, right,     left,       no_demo, next,      keys,   closed,
-			                      menu,   main_menu, watch_back, guest,   restarted, escaped };
-			bool       all = !screen.open( view, true );
 
-			for( std::size_t index = 0; index < sizeof( results ) / sizeof( results[ 0 ] ); ++index ) {
-				if( !results[ index ] )
-					std::printf( "  finish screen check %zu failed\n", index );
+			return all_checks( "finish screen", { watch_back, guest, restarted, escaped } );
+		}
 
-				all = all && results[ index ];
-			}
+		// the screen opens with a finish, its keys and buttons reach the
+		// client, it closes with the map, and Next chamber, Main menu and a
+		// picked chamber act only once the game is at its menu.
+		bool test_cm_finish_screen( ) {
+			Ui                   ui;
+			Events               events;
+			finish_log_t         log;
+			cm::CmFinishScreen   screen;
+			cm::finish_actions_t actions{ };
+			actions.m_context = &log;
+			actions.m_restart = log_restart;
+			actions.m_next    = log_next;
+			actions.m_leave   = log_leave;
+			actions.m_watch   = log_watch;
 
-			return all;
+			if( !screen.install( { &ui, &events, actions } ) || events.listener_count( event_t::frame ) != 0 )
+				return false;
+
+			cm::finish_input_t input{ };
+			input.m_map         = "sp_a1_intro3";
+			input.m_ticks       = 565;
+			input.m_previous_pb = no_time;
+			input.m_check       = { false, true, false, 0 };
+			input.m_saved       = true;
+			input.m_guarded     = true;
+			cm::finish_view_t view{ };
+			cm::build_finish( input, view );
+			game_state_t state{ };
+			copy_text( state.m_map, "sp_a1_intro3" );
+			state.m_challenge_mode = true;
+
+			const bool opens    = finish_screen_opens_and_goes_on( screen, ui, events, log, view, state );
+			const bool restarts = finish_screen_restarts_and_watches( screen, ui, events, log, view, state );
+			const bool returns  = finish_screen_returns_and_serves_guests( screen, events, log, input, view, state );
+
+			screen.remove( );
+
+			return opens && restarts && returns && !screen.open( view, true );
 		}
 
 		bool test_cm_finish_board( ) {
@@ -1420,52 +1585,28 @@ namespace p2sr::tests {
 			return rows.empty( ) && !list.m_has_friends;
 		}
 
-		bool test_cm_finish_tabs( ) {
-			cm_store_t store;
-			auto       boards = std::make_unique< boards::Boards >( );
-			if( !store.fill( ) || !boards->install( { } ) )
-				return false;
+		// one run on the map's board, of the runner with that id.
+		void set_finish_board( boards::Boards& boards, const char* map, const char* id ) {
+			boards.set_board( map, { finish_entry( id, 2300, 1 ) }, board_status_t::ok,
+			                  leaderboard::source_t::new_boards, 0 );
+		}
 
-			boards->set_steam_id( 10 );
-			const auto set = [ & ]( const char* map, const char* id ) {
-				boards->set_board( map, { finish_entry( id, 2300, 1 ) }, board_status_t::ok,
-				                   leaderboard::source_t::new_boards, 0 );
-			};
+		bool finish_tabs_friends( void*, std::vector< std::uint64_t >& ids ) {
+			ids = { 12, 11 };
+			return true;
+		}
 
-			set( "sp_a1_intro3", "11" );
-			set( "sp_a1_intro4", "12" );
-			Ui                 ui;
-			Events             events;
-			cm::CmFinishScreen screen;
-			cm::cm_actions_t   browser{ };
-			browser.m_context     = boards.get( );
-			browser.m_board_panel = []( void* context, const char* map, boards::board_panel_t& panel ) {
-				static_cast< boards::Boards* >( context )->panel( map, panel );
-			};
+		void finish_tabs_panel( void* context, const char* map, boards::board_panel_t& panel ) {
+			static_cast< boards::Boards* >( context )->panel( map, panel );
+		}
 
-			browser.m_board_revision = []( void* context ) {
-				return static_cast< boards::Boards* >( context )->revision( );
-			};
+		std::uint32_t finish_tabs_revision( void* context ) {
+			return static_cast< boards::Boards* >( context )->revision( );
+		}
 
-			cm::finish_actions_t actions{ };
-			actions.m_friend_ids = []( void*, std::vector< std::uint64_t >& ids ) {
-				ids = { 12, 11 };
-				return true;
-			};
-
-			Config config;
-
-			if( !screen.install( { &ui, &events, actions, &store.m_store, browser, boards.get( ), &config } ) )
-				return false;
-
-			cm::finish_input_t input{ };
-			input.m_map         = "sp_a1_intro3";
-			input.m_ticks       = 1320;
-			input.m_previous_pb = 1464;
-			input.m_saved       = false;
-			cm::finish_view_t view{ };
-			cm::build_finish( input, view );
-
+		// the board opens at the chosen place; WR and the friends filter move and keep it.
+		bool finish_board_starts_where_chosen( cm::CmFinishScreen& screen, Config& config,
+		                                       const cm::finish_view_t& view, const cm::finish_input_t& input ) {
 			if( !screen.open( view, true ) || screen.board_tab( ) != cm::finish_board_tab_t::leaderboard ||
 			    screen.friends_only( ) || screen.board_cursor( ) != 1 || screen.board_count( ) != 2 ||
 			    screen.board_rows( )[ 0 ].m_profile != 11 || screen.board_rows( )[ 1 ].m_ticks != input.m_previous_pb )
@@ -1492,7 +1633,13 @@ namespace p2sr::tests {
 			if( screen.board_cursor( ) != 0 || screen.board_count( ) != 1 || screen.board_rows( )[ 0 ].m_profile != 12 )
 				return false;
 
-			set( "sp_a1_intro4", "11" );
+			return true;
+		}
+
+		// a level pick and a newer answer show on the board, and Tab swaps it with the run's splits.
+		bool finish_board_follows_levels( cm::CmFinishScreen& screen, Events& events, boards::Boards& boards,
+		                                  const cm::finish_input_t& input ) {
+			set_finish_board( boards, "sp_a1_intro4", "11" );
 			game_state_t state{ };
 			copy_text( state.m_map, input.m_map );
 			events.dispatch( frame_event_t{ 0, 0.0f, &state } );
@@ -1512,8 +1659,13 @@ namespace p2sr::tests {
 			    screen.board_count( ) != 1 || screen.board_rows( )[ 0 ].m_run )
 				return false;
 
+			return true;
+		}
+
+		// a chamber with no PB or matching friends still opens the whole board from WR.
+		bool finish_board_without_friends( cm::CmFinishScreen& screen, boards::Boards& boards ) {
 			// No PB or matching friends here. WR still opens the full board.
-			set( "sp_a1_intro5", "77" );
+			set_finish_board( boards, "sp_a1_intro5", "77" );
 			screen.pick_level( 4 );
 
 			if( screen.board_count( ) != 0 )
@@ -1524,26 +1676,53 @@ namespace p2sr::tests {
 			if( screen.friends_only( ) || screen.board_count( ) != 1 )
 				return false;
 
+			return true;
+		}
+
+		bool test_cm_finish_tabs( ) {
+			cm_store_t store;
+			auto       boards = std::make_unique< boards::Boards >( );
+			if( !store.fill( ) || !boards->install( { } ) )
+				return false;
+
+			boards->set_steam_id( 10 );
+			set_finish_board( *boards, "sp_a1_intro3", "11" );
+			set_finish_board( *boards, "sp_a1_intro4", "12" );
+			Ui                 ui;
+			Events             events;
+			cm::CmFinishScreen screen;
+			cm::cm_actions_t   browser{ };
+			browser.m_context        = boards.get( );
+			browser.m_board_panel    = finish_tabs_panel;
+			browser.m_board_revision = finish_tabs_revision;
+
+			cm::finish_actions_t actions{ };
+			actions.m_friend_ids = finish_tabs_friends;
+
+			Config config;
+
+			if( !screen.install( { &ui, &events, actions, &store.m_store, browser, boards.get( ), &config } ) )
+				return false;
+
+			cm::finish_input_t input{ };
+			input.m_map         = "sp_a1_intro3";
+			input.m_ticks       = 1320;
+			input.m_previous_pb = 1464;
+			input.m_saved       = false;
+			cm::finish_view_t view{ };
+			cm::build_finish( input, view );
+
+			if( !finish_board_starts_where_chosen( screen, config, view, input ) ||
+			    !finish_board_follows_levels( screen, events, *boards, input ) ||
+			    !finish_board_without_friends( screen, *boards ) )
+				return false;
+
 			screen.close( );
 			return screen.open( view, true ) && screen.friends_only( ) && screen.board_cursor( ) == 1;
 		}
 
-		// a coop board on the finish screen: each player's Video and
-		// Practice with this partner pass that player; practice leaves the
-		// map first, and waits while the client learns the player's robot.
-		bool test_cm_finish_coop_players( ) {
-			cm_store_t store;
-
-			if( !store.fill( ) )
-				return false;
-
-			Ui     ui;
-			Events events;
-
-			auto boards = std::make_unique< boards::Boards >( );
-			if( !boards->install( { } ) )
-				return false;
-
+		// Doors' board: four runs of two players, the orange one with a demo and a video.
+		void set_doors_board( boards::Boards& boards ) {
 			std::vector< leaderboard::board_entry_t > entries;
 
 			for( int rank = 1; rank <= 4; ++rank ) {
@@ -1558,69 +1737,66 @@ namespace p2sr::tests {
 				entries.push_back( entry );
 			}
 
-			boards->set_board( "mp_coop_doors", entries, board_status_t::ok, leaderboard::source_t::new_boards, 0 );
+			boards.set_board( "mp_coop_doors", entries, board_status_t::ok, leaderboard::source_t::new_boards, 0 );
+		}
 
-			struct log_t {
-				finish_log_t        m_finish;
-				boards::Boards*     m_boards;
-				cm::partner_ready_t m_ready{ cm::partner_ready_t::ready };
-				std::uint32_t       m_revision{ 1 };
-			} log{ { }, boards.get( ) };
+		// what the coop finish screen asked for, and what the boards answer.
+		struct finish_coop_log_t {
+			finish_log_t        m_finish;
+			boards::Boards*     m_boards;
+			cm::partner_ready_t m_ready{ cm::partner_ready_t::ready };
+			std::uint32_t       m_revision{ 1 };
+		};
 
-			cm::finish_actions_t actions{ };
-			actions.m_context = &log.m_finish;
-			actions.m_leave   = []( void* context ) { return finish_action( context, "leave" ); };
+		void finish_coop_panel( void* context, const char* map, boards::board_panel_t& panel ) {
+			static_cast< finish_coop_log_t* >( context )->m_boards->panel( map, panel );
+		}
+
+		std::uint32_t finish_coop_revision( void* context ) {
+			return static_cast< finish_coop_log_t* >( context )->m_revision;
+		}
+
+		bool finish_coop_video( void* context, const char* map, std::int32_t row, std::int32_t runner ) {
+			const std::string asked = std::string( "video " ) + map + " " + std::to_string( row ) + " " +
+			                          std::to_string( runner );
+
+			return finish_action( &static_cast< finish_coop_log_t* >( context )->m_finish, asked.c_str( ) );
+		}
+
+		bool finish_coop_offered( void* ) {
+			return true;
+		}
+
+		cm::partner_ready_t finish_coop_ready( void* context, const char*, std::int64_t demo ) {
+			auto* log = static_cast< finish_coop_log_t* >( context );
+			finish_action( &log->m_finish, ( "ready? " + std::to_string( demo ) ).c_str( ) );
+
+			return log->m_ready;
+		}
+
+		bool finish_coop_practice( void* context, const char* map, std::int64_t demo ) {
+			return finish_action( &static_cast< finish_coop_log_t* >( context )->m_finish,
+			                      ( std::string( "practice " ) + map + " " + std::to_string( demo ) ).c_str( ) );
+		}
+
+		cm::cm_actions_t finish_coop_browser( finish_coop_log_t& log ) {
 			cm::cm_actions_t browser{ };
-			browser.m_context     = &log;
-			browser.m_board_panel = []( void* context, const char* map, boards::board_panel_t& panel ) {
-				static_cast< log_t* >( context )->m_boards->panel( map, panel );
-			};
+			browser.m_context          = &log;
+			browser.m_board_panel      = finish_coop_panel;
+			browser.m_board_revision   = finish_coop_revision;
+			browser.m_watch_video      = finish_coop_video;
+			browser.m_partner_offered  = finish_coop_offered;
+			browser.m_partner_ready    = finish_coop_ready;
+			browser.m_practice_partner = finish_coop_practice;
 
-			browser.m_board_revision = []( void* context ) { return static_cast< log_t* >( context )->m_revision; };
-			browser.m_watch_video    = []( void* context, const char* map, std::int32_t row, std::int32_t runner ) {
-                return finish_action(
-                    &static_cast< log_t* >( context )->m_finish,
-                    ( std::string( "video " ) + map + " " + std::to_string( row ) + " " + std::to_string( runner ) )
-                        .c_str( ) );
-			};
-
-			browser.m_partner_offered = []( void* ) { return true; };
-			browser.m_partner_ready   = []( void* context, const char*, std::int64_t demo ) {
-                auto* log = static_cast< log_t* >( context );
-                finish_action( &log->m_finish, ( "ready? " + std::to_string( demo ) ).c_str( ) );
-
-                return log->m_ready;
-			};
-
-			browser.m_practice_partner = []( void* context, const char* map, std::int64_t demo ) {
-				return finish_action( &static_cast< log_t* >( context )->m_finish,
-				                      ( std::string( "practice " ) + map + " " + std::to_string( demo ) ).c_str( ) );
-			};
-
-			cm::CmFinishScreen screen;
-
-			if( !screen.install( { &ui, &events, actions, &store.m_store, browser, boards.get( ) } ) )
-				return false;
-
-			// the store's own PB on Doors is the board's first place, so the
-			// board's runs are one place lower; the run itself is no PB.
-			cm::finish_input_t input{ };
-			input.m_map   = "mp_coop_doors";
-			input.m_ticks = 9000;
-			input.m_saved = true;
-			cm::finish_view_t view{ };
-			cm::build_finish( input, view );
-			game_state_t state{ };
-			copy_text( state.m_map, "mp_coop_doors" );
-			const auto frame   = [ & ] { events.dispatch( frame_event_t{ 0, 0.0f, &state } ); };
-			const auto to_menu = [ & ] {
-				frame( );
-				state.m_map[ 0 ] = '\0';
-				frame( );
-				frame( );
-				copy_text( state.m_map, "mp_coop_doors" );
-			};
-
+			return browser;
+		}
+		// a coop board on the finish screen: each player's Video and
+		// each player's video passes that player; practice leaves the map first, and waits for the robot.
+		bool finish_coop_video_and_practice( cm::CmFinishScreen& screen, Events& events, finish_coop_log_t& log,
+		                                     const cm::finish_view_t& view, game_state_t& state ) {
+			const auto frame   = [ & ] { step_frame( events, state ); };
+			const auto to_menu = [ & ] { pass_through_menu( events, state, "mp_coop_doors" ); };
 			screen.open( view, true );
 			screen.jump_board( true );
 			const auto& rows  = screen.board_rows( );
@@ -1640,6 +1816,14 @@ namespace p2sr::tests {
 			to_menu( );
 			const bool practised = log.m_finish.m_log == "ready? 603;leave;practice mp_coop_doors 603;";
 
+			return all_checks( "finish coop players", { shown, videos, left, practised } );
+		}
+
+		// a robot not yet known waits for the boards, and a coop guest has no practice.
+		bool finish_coop_waits_and_guests( cm::CmFinishScreen& screen, Events& events, finish_coop_log_t& log,
+		                                   cm::finish_input_t& input, cm::finish_view_t& view, game_state_t& state ) {
+			const auto frame   = [ & ] { step_frame( events, state ); };
+			const auto to_menu = [ & ] { pass_through_menu( events, state, "mp_coop_doors" ); };
 			// a robot not yet known: it stays, and goes once the boards answer.
 			log.m_finish.m_log.clear( );
 			log.m_ready = cm::partner_ready_t::waiting;
@@ -1667,89 +1851,61 @@ namespace p2sr::tests {
 			const bool guest = screen.showing( ) && log.m_finish.m_log.empty( );
 			screen.remove( );
 
-			const bool results[]{ shown, videos, left, practised, waiting, learned, learned_started, guest };
-			bool       all = true;
-
-			for( std::size_t index = 0; index < sizeof( results ) / sizeof( results[ 0 ] ); ++index ) {
-				if( !results[ index ] )
-					std::printf( "  finish coop players check %zu failed (log %s)\n", index,
-					             log.m_finish.m_log.c_str( ) );
-
-				all = all && results[ index ];
-			}
-
-			return all;
+			return all_checks( "finish coop players", { waiting, learned, learned_started, guest } );
 		}
 
-		// Selection, scrolling a full board and watching a demo on another chamber.
-		bool test_cm_finish_columns( ) {
+		// Practice with this partner pass that player; practice leaves the
+		// map first, and waits while the client learns the player's robot.
+		bool test_cm_finish_coop_players( ) {
 			cm_store_t store;
 
 			if( !store.fill( ) )
 				return false;
 
-			Ui           ui;
-			Events       events;
-			finish_log_t log;
+			Ui     ui;
+			Events events;
+			auto   boards = std::make_unique< boards::Boards >( );
 
-			auto boards = std::make_unique< boards::Boards >( );
 			if( !boards->install( { } ) )
 				return false;
 
-			std::vector< leaderboard::board_entry_t > entries;
-
-			for( int rank = 1; rank <= 120; ++rank )
-				entries.push_back( finish_entry( std::to_string( rank ).c_str( ), 1695 + rank * 10, rank ) );
-
-			entries[ 2 ].m_runners[ 0 ].m_demo_id = 0;
-
-			for( const char* map : { "sp_a1_intro3", "sp_a1_intro4" } )
-				boards->set_board( map, entries, board_status_t::ok, leaderboard::source_t::new_boards, 0 );
-
-			cm::CmFinishScreen   screen;
+			set_doors_board( *boards );
+			finish_coop_log_t    log{ { }, boards.get( ) };
 			cm::finish_actions_t actions{ };
-			actions.m_context = &log;
-			actions.m_restart = []( void* context ) { return finish_action( context, "restart" ); };
-			actions.m_next    = []( void* context, const char* map ) {
-                return finish_action( context, ( std::string( "next " ) + map ).c_str( ) );
-			};
+			actions.m_context = &log.m_finish;
+			actions.m_leave   = log_leave;
+			cm::CmFinishScreen screen;
 
-			actions.m_leave = []( void* context ) { return finish_action( context, "leave" ); };
-			cm::cm_actions_t browser{ };
-			browser.m_board       = fake_board;
-			browser.m_context     = boards.get( );
-			browser.m_board_panel = []( void* context, const char* map, boards::board_panel_t& panel ) {
-				static_cast< boards::Boards* >( context )->panel( map, panel );
-			};
-
-			actions.m_watch_board = []( void* context, const char* map, std::int64_t demo ) {
-				return finish_action( context,
-				                      ( std::string( "watch " ) + map + " " + std::to_string( demo ) ).c_str( ) );
-			};
-
-			if( !screen.install( { &ui, &events, actions, &store.m_store, browser, boards.get( ) } ) )
+			if( !screen.install(
+			        { &ui, &events, actions, &store.m_store, finish_coop_browser( log ), boards.get( ) } ) )
 				return false;
 
+			// the store's own PB on Doors is the board's first place, so the board's runs are one place lower; the run
+			// itself is no PB.
 			cm::finish_input_t input{ };
-			input.m_map         = "sp_a1_intro3";
-			input.m_ticks       = 1460;
-			input.m_previous_pb = 1464;
-			input.m_check       = { false, true, false, 0 };
-			input.m_saved       = true;
-			input.m_guarded     = true;
+			input.m_map   = "mp_coop_doors";
+			input.m_ticks = 9000;
+			input.m_saved = true;
 			cm::finish_view_t view{ };
 			cm::build_finish( input, view );
 			game_state_t state{ };
-			copy_text( state.m_map, "sp_a1_intro3" );
-			const auto frame   = [ & ] { events.dispatch( frame_event_t{ 0, 0.0f, &state } ); };
-			const auto to_menu = [ & ] {
-				frame( );
-				state.m_map[ 0 ] = '\0';
-				frame( );
-				frame( );
-				copy_text( state.m_map, "sp_a1_intro3" );
-			};
+			copy_text( state.m_map, "mp_coop_doors" );
 
+			const bool practises = finish_coop_video_and_practice( screen, events, log, view, state );
+			const bool waits     = finish_coop_waits_and_guests( screen, events, log, input, view, state );
+			screen.remove( );
+
+			if( !( practises && waits ) )
+				std::printf( "  finish coop players log %s\n", log.m_finish.m_log.c_str( ) );
+
+			return practises && waits;
+		}
+
+		// the chapter's chambers with the one just run, and Enter loading another or restarting it.
+		bool columns_pick_a_chamber( cm::CmFinishScreen& screen, Events& events, finish_log_t& log,
+		                             const cm::finish_view_t& view, game_state_t& state ) {
+			const auto frame   = [ & ] { step_frame( events, state ); };
+			const auto to_menu = [ & ] { pass_through_menu( events, state, "sp_a1_intro3" ); };
 			// the chapter's nine chambers, the cursor on the one just run, PBs
 			// where there are any, and the run at its place on the board.
 			const bool opened =
@@ -1786,6 +1942,14 @@ namespace p2sr::tests {
 			screen.key( ui_key::enter );
 			const bool again = !screen.showing( ) && log.m_log == "restart;";
 
+			return all_checks( "finish columns", { opened, still, moved, loads, started, again } );
+		}
+
+		// the chapters page through, and the board scrolls, centres and watches a run's demo.
+		bool columns_page_and_watch( cm::CmFinishScreen& screen, Events& events, finish_log_t& log,
+		                             const cm::finish_view_t& view, game_state_t& state ) {
+			const auto frame   = [ & ] { step_frame( events, state ); };
+			const auto to_menu = [ & ] { pass_through_menu( events, state, "sp_a1_intro3" ); };
 			// the chapter changes with Page Down and back, the cursor on its first
 			// chamber; the chamber just run is marked in its own chapter again.
 			screen.open( view, true );
@@ -1822,6 +1986,56 @@ namespace p2sr::tests {
 			const bool watched = log.m_log == "leave;watch sp_a1_intro4 504;" &&
 			                     screen.take_watch_list( ) == cm::chamber_list_t::browser;
 
+			return all_checks( "finish columns", { chapter, back, top, no_demo, watch_leaves, watched } );
+		}
+
+		// the chapters a finished chamber of a mode lists: where they start, how many, and their end labels.
+		struct chapters_t {
+			const char*  m_map;
+			bool         m_coop;
+			std::int32_t m_first;
+			std::size_t  m_count;
+			const char*  m_first_label;
+			const char*  m_last_label;
+		};
+
+		// the list and Page Up and Page Down keep to those chapters.
+		bool lists_chapters( cm::CmFinishScreen& screen, cm::finish_input_t& input, cm::finish_view_t& view,
+		                     const chapters_t& expected ) {
+			const auto [ map, in_coop, first, count, first_label, last_label ] = expected;
+
+			input.m_map        = map;
+			input.m_coop       = in_coop;
+			input.m_coop_guest = false;
+			cm::build_finish( input, view );
+			screen.open( view, true );
+			Dropdown& list = screen.dropdown( );
+			screen.key( ui_key::space );
+			const bool listed = list.showing( ) && list.count( ) == count && text_is( list.label( 0 ), first_label ) &&
+			                    text_is( list.label( count - 1 ), last_label );
+			list.captured( ui_key::end, -1, 0 );
+			list.captured( ui_key::enter, -1, 0 );
+			const auto last   = static_cast< std::size_t >( first ) + count - 1;
+			const bool picked = !list.showing( ) && screen.chapter( ) == last;
+			screen.key( ui_key::page_down );
+			const bool end = screen.chapter( ) == last;
+			screen.key( ui_key::space );
+			list.pick( 1 );
+			const bool second = screen.chapter( ) == static_cast< std::size_t >( first ) + 1 &&
+			                    cm::in_chapter( cm_maps[ screen.cursor( ) ], screen.chapter( ) );
+			screen.key( ui_key::page_up );
+			screen.key( ui_key::page_up );
+			const bool start = screen.chapter( ) == static_cast< std::size_t >( first );
+			screen.close( );
+
+			return listed && picked && end && second && start;
+		}
+
+		// a coop guest can't pick a chamber, and the chapters are the finished chamber's mode's only.
+		bool columns_keep_to_the_mode( cm::CmFinishScreen& screen, Ui& ui, Events& events, finish_log_t& log,
+		                               cm::finish_input_t& input, cm::finish_view_t& view, cm_store_t& store,
+		                               const cm::finish_actions_t& actions, const cm::cm_actions_t& browser,
+		                               boards::Boards& boards ) {
 			// a coop guest can't pick a chamber: its host does.
 			input.m_map        = "mp_coop_doors";
 			input.m_coop_guest = true;
@@ -1837,35 +2051,10 @@ namespace p2sr::tests {
 			// the chapters are the finished chamber's mode's only, numbered from 1,
 			// in the list and with Page Up and Page Down; an unlisted coop map
 			// has the courses too.
-			screen.install( { &ui, &events, actions, &store.m_store, browser, boards.get( ) } );
+			screen.install( { &ui, &events, actions, &store.m_store, browser, &boards } );
 			const auto chapters = [ & ]( const char* map, bool in_coop, std::int32_t first, std::size_t count,
 			                             const char* first_label, const char* last_label ) {
-				input.m_map        = map;
-				input.m_coop       = in_coop;
-				input.m_coop_guest = false;
-				cm::build_finish( input, view );
-				screen.open( view, true );
-				Dropdown& list = screen.dropdown( );
-				screen.key( ui_key::space );
-				const bool listed = list.showing( ) && list.count( ) == count &&
-				                    text_is( list.label( 0 ), first_label ) &&
-				                    text_is( list.label( count - 1 ), last_label );
-				list.captured( ui_key::end, -1, 0 );
-				list.captured( ui_key::enter, -1, 0 );
-				const auto last   = static_cast< std::size_t >( first ) + count - 1;
-				const bool picked = !list.showing( ) && screen.chapter( ) == last;
-				screen.key( ui_key::page_down );
-				const bool end = screen.chapter( ) == last;
-				screen.key( ui_key::space );
-				list.pick( 1 );
-				const bool second = screen.chapter( ) == static_cast< std::size_t >( first ) + 1 &&
-				                    cm::in_chapter( cm_maps[ screen.cursor( ) ], screen.chapter( ) );
-				screen.key( ui_key::page_up );
-				screen.key( ui_key::page_up );
-				const bool start = screen.chapter( ) == static_cast< std::size_t >( first );
-				screen.close( );
-
-				return listed && picked && end && second && start;
+				return lists_chapters( screen, input, view, { map, in_coop, first, count, first_label, last_label } );
 			};
 
 			const bool sp_chapters   = chapters( "sp_a1_intro3", false, 0, 9, "1 \xC2\xB7 The Courtesy Call",
@@ -1879,6 +2068,13 @@ namespace p2sr::tests {
 			screen.remove( );
 			input.m_coop = false;
 
+			return all_checks( "finish columns", { guest, sp_chapters, coop_chapters, unlisted } );
+		}
+
+		// without boards the column says why, and the rest works.
+		bool columns_work_without_boards( Ui& ui, Events& events, finish_log_t& log, cm::finish_input_t& input,
+		                                  cm::finish_view_t& view, cm_store_t& store,
+		                                  const cm::finish_actions_t& actions ) {
 			// without boards the column says why, and the rest works.
 			cm::CmFinishScreen bare;
 
@@ -1896,48 +2092,56 @@ namespace p2sr::tests {
 			const bool bare_ok = none && bare.showing( ) && log.m_log.empty( );
 			bare.remove( );
 
-			const bool results[]{ opened,  still,       moved,         loads,    started,      again,
-			                      chapter, back,        top,           no_demo,  watch_leaves, watched,
-			                      guest,   sp_chapters, coop_chapters, unlisted, bare_ok };
-			bool       all = true;
-
-			for( std::size_t index = 0; index < sizeof( results ) / sizeof( results[ 0 ] ); ++index ) {
-				if( !results[ index ] )
-					std::printf( "  finish columns check %zu failed\n", index );
-
-				all = all && results[ index ];
-			}
-
-			return all;
+			return all_checks( "finish columns", { bare_ok } );
 		}
 
-		// the game pauses behind the panel, as behind the stock scoreboard. the pause ends before any action or on
-		// close, never twice (not after the map or the game ended it). without a pause, nothing is resumed.
-		bool test_cm_finish_pause( ) {
-			Ui                   ui;
-			Events               events;
-			finish_log_t         log;
+		// two chambers with 120 runs, one of them without a demo.
+		void set_solo_boards( boards::Boards& boards ) {
+			std::vector< leaderboard::board_entry_t > entries;
+
+			for( int rank = 1; rank <= 120; ++rank )
+				entries.push_back( finish_entry( std::to_string( rank ).c_str( ), 1695 + rank * 10, rank ) );
+
+			entries[ 2 ].m_runners[ 0 ].m_demo_id = 0;
+
+			for( const char* map : { "sp_a1_intro3", "sp_a1_intro4" } )
+				boards.set_board( map, entries, board_status_t::ok, leaderboard::source_t::new_boards, 0 );
+		}
+		// Selection, scrolling a full board and watching a demo on another chamber.
+		bool test_cm_finish_columns( ) {
+			cm_store_t store;
+
+			if( !store.fill( ) )
+				return false;
+
+			Ui           ui;
+			Events       events;
+			finish_log_t log;
+			auto         boards = std::make_unique< boards::Boards >( );
+
+			if( !boards->install( { } ) )
+				return false;
+
+			set_solo_boards( *boards );
 			cm::CmFinishScreen   screen;
 			cm::finish_actions_t actions{ };
-			actions.m_context = &log;
-			actions.m_restart = []( void* context ) { return finish_action( context, "restart" ); };
-			actions.m_leave   = []( void* context ) { return finish_action( context, "leave" ); };
-			actions.m_watch   = []( void* context, const char* ) { return finish_action( context, "watch" ); };
-			actions.m_pause   = []( void* context ) {
-                finish_action( context, "pause" );
-                return static_cast< finish_log_t* >( context )->m_can_pause;
-			};
+			actions.m_context     = &log;
+			actions.m_restart     = log_restart;
+			actions.m_next        = log_next;
+			actions.m_leave       = log_leave;
+			actions.m_watch_board = log_watch_board;
+			cm::cm_actions_t browser{ };
+			browser.m_board       = fake_board;
+			browser.m_context     = boards.get( );
+			browser.m_board_panel = boards_panel;
 
-			actions.m_resume = []( void* context ) { finish_action( context, "resume" ); };
-			actions.m_paused = []( void* context ) { return static_cast< finish_log_t* >( context )->m_paused; };
-
-			if( !screen.install( { &ui, &events, actions } ) )
+			if( !screen.install( { &ui, &events, actions, &store.m_store, browser, boards.get( ) } ) )
 				return false;
 
 			cm::finish_input_t input{ };
 			input.m_map         = "sp_a1_intro3";
-			input.m_ticks       = 565;
-			input.m_previous_pb = no_time;
+			input.m_ticks       = 1460;
+			input.m_previous_pb = 1464;
 			input.m_check       = { false, true, false, 0 };
 			input.m_saved       = true;
 			input.m_guarded     = true;
@@ -1945,8 +2149,20 @@ namespace p2sr::tests {
 			cm::build_finish( input, view );
 			game_state_t state{ };
 			copy_text( state.m_map, "sp_a1_intro3" );
-			const auto frame = [ & ] { events.dispatch( frame_event_t{ 0, 0.0f, &state } ); };
 
+			const bool picks = columns_pick_a_chamber( screen, events, log, view, state );
+			const bool pages = columns_page_and_watch( screen, events, log, view, state );
+			const bool mode  = columns_keep_to_the_mode( screen, ui, events, log, input, view, store, actions, browser,
+			                                             *boards );
+			const bool bare  = columns_work_without_boards( ui, events, log, input, view, store, actions );
+
+			return picks && pages && mode && bare;
+		}
+
+		// the pause starts with the panel, and every action that needs it ends it first.
+		bool pause_ends_with_the_actions( cm::CmFinishScreen& screen, Events& events, finish_log_t& log,
+		                                  const cm::finish_view_t& view, game_state_t& state ) {
+			const auto frame = [ & ] { step_frame( events, state ); };
 			// opening pauses; the pause taking hold a few frames later keeps it open.
 			const bool paused = screen.open( view, true ) && screen.holding( ) && log.m_log == "pause;";
 			frame( );
@@ -1971,6 +2187,13 @@ namespace p2sr::tests {
 			frame( );
 			copy_text( state.m_map, "sp_a1_intro3" );
 
+			return all_checks( "pause actions", { paused, held, restart, actions_resume } );
+		}
+
+		// a map or a UI ending the pause, or none starting, leaves nothing to unpause.
+		bool pause_is_never_ended_twice( cm::CmFinishScreen& screen, Events& events, finish_log_t& log,
+		                                 const cm::finish_view_t& view, game_state_t& state ) {
+			const auto frame = [ & ] { step_frame( events, state ); };
 			// the map ending: nothing left to unpause.
 			screen.open( view, true );
 			state.m_loading = true;
@@ -1998,13 +2221,45 @@ namespace p2sr::tests {
 			screen.key( ui_key::escape );
 			const bool none = unpaused && !screen.showing( ) && log.m_log == "pause;";
 
+			return all_checks( "pause endings", { ended, hidden, none } );
+		}
+
+		// the game pauses behind the panel, as behind the stock scoreboard. the pause ends before any action or on
+		// close, never twice (not after the map or the game ended it). without a pause, nothing is resumed.
+		bool test_cm_finish_pause( ) {
+			Ui                   ui;
+			Events               events;
+			finish_log_t         log;
+			cm::CmFinishScreen   screen;
+			cm::finish_actions_t actions{ };
+			actions.m_context = &log;
+			actions.m_restart = log_restart;
+			actions.m_leave   = log_leave;
+			actions.m_watch   = log_watch_only;
+			actions.m_pause   = log_pause;
+			actions.m_resume  = log_resume;
+			actions.m_paused  = log_paused;
+
+			if( !screen.install( { &ui, &events, actions } ) )
+				return false;
+
+			cm::finish_input_t input{ };
+			input.m_map         = "sp_a1_intro3";
+			input.m_ticks       = 565;
+			input.m_previous_pb = no_time;
+			input.m_check       = { false, true, false, 0 };
+			input.m_saved       = true;
+			input.m_guarded     = true;
+			cm::finish_view_t view{ };
+			cm::build_finish( input, view );
+			game_state_t state{ };
+			copy_text( state.m_map, "sp_a1_intro3" );
+
+			const bool actions_checked = pause_ends_with_the_actions( screen, events, log, view, state );
+			const bool endings         = pause_is_never_ended_twice( screen, events, log, view, state );
 			screen.remove( );
 
-			if( !( paused && held && restart && actions_resume && ended && hidden && none ) )
-				std::printf( "  paused=%d held=%d restart=%d actions=%d ended=%d hidden=%d none=%d (%s)\n", paused,
-				             held, restart, actions_resume, ended, hidden, none, log.m_log.c_str( ) );
-
-			return paused && held && restart && actions_resume && ended && hidden && none;
+			return actions_checked && endings;
 		}
 
 		// the panel the CM browser and the pause menu share: it binds into the screen's model, shows its chamber,
