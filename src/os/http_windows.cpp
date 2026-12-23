@@ -185,17 +185,21 @@ namespace p2sr::os {
 					request->m_error = static_cast< const WINHTTP_ASYNC_RESULT* >( information )->dwError;
 					SetEvent( request->m_answered );
 					break;
+
 				case WINHTTP_CALLBACK_STATUS_READ_COMPLETE:
 					request->m_read = length;
 					SetEvent( request->m_answered );
 					break;
+
 				case WINHTTP_CALLBACK_STATUS_SENDREQUEST_COMPLETE:
 				case WINHTTP_CALLBACK_STATUS_HEADERS_AVAILABLE:
 					SetEvent( request->m_answered );
 					break;
+
 				case WINHTTP_CALLBACK_STATUS_HANDLE_CLOSING:
 					SetEvent( request->m_closed );
 					break;
+
 				default:
 					break;
 				}
@@ -296,6 +300,18 @@ namespace p2sr::os {
 
 			return response;
 		}
+
+		// the answer's code and the headers the caller keeps.
+		void read_head( HINTERNET handle, http_response_t& response ) {
+			DWORD code{ };
+			DWORD size{ sizeof( code ) };
+			WinHttpQueryHeaders( handle, WINHTTP_QUERY_STATUS_CODE | WINHTTP_QUERY_FLAG_NUMBER,
+			                     WINHTTP_HEADER_NAME_BY_INDEX, &code, &size, WINHTTP_NO_HEADER_INDEX );
+
+			response.m_code          = static_cast< std::int32_t >( code );
+			response.m_etag          = to_utf8( query_header( handle, WINHTTP_QUERY_ETAG ) );
+			response.m_last_modified = to_utf8( query_header( handle, WINHTTP_QUERY_LAST_MODIFIED ) );
+		}
 	}
 
 	bool http_available( ) noexcept {
@@ -333,6 +349,7 @@ namespace p2sr::os {
 		DWORD decompression{ WINHTTP_DECOMPRESSION_FLAG_ALL };
 		WinHttpSetOption( session.get( ), WINHTTP_OPTION_DECOMPRESSION, &decompression, sizeof( decompression ) );
 
+		// connect and send the request.
 		const Handle connection{ WinHttpConnect( session.get( ), url.m_host.c_str( ), url.m_port, 0 ) };
 		if( !connection )
 			return failure( request, response, "connect", GetLastError( ) );
@@ -350,22 +367,17 @@ namespace p2sr::os {
 		if( !pending.send( headers ) )
 			return failure( request, response, "send", pending.error( ) );
 
-		DWORD code{ };
-		DWORD size{ sizeof( code ) };
-		WinHttpQueryHeaders( pending.get( ), WINHTTP_QUERY_STATUS_CODE | WINHTTP_QUERY_FLAG_NUMBER,
-		                     WINHTTP_HEADER_NAME_BY_INDEX, &code, &size, WINHTTP_NO_HEADER_INDEX );
-		response.m_code          = static_cast< std::int32_t >( code );
-		response.m_etag          = to_utf8( query_header( pending.get( ), WINHTTP_QUERY_ETAG ) );
-		response.m_last_modified = to_utf8( query_header( pending.get( ), WINHTTP_QUERY_LAST_MODIFIED ) );
+		// only a successful answer's body reaches the sink.
+		read_head( pending.get( ), response );
 
-		if( code == 304 ) {
+		if( response.m_code == 304 ) {
 			response.m_status = http_status_t::not_modified;
 			return response;
 		}
 
-		if( code < 200 || code >= 300 ) {
+		if( response.m_code < 200 || response.m_code >= 300 ) {
 			response.m_status = http_status_t::http_error;
-			response.m_error  = "http " + std::to_string( code );
+			response.m_error  = "http " + std::to_string( response.m_code );
 
 			return response;
 		}

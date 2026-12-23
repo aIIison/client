@@ -49,8 +49,8 @@ namespace p2sr::boot {
 		os::append_file( g_log_path, line, length );
 	}
 
-	// the Linux boot step replaces itself with the game (exec), so there is
-	// no process left to watch; the core logs where it loaded instead.
+	// the boot step replaces itself with the game (exec), so there is no process left to
+	// watch; the core logs where it loaded instead.
 	void log_module_loads( ) {
 	}
 }

@@ -28,9 +28,12 @@ namespace p2sr::boot {
 
 		// set or cleared every time: only this boot step speaks for this start.
 		os::set_environment_variable( game_restart::instant_variable, choice.m_instant ? "1" : "" );
-		const char* what = choice.m_restart   ? "as the restart's resume file says"
-		                   : choice.m_instant ? "with them"
-		                                      : "without them";
+
+		const char* what = choice.m_instant ? "with them" : "without them";
+
+		if( choice.m_restart )
+			what = "as the restart's resume file says";
+
 		write_log( "[p2sr] instant savestates: this start %s (%s%s)", what, choice.m_asked ? "asked: " : "",
 		           choice.m_why );
 	}

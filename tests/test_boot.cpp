@@ -87,8 +87,8 @@ namespace p2sr::tests {
 			if( launch.m_game_executable != R"(D:\P2\portal2.exe)" || !launch.m_game_arguments.empty( ) )
 				return false;
 
-			return boot::is_game_executable( "D:/P2/Portal2.exe" ) && !boot::is_game_executable( "portal2.exe.old" ) &&
-			       !boot::is_game_executable( "xportal2.exe" ) && folder_of( R"(D:\P 2\portal2.exe)" ) == R"(D:\P 2)" &&
+			return boot::game_executable( "D:/P2/Portal2.exe" ) && !boot::game_executable( "portal2.exe.old" ) &&
+			       !boot::game_executable( "xportal2.exe" ) && folder_of( R"(D:\P 2\portal2.exe)" ) == R"(D:\P 2)" &&
 			       folder_of( "portal2.exe" ).empty( );
 		}
 
@@ -138,7 +138,7 @@ namespace p2sr::tests {
 			    R"(-novid -nomenuvid -vulkan +echo "-vulkan x")" )
 				return false;
 
-			if( !boot::has_switch( "-w 640 -NOVID", "-novid" ) || boot::has_switch( "-novidx", "-novid" ) )
+			if( !boot::switch_given( "-w 640 -NOVID", "-novid" ) || boot::switch_given( "-novidx", "-novid" ) )
 				return false;
 
 			// the game splits its new command line back into its own path and the arguments.

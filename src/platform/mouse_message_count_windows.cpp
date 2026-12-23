@@ -7,21 +7,22 @@
 #include <atomic>
 
 namespace p2sr {
-
 	namespace {
 		// the trace the hook counts into; one hook at a time.
 		std::atomic< FrameMetrics* > g_metrics{ };
 
-		// every message the game thread takes from its queue with
-		// PeekMessage or GetMessage; a peek that leaves it there doesn't count.
+		bool mouse_message( const MSG& message ) noexcept {
+			return message.message == WM_INPUT ||
+			       ( message.message >= WM_MOUSEFIRST && message.message <= WM_MOUSELAST );
+		}
+
+		// every message the game thread takes from its queue with PeekMessage or GetMessage; a
+		// peek that leaves it there doesn't count.
 		LRESULT CALLBACK count_message( int code, WPARAM removed, LPARAM message ) {
-			if( code == HC_ACTION && removed == PM_REMOVE ) {
-				const UINT id = reinterpret_cast< const MSG* >( message )->message;
-				if( id == WM_INPUT || ( id >= WM_MOUSEFIRST && id <= WM_MOUSELAST ) ) {
-					if( FrameMetrics* metrics = g_metrics.load( std::memory_order_relaxed ) )
-						metrics->record_mouse_message( );
-				}
-			}
+			FrameMetrics* metrics = g_metrics.load( std::memory_order_relaxed );
+			if( metrics && code == HC_ACTION && removed == PM_REMOVE &&
+			    mouse_message( *reinterpret_cast< const MSG* >( message ) ) )
+				metrics->record_mouse_message( );
 
 			return CallNextHookEx( nullptr, code, removed, message );
 		}
@@ -56,5 +57,4 @@ namespace p2sr {
 		m_hook = nullptr;
 		g_metrics.store( nullptr, std::memory_order_relaxed );
 	}
-
 }

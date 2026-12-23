@@ -41,6 +41,22 @@ namespace p2sr::os {
 			return result;
 		}
 
+		bool kind_used( std::uint32_t type ) noexcept {
+			switch( type ) {
+			case sdl_window_event:
+			case sdl_key_down:
+			case sdl_key_up:
+			case sdl_text_input:
+			case sdl_mouse_motion:
+			case sdl_mouse_button_down:
+			case sdl_mouse_button_up:
+			case sdl_mouse_wheel:
+				return true;
+			default:
+				return false;
+			}
+		}
+
 		input_event_t blank( input_kind_t kind ) noexcept {
 			input_event_t event{ };
 			event.m_kind = kind;
@@ -107,20 +123,31 @@ namespace p2sr::os {
 	}
 
 	namespace {
+		// how many bytes a UTF-8 character has, by its first one; 0 for a byte that
+		// can't start one.
+		std::size_t character_length( std::uint8_t lead ) noexcept {
+			if( lead < 0x80 )
+				return 1;
+
+			if( ( lead >> 5 ) == 0x6 )
+				return 2;
+
+			if( ( lead >> 4 ) == 0xE )
+				return 3;
+
+			return ( lead >> 3 ) == 0x1E ? 4 : 0;
+		}
+
 		// an SDL text event's UTF-8 as one event per character, up to the first bad one.
 		int decode_text( const std::uint8_t* text, input_event_t* events, int capacity ) noexcept {
 			int count = 0;
 			for( std::size_t index = 0; index < 32 && text[ index ] && count < capacity; ) {
-				const std::uint8_t lead = text[ index ];
-
-				const std::size_t length = lead < 0x80             ? 1
-				                           : ( lead >> 5 ) == 0x6  ? 2
-				                           : ( lead >> 4 ) == 0xE  ? 3
-				                           : ( lead >> 3 ) == 0x1E ? 4
-				                                                   : 0;
+				const std::uint8_t lead   = text[ index ];
+				const std::size_t  length = character_length( lead );
 				if( length == 0 || index + length > 32 )
 					break;
 
+				// the first byte's bits, then six of each one after it.
 				std::uint32_t code_point = length == 1 ? lead : lead & ( 0x7F >> length );
 				bool          valid      = true;
 
@@ -151,9 +178,7 @@ namespace p2sr::os {
 		const Address fields{ event };
 
 		const std::uint32_t type = fields.at< std::uint32_t >( 0 );
-		if( type != sdl_window_event && type != sdl_key_down && type != sdl_key_up && type != sdl_text_input &&
-		    type != sdl_mouse_motion && type != sdl_mouse_button_down && type != sdl_mouse_button_up &&
-		    type != sdl_mouse_wheel )
+		if( !kind_used( type ) )
 			return 0;
 
 		// every kind used here keeps its window id at offset 8.
@@ -218,11 +243,10 @@ namespace p2sr::os {
 			if( notches == 0 )
 				return 0;
 
-			input_event_t wheel = blank( input_kind_t::mouse_wheel );
-
-			wheel.m_wheel = static_cast< float >( fields.at< std::uint32_t >( 24 ) == sdl_wheel_flipped ? -notches
-			                                                                                            : notches );
-			events[ 0 ]   = wheel;
+			const bool    flipped = fields.at< std::uint32_t >( 24 ) == sdl_wheel_flipped;
+			input_event_t wheel   = blank( input_kind_t::mouse_wheel );
+			wheel.m_wheel         = static_cast< float >( flipped ? -notches : notches );
+			events[ 0 ]           = wheel;
 
 			return 1;
 		}

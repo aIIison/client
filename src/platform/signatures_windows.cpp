@@ -1,7 +1,6 @@
 #include "platform_signatures.h"
 
 namespace p2sr::game {
-
 	namespace {
 		// Portal 2 on Windows. the module names are the renderer chain in
 		// docs/re/renderer.md; the patterns are in their own notes.
@@ -32,5 +31,4 @@ namespace p2sr::game {
 		static const platform_signatures_t signatures{ portal2_windows( ) };
 		return signatures;
 	}
-
 }

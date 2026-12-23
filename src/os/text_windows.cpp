@@ -74,13 +74,13 @@ namespace p2sr::os {
 	}
 
 	std::string system_error_text( unsigned long code ) {
-		wchar_t      buffer[ 512 ]{ };
-		const DWORD  length = FormatMessageW( FORMAT_MESSAGE_FROM_SYSTEM | FORMAT_MESSAGE_IGNORE_INSERTS, nullptr, code,
-		                                      0, buffer, static_cast< DWORD >( std::size( buffer ) ), nullptr );
+		wchar_t     buffer[ 512 ]{ };
+		const DWORD length = FormatMessageW( FORMAT_MESSAGE_FROM_SYSTEM | FORMAT_MESSAGE_IGNORE_INSERTS, nullptr, code,
+		                                     0, buffer, static_cast< DWORD >( std::size( buffer ) ), nullptr );
+
+		// without the full stop and the line break it ends with.
 		std::wstring text( buffer, length );
-		while( !text.empty( ) &&
-		       ( text.back( ) == L'\n' || text.back( ) == L'\r' || text.back( ) == L' ' || text.back( ) == L'.' ) )
-			text.pop_back( );
+		text.erase( text.find_last_not_of( L"\r\n ." ) + 1 );
 
 		char number[ 32 ]{ };
 		std::snprintf( number, sizeof( number ), "error %lu", code );
