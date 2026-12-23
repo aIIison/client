@@ -107,6 +107,7 @@ namespace p2sr::tests {
 		struct recorder_rig_t {
 			Events                     m_events;
 			Config                     m_config;
+			settings::HeldValues       m_held;
 			viewsnaps::Viewsnaps       m_snaps;
 			float                      m_pitch{ 89.0f };
 			float                      m_yaw{ 45.0f };
@@ -305,6 +306,7 @@ namespace p2sr::tests {
 			viewsnaps::sources_t sources{ };
 			sources.m_events      = &rig.m_events;
 			sources.m_config      = &rig.m_config;
+			sources.m_held        = &rig.m_held;
 			sources.m_context     = &rig;
 			sources.m_base_folder = base.c_str( );
 			sources.m_user_folder = user.c_str( );
@@ -577,6 +579,7 @@ namespace p2sr::tests {
 			rig.m_map             = "sp_a3_crazy_box";
 			sources.m_events      = &rig.m_events;
 			sources.m_config      = &rig.m_config;
+			sources.m_held        = &rig.m_held;
 			sources.m_context     = &rig;
 			sources.m_base_folder = routes.c_str( );
 			collect_into_rig( sources );

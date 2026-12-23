@@ -424,6 +424,11 @@ namespace p2sr::tests {
 			job.m_list_only            = true;
 			const scan_result_t listed = scan( job );
 
+			// a game that quits doesn't wait for the modpacks still to read.
+			const std::atomic_bool stop{ true };
+			job.m_stop = &stop;
+			ok         = ok && scan( job ).m_packs.empty( );
+
 			return ok && listed.m_mounts.empty( ) && listed.m_packs.size( ) == 2 && listed.m_packs[ 0 ].m_vpks == 1;
 		}
 

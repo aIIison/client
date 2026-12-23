@@ -542,6 +542,33 @@ the run, and a watched demo another way. No new signature: the demo's own timer
   `read_positions` and printing the timer, the ground flag and the origin per packet.
 - **Confidence:** observed. **Status:** Windows done; the demo format is the same on Linux.
 
+### Single player runs played again
+
+Do a board run's inputs, driven through our game (`p2sr_test_drive`), give the run again, also at ten times the speed? Yes.
+`tests/game/single_player_replays.ps1` plays each demo at both speeds.
+
+- **Runs:** 21 single player board demos of 11 to 86 seconds on 20 chambers; in 15 the player carries something (13 times
+  a cube). Every play reached its finish.
+- **Ticks off at the finish:** 0 against the board's time, at both speeds. The one exception is sp_a1_intro7, 2 ticks late
+  on 1 of 3 plays at each speed; the server runs 2 ticks a frame.
+- **On the way** (compared every 5 s) the player is at most 1.7 units from the run on 16 demos and 2.6 to 10 on 5. In a
+  few plays it was put back onto the run, up to 4 times.
+- **Two ends of a run:** most touch the challenge mode flags, and `cm_timer_stop` comes with `finished=1`. The demos of
+  sp_a1_intro2, sp_a1_intro7, sp_a2_catapult_intro and sp_a4_intro pass no flags: their board time ends on the tick the
+  elevator leaves the level (`OnLevelEnd` on the `portal_stats_controller`). `EngineBridge::EndNodeTouch` sees only
+  the flags, so the client's timer runs on there and later stops with `finished=0`.
+- **What the player holds** is in a single player demo as in a coop one: `CPortal_Player`'s `m_hAttachedObject`, with the
+  objects' places beside it ([coop.md](coop.md), "What a coop player carries, in its demo"). `demos::read_carried`
+  returns nothing only because its `net_server_info` case (`demo_carried.cpp`, `on_message`) takes the player's slot
+  just for `m_players == 2`. With `message.m_slot < message.m_players` there it gave the pickups, drops and paths of these
+  demos, and the drive placed the dropped cubes. The `CPhysicsProp` (the monster boxes, radios) and
+  `CNPC_PersonalityCore` a player can hold come out too.
+- **Limit:** the player is held on the run's places, so its finish says little about its cubes. Without that change nothing
+  corrects a cube, and one that settles elsewhere on a button isn't seen in the ticks above.
+- **How found:** hidden runs on Windows (build 27196539); the last timer values and the carried objects with a scratch
+  reader over the client's own demo code. The change above was tried in a local build and isn't in the client.
+- **Confidence:** observed on Windows. The demo format is the same on Linux.
+
 ### A driven player on the screen
 
 Issue #919: in the showcase, a player driven with `p2sr_test_drive` bobbed up and down and

@@ -355,7 +355,7 @@ Scopes don't overlap within a step; steps run in order.
    `save()` call (about 40 lines in 27 files), nothing else in them. Housekeeping-tick and
    event save points; remove the feature calls. Last, alone, since it touches many folders.
 6. **Viewsnaps follow-up** (on the `viewsnaps` branch or after it merges): mark
-   `viewsnaps.saved` and `viewsnaps.picks` as state (`[viewsnaps]` in `state.ini`); picks
+   `viewsnaps.saved` (now `held_values`) and `viewsnaps.picks` as state (`[viewsnaps]` in `state.ini`); picks
    stay one text value there.
 
 Each PR updates `docs/plan.md` section 2's list of user data files when it moves one. Players

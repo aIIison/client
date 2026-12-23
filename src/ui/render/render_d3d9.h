@@ -89,13 +89,6 @@ namespace p2sr {
 		// before IDirect3DDevice9::Reset: drop default-pool objects.
 		void device_lost( ) noexcept;
 
-		// the process is ending: from now on, check that DXVK is still loaded
-		// before releasing its objects. until then nothing is checked, so a
-		// live game pays nothing per frame.
-		void set_shutting_down( ) noexcept {
-			m_shutting_down = true;
-		}
-
 		// the game's frame behind a screen, blurred: an image source a document's decorator names, e.g. the pause
 		// menu's "decorator: image( /p2sr/backdrop fill )". It shows the last capture_backdrop( ), or nothing until
 		// one succeeded.
@@ -189,11 +182,6 @@ namespace p2sr {
 			D3DMULTISAMPLE_TYPE m_samples{ D3DMULTISAMPLE_NONE };
 			DWORD               m_quality{ };
 		};
-
-		// whether the module that made the device (DXVK's d3d9) is still loaded. at process exit the game unloads it
-		// before the client's static objects are destroyed; its objects are gone then. only looked up once
-		// set_shutting_down( ) was called.
-		bool device_alive( ) const noexcept;
 
 		// the UI's shaders, made once per device; false if the device refuses.
 		bool create_shaders( );
@@ -290,7 +278,6 @@ namespace p2sr {
 		}
 
 		IDirect3DDevice9* m_device{ };
-		bool              m_shutting_down{ };
 
 		// the game's state and targets during a frame.
 		com_ptr< IDirect3DStateBlock9 > m_state_block;

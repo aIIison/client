@@ -9,6 +9,7 @@
 #include "game_options/remembered_cvar.h"
 #include "settings/about_page.h"
 #include "settings/feature_settings.h"
+#include "settings/held_values.h"
 #include "settings/menu_sounds.h"
 #include "settings/session_rows.h"
 #include "settings/settings_screen.h"
@@ -69,6 +70,12 @@ namespace p2sr {
 
 		bool read_step( const custom_actions::step_t& step, std::string& value );
 		bool write_step( const custom_actions::step_t& step, const char* value );
+		bool sent_text( const custom_actions::step_t& step, std::string& text );
+
+		// what a snap or a custom action sets for a while, and its way back.
+		bool read_held( settings::held_kind_t kind, const char* name, std::string& text );
+		bool send_held( settings::held_kind_t kind, const char* name, const char* text, bool locks );
+
 		void filter_keys( bool active );  // a key remap takes keys only while one is on
 
 		// -- where the player is, which the values by place follow (settings_part.cpp) --
@@ -88,7 +95,20 @@ namespace p2sr {
 		void mode_changed( const mode_changed_event_t& );
 		void run_reset( const timer_reset_event_t& );
 		void run_finished( const timer_finish_event_t& );
-		void give_cvars_back( const client_shutdown_event_t& );
+
+		// -- the game's own config (settings_game_config.cpp) --
+
+		// written while the player isn't playing: in a menu or a pause once a change has settled, as it
+		// closes, and as a level ends.
+		bool install_game_config( );
+		void write_game_config( const frame_event_t& event );
+		void end_game_config( const client_shutdown_event_t& );
+
+		// the cvars the client holds at another value than the player's now.
+		void add_held_cvars( player_cvars_t& held );
+
+		// a savestate brought its own options and keys back.
+		void put_options_back( );
 
 		void wait_load_delay( const char* map );
 
@@ -109,6 +129,7 @@ namespace p2sr {
 		void remember_options( );
 		void restore_options( bool owned_only );
 		bool keeps( const game_options::kept_option_t& option ) const;
+		bool held( const game_options::RememberedCvar& option ) const;
 
 		// a Video page row set variable: kept at once, not only at the next level start.
 		void option_changed( const char* variable, float value );
@@ -209,6 +230,14 @@ namespace p2sr {
 		// slow walk, fullbright and the funnel: the game's cvars the rows set
 		// while they differ from the default, and give back.
 		game_options::CvarRows m_cvar_rows;
+
+		// when the game's config is looked at again.
+		float m_config_wait{ };
+		bool  m_config_resting{ };  // the player was in a menu or a pause
+		bool  m_config_closing{ };  // and has just left it
+
+		// the player's own values of what an armed snap or a custom action holds.
+		settings::HeldValues m_held_values;
 
 		// the player's own actions, bound on Controls, and their page; each step
 		// goes through Settings' and the game options' own models.

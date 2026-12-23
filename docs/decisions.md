@@ -24,6 +24,27 @@ each one still in force, and rewrites or drops the lines of the decisions it rep
 
 ## New entries
 
+### 2026-12-23 · maintainer · Settings survive a crash, the game's own included
+**Decision:** a player never loses settings with this client, neither the client's nor the game's (binds, video,
+mouse, crosshair), whether the game quits or crashes. The game's config is written by the game's own writer, which
+stays the game's business; the client itself still touches no file in the Portal 2 folder.
+**Means:** the client has the game write its `config.cfg` when a bind or an archived option changed: in the main
+menu, a pause or Settings once the change has settled, as they close, and as a level ends, never during play. A
+value the client holds only for a while (a viewsnap, a custom action that is on, the second player's name) goes in
+as the player's own, which one place knows (`src/features/settings/held_values.h`): whoever holds a value first or
+last, the player's comes back, and a value the player changes while it is held stays. Options and keys stay as they
+are now through an instant savestate's load, as held keys do (#1402). A settings line that doesn't fit is kept, and
+a file that can't be read is never written over.
+`docs/plan.md` ("The game's own writes in normal play"), `docs/re/loads.md`, `docs/re/savestates.md`.
+
+### 2026-12-23 · maintainer · A restart is as fast as it can be, and a normal end saves every setting
+**Decision:** "Restart with instant savestates" takes as little time as possible, and what a player changed
+is saved when the game ends normally: Quit, the console's quit, the window's close button or a restart.
+**Means:** closing the client's screens no longer takes seconds (an RmlUi patch), and the client stops and
+saves right after the game's main returns, before the process ends. A crash or a killed process can still lose
+the last changes. `docs/map.md`, "When the game ends", is new, `docs/re/boot.md` has the times, and
+`tests/game/game_restart.ps1` checks both.
+
 ### 2026-12-23 · maintainer · The style rules a script can judge are checked by one
 **Decision:** the readable style stays without further clean-up passes, so whatever a script can judge without
 false alarms fails the check and CI. The rest is left to the author and the reviewer.

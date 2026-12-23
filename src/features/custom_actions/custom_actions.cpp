@@ -294,11 +294,15 @@ namespace p2sr::custom_actions {
 			return false;
 
 		m_path = folder.empty( ) ? std::string{ } : folder + "/" + file_name;
-		std::string text;
-		if( !m_path.empty( ) && read_file( m_path, text ) ) {
+		std::string      text;
+		const own_file_t found = m_path.empty( ) ? own_file_t::missing : read_own_file( m_path, text );
+		if( found == own_file_t::locked ) {
+			m_read_only = true;
+		}
+		else if( found == own_file_t::read ) {
 			json::value_t root;
 			const bool    parsed = json::parse( text.data( ), text.size( ), root );
-			m_newer              = parsed && json::integer( root, "version" ) > file_version;
+			m_read_only          = parsed && json::integer( root, "version" ) > file_version;
 
 			// a broken one is kept for the player; the next edit starts a new one.
 			if( !parse_actions( text.c_str( ), m_actions ) )
@@ -310,7 +314,7 @@ namespace p2sr::custom_actions {
 				return true;
 		}
 
-		if( !m_path.empty( ) && config.text( setting )[ 0 ] )
+		if( !m_path.empty( ) && !m_read_only && config.text( setting )[ 0 ] )
 			config.reset( setting );
 
 		++m_serial;
@@ -319,7 +323,7 @@ namespace p2sr::custom_actions {
 
 	void CustomActions::remove( ) {
 		m_path.clear( );
-		m_newer = false;
+		m_read_only = false;
 		m_actions.clear( );
 		m_remaps.clear( );
 		m_active.clear( );
@@ -327,7 +331,7 @@ namespace p2sr::custom_actions {
 
 	bool CustomActions::changed( ) {
 		++m_serial;
-		if( !m_path.empty( ) && !m_newer )
+		if( !m_path.empty( ) && !m_read_only )
 			write_file_durable( m_path, actions_text( m_actions ) );
 
 		return true;
@@ -534,8 +538,7 @@ namespace p2sr::custom_actions {
 		return settings::condition_holds( action.m_condition, m_targets.m_possible( m_targets.m_context ) );
 	}
 
-	// each step through its row's own way in; keep: what to put back later. a row that refused (locked,
-	// practice_only in Run mode) keeps nothing.
+	// each step through its row's own way in; keep: it goes back later.
 	CustomActions::active_t CustomActions::apply( const action_t& action, bool keep ) {
 		active_t active;
 		active.m_id = action.m_id;
@@ -554,15 +557,37 @@ namespace p2sr::custom_actions {
 				continue;
 			}
 
-			// its value from before, then the new one.
-			std::string before;
-			const bool  known = keep && m_targets.m_read && m_targets.m_read( m_targets.m_context, step, before );
-			const bool set = m_targets.m_write && m_targets.m_write( m_targets.m_context, step, step.m_value.c_str( ) );
-			if( set && known )
-				active.m_saved.push_back( { step.m_kind, step.m_row, before } );
+			set_value( step, action.m_id, keep );
 		}
 
 		return active;
+	}
+
+	// a row that refused (locked, practice_only in Run mode) holds nothing.
+	void CustomActions::set_value( const step_t& step, std::uint32_t id, bool keep ) {
+		if( !m_targets.m_write )
+			return;
+
+		std::string before;
+		const bool  held = keep && m_targets.m_held && m_targets.m_sent && m_targets.m_read &&
+		                  m_targets.m_read( m_targets.m_context, step, before );
+
+		if( !held ) {
+			m_targets.m_write( m_targets.m_context, step, step.m_value.c_str( ) );
+			return;
+		}
+
+		// the player's own value is kept while the action has it.
+		const settings::held_kind_t kind = step.m_kind == step_kind_t::option ? settings::held_kind_t::option
+		                                                                      : settings::held_kind_t::row;
+		std::string                 sent;
+
+		const settings::HeldValues::change_t change = m_targets.m_held->begin( id, kind, step.m_row.c_str( ) );
+
+		if( m_targets.m_write( m_targets.m_context, step, step.m_value.c_str( ) ) )
+			m_targets.m_sent( m_targets.m_context, step, sent );
+
+		m_targets.m_held->end( change, sent );
 	}
 
 	void CustomActions::restore( std::uint32_t id ) {
@@ -570,11 +595,8 @@ namespace p2sr::custom_actions {
 		if( !active )
 			return;
 
-		// the last step set goes back first, so two steps on one value end at the first's.
-		for( auto saved = active->m_saved.rbegin( ); saved != active->m_saved.rend( ); ++saved ) {
-			if( m_targets.m_write )
-				m_targets.m_write( m_targets.m_context, *saved, saved->m_value.c_str( ) );
-		}
+		if( m_targets.m_held )
+			m_targets.m_held->release( id );
 
 		if( active->m_remapped )
 			m_remaps.remove( id );

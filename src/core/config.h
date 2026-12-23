@@ -161,6 +161,10 @@ namespace p2sr {
 		const char* skipped( std::size_t index ) const noexcept;
 
 	private:
+		// the end of the game (core_start.h) waits until the last save is on disk.
+		friend void stop_core( );
+		void        finish_saves( );
+
 		// data/config_impl.h holds this type, so storage and file handling change without touching
 		// this header.
 		struct impl_t;

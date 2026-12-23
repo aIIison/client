@@ -3,6 +3,7 @@
 #include "modpack_approval.h"
 #include "modpack_files.h"
 
+#include <atomic>
 #include <cstddef>
 #include <cstdint>
 #include <string>
@@ -84,6 +85,7 @@ namespace p2sr::modpacks {
 		bool                         m_list_only{ };      // read the list, build and mount nothing
 		std::vector< hashed_file_t > m_hashes;            // the last scan's, sorted by m_file
 		const approved_pack_t*       m_approved_list{ };  // null: approved_modpacks( )
+		const std::atomic_bool*      m_stop{ };           // optional; set to give up before the next modpack
 	};
 
 	// what a scan found and built.

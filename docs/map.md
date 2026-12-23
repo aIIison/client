@@ -106,7 +106,7 @@ console commands in `x_commands.cpp`, and a file of its own for each bigger subj
 |---|---|---|
 | `game( )` | renderer, engine bridge, fixes, stock menu, plugin block; Vulkan layer and latency | `game_part`, `game_display` |
 | `loading( )` | loading and boot screens, instant savestates; closing and starting the game again | `loading_part`, `loading_restart` |
-| `settings( )` | feature rows, Settings and its pages, the game's own options, custom actions | `settings_part`, `settings_options`, `settings_pages` |
+| `settings( )` | feature rows, Settings and its pages, the game's own options, custom actions | `settings_part`, `settings_options`, `settings_game_config`, `settings_pages` |
 | `mods( )` | mods, modpacks and their pages | `mods_part` |
 | `run( )` | timer, restart, ghost, route line, fullgame timer, Run mode; starting a map | `run_part`, `run_start` |
 | `tools( )` | practice tools, split triggers, viewsnaps | `tools_part`, `tools_practice`, `tools_viewsnaps` |
@@ -142,6 +142,19 @@ What `p2sr_status` prints is in `client_status.cpp`.
    that worked.
 7. `MenuScreen::frame( )` (`src/features/menus/menu_screen.cpp`) sees that no map is running and
    opens the main menu.
+
+### When the game ends
+
+Every way out (Quit in our menu, the game's own `quit`, the window's close button, a restart) ends with
+the game's main returning.
+
+1. `boot( )` in `src/boot/main_windows.cpp` then calls `p2sr_core_stop`; on Linux `start_then_main( )` in
+   `src/core/library_entry_linux.cpp` does the same.
+2. `stop_core( )` in `src/core/core_start.cpp` runs `Client::shutdown( )` and waits until the settings are
+   on disk. This has to happen before the process ends: Windows ends all other threads first, the ones
+   that save included. DXVK's threads still run here as well. The log then says `client stopped: everything is saved`.
+3. After a restart, the new `p2sr.exe` waits for the old process to be gone, so whatever the client does
+   here makes a restart longer. A worker that is joined here must stop soon when asked.
 
 ### One frame
 

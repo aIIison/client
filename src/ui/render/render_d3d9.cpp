@@ -164,40 +164,7 @@ namespace p2sr {
 	// -- the device --
 
 	D3d9RenderInterface::~D3d9RenderInterface( ) {
-		if( device_alive( ) ) {
-			device_lost( );
-			return;
-		}
-
-		// releasing objects of an unloaded module would crash; the process
-		// is ending, so they are simply forgotten.
-		m_state_block.abandon( );
-		m_back_buffer.abandon( );
-
-		for( layer_t& layer : m_layers ) {
-			layer.m_texture.abandon( );
-			layer.m_surface.abandon( );
-		}
-
-		m_saved_target.abandon( );
-		m_saved_depth.abandon( );
-		m_vertex_shader.abandon( );
-		m_textured_shader.abandon( );
-		m_colour_shader.abandon( );
-		m_hidden_shader.abandon( );
-		m_scene_texture.abandon( );
-		m_scene_level.abandon( );
-		m_scene_multisampled.abandon( );
-		m_backdrop[ 0 ].abandon( );
-		m_backdrop[ 1 ].abandon( );
-		m_backdrop_resolve.abandon( );
-		m_still.abandon( );
-	}
-
-	bool D3d9RenderInterface::device_alive( ) const noexcept {
-		// the device's vtable lives in the module that made it.
-		return !m_shutting_down || !m_device ||
-		       os::module_containing( *reinterpret_cast< void* const* >( m_device ) ) != 0;
+		device_lost( );
 	}
 
 	void D3d9RenderInterface::set_device( IDirect3DDevice9* device ) noexcept {
@@ -206,6 +173,15 @@ namespace p2sr {
 
 		device_lost( );
 		m_device = device;
+
+		if( !device )
+			return;
+
+		// a reference on the module that made the device (DXVK), kept until the process ends. what the UI made can
+		// be the last that holds the device: once the game has unloaded DXVK, letting it go would end DXVK's threads
+		// and unload it while its code still runs. the device's vtable lives in that module.
+		const std::uintptr_t module = os::module_containing( *reinterpret_cast< void* const* >( device ) );
+		os::load_library( os::module_path( module ).c_str( ) );
 	}
 
 	void D3d9RenderInterface::device_lost( ) noexcept {
@@ -505,15 +481,7 @@ namespace p2sr {
 	}
 
 	void D3d9RenderInterface::ReleaseGeometry( Rml::CompiledGeometryHandle handle ) {
-		auto* geometry = reinterpret_cast< geometry_t* >( handle );
-
-		// its buffers belong to DXVK; at process exit DXVK may be gone already.
-		if( geometry && !device_alive( ) ) {
-			geometry->m_vertices.abandon( );
-			geometry->m_indices.abandon( );
-		}
-
-		delete geometry;
+		delete reinterpret_cast< geometry_t* >( handle );
 	}
 
 	// -- textures --
@@ -562,9 +530,8 @@ namespace p2sr {
 	}
 
 	void D3d9RenderInterface::ReleaseTexture( Rml::TextureHandle texture ) {
-		// RmlUi may release its textures at process exit, after DXVK is gone.
 		// the backdrop's handle isn't a texture RmlUi owns.
-		if( texture && texture != backdrop_handle( ) && device_alive( ) )
+		if( texture && texture != backdrop_handle( ) )
 			texture_of( texture )->Release( );
 	}
 
