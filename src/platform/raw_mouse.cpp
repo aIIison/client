@@ -6,6 +6,7 @@
 #include "interfaces/cvar.h"
 #include "interfaces/engine.h"
 #include "interfaces/input_system.h"
+#include "interfaces/launcher.h"
 #include "pattern.h"
 #include "platform_signatures.h"
 #include "snapshot_memory.h"

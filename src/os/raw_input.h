@@ -351,9 +351,8 @@ namespace p2sr::os {
 		RawInputThread( const RawInputThread& )            = delete;
 		RawInputThread& operator=( const RawInputThread& ) = delete;
 
-		// start the thread for the game's window (Linux: its SDL_Window) and wait until
-		// it holds the mouse; false, changing nothing, when it can't (problem says what).
-		// game thread.
+		// start the thread for the game's window (Linux: its SDL_Window); on Windows it holds the
+		// mouse from then on. false, changing nothing, when it can't (problem says why). game thread.
 		bool start( void* game_window, RawMouseDeltas* deltas );
 
 		// give the mouse's raw input back as the game registered it, then end
