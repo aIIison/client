@@ -414,7 +414,7 @@ namespace p2sr::tests {
 			damaged                 = make_zip( files, false );
 			const std::size_t entry = damaged.find( "PK\x01\x02" );
 			damaged.replace( entry + 42, 4, "\xF0\xFF\xFF\xFF" );
-			ok = ok && !read_zip( damaged, &collect, &read, problem ) && problem == "the zip's entries are broken";
+			ok = ok && !read_zip( damaged, &collect, &read, problem ) && problem == "the package's entries are broken";
 
 			damaged = make_tar_gz( tar_files );
 			damaged[ 600 ] ^= 1;

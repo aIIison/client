@@ -2360,7 +2360,7 @@ namespace p2sr::tests {
 			// thread: the same leftover sums, the thread's shared sums and the latch, and the batch it is reading.
 			std::int32_t       m_game_x{ 7 };
 			std::int32_t       m_game_y{ -3 };
-			os::RawMouseDeltas m_pending;
+			os::RawMouseDeltas m_pending{ };
 			RawMouseLatch      m_latch;
 			std::uint32_t      m_batch_x{ };
 			std::uint32_t      m_batch_y{ };

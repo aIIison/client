@@ -2953,7 +2953,6 @@ namespace p2sr::tests {
 		// and pressed again; its repeats and their text are dropped. A key
 		// pressed while the screen shows keeps repeating into it.
 		bool test_stale_keys_screens( ) {
-			using kind_t = os::input_kind_t;
 			StaleKeys keys;
 
 			// W walks in the map, then the CM finish screen opens.

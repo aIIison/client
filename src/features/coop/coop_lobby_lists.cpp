@@ -227,7 +227,7 @@ namespace p2sr::coop_lobby {
 	// the courses' pills.
 	void CoopLobbyScreen::build_courses( ) {
 		m_course_count = 0;
-		for( std::int32_t course = 0; const cm_chapter_t* chapter = coop_course( course ); ++course ) {
+		for( std::int32_t course = 0; coop_course( course ); ++course ) {
 			if( m_course_count == course_capacity )
 				break;
 

@@ -536,7 +536,7 @@ namespace p2sr::tests {
 
 		setting_id_t add_number( Config& config, const char* name, setting_type_t type, double value, double minimum,
 		                         double maximum ) {
-			return config.add( { name, "client", section, name, "", type, value, minimum, maximum } );
+			return config.add( { name, "client", section, name, "", type, value, minimum, maximum, nullptr } );
 		}
 
 		setting_id_t add_text( Config& config, const char* name, setting_type_t type, const char* text,

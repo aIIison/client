@@ -532,7 +532,6 @@ namespace p2sr::tests {
 		// a host that can't take them: unavailable, with its reason.
 		bool refuses_without_host( Practice& practice, fake_engine_t& engine ) {
 			const char* save[ 3 ]{ "p2sr_bookmark", "save", "1" };
-			const char* load[ 3 ]{ "p2sr_bookmark", "load", "1" };
 
 			engine.m_host_problem = "your host doesn't run P2SR";
 			practice.bookmark( 3, save, &collect, &engine );

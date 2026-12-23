@@ -163,7 +163,7 @@ namespace p2sr {
 		const char* skipped( std::size_t index ) const noexcept;
 
 	private:
-		// data/config.cpp: the implementing task owns this type, so storage and file handling change without touching
+		// data/config_impl.h holds this type, so storage and file handling change without touching
 		// this header.
 		struct impl_t;
 

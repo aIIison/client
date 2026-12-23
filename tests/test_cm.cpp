@@ -1796,7 +1796,6 @@ namespace p2sr::tests {
 		// each player's video passes that player; practice leaves the map first, and waits for the robot.
 		bool finish_coop_video_and_practice( cm::CmFinishScreen& screen, Events& events, finish_coop_log_t& log,
 		                                     const cm::finish_view_t& view, game_state_t& state ) {
-			const auto frame   = [ & ] { step_frame( events, state ); };
 			const auto to_menu = [ & ] { pass_through_menu( events, state, "mp_coop_doors" ); };
 			screen.open( view, true );
 			screen.jump_board( true );
@@ -1905,7 +1904,6 @@ namespace p2sr::tests {
 		// the chapter's chambers with the one just run, and Enter loading another or restarting it.
 		bool columns_pick_a_chamber( cm::CmFinishScreen& screen, Events& events, finish_log_t& log,
 		                             const cm::finish_view_t& view, game_state_t& state ) {
-			const auto frame   = [ & ] { step_frame( events, state ); };
 			const auto to_menu = [ & ] { pass_through_menu( events, state, "sp_a1_intro3" ); };
 			// the chapter's nine chambers, the cursor on the one just run, PBs
 			// where there are any, and the run at its place on the board.
@@ -1949,7 +1947,6 @@ namespace p2sr::tests {
 		// the chapters page through, and the board scrolls, centres and watches a run's demo.
 		bool columns_page_and_watch( cm::CmFinishScreen& screen, Events& events, finish_log_t& log,
 		                             const cm::finish_view_t& view, game_state_t& state ) {
-			const auto frame   = [ & ] { step_frame( events, state ); };
 			const auto to_menu = [ & ] { pass_through_menu( events, state, "sp_a1_intro3" ); };
 			// the chapter changes with Page Down and back, the cursor on its first
 			// chamber; the chamber just run is marked in its own chapter again.
