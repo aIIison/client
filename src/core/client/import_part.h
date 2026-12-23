@@ -3,7 +3,9 @@
 #include "client.h"
 #include "import/livesplit_import.h"
 #include "import/sar_import_screen.h"
+#include "menus/menu_screen.h"
 
+#include <cstdint>
 #include <string>
 #include <vector>
 
@@ -14,28 +16,69 @@ namespace p2sr {
 		explicit ImportPart( Client* client ) : m_client( client ) {
 		}
 
+		// -- the install steps --
+
 		void install_imports( );
-		bool add_sar_row( );  // the SAR setup's row and the review screen it opens
 		void install_sar_screen( );
 		void install_livesplit( );
 		void add_commands( );
 
+		// -- the first start's offer --
+
+		void offer_import_frame( const frame_event_t& event );
+		void stop_offering( );
+
+		menu::import_offer_t import_offer( );
+
+		void open_offered_sar( );
+		void choose_offered_livesplit( );
+
+		// -- the SAR setup's row --
+
+		bool add_sar_row( );
+		void sar_row_action( std::int32_t action );
+		bool sar_imported( ) const;
+
+		const char* sar_note( ) const;
+
+		// -- the import itself --
+
 		void refresh_import( );       // m_import from the snapshot: at start, after Apply and Undo
 		void keep_imported_binds( );  // the import's binds over a cfg's that bound them again
 
-		static std::string cfg_folder( );
+		static std::string                    cfg_folder( );
+		std::vector< sar_import::cfg_file_t > cfg_files( ) const;
+
 		sar_import::plan_t import_plan( const std::string& folder, const std::vector< sar_import::cfg_file_t >& files );
+		sar_import::plan_t cfg_plan( const std::vector< sar_import::cfg_file_t >& files );
+
+		bool apply_import( const sar_import::plan_t& plan, sar_import::applied_t& result, std::string& error );
+		bool undo_import( );
+
+		// -- what the import reads and writes --
+
 		sar_import::apply_targets_t import_targets( );
-		bool                        undo_import( );
-		void                        import_command( const char* action, const char* folder );
+
+		bool placeable( const char* setting ) const;
+		bool bind_key( std::int32_t code, const char* command );
+		bool store_step( const custom_actions::step_t& step, const char* value );
+
+		std::vector< settings::exception_t > places( const char* setting ) const;
+		bool set_places( const char* setting, const std::vector< settings::exception_t >& exceptions );
 
 		Client* m_client{ };
 
-		sar_import::SarImportScreen m_sar_import;   // the SAR setup import's review
-		sar_import::import_state_t  m_import;       // the last import, read at start, after Apply and Undo
-		std::string                 m_import_note;  // the SAR setup row's note: when it was imported
+		// the SAR setup's review, the last import, and its row's note: when it was imported.
+		sar_import::SarImportScreen m_sar_import;
+		sar_import::import_state_t  m_import;
+		std::string                 m_import_note;
+
 		// the LiveSplit import's row and the review screen it opens.
 		livesplit_import::LivesplitImport m_livesplit_import;
 	};
+
+	// a callback that calls the imports: import_callback< &ImportPart::undo_import >.
+	template < auto... path >
+	inline constexpr auto import_callback = member_callback< &Client::imports, path... >;
 
 }

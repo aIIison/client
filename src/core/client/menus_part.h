@@ -23,33 +23,161 @@ namespace p2sr {
 		explicit MenusPart( Client* client ) : m_client( client ) {
 		}
 
-		// the install steps, in the order Client runs them.
+		// -- the install steps, in the order Client runs them --
+
 		void install_boards( );
 		void install_menu( );
 		void install_browser( );
-		void add_board_actions( cm::cm_actions_t& cm_actions );
 		void install_finish( );
 		void install_fullgame( );
 		void install_practice( );
 		void install_pause( );
 		void install_console( );
-		// the pre-run check, which every run badge opens, after run mode.
-		void install_preflight( );
+		void install_preflight( );  // after run mode: every run badge opens the check
 		void add_commands( );
 
-		// what the menus ask of the game: resume it with gameui_hide (the stock
-		// Resume), leave the map, quit.
-		bool resume_game( );
+		// -- what every menu asks of the game (menus_part.cpp) --
+
+		bool resume_game( );  // gameui_hide, the stock Resume
+		bool pause_game( );   // false when the stock pause menu would open over the client's
 		bool leave_map( );
 		bool quit_game( );
+		bool open_settings( );
+
+		// every screen's Play starts in Run mode, whatever the mode was. Practice
+		// switches to practice mode, and Continue keeps the mode.
+		void play_in_run_mode( );
+		bool in_run_mode( ) const;
 
 		// the recorded partner is offered in run mode too: starting it switches to practice.
-		static bool partner_offered( void* context );
-		// every screen's Play (the challenge mode browser's and the Fullgame
-		// screen's) starts in Run mode, whatever the mode was, through the mode
-		// switch with its coop check and the badge; Practice switches to practice
-		// mode, and Continue keeps the mode.
-		static void play_in_run_mode( void* context );
+		bool partner_offered( ) const;
+		bool partner_here( ) const;  // the coop partner is in the session, ready for a map
+
+		// a chamber started from the browser comes back to the browser.
+		void return_to_browser( );
+
+		// -- the boards (menus_part.cpp) --
+
+		boards::boards_sources_t boards_sources( );
+
+		void ask_steam_id( const frame_event_t& event );
+		void take_level_steam_id( const level_start_event_t& event );
+
+		// -- the main menu (menus_part.cpp) --
+
+		bool                 start_menu( );
+		menu::menu_actions_t menu_actions( ) const;
+
+		bool open_screen( const char* screen );
+		bool open_chamber( const char* map );
+		bool open_setting( const char* label );
+		bool continue_chamber( const char* map );
+		bool world_record( const char* map, std::int32_t& ticks );
+		bool world_record_pending( const char* map ) const;
+
+		// -- the challenge mode browser (menus_browser.cpp) --
+
+		cm::cm_actions_t browser_actions( ) const;
+
+		bool play_from_browser( const char* map );
+		bool practice_from_browser( const char* map );
+		bool host_in_lobby( const char* map, bool practice );
+		bool practice_in_lobby( const char* map );
+		bool open_lobby( const char* map, const char* );
+		bool watch_pb( const char* map );
+		int  feature_switch( feature_t which, bool& available ) const;
+
+		void                board_panel( const char* map, boards::board_panel_t& panel );
+		bool                compare_with_run( const char* map, std::int32_t row );
+		cm::partner_ready_t partner_ready( const char* map, std::int64_t demo );
+		bool                practice_with_partner( const char* map, std::int64_t demo );
+
+		// -- the run-finished panel (menus_browser.cpp) --
+
+		cm::finish_actions_t finish_actions( ) const;
+
+		void timer_finished( const timer_finish_event_t& event );
+		bool restart_run( );
+		bool next_chamber( const char* map );
+		bool watch_finished_demo( const char* title );
+
+		// -- the Fullgame screen (menus_fullgame.cpp) --
+
+		fullgame::fullgame_actions_t fullgame_actions( ) const;
+
+		bool play_fullgame( const char* map, bool practice );
+		bool continue_fullgame( const char* save, bool practice );
+		bool play_coop_fullgame( const char* map, const char* category, bool practice );
+		bool play_solo_coop( const char* map, bool practice );
+
+		// what the pre-run check lets go.
+		bool start_run( const char* map, const char* );
+		bool load_run( const char* save, const char* );
+		bool start_coop_run( const char* map, const char* category );
+		bool start_solo_coop_run( const char* map, const char* );
+
+		// -- the Practice screen (menus_fullgame.cpp) --
+
+		practice::practice_actions_t practice_actions( ) const;
+
+		bool          start_practice( const char* map, bool challenge );
+		bool          practice_triggers( const char* map, bool challenge );
+		bool          practice_with_recorded_partner( const char* map );
+		void          partner_run( const char* map, practice::partner_run_t& run );
+		std::uint32_t partner_revision( ) const;
+
+		// -- the pause menu (menus_pause.cpp) --
+
+		bool                          start_pause( );
+		pause::PauseScreen::sources_t pause_sources( );
+		pause::pause_actions_t        pause_actions( ) const;
+
+		bool restart_from_pause( );
+		bool run_going( ) const;
+		bool load_chamber( const char* map );
+		bool load_picked_chamber( const char* map, const char* );
+		bool practice_session( ) const;
+		bool back_to_practice( );
+
+		bool start_session_panel( );
+		void read_session_where( settings::session_where_t& where ) const;
+		bool switch_to_practice( );  // at once, without asking; always true
+
+		bool start_pause_takeover( );
+		bool open_pause( );
+		bool keep_pause_closed( ) const;
+
+		// -- the pre-run check (menus_preflight.cpp) --
+
+		using checked_run_t = decltype( preflight::start_t::m_run );
+
+		// every start goes through the check, which may hold it first. run gets target and extra.
+		bool start_checked( checked_run_t run, const char* target, const char* extra = nullptr );
+
+		preflight::preflight_actions_t preflight_actions( ) const;
+
+		void read_setup( preflight::setup_t& setup );
+		void read_mods( preflight::setup_t& setup ) const;
+		void read_modpacks( preflight::setup_t& setup ) const;
+		bool apply_fix( preflight::fix_t fix, feature_t feature );
+		bool switch_mods_off( );
+		bool switch_modpacks_off( );
+		bool set_game_variable( const char* name, float value );
+		bool over_pause( ) const;
+
+		// -- the console (menus_console.cpp) --
+
+		bool                       start_console( );
+		console::console_sources_t console_sources( ) const;
+
+		void run_typed_line( const char* line );
+		bool pause_for_console( );
+		void resume_from_console( );
+		bool console_key_to_game( ) const;
+
+		bool start_console_takeover( );
+		bool open_console( );
+		void console_takeover_failed( const char* why );
 
 		Client* m_client{ };
 
@@ -78,5 +206,13 @@ namespace p2sr {
 		console::Console m_console;
 		ConsoleTakeover  m_console_takeover;
 	};
+
+	// a callback that calls the menus: menus_callback< &MenusPart::leave_map >.
+	template < auto... path >
+	inline constexpr auto menus_callback = member_callback< &Client::menus, path... >;
+
+	// and one that asks the boards: boards_callback< &boards::Boards::revision >.
+	template < auto function >
+	inline constexpr auto boards_callback = menus_callback< &MenusPart::m_boards, function >;
 
 }

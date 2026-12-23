@@ -14,192 +14,271 @@
 
 #include <cstddef>
 #include <cstdint>
-#include <cstring>
+#include <string_view>
 
+// the leaderboards behind the menus, the main menu, and what every menu asks of the game.
 namespace p2sr {
 
-	namespace {
-		// every screen but Practice starts sessions that go back to the browser.
-		bool menu_opens( void* context, const char* screen ) {
-			auto& client = *static_cast< Client* >( context );
-			if( std::strcmp( screen, practice::PracticeScreen::screen_id ) != 0 )
-				client.menus( ).m_cm_finish.set_chamber_list( cm::chamber_list_t::browser );
-			if( std::strcmp( screen, settings::SettingsScreen::screen_id ) == 0 )
-				return client.feature_active( feature_t::settings_screen ) && client.settings( ).m_settings.open( );
-			if( std::strcmp( screen, cm::CmScreen::screen_id ) == 0 )
-				return client.menus( ).m_cm.open( );
-			if( std::strcmp( screen, fullgame::FullgameScreen::screen_id ) == 0 )
-				return client.menus( ).m_fullgame_menu.open( );
-			if( std::strcmp( screen, practice::PracticeScreen::screen_id ) == 0 )
-				return client.menus( ).m_practice.open( );
-			if( std::strcmp( screen, demos::DemosScreen::screen_id ) == 0 )
-				return client.demos( ).m_demos_screen.open( );
-			if( std::strcmp( screen, coop_lobby::CoopLobbyScreen::screen_id ) == 0 )
-				return client.feature_active( feature_t::coop_lobby ) && client.coop( ).m_coop_lobby.open( );
+	// -- the boards --
 
-			return false;
-		}
-
-		// a Recent PBs row opens the challenge mode browser at its chamber.
-		bool open_chamber( void* context, const char* map ) {
-			auto&              client = *static_cast< Client* >( context );
-			const std::int32_t index  = cm::map_index( map );
-			client.menus( ).m_cm_finish.set_chamber_list( cm::chamber_list_t::browser );
-			if( index < 0 || !client.menus( ).m_cm.open( ) )
-				return false;
-
-			client.menus( ).m_cm.select_chapter( cm::chapter_of( map ) );
-			client.menus( ).m_cm.select_chamber( index );
-			return true;
-		}
-
-		// a status item opens Settings at its row, as the search finds it.
-		bool open_setting( void* context, const char* label ) {
-			auto& client = *static_cast< Client* >( context );
-			if( !client.feature_active( feature_t::settings_screen ) || !client.settings( ).m_settings.open( ) )
-				return false;
-
-			client.settings( ).m_settings.set_query( label );
-			const settings::search_result_t* first = client.settings( ).m_settings.search( ).first_match( );
-			if( first && client.settings( ).m_settings.open_result( static_cast< std::size_t >( first->m_index ) ) )
-				return true;
-
-			client.settings( ).m_settings.end_search( );
-			return true;
-		}
-
-		// what the main menu asks of the client, and the menu.
-		bool start_menu( Client& client ) {
-			menu::menu_actions_t actions{ };
-			actions.m_context = &client;
-
-			// Continue starts the chamber in challenge mode, a session whose
-			// chamber list is the browser's.
-			actions.m_resume = []( void* context, const char* map ) {
-				auto& client = *static_cast< Client* >( context );
-				client.menus( ).m_cm_finish.set_chamber_list( cm::chamber_list_t::browser );
-				return client.run( ).play_chamber( map );
-			};
-			actions.m_open     = &menu_opens;
-			actions.m_set_mode = member_callback< &Client::set_mode >;
-			actions.m_quit     = member_callback< &Client::menus, &MenusPart::quit_game >;
-
-			// Continue's WR and gap: what the boards know, else their cache.
-			actions.m_world_record = []( void* context, const char* map, std::int32_t& ticks ) {
-				cm::board_entry_t entry{ no_time, 0 };
-				if( !static_cast< Client* >( context )->menus( ).m_boards.peek( map, entry ) )
-					return false;
-
-				ticks = entry.m_world_record_ticks;
-				return true;
-			};
-			actions.m_board_revision =
-			    member_callback< &Client::menus, &MenusPart::m_boards, &boards::Boards::revision >;
-			actions.m_board_pending = []( void* context, const char* map ) {
-				return static_cast< Client* >( context )->menus( ).m_boards.pending( map );
-			};
-			actions.m_open_chamber = &open_chamber;
-			actions.m_open_setting = &open_setting;
-
-			menu::MenuScreen::sources_t sources{ };
-			sources.m_ui      = &client.ui( );
-			sources.m_store   = &client.store( );
-			sources.m_config  = &client.config( );
-			sources.m_events  = &client.events( );
-			sources.m_actions = actions;
-
-			// a friend's coop invite, kept by the coop lobby.
-			sources.m_invite_card = &client.coop( ).m_coop_lobby.invite_card( );
-			return client.menus( ).m_menu.install( sources );
-		}
-
-		// "you" on the boards is the Steam ID the game runs as: the signed-in
-		// account from the Steam API as soon as the game initialised Steam,
-		// in the main menu. the frame listener asks only until it
-		// knows, or until a map loads, where the level start's local player
-		// takes over for a game without the Steam API's answer.
-		void steam_id_frame( void* client, const frame_event_t& event ) {
-			auto&               self     = *static_cast< Client* >( client );
-			const std::uint64_t steam_id = self.game( ).m_engine.steam_account_id( );
-			if( steam_id )
-				self.menus( ).m_boards.set_steam_id( steam_id );
-			if( steam_id || event.m_state->m_map[ 0 ] )
-				self.events( ).remove_listener< frame_event_t >( &steam_id_frame, client );
-		}
-	}
-
-	// the boards: the leaderboard's worker starts here but asks nothing
-	// until a screen wants a board (the CM browser, when it shows a
-	// chamber; the menu only reads the cache). a board run's demo plays
-	// through the CM browser's watch flow, a video opens in the browser.
+	// the worker starts here, but asks nothing until a screen wants a board.
 	void MenusPart::install_boards( ) {
-		boards::boards_sources_t boards_sources{ };
-		boards_sources.m_leaderboard = &m_leaderboard;
-		boards_sources.m_events      = &m_client->events( );
-		boards_sources.m_config      = &m_client->config( );
-		boards_sources.m_actions     = {
-            member_callback< &Client::demos, &DemosPart::m_cm_watch, &boards::DemoWatch::play >,
-            member_callback< &Client::demos, &DemosPart::switch_demo >,
-            []( void*, const char* url ) { return os::open_url( url ); },
-            member_callback< &Client::demos, &DemosPart::play_local_pb >, m_client };
-		boards_sources.m_store     = &m_client->store( );
-		boards_sources.m_user_data = m_client->user_data( ).c_str( );
+		const boards::boards_sources_t sources = boards_sources( );
 
-		// the first start imports the player's data once the game told their
-		// Steam ID, with a toast when it starts and ends.
-		boards_sources.m_toast         = member_callback< &Client::ui, &Ui::toast >;
-		boards_sources.m_toast_context = m_client;
-		boards_sources.m_first_import  = true;
+		// start the worker, then what shows its answers.
+		const bool worker_started = m_leaderboard.install( m_client->config( ), m_client->store( ),
+		                                                   m_client->user_data( ).c_str( ) );
+		const bool installed      = worker_started && m_boards.install( sources );
 
-		m_client->require(
-		    feature_t::leaderboards,
-		    m_leaderboard.install( m_client->config( ), m_client->store( ), m_client->user_data( ).c_str( ) ) &&
-		        m_boards.install( boards_sources ),
-		    "leaderboards unavailable: the board worker couldn't start or no room for its frame listener" );
+		m_client->require( feature_t::leaderboards, installed,
+		                   "leaderboards unavailable: the board worker couldn't start or no room for its frame "
+		                   "listener" );
 
-		m_client->require( m_client->events( ).add_listener< frame_event_t >( &steam_id_frame, m_client ),
+		// find out who "you" are, at the main menu or at the first level start.
+		const bool asks_steam =
+		    m_client->events( ).add_listener< frame_event_t >( menus_callback< &MenusPart::ask_steam_id >, m_client );
+
+		m_client->require( asks_steam,
 		                   "the boards learn your Steam ID only once a map loads: no room for their frame listener" );
 
-		m_client->require( m_client->events( ).add_listener< level_start_event_t >(
-		                       []( void* client, const level_start_event_t& ) {
-			                       auto& self = *static_cast< Client* >( client );
-			                       self.menus( ).m_boards.set_steam_id( self.game( ).m_engine.local_steam_id( ) );
-		                       },
-		                       m_client ),
-		                   "level starts go unheard: the boards don't know your Steam ID" );
+		const bool hears_levels = m_client->events( ).add_listener< level_start_event_t >(
+		    menus_callback< &MenusPart::take_level_steam_id >, m_client );
+
+		m_client->require( hears_levels, "level starts go unheard: the boards don't know your Steam ID" );
 	}
+
+	boards::boards_sources_t MenusPart::boards_sources( ) {
+		boards::boards_sources_t sources{ };
+
+		// what the boards work with.
+		sources.m_leaderboard = &m_leaderboard;
+		sources.m_events      = &m_client->events( );
+		sources.m_config      = &m_client->config( );
+		sources.m_store       = &m_client->store( );
+		sources.m_user_data   = m_client->user_data( ).c_str( );
+
+		// a run's demo plays through the browser's watch flow, a video in the web browser.
+		sources.m_actions.m_play = member_callback< &Client::demos, &DemosPart::m_cm_watch, &boards::DemoWatch::play >;
+		sources.m_actions.m_switch        = member_callback< &Client::demos, &DemosPart::switch_demo >;
+		sources.m_actions.m_open_url      = []( void*, const char* url ) { return os::open_url( url ); };
+		sources.m_actions.m_play_local_pb = member_callback< &Client::demos, &DemosPart::play_local_pb >;
+		sources.m_actions.m_context       = m_client;
+
+		// the first start imports the player's data once the game told their Steam ID.
+		sources.m_first_import  = true;
+		sources.m_toast         = member_callback< &Client::ui, &Ui::toast >;
+		sources.m_toast_context = m_client;
+
+		return sources;
+	}
+
+	// "you" on the boards is the account the game runs as, which it knows in the main menu.
+	void MenusPart::ask_steam_id( const frame_event_t& event ) {
+		// does the game know its account yet?
+		const std::uint64_t steam_id = m_client->game( ).m_engine.steam_account_id( );
+
+		if( steam_id )
+			m_boards.set_steam_id( steam_id );
+
+		// stop asking once it answered, or a map loaded: the level start tells it then.
+		const bool map_loaded = event.m_state->m_map[ 0 ] != '\0';
+
+		if( steam_id || map_loaded )
+			m_client->events( ).remove_listener< frame_event_t >( menus_callback< &MenusPart::ask_steam_id >,
+			                                                      m_client );
+	}
+
+	void MenusPart::take_level_steam_id( const level_start_event_t& ) {
+		m_boards.set_steam_id( m_client->game( ).m_engine.local_steam_id( ) );
+	}
+
+	// -- the main menu --
+
+	// it shows whenever the game is at its own menu, which hide_stock_menu keeps from drawing.
+	void MenusPart::install_menu( ) {
+		m_client->require_ui( feature_t::main_menu, menu::MenuScreen::document,
+		                      []( Client& client ) { return client.menus( ).start_menu( ); } );
+	}
+
+	bool MenusPart::start_menu( ) {
+		menu::MenuScreen::sources_t sources{ };
+
+		// what the menu works with.
+		sources.m_ui      = &m_client->ui( );
+		sources.m_store   = &m_client->store( );
+		sources.m_config  = &m_client->config( );
+		sources.m_events  = &m_client->events( );
+		sources.m_actions = menu_actions( );
+
+		// a friend's coop invite, kept by the coop lobby.
+		sources.m_invite_card = &m_client->coop( ).m_coop_lobby.invite_card( );
+
+		return m_menu.install( sources );
+	}
+
+	menu::menu_actions_t MenusPart::menu_actions( ) const {
+		menu::menu_actions_t actions{ };
+		actions.m_context = m_client;
+
+		// the menu's entries and rows.
+		actions.m_open         = menus_callback< &MenusPart::open_screen >;
+		actions.m_open_chamber = menus_callback< &MenusPart::open_chamber >;
+		actions.m_open_setting = menus_callback< &MenusPart::open_setting >;
+		actions.m_set_mode     = member_callback< &Client::set_mode >;
+		actions.m_quit         = menus_callback< &MenusPart::quit_game >;
+
+		// the Continue card, with its WR and gap.
+		actions.m_resume         = menus_callback< &MenusPart::continue_chamber >;
+		actions.m_world_record   = menus_callback< &MenusPart::world_record >;
+		actions.m_board_revision = boards_callback< &boards::Boards::revision >;
+		actions.m_board_pending  = menus_callback< &MenusPart::world_record_pending >;
+
+		return actions;
+	}
+
+	bool MenusPart::open_screen( const char* screen ) {
+		const std::string_view wanted = screen;
+
+		// every screen but Practice starts sessions that go back to the browser.
+		if( wanted != practice::PracticeScreen::screen_id )
+			return_to_browser( );
+
+		// open the one it names.
+		if( wanted == settings::SettingsScreen::screen_id )
+			return open_settings( );
+
+		if( wanted == cm::CmScreen::screen_id )
+			return m_cm.open( );
+
+		if( wanted == fullgame::FullgameScreen::screen_id )
+			return m_fullgame_menu.open( );
+
+		if( wanted == practice::PracticeScreen::screen_id )
+			return m_practice.open( );
+
+		if( wanted == demos::DemosScreen::screen_id )
+			return m_client->demos( ).m_demos_screen.open( );
+
+		if( wanted == coop_lobby::CoopLobbyScreen::screen_id )
+			return m_client->feature_active( feature_t::coop_lobby ) && m_client->coop( ).m_coop_lobby.open( );
+
+		return false;
+	}
+
+	// a Recent PBs row opens the challenge mode browser at its chamber.
+	bool MenusPart::open_chamber( const char* map ) {
+		const std::int32_t index = cm::map_index( map );
+
+		return_to_browser( );
+
+		// is it a chamber, and can the browser open?
+		if( index < 0 || !m_cm.open( ) )
+			return false;
+
+		// go to its chapter, then to the chamber.
+		m_cm.select_chapter( cm::chapter_of( map ) );
+		m_cm.select_chamber( index );
+
+		return true;
+	}
+
+	// a status item opens Settings at its row, as the search finds it.
+	bool MenusPart::open_setting( const char* label ) {
+		if( !open_settings( ) )
+			return false;
+
+		// search for the row's label.
+		settings::SettingsScreen& settings = m_client->settings( ).m_settings;
+		settings.set_query( label );
+
+		// go to the first row found.
+		const settings::search_result_t* first = settings.search( ).first_match( );
+
+		if( first && settings.open_result( static_cast< std::size_t >( first->m_index ) ) )
+			return true;
+
+		// no such row: Settings stays open without the search.
+		settings.end_search( );
+		return true;
+	}
+
+	// Continue starts the chamber in challenge mode.
+	bool MenusPart::continue_chamber( const char* map ) {
+		return_to_browser( );
+
+		return m_client->run( ).play_chamber( map );
+	}
+
+	// what the boards know, else their cache.
+	bool MenusPart::world_record( const char* map, std::int32_t& ticks ) {
+		cm::board_entry_t entry{ no_time, 0 };
+
+		if( !m_boards.peek( map, entry ) )
+			return false;
+
+		ticks = entry.m_world_record_ticks;
+		return true;
+	}
+
+	bool MenusPart::world_record_pending( const char* map ) const {
+		return m_boards.pending( map );
+	}
+
+	// -- what every menu asks of the game --
 
 	bool MenusPart::resume_game( ) {
 		return m_client->run_command( "gameui_hide" );
 	}
 
+	// pauses as the stock scoreboard does (docs/re/frontend.md). without the takeover the stock
+	// pause menu would open over the client's panel, so then the game runs on.
+	bool MenusPart::pause_game( ) {
+		if( !m_pause_takeover.hooked( ) )
+			return false;
+
+		return m_client->run_command( "gameui_activate" );
+	}
+
 	bool MenusPart::leave_map( ) {
 		// by choice: the main menu after it, not the coop lobby.
 		m_client->coop( ).m_coop_lobby.note_left( );
+
 		return m_client->run_command( "disconnect" );
 	}
 
 	bool MenusPart::quit_game( ) {
 		// the settings go first, should the game end before the shutdown runs.
 		m_client->config( ).save( );
+
 		return m_client->run_command( "quit" );
 	}
 
-	bool MenusPart::partner_offered( void* context ) {
-		const auto& client = *static_cast< const Client* >( context );
-		return client.coop( ).m_recorded_partner.installed( ) &&
-		       client.feature_available( feature_t::recorded_partner ) &&
-		       client.feature( feature_t::recorded_partner ) != 0;
+	bool MenusPart::open_settings( ) {
+		return m_client->feature_active( feature_t::settings_screen ) && m_client->settings( ).m_settings.open( );
 	}
 
-	void MenusPart::play_in_run_mode( void* context ) {
-		static_cast< Client* >( context )->set_mode( run_mode_t::run );
+	void MenusPart::play_in_run_mode( ) {
+		m_client->set_mode( run_mode_t::run );
 	}
 
-	void MenusPart::install_menu( ) {
-		// the main menu shows whenever the game is at its own menu,
-		// which hide_stock_menu keeps from drawing. what it asks of the game goes through
-		// the engine bridge.
-		m_client->require_ui( feature_t::main_menu, menu::MenuScreen::document, &start_menu );
+	bool MenusPart::in_run_mode( ) const {
+		return m_client->mode( ) == run_mode_t::run;
+	}
+
+	bool MenusPart::partner_offered( ) const {
+		return m_client->coop( ).m_recorded_partner.installed( ) &&
+		       m_client->feature_available( feature_t::recorded_partner ) &&
+		       m_client->feature( feature_t::recorded_partner ) != 0;
+	}
+
+	bool MenusPart::partner_here( ) const {
+		const coop_role_t    role    = m_client->game_state( ).m_coop_role;
+		const coop_partner_t partner = m_client->game( ).m_engine.coop_partner( );
+
+		return cm::coop_partner_ready( role, partner );
+	}
+
+	void MenusPart::return_to_browser( ) {
+		m_cm_finish.set_chamber_list( cm::chamber_list_t::browser );
 	}
 }
