@@ -54,23 +54,40 @@ namespace p2sr {
 			         game_options::display_mode_t::unknown };
 			return true;
 		}
+
+		// a Settings row's binds show its label and description.
+		bool setting_text( void* context, const char* setting, const char*& label, const char*& description ) {
+			const Config&         config = static_cast< Client* >( context )->config( );
+			const setting_info_t* info   = config.info( config.find( setting ) );
+			if( !info )
+				return false;
+
+			label       = info->m_label;
+			description = info->m_description;
+			return true;
+		}
+
+		// and the section that holds the row, for Your keys.
+		const char* setting_section( void* context, const char* setting ) {
+			const Config&         config = static_cast< Client* >( context )->config( );
+			const setting_info_t* info   = config.info( config.find( setting ) );
+			return info ? settings::shown_section( *info ) : nullptr;
+		}
 	}
 
-	// #1102: the tools that act only when used get Session settings rows
-	// that do what their bind does: the same Practice action, so one path,
-	// and Run mode refuses them there as it does the bind.
 	void SettingsPart::practice_headings( ) {
 		const char*       sections[ settings::FeatureSettings::max_practice_sections ]{ };
 		const std::size_t count = m_feature_settings.practice_sections( sections, std::size( sections ) );
 		const bool        run   = m_client->mode( ) == run_mode_t::run;
-		for( std::size_t index = 0; index < count; ++index ) {
-			m_settings.set_heading_button( sections[ index ], "Switch to Practice", run ? []( void* context ) {
+
+		settings::SettingsScreen::open_fn_t to_practice{ };
+		if( run )
+			to_practice = []( void* context ) {
 				static_cast< Client* >( context )->menus( ).m_pause.switch_mode( run_mode_t::practice, false );
 				return true;
-			}
-			                                                                            : nullptr,
-			                               m_client );
-		}
+			};
+		for( std::size_t index = 0; index < count; ++index )
+			m_settings.set_heading_button( sections[ index ], "Switch to Practice", to_practice, m_client );
 
 		// the restart that changes instant savestates, on the
 		// savestates' heading in Practice mode: for runs in a game with
@@ -93,7 +110,22 @@ namespace p2sr {
 		m_settings.set_heading_button( settings::savestate_section, title, on_click, m_client );
 	}
 
+	// the tools that act only when used get Session settings rows that do what
+	// their bind does: the same Practice action, so one path, and Run mode
+	// refuses them there as it does the bind.
 	bool SettingsPart::add_tool_rows( ) {
+		// Restart segment is a button on the Segment loops heading, as its bind is a key.
+		return add_switch_rows( ) && add_slot_rows( ) &&
+		       m_settings.set_heading_button(
+		           settings::segment_section, "Restart segment",
+		           []( void* context ) {
+			           static_cast< Client* >( context )->tools( ).m_practice_tools.action( "restart_segment" );
+			           return true;
+		           },
+		           m_client );
+	}
+
+	bool SettingsPart::add_switch_rows( ) {
 		using settings::row_tool_t;
 		row_tool_t noclip{ practice::noclip_row_setting };
 		noclip.m_state = []( void* context ) {
@@ -102,6 +134,7 @@ namespace p2sr {
 		noclip.m_act = []( void* context, std::int32_t ) {
 			static_cast< Client* >( context )->tools( ).m_practice_tools.action( "noclip" );
 		};
+
 		row_tool_t timescale{ practice::timescale_row_setting };
 		timescale.m_state = []( void* context ) {
 			return static_cast< const Client* >( context )->tools( ).m_practice_tools.timescaled( );
@@ -118,6 +151,7 @@ namespace p2sr {
 		loop.m_act = []( void* context, std::int32_t ) {
 			static_cast< Client* >( context )->tools( ).m_practice_tools.action( "loop_splits" );
 		};
+
 		row_tool_t bookmark_loop{ practice::bookmark_loop_row_setting };
 		bookmark_loop.m_state = []( void* context ) {
 			return static_cast< const Client* >( context )->tools( ).m_practice_tools.looping_bookmarks( );
@@ -145,22 +179,35 @@ namespace p2sr {
 				client.ui( ).toast( "A recorded partner plays in a coop chamber with a board run", toast_t::info );
 		};
 
+		bool ok = true;
+		for( row_tool_t* tool : { &noclip, &timescale, &loop, &bookmark_loop, &partner } ) {
+			tool->m_context = m_client;
+			ok              = ok && m_settings.set_row_tool( *tool );
+		}
+
+		return ok;
+	}
+
+	bool SettingsPart::add_slot_rows( ) {
+		using settings::row_tool_t;
+
 		// Save and Load beside the slot rows; Set beside the EHM serial. a
 		// start without instant savestates has no savestates: their
-		// heading offers the restart that brings them (practice_headings,
-		// #1019, #1218).
+		// heading offers the restart that brings them (practice_headings).
 		row_tool_t savestates{ practice::savestate_slot_setting,      nullptr, nullptr, nullptr, { "save", "export" },
 		                       { "Save savestate", "Load savestate" } };
 		savestates.m_act = []( void* context, std::int32_t action ) {
 			static_cast< Client* >( context )->tools( ).m_practice_tools.action( action == 0 ? "save_savestate"
 			                                                                                 : "load_savestate" );
 		};
+
 		row_tool_t bookmarks{ practice::bookmark_slot_setting,     nullptr, nullptr, nullptr, { "save", "export" },
 		                      { "Save bookmark", "Load bookmark" } };
 		bookmarks.m_act = []( void* context, std::int32_t action ) {
 			static_cast< Client* >( context )->tools( ).m_practice_tools.action( action == 0 ? "save_bookmark"
 			                                                                                 : "load_bookmark" );
 		};
+
 		row_tool_t serial{ practice::ehm_serial_setting, nullptr, nullptr, nullptr, { "check" },
 		                   { "Set slot serial" } };
 		serial.m_act = []( void* context, std::int32_t ) {
@@ -168,20 +215,12 @@ namespace p2sr {
 		};
 
 		bool ok = true;
-		for( row_tool_t* tool :
-		     { &noclip, &timescale, &loop, &bookmark_loop, &partner, &savestates, &bookmarks, &serial } ) {
+		for( row_tool_t* tool : { &savestates, &bookmarks, &serial } ) {
 			tool->m_context = m_client;
 			ok              = ok && m_settings.set_row_tool( *tool );
 		}
 
-		// Restart segment is a button on the Segment loops heading, as its bind is a key.
-		return ok && m_settings.set_heading_button(
-		                 settings::segment_section, "Restart segment",
-		                 []( void* context ) {
-			                 static_cast< Client* >( context )->tools( ).m_practice_tools.action( "restart_segment" );
-			                 return true;
-		                 },
-		                 m_client );
+		return ok;
 	}
 
 	void SettingsPart::install_screen( ) {
@@ -236,24 +275,8 @@ namespace p2sr {
 		options.m_binding    = member_callback< &Client::game, &GamePart::m_engine, &EngineBridge::key_binding >;
 		options.m_changed    = member_callback< &Client::settings, &SettingsPart::option_changed >;
 
-		// a Settings row's binds show its label and description.
-		options.m_setting_text = []( void* context, const char* setting, const char*& label,
-		                             const char*& description ) {
-			const Config&         config = static_cast< Client* >( context )->config( );
-			const setting_info_t* info   = config.info( config.find( setting ) );
-			if( !info )
-				return false;
-			label       = info->m_label;
-			description = info->m_description;
-			return true;
-		};
-
-		// and the section that holds the row, for Your keys.
-		options.m_setting_section = []( void* context, const char* setting ) -> const char* {
-			const Config&         config = static_cast< Client* >( context )->config( );
-			const setting_info_t* info   = config.info( config.find( setting ) );
-			return info ? settings::shown_section( *info ) : nullptr;
-		};
+		options.m_setting_text    = &setting_text;
+		options.m_setting_section = &setting_section;
 
 		// the player's custom actions get a key row each.
 		options.m_custom_action = []( void* context, std::size_t index, char* command, std::size_t command_size,

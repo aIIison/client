@@ -171,45 +171,26 @@ namespace p2sr {
 			m_client->require( m_client->events( ).add_listener< frame_event_t >( &offer_import_frame, m_client ),
 			                   "the first start's import offer can't show: no room for its frame listener" );
 
-		// the SAR setup's row: buttons only, so its setting is only its place.
 		// added before the LiveSplit import's, so it is listed first.
+		if( !add_sar_row( ) )
+			return;
+
+		if( m_client->feature_available( feature_t::autosplitter ) )
+			install_livesplit( );
+	}
+
+	bool ImportPart::add_sar_row( ) {
+		// buttons only, so its setting is only its place.
 		if( m_client->config( ).find( import_setting ) == invalid_setting &&
 		    m_client->config( ).add(
 		        { import_setting, "client", import_section, "Import SAR setup",
 		          "Bring over your binds, settings, split triggers and per-map settings from SAR or srconfigs.",
 		          setting_type_t::toggle, 0.0, 0.0, 1.0, nullptr } ) == invalid_setting ) {
 			m_client->require( false, "the SAR setup import's row couldn't be added" );
-			return;
+			return false;
 		}
 
-		std::error_code error;
-		if( m_client->game( ).m_render.installed( ) &&
-		    std::filesystem::is_regular_file(
-		        std::filesystem::u8path( m_client->ui_folder( ) ) / sar_import::SarImportScreen::document, error ) ) {
-			sar_import::import_sources_t sources;
-			sources.m_ui      = &m_client->ui( );
-			sources.m_events  = &m_client->events( );
-			sources.m_context = m_client;
-			sources.m_folder  = []( void* ) { return cfg_folder( ); };
-			sources.m_find    = []( void* ) {
-                const std::string folder = cfg_folder( );
-                return folder.empty( ) ? std::vector< sar_import::cfg_file_t >{ }
-				                          : sar_import::find_cfg_files( folder );
-			};
-			sources.m_plan = []( void* context, const std::vector< sar_import::cfg_file_t >& files ) {
-				return static_cast< Client* >( context )->imports( ).import_plan( cfg_folder( ), files );
-			};
-			sources.m_apply = []( void* context, const sar_import::plan_t& plan, sar_import::applied_t& result,
-			                      std::string& why ) {
-				auto&      client  = *static_cast< Client* >( context );
-				const bool applied = sar_import::apply_plan( plan, client.imports( ).import_targets( ), result, why );
-				client.imports( ).refresh_import( );
-				return applied;
-			};
-			if( !m_sar_import.install( sources ) )
-				m_client->require(
-				    false, "the SAR setup import's screen couldn't start: the UI refused its document or data" );
-		}
+		install_sar_screen( );
 
 		settings::row_tool_t import{ import_setting };
 		import.m_context     = m_client;
@@ -230,14 +211,48 @@ namespace p2sr {
 		};
 		m_client->settings( ).m_settings.set_row_tool( import );
 
-		// the LiveSplit import's row, the same: Import… and Undo.
-		if( !m_client->feature_available( feature_t::autosplitter ) )
+		return true;
+	}
+
+	void ImportPart::install_sar_screen( ) {
+		std::error_code error;
+		if( !m_client->game( ).m_render.installed( ) ||
+		    !std::filesystem::is_regular_file(
+		        std::filesystem::u8path( m_client->ui_folder( ) ) / sar_import::SarImportScreen::document, error ) )
 			return;
+
+		sar_import::import_sources_t sources;
+		sources.m_ui      = &m_client->ui( );
+		sources.m_events  = &m_client->events( );
+		sources.m_context = m_client;
+		sources.m_folder  = []( void* ) { return cfg_folder( ); };
+		sources.m_find    = []( void* ) {
+            const std::string folder = cfg_folder( );
+            return folder.empty( ) ? std::vector< sar_import::cfg_file_t >{ } : sar_import::find_cfg_files( folder );
+		};
+		sources.m_plan = []( void* context, const std::vector< sar_import::cfg_file_t >& files ) {
+			return static_cast< Client* >( context )->imports( ).import_plan( cfg_folder( ), files );
+		};
+		sources.m_apply = []( void* context, const sar_import::plan_t& plan, sar_import::applied_t& result,
+		                      std::string& why ) {
+			auto&      client  = *static_cast< Client* >( context );
+			const bool applied = sar_import::apply_plan( plan, client.imports( ).import_targets( ), result, why );
+			client.imports( ).refresh_import( );
+			return applied;
+		};
+		if( !m_sar_import.install( sources ) )
+			m_client->require( false,
+			                   "the SAR setup import's screen couldn't start: the UI refused its document or data" );
+	}
+
+	void ImportPart::install_livesplit( ) {
 		m_client->require( m_livesplit_import.install( { &m_client->ui( ), &m_client->events( ), &m_client->store( ),
 		                                                 &m_client->config( ), nullptr } ),
 		                   "the LiveSplit import couldn't start: the UI refused its document or data" );
 		if( !m_livesplit_import.installed( ) )
 			return;
+
+		// its row, the same: Import… and Undo.
 		settings::row_tool_t livesplit{ livesplit_import::row_setting };
 		livesplit.m_context      = &m_livesplit_import;
 		livesplit.m_act          = &livesplit_import::LivesplitImport::row_action;

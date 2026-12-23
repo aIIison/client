@@ -144,6 +144,56 @@ namespace p2sr {
 		// game test (tests/game/console.cfg). type and submit go through the screen's own input, as typing and Enter
 		// do; showconsole opens it the way the console
 		// key's bind does.
+		// what copy and cut put on the clipboard is printed, and paste pastes text;
+		// the clipboard gets back the text it held before, so a test run doesn't
+		// leave its own text on the player's clipboard.
+		void console_clipboard( console::Console& console, const char* action, const std::string& text ) {
+			std::string kept;
+			const bool  had_text = os::paste_text( kept );
+			const bool  paste    = std::strcmp( action, "paste" ) == 0;
+			if( paste )
+				os::copy_text( text.c_str( ) );
+			console.key( paste ? ui_key::v : action[ 1 ] == 'o' ? ui_key::c : ui_key::x, true, false );
+			console.frame( );
+			std::string clipboard;
+			os::paste_text( clipboard );
+			if( !paste ) {
+				for( char& character : clipboard )
+					character = character == '\n' ? '|' : character;
+				console_print( "[p2sr] console clipboard: %s\n", clipboard.c_str( ) );
+			}
+
+			// a clipboard without text before (empty, or a picture it
+			// can't hold on to) is left empty rather than with the test's text.
+			os::copy_text( had_text ? kept.c_str( ) : "" );
+		}
+
+		void print_console( const console::Console& console ) {
+			const ConsoleLog* log = g_client.game( ).m_engine.console_log( );
+			console_print( "[p2sr] console: %s, game console %s, takeover %s, capture %s (%zu lines), %zu shown, %zu "
+			               "suggestions%s%s, %zu history\n",
+			               console.showing( ) ? "open" : "closed",
+			               g_client.game( ).m_engine.console_visible( ) ? "visible" : "hidden",
+			               g_client.menus( ).m_console_takeover.hooked( ) ? "hooked" : "not hooked", log ? "on" : "off",
+			               log ? log->count( ) : 0, console.row_count( ), console.suggestion_count( ),
+			               console.suggestion_count( ) ? ", first " : "",
+			               console.suggestion_count( ) ? console.suggestions( )[ 0 ].m_name : "",
+			               console.history_size( ) );
+
+			// the three newest shown lines, oldest first; the state line above isn't among them yet.
+			for( std::size_t index = console.row_count( ) < 3 ? console.row_count( ) : 3; index > 0; --index )
+				console_print( "[p2sr] console line: %s\n", console.rows( )[ index - 1 ].m_text );
+
+			// the input line with its selection in brackets.
+			std::size_t       start{ };
+			std::size_t       end{ };
+			const std::string input    = console.input( );
+			const bool        selected = console.input_selection( start, end );
+			console_print( "[p2sr] console input: %s%s%s%s%s\n", input.substr( 0, start ).c_str( ), selected ? "[" : "",
+			               input.substr( start, end - start ).c_str( ), selected ? "]" : "",
+			               input.substr( end ).c_str( ) );
+		}
+
 		void P2SR_CDECL console_command( const sdk::CCommand& command ) {
 			console::Console& console = g_client.menus( ).m_console;
 			const char*       action  = command.ArgC( ) > 1 ? command.Arg( 1 ) : "";
@@ -177,58 +227,16 @@ namespace p2sr {
 				console.select_input( std::strtoul( command.Arg( 2 ), nullptr, 10 ),
 				                      std::strtoul( command.Arg( 3 ), nullptr, 10 ) );
 			// select_all, copy, cut, paste: Ctrl+A, Ctrl+C, Ctrl+X and Ctrl+V.
-			// what copy and cut put on the clipboard is printed, and paste
-			// pastes text; the clipboard gets back the text it held before, so
-			// a test run doesn't leave its own text on the player's clipboard.
 			else if( std::strcmp( action, "select_all" ) == 0 )
 				console.key( ui_key::a, true, false );
 			else if( std::strcmp( action, "copy" ) == 0 || std::strcmp( action, "cut" ) == 0 ||
 			         std::strcmp( action, "paste" ) == 0 ) {
-				std::string kept;
-				const bool  had_text = os::paste_text( kept );
-				const bool  paste    = std::strcmp( action, "paste" ) == 0;
-				if( paste )
-					os::copy_text( text.c_str( ) );
-				console.key( paste ? ui_key::v : action[ 1 ] == 'o' ? ui_key::c : ui_key::x, true, false );
-				console.frame( );
-				std::string clipboard;
-				os::paste_text( clipboard );
-				if( !paste ) {
-					for( char& character : clipboard )
-						character = character == '\n' ? '|' : character;
-					console_print( "[p2sr] console clipboard: %s\n", clipboard.c_str( ) );
-				}
-
-				// a clipboard without text before (empty, or a picture it
-				// can't hold on to) is left empty rather than with the test's text.
-				os::copy_text( had_text ? kept.c_str( ) : "" );
+				console_clipboard( console, action, text );
 			}
 
 			// the state as of the next frame's work, which runs a submitted line.
 			console.frame( );
-
-			const ConsoleLog* log = g_client.game( ).m_engine.console_log( );
-			console_print( "[p2sr] console: %s, game console %s, takeover %s, capture %s (%zu lines), %zu shown, %zu "
-			               "suggestions%s%s, %zu history\n",
-			               console.showing( ) ? "open" : "closed",
-			               g_client.game( ).m_engine.console_visible( ) ? "visible" : "hidden",
-			               g_client.menus( ).m_console_takeover.hooked( ) ? "hooked" : "not hooked", log ? "on" : "off",
-			               log ? log->count( ) : 0, console.row_count( ), console.suggestion_count( ),
-			               console.suggestion_count( ) ? ", first " : "",
-			               console.suggestion_count( ) ? console.suggestions( )[ 0 ].m_name : "",
-			               console.history_size( ) );
-
-			// the three newest shown lines, oldest first; the state line above isn't among them yet.
-			for( std::size_t index = console.row_count( ) < 3 ? console.row_count( ) : 3; index > 0; --index )
-				console_print( "[p2sr] console line: %s\n", console.rows( )[ index - 1 ].m_text );
-			// the input line with its selection in brackets.
-			std::size_t       start{ };
-			std::size_t       end{ };
-			const std::string input    = console.input( );
-			const bool        selected = console.input_selection( start, end );
-			console_print( "[p2sr] console input: %s%s%s%s%s\n", input.substr( 0, start ).c_str( ), selected ? "[" : "",
-			               input.substr( start, end - start ).c_str( ), selected ? "]" : "",
-			               input.substr( end ).c_str( ) );
+			print_console( console );
 		}
 	}
 

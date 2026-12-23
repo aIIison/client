@@ -102,7 +102,7 @@ namespace p2sr {
 		// p2sr_hud_values: the HUD's timer, speed and lit keys in a line, then
 		// the performance overlay's frame rate and latencies and the
 		// position element's axes, for the game tests
-		// (tests/game/coop_guest_hud.cfg, #428; hud_latency.cfg; position_eye.cfg).
+		// (tests/game/coop_guest_hud.cfg; hud_latency.cfg; position_eye.cfg).
 		void P2SR_CDECL hud_values_command( const sdk::CCommand& ) {
 			const hud::Hud&         hud         = g_client.hud( ).m_hud;
 			const hud::Performance& performance = hud.performance( );

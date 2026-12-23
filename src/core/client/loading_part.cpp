@@ -139,57 +139,62 @@ namespace p2sr {
 	}
 
 	void LoadingPart::install_boot_screen( ) {
-		// the boot screen shares the loading screen's row: from the
-		// UI's first frame to the menu, moved and presented by the engine's
-		// start-up stages until the engine runs frames.
 		// a restart's switching screen, the boot screen's look.
 		m_client->require_ui( feature_t::loading_screen, loading::SwitchingScreen::document, []( Client& client ) {
 			return client.loading( ).m_switching.install( client.ui( ), client.events( ) );
 		} );
-		if( m_client == &g_client && m_client->feature( feature_t::loading_screen ) ) {
-			m_client->require_ui( feature_t::loading_screen, loading::BootScreen::document, &start_boot_screen );
-			if( m_boot.showing( ) && m_startup_stages.install( ) ) {
-				m_startup_stages.set_listener( &startup_stage, m_client );
+		if( m_client != &g_client || !m_client->feature( feature_t::loading_screen ) )
+			return;
 
-				// the game's startup picture, drawn before the UI's first
-				// frame, shows the boot screen's background and mark.
-				loading::startup_files_t files;
-				if( !loading::prepare_startup_files( m_client->ui_folder( ) + "/screens/boot/startup_title.png",
-				                                     m_client->user_data( ) + "/cache/startup", files ) )
-					m_client->require( false,
-					                   "the game's startup picture stays: the client's couldn't be written to its "
-					                   "cache folder, or its path isn't plain ASCII" );
-				else if( !m_startup_picture.install( files.m_background.c_str( ), files.m_title.c_str( ) ) )
-					m_client->require(
-					    false, ( std::string{ "the game's startup picture stays: " } + m_startup_picture.problem( ) )
-					               .c_str( ) );
-			} else if( m_boot.showing( ) )
-				m_client->require(
-				    false,
-				    ( std::string{
-				          "the boot screen's bar moves only from the first frame: the engine's start-up stages " } +
-				      ( m_startup_stages.problem( ) ? m_startup_stages.problem( ) : "couldn't be watched" ) )
-				        .c_str( ) );
+		// the boot screen shares the loading screen's row: from the UI's first
+		// frame to the menu, moved and presented by the engine's start-up stages
+		// until the engine runs frames.
+		m_client->require_ui( feature_t::loading_screen, loading::BootScreen::document, &start_boot_screen );
+		if( !m_boot.showing( ) )
+			return;
+
+		if( !m_startup_stages.install( ) ) {
+			m_client->require(
+			    false, ( std::string{
+			                 "the boot screen's bar moves only from the first frame: the engine's start-up stages " } +
+			             ( m_startup_stages.problem( ) ? m_startup_stages.problem( ) : "couldn't be watched" ) )
+			               .c_str( ) );
+			return;
 		}
+
+		m_startup_stages.set_listener( &startup_stage, m_client );
+
+		// the game's startup picture, drawn before the UI's first frame, shows the
+		// boot screen's background and mark.
+		loading::startup_files_t files;
+		if( !loading::prepare_startup_files( m_client->ui_folder( ) + "/screens/boot/startup_title.png",
+		                                     m_client->user_data( ) + "/cache/startup", files ) )
+			m_client->require( false, "the game's startup picture stays: the client's couldn't be written to its "
+			                          "cache folder, or its path isn't plain ASCII" );
+		else if( !m_startup_picture.install( files.m_background.c_str( ), files.m_title.c_str( ) ) )
+			m_client->require(
+			    false,
+			    ( std::string{ "the game's startup picture stays: " } + m_startup_picture.problem( ) ).c_str( ) );
 	}
 
 	void LoadingPart::install_load_hooks( ) {
-		if( LoadHooks::supported( ) ) {
-			const load_listener_t load_listener{
-			    &load_started,
-			    member_callback< &Client::loading, &LoadingPart::m_loading, &loading::LoadingScreen::progress >,
-			    []( void* context ) {
-				    auto& client = *static_cast< Client* >( context );
-				    client.loading( ).m_loading.finish( );
-				    client.game( ).m_render.set_load_presents( false );
-				    console_detail( "[p2sr] loading: finished\n" );
-			    },
-			    m_client,
-			};
-			m_client->require( m_load_hooks.install( m_client->events( ) ) &&
-			                       m_load_hooks.add_listener( load_listener ),
-			                   "the load hooks couldn't start: the loading screen is off" );
-		}
+		if( !LoadHooks::supported( ) )
+			return;
+
+		const load_listener_t load_listener{
+		    &load_started,
+		    member_callback< &Client::loading, &LoadingPart::m_loading, &loading::LoadingScreen::progress >,
+		    []( void* context ) {
+			    auto& client = *static_cast< Client* >( context );
+			    client.loading( ).m_loading.finish( );
+			    client.game( ).m_render.set_load_presents( false );
+			    console_detail( "[p2sr] loading: finished\n" );
+		    },
+		    m_client,
+		};
+
+		m_client->require( m_load_hooks.install( m_client->events( ) ) && m_load_hooks.add_listener( load_listener ),
+		                   "the load hooks couldn't start: the loading screen is off" );
 	}
 
 	// the engine's memory has to be in the arena from its first allocation:

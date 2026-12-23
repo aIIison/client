@@ -32,27 +32,64 @@ namespace p2sr {
 				return recorded_partner::demo_state_t::failed;
 			}
 		}
+
+		// what the partner needs of the engine: its commands in, the players and
+		// what they carry moved, and the run's start.
+		void add_engine_sources( recorded_partner::sources_t& sources, bool test_mode ) {
+			sources.m_set_source = []( void* context, std::int32_t player, command_source_fn_t source,
+			                           void* source_context ) {
+				return static_cast< Client* >( context )->game( ).m_engine.set_command_source( player, source,
+				                                                                               source_context );
+			};
+			sources.m_teleport = []( void* context, std::int32_t player, const vector_t* position,
+			                         const vector_t* angles, const vector_t* velocity ) {
+				return static_cast< Client* >( context )->game( ).m_engine.teleport( player, position, angles,
+				                                                                     velocity );
+			};
+			// what the partner drops goes where the run's went.
+			sources.m_entity = []( void* context, std::int32_t index, server_entity_t& entity ) {
+				return static_cast< Client* >( context )->game( ).m_engine.server_entity( index, entity );
+			};
+			sources.m_move = []( void* context, std::int32_t index, const vector_t* position, const vector_t* angles,
+			                     const vector_t* velocity ) {
+				return static_cast< Client* >( context )->game( ).m_engine.move_entity( index, position, angles,
+				                                                                        velocity );
+			};
+			sources.m_timer_ticks =
+			    member_callback< &Client::game, &GamePart::m_engine, &EngineBridge::cm_timer_ticks >;
+			sources.m_set_run_start =
+			    member_callback< &Client::game, &GamePart::m_engine, &EngineBridge::set_run_start >;
+			sources.m_run_start_waits =
+			    member_callback< &Client::game, &GamePart::m_engine, &EngineBridge::run_start_waits >;
+			sources.m_set_view = member_callback< &Client::game, &GamePart::m_engine, &EngineBridge::set_view_angles >;
+			sources.m_place    = member_callback< &Client::game, &GamePart::m_engine, &EngineBridge::place_player >;
+			if( test_mode ) {
+				sources.m_client_view =
+				    member_callback< &Client::game, &GamePart::m_engine, &EngineBridge::client_view >;
+				sources.m_sent_eye_angles =
+				    member_callback< &Client::game, &GamePart::m_engine, &EngineBridge::sent_eye_angles >;
+			}
+
+			sources.m_field = member_callback< &Client::game, &GamePart::m_engine, &EngineBridge::server_entity_field >;
+			sources.m_paint = member_callback< &Client::game, &GamePart::m_engine, &EngineBridge::paint_at >;
+			sources.m_sweep = member_callback< &Client::game, &GamePart::m_engine, &EngineBridge::sweep >;
+			sources.m_players_collide =
+			    member_callback< &Client::game, &GamePart::m_engine, &EngineBridge::players_collide >;
+			sources.m_set_damage =
+			    member_callback< &Client::game, &GamePart::m_engine, &EngineBridge::set_player_damage >;
+		}
 	}
 
 	void CoopPart::install_recorded_partner( ) {
 		// a recorded partner for a coop map: the boards' demo of the
 		// partner's side, the engine's command source and teleport for it.
 		recorded_partner::sources_t partner_sources{ };
-		partner_sources.m_events     = &m_client->events( );
-		partner_sources.m_config     = &m_client->config( );
-		partner_sources.m_demo       = &partner_demo;
-		partner_sources.m_set_source = []( void* context, std::int32_t player, command_source_fn_t source,
-		                                   void* source_context ) {
-			return static_cast< Client* >( context )->game( ).m_engine.set_command_source( player, source,
-			                                                                               source_context );
-		};
-		partner_sources.m_teleport = []( void* context, std::int32_t player, const vector_t* position,
-		                                 const vector_t* angles, const vector_t* velocity ) {
-			return static_cast< Client* >( context )->game( ).m_engine.teleport( player, position, angles, velocity );
-		};
-		partner_sources.m_run   = member_callback< &Client::run_command >;
-		partner_sources.m_toast = []( void* context, const char* text ) {
-			static_cast< Client* >( context )->ui( ).toast( text, toast_t::info );
+		partner_sources.m_events = &m_client->events( );
+		partner_sources.m_config = &m_client->config( );
+		partner_sources.m_demo   = &partner_demo;
+		partner_sources.m_run    = member_callback< &Client::run_command >;
+		partner_sources.m_toast  = []( void* context, const char* text ) {
+            static_cast< Client* >( context )->ui( ).toast( text, toast_t::info );
 		};
 		partner_sources.m_sync = []( void* context, const partner_sync::event_t& event ) {
 			partner_sync::record( static_cast< Client* >( context )->coop( ).m_partner_waits, event );
@@ -69,44 +106,14 @@ namespace p2sr {
 			return client.game( ).m_engine.name_second_player( name );
 		};
 
-		// what the partner drops goes where the run's went.
-		partner_sources.m_entity = []( void* context, std::int32_t index, server_entity_t& entity ) {
-			return static_cast< Client* >( context )->game( ).m_engine.server_entity( index, entity );
-		};
-		partner_sources.m_move = []( void* context, std::int32_t index, const vector_t* position,
-		                             const vector_t* angles, const vector_t* velocity ) {
-			return static_cast< Client* >( context )->game( ).m_engine.move_entity( index, position, angles, velocity );
-		};
 		partner_sources.m_problem = []( void* context, const char* why ) {
 			static_cast< Client* >( context )->require( false, why );
 		};
-		partner_sources.m_context = m_client;
-		partner_sources.m_timer_ticks =
-		    member_callback< &Client::game, &GamePart::m_engine, &EngineBridge::cm_timer_ticks >;
-		partner_sources.m_set_run_start =
-		    member_callback< &Client::game, &GamePart::m_engine, &EngineBridge::set_run_start >;
-		partner_sources.m_run_start_waits =
-		    member_callback< &Client::game, &GamePart::m_engine, &EngineBridge::run_start_waits >;
-		partner_sources.m_set_view =
-		    member_callback< &Client::game, &GamePart::m_engine, &EngineBridge::set_view_angles >;
-		partner_sources.m_place = member_callback< &Client::game, &GamePart::m_engine, &EngineBridge::place_player >;
-		if( m_client->test_mode( ) ) {
-			partner_sources.m_client_view =
-			    member_callback< &Client::game, &GamePart::m_engine, &EngineBridge::client_view >;
-			partner_sources.m_sent_eye_angles =
-			    member_callback< &Client::game, &GamePart::m_engine, &EngineBridge::sent_eye_angles >;
-		}
-
+		partner_sources.m_context   = m_client;
 		partner_sources.m_game_root = &Client::game_root;
-		partner_sources.m_field =
-		    member_callback< &Client::game, &GamePart::m_engine, &EngineBridge::server_entity_field >;
-		partner_sources.m_paint = member_callback< &Client::game, &GamePart::m_engine, &EngineBridge::paint_at >;
-		partner_sources.m_sweep = member_callback< &Client::game, &GamePart::m_engine, &EngineBridge::sweep >;
-		partner_sources.m_players_collide =
-		    member_callback< &Client::game, &GamePart::m_engine, &EngineBridge::players_collide >;
-		partner_sources.m_set_damage =
-		    member_callback< &Client::game, &GamePart::m_engine, &EngineBridge::set_player_damage >;
-		partner_sources.m_start = member_callback< &Client::coop, &CoopPart::start_partner >;
+		partner_sources.m_start     = member_callback< &Client::coop, &CoopPart::start_partner >;
+
+		add_engine_sources( partner_sources, m_client->test_mode( ) );
 
 		m_client->require( feature_t::recorded_partner, m_recorded_partner.install( partner_sources ),
 		                   "recorded_partner couldn't start: its settings or listeners couldn't be added" );

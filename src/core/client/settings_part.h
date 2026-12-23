@@ -67,6 +67,8 @@ namespace p2sr {
 
 		// settings_pages.cpp: the Session settings rows of the tools that act when used.
 		bool add_tool_rows( );
+		bool add_switch_rows( );
+		bool add_slot_rows( );
 		// Run mode: Switch to Practice on each Settings section with
 		// practice-only rows; Practice takes them away.
 		void        practice_headings( );

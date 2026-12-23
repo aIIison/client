@@ -54,7 +54,7 @@ namespace p2sr {
 	}
 
 	void ToolsPart::install_practice( ) {
-		// the practice tools (3.6): each checks its row and run mode when used,
+		// the practice tools: each checks its row and run mode when used,
 		// so nothing here depends on the mode at start.
 		practice::practice_sources_t tool_sources{ };
 		tool_sources.m_events    = &m_client->events( );

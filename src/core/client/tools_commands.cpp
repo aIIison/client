@@ -37,7 +37,7 @@ namespace p2sr {
 	void ToolsPart::add_commands( ) {
 		EngineBridge& engine = m_client->game( ).m_engine;
 
-		// the practice tools' commands (3.6); each says why when it can't act.
+		// the practice tools' commands; each says why when it can't act.
 		engine.add_command( "p2sr_bookmark", "Practice: save or load a bookmark: p2sr_bookmark save|load [1-9].",
 		                    []( const sdk::CCommand& command ) {
 			                    g_client.tools( ).m_practice_tools.bookmark( command.ArgC( ),

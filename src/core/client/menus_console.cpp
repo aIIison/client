@@ -12,6 +12,39 @@
 namespace p2sr {
 
 	namespace {
+		// the client's console in place of the game's own panel.
+		bool start_console_takeover( Client& client ) {
+			if( !ConsoleTakeover::supported( ) ) {
+				client.require( false, "console: the game's console panel can't be hidden on this OS yet; the "
+				                       "console key opens the client's console" );
+				return true;
+			}
+
+			ConsoleTakeover::sources_t takeover{ };
+			takeover.m_events  = &client.events( );
+			takeover.m_context = &client;
+			takeover.m_open    = []( void* context ) {
+                auto& client = *static_cast< Client* >( context );
+                return client.feature_active( feature_t::console ) && client.menus( ).m_console.open( );
+			};
+
+			// the client's console still opens with its key; only a scripted
+			// showconsole may show the game's panel then.
+			takeover.m_failed = []( void* context, const char* why ) {
+				static_cast< Client* >( context )->require( false, ( std::string{ "console: " } + why ).c_str( ) );
+			};
+
+			// toggleconsole closes a console that paused, as it closes the
+			// stock panel: HideConsole, then its own HideGameUI.
+			takeover.m_holding = []( void* context ) {
+				return static_cast< Client* >( context )->menus( ).m_console.holding_pause( );
+			};
+			takeover.m_hide = []( void* context ) {
+				static_cast< Client* >( context )->menus( ).m_console.close_for_game( );
+			};
+			return client.menus( ).m_console_takeover.install( takeover );
+		}
+
 		// the console and the takeover of the game's own.
 		bool start_console( Client& client ) {
 			console::console_sources_t sources{ };
@@ -72,35 +105,7 @@ namespace p2sr {
 				return false;
 
 			UiBackend::instance( ).set_shortcut_listener( &console::Console::on_shortcut, &client.menus( ).m_console );
-			if( !ConsoleTakeover::supported( ) ) {
-				client.require( false, "console: the game's console panel can't be hidden on this OS yet; the "
-				                       "console key opens the client's console" );
-				return true;
-			}
-
-			ConsoleTakeover::sources_t takeover{ };
-			takeover.m_events  = &client.events( );
-			takeover.m_context = &client;
-			takeover.m_open    = []( void* context ) {
-                auto& client = *static_cast< Client* >( context );
-                return client.feature_active( feature_t::console ) && client.menus( ).m_console.open( );
-			};
-
-			// the client's console still opens with its key; only a scripted
-			// showconsole may show the game's panel then.
-			takeover.m_failed = []( void* context, const char* why ) {
-				static_cast< Client* >( context )->require( false, ( std::string{ "console: " } + why ).c_str( ) );
-			};
-
-			// toggleconsole closes a console that paused, as it closes the
-			// stock panel: HideConsole, then its own HideGameUI.
-			takeover.m_holding = []( void* context ) {
-				return static_cast< Client* >( context )->menus( ).m_console.holding_pause( );
-			};
-			takeover.m_hide = []( void* context ) {
-				static_cast< Client* >( context )->menus( ).m_console.close_for_game( );
-			};
-			return client.menus( ).m_console_takeover.install( takeover );
+			return start_console_takeover( client );
 		}
 	}
 

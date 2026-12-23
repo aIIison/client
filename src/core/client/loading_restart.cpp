@@ -36,6 +36,53 @@ namespace p2sr {
 
 		// frames a resumed map has to take its players back.
 		constexpr std::uint32_t place_frames{ 60 };
+
+		// the map a restart goes back to, once it has loaded, with where each player
+		// stands: split screen's two come back on the same map; online coop is
+		// named, since one game can't bring it back.
+		void resume_map( const Client& client, game_restart::resume_t& resume ) {
+			const game_state_t&  state   = client.game_state( );
+			const coop_partner_t partner = client.game( ).m_engine.coop_partner( );
+			const bool           split   = partner == coop_partner_t::splitscreen;
+			if( !split && ( state.m_coop_role != coop_role_t::none || partner != coop_partner_t::none ) ) {
+				resume.m_coop = game_restart::coop_t::online;
+				return;
+			}
+
+			resume.m_coop      = split ? game_restart::coop_t::splitscreen : game_restart::coop_t::none;
+			resume.m_map       = state.m_map;
+			resume.m_challenge = state.m_challenge_mode;
+
+			const std::size_t players = split ? 2 : 1;
+			for( std::size_t index = 0; index < players; ++index ) {
+				const player_state_t player =
+				    client.game( ).m_engine.server_player( static_cast< std::int32_t >( index ) );
+				if( !player.m_known )
+					break;
+				resume.m_players[ index ] = { player.m_position, player.m_angles, player.m_velocity };
+				resume.m_player_count     = index + 1;
+			}
+		}
+
+		// or the screen that shows at the main menu, with its chosen chamber.
+		void resume_screen( Client& client, game_restart::resume_t& resume ) {
+			const MenusPart& menus = client.menus( );
+			if( client.ui( ).showing( settings::SettingsScreen::screen_id ) )
+				resume.m_screen = settings::SettingsScreen::screen_id;
+			else if( client.demos( ).m_demos_screen.showing( ) )
+				resume.m_screen = demos::DemosScreen::screen_id;
+			else if( menus.m_practice.showing( ) ) {
+				resume.m_screen = practice::PracticeScreen::screen_id;
+				if( menus.m_practice.selected( ) >= 0 )
+					resume.m_chamber = game_maps( )[ menus.m_practice.selected( ) ].m_file;
+			} else if( menus.m_fullgame_menu.showing( ) )
+				resume.m_screen = fullgame::FullgameScreen::screen_id;
+			else if( menus.m_cm.showing( ) ) {
+				resume.m_screen = cm::CmScreen::screen_id;
+				if( menus.m_cm.selected( ) >= 0 )
+					resume.m_chamber = cm_maps[ menus.m_cm.selected( ) ].m_file;
+			}
+		}
 	}
 
 	// the boot step can start the game again: the real game, on an OS that
@@ -75,47 +122,14 @@ namespace p2sr {
 			return false;
 		}
 
-		// where the player is. a map counts once it has loaded, with where
-		// each player stands: split screen's two come back on the
-		// same map; online coop is named, since one game can't bring it back.
+		// where the player is.
 		game_restart::resume_t resume{ };
 		resume.m_instant = instant;
 		resume.m_mode    = instant ? run_mode_t::practice : run_mode_t::run;
-		if( m_client->game_state( ).m_map[ 0 ] && !m_client->game_state( ).m_loading ) {
-			const coop_partner_t partner = m_client->game( ).m_engine.coop_partner( );
-			if( partner != coop_partner_t::splitscreen &&
-			    ( m_client->game_state( ).m_coop_role != coop_role_t::none || partner != coop_partner_t::none ) )
-				resume.m_coop = game_restart::coop_t::online;
-			else {
-				resume.m_coop             = partner == coop_partner_t::splitscreen ? game_restart::coop_t::splitscreen
-				                                                                   : game_restart::coop_t::none;
-				resume.m_map              = m_client->game_state( ).m_map;
-				resume.m_challenge        = m_client->game_state( ).m_challenge_mode;
-				const std::size_t players = resume.m_coop == game_restart::coop_t::splitscreen ? 2 : 1;
-				for( std::size_t index = 0; index < players; ++index ) {
-					const player_state_t player =
-					    m_client->game( ).m_engine.server_player( static_cast< std::int32_t >( index ) );
-					if( !player.m_known )
-						break;
-					resume.m_players[ index ] = { player.m_position, player.m_angles, player.m_velocity };
-					resume.m_player_count     = index + 1;
-				}
-			}
-		} else if( m_client->ui( ).showing( settings::SettingsScreen::screen_id ) )
-			resume.m_screen = settings::SettingsScreen::screen_id;
-		else if( m_client->demos( ).m_demos_screen.showing( ) )
-			resume.m_screen = demos::DemosScreen::screen_id;
-		else if( m_client->menus( ).m_practice.showing( ) ) {
-			resume.m_screen = practice::PracticeScreen::screen_id;
-			if( m_client->menus( ).m_practice.selected( ) >= 0 )
-				resume.m_chamber = game_maps( )[ m_client->menus( ).m_practice.selected( ) ].m_file;
-		} else if( m_client->menus( ).m_fullgame_menu.showing( ) )
-			resume.m_screen = fullgame::FullgameScreen::screen_id;
-		else if( m_client->menus( ).m_cm.showing( ) ) {
-			resume.m_screen = cm::CmScreen::screen_id;
-			if( m_client->menus( ).m_cm.selected( ) >= 0 )
-				resume.m_chamber = cm_maps[ m_client->menus( ).m_cm.selected( ) ].m_file;
-		}
+		if( m_client->game_state( ).m_map[ 0 ] && !m_client->game_state( ).m_loading )
+			resume_map( *m_client, resume );
+		else
+			resume_screen( *m_client, resume );
 
 		if( resume.m_player_count )
 			early_log( "[p2sr] restart: %u players on %s, the first at %.1f %.1f %.1f",
@@ -123,6 +137,7 @@ namespace p2sr {
 			           static_cast< double >( resume.m_players[ 0 ].m_position.m_x ),
 			           static_cast< double >( resume.m_players[ 0 ].m_position.m_y ),
 			           static_cast< double >( resume.m_players[ 0 ].m_position.m_z ) );
+
 		resume.m_test_script = m_client->test_mode( ) ? m_restart_script : std::string{ };
 		resume.m_written     = unix_time( );
 

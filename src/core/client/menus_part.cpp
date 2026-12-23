@@ -197,8 +197,8 @@ namespace p2sr {
 	}
 
 	void MenusPart::install_menu( ) {
-		// the main menu shows whenever the game is at its own menu (#16 stops
-		// the game drawing that one). what it asks of the game goes through
+		// the main menu shows whenever the game is at its own menu,
+		// which hide_stock_menu keeps from drawing. what it asks of the game goes through
 		// the engine bridge.
 		m_client->require_ui( feature_t::main_menu, menu::MenuScreen::document, &start_menu );
 	}

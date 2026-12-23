@@ -45,6 +45,45 @@ namespace p2sr {
 			return static_cast< Client* >( context )->coop( ).start_solo_coop( map );
 		}
 
+		// the Fullgame screen's Play, Continue and coop starts.
+		bool play_map( void* context, const char* map, bool practice ) {
+			auto& client = *static_cast< Client* >( context );
+			if( practice )
+				client.set_mode( run_mode_t::practice );
+			return client.menus( ).m_preflight.start( { &start_run, context, map, nullptr } );
+		}
+
+		// Continue's save goes on with a run that is going; Play has reset it by now.
+		bool play_save( void* context, const char* save, bool practice ) {
+			auto& client = *static_cast< Client* >( context );
+			if( practice )
+				client.set_mode( run_mode_t::practice );
+			return client.menus( ).m_preflight.start(
+			    { &load_run, context, save, nullptr,
+			      client.run( ).m_fullgame.state( ) == timer::timer_state_t::running } );
+		}
+
+		bool play_coop( void* context, const char* map, const char* category, bool practice ) {
+			auto& client = *static_cast< Client* >( context );
+			if( !practice )
+				return client.menus( ).m_preflight.start( { &coop_run, context, map, category } );
+			if( !coop_run( context, map, category ) )
+				return false;
+
+			client.set_mode( run_mode_t::practice );
+			return true;
+		}
+
+		// Solo Co-op: a splitscreen game of its own on the category's map.
+		bool play_splitscreen( void* context, const char* map, bool practice ) {
+			auto& client = *static_cast< Client* >( context );
+			if( !cm::coop_map( map ) )
+				return false;
+			if( practice )
+				client.set_mode( run_mode_t::practice );
+			return client.menus( ).m_preflight.start( { &solo_coop_run, context, map, nullptr } );
+		}
+
 		// a coop map outside a coop session starts as Solo Co-op, in
 		// challenge mode when the screen's switch is on.
 		// its sessions go back to it.
@@ -82,50 +121,13 @@ namespace p2sr {
 		fullgame_sources.m_saves        = m_client->run( ).m_saves_folder.c_str( );
 		fullgame_sources.m_timer        = &m_client->run( ).m_fullgame;
 
-		fullgame_sources.m_actions = {
-		    []( void* context, const char* map, bool practice ) {
-			    auto& client = *static_cast< Client* >( context );
-			    if( practice )
-				    client.set_mode( run_mode_t::practice );
-			    return client.menus( ).m_preflight.start( { &start_run, context, map, nullptr } );
-		    },
-		    []( void* context, const char* save, bool practice ) {
-			    auto& client = *static_cast< Client* >( context );
-			    if( practice )
-				    client.set_mode( run_mode_t::practice );
-			    // Continue's save goes on with a run that is going; Play has
-			    // reset it by now.
-			    return client.menus( ).m_preflight.start(
-			        { &load_run, context, save, nullptr,
-			          client.run( ).m_fullgame.state( ) == timer::timer_state_t::running } );
-		    },
-		    []( void* context, const char* map, const char* category, bool practice ) {
-			    auto& client = *static_cast< Client* >( context );
-			    if( !practice )
-				    return client.menus( ).m_preflight.start( { &coop_run, context, map, category } );
-			    if( !coop_run( context, map, category ) )
-				    return false;
-			    client.set_mode( run_mode_t::practice );
-			    return true;
-		    },
-		    m_client };
-
-		fullgame_sources.m_actions.m_run_mode = &play_in_run_mode;
-
-		// Solo Co-op: a splitscreen game of its own on the category's map.
-		fullgame_sources.m_actions.m_splitscreen = []( void* context, const char* map, bool practice ) {
-			auto& client = *static_cast< Client* >( context );
-			if( !cm::coop_map( map ) )
-				return false;
-			if( practice )
-				client.set_mode( run_mode_t::practice );
-			return client.menus( ).m_preflight.start( { &solo_coop_run, context, map, nullptr } );
-		};
+		fullgame_sources.m_actions               = { &play_map, &play_save, &play_coop, m_client };
+		fullgame_sources.m_actions.m_splitscreen = &play_splitscreen;
+		fullgame_sources.m_actions.m_run_mode    = &play_in_run_mode;
 
 		// the Board tab: speedrun.com's fullgame boards, cached in
 		// the user data folder; a run's demos play through the client's
-		// playback, and the screen comes back after them. The recorded
-		// partner's actions come with the partner screen (RP7).
+		// playback, and the screen comes back after them.
 		fullgame_sources.m_user_data           = m_client->user_data( ).c_str( );
 		fullgame_sources.m_user_agent          = user_agent( );
 		fullgame_sources.m_game_root           = &Client::game_root;

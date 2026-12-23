@@ -15,6 +15,9 @@ namespace p2sr {
 		}
 
 		void install_imports( );
+		bool add_sar_row( );  // the SAR setup's row and the review screen it opens
+		void install_sar_screen( );
+		void install_livesplit( );
 		void add_commands( );
 
 		void refresh_import( );       // m_import from the snapshot: at start, after Apply and Undo
