@@ -355,8 +355,8 @@ namespace p2sr {
 	VkResult P2SR_STDCALL VulkanLayer::CreateInstance( const void* create_info, const void* allocator,
 	                                                   VkInstance* instance ) {
 		const void* const chain = create_info ? static_cast< const VkBaseInStructure* >( create_info )->pNext : nullptr;
-		auto* const       info  = find_link< VkLayerInstanceCreateInfo >( chain,
-		                                                                  VK_STRUCTURE_TYPE_LOADER_INSTANCE_CREATE_INFO );
+		constexpr auto    type  = VK_STRUCTURE_TYPE_LOADER_INSTANCE_CREATE_INFO;
+		auto* const       info  = find_link< VkLayerInstanceCreateInfo >( chain, type );
 
 		// the loader's link to the next layer, which this layer moves on by
 		// one; under the renderer there is none, and the loader comes next.
