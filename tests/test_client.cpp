@@ -313,6 +313,7 @@ namespace p2sr::tests {
 
 			// the switches that change something on their own stay.
 			if( !( settings::FeatureSettings::listed( feature_t::trigger_view ) &&
+			       settings::FeatureSettings::listed( feature_t::route_line ) &&
 			       settings::FeatureSettings::listed( feature_t::funnel_into_portals ) &&
 			       settings::FeatureSettings::listed( feature_t::prevent_ehm ) &&
 			       settings::FeatureSettings::listed( feature_t::pb_ghost ) ) )

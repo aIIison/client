@@ -6,6 +6,7 @@
 #include "demo_reader.h"
 #include "demos/demos.h"
 #include "interfaces/server.h"
+#include "vector_maths.h"
 
 #include <algorithm>
 #include <cmath>
@@ -495,10 +496,6 @@ namespace p2sr::demos {
 		}
 
 		// -- its portals and buttons --
-
-		float apart( const vector_t& one, const vector_t& other ) noexcept {
-			return std::hypot( one.m_x - other.m_x, one.m_y - other.m_y, one.m_z - other.m_z );
-		}
 
 		// where a track had the robot at a tick: its last moment by then,
 		// unless it was out of view; false then or before its first.

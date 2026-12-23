@@ -58,6 +58,7 @@ namespace p2sr {
 		sources.m_instant_online_test = m_client->test_mode( );
 		sources.m_timer               = &m_client->run( ).m_timer;
 		sources.m_triggers            = &m_triggers;
+		sources.m_route_line          = &m_client->run( ).m_route_line;
 
 		// a coop guest's bookmarks: only its host's server can move a player.
 		sources.m_host_problem   = tools_part_callback< &ToolsPart::host_problem >;

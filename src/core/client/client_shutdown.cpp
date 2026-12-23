@@ -223,6 +223,9 @@ namespace p2sr {
 		// the partner view's setting listener goes before the config does.
 		coop( ).m_remote_view.remove( );
 
+		// the route line reads the ghost.
+		run( ).m_route_line.remove( );
+
 		// the ghost reads the timer, so it goes before it; its queued writes land first.
 		run( ).m_ghost.remove( );
 
