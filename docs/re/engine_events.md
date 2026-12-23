@@ -689,7 +689,9 @@ A single player challenge mode run ends at the end flags or at the level's exit,
   the player's seconds taken at that moment. The flags' touch handler (`0x103b0b80` in this build) reaches the same
   routine through `0x103d70e0`. So both ends read the statistic the client's timer reads.
 - **What the client does:** `EngineBridge::finish_at_exit` finishes a running timer on that input, before the game
-  handles it. Where the flags came first the timer no longer runs, so the exit changes nothing.
+  handles it. Where the flags came first the timer no longer runs, so nothing stops twice. After the exit no attempt
+  starts until the next level: on Linux the statistic was once a little smaller in the tick after it
+  (sp_a2_catapult_intro), and a smaller value is otherwise a new attempt.
 - **Signature:** none new. The input comes through the `AcceptInput` hook, the statistic from `update_seconds_taken`.
 - **How found:** the table read from the shipped `server.dll`, the triggers from the nine maps' entity lists, the
   routines decompiled in REA.
@@ -698,7 +700,7 @@ A single player challenge mode run ends at the end flags or at the level's exit,
 - **Confidence:** observed. **Status:** verified in game on Windows (`tests/game/cm_exit.cfg`, the player put on
   the exit's trigger): on sp_a1_intro2, sp_a1_intro7, sp_a2_catapult_intro and sp_a4_intro the timer stopped once,
   finished, on `OnLevelEnd`'s tick; a restart and a way out to the menu stopped it unfinished; the flags of
-  sp_a1_intro3 finished it as before. Linux takes the same path and wasn't run.
+  sp_a1_intro3 finished it as before. The same script passes on Linux.
 
 ## The challenge mode end flags' spawner (#841)
 

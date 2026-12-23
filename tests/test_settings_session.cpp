@@ -362,7 +362,8 @@ namespace p2sr::tests {
 			const std::string hosting  = panel_shows( config, panel, { true, true, true, true } );
 			const bool contexts = run_solo.find( "Run:" ) == 0 && run_solo.find( "Savestates" ) == std::string::npos &&
 			                      run_solo.find( "EHM" ) == std::string::npos &&
-			                      practice.find( "Savestates & bookmarks:bookmark_slot,|" ) != std::string::npos &&
+			                      practice.find( "Savestates & bookmarks:feature_instant_restart,bookmark_slot,|" ) !=
+			                          std::string::npos &&
 			                      practice.find( "guest_" ) == std::string::npos &&
 			                      hosting.find( "bookmark_slot,guest_bookmarks,guest_savestates," ) !=
 			                          std::string::npos &&

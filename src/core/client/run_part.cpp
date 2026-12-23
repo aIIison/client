@@ -157,6 +157,10 @@ namespace p2sr {
 		sources.m_toast         = &show_toast< toast_t::info >;
 		sources.m_toast_context = m_client;
 
+		// in practice from a savestate of the level's start.
+		sources.m_instant = run_callback< &RunPart::m_instant_restart, &instant_restart::InstantRestart::restart >;
+		sources.m_instant_context = m_client;
+
 		return sources;
 	}
 

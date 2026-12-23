@@ -251,6 +251,7 @@ namespace p2sr::crosshair {
 		void on_frame( const frame_event_t& event );
 		void on_setting( setting_id_t setting );
 		void on_map_loaded( const map_loaded_event_t& event );
+		void on_level_start( const level_start_event_t& event );
 		void on_level_end( const level_end_event_t& event );
 
 		// a style's choices: its shapes, then one for each picture

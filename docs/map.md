@@ -46,7 +46,7 @@ src/
     loading/           faster loads, and a record of where a load's time goes
     stability/         game faults that end a session, and other plugins
   features/
-    run/               one attempt: challenge mode timer, restart, ghost, route line, attempt stats, Run mode, pre-run check
+    run/               one attempt: challenge mode timer, restart, instant restart, ghost, route line, attempt stats, Run mode, pre-run check
     fullgame/          the fullgame timer, its screen, and speedrun.com's boards and demos
     challenge_mode/    the chamber browser, the chamber panel and the run-finished panel
     boards/            leaderboard data, watching a run from the boards, the playback controls
@@ -108,7 +108,7 @@ console commands in `x_commands.cpp`, and a file of its own for each bigger subj
 | `loading( )` | loading and boot screens, instant savestates; closing and starting the game again | `loading_part`, `loading_restart` |
 | `settings( )` | feature rows, Settings and its pages, the game's own options, custom actions | `settings_part`, `settings_options`, `settings_game_config`, `settings_pages` |
 | `mods( )` | mods, modpacks and their pages | `mods_part` |
-| `run( )` | timer, restart, ghost, route line, fullgame timer, Run mode; starting a map | `run_part`, `run_start` |
+| `run( )` | timer, restart, instant restart, ghost, route line, fullgame timer, Run mode; starting a map | `run_part`, `run_start`, `run_instant` |
 | `tools( )` | practice tools, split triggers, viewsnaps | `tools_part`, `tools_practice`, `tools_viewsnaps` |
 | `hud( )` | HUD, its editor, crosshair | `hud_part` |
 | `menus( )` | main menu, challenge mode browser, leaderboards; Fullgame and Practice; pause menu; pre-run check; console | `menus_part`, `menus_browser`, `menus_fullgame`, `menus_pause`, `menus_preflight`, `menus_console` |
@@ -214,6 +214,10 @@ events that belong to an exact tick.
    (`src/frontend/leaderboard_guard.cpp`) lets the game upload the time only if the run counts.
 7. **Restart** calls `RunPart::request_restart( )`, then `Restart::request( )`
    (`src/features/run/restart.cpp`). The level loads again. An attempt still running ends as a reset.
+8. **The Restart key in practice**, in a game with instant savestates, asks `InstantRestart`
+   (`src/features/run/instant_restart.cpp`) first. The first restart loads the level and keeps its start as a
+   savestate while the bridge holds `level_start` back (`src/engine/bridge/start_hold.h`); the later ones load that
+   savestate. Every event comes in the same order as after a load, only `map_loaded` doesn't come.
 
 A fullgame run has its own timer, `src/features/fullgame/fullgame.cpp`, and its categories are in
 `fullgame_categories.h` there. It goes on across maps and

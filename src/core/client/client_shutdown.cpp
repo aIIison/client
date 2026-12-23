@@ -215,6 +215,7 @@ namespace p2sr {
 
 		// restart reads the timer.
 		run( ).m_restart.remove( );
+		run( ).m_instant_restart.remove( );
 		tools( ).m_practice_tools.remove( );
 
 		// they hand the players' controls back before the bridge goes.

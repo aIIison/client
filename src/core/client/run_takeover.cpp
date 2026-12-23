@@ -106,9 +106,10 @@ namespace p2sr {
 
 	// -- what it asks of the client --
 
-	// started from the pause menu, the game has to run first.
+	// the level loads: the run plays from its very start, not from a kept one. started from the pause menu, the game
+	// has to run first.
 	bool RunPart::restart_for_takeover( ) {
-		return m_client->menus( ).resume_game( ) && m_restart.request( );
+		return !m_instant_restart.busy( ) && request_restart( restart_t::resume_and_reload );
 	}
 
 	bool RunPart::cheats_for_takeover( ) {

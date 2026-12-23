@@ -501,7 +501,10 @@ namespace p2sr {
 
 	void EngineBridge::start_level( bool connected, bool in_game, bool loading ) {
 		bool restart{ };
-		if( !hooked( event_t::level_start ) || !m_level.frame( connected, in_game, loading, restart ) )
+		if( !hooked( event_t::level_start ) || m_start_hold.held( ) )
+			return;
+
+		if( !m_level.frame( connected, in_game, loading, restart ) )
 			return;
 
 		const std::int32_t tick = current_tick( );
@@ -509,6 +512,13 @@ namespace p2sr {
 			m_events->dispatch( restart_event_t{ m_level.map( ), tick } );
 
 		m_events->dispatch( level_start_event_t{ m_level.map( ), tick } );
+
+		// after a held start the player and the timer are there already: read now, as the first tick after a load
+		// counts late.
+		if( m_start_hold.take_late( ) ) {
+			sample_players( tick );
+			sample_timer( tick );
+		}
 	}
 
 	void EngineBridge::on_frame( ) {
@@ -632,10 +642,20 @@ namespace p2sr {
 		// the ghost's model is made again by the ghost: one the game's memory
 		// brings back would stand there with nobody to move it.
 		m_player_model.hide( );
-		hurry( false );  // a savestate never has the wait's speed
+
+		// a savestate never has the wait's speed.
+		if( !m_start_hold.hurries( current_tick( ) ) )
+			hurry( false );
+
+		// an instant restart: the level ends a few frames before the load, so its demo is closed by then.
+		if( m_restarts && in_map && m_level.loaded( ) ) {
+			end_level( );
+			m_start_hold.hold( );
+		}
 
 		// whether it may run now, which an online guest's connection decides.
-		SavestateService::frame_t frame{ in_map, m_level.map( ), false, nullptr, nullptr };
+		const char* const         map = m_level.loaded( ) ? m_level.map( ) : m_level.previous_map( );
+		SavestateService::frame_t frame{ in_map, map, false, nullptr, nullptr };
 		savestates::kept_span_t   kept{ };
 		const bool                online = in_map && m_role != coop_role_t::none && !m_game_state->m_splitscreen;
 		const bool                hosts  = online && m_role == coop_role_t::host && m_engine_server;
@@ -643,6 +663,10 @@ namespace p2sr {
 
 		if( in_map )
 			wait_for_guest( online, guest, frame );
+
+		// the savestate of a level's start waits for its tick.
+		if( m_savestates.op( ) == savestate_op_t::save && m_start_hold.waits( current_tick( ) ) )
+			frame.m_hold = true;
 
 		if( guest && !frame.m_refusal ) {
 			kept         = m_online_guest.kept( guest );
@@ -657,7 +681,7 @@ namespace p2sr {
 
 		// the options and keys are the player's, not the savestate's.
 		if( m_savestates.op( ) == savestate_op_t::load && m_savestates.runs( frame ) )
-			m_game_config.keep( m_kept_variables );
+			m_game_config.keep( m_restarts ? with_restart_variables( m_kept_variables ) : m_kept_variables );
 
 		savestate_done_t done{ };
 		if( !m_savestates.frame_start( frame, done ) )
@@ -676,6 +700,7 @@ namespace p2sr {
 			savestate_loaded( m_savestate_trackers[ done.m_slot ] );
 		}
 
+		m_restarts = false;
 		m_savestates.finish( done );
 	}
 
@@ -717,7 +742,7 @@ namespace p2sr {
 		}
 
 		std::memcpy( state.m_map, m_level.map( ), sizeof( state.m_map ) );
-		state.m_loading        = loading || ( connected && !in_game );
+		state.m_loading        = loading || ( connected && !in_game ) || m_start_hold.held( );
 		state.m_paused         = connected && m_engine_client->IsPaused( );
 		state.m_challenge_mode = connected && challenge_mode( );
 		state.m_demo_recording = m_engine_client->IsRecordingDemo( );
@@ -843,23 +868,31 @@ namespace p2sr {
 		bridge->m_savestates.map_loaded( bridge->m_engine_client->GetLevelNameShort( ) );
 	}
 
+	// the attempt stops, then everyone hears that the level ends.
+	void EngineBridge::end_level( ) {
+		if( !m_level.loaded( ) )
+			return;
+
+		const std::int32_t tick = current_tick( );
+		apply_cm_timer( m_cm_timer.level_end( tick ) );
+
+		// the tracker forgets the map; the event still needs it.
+		char map[ max_map_name ];
+		std::memcpy( map, m_level.map( ), sizeof( map ) );
+		m_level.level_shutdown( );
+		m_events->dispatch( level_end_event_t{ map, tick } );
+	}
+
 	void P2SR_THISCALL_HOOK EngineBridge::LevelShutdown( void* self P2SR_EDX ) {
 		EngineBridge* bridge = m_instance;
-		if( bridge && !bridge->m_hooks_removed && bridge->m_level.loaded( ) ) {
-			const std::int32_t tick = bridge->current_tick( );
-			bridge->apply_cm_timer( bridge->m_cm_timer.level_end( tick ) );
-
-			// the tracker forgets the map; the event still needs it.
-			char map[ max_map_name ];
-			std::memcpy( map, bridge->m_level.map( ), sizeof( map ) );
-			bridge->m_level.level_shutdown( );
-			bridge->m_events->dispatch( level_end_event_t{ map, tick } );
+		if( bridge && !bridge->m_hooks_removed ) {
+			bridge->end_level( );
+			bridge->m_savestates.level_shutdown( );
 		}
 
-		if( bridge && !bridge->m_hooks_removed )
-			bridge->m_savestates.level_shutdown( );
-
 		if( bridge ) {
+			bridge->m_restarts = false;
+			bridge->m_start_hold.let_go( );
 			bridge->m_online_guest.level_shutdown( );
 			bridge->m_guest_wait          = { };
 			bridge->m_server_active       = false;

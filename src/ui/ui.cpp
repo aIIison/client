@@ -267,6 +267,10 @@ namespace p2sr {
 		UiBackend::instance( ).mark_all_dirty( model );
 	}
 
+	void Ui::fade_in_picture( ) {
+		send( command( ui_command_t::kind_t::fade_in_picture ) );
+	}
+
 	void Ui::toast( const char* text, toast_t kind ) {
 		if( !valid_name( text ) )
 			return;

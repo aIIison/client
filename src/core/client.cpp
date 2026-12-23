@@ -243,6 +243,7 @@ namespace p2sr {
 		tools( ).install_triggers( );
 		run( ).install_ghost( );
 		run( ).install_route_line( );
+		run( ).install_instant_restart( );
 		run( ).install_takeover( );
 		coop( ).install_link( );
 

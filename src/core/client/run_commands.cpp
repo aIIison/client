@@ -13,9 +13,11 @@
 namespace p2sr {
 
 	namespace {
-		// p2sr_restart: what the Restart bind runs, answered by the restart feature.
-		void P2SR_CDECL restart_command( const sdk::CCommand& ) {
-			g_client.run( ).request_restart( );
+		// p2sr_restart: what the Restart bind runs; with full, the Reload level bind.
+		void P2SR_CDECL restart_command( const sdk::CCommand& command ) {
+			const bool reload = argument_is( command, 1, "full" );
+
+			g_client.run( ).request_restart( reload ? RunPart::restart_t::reload : RunPart::restart_t::quick );
 		}
 
 		// p2sr_takeover: what the Take over bind runs. game tests also print the points, and pick one by its number.
@@ -127,14 +129,23 @@ namespace p2sr {
 			                     : "[p2sr] test you: no row %s on the board of %s yet\n",
 			               command.Arg( 1 ), map[ 0 ] ? map : "no map" );
 		}
+
+		// p2sr_test_no_memory: no new savestate from now on, as on a computer without the memory for it
+		// (tests/game/instant_restart.ps1).
+		void P2SR_CDECL test_no_memory_command( const sdk::CCommand& ) {
+			savestates::test_without_memory( );
+		}
 	}
 
 	void RunPart::add_commands( ) {
 		EngineBridge& engine = m_client->game( ).m_engine;
 
 		// for the player's binds and scripts.
-		engine.add_command( "p2sr_restart", "Restart the challenge mode chamber the way the game's own Restart does.",
-		                    &restart_command );
+		engine.add_command(
+		    "p2sr_restart",
+		    "Restart the challenge mode chamber: p2sr_restart [full]. With instant restarts it goes back to "
+		    "the start without a load; full always loads the level, as the game's own Restart does.",
+		    &restart_command );
 
 		engine.add_command( "p2sr_takeover",
 		                    "Practice: start a takeover, take the controls, or play up to the point again; "
@@ -153,5 +164,7 @@ namespace p2sr {
 		engine.add_command( "p2sr_test_you",
 		                    "Be the runner of a board row of this chamber (test mode only): p2sr_test_you <row> [map].",
 		                    &test_you_command );
+		engine.add_command( "p2sr_test_no_memory", "No memory for new savestates from now on (test mode only).",
+		                    &test_no_memory_command );
 	}
 }

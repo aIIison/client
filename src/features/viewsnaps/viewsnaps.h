@@ -241,6 +241,10 @@ namespace p2sr::viewsnaps {
 			m_changed_context = context;
 		}
 
+		// a level is on its way, from the disk or from a savestate of its start: a challenge mode one arms its first
+		// snap now, so the player's very first counts are divided.
+		void level_loads( );
+
 		bool armed( ) const noexcept {
 			return m_armed >= 0;
 		}

@@ -55,8 +55,12 @@ namespace p2sr {
 		// same attempt again from zero: a start without a stop.
 		cm_timer_change_t sample( bool challenge_mode, float seconds, std::int32_t tick, float interval ) noexcept;
 
-		// the player reached the end flags or the level's exit with this value: the chamber is done.
+		// the player reached the end flags with this value: the chamber is done.
 		cm_timer_change_t finish( float seconds, std::int32_t tick, float interval ) noexcept;
+
+		// the player reached the level's exit with this value: an attempt that still runs is done there,
+		// and nothing starts until the next level, as the value can drop a little on the way out.
+		cm_timer_change_t exit( float seconds, std::int32_t tick, float interval ) noexcept;
 
 		// the chamber is done and the game counted this many ticks: a coop
 		// guest learns them from ScoreboardTempUpdate (coop_logic.h).
@@ -96,6 +100,7 @@ namespace p2sr {
 
 		bool         m_running{ };
 		bool         m_finished{ };   // the chamber is done; waits for a reset or a new level
+		bool         m_leaving{ };    // past the level's exit; waits for a new level
 		float        m_load_wait{ };  // for how many more seconds a jump may be a load's
 		float        m_seconds{ };    // the last value seen
 		std::int32_t m_ticks{ };      // the last value seen, in ticks
@@ -196,6 +201,11 @@ namespace p2sr {
 		// the current map; empty in the menu.
 		const char* map( ) const noexcept {
 			return m_map;
+		}
+
+		// the map of the level that last shut down.
+		const char* previous_map( ) const noexcept {
+			return m_previous;
 		}
 
 		// between map_loaded and level_shutdown.

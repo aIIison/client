@@ -74,6 +74,9 @@ namespace p2sr::pause {
 		// in challenge mode only.
 		restart::reset_plan_t ( *m_restart_plan )( void* context );
 
+		// the Restart key wouldn't load the level (run/instant_restart.h); null: it always does.
+		bool ( *m_instant )( void* context );
+
 		// the coop host swap: its entry as it stands, and pressing
 		// it (HostSwap::act). null: no entry.
 		void ( *m_swap_view )( void* context, coop::swap_view_t& view );
@@ -115,7 +118,9 @@ namespace p2sr::pause {
 
 	// Restart by the restart key's plan: "Restart run" for a fullgame or
 	// chapter run, and why it can't act when it can't. never in a demo.
-	void apply_restart_plan( const game_state_t& state, const restart::reset_plan_t& plan, pause_view_t& view );
+	// instant: the Restart key wouldn't load the level, which this entry does.
+	void apply_restart_plan( const game_state_t& state, const restart::reset_plan_t& plan, pause_view_t& view,
+	                         bool instant = false );
 
 	class PauseScreen {
 	public:

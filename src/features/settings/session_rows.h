@@ -130,6 +130,8 @@ namespace p2sr::settings {
 	    { "tool_timescale", "Practice tools", false },
 	    { "practice_timescale", "Practice tools", true },
 	    { "feature_route_line", "Practice tools", true },
+	    { "feature_instant_restart", savestate_section, true },
+	    { "instant_restart_lead", savestate_section, true, false, session_when::always, "feature_instant_restart" },
 	    { "savestate_slot", savestate_section, false },
 	    { "bookmark_slot", savestate_section, false },
 	    { "guest_bookmarks", savestate_section, true, false, session_when::hosting },

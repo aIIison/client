@@ -130,20 +130,14 @@ namespace p2sr {
 	}
 
 	void ToolsPart::savestate_done( const savestate_done_t& result ) {
-		Fixes&            fixes  = m_client->game( ).m_fixes;
 		CoopPart&         coop   = m_client->coop( );
 		const bool        loaded = result.m_op == savestate_op_t::load;
 		const std::size_t slot   = result.m_slot + 1;
 
-		// the multicore fix may go on.
-		fixes.hold_render_threading( false );
+		savestate_ran( loaded && result.m_ok );
 
-		// what the fixes keep of the frames before a load isn't the game's any more.
-		if( loaded && result.m_ok ) {
-			fixes.invalidate_render_caches( );
-			m_client->settings( ).put_options_back( );
+		if( loaded && result.m_ok )
 			coop.m_host_swap.savestate_loaded( );
-		}
 
 		// the load let go of every held button, the partner view's too.
 		coop.m_remote_view.savestate_done( loaded, result.m_ok );
@@ -159,6 +153,21 @@ namespace p2sr {
 		done.m_error = result.m_error;
 
 		practice::Practice::instant_done( &m_practice_tools, done );
+	}
+
+	// after any savestate, the player's or a level's start; loaded: the game is another moment's now.
+	void ToolsPart::savestate_ran( bool loaded ) {
+		Fixes& fixes = m_client->game( ).m_fixes;
+
+		// the multicore fix may go on.
+		fixes.hold_render_threading( false );
+
+		if( !loaded )
+			return;
+
+		// what the fixes keep of the frames before a load isn't the game's any more.
+		fixes.invalidate_render_caches( );
+		m_client->settings( ).put_options_back( );
 	}
 
 	// why there are no instant savestates now; null while there are.

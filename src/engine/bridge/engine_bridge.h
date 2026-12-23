@@ -33,6 +33,7 @@
 #include "portal2_context.h"
 #include "save_redirect.h"
 #include "savestate_service.h"
+#include "start_hold.h"
 #include "world/scene_depth.h"
 #include "steam_user.h"
 
@@ -116,7 +117,26 @@ namespace p2sr {
 
 		// the one that waits doesn't run; whoever asked hears why.
 		void drop_savestate( const char* why ) {
+			m_restarts = false;
 			m_savestates.drop( why );
+		}
+
+		// an instant restart (features/run/instant_restart.h): the load of a savestate made while a level's start was
+		// held. the running level ends first, as its shutdown would end it, and the loaded start is held until let go.
+		bool request_restart( std::size_t slot, savestate_done_fn_t done, void* context ) {
+			m_restarts = request_savestate( savestate_op_t::load, slot, done, context );
+			return m_restarts;
+		}
+
+		// keeps the loaded level's start back: game_state_t says the level still loads. a save asked for meanwhile runs
+		// at its hold_until's server tick, up to which the game runs faster.
+		StartHold& start_hold( ) noexcept {
+			return m_start_hold;
+		}
+
+		// slot holds a savestate of the map that runs.
+		bool savestate_saved( std::size_t slot ) const noexcept {
+			return savestates::saved( slot, m_level.map( ) );
 		}
 
 		bool instant_savestates( ) const noexcept {
@@ -704,6 +724,7 @@ namespace p2sr {
 		void start_pending_challenge( bool at_menu );
 		void draw_overlay_without_views( );
 		void savestate_frame( bool in_map );
+		void end_level( );
 		void savestate_loaded( const savestate_trackers_t& trackers );
 		void trace_frame( );
 		void start_level( bool connected, bool in_game, bool loading );
@@ -717,6 +738,7 @@ namespace p2sr {
 		std::size_t release_buttons( bool unkept_only );
 		void        on_game_frame( );
 		void        sample_players( std::int32_t tick );
+		void        sample_timer( std::int32_t tick );
 		void        sample_crouch_fly( std::int32_t number, sdk::CBasePlayer* player, std::int32_t tick );
 		void        apply_cm_timer( const cm_timer_change_t& change );
 
@@ -884,6 +906,7 @@ namespace p2sr {
 		LevelTracker   m_level;
 		CmTimerTracker m_cm_timer;
 		RunStartHold   m_run_start;
+		StartHold      m_start_hold;
 		float          m_unhurried_speed{ 1.0f };  // the game's speed before hurry( true )
 		bool           m_hurries{ };
 
@@ -892,6 +915,7 @@ namespace p2sr {
 		HeldInput                             m_held_input;     // what a load keeps held
 		OnlineGuest                           m_online_guest;   // its connection over a savestate
 		std::chrono::steady_clock::time_point m_guest_wait{ };  // when a savestate began to wait for it; none: 0
+		bool                                  m_restarts{ };    // the load that waits restarts the level
 		savestate_trackers_t                  m_savestate_trackers[ savestates::slot_limit ]{ };
 		std::uint64_t                         m_frame{ };
 		std::chrono::steady_clock::time_point m_last_frame{ };

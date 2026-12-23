@@ -1,5 +1,6 @@
 #pragma once
 
+#include "bridge/savestate_service.h"
 #include "callback.h"
 #include "challenge_mode/cm_finish_screen.h"
 #include "client.h"
@@ -7,6 +8,7 @@
 #include "leaderboard_guard.h"
 #include "run/attempts.h"
 #include "run/ghost.h"
+#include "run/instant_restart.h"
 #include "run/restart.h"
 #include "run/route_line.h"
 #include "run/run_mode.h"
@@ -30,6 +32,7 @@ namespace p2sr {
 		void install_attempts( );
 		void install_guard( );
 		void install_restart( );
+		void install_instant_restart( );
 		void install_ghost( );
 		void install_route_line( );
 		void install_takeover( );
@@ -55,10 +58,17 @@ namespace p2sr {
 		// Play. in Run mode the pre-run check may hold it first.
 		bool play_chamber( const char* map );
 
-		// the Restart key, the pause menu's and the run-finished panel's: a new
-		// attempt or run, which the pre-run check may hold first. resume: the
-		// pause menu's, which lets the game run first.
-		bool request_restart( bool resume = false );
+		// a new attempt or run, which the pre-run check may hold first.
+		enum class restart_t : std::uint8_t {
+			quick,              // the Restart key's and the run-finished panel's: instant where it can be
+			reload,             // the Reload level key's: the level loads
+			resume_and_reload,  // the pause menu's: the same, once the game runs
+		};
+
+		bool request_restart( restart_t how = restart_t::quick );
+
+		// the Restart key doesn't load the level here (run/instant_restart.h).
+		bool restarts_instantly( ) const;
 
 		// what decides whether the game may upload a finish: the timer's attempt
 		// and its legality, and test mode.
@@ -86,6 +96,13 @@ namespace p2sr {
 		ghost::ghost_sources_t ghost_sources( ) const;
 		ghost::demo_state_t    ghost_demo( const char* map, timer::comparison_t comparison, robot_t robot, char* path,
 		                                   std::size_t size );
+
+		// run_instant.cpp: what an instant restart asks of the client.
+		instant_restart::sources_t instant_restart_sources( );
+
+		bool start_kept( ) const;
+		bool request_start( bool load );
+		void start_done( const savestate_done_t& result );
 
 		void on_map_loaded( const map_loaded_event_t& event );
 		void on_level_start( const level_start_event_t& event );
@@ -118,6 +135,7 @@ namespace p2sr {
 		void forget_start_map( );
 		bool start_chamber( const char* map, const char* );
 		bool restart_now( const char*, const char* );
+		bool reload_now( const char*, const char* );
 		bool resume_and_restart( const char*, const char* );
 		void move_old_keys_once( );
 		void open_awaited_editor( const char* map );
@@ -133,6 +151,8 @@ namespace p2sr {
 		ghost::Ghost           m_ghost;       // the ghost of the compared run; reads the timer
 		route_line::RouteLine  m_route_line;  // where the compared run goes next; reads the ghost
 		takeover::Takeover     m_takeover;    // plays the compared run up to a point, then the player goes on
+
+		instant_restart::InstantRestart m_instant_restart;  // the restart key's level start, kept as a savestate
 
 		// the game's own leaderboard upload, kept from a finish that doesn't count.
 		LeaderboardGuard m_leaderboard_guard;
