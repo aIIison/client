@@ -196,6 +196,9 @@ namespace p2sr::timer {
 		// their finish is held, shown but not recorded, until the host's. false when the timer is off.
 		bool follow_start( std::int32_t tick );
 
+		// the host's game counts the followed attempt again from zero: its time goes on from this tick.
+		void follow_new_start( std::int32_t tick ) noexcept;
+
 		// the host's split: its name and the run's time at it, in ticks.
 		// false unless a followed attempt runs.
 		bool follow_split( const char* name, std::int32_t ticks );
