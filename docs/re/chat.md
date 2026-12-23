@@ -97,11 +97,12 @@ screen's second player's chat goes the same way.
   while the box is open.
 - **Used by:** `ChatTakeover::game_box_open`, which reads the field (`chat_message_mode_offset`) of the chat HUD whose
   box the game opened last: a key of a custom action must not run while the player types. Nothing is hooked for it.
-- **Signature (Linux):** the field is at `this+0x1f4`, which slot 26 stores the mode in (below).
+- **Linux:** slot 27 of `client.so`, `0xb237d0`, cdecl `( this, bool )`: runs `gameui_allowescapetoshow` and sets the
+  mode at `this+0x1f4`, which slot 26 stores it in (below), back to 0.
 - **Evidence:** `procedure_pseudo_code` ev_85824b15cb31 (`0x10135180`), ev_53b17d8529a6 (`0x10135e60`);
-  `search_instructions` ev_4b117de73c30 (every use of `+0x208` in the chat's code).
-- **Confidence:** observed (Windows); on Linux the store is observed, that closing the box sets it to 0 is inferred.
-- **Status:** verified (Windows, static).
+  `search_instructions` ev_4b117de73c30 (every use of `+0x208` in the chat's code). Linux: IDA, pseudocode of slot 27.
+- **Confidence:** observed (Windows, Linux).
+- **Status:** verified (Windows and Linux, static). `tests/game/game_chat_box.cfg` checks it in the game.
 
 ## What the client keeps out
 

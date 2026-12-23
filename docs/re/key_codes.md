@@ -62,5 +62,6 @@ player's own layout with it.
   loop.
 - **Evidence:** IDA, pseudocode of the four functions, and the constants the table is filled with.
 - **Confidence:** `observed`.
-- **Status:** `verified` (static, and in the game: see issue 1751's checks in `tests/test_key_map.cpp` for the layouts).
+- **Status:** `verified` (static). `tests/test_key_map.cpp` has a French and a German layout, and `tests/game/binds.cfg`
+  checks a bound key in the game.
 - **Risks:** as above, and a key captured for a bind would go on another one.
