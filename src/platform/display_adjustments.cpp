@@ -356,7 +356,9 @@ namespace p2sr {
 	}
 
 	bool DisplayAdjustments::apply_viewport_scale( IDirect3DDevice9* device, const viewport_scale_t& view ) {
-		if( !viewport_scale_active( m_viewport_scale->GetFloat( ) ) )
+		// read once: remove( ) may clear it on another thread.
+		const ConVar* scale = m_viewport_scale;
+		if( !scale || !viewport_scale_active( scale->GetFloat( ) ) )
 			return false;
 
 		// the scaled scene goes through a texture of its size, so the expansion never samples
@@ -542,9 +544,14 @@ namespace p2sr {
 		if( !ours || !viewport || instance->m_internal_viewport )
 			return next( device, viewport );
 
+		// read once: remove( ) may clear it on another thread.
+		const ConVar* setting = instance->m_viewport_scale;
+		if( !setting )
+			return next( device, viewport );
+
 		// ordinary gameplay ends here at the default 1.0, before any COM call,
 		// and the viewport reaches the device exactly as the game set it.
-		const float scale = std::clamp( instance->m_viewport_scale->GetFloat( ), 1.0f / 640.0f, 1.0f );
+		const float scale = std::clamp( setting->GetFloat( ), 1.0f / 640.0f, 1.0f );
 		if( !viewport_scale_active( scale ) )
 			return next( device, viewport );
 

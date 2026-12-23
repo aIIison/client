@@ -101,7 +101,7 @@ namespace p2sr {
 		void set_low_latency( bool row_on ) noexcept;
 
 		// before the next frame reads its input: the driver's wait (Reflex's sleep or
-		// Anti-Lag 2's input stage). false when it couldn't: path( ) says why.
+		// Anti-Lag 2's input stage). false when it couldn't: problem( ) says why.
 		bool sleep( ) noexcept;
 
 		// a frame runs from here (its id), and ends at CEngine::Frame's tail.
