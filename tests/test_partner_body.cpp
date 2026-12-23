@@ -989,19 +989,19 @@ namespace p2sr::tests {
 			       verdict_is( unseen, kind_t::trip, verdict_t::ignored );
 		}
 
-		// a game with nothing of what a jump could need, and the body in a door.
-		game_t empty_game( ) {
-			game_t none;
-			none.m_floor = none.m_pair = none.m_carrier = none.m_gate = false;
-			none.m_inside                                             = door_entity;
-
-			return none;
+		// leaves the game nothing of what a jump could need, and the body in a door. it is
+		// changed in place: a returned copy's door entities would point into the original.
+		void empty_game( game_t& game ) {
+			game.m_floor = game.m_pair = game.m_carrier = game.m_gate = false;
+			game.m_inside                                             = door_entity;
 		}
 
 		// a plate its moving part has yet to bring: on its way as long as the
 		// run's was, it will be there; else the runner has to be in place.
 		bool takeoff_waits_for_plate( ) {
-			game_t none       = empty_game( );
+			game_t none;
+			empty_game( none );
+
 			game_t moving     = none;
 			moving.m_gate     = true;
 			moving.m_gate_age = 6;
@@ -1021,8 +1021,10 @@ namespace p2sr::tests {
 
 		// each kind's own reason.
 		bool takeoff_reasons_by_kind( ) {
-			game_t all, none = empty_game( );
-			run_t  door;
+			game_t all, none;
+			empty_game( none );
+
+			run_t door;
 			door.jump( );
 			door.door( { 118.0f, 0.0f, 40.0f }, 1, 15, 60 );
 			door.build( );
@@ -1038,7 +1040,9 @@ namespace p2sr::tests {
 
 		bool test_takeoff( ) {
 			// what was there at the run's takeoff has to be there.
-			game_t      all, none = empty_game( );
+			game_t all, none;
+			empty_game( none );
+
 			const run_t required = jump_through( 1, 15 ), trusted = jump_through( 1, 25 );
 			if( takeoff( required, all ) != body_reason_t::none || takeoff( required, none ) != body_reason_t::portals )
 				return false;

@@ -1610,8 +1610,8 @@ namespace p2sr::tests {
 			return true;
 		}
 
-		// the route a map arms is picked per map and kept (viewsnaps.picks); Try snap picks the route and arms, and says
-		// why when it can't.
+		// the route a map arms is picked per map and kept (viewsnaps.picks); Try snap picks the route and arms, and
+		// says why when it can't.
 		bool test_picks( ) {
 			// the kept text of the picks.
 			if( !( picks_get( picks_set( picks_set( "", "a", "srconfigs:x=1" ), "b", "yours:B" ), "a" ) ==
@@ -2305,7 +2305,8 @@ namespace p2sr::tests {
 			++self.m_divider_sets;
 		}
 
-		// the map load arms, setting the divider before the level's first frame; a CM restart's level start changes nothing.
+		// the map load arms, setting the divider before the level's first frame; a CM restart's level start changes
+		// nothing.
 		bool load_arms_before_first_frame( cm_rig_t& rig ) {
 			// the map load arms: the divider is set before the level's first frame.
 			rig.m_events.dispatch( map_loaded_event_t{ "sp_a3_crazy_box" } );
@@ -2328,8 +2329,8 @@ namespace p2sr::tests {
 			return true;
 		}
 
-		// the level end's timer reset disarms; its commands still wait in the console when the next map load arms, which
-		// keeps the player's values.
+		// the level end's timer reset disarms; its commands still wait in the console when the next map load arms,
+		// which keeps the player's values.
 		bool level_end_disarms( cm_rig_t& rig ) {
 			// the level end's timer reset disarms; its commands still wait in the
 			// console when the next map load arms, which keeps the player's values.
@@ -2369,8 +2370,8 @@ namespace p2sr::tests {
 			return true;
 		}
 
-		// a challenge mode load arms Crazy Box's first snap at its map load, before any frame of the map reads the mouse.
-		// a level end's timer reset puts the mouse back, and a fullgame load arms nothing.
+		// a challenge mode load arms Crazy Box's first snap at its map load, before any frame of the map reads the
+		// mouse. a level end's timer reset puts the mouse back, and a fullgame load arms nothing.
 		bool test_cm_load_arms_first( ) {
 			cm_rig_t             rig;
 			const std::string    routes = base_folder( );

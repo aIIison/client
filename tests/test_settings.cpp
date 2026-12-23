@@ -2190,6 +2190,7 @@ namespace p2sr::tests {
 			    "personal_best" };
 			compare_info.m_choices      = choices;
 			compare_info.m_choice_count = std::size( choices );
+			config.add( compare_info );
 			rows.rows_added( );
 
 			// the session panel's rows.

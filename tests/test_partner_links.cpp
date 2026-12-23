@@ -997,7 +997,7 @@ namespace p2sr::tests {
 			                                                                 { 3, 35.4f },
 			                                                                 { 3, 71.7f } } );
 			ok                                    = gel_expect( moves.size( ) == 1 && moves[ 0 ].m_power == speed_gel,
-			                                                    "a run on gel in uneven steps is one speed gel move" ) &&
+			                                                    "a run on gel in uneven steps is one speed move" ) &&
 			     ok;
 			ok = gel_expect( gel_moves_of( sprayed, { { 1, 0.0f },
 			                                          { 3, 60.0f },

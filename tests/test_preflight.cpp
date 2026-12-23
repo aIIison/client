@@ -172,8 +172,8 @@ namespace p2sr::tests {
 			return run_mode::rule_count;
 		}
 
-		// a banned change goes back to the game's own value, one that isn't a number to the game's default; the tickrate
-		// and a setting outside earlier in the run have no button, only when they clear.
+		// a banned change goes back to the game's own value, one that isn't a number to the game's default; the
+		// tickrate and a setting outside earlier in the run have no button, only when they clear.
 		bool test_rule_kinds( ) {
 			// three settings outside now, and one earlier in the run.
 			const std::size_t  rate       = rule_named( "rate" );

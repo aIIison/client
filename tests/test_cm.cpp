@@ -1233,7 +1233,8 @@ namespace p2sr::tests {
 			static_cast< boards::Boards* >( context )->panel( map, panel );
 		}
 
-		// the comparisons as the client's timer would build them: the golds added up, and the WR without its Button split.
+		// the comparisons as the client's timer would build them: the golds added up, and the WR without its Button
+		// split.
 		std::size_t fake_comparison( void*, timer::comparison_t comparison, split_t* splits, std::size_t capacity,
 		                             std::int32_t& final_ticks ) {
 			final_ticks = comparison == timer::comparison_t::best_segments  ? 540

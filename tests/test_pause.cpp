@@ -399,8 +399,8 @@ namespace p2sr::tests {
 			return switched;
 		}
 
-		// Confirm mode switches (on by default) makes the switch to Practice in a going run ask; off, it switches at once
-		// while Restart, Exit and Quit still ask. Session settings' switch never asks, and its panel stays open.
+		// Confirm mode switches (on by default) makes the switch to Practice in a going run ask; off, it switches at
+		// once while Restart, Exit and Quit still ask. Session settings' switch never asks, and its panel stays open.
 		bool test_confirm_setting( ) {
 			// the menu with a config.
 			rig_t  rig;
@@ -748,8 +748,8 @@ namespace p2sr::tests {
 			return closed && opened && stepped && chapter && board && ghost && quiet && rebuilt && back;
 		}
 
-		// the panel takes the CM browser's keys: 1 to 4 open tabs, Tab walks the focus through the run settings and out,
-		// a focused setting gets the arrows and Enter, and Escape gives the focus back before it leaves.
+		// the panel takes the CM browser's keys: 1 to 4 open tabs, Tab walks the focus through the run settings and
+		// out, a focused setting gets the arrows and Enter, and Escape gives the focus back before it leaves.
 		bool test_screen_select_panel_keys( ) {
 			// the panel inside the chamber list.
 			rig_t rig;

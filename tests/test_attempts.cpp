@@ -244,8 +244,8 @@ namespace p2sr::tests {
 				m_events.dispatch( cm_timer_stop_event_t{ tick, ticks, finished } );
 			}
 
-			// a level restart as the bridge reports it: the game's timer stops unfinished at the shutdown, the level ends,
-			// the same map comes back and the timer counts from zero again.
+			// a level restart as the bridge reports it: the game's timer stops unfinished at the shutdown, the level
+			// ends, the same map comes back and the timer counts from zero again.
 			void restart_level( const char* map, std::int32_t tick, std::int32_t ticks ) {
 				stop( tick, ticks, false );
 				m_events.dispatch( level_end_event_t{ map, tick } );

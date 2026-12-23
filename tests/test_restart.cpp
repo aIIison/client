@@ -100,7 +100,8 @@ namespace p2sr::tests {
 			}
 		};
 
-		// alone and hosting it restarts at once, a guest waits for the level to end, and outside challenge mode it can't.
+		// alone and hosting it restarts at once, a guest waits for the level to end, and outside challenge mode it
+		// can't.
 		bool restarts_by_role( rig_t& rig ) {
 			// it restarts through restart_level.
 			if( !rig.m_restart.request( ) || rig.m_commands != std::vector< std::string >{ "restart_level" } )

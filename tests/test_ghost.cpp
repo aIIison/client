@@ -225,8 +225,8 @@ namespace p2sr::tests {
 				settle( );
 			}
 
-			// an attempt of length ticks, one frame a tick (every third repeated, which adds nothing), finished or reset.
-			// the player runs along x, side units off it: on the ghost's own path it would be drawn faded out.
+			// an attempt of length ticks, one frame a tick (every third repeated, which adds nothing), finished or
+			// reset. the player runs along x, side units off it: on the ghost's own path it would be drawn faded out.
 			void attempt( std::int32_t start, std::int32_t length, bool finished, float side = 0.0f ) {
 				m_events.dispatch( cm_timer_start_event_t{ start } );
 
@@ -558,8 +558,8 @@ namespace p2sr::tests {
 			return faded && drawn && draw->count( ) == 3 && most == 0x73u;
 		}
 
-		// the player model: the robot's own, how it stands, and its colour: the accent at about half its brightness (the
-		// game brightens the model), half-opaque, scaled by opacity.
+		// the player model: the robot's own, how it stands, and its colour: the accent at about half its brightness
+		// (the game brightens the model), half-opaque, scaled by opacity.
 		bool test_ghost_model( ) {
 			// a model for each robot.
 			const bool models =
@@ -784,8 +784,8 @@ namespace p2sr::tests {
 			return held && pb && missing;
 		}
 
-		// the race follows the comparison: the WR's demo once downloaded (none and why while it isn't), the local PB for
-		// best segments; a new PB doesn't push the WR out; a comparison changed while a ghost races waits for the
+		// the race follows the comparison: the WR's demo once downloaded (none and why while it isn't), the local PB
+		// for best segments; a new PB doesn't push the WR out; a comparison changed while a ghost races waits for the
 		// attempt's end.
 		bool test_ghost_races( ) {
 			const TempFolder folder{ "ghost_races" };

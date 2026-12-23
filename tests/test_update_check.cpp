@@ -735,7 +735,8 @@ namespace p2sr::tests {
 			       result.m_state == update_state_t::staged;
 		}
 
-		// the good one stages: the next start asks for the list again but finds it staged, without downloading it again.
+		// the good one stages: the next start asks for the list again but finds it staged, without downloading it
+		// again.
 		bool good_release_stages_once( staging_t& staging, const fake_release_t& good ) {
 			fake_releases_t&  host   = staging.m_host;
 			const std::string folder = staging.m_client;
@@ -1046,8 +1047,8 @@ namespace p2sr::tests {
 			return ok;
 		}
 
-		// every start asks with the last answer's ETag: "not modified" (free of GitHub's request limit) keeps the old answer,
-		// a changed list replaces it, and the request limit says so in the player's words.
+		// every start asks with the last answer's ETag: "not modified" (free of GitHub's request limit) keeps the old
+		// answer, a changed list replaces it, and the request limit says so in the player's words.
 		bool test_etag( ) {
 			// a list with an ETag.
 			TempFolder      folder{ "update_check_etag" };

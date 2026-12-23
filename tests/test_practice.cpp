@@ -1414,10 +1414,9 @@ namespace p2sr::tests {
 
 		using namespace recorded_partner;
 
-		// the path at a tick is at x on the ground, through no portal.
-		bool path_is_at( const std::vector< demos::demo_moment_t >& moments, std::int32_t tick, float x ) {
-			recorded_partner::path_t path{ };
-
+		// the path at a tick, given back in path, is at x on the ground, through no portal.
+		bool path_is_at( const std::vector< demos::demo_moment_t >& moments, std::int32_t tick, float x,
+		                 recorded_partner::path_t& path ) {
 			return recorded_partner::path_at( moments, tick, path ) && std::fabs( path.m_position.m_x - x ) < 0.001f &&
 			       !path.m_portal;
 		}
@@ -1510,9 +1509,9 @@ namespace p2sr::tests {
 		bool follows_path( const std::vector< demos::demo_moment_t >& moments ) {
 			path_t path{ };
 
-			if( !( path_is_at( moments, 51, 51.0f ) && std::fabs( path.m_velocity.m_x - 60.0f ) < 0.001f &&
-			       path_is_at( moments, 50, 50.0f ) && path_is_at( moments, 3, 10.0f ) &&
-			       path_is_at( moments, 900, 100.0f ) ) )
+			if( !( path_is_at( moments, 51, 51.0f, path ) && std::fabs( path.m_velocity.m_x - 60.0f ) < 0.001f &&
+			       path_is_at( moments, 50, 50.0f, path ) && path_is_at( moments, 3, 10.0f, path ) &&
+			       path_is_at( moments, 900, 100.0f, path ) ) )
 				return false;
 
 			return true;

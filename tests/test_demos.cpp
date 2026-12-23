@@ -900,6 +900,8 @@ namespace p2sr::tests {
 				entities.put( 1, 2 );
 				entities.put( 0, 10 );
 			}
+
+			entities.put( 1, 1 );  // the new way of numbering fields
 			std::int32_t last{ -1 };
 			add_carry_field( entities, last, 0 );
 			entities.put( static_cast< std::uint32_t >( packet.m_attached >= 0 ? packet.m_attached : 0x1fffff ), 21 );

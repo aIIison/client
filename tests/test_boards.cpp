@@ -4314,8 +4314,9 @@ namespace p2sr::tests {
 		    { "name": "Unnamed", "kind": "entity", "target_name": "unnamed_relay", "input": "Trigger" },
 		    { "name": "Flags", "kind": "flags", "action": "stop" })" };
 
-		// what a demo shows: the player walks into the trigger on tick 185; on server ticks (demo + 1000) a button opens
-		// a trigger reached on 335 (1250), an orange portal is placed (1300) and an unnamed button goes down (1350).
+		// what a demo shows: the player walks into the trigger on tick 185; on server ticks (demo + 1000) a button
+		// opens a trigger reached on 335 (1250), an orange portal is placed (1300) and an unnamed button goes down
+		// (1350).
 		struct demo_scene_t {
 			std::vector< demos::demo_position_t > m_positions;
 			std::vector< demos::server_tick_t >   m_ticks;
