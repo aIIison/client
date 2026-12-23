@@ -7,11 +7,9 @@
 #include <cstddef>
 #include <cstdint>
 
-// the HUD's performance overlay: the frame rate and time, the input delay and
-// render time, and graphs of them. frames go into fixed rings, so a frame
-// allocates nothing; the numbers are worked out only perf_refresh_seconds apart,
-// and only those shown and reading differently are formatted. pure logic on
-// plain data, so the tests cover it without a UI or a game.
+// the HUD's performance overlay: the frame rate and time, the input delay and render time, and graphs of them. frames
+// go into fixed rings, so a frame allocates nothing; the numbers are worked out perf_refresh_seconds apart, and only
+// those that changed are formatted. pure logic, so the tests cover it without a game.
 namespace p2sr::hud {
 	// frames looked back over at most: the stats window at up to about 800 FPS.
 	inline constexpr std::size_t max_frames{ 4096 };
@@ -87,10 +85,9 @@ namespace p2sr::hud {
 
 	using latency_ring_t = Ring< latency_sample_t, max_frames >;
 
-	// a latency's numbers: the average of the readings in the
-	// average_seconds before the newest, and the 1% high, the 99th
-	// percentile of those in the stats_seconds before it; unknown once the
-	// newest is latency_stale_seconds old at now.
+	// a latency's numbers: the average of the readings in the average_seconds before the newest, and the 1% high, the
+	// 99th percentile of those in the stats_seconds before it; unknown once the newest is latency_stale_seconds old at
+	// now.
 	struct latency_stats_t {
 		bool  m_known{ };
 		float m_average_ms{ };
@@ -151,11 +148,9 @@ namespace p2sr::hud {
 		fps,
 	};
 
-	// the graph's points (graph_element.h) of the newest shown columns,
-	// oldest first, each a fraction of top (milliseconds or FPS); a column
-	// not there yet, or with a negative slowest frame (no input delay), is
-	// graph_no_point. shown is capped to what fits in size
-	// and to max_graph_columns.
+	// the graph's points (graph_element.h) of the newest shown columns, oldest first, each a fraction of top
+	// (milliseconds or FPS); a column not there yet, or with a negative slowest frame (no input delay), is
+	// graph_no_point. shown is capped to what fits in size and to max_graph_columns.
 	void graph_points( const column_ring_t& columns, std::size_t shown, graph_kind_t kind, float top, char* out,
 	                   std::size_t size ) noexcept;
 
@@ -226,22 +221,18 @@ namespace p2sr::hud {
 		// forgets every frame: the numbers read as missing until the next.
 		void clear( ) noexcept;
 
-		// one frame of seconds (ignored unless above 0): recorded, and once
-		// perf_refresh_seconds passed since the last refresh the shown
-		// numbers are worked out and formatted again; a shown graph gets its
-		// points again when a column was completed. with all, the hidden
-		// parts too (the HUD editor's preview). the values that changed.
+		// one frame of seconds (ignored unless above 0): recorded, and once perf_refresh_seconds passed since the last
+		// refresh the shown numbers are worked out and formatted again; a shown graph gets its points again when a
+		// column was completed. with all, the hidden parts too (the HUD editor's preview). the values that changed.
 		std::uint32_t frame( float seconds, const perf_view_t& view, bool all = false ) noexcept;
 
 		// the shown numbers and graphs now (an option changed); with all,
 		// the hidden ones too (the HUD editor's preview).
 		std::uint32_t refresh( const perf_view_t& view, bool all ) noexcept;
 
-		// a frame's latency, from the one source behind p2sr_trace:
-		// its input delay to the display or to the present, or its render
-		// time. once a display time comes the input delay runs to the
-		// display; it falls back to the present when none came for
-		// latency_stale_seconds.
+		// a frame's latency, from the one source behind p2sr_trace: its input delay to the display or to the present,
+		// or its render time. once a display time comes the input delay runs to the display; it falls back to the
+		// present when none came for latency_stale_seconds.
 		void add_latency( const latency_reading_t& reading ) noexcept;
 
 		// what the overlay shows; "" before it first showed.

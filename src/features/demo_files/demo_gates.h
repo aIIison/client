@@ -7,10 +7,9 @@
 #include <unordered_map>
 #include <vector>
 
-// a coop run's gates (docs/recorded_partner.md): the entities a partner's run
-// may have waited for, as each player's demo had them in view. call
-// read_gate_changes( ) for each demo, merge_changes( ), then gates_from( ). on
-// a loader thread, never per frame.
+// a coop run's gates (docs/recorded_partner.md): the entities a partner's run may have waited for, as each player's
+// demo had them in view. call read_gate_changes( ) for each demo, merge_changes( ), then gates_from( ). on a loader
+// thread, never per frame.
 namespace p2sr::demos {
 	enum class gate_kind_t : std::uint8_t {
 		door,       // an animated entity named "...door...", an airlock's too: its sequence or playback rate
@@ -147,10 +146,9 @@ namespace p2sr::demos {
 	// at the earlier tick, seen by both. in tick order.
 	void merge_changes( std::vector< gate_change_t >& changes, const std::vector< gate_change_t >& other );
 
-	// a gate of the run: one opening of something, from when it opened
-	// until it closed again. the entities of one door (an airlock door's
-	// four panels, the exit door's two halves) are one gate: those whose
-	// names differ only after the last '-' (airlock_1-door1-...).
+	// a gate of the run: one opening of something, from when it opened until it closed again. the entities of one door
+	// (an airlock door's four panels, the exit door's two halves) are one gate: those whose names differ only after
+	// the last '-' (airlock_1-door1-...).
 	struct gate_t {
 		// the door's (airlock_1-door1, @exit_door), the fizzler's, the moving part's; a portal's "blue portal 1".
 		char        m_name[ 96 ];
@@ -181,10 +179,9 @@ namespace p2sr::demos {
 		std::int32_t m_value_count;
 	};
 
-	// the gates in a run's changes (merged or one demo's), in opening order.
-	// a door's entities change in turn, so its first change opens it and
-	// the next closes it; a fizzler is open while disabled, a portal while
-	// placed, and a moving part opens each time it starts moving.
+	// the gates in a run's changes (merged or one demo's), in opening order. a door's entities change in turn, so its
+	// first change opens it and the next closes it; a fizzler is open while disabled, a portal while placed, and a
+	// moving part opens each time it starts moving.
 	std::vector< gate_t > gates_from( const std::vector< gate_change_t >& changes );
 
 	// a gate's kind as a word: door, fizzler, mover, portal, projector, sprayer.

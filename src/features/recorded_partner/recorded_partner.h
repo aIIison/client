@@ -31,10 +31,8 @@ namespace p2sr::recorded_partner {
 	// why there is none outside challenge mode: the Practice screen and the row.
 	inline constexpr const char* needs_challenge_mode{ "A recorded partner needs challenge mode" };
 
-	// Partner timing, the Settings row and the Practice screen's:
-	// Adaptive, where the partner waits where its run needed the
-	// player and keeps what they still need, or Exact, where it
-	// repeats its run tick for tick.
+	// Partner timing, the Settings row and the Practice screen's: Adaptive, where the partner waits where its run
+	// needed the player and keeps what they still need, or Exact, where it repeats its run tick for tick.
 	setting_info_t timing_setting_info( ) noexcept;
 
 	// the split-screen player a robot is: blue the first, orange the second.
@@ -170,10 +168,9 @@ namespace p2sr::recorded_partner {
 			return m_installed;
 		}
 
-		// a coop map is about to start in Solo Co-op with a partner from
-		// the boards, and a session with it begins: each coop map that loads
-		// next arms it for that map. false when off or the map isn't coop.
-		// the caller starts the map and has switched to practice mode.
+		// a coop map is about to start in Solo Co-op with a partner from the boards, and a session with it begins:
+		// each coop map that loads next arms it for that map. false when off or the map isn't coop. the caller starts
+		// the map and has switched to practice mode.
 		bool arm( const char* map );
 
 		// the session ends: the partner stops and the player's own robot
@@ -207,10 +204,9 @@ namespace p2sr::recorded_partner {
 		bool run_clock( const char* map, std::int32_t& run_start, std::int32_t& timer_seen,
 		                std::int32_t& last_command ) const noexcept;
 
-		// test mode: the partner in play stands ticks server ticks at into
-		// ticks into its run, slower than its run, so the player gets ahead
-		// of it (tests/game/partner_links_flings_standing.cfg). false, saying why,
-		// without its demo.
+		// test mode: the partner in play stands ticks server ticks at into ticks into its run, slower than its run, so
+		// the player gets ahead of it (tests/game/partner_links_flings_standing.cfg). false, saying why, without its
+		// demo.
 		bool test_hold( std::int32_t into, std::int32_t ticks );
 
 		// the server ticks the partner in play stood for the player this
@@ -234,10 +230,9 @@ namespace p2sr::recorded_partner {
 			return m_replay.demo( );
 		}
 
-		// for the Practice screen, in partner_run.cpp: the robot the
-		// player plays (You play; the partner plays the other), and how far
-		// the demo the partner would play on a map got. asking starts its
-		// download, unless the partner in play still waits for another map's.
+		// for the Practice screen, in partner_run.cpp: the robot the player plays (You play; the partner plays the
+		// other), and how far the demo the partner would play on a map got. asking starts its download, unless the
+		// partner in play still waits for another map's.
 		robot_t      player_robot( ) const noexcept;
 		void         set_player_robot( robot_t robot );
 		demo_state_t demo( const char* map ) const;

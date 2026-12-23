@@ -99,10 +99,9 @@ namespace p2sr::boards {
 			return ( inherits ? set.m_default_action : rule.m_action ) == triggers::action_t::split;
 		}
 
-		// an older category's name for one player's split, as today's sets
-		// write it: "Ground B" and "Start Catapult - Blue" become "<checkpoint>
-		// Blue". empty for any other name. "Flags 1" and "Flags 2" are the first
-		// and the second player to flag, not a colour, so they stay unmatched.
+		// an older category's name for one player's split, as today's sets write it: "Ground B" and "Start Catapult -
+		// Blue" become "<checkpoint> Blue". empty for any other name. "Flags 1" and "Flags 2" are the first and the
+		// second player to flag, not a colour, so they stay unmatched.
 		std::string player_alias( const char* name ) {
 			constexpr const char* endings[][ 2 ]{
 			    { " B", " Blue" }, { " O", " Orange" }, { " - Blue", " Blue" }, { " - Orange", " Orange" } };

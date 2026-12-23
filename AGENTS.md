@@ -37,7 +37,9 @@ stock feature piece by piece where the plan replaces it), stop and ask on the is
    If you truly must, stop and comment on the issue first.
 5. **Build, test, format** before every push:
    `pwsh scripts/build.ps1` (configures, builds and runs the tests for your OS), then
-   `pwsh scripts/format.ps1 -Check`.
+   `pwsh scripts/format.ps1 -Check` (layout, and the rules of docs/style.md a script can judge).
+   On Windows, `python scripts/lint.py` shows clang's warnings for the files you changed, which
+   would fail the Linux build.
    CI builds and tests on Windows **and** Linux; both must pass.
 6. **Open a draft PR early and push often.** After your first real commit, push the branch and
    open a draft PR that says `Closes #<n>` and fills in the template, with a short
@@ -64,7 +66,7 @@ stock feature piece by piece where the plan replaces it), stop and ask on the is
 
 ## Hard rules
 - **Readable by people.** Code that works but is cramped, clever or hidden in lambdas isn't done
-  (docs/style.md, "Readable code").
+  ("Written well the first time", below).
 - **Leave it cleaner than you found it.** When your change makes something obsolete (a
   workaround, a helper, a comment saying "until #N lands", a doc section, a CMake entry), delete
   it in the same PR. Keep each area organized: code lives in the folder its kind belongs to, and
@@ -170,16 +172,15 @@ OSes) is done with **REA** (Reverse Engineer Anything): the `rea` MCP server and
   if a reviewer asks.
 
 ## Written well the first time
-There are no clean-up passes afterwards, so each PR is clean when it lands. Before you mark one
-ready, read every file you changed from top to bottom as someone who has never seen it, and fix
+There are no clean-up passes afterwards, so each PR is clean when it lands. `format.ps1 -Check` finds
+what a script can; the rest is yours. Before you mark a PR ready, read every file you changed from top to bottom as someone who has never seen it, and fix
 whatever makes you stop:
 - It reads like English and has air in it: docs/style.md, "Readable code".
 - Nothing is there twice, and nothing obsolete is left: code, comments, docs, CMake entries.
 - Everything is in the folder its kind belongs to ([docs/map.md](docs/map.md)).
 - You find these yourself. The human shouldn't have to point at them.
 
-Code you touch that isn't in this style yet is brought to it in the same PR, as far as the functions
-you change. Reviewers send back a PR that isn't readable, however correct it is.
+Reviewers send back a PR that isn't readable, however correct it is.
 
 ## When the spec is wrong or missing
 Don't guess and don't widen your scope. Comment on the issue, or open a new issue labelled

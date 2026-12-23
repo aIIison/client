@@ -4,20 +4,18 @@
 
 namespace p2sr::game {
 
-	// what frontend/ needs to know of the game, for the running OS. null or 0 means the OS has none, and
-	// what needs it stays off, or the game's own version stays, as p2sr_status says. signatures_windows.cpp
-	// and signatures_linux.cpp have the values, and docs/re/frontend.md a note on each. vgui's interface
-	// slots are in engine_signatures_t.
+	// what frontend/ needs to know of the game, for the running OS. null or 0 means the OS has none, and what needs it
+	// stays off, or the game's own version stays, as p2sr_status says. signatures_windows.cpp and signatures_linux.cpp
+	// have the values, and docs/re/frontend.md a note on each. vgui's interface slots are in engine_signatures_t.
 	struct frontend_signatures_t {
 		// the pause menu: CBaseModPanel::OnGameUIActivated in the client. it is the last thing Esc does,
 		// once the game has paused, and opens the stock menu.
 		const char* base_mod_panel_on_game_ui_activated{ };
 		std::size_t base_mod_panel_on_game_ui_activated_prologue{ };
 
-		// only for GCC: there CBaseModPanel::RunFrame doesn't always go through that function. for a
-		// delayed activation it calls the function's body directly, with this in eax. the call is at
-		// xref_base_mod_panel_delayed_call, and has to go where the function's own jump ( E9, at
-		// base_mod_panel_body_jump ) goes.
+		// only for GCC: there CBaseModPanel::RunFrame calls that function's body directly for a delayed activation,
+		// with this in eax. the call is at xref_base_mod_panel_delayed_call, and has to go where the function's own
+		// jump ( E9, at base_mod_panel_body_jump ) goes.
 		const char*    base_mod_panel_delayed_activation{ };
 		std::ptrdiff_t xref_base_mod_panel_delayed_call{ };
 		std::ptrdiff_t base_mod_panel_body_jump{ };

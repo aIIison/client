@@ -56,10 +56,9 @@ namespace p2sr {
 		std::vector< leaderboard::segment_t >     m_segments;
 	};
 
-	// reads the challenge mode boards: the new boards first, the old boards as a fallback for single player
-	// boards and demos. every network and disk access runs on one worker thread; the game thread only queues
-	// requests and picks up results, and never waits. answers are cached in the store with a time-to-live, so
-	// asking again within it costs no request.
+	// reads the challenge mode boards: the new boards first, the old ones as a fallback for single player boards and
+	// demos. every network and disk access runs on one worker thread; the game thread only queues requests and picks up
+	// results. answers are cached in the store with a time-to-live.
 	class Leaderboard {
 	public:
 		// performs one request; tests replace it to answer from fixtures.
@@ -119,10 +118,9 @@ namespace p2sr {
 		// run's demo id; from the old boards it is the changelog id.
 		board_request_id_t request_demo( std::int64_t demo_id, leaderboard::source_t source );
 
-		// work of another feature that goes online (the update check) runs on this worker too, between board
-		// requests, so the client has one network thread. task gets context and a flag that is set when the
-		// worker stops; it should give up soon after. it hands back no result: the task publishes its own.
-		// false when not installed.
+		// work of another feature that goes online (the update check) runs on this worker too, between board requests,
+		// so the client has one network thread. task gets context and a flag that is set when the worker stops; it
+		// should give up soon after. it hands back no result: the task publishes its own. false when not installed.
 		using task_fn_t = void ( * )( void* context, const std::atomic_bool& cancel );
 		bool run_task( task_fn_t task, void* context );
 

@@ -312,7 +312,7 @@ and its log.
 ### How the layer loads
 
 - The core library is the layer. At boot, before the engine loads and DXVK makes its instance,
-  `Client::install_vulkan_layer` writes `<user data>/vulkan/p2sr_low_latency.json` (only when it
+  `GamePart::install_vulkan_layer` writes `<user data>/vulkan/p2sr_low_latency.json` (only when it
   changed) naming `VK_LAYER_P2SR_low_latency` and the core's own path, and adds that folder to
   `VK_ADD_LAYER_PATH` and the name to `VK_INSTANCE_LAYERS` in the process's environment. The loader
   loads the already loaded core (`LoadLibrary` / `dlopen` return it) and calls its exported
@@ -348,7 +348,7 @@ and its log.
   `vkGetDeviceProcAddr` it returns. The game's own older DXVK imports `vkGetInstanceProcAddr`
   from `vulkan-1.dll` directly instead, and loads with the engine, after the client.
 - **How:** where `os::loader_ignores_environment` (the loader's own test: the token's integrity
-  level above `SECURITY_MANDATORY_MEDIUM_RID`) is true, `Client::install_vulkan_layer` writes no
+  level above `SECURITY_MANDATORY_MEDIUM_RID`) is true, `GamePart::install_vulkan_layer` writes no
   manifest and sets no variable; `VulkanLayer::place_under` points DXVK's import slot of
   `GetProcAddress` (`image::pe_import`, written with `VmtHook`) at `VulkanLayer::FindFunction`,
   which forwards every lookup and answers `vkGetInstanceProcAddr` with the layer's own, keeping
@@ -475,7 +475,7 @@ vendor's extensions go on every device whose GPU has them (above), so the rows s
   present's mode from the D3D9 interval.
 - **What the layer does:** at `vkCreateSwapchainKHR` it keeps the swapchain's own mode and the
   modes DXVK listed. While the game's present path is a window and `mat_vsync` is non-zero (the
-  client checks once a frame, `Client::follow_window_vsync`), each `vkQueuePresentKHR` that would
+  client checks once a frame, `GamePart::follow_window_vsync`), each `vkQueuePresentKHR` that would
   present IMMEDIATE (or MAILBOX) goes as FIFO instead: DXVK's `VkSwapchainPresentModeInfoKHR` is
   pointed at FIFO for that call only, or one is added. Only where FIFO is among the swapchain's
   modes; otherwise `p2sr_status` says it can't apply. No device Reset, no new swapchain.

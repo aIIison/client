@@ -7,9 +7,8 @@
 #include <cstddef>
 #include <cstdint>
 
-// the practice HUD's movement stats: each jump's speed gain, distance and
-// height, and the strafe sync, how much of the time in the air the view turned
-// the way the strafe key pushed. worked out from the game state's ticks. pure
+// the practice HUD's movement stats: each jump's speed gain, distance and height, and the strafe sync, how much of the
+// time in the air the view turned the way the strafe key pushed. worked out from the game state's ticks. pure
 // functions and plain data, so the tests feed it recorded ticks.
 namespace p2sr::hud {
 	// a strafe key counts as held past this share of the analog side move.
@@ -46,10 +45,9 @@ namespace p2sr::hud {
 	// same tick again changes nothing, so it can be fed every frame.
 	class JumpTracker {
 	public:
-		// the player's state at a tick. an unknown player, or a tick before
-		// the last one (a load, a demo seeking back), drops a jump in the
-		// air unfinished. true when what the stats show changed: a jump
-		// finished, or the sync shown moved.
+		// the player's state at a tick. an unknown player, or a tick before the last one (a load, a demo seeking
+		// back), drops a jump in the air unfinished. true when what the stats show changed: a jump finished, or the
+		// sync shown moved.
 		bool sample( const player_state_t& player, std::int32_t tick ) noexcept;
 
 		// forgets every jump: a new level, or the stats coming on.
@@ -117,10 +115,9 @@ namespace p2sr::hud {
 		bool                                           m_jumped{ };     // a jump is shown: the values have their units
 	};
 
-	// the view of a jump (null before the first) and a sync percentage (-1
-	// for none): speeds in whole units, distance and height to a tenth.
-	// true when anything shown changed (everything is formatted with force).
-	// each value's width follows its text, at now; at once with force.
+	// the view of a jump (null before the first) and a sync percentage (-1 for none): speeds in whole units, distance
+	// and height to a tenth. true when anything shown changed (everything is formatted with force). each value's width
+	// follows its text, at now; at once with force.
 	bool show_movement( movement_view_t& view, const jump_t* jump, std::int32_t sync, bool force,
 	                    double now = 0.0 ) noexcept;
 }

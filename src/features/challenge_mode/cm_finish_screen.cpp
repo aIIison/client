@@ -164,9 +164,9 @@ namespace p2sr::cm {
 		m_current = view.m_index;
 		m_cursor  = view.m_index;
 
-		const std::size_t chapter = view.m_index >= 0
-		                                ? chapter_of( cm_maps[ view.m_index ].m_file )
-		                                : first_chapter( view.m_coop ? cm_mode_t::coop : cm_mode_t::single_player );
+		const cm_mode_t   mode    = view.m_coop ? cm_mode_t::coop : cm_mode_t::single_player;
+		const std::size_t chapter = view.m_index >= 0 ? chapter_of( cm_maps[ view.m_index ].m_file )
+		                                              : first_chapter( mode );
 		m_chapter                 = static_cast< std::int32_t >( chapter );
 		m_dropdown.close( );
 

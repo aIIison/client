@@ -143,6 +143,23 @@ namespace p2sr::tests {
 		}
 	}
 
+	// the player's conditions in partner_demo's packet of a tick; -1 for one that doesn't send them.
+	inline std::int32_t conditions_at( std::int32_t tick ) noexcept {
+		switch( tick ) {
+		case 10:
+		case 64:
+		case 76:
+			return 0;
+		case 60:
+			return 1;
+		case 70:
+		case 80:
+			return 2;
+		default:
+			return -1;
+		}
+	}
+
 	// a guest's demo of the partner: packets every 2 ticks from 10 to 100 at x = tick, server tick 500 + tick,
 	// and a command a tick with that tick as yaw; 561 presses attack. with signals, taunt, point and countdown.
 	inline std::string partner_demo( bool signals = false ) {
@@ -160,12 +177,7 @@ namespace p2sr::tests {
 				packet.m_server_tick = static_cast< std::uint32_t >( 500 + tick );
 				packet.m_origin      = { static_cast< float >( tick ), 0.0f, 0.0f };
 				packet.m_enters      = tick == 10;
-				packet.m_conditions  = tick == 10                 ? 0
-				                       : tick == 60               ? 1
-				                       : tick == 70               ? 2
-				                       : tick == 80               ? 2
-				                       : tick == 64 || tick == 76 ? 0
-				                                                  : -1;
+				packet.m_conditions  = conditions_at( tick );
 				packet.m_taunt       = tick == 60 ? "laugh" : nullptr;
 
 				if( tick == 80 ) {

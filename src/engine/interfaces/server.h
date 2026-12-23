@@ -52,11 +52,9 @@ namespace p2sr::sdk {
 	static_assert( offsetof( CGlobalVars, mapname ) == 0x3c, "CGlobalVars ABI changed" );
 	static_assert( offsetof( CGlobalVars, pEdicts ) == 0x58, "CGlobalVars ABI changed" );
 
-	// CUserCmd, the public SDK's layout (usercmd.h) with Portal 2's own fields after it.
-	//
-	// CPlayerInfo::GetLastUserCommand copies the first fields from the same offsets (docs/re/engine_events.md),
-	// the server's ProcessUsercmds steps its commands by 0x60 bytes, and its ReadUsercmd fills the rest
-	// (docs/re/input_hud.md, "Supplying a player's commands").
+	// CUserCmd, the public SDK's layout (usercmd.h) with Portal 2's own fields after it. how the game's code shows the
+	// offsets: docs/re/engine_events.md for the first fields, docs/re/input_hud.md, "Supplying a player's commands",
+	// for the rest.
 	struct CUserCmd {
 		void*         m_vmt;
 		std::int32_t  command_number;

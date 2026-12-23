@@ -16,11 +16,9 @@ namespace p2sr::zip {
 	// false stops the read.
 	using entry_fn_t = bool ( * )( void* context, const entry_t& entry );
 
-	// reads a .zip (stored or deflated entries) one file at a time, checking
-	// each entry's CRC-32 and refusing a path that leaves the archive or an
-	// entry over max_entry bytes. want, when given, says which paths to
-	// unpack; the rest are skipped without inflating them. false with the
-	// reason on anything it can't read.
+	// reads a .zip (stored or deflated entries) one file at a time, checking each entry's CRC-32 and refusing a path
+	// that leaves the archive or an entry over max_entry bytes. want, when given, says which paths to unpack; the rest
+	// are skipped without inflating them. false with the reason on anything it can't read.
 	using want_fn_t = bool ( * )( void* context, const std::string& path );
 	bool read( const std::string& archive, entry_fn_t visit, void* context, std::string& problem,
 	           std::uint32_t max_entry, want_fn_t want = nullptr );

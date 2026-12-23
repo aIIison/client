@@ -33,10 +33,9 @@ namespace p2sr::json {
 	// the deepest nesting parse accepts.
 	inline constexpr std::size_t max_depth{ 64 };
 
-	// parse a whole document (RFC 8259): one value, surrounded only by
-	// whitespace. escapes, \u surrogate pairs included, become UTF-8. false
-	// on any syntax error or nesting deeper than max_depth; error then says
-	// where, when given.
+	// parse a whole document (RFC 8259): one value, surrounded only by whitespace. escapes, \u surrogate pairs
+	// included, become UTF-8. false on any syntax error or nesting deeper than max_depth; error then says where, when
+	// given.
 	bool parse( const char* text, std::size_t size, value_t& out, std::string* error = nullptr );
 
 	// an object's member, or null when value isn't an object or has no such

@@ -36,10 +36,9 @@ namespace p2sr::livesplit_import {
 		std::size_t   m_count{ };
 	};
 
-	// the splits a run of the category makes, in order: one per map, or one
-	// per chapter with chapters (the fullgame_chapter_splits setting). A
-	// coop full game goes through the hub before each course, courses in
-	// order (Art Therapy last for All Courses).
+	// the splits a run of the category makes, in order: one per map, or one per chapter with chapters (the
+	// fullgame_chapter_splits setting). A coop full game goes through the hub before each course, courses in order
+	// (Art Therapy last for All Courses).
 	void category_route( const fullgame::category_t& category, bool chapters, route_t& route ) noexcept;
 
 	// a segment's name without LiveSplit's subsplit marks: "-Name" and
@@ -52,29 +51,24 @@ namespace p2sr::livesplit_import {
 	// none.
 	std::string section_opened( const lss_run_t& run, std::size_t index );
 
-	// whether a segment's name stands for the split: its map's name or file
-	// name, a common short name, or its chapter's name or number. LiveSplit's
-	// subsplit marks ("-Name", "{Section}Name") and case, spaces and
-	// punctuation don't count.
+	// whether a segment's name stands for the split: its map's name or file name, a common short name, or its
+	// chapter's name or number. LiveSplit's subsplit marks ("-Name", "{Section}Name") and case, spaces and punctuation
+	// don't count.
 	bool name_matches( const char* segment, const route_split_t& split ) noexcept;
 
-	// the route split each segment goes to (an index, or skipped): by name,
-	// in order, each split at most once; when the file has exactly as many
-	// segments as the route, the ones no name placed go by their position.
-	// match has one entry per segment.
+	// the route split each segment goes to (an index, or skipped): by name, in order, each split at most once; when
+	// the file has exactly as many segments as the route, the ones no name placed go by their position. match has one
+	// entry per segment.
 	void match_segments( const lss_run_t& run, const route_t& route, std::vector< std::int32_t >& match );
 
-	// the category the file is most likely for and whether its segments are
-	// chapters: from the category name first ("Single Player", "Coop AMC",
-	// "Chapter 3", "Solo Course 2", "SLA"), then the name with its
-	// speedrun.com variables ("Chapter" = "Chapter 3"), else the route its
-	// segment names match best. null when none says.
+	// the category the file is most likely for and whether its segments are chapters: from the category name first
+	// ("Single Player", "Coop AMC", "Chapter 3", "Solo Course 2", "SLA"), then the name with its speedrun.com
+	// variables ("Chapter" = "Chapter 3"), else the route its segment names match best. null when none says.
 	const fullgame::category_t* guess_category( const lss_run_t& run, bool& chapters );
 
-	// the chapter setup (fullgame::chapter_setup_t) the file's category
-	// name and variables ask for: a word for betsrighter ("Betsrighter",
-	// "Bets") or the fly ("Fly", "Crouch fly") turns it on, with "No" in
-	// front off; each stays as given when the file doesn't say.
+	// the chapter setup (fullgame::chapter_setup_t) the file's category name and variables ask for: a word for
+	// betsrighter ("Betsrighter", "Bets") or the fly ("Fly", "Crouch fly") turns it on, with "No" in front off; each
+	// stays as given when the file doesn't say.
 	void guess_setup( const lss_run_t& run, bool& betsrighter, bool& fly );
 
 	// how many segments match counts the route by name (the guess's score).
@@ -89,11 +83,9 @@ namespace p2sr::livesplit_import {
 		std::vector< pb_t >    m_history;  // the PB history from the finished attempts, newest first
 	};
 
-	// the import of the file into the category under the store key (a
-	// fullgame::store_category). A gold is kept only where a segment is the
-	// whole of its split: the segment before it went to the split before.
-	// The attempt counts leave out the attempts build_attempts brings as
-	// attempts of their own, so the two together count each once.
+	// the import of the file into the category under the store key (a fullgame::store_category). A gold is kept only
+	// where a segment is the whole of its split: the segment before it went to the split before. The attempt counts
+	// leave out the attempts build_attempts brings as attempts of their own, so the two together count each once.
 	void build_import( const lss_run_t& run, const fullgame::category_t& category, const char* store_key,
 	                   const route_t& route, const std::vector< std::int32_t >& match, import_plan_t& plan );
 

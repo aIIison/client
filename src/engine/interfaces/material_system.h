@@ -8,11 +8,9 @@
 #include <cstddef>
 #include <cstdint>
 
-// the material system's internals that the frame-queue ring (fixes/fps/queued_frames) works with, down to operand
-// positions inside CMaterialSystem::EndFrame (docs/re/fixes.md). each OS's signature file points
-// engine_signatures_t::materials_layout at its layout, and the classes at the end read their objects through it.
-//
-// p2boost found the Windows values in Portal 2 build 23973718. the Linux ones come from GCC's materialsystem.so.
+// the material system's internals that the frame-queue ring (fixes/fps/queued_frames) works with (docs/re/fixes.md).
+// each OS's signature file points engine_signatures_t::materials_layout at its layout, and the classes at the end read
+// their objects through it.
 namespace p2sr::material_system {
 
 	// how a build's EndFrame does what the ring repeats.

@@ -5,11 +5,9 @@
 #include <string>
 #include <vector>
 
-// triggers_import <portal2-mtriggers checkout> <commit> <committed at> <out folder>:
-// converts the community set into the <map>.triggers.json files and the
-// upstream.json the client ships (scripts/triggers_base.ps1 runs it;
-// docs/triggers.md). <committed at> is the commit's committer date in unix
-// seconds (git show -s --format=%ct).
+// triggers_import <portal2-mtriggers checkout> <commit> <committed at> <out folder>: converts the community set into
+// the <map>.triggers.json files and the upstream.json the client ships (scripts/triggers_base.ps1 runs it;
+// docs/triggers.md). <committed at> is the commit's committer date in unix seconds (git show -s --format=%ct).
 int main( int count, char** arguments ) {
 	using namespace p2sr;
 

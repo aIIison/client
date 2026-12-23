@@ -106,11 +106,9 @@ namespace p2sr::demos {
 
 		// -- what the player does --
 
-		// the keyboard. Up/Down, Page Up/Down and Home/End move the selection, Left/Right the map filter; M opens the
-		// map list, S sorts by the next column and Shift+S turns the sort around, P shows PBs only.
-		// Enter plays, Delete deletes (again to confirm), F2 renames, O opens the folder, Escape cancels a confirm or
-		// goes back to the menu.
-		// while the search field has the focus, only Up, Down, the page keys, Enter and Escape act.
+		// the keyboard: the arrows, Page and Home/End keys move the selection and the map filter; M opens the map list,
+		// S and Shift+S sort, P shows PBs only, Enter plays, Delete deletes (again to confirm), F2 renames, O opens the
+		// folder, Escape goes back. in the search field only Up, Down, the page keys, Enter and Escape act.
 		void key( std::int32_t key, bool shift = false );
 
 		void select( std::int32_t index );

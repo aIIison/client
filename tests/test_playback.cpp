@@ -110,6 +110,14 @@ namespace p2sr::tests {
 			return started && played && video && no_demo;
 		}
 
+		bool says_side_missing( boards_rig_t& rig ) {
+			char label[ 64 ];
+			char note[ 96 ];
+			rig.m_boards.other_side( rig.m_log.m_played.c_str( ), label, sizeof( label ), note, sizeof( note ) );
+
+			return text_is( note, "The board didn't send the other side's demo" );
+		}
+
 		// a coop run: each button plays its runner's demo, and switching sides plays the partner's.
 		bool watch_coop_run( boards_rig_t& rig ) {
 			// the run's segments come with its demo, for its watched splits.
@@ -158,13 +166,7 @@ namespace p2sr::tests {
 			rig.m_log.m_switched.clear( );
 			const bool missing = watch_plays( rig, 0, "board_555.dem", "Blue: Rex" ) &&
 			                     rig.m_boards.switch_side( rig.m_log.m_played.c_str( ) ) &&
-			                     wait_until( rig.m_boards,
-			                                 [ & ] {
-				                                 rig.m_boards.other_side( rig.m_log.m_played.c_str( ), label,
-				                                                          sizeof( label ), note, sizeof( note ) );
-
-				                                 return text_is( note, "The board didn't send the other side's demo" );
-			                                 } ) &&
+			                     wait_until( rig.m_boards, [ & ] { return says_side_missing( rig ); } ) &&
 			                     rig.m_log.m_switched.empty( );
 
 			return sides && other && first && back && missing;

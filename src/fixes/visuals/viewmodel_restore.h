@@ -16,11 +16,9 @@ namespace p2sr {
 	// server runs, as its first frame comes after level_start.
 	bool restores_view_model( bool enabled, std::int32_t max_clients, bool demo_playback ) noexcept;
 
-	// fix_viewmodel: a single player level can start without the player's view model, often after a loaded
-	// save, and then the portal gun is missing for good. at each start the server's own CreateViewModel
-	// runs for it, which makes one only when there is none, as a spawn does. the new one has no model until
-	// the held weapon's SetViewModel gives it the weapon's, and the game crashes on a held weapon without.
-	// always on, as it only brings back the stock state. nothing runs per frame. game thread only.
+	// fix_viewmodel: a single player level can start without the player's view model, and then the portal gun is
+	// missing for good. at each start the server's own CreateViewModel runs, which makes one only when there is none;
+	// the held weapon's SetViewModel then gives it a model, as the game crashes without. game thread only.
 	class ViewmodelRestore {
 	public:
 		ViewmodelRestore( ) = default;

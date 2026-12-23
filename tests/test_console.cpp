@@ -17,6 +17,7 @@
 #include <cstdarg>
 #include <cstdio>
 #include <cstring>
+#include <functional>
 #include <string>
 #include <thread>
 
@@ -987,18 +988,22 @@ namespace p2sr::tests {
 			g_printed += text;
 		}
 
+		// prints on a thread of its own, and keeps what the console had got by then.
+		void print_from_thread( std::string& seen ) {
+			console_print( "from a thread\n" );
+			console_flush( );
+			seen = g_printed;
+		}
+
 		// another thread's line waits for the main thread's next frame.
 		bool test_other_thread_prints( ) {
 			console_connect( &keep_printed );
 			g_printed.clear( );
 
 			std::string seen_by_thread;
-			std::thread printer{ [ & ] {
-				console_print( "from a thread\n" );
-				console_flush( );
-				seen_by_thread = g_printed;
-			} };
+			std::thread printer{ print_from_thread, std::ref( seen_by_thread ) };
 			printer.join( );
+
 			const bool waits = seen_by_thread.empty( ) && g_printed.empty( );
 
 			// once, and in one piece.

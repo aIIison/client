@@ -84,10 +84,9 @@ namespace p2sr::sdk {
 		}
 	};
 
-	// VEngineClient015: the screen's size, the players, key bindings, the level, demos and console commands.
-	//
-	// Portal 2 has one slot more than the Alien Swarm SDK between IsDrawingLoadingImage and GetLevelName, and
-	// one fewer again before ExecuteClientCmd (docs/re/engine_events.md).
+	// VEngineClient015: the screen's size, the players, key bindings, the level, demos and console commands. Portal 2
+	// has one slot more than the Alien Swarm SDK between IsDrawingLoadingImage and GetLevelName, and one fewer again
+	// before ExecuteClientCmd (docs/re/engine_events.md).
 	class IVEngineClient final : public Interface {
 	public:
 		static constexpr const char* version{ "VEngineClient015" };
@@ -383,10 +382,9 @@ namespace p2sr::sdk {
 			call_virtual< void, bool, bool >( this, server_pause_slot, pause, force );
 		}
 
-		// reads the gel on model's paintable surfaces inside the ball of radius around position, where they face normal
-		// (0.9 or more along it), one paint power per texel into colors: 0 bounce, 2 speed, 3 portal, 4 none. colors is
-		// emptied first and grows with the engine's allocator. a map without a paint map gives nothing
-		// (docs/re/paint.md).
+		// reads the gel on model's paintable surfaces inside the ball around position, where they face normal, one
+		// paint power per texel into colors: 0 bounce, 2 speed, 3 portal, 4 none. colors is emptied first and grows
+		// with the engine's allocator; a map without a paint map gives nothing (docs/re/paint.md).
 		void SphereTracePaintSurface( const void* model, const vector_t& position, const vector_t& normal, float radius,
 		                              CUtlVector< std::uint8_t >& colors ) {
 			call_virtual< void, const void*, const vector_t&, const vector_t&, float, CUtlVector< std::uint8_t >& >(

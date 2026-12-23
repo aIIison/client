@@ -10,10 +10,9 @@
 #include <string>
 #include <vector>
 
-// the viewsnap route editor (docs/viewsnaps-plan.md): an in-game panel like the trigger editor's. It
-// edits the set of the map loaded now: the base set until the first edit makes it the player's own
-// file. Each route opens under its row with its snaps, and Share exports or imports the set. It only
-// reads the view and changes no gameplay, so it works in both modes.
+// the viewsnap route editor: an in-game panel for the loaded map's set, the base set until the first edit makes it the
+// player's own file. each route opens under its row with its snaps, and Share exports or imports the set. it only reads
+// the view and changes no gameplay, so it works in both modes.
 namespace p2sr::viewsnaps {
 	// one route of the map's set as RML binds it.
 	struct route_row_t {

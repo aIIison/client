@@ -117,10 +117,9 @@ namespace p2sr::recorded_partner {
 	// the relay entity's name; the console line makes it if it isn't there.
 	inline constexpr const char* outcome_relay{ "p2sr_outcome" };
 
-	// the console line that has our entity (the button named as in the run nearest its place, or the object
-	// or unnamed button of class nearest at) tell the relay. false for a portal, which our game says itself.
-	// its OnPressed and OnUnPressed, or OnPhysGunPickup and OnPhysGunDrop, send the relay
-	// "p2sr <slot> <the run's index> <1 or 0>".
+	// the console line that has our entity (the button named as in the run nearest its place, or the object or unnamed
+	// button of class nearest at) tell the relay. false for a portal, which our game says itself. its OnPressed and
+	// OnUnPressed, or OnPhysGunPickup and OnPhysGunDrop, send the relay "p2sr <slot> <the run's index> <1 or 0>".
 	bool relay_command( const partner_outcome_t& outcome, std::int32_t slot, const char* class_name, const vector_t& at,
 	                    std::string& command );
 
@@ -134,10 +133,9 @@ namespace p2sr::recorded_partner {
 	// the VScript expression for the split-screen player slot's (0, 1) entity.
 	const char* player_script( std::int32_t slot ) noexcept;
 
-	// the console line that does an outcome for the player slot, with the player as the activator: false for
-	// a portal.
-	// PressIn or PressOut on a floor button, Use on a button or on the object (of class, at at) to pick it
-	// up, the player's ForceDropPhysObjects to drop what it holds.
+	// the console line that does an outcome for the player slot, with the player as the activator: false for a portal.
+	// PressIn or PressOut on a floor button, Use on a button or on the object (of class, at at) to pick it up, the
+	// player's ForceDropPhysObjects to drop what it holds.
 	bool deliver_command( const partner_outcome_t& outcome, std::int32_t slot, const char* class_name,
 	                      const vector_t& at, std::string& command );
 
@@ -149,10 +147,9 @@ namespace p2sr::recorded_partner {
 	bool portal_lands( const partner_outcome_t& outcome, std::int32_t portal, const vector_t& position,
 	                   std::int32_t tick ) noexcept;
 
-	// the same, but our shot put it further from the run's place. it is placed for the player on the run's
-	// tick then, not outcome_late after it.
-	// (Doors' orange portal 1 at 545 landed 687 units off; placed 8 ticks late, blue came out of it after
-	// orange's next shot had moved the pair.)
+	// the same, but our shot put it further from the run's place. it is placed for the player on the run's tick then,
+	// not outcome_late after it. (Doors' orange portal 1 at 545 landed 687 units off; placed 8 ticks late, blue came
+	// out of it after orange's next shot had moved the pair.)
 	bool misplaced( const partner_outcome_t& outcome, std::int32_t portal, const vector_t& position,
 	                std::int32_t tick ) noexcept;
 
@@ -167,10 +164,9 @@ namespace p2sr::recorded_partner {
 	// portal is looked for.
 	inline constexpr float portal_find_reach{ 8.0f };
 
-	// the prop_portal of the player slot's (0, 1) own pair, 1 or 2: the first whose linkage group is the
-	// player's portal gun's, with that number (m_bIsPortal2). -1 for none, or when the game doesn't say.
-	// a pair's portals exist from the level's start, at the world's origin until first placed, and one may
-	// be the map's own (Bridge Testing's orange portal 1). docs/re/portal_placement.md.
+	// the prop_portal of the player slot's (0, 1) own pair, 1 or 2: the first whose linkage group is the player's
+	// portal gun's, with that number (docs/re/portal_placement.md). -1 for none, or when the game doesn't say. a pair's
+	// portals exist from the level's start, at the world's origin until first placed.
 	std::int32_t linked_portal( entity_fn_t entity, void* context, std::int32_t slot, std::int32_t portal );
 
 	// what becomes of a portal of the run's once its turn is past.
@@ -183,10 +179,9 @@ namespace p2sr::recorded_partner {
 	portal_fallback_t portal_fallback( const partner_outcome_t& outcome, const own_portal_t& ours,
 	                                   std::int32_t linked ) noexcept;
 
-	// the console line that moves the player's own portal (the prop_portal of index linked, or the one at ours)
-	// to the run's place and facing. false for any other outcome or fallback.
-	// its NewLocation input is the step that ends a placement by a shot, without the shot
-	// (docs/re/portal_placement.md).
+	// the console line that moves the player's own portal (the prop_portal of index linked, or the one at ours) to the
+	// run's place and facing. false for any other outcome or fallback. its NewLocation input is the step that ends a
+	// placement by a shot, without the shot (docs/re/portal_placement.md).
 	bool place_portal_command( const partner_outcome_t& outcome, portal_fallback_t fallback, const own_portal_t& ours,
 	                           std::int32_t linked, std::string& command );
 

@@ -2,11 +2,9 @@
 
 namespace p2sr {
 
-	// Low latency's pacing: starts each frame just late enough that there is room for it when it reaches DXVK
-	// (docs/re/latency.md).
-	//
-	// when frames back up behind the GPU or the display, the wait moves from after the game reads its input to before
-	// it. a game that isn't held back is never paced. plain code; the frame limiter applies it, on the game thread.
+	// Low latency's pacing (docs/re/latency.md): when frames back up behind the GPU or the display, the wait moves from
+	// after the game reads its input to before it. a game that isn't held back is never paced. plain code; the frame
+	// limiter applies it, on the game thread.
 	class LatencyPacer {
 	public:
 		// a Present held this much beyond DXVK's own cost means a backlog.

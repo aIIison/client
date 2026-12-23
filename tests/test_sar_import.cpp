@@ -81,10 +81,9 @@ namespace p2sr::tests {
 		constexpr setting_choice_t crazy_boxes[]{ { "viewsnap_crazy_box=easy", "Crazy Box Easy" },
 		                                          { "viewsnap_crazy_box=hard", "Crazy Box Hard" } };
 
-		// a client in miniature, as the custom actions' tests make it: the
-		// config with the feature rows and the cvar rows the import sets,
-		// Settings' model, a made-up game's options and binds, and the
-		// actions; Apply and Undo go through it as the client's do.
+		// a client in miniature, as the custom actions' tests make it: the config with the feature rows and the cvar
+		// rows the import sets, Settings' model, a made-up game's options and binds, and the actions; Apply and Undo
+		// go through it as the client's do.
 		struct bench_t {
 			Config                                config;
 			settings::FeatureSettings             rows;
@@ -467,9 +466,8 @@ namespace p2sr::tests {
 			                   useswap->m_action.m_steps[ 0 ].m_value == "+use" && action_of( plan, "Toggle duck" );
 
 			// its settings: the SAR rows it sets, fullbright_amount (srconfigs' 0.1, now off the default), the slow
-			// walk speed in the bind; its own machinery collapses to one line.
-			// srconfigs' defaults for its svars change nothing; the rows the
-			// client has on already (Keep partners, Auto demos) stay as they are.
+			// walk speed in the bind; its own machinery collapses to one line. srconfigs' defaults for its svars
+			// change nothing; the rows the client has on already (Keep partners, Auto demos) stay as they are.
 			const bool settings =
 			    changed( plan, "feature_prevent_ehm", "1" ) && changed( plan, "feature_no_focus_sleep", "1" ) &&
 			    changed( plan, "slow_walk_speed", "50" ) && changed( plan, "fullbright_brightness", "0.1" ) &&
@@ -569,6 +567,90 @@ namespace p2sr::tests {
 				dump( plan );
 
 			return result;
+		}
+
+		// the plan has one action on Duck, held, only in where.
+		bool ducks_only_in( const plan_t& plan, settings::condition_t where ) {
+			const action_plan_t* duck = action_of( plan, "Duck" );
+			return duck && plan.m_actions.size( ) == 1 && duck->m_action.m_condition == where &&
+			       duck->m_action.m_mode == custom_actions::mode_t::press && duck->m_action.m_steps.size( ) == 1 &&
+			       duck->m_action.m_steps[ 0 ].m_row == "+duck";
+		}
+
+		// a game action behind srconfigs' cm_only and its kind is a custom action for that place, nested ones for both.
+		bool test_only_in_game_actions( ) {
+			namespace only_in = settings::only_in;
+
+			struct case_t {
+				const char*           m_bind;
+				settings::condition_t m_where;
+			};
+
+			constexpr case_t cases[]{
+			    { "+cm_only duck", only_in::challenge_mode },
+			    { "cm_only +duck", only_in::challenge_mode },
+			    { "+non_cm_only duck", only_in::fullgame },
+			    { "+cat_only coop_cm duck", only_in::challenge_mode | only_in::coop },
+			    { "cm_only cat_only coop_cm +duck", only_in::challenge_mode | only_in::coop },
+			};
+
+			bool result = true;
+
+			for( const case_t& each : cases ) {
+				bool ok                                    = false;
+				auto bench                                 = make_bench( ok );
+				bench->binds[ settings::key_named( "J" ) ] = each.m_bind;
+				const plan_t plan                          = bench->plan( "srconfigs" );
+
+				if( ok && bound( plan, "J", "+p2sr_action 7" ) && ducks_only_in( plan, each.m_where ) )
+					continue;
+
+				std::printf( "\n  %s", each.m_bind );
+				dump( plan );
+				result = false;
+			}
+
+			return result;
+		}
+
+		// what a place can't hold is listed, never dropped.
+		bool test_only_in_left_out( ) {
+			bool result = true;
+
+			for( const char* bind : { "cm_only say hi", "+cm_only \"duck; use\"", "+non_cat_only fullgame duck",
+			                          "+cat_only workshop duck", "+cm_only" } ) {
+				bool ok                                    = false;
+				auto bench                                 = make_bench( ok );
+				bench->binds[ settings::key_named( "J" ) ] = bind;
+				const plan_t plan                          = bench->plan( "srconfigs" );
+
+				if( ok && !bind_of( plan, "J" ) && skipped( plan, bind ) )
+					continue;
+
+				std::printf( "\n  %s", bind );
+				dump( plan );
+				result = false;
+			}
+
+			return result;
+		}
+
+		// an alias that asks where you play is left out with why, never imported as if it worked everywhere.
+		bool test_places_in_aliases( ) {
+			bool         ok    = false;
+			auto         bench = make_bench( ok );
+			const plan_t plan  = bench->plan( "places" );
+
+			const bool left_out = !bind_of( plan, "Z" ) && skipped( plan, "+fullgame_duck" ) && !bind_of( plan, "X" ) &&
+			                      skipped( plan, "coop_text" ) && !bind_of( plan, "V" ) && skipped( plan, "greet" );
+
+			const bool nested = bound( plan, "N", "+p2sr_action 7" ) &&
+			                    ducks_only_in( plan, settings::only_in::challenge_mode | settings::only_in::coop );
+
+			if( !( ok && left_out && nested ) )
+				dump( plan );
+
+			return ok && left_out && nested;
 		}
 
 		// a cfg written by hand: its binds, settings, actions and what is left out.
@@ -1246,6 +1328,9 @@ namespace p2sr::tests {
 		    { "sar import conditions", &test_conditions },
 		    { "sar import srconfigs", &test_srconfigs },
 		    { "sar import cm_only bind", &test_cm_only_bind },
+		    { "sar import only in game actions", &test_only_in_game_actions },
+		    { "sar import only in left out", &test_only_in_left_out },
+		    { "sar import places in aliases", &test_places_in_aliases },
 		    { "sar import hand-made autoexec", &test_handmade },
 		    { "sar import rebinding aliases", &test_rebind_aliases },
 		    { "sar import slow walk key", &test_slow_walk_import },

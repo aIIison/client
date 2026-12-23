@@ -93,10 +93,9 @@ namespace p2sr {
 		}
 	}
 
-	// every fix, owned together: installing and removing them, switching each to its row, and clearing the
-	// render caches a new map makes stale. the client loads before the engine, so start( ) only waits for
-	// the first frame, and installs everything then, on the game thread. what can't install stays off, and
-	// its reason is listed.
+	// every fix, owned together: installing and removing them, switching each to its row, and clearing the render
+	// caches a new map makes stale. the client loads before the engine, so start( ) only waits for the first frame,
+	// and installs everything then, on the game thread. what can't install stays off, and its reason is listed.
 	class Fixes {
 	public:
 		// room for a reason for every fix: on Linux most of them say they aren't ported yet.

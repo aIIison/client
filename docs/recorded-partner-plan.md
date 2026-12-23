@@ -245,7 +245,7 @@ the game folder:
   Outside Practice the partner stops (`RecordedPartner::on_mode`). Browsing the
   fullgame boards and watching a run are allowed in every mode, like the challenge mode boards.
 - **Sets and comparisons:** a set's times can be a comparison in practice. Practice attempts
-  with a partner are never PBs, as for any attempt that touched practice mode (`timer.h:615`).
+  with a partner are never PBs, as for any attempt that touched practice mode (`timer.h`).
 - **Rules:** the partner set uses no TAS, timescale or `ghost_sync`-like pause in a run. It is
   practice only, and the demos it records carry practice mode in their stamp like any other
   (`demo_stamps.h`).

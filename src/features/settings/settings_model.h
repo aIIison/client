@@ -24,10 +24,9 @@ namespace p2sr::settings {
 		none,  // a blank row after the page's (listed_count)
 	};
 
-	// what a row's menu offers, as bits: "only in…" conditions (a
-	// custom action's), a toggle bind, binds that hold it on or off, a
-	// number's binds, which toggle between two values or hold one of them,
-	// and a Settings row's values by place (row_places.h).
+	// what a row's menu offers, as bits: "only in…" conditions (a custom action's), a toggle bind, binds that hold it
+	// on or off, a number's binds, which toggle between two values or hold one of them, and a Settings row's values by
+	// place (row_places.h).
 	namespace row_offer {
 		inline constexpr std::uint32_t conditions{ 1u << 0 };
 		inline constexpr std::uint32_t toggle_bind{ 1u << 1 };
@@ -117,10 +116,9 @@ namespace p2sr::settings {
 		}
 	};
 
-	// where a game page shows one of its client sections: the part of the
-	// page (0, or 1 after the page's own sections past the join point) and
-	// the section's place in the navigation, -1 for a section that joins one
-	// of the game's own, so it has no heading of its own.
+	// where a game page shows one of its client sections: the part of the page (0, or 1 after the page's own sections
+	// past the join point) and the section's place in the navigation, -1 for a section that joins one of the game's
+	// own, so it has no heading of its own.
 	struct page_slot_t {
 		std::int32_t m_seg;
 		std::int32_t m_place;
@@ -150,10 +148,8 @@ namespace p2sr::settings {
 		static constexpr std::size_t max_heading_images{ 2 };
 		static constexpr std::size_t max_row_tools{ 10 };
 
-		// game_pages: the model of the game's own pages' client rows
-		// (layout_page_t::m_game), which shows one of them by id
-		// (show_page) and no rows for one without; else the list's, which
-		// leaves those out.
+		// game_pages: the model of the game's own pages' client rows (layout_page_t::m_game), which shows one of them
+		// by id (show_page) and no rows for one without; else the list's, which leaves those out.
 		explicit SettingsModel( Config& config, bool game_pages = false );
 
 		// rebuilds the pages, the page's sections and its rows from the
@@ -175,11 +171,9 @@ namespace p2sr::settings {
 			return m_page;
 		}
 
-		// shows a page, its first section highlighted and in view at once.
-		// false out of range. By its id: false for a page without rows,
-		// which a game pages' model shows as no rows. On Mods, owner (a mod's
-		// id) shows that mod's rows only, as the Mods page does;
-		// null shows every mod's.
+		// shows a page, its first section highlighted and in view at once. false out of range. By its id: false for a
+		// page without rows, which a game pages' model shows as no rows. On Mods, owner (a mod's id) shows that mod's
+		// rows only, as the Mods page does; null shows every mod's.
 		bool select_page( std::size_t page );
 		bool show_page( const char* id, const char* owner = nullptr );
 
@@ -242,10 +236,9 @@ namespace p2sr::settings {
 			return &m_section_count;
 		}
 
-		// edits; each saves the config. false for an unknown id, a wrong
-		// type or a value the setting doesn't accept. a choice is set by id.
-		// a typed number is moved into its range (a whole one rounded); text
-		// that isn't a number is refused.
+		// edits; each saves the config. false for an unknown id, a wrong type or a value the setting doesn't accept. a
+		// choice is set by id. a typed number is moved into its range (a whole one rounded); text that isn't a number
+		// is refused.
 		bool toggle( setting_id_t setting );
 		bool set_value( setting_id_t setting, const char* text );
 
@@ -339,10 +332,8 @@ namespace p2sr::settings {
 			return &m_count;
 		}
 
-		// the live count RML reads; stable address: the page's rows, then
-		// blank ones (row_kind_t::none) up to the most a page had, so a page
-		// turn changes the rows in place instead of making and removing
-		// them.
+		// the live count RML reads; stable address: the page's rows, then blank ones (row_kind_t::none) up to the most
+		// a page had, so a page turn changes the rows in place instead of making and removing them.
 		const std::size_t* listed_count( ) const noexcept {
 			return &m_listed;
 		}
@@ -402,18 +393,14 @@ namespace p2sr::settings {
 		// label, an empty one takes the button away. false for a full table.
 		bool set_heading_button( const char* section, const char* label );
 
-		// a picture under the heading of the section with this label, a
-		// runtime image's source (ui_images.h), which the heading carries as
-		// m_image: the Crosshair section's live preview. setting a
-		// section again replaces it, an empty source takes it away. false
-		// for a full table.
+		// a picture under the heading of the section with this label, a runtime image's source (ui_images.h), which
+		// the heading carries as m_image: the Crosshair section's live preview. setting a section again replaces it,
+		// an empty source takes it away. false for a full table.
 		bool set_heading_image( const char* section, const char* source );
 
-		// a switch or number row's value as the row shows it: On or Off, or
-		// the number without trailing zeros. stepped is the value a step
-		// from it gives (row_steps.h), and typed a number typed for it, both
-		// kept in the row's range as the row keeps its own; typed is false
-		// for text that is no number.
+		// a switch or number row's value as the row shows it: On or Off, or the number without trailing zeros. stepped
+		// is the value a step from it gives (row_steps.h), and typed a number typed for it, both kept in the row's
+		// range as the row keeps its own; typed is false for text that is no number.
 		static std::string value_text( const setting_info_t& info, double value );
 		static double      stepped( const setting_info_t& info, double value, double steps ) noexcept;
 		static bool        typed( const setting_info_t& info, const char* text, double& value );

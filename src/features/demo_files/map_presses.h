@@ -23,10 +23,8 @@ namespace p2sr::demos {
 		std::vector< map_press_t > m_presses;    // two or more
 	};
 
-	// the map's press groups, in the order of their logic:
-	// - a logic_coop_manager both of whose states presses set;
-	// - a logic_branch_listener whose every logic_branch a press sets to 1;
-	// - a math_counter that presses add to,
-	// each of whose presses is taken back after a time or when it is let go.
+	// the map's press groups, in the order of their logic, each of whose presses is taken back after a time or when let
+	// go: a logic_coop_manager both of whose states presses set, a logic_branch_listener whose every logic_branch a
+	// press sets to 1, or a math_counter that presses add to.
 	std::vector< press_group_t > press_groups( const map_io_t& io );
 }

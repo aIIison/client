@@ -2,10 +2,9 @@
 
 #include <RmlUi/Core/EventInstancer.h>
 
-// what the screens' mouse events carry beyond RmlUi's own. RmlUi makes every event through this
-// instancer, which adds to the mouse and drag events inside an element that asks for it with an attribute:
-// the text offset, the screen's size or the mouse's place across it (screen_input.h). every other
-// event is made as RmlUi's default instancer makes it.
+// what the screens' mouse events carry beyond RmlUi's own: RmlUi makes every event through this instancer, which adds
+// the text offset, the screen's size or the mouse's place across it to those inside an element that asks for it with an
+// attribute (screen_input.h).
 namespace p2sr {
 	class MouseEvents final : public Rml::EventInstancer {
 	public:

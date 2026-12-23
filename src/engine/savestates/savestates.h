@@ -12,26 +12,15 @@ namespace p2sr::sdk {
 	class IInputSystem;
 }
 
-// instant savestates (#619, docs/re/savestates.md): a savestate is a copy of
-// the game's memory in RAM, taken and put back between two frames, so a load
-// takes milliseconds and shows no loading screen. what is copied:
-// - the arena (arena.h), the heap every engine allocation goes to from the
-//   moment tier0 is mapped (allocator_hook.h);
-// - the writable sections of the game's modules (game_modules);
-// - the memory the engine reserves itself, above all the hunk
-//   (address_space.h).
-// each savestate goes to page-file backed memory of its own. what the game
-// refers to outside that memory (MP3 decoders, videos, Steam callbacks, open
-// files, Direct3D objects) is kept consistent by the guards (guards.h), which
-// also let a savestate outlive a reload of its map (a death or a restart in
-// challenge mode); a different map drops them. adapted from
-// ChocolateLoading (MIT, Copyright (c) 2026 Blenderiste09; see arena.h).
+// instant savestates: copies of the game's memory in RAM, taken and put back
+// between two frames (docs/re/savestates.md, "How it works").
+// adapted from ChocolateLoading (MIT, Copyright (c) 2026 Blenderiste09; see arena.h).
 namespace p2sr::savestates {
 
 	// the slots a savestate can be kept in.
 	inline constexpr std::size_t slot_limit{ 9 };
 
-	// the arena's address space, and the least it falls back to.
+	// the arena's address space, less when the process has no such range free.
 	inline constexpr std::size_t arena_reserve{ std::size_t{ 1024 } << 20 };
 
 	// from the client's start, before the engine is loaded: watch the
@@ -41,7 +30,7 @@ namespace p2sr::savestates {
 	// loaded already; nothing is hooked then.
 	bool install_early( char* error, std::size_t size );
 
-	// what install_early left in this process, for p2sr_status (#1019).
+	// what install_early left in this process, for p2sr_status.
 	// m_attempted: it ran past its first check, so hooks may be in;
 	// without it none of its hooks (ntdll's memory and file calls, the
 	// thread waits, the module guards, the allocator) was installed.
@@ -63,8 +52,8 @@ namespace p2sr::savestates {
 		sdk::IEngineSound*   m_engine_sound;  // every sound stopped before a load
 		sdk::IInputSystem*   m_input_system;  // its keys let go after a load without m_held_input
 
-		// the player's held input, which a load leaves as it is (#1402,
-		// engine/held_input.h); none: the keys go up after a load instead.
+		// the player's held input, which a load leaves as it is. none: the
+		// keys go up after a load instead.
 		const kept_span_t* m_held_input;
 		std::size_t        m_held_input_count;
 	};
@@ -77,7 +66,7 @@ namespace p2sr::savestates {
 	// install_early and attach both worked.
 	bool available( ) noexcept;
 
-	// a load keeps engine_t::m_held_input as it is (#1402); false: it lets
+	// a load keeps engine_t::m_held_input as it is; false: it lets
 	// go of the input system's keys instead.
 	bool keeps_held_input( ) noexcept;
 
@@ -96,7 +85,7 @@ namespace p2sr::savestates {
 	bool save( std::size_t slot, const char* map, outcome_t& outcome );
 
 	// kept: memory of this load alone that stays as it is, such as an online
-	// guest's connection (#1624); null for none.
+	// guest's connection; null for none.
 	bool restore( std::size_t slot, const char* map, const kept_span_t* kept, outcome_t& outcome );
 
 	// slot holds a savestate of map.

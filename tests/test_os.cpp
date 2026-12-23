@@ -147,10 +147,8 @@ namespace p2sr::tests {
 			       !os::module_containing( nullptr );
 		}
 
-		// exactly one of these system libraries is loaded on each OS; its
-		// export resolves, and the executable doesn't answer for it. (a
-		// Windows export may forward to another DLL, so where the symbol
-		// lives isn't checked.)
+		// exactly one of these system libraries is loaded on each OS; its export resolves, and the executable doesn't
+		// answer for it. (a Windows export may forward to another DLL, so where the symbol lives isn't checked.)
 		bool test_exports_and_libraries( ) {
 			struct library_t {
 				const char* m_name;

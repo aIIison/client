@@ -46,18 +46,15 @@ namespace p2sr {
 	bool cvar_write_patch( const cvar_write_t& write, std::vector< std::uint8_t >& original,
 	                       std::vector< std::uint8_t >& skip );
 
-	// the call to skip in one copy of the layout update, which starts at function: m_write, found exactly
-	// once in the copy's first search_length bytes, through the one ConVarRef built there with the name
-	// m_name. null when any of it doesn't hold. the copy and the name must lie in the module, [image_begin,
-	// image_end).
+	// the call to skip in one copy of the layout update, which starts at function: m_write, found exactly once in the
+	// copy's first search_length bytes, through the one ConVarRef built there with the name m_name. null when any of
+	// it doesn't hold. the copy and the name must lie in the module, [image_begin, image_end).
 	Address cvar_write_call( Address function, Address image_begin, Address image_end, std::ptrdiff_t search_length,
 	                         const cvar_write_t& write ) noexcept;
 
-	// hold_fov and hold_viewmodel_fov: the field of view the player sets, for the game or the portal gun,
-	// holds through every load. the client's split-screen layout update runs on every load, restart and
-	// respawn and sets both to fixed values, 90 and 50 outside split screen. while the row is on, that one
-	// SetValue is skipped in each copy of the update (two on Windows, one on Linux). off, the game's bytes
-	// are back, and nothing ever runs per frame.
+	// hold_fov and hold_viewmodel_fov: the field of view the player sets, for the game or the portal gun, holds through
+	// every load. the client's split-screen layout sets both to fixed values on every load and respawn; while the row
+	// is on, that SetValue is skipped in each copy of it (two on Windows, one on Linux).
 	class HoldFov {
 	public:
 		static constexpr std::size_t copy_count{ 2 };

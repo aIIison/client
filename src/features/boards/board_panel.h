@@ -72,10 +72,9 @@ namespace p2sr::boards {
 	// shows them.
 	board_row_t entry_row( const leaderboard::board_entry_t& entry, std::int32_t index ) noexcept;
 
-	// the panel's rows: the places from first on, as many as capacity holds,
-	// each in its row_window_slot, so a sliding window rebinds only the rows
-	// that come into it. first is clamped so the window stays on the board.
-	// returns the row count.
+	// the panel's rows: the places from first on, as many as capacity holds, each in its row_window_slot, so a sliding
+	// window rebinds only the rows that come into it. first is clamped so the window stays on the board. returns the
+	// row count.
 	std::size_t build_window( const leaderboard::board_entry_t* entries, std::size_t count, const char* profile,
 	                          std::int32_t& first, board_row_t* rows, std::size_t capacity ) noexcept;
 
@@ -89,10 +88,8 @@ namespace p2sr::boards {
 	bool video_url( const leaderboard::board_entry_t& entry, std::size_t runner, char* buffer,
 	                std::size_t size ) noexcept;
 
-	// the board tab's line about the board: "2311 runs on the
-	// board", "2311 runs, none of them yours", or "Load a map once to show
-	// your place" without a profile. the player's rank itself is the
-	// panel's Board rank, shown once.
+	// the board tab's line about the board: "2311 runs on the board", "2311 runs, none of them yours", or "Load a map
+	// once to show your place" without a profile. the player's rank itself is the panel's Board rank, shown once.
 	void format_rank( std::int32_t rank, std::size_t count, bool known_profile, char* buffer,
 	                  std::size_t size ) noexcept;
 

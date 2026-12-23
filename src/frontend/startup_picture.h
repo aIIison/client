@@ -24,11 +24,9 @@ namespace p2sr {
 	// the picture for a file name, with either slash and in any case.
 	startup_picture_t startup_picture_of( const char* name ) noexcept;
 
-	// shows the client's own startup picture in place of the game's (docs/re/boot.md): the boot screen's
-	// background and mark, so the frames before the boot screen look like its first one. the engine reads
-	// both files through the file system's open, which is hooked for the few milliseconds the picture
-	// takes, and gets the client's files under those two names. the game's own files are never touched. the
-	// main thread drives it, and the hook runs on any thread.
+	// shows the client's own startup picture in place of the game's (docs/re/boot.md), so the frames before the boot
+	// screen look like its first one. the file system's open is hooked while the engine reads the two files, and gives
+	// it the client's; the game's own are never touched. the main thread drives it, the hook runs on any.
 	class StartupPicture {
 	public:
 		static constexpr std::size_t max_path{ 260 };

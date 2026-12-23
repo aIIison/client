@@ -300,6 +300,12 @@ namespace p2sr::sar_import {
 		for( const std::string& name : names )
 			cvar_value( name );
 
+		// a key press can come anywhere: which way it goes isn't known.
+		if( m_effects && names_place( node ) ) {
+			m_effects->push_back( { effect_t::kind_t::place, condition, {} } );
+			return false;
+		}
+
 		// then ask whether it holds.
 		condition_world_t world;
 		world.m_svars = &m_script.m_svars;
