@@ -140,6 +140,7 @@ namespace p2sr::recorded_partner {
 			for( press_t& press : presses ) {
 				const std::int32_t number = sent[ press.m_sent ].m_command.m_number;
 
+				// from before these packets: it counts while it is still down.
 				if( number <= before ) {
 					const bool still_down = press.m_let_go == sent.size( ) ||
 					                        sent[ press.m_let_go ].m_command.m_number > before;
@@ -300,6 +301,7 @@ namespace p2sr::recorded_partner {
 				const std::int32_t shown = seen[ use ].m_tick;
 				const std::int32_t made  = shown - 1;
 
+				// the commands that name what was used.
 				for( std::size_t of = 0; of < named.size( ); ++of ) {
 					const demos::demo_usercmd_t& command = sent[ named[ of ].m_sent ];
 
@@ -307,6 +309,7 @@ namespace p2sr::recorded_partner {
 						pairs.push_back( { std::abs( named[ of ].m_tick - made ), false, use, of } );
 				}
 
+				// the presses without a name, for what was the player's own doing.
 				if( !seen[ use ].m_own )
 					continue;
 

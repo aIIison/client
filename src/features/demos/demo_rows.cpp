@@ -83,6 +83,7 @@ namespace p2sr::demos {
 			if( !passes( demo, filter ) )
 				continue;
 
+			// its texts, as the list shows them.
 			demo_row_t& row = rows[ built++ ];
 			row.m_index     = static_cast< std::int32_t >( entry );
 			copy_text( row.m_map, map_display_name( demo.m_map ) );
@@ -90,6 +91,8 @@ namespace p2sr::demos {
 			format_demo_time( demo, row.m_time, sizeof( row.m_time ) );
 			display::format_date( demo.m_recorded_at, row.m_date, sizeof( row.m_date ) );
 			display::format_size( sizes[ entry ], row.m_size, sizeof( row.m_size ) );
+
+			// and what it is sorted and marked by.
 			row.m_pb        = demo.m_pb;
 			row.m_missing   = sizes[ entry ] == missing_file;
 			row.m_map_order = static_cast< std::uint32_t >( game_order( demo.m_map ) );

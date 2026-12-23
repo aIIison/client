@@ -131,13 +131,13 @@ namespace p2sr::recorded_partner {
 		                   m_row_setting != invalid_setting;
 
 		// and the events it follows.
-		const bool ok = added && listen( *m_sources.m_events );
-		m_installed   = ok;
+		const bool listening = added && listen( *m_sources.m_events );
+		m_installed          = listening;
 
-		if( !ok )
+		if( !listening )
 			remove( );
 
-		return ok;
+		return listening;
 	}
 
 	setting_id_t RecordedPartner::find_or_add( const setting_info_t& info ) {
@@ -420,8 +420,8 @@ namespace p2sr::recorded_partner {
 			std::snprintf( text, size, "stands (%s)", body_reason_name( m_replay.stand( ) ) );
 	}
 
-	void RecordedPartner::savestate_done( bool load, std::size_t slot, bool ok ) {
-		if( !ok || slot < 1 || slot > std::size( m_saved ) )
+	void RecordedPartner::savestate_done( bool load, std::size_t slot, bool worked ) {
+		if( !worked || slot < 1 || slot > std::size( m_saved ) )
 			return;
 
 		clock_save_t& kept    = m_saved[ slot - 1 ];

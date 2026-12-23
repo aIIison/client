@@ -335,17 +335,20 @@ namespace p2sr::demos {
 		stamp_state_t state{ };
 		m_sources.m_state( m_sources.m_context, state );
 
+		// the mode and the run status.
 		if( all || state.m_mode != m_state.m_mode )
 			write( stamp::text_message( stamp::message_mode, run_mode_name( state.m_mode ) ) );
 
 		if( all || state.m_run_status != m_state.m_run_status )
 			write( stamp::text_message( stamp::message_run_status, run_status_name( state.m_run_status ) ) );
 
+		// the badge, with its reasons.
 		const bool badge_changed = state.m_badge.m_level != m_badge_level || state.m_badge.m_reasons != m_badge_reasons;
 
 		if( all || !m_badge_written || badge_changed )
 			write_badge( state.m_badge );
 
+		// a row per feature.
 		for( std::size_t index = 0; index < feature_count; ++index ) {
 			const stamp_feature_t& now = state.m_features[ index ];
 

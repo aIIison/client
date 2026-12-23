@@ -541,6 +541,7 @@ namespace p2sr::demos {
 
 			const std::int32_t entity = robot_entity( track.m_robot );
 
+			// the changes of this robot's portals only.
 			for( const gate_change_t& change : changes ) {
 				if( change.m_kind != gate_kind_t::portal || change.m_prop != gate_prop_t::activated )
 					continue;

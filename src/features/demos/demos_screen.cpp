@@ -145,6 +145,8 @@ namespace p2sr::demos {
 		bind.value( "file_size", m_size );
 		bind.value( "pb", m_pb );
 		bind.value( "missing", m_missing );
+
+		// what its stamps say.
 		bind.value( "stamp_verdict", m_stamp.m_verdict );
 		bind.value( "stamp_plugins", m_stamp.m_plugins );
 		bind.value( "stamp_client", m_stamp.m_client );
@@ -153,6 +155,7 @@ namespace p2sr::demos {
 		bind.value( "stamp_timer", m_stamp.m_timer );
 		bind.value( "stamp_signed", m_stamp.m_signed );
 		bind.value( "stamp_signature", m_stamp.m_signature );
+
 		bind.list( "rows", row_fields, m_rows.data( ), m_row_count );
 	}
 

@@ -284,6 +284,7 @@ namespace p2sr::recorded_partner {
 		// its end.
 		bool run_turning( const frame_sample_t* frames, std::size_t count, std::size_t first,
 		                  std::size_t last ) noexcept {
+			// from one motion step before the stretch to one after it.
 			std::size_t before = first;
 			std::size_t after  = last;
 
@@ -293,6 +294,7 @@ namespace p2sr::recorded_partner {
 			while( after + 1 < count && frames[ after + 1 ].m_time - frames[ last ].m_time <= 1.0f / motion_rate )
 				++after;
 
+			// did the run turn on both sides?
 			const auto turning = [ & ]( std::size_t from, std::size_t to ) {
 				const float time = frames[ to ].m_time - frames[ from ].m_time;
 				return time > 0.0f &&

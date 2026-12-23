@@ -244,7 +244,7 @@ namespace p2sr::recorded_partner {
 
 		// an instant savestate of slot (1 to 9) was saved or loaded: the
 		// partner's clock and links' states are kept with it, and put back.
-		void savestate_done( bool load, std::size_t slot, bool ok );
+		void savestate_done( bool load, std::size_t slot, bool worked );
 
 	private:
 		// the events.

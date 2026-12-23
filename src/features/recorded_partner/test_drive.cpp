@@ -186,6 +186,7 @@ namespace p2sr::recorded_partner {
 			return;
 		}
 
+		// what was read.
 		const replay_demo_t& demo   = drive.m_replay.demo( );
 		const char*          runner = demo.m_runner[ 0 ] ? demo.m_runner : "a runner";
 		const char*          start  = demo.m_timer_start >= 0 ? "its timer's start" : "no timer in the demo";

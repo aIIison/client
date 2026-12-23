@@ -250,6 +250,7 @@ namespace p2sr::demos {
 		if( !m_reading || !m_done.load( std::memory_order_acquire ) )
 			return false;
 
+		// it was read: the timer gets it, once.
 		if( m_thread.joinable( ) )
 			m_thread.join( );
 
