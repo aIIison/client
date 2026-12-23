@@ -125,6 +125,7 @@ namespace p2sr::settings {
 	    { "tool_noclip", "Practice tools", false },
 	    { "tool_timescale", "Practice tools", false },
 	    { "practice_timescale", "Practice tools", true },
+	    { "feature_route_line", "Practice tools", true },
 	    { "savestate_slot", savestate_section, false },
 	    { "bookmark_slot", savestate_section, false },
 	    { "guest_bookmarks", savestate_section, true, false, session_when::hosting },
