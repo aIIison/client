@@ -560,6 +560,23 @@ namespace p2sr::tests {
 			return result;
 		}
 
+		// a bind through srconfigs' cm_only is a custom action that works only in challenge mode.
+		bool test_cm_only_bind( ) {
+			bool ok                                    = false;
+			auto bench                                 = make_bench( ok );
+			bench->binds[ settings::key_named( "J" ) ] = "cm_only fullbright_toggle";
+			const plan_t plan                          = bench->plan( "srconfigs" );
+
+			// the key runs the action, and the action keeps the place.
+			const action_plan_t* fullbright = action_of( plan, "Fullbright" );
+			const bool           result     = ok && bound( plan, "J", "+p2sr_action 7" ) && fullbright &&
+			                    fullbright->m_action.m_condition == settings::only_in::challenge_mode;
+			if( !result )
+				dump( plan );
+
+			return result;
+		}
+
 		// a cfg written by hand: its binds, settings, actions and what is left out.
 		bool test_handmade( ) {
 			bool         ok    = false;
@@ -734,7 +751,8 @@ namespace p2sr::tests {
 
 		// ---- apply and undo ---------------------------------------------
 
-		// the sar_on_load rules are the rows' values by place, after the row's own; weapon sway is off outside challenge mode.
+		// the sar_on_load rules are the rows' values by place, after the row's own; weapon sway is off outside
+		// challenge mode.
 		bool places_applied( bench_t& bench, const applied_t& result ) {
 			bool ok = true;
 
@@ -1233,6 +1251,7 @@ namespace p2sr::tests {
 		    { "sar import function expansion", &test_function_expansion },
 		    { "sar import conditions", &test_conditions },
 		    { "sar import srconfigs", &test_srconfigs },
+		    { "sar import cm_only bind", &test_cm_only_bind },
 		    { "sar import hand-made autoexec", &test_handmade },
 		    { "sar import rebinding aliases", &test_rebind_aliases },
 		    { "sar import slow walk key", &test_slow_walk_import },

@@ -597,8 +597,12 @@ namespace p2sr::sar_import {
 
 				const bool mine = found != m_script.m_definitions.end( ) && !found->second.m_srconfigs;
 				if( !mine && ( m_script.m_srconfigs || found != m_script.m_definitions.end( ) ) ) {
-					if( const srconfigs_alias_t* alias = find_srconfigs_alias( word ) )
-						return placed( srconfigs_part( *alias, words, code, place, depth ), place );
+					if( const srconfigs_alias_t* alias = find_srconfigs_alias( word ) ) {
+						// this first: it adds the word's own place to place.
+						const part_t part = srconfigs_part( *alias, words, code, place, depth );
+
+						return placed( part, place );
+					}
 				}
 
 				// cond in the bind itself: only a place can come over.
