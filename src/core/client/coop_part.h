@@ -1,5 +1,6 @@
 #pragma once
 
+#include "callback.h"
 #include "chat_takeover.h"
 #include "client.h"
 #include "coop/chat.h"
@@ -12,7 +13,12 @@
 #include "recorded_partner/recorded_partner.h"
 #include "recorded_partner/test_drive.h"
 
+#include <cstddef>
+#include <cstdint>
+
 namespace p2sr {
+
+	struct con_var_t;
 
 	// coop: the lobby and match session, the link to a partner's client, the
 	// recorded partner, Solo Co-op and the chat.
@@ -28,17 +34,17 @@ namespace p2sr {
 		void install_link( );
 		void connect_link( );
 		void install_coop_lobby( );
+
 		// the host swap: the pause menu's entry, over the coop link and the match lobby.
 		void install_host_swap( );
 		void install_chat( );
 		void add_commands( );
 
-		static void host_swap_frame( void* client, const frame_event_t& event );
-
 		// Solo Co-op: a coop map in a splitscreen game of its own, out of any
 		// challenge mode session first. the Fullgame screen's Solo Co-op, and the
 		// Practice screen's coop maps without a partner.
 		bool start_solo_coop( const char* map, bool challenge = false );
+
 		// starts a coop map in Practice with a recorded partner.
 		bool start_partner( const char* map );
 
@@ -46,8 +52,55 @@ namespace p2sr {
 		// player challenge mode, in run mode with sv_cheats off: the match
 		// session's cheat mark goes.
 		void clear_session_cheats( const char* map );
+
 		// this player's coop progress in the game's own keeping, for the reset's wait.
-		static coop_lobby::coop_progress_t coop_progress( void* context );
+		coop_lobby::coop_progress_t coop_progress( ) const;
+
+		// coop_part.cpp: what Switch robot and the partner view ask of the client.
+		bool             in_splitscreen_level( ) const;
+		bool             solo_category_chosen( ) const;
+		const con_var_t* server_cheats( ) const;
+		bool             cheats_on( ) const;
+		void             release_held_buttons( );
+		bool             demo_plays( ) const;
+
+		// coop_part.cpp: what the link asks of the client, and what comes over it.
+		coop::link_sources_t   link_sources( ) const;
+		coop_role_t            coop_role( ) const;
+		void                   connect_spawn_fix( );
+		coop::restart_answer_t restart_for_guest( );
+		coop_teleport_answer_t load_guest_bookmark( const coop::teleport_request_t& request );
+
+		// coop_lobby.cpp: the lobby screen and the match session behind it.
+		bool                             start_lobby( );
+		coop_lobby::coop_lobby_actions_t lobby_actions( ) const;
+		const lobby_state_t*             lobby_state( ) const;
+		MatchLobby::sources_t            match_sources( ) const;
+		void                             partner_gone( disconnect_reason_t reason, const lobby_state_t& before );
+
+		// coop_lobby.cpp: the host swap. client_shutdown.cpp removes its frame
+		// listener by this function, so it takes the context itself.
+		static void          host_swap_frame( void* client, const frame_event_t& event );
+		coop::swap_actions_t swap_actions( ) const;
+		std::uint64_t        own_steam_id( ) const;
+		void                 open_new_lobby( );
+
+		// coop_lobby.cpp: the chat.
+		bool         start_chat( );
+		std::int32_t chat_filter_flags( ) const;
+		bool         hud_on( ) const;
+
+		// coop_partner.cpp: what the recorded partner asks of the client.
+		recorded_partner::sources_t partner_sources( ) const;
+		void                        add_engine_sources( recorded_partner::sources_t& sources ) const;
+
+		recorded_partner::demo_state_t partner_demo( const char* map, robot_t robot, char* path, std::size_t size,
+		                                             std::int32_t* ticks );
+
+		void note_wait( const partner_sync::event_t& event );
+		void show_partner_chat( std::int32_t player, const char* text );
+		bool name_partner( const char* name );
+		void partner_problem( const char* why );
 
 		Client* m_client{ };
 
@@ -64,6 +117,7 @@ namespace p2sr {
 		// level, for the run-finished panel.
 		recorded_partner::RecordedPartner m_recorded_partner;
 		partner_sync::log_t               m_partner_waits;
+
 		// a player driven from a demo's inputs, test mode only.
 		recorded_partner::TestDrive m_test_drive;
 
@@ -71,5 +125,9 @@ namespace p2sr {
 		chat::Chat   m_chat;
 		ChatTakeover m_chat_takeover;
 	};
+
+	// a callback that calls coop: coop_callback< &CoopPart::start_partner >.
+	template < auto... path >
+	inline constexpr auto coop_callback = member_callback< &Client::coop, path... >;
 
 }

@@ -2,6 +2,8 @@
 
 #include "boards/demo_watch.h"
 #include "boards/playback.h"
+#include "callback.h"
+#include "challenge_mode/cm_finish_screen.h"
 #include "client.h"
 #include "demos/demo_commands.h"
 #include "demos/demo_stamps.h"
@@ -13,7 +15,9 @@
 #include "demos/engine_demo_recorder.h"
 #include "demos/watched_run.h"
 
+#include <cstddef>
 #include <string>
+#include <vector>
 
 namespace p2sr {
 
@@ -32,12 +36,29 @@ namespace p2sr {
 		void install_screen( );
 		void add_commands( );
 
-		// play a demo file (an absolute path) with the playback controls showing
+		// demos_play.cpp: play a demo file (an absolute path) with the playback controls showing
 		// title: the Demos screen, the CM browser's PB demo and board runs.
 		bool play_demo( const char* path, const char* title );
 		bool switch_demo( const char* path, const char* title );
 		bool local_pb( const char* map, demo_t& pb ) const;
 		bool play_local_pb( const char* map );
+
+		// demos_play.cpp: what the watch flow and the playback controls ask of the client.
+		boards::PlaybackControls::sources_t playback_sources( );
+		void                                return_from_demo( );
+		void                                open_chamber_list( cm::chamber_list_t list, const char* map );
+		std::size_t fullgame_run_demos( boards::list_demo_t* list, std::size_t capacity, std::size_t& current );
+
+		// demos_stamps.cpp: what a demo is stamped with.
+		demos::stamps_sources_t    stamp_sources( );
+		demos::recorded_settings_t stamp_settings( );
+
+		void stamp_state( demos::stamp_state_t& state ) const;
+		void stamp_native_mods( std::vector< demos::stamp_mod_t >& loaded ) const;
+		bool stamp_run_save( demos::stamp_run_save_t& save ) const;
+		void stamp_modpacks( std::vector< demos::stamp::modpack_t >& packs ) const;
+		void stamp_places( std::vector< demos::stamp::place_t >& places );
+		void setting_files( const char* setting, std::vector< demos::setting_file_t >& files );
 
 		Client* m_client{ };
 
@@ -47,6 +68,7 @@ namespace p2sr {
 		std::string               m_demo_folder;  // <user data>/demos
 
 		demos::WatchedRun m_watched_run;  // a challenge mode demo the client plays shows its run on the timer
+
 		// single-player demos the client plays start aligned to their tick pairs;
 		// the watched run and the playback controls wait for it.
 		demos::EngineStartFix m_demo_start_engine;
@@ -55,10 +77,15 @@ namespace p2sr {
 		demos::CommandBlock   m_demo_commands;  // what a playing demo's commands may change
 
 		demos::DemosScreen m_demos_screen;  // the Demos screen the menu opens
+
 		// the CM browser's watch flow (its PB demo and board runs come back to
 		// it), and the playback controls over any demo.
 		boards::DemoWatch        m_cm_watch;
 		boards::PlaybackControls m_playback;
 	};
+
+	// a callback that calls the demos: demos_callback< &DemosPart::play_demo >.
+	template < auto... path >
+	inline constexpr auto demos_callback = member_callback< &Client::demos, path... >;
 
 }
