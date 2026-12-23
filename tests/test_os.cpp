@@ -22,6 +22,7 @@
 #include <fstream>
 #include <initializer_list>
 #include <string>
+#include <system_error>
 #include <thread>
 #include <vector>
 
@@ -721,6 +722,34 @@ namespace p2sr::tests {
 			       !os::sync_file( folder.file( "missing.txt" ) );
 		}
 
+		// a file open for reading can be renamed and deleted, and is read on.
+		bool test_open_shared( ) {
+			const TempFolder  folder{ "open_shared" };
+			const std::string path    = folder.file( "a.txt" );
+			const std::string renamed = folder.file( "b.txt" );
+
+			if( os::open_shared( path ) || !write_file( path, "xy" ) )
+				return false;
+
+			std::FILE* file = os::open_shared( path );
+			if( !file )
+				return false;
+
+			std::error_code refused_rename;
+			std::error_code refused_delete;
+			const bool      first = std::fgetc( file ) == 'x';
+			std::filesystem::rename( std::filesystem::u8path( path ), std::filesystem::u8path( renamed ),
+			                         refused_rename );
+			std::filesystem::remove( std::filesystem::u8path( renamed ), refused_delete );
+			const bool rest = std::fgetc( file ) == 'y' && std::fgetc( file ) == EOF;
+			std::fclose( file );
+
+			std::error_code error;
+			const bool      gone = !std::filesystem::exists( std::filesystem::u8path( renamed ), error );
+
+			return first && rest && gone && !refused_rename && !refused_delete;
+		}
+
 		constexpr test_t tests[]{
 		    { "protection_flags", test_protection_flags },
 		    { "query", test_query },
@@ -733,6 +762,7 @@ namespace p2sr::tests {
 		    { "environment_default", test_environment_default },
 		    { "environment_list", test_environment_list },
 		    { "sync_file", test_sync_file },
+		    { "open_shared", test_open_shared },
 		    { "shell_refusals", test_shell_refusals },
 		    { "window_passes_releases", test_window_passes_releases },
 		    { "display_size_list", test_display_size_list },

@@ -1,5 +1,6 @@
 #pragma once
 
+#include "callback.h"
 #include "events.h"
 #include "job_queue.h"
 #include "store.h"
@@ -115,6 +116,9 @@ namespace p2sr::demos {
 		// every one counts.
 		bool ( *m_counts )( void* context ){ };
 		void* m_context{ };
+
+		// a line for the console, printed from the worker too. may be null.
+		print_fn_t m_print{ };
 	};
 
 	class Demos {
