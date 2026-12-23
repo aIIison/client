@@ -204,7 +204,7 @@ bool MenusPart::practice_with_partner( const char* map, std::int64_t demo ) {
 
 ### Shared constants
 - A constant that means the same in two places is defined once, in the lowest header both can use:
-  maths in `util/math.h` (`pi`, `radians_per_degree`), ticks in `util/ticks.h`, an engine value beside its
+  maths in `util/maths.h` (`pi`, `radians_per_degree`), ticks in `util/ticks.h`, an engine value beside its
   type in `src/engine/interfaces/`. Two constants that only happen to have the same value stay apart.
 - No bare number that needs explaining: give it a name, or a comment where it is used once.
 

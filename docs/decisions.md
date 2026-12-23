@@ -27,7 +27,7 @@ each one still in force, and rewrites or drops the lines of the decisions it rep
 ### 2026-12-23 · maintainer · Everything in `src` may be rewritten, shared constants exist once
 **Decision:** all of `src`, code taken from p2boost and the contract headers included, may be rewritten in the
 readable style as long as it works the same. Constants such as pi are defined once and shared.
-**Means:** p2boost's code no longer stays close to its original (`AGENTS.md`). `util/math.h` and `docs/style.md`,
+**Means:** p2boost's code no longer stays close to its original (`AGENTS.md`). `util/maths.h` and `docs/style.md`,
 "Shared constants", are new. Contract changes are listed in issue 1674.
 
 ### 2026-12-23 · maintainer · Engine types keep Valve's names, generic maths types keep ours
