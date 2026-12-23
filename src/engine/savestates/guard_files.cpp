@@ -45,9 +45,11 @@ namespace p2sr::savestates::guards::files {
 			state_t                       m_state;
 		};
 
-		constexpr std::size_t capacity{ 16384 };  // a power of two; about 1,000 handles are live on a map
-		constexpr std::size_t max_live{ capacity / 4 };
-		constexpr std::size_t max_used{ capacity / 2 };  // live entries and tombstones
+		// about 1,000 handles are open on a map, and each savestate keeps nearly as many the game has closed since.
+		constexpr std::size_t capacity{ 65536 };  // a power of two
+		constexpr std::size_t max_live{ capacity / 2 };
+		constexpr std::size_t max_used{ capacity / 4 * 3 };  // live entries and tombstones
+		constexpr std::size_t max_files{ 4096 };             // of the open handles, those that are files
 		constexpr std::size_t retired_tables{ 4 };
 
 		std::atomic< entry_t* > g_table{ };
@@ -345,7 +347,7 @@ namespace p2sr::savestates::guards::files {
 
 		slot_t& saved = g_slots[ slot ];
 		if( !saved.m_files )
-			saved.m_files = allocate_array< position_t >( max_live );
+			saved.m_files = allocate_array< position_t >( max_files );
 
 		if( !saved.m_files ) {
 			g_overflow = true;
@@ -355,7 +357,7 @@ namespace p2sr::savestates::guards::files {
 		saved.m_count = 0;
 		std::lock_guard< std::recursive_mutex > guard{ g_mutex };
 		const entry_t* const                    table = g_table.load( );
-		for( std::size_t index = 0; index < capacity && saved.m_count < max_live; ++index ) {
+		for( std::size_t index = 0; index < capacity && saved.m_count < max_files; ++index ) {
 			const entry_t& entry = table[ index ];
 			const bool     file  = in_use( entry ) && entry.m_object != object_t::wait_object;
 			if( file && ( entry.m_mask & slot_bit( slot ) ) )
@@ -396,7 +398,7 @@ namespace p2sr::savestates::guards::files {
 		}
 
 		close_unused( );
-		free_array( g_slots[ slot ].m_files, max_live );
+		free_array( g_slots[ slot ].m_files, max_files );
 		g_slots[ slot ] = slot_t{ };
 	}
 

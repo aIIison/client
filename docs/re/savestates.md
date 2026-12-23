@@ -108,6 +108,9 @@ of the graphics driver.
   It fits: rare, late in a run, and in no fixed place.
 - **Hooks:** ntdll's `NtCreateEvent`, `NtCreateSemaphore` and `NtCreateMutant`, for calls from tier0 or a game module.
   About 900 such objects are live on a map, and one run of the loop makes about 41,000.
+- **How many are kept:** a savestate keeps nearly every one that a level restart closed after it, about 750. Nine
+  slots, each saved after another `restart_level` on `sp_a3_jump_intro`, and the instant restart's own left 7,700
+  handles in the table, which takes 32,768. A full table would refuse every savestate until the game is closed.
 - **Made since the save:** left open by a load, as before, since a thread it left running may still wait on one.
 - **Linux:** nothing to do. These objects are in the game's memory there ("Waits" under Linux).
 - **Not covered:** thread handles. A thread that ends after a save would leave one behind the same way; none was seen.
