@@ -46,7 +46,7 @@ src/
     loading/           faster loads, and a record of where a load's time goes
     stability/         game faults that end a session, and other plugins
   features/
-    run/               one attempt: challenge mode timer, restart, ghost, attempt stats, Run mode, pre-run check
+    run/               one attempt: challenge mode timer, restart, ghost, route line, attempt stats, Run mode, pre-run check
     fullgame/          the fullgame timer, its screen, and speedrun.com's boards and demos
     challenge_mode/    the chamber browser, the chamber panel and the run-finished panel
     boards/            leaderboard data, watching a run from the boards, the playback controls
@@ -108,7 +108,7 @@ console commands in `x_commands.cpp`, and a file of its own for each bigger subj
 | `loading( )` | loading and boot screens, instant savestates; closing and starting the game again | `loading_part`, `loading_restart` |
 | `settings( )` | feature rows, Settings and its pages, the game's own options, custom actions | `settings_part`, `settings_options`, `settings_pages` |
 | `mods( )` | mods, modpacks and their pages | `mods_part` |
-| `run( )` | timer, restart, ghost, fullgame timer, Run mode; starting a map | `run_part`, `run_start` |
+| `run( )` | timer, restart, ghost, route line, fullgame timer, Run mode; starting a map | `run_part`, `run_start` |
 | `tools( )` | practice tools, split triggers, viewsnaps | `tools_part`, `tools_practice`, `tools_viewsnaps` |
 | `hud( )` | HUD, its editor, crosshair | `hud_part` |
 | `menus( )` | main menu, challenge mode browser, leaderboards; Fullgame and Practice; pause menu; pre-run check; console | `menus_part`, `menus_browser`, `menus_fullgame`, `menus_pause`, `menus_preflight`, `menus_console` |
@@ -153,8 +153,8 @@ What `p2sr_status` prints is in `client_status.cpp`.
    come early (`UiBackend::run_events( )`), so later listeners already see what they did. Among those
    are the timer (`Timer::on_frame( )`) and the HUD (`Hud::on_frame( )`), which marks the values that
    changed.
-4. Shapes that features put into the game's world, such as the ghost and trigger boxes, are turned
-   into lines on the screen after the listeners, by `src/engine/world/world_draw.cpp`.
+4. Shapes that features put into the game's world, such as the ghost, the route line and trigger
+   boxes, are turned into lines on the screen after the listeners, by `src/engine/world/world_draw.cpp`.
 5. The game renders and presents the picture. `RenderHook::Present( )` draws the UI over it through
    `UiBackend::frame( )` (`src/ui/ui_backend.cpp`), then lets the game's `Present` run. This can be
    another thread, so features never touch RmlUi directly, only `Ui`.

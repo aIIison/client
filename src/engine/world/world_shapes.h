@@ -73,6 +73,32 @@ namespace p2sr {
 	void add_capsule_triangles( overlay::triangle_sink_t& sink, const screen_circle_t& a, const screen_circle_t& b,
 	                            std::uint32_t fill, std::uint32_t rim ) noexcept;
 
+	// -- ribbons on the screen --
+
+	// the part of a ribbon that is in front of the camera.
+	struct ribbon_part_t {
+		// a circle at each end, as wide as the ribbon there.
+		screen_circle_t m_from;
+		screen_circle_t m_to;
+
+		// how far along the whole ribbon the ends are, 0 to 1.
+		float m_first;
+		float m_last;
+
+		// the way it runs on the screen, unit length (find_way).
+		float m_way_x;
+		float m_way_y;
+	};
+
+	// the way from its one end to the other; false when they are on the same spot.
+	bool find_way( ribbon_part_t& part ) noexcept;
+
+	// a ribbon's four triangles into sink: its colours along the middle, clear at its sides, at least a pixel each way.
+	// before and after are the ribbons it joins, or null: the sides of two meet halfway round the bend between them.
+	// nothing without room for them.
+	void add_ribbon_triangles( overlay::triangle_sink_t& sink, const ribbon_part_t& part, const ribbon_part_t* before,
+	                           const ribbon_part_t* after, std::uint32_t start, std::uint32_t end ) noexcept;
+
 	// -- rects on whole pixels --
 
 	// a span of whole pixels along one axis, and how much of each a rect covers (0 to 1).

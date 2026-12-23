@@ -46,6 +46,7 @@ namespace p2sr::tests {
 		    recorded_partner_tests,
 		    partner_drive_tests,
 		    ghost_tests,
+		    route_line_tests,
 		    run_points_tests,
 		    coop_tests,
 		    coop_fullgame_tests,

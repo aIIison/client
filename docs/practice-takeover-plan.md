@@ -1,8 +1,8 @@
 # Instant restarts, takeover and the route line: plan
 
-Plan of 2026-12-23; nothing of it is built. It rests on reading our code and docs, no game was run. What isn't proven is
-marked **guess** or **to check**. p2-practice (by PortalRex) has all three features. It has no licence, so it is a
-reference for behaviour only: its code and text are never copied, and its author can be asked.
+Plan of 2026-12-23; step 1, the route line, is built. The rest comes from reading our code and docs, no game was run.
+What isn't proven is marked **guess** or **to check**. p2-practice (by PortalRex) has all three features. It has no
+licence, so it is a reference for behaviour only: its code and text are never copied, and its author can be asked.
 
 ## Goal
 

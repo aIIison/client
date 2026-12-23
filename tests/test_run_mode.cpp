@@ -153,7 +153,7 @@ namespace p2sr::tests {
 			}
 
 			// with all of them set, a run is still legal.
-			return rows == 10 && strictest_run_status( values, available, run_mode_t::run ) == run_status_t::allowed &&
+			return rows == 11 && strictest_run_status( values, available, run_mode_t::run ) == run_status_t::allowed &&
 			       shows( make_badge( run_mode_t::run, values, available, false, false, { } ), badge_level_t::legal,
 			              "Run \xC2\xB7 legal" );
 		}
