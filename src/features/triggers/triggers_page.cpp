@@ -141,8 +141,8 @@ namespace p2sr::triggers {
 		// what the row says.
 		copy_text( row.m_title, title_of( row.m_map ) );
 		copy_text( row.m_revert, entry.m_base ? "Revert" : "Delete" );
-		copy_text( row.m_confirm, entry.m_base ? "Go back to the community set? Your file for this map is deleted."
-		                                       : "Delete your set? This map has no community set to go back to." );
+		copy_text( row.m_confirm, entry.m_base ? "Go back to the community set? Yours is deleted."
+		                                       : "Delete your set? This map has no community set." );
 
 		std::snprintf( row.m_detail, sizeof( row.m_detail ), "%zu %s%s", splits, splits == 1 ? "split." : "splits.",
 		               entry.m_user && entry.m_base ? " Replaces the community set." : "" );

@@ -78,7 +78,7 @@
 					<div class="owner-heading" data-if="route.index == yours">Community routes</div>
 					<div class="setting" data-class-highlighted="route.index == jump_row">
 						<div class="setting-text">
-							<div class="setting-label">
+							<div class="setting-label map-line">
 								{{ route.title }}<span data-if="route.name != ''"> &#183; {{ route.name }}</span><span class="map-name" data-if="route.title != route.map">{{ route.map }}</span>
 								<span class="badge map-tag" data-class-accent="route.yours">{{ route.yours ? 'Your route' : 'Community route' }}</span>
 								<span class="badge accent map-tag swap" data-class-hidden="route.can_use">In use</span>

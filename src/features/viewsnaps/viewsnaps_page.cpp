@@ -59,7 +59,7 @@ namespace p2sr::viewsnaps {
 			const std::string&                 m_picks;
 			const char*                        m_current_map;
 
-			bool is_current( const route_file_t& file ) const {
+			bool loaded_now( const route_file_t& file ) const {
 				return m_current_map && m_current_map[ 0 ] && file.m_map == m_current_map;
 			}
 		};
@@ -88,7 +88,7 @@ namespace p2sr::viewsnaps {
 			// what holds for the whole map.
 			const std::string used      = used_pick( file.m_routes, picks_get( all.m_picks, file.m_map ) );
 			const bool        community = any_for_map( all.m_community, file.m_map );
-			const bool        current   = all.is_current( file );
+			const bool        current   = all.loaded_now( file );
 			const std::string title     = settings::map_label( file.m_map );
 
 			for( std::size_t at = 0; at < file.m_routes.size( ) && rows.size( ) < ViewsnapsPage::max_rows; ++at ) {
@@ -105,9 +105,8 @@ namespace p2sr::viewsnaps {
 				copy_text( row.m_title, title );
 				copy_text( row.m_name, own_name( route, file.m_map, all.m_community ) );
 				copy_text( row.m_revert, community ? "Revert" : "Delete" );
-				copy_text( row.m_confirm, community
-				                              ? "Go back to the community routes? Your file for this map is deleted."
-				                              : "Delete your routes? This map has no community routes to go back to." );
+				copy_text( row.m_confirm, community ? "Go back to the community routes? Yours are deleted."
+				                                    : "Delete your routes? This map has no community routes." );
 				write_detail( route, yours && community, row );
 				rows.push_back( row );
 			}
@@ -121,7 +120,7 @@ namespace p2sr::viewsnaps {
 					// the player's file replaces the community's for its map.
 					const bool replaced = !yours && any_for_map( all.m_yours, file.m_map );
 
-					if( !replaced && all.is_current( file ) == current )
+					if( !replaced && all.loaded_now( file ) == current )
 						add_rows( file, yours, all, rows );
 				}
 			}

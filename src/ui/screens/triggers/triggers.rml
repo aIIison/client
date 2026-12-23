@@ -74,7 +74,7 @@
 					<div class="owner-heading" data-if="set.index == yours">Community sets</div>
 					<div class="setting" data-class-highlighted="set.index == jump_row">
 						<div class="setting-text">
-							<div class="setting-label">
+							<div class="setting-label map-line">
 								{{ set.title }}<span class="map-name" data-if="set.title != set.map">{{ set.map }}</span>
 								<span class="badge map-tag" data-class-accent="set.user">{{ set.user ? 'Your set' : 'Community set' }}</span>
 								<span class="badge behind map-tag swap" data-class-hidden="!set.current">Loaded now</span>

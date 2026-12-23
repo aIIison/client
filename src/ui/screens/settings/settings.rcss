@@ -755,7 +755,13 @@ place-slot {
 	color: #9BA1AB;
 }
 
-/* whose a map's set or route is, and whether it is in use or loaded: badges after its names. */
+/* a map's set or route: its names and tags stay on one line, so the row keeps its height while it asks a question. */
+.map-line {
+	overflow: hidden;
+	white-space: nowrap;
+}
+
+/* whose it is, and whether it is in use or loaded: badges after its names. */
 .map-tag {
 	margin-left: 8dp;
 	vertical-align: middle;
@@ -1011,6 +1017,7 @@ scroll-spy {
 @media (max-height: 860px) {
 	.settings-notice,
 	.setting-description,
+	.page-counts,
 	.setting-range,
 	.setting-note,
 	.row-menu-about,
