@@ -51,11 +51,41 @@ game's memory, taken and put back between two frames while every other thread is
    allocator's slots go to an arena (1 GB of address space, write-watched). ntdll's reservations
    and file calls are followed, and the guards hook the modules they need as those load.
 2. **Save** (`snapshots.cpp`): the arena, the writable sections of the game's modules and the
-   memory the engine reserved itself go to page-file backed stores.
+   memory the engine reserved itself (`segments.cpp`) go to page-file backed stores
+   (`store_copy.cpp`).
 3. **Load:** only the pages written since the save are copied back. Going back to another
    savestate copies all of it.
 4. **Guards** (`guard_*.cpp`): what the game refers to outside that memory (Direct3D objects,
    open files, Steam callbacks, MP3 decoders, Bink videos) stays alive while a savestate needs it.
+
+**The arena** (`arena.h`) holds its own bookkeeping, so copying it captures the whole heap. One savestate is
+the current one: every block allocated then is frozen. A frozen block is never reused or grown in place (freeing it
+waits), so new blocks only take space that was free at the save. A load frees every block made since, copies the
+rest back and rebuilds the free lists.
+
+**The engine's own reservations** (`address_space.h`). The hunk is a `CMemoryStack` in engine.dll that reserves its
+range once and commits pages as it grows. It holds the map's data, such as each surface's first shadow decal, whose
+list is in the arena: left out of a savestate, the two don't match after a load and the engine spins for ever.
+
+**Whose call it is** (`call_site.h`). The hooks on ntdll and Steam see every call of the process: the graphics
+driver, the overlay, the client. Walking the stack out of the hook, our frames and the thin API layers (kernelbase,
+kernel32, the compatibility shims) are skipped, and the first other frame must be in a game module. The Steam
+overlay's detours are skipped too, but only one that called the API layer itself, which forwards the game's call.
+
+**Guards.** They also let a savestate outlive a reload of its map (a death or a restart in challenge mode); another
+map drops them.
+- *Files:* a level change closes the old map's BSP and opens the new one, which usually gets the same handle value,
+  so the old pack file would read the new map after a load. A close of a handle that a savestate needs is put off:
+  the game sees it succeed. A load puts back each file's pointer, and the size of one being written (a demo).
+- *Direct3D:* after a level change the engine has released most objects, and the restored pointers would dangle. A
+  savestate notes the engine's own reference count of each object, and a load sets it back, plus one for each
+  savestate that holds it. A device reset needs every default-pool resource released: the references go, and those
+  savestates can't be loaded any more.
+- *Steam:* without the guard, a notification would call into an object that the load freed or reverted.
+- *MP3 decoders:* a destroyed one frees its stream, and a restored channel would point at it (a crash in
+  mssmp3.asi).
+- *Bink videos:* one open at the save and closed later would come back closed, and one opened since would stay open
+  in Bink while the load frees it.
 
 **What the client keeps itself.** Its own memory isn't part of a savestate. So a load also puts
 back the bridge's level and timer tracking, the timer's attempt and the split triggers, reads the

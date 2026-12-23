@@ -102,12 +102,9 @@ namespace p2sr {
 	                                          float interval ) noexcept {
 		cm_timer_change_t change{ };
 
-		// a value below the last one: the game reset the statistic. a
-		// player's reset always reloads the level (level_end stops the
-		// attempt there), so a drop within the level is the game counting
-		// the same attempt again from zero: in coop, at the players' full
-		// update once the level started. the attempt goes on from
-		// the new start, with no stop.
+		// a player's reset reloads the level, so a lower value within one is the
+		// game counting the same attempt from zero again (coop does, at the
+		// players' full update). the attempt goes on from the new start.
 		const bool reset = seconds < m_seconds;
 
 		if( m_running && !challenge_mode )
@@ -126,13 +123,15 @@ namespace p2sr {
 		}
 
 		m_seconds = seconds;
-
-		if( m_running )
+		if( m_running ) {
 			m_ticks = ticks_from_seconds( seconds, interval );
+			return change;
+		}
 
-		if( !m_running && !m_finished && challenge_mode && seconds > 0.0f ) {
-			// the timer counted for some ticks before this one; it started
-			// at the tick the count began.
+		// the timer counted for some ticks before this one; it started at the
+		// tick the count began.
+		const bool can_start = challenge_mode && !m_finished;
+		if( can_start && seconds > 0.0f ) {
 			m_ticks             = ticks_from_seconds( seconds, interval );
 			m_running           = true;
 			change.m_started    = true;
@@ -188,6 +187,7 @@ namespace p2sr {
 		if( !m_loaded || m_running || !in_game || loading )
 			return false;
 
+		// the same map again, without the menu in between.
 		restart   = !m_menu && m_previous[ 0 ] && std::strcmp( m_previous, m_map ) == 0;
 		m_running = true;
 		m_menu    = false;
@@ -218,32 +218,38 @@ namespace p2sr {
 		return account ? steam_id_base + account : 0;
 	}
 
+	namespace {
+
+		// a UTF-8 character's bytes, from its lead byte.
+		std::size_t utf8_length( unsigned char lead ) noexcept {
+			if( lead >= 0xF0u )
+				return 4;
+
+			if( lead >= 0xE0u )
+				return 3;
+
+			return lead >= 0xC0u ? 2 : 1;
+		}
+
+	}
+
 	bool second_player_name_command( const char* name, char* out, std::size_t size ) noexcept {
 		if( !name || !out || size == 0 )
 			return false;
 
 		char        kept[ player_info_name_size ]{ };
 		std::size_t length{ };
-
 		for( const char* at = name; *at; ) {
+			// what the console line can't hold is left out.
 			const auto byte = static_cast< unsigned char >( *at );
-
-			// a UTF-8 character's bytes: its lead byte says how many.
-			std::size_t bytes = 1;
-
-			if( byte >= 0xC0u )
-				bytes = byte >= 0xF0u ? 4 : ( byte >= 0xE0u ? 3 : 2 );
-
 			if( byte < 0x20u || byte == 0x7Fu || byte == '"' || byte == ';' ) {
 				++at;
 				continue;
 			}
 
-			std::size_t whole{ };
-			while( whole < bytes && at[ whole ] )
-				++whole;
-
-			if( whole < bytes || length + bytes >= sizeof( kept ) )
+			// whole characters only.
+			const std::size_t bytes = utf8_length( byte );
+			if( strnlen( at, bytes ) < bytes || length + bytes >= sizeof( kept ) )
 				break;
 
 			std::memcpy( kept + length, at, bytes );
@@ -287,7 +293,7 @@ namespace p2sr {
 			return 0;
 
 		const std::int32_t wanted = dropped > 0 ? count + dropped : count;
-		const std::int32_t run    = wanted < total ? wanted : total;
+		const std::int32_t run    = std::min( wanted, total );
 		std::uint32_t      buttons{ };
 
 		for( std::int32_t index = 0; index < run; ++index )
@@ -377,6 +383,7 @@ namespace p2sr {
 
 		const std::size_t length = std::strlen( name );
 
+		// asked before: the answer is kept, a missing field's too.
 		for( std::size_t index = 0; index < m_used; ++index ) {
 			const slot_t& slot = m_slots[ index ];
 			if( slot.m_map == map && std::strcmp( slot.m_name, name ) == 0 ) {
@@ -404,6 +411,7 @@ namespace p2sr {
 			}
 		}
 
+		// keep it for the next time; a full table still answers.
 		if( m_used < capacity && length < sizeof( slot_t::m_name ) ) {
 			slot_t& slot = m_slots[ m_used++ ];
 			slot.m_map   = map;

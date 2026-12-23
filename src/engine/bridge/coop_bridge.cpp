@@ -6,16 +6,14 @@
 #include "ticks.h"
 #include "vmt.h"
 
-#include <cfloat>
+#include <algorithm>
 #include <cstdio>
 #include <cstring>
+#include <string_view>
 
-// the engine bridge in coop (#103, docs/re/coop.md): the events a guest of
-// a stock host fires from what the game sends its client, the finish both
-// sides read from ScoreboardTempUpdate, and the channel two P2SR players
-// find each other through. nothing here sends anything a stock partner
-// would see: a userinfo setting it stores and never reads, and commands
-// only to a guest whose setting said it runs P2SR.
+// the engine bridge in coop (docs/re/coop.md): the finish both sides read from
+// ScoreboardTempUpdate, coop level timing, and the channel two P2SR players find each
+// other through, which a stock partner never notices. a guest's own: coop_guest.cpp.
 
 namespace p2sr {
 
@@ -24,19 +22,19 @@ namespace p2sr {
 		// the host reads its guest's setting once a second of server ticks.
 		constexpr std::uint32_t host_poll_ticks{ 60 };
 
-		// the guest looks for the end node twice a second until it's there.
-		constexpr std::uint32_t end_node_search_frames{ 30 };
+		// a command's arguments for a link listener, without the command's name.
+		struct arguments_t {
+			const char*  m_values[ 64 ]{ };
+			std::int32_t m_count;
 
-		// a placement whose portal never shows moving is dropped after this.
-		constexpr std::uint32_t portal_wait_frames{ 120 };
+			explicit arguments_t( const sdk::CCommand& command ) : m_count{ std::min( command.ArgC( ) - 1, 64 ) } {
+				for( std::int32_t index = 0; index < m_count; ++index )
+					m_values[ index ] = command.Arg( index + 1 );
+			}
+		};
 	}
 
-	void EngineBridge::install_coop( ) {
-		m_coop_epoch    = std::chrono::steady_clock::now( );
-		m_engine_server = m_interfaces.engine_server( );
-		m_entity_list   = m_interfaces.entity_list( );
-		m_model_info    = m_interfaces.model_info( );
-
+	bool EngineBridge::add_coop_commands( ) {
 		// the guest's half of the channel: commands a remote server may run,
 		// silently (FCVAR_SERVER_CAN_EXECUTE).
 		const bool hello = m_commands.add( coop_hello_command,
@@ -46,7 +44,7 @@ namespace p2sr {
 		                                   "Coop: a timer line from the P2SR host (the host sends it).",
 		                                   &CoopSyncCommand, nullptr, cvar_flag_server_can_execute );
 
-		// the host's half of the guest's requests (#1040): the server runs a
+		// the host's half of the guest's requests: the server runs a
 		// guest's p2sr_coop_ask itself, as it does its own game's commands.
 		if( !m_commands.add( coop_ask_command, "Coop: a request from the P2SR guest (the guest sends it).",
 		                     &CoopAskCommand, nullptr, cvar_flag_game_dll ) )
@@ -65,139 +63,72 @@ namespace p2sr {
 		if( !hello || !sync )
 			add_problem( "coop: the console couldn't be reached; a P2SR host takes this client for stock" );
 
-		// the setting: setinfo makes it a userinfo ConVar the engine owns, and
-		// every change of it goes to the server, so it is set once per game.
-		// the link's settings go first, so a host that sees the protocol
-		// already has them all.
-		char setting[ 16 ];
-		std::snprintf( setting, sizeof( setting ), "%d", coop_protocol );
+		return hello;
+	}
 
-		if( hello ) {
-			for( const char* name : coop_link_settings )
-				set_user_setting( name, coop_setting_none );
+	// setinfo makes each a userinfo ConVar the engine owns, and every change of
+	// it goes to the server, so they are set once per game. the link's settings
+	// go first: a host that sees the protocol already has them all.
+	void EngineBridge::announce_coop( ) {
+		for( const char* name : coop_link_settings )
+			set_user_setting( name, coop_setting_none );
 
-			set_user_setting( coop_setting, setting );
-		}
+		char protocol[ 16 ];
+		std::snprintf( protocol, sizeof( protocol ), "%d", coop_protocol );
+		set_user_setting( coop_setting, protocol );
+	}
+
+	// every user message reaches the client here; ScoreboardTempUpdate
+	// is the official coop result, on the host and on a guest.
+	bool EngineBridge::hook_scoreboard( ) {
+		sdk::IBaseClientDLL* base_client = m_interfaces.base_client( );
+		if( !base_client || m_signatures->scoreboard_message_type < 0 )
+			return false;
+
+		void** slot = base_client->DispatchUserMessageSlot( );
+		m_original_dispatch_user_message.store( reinterpret_cast< dispatch_user_message_fn_t >( *slot ),
+		                                        std::memory_order_release );
+
+		return m_dispatch_user_message.install( slot, reinterpret_cast< void* >( &DispatchUserMessage ) );
+	}
+
+	void EngineBridge::install_coop( ) {
+		m_coop_epoch    = std::chrono::steady_clock::now( );
+		m_engine_server = m_interfaces.engine_server( );
+		m_entity_list   = m_interfaces.entity_list( );
+		m_model_info    = m_interfaces.model_info( );
+
+		// the channel two P2SR players find each other through.
+		if( add_coop_commands( ) )
+			announce_coop( );
 
 		if( !m_engine_server )
 			add_problem(
 			    "coop: the engine's server interface wasn't found; as a host, a P2SR guest is taken for stock" );
 
-		// the networked fields a guest reads, from the client's own tables.
-		client_fields_t&        fields      = m_client_fields;
-		sdk::IBaseClientDLL*    base_client = m_interfaces.base_client( );
-		const sdk::ClientClass* classes     = base_client ? base_client->GetAllClasses( ) : nullptr;
-		fields                              = client_fields_t{ };
-
-		if( const sdk::ClientClass* player = find_client_class( classes, "CPortal_Player" ) ) {
-			fields.m_seconds_taken  = recv_prop_offset( player->m_pRecvTable, "m_StatsThisLevel.fNumSecondsTaken" );
-			fields.m_portals_placed = recv_prop_offset( player->m_pRecvTable, "m_StatsThisLevel.iNumPortalsPlaced" );
-			fields.m_team           = recv_prop_offset( player->m_pRecvTable, "m_iTeamNum" );
-			fields.m_local_origin   = recv_prop_offset( player->m_pRecvTable, "portallocaldata.m_vecOrigin" );
-			fields.m_other_origin   = recv_prop_offset( player->m_pRecvTable, "portalnonlocaldata.m_vecOrigin" );
-			fields.m_velocity       = recv_prop_offset( player->m_pRecvTable, "m_vecVelocity[0]" );
-			fields.m_flags          = recv_prop_offset( player->m_pRecvTable, "m_fFlags" );
-			fields.m_active_weapon  = recv_prop_offset( player->m_pRecvTable, "m_hActiveWeapon" );
-			fields.m_eye_pitch      = recv_prop_offset( player->m_pRecvTable, "m_angEyeAngles[0]" );
-			fields.m_eye_yaw        = recv_prop_offset( player->m_pRecvTable, "m_angEyeAngles[1]" );
-			fields.m_view_offset    = recv_prop_offset( player->m_pRecvTable, "m_vecViewOffset[0]" );
-		}
-
-		fields.m_portalgun = find_client_class( classes, "CWeaponPortalgun" );
-		if( fields.m_portalgun ) {
-			fields.m_can_fire_blue   = recv_prop_offset( fields.m_portalgun->m_pRecvTable, "m_bCanFirePortal1" );
-			fields.m_can_fire_orange = recv_prop_offset( fields.m_portalgun->m_pRecvTable, "m_bCanFirePortal2" );
-			fields.m_blue_portal     = recv_prop_offset( fields.m_portalgun->m_pRecvTable, "m_vecBluePortalPos" );
-			fields.m_orange_portal   = recv_prop_offset( fields.m_portalgun->m_pRecvTable, "m_vecOrangePortalPos" );
-		}
-
-		if( !fields.m_active_weapon.known( ) || !fields.m_portalgun || !fields.m_can_fire_blue.known( ) ||
-		    !fields.m_can_fire_orange.known( ) || !fields.m_blue_portal.known( ) || !fields.m_orange_portal.known( ) )
-			add_problem(
-			    "custom_quickhud: the client's portal gun fields weren't found; the custom quickhud shows no portals" );
-
-		if( !fields.m_local_origin.known( ) || !fields.m_velocity.known( ) || !fields.m_flags.known( ) )
-			add_problem( "coop guest: the client's player position fields weren't found; the HUD's speed and zone "
-			             "splits stay empty as a guest" );
-
-		if( !fields.m_other_origin.known( ) )
-			add_problem( "coop guest: the client's partner position field wasn't found; the partner's zone rules are "
-			             "off as a guest" );
-
-		if( !fields.m_view_offset.known( ) )
-			add_problem( "coop guest: the client's view offset field wasn't found; the HUD's position shows no eye as "
-			             "a guest or in a demo" );
-
+		// what a guest reads from its own client.
+		find_client_fields( );
 		install_client_buttons( );
-		fields.m_base_animating = find_client_class( classes, "CBaseAnimating" );
-		if( fields.m_base_animating ) {
-			fields.m_skin        = recv_prop_offset( fields.m_base_animating->m_pRecvTable, "m_nSkin" );
-			fields.m_model_index = recv_prop_offset( fields.m_base_animating->m_pRecvTable, "m_nModelIndex" );
-		}
 
-		fields.m_portal = find_client_class( classes, "CProp_Portal" );
-		if( fields.m_portal ) {
-			fields.m_portal_origin    = recv_prop_offset( fields.m_portal->m_pRecvTable, "m_ptOrigin" );
-			fields.m_portal_secondary = recv_prop_offset( fields.m_portal->m_pRecvTable, "m_bIsPortal2" );
-			fields.m_portal_activated = recv_prop_offset( fields.m_portal->m_pRecvTable, "m_bActivated" );
-			fields.m_portal_fired_by  = recv_prop_offset( fields.m_portal->m_pRecvTable, "m_hFiredByPlayer" );
-		}
-
-		// every user message reaches the client here; ScoreboardTempUpdate
-		// is the official coop result, on the host and on a guest.
-		bool scoreboard{ };
-
-		if( base_client && m_signatures->scoreboard_message_type >= 0 ) {
-			void** slot = base_client->DispatchUserMessageSlot( );
-			m_original_dispatch_user_message.store( reinterpret_cast< dispatch_user_message_fn_t >( *slot ),
-			                                        std::memory_order_release );
-			scoreboard = m_dispatch_user_message.install( slot, reinterpret_cast< void* >( &DispatchUserMessage ) );
-		}
-
+		const bool scoreboard = hook_scoreboard( );
 		if( !scoreboard )
 			add_problem( "coop: the client's user messages couldn't be hooked; a coop run never stops finished" );
 
-		// what a guest can fire, and why not.
-		const bool entities = m_entity_list && m_engine_client;
-		const bool timer    = entities && fields.m_seconds_taken.known( ) && m_bonus_challenge;
-		m_guest_source[ static_cast< std::size_t >( event_t::cm_timer_start ) ] = timer;
-		m_guest_source[ static_cast< std::size_t >( event_t::cm_timer_stop ) ]  = timer && scoreboard;
-
-		if( !timer )
-			add_problem( "coop guest: the client's player statistics weren't found; cm_timer_start and cm_timer_stop "
-			             "are off as a guest" );
-
-		m_guest_source[ static_cast< std::size_t >( event_t::portal_placed ) ] =
-		    entities && fields.m_portals_placed.known( ) && fields.m_portal && fields.m_portal_origin.known( ) &&
-		    fields.m_portal_secondary.known( ) && fields.m_portal_activated.known( ) &&
-		    fields.m_portal_fired_by.known( );
-
-		if( !m_guest_source[ static_cast< std::size_t >( event_t::portal_placed ) ] )
-			add_problem( "coop guest: the client's portal fields weren't found; portal_placed is off as a guest" );
-
-		const bool node_fields = entities && fields.m_base_animating && fields.m_skin.known( ) &&
-		                         fields.m_model_index.known( ) && fields.m_team.known( );
-		m_guest_source[ static_cast< std::size_t >( event_t::cm_flags ) ] =
-		    node_fields && m_model_info && m_signatures->model_info_get_model_index_slot;
-
-		if( !node_fields )
-			add_problem( "coop guest: the client's end node fields weren't found; cm_flags is off as a guest" );
-		else if( !m_model_info || !m_signatures->model_info_get_model_index_slot )
-			add_problem( "coop guest: the model lookup isn't available on this OS yet; cm_flags is off as a guest" );
-
+		find_guest_sources( scoreboard );
 		install_coop_level_timing( );
 	}
 
-	// coop level timing (#395, docs/re/coop.md "Coop level timing"): the
-	// transition commands go through CommandWrap, the variable through the
-	// console's global change callback. all three are client.dll's, and a
-	// guest runs them as the host does, so both events need no server.
+	// coop level timing (docs/re/coop.md "Coop level timing"): the transition commands go
+	// through CommandWrap, the variable through the console's global change callback. all three
+	// are client.dll's, and a guest runs them as the host does, so both events need no server.
 	void EngineBridge::install_coop_level_timing( ) {
 		sdk::ICvar* cvar  = m_interfaces.cvar( );
 		const bool  video = m_transition_video.install( cvar, coop_transition_video_command, &TransitionVideoCommand );
 		const bool  fadeout = m_transition_fadeout.install( cvar, coop_transition_fadeout_command,
 		                                                    &TransitionFadeoutCommand );
 
+		// the resume needs the fadeout and the variable it changes; the video alone is
+		// enough for the transition.
 		m_primary_fullscreen = cvar ? static_cast< const ConVar* >( cvar->FindVar( coop_primary_fullscreen_variable ) )
 		                            : nullptr;
 		if( fadeout && m_primary_fullscreen ) {
@@ -208,157 +139,21 @@ namespace p2sr {
 			m_transition_fadeout.remove( );
 		}
 
-		m_hooked[ static_cast< std::size_t >( event_t::coop_level_transition ) ] = video;
-		m_hooked[ static_cast< std::size_t >( event_t::coop_level_resume ) ]     = m_change_callback;
-
-		if( !video )
+		// say which of the two events are on.
+		if( video )
+			set_hooked( event_t::coop_level_transition );
+		else
 			add_problem( "coop: the game's playvideo_end_level_transition wasn't found; coop_level_transition is off "
 			             "and the coop loading videos play" );
 
-		if( !m_change_callback )
+		if( m_change_callback )
+			set_hooked( event_t::coop_level_resume );
+		else
 			add_problem( "coop: the game's stop_transition_videos_fadeout or ss_force_primary_fullscreen wasn't found; "
 			             "coop_level_resume is off" );
 
 		if( !m_intro_video.install( cvar, coop_intro_video_command, &IntroVideoCommand ) )
 			add_problem( "coop: the game's playvideo_exitcommand_nointerrupt wasn't found; the AMC intro plays" );
-	}
-
-	// a guest's buttons (#428): every key bound to a button runs "+name
-	// <key>" when it goes down and "-name <key>" when it comes up, in the
-	// client's own console, so the guest sees its presses without the
-	// server's user commands (docs/re/coop.md "A guest's own player").
-	void EngineBridge::install_client_buttons( ) {
-		sdk::ICvar* cvar = m_interfaces.cvar( );
-		bool        all  = true;
-
-		for( std::size_t index = 0; index < client_button_count * 2; ++index ) {
-			char name[ 32 ];
-			std::snprintf( name, sizeof( name ), "%c%s", index % 2 ? '-' : '+', client_buttons[ index / 2 ].m_name );
-			all = m_button_wraps[ index ].install( cvar, name, &ButtonCommand ) && all;
-		}
-
-		m_buttons_wrapped = all;
-
-		if( !all ) {
-			remove_client_buttons( );
-			add_problem(
-			    "coop guest: the client's button commands couldn't be wrapped; the HUD's inputs stay dark as a guest" );
-		}
-	}
-
-	void EngineBridge::remove_client_buttons( ) {
-		for( CommandWrap& wrap : m_button_wraps )
-			wrap.remove( );
-
-		m_buttons_wrapped = false;
-	}
-
-	void P2SR_CDECL EngineBridge::ButtonCommand( const sdk::CCommand& command ) {
-		EngineBridge* bridge = m_instance;
-		std::size_t   index{ };
-
-		bool down{ };
-		if( !bridge || command.ArgC( ) < 1 || !parse_button_command( command.Arg( 0 ), index, down ) )
-			return;
-
-		// the slot the command runs for: cmd2 runs it for the second
-		// splitscreen player.
-		const CommandWrap& wrap = bridge->m_button_wraps[ index * 2 + ( down ? 0 : 1 ) ];
-
-		if( !bridge->m_hooks_removed && bridge->m_engine_client ) {
-			const int slot = bridge->m_engine_client->GetActiveSplitScreenPlayerSlot( );
-			bridge->m_client_buttons.command( slot == 1 ? 1 : 0, index, down,
-			                                  command.ArgC( ) > 1 ? command.Arg( 1 ) : nullptr );
-		}
-
-		wrap.call_original( command );
-	}
-
-	void EngineBridge::client_players( std::int32_t slot, player_state_t& player, player_state_t& partner ) {
-		player                       = player_state_t{ };
-		partner                      = player_state_t{ };
-		const client_fields_t& names = m_client_fields;
-		const auto             index = static_cast< std::size_t >( slot == 1 ? 1 : 0 );
-
-		// the buttons are the guest's own even before its player is there.
-		player.m_buttons      = m_buttons_wrapped ? m_client_buttons.held( index ) : 0;
-		player.m_buttons_seen = m_buttons_wrapped ? m_client_buttons.take_seen( index ) : 0;
-		player.m_forward_move = button_move( player.m_buttons, button_forward, button_back );
-		player.m_side_move    = button_move( player.m_buttons, button_move_right, button_move_left );
-
-		// online the guest is entity 2 and the host 1; a splitscreen slot's
-		// player is the slot's entity.
-		const std::int32_t local = m_client_view_slot >= 0 ? static_cast< std::int32_t >( index ) + 1
-		                                                   : m_engine_client->GetLocalPlayer( );
-
-		const void* own = names.m_local_origin.known( ) && names.m_velocity.known( ) && names.m_flags.known( )
-		                      ? client_entity( local )
-		                      : nullptr;
-		if( own ) {
-			const std::uint32_t flags = names.m_flags.of( own );
-			player.m_position         = names.m_local_origin.of( own );
-			player.m_velocity         = names.m_velocity.of( own );
-			player.m_grounded         = ( flags & sdk::entity_flag_on_ground ) != 0;
-			player.m_ducked           = ( flags & sdk::entity_flag_ducking ) != 0;
-			player.m_known            = true;
-			m_engine_client->GetViewAngles( &player.m_angles.m_x );
-		}
-
-		// the partner: its position only, a snapshot late; its velocity and
-		// buttons never reach this client.
-		const void* other = names.m_other_origin.known( ) && ( local == 1 || local == 2 ) ? client_entity( 3 - local )
-		                                                                                  : nullptr;
-		if( other ) {
-			partner.m_position = names.m_other_origin.of( other );
-			partner.m_known    = true;
-		}
-	}
-
-	void P2SR_CDECL EngineBridge::DebugClientPlayerCommand( const sdk::CCommand& command ) {
-		EngineBridge* bridge = m_instance;
-		if( !bridge )
-			return;
-
-		// reading a slot is development (#978); -1 stops in every mode.
-		const char* text = command.ArgC( ) == 2 ? command.Arg( 1 ) : "";
-		if( std::strcmp( text, "-1" ) == 0 )
-			bridge->m_client_view_slot = -1;
-		else if( std::strcmp( text, "0" ) == 0 || std::strcmp( text, "1" ) == 0 ) {
-			if( !bridge->development_allowed( "p2sr_debug_client_player" ) )
-				return;
-
-			bridge->m_client_view_slot = text[ 0 ] - '0';
-		}
-		else if( command.ArgC( ) != 1 ) {
-			console_print( "[p2sr] usage: p2sr_debug_client_player [-1|0|1]\n" );
-			return;
-		}
-
-		const player_state_t& player = bridge->m_game_state->m_player;
-		console_print( "[p2sr] client player: slot %d, fields origin %d other %d velocity %d flags %d, buttons %s; "
-		               "known %d at %.1f %.1f %.1f velocity %.1f %.1f %.1f "
-		               "grounded %d ducked %d buttons 0x%x seen 0x%x; partner known %d at %.1f %.1f %.1f\n",
-		               bridge->m_client_view_slot, bridge->m_client_fields.m_local_origin.offset( ),
-		               bridge->m_client_fields.m_other_origin.offset( ), bridge->m_client_fields.m_velocity.offset( ),
-		               bridge->m_client_fields.m_flags.offset( ), bridge->m_buttons_wrapped ? "wrapped" : "not wrapped",
-		               player.m_known ? 1 : 0, static_cast< double >( player.m_position.m_x ),
-		               static_cast< double >( player.m_position.m_y ), static_cast< double >( player.m_position.m_z ),
-		               static_cast< double >( player.m_velocity.m_x ), static_cast< double >( player.m_velocity.m_y ),
-		               static_cast< double >( player.m_velocity.m_z ), player.m_grounded ? 1 : 0,
-		               player.m_ducked ? 1 : 0, player.m_buttons, player.m_buttons_seen,
-		               bridge->m_game_state->m_partner.m_known ? 1 : 0,
-		               static_cast< double >( bridge->m_game_state->m_partner.m_position.m_x ),
-		               static_cast< double >( bridge->m_game_state->m_partner.m_position.m_y ),
-		               static_cast< double >( bridge->m_game_state->m_partner.m_position.m_z ) );
-
-		if( bridge->m_server_active ) {
-			const player_state_t& server = bridge->m_server_players[ bridge->m_client_view_slot == 1 ? 1 : 0 ];
-			console_print(
-			    "[p2sr] server player: known %d at %.1f %.1f %.1f velocity %.1f %.1f %.1f\n", server.m_known ? 1 : 0,
-			    static_cast< double >( server.m_position.m_x ), static_cast< double >( server.m_position.m_y ),
-			    static_cast< double >( server.m_position.m_z ), static_cast< double >( server.m_velocity.m_x ),
-			    static_cast< double >( server.m_velocity.m_y ), static_cast< double >( server.m_velocity.m_z ) );
-		}
 	}
 
 	void EngineBridge::remove_coop_level_timing( ) {
@@ -377,10 +172,9 @@ namespace p2sr {
 		return m_force_user && m_force_user->GetInt( ) == 1 ? 1 : 0;
 	}
 
-	// the game takes the second player's name from name2 only when name2
-	// changes, never when the player joins (it joins as "split"), and the
-	// setting is archived: while renamed it leaves the game's config, so a
-	// runner's name is never saved there (docs/re/coop.md).
+	// the game takes the second player's name from name2 only when name2 changes, never when
+	// the player joins (it joins as "split"), and the setting is archived: while renamed it
+	// leaves the game's config, so a runner's name is never saved there (docs/re/coop.md).
 	bool EngineBridge::name_second_player( const char* name ) {
 		constexpr int archive{ 1 << 7 };
 
@@ -391,6 +185,7 @@ namespace p2sr {
 
 		char command[ 64 ];
 
+		// no name: the player's own setting comes back.
 		if( !name ) {
 			if( !m_second_named )
 				return true;
@@ -405,6 +200,7 @@ namespace p2sr {
 		if( !second_player_name_command( name, command, sizeof( command ) ) )
 			return false;
 
+		// the first name keeps what the player had set.
 		if( !m_second_named ) {
 			m_second_named      = true;
 			m_second_name_saved = m_second_name->GetString( );
@@ -414,17 +210,15 @@ namespace p2sr {
 
 		// already its name; or name2 already holds it (a player that joined
 		// since), which only a change makes the game send.
-		alignas( 8 ) std::uint8_t info[ player_info_size ]{ };
-		const char*               wanted = command + 7;  // name2 "<name>"
-		const std::size_t         length = std::strlen( wanted ) - 1;
+		std::string_view wanted{ command + 7 };  // name2 "<name>"
+		wanted.remove_suffix( 1 );
 
-		const auto* known = reinterpret_cast< const char* >( info + player_info_name );
-		if( m_engine_client && m_engine_client->GetPlayerInfo( 2, info ) && std::strlen( known ) == length &&
-		    std::strncmp( known, wanted, length ) == 0 )
+		alignas( 8 ) std::uint8_t info[ player_info_size ]{ };
+		const auto* const         known = reinterpret_cast< const char* >( info + player_info_name );
+		if( m_engine_client && m_engine_client->GetPlayerInfo( 2, info ) && known == wanted )
 			return true;
 
-		const char* value = m_second_name->GetString( );
-		if( std::strlen( value ) == length && std::strncmp( value, wanted, length ) == 0 ) {
+		if( m_second_name->GetString( ) == wanted ) {
 			char saved[ 64 ];
 
 			if( second_player_name_command( m_second_name_saved.c_str( ), saved, sizeof( saved ) ) )
@@ -460,10 +254,9 @@ namespace p2sr {
 		return m_role != coop_role_t::none && !m_game_state->m_demo_playback && !challenge_mode( );
 	}
 
-	// playvideo_end_level_transition <video> <time>: the server sends it to
-	// every player as the level ends; the transition is the first one. a
-	// coop loading video (#823) never starts: the game's callback would only
-	// open its panel, which nothing else waits on.
+	// playvideo_end_level_transition <video> <time>: the server sends it to every player as
+	// the level ends; the transition is the first one. a coop loading video never starts:
+	// the game's callback would only open its panel, which nothing else waits on.
 	void P2SR_CDECL EngineBridge::TransitionVideoCommand( const sdk::CCommand& command ) {
 		EngineBridge* bridge = m_instance;
 		if( !bridge )
@@ -494,13 +287,9 @@ namespace p2sr {
 		bridge->m_transition_fadeout.call_original( command );
 	}
 
-	// playvideo_exitcommand_nointerrupt <video> <exit command>: a
-	// logic_playmovie's movie, live or replayed from a demo. the AMC intro
-	// (#1474) opens as the game opens it, then the game's stopvideos closes
-	// it at once, which runs its exit command as a runner's own does. called
-	// directly: the server sent this command, and the engine refuses a
-	// queued stopvideos from it (no FCVAR_SERVER_CAN_EXECUTE). stopvideos
-	// reads no arguments, so it gets this command's.
+	// playvideo_exitcommand_nointerrupt <video> <exit command>: a logic_playmovie's movie, live or replayed
+	// from a demo. the AMC intro opens as the game opens it, then stopvideos closes it at once, which runs its
+	// exit command. called directly: the engine refuses a queued stopvideos from a command the server sent.
 	void P2SR_CDECL EngineBridge::IntroVideoCommand( const sdk::CCommand& command ) {
 		EngineBridge* bridge = m_instance;
 		if( !bridge )
@@ -508,8 +297,8 @@ namespace p2sr {
 
 		bridge->m_intro_video.call_original( command );
 
-		if( bridge->m_hooks_removed || command.ArgC( ) < 2 ||
-		    !equal_without_case( command.Arg( 1 ), coop_intro_video ) )
+		const bool video = command.ArgC( ) >= 2 && equal_without_case( command.Arg( 1 ), coop_intro_video );
+		if( bridge->m_hooks_removed || !video )
 			return;
 
 		if( const ConCommand* const stop = code_command( bridge->m_interfaces.cvar( ), "stopvideos" ) ) {
@@ -522,80 +311,12 @@ namespace p2sr {
 	// for all but ss_force_primary_fullscreen, which the local player sets
 	// to 0 once the transition fade is over.
 	void P2SR_CDECL EngineBridge::ConVarChanged( void* variable, const char*, float ) {
-		EngineBridge* bridge = m_instance;
-		if( !bridge || bridge->m_hooks_removed || !bridge->m_primary_fullscreen ||
-		    ConVar::of( variable ) != bridge->m_primary_fullscreen )
+		EngineBridge* bridge = active( );
+		if( !bridge || !bridge->m_primary_fullscreen || ConVar::of( variable ) != bridge->m_primary_fullscreen )
 			return;
 
 		if( bridge->m_coop_level.fullscreen( bridge->m_primary_fullscreen->GetInt( ), bridge->coop_level_timed( ) ) )
 			bridge->m_events->dispatch( coop_level_resume_event_t{ bridge->m_level.map( ), bridge->current_tick( ) } );
-	}
-
-	void EngineBridge::reset_guest( ) noexcept {
-		m_guest_primed          = false;
-		m_guest_portals         = 0;
-		m_guest_pending_portals = 0;
-		m_guest_pending_frames  = 0;
-
-		for( seen_portal_t& portal : m_seen_portals )
-			portal = seen_portal_t{ };
-
-		m_end_node_index  = -1;
-		m_end_node        = nullptr;
-		m_end_node_search = 0;
-	}
-
-	bool EngineBridge::portal_gun( std::int32_t slot, portal_gun_t& out ) const noexcept {
-		out                           = { };
-		const client_fields_t& fields = m_client_fields;
-		if( m_hooks_removed || !m_engine_client || !m_entity_list || !m_game_state->m_map[ 0 ] || !fields.m_portalgun ||
-		    !fields.m_active_weapon.known( ) || !fields.m_blue_portal.known( ) || !fields.m_orange_portal.known( ) ||
-		    !fields.m_can_fire_blue.known( ) || !fields.m_can_fire_orange.known( ) )
-			return false;
-
-		const void* player =
-		    client_entity( slot_player( m_game_state->m_splitscreen, slot, m_engine_client->GetLocalPlayer( ) ) );
-		if( !player )
-			return true;
-
-		const std::int32_t weapon_index = handle_index( fields.m_active_weapon.of( player ) );
-
-		// no weapon is the invalid handle, whose index is past every entity
-		// (#957: the entity list doesn't check, and a crash followed).
-		sdk::IClientNetworkable* networkable = weapon_index > 0 &&
-		                                               weapon_index <= m_entity_list->GetHighestEntityIndex( )
-		                                           ? m_entity_list->GetClientNetworkable( weapon_index )
-		                                           : nullptr;
-
-		const void* weapon = networkable && networkable->GetClientClass( ) == fields.m_portalgun
-		                         ? client_entity( weapon_index )
-		                         : nullptr;
-		if( !weapon )
-			return true;
-
-		// a portal not on a wall is at the game's invalid vector, every
-		// component FLT_MAX (docs/re/crosshair.md).
-		const auto placed = []( const vector_t& at ) {
-			return at.m_x != FLT_MAX || at.m_y != FLT_MAX || at.m_z != FLT_MAX;
-		};
-
-		out.m_held          = true;
-		out.m_can_fire[ 0 ] = fields.m_can_fire_blue.of( weapon ) != 0;
-		out.m_can_fire[ 1 ] = fields.m_can_fire_orange.of( weapon ) != 0;
-		out.m_placed[ 0 ]   = placed( fields.m_blue_portal.of( weapon ) );
-		out.m_placed[ 1 ]   = placed( fields.m_orange_portal.of( weapon ) );
-
-		return true;
-	}
-
-	void* EngineBridge::client_entity( std::int32_t index ) const noexcept {
-		return m_entity_list && index > 0 ? m_entity_list->GetClientEntity( index ) : nullptr;
-	}
-
-	std::int32_t EngineBridge::end_node_model( ) const noexcept {
-		return m_model_info && m_signatures->model_info_get_model_index_slot
-		           ? m_model_info->GetModelIndex( cm_end_node_model )
-		           : -1;
 	}
 
 	void EngineBridge::coop_frame( bool playing ) {
@@ -615,7 +336,8 @@ namespace p2sr {
 	// the host's half of the channel, once per server tick: read the
 	// guest's setting now and then, and say hello once it says P2SR.
 	void EngineBridge::coop_game_frame( ) {
-		if( m_role != coop_role_t::host || m_game_state->m_splitscreen || !m_engine_server || !m_server_globals )
+		const bool online_host = m_role == coop_role_t::host && !m_game_state->m_splitscreen;
+		if( !online_host || !m_engine_server || !m_server_globals )
 			return;
 
 		if( m_host_poll ) {
@@ -637,10 +359,16 @@ namespace p2sr {
 		m_engine_server->ClientCommand( m_server_globals->pEdicts + guest_client, line );
 	}
 
+	bool EngineBridge::linked( coop_role_t role ) const noexcept {
+		return !m_hooks_removed && m_role == role && m_coop.partner( ) == coop_partner_t::p2sr;
+	}
+
 	bool EngineBridge::send_coop_sync( const char* line ) {
-		if( m_hooks_removed || m_role != coop_role_t::host || m_coop.partner( ) != coop_partner_t::p2sr ||
-		    !coop_line_safe( line ) || !m_engine_server || !m_server_active || !m_server_globals ||
-		    !player_entity( 1 ) )
+		if( !linked( coop_role_t::host ) || !coop_line_safe( line ) )
+			return false;
+
+		// the guest is on the server.
+		if( !m_engine_server || !m_server_active || !m_server_globals || !player_entity( 1 ) )
 			return false;
 
 		char command[ max_coop_line + 32 ];
@@ -663,182 +391,28 @@ namespace p2sr {
 	}
 
 	bool EngineBridge::set_coop_setting( const char* name, const char* value ) {
-		if( m_hooks_removed || m_role == coop_role_t::none || m_coop.partner( ) != coop_partner_t::p2sr ||
-		    !coop_line_safe( name ) || !coop_line_safe( value ) || std::strchr( name, ' ' ) )
+		if( !linked( coop_role_t::host ) && !linked( coop_role_t::guest ) )
 			return false;
 
-		return set_user_setting( name, value );
+		const bool safe = coop_line_safe( name ) && coop_line_safe( value ) && !std::strchr( name, ' ' );
+		return safe && set_user_setting( name, value );
 	}
 
 	const char* EngineBridge::coop_partner_setting( const char* name ) const {
-		if( m_hooks_removed || !m_coop.host_reads_settings( ) || !m_engine_server || !m_server_active || !name ||
-		    !m_commands.find_variable( name ) )
+		if( m_hooks_removed || !m_coop.host_reads_settings( ) || !m_engine_server || !m_server_active )
+			return "";
+
+		// one this client doesn't know was never set by the partner's either.
+		if( !name || !m_commands.find_variable( name ) )
 			return "";
 
 		const char* value = m_engine_server->GetClientConVarValue( guest_client, name );
 		return value ? value : "";
 	}
 
-	// a guest's events from its own client entities. the server sends the
-	// local player its statistics (the seconds taken as the exact float the
-	// server holds) and every client the end node's skin, a snapshot late.
-	void EngineBridge::guest_frame( ) {
-		const std::int32_t local  = m_engine_client->GetLocalPlayer( );
-		const void*        player = client_entity( local );
-		if( !player )
-			return;
-
-		const std::int32_t tick = current_tick( );
-
-		if( m_guest_source[ static_cast< std::size_t >( event_t::cm_timer_start ) ] ) {
-			// the client's tick follows the server tick of the snapshots it
-			// gets, so the tick the count began is this one less the count.
-			const float seconds = m_client_fields.m_seconds_taken.of( player );
-			apply_cm_timer( m_cm_timer.sample( challenge_mode( ), seconds, tick, m_game_state->m_interval_per_tick ) );
-		}
-
-		if( m_guest_source[ static_cast< std::size_t >( event_t::portal_placed ) ] )
-			guest_portals( player, local, tick );
-
-		if( m_guest_source[ static_cast< std::size_t >( event_t::cm_flags ) ] )
-			guest_flags( player, tick );
-	}
-
-	// the portals placed statistic goes up when one of the player's portals
-	// moved; which one, and where, comes from the portal entities the
-	// player fired. the entity list is walked only on those frames.
-	void EngineBridge::guest_portals( const void* player, std::int32_t local, std::int32_t tick ) {
-		const client_fields_t& fields = m_client_fields;
-		const std::int32_t     count  = fields.m_portals_placed.of( player );
-		bool                   prime{ };
-
-		if( !m_guest_primed || count < m_guest_portals ) {
-			// a new level, or the statistic was reset: what is there now is
-			// where the player's portals already were.
-			m_guest_primed          = true;
-			m_guest_portals         = count;
-			m_guest_pending_portals = 0;
-			prime                   = true;
-		}
-		else if( count > m_guest_portals ) {
-			m_guest_pending_portals += count - m_guest_portals;
-			m_guest_portals        = count;
-			m_guest_pending_frames = 0;
-		}
-
-		if( !prime && !m_guest_pending_portals )
-			return;
-
-		const int highest = m_entity_list->GetHighestEntityIndex( );
-		for( int index = 1; index <= highest; ++index ) {
-			sdk::IClientNetworkable* networkable = m_entity_list->GetClientNetworkable( index );
-			if( !networkable || networkable->GetClientClass( ) != fields.m_portal )
-				continue;
-
-			const void* portal = client_entity( index );
-			if( !portal || handle_index( fields.m_portal_fired_by.of( portal ) ) != local ||
-			    !fields.m_portal_activated.of( portal ) )
-				continue;
-
-			const vector_t origin = fields.m_portal_origin.of( portal );
-			seen_portal_t* seen   = nullptr;
-
-			for( seen_portal_t& entry : m_seen_portals ) {
-				if( entry.m_index == index || ( !seen && entry.m_index < 0 ) )
-					seen = &entry;
-
-				if( entry.m_index == index )
-					break;
-			}
-
-			if( !seen )
-				seen = &m_seen_portals[ static_cast< std::size_t >( index ) % 4 ];
-
-			const bool moved = seen->m_index != index || std::memcmp( &seen->m_origin, &origin, sizeof( origin ) ) != 0;
-			seen->m_index    = index;
-			seen->m_origin   = origin;
-
-			if( !prime && moved && m_guest_pending_portals > 0 ) {
-				--m_guest_pending_portals;
-				m_events->dispatch(
-				    portal_placed_event_t{ 0, fields.m_portal_secondary.of( portal ) ? 1 : 0, origin, tick } );
-			}
-		}
-
-		if( m_guest_pending_portals && ++m_guest_pending_frames > portal_wait_frames )
-			m_guest_pending_portals = 0;
-	}
-
-	// the end node networks as a plain CBaseAnimating; it is the one with
-	// the node's model. its skin says which team's flag is in.
-	void EngineBridge::guest_flags( const void* player, std::int32_t tick ) {
-		const client_fields_t& fields = m_client_fields;
-
-		if( m_end_node && client_entity( m_end_node_index ) != m_end_node )
-			m_end_node = nullptr;
-
-		if( !m_end_node ) {
-			if( m_end_node_search ) {
-				--m_end_node_search;
-				return;
-			}
-
-			m_end_node_search = end_node_search_frames;
-
-			const std::int32_t model = end_node_model( );
-			if( model < 0 )
-				return;
-
-			const int highest = m_entity_list->GetHighestEntityIndex( );
-			for( int index = 1; index <= highest && !m_end_node; ++index ) {
-				sdk::IClientNetworkable* networkable = m_entity_list->GetClientNetworkable( index );
-				if( !networkable || networkable->GetClientClass( ) != fields.m_base_animating )
-					continue;
-
-				const void* entity = client_entity( index );
-				if( entity && fields.m_model_index.of( entity ) == model ) {
-					m_end_node_index = index;
-					m_end_node       = entity;
-				}
-			}
-
-			if( !m_end_node )
-				return;
-		}
-
-		cm_end_flags_t     flags{ };
-		const std::int32_t team = fields.m_team.of( player );
-
-		if( !cm_end_flags_from_skin( fields.m_skin.of( m_end_node ), flags ) ||
-		    ( team != coop_team_first && team != coop_team_second ) )
-			return;
-
-		const bool touched[ 2 ]{ team == coop_team_first ? flags.m_first : flags.m_second,
-		                         team == coop_team_first ? flags.m_second : flags.m_first };
-		bool changed{ };
-
-		for( std::int32_t number = 0; number < 2; ++number ) {
-			if( !touched[ number ] || m_flags_touched[ number ] )
-				continue;
-
-			m_flags_touched[ number ] = true;
-			changed                   = true;
-			m_events->dispatch( cm_flags_event_t{ number, tick } );
-		}
-
-		// both flags in: the game ended the run, and the statistic stopped
-		// with it (#843). ScoreboardTempUpdate may never come.
-		if( changed && m_flags_touched[ 0 ] && m_flags_touched[ 1 ] && challenge_mode( ) &&
-		    m_guest_source[ static_cast< std::size_t >( event_t::cm_timer_start ) ] )
-			apply_cm_timer( m_cm_timer.finish( m_client_fields.m_seconds_taken.of( player ), tick,
-			                                   m_game_state->m_interval_per_tick ) );
-	}
-
-	// the official coop result reaches every player, host and guest, as the
-	// level ends: the timer stops finished with the time the game sent. the
-	// game sends it only inside a match session that never had cheats on
-	// (docs/re/coop.md), so the flags finish the timer first (#843) and
-	// this only finishes one still running.
+	// the official coop result reaches every player, host and guest, as the level ends: the timer stops
+	// finished with the time the game sent. the game sends it only inside a match session that never had cheats
+	// on (docs/re/coop.md), so the flags finish the timer first and this only finishes one still running.
 	void EngineBridge::on_scoreboard( std::int32_t portals, std::int32_t centiseconds ) {
 		m_scoreboard_portals      = portals;
 		m_scoreboard_centiseconds = centiseconds;
@@ -846,21 +420,21 @@ namespace p2sr {
 		if( m_role == coop_role_t::none || !challenge_mode( ) )
 			return;
 
-		const bool source = m_role == coop_role_t::host
-		                        ? m_hooked[ static_cast< std::size_t >( event_t::cm_timer_stop ) ]
-		                        : m_guest_source[ static_cast< std::size_t >( event_t::cm_timer_stop ) ];
-		if( source )
-			apply_cm_timer( m_cm_timer.finish_ticks(
-			    ticks_from_centiseconds( centiseconds, m_game_state->m_interval_per_tick ), current_tick( ) ) );
+		const bool host = m_role == coop_role_t::host;
+		if( !( host ? hooked( event_t::cm_timer_stop ) : guest_fires( event_t::cm_timer_stop ) ) )
+			return;
+
+		const std::int32_t ticks = ticks_from_centiseconds( centiseconds, m_game_state->m_interval_per_tick );
+		apply_cm_timer( m_cm_timer.finish_ticks( ticks, current_tick( ) ) );
 	}
 
 	// ScoreboardTempUpdate is two longs, portals then centiseconds, in the
 	// bf_read the engine just started on the message's bytes.
 	bool P2SR_THISCALL_HOOK EngineBridge::DispatchUserMessage( void* self P2SR_EDX, int type, void* data ) {
-		EngineBridge* bridge = m_instance;
+		EngineBridge* bridge = active( );
 		std::int32_t  values[ 2 ]{ -1, -1 };
 
-		if( bridge && !bridge->m_hooks_removed && data && type == bridge->m_signatures->scoreboard_message_type ) {
+		if( bridge && data && type == bridge->m_signatures->scoreboard_message_type ) {
 			const auto* message = static_cast< const sdk::bf_read* >( data );
 			if( message->m_pData && message->m_nDataBytes == sizeof( values ) )
 				std::memcpy( values, message->m_pData, sizeof( values ) );
@@ -883,8 +457,7 @@ namespace p2sr {
 	}
 
 	bool EngineBridge::send_coop_ask( const char* line ) {
-		if( m_hooks_removed || m_role != coop_role_t::guest || m_coop.partner( ) != coop_partner_t::p2sr ||
-		    !coop_line_safe( line ) )
+		if( !linked( coop_role_t::guest ) || !coop_line_safe( line ) )
 			return false;
 
 		// cmd sends the line to the server as it is, whatever this game knows.
@@ -897,32 +470,22 @@ namespace p2sr {
 	// p2sr_coop_ask <arguments>: the P2SR guest's request, run by this host's
 	// server; anywhere else it does nothing, silently.
 	void P2SR_CDECL EngineBridge::CoopAskCommand( const sdk::CCommand& command ) {
-		EngineBridge* bridge = m_instance;
-		if( !bridge || bridge->m_role != coop_role_t::host || bridge->m_coop.partner( ) != coop_partner_t::p2sr ||
-		    !bridge->m_coop_ask_listener )
+		EngineBridge* bridge = active( );
+		if( !bridge || !bridge->linked( coop_role_t::host ) || !bridge->m_coop_ask_listener )
 			return;
 
-		const char*        arguments[ 64 ]{ };
-		const std::int32_t count = command.ArgC( ) - 1 < 64 ? command.ArgC( ) - 1 : 64;
-		for( std::int32_t index = 0; index < count; ++index )
-			arguments[ index ] = command.Arg( index + 1 );
-
-		bridge->m_coop_ask_listener( bridge->m_coop_ask_context, count, arguments );
+		const arguments_t arguments{ command };
+		bridge->m_coop_ask_listener( bridge->m_coop_ask_context, arguments.m_count, arguments.m_values );
 	}
 
 	// p2sr_coop_sync <arguments>: a P2SR host's line for the guest's listener.
 	void P2SR_CDECL EngineBridge::CoopSyncCommand( const sdk::CCommand& command ) {
-		EngineBridge* bridge = m_instance;
-		if( !bridge || bridge->m_role != coop_role_t::guest || bridge->m_coop.partner( ) != coop_partner_t::p2sr ||
-		    !bridge->m_coop_sync_listener )
+		EngineBridge* bridge = active( );
+		if( !bridge || !bridge->linked( coop_role_t::guest ) || !bridge->m_coop_sync_listener )
 			return;
 
-		const char*        arguments[ 64 ]{ };
-		const std::int32_t count = command.ArgC( ) - 1 < 64 ? command.ArgC( ) - 1 : 64;
-		for( std::int32_t index = 0; index < count; ++index )
-			arguments[ index ] = command.Arg( index + 1 );
-
-		bridge->m_coop_sync_listener( bridge->m_coop_sync_context, count, arguments );
+		const arguments_t arguments{ command };
+		bridge->m_coop_sync_listener( bridge->m_coop_sync_context, arguments.m_count, arguments.m_values );
 	}
 
 	coop_connection_t EngineBridge::coop_connection( ) const {

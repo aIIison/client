@@ -16,7 +16,7 @@ namespace p2sr::savestates {
 		std::size_t   m_count;
 	};
 
-	// what keeps its value across a restore (#1402): the engine's frame clock
+	// what keeps its value across a restore: the engine's frame clock
 	// and the player's held input. take copies the spans out just before the
 	// restore; put_back writes them over the restored memory right after, so
 	// every kept field has its value from before the load and every other
@@ -28,8 +28,14 @@ namespace p2sr::savestates {
 
 		// false, adding nothing, for an empty span or one that doesn't fit.
 		bool add( const kept_span_t& span ) noexcept {
-			if( !span.m_start || !span.m_size || !span.m_count || ( span.m_count > 1 && span.m_stride < span.m_size ) ||
-			    m_count == span_limit || span.m_size * span.m_count > byte_limit - m_bytes )
+			if( !span.m_start || !span.m_size || !span.m_count )
+				return false;
+
+			// fields may not overlap.
+			if( span.m_count > 1 && span.m_stride < span.m_size )
+				return false;
+
+			if( m_count == span_limit || span.m_size * span.m_count > byte_limit - m_bytes )
 				return false;
 
 			m_spans[ m_count++ ] = span;

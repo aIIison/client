@@ -14,12 +14,8 @@
 
 namespace p2sr::savestates::guards {
 
-	// MP3 decoders. the engine mixes audio itself but decodes MP3 (voice
-	// lines, music) through vaudio_miles: each decoder is a CMilesMP3 in the
-	// arena wrapping a Miles stream whose state is on Miles' own heap. a
-	// decoder destroyed after the save frees its stream, and a restore brings
-	// back a channel pointing at it (a crash in mssmp3.asi), so destroying a
-	// decoder a savestate refers to waits.
+	// MP3 decoders. each is in the arena, but the Miles stream it wraps is not:
+	// destroying a decoder that a savestate refers to waits.
 	namespace sound {
 
 		namespace {
@@ -64,11 +60,14 @@ namespace p2sr::savestates::guards {
 			const game::engine_signatures_t& signatures = game::portal2_engine_signatures( );
 			void** const vtable = rtti::find_vtable( Module{ Address{ base } }, signatures.audio_type );
 
-			const int popped = signatures.audio_decoder_popped_bytes;
+			if( !vtable )
+				return false;
 
-			if( !vtable ||
-			    ( popped >= 0 && ( x86::popped_bytes( vtable[ signatures.audio_create_decoder_slot ] ) != popped ||
-			                       x86::popped_bytes( vtable[ signatures.audio_destroy_decoder_slot ] ) != popped ) ) )
+			// both functions pop the expected bytes of arguments, or the layout changed.
+			void* const create  = vtable[ signatures.audio_create_decoder_slot ];
+			void* const destroy = vtable[ signatures.audio_destroy_decoder_slot ];
+			const int   popped  = signatures.audio_decoder_popped_bytes;
+			if( popped >= 0 && ( x86::popped_bytes( create ) != popped || x86::popped_bytes( destroy ) != popped ) )
 				return false;
 
 			static PinSet< 512 > decoders;
@@ -111,11 +110,8 @@ namespace p2sr::savestates::guards {
 
 	}
 
-	// Bink videos (elevator screens, video panels). each HBINK is in the
-	// arena, but Bink's reader thread, file handle and globals are not: a
-	// video open at the save and closed later (a level change closes them
-	// all) would come back closed, and one opened after the save would stay
-	// open in Bink while the restore frees its HBINK.
+	// Bink videos (elevator screens, video panels). each is in the arena, but its
+	// reader thread and file are Bink's own: closing one a savestate has waits.
 	namespace video {
 
 		namespace {
@@ -155,12 +151,14 @@ namespace p2sr::savestates::guards {
 			const game::engine_signatures_t& signatures     = game::portal2_engine_signatures( );
 			void* const                      open_function  = exported( base, signatures.bink_open_export );
 			void* const                      close_function = exported( base, signatures.bink_close_export );
-			static PinSet< 256 >             videos;
+			if( !open_function || !close_function )
+				return false;
+
+			static PinSet< 256 > videos;
 			g_videos = &videos;
 
 			// close first: it must know the videos before open tracks them.
-			g_hooked = open_function && close_function &&
-			           detour( g_close, close_function, reinterpret_cast< void* >( &closing ) ) &&
+			g_hooked = detour( g_close, close_function, reinterpret_cast< void* >( &closing ) ) &&
 			           detour( g_open, open_function, reinterpret_cast< void* >( &open ) );
 
 			return g_hooked;

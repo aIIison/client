@@ -20,10 +20,9 @@ namespace p2sr {
 		class IInputSystem;
 	}
 
-	// the kbutton_t a "+name" or "-name" command's callback hands KeyDown or
-	// KeyUp, and that function: its first push imm32 followed at once by a
-	// direct call, in the first length bytes of its code (docs/re/savestates.md,
-	// "Held keys"). false when there is none.
+	// the kbutton_t a "+name" or "-name" command's callback hands KeyDown or KeyUp, and that
+	// function: its first push imm32 followed at once by a direct call, in the first length
+	// bytes of its code (docs/re/savestates.md, "Held keys"). false when there is none.
 	struct button_call_t {
 		Address m_button;
 		Address m_function;
@@ -32,12 +31,9 @@ namespace p2sr {
 	inline constexpr std::size_t button_scan_bytes{ 48 };
 	bool                         find_button_call( Address code, std::size_t length, button_call_t& out ) noexcept;
 
-	// the player's held input that a savestate load leaves as it is:
-	// the input system's held-button bits, the engine's key table (which key
-	// is down and which handler took its press) and the client's kbutton_t of
-	// each held button. So a key held through a load stays held, a key held at
-	// the save but not now stays up, and every release later ends what its
-	// press started.
+	// the player's held input that a savestate load leaves as it is: the input
+	// system's held-button bits, the engine's key table and the client's kbutton_t of
+	// each held button. so every release later ends what its press started.
 	class HeldInput {
 	public:
 		// finds it all; false, keeping nothing, when a part isn't there in
