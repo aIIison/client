@@ -563,6 +563,25 @@ namespace p2sr::tests {
 			return newest && size && smallest && by_map && by_time && slowest && kept && home && found && empty && all;
 		}
 
+		// the screen reads the selected demo for its card right after each rename, and that never refuses the next one.
+		bool test_screen_rename_while_read( ) {
+			rig_t rig;
+
+			if( !rig.start( ) || !rig.m_screen.open( ) )
+				return false;
+
+			int refused = 0;
+
+			for( int round = 0; round < 30; ++round )
+				refused += rig.m_screen.rename( ( "take " + std::to_string( round ) ).c_str( ) ) ? 0 : 1;
+
+			if( refused )
+				std::printf( "  %d of 30 renames refused\n", refused );
+
+			rig.m_screen.remove( );
+			return refused == 0;
+		}
+
 		// the card's name field renames the selected demo's file and its row
 		// in the store; a name that's taken, can't be a file's or is the same
 		// changes nothing. Only the test's own temporary folder is touched.
@@ -622,6 +641,7 @@ namespace p2sr::tests {
 		    { "demos screen names", test_names },
 		    { "demos screen sort and search", test_screen_sort_search },
 		    { "demos screen rename", test_screen_rename },
+		    { "demos screen rename while it is read", test_screen_rename_while_read },
 		    { "demos screen list", test_screen_list },
 		    { "demos screen play", test_screen_play },
 		    { "demos screen delete", test_screen_delete },
