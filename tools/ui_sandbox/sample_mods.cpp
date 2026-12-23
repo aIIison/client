@@ -41,8 +41,9 @@ namespace p2sr::sandbox {
 		};
 	}
 
-	SampleMods::SampleMods( Ui& ui, Config& config, settings::SettingsScreen& settings )
-	    : m_ui( ui ), m_config( config ), m_settings( settings ) {
+	SampleMods::SampleMods( Ui& ui, Config& config, settings::SettingsScreen& settings,
+	                        modpacks::ModpacksPage& modpacks )
+	    : m_ui( ui ), m_config( config ), m_settings( settings ), m_modpacks( modpacks ) {
 	}
 
 	std::vector< mods::mod_status_t > SampleMods::status( ) const {
@@ -93,7 +94,7 @@ namespace p2sr::sandbox {
 		                          "Loops a segment of a chamber.", true ) );
 		m_mods.back( ).m_loaded = m_mods.back( ).m_practice_only = true;
 		m_mods.push_back( sample( "old_theme", "Old theme", "2.0.0", "someone else", "", false ) );
-		m_mods.back( ).m_off              = "switched off on the Mods page";
+		m_mods.back( ).m_off              = "switched off in Settings";
 		m_mods.back( ).m_enabled_at_start = false;
 		m_mods.push_back( sample( "future_mod", "Future mod", "1.0.0", "someone", "", true ) );
 		m_mods.back( ).m_error = "made for mod API 1.4; this client offers 1.0";
@@ -122,6 +123,7 @@ namespace p2sr::sandbox {
 		sources.m_config   = &m_config;
 		sources.m_events   = &m_events;
 		sources.m_settings = &m_settings;
+		sources.m_modpacks = &m_modpacks;
 		sources.m_folder   = "<user data>/mods";
 		sources.m_status   = member_callback< &SampleMods::status >;
 		sources.m_context  = this;

@@ -145,9 +145,19 @@ namespace p2sr {
 
 		m_client->require( installed, "the HUD layout editor couldn't start: the UI refused its document or data" );
 
-		// Settings' HUD section opens it.
-		m_client->settings( ).m_settings.set_heading_button( "HUD", "Edit layout",
-		                                                     hud_callback< &HudPart::open_hud_editor >, m_client );
+		// a button beside the HUD's switch opens it.
+		settings::row_tool_t edit{ };
+		edit.m_setting     = "feature_hud";
+		edit.m_labels[ 0 ] = "Edit layout";
+		edit.m_act         = hud_callback< &HudPart::edit_layout >;
+		edit.m_context     = m_client;
+		edit.m_beside      = true;
+
+		m_client->settings( ).m_settings.set_row_tool( edit );
+	}
+
+	void HudPart::edit_layout( std::int32_t ) {
+		open_hud_editor( );
 	}
 
 	bool HudPart::open_hud_editor( ) {
@@ -229,15 +239,25 @@ namespace p2sr {
 		m_client->require( feature_t::custom_crosshair, installed, why );
 		m_client->require( feature_t::custom_quickhud, installed, why );
 
-		// a button on the section's heading opens the pictures' folder.
-		if( installed && sources.m_ui && !m_crosshair.folder( ).empty( ) )
-			settings.set_heading_button( crosshair::section, "Open folder",
-			                             hud_callback< &HudPart::m_crosshair, &crosshair::Crosshair::open_folder >,
-			                             m_client );
+		// a button beside the style opens the folder of the player's own pictures.
+		if( installed && sources.m_ui && !m_crosshair.folder( ).empty( ) ) {
+			settings::row_tool_t folder{ };
+			folder.m_setting     = crosshair::style_setting;
+			folder.m_labels[ 0 ] = "Open folder";
+			folder.m_act         = hud_callback< &HudPart::open_crosshair_folder >;
+			folder.m_context     = m_client;
+			folder.m_beside      = true;
+
+			settings.set_row_tool( folder );
+		}
 
 		// the colours take two more digits for their opacity, which the picker's alpha strip edits.
 		for( const char* colour : { crosshair::colour_setting, crosshair::blue_setting, crosshair::orange_setting } )
 			settings.set_colour_alpha( colour, nullptr );
+	}
+
+	void HudPart::open_crosshair_folder( std::int32_t ) {
+		m_crosshair.open_folder( );
 	}
 
 	crosshair::crosshair_sources_t HudPart::crosshair_sources( ) const {
@@ -263,7 +283,7 @@ namespace p2sr {
 		sources.m_controlled_slot = engine_callback< &EngineBridge::controlled_slot >;
 		sources.m_view_centre     = engine_callback< &EngineBridge::split_view_centre >;
 
-		// Settings: the preview on the section's heading, and the pictures read again while it is open.
+		// Settings: the preview under the crosshair's row, and the pictures read again while it is open.
 		sources.m_set_preview   = hud_callback< &HudPart::set_crosshair_preview >;
 		sources.m_settings_open = hud_callback< &HudPart::settings_open >;
 
@@ -326,7 +346,7 @@ namespace p2sr {
 	}
 
 	void HudPart::set_crosshair_preview( const char* picture ) {
-		m_client->settings( ).m_settings.set_heading_image( crosshair::section, picture );
+		m_client->settings( ).m_settings.set_row_image( "feature_custom_crosshair", picture );
 	}
 
 	bool HudPart::settings_open( ) const {

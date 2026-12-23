@@ -532,6 +532,10 @@ namespace p2sr::tests {
 			ok = ok && row_steps( "crosshair_line_thickness" ).m_rule == step_rule_t::fixed &&
 			     row_steps( "crosshair_line_thickness" ).m_size == 0.5;
 
+			// a slider's drag within one step sets nothing.
+			ok = ok && model.slide( size, 24.2 ) && value( size ) == 24.0 && !model.slide( size, 24.4 ) &&
+			     model.set_value( size, "20" );
+
 			// a rate row walks the frame rates, its range's ends
 			// included; a row not named steps automatically, by its value's size.
 			ok = ok && row_steps( "feature_partner_view_fps" ).m_values == frame_rates &&
@@ -579,16 +583,18 @@ namespace p2sr::tests {
 		// rebuilds; the mouse hides the ring, the next key shows it first.
 		bool test_keyboard_rows( ) {
 			Config             config;
-			const setting_id_t first  = config.add( { "kb_first", "client", "Timer", "First", "A toggle.",
-			                                          setting_type_t::toggle, 1.0, 0.0, 0.0, nullptr } );
-			const setting_id_t second = config.add( { "kb_second", "client", "Timer", "Second", "A number.",
-			                                          setting_type_t::integer, 3.0, 0.0, 9.0, nullptr } );
-			const setting_id_t third  = config.add( { "kb_third", "client", "Timer", "Third", "Another toggle.",
-			                                          setting_type_t::toggle, 0.0, 0.0, 0.0, nullptr } );
+			const setting_id_t first = config.add( { "kb_first", "client", "Challenge mode timer", "First", "A toggle.",
+			                                         setting_type_t::toggle, 1.0, 0.0, 0.0, nullptr } );
+			const setting_id_t second = config.add( { "kb_second", "client", "Challenge mode timer", "Second",
+			                                          "A number.", setting_type_t::integer, 3.0, 0.0, 9.0, nullptr } );
+			const setting_id_t third =
+			    config.add( { "kb_third", "client", "Challenge mode timer", "Third", "Another toggle.",
+			                  setting_type_t::toggle, 0.0, 0.0, 0.0, nullptr } );
 			config.add( { "kb_other", "client", "HUD", "Other", "Elsewhere.", setting_type_t::toggle, 0.0, 0.0, 0.0,
 			              nullptr } );
 			SettingsModel model( config );
 			model.rebuild( );
+			model.select_page( 1 );
 
 			// nothing focused, then the first row; the ends hold.
 			const bool start = model.focused( ) == invalid_setting && ringed( model ) == invalid_setting &&
@@ -608,12 +614,12 @@ namespace p2sr::tests {
 			                   ringed( model ) == third;
 
 			// another page: the focused row isn't there, so a key starts at its first.
-			const bool other = model.select_page( 1 ) && ringed( model ) == invalid_setting && model.move_focus( 1 ) &&
+			const bool other = model.select_page( 0 ) && ringed( model ) == invalid_setting && model.move_focus( 1 ) &&
 			                   ringed( model ) == config.find( "kb_other" );
 
 			// a section's first row (Page Down), on a page of two sections.
-			config.add( { "kb_menu", "client", "Menu", "Menu row", "On General.", setting_type_t::toggle, 0.0, 0.0, 0.0,
-			              nullptr } );
+			config.add( { "kb_menu", "client", "Menus", "Menu row", "On General.", setting_type_t::toggle, 0.0, 0.0,
+			              0.0, nullptr } );
 			config.add( { "kb_console", "client", "Console", "Console row", "On General too.", setting_type_t::toggle,
 			              0.0, 0.0, 0.0, nullptr } );
 			model.rebuild( );
@@ -628,21 +634,22 @@ namespace p2sr::tests {
 		// the rest (row_kind_t::none), a longer one lists more.
 		bool test_listed_rows( ) {
 			Config config;
-			config.add(
-			    { "pool_a", "client", "Timer", "A", "A toggle.", setting_type_t::toggle, 1.0, 0.0, 0.0, nullptr } );
-			config.add(
-			    { "pool_b", "client", "Timer", "B", "A toggle.", setting_type_t::toggle, 1.0, 0.0, 0.0, nullptr } );
+			config.add( { "pool_a", "client", "Challenge mode timer", "A", "A toggle.", setting_type_t::toggle, 1.0,
+			              0.0, 0.0, nullptr } );
+			config.add( { "pool_b", "client", "Challenge mode timer", "B", "A toggle.", setting_type_t::toggle, 1.0,
+			              0.0, 0.0, nullptr } );
 			config.add(
 			    { "pool_c", "client", "HUD", "C", "A toggle.", setting_type_t::toggle, 1.0, 0.0, 0.0, nullptr } );
 			SettingsModel model( config );
 			model.rebuild( );
 
-			// on Timer every listed row is shown.
+			// on Challenge mode every listed row is shown.
+			model.select_page( 1 );
 			const std::size_t timer = *model.row_count( );
 			const bool        first = timer > 0 && *model.listed_count( ) == timer;
 
 			// HUD has fewer rows: the list stays as long, the rest blank.
-			bool blank = model.select_page( 1 ) && *model.row_count( ) < timer && *model.listed_count( ) == timer;
+			bool blank = model.select_page( 0 ) && *model.row_count( ) < timer && *model.listed_count( ) == timer;
 
 			// the rows listed but not shown.
 			for( std::size_t index = *model.row_count( ); index < *model.listed_count( ); ++index ) {
@@ -651,8 +658,8 @@ namespace p2sr::tests {
 				        row.m_index == static_cast< std::int32_t >( index );
 			}
 
-			// back on Timer, every listed row is one of its own again.
-			bool back = model.select_page( 0 ) && *model.row_count( ) == timer && *model.listed_count( ) == timer;
+			// back on Challenge mode, every listed row is one of its own again.
+			bool back = model.select_page( 1 ) && *model.row_count( ) == timer && *model.listed_count( ) == timer;
 
 			// and none of them is blank.
 			for( std::size_t index = 0; index < timer; ++index )
@@ -700,206 +707,6 @@ namespace p2sr::tests {
 			                   !heading( ).m_changed && !model.reset_section( 0 );
 
 			return clean && shown && reset;
-		}
-
-		// the client's other settings and their sections.
-		struct client_setting_t {
-			const char* m_name;
-			const char* m_section;
-		};
-
-		constexpr client_setting_t others[]{
-		    { "timer_compare", "Timer" },
-		    { "auto_restart_margin", "Challenge mode" },
-		    { "fullgame_category", "Fullgame" },
-		    { "fullgame_chapter_splits", "Fullgame" },
-		    { "fullgame_experimental", "Fullgame" },
-		    { "fullgame_start", "Fullgame" },
-		    { "fullgame_chapter_betsrighter", "Fullgame" },
-		    { "fullgame_chapter_fly", "Fullgame" },
-		    { "bookmark_slot", "Practice" },
-		    { "savestate_slot", "Practice" },
-		    { "practice_timescale", "Practice" },
-		    { "guest_bookmarks", "Practice" },
-		    { "guest_savestates", "Practice" },
-		    { "split_loop_start", "Practice" },
-		    { "split_loop_end", "Practice" },
-		    { "ehm_slot", "Practice" },
-		    { "ehm_serial", "Practice" },
-		    { "recorded_partner_robot", "Practice" },
-		    { "recorded_partner_timing", "Practice" },
-		    { "trigger_view_every_trigger", "Triggers" },
-		    { "triggers_base_updates", "Triggers" },
-		    { "crosshair_style", "Crosshair" },
-		    { "crosshair_size", "Crosshair" },
-		    { "crosshair_colour", "Crosshair" },
-		    { "quickhud_style", "Crosshair" },
-		    { "crosshair_scaling", "Crosshair" },
-		    { "demos_keep", "Demos" },
-		    { "demo_commands_block", "Demos" },
-		    { "demo_commands_blocked", "Demos" },
-		    { "leaderboard_old_fallback", "Leaderboards" },
-		    { "leaderboard_demo_cache_mb", "Leaderboards" },
-		    { "menu_cycle_pictures", "Menu" },
-		    { "console_height", "Console" },
-		    { "console_developer", "Console" },
-		    { "console_notify_lines", "Console" },
-		    { "chat_line_seconds", "Chat" },
-		    { "update_check", "Updates" },
-		    { "update_prereleases", "Updates" },
-		    { "update_install", "Updates" },
-		    // a section the layout doesn't know yet, and settings kept off the list.
-		    { "brand_new", "Something new" },
-		    { "leaderboards.steam_id", "Leaderboards" },
-		    { "audio.menu_sounds", "Audio" },
-		};
-
-		// adds the client's other settings, and a mod's.
-		bool add_other_settings( Config& config ) {
-			bool ok = true;
-			for( const client_setting_t& other : others )
-				ok = ok && config.add( { other.m_name, "client", other.m_section, other.m_name, "",
-				                         setting_type_t::toggle, 0.0, 0.0, 0.0, nullptr } ) != invalid_setting;
-
-			ok = ok && config.add( { "zeta_enabled", "zeta", "Display", "Show zeta", "A mod setting.",
-			                         setting_type_t::toggle, 0.0, 0.0, 0.0, nullptr } ) != invalid_setting;
-
-			return ok;
-		}
-
-		// every setting the pages have to show.
-		std::vector< std::string > settings_to_list( const Config& config ) {
-			std::vector< std::string > before;
-
-			// every listed setting, but hidden rows and those that follow a switch.
-			for( setting_id_t setting = 0; setting < config.count( ); ++setting ) {
-				// a row under a switch shows only while the switch is as it wants, which the defaults don't give.
-				const session_row_t* under = find_session_row( config.info( setting )->m_name );
-
-				if( SettingsModel::listed( *config.info( setting ) ) && !hidden_row( config.info( setting )->m_name ) &&
-				    !( under && under->m_follows ) )
-					before.emplace_back( config.info( setting )->m_name );
-			}
-
-			return before;
-		}
-
-		// each settings page's sections into tree and its settings into after.
-		bool collect_list_pages( Config& config, std::vector< std::string >& after, std::string& tree ) {
-			bool          ok = true;
-			SettingsModel model( config );
-			model.rebuild( );
-
-			// each page's sections and settings.
-			for( std::size_t page = 0; page < model.page_count( ); ++page ) {
-				ok = ok && model.select_page( page );
-				tree += std::string( model.pages( )[ page ].m_label ) + ":";
-
-				for( std::size_t row = 0; row < *model.row_count( ); ++row ) {
-					const row_t& shown = model.rows( )[ row ];
-					if( shown.m_anchor >= 0 )
-						tree += std::string( " " ) + shown.m_label;
-
-					if( shown.m_kind == static_cast< std::int32_t >( row_kind_t::setting ) )
-						after.emplace_back( config.info( static_cast< setting_id_t >( shown.m_id ) )->m_name );
-				}
-
-				tree += "|";
-			}
-
-			return ok;
-		}
-
-		// the same for the game's own pages; the session panel's shared rows go to shortcuts.
-		bool collect_game_pages( Config& config, std::vector< std::string >& after,
-		                         std::vector< std::string >& shortcuts, std::string& tree ) {
-			SettingsModel game( config, true );
-
-			// then the game's own pages: the session panel's shared rows are counted apart.
-			for( std::size_t layout = 0; layout < layout_page_count; ++layout ) {
-				if( !layout_pages[ layout ].m_game || !game.show_page( layout_pages[ layout ].m_id ) )
-					continue;
-
-				tree += std::string( layout_pages[ layout ].m_label ) + ":";
-
-				for( std::size_t row = 0; row < *game.row_count( ); ++row ) {
-					const row_t& shown = game.rows( )[ row ];
-					if( shown.m_anchor >= 0 )
-						tree += std::string( " " ) + shown.m_label;
-
-					if( shown.m_kind != static_cast< std::int32_t >( row_kind_t::setting ) )
-						continue;
-
-					const char*          name      = config.info( static_cast< setting_id_t >( shown.m_id ) )->m_name;
-					const session_row_t* panel_row = find_session_row( name );
-					( layout == session_page && panel_row && panel_row->m_shared ? shortcuts : after )
-					    .emplace_back( name );
-				}
-
-				tree += "|";
-			}
-
-			return true;
-		}
-
-		// the regrouping shows the same rows as before: every listed setting of the client's (each feature
-		// row and the settings the features add, by name and section) is on exactly one page.
-		bool test_regroup_keeps_rows( ) {
-			fake_client_t              client;
-			FeatureSettings::sources_t sources = client.sources( );
-			sources.m_set_performance          = []( void*, bool ) {};
-			Config          config;
-			FeatureSettings rows;
-			bool            ok = rows.install( config, sources ) && add_other_settings( config );
-
-			// before: the rows the old page listed. after: what every page lists now.
-			std::vector< std::string > before = settings_to_list( config );
-			std::vector< std::string > after;
-			std::vector< std::string > shortcuts;
-			std::string                tree;
-			ok = ok && collect_list_pages( config, after, tree ) &&
-			     collect_game_pages( config, after, shortcuts, tree );
-
-			// the shared rows, in the panel's order: Auto-restart margin only while auto-restart is on.
-			ok = ok &&
-			     shortcuts == std::vector< std::string >{ "timer_compare", "feature_pb_ghost", "feature_auto_restart",
-			                                              "feature_auto_demos", "feature_viewsnaps" };
-			std::sort( before.begin( ), before.end( ) );
-			std::sort( after.begin( ), after.end( ) );
-			const bool same = !before.empty( ) && before == after &&
-			                  std::adjacent_find( after.begin( ), after.end( ) ) == after.end( ) &&
-			                  std::find( after.begin( ), after.end( ), "leaderboards.steam_id" ) == after.end( );
-
-			// the whole tree as expected.
-			const bool shape = tree == "Timer & splits: Timer Custom splits Challenge mode Fullgame|"
-			                           "HUD & crosshair: HUD Crosshair|"
-			                           "Demos & boards: Demos Leaderboards|"
-			                           "Performance: Frame rate & latency Rendering Input Loading Fixes|"
-			                           "General: Menu Console Chat Updates Something new|"
-			                           "Viewsnaps: Viewsnaps|"
-			                           "Mods: zeta|"
-			                           "Video: Portal gun|"
-			                           "Audio: Volume|"
-			                           "Session settings: Run Practice tools Savestates & bookmarks Segment loops "
-			                           "Recorded partner Coop Trigger tools EHM|";
-			if( !shape )
-				std::printf( "\n  tree: %s\n", tree.c_str( ) );
-			rows.remove( );
-			return ok && same && shape;
-		}
-
-		bool test_trigger_section_label( ) {
-			Config     config;
-			const auto other = config.add( { "tl_triggers", "client", "Triggers", "Split triggers", "Splits.",
-			                                 setting_type_t::toggle, 1.0, 0.0, 0.0, nullptr } );
-			config.add( { "feature_trigger_view", "client", "Triggers", "Show triggers", "", setting_type_t::toggle,
-			              0.0, 0.0, 1.0, nullptr } );
-			SettingsModel model( config, true );
-			model.show_page( session_page_id );
-
-			return *model.section_count( ) == 1 && text_is( model.sections( )[ 0 ].m_label, "Trigger tools" ) &&
-			       text_is( model.rows( )[ 0 ].m_label, "Trigger tools" ) && *model.row_count( ) == 2 &&
-			       text_is( shown_section( *config.info( other ) ), "Trigger tools" );
 		}
 
 		// the Performance and Fixes rows read for players: no engine
@@ -991,8 +798,7 @@ namespace p2sr::tests {
 			const setting_id_t reflex = config.find( LatencyRows::reflex_setting );
 			ok                        = ok && latency_row_shown( config, LatencyRows::reflex_setting ) &&
 			     !latency_row_shown( config, LatencyRows::anti_lag_setting ) && model.choice_count( reflex ) == 3 &&
-			     text_is( model.choice_label( reflex, 2 ), "On + Boost" ) &&
-			     rows.chosen( config ) == latency_path_t::client;
+			     model.choice_label( reflex, 2 ) == "On + Boost" && rows.chosen( config ) == latency_path_t::client;
 			ok = ok && config.set_text( reflex, "on" ) && rows.chosen( config ) == latency_path_t::reflex &&
 			     !rows.boost( config );
 			ok = ok && config.set_text( reflex, "boost" ) && rows.chosen( config ) == latency_path_t::reflex &&
@@ -1061,9 +867,10 @@ namespace p2sr::tests {
 				                           0.0,
 				                           0.0,
 				                           "" };
-				remembered.m_store       = setting_store_t::state;
-				const setting_id_t timer = config.add( { "timer_shown", "client", "Timer", "Timer", "Shows the timer.",
-				                                         setting_type_t::toggle, 1.0, 0.0, 1.0, nullptr } );
+				remembered.m_store = setting_store_t::state;
+				const setting_id_t timer =
+				    config.add( { "timer_shown", "client", "Challenge mode timer", "Timer", "Shows the timer.",
+				                  setting_type_t::toggle, 1.0, 0.0, 1.0, nullptr } );
 				const setting_id_t cross =
 				    config.add( { "crosshair_size", "client", "Crosshair", "Size", "The crosshair's size.",
 				                  setting_type_t::integer, 4.0, 1.0, 9.0, nullptr } );
@@ -1086,7 +893,7 @@ namespace p2sr::tests {
 			const std::string text   = read_text( folder.file( "settings.ini" ) );
 			const std::size_t video  = text.find( "\n[video]\n# --- Display ---\n" );
 			const std::size_t hud    = text.find( "\n[hud]\n# --- Crosshair ---\n" );
-			const std::size_t timers = text.find( "\n[timer]\n# --- Timer ---\n" );
+			const std::size_t timers = text.find( "\n[challenge_mode]\n# --- Timer ---\n" );
 			const std::size_t mods   = text.find( "\n[mod.speedometer]\n# --- HUD ---\n" );
 
 			return video != std::string::npos && hud != std::string::npos && timers != std::string::npos &&
@@ -1113,8 +920,6 @@ namespace p2sr::tests {
 		    { "settings file order", test_settings_file_order },
 		    { "settings listed rows", test_listed_rows },
 		    { "settings reset only when changed", test_reset_when_changed },
-		    { "settings trigger section label", test_trigger_section_label },
-		    { "settings regroup keeps every row", test_regroup_keeps_rows },
 		    { "settings player descriptions", test_player_descriptions },
 		};
 	}

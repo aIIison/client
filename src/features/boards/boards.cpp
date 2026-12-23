@@ -455,7 +455,7 @@ namespace p2sr::boards {
 		map_board_t* board = enabled_board( map );
 		if( !board ) {
 			copy_text( panel.m_note, m_enabled ? "This chamber has no board"
-			                                   : "The boards are switched off (Settings, leaderboards)" );
+			                                   : "The boards are switched off (Settings, Demos & boards)" );
 
 			return;
 		}

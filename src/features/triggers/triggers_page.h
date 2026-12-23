@@ -11,9 +11,9 @@
 #include <string>
 #include <vector>
 
-// the Triggers page in Settings: every map with a trigger set in user data, which set is active (the player's own or
-// the base set), and what can be done with it: revert, export for SAR, edit. it changes no gameplay, so it works in
-// both modes. game thread, never per frame.
+// the Split triggers page in Settings: its settings, then every map with a trigger set in user data, the player's own
+// and the community's (the base sets), and what can be done with one: edit, revert, make it yours. it changes no
+// gameplay, so it works in both modes. game thread, never per frame.
 namespace p2sr::triggers {
 	// one map's sets in user data.
 	struct set_entry_t {
@@ -31,28 +31,24 @@ namespace p2sr::triggers {
 	// user file or it couldn't be deleted.
 	bool revert_to_base( const char* user_data, const char* map, std::string& error );
 
-	// <user data>/triggers/export/<map>.cfg: the user's set for map in SAR's syntax (export_sar), for people who still
-	// time with SAR. path is the file written. false with the reason when there is no readable user set or the file
-	// couldn't be written.
-	bool export_user_set( const char* user_data, const char* map, std::string& path, std::string& error );
+	// Make it yours: the map's base set copied to triggers/user/<map>.triggers.json. false with the reason when
+	// there is a user file already, no base file, or it couldn't be written.
+	bool make_yours( const char* user_data, const char* map, std::string& error );
 
 	// one map as RML binds it (plain fields, fixed buffers).
 	struct page_row_t {
-		std::int32_t m_index;       // for revert( index ) and export( index )
-		bool         m_user;        // the user's set is active: it can be reverted and exported
-		bool         m_base;        // a base set is there
-		bool         m_current;     // the map loaded now
-		bool         m_first_base;  // the first base set, under the base sets' heading (the player's own come first)
+		std::int32_t m_index;    // for edit( index ), revert( index ) and so on
+		bool         m_user;     // the user's set is active: it can be edited and reverted
+		bool         m_current;  // the map loaded now
 		char         m_map[ 64 ];
 		char         m_title[ 64 ];    // the chamber's name, or the map
-		char         m_state[ 32 ];    // "Your set" or "Base set"
-		char         m_detail[ 96 ];   // the base set's commit, and whether it is overridden
-		char         m_revert[ 16 ];   // "Revert to base", or "Delete" with no base set to go back to
+		char         m_detail[ 96 ];   // "5 splits. Loaded now."
+		char         m_revert[ 16 ];   // "Revert", or "Delete" with no base set to go back to
 		char         m_confirm[ 96 ];  // what the second press does
 	};
 
-	// the row for one entry; commit is the base set's (may be empty).
-	void page_row( const set_entry_t& entry, const char* commit, const char* current_map, page_row_t& row ) noexcept;
+	// the row for one entry, whose set has this many splits.
+	void page_row( const set_entry_t& entry, std::size_t splits, const char* current_map, page_row_t& row ) noexcept;
 
 	struct page_sources_t {
 		Ui*                       m_ui;
@@ -61,8 +57,8 @@ namespace p2sr::triggers {
 		const char*               m_user_data;  // copied
 		const game_state_t*       m_state;      // the map loaded now; may be null
 
-		// the map loaded now got another set (its user file was deleted):
-		// the matcher and the overlay read it again. may be null.
+		// the map loaded now got another set (its user file was made or deleted): the matcher and the overlay read it
+		// again. may be null.
 		void ( *m_reload )( void* context );
 
 		// opens the trigger editor on the map loaded now, closing Settings
@@ -80,8 +76,10 @@ namespace p2sr::triggers {
 		static constexpr const char* document   = "screens/triggers/triggers.rml";
 		static constexpr std::size_t max_rows{ 512 };
 
-		// the sub-sections: the player's own sets (0), then the base sets (1).
-		static constexpr std::int32_t section_count{ 2 };
+		// the page's sections: Splitting, whose rows are settings, then the two lists.
+		static constexpr std::int32_t section_count{ 3 };
+		static constexpr std::int32_t yours_section{ 1 };
+		static constexpr std::int32_t community_section{ 2 };
 
 		TriggersPage( ) = default;
 		~TriggersPage( );
@@ -96,13 +94,14 @@ namespace p2sr::triggers {
 		// list the folders again and show them.
 		void refresh( );
 
-		// the row's buttons; false for a row without a user set or when the
-		// file couldn't be deleted or written (notice( ) says why). Revert
-		// asks first: ask_revert shows the row's confirm, which calls revert.
+		// Revert on a row of the player's own: ask_revert shows the row's question, whose button calls revert. false
+		// for another row or when the file couldn't be deleted (a toast says why).
 		bool ask_revert( std::size_t index );
 		void cancel_revert( );
 		bool revert( std::size_t index );
-		bool export_set( std::size_t index );
+
+		// Make it yours on a community row: a copy to edit, used from then on.
+		bool make_yours( std::size_t index );
 
 		// the row being confirmed, -1 for none.
 		std::int32_t confirming( ) const noexcept {
@@ -110,7 +109,7 @@ namespace p2sr::triggers {
 		}
 
 		// Edit on a row: the editor, for the map loaded now only. false for
-		// another map's row (the notice says to load it) or when refused.
+		// another map's row (a toast says to load it) or when refused.
 		bool edit( std::size_t index );
 
 		// Make a set for this map: the editor on the map loaded now, which
@@ -120,10 +119,8 @@ namespace p2sr::triggers {
 		bool open( );
 		void close( );
 
-		// a key on the page (ui_key): Escape takes back a confirm, else
-		// leaves; Page Up and Page Down scroll to the other sub-section, then
-		// go on to the pages around.
-		void key( std::int32_t key );
+		// a key on the page (ui_key): Escape takes back a question first, the rest is as on Settings' list.
+		void key( std::int32_t key, bool shift, bool control );
 
 		const page_row_t* rows( ) const noexcept {
 			return m_rows.data( );
@@ -133,23 +130,25 @@ namespace p2sr::triggers {
 			return m_count;
 		}
 
-		const char* notice( ) const noexcept {
-			return m_notice;
-		}
-
 	private:
 		void bind_events( model_binder_t& bind );
+
+		// the page and its rows in Settings' search (settings::search_source_t).
+		bool add_to_settings( settings::SettingsScreen& settings );
+		void search_entries( settings::search_add_fn_t add, void* sink ) const;
+		bool show_search_entry( std::int32_t section, std::int32_t item );
+
+		void opened( );
 		void on_map_loaded( const map_loaded_event_t& event );
 
-		// a row's buttons in the document.
-		void on_revert( std::int32_t index );
-		void on_edit( std::int32_t index );
-		void on_export( std::int32_t index );
+		// Revert's button: the first press asks, the second reverts.
+		void revert_pressed( std::size_t index );
 
-		// one bound value changed.
-		void dirty( const char* name );
+		// the row's set changed on disk: the map being played follows at once.
+		void set_changed( std::size_t index );
 
 		const char* current_map( ) const noexcept;
+		void        dirty( const char* name );
 
 		page_sources_t m_sources{ };
 		std::string    m_user_data;
@@ -159,12 +158,10 @@ namespace p2sr::triggers {
 		// pointer to them stays valid; too big for a Client on a test's stack.
 		std::vector< page_row_t > m_rows;
 		std::size_t               m_count{ };
-		char                      m_status[ 64 ]{ };
-		char                      m_notice[ 320 ]{ };
-		char                      m_folder[ 260 ]{ };
 		std::int32_t              m_confirm{ -1 };
-		std::int32_t              m_yours{ };     // rows that are the player's own sets
-		bool                      m_can_make{ };  // a map is loaded and it has no set: Make a set shows
+		std::int32_t              m_yours{ };         // rows that are the player's own sets, listed first
+		bool                      m_can_make{ };      // a map without a set is loaded: Make a set shows
+		char                      m_loaded[ 64 ]{ };  // that map's name
 		bool                      m_listening{ };
 	};
 }

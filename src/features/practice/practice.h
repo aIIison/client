@@ -20,7 +20,7 @@
 namespace p2sr::practice {
 	// ---- settings -------------------------------------------------------------------
 
-	// the bookmark slot and the practice timescale, for the keys on the Controls page.
+	// the bookmark slot and the practice timescale, for the keys on the Keys & mouse page.
 	inline constexpr const char* bookmark_slot_setting{ "bookmark_slot" };
 	inline constexpr const char* timescale_setting{ "practice_timescale" };
 
@@ -170,7 +170,7 @@ namespace p2sr::practice {
 		// (a split name may be "first", or "next" for the end: see SplitZones)
 		void segment( int count, const char* const* arguments, print_fn_t print, void* context );
 
-		// p2sr_practice <action>, what a key on the Controls page runs, with the slots,
+		// p2sr_practice <action>, what a key on the Keys & mouse page runs, with the slots,
 		// timescale and split zones from Settings. what it did is printed and
 		// toasted. false for an unknown action.
 		bool action( const char* name );

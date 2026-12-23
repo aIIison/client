@@ -15,7 +15,29 @@ namespace p2sr::settings {
 		    { "index", ui_value_t::integer, offsetof( page_t, m_index ), 0 },
 		    { "id", ui_value_t::text, offsetof( page_t, m_id ), sizeof( page_t::m_id ) },
 		    { "label", ui_value_t::text, offsetof( page_t, m_label ), sizeof( page_t::m_label ) },
+		    { "group", ui_value_t::text, offsetof( page_t, m_group ), sizeof( page_t::m_group ) },
 		};
+
+		// the caption of a group goes over the first of its pages that is there.
+		void caption_groups( page_t* pages, std::size_t count ) {
+			const char* group = "";
+			std::size_t next  = 0;
+
+			for( std::size_t place = 0; place < count; ++place ) {
+				const std::size_t page   = layout_page( pages[ place ].m_id );
+				bool              starts = false;
+
+				for( ; next < layout_page_count && next <= page; ++next ) {
+					if( !layout_pages[ next ].m_group )
+						continue;
+
+					group  = layout_pages[ next ].m_group;
+					starts = true;
+				}
+
+				copy_text( pages[ place ].m_group, starts ? group : "" );
+			}
+		}
 	}
 
 	void SettingsScreen::publish_navigation( ) {
@@ -37,10 +59,10 @@ namespace p2sr::settings {
 			targets[ count++ ] = { false, index };
 		}
 
-		// in nav_order; pages it doesn't tell apart stay in the order they were added in.
+		// in the layout's order; pages it doesn't name stay last, in the order they were added in.
 		for( std::size_t place = 1; place < count; ++place ) {
 			for( std::size_t at = place; at > 0; --at ) {
-				if( nav_rank( nav[ at - 1 ].m_id ) <= nav_rank( nav[ at ].m_id ) )
+				if( layout_page( nav[ at - 1 ].m_id ) <= layout_page( nav[ at ].m_id ) )
 					break;
 
 				std::swap( nav[ at - 1 ], nav[ at ] );
@@ -50,6 +72,8 @@ namespace p2sr::settings {
 
 		for( std::size_t place = 0; place < count; ++place )
 			nav[ place ].m_index = static_cast< std::int32_t >( place );
+
+		caption_groups( nav.data( ), count );
 
 		m_nav_targets = targets;
 
@@ -341,7 +365,9 @@ namespace p2sr::settings {
 
 	bool SettingsScreen::select_on_page( const char* label, bool instant ) {
 		for( std::size_t index = 0; index < *m_model.section_count( ); ++index ) {
-			if( std::strcmp( m_model.sections( )[ index ].m_label, label ) == 0 && m_model.select( index, instant ) )
+			const bool named = std::strcmp( m_model.section_id( index ), label ) == 0 ||
+			                   std::strcmp( m_model.sections( )[ index ].m_label, label ) == 0;
+			if( named && m_model.select( index, instant ) )
 				return true;
 		}
 
@@ -370,6 +396,11 @@ namespace p2sr::settings {
 		return true;
 	}
 
+	bool SettingsScreen::show_page( const char* id ) {
+		const page_t* page = added_page( id );
+		return page && show( static_cast< std::int32_t >( page - m_pages.data( ) ) );
+	}
+
 	bool SettingsScreen::show( std::int32_t page, std::int32_t subsection ) {
 		if( page < -1 || page >= static_cast< std::int32_t >( m_page_count ) )
 			return false;
@@ -395,6 +426,13 @@ namespace p2sr::settings {
 			jump( slot, subsection, -1, true );
 		}
 
-		return added ? m_ui.open( added->m_screen ) : open( );
+		if( !added )
+			return open( );
+
+		// the navigation beside it lists the pages as they are now.
+		refresh( );
+		publish_navigation( );
+
+		return m_ui.open( added->m_screen );
 	}
 }

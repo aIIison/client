@@ -6,6 +6,7 @@
 #include "game_options/old_keys.h"
 #include "settings/settings_keys.h"
 #include "screen_input.h"
+#include "settings/settings_model.h"
 #include "settings/settings_screen.h"
 
 #include <cstdio>
@@ -27,8 +28,6 @@ namespace p2sr::tests {
 	using game_options::option_kind_t;
 
 	using game_options::option_row_t;
-
-	using game_options::page_t;
 
 	using game_options::sources_t;
 
@@ -150,6 +149,7 @@ namespace p2sr::tests {
 		return game;
 	}
 
+	// a key row by its label; null for none.
 	inline const option_row_t* row_of( const GameOptionsModel& model, const char* label ) {
 		for( std::size_t index = 0; index < *model.row_count( ); ++index ) {
 			if( !model.rows( )[ index ].m_heading && std::strcmp( model.rows( )[ index ].m_label, label ) == 0 )
@@ -169,10 +169,51 @@ namespace p2sr::tests {
 		return nullptr;
 	}
 
+	// a key option's keys as their names for people show them ("" for none).
+	inline bool keys_are( const GameOptionsModel& model, const char* command, const char* keys ) {
+		const std::string shown = model.key_labels_of( command );
+		if( shown != keys ) {
+			std::printf( "\n  %s has '%s', expected '%s'\n", command, shown.c_str( ), keys );
+			return false;
+		}
+
+		return true;
+	}
+
+	// a value option by its row's label; option_count( ) for none.
+	inline std::size_t option_of( const GameOptionsModel& model, const char* label ) {
+		for( std::size_t option = 0; option < GameOptionsModel::option_count( ); ++option ) {
+			std::size_t     found{ };
+			settings::row_t row{ };
+
+			if( !model.find_row( model.name_of( option ), found ) )
+				continue;
+
+			model.fill_row( found, row );
+			if( std::strcmp( row.m_label, label ) == 0 )
+				return found;
+		}
+
+		return GameOptionsModel::option_count( );
+	}
+
+	// its row's id on Settings' list.
+	inline setting_id_t game_row_id( std::size_t option ) {
+		return settings::game_row_base + static_cast< setting_id_t >( option );
+	}
+
+	// that option's row as Settings shows it; a blank one for none.
+	inline settings::row_t value_row( const GameOptionsModel& model, const char* label ) {
+		settings::row_t row{ };
+		model.fill_row( option_of( model, label ), row );
+
+		return row;
+	}
+
 	inline bool value_is( const GameOptionsModel& model, const char* label, const char* value ) {
-		const option_row_t* row = row_of( model, label );
-		if( !row || std::strcmp( row->m_value, value ) != 0 ) {
-			std::printf( "\n  %s shows '%s', expected '%s'\n", label, row ? row->m_value : "(no row)", value );
+		const settings::row_t row = value_row( model, label );
+		if( std::strcmp( row.m_value, value ) != 0 ) {
+			std::printf( "\n  %s shows '%s', expected '%s'\n", label, row.m_value, value );
 			return false;
 		}
 
@@ -189,12 +230,6 @@ namespace p2sr::tests {
 		std::string printed;
 		const char* refresh[]{ "p2sr_options", "refresh" };
 		screen.command( 2, refresh, append_line, &printed );
-	}
-
-	// the option a row with this label shows; option_count( ) for none.
-	inline std::size_t option_of( const GameOptionsModel& model, const char* label ) {
-		const option_row_t* row = row_of( model, label );
-		return row ? static_cast< std::size_t >( row->m_id ) : GameOptionsModel::option_count( );
 	}
 
 	// feature row sources that do nothing, everything available.

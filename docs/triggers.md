@@ -53,7 +53,7 @@ with `upstream.json` naming that commit and its committer date (unix seconds).
 ### Updating online
 
 After installing, the same worker checks upstream for a newer commit (`update_base`), unless
-**Settings → Timer & splits → Custom splits → Update the community trigger sets** (`triggers_base_updates`, on by
+**Settings → Split triggers → Keep community sets up to date** (`triggers_base_updates`, on by
 default) is off; then the client makes no request at all.
 
 - **At most once a day.** `<user data>/triggers/update.json` keeps the time of the last check.
@@ -82,7 +82,7 @@ default) is off; then the client makes no request at all.
 
 Everything here is in `src/features/triggers/`: `trigger_editor.h` is the editing logic (pure,
 unit tested), `trigger_tools.h` the editor panel, the world overlay and `p2sr_trigger`, and
-`triggers_page.h` the Triggers page.
+`triggers_page.h` the Split triggers page.
 
 ### The trigger editor (Practice mode)
 
@@ -91,7 +91,7 @@ nothing until its bind or button opens it, so it is always on. In Run mode the b
 `p2sr_trigger` refuse with the practice tools' message, and switching to Run mode while editing
 stops the edit.
 
-The two keys are binds on the Controls page (*Triggers → Trigger editor*), for `p2sr_trigger edit`
+The two keys are binds on the Keys & mouse page (*Triggers → Trigger editor*), for `p2sr_trigger edit`
 and `p2sr_trigger zone`. F7 and F8 are only their defaults (moved over once from the old key
 settings, `game_options/old_keys.h`).
 
@@ -141,7 +141,7 @@ selected rule; players use the keys and the panel.
 
 While editing, every zone, portal and jump rule of the set is drawn in the world with its
 name: zones in mint, portal zones in orange, the selected rule in the accent blue with its handles. With
-the `trigger_view` row on (practice only; *Settings → Practice → Trigger tools → Show triggers*), the loaded map's set is drawn
+the `trigger_view` row on (practice only; *Settings → Practice → Tools → Show triggers*), the loaded map's set is drawn
 the same way while not editing, from the map's load, hit or not. The overlay uses the engine
 bridge's world drawing, whose shapes stay until cleared: it is redrawn only when a map loads or
 the set, the selection or a switch changes, and cleared when the level ends, so nothing of a
@@ -171,15 +171,14 @@ the ones this attempt reached with their time and delta, the others with the com
 time. A restart clears the marks until the next attempt starts. Without a set it lists the
 comparison's splits and this attempt's, as before.
 
-### The Triggers page (Settings)
+### The Split triggers page (Settings)
 
 Lists every map with a set in user data: which set is active (*Your set* or *Base set*), the
-base set's commit, and *Loaded now* for the current map. Both buttons work in Run mode too:
+base set's commit, and *Loaded now* for the current map. Its buttons work in Run mode too:
 
-- **Revert to base** deletes only your file for that map; the base set (if any) is active
-  again, at once for the loaded map.
-- **Export for SAR** writes your set in SAR's syntax (`export_sar`) to
-  `<user data>/triggers/export/<map>.cfg`.
+- **Make it yours** copies the community's set for that map to your own file, to edit.
+- **Revert** deletes only your file for that map, after a question under its row; the base set (if
+  any) is active again, at once for the loaded map.
 
 ## The format
 
@@ -275,10 +274,8 @@ sar_on_load cond "var:__mtriggers_enable=1 & map=mp_coop_doors" sar_speedrun_cat
 - Anything else (another command, an unknown option, a rule for other maps than its
   category) is refused with its line number, never dropped silently.
 
-`export_sar` writes a set back in the same form. Import followed by export gives the same
-commands with the same options (their order may differ). Every category file in the pinned
-portal2-mtriggers commit round-trips; the tests check the copies in `tests/data/triggers/`,
-and the whole set when a checkout is in `.tools/portal2-mtriggers`.
+The tests import the copies in `tests/data/triggers/`, and the whole pinned set when a checkout is
+in `.tools/portal2-mtriggers`.
 
 ## Split times for a recorded run (#256, #356)
 

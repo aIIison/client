@@ -2,150 +2,420 @@
 
 #include "session_rows.h"
 
-#include <algorithm>
 #include <cstring>
 #include <iterator>
 
 // which page and section each row shows on, and in what order.
 namespace p2sr::settings {
 	namespace {
-		// each shown section's page, in the order the pages list them.
-		struct layout_section_t {
-			const char* m_section;
-			std::size_t m_page;
+		constexpr shown_as_t slider{ shown_as_t::slider };
+		constexpr shown_as_t advanced{ shown_as_t::advanced };
+		constexpr shown_as_t advanced_slider{ shown_as_t::advanced_slider };
+
+		// -- Video --
+
+		constexpr layout_row_t display_rows[]{
+		    { "display_mode" },
+		    { "resolution" },
+		    { "mat_viewportscale", slider },
+		    { "mat_vsync" },
 		};
 
-		constexpr layout_section_t layout_sections[]{
-		    { "Timer", timer_page },
-		    { "Custom splits", timer_page },
-		    { "Challenge mode", timer_page },
-		    { "Fullgame", timer_page },
-		    { "Coop", timer_page },
-		    { "Viewsnaps", viewsnaps_page },
-		    { "Practice tools", practice_page },
-		    { "HUD", hud_page },
-		    { "Crosshair", hud_page },
-		    { "Demos", demos_page },
-		    { "Leaderboards", demos_page },
-		    { "Frame rate & latency", performance_page },
-		    { "Rendering", performance_page },
-		    { "Input", performance_page },
-		    { "Loading", performance_page },
-		    { "Fixes", performance_page },
-
-		    { "Interface", general_page },
-		    { "Menu", general_page },
-		    { "Console", general_page },
-		    { "Chat", general_page },
-		    { "Import", general_page },
-		    { "Updates", general_page },
-
-		    // sections that join the game's own of the same name on its pages: the portal gun's look sits with
-		    // the field of view, fullbright with the picture quality, Reflex and Anti-Lag 2 with the frame cap,
-		    // the dialogue mute with the volumes.
-		    { "Display", video_page },
-		    { "Quality", video_page },
-		    { "Portal gun", video_page },
-		    { "Volume", audio_page },
-		    { "Movement", controls_page },
+		constexpr layout_row_t latency_rows[]{
+		    { "fps_max" },
+		    { "video_reflex" },
+		    { "video_anti_lag" },
+		    { "feature_low_latency" },
+		    { "feature_frame_limiter" },
 		};
 
-		// the Crosshair section: what the crosshair is, its size, its
-		// colour, and the portal indicator; the live preview stays on the
-		// section's heading.
-		constexpr const char* shape_rows[]{ "feature_custom_crosshair", "crosshair_style" };
-		constexpr const char* size_rows[]{
-		    "crosshair_resolution_scale", "feature_crosshair_pixels", "crosshair_size",   "crosshair_gap",
-		    "crosshair_line_thickness",   "crosshair_outline",        "crosshair_scaling" };
-		constexpr const char* colour_rows[]{ "crosshair_colour" };
-		constexpr const char* indicator_rows[]{ "feature_custom_quickhud", "quickhud_style", "quickhud_blue",
-		                                        "quickhud_orange" };
-
-		constexpr row_group_t groups[]{
-		    { "Crosshair", "Shape", shape_rows, std::size( shape_rows ) },
-		    { "Crosshair", "Size", size_rows, std::size( size_rows ) },
-		    { "Crosshair", "Colour", colour_rows, std::size( colour_rows ) },
-		    { "Crosshair", "Portal indicator", indicator_rows, std::size( indicator_rows ) },
+		constexpr layout_row_t view_rows[]{
+		    { "cl_fov", slider },
+		    { "cl_viewmodelfov", slider },
+		    { "feature_no_weapon_sway" },
 		};
 
-		// a feature's section, or one setting, shown under another name.
-		struct moved_t {
-			const char* m_from;
-			const char* m_to;
+		constexpr layout_row_t picture_rows[]{
+		    { "mat_monitorgamma", slider },
+		    { "r_intensity", slider },
+		    { "fullbright" },
+		    { "fullbright_brightness", slider },
 		};
 
-		// the Triggers page has the trigger sets, so the section of switches
-		// for them isn't a second "Triggers".
-		constexpr moved_t moved_sections[]{
-		    { "Practice", "Practice tools" },
-		    { "Triggers", "Trigger tools" },
+		constexpr layout_row_t quality_rows[]{
+		    { "mat_antialias" },
+		    { "mat_forceaniso" },
+		    { "gpu_level" },
+		    { "cpu_level" },
+		    { "gpu_mem_level" },
+		    { "mat_motion_blur_enabled" },
+		    { "r_portal_use_pvs_optimization", advanced, "Portal visibility optimization" },
+		    { "feature_no_viewmodel_shadow", advanced },
+		    { "save_screenshot", advanced },
 		};
 
-		// rows that split a feature's long section into ones a player scans:
-		// the split triggers' switches with the splits. The Session settings
-		// panel's rows have their sections in session_rows.h.
-		constexpr moved_t moved_settings[]{
-		    { "feature_triggers", "Custom splits" },
-		    { "triggers_base_updates", "Custom splits" },
+		// -- Audio --
+
+		constexpr layout_row_t volume_rows[]{
+		    { "volume", slider },        { "snd_musicvolume", slider }, { "voice_scale", slider },
+		    { "feature_dialogue_mute" }, { "snd_mute_losefocus" },
 		};
 
-		const char* moved( const moved_t* table, std::size_t count, const char* from ) noexcept {
-			for( std::size_t index = 0; from && index < count; ++index ) {
-				if( std::strcmp( table[ index ].m_from, from ) == 0 )
-					return table[ index ].m_to;
-			}
+		constexpr layout_row_t menu_sound_rows[]{
+		    { "p2sr_menu_sounds" },
+		    { "p2sr_menu_sounds_volume", slider },
+		};
 
-			return nullptr;
+		// -- Keys & mouse --
+
+		constexpr layout_row_t mouse_rows[]{
+		    { "sensitivity" },
+		    { "m_rawinput" },
+		    { "m_pitch" },
+		};
+
+		constexpr layout_row_t movement_rows[]{
+		    { "slow_walk_speed", slider },
+		    { "feature_funnel_into_portals" },
+		};
+
+		// -- HUD & crosshair --
+
+		constexpr layout_row_t hud_rows[]{
+		    { "feature_hud" },
+		};
+
+		constexpr layout_row_t crosshair_rows[]{
+		    { "feature_custom_crosshair", { }, "Custom crosshair" },
+		    { "crosshair_style", { }, "Crosshair style" },
+		    { "crosshair_colour" },
+		    { "crosshair_size", slider },
+		    { "crosshair_gap", slider },
+		    { "crosshair_line_thickness", slider },
+		    { "crosshair_outline", slider },
+		    { "crosshair_resolution_scale", advanced },
+		    { "crosshair_scaling", advanced },
+		    { "feature_crosshair_pixels", advanced_slider, "Crosshair size" },
+		};
+
+		constexpr layout_row_t indicator_rows[]{
+		    { "feature_custom_quickhud", { }, "Custom portal indicator" },
+		    { "quickhud_style", { }, "Portal indicator style" },
+		    { "quickhud_blue" },
+		    { "quickhud_orange" },
+		};
+
+		// -- Challenge mode --
+
+		constexpr layout_row_t cm_timer_rows[]{
+		    { "feature_cm_timer", { }, "Challenge mode timer" },
+		    { "timer_compare" },
+		    { "feature_stock_cm_timer", { }, "Game's challenge mode timer" },
+		};
+
+		constexpr layout_row_t ghost_rows[]{
+		    { "feature_pb_ghost" },
+		};
+
+		constexpr layout_row_t restart_rows[]{
+		    { "feature_auto_restart", { }, "Restart behind PB pace, auto-restart" },
+		    { "auto_restart_margin", { }, "Auto-restart margin" },
+		};
+
+		// -- Full game --
+
+		constexpr layout_row_t fullgame_timer_rows[]{
+		    { "fullgame_category" },
+		    { "feature_autosplitter", { }, "Fullgame autosplitter" },
+		    { "fullgame_chapter_splits" },
+		    { "feature_load_removal" },
+		};
+
+		constexpr layout_row_t fullgame_start_rows[]{
+		    { "fullgame_start", { }, "Single player start" },
+		    { "fullgame_chapter_betsrighter", { }, "Chapter runs start with betsrighter" },
+		    { "fullgame_chapter_fly" },
+		    { "fullgame_experimental", advanced },
+		};
+
+		// -- Coop --
+
+		constexpr layout_row_t partner_rows[]{
+		    { "coop_remote_view" },
+		    { "feature_coop_link", { }, "Coop link" },
+		    { "feature_keep_steam_logon", { }, "Keep partners when Steam logon fails" },
+		};
+
+		constexpr layout_row_t solo_coop_rows[]{
+		    { "feature_ss_fullscreen_active", { }, "Solo Co-op: only your robot's view" },
+		};
+
+		constexpr layout_row_t chat_rows[]{
+		    { "chat_line_seconds", slider },
+		};
+
+		// -- Practice --
+
+		constexpr layout_row_t savestate_rows[]{
+		    { instant_savestates_row, { }, "Restart with instant savestates" },
+		};
+
+		constexpr layout_row_t tool_rows[]{
+		    { "feature_route_line" },
+		    { "practice_timescale", slider },
+		    { "feature_trigger_view" },
+		    { "trigger_view_every_trigger" },
+		};
+
+		constexpr layout_row_t recorded_partner_rows[]{
+		    { "recorded_partner_robot" },
+		    { "recorded_partner_timing" },
+		};
+
+		constexpr layout_row_t ehm_rows[]{
+		    { "feature_prevent_ehm" },
+		    { "ehm_slot", advanced },
+		    { "ehm_serial", advanced },
+		};
+
+		// -- Viewsnaps --
+
+		constexpr layout_row_t viewsnap_rows[]{
+		    { "feature_viewsnaps" },
+		    { "viewsnap_auto_arm", { }, "Arm at a challenge mode load" },
+		    { "viewsnap_hint", { }, "Show the snap hint" },
+		};
+
+		constexpr layout_row_t viewsnap_mouse_rows[]{
+		    { "viewsnap_auto_divider", { }, "Auto count divider" },
+		    { "viewsnap_divider" },
+		};
+
+		constexpr layout_row_t viewsnap_route_rows[]{
+		    { "viewsnaps_base_updates", { }, "Update the community viewsnap routes" },
+		};
+
+		// -- Split triggers --
+
+		constexpr layout_row_t splitting_rows[]{
+		    { "feature_triggers" },
+		    { "triggers_base_updates", { }, "Update the community trigger sets" },
+		};
+
+		// -- Demos & boards --
+
+		constexpr layout_row_t demo_rows[]{
+		    { "feature_auto_demos", { }, "Auto demos" },
+		    { "demos_keep" },
+		    { "demo_commands_block", advanced },
+		    { "demo_commands_blocked", advanced },
+		};
+
+		constexpr layout_row_t board_rows[]{
+		    { "feature_leaderboards" },
+		    { "cm_finish_board_start", { }, "Leaderboard starting position" },
+		    { "leaderboard_old_fallback" },
+		    { "leaderboard_demo_cache_mb", advanced },
+		};
+
+		// -- Performance --
+
+		constexpr layout_row_t everything_rows[]{
+		    { "performance_fixes" },
+		};
+
+		constexpr layout_row_t speed_rows[]{
+		    { "performance_rendering" },
+		    { "performance_loading" },
+		    { "feature_raw_mouse_thread" },
+		    { "feature_newer_dxvk" },
+		    { "feature_shadow_depth_fps", advanced, "Shadow depth refresh rate" },
+		    { "feature_partner_view_fps", advanced },
+		    { "feature_frame_queue_depth", advanced },
+		    { "feature_xinput_throttle", advanced },
+		};
+
+		constexpr layout_row_t fix_rows[]{
+		    { "feature_no_small_angle_decay" },
+		    { "feature_no_minor_angle_decay" },
+		    { "feature_frametime_uncap" },
+		    { "feature_no_focus_sleep", { }, "Don't sleep when unfocused" },
+		};
+
+		// -- Import --
+
+		constexpr layout_row_t setup_rows[]{
+		    { "tool_sar_import", { }, "Import SAR setup" },
+		};
+
+		constexpr layout_row_t times_rows[]{
+		    { "tool_board_import", { }, "Import my times" },
+		    { "livesplit_import", { }, "Import LiveSplit splits" },
+		};
+
+		// -- General --
+
+		constexpr layout_row_t menu_rows[]{
+		    { "interface_scale" },
+		    { "confirm_mode_switch", { }, "Confirm mode switches" },
+		    { "menu_cycle_pictures", { }, "Cycle chamber pictures" },
+		};
+
+		constexpr layout_row_t console_rows[]{
+		    { "console_height", slider },
+		    { "console_notify_lines" },
+		    { "console_notify_time", { }, "Seconds at the top left" },
+		    { "console_details", advanced, "Show client details" },
+		    { "console_filter", advanced },
+		};
+
+		constexpr layout_row_t update_rows[]{
+		    { "update_check" },
+		    { "update_install", { }, "Install updates automatically" },
+		    { "update_prereleases", { }, "Include pre-releases" },
+		};
+
+		constexpr layout_row_t about_rows[]{
+		    { "about_client" },
+		    { "about_folder" },
+		    { "about_licence" },
+		};
+
+		// -- the sections --
+
+		template < std::size_t count >
+		constexpr layout_section_t section( const char* id, std::size_t page, const char* label,
+		                                    const layout_row_t ( &rows )[ count ], const char* folded = nullptr ) {
+			return { id, page, label, folded, rows, count };
+		}
+
+		// ids are what older code and settings.ini call a section; labels are what the player reads.
+		constexpr layout_section_t sections[]{
+		    section( "Display", video_page, "Display", display_rows ),
+		    section( "Frame rate & latency", video_page, "Frame rate & latency", latency_rows ),
+		    section( "View", video_page, "View", view_rows ),
+		    section( "Picture", video_page, "Picture", picture_rows ),
+		    section( "Quality", video_page, "Graphics quality", quality_rows,
+		             "Portal visibility, shadows on the portal gun, screenshots with saves" ),
+
+		    section( "Volume", audio_page, "Volume", volume_rows ),
+		    section( "Menu sounds", audio_page, "Menus", menu_sound_rows ),
+
+		    section( "Mouse", controls_page, "Mouse", mouse_rows ),
+		    section( "Movement", controls_page, "Movement", movement_rows ),
+
+		    section( hud_section, hud_page, "HUD", hud_rows ),
+		    section( "Crosshair", hud_page, "Crosshair", crosshair_rows,
+		             "Scale with resolution, scaling, size of the game's crosshair" ),
+		    section( indicator_section, hud_page, "Portal indicator", indicator_rows ),
+
+		    section( "Challenge mode timer", challenge_mode_page, "Timer", cm_timer_rows ),
+		    section( "Ghost", challenge_mode_page, "Ghost", ghost_rows ),
+		    section( "Restarts", challenge_mode_page, "Restarts", restart_rows ),
+
+		    section( "Full game timer", fullgame_page, "Timer", fullgame_timer_rows ),
+		    section( "Full game start", fullgame_page, "Where a run starts", fullgame_start_rows,
+		             "Experimental categories" ),
+
+		    section( "Partner", coop_page, "Partner", partner_rows ),
+		    section( "Solo Co-op", coop_page, "Solo Co-op", solo_coop_rows ),
+		    section( "Chat", coop_page, "Chat", chat_rows ),
+
+		    section( savestates_section, practice_page, "Savestates and restarts", savestate_rows ),
+		    section( tools_section, practice_page, "Tools", tool_rows ),
+		    section( "Recorded partner", practice_page, "Recorded partner", recorded_partner_rows ),
+		    section( "EHM", practice_page, "Entity handles (EHM)", ehm_rows, "Entity slot, serial" ),
+
+		    section( "Viewsnaps", viewsnaps_page, "Viewsnaps", viewsnap_rows ),
+		    section( "Viewsnap mouse", viewsnaps_page, "Mouse", viewsnap_mouse_rows ),
+		    section( "Viewsnap routes", viewsnaps_page, "Routes", viewsnap_route_rows ),
+
+		    section( "Splitting", triggers_page, "Splitting", splitting_rows ),
+
+		    section( "Demos", demos_page, "Demos", demo_rows, "Commands in demos" ),
+		    section( "Leaderboards", demos_page, "Boards", board_rows, "Demo cache size" ),
+
+		    section( "Performance", performance_page, "Everything", everything_rows ),
+		    section( "Speed", performance_page, "Speed", speed_rows,
+		             "Shadow and partner view rate, render queue depth, controller probes" ),
+		    section( "Game fixes", performance_page, "Game fixes", fix_rows ),
+
+		    section( "Import setup", import_page, "Your setup", setup_rows ),
+		    section( "Import times", import_page, "Your times", times_rows ),
+
+		    section( "Menus", general_page, "Menus", menu_rows ),
+		    section( "Console", general_page, "Console", console_rows, "Client details, filter" ),
+		    section( updates_section, general_page, "Updates", update_rows ),
+		    section( "About", general_page, "About", about_rows ),
+		};
+
+		// a row the layout doesn't name has its own section, "Other" for none.
+		const char* own_section( const setting_info_t& info ) noexcept {
+			return info.m_section && info.m_section[ 0 ] ? info.m_section : "Other";
 		}
 	}
 
-	// -- pages and sections --
+	// -- finding --
 
-	std::size_t nav_rank( const char* id ) noexcept {
-		for( std::size_t rank = 0; id && rank < nav_count; ++rank ) {
-			if( std::strcmp( id, nav_order[ rank ] ) == 0 )
-				return rank;
+	const layout_section_t* layout_sections( std::size_t& count ) noexcept {
+		count = std::size( sections );
+		return sections;
+	}
+
+	const layout_section_t* find_section( const char* id ) noexcept {
+		for( const layout_section_t& section : sections ) {
+			if( id && std::strcmp( section.m_id, id ) == 0 )
+				return &section;
 		}
 
-		return nav_count - 1;
+		return nullptr;
+	}
+
+	const layout_row_t* find_layout_row( const char* name, const layout_section_t** found ) noexcept {
+		for( const layout_section_t& section : sections ) {
+			for( const layout_row_t& row : section ) {
+				if( !name || std::strcmp( row.m_name, name ) != 0 )
+					continue;
+
+				if( found )
+					*found = &section;
+				return &row;
+			}
+		}
+
+		return nullptr;
 	}
 
 	std::size_t layout_page( const char* id ) noexcept {
 		std::size_t page = 0;
-		while( id && page < layout_page_count && std::strcmp( id, layout_pages[ page ].m_id ) != 0 )
+		while( page < layout_page_count && ( !id || std::strcmp( id, layout_pages[ page ].m_id ) != 0 ) )
 			++page;
 
-		return id ? page : layout_page_count;
+		return page;
 	}
+
+	// -- where a row is --
 
 	const char* shown_section( const setting_info_t& info ) noexcept {
-		// a row only the panel shows, or one the layout moves.
-		if( panel_only( info.m_name ) )
-			return find_session_row( info.m_name )->m_section;
-		if( const char* to = moved( moved_settings, std::size( moved_settings ), info.m_name ) )
-			return to;
+		const layout_section_t* section{ };
+		if( find_layout_row( info.m_name, &section ) )
+			return section->m_id;
 
-		// its section, which the layout may show under another name.
-		const char* section = info.m_section && info.m_section[ 0 ] ? info.m_section : "General";
-		const char* to      = moved( moved_sections, std::size( moved_sections ), section );
-
-		return to ? to : section;
+		// a row of the panel's alone.
+		const session_row_t* row = find_session_row( info.m_name );
+		return row ? row->m_section : own_section( info );
 	}
 
-	std::size_t section_rank( const char* section ) noexcept {
-		if( !section )
-			return std::size( layout_sections );
+	const char* section_label( const char* id ) noexcept {
+		if( const layout_section_t* section = find_section( id ) )
+			return section->m_label;
 
-		std::size_t rank = 0;
-		while( rank < std::size( layout_sections ) && std::strcmp( section, layout_sections[ rank ].m_section ) != 0 )
-			++rank;
-
-		return rank;
+		return id ? id : "";
 	}
 
-	std::size_t section_page( const char* section ) noexcept {
-		const std::size_t rank = section_rank( section );
-		return rank < std::size( layout_sections ) ? layout_sections[ rank ].m_page : general_page;
+	std::size_t section_page( const char* id ) noexcept {
+		const layout_section_t* section = find_section( id );
+		return section ? section->m_page : general_page;
 	}
 
 	std::size_t shown_page( const setting_info_t& info ) noexcept {
@@ -158,42 +428,15 @@ namespace p2sr::settings {
 
 		const std::size_t page    = shown_page( info );
 		const char*       section = shown_section( info );
-		const std::size_t rank    = std::min< std::size_t >( section_rank( section ), 0xFFFF );
 
-		const char*       id    = layout_pages[ page ].m_id;
-		const std::size_t order = nav_rank( id ) << 16 | rank;
+		// a section the layout doesn't name comes after its page's others.
+		std::size_t rank = 0;
+		while( rank < std::size( sections ) && std::strcmp( sections[ rank ].m_id, section ) != 0 )
+			++rank;
 
-		place = { id, section, static_cast< std::uint32_t >( order ) };
+		const std::size_t order = page << 16 | rank;
+		place = { layout_pages[ page ].m_id, section_label( section ), static_cast< std::uint32_t >( order ) };
+
 		return true;
-	}
-
-	// -- groups of rows --
-
-	std::size_t row_groups( const char* section, const row_group_t*& out ) noexcept {
-		std::size_t count = 0;
-		out               = nullptr;
-
-		for( const row_group_t& group : groups ) {
-			if( section && std::strcmp( group.m_section, section ) == 0 ) {
-				out = out ? out : &group;
-				++count;
-			}
-		}
-
-		return count;
-	}
-
-	bool grouped( const char* section, const char* name ) noexcept {
-		const row_group_t* list{ };
-		const std::size_t  count = row_groups( section, list );
-
-		for( std::size_t group = 0; group < count; ++group ) {
-			for( std::size_t row = 0; row < list[ group ].m_count; ++row ) {
-				if( name && std::strcmp( list[ group ].m_rows[ row ], name ) == 0 )
-					return true;
-			}
-		}
-
-		return false;
 	}
 }

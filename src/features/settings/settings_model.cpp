@@ -22,9 +22,18 @@ namespace p2sr::settings {
 		bool owned_by( const setting_info_t& info, const char* owner ) noexcept {
 			return std::strcmp( info.m_owner, owner ) == 0;
 		}
+
+		bool advanced( shown_as_t shown ) noexcept {
+			return shown == shown_as_t::advanced || shown == shown_as_t::advanced_slider;
+		}
+
+		// a row the keyboard goes over: a setting's or an Advanced row, not one folded away.
+		bool takes_focus( const row_t& row ) noexcept {
+			return ( row.is( row_kind_t::setting ) || row.is( row_kind_t::fold ) ) && !row.m_folded;
+		}
 	}
 
-	SettingsModel::SettingsModel( Config& config, bool game_pages ) : m_config( config ), m_game_pages( game_pages ) {
+	SettingsModel::SettingsModel( Config& config, bool own_pages ) : m_config( config ), m_own_pages( own_pages ) {
 	}
 
 	bool SettingsModel::listed( const setting_info_t& info ) noexcept {
@@ -32,7 +41,7 @@ namespace p2sr::settings {
 		if( info.m_store == setting_store_t::state )
 			return false;
 
-		// the client's keys are game binds on the Controls page; its old key settings stay only to move a
+		// the client's keys are game binds on the Keys & mouse page; its old key settings stay only to move a
 		// player's keys there.
 		if( info.m_type == setting_type_t::key && info.m_owner && owned_by( info, client_owner ) )
 			return false;
@@ -46,7 +55,7 @@ namespace p2sr::settings {
 		if( !info.m_name || std::strchr( info.m_name, '.' ) )
 			return false;
 
-		// a row a group's row stands for shows through that row, a held row as a key row on Controls.
+		// a row a group's row stands for shows through that row, a held row as a key row on Keys & mouse.
 		return !FeatureSettings::grouped( info.m_name ) && !FeatureSettings::held_row( info.m_name );
 	}
 
@@ -97,26 +106,8 @@ namespace p2sr::settings {
 		return sections;
 	}
 
-	// whether a section lists a setting.
-	bool SettingsModel::in_section( const setting_info_t& info, const section_key_t& key ) const {
-		if( key.m_owner != info.m_owner || !listed( info ) )
-			return false;
-
-		// a section of the Session settings panel: its rows by the panel's table.
-		if( key.m_session ) {
-			const session_row_t* row = find_session_row( info.m_name );
-			return row && key.m_section == row->m_section;
-		}
-
-		// the client's: by the layout, without the panel's own rows.
-		if( key.m_owner == client_owner ) {
-			if( panel_only( info.m_name ) || hidden_row( info.m_name ) )
-				return false;
-
-			return key.m_section == shown_section( info ) && follows_shown( find_session_row( info.m_name ) );
-		}
-
-		return key.m_section.empty( ) || key.m_section == section_of( info );
+	const char* SettingsModel::label_of( const section_key_t& key ) const {
+		return key.m_owner == client_owner ? section_label( key.m_section.c_str( ) ) : owner_label( key.m_owner );
 	}
 
 	// -- the Session settings panel --
@@ -154,74 +145,110 @@ namespace p2sr::settings {
 		return parent != invalid_setting && on( parent ) != row->m_off;
 	}
 
-	// the panel's rows of a section in its order, each where it applies.
-	void SettingsModel::add_panel_settings( const section_key_t& key ) {
+	// a section's rows where they apply. a slider on a page is one here too.
+	std::vector< SettingsModel::listed_row_t > SettingsModel::panel_rows( const std::string& section ) const {
+		std::vector< listed_row_t > rows;
+		const session_section_t*    panel  = find_session_section( section.c_str( ) );
+		const bool                  folded = panel && panel->m_advanced;
+
 		for( const session_row_t& row : session_rows ) {
-			if( key.m_section != row.m_section || !session_row_shown( row ) )
+			if( section != row.m_section || !session_row_shown( row ) )
 				continue;
 
-			const setting_id_t setting = session_setting( row );
-			add_setting( setting, *m_config.info( setting ) );
+			const layout_row_t* layout = find_layout_row( row.m_name );
+			const bool          slider = layout && layout->m_shown_as == shown_as_t::slider;
+			const shown_as_t    open   = slider ? shown_as_t::slider : shown_as_t::plain;
+			rows.push_back( { session_setting( row ), folded ? shown_as_t::advanced : open } );
 		}
+
+		return rows;
 	}
 
 	std::vector< SettingsModel::section_key_t > SettingsModel::panel_sections( ) const {
 		std::vector< section_key_t > keys;
 		for( const session_section_t& section : session_sections ) {
-			if( !session_shows( section.m_when, m_where ) )
-				continue;
-
-			// one with a row to show.
-			const auto shown = [ this, &section ]( const session_row_t& row ) {
-				return std::strcmp( row.m_section, section.m_name ) == 0 && session_row_shown( row );
-			};
-			if( std::any_of( std::begin( session_rows ), std::end( session_rows ), shown ) )
+			if( session_shows( section.m_when, m_where ) && !panel_rows( section.m_name ).empty( ) )
 				keys.push_back( { client_owner, section.m_name, true } );
 		}
 
 		return keys;
 	}
 
-	// -- the sections of a page --
+	// -- a section's rows --
 
-	void SettingsModel::add_settings( const section_key_t& key ) {
-		if( key.m_session ) {
-			add_panel_settings( key );
-			return;
+	std::vector< SettingsModel::listed_row_t > SettingsModel::rows_in( const section_key_t& key ) const {
+		if( key.m_session )
+			return panel_rows( key.m_section );
+
+		// the rows the layout names, then the section's others.
+		std::vector< listed_row_t > rows;
+		const layout_section_t*     section = key.m_owner == client_owner ? find_section( key.m_section.c_str( ) )
+		                                                                  : nullptr;
+		if( section )
+			rows = layout_rows( *section );
+
+		const std::vector< listed_row_t > others = own_rows( key );
+		rows.insert( rows.end( ), others.begin( ), others.end( ) );
+
+		return rows;
+	}
+
+	// each of the layout's rows that is there: a setting, else one of the game's options.
+	std::vector< SettingsModel::listed_row_t > SettingsModel::layout_rows( const layout_section_t& section ) const {
+		std::vector< listed_row_t > rows;
+		for( const layout_row_t& row : section ) {
+			const setting_id_t setting = m_config.find( row.m_name );
+			std::size_t        option{ };
+
+			if( client_row_shown( setting ) )
+				rows.push_back( { setting, row.m_shown_as, row.m_old_names } );
+			else if( setting == invalid_setting && m_game_rows && m_game_rows->find_row( row.m_name, option ) )
+				rows.push_back(
+				    { game_row_base + static_cast< setting_id_t >( option ), row.m_shown_as, row.m_old_names } );
 		}
 
-		// a client section's groups come first, in the layout's order.
-		const row_group_t* groups{ };
-		const std::size_t  group_count = key.m_owner == client_owner ? row_groups( key.m_section.c_str( ), groups ) : 0;
-		for( std::size_t group = 0; group < group_count; ++group )
-			add_group( groups[ group ], key );
+		return rows;
+	}
 
-		// then the rows no group names.
+	// a mod's rows (all of them for no section), or the client's no layout names, as they were added.
+	std::vector< SettingsModel::listed_row_t > SettingsModel::own_rows( const section_key_t& key ) const {
+		std::vector< listed_row_t > rows;
+		const bool                  client = key.m_owner == client_owner;
+
 		for( setting_id_t setting = 0; setting < m_config.count( ); ++setting ) {
 			const setting_info_t* info = m_config.info( setting );
-			if( !info || !in_section( *info, key ) )
+			if( !info || key.m_owner != info->m_owner )
 				continue;
 
-			if( group_count == 0 || !grouped( key.m_section.c_str( ), info->m_name ) )
-				add_setting( setting, *info );
-		}
-	}
+			if( client ) {
+				const bool named = find_layout_row( info->m_name ) != nullptr;
+				if( !named && client_row_shown( setting ) && key.m_section == shown_section( *info ) )
+					rows.push_back( { setting } );
 
-	// a group under its heading; one with no row to show has none.
-	void SettingsModel::add_group( const row_group_t& group, const section_key_t& key ) {
-		const std::size_t heading = m_count;
-		add_heading( row_kind_t::section, group.m_label, "", -1 );
+				continue;
+			}
 
-		for( std::size_t row = 0; row < group.m_count; ++row ) {
-			const setting_id_t    setting = m_config.find( group.m_rows[ row ] );
-			const setting_info_t* info    = m_config.info( setting );
-			if( info && in_section( *info, key ) )
-				add_setting( setting, *info );
+			if( listed( *info ) && ( key.m_section.empty( ) || key.m_section == section_of( *info ) ) )
+				rows.push_back( { setting } );
 		}
 
-		if( m_count == heading + 1 )
-			m_count = heading;
+		return rows;
 	}
+
+	// a client row on Settings' own pages: not the panel's alone, and not one that waits for its switch or its tool.
+	bool SettingsModel::client_row_shown( setting_id_t setting ) const {
+		const setting_info_t* info = m_config.info( setting );
+		if( !info || !listed( *info ) || panel_only( info->m_name ) || hidden_row( info->m_name ) )
+			return false;
+
+		const row_tool_t* tool = this->tool( setting );
+		if( tool && tool->m_shown && !tool->m_shown( tool->m_context ) )
+			return false;
+
+		return follows_shown( find_session_row( info->m_name ) );
+	}
+
+	// -- the sections of a page --
 
 	std::vector< SettingsModel::section_key_t > SettingsModel::sections_on( std::size_t layout ) const {
 		if( layout == session_page )
@@ -253,27 +280,32 @@ namespace p2sr::settings {
 		return keys;
 	}
 
-	// a client page's sections in the layout's order, any the layout doesn't name after them in the order
-	// their first setting was added.
+	// a client page's sections with a row to show, in the layout's order; those the layout doesn't name come after
+	// General's own, in the order their first setting was added.
 	std::vector< SettingsModel::section_key_t > SettingsModel::client_sections( std::size_t layout ) const {
 		std::vector< section_key_t > keys;
+		std::size_t                  count{ };
+		const layout_section_t*      named = layout_sections( count );
+
+		for( std::size_t index = 0; index < count; ++index ) {
+			const section_key_t key{ client_owner, named[ index ].m_id };
+			if( named[ index ].m_page == layout && !rows_in( key ).empty( ) )
+				keys.push_back( key );
+		}
+
+		if( layout != general_page )
+			return keys;
+
 		for( setting_id_t setting = 0; setting < m_config.count( ); ++setting ) {
 			const setting_info_t* info = m_config.info( setting );
-			if( !info || !listed( *info ) || !owned_by( *info, client_owner ) )
-				continue;
-			if( panel_only( info->m_name ) || hidden_row( info->m_name ) )
+			if( !info || !owned_by( *info, client_owner ) || !client_row_shown( setting ) )
 				continue;
 
 			const char* section = shown_section( *info );
 			const auto  same    = [ section ]( const section_key_t& key ) { return key.m_section == section; };
-			if( section_page( section ) == layout && std::none_of( keys.begin( ), keys.end( ), same ) )
+			if( !find_section( section ) && std::none_of( keys.begin( ), keys.end( ), same ) )
 				keys.push_back( { client_owner, section } );
 		}
-
-		const auto by_rank = []( const section_key_t& left, const section_key_t& right ) {
-			return section_rank( left.m_section.c_str( ) ) < section_rank( right.m_section.c_str( ) );
-		};
-		std::stable_sort( keys.begin( ), keys.end( ), by_rank );
 
 		return keys;
 	}
@@ -285,7 +317,7 @@ namespace p2sr::settings {
 
 		// the pages with rows.
 		for( std::size_t layout = 0; layout < layout_page_count; ++layout ) {
-			if( layout_pages[ layout ].m_game != m_game_pages || sections_on( layout ).empty( ) )
+			if( layout_pages[ layout ].m_own != m_own_pages || sections_on( layout ).empty( ) )
 				continue;
 
 			list_page_t& page = m_pages[ m_page_count ];
@@ -295,14 +327,14 @@ namespace p2sr::settings {
 			m_layouts[ m_page_count++ ] = layout;
 		}
 
-		// the page by id; the list's first when it's gone, a game page's none (it has no rows).
+		// the page by id; the list's first when it's gone; a page with its own document has no rows then.
 		m_page = -1;
 		for( std::size_t index = 0; index < m_page_count; ++index ) {
 			if( m_page_id == m_pages[ index ].m_id )
 				m_page = static_cast< std::int32_t >( index );
 		}
 
-		if( m_page < 0 && !m_game_pages && m_page_count > 0 )
+		if( m_page < 0 && !m_own_pages && m_page_count > 0 )
 			m_page = 0;
 		if( m_page >= 0 )
 			m_page_id = m_pages[ static_cast< std::size_t >( m_page ) ].m_id;
@@ -337,8 +369,6 @@ namespace p2sr::settings {
 			add_section( key );
 		}
 
-		place_slot_rows( );
-
 		// the highlighted section by name; the first when it's gone.
 		m_selected = 0;
 		for( std::size_t index = 0; index < m_section_count; ++index ) {
@@ -357,7 +387,7 @@ namespace p2sr::settings {
 	void SettingsModel::add_section( const section_key_t& key ) {
 		// its place in the navigation.
 		const bool  client  = key.m_owner == client_owner;
-		const char* label   = client ? key.m_section.c_str( ) : owner_label( key.m_owner );
+		const char* label   = label_of( key );
 		const auto  section = static_cast< std::int32_t >( m_section_count );
 		section_t&  entry   = m_sections[ m_section_count ];
 		entry.m_index       = section;
@@ -365,51 +395,42 @@ namespace p2sr::settings {
 		copy_text( entry.m_label, label );
 		m_keys[ m_section_count++ ] = key;
 
-		// its heading.
-		add_heading( row_kind_t::owner, label, client ? label : "", section );
-
-		// a panel section's note on what resets when the game restarts.
-		const session_section_t* panel = key.m_session ? find_session_section( label ) : nullptr;
-
-		if( panel && panel->m_note && m_count > 0 ) {
-			row_t& heading = m_rows[ m_count - 1 ];
-			if( !heading.m_note[ 0 ] )
-				copy_text( heading.m_note, panel->m_note );
-		}
-
-		// its rows; a mod's under its own sections.
+		// its heading, and its rows; a mod's under its own sections.
+		add_heading( row_kind_t::owner, label, client ? key.m_section.c_str( ) : "", section );
 
 		if( client ) {
-			add_settings( key );
+			add_rows( key );
 			return;
 		}
 
 		for( const std::string& name : sections_of( key.m_owner ) ) {
 			add_heading( row_kind_t::section, name.c_str( ), name.c_str( ), -1 );
-			add_settings( { key.m_owner, name } );
+			add_rows( { key.m_owner, name } );
 		}
 	}
 
-	// a game page's rows know the part of the page they show in.
-	void SettingsModel::place_slot_rows( ) {
-		std::int32_t section{ -1 };
-		for( std::size_t index = 0; m_slot_count > 0 && index < m_count; ++index ) {
-			row_t& row = m_rows[ index ];
-			if( row.is( row_kind_t::owner ) )
-				section = row.m_anchor;
-			if( section < 0 || static_cast< std::size_t >( section ) >= m_slot_count )
-				continue;
+	// a section's rows, those under Advanced after its row.
+	void SettingsModel::add_rows( const section_key_t& key ) {
+		const session_section_t* panel = key.m_session ? find_session_section( key.m_section.c_str( ) ) : nullptr;
+		const layout_section_t*  named = panel ? nullptr : find_section( key.m_section.c_str( ) );
+		const char*              names = panel ? panel->m_advanced : nullptr;
+		if( named )
+			names = named->m_advanced;
 
-			const page_slot_t& slot = m_slots[ static_cast< std::size_t >( section ) ];
-			row.m_seg               = slot.m_seg;
-			row.m_place             = slot.m_place;
+		const bool open   = open_fold( key.m_section );
+		bool       folded = false;
+
+		for( const listed_row_t& row : rows_in( key ) ) {
+			if( !folded && advanced( row.m_shown_as ) ) {
+				add_fold( key.m_section, names, open );
+				folded = true;
+			}
+
+			const std::size_t before = m_count;
+			add_listed( row );
+			if( m_count > before )
+				m_rows[ before ].m_folded = folded && !open;
 		}
-	}
-
-	void SettingsModel::set_page_slots( const page_slot_t* slots, std::size_t count ) noexcept {
-		m_slot_count = std::min( count, m_slots.size( ) );
-		for( std::size_t index = 0; slots && index < m_slot_count; ++index )
-			m_slots[ index ] = slots[ index ];
 	}
 
 	void SettingsModel::blank_rows( ) {
@@ -480,37 +501,56 @@ namespace p2sr::settings {
 	}
 
 	bool SettingsModel::reveal( setting_id_t setting ) {
-		const setting_info_t* info = m_config.info( setting );
-		if( !info || !listed( *info ) )
-			return false;
+		for( std::size_t page = 0; page < m_page_count; ++page ) {
+			for( const section_key_t& key : sections_on( m_layouts[ page ] ) ) {
+				const std::vector< listed_row_t > rows = rows_in( key );
+				const auto same = [ setting ]( const listed_row_t& row ) { return row.m_id == setting; };
+				const auto row  = std::find_if( rows.begin( ), rows.end( ), same );
+				if( row == rows.end( ) )
+					continue;
 
-		// the page that lists it.
-		const bool        client = owned_by( *info, client_owner );
-		const std::size_t layout = client ? shown_page( *info ) : mods_page;
-		std::size_t       page   = 0;
-		while( page < m_page_count && m_layouts[ page ] != layout )
-			++page;
+				// one under Advanced shows.
+				if( advanced( row->m_shown_as ) && !open_fold( key.m_section ) )
+					m_open_folds.push_back( key.m_section );
 
-		if( page >= m_page_count )
-			return false;
+				// another page starts there at once; on this one the list scrolls.
+				const bool turn = static_cast< std::int32_t >( page ) != m_page;
+				m_page_id       = m_pages[ page ].m_id;
+				m_selection     = key;
+				rebuild( );
+				jump( m_selected, row_of_setting( setting ), turn );
 
-		// another page starts there at once; on this one the list scrolls.
-		const bool turn = static_cast< std::int32_t >( page ) != m_page;
-		m_page_id       = m_pages[ page ].m_id;
-		rebuild( );
-
-		for( std::size_t index = 0; index < m_section_count; ++index ) {
-			if( !in_section( *info, m_keys[ index ] ) )
-				continue;
-
-			m_selected  = static_cast< std::int32_t >( index );
-			m_selection = m_keys[ index ];
-			jump( m_selected, row_of_setting( setting ), turn );
-
-			return true;
+				return true;
+			}
 		}
 
 		return false;
+	}
+
+	// -- the Advanced rows --
+
+	bool SettingsModel::open_fold( const std::string& section ) const noexcept {
+		return std::find( m_open_folds.begin( ), m_open_folds.end( ), section ) != m_open_folds.end( );
+	}
+
+	bool SettingsModel::fold( setting_id_t row ) {
+		const std::size_t index = row - fold_row_base;
+		if( !fold_row( row ) || index >= m_section_count )
+			return false;
+
+		const std::string& section = m_keys[ index ].m_section;
+		const auto         open    = std::find( m_open_folds.begin( ), m_open_folds.end( ), section );
+		if( open == m_open_folds.end( ) )
+			m_open_folds.push_back( section );
+		else
+			m_open_folds.erase( open );
+
+		return changed( true );
+	}
+
+	std::size_t SettingsModel::sections_of_page( const char* id ) const {
+		const std::size_t layout = layout_page( id );
+		return layout < layout_page_count ? sections_on( layout ).size( ) : 0;
 	}
 
 	// -- the search's rows --
@@ -529,31 +569,38 @@ namespace p2sr::settings {
 	void SettingsModel::entries_on( std::size_t layout, search_add_fn_t add, void* sink ) const {
 		const std::vector< section_key_t > keys = sections_on( layout );
 		for( std::size_t index = 0; index < keys.size( ); ++index ) {
-			const section_key_t& key    = keys[ index ];
-			const bool           client = key.m_owner == client_owner;
-			const char*          label  = client ? key.m_section.c_str( ) : owner_label( key.m_owner );
+			const char* label = label_of( keys[ index ] );
 
-			// a mod's come section by section.
-			std::vector< std::string > sections{ key.m_section };
-			if( !client )
-				sections = sections_of( key.m_owner );
-
-			for( const std::string& section : sections ) {
-				const section_key_t part{ key.m_owner, section };
-				for( setting_id_t setting = 0; setting < m_config.count( ); ++setting ) {
-					const setting_info_t* info = m_config.info( setting );
-					if( !info || !in_section( *info, part ) )
-						continue;
-
-					// its values by place, for the search's "Changed by place".
-					char places[ sizeof( row_t::m_tag ) ]{ };
-					if( m_row_menu && !tool( setting ) )
-						m_row_menu( m_row_menu_context, setting, places, sizeof( places ) );
-
-					const auto place = static_cast< std::int32_t >( index );
-					const auto item  = static_cast< std::int32_t >( setting );
-					add( sink, { info->m_label, info->m_description, label, info->m_name, place, item, places } );
+			for( const listed_row_t& listed : rows_in( keys[ index ] ) ) {
+				const setting_info_t* info = m_config.info( listed.m_id );
+				row_t                 row{ };
+				if( info ) {
+					copy_text( row.m_label, info->m_label );
+					copy_text( row.m_description, info->m_description );
 				}
+				else {
+					m_game_rows->fill_row( option_of( listed.m_id ), row );
+				}
+
+				// its name, and what it was called before.
+				std::string keywords = info ? info->m_name : row.m_name;
+				if( listed.m_old_names )
+					keywords += std::string{ " " } + listed.m_old_names;
+
+				// its values by place, for the search's "Changed by place".
+				const setting_id_t place = place_setting( listed.m_id );
+				if( m_row_menu && place != invalid_setting && !tool( listed.m_id ) )
+					m_row_menu( m_row_menu_context, place, row.m_tag, sizeof( row.m_tag ) );
+
+				search_entry_t entry{ };
+				entry.m_label         = row.m_label;
+				entry.m_description   = row.m_description;
+				entry.m_section       = label;
+				entry.m_keywords      = keywords.c_str( );
+				entry.m_section_index = static_cast< std::int32_t >( index );
+				entry.m_item          = static_cast< std::int32_t >( listed.m_id );
+				entry.m_places        = row.m_tag;
+				add( sink, entry );
 			}
 		}
 	}
@@ -563,7 +610,7 @@ namespace p2sr::settings {
 	std::int32_t SettingsModel::row_of_setting( setting_id_t setting ) const noexcept {
 		for( std::size_t index = 0; setting != invalid_setting && index < m_count; ++index ) {
 			const row_t& row = m_rows[ index ];
-			if( row.is( row_kind_t::setting ) && static_cast< setting_id_t >( row.m_id ) == setting )
+			if( row.m_id >= 0 && static_cast< setting_id_t >( row.m_id ) == setting )
 				return static_cast< std::int32_t >( index );
 		}
 
@@ -579,7 +626,7 @@ namespace p2sr::settings {
 	bool SettingsModel::focus_edge( std::int32_t direction ) {
 		for( std::size_t step = 0; step < m_count; ++step ) {
 			const row_t& row = m_rows[ direction < 0 ? step : m_count - 1 - step ];
-			if( row.is( row_kind_t::setting ) ) {
+			if( takes_focus( row ) ) {
 				set_focus( static_cast< setting_id_t >( row.m_id ), true );
 				return true;
 			}
@@ -596,7 +643,7 @@ namespace p2sr::settings {
 		const auto heading = static_cast< std::size_t >( m_sections[ section ].m_row );
 		for( std::size_t index = heading + 1; index < m_count && m_rows[ index ].m_anchor < 0; ++index ) {
 			const row_t& row = m_rows[ index ];
-			if( row.is( row_kind_t::setting ) ) {
+			if( takes_focus( row ) ) {
 				set_focus( static_cast< setting_id_t >( row.m_id ), true );
 				return true;
 			}
@@ -621,7 +668,7 @@ namespace p2sr::settings {
 		const auto         last = static_cast< std::int32_t >( m_count );
 		for( std::int32_t index = at + by; index >= 0 && index < last; index += by ) {
 			const row_t& row = m_rows[ static_cast< std::size_t >( index ) ];
-			if( row.is( row_kind_t::setting ) ) {
+			if( takes_focus( row ) ) {
 				set_focus( static_cast< setting_id_t >( row.m_id ), true );
 				return true;
 			}
@@ -635,5 +682,4 @@ namespace p2sr::settings {
 		m_focus_shown = shown && setting != invalid_setting;
 		mark_focus( );
 	}
-
 }

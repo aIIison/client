@@ -19,7 +19,7 @@ namespace p2sr::sandbox {
 	                                  bool all_available = false, bool no_savestates = false,
 	                                  bool challenge_mode = true );
 
-	// the Video page's NVIDIA Reflex and AMD Anti-Lag 2 rows as on a pretend GPU: "nvidia" or "amd" has its vendor's
+	// Video's NVIDIA Reflex and AMD Anti-Lag 2 rows as on a pretend GPU: "nvidia" or "amd" has its vendor's
 	// path, anything else none; value (off, on or boost) sets the shown row. ui_sandbox only: the client asks the
 	// game's own device.
 	void add_sample_latency_rows( Config& config, const std::string& gpu, const std::string& value );
@@ -28,7 +28,6 @@ namespace p2sr::sandbox {
 	// to Practice does it.
 	void set_sample_practice( bool practice );
 
-	// the tools' Session settings rows, with a pretend state; in a
-	// game without instant savestates their heading offers the restart.
-	void add_sample_tool_rows( settings::SettingsScreen& screen, bool no_savestates = false );
+	// the tools' rows with buttons, with a pretend state.
+	void add_sample_tool_rows( settings::SettingsScreen& screen );
 }

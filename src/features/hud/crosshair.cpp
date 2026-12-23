@@ -27,35 +27,24 @@ namespace p2sr::crosshair {
 		// own (install adds those). The layout (settings_layout.cpp) puts
 		// them in their groups.
 		const setting_info_t option_settings[ option_count - 2 ]{
-		    { size_setting, "client", section, "Arm length",
-		      "How long each arm of the crosshair is, in pixels; fractions such as 2.5 are drawn smoothly.",
-		      setting_type_t::decimal, 6.0, 0.0, 64.0, nullptr },
-		    { gap_setting, "client", section, "Gap", "How far the arms keep from the centre, in pixels.",
-		      setting_type_t::decimal, 3.0, 0.0, 64.0, nullptr },
-		    { thickness_setting, "client", section, "Thickness", "How thick the arms and the dot are, in pixels.",
-		      setting_type_t::decimal, 2.0, thickness_step, 16.0, nullptr },
-		    { outline_setting, "client", section, "Outline",
-		      "A black border round the crosshair this many pixels wide, so it shows on any wall; 0 for none. A "
-		      "picture gets it too.",
+		    { size_setting, "client", section, "Arm length", "In pixels.", setting_type_t::decimal, 6.0, 0.0, 64.0,
+		      nullptr },
+		    { gap_setting, "client", section, "Gap", "In pixels.", setting_type_t::decimal, 3.0, 0.0, 64.0, nullptr },
+		    { thickness_setting, "client", section, "Thickness", "In pixels.", setting_type_t::decimal, 2.0,
+		      thickness_step, 16.0, nullptr },
+		    { outline_setting, "client", section, "Outline", "A black border, so it shows on any wall.",
 		      setting_type_t::decimal, 1.0, 0.0, 4.0, nullptr },
 		    { resolution_setting, "client", section, "Scale with resolution",
-		      "Off: every size here is exact screen pixels. On: every size is in 1080p pixels, scaled with the "
-		      "window's height, so it looks the same at any resolution.",
-		      setting_type_t::toggle, 0.0, 0.0, 0.0, nullptr },
+		      "The sizes are for 1080p and grow with the screen. Off: exact pixels.", setting_type_t::toggle, 0.0, 0.0,
+		      0.0, nullptr },
 		    { scaling_setting, "client", section, "Scaling",
-		      "Smooth draws fractions of a pixel with soft edges and scales pictures smoothly. Point keeps every edge "
-		      "on a whole pixel and scales pictures pixel by pixel.",
-		      setting_type_t::choice, 0.0, 0.0, 0.0, smooth_choice, scalings, std::size( scalings ) },
-		    { colour_setting, "client", section, "Colour",
-		      "The crosshair's colour as #RRGGBB, or #RRGGBBAA with its opacity: #00FF0080 is half-seen green. It "
-		      "tints a picture; white keeps the picture's own colours.",
-		      setting_type_t::text, 0.0, 0.0, 0.0, default_colour },
-		    { blue_setting, "client", section, "Blue portal colour",
-		      "The blue portal's side of the indicator, as #RRGGBB or #RRGGBBAA.", setting_type_t::text, 0.0, 0.0, 0.0,
+		      "Smooth softens the edges, Point keeps every edge on a whole pixel.", setting_type_t::choice, 0.0, 0.0,
+		      0.0, smooth_choice, scalings, std::size( scalings ) },
+		    { colour_setting, "client", section, "Colour", "", setting_type_t::text, 0.0, 0.0, 0.0, default_colour },
+		    { blue_setting, "client", section, "Blue portal colour", "", setting_type_t::text, 0.0, 0.0, 0.0,
 		      default_blue },
-		    { orange_setting, "client", section, "Orange portal colour",
-		      "The orange portal's side of the indicator, as #RRGGBB or #RRGGBBAA.", setting_type_t::text, 0.0, 0.0,
-		      0.0, default_orange },
+		    { orange_setting, "client", section, "Orange portal colour", "", setting_type_t::text, 0.0, 0.0, 0.0,
+		      default_orange },
 		};
 
 		// the settings before the one compact set, hidden: only folded into the ones above (crosshair_migration.h),
@@ -277,26 +266,22 @@ namespace p2sr::crosshair {
 
 		// the styles list the folder's pictures and picture sets after their shapes.
 		setting_info_t style{ };
-		style.m_name    = style_setting;
-		style.m_owner   = "client";
-		style.m_section = section;
-		style.m_label   = "Crosshair style";
-		style.m_description =
-		    "Four arms round a gap, with or without a centre dot; the same without the top arm; a dot; or a PNG "
-		    "picture from the crosshairs folder (Open folder shows it).";
+		style.m_name         = style_setting;
+		style.m_owner        = "client";
+		style.m_section      = section;
+		style.m_label        = "Style";
+		style.m_description  = "";
 		style.m_type         = setting_type_t::choice;
 		style.m_default_text = "classic";
 		style.m_choices      = m_style_choices.m_choices.data( );
 		style.m_choice_count = m_style_choices.m_choices.size( );
 
 		setting_info_t quickhud{ };
-		quickhud.m_name    = quickhud_style_setting;
-		quickhud.m_owner   = "client";
-		quickhud.m_section = section;
-		quickhud.m_label   = "Portal indicator style";
-		quickhud.m_description =
-		    "Brackets like the game's, bars or squares, filled while the portal is placed; a picture set; or Hidden, "
-		    "which hides the game's too. Needs Custom portal indicator on.";
+		quickhud.m_name         = quickhud_style_setting;
+		quickhud.m_owner        = "client";
+		quickhud.m_section      = section;
+		quickhud.m_label        = "Style";
+		quickhud.m_description  = "";
 		quickhud.m_type         = setting_type_t::choice;
 		quickhud.m_default_text = "brackets";
 		quickhud.m_choices      = m_quickhud_choices.m_choices.data( );

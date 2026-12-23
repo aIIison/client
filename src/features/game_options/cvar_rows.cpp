@@ -17,7 +17,7 @@ namespace p2sr::game_options {
 	bool CvarRows::install( Config& config, const cvar_sources_t& sources ) {
 		remove( );
 
-		// Slow walk and its speed, under Movement on Controls.
+		// Slow walk and its speed, under Movement on Keys & mouse.
 		setting_info_t walk{ };
 		walk.m_name        = slow_walk_setting;
 		walk.m_owner       = "client";
@@ -32,8 +32,7 @@ namespace p2sr::game_options {
 		speed.m_owner       = "client";
 		speed.m_section     = movement_section;
 		speed.m_label       = "Slow walk speed";
-		speed.m_description = "How fast you move forward, back and sideways while the Slow walk key is held; 175 is "
-		                      "the game's normal speed.";
+		speed.m_description = "How fast you walk while the Slow walk key is down. 175 is the game's normal speed.";
 		speed.m_type        = setting_type_t::integer;
 		speed.m_default     = slow_walk_default;
 		speed.m_maximum     = slow_walk_normal;
@@ -45,7 +44,7 @@ namespace p2sr::game_options {
 		light.m_owner       = "client";
 		light.m_section     = fullbright_section;
 		light.m_label       = "Fullbright";
-		light.m_description = "Lights every surface a little, so dark rooms are easier to see.";
+		light.m_description = "Lights dark rooms a little. Allowed in runs.";
 		light.m_type        = setting_type_t::toggle;
 		m_fullbright        = find_or_add( config, light );
 
@@ -54,7 +53,7 @@ namespace p2sr::game_options {
 		brightness.m_owner       = "client";
 		brightness.m_section     = fullbright_section;
 		brightness.m_label       = "Fullbright brightness";
-		brightness.m_description = "How much light Fullbright adds to every surface.";
+		brightness.m_description = "How much light it adds.";
 		brightness.m_type        = setting_type_t::decimal;
 		brightness.m_default     = fullbright_default;
 		brightness.m_maximum     = 1.0;

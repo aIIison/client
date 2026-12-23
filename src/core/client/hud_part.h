@@ -36,6 +36,8 @@ namespace p2sr {
 
 		// the screens that would cover the HUD close while it is open, and come back when it closes.
 		bool open_hud_editor( );
+		void edit_layout( std::int32_t );  // its row's button
+		void open_crosshair_folder( std::int32_t );
 		void close_covering_screens( );
 		void hud_editor_closed( bool );
 

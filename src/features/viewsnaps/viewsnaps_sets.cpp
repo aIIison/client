@@ -491,6 +491,42 @@ namespace p2sr::viewsnaps {
 		return true;
 	}
 
+	bool Viewsnaps::make_yours( const std::string& map, std::string& error ) {
+		error = "This map's routes couldn't be copied.";
+		if( !m_installed || !m_sources.m_user_folder || user_map( map ) )
+			return false;
+
+		// a file with a typo or from a newer version is the player's work.
+		if( route_file_exists( m_sources.m_user_folder, map ) ) {
+			error = "Your file for this map couldn't be read, so it stays as it is.";
+			return false;
+		}
+
+		// the community's routes for the map, as the player's.
+		std::vector< snap_route_t > routes;
+		for( const snap_route_t& route : m_base ) {
+			if( file_map( route ) != map )
+				continue;
+
+			routes.push_back( route );
+			routes.back( ).m_builtin = false;
+		}
+
+		if( routes.empty( ) )
+			return false;
+
+		if( !write_route_file( m_sources.m_user_folder, map, routes ) ) {
+			error = "Your file for this map couldn't be written.";
+			return false;
+		}
+
+		error.clear( );
+		keep_set( map, routes );
+		changed_routes( );
+
+		return true;
+	}
+
 	// -- Record snap from this view --
 
 	bool Viewsnaps::record( ) {

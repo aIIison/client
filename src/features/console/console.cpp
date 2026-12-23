@@ -96,12 +96,9 @@ namespace p2sr::console {
 	}
 
 	setting_info_t details_setting_info( ) noexcept {
-		setting_info_t info = client_setting(
-		    "console_details", "Show client details",
-		    "Shows the client's status lines and traces in the console. Errors, features that turn off and the "
-		    "answers to commands always show.",
-		    setting_type_t::toggle );
-		info.m_maximum = 1.0;
+		setting_info_t info = client_setting( "console_details", "Client details",
+		                                      "Shows the client's own status lines too.", setting_type_t::toggle );
+		info.m_maximum      = 1.0;
 
 		return info;
 	}
@@ -143,33 +140,25 @@ namespace p2sr::console {
 	}
 
 	void Console::add_settings( Config& config ) {
-		const setting_info_t height =
-		    number_setting( height_setting, "Console height",
-		                    "How far down the screen the console reaches, in percent; the game stays in view below it. "
-		                    "Dragging the console's bottom edge sets it too, and a double click there puts it back.",
-		                    default_height, min_height, max_height );
-		m_height_setting = find_or_add( config, height );
+		const setting_info_t height = number_setting( height_setting, "Console height",
+		                                              "How far down the screen it reaches, in percent.", default_height,
+		                                              min_height, max_height );
+		m_height_setting            = find_or_add( config, height );
 
 		// the game's notify area at the top left, by its defaults 8 lines for 8 seconds.
 		static_assert( std::size( engine_variables ) == engine_setting_count );
-		const setting_info_t notify_lines =
-		    number_setting( notify_lines_setting, "Lines at the top left",
-		                    "How many recent console lines show at the top left of the screen; 0 shows none.",
-		                    default_notify_lines, 0, max_notify_lines );
-		const setting_info_t notify_time =
-		    number_setting( notify_time_setting, "Seconds at the top left",
-		                    "How long a console line stays at the top left of the screen, in seconds.",
-		                    default_notify_time, 1, max_notify_time );
-		m_engine_settings[ 0 ] = find_or_add( config, notify_lines );
-		m_engine_settings[ 1 ] = find_or_add( config, notify_time );
+		const setting_info_t notify_lines = number_setting( notify_lines_setting, "Lines at the top left",
+		                                                    "How many recent lines show while you play.",
+		                                                    default_notify_lines, 0, max_notify_lines );
+		const setting_info_t notify_time  = number_setting( notify_time_setting, "Seconds they stay", "",
+		                                                    default_notify_time, 1, max_notify_time );
+		m_engine_settings[ 0 ]            = find_or_add( config, notify_lines );
+		m_engine_settings[ 1 ]            = find_or_add( config, notify_time );
 
 		// the filter, which the box starts with.
-		const setting_info_t filter =
-		    client_setting( filter_setting, "Filter",
-		                    "The console shows only the lines that contain this text, ignoring case; empty shows "
-		                    "every line. The console's Filter box changes it too.",
-		                    setting_type_t::text );
-		m_filter_setting = find_or_add( config, filter );
+		const setting_info_t filter = client_setting( filter_setting, "Filter", "Shows only the lines with this text.",
+		                                              setting_type_t::text );
+		m_filter_setting            = find_or_add( config, filter );
 		if( m_filter_setting != invalid_setting ) {
 			const std::lock_guard lock{ m_mutex };
 			m_filter.set( config.text( m_filter_setting ) );

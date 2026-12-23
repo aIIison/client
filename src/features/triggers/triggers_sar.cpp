@@ -7,7 +7,7 @@
 #include <map>
 
 // clang-format off
-// SAR's category creator commands, read and written, as the community's mtriggers set uses them:
+// SAR's category creator commands, as the community's mtriggers set uses them:
 //   sar_speedrun_cc_start "<category>" map=<a>|<b> action=<default>
 //   sar_speedrun_cc_rule "<rule>" <type> [key=value]...
 //   sar_speedrun_cc_finish
@@ -257,20 +257,6 @@ namespace p2sr::triggers {
 			return true;
 		}
 
-		std::string vector_option( const char* key, const vector_t& vector ) {
-			return std::string( " " ) + key + "=" + format_decimal( vector.m_x ) + "," + format_decimal( vector.m_y ) +
-			       "," + format_decimal( vector.m_z );
-		}
-
-		std::string join_maps( const std::vector< std::string >& maps, const char* prefix ) {
-			std::string out;
-
-			for( std::size_t index = 0; index < maps.size( ); ++index )
-				out += ( index ? "|" : "" ) + std::string( prefix ) + maps[ index ];
-
-			return out;
-		}
-
 		// the sets of a cfg, a command at a time. each command returns false with
 		// an error when it can't be understood.
 		struct importer_t {
@@ -377,54 +363,6 @@ namespace p2sr::triggers {
 				return read_hookup( tokens[ 2 ], *target, error );
 			}
 		};
-
-		// what the rule watches.
-		std::string watched_text( const rule_t& rule ) {
-			std::string out;
-
-			if( rule.m_kind == rule_kind_t::entity ) {
-				if( !rule.m_target_name.empty( ) )
-					out += " " + cfg_word( "targetname=" + rule.m_target_name );
-
-				if( !rule.m_class_name.empty( ) )
-					out += " " + cfg_word( "classname=" + rule.m_class_name );
-
-				out += " " + cfg_word( "inputname=" + rule.m_input_name );
-
-				if( rule.m_has_parameter )
-					out += " " + cfg_word( "parameter=" + rule.m_parameter );
-			}
-			else if( uses_zone( rule.m_kind ) ) {
-				out += vector_option( "center", rule.m_zone.m_center );
-				out += vector_option( "size", rule.m_zone.m_size );
-				out += " angle=" + format_decimal( rule.m_zone.m_angle );
-
-				if( rule.m_portal != -1 )
-					out += rule.m_portal == 0 ? " portal=blue" : " portal=orange";
-			}
-
-			return out;
-		}
-
-		std::string rule_text( const rule_t& rule ) {
-			std::string out = "sar_speedrun_cc_rule \"" + rule.m_name + "\" " + sar_kind_name( rule.m_kind );
-			out += watched_text( rule );
-
-			// when it may fire.
-			if( rule.m_player != -1 )
-				out += " player=" + std::to_string( rule.m_player );
-
-			if( !rule.m_after.empty( ) )
-				out += " " + cfg_word( "ccafter=" + rule.m_after );
-
-			if( rule.m_cycle_every != 0 )
-				out += " cycle=" + std::to_string( rule.m_cycle_start ) + "," + std::to_string( rule.m_cycle_every );
-
-			if( rule.m_action != action_t::inherit )
-				out += std::string( " action=" ) + action_name( rule.m_action );
-
-			return out;
-		}
 	}
 
 	bool import_sar( const char* text, std::size_t size, std::vector< trigger_set_t >& sets, std::string& error ) {
@@ -444,30 +382,5 @@ namespace p2sr::triggers {
 		}
 
 		return true;
-	}
-
-	std::string export_sar( const trigger_set_t& set ) {
-		std::string out = "sar_speedrun_cc_start \"" + set.m_name + "\" map=" + join_maps( set.m_maps, "" ) +
-		                  " action=" + action_name( set.m_default_action ) + "\n\n";
-
-		for( const rule_t& rule : set.m_rules )
-			out += rule_text( rule ) + "\n";
-
-		out += "\nsar_speedrun_cc_finish\n\n";
-
-		// the hookup: on which maps, and only with mtriggers on for a challenge mode set.
-		const std::vector< std::string >& categories = set.m_conditions.m_categories;
-		const bool                        gated      = categories.size( ) == 1 && categories[ 0 ] == "cm";
-
-		std::string condition = join_maps( set.m_maps, "map=" );
-		if( set.m_maps.size( ) != 1 )
-			condition = "(" + condition + ")";
-
-		if( gated )
-			condition = "var:__mtriggers_enable=1 & " + condition;
-
-		out += "sar_on_load cond \"" + condition + "\" sar_speedrun_category \"" + set.m_name + "\"\n";
-
-		return out;
 	}
 }

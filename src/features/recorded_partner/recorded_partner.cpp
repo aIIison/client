@@ -33,13 +33,11 @@ namespace p2sr::recorded_partner {
 		// You play.
 		setting_info_t robot_setting_info( ) noexcept {
 			setting_info_t info{ };
-			info.m_name    = robot_setting;
-			info.m_owner   = "client";
-			info.m_section = "Practice";
-			info.m_label   = "You play";
-			info.m_description =
-			    "Your robot with a recorded partner; the partner plays the other one. Changing it while "
-			    "a partner is on starts this coop chamber again as the other robot.";
+			info.m_name         = robot_setting;
+			info.m_owner        = "client";
+			info.m_section      = "Practice";
+			info.m_label        = "You play";
+			info.m_description  = "A board run's partner plays the other robot.";
 			info.m_type         = setting_type_t::choice;
 			info.m_default_text = "orange";
 			info.m_choices      = robots;
@@ -55,8 +53,7 @@ namespace p2sr::recorded_partner {
 			info.m_owner       = "client";
 			info.m_section     = "Practice";
 			info.m_label       = "Recorded partner";
-			info.m_description = "Replays a board run's partner as the other robot while on. Switching it on "
-			                     "starts this coop chamber again with it.";
+			info.m_description = "Replays a board run's partner. Switching it on starts the chamber again.";
 			info.m_type        = setting_type_t::toggle;
 			info.m_maximum     = 1.0;
 
@@ -66,13 +63,12 @@ namespace p2sr::recorded_partner {
 
 	setting_info_t timing_setting_info( ) noexcept {
 		setting_info_t info{ };
-		info.m_name        = timing_setting;
-		info.m_owner       = "client";
-		info.m_section     = "Practice";
-		info.m_label       = "Partner timing";
-		info.m_description = "Adaptive: the partner has a body. It waits for what it needs from you, and you can block "
-		                     "it. Exact: its recording, tick for tick.";
-		info.m_type        = setting_type_t::choice;
+		info.m_name         = timing_setting;
+		info.m_owner        = "client";
+		info.m_section      = "Practice";
+		info.m_label        = "Partner timing";
+		info.m_description  = "Adaptive waits for what it needs from you.";
+		info.m_type         = setting_type_t::choice;
 		info.m_default_text = "adaptive";
 		info.m_choices      = timings;
 		info.m_choice_count = std::size( timings );

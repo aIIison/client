@@ -314,10 +314,21 @@ namespace p2sr::viewsnaps {
 		if( !file_name_safe( map ) )
 			return false;
 
+		const std::string path = route_path( folder, map );
+
+		// what is there now, if anything.
+		std::string                 text;
+		std::vector< snap_route_t > current;
+		std::int64_t                version{ };
+
+		// a file with a typo or from a newer version is the player's work: nothing replaces it.
+		if( read_file( path, text ) && !parse_file( text, current, version ) )
+			return false;
+
 		std::error_code error_code;
 		fs::create_directories( fs::u8path( folder ), error_code );
 
-		return write_file( route_path( folder, map ), route_file_text( routes, { } ) );
+		return write_file( path, route_file_text( routes, { } ) );
 	}
 
 	bool remove_route_file( const std::string& folder, const std::string& map ) {
@@ -328,6 +339,11 @@ namespace p2sr::viewsnaps {
 		fs::remove( fs::u8path( route_path( folder, map ) ), error_code );
 
 		return !error_code;
+	}
+
+	bool route_file_exists( const std::string& folder, const std::string& map ) {
+		std::error_code error_code;
+		return file_name_safe( map ) && fs::exists( fs::u8path( route_path( folder, map ) ), error_code );
 	}
 
 	bool write_route_folder( const std::string& folder, const std::vector< snap_route_t >& routes,

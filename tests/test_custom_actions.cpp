@@ -119,7 +119,7 @@ namespace p2sr::tests {
 				return found == binds.end( ) ? nullptr : found->second.c_str( );
 			}
 
-			// the Controls page lists the actions from here.
+			// Keys & mouse lists the actions from here.
 			static bool list_action( void* context, std::size_t index, char* command, std::size_t command_size,
 			                         char* name, std::size_t name_size ) {
 				const auto& list = static_cast< bench_t* >( context )->actions.actions( );
@@ -542,22 +542,21 @@ namespace p2sr::tests {
 		}
 
 		// the row of a key in Your keys, or of the option waiting: its label and description.
-		std::string row_text( bench_t& bench, std::int32_t section, const char* label, std::int32_t id_wanted ) {
+		std::string row_text( bench_t& bench, const char* label, std::int32_t id_wanted ) {
 			for( std::size_t index = 0; index < *bench.options.row_count( ); ++index ) {
 				const game_options::option_row_t& row = bench.options.rows( )[ index ];
 
-				if( !row.m_heading && row.m_section == section &&
-				    ( std::strcmp( row.m_label, label ) == 0 || row.m_id == id_wanted ) )
+				if( !row.m_heading && ( std::strcmp( row.m_label, label ) == 0 || row.m_id == id_wanted ) )
 					return std::string{ row.m_label } + "|" + row.m_description;
 			}
 
 			return { };
 		}
 
-		// Controls lists each action's keys in Your keys; a key bound
+		// Keys & mouse lists each action's keys in Your keys; a key bound
 		// there stays on the action through a rename, and an action waiting
 		// for its key shows there until it has one.
-		bool test_controls_section( ) {
+		bool test_your_keys( ) {
 			bool       ok    = false;
 			const auto bench = make_bench( ok );
 			auto&      list  = bench->actions;
@@ -566,20 +565,18 @@ namespace p2sr::tests {
 			const std::uint32_t id = list.add( "Zoom" );
 			bench->options.refresh( );
 
-			// it has an option and the Your keys section exists.
-			const std::string  command = action_bind( id );
-			const std::size_t  option  = bench->options.find( command.c_str( ) );
-			const std::int32_t section = bench->options.find_section( game_options::page_t::controls,
-			                                                          game_options::GameOptionsModel::keys_section );
-			ok = ok && option == game_options::GameOptionsModel::custom_action_base && section >= 0;
+			// it has an option.
+			const std::string command = action_bind( id );
+			const std::size_t option  = bench->options.find( command.c_str( ) );
+			ok                        = ok && option == game_options::GameOptionsModel::custom_action_base;
 
 			// waiting for a key shows "Not bound"; the key pressed is bound to the action.
-			ok = ok && row_text( *bench, section, "F", -2 ).empty( ) && bench->options.begin_capture( option ) &&
-			     row_text( *bench, section, "", static_cast< std::int32_t >( option ) ) ==
+			ok = ok && row_text( *bench, "F", -2 ).empty( ) && bench->options.begin_capture( option ) &&
+			     row_text( *bench, "", static_cast< std::int32_t >( option ) ) ==
 			         "Not bound|Zoom \xC2\xB7 Custom action" &&
 			     bench->options.capture_key( settings::key_named( "f" ) ) &&
 			     bench->binds[ settings::key_named( "f" ) ] == command &&
-			     row_text( *bench, section, "F", -2 ) == "F|Zoom \xC2\xB7 Custom action" &&
+			     row_text( *bench, "F", -2 ) == "F|Zoom \xC2\xB7 Custom action" &&
 			     bench->options.key_labels_of( command.c_str( ) ) == "F" &&
 			     bench->options.keys_of( command.c_str( ) ) == "f";
 
@@ -587,7 +584,7 @@ namespace p2sr::tests {
 			ok = ok && list.rename( id, "FOV zoom" );
 			bench->options.refresh( );
 			ok = ok && bench->options.find( command.c_str( ) ) == option &&
-			     row_text( *bench, section, "F", -2 ) == "F|FOV zoom \xC2\xB7 Custom action";
+			     row_text( *bench, "F", -2 ) == "F|FOV zoom \xC2\xB7 Custom action";
 
 			return ok;
 		}
@@ -932,7 +929,7 @@ namespace p2sr::tests {
 		    { "custom actions press toggle hold", &test_modes },
 		    { "custom actions one game action", &test_one_game_action },
 		    { "custom actions rows rules", &test_rows_rules },
-		    { "custom actions controls section", &test_controls_section },
+		    { "custom actions your keys", &test_your_keys },
 		    { "custom actions step values", &test_step_values },
 		    { "custom actions key remap", &test_key_remap },
 		    { "custom actions key remap steps", &test_key_remap_steps },

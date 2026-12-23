@@ -3,6 +3,7 @@
 #include "config.h"
 #include "events.h"
 #include "mod_loader.h"
+#include "modpacks/modpacks_page.h"
 #include "settings/settings_screen.h"
 #include "ui.h"
 #include "ui_bind.h"
@@ -13,9 +14,9 @@
 #include <string>
 #include <vector>
 
-// the Mods page in Settings (plan section 4): every mod folder with its version, author, state, and the switch that
-// turns it on or off from the next start. a mod's settings show here too, in place of the list, as Settings' own
-// rows (SettingsScreen::show_page_rows). game thread, never per frame.
+// the Mods & modpacks page in Settings (plan section 4), with the modpacks' list under it: every mod folder with its
+// version, author, state, and the switch that turns it on or off from the next start. a mod's settings show here too,
+// in place of the list, as Settings' own rows (SettingsScreen::show_page_rows). game thread, never per frame.
 namespace p2sr::mods {
 	// one mod as RML binds it (plain fields, fixed buffers).
 	struct mod_row_t {
@@ -29,7 +30,7 @@ namespace p2sr::mods {
 		bool         m_first_party;  // the build's own: shown as built in
 		bool         m_unverified;   // native and not on the build's list: shown as unverified
 		bool         m_focused;      // the keyboard's row
-		bool         m_settings;     // it has settings rows: its settings button, and the navigation opens them
+		bool         m_settings;     // it has settings rows: its settings button opens them
 		char         m_id[ 64 ];     // its folder's name, which owns its settings
 		char         m_name[ 64 ];
 		char         m_version[ 24 ];
@@ -58,6 +59,9 @@ namespace p2sr::mods {
 		// quits the game, for "Quit to apply"; null: the page offers none.
 		bool ( *m_quit )( void* context );
 		void* m_quit_context;
+
+		// the modpacks under the mods on the same page, installed before it; may be null.
+		modpacks::ModpacksPage* m_modpacks;
 	};
 
 	class ModsScreen {
@@ -73,7 +77,7 @@ namespace p2sr::mods {
 		ModsScreen( const ModsScreen& )            = delete;
 		ModsScreen& operator=( const ModsScreen& ) = delete;
 
-		// registers the screen and its model, and adds the Mods page to Settings; false when the UI or
+		// registers the screen and its model, and adds the page to Settings; false when the UI or
 		// Settings refused any of it.
 		bool install( const mods_sources_t& sources );
 		void remove( );
@@ -91,7 +95,7 @@ namespace p2sr::mods {
 		// a key on the page (ui_key), as Settings' list takes them: Escape steps back, Enter answers the
 		// quit question, the arrows move and switch, Shift+Enter opens a mod's settings, Page Up and Page
 		// Down leave. a press first shows the focus.
-		void key( std::int32_t key, bool shift = false );
+		void key( std::int32_t key, bool shift = false, bool control = false );
 
 		// a mod's settings (its row index) in place of the list, scrolled to its top, or with highlight (a
 		// setting, the search's match) in view and highlighted. false for a mod without settings.
@@ -100,16 +104,13 @@ namespace p2sr::mods {
 		// back from a mod's settings to the list, at that mod.
 		void back( );
 
-		// a mod in the navigation: its settings when it has some, else its row in the list, in view.
-		void pick( std::int32_t index );
-
 		// the mod whose settings show; -1 for the list.
 		std::int32_t viewing( ) const noexcept {
 			return m_viewing;
 		}
 
 		// focus a mod (its row index); shown puts the ring on it and scrolls it into view (the keyboard,
-		// the navigation), else only the keys go on from there (a click on its row).
+		// the search), else only the keys go on from there (a click on its row).
 		void focus( std::int32_t index, bool shown );
 
 		// "Quit to apply": the first call asks, the second quits. false when there is nothing to apply or
@@ -150,32 +151,27 @@ namespace p2sr::mods {
 		void search_entries( settings::search_add_fn_t add, void* sink ) const;
 		bool show_result( std::int32_t section, std::int32_t item );
 
-		// this page's place in Settings' navigation; -1 for none.
-		std::int32_t page_index( ) const noexcept;
-
-		// the page before (-1) or after (1) this one in Settings.
-		void turn_page( std::int32_t direction );
+		// its sections: the mods, then the modpacks. past the ends (-1 or 1 on) the page before or after shows.
+		std::int32_t section_count( ) const noexcept;
+		void         turn_section( std::int32_t direction );
+		void         focus_modpack( std::int32_t row );
 
 		// the page opened (its document's show): its rows read again, back at the list when the page was
 		// left since a mod's settings were opened. one opened as it shows (the search's match) stays.
 		void opened( );
 		void left( );
 		void show_settings( std::int32_t index );
-		void set_editing( bool editing );
 
 		// the keys: on the list, and on a mod's settings.
 		void escape( );
 		void move_focus( std::int32_t key );
 		void act_on_focused( std::int32_t key, bool shift );
-		void settings_key( std::int32_t key, bool shift );
+		void modpacks_key( std::int32_t key, bool shift );
 		bool searching( ) const noexcept;
 
 		// whether a mod's row still is the one whose settings show.
 		bool viewed_gone( ) const noexcept;
 		void show_texts( std::size_t mods, std::size_t loaded, std::size_t failed );
-
-		// the settings row's place on the page; -1 for none.
-		std::int32_t place_of( setting_id_t setting ) const;
 
 		// the rows' focus flags follow m_focus.
 		void mark_focus( );
@@ -190,7 +186,6 @@ namespace p2sr::mods {
 		char                                 m_folder[ 260 ]{ };
 		std::int32_t                         m_focus{ };
 		bool                                 m_focus_shown{ };
-		bool                                 m_editing{ };  // a text field (the search) has the keys
 		bool                                 m_pending{ };  // a switch changed since this start
 		bool                                 m_confirm{ };  // "Quit to apply" asks
 		bool                                 m_can_quit{ };

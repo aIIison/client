@@ -186,7 +186,7 @@ namespace p2sr::triggers {
 			return m_share;
 		}
 
-		// the loaded map's set changed on disk (the Triggers page reverted it): the
+		// the loaded map's set changed on disk (the Split triggers page reverted it): the
 		// view reads it again.
 		void refresh_view( );
 

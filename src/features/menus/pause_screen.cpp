@@ -176,11 +176,9 @@ namespace p2sr::pause {
 
 		if( Config* config = m_sources.m_config ) {
 			m_confirm_setting = find_or_add( *config,
-			                                 { confirm_setting, "client", "Interface", "Confirm mode switches",
-			                                   "Switching from Run to Practice while a run is going asks first. "
-			                                   "Off switches at once. Leaving a run "
-			                                   "(Restart, Exit, Quit) always asks.",
-			                                   setting_type_t::toggle, 1.0, 0.0, 1.0, nullptr } );
+			                                 { confirm_setting, "client", "Interface", "Ask before switching mode",
+			                                   "When you switch to Practice during a run.", setting_type_t::toggle, 1.0,
+			                                   0.0, 1.0, nullptr } );
 		}
 
 		if( m_sources.m_events )

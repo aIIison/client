@@ -24,6 +24,18 @@ each one still in force, and rewrites or drops the lines of the decisions it rep
 
 ## New entries
 
+### 2026-12-23 · maintainer · Settings are laid out by what a player does
+**Decision:** a row is on the page where a player looks for it, not where the code has it, and there is no page of
+essentials. Rarely needed rows are folded under Advanced at the end of their section. A slider is only for a value
+where a rough one is fine, and always has a number field; an exact count is a number field with − and +. The pause
+menu's Session settings use the same order, names and controls. The export of split triggers for SAR goes, the
+import stays.
+**Means:** issue 1706. `settings_layout.cpp` is the one list of the pages (Video, Audio, Keys & mouse, HUD & crosshair;
+Challenge mode, Full game, Coop, Practice, Viewsnaps, Split triggers, Demos & boards; Performance, Mods & modpacks,
+Import, General), `session_rows.h` the panel's, and a test checks that every row is on exactly one page. The names
+in the settings files stay, and the search finds the old labels. `docs/map.md` ("A setting"), `docs/triggers.md`,
+`docs/performance.md`, `docs/plan.md` and the theme's README are updated.
+
 ### 2026-12-23 · maintainer · Settings survive a crash, the game's own included
 **Decision:** a player never loses settings with this client, neither the client's nor the game's (binds, video,
 mouse, crosshair), whether the game quits or crashes. The game's config is written by the game's own writer, which

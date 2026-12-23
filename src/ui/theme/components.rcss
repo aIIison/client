@@ -1090,6 +1090,111 @@
 }
 
 /* ---------------------------------------------------------------------
+   Number field: a typed number, after a slider or between - and +
+   (number_field.rml). The slider is a thin track with a round knob
+   (ui/elements/number_slider.h); its box is as tall as the field, so it is
+   easy to hit.
+   --------------------------------------------------------------------- */
+.number-field {
+	display: flex;
+	flex-direction: row;
+	align-items: center;
+	gap: 12dp;
+}
+
+.number-field .text-field.number {
+	width: 72dp;
+}
+
+.number-field .text-field.number.wide {
+	width: 82dp;
+}
+
+number-slider {
+	display: block;
+	position: relative;
+	width: 240dp;
+	height: 32dp;
+	margin-right: 8dp;
+	drag: drag;
+	cursor: pointer;
+}
+
+.slider-track,
+.slider-fill {
+	position: absolute;
+	top: 14dp;
+	left: 0dp;
+	height: 4dp;
+	border-radius: 2dp;
+	pointer-events: none;
+}
+
+.slider-track {
+	width: 100%;
+	background-color: #2C3038;
+	transition: background-color 0.12s quadratic-out;
+}
+
+.slider-fill {
+	width: 0%;
+	background-color: #5B9DFF;
+}
+
+.slider-knob {
+	position: absolute;
+	top: 8dp;
+	left: 0%;
+	width: 16dp;
+	height: 16dp;
+	margin-left: -8dp;
+	decorator: image( shapes/toggle-knob.tga fill );
+	image-color: #FFFFFF;
+	pointer-events: none;
+}
+
+number-slider:hover .slider-track {
+	background-color: #353A43;
+}
+
+/* ---------------------------------------------------------------------
+   Advanced: the row that opens a section's rarely needed rows
+   (advanced_row.rml), each in a fold-row (ui/elements/fold_row.h).
+   --------------------------------------------------------------------- */
+fold-row {
+	display: block;
+}
+
+.setting.advanced-row {
+	justify-content: flex-start;
+	gap: 10dp;
+	cursor: pointer;
+}
+
+.advanced-row img {
+	width: 14dp;
+	height: 14dp;
+	flex-shrink: 0;
+	image-color: #9BA1AB;
+	transition: transform 0.12s quadratic-out;
+	transform: rotate(0deg);
+}
+
+.advanced-row.open img {
+	transform: rotate(90deg);
+}
+
+.advanced-row .setting-label {
+	flex-shrink: 0;
+	color: #C9CDD3;
+	transition: color 0.12s quadratic-out;
+}
+
+.advanced-row:hover .setting-label {
+	color: #FFFFFF;
+}
+
+/* ---------------------------------------------------------------------
    Option rows: a floating panel's settings (the HUD layout editor's
    element options), in the Settings rows' metrics so a panel reads like a
    Settings page: a row is at least 44dp, 6dp above and below its
@@ -2425,7 +2530,7 @@
    --------------------------------------------------------------------- */
 .text-field {
 	height: 36dp;
-	padding: 8dp 12dp;
+	padding: 8dp 12dp 6dp 12dp;
 	box-sizing: border-box;
 	border-radius: 6dp;
 	border: 1dp #FFFFFF14;
@@ -2433,6 +2538,11 @@
 	color: #ECEDEF;
 	font-size: 14dp;
 	transition: background-color border-color 0.12s quadratic-out;
+}
+
+/* what an empty field asks for. */
+.text-field:placeholder-shown {
+	color: #868C96;
 }
 
 .text-field:hover {

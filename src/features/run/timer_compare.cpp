@@ -170,8 +170,7 @@ namespace p2sr::timer {
 		info.m_owner        = "client";
 		info.m_section      = "Timer";
 		info.m_label        = "Compare against";
-		info.m_description  = "What the timer's splits and final time are measured against: your PB, your best "
-		                      "segments added up, the world record, or a run you chose on a chamber's board.";
+		info.m_description  = "What your splits and final time are measured against.";
 		info.m_type         = setting_type_t::choice;
 		info.m_default_text = comparison_id( comparison_t::personal_best );
 		info.m_choices      = comparison_choices( );

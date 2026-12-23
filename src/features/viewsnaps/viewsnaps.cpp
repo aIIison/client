@@ -30,22 +30,16 @@ namespace p2sr::viewsnaps {
 
 	const setting_info_t* rows( ) noexcept {
 		static const setting_info_t infos[ row_count ]{
-		    { auto_divider_setting, "client", section, "Auto count divider",
-		      "Picks the count divider for each snap, so it fires after the same mouse movement your own sensitivity "
-		      "needs to turn that far. Aiming between snaps is never divided. Off uses the Count divider.",
-		      setting_type_t::toggle, 1.0, 0.0, 1.0, nullptr },
+		    { auto_divider_setting, "client", section, "Automatic divider",
+		      "Each snap picks what suits your sensitivity.", setting_type_t::toggle, 1.0, 0.0, 1.0, nullptr },
 		    { divider_setting, "client", section, "Count divider",
-		      "How far the mouse moves before the game sees one count while a snap is armed, in your mouse's counts. "
-		      "Higher gives you more time to stop.",
-		      setting_type_t::integer, static_cast< double >( default_divider ), 1.0,
-		      static_cast< double >( max_divider ), nullptr },
-		    { auto_arm_setting, "client", section, "Arm at a challenge mode load",
-		      "Arms the map's first snap as a challenge mode map loads, before your first input. Off, press Arm next "
-		      "snap yourself.",
-		      setting_type_t::toggle, 1.0, 0.0, 1.0, nullptr },
-		    { hint_setting, "client", section, "Show the snap hint",
-		      "Shows the armed snap and which way to move the mouse on the HUD.", setting_type_t::toggle, 1.0, 0.0, 1.0,
+		      "How far the mouse moves before the game sees one count.", setting_type_t::integer,
+		      static_cast< double >( default_divider ), 1.0, static_cast< double >( max_divider ), nullptr },
+		    { auto_arm_setting, "client", section, "Arm when the map loads",
+		      "The first snap is ready as a challenge mode map loads.", setting_type_t::toggle, 1.0, 0.0, 1.0,
 		      nullptr },
+		    { hint_setting, "client", section, "Show the hint", "Which snap is armed, and which way to move.",
+		      setting_type_t::toggle, 1.0, 0.0, 1.0, nullptr },
 		    { routes_setting, "client", section, "Your viewsnap routes", "", setting_type_t::text, 0.0, 0.0, 0.0, "[]",
 		      nullptr, 0, setting_store_t::state },
 		    { picks_setting, "client", section, "The viewsnap route picked for each map", "", setting_type_t::text, 0.0,

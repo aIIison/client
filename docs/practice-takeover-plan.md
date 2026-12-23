@@ -185,7 +185,7 @@ single player ones).
 **What the player sees:** One soft ribbon near the floor along the run's way, from just behind the player to 8 s ahead,
 fading out at its far end. It breaks at portal trips and goes on where the run came out. It has the ghost's colours:
 accent for the PB, gold for the WR, mint for a board run (`race_colour`). Walls dim it, as everything we draw in the
-world. No crosses, no shot marks, no labels. **Session settings > Practice tools > Route line**, off by default, with a
+world. No crosses, no shot marks, no labels. **Session settings > Tools > Route line**, off by default, with a
 bind through the row's menu like any row.
 
 - `Ghost` holds the run's samples for each tick, from the PB's ghost file or the board run's demo. A new

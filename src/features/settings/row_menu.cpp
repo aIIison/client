@@ -119,7 +119,7 @@ namespace p2sr::settings {
 			add( action_t::condition, name.m_label, name.m_bit );
 	}
 
-	// each kind names the keys it is on, and can be taken off them here as well as on the Controls
+	// each kind names the keys it is on, and can be taken off them here as well as on the Keys & mouse
 	// page.
 	void RowMenu::add_binds( std::uint32_t offers ) {
 		const auto  setting = static_cast< setting_id_t >( m_owner );

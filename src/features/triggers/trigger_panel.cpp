@@ -482,7 +482,7 @@ namespace p2sr::triggers {
 			copy_text( m_origin, "Your own set" );
 			break;
 		case set_origin_t::base:
-			copy_text( m_origin, "The base set: saving makes it your own" );
+			copy_text( m_origin, "The community set: saving makes it your own" );
 			break;
 		default:
 			copy_text( m_origin, "A new set: drop a zone or pick an input" );

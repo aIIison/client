@@ -1,6 +1,7 @@
 #include "commit_field.h"
 
 #include "screen_input.h"
+#include "text.h"
 
 #include <RmlUi/Core.h>
 #include <RmlUi/Core/ElementInstancer.h>
@@ -57,8 +58,8 @@ namespace p2sr {
 		Rml::Element* clicked_field( Rml::Element* element ) {
 			for( ; element; element = element->GetParentNode( ) ) {
 				// controls keep their own clicks.
-				if( element->GetTagName( ) == "input" || element->HasAttribute( "data-event-click" ) ||
-				    element->HasAttribute( "data-event-keycapture" ) )
+				if( element->GetTagName( ) == "input" || element->GetTagName( ) == "number-slider" ||
+				    element->HasAttribute( "data-event-click" ) || element->HasAttribute( "data-event-keycapture" ) )
 					return nullptr;
 
 				if( element->HasAttribute( "number-row" ) )
@@ -126,7 +127,9 @@ namespace p2sr {
 			}
 
 			static void send( Rml::Element& field, const Rml::String& value ) {
-				field.DispatchEvent( "commit", { { "value", Rml::Variant( value ) } } );
+				const bool number = field.IsClassSet( "number" );
+				field.DispatchEvent( "commit",
+				                     { { "value", Rml::Variant( number ? typed_number( value ) : value ) } } );
 			}
 
 			static void key( Rml::Element& field, Rml::Event& event ) {

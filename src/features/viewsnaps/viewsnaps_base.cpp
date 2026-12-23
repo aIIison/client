@@ -210,10 +210,9 @@ namespace p2sr::viewsnaps {
 
 	bool base_updates_enabled( Config& config ) {
 		const setting_id_t updates =
-		    find_or_add( config, { update_setting, "client", section, "Update the community viewsnap routes",
-		                           "Once a day, download newer viewsnap routes from p2sr/srconfigs; your own routes "
-		                           "in viewsnaps/user are never changed.",
-		                           setting_type_t::toggle, 1.0, 0.0, 1.0, nullptr } );
+		    find_or_add( config, { update_setting, "client", section, "Keep community routes up to date",
+		                           "Checks once a day. Your own are never changed.", setting_type_t::toggle, 1.0, 0.0,
+		                           1.0, nullptr } );
 
 		return updates == invalid_setting || config.toggle( updates );
 	}

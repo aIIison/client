@@ -139,12 +139,14 @@ namespace p2sr::viewsnaps {
 	// the map a route's file is named after: its first map.
 	const std::string& file_map( const snap_route_t& route ) noexcept;
 
-	// a map's own file in folder, with routes (none is a set too: the
-	// player's empty set still replaces the base one); false when it
-	// couldn't be written. remove_route_file deletes it (true when gone).
+	// a map's own file in folder, with routes: none is a set too, which still replaces the base one. false when it
+	// couldn't be written, or one is there that can't be read. remove_route_file deletes it (true when gone).
 	bool write_route_file( const std::string& folder, const std::string& map,
 	                       const std::vector< snap_route_t >& routes );
 	bool remove_route_file( const std::string& folder, const std::string& map );
+
+	// the map has a file in folder, also one read_route_files couldn't read.
+	bool route_file_exists( const std::string& folder, const std::string& map );
 
 	// routes into folder (made when missing): a file for each map, with credit, and the files of maps
 	// with none left removed. false when a file couldn't be written or removed.

@@ -584,11 +584,11 @@ namespace p2sr::coop {
 		// everywhere else it shows greyed and says why: hidden, a player can't tell it exists.
 		case swap_blocker_t::off:
 		case swap_blocker_t::incomplete:
-			copy_text( view.m_note, "Needs the client's coop lobby and Coop link (Settings, Challenge mode) on" );
+			copy_text( view.m_note, "Needs the client's coop lobby and Share timer and splits (Settings, Coop)" );
 			break;
 
 		case swap_blocker_t::link_off:
-			copy_text( view.m_note, "Needs Coop link on (Settings, Challenge mode)" );
+			copy_text( view.m_note, "Needs Share timer and splits (Settings, Coop)" );
 			break;
 
 		case swap_blocker_t::unknown:

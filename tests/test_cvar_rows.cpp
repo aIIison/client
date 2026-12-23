@@ -174,9 +174,8 @@ namespace p2sr::tests {
 			fake_game_t      game = sample_game( );
 			GameOptionsModel model( game.sources( ) );
 			model.refresh( );
-			const bool rows = row_of( model, "Portal visibility optimization" ) &&
-			                  row_of( model, "Screenshots with saves" ) &&
-			                  row_of( model, "Portal visibility optimization" )->m_on &&
+			const bool rows = value_row( model, "Portal visibility" ).m_on &&
+			                  value_row( model, "Screenshots with saves" ).m_on &&
 			                  model.toggle( model.find( "r_portal_use_pvs_optimization" ) ) &&
 			                  game.m_variables[ "r_portal_use_pvs_optimization" ] == 0.0f &&
 			                  model.toggle( model.find( "save_screenshot" ) ) &&
@@ -263,24 +262,20 @@ namespace p2sr::tests {
 			}
 		};
 
-		// the rows: the rules' range, the defaults, and the sections of the game's pages they show under.
+		// the rows: the rules' range, the defaults, and the pages they show on.
 		bool cvar_rows_declared( const Config& config ) {
 			// the slow walk and fullbright rows.
 			const setting_id_t slow  = config.find( CvarRows::slow_walk_setting );
 			const setting_id_t speed = config.find( CvarRows::slow_speed_setting );
 			const setting_id_t level = config.find( CvarRows::brightness_setting );
 
-			// the rows: the rules' range, the defaults, and the sections of the
-			// game's pages they show under.
 			const setting_info_t* speed_info = config.info( speed );
 			const setting_info_t* level_info = config.info( level );
 			const bool            rows = speed_info && speed_info->m_maximum == 175.0 && speed_info->m_minimum == 0.0 &&
 			                  config.integer( speed ) == 84 && level_info && level_info->m_maximum == 1.0 &&
 			                  std::fabs( config.decimal( level ) - 0.05f ) < 1e-6f &&
-			                  std::strcmp( config.info( slow )->m_section, "Movement" ) == 0 &&
-			                  std::strcmp( level_info->m_section, "Quality" ) == 0 &&
-			                  settings::section_page( "Movement" ) == settings::controls_page &&
-			                  settings::section_page( "Quality" ) == settings::video_page;
+			                  settings::shown_page( *config.info( slow ) ) == settings::controls_page &&
+			                  settings::shown_page( *level_info ) == settings::video_page;
 
 			return rows;
 		}
@@ -399,7 +394,7 @@ namespace p2sr::tests {
 			return rows && speeds && lights && funnel && quit;
 		}
 
-		// Slow walk is a key held on Controls' Movement, bound as the row's hold. the old switch's keys
+		// Slow walk is a key held on Keys & mouse, under Movement, bound as the row's hold. the old switch's keys
 		// move there, aren't listed again as setting binds, and a switch left on goes off.
 		bool test_slow_walk_key( ) {
 			fake_game_t game                           = sample_game( );
@@ -409,7 +404,7 @@ namespace p2sr::tests {
 			const bool      moved                      = move_old_commands( sources ) == 1 &&
 			                   game.m_binds[ settings::key_named( "k" ) ] == "+p2sr_setting_on slow_walk; +duck";
 
-			// the Controls model.
+			// the Keys & mouse model.
 			GameOptionsModel model( sources );
 			model.refresh( );
 			const std::size_t   walk  = model.find( "+p2sr_setting_on slow_walk" );
@@ -735,7 +730,7 @@ namespace p2sr::tests {
 		    { "game options remembered fov and fps cap", test_remembered_options },
 		    { "game options owned portal visibility and save screenshot", test_owned_options },
 		    { "game options slow walk, fullbright and funnel cvars", test_cvar_rows },
-		    { "game options slow walk is a held key on Controls", test_slow_walk_key },
+		    { "game options slow walk is a held key on Keys & mouse", test_slow_walk_key },
 		    { "game options places can't change gameplay rows in a run", test_cvar_rows_conditions_in_runs },
 		};
 	}

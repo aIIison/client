@@ -117,8 +117,7 @@ namespace p2sr::triggers {
 		info.m_owner       = "client";
 		info.m_section     = "Triggers";
 		info.m_label       = "Show every map trigger";
-		info.m_description = "Show triggers also draws every other trigger of the map, in grey, not only the "
-		                     "ones your splits are tied to (Practice mode).";
+		info.m_description = "Also draws the triggers your splits don't use, in grey.";
 		info.m_type        = setting_type_t::toggle;
 
 		m_every_setting = find_or_add( config, info );
@@ -235,7 +234,8 @@ namespace p2sr::triggers {
 
 		// a broken file is shown rather than replaced by an empty set.
 		if( !found && !error.empty( ) ) {
-			const std::string text = "Your set for this map can't be read; fix it or revert it on the Triggers page: ";
+			const std::string text =
+			    "Your set for this map can't be read; fix it or revert it on the Split triggers page: ";
 			say( ( text + error ).c_str( ) );
 
 			return false;

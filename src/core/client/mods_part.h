@@ -8,7 +8,7 @@
 
 namespace p2sr {
 
-	// native mods and modpacks, and their pages in Settings.
+	// native mods and modpacks, and their page in Settings.
 	struct ModsPart {
 		explicit ModsPart( Client* client ) : m_client( client ) {
 		}
@@ -18,7 +18,6 @@ namespace p2sr {
 		void install_modpacks( );
 		void install_mods( );  // last of the features, so mods see every client setting and HUD element
 		void install_page( );
-		void install_modpacks_page( );
 		void add_commands( );
 
 		// -- the mods --
@@ -28,6 +27,7 @@ namespace p2sr {
 
 		// -- the modpacks --
 
+		void        install_modpacks_list( );
 		void        modpacks_changed( );
 		const char* modpacks_off_reason( ) const;  // null while they are on
 

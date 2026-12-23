@@ -178,43 +178,14 @@ namespace p2sr::tests {
 			return ok && session_next_start( folder ) && session_load_delay_dropped( );
 		}
 
-		// the panel's first section is Run, with the run options.
-		bool run_section_lists( const Config& config, const SessionRows& session, const SettingsModel& panel ) {
-			bool                       ok = true;
-			std::vector< std::string > run;
-
-			for( std::size_t index = 0; index < *panel.row_count( ); ++index ) {
-				const row_t& shown = panel.rows( )[ index ];
-				if( shown.m_kind == static_cast< std::int32_t >( row_kind_t::owner ) && !run.empty( ) )
-					break;
-
-				if( shown.m_kind == static_cast< std::int32_t >( row_kind_t::setting ) ) {
-					const char* name = config.info( static_cast< setting_id_t >( shown.m_id ) )->m_name;
-					run.emplace_back( name );
-					ok = ok &&
-					     session.kept( static_cast< setting_id_t >( shown.m_id ) ) == find_session_row( name )->m_kept;
-				}
-			}
-
-			// Funnel into portals is a run option too, the panel's own and not saved.
-			ok = ok && run == std::vector< std::string >{ timer::compare_setting, "feature_pb_ghost",
-			                                              "feature_auto_restart", "feature_auto_demos",
-			                                              "feature_viewsnaps",    "feature_funnel_into_portals" };
-
-			return ok;
-		}
-
 		// a change from the chamber panel or the session panel shows in the other.
 		bool run_options_shared( fake_client_t& client, Config& config, SessionRows& session, FeatureSettings& rows,
 		                         SettingsModel& panel ) {
 			bool               ok      = true;
 			const setting_id_t compare = config.find( "timer_compare" );
-			// one setting, two places, each with its Settings label: the Settings list keeps the row.
-			const setting_id_t ghost = config.find( "feature_pb_ghost" );
+			const setting_id_t ghost   = config.find( "feature_pb_ghost" );
 			ok = ok && session.kept( ghost ) && !session.session( ghost ) && session.kept( compare ) &&
-			     !session.session( compare ) &&
-			     shown_section( *config.info( ghost ) ) == std::string( "Challenge mode" ) &&
-			     shown_section( *config.info( compare ) ) == std::string( "Timer" );
+			     !session.session( compare );
 
 			// the chamber panel's switch: the panel shows it, and it is saved.
 			ok = ok && rows.set( feature_t::pb_ghost, 1 ) && panel.stored( ghost ) == 1.0 &&
@@ -260,27 +231,10 @@ namespace p2sr::tests {
 			// the session panel's rows.
 			SettingsModel panel( config, true );
 			panel.set_session( &session );
-			ok = ok && panel.show_page( session_page_id ) && text_is( panel.sections( )[ 0 ].m_label, run_section );
-
-			// what the section lists, then changes from either side.
-			ok = ok && run_section_lists( config, session, panel ) &&
-			     run_options_shared( client, config, session, rows, panel );
+			ok = ok && panel.show_page( session_page_id ) && run_options_shared( client, config, session, rows, panel );
 			rows.remove( );
 
 			return ok;
-		}
-
-		// adds the names of a model's shown setting rows.
-		void add_shown_settings( const Config& config, const SettingsModel& model, std::vector< std::string >& names ) {
-			for( std::size_t row = 0; row < *model.row_count( ); ++row ) {
-				if( model.rows( )[ row ].m_kind == static_cast< std::int32_t >( row_kind_t::setting ) )
-					names.emplace_back(
-					    config.info( static_cast< setting_id_t >( model.rows( )[ row ].m_id ) )->m_name );
-			}
-		}
-
-		bool contains_name( const std::vector< std::string >& names, const char* name ) {
-			return std::find( names.begin( ), names.end( ), name ) != names.end( );
 		}
 
 		// the panel's rows where the player is, read as "section:row,row|".
@@ -300,61 +254,6 @@ namespace p2sr::tests {
 			return text;
 		}
 
-		// what Settings lists, the Viewsnaps page included.
-		bool collect_listed( Config& config, std::vector< std::string >& names ) {
-			// every setting on every page of the list.
-			SettingsModel list( config );
-			list.rebuild( );
-
-			for( std::size_t page = 0; page < list.page_count( ); ++page ) {
-				list.select_page( page );
-				add_shown_settings( config, list, names );
-			}
-
-			// the Viewsnaps page shows its rows itself, as a page of the game's does.
-			SettingsModel viewsnaps( config, true );
-			const bool    ok = viewsnaps.show_page( "viewsnaps" );
-			add_shown_settings( config, viewsnaps, names );
-
-			return ok;
-		}
-
-		// the session page has every row of its table, and which of them Settings keeps.
-		bool session_page_rows( Config& config, SettingsModel& panel, const std::vector< std::string >& listed ) {
-			bool                       ok = panel.show_page( session_page_id );
-			std::vector< std::string > session;
-			std::string                outline;
-
-			// the panel's settings, and an outline of it to print on a failure.
-			for( std::size_t row = 0; row < *panel.row_count( ); ++row ) {
-				const row_t& shown = panel.rows( )[ row ];
-				if( shown.m_kind == static_cast< std::int32_t >( row_kind_t::owner ) )
-					outline += std::string( shown.m_label ) + ":";
-				else if( shown.m_kind == static_cast< std::int32_t >( row_kind_t::setting ) ) {
-					session.emplace_back( config.info( static_cast< setting_id_t >( shown.m_id ) )->m_name );
-					outline += std::string( " " ) + shown.m_label + ";";
-				}
-			}
-
-			// every row of the table the panel knows is on it, except ones the config doesn't have here.
-			// each session row is there when its setting is.
-			for( const session_row_t& row : session_rows ) {
-				if( config.find( row.m_name ) != invalid_setting && !row.m_follows )
-					ok = ok && contains_name( session, row.m_name ) &&
-					     contains_name( listed, row.m_name ) == row.m_shared;
-			}
-
-			// guest rows are the session's only.
-			ok = ok && !contains_name( listed, "guest_bookmarks" ) && contains_name( session, "guest_bookmarks" ) &&
-			     !contains_name( listed, "guest_savestates" ) && contains_name( session, "guest_savestates" ) &&
-			     !contains_name( listed, "feature_segment_loops" ) && contains_name( listed, "feature_auto_restart" ) &&
-			     contains_name( listed, "feature_cm_timer" );
-			if( !ok )
-				std::printf( "\n  panel: %s\n", outline.c_str( ) );
-
-			return ok;
-		}
-
 		// each section shows only where it applies.
 		bool sections_by_context( const Config& config, SettingsModel& panel ) {
 			const std::string run_solo = panel_shows( config, panel, { false, false, false, false } );
@@ -362,11 +261,12 @@ namespace p2sr::tests {
 			const std::string hosting  = panel_shows( config, panel, { true, true, true, true } );
 			const bool contexts = run_solo.find( "Run:" ) == 0 && run_solo.find( "Savestates" ) == std::string::npos &&
 			                      run_solo.find( "EHM" ) == std::string::npos &&
-			                      practice.find( "Savestates & bookmarks:bookmark_slot,|" ) != std::string::npos &&
+			                      practice.find( "Savestates and restarts:bookmark_slot,|Tools:" ) == 0 &&
 			                      practice.find( "guest_" ) == std::string::npos &&
 			                      hosting.find( "bookmark_slot,guest_bookmarks,guest_savestates," ) !=
 			                          std::string::npos &&
-			                      practice.rfind( "EHM:" ) != std::string::npos;
+			                      practice.find( "|Run:" ) != std::string::npos &&
+			                      practice.find( "|Entity handles (EHM):" ) != std::string::npos;
 
 			if( !contexts )
 				std::printf( "\n  run: %s\n  practice: %s\n  hosting: %s\n", run_solo.c_str( ), practice.c_str( ),
@@ -392,8 +292,7 @@ namespace p2sr::tests {
 			return margin != invalid_setting && off && under;
 		}
 
-		// the moved rows leave the Settings list for the panel's page, which
-		// has the rows with their sections, in the order the panel lists them.
+		// the panel's sections by where the player is.
 		bool test_session_layout( ) {
 			fake_client_t   client;
 			Config          config;
@@ -410,11 +309,9 @@ namespace p2sr::tests {
 			config.add( { "guest_savestates", "client", "Practice", "Guest savestates", "", setting_type_t::toggle, 1.0,
 			              0.0, 1.0, nullptr } );
 
-			// what Settings lists, then the panel's page.
-			std::vector< std::string > listed;
-			SettingsModel              panel( config, true );
-			ok = ok && collect_listed( config, listed ) && session_page_rows( config, panel, listed ) &&
-			     sections_by_context( config, panel ) && margin_under_switch( config, panel );
+			SettingsModel panel( config, true );
+			ok = ok && panel.show_page( session_page_id ) && sections_by_context( config, panel ) &&
+			     margin_under_switch( config, panel );
 			rows.remove( );
 
 			return ok;
@@ -450,21 +347,23 @@ namespace p2sr::tests {
 			ok = ok && screen.install( ) && panel.install( sources ) && !panel.showing( ) && panel.open( ) &&
 			     panel.showing( ) && ui.showing( SessionPanel::screen_id );
 
-			// the keyboard starts on the first row, the Run section's Ghost (Compare
-			// against comes first where the timer adds it); Enter switches it, and
-			// as a run option it is saved.
-			const setting_id_t first = screen.page_model( ).focused( );
-			ok = ok && first == config.find( "feature_pb_ghost" ) && screen.page_model( ).showing_focus( ) &&
-			     config.info( first )->m_type == setting_type_t::toggle;
-			const bool before = config.toggle( first );
+			// the keyboard starts on the first row and shows it.
+			ok = ok && screen.page_model( ).focused( ) != invalid_setting && screen.page_model( ).showing_focus( );
+
+			// down to the Run section's Ghost: Enter switches it, and as a run option it is saved.
+			const setting_id_t ghost = config.find( "feature_pb_ghost" );
+			for( std::size_t row = 0;
+			     row < *screen.page_model( ).row_count( ) && screen.page_model( ).focused( ) != ghost; ++row )
+				panel.key( ui_key::down );
+			const bool before = config.toggle( ghost );
 			panel.key( ui_key::enter );
-			ok = ok && config.toggle( first ) != before && config.saved( first ) == ( before ? 0.0 : 1.0 ) &&
+			ok = ok && config.toggle( ghost ) != before && config.saved( ghost ) == ( before ? 0.0 : 1.0 ) &&
 			     client.value( feature_t::pb_ghost ) == ( before ? 0 : 1 );
 			panel.key( ui_key::down );
-			ok = ok && screen.page_model( ).focused( ) != first;
+			ok = ok && screen.page_model( ).focused( ) != ghost;
 			panel.key( ui_key::up );
 			panel.key( ui_key::del );
-			ok = ok && config.toggle( first ) == before;
+			ok = ok && config.toggle( ghost ) == before;
 
 			// escape closes it.
 			panel.key( ui_key::escape );

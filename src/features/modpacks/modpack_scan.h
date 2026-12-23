@@ -20,7 +20,7 @@ namespace p2sr::modpacks {
 		file_state_t m_state;
 	};
 
-	// what one modpack holds, for its row on the Modpacks page.
+	// what one modpack holds, for its row on the Mods & modpacks page.
 	struct pack_info_t {
 		std::string   m_name;
 		bool          m_enabled{ };

@@ -11,6 +11,8 @@ with `-p2sr_ui_test`) to see every component in every state.
 | `screen.rml` | Template for full-window screens (`p2sr-screen`) |
 | `hud.rml` | Template for HUD elements (`p2sr-hud`) |
 | `dropdown.rml` | Template for a choice row's dropdown (`p2sr-dropdown`), driven by `ui/elements/dropdown.h` |
+| `number_field.rml` | Template for a number (`p2sr-number-field`): a slider (`ui/elements/number_slider.h`) or `−` and `+`, and always a field to type in |
+| `advanced_row.rml` | Template for the row that unfolds a section's rarely needed rows (`p2sr-advanced-row`), each in a `fold-row` (`ui/elements/fold_row.h`) |
 | `colour_picker.rml` | Template for a colour row (`p2sr-colour-picker`): swatch, hex field and picker popover, driven by `ui/elements/colour_picker.h` |
 | `gallery.rml` | Every component in every state |
 | `fonts/` | Inter and JetBrains Mono, static TrueType, SIL OFL 1.1 |
@@ -114,7 +116,7 @@ How each screen follows them:
 | Fullgame | Pick a category and start | Play (Enter) | 560dp categories, the category card filling the rest |
 | Practice, Demos | Pick a map or demo and act on it | Start / Play (Enter) | The browser layout: list and 680dp panel |
 | Coop lobby | Pick a course chamber, invite, start | Start (Enter) | The chamber table filling the width, the lobby as a 680dp panel beside it; one compact line per friend with an Invite icon button |
-| Settings, Session settings | Find and change a setting | The row's own control | 280dp navigation at the body-l size on 40dp rows, the page filling the rest; Session settings a 720dp panel beside the pause menu |
+| Settings, Session settings | Find and change a setting | The row's own control | 280dp navigation at the body-l size on 38dp rows, the page filling the rest; Session settings a 720dp panel beside the pause menu |
 
 ## Tokens
 
@@ -183,6 +185,8 @@ Classes: `.title-xl` 30, `.title-l` 24 (a large heading), `.title-m`
 | Toggle | `.toggle` (`.on`) with a `.toggle-knob` child; `.setting` row. Track and knob are tinted pictures (`shapes/`, `image-color`), not rounded backgrounds: RmlUi draws those with hard edges, which stepped along a pill's curves (#1404) |
 | Option row | A floating panel's settings in the Settings rows' metrics (#1404): `.panel-option` (at least 44dp, 6dp above and below, a `#FFFFFF0A` line under it, 16dp between label and control, the control under the label when both don't fit), `.panel-option-label` (14dp/500), `.panel-option-heading` (an `.eyebrow`, 20dp over its group), `.panel-option-number` (a `.stepper` each side of an 80dp `.text-field.number`); the HUD layout editor's element options |
 | Stepper | `.button.small.stepper`: a number's `−` and `+`, 32dp square |
+| Number field | `.number-field` (template `p2sr-number-field`): a `.text-field.number` between two steppers for an exact count, or after a `<number-slider>` (`.slider-track`, `.slider-fill`, `.slider-knob`) with a `.wide` field where a rough value is fine |
+| Advanced row | `.setting.advanced-row` (`.open`; template `p2sr-advanced-row`): a turning chevron, Advanced and what is in it; the rows after it are `<fold-row>`s, which tween |
 | Dropdown | `.dropdown`, `.dropdown-button` (`.open`), `.dropdown-list`, `.dropdown-item` (`.current`, `.highlighted`), `.dropdown-track`, `.dropdown-thumb` |
 | Colour picker | `.colour-field` (a `.colour-swatch`, `.open`, with a `.colour-fill`, and a `.text-field.colour-hex`); its `.colour-popover`: `.colour-area` (saturation across, value down; `.colour-area-white`, `.colour-area-black`), `.colour-strip` `.colour-hue` (six `.colour-hue-part`s) and `.colour-alpha` (`.colour-strip-fill`), each with a `.colour-knob` (`.colour-knob-line`, `.colour-knob-fill`), `.colour-inputs` with a `.colour-preview`, `.colour-channels` (`.colour-channel`, `.colour-channel-label`), `.colour-presets` (`.colour-preset`, `.current`); `.text-field.invalid` marks text that isn't a value |
 | Table row | `.table` (`.roomy`, `.dense`; `<fit-table>` picks one), `.table-head`, `.table-row` (`.dense`); columns `.col-num`, `.col-name`, `.col-time` (`.lead`), `.col-count` |

@@ -1,0 +1,103 @@
+#include "about_rows.h"
+
+#include "button_row.h"
+#include "callback.h"
+#include "find_or_add.h"
+#include "shell.h"
+#include "text.h"
+
+#include <cstdio>
+
+// Settings > General > About.
+namespace p2sr::settings {
+	namespace {
+		constexpr const char* section{ "About" };
+
+		constexpr const char releases_page[]{ "https://github.com/aIIison/client/releases" };
+		constexpr const char licence_page[]{ "https://github.com/aIIison/client/blob/main/LICENSE" };
+	}
+
+	AboutRows::~AboutRows( ) {
+		remove( );
+	}
+
+	bool AboutRows::install( Config& config, SettingsScreen& settings, const char* version, const char* folder ) {
+		std::snprintf( m_version, sizeof( m_version ), "P2SR Client %s", version ? version : "" );
+		copy_text( m_folder, folder ? folder : "" );
+
+		if( !add_rows( config ) )
+			return false;
+
+		m_settings = &settings;
+
+		// each opens what it is about.
+		row_tool_t release{ };
+		release.m_setting     = client_row;
+		release.m_labels[ 0 ] = "Release page";
+		release.m_act         = member_callback< &AboutRows::open_release >;
+		release.m_note        = member_callback< &AboutRows::update >;
+		release.m_context     = this;
+
+		row_tool_t shown_folder{ };
+		shown_folder.m_setting     = folder_row;
+		shown_folder.m_labels[ 0 ] = "Open folder";
+		shown_folder.m_act         = member_callback< &AboutRows::open_folder >;
+		shown_folder.m_context     = this;
+
+		row_tool_t licence{ };
+		licence.m_setting     = licence_row;
+		licence.m_labels[ 0 ] = "Read it";
+		licence.m_act         = member_callback< &AboutRows::open_licence >;
+		licence.m_context     = this;
+
+		return settings.set_row_tool( release ) && settings.set_row_tool( shown_folder ) &&
+		       settings.set_row_tool( licence );
+	}
+
+	bool AboutRows::add_rows( Config& config ) const {
+		const setting_info_t rows[]{
+		    button_row( client_row, section, m_version, "" ),
+		    button_row( folder_row, section, "Client folder", m_folder ),
+		    button_row( licence_row, section, "License",
+		                "GPL-3.0. The client folder has it too, with those of the code it includes." ),
+		};
+
+		for( const setting_info_t& row : rows ) {
+			if( find_or_add( config, row ) == invalid_setting )
+				return false;
+		}
+
+		return true;
+	}
+
+	void AboutRows::remove( ) {
+		if( !m_settings )
+			return;
+
+		// a tool without anything is a plain row.
+		for( const char* row : { client_row, folder_row, licence_row } ) {
+			row_tool_t none{ };
+			none.m_setting = row;
+			m_settings->set_row_tool( none );
+		}
+
+		m_settings = nullptr;
+	}
+
+	void AboutRows::set_update( const char* line, const char* page ) {
+		copy_text( m_update, line ? line : "" );
+		copy_text( m_page, page ? page : "" );
+	}
+
+	void AboutRows::open_release( std::int32_t ) {
+		os::open_url( m_page[ 0 ] ? m_page : releases_page );
+	}
+
+	void AboutRows::open_folder( std::int32_t ) {
+		os::open_folder( m_folder );
+	}
+
+	void AboutRows::open_licence( std::int32_t ) {
+		os::open_url( licence_page );
+	}
+}

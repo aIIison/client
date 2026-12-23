@@ -61,12 +61,19 @@ body {
 	transition: background-color border-color color 0.12s quadratic-out;
 }
 
-/* the pages at the body-l size on 40dp rows, the sections a step
+/* the caption over a group of pages. */
+.nav-group {
+	padding: 14dp 14dp 0dp 17dp;
+	line-height: 24dp;
+	font-size: 14dp;
+	color: #868C96;
+}
+
+/* the pages at the body-l size on 38dp rows, the sections a step
    smaller under the open one. */
 .nav-page {
-	margin-bottom: 2dp;
 	padding: 0dp 14dp;
-	line-height: 40dp;
+	line-height: 38dp;
 	border-left: 3dp transparent;
 	font-size: 16dp;
 	font-weight: 600;
@@ -78,12 +85,7 @@ body {
 	background-color: #FFFFFF0A;
 }
 
-/* the game options pages' document picks its own entry by its screen
-   (game_options.rml). */
-.nav-page.selected,
-body[p2sr-screen="game_options_video"] .nav-entry[nav-page="video"] .nav-page,
-body[p2sr-screen="game_options_audio"] .nav-entry[nav-page="audio"] .nav-page,
-body[p2sr-screen="game_options_controls"] .nav-entry[nav-page="controls"] .nav-page {
+.nav-page.selected {
 	color: #FFFFFF;
 	background-color: #5B9DFF1F;
 	border-left-color: #5B9DFF;
@@ -92,16 +94,10 @@ body[p2sr-screen="game_options_controls"] .nav-entry[nav-page="controls"] .nav-p
 .nav-section {
 	margin-left: 15dp;
 	padding: 0dp 14dp;
-	line-height: 32dp;
+	line-height: 30dp;
 	border-left: 2dp #FFFFFF14;
 	font-size: 14dp;
 	color: #9BA1AB;
-}
-
-/* the open page's sections, under it; the last leaves room before the
-   next page. */
-.nav-sections {
-	margin-bottom: 8dp;
 }
 
 .nav-section:hover {
@@ -145,6 +141,16 @@ body[p2sr-screen="game_options_controls"] .nav-entry[nav-page="controls"] .nav-p
 	min-height: 36dp;
 }
 
+/* a button for the page behind a search's results: it fades out while they show, and keeps its place. */
+.page-button {
+	transition: opacity 0.12s quadratic-out;
+}
+
+.page-button.hidden {
+	opacity: 0;
+	pointer-events: none;
+}
+
 /* the list takes the room the bar and the hints leave: sized from that,
    not from its rows, which would be laid out once more to measure them. */
 .settings-list {
@@ -158,10 +164,6 @@ body[p2sr-screen="game_options_controls"] .nav-entry[nav-page="controls"] .nav-p
    field on every page that searches its settings. */
 .setting .text-field {
 	width: 240dp;
-}
-
-.setting .text-field.number {
-	width: 72dp;
 }
 
 .search {
@@ -185,17 +187,52 @@ body[p2sr-screen="game_options_controls"] .nav-entry[nav-page="controls"] .nav-p
 	margin: 16dp 0dp 4dp 4dp;
 }
 
-/* a section's picture under its heading: the Crosshair section's live
-   preview, drawn pixel for pixel on a dark square. */
-.heading-image {
-	margin: 4dp 0dp 8dp 4dp;
+/* the crosshair on three walls, under its row. the picture is drawn
+   pixel for pixel. */
+.walls {
+	display: flex;
+	flex-direction: row;
+	gap: 14dp;
+	padding: 14dp 0dp 14dp 15dp;
+	border-bottom: 1dp #FFFFFF0A;
 }
 
-.heading-image img {
+.wall {
+	position: relative;
+	flex: 1 1 0dp;
+	height: 170dp;
+	border-radius: 6dp;
+	text-align: center;
+}
+
+.wall img {
 	width: 128dp;
 	height: 128dp;
-	background-color: #1A1D22;
-	border-radius: 6dp;
+	margin-top: 21dp;
+}
+
+.wall span {
+	position: absolute;
+	left: 12dp;
+	bottom: 10dp;
+	font-size: 13dp;
+	color: #ECEDEF;
+}
+
+.wall.white {
+	decorator: vertical-gradient( #D9DCDD #A9B0AF );
+}
+
+.wall.white span {
+	color: #15171B;
+}
+
+.wall.metal {
+	decorator: vertical-gradient( #586067 #343A40 );
+}
+
+.wall.dark {
+	decorator: vertical-gradient( #16181A #08090A );
 }
 
 /* a focused row scrolls into view whole, its bottom clear of the footer
@@ -203,11 +240,6 @@ body[p2sr-screen="game_options_controls"] .nav-entry[nav-page="controls"] .nav-p
    view) and takes no room in it. */
 keep-in-view.whole-row {
 	position: absolute;
-}
-
-/* a page's empty list (the theme's .empty-state) under the bar. */
-.settings-list .empty-state {
-	padding: 24dp 4dp;
 }
 
 /* a row the search hides is gone at once (display: none): an opacity
@@ -277,6 +309,62 @@ keep-in-view.whole-row {
 
 .key-capture-text {
 	flex: 1 1 auto;
+}
+
+/* the undo and keep bars: the key capture's place over the top bar,
+   with a line along the bottom that runs out. */
+.timed-bar {
+	overflow: hidden;
+}
+
+.countdown {
+	position: absolute;
+	left: 0dp;
+	right: 0dp;
+	bottom: 0dp;
+	height: 2dp;
+	background-color: #5B9DFF;
+	transform-origin: left;
+	transform: scaleX(0);
+}
+
+.undo-bar .countdown {
+	animation: 6s linear countdown;
+}
+
+.undo-bar.flip .countdown {
+	animation: 6s linear countdown-again;
+}
+
+.trial-bar .countdown {
+	animation: 10s linear countdown;
+}
+
+.trial-bar.flip .countdown {
+	animation: 10s linear countdown-again;
+}
+
+.timed-bar.hidden .countdown {
+	animation: none;
+}
+
+/* twice, since only another name starts an animation again. */
+@keyframes countdown {
+	from {
+		transform: scaleX(1);
+	}
+	to {
+		transform: scaleX(0);
+	}
+}
+
+@keyframes countdown-again {
+	from {
+		transform: scaleX(1);
+	}
+	to {
+		transform: scaleX(0);
+	}
 }
 
 /* two values for a key: the same prompt, grown down over the top of
@@ -656,6 +744,21 @@ place-slot {
 	flex-shrink: 0;
 }
 
+/* a file's own name after its label: a route's, a mod's version. */
+.map-name {
+	margin-left: 10dp;
+	font-family: "JetBrains Mono";
+	font-size: 13dp;
+	color: #9BA1AB;
+}
+
+/* rows of the settings model on a page with its own: the page's search
+   takes their place too. */
+.settings-list.searching .page-row {
+	display: none;
+	opacity: 0;
+}
+
 /* a row's values by place ("CM: 60 · +2"), after its label: the
    accent badge, in the row's own case, as its values and map names read. */
 .row-tag {
@@ -704,8 +807,8 @@ place-slot {
 	opacity: 1;
 }
 
-/* a number row's range and a row's note: read once, in the text's own
-   grey; a key that clashes with another in the theme's orange. a locked
+/* a line under a row's label, and a row's note: read once, in the text's
+   own grey; a key that clashes with another in the theme's orange. a locked
    row dims its label and controls, never its note. */
 .setting-range,
 .setting-note {
@@ -727,7 +830,6 @@ place-slot {
 
 .setting.disabled .setting-label,
 .setting.disabled .setting-description,
-.setting.disabled .setting-range,
 .setting.disabled .setting-controls {
 	opacity: 0.4;
 }
@@ -957,6 +1059,15 @@ scroll-spy {
 	.nav-page {
 		line-height: 32dp;
 		font-size: 17dp;
+	}
+
+	.nav-group {
+		padding-top: 8dp;
+		font-size: 16.5dp;
+	}
+
+	.wall span {
+		font-size: 16.5dp;
 	}
 
 	.editor-note {

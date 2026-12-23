@@ -1,0 +1,236 @@
+<!--
+	Template for Custom actions on Keys and mouse (p2sr-custom-actions), in the
+	'custom_actions' data model (features/custom_actions/custom_actions_page.h):
+	a row for every action, its editor unfolding under it (action.editing), then
+	New action.
+
+	The editor has the name, what a press does (mode: 0 each press, 1 toggle, 2
+	while held), where it works (the rows' own "Only in" menu, menu_*), its key,
+	and its steps (step.kind: 0 switch, 1 number, 2 choice, 3 game action, 4 key
+	remap). Add a step opens a search (picking) over everything a step can set;
+	a refused one is greyed, and picking it says why in the note. Delete asks
+	first (confirm is the action asking, -1 for none).
+
+	Inject it with an inline template element whose src is p2sr-custom-actions,
+	in a document that links settings.rcss. Keep markup out of this comment:
+	RmlUi finds the template's head and body by searching for their tags.
+-->
+<template name="p2sr-custom-actions">
+<head>
+	<style>
+		.choice-value {
+			min-width: 120dp;
+			text-align: center;
+			font-size: 15dp;
+			color: #ECEDEF;
+		}
+
+		.picker {
+			display: flex;
+			flex-direction: column;
+			gap: 8dp;
+			margin-top: 12dp;
+			padding: 12dp;
+			border-radius: 6dp;
+			border: 1dp #FFFFFF14;
+			background-color: #0E0F11;
+		}
+
+		.picker-bar {
+			display: flex;
+			flex-direction: row;
+			align-items: center;
+			gap: 12dp;
+		}
+
+		.picker-bar .text-field {
+			flex: 1 1 auto;
+		}
+
+		.picker-list {
+			max-height: 280dp;
+			overflow-y: auto;
+		}
+
+		.pick-row {
+			display: flex;
+			flex-direction: row;
+			align-items: baseline;
+			gap: 12dp;
+			padding: 8dp 12dp;
+			border-radius: 8dp;
+			font-size: 15dp;
+			color: #ECEDEF;
+			transition: background-color 0.12s quadratic-out;
+		}
+
+		.pick-row:hover {
+			background-color: #FFFFFF0A;
+		}
+
+		.pick-row.refused {
+			color: #868C96;
+		}
+
+		.pick-prompt {
+			flex: 0 0 auto;
+			font-size: 15dp;
+			color: #ECEDEF;
+		}
+
+		.pick-where {
+			font-size: 13dp;
+			color: #9BA1AB;
+		}
+
+		/* the menu opens under its button, not under a row's controls. */
+		.editor-value .row-menu {
+			position: relative;
+			width: 0dp;
+			height: 0dp;
+		}
+
+		.editor-value .row-menu-list {
+			top: 24dp;
+			left: -200dp;
+		}
+
+		/* small screens: the small text stays readable. */
+		@media (max-height: 860px) {
+			.pick-where {
+				font-size: 16.5dp;
+			}
+		}
+	</style>
+</head>
+<body>
+	<div class="owner-heading">Custom actions</div>
+	<div data-for="action : actions">
+		<div class="setting appear" data-class-highlighted="action.editing">
+			<div class="setting-text">
+				<div class="setting-label">{{ action.name }}</div>
+				<div class="setting-description">{{ action.summary }}</div>
+			</div>
+			<div class="setting-controls">
+				<span class="key-none" data-class-kbd="action.keys != 'No key'">{{ action.keys }}</span>
+				<div class="button small" data-event-click="edit(action.index)">{{ action.editing ? 'Done' : 'Edit' }}</div>
+				<div class="icon-slot"/>
+			</div>
+		</div>
+		<div class="action-editor appear" data-if="action.editing">
+			<!-- the editor: name, when, where and key -->
+			<div class="editor-line">
+				<span class="editor-label">Name</span>
+				<div class="editor-value"><input type="text" class="text-field" maxlength="47" data-attr-value="name" data-event-commit="rename(ev.value)"/></div>
+			</div>
+			<div class="editor-line">
+				<span class="editor-label">When its key is pressed</span>
+				<div class="editor-value">
+					<div class="segmented">
+						<div class="segment" data-class-selected="mode == 0" data-event-click="mode(0)">Each press</div>
+						<div class="segment" data-class-selected="mode == 1" data-event-click="mode(1)">Toggle</div>
+						<div class="segment" data-class-selected="mode == 2" data-event-click="mode(2)">While held</div>
+					</div>
+					<span class="setting-description" data-if="mode == 0">Sets the steps at each press.</span>
+					<span class="setting-description" data-if="mode == 1">The next press puts the values from before back.</span>
+					<span class="setting-description" data-if="mode == 2">Puts the values from before back when you let go.</span>
+				</div>
+			</div>
+			<div class="editor-line">
+				<span class="editor-label">Only in</span>
+				<div class="editor-value">
+					<div class="button small" data-event-click="conditions()">{{ where }}</div>
+					<div class="row-menu">
+						<div id="key-capture" class="dropdown-list row-menu-list reveal" data-class-hidden="menu_owner &lt; 0" data-event-keycapture="menu_captured(ev.key_identifier, ev.button, ev.wheel)">
+							<keep-on-screen data-attrif-on="menu_owner &gt;= 0"/>
+							<div class="row-menu-about">Where a press of this action's key does anything.</div>
+							<div data-for="item : menu_items">
+								<div class="eyebrow row-menu-heading" data-if="item.heading">{{ item.label }}</div>
+								<div class="dropdown-item row-menu-item" data-if="!item.heading" data-class-current="item.checked" data-class-highlighted="item.highlighted" data-event-mouseover="menu_hover(item.index)" data-event-click="menu_pick(item.index)"><img src="../../theme/icons/check.tga" data-class-checked="item.checked"/>{{ item.label }}</div>
+							</div>
+						</div>
+					</div>
+				</div>
+			</div>
+			<div class="editor-line">
+				<span class="editor-label">Key</span>
+				<div class="editor-value">
+					<span class="editor-keys">{{ keys }}</span>
+					<div class="button small" data-event-click="set_key()">Set key</div>
+				</div>
+			</div>
+
+			<!-- the steps the key runs -->
+			<div class="editor-steps">
+				<div class="eyebrow">Steps</div>
+				<div class="empty-state swap" data-class-hidden="steps.size != 0">No steps yet. Add a setting or game option to change, or one game action to hold.</div>
+				<div class="step-row appear" data-for="step : steps" data-class-missing="step.missing" number-row="">
+					<div class="setting-text">
+						<div class="setting-label">{{ step.label }}</div>
+						<div class="setting-description">{{ step.where }}</div>
+						<div class="setting-range" data-if="step.range != ''">{{ step.range }}</div>
+					</div>
+					<div class="setting-controls">
+						<div class="toggle" data-if="step.kind == 0" data-class-on="step.on" data-event-click="step_toggle(step.index)"><div class="toggle-knob"/></div>
+						<div class="button small stepper" data-if="step.kind == 1" data-class-disabled="step.at_minimum" data-event-click="step_step(step.index, -1, ev.shift_key, ev.alt_key)">−</div>
+						<input type="text" class="text-field number" data-if="step.kind == 1" data-attr-value="step.value" data-event-commit="step_set(step.index, ev.value)" data-event-step="step_step(step.index, ev.direction, ev.shift_key, ev.alt_key)"/>
+						<div class="button small stepper" data-if="step.kind == 1" data-class-disabled="step.at_maximum" data-event-click="step_step(step.index, 1, ev.shift_key, ev.alt_key)">+</div>
+						<div class="button small stepper" data-if="step.kind == 2" data-event-click="step_step(step.index, -1, ev.shift_key, ev.alt_key)">−</div>
+						<span class="choice-value" data-if="step.kind == 2">{{ step.value }}</span>
+						<div class="button small stepper" data-if="step.kind == 2" data-event-click="step_step(step.index, 1, ev.shift_key, ev.alt_key)">+</div>
+						<span class="badge accent" data-if="step.kind == 3">Held</span>
+						<span class="badge accent" data-if="step.kind == 4">Remap</span>
+						<icon-button class="button small icon-button ghost danger" data-event-click="step_remove(step.index)" tip="Remove step"><img src="../../theme/icons/remove.tga"/></icon-button>
+					</div>
+				</div>
+				<div class="editor-note reveal" data-class-hidden="note == ''">{{ note }}</div>
+				<div class="editor-buttons swap" data-class-hidden="picking">
+					<div class="button small" data-class-disabled="steps.size &gt;= 12" data-event-click="pick_open()">Add a step</div>
+				</div>
+				<div id="key-capture" class="picker reveal" data-class-hidden="!remap_capture" data-event-keycapture="remap_captured(ev.key_identifier, ev.button, ev.wheel)">
+					<div class="picker-bar">
+						<span class="pick-prompt">{{ prompt }}</span>
+						<div class="button small" data-event-click="pick_close()">Cancel<span class="kbd">Esc</span></div>
+					</div>
+				</div>
+
+				<!-- the search that adds a step -->
+				<div class="picker reveal" data-class-hidden="!picking">
+					<div class="picker-bar">
+						<span class="pick-prompt" data-if="prompt != ''">{{ prompt }}</span>
+						<input type="text" class="text-field" placeholder="Search settings, game options and game actions" data-attr-value="pick_query" data-event-change="pick_search(ev.value)"/>
+						<div class="button small" data-event-click="pick_close()">Cancel</div>
+					</div>
+					<div class="picker-list">
+						<div class="pick-row" data-for="pick : picks" data-class-refused="pick.refused" data-event-click="pick(pick.index)"><span>{{ pick.label }}</span><span class="pick-where">{{ pick.where }}</span></div>
+						<div class="empty-state" data-if="picks.size == 0">Nothing matches.</div>
+						<div class="pick-where" data-if="more">More match: type to narrow them down.</div>
+					</div>
+				</div>
+			</div>
+
+			<!-- the action itself -->
+			<div class="editor-buttons swap" data-class-hidden="confirm == action.index">
+				<div class="button small" data-class-disabled="full" data-event-click="duplicate(action.index)">Duplicate</div>
+				<div class="button small" data-event-click="delete(action.index)">Delete</div>
+			</div>
+			<div class="editor-buttons action-confirm swap" data-class-hidden="confirm != action.index">
+				<span class="body-s text">Delete {{ action.name }} and take it off its keys?</span>
+				<div class="button small primary" data-event-click="delete(action.index)">Delete</div>
+				<div class="button small" data-event-click="cancel()">Cancel<span class="kbd">Esc</span></div>
+			</div>
+		</div>
+	</div>
+
+	<div class="setting">
+		<div class="setting-text">
+			<div class="setting-label">New action</div>
+			<div class="setting-description">Changes settings, holds a game action or remaps a key, with one key.</div>
+		</div>
+		<div class="setting-controls">
+			<div class="button small primary" data-class-disabled="full" data-event-click="add()">New action</div>
+			<div class="icon-slot"/>
+		</div>
+	</div>
+</body>
+</template>

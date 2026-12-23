@@ -102,7 +102,7 @@ applications menu.
 You can also add the client to your Steam library as a non-Steam game; the
 [install page](https://github.com/aIIison/client/wiki/Install-and-uninstall#add-it-to-your-steam-library-optional) has the steps. To
 uninstall, use **Uninstall P2SR Client** in the Start menu (on Linux, `install.sh --uninstall`).
-*Settings > About* shows the version you run and where it is installed.
+*Settings > General* shows the version you run and where it is installed.
 
 ### Building it yourself
 

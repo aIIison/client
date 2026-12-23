@@ -42,16 +42,15 @@ namespace p2sr::chat {
 		// how long a line stays.
 		if( m_sources.m_config ) {
 			setting_info_t info{ };
-			info.m_name    = line_seconds_setting;
-			info.m_owner   = "client";
-			info.m_section = "Chat";
-			info.m_label   = "Seconds a chat line stays";
-			info.m_description =
-			    "How long a chat line stays at the bottom left of the screen, in seconds, before it fades.";
-			info.m_type    = setting_type_t::integer;
-			info.m_default = default_line_seconds;
-			info.m_minimum = 1.0;
-			info.m_maximum = max_line_seconds;
+			info.m_name        = line_seconds_setting;
+			info.m_owner       = "client";
+			info.m_section     = "Chat";
+			info.m_label       = "Seconds a chat line stays";
+			info.m_description = "Before it fades.";
+			info.m_type        = setting_type_t::integer;
+			info.m_default     = default_line_seconds;
+			info.m_minimum     = 1.0;
+			info.m_maximum     = max_line_seconds;
 
 			Config& config     = *m_sources.m_config;
 			m_line_setting     = find_or_add( config, info );

@@ -78,10 +78,6 @@ namespace p2sr::triggers {
 		return kind < rule_kind_t::count ? kind_names[ static_cast< std::size_t >( kind ) ] : nullptr;
 	}
 
-	const char* sar_kind_name( rule_kind_t kind ) noexcept {
-		return kind < rule_kind_t::count ? sar_kind_names[ static_cast< std::size_t >( kind ) ] : nullptr;
-	}
-
 	const char* action_name( action_t action ) noexcept {
 		return action < action_t::count ? action_names[ static_cast< std::size_t >( action ) ] : nullptr;
 	}

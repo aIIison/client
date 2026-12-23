@@ -454,7 +454,7 @@ namespace p2sr::viewsnaps {
 		m_in_map        = !map.empty( );
 		m_user_set      = m_in_map && !m_previewing && origin == set_origin_t::user;
 		m_confirm_reset = m_confirm_reset && m_user_set;
-		copy_text( m_reset, snaps.base_available( ) ? "Reset to base" : "Delete all" );
+		copy_text( m_reset, snaps.base_available( ) ? "Reset to community" : "Delete all" );
 
 		if( !m_in_map )
 			copy_text( m_origin, "" );
@@ -463,7 +463,7 @@ namespace p2sr::viewsnaps {
 		else if( origin == set_origin_t::user )
 			copy_text( m_origin, "Your own routes for this map" );
 		else if( origin == set_origin_t::base )
-			copy_text( m_origin, "The base routes: an edit makes them your own" );
+			copy_text( m_origin, "The community routes: an edit makes them your own" );
 		else
 			copy_text( m_origin, "No routes for this map yet" );
 

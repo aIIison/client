@@ -12,36 +12,33 @@
 #include <string>
 #include <vector>
 
-// the Viewsnaps page in Settings, laid out like the Triggers page (triggers_page.h): the viewsnap rows, the player's
-// own routes, then the base routes. It picks the route a map arms, opens the route editor on the map loaded now, and
-// deletes the player's file for a map. It changes no gameplay, so it works in both modes.
+// the Viewsnaps page in Settings: the viewsnap rows, then the player's own routes and the community's. it picks the
+// route a map arms, opens the route editor on the map loaded now, makes a community route the player's own and deletes
+// the player's file for a map. it changes no gameplay, so it works in both modes.
 namespace p2sr::viewsnaps {
 	// one route as RML binds it (plain fields, fixed buffers).
 	struct page_row_t {
-		std::int32_t m_index;       // for use( index ), edit( index ) and revert( index )
-		std::int32_t m_route;       // its place in its map's file, which use( index ) picks
-		bool         m_yours;       // from the player's file
-		bool         m_used;        // the map arms this route where it holds: its key is the map's used_pick
-		bool         m_can_use;     // Use shows: it is in the map's set and not in use
-		bool         m_replaced;    // a base route the player's own set for its map replaces
-		bool         m_current;     // the map loaded now
-		bool         m_loaded;      // Loaded now: of the map loaded now and in use, so it arms there
-		bool         m_first;       // the first route of its map: the map's name and Revert show here
-		bool         m_first_base;  // the first base route, under the base routes' heading
+		std::int32_t m_index;    // for use( index ), edit( index ) and so on
+		std::int32_t m_route;    // its place in its map's file, which use( index ) picks
+		bool         m_yours;    // from the player's file
+		bool         m_can_use;  // the map arms another of its routes
+		bool         m_current;  // the map loaded now
 		char         m_map[ 64 ];
 		char         m_title[ 64 ];    // the map's name (settings::map_label)
 		char         m_name[ 64 ];     // the route's own name (route_label); empty when it is only the map's name
-		char         m_state[ 32 ];    // "Your route" or "Base route"
-		char         m_detail[ 128 ];  // its place (a colour, CM), its snaps, and whether it is replaced
-		char         m_revert[ 16 ];   // "Revert to base", or "Delete" with no base set to go back to
+		char         m_detail[ 128 ];  // "Yours. 4 snaps. Loaded now."
+		char         m_revert[ 16 ];   // "Revert", or "Delete" with no community routes to go back to
 		char         m_confirm[ 96 ];  // what the second press does
 	};
 
-	// the page's route rows: the player's first, each map's routes together in file order. picks is
-	// picks_setting's text. It never reads a file itself.
+	// the page's route rows: the player's first, then the community's for the other maps, each map's routes together in
+	// file order. picks is picks_setting's text. It never reads a file itself.
 	std::vector< page_row_t > list_rows( const std::vector< route_file_t >& yours,
-	                                     const std::vector< route_file_t >& base, const std::string& picks,
+	                                     const std::vector< route_file_t >& community, const std::string& picks,
 	                                     const char* current_map );
+
+	// where the player's route that Revert asked about is in rows now; -1 when it is gone.
+	std::int32_t question_row( const std::vector< page_row_t >& rows, const page_row_t& asked ) noexcept;
 
 	struct page_sources_t {
 		Ui*                       m_ui;
@@ -67,8 +64,9 @@ namespace p2sr::viewsnaps {
 		static constexpr const char* document   = "screens/viewsnaps/page.rml";
 		static constexpr std::size_t max_rows{ 512 };
 
-		// the sub-sections: the settings (0), the player's routes (1), the base routes (2).
+		// the page's sections: Viewsnaps, Mouse and Routes, whose rows the route list follows.
 		static constexpr std::int32_t section_count{ 3 };
+		static constexpr std::int32_t routes_section{ 2 };
 
 		ViewsnapsPage( ) = default;
 		~ViewsnapsPage( );
@@ -80,7 +78,7 @@ namespace p2sr::viewsnaps {
 		bool install( const page_sources_t& sources );
 		void remove( );
 
-		// read the folders again and show them, and the settings rows.
+		// read the folders again and show them.
 		void refresh( );
 
 		// Use: the route is picked for its map. false for one that can't be.
@@ -91,7 +89,10 @@ namespace p2sr::viewsnaps {
 		void cancel_revert( );
 		bool revert( std::size_t index );
 
-		// Edit: the editor, for the map loaded now only.
+		// Make it yours: the map's community routes in the player's own file, to edit.
+		bool make_yours( std::size_t index );
+
+		// Edit: the editor, for the map loaded now only (a toast says to load another's).
 		bool edit( std::size_t index );
 		bool edit_loaded( );
 
@@ -107,17 +108,11 @@ namespace p2sr::viewsnaps {
 			return m_count;
 		}
 
-		const char* notice( ) const noexcept {
-			return m_notice;
-		}
-
 		bool open( );
 		void close( );
 
-		// a key on the page (ui_key): Escape takes back a confirm or a value
-		// list, else leaves; Page Up and Page Down go to the other sub-section,
-		// then the pages around; the arrows work the settings rows.
-		void key( std::int32_t key, bool shift );
+		// a key on the page (ui_key): Escape takes back a question first, the rest is as on Settings' list.
+		void key( std::int32_t key, bool shift, bool control );
 
 	private:
 		bool bind_model( );
@@ -127,19 +122,13 @@ namespace p2sr::viewsnaps {
 		// a row that is the first of a map of the player's own, which Revert shows on.
 		bool revertible( std::size_t index ) const noexcept;
 
-		// what the buttons and keys send.
-		void use_pressed( const char* const* arguments, std::size_t count );
-		void revert_pressed( const char* const* arguments, std::size_t count );
-		void edit_pressed( const char* const* arguments, std::size_t count );
-		void key_pressed( const char* const* arguments, std::size_t count );
-
-		void go_back( );
-		void turn_section( std::int32_t direction );
+		// Revert's button: the first press asks, the second reverts.
+		void revert_pressed( std::size_t index );
 
 		// the page and its rows in Settings' search (settings::search_source_t).
-		bool        add_to_settings( settings::SettingsScreen& settings );
-		static void search_entries( void* context, settings::search_add_fn_t add, void* sink );
-		static bool show_search_entry( void* context, std::int32_t group, std::int32_t item );
+		bool add_to_settings( settings::SettingsScreen& settings );
+		void search_entries( settings::search_add_fn_t add, void* sink ) const;
+		bool show_search_entry( std::int32_t subsection, std::int32_t item );
 
 		page_sources_t m_sources{ };
 		ui_model_t     m_model{ invalid_model };
@@ -148,9 +137,8 @@ namespace p2sr::viewsnaps {
 		// bound values.
 		std::vector< page_row_t > m_rows;  // max_rows, made at install and never resized
 		std::size_t               m_count{ };
-		char                      m_status[ 64 ]{ };
-		char                      m_notice[ 320 ]{ };
 		std::int32_t              m_confirm{ -1 };
-		std::int32_t              m_yours{ };  // rows that are the player's own
+		bool                      m_can_make{ };      // a map without routes is loaded: Make a route shows
+		char                      m_loaded[ 64 ]{ };  // that map's name
 	};
 }

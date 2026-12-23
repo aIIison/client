@@ -295,6 +295,32 @@ namespace p2sr::tests {
 			return true;
 		}
 
+		// Make it yours copies the community's routes, but never over a file of the player's that couldn't be read.
+		bool makes_yours( recorder_rig_t& rig, viewsnaps::sources_t& sources, const std::string& user ) {
+			const std::string file = user + "/sp_a2_bts3.viewsnaps.json";
+			const std::string typo = "{ \"version\": 3, \"routes\": [ {";
+
+			if( !write_file( file, typo ) || !rig.m_snaps.install( sources ) )
+				return false;
+
+			// the file stays as it is, and the player hears why. the editor's save leaves it alone too.
+			std::string error;
+			std::string kept;
+			const bool  refused = !rig.m_snaps.make_yours( "sp_a2_bts3", error ) && !error.empty( ) &&
+			                     !write_route_file( user, "sp_a2_bts3", { } ) && read_file( file, kept ) &&
+			                     kept == typo;
+
+			// without it the community's become theirs, once.
+			std::filesystem::remove( std::filesystem::u8path( file ) );
+			const bool made = rig.m_snaps.make_yours( "sp_a2_bts3", error ) && error.empty( ) &&
+			                  rig.m_snaps.origin( ) == Viewsnaps::set_origin_t::user &&
+			                  !rig.m_snaps.make_yours( "sp_a2_bts3", error );
+
+			rig.m_snaps.remove( );
+
+			return refused && made;
+		}
+
 		// Record snap from this view: two presses add a step from the first view to the second to the player's route
 		// for the map, which then arms before srconfigs' own.
 		bool test_recorder( ) {
@@ -329,7 +355,7 @@ namespace p2sr::tests {
 
 			return records_first_snap( rig, base_count ) && keeps_recorded_set( rig, user, base_count ) &&
 			       adopts_old_file( rig, sources, user ) && rewrites_version_2( rig, sources, user ) &&
-			       moves_config_routes( rig, sources, user );
+			       makes_yours( rig, sources, user ) && moves_config_routes( rig, sources, user );
 		}
 
 		// the route a map arms is picked per map and kept (viewsnaps.picks);
@@ -343,55 +369,64 @@ namespace p2sr::tests {
 			return made;
 		}
 
-		// the Settings page's rows: the player's routes first, a base route its
-		// map's own file replaces can't be used, and the pick marks the one in
-		// use; without one, the map's first route is (it arms there).
+		// what a row says after its map and name.
+		bool detail_is( const page_row_t& row, const char* detail ) {
+			if( std::strcmp( row.m_detail, detail ) == 0 )
+				return true;
+
+			std::printf( "\n  %s: '%s', not '%s'\n", row.m_map, row.m_detail, detail );
+			return false;
+		}
+
+		// the Settings page's rows: the player's routes first, then the community's for the other maps. the one of
+		// several a map arms says so: the pick, or without one the map's first.
 		bool test_page_rows( ) {
 			std::vector< route_file_t > yours{
 			    { "sp_a2_bts3", 2, { page_route( "Mine", 1, false ), page_route( "Other", 2, false ) } } };
-			std::vector< route_file_t > base{
+			std::vector< route_file_t > community{
 			    { "sp_a2_bts3", 2, { page_route( "Base", 1, true ) } },
 			    { "sp_a3_jump_intro", 2, { page_route( "Jump", 3, true ), page_route( "Jump 2", 1, true ) } } };
 
 			std::vector< page_row_t > rows = list_rows(
-			    yours, base, picks_set( "", "sp_a2_bts3", pick_key( yours[ 0 ].m_routes[ 1 ] ) ), "sp_a2_bts3" );
-			if( !( rows.size( ) == 5 && rows[ 0 ].m_yours && rows[ 0 ].m_first && rows[ 0 ].m_can_use &&
-			       !rows[ 0 ].m_used && rows[ 1 ].m_used && !rows[ 1 ].m_first && rows[ 0 ].m_current ) )
+			    yours, community, picks_set( "", "sp_a2_bts3", pick_key( yours[ 0 ].m_routes[ 1 ] ) ), "sp_a2_bts3" );
+			if( rows.size( ) != 4 )
 				return false;
 
-			if( !( !rows[ 2 ].m_yours && rows[ 2 ].m_first_base && rows[ 2 ].m_replaced && !rows[ 2 ].m_can_use &&
-			       !rows[ 2 ].m_used ) )
+			// the player's two, the second picked, in place of the community's one.
+			if( !( rows[ 0 ].m_yours && rows[ 0 ].m_can_use && detail_is( rows[ 0 ], "Yours. 1 snap. Loaded now." ) &&
+			       rows[ 1 ].m_yours && !rows[ 1 ].m_can_use &&
+			       detail_is( rows[ 1 ], "Yours. 2 snaps. In use. Loaded now." ) ) )
 				return false;
 
-			if( !( !rows[ 3 ].m_current && !rows[ 3 ].m_can_use && rows[ 3 ].m_used && rows[ 4 ].m_can_use &&
-			       !rows[ 4 ].m_used && rows[ 4 ].m_index == 4 && !rows[ 3 ].m_first_base && rows[ 4 ].m_route == 1 ) )
+			// the other map's, whose first is in use.
+			if( !( !rows[ 2 ].m_yours && !rows[ 2 ].m_can_use &&
+			       detail_is( rows[ 2 ], "Community. 3 snaps. In use." ) && rows[ 3 ].m_can_use &&
+			       detail_is( rows[ 3 ], "Community. 1 snap." ) && rows[ 3 ].m_index == 3 && rows[ 3 ].m_route == 1 ) )
 				return false;
 
-			// Loaded now marks what arms on the map loaded now: the picked route
-			// only, never its map's first route or the base route its file replaces.
-			if( !( !rows[ 0 ].m_loaded && rows[ 1 ].m_loaded && !rows[ 2 ].m_loaded && !rows[ 3 ].m_loaded &&
-			       !rows[ 4 ].m_loaded ) )
+			// Revert's question follows its route when another map's rows come before it, and goes with the file.
+			const page_row_t asked = rows[ 1 ];
+			yours.insert( yours.begin( ), { "sp_a1_intro3", 2, { page_route( "First", 1, false ) } } );
+
+			if( question_row( list_rows( yours, community, "", "" ), asked ) != 2 ||
+			    question_row( list_rows( { }, community, "", "" ), asked ) != -1 )
 				return false;
 
-			rows = list_rows( yours, base, "", "sp_a2_bts3" );
-			if( !( rows[ 0 ].m_loaded && !rows[ 1 ].m_loaded && !rows[ 2 ].m_loaded ) )
+			yours.erase( yours.begin( ) );
+
+			// a map's only route never says In use, and Revert has somewhere to go back to where Delete hasn't.
+			rows = list_rows( { }, community, "", "sp_a2_bts3" );
+			if( !( rows.size( ) == 3 && detail_is( rows[ 0 ], "Community. 1 snap. Loaded now." ) &&
+			       std::strcmp( rows[ 0 ].m_revert, "Revert" ) == 0 ) )
 				return false;
 
-			rows = list_rows( { }, base, "", "sp_a3_jump_intro" );
-			if( !( !rows[ 0 ].m_loaded && rows[ 1 ].m_loaded && !rows[ 2 ].m_loaded ) )
-				return false;
-
-			rows = list_rows( { }, base, "", "" );
-			if( !( rows.size( ) == 3 && rows[ 0 ].m_first_base && !rows[ 0 ].m_replaced && rows[ 0 ].m_used &&
-			       rows[ 1 ].m_used && !rows[ 2 ].m_used ) )
+			rows = list_rows( yours, { }, "", "" );
+			if( !( rows.size( ) == 2 && std::strcmp( rows[ 0 ].m_revert, "Delete" ) == 0 ) )
 				return false;
 
 			// a pick of a route the map no longer has falls back to its first.
-			rows = list_rows( { }, base, picks_set( "", "sp_a3_jump_intro", "srconfigs:Gone" ), "" );
-			if( !( rows[ 1 ].m_used && !rows[ 2 ].m_used ) )
-				return false;
-
-			return true;
+			rows = list_rows( { }, community, picks_set( "", "sp_a3_jump_intro", "srconfigs:Gone" ), "" );
+			return !rows[ 1 ].m_can_use && rows[ 2 ].m_can_use;
 		}
 
 		snap_route_t choice_route( const char* variant, settings::condition_t where, bool builtin,
@@ -424,8 +459,8 @@ namespace p2sr::tests {
 
 			// no pick: the first route's choice is in use, the others can be used.
 			std::vector< page_row_t > rows = list_rows( { }, base, "", "" );
-			if( !( rows.size( ) == 6 && rows[ 0 ].m_used && !rows[ 1 ].m_used && rows[ 1 ].m_can_use &&
-			       !rows[ 2 ].m_used && !rows[ 3 ].m_used ) )
+			if( !( rows.size( ) == 6 && !rows[ 0 ].m_can_use && rows[ 1 ].m_can_use && rows[ 2 ].m_can_use &&
+			       rows[ 3 ].m_can_use ) )
 				return false;
 
 			if( !( std::string{ rows[ 0 ].m_name } == "Pancake" && std::string{ rows[ 2 ].m_name } == "Waffle" &&
@@ -433,25 +468,21 @@ namespace p2sr::tests {
 				return false;
 
 			// the polarity routes share their key: both in use in their colour, neither repeats the map's name.
-			if( !( rows[ 4 ].m_used && rows[ 5 ].m_used && !rows[ 4 ].m_can_use && !rows[ 5 ].m_can_use &&
-			       !rows[ 4 ].m_name[ 0 ] &&
+			if( !( !rows[ 4 ].m_can_use && !rows[ 5 ].m_can_use && !rows[ 4 ].m_name[ 0 ] &&
 			       std::string{ rows[ 4 ].m_title } == settings::map_label( "mp_coop_tbeam_polarity" ) &&
-			       std::string{ rows[ 4 ].m_detail }.find( settings::place_label( { orange, {} } ) ) == 0 &&
-			       std::string{ rows[ 5 ].m_detail }.find( settings::place_label( { blue, {} } ) ) == 0 ) )
-				return false;
-
-			// both colours arm on the map loaded now, so both are Loaded now.
-			rows = list_rows( { }, base, "", "mp_coop_tbeam_polarity" );
-			if( !( !rows[ 0 ].m_loaded && rows[ 4 ].m_loaded && rows[ 5 ].m_loaded ) )
+			       std::string{ rows[ 4 ].m_detail }.find( settings::place_label( { orange, {} } ) ) !=
+			           std::string::npos &&
+			       std::string{ rows[ 5 ].m_detail }.find( settings::place_label( { blue, {} } ) ) !=
+			           std::string::npos ) )
 				return false;
 
 			// the pick of the second route marks it alone; a waffle pick marks both of its places.
 			rows = list_rows( { }, base, picks_set( "", "sp_a1_intro7", pick_key( base[ 0 ].m_routes[ 1 ] ) ), "" );
-			if( !( !rows[ 0 ].m_used && rows[ 1 ].m_used && !rows[ 2 ].m_used && rows[ 1 ].m_route == 1 ) )
+			if( !( rows[ 0 ].m_can_use && !rows[ 1 ].m_can_use && rows[ 2 ].m_can_use && rows[ 1 ].m_route == 1 ) )
 				return false;
 
 			rows = list_rows( { }, base, picks_set( "", "sp_a1_intro7", pick_key( base[ 0 ].m_routes[ 3 ] ) ), "" );
-			if( !( !rows[ 0 ].m_used && !rows[ 1 ].m_used && rows[ 2 ].m_used && rows[ 3 ].m_used ) )
+			if( !( rows[ 0 ].m_can_use && rows[ 1 ].m_can_use && !rows[ 2 ].m_can_use && !rows[ 3 ].m_can_use ) )
 				return false;
 
 			// the player's copy of a base route keeps its pick, and its name stays
@@ -461,11 +492,12 @@ namespace p2sr::tests {
 			      2,
 			      { choice_route( "", orange, false, "Coop Polarity" ), choice_route( "", blue, false, "Mine" ) } } };
 			rows = list_rows( yours, base, picks_set( "", "mp_coop_tbeam_polarity", "srconfigs:Coop Polarity" ), "" );
-			if( !( rows[ 0 ].m_used && !rows[ 1 ].m_used && rows[ 1 ].m_can_use && !rows[ 0 ].m_name[ 0 ] &&
+			if( !( !rows[ 0 ].m_can_use && rows[ 1 ].m_can_use && !rows[ 0 ].m_name[ 0 ] &&
 			       std::string{ rows[ 1 ].m_name } == "Mine" ) )
 				return false;
 
-			if( !( rows[ 6 ].m_replaced && !rows[ 6 ].m_used && !rows[ 7 ].m_used ) )
+			// the community's for that map go, the other map's stay.
+			if( rows.size( ) != 6 )
 				return false;
 
 			// a route's own name: its variant, short ones in capitals, else its name.

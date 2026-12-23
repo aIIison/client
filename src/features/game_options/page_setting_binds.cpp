@@ -1,4 +1,4 @@
-// a Settings row's bind on the Controls page: cleared, or a key pressed for it.
+// a Settings row's bind on Keys & mouse: cleared, or a key pressed for it.
 #include "game_options_screen.h"
 
 #include "settings/setting_binds.h"
@@ -36,17 +36,16 @@ namespace p2sr::game_options {
 				return false;
 		}
 
-		// set first: the page's opened event takes it, whenever it comes; a Controls page that shows
-		// already takes it now.
+		// set first: the page's opened event takes it, whenever it comes; a page that shows already takes it now.
 		copy_text( m_pending_bind, command );
-		if( page_showing( page_t::controls ) && m_page == static_cast< std::int32_t >( page_t::controls ) ) {
+		if( showing( ) ) {
 			take_pending_bind( );
 			publish( );
 
 			return true;
 		}
 
-		if( open( page_t::controls ) )
+		if( open( ) )
 			return true;
 
 		m_pending_bind[ 0 ] = '\0';

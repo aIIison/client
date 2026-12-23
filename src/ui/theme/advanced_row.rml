@@ -1,0 +1,22 @@
+<!--
+	Template for the row that opens and closes the rarely needed rows at the
+	end of a section (p2sr-advanced-row): Advanced, then what is in it
+	(row.description). The rows after it sit in fold-row elements
+	(ui/elements/fold_row.h), which tween. Inject it with an inline template
+	element whose src is p2sr-advanced-row, inside a data-for over rows named
+	row (id, on while open, focused, label and description), in a model with
+	the events toggle and row_press. Keep markup out of this comment: RmlUi
+	finds the template's head and body by searching for their tags.
+-->
+<template name="p2sr-advanced-row">
+<head>
+</head>
+<body>
+	<div class="setting advanced-row" data-class-open="row.on" data-class-focused="row.focused" data-event-mousedown="row_press(row.id, ev.button)" data-event-click="toggle(row.id)">
+		<keep-in-view class="whole-row" data-attrif-on="row.focused"/>
+		<img src="/p2sr/theme/icons/chevron-right.tga"/>
+		<span class="setting-label">{{ row.label }}</span>
+		<span class="setting-description">{{ row.description }}</span>
+	</div>
+</body>
+</template>

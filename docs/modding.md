@@ -37,16 +37,16 @@ across game updates.
 ```
 
 `<user data>` is the client's user data folder, never the Portal 2 install. A mod is a folder; to
-install one, put its folder in `mods/`. The **Mods** page in Settings lists every mod with its
+install one, put its folder in `mods/`. The **Mods & modpacks** page in Settings lists every mod with its
 version, author, kind and state (loaded, off in Run mode, off, or the error that stopped it), and
 has a switch for each. Mods load once, when the game starts, so a switch applies at the next
 start; the page says so. `p2sr_status` lists the same states in the console.
 
 The client ships its own **first-party** mods (the LiveSplit bridge) in a `mods/` folder next to
-its binaries. They load first, the same way, each with its own switch, and the Mods page marks
+its binaries. They load first, the same way, each with its own switch, and the Mods & modpacks page marks
 them **Built in**: they come and go with the client, so the page never offers to delete them.
 Their writable folder is still `<user data>/mod_data/<mod id>/`. A mod in `<user data>/mods/`
-with the id of a first-party mod isn't loaded; the Mods page shows it with the reason.
+with the id of a first-party mod isn't loaded; the Mods & modpacks page shows it with the reason.
 
 A native mod counts as first-party by what it is, not where it sits (#979). The build writes the
 id and SHA-256 of every first-party library it makes (`cmake/first_party_mods.cmake`) and compiles
@@ -54,7 +54,7 @@ that list into the client, so a development build's list holds its own libraries
 loader hashes each native mod's library once, before it is switched on or loaded: only a library
 whose hash is on the list for its id is first-party. Any other native mod, including a changed
 copy of a first-party one or a library dropped into the client's own `mods/` folder, is
-unverified: the Mods page labels it **Unverified** and the Run-mode badge reads
+unverified: the Mods & modpacks page labels it **Unverified** and the Run-mode badge reads
 "Run · unverified mods". The loader also lists each loaded native mod's id and hash
 (`ModLoader::native_mods`) for the demo stamp.
 
@@ -89,7 +89,7 @@ Every mod has a `mod.json` at the root of its folder. The folder name must equal
 | Field | Required | Meaning |
 |---|---|---|
 | `id` | yes | 2 to 32 characters, `a-z`, `0-9` and `_`, starting with a letter. Prefixes your commands, cvars and settings and names your data model. The client's own data model and screen names are reserved and refused (for example `hud`, `menu`, `cm`, `settings`, `mods`, `main_menu`, `fullgame`, `game_options`), and so is a screen whose `<id>_<name>` equals one of them (a mod `main` with a screen `menu`) |
-| `name`, `author` | yes | Shown in the Mods screen |
+| `name`, `author` | yes | Shown on the Mods & modpacks page |
 | `version` | yes | Your mod's version, `major.minor.patch` |
 | `api_version` | yes | The mod API version you built against, `major.minor`. Content mods use the version whose documentation they followed |
 | `platforms` | yes | `windows`, `linux` or both |
@@ -99,10 +99,10 @@ Every mod has a `mod.json` at the root of its folder. The folder name must equal
 | `hud_elements` | no | HUD elements: `id`, `document`, `label`, default `x` and `y` (fractions of the screen) |
 | `stylesheets` | no | RCSS files applied after the client's theme to every client document, for themes |
 | `fonts` | no | `.ttf` files your documents use by the family name stored in the font |
-| `description`, `license`, `homepage` | no | Shown in the Mods screen |
+| `description`, `license`, `homepage` | no | Shown on the Mods & modpacks page |
 
 Paths are relative to the mod folder, use `/`, and can't leave the folder. A listed stylesheet
-or font that isn't there keeps the mod from loading, with the reason on the Mods page.
+or font that isn't there keeps the mod from loading, with the reason on the Mods & modpacks page.
 
 ## A content mod
 
@@ -112,7 +112,7 @@ templates the client's own screens use. Two common shapes:
 
 **A theme.** List one or more stylesheets; they load after the client's theme, so a rule with the
 same selector wins. They apply to every client screen and HUD element while the mod is loaded,
-and switching the mod off on the Mods page takes them away at the next start.
+and switching the mod off on the Mods & modpacks page takes them away at the next start.
 
 ```json
 {
@@ -366,7 +366,7 @@ the entry point and the callbacks need C linkage and `P2SR_CALL`.
   listener, command, cvar, setting, document and value you added. `m_shutdown` is for your own
   resources.
 - **Fail closed.** Return `P2SR_FALSE` from `p2sr_mod_init` after logging why if something you
-  need is missing; the client reports it in the Mods screen and carries on without you.
+  need is missing; the client reports it on the Mods & modpacks page and carries on without you.
 - **Use your folders.** `m_folder` is where your files are (treat it as read-only), `m_data_folder`
   is yours to write. Never write into the game install.
 
@@ -408,7 +408,7 @@ header. The promise:
   fields only at the end of their struct, constants only with new values. Nothing is removed,
   reordered, renamed or changed in meaning.
 - **A mod built for `1.2` loads on every `1.x` client from `1.2` on.** It is refused, with the
-  reason in the Mods screen, by a `1.0` or `1.1` client (too old) and by a `2.x` client (another
+  reason on the Mods & modpacks page, by a `1.0` or `1.1` client (too old) and by a `2.x` client (another
   major).
 - **Structs carry their size.** Every growable struct starts with `m_size`. Set it to
   `sizeof( the struct )` in anything you pass in; check `P2SR_HAS_FIELD` before reading a field
@@ -420,7 +420,7 @@ What each minor version added:
 | Version | Added |
 |---|---|
 | 1.0 | The first API |
-| 1.1 | The client's own timers for challenge mode and fullgame: `TIMER_START`, `TIMER_SPLIT` (trigger splits flagged), `TIMER_RESET` and `TIMER_FINISH` events, `timer_ticks` (the live time, loads excluded) and `set_status` (a line next to the mod on the Mods page and in `p2sr_status`) (#169) |
+| 1.1 | The client's own timers for challenge mode and fullgame: `TIMER_START`, `TIMER_SPLIT` (trigger splits flagged), `TIMER_RESET` and `TIMER_FINISH` events, `timer_ticks` (the live time, loads excluded) and `set_status` (a line next to the mod on the Mods & modpacks page and in `p2sr_status`) (#169) |
 | 1.2 | Demo data: `register_demo_data`, `write_demo_data`, `set_demo_data_callback`, `demo_recording` and `P2SR_DEMO_DATA_MAX` (#1018, below) |
 
 `p2sr_setting_info_t::m_per_profile` is ignored: the client has no setting profiles any more, so

@@ -1,5 +1,6 @@
 #include "ui_list.h"
 #include <RmlUi/Core/Log.h>
+#include <algorithm>
 #include <cstring>
 
 namespace p2sr {
@@ -61,12 +62,12 @@ namespace p2sr {
 	      m_row_size( row_size ), m_row_count( row_count ), m_blank_row( row_size ) {
 	}
 
-	// data-for asks for the size whenever the list changes, before it adds
-	// or removes elements: what it answers is what RmlUi has rows for.
+	// each data-for over the list asks for the size before it adds or removes its elements. the count never goes
+	// down: once one of them has dropped its rows, another can still have views on the same ones.
 	int UiListDefinition::Size( void* ) {
-		m_shown_count = *m_row_count;
+		m_shown_count = std::max( m_shown_count, *m_row_count );
 
-		return static_cast< int >( m_shown_count );
+		return static_cast< int >( *m_row_count );
 	}
 
 	Rml::DataVariable UiListDefinition::Child( void*, const Rml::DataAddressEntry& address ) {

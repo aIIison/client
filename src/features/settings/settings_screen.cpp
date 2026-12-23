@@ -10,7 +10,6 @@
 
 #include <algorithm>
 #include <cstdlib>
-#include <cstdlib>
 #include <cstring>
 
 namespace p2sr::settings {
@@ -34,12 +33,14 @@ namespace p2sr::settings {
 		    { "label", ui_value_t::text, offsetof( row_t, m_label ), sizeof( row_t::m_label ) },
 		    { "description", ui_value_t::text, offsetof( row_t, m_description ), sizeof( row_t::m_description ) },
 		    { "value", ui_value_t::text, offsetof( row_t, m_value ), sizeof( row_t::m_value ) },
-		    { "range", ui_value_t::text, offsetof( row_t, m_range ), sizeof( row_t::m_range ) },
 		    { "note", ui_value_t::text, offsetof( row_t, m_note ), sizeof( row_t::m_note ) },
 		    { "button", ui_value_t::text, offsetof( row_t, m_button ), sizeof( row_t::m_button ) },
 		    { "tag", ui_value_t::text, offsetof( row_t, m_tag ), sizeof( row_t::m_tag ) },
 		    { "image", ui_value_t::text, offsetof( row_t, m_image ), sizeof( row_t::m_image ) },
-		    { "seg", ui_value_t::integer, offsetof( row_t, m_seg ), 0 },
+		    { "name", ui_value_t::text, offsetof( row_t, m_name ), sizeof( row_t::m_name ) },
+		    { "mark", ui_value_t::text, offsetof( row_t, m_mark ), sizeof( row_t::m_mark ) },
+		    { "folded", ui_value_t::toggle, offsetof( row_t, m_folded ), 0 },
+		    { "slider", ui_value_t::toggle, offsetof( row_t, m_slider ), 0 },
 		    { "place", ui_value_t::integer, offsetof( row_t, m_place ), 0 },
 		    { "tool", ui_value_t::toggle, offsetof( row_t, m_tool ), 0 },
 		    { "actions", ui_value_t::integer, offsetof( row_t, m_actions ), 0 },
@@ -64,19 +65,18 @@ namespace p2sr::settings {
 		    { "110", "110%" },  { "125", "125%" }, { "150", "150%" },
 		};
 
-		constexpr setting_info_t interface_scale_info{
-		    SettingsScreen::interface_scale_setting,
-		    "client",
-		    "Interface",
-		    "Interface scale",
-		    "How big the menus and screens are. Auto sizes them to the window.",
-		    setting_type_t::choice,
-		    0.0,
-		    0.0,
-		    0.0,
-		    "auto",
-		    interface_scales,
-		    sizeof( interface_scales ) / sizeof( interface_scales[ 0 ] ) };
+		constexpr setting_info_t interface_scale_info{ SettingsScreen::interface_scale_setting,
+		                                               "client",
+		                                               "Interface",
+		                                               "Interface scale",
+		                                               "How big the menus are.",
+		                                               setting_type_t::choice,
+		                                               0.0,
+		                                               0.0,
+		                                               0.0,
+		                                               "auto",
+		                                               interface_scales,
+		                                               sizeof( interface_scales ) / sizeof( interface_scales[ 0 ] ) };
 	}
 
 	SettingsScreen::SettingsScreen( Config& config, Ui& ui )
@@ -103,7 +103,21 @@ namespace p2sr::settings {
 		// the open picker shows its row's colour (its Reset, a bind).
 		m_colours.refresh( );
 
-		// a game page's few rows show it at once while that page shows.
+		show_changes( );
+	}
+
+	void SettingsScreen::set_game_rows( GameRows* rows ) {
+		m_model.set_game_rows( rows );
+		m_page_model.set_game_rows( rows );
+		show_changes( );
+	}
+
+	void SettingsScreen::game_rows_changed( ) {
+		show_changes( );
+	}
+
+	void SettingsScreen::show_changes( ) {
+		// the few rows of a page with its own document show it at once while that page shows.
 		if( !m_ui.showing( screen_id ) ) {
 			m_stale = true;
 			publish_page_rows( );
@@ -119,19 +133,14 @@ namespace p2sr::settings {
 		ui_scale_percent.store( std::atoi( m_config.text( m_interface_scale ) ), std::memory_order_relaxed );
 	}
 
-	setting_id_t SettingsScreen::place_tag( const char* name, char* tag, std::size_t size ) const {
-		const setting_id_t setting = name ? m_config.find( name ) : invalid_setting;
-		if( setting == invalid_setting || !( m_model.offers( setting, tag, size ) & row_offer::places ) )
-			return invalid_setting;
-
-		return setting;
-	}
-
 	void SettingsScreen::refresh( ) {
 		if( !m_stale )
 			return;
 
 		m_stale = false;
+		if( m_model.game_rows( ) )
+			m_model.game_rows( )->refresh( );
+
 		m_model.rebuild( );
 	}
 
@@ -166,33 +175,46 @@ namespace p2sr::settings {
 		for( const char* name : names )
 			m_ui.dirty( m_handle, name );
 
+		publish_bars( );
 		publish_page_rows( );
 		publish_search( );
 	}
 
 	// -- the keyboard --
 
-	void SettingsScreen::key( std::int32_t key, bool shift ) {
+	void SettingsScreen::key( std::int32_t key, bool shift, bool control ) {
 		// a text field's keys are its own, but for Escape. the open colour picker takes every key but its
 		// fields' (Tab between them).
 		const bool field = key == m_field_key;
 		m_field_key      = -1;
-		if( m_colours.showing( ) )
+		if( m_colours.showing( ) || trial_key( key ) )
 			return;
 
-		// what is open over the rows takes the others.
-		if( key != ui_key::escape ) {
-			const bool open = m_model.capturing( ) || m_values.showing( ) || m_places.showing( );
-			if( !field && !open && !m_search.searching( ) )
-				row_key( key, shift );
+		if( key == ui_key::escape ) {
+			if( !close_innermost( ) )
+				close( );
 
 			return;
 		}
 
-		// Escape ends the innermost thing first.
+		if( field || rows_covered( ) )
+			return;
 
-		if( m_model.capturing( ) ) {
-			m_model.cancel_capture( );
+		if( !control )
+			row_key( key, shift );
+		else if( key == ui_key::z )
+			on_undo( );
+	}
+
+	bool SettingsScreen::rows_covered( ) const noexcept {
+		return m_model.capturing( ) || m_page_model.capturing( ) || m_values.showing( ) || m_places.showing( ) ||
+		       m_colours.showing( ) || m_search.searching( );
+	}
+
+	// the innermost thing first.
+	bool SettingsScreen::close_innermost( ) {
+		if( shown_model( ).capturing( ) ) {
+			shown_model( ).cancel_capture( );
 			publish( );
 		}
 		else if( m_values.showing( ) ) {
@@ -205,8 +227,10 @@ namespace p2sr::settings {
 			end_search( );
 		}
 		else {
-			close( );
+			return false;
 		}
+
+		return true;
 	}
 
 	void SettingsScreen::row_key( std::int32_t key, bool shift ) {
@@ -235,10 +259,8 @@ namespace p2sr::settings {
 	}
 
 	bool SettingsScreen::row_action( SettingsModel& model, std::int32_t key, bool shift ) {
-		const setting_id_t    setting = model.focused( );
-		const setting_info_t* info    = m_config.info( setting );
-
-		if( !info )
+		const setting_id_t setting = model.focused( );
+		if( setting == invalid_setting )
 			return false;
 
 		// a press first shows which row it is.
@@ -271,21 +293,38 @@ namespace p2sr::settings {
 		}
 	}
 
-	// Left turns a switch off and Right on; a number or a choice moves a step, or ten with shift.
+	// Left turns a switch off and Right on; a number or a choice moves a step, or ten with shift. an Advanced row
+	// closes and opens.
 	void SettingsScreen::step_row( SettingsModel& model, setting_id_t setting, std::int32_t direction, bool shift ) {
-		if( m_config.info( setting )->m_type != setting_type_t::toggle ) {
+		const bool     fold = fold_row( setting );
+		setting_type_t type{ setting_type_t::toggle };
+		if( !fold && !model.type( setting, type ) )
+			return;
+
+		if( type != setting_type_t::toggle ) {
 			model.step( setting, direction * ( shift ? large_steps : 1.0 ) );
 			return;
 		}
 
-		if( !model.buttons_only( setting ) && model.on( setting ) != ( direction > 0 ) )
+		if( model.buttons_only( setting ) || model.on( setting ) == ( direction > 0 ) )
+			return;
+
+		if( fold )
+			model.fold( setting );
+		else
 			model.toggle( setting );
 	}
 
 	// a switch turns and a key row waits for its key; a list or the picker opens over the rows, which stay.
 	bool SettingsScreen::enter_row( SettingsModel& model, setting_id_t setting ) {
-		const setting_type_t type  = m_config.info( setting )->m_type;
-		const auto           owner = static_cast< std::int32_t >( setting );
+		if( fold_row( setting ) )
+			return model.fold( setting );
+
+		setting_type_t type{ };
+		const auto     owner = static_cast< std::int32_t >( setting );
+		if( !model.type( setting, type ) )
+			return false;
+
 		if( type == setting_type_t::toggle ) {
 			model.toggle( setting );
 			return true;
@@ -347,7 +386,7 @@ namespace p2sr::settings {
 	}
 
 	void SettingsScreen::press_row( setting_id_t setting, std::int32_t button ) {
-		// a game page's row: that page's focus moves there too.
+		// a page's own row: that page's focus moves there too.
 		SettingsModel& model = shown_model( );
 		model.set_focus( setting, false );
 		if( &model == &m_page_model && m_page_press )
@@ -399,7 +438,7 @@ namespace p2sr::settings {
 		const std::size_t current = m_model.current_choice( setting );
 
 		for( std::size_t index = 0; index < count; ++index )
-			list.add( m_model.choice_label( setting, index ), index == current );
+			list.add( m_model.choice_label( setting, index ).c_str( ), index == current );
 
 		return count > 0;
 	}
@@ -451,7 +490,6 @@ namespace p2sr::settings {
 		bind.value( "highlight", m_highlight );
 		bind.value( "capturing", m_capturing );
 		bind.value( "page_settling", m_page_settling );
-		bind.value( "page_kept", m_page_kept );
 
 		bind_popups( bind );
 
@@ -459,6 +497,7 @@ namespace p2sr::settings {
 		bind_row_events( bind );
 		bind_capture_events( bind );
 		bind_screen_events( bind );
+		bind_bars( bind );
 
 		return bind.m_bound;
 	}
@@ -485,11 +524,17 @@ namespace p2sr::settings {
 		bind.event< &SettingsScreen::on_tool_action >( "tool_action" );
 		bind.event< &SettingsScreen::on_set >( "set" );
 		bind.event< &SettingsScreen::on_step >( "step" );
+		bind.event< &SettingsScreen::on_slide >( "slide" );
 		bind.event< &SettingsScreen::on_reset >( "reset" );
 	}
 
+	// a switch, or an Advanced row.
 	void SettingsScreen::on_toggle( setting_id_t setting ) {
-		m_model.toggle( setting );
+		if( fold_row( setting ) )
+			shown_model( ).fold( setting );
+		else
+			m_model.toggle( setting );
+
 		publish( );
 	}
 
@@ -506,6 +551,11 @@ namespace p2sr::settings {
 	void SettingsScreen::on_step( setting_id_t setting, double steps ) {
 		m_model.step( setting, steps );
 		publish( );
+	}
+
+	void SettingsScreen::on_slide( setting_id_t setting, double value ) {
+		if( m_model.slide( setting, value ) )
+			publish( );
 	}
 
 	void SettingsScreen::on_reset( setting_id_t setting ) {
@@ -649,12 +699,10 @@ namespace p2sr::settings {
 			publish_page_rows( );
 	}
 
-	bool SettingsScreen::set_heading_image( const char* section, const char* source ) {
-		if( !m_model.set_heading_image( section, source ) || !m_page_model.set_heading_image( section, source ) )
-			return false;
-
+	void SettingsScreen::set_row_image( const char* setting, const char* source ) {
+		m_model.set_row_image( setting, source );
+		m_page_model.set_row_image( setting, source );
 		publish_when_installed( );
-		return true;
 	}
 
 	// -- opening and closing --
@@ -662,9 +710,12 @@ namespace p2sr::settings {
 	bool SettingsScreen::open( ) {
 		m_search.clear( );
 		m_highlight = -1;
-		m_stale     = false;
 		m_model.set_focus( m_model.focused( ), false );
-		m_model.rebuild( );
+		m_model.forget_undo( );
+
+		// the game's values may have changed since.
+		m_stale = true;
+		refresh( );
 		publish( );
 
 		return m_ui.open( screen_id );
@@ -675,6 +726,10 @@ namespace p2sr::settings {
 		m_model.cancel_capture( );
 		if( m_page_model.capturing( ) )
 			m_page_model.cancel_capture( );
+
+		// a video mode not kept goes back.
+		if( m_model.game_rows( ) )
+			m_model.game_rows( )->revert_video( );
 
 		close_popups( );
 		m_ui.close( screen_id );
@@ -691,8 +746,20 @@ namespace p2sr::settings {
 	// -- the binds --
 
 	void SettingsScreen::edit_values( setting_id_t setting, bind_kind_t kind ) {
+		if( !( m_model.offers( setting ) & row_offer::value_bind ) )
+			return;
+
+		// a game option's number, as its row shows it.
+		value_row_t number{ };
+		if( game_row( setting ) ) {
+			if( m_model.game_rows( )->value_row( setting - game_row_base, number ) )
+				m_values.open( number, kind );
+
+			return;
+		}
+
 		const setting_info_t* info = m_config.info( setting );
-		if( !info || !( m_model.offers( setting ) & row_offer::value_bind ) )
+		if( !info )
 			return;
 
 		m_values.open( { info->m_name, info->m_label, info->m_minimum, info->m_maximum,

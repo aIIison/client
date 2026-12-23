@@ -38,8 +38,7 @@ namespace p2sr::sandbox {
 		}
 	}
 
-	SampleModpacks::SampleModpacks( Ui& ui, Config& config, settings::SettingsScreen& settings )
-	    : m_ui( ui ), m_config( config ), m_settings( settings ) {
+	SampleModpacks::SampleModpacks( Ui& ui, Config& config ) : m_ui( ui ), m_config( config ) {
 	}
 
 	bool SampleModpacks::start( ) {
@@ -119,15 +118,13 @@ namespace p2sr::sandbox {
 		return true;
 	}
 
-	// their page in Settings, shown.
 	bool SampleModpacks::install_page( ) {
 		modpacks::page_sources_t page{ };
 		page.m_ui         = &m_ui;
-		page.m_settings   = &m_settings;
 		page.m_modpacks   = &m_modpacks;
 		page.m_off_reason = []( void* ) -> const char* { return nullptr; };
 
-		return m_page.install( page ) && m_settings.show( static_cast< std::int32_t >( m_settings.page_count( ) ) - 1 );
+		return m_page.install( page );
 	}
 
 	AssetMounts* SampleModpacks::mounts( ) {

@@ -6,6 +6,7 @@
 #include "store.h"
 #include "elements/commit_field.h"
 #include "elements/find_field.h"
+#include "elements/number_slider.h"
 #include "os.h"
 #include "screen_fade.h"
 
@@ -680,13 +681,16 @@ namespace p2sr::tests {
 			if( !constructor || !constructor.BindCustomDataVariable( "rows", Rml::DataVariable( &list, &list ) ) )
 				return out;
 
-			// one paragraph per row, reading several of its members.
+			// one paragraph per row, reading several of its members, and the same rows again deeper in the page:
+			// that copy still has its views once the first has dropped its rows.
 			Rml::DataModelHandle  handle = constructor.GetModelHandle( );
 			Rml::ElementDocument* document =
 			    context.LoadDocumentFromMemory( "<rml><body data-model=\"list\"><div id=\"rows\"><p "
 			                                    "data-for=\"row : rows\" data-attr-data-index=\"row.index\" "
 			                                    "data-class-odd=\"row.index % 2 == 1\" data-if=\"row.index >= "
-			                                    "0\">{{ row.name }}</p></div></body></rml>" );
+			                                    "0\">{{ row.name }}</p></div><div><div><p "
+			                                    "data-for=\"row : rows\" data-attr-data-index=\"row.index\">"
+			                                    "</p></div></div></body></rml>" );
 
 			Rml::Element* parent = document ? document->GetElementById( "rows" ) : nullptr;
 			if( parent ) {
@@ -705,7 +709,7 @@ namespace p2sr::tests {
 				out.m_quiet  = log.m_misses == 0;
 
 				// past every row RmlUi was told about is still a mistake.
-				out.m_guarded = !list.Child( nullptr, Rml::DataAddressEntry( 5 ) ) && log.m_misses == 1;
+				out.m_guarded = !list.Child( nullptr, Rml::DataAddressEntry( 10 ) ) && log.m_misses == 1;
 			}
 
 			if( document )
@@ -756,6 +760,60 @@ namespace p2sr::tests {
 				             result.m_shrunk, result.m_quiet, log.m_misses, result.m_guarded );
 
 			return all;
+		}
+
+		// the wheel over a slider scrolls the page under it and leaves the value alone.
+		bool test_ui_slider_wheel( ) {
+			struct slides_t final : Rml::EventListener {
+				int m_count{ };
+
+				void ProcessEvent( Rml::Event& ) override {
+					++m_count;
+				}
+			};
+
+			list_log_t    log;
+			list_render_t render;
+			slides_t      slides;
+			Rml::SetSystemInterface( &log );
+			Rml::SetRenderInterface( &render );
+
+			if( !Rml::Initialise( ) )
+				return false;
+
+			register_number_slider_element( );
+
+			// a slider at the top of a page longer than its room.
+			Rml::Context* context = Rml::CreateContext( "slider_wheel", { 640, 360 } );
+			context->SetDefaultScrollBehavior( Rml::ScrollBehavior::Instant, 1.0f );
+
+			Rml::ElementDocument* document = context->LoadDocumentFromMemory(
+			    "<rml><head><style>body, div, number-slider { display: block; } "
+			    "body { width: 640px; height: 360px; } #page { height: 100px; overflow-y: scroll; } "
+			    "scrollbarvertical { width: 10px; } number-slider { height: 40px; } #rest { height: 900px; }"
+			    "</style></head>"
+			    "<body><div id=\"page\"><number-slider id=\"slider\" minimum=\"0\" maximum=\"10\" value=\"5\"/>"
+			    "<div id=\"rest\"/></div></body></rml>" );
+
+			document->GetElementById( "slider" )->AddEventListener( "slide", &slides );
+			document->Show( );
+			context->Update( );
+
+			// a turn of the wheel with the mouse on it.
+			context->ProcessMouseMove( 100, 20, 0 );
+			const bool on_slider = context->GetHoverElement( ) == document->GetElementById( "slider" );
+
+			context->ProcessMouseWheel( 1.0f, 0 );
+			context->Update( );
+
+			const bool scrolled = document->GetElementById( "page" )->GetScrollTop( ) > 0.0f;
+
+			Rml::Shutdown( );
+
+			if( !on_slider || !scrolled || slides.m_count != 0 )
+				std::printf( "\n  hover=%d scrolled=%d slides=%d\n", on_slider, scrolled, slides.m_count );
+
+			return on_slider && scrolled && slides.m_count == 0;
 		}
 
 		// makes a long list and closes it; false when it wasn't made whole. the two times are in milliseconds.
@@ -1179,6 +1237,7 @@ namespace p2sr::tests {
 		    { "ui model binder", test_ui_model_binder },
 		    { "ui model binder method", test_ui_model_binder_method },
 		    { "ui list shrinks", test_ui_list_shrinks },
+		    { "ui slider wheel", test_ui_slider_wheel },
 		    { "ui long list closes", test_ui_long_list_closes },
 		    { "ui hidden document idle", test_ui_hidden_document_idle },
 		    { "ui text keeps layout", test_ui_text_keeps_layout },

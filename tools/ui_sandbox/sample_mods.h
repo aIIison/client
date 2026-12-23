@@ -4,18 +4,19 @@
 #include "events.h"
 #include "mod_loader.h"
 #include "mods_screen.h"
+#include "modpacks/modpacks_page.h"
 #include "settings/settings_screen.h"
 #include "ui.h"
 
 #include <string>
 #include <vector>
 
-// ui_sandbox --mods: the Mods page in Settings over made-up mods, one in each state the page shows, with switches
+// ui_sandbox --mods: Mods & modpacks in Settings over made-up mods, one in each state the page shows, with switches
 // in the sandbox's own config, two of them with settings.
 namespace p2sr::sandbox {
 	class SampleMods {
 	public:
-		SampleMods( Ui& ui, Config& config, settings::SettingsScreen& settings );
+		SampleMods( Ui& ui, Config& config, settings::SettingsScreen& settings, modpacks::ModpacksPage& modpacks );
 		SampleMods( const SampleMods& )            = delete;
 		SampleMods& operator=( const SampleMods& ) = delete;
 
@@ -36,6 +37,7 @@ namespace p2sr::sandbox {
 		Ui&                               m_ui;
 		Config&                           m_config;
 		settings::SettingsScreen&         m_settings;
+		modpacks::ModpacksPage&           m_modpacks;
 		Events                            m_events;
 		std::vector< mods::mod_status_t > m_mods;
 		mods::ModsScreen                  m_screen;

@@ -76,19 +76,18 @@ namespace p2sr::cm {
 	const setting_info_t& board_start_setting( ) noexcept {
 		static constexpr setting_choice_t choices[]{
 		    { "pb", "Around my PB" }, { "wr", "World record" }, { "friends", "Friends only" } };
-		static constexpr setting_info_t info{
-		    "cm_finish_board_start",
-		    "client",
-		    "Leaderboards",
-		    "Leaderboard starting position",
-		    "Where the leaderboard opens after a challenge mode run. Without a PB it starts at the top.",
-		    setting_type_t::choice,
-		    0,
-		    0,
-		    0,
-		    "pb",
-		    choices,
-		    std::size( choices ) };
+		static constexpr setting_info_t info{ "cm_finish_board_start",
+		                                      "client",
+		                                      "Leaderboards",
+		                                      "Open the board at",
+		                                      "Where the finish screen starts.",
+		                                      setting_type_t::choice,
+		                                      0,
+		                                      0,
+		                                      0,
+		                                      "pb",
+		                                      choices,
+		                                      std::size( choices ) };
 
 		return info;
 	}

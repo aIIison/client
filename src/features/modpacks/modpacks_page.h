@@ -1,7 +1,7 @@
 #pragma once
 
 #include "modpacks.h"
-#include "settings/settings_screen.h"
+#include "settings/settings_search.h"
 #include "ui.h"
 #include "ui_bind.h"
 
@@ -10,9 +10,9 @@
 #include <string>
 #include <vector>
 
-// the Modpacks page in Settings: every modpack in its order, first wins, with its switch, Up and
-// Down, Reload and Open folder. the keyboard works it as on Settings' list; Shift with Up or Down
-// moves a modpack. game thread, when the page is used or a scan comes back; never per frame.
+// the modpacks on Settings' Mods & modpacks page (mods/mods_screen.h, which owns the page): every modpack in its
+// order, first wins, with its switch, Up and Down, Reload and Open folder. the keyboard works it as on Settings'
+// list; Shift with Up or Down moves a modpack. game thread, when the page is used or a scan comes back.
 namespace p2sr::modpacks {
 	// one modpack as RML binds it (plain fields, fixed buffers).
 	struct page_row_t {
@@ -30,9 +30,8 @@ namespace p2sr::modpacks {
 	void page_row( const pack_info_t& pack, page_row_t& row ) noexcept;
 
 	struct page_sources_t {
-		Ui*                       m_ui;
-		settings::SettingsScreen* m_settings;  // the page joins its navigation; may be null
-		Modpacks*                 m_modpacks;
+		Ui*       m_ui;
+		Modpacks* m_modpacks;
 
 		// why the modpacks are off ("switched off for this client"), or null while they are on.
 		const char* ( *m_off_reason )( void* context );
@@ -41,10 +40,7 @@ namespace p2sr::modpacks {
 
 	class ModpacksPage {
 	public:
-		static constexpr const char* page_id    = "modpacks";
-		static constexpr const char* screen_id  = "modpacks";
 		static constexpr const char* model_name = "modpacks";
-		static constexpr const char* document   = "screens/modpacks/modpacks.rml";
 		static constexpr std::size_t max_rows{ 64 };
 
 		ModpacksPage( ) = default;
@@ -52,8 +48,7 @@ namespace p2sr::modpacks {
 		ModpacksPage( const ModpacksPage& )            = delete;
 		ModpacksPage& operator=( const ModpacksPage& ) = delete;
 
-		// registers the screen and its model, adds the page to Settings and reads the modpack folder once;
-		// false when the UI or Settings refused any of it.
+		// makes its model and reads the modpack folder once; false when the UI refused any of it.
 		bool install( const page_sources_t& sources );
 		void remove( );
 
@@ -69,19 +64,25 @@ namespace p2sr::modpacks {
 		// shows the modpacks folder in the system's file manager.
 		bool open_folder( );
 
-		// a key on the page (ui_key), shift held or not; see above. Escape
-		// ends a search, else leaves.
-		void key( std::int32_t key, bool shift );
+		// a key while its rows have the keyboard (active). false for one that leaves them upwards, Up on the first row
+		// and Home, which the list above takes.
+		bool key( std::int32_t key, bool shift );
 
-		// the keyboard's row: 0 "Apply changes on their own", then each
-		// modpack (its index + 1). shown puts the ring on it.
+		// the keyboard's row: 0 "Apply changes on their own", then each modpack (its index + 1). shown puts the ring on
+		// it. its rows have the keyboard from then on, until release.
 		void focus( std::int32_t row, bool shown );
+		void release( );
+
+		bool active( ) const noexcept {
+			return m_active;
+		}
 
 		std::int32_t focused( ) const noexcept {
 			return m_focus;
 		}
 
-		void close( );
+		// its rows for the page's search, in the page's section with this place and label.
+		void search_entries( std::int32_t section, const char* label, settings::search_add_fn_t add, void* sink ) const;
 
 		const page_row_t* rows( ) const noexcept {
 			return m_rows.data( );
@@ -98,22 +99,10 @@ namespace p2sr::modpacks {
 		void move_up( std::size_t index );
 		void move_down( std::size_t index );
 		void reload( );
-		void set_editing( bool editing );
 
 		// the keys on the load order's rows.
 		void move_focus( std::int32_t key, bool shift );
 		void switch_focused( std::int32_t key );
-
-		// the page in Settings' navigation and search.
-		bool add_to_settings( settings::SettingsScreen& settings );
-		void search_entries( settings::search_add_fn_t add, void* sink ) const;
-		bool show_result( std::int32_t section, std::int32_t item );
-
-		// this page's place in Settings' navigation; -1 for none.
-		std::int32_t page_index( ) const noexcept;
-
-		// the next sub-section, past the ends the page before or after.
-		void turn( std::int32_t direction );
 
 		page_sources_t m_sources{ };
 		ui_model_t     m_model{ invalid_model };
@@ -131,6 +120,6 @@ namespace p2sr::modpacks {
 		bool         m_watch{ };  // "Apply changes on their own"
 		std::int32_t m_focus{ };
 		bool         m_focus_shown{ };
-		bool         m_editing{ };  // a text field (the search) has the keys
+		bool         m_active{ };  // its rows have the keyboard
 	};
 }

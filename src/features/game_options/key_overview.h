@@ -7,7 +7,7 @@
 #include <string>
 #include <vector>
 
-// "Your keys" on Controls: every bound key in one list, whichever place set it up (a game bind, a Settings row's
+// "Your keys" on Keys & mouse: every bound key in one list, whichever place set it up (a game bind, a Settings row's
 // bind or a custom action). one entry per key: its jobs in plain words, where each was set up, and a conflict when
 // it does several things on one press. built when the binds or the actions change, never per frame.
 namespace p2sr::game_options {
@@ -15,7 +15,7 @@ namespace p2sr::game_options {
 
 	// where a key's job was set up.
 	enum class key_source_t : std::int32_t {
-		game,     // a game bind: Controls, the console or a cfg
+		game,     // a game bind: Keys & mouse, the console or a cfg
 		setting,  // a Settings row's bind
 		action,   // a custom action's key
 		remap,    // a custom action's "Key does..." step
@@ -44,7 +44,7 @@ namespace p2sr::game_options {
 		std::uint32_t m_action{ };  // a custom action's key or remap: the action
 		std::size_t   m_step{ };    // a remap: its step
 		std::string   m_what;       // "Jump", "Split per chapter: toggle", "Crouch toggle", a remap's "Duck"
-		// "Controls", "Console or cfg", the setting's section, "Custom action"; a remap: its action's name.
+		// "Keys & mouse", "Console or cfg", the setting's section, "Custom action"; a remap: its action's name.
 		std::string m_where;
 	};
 
@@ -55,12 +55,12 @@ namespace p2sr::game_options {
 	struct bound_key_t {
 		std::int32_t             m_code{ };
 		std::vector< key_job_t > m_jobs;  // the bind's parts in order, then the remaps
-		// "Move forward, Remote view · Controls", "Jump · Controls; Scroll jump makes it Duck while on".
+		// "Move forward, Remote view · Keys & mouse", "Jump · Keys & mouse; Scroll jump makes it Duck while on".
 		std::string m_what;
 		std::string m_note;  // the conflict: several jobs on one press; empty for none
 	};
 
-	// how Controls names a command, as key_text fills it.
+	// how Keys & mouse names a command, as key_text fills it.
 	struct key_text_t {
 		std::string m_label;  // "Jump", "Fullbright: toggle", a custom action's name
 		std::string m_where;  // a setting bind's section; empty for "Settings"
@@ -68,7 +68,7 @@ namespace p2sr::game_options {
 		bool m_own{ };
 	};
 
-	// false when no row of Controls has the command.
+	// false when no row of Keys & mouse has the command.
 	using key_text_fn_t = bool ( * )( void* context, const std::string& command, key_text_t& text );
 
 	// where a key goes in the list, as a player scans it: letters, digits, the named keys (Space,

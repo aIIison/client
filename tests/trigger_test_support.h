@@ -37,96 +37,20 @@ namespace p2sr::tests {
 		return true;
 	}
 
-	// center, size and angle with each number written the one way; other tokens as they are.
-	inline std::string normalized_token( const std::string& token ) {
-		const std::size_t equals = token.find( '=' );
-		const std::string key    = equals == std::string::npos ? "" : token.substr( 0, equals );
-		if( key != "center" && key != "size" && key != "angle" )
-			return token;
+	inline std::size_t count_lines( const std::string& text, const char* start ) {
+		std::istringstream stream( text );
+		std::string        line;
+		std::size_t        count = 0;
 
-		// each comma-separated number.
-		std::string numbers;
+		while( std::getline( stream, line ) )
+			count += line.rfind( start, 0 ) == 0;
 
-		for( std::size_t start = equals + 1; start <= token.size( ); ) {
-			const std::size_t comma = token.find( ',', start );
-			const float       value = std::strtof( token.substr( start, comma - start ).c_str( ), nullptr );
-			numbers += ( numbers.empty( ) ? "" : "," ) + format_decimal( value );
-
-			if( comma == std::string::npos )
-				break;
-
-			start = comma + 1;
-		}
-
-		return key + "=" + numbers;
+		return count;
 	}
 
-	// splits a command line at blanks, dropping the quotes; key=value options go apart, to be sorted.
-	inline void split_command( const std::string& line, std::vector< std::string >& tokens,
-	                           std::vector< std::string >& options ) {
-		std::string token;
-		bool        quoted = false;
-
-		for( const char value : line + ' ' ) {
-			if( value == '"' ) {
-				quoted = !quoted;
-				continue;
-			}
-
-			if( quoted || ( value != ' ' && value != '\t' && value != '\r' ) ) {
-				token += value;
-				continue;
-			}
-
-			if( token.empty( ) )
-				continue;
-
-			const bool option = token.find( '=' ) != std::string::npos && !tokens.empty( ) &&
-			                    tokens[ 0 ] != "sar_on_load";
-			( option ? options : tokens ).push_back( normalized_token( token ) );
-			token.clear( );
-		}
-	}
-
-	// a cfg as comparable lines: comments and blank lines dropped, every
-	// command's key=value options sorted and numbers written the one way,
-	// so a re-export matches whatever order and spelling the original used.
-	inline std::vector< std::string > normalized( const std::string& text ) {
-		std::vector< std::string > lines;
-		std::istringstream         stream( text );
-		std::string                line;
-
-		while( std::getline( stream, line ) ) {
-			const std::size_t comment = line.find( "//" );
-			if( comment != std::string::npos )
-				line.erase( comment );
-
-			// the command and its sorted options, as one line.
-			std::vector< std::string > tokens;
-			std::vector< std::string > options;
-			split_command( line, tokens, options );
-
-			if( tokens.empty( ) )
-				continue;
-
-			std::sort( options.begin( ), options.end( ) );
-			std::string joined;
-
-			for( const std::string& part : tokens )
-				joined += part + "|";
-
-			for( const std::string& part : options )
-				joined += part + "|";
-
-			lines.push_back( joined );
-		}
-
-		return lines;
-	}
-
-	// import, export, import again: the same set and the same commands.
+	// import, then our own format: every rule of the original is there and reads back the same.
 	inline bool round_trips( const std::string& original, const char* label ) {
-		std::vector< trigger_set_t > sets, again;
+		std::vector< trigger_set_t > sets;
 		std::string                  error;
 
 		if( !import_sar( original.data( ), original.size( ), sets, error ) || sets.empty( ) ) {
@@ -134,29 +58,15 @@ namespace p2sr::tests {
 			return false;
 		}
 
-		std::string exported;
-
+		std::size_t rules = 0;
 		for( const trigger_set_t& set : sets )
-			exported += export_sar( set );
+			rules += set.m_rules.size( );
 
-		if( !import_sar( exported.data( ), exported.size( ), again, error ) || again.size( ) != sets.size( ) ) {
-			std::printf( "  %s: re-import failed: %s\n", label, error.c_str( ) );
+		if( rules != count_lines( original, "sar_speedrun_cc_rule" ) ) {
+			std::printf( "  %s: a rule is missing after the import\n", label );
 			return false;
 		}
 
-		for( std::size_t index = 0; index < sets.size( ); ++index ) {
-			if( write_set( sets[ index ] ) != write_set( again[ index ] ) ) {
-				std::printf( "  %s: the set changed on the way through\n", label );
-				return false;
-			}
-		}
-
-		if( normalized( original ) != normalized( exported ) ) {
-			std::printf( "  %s: the exported commands differ from the original\n", label );
-			return false;
-		}
-
-		// and through our own format.
 		for( const trigger_set_t& set : sets ) {
 			const std::string json = write_set( set );
 			trigger_set_t     read;

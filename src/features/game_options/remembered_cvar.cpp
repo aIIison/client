@@ -20,7 +20,7 @@ namespace p2sr::game_options {
 		setting_info_t info{ };
 		info.m_name        = option.m_setting;
 		info.m_owner       = "client";
-		info.m_section     = "Video";
+		info.m_section     = "Display";
 		info.m_label       = option.m_label;
 		info.m_description = "The value the client sets again when the game starts; 0 for none, or off.";
 		info.m_type        = setting_type_t::decimal;

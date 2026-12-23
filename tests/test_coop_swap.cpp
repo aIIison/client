@@ -841,7 +841,7 @@ namespace p2sr::tests {
 			coop::swap_view_t off_view{ };
 			off.m_guest.m_swap.view( off_view );
 			const bool off_ok = swap_refused( off, true ) &&
-			                    text_is( off_view.m_note, "Needs Coop link on (Settings, Challenge mode)" );
+			                    text_is( off_view.m_note, "Needs Share timer and splits (Settings, Coop)" );
 
 			// nor with the swap switched off.
 			swap_world_t disabled;

@@ -77,6 +77,7 @@ namespace p2sr::tests {
 	test_table_t hud_updates_tests( ) noexcept;
 	test_table_t settings_screen_tests( ) noexcept;
 	test_table_t settings_search_tests( ) noexcept;
+	test_table_t settings_pages_tests( ) noexcept;
 	test_table_t colour_picker_tests( ) noexcept;
 	test_table_t menu_screen_tests( ) noexcept;
 	test_table_t display_tests( ) noexcept;

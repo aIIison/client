@@ -30,6 +30,8 @@ list(APPEND P2SR_LIBRARY_SOURCES
   src/ui/elements/icon_button.cpp
   src/ui/elements/keep_in_view.cpp
   src/ui/elements/place_slot.cpp
+  src/ui/elements/fold_row.cpp
+  src/ui/elements/number_slider.cpp
   src/ui/elements/label_tween.cpp
   src/ui/elements/fit_table.cpp
   src/ui/elements/row_window.cpp

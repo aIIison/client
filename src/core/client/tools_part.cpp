@@ -137,12 +137,12 @@ namespace p2sr {
 			settings.close( );
 	}
 
-	// -- the Triggers page in Settings --
+	// -- the Split triggers page in Settings --
 
 	void ToolsPart::install_triggers_page( ) {
 		const bool installed = m_triggers_page.install( triggers_page_sources( ) );
 
-		m_client->require( installed, "the Triggers page couldn't start: the UI refused its document or data" );
+		m_client->require( installed, "the Split triggers page couldn't start: the UI refused its document or data" );
 	}
 
 	triggers::page_sources_t ToolsPart::triggers_page_sources( ) const {

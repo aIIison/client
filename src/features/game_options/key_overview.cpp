@@ -20,7 +20,7 @@ namespace p2sr::game_options {
 			key_job_t job;
 			job.m_command = part;
 
-			// its row's name on Controls, else the command as it is.
+			// its row's name on Keys & mouse, else the command as it is.
 			key_text_t named;
 			const bool row = text && text( context, part, named );
 			job.m_what     = named.m_label.empty( ) ? part : named.m_label;
@@ -46,7 +46,7 @@ namespace p2sr::game_options {
 
 			job.m_source = key_source_t::game;
 			job.m_target = row ? part : "";
-			job.m_where  = row ? "Controls" : "Console or cfg";
+			job.m_where  = row ? "Keys & mouse" : "Console or cfg";
 
 			return job;
 		}

@@ -340,7 +340,7 @@ namespace p2sr::mods {
 		if( m_services.m_safe_mode )
 			return refusal_t{ "safe mode (-p2sr_safe) loads no mods", false };
 		if( !status.m_enabled_at_start )
-			return refusal_t{ "switched off on the Mods page", false };
+			return refusal_t{ "switched off in Settings", false };
 
 		return check_files( manifest, folder, library );
 	}

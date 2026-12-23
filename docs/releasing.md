@@ -15,7 +15,7 @@ git checkout); set `P2SR_VERSION` in the environment (or pass
 `-DP2SR_VERSION=...` to CMake) to build a given version locally.
 
 The version is compiled in (`core/version.h`) and shows in `p2sr_status`'s first line, on the main
-menu, in *Settings > About*, in the client's HTTP User-Agent and to mods (`m_client_version`). The
+menu, in *Settings > General*, in the client's HTTP User-Agent and to mods (`m_client_version`). The
 build also writes it to `version.txt` next to the binaries, which names the packages. The boot
 binary refuses a core from another version, so a half-updated install says so instead of
 crashing.
@@ -51,7 +51,7 @@ Updates > Include pre-releases* is on, which it is by default until there is a f
 answer is kept in `<user data>/cache/update_check.json`, so the About line still shows offline, and
 the list itself in `cache/update_releases.json`: the next start asks with its ETag, and GitHub's
 "not modified" doesn't count against the 60 unauthenticated requests an hour a network gets (a
-403 or 429 once they are used up says so in *Settings > About* and `p2sr_status`). A
+403 or 429 once they are used up says so in *Settings > General* and `p2sr_status`). A
 request that fails (offline, or the 404 GitHub answers while the repository is private) keeps the
 last answer and shows no toast. A development build (`0.0.0-dev…`) never asks, downloads or
 installs, and *Check for updates* turns all of it off.
@@ -74,7 +74,7 @@ default):
 3. **Staging.** The package is unpacked into `<client folder>/update/staging/`, renamed to
    `update/staged/` and marked with `update/staged.txt` last: its version, and a second line
    `chosen` when the player picked it on a development build. A toast says
-   "Update <version> downloaded: it installs the next time you start", and *Settings > About*
+   "Update <version> downloaded: it installs the next time you start", and *Settings > General*
    says so too. Closing the game mid-download makes the next start try again.
 4. **Installing.** At the next start the boot binary (`boot/boot_update.h`) swaps the staged
    files in before it loads anything: each top-level item of the package replaces the client
@@ -85,12 +85,12 @@ default):
    starts the new `p2sr` with the same command line (Windows: a child process it waits for,
    tied to it by a job object; Linux: `exec`), so the new boot step runs with the new core. The
    outcome goes into `update/result.txt`: the new client's toast says "Updated to version
-   <version>.", or *Settings > About* says why it couldn't be installed (it tries again at the
+   <version>.", or *Settings > General* says why it couldn't be installed (it tries again at the
    next start). The game is never restarted for the player, and the Portal 2 folder is never
    touched.
 
 With *Install updates automatically* off, a newer release shows one quiet toast per version and a
-line in *Settings > About* with a button that opens the release's `html_url` in the browser, as
+line in *Settings > General* with a button that opens the release's `html_url` in the browser, as
 before #1028. When releases move to a public endpoint, change `releases_url`; each release needs
 `tag_name`, `html_url`, `draft`, `prerelease` and `assets` (`name`, `browser_download_url`).
 

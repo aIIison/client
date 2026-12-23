@@ -1,4 +1,4 @@
-// p2sr_options: the pages' options read and set from the console, for the game tests.
+// p2sr_options: the game's options read and set from the console, for the game tests.
 #include "game_options_screen.h"
 
 #include "settings/settings_keys.h"
@@ -20,7 +20,6 @@ namespace p2sr::game_options {
 		// the page's rows.
 		if( verb == "refresh" ) {
 			m_model.refresh( );
-			show_client_rows( );
 			publish( );
 			return std::to_string( *m_model.row_count( ) ) + " rows";
 		}

@@ -75,8 +75,7 @@ the same power with a much easier workflow.
   is pinned to an upstream commit. An updater (worker thread, opt-out) fetches newer upstream
   commits into `<user data>/triggers/base/` and converts them, so trigger fixes reach players
   without a client release. Your own triggers and edits live in `<user data>/triggers/user/`
-  and override the base set per map, so an update never overwrites your work. A user set can be
-  exported back to SAR's cfg syntax for people who still use SAR.
+  and override the base set per map, so an update never overwrites your work.
 - **Legality**: triggers only time; they never change gameplay, so they're allowed in Run mode.
   Split times from triggers are personal and are not used for board submissions.
 
@@ -492,7 +491,7 @@ landed, `util/memory/` and `engine/` build on both OSes.
 | 2.8 | **Benchmark harness**: port `bench.ps1` to pwsh 7 on both OSes (net console, ABBA rounds, confidence intervals) | 1.1, 1.6 |
 | 2.9 | **Mod loader**: discover and validate mods, load native libraries, implement the v1 API over the internal contracts, safe mode, Mods screen backend | 1.7, 1.3, 1.4, 1.2 |
 | 2.11 | **Coop RE (REA)**: what a guest of a stock host can see (entity inputs, positions, CM timer, flags), how splitscreen and online coop differ, a detection channel between two client players that a stock game ignores; `docs/re/coop.md` | 0.7, 1.3 |
-| 2.12 | **Triggers core**: rule model, `<map>.triggers.json` format, matcher driven by engine events, importer and exporter for SAR's `sar_speedrun_cc_*` syntax, tested against the whole portal2-mtriggers set | 1.3, 1.4, 2.2 |
+| 2.12 | **Triggers core**: rule model, `<map>.triggers.json` format, matcher driven by engine events, importer for SAR's `sar_speedrun_cc_*` syntax, tested against the whole portal2-mtriggers set | 1.3, 1.4, 2.2 |
 | 2.10 | **Leaderboard client**: `os/http.h` (WinHTTP / libcurl), `src/leaderboard/` models for the new and old boards, worker queue, store cache with TTL, demo download cache; tested against recorded JSON | 0.6, 1.4 |
 
 ### Wave 3: Runner features

@@ -95,7 +95,6 @@ namespace p2sr::game_options {
 		m_video.m_width  = width;
 		m_video.m_height = height;
 		m_display        = display;
-		build( );
 
 		return true;
 	}

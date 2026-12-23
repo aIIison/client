@@ -7,9 +7,11 @@
 #include "display_format.h"
 #include "events.h"
 #include "feature_table.h"
+#include "find_or_add.h"
 #include "game_part.h"
 #include "menus_part.h"
 #include "run/run_mode.h"
+#include "settings/button_row.h"
 #include "settings/settings_keys.h"
 #include "settings/settings_model.h"
 #include "settings_part.h"
@@ -101,7 +103,7 @@ namespace p2sr {
 		if( m_sar_import.open( ) )
 			return;
 
-		m_client->ui( ).toast( "The SAR setup import can't open right now. Settings > General > Import has it too.",
+		m_client->ui( ).toast( "The SAR setup import can't open right now. Settings > Import has it too.",
 		                       toast_t::warning );
 	}
 
@@ -112,23 +114,11 @@ namespace p2sr {
 	// -- the SAR setup's row, and the review screen it opens --
 
 	bool ImportPart::add_sar_row( ) {
-		Config& config = m_client->config( );
+		const setting_info_t row =
+		    settings::button_row( import_setting, import_section, "SourceAutoRecord or srconfigs",
+		                          "Binds, settings and split triggers. You see everything before it is applied." );
 
-		// the row has buttons only, so its setting is only its place in the list.
-		setting_info_t row{ };
-
-		row.m_name    = import_setting;
-		row.m_owner   = "client";
-		row.m_section = import_section;
-		row.m_label   = "Import SAR setup";
-		row.m_description =
-		    "Bring over your binds, settings, split triggers and per-map settings from SAR or srconfigs.";
-		row.m_type    = setting_type_t::toggle;
-		row.m_maximum = 1.0;
-
-		const bool there = config.find( import_setting ) != invalid_setting || config.add( row ) != invalid_setting;
-
-		if( !there ) {
+		if( find_or_add( m_client->config( ), row ) == invalid_setting ) {
 			m_client->require( false, "the SAR setup import's row couldn't be added" );
 			return false;
 		}

@@ -200,8 +200,8 @@ namespace p2sr::settings {
 		// a practice_only feature's setting, in Run mode: locked.
 		bool practice_locked( setting_id_t setting ) const;
 
-		// the Settings sections (not the Session settings panel's) that hold a practice_only feature's
-		// settings, at most capacity of them: each gets a note and Switch to Practice in Run mode.
+		// the first section of each Settings page (not the Session settings panel's) with a practice_only feature's
+		// settings, at most capacity of them: it gets a note and Switch to Practice in Run mode.
 		static constexpr std::size_t max_practice_sections{ 4 };
 		std::size_t                  practice_sections( const char** sections, std::size_t capacity ) const;
 
@@ -216,12 +216,12 @@ namespace p2sr::settings {
 		// shows only the group's row, which switches all its members at once.
 		static bool grouped( const char* setting ) noexcept;
 
-		// an on/off row the Controls page shows as a key row instead, its key holding the row on: Slow
+		// an on/off row the Keys & mouse page shows as a key row instead, its key holding the row on: Slow
 		// walk. it is listed nowhere as a row, but holds and is limited like one.
 		static bool held_row( const char* setting ) noexcept;
 
 		// a game option the client keeps in a hidden setting (game_options/remembered_cvar.h: the FPS cap,
-		// the fields of view): listed nowhere as a row, it changes by place like one, on its game page's
+		// the fields of view): listed nowhere as a row, it changes by place like one, on its page's
 		// row.
 		static bool kept_option( const char* setting ) noexcept;
 

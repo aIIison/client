@@ -205,7 +205,7 @@ struct snap_route_t {
 
 ## UI (no console)
 
-- **Session settings > Run and Settings > Timer & splits > Viewsnaps** (the same settings):
+- **Session settings > Viewsnaps and Settings > Viewsnaps** (the same settings):
   Viewsnaps (on by default since #1396), Auto count divider, Count divider (number, default
   500, shown only while Auto is off), Arm at a challenge mode load (on by default, #1396), Show
   the snap hint (on by default since #1396), and one route choice row per map with several
@@ -230,7 +230,7 @@ struct snap_route_t {
   arms; the Session rows show the binds under the
   switch and the Count divider only while Auto count divider (on by default) is off.
 - **Route editor** (an in-game panel like the trigger editor's, #1300; it replaced V7's Settings
-  page): opened from Edit viewsnaps on Session settings' Practice tools heading and the
+  page): opened from Edit viewsnaps on Session settings' Tools heading and the
   Route editor bind (#1325), in Run mode as in Practice. It shows the map loaded now only: where its
   set comes from ("Your own routes for this map", "The base routes: an edit makes them your
   own"), Reset to base (Delete all without a base set; a second press confirms), every route of

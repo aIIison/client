@@ -107,9 +107,8 @@ namespace p2sr::triggers {
 
 	// ---- names ------------------------------------------------------------------
 
-	// our names ("crouch_fly", "force_start") and SAR's ("fly"); null for count.
+	// our names ("crouch_fly", "force_start"); null for count.
 	const char* kind_name( rule_kind_t kind ) noexcept;
-	const char* sar_kind_name( rule_kind_t kind ) noexcept;
 	const char* action_name( action_t action ) noexcept;
 
 	// false for an unknown name. sar accepts SAR's spelling ("fly").
@@ -151,9 +150,6 @@ namespace p2sr::triggers {
 	// sar_on_load category hookups. A file may hold several categories. false
 	// with a message (file line included) for anything not understood.
 	bool import_sar( const char* text, std::size_t size, std::vector< trigger_set_t >& sets, std::string& error );
-
-	// write a set back in SAR's syntax, hookup included.
-	std::string export_sar( const trigger_set_t& set );
 
 	// ---- where sets live --------------------------------------------------------
 

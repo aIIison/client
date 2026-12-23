@@ -5,9 +5,8 @@
 #include "settings/settings_keys.h"
 
 namespace p2sr::sandbox {
-	SampleCustomActions::SampleCustomActions( Ui& ui, Config& config, settings::SettingsScreen& settings,
-	                                          SampleGameOptions& options )
-	    : m_ui( ui ), m_config( config ), m_settings( settings ), m_options( options ) {
+	SampleCustomActions::SampleCustomActions( Ui& ui, Config& config, SampleGameOptions& options )
+	    : m_ui( ui ), m_config( config ), m_options( options ) {
 	}
 
 	bool SampleCustomActions::prepare( ) {
@@ -26,10 +25,10 @@ namespace p2sr::sandbox {
 		m_options.add_bind( "MOUSE4", custom_actions::action_bind( zoom ).c_str( ) );
 		m_options.add_bind( "c", custom_actions::action_bind( crouch ).c_str( ) );
 
-		// a Settings row's key, for Your keys on Controls.
+		// a Settings row's key, for Your keys.
 		m_options.add_bind( "g", "p2sr_setting_toggle fullgame_chapter_splits" );
 
-		return added;
+		return added && install_page( );
 	}
 
 	bool SampleCustomActions::add_zoom( std::uint32_t id ) {
@@ -66,19 +65,13 @@ namespace p2sr::sandbox {
 	}
 
 	bool SampleCustomActions::start( const std::string& state ) {
-		if( !install_page( ) )
-			return false;
-
 		set_owners( );
 
-		// Controls, scrolled to Your keys, the actions' keys among
-		// them; keys_end at its last entries, the scroll wheel's remaps.
-		if( state == "controls" || state == "keys" || state == "keys_end" )
-			return show_controls( state == "keys_end" );
+		if( state == "keys" )
+			return show_keys( );
 
-		m_page.refresh( );
-
-		if( !m_page.open( ) )
+		game_options::GameOptionsScreen& page = m_options.screen( );
+		if( !page.open( ) || !page.select_section( page.action_section( ) ) )
 			return false;
 
 		if( state == "editor" )
@@ -90,20 +83,17 @@ namespace p2sr::sandbox {
 		return true;
 	}
 
-	// the page, over the sample's actions and binds.
 	bool SampleCustomActions::install_page( ) {
 		// the page over the sample actions, with the made-up keys.
 		custom_actions::page_sources_t sources{ };
-		sources.m_ui       = &m_ui;
-		sources.m_settings = &m_settings;
-		sources.m_actions  = &m_actions;
-		sources.m_context  = this;
-		sources.m_rows     = member_callback< &SampleCustomActions::step_rows >;
-		sources.m_keys     = member_callback< &SampleCustomActions::key_labels >;
-		sources.m_capture  = member_callback< &SampleCustomActions::capture_key >;
-		sources.m_unbind   = member_callback< &SampleCustomActions::clear_key >;
+		sources.m_ui      = &m_ui;
+		sources.m_actions = &m_actions;
+		sources.m_context = this;
+		sources.m_rows    = member_callback< &SampleCustomActions::step_rows >;
+		sources.m_keys    = member_callback< &SampleCustomActions::key_labels >;
+		sources.m_capture = member_callback< &SampleCustomActions::capture_key >;
+		sources.m_unbind  = member_callback< &SampleCustomActions::clear_key >;
 
-		// the page reads them on install.
 		return m_page.install( sources );
 	}
 
@@ -126,12 +116,18 @@ namespace p2sr::sandbox {
 		return m_options.screen( ).clear_setting_bind( command );
 	}
 
-	// Your keys' Go to opens a Settings row or an action here.
+	// as the client joins them (SettingsPart::set_game_option_owners).
 	void SampleCustomActions::set_owners( ) {
+		using custom_actions::CustomActionsPage;
+
 		game_options::owners_t owners{ };
-		owners.m_setting = member_callback< &SampleCustomActions::setting_named >;
-		owners.m_action  = member_callback< &SampleCustomActions::show_action >;
-		owners.m_context = this;
+		owners.m_context        = this;
+		owners.m_setting        = member_callback< &SampleCustomActions::setting_named >;
+		owners.m_action_entries = member_callback< &SampleCustomActions::m_page, &CustomActionsPage::search_entries >;
+		owners.m_show_action    = member_callback< &SampleCustomActions::m_page, &CustomActionsPage::show_action >;
+		owners.m_actions_opened = member_callback< &SampleCustomActions::m_page, &CustomActionsPage::refresh >;
+		owners.m_actions_escape = member_callback< &SampleCustomActions::m_page, &CustomActionsPage::escape >;
+
 		m_options.screen( ).set_owners( owners );
 	}
 
@@ -139,34 +135,19 @@ namespace p2sr::sandbox {
 		return m_config.find( name );
 	}
 
-	bool SampleCustomActions::show_action( std::uint32_t id ) {
-		return m_page.show_action( id );
-	}
-
-	bool SampleCustomActions::show_controls( bool end ) {
+	// the last of Your keys' entries, the scroll wheel's remaps among them.
+	bool SampleCustomActions::show_keys( ) {
 		using game_options::GameOptionsModel;
-		using game_options::page_t;
 
-		// refresh first: the sections come from the model.
-		game_options::GameOptionsScreen& options = m_options.screen( );
-		GameOptionsModel&                model   = options.model( );
+		GameOptionsModel& model = m_options.screen( ).model( );
 		model.refresh( );
 
-		if( !options.open( page_t::controls ) )
-			return false;
-
-		const std::int32_t section = model.find_section( page_t::controls, GameOptionsModel::keys_section );
-
-		if( !end )
-			return options.select_section( section );
-
-		// the last of Your keys' entries.
 		std::size_t last = GameOptionsModel::key_base;
-
 		while( model.bound_key( last + 1 ) )
 			++last;
 
-		return options.reveal( page_t::controls, section, static_cast< std::int32_t >( last ) );
+		return m_options.screen( ).reveal( game_options::GameOptionsScreen::key_section,
+		                                   static_cast< std::int32_t >( last ) );
 	}
 
 	// the editor on the first action, its step search open, after a second game action was picked.

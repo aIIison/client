@@ -441,7 +441,7 @@ namespace p2sr::tests {
 			       parse_decimal( "0.25", value ) && value == 0.25 && parse_decimal( "1e-7", value ) &&
 			       parse_decimal( "-3", value ) && value == -3.0 && !parse_decimal( "1,5", value ) &&
 			       !parse_decimal( "", value ) && !parse_decimal( "nan", value ) && !parse_decimal( "1e999", value ) &&
-			       !parse_decimal( "1.5x", value );
+			       !parse_decimal( "1.5x", value ) && parse_decimal( typed_number( "1,5" ), value ) && value == 1.5;
 		}
 
 		// the numbers read and write '.' in any locale: the game may switch

@@ -1,106 +1,39 @@
 <rml>
 <head>
-	<title>Game options</title>
+	<title>Keys &amp; mouse</title>
 	<link type="text/template" href="../../theme/screen.rml"/>
 	<link type="text/template" href="../../theme/dropdown.rml"/>
+	<link type="text/template" href="../../theme/number_field.rml"/>
+	<link type="text/template" href="../../theme/advanced_row.rml"/>
 	<link type="text/template" href="../../theme/colour_picker.rml"/>
 	<link type="text/template" href="../../theme/value_bind.rml"/>
 	<link type="text/template" href="../../theme/place_editor.rml"/>
 	<link type="text/template" href="../../theme/settings_search.rml"/>
 	<link type="text/template" href="../settings/settings_row.rml"/>
+	<link type="text/template" href="../settings/settings_hints.rml"/>
 	<link type="text/template" href="option_row.rml"/>
+	<link type="text/template" href="custom_actions.rml"/>
 	<link type="text/rcss" href="../settings/settings.rcss"/>
 	<!--
-		The Video, Audio and Controls pages in Settings. One
-		document, added once per page (game_options/game_options_screen);
-		each page's document shows its own page, which its body names
-		(p2sr-screen), and every row and sub-section carries its page. kind is
-		0 a switch, 1 a number, 2 a choice (a dropdown, ui/elements/dropdown.h), 3 a key binding: its keys one by one
-		(key0..key3 with their codes, key_count of them in all), each with its
-		own remove, and what else those keys do (other0..other2, other_count in
-		all). The values are the game's own cvars and binds, read when the
-		page opens. The navigation is Settings' own (SettingsScreen::bind_navigation),
-		bound into this model; under this page it lists the page's sub-sections
-		(sections, each row's section). The list shows all of them one under
-		the other, each under its heading, as the settings list does:
-		a heading's row carries spy-section, and the scroll-spy element
-		scrolls to the sub-section picked (jump_*) and reports the one the
-		scroll shows (spied), which the highlight (subsection) follows. A
-		search (query) lists the page's matches from every sub-section under
-		their headings, matches of them in all.
-		highlight is the row Settings' search opened, until the page
-		shows something else.
-		The keyboard (GameOptionsScreen::key, the hints under the
-		list) moves focus, a row's option id, with its ring while
-		focus_shown (a click on a row moves it there without the ring). A right
-		click on a number row, or Shift+Enter, opens its Key & conditions
-		(the value-bind bar over the top bar). A row with a default (row.resettable)
-		has Reset, which fades in while it differs (row.at_default), and the
-		bar has the page's Restore defaults. A heading with a note (Setting
-		binds while there are none) shows it as the sub-section's empty state. Clear, a key row's Reset and
-		Restore defaults offer Undo in a bar over the top bar (undo_shown,
-		undo_text) until its line runs out; a new resolution or display mode
-		asks to be kept (trial_shown) and goes back when its line runs out.
-		Each line's animation ends in an event; a flip restarts it.
-		The client's own rows of the page's sections (row.client: Video's
-		Portal gun) come after the game's options, or inside the one of its
-		sub-sections they are named for (Controls' Movement): the page shows
-		its own rows twice (row.seg 0 and 1), the client's rows that join one
-		between them. The game_options rows keep
-		their places in the sub-sections, the keyboard's order and the search,
-		and show nothing; the rows themselves are Settings' (page_rows), in the
-		settings model and the list's own row markup (settings_row.rml), with
-		its menu, binds, dropdown and value bar. A client section that joins
-		one of the page's own (row.place below 0) shows no heading of its own.
+		The Keys and mouse page in Settings, in the 'game_options' data model
+		(features/game_options/game_options_screen.h). Its sections, one under
+		the other:
+
+		- Key map: the game's binds, a row each under their group's heading
+		  (option_row.rml), read when the page opens.
+		- Mouse and Movement: Settings' own rows (page_rows in the settings
+		  model).
+		- Custom actions: a model of their own (custom_actions.rml).
+
+		A change of keys and Restore defaults offer Undo in a bar over the top
+		bar (undo_text) until its line runs out. highlight is the row Settings'
+		search opened, and focus the keyboard's row, with its ring while
+		focus_shown.
 	-->
 	<style>
-		/* each page's document shows only its own page: its body names its
-		   screen (p2sr-screen), which picks its entry in the navigation
-		   (selected in settings.rcss), the sub-sections under it and the
-		   rows. Turning the page changes nothing in it, and the other
-		   pages' rows are never laid out. */
-		.nav-sections {
-			display: none;
-		}
-
-		body[p2sr-screen="game_options_video"] .nav-entry[nav-page="video"] .nav-sections,
-		body[p2sr-screen="game_options_audio"] .nav-entry[nav-page="audio"] .nav-sections,
-		body[p2sr-screen="game_options_controls"] .nav-entry[nav-page="controls"] .nav-sections {
-			display: block;
-		}
-
-		body[p2sr-screen="game_options_video"] .nav-section[section-page="1"],
-		body[p2sr-screen="game_options_video"] .nav-section[section-page="2"],
-		body[p2sr-screen="game_options_audio"] .nav-section[section-page="0"],
-		body[p2sr-screen="game_options_audio"] .nav-section[section-page="2"],
-		body[p2sr-screen="game_options_controls"] .nav-section[section-page="0"],
-		body[p2sr-screen="game_options_controls"] .nav-section[section-page="1"],
-		body[p2sr-screen="game_options_video"] .option-row[option-page="1"],
-		body[p2sr-screen="game_options_video"] .option-row[option-page="2"],
-		body[p2sr-screen="game_options_audio"] .option-row[option-page="0"],
-		body[p2sr-screen="game_options_audio"] .option-row[option-page="2"],
-		body[p2sr-screen="game_options_controls"] .option-row[option-page="0"],
-		body[p2sr-screen="game_options_controls"] .option-row[option-page="1"] {
-			display: none;
-		}
-
-		/* the rows, their focus ring, range, steppers, Reset's fade and the
-		   keys under the list are Settings' own (settings.rcss); a choice's
-		   button takes no focus either, so Enter never acts twice. */
-		.option .dropdown-button {
-			tab-index: none;
-		}
-
 		/* a row without a default keeps the place, so the controls line up. */
 		.option .reset.none {
 			visibility: hidden;
-		}
-
-		/* the client's rows (Settings' own, in its model) go with the search
-		   as the page's own rows do, and fade back in after it. */
-		.settings-list.searching .page-row {
-			display: none;
-			opacity: 0;
 		}
 
 		/* a key row: each key with its own remove, then add and clear. */
@@ -158,62 +91,6 @@
 			font-size: 13dp;
 			color: #868C96;
 		}
-
-		/* the undo and keep bars: the key capture's place over the top bar,
-		   with a line along the bottom that runs out. */
-		.timed-bar {
-			overflow: hidden;
-		}
-
-		.countdown {
-			position: absolute;
-			left: 0dp;
-			right: 0dp;
-			bottom: 0dp;
-			height: 2dp;
-			background-color: #5B9DFF;
-			transform-origin: left;
-			transform: scaleX(0);
-		}
-
-		.undo-bar .countdown {
-			animation: 6s linear countdown;
-		}
-
-		.undo-bar.flip .countdown {
-			animation: 6s linear countdown-again;
-		}
-
-		.trial-bar .countdown {
-			animation: 10s linear countdown;
-		}
-
-		.trial-bar.flip .countdown {
-			animation: 10s linear countdown-again;
-		}
-
-		.timed-bar.hidden .countdown {
-			animation: none;
-		}
-
-		/* twice, since only another name starts an animation again. */
-		@keyframes countdown {
-			from {
-				transform: scaleX(1);
-			}
-			to {
-				transform: scaleX(0);
-			}
-		}
-
-		@keyframes countdown-again {
-			from {
-				transform: scaleX(1);
-			}
-			to {
-				transform: scaleX(0);
-			}
-		}
 	</style>
 </head>
 <body template="p2sr-screen" screen-group="settings" data-model="game_options" data-event-show="opened()" data-event-keydown="key(ev.key_identifier, ev.shift_key, ev.ctrl_key)">
@@ -221,12 +98,14 @@
 		<div class="settings-nav">
 			<div class="settings-title">Settings</div>
 			<div class="settings-nav-list">
-				<div class="nav-entry" data-for="entry : pages" data-attr-nav-page="entry.id">
-					<div class="nav-page" data-event-click="page(entry.index)">{{ entry.label }}</div>
-					<div class="nav-sections">
-						<div data-for="section : sections">
-							<div class="nav-section" data-attr-section-page="section.page" data-class-selected="section.index == subsection &amp;&amp; !searching" data-event-click="section(section.index)"><keep-in-view data-attrif-on="section.index == subsection"/>{{ section.label }}</div>
-						</div>
+				<div data-for="page : pages">
+					<div class="nav-group" data-if="page.group != ''">{{ page.group }}</div>
+					<div class="nav-page" data-class-selected="page.id == 'controls'" data-event-click="page(page.index)">{{ page.label }}</div>
+					<div class="nav-sections" data-if="page.id == 'controls'">
+						<div class="nav-section" data-class-selected="subsection == 0 &amp;&amp; !searching" data-event-click="section(0)">Key map</div>
+						<div class="nav-section" data-class-selected="subsection == 1 &amp;&amp; !searching" data-event-click="section(1)">Mouse</div>
+						<div class="nav-section" data-class-selected="subsection == 2 &amp;&amp; !searching" data-event-click="section(2)">Movement</div>
+						<div class="nav-section" data-class-selected="subsection == 3 &amp;&amp; !searching" data-event-click="section(3)">Custom actions</div>
 					</div>
 				</div>
 			</div>
@@ -234,10 +113,10 @@
 
 		<div class="settings-main">
 			<div class="settings-bar">
-				<input type="text" find-field="" class="text-field search" placeholder="Search all settings" data-attr-value="query" data-event-change="search(ev.value, ev.linebreak)" data-event-keydown="search_key(ev.key_identifier)" data-event-focus="editing(1)" data-event-blur="editing(0)"/>
-				<div class="button small" data-event-click="restore()">Restore defaults</div>
+				<input type="text" find-field="" class="text-field search" placeholder="Search all settings" data-attr-value="query" data-event-change="search(ev.value, ev.linebreak)" data-event-keydown="search_key(ev.key_identifier)"/>
+				<div class="button small" data-class-primary="by_place" data-event-click="by_place()">Changed by place</div>
+				<div class="page-button" data-class-hidden="searching"><div class="button small" data-event-click="restore()">Restore defaults</div></div>
 				<div class="button small" data-event-click="close()">Close<span class="kbd">Esc</span></div>
-				<template src="p2sr-value-bind"/>
 				<div class="bar-layer" data-model="settings"><template src="p2sr-value-bind"/></div>
 				<div id="key-capture" class="key-capture reveal" data-class-hidden="!capturing" data-event-keycapture="captured(ev.key_identifier, ev.button, ev.wheel)">
 					<span class="key-capture-text">Press a key, a mouse button or the wheel to add it. Esc cancels.</span>
@@ -248,32 +127,24 @@
 					<div class="button compact" data-event-click="undo()">Undo</div>
 					<div class="countdown" data-event-animationend="undo_over()"/>
 				</div>
-				<div class="key-capture timed-bar trial-bar reveal" data-class-hidden="!trial_shown" data-class-flip="trial_flip">
-					<span class="key-capture-text">Keep this display mode? It goes back in 10 s.</span>
-					<div class="button compact primary" data-event-click="keep()">Keep</div>
-					<div class="button compact" data-event-click="revert()">Revert</div>
-					<div class="countdown" data-event-animationend="revert()"/>
-				</div>
 			</div>
 
 			<div class="settings-list page-turn" data-class-turned="turned" data-class-searching="searching">
 				<scroll-spy data-attr-section="jump_section" data-attr-row="jump_row" data-attrif-instant="jump_instant" data-attr-serial="jump_serial" data-event-spy="spied(ev.section)"/>
 				<template src="p2sr-settings-search"/>
-				<div class="swap option-row" data-class-hidden="searching || row.seg != 0" data-for="row : rows" data-attr-option-page="row.page" data-attr-spy-row="row.id" data-attr-spy-section="row.heading &amp;&amp; !row.client ? row.section : -1"><template src="p2sr-option-row"/></div>
-				<div class="swap page-row" data-model="settings" data-for="row : page_rows" data-class-hidden="( row.kind != 2 &amp;&amp; row.place &lt; 0 ) || row.seg != 0" data-attr-spy-section="row.anchor &lt; 0 || row.place &lt; 0 ? -1 : row.place"><template src="p2sr-settings-row"/></div>
-				<div class="swap option-row" data-class-hidden="searching || row.seg != 1" data-for="row : rows" data-attr-option-page="row.page" data-attr-spy-row="row.id" data-attr-spy-section="row.heading &amp;&amp; !row.client ? row.section : -1"><template src="p2sr-option-row"/></div>
-				<div class="swap page-row" data-model="settings" data-for="row : page_rows" data-class-hidden="( row.kind != 2 &amp;&amp; row.place &lt; 0 ) || row.seg != 1" data-attr-spy-section="row.anchor &lt; 0 || row.place &lt; 0 ? -1 : row.place"><template src="p2sr-settings-row"/></div>
+
+				<!-- the game's keys, by group -->
+				<div class="swap" spy-section="0" data-class-hidden="searching"><div class="owner-heading">Key map</div></div>
+				<div class="swap" data-class-hidden="searching" data-for="row : rows" data-attr-spy-row="row.id"><template src="p2sr-option-row"/></div>
+
+				<!-- the settings, their sections counted on from the key map -->
+				<div class="swap page-row" data-model="settings" data-for="row : page_rows" data-class-hidden="row.kind == 3" data-attr-spy-row="row.id + 1048576" data-attr-spy-section="row.anchor &lt; 0 ? -1 : row.anchor + 1"><template src="p2sr-settings-row"/></div>
 				<div data-model="settings"><template src="p2sr-place-editor"/></div>
+
+				<div class="swap" spy-section="3" data-class-hidden="searching"><div data-model="custom_actions"><template src="p2sr-custom-actions"/></div></div>
 			</div>
-			<div class="hints settings-hints">
-				<span class="hint"><span class="kbd">&#8593;&#8595;</span>Move</span>
-				<span class="hint"><span class="kbd">&#8592;&#8594;</span>Change</span>
-				<span class="hint"><span class="kbd">Enter</span>Select</span>
-				<span class="hint"><span class="kbd">Del</span>Reset</span>
-				<span class="hint"><span class="kbd">Right click</span><span class="kbd">Shift+Enter</span>Key &amp; conditions</span>
-				<span class="hint"><span class="kbd">PgUp</span><span class="kbd">PgDn</span>Section</span>
-				<span class="hint"><span class="kbd">Ctrl+Z</span>Undo</span>
-			</div>
+
+			<template src="p2sr-settings-hints"/>
 		</div>
 	</div>
 </body>

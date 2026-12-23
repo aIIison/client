@@ -28,11 +28,11 @@ namespace p2sr::sandbox {
 		    "  --settings [section] [n]    Settings (--scaling smooth|point, --colour NAME, --by-place [state], "
 		    "--sar-import [state])\n"
 		    "  --menu, --in-map, --invite, --import-offer [nosar], --available, --dropdown\n"
-		    "  --mods [id], --modpacks, --custom-actions [state], --viewsnaps [state], --triggers [screen]\n"
+		    "  --mods [id], --custom-actions [state], --viewsnaps [state], --triggers [screen]\n"
 		    "  --fullgame, --fullgame-menu [stage], --cm [imported|loading|long|play|stats|board [map]], --cm-finish "
 		    "[state]\n"
 		    "  --practice [partner [state] [orange]], --demos, --coop-lobby [screen], --session [practice] [place]\n"
-		    "  --pause [chambers|swap|swap-off], --preflight, --chapter N, --options [video|audio|controls], --gpu "
+		    "  --pause [chambers|swap|swap-off], --preflight, --chapter N, --gpu "
 		    "nvidia|amd [off|on|boost]\n"
 		    "  --loading [fullgame], --boot [stage], --switching [instant], --console [state], --chat [state], "
 		    "--toasts [one|long|stack]\n"
@@ -169,8 +169,7 @@ namespace p2sr::sandbox {
 
 		void read_custom_actions( options_t& options, arguments_t& arguments ) {
 			options.m_custom_actions = true;
-			arguments.take_one_of( { "list", "editor", "remap_key", "remap", "controls", "keys", "keys_end" },
-			                       options.m_custom_actions_state );
+			arguments.take_one_of( { "list", "editor", "remap_key", "remap", "keys" }, options.m_custom_actions_state );
 		}
 
 		void read_viewsnaps( options_t& options, arguments_t& arguments ) {
@@ -267,11 +266,6 @@ namespace p2sr::sandbox {
 			options.m_loading   = true;
 			options.m_switching = "runs";
 			arguments.take_one_of( { "instant" }, options.m_switching );
-		}
-
-		void read_options( options_t& options, arguments_t& arguments ) {
-			options.m_game_options = true;
-			arguments.take_one_of( { "video", "audio", "controls" }, options.m_options_page );
 		}
 
 		void read_gpu( options_t& options, arguments_t& arguments ) {
@@ -402,12 +396,17 @@ namespace p2sr::sandbox {
 		};
 
 		constexpr switch_t switches[]{
-		    { "--help", &options_t::m_help },         { "-h", &options_t::m_help },
-		    { "--hidden", &options_t::m_hidden },     { "--in-map", &options_t::m_in_map },
-		    { "--menu", &options_t::m_menu },         { "--invite", &options_t::m_invite },
-		    { "--modpacks", &options_t::m_modpacks }, { "--fullgame", &options_t::m_fullgame },
-		    { "--demos", &options_t::m_demos },       { "--available", &options_t::m_all_available },
-		    { "--dropdown", &options_t::m_dropdown }, { "--frame-times", &options_t::m_frame_times },
+		    { "--help", &options_t::m_help },
+		    { "-h", &options_t::m_help },
+		    { "--hidden", &options_t::m_hidden },
+		    { "--in-map", &options_t::m_in_map },
+		    { "--menu", &options_t::m_menu },
+		    { "--invite", &options_t::m_invite },
+		    { "--fullgame", &options_t::m_fullgame },
+		    { "--demos", &options_t::m_demos },
+		    { "--available", &options_t::m_all_available },
+		    { "--dropdown", &options_t::m_dropdown },
+		    { "--frame-times", &options_t::m_frame_times },
 		    { "--unstyle", &options_t::m_unstyle },
 		};
 
@@ -443,7 +442,6 @@ namespace p2sr::sandbox {
 		    { "--loading", 0, &read_loading },
 		    { "--boot", 0, &read_boot },
 		    { "--switching", 0, &read_switching },
-		    { "--options", 0, &read_options },
 		    { "--gpu", 1, &read_gpu },
 		    { "--triggers", 0, &read_triggers },
 		    { "--console", 0, &read_console },

@@ -259,6 +259,26 @@
 					<div class="toggle"><div class="toggle-knob"/></div>
 				</div>
 			</div>
+			<div class="g-cell wide" style="width: 480dp;">
+				<div class="g-caption">numbers: a slider, an exact count; Advanced closed and open</div>
+				<div class="setting">
+					<div class="setting-text"><div class="setting-label">Field of view</div><div class="setting-description">45 to 140</div></div>
+					<div class="number-field">
+						<number-slider minimum="45" maximum="140" value="100"><div class="slider-track"/><div class="slider-fill"/><div class="slider-knob"/></number-slider>
+						<input type="text" class="text-field number wide" value="100"/>
+					</div>
+				</div>
+				<div class="setting">
+					<div class="setting-text"><div class="setting-label">FPS cap</div><div class="setting-description">0 for none</div></div>
+					<div class="number-field">
+						<div class="button small stepper">−</div>
+						<input type="text" class="text-field number" value="300"/>
+						<div class="button small stepper">+</div>
+					</div>
+				</div>
+				<div class="setting advanced-row"><img src="icons/chevron-right.tga"/><span class="setting-label">Advanced</span><span class="setting-description">Client details, filter</span></div>
+				<div class="setting advanced-row open"><img src="icons/chevron-right.tga"/><span class="setting-label">Advanced</span><span class="setting-description">Client details, filter</span></div>
+			</div>
 		</div>
 	</div>
 

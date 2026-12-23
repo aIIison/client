@@ -24,8 +24,7 @@ namespace p2sr::coop {
 		info.m_owner       = "client";
 		info.m_section     = "Coop";
 		info.m_label       = "Always show partner's view";
-		info.m_description = "Keeps your coop partner's view open the whole time, as if you held the Remote view key; "
-		                     "that key still works as usual.";
+		info.m_description = "Keeps the view open, as if you held the Remote view key.";
 		info.m_type        = setting_type_t::toggle;
 		info.m_maximum     = 1.0;
 		m_setting          = find_or_add( *sources.m_config, info );

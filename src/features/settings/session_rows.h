@@ -1,14 +1,15 @@
 #pragma once
 
 #include "config.h"
+#include "settings_layout.h"
 
 #include <cstddef>
 #include <cstdint>
 #include <vector>
 
 // the Session settings panel's rows, in sections that show only where they apply. a row that isn't kept is a
-// stand-in value (Config::set_override) until the game restarts; a kept one is saved like any other, and a shared
-// one stays in the Settings list too. any other row leaves the list for the panel.
+// stand-in value (Config::set_override) until the game restarts; a kept one is saved like any other. a row the layout
+// names (settings_layout.h) is on its page of Settings too.
 namespace p2sr::settings {
 	// where a section or a row shows, as bits that must all hold; none
 	// means everywhere.
@@ -43,39 +44,29 @@ namespace p2sr::settings {
 		return practice && coop && coop_chamber && hosting;
 	}
 
-	// one section of the panel: where it shows, and the note under its
-	// heading for tools that reset when the game restarts (null for none).
+	// one section of the panel, and where it shows. section_label names it.
 	struct session_section_t {
 		const char*   m_name;
 		std::uint32_t m_when;
-		const char*   m_note;
+		const char*   m_advanced{ };  // all of it is under an Advanced row that says this; null for none
 	};
 
-	// the section at the panel's top: the run options, always there.
+	// the sections something else puts a button on, or looks for.
+	inline constexpr const char* loops_section{ "Loops" };
 	inline constexpr const char* run_section{ "Run" };
+	inline constexpr const char* coop_section{ "Coop" };
 
-	// the section whose heading has the instant savestates restart,
-	// the one whose heading has Restart segment, and the one whose heading
-	// has Edit triggers.
-	inline constexpr const char* savestate_section{ "Savestates & bookmarks" };
-	inline constexpr const char* segment_section{ "Segment loops" };
-	inline constexpr const char* trigger_section{ "Trigger tools" };
-
-	// the section whose heading has Edit viewsnaps.
-	inline constexpr const char* practice_tools_section{ "Practice tools" };
-
-	// the panel's sections, in its order: the run options, the practice
-	// tools, coop, then the trigger tools and EHM, last.
+	// the panel's sections, in its order: Practice mode's first, as on the Practice page, then every mode's.
 	inline constexpr session_section_t session_sections[]{
-	    { run_section, session_when::always, "Funnel into portals resets when the game restarts." },
-	    { practice_tools_section, session_when::practice, "Noclip and Timescale reset when the game restarts." },
-	    { savestate_section, session_when::practice, "The slots reset when the game restarts." },
-	    { segment_section, session_when::practice, "A loop stops when the game restarts." },
-	    { "Recorded partner", session_when::practice | session_when::coop_chamber,
-	      "The partner stops when the game restarts." },
-	    { "Coop", session_when::coop, "Load delay goes back to 0 when the coop session ends." },
-	    { trigger_section, session_when::practice, "These reset when the game restarts." },
-	    { "EHM", session_when::practice, "These reset when the game restarts." },
+	    { savestates_section, session_when::practice },
+	    { tools_section, session_when::practice },
+	    { loops_section, session_when::practice },
+	    { "Recorded partner", session_when::practice | session_when::coop_chamber },
+	    { run_section, session_when::always },
+	    { "Viewsnaps", session_when::always },
+	    { "View", session_when::always },
+	    { coop_section, session_when::coop },
+	    { "EHM", session_when::practice, "Prevent EHM, entity slot, serial" },
 	};
 
 	// one row of the panel, by its setting's name.
@@ -83,7 +74,6 @@ namespace p2sr::settings {
 		const char*   m_name;
 		const char*   m_section;
 		bool          m_kept;        // saved, not reset at the game's start
-		bool          m_shared{ };   // kept, and still in the Settings list
 		std::uint32_t m_when{ };     // where the row shows, past its section's (session_when)
 		const char*   m_follows{ };  // a toggle the row shows under only while it is on; null for none
 		bool          m_off{ };      // the row shows while that toggle is off instead
@@ -92,57 +82,66 @@ namespace p2sr::settings {
 	// the table's stand-in for the per-map route rows of the viewsnaps.
 	inline constexpr const char* route_rows_name{ "viewsnap_route_" };
 
+	// the row whose buttons open the trigger and the viewsnap editor.
+	inline constexpr const char* editors_row{ "tool_editors" };
+
 	// every row of the panel, section by section. a row that isn't kept is a
 	// stand-in, which can't hold a choice or text; a kept row is the
 	// config's own, so it can.
 	inline constexpr session_row_t session_rows[]{
-	    { "timer_compare", run_section, true, true },  // timer::compare_setting
-	    { "feature_pb_ghost", run_section, true, true },
-	    { "feature_auto_restart", run_section, true, true },
-	    { "auto_restart_margin", run_section, true, true, session_when::always,
-	      "feature_auto_restart" },  // restart::margin_setting
-	    { "feature_auto_demos", run_section, true, true },
-
-	    // the viewsnap rows are in Settings too; the fixed divider shows only while Auto count divider is off.
-	    { "feature_viewsnaps", run_section, true, true },
-	    { "viewsnap_auto_divider", run_section, true, true },
-	    { "viewsnap_divider", run_section, true, true, session_when::always, "viewsnap_auto_divider", true },
-	    { "viewsnap_auto_arm", run_section, true, true },
-	    { "viewsnap_hint", run_section, true, true },
-
-	    // the route choice of each map that has several: a row "viewsnap_route_<map>"
-	    // (viewsnaps::route_row_prefix) each, only the map loaded in the panel.
-	    { route_rows_name, run_section, true, true },
-
-	    // a challenge mode run may switch it too.
-	    // Fullbright is in Settings too; its brightness shows only while it is on.
-	    { "fullbright", run_section, true, true },
-	    { "fullbright_brightness", run_section, true, true, session_when::always, "fullbright" },
-	    { "feature_funnel_into_portals", run_section, false },
-
 	    // the tools that act when used: rows that do what their bind
 	    // does, never saved (practice/practice.h, recorded_partner.h).
-	    { "tool_noclip", "Practice tools", false },
-	    { "tool_timescale", "Practice tools", false },
-	    { "practice_timescale", "Practice tools", true },
-	    { "feature_route_line", "Practice tools", true },
-	    { "savestate_slot", savestate_section, false },
-	    { "bookmark_slot", savestate_section, false },
-	    { "guest_bookmarks", savestate_section, true, false, session_when::hosting },
-	    { "guest_savestates", savestate_section, true, false, session_when::hosting },
-	    { "tool_segment_loop", "Segment loops", false },
-	    { "split_loop_start", "Segment loops", true },
-	    { "split_loop_end", "Segment loops", true },
-	    { "tool_loop_bookmarks", "Segment loops", false },
+	    { "savestate_slot", savestates_section, false },
+	    { "bookmark_slot", savestates_section, false },
+	    { instant_savestates_row, savestates_section, true },
+	    { "guest_bookmarks", savestates_section, true, session_when::hosting },
+	    { "guest_savestates", savestates_section, true, session_when::hosting },
+
+	    { "tool_noclip", tools_section, false },
+	    { "tool_timescale", tools_section, false },
+	    { "practice_timescale", tools_section, true },
+	    { "feature_route_line", tools_section, true },
+	    { "feature_trigger_view", tools_section, false },
+	    { "trigger_view_every_trigger", tools_section, false },
+	    { editors_row, tools_section, true },
+
+	    { "tool_segment_loop", loops_section, false },
+	    { "split_loop_start", loops_section, true },
+	    { "split_loop_end", loops_section, true },
+	    { "tool_loop_bookmarks", loops_section, false },
+
 	    { "tool_recorded_partner", "Recorded partner", false },
 	    { "recorded_partner_robot", "Recorded partner", true },
 	    { "recorded_partner_timing", "Recorded partner", true },
-	    { "coop_remote_view", "Coop", true, true },  // coop::RemoteView::setting
+
+	    { "timer_compare", run_section, true },  // timer::compare_setting
+	    { "feature_pb_ghost", run_section, true },
+	    { "feature_auto_restart", run_section, true },
+	    { "auto_restart_margin", run_section, true, session_when::always,
+	      "feature_auto_restart" },  // restart::margin_setting
+	    { "feature_auto_demos", run_section, true },
+
+	    // the fixed divider shows only while Automatic divider is off.
+	    { "feature_viewsnaps", "Viewsnaps", true },
+	    { "viewsnap_auto_arm", "Viewsnaps", true },
+	    { "viewsnap_hint", "Viewsnaps", true },
+	    { "viewsnap_auto_divider", "Viewsnaps", true },
+	    { "viewsnap_divider", "Viewsnaps", true, session_when::always, "viewsnap_auto_divider", true },
+
+	    // the route choice of each map that has several: a row "viewsnap_route_<map>"
+	    // (viewsnaps::route_row_prefix) each, only the map loaded in the panel.
+	    { route_rows_name, "Viewsnaps", true },
+
+	    // a challenge mode run may switch these too.
+	    { "fullbright", "View", true },
+	    { "fullbright_brightness", "View", true, session_when::always, "fullbright" },
+	    { "feature_funnel_into_portals", "View", false },
+
+	    { "coop_remote_view", coop_section, true },  // coop::RemoteView::setting
 
 	    // a coop session's own value, never saved; it waits only in coop.
-	    { "feature_load_delay", "Coop", false },
-	    { "feature_trigger_view", "Trigger tools", false },
-	    { "trigger_view_every_trigger", "Trigger tools", false },
+	    { "feature_load_delay", coop_section, false },
+
 	    { "feature_prevent_ehm", "EHM", false },
 	    { "ehm_slot", "EHM", false },
 	    { "ehm_serial", "EHM", false },
@@ -158,7 +157,7 @@ namespace p2sr::settings {
 	// choices, which Viewsnaps reads once into its picks (viewsnaps.h).
 	bool hidden_row( const char* name ) noexcept;
 
-	// a row only the panel shows: on it, and not shared with the Settings list.
+	// a row only the panel shows: on it, and on no page of Settings (settings_layout.h).
 	bool panel_only( const char* name ) noexcept;
 
 	// the panel's section by its name; null for none.

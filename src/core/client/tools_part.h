@@ -36,9 +36,9 @@ namespace p2sr {
 		void install_triggers_page( );
 		void add_commands( );
 
-		// the trigger editor on the map loaded now, from the Triggers page's Edit and the pause and Practice screens'
-		// buttons: the menus close and the game resumes, so the player can walk to where a zone goes. false when the
-		// editor refused (Run mode, no map, switched off; a toast says why), and the menus stay.
+		// the trigger editor on the map loaded now, from the Split triggers page's Edit and the pause and Practice
+		// screens' buttons: the menus close and the game resumes, so the player can walk to where a zone goes. false
+		// when the editor refused (Run mode, no map, switched off; a toast says why), and the menus stay.
 		bool open_trigger_editor( );
 
 		// the viewsnap route editor panel, over the running game, in Run mode as in Practice.
@@ -95,7 +95,7 @@ namespace p2sr {
 		triggers::BaseInstaller m_base_triggers;  // the shipped sets into user data
 
 		// the trigger editor and the trigger view (practice only), drawn in the
-		// world through the engine bridge, and the Triggers page in Settings.
+		// world through the engine bridge, and the Split triggers page in Settings.
 		triggers::TriggerTools m_trigger_tools;
 		triggers::TriggersPage m_triggers_page;
 

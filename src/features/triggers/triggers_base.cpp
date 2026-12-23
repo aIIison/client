@@ -138,9 +138,8 @@ namespace p2sr::triggers {
 		info.m_name        = update_setting;
 		info.m_owner       = "client";
 		info.m_section     = "Triggers";
-		info.m_label       = "Update the community trigger sets";
-		info.m_description = "Once a day, download newer split triggers from p2sr/portal2-mtriggers; your own "
-		                     "sets in triggers/user are never changed.";
+		info.m_label       = "Keep community sets up to date";
+		info.m_description = "Checks once a day. Your own are never changed.";
 		info.m_type        = setting_type_t::toggle;
 		info.m_default     = 1.0;
 		info.m_maximum     = 1.0;
