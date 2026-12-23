@@ -98,7 +98,8 @@ namespace p2sr::tests {
 			                                                 { "fps_max", 300.0f },
 			                                                 { "volume", 0.5f } };
 			std::map< std::int32_t, std::string > binds;
-			std::string                           user_data;
+			TempFolder                            folder{ "sar_import" };
+			std::string                           user_data{ folder.path( ) };
 
 			// installs the rows, the game's side and the actions; a fresh user data folder.
 			bool start( ) {
@@ -127,11 +128,6 @@ namespace p2sr::tests {
 				targets.m_write   = &write_value;
 				targets.m_command = &accept_command;
 				actions.set_targets( targets );
-
-				std::error_code error;
-				user_data = ( std::filesystem::temp_directory_path( error ) / "p2sr-tests" / "sar_import" ).u8string( );
-				std::filesystem::remove_all( std::filesystem::u8path( user_data ), error );
-				std::filesystem::create_directories( std::filesystem::u8path( user_data ), error );
 
 				return ok && actions.install( config );
 			}
