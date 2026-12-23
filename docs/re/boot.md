@@ -110,7 +110,7 @@ start-up picture functions), kept outside the repository; ask for it on the PR.
 
 ## Restarts: the switching screen and the cover window (#1226)
 
-No signature: Win32 and the client's own logs. A restart (`Client::restart_game`) is one screen:
+No signature: Win32 and the client's own logs. A restart (`LoadingPart::restart_game`) is one screen:
 
 1. The old game fades into the switching screen (`screens/boot/switching.rml`: the boot screen's
    look from `boot.rcss`, a caption, the bar at `switching_percent`) over a still of its last frame,

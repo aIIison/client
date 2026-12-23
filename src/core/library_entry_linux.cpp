@@ -71,11 +71,9 @@ namespace p2sr {
 			return result;
 		}
 
-		// runs when the dynamic loader initialises the core: before portal2_linux's own initialisers and main when
-		// preloaded. glibc hands a constructor the program's arguments.
-		//
-		// the client can't start here: the core's own C++ globals (g_client among them) may not be constructed yet, as
-		// their order against this function isn't defined. it starts from __libc_start_main below.
+		// runs when the dynamic loader initialises the core, before portal2_linux's main when preloaded; glibc hands it
+		// the program's arguments. the client can't start here, as the core's own globals (g_client among them) may not
+		// be constructed yet: it starts from __libc_start_main below.
 		__attribute__( ( constructor ) ) void load( int count, char** arguments, char** ) {
 			if( !in_game( ) )
 				return;

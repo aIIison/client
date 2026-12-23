@@ -8,10 +8,9 @@
 #include <cstdint>
 #include <cstring>
 
-// a packet's messages, read bit by bit, lowest first, and the game's packed
-// numbers in them (docs/re/coop.md, "Reading a coop demo's messages"); for
-// the files in this folder only. past the end everything reads as zero and
-// over( ) says so.
+// a packet's messages, read bit by bit, lowest first, and the game's packed numbers in them (docs/re/coop.md, "Reading
+// a coop demo's messages"); for the files in this folder only. past the end everything reads as zero and over( ) says
+// so.
 namespace p2sr::demos {
 	struct message_bits_t {
 		// -- where the reading is --

@@ -15,11 +15,9 @@
 struct FT_FaceRec_;
 
 namespace p2sr {
-	// the world overlay's labels over the game's picture: pills like the HUD's chips (.tag.hud) with a dot of the
-	// label's colour and its text, laid out so they never overlap (overlay::layout_labels). One that loses its place
-	// fades out; one pushed up slides there, with a thin leader down to its point.
-	// FreeType rasterises the font, as RmlUi does, into an atlas once per size, the first time a label shows; after
-	// that a frame allocates nothing. Presenting thread.
+	// the world overlay's labels: pills like the HUD's chips (.tag.hud), laid out so they never overlap. one that loses
+	// its place fades out; one pushed up slides there, with a thin leader down to its point. the font is rasterised
+	// into an atlas once per size; after that a frame allocates nothing. presenting thread.
 	class WorldLabels {
 	public:
 		// the points of a label's dots, and the most triangles a frame of

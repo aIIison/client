@@ -126,10 +126,9 @@ namespace p2sr {
 		using duck_fn_t       = void( P2SR_CDECL* )( );
 		using find_group_fn_t = int( P2SR_CDECL* )( const char* name );
 
-		// the paint of one channel list. every listed channel in a muted group has its volumes zeroed for the call and
-		// put back after it. it still runs through the mixer, so its sound plays on in silence and is where it would be
-		// when the mute goes off. everything else that reads the channel (the scene, captions, the check that frees a
-		// quiet channel, the game's active sounds list) sees the volumes the engine computed.
+		// the paint of one channel list. a listed channel in a muted group has its volumes zeroed for the call and put
+		// back after it, so its sound plays on in silence and is where it would be when the mute goes off. everything
+		// else that reads the channel sees the volumes the engine computed.
 		static void P2SR_CDECL MixChannels( void* list, std::uint32_t end_low, std::int32_t end_high, int kind,
 		                                    int rate, int divisor );
 

@@ -8,9 +8,8 @@
 #include <cstdint>
 #include <string>
 
-// the custom crosshair's and quickhud's pictures: PNG files the player puts in
-// <user data>/crosshairs. a crosshair picture is one file there, a quickhud
-// picture set a folder with one per side and state (set_files). scanning and
+// the custom crosshair's and quickhud's pictures: PNG files the player puts in <user data>/crosshairs. a crosshair
+// picture is one file there, a quickhud picture set a folder with one per side and state (set_files). scanning and
 // loading touch the disk, so never per frame. plain functions, for the tests.
 namespace p2sr::crosshair {
 	// the folder in the user data folder.
@@ -47,10 +46,8 @@ namespace p2sr::crosshair {
 		}
 	};
 
-	// whether name (without ".png") can be listed: 1 to max_picture_name
-	// letters, digits, spaces, '-', '_' or '.', not starting with '.' or a
-	// space, and not "shapes". Others are skipped, so a setting's file
-	// names stay plain text.
+	// whether name (without ".png") can be listed: 1 to max_picture_name letters, digits, spaces, '-', '_' or '.', not
+	// starting with '.' or a space, and not "shapes". Others are skipped, so a setting's file names stay plain text.
 	bool picture_name( const char* name ) noexcept;
 
 	// the crosshair pictures (*.png files, the extension in any case) and
@@ -99,17 +96,15 @@ namespace p2sr::crosshair {
 	// for the picture.
 	inline constexpr std::size_t max_picture_layers{ 9 };
 
-	// a crosshair picture at scale into out (max_picture_layers of them), in drawing
-	// order: with an outline, eight black copies moved its width each way, then the
-	// picture, tinted by the crosshair's colour, options.m_pixels across (its own
-	// width while that is 0). how many layers there are.
+	// a crosshair picture at scale into out (max_picture_layers of them), in drawing order: with an outline, eight
+	// black copies moved its width each way, then the picture, tinted by the crosshair's colour, options.m_pixels
+	// across (its own width while that is 0). how many layers there are.
 	std::size_t crosshair_picture_layers( std::int32_t width, std::int32_t height, const crosshair_options_t& options,
 	                                      float scale, picture_layer_t* out ) noexcept;
 
-	// a picture (straight-alpha RGBA) multiplied by tint (0xAARRGGBB) and drawn over
-	// rgba (side by side pixels) at place, the centre pixel at side / 2 each way,
-	// nearest pixel when scaled; what falls outside is cut. the preview's
-	// counterpart of rasterize.
+	// a picture (straight-alpha RGBA) multiplied by tint (0xAARRGGBB) and drawn over rgba (side by side pixels) at
+	// place, the centre pixel at side / 2 each way, nearest pixel when scaled; what falls outside is cut. the
+	// preview's counterpart of rasterize.
 	void draw_picture( const std::uint8_t* picture, std::int32_t width, std::int32_t height,
 	                   const picture_place_t& place, std::int32_t side, std::uint8_t* rgba,
 	                   std::uint32_t tint = 0xFFFFFFFFu ) noexcept;

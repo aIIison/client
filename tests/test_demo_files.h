@@ -16,10 +16,9 @@
 #include <system_error>
 #include <vector>
 
-// Portal 2 demo files built byte by byte, for the areas whose tests read
-// demos: the demos' header and positions and a watched demo's run
-// (test_demos), board runs replayed from a downloaded demo (test_boards) and
-// a recorded partner's pings and taunts (test_demos, test_practice).
+// Portal 2 demo files built byte by byte, for the areas whose tests read demos: the demos' header and positions and a
+// watched demo's run (test_demos), board runs replayed from a downloaded demo (test_boards) and a recorded partner's
+// pings and taunts (test_demos, test_practice).
 namespace p2sr::tests {
 	// a demo file's first bytes, as the game writes them.
 	inline std::vector< std::uint8_t > demo_bytes( const char* map, std::int32_t ticks ) {
@@ -236,10 +235,8 @@ namespace p2sr::tests {
 		bytes.insert( bytes.end( ), tables.m_bytes.begin( ), tables.m_bytes.end( ) );
 	}
 
-	// a coop demo's start (docs/re/coop.md): the server's info for two
-	// players, the recording player in slot, then the send tables of a world
-	// and a player whose taunt, conditions and challenge mode timer the
-	// server sends.
+	// a coop demo's start (docs/re/coop.md): the server's info for two players, the recording player in slot, then the
+	// send tables of a world and a player whose taunt, conditions and challenge mode timer the server sends.
 	inline void add_coop_start( std::vector< std::uint8_t >& bytes, std::uint32_t slot ) {
 		add_server_info( bytes, slot );
 
@@ -252,10 +249,9 @@ namespace p2sr::tests {
 		end_send_tables( bytes, tables );
 	}
 
-	// a coop packet on a server tick: maybe a ping everyone was sent (from
-	// player, delay seconds before it shows), then maybe the first player
-	// (entity 1) entering with its challenge mode timer, and maybe the
-	// player's entity (2) entering or changing its conditions and taunt.
+	// a coop packet on a server tick: maybe a ping everyone was sent (from player, delay seconds before it shows),
+	// then maybe the first player (entity 1) entering with its challenge mode timer, and maybe the player's entity (2)
+	// entering or changing its conditions and taunt.
 	struct coop_packet_t {
 		std::int32_t  m_tick;
 		std::uint32_t m_server_tick;
@@ -414,10 +410,8 @@ namespace p2sr::tests {
 		return write_file( path, text );
 	}
 
-	// a coop demo's start for the robot tracks: the server's info
-	// for two players, the recording player in slot, then the send tables
-	// of a world and a player whose origin, eye angles and flags the
-	// server sends (fields 0 to 3).
+	// a coop demo's start for the robot tracks: the server's info for two players, the recording player in slot, then
+	// the send tables of a world and a player whose origin, eye angles and flags the server sends (fields 0 to 3).
 	inline void add_robot_start( std::vector< std::uint8_t >& bytes, std::uint32_t slot ) {
 		add_server_info( bytes, slot );
 

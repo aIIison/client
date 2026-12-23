@@ -22,6 +22,7 @@ foreach(topic IN ITEMS
   recorded_partner
   run
   settings
+  takeover
   triggers
   update_check
   viewsnaps

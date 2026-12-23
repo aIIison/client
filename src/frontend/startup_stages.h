@@ -9,11 +9,9 @@
 
 namespace p2sr {
 
-	// tells the boot screen each step of the engine's start-up (docs/re/boot.md). every module of the game
-	// logs its steps with tier0's COM_TimestampedLog( format, ... ), which writes nothing without -profile.
-	// tier0 loads after the client, so the export is detoured as it is mapped, before any of its code runs,
-	// and stays so for the session. tier0 still gets every message. when it can't be hooked, problem( )
-	// says why.
+	// tells the boot screen each step of the engine's start-up (docs/re/boot.md). every module logs its steps with
+	// tier0's COM_TimestampedLog( format, ... ), whose export is detoured as tier0 is mapped, before any of its code
+	// runs. tier0 still gets every message. when it can't be hooked, problem( ) says why.
 	class StartupStages {
 	public:
 		// the main thread reached a stage. stage is the format string the engine passed, only good for this

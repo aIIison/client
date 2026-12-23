@@ -10,11 +10,9 @@
 
 namespace p2sr {
 
-	// console_takeover: the client's console opens in place of the game's (docs/re/console.md). ShowConsole
-	// and the panel's own Activate, which -console uses, are hooked. it pauses a level as the stock one
-	// does, and while it holds that pause it counts as the visible console, so toggleconsole closes it with
-	// the stock HideConsole( ) and HideGameUI( ). what it doesn't take goes on as in the stock game. game
-	// thread only.
+	// console_takeover: the client's console opens in place of the game's (docs/re/console.md), through hooks on
+	// ShowConsole and the panel's own Activate. it pauses a level as the stock one does, and counts as the visible
+	// console meanwhile, so toggleconsole closes it. what it doesn't take goes on as before. game thread only.
 	class ConsoleTakeover {
 	public:
 		// the client's console should open. true when it did, so the stock one doesn't.

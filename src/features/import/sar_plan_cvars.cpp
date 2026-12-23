@@ -149,6 +149,13 @@ namespace p2sr::sar_import {
 				continue;
 			}
 
+			// it asks where the player is, and the client's bind can't.
+			if( effect.m_kind == effect_t::kind_t::place ) {
+				out.m_unmapped = "What it does depends on where you play, which the import can't follow inside an "
+				                 "alias.";
+				continue;
+			}
+
 			// a command: held, let go of, one of SAR's, or a plain game command.
 			if( effect.m_kind == effect_t::kind_t::command ) {
 				if( effect.m_name[ 0 ] == '+' )

@@ -27,11 +27,9 @@ namespace p2sr {
 		char           m_text[ text_capacity ];
 	};
 
-	// the console's output as a fixed ring of line slots: the newest line_capacity lines, the oldest dropping out. the
-	// slots are made once, at construction, so append( ) never allocates; it only copies the text.
-	//
-	// any thread may append and read: a short lock guards the slots, and revision( ) tells a reader without the lock
-	// whether anything changed.
+	// the console's output as a fixed ring of the newest line_capacity lines. the slots are made once, so append( )
+	// only copies the text. any thread may append and read: a short lock guards the slots, and revision( ) tells a
+	// reader without the lock whether anything changed.
 	class ConsoleLog {
 	public:
 		static constexpr std::size_t line_capacity{ 8192 };

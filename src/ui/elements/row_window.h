@@ -13,10 +13,9 @@ namespace p2sr {
 	// frame, never the whole window at once.
 	inline constexpr std::int32_t row_window_step{ 6 };
 
-	// the first row a window of capacity rows (out of count) binds next,
-	// while rows visible to end (one past the last) are in view: first
-	// moved at most row_window_step rows toward the window centred on the
-	// view, or that window at once when first no longer covers the view.
+	// the first row a window of capacity rows (out of count) binds next, while rows visible to end (one past the last)
+	// are in view: first moved at most row_window_step rows toward the window centred on the view, or that window at
+	// once when first no longer covers the view.
 	std::int32_t row_window_first( std::int32_t count, std::int32_t capacity, std::int32_t first, std::int32_t visible,
 	                               std::int32_t end ) noexcept;
 

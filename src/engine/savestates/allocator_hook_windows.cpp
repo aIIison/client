@@ -12,6 +12,7 @@
 #include "snapshot_memory.h"
 #include "x86.h"
 
+#include <algorithm>
 #include <atomic>
 #include <cstdio>
 #include <cstring>
@@ -56,15 +57,10 @@ namespace p2sr::savestates::allocator_hook {
 		std::atomic_bool g_overflow{ };
 		std::atomic_bool g_routing{ };  // set before the patch: the very first call goes to the arena
 
-		// the CRTs' per-thread data stays on tier0's heap. every game module
-		// links its own static CRT, whose per-thread block (_tiddata: errno,
-		// strtok state, locale references) is allocated through tier0 but
-		// referenced only from the thread's fiber-local slot, outside any
-		// snapshot. in the arena a restore would revert or free it, and the
-		// CRT read garbage when the thread exited or the module unloaded at
-		// quit. VS2010's CRT allocates it with `push 214h; push 1; call
-		// _calloc_crt`: one return address on the stack follows such a call,
-		// right below the two arguments.
+		// the CRTs' per-thread data stays on tier0's heap: only the thread's
+		// own slot refers to it, outside any savestate, so a restore would
+		// revert or free it under the CRT (docs/re/savestates.md, "The CRTs'
+		// per-thread data").
 		constexpr std::size_t   thread_data_size{ 0x214 };
 		constexpr std::uint32_t thread_data_push{ 0x214 };
 
@@ -74,32 +70,33 @@ namespace p2sr::savestates::allocator_hook {
 			       pages.m_state == os::page_state_t::committed;
 		}
 
+		// does the code before a return address read `push 214h; push 1; call`?
+		bool calls_for_thread_data( std::uintptr_t return_address ) noexcept {
+			if( !readable_code( return_address - 12 ) || !readable_code( return_address - 1 ) )
+				return false;
+
+			const auto*   code = reinterpret_cast< const std::uint8_t* >( return_address );
+			std::uint32_t pushed{ };
+			std::memcpy( &pushed, code - 11, sizeof( pushed ) );
+			if( code[ -12 ] != 0x68 || pushed != thread_data_push )
+				return false;
+
+			return code[ -7 ] == 0x6a && code[ -6 ] == 0x01 && code[ -5 ] == 0xe8;
+		}
+
+		// was the allocation asked for by a CRT, for a thread's data? then one
+		// return address on the stack lies right below the call's arguments.
 		P2SR_NOINLINE bool crt_thread_data( std::size_t size ) noexcept {
 			if( size != thread_data_size )
 				return false;
 
 			std::uintptr_t marker{ };
 			const auto*    stack = &marker;
-
 			for( int index = 0; index < 64; ++index ) {
-				const std::uintptr_t value = stack[ index ];
-
-				// the arguments first: the OS is asked about a return address
-				// only there. the game's own 0x214-byte blocks (15 for each
-				// portal placed on a moving panel) then cost nothing, where
-				// asking about every value cost up to 45 ms: the OS measures
-				// the whole run of pages around an address, the arena's or a
-				// module's code (#845).
-				if( value < 0x10000 || stack[ index + 1 ] != 1 || stack[ index + 2 ] != thread_data_size ||
-				    !readable_code( value - 12 ) || !readable_code( value - 1 ) )
-					continue;
-
-				const auto*   code = reinterpret_cast< const std::uint8_t* >( value );
-				std::uint32_t pushed{ };
-				std::memcpy( &pushed, code - 11, sizeof( pushed ) );
-
-				if( code[ -5 ] == 0xe8 && code[ -7 ] == 0x6a && code[ -6 ] == 0x01 && code[ -12 ] == 0x68 &&
-				    pushed == thread_data_push )
+				// the arguments first: asking the OS about every value on the
+				// stack is slow, and the game has blocks of this size too.
+				const bool arguments = stack[ index + 1 ] == 1 && stack[ index + 2 ] == thread_data_size;
+				if( arguments && stack[ index ] >= 0x10000 && calls_for_thread_data( stack[ index ] ) )
 					return true;
 			}
 
@@ -111,10 +108,10 @@ namespace p2sr::savestates::allocator_hook {
 			if( !g_routing.load( std::memory_order_relaxed ) || crt_thread_data( size ) )
 				return nullptr;
 
+			// when it is full tier0's heap takes the block, and savestates may miss it.
 			void* block = arena::allocate( size );
 			if( !block )
-				g_overflow.store(
-				    true, std::memory_order_relaxed );  // full: tier0's heap takes it, and the savestates may miss it
+				g_overflow.store( true, std::memory_order_relaxed );
 
 			return block;
 		}
@@ -122,47 +119,50 @@ namespace p2sr::savestates::allocator_hook {
 		void* move_to_tier0( void* self, void* pointer, std::size_t size ) noexcept {
 			void* moved = g_alloc( self, size );
 			if( moved ) {
-				const std::size_t old = arena::usable_size( pointer );
-				std::memcpy( moved, pointer, old < size ? old : size );
+				std::memcpy( moved, pointer, std::min( arena::usable_size( pointer ), size ) );
 				arena::free( pointer );
 			}
 
 			return moved;
 		}
 
-		void* reallocate( void* self, void* pointer, std::size_t size, const char* file, int line,
-		                  bool debug ) noexcept {
-			if( !pointer ) {
-				void* block = arena_allocate( size );
-				return block ? block : debug ? g_alloc_debug( self, size, file, line ) : g_alloc( self, size );
+		void* reallocate_in_arena( void* self, void* pointer, std::size_t size ) noexcept {
+			if( !size ) {
+				arena::free( pointer );
+				return nullptr;
 			}
 
+			if( void* const moved = arena::reallocate( pointer, size ) )
+				return moved;
+
+			// the arena is full.
+			g_overflow.store( true, std::memory_order_relaxed );
+			return move_to_tier0( self, pointer, size );
+		}
+
+		// what both Realloc overloads do before tier0's own: true with the block
+		// in result when tier0 has nothing left to do.
+		bool reallocate( void* self, void* pointer, std::size_t size, void*& result ) noexcept {
 			if( arena::contains( pointer ) ) {
-				if( !size ) {
-					arena::free( pointer );
-					return nullptr;
-				}
-
-				void* moved = arena::reallocate( pointer, size );
-				if( moved )
-					return moved;
-
-				g_overflow.store( true, std::memory_order_relaxed );
-				return move_to_tier0( self, pointer, size );
+				result = reallocate_in_arena( self, pointer, size );
+				return true;
 			}
 
-			// a tier0 block (one from before the hook, or a CRT block) grows into the arena.
-			if( size ) {
-				if( void* block = arena_allocate( size ) ) {
-					const std::size_t old = g_get_size( self, pointer );
-					std::memcpy( block, pointer, old < size ? old : size );
-					g_free( self, pointer );
+			// tier0 frees its own block.
+			if( pointer && !size )
+				return false;
 
-					return block;
-				}
+			result = arena_allocate( size );
+			if( !result )
+				return false;
+
+			// a tier0 block (one from before the hook, or a CRT's) moves into the arena.
+			if( pointer ) {
+				std::memcpy( result, pointer, std::min( g_get_size( self, pointer ), size ) );
+				g_free( self, pointer );
 			}
 
-			return debug ? g_realloc_debug( self, pointer, size, file, line ) : g_realloc( self, pointer, size );
+			return true;
 		}
 
 		struct hooks_t {
@@ -189,12 +189,21 @@ namespace p2sr::savestates::allocator_hook {
 			}
 
 			static void* P2SR_THISCALL_HOOK Realloc( void* self P2SR_EDX, void* pointer, std::size_t size ) {
-				return reallocate( self, pointer, size, nullptr, 0, false );
+				void* block{ };
+				if( reallocate( self, pointer, size, block ) )
+					return block;
+
+				return pointer ? g_realloc( self, pointer, size ) : g_alloc( self, size );
 			}
 
 			static void* P2SR_THISCALL_HOOK ReallocDebug( void* self P2SR_EDX, void* pointer, std::size_t size,
 			                                              const char* file, int line ) {
-				return reallocate( self, pointer, size, file, line, true );
+				void* block{ };
+				if( reallocate( self, pointer, size, block ) )
+					return block;
+
+				return pointer ? g_realloc_debug( self, pointer, size, file, line )
+				               : g_alloc_debug( self, size, file, line );
 			}
 
 			static void P2SR_THISCALL_HOOK Free( void* self P2SR_EDX, void* pointer ) {
@@ -299,16 +308,12 @@ namespace p2sr::savestates::allocator_hook {
 			}
 		}
 
-		// the arena: the requested size, else smaller ones down to 256 MB.
-		std::size_t reserve = arena_reserve;
-		while( reserve >= ( 256u << 20 ) && !arena::initialize( reserve ) )
-			reserve -= 128u << 20;
-
-		if( reserve < ( 256u << 20 ) ) {
+		if( !arena::initialize( arena_reserve ) ) {
 			std::snprintf( error, size, "the arena's address space couldn't be reserved" );
 			return false;
 		}
 
+		// the hooks call the originals, so they are known first.
 		for( const slot_t& slot : slots )
 			*slot.m_original = vtable[ slot.m_slot ];
 
@@ -332,7 +337,6 @@ namespace p2sr::savestates::allocator_hook {
 
 	bool check_table( std::uintptr_t tier0, std::size_t& checked, std::size_t& foreign ) {
 		checked = foreign = 0;
-
 		if( !tier0 )
 			return false;
 
@@ -343,6 +347,7 @@ namespace p2sr::savestates::allocator_hook {
 		if( !vtable )
 			return false;
 
+		// every slot install_early patches.
 		for( const std::size_t slot :
 		     { signatures.mem_alloc_get_size_slot, signatures.mem_alloc_free_slot, signatures.mem_alloc_free_debug_slot,
 		       signatures.mem_alloc_realloc_slot, signatures.mem_alloc_realloc_debug_slot,
@@ -350,7 +355,6 @@ namespace p2sr::savestates::allocator_hook {
 		       signatures.mem_alloc_alloc_slot, signatures.mem_alloc_alloc_debug_slot,
 		       signatures.mem_alloc_region_alloc_slot, signatures.mem_alloc_region_alloc_debug_slot } ) {
 			++checked;
-
 			if( !module.contains( Address{ vtable[ slot ] } ) )
 				++foreign;
 		}

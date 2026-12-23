@@ -158,10 +158,9 @@ namespace p2sr::game {
 		const char* event_wait_export{ };
 		const char* mem_alloc_export{ };
 
-		// hold_fov (docs/re/fov.md): the client's split-screen layout update, which writes the split-screen
-		// config's FOV (90 outside split screen) into cl_fov whenever the local player is created or
-		// removed. MSVC inlines it twice, _add and _remove. GCC keeps one function: _add, with _remove
-		// null.
+		// hold_fov (docs/re/fov.md): the client's split-screen layout update, which writes the split-screen config's
+		// FOV (90 outside split screen) into cl_fov whenever the local player is created or removed. MSVC inlines it
+		// twice, _add and _remove. GCC keeps one function: _add, with _remove null.
 		const char*    fov_layout_add{ };
 		const char*    fov_layout_remove{ };
 		std::ptrdiff_t fov_search_length{ };  // how far into each copy to look for the rest
@@ -228,10 +227,9 @@ namespace p2sr::game {
 		const char* shadow_add_to_receiver{ };
 		std::size_t shadow_add_to_receiver_prologue{ };
 
-		// fix_viewmodel: the server's CBasePlayer::CreateViewModel( index ), which makes that view model
-		// unless the player has it. its operands are the offset of the player's view model handles and the
-		// server's entity list. a new view model has no model until the held weapon's SetViewModel gives it
-		// one.
+		// fix_viewmodel: the server's CBasePlayer::CreateViewModel( index ), which makes that view model unless the
+		// player has it. its operands are the offset of the player's view model handles and the server's entity list.
+		// a new view model has no model until the held weapon's SetViewModel gives it one.
 		const char*    player_create_view_model{ };
 		std::ptrdiff_t xref_player_view_models{ };
 		std::ptrdiff_t xref_server_entity_list{ };
@@ -308,9 +306,8 @@ namespace p2sr::game {
 		const char*    server_plugin_load{ };
 
 		// no_minor_angle_decay and no_small_angle_decay (docs/re/angle_decay.md): the client's
-		// C_Paint_Input::ApplyMouse, detoured at its prologue. two calls in it find the player's up vector:
-		// one for the local player, one for the player's portal-local data, which holds the vector at
-		// portal_local_up.
+		// C_Paint_Input::ApplyMouse, detoured at its prologue. two calls in it find the player's up vector: one for
+		// the local player, one for the player's portal-local data, which holds the vector at portal_local_up.
 		const char*    apply_mouse{ };
 		std::size_t    apply_mouse_prologue{ };
 		std::ptrdiff_t apply_mouse_local_player_call{ };

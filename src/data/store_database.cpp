@@ -51,19 +51,17 @@ namespace p2sr {
 		    "create table board_cache ( key text primary key, body blob not null, fetched_at integer not null );"
 		    "create table mod_values ( mod_id text not null, key text not null, value text not null, primary key ( "
 		    "mod_id, key ) ) without rowid;",
-		    // 3: the player's own data imported from the boards. source
-		    // says where a PB history row or a gold came from: 0 a run played
-		    // here, 1 the boards. board_pbs holds the imported board PB per
-		    // chamber, which has no attempt behind it.
+		    // 3: the player's own data imported from the boards. source says where a PB history row or a gold came
+		    // from: 0 a run played here, 1 the boards. board_pbs holds the imported board PB per chamber, which has no
+		    // attempt behind it.
 		    "alter table pb_history add column source integer not null default 0;"
 		    "alter table golds add column source integer not null default 0;"
 		    "create table board_pbs ( map text not null, category text not null, ticks integer not null, set_at "
 		    "integer not null,"
 		    " primary key ( map, category ) ) without rowid;",
-		    // 4: run histories imported from another timer, apart from
-		    // the player's own rows. split_imports holds a chamber's PB and
-		    // attempt counts per source; split_import_rows its PB splits (kind
-		    // 0), golds (1) and PB history (2, without a name).
+		    // 4: run histories imported from another timer, apart from the player's own rows. split_imports holds a
+		    // chamber's PB and attempt counts per source; split_import_rows its PB splits (kind 0), golds (1) and PB
+		    // history (2, without a name).
 		    "create table split_imports ( source text not null, map text not null, category text not null, pb_ticks "
 		    "integer not null,"
 		    " attempts integer not null, finished integer not null, primary key ( source, map, category ) ) without "

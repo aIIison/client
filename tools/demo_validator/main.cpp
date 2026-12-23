@@ -10,10 +10,9 @@
 #include <string>
 #include <vector>
 
-// demo_validator [--approved <file>] [--allow-development] [--report] <demo>...:
-// checks demos against the moderators' Plugin Demo Data format the way their verifier does.
-// Exit 0 when every demo passes, 1 when one fails, 2 for a usage error.
-// What passes and what --approved and --report do: docs/verification.md, "Checking a demo".
+// demo_validator [--approved <file>] [--allow-development] [--report] <demo>...: checks demos against the moderators'
+// Plugin Demo Data format the way their verifier does. Exit 0 when every demo passes, 1 when one fails, 2 for a usage
+// error. What passes and what --approved and --report do: docs/verification.md, "Checking a demo".
 namespace {
 	using namespace p2sr;
 	namespace stamp = demos::stamp;

@@ -32,11 +32,9 @@ namespace p2sr {
 	void plugin_block_status( const blocked_plugins_t& blocked, bool hooked, const char* problem, char* out,
 	                          std::size_t size ) noexcept;
 
-	// keeps other server plugins, such as SourceAutoRecord, out of the game (docs/re/server_plugins.md). as
-	// the engine starts, CServerPlugin::LoadPlugins loads the one each addons/*.vdf names. that call is
-	// rewritten as soon as the engine is mapped, before its code runs, so no plugin module ever loads. the
-	// client and its mods aren't server plugins. without the call the engine loads plugins as before, and
-	// the engine bridge marks such a run unverified.
+	// keeps other server plugins, such as SourceAutoRecord, out of the game (docs/re/server_plugins.md): the call that
+	// loads each addons/*.vdf is rewritten as soon as the engine is mapped, before its code runs. without the call
+	// plugins load as before, and the engine bridge marks such a run unverified.
 	class PluginBlock {
 	public:
 		PluginBlock( ) = default;

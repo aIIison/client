@@ -76,10 +76,9 @@ namespace p2sr::ghost {
 	// ---- the shapes ------------------------------------------------------------------
 
 	namespace {
-		// the figure, in units over the feet: a body as tall as the standing
-		// player's shoulders and as wide as its hull, a head at eye height,
-		// and the trail through its middle. ducked, it is as tall as the
-		// ducked hull (36 units).
+		// the figure, in units over the feet: a body as tall as the standing player's shoulders and as wide as its
+		// hull, a head at eye height, and the trail through its middle. ducked, it is as tall as the ducked hull (36
+		// units).
 		constexpr float body_radius{ 14.0f };
 		constexpr float body_bottom{ 14.0f };
 		constexpr float body_top{ 40.0f };
@@ -122,10 +121,9 @@ namespace p2sr::ghost {
 			return light;
 		}
 
-		// the player model's tint. the game brightens the model's colour on
-		// its way to the screen (about 1.5 times, so the accent's blue clips
-		// and it turns cyan, measured in game), so it is tinted with the
-		// race's colour at about half its brightness to look like the trail.
+		// the player model's tint. the game brightens the model's colour on its way to the screen (about 1.5 times, so
+		// the accent's blue clips and it turns cyan, measured in game), so it is tinted with the race's colour at
+		// about half its brightness to look like the trail.
 		std::uint32_t model_colour( race_t race ) noexcept {
 			const std::uint32_t colour = race_colour( race );
 			return ( fill_alpha << 24 ) | channel( colour, 16, 0.5f ) | channel( colour, 8, 0.5f ) |

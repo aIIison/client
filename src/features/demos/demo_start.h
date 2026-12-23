@@ -5,17 +5,15 @@
 #include <cstdint>
 #include <string>
 
-// starts single-player demos aligned: such a game runs its ticks in pairs, and a demo that plays on the other
-// tick of a pair than its recording did stutters (docs/re/demo_playback.md, "Starting a demo aligned").
-// DemoStart::play( ) aligns a demo by holding sv_alternateticks at 0 for one tick, as SourceAutoRecord's
-// sar_demo_remove_broken does; jump( ) keeps the playback controls' jumps aligned too.
+// starts single-player demos aligned: such a game runs its ticks in pairs, and a demo that plays on the other tick of a
+// pair than its recording did stutters (docs/re/demo_playback.md, "Starting a demo aligned"). jump( ) keeps the
+// playback controls' jumps aligned too.
 namespace p2sr::demos {
 	// -- the fix's steps, pure so the tests can drive them --
 
-	// 1. a couple of ticks in, the demo goes back to tick 1.
-	// 2. once that skip is done, sv_alternateticks is 0 for one tick when the playback tick has the parity of the
-	//    demo's first packet tick: that shifts the pairs.
-	// 3. it goes back as soon as the parity flips. only then does the demo count as started.
+	// a couple of ticks in, the demo goes back to tick 1. if the playback tick then has the parity of the demo's first
+	// packet tick, sv_alternateticks is 0 until the parity flips, one tick later: that shifts the pairs. only then does
+	// the demo count as started.
 
 	// frames without playback (loading ones not counted) before the fix gives up: before the demo first plays, and
 	// once it played (a reload, as the timer's watch_start_frames and watch_gap_frames).
@@ -94,10 +92,9 @@ namespace p2sr::demos {
 	// a new demo to align, whose first packet tick is first_tick.
 	void begin_start_fix( start_fix_t& fix, std::int32_t first_tick ) noexcept;
 
-	// one frame of the fix. a seek of someone else's (a reload, or a skip) before the skip back takes its place;
-	// one while sv_alternateticks is held releases it, and the parity is checked again once playback is back.
-	// later, a pair (an even number of ticks) that ends on the wrong parity is what starts a hold, so a paused
-	// demo and its frame steps never do.
+	// one frame of the fix. a seek of someone else's before the skip back takes its place; one while sv_alternateticks
+	// is held releases it, and the parity is checked again after it. later only a whole pair of ticks that ends on the
+	// wrong parity starts a hold, so a paused demo and its frame steps never do.
 	start_action_t start_fix_step( start_fix_t& fix, const start_frame_t& frame ) noexcept;
 
 	// -- jumps that land aligned --

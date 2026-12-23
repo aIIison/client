@@ -54,6 +54,7 @@ src/
     viewsnaps/         viewsnap routes: files, editor, page and the routes we ship
     practice/          practice tools and the Practice screen
     recorded_partner/  a coop partner replayed from a demo
+    takeover/          taking over from a recorded run: the points of a run a player can start from
     coop/              the link between two clients, the lobby, host swap, robot switch, chat
     demos/             recording, signing, stamping and playing demos, and the Demos screen
     demo_files/        reading what a demo or a map file holds; changes nothing in the game
@@ -139,7 +140,7 @@ What `p2sr_status` prints is in `client_status.cpp`.
    `Client::connect_console( )` has every part add its console commands, and `Fixes::install_game_thread( )`
    (`src/fixes/fixes.cpp`) installs the fixes. `GamePart::fixes_installed( )` then switches on the rows
    that worked.
-7. `MenuScreen::on_frame( )` (`src/features/menus/menu_screen.cpp`) sees that no map is running and
+7. `MenuScreen::frame( )` (`src/features/menus/menu_screen.cpp`) sees that no map is running and
    opens the main menu.
 
 ### When the game ends
@@ -220,7 +221,10 @@ splits when the map changes, and sends the same `timer_*` events with `timer_kin
 
 ## Adding something
 
-Build and test with `pwsh scripts/build.ps1`. If you add a file, list it in the area's `sources.cmake`.
+If you add a file, list it in the area's `sources.cmake`. Three commands tell you whether a change is
+right: `pwsh scripts/build.ps1` builds and runs the unit tests, `pwsh scripts/format.ps1 -Check` checks
+the layout and the style, and `python scripts/lint.py` shows on Windows what the Linux build would warn
+about. How the code should look is in [style.md](style.md#readable-code).
 
 ### A setting
 
@@ -255,8 +259,9 @@ Example: the viewsnap hint, a card with a few lines of text.
 4. The preview: `tools/ui_sandbox/sample_hud.cpp`, so it can be seen without the game.
 5. Tests: `tests/test_hud.cpp`.
 
-The built-in elements (timer, speed, inputs and so on) share one model and live in
-`src/features/hud/hud.cpp`. Copy those only if you need the same values.
+The built-in elements (timer, speed, inputs and so on) share the model of `src/features/hud/hud.cpp`.
+Each has a file of its own there, `hud_<element>.cpp`, and a row in `hud_elements.cpp`. Add one that
+way only if it needs their values.
 
 ### A console command
 
@@ -283,9 +288,10 @@ Example: `xinput_throttle`, which stops the game from looking for missing contro
    found, here in `docs/re/fixes.md`.
 3. The row: append it to `src/core/feature_table.h`, with a label in
    `src/features/settings/feature_settings.cpp` if players may switch it.
-4. The owner: a member in `src/fixes/fixes.h`, then five functions in `src/fixes/fixes.cpp` and `fixes_install.cpp`:
-   `install_fixes( )`, `remove_hooks( )`, `available( )`, `apply( )` and `describe( )`. A row outside
-   the performance group also goes into `fixes_row( )` in `src/fixes/fixes.h`.
+4. The owner: a member in `src/fixes/fixes.h`, then `install_fixes( )` and `remove_hooks( )` in
+   `src/fixes/fixes_install.cpp`, and `available( )`, `apply( )` and `describe( )` in
+   `src/fixes/fixes.cpp`. A row outside the performance group also goes into `fixes_row( )` in
+   `src/fixes/fixes.h`.
 5. Tests: `tests/test_fixes.cpp`. Whether it is fair in a run is recorded in `docs/verification.md`.
 
 ### A screen
@@ -328,10 +334,10 @@ Messages while playing go to the console. *Show client details* in Settings adds
 
 **Which test covers what:**
 
-- `tests/test_<area>.cpp` are unit tests without the game, run by `scripts/build.ps1`. The names follow
-  the areas: `tests/test_timer.cpp`, `tests/test_triggers.cpp`, `tests/test_fixes.cpp`,
-  `tests/test_engine.cpp` (bridge and signatures), `tests/test_core.cpp` (`Client`, events and
-  feature table), `tests/test_ui.cpp`.
+- `tests/test_<subject>.cpp` are unit tests without the game, run by `scripts/build.ps1`. A big area has
+  several, named after it: `tests/test_timer.cpp` and `tests/test_timer_watch.cpp`. What they share is
+  in `<area>_test_support.h`, and what all tests share in `tests/test_support.h`. The client as a whole
+  is in `tests/test_client.cpp`, the bridge and signatures in `tests/test_engine.cpp`.
 - `ui_sandbox` shows a screen with sample data. `ui_sandbox --help` lists what it can open. Use it for
   anything about looks, and when a document has an error: it prints RmlUi's warnings, which the game
   sends only to a debugger.

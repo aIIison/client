@@ -70,11 +70,9 @@ namespace p2sr {
 		std::uint8_t m_view{ };  // split screen: 1 + the view's index in its frame; 0 for the only view
 	};
 
-	// the world drawing's frames from the game thread (the engine bridge projects its shapes every frame) to the render
-	// thread, which draws them. a few frames of fixed size, handed over lock-free, so neither side allocates, waits or
-	// sees a half-written frame.
-	//
-	// the render thread and the present are one thread, or jobs that never overlap (the material system's queue).
+	// the world drawing's frames, from the game thread to the render thread that draws them. a few frames of fixed
+	// size, handed over lock-free, so neither side allocates, waits or sees a half-written one. the render thread and
+	// the present are one thread, or jobs that never overlap.
 	class ScreenLines {
 	public:
 		static constexpr std::size_t triangle_capacity{ screen_frame_t::triangle_capacity };

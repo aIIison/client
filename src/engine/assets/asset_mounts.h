@@ -99,9 +99,8 @@ namespace p2sr {
 		}
 
 		// reloads every material and texture whose file contains( name ) is true for, after settle( ) in the same
-		// frame. names are "materials/<name>.vmt" and "materials/<name>.vtf" as the material system spells them (any
-		// case, either slash). returns how many loaded textures changed and were left as they are: none where
-		// textures_reload( ).
+		// frame. names are "materials/<name>.vmt" or ".vtf", in any case and with either slash. returns how many
+		// changed textures were left as they are: none where textures_reload( ).
 		std::size_t reload_files( contains_fn_t contains, void* context );
 
 		// reloads every material, as mat_reloadallmaterials does, and where textures_reload( ) every texture, as

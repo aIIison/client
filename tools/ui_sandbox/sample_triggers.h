@@ -24,6 +24,7 @@ namespace p2sr::sandbox {
 		SampleTriggers( const SampleTriggers& )            = delete;
 		SampleTriggers& operator=( const SampleTriggers& ) = delete;
 
+		// clang-format off
 		// the settings screen is installed already; editor opens the panel,
 		// anything else the page.
 		//   revert: the player's own set asking before it goes; make: a chamber without a set loaded.
@@ -32,6 +33,7 @@ namespace p2sr::sandbox {
 		//   inputs' panel. the editor draws its zones through the world overlay with a fixed camera, so dragging a
 		//   handle with the mouse works here as in game.
 		//   ghosts: a PB, a WR and a board run's ghost instead, each in its tint with its label.
+		// clang-format on
 		bool start( const std::string& screen );
 
 		// once a frame: the overlay's shapes into the UI's lines, its fades

@@ -32,10 +32,9 @@ namespace p2sr::hud {
 	// each element, one per line.
 	std::string write_shared( const shared_layout_t& layout );
 
-	// false with the reason for a payload that isn't one: no elements, a bad
-	// id or one named twice, a setting whose placement doesn't read, or more
-	// than max_shared_elements. options an element doesn't have, or values
-	// it doesn't take, are left to the import, which skips them.
+	// false with the reason for a payload that isn't one: no elements, a bad id or one named twice, a setting whose
+	// placement doesn't read, or more than max_shared_elements. options an element doesn't have, or values it doesn't
+	// take, are left to the import, which skips them.
 	bool read_shared( const std::string& payload, shared_layout_t& layout, std::string& error );
 
 	// one layout of the registry: every element in the registry's order.

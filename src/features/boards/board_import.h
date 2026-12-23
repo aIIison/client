@@ -13,11 +13,9 @@
 #include <thread>
 #include <vector>
 
-// the first start's import: the player's PBs, PB history and golds on the
-// boards go into the store, so the client doesn't start empty. It only reads
-// from the boards, one request at a time, and writes the store once, at the
-// end: a failed or cancelled import changes nothing. Boards owns one and
-// drives it from its poll.
+// the first start's import: the player's PBs, PB history and golds on the boards go into the store, so the client
+// doesn't start empty. It only reads from the boards, one request at a time, and writes the store once, at the end: a
+// failed or cancelled import changes nothing. Boards owns one and drives it from its poll.
 namespace p2sr::boards {
 	// the player's scores as the board PBs of the challenge mode chambers;
 	// maps the client doesn't know are left out.
@@ -57,10 +55,8 @@ namespace p2sr::boards {
 		BoardImport( const BoardImport& )            = delete;
 		BoardImport& operator=( const BoardImport& ) = delete;
 
-		// start importing profile's data; user_data holds the chambers'
-		// trigger sets the segments are matched with (null: no golds).
-		// interval_ms is the least time between two requests. a running
-		// import is cancelled first.
+		// start importing profile's data; user_data holds the chambers' trigger sets the segments are matched with
+		// (null: no golds). interval_ms is the least time between two requests. a running import is cancelled first.
 		void start( const char* profile, const char* user_data, std::int64_t interval_ms );
 
 		// stops the import: its request is cancelled and nothing is written.

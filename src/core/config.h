@@ -144,11 +144,9 @@ namespace p2sr {
 		bool   overridden( setting_id_t setting ) const noexcept;
 		double saved( setting_id_t setting ) const noexcept;
 
-		// a setting's values by place, kept beside its value in the file and saved with it; the Config stores them,
-		// row_places applies them. variant( ) fills a list entry, whose strings are valid until the list changes.
-		//
-		// set_variants replaces the list; false for an unknown id, a bad place, or a value the setting can't take
-		// (nothing is set then).
+		// a setting's values by place, saved with it in the file; row_places applies them. variant( )'s strings are
+		// valid until the list changes. set_variants replaces the list; false, with nothing set, for an unknown id, a
+		// bad place or a value the setting can't take.
 		std::size_t variant_count( setting_id_t setting ) const noexcept;
 		bool        variant( setting_id_t setting, std::size_t index, setting_variant_t& variant ) const noexcept;
 		bool        set_variants( setting_id_t setting, const setting_variant_t* list, std::size_t count );

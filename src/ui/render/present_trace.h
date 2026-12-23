@@ -77,10 +77,9 @@ namespace p2sr {
 			return m_armed.load( std::memory_order_acquire );
 		}
 
-		// one present, with the traced screen's opacity in per mille and whether it was drawn over a still (UiBackend,
-		// p2sr-open="still"): what shows then is the frame before and the screen, never what the engine drew.
-		// one thread presents at a time (the device isn't multithreaded, docs/re/loading_thread.md), so only one
-		// ever writes the fields.
+		// one present, with the traced screen's opacity in per mille and whether it was drawn over a still
+		// (p2sr-open="still"): what shows then is the frame before and the screen, never what the engine drew. one
+		// thread presents at a time (docs/re/loading_thread.md), so only one ever writes the fields.
 		void record( std::int64_t now_us, std::uint16_t opacity, bool still, std::uint32_t thread ) noexcept {
 			if( !armed( ) )
 				return;

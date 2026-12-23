@@ -213,10 +213,9 @@ namespace p2sr::game {
 			signatures.material_system_get_material_slot     = 87;
 			signatures.material_report_var_changed_slot      = 87;
 
-			// the sound reload (docs/re/modpacks.md "Sounds"): engine.so keeps Windows' layouts (the channels,
-			// the sound table, the CSfxTable), but locks the mixer's mutex inline with pthread_mutex_lock on
-			// the pthread_mutex_t at its start, so the lock comes from libc. a source's CacheUnload is slot 18
-			// and its deleting destructor slot 1 (GCC's destructor pair).
+			// the sound reload (docs/re/modpacks.md "Sounds"): engine.so keeps Windows' layouts, but locks the mixer's
+			// mutex inline with pthread_mutex_lock, so the lock comes from libc. a source's CacheUnload is slot 18 and
+			// its deleting destructor slot 1 (GCC's destructor pair).
 			signatures.sound_stop_all =
 			    "55 89 E5 57 56 53 81 EC B8 02 00 00 8B 45 08 68 ? ? ? ? 89 85 50 FD FF FF E8 ? ? ? ? A1 ? ? ? ? 83 C4 10 85 C0 74 0D 8B 10 8B 52 08 81 FA ? ? ? ? 75 18 83 EC "
 			    "0C 68 ? ? ? ? E8 ? ? ? ? 83 C4 10 8D 65 F4 5B 5E 5F 5D C3 83 EC 0C 50 FF D2 83 C4 10 84 C0 74 DB C7 05 ? ? ? ? 40 00 00 00 83 EC 08 68 ? ? ? ? 6A 01 E8 ? ? ? "

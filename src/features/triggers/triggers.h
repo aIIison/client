@@ -11,11 +11,9 @@
 #include <string_view>
 #include <vector>
 
-// mtriggers: custom split triggers for single maps. A trigger set is one
-// category (named splits for a map or a few alias maps) in our readable
-// <map>.triggers.json format (docs/triggers.md). The Matcher turns engine events
-// into start, split and stop calls. Loading a set may allocate; matching an event
-// never does.
+// mtriggers: custom split triggers for single maps. A trigger set is one category (named splits for a map or a few
+// alias maps) in our readable <map>.triggers.json format (docs/triggers.md). The Matcher turns engine events into
+// start, split and stop calls. Loading a set may allocate; matching an event never does.
 namespace p2sr {
 	class Config;
 }
@@ -185,10 +183,9 @@ namespace p2sr::triggers {
 	// the community set the client ships, converted from this upstream.
 	inline constexpr const char* base_upstream{ "p2sr/portal2-mtriggers" };
 
-	// every category file in a portal2-mtriggers checkout (the mtriggers.cfg
-	// files only exec the others) through import_sar, each set's source filled
-	// with base_upstream, commit and the file's path in the checkout. false
-	// with the file and the message for the first file that doesn't import.
+	// every category file in a portal2-mtriggers checkout (the mtriggers.cfg files only exec the others) through
+	// import_sar, each set's source filled with base_upstream, commit and the file's path in the checkout. false with
+	// the file and the message for the first file that doesn't import.
 	bool import_upstream( const char* checkout, const char* commit, std::vector< trigger_set_t >& sets,
 	                      std::string& error );
 
@@ -203,20 +200,17 @@ namespace p2sr::triggers {
 	bool        read_upstream( const std::string& folder, upstream_commit_t& out );
 	std::string write_upstream( const upstream_commit_t& commit );
 
-	// writes sets into folder as one <map>.triggers.json per map, plus
-	// upstream_file. false with the reason for a map with two categories
-	// or a file that can't be written. shared by tools/triggers_import and
-	// the online update.
+	// writes sets into folder as one <map>.triggers.json per map, plus upstream_file. false with the reason for a map
+	// with two categories or a file that can't be written. shared by tools/triggers_import and the online update.
 	bool write_base( const std::vector< trigger_set_t >& sets, const upstream_commit_t& commit,
 	                 const std::string& folder, std::string& error );
 
 	// what install_base did.
 	using base_install_t = upstream::install_t;
 
-	// brings <user data>/triggers/base/ up to the shipped set in the folder shipped
-	// (<core folder>/triggers/base). a set that came online from a later commit
-	// than the shipped one stays, and triggers/user/ is never touched. false when
-	// anything couldn't be read or written; result says what.
+	// brings <user data>/triggers/base/ up to the shipped set in the folder shipped (<core folder>/triggers/base). a
+	// set that came online from a later commit than the shipped one stays, and triggers/user/ is never touched. false
+	// when anything couldn't be read or written; result says what.
 	bool install_base( const char* shipped, const char* user_data, base_install_t& result );
 
 	// ---- online updates -----------------------------------------------------------
@@ -272,10 +266,9 @@ namespace p2sr::triggers {
 		vector_t     m_position;
 	};
 
-	// the split times a set gives a recorded run, counted from the set's start.
-	// positions are all a recording gives here, so a set that isn't replayable( )
-	// gives 0. returns the split count, 0 when the set never starts. loads the set:
-	// not for the frame path.
+	// the split times a set gives a recorded run, counted from the set's start. positions are all a recording gives
+	// here, so a set that isn't replayable( ) gives 0. returns the split count, 0 when the set never starts. loads the
+	// set: not for the frame path.
 	std::size_t replay_splits( const trigger_set_t& set, const char* category, const replay_point_t* points,
 	                           std::size_t count, split_t* splits, std::size_t capacity );
 
@@ -293,10 +286,9 @@ namespace p2sr::triggers {
 		vector_t      m_position;
 	};
 
-	// replay_splits with the run's events, in tick order, matched before
-	// the point of their tick. every rule is matched: a rule nothing judges
-	// (judged_rule) never fires, so the caller decides whether that leaves
-	// the splits right (demo_rules.h).
+	// replay_splits with the run's events, in tick order, matched before the point of their tick. every rule is
+	// matched: a rule nothing judges (judged_rule) never fires, so the caller decides whether that leaves the splits
+	// right (demo_rules.h).
 	std::size_t replay_splits( const trigger_set_t& set, const char* category, const replay_point_t* points,
 	                           std::size_t count, const replay_event_t* events, std::size_t events_count,
 	                           split_t* splits, std::size_t capacity );
@@ -326,10 +318,9 @@ namespace p2sr::triggers {
 		bool set( const trigger_set_t& set, bool coop, const char* category );
 		void clear( );
 
-		// a map loaded: read its set from disk (the user's file, else the base set) and
-		// match it, judged for this session like set( ). a null or empty map only clears.
-		// false when the set's file is broken, which the player should hear about;
-		// status( ) says why. not for the frame path: it reads the disk.
+		// a map loaded: read its set from disk (the user's file, else the base set) and match it, judged for this
+		// session like set( ). a null or empty map only clears. false when the set's file is broken, which the player
+		// should hear about; status( ) says why. not for the frame path: it reads the disk.
 		bool load_map( const char* user_data, const char* map, bool coop, const char* category );
 
 		// the loaded map's set in a line, for p2sr_status; empty before any map.

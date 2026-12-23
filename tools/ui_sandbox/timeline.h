@@ -38,6 +38,7 @@ namespace p2sr::sandbox {
 		bool          m_release{ true };
 	};
 
+	// clang-format off
 	// one step per line, `#` or `//` starts a comment:
 	//
 	//   <frame> <step> [arguments]     frame 0 is the first recorded frame; +N is
@@ -68,6 +69,7 @@ namespace p2sr::sandbox {
 	//
 	// gives the steps of a timeline file's text, sorted by frame; false with the
 	// line and what's wrong in error.
+	// clang-format on
 	bool parse_timeline( const std::string& text, std::vector< timeline_step_t >& steps, std::string& error );
 
 	// plays a timeline: step( ) once per recorded frame hands over the input

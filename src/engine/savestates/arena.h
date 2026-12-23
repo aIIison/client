@@ -25,21 +25,9 @@
 #include <cstddef>
 #include <cstdint>
 
-// the heap every engine allocation goes to while instant savestates are on
-// (#619, docs/re/savestates.md): a TLSF allocator in one write-watched
-// reservation. its bookkeeping lives inside the range too, so copying
-// [base, image end) captures the whole heap and copying it back restores it,
-// and a restore of the last snapshot only copies the pages written since.
-//
-// the snapshot model (one active snapshot S at a time):
-// - at S every allocated block is frozen.
-// - after S a frozen block is never reused: freeing it is deferred and
-//   growing it never happens in place, so new blocks only take space that was
-//   free at S or past S's top, and S's image is never overwritten by data a
-//   restore would need to keep.
-// - a restore frees every block allocated after S that is still alive (a
-//   "zombie"; with every allocation in the arena nothing outside it can refer
-//   to one), copies the rest back and rebuilds the free lists.
+// the heap every engine allocation goes to while instant savestates are on: a
+// TLSF allocator in one write-watched reservation, with its bookkeeping inside.
+// what a snapshot asks of it: docs/re/savestates.md, "The arena".
 namespace p2sr::savestates::arena {
 
 	struct range_t {
@@ -47,7 +35,7 @@ namespace p2sr::savestates::arena {
 		std::uintptr_t m_end;  // past the last byte
 	};
 
-	// reserve the range; false when it can't be.
+	// reserve the range, or a smaller one of at least 256 MB. false when neither works.
 	bool           initialize( std::size_t reserve );
 	std::uintptr_t base( ) noexcept;
 	std::uintptr_t end( ) noexcept;  // past the reserved range
@@ -59,17 +47,6 @@ namespace p2sr::savestates::arena {
 	void*       reallocate( void* pointer, std::size_t size );  // null when full; pointer stays valid then
 	std::size_t usable_size( const void* pointer ) noexcept;
 
-	struct stats_t {
-		std::size_t m_heap_bytes;  // start to top
-		std::size_t m_committed;
-		std::size_t m_used_bytes;  // allocated blocks, headers included
-		std::size_t m_used_blocks;
-		std::size_t m_free_blocks;
-		std::size_t m_frozen_blocks;
-	};
-
-	stats_t stats( );
-
 	// a full consistency walk; false with the reason in error when broken.
 	bool check( char* error, std::size_t size );
 
@@ -77,7 +54,6 @@ namespace p2sr::savestates::arena {
 	// need every other thread stopped.
 	void lock( );
 	void unlock( );
-	bool snapshot_active( ) noexcept;
 
 	// apply the deferred frees, freeze every allocated block and record the
 	// free ranges. the image to save is [base, the returned end); 0 when the
@@ -108,8 +84,8 @@ namespace p2sr::savestates::arena {
 	                           bool& overflow );
 
 	// rebuild the free lists around the restored image, with every zombie
-	// freed; write tracking starts over. false with the reason in error.
-	bool finish_restore( char* error, std::size_t size );
+	// freed; write tracking starts over.
+	void finish_restore( );
 
 	// [low, high) holds every block.
 	void heap_span( std::uintptr_t& low, std::uintptr_t& high ) noexcept;

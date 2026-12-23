@@ -7,10 +7,9 @@
 #include <string>
 #include <thread>
 
-// a community data set kept in user data and updated from its GitHub upstream: the trigger sets from
-// portal2-mtriggers, the viewsnap routes from srconfigs. each feature installs its shipped set and converts the
-// upstream files its own way; everything else is here. <folder>/base/ holds the converted set and its
-// manifest_file, <folder>/update.json the last check.
+// a community data set kept in user data and updated from its GitHub upstream: the trigger sets from portal2-mtriggers,
+// the viewsnap routes from srconfigs. each feature converts the upstream files its own way. <folder>/base/ holds the
+// converted set and its manifest_file, <folder>/update.json the last check.
 namespace p2sr::upstream {
 	// an upstream commit. commits are ordered by their date, so an older shipped set never replaces a newer
 	// download.

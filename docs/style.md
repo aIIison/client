@@ -2,13 +2,17 @@
 
 This file decides how code looks here. The naming and formatting come from **p2boost**;
 [Readable code](#readable-code) and the [cross-platform rules](#cross-platform) win wherever its habits
-differ. When this file doesn't cover a case, match `src/core/client/menus_browser.cpp`, not older
-code around you that hasn't been cleaned up yet.
+differ. When this file doesn't cover a case, match `src/core/client/menus_browser.cpp`.
 
-`scripts/format.ps1` (clang-format, config in `.clang-format`) enforces the mechanical rules,
-and CI fails on any diff. It needs clang-format 19.1.5 exactly, the one Visual Studio 2022
-brings; anywhere else, `pip install clang-format==19.1.5`. Everything below the formatting section is convention, and reviewers
-enforce it.
+`pwsh scripts/format.ps1` lays the code out (clang-format, config in `.clang-format`). With `-Check` it
+changes nothing and fails, as CI does, on:
+- a layout clang-format would change, or a line over 120 columns;
+- what `scripts/check_style.py` finds (needs Python): a function over 100 lines, a file over 1000 (a test
+  file 1500), a comment over three lines, an issue number in a comment, a lambda with several steps, a
+  `?:` inside another, a function named `is_…` or `has_…`, and our old name for an engine type.
+
+It needs clang-format 19.1.5 exactly, the one Visual Studio 2022 brings; anywhere else,
+`pip install clang-format==19.1.5`. Reviewers check everything else in this file.
 
 ---
 
@@ -103,7 +107,8 @@ bool MenusPart::practice_with_partner( const char* map, std::int64_t demo ) {
   words, ending with a period. It says what the step does or asks its question
   (`// does this list have any rows?`), so a reader can follow the function by its comments alone.
   A one-step function needs none inside. When something has to be explained at length, that goes to
-  `docs/` or to the member it is about; a comment never grows past three lines.
+  `docs/` or to the member it is about; a comment never grows past three lines. A list of formats or
+  states is laid out as a table between `// clang-format off` and `on`, which has no limit.
 - **Leave early.** Handle what can't go on first and return, or `continue` in a loop. At most three
   levels of nesting.
 - **One thing per line.** A condition with four or more parts is split into checks of their own or
@@ -166,7 +171,7 @@ bool MenusPart::practice_with_partner( const char* map, std::int64_t demo ) {
 | Type aliases | `_t`; function pointers `_fn_t` | `tick_t`, `present_fn_t`, `listener_fn_t` |
 | Source SDK mirror types | Valve's names and PascalCase methods, for the engine's own types; generic maths types (`vec3_t`, `vector_t`, `view_matrix_t`) keep ours | `sdk::IVEngineClient`, `ConVar`, `GetLevelName( )` |
 | Methods and free functions | snake_case | `install`, `remove`, `set_enabled`, `find_unique` |
-| Bool queries | no `is_` / `has_` prefix | `installed( )`, `enabled( )`, `running( )` |
+| Bool functions | no `is_` / `has_` prefix | `installed( )`, `enabled( )`, `running( )` |
 | Setters | `set_x` | `set_mode`, `set_enabled` |
 | Hook entry points | PascalCase, named after the engine function | `UiLayer::Present`, `UiLayer::Reset` |
 | Console command handlers | `<name>_command` | `status_command`, `restart_command` |
@@ -222,6 +227,7 @@ Use these instead of writing the steps out; `src/features/menus/menu_screen.cpp`
   ```
 - **A setting that may exist already:** `m_start = find_or_add( config, info );` (`find_or_add.h`).
   A place that treats "found" differently from "added" keeps its own code.
+
 ### Hooks and memory
 - Use the RAII primitives in `util/memory/hook.h` (`VmtHook`, `CallSitePatch`, `BytePatch`):
   non-copyable, self-removing, and verified on write. "A later owner wins": never overwrite bytes
@@ -287,9 +293,9 @@ Use these instead of writing the steps out; `src/features/menus/menu_screen.cpp`
 ## Tests
 - No framework. `bool test_xxx( )` functions in an anonymous namespace return `false` at the
   first failed check. `tests/test_main.cpp` runs a `test_t` table.
-- One file per subject (`tests/test_timer_watch.cpp`, `tests/test_hud_editor.cpp`, …), each exposing its own table,
-  registered in `tests.h`, `test_main.cpp` and `CMakeLists.txt`. A file that nears 1000 lines is split by subject; what
-  the parts share goes into `<area>_test_support.h`.
+- One file per subject (`tests/test_timer_watch.cpp`, `tests/test_hud_editor.cpp`, …), each exposing its own
+  table, registered in `tests.h`, `test_main.cpp` and `CMakeLists.txt`. A file that nears 1000 lines is split
+  by subject; what the parts share goes into `<area>_test_support.h`.
 - A test that writes files does it in a `TempFolder` (`tests/test_support.h`), so two runs never share one.
 - Tests link the `p2sr_core` static library and never need the game.
 - Cover patch primitives, pattern shapes, ABI `sizeof` contracts, and every pure algorithm a

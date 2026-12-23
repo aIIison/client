@@ -74,10 +74,9 @@ namespace p2sr::ui_mouse {
 	inline constexpr float wheel_lines{ 3.0f };
 }
 
-// a key capture (a key binder waiting for the next key, an open dropdown): while an element with id
-// element_id shows in an open screen, the UI hands every key press, mouse button and wheel notch to it
-// as one event instead of letting RmlUi act on it:
-//   <div id="key-capture" data-if="capturing" data-event-keycapture="captured(ev.key_identifier, ev.button, ev.wheel)">
+// a key capture (a key binder, an open dropdown): while an element with id element_id shows in an open screen, it gets
+// every key press, mouse button and wheel notch as one event instead of RmlUi acting on it:
+// <div id="key-capture" data-if="capturing" data-event-keycapture="captured(ev.key_identifier, ev.button, ev.wheel)">
 namespace p2sr::ui_capture {
 	// hidden elements may carry the id too (every row's dropdown list in a data-for): the first shown one
 	// counts. a click inside it still reaches its buttons, and a focused text field inside it takes its
@@ -113,10 +112,9 @@ namespace p2sr::ui_screen_size {
 	inline constexpr const char* dp{ "dp_ratio" };           // pixels per dp (the Interface scale)
 }
 
-// where in an element the mouse is, for a drag that picks a value from it (the colour picker's square
-// and strips): mouse events (as for text-hit) and drag events inside an element that carries the
-// attribute carry it. drag: drag in its style lets its drag events follow the mouse out of it:
-//   <div pointer-fraction="" data-event-mousedown="pick(ev.fraction_x)" data-event-drag="pick(ev.fraction_x)"/>
+// where in an element the mouse is, for a drag that picks a value (the colour picker's strips): mouse and drag events
+// inside an element with the attribute carry it. drag: drag in its style lets the drag follow the mouse out of it:
+// <div pointer-fraction="" data-event-mousedown="pick(ev.fraction_x)" data-event-drag="pick(ev.fraction_x)"/>
 namespace p2sr::ui_pointer_fraction {
 	inline constexpr const char* attribute{ "pointer-fraction" };
 

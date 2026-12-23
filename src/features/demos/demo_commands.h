@@ -8,10 +8,9 @@
 #include <string_view>
 #include <vector>
 
-// blocks the console commands a demo carries as it plays: a demo runs every command its recording
-// ran again, so it could exec a config, rebind keys or change the player's sensitivity.
-// The engine's demo player hands each one to CommandBlock::filter( ) before it runs
-// (docs/re/demo_playback.md, "Blocking a demo's commands"). Start with CommandBlock::install( ).
+// blocks the console commands a demo carries: it runs every command its recording ran again, so it could exec a config,
+// rebind keys or change the player's sensitivity. the engine's demo player hands each one to CommandBlock::filter( )
+// first (docs/re/demo_playback.md, "Blocking a demo's commands").
 namespace p2sr::demos {
 	// playback only, so every choice is legal in run mode.
 	enum class command_block_t : std::uint8_t {

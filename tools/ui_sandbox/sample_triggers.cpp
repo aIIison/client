@@ -275,10 +275,9 @@ namespace p2sr::sandbox {
 		m_tools.drop_zone( );
 	}
 
-	// removed: a rule taken out, with Undo to put it back; stop: Stop
-	// editing asking about the unsaved zone; left and collapsed: the
-	// panel on the left, or folded to its bar; inputs: the inputs' panel.
-	// the states that change the open panel.
+	// removed: a rule taken out, with Undo to put it back; stop: Stop editing asking about the unsaved zone; left and
+	// collapsed: the panel on the left, or folded to its bar; inputs: the inputs' panel. the states that change the
+	// open panel.
 	void SampleTriggers::show_editor_state( const std::string& screen ) {
 		// one of the panel's states.
 		if( screen == "removed" )

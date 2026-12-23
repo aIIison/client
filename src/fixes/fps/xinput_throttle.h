@@ -21,9 +21,8 @@ namespace p2sr {
 	bool xinput_probe_skippable( bool absent, std::uint64_t now, std::uint64_t next_probe ) noexcept;
 
 	// xinput_throttle: asks an empty controller slot for its state once a second instead of on every input poll.
-	//
-	// inputsystem polls all four slots, and each call for an empty one fails through the Steam overlay's XInput
-	// hooks, which enumerate devices on the main thread. Valve's later inputsystem re-probes only every 0.5-20 s.
+	// inputsystem polls all four slots, and each call for an empty one fails through the Steam overlay's XInput hooks,
+	// which enumerate devices on the main thread.
 	class XInputThrottle {
 	public:
 		~XInputThrottle( );

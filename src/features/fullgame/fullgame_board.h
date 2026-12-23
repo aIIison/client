@@ -94,10 +94,9 @@ namespace p2sr::fullgame {
 	// the other's demo only for a level the first has none of. demos with no robot known are all kept.
 	std::vector< std::string > watch_paths( const std::vector< run_demos::demo_t >& demos );
 
-	// a watched run's time through its demos (paths, in the run's order): the count of the run's speedrun timer
-	// when the last demo has one (SAR's, demos::stamp::run_segments), ending on board_ticks (the board's time;
-	// no_time: the count's); else each demo's length, up to where the live timer's end rules fire, judged with the
-	// maps' files under game_root (boards/demo_rules.h). reads whole demos and maps: on the download's thread.
+	// a watched run's time through its demos (paths, in order): the count of the run's speedrun timer when the last
+	// demo has one, ending on board_ticks (no_time: the count's); else each demo's length, up to where the timer's end
+	// rules fire (boards/demo_rules.h). reads whole demos and maps: on the download's thread.
 	watch_bounds_t watch_bounds( const category_t& category, const std::vector< std::string >& paths,
 	                             const std::string& game_root, std::int32_t board_ticks = no_time );
 }
