@@ -81,8 +81,11 @@ namespace p2sr::tests {
 				if( m_bits / 8 >= m_bytes.size( ) )
 					m_bytes.push_back( 0 );
 
-				m_bytes[ m_bits / 8 ] = static_cast< std::uint8_t >( m_bytes[ m_bits / 8 ] | ( ( value >> bit ) & 1u )
-				                                                                                 << ( m_bits % 8 ) );
+				// a field longer than the value is filled with zeros.
+				const std::uint32_t one = bit < 32 ? ( value >> bit ) & 1u : 0u;
+
+				std::uint8_t& byte = m_bytes[ m_bits / 8 ];
+				byte               = static_cast< std::uint8_t >( byte | one << ( m_bits % 8 ) );
 			}
 		}
 
