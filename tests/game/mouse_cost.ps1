@@ -87,7 +87,7 @@ foreach ($rate in 1000, 4000, 8000) {
 $checks = [ordered]@{
     'the game ran to the end'                      = $ended
     'both rounds of both settings ran'             = @($stages).Count -eq 16
-    'the game read every count that was sent'      = @($stages | Where-Object { -not $_.AllRead }).Count -eq 0
+    'the game read every count that was sent'      = $stages -and @($stages | Where-Object { -not $_.AllRead }).Count -eq 0
     'the thread makes 8000 reports a second cheaper' = (Get-Extra $true 8000) -lt (Get-Extra $false 8000)
     'they cost under 1 % of the main thread then'  = (Get-Extra $true 8000) -lt 10
 }
