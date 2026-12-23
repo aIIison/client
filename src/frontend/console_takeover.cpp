@@ -82,7 +82,7 @@ namespace p2sr {
 	}
 
 	// optional: without these slots toggleconsole leaves the client's console
-	// open, as before #1062, and its own close still ends the pause.
+	// open, and its own close still ends the pause.
 	bool ConsoleTakeover::hook_close( sdk::IEngineVGui* engine_vgui ) {
 		const game::engine_signatures_t& names = game::portal2_engine_signatures( );
 		if( !names.engine_vgui_hide_console_slot || !names.engine_vgui_is_console_visible_slot )
