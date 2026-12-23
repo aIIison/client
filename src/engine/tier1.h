@@ -31,8 +31,8 @@ namespace p2sr {
 
 	static_assert( sizeof( CUtlVector< int > ) == 0x14, "CUtlVector ABI changed" );
 
-	// one list node: the element followed by the previous/next indices. a free
-	// node points at itself through m_Previous and chains through m_Next.
+	// one list node: the element, then the previous and next indices. a free node points at itself through m_Previous
+	// and at the next free one through m_Next.
 	template < typename element_t >
 	struct UtlLinkedListElem_t {
 		element_t     m_Element;
@@ -44,8 +44,8 @@ namespace p2sr {
 
 	inline constexpr std::uint16_t invalid_list_index{ 0xffff };
 
-	// tier1 CUtlMap< key, value > with 16-bit indices, and one node of its
-	// red-black tree (the public SDK's utlrbtree.h).
+	// tier1 CUtlMap< key, value > with 16-bit indices, and one node of its red-black tree (the public SDK's
+	// utlrbtree.h).
 	template < typename key_t, typename element_t >
 	struct UtlRBTreeNode_t {
 		std::uint16_t m_Left;

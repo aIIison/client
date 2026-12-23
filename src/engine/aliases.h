@@ -11,20 +11,17 @@ namespace p2sr {
 		struct engine_signatures_t;
 	}
 
-	// one alias of the console's list (cmd.cpp's cmdalias_t): the list is
-	// singly linked, newest first; the value ends in a newline.
+	// one alias of the console's list (cmd.cpp's cmdalias_t). the list is singly linked, newest first.
 	struct cmdalias_t {
 		cmdalias_t* next;
 		char        name[ 32 ];
-		char*       value;
+		char*       value;  // ends in a newline
 	};
 
-	// the game's aliases (docs/re/console.md, "Aliases"), read where
-	// the engine keeps them. game thread only.
+	// the game's aliases (docs/re/console.md, "Aliases"), read where the engine keeps them. game thread only.
 	class Aliases {
 	public:
-		// false, with the reason in problem, when the list isn't known on
-		// this OS or wasn't found.
+		// false, with the reason in problem, when the list isn't known on this OS or wasn't found.
 		bool install( const portal2_modules_t& modules, const game::engine_signatures_t& signatures,
 		              const char*& problem ) noexcept;
 
@@ -37,24 +34,22 @@ namespace p2sr {
 			m_head = nullptr;
 		}
 
-		// what the alias named name runs, ignoring case; null for no such
-		// alias or no list.
+		// what the alias named name runs, ignoring case; null for no such alias or no list.
 		const char* value( std::string_view name ) const noexcept;
 
 	private:
 		cmdalias_t* const* m_head{ };
 	};
 
-	// the deepest alias expand_aliases follows inside another; the game
-	// itself has no limit, and an alias that runs itself would never end.
+	// how deep expand_aliases follows aliases inside each other. the game itself has no limit, and an alias that runs
+	// itself would never end.
 	inline constexpr int max_alias_depth{ 8 };
 
 	using alias_value_fn_t = const char* (*)( void* context, std::string_view name );
 	using alias_visit_fn_t = void ( * )( void* context, std::string_view command );
 
-	// visits command, or, when its first word names an alias, each command
-	// that alias runs, through aliases inside it up to max_alias_depth deep.
-	// nothing here allocates.
+	// visits command, or, when its first word names an alias, each command that alias runs, through aliases
+	// inside it up to max_alias_depth deep. nothing here allocates.
 	void expand_aliases( std::string_view command, alias_value_fn_t value, void* value_context, alias_visit_fn_t visit,
 	                     void* visit_context ) noexcept;
 }

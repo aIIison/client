@@ -18,12 +18,14 @@ namespace p2sr {
 	namespace {
 
 		struct color_t {
-			std::uint8_t r, g, b, a;
+			std::uint8_t r;
+			std::uint8_t g;
+			std::uint8_t b;
+			std::uint8_t a;
 		};
 
-		// Portal 2's console panel colors the whole message when printed through
-		// tier0's ConColorMsg export (the same path SAR uses). the inline
-		// \x01-\x05 codes used by other Source consoles are NOT parsed here.
+		// console_color's colours, in its order. Portal 2's console panel colours the whole message when it is printed
+		// through tier0's ConColorMsg export; the inline \x01 to \x05 codes of other Source consoles aren't parsed.
 		constexpr color_t console_palette[]{
 		    { 255, 255, 255, 255 },  // normal
 		    { 255, 80, 80, 255 },    // red
@@ -35,14 +37,15 @@ namespace p2sr {
 		using color_msg_fn_t = void( P2SR_CDECL* )( const color_t&, const char*, ... );
 		using msg_fn_t       = void( P2SR_CDECL* )( const char*, ... );
 
-		// tier0's spew exports, found by console_connect. a worker thread can
-		// print while the game thread connects, so they are atomic.
+		// tier0's spew exports, found by console_connect. a worker thread can print while the game thread connects, so
+		// they are atomic.
 		std::atomic< color_msg_fn_t > g_color_msg{ };
 		std::atomic< msg_fn_t >       g_msg{ };
 
 		void emit_now( console_color color, const char* text ) {
 			const msg_fn_t       msg       = g_msg.load( std::memory_order_acquire );
 			const color_msg_fn_t color_msg = g_color_msg.load( std::memory_order_acquire );
+
 			if( color != console_color::normal && color_msg )
 				color_msg( console_palette[ static_cast< std::size_t >( color ) - 1 ], "%s", text );
 			else if( msg )
@@ -51,11 +54,13 @@ namespace p2sr {
 			os::debug_print( text );
 		}
 
-		// tier0's console spew is not safe to call while the main thread prints,
-		// so text from worker threads waits here until the main thread drains it.
-		std::mutex                                             g_pending_mutex;
-		std::vector< std::pair< console_color, std::string > > g_pending;
-		std::uint32_t                                          g_main_thread{ };
+		using pending_text_t = std::pair< console_color, std::string >;
+
+		// tier0's console spew is not safe to call while the main thread prints, so text from worker threads waits here
+		// until the main thread prints it.
+		std::mutex                    g_pending_mutex;
+		std::vector< pending_text_t > g_pending;
+		std::uint32_t                 g_main_thread{ };  // 0 until console_connect
 
 		// Show client details; read from any thread.
 		std::atomic_bool g_details{ };
@@ -84,10 +89,10 @@ namespace p2sr {
 
 	void console_connect( const Module& tier0 ) noexcept {
 		// ConColorMsg's mangled name differs per OS; Msg has C linkage on both.
-		g_color_msg.store(
-		    tier0.export_function< color_msg_fn_t >( game::portal2_engine_signatures( ).con_color_msg_export ),
-		    std::memory_order_release );
+		const char* const color_msg_name = game::portal2_engine_signatures( ).con_color_msg_export;
+		g_color_msg.store( tier0.export_function< color_msg_fn_t >( color_msg_name ), std::memory_order_release );
 		g_msg.store( tier0.export_function< msg_fn_t >( "Msg" ), std::memory_order_release );
+
 		g_main_thread = os::current_thread_id( );
 	}
 
@@ -95,13 +100,10 @@ namespace p2sr {
 		if( !on_main_thread( ) )
 			return;
 
-		std::vector< std::pair< console_color, std::string > > pending;
+		// the text is taken out under the lock and printed after it, so no worker waits for the printing.
+		std::vector< pending_text_t > pending;
 		{
 			const std::lock_guard lock{ g_pending_mutex };
-
-			if( g_pending.empty( ) )
-				return;
-
 			pending.swap( g_pending );
 		}
 

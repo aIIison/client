@@ -1,5 +1,5 @@
 #!/usr/bin/env pwsh
-# The load rows must not change timing (#146). Runs tests/game/fast_loads.cfg
+# The load rows must not change timing. Runs tests/game/fast_loads.cfg
 # through scripts/game_test.ps1, which loads the same levels with the rows
 # off, on and off again, then compares what the timers count in the game's
 # own log: the old level's ticks from the load's start to its shutdown (the
@@ -7,7 +7,7 @@
 # fullgame timer starts counting it) and the CM timer's start relative to it.
 # Exit code 0 when every load of a kind counted the same ticks.
 # -Script runs another script with the same loads and switches, e.g.
-# tests/game/loading_timing.cfg, the loading screen off, on and off (#1226).
+# tests/game/loading_timing.cfg, the loading screen off, on and off.
 #
 #   pwsh tests/game/fast_loads.ps1 [-Script tests/game/loading_timing.cfg]
 param(
@@ -30,7 +30,10 @@ if ($LASTEXITCODE -ne 0) {
     exit 1
 }
 
-$kept = $output | ForEach-Object { [regex]::Match($_, 'user data kept in (.+)$') } | Where-Object Success | Select-Object -Last 1
+$kept = $output |
+    ForEach-Object { [regex]::Match($_, 'user data kept in (.+)$') } |
+    Where-Object Success |
+    Select-Object -Last 1
 $console = Join-Path $kept.Groups[1].Value.Trim() 'logs/console.log'
 if (-not (Test-Path -LiteralPath $console)) {
     Write-Host "FAIL: no console.log at $console"
@@ -70,7 +73,7 @@ for ($kind = 0; $kind -lt $kinds.Count; $kind += 3) {
             Ms         = [double]$match.Groups[3].Value
             # the old level runs on in the frames between the command and the
             # load's start: as many ticks as their time holds, 0 to 4 in the
-            # hidden test copy, the same in the stock game (#207). Only the
+            # hidden test copy, the same in the stock game. Only the
             # ticks after the load began are the load's.
             BeforeLoad = $loadTick - [int]$match.Groups[7].Value
             OldLevel   = [int]$match.Groups[8].Value - $loadTick
@@ -79,12 +82,21 @@ for ($kind = 0; $kind -lt $kinds.Count; $kind += 3) {
             CmAfter    = if ($cm -ge 0) { $cm - $levelStart } else { $null }
         }
     })
-    $rows | Format-Table @{ n = 'load'; e = { $kinds[$kind] } }, Rows, Ms, BeforeLoad, OldLevel, MapLoaded, LevelStart, CmAfter -AutoSize | Out-String | Write-Host
+    $rows |
+        Format-Table @{
+            n = 'load'; e = { $kinds[$kind] }
+        }, Rows, Ms, BeforeLoad, OldLevel, MapLoaded, LevelStart, CmAfter -AutoSize |
+        Out-String |
+        Write-Host
     # a save load restores the save's tick, then runs a few ticks behind the
     # loading screen before the player gets control; how many depends on
     # real time, so it varies with the rows off too (2 to 6 ticks in a row of
     # stock loads of one save). Its restored tick is what must not change.
-    $fields = if ($kinds[$kind] -eq 'save') { @('OldLevel', 'MapLoaded') } else { @('OldLevel', 'MapLoaded', 'LevelStart', 'CmAfter') }
+    $fields = if ($kinds[$kind] -eq 'save') {
+        @('OldLevel', 'MapLoaded')
+    } else {
+        @('OldLevel', 'MapLoaded', 'LevelStart', 'CmAfter')
+    }
     foreach ($field in $fields) {
         $values = @($rows | ForEach-Object { $_.$field } | Select-Object -Unique)
         if ($values.Count -gt 1) {

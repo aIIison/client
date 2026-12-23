@@ -10,35 +10,29 @@
 
 namespace p2sr {
 
-	// hide_stock_menu: outside a level, the game's own front end is not drawn,
-	// so the client's menu is the only one on screen. vgui's GameUI tree holds
-	// it under two panels, which are hidden with vgui's own SetVisible:
-	// CBaseModPanel (every stock front-end window: the start screen, the main
-	// menu with its workshop buttons, the footer) and the GameUI Background
-	// Panel. while a map runs they are shown again, so the pause menu works.
-	// a load is told apart by the load hooks (load_hooks.h), not by frames,
-	// which don't run while the engine loads: at its start the panels are
-	// shown, so the stock loading screen works, or left as they are while the
-	// client's own loading screen covers the load. nothing in the
-	// game's files changes (docs/re/frontend.md).
+	// hide_stock_menu: outside a level the game's own front end isn't drawn, so only the client's menu is
+	// on screen (docs/re/frontend.md). it sits under two of vgui's panels, which are hidden with
+	// SetVisible: CBaseModPanel, with every stock window, and the GameUI Background Panel. in a map they
+	// are shown again, for the pause menu. a load is told by the load hooks (load_hooks.h), as no frame
+	// runs while the engine loads.
 	class HideStockMenu {
 	public:
-		// the panels it hides, by name, and the depth below vgui's root where they sit.
+		// the panels it hides, and how deep below vgui's root they sit at most.
 		static constexpr const char* panel_names[]{ "CBaseModPanel", "GameUI Background Panel" };
 		static constexpr std::size_t panel_count{ sizeof( panel_names ) / sizeof( panel_names[ 0 ] ) };
 		static constexpr int         max_depth{ 2 };
 
-		// true when the running OS has the values it needs.
+		// whether this OS has the slots it needs.
 		static bool supported( ) noexcept;
 
 		~HideStockMenu( );
 
-		// listens to frames; the game's interfaces are looked up on the game
-		// thread once the engine is there. false on an unsupported OS.
+		// follows the frames, and finds the game's interfaces once they are needed. false on an unsupported
+		// OS.
 		bool install( Events& events );
 		void remove( );
 
-		// off shows the stock front end again on the next frame.
+		// off, the stock front end shows again from the next frame on.
 		void set_enabled( bool enabled ) noexcept {
 			m_enabled.store( enabled, std::memory_order_relaxed );
 		}
@@ -48,23 +42,25 @@ namespace p2sr {
 			return m_hiding;
 		}
 
-		// a load started (from the load hooks, on the game thread, with no
-		// frame until it ends). client_screen: the client's loading screen
-		// covers it, so the stock front end is left as it is (hidden from the
-		// menu, shown in a map) until release_load( ), row on or off.
-		// otherwise it is shown now, so its loading screen draws.
+		// a load started, on the game thread. with the client's loading screen over it the panels stay as
+		// they are until release_load( ), whatever the row says. else they are shown now, so the stock
+		// loading screen draws.
 		void load_started( bool client_screen ) noexcept;
 
-		// the client's loading screen closed: frames decide again.
+		// the client's loading screen closed, so the frames decide again.
 		void release_load( ) noexcept {
 			m_load_kept = false;
 		}
 
 	private:
-		static void on_frame( void* context, const frame_event_t& event );
+		void on_frame( const frame_event_t& event );
 
+		// finds the game's interfaces. false when one is missing.
 		bool connect( ) noexcept;
+
+		// finds the panels by name. false while one doesn't exist yet.
 		bool find_panels( ) noexcept;
+
 		void show( bool visible ) noexcept;
 
 		Events*           m_events{ };

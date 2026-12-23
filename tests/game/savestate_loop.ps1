@@ -1,5 +1,5 @@
 #!/usr/bin/env pwsh
-# Savestates saved and loaded over and over (#801): on each map, in practice
+# Savestates saved and loaded over and over: on each map, in practice
 # mode, savestate 1 and 2 are saved and loaded in turn for -Rounds rounds
 # (a load of the other slot is a whole restore, of the same slot one of the
 # pages written since), in a game started with instant savestates. Writes
@@ -59,6 +59,10 @@ try {
     if ($ok) { Write-Host 'PASS' } else { Write-Host 'FAIL' }
 } finally {
     Remove-Item -LiteralPath $script -Force -ErrorAction SilentlyContinue
-    if ($KeepData) { Write-Host "user data kept in $data" } else { Remove-Item -LiteralPath $data -Recurse -Force -ErrorAction Continue }
+    if ($KeepData) {
+        Write-Host "user data kept in $data"
+    } else {
+        Remove-Item -LiteralPath $data -Recurse -Force -ErrorAction Continue
+    }
 }
 if ($ok) { exit 0 } else { exit 1 }

@@ -3,15 +3,11 @@
 #include "config.h"
 #include "latency_vendor.h"
 
+// the Video page's rows for the GPU vendors' latency features.
 namespace p2sr {
-	// NVIDIA Reflex and AMD Anti-Lag 2 as their own rows on the Video page,
-	// next to the frame cap and vertical sync, shown as games show
-	// them: Reflex Off / On / On + Boost, Anti-Lag 2 Off / On. Each row shows
-	// only where the game's GPU has its path (platform/latency_vendor.h): a
-	// choice with nothing offered isn't listed. Both default to Off: Client
-	// pacing measured better (docs/performance.md). A change applies
-	// on the next frames, with no restart.
-	// Portable and UI-free; the client and ui_sandbox use it alike.
+	// NVIDIA Reflex and AMD Anti-Lag 2 as their own rows on the Video page, next to the frame cap and vertical sync,
+	// named as games name them. a change applies on the next frames, with no restart. portable and UI-free; the client
+	// and ui_sandbox use it alike.
 	class LatencyRows {
 	public:
 		static constexpr const char* reflex_setting{ "video_reflex" };
@@ -20,16 +16,15 @@ namespace p2sr {
 		// the game's own Video section the rows join.
 		static constexpr const char* section{ "Display" };
 
-		// adds both rows, each offering every choice until offer( ); false
-		// when either couldn't be added.
+		// adds both rows, each offering every choice until offer( ); false when either couldn't be added. both default
+		// to Off: Client pacing measured better (docs/performance.md).
 		bool add( Config& config );
 
-		// once the GPU's vendor path is known: only that vendor's row stays,
-		// and neither on a GPU without one.
+		// once the GPU's vendor path is known (platform/latency_vendor.h): only that vendor's row stays, and neither on
+		// a GPU without one. a choice with nothing offered isn't listed.
 		void offer( latency_path_t have ) noexcept;
 
-		// the vendor path the rows ask for: client while both are Off. a row
-		// that isn't offered reads as Off.
+		// the vendor path the rows ask for: client while both are Off. a row that isn't offered reads as Off.
 		latency_path_t chosen( const Config& config ) const noexcept;
 
 		// Reflex's On + Boost: the GPU's clocks stay up as well.

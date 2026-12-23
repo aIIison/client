@@ -1184,7 +1184,7 @@ the next frame.
 
 - **Module:** `bin/materialsystem.dll`; Linux: `bin/linux32/materialsystem.so` `0x4bba0`.
 - **Function:** CMaterialSystem::EndFrame; the ring reads every operand it needs from the body (`engine/interfaces/material_system.h` op_*, each checked against its opcode byte) and hooks the live vtable entry that holds this address.
-- **Used by:** `src/fixes/fps/queued_frames.cpp: QueuedFrames::install` (#21).
+- **Used by:** `src/fixes/fps/queued_frames_install.cpp: QueuedFrames::install` (#21).
 - **Signature (Windows):** `55 8B EC 83 EC 0C 56 8B F1 FF 15 ? ? ? ? 84 C0 0F 84 ? ? ? ? 8B 06 8B 90 00 02 00 00 8B CE FF D2 84 C0 0F 84`
 - **Signature (Linux):** `55 89 E5 57 56 53 83 EC 2C 8B 75 08 E8 ? ? ? ? 84 C0 74 1E 8B 06 8B 80 00 02 00 00 3D ? ? ? ? 0F 85 ? ? ? ? 0F B6 86 7F 2B 00 00 84 C0` (#216; one match in IDA's byte search; the call and the `cmp eax, imm` are relocated, so wildcards).
 - **Matches:** exactly one per p2boost; enforced at runtime by `Module::find` (a second match fails closed). Not re-counted in the client.
@@ -1198,7 +1198,7 @@ the next frame.
 
 - **Module:** `bin/materialsystem.dll`; Linux: `bin/linux32/materialsystem.so` `0x45b10`.
 - **Function:** CMaterialSystem::BeginFrame, which flips the render-data stacks (`1 - index`); hooked the same way.
-- **Used by:** `src/fixes/fps/queued_frames.cpp: QueuedFrames::install` (#21).
+- **Used by:** `src/fixes/fps/queued_frames_install.cpp: QueuedFrames::install` (#21).
 - **Signature (Windows):** `55 8B EC 83 EC 0C 57 8B F9 FF 15 ? ? ? ? 84 C0 0F 84 ? ? ? ? 8B 07 8B 90 00 02 00 00 8B CF FF D2 84 C0 0F 85`
 - **Signature (Linux):** `55 89 E5 57 56 53 83 EC 1C 8B 75 08 E8 ? ? ? ? 84 C0 74 1E 8B 06 8B 80 00 02 00 00 3D ? ? ? ? 0F 85 ? ? ? ? 0F B6 86 7F 2B 00 00 84 C0` (#216; one match; it differs from EndFrame's in its frame size).
 - **Matches:** exactly one per p2boost; enforced at runtime by `Module::find` (a second match fails closed). Not re-counted in the client.
@@ -1212,7 +1212,7 @@ the next frame.
 
 - **Module:** `bin/materialsystem.dll`; Linux: none: GCC inlines the constructor (into the `CMaterialSystem` constructor `0x490f0` and `CreateRenderContext` `0x47070`).
 - **Function:** CMatQueuedRenderContext's constructor, run on the ring's private third context.
-- **Used by:** `src/fixes/fps/queued_frames.cpp: QueuedFrames::install` (#21).
+- **Used by:** `src/fixes/fps/queued_frames_install.cpp: QueuedFrames::install` (#21).
 - **Signature (Windows):** `56 57 8B F1 E8 ? ? ? ? 8D 8E F0 01 00 00 C7 06 ? ? ? ? C7 46 04 ? ? ? ? E8 ? ? ? ? 0F 57 C0 33 FF F3 0F 11 86 50 02 00 00`
 - **Signature (Linux):** null (#216): the GCC layout names `IMaterialSystem::CreateRenderContext`'s slot, 118 (`0x1199e0` in the vtable at `0x119808`), which builds, initialises and begins a queued context with the engine's allocator.
 - **Matches:** exactly one per p2boost; enforced at runtime by `Module::find` (a second match fails closed). Not re-counted in the client.
@@ -1241,7 +1241,7 @@ the next frame.
 
 - **Module:** `bin/materialsystem.dll`; Linux: `bin/linux32/materialsystem.so` `0x7c7c0`, the render-data allocator (the function that warns "MaterialSystem: Out of memory in render data!").
 - **Function:** CMatRenderContextBase::LockRenderData, which names the render-data stack index and the two static CMemoryStacks.
-- **Used by:** `src/fixes/fps/queued_frames.cpp: QueuedFrames::install` (#21).
+- **Used by:** `src/fixes/fps/queued_frames_install.cpp: QueuedFrames::install` (#21).
 - **Signature (Windows):** `55 8B EC 51 A1 ? ? ? ? 53 56 8D 34 80 8B 04 F5 ? ? ? ? 89 4D FC 8B 4D 08 8D 34 F5 ? ? ? ? 3B C8 0F 46 C8`
 - **Signature (Linux):** `55 57 56 53 83 EC 0C 8B 35 ? ? ? ? 8B 54 24 24 8B 6C 24 20 89 F0 C1 E0 05 8D 88 ? ? ? ? 8B B8 ? ? ? ? 8B 59 1C` (#216; one match): the stack index is the operand at +9 (`mov esi, [0x188ec4]`), the stacks the one at +0x1c (`lea ecx, [eax + 0x188ee0]`), each stack 0x20 bytes.
 - **Matches:** exactly one per p2boost; enforced at runtime by `Module::find` (a second match fails closed). Not re-counted in the client.
@@ -1255,7 +1255,7 @@ the next frame.
 
 - **Module:** `bin/materialsystem.dll` (tier0's CMemoryStack, linked statically); Linux: `bin/linux32/materialsystem.so` `0xb52c0`.
 - **Function:** CMemoryStack::Init, for the ring's third stack.
-- **Used by:** `src/fixes/fps/queued_frames.cpp: QueuedFrames::install` (#21).
+- **Used by:** `src/fixes/fps/queued_frames_install.cpp: QueuedFrames::install` (#21).
 - **Signature (Windows):** `55 8B EC 8B 45 0C 83 EC 24 53 56 8B F1 8B 4D 18 83 C1 03 57 8B 7D 08 83 E1 FC C6 46 11 00 89 46 18 89 4E 1C`
 - **Signature (Linux):** `55 57 56 53 83 EC 14 8B 74 24 28 8B 5C 24 3C 8B 44 24 30 C6 46 11 00 89 46 18 8D 43 03 83 E0 FC 89 46 1C` (#216; one match; called with the names "CMatRenderContextBase::sm_RenderData[0]" and "[1]" at `0x7d60e` / `0x7d62a`).
 - **Matches:** exactly one per p2boost; enforced at runtime by `Module::find` (a second match fails closed). Not re-counted in the client.
@@ -1269,7 +1269,7 @@ the next frame.
 
 - **Module:** `bin/materialsystem.dll` (tier0's CMemoryStack, linked statically); Linux: `bin/linux32/materialsystem.so` `0xb5180`.
 - **Function:** CMemoryStack::Term, to release it.
-- **Used by:** `src/fixes/fps/queued_frames.cpp: QueuedFrames::install` (#21).
+- **Used by:** `src/fixes/fps/queued_frames_install.cpp: QueuedFrames::install` (#21).
 - **Signature (Windows):** `53 56 8B F1 8B 4E 0C 33 DB 3B CB 74 ? 3B 4E 04 73 ? 8B 56 1C 4A 8B C2 F7 D0 23 C2 03 C1 3B C1 72 ? 3B 06 77 ? 89 06 38 5E 11`
 - **Signature (Linux):** `53 83 EC 08 8B 5C 24 10 8B 43 0C 85 C0 74 ? 3B 43 04 72 ? 8B 15 ? ? ? ? 83 EC 08 83 E0 FC 8B 0A FF 70 FC 52 FF 51 08 C7 43 0C 00 00 00 00` (#216; one match; the context shutdown `0x6f460` calls it on both render-data stacks once the last context goes).
 - **Matches:** exactly one per p2boost; enforced at runtime by `Module::find` (a second match fails closed). Not re-counted in the client.
@@ -1289,7 +1289,7 @@ the next frame.
   `Shutdown` on the two embedded queued contexts (+0x2534, stride 0x2b8) only, and sets the thread mode
   (+0x2aa8) to 0 and `m_bForceSingleThreaded` (+0x2bb4). The frame-queue ring detours it to drain first
   (#201).
-- **Used by:** `src/fixes/fps/queued_frames.cpp: QueuedFrames::install` / `QueuedFrames::ForceSingleThreaded` (#201).
+- **Used by:** `src/fixes/fps/queued_frames_install.cpp: QueuedFrames::install` / `QueuedFrames::ForceSingleThreaded` (#201).
 - **Signature (Windows):** `57 8B F9 FF 15 ? ? ? ? 84 C0 75 0E 68 ? ? ? ? FF 15 ? ? ? ? 83 C4 04 8B 07 8B 50 38 8B CF FF D2 85 C0 0F 84 ? ? ? ? 8B 8F BC 2B 00 00`;
   `materials_force_single_threaded_prologue` = 9: `push edi; mov edi, ecx; call [ThreadInMainThread]`,
   three whole instructions with no relative operand, so the detour can move them.
@@ -1379,7 +1379,7 @@ the next frame.
 
 - **Module:** `kernel32.dll` (Windows); Linux: `ld-linux.so.2` (the dynamic linker, the game's `PT_INTERP`).
 - **Function:** the OS module whose exports the engine uses for its render-context TLS slot and job events; looked up with `os::find_module` (never loaded by the client).
-- **Used by:** `src/fixes/fps/queued_frames.cpp: QueuedFrames::install` (#21).
+- **Used by:** `src/fixes/fps/queued_frames_install.cpp: QueuedFrames::install` (#21).
 - **Signature (Windows):** n/a, an export name: `kernel32.dll`.
 - **Signature (Linux):** `ld-linux.so.2` (#216).
 - **Matches:** n/a (`GetProcAddress` through `os::module_export`).
@@ -1393,7 +1393,7 @@ the next frame.
 
 - **Module:** `kernel32.dll` (Windows); Linux: null, see `tls_address_export`.
 - **Function:** TlsGetValue: reads the TLS slot whose index EndFrame's body holds (op_tls).
-- **Used by:** `src/fixes/fps/queued_frames.cpp: QueuedFrames::install` (#21).
+- **Used by:** `src/fixes/fps/queued_frames_install.cpp: QueuedFrames::install` (#21).
 - **Signature (Windows):** n/a, an export name: `TlsGetValue`.
 - **Signature (Linux):** null (#216): GCC's build uses `tls_address_export`, `__tls_get_addr`.
 - **Matches:** n/a (`GetProcAddress` through `os::module_export`).
@@ -1407,7 +1407,7 @@ the next frame.
 
 - **Module:** `kernel32.dll` (Windows); Linux: null, see `tls_address_export`.
 - **Function:** TlsSetValue: switches the recording context as EndFrame does.
-- **Used by:** `src/fixes/fps/queued_frames.cpp: QueuedFrames::install` (#21).
+- **Used by:** `src/fixes/fps/queued_frames_install.cpp: QueuedFrames::install` (#21).
 - **Signature (Windows):** n/a, an export name: `TlsSetValue`.
 - **Signature (Linux):** null (#216): the slot is written through the address `__tls_get_addr` returns.
 - **Matches:** n/a (`GetProcAddress` through `os::module_export`).
@@ -1421,7 +1421,7 @@ the next frame.
 
 - **Module:** `kernel32.dll` (Windows); Linux: null, see `event_wait_export`.
 - **Function:** WaitForSingleObject: a frame job waits on the previous job's completion event (CJob +0x28).
-- **Used by:** `src/fixes/fps/queued_frames.cpp: QueuedFrames::install` (#21).
+- **Used by:** `src/fixes/fps/queued_frames_install.cpp: QueuedFrames::install` (#21).
 - **Signature (Windows):** n/a, an export name: `WaitForSingleObject`.
 - **Signature (Linux):** null (#216): `event_wait_export`, tier0's `_ZN17CThreadSyncObject4WaitEj`.
 - **Matches:** n/a (`GetProcAddress` through `os::module_export`).
@@ -1435,7 +1435,7 @@ the next frame.
 
 - **Module:** `ld-linux.so.2` (`__tls_get_addr`); `bin/linux32/libtier0.so` (`_ZN17CThreadSyncObject4WaitEj`, `g_pMemAlloc`). Windows: null.
 - **Function:** `__tls_get_addr( tls_index* )` returns the address of the render-context slot on the calling thread, which the ring reads and writes as `EndFrame` does through `___tls_get_addr`; `CThreadSyncObject::Wait( timeout )` waits on a job's `CThreadEvent` (job `+0x28`); `g_pMemAlloc` frees the private context `CreateRenderContext` allocated (`IMemAlloc::Free`, slot 2, as `0x31700` calls it).
-- **Used by:** `src/fixes/fps/queued_frames.cpp: QueuedFrames::install`, `tls_context`, `set_recording_context`, `wait_job_event`, `remove` (#216).
+- **Used by:** `src/fixes/fps/queued_frames_install.cpp: QueuedFrames::install`, and `queued_frames.cpp`: `tls_context`, `set_recording_context`, `wait_job_event`, `release_context` (#216).
 - **Signature (Windows):** null; Windows uses `tls_get_value_export`, `tls_set_value_export` and `wait_for_object_export`.
 - **Signature (Linux):** export names `__tls_get_addr`, `_ZN17CThreadSyncObject4WaitEj`, `g_pMemAlloc`.
 - **Matches:** n/a (`dlsym` through `os::module_export`, which also checks the symbol lies in the named module).
@@ -1449,7 +1449,7 @@ the next frame.
 
 - **Module:** n/a; `src/engine/interfaces/material_system.h` holds `msvc_layout` (Windows, p2boost's values) and `gcc_layout` (Linux, #216).
 - **Function:** every per-build value the ring uses: `CMaterialSystem` offsets, the job, the render-data stacks, the `EndFrame` operands, and `CreateRenderContext`'s slot where the build inlines the queued context's constructor.
-- **Used by:** `src/fixes/fps/queued_frames.cpp`.
+- **Used by:** `src/fixes/fps/queued_frames_install.cpp`, `queued_frames.cpp`.
 - **Signature (Windows / Linux):** a pointer to the build's layout, set in `signatures_windows.cpp` / `signatures_linux.cpp`.
 - **How found:** Windows: p2boost, unchanged; Linux: "frame_queue_depth on Linux (#216)" below.
 - **Status:** `material_system::complete` checks both layouts at compile time; `tests/test_fixes.cpp` checks the running OS's table carries a complete layout and its OS functions.

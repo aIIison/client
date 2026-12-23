@@ -4,11 +4,11 @@
 
 namespace p2sr::sdk {
 
-	// IInputStackSystem (InputStackSystemVersion001, inputsystem.dll) keeps the stack of input
-	// contexts. the topmost enabled one sets the cursor's visibility and the mouse capture. the
-	// slots are the same on Windows and Linux: IAppSystem has no virtual destructor, so GCC adds
-	// none (docs/re/frontend.md, "The menu cursor"). slots 9, 12, 14 and 15 (pop, cursor icon,
-	// cursor position) aren't used yet.
+	// InputStackSystemVersion001 (inputsystem): the stack of input contexts. the topmost enabled one sets the
+	// cursor's visibility and the mouse capture (docs/re/frontend.md, "The menu cursor").
+	//
+	// IAppSystem has no virtual destructor, so the slots are the same on Windows and Linux. slots 9, 12, 14 and
+	// 15 (pop, cursor icon, cursor position) aren't used yet.
 	class IInputStackSystem final : public Interface {
 	public:
 		static constexpr const char* version{ "InputStackSystemVersion001" };
@@ -17,7 +17,7 @@ namespace p2sr::sdk {
 		static constexpr std::size_t set_cursor_visible_slot{ 11 };
 		static constexpr std::size_t set_mouse_capture_slot{ 13 };
 
-		// a new context, enabled, with the arrow cursor, visible and not captured.
+		// adds a context: enabled, with the arrow cursor visible and the mouse not captured.
 		void* PushInputContext( ) {
 			return call_virtual< void* >( this, push_slot );
 		}

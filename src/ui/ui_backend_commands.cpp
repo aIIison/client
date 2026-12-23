@@ -13,8 +13,18 @@ namespace p2sr {
 		// a command about one HUD element, named by its id.
 		bool hud_command( ui_command_t::kind_t kind ) noexcept {
 			using kind_t = ui_command_t::kind_t;
-			return kind == kind_t::add_hud || kind == kind_t::remove_hud || kind == kind_t::hud_visible ||
-			       kind == kind_t::hud_position || kind == kind_t::hud_anchor || kind == kind_t::hud_style;
+
+			switch( kind ) {
+			case kind_t::add_hud:
+			case kind_t::remove_hud:
+			case kind_t::hud_visible:
+			case kind_t::hud_position:
+			case kind_t::hud_anchor:
+			case kind_t::hud_style:
+				return true;
+			default:
+				return false;
+			}
 		}
 
 		// takes the commands that belong to something from the one that made it
@@ -75,18 +85,19 @@ namespace p2sr {
 	void UiBackend::queue( ui_command_t command ) {
 		// the model's events still queued for the game thread are dropped
 		// from now on (run_events), whether or not the command fits.
-		if( command.m_kind == ui_command_t::kind_t::destroy_model && command.m_model != invalid_model &&
-		    command.m_model <= max_models )
+		if( command.m_kind == ui_command_t::kind_t::destroy_model && valid_model( command.m_model ) )
 			m_models[ command.m_model - 1 ].m_generation.fetch_add( 1, std::memory_order_relaxed );
 
 		{
 			const std::lock_guard lock{ m_command_mutex };
 
+			// nobody drains the queue: drop it.
 			if( m_commands.size( ) >= max_queued_commands ) {
 				m_warnings.fetch_add( 1, std::memory_order_relaxed );
 				return;
 			}
 
+			// taking away what was never built takes its commands back instead.
 			if( command.m_kind == ui_command_t::kind_t::destroy_model && drop_unbuilt_model( command.m_model ) )
 				return;
 
@@ -105,14 +116,44 @@ namespace p2sr {
 		m_has_commands.store( true, std::memory_order_release );
 	}
 
+	void UiBackend::apply_commands( ) {
+		std::vector< ui_command_t > commands;
+
+		// take them all; when the queue is busy they wait for the next frame.
+		{
+			const std::unique_lock lock{ m_command_mutex, std::try_to_lock };
+			if( lock.owns_lock( ) ) {
+				commands.swap( m_commands );
+				m_has_commands.store( false, std::memory_order_release );
+			}
+		}
+
+		// a switch closes one screen and opens another. every document the batch opens is loaded before any of
+		// it applies: a big page takes up to a second, and loading it in between would let the closing screen
+		// fade out first and show what is behind.
+		for( const ui_command_t& command : commands ) {
+			if( command.m_kind != ui_command_t::kind_t::open )
+				continue;
+
+			if( screen_t* screen = find_screen( command.m_name ) )
+				load( *screen );
+		}
+
+		for( ui_command_t& command : commands )
+			apply( command );
+	}
+
 	void UiBackend::apply( ui_command_t& command ) {
 		using kind_t = ui_command_t::kind_t;
 
 		switch( command.m_kind ) {
-		case kind_t::add_screen:
-			put_screen( m_screens, screen_t{ command.m_name, command.m_text, nullptr, false, nullptr, { }, false },
-			            [ this ]( screen_t& old ) { drop_screen( old ); } );
+		case kind_t::add_screen: {
+			screen_t screen{ };
+			screen.m_id   = command.m_name;
+			screen.m_path = command.m_text;
+			put_screen( m_screens, std::move( screen ), [ this ]( screen_t& old ) { drop_screen( old ); } );
 			break;
+		}
 		case kind_t::remove_screen:
 			erase_screen( m_screens, command.m_name, [ this ]( screen_t& old ) { drop_screen( old ); } );
 			route_pointer( );
@@ -124,21 +165,10 @@ namespace p2sr {
 			open_screen( command.m_name );
 			break;
 		case kind_t::close:
-			for( screen_t& screen : m_screens ) {
-				if( screen.m_id == command.m_name && screen.m_open ) {
-					hide_screen( screen );
-					m_open_screens.fetch_sub( 1, std::memory_order_relaxed );
-				}
-			}
-
+			close_screen( command.m_name );
 			break;
 		case kind_t::close_all:
-			for( screen_t& screen : m_screens ) {
-				if( screen.m_open )
-					hide_screen( screen );
-			}
-
-			m_open_screens.store( 0, std::memory_order_relaxed );
+			close_screens( );
 			break;
 		case kind_t::create_model:
 			create_model( command );
@@ -191,5 +221,23 @@ namespace p2sr {
 			Rml::ReleaseTexture( command.m_text );
 			break;
 		}
+	}
+
+	void UiBackend::close_screen( const std::string& id ) {
+		screen_t* screen = find_screen( id );
+		if( !screen || !screen->m_open )
+			return;
+
+		hide_screen( *screen );
+		m_open_screens.fetch_sub( 1, std::memory_order_relaxed );
+	}
+
+	void UiBackend::close_screens( ) {
+		for( screen_t& screen : m_screens ) {
+			if( screen.m_open )
+				hide_screen( screen );
+		}
+
+		m_open_screens.store( 0, std::memory_order_relaxed );
 	}
 }

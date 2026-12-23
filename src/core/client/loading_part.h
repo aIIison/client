@@ -1,5 +1,6 @@
 #pragma once
 
+#include "callback.h"
 #include "client.h"
 #include "load_hooks.h"
 #include "loading/boot_screen.h"
@@ -9,6 +10,7 @@
 #include "startup_picture.h"
 #include "startup_stages.h"
 
+#include <cstddef>
 #include <cstdint>
 #include <string>
 
@@ -19,76 +21,129 @@ namespace p2sr {
 		explicit LoadingPart( Client* client ) : m_client( client ) {
 		}
 
-		// the install steps, in the order Client runs them.
+		// -- the install steps, in the order Client runs them --
+
 		void install_loading_screen( );
 		void install_boot_screen( );
 		void install_load_hooks( );
 		void install_instant_savestates( );
 
-		// the one-click restarts (loading_restart.cpp). instant savestates are no
-		// setting: the badge offers a restart that changes them for one game,
-		// which writes the resume file, starts p2sr.exe again and quits. the next
-		// start goes back where the player was (resume_frame).
-		bool               can_restart( ) const;
-		void               offer_restart( );
-		bool               restart_game( bool instant );
-		static const char* switching_caption( bool instant ) noexcept;
-		bool               launch_restart( bool instant, const std::string& picture );
-		static void        switch_frame( void* client, const frame_event_t& event );
-		static void        resume_frame( void* client, const frame_event_t& event );
-		static void        resume_place( void* client, const level_start_event_t& event );
-		static void        resume_place_frame( void* client, const frame_event_t& event );
-		void               resume( );
-		bool               open_resumed_screen( );
+		// -- the loading screen --
 
-		// savestates exist only in a start with instant ones: what one without
-		// them needs, for the savestate row and keys (null in a start with them).
+		bool start_loading_screen( );
+
+		// draws and presents the UI now, if a frame is due; for the boot screen too.
+		bool present_screen( );
+		bool run_time( char* text, std::size_t size ) const;
+
+		// the engine's load hooks. level may be null.
+		void load_started( const char* level, bool local_server );
+		void load_finished( );
+
+		// the screen closed, and its bar then settled.
+		void load_closed( );
+		void bar_settled( );
+
+		// -- the boot screen --
+
+		bool start_boot_screen( );
+		bool boot_ready( ) const;
+		void boot_closed( std::int64_t shown_us );
+		void install_startup_picture( );
+		void startup_stage( const char* stage );
+
+		// -- the one-click restarts (loading_restart.cpp) --
+
+		// instant savestates are no setting: the badge offers a restart that changes them for one game, which writes
+		// the resume file, starts p2sr.exe again and quits. the next start goes back where the player was
+		// (resume_frame).
+		bool can_restart( ) const;
+		void offer_restart( );
+		bool restart_game( bool instant );
+
+		// what the switching screen and the next boot screen say.
+		static const char* switching_caption( bool instant ) noexcept;
+
+		// the restart's way out, a frame at a time.
+		void switch_frame( const frame_event_t& event );
+		void save_switch_picture( );
+		void start_cover( );
+		void quit_under_cover( );
+		void stop_switching( );
+		bool launch_restart( bool instant, const std::string& picture );
+
+		// the way back in the next start.
+		void resume_frame( const frame_event_t& event );
+		void resume( );
+		bool start_resumed_map( bool place );
+		bool open_resumed_screen( );
+		void tell_resumed( const game_restart::plan_t& plan, bool went );
+
+		// Practice's players go back to their spots once the map runs.
+		void resume_place( const level_start_event_t& event );
+		void resume_place_frame( const frame_event_t& event );
+		bool place_players( );
+
+		// -- what the savestates and p2sr_status ask --
+
+		// savestates exist only in a start with instant ones: what one without them needs, for the savestate row and
+		// keys (null in a start with them).
 		const char* savestates_need( ) const;
-		// p2sr_status: which of their hooks this start has.
+
+		// which of their hooks this start has.
 		void print_instant_status( print_fn_t print, void* context ) const;
 
-		static void startup_stage( void* client, const char* stage );
+		// -- the log: how the loading screen presented during a load, for the game tests --
 
-		// the loading screen closed after a load: one line on how it presented
-		// during it, for the game tests.
-		void log_load( );
-		void log_frames( const char* what );
-		void log_bar( const char* what, const loading::ProgressBar& bar, std::int64_t gap_us );
+		const char* load_name( ) const;
+		bool        logs_frames( ) const;
+		void        log_load( );
+		void        log_frames( const char* what );
+		void        log_bar( const char* what, const loading::ProgressBar& bar, std::int64_t gap_us );
 
 		Client* m_client{ };
 
-		// the engine's load start, progress and finish, and the client's
-		// loading screen that covers every load with them.
-		LoadHooks                m_load_hooks;
-		loading::LoadingScreen   m_loading;
+		// the engine's load start, progress and finish, and the client's loading screen that covers every load with
+		// them.
+		LoadHooks              m_load_hooks;
+		loading::LoadingScreen m_loading;
+
+		// the start, and a restart's last frames.
 		loading::BootScreen      m_boot;
-		loading::SwitchingScreen m_switching;  // a restart's last frames
+		loading::SwitchingScreen m_switching;
 		StartupStages            m_startup_stages;
 		StartupPicture           m_startup_picture;
 
-		std::string            m_instant_problem;  // why instant savestates are off in this run; empty while they're on
-		bool                   m_instant_start{ };    // this start was asked for them: a restart's or the boot step's
-		bool                   m_instant_session{ };  // this start installed their hooks: never legal
-		game_restart::resume_t m_resume;              // the restart this start came from
-		bool                   m_resumed{ };          // m_resume holds one, not yet gone back to
-		std::uint32_t          m_resume_frames{ };    // frames the main menu has been up, before going back
+		// instant savestates.
+		std::string m_instant_problem;     // why they are off in this run; empty while they're on
+		bool        m_instant_start{ };    // this start was asked for them: a restart's or the boot step's
+		bool        m_instant_session{ };  // this start installed their hooks: never legal
 
-		// a restart on its way out: the switching screen fades in, its frame is
-		// saved for the cover, the boot step starts, and this game quits once the
-		// cover shows.
+		// the restart this start came from.
+		game_restart::resume_t m_resume;
+		bool                   m_resumed{ };        // m_resume holds one, not yet gone back to
+		std::uint32_t          m_resume_frames{ };  // frames the main menu has been up, or the resumed map has run
+		bool                   m_cover_gone{ };     // the first frame closed any cover the boot screen didn't take
+
+		// a restart on its way out: the switching screen fades in, its frame is saved for the cover, the boot step
+		// starts, and this game quits once the cover shows.
 		enum class switch_step_t : std::uint8_t {
 			none,
 			fading,
 			saving,
 			covering
 		};
+
 		switch_step_t m_switch_step{ switch_step_t::none };
 		bool          m_switch_instant{ };
 		std::uint32_t m_switch_process{ };  // the boot step started again
 		float         m_switch_seconds{ };  // in this step
 		std::string   m_switch_picture;     // the switching screen's frame, for the cover
-		bool          m_cover_gone{ };      // this start's first frame closed any cover the boot screen didn't take
 		std::string   m_restart_script;     // p2sr_test_restart's script for the next start (test mode)
 	};
+
+	// a callback that calls the loading part: loading_callback< &LoadingPart::load_started >.
+	template < auto... path >
+	inline constexpr auto loading_callback = member_callback< &Client::loading, path... >;
 
 }

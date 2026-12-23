@@ -21,8 +21,12 @@ namespace p2sr {
 
 	bool ViewmodelShadow::install( const portal2_modules_t& modules, const Portal2Interfaces& interfaces ) {
 		remove( );
+
 		const game::fixes_signatures_t* game = game::fixes( );
-		if( m_instance || !game || !modules.m_client || !interfaces.model_info( ) || !game->shadow_add_to_receiver )
+		if( m_instance || !game || !game->shadow_add_to_receiver )
+			return false;
+
+		if( !modules.m_client || !interfaces.model_info( ) )
 			return false;
 
 		m_model_info = interfaces.model_info( );
@@ -37,9 +41,9 @@ namespace p2sr {
 	}
 
 	void ViewmodelShadow::set_enabled( bool enabled ) {
+		// off.
 		if( !enabled ) {
-			// a detour another tool hooked over stays, and so does the
-			// original it may still call through.
+			// when another tool patched over ours, the detour stays in, and still needs the original.
 			if( m_detour.installed( ) && m_detour.remove( ) )
 				m_original.store( nullptr, std::memory_order_release );
 
@@ -49,10 +53,14 @@ namespace p2sr {
 			return;
 		}
 
-		const game::fixes_signatures_t* game = game::fixes( );
-		if( !installed( ) || m_detour.installed( ) || !game || ( m_instance && m_instance != this ) )
+		if( !installed( ) || m_detour.installed( ) )
 			return;
 
+		const game::fixes_signatures_t* game = game::fixes( );
+		if( !game || ( m_instance && m_instance != this ) )
+			return;
+
+		// the detour finds this object through m_instance, so that comes first.
 		m_reported.store( false, std::memory_order_relaxed );
 		m_instance = this;
 
@@ -76,22 +84,20 @@ namespace p2sr {
 		if( !original )
 			return;
 
-		// only studio models are named: brush models and static props pass
-		// through untouched.
+		// only studio models have their name looked up. brush models and static props pass through.
 		ViewmodelShadow* shadow = m_instance;
-		if( shadow && type == game::shadow_receiver_studio_model &&
-		    skips_shadow_receiver( type, shadow->model_name( renderable ) ) ) {
-			// one line each time the row goes on, at its first refusal; the
-			// game test reads it.
-			if( !shadow->m_reported.load( std::memory_order_relaxed ) ) {
-				shadow->m_reported.store( true, std::memory_order_relaxed );
-				console_detail( "[p2sr] no_viewmodel_shadow: kept a shadow off the portal gun\n" );
-			}
+		const bool       studio = shadow && type == game::shadow_receiver_studio_model;
 
+		if( !studio || !skips_shadow_receiver( type, shadow->model_name( renderable ) ) ) {
+			original( manager, handle, renderable, type );
 			return;
 		}
 
-		original( manager, handle, renderable, type );
+		// refused: one line for the first one since the row went on, which the game test reads.
+		if( !shadow->m_reported.load( std::memory_order_relaxed ) ) {
+			shadow->m_reported.store( true, std::memory_order_relaxed );
+			console_detail( "[p2sr] no_viewmodel_shadow: kept a shadow off the portal gun\n" );
+		}
 	}
 
 }

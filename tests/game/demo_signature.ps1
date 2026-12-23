@@ -1,5 +1,5 @@
 #!/usr/bin/env pwsh
-# A recorded demo's seal is signed, and one changed byte breaks it (#980).
+# A recorded demo's seal is signed, and one changed byte breaks it.
 # Runs tests/game/demo_signature.cfg through scripts/game_test.ps1 with a
 # throwaway user data folder of its own. While the game waits, it copies the
 # attempt's demo to demos/patched.dem with one byte changed; then it checks
@@ -38,9 +38,15 @@ $profiles = Join-Path ([IO.Path]::GetTempPath()) 'p2sr-test'
 while ((Get-Date) -lt $deadline -and $run.State -eq 'Running' -and -not (Test-Path -LiteralPath $patched)) {
     Start-Sleep -Seconds 1
     if (-not (Test-Path -LiteralPath $profiles)) { continue }
-    foreach ($console in Get-ChildItem -LiteralPath $profiles -Directory | ForEach-Object { Join-Path $_.FullName 'portal2/console.log' }) {
+    foreach (
+        $console in Get-ChildItem -LiteralPath $profiles -Directory |
+            ForEach-Object { Join-Path $_.FullName 'portal2/console.log' }
+    ) {
         if (-not (Test-Path -LiteralPath $console)) { continue }
-        $verified = Select-String -LiteralPath $console -Pattern ('^\[p2sr\] demo verify: (.*' + [regex]::Escape($leaf) + '.*\.dem)$') | Select-Object -First 1
+        $verified = Select-String -LiteralPath $console -Pattern (
+            '^\[p2sr\] demo verify: (.*' + [regex]::Escape($leaf) + '.*\.dem)$'
+        ) |
+            Select-Object -First 1
         if (-not $verified) { continue }
         $demo = $verified.Matches[0].Groups[1].Value
         $bytes = [IO.File]::ReadAllBytes($demo)
@@ -77,7 +83,9 @@ function Get-Report([string]$file) {
     }
     if ($start -lt 0) { return @() }
     $report = @($lines[$start])
-    for ($index = $start + 1; $index -lt $lines.Count -and $lines[$index] -match '^\[p2sr\]   '; ++$index) { $report += $lines[$index] }
+    for ($index = $start + 1; $index -lt $lines.Count -and $lines[$index] -match '^\[p2sr\]   '; ++$index) {
+        $report += $lines[$index]
+    }
     return $report
 }
 
@@ -87,10 +95,16 @@ $copy = @(Get-Report 'patched\.dem$')
 $attemptText = ($attempt | Select-Object -First 10) -join ' | '
 $copyText = ($copy | Select-Object -First 4) -join ' | '
 Test-Check 'the verify command read the attempt''s demo' ($attempt.Count -gt 1) $attemptText
-Test-Check 'the attempt is signed by a development build' (@($attempt -match '^\[p2sr\]   signature: development build, client binaries [0-9a-f]{8}$').Count -eq 1) $attemptText
-Test-Check 'the attempt follows the format' (@($attempt -match '^\[p2sr\]   format: follows the Plugin Demo Data format$').Count -eq 1) $attemptText
+Test-Check 'the attempt is signed by a development build' (
+    @($attempt -match '^\[p2sr\]   signature: development build, client binaries [0-9a-f]{8}$').Count -eq 1
+) $attemptText
+Test-Check 'the attempt follows the format' (
+    @($attempt -match '^\[p2sr\]   format: follows the Plugin Demo Data format$').Count -eq 1
+) $attemptText
 Test-Check 'the patched copy was made' (Test-Path -LiteralPath $patched) $patched
-Test-Check 'the patched copy is invalid' (@($copy -match '^\[p2sr\]   signature: invalid \(edited after signing\), client binaries [0-9a-f]{8}$').Count -eq 1) $copyText
+Test-Check 'the patched copy is invalid' (
+    @($copy -match '^\[p2sr\]   signature: invalid \(edited after signing\), client binaries [0-9a-f]{8}$').Count -eq 1
+) $copyText
 
 if ($failed) {
     Write-Host "user data kept in $data"

@@ -8,37 +8,32 @@
 #include <cstddef>
 #include <cstdint>
 
-// the material system's internals the frame-queue ring (fixes/fps/queued_frames)
-// works with: CMaterialSystem fields, the thread pool's CJob and tier0's
-// CMemoryStack layouts, internal vtable slots, and operand positions inside
-// CMaterialSystem::EndFrame. The Windows values were recovered by p2boost
-// from Portal 2 build 23973718 and carried over unchanged; the Linux ones
-// come from GCC's materialsystem.so. docs/re/fixes.md has both.
-// Each OS's signature file points engine_signatures_t::materials_layout at
-// its layout; the classes at the end read their objects through it.
+// the material system's internals that the frame-queue ring (fixes/fps/queued_frames) works with, down to operand
+// positions inside CMaterialSystem::EndFrame (docs/re/fixes.md). each OS's signature file points
+// engine_signatures_t::materials_layout at its layout, and the classes at the end read their objects through it.
+//
+// p2boost found the Windows values in Portal 2 build 23973718. the Linux ones come from GCC's materialsystem.so.
 namespace p2sr::material_system {
 
 	// how a build's EndFrame does what the ring repeats.
 	enum class build_t : std::uint8_t {
-		// MSVC (Windows): EndFrame calls helpers to wait for, build and mark
-		// the frame job, reaches tier0 through import slots, and keeps the
-		// render context in a kernel32 TLS slot.
+		// MSVC (Windows): EndFrame calls helpers to wait for, build and mark the frame job, reaches tier0
+		// through import slots, and keeps the render context in a kernel32 TLS slot.
 		msvc,
-		// GCC (Linux): EndFrame builds the job in place and checks its status
-		// inline, tier0's symbols are relocated into the code, and the render
-		// context lives in ELF thread-local storage.
+		// GCC (Linux): EndFrame builds the job in place and checks its status inline, tier0's symbols are
+		// relocated into the code, and the render context lives in ELF thread-local storage.
 		gcc,
 	};
 
-	// an operand inside CMaterialSystem::EndFrame, checked against the byte
-	// before it at install. an offset of 0: not in this build.
+	// an operand inside CMaterialSystem::EndFrame, checked against the byte before it at install. offset 0: not
+	// in this build.
 	struct operand_t {
 		std::ptrdiff_t m_offset;
 		std::uint8_t   m_opcode;
 	};
 
-	// a field EndFrame writes into a new job before it builds the event
-	// (GCC only, where the job is built in place).
+	// a field EndFrame writes into a new job before it builds the event. GCC only, where the job is built in
+	// place.
 	struct job_field_t {
 		std::ptrdiff_t m_offset;
 		std::uint32_t  m_value;
@@ -53,10 +48,10 @@ namespace p2sr::material_system {
 		std::ptrdiff_t queued_contexts;
 		std::ptrdiff_t queued_context_size;
 
-		// the CMemoryStack of the queued context's call queue (its
-		// constructor, or CreateRenderContext, reserves it; only its
-		// destructor lets it go); 0: unknown, the context is freed without.
+		// the CMemoryStack of the queued context's call queue. its constructor or CreateRenderContext reserves it, and
+		// only its destructor lets it go. 0: unknown, and the context is freed without it.
 		std::ptrdiff_t queued_context_call_stack;
+
 		std::ptrdiff_t current_context_index;
 		std::ptrdiff_t thread_mode;
 		std::ptrdiff_t default_thread_mode;
@@ -69,67 +64,62 @@ namespace p2sr::material_system {
 		// VProf's enabled flag, from what op_vprof leads to.
 		std::ptrdiff_t vprof_enabled;
 
-		// the frame job: its size and completion event; MSVC's flags byte and
-		// its queue flag; GCC's status (finished unless one of the three
-		// waiting values), its functor and the fields set before the event.
-		std::size_t        job_size;
-		std::ptrdiff_t     job_complete_event;
-		std::ptrdiff_t     job_flags;
-		std::uint8_t       job_flag_queue;
-		std::ptrdiff_t     job_status;
-		std::int32_t       job_waiting[ 3 ];
+		// the frame job.
+		std::size_t    job_size;
+		std::ptrdiff_t job_complete_event;
+
+		// MSVC's flags byte, and its flag for a queued job.
+		std::ptrdiff_t job_flags;
+		std::uint8_t   job_flag_queue;
+
+		// GCC's status: the job is finished unless it is one of the three waiting values.
+		std::ptrdiff_t job_status;
+		std::int32_t   job_waiting[ 3 ];
+
+		// GCC's functor, and the fields set before the event.
 		std::ptrdiff_t     job_functor;
 		std::ptrdiff_t     job_done;
 		const job_field_t* job_fields;
 		std::size_t        job_field_count;
 
-		// CMemoryStack's size. the engine's two stacks are an array, and it finds the
-		// stack an index names at index * size, so the third has to lie
-		// right after them (third_render_data_stack). it overlays the bytes
-		// there, render_data_buffer_size of them: on MSVC the path buffer,
-		// which is only read while the first render context initialises; on
-		// GCC the out-of-memory warning count and unreferenced bytes.
-		// lock_render_data_* are the operands holding the stack index and
-		// the stacks in materials_lock_render_data.
+		// CMemoryStack's size.
 		std::ptrdiff_t render_data_stack_size;
+
+		// in materials_lock_render_data: the operands with the stack's index and the stacks.
 		std::ptrdiff_t lock_render_data_index;
 		std::ptrdiff_t lock_render_data_stacks;
+
+		// the engine's two stacks are an array, and it finds a stack at index * size, so the third has to lie right
+		// after them. it overlays render_data_buffer_size bytes there: on MSVC the path buffer, which is only read
+		// while the first render context initialises, on GCC the out-of-memory warning count and unreferenced bytes.
 		std::ptrdiff_t third_render_data_stack;
 		std::ptrdiff_t render_data_buffer_size;
 
-		// GCC inlines the queued context's constructor, so the private one
-		// comes from IMaterialSystem::CreateRenderContext( queued ) there
-		// (0: the constructor signature instead).
+		// GCC inlines the queued context's constructor, so the private one comes from
+		// IMaterialSystem::CreateRenderContext( queued ) there. 0: the constructor signature instead.
 		std::size_t vmt_materials_create_context;
 
-		// EndFrame operands. both builds: tier0's ThreadInMainThread (an
-		// import slot on MSVC, a call on GCC), VProf's profile (an import
-		// slot; GCC's operand is the flag itself), mat_queue_mode's and the
-		// shader API's globals, the thread pool global (AddJob on MSVC,
-		// YieldWait on GCC), and the queued context's BeginQueue, EndQueue
-		// and Shutdown, the allocator and the material system's replay of a
-		// context.
-		operand_t op_in_main_thread;
-		operand_t op_vprof;
-		operand_t op_queue_mode;
-		operand_t op_shader_api;
-		operand_t op_thread_pool;
-		operand_t op_begin_queue;
-		operand_t op_end_queue;
-		operand_t op_context_shutdown;
-		operand_t op_allocate;
-		operand_t op_thread_execute;
+		// EndFrame's operands in both builds. the first two are import slots on MSVC; on GCC they are a call and
+		// VProf's flag itself.
+		operand_t op_in_main_thread;    // tier0's ThreadInMainThread
+		operand_t op_vprof;             // VProf's profile
+		operand_t op_queue_mode;        // mat_queue_mode's global
+		operand_t op_shader_api;        // the shader API's global
+		operand_t op_thread_pool;       // the thread pool's global, at AddJob on MSVC and YieldWait on GCC
+		operand_t op_begin_queue;       // the queued context's BeginQueue
+		operand_t op_end_queue;         // its EndQueue
+		operand_t op_context_shutdown;  // its Shutdown
+		operand_t op_allocate;          // the allocator
+		operand_t op_thread_execute;    // the material system's replay of a context
 
-		// the render context's TLS slot: MSVC's index variable; GCC's
-		// GOT base (a relocated address plus a constant) and the TLS index's
-		// displacement from it.
+		// the render context's TLS slot: MSVC's index variable; on GCC the GOT base, a relocated address plus a
+		// constant, and the TLS index's displacement from it.
 		operand_t op_tls;
 		operand_t op_tls_got;
 		operand_t op_tls_index;
 
-		// MSVC's helpers: the job's IsFinished, WaitForFinish and
-		// constructor, the call-queue markers and their queueing, the
-		// priority cvar, and the context's Init.
+		// MSVC's helpers: the job's IsFinished, WaitForFinish and constructor, the call queue's markers and the
+		// function that queues them, the priority cvar, and the context's Init.
 		operand_t op_job_finished;
 		operand_t op_job_wait;
 		operand_t op_job_construct;
@@ -139,8 +129,8 @@ namespace p2sr::material_system {
 		operand_t op_priority;
 		operand_t op_context_init;
 
-		// GCC's inline job: its two vtables, tier0's CThreadEvent
-		// constructor, and the material system's own job pool.
+		// GCC's inline job: its two vtables, tier0's CThreadEvent constructor, and the material system's own
+		// job pool.
 		operand_t op_job_vtable;
 		operand_t op_job_vtable_secondary;
 		operand_t op_event_construct;
@@ -205,9 +195,8 @@ namespace p2sr::material_system {
 
 	inline constexpr layout_t msvc_layout{ make_msvc_layout( ) };
 
-	// what GCC's EndFrame writes into a new job before CThreadEvent's
-	// constructor: the reference count, JOB_STATUS_UNSERVICED, JP_NORMAL,
-	// and the thread-pool bookkeeping as it leaves it.
+	// what GCC's EndFrame writes into a new job before CThreadEvent's constructor: the reference count,
+	// JOB_STATUS_UNSERVICED, JP_NORMAL, and the thread pool's bookkeeping as it leaves it.
 	inline constexpr job_field_t gcc_job_fields[]{
 	    { 0x08, 1, 4 }, { 0x0c, 4, 4 },       { 0x10, 1, 4 },           { 0x14, 0, 4 },
 	    { 0x18, 0, 4 }, { 0x1c, 0xff00u, 2 }, { 0x20, 0xffffffffu, 4 }, { 0x24, 0, 4 },
@@ -302,9 +291,8 @@ namespace p2sr::material_system {
 		         layout.op_job_pool };
 	}
 
-	// a layout has everything its build's ring uses: the operands both
-	// builds read and its own, its job fields on GCC, and stacks that fit
-	// the copy BeginFrame keeps of one.
+	// a layout has everything its build's ring uses: the operands both builds read and its own, GCC's job, and
+	// stacks that fit the copy BeginFrame keeps of one.
 	constexpr bool complete( const layout_t& layout ) noexcept {
 		const operand_t common[]{
 		    layout.op_in_main_thread, layout.op_vprof,          layout.op_queue_mode, layout.op_shader_api,
@@ -318,6 +306,7 @@ namespace p2sr::material_system {
 		                       layout.op_event_construct, layout.op_job_pool };
 		const bool      is_gcc = layout.build == build_t::gcc;
 
+		// every operand both builds have, and those of this build but not of the other.
 		for( const operand_t& operand : common )
 			if( operand.m_offset == 0 )
 				return false;
@@ -330,14 +319,17 @@ namespace p2sr::material_system {
 			if( ( operand.m_offset != 0 ) != is_gcc )
 				return false;
 
-		if( is_gcc && ( !layout.job_fields || layout.job_field_count == 0 || layout.vmt_materials_create_context == 0 ||
-		                layout.job_functor == 0 ) )
+		// what builds GCC's job in place.
+		const bool job_known = layout.job_fields && layout.job_field_count != 0 && layout.job_functor != 0;
+		if( is_gcc && ( !job_known || layout.vmt_materials_create_context == 0 ) )
 			return false;
 
-		return layout.render_data_stack_size > 0 &&
-		       static_cast< std::size_t >( layout.render_data_stack_size ) <= max_render_data_stack_size &&
-		       layout.third_render_data_stack == 2 * layout.render_data_stack_size &&
-		       layout.render_data_buffer_size >= layout.render_data_stack_size;
+		// a stack fits the copy, and the third one lies right after the engine's two, inside the bytes it overlays.
+		const std::ptrdiff_t stack_size = layout.render_data_stack_size;
+		if( stack_size <= 0 || static_cast< std::size_t >( stack_size ) > max_render_data_stack_size )
+			return false;
+
+		return layout.third_render_data_stack == 2 * stack_size && layout.render_data_buffer_size >= stack_size;
 	}
 
 	static_assert( complete( msvc_layout ) && complete( gcc_layout ) );
@@ -346,14 +338,12 @@ namespace p2sr::material_system {
 
 namespace p2sr::sdk {
 
-	// the running OS's layout. every accessor below needs it, and the ring
-	// installs only with one.
+	// the running OS's layout. every accessor below needs it, and the ring installs only with one.
 	inline const material_system::layout_t& materials_layout( ) noexcept {
 		return *game::portal2_engine_signatures( ).materials_layout;
 	}
 
-	// CMemoryStack (the public SDK's memstack.h), the parameters Init takes.
-	// only Windows' has a commit size.
+	// CMemoryStack (the public SDK's memstack.h): the parameters Init takes. only Windows' has a commit size.
 	struct CMemoryStack {
 		std::uint8_t  m_unknown_00[ 0x18 ];
 		std::uint32_t m_maxSize;
@@ -417,12 +407,14 @@ namespace p2sr::sdk {
 			return false;
 		}
 
-		// GCC's build: what EndFrame writes into a new job around the
-		// completion event's constructor. the memory starts zeroed.
+		// GCC's build: what EndFrame writes into a new job around the completion event's constructor. the
+		// memory starts zeroed.
 		void set_first_fields( ) noexcept {
 			const material_system::layout_t& layout = materials_layout( );
+
 			for( std::size_t index = 0; index < layout.job_field_count; ++index ) {
 				const material_system::job_field_t& value = layout.job_fields[ index ];
+
 				if( value.m_size == 2 )
 					field< std::uint16_t >( value.m_offset ) = static_cast< std::uint16_t >( value.m_value );
 				else
@@ -475,11 +467,12 @@ namespace p2sr::sdk {
 		// MaterialContextType_t MATERIAL_QUEUED_CONTEXT (public SDK).
 		static constexpr int queued_context_type{ 1 };
 
-		// EndFrame's gate and its per-frame hook.
+		// whether EndFrame may end this frame.
 		bool can_end_frame( ) {
 			return call_virtual< bool >( this, can_end_frame_slot );
 		}
 
+		// what EndFrame calls once per frame.
 		void frame_hook( ) {
 			call_virtual< void, int >( this, frame_hook_slot, 0 );
 		}
@@ -496,6 +489,7 @@ namespace p2sr::sdk {
 
 		CMatQueuedRenderContext* queued_context( int index ) noexcept {
 			const material_system::layout_t& layout = materials_layout( );
+
 			return &field< CMatQueuedRenderContext >( layout.queued_contexts + index * layout.queued_context_size );
 		}
 

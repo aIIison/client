@@ -5,10 +5,10 @@
 
 namespace p2sr::sdk {
 
-	// minimal public Source ABI the client needs: the interface factory and the
-	// engine-owned CCommand passed to console callbacks.
+	// a module's CreateInterface function.
 	using create_interface_fn_t = void* (*)( const char*, int* );
 
+	// a console command as it was typed: Arg( 0 ) is its name. the engine makes it and passes it to the callback.
 	class CCommand {
 	public:
 		int ArgC( ) const noexcept {
@@ -20,9 +20,8 @@ namespace p2sr::sdk {
 		}
 
 	private:
-		// layout mirrors the engine-owned CCommand passed to callbacks. the
-		// fields only the engine reads are marked, because Clang warns about
-		// unused private fields.
+		// the engine's layout. the fields only the engine reads are marked, because Clang warns about unused private
+		// ones.
 		int                   m_nArgc;
 		[[maybe_unused]] int  m_nArgv0Size;
 		[[maybe_unused]] char m_pArgSBuffer[ 512 ];

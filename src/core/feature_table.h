@@ -5,10 +5,11 @@
 #include <cstdint>
 #include <iterator>
 
+// the switchable features: what each is called, its limits, and whether a run may use it.
 namespace p2sr {
 
-	// how legal a feature is for a run. the run-mode badge shows the strictest
-	// status among the features that are active.
+	// how legal a feature is for a run. the run-mode badge shows the strictest status among the features that are
+	// active.
 	enum class run_status_t : std::uint8_t {
 		allowed,           // fine in a run
 		pending_approval,  // timing-neutral, but not yet approved by verifiers
@@ -21,8 +22,8 @@ namespace p2sr {
 		practice,
 	};
 
-	// which part of the client a feature belongs to; p2sr_performance switches
-	// the whole performance group at once and the settings screen groups by it.
+	// which part of the client a feature belongs to; p2sr_performance switches the whole performance group at once and
+	// the settings screen groups by it.
 	enum class feature_group_t : std::uint8_t {
 		client,
 		practice,
@@ -30,8 +31,8 @@ namespace p2sr {
 		frontend,
 	};
 
-	// every switchable feature, controlled through p2sr_feature. a row is added
-	// here only through a contract issue, so parallel tasks never edit this list.
+	// every switchable feature, controlled through p2sr_feature. new rows go at the end, here and in the table; the
+	// rows' order never changes (docs/contracts.md).
 	enum class feature_t {
 		// client
 		cm_timer,
@@ -70,78 +71,78 @@ namespace p2sr {
 		// frontend
 		hide_stock_menu,
 
-		// the client's own screens (appended rows)
+		// the client's own screens
 		main_menu,
 		settings_screen,
 		pause_menu,
 
-		// faster loads (appended rows)
+		// faster loads
 		load_screen_delays,
 
-		// the client's loading screen (appended row)
+		// the client's loading screen
 		loading_screen,
-		// the game's own challenge mode popups (appended row)
+		// the game's own challenge mode popups
 		hide_cm_popup,
-		// the coop lobby (appended row)
+		// the coop lobby
 		coop_lobby,
-		// the game's cl_fov reset (appended row)
+		// the game's cl_fov reset
 		hold_fov,
-		// the client's console in place of the game's (appended row)
+		// the client's console in place of the game's
 		console,
-		// the game's cl_viewmodelfov reset (appended row)
+		// the game's cl_viewmodelfov reset
 		hold_viewmodel_fov,
-		// the game's coop score panel and SAR's chat sync lines (appended rows)
+		// the game's coop score panel and SAR's chat sync lines
 		hide_coop_score,
 		hide_sar_chat,
-		// fps_max lifted while a level loads (appended row)
+		// fps_max lifted while a level loads
 		load_uncap,
-		// the game's workshop downloads, paused (appended row)
+		// the game's workshop downloads, paused
 		ugc_download_guard,
-		// p2boost's tested DXVK, loaded from the client folder at start (appended row)
+		// p2boost's tested DXVK, loaded from the client folder at start
 		newer_dxvk,
-		// modpacks mounted and reloaded while the game runs (appended row)
+		// modpacks mounted and reloaded while the game runs
 		modpacks,
-		// the game's own challenge mode timer panel, shown on request (appended row)
+		// the game's own challenge mode timer panel, shown on request
 		stock_cm_timer,
-		// the portal gun's sway, its shadows and its missing view model (appended rows)
+		// the portal gun's sway, its shadows and its missing view model
 		no_weapon_sway,
 		no_viewmodel_shadow,
 		fix_viewmodel,
-		// SourceAutoRecord's server fixes (appended rows)
+		// SourceAutoRecord's server fixes
 		send_heavy_entities,
 		keep_steam_logon,
 		prevent_ehm,
 		custom_ehm,
-		// no CPU yield while the game window isn't focused (appended row)
+		// no CPU yield while the game window isn't focused
 		no_focus_sleep,
-		// game time follows real time above 1000 fps (appended row)
+		// game time follows real time above 1000 fps
 		frametime_uncap,
-		// coop's partner respawns and drops on the same ticks every attempt (appended row)
+		// coop's partner respawns and drops on the same ticks every attempt
 		coop_spawn_fix,
-		// split-screen coop shows the controlled robot on the whole screen (appended row)
+		// split-screen coop shows the controlled robot on the whole screen
 		ss_fullscreen_active,
-		// the game's crosshair drawn a chosen number of pixels across (appended row)
+		// the game's crosshair drawn a chosen number of pixels across
 		crosshair_pixels,
-		// a custom crosshair and portal indicator in place of the stock ones (appended rows)
+		// a custom crosshair and portal indicator in place of the stock ones
 		custom_crosshair,
 		custom_quickhud,
 		recorded_partner,
-		// the client's own chat feed and chat box in place of the game's (appended row)
+		// the client's own chat feed and chat box in place of the game's
 		chat_takeover,
-		// the game's player funnel into portals, which a run keeps on (appended row)
+		// the game's player funnel into portals, which a run keeps on
 		funnel_into_portals,
-		// the voice lines silenced at the mixer, still playing (appended row)
+		// the voice lines silenced at the mixer, still playing
 		dialogue_mute,
-		// the mouse's raw input read on a client thread (appended row)
+		// the mouse's raw input read on a client thread
 		raw_mouse_thread,
-		// frame starts paced to the GPU and display, raised thread priorities (appended row)
+		// frame starts paced to the GPU and display, raised thread priorities
 		low_latency,
-		// viewsnaps: a route's snaps armed through the raw mouse read's count divider (appended row)
+		// viewsnaps: a route's snaps armed through the raw mouse read's count divider
 		viewsnaps,
-		// the view's drift while the mouse is still, SAR's minor and small angle decay patches (appended rows)
+		// the view's drift while the mouse is still, SAR's minor and small angle decay patches
 		no_minor_angle_decay,
 		no_small_angle_decay,
-		// a wait at the end of every load, SAR's sar_load_delay (appended row)
+		// a wait at the end of every load, SAR's sar_load_delay
 		load_delay,
 
 		count
@@ -155,9 +156,8 @@ namespace p2sr {
 		run_status_t    m_run_status;
 		feature_group_t m_group;
 
-		// the lowest non-zero value Run mode allows: a rate row set
-		// between 1 and this is off in Run mode, as if it were 0. 0 for rows
-		// with no such limit.
+		// the lowest non-zero value Run mode allows: a rate row set between 1 and this is off in Run mode, as if it
+		// were 0. 0 for rows with no such limit.
 		int m_run_minimum{ };
 	};
 
@@ -388,8 +388,7 @@ namespace p2sr {
 	inline constexpr std::size_t feature_count{ static_cast< std::size_t >( feature_t::count ) };
 	static_assert( std::size( feature_table ) == feature_count, "every feature needs a table entry" );
 
-	// one value per feature: 0 is off, anything else is on (or a rate for the
-	// rows whose maximum is above 1).
+	// one value per feature: 0 is off, anything else is on (or a rate for the rows whose maximum is above 1).
 	using feature_values_t = std::array< int, feature_count >;
 
 	// one flag per feature, e.g. whether its install succeeded.
@@ -408,9 +407,8 @@ namespace p2sr {
 		return values;
 	}
 
-	// a feature acts only when it is switched on, installed, and allowed in the
-	// current mode: in Run mode not practice_only, and not below the row's
-	// Run mode minimum.
+	// a feature acts only when it is switched on, installed, and allowed in the current mode: in Run mode not
+	// practice_only, and not below the row's Run mode minimum.
 	inline bool feature_active( feature_t which, int value, bool available, run_mode_t mode ) noexcept {
 		if( !value || !available )
 			return false;
@@ -422,8 +420,7 @@ namespace p2sr {
 		return info.m_run_status != run_status_t::practice_only && value >= info.m_run_minimum;
 	}
 
-	// the strictest run status among the active features; what the run-mode
-	// badge shows ("legal" when allowed).
+	// the strictest run status among the active features; what the run-mode badge shows ("legal" when allowed).
 	inline run_status_t strictest_run_status( const feature_values_t& values, const feature_flags_t& available,
 	                                          run_mode_t mode ) noexcept {
 		run_status_t strictest = run_status_t::allowed;

@@ -26,6 +26,7 @@ static int resolve( const char* host, int32_t port, int passive, struct sockaddr
 	struct addrinfo* found = NULL;
 	char             service[ 16 ];
 
+	// an IPv4 TCP address; passive is one to listen on.
 	memset( &hints, 0, sizeof( hints ) );
 	hints.ai_family   = AF_INET;
 	hints.ai_socktype = SOCK_STREAM;
@@ -34,6 +35,7 @@ static int resolve( const char* host, int32_t port, int passive, struct sockaddr
 	if( getaddrinfo( host && host[ 0 ] ? host : NULL, service, &hints, &found ) != 0 || !found )
 		return 0;
 
+	// the first address is enough.
 	memcpy( address, found->ai_addr, sizeof( *address ) );
 	freeaddrinfo( found );
 	return 1;
@@ -64,12 +66,25 @@ int livesplit_os_startup( void ) {
 void livesplit_os_cleanup( void ) {
 }
 
+// 1 once connected; a connect under way is waited for, up to timeout_ms.
+static int connect_within( int connection, const struct sockaddr_in* address, int32_t timeout_ms ) {
+	int       error      = 0;
+	socklen_t error_size = sizeof( error );
+
+	if( connect( connection, (const struct sockaddr*)address, sizeof( *address ) ) == 0 )
+		return 1;
+
+	if( errno != EINPROGRESS || !wait_for( connection, 1, timeout_ms ) )
+		return 0;
+
+	// writable: the socket's own error says how it ended.
+	return getsockopt( connection, SOL_SOCKET, SO_ERROR, &error, &error_size ) == 0 && error == 0;
+}
+
 livesplit_socket_t livesplit_os_connect( const char* host, int32_t port, int32_t timeout_ms ) {
 	struct sockaddr_in address;
 	int                connection;
-	int                error      = 0;
-	socklen_t          error_size = sizeof( error );
-	int                no_delay   = 1;
+	int                no_delay = 1;
 
 	if( !resolve( host, port, 0, &address ) )
 		return LIVESPLIT_NO_SOCKET;
@@ -78,9 +93,7 @@ livesplit_socket_t livesplit_os_connect( const char* host, int32_t port, int32_t
 		return LIVESPLIT_NO_SOCKET;
 
 	// non-blocking, so a host that doesn't answer costs timeout_ms at most.
-	if( !set_non_blocking( connection ) ||
-	    ( connect( connection, (const struct sockaddr*)&address, sizeof( address ) ) != 0 &&
-	      ( errno != EINPROGRESS || !wait_for( connection, 1, timeout_ms ) || getsockopt( connection, SOL_SOCKET, SO_ERROR, &error, &error_size ) != 0 || error != 0 ) ) ) {
+	if( !set_non_blocking( connection ) || !connect_within( connection, &address, timeout_ms ) ) {
 		close( connection );
 		return LIVESPLIT_NO_SOCKET;
 	}
@@ -95,6 +108,7 @@ livesplit_socket_t livesplit_os_listen( const char* host, int32_t port ) {
 	int                listener;
 	int                reuse = 1;
 
+	// the address to listen on.
 	if( !resolve( host, port, 1, &address ) )
 		return LIVESPLIT_NO_SOCKET;
 	listener = socket( AF_INET, SOCK_STREAM | SOCK_CLOEXEC, IPPROTO_TCP );
@@ -103,7 +117,10 @@ livesplit_socket_t livesplit_os_listen( const char* host, int32_t port ) {
 
 	// a restarted game can listen again at once instead of waiting out TIME_WAIT.
 	setsockopt( listener, SOL_SOCKET, SO_REUSEADDR, &reuse, sizeof( reuse ) );
-	if( bind( listener, (const struct sockaddr*)&address, sizeof( address ) ) != 0 || listen( listener, 4 ) != 0 || !set_non_blocking( listener ) ) {
+	const int listening = bind( listener, (const struct sockaddr*)&address, sizeof( address ) ) == 0 &&
+	                      listen( listener, 4 ) == 0;
+
+	if( !listening || !set_non_blocking( listener ) ) {
 		close( listener );
 		return LIVESPLIT_NO_SOCKET;
 	}
@@ -132,18 +149,23 @@ livesplit_socket_t livesplit_os_accept( livesplit_socket_t listener ) {
 int livesplit_os_send( livesplit_socket_t socket, const void* data, size_t size, int32_t timeout_ms ) {
 	const char* bytes = (const char*)data;
 
+	// until every byte is out, waiting when the socket is full.
 	while( size > 0 ) {
 		// MSG_NOSIGNAL: a closed peer is an error here, never a SIGPIPE that ends the game.
 		const ssize_t sent = send( (int)socket, bytes, size, MSG_NOSIGNAL );
 		if( sent > 0 ) {
+			// some went out: on with the rest.
 			bytes += sent;
 			size -= (size_t)sent;
-		} else if( sent < 0 && ( errno == EAGAIN || errno == EWOULDBLOCK ) ) {
+		}
+		else if( sent < 0 && ( errno == EAGAIN || errno == EWOULDBLOCK ) ) {
 			if( !wait_for( (int)socket, 1, timeout_ms ) )
 				return 0;
-		} else if( sent < 0 && errno == EINTR ) {
+		}
+		else if( sent < 0 && errno == EINTR ) {
 			continue;
-		} else {
+		}
+		else {
 			return 0;
 		}
 	}
@@ -153,9 +175,12 @@ int livesplit_os_send( livesplit_socket_t socket, const void* data, size_t size,
 int32_t livesplit_os_receive( livesplit_socket_t socket, void* buffer, size_t size ) {
 	const ssize_t received = recv( (int)socket, buffer, size, MSG_DONTWAIT );
 
+	// 0 means nothing yet, -1 that the connection is gone.
 	if( received > 0 )
 		return (int32_t)received;
-	if( received < 0 && ( errno == EAGAIN || errno == EWOULDBLOCK || errno == EINTR ) )
+	const int later = errno == EAGAIN || errno == EWOULDBLOCK || errno == EINTR;
+
+	if( received < 0 && later )
 		return 0;
 	return -1;
 }
@@ -196,6 +221,8 @@ void livesplit_os_sleep( int32_t milliseconds ) {
 	struct timespec wait;
 	wait.tv_sec  = milliseconds / 1000;
 	wait.tv_nsec = (long)( milliseconds % 1000 ) * 1000000L;
+
+	// a signal cuts the sleep short: sleep the rest.
 	while( nanosleep( &wait, &wait ) != 0 && errno == EINTR ) {
 	}
 }

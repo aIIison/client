@@ -48,7 +48,7 @@ of it covers the hub, the cutscenes or the level changes of a full run.
     `playvideo_end_level_transition`. Coop is timed per level "so network conditions don't affect
     the run" [R3].
   - Loads don't count. The client's fullgame timer already has this category (`coop_amc`) and
-    Solo Co-op (`solo`), in `src/features/fullgame/fullgame.h`.
+    Solo Co-op (`solo`), in `src/features/fullgame/fullgame_categories.h`.
 - **Where the robots meet:**
   - A level ends only when both robots are at its exit. Whoever is first waits there.
   - The airlocks between a level's rooms work the same way: their doors are team doors, whose
@@ -279,7 +279,7 @@ panel and watch flow, and it is useful on its own, before part 1 lands.
 
 - **The API** ([A1], [A2]): REST v1 at `https://www.speedrun.com/api/v1`, read-only and
   anonymous, no key. Portal 2 is game `om1mw4d2` (abbreviation `portal_2`).
-- **The fullgame categories** the client already has (`fullgame.h`) map to:
+- **The fullgame categories** the client already has (`fullgame_categories.h`) map to:
 
   | Client category | speedrun.com category | Variable = value |
   |---|---|---|

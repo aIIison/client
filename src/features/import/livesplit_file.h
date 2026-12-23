@@ -5,13 +5,9 @@
 #include <string_view>
 #include <vector>
 
-// a LiveSplit splits file (.lss), read for the import: the
-// game and category names, the speedrun.com metadata, the start offset, every
-// attempt and each segment's PB split, best segment, other comparisons and
-// time in each attempt. Times are in ticks (1/60 s, rounded to the nearest,
-// as the client's timer counts), in Game Time when the file has any and else
-// in Real Time. Also LiveSplit's own settings file, for its recent splits.
-// Nothing here touches the store or the UI.
+// reads a LiveSplit splits file (.lss) for the import, and LiveSplit's settings file for its recent splits.
+// times are in ticks (1/60 s, rounded to the nearest, as the client's timer counts), in Game Time when the
+// file has any and else in Real Time. nothing here touches the store or the UI.
 namespace p2sr::livesplit_import {
 	// one attempt of the file's history.
 	struct lss_attempt_t {

@@ -411,7 +411,7 @@ namespace p2sr {
 		const vector_t        ahead{ centre.m_x + 150.0f * std::cos( player.m_angles.m_y * radians ),
                               centre.m_y + 150.0f * std::sin( player.m_angles.m_y * radians ), centre.m_z };
 		m_world_draw.clear( draw_layer_t::debug );
-		m_world_draw.add_box( draw_layer_t::debug, centre, { 48.0f, 48.0f, 72.0f }, player.m_angles.m_y,
+		m_world_draw.add_box( draw_layer_t::debug, { centre, { 48.0f, 48.0f, 72.0f }, player.m_angles.m_y },
 		                      overlay::accent );
 		m_world_draw.add_line( draw_layer_t::debug, centre, ahead, overlay::text );
 		m_world_draw.add_label( draw_layer_t::debug, ahead, "P2SR 0123", overlay::mint );

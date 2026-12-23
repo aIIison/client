@@ -19,8 +19,8 @@ namespace p2sr::speedrun {
 		run,    // one run by id
 	};
 
-	// how an answer came about. never an error dialog: the UI shows a quiet
-	// "offline" or "cached" note from this, as the challenge mode boards do.
+	// how an answer came about. never an error dialog: the UI shows a quiet "offline" or "cached" note from
+	// this, as the challenge mode boards do.
 	enum class status_t : std::uint8_t {
 		ok,            // fresh from speedrun.com, or from a cache still fresh
 		stale,         // speedrun.com couldn't be asked; this is the last cached answer
@@ -44,13 +44,9 @@ namespace p2sr::speedrun {
 		run_t                m_run;            // run
 	};
 
-	// reads speedrun.com's fullgame boards for the client's fullgame
-	// categories (docs/recorded-partner-plan.md, FB1). one worker thread does
-	// every request and cache read: at most one request a second, a
-	// User-Agent with the client's version, and none for a while after
-	// speedrun.com says too many (HTTP 420). answers are cached in
-	// <user data>/cache/speedrun/ and asked again only after ttl. the game
-	// thread only queues and picks up results, and never waits.
+	// reads speedrun.com's fullgame boards for the client's fullgame categories. one worker thread does every
+	// request and cache read; the game thread only queues and picks up results, and never waits. answers are
+	// cached in <user data>/cache/speedrun/.
 	class Boards {
 	public:
 		// performs one request; tests replace it.
@@ -70,8 +66,8 @@ namespace p2sr::speedrun {
 		Boards( const Boards& )            = delete;
 		Boards& operator=( const Boards& ) = delete;
 
-		// prepare <user data>/cache/speedrun and start the worker. false
-		// without a user data folder or when the worker can't start.
+		// prepare <user data>/cache/speedrun and start the worker. false without a user data folder or when the
+		// worker can't start.
 		bool install( const char* user_data );
 		void remove( );
 
@@ -86,14 +82,13 @@ namespace p2sr::speedrun {
 			m_min_interval = interval;
 		}
 
-		// queue a request; invalid_request when not installed, for a category
-		// with no speedrun.com board (board_key) or for a bad run id. a
-		// board's top places, each depth cached on its own.
+		// queue a request; invalid_request when not installed, for a category with no speedrun.com board
+		// (board_key) or for a bad run id. a board's top places, each depth cached on its own.
 		request_id_t board( const char* client_category, std::int32_t top = board_top );
 		request_id_t run( const char* run_id );
 
-		// the next finished request, oldest first. game thread; never waits:
-		// false when nothing is ready, or the worker happens to hold the queue.
+		// the next finished request, oldest first. game thread; never waits: false when nothing is ready, or
+		// the worker happens to hold the queue.
 		bool take_result( result_t& result );
 
 		// whether the last request reached speedrun.com.
@@ -109,24 +104,47 @@ namespace p2sr::speedrun {
 			std::int32_t m_top;
 		};
 
-		request_id_t queue( request_t request, const char* key, std::int32_t top = 0 );
-		void         work( );
-		result_t     process( const job_t& job );
+		// the cached answer to a job, however old.
+		struct cached_t {
+			std::string  m_path;
+			bool         m_found{ };
+			std::string  m_body;
+			std::int64_t m_fetched_at{ };
+		};
+
+		request_id_t queue( request_t request, const char* key, std::int32_t top );
+
+		// -- the worker --
+
+		void work( );
+
+		// answers a job from the cache while it is fresh, else from speedrun.com.
+		result_t process( const job_t& job );
+		void     ask( const job_t& job, const cached_t& cached, result_t& result );
+
+		// the cache, however old, when speedrun.com can't be asked; without, the status when there is none.
+		void fall_back( const cached_t& cached, status_t without, result_t& result ) const;
+
+		// waits until a second has passed since the last request; false when the client is removed meanwhile.
+		bool wait_turn( );
+
+		std::string  cache_path( const job_t& job ) const;
 		bool         parse( request_t request, const std::string& body, result_t& result ) const;
-		bool         wait_turn( );
 		std::int64_t now( ) const;
 
 		bool        m_installed{ };
 		std::string m_cache_folder;
 
-		transport_fn_t            m_transport{ };
-		void*                     m_transport_context{ };
-		clock_fn_t                m_clock{ };
-		void*                     m_clock_context{ };
+		transport_fn_t m_transport{ };
+		void*          m_transport_context{ };
+		clock_fn_t     m_clock{ };
+		void*          m_clock_context{ };
+
+		// how far apart the requests are at least.
 		std::chrono::milliseconds m_min_interval{ 1000 };
 
-		// m_mutex guards the queue and the results; the worker never holds it
-		// while it does network or disk work.
+		// m_mutex guards the queue and the results; the worker never holds it while it does network or disk
+		// work.
 		std::mutex              m_mutex;
 		std::condition_variable m_wake;
 		std::deque< job_t >     m_jobs;

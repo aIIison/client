@@ -18,6 +18,8 @@ if (-not $IsLinux -and $env:VSCMD_ARG_TGT_ARCH -ne 'x86') {
         & $vswhere -version '[17.0,18.0)' -latest -products * -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath
     }
     if (-not $vs) { throw 'Visual Studio 2022 with the Desktop C++ workload was not found' }
+
+    # run vcvarsall and take over the variables it sets.
     $vcvars = Join-Path $vs 'VC/Auxiliary/Build/vcvarsall.bat'
     $environment = & cmd.exe /d /c "`"$vcvars`" x86 >nul && set"
     if ($LASTEXITCODE -ne 0) { throw "$vcvars x86 failed" }
@@ -35,6 +37,7 @@ if ((Test-Path -LiteralPath $cache) -and (Select-String -LiteralPath $cache -Pat
     Remove-Item -LiteralPath (Join-Path $repo "build/$configure/CMakeFiles") -Recurse -Force
 }
 
+# configure, build, then test.
 Push-Location $repo
 try {
     & cmake --preset $configure

@@ -1,5 +1,5 @@
 #!/usr/bin/env pwsh
-# physics (#580): runs tests/game/physics.cfg through scripts/game_test.ps1 and
+# physics: runs tests/game/physics.cfg through scripts/game_test.ps1 and
 # compares the three jumps tick by tick: from the tick the player leaves the
 # ground, the height and vertical speed on each tick must be the same with
 # every performance fix on as with them off. Exit code 0 when they are.
@@ -25,7 +25,10 @@ if (-not $Folder) {
         Write-Host 'FAIL: the game test itself failed'
         exit 1
     }
-    $kept = $output | ForEach-Object { [regex]::Match($_, 'user data kept in (.+)$') } | Where-Object Success | Select-Object -Last 1
+    $kept = $output |
+        ForEach-Object { [regex]::Match($_, 'user data kept in (.+)$') } |
+        Where-Object Success |
+        Select-Object -Last 1
     $Folder = $kept.Groups[1].Value.Trim()
 }
 
@@ -45,9 +48,12 @@ foreach ($line in Get-Content -LiteralPath $console) {
         $jumps[$name] = [ordered]@{}
         continue
     }
-    $frame = [regex]::Match($line, 'event frame frame=\d+ .* tick=(\d+) pos=\S+ \S+ (\S+) vel=\S+ \S+ (\S+) .* ground=(\d)')
+    $frame = [regex]::Match(
+        $line, 'event frame frame=\d+ .* tick=(\d+) pos=\S+ \S+ (\S+) vel=\S+ \S+ (\S+) .* ground=(\d)'
+    )
     if ($frame.Success -and $name) {
-        $jumps[$name][[long]$frame.Groups[1].Value] = '{0} {1} {2}' -f $frame.Groups[2].Value, $frame.Groups[3].Value, $frame.Groups[4].Value
+        $jumps[$name][[long]$frame.Groups[1].Value] = '{0} {1} {2}' -f $frame.Groups[2].Value,
+            $frame.Groups[3].Value, $frame.Groups[4].Value
     }
 }
 
@@ -89,7 +95,9 @@ foreach ($jump in $jumps.Keys) {
         }
     }
     if (-not $same) { $failed = $true }
-    Write-Host ('  {0}' -f $(if ($same) { 'same on every tick as the first jump' } else { 'FAIL: differs from the first jump' }))
+    Write-Host (
+        '  {0}' -f $(if ($same) { 'same on every tick as the first jump' } else { 'FAIL: differs from the first jump' })
+    )
 }
 if ($failed) { exit 1 }
 Write-Host 'PASS'

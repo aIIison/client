@@ -9,11 +9,8 @@
 
 #include <string>
 
-// ui_sandbox --custom-actions [list | editor | controls] (#1061): the Custom
-// actions page over three made-up actions, two of them on keys of the
-// made-up game: the list; the step editor on one of them, with its step
-// search open and a second game action refused; or the Controls page at
-// its Custom actions section. Keys do nothing here: the steps go nowhere.
+// ui_sandbox --custom-actions: the Custom actions page over made-up actions, two of them on keys of the made-up
+// game. keys do nothing here: the steps go nowhere.
 namespace p2sr::sandbox {
 	class SampleCustomActions {
 	public:
@@ -25,10 +22,32 @@ namespace p2sr::sandbox {
 		// so Controls lists them. false when the config refused them.
 		bool prepare( );
 
-		// adds the page, after the game options pages, and shows the state.
+		// adds the page, after the game options pages, and shows the state: list; editor, the step editor with its
+		// step search open and a second game action refused; controls, the Controls page at its Custom actions.
 		bool start( const std::string& state );
 
 	private:
+		// prepare's actions.
+		bool add_zoom( std::uint32_t id );
+		bool add_crouch_toggle( std::uint32_t id );
+		bool add_quiet_music( std::uint32_t id );
+		bool add_scroll_jump( std::uint32_t id );
+
+		// start's steps.
+		bool install_page( );
+		void set_owners( );
+		bool show_controls( bool end );
+		void show_editor( );
+		bool show_remap( bool search );
+
+		// the page's and Your keys' questions.
+		std::vector< custom_actions::step_row_t > step_rows( );
+		std::string                               key_labels( const char* command );
+		bool                                      capture_key( const char* command );
+		bool                                      clear_key( const char* command );
+		setting_id_t                              setting_named( const char* name ) const;
+		bool                                      show_action( std::uint32_t id );
+
 		Ui&                               m_ui;
 		Config&                           m_config;
 		settings::SettingsScreen&         m_settings;

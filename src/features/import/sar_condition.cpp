@@ -2,6 +2,7 @@
 
 #include "text.h"
 
+#include <algorithm>
 #include <cstddef>
 #include <cstring>
 
@@ -10,31 +11,31 @@ namespace p2sr::sar_import {
 		using node_t = condition_node_t;
 		using kind_t = condition_node_t::kind_t;
 
+		void finish_word( std::vector< std::string >& tokens, std::string& word ) {
+			if( !word.empty( ) )
+				tokens.push_back( word );
+
+			word.clear( );
+		}
+
 		// the condition's words: ( ) ! & | = each alone, the rest runs of
 		// other characters.
 		std::vector< std::string > lex( const std::string& text ) {
 			std::vector< std::string > tokens;
 			std::string                word;
-			const auto                 finish = [ & ]( ) {
-                if( !word.empty( ) )
-                    tokens.push_back( word );
-                word.clear( );
-			};
 
 			for( const char value : text ) {
-				if( value == ' ' || value == '\t' || value == '\r' || value == '\n' || value == '\v' ) {
-					finish( );
-				}
+				if( value == ' ' || value == '\t' || value == '\r' || value == '\n' || value == '\v' )
+					finish_word( tokens, word );
 				else if( std::strchr( "()!&|=", value ) ) {
-					finish( );
+					finish_word( tokens, word );
 					tokens.emplace_back( 1, value );
 				}
-				else {
+				else
 					word += value;
-				}
 			}
 
-			finish( );
+			finish_word( tokens, word );
 
 			return tokens;
 		}
@@ -89,25 +90,30 @@ namespace p2sr::sar_import {
 				return m_at < m_tokens.size( ) && m_tokens[ m_at ] == token;
 			}
 
-			bool any( node_t& out, std::size_t depth ) {
+			// one level of the grammar: parts read by next with token between them.
+			using part_fn_t = bool ( Parser::* )( node_t& out, std::size_t depth );
+
+			bool chain( node_t& out, std::size_t depth, const char* token, kind_t kind, part_fn_t next ) {
 				node_t first;
 
-				if( !all( first, depth ) )
+				if( !( this->*next )( first, depth ) )
 					return false;
 
-				if( !next_is( "|" ) ) {
+				// a lone part needs no node around it.
+				if( !next_is( token ) ) {
 					out = std::move( first );
 					return true;
 				}
 
 				out        = { };
-				out.m_kind = kind_t::any;
+				out.m_kind = kind;
 				out.m_children.push_back( std::move( first ) );
-				while( next_is( "|" ) ) {
+
+				while( next_is( token ) ) {
 					++m_at;
 					node_t other;
 
-					if( !all( other, depth ) )
+					if( !( this->*next )( other, depth ) )
 						return false;
 
 					out.m_children.push_back( std::move( other ) );
@@ -116,37 +122,19 @@ namespace p2sr::sar_import {
 				return true;
 			}
 
+			bool any( node_t& out, std::size_t depth ) {
+				return chain( out, depth, "|", kind_t::any, &Parser::all );
+			}
+
 			bool all( node_t& out, std::size_t depth ) {
-				node_t first;
-
-				if( !unary( first, depth ) )
-					return false;
-
-				if( !next_is( "&" ) ) {
-					out = std::move( first );
-					return true;
-				}
-
-				out        = { };
-				out.m_kind = kind_t::all;
-				out.m_children.push_back( std::move( first ) );
-				while( next_is( "&" ) ) {
-					++m_at;
-					node_t other;
-
-					if( !unary( other, depth ) )
-						return false;
-
-					out.m_children.push_back( std::move( other ) );
-				}
-
-				return true;
+				return chain( out, depth, "&", kind_t::all, &Parser::unary );
 			}
 
 			bool unary( node_t& out, std::size_t depth ) {
 				if( depth > max_depth || m_at >= m_tokens.size( ) )
 					return false;
 
+				// not, brackets, a test or a place word.
 				if( next_is( "!" ) ) {
 					++m_at;
 					node_t inner;
@@ -179,6 +167,7 @@ namespace p2sr::sar_import {
 
 				out = { };
 
+				// name=value is a test.
 				if( next_is( "=" ) ) {
 					++m_at;
 
@@ -192,6 +181,7 @@ namespace p2sr::sar_import {
 					return true;
 				}
 
+				// alone, only a place word means something.
 				if( !place_word( word ) )
 					return false;
 
@@ -258,9 +248,25 @@ namespace p2sr::sar_import {
 			return true;
 		}
 
+		// every term of left with every term of right.
+		terms_t product_of( const terms_t& left_terms, const terms_t& right_terms ) {
+			terms_t joined;
+
+			for( const term_t& left : left_terms ) {
+				for( const term_t& right : right_terms ) {
+					term_t both = left;
+					both.insert( both.end( ), right.begin( ), right.end( ) );
+					joined.push_back( std::move( both ) );
+				}
+			}
+
+			return joined;
+		}
+
 		bool dnf( const node_t& node, bool negated, const condition_world_t& world, terms_t& out ) {
 			out.clear( );
 
+			// one literal: constant ones drop out here.
 			switch( node.m_kind ) {
 			case kind_t::word:
 			case kind_t::test: {
@@ -292,22 +298,10 @@ namespace p2sr::sar_import {
 					if( !dnf( child, negated, world, terms ) )
 						return false;
 
-					if( !product ) {
+					if( product )
+						out = product_of( out, terms );
+					else
 						out.insert( out.end( ), terms.begin( ), terms.end( ) );
-					}
-					else {
-						terms_t joined;
-
-						for( const term_t& left : out ) {
-							for( const term_t& right : terms ) {
-								term_t both = left;
-								both.insert( both.end( ), right.begin( ), right.end( ) );
-								joined.push_back( std::move( both ) );
-							}
-						}
-
-						out = std::move( joined );
-					}
 
 					if( out.size( ) > max_terms )
 						return false;
@@ -406,6 +400,57 @@ namespace p2sr::sar_import {
 
 			return out;
 		}
+
+		// every term names a map, in the same place: those maps there.
+		bool map_scope( const std::vector< place_t >& places, scope_t& scope ) {
+			for( const place_t& place : places ) {
+				if( place.m_allowed != places[ 0 ].m_allowed || place.m_category != places[ 0 ].m_category )
+					return false;
+
+				if( std::find( scope.m_maps.begin( ), scope.m_maps.end( ), place.m_map ) == scope.m_maps.end( ) )
+					scope.m_maps.push_back( place.m_map );
+			}
+
+			scope.m_where    = place_condition( places[ 0 ].m_allowed );
+			scope.m_category = places[ 0 ].m_category;
+
+			return true;
+		}
+
+		// places with no map: alike but in one group, which then allows
+		// what any of them does (sp_cm or coop_cm: challenge mode).
+		bool mapless_scope( const std::vector< place_t >& places, scope_t& scope ) {
+			settings::condition_t allowed = places[ 0 ].m_allowed;
+			bool                  same    = true;
+
+			for( const place_t& place : places ) {
+				std::size_t differing = 0;
+
+				for( const settings::condition_t group : groups )
+					differing += ( place.m_allowed & group ) != ( places[ 0 ].m_allowed & group ) ? 1 : 0;
+
+				if( differing > 1 )
+					return false;
+
+				allowed |= place.m_allowed;
+				same = same && place.m_category == places[ 0 ].m_category;
+			}
+
+			// two groups differing between terms would be a wider union than the
+			// terms; check the union per group stays within one group's change.
+			std::size_t widened = 0;
+
+			for( const settings::condition_t group : groups )
+				widened += ( allowed & group ) != ( places[ 0 ].m_allowed & group ) ? 1 : 0;
+
+			if( widened > 1 )
+				return false;
+
+			scope.m_where    = place_condition( allowed );
+			scope.m_category = same ? places[ 0 ].m_category : std::string{ };
+
+			return true;
+		}
 	}
 
 	bool parse_condition( const std::string& text, condition_node_t& out ) {
@@ -429,6 +474,8 @@ namespace p2sr::sar_import {
 			return condition.m_name == "menu" && world.m_menu;
 
 		case kind_t::test: {
+			// games and svars compare as text, cvars as numbers. the client doesn't know
+			// SAR's map, prev_map and steamid here, so those never hold.
 			const std::string  value = condition_value( condition.m_value, world );
 			const std::string& name  = condition.m_name;
 			if( name == "game" )
@@ -470,16 +517,16 @@ namespace p2sr::sar_import {
 	}
 
 	bool category_where( const std::string& category, settings::condition_t& where ) noexcept {
-		using namespace settings::only_in;
+		namespace only_in = settings::only_in;
 
 		if( category == "sp_cm" )
-			where = challenge_mode | single_player;
+			where = only_in::challenge_mode | only_in::single_player;
 		else if( category == "coop_cm" )
-			where = challenge_mode | coop;
+			where = only_in::challenge_mode | only_in::coop;
 		else if( category == "fullgame" || category == "anypc" )
-			where = fullgame | single_player;
+			where = only_in::fullgame | only_in::single_player;
 		else if( category == "amc" || category == "ac" || category == "solocoop" )
-			where = fullgame | coop;
+			where = only_in::fullgame | only_in::coop;
 		else
 			return false;
 
@@ -490,9 +537,11 @@ namespace p2sr::sar_import {
 		scope = { };
 		terms_t terms;
 
+		// every way the condition can hold, as literals that all have to.
 		if( !dnf( condition, false, world, terms ) )
 			return false;
 
+		// each way as a place; the ones that never hold are dropped.
 		std::vector< place_t > places;
 
 		for( const term_t& term : terms ) {
@@ -508,7 +557,7 @@ namespace p2sr::sar_import {
 		if( places.empty( ) )
 			return false;
 
-		// every term names a map, in the same place: those maps there.
+		// all of them name a map, or none does.
 		const bool maps = places[ 0 ].m_has_map;
 
 		for( const place_t& place : places ) {
@@ -516,57 +565,6 @@ namespace p2sr::sar_import {
 				return false;
 		}
 
-		if( maps ) {
-			for( const place_t& place : places ) {
-				if( place.m_allowed != places[ 0 ].m_allowed || place.m_category != places[ 0 ].m_category )
-					return false;
-
-				bool listed = false;
-
-				for( const std::string& map : scope.m_maps )
-					listed = listed || map == place.m_map;
-
-				if( !listed )
-					scope.m_maps.push_back( place.m_map );
-			}
-
-			scope.m_where    = place_condition( places[ 0 ].m_allowed );
-			scope.m_category = places[ 0 ].m_category;
-
-			return true;
-		}
-
-		// places with no map: alike but in one group, which then allows
-		// what any of them does (sp_cm or coop_cm: challenge mode).
-		settings::condition_t allowed = places[ 0 ].m_allowed;
-		bool                  same    = true;
-
-		for( const place_t& place : places ) {
-			std::size_t differing = 0;
-
-			for( const settings::condition_t group : groups )
-				differing += ( place.m_allowed & group ) != ( places[ 0 ].m_allowed & group ) ? 1 : 0;
-
-			if( differing > 1 )
-				return false;
-
-			allowed |= place.m_allowed;
-			same = same && place.m_category == places[ 0 ].m_category;
-		}
-
-		// two groups differing between terms would be a wider union than the
-		// terms; check the union per group stays within one group's change.
-		std::size_t widened = 0;
-
-		for( const settings::condition_t group : groups )
-			widened += ( allowed & group ) != ( places[ 0 ].m_allowed & group ) ? 1 : 0;
-
-		if( widened > 1 )
-			return false;
-
-		scope.m_where    = place_condition( allowed );
-		scope.m_category = same ? places[ 0 ].m_category : std::string{ };
-
-		return true;
+		return maps ? map_scope( places, scope ) : mapless_scope( places, scope );
 	}
 }

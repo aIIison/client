@@ -14,20 +14,26 @@ namespace p2sr {
 	}
 
 	bool MaterialCacheFlush::install( const portal2_modules_t& modules, const Portal2Interfaces& interfaces ) {
-		const game::fixes_signatures_t* game      = game::fixes( );
-		sdk::IMaterialSystem*           materials = interfaces.material_system( );
-
-		if( m_instance || m_cache_used.installed( ) || !game || !game->materials_cache_used_slot ||
-		    !game->materials_force_single_threaded || !materials || !modules.m_material_system )
+		if( m_instance || m_cache_used.installed( ) )
 			return false;
 
+		// does this OS have the slot and the function?
+		const game::fixes_signatures_t* game = game::fixes( );
+		if( !game || !game->materials_cache_used_slot || !game->materials_force_single_threaded )
+			return false;
+
+		sdk::IMaterialSystem* materials = interfaces.material_system( );
+		if( !materials || !modules.m_material_system )
+			return false;
+
+		// both have to be the material system's own code.
 		void**        slot         = vmt_slot( materials, game->materials_cache_used_slot );
 		const Address force_single = modules.m_material_system.find( game->materials_force_single_threaded );
 		if( !slot || !modules.m_material_system.contains( *slot ) || !force_single )
 			return false;
 
-		// queued frames may detour ForceSingleThreaded; calling its address
-		// goes through that detour, which drains the ring first.
+		// queued frames may detour ForceSingleThreaded; calling its address goes through that detour, which drains the
+		// ring first.
 		m_force_single = force_single.as< material_system_fn_t >( );
 		m_game_thread  = os::current_thread_id( );
 		m_instance     = this;
@@ -57,8 +63,7 @@ namespace p2sr {
 		if( !original )
 			return;
 
-		// ForceSingleThreaded returns at once when not threaded, and is fatal
-		// off the main thread.
+		// run what is queued. ForceSingleThreaded returns at once when not threaded, and is fatal off the main thread.
 		if( flush->m_force_single && os::current_thread_id( ) == flush->m_game_thread )
 			flush->m_force_single( self );
 

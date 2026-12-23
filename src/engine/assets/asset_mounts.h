@@ -19,15 +19,12 @@ namespace p2sr {
 		class IMaterialSystem;
 	}
 
-	// the engine side of modpacks (docs/re/modpacks.md): VPKs mounted
-	// at the head of the file system's VPK list, which every relative open
-	// searches before any folder, so a mounted VPK wins over the game's own
-	// files and its DLC, the way an extra DLC folder's VPK does; and the
-	// material system's reload of the materials and textures whose file
-	// changed, and the engine's reload of every loaded model. no
-	// hook: the file system's own AddVPKFile and RemoveVPKFile, the material
-	// system's own ReloadFilesInList and r_flushlod's callback. game thread
-	// only, never per frame, and never while a load runs.
+	// the engine side of modpacks (docs/re/modpacks.md): VPKs mounted at the head of the file system's VPK list, and
+	// the reload of what changed. every relative open searches that list before any folder, so a mounted VPK wins over
+	// the game's own files and its DLC.
+	//
+	// nothing is hooked; it calls the engine's own functions. game thread only, never per frame, and never while a load
+	// runs.
 	class AssetMounts {
 	public:
 		using contains_fn_t = bool ( * )( void* context, const char* name );
@@ -36,53 +33,45 @@ namespace p2sr {
 		AssetMounts( const AssetMounts& )            = delete;
 		AssetMounts& operator=( const AssetMounts& ) = delete;
 
-		// the slots for it are known on this OS.
+		// the VMT slots it needs are known on this OS.
 		static bool supported( const game::engine_signatures_t& signatures ) noexcept;
 
-		// false, with nothing changed, when an interface is missing or a slot
-		// is unknown on this OS. the model reload is optional: without the
-		// console or its command, models_reload( ) is false.
-		// the sound reload is optional too: without the sound globals,
-		// sounds_reload( ) is false.
+		// false, with nothing changed, when an interface is missing or a slot is unknown on this OS. the reloads of
+		// models and sounds are optional: without what they need, models_reload( ) or sounds_reload( ) is false.
 		bool install( sdk::IFileSystem* file_system, sdk::IMaterialSystem* material_system, sdk::ICvar* cvar,
 		              const Module& engine, const game::engine_signatures_t& signatures );
 
-		// unmounts every VPK it mounted, while the file system is still
-		// loaded (the bridge's remove_hooks); safe to call twice. it isn't
-		// called on destruction: at process exit the module may be gone.
+		// unmounts every VPK it mounted, while the file system is still loaded (the bridge's remove_hooks). safe to
+		// call twice. it isn't called on destruction: at process exit the module may be gone.
 		void remove( );
 
 		bool installed( ) const noexcept {
 			return m_file_system != nullptr;
 		}
 
-		// base is the VPK's path without "_dir.vpk" (absolute, either slash),
-		// what AddVPKFile takes; it opens <base>_dir.vpk and its archives
-		// <base>_000.vpk and on. at the head of the list, so it wins over
-		// every VPK mounted before it. a base already mounted stays where it is.
+		// puts a VPK at the head of the list, so it wins over every VPK mounted before it. base is what AddVPKFile
+		// takes: the VPK's absolute path without "_dir.vpk", with either slash. the file system opens <base>_dir.vpk
+		// and its archives, <base>_000.vpk and on. a base already mounted stays where it is.
 		void mount( const char* base );
 
-		// takes a VPK this mounted out of the list. the file system closes its
-		// files, so a file the engine still has open from it can't be read
-		// any more: only for VPKs nothing streams from (docs/re/modpacks.md).
+		// takes a VPK this mounted out of the list, only for VPKs nothing streams from: the file system closes its
+		// files, so one the engine still has open can't be read any more (docs/re/modpacks.md).
 		void unmount( const char* base );
 
-		// waits for the file system's queued asynchronous reads, as the file
-		// system does itself before a search path changes.
+		// waits for the file system's queued asynchronous reads, as the file system does itself before a search path
+		// changes.
 		void finish_reads( );
 
-		// before mounts change: the material system runs single-threaded for
-		// the rest of the frame, as for mat_reloadmaterial, so its render
-		// thread opens no file, and the queued reads finish.
+		// call it before mounts change. the queued reads finish, and the material system runs single-threaded for the
+		// rest of the frame, as for mat_reloadmaterial, so its render thread opens no file.
 		void settle( );
 
-		// what ReloadFilesInList reloads of what contains( name ) is true for
-		// (docs/re/modpacks.md "A texture's handles"). a material's
-		// own files always: its shaders build their command buffers again
-		// after it reloads. a loaded texture's only when textures reload in
-		// place (mark_materials, below), since a material that doesn't reload
-		// keeps the texture's old shader API handles in its command buffers;
-		// else the texture stays as it is and counts as skipped.
+		// picks what ReloadFilesInList reloads out of the files contains( name ) is true for (docs/re/modpacks.md "A
+		// texture's handles"). a material's own files always reload.
+		//
+		// a loaded texture reloads only when textures reload in place (mark_materials), because a material that doesn't
+		// reload keeps the texture's old shader API handles in its command buffers. otherwise it stays as it is and
+		// counts as skipped.
 		class ReloadGate {
 		public:
 			ReloadGate( contains_fn_t contains, void* context, bool textures ) noexcept
@@ -109,61 +98,51 @@ namespace p2sr {
 			std::size_t   m_skipped{ };
 		};
 
-		// a changed texture reloads in place: every material can be marked
-		// changed on this OS. without it a texture the game has loaded keeps
-		// its old version until a restart.
+		// a changed texture reloads in place: every material can be marked changed on this OS. without it a
+		// texture the game has loaded keeps its old version until a restart.
 		bool textures_reload( ) const noexcept {
 			return m_marks_materials;
 		}
 
-		// reloads every material and texture whose file contains( name ) is
-		// true for: names are "materials/<name>.vmt" and "materials/<name>.vtf"
-		// as the material system spells them (any case, either slash), the
-		// textures through ReloadGate. after settle( ), in the same frame.
-		// the number of loaded textures that changed and were left as they
-		// are (none where textures_reload( )).
+		// reloads every material and texture whose file contains( name ) is true for, after settle( ) in the same
+		// frame. names are "materials/<name>.vmt" and "materials/<name>.vtf" as the material system spells them (any
+		// case, either slash). returns how many loaded textures changed and were left as they are: none where
+		// textures_reload( ).
 		std::size_t reload_files( contains_fn_t contains, void* context );
 
-		// every material, as mat_reloadallmaterials does, and every texture,
-		// as mat_reloadtextures does, where textures_reload( ): the fallback
-		// when too much changed.
+		// reloads every material, as mat_reloadallmaterials does, and where textures_reload( ) every texture, as
+		// mat_reloadtextures does. for when too much changed.
 		void reload_all( );
 
-		// changed models reload in the running map: the model reload was
-		// found on this OS.
+		// changed models reload in the running map: the model reload was found on this OS.
 		bool models_reload( ) const noexcept {
 			return m_models.installed( );
 		}
 
-		// every loaded model, read again from what the file system finds
-		// now: the model cache's data but collision, and the client's and
-		// the server's per-entity model data (docs/re/modpacks.md
-		// "Models"). after settle( ), in the same frame; false without it.
+		// reads every loaded model again from what the file system finds now, after settle( ) in the same frame
+		// (docs/re/modpacks.md "Models"). collision stays as it was. false where models_reload( ) is.
 		bool reload_models( );
 
-		// changed sounds the engine had loaded are read again when they next
-		// play: the sound reload was found on this OS.
+		// changed sounds the engine had loaded are read again when they next play: the sound reload was found on this
+		// OS.
 		bool sounds_reload( ) const noexcept {
 			return m_sounds.installed( );
 		}
 
-		// every loaded sound whose file contains( "sound/<path>" ) is true
-		// for, but those a channel plays (docs/re/modpacks.md "Sounds").
-		// only when no map is loaded, never in the frame a map was left.
+		// reloads every loaded sound whose file contains( "sound/<path>" ) is true for, but those a channel plays
+		// (docs/re/modpacks.md "Sounds"). only when no map is loaded, and never in the frame a map was left.
 		SoundReload::result_t reload_sounds( contains_fn_t contains, void* context );
 
-		// after mounts changed, with the sound files that changed
-		// ("sound/<path>"). on while a VPK that may hold sounds is mounted: the
-		// game reads those files' headers, not only the list it ships with.
+		// call it after mounts changed, with the sound files that changed ("sound/<path>"). on while a VPK that may
+		// hold sounds is mounted: the game then reads those files' headers, not only the list it ships with.
 		void read_sound_files( bool on, const std::vector< std::string >& changed ) {
 			if( m_file_system )
 				m_sounds.read_files( on, *m_file_system, changed );
 		}
 
 	private:
-		// every material the material system holds is marked changed, so
-		// each one's shaders build their command buffers again at its next
-		// draw, with the textures' handles as they are now.
+		// marks every material changed, so its shaders build their command buffers again at its next draw, with the
+		// textures' handles as they are now.
 		void mark_materials( );
 
 		sdk::IFileSystem*          m_file_system{ };

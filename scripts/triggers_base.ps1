@@ -17,6 +17,8 @@ if (-not (Test-Path -LiteralPath $Checkout)) {
     & git clone --quiet https://github.com/p2sr/portal2-mtriggers $Checkout
     if ($LASTEXITCODE -ne 0) { throw 'git clone failed' }
 }
+
+# fetch only when the commit isn't there yet.
 & git -C $Checkout cat-file -e "$Commit^{commit}" 2>$null
 if ($LASTEXITCODE -ne 0) {
     & git -C $Checkout fetch --quiet origin
@@ -25,6 +27,7 @@ if ($LASTEXITCODE -ne 0) {
 & git -C $Checkout checkout --quiet --detach $Commit
 if ($LASTEXITCODE -ne 0) { throw "commit $Commit is not in $Checkout" }
 
+# find the importer in the build.
 if (-not $BuildDirectory) {
     $preset = if ($IsLinux) { 'linux-x86' } else { 'vs2022-x86' }
     $BuildDirectory = Join-Path $repo "build/$preset/$Configuration"

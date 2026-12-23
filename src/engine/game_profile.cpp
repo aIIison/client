@@ -14,15 +14,14 @@ namespace p2sr::game {
 
 		const profile_t* g_active{ };
 
-		// paths are UTF-8; only ASCII letters fold, which covers the game's own
-		// directory and file names.
-		// also collapses repeated '/': Linux Portal 2 loads its client module as
-		// ".../portal2/bin//linux32/client.so".
-		std::string lower( std::string value ) {
+		// a path in lowercase with every run of '/' made one: Linux Portal 2 loads its client module as
+		// ".../portal2/bin//linux32/client.so". paths are UTF-8, and only ASCII letters are lowered, which covers the
+		// game's own folder and file names.
+		std::string normalised( const std::string& path ) {
 			std::string out;
-			out.reserve( value.size( ) );
+			out.reserve( path.size( ) );
 
-			for( char character : value ) {
+			for( char character : path ) {
 				character = lowercase( character );
 				if( character == '/' && !out.empty( ) && out.back( ) == '/' )
 					continue;
@@ -34,14 +33,7 @@ namespace p2sr::game {
 		}
 
 		bool path_ends_with( const std::string& path, const char* suffix ) {
-			if( !suffix || !suffix[ 0 ] )
-				return false;
-
-			const std::string expected = lower( suffix );
-			if( path.size( ) < expected.size( ) )
-				return false;
-
-			return path.compare( path.size( ) - expected.size( ), expected.size( ), expected ) == 0;
+			return suffix && suffix[ 0 ] && ends_with( path, normalised( suffix ).c_str( ) );
 		}
 
 	}
@@ -59,11 +51,9 @@ namespace p2sr::game {
 		if( !modules.m_client )
 			return nullptr;
 
-		// the client binary sits in each game's own mod bin directory, so its
-		// loader path identifies the game just like SAR's mod-directory check.
-		// only Portal 2 is supported; another game would add its own profile_t
-		// and one detection line below.
-		const std::string client_path = lower( modules.m_client.path( ) );
+		// the client module sits in each game's own bin folder, so its path says which game runs. another game would
+		// add its own profile_t and one check below.
+		const std::string client_path = normalised( modules.m_client.path( ) );
 		if( path_ends_with( client_path, portal2( ).engine->client_path ) )
 			g_active = &portal2( );
 

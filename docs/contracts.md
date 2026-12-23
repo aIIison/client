@@ -247,7 +247,7 @@ to the worker never allocates. Times are game ticks; timestamps are UTC unix sec
   two; it is true for a chamber with only a board time. A change bumps `revision( )`.
   `pb_splits( )` stays local-only: an imported board PB has no attempt behind it.
 - The player's own data imported from the boards (#523, appended):
-  `import_board( category, pbs, pb_count, history, history_count, golds, gold_count )` writes the
+  `import_board( category, pbs, history, golds )`, each list a `rows_t` (first row and count), writes the
   player's board PBs (`board_pb_t`), their PB history (`pb_t`, with the appended `m_board` set) and
   the best segments of their board runs (`board_gold_t`: map and `split_t`) to disk, marked as from
   the boards (schema 3: a `source` column on `pb_history` and `golds`, and a `board_pbs` table). It
@@ -262,7 +262,7 @@ to the worker never allocates. Times are game ticks; timestamps are UTC unix sec
   It returns the furthest segment with a reset plus one (capped at `capacity`), 0 without a reset.
   From the cache, at most `max_store_splits + 1` entries; no schema change.
 - Splits imported from another timer (#1244, appended): `import_splits( import, pb_splits,
-  pb_count, golds, gold_count, history, history_count )` writes one category's imported run data:
+  golds, history )`, each list a `rows_t`, writes one category's imported run data:
   a `splits_import_t` (source such as `"livesplit"`, map, category, PB ticks, attempt and finished
   counts), its PB splits, best segments and PB history, in their own tables (schema 4:
   `split_imports` and `split_import_rows`). Importing the same source and category again replaces

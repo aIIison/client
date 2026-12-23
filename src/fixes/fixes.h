@@ -1,48 +1,54 @@
 #pragma once
 
 #include "abi.h"
-#include "visuals/angle_decay.h"
+#include "assets/mixgroup_mute.h"
 #include "console_commands.h"
-#include "coop/coop_spawn.h"
-#include "visuals/crosshair_scale.h"
-#include "latency/display_handover.h"
-#include "stability/entity_serials.h"
 #include "events.h"
 #include "feature_table.h"
-#include "fps/flashlight_buckets.h"
-#include "latency/frame_limiter.h"
 #include "frame_metrics.h"
+#include "load_hooks.h"
+#include "portal2_context.h"
+#include "raw_mouse.h"
+#include "sdk.h"
+
+#include "coop/coop_spawn.h"
+#include "coop/hide_coop_score.h"
+#include "coop/hide_sar_chat.h"
+
+#include "fps/flashlight_buckets.h"
 #include "fps/frametime_uncap.h"
 #include "fps/heavy_entities.h"
-#include "visuals/help_text.h"
-#include "coop/hide_coop_score.h"
-#include "visuals/splitscreen_fullscreen.h"
-#include "coop/hide_sar_chat.h"
-#include "visuals/hold_fov.h"
-#include "load_hooks.h"
+#include "fps/material_cache_flush.h"
+#include "fps/occlusion_skip.h"
+#include "fps/partner_view.h"
+#include "fps/projected_shadow_cache.h"
+#include "fps/queued_frames.h"
+#include "fps/shadow_depth_reuse.h"
+#include "fps/vgui_screen_shadow_skip.h"
+#include "fps/xinput_throttle.h"
+
+#include "latency/display_handover.h"
+#include "latency/frame_limiter.h"
+#include "latency/no_focus_sleep.h"
+
 #include "loading/load_screen_delays.h"
 #include "loading/load_trace.h"
 #include "loading/load_uncap.h"
-#include "fps/material_cache_flush.h"
-#include "latency/no_focus_sleep.h"
-#include "fps/occlusion_skip.h"
-#include "fps/partner_view.h"
-#include "portal2_context.h"
-#include "fps/projected_shadow_cache.h"
-#include "fps/queued_frames.h"
-#include "raw_mouse.h"
-#include "sdk.h"
-#include "fps/shadow_depth_reuse.h"
+
+#include "stability/entity_serials.h"
 #include "stability/steam_logon.h"
-#include "visuals/stock_crosshair_dots.h"
-#include "visuals/stock_cm_timer.h"
 #include "stability/ugc_download_guard.h"
-#include "fps/vgui_screen_shadow_skip.h"
+
+#include "visuals/angle_decay.h"
+#include "visuals/crosshair_scale.h"
+#include "visuals/help_text.h"
+#include "visuals/hold_fov.h"
+#include "visuals/splitscreen_fullscreen.h"
+#include "visuals/stock_cm_timer.h"
+#include "visuals/stock_crosshair_dots.h"
 #include "visuals/viewmodel_restore.h"
 #include "visuals/viewmodel_shadow.h"
 #include "visuals/viewmodel_sway.h"
-#include "assets/mixgroup_mute.h"
-#include "fps/xinput_throttle.h"
 
 #include <cstddef>
 #include <memory>
@@ -51,14 +57,13 @@
 namespace p2sr {
 	class Client;
 
-	// a row of the performance group: what p2sr_performance switches.
+	// a row of the performance group, which p2sr_performance switches.
 	inline bool performance_row( std::size_t index ) noexcept {
 		return feature_table[ index ].m_group == feature_group_t::performance;
 	}
 
-	// a row Fixes owns and Fixes::apply reads: every performance row, and the
-	// fixes that aren't about performance, so p2sr_performance leaves them
-	// alone.
+	// a row Fixes::apply reads: every performance row, and the fixes that aren't about performance, which
+	// p2sr_performance leaves alone.
 	inline bool fixes_row( std::size_t index ) noexcept {
 		switch( static_cast< feature_t >( index ) ) {
 		case feature_t::hold_fov:
@@ -88,20 +93,13 @@ namespace p2sr {
 		}
 	}
 
-	// p2boost's performance fixes, owned together the way p2boost's Plugin
-	// owns them: install, remove, the enabled state of every performance row,
-	// and the render caches a new map leaves stale.
-	//
-	// p2boost installs from its server plugin's Load. the client's core loads
-	// before the engine, so start( ) only listens for the first frame event;
-	// that call, on the game thread, refreshes the modules, connects the
-	// interfaces and installs every fix (install_game_thread). each fix fails
-	// closed: what didn't install stays unavailable and its reason is listed.
-	// p2boost's plugin callbacks map to events (fixes.cpp, on_* below).
+	// every fix, owned together: installing and removing them, switching each to its row, and clearing the
+	// render caches a new map makes stale. the client loads before the engine, so start( ) only waits for
+	// the first frame, and installs everything then, on the game thread. what can't install stays off, and
+	// its reason is listed.
 	class Fixes {
 	public:
-		// room for every fix's reason: on an OS where most aren't ported
-		// yet, each still says why.
+		// room for a reason for every fix: on Linux most of them say they aren't ported yet.
 		static constexpr std::size_t max_problems{ 40 };
 
 		using installed_fn_t       = void ( * )( Client& client );
@@ -111,19 +109,27 @@ namespace p2sr {
 
 		// what the client lends the fixes; every call is on the game thread.
 		struct host_t {
-			Client*              m_client;           // its rows, which p2sr_performance reads and sets
-			installed_fn_t       m_installed;        // after install_game_thread, to read available( )
-			set_performance_fn_t m_set_performance;  // every performance row to values at once (p2sr_performance)
-			FrameMetrics*
-			    m_metrics;  // the client's frame trace (p2sr_trace); the shadow cache adds its work. may be null
-			LoadHooks*
-			    m_load_hooks;  // the engine's load calls (frontend/load_hooks.h): whether a load runs. may be null
+			// whose rows p2sr_performance reads and sets.
+			Client* m_client;
 
-			// after a hand-over later than install_game_thread, to read available( ) again; problem says why
-			// partner_view_fps stays off, or null
+			// called once everything installed, to read available( ).
+			installed_fn_t m_installed;
+
+			// sets every performance row at once, for p2sr_performance.
+			set_performance_fn_t m_set_performance;
+
+			// the client's frame trace (p2sr_trace), which the shadow cache adds its work to. may be null.
+			FrameMetrics* m_metrics;
+
+			// says whether a load runs. may be null.
+			LoadHooks* m_load_hooks;
+
+			// called when the display came after everything installed, to read available( ) again. problem says why
+			// partner_view_fps stays off, or is null.
 			display_handed_fn_t m_display_handed;
-			development_fn_t
-			    m_development;  // asked before p2sr_coop_spawn_test turns on; false refuses it. may be null
+
+			// asked before a development command acts: false refuses it. may be null.
+			development_fn_t m_development;
 		};
 
 		~Fixes( );
@@ -131,15 +137,15 @@ namespace p2sr {
 		Fixes( const Fixes& )            = delete;
 		Fixes& operator=( const Fixes& ) = delete;
 
-		// listen for the first frame. events belong to the client and outlive
-		// the fixes. false when this OS has no fix signatures.
+		// waits for the first frame. events belong to the client and outlive the fixes. false while other
+		// fixes run.
 		bool start( Events& events, const host_t& host );
 
-		// removes every fix and command; safe to call twice. the game's own
-		// client shutdown already does this while its modules are loaded.
+		// takes out every fix and command. safe to call twice: the game's own shutdown does it first, while
+		// the modules are still loaded.
 		void remove( );
 
-		// install_game_thread ran.
+		// the first frame came, and everything that can install did.
 		bool installed( ) const noexcept {
 			return m_installed;
 		}
@@ -147,26 +153,22 @@ namespace p2sr {
 		// the row's fix installed on this build.
 		bool available( feature_t which ) const noexcept;
 
-		// switch every fix to its row: values holds each active row's value
-		// and 0 for every inactive one (Client::apply_enabled_state).
+		// switches every fix to its row. values holds 0 for every row that isn't active
+		// (Client::apply_enabled_state).
 		void apply( const feature_values_t& values ) noexcept;
 
-		// the display adjustments' hooks (platform/display_hooks.h), which
-		// partner_view_fps's picture reuse and the depth reuse's Reset drop
-		// need: display once they attached to the device, null when they
-		// never will. they reach the fixes when both are in (DisplayHandover);
-		// a hand-over after install_game_thread tells the host.
+		// hands over the display adjustments' hooks (platform/display_hooks.h) once they are on the device,
+		// or null when they never will be. partner_view_fps and the depth reuse need them. when everything
+		// has installed already, the host is told too.
 		void attach_display( DisplayHooks* display );
 
-		// the display adjustments come out before the fixes at quit: the
-		// fixes give their hooks back first, as p2boost's Plugin::Unload does.
+		// gives the display adjustments' hooks back, as they come out before the fixes at quit.
 		void release_display( );
 
-		// caches whose contents a new map can leave stale.
+		// drops what the render caches hold, after a new map or a display change.
 		void invalidate_render_caches( ) noexcept;
 
-		// a savestate is about to run: the multicore rendering fix
-		// leaves mat_queue_mode alone until it did.
+		// while a savestate is on its way, the multicore fix leaves mat_queue_mode alone.
 		void hold_render_threading( bool hold ) noexcept {
 			m_hold_render_threading = hold;
 		}
@@ -174,20 +176,17 @@ namespace p2sr {
 		// what one fix has done so far, for p2sr_feature; empty when nothing.
 		void describe( feature_t which, char* out, std::size_t size ) const;
 
-		// p2sr_performance and the settings' switch for every performance
-		// row: off remembers each row's value and switches them off, on
-		// brings back what off remembered (else the defaults). only once
-		// installed( ).
+		// switches every performance row, for p2sr_performance and the settings. off remembers each row's
+		// value, and on brings those back, or the defaults without any. only once installed( ).
 		void set_performance( bool on );
 
-		// a performance row was set by hand (p2sr_feature): p2sr_performance 1
-		// brings back the defaults, not what p2sr_performance 0 remembered.
+		// a performance row was set by hand (p2sr_feature), so switching them on again brings back the
+		// defaults instead of the remembered values.
 		void forget_saved_performance( ) noexcept {
 			m_performance_off = false;
 		}
 
-		// what the presenting thread reports to Low latency's pacing;
-		// the client hands it to the render hook.
+		// what the thread that presents tells Low latency's pacing. the client hands it to the render hook.
 		present_timing_t& present_timing( ) noexcept {
 			return m_frame_limiter.present_timing( );
 		}
@@ -206,10 +205,9 @@ namespace p2sr {
 			return m_raw_mouse;
 		}
 
-		// the stock crosshair's parts a custom one draws in place of:
-		// its dots while a custom crosshair is on, its portal brackets while
-		// a custom quickhud is; and the window height crosshair_pixels'
-		// pixels are of (Scale with resolution; 0: screen pixels).
+		// hides the parts of the stock crosshair that a custom one replaces: its dots, and its portal
+		// brackets under a custom quickhud. reference_height is the window height crosshair_pixels counts
+		// in, or 0 for screen pixels.
 		void stock_crosshair( bool hide_dots, bool hide_brackets, int reference_height );
 
 		// install failures, fixed strings, for p2sr_status.
@@ -224,17 +222,22 @@ namespace p2sr {
 	private:
 		static Fixes* m_instance;
 
-		// p2boost's plugin callbacks, from the client's events.
-		static void on_frame( void* context, const frame_event_t& event );
-		static void on_map_loaded( void* context, const map_loaded_event_t& event );
-		static void on_level_end( void* context, const level_end_event_t& event );
-		static void on_player_spawn( void* context, const player_spawn_event_t& event );
-		static void on_restart( void* context, const restart_event_t& event );
-		static void on_level_start( void* context, const level_start_event_t& event );
-		static void on_cm_timer_start( void* context, const cm_timer_start_event_t& event );
-		static void on_client_shutdown( void* context, const client_shutdown_event_t& event );
+		// the client's events.
+		void on_frame( const frame_event_t& event );
+		void on_map_loaded( const map_loaded_event_t& event );
+		void on_level_end( const level_end_event_t& event );
+		void on_player_spawn( const player_spawn_event_t& event );
+		void on_restart( const restart_event_t& event );
+		void on_level_start( const level_start_event_t& event );
+		void on_cm_timer_start( const cm_timer_start_event_t& event );
+		void on_client_shutdown( const client_shutdown_event_t& event );
 
-		// fixes_commands.cpp
+		// the fixes are in the game right now.
+		bool in_game( ) const noexcept {
+			return m_installed && !m_hooks_removed;
+		}
+
+		// the console commands (fixes_commands.cpp).
 		static void P2SR_CDECL PerformanceCommand( const sdk::CCommand& command );
 		static void P2SR_CDECL LoadsCommand( const sdk::CCommand& command );
 		static void P2SR_CDECL CoopSpawnTestCommand( const sdk::CCommand& command );
@@ -242,16 +245,19 @@ namespace p2sr {
 		static void P2SR_CDECL PacingTestCommand( const sdk::CCommand& command );
 		static void P2SR_CDECL LatencyTimingsCommand( const sdk::CCommand& command );
 
+		// whether any performance row does something now.
+		bool any_performance( ) const;
+
 		void performance_command( const sdk::CCommand& command );
 		void loads_command( const sdk::CCommand& command );
 
 		// the instance while its fixes are in the game, else null.
 		static Fixes* running( ) noexcept;
 
-		// asks the host's development gate; false: the command doesn't act.
+		// whether the host lets this development command act.
 		bool development_allowed( const char* command ) const;
 
-		// fixes_install.cpp: install_fixes and its steps, in their order.
+		// installing, in this order (fixes_install.cpp).
 		void        install_game_thread( );
 		void        add_commands( );
 		void        install_fixes( );
@@ -268,27 +274,34 @@ namespace p2sr {
 		void        remove_hooks( );
 		void        require( bool installed, const char* problem ) noexcept;
 
-		// fixes.cpp
+		// the steps of the public functions above (fixes.cpp).
 		void enforce_render_threading( ) noexcept;
 		void restore_render_threading( ) noexcept;
 		void describe_low_latency( char* out, std::size_t size ) const;
 		void describe_raw_mouse( char* out, std::size_t size ) const;
+		void set_dialogue_mute( bool enabled );
+		void set_viewmodel_shadow( bool hidden );
+		void set_splitscreen_fullscreen( bool enabled );
 
+		// how far along it is.
 		Events* m_events{ };
 		host_t  m_host{ };
 		bool    m_started{ };
 		bool    m_installed{ };
 		bool    m_hooks_removed{ };
 
+		// why each fix that isn't in stays off.
 		const char* m_problems[ max_problems ]{ };
 		std::size_t m_problem_count{ };
 
+		// the game.
 		portal2_modules_t      m_modules;
 		Portal2Interfaces      m_interfaces;
 		ConsoleCommandRegistry m_commands;
 		IDirect3DDevice9*      m_device{ };
 		DisplayHandover        m_display;
 
+		// the performance fixes.
 		FrameLimiter         m_frame_limiter;
 		ProjectedShadowCache m_shadow_cache;
 		FlashlightBuckets    m_flashlight_buckets;
@@ -300,8 +313,9 @@ namespace p2sr {
 		ShadowDepthReuse     m_shadow_depth_reuse;
 		PartnerView          m_partner_view;
 
+		// loads: the loading screen's own waits, and fps_max.
 		LoadScreenDelays m_load_screen_delays;
-		LoadUncap        m_load_uncap;  // fps_max during loads
+		LoadUncap        m_load_uncap;
 
 		// the game's cl_fov and cl_viewmodelfov resets on every load.
 		HoldFov m_hold_fov;
@@ -322,7 +336,8 @@ namespace p2sr {
 		ViewmodelShadow  m_viewmodel_shadow;
 		ViewmodelRestore m_viewmodel_restore;
 
-		// the input system's wait for input while the window isn't focused.
+		// the input system's wait while the window isn't focused, and the mouse read on a thread of its
+		// own.
 		NoFocusSleep m_no_focus_sleep;
 		RawMouse     m_raw_mouse;
 
@@ -338,9 +353,8 @@ namespace p2sr {
 		// the game's workshop downloads too big to read into memory.
 		UgcDownloadGuard m_ugc_download_guard;
 
-		// SourceAutoRecord's server fixes: heavy entities sent all
-		// the time, a coop partner kept through a failed Steam logon check,
-		// and entity slot serials kept off EHM or set on purpose.
+		// SourceAutoRecord's server fixes: heavy entities always sent, a coop partner kept through a failed
+		// Steam logon check, and entity slots' serials kept off EHM, or set on purpose.
 		HeavyEntities m_heavy_entities;
 		SteamLogon    m_steam_logon;
 		EntitySerials m_entity_serials;
@@ -361,7 +375,7 @@ namespace p2sr {
 		LoadTrace           m_load_trace;
 		const game_state_t* m_state{ };  // the last frame's, for the tick at map_loaded
 
-		// the values apply( ) set, read by the per-frame work.
+		// the multicore row, and whether a savestate holds it back.
 		bool m_multicore{ };
 		bool m_hold_render_threading{ };
 
@@ -369,7 +383,7 @@ namespace p2sr {
 		feature_values_t m_performance_saved{ };
 		bool             m_performance_off{ };
 
-		// mat_queue_mode forcing, as p2boost's Plugin keeps it.
+		// the forced mat_queue_mode: the last one seen, and the game's own to put back.
 		ConVar* m_queue_mode{ };
 		int     m_last_queue_mode{ -1 };
 		int     m_original_queue_mode{ -1 };

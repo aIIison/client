@@ -18,10 +18,13 @@ $platform = if ($IsLinux) { 'linux-x86' } else { 'win32' }
 $boot = if ($IsLinux) { 'p2sr' } else { 'p2sr.exe' }
 $core = if ($IsLinux) { 'p2sr_core.so' } else { 'p2sr_core.dll' }
 
+# find the build and check it is complete.
 if (-not $BuildDirectory) {
     $preset = if ($IsLinux) { 'linux-x86' } else { 'vs2022-x86' }
     $BuildDirectory = Join-Path $repo "build/$preset/$Configuration"
 }
+
+# the binaries.
 foreach ($name in $boot, $core, 'version.txt') {
     if (-not (Test-Path -LiteralPath (Join-Path $BuildDirectory $name))) {
         throw "$name was not found in $BuildDirectory; run scripts/build.ps1 first."
@@ -67,6 +70,7 @@ Copy-Item -LiteralPath (Join-Path $repo 'res/p2sr.png') -Destination $stage -For
 # adds the shortcuts that start it: install.sh (the applications menu
 # entries) on Linux, install.ps1 (desktop and Start menu) on Windows, where
 # Install.cmd runs it with a double-click.
+# pack the folder: tar keeps the executable bit, Windows gets a zip.
 if ($IsLinux) {
     Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'install.sh') -Destination $stage -Force
     & chmod +x (Join-Path $stage 'install.sh')

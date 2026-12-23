@@ -5,15 +5,14 @@
 #include <cstddef>
 #include <cstdint>
 
-// the server's data maps, which name every field an entity saves, and the
-// outputs found through them: the public SDK's datamap.h and entityoutput.h
-// (docs/re/map_triggers.md).
+// the server's data maps, which name every field an entity saves, and the outputs found through them: the
+// public SDK's datamap.h and entityoutput.h (docs/re/map_triggers.md).
 namespace p2sr::sdk {
 
 	struct datamap_t;
 
-	// what typedescription_t's input function is a member of. each compiler
-	// gives a pointer to a member its own size, and the fields after it follow.
+	// what typedescription_t's input function is a member of. each compiler gives a pointer to a member its own
+	// size, which moves the fields after it.
 	class input_target_t {};
 	using inputfunc_t = void ( input_target_t::* )( );
 

@@ -195,7 +195,7 @@ namespace p2sr::triggers {
 	// the upstream commit a base folder holds, kept as upstream_file next to
 	// its map files (util/upstream.h).
 	using upstream_commit_t = upstream::commit_t;
-	using upstream::is_commit;
+	using upstream::valid_commit;
 
 	inline constexpr const char* upstream_file{ upstream::manifest_file };
 

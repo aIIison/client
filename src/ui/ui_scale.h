@@ -4,25 +4,21 @@
 #include <atomic>
 #include <cstdint>
 
-// the interface scale: how many pixels one dp takes on the menus,
-// the screens and the HUD editor's own panels. A 1080-pixel-high screen is the
-// base, 1 px per dp. Above it the UI grows with the height (1440p 1.33,
-// 2160p 2), so a 16:9 screen always has the same 1920 dp of width and a menu
-// looks the same size at any resolution; the screens keep their side
-// panels and content at fixed widths, so a wider screen doesn't stretch them.
-// Below it the UI shrinks with the height down to 0.8 and the layouts make
-// room instead of the text getting smaller. The player's
-// Interface scale (Settings > General) picks a fixed 80% to 150% in place
-// of Auto. Either way a screen keeps at least the 900 dp of height the
-// layouts are built for. The HUD keeps its own scale (ui_hud_dp_ratio), so
-// the layouts and sizes players tuned stay as they were. Portable, no state
-// but the player's choice.
+// the interface scale: how many pixels one dp takes on the menus, the screens and the HUD editor's own
+// panels. it follows the screen's height, so a 16:9 screen always has the same 1920 dp of width and a
+// menu looks the same size at any resolution, unless the player picks a fixed scale.
 namespace p2sr {
+	// a screen this high is the base, 1 px per dp (1440p 1.33, 2160p 2).
 	inline constexpr float ui_base_height{ 1080.0f };
+
+	// Auto stops here, and the layouts make room instead of the text getting smaller. Below 720 pixels of height
+	// ui_layout_height still makes it smaller.
 	inline constexpr float ui_min_scale{ 0.8f };
+
+	// the dp of height the layouts are built for, which a screen always keeps.
 	inline constexpr float ui_layout_height{ 900.0f };
 
-	// the player's Interface scale in percent; 0 for Auto. Set on the game
+	// the player's Interface scale (Settings > General) in percent, 80 to 150; 0 for Auto. set on the game
 	// thread, read by the UI's frame.
 	inline std::atomic< std::int32_t > ui_scale_percent{ 0 };
 
@@ -31,6 +27,7 @@ namespace p2sr {
 		if( height <= 0.0f )
 			return 1.0f;
 
+		// the player's own scale, or the one that fits the height.
 		const float ratio = height / ui_base_height;
 		const float scale = percent > 0 ? static_cast< float >( percent ) / 100.0f : std::max( ui_min_scale, ratio );
 

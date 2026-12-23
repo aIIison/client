@@ -6,52 +6,41 @@
 
 namespace p2sr::game {
 
-	// everything fixes/ scans for: the performance fixes ported from p2boost
-	// (task 2.7). the values for the running OS are in
-	// fixes/signatures_windows.cpp and fixes/signatures_linux.cpp; a null
-	// signature means unavailable on that OS, and whatever needs it stays
-	// off. every value has a note in docs/re/fixes.md. the names and values
-	// are p2boost's game_profile.h fields, carried over unchanged.
+	// everything fixes/ scans for. the running OS' values are in signatures_windows.cpp and
+	// signatures_linux.cpp, each with a note in docs/re/fixes.md or the file named below. a null signature
+	// or a zero slot is unknown on that OS, and what needs it stays off.
 	struct fixes_signatures_t {
-		// frame limiter: the CEngine::Frame tail that clears the limiter's
-		// accumulated interval; the call site is xref_frame_complete into it,
-		// and the clear is frame_complete_length bytes (the signature holds
-		// them all). the CEngine holding that interval is in the register at
-		// frame_host_register (an offset into os::registers_t: esi on Windows,
-		// ebx on Linux), and frame_target_local is the target interval's local
-		// below ebp.
+		// the frame limiter: the end of CEngine::Frame, which clears the interval the limiter added up. the
+		// clear is xref_frame_complete into the signature and frame_complete_length bytes long, all of them
+		// in the signature.
 		const char*    frame_complete{ };
 		std::ptrdiff_t xref_frame_complete{ };
 		std::ptrdiff_t frame_complete_length{ };
+
+		// the register that holds the CEngine there, as an offset into os::registers_t, and how far below ebp the
+		// target interval is.
 		std::ptrdiff_t frame_host_register{ };
 		std::ptrdiff_t frame_target_local{ };
 
-		// the direct call in CEngine::Frame that hands that accumulated
-		// interval to the host frame as its frame time; the call is
-		// xref_frame_host_call into the signature. the limiter needs it to
-		// take the carried overshoot back out of the frame time.
+		// CEngine::Frame's direct call that hands the added-up interval to the host frame as its frame
+		// time. the limiter takes the overshoot it carried over back out of it there.
 		const char*    frame_host_call{ };
 		std::ptrdiff_t xref_frame_host_call{ };
 
-		// the precise wait and Low latency's pacing: the direct call
-		// in CEngine::Frame to its fps_max check (a thiscall taking the
-		// accumulated interval and the address of the target local, which it
-		// fills; it returns whether a frame runs), xref_frame_ready_call into
-		// the signature; the CEngine field (a double in tier0's
-		// Plat_FloatTime clock) that holds when CEngine::Frame last added the
-		// real time to that interval: this call's time; the field it also
-		// stores that time in (frame_current_time); and tier0's clock. null or
-		// 0 where they aren't known; both then stay off.
+		// the precise wait and Low latency's pacing: CEngine::Frame's direct call of its fps_max check, a
+		// thiscall given the interval and the address of the target local. it fills that in, and returns
+		// whether a frame runs.
 		const char*    frame_ready_call{ };
 		std::ptrdiff_t xref_frame_ready_call{ };
+
+		// when CEngine::Frame last added the real time to that interval, which is the time of this call: two
+		// CEngine fields hold it, as doubles on the clock of tier0's Plat_FloatTime.
 		std::ptrdiff_t frame_start_time{ };
 		std::ptrdiff_t frame_current_time{ };
 		const char*    float_time_export{ };
 
-		// projected shadow cache: the xref that loads CClientShadowMgr, its
-		// UpdateProjectedTexture and DestroyShadow vtable slots, and the
-		// direct call inside UpdateProjectedTexture that removes the handle
-		// from the dirty trees.
+		// the projected shadow cache: code that loads the CClientShadowMgr, two slots of its vtable, and
+		// the direct call in UpdateProjectedTexture that takes the handle out of the dirty trees.
 		const char*    shadow_manager{ };
 		std::ptrdiff_t xref_shadow_manager_object{ };
 		std::ptrdiff_t vmt_update_projected{ };
@@ -62,151 +51,136 @@ namespace p2sr::game {
 		const char*    flashlight_models{ };
 		std::ptrdiff_t xref_flashlight_models_global{ };
 
-		// ComputeShadowDepthTextures' call to the active depth-list builder,
-		// the builder itself, and the engine IShadowMgr global it uses.
+		// ComputeShadowDepthTextures' call of the function that builds the active depth list, that
+		// function, and the engine's IShadowMgr global it uses.
 		const char*    active_shadow_depth_call{ };
 		std::ptrdiff_t xref_active_shadow_depth_call{ };
 		const char*    active_shadow_depth_list{ };
 		const char*    active_shadow_manager{ };
 		std::ptrdiff_t xref_active_shadow_manager_global{ };
 
-		// ComputeShadowDepthTextures' slot search (cmp against the depth-slot
-		// count); the operand is that count's offset in the shadow manager.
+		// ComputeShadowDepthTextures' search for a free depth slot. the operand is the slot count's offset
+		// in the shadow manager.
 		const char*    depth_slot_capacity{ };
 		std::ptrdiff_t xref_depth_slot_capacity{ };
 
-		// flashlight buckets: CShadowMgr::ClearAllFlashlightMaterialBuckets in
-		// full and the two RemoveAll calls in it.
+		// the flashlight buckets: the whole of CShadowMgr::ClearAllFlashlightMaterialBuckets, and its two
+		// RemoveAll calls.
 		const char*    flashlight_bucket_flush{ };
 		std::ptrdiff_t xref_flashlight_elements_remove_all{ };
 		std::ptrdiff_t xref_flashlight_sort_ids_remove_all{ };
 
-		// where the clear is inlined (Linux): flashlight_bucket_flush is then an
-		// inlined copy of the loop rather than the function, and
-		// flashlight_bucket_flush_second the other one. Each site is rewritten
-		// to push the shadow manager (the one-byte push opcode of the register
-		// it is in), call the fix's clear and jump to the function's epilogue,
-		// *_epilogue bytes from the site. Null on Windows, where the function
-		// is patched at its entry.
+		// Linux has that function inlined in two places, so flashlight_bucket_flush is one copy of its loop
+		// and flashlight_bucket_flush_second the other. each copy is rewritten to push the shadow manager,
+		// call the fix's clear and jump to its function's epilogue. all null on Windows.
 		const char*    flashlight_bucket_flush_second{ };
-		std::ptrdiff_t flashlight_bucket_flush_epilogue{ };
+		std::ptrdiff_t flashlight_bucket_flush_epilogue{ };  // how far each copy's epilogue is from it
 		std::ptrdiff_t flashlight_bucket_flush_second_epilogue{ };
-		std::ptrdiff_t flashlight_bucket_flush_push{ };
+		std::ptrdiff_t flashlight_bucket_flush_push{ };  // the one-byte push of the manager's register
 
-		// xinput throttle: inputsystem PollXDevices' indirect XInputGetState
-		// call; the operand is the stored function pointer's address.
+		// xinput_throttle: the input system's indirect XInputGetState call in PollXDevices. the operand is
+		// where the function's pointer is stored.
 		const char*    xinput_get_state_call{ };
 		std::ptrdiff_t xref_xinput_get_state_pointer{ };
 
-		// no_focus_sleep: the input system's interface and
-		// CInputSystem::SleepUntilInput( max sleep ms )'s slot in its vtable,
-		// which the fix replaces.
+		// no_focus_sleep: the input system's interface, and the slot of its SleepUntilInput( longest sleep
+		// in ms ), which the fix replaces.
 		const char* input_system_interface{ };
 		std::size_t sleep_until_input_slot{ };
 
-		// occlusion skip: RecomputeOccluderEdgeList loading host_state's
-		// worldbrush (and its numoccluders offset), and the client's only
-		// call to ExtractOccludedRenderables with the callee's signature.
+		// occlusion_skip: RecomputeOccluderEdgeList loading host_state's worldbrush, and with it the offset
+		// of its numoccluders. then the client's only call of ExtractOccludedRenderables, and that
+		// function.
 		const char*    world_occluder_count{ };
 		std::ptrdiff_t xref_world_brush_pointer{ };
 		const char*    occluded_renderables_call{ };
 		std::ptrdiff_t xref_occluded_renderables_call{ };
 		const char*    occluded_renderables{ };
 
-		// vgui screen shadow skip: C_VGuiScreen::DrawModel (one vtable entry)
-		// and the g_CurrentViewID store in SetupCurrentView.
+		// vgui_shadow_skip: C_VGuiScreen::DrawModel, which has one vtable entry, and SetupCurrentView's
+		// store of g_CurrentViewID.
 		const char*    vgui_screen_draw_model{ };
 		const char*    current_view_id_store{ };
 		std::ptrdiff_t xref_current_view_id{ };
 
-		// CViewRender::Render; its address is vtable slot vmt_view_render, and
-		// RenderView and UpdateShadowDepthTexture are slots relative to it.
+		// CViewRender::Render, which finds the vtable: it is slot vmt_view_render of it. RenderView and
+		// UpdateShadowDepthTexture are other slots of the same one.
 		const char*    view_render{ };
 		std::ptrdiff_t vmt_view_render{ };
 		std::ptrdiff_t vmt_render_view{ };
 		std::ptrdiff_t vmt_update_shadow_depth{ };
 
-		// CViewRender's per-view prologue reading gpGlobals->framecount.
+		// where CViewRender reads gpGlobals->framecount before each view.
 		const char*    globals_frame{ };
 		std::ptrdiff_t xref_globals_pointer{ };
 
-		// partner view: GetSplitScreenViewPlayer with its local-slot mask and
-		// remote-player table operands.
+		// partner_view_fps: GetSplitScreenViewPlayer, whose operands are the local slots' mask and the
+		// table of remote players.
 		const char*    split_view_player{ };
 		std::ptrdiff_t xref_split_view_local_mask{ };
 		std::ptrdiff_t xref_split_view_remote_players{ };
 
-		// queued frames: CMaterialSystem's EndFrame and BeginFrame, the queued
-		// render context's constructor (null where the build inlines it, and
-		// the layout names CreateRenderContext's slot instead), the function
-		// holding the render-data stack index and stacks (LockRenderData on
-		// Windows, the render-data allocator on Linux), and CMemoryStack's
-		// Init and Term.
+		// frame_queue_depth: CMaterialSystem's EndFrame and BeginFrame, and CMemoryStack's Init and Term.
 		const char* materials_end_frame{ };
 		const char* materials_begin_frame{ };
-		const char* materials_queued_context_ctor{ };
-		const char* materials_lock_render_data{ };
 		const char* materials_memory_stack_init{ };
 		const char* materials_memory_stack_term{ };
 
-		// CMaterialSystem::ForceSingleThreaded, which a save, a load or a
-		// config change calls outside EndFrame; queued frames detours it to
-		// drain the ring first. the prologue is the byte count the detour moves.
+		// the queued render context's constructor. null where the build inlines it: the material system's layout
+		// then names CreateRenderContext's slot instead.
+		const char* materials_queued_context_ctor{ };
+
+		// the function that holds the render data's stacks and which one is current: LockRenderData on Windows,
+		// the render data's allocator on Linux.
+		const char* materials_lock_render_data{ };
+
+		// CMaterialSystem::ForceSingleThreaded, which a save, a load or a config change calls outside
+		// EndFrame. the queue is detoured into it to empty itself first. the prologue is how many bytes the
+		// detour moves.
 		const char* materials_force_single_threaded{ };
 		std::size_t materials_force_single_threaded_prologue{ };
 
-		// IMaterialSystem::CacheUsedMaterials' vtable slot; the material cache
-		// flush runs ForceSingleThreaded before it. 0: not ported.
+		// material_cache_flush: the slot of IMaterialSystem::CacheUsedMaterials. the fix runs
+		// ForceSingleThreaded before it.
 		std::size_t materials_cache_used_slot{ };
 
-		// the engine keeps the material system's current render context in a
-		// thread-local slot it allocated from the OS; queued frames switches it
-		// the way EndFrame does, and waits on a job's completion event. these
-		// name the OS module and its exports for that, so the fix calls the
-		// same functions the engine does without OS code in fixes/.
-		// Windows: kernel32's TlsGetValue, TlsSetValue and WaitForSingleObject.
-		// Linux: the dynamic linker's __tls_get_addr (tls_address_export),
-		// which gives the slot's address on this thread, and tier0's
-		// CThreadSyncObject::Wait (event_wait_export) and g_pMemAlloc
-		// (mem_alloc_export), which frees the private context
-		// CreateRenderContext allocated.
+		// the material system's current render context is in a thread-local slot the engine got from the
+		// OS. the queue switches it as EndFrame does, and waits for a job's completion event, through the
+		// same functions of this module as the engine. on Windows they are kernel32's.
 		const char* thread_module{ };
 		const char* tls_get_value_export{ };
 		const char* tls_set_value_export{ };
 		const char* wait_for_object_export{ };
+
+		// on Linux: the dynamic linker's __tls_get_addr, which gives the slot's address on this thread, then
+		// tier0's CThreadSyncObject::Wait, and its g_pMemAlloc, which frees the context CreateRenderContext made.
 		const char* tls_address_export{ };
 		const char* event_wait_export{ };
 		const char* mem_alloc_export{ };
 
-		// hold_fov (docs/re/fov.md): the client's split-screen layout
-		// update writes the split-screen config's FOV (90 outside split
-		// screen) into cl_fov each time the local player is created or
-		// removed. MSVC inlines it twice: fov_layout_add (also VGui startup,
-		// screen size changes and OnSplitScreenStateChanged) and
-		// fov_layout_remove; GCC keeps one function, fov_layout_add, and
-		// fov_layout_remove is null. in each copy, within fov_search_length
-		// bytes of its start, fov_cvar_ref is a lazy ConVarRef construction
-		// (name and ref operands at the xrefs; the one named "cl_fov" counts)
-		// and fov_write the SetValue( float ) call through that ref (operand
-		// at xref_fov_write_ref, the call from fov_write_call to the
-		// signature's end). fov_write_skip replaces that call: the same number
-		// of bytes, leaving the stack as the call would.
+		// hold_fov (docs/re/fov.md): the client's split-screen layout update, which writes the split-screen
+		// config's FOV (90 outside split screen) into cl_fov whenever the local player is created or
+		// removed. MSVC inlines it twice, _add and _remove. GCC keeps one function: _add, with _remove
+		// null.
 		const char*    fov_layout_add{ };
 		const char*    fov_layout_remove{ };
-		std::ptrdiff_t fov_search_length{ };
+		std::ptrdiff_t fov_search_length{ };  // how far into each copy to look for the rest
+
+		// the ConVarRef built on first use, with its name and itself as operands. of several matches, the one
+		// named "cl_fov" counts.
 		const char*    fov_cvar_ref{ };
 		std::ptrdiff_t xref_fov_cvar_name{ };
 		std::ptrdiff_t xref_fov_cvar_ref{ };
+
+		// the SetValue( float ) through that ConVarRef: its call goes from fov_write_call to the signature's end.
+		// fov_write_skip replaces the call, is as long, and leaves the stack as the call would.
 		const char*    fov_write{ };
 		std::ptrdiff_t xref_fov_write_ref{ };
 		std::ptrdiff_t fov_write_call{ };
 		const char*    fov_write_skip{ };
 
-		// hold_viewmodel_fov (docs/re/fov.md): the same update's write
-		// of the viewmodel FOV (50 outside split screen) into
-		// cl_viewmodelfov, found the same way in the same copies and the same
-		// fov_search_length: the construction named "cl_viewmodelfov" and the
-		// SetValue( float ) through its ref.
+		// hold_viewmodel_fov (docs/re/fov.md): the same update's write of the view model's FOV (50 outside
+		// split screen) into cl_viewmodelfov, found the same way in the same copies.
 		const char*    viewmodel_fov_cvar_ref{ };
 		std::ptrdiff_t xref_viewmodel_fov_cvar_name{ };
 		std::ptrdiff_t xref_viewmodel_fov_cvar_ref{ };
@@ -215,64 +189,49 @@ namespace p2sr::game {
 		std::ptrdiff_t viewmodel_fov_write_call{ };
 		const char*    viewmodel_fov_write_skip{ };
 
-		// hide_coop_score (docs/re/coop_hud.md): the coop score
-		// panel's draw test, CHudMultiplayerBasicInfo::ShouldDraw. it is in
-		// exactly one vtable slot (its CHudElement base's), which the fix
-		// replaces.
+		// hide_coop_score (docs/re/coop_hud.md): the coop score panel's draw test,
+		// CHudMultiplayerBasicInfo::ShouldDraw. it has one vtable slot, its CHudElement base's, which the
+		// fix replaces.
 		const char* coop_score_should_draw{ };
 
-		// stock_cm_timer (docs/re/cm_hud.md): the challenge mode timer
-		// panel's draw test, CHUDChallengeStats::ShouldDraw. it is in exactly
-		// one vtable slot (its primary vtable, CHudElement's), which the row
-		// replaces.
+		// stock_cm_timer (docs/re/cm_hud.md): the challenge mode timer panel's draw test,
+		// CHUDChallengeStats::ShouldDraw. it has one vtable slot, in the primary vtable (CHudElement's).
 		const char* cm_stats_should_draw{ };
 
-		// hide_sar_chat (docs/re/coop_hud.md): CHudChat's handler of
-		// the SayText2 user message, a player's chat line. it is in exactly
-		// one vtable slot (CHudChat's), which the fix replaces.
+		// hide_sar_chat (docs/re/coop_hud.md): CHudChat's handler of the SayText2 user message, a player's
+		// chat line. it has one vtable slot, which the fix replaces.
 		const char* chat_say_text2{ };
 
-		// ugc_download_guard (docs/re/steam_ugc.md): the stock
-		// game's workshop sync, detoured at a prologue. the workshop
-		// manager's per-frame update, which runs its file request manager
-		// (every download) and its query queue (every details query); and a
-		// file request's handler of a finished download, the fallback when
-		// the update isn't found.
+		// ugc_download_guard (docs/re/steam_ugc.md): the workshop manager's update of each frame, which
+		// runs every download and every query for details. and, for when that isn't found, a file request's
+		// handler of a finished download. both are detoured at their prologue.
 		const char* ugc_workshop_update{ };
 		std::size_t ugc_workshop_update_prologue{ };
 		const char* ugc_download_finished{ };
 		std::size_t ugc_download_finished_prologue{ };
 
-		// help text in full (docs/re/console.md): the whole format
-		// "%-80s - %.80s\n" a description is printed with, in the engine and
-		// in vstdlib. help_format_full ("%s\n") replaces its last part, from
+		// the console's help text in full (docs/re/console.md): the format "%-80s - %.80s\n" that prints a
+		// description, in the engine and in vstdlib. help_format_full ("%s\n") replaces it from
 		// help_format_text on.
 		const char* help_format{ };
 		std::size_t help_format_text{ };
 		const char* help_format_full{ };
 
-		// no_weapon_sway (docs/re/viewmodel.md): the client's
-		// C_BaseViewModel::CalcViewModelLag, which moves the view model
-		// behind the view as it turns. view_model_lag_return replaces the
-		// function's first bytes while the row is on: a return that pops
-		// what the caller pushed (ret 0xc on MSVC's thiscall, ret on GCC's
-		// cdecl).
+		// no_weapon_sway (docs/re/viewmodel.md): C_BaseViewModel::CalcViewModelLag, which moves the view
+		// model behind the view as it turns. view_model_lag_return goes over its first bytes: a return that
+		// pops what the caller pushed (12 bytes for MSVC's thiscall, none for GCC's cdecl).
 		const char* view_model_lag{ };
 		const char* view_model_lag_return{ };
 
-		// no_viewmodel_shadow: CClientShadowMgr::AddShadowToReceiver
-		// ( handle, renderable, receiver type ), detoured at its prologue
-		// while the row is on.
+		// no_viewmodel_shadow: CClientShadowMgr::AddShadowToReceiver( handle, renderable, receiver type ),
+		// detoured while the row is on.
 		const char* shadow_add_to_receiver{ };
 		std::size_t shadow_add_to_receiver_prologue{ };
 
-		// fix_viewmodel: the server's CBasePlayer::CreateViewModel(
-		// index ), which makes the player's view model in that slot unless
-		// the player already has one; the operand at
-		// xref_player_view_models is the offset of the player's view model
-		// handles, the one at xref_server_entity_list the server's entity
-		// list it looks them up in. A new view model has no model until the
-		// held weapon's CBaseCombatWeapon::SetViewModel gives it one.
+		// fix_viewmodel: the server's CBasePlayer::CreateViewModel( index ), which makes that view model
+		// unless the player has it. its operands are the offset of the player's view model handles and the
+		// server's entity list. a new view model has no model until the held weapon's SetViewModel gives it
+		// one.
 		const char*    player_create_view_model{ };
 		std::ptrdiff_t xref_player_view_models{ };
 		std::ptrdiff_t xref_server_entity_list{ };
@@ -287,110 +246,86 @@ namespace p2sr::game {
 		// slot, which the fix replaces.
 		const char* entity_list_on_remove{ };
 
-		// keep_steam_logon (docs/re/server_fixes.md): the engine's
-		// CSteam3Server helper that drops a client Steam denied or kicked
-		// (detoured at its prologue), and the code that sets up
-		// CSteam3Client's ClientGameServerDeny_t callback, whose vtable
-		// operand is at xref_steam_client_deny_vtable; its Run( param ) slot
-		// is steam_callback_run_slot.
-		const char*    steam_server_deny{ };
-		std::size_t    steam_server_deny_prologue{ };
+		// keep_steam_logon (docs/re/server_fixes.md): the CSteam3Server helper that drops a client Steam
+		// denied or kicked, detoured at its prologue.
+		const char* steam_server_deny{ };
+		std::size_t steam_server_deny_prologue{ };
+
+		// the code that sets up CSteam3Client's ClientGameServerDeny_t callback, with that callback's vtable as an
+		// operand, and the slot of its Run( param ).
 		const char*    steam_client_deny_callback{ };
 		std::ptrdiff_t xref_steam_client_deny_vtable{ };
 		std::size_t    steam_callback_run_slot{ };
 
-		// frametime_uncap (docs/re/frametime.md): the engine's
-		// Host_AccumulateTime, where it keeps the unclamped frame time and
-		// then holds the frame time between 1 ms and 100 ms. the floor's load
-		// is frametime_floor_load bytes into the match, and the floor's
-		// operand (the address of the double 0.001: the load's on Windows,
-		// the comparison's on Linux) is at xref_frametime_floor.
-		// frametime_floor_skip goes over that load: a short jump past the
-		// floor to the frame time's store, so the clamp keeps its ceiling
-		// only.
+		// frametime_uncap (docs/re/frametime.md): Host_AccumulateTime, where it holds the frame time
+		// between 1 ms and 100 ms. frametime_floor_skip goes over the code that loads the 1 ms: a short
+		// jump to where the frame time is stored, so only the ceiling stays.
 		const char*    frametime_floor{ };
 		std::size_t    frametime_floor_load{ };
-		std::ptrdiff_t xref_frametime_floor{ };
+		std::ptrdiff_t xref_frametime_floor{ };  // the double 0.001: the load's operand, or on Linux the comparison's
 		const char*    frametime_floor_skip{ };
 
-		// coop_spawn_fix (docs/re/coop_spawn.md). the server's
-		// CPortal_Player constructor, whose vtable operand is at
-		// xref_portal_player_vtable, and that vtable's PhysicsSimulate and
-		// PlayerRunCommand slots.
+		// coop_spawn_fix (docs/re/coop_spawn.md): the server's CPortal_Player constructor, with the class's
+		// vtable as an operand, and two slots of that vtable.
 		const char*    portal_player_constructor{ };
 		std::ptrdiff_t xref_portal_player_vtable{ };
 		std::size_t    player_physics_simulate_slot{ };
 		std::size_t    player_run_command_slot{ };
 
-		// the client's CPrediction (VClientPrediction001) slot
-		// PreEntityPacketReceived, and the engine's CL_PreprocessEntities
-		// call site: GetBaseLocalClient's call at its start, and the client
-		// state's command_ack, last_command_ack and m_nServerTick offsets as
-		// the operands at the xref_ offsets into the match.
+		// the slot of PreEntityPacketReceived in the client's prediction. then the engine's
+		// CL_PreprocessEntities, from a call of GetBaseLocalClient on, whose operands are the offsets of
+		// three fields of the client state.
 		std::size_t    prediction_packet_slot{ };
 		const char*    client_state_acks{ };
 		std::ptrdiff_t xref_client_state_command_ack{ };
 		std::ptrdiff_t xref_client_state_last_command_ack{ };
 		std::ptrdiff_t xref_client_state_server_tick{ };
 
-		// ss_fullscreen_active (docs/re/splitscreen.md): the client's
-		// split-screen layout, ComputeSplitscreenRendererViewports( count,
-		// x, y, width, height ), from its start: the bytes the detour moves
-		// (whole instructions, nothing relative), and its first store, of
-		// the whole screen's x, whose address operand follows the two slots'
-		// viewports.
+		// ss_fullscreen_active (docs/re/splitscreen.md): the client's split-screen layout,
+		// ComputeSplitscreenRendererViewports( count, x, y, width, height ), detoured at its prologue. its
+		// first store is of the whole screen's x, whose address comes right after the two slots' viewports.
 		const char*    splitscreen_layout{ };
 		std::size_t    splitscreen_layout_prologue{ };
 		std::ptrdiff_t xref_splitscreen_full_rect{ };
 
-		// crosshair_pixels (docs/re/crosshair.md): the quickinfo panel's
-		// ApplySchemeSettings (one vtable slot), and the stores of its
-		// crosshair sizes, whose displacements are the fields' offsets: the
-		// dots' distance from the centre, the brackets' x and y offsets and
-		// the brackets' draw scale.
+		// crosshair_pixels (docs/re/crosshair.md): the quickinfo panel's ApplySchemeSettings, which has one
+		// vtable slot, and its stores of the crosshair's sizes, whose operands are the fields' offsets.
 		const char*    crosshair_apply_scheme{ };
-		std::ptrdiff_t xref_crosshair_dot_gap{ };
+		std::ptrdiff_t xref_crosshair_dot_gap{ };  // from the centre to each dot
 		std::ptrdiff_t xref_crosshair_bracket_x{ };
 		std::ptrdiff_t xref_crosshair_bracket_y{ };
 		std::ptrdiff_t xref_crosshair_bracket_scale{ };
 
-		// custom_crosshair (docs/re/crosshair.md): the quickinfo
-		// panel's helper that draws the stock crosshair's dots, from its
-		// start, and the bytes the detour moves.
+		// custom_crosshair (docs/re/crosshair.md): the quickinfo panel's helper that draws the stock
+		// crosshair's dots, detoured at its prologue.
 		const char* crosshair_dots{ };
 		std::size_t crosshair_dots_prologue{ };
 
-		// the server plugin block (docs/re/server_plugins.md): in the
-		// engine's CServerPlugin::LoadPlugins, the call that loads the
-		// plugin one addons/*.vdf names, xref_server_plugin_load_call into
-		// the match, and that callee, CServerPlugin::LoadPlugin, from its
-		// start.
+		// the server plugin block (docs/re/server_plugins.md): the call in CServerPlugin::LoadPlugins that
+		// loads the plugin an addons/*.vdf names, and what it calls, CServerPlugin::LoadPlugin.
 		const char*    server_plugin_load_call{ };
 		std::ptrdiff_t xref_server_plugin_load_call{ };
 		const char*    server_plugin_load{ };
 
-		// no_minor_angle_decay and no_small_angle_decay
-		// (docs/re/angle_decay.md): the client's C_Paint_Input::ApplyMouse
-		// from its entry, detoured with apply_mouse_prologue bytes moved,
-		// through its two calls that find the player's up vector (the local
-		// player at apply_mouse_local_player_call, its portal-local data at
-		// apply_mouse_portal_local_call, the vector portal_local_up into
-		// it); and in it, the pitch's arc cosine call, xref_apply_mouse_acos
-		// into apply_mouse_acos (none on Linux, whose game calls acosf in
-		// float itself). small_angle_decay_min_pitch: the pitch the small fix
-		// holds only past (SAR's Windows rule, 0 on Linux).
+		// no_minor_angle_decay and no_small_angle_decay (docs/re/angle_decay.md): the client's
+		// C_Paint_Input::ApplyMouse, detoured at its prologue. two calls in it find the player's up vector:
+		// one for the local player, one for the player's portal-local data, which holds the vector at
+		// portal_local_up.
 		const char*    apply_mouse{ };
 		std::size_t    apply_mouse_prologue{ };
 		std::ptrdiff_t apply_mouse_local_player_call{ };
 		std::ptrdiff_t apply_mouse_portal_local_call{ };
 		std::ptrdiff_t portal_local_up{ };
+
+		// the arc cosine call for the pitch, in ApplyMouse. none on Linux, whose game computes it in float itself.
 		const char*    apply_mouse_acos{ };
 		std::ptrdiff_t xref_apply_mouse_acos{ };
-		float          small_angle_decay_min_pitch{ };
 
-		// p2sr_angle_decay_test's input object (C_Paint_Input): the client's
-		// IInput* global, read by CHLClient's input forwarders, xref_client_input
-		// into client_input; ApplyMouse is its vtable's apply_mouse_slot.
+		// the small fix holds the pitch only past this: SAR's rule on Windows, 0 on Linux.
+		float small_angle_decay_min_pitch{ };
+
+		// p2sr_angle_decay_test's input object: the client's IInput global, as the functions of CHLClient
+		// that pass input on read it, and ApplyMouse's slot in its vtable.
 		const char*    client_input{ };
 		std::ptrdiff_t xref_client_input{ };
 		std::size_t    apply_mouse_slot{ };
@@ -402,9 +337,8 @@ namespace p2sr::game {
 	// the frame time floor Host_AccumulateTime clamps to: 1 ms, 1000 fps.
 	inline constexpr double frametime_floor_seconds{ 0.001 };
 
-	// ShadowReceiver_t SHADOW_RECEIVER_STUDIO_MODEL (the public SDK's
-	// clientshadowmgr.cpp): the receiver type of every studio model, the
-	// portal gun's view model among them.
+	// the shadow receiver type of every studio model, the portal gun's view model among them
+	// (SHADOW_RECEIVER_STUDIO_MODEL in the public SDK's clientshadowmgr.cpp).
 	inline constexpr int shadow_receiver_studio_model{ 2 };
 
 	// the portal gun's view model, as the engine names the model.

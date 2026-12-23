@@ -9,16 +9,14 @@
 
 namespace p2sr {
 
-	// in-world VGUI screens (C_VGuiScreen) are opaque renderables, so every
-	// flashlight shadow-depth pass draws them: DrawModel lays out and paints the
-	// whole panel tree, text and all, through vguimatsurface into a depth-only
-	// target. In the split-screen co-op lobby that was 3.2% of the main thread.
-	// Skipping them only in VIEW_SHADOW_DEPTH_TEXTURE views means a screen panel
-	// no longer occludes a projected light; the panels sit flush on walls.
-	// verifiers accept that for the co-op hub, where it was measured, but not
-	// for every map, so it acts only there.
+	// whether the skip acts on this map: only the co-op hub, both versions. verifiers accept it there, where it was
+	// measured (docs/performance.md) and the wall screens sit flush on the walls, but not for every map.
 	bool vgui_shadow_skip_map( const char* map ) noexcept;
 
+	// vgui_shadow_skip: leaves the in-world screens (C_VGuiScreen) out of the flashlights' shadow-depth passes.
+	//
+	// they are opaque renderables, so every pass laid out and painted the whole panel tree, text and all, into a
+	// depth-only target. skipped, a screen no longer blocks a projected light.
 	class VguiScreenShadowSkip {
 	public:
 		~VguiScreenShadowSkip( );
@@ -34,8 +32,7 @@ namespace p2sr {
 			return m_enabled.load( std::memory_order_relaxed );
 		}
 
-		// the map that is loading or loaded; the skip acts only on the maps
-		// vgui_shadow_skip_map allows.
+		// the map that is loading or loaded.
 		void set_map( const char* map ) noexcept {
 			m_map_allowed.store( vgui_shadow_skip_map( map ), std::memory_order_relaxed );
 		}
@@ -59,8 +56,11 @@ namespace p2sr {
 
 		static VguiScreenShadowSkip* m_instance;
 
-		VmtHook                      m_draw_model;
-		const int*                   m_current_view_id{ };
+		VmtHook m_draw_model;
+
+		// the client's g_CurrentViewID.
+		const int* m_current_view_id{ };
+
 		std::atomic_bool             m_enabled{ };
 		std::atomic_bool             m_map_allowed{ };
 		std::atomic< std::uint64_t > m_skipped{ };

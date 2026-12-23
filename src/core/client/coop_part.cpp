@@ -166,7 +166,7 @@ namespace p2sr {
 		connect_spawn_fix( );
 
 		// the host's mode.
-		m_coop_link.set_mode_listener( &Client::follow_host_mode, m_client );
+		m_coop_link.set_mode_listener( member_callback< &Client::apply_mode >, m_client );
 
 		// a restart: the host makes it, the guest hears the answer.
 		m_coop_link.set_restart_listener( coop_callback< &CoopPart::restart_for_guest >, m_client );
@@ -193,7 +193,7 @@ namespace p2sr {
 		fix.set_link( spawn );
 
 		// and what it gets.
-		m_coop_link.set_spawn_listener( &CoopSpawn::line_listener, &fix );
+		m_coop_link.set_spawn_listener( member_callback< &CoopSpawn::receive >, &fix );
 	}
 
 	// the host runs its own Restart, unless it is in a menu or loading.
@@ -261,8 +261,7 @@ namespace p2sr {
 			return;
 
 		// is this level a clean run?
-		const bool clean = cm::clears_cheat_mark( m_client->mode( ), m_client->game_state( ), map,
-		                                          cheats->GetInt( ) );
+		const bool clean = cm::clears_cheat_mark( m_client->mode( ), m_client->game_state( ), map, cheats->GetInt( ) );
 
 		if( !clean || !m_match_lobby.cheat_marked( ) )
 			return;

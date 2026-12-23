@@ -7,8 +7,8 @@
 
 namespace p2sr::sdk {
 
-	// CViewSetup, one view to render (the public SDK's view_shared.h;
-	// docs/re/fixes.md). plain data, so the same on both compilers.
+	// CViewSetup, one view to render (the public SDK's view_shared.h; docs/re/fixes.md). plain data, so the
+	// same on both compilers.
 	struct CViewSetup {
 		int          x;
 		int          m_nUnscaledX;

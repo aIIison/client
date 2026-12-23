@@ -5,9 +5,8 @@
 #include <cstdint>
 #include <string>
 
-// SHA-256 (FIPS 180-4) for the client's own checks: which mods are the
-// build's first-party ones, and anything else that needs a hash
-// nobody can steer, unlike CRC-32 (files.h).
+// SHA-256 (FIPS 180-4) for the client's own checks: which mods are the build's first-party ones, and anything
+// else that needs a hash nobody can steer, unlike CRC-32 (files.h).
 namespace p2sr {
 	using sha256_digest_t = std::array< std::uint8_t, 32 >;
 

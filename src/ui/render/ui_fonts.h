@@ -2,18 +2,14 @@
 
 #include <cstdint>
 
-// fallback faces for text the theme's fonts can't draw: Inter and
-// JetBrains Mono cover Latin, Greek and Cyrillic, so a Steam friend's name
-// in Chinese, Japanese, Korean or another script shows boxes. A font the OS
-// already has is loaded as a fallback face the first time text needs it;
-// nothing is shipped. Game thread.
+// fallback faces for text the theme's fonts can't draw: Inter and JetBrains Mono cover Latin, Greek and Cyrillic, so
+// a Steam friend's name in Chinese, Japanese, Korean or another script would show boxes. A font the OS already has
+// is loaded as a fallback face the first time text needs it; nothing is shipped. Game thread.
 namespace p2sr {
 	// the scripts a fallback face is looked for, as bits.
-	enum font_script_t : std::uint32_t {
-		font_script_cjk    = 1u << 0,  // Chinese, Japanese kana and kanji
-		font_script_hangul = 1u << 1,  // Korean
-		font_script_other  = 1u << 2,  // Arabic, Hebrew, Thai, Indic and the rest
-	};
+	inline constexpr std::uint32_t font_script_cjk{ 1u << 0 };     // Chinese, Japanese kana and kanji
+	inline constexpr std::uint32_t font_script_hangul{ 1u << 1 };  // Korean
+	inline constexpr std::uint32_t font_script_other{ 1u << 2 };   // Arabic, Hebrew, Thai, Indic and the rest
 
 	// the scripts of text (UTF-8) the theme's fonts lack, as bits. emoji
 	// and broken bytes count as none: no OS font draws them here.

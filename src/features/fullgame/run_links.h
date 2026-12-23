@@ -4,9 +4,8 @@
 #include <string>
 #include <vector>
 
-// the demo links in a speedrun.com run's comment. speedrun.com has
-// no attachments: runners link their demos, and the rules allow Google
-// Drive and MediaFire; Dropbox shows up too.
+// the demo links in a speedrun.com run's comment. speedrun.com has no attachments: runners link their demos,
+// and the rules allow Google Drive and MediaFire; Dropbox shows up too.
 namespace p2sr::run_demos {
 	enum class host_t : std::uint8_t {
 		drive_file,
@@ -23,8 +22,8 @@ namespace p2sr::run_demos {
 		std::string m_id;   // Drive: the file or folder id
 	};
 
-	// the links in text, in order, each once. a Steam link filter
-	// (steamcommunity.com/linkfilter/?u=...) counts as the link it wraps.
+	// the links in text, in order, each once. a Steam link filter (steamcommunity.com/linkfilter/?u=...) counts
+	// as the link it wraps.
 	std::vector< link_t > find_links( const std::string& text );
 
 	// whether text can be a Drive file or folder id.
@@ -33,11 +32,16 @@ namespace p2sr::run_demos {
 	// %XX escapes decoded; '+' stays.
 	std::string percent_decoded( const std::string& text );
 
-	// the URLs a link is fetched from.
-	std::string drive_file_url(
-	    const std::string& id );  // where drive.google.com/uc?export=download redirects to, without the redirect
-	std::string drive_folder_url( const std::string& id );  // the public folder view (not an API)
-	std::string dropbox_url( const std::string& url );      // dl=1: the file itself
+	// -- the URLs a link is fetched from --
+
+	// where drive.google.com/uc?export=download redirects to, without the redirect.
+	std::string drive_file_url( const std::string& id );
+
+	// the public folder view (not an API).
+	std::string drive_folder_url( const std::string& id );
+
+	// dl=1: the file itself.
+	std::string dropbox_url( const std::string& url );
 
 	// the file name at the end of a URL's path, decoded; empty for none.
 	std::string url_file_name( const std::string& url );

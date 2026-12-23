@@ -6,8 +6,7 @@
 #include <vector>
 
 namespace p2sr::leaderboard {
-	// fixed text sizes, terminating zero included; longer text is cut at a
-	// UTF-8 boundary.
+	// fixed text sizes, terminating zero included; longer text is cut at a UTF-8 boundary.
 	inline constexpr std::size_t max_name{ 64 };
 	inline constexpr std::size_t max_profile{ 24 };    // a SteamID64 as text
 	inline constexpr std::size_t max_map_id{ 16 };     // a Steam map id as text, e.g. "47458"
@@ -20,9 +19,8 @@ namespace p2sr::leaderboard {
 		old_boards,  // board.portal2.sr, the fallback
 	};
 
-	// a chapter of single player or coop challenge mode. with map_t and
-	// parse_chapters/parse_maps, only tests/test_boards.cpp reads these, to
-	// check the chamber table against the boards' own lists.
+	// a chapter of single player or coop challenge mode. with map_t and parse_chapters/parse_maps, only
+	// tests/test_boards.cpp reads these, to check the chamber table against the boards' own lists.
 	struct chapter_t {
 		std::int32_t m_id;
 		std::int32_t m_game_id;
@@ -51,8 +49,7 @@ namespace p2sr::leaderboard {
 		char         m_autorender_id[ max_video_id ];
 	};
 
-	// one place on a map's board: a single player run, or a coop run with two
-	// runners.
+	// one place on a map's board: a single player run, or a coop run with two runners.
 	struct board_entry_t {
 		std::int32_t m_score;         // centiseconds
 		std::int32_t m_rank;          // 1 is the world record; ties share a rank
@@ -73,8 +70,7 @@ namespace p2sr::leaderboard {
 		char         m_timestamp[ max_timestamp ];
 	};
 
-	// one of the player's runs from the changelog: every time they improved
-	// on a map, as the board accepted it.
+	// one of the player's runs from the changelog: every time they improved on a map, as the board accepted it.
 	struct change_t {
 		std::int64_t m_id;
 		char         m_map[ max_map_id ];
@@ -85,26 +81,23 @@ namespace p2sr::leaderboard {
 	// the most changelog entries asked for per map.
 	inline constexpr std::int32_t max_changes{ 64 };
 
-	// one segment of a run's mtrigger splits as the new boards read them from
-	// its demo: "<category> - <rule>", e.g. "Ricochet - Door Trigger",
-	// and the ticks from the split before (60 per second; they add up to the
+	// one segment of a run's mtrigger splits as the new boards read them from its demo: "<category> - <rule>",
+	// e.g. "Ricochet - Door Trigger", and the ticks from the split before (60 per second; they add up to the
 	// run's time).
 	struct segment_t {
 		char         m_name[ max_name ];
 		std::int32_t m_ticks;
 	};
 
-	// --- URLs ---
+	// -- URLs --
 
-	// base is the board's address without a trailing slash, e.g.
-	// "https://preview.portal2.sr". map and profile ids are passed as they
-	// come from the board (digits only); anything else gives an empty URL.
+	// base is the board's address without a trailing slash, e.g. "https://preview.portal2.sr". map and profile
+	// ids are passed as they come from the board (digits only); anything else gives an empty URL.
 	std::string sp_board_url( const char* base, const char* map );
 	std::string coop_board_url( const char* base, const char* map );
 	std::string demo_url( const char* base, std::int64_t demo_id );
 
-	// the player's PB on every map, and their changelog on one map (the
-	// newest max_changes).
+	// the player's PB on every map, and their changelog on one map (the newest max_changes).
 	std::string scores_url( const char* base, const char* profile );
 	std::string changelog_url( const char* base, const char* profile, const char* map );
 
@@ -115,10 +108,9 @@ namespace p2sr::leaderboard {
 	std::string old_chamber_url( const char* base, const char* map );
 	std::string old_demo_url( const char* base, std::int64_t changelog_id );
 
-	// --- parsing ---
-	// each takes a whole response body and replaces out. false (out empty)
-	// when the body isn't the expected JSON; entries missing a required field
-	// are skipped rather than failing the whole answer.
+	// -- parsing --
+	// each takes a whole response body and replaces out. false (out empty) when the body isn't the expected
+	// JSON; entries missing a required field are skipped rather than failing the whole answer.
 
 	bool parse_chapters( const char* body, std::size_t size, std::vector< chapter_t >& out );
 	bool parse_maps( const char* body, std::size_t size, std::vector< map_t >& out );
@@ -126,30 +118,27 @@ namespace p2sr::leaderboard {
 	bool parse_coop_board( const char* body, std::size_t size, std::vector< board_entry_t >& out );
 	bool parse_scores( const char* body, std::size_t size, std::vector< score_t >& out );
 
-	// newest first, as the board sends it; banned and unverified runs are
-	// left out, so they never count as a PB.
+	// newest first, as the board sends it; banned and unverified runs are left out, so they never count as a
+	// PB.
 	bool parse_changelog( const char* body, std::size_t size, std::vector< change_t >& out );
 
-	// /changelog/{id}/segments: run order, a segment's own splits in place
-	// of it when it lists them. "null" (the run's demo had no mtrigger data,
-	// or the boards haven't read it yet) is an answer: true, out empty.
+	// /changelog/{id}/segments: run order, a segment's own splits in place of it when it lists them. "null"
+	// (the run's demo had no mtrigger data, or the boards haven't read it yet) is an answer: true, out empty.
 	bool parse_segments( const char* body, std::size_t size, std::vector< segment_t >& out );
 
-	// a board timestamp ("2026-06-12T17:42:44", UTC) in unix seconds; 0 when
-	// it isn't one.
+	// a board timestamp ("2026-06-12T17:42:44", UTC) in unix seconds; 0 when it isn't one.
 	std::int64_t timestamp_seconds( const char* timestamp ) noexcept;
 
 	// the old boards' /chamber/{id}/json, sorted by rank.
 	bool parse_old_chamber( const char* body, std::size_t size, std::vector< board_entry_t >& out );
 
-	// --- demos and cache ---
+	// -- demos and cache --
 
 	// whether a download's first bytes are a demo's header (demos::demo_magic).
 	bool demo_header_valid( const void* data, std::size_t size ) noexcept;
 
-	// whether a cached answer fetched at fetched_at (unix seconds) is still
-	// fresh at now for a time-to-live in seconds. a fetch from the future
-	// (clock changed) is stale.
+	// whether a cached answer fetched at fetched_at (unix seconds) is still fresh at now for a time-to-live in
+	// seconds. a fetch from the future (clock changed) is stale.
 	bool cache_fresh( std::int64_t fetched_at, std::int64_t now, std::int64_t ttl ) noexcept;
 
 	// one file in the demo cache.
@@ -159,8 +148,8 @@ namespace p2sr::leaderboard {
 		std::int64_t  m_used;  // last use, any monotonic unit; older is smaller
 	};
 
-	// the files to delete, least recently used first, so the cache fits in
-	// limit bytes. keep is a path that must stay (the file just downloaded).
+	// the files to delete, least recently used first, so the cache fits in limit bytes. keep is a path that
+	// must stay (the file just downloaded).
 	std::vector< std::string > files_to_evict( std::vector< cached_file_t > files, std::uint64_t limit,
 	                                           const std::string& keep );
 }

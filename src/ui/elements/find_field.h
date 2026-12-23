@@ -8,11 +8,9 @@ namespace Rml {
 	class Context;
 }
 
-// Ctrl+F in every screen with a search: the screen's find field, an
-// input that carries the attribute, takes the focus with its text selected.
-// Escape empties the field first; on an empty field it does what it always
-// does (leave the screen). Nothing is looked for until a key asks.
-//   <input type="text" find-field="" .../>
+// Ctrl+F in every screen with a search: the screen's find field (<input type="text" find-field="" .../>) takes the
+// focus with its text selected. Escape empties the field first; on an empty field it does what it always does (leave
+// the screen). Nothing is looked for until a key asks.
 namespace p2sr::find_field {
 	inline constexpr const char* attribute{ "find-field" };
 

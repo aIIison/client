@@ -8,7 +8,9 @@ namespace p2sr::game {
 		// Portal 2 build 23973718 on Windows.
 		engine_signatures_t portal2_windows( ) noexcept {
 			engine_signatures_t signatures{ };
+
 			// clang-format off: a byte pattern stays one line.
+
 			signatures.engine_module           = "engine.dll";
 			signatures.input_system_module     = "inputsystem.dll";
 			signatures.client_module           = "client.dll";
@@ -39,24 +41,25 @@ namespace p2sr::game {
 			signatures.demo_recorder_stop_recording_slot          = 7;
 			signatures.demo_recorder_record_custom_data_slot      = 14;
 
-			// docs/re/demo_playback.md, "Starting a demo aligned".
+			// the demo player: docs/re/demo_playback.md, "Starting a demo aligned".
 			signatures.xref_client_state_disconnect_demo_player = 74;
 			signatures.demo_player_is_skipping_slot             = 9;
 			signatures.demo_console_command                     = "68 FE 04 00 00 68 ? ? ? ? 8D 4D 90 E8 ? ? ? ? 8D 4F 04 E8 ? ? ? ? 8B 0D";
 			signatures.xref_demo_console_command                = 21;
-			// "A demo's own end": the slot's client state, in the loop
-			// that disconnects each split-screen slot at dem_stop.
+
+			// "A demo's own end": the slot's client state, in the loop that disconnects each split-screen slot
+			// at dem_stop.
 			signatures.demo_stop      = "56 68 F6 04 00 00 68 ? ? ? ? 8D 4D A0 E8 ? ? ? ? E8";
 			signatures.xref_demo_stop = 19;
 
-			// docs/re/console.md, "Aliases".
+			// the alias list: docs/re/console.md, "Aliases".
 			signatures.alias_command   = "55 8B EC 81 EC 04 04 00 00 53 8B 5D 08 56 57 8B 3B 83 FF 01 75 ? 8B 3D ? ? ? ? 68 ? ? ? ? FF D7 8B 35";
 			signatures.xref_alias_list = 37;
 
 			signatures.client_hud_update              = "55 8B EC 83 EC 24 A1 ? ? ? ? F3 0F 10 40 10 53 56";
 			signatures.xref_client_hud_update_globals = 7;
 
-			// docs/re/crosshair.md, "When the game draws its crosshair".
+			// the stock crosshair: docs/re/crosshair.md, "When the game draws its crosshair".
 			signatures.crosshair_should_draw = "57 8B F9 83 BF ? ? ? ? 00 74 ? 83 BF ? ? ? ? 00 74 ? 83 BF ? ? ? ? 00 74 ? 83 BF ? ? ? ? 00 74 ? E8 ? ? ? ? 8B 10 8B C8 8B 42 70 "
 			                                   "FF D0 84 C0 75 04 32 C0 5F C3 56 6A FF E8";
 
@@ -66,6 +69,7 @@ namespace p2sr::game {
 
 			signatures.accept_input          = "55 8B EC A1 ? ? ? ? 81 EC 44 01 00 00 83 78 30 00 53 8B 5D 10 56 57 8B F1 0F 84";
 			signatures.accept_input_prologue = 8;
+
 			// variant_t by value (ret 0x24); GetBaseEntity is IServerUnknown slot 5.
 			signatures.accept_input_variant_by_pointer     = false;
 			signatures.server_unknown_get_base_entity_slot = 5;
@@ -77,7 +81,7 @@ namespace p2sr::game {
 			signatures.client_state_last_command_ack       = 0x4a04;
 			signatures.client_state_server_tick            = 0xc4;
 
-			// docs/re/savestates_online.md, "The offsets and their checks".
+			// an online guest: docs/re/savestates_online.md, "The offsets and their checks".
 			signatures.online_guest.m_counters                = 0x8;
 			signatures.online_guest.m_counter_bytes           = 0x18;
 			signatures.online_guest.m_stream_bits             = 0x2c;
@@ -120,16 +124,16 @@ namespace p2sr::game {
 			signatures.update_seconds_taken              = "55 8B EC 83 EC 54 A1 ? ? ? ? F3 0F 10 40 0C 56 8B F1 F3 0F 10 8E ? ? ? ? F3 0F 5C 86";
 			signatures.xref_update_seconds_taken_seconds = 23;
 
-			// docs/re/input_hud.md.
+			// a player's commands: docs/re/input_hud.md.
 			signatures.player_process_usercmds          = "55 8B EC 83 EC 10 53 56 8B D9 8B 83 ? ? ? ? 57 50 8D 8B ? ? ? ? E8 ? ? ? ? 8B 93 ? ? ? ? 8D 0C C0 8B 45 10 8D 34 8A 8D 48 FF";
 			signatures.player_process_usercmds_prologue = 6;
 
-			// docs/re/coop.md.
+			// a coop guest: docs/re/coop.md.
 			signatures.model_info_get_model_index_slot = 2;
 			signatures.model_info_get_model_name_slot  = 3;
 			signatures.scoreboard_message_type         = 60;
 
-			// docs/re/ghost.md, "The player model".
+			// the ghost's player model: docs/re/ghost.md, "The player model".
 			signatures.temp_models                        = "83 79 14 01 8B 0D ? ? ? ? F3 0F 59 CB F3 0F 59 D3 7E 6A";
 			signatures.xref_temp_models_global            = 6;
 			signatures.temp_models_spawn_slot             = 11;
@@ -185,12 +189,11 @@ namespace p2sr::game {
 			signatures.global_entity_get_index   = "55 8B EC 51 8B 45 08 50 8D 4D FC 51 B9 ? ? ? ? E8 ? ? ? ? 66 8B 55 FC B8 FF FF 00 00 66 3B D0 74 27 A1 ? ? ? ? 48 78 1F 56 8B 35";
 			signatures.global_entity_set_counter = "55 8B EC 80 3D ? ? ? ? 00 75 1F 8B 45 08 85 C0 78 18 3B 05 ? ? ? ? 7D 10 8B 4D 0C 8B 15 ? ? ? ? 8D 04 40 89 4C 82 08 5D C3";
 
-			// docs/re/console.md.
+			// the list of commands and variables: docs/re/console.md.
 			signatures.cvar_command_list = 0x30;
 
-			// docs/re/practice.md, "Savestates: the redirect". MSVC puts
-			// IBaseFileSystem's two Size overloads in reverse order, so
-			// Size( name ) is slot 6.
+			// the savestate redirect: docs/re/practice.md, "Savestates: the redirect". MSVC puts
+			// IBaseFileSystem's two Size overloads in reverse order, so Size( name ) is slot 6.
 			signatures.file_system_open_ex_slot          = 71;
 			signatures.file_system_remove_file_slot      = 18;
 			signatures.file_system_rename_file_slot      = 19;
@@ -199,20 +202,23 @@ namespace p2sr::game {
 			signatures.base_file_system_size_slot        = 6;
 			signatures.base_file_system_file_exists_slot = 10;
 
-			// docs/re/modpacks.md.
+			// modpacks: docs/re/modpacks.md.
 			signatures.file_system_add_vpk_file_slot     = 110;
 			signatures.file_system_remove_vpk_file_slot  = 111;
 			signatures.file_system_async_finish_all_slot = 44;
 			signatures.file_system_find_or_add_file_name_slot = 39;
 			signatures.material_system_reload_files_slot = 131;
+
 			// a texture's handles, docs/re/modpacks.md.
 			signatures.material_system_first_material_slot   = 84;
 			signatures.material_system_next_material_slot    = 85;
 			signatures.material_system_invalid_material_slot = 86;
 			signatures.material_system_get_material_slot     = 87;
 			signatures.material_report_var_changed_slot      = 87;
+
 			// the model reload, docs/re/modpacks.md "Models".
 			signatures.model_reload_command = "r_flushlod";
+
 			// the sound reload, docs/re/modpacks.md "Sounds".
 			signatures.sound_stop_all =
 			    "55 8B EC 81 EC 8C 02 00 00 B9 ? ? ? ? FF 15 ? ? ? ? 8B 0D ? ? ? ? 85 C9 0F 84 ? ? ? ? 8B 01 8B 50 04 FF D2 84 C0 0F 84 ? ? ? ? 68 ? ? ? ? 6A 01 C7 05 ? ? ? ? 40 00 "
@@ -236,15 +242,15 @@ namespace p2sr::game {
 			signatures.thread_mutex_unlock_export        = "?Unlock@CThreadMutex@@QAEXXZ";
 			signatures.audio_source_cache_unload_slot    = 17;
 			signatures.audio_source_delete_slot          = 0;
+
 			// the menus' sounds while paused, docs/re/menu_sounds.md.
 			signatures.emit_ambient_sound           = "55 8B EC 83 EC 68 0F 57 C0 F3 0F 10 4D 18 0F 2E C8 9F F3 0F 11 45 FC F6 C4 44 7B 17 E8 ? ? ? ? F3 0F 10 45 18 F3 0F 5C 80 ? ? ? ? F3 0F 11 45 FC 8B 45 08 56 50 E8";
 			signatures.xref_emit_ambient_sound_find = 0x38;
 			signatures.sfx_flags                    = 0xc;
 			signatures.sfx_ui_sound                 = 0x2;
 
-			// dialogue_mute: MIX_PaintChannels' paint of one channel
-			// list, the mix groups' duck and layer trigger update and
-			// S_GetMixGroupIndex (docs/re/dialogue_mute.md).
+			// dialogue_mute: MIX_PaintChannels' paint of one channel list, the mix groups' duck and layer
+			// trigger update and S_GetMixGroupIndex (docs/re/dialogue_mute.md).
 			signatures.sound_mix_channels             = "55 8B EC 83 EC 10 B8 44 AC 00 00 99 F7 7D 1C 8B 4D 0C 2B 0D ? ? ? ? 56 8B 75 10 1B 35 ? ? ? ? 99 52 50 56 51 E8";
 			signatures.sound_mix_channels_prologue    = 6;
 			signatures.sound_duck_update              = "55 8B EC A1 ? ? ? ? 81 EC 98 01 00 00 83 78 30 00 0F 85";
@@ -257,8 +263,8 @@ namespace p2sr::game {
 			signatures.channel_mixgroup_count         = 8;
 			signatures.channel_duck_volume            = 0xe0;
 
-			// docs/re/world_overlay.md: the screen-space effects, then the
-			// DrawViewModels call at 31, then the post-processing.
+			// the world overlay: docs/re/world_overlay.md. the screen-space effects, then the DrawViewModels
+			// call at 31, then the post-processing.
 			signatures.view_models_call      = "8B 82 90 00 00 00 8B CE FF D0 53 8B CE E8 ? ? ? ? 8A 4D 14 80 E1 01 0F B6 D1 52 53 8B CE E8 ? ? ? ? 8B CE E8 ? ? ? ? E8";
 			signatures.xref_view_models_call = 31;
 
@@ -332,8 +338,11 @@ namespace p2sr::game {
 			signatures.game_console_activate_slot          = 1;
 			signatures.game_console_hide_slot              = 3;
 			signatures.game_console_is_visible_slot        = 5;
+
 			signatures.materials_layout                    = &material_system::msvc_layout;
+
 			// clang-format on
+
 			return signatures;
 		}
 
@@ -341,6 +350,7 @@ namespace p2sr::game {
 
 	const engine_signatures_t& portal2_engine_signatures( ) noexcept {
 		static const engine_signatures_t signatures{ portal2_windows( ) };
+
 		return signatures;
 	}
 

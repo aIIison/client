@@ -20,9 +20,8 @@ namespace p2sr {
 		std::uint32_t m_generation;
 	};
 
-	// one bound event on its way from where RmlUi raised it (the thread that
-	// presents) to the game thread, which runs it: plain, fixed-size
-	// data with the arguments copied in, so handing it over never allocates.
+	// one bound event on its way from the presenting thread, where RmlUi raised it, to the game thread,
+	// which runs it: fixed-size data with the arguments copied in, so handing it over never allocates.
 	struct ui_event_t {
 		static constexpr std::size_t max_arguments{ 8 };
 
@@ -52,6 +51,7 @@ namespace p2sr {
 					continue;
 				}
 
+				// each text goes behind the one before, its terminator included.
 				const char* text   = arguments && arguments[ index ] ? arguments[ index ] : "";
 				m_offsets[ index ] = static_cast< std::uint16_t >( used );
 				copy_text( m_text + used, text_capacity - used, text );

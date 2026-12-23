@@ -9,10 +9,8 @@
 
 #include <string>
 
-// ui_sandbox --menu: the main menu over a throwaway store filled with sample
-// attempts (in a temp folder, deleted on exit) and the sample settings, with
-// actions that stand in for the client: Settings opens the settings screen,
-// the mode switch fires mode_changed, the rest say what they would do.
+// ui_sandbox --menu: the main menu over a throwaway store filled with sample attempts (in a temp folder, deleted
+// on exit) and the sample settings, with actions that stand in for the client.
 namespace p2sr::sandbox {
 	class SampleMenu {
 	public:
@@ -22,7 +20,7 @@ namespace p2sr::sandbox {
 		SampleMenu& operator=( const SampleMenu& ) = delete;
 
 		// badge: the --badge state the tag shows; the mode switch keeps it.
-		// import_offer: the first start's import offer (#1246), 1 with a SAR
+		// import_offer: the first start's import offer, 1 with a SAR
 		// setup found, 2 without; 0 none.
 		bool start( const std::string& badge, bool invite = false, int import_offer = 0 );
 
@@ -34,11 +32,26 @@ namespace p2sr::sandbox {
 		std::uint32_t grind( const char* map, std::int32_t pb, std::int32_t resets, std::int32_t slower,
 		                     std::int64_t from, std::int64_t until );
 
-		static bool resume( void* context, const char* map );
-		static bool open( void* context, const char* screen );
-		static void set_mode( void* context, run_mode_t mode );
+		// start's steps.
+		bool open_store( );
+		void fill_store( );
+		void record_finish( const char* map, std::int32_t ticks, std::int64_t at );
+		bool install_menu( );
+		void show_status( );
+		void offer_imports( bool sar );
+
+		// the menu's actions: Settings opens the settings screen, the mode switch fires mode_changed, the rest say
+		// what they would do.
+		bool        say( const char* format, const char* name );
+		bool        resume( const char* map );
+		bool        open( const char* screen );
+		bool        open_chamber( const char* map );
+		bool        open_setting( const char* label );
+		void        set_mode( run_mode_t mode );
+		void        import_sar( );
+		void        import_livesplit( );
+		void        quit( );
 		static bool world_record( void* context, const char* map, std::int32_t& ticks );
-		static void quit( void* context );
 
 		Ui&                       m_ui;
 		Config&                   m_config;

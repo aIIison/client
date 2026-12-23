@@ -11,6 +11,7 @@
 namespace p2sr::livesplit_import {
 	namespace {
 		// the date of a unix time in local time: "2026-11-30".
+		// local date and time, cut after the date.
 		void format_day( std::int64_t at, char* out, std::size_t size ) {
 			char date[ 32 ]{ };
 			display::format_local_date( at, date, sizeof( date ) );
@@ -23,11 +24,14 @@ namespace p2sr::livesplit_import {
 		}
 	}
 
+	// what every state of the screen shares.
 	void LivesplitImport::publish( ) {
 		m_busy_shown     = busy( );
 		m_applying_shown = m_apply != nullptr;
 		m_empty_shown    = m_pages.empty( );
 		copy_text( m_import_label, m_pages.size( ) > 1 ? "Import all" : "Import" );
+
+		// a running import writes its own progress.
 
 		if( !m_apply ) {
 			m_progress = 0;
@@ -39,6 +43,8 @@ namespace p2sr::livesplit_import {
 		m_warning[ 0 ]            = '\0';
 		m_skipped[ 0 ]            = '\0';
 		m_history[ 0 ]            = '\0';
+
+		// the tabs, then the page or the empty screen.
 
 		publish_pages( );
 
@@ -56,6 +62,7 @@ namespace p2sr::livesplit_import {
 			m_sources.m_ui->dirty_all( m_model );
 	}
 
+	// one file has no tabs.
 	void LivesplitImport::publish_pages( ) {
 		m_page_row_count = m_pages.size( ) > 1 ? m_pages.size( ) : 0;
 		for( std::size_t index = 0; index < m_page_row_count; ++index ) {
@@ -65,15 +72,21 @@ namespace p2sr::livesplit_import {
 			copy_text( row.m_name, m_pages[ index ]->m_name.c_str( ) );
 		}
 
+		// is there anything to import?
+
 		m_can_import = std::any_of( m_pages.begin( ), m_pages.end( ), []( const std::shared_ptr< page_t >& page ) {
 			return page->m_category != nullptr;
 		} );
 	}
 
+	// the file and its category.
+
 	void LivesplitImport::publish_page( const page_t& page ) {
 		copy_text( m_file, page.m_name.c_str( ) );
 		copy_text( m_category_rows[ 0 ].m_value, page.m_category ? page.m_category->m_name : "Choose a category" );
 		m_chapters_shown = page.m_chapters;
+
+		// then what the review says about it.
 
 		describe_file( page.m_run );
 		describe_warning( page );
@@ -96,6 +109,8 @@ namespace p2sr::livesplit_import {
 		if( !details.empty( ) )
 			about += " (" + details + ")";
 
+		// game, category, segment count and timing method.
+
 		std::snprintf( m_source, sizeof( m_source ), "%s · %s · %u segments · %s",
 		               run.m_game.empty( ) ? "No game name" : run.m_game.c_str( ), about.c_str( ),
 		               static_cast< unsigned >( run.m_segments.size( ) ), run.m_game_time ? "Game Time" : "Real Time" );
@@ -105,6 +120,8 @@ namespace p2sr::livesplit_import {
 	void LivesplitImport::describe_warning( const page_t& page ) {
 		const lss_run_t& run             = page.m_run;
 		bool             shared_category = false;
+
+		// does a later file take this category's place?
 
 		for( std::size_t index = m_page + 1; page.m_category && index < m_pages.size( ); ++index )
 			shared_category = shared_category || ( m_pages[ index ]->m_category &&
@@ -126,16 +143,19 @@ namespace p2sr::livesplit_import {
 				std::snprintf( start, sizeof( start ), " (%s)", choice->m_name );
 
 			// "5.00 in" for a run already going, "at -1.50" for a countdown.
+			const bool countdown = run.m_offset_ticks < 0;
 			std::snprintf(
 			    m_warning, sizeof( m_warning ),
 			    "LiveSplit starts this run %s%s%s; the client starts it at %s%s. Times are imported unchanged.",
-			    run.m_offset_ticks < 0 ? "at -" : "", file_start, run.m_offset_ticks < 0 ? "" : " in", here, start );
+			    countdown ? "at -" : "", file_start, countdown ? "" : " in", here, start );
 		}
 	}
 
 	std::size_t LivesplitImport::publish_segments( const page_t& page ) {
 		const lss_run_t& run           = page.m_run;
 		std::size_t      skipped_count = 0;
+
+		// one row per segment, as many as the screen holds.
 
 		for( std::size_t index = 0; index < run.m_segments.size( ) && m_row_count < m_rows.size( ); ++index ) {
 			const lss_segment_t& segment = run.m_segments[ index ];
@@ -149,6 +169,8 @@ namespace p2sr::livesplit_import {
 			display::format_time( segment.m_pb_ticks, row.m_pb, sizeof( row.m_pb ) );
 			display::format_time( segment.m_gold_ticks, row.m_gold, sizeof( row.m_gold ) );
 			row.m_skipped = split == skipped;
+
+			// the client's split it goes to.
 			copy_text( row.m_value, row.m_skipped ? skip_label : page.m_route.m_splits[ split ].m_name );
 			skipped_count += row.m_skipped ? 1 : 0;
 		}
@@ -157,6 +179,7 @@ namespace p2sr::livesplit_import {
 	}
 
 	void LivesplitImport::describe_summary( const page_t& page, std::size_t skipped_count ) {
+		// PB, golds and history, then what was skipped.
 		if( page.m_category ) {
 			char pb[ 16 ];
 			display::format_time( page.m_plan.m_import.m_pb_ticks, pb, sizeof( pb ) );
@@ -179,7 +202,9 @@ namespace p2sr::livesplit_import {
 		const lss_run_t&         run     = page.m_run;
 		const history_summary_t& history = page.m_history;
 		const auto               listed  = static_cast< std::uint32_t >( run.m_attempts.size( ) );
-		const std::uint32_t      total   = std::max( run.m_attempt_count, listed );
+
+		// how many attempts there are in all, listed or only counted.
+		const std::uint32_t total = std::max( run.m_attempt_count, listed );
 
 		if( history.m_attempts ) {
 			char first[ 16 ], last[ 16 ];

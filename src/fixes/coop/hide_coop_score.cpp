@@ -12,16 +12,19 @@ namespace p2sr {
 	}
 
 	bool HideCoopScore::install( const portal2_modules_t& modules ) {
-		const game::fixes_signatures_t* game = game::fixes( );
-		if( m_instance || m_should_draw.installed( ) || !modules.m_client || !game || !game->coop_score_should_draw )
+		if( m_instance || installed( ) )
 			return false;
 
-		// the panel's own ShouldDraw has exactly one vtable entry: its
-		// CHudElement base's (docs/re/coop_hud.md).
+		const game::fixes_signatures_t* game = game::fixes( );
+		if( !modules.m_client || !game || !game->coop_score_should_draw )
+			return false;
+
+		// the panel's ShouldDraw is in one vtable slot only, its CHudElement base's (docs/re/coop_hud.md).
 		void** slot = modules.m_client.unique_slot( modules.m_client.find( game->coop_score_should_draw ) );
 		if( !slot )
 			return false;
 
+		// the hook finds this object through m_instance, so that comes first.
 		m_reported.store( false, std::memory_order_relaxed );
 		m_instance = this;
 
@@ -46,18 +49,17 @@ namespace p2sr {
 		if( !original )
 			return false;
 
-		if( hide->m_enabled.load( std::memory_order_relaxed ) ) {
-			// one line for the game's whole session, the first time the
-			// panel asks; the game tests read it.
-			if( !hide->m_reported.load( std::memory_order_relaxed ) ) {
-				hide->m_reported.store( true, std::memory_order_relaxed );
-				console_detail( "[p2sr] hide_coop_score: the coop score panel asked to draw and was kept hidden\n" );
-			}
+		// with the row off, the game decides.
+		if( !hide->m_enabled.load( std::memory_order_relaxed ) )
+			return original( self );
 
-			return false;
+		// one line for the whole session, which the game tests read.
+		if( !hide->m_reported.load( std::memory_order_relaxed ) ) {
+			hide->m_reported.store( true, std::memory_order_relaxed );
+			console_detail( "[p2sr] hide_coop_score: the coop score panel asked to draw and was kept hidden\n" );
 		}
 
-		return original( self );
+		return false;
 	}
 
 }

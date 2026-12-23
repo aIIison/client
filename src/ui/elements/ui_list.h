@@ -41,12 +41,9 @@ namespace p2sr {
 
 	// the DataVariable's pointer is the list itself; rows are found from it.
 	//
-	// when the list gets shorter, RmlUi may read a row the producer just
-	// dropped: data-for removes the elements of those rows, but the views on
-	// those elements themselves (data-attr, data-class on the repeated
-	// element) sort level with it and can update first. those reads get a
-	// blank row, never one past the producer's end; only an index past
-	// every row RmlUi has been told about is out of range.
+	// when the list gets shorter, RmlUi may read a row the producer just dropped: data-for removes those elements, but
+	// the views on them (data-attr, data-class) can update first. Those reads get a blank row, never one past the
+	// producer's end; only an index past every row RmlUi has been told about is out of range.
 	class UiListDefinition final : public Rml::VariableDefinition {
 	public:
 		UiListDefinition( const void* rows, std::size_t row_size, const std::size_t* row_count );
@@ -57,9 +54,12 @@ namespace p2sr {
 		UiRowDefinition m_row;
 
 	private:
-		const std::uint8_t*         m_rows;
-		std::size_t                 m_row_size;
-		const std::size_t*          m_row_count;
+		// the producer's rows.
+		const std::uint8_t* m_rows;
+		std::size_t         m_row_size;
+		const std::size_t*  m_row_count;
+
+		// how many rows RmlUi was told about, and what a dropped one reads.
 		std::size_t                 m_shown_count{ };
 		std::vector< std::uint8_t > m_blank_row;
 	};

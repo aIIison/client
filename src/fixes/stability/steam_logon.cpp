@@ -18,13 +18,18 @@ namespace p2sr {
 	}
 
 	bool SteamLogon::install( const portal2_modules_t& modules ) {
-		const game::fixes_signatures_t* game = game::fixes( );
-		if( m_instance || m_server_deny.installed( ) || m_client_deny.installed( ) || !modules.m_engine || !game ||
-		    !game->steam_server_deny || !game->steam_client_deny_callback )
+		if( m_instance || m_server_deny.installed( ) || m_client_deny.installed( ) )
 			return false;
 
-		// the client callback's vtable belongs to that one callback type, so
-		// its Run slot is replaced for it alone (docs/re/server_fixes.md).
+		const game::fixes_signatures_t* game = game::fixes( );
+		if( !modules.m_engine || !game )
+			return false;
+
+		if( !game->steam_server_deny || !game->steam_client_deny_callback )
+			return false;
+
+		// the callback's vtable is only for this kind of callback, so replacing its Run slot touches
+		// nothing else (docs/re/server_fixes.md).
 		const Address server   = modules.m_engine.find( game->steam_server_deny );
 		const Address callback = modules.m_engine.find( game->steam_client_deny_callback );
 
@@ -33,6 +38,7 @@ namespace p2sr {
 		    !modules.m_engine.contains( Address{ vtable }, sizeof( void* ) * ( game->steam_callback_run_slot + 1 ) ) )
 			return false;
 
+		// the host's side.
 		m_kept.store( 0, std::memory_order_relaxed );
 		m_instance = this;
 
@@ -45,6 +51,7 @@ namespace p2sr {
 		m_server_original.store( reinterpret_cast< server_deny_fn_t >( m_server_deny.trampoline( ) ),
 		                         std::memory_order_release );
 
+		// the guest's side.
 		if( !m_client_deny.install( vtable + game->steam_callback_run_slot,
 		                            reinterpret_cast< void* >( &ClientDenyRun ) ) ) {
 			remove( );
@@ -68,7 +75,7 @@ namespace p2sr {
 		if( !m_enabled.load( std::memory_order_relaxed ) || !steam_logon_kept( reason ) )
 			return false;
 
-		// a deny is rare: one line each, for the player and the tests.
+		// a deny is rare, so each one gets a line, for the player and the tests.
 		m_kept.fetch_add( 1, std::memory_order_relaxed );
 		console_detail( "[p2sr] keep_steam_logon: Steam couldn't confirm a logon (reason %d); %s stays connected\n",
 		                reason, where );

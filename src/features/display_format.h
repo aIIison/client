@@ -5,24 +5,20 @@
 #include <cstddef>
 #include <cstdint>
 
-// how every screen writes numbers, times, dates and counts (docs/style.md,
-// UI). Screens and HUD models format through these and never on their own,
-// so the same value reads the same everywhere. Times and deltas themselves
-// come from the timer (timer::format_time, timer::format_delta_centiseconds);
-// these add what a screen shows around them. Each writes into a caller's
+// how every screen writes numbers, times, dates and counts (docs/style.md, UI), so the same value reads the
+// same everywhere: screens and HUD models format through these and never on their own. the times themselves
+// come from the timer (timer::format_time, timer::format_delta_centiseconds). each writes into a caller's
 // buffer, always terminated, and never allocates.
 namespace p2sr::display {
 	// a value that isn't there (no PB, no WR, no rank), as the mockups draw it.
 	inline constexpr const char* missing_text{ "\xE2\x80\x94" };
 
-	// a time as the timer shows it ("9.42", "1:35.13"), or missing_text for
-	// no_time.
+	// a time as the timer shows it ("9.42", "1:35.13"), or missing_text for no_time.
 	void format_time( std::int32_t ticks, char* buffer, std::size_t size,
 	                  float interval_per_tick = default_interval_per_tick ) noexcept;
 
-	// a time against another ("+0.59", "-0.14"), behind when it is slower;
-	// missing_text and false when either is no_time. the gap to the WR, the
-	// delta to the PB.
+	// a time against another ("+0.59", "-0.14"), behind when it is slower; missing_text and false when either
+	// is no_time. the gap to the WR, the delta to the PB.
 	bool format_gap( std::int32_t ticks, std::int32_t reference, char* buffer, std::size_t size,
 	                 bool& behind ) noexcept;
 
@@ -35,16 +31,14 @@ namespace p2sr::display {
 	// part of a whole: "7 / 12".
 	void format_count( std::size_t part, std::size_t whole, char* buffer, std::size_t size ) noexcept;
 
-	// a share of a whole in whole percent, rounded: "34%". a share that
-	// rounds to nothing says "<1%", one that rounds to everything without
-	// being all of it ">99%"; "0%" for an empty whole.
+	// a share of a whole in whole percent, rounded: "34%". a share that rounds to nothing says "<1%", one that
+	// rounds to everything without being all of it ">99%"; "0%" for an empty whole.
 	void format_share( std::uint64_t part, std::uint64_t whole, char* buffer, std::size_t size ) noexcept;
 
 	// a date and time, UTC, to the minute: "2026-11-30 14:05".
 	void format_date( std::int64_t unix_time, char* buffer, std::size_t size ) noexcept;
 
-	// the same in the player's local time, for when they did something
-	// themselves: "Imported 2026-11-30 15:05".
+	// the same in the player's local time, for when they did something themselves: "Imported 2026-11-30 15:05".
 	void format_local_date( std::int64_t unix_time, char* buffer, std::size_t size ) noexcept;
 
 	// how long ago: "just now", "2 min ago", "3 h ago", "yesterday", "5 days ago".
@@ -53,7 +47,6 @@ namespace p2sr::display {
 	// a length of time spent: "45 s", "12 min", "1 h 12 min".
 	void format_duration( std::int64_t seconds, char* buffer, std::size_t size ) noexcept;
 
-	// a file's size: "12 KB", "2.4 MB", "1.1 GB"; "Missing" for a negative size
-	// (the file is gone).
+	// a file's size: "12 KB", "2.4 MB", "1.1 GB"; "Missing" for a negative size (the file is gone).
 	void format_size( std::int64_t bytes, char* buffer, std::size_t size ) noexcept;
 }

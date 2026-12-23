@@ -1,5 +1,6 @@
 #include "sample_menu.h"
 
+#include "callback.h"
 #include "clock.h"
 #include "sandbox_common.h"
 #include "text.h"
@@ -35,6 +36,7 @@ namespace p2sr::sandbox {
 		const std::int32_t count = resets + slower + 1;
 		const std::int32_t step  = count / ( slower + 1 );
 
+		// the PB is the last one.
 		for( std::int32_t index = 0; index < count; ++index ) {
 			const std::int64_t at = from + ( until - from ) * index / ( count - 1 );
 
@@ -63,33 +65,63 @@ namespace p2sr::sandbox {
 		m_store.close( );
 
 		if( !m_folder.empty( ) ) {
+			// a store in a temp folder of its own.
 			std::error_code error;
 			std::filesystem::remove_all( std::filesystem::u8path( m_folder ), error );
 		}
 	}
 
 	bool SampleMenu::start( const std::string& badge, bool invite, int import_offer ) {
+		if( !open_store( ) )
+			return false;
+
+		fill_store( );
+		m_badge = badge;
+
+		if( invite )
+			sample_invite( m_invite );
+
+		if( !install_menu( ) )
+			return false;
+
+		show_status( );
+		set_mode( sample_mode( badge ) );
+
+		// what the game will do: a CM map loads (remembered for Continue),
+		// then the player goes back to the menu.
+		m_events.dispatch( map_loaded_event_t{ "sp_a1_intro2" } );
+		game_state_t at_menu{ };
+		m_events.dispatch( frame_event_t{ 1, 0.0f, &at_menu } );
+
+		if( import_offer )
+			offer_imports( import_offer == 1 );
+
+		return m_menu.showing( );
+	}
+
+	// a store in a temp folder of its own.
+	bool SampleMenu::open_store( ) {
 		std::error_code error;
 		const auto      stamp = std::chrono::steady_clock::now( ).time_since_epoch( ).count( );
 		const auto      path  = std::filesystem::temp_directory_path( error ) /
 		                  ( "p2sr_ui_sandbox_" + std::to_string( stamp ) );
 		std::filesystem::create_directories( path, error );
-
 		m_folder = path.u8string( );
-		if( !m_store.open( m_folder.c_str( ) ) )
-			return false;
 
+		return m_store.open( m_folder.c_str( ) );
+	}
+
+	void SampleMenu::fill_store( ) {
 		// two days ago: the first PBs of Secret Panel, Smooth Jazz and Portal
 		// Carousel. then this session, an hour and 20 minutes long: each of
 		// the three ground until a new PB (1 h 10 min, 48 min and 2 min
 		// ago), about 70 minutes of play in all.
-		const std::int64_t now = unix_time( );
-		m_store.record_attempt( attempt( "sp_a1_intro7", attempt_result_t::finished, 880, now - 2 * 86400 ), nullptr,
-		                        0 );
-		m_store.record_attempt( attempt( "sp_a1_intro4", attempt_result_t::finished, 1371, now - 2 * 86400 + 600 ),
-		                        nullptr, 0 );
-		m_store.record_attempt( attempt( "sp_a1_intro2", attempt_result_t::finished, 1548, now - 2 * 86400 + 1200 ),
-		                        nullptr, 0 );
+		const std::int64_t now      = unix_time( );
+		const std::int64_t two_days = now - 2 * 86400;
+		record_finish( "sp_a1_intro7", 880, two_days );
+		record_finish( "sp_a1_intro4", 1371, two_days + 600 );
+		record_finish( "sp_a1_intro2", 1548, two_days + 1200 );
+
 		m_store.begin_session( now - 4800 );
 		std::uint32_t session_attempts{ };
 		session_attempts += grind( "sp_a1_intro7", 852, 60, 6, now - 4800, now - 4200 );
@@ -100,71 +132,60 @@ namespace p2sr::sandbox {
 		// it caught up (reopening would end the session).
 		const auto      deadline = std::chrono::steady_clock::now( ) + std::chrono::seconds{ 20 };
 		session_stats_t session{ };
+
 		while( std::chrono::steady_clock::now( ) < deadline &&
 		       ( !m_store.session( session ) || session.m_attempts < session_attempts ) )
 			std::this_thread::sleep_for( std::chrono::milliseconds{ 10 } );
+	}
 
+	void SampleMenu::record_finish( const char* map, std::int32_t ticks, std::int64_t at ) {
+		m_store.record_attempt( attempt( map, attempt_result_t::finished, ticks, at ), nullptr, 0 );
+	}
+
+	// the menu over that store.
+	bool SampleMenu::install_menu( ) {
+		// what the menu reads and what its presses do.
 		menu::MenuScreen::sources_t sources{ };
 		sources.m_ui                     = &m_ui;
 		sources.m_store                  = &m_store;
 		sources.m_config                 = &m_config;
 		sources.m_events                 = &m_events;
-		sources.m_actions                = { &resume, &open, &set_mode, &quit, &world_record, nullptr, nullptr, this };
-		sources.m_actions.m_open_chamber = []( void* context, const char* map ) {
-			char text[ 160 ];
-			std::snprintf( text, sizeof( text ), "The challenge mode browser would open at %s", map );
-			static_cast< SampleMenu* >( context )->m_ui.toast( text, toast_t::success );
+		sources.m_actions.m_resume       = member_callback< &SampleMenu::resume >;
+		sources.m_actions.m_open         = member_callback< &SampleMenu::open >;
+		sources.m_actions.m_set_mode     = member_callback< &SampleMenu::set_mode >;
+		sources.m_actions.m_quit         = member_callback< &SampleMenu::quit >;
+		sources.m_actions.m_world_record = &world_record;
+		sources.m_actions.m_context      = this;
+		sources.m_actions.m_open_chamber = member_callback< &SampleMenu::open_chamber >;
+		sources.m_actions.m_open_setting = member_callback< &SampleMenu::open_setting >;
+		sources.m_invite_card            = &m_invite;
 
-			return true;
-		};
+		// then install it.
+		return m_menu.install( sources );
+	}
 
-		sources.m_actions.m_open_setting = []( void* context, const char* label ) {
-			char text[ 160 ];
-			std::snprintf( text, sizeof( text ), "Settings would open at %s", label );
-			static_cast< SampleMenu* >( context )->m_ui.toast( text, toast_t::success );
-
-			return true;
-		};
-
-		sources.m_invite_card = &m_invite;
-
-		if( invite )
-			sample_invite( m_invite );
-
-		if( !m_menu.install( sources ) )
-			return false;
-
-		// the client's status items: each is a Settings row's label.
+	// the client's status items: each is a Settings row's label.
+	void SampleMenu::show_status( ) {
 		const char* status[]{ "Auto demos", "Split triggers" };
 		const bool  on[]{ true, false };
 		m_menu.set_status( status, on, 2 );
-		m_badge = badge;
-		set_mode( this, sample_mode( badge ) );
+	}
 
-		// what the game will do: a CM map loads (remembered for Continue),
-		// then the player goes back to the menu.
-		m_events.dispatch( map_loaded_event_t{ "sp_a1_intro2" } );
-		game_state_t at_menu{ };
-		m_events.dispatch( frame_event_t{ 1, 0.0f, &at_menu } );
+	void SampleMenu::offer_imports( bool sar ) {
+		menu::import_offer_t offer;
+		offer.m_sar              = sar;
+		offer.m_context          = this;
+		offer.m_import_sar       = member_callback< &SampleMenu::import_sar >;
+		offer.m_import_livesplit = member_callback< &SampleMenu::import_livesplit >;
+		m_menu.offer_imports( offer );
+	}
 
-		if( import_offer ) {
-			menu::import_offer_t offer;
-			offer.m_sar        = import_offer == 1;
-			offer.m_context    = this;
-			offer.m_import_sar = []( void* context ) {
-				static_cast< SampleMenu* >( context )->m_ui.toast( "The SAR setup import's review would open now",
-				                                                   toast_t::success );
-			};
+	void SampleMenu::import_sar( ) {
+		m_ui.toast( "The SAR setup import's review would open now", toast_t::success );
+	}
 
-			offer.m_import_livesplit = []( void* context ) {
-				static_cast< SampleMenu* >( context )->m_ui.toast( "The system's file picker would open now",
-				                                                   toast_t::success );
-			};
-
-			m_menu.offer_imports( offer );
-		}
-
-		return m_menu.showing( );
+	void SampleMenu::import_livesplit( ) {
+		m_ui.toast( "The system's file picker would open now", toast_t::success );
 	}
 
 	void SampleMenu::frame( float seconds ) {
@@ -172,34 +193,41 @@ namespace p2sr::sandbox {
 		m_events.dispatch( frame_event_t{ ++m_frame, seconds, &at_menu } );
 	}
 
-	bool SampleMenu::resume( void* context, const char* map ) {
+	bool SampleMenu::say( const char* format, const char* name ) {
 		char text[ 160 ];
-		std::snprintf( text, sizeof( text ), "The game would load %s now", map );
-		static_cast< SampleMenu* >( context )->m_ui.toast( text, toast_t::success );
+		std::snprintf( text, sizeof( text ), format, name );
+		m_ui.toast( text, toast_t::success );
 
 		return true;
 	}
 
-	bool SampleMenu::open( void* context, const char* screen ) {
-		auto* sample = static_cast< SampleMenu* >( context );
+	bool SampleMenu::resume( const char* map ) {
+		return say( "The game would load %s now", map );
+	}
 
+	bool SampleMenu::open_chamber( const char* map ) {
+		return say( "The challenge mode browser would open at %s", map );
+	}
+
+	bool SampleMenu::open_setting( const char* label ) {
+		return say( "Settings would open at %s", label );
+	}
+
+	bool SampleMenu::open( const char* screen ) {
 		if( std::strcmp( screen, "settings" ) != 0 )
 			return false;
 
 		// the menu stays open behind it, as in the game.
-		return sample->m_settings.open( );
+		return m_settings.open( );
 	}
 
 	// the client's set_mode switches, fires mode_changed and hands out the
 	// badge; so does this.
-	void SampleMenu::set_mode( void* context, run_mode_t mode ) {
-		auto*            sample = static_cast< SampleMenu* >( context );
-		const run_mode_t before = sample->m_mode;
-		sample->m_mode          = mode;
-		sample->m_events.dispatch( mode_changed_event_t{ mode, before } );
-
-		const run_mode::badge_t badge = sample_badge( sample->m_badge, mode );
-		sample->m_menu.set_badge( badge );
+	void SampleMenu::set_mode( run_mode_t mode ) {
+		const run_mode_t before = m_mode;
+		m_mode                  = mode;
+		m_events.dispatch( mode_changed_event_t{ mode, before } );
+		m_menu.set_badge( sample_badge( m_badge, mode ) );
 	}
 
 	// Portal Carousel's WR on the public boards (2026-12), 23.63.
@@ -208,10 +236,11 @@ namespace p2sr::sandbox {
 			return false;
 
 		ticks = ticks_from_centiseconds( 2363, default_interval_per_tick );
+
 		return true;
 	}
 
-	void SampleMenu::quit( void* context ) {
-		static_cast< SampleMenu* >( context )->m_ui.toast( "The game would quit now", toast_t::warning );
+	void SampleMenu::quit( ) {
+		m_ui.toast( "The game would quit now", toast_t::warning );
 	}
 }

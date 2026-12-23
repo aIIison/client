@@ -2,30 +2,55 @@
 
 #include "find_or_add.h"
 
+#include <cstddef>
 #include <cstring>
 #include <iterator>
 
 namespace p2sr {
 	namespace {
-		bool is( const Config& config, setting_id_t setting, const char* id ) noexcept {
+		// one of the two rows, Off by default. the description fits the Video page's (under 160 bytes): what the row
+		// does, and that it replaces Low latency's pacing rather than adding to it.
+		setting_info_t latency_row( const char* name, const char* label, const char* description ) {
+			setting_info_t row{ };
+
+			row.m_name         = name;
+			row.m_owner        = "client";
+			row.m_section      = LatencyRows::section;
+			row.m_label        = label;
+			row.m_description  = description;
+			row.m_type         = setting_type_t::choice;
+			row.m_default_text = "off";
+
+			return row;
+		}
+
+		// a row that isn't offered reads as its default, Off (Config::text).
+		bool chose( const Config& config, setting_id_t setting, const char* id ) noexcept {
 			return setting != invalid_setting && std::strcmp( config.text( setting ), id ) == 0;
 		}
 	}
 
 	bool LatencyRows::add( Config& config ) {
-		// what it does, and that it replaces Low latency's pacing rather
-		// than adding to it, within the Video page's description (under 160
-		// bytes). both apply at once.
-		m_reflex   = find_or_add( config, { reflex_setting, "client", section, "NVIDIA Reflex",
-		                                    "Starts frames just in time so input shows sooner; Boost also keeps clocks "
-		                                      "up. Replaces Low latency's pacing (stacked, both add delay).",
-		                                    setting_type_t::choice, 0.0, 0.0, 0.0, "off", m_reflex_choices,
-		                                    std::size( m_reflex_choices ) } );
-		m_anti_lag = find_or_add( config, { anti_lag_setting, "client", section, "AMD Anti-Lag 2",
-		                                    "Starts frames just in time so input shows sooner. Replaces Low latency's "
-		                                    "pacing (stacked, both only add delay).",
-		                                    setting_type_t::choice, 0.0, 0.0, 0.0, "off", m_anti_lag_choices,
-		                                    std::size( m_anti_lag_choices ) } );
+		// NVIDIA's.
+		setting_info_t reflex = latency_row(
+		    reflex_setting, "NVIDIA Reflex",
+		    "Starts frames just in time so input shows sooner; Boost also keeps clocks up. Replaces Low latency's "
+		    "pacing (stacked, both add delay)." );
+
+		reflex.m_choices      = m_reflex_choices;
+		reflex.m_choice_count = std::size( m_reflex_choices );
+
+		// AMD's.
+		setting_info_t anti_lag = latency_row(
+		    anti_lag_setting, "AMD Anti-Lag 2",
+		    "Starts frames just in time so input shows sooner. Replaces Low latency's pacing (stacked, both only add "
+		    "delay)." );
+
+		anti_lag.m_choices      = m_anti_lag_choices;
+		anti_lag.m_choice_count = std::size( m_anti_lag_choices );
+
+		m_reflex   = find_or_add( config, reflex );
+		m_anti_lag = find_or_add( config, anti_lag );
 
 		return m_reflex != invalid_setting && m_anti_lag != invalid_setting;
 	}
@@ -40,17 +65,16 @@ namespace p2sr {
 	}
 
 	latency_path_t LatencyRows::chosen( const Config& config ) const noexcept {
-		// a row that isn't offered reads as its default, Off (Config::text).
-		if( m_reflex != invalid_setting && !is( config, m_reflex, "off" ) )
+		if( m_reflex != invalid_setting && !chose( config, m_reflex, "off" ) )
 			return latency_path_t::reflex;
 
-		if( is( config, m_anti_lag, "on" ) )
+		if( chose( config, m_anti_lag, "on" ) )
 			return latency_path_t::anti_lag;
 
 		return latency_path_t::client;
 	}
 
 	bool LatencyRows::boost( const Config& config ) const noexcept {
-		return chosen( config ) == latency_path_t::reflex && is( config, m_reflex, "boost" );
+		return chosen( config ) == latency_path_t::reflex && chose( config, m_reflex, "boost" );
 	}
 }

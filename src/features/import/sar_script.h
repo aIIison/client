@@ -6,17 +6,9 @@
 #include <string>
 #include <vector>
 
-// the SAR setup import's reader: runs a player's cfg files as the
-// game with SAR would at its start, with no engine. It follows exec (cycle
-// safe), alias, sar_alias, sar_function (with $1, $+1, $#, $', $$, $- and
-// svars), cond, conds, sar_expand, the svar commands it can follow,
-// sar_on_config_exec, hwait, bind and unbind, and keeps what they set: every
-// cvar line (game and SAR), the sar_on_load commands, the trigger set lines
-// (sar_speedrun_cc_* and their sar_on_load hookups) and the binds the files
-// make. What it can't follow is listed with why. The same reader plays a key
-// press later (press( )), collecting what a bind does instead of keeping it.
-// Only the meaning of the commands is SAR's (its docs and the configs
-// runners use); the code is our own. Portable and UI-free; never per frame.
+// the SAR setup import's reader: runs a player's cfg files as the game with SAR would at its start, with no
+// engine, and keeps what they set; what it can't follow is listed with why. press( ) plays a key press later.
+// only the meaning of the commands is SAR's (its docs and runners' configs); the code is our own. never per frame.
 namespace p2sr::sar_import {
 	// where a command came from: a file as exec names it ("srconfigs/aliases.cfg") and its line.
 	struct origin_t {
@@ -78,13 +70,13 @@ namespace p2sr::sar_import {
 		std::set< std::string >               m_player_svars;  // svars set outside srconfigs' own files
 		std::map< std::string, std::string >  m_cvars;         // each cvar's last value, lowercase names
 		std::vector< cvar_line_t >            m_cvar_lines;
-		std::map< std::string, bind_line_t >  m_binds;  // the files' binds, by lowercase key name
-		bool                       m_unbind_all{ };     // a file ran unbindall: the game's binds before it are gone
-		std::vector< load_line_t > m_loads;
-		std::string                m_triggers;  // trigger set lines, as one cfg
-		std::vector< note_t >      m_skipped;
-		std::vector< file_read_t > m_files;
-		bool                       m_srconfigs{ };  // a srconfigs/ file was run
+		std::map< std::string, bind_line_t >  m_binds;          // the files' binds, by lowercase key name
+		bool                                  m_unbind_all{ };  // a file ran unbindall: the game's binds are gone
+		std::vector< load_line_t >            m_loads;
+		std::string                           m_triggers;  // trigger set lines, as one cfg
+		std::vector< note_t >                 m_skipped;
+		std::vector< file_read_t >            m_files;
+		bool                                  m_srconfigs{ };  // a srconfigs/ file was run
 	};
 
 	// what one command of a key's bind does once SAR's words are gone.
@@ -164,6 +156,9 @@ namespace p2sr::sar_import {
 		bool run_event( const std::string& name, const std::vector< std::string >& words, const frame_t& frame );
 		bool run_bind( const std::string& name, const std::vector< std::string >& words, const frame_t& frame );
 		void run_file( const std::string& name, const frame_t& frame, bool optional = false );
+		void define( const std::string& name, const std::vector< std::string >& words, const frame_t& frame );
+		void run_conds( const std::vector< std::string >& words, const frame_t& frame, const frame_t& sar );
+		void run_other( const std::string& name, const std::vector< std::string >& words, const frame_t& frame );
 		void call( const definition_t& definition, const std::vector< std::string >& words, const frame_t& frame );
 		void set_cvar( const std::string& name, const std::string& value, const frame_t& frame );
 		void skip( const std::string& what, const char* reason, const frame_t& frame );

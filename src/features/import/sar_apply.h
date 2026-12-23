@@ -9,18 +9,9 @@
 #include <vector>
 #include <string>
 
-// applying a SAR setup import and taking it back. Apply writes the
-// binds the way Controls does (an engine bind), sets the rows the way their
-// controls do, adds the custom actions and writes the trigger sets to the
-// player's own triggers/user files; before it changes anything it keeps
-// what each of those was in <user data>/sar_import/undo.json, so Undo puts
-// every bind, row, value by place, action and trigger file back; the
-// sar_on_load rules for certain places become the rows' values by place,
-// after the row's own. The snapshot
-// also keeps the imported binds a cfg file would put back (kept_bind_t);
-// Undo ends that. A second import
-// adds to the same snapshot and keeps the oldest values, so one Undo goes
-// back to before the first. Portable; runs on a button, never per frame.
+// applying a SAR setup import and taking it back. before Apply changes anything it keeps what each bind, row,
+// value by place and trigger file was in <user data>/sar_import/undo.json; a second import keeps the oldest
+// values, so one Undo goes back to before the first. runs on a button, never per frame.
 namespace p2sr::sar_import {
 	// where Apply goes: the calls the Controls page, the rows' controls and
 	// their place editor make. A test gives fakes.

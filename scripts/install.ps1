@@ -72,6 +72,8 @@ if (-not $Destination) {
         Join-Path $env:LOCALAPPDATA 'Programs\P2SR Client'
     }
 }
+
+# refuse any folder inside the game.
 $folder = [IO.Path]::GetFullPath($Destination)
 while ($folder) {
     foreach ($name in 'portal2.exe', 'portal2.sh', 'portal2_linux') {
@@ -113,6 +115,7 @@ if ($Uninstall) {
     return
 }
 
+# no build folder given: the package this sits in, or the repository's build.
 $repo = Split-Path -Parent $PSScriptRoot
 if (-not $BuildDirectory) {
     $BuildDirectory = if (Test-Path -LiteralPath (Join-Path $PSScriptRoot $boot)) {
@@ -128,6 +131,7 @@ foreach ($name in $boot, $core, 'ui', 'triggers', 'mods', 'viewsnaps') {
     }
 }
 
+# copy the client over, unless it is already there.
 New-Item -ItemType Directory -Force $Destination | Out-Null
 $source = (Resolve-Path -LiteralPath $BuildDirectory).Path.TrimEnd('\', '/')
 $target = (Resolve-Path -LiteralPath $Destination).Path.TrimEnd('\', '/')
@@ -149,7 +153,9 @@ if ($source -ne $target) {
         $from = Join-Path $source $name
         if (-not (Test-Path -LiteralPath $from)) { continue }
         $to = Join-Path $target $name
-        if (($IsLinux -or $KeepPlayerFiles) -and ($name -eq 'mods' -or $name -eq 'triggers' -or $name -eq 'viewsnaps')) {
+        $holdsPlayerFiles = $name -in 'mods', 'triggers', 'viewsnaps'
+
+        if (($IsLinux -or $KeepPlayerFiles) -and $holdsPlayerFiles) {
             New-Item -ItemType Directory -Force $to | Out-Null
             foreach ($item in Get-ChildItem -LiteralPath $from -Force) {
                 $old = Join-Path $to $item.Name

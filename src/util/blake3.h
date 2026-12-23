@@ -5,9 +5,8 @@
 #include <cstdint>
 #include <string>
 
-// BLAKE3 (the BLAKE3 paper and its reference implementation), the hash the
-// moderators' Plugin Demo Data format records every loaded library with.
-// Portable, one thread, 32-byte output only: what a demo needs.
+// BLAKE3, the hash the moderators' Plugin Demo Data format records every loaded library with. one thread and
+// 32-byte output only: what a demo needs.
 namespace p2sr {
 	using blake3_digest_t = std::array< std::uint8_t, 32 >;
 
@@ -22,11 +21,11 @@ namespace p2sr {
 	private:
 		using words_t = std::array< std::uint32_t, 8 >;
 
-		// the chunk being hashed: its chaining value, the block waiting and
-		// how many blocks of it were compressed.
 		void compress_block( bool last ) noexcept;
 		void push_chunk( const words_t& chaining ) noexcept;
 
+		// the chunk being hashed: its chaining value, the block waiting and how many blocks of it were
+		// compressed.
 		words_t                        m_chaining{ };
 		std::array< std::uint8_t, 64 > m_block{ };
 		std::size_t                    m_block_used{ };

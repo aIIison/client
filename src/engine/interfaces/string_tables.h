@@ -6,10 +6,10 @@
 
 namespace p2sr::sdk {
 
-	// INetworkStringTable: names (models, sounds, entity classes, ...) that the
-	// server and its clients refer to by index, each with a little data. the
-	// server only ever adds to one (docs/re/savestates_online.md, "The string
-	// tables"). the slots are Windows'; GCC has one destructor more (#1637).
+	// names (models, sounds, entity classes, ...) that the server and its clients refer to by index, each with
+	// a little data. the server only ever adds to one (docs/re/savestates_online.md, "The string tables").
+	//
+	// the slots are Windows'. GCC gives the destructor one more, which moves them.
 	class INetworkStringTable final : public Interface {
 	public:
 		static constexpr std::size_t get_table_name_slot{ 1 };
@@ -27,7 +27,7 @@ namespace p2sr::sdk {
 			return call_virtual< int >( this, get_num_strings_slot );
 		}
 
-		// returns the entry's index, 0xffff when the table is full.
+		// adds a name and returns its index, or 0xffff when the table is full.
 		int AddString( bool server, const char* name, int size, const void* data ) {
 			return call_virtual< int, bool, const char*, int, const void* >( this, add_string_slot, server, name, size,
 			                                                                 data );

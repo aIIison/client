@@ -8,35 +8,38 @@ namespace p2sr::sandbox {
 		// the engine's last progress stage, and how long each one shows here.
 		constexpr std::int32_t last_stage{ 26 };
 		constexpr double       stage_seconds{ 0.5 };
+
+		// a fullgame run's time: 1:02:43.52 at 60 ticks a second.
+		bool run_time( void*, char* text, std::size_t size ) {
+			display::format_time( 225812, text, size );
+			return true;
+		}
 	}
 
 	SampleLoading::SampleLoading( Ui& ui ) : m_ui( ui ) {
 	}
 
 	bool SampleLoading::start( const std::string& badge, bool fullgame ) {
+		// a fullgame load shows the run's time.
 		loading::LoadingScreen::sources_t sources{ };
 		sources.m_ui     = &m_ui;
 		sources.m_events = &m_events;
 
-		if( fullgame ) {
-			sources.m_run_time = []( void*, char* text, std::size_t size ) {
-				// 1:02:43.52 at 60 ticks a second.
-				display::format_time( 225812, text, size );
-				return true;
-			};
-		}
+		if( fullgame )
+			sources.m_run_time = &run_time;
 
 		if( !m_screen.install( sources ) )
 			return false;
 
-		const run_mode::badge_t shown = sample_badge( badge, sample_mode( badge ) );
-		m_screen.set_badge( shown );
+		// show the badge and the load under way, part of it done.
+		m_screen.set_badge( sample_badge( badge, sample_mode( badge ) ) );
 		m_stage = 9;
 
 		if( !m_screen.begin( "sp_a2_laser_over_goo", true ) )
 			return false;
 
 		m_screen.progress( m_stage );
+
 		return true;
 	}
 
@@ -49,6 +52,7 @@ namespace p2sr::sandbox {
 			return false;
 
 		m_boot.stage( stage.c_str( ) );
+
 		return true;
 	}
 
@@ -65,6 +69,7 @@ namespace p2sr::sandbox {
 			return;
 		}
 
+		// on to the next stage once this one has shown long enough.
 		if( m_last_stage < 0.0 )
 			m_last_stage = seconds;
 

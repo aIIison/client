@@ -10,10 +10,8 @@
 #include <string>
 #include <vector>
 
-// ui_sandbox --mods: the Mods page in Settings over made-up mods, one in each
-// state the page shows (loaded, off in Run mode, off, an error, a switch
-// changed since the start), with switches in the sandbox's own config, two of
-// them with settings (#1150). --mods <id> opens that mod's settings.
+// ui_sandbox --mods: the Mods page in Settings over made-up mods, one in each state the page shows, with switches
+// in the sandbox's own config, two of them with settings.
 namespace p2sr::sandbox {
 	class SampleMods {
 	public:
@@ -26,7 +24,14 @@ namespace p2sr::sandbox {
 		bool start( const std::string& view = { } );
 
 	private:
-		static std::vector< mods::mod_status_t > status( void* context );
+		// start's steps.
+		void add_sample_mods( );
+		void add_sample_mod_settings( );
+		bool install_screen( );
+
+		// the screen's sources.
+		std::vector< mods::mod_status_t > status( ) const;
+		bool                              quit( );
 
 		Ui&                               m_ui;
 		Config&                           m_config;

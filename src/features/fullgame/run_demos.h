@@ -10,15 +10,13 @@
 #include <string>
 #include <vector>
 
-// a speedrun.com run's demos (docs/recorded-partner-plan.md, FB2):
-// found in the run's comment, downloaded into <user data>/run_demos/<run
-// id>/, unpacked from .zip archives and sorted by map, order and robot,
-// read from the demos themselves. only .dem files are kept: nothing else
-// in a download is written, opened or run, and nothing is written outside
-// the run's folder.
+// a speedrun.com run's demos (docs/recorded-partner-plan.md, FB2): found in the run's comment, downloaded into
+// <user data>/run_demos/<run id>/, unpacked from .zip archives and sorted by map, order and robot, read from
+// the demos themselves. only .dem files are kept: nothing else in a download is written, opened or run, and
+// nothing is written outside the run's folder.
 namespace p2sr::run_demos {
-	// the biggest single download: a whole coop run zipped is about 35 MB;
-	// the archive is read in memory, in a 32-bit game.
+	// the biggest single download: a whole coop run zipped is about 35 MB; the archive is read in memory, in a
+	// 32-bit game.
 	inline constexpr std::uint64_t default_max_download{ 256ull * 1024 * 1024 };
 
 	// performs one request; tests replace it.
@@ -31,9 +29,8 @@ namespace p2sr::run_demos {
 		void*                   m_transport_context{ };
 		const std::atomic_bool* m_cancel{ };  // set from any thread to stop
 
-		// the running download: bytes so far and the size the server
-		// announced (0 when unknown); for a Drive folder, its files done
-		// and its file count. false cancels.
+		// the running download: bytes so far and the size the server announced (0 when unknown); for a Drive
+		// folder, its files done and its file count. false cancels.
 		os::http_progress_fn_t m_progress{ };
 		void*                  m_progress_context{ };
 		std::uint64_t          m_max_download{ default_max_download };
@@ -70,15 +67,13 @@ namespace p2sr::run_demos {
 	// <user data>/run_demos/<run id>; empty for a run id that isn't one.
 	std::string run_folder( const char* user_data, const std::string& run_id );
 
-	// fetches run's demos into its folder, replacing what an earlier fetch
-	// left there. blocking: a worker thread's, never the game thread's.
-	// false only when it couldn't start (no user data folder, a bad run id,
+	// fetches run's demos into its folder, replacing what an earlier fetch left there. blocking: a worker
+	// thread's, never the game thread's. false only when it couldn't start (no user data folder, a bad run id,
 	// a folder it can't make); the result says the rest.
 	bool fetch( const speedrun::run_t& run, const options_t& options, result_t& result );
 
-	// sorts demos into the run's order: a recording's numbered sequence
-	// (sar_autorecord's x, x_2 ... x_10, the client's 01_map, 02_map) by its
-	// numbers, hub visits and all; the sequences, and demos named neither
-	// way, by where their (first) map is in the game; blue before orange.
+	// sorts demos into the run's order: a recording's numbered sequence (sar_autorecord's x, x_2 ... x_10, the
+	// client's 01_map, 02_map) by its numbers, hub visits and all; the sequences, and demos named neither way,
+	// by where their (first) map is in the game; blue before orange.
 	void sort_demos( std::vector< demo_t >& demos );
 }
