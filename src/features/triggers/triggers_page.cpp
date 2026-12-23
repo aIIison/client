@@ -23,6 +23,8 @@ namespace p2sr::triggers {
 		const ui_field_t row_fields[]{
 		    { "index", ui_value_t::integer, offsetof( page_row_t, m_index ), 0 },
 		    { "user", ui_value_t::toggle, offsetof( page_row_t, m_user ), 0 },
+		    { "current", ui_value_t::toggle, offsetof( page_row_t, m_current ), 0 },
+		    { "map", ui_value_t::text, offsetof( page_row_t, m_map ), sizeof( page_row_t::m_map ) },
 		    { "title", ui_value_t::text, offsetof( page_row_t, m_title ), sizeof( page_row_t::m_title ) },
 		    { "detail", ui_value_t::text, offsetof( page_row_t, m_detail ), sizeof( page_row_t::m_detail ) },
 		    { "revert", ui_value_t::text, offsetof( page_row_t, m_revert ), sizeof( page_row_t::m_revert ) },
@@ -143,7 +145,7 @@ namespace p2sr::triggers {
 		                                       : "Delete your set? This map has no community set to go back to." );
 
 		std::snprintf( row.m_detail, sizeof( row.m_detail ), "%zu %s%s", splits, splits == 1 ? "split." : "splits.",
-		               row.m_current ? " Loaded now." : "" );
+		               entry.m_user && entry.m_base ? " Replaces the community set." : "" );
 	}
 
 	TriggersPage::~TriggersPage( ) {
@@ -186,6 +188,7 @@ namespace p2sr::triggers {
 		bind.value( "confirm", m_confirm );
 		bind.value( "can_make", m_can_make );
 		bind.value( "loaded", m_loaded );
+		bind.value( "loaded_map", m_loaded_map );
 		bind.value( "yours", m_yours );
 
 		bind_events( bind );
@@ -286,12 +289,14 @@ namespace p2sr::triggers {
 		if( m_model == invalid_model )
 			return;
 
-		// what is on disk.
-		const std::vector< set_entry_t > entries = list_sets( m_user_data.c_str( ) );
-		const char*                      loaded  = current_map( );
-		std::size_t                      yours{ };
+		// what is on disk, the map loaded now first.
+		std::vector< set_entry_t > entries = list_sets( m_user_data.c_str( ) );
+		const char*                loaded  = current_map( );
+		std::stable_partition( entries.begin( ), entries.end( ),
+		                       [ loaded ]( const set_entry_t& entry ) { return entry.m_map == loaded; } );
 
 		m_count    = 0;
+		m_yours    = 0;
 		m_confirm  = -1;
 		m_can_make = loaded[ 0 ] != '\0';
 
@@ -305,14 +310,14 @@ namespace p2sr::triggers {
 				page_row( entry, count_splits( m_user_data.c_str( ), entry.m_map.c_str( ) ), loaded, row );
 				row.m_index = static_cast< std::int32_t >( m_count );
 
-				yours += user ? 1 : 0;
+				m_yours += user ? 1 : 0;
 				m_can_make = m_can_make && !row.m_current;
 				++m_count;
 			}
 		}
 
-		m_yours = static_cast< std::int32_t >( yours );
 		copy_text( m_loaded, title_of( loaded ) );
+		copy_text( m_loaded_map, loaded );
 
 		m_sources.m_ui->dirty_all( m_model );
 	}

@@ -173,8 +173,9 @@ comparison's splits and this attempt's, as before.
 
 ### The Split triggers page (Settings)
 
-Lists every map with a set in user data: which set is active (*Your set* or *Base set*), the
-base set's commit, and *Loaded now* for the current map. Its buttons work in Run mode too:
+Lists every map with a set in user data, your own under *Your sets* and the others under
+*Community sets* (the base sets), with the loaded map first in its list. Tags say which set is
+active (*Your set* or *Community set*) and which map is *Loaded now*. Its buttons work in Run mode too:
 
 - **Make it yours** copies the community's set for that map to your own file, to edit.
 - **Revert** deletes only your file for that map, after a question under its row; the base set (if

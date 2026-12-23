@@ -24,6 +24,13 @@ each one still in force, and rewrites or drops the lines of the decisions it rep
 
 ## New entries
 
+### 2026-12-23 · maintainer · The set and route lists show what is in use and whose it is
+**Decision:** the Split triggers and Viewsnaps pages show again, on the present layout, what the new Settings layout
+(#1738) had taken out: tags for whose a set or route is, for the route in use and for the loaded map, the map's file
+name, what the player's own replaces, and how many are theirs and how many the community's.
+**Means:** issue 1770. The Viewsnaps page lists Your routes and Community routes under their own headings, as Split
+triggers does with sets, and the loaded map comes first in its list. `docs/triggers.md` and the wiki are updated.
+
 ### 2026-12-23 · maintainer · An unapproved content mod marks the run unverified
 **Decision:** a content mod whose files aren't on the client's approved list, or were changed, or can't be read, makes
 the run unverified. It is neither blocked nor unloaded, in Run mode or on the switch from Practice. The approved list

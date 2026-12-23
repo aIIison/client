@@ -428,8 +428,8 @@ namespace p2sr::tests {
 			return false;
 		}
 
-		// the Settings page's rows: the player's routes first, then the community's for the other maps. the one of
-		// several a map arms says so: the pick, or without one the map's first.
+		// the Settings page's rows: the player's routes first, then the community's for the other maps. the one a
+		// map arms is in use: the pick, or without one the map's first.
 		bool test_page_rows( ) {
 			std::vector< route_file_t > yours{
 			    { "sp_a2_bts3", 2, { page_route( "Mine", 1, false ), page_route( "Other", 2, false ) } } };
@@ -439,19 +439,20 @@ namespace p2sr::tests {
 
 			std::vector< page_row_t > rows = list_rows(
 			    yours, community, picks_set( "", "sp_a2_bts3", pick_key( yours[ 0 ].m_routes[ 1 ] ) ), "sp_a2_bts3" );
-			if( rows.size( ) != 4 )
+			if( rows.size( ) != 4 || yours_count( rows ) != 2 )
 				return false;
 
 			// the player's two, the second picked, in place of the community's one.
-			if( !( rows[ 0 ].m_yours && rows[ 0 ].m_can_use && detail_is( rows[ 0 ], "Yours. 1 snap. Loaded now." ) &&
-			       rows[ 1 ].m_yours && !rows[ 1 ].m_can_use &&
-			       detail_is( rows[ 1 ], "Yours. 2 snaps. In use. Loaded now." ) ) )
+			if( !( rows[ 0 ].m_yours && rows[ 0 ].m_can_use && rows[ 0 ].m_current &&
+			       detail_is( rows[ 0 ], "1 snap. Replaces the community routes." ) && rows[ 1 ].m_yours &&
+			       !rows[ 1 ].m_can_use && rows[ 1 ].m_current &&
+			       detail_is( rows[ 1 ], "2 snaps. Replaces the community routes." ) ) )
 				return false;
 
 			// the other map's, whose first is in use.
-			if( !( !rows[ 2 ].m_yours && !rows[ 2 ].m_can_use &&
-			       detail_is( rows[ 2 ], "Community. 3 snaps. In use." ) && rows[ 3 ].m_can_use &&
-			       detail_is( rows[ 3 ], "Community. 1 snap." ) && rows[ 3 ].m_index == 3 && rows[ 3 ].m_route == 1 ) )
+			if( !( !rows[ 2 ].m_yours && !rows[ 2 ].m_can_use && !rows[ 2 ].m_current &&
+			       detail_is( rows[ 2 ], "3 snaps." ) && rows[ 3 ].m_can_use && detail_is( rows[ 3 ], "1 snap." ) &&
+			       rows[ 3 ].m_index == 3 && rows[ 3 ].m_route == 1 ) )
 				return false;
 
 			// Revert's question follows its route when another map's rows come before it, and goes with the file.
@@ -464,14 +465,19 @@ namespace p2sr::tests {
 
 			yours.erase( yours.begin( ) );
 
-			// a map's only route never says In use, and Revert has somewhere to go back to where Delete hasn't.
-			rows = list_rows( { }, community, "", "sp_a2_bts3" );
-			if( !( rows.size( ) == 3 && detail_is( rows[ 0 ], "Community. 1 snap. Loaded now." ) &&
-			       std::strcmp( rows[ 0 ].m_revert, "Revert" ) == 0 ) )
+			// the loaded map's routes come first in their list, in file order.
+			rows = list_rows( { }, community, "", "sp_a3_jump_intro" );
+			if( !( rows.size( ) == 3 && yours_count( rows ) == 0 && rows[ 0 ].m_current && rows[ 0 ].m_route == 0 &&
+			       rows[ 1 ].m_current && rows[ 1 ].m_route == 1 && !rows[ 2 ].m_current && rows[ 2 ].m_index == 2 ) )
+				return false;
+
+			// a map's only route is in use, and Revert has somewhere to go back to where Delete hasn't.
+			if( !( !rows[ 2 ].m_can_use && std::strcmp( rows[ 2 ].m_revert, "Revert" ) == 0 ) )
 				return false;
 
 			rows = list_rows( yours, { }, "", "" );
-			if( !( rows.size( ) == 2 && std::strcmp( rows[ 0 ].m_revert, "Delete" ) == 0 ) )
+			if( !( rows.size( ) == 2 && detail_is( rows[ 0 ], "1 snap." ) &&
+			       std::strcmp( rows[ 0 ].m_revert, "Delete" ) == 0 ) )
 				return false;
 
 			// a pick of a route the map no longer has falls back to its first.

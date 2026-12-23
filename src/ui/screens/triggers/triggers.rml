@@ -20,9 +20,11 @@
 		(features/triggers/triggers_page.h).
 
 		The player's sets come first (yours of them) and replace the community's
-		for their map. Edit opens the trigger editor on the player's; Make it yours
-		copies the community's first. Revert, or Delete where the community has
-		none, asks in the row (confirm is the row asking, -1 for none).
+		for their map; in both lists the map loaded now comes first. Tags say whose
+		a set is and which map is loaded, and the line on top counts both lists.
+		Edit opens the trigger editor on the player's; Make it yours copies the
+		community's first. Revert, or Delete where the community has none, asks in
+		the row (confirm is the row asking, -1 for none).
 	-->
 </head>
 <body template="p2sr-screen" screen-group="settings" data-model="triggers" data-event-show="opened()" data-event-keydown="key(ev.key_identifier, ev.shift_key, ev.ctrl_key)">
@@ -44,6 +46,7 @@
 
 		<div class="settings-main">
 			<template src="p2sr-settings-bar"/>
+			<div class="status page-counts" data-class-hidden="searching">Your sets: {{ yours }} &#183; Community sets: {{ sets.size - yours }}</div>
 
 			<div class="settings-list page-turn" data-class-turned="turned" data-class-searching="searching">
 				<scroll-spy data-attr-section="jump_section" data-attr-row="jump_row" data-attrif-instant="jump_instant" data-attr-serial="jump_serial" data-event-spy="spied(ev.section)"/>
@@ -59,7 +62,7 @@
 					<div class="empty-state swap" data-class-hidden="yours != 0 || can_make">None yet. Make a community set yours to change it.</div>
 					<div class="setting swap" data-class-hidden="!can_make">
 						<div class="setting-text">
-							<div class="setting-label">{{ loaded }}</div>
+							<div class="setting-label">{{ loaded }}<span class="map-name" data-if="loaded != loaded_map">{{ loaded_map }}</span><span class="badge behind map-tag">Loaded now</span></div>
 							<div class="setting-description">No set yet.</div>
 						</div>
 						<div class="setting-controls"><div class="button small" data-event-click="make()">Make a set</div><div class="icon-slot"/></div>
@@ -71,7 +74,11 @@
 					<div class="owner-heading" data-if="set.index == yours">Community sets</div>
 					<div class="setting" data-class-highlighted="set.index == jump_row">
 						<div class="setting-text">
-							<div class="setting-label">{{ set.title }}</div>
+							<div class="setting-label">
+								{{ set.title }}<span class="map-name" data-if="set.title != set.map">{{ set.map }}</span>
+								<span class="badge map-tag" data-class-accent="set.user">{{ set.user ? 'Your set' : 'Community set' }}</span>
+								<span class="badge behind map-tag swap" data-class-hidden="!set.current">Loaded now</span>
+							</div>
 							<div class="setting-description">{{ set.detail }}</div>
 						</div>
 						<div class="setting-controls swap" data-class-hidden="confirm == set.index">
