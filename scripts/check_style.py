@@ -12,12 +12,6 @@ from pathlib import Path
 REPO = Path(__file__).resolve().parent.parent
 FOLDERS = ('src', 'sdk', 'tests', 'tools', 'examples', 'mods')
 
-# not rewritten yet: the first row goes when issue 1670 lands, the second with issue 1671, and then the list.
-NOT_REWRITTEN = (
-    'src/engine/bridge/', 'src/engine/savestates/',
-    'src/os/', 'src/platform/', 'src/boot/', 'tests/test_os.cpp', 'tests/test_memory.cpp',
-)
-
 MAX_COMMENT_LINES = 3
 MAX_FUNCTION_LINES = 100
 MAX_FILE_LINES = 1000
@@ -228,7 +222,7 @@ def main():
     count = 0
     for name in names:
         path = REPO / name
-        if name.startswith(NOT_REWRITTEN) or not path.exists():
+        if not path.exists():
             continue
         for line, message in check(path.read_text(encoding='utf-8'), name):
             print(f'{name}:{line}: {message}')
