@@ -431,7 +431,6 @@ namespace p2sr::demos {
 		m_run_recording = m_recording && m_run;
 	}
 
-	// the recording that runs ends, as a reset attempt unless ticks says it finished.
 	void Demos::stop_recording( std::int32_t ticks ) {
 		if( !m_recording )
 			return;

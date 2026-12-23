@@ -129,6 +129,7 @@ namespace p2sr {
 		bool                         restart_for_takeover( );
 		bool                         cheats_for_takeover( );
 		bool                         can_cover_takeover( ) const;
+		bool                         can_keep_lead_in( ) const;
 		bool                         request_lead_in( bool load );
 		void                         lead_in_done( const savestate_done_t& result );
 		void                         show_takeover_state( );

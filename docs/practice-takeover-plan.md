@@ -195,6 +195,8 @@ the lead-in and the state is made behind the cover. The Take over key and Restar
 point and one lead-in; another one loads the chamber and makes its own. It goes when the level ends or loads again (a
 death too), when the takeover ends and with Practice. Without memory a notice says so once, and retries play the run
 again. The state also keeps what the run changed on the player, so they can be hurt again after a retry's handover.
+The client's demo of the attempt ends before the state is made, so there is none to watch after the finish. While another
+tool or the player's own `record` writes a demo, no state is made. A retry keeps the game's speed as it is.
 
 **Measured** (`tests/game/takeover_retry.ps1`, Release, Windows): 50 of 50 retries on sp_a1_intro5 handed over on one
 tick and place, as did 6 on sp_a3_crazy_box, which has paint. The state takes about 60 ms to make and 340 to 370 MB,

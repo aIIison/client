@@ -679,9 +679,12 @@ namespace p2sr {
 		if( guest && m_savestates.op( ) == savestate_op_t::load && m_savestates.runs( frame ) )
 			tables = m_online_guest.string_tables( );
 
-		// the options and keys are the player's, not the savestate's.
+		// the options and keys are the player's, not the savestate's. a restart and a takeover's retry keep the game's
+		// speed too.
+		const bool starts_over = m_restarts || m_savestates.slot( ) == savestates::lead_in_slot;
+
 		if( m_savestates.op( ) == savestate_op_t::load && m_savestates.runs( frame ) )
-			m_game_config.keep( m_restarts ? with_restart_variables( m_kept_variables ) : m_kept_variables );
+			m_game_config.keep( starts_over ? with_restart_variables( m_kept_variables ) : m_kept_variables );
 
 		savestate_done_t done{ };
 		if( !m_savestates.frame_start( frame, done ) )

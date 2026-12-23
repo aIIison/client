@@ -151,6 +151,9 @@ namespace p2sr::demos {
 			return m_recording;
 		}
 
+		// the recording that runs ends, as a reset attempt unless ticks says it finished.
+		void stop_recording( std::int32_t ticks = -1 );
+
 		// a fullgame or chapter run is going: its demos go into its folder.
 		bool in_run( ) const noexcept {
 			return m_run;
@@ -169,7 +172,6 @@ namespace p2sr::demos {
 	private:
 		// a recording from its start to its files.
 		void begin_recording( );
-		void stop_recording( std::int32_t ticks = -1 );
 		void file_closed( const char* path, bool continues );
 		void file_attempt( const std::string& source, std::int32_t ticks );
 		void file_run_demo( const std::string& source );

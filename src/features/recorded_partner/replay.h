@@ -475,8 +475,8 @@ namespace p2sr::recorded_partner {
 		void hear_links( const char* target, const char* input, const char* parameter, std::int32_t server_tick );
 		void hear_outcome( std::int32_t entity, bool down, std::int32_t server_tick );
 
-		void rewind_outcomes( std::int32_t tick );
-		void reset_outcomes( std::size_t from, std::int32_t tick = -1 );
+		void rewind_outcomes( std::int32_t tick, std::int32_t server_tick );
+		void reset_outcomes( std::size_t from, std::int32_t tick = -1, std::int32_t server_tick = -1 );
 
 		// -- presses made together (presses.cpp) --
 

@@ -2,6 +2,7 @@
 
 #include "console.h"
 #include "coop_part.h"
+#include "demos_part.h"
 #include "feature_table.h"
 #include "game_part.h"
 #include "hud_part.h"
@@ -44,9 +45,8 @@ namespace p2sr {
 		sources.m_can_cover = run_callback< &RunPart::can_cover_takeover >;
 
 		// its lead-in, kept for the retries.
-		sources.m_can_keep = []( void* client ) {
-			return !static_cast< Client* >( client )->tools( ).instant_problem( );
-		};
+		sources.m_can_keep = run_callback< &RunPart::can_keep_lead_in >;
+
 		sources.m_keep = []( void* client ) {
 			return static_cast< Client* >( client )->run( ).request_lead_in( false );
 		};
@@ -138,6 +138,13 @@ namespace p2sr {
 		return m_client->hud( ).m_takeover_hud.installed( ) && m_client->feature_active( feature_t::hud );
 	}
 
+	bool RunPart::can_keep_lead_in( ) const {
+		// a demo that isn't ours goes on: every retry would cut its file.
+		const bool other_demo = m_client->game_state( ).m_demo_recording && !m_client->demos( ).m_demos.recording( );
+
+		return !other_demo && !m_client->tools( ).instant_problem( );
+	}
+
 	// at the start of a later frame, as the player's own savestates.
 	bool RunPart::request_lead_in( bool load ) {
 		GamePart&            game      = m_client->game( );
@@ -146,6 +153,11 @@ namespace p2sr {
 		if( !game.m_engine.request_savestate( operation, savestates::lead_in_slot,
 		                                      run_callback< &RunPart::lead_in_done >, m_client ) )
 			return false;
+
+		// a demo still being written would come back with every retry, over the file of its finish: a taken over
+		// attempt has none.
+		if( !load )
+			m_client->demos( ).m_demos.stop_recording( );
 
 		// the multicore fix leaves the render mode alone until it is done.
 		game.m_fixes.hold_render_threading( true );
