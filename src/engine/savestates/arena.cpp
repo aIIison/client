@@ -15,8 +15,8 @@ namespace p2sr::savestates::arena {
 
 	namespace {
 
-		// a block: +0 the previous block's size (valid only when F_PREVFREE is
-		// set), +4 its own size and flags, +8 the payload (a free block's list
+		// a block: +0 the previous block's size (valid only when flag_previous_free
+		// is set), +4 its own size and flags, +8 the payload (a free block's list
 		// links). sizes are multiples of 16 and every header sits 8 bytes
 		// before a 16-byte boundary, so every payload is 16-byte aligned, as
 		// tier0's own heap returns it (the game's SSE code relies on it). the
@@ -520,6 +520,19 @@ namespace p2sr::savestates::arena {
 			g_deferred.clear( );
 		}
 
+		// that much address space, with its first pages committed.
+		bool reserve_range( std::size_t reserve ) {
+			void* const range = os::reserve_watched( reserve );
+			if( !range )
+				return false;
+
+			g_base        = reinterpret_cast< std::uintptr_t >( range );
+			g_reserve_end = g_base + reserve;
+			g_commit_end  = g_base;
+
+			return ensure_commit( g_base + 0x10000 );
+		}
+
 	}
 
 	bool initialize( std::size_t reserve ) {
@@ -527,22 +540,11 @@ namespace p2sr::savestates::arena {
 			return true;
 
 		// the requested size, else smaller ones.
-		void* range = nullptr;
-		for( reserve = ( reserve + 0xffff ) & ~std::size_t{ 0xffff }; reserve >= least_reserve;
-		     reserve -= reserve_step ) {
-			range = os::reserve_watched( reserve );
-			if( range )
-				break;
-		}
+		reserve = ( reserve + 0xffff ) & ~std::size_t{ 0xffff };
+		while( reserve >= least_reserve && !reserve_range( reserve ) )
+			reserve -= reserve_step;
 
-		if( !range )
-			return false;
-
-		g_base        = reinterpret_cast< std::uintptr_t >( range );
-		g_reserve_end = g_base + reserve;
-		g_commit_end  = g_base;
-
-		if( !ensure_commit( g_base + 0x10000 ) )
+		if( reserve < least_reserve )
 			return false;
 
 		g_control = reinterpret_cast< control_t* >( g_base );

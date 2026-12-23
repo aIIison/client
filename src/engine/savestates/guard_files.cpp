@@ -242,9 +242,15 @@ namespace p2sr::savestates::guards::files {
 		if( !entry )
 			return true;
 
-		// a savestate still needs it: only the current timeline closes it.
-		const bool from_game = !entry->m_alive || call_site::game_caller( );
-		if( entry->m_mask && from_game ) {
+		// asked first: looking for the caller walks the stack.
+		if( !entry->m_mask ) {
+			remove( *entry );
+			return true;
+		}
+
+		// a savestate still needs it: the game's close only ends it for the
+		// current timeline, and so does one that closed it before.
+		if( !entry->m_alive || call_site::game_caller( ) ) {
 			entry->m_alive = false;
 			return false;
 		}

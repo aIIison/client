@@ -393,7 +393,7 @@ namespace p2sr::savestates {
 			const slot_t& slot   = g_slots[ index ];
 			bool          listed = true;
 			for( std::size_t part = 0; part < slot.m_layout.m_count; ++part ) {
-				if( !segments::restorable( slot.m_layout, part ) )
+				if( !segments::make_restorable( slot.m_layout, part ) )
 					continue;
 
 				const segments::segment_t& segment = slot.m_layout.m_segments[ part ];

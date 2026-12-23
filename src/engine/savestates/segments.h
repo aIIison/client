@@ -40,9 +40,9 @@ namespace p2sr::savestates::segments {
 	// the other threads are stopped. false when they don't all fit.
 	bool lay_out( layout_t& layout, std::size_t offset, std::size_t store_size );
 
-	// can the segment be copied back? false when its memory is gone or was
-	// made read-only. pages its owner decommitted since the save are
-	// committed again, because the restored owner believes they are.
-	bool restorable( const layout_t& layout, std::size_t index );
+	// makes the segment ready to be copied back: pages its owner decommitted
+	// since the save are committed again, because the restored owner believes they
+	// are. false when its memory is gone or was made read-only.
+	bool make_restorable( const layout_t& layout, std::size_t index );
 
 }

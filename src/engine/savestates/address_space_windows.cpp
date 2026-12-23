@@ -91,8 +91,11 @@ namespace p2sr::savestates::address_space {
 
 			// any protection: the hunk reserves no-access and commits read-write later.
 			const bool reserved = status >= 0 && ( type & mem_reserve ) && process == current_process;
-			const bool filled   = base && *base && size;
-			if( !reserved || !filled || *size < min_reservation )
+			if( !reserved )
+				return status;
+
+			// only a call that worked has a base and a size that can be read.
+			if( !base || !*base || !size || *size < min_reservation )
 				return status;
 
 			// only what the game itself asked for.

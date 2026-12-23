@@ -20,7 +20,7 @@ namespace p2sr::savestates {
 	// the slots a savestate can be kept in.
 	inline constexpr std::size_t slot_limit{ 9 };
 
-	// the arena's address space, and the least it falls back to.
+	// the arena's address space, less when the process has no such range free.
 	inline constexpr std::size_t arena_reserve{ std::size_t{ 1024 } << 20 };
 
 	// from the client's start, before the engine is loaded: watch the

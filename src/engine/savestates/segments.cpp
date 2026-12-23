@@ -118,7 +118,8 @@ namespace p2sr::savestates::segments {
 			return true;
 		}
 
-		bool reserved_writable( const segment_t& segment ) {
+		// a reservation's pages, committed again where they aren't.
+		bool commit_reserved( const segment_t& segment ) {
 			const std::uintptr_t end = segment.m_address + segment.m_size;
 			for( std::uintptr_t address = segment.m_address; address < end; ) {
 				// is it still the same reservation?
@@ -206,9 +207,9 @@ namespace p2sr::savestates::segments {
 		return true;
 	}
 
-	bool restorable( const layout_t& layout, std::size_t index ) {
+	bool make_restorable( const layout_t& layout, std::size_t index ) {
 		const segment_t& segment = layout.m_segments[ index ];
-		return index < layout.m_module_count ? module_writable( segment ) : reserved_writable( segment );
+		return index < layout.m_module_count ? module_writable( segment ) : commit_reserved( segment );
 	}
 
 }
