@@ -176,6 +176,41 @@ Hidden runs of `tests/game/cm_savestates.ps1`, Release build, sp_a1_intro3 in ch
 
 ---
 
+### When the player can go
+
+A restart that skips the wait has to know the moment the player can go. The entities say it. No table
+of maps, new signature or hook is needed: the events in `src/core/events.h` have it.
+
+The moment is the **spawn** (`player_spawn_event_t`), unless something holds the spawned player. Then it is the first
+of these inputs (`entity_input_event_t`) before the player is 48 units from the spawn. No elevator allows as much:
+the arrival elevator lets the player walk 20 units, the old one 38.
+
+| What holds the player | Input that ends it | Chambers | Ticks into the timer |
+|---|---|---|---|
+| Arrival elevator | `Trigger` on `*arrival_elevator-open` (`logic_relay`) | 37 | 186, in chapter 8 and sp_a4_finale1 172 (once 174) |
+| Old Aperture's lift | `Open` on `*entrance_lift_door*_movelinear` | 7 | 252; 216 in sp_a3_portal_intro, 402 in sp_a3_jump_intro |
+| A view that freezes the player | `Disable` on a `point_viewcontrol` | sp_a3_01 | 772 |
+| Nothing, single player | the spawn | 15 | 3 |
+| Nothing, coop | the spawn: both robots drop | 48 | 72, after the run's start |
+
+- **Arrival elevator:** `arrival_elevator-elevator_1` (`func_tracktrain`) triggers the relay 0.5 s after it arrives, and the
+  relay opens the door. The player gets out 20 ticks later.
+- **Coop:** `player_spawn` comes 72 ticks after the rules start the run (`coop_start`, [coop.md](coop.md)). The droppers'
+  `relay_tube_open` isn't the moment: a robot waiting in its tube already triggers it before `level_start`.
+- **Not every map lets the player far at once:** sp_a1_wakeup and sp_a2_laser_relays have a closed door a few steps ahead,
+  and in sp_a1_intro1 and sp_a2_intro a view plays while the player already moves. They count from the spawn.
+- **The same after each restart,** to the tick: in single player the timer starts at server tick 66 and the door opens
+  at 252. After a map load the timer started up to 8 ticks later, and on some starts the door up to 6 more. The
+  moment is known only once it comes, so a map's first start has to tell it to the restarts after it.
+- **What it means for a lead-in:** an elevator's door opens 3.1 s after the timer starts, in chapter 8 2.9 s, and
+  `level_start` comes 2 ticks after the timer. A lead-in of 3 s is therefore nearly the whole start there. A coop
+  start without a recorded partner is only 1.2 s long.
+- **How found:** the entity lumps of all 108 maps read from the `.bsp` files, then hidden runs over every one with
+  `+forward` held (`tests/game/level_starts.ps1`): on no map did a held player get away before the input in the table.
+- **Confidence:** observed on Windows. The maps are the same on Linux.
+
+---
+
 ### Slots and types
 
 - **Used by:** `src/engine/savestates/` (#619).
