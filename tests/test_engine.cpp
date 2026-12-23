@@ -2054,7 +2054,7 @@ namespace p2sr::tests {
 			return true;
 		}
 
-		// #1625: after a load every index of the server's string tables means
+		// after a load every index of the server's string tables means
 		// what it meant to the guest before it.
 		bool test_string_table_copy( ) {
 			struct entry_t {
@@ -2080,14 +2080,20 @@ namespace p2sr::tests {
 				// as the engine's: an entry is sent only when its data changes.
 				void SetStringUserData( int index, int size, const void* data ) {
 					entry_t&          entry = m_entries[ static_cast< std::size_t >( index ) ];
-					const std::string next  = data ? std::string( static_cast< const char* >( data ), static_cast< std::size_t >( size ) ) : std::string{ };
+					const std::string next  = data ? std::string( static_cast< const char* >( data ),
+					                                              static_cast< std::size_t >( size ) )
+					                               : std::string{ };
 					entry.m_sent            = entry.m_sent || next != entry.m_data;
 					entry.m_data            = next;
 				}
 				int AddString( bool, const char* name, int size, const void* data ) {
 					if( m_entries.size( ) >= m_room )
 						return 0xffff;
-					m_entries.push_back( { name, data ? std::string( static_cast< const char* >( data ), static_cast< std::size_t >( size ) ) : std::string{ }, true } );
+					m_entries.push_back(
+					    { name,
+					      data ? std::string( static_cast< const char* >( data ), static_cast< std::size_t >( size ) )
+					           : std::string{ },
+					      true } );
 					return GetNumStrings( ) - 1;
 				}
 			};
@@ -2107,8 +2113,10 @@ namespace p2sr::tests {
                 const entry_t& entry = loaded.m_entries[ index ];
                 return entry.m_name == name && entry.m_data == data && entry.m_sent == sent;
 			};
-			const bool back = result.m_added == 2 && result.m_moved == 0 && result.m_changed == 2 && loaded.m_entries.size( ) == 5 && is( 0, "same", "a", false ) &&
-			                  is( 1, "changed", "old", true ) && is( 2, "emptied", "", true ) && is( 3, "cube", "", true ) && is( 4, "turret", std::string( "\0b", 2 ), true );
+			const bool back = result.m_added == 2 && result.m_moved == 0 && result.m_changed == 2 &&
+			                  loaded.m_entries.size( ) == 5 && is( 0, "same", "a", false ) &&
+			                  is( 1, "changed", "old", true ) && is( 2, "emptied", "", true ) &&
+			                  is( 3, "cube", "", true ) && is( 4, "turret", std::string( "\0b", 2 ), true );
 
 			// a full table: the entry that finds no room is counted.
 			table_t full     = saved;
@@ -2119,7 +2127,8 @@ namespace p2sr::tests {
 			table_t untouched = saved;
 			copy.take( untouched );
 			const auto none = copy.put_back( untouched );
-			return back && moved.m_added == 2 && moved.m_moved == 1 && !none.m_added && !none.m_changed && !untouched.m_entries[ 0 ].m_sent;
+			return back && moved.m_added == 2 && moved.m_moved == 1 && !none.m_added && !none.m_changed &&
+			       !untouched.m_entries[ 0 ].m_sent;
 		}
 
 		// #1402: the kbutton_t a "+name" or "-name" callback hands KeyDown or

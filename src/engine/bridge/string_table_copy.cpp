@@ -20,8 +20,9 @@ namespace p2sr {
 				continue;
 			const StringTableCopy::result_t result = m_tables[ index ].put_back( *table );
 			if( result.m_moved )
-				console_print( "[p2sr] savestate: %d of %d new entries of %s got another number; your partner may see wrong things until the next level\n", result.m_moved, result.m_added,
-				               table->GetTableName( ) );
+				console_print( "[p2sr] savestate: %d of %d new entries of %s got another number; your partner may see "
+				               "wrong things until the next level\n",
+				               result.m_moved, result.m_added, table->GetTableName( ) );
 		}
 	}
 

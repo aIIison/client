@@ -29,7 +29,8 @@ namespace p2sr::sdk {
 
 		// returns the entry's index, 0xffff when the table is full.
 		int AddString( bool server, const char* name, int size, const void* data ) {
-			return call_virtual< int, bool, const char*, int, const void* >( this, add_string_slot, server, name, size, data );
+			return call_virtual< int, bool, const char*, int, const void* >( this, add_string_slot, server, name, size,
+			                                                                 data );
 		}
 
 		const char* GetString( int index ) {

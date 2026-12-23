@@ -56,7 +56,8 @@ namespace p2sr {
 			for( int index = kept; index < count; ++index ) {
 				const entry_t& entry = m_entries[ static_cast< std::size_t >( index ) ];
 				++result.m_added;
-				if( table.AddString( true, entry.m_name.c_str( ), size_of( entry.m_data ), pointer_to( entry.m_data ) ) != index )
+				if( table.AddString( true, entry.m_name.c_str( ), size_of( entry.m_data ),
+				                     pointer_to( entry.m_data ) ) != index )
 					++result.m_moved;
 			}
 			return result;
