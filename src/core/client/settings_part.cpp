@@ -381,8 +381,6 @@ namespace p2sr {
 		    "settings rows: no room for the listeners their places follow" );
 	}
 
-	// each feature member follows its row: one line per feature,
-	// m_x.set_enabled( feature_active( feature_t::x ) ).
 	// Practice mode and a challenge mode run may switch the funnel off; a
 	// fullgame run keeps the game's. At map loads too, since
 	// whether the map is a challenge mode one decides it.

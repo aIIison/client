@@ -277,7 +277,7 @@ namespace p2sr {
 		void install_menus( );
 		void install_settings_pages( );
 
-		// client_shutdown.cpp: the shutdown order, cut in place.
+		// client_shutdown.cpp: shutdown's steps, in order.
 		void remove_game_side( );
 		void remove_pages_and_tools( );
 		void remove_mods_and_fixes( );
@@ -286,16 +286,15 @@ namespace p2sr {
 		void remove_run( );
 		void remove_services( );
 
-		// client.cpp: the first frame, when the engine bridge has
-		// reached the console: the client's own commands go into its registry.
+		// the first frame, when the engine bridge has reached the console: the
+		// client's own commands go into its registry.
 		static void connect_console( void* client, const frame_event_t& event );
 		void        tell_blocked_plugins( );
 
-		// client.cpp: the switch itself; the host's mode line comes
-		// in through follow_host_mode.
+		// the switch itself; the host's mode line comes in through follow_host_mode.
 		void apply_mode( run_mode_t mode );
 
-		// client.cpp: Console > Show client details follows its row.
+		// Console > Show client details follows its row.
 		static void follow_console_details( void* client, setting_id_t setting );
 
 		// client.cpp: the settings files are the Client's to save (docs/settings-format-plan.md):

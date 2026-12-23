@@ -242,8 +242,7 @@ namespace p2sr {
 			           self.m_startup_picture.problem( ) ? self.m_startup_picture.problem( ) : "" );
 	}
 
-	// once per load, at its end.
-	// the traced presents one by one, into the client's log while
+	// once per load, at its end: the traced presents one by one, into the client's log while
 	// the detail lines are on or a game test runs: each one's time from the
 	// trace's start in ms and how opaque the covering screen was on it (1000
 	// is fully), ten to a line, "s" marking one where it faded in over a

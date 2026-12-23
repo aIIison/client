@@ -95,12 +95,6 @@ namespace p2sr {
 			g_client.coop( ).m_recorded_partner.test_hold( into, ticks );
 		}
 
-		// p2sr_chat [open|open_team|close|type <text>|key <text>|submit|select <row> <offset> <row>
-		// <offset>|select_input <from> <to>|select_all|copy|cut|paste <text>]: the client's chat's state after the
-		// action, for the game test (tests/game/chat.cfg). type puts the line's text, key types text at the caret as
-		// typing does, submit is Enter; open and open_team open the box as the say and say_team binds do. copy, cut and
-		// paste work as in p2sr_console: what reached the clipboard is printed and the clipboard gets back what it
-		// held.
 		// copy, cut and paste as the console's do (menus_commands.cpp): the
 		// clipboard gets back the text it held before.
 		void chat_clipboard( chat::Chat& chat, const char* action, const std::string& text ) {
@@ -159,6 +153,12 @@ namespace p2sr {
 			               input.substr( end ).c_str( ) );
 		}
 
+		// p2sr_chat [open|open_team|close|type <text>|key <text>|submit|select <row> <offset> <row>
+		// <offset>|select_input <from> <to>|select_all|copy|cut|paste <text>]: the client's chat's state after the
+		// action, for the game test (tests/game/chat.cfg). type puts the line's text, key types text at the caret as
+		// typing does, submit is Enter; open and open_team open the box as the say and say_team binds do. copy, cut and
+		// paste work as in p2sr_console: what reached the clipboard is printed and the clipboard gets back what it
+		// held.
 		void P2SR_CDECL chat_command( const sdk::CCommand& command ) {
 			chat::Chat& chat   = g_client.coop( ).m_chat;
 			const char* action = command.ArgC( ) > 1 ? command.Arg( 1 ) : "";
@@ -186,9 +186,8 @@ namespace p2sr {
 			else if( std::strcmp( action, "select_all" ) == 0 )
 				chat.key( ui_key::a, true, false );
 			else if( std::strcmp( action, "copy" ) == 0 || std::strcmp( action, "cut" ) == 0 ||
-			         std::strcmp( action, "paste" ) == 0 ) {
+			         std::strcmp( action, "paste" ) == 0 )
 				chat_clipboard( chat, action, text );
-			}
 
 			chat.frame( );
 			print_chat( chat );

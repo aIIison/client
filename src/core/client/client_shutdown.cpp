@@ -19,7 +19,7 @@
 
 namespace p2sr {
 
-	// the shutdown order, cut in place: every step runs where it always did.
+	// the order matters: each step says what it needs of the ones after it.
 	void Client::shutdown( ) {
 		if( !m_started )
 			return;

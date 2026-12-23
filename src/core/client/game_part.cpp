@@ -100,7 +100,6 @@ namespace p2sr {
 		// the frame trace records on every frame the bridge sees, with or
 		// without the performance fixes; p2sr_trace is the bridge's command.
 		m_frame_metrics.reset( new( std::nothrow ) FrameMetrics{ } );
-
 		m_client->require( m_frame_metrics != nullptr, "p2sr_trace unavailable: no memory for the frame trace" );
 		m_engine.set_frame_trace( m_frame_metrics.get( ), member_callback< &Client::game, &GamePart::trace >,
 		                          m_client );
@@ -114,7 +113,6 @@ namespace p2sr {
 		// world drawing: the bridge projects its shapes into these lines every
 		// frame and the UI draws them.
 		m_screen_lines.reset( new( std::nothrow ) ScreenLines{ } );
-
 		m_client->require( m_screen_lines != nullptr, "world drawing unavailable: no memory for its lines" );
 		m_engine.set_screen_lines( m_screen_lines.get( ) );
 		UiBackend::instance( ).set_screen_lines( m_screen_lines.get( ) );

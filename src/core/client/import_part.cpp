@@ -30,9 +30,8 @@ namespace p2sr {
 		// the first start's import offer: once the main menu shows, the
 		// menu offers the SAR setup, when the import's own discovery finds one
 		// in the cfg folder and it wasn't imported, and the LiveSplit splits.
-		// Asked once per config; the listener goes as soon as it is answered
-		// or was before. Set up here, after install_menus( ), since it asks
-		// whether the main menu is available.
+		// asked once per config; the listener goes as soon as it is answered
+		// or was before.
 		void offer_import_frame( void* client, const frame_event_t& ) {
 			auto& self = *static_cast< Client* >( client );
 			if( self.menus( ).m_menu.import_offered( ) ) {
@@ -167,6 +166,7 @@ namespace p2sr {
 	void ImportPart::install_imports( ) {
 		refresh_import( );
 
+		// after the menus, since it asks whether the main menu is available.
 		if( m_client->feature_available( feature_t::main_menu ) )
 			m_client->require( m_client->events( ).add_listener< frame_event_t >( &offer_import_frame, m_client ),
 			                   "the first start's import offer can't show: no room for its frame listener" );

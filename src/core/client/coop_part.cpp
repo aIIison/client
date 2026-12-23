@@ -97,7 +97,7 @@ namespace p2sr {
 		link_sources.m_partner_setting =
 		    member_callback< &Client::game, &GamePart::m_engine, &EngineBridge::coop_partner_setting >;
 
-		// coop fullgame runs too; the timer refuses to follow until it is installed below.
+		// coop fullgame runs too; the timer refuses to follow until it is installed.
 		link_sources.m_fullgame = &m_client->run( ).m_fullgame;
 
 		// the host's Run / Practice mode is its guest's too.

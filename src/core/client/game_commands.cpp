@@ -214,48 +214,46 @@ namespace p2sr {
 	}
 
 	void GamePart::add_commands( ) {
-		EngineBridge& engine = m_engine;
+		m_engine.add_command( "p2sr_ui_probe",
+		                      "Check what clicks on an open screen reach: p2sr_ui_probe <screen> [action to "
+		                      "click]; without a screen, print the last report.",
+		                      &ui_probe_command );
 
-		engine.add_command( "p2sr_ui_probe",
-		                    "Check what clicks on an open screen reach: p2sr_ui_probe <screen> [action to "
-		                    "click]; without a screen, print the last report.",
-		                    &ui_probe_command );
-
-		engine.add_command( "p2sr_latency_mode",
-		                    "Development: read or set NVIDIA Reflex and AMD Anti-Lag 2: p2sr_latency_mode "
-		                    "[client|reflex|boost|anti_lag].",
-		                    &latency_mode_command );
+		m_engine.add_command( "p2sr_latency_mode",
+		                      "Development: read or set NVIDIA Reflex and AMD Anti-Lag 2: p2sr_latency_mode "
+		                      "[client|reflex|boost|anti_lag].",
+		                      &latency_mode_command );
 
 		if( !m_client->test_mode( ) )
 			return;
 
-		engine.add_command( "p2sr_test_teleport",
-		                    "Move a player (test mode only): p2sr_test_teleport <x> <y> <z> [player].",
-		                    &test_teleport_command );
+		m_engine.add_command( "p2sr_test_teleport",
+		                      "Move a player (test mode only): p2sr_test_teleport <x> <y> <z> [player].",
+		                      &test_teleport_command );
 
-		engine.add_command( "p2sr_test_restart",
-		                    "Restart the game for runs or with instant savestates (test mode only): "
-		                    "p2sr_test_restart <runs|instant> [next script].",
-		                    &test_restart_command );
+		m_engine.add_command( "p2sr_test_restart",
+		                      "Restart the game for runs or with instant savestates (test mode only): "
+		                      "p2sr_test_restart <runs|instant> [next script].",
+		                      &test_restart_command );
 
-		engine.add_command( "p2sr_test_capture",
-		                    "Save the next frame to logs/<name>.bmp (test mode only): p2sr_test_capture <name>.",
-		                    &test_capture_command );
+		m_engine.add_command( "p2sr_test_capture",
+		                      "Save the next frame to logs/<name>.bmp (test mode only): p2sr_test_capture <name>.",
+		                      &test_capture_command );
 
-		engine.add_command(
+		m_engine.add_command(
 		    "p2sr_test_pointer",
 		    "Move the UI's scripted pointer (test mode only): p2sr_test_pointer glide <x> <y> [ms]|glide @<screen> "
 		    "<action>[#n] [ms]|glide handle <name> <dx> <dy> [ms]|press|release|click|wait <ms>|key <name>|type "
 		    "<text>|hide.",
 		    &test_pointer_command );
 
-		engine.add_command(
+		m_engine.add_command(
 		    "p2sr_test_record",
 		    "Record the game without slowing it (test mode only): p2sr_test_record <name> [fps 60] [seconds, 0 "
 		    "until stop] | stop.",
 		    &test_record_command );
 
-		engine.add_command(
+		m_engine.add_command(
 		    "p2sr_test_key",
 		    "Press and let go of a letter key in the game's window (test mode only): p2sr_test_key <a-z> "
 		    "[down|up].",

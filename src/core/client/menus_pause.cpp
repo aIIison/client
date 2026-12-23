@@ -159,10 +159,9 @@ namespace p2sr {
 				return client.loading( ).m_load_hooks.loading( ) || client.menus( ).m_pause.open( );
 			};
 
-			// the run-finished panel paused the game the stock way: it stays the only thing over it.
-			// so does the pre-run check holding a restart.
-			// so does the console that paused the game the stock console's way, a
-			// delayed activation included.
+			// what paused the game the stock way stays the only thing over it: the
+			// run-finished panel, the pre-run check holding a restart, and the
+			// console, a delayed activation included.
 			takeover.m_keep_closed = []( void* context ) {
 				const auto& client = *static_cast< const Client* >( context );
 				return client.menus( ).m_cm_finish.holding( ) || client.menus( ).m_preflight.holding_game( ) ||

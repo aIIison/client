@@ -127,6 +127,7 @@ namespace p2sr {
 
 	bool SettingsPart::add_switch_rows( ) {
 		using settings::row_tool_t;
+
 		row_tool_t noclip{ practice::noclip_row_setting };
 		noclip.m_state = []( void* context ) {
 			return static_cast< const Client* >( context )->tools( ).m_practice_tools.noclipping( );

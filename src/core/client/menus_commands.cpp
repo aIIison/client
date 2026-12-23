@@ -139,11 +139,6 @@ namespace p2sr {
 			               g_client.menus( ).m_pause_takeover.hooked( ) ? "hooked" : "not hooked" );
 		}
 
-		// p2sr_console [open|close|type <text>|submit|filter <text>|select <row> <offset> <row> <offset>|select_input
-		// <from> <to>|up|down|select_all|copy|cut|paste <text>]: the client's console's state after the action, for the
-		// game test (tests/game/console.cfg). type and submit go through the screen's own input, as typing and Enter
-		// do; showconsole opens it the way the console
-		// key's bind does.
 		// what copy and cut put on the clipboard is printed, and paste pastes text;
 		// the clipboard gets back the text it held before, so a test run doesn't
 		// leave its own text on the player's clipboard.
@@ -194,6 +189,11 @@ namespace p2sr {
 			               input.substr( end ).c_str( ) );
 		}
 
+		// p2sr_console [open|close|type <text>|submit|filter <text>|select <row> <offset> <row> <offset>|select_input
+		// <from> <to>|up|down|select_all|copy|cut|paste <text>]: the client's console's state after the action, for the
+		// game test (tests/game/console.cfg). type and submit go through the screen's own input, as typing and Enter
+		// do; showconsole opens it the way the console
+		// key's bind does.
 		void P2SR_CDECL console_command( const sdk::CCommand& command ) {
 			console::Console& console = g_client.menus( ).m_console;
 			const char*       action  = command.ArgC( ) > 1 ? command.Arg( 1 ) : "";
@@ -230,9 +230,8 @@ namespace p2sr {
 			else if( std::strcmp( action, "select_all" ) == 0 )
 				console.key( ui_key::a, true, false );
 			else if( std::strcmp( action, "copy" ) == 0 || std::strcmp( action, "cut" ) == 0 ||
-			         std::strcmp( action, "paste" ) == 0 ) {
+			         std::strcmp( action, "paste" ) == 0 )
 				console_clipboard( console, action, text );
-			}
 
 			// the state as of the next frame's work, which runs a submitted line.
 			console.frame( );

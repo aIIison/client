@@ -46,6 +46,7 @@ namespace p2sr {
 				return static_cast< Client* >( context )->game( ).m_engine.teleport( player, position, angles,
 				                                                                     velocity );
 			};
+
 			// what the partner drops goes where the run's went.
 			sources.m_entity = []( void* context, std::int32_t index, server_entity_t& entity ) {
 				return static_cast< Client* >( context )->game( ).m_engine.server_entity( index, entity );
