@@ -18,6 +18,7 @@ namespace p2sr::settings {
 			const char* m_label;
 		};
 
+		// each kind's name first, then the old ones a bind may still have.
 		constexpr bind_name_t bind_names[]{
 		    { bind_kind_t::toggle, toggle_command, "Toggle" },
 		    { bind_kind_t::hold_on, hold_on_command, "On while held" },
@@ -25,6 +26,8 @@ namespace p2sr::settings {
 		    { bind_kind_t::values, switch_command, "Toggle" },
 		    { bind_kind_t::hold_second, hold_second_command, "Second value while held" },
 		    { bind_kind_t::hold_first, hold_first_command, "First value while held" },
+		    { bind_kind_t::toggle, old_toggle_command, "Toggle" },
+		    { bind_kind_t::hold_on, old_hold_on_command, "On while held" },
 		};
 
 		bool setting_character( char character ) noexcept {

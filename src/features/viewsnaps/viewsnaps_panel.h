@@ -58,7 +58,7 @@ namespace p2sr::viewsnaps {
 		Viewsnaps* m_viewsnaps;
 
 		// the command the game binds to an engine key code, so the keys bound
-		// to p2sr_viewsnap edit and record work in the open panel; null: Escape only.
+		// to p2sr_snap edit and record work in the open panel; null: Escape only.
 		const char* ( *m_binding )( void* context, std::int32_t code );
 		void*       m_context;
 		const char* m_user_data;  // the Share panel's files; null: none
@@ -131,8 +131,8 @@ namespace p2sr::viewsnaps {
 		void set_collapsed( bool collapsed );
 
 		// a key on the panel (ui_key): Escape closes a confirm, then the
-		// open route, then the panel; a key bound to p2sr_viewsnap edit
-		// closes it, and one bound to p2sr_viewsnap record records.
+		// open route, then the panel; a key bound to p2sr_snap edit
+		// closes it, and one bound to p2sr_snap record records.
 		void key( std::int32_t key );
 
 		const route_row_t* rows( ) const noexcept {

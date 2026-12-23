@@ -59,15 +59,15 @@ namespace p2sr::tests {
 
 			// the client's commands.
 			const char* const client[]{ "p2sr_restart",
-			                            "p2sr_practice save_bookmark",
-			                            "p2sr_practice load_bookmark",
-			                            "p2sr_practice save_savestate",
-			                            "p2sr_practice load_savestate",
-			                            "p2sr_practice noclip",
-			                            "p2sr_practice timescale",
-			                            "p2sr_practice restart_segment",
-			                            "p2sr_practice loop_bookmarks",
-			                            "p2sr_practice loop_splits",
+			                            "p2sr_mark",
+			                            "p2sr_goto",
+			                            "p2sr_save",
+			                            "p2sr_load",
+			                            "noclip",
+			                            "p2sr_timescale",
+			                            "p2sr_retry",
+			                            "p2sr_loop bookmarks",
+			                            "p2sr_loop splits",
 			                            "p2sr_practice slot_serial",
 			                            "p2sr_trigger edit",
 			                            "p2sr_trigger zone",
@@ -108,7 +108,7 @@ namespace p2sr::tests {
 			const bool empty = heading && std::strcmp( heading->m_note, GameOptionsModel::no_keys ) == 0;
 
 			// a bind picked from a row's menu waits there for its key.
-			const std::size_t   added   = model.add_setting_bind( "+p2sr_setting_on feature_hud" );
+			const std::size_t   added   = model.add_setting_bind( "+p2sr_hold feature_hud" );
 			const option_row_t* waiting = row_with( model, static_cast< std::int32_t >( added ) );
 
 			// it is listed as Not bound, and takes the key pressed.
@@ -134,13 +134,13 @@ namespace p2sr::tests {
 		void bind_every_sort( bind_table_t& binds ) {
 			bind_key( binds, "SPACE", "+jump" );
 			bind_key( binds, "w", "+forward; +remote_view" );
-			bind_key( binds, "g", "p2sr_setting_toggle fullbright" );
+			bind_key( binds, "g", "p2sr_toggle fullbright" );
 			bind_key( binds, "h", "+p2sr_setting_second cl_fov 90 110" );
 			bind_key( binds, "c", "+p2sr_action 2" );
 			bind_key( binds, "MWHEELUP", "+jump" );
 			bind_key( binds, "F5", "jpeg" );
-			bind_key( binds, "ALT", "+p2sr_setting_on slow_walk" );
-			bind_key( binds, "1", "+jump; p2sr_setting_toggle fullbright; +p2sr_action 2" );
+			bind_key( binds, "ALT", "+p2sr_hold slow_walk" );
+			bind_key( binds, "1", "+jump; p2sr_toggle fullbright; +p2sr_action 2" );
 			bind_key( binds, "`", "toggleconsole" );
 			bind_key( binds, "PAUSE", "pause" );
 		}
@@ -169,18 +169,18 @@ namespace p2sr::tests {
 				                          { "+jump", "Jump" },
 				                          { "+forward", "Move forward" },
 				                          { "+duck", "Duck" },
-				                          { "p2sr_setting_toggle fullbright", "Fullbright: toggle" },
+				                          { "p2sr_toggle fullbright", "Fullbright: toggle" },
 				                          { "+p2sr_setting_second cl_fov 90 110", "Field of view: 110 while held, else 90" },
 				                          { "+p2sr_action 2", "Crouch" },
-				                          { "+p2sr_setting_on slow_walk", "Slow walk" },
+				                          { "+p2sr_hold slow_walk", "Slow walk" },
 				                          { "toggleconsole", "Console" } };
 			// clang-format on
 			const auto found = rows.find( command );
 			if( found == rows.end( ) )
 				return false;
 			named.m_label = found->second;
-			named.m_own   = command == "+p2sr_setting_on slow_walk";
-			named.m_where = command == "p2sr_setting_toggle fullbright" ? "Practice" : "";
+			named.m_own   = command == "+p2sr_hold slow_walk";
+			named.m_where = command == "p2sr_toggle fullbright" ? "Practice" : "";
 
 			return true;
 		}
@@ -240,7 +240,7 @@ namespace p2sr::tests {
 			const bool         jobs   = fov && fov->m_jobs[ 0 ].m_source == key_source_t::setting &&
 			                  fov->m_jobs[ 0 ].m_target == "cl_fov" && crouch && crouch->m_jobs[ 0 ].m_action == 2 &&
 			                  slow && slow->m_jobs[ 0 ].m_source == key_source_t::game &&
-			                  slow->m_jobs[ 0 ].m_target == "+p2sr_setting_on slow_walk" && jpeg &&
+			                  slow->m_jobs[ 0 ].m_target == "+p2sr_hold slow_walk" && jpeg &&
 			                  !owned( jpeg->m_jobs[ 0 ] ) && wheel && wheel->m_jobs.size( ) == 2 &&
 			                  wheel->m_jobs[ 1 ].m_source == key_source_t::remap && wheel->m_jobs[ 1 ].m_action == 2 &&
 			                  owned( wheel->m_jobs[ 1 ] );
@@ -366,10 +366,10 @@ namespace p2sr::tests {
 
 		// both binds are listed; the one whose row has a name says it.
 		bool setting_binds_listed( const GameOptionsModel& model ) {
-			const std::size_t held  = model.find( "+p2sr_setting_on feature_hud" );
+			const std::size_t held  = model.find( "+p2sr_hold feature_hud" );
 			const bool        shown = model.setting_bind_count( ) == 2 && held >= GameOptionsModel::setting_bind_base &&
-			                   keys_are( model, "+p2sr_setting_on feature_hud", "K" ) &&
-			                   keys_are( model, "p2sr_setting_toggle mystery_row", "J" ) && row_of( model, "K" ) &&
+			                   keys_are( model, "+p2sr_hold feature_hud", "K" ) &&
+			                   keys_are( model, "p2sr_toggle mystery_row", "J" ) && row_of( model, "K" ) &&
 			                   std::strcmp( row_of( model, "K" )->m_description, "HUD: on while held \xC2\xB7 HUD" ) ==
 			                       0 &&
 			                   keys_are( model, "+jump", "J" );
@@ -398,10 +398,10 @@ namespace p2sr::tests {
 
 			// clearing a row's last key takes the row away at once, and only
 			// that kind's; binding it again brings it back.
-			const bool cleared = model.clear_key( model.find( "+p2sr_setting_on feature_hud" ) ) &&
+			const bool cleared = model.clear_key( model.find( "+p2sr_hold feature_hud" ) ) &&
 			                     game.m_log == "unbind \"k\";" && model.setting_bind_count( ) == 2 &&
 			                     !row_of( model, "K" ) &&
-			                     model.find( "+p2sr_setting_on feature_hud" ) == GameOptionsModel::option_count( ) &&
+			                     model.find( "+p2sr_hold feature_hud" ) == GameOptionsModel::option_count( ) &&
 			                     keys_are( model, "+p2sr_setting_off feature_hud", "L" );
 			const bool by_key = model.remove_key( model.find( "+p2sr_setting_off feature_hud" ),
 			                                      settings::key_named( "l" ) ) &&
@@ -416,12 +416,12 @@ namespace p2sr::tests {
 
 		// a capture that waits keeps its row when one above it goes.
 		bool waiting_capture_stays( GameOptionsModel& model ) {
-			const std::size_t first   = model.add_setting_bind( "+p2sr_setting_on feature_hud" );
-			const std::size_t waiting = model.add_setting_bind( "p2sr_setting_toggle other_row" );
+			const std::size_t first   = model.add_setting_bind( "+p2sr_hold feature_hud" );
+			const std::size_t waiting = model.add_setting_bind( "p2sr_toggle other_row" );
 			const bool        kept    = first < waiting && model.begin_capture( waiting ) && model.clear_key( first ) &&
 			                  model.capturing( ) && model.capture_key( settings::key_named( "k" ) ) &&
-			                  keys_are( model, "p2sr_setting_toggle other_row", "K" ) &&
-			                  model.clear_key( model.find( "p2sr_setting_toggle other_row" ) );
+			                  keys_are( model, "p2sr_toggle other_row", "K" ) &&
+			                  model.clear_key( model.find( "p2sr_toggle other_row" ) );
 
 			return kept;
 		}
@@ -431,8 +431,8 @@ namespace p2sr::tests {
 		// picked from a row's menu waits there without a key.
 		bool test_setting_binds( ) {
 			fake_game_t game                           = sample_game( );
-			game.m_binds[ settings::key_named( "k" ) ] = "+p2sr_setting_on feature_hud";
-			game.m_binds[ settings::key_named( "j" ) ] = "+jump; p2sr_setting_toggle mystery_row";
+			game.m_binds[ settings::key_named( "k" ) ] = "+p2sr_hold feature_hud";
+			game.m_binds[ settings::key_named( "j" ) ] = "+jump; p2sr_toggle mystery_row";
 			sources_t sources                          = game.sources( );
 			sources.m_setting_text                     = feature_hud_text;
 
@@ -469,11 +469,11 @@ namespace p2sr::tests {
 
 			// noclip on V, the timescale over G's +mouse_menu, restart on its
 			// old default R, the editor on F7; F8 runs its command already.
-			const bool bound = made == 4 && game.m_binds[ settings::key_named( "v" ) ] == "p2sr_practice noclip" &&
+			const bool bound = made == 4 && game.m_binds[ settings::key_named( "v" ) ] == "noclip" &&
 			                   game.m_binds[ settings::key_named( "r" ) ] == "p2sr_restart" &&
 			                   game.m_binds[ settings::key_named( "F7" ) ] == "p2sr_trigger edit" &&
 			                   game.m_binds[ settings::key_named( "F8" ) ] == "say hi; p2sr_trigger zone" &&
-			                   game.m_binds[ settings::key_named( "g" ) ] == "p2sr_practice timescale";
+			                   game.m_binds[ settings::key_named( "g" ) ] == "p2sr_timescale";
 			bool cleared = true;
 
 			// each old setting is back at its default.
@@ -519,7 +519,7 @@ namespace p2sr::tests {
 			// what was written.
 			const std::string written = read_text( folder.file( "settings.ini" ) ) +
 			                            read_text( folder.file( "state.ini" ) );
-			const bool moved = made == 2 && game.m_binds[ settings::key_named( "v" ) ] == "p2sr_practice noclip" &&
+			const bool moved = made == 2 && game.m_binds[ settings::key_named( "v" ) ] == "noclip" &&
 			                   game.m_binds[ settings::key_named( "r" ) ].empty( ) &&
 			                   written.find( "_key =" ) == std::string::npos &&
 			                   written.find( "old_keys_moved = on" ) != std::string::npos;
@@ -535,6 +535,40 @@ namespace p2sr::tests {
 				gone = gone && config.find( old.m_setting ) == invalid_setting;
 
 			return moved && again && gone;
+		}
+
+		// the shortened commands: a bind's old one becomes the new one, its slot or setting kept.
+		bool test_renamed_commands( ) {
+			constexpr const char* renamed[][ 2 ]{
+			    { "p2sr_practice save_savestate", "p2sr_save" },
+			    { "p2sr_savestate load 2", "p2sr_load 2" },
+			    { "p2sr_savestate save", "p2sr_save 1" },
+			    { "p2sr_bookmark save 3", "p2sr_mark 3" },
+			    { "p2sr_practice load_bookmark", "p2sr_goto" },
+			    { "p2sr_practice noclip", "noclip" },
+			    { "p2sr_noclip 1", "noclip 1" },
+			    { "p2sr_practice loop_splits", "p2sr_loop splits" },
+			    { "p2sr_viewsnap next", "p2sr_snap next" },
+			    { "p2sr_setting_toggle fullbright", "p2sr_toggle fullbright" },
+			    { "p2sr_setting_toggle slow_walk", "+p2sr_hold slow_walk" },
+			    { "+p2sr_setting_on feature_hud", "+p2sr_hold feature_hud" },
+
+			    // these have no other name.
+			    { "p2sr_practice slot_serial", "p2sr_practice slot_serial" },
+			    { "p2sr_savestates", "p2sr_savestates" },
+			};
+
+			for( const auto& [ old, current ] : renamed ) {
+				if( game_options::current_command( old ) != current )
+					return false;
+			}
+
+			// in a bind, beside what else the key runs.
+			const std::int32_t key  = settings::key_named( "F9" );
+			fake_game_t        game = sample_game( );
+			game.m_binds[ key ]     = "+jump; p2sr_viewsnap next";
+
+			return move_old_commands( game.sources( ) ) == 1 && game.m_binds[ key ] == "+jump; p2sr_snap next";
 		}
 
 		// the keys page's old quick save and load become the game's own
@@ -568,10 +602,9 @@ namespace p2sr::tests {
 
 			// a command that isn't held goes before one that is: the game runs a
 			// bind that starts with "+" again when the key goes up.
-			const bool mixed = model.begin_capture( model.add_setting_bind( "p2sr_setting_toggle feature_hud" ) ) &&
+			const bool mixed = model.begin_capture( model.add_setting_bind( "p2sr_toggle feature_hud" ) ) &&
 			                   model.capture_key( settings::key_named( "k" ) ) &&
-			                   game.m_binds[ settings::key_named( "k" ) ] ==
-			                       "p2sr_setting_toggle feature_hud; +jump; say hi" &&
+			                   game.m_binds[ settings::key_named( "k" ) ] == "p2sr_toggle feature_hud; +jump; say hi" &&
 			                   model.setting_bind_count( ) == 1 && keys_are( model, "+jump", "K" ) &&
 			                   row_of( model, "Jump" )->m_other_count == 2;
 
@@ -757,6 +790,7 @@ namespace p2sr::tests {
 		    { "game options several commands", test_several_commands },
 		    { "game options held keys", test_held_keys },
 		    { "game options old commands", test_old_commands },
+		    { "game options renamed commands", test_renamed_commands },
 		    { "game options key rows", test_key_rows },
 		    { "game options setting binds", test_setting_binds },
 		    { "game options your keys", test_key_jobs },

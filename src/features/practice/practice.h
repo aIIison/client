@@ -77,6 +77,10 @@ namespace p2sr::practice {
 		bool ( *m_teleport )( void* context, const vector_t* position, const vector_t* angles,
 		                      const vector_t* velocity );
 
+		// whether the player flies (EngineBridge::player_noclips): false, with on left alone, when the game doesn't
+		// say. null: never.
+		bool ( *m_noclips )( void* context, bool& on );
+
 		// an engine console variable as a number; false when it isn't there.
 		bool ( *m_cvar )( void* context, const char* name, float& value );
 		void ( *m_toast )( void* context, const char* text );  // may be null
@@ -185,10 +189,10 @@ namespace p2sr::practice {
 		// (a split name may be "first", or "next" for the end: see SplitZones)
 		void segment( int count, const char* const* arguments, print_fn_t print, void* context );
 
-		// p2sr_practice <action>, what a key on the Keys & mouse page runs, with the slots,
-		// timescale and split zones from Settings. what it did is printed and
-		// toasted. false for an unknown action.
-		bool action( const char* name );
+		// what a key on the Keys & mouse page runs: p2sr_save, p2sr_load, p2sr_mark and p2sr_goto [1-9],
+		// p2sr_timescale [0.1 to 10], p2sr_retry and p2sr_loop. without a value it takes the slot or timescale from
+		// Settings. what it did is printed and toasted. false for an unknown action.
+		bool action( const char* name, const char* value = "" );
 
 		// -- a coop guest's bookmarks --
 
@@ -237,10 +241,9 @@ namespace p2sr::practice {
 			return m_loop.running( ) && !m_loop.segment( ).m_end_is_zone;
 		}
 
-		// noclip, switched on by the tools.
-		bool noclipping( ) const noexcept {
-			return m_restore.noclip( );
-		}
+		// the player flies, whoever switched it on. a coop guest's game doesn't know, so there it is what the tools
+		// did last.
+		bool noclipping( ) const;
 
 		// the game runs at another speed than normal, which the Timescale bind switches
 		// back from. asks the game, so only while the rows show.
@@ -265,18 +268,21 @@ namespace p2sr::practice {
 		void on_frame( const frame_event_t& event );
 		void on_cheats_hold( const frame_event_t& event );
 
-		// what the keys do, by the names action( ) knows.
-		void save_bookmark_action( );
-		void load_bookmark_action( );
-		void save_savestate_action( );
-		void load_savestate_action( );
-		void restart_segment_action( );
-		void noclip_action( );
-		void timescale_action( );
-		void loop_bookmarks_action( );
-		void loop_splits_action( );
-		void slot_serial_action( );
+		// what the keys do, by the names action( ) knows; value is "" where the command had none.
+		void save_bookmark_action( const char* value );
+		void load_bookmark_action( const char* value );
+		void save_savestate_action( const char* value );
+		void load_savestate_action( const char* value );
+		void restart_segment_action( const char* value );
+		void noclip_action( const char* value );
+		void timescale_action( const char* value );
+		void loop_bookmarks_action( const char* value );
+		void loop_splits_action( const char* value );
+		void slot_serial_action( const char* value );
 		bool stop_running_loop( );
+
+		// the slot a command names, else the one its setting holds; 0, and why said, for one that isn't 1 to 9.
+		std::size_t chosen_slot( const char* value, setting_id_t setting );
 
 		// an action's message: the console, and a toast the player sees. action_print
 		// is the same as a print function whose context is this object.
@@ -286,6 +292,9 @@ namespace p2sr::practice {
 		// whether the tool may act now; says why not through print. on_guest:
 		// the tool works on a coop guest too.
 		bool allowed( feature_t row, const char* tool, print_fn_t print, void* context, bool on_guest = false ) const;
+
+		// whether the player flies, or could in a guest's game, which doesn't know.
+		bool may_noclip( ) const;
 
 		// puts back what the tools changed, as switching to run mode does.
 		void restore( );

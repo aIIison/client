@@ -357,9 +357,25 @@ namespace p2sr {
 		return released;
 	}
 
-	bool EngineBridge::add_command( const char* name, const char* help,
-	                                ConsoleCommandRegistry::callback_fn_t callback ) {
-		return !m_hooks_removed && m_commands.add( name, help, callback );
+	bool EngineBridge::add_command( const char* name, const char* help, ConsoleCommandRegistry::callback_fn_t callback,
+	                                ConsoleCommandRegistry::completion_fn_t completion, int flags ) {
+		return !m_hooks_removed && m_commands.add( name, help, callback, completion, flags );
+	}
+
+	bool EngineBridge::add_word_command( const char* name, const char* help, const char* words,
+	                                     ConsoleCommandRegistry::callback_fn_t callback ) {
+		return !m_hooks_removed && m_commands.add_with_words( name, help, words, callback, &CompleteWords );
+	}
+
+	bool EngineBridge::add_old_command( const char* name, const char* help,
+	                                    ConsoleCommandRegistry::callback_fn_t callback ) {
+		return add_command( name, help, callback, nullptr, cvar_flag_hidden );
+	}
+
+	int P2SR_CDECL EngineBridge::CompleteWords( const char* line, CompletionLines::lines_t lines ) {
+		const EngineBridge* bridge = active( );
+
+		return bridge ? bridge->m_commands.complete_words( line, lines ) : 0;
 	}
 
 	const ConVar* EngineBridge::find_variable( const char* name ) const {

@@ -407,15 +407,75 @@ namespace p2sr::tests {
 			ok = ok && completions.match( "sv_", out, 1 ) == 1 && completions.match( "O", out, 8 ) == 3 &&
 			     out[ 0 ]->m_name == "cl_showpos";
 
-			// hidden ones never match; blank input matches nothing.
+			// hidden ones never match; no name at all matches nothing, a blank one everything.
 			ok = ok && completions.match( "hidden", out, 8 ) == 0 && completions.match( "devonly", out, 8 ) == 0 &&
-			     completions.match( "   ", out, 8 ) == 0;
+			     completions.match( nullptr, out, 8 ) == 0 && completions.match( " ", out, 8 ) == 6;
 
 			// with arguments typed, the command itself stays up with its help.
 			count = completions.match( "noclip 1", out, 8 );
 			ok    = ok && count == 1 && out[ 0 ]->m_name == "noclip" && out[ 0 ]->m_help.find( "Toggle." ) == 0;
 
 			return ok && completions.match( "nocli 1", out, 8 ) == 0 && completions.size( ) == 6;
+		}
+
+		// a line, what its end completes, and the line with that picked.
+		struct completed_t {
+			const char*          m_typed;
+			console::completes_t m_kind;
+			const char*          m_pick;
+			const char*          m_line;
+		};
+
+		bool completes( const completed_t& expected ) {
+			const console::completing_t part = console::completing( expected.m_typed );
+
+			return part.m_kind == expected.m_kind &&
+			       console::completed_line( expected.m_typed, expected.m_pick ) == expected.m_line;
+		}
+
+		// a command, its arguments, a bind's key and the commands a bind runs, each the last of its line.
+		bool test_completed_lines( ) {
+			using console::completes_t;
+
+			const completed_t lines[]{
+			    // one command, then the next after a ';' outside quotes.
+			    { "nocl", completes_t::command, "noclip", "noclip " },
+			    { " map sp_a1", completes_t::arguments, "map sp_a1_intro1", " map sp_a1_intro1" },
+			    { "noclip; p2sr_sn", completes_t::command, "p2sr_snap", "noclip; p2sr_snap " },
+			    { "noclip;map sp", completes_t::arguments, "map sp_a1_intro1", "noclip;map sp_a1_intro1" },
+			    { "say \"a; b", completes_t::arguments, "say x", "say x" },
+
+			    // a bind's key.
+			    { "bind", completes_t::command, "bind", "bind " },
+			    { "bind ", completes_t::key, "f", "bind f " },
+			    { "BIND mw", completes_t::key, "MWHEELUP", "BIND MWHEELUP " },
+			    { "bind \"mw", completes_t::key, "MWHEELUP", "bind MWHEELUP " },
+			    { "noclip; unbind ", completes_t::bound_key, "f", "noclip; unbind f " },
+
+			    // what it runs: in quotes once it is more than one word, unless one is open.
+			    { "bind f ", completes_t::command, "noclip", "bind f noclip " },
+			    { "bind \"f\" no", completes_t::command, "noclip", "bind \"f\" noclip " },
+			    { "bind f p2sr_snap ne", completes_t::arguments, "p2sr_snap next", "bind f \"p2sr_snap next\"" },
+			    { "bind f \"p2sr_sn", completes_t::command, "p2sr_snap", "bind f \"p2sr_snap " },
+			    { "bind f \"p2sr_snap ne", completes_t::arguments, "p2sr_snap next", "bind f \"p2sr_snap next" },
+			    { "bind f \"noclip; p2sr_l", completes_t::command, "p2sr_load", "bind f \"noclip; p2sr_load " },
+			    { "bind f noclip; p2sr_l", completes_t::command, "p2sr_load", "bind f noclip; p2sr_load " },
+			};
+
+			for( const completed_t& line : lines ) {
+				if( !completes( line ) )
+					return false;
+			}
+
+			// nothing is listed before anything is typed, except what a key can run.
+			const bool nothing = !console::typed_name( "" ) && !console::typed_name( "noclip; " ) &&
+			                     !console::typed_name( nullptr ) && !console::typed_name( "bind f" );
+			const char* bound = console::typed_name( "bind f " );
+
+			// a bind that is closed is done.
+			const bool closed = console::completing( "bind f \"noclip\"" ).m_kind == completes_t::arguments;
+
+			return nothing && bound && !bound[ 0 ] && closed;
 		}
 
 		// Tab goes through every match, not only the ones shown; the
@@ -428,12 +488,7 @@ namespace p2sr::tests {
 			bool ok = completions.total( "O" ) == 3 && completions.match( "O", out, 8, 1 ) == 2 &&
 			          out[ 0 ]->m_name == "developer" && completions.match( "O", out, 1, 2 ) == 1 &&
 			          out[ 0 ]->m_name == "noclip" && completions.match( "O", out, 8, 3 ) == 0 &&
-			          completions.total( "noclip 1" ) == 1 && completions.total( "" ) == 0;
-
-			// arguments: a word, then a space.
-			ok = ok && console::typing_arguments( "map " ) && console::typing_arguments( " map sp_a1" ) &&
-			     !console::typing_arguments( "map" ) && !console::typing_arguments( "   " ) &&
-			     !console::typing_arguments( nullptr );
+			          completions.total( "noclip 1" ) == 1 && completions.total( "" ) == 6;
 
 			// twenty matches: Tab walks all of them and wraps; Shift+Tab goes back.
 			std::int32_t selected = -1;
@@ -1033,6 +1088,7 @@ namespace p2sr::tests {
 		    { "console paste line", &test_paste_line },
 		    { "console history", &test_history },
 		    { "console completions", &test_completions },
+		    { "console completed lines", &test_completed_lines },
 		    { "console completion cycling", &test_completion_cycling },
 		    { "console engine settings", &test_engine_settings },
 		    { "console filter setting", &test_filter_setting },

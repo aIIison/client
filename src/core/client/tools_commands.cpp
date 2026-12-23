@@ -12,6 +12,52 @@ namespace p2sr {
 	namespace {
 		// -- the practice tools: each says why when it can't act --
 
+		void run_action( const char* action, const sdk::CCommand& command ) {
+			g_client.tools( ).m_practice_tools.action( action, command.Arg( 1 ) );
+		}
+
+		void P2SR_CDECL save_command( const sdk::CCommand& command ) {
+			run_action( "save_savestate", command );
+		}
+
+		void P2SR_CDECL load_command( const sdk::CCommand& command ) {
+			run_action( "load_savestate", command );
+		}
+
+		void P2SR_CDECL mark_command( const sdk::CCommand& command ) {
+			run_action( "save_bookmark", command );
+		}
+
+		void P2SR_CDECL goto_command( const sdk::CCommand& command ) {
+			run_action( "load_bookmark", command );
+		}
+
+		void P2SR_CDECL timescale_command( const sdk::CCommand& command ) {
+			run_action( "timescale", command );
+		}
+
+		void P2SR_CDECL retry_command( const sdk::CCommand& command ) {
+			run_action( "restart_segment", command );
+		}
+
+		void P2SR_CDECL loop_command( const sdk::CCommand& command ) {
+			if( argument_is( command, 1, "bookmarks" ) )
+				run_action( "loop_bookmarks", command );
+			else if( argument_is( command, 1, "splits" ) )
+				run_action( "loop_splits", command );
+			else
+				console_print( "[p2sr] usage: p2sr_loop bookmarks|splits\n" );
+		}
+
+		void P2SR_CDECL segment_command( const sdk::CCommand& command ) {
+			const auto arguments = arguments_of< 4 >( command );
+
+			g_client.tools( ).m_practice_tools.segment( command.ArgC( ), arguments.data( ), &console_print_line,
+			                                            nullptr );
+		}
+
+		// -- their old names, for the binds and cfgs that still have them --
+
 		void P2SR_CDECL bookmark_command( const sdk::CCommand& command ) {
 			const auto arguments = arguments_of< 3 >( command );
 
@@ -33,21 +79,7 @@ namespace p2sr {
 			                                           nullptr );
 		}
 
-		void P2SR_CDECL timescale_command( const sdk::CCommand& command ) {
-			const auto arguments = arguments_of< 2 >( command );
-
-			g_client.tools( ).m_practice_tools.timescale( command.ArgC( ), arguments.data( ), &console_print_line,
-			                                              nullptr );
-		}
-
-		void P2SR_CDECL segment_command( const sdk::CCommand& command ) {
-			const auto arguments = arguments_of< 4 >( command );
-
-			g_client.tools( ).m_practice_tools.segment( command.ArgC( ), arguments.data( ), &console_print_line,
-			                                            nullptr );
-		}
-
-		// the practice actions the Keys & mouse page binds to keys, each with its slot from Settings and a toast.
+		// one of the actions by its own name. Set slot serial still has no other command.
 		void P2SR_CDECL practice_command( const sdk::CCommand& command ) {
 			const char* action = command.Arg( 1 );
 
@@ -59,7 +91,7 @@ namespace p2sr {
 
 		// the viewsnap binds (next, prev, reset, record, edit), and for the
 		// game test status, arm <step> and divide <raw x> <raw y> [...].
-		void P2SR_CDECL viewsnap_command( const sdk::CCommand& command ) {
+		void P2SR_CDECL snap_command( const sdk::CCommand& command ) {
 			ToolsPart& tools = g_client.tools( );
 
 			// the route editor.
@@ -94,38 +126,48 @@ namespace p2sr {
 		EngineBridge& engine = m_client->game( ).m_engine;
 
 		// the practice tools.
-		engine.add_command( "p2sr_bookmark", "Practice: save or load a bookmark: p2sr_bookmark save|load [1-9].",
-		                    &bookmark_command );
+		constexpr const char* slots{ "1|2|3|4|5|6|7|8|9" };
 
-		engine.add_command( "p2sr_savestate", "Practice: save or load a savestate: p2sr_savestate save|load [1-9].",
-		                    &savestate_command );
+		engine.add_word_command( "p2sr_save", "Practice: save a savestate, to the slot in use without a number", slots,
+		                         &save_command );
 
-		engine.add_command( "p2sr_noclip", "Practice: noclip on or off: p2sr_noclip [0|1].", &noclip_command );
+		engine.add_word_command( "p2sr_load", "Practice: load a savestate, from the slot in use without a number",
+		                         slots, &load_command );
 
-		engine.add_command( "p2sr_timescale", "Practice: the game's speed: p2sr_timescale <0.1 to 10>.",
+		engine.add_word_command( "p2sr_mark", "Practice: save a bookmark, to the slot in use without a number", slots,
+		                         &mark_command );
+
+		engine.add_word_command( "p2sr_goto", "Practice: go to a bookmark, the slot in use without a number", slots,
+		                         &goto_command );
+
+		engine.add_command( "p2sr_timescale",
+		                    "Practice: the practice timescale on or off, or a speed: p2sr_timescale [0.1 to 10].",
 		                    &timescale_command );
 
-		engine.add_command(
-		    "p2sr_segment",
-		    "Practice: loop a segment: p2sr_segment bookmarks <a> <b> | splits <name> <name> | again | stop.",
-		    &segment_command );
+		engine.add_command( "p2sr_retry", "Practice: back to the start of the segment that loops.", &retry_command );
 
-		engine.add_command( "p2sr_practice",
-		                    "Practice: a bindable action: p2sr_practice "
-		                    "save_bookmark|load_bookmark|save_savestate|load_savestate|noclip|timescale|"
-		                    "restart_segment|loop_bookmarks|loop_splits|slot_serial.",
-		                    &practice_command );
+		engine.add_word_command( "p2sr_loop", "Practice: loop between bookmarks 1 and 2 or two splits, or stop",
+		                         "bookmarks|splits", &loop_command );
 
-		engine.add_command(
-		    "p2sr_viewsnap",
-		    "Viewsnaps: a bindable action: p2sr_viewsnap next|prev|reset|record|edit; for tests: status, arm <step>, "
-		    "divide <raw x> <raw y> [<raw x> <raw y> ...].",
-		    &viewsnap_command );
+		engine.add_word_command( "p2sr_segment", "Practice: loop a segment of your choice",
+		                         "bookmarks <a> <b>|splits <name> <name>|again|stop", &segment_command );
+
+		// viewsnaps. status, arm and divide are for tests.
+		engine.add_word_command( "p2sr_snap", "Viewsnaps: arm a snap, reset the mouse, record or edit",
+		                         "next|prev|reset|record|edit", &snap_command );
 
 		// the trigger editor.
-		engine.add_command( "p2sr_trigger",
-		                    "Edit this map's split triggers: p2sr_trigger edit|zone [name]|inputs|pick "
-		                    "<n>|rename <name>|action <a>|rotate <deg>|list|save|done|view 0|1.",
-		                    &trigger_command );
+		engine.add_word_command( "p2sr_trigger", "Edit this map's split triggers",
+		                         "edit|zone [name]|inputs|pick <n>|rename <name>|action <a>|rotate <deg>|list|save|"
+		                         "done|view <0|1>",
+		                         &trigger_command );
+
+		// the names from before these were shortened (game_options/old_keys.h moves the binds).
+		engine.add_old_command( "p2sr_bookmark", "Now p2sr_mark and p2sr_goto.", &bookmark_command );
+		engine.add_old_command( "p2sr_savestate", "Now p2sr_save and p2sr_load.", &savestate_command );
+		engine.add_old_command( "p2sr_noclip", "Now the game's own noclip.", &noclip_command );
+		engine.add_old_command( "p2sr_practice", "Now a command for each action, such as p2sr_save.",
+		                        &practice_command );
+		engine.add_old_command( "p2sr_viewsnap", "Now p2sr_snap.", &snap_command );
 	}
 }

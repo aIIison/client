@@ -272,7 +272,12 @@ namespace p2sr::console {
 		bool suggesting( ) const;
 		void cycle( bool back );
 
-		// whether the game offers completions for typed, and how many.
+		// what is completed: the line, or what was typed of it before Tab.
+		const char* typed_line( ) const noexcept {
+			return m_cycling ? m_cycle_prefix.c_str( ) : m_input.text( );
+		}
+
+		// whether there are completions of the arguments typed, and how many.
 		bool        argument_list( const char* typed ) const;
 		std::size_t argument_count( const char* typed ) const;
 		void        forget_arguments( );
@@ -297,6 +302,8 @@ namespace p2sr::console {
 		void refresh_keys( );
 		void refresh_commands( );
 		void refresh_arguments( );
+		void find_arguments( const char* typed, std::vector< command_entry_t >& found ) const;
+		void find_keys( const char* typed, bool bound_only, std::vector< command_entry_t >& found ) const;
 		void apply_engine_settings( );
 		void store_filter( );
 		void show_filter( const char* text );
@@ -390,7 +397,8 @@ namespace p2sr::console {
 		std::string  m_cycle_prefix;    // what was typed before Tab
 		bool         m_cycling{ };
 
-		// the game's completion of a command's arguments, for m_arguments_for (the frame fills it).
+		// the completions of a command's arguments, the game's or a bind's keys, for the line in m_arguments_for (the
+		// frame fills it).
 		std::vector< command_entry_t > m_arguments;
 		std::string                    m_arguments_for;
 		bool                           m_arguments_known{ };

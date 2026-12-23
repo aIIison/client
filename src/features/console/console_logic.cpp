@@ -401,8 +401,6 @@ namespace p2sr::console {
 			++typed;
 
 		const std::size_t length = word_length( typed );
-		if( length == 0 )
-			return;
 
 		// arguments follow: only the command itself.
 		if( typed[ length ] ) {
@@ -448,15 +446,111 @@ namespace p2sr::console {
 		return count;
 	}
 
-	bool typing_arguments( const char* typed ) noexcept {
+	namespace {
+		const char* skip_blanks( const char* text ) noexcept {
+			while( *text == ' ' || *text == '\t' )
+				++text;
+
+			return text;
+		}
+
+		// the last command of a line: what follows the last ';' outside quotes.
+		const char* last_command( const char* line ) noexcept {
+			const char* start  = line;
+			bool        quoted = false;
+
+			for( const char* at = line; *at; ++at ) {
+				if( *at == '"' )
+					quoted = !quoted;
+				else if( *at == ';' && !quoted )
+					start = at + 1;
+			}
+
+			return skip_blanks( start );
+		}
+
+		bool first_word_is( const char* text, const char* word ) noexcept {
+			const std::size_t length = std::strlen( word );
+
+			return word_length( text ) == length && starts_without_case( text, word );
+		}
+
+		completes_t name_or_arguments( const char* command ) noexcept {
+			return command[ word_length( command ) ] ? completes_t::arguments : completes_t::command;
+		}
+
+		// where the key at key ends, a closing quote included; null while it is still typed.
+		const char* key_end( const char* key ) noexcept {
+			const bool  quoted = key[ 0 ] == '"';
+			const char* end    = quoted ? std::strchr( key + 1, '"' ) : key + word_length( key );
+			if( !end )
+				return nullptr;
+
+			if( quoted )
+				++end;
+
+			return *end ? end : nullptr;
+		}
+	}
+
+	completing_t completing( const char* typed ) noexcept {
+		completing_t part{ };
 		if( !typed )
-			return false;
+			return part;
 
-		while( *typed == ' ' || *typed == '\t' )
-			++typed;
+		const char* command = last_command( typed );
+		part.m_kind         = name_or_arguments( command );
+		part.m_start        = static_cast< std::size_t >( command - typed );
 
-		const std::size_t length = word_length( typed );
-		return length > 0 && typed[ length ] != '\0';
+		// is it a bind, past its own name?
+		const bool bind = first_word_is( command, "bind" );
+		if( part.m_kind != completes_t::arguments || ( !bind && !first_word_is( command, "unbind" ) ) )
+			return part;
+
+		// its key first.
+		const char* key = skip_blanks( command + word_length( command ) );
+		const char* end = key_end( key );
+		if( !end ) {
+			part.m_kind  = bind ? completes_t::key : completes_t::bound_key;
+			part.m_start = static_cast< std::size_t >( key - typed );
+
+			return part;
+		}
+
+		// then what the key runs; after the closing quote nothing follows.
+		const char* bound  = skip_blanks( end );
+		const bool  quoted = bound[ 0 ] == '"';
+		if( !bind || ( quoted && std::strchr( bound + 1, '"' ) ) )
+			return part;
+
+		const char* inner = last_command( quoted ? bound + 1 : bound );
+		part.m_kind       = name_or_arguments( inner );
+		part.m_start      = static_cast< std::size_t >( inner - typed );
+		part.m_bind       = true;
+		part.m_quotes     = !quoted;
+
+		return part;
+	}
+
+	const char* typed_name( const char* typed ) noexcept {
+		const completing_t part = completing( typed );
+		const bool         key  = part.m_kind == completes_t::key || part.m_kind == completes_t::bound_key;
+		if( !typed || key )
+			return nullptr;
+
+		const char* name = typed + part.m_start;
+
+		return name[ 0 ] || part.m_bind ? name : nullptr;
+	}
+
+	std::string completed_line( const char* typed, const std::string& pick ) {
+		const completing_t part = completing( typed );
+		const std::string  kept{ typed, part.m_start };
+
+		if( part.m_kind != completes_t::arguments )
+			return kept + pick + ' ';
+
+		return part.m_quotes ? kept + '"' + pick + '"' : kept + pick;
 	}
 
 	std::int32_t cycle_index( std::int32_t selected, std::size_t total, bool back ) noexcept {

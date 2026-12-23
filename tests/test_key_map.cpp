@@ -62,7 +62,7 @@ namespace p2sr::tests {
 
 			bench_t( ) {
 				m_game.m_binds = { { key( "w" ), "+forward" },
-				                   { key( "f" ), "p2sr_viewsnap reset" },
+				                   { key( "f" ), "p2sr_snap reset" },
 				                   { key( "SPACE" ), "+jump" },
 				                   { key( "q" ), "+attack; +use" } };
 
@@ -145,7 +145,7 @@ namespace p2sr::tests {
 			named_checks_t expect;
 
 			expect( editor.give( key( "f" ), "+duck", map_place_t::challenge_mode, false ), "given" );
-			expect( bench.bound( "f" ) == "p2sr_viewsnap reset", "the bind stays" );
+			expect( bench.bound( "f" ) == "p2sr_snap reset", "the bind stays" );
 
 			// there the action takes the press and its release.
 			bench.challenge_mode( );
@@ -320,13 +320,13 @@ namespace p2sr::tests {
 
 			// everywhere: the binds and the jobs for places.
 			expect( editor.swap( key( "f" ), key( "w" ), map_place_t::everywhere ), "swapped" );
-			expect( bench.bound( "w" ) == "p2sr_viewsnap reset" && bench.bound( "f" ) == "+forward", "binds" );
+			expect( bench.bound( "w" ) == "p2sr_snap reset" && bench.bound( "f" ) == "+forward", "binds" );
 			expect( says( bench, "w", cm, "Duck/*" ) && says( bench, "f", cm, "Forward/" ), "places" );
 			expect( bench.m_model.undo( ) && everything( bench ) == before, "undone" );
 
 			// in challenge mode only: the binds stay, and each key does the other's job there.
 			expect( editor.swap( key( "f" ), key( "w" ), cm ), "swapped there" );
-			expect( bench.bound( "w" ) == "+forward" && bench.bound( "f" ) == "p2sr_viewsnap reset", "binds stay" );
+			expect( bench.bound( "w" ) == "+forward" && bench.bound( "f" ) == "p2sr_snap reset", "binds stay" );
 			expect( says( bench, "w", cm, "Duck/*" ) && says( bench, "f", cm, "Forward/*" ), "there" );
 
 			// and back again: no job is left over that does what the key does anyway.
@@ -373,7 +373,7 @@ namespace p2sr::tests {
 			expect( says( bench, "f", cm, "Duck/2!*" ), "both run there" );
 
 			// what it does anyway needs no job there.
-			expect( editor.give( key( "f" ), "p2sr_viewsnap reset", cm, false ), "the usual one" );
+			expect( editor.give( key( "f" ), "p2sr_snap reset", cm, false ), "the usual one" );
 			expect( says( bench, "f", cm, "Reset mouse/" ) && bench.m_actions.actions( ).empty( ), "none left" );
 
 			// cleared there: the usual job is held back, and comes back with a second Clear.

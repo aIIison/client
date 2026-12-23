@@ -168,8 +168,8 @@ namespace p2sr::console {
 		void finish( );
 
 		// what matches typed's first word, at most max from the first-th on, into out: names that start
-		// with it, then names that contain it, each by name. once a space follows only the entry that is
-		// exactly it matches, so its help stays up while the arguments are typed.
+		// with it, then names that contain it, each by name; every name for "", null for none. once a space
+		// follows only the entry that is exactly it matches, so its help stays up while the arguments are typed.
 		std::size_t match( const char* typed, const command_entry_t** out, std::size_t max,
 		                   std::size_t first = 0 ) const;
 
@@ -188,9 +188,31 @@ namespace p2sr::console {
 		std::vector< command_entry_t > m_entries;
 	};
 
-	// whether typed is a command's arguments: a word, then a space. those complete through the
-	// command's own completion, not by name.
-	bool typing_arguments( const char* typed ) noexcept;
+	// what the end of a line completes.
+	enum class completes_t : std::uint8_t {
+		command,    // a command's or a variable's name
+		arguments,  // what follows it: those complete through the command's own completion, not by name
+		key,        // the key bind takes
+		bound_key,  // and the one unbind takes
+	};
+
+	// the part of a line that is completed: a command of its own, from m_start to the end. it is the line's last, after
+	// the ';' outside quotes, and once a bind has its key the last command of the bind.
+	struct completing_t {
+		completes_t m_kind;
+		std::size_t m_start;
+		bool        m_bind;    // a command of a bind: any can follow, so all are listed before one is typed
+		bool        m_quotes;  // its bind has no quote open, so more than one word needs quotes
+	};
+
+	completing_t completing( const char* typed ) noexcept;
+
+	// the name completed, for Completions; null while a key is typed, and before anything is, except in a bind.
+	const char* typed_name( const char* typed ) noexcept;
+
+	// typed with pick in place of the part completed, in quotes where the bind needs them. a space follows a name and
+	// a key, for what comes next.
+	std::string completed_line( const char* typed, const std::string& pick );
 
 	// Tab through every completion, not only the ones shown: the index after selected (before it with
 	// back) among total, wrapping; -1 (none yet) starts at the first, or the last going back.

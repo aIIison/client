@@ -141,21 +141,18 @@ namespace p2sr {
 		EngineBridge& engine = m_client->game( ).m_engine;
 
 		// for the player's binds and scripts.
-		engine.add_command(
-		    "p2sr_restart",
-		    "Restart the challenge mode chamber: p2sr_restart [full]. With instant restarts it goes back to "
-		    "the start without a load; full always loads the level, as the game's own Restart does.",
-		    &restart_command );
+		engine.add_word_command( "p2sr_restart",
+		                         "Restart the challenge mode chamber. With instant restarts it goes back to the start "
+		                         "without a load; full always loads the level, as the game's own Restart does",
+		                         "full", &restart_command );
 
-		engine.add_command( "p2sr_takeover",
-		                    "Practice: start a takeover, take the controls, or play up to the point again; "
-		                    "p2sr_takeover points|<n> lists the run's points and picks one.",
-		                    &takeover_command );
+		engine.add_word_command( "p2sr_takeover",
+		                         "Practice: start a takeover, take the controls, or play up to the point again; with "
+		                         "a word, list the run's points or pick one",
+		                         "points|<n>", &takeover_command );
 
-		engine.add_command(
-		    "p2sr_compare",
-		    "Show or pick what the timer's splits compare against: p2sr_compare [pb|best|wr|run [board row]].",
-		    &compare_command );
+		engine.add_word_command( "p2sr_compare", "Show or pick what the timer's splits compare against",
+		                         "pb|best|wr|run [board row]", &compare_command );
 
 		if( !m_client->test_mode( ) )
 			return;

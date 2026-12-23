@@ -660,16 +660,18 @@ namespace p2sr::tests {
 			bind_kind_t kind{ };
 			std::string setting;
 			const bool  made =
-			    setting_bind( bind_kind_t::toggle, "feature_hud" ) == "p2sr_setting_toggle feature_hud" &&
-			    setting_bind( bind_kind_t::hold_on, "feature_pb_ghost" ) == "+p2sr_setting_on feature_pb_ghost" &&
+			    setting_bind( bind_kind_t::toggle, "feature_hud" ) == "p2sr_toggle feature_hud" &&
+			    setting_bind( bind_kind_t::hold_on, "feature_pb_ghost" ) == "+p2sr_hold feature_pb_ghost" &&
 			    setting_bind( bind_kind_t::hold_off, "ghost.opacity" ) == "+p2sr_setting_off ghost.opacity";
 			const bool parsed = parse_setting_bind( " +p2sr_setting_off  feature_hud ", kind, setting ) &&
 			                    kind == bind_kind_t::hold_off && setting == "feature_hud" &&
-			                    parse_setting_bind( "p2sr_setting_toggle a.b_c", kind, setting ) &&
+			                    parse_setting_bind( "p2sr_toggle a.b_c", kind, setting ) &&
 			                    kind == bind_kind_t::toggle && setting == "a.b_c" &&
-			                    !parse_setting_bind( "-p2sr_setting_on feature_hud", kind, setting ) &&
-			                    !parse_setting_bind( "+p2sr_setting_on", kind, setting ) &&
-			                    !parse_setting_bind( "+p2sr_setting_on a b", kind, setting ) &&
+			                    parse_setting_bind( "+p2sr_setting_on a", kind, setting ) &&
+			                    kind == bind_kind_t::hold_on && setting == "a" &&
+			                    !parse_setting_bind( "-p2sr_hold feature_hud", kind, setting ) &&
+			                    !parse_setting_bind( "+p2sr_hold", kind, setting ) &&
+			                    !parse_setting_bind( "+p2sr_hold a b", kind, setting ) &&
 			                    !parse_setting_bind( "+p2sr_setting_onx a", kind, setting ) &&
 			                    !parse_setting_bind( "+jump", kind, setting );
 

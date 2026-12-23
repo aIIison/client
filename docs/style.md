@@ -264,7 +264,7 @@ Use these instead of writing the steps out; `src/features/menus/menu_screen.cpp`
   detail go through `console_detail( ... )` (or `console_detail_line` as a print callback),
   which prints only while Settings > General > Show client details is on and formats nothing
   while it is off. A caller that formats a detail line itself checks `console_details( )` first.
-  A game test that reads such lines turns the row on with `+p2sr_setting_on console_details`.
+  A game test that reads such lines turns the row on with `+p2sr_hold console_details`.
 
 ### Errors and types
 - Report errors through `bool` returns and fail closed. No `assert`. Use `static_assert` for ABI

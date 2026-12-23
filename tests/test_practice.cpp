@@ -633,6 +633,33 @@ namespace p2sr::tests {
 			return engine.m_commands.empty( );
 		}
 
+		// the game's own noclip: the row shows it, and leaving practice ends it.
+		bool test_practice_game_noclip( ) {
+			fake_engine_t engine;
+			Events        events;
+			Config        config;
+			copy_text( engine.m_state.m_map, sizeof( engine.m_state.m_map ), "sp_a1_intro3" );
+			engine.m_mode = run_mode_t::practice;
+
+			practice_sources_t sources = fake_sources( engine, events, config );
+			sources.m_noclips          = &fake_engine_t::noclips;
+
+			Practice practice;
+			if( !practice.install( sources ) || practice.noclipping( ) )
+				return false;
+
+			// the player's bind runs the game's command, which the tools don't hear of.
+			engine.m_noclips = true;
+			if( !practice.noclipping( ) )
+				return false;
+
+			events.dispatch( mode_changed_event_t{ run_mode_t::run, run_mode_t::practice } );
+			const bool ended = engine.m_commands == std::vector< std::string >{ "noclip 0" };
+
+			practice.remove( );
+			return ended;
+		}
+
 		// a coop guest's noclip goes to the host's server while the host has sv_cheats on; the guest never
 		// sets sv_cheats and timescale stays the host's.
 		bool test_practice_guest_noclip( ) {
@@ -738,6 +765,17 @@ namespace p2sr::tests {
 			return true;
 		}
 
+		// a slot in the command goes before the one in Settings.
+		bool uses_given_slot( Practice& practice, fake_engine_t& engine ) {
+			practice.action( "save_bookmark", "7" );
+			practice.action( "load_bookmark", "7" );
+			if( engine.m_toasts.back( ) != "bookmark 7 loaded" )
+				return false;
+
+			practice.action( "load_bookmark", "10" );
+			return engine.m_toasts.back( ) == "the slot is a number from 1 to 9";
+		}
+
 		// noclip; then the timescale key switches to the practice speed and back.
 		bool toggles_tools( Practice& practice, fake_engine_t& engine ) {
 			practice.action( "noclip" );
@@ -788,7 +826,7 @@ namespace p2sr::tests {
 			return true;
 		}
 
-		// every tool from a game bind of p2sr_practice <action>, with the player told in a toast.
+		// every tool by its action, as its key runs it, with the player told in a toast.
 		bool test_practice_keys( ) {
 			fake_engine_t engine;
 			Events        events;
@@ -801,8 +839,9 @@ namespace p2sr::tests {
 			    practice.action( nullptr ) )
 				return false;
 
-			if( !( uses_picked_slot( practice, engine, config ) && toggles_tools( practice, engine ) &&
-			       loops_bookmarks( practice, engine, config ) && refuses_keys( practice, engine ) ) )
+			if( !( uses_picked_slot( practice, engine, config ) && uses_given_slot( practice, engine ) &&
+			       toggles_tools( practice, engine ) && loops_bookmarks( practice, engine, config ) &&
+			       refuses_keys( practice, engine ) ) )
 				return false;
 
 			practice.remove( );
@@ -818,6 +857,7 @@ namespace p2sr::tests {
 		    { "practice mode cheats", test_practice_mode_cheats },
 		    { "practice tools cheats", test_practice_cheats },
 		    { "practice tool rows", test_practice_tool_rows },
+		    { "practice game noclip", test_practice_game_noclip },
 		    { "practice guest noclip", test_practice_guest_noclip },
 		    { "practice host holds cheats", test_practice_host_holds_cheats },
 		    { "practice keys", test_practice_keys },

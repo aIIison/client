@@ -175,7 +175,17 @@ namespace p2sr {
 		// a console command of a feature, kept in the bridge's own registry so it goes with the
 		// bridge's commands at the game's shutdown. game thread, once the bridge reached the console
 		// (from the first frame event on); false before that or when the console is out of reach.
-		bool add_command( const char* name, const char* help, ConsoleCommandRegistry::callback_fn_t callback );
+		// completion gives the lines both consoles offer after its name (CompletionLines); flags are cvar_flag_*.
+		bool add_command( const char* name, const char* help, ConsoleCommandRegistry::callback_fn_t callback,
+		                  ConsoleCommandRegistry::completion_fn_t completion = nullptr, int flags = 0 );
+
+		// one that is followed by one of words, "next|prev|zone [name]": its help, a sentence without its period, ends
+		// in them, and both consoles complete them.
+		bool add_word_command( const char* name, const char* help, const char* words,
+		                       ConsoleCommandRegistry::callback_fn_t callback );
+
+		// a command's name from before it was renamed: it still runs, and the consoles don't list it.
+		bool add_old_command( const char* name, const char* help, ConsoleCommandRegistry::callback_fn_t callback );
 
 		// an engine console variable to read; null when the console or the
 		// variable isn't there. game thread, from the first frame event on.
@@ -438,6 +448,10 @@ namespace p2sr {
 		// reason, for a coop guest, in the menu or when the fields aren't known.
 		bool map_entities( map_entities_t& entities, const char*& reason ) const;
 
+		// whether a player of the server flies through the walls (the game's noclip), into on; false, with on as it was,
+		// when the server doesn't run here or the field isn't found (docs/re/practice.md).
+		bool player_noclips( std::int32_t player, bool& on );
+
 		// what may hurt a robot of the server: its m_takedamage, 0 for nothing (docs/re/map_triggers.md, "Chapter
 		// setups"). a spawn sets it afresh. false when the server doesn't run here or the field isn't found.
 		bool set_player_damage( std::int32_t player, std::uint8_t mode );
@@ -633,6 +647,10 @@ namespace p2sr {
 		static bool P2SR_THISCALL_HOOK CrosshairShouldDraw( void* self P2SR_EDX );
 
 		static void P2SR_CDECL StatusCommand( const sdk::CCommand& command );
+
+		// the completion of every command add_word_command added.
+		static int P2SR_CDECL CompleteWords( const char* line, CompletionLines::lines_t lines );
+
 		static void P2SR_CDECL TraceCommand( const sdk::CCommand& command );
 		static void P2SR_CDECL ChallengeModeCommand( const sdk::CCommand& command );
 		static void P2SR_CDECL CoopHelloCommand( const sdk::CCommand& command );
@@ -927,10 +945,12 @@ namespace p2sr {
 		    m_tractor_beam;  // the player's m_PortalLocal.m_hTractorBeam; unknown until looked for
 		sdk::entity_field_t< vector_t > m_view_offset;  // the player's m_vecViewOffset; unknown until looked for
 		bool                            m_view_offset_looked{ };  // looked for once, with the first player asked about
-		set_vector_fn_t                 m_set_abs_origin{ };      // CBaseEntity::SetAbsOrigin; null when not found
-		set_vector_fn_t                 m_set_abs_velocity{ };    // CBaseEntity::SetAbsVelocity; null when not found
-		global_index_fn_t               m_global_index{ };        // GlobalEntity_GetIndex; null when not found
-		global_counter_fn_t             m_global_counter{ };      // GlobalEntity_SetCounter; null when not found
+		sdk::entity_field_t< std::uint8_t > m_move_type;          // the player's m_MoveType; unknown until looked for
+		bool                m_move_type_looked{ };                // looked for once, with the first player asked about
+		set_vector_fn_t     m_set_abs_origin{ };                  // CBaseEntity::SetAbsOrigin; null when not found
+		set_vector_fn_t     m_set_abs_velocity{ };                // CBaseEntity::SetAbsVelocity; null when not found
+		global_index_fn_t   m_global_index{ };                    // GlobalEntity_GetIndex; null when not found
+		global_counter_fn_t m_global_counter{ };                  // GlobalEntity_SetCounter; null when not found
 
 		// what portal_fields reads of each class. weapon_of: -1 without a weapon.
 		std::int32_t weapon_of( sdk::CBasePlayer* player ) const noexcept;

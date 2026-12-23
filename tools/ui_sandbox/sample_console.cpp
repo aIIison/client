@@ -2,6 +2,7 @@
 
 #include "callback.h"
 #include "screen_input.h"
+#include "settings/settings_keys.h"
 #include "text.h"
 #include "ui_backend.h"
 
@@ -34,7 +35,43 @@ namespace p2sr::sandbox {
 		    { "p2sr_status", nullptr, "Show the client's state: its features, the run mode and what didn't start." },
 		    { "p2sr_feature", nullptr, "Switch a client feature: p2sr_feature <name> <value>." },
 		    { "p2sr_mode", nullptr, "Switch between run and practice mode." },
+		    { "p2sr_save", nullptr, "Practice: save a savestate, to the slot in use without a number." },
+		    { "p2sr_load", nullptr, "Practice: load a savestate, from the slot in use without a number." },
+		    { "p2sr_snap", nullptr, "Viewsnaps: arm a snap, reset the mouse, record or edit." },
+		    { "bind", nullptr, "Bind a key." },
+		    { "unbind", nullptr, "Unbind a key." },
 		};
+
+		// what the commands with words of their own complete to.
+		constexpr const char* argument_lines[]{
+		    "p2sr_snap next",   "p2sr_snap prev",   "p2sr_snap reset",  "p2sr_snap record",
+		    "p2sr_snap edit",   "p2sr_save 1",      "p2sr_save 2",      "p2sr_save 3",
+		    "p2sr_load 1",      "p2sr_load 2",      "p2sr_load 3",      "p2sr_mode run",
+		    "map sp_a1_intro1", "map sp_a1_intro2", "map sp_a1_intro3", "p2sr_mode practice",
+		};
+
+		bool list_arguments( void*, const char* line, console_argument_visit_fn_t visit, void* visit_context ) {
+			for( const char* argument_line : argument_lines ) {
+				if( starts_without_case( argument_line, line ) )
+					visit( visit_context, argument_line );
+			}
+
+			return true;
+		}
+
+		// a few keys that do something, the console's as in the game's default binds.
+		const char* key_binding( void*, std::int32_t code ) {
+			if( code == settings::key_backquote )
+				return "toggleconsole";
+
+			if( code == settings::key_named( "e" ) )
+				return "+use";
+
+			if( code == settings::key_named( "f" ) )
+				return "p2sr_snap next";
+
+			return code == settings::key_named( "MWHEELDOWN" ) ? "+jump" : nullptr;
+		}
 
 		const sample_command_t* find_command( const char* name ) {
 			for( const sample_command_t& command : commands ) {
@@ -152,16 +189,15 @@ namespace p2sr::sandbox {
 	bool SampleConsole::install_console( ) {
 		// the console over the sandbox's log, answering from its made-up commands.
 		console::console_sources_t sources{ };
-		sources.m_ui       = &m_ui;
-		sources.m_events   = &m_events;
-		sources.m_config   = &m_config;
-		sources.m_context  = this;
-		sources.m_log      = member_callback< &SampleConsole::log >;
-		sources.m_commands = &list_commands;
-		sources.m_value    = &command_value;
-		sources.m_binding  = []( void*, std::int32_t code ) -> const char* {
-            return code == 57 ? "toggleconsole" : nullptr;  // ` as in the game's default binds
-		};
+		sources.m_ui        = &m_ui;
+		sources.m_events    = &m_events;
+		sources.m_config    = &m_config;
+		sources.m_context   = this;
+		sources.m_log       = member_callback< &SampleConsole::log >;
+		sources.m_commands  = &list_commands;
+		sources.m_value     = &command_value;
+		sources.m_arguments = &list_arguments;
+		sources.m_binding   = &key_binding;
 
 		// then open it.
 		sources.m_run = member_callback< &SampleConsole::run >;

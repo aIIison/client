@@ -3,11 +3,29 @@
 
 #include "find_or_add.h"
 #include "settings/settings_keys.h"
+#include "text.h"
 
 #include <cstdio>
+#include <cstring>
 #include <string>
 
 namespace p2sr::game_options {
+	std::string current_command( const std::string& command ) {
+		for( const old_command_t& old : old_commands ) {
+			const std::size_t length = std::strlen( old.m_old );
+
+			// a whole command.
+			if( command == old.m_old )
+				return old.m_command;
+
+			// or the start of one.
+			if( old.m_old[ length - 1 ] == ' ' && starts_with( command, old.m_old ) )
+				return old.m_command + command.substr( length );
+		}
+
+		return command;
+	}
+
 	std::size_t move_old_commands( const sources_t& sources ) {
 		if( !sources.m_binding || !sources.m_command )
 			return 0;
@@ -23,15 +41,11 @@ namespace p2sr::game_options {
 			std::string bind;
 			bool        moved{ };
 
-			for( std::string part : settings::bind_parts( held ) ) {
-				for( const old_command_t& old : old_commands ) {
-					if( part == old.m_old ) {
-						part  = old.m_command;
-						moved = true;
-					}
-				}
+			for( const std::string& part : settings::bind_parts( held ) ) {
+				const std::string current = current_command( part );
 
-				bind += ( bind.empty( ) ? "" : "; " ) + part;
+				moved = moved || current != part;
+				bind += ( bind.empty( ) ? "" : "; " ) + current;
 			}
 
 			const std::string line = std::string{ "bind \"" } + name + "\" \"" + bind + "\"";

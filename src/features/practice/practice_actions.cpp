@@ -185,10 +185,10 @@ namespace p2sr::practice {
 			m_sources.m_toast( m_sources.m_context, shown( line ) );
 	}
 
-	bool Practice::action( const char* name ) {
+	bool Practice::action( const char* name, const char* value ) {
 		struct named_action_t {
 			const char* m_name;
-			void ( Practice::*m_run )( );
+			void ( Practice::*m_run )( const char* value );
 		};
 
 		static constexpr named_action_t actions[]{
@@ -213,7 +213,7 @@ namespace p2sr::practice {
 
 			// a bind can run before the tools are installed, or after they failed to.
 			if( m_installed )
-				( this->*entry.m_run )( );
+				( this->*entry.m_run )( value );
 			else
 				console_print_line( nullptr, "[p2sr] the practice tools are unavailable: p2sr_status says why" );
 
@@ -223,23 +223,38 @@ namespace p2sr::practice {
 		return false;
 	}
 
-	void Practice::save_bookmark_action( ) {
-		save_bookmark( slot_of( *m_sources.m_config, m_slot_setting ), action_print, this );
+	std::size_t Practice::chosen_slot( const char* value, setting_id_t setting ) {
+		if( !value[ 0 ] )
+			return slot_of( *m_sources.m_config, setting );
+
+		std::size_t slot{ };
+		if( !parse_slot( value, slot ) )
+			action_say( "[p2sr] the slot is a number from 1 to 9" );
+
+		return slot;
 	}
 
-	void Practice::load_bookmark_action( ) {
-		load_bookmark( slot_of( *m_sources.m_config, m_slot_setting ), action_print, this );
+	void Practice::save_bookmark_action( const char* value ) {
+		if( const std::size_t slot = chosen_slot( value, m_slot_setting ) )
+			save_bookmark( slot, action_print, this );
 	}
 
-	void Practice::save_savestate_action( ) {
-		use_savestate( false, slot_of( *m_sources.m_config, m_savestate_slot_setting ), action_print, this );
+	void Practice::load_bookmark_action( const char* value ) {
+		if( const std::size_t slot = chosen_slot( value, m_slot_setting ) )
+			load_bookmark( slot, action_print, this );
 	}
 
-	void Practice::load_savestate_action( ) {
-		use_savestate( true, slot_of( *m_sources.m_config, m_savestate_slot_setting ), action_print, this );
+	void Practice::save_savestate_action( const char* value ) {
+		if( const std::size_t slot = chosen_slot( value, m_savestate_slot_setting ) )
+			use_savestate( false, slot, action_print, this );
 	}
 
-	void Practice::noclip_action( ) {
+	void Practice::load_savestate_action( const char* value ) {
+		if( const std::size_t slot = chosen_slot( value, m_savestate_slot_setting ) )
+			use_savestate( true, slot, action_print, this );
+	}
+
+	void Practice::noclip_action( const char* ) {
 		const char* arguments[]{ "p2sr_noclip" };
 		noclip( 1, arguments, action_print, this );
 	}
@@ -251,8 +266,15 @@ namespace p2sr::practice {
 		       !normal_speed( current );
 	}
 
-	// normal speed when the game runs at another, else the practice timescale.
-	void Practice::timescale_action( ) {
+	// the speed given; else normal speed when the game runs at another, or the practice timescale.
+	void Practice::timescale_action( const char* value ) {
+		if( value[ 0 ] ) {
+			const char* given[]{ "p2sr_timescale", value };
+			timescale( 2, given, action_print, this );
+
+			return;
+		}
+
 		float current = 1.0f;
 		m_sources.m_cvar( m_sources.m_context, "host_timescale", current );
 
@@ -267,7 +289,7 @@ namespace p2sr::practice {
 		timescale( 2, arguments, action_print, this );
 	}
 
-	void Practice::restart_segment_action( ) {
+	void Practice::restart_segment_action( const char* ) {
 		const char* arguments[]{ "p2sr_segment", "again" };
 		segment( 2, arguments, action_print, this );
 	}
@@ -283,7 +305,7 @@ namespace p2sr::practice {
 		return true;
 	}
 
-	void Practice::loop_bookmarks_action( ) {
+	void Practice::loop_bookmarks_action( const char* ) {
 		if( stop_running_loop( ) )
 			return;
 
@@ -292,7 +314,7 @@ namespace p2sr::practice {
 	}
 
 	// between the two split zones picked in Settings.
-	void Practice::loop_splits_action( ) {
+	void Practice::loop_splits_action( const char* ) {
 		if( stop_running_loop( ) )
 			return;
 
@@ -304,7 +326,7 @@ namespace p2sr::practice {
 
 	// custom EHM. the fixes own the server's entity removal, so the key asks them
 	// through their command, which prints what it did; the player sees a toast.
-	void Practice::slot_serial_action( ) {
+	void Practice::slot_serial_action( const char* ) {
 		if( !allowed( feature_t::custom_ehm, "custom EHM", action_print, this ) )
 			return;
 

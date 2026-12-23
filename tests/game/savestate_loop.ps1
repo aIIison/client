@@ -73,8 +73,8 @@ function Measure-Astray($Log) {
 $lines = @('p2sr_wait 30', 'p2sr_mode practice')
 foreach ($map in $Maps) {
     if ($LevelStart) {
-        $lines += "p2sr_practice_start $map cm", 'p2sr_wait_event level_start 180', 'p2sr_savestate save 1', $afterSave
-        for ($load = 0; $load -lt $Rounds; ++$load) { $lines += 'p2sr_wait 40', 'p2sr_savestate load 1', $afterLoad }
+        $lines += "p2sr_practice_start $map cm", 'p2sr_wait_event level_start 180', 'p2sr_save 1', $afterSave
+        for ($load = 0; $load -lt $Rounds; ++$load) { $lines += 'p2sr_wait 40', 'p2sr_load 1', $afterLoad }
         continue
     }
 
@@ -82,20 +82,20 @@ foreach ($map in $Maps) {
 
     if ($LevelBetween) {
         $lines += 'noclip', 'p2sr_test_key w down', 'p2sr_wait_seconds 1', 'p2sr_test_key w up', 'p2sr_wait_seconds 1'
-        $lines += 'p2sr_savestate save 1', $afterSave, 'echo PLACE saved', 'getpos'
+        $lines += 'p2sr_save 1', $afterSave, 'echo PLACE saved', 'getpos'
         for ($load = 0; $load -lt $Rounds; ++$load) {
             $lines += if ($load % 2) { 'disconnect', 'p2sr_wait_seconds 3', "map $map" } else { 'restart_level' }
             $lines += 'p2sr_wait_event level_start 180', 'p2sr_wait 60', 'echo PLACE started', 'getpos'
             # read at once, as the map moves the player by itself; then long enough for the paint to be drawn.
-            $lines += 'p2sr_savestate load 1', $afterLoad, 'echo PLACE loaded', 'getpos', 'p2sr_wait_seconds 4'
+            $lines += 'p2sr_load 1', $afterLoad, 'echo PLACE loaded', 'getpos', 'p2sr_wait_seconds 4'
         }
         continue
     }
 
     # one pass is two rounds: save 1, save 2, load 1 (whole), load 2 (whole).
     for ($pass = 0; $pass -lt [math]::Ceiling($Rounds / 2); ++$pass) {
-        $lines += 'p2sr_savestate save 1', $afterSave, 'p2sr_savestate save 2', $afterSave
-        $lines += 'p2sr_savestate load 1', $afterLoad, 'p2sr_savestate load 2', $afterLoad
+        $lines += 'p2sr_save 1', $afterSave, 'p2sr_save 2', $afterSave
+        $lines += 'p2sr_load 1', $afterLoad, 'p2sr_load 2', $afterLoad
     }
     $lines += 'p2sr_status'
 }

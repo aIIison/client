@@ -42,6 +42,7 @@ namespace p2sr {
 		// the game.
 		sources.m_run      = member_callback< &Client::run_command >;
 		sources.m_cvar     = member_callback< &Client::game, &GamePart::variable_value >;
+		sources.m_noclips  = tools_part_callback< &ToolsPart::player_noclips >;
 		sources.m_teleport = tools_part_callback< &ToolsPart::teleport_player >;
 		sources.m_toast    = &show_toast< toast_t::success >;
 
@@ -79,6 +80,10 @@ namespace p2sr {
 	// the local player is the server's player 0, a guest its player 1.
 	bool ToolsPart::teleport_player( const vector_t* position, const vector_t* angles, const vector_t* velocity ) {
 		return m_client->game( ).m_engine.teleport( 0, position, angles, velocity );
+	}
+
+	bool ToolsPart::player_noclips( bool& on ) {
+		return m_client->game( ).m_engine.player_noclips( 0, on );
 	}
 
 	// a P2SR guest follows its host's mode over the coop link.

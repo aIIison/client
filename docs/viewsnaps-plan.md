@@ -239,7 +239,7 @@ struct snap_route_t {
   the panel and a bind. First press
   stores the current view as "from", second as "to", and the step is added to the route being
   edited. Angles come from the engine's game state (`engine/game_state.h` already has `m_angles`).
-- `p2sr_viewsnap` commands exist only for the game test.
+- `p2sr_snap` commands exist only for the game test.
 - The wiki gets a "Viewsnaps" page and the Controls, Settings and Moving-from-SAR pages change.
 
 ## Tests
@@ -307,7 +307,7 @@ one before merged.
 - Goal: the "Auto count divider" row (see "Auto count divider"; reworked to a per-axis divider
   while armed by #1296), plus arm, next, prev, reset, saved values with crash restore, auto-arm at load with the Run
   mode rule, the binds, the Settings rows, the HUD hint, the feature table row
-  (`allowed`), the `docs/verification.md` entry, the wiki pages, `p2sr_viewsnap` for
+  (`allowed`), the `docs/verification.md` entry, the wiki pages, `p2sr_snap` for
   the test.
 - Scope: `src/features/viewsnaps/`, `src/core/feature_table.h` and `client*.cpp` (append),
   `src/features/settings/feature_settings.cpp` (rows), `src/features/hud/` (one element),

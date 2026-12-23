@@ -59,6 +59,7 @@ namespace p2sr {
 		practice::practice_sources_t practice_sources( );
 
 		bool teleport_player( const vector_t* position, const vector_t* angles, const vector_t* velocity );
+		bool player_noclips( bool& on );
 		bool guest_follows_mode( ) const;
 		bool splitscreen_session( ) const;
 		bool row_on( feature_t row ) const;

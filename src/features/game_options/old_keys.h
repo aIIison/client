@@ -5,6 +5,7 @@
 
 #include <cstddef>
 #include <cstdint>
+#include <string>
 
 // the client's own key settings from before every key became a game bind: a key a player picked (or
 // a default they kept) becomes that bind once, in place of the game's own on that key, then the old
@@ -18,21 +19,22 @@ namespace p2sr::game_options {
 
 	inline constexpr old_key_t old_keys[]{
 	    { "restart_key", 28, "p2sr_restart" },  // R
-	    { "bookmark_save_key", 0, "p2sr_practice save_bookmark" },
-	    { "bookmark_load_key", 0, "p2sr_practice load_bookmark" },
-	    { "savestate_save_key", 0, "p2sr_practice save_savestate" },
-	    { "savestate_load_key", 0, "p2sr_practice load_savestate" },
-	    { "noclip_key", 0, "p2sr_practice noclip" },
-	    { "timescale_key", 0, "p2sr_practice timescale" },
-	    { "segment_key", 0, "p2sr_practice restart_segment" },
-	    { "segment_loop_key", 0, "p2sr_practice loop_bookmarks" },
-	    { "split_loop_key", 0, "p2sr_practice loop_splits" },
+	    { "bookmark_save_key", 0, "p2sr_mark" },
+	    { "bookmark_load_key", 0, "p2sr_goto" },
+	    { "savestate_save_key", 0, "p2sr_save" },
+	    { "savestate_load_key", 0, "p2sr_load" },
+	    { "noclip_key", 0, "noclip" },
+	    { "timescale_key", 0, "p2sr_timescale" },
+	    { "segment_key", 0, "p2sr_retry" },
+	    { "segment_loop_key", 0, "p2sr_loop bookmarks" },
+	    { "split_loop_key", 0, "p2sr_loop splits" },
 	    { "trigger_editor_key", 98, "p2sr_trigger edit" },  // F7
 	    { "trigger_zone_key", 99, "p2sr_trigger zone" },    // F8
 	    { "console_key", 0, "toggleconsole" },
 	};
 
-	// a bind the client made before, and what does the same now.
+	// a command from before, and what does the same now. one that ends in a space stands for every command that
+	// starts so, whose rest stays: "p2sr_savestate save 2" is "p2sr_save 2".
 	struct old_command_t {
 		const char* m_old;
 		const char* m_command;
@@ -44,8 +46,41 @@ namespace p2sr::game_options {
 	    { "load_quick", "load quick" },
 
 	    // Slow walk's switch, before it became a held key.
-	    { "p2sr_setting_toggle slow_walk", "+p2sr_setting_on slow_walk" },
+	    { "p2sr_setting_toggle slow_walk", "+p2sr_hold slow_walk" },
+
+	    // the settings' switches.
+	    { "p2sr_setting_toggle ", "p2sr_toggle " },
+	    { "+p2sr_setting_on ", "+p2sr_hold " },
+
+	    // savestates and bookmarks. without a number the old ones took slot 1, not the slot in use.
+	    { "p2sr_practice save_savestate", "p2sr_save" },
+	    { "p2sr_practice load_savestate", "p2sr_load" },
+	    { "p2sr_practice save_bookmark", "p2sr_mark" },
+	    { "p2sr_practice load_bookmark", "p2sr_goto" },
+	    { "p2sr_savestate save", "p2sr_save 1" },
+	    { "p2sr_savestate load", "p2sr_load 1" },
+	    { "p2sr_bookmark save", "p2sr_mark 1" },
+	    { "p2sr_bookmark load", "p2sr_goto 1" },
+	    { "p2sr_savestate save ", "p2sr_save " },
+	    { "p2sr_savestate load ", "p2sr_load " },
+	    { "p2sr_bookmark save ", "p2sr_mark " },
+	    { "p2sr_bookmark load ", "p2sr_goto " },
+
+	    // the other practice tools.
+	    { "p2sr_practice noclip", "noclip" },
+	    { "p2sr_noclip", "noclip" },
+	    { "p2sr_noclip ", "noclip " },
+	    { "p2sr_practice timescale", "p2sr_timescale" },
+	    { "p2sr_practice restart_segment", "p2sr_retry" },
+	    { "p2sr_practice loop_bookmarks", "p2sr_loop bookmarks" },
+	    { "p2sr_practice loop_splits", "p2sr_loop splits" },
+
+	    // viewsnaps.
+	    { "p2sr_viewsnap ", "p2sr_snap " },
 	};
+
+	// what does the same as command now: itself, unless it is an old one.
+	std::string current_command( const std::string& command );
 
 	// gives every key that holds an old command its new one in its place;
 	// the key's other commands stay. returns how many keys it bound again.

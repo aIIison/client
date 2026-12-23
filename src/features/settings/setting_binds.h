@@ -18,9 +18,9 @@ namespace p2sr::settings {
 
 	inline constexpr std::int32_t bind_kind_count{ 6 };
 
-	inline constexpr const char* toggle_command{ "p2sr_setting_toggle" };
-	inline constexpr const char* hold_on_command{ "+p2sr_setting_on" };
-	inline constexpr const char* hold_on_release{ "-p2sr_setting_on" };
+	inline constexpr const char* toggle_command{ "p2sr_toggle" };
+	inline constexpr const char* hold_on_command{ "+p2sr_hold" };
+	inline constexpr const char* hold_on_release{ "-p2sr_hold" };
 	inline constexpr const char* hold_off_command{ "+p2sr_setting_off" };
 	inline constexpr const char* hold_off_release{ "-p2sr_setting_off" };
 
@@ -29,6 +29,11 @@ namespace p2sr::settings {
 	inline constexpr const char* hold_second_release{ "-p2sr_setting_second" };
 	inline constexpr const char* hold_first_command{ "+p2sr_setting_first" };
 	inline constexpr const char* hold_first_release{ "-p2sr_setting_first" };
+
+	// their names before they were shortened, which still run.
+	inline constexpr const char* old_toggle_command{ "p2sr_setting_toggle" };
+	inline constexpr const char* old_hold_on_command{ "+p2sr_setting_on" };
+	inline constexpr const char* old_hold_on_release{ "-p2sr_setting_on" };
 
 	// a number's binds: their setting is a value_pair_t.
 	constexpr bool number_bind( bind_kind_t kind ) noexcept {
@@ -58,7 +63,7 @@ namespace p2sr::settings {
 	// a number as its row shows it: 90, 0.5, 1.25.
 	std::string value_text( double value );
 
-	// the bind's command for a setting ("+p2sr_setting_on feature_pb_ghost");
+	// the bind's command for a setting ("+p2sr_hold feature_pb_ghost");
 	// for a number's binds, setting is the value_pair.
 	std::string setting_bind( bind_kind_t kind, const char* setting );
 

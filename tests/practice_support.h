@@ -43,6 +43,7 @@ namespace p2sr::tests {
 		bool                       m_rows{ true };
 		bool                       m_splitscreen{ };
 		bool                       m_run_plays{ };
+		bool                       m_noclips{ };
 		game_state_t               m_state{ };
 
 		// a coop guest's bookmarks: why its host can't take one,
@@ -50,6 +51,12 @@ namespace p2sr::tests {
 		const char*             m_host_problem{ };
 		std::vector< vector_t > m_asked;
 		std::vector< vector_t > m_guest_moves;
+
+		static bool noclips( void* context, bool& on ) {
+			on = static_cast< fake_engine_t* >( context )->m_noclips;
+
+			return true;
+		}
 
 		static bool run( void* context, const char* command ) {
 			static_cast< fake_engine_t* >( context )->m_commands.emplace_back( command );
