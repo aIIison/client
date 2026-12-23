@@ -1,8 +1,8 @@
 #pragma once
 
 #include "config.h"
-#include "player_cvar.h"
 #include "key_remaps.h"
+#include "settings/held_values.h"
 #include "settings/row_conditions.h"
 
 #include <cstddef>
@@ -85,9 +85,11 @@ namespace p2sr::custom_actions {
 		// or practice_only row in Run mode, a value it can't take).
 		bool ( *m_write )( void* context, const step_t& step, const char* value );
 
-		// a game option's cvar as the engine keeps it; false for none.
-		// null: the options an action holds aren't known to the config.
-		bool ( *m_cvar_text )( void* context, const char* name, std::string& text );
+		// what write just set, as the game or the setting has it.
+		bool ( *m_sent )( void* context, const step_t& step, std::string& text );
+
+		// keeps the player's own values while a toggle or a hold is on. null: they don't come back.
+		settings::HeldValues* m_held;
 
 		// a game action's press ("+duck") or release ("-duck"); a key
 		// remap's "+jump 112" and "-jump 112" too.
@@ -119,13 +121,9 @@ namespace p2sr::custom_actions {
 		static constexpr const char*  file_name{ "custom_actions.json" };
 		static constexpr std::int64_t file_version{ 1 };
 		static constexpr const char*  list_setting{ "custom_actions.list" };
-
-		// the values an action that is on puts back later, kept so a crash doesn't make the action's own
-		// the player's.
-		static constexpr const char* held_setting{ "custom_actions.held" };
-		static constexpr std::size_t max_actions{ 32 };
-		static constexpr std::size_t max_steps{ 12 };
-		static constexpr std::size_t max_name{ 47 };  // bytes
+		static constexpr std::size_t  max_actions{ 32 };
+		static constexpr std::size_t  max_steps{ 12 };
+		static constexpr std::size_t  max_name{ 47 };  // bytes
 
 		// why a step can't be added.
 		static constexpr const char* one_game_action{
@@ -191,26 +189,15 @@ namespace p2sr::custom_actions {
 		// the action's key going down (pressed) or up.
 		pressed_t press( std::uint32_t id, bool pressed );
 
-		// the first frame: what the last game ended with still on goes back.
-		void put_back_held( );
-
-		// the game quits: every action's settings go back at once, past any lock.
-		void end_all( );
-
-		// adds the player's own values of the cvars the actions hold.
-		void add_held( player_cvars_t& held ) const;
-
 		// whether an action's toggle or hold is on, or a press's game action held.
 		bool active( std::uint32_t id ) const noexcept;
 
 	private:
 		// an action that is on, with what ends it.
 		struct active_t {
-			std::uint32_t         m_id{ };
-			std::vector< step_t > m_saved;        // the rows it set, each with its value from before
-			player_cvars_t        m_cvars;        // the options among them, as the engine had them
-			std::string           m_game_action;  // "+duck" while it is held; empty for none
-			bool                  m_remapped{ };  // its key remaps are on
+			std::uint32_t m_id{ };
+			std::string   m_game_action;  // "+duck" while it is held; empty for none
+			bool          m_remapped{ };  // its key remaps are on
 		};
 
 		// what the remaps need of the game (targets_t).
@@ -223,16 +210,10 @@ namespace p2sr::custom_actions {
 		active_t* find_active( std::uint32_t id ) noexcept;
 		bool      holds( const action_t& action ) const;
 		active_t  apply( const action_t& action, bool keep );
+		void      set_value( const step_t& step, std::uint32_t id, bool keep );
 		void      restore( std::uint32_t id );  // and forgets it
-		void      put_back( const std::vector< step_t >& saved );
-		bool      set_directly( const step_t& step );
-		void      keep_held( );
-		bool      changed( );  // writes the file; always true
+		bool      changed( );                   // writes the file; always true
 
-		// the file, empty for in memory only.
-
-		Config*                 m_config{ };
-		setting_id_t            m_held_setting{ invalid_setting };
 		std::string             m_path;  // the file; empty: in memory only
 		targets_t               m_targets{ };
 		KeyRemaps               m_remaps;

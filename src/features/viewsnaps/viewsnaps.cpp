@@ -46,8 +46,6 @@ namespace p2sr::viewsnaps {
 		    { hint_setting, "client", section, "Show the snap hint",
 		      "Shows the armed snap and which way to move the mouse on the HUD.", setting_type_t::toggle, 1.0, 0.0, 1.0,
 		      nullptr },
-		    { saved_setting, "client", section, "Saved mouse values", "", setting_type_t::text, 0.0, 0.0, 0.0, "",
-		      nullptr, 0, setting_store_t::state },
 		    { routes_setting, "client", section, "Your viewsnap routes", "", setting_type_t::text, 0.0, 0.0, 0.0, "[]",
 		      nullptr, 0, setting_store_t::state },
 		    { picks_setting, "client", section, "The viewsnap route picked for each map", "", setting_type_t::text, 0.0,
@@ -66,7 +64,8 @@ namespace p2sr::viewsnaps {
 	bool Viewsnaps::install( const sources_t& sources ) {
 		remove( );
 
-		if( !sources.m_events || !sources.m_config || !sources.m_run || !sources.m_cvar || !sources.m_where )
+		if( !sources.m_events || !sources.m_config || !sources.m_run || !sources.m_cvar || !sources.m_where ||
+		    !sources.m_held )
 			return false;
 
 		m_sources = sources;
@@ -86,8 +85,8 @@ namespace p2sr::viewsnaps {
 
 	bool Viewsnaps::add_settings( ) {
 		// in the order of rows( ).
-		setting_id_t* const ids[]{ &m_auto_divider,  &m_divider,        &m_auto_arm,     &m_show_hint,
-		                           &m_saved_setting, &m_routes_setting, &m_picks_setting };
+		setting_id_t* const ids[]{ &m_auto_divider, &m_divider,        &m_auto_arm,
+		                           &m_show_hint,    &m_routes_setting, &m_picks_setting };
 		static_assert( std::size( ids ) == row_count, "one id for each row" );
 
 		const setting_info_t* infos     = rows( );
@@ -120,10 +119,9 @@ namespace p2sr::viewsnaps {
 
 		m_sources.m_config->remove_listener( member_callback< &Viewsnaps::setting_changed >, this );
 		m_sources.m_events->remove_listeners( this );
-		m_installed   = false;
-		m_ready       = false;
-		m_load_armed  = false;
-		m_put_back_on = false;
+		m_installed  = false;
+		m_ready      = false;
+		m_load_armed = false;
 
 		// the routes, and everything that points into them.
 		m_routes.clear( );
@@ -151,15 +149,26 @@ namespace p2sr::viewsnaps {
 		return known && std::isfinite( value ) ? value : fallback;
 	}
 
-	std::string Viewsnaps::cvar_text( const char* name, float fallback ) const {
-		std::string text;
+	// the player's own value of a cvar, whatever a snap has set.
+	std::string Viewsnaps::own_text( const char* name, float fallback ) const {
+		const std::string text = m_sources.m_held->without( settings::HeldValues::viewsnap,
+		                                                    settings::held_kind_t::option, name );
 
-		// the engine's own text, when it is a number.
-		if( m_sources.m_cvar_text && m_sources.m_cvar_text( m_sources.m_context, name, text ) &&
-		    number_text( text.c_str( ) ) )
-			return text;
+		return text.empty( ) ? value_text( cvar( name, fallback ) ) : text;
+	}
 
-		return kept_text( nullptr, cvar( name, fallback ) );
+	own_mouse_t Viewsnaps::own_mouse( ) const {
+		return { own_text( "sensitivity", 3.0f ), own_text( "m_yaw", default_turn ), own_text( "m_customaccel", 0.0f ),
+		         own_text( "m_rawinput", 1.0f ) };
+	}
+
+	// for as long as a snap is armed.
+	void Viewsnaps::hold( const char* name, const std::string& text ) {
+		const settings::HeldValues::change_t change = m_sources.m_held->begin( settings::HeldValues::viewsnap,
+		                                                                       settings::held_kind_t::option, name );
+
+		const bool sent = run( name + ( " " + text ) );
+		m_sources.m_held->end( change, sent ? text : "" );
 	}
 
 	void Viewsnaps::toast( const char* text, bool warning ) const {
@@ -264,13 +273,11 @@ namespace p2sr::viewsnaps {
 			return false;
 		}
 
-		// keep the player's own values, unless a snap armed before this one did.
-		if( !m_saved_on )
-			save_mouse( );
+		// work out what this step sets, from the player's own values.
+		m_own = own_mouse( );
 
-		// work out what this step sets.
 		const snap_step_t& step = m_route->m_steps[ index ];
-		const float        own  = kept_value( m_saved.m_sensitivity );
+		const float        own  = kept_value( m_own.m_sensitivity );
 		snap_values_t      values;
 
 		if( !snap_values( step, own, row_divider( ), values ) ) {
@@ -279,12 +286,12 @@ namespace p2sr::viewsnaps {
 		}
 
 		// set it. the divider acts on the raw mouse read, which the game uses only with raw input.
-		run( value_command( "sensitivity", values.m_sensitivity ) );
-		run( value_command( "m_yaw", values.m_yaw ) );
-		run( "m_customaccel 0" );
-		run( "m_rawinput 1" );
+		hold( "sensitivity", value_text( values.m_sensitivity ) );
+		hold( "m_yaw", value_text( values.m_yaw ) );
+		hold( "m_customaccel", "0" );
+		hold( "m_rawinput", "1" );
 
-		m_dividers = snap_dividers( step, values, own, kept_value( m_saved.m_yaw ),
+		m_dividers = snap_dividers( step, values, own, kept_value( m_own.m_yaw ),
 		                            m_sources.m_config->toggle( m_auto_divider ) );
 		m_sources.m_set_divider( m_sources.m_context, m_dividers.m_x, m_dividers.m_y );
 
@@ -298,68 +305,11 @@ namespace p2sr::viewsnaps {
 		return true;
 	}
 
-	saved_mouse_t Viewsnaps::live_mouse( ) const {
-		saved_mouse_t live;
-		live.m_sensitivity = cvar_text( "sensitivity", 3.0f );
-		live.m_yaw         = cvar_text( "m_yaw", default_turn );
-		live.m_customaccel = cvar_text( "m_customaccel", 0.0f );
-		live.m_rawinput    = cvar_text( "m_rawinput", 1.0f );
-
-		return live;
-	}
-
-	// the console runs a restore's commands later. a load that puts the mouse back at its level end
-	// and arms at its map load still reads the snap's values: the player's are then the ones queued.
-	bool Viewsnaps::put_back_queued( const saved_mouse_t& live ) const {
-		return m_put_back_on && kept_value( live.m_sensitivity ) == m_values.m_sensitivity &&
-		       kept_value( live.m_yaw ) == m_values.m_yaw;
-	}
-
-	void Viewsnaps::save_mouse( ) {
-		const saved_mouse_t live = live_mouse( );
-
-		m_saved       = put_back_queued( live ) ? m_put_back : live;
-		m_put_back_on = false;
-		m_saved_on    = true;
-
-		// into the config too, so they survive a crash.
-		write_setting( m_saved_setting, saved_text( m_saved ) );
-	}
-
-	void Viewsnaps::add_held( player_cvars_t& held ) const {
-		if( !m_saved_on && !put_back_queued( live_mouse( ) ) )
-			return;
-
-		const saved_mouse_t& own = m_saved_on ? m_saved : m_put_back;
-
-		held.push_back( { "sensitivity", own.m_sensitivity } );
-		held.push_back( { "m_yaw", own.m_yaw } );
-		held.push_back( { "m_customaccel", own.m_customaccel } );
-
-		if( !own.m_rawinput.empty( ) )
-			held.push_back( { "m_rawinput", own.m_rawinput } );
-	}
-
 	void Viewsnaps::restore( ) {
 		const bool was_armed = m_armed >= 0;
 		m_armed              = -1;
 
-		if( m_saved_on ) {
-			m_put_back    = m_saved;
-			m_put_back_on = true;
-
-			// verbatim: the engine keeps exactly the text it had.
-			run( "sensitivity " + m_saved.m_sensitivity );
-			run( "m_yaw " + m_saved.m_yaw );
-			run( "m_customaccel " + m_saved.m_customaccel );
-
-			if( !m_saved.m_rawinput.empty( ) )
-				run( "m_rawinput " + m_saved.m_rawinput );
-
-			// nothing is left for a crash to put back.
-			m_saved_on = false;
-			write_setting( m_saved_setting, "" );
-		}
+		m_sources.m_held->release( settings::HeldValues::viewsnap );
 
 		// every raw count is a game count again.
 		m_dividers = { };
@@ -368,14 +318,6 @@ namespace p2sr::viewsnaps {
 			m_sources.m_set_divider( m_sources.m_context, 1, 1 );
 
 		show( );
-	}
-
-	void Viewsnaps::shutdown( ) {
-		if( !m_ready )
-			return;
-
-		// the game's own config keeps the player's values, not a snap's.
-		restore( );
 	}
 
 	// -- the hint --
@@ -559,14 +501,6 @@ namespace p2sr::viewsnaps {
 		m_sources.m_events->remove_listener< frame_event_t >( member_callback< &Viewsnaps::first_frame >, this );
 		m_ready = true;
 
-		// a game that closed while armed (a crash) gets the player's values back.
-		if( parse_saved( m_sources.m_config->text( m_saved_setting ), m_saved ) ) {
-			m_saved_on = true;
-			m_armed    = 0;
-			restore( );
-			toast( "Your mouse values are back from before the game closed with a snap armed.", false );
-		}
-
 		show( );
 	}
 
@@ -647,11 +581,11 @@ namespace p2sr::viewsnaps {
 
 	void Viewsnaps::print_status( print_fn_t print, void* context ) const {
 		const bool        armed       = m_armed >= 0;
-		const std::string sensitivity = cvar_text( "sensitivity", 0.0f );
-		const std::string yaw         = cvar_text( "m_yaw", 0.0f );
+		const std::string sensitivity = value_text( cvar( "sensitivity", 0.0f ) );
+		const std::string yaw         = value_text( cvar( "m_yaw", 0.0f ) );
 		const char*       route       = m_route ? m_route->m_name.c_str( ) : "none";
 		const std::size_t steps       = m_route ? m_route->m_steps.size( ) : 0;
-		const std::string saved       = m_saved_on ? saved_text( m_saved ) : "none";
+		const std::string saved       = armed ? mouse_text( m_own ) : "none";
 
 		// what the armed step turns, and the rows.
 		const int   counts_x     = armed ? m_values.m_counts_x : 0;

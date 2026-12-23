@@ -126,6 +126,18 @@ namespace p2sr::game_options {
 		return false;
 	}
 
+	bool GameOptionsModel::in_video_config( std::size_t index ) noexcept {
+		return index < std::size( options ) && options[ index ].m_video_config;
+	}
+
+	bool GameOptionsModel::sent_text( std::size_t index, std::string& text ) const {
+		if( !valid( index ) || !m_values[ index ].m_present )
+			return false;
+
+		text = format_decimal( m_values[ index ].m_value );
+		return true;
+	}
+
 	bool GameOptionsModel::press_value( settings::bind_kind_t kind, const settings::value_pair_t& pair, bool pressed ) {
 		// the value now: the page may never have been open.
 		read( );

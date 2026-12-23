@@ -4,7 +4,6 @@
 #include "events.h"
 #include "game_part.h"
 #include "game_state.h"
-#include "settings/settings_keys.h"
 #include "tools_part.h"
 #include "ui.h"
 
@@ -57,6 +56,8 @@ namespace p2sr {
 	void SettingsPart::write_game_config( const frame_event_t& event ) {
 		const game_state_t& state = *event.m_state;
 
+		m_held_values.frame( state.m_loading );
+
 		// a demo may set what it likes; a load is no time to look.
 		const bool in_menu = !state.m_map[ 0 ] || state.m_paused ||
 		                     m_client->ui( ).showing( settings::SettingsScreen::screen_id );
@@ -84,23 +85,22 @@ namespace p2sr {
 
 	void SettingsPart::add_held_cvars( player_cvars_t& held ) {
 		m_client->game( ).m_engine.add_held_name( held );
-		m_client->tools( ).m_viewsnaps.add_held( held );
-		m_custom_actions.add_held( held );
+		m_held_values.add_held( held );
 	}
 
 	// the game has written its config already (docs/re/loads.md), and commands sent from here on never run: what
-	// goes back now is the client's own.
+	// goes back now is the client's own. a held option keeps its record for the next start.
 	void SettingsPart::end_game_config( const client_shutdown_event_t& ) {
+		m_held_values.look( );
 		remember_options( );
 
-		m_custom_actions.end_all( );
+		m_held_values.end_rows( );
 		m_cvar_rows.restore( );
-		m_client->tools( ).m_viewsnaps.shutdown( );
 
 		m_client->config( ).save( );
 	}
 
 	void SettingsPart::put_options_back( ) {
-		m_client->game( ).m_engine.game_config( ).put_back( &settings::engine_key_name );
+		m_client->game( ).m_engine.game_config( ).put_back( );
 	}
 }

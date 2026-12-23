@@ -55,6 +55,7 @@ namespace p2sr::tests {
 			settings::FeatureSettings      rows;
 			settings::SettingsModel        model{ config };
 			game_options::GameOptionsModel options;
+			settings::HeldValues           held;
 			CustomActions                  actions;
 			std::map< std::string, float > variables{
 			    { "cl_fov", 90.0f }, { "sensitivity", 2.0f }, { "volume", 0.5f } };
@@ -76,8 +77,11 @@ namespace p2sr::tests {
 				return true;
 			}
 
-			// a variable's text as an engine would have it, not as a row shows it.
-			static bool variable_text( void* context, const char* name, std::string& text ) {
+			// a value as the engine or the setting has it, not as a row shows it.
+			static bool read_held( void* context, settings::held_kind_t kind, const char* name, std::string& text ) {
+				if( kind == settings::held_kind_t::row )
+					return read_target( context, { step_kind_t::setting, name, "" }, text );
+
 				float value{ };
 				if( !read_variable( context, name, value ) )
 					return false;
@@ -139,6 +143,19 @@ namespace p2sr::tests {
 				return write_step( self.config, self.model, self.options, step, value );
 			}
 
+			static bool sent_target( void* context, const step_t& step, std::string& text ) {
+				auto& self = *static_cast< bench_t* >( context );
+				return custom_actions::sent_text( self.config, self.options, step, text );
+			}
+
+			static bool send_held( void* context, settings::held_kind_t kind, const char* name, const char* text,
+			                       bool ) {
+				if( kind == settings::held_kind_t::row )
+					return write_target( context, { step_kind_t::setting, name, "" }, text );
+
+				return run_game_command( context, ( std::string{ name } + " " + text ).c_str( ) );
+			}
+
 			// game actions sent are recorded.
 			static bool record_command( void* context, const char* command ) {
 				static_cast< bench_t* >( context )->commands += std::string{ command } + ";";
@@ -196,7 +213,8 @@ namespace p2sr::tests {
 
 				targets.m_write = &write_target;
 
-				targets.m_cvar_text = &variable_text;
+				targets.m_sent = &sent_target;
+				targets.m_held = &held;
 
 				targets.m_command = &record_command;
 
@@ -205,7 +223,8 @@ namespace p2sr::tests {
 				targets.m_possible = []( void* context ) { return static_cast< bench_t* >( context )->possible; };
 				actions.set_targets( targets );
 
-				return ok && actions.install( config, folder.path( ) );
+				return ok && held.install( config, { this, &read_held, &send_held } ) &&
+				       actions.install( config, folder.path( ) );
 			}
 
 			bool on( const char* setting ) const {
@@ -612,15 +631,6 @@ namespace p2sr::tests {
 			       value_label( number, "60" ) == "60" && percent_label( );
 		}
 
-		// checks that all run, and are only then judged.
-		struct checks_t {
-			bool m_passed{ true };
-
-			void operator( )( bool value ) {
-				m_passed = m_passed && value;
-			}
-		};
-
 		// whether exactly these commands were sent; forgets them.
 		bool sent( bench_t& bench, const char* expected ) {
 			const bool same = bench.commands == expected;
@@ -806,8 +816,8 @@ namespace p2sr::tests {
 			expect( !remap.active( ) );
 		}
 
-		// an action still on as the game ends: its values go back, at once or at the next start, and the game's
-		// config gets the player's option.
+		// what a toggle sets is held while it is on, and the player's own values come back: with a snap over the
+		// same option too, and not over a change of the player's.
 		bool test_held_values_go_back( ) {
 			bool           ok     = false;
 			const auto     bench  = make_bench( ok );
@@ -815,40 +825,37 @@ namespace p2sr::tests {
 			Config&        config = bench->config;
 			checks_t       expect{ ok };
 
-			// a toggle that sets a client row and a game option.
+			// a toggle that sets a client row, a game option, and one whose row shows percents.
 			const setting_id_t  row = config.find( "test_size" );
 			const std::uint32_t id  = list.add( "Aim" );
 			expect( list.set_mode( id, mode_t::toggle ) );
 			expect( list.add_step( id, { step_kind_t::setting, "test_size", "4" } ) );
 			expect( list.add_step( id, { step_kind_t::option, "sensitivity", "1" } ) );
+			expect( list.add_step( id, { step_kind_t::option, "volume", "35" } ) );
 
-			const float before = static_cast< float >( config.saved( row ) );
-			expect( before != 4.0f );
+			const double before = config.saved( row );
+			expect( before != 4.0 );
 			expect( list.press( id, true ) == pressed_t::applied );
 			expect( config.saved( row ) == 4.0 && bench->variables[ "sensitivity" ] == 1.0f );
+			expect( bench->variables[ "volume" ] == 0.35f );
 
 			player_cvars_t held;
-			list.add_held( held );
-			expect( held.size( ) == 1 && held[ 0 ].m_name == "sensitivity" && held[ 0 ].m_text == "2.000" );
+			bench->held.add_held( held );
+			expect( held.size( ) == 2 && held[ 0 ].m_name == "sensitivity" && held[ 0 ].m_text == "2.000" );
+			expect( held.size( ) == 2 && held[ 1 ].m_name == "volume" && held[ 1 ].m_text == "0.500" );
 
-			// a crash: the next start's actions find what the config kept.
-			targets_t targets{ };
-			targets.m_context = bench.get( );
-			targets.m_read    = &bench_t::read_target;
-			targets.m_write   = &bench_t::write_target;
-
-			CustomActions next;
-			next.set_targets( targets );
-			expect( next.install( config, bench->folder.path( ) ) );
-			next.put_back_held( );
+			// off again.
+			expect( list.press( id, true ) == pressed_t::restored );
 			expect( config.saved( row ) == before && bench->variables[ "sensitivity" ] == 2.0f );
-			expect( config.text( config.find( CustomActions::held_setting ) )[ 0 ] == '\0' );
+			expect( bench->variables[ "volume" ] == 0.5f );
+			expect( config.text( config.find( settings::HeldValues::record_setting ) )[ 0 ] == '\0' );
 
-			// a quit.
-			expect( next.press( id, true ) == pressed_t::applied );
-			next.end_all( );
-			expect( config.saved( row ) == before && !next.active( id ) );
-			expect( config.text( config.find( CustomActions::held_setting ) )[ 0 ] == '\0' );
+			// a change of the player's while it is on stays.
+			expect( list.press( id, true ) == pressed_t::applied );
+			bench->variables[ "sensitivity" ] = 3.0f;
+			expect( config.set_integer( row, 7 ) );
+			expect( list.press( id, true ) == pressed_t::restored );
+			expect( config.saved( row ) == 7.0 && bench->variables[ "sensitivity" ] == 3.0f );
 
 			return expect.m_passed;
 		}

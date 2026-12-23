@@ -349,7 +349,7 @@ namespace p2sr {
 		// adds name2 while the second player goes by another name.
 		void add_held_name( player_cvars_t& held ) const {
 			if( m_second_named )
-				held.push_back( { "name2", m_second_name_saved } );
+				held.push_back( { "name2", m_second_name_saved, true } );
 		}
 
 		// the material system's current video mode: the size, whether the

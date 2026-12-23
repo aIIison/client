@@ -9,6 +9,7 @@ namespace p2sr {
 	struct player_cvar_t {
 		std::string m_name;
 		std::string m_text;
+		bool        m_unarchived{ };  // the client took it out of the config while it holds it
 	};
 
 	using player_cvars_t = std::vector< player_cvar_t >;

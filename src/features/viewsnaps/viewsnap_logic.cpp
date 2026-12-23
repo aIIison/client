@@ -9,102 +9,31 @@
 
 namespace p2sr::viewsnaps {
 	namespace {
-		// the shortest text the game reads back as the same float: 0.0001, not 0.000100000005.
-		std::string formatted( double value ) {
-			char text[ 32 ];
-
-			for( int digits = 6; digits <= 9; ++digits ) {
-				std::snprintf( text, sizeof( text ), "%.*g", digits, value );
-
-				if( static_cast< float >( std::strtod( text, nullptr ) ) == static_cast< float >( value ) )
-					break;
-			}
-
-			return text;
-		}
-
 		void replace_all( std::string& text, const std::string& from, const std::string& to ) {
 			for( std::size_t at = text.find( from ); at != std::string::npos; at = text.find( from, at + to.size( ) ) )
 				text.replace( at, from.size( ), to );
 		}
 	}
 
-	bool number_text( const char* text ) {
-		if( !text || !*text || std::strlen( text ) > 64 )
-			return false;
+	std::string value_text( double value ) {
+		char text[ 32 ];
 
-		// the whole text has to be one number, and not one spelled "inf" or "nan".
-		char*        end{ };
-		const double value = std::strtod( text, &end );
+		for( int digits = 6; digits <= 9; ++digits ) {
+			std::snprintf( text, sizeof( text ), "%.*g", digits, value );
 
-		if( end == text || *end != '\0' )
-			return false;
+			if( static_cast< float >( std::strtod( text, nullptr ) ) == static_cast< float >( value ) )
+				break;
+		}
 
-		return std::isfinite( value ) && std::strchr( "+-.0123456789", text[ 0 ] );
-	}
-
-	std::string kept_text( const char* text, double value ) {
-		return number_text( text ) ? std::string{ text } : formatted( value );
+		return text;
 	}
 
 	float kept_value( const std::string& text ) {
 		return static_cast< float >( std::strtod( text.c_str( ), nullptr ) );
 	}
 
-	std::string saved_text( const saved_mouse_t& saved ) {
-		std::string text = saved.m_sensitivity + " " + saved.m_yaw + " " + saved.m_customaccel;
-
-		if( !saved.m_rawinput.empty( ) )
-			text += " " + saved.m_rawinput;
-
-		return text;
-	}
-
-	bool parse_saved( const char* text, saved_mouse_t& out ) {
-		if( !text )
-			return false;
-
-		// split it at the spaces.
-		std::vector< std::string > words;
-
-		for( const char* at = text; *at; ) {
-			while( *at == ' ' )
-				++at;
-
-			const char* start = at;
-			while( *at && *at != ' ' )
-				++at;
-
-			if( at != start )
-				words.emplace_back( start, at );
-		}
-
-		// sensitivity, m_yaw and m_customaccel, and m_rawinput in newer configs.
-		if( words.size( ) != 3 && words.size( ) != 4 )
-			return false;
-
-		for( const std::string& word : words ) {
-			if( !number_text( word.c_str( ) ) )
-				return false;
-		}
-
-		// nobody plays at sensitivity 0: that text is broken.
-		if( !( kept_value( words[ 0 ] ) > 0.0f ) )
-			return false;
-
-		out               = { };
-		out.m_sensitivity = words[ 0 ];
-		out.m_yaw         = words[ 1 ];
-		out.m_customaccel = words[ 2 ];
-
-		if( words.size( ) == 4 )
-			out.m_rawinput = words[ 3 ];
-
-		return true;
-	}
-
-	std::string value_command( const char* cvar, double value ) {
-		return std::string{ cvar } + " " + formatted( value );
+	std::string mouse_text( const own_mouse_t& own ) {
+		return own.m_sensitivity + " " + own.m_yaw + " " + own.m_customaccel + " " + own.m_rawinput;
 	}
 
 	const char* srconfigs_category( bool challenge_mode, bool coop, bool solo_coop ) noexcept {

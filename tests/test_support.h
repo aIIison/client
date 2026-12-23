@@ -115,4 +115,13 @@ namespace p2sr::tests {
 		int          m_calls{ };
 		std::int32_t m_last_tick{ };
 	};
+
+	// checks that all run, and are only then judged.
+	struct checks_t {
+		bool m_passed{ true };
+
+		void operator( )( bool value ) {
+			m_passed = m_passed && value;
+		}
+	};
 }

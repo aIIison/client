@@ -64,7 +64,15 @@ namespace p2sr::custom_actions {
 	bool read_step( const Config& config, game_options::GameOptionsModel& options, const step_t& step,
 	                std::string& value );
 
+	// what write_step just set, as the game or the setting has it: a volume's 0.35, not its row's 35.
+	bool sent_text( const Config& config, game_options::GameOptionsModel& options, const step_t& step,
+	                std::string& text );
+
 	// sets the row as its own control does; false when it refused.
 	bool write_step( const Config& config, settings::SettingsModel& settings, game_options::GameOptionsModel& options,
 	                 const step_t& step, const char* value );
+
+	// a Settings row's value set as it is, past any lock, kept in its range; false for an option or a value it
+	// refuses.
+	bool store_row( Config& config, const step_t& step, const char* value );
 }

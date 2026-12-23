@@ -293,17 +293,6 @@ namespace p2sr::custom_actions {
 		if( setting == invalid_setting )
 			return false;
 
-		// what an action that is on puts back.
-		setting_info_t held = old;
-		held.m_name         = held_setting;
-		held.m_description  = "What the actions that are on put back.";
-		held.m_store        = setting_store_t::state;
-
-		m_config       = &config;
-		m_held_setting = find_or_add( config, held );
-		if( m_held_setting == invalid_setting )
-			return false;
-
 		m_path = folder.empty( ) ? std::string{ } : folder + "/" + file_name;
 		std::string      text;
 		const own_file_t found = m_path.empty( ) ? own_file_t::missing : read_own_file( m_path, text );
@@ -334,7 +323,6 @@ namespace p2sr::custom_actions {
 
 	void CustomActions::remove( ) {
 		m_path.clear( );
-		m_config    = nullptr;
 		m_read_only = false;
 		m_actions.clear( );
 		m_remaps.clear( );
@@ -550,8 +538,7 @@ namespace p2sr::custom_actions {
 		return settings::condition_holds( action.m_condition, m_targets.m_possible( m_targets.m_context ) );
 	}
 
-	// each step through its row's own way in; keep: what to put back later. a row that refused (locked,
-	// practice_only in Run mode) keeps nothing.
+	// each step through its row's own way in; keep: it goes back later.
 	CustomActions::active_t CustomActions::apply( const action_t& action, bool keep ) {
 		active_t active;
 		active.m_id = action.m_id;
@@ -570,20 +557,37 @@ namespace p2sr::custom_actions {
 				continue;
 			}
 
-			// its value from before, then the new one.
-			std::string before;
-			std::string cvar;
-			const bool  known    = keep && m_targets.m_read && m_targets.m_read( m_targets.m_context, step, before );
-			const bool  has_cvar = known && step.m_kind == step_kind_t::option && m_targets.m_cvar_text &&
-			                      m_targets.m_cvar_text( m_targets.m_context, step.m_row.c_str( ), cvar );
-			const bool set = m_targets.m_write && m_targets.m_write( m_targets.m_context, step, step.m_value.c_str( ) );
-			if( set && known )
-				active.m_saved.push_back( { step.m_kind, step.m_row, before } );
-			if( set && has_cvar )
-				active.m_cvars.push_back( { step.m_row, cvar } );
+			set_value( step, action.m_id, keep );
 		}
 
 		return active;
+	}
+
+	// a row that refused (locked, practice_only in Run mode) holds nothing.
+	void CustomActions::set_value( const step_t& step, std::uint32_t id, bool keep ) {
+		if( !m_targets.m_write )
+			return;
+
+		std::string before;
+		const bool  held = keep && m_targets.m_held && m_targets.m_sent && m_targets.m_read &&
+		                  m_targets.m_read( m_targets.m_context, step, before );
+
+		if( !held ) {
+			m_targets.m_write( m_targets.m_context, step, step.m_value.c_str( ) );
+			return;
+		}
+
+		// the player's own value is kept while the action has it.
+		const settings::held_kind_t kind = step.m_kind == step_kind_t::option ? settings::held_kind_t::option
+		                                                                      : settings::held_kind_t::row;
+		std::string                 sent;
+
+		const settings::HeldValues::change_t change = m_targets.m_held->begin( id, kind, step.m_row.c_str( ) );
+
+		if( m_targets.m_write( m_targets.m_context, step, step.m_value.c_str( ) ) )
+			m_targets.m_sent( m_targets.m_context, step, sent );
+
+		m_targets.m_held->end( change, sent );
 	}
 
 	void CustomActions::restore( std::uint32_t id ) {
@@ -591,11 +595,8 @@ namespace p2sr::custom_actions {
 		if( !active )
 			return;
 
-		// the last step set goes back first, so two steps on one value end at the first's.
-		for( auto saved = active->m_saved.rbegin( ); saved != active->m_saved.rend( ); ++saved ) {
-			if( m_targets.m_write )
-				m_targets.m_write( m_targets.m_context, *saved, saved->m_value.c_str( ) );
-		}
+		if( m_targets.m_held )
+			m_targets.m_held->release( id );
 
 		if( active->m_remapped )
 			m_remaps.remove( id );
@@ -605,103 +606,6 @@ namespace p2sr::custom_actions {
 		m_active.erase( std::remove_if( m_active.begin( ), m_active.end( ),
 		                                [ id ]( const active_t& each ) { return each.m_id == id; } ),
 		                m_active.end( ) );
-		keep_held( );
-	}
-
-	// -- a game that ends with one on --
-
-	// what is on now, as the held setting has it: an action each, whose steps are the values from before.
-	void CustomActions::keep_held( ) {
-		if( !m_config )
-			return;
-
-		std::vector< action_t > held;
-
-		for( const active_t& active : m_active ) {
-			if( active.m_saved.empty( ) )
-				continue;
-
-			action_t& action = held.emplace_back( );
-			action.m_id      = active.m_id;
-			action.m_name    = "held";
-			action.m_steps   = active.m_saved;
-		}
-
-		m_config->set_text( m_held_setting, held.empty( ) ? "" : trim( actions_text( held ) ).c_str( ) );
-	}
-
-	void CustomActions::put_back_held( ) {
-		std::vector< action_t > held;
-
-		if( !m_config || !parse_actions( m_config->text( m_held_setting ), held ) )
-			return;
-
-		// the last one on goes back first.
-		for( auto action = held.rbegin( ); action != held.rend( ); ++action )
-			put_back( action->m_steps );
-
-		m_config->set_text( m_held_setting, "" );
-	}
-
-	void CustomActions::end_all( ) {
-		for( auto active = m_active.rbegin( ); active != m_active.rend( ); ++active )
-			put_back( active->m_saved );
-
-		m_active.clear( );
-		m_remaps.clear( );
-		keep_held( );
-	}
-
-	void CustomActions::put_back( const std::vector< step_t >& saved ) {
-		for( auto step = saved.rbegin( ); step != saved.rend( ); ++step ) {
-			if( step->m_kind == step_kind_t::setting ) {
-				set_directly( *step );
-				continue;
-			}
-
-			// the options take a value once they were read.
-			std::string now;
-
-			if( m_targets.m_read && m_targets.m_write && m_targets.m_read( m_targets.m_context, *step, now ) )
-				m_targets.m_write( m_targets.m_context, *step, step->m_value.c_str( ) );
-		}
-	}
-
-	// a row's setting without its lock: no map runs, and the value is the player's own.
-	bool CustomActions::set_directly( const step_t& step ) {
-		const setting_id_t    setting = m_config->find( step.m_row.c_str( ) );
-		const setting_info_t* info    = m_config->info( setting );
-
-		if( !info )
-			return false;
-
-		if( info->m_type == setting_type_t::choice )
-			return m_config->set_text( setting, step.m_value.c_str( ) );
-
-		double number{ };
-		if( !parse_decimal( step.m_value, number ) )
-			return false;
-
-		switch( info->m_type ) {
-		case setting_type_t::toggle:
-			return m_config->set_toggle( setting, number != 0.0 );
-
-		case setting_type_t::integer:
-			return m_config->set_integer( setting, static_cast< std::int32_t >( number ) );
-
-		case setting_type_t::decimal:
-			return m_config->set_decimal( setting, static_cast< float >( number ) );
-
-		default:
-			return false;
-		}
-	}
-
-	// shortcut: with a snap armed before the action came on, a cvar both hold gets the snap's value, until the
-	// holders are kept in one list by age.
-	void CustomActions::add_held( player_cvars_t& held ) const {
-		for( auto active = m_active.rbegin( ); active != m_active.rend( ); ++active )
-			held.insert( held.end( ), active->m_cvars.rbegin( ), active->m_cvars.rend( ) );
 	}
 
 	pressed_t CustomActions::press( std::uint32_t id, bool pressed ) {
@@ -731,8 +635,6 @@ namespace p2sr::custom_actions {
 		const active_t started = apply( *action, !once );
 		if( !once || !started.m_game_action.empty( ) || started.m_remapped )
 			m_active.push_back( started );
-
-		keep_held( );
 
 		return pressed_t::applied;
 	}

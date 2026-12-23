@@ -1,6 +1,8 @@
 #include "game_config.h"
 
 #include <cstddef>
+#include <filesystem>
+#include <system_error>
 #include <utility>
 
 namespace p2sr {
@@ -31,8 +33,8 @@ namespace p2sr {
 					m_swapped.push_back( { variable, variable->m_pszString, variable->m_nFlags } );
 					variable->m_pszString = each.m_text.data( );
 
-					// name2 leaves the config while the client holds it.
-					variable->m_nFlags |= cvar_flag_archive;
+					if( each.m_unarchived )
+						variable->m_nFlags |= cvar_flag_archive;
 				}
 			}
 
@@ -76,7 +78,7 @@ namespace p2sr {
 
 	// -- finding the settings --
 
-	bool GameConfig::install( sdk::ICvar* cvar, sdk::IVEngineClient* engine ) {
+	bool GameConfig::install( sdk::ICvar* cvar, sdk::IVEngineClient* engine, sdk::IInputSystem* input_system ) {
 		remove( );
 
 		if( !cvar || !engine || game::portal2_engine_signatures( ).cvar_command_list <= 0 )
@@ -87,9 +89,10 @@ namespace p2sr {
 		if( !m_write )
 			return false;
 
-		m_cvar     = cvar;
-		m_engine   = engine;
-		m_instance = this;
+		m_cvar         = cvar;
+		m_engine       = engine;
+		m_input_system = input_system;
+		m_instance     = this;
 
 		// the archived variables; a command has no such flag.
 		const ConCommandBase* command = cvar->m_pConCommandList( );
@@ -122,9 +125,10 @@ namespace p2sr {
 		m_variables.clear( );
 		m_kept_cvars.clear( );
 
-		m_cvar   = nullptr;
-		m_engine = nullptr;
-		m_write  = nullptr;
+		m_cvar         = nullptr;
+		m_engine       = nullptr;
+		m_input_system = nullptr;
+		m_write        = nullptr;
 
 		if( m_instance == this )
 			m_instance = nullptr;
@@ -154,6 +158,17 @@ namespace p2sr {
 
 	// -- writing them --
 
+	// the engine writes no read-only config. one that isn't there yet can be written.
+	bool GameConfig::writable( ) const {
+		namespace fs = std::filesystem;
+
+		std::error_code error;
+		const fs::path  file   = fs::path{ m_engine->GetGameDirectory( ) } / "cfg/config.cfg";
+		const fs::perms rights = fs::status( file, error ).permissions( );
+
+		return rights == fs::perms::unknown || ( rights & fs::perms::owner_write ) != fs::perms::none;
+	}
+
 	bool GameConfig::write_changes( bool settled ) {
 		if( !m_cvar )
 			return false;
@@ -166,11 +181,13 @@ namespace p2sr {
 		const bool steady = m_now == m_last;
 		std::swap( m_now, m_last );
 
-		if( m_last == m_written || ( settled && !steady ) )
+		if( m_last == m_written || ( settled && !steady ) || !writable( ) )
 			return false;
 
 		// its callback, not a console line: a demo that records gets no command.
+		m_writing = true;
 		m_write->m_fnCommandCallback( sdk::CCommand{ } );
+		m_writing = false;
 		m_written = m_last;
 
 		return true;
@@ -179,7 +196,7 @@ namespace p2sr {
 	void P2SR_CDECL GameConfig::WriteConfiguration( int player, const char* file ) {
 		const GameConfig* config = m_instance;
 
-		if( !config ) {
+		if( !config || config->m_writing ) {
 			m_original( player, file );
 			return;
 		}
@@ -205,7 +222,14 @@ namespace p2sr {
 		}
 	}
 
-	void GameConfig::put_back( key_name_fn_t key_name ) {
+	// null for a key the console can't name: one of the second controller's, whose names are the first one's.
+	const char* GameConfig::key_name( int code ) const {
+		const char* name = m_input_system ? m_input_system->ButtonCodeToString( code ) : nullptr;
+
+		return name && m_input_system->StringToButtonCode( name ) == code ? name : nullptr;
+	}
+
+	void GameConfig::put_back( ) {
 		if( !m_cvar || m_kept.m_cvars.size( ) != m_variables.size( ) )
 			return;
 
@@ -225,9 +249,13 @@ namespace p2sr {
 
 		for( std::size_t code = 0; code < m_now.m_binds.size( ); ++code ) {
 			const std::string& bind = m_kept.m_binds[ code ];
-			const char*        key  = key_name( static_cast< std::int32_t >( code ) );
 
-			if( bind == m_now.m_binds[ code ] || !key || !quotable( bind ) )
+			if( bind == m_now.m_binds[ code ] || !quotable( bind ) )
+				continue;
+
+			const char* key = key_name( static_cast< int >( code ) );
+
+			if( !key )
 				continue;
 
 			const std::string line = bind.empty( ) ? "unbind" + quoted( key ) : "bind" + quoted( key ) + quoted( bind );

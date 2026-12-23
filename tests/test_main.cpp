@@ -12,6 +12,7 @@ namespace p2sr::tests {
 		    bridge_tests,
 		    coop_bridge_tests,
 		    game_config_tests,
+		    held_values_tests,
 		    world_draw_tests,
 		    entity_fields_tests,
 		    core_tests,
