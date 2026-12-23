@@ -5,6 +5,7 @@
 #include "game_maps.h"
 #include "screen_input.h"
 #include "text.h"
+#include "ui_bind.h"
 #include "triggers.h"
 
 #include <algorithm>
@@ -177,20 +178,17 @@ namespace p2sr::triggers {
 		if( m_model == invalid_model )
 			return false;
 
-		bool bound = ui.bind_list( m_model, "sets", row_fields, sizeof( row_fields ) / sizeof( row_fields[ 0 ] ),
-		                           m_rows.data( ), sizeof( page_row_t ), &m_count ) &&
-		             ui.bind_text( m_model, "status", m_status, sizeof( m_status ) ) &&
-		             ui.bind_text( m_model, "notice", m_notice, sizeof( m_notice ) ) &&
-		             ui.bind_text( m_model, "folder", m_folder, sizeof( m_folder ) ) &&
-		             ui.bind_integer( m_model, "confirm", &m_confirm ) &&
-		             ui.bind_toggle( m_model, "can_make", &m_can_make ) &&
-		             ui.bind_integer( m_model, "yours", &m_yours );
+		model_binder_t bind{ ui, m_model, this };
+		bind.list( "sets", row_fields, m_rows.data( ), m_count );
+		bind.value( "status", m_status );
+		bind.value( "notice", m_notice );
+		bind.value( "folder", m_folder );
+		bind.value( "confirm", m_confirm );
+		bind.value( "can_make", m_can_make );
+		bind.value( "yours", m_yours );
 
-		const auto event = [ this, &ui, &bound ]( const char* name, ui_event_fn_t callback ) {
-			bound = bound && ui.bind_event( m_model, name, callback, this );
-		};
 		// the first press asks, the confirm's button reverts.
-		event( "revert", []( void* context, const char* const* arguments, std::size_t count ) {
+		bind.event( "revert", []( void* context, const char* const* arguments, std::size_t count ) {
 			auto&       page = *static_cast< TriggersPage* >( context );
 			std::size_t index{ };
 			if( !argument_index( arguments, count, index ) )
@@ -201,43 +199,31 @@ namespace p2sr::triggers {
 			else
 				page.ask_revert( index );
 		} );
-		event( "cancel", []( void* context, const char* const*, std::size_t ) {
-			static_cast< TriggersPage* >( context )->cancel_revert( );
-		} );
-		event( "edit", []( void* context, const char* const* arguments, std::size_t count ) {
+		bind.event< &TriggersPage::cancel_revert >( "cancel" );
+		bind.event( "edit", []( void* context, const char* const* arguments, std::size_t count ) {
 			std::size_t index{ };
 			if( argument_index( arguments, count, index ) )
 				static_cast< TriggersPage* >( context )->edit( index );
 		} );
-		event( "make", []( void* context, const char* const*, std::size_t ) {
-			static_cast< TriggersPage* >( context )->edit_loaded( );
-		} );
-		event( "export", []( void* context, const char* const* arguments, std::size_t count ) {
+		bind.event< &TriggersPage::edit_loaded >( "make" );
+		bind.event( "export", []( void* context, const char* const* arguments, std::size_t count ) {
 			std::size_t index{ };
 			if( argument_index( arguments, count, index ) )
 				static_cast< TriggersPage* >( context )->export_set( index );
 		} );
-		event( "key", []( void* context, const char* const* arguments, std::size_t count ) {
-			std::int32_t key{ };
-			if( argument_number( arguments, count, key ) )
-				static_cast< TriggersPage* >( context )->key( key );
-		} );
-		event( "close", []( void* context, const char* const*, std::size_t ) {
-			static_cast< TriggersPage* >( context )->close( );
-		} );
+		bind.event< &TriggersPage::key >( "key" );
+		bind.event< &TriggersPage::close >( "close" );
 
 		// the page sits in Settings' navigation, which its document shows too.
 		if( settings::SettingsScreen* settings = sources.m_settings )
-			bound = bound && settings->bind_navigation( m_model ) &&
-			        settings->add_page( page_id, "Triggers", screen_id ) &&
-			        settings->set_page_sections( page_id, section_count );
+			bind.also( settings->bind_navigation( m_model ) && settings->add_page( page_id, "Triggers", screen_id ) &&
+			           settings->set_page_sections( page_id, section_count ) );
 		if( sources.m_events )
 			m_listening = sources.m_events->add_listener< map_loaded_event_t >( &on_map_loaded, this );
 
-		bound = bound && ui.add_screen( screen_id, document );
+		const bool installed = bind.m_bound && ui.add_screen( screen_id, document );
 		refresh( );
-
-		return bound;
+		return installed;
 	}
 
 	void TriggersPage::remove( ) {

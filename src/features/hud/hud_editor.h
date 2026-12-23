@@ -8,6 +8,7 @@
 #include "screen_fade.h"
 #include "hud/share_panel.h"
 #include "ui.h"
+#include "ui_bind.h"
 
 #include <array>
 #include <cstddef>
@@ -398,6 +399,19 @@ namespace p2sr::hud {
 		void capture( std::vector< saved_t >& saved ) const;
 		void restore( const std::vector< saved_t >& saved );
 
+		bool bind_model( );
+		void bind_events( model_binder_t& bind );
+
+		// hud_editor_panels.cpp. list_elements: the picker's list for the layout
+		// edited: every element but the practice-only ones outside the practice
+		// layout.
+		void bind_picker_events( model_binder_t& bind );
+		void bind_option_events( model_binder_t& bind );
+		void describe_options( );
+		void describe_picker( );
+		void sync_picker( );
+		void list_elements( );
+
 		// what Undo puts back: kept before an edit it can undo.
 		void keep_undo( );
 		void resize_move( float x, float y, bool free );
@@ -405,13 +419,6 @@ namespace p2sr::hud {
 		void close( bool saved );
 		void publish( );
 		void describe( );
-		void describe_options( );
-		void describe_picker( );
-		void sync_picker( );
-
-		// the picker's list for the layout edited: every element but the
-		// practice-only ones outside the practice layout.
-		void list_elements( );
 		void show_element( std::size_t index );
 
 		// every element shown again from the registry, after a change to many.

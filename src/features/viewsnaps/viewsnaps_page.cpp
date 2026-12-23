@@ -2,6 +2,7 @@
 
 #include "screen_input.h"
 #include "text.h"
+#include "ui_bind.h"
 
 #include <algorithm>
 #include <cstdio>
@@ -145,22 +146,20 @@ namespace p2sr::viewsnaps {
 		if( m_model == invalid_model )
 			return false;
 
-		bool bound = ui.bind_list( m_model, "routes", row_fields, sizeof( row_fields ) / sizeof( row_fields[ 0 ] ),
-		                           m_rows.data( ), sizeof( page_row_t ), &m_count ) &&
-		             ui.bind_text( m_model, "status", m_status, sizeof( m_status ) ) &&
-		             ui.bind_text( m_model, "notice", m_notice, sizeof( m_notice ) ) &&
-		             ui.bind_integer( m_model, "confirm", &m_confirm ) && ui.bind_integer( m_model, "yours", &m_yours );
+		model_binder_t bind{ ui, m_model, this };
+		bind.list( "routes", row_fields, m_rows.data( ), m_count );
+		bind.value( "status", m_status );
+		bind.value( "notice", m_notice );
+		bind.value( "confirm", m_confirm );
+		bind.value( "yours", m_yours );
 
-		const auto event = [ this, &ui, &bound ]( const char* name, ui_event_fn_t callback ) {
-			bound = bound && ui.bind_event( m_model, name, callback, this );
-		};
-		event( "use", []( void* context, const char* const* arguments, std::size_t count ) {
+		bind.event( "use", []( void* context, const char* const* arguments, std::size_t count ) {
 			std::size_t index{ };
 			if( argument_index( arguments, count, index ) )
 				static_cast< ViewsnapsPage* >( context )->use( index );
 		} );
 		// the first press asks, the confirm's button reverts.
-		event( "revert", []( void* context, const char* const* arguments, std::size_t count ) {
+		bind.event( "revert", []( void* context, const char* const* arguments, std::size_t count ) {
 			auto&       page = *static_cast< ViewsnapsPage* >( context );
 			std::size_t index{ };
 			if( !argument_index( arguments, count, index ) )
@@ -171,73 +170,71 @@ namespace p2sr::viewsnaps {
 			else
 				page.ask_revert( index );
 		} );
-		event( "cancel", []( void* context, const char* const*, std::size_t ) {
-			static_cast< ViewsnapsPage* >( context )->cancel_revert( );
-		} );
-		event( "edit", []( void* context, const char* const* arguments, std::size_t count ) {
+		bind.event< &ViewsnapsPage::cancel_revert >( "cancel" );
+		bind.event( "edit", []( void* context, const char* const* arguments, std::size_t count ) {
 			std::size_t index{ };
 			if( argument_index( arguments, count, index ) )
 				static_cast< ViewsnapsPage* >( context )->edit( index );
 		} );
-		event( "make", []( void* context, const char* const*, std::size_t ) {
-			static_cast< ViewsnapsPage* >( context )->edit_loaded( );
-		} );
-		event( "opened", []( void* context, const char* const*, std::size_t ) {
-			static_cast< ViewsnapsPage* >( context )->opened( );
-		} );
-		event( "key", []( void* context, const char* const* arguments, std::size_t count ) {
+		bind.event< &ViewsnapsPage::edit_loaded >( "make" );
+		bind.event< &ViewsnapsPage::opened >( "opened" );
+		bind.event( "key", []( void* context, const char* const* arguments, std::size_t count ) {
 			std::int32_t key{ };
 			std::int32_t shift{ };
 			argument_number( arguments, count, shift, 1 );
 			if( argument_number( arguments, count, key ) )
 				static_cast< ViewsnapsPage* >( context )->key( key, shift != 0 );
 		} );
-		event( "close", []( void* context, const char* const*, std::size_t ) {
-			static_cast< ViewsnapsPage* >( context )->close( );
-		} );
+		bind.event< &ViewsnapsPage::close >( "close" );
 
-		// the page sits in Settings' navigation and search, which its document shows too.
-		if( settings::SettingsScreen* settings = sources.m_settings ) {
-			bound = bound && settings->bind_navigation( m_model ) &&
-			        settings->add_page( page_id, "Viewsnaps", screen_id ) &&
-			        settings->set_page_sections( page_id, section_count );
-
-			settings::search_source_t search{ };
-			search.m_entries = []( void* context, settings::search_add_fn_t add, void* sink ) {
-				struct settings_sink_t {
-					settings::search_add_fn_t m_add;
-					void*                     m_sink;
-				} rows{ add, sink };
-				static_cast< ViewsnapsPage* >( context )->m_sources.m_settings->page_entries(
-				    page_id,
-				    []( void* context, const settings::search_entry_t& entry ) {
-					    const auto& to = *static_cast< settings_sink_t* >( context );
-					    to.m_add( to.m_sink, entry );
-				    },
-				    &rows );
-			};
-			search.m_show = []( void* context, std::int32_t, std::int32_t item ) {
-				auto& page = *static_cast< ViewsnapsPage* >( context );
-				for( std::size_t index = 0; index < page.m_sources.m_settings->page_count( ); ++index ) {
-					if( std::strcmp( page.m_sources.m_settings->pages( )[ index ].m_id, page_id ) != 0 )
-						continue;
-
-					if( !page.m_sources.m_ui->showing( screen_id ) &&
-					    !page.m_sources.m_settings->show( static_cast< std::int32_t >( index ) ) )
-						return false;
-					page.m_sources.m_settings->highlight_page_row( static_cast< setting_id_t >( item ) );
-					return true;
-				}
-				return false;
-			};
-			search.m_context = this;
-			bound            = bound && settings->add_search_source( page_id, search );
-		}
+		if( sources.m_settings )
+			bind.also( add_to_settings( *sources.m_settings ) );
 		if( sources.m_events )
 			m_listening = sources.m_events->add_listener< map_loaded_event_t >( &on_map_loaded, this );
 
-		bound = bound && ui.add_screen( screen_id, document );
-		return bound;
+		return bind.m_bound && ui.add_screen( screen_id, document );
+	}
+
+	// the page sits in Settings' navigation and search, which its document shows too.
+	bool ViewsnapsPage::add_to_settings( settings::SettingsScreen& settings ) {
+		if( !settings.bind_navigation( m_model ) || !settings.add_page( page_id, "Viewsnaps", screen_id ) ||
+		    !settings.set_page_sections( page_id, section_count ) )
+			return false;
+
+		settings::search_source_t search{ };
+		search.m_entries = &search_entries;
+		search.m_show    = &show_search_entry;
+		search.m_context = this;
+		return settings.add_search_source( page_id, search );
+	}
+
+	void ViewsnapsPage::search_entries( void* context, settings::search_add_fn_t add, void* sink ) {
+		struct settings_sink_t {
+			settings::search_add_fn_t m_add;
+			void*                     m_sink;
+		} rows{ add, sink };
+		static_cast< ViewsnapsPage* >( context )->m_sources.m_settings->page_entries(
+		    page_id,
+		    []( void* context, const settings::search_entry_t& entry ) {
+			    const auto& to = *static_cast< settings_sink_t* >( context );
+			    to.m_add( to.m_sink, entry );
+		    },
+		    &rows );
+	}
+
+	bool ViewsnapsPage::show_search_entry( void* context, std::int32_t, std::int32_t item ) {
+		auto& page = *static_cast< ViewsnapsPage* >( context );
+		for( std::size_t index = 0; index < page.m_sources.m_settings->page_count( ); ++index ) {
+			if( std::strcmp( page.m_sources.m_settings->pages( )[ index ].m_id, page_id ) != 0 )
+				continue;
+
+			if( !page.m_sources.m_ui->showing( screen_id ) &&
+			    !page.m_sources.m_settings->show( static_cast< std::int32_t >( index ) ) )
+				return false;
+			page.m_sources.m_settings->highlight_page_row( static_cast< setting_id_t >( item ) );
+			return true;
+		}
+		return false;
 	}
 
 	void ViewsnapsPage::remove( ) {

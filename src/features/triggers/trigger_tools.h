@@ -9,6 +9,7 @@
 #include "hud/share_panel.h"
 #include "trigger_editor.h"
 #include "ui.h"
+#include "ui_bind.h"
 #include "world/world_draw.h"
 #include "world/world_view.h"
 
@@ -112,6 +113,9 @@ namespace p2sr::triggers {
 		bool ( *m_map_entities )( void* context, map_entities_t& entities, const char*& reason );
 		void* m_context;
 	};
+
+	// an action as the panel shows it; inherit is the set's default.
+	const char* action_label( action_t action, action_t fallback ) noexcept;
 
 	class TriggerTools {
 	public:
@@ -291,19 +295,29 @@ namespace p2sr::triggers {
 		void forget_entities( );
 		void stop_waiting( );
 		void redraw( );
-		void publish( );
-		void publish_inputs( );
 		void select_at( const view_matrix_t& view, float width, float height, float x, float y );
-		void publish_selection( );
 		// tells which rule was just added, and draws and lists it.
 		void show_added( const char* where );
+
+		// trigger_panel.cpp
+		bool bind_panel( );
+		void bind_events( model_binder_t& bind );
+		void key( std::int32_t key, bool control );
+		void publish( );
+		void publish_inputs( );
+		void publish_selection( );
 		void say( const char* text );
 		// the message from the last action goes: a new selection or an
 		// import makes it stale.
 		void quiet( );
 		// the world labels under the panel dim while it shows unfolded.
 		void update_shade( );
-		bool bind_panel( );
+
+		// trigger_command.cpp
+		bool run_command( const char* verb, const char* value, bool& done );
+		void print_state( print_fn_t print, void* context ) const;
+		void print_inputs( print_fn_t print, void* context ) const;
+		void print_rules( print_fn_t print, void* context ) const;
 
 		tools_sources_t  m_sources{ };
 		bool             m_installed{ };

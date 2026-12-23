@@ -6,6 +6,7 @@
 #include "run/preflight.h"
 #include "menus/screen_shared.h"
 #include "ui.h"
+#include "ui_bind.h"
 
 #include <array>
 #include <cstddef>

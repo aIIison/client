@@ -1,6 +1,7 @@
 #include "hud_registry.h"
 
 #include "files.h"
+#include "text.h"
 
 #include <algorithm>
 #include <cmath>

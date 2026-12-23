@@ -240,6 +240,16 @@ namespace p2sr::hud {
 		}
 	}
 
+	void Hud::settle_readout_widths( ) {
+		for( std::size_t readout = 0; readout < readout_count; ++readout ) {
+			bool narrowed = false;
+			for( readout_axis_t& axis : m_readouts[ readout ] )
+				narrowed = settle_fit( axis.m_fit, m_clock ) || narrowed;
+			if( narrowed )
+				push( readout_width_lists[ readout ] );
+		}
+	}
+
 	void Hud::read_eye( ) {
 		m_eye_known = m_sources.m_view_offset &&
 		              m_sources.m_view_offset( m_sources.m_view_offset_context, m_view_offset );

@@ -7,6 +7,7 @@ list(APPEND P2SR_LIBRARY_SOURCES
   src/features/hud/hud_attempt.cpp
   src/features/hud/hud_connection.cpp
   src/features/hud/hud_editor.cpp
+  src/features/hud/hud_editor_panels.cpp
   src/features/hud/hud_elements.cpp
   src/features/hud/hud_inputs.cpp
   src/features/hud/hud_layout.cpp

@@ -2,6 +2,7 @@
 
 #include "hud/share_panel.h"
 #include "ui.h"
+#include "ui_bind.h"
 #include "viewsnaps.h"
 
 #include <cstddef>
@@ -164,6 +165,10 @@ namespace p2sr::viewsnaps {
 		}
 
 	private:
+		void list_choices( );
+		bool bind_model( );
+		void bind_events( model_binder_t& bind );
+
 		void                        publish( );
 		void                        set_open( std::int32_t index );  // the open route, which Record adds to
 		void                        publish_steps( const snap_route_t& route );

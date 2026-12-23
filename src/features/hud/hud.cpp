@@ -194,13 +194,7 @@ namespace p2sr::hud {
 	}
 
 	void Hud::settle_widths( ) {
-		for( std::size_t readout = 0; readout < readout_count; ++readout ) {
-			bool narrowed = false;
-			for( readout_axis_t& axis : m_readouts[ readout ] )
-				narrowed = settle_fit( axis.m_fit, m_clock ) || narrowed;
-			if( narrowed )
-				push( readout_width_lists[ readout ] );
-		}
+		settle_readout_widths( );
 		bool movement = settle_fit( m_movement.m_sync.m_fit, m_clock );
 		for( readout_axis_t& value : m_movement.m_jump )
 			movement = settle_fit( value.m_fit, m_clock ) || movement;

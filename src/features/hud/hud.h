@@ -464,6 +464,7 @@ namespace p2sr::hud {
 		void update_readouts( const player_state_t& player );
 		void preview_readouts( );
 		void show_readout( std::size_t readout, bool force );
+		void settle_readout_widths( );
 
 		// the position element points at the eye, whose offset read_eye reads again.
 		bool readout_at_eye( std::size_t readout ) const noexcept;
