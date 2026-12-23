@@ -35,11 +35,16 @@ namespace p2sr::game_options {
 		};
 
 		constexpr group_kind_t group_kinds[]{
-		    { "Movement", job_kind_t::movement },  { "Portal gun", job_kind_t::portal_gun },
-		    { "Interaction", job_kind_t::portal_gun }, { "Run", job_kind_t::runs },
-		    { "Viewsnaps", job_kind_t::runs },     { "Practice", job_kind_t::practice },
-		    { "Triggers", job_kind_t::practice },  { "Coop", job_kind_t::coop },
-		    { "Demos", job_kind_t::game },         { "Game", job_kind_t::game },
+		    { "Movement", job_kind_t::movement },
+		    { "Portal gun", job_kind_t::portal_gun },
+		    { "Interaction", job_kind_t::portal_gun },
+		    { "Run", job_kind_t::runs },
+		    { "Viewsnaps", job_kind_t::runs },
+		    { "Practice", job_kind_t::practice },
+		    { "Triggers", job_kind_t::practice },
+		    { "Coop", job_kind_t::coop },
+		    { "Demos", job_kind_t::game },
+		    { "Game", job_kind_t::game },
 		};
 
 		// names that are too long for a key, or too wide to break there.
@@ -111,9 +116,9 @@ namespace p2sr::game_options {
 			};
 
 			constexpr tag_t tags[]{
-			    { settings::only_in::challenge_mode, "CM" },  { settings::only_in::orange, "Orange" },
-			    { settings::only_in::blue, "Blue" },          { settings::only_in::coop, "Coop" },
-			    { settings::only_in::practice, "Prac" },      { settings::only_in::fullgame, "Full" },
+			    { settings::only_in::challenge_mode, "CM" }, { settings::only_in::orange, "Orange" },
+			    { settings::only_in::blue, "Blue" },         { settings::only_in::coop, "Coop" },
+			    { settings::only_in::practice, "Prac" },     { settings::only_in::fullgame, "Full" },
 			    { settings::only_in::single_player, "SP" },
 			};
 

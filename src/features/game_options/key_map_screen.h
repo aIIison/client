@@ -38,9 +38,7 @@ namespace p2sr::game_options {
 		};
 
 		explicit KeyMapScreen( GameOptionsModel& model ) noexcept
-		    : m_model( model )
-		    , m_map( model )
-		    , m_editor( model ) {
+		    : m_model( model ), m_map( model ), m_editor( model ) {
 		}
 
 		// makes the data model, before the page's document loads; false when the UI refused it.
@@ -173,17 +171,17 @@ namespace p2sr::game_options {
 		// the custom action behind a job when it is more than one made here for a command; null for any other.
 		const custom_actions::action_t* own_action( const key_job_t& job ) const noexcept;
 
-		void               publish_panel( );
-		void               publish_jobs( );
-		bool               shown_here( const key_job_t& job ) const noexcept;
-		void               show_job( const key_job_t& job, std::size_t index, bool open );
-		void               show_mode( const key_job_t& job, job_view_t& view );
-		void               show_place( const key_job_t& job, job_view_t& view );
-		std::string        detail_of( const key_job_t& job ) const;
-		std::string        usual_job( ) const;
-		std::int32_t       mode_of( const key_job_t& job ) const noexcept;
-		void               publish_buttons( );
-		void               publish_maps( );
+		void         publish_panel( );
+		void         publish_jobs( );
+		bool         shown_here( const key_job_t& job ) const noexcept;
+		void         show_job( const key_job_t& job, std::size_t index, bool open );
+		void         show_mode( const key_job_t& job, job_view_t& view );
+		void         show_place( const key_job_t& job, job_view_t& view );
+		std::string  detail_of( const key_job_t& job ) const;
+		std::string  usual_job( ) const;
+		std::int32_t mode_of( const key_job_t& job ) const noexcept;
+		void         publish_buttons( );
+		void         publish_maps( );
 
 		// its controls.
 		void act_on_key( std::int32_t control );
@@ -229,17 +227,17 @@ namespace p2sr::game_options {
 		ui_model_t        m_handle{ invalid_model };
 
 		// the picture's keys. every list the UI reads keeps its size, so its pointers stay valid.
-		std::vector< board_key_t >                  m_board;
-		std::vector< key_view_t >                   m_keys;
-		std::size_t                                 m_key_count{ };
-		std::array< place_tab_t, map_place_count >  m_places{ };
-		std::array< kind_view_t, job_kind_count >   m_kinds{ };
-		std::size_t                                 m_place_count{ map_place_count };
-		std::size_t                                 m_kind_count{ job_kind_count };
-		std::int32_t                                m_place{ };
-		std::int32_t                                m_chosen{ };
-		bool                                        m_pad{ };
-		char                                        m_sensitivity[ 16 ]{ };
+		std::vector< board_key_t >                 m_board;
+		std::vector< key_view_t >                  m_keys;
+		std::size_t                                m_key_count{ };
+		std::array< place_tab_t, map_place_count > m_places{ };
+		std::array< kind_view_t, job_kind_count >  m_kinds{ };
+		std::size_t                                m_place_count{ map_place_count };
+		std::size_t                                m_kind_count{ job_kind_count };
+		std::int32_t                               m_place{ };
+		std::int32_t                               m_chosen{ };
+		bool                                       m_pad{ };
+		char                                       m_sensitivity[ 16 ]{ };
 
 		// the chosen key before Ctrl, Shift or Alt was pressed, which may start a shortcut; -1 for none.
 		std::int32_t m_before_modifier{ -1 };
@@ -267,13 +265,13 @@ namespace p2sr::game_options {
 		bool m_refused{ };  // the last edit couldn't be made
 
 		// everything a key can do.
-		std::vector< map_action_t >                                   m_actions;
-		std::array< std::vector< action_view_t >, action_columns >    m_columns;
-		std::array< std::size_t, action_columns >                     m_column_counts{ };
-		std::int32_t                                                  m_filter{ };
-		bool                                                          m_filter_focus{ };
-		std::int32_t                                                  m_action_focus{ -1 };
-		char                                                          m_list_title[ 64 ]{ };
+		std::vector< map_action_t >                                m_actions;
+		std::array< std::vector< action_view_t >, action_columns > m_columns;
+		std::array< std::size_t, action_columns >                  m_column_counts{ };
+		std::int32_t                                               m_filter{ };
+		bool                                                       m_filter_focus{ };
+		std::int32_t                                               m_action_focus{ -1 };
+		char                                                       m_list_title[ 64 ]{ };
 
 		// the keyboard: its zone, and in the panel the controls line by line and the one that has it.
 		zone_t                                     m_zone{ zone_t::board };

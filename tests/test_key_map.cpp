@@ -53,7 +53,8 @@ namespace p2sr::tests {
 			CustomActions    m_actions;
 			GameOptionsModel m_model;
 			settings::here_t m_here;
-			std::string      m_ran;  // "+duck;-duck;"
+			std::string      m_ran;   // "+duck;-duck;", without the keys' codes
+			std::string      m_last;  // the last command as it was sent: "-duck 16"
 			bool             m_playing{ true };
 
 			bench_t( ) {
@@ -64,12 +65,9 @@ namespace p2sr::tests {
 
 				custom_actions::targets_t targets{ };
 				targets.m_context = this;
-				targets.m_command = []( void* context, const char* command ) {
-					static_cast< bench_t* >( context )->m_ran += std::string{ command } + ";";
-					return true;
-				};
-				targets.m_here = []( void* context ) -> const settings::here_t& {
-					return static_cast< bench_t* >( context )->m_here;
+				targets.m_command = &record;
+				targets.m_here    = []( void* context ) -> const settings::here_t& {
+                    return static_cast< bench_t* >( context )->m_here;
 				};
 				targets.m_playing = []( void* context ) { return static_cast< bench_t* >( context )->m_playing; };
 				m_actions.set_targets( targets );
@@ -78,6 +76,14 @@ namespace p2sr::tests {
 				sources.m_actions = &m_actions;
 				m_model.set_sources( sources );
 				m_model.refresh( );
+			}
+
+			static bool record( void* context, const char* command ) {
+				bench_t& bench = *static_cast< bench_t* >( context );
+				bench.m_last   = command;
+				bench.m_ran += bench.m_last.substr( 0, bench.m_last.find( ' ' ) ) + ";";
+
+				return true;
 			}
 
 			// the player goes somewhere.
@@ -131,9 +137,9 @@ namespace p2sr::tests {
 		// a job for challenge mode wins over the bind there and leaves it alone elsewhere; the game's bind never
 		// changes.
 		bool test_place_wins( ) {
-			bench_t   bench;
-			KeyEditor editor{ bench.m_model };
-			named_checks_t  expect;
+			bench_t        bench;
+			KeyEditor      editor{ bench.m_model };
+			named_checks_t expect;
 
 			expect( editor.give( key( "f" ), "+duck", map_place_t::challenge_mode, false ), "given" );
 			expect( bench.bound( "f" ) == "p2sr_viewsnap reset", "the bind stays" );
@@ -143,6 +149,7 @@ namespace p2sr::tests {
 			expect( bench.move( "f", true ), "taken in challenge mode" );
 			expect( bench.move( "f", false ), "its release too" );
 			expect( bench.ran( "+duck;-duck;" ), "ducked" );
+			expect( bench.m_last == "-duck " + std::to_string( key( "f" ) ), "with its key's code" );
 
 			// elsewhere the key is the game's.
 			bench.fullgame( );
@@ -159,9 +166,9 @@ namespace p2sr::tests {
 
 		// a key that is down while the place changes ends where it began: the action's, or the game's.
 		bool test_held_over_a_change( ) {
-			bench_t   bench;
-			KeyEditor editor{ bench.m_model };
-			named_checks_t  expect;
+			bench_t        bench;
+			KeyEditor      editor{ bench.m_model };
+			named_checks_t expect;
 
 			editor.give( key( "f" ), "+duck", map_place_t::challenge_mode, false );
 
@@ -213,13 +220,14 @@ namespace p2sr::tests {
 
 		// the closest place wins, the newest of equals; one that runs too takes nothing from the key.
 		bool test_ruling( ) {
-			bench_t  bench;
+			bench_t        bench;
 			named_checks_t expect;
 
-			const std::uint32_t coop   = add_action( bench, "a", "+duck", { only_in::coop, { } }, "f" );
-			const std::uint32_t orange = add_action( bench, "b", "+jump", { only_in::coop | only_in::orange, { } }, "f" );
+			const std::uint32_t coop   = add_action( bench, "a", "+duck", { only_in::coop, {} }, "f" );
+			const std::uint32_t orange = add_action( bench, "b", "+jump", { only_in::coop | only_in::orange, {} },
+			                                         "f" );
 			const std::uint32_t map    = add_action( bench, "c", "+use", { 0, { "mp_coop_doors" } }, "f" );
-			const std::uint32_t newer  = add_action( bench, "d", "+back", { only_in::coop, { } }, "f" );
+			const std::uint32_t newer  = add_action( bench, "d", "+back", { only_in::coop, {} }, "f" );
 
 			const auto winner = [ & ]( settings::condition_t where, const char* map_name ) {
 				return custom_actions::rule_key( bench.m_actions.actions( ), key( "f" ), { where, map_name } );
@@ -227,7 +235,8 @@ namespace p2sr::tests {
 			using ids_t = std::vector< std::uint32_t >;
 
 			expect( winner( only_in::coop | only_in::blue, "mp_coop_race_2" ).m_actions == ids_t{ newer }, "newest" );
-			expect( winner( only_in::coop | only_in::orange, "mp_coop_race_2" ).m_actions == ids_t{ orange }, "colour" );
+			expect( winner( only_in::coop | only_in::orange, "mp_coop_race_2" ).m_actions == ids_t{ orange },
+			        "colour" );
 			expect( winner( only_in::coop | only_in::orange, "mp_coop_doors" ).m_actions == ids_t{ map }, "map" );
 			expect( winner( only_in::single_player, "sp_a1_intro4" ).m_actions.empty( ), "elsewhere" );
 
@@ -245,10 +254,10 @@ namespace p2sr::tests {
 
 		// what the keys say, place by place.
 		bool test_faces( ) {
-			bench_t   bench;
-			KeyEditor editor{ bench.m_model };
-			KeyMap    map{ bench.m_model };
-			named_checks_t  expect;
+			bench_t        bench;
+			KeyEditor      editor{ bench.m_model };
+			KeyMap         map{ bench.m_model };
+			named_checks_t expect;
 
 			const auto everywhere = map_place_t::everywhere;
 			const auto cm         = map_place_t::challenge_mode;
@@ -298,9 +307,9 @@ namespace p2sr::tests {
 
 		// two keys change sides, everywhere or in one place, and each edit goes back with one Undo.
 		bool test_swap( ) {
-			bench_t   bench;
-			KeyEditor editor{ bench.m_model };
-			named_checks_t  expect;
+			bench_t        bench;
+			KeyEditor      editor{ bench.m_model };
+			named_checks_t expect;
 
 			const auto cm = map_place_t::challenge_mode;
 			editor.give( key( "f" ), "+duck", cm, false );
@@ -338,9 +347,9 @@ namespace p2sr::tests {
 
 		// giving, changing, removing and clearing; every one goes back with one Undo.
 		bool test_edits( ) {
-			bench_t   bench;
-			KeyEditor editor{ bench.m_model };
-			named_checks_t  expect;
+			bench_t        bench;
+			KeyEditor      editor{ bench.m_model };
+			named_checks_t expect;
 
 			const auto        cm    = map_place_t::challenge_mode;
 			const std::string start = everything( bench );
@@ -385,7 +394,7 @@ namespace p2sr::tests {
 			bench_t        bench;
 			KeyEditor      editor{ bench.m_model };
 			CustomActions& actions = bench.m_actions;
-			named_checks_t       expect;
+			named_checks_t expect;
 
 			// everywhere it is a bind.
 			const std::uint32_t id = actions.add( "Crouch zoom" );
@@ -398,10 +407,10 @@ namespace p2sr::tests {
 
 			// with a place it has the key itself, and gives it back.
 			const std::string before = everything( bench );
-			expect( editor.set_place( key( "k" ), 0, { only_in::coop, { } } ), "placed" );
+			expect( editor.set_place( key( "k" ), 0, { only_in::coop, {} } ), "placed" );
 			expect( bench.bound( "k" ).empty( ) && actions.find( id )->m_keys.size( ) == 1, "its own key" );
 			expect( bench.m_model.undo( ) && everything( bench ) == before, "undone" );
-			editor.set_place( key( "k" ), 0, { only_in::coop, { } } );
+			editor.set_place( key( "k" ), 0, { only_in::coop, {} } );
 			expect( editor.set_place( key( "k" ), 0, { } ) && bench.bound( "k" ) == bind, "a bind again" );
 
 			// in use everywhere, another place gets a copy of it.
@@ -418,9 +427,9 @@ namespace p2sr::tests {
 
 		// an edit that can't be finished changes nothing.
 		bool test_full_list( ) {
-			bench_t   bench;
-			KeyEditor editor{ bench.m_model };
-			named_checks_t  expect;
+			bench_t        bench;
+			KeyEditor      editor{ bench.m_model };
+			named_checks_t expect;
 
 			editor.give( key( "f" ), "+duck", map_place_t::challenge_mode, false );
 			while( bench.m_actions.actions( ).size( ) < CustomActions::max_actions )
@@ -523,8 +532,8 @@ namespace p2sr::tests {
 		bool test_board( ) {
 			using game_options::board_part_t;
 
-			named_checks_t   expect;
-			const auto keys = game_options::board_keys( );
+			named_checks_t expect;
+			const auto     keys = game_options::board_keys( );
 
 			for( std::size_t one = 0; one < keys.size( ); ++one ) {
 				for( std::size_t two = one + 1; two < keys.size( ); ++two ) {
@@ -559,17 +568,18 @@ namespace p2sr::tests {
 				constexpr std::int32_t ways[][ 2 ]{ { 1, 0 }, { -1, 0 }, { 0, 1 }, { 0, -1 } };
 
 				for( const auto& way : ways ) {
-					const std::size_t next =
-					    game_options::next_key( keys, reached[ index ], way[ 0 ], way[ 1 ], board_part_t::number_pad );
+					const std::size_t next = game_options::next_key( keys, reached[ index ], way[ 0 ], way[ 1 ],
+					                                                 board_part_t::number_pad );
 					if( std::find( reached.begin( ), reached.end( ), next ) == reached.end( ) )
 						reached.push_back( next );
 				}
 			}
 
-			const auto pad   = []( const game_options::board_key_t& found ) {
+			const auto pad = []( const game_options::board_key_t& found ) {
 				return found.m_part == board_part_t::number_pad;
 			};
-			const auto shown = keys.size( ) - static_cast< std::size_t >( std::count_if( keys.begin( ), keys.end( ), pad ) );
+			const auto shown = keys.size( ) -
+			                   static_cast< std::size_t >( std::count_if( keys.begin( ), keys.end( ), pad ) );
 			expect( reached.size( ) == shown, "every key by the arrows" );
 
 			return expect.m_passed;

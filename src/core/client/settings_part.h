@@ -149,7 +149,7 @@ namespace p2sr {
 
 		// a key that runs several commands lets go of all of them, and a Run mode demo records the
 		// Action commands it ran (stamp_key).
-		void release_keys( const frame_event_t& event );
+		void release_keys( );
 		void key_moved( std::int32_t code, bool pressed, bool stamps );
 		bool playing( ) const;
 
@@ -157,8 +157,8 @@ namespace p2sr {
 		struct key_run_t {
 			std::int32_t                 m_code{ };
 			bool                         m_pressed{ };
-			bool                         m_taken{ };    // the game didn't see it
-			std::vector< std::uint32_t > m_actions;  // that it ran
+			bool                         m_taken{ };  // the game didn't see it
+			std::vector< std::uint32_t > m_actions;   // that it ran
 		};
 
 		bool      filter_key( std::int32_t code, bool pressed );

@@ -86,8 +86,7 @@ namespace p2sr::game_options {
 
 	class KeyMap {
 	public:
-		explicit KeyMap( const GameOptionsModel& model ) noexcept
-		    : m_model( model ) {
+		explicit KeyMap( const GameOptionsModel& model ) noexcept : m_model( model ) {
 		}
 
 		// a key's entry; null for one that does nothing.

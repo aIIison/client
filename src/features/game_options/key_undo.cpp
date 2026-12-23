@@ -76,7 +76,7 @@ namespace p2sr::game_options {
 			const custom_actions::action_t* const after = find_action( now, old.m_id );
 
 			if( !after )
-				changes.push_back( { index, old, { } } );
+				changes.push_back( { index, old, {} } );
 			else if( !( *after == old ) )
 				changes.push_back( { index, old, *after } );
 		}

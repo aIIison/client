@@ -379,7 +379,8 @@ key and those commands, so two keys on one tick stay apart. What a key ran is wh
 for its bind: on a press its commands; on a release, for a bind starting with `+`, `-` of the
 first and the bind's other commands again (so `+jump; +use` presses use again), then the
 releases the client adds for the bind's other `+` commands (#710). A custom action's bind counts
-as its one game action. The Action commands are the command list's Action rows and the other
+as its one game action; so does a key an action has only in its place (#1707), whose own bind the
+game doesn't run there unless the player set it to run too, and then both count. The Action commands are the command list's Action rows and the other
 movement and view buttons the rules' definition covers (`run/rules.h`, `action_commands`);
 `+remote_view` is Non-functional, so `+forward; +remote_view` and its release stay one each. A bind
 that is never used writes nothing. The verifier report (`p2sr_demo_verify`, `demo_validator`)

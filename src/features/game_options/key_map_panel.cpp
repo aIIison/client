@@ -45,7 +45,7 @@ namespace p2sr::game_options {
 			return nullptr;
 
 		const custom_actions::action_t* const action = m_model.custom_actions( )->find( job.m_action );
-		const bool made_here = !action || single_command( *action ) || does_nothing( *action );
+		const bool made_here                         = !action || single_command( *action ) || does_nothing( *action );
 
 		return made_here ? nullptr : action;
 	}
@@ -120,7 +120,7 @@ namespace p2sr::game_options {
 		view.m_remove = !remap && !usual;
 		view.m_go_to  = remap || usual;
 
-		view.m_edit   = !usual && own_action( job );
+		view.m_edit = !usual && own_action( job );
 
 		// its place, unless that is just the one picked.
 		const std::string label = settings::place_label( job.m_place );
@@ -309,7 +309,8 @@ namespace p2sr::game_options {
 		if( control == map_control::give )
 			start_pick( m_adds ? pick_t::beside : pick_t::give );
 		else if( control == map_control::move )
-			wait_for( wait_t::swap, "Press the key to move it to. What that key does comes to " + name + ". Esc cancels." );
+			wait_for( wait_t::swap,
+			          "Press the key to move it to. What that key does comes to " + name + ". Esc cancels." );
 		else if( control == map_control::clear )
 			clear( );
 	}
@@ -461,7 +462,8 @@ namespace p2sr::game_options {
 		}
 
 		// it left the place that shows.
-		const bool left = m_open >= 0 && !place_in( key->m_jobs[ static_cast< std::size_t >( m_open ) ].m_place, place( ) );
+		const bool left = m_open >= 0 &&
+		                  !place_in( key->m_jobs[ static_cast< std::size_t >( m_open ) ].m_place, place( ) );
 		if( left )
 			m_place = static_cast< std::int32_t >( map_place_t::everywhere );
 	}

@@ -39,8 +39,8 @@ namespace p2sr::game_options {
 		const auto        before = m_model.before_edit( );
 
 		// the only thing it does there, unless it stays beside what it has.
-		bool done = beside || ( place == map_place_t::everywhere ? m_model.bind( code, "" )
-		                                                         : take_place_jobs( code, place ) );
+		bool done = beside ||
+		            ( place == map_place_t::everywhere ? m_model.bind( code, "" ) : take_place_jobs( code, place ) );
 
 		const bool taken = beside && m_map.face( code, place ).m_lit;
 		const bool usual = !beside && place != map_place_t::everywhere && command == m_model.command_on( code );
@@ -256,13 +256,13 @@ namespace p2sr::game_options {
 		if( from == to || !usable( from ) || !usable( to ) )
 			return false;
 
-		const bool        moves  = !m_map.key( to );
-		const std::string text   = ( moves ? key_name( from ) + " moved to " + key_name( to )
-		                                   : "Swapped " + key_name( from ) + " and " + key_name( to ) ) +
+		const bool        moves = !m_map.key( to );
+		const std::string text  = ( moves ? key_name( from ) + " moved to " + key_name( to )
+		                                  : "Swapped " + key_name( from ) + " and " + key_name( to ) ) +
 		                         where( place );
-		const auto        before = m_model.before_edit( );
-		const bool        done   = place == map_place_t::everywhere ? swap_everything( from, to )
-		                                                            : swap_there( from, to, place );
+		const auto before = m_model.before_edit( );
+		const bool done   = place == map_place_t::everywhere ? swap_everything( from, to )
+		                                                     : swap_there( from, to, place );
 
 		return finish( before, text, done );
 	}

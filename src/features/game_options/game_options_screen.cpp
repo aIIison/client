@@ -58,9 +58,7 @@ namespace p2sr::game_options {
 		               "one code and key field per shown key, one field per other command" );
 
 		// the bar while a row waits for a key.
-		constexpr const char* capture_text{
-		    "Press a key, a mouse button or the wheel to add it. Esc cancels."
-		};
+		constexpr const char* capture_text{ "Press a key, a mouse button or the wheel to add it. Esc cancels." };
 	}
 
 	GameOptionsScreen::~GameOptionsScreen( ) {
@@ -188,8 +186,7 @@ namespace p2sr::game_options {
 	}
 
 	bool GameOptionsScreen::map_shown( ) const noexcept {
-		return m_map_view && m_settings->subsection( m_handle ) == key_section &&
-		       !m_settings->search( ).searching( );
+		return m_map_view && m_settings->subsection( m_handle ) == key_section && !m_settings->search( ).searching( );
 	}
 
 	void GameOptionsScreen::show_map( bool map ) {

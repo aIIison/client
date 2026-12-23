@@ -13,9 +13,7 @@
 namespace p2sr::game_options {
 	class KeyEditor {
 	public:
-		explicit KeyEditor( GameOptionsModel& model ) noexcept
-		    : m_model( model )
-		    , m_map( model ) {
+		explicit KeyEditor( GameOptionsModel& model ) noexcept : m_model( model ), m_map( model ) {
 		}
 
 		// gives a key something to do in a place, a row's command or a custom action's bind: instead of what it does

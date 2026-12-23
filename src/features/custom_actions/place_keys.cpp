@@ -7,7 +7,7 @@
 
 namespace p2sr::custom_actions {
 	namespace {
-		bool has_key( const action_t& action, std::int32_t code ) noexcept {
+		bool owns_key( const action_t& action, std::int32_t code ) noexcept {
 			return std::find( action.m_keys.begin( ), action.m_keys.end( ), code ) != action.m_keys.end( );
 		}
 	}
@@ -41,7 +41,7 @@ namespace p2sr::custom_actions {
 		const action_t* winner{ };
 
 		for( const action_t& action : actions ) {
-			if( !has_key( action, code ) || !works_here( action.m_place, here ) )
+			if( !owns_key( action, code ) || !works_here( action.m_place, here ) )
 				continue;
 
 			// one that runs too takes the key from nothing.
@@ -96,7 +96,7 @@ namespace p2sr::custom_actions {
 
 		// run them.
 		for( const std::uint32_t id : ruling.m_actions ) {
-			if( press( id, true ) != pressed_t::applied )
+			if( press( id, true, code ) != pressed_t::applied )
 				continue;
 
 			if( active_t* const active = find_active( id ) )

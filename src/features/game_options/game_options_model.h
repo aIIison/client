@@ -473,12 +473,12 @@ namespace p2sr::game_options {
 		std::string setting_section( const char* command ) const;
 
 		// the binds the game holds, and every key's jobs (key_overview.h) after them.
-		void        read_binds( );
-		void        read_setting_binds( );
-		void        read_binds_on( std::int32_t code );
-		void        read_custom_actions( );
-		void        read_bound_keys( );
-		bool        key_text( const std::string& command, key_text_t& named ) const;
+		void read_binds( );
+		void read_setting_binds( );
+		void read_binds_on( std::int32_t code );
+		void read_custom_actions( );
+		void read_bound_keys( );
+		bool key_text( const std::string& command, key_text_t& named ) const;
 
 		// relist's parts: a kept option after the list changed, and a bind that no longer waits for a key.
 		void list_again( std::size_t& option, const std::string& command ) const;

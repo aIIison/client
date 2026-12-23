@@ -180,7 +180,7 @@ namespace p2sr::game_options {
 		return code >= settings::key_mouse_1 && code <= settings::key_wheel_down ? 3 : 2;
 	}
 
-	std::vector< bound_key_t > bound_keys( const bind_table_t&                              binds,
+	std::vector< bound_key_t > bound_keys( const bind_table_t&                            binds,
 	                                       const std::vector< custom_actions::action_t >& actions, key_text_fn_t text,
 	                                       void* context ) {
 		std::vector< bound_key_t > keys;

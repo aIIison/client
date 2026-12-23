@@ -62,8 +62,9 @@ src/
     menus/             main menu, pause menu and what the menu screens share
     loading/           boot, loading and restart screens, and coming back after a restart
     settings/          the Settings screen, its pages' layout (settings_layout.cpp) and its rows
-    game_options/      the game's own options as rows of Settings' pages, and the Keys & mouse page
-    custom_actions/    the player's own actions and key remaps
+    game_options/      the game's own options as rows of Settings' pages, and the Keys & mouse page with its
+                       key map (key_*)
+    custom_actions/    the player's own actions, the keys they have for a place, and key remaps
     import/            bringing over a SAR setup or LiveSplit splits
     console/           the client's console
     modpacks/          finding, checking and mounting modpacks

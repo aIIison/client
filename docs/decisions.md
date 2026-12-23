@@ -24,6 +24,16 @@ each one still in force, and rewrites or drops the lines of the decisions it rep
 
 ## New entries
 
+### 2026-12-23 · maintainer · Keys are changed on a picture of the keyboard and the mouse
+**Decision:** a player sees what every key and mouse button does on a picture, and changes it there, for everywhere or
+for one place (single player, coop, challenge mode, full game, practice), as many players' SAR configs do. In its
+place such a job takes the place of the key's usual one unless it is set to run too. All of it works by mouse and by
+keyboard alone, and Undo covers every change.
+**Means:** issue 1707. Settings > Keys & mouse > Key map is the picture, with the rows of before behind List. A job for
+everywhere stays the game's own bind; one for a place is a custom action with "Only in" that has the key itself, so
+there is one system and nothing is written into the game's config for a place. `src/features/game_options/key_*`,
+`custom_actions/place_keys.*`, `docs/re/key_codes.md`, `docs/map.md`, `docs/verification.md` (`0x30`).
+
 ### 2026-12-23 · maintainer · Settings are laid out by what a player does
 **Decision:** a row is on the page where a player looks for it, not where the code has it, and there is no page of
 essentials. Rarely needed rows are folded under Advanced at the end of their section. A slider is only for a value

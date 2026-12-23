@@ -5,6 +5,7 @@
 #include "place_keys.h"
 #include "settings/held_values.h"
 #include "settings/row_places.h"
+#include "settings/settings_keys.h"
 
 #include <cstddef>
 #include <cstdint>
@@ -207,8 +208,9 @@ namespace p2sr::custom_actions {
 		// a name for a new action: base, or base with the first free number.
 		std::string free_name( const char* base ) const;
 
-		// the action's key going down (pressed) or up.
-		pressed_t press( std::uint32_t id, bool pressed );
+		// the action's key going down (pressed) or up. key is that key's code, or none for one that isn't known: the
+		// game needs it to see a press and release within one frame, as the wheel's are.
+		pressed_t press( std::uint32_t id, bool pressed, std::int32_t key = settings::key_none );
 
 		// whether an action's toggle or hold is on, or a press's game action held.
 		bool active( std::uint32_t id ) const noexcept;
@@ -217,7 +219,7 @@ namespace p2sr::custom_actions {
 		// an action that is on, with what ends it.
 		struct active_t {
 			std::uint32_t m_id{ };
-			std::string   m_game_action;  // "+duck" while it is held; empty for none
+			std::string   m_game_action;  // "+duck 17" while it is held; empty for none
 			bool          m_remapped{ };  // its key remaps are on
 			bool          m_own_key{ };   // turned on by a key of its own
 		};
@@ -236,7 +238,7 @@ namespace p2sr::custom_actions {
 		action_t* action_of( std::uint32_t id ) noexcept;
 		active_t* find_active( std::uint32_t id ) noexcept;
 		bool      holds( const action_t& action ) const;
-		active_t  apply( const action_t& action, bool keep );
+		active_t  apply( const action_t& action, bool keep, std::int32_t key );
 		void      set_value( const step_t& step, std::uint32_t id, bool keep );
 		void      restore( std::uint32_t id );  // and forgets it
 		bool      changed( );                   // writes the file; always true
@@ -251,7 +253,7 @@ namespace p2sr::custom_actions {
 		std::vector< held_key_t > m_held_keys;
 		bool                      m_filtering{ };
 
-		std::uint32_t           m_serial{ };
-		bool                    m_read_only{ };  // the file is from a newer client or couldn't be read: never written
+		std::uint32_t m_serial{ };
+		bool          m_read_only{ };  // the file is from a newer client or couldn't be read: never written
 	};
 }

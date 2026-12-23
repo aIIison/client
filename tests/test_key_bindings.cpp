@@ -159,7 +159,7 @@ namespace p2sr::tests {
 		// remaps on a bound wheel direction and on a free one.
 		std::vector< custom_actions::action_t > wheel_remaps( ) {
 			return { remap_action( 2, "Scroll", "MWHEELUP", "+duck" ), remap_action( 3, "Other", "MWHEELDOWN", "+use" ),
-				     remap_action( 4, "Third", "MWHEELDOWN", "+duck" ) };
+			         remap_action( 4, "Third", "MWHEELDOWN", "+duck" ) };
 		}
 
 		// the plain words for the commands the client or the game names.
@@ -297,10 +297,10 @@ namespace p2sr::tests {
 			actions.add_step( scroll, { custom_actions::step_kind_t::key_remap, "MWHEELUP", "+duck" } );
 
 			fake_game_t game;
-			game.m_binds = { { settings::key_named( "SPACE" ), "+jump" },
-			                 { settings::key_named( "w" ), "+forward; +use" },
-			                 { settings::key_named( "e" ), "+attack" },
-			                 { settings::key_named( "MWHEELUP" ), "+jump" } };
+			game.m_binds      = { { settings::key_named( "SPACE" ), "+jump" },
+			                      { settings::key_named( "w" ), "+forward; +use" },
+			                      { settings::key_named( "e" ), "+attack" },
+			                      { settings::key_named( "MWHEELUP" ), "+jump" } };
 			sources_t sources = game.sources( );
 			sources.m_actions = &actions;
 
@@ -330,16 +330,16 @@ namespace p2sr::tests {
 			    game.m_binds[ settings::key_named( "e" ) ] == "+attack";
 
 			// clearing Space leaves Jump on Wheel Up; Change key and Clear move and clear the remap too.
-			const bool cleared =
-			    model.clear_key( key_option( model, "SPACE" ) ) &&
-			    game.m_binds[ settings::key_named( "SPACE" ) ].empty( ) && keys_are( model, "+jump", "Wheel Up" ) &&
-			    model.begin_capture( key_option( model, "MWHEELUP" ) ) &&
-			    model.capture_key( settings::key_named( "MWHEELDOWN" ) ) &&
-			    game.m_binds[ settings::key_named( "MWHEELDOWN" ) ] == "+jump" &&
-			    actions.find( scroll )->m_steps[ 0 ].m_row == "MWHEELDOWN" &&
-			    model.clear_key( key_option( model, "MWHEELDOWN" ) ) &&
-			    game.m_binds[ settings::key_named( "MWHEELDOWN" ) ].empty( ) &&
-			    actions.find( scroll )->m_steps.empty( );
+			const bool cleared = model.clear_key( key_option( model, "SPACE" ) ) &&
+			                     game.m_binds[ settings::key_named( "SPACE" ) ].empty( ) &&
+			                     keys_are( model, "+jump", "Wheel Up" ) &&
+			                     model.begin_capture( key_option( model, "MWHEELUP" ) ) &&
+			                     model.capture_key( settings::key_named( "MWHEELDOWN" ) ) &&
+			                     game.m_binds[ settings::key_named( "MWHEELDOWN" ) ] == "+jump" &&
+			                     actions.find( scroll )->m_steps[ 0 ].m_row == "MWHEELDOWN" &&
+			                     model.clear_key( key_option( model, "MWHEELDOWN" ) ) &&
+			                     game.m_binds[ settings::key_named( "MWHEELDOWN" ) ].empty( ) &&
+			                     actions.find( scroll )->m_steps.empty( );
 			if( !( rows && moved && cleared ) )
 				std::printf( "\n  rows=%d moved=%d cleared=%d (%s)\n", rows, moved, cleared, game.m_log.c_str( ) );
 

@@ -48,8 +48,8 @@ namespace p2sr::sandbox {
 		std::string                               key_labels( const char* command );
 		bool                                      capture_key( const char* command );
 		bool                                      clear_key( const char* command );
-		bool                                      set_condition( std::uint32_t action, settings::condition_t condition );
-		setting_id_t                              setting_named( const char* name ) const;
+		bool         set_condition( std::uint32_t action, settings::condition_t condition );
+		setting_id_t setting_named( const char* name ) const;
 
 		Ui&                               m_ui;
 		Config&                           m_config;

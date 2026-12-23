@@ -150,6 +150,13 @@ namespace p2sr::tests {
 				return true;
 			}
 
+			static const settings::here_t& here_now( void* context ) {
+				bench_t& self        = *static_cast< bench_t* >( context );
+				self.here.m_possible = self.possible;
+
+				return self.here;
+			}
+
 			static void count_remapping( void* context, bool active ) {
 				auto& self     = *static_cast< bench_t* >( context );
 				self.remapping = active;
@@ -208,12 +215,7 @@ namespace p2sr::tests {
 
 				targets.m_filter = &count_remapping;
 
-				targets.m_here = []( void* context ) -> const settings::here_t& {
-					auto& self           = *static_cast< bench_t* >( context );
-					self.here.m_possible = self.possible;
-
-					return self.here;
-				};
+				targets.m_here = &here_now;
 				actions.set_targets( targets );
 
 				return ok && held.install( config, { this, &read_held, &send_held } ) &&
@@ -757,7 +759,7 @@ namespace p2sr::tests {
 
 		// the remaps run beside the game action, and only where the action acts.
 		void remap_steps_run( checks_t& expect, bench_t& bench, std::uint32_t id ) {
-			auto& list  = bench.actions;
+			auto& list = bench.actions;
 
 			expect( list.press( id, true ) == pressed_t::applied );
 			expect( key( bench, settings::key_wheel_up, true ) );
@@ -797,7 +799,7 @@ namespace p2sr::tests {
 
 		// deleting an action that is on lets go of its keys.
 		void deleted_action_lets_go( checks_t& expect, bench_t& bench, std::uint32_t id ) {
-			auto& list  = bench.actions;
+			auto& list = bench.actions;
 
 			expect( list.press( id, true ) == pressed_t::applied );
 			expect( key( bench, settings::key_wheel_down, true ) );

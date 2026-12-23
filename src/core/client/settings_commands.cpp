@@ -10,6 +10,7 @@
 
 #include <cstddef>
 #include <cstdint>
+#include <cstdlib>
 #include <cstring>
 #include <string>
 #include <vector>
@@ -34,7 +35,7 @@ namespace p2sr {
 
 		// p2sr_options: the game options pages' reads and edits (tests/game/options.cfg).
 		void P2SR_CDECL options_command( const sdk::CCommand& command ) {
-			const auto arguments = arguments_of< 4 >( command );
+			const auto arguments = arguments_of< 5 >( command );
 
 			g_client.settings( ).m_game_options.command( command.ArgC( ), arguments.data( ), &console_print_line,
 			                                             nullptr );
@@ -161,8 +162,8 @@ namespace p2sr {
 			console_print( "[p2sr] %s: %s %s\n", name, setting, answer );
 		}
 
-		// +p2sr_action <id>: a custom action's key. the engine runs the '-' command with the same id when
-		// the key goes up.
+		// +p2sr_action <id>: a custom action's key. the engine adds the key's code, and runs the '-' command with
+		// the same id when the key goes up.
 		void P2SR_CDECL custom_action_command( const sdk::CCommand& command ) {
 			const char*       name    = command.Arg( 0 );
 			const bool        pressed = name[ 0 ] == '+';
@@ -174,7 +175,9 @@ namespace p2sr {
 				return;
 			}
 
-			switch( g_client.settings( ).m_custom_actions.press( id, pressed ) ) {
+			const std::int32_t key = std::atoi( command.Arg( 2 ) );
+
+			switch( g_client.settings( ).m_custom_actions.press( id, pressed, key ) ) {
 			case custom_actions::pressed_t::applied:
 				console_detail( "[p2sr] custom action %u: set\n", id );
 				break;
@@ -335,9 +338,10 @@ namespace p2sr {
 		engine.add_command( settings::MenuSounds::volume_command,
 		                    "The menu sounds' volume: p2sr_menu_sounds_volume [0..1].", &menu_sounds_command );
 
-		engine.add_command( "p2sr_options",
-		                    "Check or change the game options pages: p2sr_options refresh|check|set|bind|clear|keys.",
-		                    &options_command );
+		engine.add_command(
+		    "p2sr_options",
+		    "Check or change the game options pages: p2sr_options refresh|check|set|bind|clear|keys|give.",
+		    &options_command );
 
 		// what a row's binds run.
 		engine.add_command( settings::toggle_command,

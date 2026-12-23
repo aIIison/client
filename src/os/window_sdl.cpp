@@ -278,7 +278,7 @@ namespace p2sr::os {
 			if( key.m_key == key_t::unknown )
 				key.m_key = sign_at_place( fields.at< std::int32_t >( 16 ) );
 
-			events[ 0 ]       = key;
+			events[ 0 ] = key;
 
 			return 1;
 		}

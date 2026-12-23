@@ -80,7 +80,7 @@ namespace p2sr::game_options {
 		// menu's Remove; false when no key had it.
 		bool clear_setting_bind( const char* command );
 
-		// the key map as a picture, or as today's rows.
+		// the key map as a picture, or as rows.
 		void show_map( bool map );
 
 		bool map_shown( ) const noexcept;

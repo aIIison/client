@@ -116,8 +116,9 @@ namespace p2sr::tests {
 			map_page_t    page;
 			KeyMapScreen& map = page.m_map;
 
-			const std::int32_t job       = map_control::job_stride;
-			const std::int32_t toggle    = map_control::mode + static_cast< std::int32_t >( custom_actions::mode_t::toggle );
+			const std::int32_t job    = map_control::job_stride;
+			const std::int32_t toggle = map_control::mode +
+			                            static_cast< std::int32_t >( custom_actions::mode_t::toggle );
 			const std::int32_t coop_chip = map_control::place + 1;
 
 			// Use only in coop: an action of its own from here on, and the bind is gone.
@@ -156,18 +157,18 @@ namespace p2sr::tests {
 			return page.m_passed;
 		}
 
+		std::size_t index_of( const KeyMapScreen& map, const char* name ) {
+			std::size_t index = 0;
+			while( std::strcmp( map.keys( )[ index ].m_label, name ) != 0 )
+				++index;
+
+			return index;
+		}
+
 		// a key dragged onto another swaps them; so does Move to another key, which waits for one.
 		bool test_swaps( ) {
 			map_page_t    page;
 			KeyMapScreen& map = page.m_map;
-
-			const auto index_of = []( const KeyMapScreen& screen, const char* name ) {
-				std::size_t index = 0;
-				while( std::strcmp( screen.keys( )[ index ].m_label, name ) != 0 )
-					++index;
-
-				return index;
-			};
 
 			map.drag_key( index_of( map, "F" ) );
 			map.drop( index_of( map, "Space" ) );

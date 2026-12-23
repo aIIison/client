@@ -13,7 +13,7 @@ namespace p2sr::custom_actions {
 
 	// what a press of a key does where the player is.
 	struct key_ruling_t {
-		std::vector< std::uint32_t > m_actions;      // the actions that run, by id
+		std::vector< std::uint32_t > m_actions;       // the actions that run, by id
 		bool                         m_stays_off{ };  // the key's normal job doesn't run
 	};
 

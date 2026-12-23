@@ -60,8 +60,8 @@ namespace p2sr::game_options {
 			pick_action( m_actions[ index ].m_command );
 		else {
 			m_wait_command = m_actions[ index ].m_command;
-			wait_for( wait_t::action, "Press a key or a mouse button for " + m_actions[ index ].m_name.m_label +
-			                              ". Esc cancels." );
+			wait_for( wait_t::action,
+			          "Press a key or a mouse button for " + m_actions[ index ].m_name.m_label + ". Esc cancels." );
 		}
 	}
 
@@ -71,9 +71,8 @@ namespace p2sr::game_options {
 		m_pick                  = pick_t::none;
 
 		// one job becomes the action, or the key gets it.
-		const bool done = pick == pick_t::change
-		                      ? m_editor.change( code, m_pick_job, command, place( ) )
-		                      : m_editor.give( code, command, place( ), pick == pick_t::beside );
+		const bool done = pick == pick_t::change ? m_editor.change( code, m_pick_job, command, place( ) )
+		                                         : m_editor.give( code, command, place( ), pick == pick_t::beside );
 
 		open_place_job( );
 		enter_board( );

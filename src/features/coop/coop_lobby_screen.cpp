@@ -638,7 +638,7 @@ namespace p2sr::coop_lobby {
 			return true;
 
 		case ui_key::enter:
-	case ui_key::numpad_enter:
+		case ui_key::numpad_enter:
 			invite( row );
 			return true;
 

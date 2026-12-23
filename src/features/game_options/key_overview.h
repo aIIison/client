@@ -70,7 +70,7 @@ namespace p2sr::game_options {
 	// every bound key, in key_rank's order, then by code. a key whose bind does several things on one
 	// press is a conflict; a custom action's remap of a key is meant, so it isn't one unless several
 	// actions remap the key.
-	std::vector< bound_key_t > bound_keys( const bind_table_t&                              binds,
+	std::vector< bound_key_t > bound_keys( const bind_table_t&                            binds,
 	                                       const std::vector< custom_actions::action_t >& actions, key_text_fn_t text,
 	                                       void* context );
 }

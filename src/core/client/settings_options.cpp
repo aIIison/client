@@ -310,11 +310,11 @@ namespace p2sr {
 		                   "a key with several actions keeps some of them held: no room for its frame listener" );
 	}
 
-	void SettingsPart::held_keys_frame( void* client, const frame_event_t& event ) {
-		static_cast< Client* >( client )->settings( ).release_keys( event );
+	void SettingsPart::held_keys_frame( void* client, const frame_event_t& ) {
+		static_cast< Client* >( client )->settings( ).release_keys( );
 	}
 
-	void SettingsPart::release_keys( const frame_event_t& ) {
+	void SettingsPart::release_keys( ) {
 		// does a demo record this run?
 		const bool recording = m_client->mode( ) == run_mode_t::run && m_client->demos( ).m_demo_stamps.stamping( );
 		const bool stamps    = recording && playing( );

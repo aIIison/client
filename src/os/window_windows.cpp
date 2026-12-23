@@ -113,7 +113,8 @@ namespace p2sr::os {
 				return static_cast< key_t >( static_cast< int >( key_t::f1 ) + static_cast< int >( key - VK_F1 ) );
 
 			if( key >= VK_NUMPAD0 && key <= VK_NUMPAD9 )
-				return static_cast< key_t >( static_cast< int >( key_t::numpad_0 ) + static_cast< int >( key - VK_NUMPAD0 ) );
+				return static_cast< key_t >( static_cast< int >( key_t::numpad_0 ) +
+				                             static_cast< int >( key - VK_NUMPAD0 ) );
 
 			switch( key ) {
 			case VK_UP:

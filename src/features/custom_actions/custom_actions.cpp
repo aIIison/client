@@ -256,9 +256,9 @@ namespace p2sr::custom_actions {
 			return one.m_kind == other.m_kind && one.m_row == other.m_row && one.m_value == other.m_value;
 		};
 
-		const bool named = left.m_id == right.m_id && left.m_name == right.m_name && left.m_mode == right.m_mode;
-		const bool placed =
-		    left.m_place.m_where == right.m_place.m_where && left.m_place.m_maps == right.m_place.m_maps;
+		const bool named  = left.m_id == right.m_id && left.m_name == right.m_name && left.m_mode == right.m_mode;
+		const bool placed = left.m_place.m_where == right.m_place.m_where &&
+		                    left.m_place.m_maps == right.m_place.m_maps;
 		const bool keyed = left.m_keys == right.m_keys && left.m_runs_too == right.m_runs_too;
 
 		return named && placed && keyed &&
@@ -675,17 +675,24 @@ namespace p2sr::custom_actions {
 	}
 
 	// each step through its row's own way in; keep: it goes back later.
-	CustomActions::active_t CustomActions::apply( const action_t& action, bool keep ) {
+	CustomActions::active_t CustomActions::apply( const action_t& action, bool keep, std::int32_t key ) {
 		active_t active;
 		active.m_id = action.m_id;
 
 		for( const step_t& step : action.m_steps ) {
 			if( step.m_kind == step_kind_t::game_action ) {
-				const bool sent = m_targets.m_command && m_targets.m_command( m_targets.m_context, step.m_row.c_str( ) );
+				const bool  held    = step.m_row[ 0 ] == '+';
+				std::string command = step.m_row;
+
+				// a "+" command has its key's code after it, as the engine sends a bind's.
+				if( held && key != settings::key_none )
+					command += " " + std::to_string( key );
+
+				const bool sent = m_targets.m_command && m_targets.m_command( m_targets.m_context, command.c_str( ) );
 
 				// only a "+" command has something to let go of.
-				if( sent && step.m_row[ 0 ] == '+' )
-					active.m_game_action = step.m_row;
+				if( sent && held )
+					active.m_game_action = command;
 
 				continue;
 			}
@@ -747,7 +754,7 @@ namespace p2sr::custom_actions {
 		                m_active.end( ) );
 	}
 
-	pressed_t CustomActions::press( std::uint32_t id, bool pressed ) {
+	pressed_t CustomActions::press( std::uint32_t id, bool pressed, std::int32_t key ) {
 		const action_t* action = find( id );
 		if( !action )
 			return pressed_t::unknown;
@@ -771,7 +778,7 @@ namespace p2sr::custom_actions {
 
 		// a press's steps stay; only its game action and its remaps end with the key.
 		restore( id );
-		const active_t started = apply( *action, !once );
+		const active_t started = apply( *action, !once, key );
 		if( !once || !started.m_game_action.empty( ) || started.m_remapped )
 			m_active.push_back( started );
 

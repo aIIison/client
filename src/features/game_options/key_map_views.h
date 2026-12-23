@@ -58,8 +58,8 @@ namespace p2sr::game_options {
 		bool m_go_to;
 		bool m_edit;
 
-		std::int32_t m_mode;      // custom_actions::mode_t; -1 when there is nothing to choose
-		bool         m_press;     // each press is a choice too
+		std::int32_t m_mode;   // custom_actions::mode_t; -1 when there is nothing to choose
+		bool         m_press;  // each press is a choice too
 		bool         m_placeable;
 		std::int32_t m_runs_too;  // 0 or 1; -1 without a usual job in its place
 
