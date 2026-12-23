@@ -2,6 +2,7 @@
 
 #include "screen_input.h"
 #include "text.h"
+#include "ui_bind.h"
 
 #include <cmath>
 #include <cstdio>
@@ -11,44 +12,25 @@ namespace p2sr::settings {
 	namespace {
 		// the bar's choices, in the order it shows them.
 		constexpr bind_kind_t kinds[]{ bind_kind_t::values, bind_kind_t::hold_second, bind_kind_t::hold_first };
-
-		ValueBind& bar_of( void* context ) {
-			return *static_cast< ValueBind* >( context );
-		}
 	}
 
 	bool ValueBind::bind( Ui& ui, ui_model_t model ) {
 		m_ui    = &ui;
 		m_model = model;
 
-		return ui.bind_toggle( model, "value_shown", &m_shown ) &&
-		       ui.bind_text( model, "value_label", m_label, sizeof( m_label ) ) &&
-		       ui.bind_text( model, "value_first", m_values[ 0 ], sizeof( m_values[ 0 ] ) ) &&
-		       ui.bind_text( model, "value_second", m_values[ 1 ], sizeof( m_values[ 1 ] ) ) &&
-		       ui.bind_text( model, "value_note", m_note, sizeof( m_note ) ) &&
-		       ui.bind_integer( model, "value_kind", &m_kind_index ) &&
-		       ui.bind_event(
-		           model, "value_set",
-		           []( void* context, const char* const* arguments, std::size_t count ) {
-			           std::int32_t which{ };
-			           if( argument_number( arguments, count, which ) && count > 1 )
-				           bar_of( context ).set( which, arguments[ 1 ] );
-		           },
-		           this ) &&
-		       ui.bind_event(
-		           model, "value_pick",
-		           []( void* context, const char* const* arguments, std::size_t count ) {
-			           std::int32_t kind{ };
-			           if( argument_number( arguments, count, kind ) )
-				           bar_of( context ).pick( kind );
-		           },
-		           this ) &&
-		       ui.bind_event(
-		           model, "value_key",
-		           []( void* context, const char* const*, std::size_t ) { bar_of( context ).choose_key( ); }, this ) &&
-		       ui.bind_event(
-		           model, "value_close",
-		           []( void* context, const char* const*, std::size_t ) { bar_of( context ).close( ); }, this );
+		model_binder_t bind{ ui, model, this };
+		bind.value( "value_shown", m_shown );
+		bind.value( "value_label", m_label );
+		bind.value( "value_first", m_values[ 0 ] );
+		bind.value( "value_second", m_values[ 1 ] );
+		bind.value( "value_note", m_note );
+		bind.value( "value_kind", m_kind_index );
+		bind.event< &ValueBind::set >( "value_set" );
+		bind.event< &ValueBind::pick >( "value_pick" );
+		bind.event< &ValueBind::choose_key >( "value_key" );
+		bind.event< &ValueBind::close >( "value_close" );
+
+		return bind.m_bound;
 	}
 
 	void ValueBind::open( const value_row_t& row, bind_kind_t kind ) {

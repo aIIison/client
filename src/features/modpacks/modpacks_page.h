@@ -103,6 +103,10 @@ namespace p2sr::modpacks {
 	private:
 		bool bind_model( );
 		void bind_events( model_binder_t& bind );
+		void move_up( std::size_t index );
+		void move_down( std::size_t index );
+		void reload( );
+		void set_editing( bool editing );
 
 		// the page in Settings' navigation and search.
 		bool        add_to_settings( settings::SettingsScreen& settings );

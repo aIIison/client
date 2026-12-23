@@ -1,5 +1,6 @@
 #pragma once
 
+#include "callback.h"
 #include "elements/colour_picker.h"
 #include "config.h"
 #include "elements/dropdown.h"
@@ -417,7 +418,24 @@ namespace p2sr::settings {
 
 		static void on_section( void* context, const char* const* arguments, std::size_t count );
 		static void on_spied( void* context, const char* const* arguments, std::size_t count );
+		void        on_toggle( setting_id_t setting );
+		void        on_tool_action( setting_id_t setting, std::int32_t action );
+		void        on_set( setting_id_t setting, const char* text );
+		void        on_step( setting_id_t setting, double steps );
+		void        on_reset( setting_id_t setting );
+		void        on_capture( setting_id_t setting );
+		void        on_clear( setting_id_t setting );
+		static void on_captured( void* context, const char* const* arguments, std::size_t count );
+		void        on_cancel( );
+		void        on_reset_section( std::size_t heading );
 		static void on_heading_button( void* context, const char* const* arguments, std::size_t count );
+
+		// the dropdown's and the colour picker's; owner is the row's setting.
+		bool fill_choices( std::int32_t owner, Dropdown& list );
+		void on_choose( std::int32_t owner, std::size_t index );
+		void on_direction( std::int32_t owner, std::int32_t direction );
+		bool read_colour( std::int32_t owner, rgba_t& colour, colour_format_t& format, bool& alpha );
+		void apply_colour( std::int32_t owner, const rgba_t& colour );
 
 		// the navigation's entry at a place: a list page or an added one.
 		void open_nav_page( std::int32_t place );
@@ -514,6 +532,10 @@ namespace p2sr::settings {
 		struct list_source_t {
 			SettingsScreen* m_screen;
 			std::size_t     m_page;
+
+			void add_entries( search_add_fn_t add, void* sink ) const {
+				m_screen->m_model.search_entries( m_page, add, sink );
+			}
 		};
 		std::array< list_source_t, layout_page_count > m_list_sources{ };
 
@@ -539,6 +561,11 @@ namespace p2sr::settings {
 			// its search: the rows its list keeps, and whether it shows them.
 			std::size_t m_results;
 			bool        m_searching;
+
+			void open_subsection( std::int32_t subsection );
+			void spied( std::int32_t subsection );
+			void search( const char* text, bool entered );
+			void toggle_by_place( );
 		};
 
 		// a page's list scrolls to its sub-section (and row).

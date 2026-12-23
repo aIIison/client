@@ -81,13 +81,6 @@ namespace p2sr::game_options {
 		    { "label", ui_value_t::text, offsetof( option_section_t, m_label ), sizeof( option_section_t::m_label ) },
 		};
 
-		// the option an event names; option_count( ) for none.
-		std::size_t argument_option( const char* const* arguments, std::size_t count ) {
-			std::int32_t id{ };
-			return argument_number( arguments, count, id ) && id >= 0 ? static_cast< std::size_t >( id )
-			                                                          : GameOptionsModel::option_count( );
-		}
-
 		GameOptionsScreen& screen_of( void* context ) {
 			return *static_cast< GameOptionsScreen* >( context );
 		}
@@ -154,29 +147,31 @@ namespace p2sr::game_options {
 	// rows' other controls do.
 	Dropdown::source_t GameOptionsScreen::dropdown_source( ) {
 		Dropdown::source_t dropdown{ };
-		dropdown.m_fill = []( void* context, std::int32_t owner, Dropdown& list ) {
-			const GameOptionsModel& model   = screen_of( context ).m_model;
-			const auto              option  = static_cast< std::size_t >( owner );
-			const std::size_t       count   = model.choice_count( option );
-			const std::size_t       current = model.current_choice( option );
-			char                    label[ 64 ];
-			for( std::size_t index = 0; index < count && model.choice_label( option, index, label, sizeof( label ) );
-			     ++index )
-				list.add( label, index == current );
-			return count > 0;
-		};
-		dropdown.m_pick = []( void* context, std::int32_t owner, std::size_t index ) {
-			GameOptionsScreen& screen = screen_of( context );
-			screen.m_model.choose( static_cast< std::size_t >( owner ), index );
-			screen.publish( );
-		};
-		dropdown.m_step = []( void* context, std::int32_t owner, std::int32_t direction ) {
-			GameOptionsScreen& screen = screen_of( context );
-			screen.m_model.step( static_cast< std::size_t >( owner ), direction );
-			screen.publish( );
-		};
+		dropdown.m_fill    = member_callback< &GameOptionsScreen::fill_choices >;
+		dropdown.m_pick    = member_callback< &GameOptionsScreen::on_choose >;
+		dropdown.m_step    = member_callback< &GameOptionsScreen::on_direction >;
 		dropdown.m_context = this;
 		return dropdown;
+	}
+
+	bool GameOptionsScreen::fill_choices( std::int32_t owner, Dropdown& list ) {
+		const auto        option  = static_cast< std::size_t >( owner );
+		const std::size_t count   = m_model.choice_count( option );
+		const std::size_t current = m_model.current_choice( option );
+		char              label[ 64 ];
+		for( std::size_t index = 0; index < count && m_model.choice_label( option, index, label, sizeof( label ) );
+		     ++index )
+			list.add( label, index == current );
+		return count > 0;
+	}
+
+	void GameOptionsScreen::on_choose( std::int32_t owner, std::size_t index ) {
+		m_model.choose( static_cast< std::size_t >( owner ), index );
+		publish( );
+	}
+
+	void GameOptionsScreen::on_direction( std::int32_t owner, std::int32_t direction ) {
+		on_step( static_cast< std::size_t >( owner ), direction );
 	}
 
 	bool GameOptionsScreen::bind_model( ) {
@@ -210,137 +205,134 @@ namespace p2sr::game_options {
 		bind.event< &GameOptionsScreen::opened >( "opened" );
 		// picking a sub-section ends a search, as on the settings list.
 		bind.event< &GameOptionsScreen::select_section >( "section" );
-		bind.event( "toggle", []( void* context, const char* const* arguments, std::size_t count ) {
-			GameOptionsScreen& screen = screen_of( context );
-			screen.m_model.toggle( argument_option( arguments, count ) );
-			screen.publish( );
-		} );
-		bind.event( "step", []( void* context, const char* const* arguments, std::size_t count ) {
-			GameOptionsScreen& screen = screen_of( context );
-			screen.m_model.step( argument_option( arguments, count ), argument_steps( arguments, count, 1 ) );
-			screen.publish( );
-		} );
-		bind.event( "set", []( void* context, const char* const* arguments, std::size_t count ) {
-			GameOptionsScreen& screen = screen_of( context );
-			if( count >= 2 )
-				screen.m_model.set_value( argument_option( arguments, count ), arguments[ 1 ] );
-			screen.publish( );
-		} );
-		bind.event( "capture", []( void* context, const char* const* arguments, std::size_t count ) {
-			GameOptionsScreen& screen = screen_of( context );
-			screen.m_model.begin_capture( argument_option( arguments, count ) );
-			screen.publish( );
-		} );
-		bind.event( "clear", []( void* context, const char* const* arguments, std::size_t count ) {
-			GameOptionsScreen& screen = screen_of( context );
-			screen.m_model.clear_key( argument_option( arguments, count ) );
-			screen.publish( );
-		} );
+		bind.event< &GameOptionsScreen::on_toggle >( "toggle" );
+		bind.event< &GameOptionsScreen::on_step >( "step" );
+		bind.event< &GameOptionsScreen::on_set >( "set" );
+		bind.event< &GameOptionsScreen::on_capture >( "capture" );
+		bind.event< &GameOptionsScreen::on_clear >( "clear" );
 		// a Your keys entry's row or custom action.
-		bind.event( "go_to", []( void* context, const char* const* arguments, std::size_t count ) {
-			screen_of( context ).go_to( argument_option( arguments, count ) );
-		} );
+		bind.event< &GameOptionsScreen::go_to >( "go_to" );
+	}
+
+	void GameOptionsScreen::on_toggle( std::size_t option ) {
+		m_model.toggle( option );
+		publish( );
+	}
+
+	void GameOptionsScreen::on_step( std::size_t option, double steps ) {
+		m_model.step( option, steps );
+		publish( );
+	}
+
+	void GameOptionsScreen::on_set( std::size_t option, const char* text ) {
+		m_model.set_value( option, text );
+		publish( );
+	}
+
+	void GameOptionsScreen::on_capture( std::size_t option ) {
+		m_model.begin_capture( option );
+		publish( );
+	}
+
+	void GameOptionsScreen::on_clear( std::size_t option ) {
+		m_model.clear_key( option );
+		publish( );
 	}
 
 	// back to the defaults, the undo bar, a new video mode's trial, and the
 	// focus.
 	void GameOptionsScreen::bind_page_events( model_binder_t& bind ) {
 		// a row back to its default, and the page's Restore defaults.
-		bind.event( "reset", []( void* context, const char* const* arguments, std::size_t count ) {
-			GameOptionsScreen& screen = screen_of( context );
-			screen.m_model.reset( argument_option( arguments, count ) );
-			screen.publish( );
-		} );
-		bind.event( "restore", []( void* context, const char* const*, std::size_t ) {
-			GameOptionsScreen& screen = screen_of( context );
-			screen.m_model.restore_defaults( static_cast< page_t >( screen.m_page ) );
-			screen.publish( );
-		} );
+		bind.event< &GameOptionsScreen::on_reset >( "reset" );
+		bind.event< &GameOptionsScreen::on_restore >( "restore" );
 		// the undo bar: Undo, and its time running out.
-		bind.event( "undo", []( void* context, const char* const*, std::size_t ) {
-			GameOptionsScreen& screen = screen_of( context );
-			screen.m_model.undo( );
-			screen.publish( );
-		} );
-		bind.event( "undo_over", []( void* context, const char* const*, std::size_t ) {
-			GameOptionsScreen& screen = screen_of( context );
-			screen.m_model.forget_undo( );
-			screen.publish( );
-		} );
+		bind.event< &GameOptionsScreen::on_undo >( "undo" );
+		bind.event< &GameOptionsScreen::on_undo_over >( "undo_over" );
 		// a new video mode's trial: Keep, Revert, and its time running out.
-		bind.event( "keep", []( void* context, const char* const*, std::size_t ) {
-			GameOptionsScreen& screen = screen_of( context );
-			screen.m_model.keep_video( );
-			screen.publish( );
-		} );
-		bind.event( "revert", []( void* context, const char* const*, std::size_t ) {
-			GameOptionsScreen& screen = screen_of( context );
-			screen.m_model.revert_video( );
-			screen.publish( );
-		} );
+		bind.event< &GameOptionsScreen::on_keep >( "keep" );
+		bind.event< &GameOptionsScreen::on_revert >( "revert" );
 		// an option's tag opens its values by place under it.
-		bind.event( "places", []( void* context, const char* const* arguments, std::size_t count ) {
-			std::int32_t id{ -1 };
-			if( argument_number( arguments, count, id ) && id >= 0 )
-				screen_of( context ).open_places( id );
-		} );
+		bind.event< &GameOptionsScreen::open_places >( "places" );
 		// a press on a row moves the keyboard's focus there, without its ring;
 		// the right button opens a number's Key & conditions.
-		bind.event( "press_row", []( void* context, const char* const* arguments, std::size_t count ) {
-			std::int32_t id{ -1 };
-			std::int32_t button{ -1 };
-			if( argument_number( arguments, count, id ) && id >= 0 && argument_number( arguments, count, button, 1 ) )
-				screen_of( context ).press_row( id, button );
-		} );
+		bind.event< &GameOptionsScreen::on_press_row >( "press_row" );
 		// a text field took or lost the focus.
-		bind.event( "editing", []( void* context, const char* const* arguments, std::size_t count ) {
-			std::int32_t on{ };
-			screen_of( context ).m_editing = argument_number( arguments, count, on ) && on != 0;
-		} );
+		bind.event< &GameOptionsScreen::set_editing >( "editing" );
+	}
+
+	void GameOptionsScreen::on_reset( std::size_t option ) {
+		m_model.reset( option );
+		publish( );
+	}
+
+	void GameOptionsScreen::on_restore( ) {
+		m_model.restore_defaults( static_cast< page_t >( m_page ) );
+		publish( );
+	}
+
+	void GameOptionsScreen::on_undo( ) {
+		m_model.undo( );
+		publish( );
+	}
+
+	void GameOptionsScreen::on_undo_over( ) {
+		m_model.forget_undo( );
+		publish( );
+	}
+
+	void GameOptionsScreen::on_keep( ) {
+		m_model.keep_video( );
+		publish( );
+	}
+
+	void GameOptionsScreen::on_revert( ) {
+		m_model.revert_video( );
+		publish( );
+	}
+
+	void GameOptionsScreen::on_press_row( std::size_t option, std::int32_t button ) {
+		press_row( static_cast< std::int32_t >( option ), button );
+	}
+
+	void GameOptionsScreen::set_editing( bool editing ) {
+		m_editing = editing;
 	}
 
 	// a key row's keys, and the keyboard.
 	void GameOptionsScreen::bind_key_events( model_binder_t& bind ) {
-		bind.event( "remove", []( void* context, const char* const* arguments, std::size_t count ) {
-			GameOptionsScreen& screen = screen_of( context );
-			std::int32_t       code{ };
-			if( argument_number( arguments, count, code, 1 ) )
-				screen.m_model.remove_key( argument_option( arguments, count ), code );
-			screen.publish( );
-		} );
+		bind.event< &GameOptionsScreen::on_remove >( "remove" );
 		// what else a row's keys do: one of them off its key.
-		bind.event( "remove_other", []( void* context, const char* const* arguments, std::size_t count ) {
-			GameOptionsScreen& screen = screen_of( context );
-			std::int32_t       index{ };
-			if( argument_number( arguments, count, index, 1 ) && index >= 0 )
-				screen.m_model.remove_other( argument_option( arguments, count ), static_cast< std::size_t >( index ) );
-			screen.publish( );
-		} );
+		bind.event< &GameOptionsScreen::on_remove_other >( "remove_other" );
 		// the capture's key, mouse button or wheel notch (ui_capture), and
 		// its Cancel.
-		bind.event( "captured", []( void* context, const char* const* arguments, std::size_t count ) {
-			GameOptionsScreen& screen = screen_of( context );
-			if( screen.m_model.capturing( ) ) {
-				screen.m_model.capture_key( settings::key_from_capture( arguments, count ) );
-				screen.publish( );
-			}
-		} );
-		bind.event( "cancel", []( void* context, const char* const*, std::size_t ) {
-			GameOptionsScreen& screen = screen_of( context );
-			screen.m_model.cancel_capture( );
-			screen.publish( );
-		} );
+		bind.event( "captured", &on_captured );
+		bind.event< &GameOptionsScreen::on_cancel >( "cancel" );
 		// the keyboard; a capture takes its keys before they get here.
-		bind.event( "key", []( void* context, const char* const* arguments, std::size_t count ) {
-			std::int32_t key{ };
-			std::int32_t shift{ };
-			std::int32_t control{ };
-			argument_number( arguments, count, shift, 1 );
-			argument_number( arguments, count, control, 2 );
-			if( argument_number( arguments, count, key ) )
-				screen_of( context ).key( key, shift != 0, control != 0 );
-		} );
+		bind.event< &GameOptionsScreen::key >( "key" );
 		bind.event< &GameOptionsScreen::close >( "close" );
+	}
+
+	void GameOptionsScreen::on_remove( std::size_t option, std::int32_t code ) {
+		m_model.remove_key( option, code );
+		publish( );
+	}
+
+	void GameOptionsScreen::on_remove_other( std::size_t option, std::size_t index ) {
+		m_model.remove_other( option, index );
+		publish( );
+	}
+
+	void GameOptionsScreen::on_captured( void* context, const char* const* arguments, std::size_t count ) {
+		GameOptionsScreen& screen = screen_of( context );
+		if( screen.m_model.capturing( ) ) {
+			screen.m_model.capture_key( settings::key_from_capture( arguments, count ) );
+			screen.publish( );
+		}
+	}
+
+	void GameOptionsScreen::on_cancel( ) {
+		m_model.cancel_capture( );
+		publish( );
 	}
 
 	// the pages sit in Settings' navigation, which the document shows too, and
@@ -356,14 +348,8 @@ namespace p2sr::game_options {
 		}
 
 		settings::search_source_t search{ };
-		search.m_entries = []( void* context, settings::search_add_fn_t add, void* sink ) {
-			const search_page_t& page = *static_cast< search_page_t* >( context );
-			page.m_screen->search_entries( page.m_page, add, sink );
-		};
-		search.m_show = []( void* context, std::int32_t section, std::int32_t option ) {
-			const search_page_t& page = *static_cast< search_page_t* >( context );
-			return page.m_screen->reveal( page.m_page, section, option );
-		};
+		search.m_entries = member_callback< &search_page_t::add_entries >;
+		search.m_show    = member_callback< &search_page_t::reveal >;
 		for( std::size_t page = 0; page < page_count; ++page ) {
 			m_search_pages[ page ] = { this, static_cast< page_t >( page ) };
 			search.m_context       = &m_search_pages[ page ];

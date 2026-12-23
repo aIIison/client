@@ -177,6 +177,30 @@ namespace p2sr::game_options {
 		void               bind_key_events( model_binder_t& bind );
 		bool               add_to_settings( );
 
+		// the pages' events: each edits the model, then the page shows it.
+		void        on_toggle( std::size_t option );
+		void        on_step( std::size_t option, double steps );
+		void        on_set( std::size_t option, const char* text );
+		void        on_capture( std::size_t option );
+		void        on_clear( std::size_t option );
+		void        on_reset( std::size_t option );
+		void        on_restore( );
+		void        on_undo( );
+		void        on_undo_over( );
+		void        on_keep( );
+		void        on_revert( );
+		void        on_press_row( std::size_t option, std::int32_t button );
+		void        set_editing( bool editing );
+		void        on_remove( std::size_t option, std::int32_t code );
+		void        on_remove_other( std::size_t option, std::size_t index );
+		static void on_captured( void* context, const char* const* arguments, std::size_t count );
+		void        on_cancel( );
+
+		// the dropdown's; owner is the option.
+		bool fill_choices( std::int32_t owner, Dropdown& list );
+		void on_choose( std::int32_t owner, std::size_t index );
+		void on_direction( std::int32_t owner, std::int32_t direction );
+
 		// key's parts.
 		void escape( );
 		void move_focus( std::int32_t direction );
@@ -266,6 +290,13 @@ namespace p2sr::game_options {
 		struct search_page_t {
 			GameOptionsScreen* m_screen;
 			page_t             m_page;
+
+			void add_entries( settings::search_add_fn_t add, void* sink ) const {
+				m_screen->search_entries( m_page, add, sink );
+			}
+			bool reveal( std::int32_t section, std::int32_t option ) const {
+				return m_screen->reveal( m_page, section, option );
+			}
 		};
 		std::array< search_page_t, page_count > m_search_pages{ };
 

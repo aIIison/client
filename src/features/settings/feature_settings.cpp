@@ -698,12 +698,15 @@ namespace p2sr::settings {
 
 	void FeatureSettings::changed_places( std::vector< place_change_t >& changes ) const {
 		changes.erase( std::remove_if( changes.begin( ), changes.end( ),
-		                               [ this ]( place_change_t& change ) {
-			                               const exception_t* before = change.m_place;
-			                               change.m_place            = holding_here( change.m_setting );
-			                               return change.m_place == before;
-		                               } ),
+		                               [ this ]( place_change_t& change ) { return !place_moved( change ); } ),
 		               changes.end( ) );
+	}
+
+	// whether another exception holds for the row now, which the change then names.
+	bool FeatureSettings::place_moved( place_change_t& change ) const {
+		const exception_t* before = change.m_place;
+		change.m_place            = holding_here( change.m_setting );
+		return change.m_place != before;
 	}
 
 	void FeatureSettings::reapply_rows( ) {

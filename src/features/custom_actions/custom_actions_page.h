@@ -182,9 +182,11 @@ namespace p2sr::custom_actions {
 		}
 
 	private:
-		bool bind_model( );
-		void bind_events( model_binder_t& bind );
-		void set_menu_source( );
+		bool                  bind_model( );
+		void                  bind_events( model_binder_t& bind );
+		void                  set_menu_source( );
+		settings::condition_t condition_of( setting_id_t action ) const;
+		bool                  set_condition( setting_id_t action, settings::condition_t condition );
 
 		// the page in Settings' navigation and search.
 		bool        add_to_settings( settings::SettingsScreen& settings );

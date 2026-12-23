@@ -299,18 +299,19 @@ namespace p2sr::modpacks {
 		m_order.erase( pack );
 		m_order.insert( m_order.begin( ) + to, moved );
 		// the page shows the new order before the scan comes back.
-		std::stable_sort(
-		    m_packs.begin( ), m_packs.end( ), [ this ]( const pack_info_t& left, const pack_info_t& right ) {
-			    const auto place = [ this ]( const std::string& name ) {
-				    return std::find_if( m_order.begin( ), m_order.end( ),
-				                         [ &name ]( const pack_order_t& entry ) { return entry.m_name == name; } ) -
-				           m_order.begin( );
-			    };
-			    return place( left.m_name ) < place( right.m_name );
-		    } );
+		std::stable_sort( m_packs.begin( ), m_packs.end( ),
+		                  [ this ]( const pack_info_t& left, const pack_info_t& right ) {
+			                  return place_of( left.m_name ) < place_of( right.m_name );
+		                  } );
 		save_order( );
 		reload( );
 		return true;
+	}
+
+	std::ptrdiff_t Modpacks::place_of( const std::string& name ) const {
+		return std::find_if( m_order.begin( ), m_order.end( ),
+		                     [ &name ]( const pack_order_t& entry ) { return entry.m_name == name; } ) -
+		       m_order.begin( );
 	}
 
 	void Modpacks::print( print_fn_t print, void* context ) const {
@@ -392,16 +393,19 @@ namespace p2sr::modpacks {
 
 		m_scan_done.store( false, std::memory_order_relaxed );
 		m_scanning = true;
-		m_worker   = std::thread{ [ this ] {
-            m_result = scan( m_job );
-            m_scan_done.store( true, std::memory_order_release );
-        } };
+		m_worker   = std::thread{ &Modpacks::run_scan, this };
 		// a list-only read changes nothing the player waits for, nor does the
 		// watch's until it finds something.
 		if( m_enabled && !m_quiet_reload )
 			m_state = "Reading the modpacks...";
 		listen( );
 		changed( );
+	}
+
+	// on the worker.
+	void Modpacks::run_scan( ) {
+		m_result = scan( m_job );
+		m_scan_done.store( true, std::memory_order_release );
 	}
 
 	void Modpacks::finish_scan( ) {
@@ -429,12 +433,10 @@ namespace p2sr::modpacks {
 		}
 
 		// switches and moves made while it ran win over the order it read.
-		std::vector< pack_order_t > order = merge_order( m_order, [ &result ] {
-			std::vector< std::string > names;
-			for( const pack_order_t& pack : result.m_order )
-				names.push_back( pack.m_name );
-			return names;
-		}( ) );
+		std::vector< std::string > names;
+		for( const pack_order_t& pack : result.m_order )
+			names.push_back( pack.m_name );
+		std::vector< pack_order_t > order = merge_order( m_order, names );
 		for( pack_info_t& pack : result.m_packs )
 			for( const pack_order_t& entry : order )
 				if( entry.m_name == pack.m_name )

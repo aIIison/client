@@ -85,6 +85,9 @@ namespace p2sr::settings {
 		void key( std::int32_t key, bool shift = false );
 
 	private:
+		bool edit_triggers( );
+		bool edit_viewsnaps( );
+
 		static void     on_frame( void* context, const frame_event_t& event );
 		session_where_t where_now( ) const;
 		void            refresh_where( );  // the sections follow where the player is, while open

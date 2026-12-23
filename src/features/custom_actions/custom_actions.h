@@ -203,6 +203,11 @@ namespace p2sr::custom_actions {
 		bool active( std::uint32_t id ) const noexcept;
 
 	private:
+		// what the remaps need of the game (targets_t).
+		void run_command( const char* command ) const;
+		void tell_remapping( bool active ) const;
+		bool name_taken( const std::string& name ) const;
+
 		// a step's row as it was before the action set it.
 		struct saved_t {
 			step_t m_step;  // the row, with its value from before

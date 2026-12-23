@@ -192,56 +192,41 @@ namespace p2sr::console {
 	}
 
 	void Console::bind_events( model_binder_t& bind ) {
-		bind.event( "key", []( void* context, const char* const* arguments, std::size_t count ) {
-			std::int32_t key{ };
-			std::int32_t control{ };
-			std::int32_t shift{ };
-			argument_number( arguments, count, control, 1 );
-			argument_number( arguments, count, shift, 2 );
-			if( argument_number( arguments, count, key ) )
-				static_cast< Console* >( context )->key( key, control != 0, shift != 0 );
-		} );
-		bind.event( "text", []( void* context, const char* const* arguments, std::size_t count ) {
-			if( count > 0 )
-				static_cast< Console* >( context )->text( arguments[ 0 ] );
-		} );
-		bind.event( "scroll", []( void* context, const char* const* arguments, std::size_t count ) {
-			if( count > 0 && arguments[ 0 ] )
-				static_cast< Console* >( context )->scroll( std::strtof( arguments[ 0 ], nullptr ) * wheel_lines );
-		} );
+		bind.event< &Console::key >( "key" );
+		bind.event< &Console::text >( "text" );
+		bind.event< &Console::wheel >( "scroll" );
 		bind.event( "field_press", &on_field_press );
 		bind.event( "field_drag", &on_field_drag );
 		bind.event( "output_press", &on_output_press );
 		bind.event( "output_drag", &on_output_drag );
 		// the left button let go anywhere: the drag ends.
-		bind.event( "release", []( void* context, const char* const*, std::size_t ) {
-			auto& console = *static_cast< Console* >( context );
-			{
-				const std::lock_guard lock{ console.m_mutex };
-				console.m_drag = drag_t::none;
-			}
-			console.resize_release( );
-		} );
+		bind.event< &Console::release >( "release" );
 		// the bottom edge's handle: a left press starts sizing the
 		// console; the mouse moving anywhere on the screen sizes it; a double
 		// click puts the default height back. arguments: the mouse's y, the
 		// screen's height and dp ratio (ui_screen_size), the button.
-		bind.event( "resize_press", []( void* context, const char* const* arguments, std::size_t count ) {
-			float        y{ }, screen{ }, dp{ };
-			std::int32_t button{ };
-			if( argument_decimal( arguments, count, y ) && argument_decimal( arguments, count, screen, 1 ) &&
-			    argument_decimal( arguments, count, dp, 2 ) && argument_number( arguments, count, button, 3 ) &&
-			    button == left_button )
-				static_cast< Console* >( context )->resize_press( y, screen, dp );
-		} );
-		bind.event( "resize_move", []( void* context, const char* const* arguments, std::size_t count ) {
-			float y{ };
-			if( argument_decimal( arguments, count, y ) )
-				static_cast< Console* >( context )->resize_move( y );
-		} );
+		bind.event< &Console::edge_press >( "resize_press" );
+		bind.event< &Console::resize_move >( "resize_move" );
 		bind.event< &Console::resize_reset >( "resize_reset" );
 		bind.event( "complete", &on_complete );
 		bind.event( "action", &on_action );
+	}
+
+	void Console::wheel( float notches ) {
+		scroll( notches * wheel_lines );
+	}
+
+	void Console::release( ) {
+		{
+			const std::lock_guard lock{ m_mutex };
+			m_drag = drag_t::none;
+		}
+		resize_release( );
+	}
+
+	void Console::edge_press( float y, float screen, float dp, std::int32_t button ) {
+		if( button == left_button )
+			resize_press( y, screen, dp );
 	}
 
 	// a press on the input line or the filter: the left button puts the
@@ -1009,14 +994,10 @@ namespace p2sr::console {
 
 	void Console::refresh_keys( ) {
 		std::uint64_t keys[ 2 ]{ };
-		const auto    add = [ & ]( std::int32_t code ) {
-            if( code > 0 && code < 128 )
-                keys[ code / 64 ] |= 1ull << ( code % 64 );
-		};
 		if( m_sources.m_binding ) {
 			for( std::int32_t code = 1; code <= settings::key_last; ++code ) {
-				if( console_binding( m_sources.m_binding( m_sources.m_context, code ) ) )
-					add( code );
+				if( console_binding( m_sources.m_binding( m_sources.m_context, code ) ) && code < 128 )
+					keys[ code / 64 ] |= 1ull << ( code % 64 );
 			}
 		}
 

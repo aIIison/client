@@ -132,22 +132,30 @@ namespace p2sr::coop_lobby {
 		}
 	}
 
+	namespace {
+		// starred friends first, those in the game before the rest, then by name.
+		bool friend_before( const lobby_friend_t* friends, const bool* starred, std::size_t left,
+		                    std::size_t right ) noexcept {
+			if( starred[ left ] != starred[ right ] )
+				return starred[ left ];
+			if( !starred[ left ] )
+				return false;  // the others keep Steam's order
+			if( friends[ left ].m_in_game != friends[ right ].m_in_game )
+				return friends[ left ].m_in_game;
+
+			return compare_without_case( friends[ left ].m_name, friends[ right ].m_name ) < 0;
+		}
+	}
+
 	void order_friends( const lobby_friend_t* friends, const bool* starred, std::size_t count,
 	                    std::int32_t* places ) noexcept {
 		std::array< std::size_t, CoopLobbyScreen::friend_capacity > rows{ };
 		count = std::min( count, rows.size( ) );
 		for( std::size_t row = 0; row < count; ++row )
 			rows[ row ] = row;
-		std::stable_sort( rows.begin( ), rows.begin( ) + static_cast< std::ptrdiff_t >( count ),
-		                  [ & ]( std::size_t left, std::size_t right ) {
-			                  if( starred[ left ] != starred[ right ] )
-				                  return starred[ left ];
-			                  if( !starred[ left ] )
-				                  return false;  // the others keep Steam's order
-			                  if( friends[ left ].m_in_game != friends[ right ].m_in_game )
-				                  return friends[ left ].m_in_game;
-			                  return compare_without_case( friends[ left ].m_name, friends[ right ].m_name ) < 0;
-		                  } );
+		std::stable_sort(
+		    rows.begin( ), rows.begin( ) + static_cast< std::ptrdiff_t >( count ),
+		    [ & ]( std::size_t left, std::size_t right ) { return friend_before( friends, starred, left, right ); } );
 		for( std::size_t place = 0; place < count; ++place )
 			places[ rows[ place ] ] = static_cast< std::int32_t >( place );
 	}
@@ -250,31 +258,19 @@ namespace p2sr::coop_lobby {
 		bind.event( "invite_overlay", []( void* context, const char* const*, std::size_t ) {
 			static_cast< CoopLobbyScreen* >( context )->key( ui_key::i );
 		} );
-		bind.event( "invite", []( void* context, const char* const* arguments, std::size_t count ) {
-			std::int32_t row{ };
-			if( argument_number( arguments, count, row ) && row >= 0 )
-				static_cast< CoopLobbyScreen* >( context )->invite( static_cast< std::size_t >( row ) );
-		} );
-		bind.event( "star", []( void* context, const char* const* arguments, std::size_t count ) {
-			std::int32_t row{ };
-			if( argument_number( arguments, count, row ) && row >= 0 )
-				static_cast< CoopLobbyScreen* >( context )->toggle_star( static_cast< std::size_t >( row ) );
-		} );
-		bind.event( "accept", []( void* context, const char* const* arguments, std::size_t count ) {
-			std::int32_t row{ };
-			if( argument_number( arguments, count, row ) && row >= 0 )
-				static_cast< CoopLobbyScreen* >( context )->accept( static_cast< std::size_t >( row ) );
-		} );
+		bind.event< &CoopLobbyScreen::invite >( "invite" );
+		bind.event< &CoopLobbyScreen::toggle_star >( "star" );
+		bind.event< &CoopLobbyScreen::accept >( "accept" );
 		bind.event( "refresh", []( void* context, const char* const*, std::size_t ) {
 			static_cast< CoopLobbyScreen* >( context )->key( ui_key::r );
 		} );
-		bind.event( "mode", []( void* context, const char* const* arguments, std::size_t count ) {
-			auto&        screen = *static_cast< CoopLobbyScreen* >( context );
-			std::int32_t mode{ };
-			if( argument_number( arguments, count, mode ) && mode != screen.m_mode )
-				screen.switch_mode( );
-		} );
+		bind.event< &CoopLobbyScreen::pick_mode >( "mode" );
 		bind.event< &CoopLobbyScreen::key >( "key" );
+	}
+
+	void CoopLobbyScreen::pick_mode( std::int32_t mode ) {
+		if( mode != m_mode )
+			switch_mode( );
 	}
 
 	void CoopLobbyScreen::remove( ) {

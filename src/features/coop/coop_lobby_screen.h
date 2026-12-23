@@ -313,6 +313,7 @@ namespace p2sr::coop_lobby {
 		void build_courses( );
 		bool bind_model( );
 		void bind_events( model_binder_t& bind );
+		void pick_mode( std::int32_t mode );
 		bool friend_key( std::int32_t key );
 		void move_chamber( std::int32_t step );
 

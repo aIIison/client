@@ -298,7 +298,8 @@ namespace p2sr::settings {
 		const exception_t*            holding_of( const char* setting ) const;  // the exception of a row that holds now
 		std::vector< place_change_t > places_now( ) const;  // every row with exceptions and the one holding now
 		void                          changed_places( std::vector< place_change_t >& changes )
-		    const;                    // keeps the rows whose holding one changed since places_now
+		    const;  // keeps the rows whose holding one changed since places_now
+		bool        place_moved( place_change_t& change ) const;
 		void        reapply_rows( );  // every row's value where it is now
 		hold_t      plain_hold( setting_id_t setting ) const noexcept;
 		void        apply_plain( setting_id_t setting );  // its stand-in value to the config, or none

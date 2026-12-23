@@ -516,7 +516,9 @@ namespace p2sr::game_options {
 		static void add_client_row( void* sink, const settings::search_entry_t& entry );
 		// the setting binds and the rows again, after a key changed; a capture
 		// keeps its row.
-		void relist( );
+		void        relist( );
+		std::string command_of( std::size_t option ) const;  // "" for none
+		void        list_again( std::size_t& option, const std::string& command ) const;
 		// a setting bind's row no longer waits for its first key.
 		void drop_kept( const char* command ) noexcept;
 
@@ -564,6 +566,11 @@ namespace p2sr::game_options {
 		bool at_default( std::size_t option ) const noexcept;
 		bool reset_value( std::size_t option );
 		bool reset_keys( std::size_t option );
+		// an undoable edit's binds: a command off every key, a key's jobs on
+		// another, a page back to its defaults.
+		bool unbind_command( const char* command );
+		bool move_binds( const bound_key_t& key, std::int32_t code );
+		bool reset_page( page_t page );
 		// an undoable edit: what it changed is kept, with its text.
 		template < typename edit_t >
 		bool undoable( const char* text, edit_t edit );

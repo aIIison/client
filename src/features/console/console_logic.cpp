@@ -314,15 +314,38 @@ namespace p2sr::console {
 		m_entries.push_back( { name, help ? trim( help ) : std::string{} } );
 	}
 
-	// by name ignoring case, as the engine finds them; a name twice (the
-	// list can hold one under two spellings) is kept once.
-	void Completions::finish( ) {
-		const auto before = []( const command_entry_t& left, const command_entry_t& right ) {
+	namespace {
+		bool name_before( const command_entry_t& left, const command_entry_t& right ) {
 			return std::lexicographical_compare(
 			    left.m_name.begin( ), left.m_name.end( ), right.m_name.begin( ), right.m_name.end( ),
 			    []( char first, char second ) { return lowercase( first ) < lowercase( second ); } );
+		}
+
+		// the matches Completions::match lists: those after the skipped ones,
+		// until it is full.
+		struct match_list_t {
+			const command_entry_t** m_out;
+			std::size_t             m_max;
+			std::size_t             m_skip;
+			std::size_t             m_count;
+
+			// false once it is full.
+			bool add( const command_entry_t& entry ) {
+				if( m_skip > 0 ) {
+					--m_skip;
+					return true;
+				}
+
+				m_out[ m_count++ ] = &entry;
+				return m_count < m_max;
+			}
 		};
-		std::stable_sort( m_entries.begin( ), m_entries.end( ), before );
+	}
+
+	// by name ignoring case, as the engine finds them; a name twice (the
+	// list can hold one under two spellings) is kept once.
+	void Completions::finish( ) {
+		std::stable_sort( m_entries.begin( ), m_entries.end( ), name_before );
 		m_entries.erase( std::unique( m_entries.begin( ), m_entries.end( ),
 		                              []( const command_entry_t& left, const command_entry_t& right ) {
 			                              return equal_without_case( left.m_name, right.m_name.c_str( ) );
@@ -367,25 +390,14 @@ namespace p2sr::console {
 		if( !out || max == 0 )
 			return 0;
 
-		std::size_t count{ };
-		std::size_t skipped{ };
-		each_match( typed, [ & ]( const command_entry_t& entry ) {
-			if( skipped < first ) {
-				++skipped;
-				return true;
-			}
-			out[ count++ ] = &entry;
-			return count < max;
-		} );
-		return count;
+		match_list_t list{ out, max, first, 0 };
+		each_match( typed, [ &list ]( const command_entry_t& entry ) { return list.add( entry ); } );
+		return list.m_count;
 	}
 
 	std::size_t Completions::total( const char* typed ) const {
 		std::size_t count{ };
-		each_match( typed, [ & ]( const command_entry_t& ) {
-			++count;
-			return true;
-		} );
+		each_match( typed, [ &count ]( const command_entry_t& ) { return ++count > 0; } );
 		return count;
 	}
 
@@ -509,8 +521,7 @@ namespace p2sr::console {
 		return true;
 	}
 
-	std::string selection_text( const ConsoleLog& log, const char* filter, const OutputSelection& selection,
-	                            std::size_t& lines ) {
+	namespace {
 		struct piece_t {
 			std::string m_text;
 			bool        m_continued;
@@ -521,29 +532,34 @@ namespace p2sr::console {
 			std::vector< piece_t > m_pieces;   // the newest first
 			bool                   m_reached;  // a selected line was seen
 		};
+
+		// a line's selected part; false to stop.
+		bool copy_selected( void* context, const console_line_t& line ) {
+			auto& copy = *static_cast< copy_t* >( context );
+			if( copy.m_filter && copy.m_filter[ 0 ] && !contains_without_case( line.m_text, copy.m_filter ) )
+				return true;
+
+			char              shown[ shown_capacity ];
+			const std::size_t length = shown_text( line, shown, sizeof( shown ) );
+			std::size_t       from{ };
+			std::size_t       to{ };
+			if( !copy.m_selection->range( line.m_sequence, length, from, to ) )
+				// older than the selection: nothing further back is in it.
+				return !copy.m_reached;
+			copy.m_reached = true;
+			copy.m_pieces.push_back( { std::string{ shown + from, to - from }, line.m_continued } );
+			return true;
+		}
+	}
+
+	std::string selection_text( const ConsoleLog& log, const char* filter, const OutputSelection& selection,
+	                            std::size_t& lines ) {
 		copy_t copy{ filter, &selection, { }, false };
 		lines = 0;
 		if( selection.empty( ) )
 			return { };
 
-		log.visit(
-		    []( void* context, const console_line_t& line ) {
-			    auto& copy = *static_cast< copy_t* >( context );
-			    if( copy.m_filter && copy.m_filter[ 0 ] && !contains_without_case( line.m_text, copy.m_filter ) )
-				    return true;
-
-			    char              shown[ shown_capacity ];
-			    const std::size_t length = shown_text( line, shown, sizeof( shown ) );
-			    std::size_t       from{ };
-			    std::size_t       to{ };
-			    if( !copy.m_selection->range( line.m_sequence, length, from, to ) )
-				    // older than the selection: nothing further back is in it.
-				    return !copy.m_reached;
-			    copy.m_reached = true;
-			    copy.m_pieces.push_back( { std::string{ shown + from, to - from }, line.m_continued } );
-			    return true;
-		    },
-		    &copy );
+		log.visit( &copy_selected, &copy );
 
 		std::string text;
 		for( auto piece = copy.m_pieces.rbegin( ); piece != copy.m_pieces.rend( ); ++piece ) {

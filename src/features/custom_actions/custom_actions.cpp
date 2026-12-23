@@ -1,5 +1,6 @@
 #include "custom_actions.h"
 
+#include "callback.h"
 #include "files.h"
 #include "json.h"
 #include "settings/settings_keys.h"
@@ -193,17 +194,18 @@ namespace p2sr::custom_actions {
 
 	void CustomActions::set_targets( const targets_t& targets ) noexcept {
 		m_targets = targets;
-		m_remaps.set_sources( { []( void* context, const char* command ) {
-			                       const auto& self = *static_cast< CustomActions* >( context );
-			                       if( self.m_targets.m_command )
-				                       self.m_targets.m_command( self.m_targets.m_context, command );
-		                       },
-		                        []( void* context, bool active ) {
-			                        const auto& self = *static_cast< CustomActions* >( context );
-			                        if( self.m_targets.m_remapping )
-				                        self.m_targets.m_remapping( self.m_targets.m_context, active );
-		                        },
-		                        this } );
+		m_remaps.set_sources( { member_callback< &CustomActions::run_command >,
+		                        member_callback< &CustomActions::tell_remapping >, this } );
+	}
+
+	void CustomActions::run_command( const char* command ) const {
+		if( m_targets.m_command )
+			m_targets.m_command( m_targets.m_context, command );
+	}
+
+	void CustomActions::tell_remapping( bool active ) const {
+		if( m_targets.m_remapping )
+			m_targets.m_remapping( m_targets.m_context, active );
 	}
 
 	CustomActions::~CustomActions( ) {
@@ -282,16 +284,17 @@ namespace p2sr::custom_actions {
 	}
 
 	std::string CustomActions::free_name( const char* base ) const {
-		const auto taken = [ this ]( const std::string& name ) {
-			return std::any_of( m_actions.begin( ), m_actions.end( ),
-			                    [ &name ]( const action_t& action ) { return action.m_name == name; } );
-		};
 		const std::string start = kept_name( base );
 		std::string       name  = start;
-		for( std::size_t number = 2; taken( name ); ++number )
+		for( std::size_t number = 2; name_taken( name ); ++number )
 			name = kept_name( ( start + " " + std::to_string( number ) ).c_str( ) );
 
 		return name;
+	}
+
+	bool CustomActions::name_taken( const std::string& name ) const {
+		return std::any_of( m_actions.begin( ), m_actions.end( ),
+		                    [ &name ]( const action_t& action ) { return action.m_name == name; } );
 	}
 
 	std::uint32_t CustomActions::add( const char* name ) {

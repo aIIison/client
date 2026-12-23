@@ -82,6 +82,11 @@ namespace p2sr::modpacks {
 			return path.substr( 0, at );
 		}
 
+		bool has_file( const std::vector< std::pair< std::string, fs::path > >& files, const std::string& path ) {
+			return std::any_of( files.begin( ), files.end( ),
+			                    [ &path ]( const auto& file ) { return file.first == path; } );
+		}
+
 		// the VPKs among a modpack's top files (paths as normalize_path
 		// spells them, with where they are): every directory file with its
 		// archives, and every other .vpk alone. an archive without its
@@ -89,11 +94,6 @@ namespace p2sr::modpacks {
 		std::vector< pack_vpk_t > group_vpks( std::vector< std::pair< std::string, fs::path > > files ) {
 			std::sort( files.begin( ), files.end( ) );
 			std::vector< pack_vpk_t > vpks;
-			const auto                has_directory = [ &files ]( const std::string& base ) {
-                const std::string directory = base + dir_suffix;
-                const auto        matches = [ &directory ]( const auto& file ) { return file.first == directory; };
-                return std::any_of( files.begin( ), files.end( ), matches );
-			};
 			for( const auto& [ path, where ] : files ) {
 				if( ends_with( path, dir_suffix ) ) {
 					pack_vpk_t vpk;
@@ -103,7 +103,8 @@ namespace p2sr::modpacks {
 						if( archive_base( other ) == base )
 							vpk.m_archives.push_back( other_where );
 					vpks.push_back( std::move( vpk ) );
-				} else if( const std::string base = archive_base( path ); base.empty( ) || !has_directory( base ) ) {
+				} else if( const std::string base = archive_base( path );
+				           base.empty( ) || !has_file( files, base + dir_suffix ) ) {
 					vpks.push_back( { where, { }, true } );
 				}
 			}
@@ -284,6 +285,13 @@ namespace p2sr::modpacks {
 			return true;
 		}
 
+		// a copy, noted in made whether it worked or not.
+		bool copy_noted( const fs::path& from, const std::string& to, std::vector< fs::path >& made ) {
+			std::error_code error;
+			made.push_back( fs::u8path( to ) );
+			return fs::copy_file( from, made.back( ), fs::copy_options::overwrite_existing, error ) && !error;
+		}
+
 		// a modpack's own VPK is mounted from a copy in the cache, never
 		// where it is: the file system keeps its files open and reads them
 		// by the tree it read when it was mounted, so the modpack's file can
@@ -306,24 +314,20 @@ namespace p2sr::modpacks {
 			    ( cache / fs::u8path( mount.m_pack + "_" + std::to_string( ++result.m_generation ) ) )
 			        .generic_u8string( );
 			std::vector< fs::path > made;
-			const auto              copy = [ & ]( const fs::path& from, const std::string& to ) {
-                std::error_code copy_error;
-                made.push_back( fs::u8path( to ) );
-                return fs::copy_file( from, made.back( ), fs::copy_options::overwrite_existing, copy_error ) &&
-                       !copy_error;
-			};
-			bool ok = true;
+			bool                    ok = true;
 			if( vpk.m_single ) {
 				mount.m_base = base + ".vpk";
-				ok           = copy( vpk.m_file, mount.m_base );
+				ok           = copy_noted( vpk.m_file, mount.m_base, made );
 			} else {
 				mount.m_base = base;
-				ok           = copy( vpk.m_file, base + dir_suffix );
+				ok           = copy_noted( vpk.m_file, base + dir_suffix, made );
 				// "_000.vpk" and on, as the directory's tree numbers them.
 				for( const fs::path& archive : vpk.m_archives ) {
 					const std::string name = normalize_path( archive.filename( ).u8string( ).c_str( ) );
-					ok = ok && copy( archive, base + name.substr( name.size( ) - std::char_traits< char >::length(
-					                                                                 archive_suffix ) ) );
+					ok                     = ok && copy_noted( archive,
+					                                           base + name.substr( name.size( ) -
+					                                                               std::char_traits< char >::length( archive_suffix ) ),
+					                                           made );
 				}
 			}
 			if( !ok ) {
@@ -439,50 +443,68 @@ namespace p2sr::modpacks {
 		return names;
 	}
 
+	namespace {
+		// build_vpk's two files; false, with error set, when one can't be written.
+		bool write_vpk( const std::string& folder, const std::vector< loose_file_t >& files,
+		                const fs::path& archive_path, const fs::path& directory_path, std::string& error ) {
+			std::vector< vpk_file_t > entries;
+			{
+				std::ofstream archive{ archive_path, std::ios::binary | std::ios::trunc };
+				if( !archive ) {
+					error = "the cache folder can't be written";
+					return false;
+				}
+
+				std::uint64_t offset{ };
+				std::string   bytes;
+				for( const loose_file_t& file : files ) {
+					if( !read_file( folder + "/" + file.m_source, bytes, max_loose_file ) ) {
+						error = file.m_source + " can't be read";
+						return false;
+					}
+					if( offset + bytes.size( ) > std::numeric_limits< std::uint32_t >::max( ) ) {
+						error = "its loose files are more than 4 GB";
+						return false;
+					}
+
+					entries.push_back( { file.m_state.m_path, crc32( bytes.data( ), bytes.size( ) ),
+					                     static_cast< std::uint32_t >( bytes.size( ) ),
+					                     static_cast< std::uint32_t >( offset ) } );
+					archive.write( bytes.data( ), static_cast< std::streamsize >( bytes.size( ) ) );
+					offset += bytes.size( );
+				}
+				archive.flush( );
+				if( !archive ) {
+					error = "the cache folder can't be written";
+					return false;
+				}
+			}
+
+			const std::string directory = write_vpk_directory( entries );
+			if( directory.empty( ) ) {
+				error = "a file's path is too long for a VPK";
+				return false;
+			}
+			if( !write_file( directory_path.u8string( ), directory ) ) {
+				error = "the cache folder can't be written";
+				return false;
+			}
+
+			return true;
+		}
+	}
+
 	bool build_vpk( const std::string& folder, const std::vector< loose_file_t >& files, const std::string& base,
 	                std::string& error ) {
 		const fs::path archive_path   = fs::u8path( base + archive_suffix );
 		const fs::path directory_path = fs::u8path( base + dir_suffix );
-		const auto     fail           = [ & ]( std::string why ) {
-            std::error_code ignored;
-            fs::remove( archive_path, ignored );
-            fs::remove( directory_path, ignored );
-            error = std::move( why );
-            return false;
-		};
+		if( write_vpk( folder, files, archive_path, directory_path, error ) )
+			return true;
 
-		std::vector< vpk_file_t > entries;
-		{
-			std::ofstream archive{ archive_path, std::ios::binary | std::ios::trunc };
-			if( !archive )
-				return fail( "the cache folder can't be written" );
-
-			std::uint64_t offset{ };
-			std::string   bytes;
-			for( const loose_file_t& file : files ) {
-				if( !read_file( folder + "/" + file.m_source, bytes, max_loose_file ) )
-					return fail( file.m_source + " can't be read" );
-				if( offset + bytes.size( ) > std::numeric_limits< std::uint32_t >::max( ) )
-					return fail( "its loose files are more than 4 GB" );
-
-				entries.push_back( { file.m_state.m_path, crc32( bytes.data( ), bytes.size( ) ),
-				                     static_cast< std::uint32_t >( bytes.size( ) ),
-				                     static_cast< std::uint32_t >( offset ) } );
-				archive.write( bytes.data( ), static_cast< std::streamsize >( bytes.size( ) ) );
-				offset += bytes.size( );
-			}
-			archive.flush( );
-			if( !archive )
-				return fail( "the cache folder can't be written" );
-		}
-
-		const std::string directory = write_vpk_directory( entries );
-		if( directory.empty( ) )
-			return fail( "a file's path is too long for a VPK" );
-		if( !write_file( directory_path.u8string( ), directory ) )
-			return fail( "the cache folder can't be written" );
-
-		return true;
+		std::error_code ignored;
+		fs::remove( archive_path, ignored );
+		fs::remove( directory_path, ignored );
+		return false;
 	}
 
 	namespace {

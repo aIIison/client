@@ -186,6 +186,9 @@ namespace p2sr::modpacks {
 		void print( print_fn_t print, void* context ) const;
 
 	private:
+		void           run_scan( );
+		std::ptrdiff_t place_of( const std::string& name ) const;  // in the player's order
+
 		static void on_frame( void* context, const frame_event_t& event );
 
 		void start_scan( );

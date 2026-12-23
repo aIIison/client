@@ -3,6 +3,7 @@
 #include "screen_input.h"
 #include "settings_model.h"
 #include "text.h"
+#include "ui_bind.h"
 
 #include <cstdio>
 
@@ -26,55 +27,20 @@ namespace p2sr::settings {
 			       : number_bind( kind )       ? row_offer::value_bind
 			                                   : row_offer::hold_binds;
 		}
-
-		RowMenu& menu_of( void* context ) {
-			return *static_cast< RowMenu* >( context );
-		}
-
-		// an event's argument as a whole number at or above 0.
-		bool argument_index( const char* const* arguments, std::size_t count, std::size_t& index,
-		                     std::size_t position = 0 ) noexcept {
-			std::int32_t value{ };
-			if( !argument_number( arguments, count, value, position ) || value < 0 )
-				return false;
-
-			index = static_cast< std::size_t >( value );
-			return true;
-		}
 	}
 
 	bool RowMenu::bind( Ui& ui, ui_model_t model ) {
 		m_ui    = &ui;
 		m_model = model;
 
-		bool bound = ui.bind_integer( model, "menu_owner", &m_owner ) &&
-		             ui.bind_list( model, "menu_items", item_fields, sizeof( item_fields ) / sizeof( item_fields[ 0 ] ),
-		                           m_items.data( ), sizeof( row_menu_item_t ), &m_count );
+		model_binder_t bind{ ui, model, this };
+		bind.value( "menu_owner", m_owner );
+		bind.list( "menu_items", item_fields, m_items.data( ), m_count );
+		bind.event< &RowMenu::captured >( "menu_captured" );
+		bind.event< &RowMenu::hover >( "menu_hover" );
+		bind.event< &RowMenu::pick >( "menu_pick" );
 
-		const auto event = [ this, &ui, model, &bound ]( const char* name, ui_event_fn_t callback ) {
-			bound = bound && ui.bind_event( model, name, callback, this );
-		};
-		event( "menu_captured", []( void* context, const char* const* arguments, std::size_t count ) {
-			std::int32_t key{ };
-			std::int32_t button{ -1 };
-			std::int32_t wheel{ };
-			argument_number( arguments, count, key, 0 );
-			argument_number( arguments, count, button, 1 );
-			argument_number( arguments, count, wheel, 2 );
-			menu_of( context ).captured( key, button, wheel );
-		} );
-		event( "menu_hover", []( void* context, const char* const* arguments, std::size_t count ) {
-			std::size_t index{ };
-			if( argument_index( arguments, count, index ) )
-				menu_of( context ).hover( index );
-		} );
-		event( "menu_pick", []( void* context, const char* const* arguments, std::size_t count ) {
-			std::size_t index{ };
-			if( argument_index( arguments, count, index ) )
-				menu_of( context ).pick( index );
-		} );
-
-		return bound;
+		return bind.m_bound;
 	}
 
 	void RowMenu::add( action_t action, const char* label, condition_t bit, bind_kind_t kind, std::int32_t place ) {

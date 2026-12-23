@@ -163,6 +163,8 @@ namespace p2sr::mods {
 	private:
 		bool bind_model( );
 		void bind_events( model_binder_t& bind );
+		void show_settings( std::int32_t index );
+		void set_editing( bool editing );
 
 		// the page in Settings' navigation and search.
 		bool        add_to_settings( settings::SettingsScreen& settings );

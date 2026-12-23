@@ -95,33 +95,24 @@ namespace p2sr::chat {
 	}
 
 	void Chat::bind_events( model_binder_t& bind ) {
-		bind.event( "key", []( void* context, const char* const* arguments, std::size_t count ) {
-			std::int32_t key{ };
-			std::int32_t control{ };
-			std::int32_t shift{ };
-			argument_number( arguments, count, control, 1 );
-			argument_number( arguments, count, shift, 2 );
-			if( argument_number( arguments, count, key ) )
-				static_cast< Chat* >( context )->key( key, control != 0, shift != 0 );
-		} );
-		bind.event( "text", []( void* context, const char* const* arguments, std::size_t count ) {
-			if( count > 0 )
-				static_cast< Chat* >( context )->text( arguments[ 0 ] );
-		} );
-		bind.event( "scroll", []( void* context, const char* const* arguments, std::size_t count ) {
-			if( count > 0 && arguments[ 0 ] )
-				static_cast< Chat* >( context )->scroll( std::strtof( arguments[ 0 ], nullptr ) * wheel_lines );
-		} );
+		bind.event< &Chat::key >( "key" );
+		bind.event< &Chat::text >( "text" );
+		bind.event< &Chat::wheel >( "scroll" );
 		bind.event( "field_press", &on_field_press );
 		bind.event( "field_drag", &on_field_drag );
 		bind.event( "line_press", &on_line_press );
 		bind.event( "line_drag", &on_line_drag );
-		bind.event( "release", []( void* context, const char* const*, std::size_t ) {
-			auto&                 chat = *static_cast< Chat* >( context );
-			const std::lock_guard lock{ chat.m_mutex };
-			chat.m_drag = drag_t::none;
-		} );
+		bind.event< &Chat::release >( "release" );
 		bind.event( "action", &on_action );
+	}
+
+	void Chat::wheel( float notches ) {
+		scroll( notches * wheel_lines );
+	}
+
+	void Chat::release( ) {
+		const std::lock_guard lock{ m_mutex };
+		m_drag = drag_t::none;
 	}
 
 	// a press on the line: the left button puts the caret under the mouse

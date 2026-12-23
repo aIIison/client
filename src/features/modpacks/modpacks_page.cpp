@@ -26,16 +26,6 @@ namespace p2sr::modpacks {
 		    { "warning", ui_value_t::text, offsetof( page_row_t, m_warning ), sizeof( page_row_t::m_warning ) },
 		};
 
-		// a row event's first argument: the row's index.
-		bool row_event( const char* const* arguments, std::size_t count, std::size_t& index ) noexcept {
-			std::int32_t value{ };
-			if( !argument_number( arguments, count, value ) || value < 0 )
-				return false;
-
-			index = static_cast< std::size_t >( value );
-			return true;
-		}
-
 		// "3 materials", "1 VPK": a count with its noun.
 		void append_count( std::string& text, std::size_t count, const char* one, const char* many ) {
 			if( count == 0 )
@@ -110,47 +100,34 @@ namespace p2sr::modpacks {
 	}
 
 	void ModpacksPage::bind_events( model_binder_t& bind ) {
-		bind.event( "toggle", []( void* context, const char* const* arguments, std::size_t count ) {
-			std::size_t index{ };
-			if( row_event( arguments, count, index ) )
-				static_cast< ModpacksPage* >( context )->toggle( index );
-		} );
-		bind.event( "up", []( void* context, const char* const* arguments, std::size_t count ) {
-			std::size_t index{ };
-			if( row_event( arguments, count, index ) )
-				static_cast< ModpacksPage* >( context )->move( index, -1 );
-		} );
-		bind.event( "down", []( void* context, const char* const* arguments, std::size_t count ) {
-			std::size_t index{ };
-			if( row_event( arguments, count, index ) )
-				static_cast< ModpacksPage* >( context )->move( index, 1 );
-		} );
+		bind.event< &ModpacksPage::toggle >( "toggle" );
+		bind.event< &ModpacksPage::move_up >( "up" );
+		bind.event< &ModpacksPage::move_down >( "down" );
 		bind.event< &ModpacksPage::toggle_watch >( "watch" );
-		bind.event( "reload", []( void* context, const char* const*, std::size_t ) {
-			auto& page = *static_cast< ModpacksPage* >( context );
-			page.m_sources.m_modpacks->reload( );
-			page.refresh( );
-		} );
+		bind.event< &ModpacksPage::reload >( "reload" );
 		bind.event< &ModpacksPage::open_folder >( "open_folder" );
 		// a click on a row moves the keys there, without the ring.
-		bind.event( "point", []( void* context, const char* const* arguments, std::size_t count ) {
-			std::int32_t row{ };
-			if( argument_number( arguments, count, row ) )
-				static_cast< ModpacksPage* >( context )->focus( row, false );
-		} );
-		bind.event( "key", []( void* context, const char* const* arguments, std::size_t count ) {
-			std::int32_t key{ };
-			std::int32_t shift{ };
-			argument_number( arguments, count, shift, 1 );
-			if( argument_number( arguments, count, key ) )
-				static_cast< ModpacksPage* >( context )->key( key, shift != 0 );
-		} );
-		bind.event( "editing", []( void* context, const char* const* arguments, std::size_t count ) {
-			std::int32_t editing{ };
-			argument_number( arguments, count, editing );
-			static_cast< ModpacksPage* >( context )->m_editing = editing != 0;
-		} );
+		bind.event< &ModpacksPage::focus >( "point" );
+		bind.event< &ModpacksPage::key >( "key" );
+		bind.event< &ModpacksPage::set_editing >( "editing" );
 		bind.event< &ModpacksPage::close >( "close" );
+	}
+
+	void ModpacksPage::move_up( std::size_t index ) {
+		move( index, -1 );
+	}
+
+	void ModpacksPage::move_down( std::size_t index ) {
+		move( index, 1 );
+	}
+
+	void ModpacksPage::reload( ) {
+		m_sources.m_modpacks->reload( );
+		refresh( );
+	}
+
+	void ModpacksPage::set_editing( bool editing ) {
+		m_editing = editing;
 	}
 
 	// the page sits in Settings' navigation and search, which its

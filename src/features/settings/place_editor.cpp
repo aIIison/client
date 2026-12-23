@@ -41,19 +41,6 @@ namespace p2sr::settings {
 		    { "value", ui_value_t::text, offsetof( place_line_t, m_value ), sizeof( place_line_t::m_value ) },
 		};
 
-		PlaceEditor& editor_of( void* context ) {
-			return *static_cast< PlaceEditor* >( context );
-		}
-
-		bool index_argument( const char* const* arguments, std::size_t count, std::size_t& index ) noexcept {
-			std::int32_t value{ };
-			if( !argument_number( arguments, count, value ) || value < 0 )
-				return false;
-
-			index = static_cast< std::size_t >( value );
-			return true;
-		}
-
 		// the group a bit is in: who plays, which colour, which kind of game.
 		std::int32_t group_of( condition_t bit ) noexcept {
 			return ( bit & only_in::players ) ? 0 : ( bit & only_in::colours ) ? 1 : 2;
@@ -136,54 +123,19 @@ namespace p2sr::settings {
 	}
 
 	void PlaceEditor::bind_events( model_binder_t& bind ) {
-		bind.event( "place_pick", []( void* context, const char* const* arguments, std::size_t count ) {
-			std::size_t line{ };
-			if( index_argument( arguments, count, line ) )
-				editor_of( context ).pick( line );
-		} );
+		bind.event< &PlaceEditor::pick >( "place_pick" );
 		bind.event< &PlaceEditor::add >( "place_add" );
-		bind.event( "place_bit", []( void* context, const char* const* arguments, std::size_t count ) {
-			std::size_t index{ };
-			if( index_argument( arguments, count, index ) )
-				editor_of( context ).flip( index );
-		} );
+		bind.event< &PlaceEditor::flip >( "place_bit" );
 		bind.event< &PlaceEditor::open_maps >( "place_maps_open" );
 		bind.event< &PlaceEditor::close_maps >( "place_maps_close" );
-		bind.event( "place_maps_search", []( void* context, const char* const* arguments, std::size_t count ) {
-			editor_of( context ).search_maps( text_argument( arguments, count ) );
-		} );
-		bind.event( "place_map_toggle", []( void* context, const char* const* arguments, std::size_t count ) {
-			std::size_t index{ };
-			if( index_argument( arguments, count, index ) )
-				editor_of( context ).toggle_map( index );
-		} );
+		bind.event< &PlaceEditor::search_maps >( "place_maps_search" );
+		bind.event< &PlaceEditor::toggle_map >( "place_map_toggle" );
 		bind.event< &PlaceEditor::any_map >( "place_any" );
-		bind.event( "place_toggle", []( void* context, const char* const* arguments, std::size_t count ) {
-			std::size_t line{ };
-			if( index_argument( arguments, count, line ) )
-				editor_of( context ).toggle_value( line );
-		} );
-		bind.event( "place_step", []( void* context, const char* const* arguments, std::size_t count ) {
-			std::size_t line{ };
-			if( index_argument( arguments, count, line ) )
-				editor_of( context ).step_value( line, argument_steps( arguments, count, 1 ) );
-		} );
-		bind.event( "place_set", []( void* context, const char* const* arguments, std::size_t count ) {
-			std::size_t line{ };
-			if( index_argument( arguments, count, line ) )
-				editor_of( context ).set_value( line, text_argument( arguments, count, 1 ) );
-		} );
-		bind.event( "place_move", []( void* context, const char* const* arguments, std::size_t count ) {
-			std::size_t  line{ };
-			std::int32_t places{ };
-			if( index_argument( arguments, count, line ) && argument_number( arguments, count, places, 1 ) )
-				editor_of( context ).move( line, places );
-		} );
-		bind.event( "place_remove", []( void* context, const char* const* arguments, std::size_t count ) {
-			std::size_t line{ };
-			if( index_argument( arguments, count, line ) )
-				editor_of( context ).remove( line );
-		} );
+		bind.event< &PlaceEditor::toggle_value >( "place_toggle" );
+		bind.event< &PlaceEditor::step_value >( "place_step" );
+		bind.event< &PlaceEditor::set_value >( "place_set" );
+		bind.event< &PlaceEditor::move >( "place_move" );
+		bind.event< &PlaceEditor::remove >( "place_remove" );
 		bind.event< &PlaceEditor::close >( "place_close" );
 	}
 

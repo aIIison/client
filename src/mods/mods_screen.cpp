@@ -127,47 +127,31 @@ namespace p2sr::mods {
 	}
 
 	void ModsScreen::bind_events( model_binder_t& bind ) {
-		bind.event( "toggle", []( void* context, const char* const* arguments, std::size_t count ) {
-			std::int32_t index{ };
-			if( argument_number( arguments, count, index ) && index >= 0 )
-				static_cast< ModsScreen* >( context )->toggle( static_cast< std::size_t >( index ) );
-		} );
+		bind.event< &ModsScreen::toggle >( "toggle" );
 		// a click on a row moves the keys there; one in the navigation shows it.
-		bind.event( "point", []( void* context, const char* const* arguments, std::size_t count ) {
-			std::int32_t index{ };
-			std::int32_t shown{ };
-			argument_number( arguments, count, shown, 1 );
-			if( argument_number( arguments, count, index ) )
-				static_cast< ModsScreen* >( context )->focus( index, shown != 0 );
-		} );
+		bind.event< &ModsScreen::focus >( "point" );
 		// a mod's settings: its button, the navigation, and Back.
-		bind.event( "open_settings", []( void* context, const char* const* arguments, std::size_t count ) {
-			std::int32_t index{ };
-			if( argument_number( arguments, count, index ) )
-				static_cast< ModsScreen* >( context )->open_settings( index );
-		} );
+		bind.event< &ModsScreen::show_settings >( "open_settings" );
 		bind.event< &ModsScreen::pick >( "pick" );
 		bind.event< &ModsScreen::back >( "back" );
 		bind.event< &ModsScreen::opened >( "opened" );
 		bind.event( "left", []( void* context, const char* const*, std::size_t ) {
 			static_cast< ModsScreen* >( context )->m_left = true;
 		} );
-		bind.event( "key", []( void* context, const char* const* arguments, std::size_t count ) {
-			std::int32_t key{ };
-			std::int32_t shift{ };
-			argument_number( arguments, count, shift, 1 );
-			if( argument_number( arguments, count, key ) )
-				static_cast< ModsScreen* >( context )->key( key, shift != 0 );
-		} );
-		bind.event( "editing", []( void* context, const char* const* arguments, std::size_t count ) {
-			std::int32_t editing{ };
-			argument_number( arguments, count, editing );
-			static_cast< ModsScreen* >( context )->m_editing = editing != 0;
-		} );
+		bind.event< &ModsScreen::key >( "key" );
+		bind.event< &ModsScreen::set_editing >( "editing" );
 		bind.event< &ModsScreen::quit >( "quit" );
 		bind.event< &ModsScreen::cancel_quit >( "cancel_quit" );
 		bind.event< &ModsScreen::open_folder >( "open_folder" );
 		bind.event< &ModsScreen::close >( "close" );
+	}
+
+	void ModsScreen::show_settings( std::int32_t index ) {
+		open_settings( index );
+	}
+
+	void ModsScreen::set_editing( bool editing ) {
+		m_editing = editing;
 	}
 
 	// the page sits in Settings' navigation and search, which its
@@ -180,6 +164,21 @@ namespace p2sr::mods {
 		       settings.add_page( page_id, "Mods", screen_id ) && settings.add_search_source( page_id, search );
 	}
 
+	namespace {
+		// where search_entries' results go, for its mods' settings.
+		struct settings_sink_t {
+			settings::search_add_fn_t m_add;
+			void*                     m_sink;
+		};
+
+		void add_setting( void* context, const settings::search_entry_t& entry ) {
+			const auto&              to  = *static_cast< settings_sink_t* >( context );
+			settings::search_entry_t row = entry;
+			row.m_section_index          = 1;
+			to.m_add( to.m_sink, row );
+		}
+	}
+
 	void ModsScreen::search_entries( void* context, settings::search_add_fn_t add, void* sink ) {
 		const ModsScreen& screen = *static_cast< ModsScreen* >( context );
 		for( std::size_t index = 0; index < screen.m_count; ++index ) {
@@ -187,19 +186,8 @@ namespace p2sr::mods {
 			add( sink, { row.m_name, row.m_detail, nullptr, row.m_author, 0, row.m_index } );
 		}
 
-		struct settings_sink_t {
-			settings::search_add_fn_t m_add;
-			void*                     m_sink;
-		} rows{ add, sink };
-		screen.m_sources.m_settings->page_entries(
-		    page_id,
-		    []( void* context, const settings::search_entry_t& entry ) {
-			    const auto&              to  = *static_cast< settings_sink_t* >( context );
-			    settings::search_entry_t row = entry;
-			    row.m_section_index          = 1;
-			    to.m_add( to.m_sink, row );
-		    },
-		    &rows );
+		settings_sink_t rows{ add, sink };
+		screen.m_sources.m_settings->page_entries( page_id, &add_setting, &rows );
 	}
 
 	bool ModsScreen::show_result( void* context, std::int32_t section, std::int32_t item ) {

@@ -47,6 +47,9 @@ namespace p2sr::settings {
 		}
 
 	private:
+		void open_release( );
+		void key( std::int32_t key );
+
 		void close( );
 
 		Ui*             m_ui{ };

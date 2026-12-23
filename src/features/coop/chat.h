@@ -163,6 +163,8 @@ namespace p2sr::chat {
 
 		bool bind_model( );
 		void bind_events( model_binder_t& bind );
+		void wheel( float notches );
+		void release( );
 
 		// the mouse on the line and the lines above it, and the box's buttons.
 		static void on_field_press( void* context, const char* const* arguments, std::size_t count );

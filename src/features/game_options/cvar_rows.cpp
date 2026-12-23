@@ -1,5 +1,7 @@
 #include "cvar_rows.h"
 
+#include "find_or_add.h"
+
 #include <cstdio>
 #include <cstring>
 
@@ -10,10 +12,7 @@ namespace p2sr::game_options {
 
 	bool CvarRows::install( Config& config, const cvar_sources_t& sources ) {
 		remove( );
-		const auto add = [ & ]( const setting_info_t& info ) {
-			const setting_id_t found = config.find( info.m_name );
-			return found != invalid_setting ? found : config.add( info );
-		};
+		const auto add = [ &config ]( const setting_info_t& info ) { return find_or_add( config, info ); };
 
 		m_slow_walk  = add( { slow_walk_setting, "client", movement_section, "Slow walk",
 		                      "Walks at Slow walk speed while its key is held.", setting_type_t::toggle, 0.0, 0.0, 0.0,

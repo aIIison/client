@@ -242,6 +242,9 @@ namespace p2sr::console {
 		void add_settings( Config& config );
 		bool bind_model( );
 		void bind_events( model_binder_t& bind );
+		void wheel( float notches );
+		void release( );
+		void edge_press( float y, float screen, float dp, std::int32_t button );
 
 		// the mouse on the fields and the output, a suggestion picked, and the
 		// right click menu.

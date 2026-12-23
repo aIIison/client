@@ -3,6 +3,7 @@
 #include "screen_input.h"
 #include "shell.h"
 #include "text.h"
+#include "ui_bind.h"
 
 #include <cstdio>
 
@@ -23,39 +24,29 @@ namespace p2sr::settings {
 		if( m_model == invalid_model )
 			return false;
 
-		bool bound = ui.bind_text( m_model, "version", m_version, sizeof( m_version ) ) &&
-		             ui.bind_text( m_model, "folder", m_folder, sizeof( m_folder ) ) &&
-		             ui.bind_text( m_model, "update", m_update, sizeof( m_update ) ) &&
-		             ui.bind_toggle( m_model, "has_update", &m_has_update ) &&
-		             ui.bind_toggle( m_model, "has_page", &m_has_page );
-		bound = bound && ui.bind_event(
-		                     m_model, "open_release",
-		                     []( void* context, const char* const*, std::size_t ) {
-			                     const auto* page = static_cast< AboutPage* >( context );
-			                     if( page->m_has_page )
-				                     os::open_url( page->m_page );
-		                     },
-		                     this );
-		bound = bound && ui.bind_event(
-		                     m_model, "key",
-		                     []( void* context, const char* const* arguments, std::size_t count ) {
-			                     std::int32_t key{ };
-			                     if( argument_number( arguments, count, key ) && key == ui_key::escape )
-				                     static_cast< AboutPage* >( context )->close( );
-		                     },
-		                     this );
-		bound = bound && ui.bind_event(
-		                     m_model, "close",
-		                     []( void* context, const char* const*, std::size_t ) {
-			                     static_cast< AboutPage* >( context )->close( );
-		                     },
-		                     this );
+		model_binder_t bind{ ui, m_model, this };
+		bind.value( "version", m_version );
+		bind.value( "folder", m_folder );
+		bind.value( "update", m_update );
+		bind.value( "has_update", m_has_update );
+		bind.value( "has_page", m_has_page );
+		bind.event< &AboutPage::open_release >( "open_release" );
+		bind.event< &AboutPage::key >( "key" );
+		bind.event< &AboutPage::close >( "close" );
 
 		// the page sits in Settings' navigation, which its document shows too.
-		bound = bound && settings.bind_navigation( m_model ) && settings.add_page( page_id, "About", screen_id ) &&
-		        ui.add_screen( screen_id, document );
+		return bind.m_bound && settings.bind_navigation( m_model ) &&
+		       settings.add_page( page_id, "About", screen_id ) && ui.add_screen( screen_id, document );
+	}
 
-		return bound;
+	void AboutPage::open_release( ) {
+		if( m_has_page )
+			os::open_url( m_page );
+	}
+
+	void AboutPage::key( std::int32_t key ) {
+		if( key == ui_key::escape )
+			close( );
 	}
 
 	void AboutPage::remove( ) {

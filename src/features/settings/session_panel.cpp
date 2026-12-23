@@ -1,7 +1,9 @@
 #include "session_panel.h"
 
+#include "callback.h"
 #include "screen_input.h"
 #include "menus/screen_shared.h"
+#include "ui_bind.h"
 
 #include <array>
 #include <cstring>
@@ -9,12 +11,14 @@
 namespace p2sr::settings {
 	namespace {
 		// every section shows with its own heading, one under the other.
-		constexpr std::array< page_slot_t, SettingsModel::max_sections > slots = [] {
+		constexpr std::array< page_slot_t, SettingsModel::max_sections > sections_in_order( ) {
 			std::array< page_slot_t, SettingsModel::max_sections > list{ };
 			for( std::size_t index = 0; index < list.size( ); ++index )
 				list[ index ] = { 0, static_cast< std::int32_t >( index ) };
 			return list;
-		}( );
+		}
+
+		constexpr std::array< page_slot_t, SettingsModel::max_sections > slots = sections_in_order( );
 
 		SessionPanel& panel_of( void* context ) {
 			return *static_cast< SessionPanel* >( context );
@@ -36,54 +40,32 @@ namespace p2sr::settings {
 		if( m_model == invalid_model )
 			return false;
 
-		bool bound = true;
-		bound      = bound && ui.bind_event(
-                             m_model, "key",
-                             []( void* context, const char* const* arguments, std::size_t count ) {
-                                 std::int32_t key{ };
-                                 std::int32_t shift{ };
-                                 argument_number( arguments, count, shift, 1 );
-                                 if( argument_number( arguments, count, key ) )
-                                     panel_of( context ).key( key, shift != 0 );
-                             },
-                             this );
-		bound = bound && ui.bind_toggle( m_model, "run_locked", &m_run_locked );
-		bound = bound &&
-		        ui.bind_event(
-		            m_model, "practice",
-		            []( void* context, const char* const*, std::size_t ) { panel_of( context ).switch_to_practice( ); },
-		            this );
-		bound = bound &&
-		        ui.bind_event(
-		            m_model, "close",
-		            []( void* context, const char* const*, std::size_t ) { panel_of( context ).close( ); }, this );
+		model_binder_t bind{ ui, m_model, this };
+		bind.event< &SessionPanel::key >( "key" );
+		bind.value( "run_locked", m_run_locked );
+		bind.event< &SessionPanel::switch_to_practice >( "practice" );
+		bind.event< &SessionPanel::close >( "close" );
 
 		// Edit triggers is a button on the Trigger tools heading: the editor
 		// closes the panel and the menu, and says why when it can't open.
-		if( m_sources.m_edit_triggers ) {
-			bound = bound && m_sources.m_settings->set_heading_button(
-			                     trigger_section, "Edit triggers",
-			                     []( void* context ) {
-				                     auto& panel = panel_of( context );
-				                     panel.close( );
-				                     return panel.m_sources.m_edit_triggers( panel.m_sources.m_context );
-			                     },
-			                     this );
-		}
+		if( m_sources.m_edit_triggers )
+			bind.also( m_sources.m_settings->set_heading_button(
+			    trigger_section, "Edit triggers", member_callback< &SessionPanel::edit_triggers >, this ) );
+		if( m_sources.m_edit_viewsnaps )
+			bind.also( m_sources.m_settings->set_heading_button(
+			    practice_tools_section, "Edit viewsnaps", member_callback< &SessionPanel::edit_viewsnaps >, this ) );
 
-		if( m_sources.m_edit_viewsnaps ) {
-			bound = bound && m_sources.m_settings->set_heading_button(
-			                     practice_tools_section, "Edit viewsnaps",
-			                     []( void* context ) {
-				                     auto& panel = panel_of( context );
-				                     panel.close( );
-				                     return panel.m_sources.m_edit_viewsnaps( panel.m_sources.m_context );
-			                     },
-			                     this );
-		}
+		return bind.m_bound && ui.add_screen( screen_id, document );
+	}
 
-		bound = bound && ui.add_screen( screen_id, document );
-		return bound;
+	bool SessionPanel::edit_triggers( ) {
+		close( );
+		return m_sources.m_edit_triggers( m_sources.m_context );
+	}
+
+	bool SessionPanel::edit_viewsnaps( ) {
+		close( );
+		return m_sources.m_edit_viewsnaps( m_sources.m_context );
 	}
 
 	void SessionPanel::remove( ) {

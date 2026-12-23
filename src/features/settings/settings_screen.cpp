@@ -93,12 +93,6 @@ namespace p2sr::settings {
 		    "auto",
 		    interface_scales,
 		    sizeof( interface_scales ) / sizeof( interface_scales[ 0 ] ) };
-
-		setting_id_t argument_setting( const char* const* arguments, std::size_t count ) {
-			std::int32_t id{ };
-			return argument_number( arguments, count, id ) && id >= 0 ? static_cast< setting_id_t >( id )
-			                                                          : invalid_setting;
-		}
 	}
 
 	SettingsScreen::SettingsScreen( Config& config, Ui& ui )
@@ -346,10 +340,7 @@ namespace p2sr::settings {
 			}
 
 			search_source_t source{ };
-			source.m_entries = []( void* context, search_add_fn_t add, void* sink ) {
-				const list_source_t& list = *static_cast< const list_source_t* >( context );
-				list.m_screen->m_model.search_entries( list.m_page, add, sink );
-			};
+			source.m_entries                 = member_callback< &list_source_t::add_entries >;
 			m_list_sources[ target.m_index ] = { this, target.m_index };
 			source.m_context                 = &m_list_sources[ target.m_index ];
 			pages[ place ]                   = { m_model.pages( )[ target.m_index ].m_label,
@@ -663,19 +654,7 @@ namespace p2sr::settings {
 		const auto open_list = []( void* context, const char* const*, std::size_t ) {
 			static_cast< SettingsScreen* >( context )->show( -1 );
 		};
-		// the event names no model, so its context is the slot.
-		const auto open_subsection = []( void* context, const char* const* arguments, std::size_t count ) {
-			const navigation_t& slot = *static_cast< navigation_t* >( context );
-			std::int32_t        subsection{ };
-			if( argument_number( arguments, count, subsection ) )
-				slot.m_screen->set_subsection( slot.m_model, subsection );
-		};
-		const auto spied = []( void* context, const char* const* arguments, std::size_t count ) {
-			const navigation_t& slot = *static_cast< navigation_t* >( context );
-			std::int32_t        subsection{ };
-			if( argument_number( arguments, count, subsection ) )
-				slot.m_screen->spy_subsection( slot.m_model, subsection );
-		};
+		// the subsection events name no model, so their context is the slot.
 		*slot      = { this, invalid_model, 0, false, false, { 0, -1, 0, false }, 0, false };
 		bool bound = m_ui.bind_list( model, "pages", page_fields, sizeof( page_fields ) / sizeof( page_fields[ 0 ] ),
 		                             m_nav.data( ), sizeof( page_t ), &m_nav_count ) &&
@@ -683,18 +662,27 @@ namespace p2sr::settings {
 		             m_ui.bind_toggle( model, "turned", &slot->m_turned ) &&
 		             m_ui.bind_event( model, "settings", open_list, this ) &&
 		             m_ui.bind_event( model, "page", &model_binder_t::run< &SettingsScreen::open_nav_page >, this ) &&
-		             m_ui.bind_event( model, "subsection", open_subsection, slot );
+		             m_ui.bind_event( model, "subsection", &model_binder_t::run< &navigation_t::open_subsection >,
+		                              slot );
 		// the list's own model scrolls by its own (SettingsModel's jump).
 		if( model != m_handle )
 			bound = bound && m_ui.bind_integer( model, "jump_section", &slot->m_jump.m_section ) &&
 			        m_ui.bind_integer( model, "jump_row", &slot->m_jump.m_row ) &&
 			        m_ui.bind_integer( model, "jump_serial", &slot->m_jump.m_serial ) &&
 			        m_ui.bind_toggle( model, "jump_instant", &slot->m_jump.m_instant ) &&
-			        m_ui.bind_event( model, "spied", spied, slot );
+			        m_ui.bind_event( model, "spied", &model_binder_t::run< &navigation_t::spied >, slot );
 		if( bound )
 			slot->m_model = model;
 
 		return bound;
+	}
+
+	void SettingsScreen::navigation_t::open_subsection( std::int32_t subsection ) {
+		m_screen->set_subsection( m_model, subsection );
+	}
+
+	void SettingsScreen::navigation_t::spied( std::int32_t subsection ) {
+		m_screen->spy_subsection( m_model, subsection );
 	}
 
 	void SettingsScreen::open_nav_page( std::int32_t place ) {
@@ -713,25 +701,6 @@ namespace p2sr::settings {
 		if( !slot )
 			return false;
 
-		// Enter changes the field too, once search_key has opened the match.
-		const auto search = []( void* context, const char* const* arguments, std::size_t count ) {
-			if( count > 1 && std::strcmp( arguments[ 1 ], "1" ) == 0 )
-				return;
-			const navigation_t& slot  = *static_cast< navigation_t* >( context );
-			slot.m_screen->m_searcher = slot.m_model;
-			slot.m_screen->set_query( count > 0 ? arguments[ 0 ] : "" );
-		};
-		const auto result = []( void* context, const char* const* arguments, std::size_t count ) {
-			std::int32_t index{ };
-			if( argument_number( arguments, count, index ) && index >= 0 )
-				static_cast< SettingsScreen* >( context )->open_result( static_cast< std::size_t >( index ) );
-		};
-		// Enter in the field opens the first match.
-		const auto key = []( void* context, const char* const* arguments, std::size_t count ) {
-			std::int32_t pressed{ };
-			if( argument_number( arguments, count, pressed ) )
-				static_cast< SettingsScreen* >( context )->search_key( pressed );
-		};
 		slot->m_results   = 0;
 		slot->m_searching = false;
 		slot->m_search =
@@ -740,17 +709,27 @@ namespace p2sr::settings {
 		    m_ui.bind_text( model, "query", m_query, sizeof( m_query ) ) &&
 		    m_ui.bind_toggle( model, "searching", &slot->m_searching ) &&
 		    m_ui.bind_toggle( model, "truncated", &m_truncated ) && m_ui.bind_toggle( model, "found", &m_found ) &&
-		    m_ui.bind_toggle( model, "by_place", &m_by_place ) && m_ui.bind_event( model, "search", search, slot ) &&
-		    m_ui.bind_event( model, "result", result, this ) && m_ui.bind_event( model, "search_key", key, this ) &&
-		    m_ui.bind_event(
-		        model, "by_place",
-		        []( void* context, const char* const*, std::size_t ) {
-			        const navigation_t& slot  = *static_cast< navigation_t* >( context );
-			        slot.m_screen->m_searcher = slot.m_model;
-			        slot.m_screen->set_by_place( !slot.m_screen->m_by_place );
-		        },
-		        slot );
+		    m_ui.bind_toggle( model, "by_place", &m_by_place ) &&
+		    m_ui.bind_event( model, "search", &model_binder_t::run< &navigation_t::search >, slot ) &&
+		    m_ui.bind_event( model, "result", &model_binder_t::run< &SettingsScreen::open_result >, this ) &&
+		    // Enter in the field opens the first match.
+		    m_ui.bind_event( model, "search_key", &model_binder_t::run< &SettingsScreen::search_key >, this ) &&
+		    m_ui.bind_event( model, "by_place", &model_binder_t::run< &navigation_t::toggle_by_place >, slot );
 		return slot->m_search;
+	}
+
+	void SettingsScreen::navigation_t::search( const char* text, bool entered ) {
+		// Enter changes the field too, once search_key has opened the match.
+		if( entered )
+			return;
+
+		m_screen->m_searcher = m_model;
+		m_screen->set_query( text );
+	}
+
+	void SettingsScreen::navigation_t::toggle_by_place( ) {
+		m_screen->m_searcher = m_model;
+		m_screen->set_by_place( !m_screen->m_by_place );
 	}
 
 	void SettingsScreen::unbind_navigation( ui_model_t model ) noexcept {
@@ -945,46 +924,50 @@ namespace p2sr::settings {
 	// rows' other controls do.
 	Dropdown::source_t SettingsScreen::dropdown_source( ) {
 		Dropdown::source_t dropdown{ };
-		dropdown.m_fill = []( void* context, std::int32_t owner, Dropdown& list ) {
-			const SettingsModel& model   = static_cast< SettingsScreen* >( context )->m_model;
-			const auto           setting = static_cast< setting_id_t >( owner );
-			const std::size_t    count   = model.choice_count( setting );
-			const std::size_t    current = model.current_choice( setting );
-			for( std::size_t index = 0; index < count; ++index )
-				list.add( model.choice_label( setting, index ), index == current );
-			return count > 0;
-		};
-		dropdown.m_pick = []( void* context, std::int32_t owner, std::size_t index ) {
-			auto* screen = static_cast< SettingsScreen* >( context );
-			screen->m_model.choose( static_cast< setting_id_t >( owner ), index );
-			screen->publish( );
-		};
-		dropdown.m_step = []( void* context, std::int32_t owner, std::int32_t direction ) {
-			auto* screen = static_cast< SettingsScreen* >( context );
-			screen->m_model.step( static_cast< setting_id_t >( owner ), direction );
-			screen->publish( );
-		};
+		dropdown.m_fill    = member_callback< &SettingsScreen::fill_choices >;
+		dropdown.m_pick    = member_callback< &SettingsScreen::on_choose >;
+		dropdown.m_step    = member_callback< &SettingsScreen::on_direction >;
 		dropdown.m_context = this;
 		return dropdown;
+	}
+
+	bool SettingsScreen::fill_choices( std::int32_t owner, Dropdown& list ) {
+		const auto        setting = static_cast< setting_id_t >( owner );
+		const std::size_t count   = m_model.choice_count( setting );
+		const std::size_t current = m_model.current_choice( setting );
+		for( std::size_t index = 0; index < count; ++index )
+			list.add( m_model.choice_label( setting, index ), index == current );
+		return count > 0;
+	}
+
+	void SettingsScreen::on_choose( std::int32_t owner, std::size_t index ) {
+		m_model.choose( static_cast< setting_id_t >( owner ), index );
+		publish( );
+	}
+
+	void SettingsScreen::on_direction( std::int32_t owner, std::int32_t direction ) {
+		on_step( static_cast< setting_id_t >( owner ), direction );
 	}
 
 	// a colour row's picker reads and stores through the model, as the
 	// rows' other controls do.
 	ColourPicker::source_t SettingsScreen::colour_source( ) {
 		ColourPicker::source_t colours{ };
-		colours.m_read = []( void* context, std::int32_t owner, rgba_t& colour, colour_format_t& format, bool& alpha ) {
-			const SettingsModel& model   = static_cast< SettingsScreen* >( context )->m_model;
-			const auto           setting = static_cast< setting_id_t >( owner );
-			format                       = model.colour_format( setting );
-			return !model.locked( setting ) && model.colour( setting, colour, alpha );
-		};
-		colours.m_apply = []( void* context, std::int32_t owner, const rgba_t& colour ) {
-			auto* screen = static_cast< SettingsScreen* >( context );
-			screen->m_model.set_colour( static_cast< setting_id_t >( owner ), colour );
-			screen->publish( );
-		};
+		colours.m_read    = member_callback< &SettingsScreen::read_colour >;
+		colours.m_apply   = member_callback< &SettingsScreen::apply_colour >;
 		colours.m_context = this;
 		return colours;
+	}
+
+	bool SettingsScreen::read_colour( std::int32_t owner, rgba_t& colour, colour_format_t& format, bool& alpha ) {
+		const auto setting = static_cast< setting_id_t >( owner );
+		format             = m_model.colour_format( setting );
+		return !m_model.locked( setting ) && m_model.colour( setting, colour, alpha );
+	}
+
+	void SettingsScreen::apply_colour( std::int32_t owner, const rgba_t& colour ) {
+		m_model.set_colour( static_cast< setting_id_t >( owner ), colour );
+		publish( );
 	}
 
 	bool SettingsScreen::bind_model( ) {
@@ -1022,35 +1005,37 @@ namespace p2sr::settings {
 	void SettingsScreen::bind_row_events( model_binder_t& bind ) {
 		bind.event( "section", &on_section );
 		bind.event( "spied", &on_spied );
-		bind.event( "toggle", []( void* context, const char* const* arguments, std::size_t count ) {
-			auto* screen = static_cast< SettingsScreen* >( context );
-			screen->m_model.toggle( argument_setting( arguments, count ) );
-			screen->publish( );
-		} );
+		bind.event< &SettingsScreen::on_toggle >( "toggle" );
 		// a tool row's button: Save and Load beside a slot.
-		bind.event( "tool_action", []( void* context, const char* const* arguments, std::size_t count ) {
-			auto*        screen = static_cast< SettingsScreen* >( context );
-			std::int32_t action{ };
-			if( argument_number( arguments, count, action, 1 ) )
-				screen->m_model.act( argument_setting( arguments, count ), action );
-			screen->publish( );
-		} );
-		bind.event( "set", []( void* context, const char* const* arguments, std::size_t count ) {
-			auto* screen = static_cast< SettingsScreen* >( context );
-			if( count >= 2 )
-				screen->m_model.set_value( argument_setting( arguments, count ), arguments[ 1 ] );
-			screen->publish( );
-		} );
-		bind.event( "step", []( void* context, const char* const* arguments, std::size_t count ) {
-			auto* screen = static_cast< SettingsScreen* >( context );
-			screen->m_model.step( argument_setting( arguments, count ), argument_steps( arguments, count, 1 ) );
-			screen->publish( );
-		} );
-		bind.event( "reset", []( void* context, const char* const* arguments, std::size_t count ) {
-			auto* screen = static_cast< SettingsScreen* >( context );
-			screen->m_model.reset( argument_setting( arguments, count ) );
-			screen->publish( );
-		} );
+		bind.event< &SettingsScreen::on_tool_action >( "tool_action" );
+		bind.event< &SettingsScreen::on_set >( "set" );
+		bind.event< &SettingsScreen::on_step >( "step" );
+		bind.event< &SettingsScreen::on_reset >( "reset" );
+	}
+
+	void SettingsScreen::on_toggle( setting_id_t setting ) {
+		m_model.toggle( setting );
+		publish( );
+	}
+
+	void SettingsScreen::on_tool_action( setting_id_t setting, std::int32_t action ) {
+		m_model.act( setting, action );
+		publish( );
+	}
+
+	void SettingsScreen::on_set( setting_id_t setting, const char* text ) {
+		m_model.set_value( setting, text );
+		publish( );
+	}
+
+	void SettingsScreen::on_step( setting_id_t setting, double steps ) {
+		m_model.step( setting, steps );
+		publish( );
+	}
+
+	void SettingsScreen::on_reset( setting_id_t setting ) {
+		m_model.reset( setting );
+		publish( );
 	}
 
 	// picking a section ends a search and the highlight, and scrolls to it.
@@ -1083,60 +1068,52 @@ namespace p2sr::settings {
 	// a key row binds on the rows that show it: the list's, or a page's
 	// (a mod's keys on Mods).
 	void SettingsScreen::bind_capture_events( model_binder_t& bind ) {
-		bind.event( "capture", []( void* context, const char* const* arguments, std::size_t count ) {
-			auto* screen = static_cast< SettingsScreen* >( context );
-			screen->shown_model( ).begin_capture( argument_setting( arguments, count ) );
-			screen->publish( );
-		} );
-		bind.event( "clear", []( void* context, const char* const* arguments, std::size_t count ) {
-			auto* screen = static_cast< SettingsScreen* >( context );
-			screen->shown_model( ).clear_key( argument_setting( arguments, count ) );
-			screen->publish( );
-		} );
+		bind.event< &SettingsScreen::on_capture >( "capture" );
+		bind.event< &SettingsScreen::on_clear >( "clear" );
 		// the capture's key, mouse button or wheel notch (ui_capture), and
 		// its Cancel.
-		bind.event( "captured", []( void* context, const char* const* arguments, std::size_t count ) {
-			auto* screen = static_cast< SettingsScreen* >( context );
-			if( SettingsModel& model = screen->shown_model( ); model.capturing( ) ) {
-				model.capture_key( key_from_capture( arguments, count ) );
-				screen->publish( );
-			}
-		} );
-		bind.event( "cancel", []( void* context, const char* const*, std::size_t ) {
-			auto* screen = static_cast< SettingsScreen* >( context );
-			screen->shown_model( ).cancel_capture( );
+		bind.event( "captured", &on_captured );
+		bind.event< &SettingsScreen::on_cancel >( "cancel" );
+	}
+
+	void SettingsScreen::on_capture( setting_id_t setting ) {
+		shown_model( ).begin_capture( setting );
+		publish( );
+	}
+
+	void SettingsScreen::on_clear( setting_id_t setting ) {
+		shown_model( ).clear_key( setting );
+		publish( );
+	}
+
+	void SettingsScreen::on_captured( void* context, const char* const* arguments, std::size_t count ) {
+		auto* screen = static_cast< SettingsScreen* >( context );
+		if( SettingsModel& model = screen->shown_model( ); model.capturing( ) ) {
+			model.capture_key( key_from_capture( arguments, count ) );
 			screen->publish( );
-		} );
+		}
+	}
+
+	void SettingsScreen::on_cancel( ) {
+		shown_model( ).cancel_capture( );
+		publish( );
 	}
 
 	void SettingsScreen::bind_screen_events( model_binder_t& bind ) {
 		// Escape clears a search, or else leaves the screen; a capture takes
 		// its keys before they get here.
-		bind.event( "key", []( void* context, const char* const* arguments, std::size_t count ) {
-			std::int32_t key{ };
-			std::int32_t shift{ };
-			argument_number( arguments, count, shift, 1 );
-			if( argument_number( arguments, count, key ) )
-				static_cast< SettingsScreen* >( context )->key( key, shift != 0 );
-		} );
+		bind.event< &SettingsScreen::key >( "key" );
 		bind.event< &SettingsScreen::field_key >( "field_key" );
 		// a press on a row: the keyboard's row, and the right button's menu.
-		bind.event( "row_press", []( void* context, const char* const* arguments, std::size_t count ) {
-			std::int32_t setting{ -1 };
-			std::int32_t button{ -1 };
-			if( argument_number( arguments, count, setting ) && setting >= 0 &&
-			    argument_number( arguments, count, button, 1 ) )
-				static_cast< SettingsScreen* >( context )->press_row( static_cast< setting_id_t >( setting ), button );
-		} );
-		bind.event( "reset_section", []( void* context, const char* const* arguments, std::size_t count ) {
-			auto*        screen = static_cast< SettingsScreen* >( context );
-			std::int32_t heading{ -1 };
-			if( argument_number( arguments, count, heading ) && heading >= 0 &&
-			    screen->shown_model( ).reset_section( static_cast< std::size_t >( heading ) ) )
-				screen->publish( );
-		} );
+		bind.event< &SettingsScreen::press_row >( "row_press" );
+		bind.event< &SettingsScreen::on_reset_section >( "reset_section" );
 		bind.event< &SettingsScreen::close >( "close" );
 		bind.event( "heading_button", &on_heading_button );
+	}
+
+	void SettingsScreen::on_reset_section( std::size_t heading ) {
+		if( shown_model( ).reset_section( heading ) )
+			publish( );
 	}
 
 	void SettingsScreen::on_heading_button( void* context, const char* const* arguments, std::size_t count ) {
