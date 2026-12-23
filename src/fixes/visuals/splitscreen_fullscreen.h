@@ -112,8 +112,8 @@ namespace p2sr {
 		layout_fn_t          m_original{ };
 		splitscreen_rect_t*  m_rects{ };            // the two slots' viewports
 		const std::uint32_t* m_local_slot_mask{ };  // bit n: slot n is a local player
-		const con_var_t*     m_force_user{ };       // in_forceuser
-		const con_var_t*     m_pipsplit{ };         // ss_pipsplit
+		const ConVar*        m_force_user{ };       // in_forceuser
+		const ConVar*        m_pipsplit{ };         // ss_pipsplit
 		bool                 m_local_split{ };      // the last layout had two local players
 		pipsplit_hold_t      m_hold{ };
 		std::atomic_bool     m_enabled{ };

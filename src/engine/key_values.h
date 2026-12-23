@@ -11,7 +11,7 @@
 namespace p2sr::sdk {
 
 	// one node, as Portal 2 lays it out (the public SDK's KeyValues fields).
-	struct key_values_t {
+	struct KeyValues {
 		// a value's type in m_type.
 		static constexpr std::uint8_t type_none{ 0 };  // a node with children
 		static constexpr std::uint8_t type_string{ 1 };
@@ -30,13 +30,13 @@ namespace p2sr::sdk {
 		std::uint8_t  m_type;
 		std::uint8_t  m_has_escapes;
 		std::uint16_t m_key_case_high;  // the case-sensitive symbol's upper 16 bits
-		key_values_t* m_peer;
-		key_values_t* m_sub;
-		key_values_t* m_chain;
+		KeyValues*    m_peer;
+		KeyValues*    m_sub;
+		KeyValues*    m_chain;
 		void*         m_expression;
 	};
 
-	static_assert( sizeof( key_values_t ) == 36, "Portal 2 KeyValues layout changed" );
+	static_assert( sizeof( KeyValues ) == 36, "Portal 2 KeyValues layout changed" );
 
 	// the game's symbol table (IKeyValuesSystem), or a test's: names to
 	// symbols and back. invalid_symbol is "no such name".
@@ -53,20 +53,20 @@ namespace p2sr::sdk {
 	};
 
 	// a node's name; "" when unknown.
-	const char* key_name( const key_symbols_t& symbols, const key_values_t* node ) noexcept;
+	const char* key_name( const key_symbols_t& symbols, const KeyValues* node ) noexcept;
 
 	// the node at a '/' separated path below node (node itself for ""), as
 	// KeyValues::FindKey matches names: without case. null when missing.
-	const key_values_t* find_key( const key_symbols_t& symbols, const key_values_t* node, const char* path ) noexcept;
+	const KeyValues* find_key( const key_symbols_t& symbols, const KeyValues* node, const char* path ) noexcept;
 
 	// a value read without changing the node (KeyValues' own getters turn
 	// numbers into strings in place): text only from a string node, numbers
 	// from number nodes or parsed from a string one. fallback when missing.
-	const char*   key_text( const key_symbols_t& symbols, const key_values_t* node, const char* path,
+	const char*   key_text( const key_symbols_t& symbols, const KeyValues* node, const char* path,
 	                        const char* fallback = "" ) noexcept;
-	std::int32_t  key_integer( const key_symbols_t& symbols, const key_values_t* node, const char* path,
+	std::int32_t  key_integer( const key_symbols_t& symbols, const KeyValues* node, const char* path,
 	                           std::int32_t fallback = 0 ) noexcept;
-	std::uint64_t key_uint64( const key_symbols_t& symbols, const key_values_t* node, const char* path,
+	std::uint64_t key_uint64( const key_symbols_t& symbols, const KeyValues* node, const char* path,
 	                          std::uint64_t fallback = 0 ) noexcept;
 
 	// a tree the client owns, built from KeyValues text ("system { network
@@ -81,16 +81,16 @@ namespace p2sr::sdk {
 		static constexpr std::size_t max_depth{ 8 };
 
 		// null when the text doesn't parse, doesn't fit, or a name has no symbol.
-		key_values_t* build( const key_symbols_t& symbols, const char* root, const char* text ) noexcept;
+		KeyValues* build( const key_symbols_t& symbols, const char* root, const char* text ) noexcept;
 
 	private:
-		key_values_t* node( const key_symbols_t& symbols, const char* name, std::size_t length ) noexcept;
-		char*         keep( const char* text, std::size_t length ) noexcept;
+		KeyValues* node( const key_symbols_t& symbols, const char* name, std::size_t length ) noexcept;
+		char*      keep( const char* text, std::size_t length ) noexcept;
 
-		key_values_t m_nodes[ max_nodes ]{ };
-		char         m_text[ max_text ]{ };
-		std::size_t  m_node_count{ };
-		std::size_t  m_text_used{ };
+		KeyValues   m_nodes[ max_nodes ]{ };
+		char        m_text[ max_text ]{ };
+		std::size_t m_node_count{ };
+		std::size_t m_text_used{ };
 	};
 
 }

@@ -139,8 +139,8 @@ namespace p2sr::tests {
 				++show_calls;
 			}
 
-			static inline con_command_t open_command{ "leaderboard_open", "", &open };
-			static inline con_command_t show_command{ "+leaderboard", "", &show };
+			static inline ConCommand open_command{ "leaderboard_open", "", &open };
+			static inline ConCommand show_command{ "+leaderboard", "", &show };
 
 			static void* P2SR_THISCALL_HOOK Find( void* P2SR_EDX, const char* name ) {
 				if( std::strcmp( name, "leaderboard_open" ) == 0 )
@@ -205,8 +205,8 @@ namespace p2sr::tests {
 			    !popup.hooked( ) || !why.empty( ) )
 				return false;
 
-			con_command_t& open = popup_cvar_t::open_command;
-			con_command_t& show = popup_cvar_t::show_command;
+			ConCommand& open = popup_cvar_t::open_command;
+			ConCommand& show = popup_cvar_t::show_command;
 			open.m_callback( popup_command_t{ "leaderboard_open", "1", "0" }.command( ) );
 			show.m_callback( popup_command_t{ "+leaderboard", "4" }.command( ) );
 			const bool dropped = popup_cvar_t::open_calls == 0 && popup_cvar_t::show_calls == 0;
@@ -233,8 +233,8 @@ namespace p2sr::tests {
 			popup_cvar_t cvar{ table };
 			auto*        engine_cvar = reinterpret_cast< sdk::ICvar* >( &cvar );
 
-			con_command_t& show = popup_cvar_t::show_command;
-			show.m_callback     = reinterpret_cast< con_command_t::callback_fn_t >(
+			ConCommand& show = popup_cvar_t::show_command;
+			show.m_callback  = reinterpret_cast< ConCommand::callback_fn_t >(
                 reinterpret_cast< std::uintptr_t >( popup_cvar_t::not_code ) );
 			Events      events;
 			std::string why;
@@ -318,7 +318,7 @@ namespace p2sr::tests {
 				++calls;
 			}
 
-			static inline con_command_t command{ "map", "", &map };
+			static inline ConCommand command{ "map", "", &map };
 
 			static void* P2SR_THISCALL_HOOK Find( void* P2SR_EDX, const char* name ) {
 				return std::strcmp( name, "map" ) == 0 ? &command : nullptr;
@@ -382,7 +382,7 @@ namespace p2sr::tests {
 			if( !wrap.install( sources ) || !wrap.hook( reinterpret_cast< sdk::ICvar* >( &cvar ) ) )
 				return false;
 
-			con_command_t& map = map_cvar_t::command;
+			ConCommand& map = map_cvar_t::command;
 			map.m_callback( popup_command_t{ "map", "sp_a1_intro4" }.command( ) );
 			const bool forwarded = map_cvar_t::calls == 0 && engine.m_commands.size( ) == 1 &&
 			                       engine.m_commands[ 0 ] == "disconnect; map sp_a1_intro4" && wrap.forwarded( ) == 1;

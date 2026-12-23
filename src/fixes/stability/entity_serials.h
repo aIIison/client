@@ -29,20 +29,20 @@ namespace p2sr {
 	// MSVC in the argument's stack slot, as a plain 32-bit value; GCC (the
 	// Itanium C++ ABI, a class that isn't trivially copyable) as a hidden
 	// pointer to a copy the caller made (docs/re/server_fixes.md).
-	struct entity_handle_t {
+	struct CBaseHandle {
 		std::uint32_t m_value{ };
 
-		explicit entity_handle_t( std::uint32_t value ) noexcept : m_value( value ) {
+		explicit CBaseHandle( std::uint32_t value ) noexcept : m_value( value ) {
 		}
 
-		entity_handle_t( const entity_handle_t& other ) noexcept : m_value( other.m_value ) {
+		CBaseHandle( const CBaseHandle& other ) noexcept : m_value( other.m_value ) {
 		}
 
-		entity_handle_t& operator=( const entity_handle_t& ) = delete;
+		CBaseHandle& operator=( const CBaseHandle& ) = delete;
 	};
 
-	static_assert( sizeof( entity_handle_t ) == 4 && !std::is_trivially_copy_constructible_v< entity_handle_t >,
-	               "entity_handle_t is passed as the game passes CBaseHandle" );
+	static_assert( sizeof( CBaseHandle ) == 4 && !std::is_trivially_copy_constructible_v< CBaseHandle >,
+	               "CBaseHandle is passed as the game passes CBaseHandle" );
 
 	// the serial to store in a slot just before the game's removal adds one
 	// to it (and masks it): custom_serial's predecessor when a custom serial
@@ -112,8 +112,7 @@ namespace p2sr {
 
 	private:
 		// OnRemoveEntity( IHandleEntity*, CBaseHandle ).
-		using on_remove_fn_t = void( P2SR_THISCALL* )( sdk::CBaseEntityList* list, void* entity,
-		                                               entity_handle_t handle );
+		using on_remove_fn_t = void( P2SR_THISCALL* )( sdk::CBaseEntityList* list, void* entity, CBaseHandle handle );
 
 		struct request_t {
 			std::int32_t m_slot{ -1 };
@@ -121,7 +120,7 @@ namespace p2sr {
 		};
 
 		static void P2SR_THISCALL_HOOK OnRemoveEntity( sdk::CBaseEntityList* list P2SR_EDX, void* entity,
-		                                               entity_handle_t handle );
+		                                               CBaseHandle handle );
 		static void P2SR_CDECL         SlotSerialCommand( const sdk::CCommand& command );
 
 		static EntitySerials* m_instance;

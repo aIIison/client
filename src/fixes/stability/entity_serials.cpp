@@ -151,7 +151,7 @@ namespace p2sr {
 	}
 
 	void P2SR_THISCALL_HOOK EntitySerials::OnRemoveEntity( sdk::CBaseEntityList* list P2SR_EDX, void* entity,
-	                                                       entity_handle_t handle ) {
+	                                                       CBaseHandle handle ) {
 		EntitySerials* self     = m_instance;
 		const auto     original = self ? self->m_on_remove.previous< on_remove_fn_t >( ) : nullptr;
 		if( !original )

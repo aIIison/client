@@ -18,7 +18,7 @@ namespace p2sr::sdk {
 	using inputfunc_t = void ( input_target_t::* )( );
 
 	struct typedescription_t {
-		field_type_t       fieldType;
+		fieldtype_t        fieldType;
 		const char*        fieldName;
 		std::int32_t       fieldOffset;
 		std::uint16_t      fieldSize;

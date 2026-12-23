@@ -117,7 +117,7 @@ namespace p2sr {
 		std::mutex                        m_state_mutex;
 		std::uint64_t                     m_generation{ };
 		std::uint64_t                     m_epoch{ };
-		con_var_t* const*                 m_flashlight_models_cvar_parent{ };
+		ConVar* const*                    m_flashlight_models_cvar_parent{ };
 		remove_dirty_fn_t                 m_remove_dirty{ };
 		build_active_depth_fn_t           m_original_build_active_depth{ };
 		sdk::IShadowMgr**                 m_shadow_manager_parent{ };

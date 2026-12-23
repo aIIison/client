@@ -421,10 +421,10 @@ namespace p2sr::run_mode {
 
 	// what each setting holds now is what the game gave it: rate's start
 	// value comes from Steam's own setting (docs/re/rules.md).
-	void RunMode::watch_rules( const con_var_t* const* variables ) {
+	void RunMode::watch_rules( const ConVar* const* variables ) {
 		for( std::size_t index = 0; index < rule_count; ++index ) {
-			const bool       in_console = variables && rules[ index ].m_kind != rule_kind_t::tickrate;
-			const con_var_t* variable   = in_console ? variables[ index ] : nullptr;
+			const bool    in_console = variables && rules[ index ].m_kind != rule_kind_t::tickrate;
+			const ConVar* variable   = in_console ? variables[ index ] : nullptr;
 
 			m_rule_variables[ index ] = variable;
 			m_rule_starts[ index ]    = variable ? variable->value_float( )
@@ -434,11 +434,11 @@ namespace p2sr::run_mode {
 		check_rules( );
 	}
 
-	void RunMode::variable_changed( const con_var_t* variable ) {
+	void RunMode::variable_changed( const ConVar* variable ) {
 		if( !variable )
 			return;
 
-		for( const con_var_t* watched : m_rule_variables ) {
+		for( const ConVar* watched : m_rule_variables ) {
 			if( watched == variable ) {
 				check_rules( );
 				return;
@@ -499,7 +499,7 @@ namespace p2sr::run_mode {
 		refresh( );
 	}
 
-	void RunMode::watch( const con_var_t* cheats, const con_var_t* timescale ) {
+	void RunMode::watch( const ConVar* cheats, const ConVar* timescale ) {
 		m_connected      = true;
 		m_cheats         = cheats;
 		m_timescale      = timescale;
@@ -604,7 +604,7 @@ namespace p2sr::run_mode {
 		set_plugins( engine.server_plugins_loaded( ) );
 
 		// the rules' settings: read now, then again only when one is set.
-		std::array< const con_var_t*, rule_count > variables{ };
+		std::array< const ConVar*, rule_count > variables{ };
 
 		for( std::size_t index = 0; index < rule_count; ++index )
 			variables[ index ] = engine.find_variable( rules[ index ].m_name );
@@ -730,7 +730,7 @@ namespace p2sr::run_mode {
 			forget( );
 	}
 
-	void RunMode::on_variable( const con_var_t* variable ) {
+	void RunMode::on_variable( const ConVar* variable ) {
 		variable_changed( variable );
 	}
 

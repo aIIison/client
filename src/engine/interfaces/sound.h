@@ -71,7 +71,7 @@ namespace p2sr::sdk {
 	};
 
 	// every sound by its file name handle.
-	using sfx_table_map_t = utl_map_t< void*, CSfxTable* >;
+	using sfx_table_map_t = CUtlMap< void*, CSfxTable* >;
 
 	// one of the mixer's channels.
 	struct channel_t {
@@ -94,7 +94,7 @@ namespace p2sr::sdk {
 
 	// the headers of many sound files, kept in one file under maps/soundcache.
 	struct sound_header_cache_t {
-		using entries_t = utl_map_t< void*, sound_header_entry_t >;  // by file name handle
+		using entries_t = CUtlMap< void*, sound_header_entry_t >;  // by file name handle
 
 		static constexpr int          expected_version{ 3 };
 		static constexpr int          checks_size{ 1 };

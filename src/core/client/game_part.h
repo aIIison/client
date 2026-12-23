@@ -80,7 +80,7 @@ namespace p2sr {
 		LatencyRows      m_latency_rows;
 		bool             m_latency_offered{ };
 		std::uint32_t    m_latency_frames{ };
-		const con_var_t* m_mat_vsync{ };  // follow_window_vsync's, once the engine has it
+		const ConVar* m_mat_vsync{ };  // follow_window_vsync's, once the engine has it
 
 		RenderHook m_render;
 		// mat_monitorgamma, mat_viewportscale and r_intensity under Vulkan;

@@ -7,7 +7,7 @@
 
 namespace p2sr {
 
-	static_assert( sizeof( void* ) != 4 || offsetof( cmd_alias_t, m_value ) == 0x24,
+	static_assert( sizeof( void* ) != 4 || offsetof( cmdalias_t, m_value ) == 0x24,
 	               "cmdalias_t's value follows its 32-byte name (docs/re/console.md)" );
 
 	bool Aliases::install( const portal2_modules_t& modules, const game::engine_signatures_t& signatures,
@@ -32,15 +32,15 @@ namespace p2sr {
 			return false;
 		}
 
-		m_head = head.as< cmd_alias_t* const* >( );
+		m_head = head.as< cmdalias_t* const* >( );
 		return true;
 	}
 
 	const char* Aliases::value( std::string_view name ) const noexcept {
-		if( !m_head || name.empty( ) || name.size( ) >= sizeof( cmd_alias_t::m_name ) )
+		if( !m_head || name.empty( ) || name.size( ) >= sizeof( cmdalias_t::m_name ) )
 			return nullptr;
 
-		for( const cmd_alias_t* alias = *m_head; alias; alias = alias->m_next ) {
+		for( const cmdalias_t* alias = *m_head; alias; alias = alias->m_next ) {
 			if( std::strlen( alias->m_name ) != name.size( ) )
 				continue;
 

@@ -55,7 +55,7 @@ namespace p2sr {
 
 		create_fn_t                        m_create{ };
 		const sdk::CBaseEntityList* const* m_entity_list{ };
-		const sdk::server_globals_t*       m_globals{ };
+		const sdk::CGlobalVars*            m_globals{ };
 		std::atomic_bool                   m_enabled{ };
 	};
 

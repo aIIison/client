@@ -18,7 +18,7 @@ namespace p2sr {
 		if( !cvar || !supported( signatures ) )
 			return false;
 
-		auto* command = static_cast< con_command_t* >( cvar->FindCommand( signatures.model_reload_command ) );
+		auto* command = static_cast< ConCommand* >( cvar->FindCommand( signatures.model_reload_command ) );
 		if( !command )
 			return false;
 
@@ -26,8 +26,7 @@ namespace p2sr {
 		// CCommand bit nor the callback interface bit, and the callback is in
 		// executable memory (a ConVar of that name would have its VMT there).
 		constexpr std::uint8_t callback_interface{ 0x04 };
-		if( ( command->m_callback_flags & ( con_command_t::new_callback | callback_interface ) ) ||
-		    !command->m_callback )
+		if( ( command->m_callback_flags & ( ConCommand::new_callback | callback_interface ) ) || !command->m_callback )
 			return false;
 
 		os::region_t region{ };

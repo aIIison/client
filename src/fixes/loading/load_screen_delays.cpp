@@ -26,11 +26,11 @@ namespace p2sr {
 		// keep part of the screen's timing and the row would say nothing.
 		for( std::size_t index = 0; index < load_screen_delay_count; ++index ) {
 			const char* name = load_screen_delay_cvars[ index ];
-			con_var_t*  cvar = commands.find_variable( name );
+			ConVar*     cvar = commands.find_variable( name );
 			if( !cvar || !commands.remove_flags( name, cvar_flag_development_only | cvar_flag_hidden ) )
 				return false;
 
-			const con_var_t* value = cvar->m_parent ? cvar->m_parent : cvar;
+			const ConVar* value = cvar->m_parent ? cvar->m_parent : cvar;
 			std::snprintf( m_original[ index ], max_value, "%s", value->m_string ? value->m_string : "" );
 		}
 

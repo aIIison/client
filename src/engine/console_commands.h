@@ -15,19 +15,19 @@ namespace p2sr {
 	// these fields are validated against the shipped build and SAR's public
 	// Portal 2 implementation. the engine-owned VMT is copied from an
 	// existing command before registration.
-	struct con_command_base_t {
-		con_command_base_t( const char* name, const char* help, int flags );
+	struct ConCommandBase {
+		ConCommandBase( const char* name, const char* help, int flags );
 
-		void*               m_vmt{ };
-		con_command_base_t* m_next{ };
-		bool                m_registered{ };
-		std::uint8_t        m_padding[ 3 ]{ };
-		const char*         m_name{ };
-		const char*         m_help{ };
-		int                 m_flags{ };
+		void*           m_vmt{ };
+		ConCommandBase* m_next{ };
+		bool            m_registered{ };
+		std::uint8_t    m_padding[ 3 ]{ };
+		const char*     m_name{ };
+		const char*     m_help{ };
+		int             m_flags{ };
 	};
 
-	struct con_command_t final : con_command_base_t {
+	struct ConCommand final : ConCommandBase {
 		using callback_fn_t = void( P2SR_CDECL* )( const sdk::CCommand& );
 
 		// the console's tab completion: the line typed so far in, up to
@@ -45,7 +45,7 @@ namespace p2sr {
 		// constructor clears it (docs/re/console.md).
 		static constexpr std::uint8_t callback_interface{ 0x04 };
 
-		con_command_t( const char* name, const char* help, callback_fn_t callback, int flags = 0 );
+		ConCommand( const char* name, const char* help, callback_fn_t callback, int flags = 0 );
 
 		callback_fn_t            m_callback{ };
 		completion_callback_fn_t m_completion_callback{ };
@@ -55,9 +55,9 @@ namespace p2sr {
 
 	// read-only view of an engine-owned ConVar. Portal 2 places a second VMT
 	// pointer between ConCommandBase and the public value fields.
-	struct con_var_t final : con_command_base_t {
+	struct ConVar final : ConCommandBase {
 		void*       m_variable_vmt;
-		con_var_t*  m_parent;
+		ConVar*     m_parent;
 		const char* m_default;
 		char*       m_string;
 		int         m_string_length;
@@ -65,9 +65,9 @@ namespace p2sr {
 		int         m_integer;
 
 		// the variable the engine's IConVar is part of: its second VMT.
-		static const con_var_t* of( const void* iconvar ) noexcept {
-			return reinterpret_cast< const con_var_t* >( static_cast< const std::uint8_t* >( iconvar ) -
-			                                             sizeof( con_command_base_t ) );
+		static const ConVar* of( const void* iconvar ) noexcept {
+			return reinterpret_cast< const ConVar* >( static_cast< const std::uint8_t* >( iconvar ) -
+			                                          sizeof( ConCommandBase ) );
 		}
 
 		float value_float( ) const noexcept {
@@ -85,9 +85,9 @@ namespace p2sr {
 		}
 	};
 
-	static_assert( sizeof( con_command_base_t ) == 24, "Portal 2 ConCommandBase ABI changed" );
-	static_assert( sizeof( con_command_t ) == 36, "Portal 2 ConCommand ABI changed" );
-	static_assert( sizeof( con_var_t ) == 52, "Portal 2 ConVar ABI changed" );
+	static_assert( sizeof( ConCommandBase ) == 24, "Portal 2 ConCommandBase ABI changed" );
+	static_assert( sizeof( ConCommand ) == 36, "Portal 2 ConCommand ABI changed" );
+	static_assert( sizeof( ConVar ) == 52, "Portal 2 ConVar ABI changed" );
 
 	// Source's public flag values are stable across the Portal 2 branch.
 	constexpr int cvar_flag_development_only{ 1 << 1 };
@@ -109,8 +109,8 @@ namespace p2sr {
 
 	class ConsoleCommandRegistry {
 	public:
-		using callback_fn_t   = con_command_t::callback_fn_t;
-		using completion_fn_t = con_command_t::completion_callback_fn_t;
+		using callback_fn_t   = ConCommand::callback_fn_t;
+		using completion_fn_t = ConCommand::completion_callback_fn_t;
 		bool connect( sdk::ICvar* cvar );
 
 		// flags are cvar_flag_* values; none by default.
@@ -120,9 +120,9 @@ namespace p2sr {
 
 		// unregisters and frees one command this registry added; false when it
 		// added none of that name.
-		bool       remove( const char* name );
-		con_var_t* find_variable( const char* name ) const {
-			return m_cvar && name ? static_cast< con_var_t* >( m_cvar->FindCommand( name ) ) : nullptr;
+		bool    remove( const char* name );
+		ConVar* find_variable( const char* name ) const {
+			return m_cvar && name ? static_cast< ConVar* >( m_cvar->FindCommand( name ) ) : nullptr;
 		}
 
 		void disconnect( );
@@ -132,21 +132,21 @@ namespace p2sr {
 
 	private:
 		struct restored_flags_t {
-			con_command_base_t* m_command{ };
-			int                 m_original{ };
-			ModuleWatch         m_owner;
+			ConCommandBase* m_command{ };
+			int             m_original{ };
+			ModuleWatch     m_owner;
 		};
 
-		sdk::ICvar*                                     m_cvar        = nullptr;
-		void*                                           m_command_vmt = nullptr;
-		std::vector< std::unique_ptr< con_command_t > > m_commands;
-		std::vector< restored_flags_t >                 m_restored_flags;
+		sdk::ICvar*                                  m_cvar        = nullptr;
+		void*                                        m_command_vmt = nullptr;
+		std::vector< std::unique_ptr< ConCommand > > m_commands;
+		std::vector< restored_flags_t >              m_restored_flags;
 	};
 
 	// the engine's console command of that name when it is one whose
 	// callback is code taking a CCommand; null for none, a ConVar or a
 	// command with a callback interface.
-	con_command_t* code_command( sdk::ICvar* cvar, const char* name ) noexcept;
+	ConCommand* code_command( sdk::ICvar* cvar, const char* name ) noexcept;
 
 	// one engine-owned console command whose callback is swapped for ours:
 	// the original stays callable, so the wrapper decides per call
@@ -155,7 +155,7 @@ namespace p2sr {
 	// still loaded. Game thread only.
 	class CommandWrap {
 	public:
-		using callback_fn_t = con_command_t::callback_fn_t;
+		using callback_fn_t = ConCommand::callback_fn_t;
 
 		CommandWrap( ) = default;
 		~CommandWrap( ) {
@@ -182,10 +182,10 @@ namespace p2sr {
 		}
 
 	private:
-		con_command_t* m_command{ };
-		ModuleWatch    m_owner;
-		callback_fn_t  m_original{ };
-		callback_fn_t  m_callback{ };
+		ConCommand*   m_command{ };
+		ModuleWatch   m_owner;
+		callback_fn_t m_original{ };
+		callback_fn_t m_callback{ };
 	};
 
 }

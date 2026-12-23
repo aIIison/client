@@ -34,29 +34,29 @@ namespace p2sr::sdk {
 		static constexpr std::size_t command_slot{ 3 };
 
 		// the session's system data: its type (host or client), state and lobby ID.
-		key_values_t* GetSessionSystemData( ) {
-			return call_virtual< key_values_t* >( this, system_data_slot );
+		KeyValues* GetSessionSystemData( ) {
+			return call_virtual< KeyValues* >( this, system_data_slot );
 		}
 
 		// the session's settings: its network, game and members.
-		key_values_t* GetSessionSettings( ) {
-			return call_virtual< key_values_t* >( this, settings_slot );
+		KeyValues* GetSessionSettings( ) {
+			return call_virtual< KeyValues* >( this, settings_slot );
 		}
 
 		// merges update into the session's settings and sends them to the guest.
-		void UpdateSessionSettings( key_values_t* update ) {
-			call_virtual< void, key_values_t* >( this, update_settings_slot, update );
+		void UpdateSessionSettings( KeyValues* update ) {
+			call_virtual< void, KeyValues* >( this, update_settings_slot, update );
 		}
 
 		// a session command, such as Start, which runs on the host.
-		void Command( key_values_t* command ) {
-			call_virtual< void, key_values_t* >( this, command_slot, command );
+		void Command( KeyValues* command ) {
+			call_virtual< void, KeyValues* >( this, command_slot, command );
 		}
 	};
 
 	// one value of the match title's player data: which of a player's data blocks holds it, its size
 	// in bits (9 is a single bit) and its offset (a single bit's in bits, else in bytes).
-	struct title_data_field_t {
+	struct TitleDataFieldsDescription_t {
 		static constexpr std::int32_t single_bit{ 9 };
 
 		const char*  m_name;
@@ -71,8 +71,8 @@ namespace p2sr::sdk {
 		static constexpr std::size_t title_data_slot{ 6 };
 
 		// every value of the players' title data; the last one's name is null.
-		const title_data_field_t* DescribeTitleDataStorage( ) {
-			return call_virtual< const title_data_field_t* >( this, title_data_slot );
+		const TitleDataFieldsDescription_t* DescribeTitleDataStorage( ) {
+			return call_virtual< const TitleDataFieldsDescription_t* >( this, title_data_slot );
 		}
 	};
 
@@ -138,13 +138,13 @@ namespace p2sr::sdk {
 			return call_virtual< IMatchSession* >( this, session_slot );
 		}
 
-		void CreateSession( key_values_t* settings ) {
-			call_virtual< void, key_values_t* >( this, create_session_slot, settings );
+		void CreateSession( KeyValues* settings ) {
+			call_virtual< void, KeyValues* >( this, create_session_slot, settings );
 		}
 
 		// joins the session the settings name; it closes any session first.
-		void MatchSession( key_values_t* settings ) {
-			call_virtual< void, key_values_t* >( this, match_session_slot, settings );
+		void MatchSession( KeyValues* settings ) {
+			call_virtual< void, KeyValues* >( this, match_session_slot, settings );
 		}
 
 		void CloseSession( ) {

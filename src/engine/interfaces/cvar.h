@@ -4,7 +4,7 @@
 #include "interface.h"
 
 namespace p2sr {
-	struct con_command_base_t;
+	struct ConCommandBase;
 }
 
 namespace p2sr::sdk {
@@ -29,7 +29,7 @@ namespace p2sr::sdk {
 		static constexpr std::size_t remove_console_display_func_slot{ 23 };
 
 		// a global change callback gets the variable's IConVar
-		// (con_var_t::of), then its old text and its old value.
+		// (ConVar::of), then its old text and its old value.
 		using change_callback_fn_t = void( P2SR_CDECL* )( void* variable, const char* old_text, float old_value );
 
 		void RegisterCommand( void* command ) {
@@ -51,8 +51,8 @@ namespace p2sr::sdk {
 
 		// the first of every registered command and variable, where
 		// cvar_command_list is known.
-		const con_command_base_t* m_pConCommandList( ) noexcept {
-			return field< const con_command_base_t* >( game::portal2_engine_signatures( ).cvar_command_list );
+		const ConCommandBase* m_pConCommandList( ) noexcept {
+			return field< const ConCommandBase* >( game::portal2_engine_signatures( ).cvar_command_list );
 		}
 
 		void InstallGlobalChangeCallback( change_callback_fn_t callback ) {

@@ -5,13 +5,13 @@
 #include <cstring>
 
 namespace p2sr {
-	con_command_base_t::con_command_base_t( const char* command_name, const char* command_help, int command_flags )
+	ConCommandBase::ConCommandBase( const char* command_name, const char* command_help, int command_flags )
 	    : m_name{ command_name }, m_help{ command_help }, m_flags{ command_flags } {
 	}
 
-	con_command_t::con_command_t( const char* command_name, const char* command_help, callback_fn_t command_callback,
-	                              int command_flags )
-	    : con_command_base_t{ command_name, command_help, command_flags }, m_callback{ command_callback },
+	ConCommand::ConCommand( const char* command_name, const char* command_help, callback_fn_t command_callback,
+	                        int command_flags )
+	    : ConCommandBase{ command_name, command_help, command_flags }, m_callback{ command_callback },
 	      m_callback_flags{ new_callback } {
 	}
 
@@ -30,7 +30,7 @@ namespace p2sr {
 			return false;
 		}
 
-		m_command_vmt = static_cast< con_command_base_t* >( reference )->m_vmt;
+		m_command_vmt = static_cast< ConCommandBase* >( reference )->m_vmt;
 		return m_command_vmt != nullptr;
 	}
 
@@ -40,12 +40,12 @@ namespace p2sr {
 		if( !m_cvar || !m_command_vmt || !callback )
 			return false;
 
-		auto command   = std::make_unique< con_command_t >( name, help, callback, flags );
+		auto command   = std::make_unique< ConCommand >( name, help, callback, flags );
 		command->m_vmt = m_command_vmt;
 
 		if( completion ) {
 			command->m_completion_callback = completion;
-			command->m_callback_flags |= con_command_t::has_completion;
+			command->m_callback_flags |= ConCommand::has_completion;
 		}
 
 		m_cvar->RegisterCommand( command.get( ) );
@@ -80,7 +80,7 @@ namespace p2sr {
 		// engine cvars share ConCommandBase's leading layout. remember the exact
 		// value so disconnect restores every flag, including flags owned by
 		// another plugin loaded before p2sr.
-		auto* command = static_cast< con_command_base_t* >( m_cvar->FindCommand( name ) );
+		auto* command = static_cast< ConCommandBase* >( m_cvar->FindCommand( name ) );
 		if( !command )
 			return false;
 
@@ -120,16 +120,16 @@ namespace p2sr {
 		m_cvar        = nullptr;
 	}
 
-	con_command_t* code_command( sdk::ICvar* cvar, const char* name ) noexcept {
-		auto* command = cvar && name ? static_cast< con_command_t* >( cvar->FindCommand( name ) ) : nullptr;
+	ConCommand* code_command( sdk::ICvar* cvar, const char* name ) noexcept {
+		auto* command = cvar && name ? static_cast< ConCommand* >( cvar->FindCommand( name ) ) : nullptr;
 		if( !command )
 			return nullptr;
 
 		// only a command that takes a CCommand, no callback interface, and
 		// whose callback is in executable memory: a ConVar's VMT at that
 		// offset is in read-only data.
-		if( !( command->m_callback_flags & con_command_t::new_callback ) ||
-		    ( command->m_callback_flags & con_command_t::callback_interface ) || !command->m_callback )
+		if( !( command->m_callback_flags & ConCommand::new_callback ) ||
+		    ( command->m_callback_flags & ConCommand::callback_interface ) || !command->m_callback )
 			return nullptr;
 
 		os::region_t region{ };
@@ -142,7 +142,7 @@ namespace p2sr {
 
 	bool CommandWrap::install( sdk::ICvar* cvar, const char* name, callback_fn_t callback ) noexcept {
 		remove( );
-		con_command_t* const command = callback ? code_command( cvar, name ) : nullptr;
+		ConCommand* const command = callback ? code_command( cvar, name ) : nullptr;
 		if( !command )
 			return false;
 

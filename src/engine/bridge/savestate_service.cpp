@@ -9,7 +9,7 @@ namespace p2sr {
 		constexpr const char* thread_variables[]{ "mat_queue_mode", "host_thread_mode", "snd_mix_async",
 		                                          "net_queued_packet_thread" };
 
-		con_var_t* value_of( con_var_t* variable ) noexcept {
+		ConVar* value_of( ConVar* variable ) noexcept {
 			return variable && variable->m_parent ? variable->m_parent : variable;
 		}
 
@@ -25,7 +25,7 @@ namespace p2sr {
 
 	void SavestateService::force_threading( bool off ) {
 		for( std::size_t index = 0; index < thread_variable_count; ++index ) {
-			con_var_t* const variable = m_variables[ index ];
+			ConVar* const variable = m_variables[ index ];
 			if( !variable )
 				continue;
 

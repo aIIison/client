@@ -17,7 +17,7 @@ namespace p2sr {
 	}
 
 	namespace sdk {
-		struct client_class_t;
+		struct ClientClass;
 		class C_LocalTempEntity;
 		class CTempEnts;
 		class IMaterial;
@@ -63,7 +63,7 @@ namespace p2sr {
 		// false, with problem set, when a piece isn't known on this OS or
 		// isn't found.
 		bool install( const portal2_modules_t& modules, const game::engine_signatures_t& signatures,
-		              const sdk::client_class_t* classes, sdk::IVModelInfoClient* model_info,
+		              const sdk::ClientClass* classes, sdk::IVModelInfoClient* model_info,
 		              sdk::IVModelRender* model_render, sdk::IMaterialSystem* material_system, const char*& problem );
 		void remove( );
 

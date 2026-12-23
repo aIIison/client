@@ -349,8 +349,8 @@ namespace p2sr {
 	std::int32_t CoopSpawn::waiting_commands( sdk::CBasePlayer& player ) const noexcept {
 		// what PhysicsSimulate collects from the player's command contexts:
 		// each context's commands, and the dropped packets it replays.
-		const utl_vector_t< sdk::CCommandContext >& contexts = player.m_CommandContext( );
-		std::int32_t                                waiting{ };
+		const CUtlVector< sdk::CCommandContext >& contexts = player.m_CommandContext( );
+		std::int32_t                              waiting{ };
 
 		for( std::int32_t index = 0; contexts.m_pMemory && index < contexts.m_Size; ++index ) {
 			const sdk::CCommandContext& context = contexts.m_pMemory[ index ];
@@ -366,9 +366,9 @@ namespace p2sr {
 	void CoopSpawn::respawn( sdk::CBasePlayer* player, std::int32_t tick ) {
 		// as the game's RunThink does, with the clock where the server's
 		// tick plus the lead puts it.
-		sdk::server_globals_t& globals = *m_globals;
-		const float            time    = globals.curtime;
-		globals.curtime                = static_cast< float >( m_pacer.think_tick( ) ) * globals.interval_per_tick;
+		sdk::CGlobalVars& globals = *m_globals;
+		const float       time    = globals.curtime;
+		globals.curtime           = static_cast< float >( m_pacer.think_tick( ) ) * globals.interval_per_tick;
 		player->Think( );
 		globals.curtime = time;
 

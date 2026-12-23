@@ -16,7 +16,7 @@ namespace p2sr {
 	// are exactly the elements the stock multilist RemoveAll would release
 	// after scanning every slot ever allocated. call after incrementing the
 	// flush count; returns false when only the stock scan is exact.
-	bool release_used_surface_elements( material_buckets_t& buckets ) noexcept;
+	bool release_used_surface_elements( CMaterialsBuckets& buckets ) noexcept;
 
 	// replaces CShadowMgr::ClearAllFlashlightMaterialBuckets. the engine flushes
 	// every flashlight's buckets twice per world-list draw for every view, and
@@ -41,7 +41,7 @@ namespace p2sr {
 		}
 
 	private:
-		using remove_all_fn_t = void( P2SR_THISCALL* )( utl_linked_list_t* );
+		using remove_all_fn_t = void( P2SR_THISCALL* )( CUtlLinkedList* );
 
 		static void P2SR_THISCALL_HOOK ClearAll( sdk::CShadowMgr* manager P2SR_EDX );
 

@@ -44,7 +44,7 @@ namespace p2sr::tests {
 		}
 
 		// a fake engine cvar the badge reads like the game's.
-		con_var_t variable( const char* name, const char* value, float number ) {
+		ConVar variable( const char* name, const char* value, float number ) {
 			return { { name, "", 0 }, nullptr, nullptr, value, nullptr, 0, number, static_cast< int >( number ) };
 		}
 
@@ -277,8 +277,8 @@ namespace p2sr::tests {
 			rig.m_run_mode.set_mods_source( nullptr, nullptr );
 
 			// the game's settings: nothing changes, nothing goes out.
-			con_var_t cheats    = variable( "sv_cheats", "0", 0.0f );
-			con_var_t timescale = variable( "host_timescale", "1", 1.0f );
+			ConVar cheats    = variable( "sv_cheats", "0", 0.0f );
+			ConVar timescale = variable( "host_timescale", "1", 1.0f );
 			rig.m_run_mode.watch( &cheats, &timescale );
 			const std::size_t before = rig.m_badges;
 			rig.frames( 10 * RunMode::check_interval_frames );
@@ -347,9 +347,9 @@ namespace p2sr::tests {
 			if( !rig.install( ) )
 				return false;
 
-			con_var_t cheats    = variable( "sv_cheats", "1", 1.0f );
-			con_var_t timescale = variable( "host_timescale", "1", 1.0f );
-			cheats.m_integer    = 1;
+			ConVar cheats    = variable( "sv_cheats", "1", 1.0f );
+			ConVar timescale = variable( "host_timescale", "1", 1.0f );
+			cheats.m_integer = 1;
 			struct allow_t {
 				bool          m_allowed{ true };
 				std::uint32_t m_asked{ };
@@ -392,8 +392,8 @@ namespace p2sr::tests {
 			if( !rig.install( ) )
 				return false;
 
-			con_var_t cheats    = variable( "sv_cheats", "0", 0.0f );
-			con_var_t timescale = variable( "host_timescale", "1", 1.0f );
+			ConVar cheats    = variable( "sv_cheats", "0", 0.0f );
+			ConVar timescale = variable( "host_timescale", "1", 1.0f );
 			rig.m_run_mode.watch( &cheats, &timescale );
 			std::snprintf( rig.m_state.m_map, sizeof( rig.m_state.m_map ), "%s", "sp_a1_intro3" );
 			const badge_t& badge     = rig.m_run_mode.badge( );
@@ -403,10 +403,10 @@ namespace p2sr::tests {
 			};
 
 			// on for one frame, then back as it was.
-			const auto blink = [ & ]( con_var_t& variable ) {
-				const con_var_t before = variable;
-				variable.m_integer     = before.m_integer == 0 ? 1 : 0;
-				variable.m_float       = before.m_float == 1.0f ? 0.5f : 1.0f;
+			const auto blink = [ & ]( ConVar& variable ) {
+				const ConVar before = variable;
+				variable.m_integer  = before.m_integer == 0 ? 1 : 0;
+				variable.m_float    = before.m_float == 1.0f ? 0.5f : 1.0f;
 				rig.frames( 1 );
 				variable = before;
 				rig.frames( 3 );
@@ -478,8 +478,8 @@ namespace p2sr::tests {
 			if( !rig.install( ) )
 				return false;
 
-			con_var_t cheats    = variable( "sv_cheats", "0", 0.0f );
-			con_var_t timescale = variable( "host_timescale", "1", 1.0f );
+			ConVar cheats    = variable( "sv_cheats", "0", 0.0f );
+			ConVar timescale = variable( "host_timescale", "1", 1.0f );
 			rig.m_run_mode.watch( &cheats, &timescale );
 			std::snprintf( rig.m_state.m_map, sizeof( rig.m_state.m_map ), "%s", "sp_a1_intro3" );
 			const badge_t&            badge = rig.m_run_mode.badge( );
@@ -511,9 +511,9 @@ namespace p2sr::tests {
 			if( !rig.install( ) )
 				return false;
 
-			con_var_t cheats    = variable( "sv_cheats", "1", 1.0f );
-			con_var_t timescale = variable( "host_timescale", "1", 1.0f );
-			bool      allowed   = true;
+			ConVar cheats    = variable( "sv_cheats", "1", 1.0f );
+			ConVar timescale = variable( "host_timescale", "1", 1.0f );
+			bool   allowed   = true;
 			rig.m_run_mode.set_cheats_source( []( void* context ) { return *static_cast< bool* >( context ); },
 			                                  &allowed );
 			rig.m_run_mode.watch( &cheats, &timescale );
@@ -564,8 +564,8 @@ namespace p2sr::tests {
 			if( !timer.install( sources ) )
 				return false;
 
-			con_var_t cheats    = variable( "sv_cheats", "0", 0.0f );
-			con_var_t timescale = variable( "host_timescale", "1", 1.0f );
+			ConVar cheats    = variable( "sv_cheats", "0", 0.0f );
+			ConVar timescale = variable( "host_timescale", "1", 1.0f );
 			rig.m_run_mode.watch( &cheats, &timescale );
 			rig.m_state.m_interval_per_tick = 1.0f / 60.0f;
 			rig.m_state.m_challenge_mode    = true;
@@ -886,12 +886,12 @@ namespace p2sr::tests {
 			if( !rig.install( ) )
 				return false;
 
-			con_var_t cheats    = variable( "sv_cheats", "0", 0.0f );
-			con_var_t timescale = variable( "host_timescale", "1", 1.0f );
+			ConVar cheats    = variable( "sv_cheats", "0", 0.0f );
+			ConVar timescale = variable( "host_timescale", "1", 1.0f );
 			rig.m_run_mode.watch( &cheats, &timescale );
-			std::vector< con_var_t > fakes;
+			std::vector< ConVar > fakes;
 			fakes.reserve( rule_count );
-			std::array< const con_var_t*, rule_count > watched{ };
+			std::array< const ConVar*, rule_count > watched{ };
 
 			for( std::size_t index = 0; index < rule_count; ++index ) {
 				fakes.push_back( variable( rules[ index ].m_name, "", inside_value( rules[ index ] ) ) );
@@ -939,8 +939,8 @@ namespace p2sr::tests {
 
 		// fake variables for every rule, each at a value it allows.
 		struct rule_fakes_t {
-			std::vector< con_var_t >                   m_fakes;
-			std::array< const con_var_t*, rule_count > m_watched{ };
+			std::vector< ConVar >                   m_fakes;
+			std::array< const ConVar*, rule_count > m_watched{ };
 
 			rule_fakes_t( ) {
 				m_fakes.reserve( rule_count );
@@ -953,8 +953,8 @@ namespace p2sr::tests {
 
 			// sets one and tells the run mode, as the console's change callback does.
 			void set( RunMode& run_mode, const char* name, float value ) {
-				con_var_t& fake = m_fakes[ rule_index( name ) ];
-				fake.m_float    = value;
+				ConVar& fake = m_fakes[ rule_index( name ) ];
+				fake.m_float = value;
 				run_mode.variable_changed( &fake );
 			}
 		};
