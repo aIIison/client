@@ -2,6 +2,7 @@
 
 #include <cstdio>
 
+// the partner's lines about its waits and falls, and the log of the level's waits.
 namespace p2sr::partner_sync {
 	const char* waits_line( wait_t wait ) noexcept {
 		switch( wait ) {
@@ -36,6 +37,7 @@ namespace p2sr::partner_sync {
 		case wait_t::jump:
 			return "Waiting for your jump";
 		}
+
 		return nullptr;
 	}
 
@@ -91,23 +93,60 @@ namespace p2sr::partner_sync {
 		case wait_t::jump:
 			return "Jump";
 		}
+
 		return "Wait";
 	}
 
+	// -- which line is said --
+
 	void Lines::waits( std::int32_t tick ) noexcept {
+		// a new wait: every line can come again.
 		if( tick - m_waited_at >= min_wait_ticks )
 			m_said = 0;
+
 		m_waited_at = tick;
 	}
 
 	bool Lines::say( const char* runner, wait_t wait, bool fell, char* text, std::size_t size ) noexcept {
 		const std::uint32_t bit  = 1u << ( static_cast< std::uint32_t >( wait ) + ( fell ? 16u : 0u ) );
 		const char*         line = fell ? fell_line( wait ) : waits_line( wait );
+
+		// does it have one, not said yet?
 		if( !line || ( m_said & bit ) != 0 )
 			return false;
+
 		m_said |= bit;
+
 		std::snprintf( text, size, "%s: %s", runner && runner[ 0 ] ? runner : "Partner", line );
+
 		return true;
+	}
+
+	// -- the level's log --
+
+	namespace {
+		// one of min_wait_ticks or more, while there is room.
+		void add( log_t& log, const event_t& event ) noexcept {
+			if( event.m_ticks < min_wait_ticks || log.m_wait_count >= max_waits )
+				return;
+
+			wait_row_t& row = log.m_waits[ log.m_wait_count++ ];
+			row.m_wait      = event.m_wait;
+			row.m_ticks     = event.m_ticks;
+			row.m_at        = event.m_reference;
+		}
+
+		// back to a time of our run: what came after goes.
+		void rewind( log_t& log, std::int32_t time ) noexcept {
+			std::size_t kept{ };
+
+			for( std::size_t index = 0; index < log.m_wait_count; ++index ) {
+				if( log.m_waits[ index ].m_at <= time )
+					log.m_waits[ kept++ ] = log.m_waits[ index ];
+			}
+
+			log.m_wait_count = kept;
+		}
 	}
 
 	void record( log_t& log, const event_t& event ) noexcept {
@@ -116,18 +155,11 @@ namespace p2sr::partner_sync {
 			log = { };
 			return;
 		case kind_t::waited:
-			if( event.m_ticks >= min_wait_ticks && log.m_wait_count < max_waits )
-				log.m_waits[ log.m_wait_count++ ] = { event.m_wait, event.m_ticks, event.m_reference };
+			add( log, event );
 			return;
-		case kind_t::rewind: {
-			std::size_t kept{ };
-			for( std::size_t index = 0; index < log.m_wait_count; ++index ) {
-				if( log.m_waits[ index ].m_at <= event.m_ticks )
-					log.m_waits[ kept++ ] = log.m_waits[ index ];
-			}
-			log.m_wait_count = kept;
+		case kind_t::rewind:
+			rewind( log, event.m_ticks );
 			return;
-		}
 		}
 	}
 }

@@ -101,6 +101,9 @@ function(p2sr_configure_target target)
     target_compile_options(${target} PRIVATE /Oy-)
   else()
     target_compile_options(${target} PRIVATE -Wall -Wextra -Werror -fvisibility=hidden)
+    # float math in SSE2, as MSVC does it: x87 keeps extra digits wherever a value stays in a register,
+    # so the same formula could round differently from one build to the next.
+    target_compile_options(${target} PRIVATE -msse2 -mfpmath=sse)
     # the game ships its own runtime libraries; ours must never clash with them.
     target_link_options(${target} PRIVATE -static-libstdc++ -static-libgcc)
   endif()

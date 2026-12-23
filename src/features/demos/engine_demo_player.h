@@ -3,9 +3,9 @@
 #include "demo_start.h"
 #include "bridge/engine_bridge.h"
 
+// the demo start fix's engine: the bridge's demo player (engine/demo_player.h), its console and its variables.
+// connect( ) it to the bridge first.
 namespace p2sr::demos {
-	// the demo start fix's engine: the bridge's demo player
-	// (engine/demo_player.h), its console and its variables.
 	class EngineStartFix final : public StartFixEngine {
 	public:
 		void connect( EngineBridge* engine ) noexcept {
@@ -20,6 +20,10 @@ namespace p2sr::demos {
 		bool         run( const char* command_line ) override;
 
 	private:
+		DemoPlayer* demo_player( ) const noexcept {
+			return m_engine ? m_engine->demo_player( ) : nullptr;
+		}
+
 		EngineBridge* m_engine{ };
 	};
 }

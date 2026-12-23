@@ -11,14 +11,9 @@
 #include <cstdint>
 #include <vector>
 
-// the Video, Audio and Controls pages in Settings: one document
-// (screens/game_options/game_options.rml) added as a screen per page, all
-// bound to the "game_options" data model. Values are read when a page opens
-// and nothing runs while the pages are closed. A page lists the client's own
-// rows of its sections after the game's options: Settings shows them
-// as on its list (SettingsScreen::show_page_rows), this page keeps their
-// places in its sub-sections, its keyboard's order and its search. All calls
-// on the game thread.
+// the Video, Audio and Controls pages in Settings: one document (screens/game_options/game_options.rml), a screen
+// per page, all on the "game_options" data model. values are read when a page opens, and nothing runs while the
+// pages are closed. all calls on the game thread.
 namespace p2sr::game_options {
 	// where Your keys' Go to finds what these pages don't show.
 	struct owners_t {
@@ -62,21 +57,17 @@ namespace p2sr::game_options {
 		// closes whichever page shows.
 		void close( );
 
-		// a Settings row's bind picked from its menu, or a custom
-		// action's Set key: Controls opens, or stays, and scrolls
-		// smoothly to Your keys, where the bind's entry waits for a
-		// key at the top. false for a command that is neither, or no page.
+		// a Settings row's bind picked from its menu, or a custom action's Set key: Controls opens, or
+		// stays, and scrolls to Your keys, where the bind's entry waits for a key at the top. false for a
+		// command that is neither, or no page.
 		bool capture_setting_bind( const char* command );
 
 		void set_owners( const owners_t& owners ) noexcept {
 			m_owners = owners;
 		}
 
-		// a Your keys entry's Go to: the row or custom action that
-		// set up the key's first job that has one, as a search match opens
-		// it: a game bind's row on Controls, a setting bind's row on
-		// Settings' list or the page that shows it, a custom action on its
-		// page. false when it has none.
+		// a Your keys entry's Go to: opens what set up the key's first job that has a place, as a search
+		// match opens it: a row of these pages or of Settings, or a custom action. false when it has none.
 		bool go_to( std::size_t option );
 
 		// takes a Settings row's bind command off every key, for the row
@@ -105,15 +96,9 @@ namespace p2sr::game_options {
 		// whether one of the pages shows.
 		bool showing( ) const noexcept;
 
-		// p2sr_options, for scripted checks in the game (tests/game/options.cfg):
-		//   refresh                       read every value, as opening a page does
-		//   check                         print how many shown values differ from the game's
-		//   set <variable> <value>        change an option as typing on the page does (volumes in %)
-		//   bind <command> <key>          add a key to an action as pressing it on the page does
-		//   unbind <command> <key>        take one key off an action, as its remove does
-		//   clear <command>               unbind an action
-		//   keys <command>                print the keys of an action
-		// arguments counts the command itself, as the console's does.
+		// p2sr_options, for scripted checks in the game (tests/game/options.cfg): refresh, check,
+		// set <variable> <value>, bind <command> <key>, unbind <command> <key>, clear <command> and
+		// keys <command>. arguments counts the command itself, as the console's does.
 		void command( int count, const char* const* arguments, print_fn_t print, void* context );
 
 		const GameOptionsModel& model( ) const noexcept {
@@ -131,22 +116,14 @@ namespace p2sr::game_options {
 			return m_dropdown;
 		}
 
-		// a key on a page, as the page hands it over: Up and Down move
-		// the focus between the page's rows (Home and End to its ends), Left
-		// and Right change the focused row's value, Enter or Space toggles
-		// it, opens its list or waits for a key, Delete resets it (clears a
-		// key row), Shift+Enter opens a number's Key & conditions (a client
-		// row's menu, as on Settings' list), Page Up
-		// and Page Down scroll to the previous or next sub-section and on to
-		// the pages around, Ctrl+Z undoes. Shift steps a number by ten. While a new
-		// video mode is on trial Enter keeps it and Escape goes back; Escape
-		// otherwise leaves the page. Nothing moves while typing in a field.
+		// a key on a page, as the page hands it over. the arrows, Enter and Delete work the focused row as on
+		// Settings' list (Shift+Enter opens a number's Key & conditions), Page Up and Page Down go through the
+		// sub-sections and pages, Ctrl+Z undoes. a video mode on trial takes Enter (keep) and Escape (back).
 		void key( std::int32_t key, bool shift, bool control );
 
-		// the mouse pressed a row (button as ui_capture's: 0 left, 1 right):
-		// the keyboard's focus moves there without its ring, and the right
-		// button opens a number's Key & conditions (the value-bind bar).
-		// Other rows have none, and a right press on them does nothing more.
+		// the mouse pressed a row (button as ui_capture's: 0 left, 1 right): the keyboard's focus moves
+		// there without its ring, and the right button opens a number's Key & conditions (the value-bind
+		// bar).
 		void press_row( std::int32_t option, std::int32_t button );
 
 		// an option the client keeps in a setting (the FPS cap): its
@@ -169,51 +146,110 @@ namespace p2sr::game_options {
 		}
 
 	private:
-		// the model changed: the document and the navigation show it.
-		void publish( );
-		// a page opened: only what that changes (publish_opened).
-		void publish_opened( );
-		// the scalars both work out from the model, and the navigation's.
-		void prepare( );
-		// the place editor changed: the option rows' tags and which has it.
-		void publish_places( );
-		void read_display_sizes( );
+		// each page's search source context: this screen and the page.
+		struct search_page_t {
+			GameOptionsScreen* m_screen;
+			page_t             m_page;
 
-		// the focused row: Left or Right (direction), and Enter.
+			void add_entries( settings::search_add_fn_t add, void* sink ) const {
+				m_screen->search_entries( m_page, add, sink );
+			}
+
+			bool reveal( std::int32_t section, std::int32_t option ) const {
+				return m_screen->reveal( m_page, section, option );
+			}
+		};
+
+		// install's parts.
+		Dropdown::source_t dropdown_source( );
+		bool               bind_model( );
+		void               bind_value_events( model_binder_t& bind );
+		void               bind_page_events( model_binder_t& bind );
+		void               bind_key_events( model_binder_t& bind );
+		bool               add_to_settings( );
+
+		// the pages' events: each edits the model, then the page shows it.
+		void on_toggle( std::size_t option );
+		void on_step( std::size_t option, double steps );
+		void on_set( std::size_t option, const char* text );
+		void on_capture( std::size_t option );
+		void on_clear( std::size_t option );
+		void on_reset( std::size_t option );
+		void on_restore( );
+		void on_undo( );
+		void on_undo_over( );
+		void on_keep( );
+		void on_revert( );
+		void on_press_row( std::size_t option, std::int32_t button );
+		void set_editing( bool editing );
+		void on_remove( std::size_t option, std::int32_t code );
+		void on_remove_other( std::size_t option, std::size_t index );
+		void on_captured( const char* const* arguments, std::size_t count );
+		void on_cancel( );
+
+		// the dropdown's; owner is the option.
+		bool fill_choices( std::int32_t owner, Dropdown& list );
+		void on_choose( std::int32_t owner, std::size_t index );
+		void on_direction( std::int32_t owner, std::int32_t direction );
+
+		// the model changed: the document and the navigation show it. publish_opened shows only what opening
+		// a page changes, publish_places only the option rows' tags and which has the place editor.
+		void publish( );
+		void publish_opened( );
+		void publish_places( );
+
+		// what they work out from the model first.
+		void prepare( );
+		void prepare_sections( );
+		void prepare_places( );
+		void restart_countdowns( );
+
+		// the keyboard: page_keys.cpp. what takes the keys before the rows, what Escape ends, and the focus.
+		bool trial_key( std::int32_t key );
+		bool busy( ) const noexcept;
+		void row_key( std::int32_t key, bool shift );
+		void escape( );
+		void move_focus( std::int32_t direction );
+
+		// the focused row: Left or Right (direction), Enter and Delete.
 		void change( std::int32_t direction, bool shift );
 		void activate( bool shift );
+		void reset_focused( bool shift );
 
-		// a key on the focused row when it is a client row: Settings acts
-		// on it. false for any other row.
+		// a key on the focused row when it is a client row: Settings acts on it. false for any other row.
 		bool client_key( std::int32_t key, bool shift );
 
-		// a press on a client row: the keyboard's focus goes there, without
-		// its ring, as on the page's own rows.
-		void press_client( setting_id_t setting );
-
-		// the shown page's client rows, as it opens.
-		void show_client_rows( );
-
-		// the next (1) or previous (-1) sub-section, past the page's ends
-		// to the next page.
+		// the next (1) or previous (-1) sub-section, past the page's ends to the next page.
 		void turn( std::int32_t direction );
 
-		// an option's row on these pages, opened as a search match is.
-		bool reveal_option( std::size_t option );
+		// a press on a client row: the keyboard's focus goes there, without its ring, as on the page's own.
+		void press_client( setting_id_t setting );
+
+		// the client's rows on a page: Settings lists them for the model, and shows them as the page opens.
+		void client_entries( page_t page, settings::search_add_fn_t add, void* sink ) const;
+		void show_client_rows( );
+
+		// an option's row (null for none), and opening the page there, as a search match is.
+		const option_row_t* row_of( std::int32_t option ) const noexcept;
+		bool                reveal_option( std::size_t option );
+		bool                go_to_setting( const std::string& name );
 
 		// how many sub-sections a page has.
 		std::int32_t sections_of( std::int32_t page ) const noexcept;
 
 		// a page's document was shown: which page it is, and its values.
 		void opened( );
+		void read_display_sizes( );
 
-		// capture_setting_bind's bind: its row on Controls, scrolled to and
-		// waiting for a key.
+		// capture_setting_bind's bind: its row on Controls, scrolled to and waiting for a key.
 		void take_pending_bind( );
+		bool page_showing( page_t page ) const noexcept;
 
-		// a page's rows for Settings' search, read as opening it does when
-		// no page was open yet.
+		// a page's rows for Settings' search, read as opening it does when no page was open yet.
 		void search_entries( page_t page, settings::search_add_fn_t add, void* sink );
+
+		// p2sr_options' answer to one command.
+		std::string run_command( const std::string& verb, int count, const char* name, const char* value );
 
 		GameOptionsModel          m_model;
 		owners_t                  m_owners{ };
@@ -223,25 +259,22 @@ namespace p2sr::game_options {
 		settings::SettingsScreen* m_settings{ };
 		ui_model_t                m_handle{ invalid_model };
 
-		// the page showing; each page's document shows its own (its body's
-		// p2sr-screen), so it isn't bound.
+		// the page showing; each page's document shows its own (its body's p2sr-screen), so it isn't bound.
 		std::int32_t m_page{ };
 
-		// bound scalars. the sub-section highlighted, and where the list
-		// scrolls, are the navigation's ("subsection",
-		// SettingsScreen::bind_navigation).
+		// bound: the sub-section highlighted, and where the list scrolls, are the navigation's.
 		bool         m_capturing{ };
 		std::int32_t m_highlight{ -1 };
 
-		// the keyboard's focus (an option id, -1 for none), and whether its
-		// ring shows: after a key moved it, not after a click.
+		// the keyboard's focus (an option id, -1 for none), and whether its ring shows: after a key moved
+		// it, not after a click.
 		std::int32_t m_focus{ -1 };
 		bool         m_focus_shown{ };
-		bool         m_editing{ };  // a text field has the focus: its keys are its own
 
-		// the undo bar and the new video mode's trial; each flip starts its
-		// countdown over (a new animation name restarts it), once per new
-		// edit or mode (the model's serials).
+		bool m_editing{ };  // a text field has the focus: its keys are its own
+
+		// the undo bar and the new video mode's trial; each flip starts its countdown over (a new animation
+		// name restarts it), once per new edit or mode (the model's serials).
 		std::uint32_t m_undo_serial{ };
 		std::uint32_t m_trial_serial{ };
 		bool          m_undo_shown{ };
@@ -250,11 +283,7 @@ namespace p2sr::game_options {
 		bool          m_trial_shown{ };
 		bool          m_trial_flip{ };
 
-		// each page's search source context: this screen and the page.
-		struct search_page_t {
-			GameOptionsScreen* m_screen;
-			page_t             m_page;
-		};
+		// each page's search source.
 		std::array< search_page_t, page_count > m_search_pages{ };
 
 		// capture_setting_bind's bind, until Controls shows.

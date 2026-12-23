@@ -4,22 +4,14 @@
 
 #include <cstddef>
 
-// where the settings list shows the client's rows: its pages, the
-// sections on each and their order, kept in this one place. Features keep
-// their own section names; the layout moves a section, or a single row,
-// under the section a player looks for. A section it doesn't name lands on
-// General after the named ones, so a row added later still shows. A mod's
-// rows go on the Mods page, which shows one mod's sections at a time.
-// The game's own pages (Video, Audio, Controls) can hold client sections too:
-// their documents show them after the game's options, in the list's
-// own row markup. Portable, no state.
+// where the settings list shows the client's rows: its pages, the sections on each and their order.
+// features keep their own section names; a section not named here lands on General, so a row added
+// later still shows. the game's own pages can hold client sections too, after the game's options.
 namespace p2sr::settings {
 	struct layout_page_t {
 		const char* m_id;     // stable, for the navigation and the sandbox
 		const char* m_label;  // as the navigation shows it
-		// a page with its own document, which shows its rows itself (SettingsScreen::show_page_rows): the game's own
-		// and Mods
-		bool m_game;
+		bool        m_game;   // it has its own document, which shows its rows itself: the game's own pages and Mods
 	};
 
 	// the list's pages, in the list's own order (the navigation's is
@@ -41,6 +33,12 @@ namespace p2sr::settings {
 	    { "session", "Session settings", true },
 	};
 	inline constexpr std::size_t layout_page_count{ sizeof( layout_pages ) / sizeof( layout_pages[ 0 ] ) };
+	inline constexpr std::size_t timer_page{ 0 };
+	inline constexpr std::size_t practice_page{ 1 };
+	inline constexpr std::size_t hud_page{ 2 };
+	inline constexpr std::size_t demos_page{ 3 };
+	inline constexpr std::size_t performance_page{ 4 };
+	inline constexpr std::size_t viewsnaps_page{ 5 };
 	inline constexpr std::size_t general_page{ 6 };
 	inline constexpr std::size_t mods_page{ 7 };
 	inline constexpr std::size_t video_page{ 8 };
@@ -53,12 +51,9 @@ namespace p2sr::settings {
 	inline constexpr std::size_t session_page{ 11 };
 	inline constexpr const char* session_page_id{ "session" };
 
-	// the navigation's order, by page id: the game's own settings first
-	// (Video, Audio, Controls), then the client's by how often a runner
-	// opens them, then the mods, General and About. It covers every page,
-	// the list's and the ones other features add (SettingsScreen::add_page),
-	// so a page is put in its place by adding its id here. A page with no
-	// id here goes before About. An id with no page is skipped.
+	// the navigation's order, by page id: the game's own settings, then the client's by how often a
+	// runner opens them, then the mods, General and About. a page with no id here goes before About; an
+	// id with no page is skipped.
 	inline constexpr const char* nav_order[]{
 	    "video",          "audio",       "controls",  "hud",  "timer",    "demos",   "practice", "triggers",
 	    "custom_actions", "performance", "viewsnaps", "mods", "modpacks", "general", "about",
@@ -85,6 +80,7 @@ namespace p2sr::settings {
 
 	// the groups of a shown section, in order; 0 for a section without.
 	std::size_t row_groups( const char* section, const row_group_t*& groups ) noexcept;
+
 	// whether a group of the section names the setting.
 	bool grouped( const char* section, const char* name ) noexcept;
 

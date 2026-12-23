@@ -4,14 +4,20 @@
 #include <cstring>
 #include <utility>
 
+// the Session settings panel's rows: finding them, and the values they have this session.
 namespace p2sr::settings {
+	// -- finding the rows --
+
 	bool route_row( const char* name ) noexcept {
 		return name && std::strncmp( name, route_rows_name, std::strlen( route_rows_name ) ) == 0;
 	}
 
 	bool hidden_row( const char* name ) noexcept {
-		return name && ( std::strcmp( name, "viewsnap_crazy_box" ) == 0 ||
-		                 std::strcmp( name, "viewsnap_secret_panel" ) == 0 || route_row( name ) );
+		if( !name )
+			return false;
+
+		return std::strcmp( name, "viewsnap_crazy_box" ) == 0 || std::strcmp( name, "viewsnap_secret_panel" ) == 0 ||
+		       route_row( name );
 	}
 
 	const session_row_t* find_session_row( const char* name ) noexcept {
@@ -53,6 +59,8 @@ namespace p2sr::settings {
 		}
 	}
 
+	// -- this session's values --
+
 	SessionRows::entry_t* SessionRows::find( setting_id_t setting ) noexcept {
 		for( entry_t& entry : m_values ) {
 			if( entry.m_setting == setting )
@@ -69,12 +77,14 @@ namespace p2sr::settings {
 	bool SessionRows::session( setting_id_t setting ) const noexcept {
 		const setting_info_t* info = m_config.info( setting );
 		const session_row_t*  row  = info ? find_session_row( info->m_name ) : nullptr;
+
 		return row && !row->m_kept && holds_stand_in( *info );
 	}
 
 	bool SessionRows::kept( setting_id_t setting ) const noexcept {
 		const setting_info_t* info = m_config.info( setting );
 		const session_row_t*  row  = info ? find_session_row( info->m_name ) : nullptr;
+
 		return row && row->m_kept;
 	}
 
@@ -83,6 +93,7 @@ namespace p2sr::settings {
 		return entry ? entry->m_value : m_config.saved( setting );
 	}
 
+	// the stand-in to the config, through whoever also stands in for rows.
 	void SessionRows::apply( setting_id_t setting ) {
 		if( m_arbiter )
 			m_arbiter( m_arbiter_context, setting );
@@ -99,18 +110,20 @@ namespace p2sr::settings {
 			entry->m_value = value;
 		else
 			m_values.push_back( { setting, value } );
+
 		apply( setting );
 		return true;
 	}
 
 	bool SessionRows::reset( setting_id_t setting ) {
-		const auto at = std::find_if( m_values.begin( ), m_values.end( ),
-		                              [ setting ]( const entry_t& entry ) { return entry.m_setting == setting; } );
+		const auto same = [ setting ]( const entry_t& entry ) { return entry.m_setting == setting; };
+		const auto at   = std::find_if( m_values.begin( ), m_values.end( ), same );
 		if( at == m_values.end( ) )
 			return false;
 
 		m_values.erase( at );
 		apply( setting );
+
 		return true;
 	}
 
@@ -127,9 +140,14 @@ namespace p2sr::settings {
 
 	void SessionRows::start( ) {
 		for( const session_row_t& row : session_rows ) {
-			const setting_id_t setting = row.m_kept ? invalid_setting : m_config.find( row.m_name );
-			if( setting != invalid_setting && session( setting ) &&
-			    m_config.saved( setting ) != m_config.info( setting )->m_default )
+			if( row.m_kept )
+				continue;
+
+			// one that has a saved value drops it.
+			const setting_id_t setting = m_config.find( row.m_name );
+			if( setting == invalid_setting || !session( setting ) )
+				continue;
+			if( m_config.saved( setting ) != m_config.info( setting )->m_default )
 				m_config.reset( setting );
 		}
 	}
