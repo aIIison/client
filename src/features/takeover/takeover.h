@@ -116,6 +116,14 @@ namespace p2sr::takeover {
 		void start( );
 		void stop( );
 
+		// the chamber picked in the Practice screen: its run is read before the level is there, until the screen looks
+		// away.
+		void look_ahead( const char* map, const robots_t& robots );
+		void look_away( );
+
+		// that chamber is about to start, and the run plays as soon as it does. false while there is no run to play.
+		bool start_ahead( );
+
 		// the Restart key while it is on: the lead-in again. false when the level has to load for that.
 		bool retry( );
 
@@ -145,6 +153,15 @@ namespace p2sr::takeover {
 		// why there is no run to take over from here; null when there is one.
 		const char* problem( ) const noexcept {
 			return m_problem;
+		}
+
+		// how far the run's demo got; and a number that changes when that, the problem or the points may.
+		ghost::demo_state_t demo_state( ) const noexcept {
+			return m_demo_state;
+		}
+
+		std::uint32_t revision( ) const noexcept {
+			return m_shown_revision;
 		}
 
 		// the points of the run on this map.
@@ -186,6 +203,7 @@ namespace p2sr::takeover {
 		void follow_run( const game_state_t& state );
 		void ask_for_run( );
 		void take_run( );
+		void changed( );
 		void no_run( const char* why );
 
 		// -- playing it --
@@ -193,6 +211,7 @@ namespace p2sr::takeover {
 		// from the lead-in where that is kept, else from the chamber's start.
 		void play_again( );
 		void restart_chamber( );
+		void wait_for_level( );
 
 		bool                       robots_changed( ) const;
 		void                       begin( std::int32_t level_tick );
@@ -243,6 +262,12 @@ namespace p2sr::takeover {
 		std::int32_t             m_run_ticks{ };  // the run's time
 		std::uint32_t            m_revision{ };
 		const char*              m_problem{ not_a_chamber };
+		ghost::demo_state_t      m_demo_state{ };
+		std::uint32_t            m_shown_revision{ };
+
+		// the chamber to read ahead, and the robots it would be played with; empty for none.
+		std::string m_ahead_map;
+		robots_t    m_ahead_robots;
 
 		// the run's tick the player is at, and those they take over on and the lead-in starts on. a target of -1 is
 		// theirs to pick.

@@ -52,7 +52,7 @@ src/
     boards/            leaderboard data, watching a run from the boards, the playback controls
     triggers/          split triggers: files, matching, editor, page and the sets we ship
     viewsnaps/         viewsnap routes: files, editor, page and the routes we ship
-    practice/          practice tools and the Practice screen
+    practice/          practice tools, and the Practice screen with its Takeover block
     recorded_partner/  a coop partner replayed from a demo
     takeover/          taking over from a recorded run: its points, playing up to one, the handover
     coop/              the link between two clients, the lobby, host swap, robot switch, chat

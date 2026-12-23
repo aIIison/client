@@ -527,6 +527,7 @@ p2sr_test_drive_adaptive $(if ($Drive -eq 'body') { 1 } else { 0 })
 p2sr_test_drive $driven
 $hold
 p2sr_wait 10
+p2sr_compare wr
 p2sr_practice_partner $($run.Map)
 p2sr_wait_event map_loaded 180
 p2sr_wait_event level_start 60

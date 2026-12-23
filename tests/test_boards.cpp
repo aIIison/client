@@ -837,6 +837,12 @@ namespace p2sr::tests {
 			                        leaderboard::source_t::new_boards,
 			                        static_cast< std::int64_t >( std::time( nullptr ) ) );
 
+			// nothing is picked yet. the second run would be yours, with both robots' demos.
+			const bool unpicked = !rig.m_boards.run_picked( "mp_coop_doors" ) &&
+			                      !rig.m_boards.own_pair_has_demos( "mp_coop_doors" );
+			const bool yours = rig.m_boards.be_row( "mp_coop_doors", 1 ) &&
+			                   rig.m_boards.own_pair_has_demos( "mp_coop_doors" );
+
 			// the first player of the second run was blue: they stay first.
 			rig.m_network.m_demo = coop_demo( robot_t::blue );
 			const bool blue      = rig.m_boards.compare( "mp_coop_doors", 1 ) &&
@@ -854,10 +860,13 @@ namespace p2sr::tests {
 			                   rig.m_boards.watch_video( "mp_coop_doors", 2, 0 ) &&
 			                   rig.m_log.m_url == "https://www.youtube.com/watch?v=video3";
 
-			if( !( blue && orange && stayed && moved ) )
-				std::printf( "  blue=%d orange=%d stayed=%d moved=%d\n", blue, orange, stayed, moved );
+			const bool picked = rig.m_boards.run_picked( "mp_coop_doors" );
 
-			return blue && orange && stayed && moved;
+			if( !( unpicked && yours && picked && blue && orange && stayed && moved ) )
+				std::printf( "  unpicked=%d yours=%d picked=%d blue=%d orange=%d stayed=%d moved=%d\n", unpicked, yours,
+				             picked, blue, orange, stayed, moved );
+
+			return unpicked && yours && picked && blue && orange && stayed && moved;
 		}
 
 		// a partner that can't come says so instead of being waited for: offline with nothing cached, until Retry

@@ -535,7 +535,8 @@ takes for the board's download, `<data>/demo_cache/board_<id>.dem`.
 
 - **It starts** on the Practice screen (Solo Co-op, practice mode), where **With recorded partner** is a coop
   chamber's default, and belongs to the player, not to one map: every coop map that loads arms the
-  partner for it, with the Board tab's run for that chamber, else the record.
+  partner for it, with the run the splits compare against on that chamber (the PB, the WR or the Board tab's). A PB
+  without both robots' demos, or no pick there, leaves the WR.
   A chamber without a demo of P's robot says so and plays without a partner.
 - **Next chamber** on the run-finished panel leaves the map for the menu first, which ends a session, so
   it starts the next chamber with a partner again (`left_to_menu`).

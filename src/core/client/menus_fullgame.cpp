@@ -182,6 +182,26 @@ namespace p2sr {
 		actions.m_set_player_robot = partner_callback< &recorded_partner::RecordedPartner::set_player_robot >;
 		actions.m_retry_partner    = boards_callback< &boards::Boards::retry_partner_demo >;
 
+		actions.m_takeover = practice_takeover_actions( );
+
+		return actions;
+	}
+
+	practice::takeover_actions_t MenusPart::practice_takeover_actions( ) const {
+		practice::takeover_actions_t actions{ };
+
+		actions.m_offered = menus_callback< &MenusPart::takeover_offered >;
+		actions.m_run     = menus_callback< &MenusPart::takeover_run >;
+		actions.m_retry   = boards_callback< &boards::Boards::retry_partner_demo >;
+
+		// the takeover's own part.
+		actions.m_revision  = run_callback< &RunPart::m_takeover, &takeover::Takeover::revision >;
+		actions.m_start     = run_callback< &RunPart::m_takeover, &takeover::Takeover::start_ahead >;
+		actions.m_look_away = run_callback< &RunPart::m_takeover, &takeover::Takeover::look_away >;
+
+		// what the splits compare against is what it plays.
+		actions.m_compare = run_callback< &RunPart::m_timer, &timer::Timer::set_comparison >;
+
 		return actions;
 	}
 
@@ -189,9 +209,10 @@ namespace p2sr {
 		// its sessions come back to the Practice screen.
 		m_cm_finish.set_chamber_list( cm::chamber_list_t::practice );
 
-		// practice, without the recorded partner of an earlier start.
+		// practice, without the recorded partner or takeover of an earlier start.
 		m_client->set_mode( run_mode_t::practice );
 		m_client->coop( ).m_recorded_partner.stop( );
+		m_client->run( ).m_takeover.stop( );
 
 		// a coop map outside a coop session starts as Solo Co-op.
 		if( cm::practice_solo_coop( map, m_client->game_state( ).m_coop_role ) )
@@ -218,11 +239,12 @@ namespace p2sr {
 	// a session that follows its chamber changes.
 	bool MenusPart::practice_with_recorded_partner( const char* map ) {
 		m_cm_finish.set_chamber_list( cm::chamber_list_t::practice );
+		m_client->run( ).m_takeover.stop( );
 
 		return m_client->coop( ).start_partner( map );
 	}
 
-	// the run the partner would play: the one chosen on the Board tab, else the WR.
+	// the run the partner would play: the one the splits compare against.
 	void MenusPart::partner_run( const char* map, practice::partner_run_t& run ) {
 		recorded_partner::RecordedPartner& partner = m_client->coop( ).m_recorded_partner;
 
@@ -230,17 +252,48 @@ namespace p2sr {
 		run.m_player = partner.player_robot( );
 		run.m_demo   = partner.demo( map );
 
-		// do the boards know the run's time and players?
+		// its time and players, once the boards know them.
 		timer::board_run_t board{ };
-
-		if( !m_boards.board_run( map, timer::comparison_t::board_run, board ) )
-			return;
+		m_client->run( ).describe_run( map, board );
 
 		run.m_ticks = board.m_ticks;
 		copy_text( run.m_runners, board.m_label );
 	}
 
 	std::uint32_t MenusPart::partner_revision( ) const {
-		return m_boards.revision( ) + m_boards.runs_revision( );
+		return m_boards.revision( ) + m_boards.runs_revision( ) + m_client->run( ).m_timer.revision( );
+	}
+
+	// in run mode too: starting it switches to practice.
+	bool MenusPart::takeover_offered( ) const {
+		return m_client->feature_available( feature_t::takeover ) && m_client->feature( feature_t::takeover ) != 0;
+	}
+
+	void MenusPart::takeover_run( const char* map, bool partner, practice::takeover_run_t& run ) {
+		RunPart&   part = m_client->run( );
+		const bool coop = cm::coop_map( map );
+
+		// a recorded partner plays the other robot, else both are the player's.
+		takeover::robots_t robots{ };
+
+		if( coop ) {
+			robots.m_slot = m_client->coop( ).m_recorded_partner.player_robot( ) == robot_t::orange ? 1 : 0;
+			robots.m_both = !partner;
+		}
+
+		// its points are read from now on.
+		part.m_takeover.look_ahead( map, robots );
+		run.m_problem = part.m_takeover.problem( );
+		run.m_demo    = part.m_takeover.demo_state( );
+
+		// which run it is, and which there are.
+		run.m_comparison   = ghost::race_comparison( part.run_to_play( map ) );
+		run.m_pb_offered   = !coop || m_boards.own_pair_has_demos( map );
+		run.m_pick_offered = m_boards.run_picked( map );
+
+		timer::board_run_t described{ };
+		part.describe_run( map, described );
+		run.m_ticks = described.m_ticks;
+		copy_text( run.m_runners, described.m_label );
 	}
 }

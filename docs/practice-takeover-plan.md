@@ -264,16 +264,23 @@ that needs no signature.
 (`RunStartHold`). There the state is made a lead-in before the wait is over, as in single player.
 
 **Takeover in Solo Co-op, as built** (`src/features/takeover/`, `tests/game/takeover_coop.ps1`):
-- **With a recorded partner** it plays the other half of the partner's run, whatever the splits compare against: two
-  runs don't fit together. The partner is Exact while the run plays (`Replay::keep_in_step`). At the handover what the
+- **With a recorded partner** it plays the other half of the partner's run: two runs don't fit together. The partner is
+  Exact while the run plays (`Replay::keep_in_step`). At the handover what the
   runner had done by then counts as done, and it goes on by the player's Partner timing.
 - **Without one** both robots play the compared run, each its own demo, and both are the player's at the handover: they
-  start with the robot they controlled and may switch. A run without both demos is refused. So is a local PB: its demo
-  is one file, which isn't read for both robots.
+  start with the robot they controlled and may switch. A run without both demos is refused, but a PB without them
+  leaves the WR; a local PB's demo is one file, which isn't read for both robots.
 - **Switch robot** is refused while the run plays, so no savestate of a lead-in has the wrong robot at the controls.
 - The partner's clock is kept with the lead-in's state, beside the player's nine slots.
 - Measured on `mp_coop_doors` and `mp_coop_fling_3`, as either robot: 10 retries and a full restart hand over on the
   run's tick (a frame of two ticks can make it one early), 3 units off at most, and the partner is on the same tick.
+
+**Set up in the main menu, as built** (`src/features/practice/takeover_card.*`, `tests/game/takeover_menu.ps1`):
+- The Practice screen's Takeover block picks the start, the run, the point and the lead-in, in the settings the rest
+  uses. `Takeover::look_ahead` reads the picked chamber's run while no level is there, in Run mode too; `start_ahead`
+  makes the level's first start a takeover. Start does nothing, and says why, while that run can't be played.
+- The run is `RunPart::run_to_play`, for a loaded map or not. On a map that isn't loaded the local PB is the newest PB
+  demo recorded here, as the timer knows only its own map.
 
 ## Issues
 

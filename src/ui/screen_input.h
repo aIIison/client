@@ -15,6 +15,8 @@ namespace p2sr::ui_key {
 	inline constexpr std::int32_t a{ 12 };
 	inline constexpr std::int32_t b{ 13 };
 	inline constexpr std::int32_t c{ 14 };
+	inline constexpr std::int32_t d{ 15 };
+	inline constexpr std::int32_t e{ 16 };
 	inline constexpr std::int32_t f{ 17 };
 	inline constexpr std::int32_t g{ 18 };
 	inline constexpr std::int32_t h{ 19 };
@@ -26,6 +28,7 @@ namespace p2sr::ui_key {
 	inline constexpr std::int32_t p{ 27 };
 	inline constexpr std::int32_t r{ 29 };
 	inline constexpr std::int32_t s{ 30 };
+	inline constexpr std::int32_t t{ 31 };
 	inline constexpr std::int32_t v{ 33 };
 	inline constexpr std::int32_t w{ 34 };
 	inline constexpr std::int32_t x{ 35 };

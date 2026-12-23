@@ -11,6 +11,7 @@
 #include "ui.h"
 #include "ui_bind.h"
 #include "menus/screen_shared.h"
+#include "takeover_card.h"
 
 #include <array>
 #include <atomic>
@@ -79,6 +80,9 @@ namespace p2sr::practice {
 
 		// start the map as m_start does, then open its trigger editor; null: no button.
 		bool ( *m_edit_triggers )( void* context, const char* map, bool challenge ){ };
+
+		// a start with a takeover; all null: none is offered.
+		takeover_actions_t m_takeover{ };
 	};
 
 	class PracticeScreen {
@@ -135,17 +139,17 @@ namespace p2sr::practice {
 
 		void set_badge( const run_mode::badge_t& badge );
 
-		// keyboard: Up/Down the chamber, Left/Right the chapter, Tab the
-		// start (alone or with a recorded partner) while both are offered,
-		// Enter starts it, Escape goes back to the menu.
+		// keyboard: the arrows pick the chamber and chapter, C is the Challenge mode switch, Enter starts, Escape goes
+		// back. for a recorded partner Tab picks the start, P the robot you play, E its timing, and D downloads a
+		// failed demo again. the takeover has its own (TakeoverCard::key).
 		void key( std::int32_t key );
 
 		void select_chapter( std::size_t chapter );
 		void select_map( std::int32_t index );
 
-		// the selected map the way the start choice says: with a recorded
-		// partner when it is chosen and offered and the Challenge mode switch
-		// is on, else alone.
+		// the selected map the way the card says: with a recorded partner when it is chosen and offered and the
+		// Challenge mode switch is on, else alone. a chosen takeover goes on as the level starts; while its run can't
+		// be played nothing starts.
 		bool start( );
 
 		// the selected map alone, in practice.
@@ -175,6 +179,11 @@ namespace p2sr::practice {
 
 		const partner_run_t& partner_run( ) const noexcept {
 			return m_partner_run;
+		}
+
+		// the Takeover block.
+		TakeoverCard& takeover( ) noexcept {
+			return m_takeover;
 		}
 
 		// the Challenge mode switch: maps start in challenge mode while on.
@@ -212,6 +221,7 @@ namespace p2sr::practice {
 
 		// builds the rows and the card from the selection, and shows them.
 		void build( );
+		void build_choices( );
 		void build_partner( );
 		void publish( );
 		void remember_map( );
@@ -271,6 +281,7 @@ namespace p2sr::practice {
 		bool            m_challenge{ };    // the Challenge mode switch
 		screen_badge_t  m_badge;
 		ChamberBackdrop m_backdrop;  // its picture
+		TakeoverCard    m_takeover;
 
 		// its recorded partner.
 		std::int32_t  m_partner{ };  // 1: the selected map offers one

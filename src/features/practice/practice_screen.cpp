@@ -104,6 +104,9 @@ namespace p2sr::practice {
 		if( m_sources.m_config )
 			add_settings( *m_sources.m_config );
 
+		m_takeover.install(
+		    { m_sources.m_ui, m_sources.m_config, m_sources.m_actions.m_takeover, m_sources.m_actions.m_context } );
+
 		// the document and the values it shows.
 		Ui& ui  = *m_sources.m_ui;
 		m_model = ui.create_model( model_name );
@@ -138,6 +141,7 @@ namespace p2sr::practice {
 		model_binder_t bind{ ui, m_model, this };
 		bind.also( m_badge.bind( ui, m_model ) );
 		bind.also( m_backdrop.bind( ui, m_model ) );
+		bind.also( m_takeover.bind( m_model ) );
 
 		// the card of the selected map, and the switch.
 		bind.value( "subtitle", m_subtitle );
@@ -306,6 +310,9 @@ namespace p2sr::practice {
 		if( m_open )
 			remember_map( );
 
+		if( m_open )
+			m_takeover.look_away( );
+
 		Ui* shown_in = m_installed && m_open ? m_sources.m_ui : nullptr;
 		hide_screen( shown_in, m_sources.m_events, screen_id, member_callback< &PracticeScreen::on_frame >, this );
 		m_open = false;
@@ -373,8 +380,16 @@ namespace p2sr::practice {
 		const bool                offered = asked && actions.m_partner_offered( actions.m_context );
 
 		m_partner = offered ? 1 : 0;
-		build_partner( );
+		build_choices( );
 		publish( );
+	}
+
+	// how the selected map is started: its recorded partner, and its takeover beside it.
+	void PracticeScreen::build_choices( ) {
+		build_partner( );
+
+		const cm_map_t* map = selected_map( );
+		m_takeover.show( map ? map->m_file : nullptr, m_challenge, m_partner != 0 && m_with_partner != 0 );
 	}
 
 	// the partner's run on the selected map: who, how fast, and its demo.
@@ -449,7 +464,21 @@ namespace p2sr::practice {
 	// ---- starting it ----------------------------------------------------------------
 
 	bool PracticeScreen::start( ) {
-		return m_partner != 0 && m_with_partner != 0 ? start_partner( ) : start_alone( );
+		const bool  take_over = m_takeover.chosen( );
+		const char* problem   = take_over ? m_takeover.run( ).m_problem : nullptr;
+
+		if( problem ) {
+			toast( problem );
+			return false;
+		}
+
+		const bool started = m_partner != 0 && m_with_partner != 0 ? start_partner( ) : start_alone( );
+
+		// the level is on its way, and the run plays as it starts.
+		if( started && take_over )
+			m_takeover.start( );
+
+		return started;
 	}
 
 	bool PracticeScreen::start_alone( ) {
@@ -480,7 +509,7 @@ namespace p2sr::practice {
 		if( m_sources.m_config && m_challenge_setting != invalid_setting )
 			m_sources.m_config->set_toggle( m_challenge_setting, challenge );
 
-		build_partner( );
+		build_choices( );
 		publish( );
 	}
 
@@ -490,7 +519,7 @@ namespace p2sr::practice {
 			return;
 
 		actions.m_set_player_robot( actions.m_context, robot );
-		build_partner( );
+		build_choices( );
 		publish( );
 	}
 
@@ -549,6 +578,7 @@ namespace p2sr::practice {
 		if( m_sources.m_config && m_with_partner_setting != invalid_setting )
 			m_sources.m_config->set_toggle( m_with_partner_setting, partner );
 
+		build_choices( );
 		publish( );
 		return true;
 	}
@@ -563,7 +593,7 @@ namespace p2sr::practice {
 			return;
 
 		config->set_text( setting, exact ? "strict" : "adaptive" );
-		build_partner( );
+		build_choices( );
 		publish( );
 	}
 
@@ -573,11 +603,14 @@ namespace p2sr::practice {
 			return;
 
 		actions.m_retry_partner( actions.m_context );
-		build_partner( );
+		build_choices( );
 		publish( );
 	}
 
 	void PracticeScreen::key( std::int32_t key ) {
+		if( m_takeover.key( key ) )
+			return;
+
 		const std::size_t row = selected_row( );
 
 		switch( key ) {
@@ -608,6 +641,24 @@ namespace p2sr::practice {
 				set_start_partner( m_with_partner == 0 );
 
 			break;
+		case ui_key::c:
+			toggle_challenge( );
+			break;
+		case ui_key::p:
+			if( m_partner != 0 && m_challenge )
+				set_player_robot( m_player_orange ? robot_t::blue : robot_t::orange );
+
+			break;
+		case ui_key::e:
+			if( m_challenge )
+				set_partner_exact( !m_partner_exact );
+
+			break;
+		case ui_key::d:
+			if( m_partner_run.m_demo == recorded_partner::demo_state_t::failed )
+				retry_partner( );
+
+			break;
 		case ui_key::escape:
 			close( );
 			break;
@@ -633,9 +684,11 @@ namespace p2sr::practice {
 		const practice_actions_t& actions = m_sources.m_actions;
 		const bool                watched = m_partner != 0 && actions.m_partner_revision;
 		if( watched && actions.m_partner_revision( actions.m_context ) != m_partner_revision ) {
-			build_partner( );
+			build_choices( );
 			changed = true;
 		}
+
+		changed = m_takeover.tick( ) || changed;
 
 		if( changed )
 			publish( );

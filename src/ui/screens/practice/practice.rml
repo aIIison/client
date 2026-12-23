@@ -3,6 +3,8 @@
 	<title>Practice</title>
 	<link type="text/template" href="../../theme/screen.rml"/>
 	<link type="text/template" href="../../theme/run_badge.rml"/>
+	<link type="text/template" href="../../theme/dropdown.rml"/>
+	<link type="text/template" href="../../theme/number_field.rml"/>
 	<link type="text/rcss" href="../../theme/backdrop.rcss"/>
 	<link type="text/rcss" href="../../theme/browser.rcss"/>
 	<!--
@@ -19,6 +21,11 @@
 		timing (partner_exact), shown while the partner has its
 		setting. With the Challenge mode switch off (challenge) the start is
 		alone and one line stands in for all of it but the choice.
+		The Takeover block (takeover) is built the same way: its start choice
+		(take_over), then the run (takeover_run is timer::comparison_t: 0 the
+		PB, 2 the WR, 3 the one picked on the board), the point and the
+		lead-in, each a list of one row for the theme's templates. Its lines
+		about the run stand in for the partner's: the two play the same one.
 	-->
 	<style>
 		.col-file {
@@ -97,6 +104,11 @@
 		.partner-demo.trouble {
 			color: #FF9A4D;
 		}
+
+		/* a control's key, beside its label. */
+		.setting-label .kbd {
+			margin-left: 8dp;
+		}
 	</style>
 </head>
 <body template="p2sr-screen" data-model="practice" data-event-keydown="key(ev.key_identifier)">
@@ -151,7 +163,7 @@
 			</div>
 			<span class="note">Noclip, bookmarks and the other practice tools work here. Attempts don’t count as runs.</span>
 			<div class="setting" data-event-click="toggle_challenge()">
-				<div class="setting-text"><span class="setting-label">Challenge mode</span><span class="setting-description">The chamber timer and splits</span></div>
+				<div class="setting-text"><span class="setting-label">Challenge mode<span class="kbd">C</span></span><span class="setting-description">The chamber timer and splits</span></div>
 				<div class="toggle" data-class-on="challenge"><div class="toggle-knob"/></div>
 			</div>
 
@@ -167,31 +179,75 @@
 				</div>
 				<div class="column partner swap" data-class-hidden="!challenge">
 					<div class="setting">
-						<div class="setting-text"><span class="setting-label">You play</span><span class="setting-description">The partner plays the other robot</span></div>
+						<div class="setting-text"><span class="setting-label">You play<span class="kbd">P</span></span><span class="setting-description">The partner plays the other robot</span></div>
 						<div class="segmented">
 							<div class="segment" data-class-selected="!player_orange" data-event-click="robot(0)">Blue</div>
 							<div class="segment" data-class-selected="player_orange" data-event-click="robot(1)">Orange</div>
 						</div>
 					</div>
 					<div class="setting swap" data-class-hidden="!partner_timing_offered">
-						<div class="setting-text"><span class="setting-label">Partner timing</span><span class="setting-description">Adaptive: the partner has a body. It waits for what it needs from you, and you can block it. Exact: its recording, tick for tick.</span></div>
+						<div class="setting-text"><span class="setting-label">Partner timing<span class="kbd">E</span></span><span class="setting-description">Adaptive: it waits for what it needs from you, and you can block it. Exact: its recording, tick for tick.</span></div>
 						<div class="segmented">
 							<div class="segment" data-class-selected="!partner_exact" data-event-click="timing(0)">Adaptive</div>
 							<div class="segment" data-class-selected="partner_exact" data-event-click="timing(1)">Exact</div>
 						</div>
 					</div>
-					<div class="stat-line"><span>Run</span><span class="partner-value" data-class-empty="!partner_known">{{ partner_runners }}</span></div>
-					<div class="stat-line"><span>Time</span><span class="stat-line-value" data-class-empty="!partner_timed">{{ partner_time }}</span></div>
+					<div class="column partner swap" data-class-hidden="take_over">
+						<div class="stat-line"><span>Run</span><span class="partner-value" data-class-empty="!partner_known">{{ partner_runners }}</span></div>
+						<div class="stat-line"><span>Time</span><span class="stat-line-value" data-class-empty="!partner_timed">{{ partner_time }}</span></div>
+						<div class="stat-line">
+							<span>Demo</span>
+							<div class="row partner-status">
+								<span class="partner-value partner-demo" data-class-ready="partner_state == 2" data-class-trouble="partner_state &gt;= 3">{{ partner_demo }}</span>
+								<span class="kbd swap" data-class-hidden="partner_state != 4">D</span>
+								<div class="button compact swap" data-class-hidden="partner_state != 4" data-event-click="retry()">Retry download</div>
+							</div>
+						</div>
+					</div>
+					<span class="note swap" data-class-hidden="take_over">In Solo Co-op challenge mode, the other robot replays the run.</span>
+				</div>
+				<span class="note swap" data-class-hidden="challenge">A recorded partner needs challenge mode.</span>
+			</div>
+
+			<!-- the takeover: a run plays up to a point, then the player goes on -->
+			<div class="column partner swap" data-class-hidden="!takeover">
+				<span class="eyebrow">Takeover</span>
+				<div class="setting">
+					<div class="setting-text"><span class="setting-label">Start<span class="kbd">T</span></span><span class="setting-description">A run plays up to a point, then you go on</span></div>
+					<div class="segmented">
+						<div class="segment" data-class-selected="!take_over" data-event-click="start_at(0)">From the beginning</div>
+						<div class="segment" data-class-selected="take_over" data-class-disabled="!challenge" data-event-click="start_at(1)">Take over</div>
+					</div>
+				</div>
+				<div class="column partner swap" data-class-hidden="!take_over">
+					<div class="setting">
+						<div class="setting-text"><span class="setting-label">Run<span class="kbd">R</span></span><span class="setting-description">Your splits compare with it too</span></div>
+						<div class="segmented">
+							<div class="segment" data-class-selected="takeover_run == 0" data-class-disabled="!takeover_pb" data-event-click="takeover_compare(0)">PB</div>
+							<div class="segment" data-class-selected="takeover_run == 2" data-event-click="takeover_compare(2)">WR</div>
+							<div class="segment" data-class-selected="takeover_run == 3" data-class-disabled="!takeover_pick" data-event-click="takeover_compare(3)">Board run</div>
+						</div>
+					</div>
+					<div class="setting">
+						<div class="setting-text"><span class="setting-label">Take over at<span class="kbd">PgUp</span><span class="kbd">PgDn</span></span><span class="setting-description">Your point: when you press the Take over key</span></div>
+						<div data-for="row : takeover_points" data-class-disabled="!takeover_ready"><template src="p2sr-dropdown"/></div>
+					</div>
+					<div class="setting">
+						<div class="setting-text"><span class="setting-label">Lead-in<span class="kbd">L</span></span><span class="setting-description">Seconds before the point</span></div>
+						<div data-for="row : takeover_lead_ins"><template src="p2sr-number-field"/></div>
+					</div>
+					<div class="stat-line"><span>Runner</span><span class="partner-value" data-class-empty="!takeover_known">{{ takeover_runners }}</span></div>
+					<div class="stat-line"><span>Time</span><span class="stat-line-value" data-class-empty="!takeover_timed">{{ takeover_time }}</span></div>
 					<div class="stat-line">
 						<span>Demo</span>
 						<div class="row partner-status">
-							<span class="partner-value partner-demo" data-class-ready="partner_state == 2" data-class-trouble="partner_state &gt;= 3">{{ partner_demo }}</span>
-							<div class="button compact swap" data-class-hidden="partner_state != 4" data-event-click="retry()">Retry download</div>
+							<span class="partner-value partner-demo" data-class-ready="takeover_ready" data-class-trouble="takeover_state &gt;= 3">{{ takeover_demo }}</span>
+							<span class="kbd swap" data-class-hidden="takeover_state != 4">D</span>
+							<div class="button compact swap" data-class-hidden="takeover_state != 4" data-event-click="takeover_retry()">Retry download</div>
 						</div>
 					</div>
-					<span class="note">In Solo Co-op challenge mode, the other robot replays the run.</span>
 				</div>
-				<span class="note swap" data-class-hidden="challenge">A recorded partner needs challenge mode.</span>
+				<span class="note swap" data-class-hidden="challenge">A takeover needs challenge mode.</span>
 			</div>
 
 			<!-- the card's buttons -->

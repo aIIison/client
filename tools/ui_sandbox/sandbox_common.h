@@ -129,6 +129,7 @@ namespace p2sr::sandbox {
 
 		// --practice partner [state]: Doors with a recorded partner's demo in that state
 		std::string m_practice_partner;
+		std::string m_practice_takeover;
 		bool        m_demos{ };
 
 		// --gpu nvidia|amd [off|on|boost]: the GPU Video's latency rows pretend the game has; none
