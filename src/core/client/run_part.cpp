@@ -148,6 +148,10 @@ namespace p2sr {
 		sources.m_ask_host    = link_callback< &coop::Link::request_restart >;
 		sources.m_ask_context = m_client;
 
+		// an attempt a takeover started doesn't restart by itself.
+		sources.m_taken_over         = run_callback< &RunPart::m_takeover, &takeover::Takeover::on >;
+		sources.m_taken_over_context = m_client;
+
 		// where it says why it can't.
 		sources.m_print         = &console_print_line;
 		sources.m_toast         = &show_toast< toast_t::info >;

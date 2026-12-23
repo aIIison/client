@@ -42,6 +42,10 @@ namespace p2sr::tests {
 				demo.m_moments.push_back( moment );
 			}
 
+			demos::demo_usercmd_t last{ };
+			last.m_tick = run_start + ticks;
+			demo.m_commands.push_back( last );
+
 			return demo;
 		}
 
@@ -356,6 +360,17 @@ namespace p2sr::tests {
 			return good == read;
 		}
 
+		// a demo cut short has no point after its last input: the run doesn't get there.
+		bool test_cut_short( ) {
+			replay_demo_t demo = walking_run( );
+			add_portal( demo, 200, 1 );
+			add_portal( demo, 400, 2 );
+			demo.m_commands.back( ).m_tick = run_start + 300;
+
+			return all_match( find_points( demo, run_ticks, nullptr, 0 ),
+			                  { { 200, point_kind_t::portal, "Blue portal" } } );
+		}
+
 		constexpr test_t tests[]{
 		    { "run points names", test_names },
 		    { "run points coop portals", test_coop_portals },
@@ -367,6 +382,7 @@ namespace p2sr::tests {
 		    { "run points stop in the elevator", test_stop_in_elevator },
 		    { "run points near portals", test_near_portals },
 		    { "run points most", test_most_points },
+		    { "run points cut short", test_cut_short },
 		    { "run points board demos", test_board_demos },
 		};
 	}

@@ -27,6 +27,7 @@ namespace p2sr::takeover {
 		struct found_t {
 			std::int32_t               m_run_start;
 			std::int32_t               m_final_ticks;
+			std::int32_t               m_last_input;
 			std::vector< run_point_t > m_points;
 
 			void add( point_kind_t kind, std::int32_t tick, const char* name ) {
@@ -34,6 +35,10 @@ namespace p2sr::takeover {
 
 				// before the run, at its very start, or too near its end.
 				if( ticks <= 0 || ticks > m_final_ticks - end_ticks )
+					return;
+
+				// a demo cut short: the run doesn't get there.
+				if( tick > m_last_input )
 					return;
 
 				run_point_t point{ };
@@ -237,7 +242,10 @@ namespace p2sr::takeover {
 
 	std::vector< run_point_t > find_points( const replay_demo_t& demo, std::int32_t final_ticks, const split_t* splits,
 	                                        std::size_t split_count ) {
-		found_t found{ demo.m_run_start, final_ticks, {} };
+		if( demo.m_commands.empty( ) )
+			return { };
+
+		found_t found{ demo.m_run_start, final_ticks, demo.m_commands.back( ).m_tick, {} };
 
 		// everything that happens in the run.
 		add_splits( found, splits, split_count );

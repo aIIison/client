@@ -51,6 +51,7 @@ namespace p2sr {
 		sources.m_guest_follows = tools_part_callback< &ToolsPart::guest_follows_mode >;
 		sources.m_splitscreen   = tools_part_callback< &ToolsPart::splitscreen_session >;
 		sources.m_row           = tools_part_callback< &ToolsPart::row_on >;
+		sources.m_run_plays     = run_callback< &RunPart::m_takeover, &takeover::Takeover::plays >;
 
 		// instant savestates, and what comes back with one besides the game.
 		sources.m_instant         = tools_part_callback< &ToolsPart::request_savestate >;

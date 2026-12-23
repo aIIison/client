@@ -16,11 +16,14 @@ namespace p2sr::takeover {
 
 	namespace {
 		// the run plays this many times as fast up to the lead-in, when there is at least this much of it, in ticks.
-		constexpr const char*  hurry_commands{ "sv_cheats 1; host_timescale 10" };
+		constexpr const char*  hurry_command{ "host_timescale 10" };
 		constexpr std::int32_t worth_hurrying{ static_cast< std::int32_t >( ticks_per_second ) };
 
 		// the cover starts to fade out this long before the lead-in, so all of that is in view.
 		constexpr std::int32_t uncover_ticks{ static_cast< std::int32_t >( ticks_per_second ) / 4 };
+
+		// a map command may set challenge mode only once the level runs: by this far into the run it has.
+		constexpr std::int32_t challenge_ticks{ static_cast< std::int32_t >( ticks_per_second ) / 4 };
 
 		// what the line says while the player is to pick the moment.
 		constexpr const char* pick_moment{ "Press Take over to take the controls" };
@@ -167,13 +170,14 @@ namespace p2sr::takeover {
 	void Takeover::end( const char* why ) {
 		stop( );
 		m_sources.m_toast( m_sources.m_replay.m_context, why );
+		console_detail( "[p2sr] takeover: %s\n", why );
 	}
 
 	void Takeover::play_again( ) {
 		m_phase = phase_t::restarting;
 
 		if( !m_sources.m_restart( m_sources.m_replay.m_context ) )
-			stop( );
+			end( "The chamber couldn't restart, so the takeover ended." );
 	}
 
 	// -- the run --
@@ -192,8 +196,8 @@ namespace p2sr::takeover {
 		// is it the run asked for last?
 		const std::uint32_t revision = m_sources.m_run_revision( m_sources.m_replay.m_context );
 
-		const bool  chamber = state.m_challenge_mode && state.m_coop_role == coop_role_t::none;
-		const char* map     = chamber ? state.m_map : "";
+		const bool  alone = state.m_challenge_mode && state.m_coop_role == coop_role_t::none;
+		const char* map   = alone && !state.m_demo_playback ? state.m_map : "";
 
 		if( revision != m_revision || m_map != map ) {
 			m_revision = revision;
@@ -284,7 +288,7 @@ namespace p2sr::takeover {
 
 		follow_run( *event.m_state );
 
-		if( m_phase == phase_t::hurrying || m_phase == phase_t::playing )
+		if( plays( ) )
 			play( *event.m_state, event.m_frame_time );
 	}
 
@@ -292,8 +296,8 @@ namespace p2sr::takeover {
 		if( !on( ) || m_phase == phase_t::reading )
 			return;
 
-		// every start of the chamber plays the run again, another map ends it.
-		if( event.m_map && m_map == event.m_map )
+		// every start of the chamber plays the run again. another map ends it, and so does a demo of this one.
+		if( event.m_map && m_map == event.m_map && !m_sources.m_state->m_demo_playback )
 			begin( event.m_tick );
 		else
 			stop( );
@@ -365,12 +369,20 @@ namespace p2sr::takeover {
 	}
 
 	void Takeover::hurry( ) {
+		void* context = m_sources.m_replay.m_context;
+
+		// nobody should see it, and the game's speed is a cheat: without either the run plays as it was.
+		if( !m_sources.m_can_cover( context ) || !m_sources.m_cheats_on( context ) ) {
+			show_run( );
+			return;
+		}
+
 		m_phase = phase_t::hurrying;
 
-		if( !m_sources.m_cvar( m_sources.m_replay.m_context, "host_timescale", m_timescale ) )
+		if( !m_sources.m_cvar( context, "host_timescale", m_timescale ) )
 			m_timescale = 1.0f;
 
-		run( hurry_commands );
+		run( hurry_command );
 	}
 
 	void Takeover::end_hurry( ) {
@@ -387,8 +399,37 @@ namespace p2sr::takeover {
 		m_phase = phase_t::playing;
 	}
 
+	// false when the run can't go on, which it says.
+	bool Takeover::can_play( const game_state_t& state ) {
+		if( !state.m_challenge_mode && m_tick - m_replay.demo( ).m_run_start > challenge_ticks ) {
+			end( not_a_chamber );
+			return false;
+		}
+
+		// it would die there each time.
+		if( player_died( ) ) {
+			end( "You died while the run played, so the takeover ended." );
+			return false;
+		}
+
+		return true;
+	}
+
+	bool Takeover::player_died( ) const {
+		constexpr std::int32_t player_entity{ 1 };
+
+		const recorded_partner::replay_sources_t& game = m_sources.m_replay;
+		std::int64_t                              life{ };
+
+		// 0 is alive.
+		return game.m_field && game.m_field( game.m_context, player_entity, "m_lifeState", life ) && life != 0;
+	}
+
 	// one frame of the run in the player's hands.
 	void Takeover::play( const game_state_t& state, float frame_time ) {
+		if( !can_play( state ) )
+			return;
+
 		void* context = m_sources.m_replay.m_context;
 
 		// where our game has them, then where the run was.
@@ -410,7 +451,9 @@ namespace p2sr::takeover {
 
 		m_tick = m_replay.player_tick( state.m_tick );
 
-		if( m_phase == phase_t::hurrying && m_tick >= m_lead_in - uncover_ticks )
+		// it comes into view for the lead-in, or when the HUD goes off and the cover with it.
+		if( m_phase == phase_t::hurrying &&
+		    ( m_tick >= m_lead_in - uncover_ticks || !m_sources.m_can_cover( context ) ) )
 			show_run( );
 
 		// the game runs two ticks a frame, so the point may lie between this one and the next.

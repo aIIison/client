@@ -141,8 +141,11 @@ nowhere**; issue 2 measures it, as it lengthens the first restart.
   at 0 the player has control. No sound in the first version.
 - **After it** the HUD's timer, splits and delta go on against the run. The gap is 0 at the handover, so the delta is
   what the player won or lost from that point. The line shows the tries and the best gap for the point.
-- While a takeover is on, **Restart** and auto-restart retry from the point. It ends with the button,
-  a map change, or leaving Practice.
+- While a takeover is on, **Restart** retries from the point, and auto-restart waits: the attempt's time is the run's.
+  It ends with the button, a map change, leaving Practice, a demo of the chamber, the chamber out of challenge mode, or
+  when the player dies while the run plays.
+- While the run plays, the practice tools (savestates, bookmarks, noclip, timescale, segment loops) say to wait.
+- With the HUD off there is no cover, so the run plays up to the point at its own speed.
 - A run without a demo says so in the section's note. A PB has one when it was recorded (`feature_auto_demos`); the
   index keeps PB demos for ever (`demos::to_prune`).
 

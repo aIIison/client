@@ -1,7 +1,8 @@
 #!/usr/bin/env pwsh
 # Takeovers in single player: the WR's run of each chamber plays up to one of its points and hands the player over,
 # then up to a point of the player's own, picked with the key, and up to that again after a restart. Prints how far
-# the game was from the run at each handover, and exits 1 when one is missing or further off than -Units.
+# the game was from the run at each handover. Then the player dies while the run plays, which has to end the takeover.
+# Exits 1 when a handover is missing or further off than -Units, or the takeover goes on after the death.
 #
 #   pwsh tests/game/takeover.ps1
 #   pwsh tests/game/takeover.ps1 -Maps sp_a2_trust_fling -Point 4 -Demos <folder of board_<id>.dem>
@@ -41,7 +42,12 @@ function Read-Takeovers([string]$Map) {
 
     # and the same again.
     $lines += 'echo HANDOVER again', 'p2sr_takeover', 'p2sr_wait_event level_start 60', 'p2sr_wait_seconds 8'
-    $lines += 'getpos', 'p2sr_mode run', 'p2sr_wait 10', 'p2sr_status', 'p2sr_pass'
+    $lines += 'getpos'
+
+    # nothing of the player is saved while the run plays, and their death ends it.
+    $lines += 'echo HANDOVER death', 'p2sr_takeover', 'p2sr_wait_event level_start 60', 'p2sr_wait_seconds 1'
+    $lines += 'p2sr_bookmark save 1', 'kill', 'p2sr_wait_event level_start 60', 'p2sr_wait_seconds 8', 'p2sr_status'
+    $lines += 'p2sr_mode run', 'p2sr_wait 10', 'p2sr_status', 'p2sr_pass'
 
     $data = Join-Path ([IO.Path]::GetTempPath()) ('p2sr-test-data-' + [guid]::NewGuid().ToString('N'))
     New-Item -ItemType Directory -Force -Path (Join-Path $data 'demo_cache') | Out-Null
@@ -70,6 +76,8 @@ $log = foreach ($map in $Maps) { Read-Takeovers $map }
 
 # the handover each part ended with.
 $handovers = @{}
+$deaths = @{}
+$refusals = @{}
 $map = ''
 $part = ''
 foreach ($line in $log) {
@@ -78,6 +86,8 @@ foreach ($line in $log) {
     elseif ($part -and $line -match 'takeover: yours at run tick (\d+) \((.+), \d+ into the run\), our game ([\d.]+)') {
         $handovers["$map $part"] = @{ Tick = [int]$Matches[1]; Name = $Matches[2]; Off = [double]$Matches[3] }
     }
+    elseif ($line -match 'takeover: You died') { $deaths[$map] = $true }
+    elseif ($line -match 'bookmarks: wait until') { $refusals[$map] = $true }
 }
 
 $failed = 0
@@ -91,6 +101,12 @@ foreach ($map in $Maps) {
         if ($handover.Off -gt $Units -or $moved) { ++$failed }
         Write-Host "$map ${part}: tick $($handover.Tick) ($($handover.Name)), $($handover.Off) units off"
     }
+
+    # the player died before the point, so there is no handover.
+    $ended = $deaths[$map] -and -not $handovers["$map death"]
+    if (-not $ended) { ++$failed }
+    if (-not $refusals[$map]) { ++$failed }
+    Write-Host "$map death: takeover ended $([bool]$ended), bookmark refused $([bool]$refusals[$map])"
 }
-if ($failed) { Write-Host "FAIL: $failed handovers"; exit 1 }
+if ($failed) { Write-Host "FAIL: $failed checks"; exit 1 }
 Write-Host 'PASS'

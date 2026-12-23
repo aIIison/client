@@ -108,6 +108,8 @@ namespace p2sr {
 		ghost::demo_state_t          local_pb_demo( const char* map, std::string& path, std::int32_t& ticks ) const;
 		std::uint32_t                takeover_revision( ) const;
 		bool                         restart_for_takeover( );
+		bool                         cheats_for_takeover( );
+		bool                         can_cover_takeover( ) const;
 		void                         show_takeover_state( );
 		bool                         switch_takeover( );
 

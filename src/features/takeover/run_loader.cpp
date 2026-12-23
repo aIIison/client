@@ -2,7 +2,9 @@
 
 #include "boards/board_runs.h"
 #include "files.h"
+#include "vector_maths.h"
 
+#include <algorithm>
 #include <array>
 #include <cstring>
 #include <system_error>
@@ -10,6 +12,61 @@
 
 namespace p2sr::takeover {
 	namespace {
+		using recorded_partner::replay_demo_t;
+
+		// -- is it whole? --
+
+		bool finite_path( const std::vector< demos::demo_moment_t >& path ) noexcept {
+			return std::all_of( path.begin( ), path.end( ), []( const demos::demo_moment_t& moment ) {
+				return finite( moment.m_position ) && finite( moment.m_velocity ) && finite( moment.m_angles );
+			} );
+		}
+
+		// what the player does: where they look, how they move and how fast they are.
+		bool finite_player( const replay_demo_t& demo ) noexcept {
+			for( const demos::demo_usercmd_t& one : demo.m_commands ) {
+				const demos::usercmd_t& command = one.m_command;
+				const vector_t          moves{ command.m_forward, command.m_side, command.m_up };
+
+				if( !finite( command.m_angles ) || !finite( moves ) )
+					return false;
+			}
+
+			for( const demos::runner_state_t& state : demo.m_runner_states ) {
+				if( !finite( state.m_velocity ) )
+					return false;
+			}
+
+			return finite_path( demo.m_moments );
+		}
+
+		// the objects and portals that are put where the run had them.
+		bool finite_objects( const replay_demo_t& demo ) noexcept {
+			for( const recorded_partner::partner_held_t& held : demo.m_held ) {
+				if( !finite_path( held.m_path ) || !finite_path( held.m_coming ) )
+					return false;
+			}
+
+			for( const recorded_partner::partner_drop_t& drop : demo.m_drops ) {
+				if( !finite_path( drop.m_path ) )
+					return false;
+			}
+
+			for( const recorded_partner::partner_fall_t& fall : demo.m_falls ) {
+				if( !finite_path( fall.m_path ) )
+					return false;
+			}
+
+			for( const demos::gate_t& gate : demo.m_gates ) {
+				if( !finite( gate.m_position ) || !finite( gate.m_angles ) )
+					return false;
+			}
+
+			return true;
+		}
+
+		// -- its points --
+
 		// the splits come from the demo itself, played through the chamber's split triggers.
 		void find_run_points( const run_file_t& file, loaded_run_t& run ) {
 			std::array< split_t, max_store_splits > splits{ };
@@ -42,6 +99,10 @@ namespace p2sr::takeover {
 
 		if( !recorded_partner::read_replay( data, bytes.size( ), 0, file.m_ticks, run.m_demo ) )
 			return unreadable;
+
+		// the game would take any number for the player's place.
+		if( !finite_player( run.m_demo ) || !finite_objects( run.m_demo ) )
+			return "This run's demo is broken.";
 
 		// is it a run of this chamber?
 		if( std::strcmp( run.m_demo.m_map, file.m_map.c_str( ) ) != 0 )

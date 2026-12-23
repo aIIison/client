@@ -34,8 +34,9 @@ namespace p2sr::takeover {
 	};
 
 	struct takeover_sources_t {
-		Events* m_events;
-		Config* m_config;
+		Events*             m_events;
+		Config*             m_config;
+		const game_state_t* m_state;
 
 		// the engine's side of the player it plays; its context is every callback's here.
 		recorded_partner::replay_sources_t m_replay;
@@ -50,6 +51,10 @@ namespace p2sr::takeover {
 		// an engine console variable as a number; false when it isn't there.
 		bool ( *m_cvar )( void* context, const char* name, float& value );
 
+		// what a hurry needs: sv_cheats on, which leaving Practice puts back, and a HUD that shows the cover.
+		bool ( *m_cheats_on )( void* context );
+		bool ( *m_can_cover )( void* context );
+
 		// the demo of the compared run on a map and that run's time, and a number that changes when the answer may.
 		ghost::demo_state_t ( *m_run_demo )( void* context, const char* map, std::string& path, std::int32_t& ticks );
 		std::uint32_t ( *m_run_revision )( void* context );
@@ -58,7 +63,7 @@ namespace p2sr::takeover {
 		const char* m_user_data;
 		std::string ( *m_game_root )( );
 
-		// lets the game run on and restarts the chamber; false when it can't, which it says itself.
+		// lets the game run on and restarts the chamber; false when it can't.
 		bool ( *m_restart )( void* context );
 
 		// what the player sees: the HUD, the row and button in Session settings, and a short message.
@@ -95,6 +100,11 @@ namespace p2sr::takeover {
 
 		bool on( ) const noexcept {
 			return m_phase != phase_t::off;
+		}
+
+		// the run has the controls: what the game holds of the player is only lent to it.
+		bool plays( ) const noexcept {
+			return m_phase == phase_t::hurrying || m_phase == phase_t::playing;
 		}
 
 		// why there is no run to take over from here; null when there is one.
@@ -146,6 +156,8 @@ namespace p2sr::takeover {
 		void end_hurry( );
 		void show_run( );
 		void play( const game_state_t& state, float frame_time );
+		bool can_play( const game_state_t& state );
+		bool player_died( ) const;
 		void hand_over( const player_state_t& player );
 		void show( );
 		void hide( );

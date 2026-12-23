@@ -8,6 +8,7 @@
 #include "part_callbacks.h"
 #include "settings/session_rows.h"
 #include "settings_part.h"
+#include "tools_part.h"
 
 #include <array>
 #include <cstdint>
@@ -34,9 +35,14 @@ namespace p2sr {
 		sources.m_run_start_waits = engine_callback< &EngineBridge::run_start_waits >;
 		sources.m_cvar            = member_callback< &Client::game, &GamePart::variable_value >;
 
+		// what lets it hurry.
+		sources.m_cheats_on = run_callback< &RunPart::cheats_for_takeover >;
+		sources.m_can_cover = run_callback< &RunPart::can_cover_takeover >;
+
 		// what it follows, and the run.
 		sources.m_events       = &m_client->events( );
 		sources.m_config       = &m_client->config( );
+		sources.m_state        = &m_client->game_state( );
 		sources.m_run_demo     = run_callback< &RunPart::takeover_demo >;
 		sources.m_run_revision = run_callback< &RunPart::takeover_revision >;
 		sources.m_user_data    = m_client->user_data( ).c_str( );
@@ -103,6 +109,15 @@ namespace p2sr {
 	// started from the pause menu, the game has to run first.
 	bool RunPart::restart_for_takeover( ) {
 		return m_client->menus( ).resume_game( ) && m_restart.request( );
+	}
+
+	bool RunPart::cheats_for_takeover( ) {
+		return m_client->tools( ).m_practice_tools.cheats_on( nullptr, nullptr );
+	}
+
+	// the cover is part of the HUD, which the player may have switched off.
+	bool RunPart::can_cover_takeover( ) const {
+		return m_client->hud( ).m_takeover_hud.installed( ) && m_client->feature_active( feature_t::hud );
 	}
 
 	// the section's button is Stop while it is on; setting it lays the rows out again, with the run's points.

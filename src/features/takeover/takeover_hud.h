@@ -24,6 +24,10 @@ namespace p2sr::takeover {
 		bool install( Ui& ui, hud::HudRegistry& registry );
 		void remove( );
 
+		bool installed( ) const noexcept {
+			return m_registry != nullptr;
+		}
+
 		// every frame while the run plays: only what changed is formatted.
 		void show( const takeover_view_t& view );
 

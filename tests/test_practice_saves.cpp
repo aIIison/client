@@ -223,6 +223,50 @@ namespace p2sr::tests {
 			return engine.m_commands.size( ) == 2 && engine.said( "switched off" );
 		}
 
+		// while a takeover's run plays the player, neither a savestate nor a bookmark is saved or loaded.
+		bool test_practice_run_plays( ) {
+			fake_engine_t engine;
+			Events        events;
+			Config        config;
+			copy_text( engine.m_state.m_map, "sp_a1_intro3" );
+			engine.m_mode = run_mode_t::practice;
+
+			practice_sources_t sources = fake_sources( engine, events, config );
+			sources.m_instant          = fake_engine_t::instant;
+
+			Practice practice;
+
+			if( !practice.install( sources ) )
+				return false;
+
+			const char* const actions[]{ "save_savestate", "load_savestate", "save_bookmark", "load_bookmark" };
+
+			// one of each is there to load.
+			practice.action( "save_savestate" );
+			Practice::instant_done( &practice, instant_done_t{ false, 1, true, 40.0, 1024, "" } );
+			practice.action( "save_bookmark" );
+			engine.m_commands.clear( );
+			engine.m_toasts.clear( );
+
+			engine.m_run_plays = true;
+
+			for( const char* const action : actions )
+				practice.action( action );
+
+			if( !engine.m_commands.empty( ) || !engine.m_teleports.empty( ) || engine.m_toasts.size( ) != 4 ||
+			    engine.m_toasts[ 0 ] != "savestates: wait until the takeover gives you the controls" )
+				return false;
+
+			// the player has the controls.
+			engine.m_run_plays = false;
+
+			for( const char* const action : actions )
+				practice.action( action );
+
+			return engine.m_commands == std::vector< std::string >{ "instant save 1", "instant load 1" } &&
+			       engine.m_teleports.size( ) == 1;
+		}
+
 		// the client's answer in a start without instant savestates.
 		const char* needs_instant( void* context ) {
 			return static_cast< fake_engine_t* >( context )->m_timescale == 1.0f ? nullptr
@@ -490,6 +534,7 @@ namespace p2sr::tests {
 		    { "practice split zone loop", test_practice_split_loop },
 		    { "practice tools savestates", test_practice_savestates },
 		    { "practice instant savestates", test_practice_instant_savestates },
+		    { "practice while a run plays", test_practice_run_plays },
 		    { "practice tools segment", test_practice_segment },
 		};
 	}
