@@ -4,12 +4,9 @@
 
 namespace p2sr::sdk {
 
-	// Source's CFunctor as the material system's call queue and its frame jobs use it (docs/re/world_overlay.md): a VMT
-	// of AddRef, Release, the destructors and operator( ). derived_t implements Run( ), which is what the engine runs.
-	// there is no virtual destructor, because it would add slots.
-	//
-	// the queue takes a reference of its own and releases the caller's before it returns. the last Release calls
-	// Released( ), which deletes derived_t; a functor that is kept and queued again has a Released( ) of its own.
+	// Source's CFunctor as the call queue and frame jobs use it (docs/re/world_overlay.md); derived_t implements
+	// Run( ). it has no virtual destructor, which would add slots. the queue takes its own reference and releases the
+	// caller's; the last Release calls Released( ), which deletes derived_t unless it has one of its own.
 	template < typename derived_t >
 	class Functor {
 	public:

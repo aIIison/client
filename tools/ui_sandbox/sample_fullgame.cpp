@@ -58,7 +58,7 @@ namespace p2sr::sandbox {
 			return false;
 
 		// a run 2.32 behind after Portal Carousel, now in Portal Gun.
-		m_state.m_interval_per_tick = 1.0f / 60.0f;
+		m_state.m_interval_per_tick = default_interval_per_tick;
 		play( "sp_a1_intro1", 100, 100 + 21150 );
 		play( "sp_a1_intro2", 0, 1657 );
 		std::snprintf( m_state.m_map, sizeof( m_state.m_map ), "sp_a1_intro3" );

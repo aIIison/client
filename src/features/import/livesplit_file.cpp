@@ -4,6 +4,7 @@
 #include "files.h"
 #include "store.h"
 #include "store_schema.h"
+#include "text.h"
 
 #include <algorithm>
 #include <cstdio>
@@ -87,9 +88,7 @@ namespace p2sr::livesplit_import {
 			}
 
 			void skip_space( ) noexcept {
-				while( m_at < m_text.size( ) && ( m_text[ m_at ] == ' ' || m_text[ m_at ] == '\t' ||
-				                                  m_text[ m_at ] == '\r' || m_text[ m_at ] == '\n' ) )
-					++m_at;
+				m_at = std::min( m_text.find_first_not_of( " \t\r\n", m_at ), m_text.size( ) );
 			}
 
 			// past the next end, false when there is none.
@@ -125,9 +124,11 @@ namespace p2sr::livesplit_import {
 			}
 
 			static bool name_character( char character ) noexcept {
-				return ( character >= 'a' && character <= 'z' ) || ( character >= 'A' && character <= 'Z' ) ||
-				       ( character >= '0' && character <= '9' ) || character == '_' || character == '-' ||
-				       character == '.' || character == ':';
+				const char lower  = lowercase( character );
+				const bool letter = lower >= 'a' && lower <= 'z';
+				const bool digit  = character >= '0' && character <= '9';
+
+				return letter || digit || std::string_view{ "_-.:" }.find( character ) != std::string_view::npos;
 			}
 
 			bool name( std::string& out ) {
@@ -458,7 +459,12 @@ namespace p2sr::livesplit_import {
 		text = trimmed( text );
 
 		// is it the one shape LiveSplit writes?
-		if( text.size( ) != 19 || text[ 2 ] != '/' || text[ 5 ] != '/' || text[ 10 ] != ' ' )
+		if( text.size( ) != 19 )
+			return false;
+
+		const bool slashes = text[ 2 ] == '/' && text[ 5 ] == '/';
+
+		if( !slashes || text[ 10 ] != ' ' )
 			return false;
 
 		char iso[ 20 ]{ };

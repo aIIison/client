@@ -163,7 +163,7 @@ namespace p2sr::triggers {
 			if( rule.m_kind == rule_kind_t::entity )
 				return read_entity_option( key, value, rule );
 
-			return has_zone( rule.m_kind ) ? read_zone_option( key, value, rule ) : option_t::unknown;
+			return uses_zone( rule.m_kind ) ? read_zone_option( key, value, rule ) : option_t::unknown;
 		}
 
 		// one sar_speedrun_cc_rule of the category set.
@@ -392,7 +392,7 @@ namespace p2sr::triggers {
 				if( rule.m_has_parameter )
 					out += " " + cfg_word( "parameter=" + rule.m_parameter );
 			}
-			else if( has_zone( rule.m_kind ) ) {
+			else if( uses_zone( rule.m_kind ) ) {
 				out += vector_option( "center", rule.m_zone.m_center );
 				out += vector_option( "size", rule.m_zone.m_size );
 				out += " angle=" + format_decimal( rule.m_zone.m_angle );

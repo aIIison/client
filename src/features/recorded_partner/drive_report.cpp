@@ -278,6 +278,13 @@ namespace p2sr::recorded_partner {
 			motion.m_turn      = static_cast< float >( std::sqrt( turn / steps ) );
 		}
 
+		// the run's view turned faster than turning_speed from one frame to another.
+		bool run_turned( const frame_sample_t& from, const frame_sample_t& to ) noexcept {
+			const float time = to.m_time - from.m_time;
+
+			return time > 0.0f && view_apart( to.m_run_view, from.m_run_view ) / time > turning_speed;
+		}
+
 		// the run's view turned faster than turning_speed over the step of
 		// 1/motion_rate s before frames[ first ] and the one after
 		// frames[ last ]: a still view between them was in a turn, not at
@@ -295,13 +302,7 @@ namespace p2sr::recorded_partner {
 				++after;
 
 			// did the run turn on both sides?
-			const auto turning = [ & ]( std::size_t from, std::size_t to ) {
-				const float time = frames[ to ].m_time - frames[ from ].m_time;
-				return time > 0.0f &&
-				       view_apart( frames[ to ].m_run_view, frames[ from ].m_run_view ) / time > turning_speed;
-			};
-
-			return turning( before, first ) && turning( last, after );
+			return run_turned( frames[ before ], frames[ first ] ) && run_turned( frames[ last ], frames[ after ] );
 		}
 
 		// frame to frame: a still stretch between two turning frames, while

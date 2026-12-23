@@ -11,12 +11,9 @@
 
 namespace p2sr {
 
-	// the engine side of the mod API's console (mods/mod_loader.h). game thread only; names arrive with the mod id
-	// prefix already added. a mod's commands become engine ConCommands through the bridge's registry, all answered by
-	// one dispatcher.
-	//
-	// a mod's cvar is a value the client keeps behind a ConCommand of its name, which prints it without an argument and
-	// sets it with one. that keeps the engine's ConVar layout and allocator out of mod code.
+	// the engine side of the mod API's console (mods/mod_loader.h): a mod's commands and cvars are ConCommands with one
+	// dispatcher, their names already prefixed with the mod id. a cvar's value stays in the client, so mod code never
+	// sees the engine's ConVar layout or allocator. game thread only.
 	class EngineModConsole final : public mods::ModConsole {
 	public:
 		static constexpr std::size_t max_arguments{ 64 };  // CCommand's own limit

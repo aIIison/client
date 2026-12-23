@@ -232,8 +232,8 @@ namespace p2sr::settings {
 		bool show_page_rows( const char* id, const page_slot_t* slots, std::size_t count, const char* owner = nullptr );
 
 		// whether a mod has rows.
-		bool has_rows( const char* owner ) const {
-			return m_page_model.has_rows( owner );
+		bool any_rows( const char* owner ) const {
+			return m_page_model.any_rows( owner );
 		}
 
 		// a page's rows for its own search and focus order (SettingsModel::search_entries).

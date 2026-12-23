@@ -477,8 +477,10 @@ namespace p2sr::livesplit_import {
 		// the page shown.
 		page_t& page = *m_pages[ m_page ];
 		// is there such a segment and split?
-		if( !page.m_category || segment >= page.m_match.size( ) || split < skipped ||
-		    split >= static_cast< std::int32_t >( page.m_route.m_count ) )
+		if( !page.m_category || segment >= page.m_match.size( ) )
+			return false;
+
+		if( split < skipped || split >= static_cast< std::int32_t >( page.m_route.m_count ) )
 			return false;
 
 		// a split goes to one segment: the one that had it is skipped.

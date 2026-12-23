@@ -19,19 +19,12 @@
 #include <utility>
 #include <vector>
 
-// the store behind Store (store.h): what store.cpp, store_worker.cpp,
-// store_imports.cpp and store_cache.cpp share.
-//
-// the game thread never touches the disk. a write copies its record into a pooled job and appends it to the
-// queue; the lock is held only for that copy, and in steady state nothing allocates.
-//
-// one worker thread owns the database connection. it takes the whole queue at once and writes it in one
-// transaction, each job in its own savepoint, then bumps the revision. a committed batch survives the process
-// dying (WAL, synchronous=normal); an abrupt exit loses only the jobs still queued, a few milliseconds' worth.
-//
-// reads copy out of an in-memory cache. only the worker changes it (mod_set updates its own map directly), and
-// never holds its lock while SQLite runs. cached_response is the exception: it is for the network worker, waits
-// until the queue has drained and reads through a second connection.
+// the store behind Store (store.h): what store.cpp, store_worker.cpp, store_imports.cpp and store_cache.cpp share.
+// the game thread never touches the disk: it queues writes for one worker thread and reads from memory.
+
+// reads copy out of an in-memory cache. only the worker changes it (mod_set updates its own map directly), and never
+// holds its lock while SQLite runs. cached_response is the exception: it is for the network worker, waits until the
+// queue has drained and reads through a second connection.
 
 namespace p2sr {
 	struct Store::impl_t {
@@ -95,6 +88,14 @@ namespace p2sr {
 			std::unique_ptr< import_t >        m_import;           // board_import only
 			std::unique_ptr< splits_data_t >   m_splits_import;    // splits_import only
 			std::unique_ptr< attempts_data_t > m_attempts_import;  // attempts_import only
+
+			// what store.cpp fills them with.
+			void set_attempt( const attempt_t& attempt, const split_t* splits, std::size_t split_count,
+			                  const split_t& finish );
+			void set_response( const char* key, const char* body, std::size_t size, std::int64_t fetched_at );
+			void set_mod_value( const char* mod_id, const char* key, const char* value );
+			void set_board_import( const char* category, std::unique_ptr< import_t > import );
+			void set_removed_import( const char* source, const char* category );
 		};
 
 		// what is known about one chamber in one category.
@@ -270,12 +271,15 @@ namespace p2sr {
 			return find_chamber( m_cache, map, category );
 		}
 
-		// queue a write; dropped when the store isn't open. store.cpp
+		// queue a write: fill copies it into a pooled job, and the lock is held only for that copy. dropped when the
+		// store isn't open. store.cpp
 		template < typename fill_t >
 		void enqueue( job_kind_t kind, const fill_t& fill );
 		void wait_for_writes( );
 
-		// everything from here on runs on the worker thread.
+		// everything from here on runs on the worker thread, which owns the database connection. a committed batch
+		// survives the process dying (WAL, synchronous=normal); an abrupt exit loses only the jobs still queued, a few
+		// milliseconds' worth.
 
 		// store_worker.cpp: the thread, the database and what the player's own play writes.
 		void run( );
@@ -283,7 +287,7 @@ namespace p2sr {
 		void open_reader( );
 		void close_database( );
 		void prune_board_cache( );
-		void write_batch( );
+		void write_batch( );  // the whole queue in one transaction, each job in its own savepoint
 		bool write( const job_t& job );
 		bool write_session( const job_t& job );
 		bool write_attempt( const job_t& job );

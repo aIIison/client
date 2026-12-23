@@ -1,3 +1,8 @@
+#!/usr/bin/env pwsh
+# Formats the C++ with clang-format 19.1.5; -Check changes nothing and fails on a difference or a line over
+# 120 columns.
+#
+#   pwsh scripts/format.ps1 [-Check]
 param(
     [switch]$Check
 )
@@ -12,6 +17,8 @@ if (-not $IsLinux) {
     $candidates += @(Get-ChildItem 'C:\Program Files\Microsoft Visual Studio\2022\*\VC\Tools\Llvm\bin\clang-format.exe' `
         -ErrorAction SilentlyContinue | ForEach-Object FullName)
 }
+
+# the first candidate of exactly that version.
 $clangFormatPath = $null
 $found = @()
 foreach ($candidate in $candidates) {

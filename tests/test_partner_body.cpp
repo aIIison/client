@@ -45,7 +45,6 @@ namespace p2sr::tests {
 		using recorded_partner::floor_there;
 		using recorded_partner::floor_under;
 		using recorded_partner::grounded;
-		using recorded_partner::hull_half;
 		using recorded_partner::in_time;
 		using recorded_partner::jump_reach;
 		using recorded_partner::mark_trips;

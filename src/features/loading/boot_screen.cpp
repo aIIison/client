@@ -270,7 +270,10 @@ namespace p2sr::loading {
 		m_events = &events;
 		m_model  = ui.create_model( model_name );
 
-		return m_model != invalid_model && ui.bind_decimal( m_model, "bar", &m_bar ) &&
+		if( m_model == invalid_model )
+			return false;
+
+		return ui.bind_decimal( m_model, "bar", &m_bar ) &&
 		       ui.bind_text( m_model, "caption", m_caption, sizeof( m_caption ) ) &&
 		       ui.add_screen( screen_id, document );
 	}

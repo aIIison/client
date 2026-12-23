@@ -16,13 +16,9 @@ namespace p2sr {
 		struct engine_signatures_t;
 	}
 
-	// draws the world overlay against the scene's depth (docs/re/world_overlay.md). without the patched call it is
-	// drawn whole over the picture, and p2sr_status says why.
-	//
-	// CViewRender::RenderView draws the world and its entities, then calls DrawViewModels, which clears the depth while
-	// the player holds something. there the game thread projects the shapes with this view's own matrix, and a queued
-	// call has the render thread draw them against the depth the scene left. the UI shows that drawing when it presents
-	// (ScreenLines::show).
+	// draws the world overlay against the scene's depth (docs/re/world_overlay.md), at the DrawViewModels call, which
+	// clears that depth: the game thread projects the shapes there, a queued call draws them on the render thread, and
+	// the UI shows the result (ScreenLines::show). without the patch it is drawn whole, and p2sr_status says why.
 	class SceneDepth {
 	public:
 		// the game thread, inside a 3D view: a frame of the world drawing (ScreenLines::begin) filled for this view, or

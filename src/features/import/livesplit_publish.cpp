@@ -143,11 +143,13 @@ namespace p2sr::livesplit_import {
 				std::snprintf( start, sizeof( start ), " (%s)", choice->m_name );
 
 			// "5.00 in" for a run already going, "at -1.50" for a countdown.
-			const bool countdown = run.m_offset_ticks < 0;
+			const bool  countdown = run.m_offset_ticks < 0;
+			const char* before    = countdown ? "at -" : "";
+			const char* after     = countdown ? "" : " in";
 			std::snprintf(
 			    m_warning, sizeof( m_warning ),
-			    "LiveSplit starts this run %s%s%s; the client starts it at %s%s. Times are imported unchanged.",
-			    countdown ? "at -" : "", file_start, countdown ? "" : " in", here, start );
+			    "LiveSplit starts this run %s%s%s; the client starts it at %s%s. Times are imported unchanged.", before,
+			    file_start, after, here, start );
 		}
 	}
 

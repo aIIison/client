@@ -19,12 +19,9 @@ namespace p2sr {
 		class IMaterialSystem;
 	}
 
-	// the engine side of modpacks (docs/re/modpacks.md): VPKs mounted at the head of the file system's VPK list, and
-	// the reload of what changed. every relative open searches that list before any folder, so a mounted VPK wins over
-	// the game's own files and its DLC.
-	//
-	// nothing is hooked; it calls the engine's own functions. game thread only, never per frame, and never while a load
-	// runs.
+	// the engine side of modpacks (docs/re/modpacks.md): mounts VPKs at the head of the file system's list, which every
+	// relative open searches before any folder, and reloads what changed. it hooks nothing. game thread only, never per
+	// frame or while a load runs.
 	class AssetMounts {
 	public:
 		using contains_fn_t = bool ( * )( void* context, const char* name );
@@ -66,12 +63,9 @@ namespace p2sr {
 		// rest of the frame, as for mat_reloadmaterial, so its render thread opens no file.
 		void settle( );
 
-		// picks what ReloadFilesInList reloads out of the files contains( name ) is true for (docs/re/modpacks.md "A
-		// texture's handles"). a material's own files always reload.
-		//
-		// a loaded texture reloads only when textures reload in place (mark_materials), because a material that doesn't
-		// reload keeps the texture's old shader API handles in its command buffers. otherwise it stays as it is and
-		// counts as skipped.
+		// picks what ReloadFilesInList reloads of the files contains( name ) is true for: every material, but a loaded
+		// texture only when textures reload in place (mark_materials), else it counts as skipped. a material left alone
+		// would keep the texture's old handles (docs/re/modpacks.md "A texture's handles").
 		class ReloadGate {
 		public:
 			ReloadGate( contains_fn_t contains, void* context, bool textures ) noexcept

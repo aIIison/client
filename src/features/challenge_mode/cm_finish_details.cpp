@@ -197,6 +197,9 @@ namespace p2sr::cm {
 		std::size_t                                        count{ };
 		std::uint32_t                                      scripts{ };
 
+		// did the run just set this PB? its demo is on this computer.
+		const bool new_pb_here = m_view.m_new_pb && m_can_watch && !m_picking;
+
 		for( std::size_t i = 0; i < m_board_count; ++i ) {
 			const auto  at    = m_first + static_cast< std::int32_t >( i );
 			const auto& place = m_list.m_places[ static_cast< std::size_t >( at ) ];
@@ -205,8 +208,8 @@ namespace p2sr::cm {
 			row         = finish_row( place, *entries, m_pb );
 			row.m_place = at;
 
-			// the run that just set this PB: its demo is on this computer.
-			if( row.m_you && !m_picking && m_view.m_new_pb && row.m_ticks == m_view.m_ticks && m_can_watch ) {
+			// the row of that run.
+			if( new_pb_here && row.m_you && row.m_ticks == m_view.m_ticks ) {
 				row.m_run      = true;
 				row.m_has_demo = true;
 			}

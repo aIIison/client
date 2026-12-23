@@ -369,8 +369,8 @@ namespace p2sr::practice {
 
 		// can it be played with a recorded partner?
 		const practice_actions_t& actions = m_sources.m_actions;
-		const bool                offered = coop && actions.m_start_partner && actions.m_partner_offered &&
-		                     actions.m_partner_offered( actions.m_context );
+		const bool                asked   = coop && actions.m_start_partner && actions.m_partner_offered;
+		const bool                offered = asked && actions.m_partner_offered( actions.m_context );
 
 		m_partner = offered ? 1 : 0;
 		build_partner( );

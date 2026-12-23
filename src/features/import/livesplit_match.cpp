@@ -33,12 +33,12 @@ namespace p2sr::livesplit_import {
 		// the hub a coop run comes back to before each course.
 		constexpr const char* coop_hub{ "mp_coop_lobby_3" };
 
-		bool alphanumeric( char lowercased ) noexcept {
-			return ( lowercased >= 'a' && lowercased <= 'z' ) || ( lowercased >= '0' && lowercased <= '9' );
-		}
-
 		bool digit( char character ) noexcept {
 			return character >= '0' && character <= '9';
+		}
+
+		bool alphanumeric( char lowercased ) noexcept {
+			return digit( lowercased ) || ( lowercased >= 'a' && lowercased <= 'z' );
 		}
 
 		// lowercase letters and digits only: "Laser vs. Turret" is "laservsturret".
@@ -253,6 +253,16 @@ namespace p2sr::livesplit_import {
 			return std::find( list.begin( ), list.end( ), word ) != list.end( );
 		}
 
+		// a word that only a coop category has.
+		bool names_coop( const std::vector< std::string >& list ) {
+			for( const char* word : { "coop", "cooperative", "amc", "course", "courses" } ) {
+				if( contains_word( list, word ) )
+					return true;
+			}
+
+			return false;
+		}
+
 		// first directly followed by second.
 		bool joined_words( const std::vector< std::string >& list, const char* first, const char* second ) {
 			for( std::size_t index = 0; index + 1 < list.size( ); ++index ) {
@@ -268,10 +278,8 @@ namespace p2sr::livesplit_import {
 			const std::vector< std::string > list = words( name );
 
 			// coop or single player, the glitch rule, and the chapter or course.
-			const bool solo = contains_word( list, "solo" );
-			const bool coop = solo || contains_word( list, "coop" ) || joined_words( list, "co", "op" ) ||
-			                  contains_word( list, "cooperative" ) || contains_word( list, "amc" ) ||
-			                  contains_word( list, "course" ) || contains_word( list, "courses" );
+			const bool solo    = contains_word( list, "solo" );
+			const bool coop    = solo || names_coop( list ) || joined_words( list, "co", "op" );
 			const bool no_sla  = contains_word( list, "nosla" ) || joined_words( list, "no", "sla" );
 			const bool sla     = !no_sla && contains_word( list, "sla" );
 			int        chapter = number_after( list, "chapter" );

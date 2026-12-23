@@ -18,6 +18,7 @@ $folder = Join-Path (
 ) (
     "p2sr-test-cm-cheat-mark-" + [guid]::NewGuid().ToString('N').Substring(0, 8)
 )
+
 # the client's detail lines, on through every restart (+p2sr_setting_on lets go at one).
 . (Join-Path $repo 'scripts/lib/test_settings.ps1')
 New-Item -ItemType Directory -Force -Path $folder | Out-Null
@@ -42,12 +43,14 @@ foreach ($line in $lines) {
     if (-not $steps.ContainsKey($name)) { $steps[$name] = @() }
     $steps[$name] += $line
 }
+
 function Get-Count([string]$Step, [string]$Pattern) { @($steps[$Step] | Where-Object { $_ -match $Pattern }).Count }
 function Test-Mark([string]$Step, [string]$Mark) { (Get-Count $Step "cheat mark $Mark,") -ge 1 }
 $kept = 'leaderboard guard: kept the finish from the boards \(test runs never go to the boards\)'
 $dropped = 'kept the stock popup closed \(ChallengeModeCheatSession\)'
 $cleared = "the session's cheat mark is cleared"
 
+# what the marks and the leaderboard guard must say.
 $checks = @(
     @{ Name = 'the game test passed'; Ok = $passed },
     @{
@@ -105,6 +108,7 @@ foreach ($check in $checks) {
     Write-Host "$(if ($check.Ok) { 'ok  ' } else { 'FAIL' }) $($check.Name)"
     if (-not $check.Ok) { $failures++ }
 }
+
 if ($failures) { Write-Host "logs in $folder"; exit 1 }
 Remove-Item -LiteralPath $folder -Recurse -Force -ErrorAction Continue
 Write-Host 'PASS'

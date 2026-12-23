@@ -73,9 +73,10 @@ namespace p2sr::hud {
 			const bool same_element = a.m_index == b.m_index && std::strcmp( a.m_label, b.m_label ) == 0;
 			const bool same_place   = a.m_left == b.m_left && a.m_top == b.m_top;
 			const bool same_size    = a.m_width == b.m_width && a.m_height == b.m_height;
-			const bool same_state   = a.m_shown == b.m_shown && a.m_selected == b.m_selected;
+			const bool same_state   = a.m_shown == b.m_shown && a.m_selected == b.m_selected &&
+			                        a.m_measured == b.m_measured;
 
-			return same_element && same_place && same_size && same_state && a.m_measured == b.m_measured;
+			return same_element && same_place && same_size && same_state;
 		}
 
 		// a frame's width or height after the UI's measure: a new measure tweens from the size shown, or only puts the

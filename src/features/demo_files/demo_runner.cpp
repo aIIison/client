@@ -5,6 +5,7 @@
 #include "demo_reader.h"
 #include "demos/demos.h"
 #include "files.h"
+#include "interfaces/server.h"
 #include "ticks.h"
 
 #include <algorithm>
@@ -17,10 +18,6 @@ namespace p2sr::demos {
 	namespace {
 		// the first player, whose timer the board's time is: the host in coop.
 		constexpr std::int32_t first_player{ 1 };
-
-		// m_fFlags bits (const.h).
-		constexpr std::int64_t flag_on_ground{ 1 << 0 };
-		constexpr std::int64_t flag_ducking{ 1 << 1 };
 
 		// m_InAirState of a player who jumped (docs/re/demo_playback.md); 0 on
 		// the ground, 3 off it without a jump.
@@ -85,7 +82,7 @@ namespace p2sr::demos {
 				break;
 
 			case net_packet_entities:
-				if( reading.m_entities.has_tables( ) && !reading.m_entities.read_entities( message ) ) {
+				if( reading.m_entities.tables_read( ) && !reading.m_entities.read_entities( message ) ) {
 					reading.m_failed = true;
 					return false;
 				}
@@ -109,8 +106,8 @@ namespace p2sr::demos {
 			runner_state_t state{ };
 			state.m_tick     = reading.m_tick;
 			state.m_seconds  = reading.m_seconds;
-			state.m_ducked   = reading.m_ducked || ( reading.m_flags & flag_ducking ) != 0;
-			state.m_grounded = ( reading.m_flags & flag_on_ground ) != 0;
+			state.m_ducked   = reading.m_ducked || ( reading.m_flags & sdk::entity_flag_ducking ) != 0;
+			state.m_grounded = ( reading.m_flags & sdk::entity_flag_on_ground ) != 0;
 			state.m_jumped   = reading.m_jumped;
 
 			// the next packet has to say its own.

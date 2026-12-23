@@ -10,23 +10,10 @@
 #include <vector>
 
 // -p2sr_test <script>: runs a scripted check inside the game, writes the result to the client log, then quits.
-// scripts/game_test.ps1 starts the game with it and reads the result (docs/testing.md).
-//
-// a script is a .cfg file: console commands run as they are, and these lines control the test:
-//
-//   p2sr_wait <frames>                       let that many frames pass
-//   p2sr_wait_seconds <seconds>              let that much time pass (an uncapped game's
-//                                            frames don't keep time)
-//   p2sr_wait_event <event> [seconds]        wait for an event (events.h names) that fired after the
-//                                            last command; fail after seconds (60)
-//   p2sr_expect_state <field> <value>        check the game state: map, challenge_mode, loading,
-//                                            demo_playback, coop_role (none, host, guest) or
-//                                            partner (1 when the coop partner's player is seen)
-//   p2sr_pass                                end with PASS
-//   p2sr_fail <message>                      end with FAIL
-//
-// reaching the end of the script passes. everything runs on the game thread from the frame event, so commands run
-// where the console would run them.
+// scripts/game_test.ps1 starts the game with it and reads the result; docs/testing.md lists what a script can say.
+
+// a script is a .cfg file. its commands run on the game thread from the frame event, where the console would run
+// them, and p2sr_wait and the like control the test.
 namespace p2sr {
 	enum class test_step_kind_t : std::uint8_t {
 		command,

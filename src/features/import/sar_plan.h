@@ -70,8 +70,10 @@ namespace p2sr::sar_import {
 
 		// nothing would change.
 		bool empty( ) const noexcept {
-			return m_binds.empty( ) && m_settings.empty( ) && m_actions.empty( ) && m_triggers.empty( ) &&
-			       m_places.empty( );
+			const bool same_settings = m_settings.empty( ) && m_places.empty( );
+			const bool same_actions  = m_actions.empty( ) && m_triggers.empty( );
+
+			return m_binds.empty( ) && same_settings && same_actions;
 		}
 	};
 

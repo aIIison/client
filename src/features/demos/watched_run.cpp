@@ -312,23 +312,29 @@ namespace p2sr::demos {
 	// the splits from where the player was on each tick, through the chamber's split triggers. it also places the run
 	// in the demo: by its own timer in single player, else by its time.
 	void WatchedRun::replay( found_t& found ) {
-		std::vector< timer::path_point_t > path;
-		std::string                        unjudged;
+		boards::demo_replay_t demo{ };
+		demo.m_path        = m_path.c_str( );
+		demo.m_user_data   = m_sources.m_user_data.c_str( );
+		demo.m_map         = m_map.c_str( );
+		demo.m_game_root   = m_game_root.empty( ) ? nullptr : m_game_root.c_str( );
+		demo.m_final_ticks = m_run.m_ticks;
+		demo.m_splits      = m_splits.data( );
+		demo.m_capacity    = m_splits.size( );
 
-		const char*                game_root = m_game_root.empty( ) ? nullptr : m_game_root.c_str( );
-		const boards::run_status_t status    = boards::replay_demo(
-            m_path.c_str( ), m_sources.m_user_data.c_str( ), m_map.c_str( ), m_run.m_ticks, m_splits.data( ),
-            m_splits.size( ), found.m_count, path, &found.m_start, game_root, &unjudged );
+		boards::replayed_run_t     run;
+		const boards::run_status_t status = boards::replay_demo( demo, run );
 
+		found.m_count  = run.m_count;
+		found.m_start  = run.m_start;
 		found.m_placed = status != boards::run_status_t::unreadable;
 
 		if( status != boards::run_status_t::ready )
 			found.m_count = 0;
 
 		const char* plural = found.m_count == 1 ? "" : "s";
-		const char* except = unjudged.empty( ) ? "" : "; can't judge ";
+		const char* except = run.m_unjudged.empty( ) ? "" : "; can't judge ";
 		std::snprintf( m_status, sizeof( m_status ), "%s: %u split%s from the demo%s%s", m_map.c_str( ),
-		               static_cast< unsigned >( found.m_count ), plural, except, unjudged.c_str( ) );
+		               static_cast< unsigned >( found.m_count ), plural, except, run.m_unjudged.c_str( ) );
 	}
 
 	// the splits somebody recorded are the run's own, whatever the split set: they win over the replay's. most

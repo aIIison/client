@@ -16,7 +16,7 @@ namespace p2sr::recorded_partner {
 
 		// -- offsets and trips --
 
-		bool is_off( const vector_t& off ) noexcept {
+		bool displaced( const vector_t& off ) noexcept {
 			return apart( off, { } ) > 0.0f;
 		}
 
@@ -34,12 +34,12 @@ namespace p2sr::recorded_partner {
 		}
 
 		// the trip goes through a pair that isn't quite where the run's was.
-		bool is_moved( const trip_t& trip ) noexcept {
-			return is_off( trip.m_in ) || is_off( trip.m_out );
+		bool trip_moved( const trip_t& trip ) noexcept {
+			return displaced( trip.m_in ) || displaced( trip.m_out );
 		}
 
 		// it is known where the body is last clear of the trip's entry.
-		bool has_clear( const trip_t& trip ) noexcept {
+		bool clear_known( const trip_t& trip ) noexcept {
 			return trip.m_item && trip.m_item->m_clear >= 0;
 		}
 
@@ -52,7 +52,7 @@ namespace p2sr::recorded_partner {
 		// the entry's plane to where it is clear of the exit's: a sweep would hit what
 		// they are on, however high ours stand.
 		bool in_portals( const trip_t& trip, std::int32_t tick ) noexcept {
-			return tick < trip.m_until || ( has_clear( trip ) && tick >= trip.m_item->m_clear );
+			return tick < trip.m_until || ( clear_known( trip ) && tick >= trip.m_item->m_clear );
 		}
 
 		// -- what a step beside the path meets --
@@ -99,7 +99,7 @@ namespace p2sr::recorded_partner {
 			const aside_step_t& step = move.m_step;
 			const std::int32_t  tick = move.m_tick;
 
-			if( !is_off( move.m_off ) && !is_off( step.m_off ) )
+			if( !displaced( move.m_off ) && !displaced( step.m_off ) )
 				return true;
 
 			if( goes_through( trip, step, tick ) || ( !step.m_walks && in_portals( trip, tick ) ) )
@@ -133,7 +133,7 @@ namespace p2sr::recorded_partner {
 		// how far are our portals beside the run's?
 		trip.m_there = trip.m_item != nullptr;
 
-		if( has_clear( trip ) && trip.m_item->m_gates[ 0 ] >= 0 && world.m_pair_shift )
+		if( clear_known( trip ) && trip.m_item->m_gates[ 0 ] >= 0 && world.m_pair_shift )
 			trip.m_there = world.m_pair_shift( world.m_context, entry_of( demo, *trip.m_item ),
 			                                   exit_of( demo, *trip.m_item ), trip.m_in, trip.m_out );
 
@@ -146,7 +146,7 @@ namespace p2sr::recorded_partner {
 	aside_step_t aside_step( const replay_demo_t& demo, std::int32_t tick, const vector_t& off,
 	                         const trip_t& trip ) noexcept {
 		const body_item_t* item   = trip.m_item;
-		const bool         ahead  = has_clear( trip );
+		const bool         ahead  = clear_known( trip );
 		const bool         stands = item && tick == item->m_stand;
 
 		// through the portal it comes out beside the other, unless it waits before it to get there.
@@ -209,7 +209,7 @@ namespace p2sr::recorded_partner {
 			if( tick >= last_tick( demo ) )
 				return true;
 
-			const bool back = past && !is_off( off );
+			const bool back = past && !displaced( off );
 
 			if( back && ( !moved || on_ground_at( demo, tick ) ) )
 				return true;
@@ -232,7 +232,7 @@ namespace p2sr::recorded_partner {
 				return stopped( demo, stop, "blocked", tick, off, met );
 
 			// a shot from beside its path would land elsewhere.
-			const bool beside = is_off( off ) || is_off( step.m_off );
+			const bool beside = displaced( off ) || displaced( step.m_off );
 
 			if( beside && !step.m_walks && shoots( demo, tick + 1 ) )
 				return stopped( demo, stop, "shot", tick, off );
@@ -246,14 +246,14 @@ namespace p2sr::recorded_partner {
 			if( trips ) {
 				past  = true;
 				trip  = next_trip( demo, tick, way );
-				moved = is_moved( trip );
+				moved = trip_moved( trip );
 			}
 
 			// has it something to stand on there? in front of a portal its floor may be at the other.
-			if( !is_off( off ) || !on_ground_at( demo, tick ) )
+			if( !displaced( off ) || !on_ground_at( demo, tick ) )
 				continue;
 
-			if( tick <= trip.m_until || ( has_clear( trip ) && tick > trip.m_item->m_clear ) )
+			if( tick <= trip.m_until || ( clear_known( trip ) && tick > trip.m_item->m_clear ) )
 				continue;
 
 			way.m_aside_tick = tick;
@@ -300,8 +300,8 @@ namespace p2sr::recorded_partner {
 		void look_for_way( const replay_demo_t& demo, std::int32_t tick, std::int32_t server_tick, const trip_t& trip,
 		                   aside_state_t& state, const body_world_t& world ) noexcept {
 			const std::int32_t stand = trip.m_item->m_stand;
-			const bool         wants = is_off( state.m_off ) || tick >= stand ||
-			                   is_off( aside_step( demo, tick, state.m_off, trip ).m_off );
+			const bool         wants = displaced( state.m_off ) || tick >= stand ||
+			                   displaced( aside_step( demo, tick, state.m_off, trip ).m_off );
 
 			if( !wants )
 				return;
@@ -327,7 +327,7 @@ namespace p2sr::recorded_partner {
 	                      body_world_t& world ) noexcept {
 		// is the next trip's pair a moved one?
 		trip_t     trip  = next_trip( demo, tick, world );
-		const bool moved = is_moved( trip );
+		const bool moved = trip_moved( trip );
 
 		if( moved ) {
 			keep_shifts( state, trip );

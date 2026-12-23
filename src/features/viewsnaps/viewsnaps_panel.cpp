@@ -454,7 +454,7 @@ namespace p2sr::viewsnaps {
 		m_in_map        = !map.empty( );
 		m_user_set      = m_in_map && !m_previewing && origin == set_origin_t::user;
 		m_confirm_reset = m_confirm_reset && m_user_set;
-		copy_text( m_reset, snaps.has_base( ) ? "Reset to base" : "Delete all" );
+		copy_text( m_reset, snaps.base_available( ) ? "Reset to base" : "Delete all" );
 
 		if( !m_in_map )
 			copy_text( m_origin, "" );

@@ -15,10 +15,6 @@
 // where the recording player was on each tick of a demo, and which of the server's ticks its packets hold.
 namespace p2sr::demos {
 	namespace {
-		constexpr std::size_t message_type_bits{ 6 };
-		// the sign-on starts with the server's text, then its info
-		// (docs/re/ghost.md): how many bits lead up to the player's slot.
-		constexpr std::size_t bits_before_slot{ 162 };
 		// how much of a file has the sign-on for sure.
 		constexpr std::size_t server_info_reach{ 128 * 1024 };
 

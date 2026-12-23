@@ -539,7 +539,7 @@ namespace p2sr::boards {
 		}
 
 		const bool from_cache = board.m_asked_at == 0;
-		const bool places     = has_data( result.m_status );
+		const bool places     = holds_data( result.m_status );
 
 		if( board.m_wanted ) {
 			ask( board_index( board ), false );
@@ -580,7 +580,7 @@ namespace p2sr::boards {
 				continue;
 
 			// a failure keeps an earlier answer's places and says so.
-			const bool have_places = has_data( result.m_status );
+			const bool have_places = holds_data( result.m_status );
 			if( !have_places && board.m_known ) {
 				board.m_status = board.m_status == board_status_t::ok ? board_status_t::stale : board.m_status;
 				++m_revision;
@@ -617,7 +617,7 @@ namespace p2sr::boards {
 		m_scores_first_ask = 0;
 		++m_revision;
 
-		if( result.m_key != m_profile || !has_data( result.m_status ) )
+		if( result.m_key != m_profile || !holds_data( result.m_status ) )
 			return;
 
 		if( m_hold )
@@ -639,7 +639,7 @@ namespace p2sr::boards {
 			// is it still about this player?
 			const char*       map = cm_maps[ board_index( board ) ].m_file;
 			const std::string key = std::string{ m_profile } + "/" + board_map_id( map );
-			if( result.m_key == key && has_data( result.m_status ) )
+			if( result.m_key == key && holds_data( result.m_status ) )
 				set_changes( map, result.m_changes );
 			else
 				++m_revision;
@@ -755,7 +755,7 @@ namespace p2sr::boards {
 		else if( result.m_id == m_watched_fetch ) {
 			m_watched_fetch = invalid_board_request;
 
-			if( has_data( result.m_status ) )
+			if( holds_data( result.m_status ) )
 				m_watched_segments.swap( result.m_segments );
 		}
 	}

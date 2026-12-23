@@ -40,8 +40,11 @@ namespace p2sr::settings {
 		bind.event< &AboutPage::close >( "close" );
 
 		// the page sits in Settings' navigation, which its document shows too.
-		return bind.m_bound && settings.bind_navigation( m_model ) &&
-		       settings.add_page( page_id, "About", screen_id ) && ui.add_screen( screen_id, document );
+		if( !bind.m_bound )
+			return false;
+
+		return settings.bind_navigation( m_model ) && settings.add_page( page_id, "About", screen_id ) &&
+		       ui.add_screen( screen_id, document );
 	}
 
 	void AboutPage::open_release( ) {

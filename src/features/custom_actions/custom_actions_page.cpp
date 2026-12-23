@@ -491,7 +491,7 @@ namespace p2sr::custom_actions {
 			pick             = { };
 			pick.m_index     = static_cast< std::int32_t >( index );
 			pick.m_refused   = ( full && row.m_kind == step_kind_t::game_action ) ||
-			                 has_step( *action, row.m_kind, row.m_row );
+			                 contains_step( *action, row.m_kind, row.m_row );
 
 			copy_text( pick.m_label, row.m_label );
 			copy_text( pick.m_where, row.m_where );

@@ -4,6 +4,8 @@
 #include "demo_files/demo_usercmds.h"
 #include "demos.h"
 #include "files.h"
+#include "player_size.h"
+#include "ticks.h"
 
 #include <algorithm>
 #include <cmath>
@@ -12,11 +14,6 @@
 // reads what the recording player did out of a demo, for the HUD while it plays.
 namespace p2sr::demos {
 	namespace {
-		constexpr float ticks_per_second{ 60.0f };
-
-		// faster than the game lets a player move (sv_maxvelocity on each axis): a portal, not a speed.
-		constexpr float fastest{ 6100.0f };
-
 		// moments passed since the last call that still count as one frame's; more is a seek.
 		constexpr std::size_t frame_moments{ 30 };
 
@@ -27,7 +24,7 @@ namespace p2sr::demos {
 			                      ( to.m_position.m_y - from.m_position.m_y ) * part,
 			                      ( to.m_position.m_z - from.m_position.m_z ) * part };
 
-			return std::hypot( moved.m_x, moved.m_y, moved.m_z ) < fastest ? moved : from.m_velocity;
+			return std::hypot( moved.m_x, moved.m_y, moved.m_z ) < fastest_player ? moved : from.m_velocity;
 		}
 
 		// the user commands' buttons so far.

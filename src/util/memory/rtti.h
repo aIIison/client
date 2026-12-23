@@ -37,6 +37,51 @@ namespace p2sr::rtti {
 		inline bool in_image( const Module& module, std::uint32_t address ) noexcept {
 			return module.contains( Address{ static_cast< std::uintptr_t >( address ) } );
 		}
+
+		// length counts the terminator, so a longer name doesn't match.
+		inline bool holds_name( std::uintptr_t address, const char* name, std::size_t length ) noexcept {
+			const auto* const text = reinterpret_cast< const char* >( address );
+			return text[ 0 ] == name[ 0 ] && std::memcmp( text, name, length ) == 0;
+		}
+
+		// a class's primary vtable's complete object locator: its offset (+4) is 0, and it points at the type
+		// descriptor (+12).
+		inline bool primary_locator( const Module& module, std::uintptr_t address,
+		                             std::uintptr_t descriptor ) noexcept {
+			const auto* fields  = fields_at( address );
+			const bool  primary = fields[ 0 ] == 0 && fields[ 1 ] == 0;
+
+			return primary && fields[ 3 ] == descriptor && in_image( module, fields[ 4 ] );
+		}
+
+		// a pointer to an MSVC class's locator, with a vtable's first function behind it.
+		inline bool before_msvc_vtable( const Module& module, std::uintptr_t address,
+		                                std::uintptr_t locator ) noexcept {
+			const auto* fields = fields_at( address );
+			return fields[ 0 ] == locator && in_image( module, fields[ 1 ] );
+		}
+
+		// an offset of 0 and a pointer to a GCC class's type_info, with a vtable's first function behind them.
+		inline bool before_gcc_vtable( const Module& module, std::uintptr_t address, std::uintptr_t info ) noexcept {
+			const auto* fields = fields_at( address );
+			return fields[ 0 ] == 0 && fields[ 1 ] == info && in_image( module, fields[ 2 ] );
+		}
+
+		// the GCC type_info that points at the name from +4; 0 for none.
+		inline std::uintptr_t type_info_of( const Module& module, std::uintptr_t name ) noexcept {
+			return scan( module, 4, [ & ]( std::uintptr_t address ) { return fields_at( address )[ 1 ] == name; } );
+		}
+
+		// whether this is type_name with a type_info pointing at it, which info becomes.
+		inline bool named_type_info( const Module& module, std::uintptr_t address, const char* type_name,
+		                             std::size_t length, std::uintptr_t& info ) noexcept {
+			if( !holds_name( address, type_name, length ) )
+				return false;
+
+			info = type_info_of( module, address );
+
+			return info != 0;
+		}
 	}
 
 	// the vtable of an MSVC class from its RTTI type name, e.g. ".?AVCStdMemAlloc@@" (docs/re/savestates.md).
@@ -48,20 +93,14 @@ namespace p2sr::rtti {
 		// the type descriptor holds the name at +8.
 		const std::size_t    length     = std::strlen( type_name ) + 1;
 		const std::uintptr_t descriptor = detail::scan( module, 1, [ & ]( std::uintptr_t address ) {
-			const auto* const name = reinterpret_cast< const char* >( address + 8 );
-			return name[ 0 ] == type_name[ 0 ] && std::memcmp( name, type_name, length ) == 0;
+			return detail::holds_name( address + 8, type_name, length );
 		} );
 
 		if( !descriptor )
 			return nullptr;
 
-		// the complete object locator of the class's primary vtable: its offset (+4) is 0, and it points at the
-		// descriptor (+12).
 		const std::uintptr_t locator = detail::scan( module, 4, [ & ]( std::uintptr_t address ) {
-			const auto* fields  = detail::fields_at( address );
-			const bool  primary = fields[ 0 ] == 0 && fields[ 1 ] == 0;
-
-			return primary && fields[ 3 ] == descriptor && detail::in_image( module, fields[ 4 ] );
+			return detail::primary_locator( module, address, descriptor );
 		} );
 
 		if( !locator )
@@ -69,8 +108,7 @@ namespace p2sr::rtti {
 
 		// the vtable follows the pointer to its locator.
 		const std::uintptr_t before = detail::scan( module, 4, [ & ]( std::uintptr_t address ) {
-			const auto* fields = detail::fields_at( address );
-			return fields[ 0 ] == locator && detail::in_image( module, fields[ 1 ] );
+			return detail::before_msvc_vtable( module, address, locator );
 		} );
 
 		return before ? reinterpret_cast< void** >( before + 4 ) : nullptr;
@@ -87,24 +125,15 @@ namespace p2sr::rtti {
 		std::uintptr_t    info{ };
 
 		detail::scan( module, 1, [ & ]( std::uintptr_t name ) {
-			const auto* const text = reinterpret_cast< const char* >( name );
-			if( text[ 0 ] != type_name[ 0 ] || std::memcmp( text, type_name, length ) != 0 )
-				return false;
-
-			info = detail::scan(
-			    module, 4, [ & ]( std::uintptr_t address ) { return detail::fields_at( address )[ 1 ] == name; } );
-
-			return info != 0;
+			return detail::named_type_info( module, name, type_name, length, info );
 		} );
 
 		if( !info )
 			return nullptr;
 
 		// the vtable follows an offset of 0 and the pointer to the type_info.
-		const std::uintptr_t before = detail::scan( module, 4, [ & ]( std::uintptr_t address ) {
-			const auto* fields = detail::fields_at( address );
-			return fields[ 0 ] == 0 && fields[ 1 ] == info && detail::in_image( module, fields[ 2 ] );
-		} );
+		const std::uintptr_t before = detail::scan(
+		    module, 4, [ & ]( std::uintptr_t address ) { return detail::before_gcc_vtable( module, address, info ); } );
 
 		return before ? reinterpret_cast< void** >( before + 8 ) : nullptr;
 	}

@@ -11,7 +11,7 @@
 	<link type="text/template" href="option_row.rml"/>
 	<link type="text/rcss" href="../settings/settings.rcss"/>
 	<!--
-		The Video, Audio and Controls pages in Settings (task 3.17). One
+		The Video, Audio and Controls pages in Settings. One
 		document, added once per page (game_options/game_options_screen);
 		each page's document shows its own page, which its body names
 		(p2sr-screen), and every row and sub-section carries its page. kind is

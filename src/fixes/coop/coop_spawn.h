@@ -13,12 +13,9 @@
 
 namespace p2sr {
 
-	// the coop spawn fix (docs/re/coop_spawn.md): the partner (orange) of a hosted online game respawns and
-	// drops on the same ticks every time. the host runs orange's respawn on the server's tick plus
-	// spawn_lead_ticks, then one of its commands per server tick, so the drop's 71 ticks take 71 server
-	// ticks, and orange's client corrects its prediction to that. with a high ping the host first holds the
-	// game still until orange has its full update. a partner whose client doesn't follow (the stock game,
-	// SAR, an older client) changes nothing.
+	// the coop spawn fix (docs/re/coop_spawn.md): the host paces orange's respawn and drop by the server's ticks, so
+	// they take the same ticks every time, and with a high ping first holds the game until orange has its full update.
+	// a partner whose client doesn't follow (the stock game, SAR, an older client) changes nothing.
 
 	// how far ahead of the server's clock orange's respawn runs. 2.267 is the fastest time that can still
 	// read 2.467 on an mtrigger.

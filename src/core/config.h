@@ -91,19 +91,14 @@ namespace p2sr {
 		Config( const Config& )            = delete;
 		Config& operator=( const Config& ) = delete;
 
-		// reads settings.ini and state.ini from the user data folder. false only when a file existed but could not be
-		// used; then, and without files, the defaults stay.
-		//
-		// an older config.ini is read once: the first save turns it into the two and moves it to backups/. values for
-		// settings not added yet are kept and applied when they are added; a line that doesn't read is skipped and the
-		// others load.
+		// reads settings.ini and state.ini, or once an older config.ini (docs/settings-format-plan.md). false only when
+		// a file existed but couldn't be used; then, and without files, the defaults stay. a line that doesn't read is
+		// skipped, and a value for a setting not added yet waits for it.
 		bool load( const char* folder );
 
-		// writes the values that differ from their defaults on a worker thread, when something changed since the last
-		// save; false when nothing was queued.
-		//
-		// setters only mark the files changed: the Client alone calls this, at fixed points (a once-a-second
-		// housekeeping tick, a map load, shutdown), never a feature.
+		// writes the values that differ from their defaults on a worker thread; false when nothing changed since the
+		// last save. only the Client calls this, at fixed points (a once-a-second housekeeping tick, a map load,
+		// shutdown), never a feature: setters only mark the files changed.
 		bool save( );
 
 		// register a setting; returns invalid_setting when the name is taken or the description is incomplete. ids are
@@ -141,12 +136,9 @@ namespace p2sr {
 		bool add_listener( listener_fn_t listener, void* context ) noexcept;
 		void remove_listener( listener_fn_t listener, void* context ) noexcept;
 
-		// a value that stands in for the saved one, for toggle, integer and decimal settings; never saved. false for
-		// another type, an unknown id or a value out of range.
-		//
-		// while it is set the typed getters return it, so the features that read the setting act on it; set_x, reset( )
-		// and save( ) keep working on the saved value, which saved( ) reads. listeners are called when the value read
-		// changes.
+		// a value the getters return in place of the saved one, for toggle, integer and decimal settings; false for
+		// another type, an unknown id or a value out of range. it is never saved: set_x, reset( ) and save( ) keep
+		// working on the saved value, which saved( ) reads. listeners are called when the value read changes.
 		bool   set_override( setting_id_t setting, double value );
 		bool   clear_override( setting_id_t setting );
 		bool   overridden( setting_id_t setting ) const noexcept;

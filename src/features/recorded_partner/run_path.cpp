@@ -1,4 +1,5 @@
 #include "run_path.h"
+#include "maths.h"
 
 #include "run_demo.h"
 
@@ -18,10 +19,10 @@ namespace p2sr::recorded_partner {
 	}
 
 	vector_t facing( const vector_t& from, const vector_t& to ) noexcept {
-		constexpr float degrees = 57.29577951308232f;
-		const float     x = to.m_x - from.m_x, y = to.m_y - from.m_y, z = to.m_z - from.m_z;
+		const float x = to.m_x - from.m_x, y = to.m_y - from.m_y, z = to.m_z - from.m_z;
 
-		return { -std::atan2( z, std::sqrt( x * x + y * y ) ) * degrees, std::atan2( y, x ) * degrees, 0.0f };
+		return { -std::atan2( z, std::sqrt( x * x + y * y ) ) * degrees_per_radian,
+		         std::atan2( y, x ) * degrees_per_radian, 0.0f };
 	}
 
 	vector_t turned_toward( const vector_t& from, const vector_t& to, float most ) noexcept {
@@ -61,7 +62,8 @@ namespace p2sr::recorded_partner {
 			return false;
 
 		// no faster than a player can move.
-		return apart( to.m_position, from.m_position ) * ticks_per_second < fastest * static_cast< float >( ticks );
+		return apart( to.m_position, from.m_position ) * ticks_per_second <
+		       fastest_player * static_cast< float >( ticks );
 	}
 
 	vector_t moment_velocity( const std::vector< demos::demo_moment_t >& moments, std::size_t index ) noexcept {
@@ -79,6 +81,23 @@ namespace p2sr::recorded_partner {
 			return step_velocity( moments[ index - 1 ], moment );
 
 		return moment.m_velocity;
+	}
+
+	namespace {
+		// how much each end's place and velocity count at a point of the curve between two moments.
+		struct curve_t {
+			float m_from;
+			float m_start;
+			float m_to;
+			float m_end;
+		};
+
+		// one axis of that point, no further than either end.
+		float on_curve( const curve_t& curve, float from, float start, float to, float end ) noexcept {
+			const float place = from * curve.m_from + start * curve.m_start + to * curve.m_to + end * curve.m_end;
+
+			return std::clamp( place, std::min( from, to ), std::max( from, to ) );
+		}
 	}
 
 	bool path_at( const std::vector< demos::demo_moment_t >& moments, std::int32_t tick, path_t& path ) noexcept {
@@ -124,15 +143,13 @@ namespace p2sr::recorded_partner {
 		if( portal ) {
 			// through a portal: the near side's velocity up to half the step.
 			if( part < 0.5f ) {
-				path.m_position = { from.m_position.m_x + start.m_x * passed, from.m_position.m_y + start.m_y * passed,
-				                    from.m_position.m_z + start.m_z * passed };
+				path.m_position = offset_by( from.m_position, start, passed );
 				return true;
 			}
 
 			// then the far side's, back from where it came out.
 			const float left = span - passed;
-			path.m_position  = { to.m_position.m_x - end.m_x * left, to.m_position.m_y - end.m_y * left,
-			                     to.m_position.m_z - end.m_z * left };
+			path.m_position  = offset_by( to.m_position, end, -left );
 			path.m_velocity  = end;
 			return true;
 		}
@@ -140,17 +157,18 @@ namespace p2sr::recorded_partner {
 		// a cubic through both moments with both velocities (Hermite), on each axis no further than either: past
 		// one that stopped at a wall or a floor it would go into it, and what carries the player is held up and
 		// crushes them (Gel Maze's orange at 1084).
-		const float two = part * part, three = two * part;
-		const float from_part = 2.0f * three - 3.0f * two + 1.0f, start_part = ( three - 2.0f * two + part ) * span;
-		const float to_part = -2.0f * three + 3.0f * two, end_part = ( three - two ) * span;
-		const auto  curve = [ & ]( float one, float first, float other, float last ) {
-            return std::clamp( one * from_part + first * start_part + other * to_part + last * end_part,
-			                    std::min( one, other ), std::max( one, other ) );
-		};
+		const float two   = part * part;
+		const float three = two * part;
 
-		path.m_position = { curve( from.m_position.m_x, start.m_x, to.m_position.m_x, end.m_x ),
-		                    curve( from.m_position.m_y, start.m_y, to.m_position.m_y, end.m_y ),
-		                    curve( from.m_position.m_z, start.m_z, to.m_position.m_z, end.m_z ) };
+		curve_t curve{ };
+		curve.m_from  = 2.0f * three - 3.0f * two + 1.0f;
+		curve.m_start = ( three - 2.0f * two + part ) * span;
+		curve.m_to    = -2.0f * three + 3.0f * two;
+		curve.m_end   = ( three - two ) * span;
+
+		path.m_position = { on_curve( curve, from.m_position.m_x, start.m_x, to.m_position.m_x, end.m_x ),
+		                    on_curve( curve, from.m_position.m_y, start.m_y, to.m_position.m_y, end.m_y ),
+		                    on_curve( curve, from.m_position.m_z, start.m_z, to.m_position.m_z, end.m_z ) };
 		path.m_velocity = { start.m_x + ( end.m_x - start.m_x ) * part, start.m_y + ( end.m_y - start.m_y ) * part,
 		                    start.m_z + ( end.m_z - start.m_z ) * part };
 

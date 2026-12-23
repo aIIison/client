@@ -1,0 +1,382 @@
+﻿#include "render/ui_image.h"
+#include "render/ui_fonts.h"
+#include "render/ui_images.h"
+#include "render/render_d3d9.h"
+
+#include "render/world_labels.h"
+#include "test_support.h"
+#include "tests.h"
+
+#include <cmath>
+#include <map>
+#include <cstdio>
+#include <string>
+#include <cstddef>
+#include <cstdint>
+#include <cstring>
+#include <vector>
+
+namespace p2sr::tests {
+	namespace {
+		// an 18-byte TGA header for width x height at bits per pixel.
+		std::vector< std::uint8_t > tga_header( std::uint8_t type, std::uint16_t width, std::uint16_t height,
+		                                        std::uint8_t bits, std::uint8_t descriptor ) {
+			std::vector< std::uint8_t > header( 18, 0 );
+			header[ 2 ]  = type;
+			header[ 12 ] = static_cast< std::uint8_t >( width & 0xFF );
+			header[ 13 ] = static_cast< std::uint8_t >( width >> 8 );
+			header[ 14 ] = static_cast< std::uint8_t >( height & 0xFF );
+			header[ 15 ] = static_cast< std::uint8_t >( height >> 8 );
+			header[ 16 ] = bits;
+			header[ 17 ] = descriptor;
+
+			return header;
+		}
+
+		// an uncompressed 32-bit bottom-up 2x2 image: rows arrive bottom
+		// first, pixels as BGRA, and come out top first as premultiplied RGBA.
+		bool test_tga_uncompressed( ) {
+			std::vector< std::uint8_t > file = tga_header( 2, 2, 2, 32, 8 );
+			const std::uint8_t          pixels[]{ // bottom row: blue opaque, white half transparent
+                                         255, 0, 0, 255, 255, 255, 255, 128,
+                                         // top row: red opaque, green opaque
+                                         0, 0, 255, 255, 0, 255, 0, 255 };
+			file.insert( file.end( ), std::begin( pixels ), std::end( pixels ) );
+
+			// decode it.
+			image_t image;
+
+			if( !decode_tga( file.data( ), file.size( ), image ) || image.m_width != 2 || image.m_height != 2 ||
+			    image.m_pixels.size( ) != 16 )
+				return false;
+
+			const std::uint8_t* top    = image.m_pixels.data( );
+			const std::uint8_t* bottom = image.m_pixels.data( ) + 8;
+			const bool          red    = top[ 0 ] == 255 && top[ 1 ] == 0 && top[ 2 ] == 0 && top[ 3 ] == 255;
+			const bool          green  = top[ 4 ] == 0 && top[ 5 ] == 255 && top[ 6 ] == 0;
+			const bool          blue   = bottom[ 0 ] == 0 && bottom[ 1 ] == 0 && bottom[ 2 ] == 255;
+
+			// white at alpha 128 premultiplies to 128.
+			return red && green && blue && bottom[ 4 ] == 128 && bottom[ 7 ] == 128;
+		}
+
+		// RLE: one repeat packet of 3 grey pixels and one raw packet of 1, 24-bit,
+		// top-down.
+		bool test_tga_rle( ) {
+			std::vector< std::uint8_t > file = tga_header( 10, 4, 1, 24, 0x20 );
+			const std::uint8_t          packets[]{ 0x82, 10, 20, 30, 0x00, 1, 2, 3 };
+			file.insert( file.end( ), std::begin( packets ), std::end( packets ) );
+
+			// the run and the raw pixel decode in order.
+			image_t image;
+
+			if( !decode_tga( file.data( ), file.size( ), image ) || image.m_width != 4 || image.m_height != 1 )
+				return false;
+
+			const std::uint8_t* pixels = image.m_pixels.data( );
+
+			return pixels[ 0 ] == 30 && pixels[ 2 ] == 10 && pixels[ 3 ] == 255 && pixels[ 8 ] == 30 &&
+			       pixels[ 12 ] == 3 && pixels[ 14 ] == 1;
+		}
+
+		bool test_tga_rejects( ) {
+			image_t image;
+
+			// truncated pixels, a colour-mapped file, 16-bit, an RLE run past the end.
+			std::vector< std::uint8_t > truncated = tga_header( 2, 2, 2, 32, 0 );
+			truncated.resize( truncated.size( ) + 10 );
+			std::vector< std::uint8_t > mapped = tga_header( 1, 1, 1, 8, 0 );
+			mapped.push_back( 0 );
+			std::vector< std::uint8_t > sixteen = tga_header( 2, 1, 1, 16, 0 );
+			sixteen.insert( sixteen.end( ), { 0, 0 } );
+			std::vector< std::uint8_t > overrun = tga_header( 10, 2, 1, 24, 0 );
+			overrun.insert( overrun.end( ), { 0x85, 1, 2, 3 } );
+
+			return !decode_tga( truncated.data( ), truncated.size( ), image ) && image.m_pixels.empty( ) &&
+			       !decode_tga( mapped.data( ), mapped.size( ), image ) &&
+			       !decode_tga( sixteen.data( ), sixteen.size( ), image ) &&
+			       !decode_tga( overrun.data( ), overrun.size( ), image ) && !decode_tga( nullptr, 0, image );
+		}
+
+		// a back buffer's BGRX rows, with a pitch wider than the row, come
+		// back from encode_png and stb_image as the same RGB: flat runs, a
+		// gradient and noise, so every filter and the matches are used.
+		bool test_png_encode( ) {
+			constexpr std::int32_t      width  = 67;
+			constexpr std::int32_t      height = 41;
+			constexpr std::size_t       pitch  = width * 4 + 12;
+			std::vector< std::uint8_t > bgrx( pitch * height, 0xEE );
+			std::uint32_t               noise = 12345;
+
+			for( std::int32_t y = 0; y < height; ++y ) {
+				for( std::int32_t x = 0; x < width; ++x ) {
+					std::uint8_t* pixel = &bgrx[ y * pitch + x * 4 ];
+					noise               = noise * 1103515245u + 12345u;
+
+					// a flat strip, then a ramp, then noise.
+					const bool flat = x < 20;
+					const bool ramp = x >= 20 && x < 45;
+
+					if( flat ) {
+						pixel[ 0 ] = 0x1B;
+						pixel[ 1 ] = 0x17;
+						pixel[ 2 ] = 0x15;
+					}
+
+					else if( ramp ) {
+						pixel[ 0 ] = static_cast< std::uint8_t >( x * 5 + y );
+						pixel[ 1 ] = static_cast< std::uint8_t >( y * 6 );
+						pixel[ 2 ] = 200;
+					}
+
+					else {
+						pixel[ 0 ] = static_cast< std::uint8_t >( noise >> 16 );
+						pixel[ 1 ] = static_cast< std::uint8_t >( noise >> 8 );
+						pixel[ 2 ] = static_cast< std::uint8_t >( noise >> 24 );
+					}
+				}
+			}
+
+			// encode it and read it back.
+			const std::string png = encode_png( bgrx.data( ), width, height, pitch );
+			image_t           image;
+
+			if( !decode_png( reinterpret_cast< const std::uint8_t* >( png.data( ) ), png.size( ), image ) ||
+			    image.m_width != width || image.m_height != height )
+				return false;
+
+			// every pixel comes back.
+			for( std::int32_t y = 0; y < height; ++y ) {
+				for( std::int32_t x = 0; x < width; ++x ) {
+					const std::uint8_t* in  = &bgrx[ y * pitch + x * 4 ];
+					const std::uint8_t* out = &image.m_pixels[ ( y * width + x ) * 4 ];
+					if( out[ 0 ] != in[ 2 ] || out[ 1 ] != in[ 1 ] || out[ 2 ] != in[ 0 ] || out[ 3 ] != 255 )
+						return false;
+				}
+			}
+
+			// the flat columns deflate: the file is well under the raw size.
+			return png.size( ) < static_cast< std::size_t >( width * height * 3 ) &&
+			       encode_png( nullptr, width, height, pitch ).empty( ) &&
+			       encode_png( bgrx.data( ), 0, height, pitch ).empty( );
+		}
+
+		// a checked-in JPEG under tests/fixtures/ui, made with Pillow: 16x16 quadrants (red, green, blue, white) at
+		// 4:4:4 and 4:2:0 and as progressive, a 21x13 ramp at 4:2:0 with a restart marker after every MCU, and a
+		// 9x9 greyscale image, 200 above row 4 and 100 below.
+		bool decode_fixture( const char* name, image_t& image ) {
+			const std::string bytes = read_text( fixture_path( ( std::string{ "fixtures/ui/" } + name ).c_str( ) ) );
+			return decode_image( reinterpret_cast< const std::uint8_t* >( bytes.data( ) ), bytes.size( ), image );
+		}
+
+		// the pixel at x, y is near the expected colour (JPEG is lossy, and
+		// libjpeg's IDCT and chroma upsampling differ from ours a little).
+		bool pixel_near( const image_t& image, std::int32_t x, std::int32_t y, int red, int green, int blue,
+		                 int tolerance ) {
+			const std::uint8_t* pixel = &image.m_pixels[ ( static_cast< std::size_t >( y ) * image.m_width + x ) * 4 ];
+
+			const bool matches = std::abs( pixel[ 0 ] - red ) <= tolerance &&
+			                     std::abs( pixel[ 1 ] - green ) <= tolerance &&
+			                     std::abs( pixel[ 2 ] - blue ) <= tolerance && pixel[ 3 ] == 255;
+			if( !matches )
+				std::printf( "  pixel %d,%d is %d %d %d, expected about %d %d %d\n", x, y, pixel[ 0 ], pixel[ 1 ],
+				             pixel[ 2 ], red, green, blue );
+
+			return matches;
+		}
+
+		bool test_jpeg_quadrants( ) {
+			for( const char* name : { "quadrants_444.jpg", "quadrants_420.jpg" } ) {
+				image_t image;
+
+				if( !decode_fixture( name, image ) || image.m_width != 16 || image.m_height != 16 ||
+				    image.m_pixels.size( ) != 16 * 16 * 4 )
+					return false;
+
+				if( !pixel_near( image, 3, 3, 220, 40, 40, 10 ) || !pixel_near( image, 12, 3, 40, 200, 60, 10 ) ||
+				    !pixel_near( image, 3, 12, 50, 80, 230, 10 ) || !pixel_near( image, 12, 12, 240, 240, 240, 10 ) )
+					return false;
+			}
+
+			return true;
+		}
+
+		bool test_jpeg_restart_and_grey( ) {
+			image_t ramp;
+			image_t grey;
+
+			// expected values are Pillow's decode of the same files.
+			return decode_fixture( "restart.jpg", ramp ) && ramp.m_width == 21 && ramp.m_height == 13 &&
+			       pixel_near( ramp, 0, 0, 0, 2, 121, 12 ) && pixel_near( ramp, 20, 12, 239, 214, 134, 12 ) &&
+			       pixel_near( ramp, 10, 6, 120, 108, 130, 12 ) && decode_fixture( "gray.jpg", grey ) &&
+			       grey.m_width == 9 && grey.m_height == 9 && pixel_near( grey, 4, 1, 200, 200, 200, 6 ) &&
+			       pixel_near( grey, 4, 7, 100, 100, 100, 6 );
+		}
+
+		bool test_jpeg_rejects( ) {
+			image_t image;
+
+			// progressive files are refused.
+			if( decode_fixture( "progressive.jpg", image ) || !image.m_pixels.empty( ) )
+				return false;
+
+			// cut inside the tables, nothing but the start marker, and noise
+			// after it; a cut inside the coded data must not read past the end.
+			const std::string whole = read_text( fixture_path( "fixtures/ui/quadrants_444.jpg" ) );
+			const auto*       bytes = reinterpret_cast< const std::uint8_t* >( whole.data( ) );
+			std::uint8_t      noise[ 64 ]{ 0xFF, 0xD8 };
+
+			for( std::size_t index = 2; index < sizeof( noise ); ++index )
+				noise[ index ] = static_cast< std::uint8_t >( index * 37 );
+
+			if( whole.size( ) < 300 || decode_jpeg( bytes, 100, image ) || decode_jpeg( bytes, 2, image ) ||
+			    decode_jpeg( noise, sizeof( noise ), image ) || decode_jpeg( nullptr, 0, image ) )
+				return false;
+
+			// this one only has to return.
+			decode_jpeg( bytes, whole.size( ) - 40, image );
+			return true;
+		}
+
+		// a transform goes into the projection: identity changes nothing, a
+		// translation moves the result by its offset in clip space.
+		bool test_transform_projection( ) {
+			const D3DMATRIX projection = ui_projection( 1600.0f, 900.0f );
+
+			// column-major, as RmlUi stores it: the translation is in 12..14.
+			float           identity[ 16 ]{ 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1 };
+			const D3DMATRIX same = ui_transformed_projection( identity, projection );
+			if( std::memcmp( &same, &projection, sizeof( D3DMATRIX ) ) != 0 )
+				return false;
+
+			identity[ 12 ]          = 800.0f;
+			const D3DMATRIX moved   = ui_transformed_projection( identity, projection );
+			const float     clip_x  = 0.5f * moved._11 + 0.5f * moved._21 + moved._41;
+			const float     plain_x = 800.5f * projection._11 + projection._41;
+
+			return std::fabs( clip_x - plain_x ) < 1e-5f;
+		}
+
+		bool test_premultiply( ) {
+			std::uint8_t pixels[]{ 255, 128, 0, 0, 200, 100, 50, 255, 255, 255, 255, 64 };
+			premultiply_alpha( pixels, 3 );
+
+			return pixels[ 0 ] == 0 && pixels[ 1 ] == 0 && pixels[ 4 ] == 200 && pixels[ 5 ] == 100 &&
+			       pixels[ 8 ] == 64;
+		}
+
+		// a picture made at run time: kept premultiplied under its source,
+		// replaced by name, found only by its own source, and dropped.
+		bool test_run_time_images( ) {
+			char       source[ 48 ];
+			const bool named = ui_image_source( "avatar-1", source, sizeof( source ) ) &&
+			                   std::strcmp( source, "?p2sr/image/avatar-1" ) == 0 &&
+			                   !ui_image_source( "a b", source, sizeof( source ) ) && source[ 0 ] == '\0' &&
+			                   !ui_image_source( "", source, sizeof( source ) ) &&
+			                   !ui_image_source( "avatar-1", source, 8 );
+
+			// a bad name, size or picture adds nothing.
+			const std::size_t  before = ui_image_count( );
+			const std::uint8_t half[]{ 255, 255, 255, 128, 0, 0, 0, 255 };
+			const std::uint8_t red[]{ 255, 0, 0, 255, 255, 0, 0, 255 };
+			image_t            image;
+			const bool         refused = !add_ui_image( "test-image", 0, 1, half ) &&
+			                     !add_ui_image( "test image", 2, 1, half ) &&
+			                     !add_ui_image( "test-image", max_ui_image_side + 1, 1, half ) &&
+			                     !add_ui_image( "test-image", 2, 1, nullptr );
+
+			// a good one is kept premultiplied.
+			const bool added = add_ui_image( "test-image", 2, 1, half ) && ui_image_count( ) == before + 1 &&
+			                   find_ui_image( "?p2sr/image/test-image", image ) && image.m_width == 2 &&
+			                   image.m_height == 1 && image.m_pixels.size( ) == 8 && image.m_pixels[ 0 ] == 128 &&
+			                   image.m_pixels[ 3 ] == 128;
+
+			// nearest pixel goes with the picture, and with a new one.
+			bool       nearest{ true };
+			const bool smooth   = find_ui_image( "?p2sr/image/test-image", image, &nearest ) && !nearest;
+			const bool replaced = add_ui_image( "test-image", 2, 1, red, true ) && ui_image_count( ) == before + 1 &&
+			                      find_ui_image( "?p2sr/image/test-image", image, &nearest ) &&
+			                      image.m_pixels[ 0 ] == 255 && image.m_pixels[ 1 ] == 0 && nearest && smooth;
+
+			// other sources find nothing, and removing drops it.
+			const bool others = !find_ui_image( "?p2sr/image/other", image ) &&
+			                    !find_ui_image( "theme/icons/check.tga", image ) && !find_ui_image( nullptr, image );
+			remove_ui_image( "test-image" );
+			const bool removed = ui_image_count( ) == before && !find_ui_image( "?p2sr/image/test-image", image );
+
+			return named && refused && added && replaced && others && removed;
+		}
+
+		// the scripts a name needs a fallback font for.
+		bool test_font_scripts( ) {
+			return missing_font_scripts( "Atlas" ) == 0 &&
+			       missing_font_scripts( "Gr\xc3\xbc\xc3\x9f"
+			                             "e" ) == 0 &&
+			       missing_font_scripts( "\xd0\x9c\xd0\xb8\xd1\x88\xd0\xb0" ) == 0 &&
+			       missing_font_scripts( "\xce\x91\xce\xb8\xce\xae\xce\xbd\xce\xb1" ) == 0 &&
+			       missing_font_scripts( "\xe2\x80\x94 \xe2\x84\xa2" ) == 0 &&
+			       missing_font_scripts( "\xe3\x83\x9d\xe3\x83\xbc\xe3\x82\xbf\xe3\x83\xab" ) == font_script_cjk &&
+			       missing_font_scripts( "\xe4\xb8\xad\xe6\x96\x87" ) == font_script_cjk &&
+			       missing_font_scripts( "\xed\x95\x9c\xea\xb5\xad" ) == font_script_hangul &&
+			       missing_font_scripts( "\xd8\xb3\xd9\x84\xd8\xa7\xd9\x85" ) == font_script_other &&
+			       missing_font_scripts( "Atlas \xe0\xb8\xaa \xe4\xb8\xad" ) ==
+			           ( font_script_other | font_script_cjk ) &&
+			       missing_font_scripts( "\xf0\x9f\x98\x80" ) == 0 &&
+			       missing_font_scripts( "\xff\xfe broken \xe4" ) == 0 && missing_font_scripts( nullptr ) == 0;
+		}
+
+		// the projection puts pixel centres on D3D9's whole coordinates: the
+		// top-left pixel centre (0.5, 0.5) maps to (-1, 1).
+		bool test_projection( ) {
+			const D3DMATRIX matrix = ui_projection( 1600.0f, 900.0f );
+			const auto      x      = []( const D3DMATRIX& m, float px ) { return px * m._11 + m._41; };
+			const auto      y      = []( const D3DMATRIX& m, float py ) { return py * m._22 + m._42; };
+
+			return std::fabs( x( matrix, 0.5f ) + 1.0f ) < 1e-5f && std::fabs( y( matrix, 0.5f ) - 1.0f ) < 1e-5f &&
+			       std::fabs( x( matrix, 1600.5f ) - 1.0f ) < 1e-5f &&
+			       std::fabs( y( matrix, 900.5f ) + 1.0f ) < 1e-5f && matrix._44 == 1.0f;
+		}
+
+		bool test_colour( ) {
+			// the world drawing's straight alpha is premultiplied for the blend.
+			return to_d3d_colour( 0x11, 0x22, 0x33, 0x44 ) == 0x44112233u &&
+			       to_d3d_colour( 255, 0, 0, 255 ) == 0xFFFF0000u && line_colour( 0x80FF4020u ) == 0x80802010u &&
+			       line_colour( 0xFF5B9DFFu ) == 0xFF5B9DFFu && line_colour( 0x005B9DFFu ) == 0u;
+		}
+
+		bool test_label_order( ) {
+			// the focused label lays out first, then the nearer ones.
+			screen_label_t labels[ 4 ]{ };
+			labels[ 0 ].m_depth = 900.0f;
+			labels[ 1 ].m_depth = 100.0f;
+			labels[ 2 ].m_depth = 2000.0f;
+			labels[ 2 ].m_focus = true;
+			labels[ 3 ].m_depth = 400.0f;
+			std::size_t order[ 4 ]{ };
+			label_order( labels, 4, order );
+
+			return order[ 0 ] == 2 && order[ 1 ] == 1 && order[ 2 ] == 3 && order[ 3 ] == 0;
+		}
+
+		constexpr test_t tests[]{
+		    { "ui tga uncompressed", test_tga_uncompressed },
+		    { "ui tga rle", test_tga_rle },
+		    { "ui tga rejects", test_tga_rejects },
+		    { "ui png encode", test_png_encode },
+		    { "ui jpeg quadrants", test_jpeg_quadrants },
+		    { "ui jpeg restart and grey", test_jpeg_restart_and_grey },
+		    { "ui jpeg rejects", test_jpeg_rejects },
+		    { "ui premultiply", test_premultiply },
+		    { "ui run time images", test_run_time_images },
+		    { "ui fallback font scripts", test_font_scripts },
+		    { "ui projection", test_projection },
+		    { "ui transform projection", test_transform_projection },
+		    { "ui colour", test_colour },
+		    { "ui world label order", test_label_order },
+		};
+	}
+
+	test_table_t ui_images_tests( ) noexcept {
+		return make_table( tests );
+	}
+}

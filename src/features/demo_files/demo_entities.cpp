@@ -320,7 +320,7 @@ namespace p2sr::demos {
 				break;
 
 			case net_packet_entities:
-				if( walking.m_entities.has_tables( ) && !walking.m_entities.read_entities( message ) ) {
+				if( walking.m_entities.tables_read( ) && !walking.m_entities.read_entities( message ) ) {
 					walking.m_failed = true;
 					return false;
 				}

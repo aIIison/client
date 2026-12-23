@@ -3,11 +3,6 @@
 // a packet's messages one after another: those a reader needs are read, the rest skipped by their layout.
 namespace p2sr::demos {
 	namespace {
-		constexpr std::size_t type_bits{ 6 };
-
-		// the server info's fields before the player's slot (docs/re/ghost.md).
-		constexpr std::size_t bits_before_slot{ 162 };
-
 		// -- skipping --
 
 		void skip_bytes( message_bits_t& bits, std::uint32_t count ) noexcept {
@@ -310,9 +305,9 @@ namespace p2sr::demos {
 	bool walk_messages( const std::uint8_t* body, std::size_t size, net_visit_fn_t visit, void* context ) {
 		message_bits_t bits{ body, size * 8, 0 };
 
-		while( bits.left( ) >= type_bits ) {
+		while( bits.left( ) >= message_type_bits ) {
 			net_message_t message{ };
-			message.m_type = bits.read( type_bits );
+			message.m_type = bits.read( message_type_bits );
 
 			// can it be read, all of it?
 			if( !read_message( bits, message ) || bits.over( ) )

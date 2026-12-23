@@ -97,7 +97,7 @@ namespace p2sr::boards {
 	                  std::size_t size ) noexcept;
 
 	// a cached answer still holds the data; every other failure has none.
-	inline bool has_data( board_status_t status ) noexcept {
+	inline bool holds_data( board_status_t status ) noexcept {
 		return status == board_status_t::ok || status == board_status_t::stale;
 	}
 

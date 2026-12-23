@@ -1,5 +1,7 @@
 #include "run/ghost.h"
 
+#include "maths.h"
+
 #include <cmath>
 
 // how the ghost looks: the run it stands for, its colour, and the trail, figure, model pose and label in it.
@@ -157,7 +159,7 @@ namespace p2sr::ghost {
 		const float speed  = std::sqrt( velocity.m_x * velocity.m_x + velocity.m_y * velocity.m_y );
 		const bool  moving = speed > 15.0f;
 		if( moving ) {
-			const float yaw = pose.m_yaw * 3.14159265f / 180.0f;
+			const float yaw = pose.m_yaw * pi / 180.0f;
 			const float x   = velocity.m_x / speed;
 			const float y   = velocity.m_y / speed;
 			pose.m_move_x   = x * std::cos( yaw ) + y * std::sin( yaw );
@@ -232,15 +234,14 @@ namespace p2sr::ghost {
 		draw.add_capsule( draw_layer_t::ghost, head, head, head_radius, fill, rim );
 
 		// a short beam from the head along its view.
-		constexpr float radians = 3.14159265f / 180.0f;
-		const float     pitch   = angles.m_x * radians;
-		const float     yaw     = angles.m_y * radians;
-		const vector_t  view{ std::cos( pitch ) * std::cos( yaw ), std::cos( pitch ) * std::sin( yaw ),
-                             -std::sin( pitch ) };
-		const vector_t  start{ head.m_x + view.m_x * head_radius, head.m_y + view.m_y * head_radius,
-                              head.m_z + view.m_z * head_radius };
-		const vector_t  end{ start.m_x + view.m_x * beam_length, start.m_y + view.m_y * beam_length,
-                            start.m_z + view.m_z * beam_length };
+		const float    pitch = angles.m_x * radians_per_degree;
+		const float    yaw   = angles.m_y * radians_per_degree;
+		const vector_t view{ std::cos( pitch ) * std::cos( yaw ), std::cos( pitch ) * std::sin( yaw ),
+		                     -std::sin( pitch ) };
+		const vector_t start{ head.m_x + view.m_x * head_radius, head.m_y + view.m_y * head_radius,
+		                      head.m_z + view.m_z * head_radius };
+		const vector_t end{ start.m_x + view.m_x * beam_length, start.m_y + view.m_y * beam_length,
+		                    start.m_z + view.m_z * beam_length };
 		draw.add_ribbon( draw_layer_t::ghost, start, end, beam_width, 0.0f, rim, rim & 0x00FFFFFFu );
 	}
 

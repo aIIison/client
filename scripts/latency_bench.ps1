@@ -1,13 +1,5 @@
 #!/usr/bin/env pwsh
-# Latency and frame pacing (#1161): short hidden game runs of a fixed scene.
-# For each display mode it traces the frames (p2sr_trace) and keeps
-# the client's trace summary (average fps, 1% and 0.1% lows, frame time
-# standard deviation, input to present, input to display where the driver
-# says when it showed a frame (#1176), mouse messages per frame) and the
-# present path DXVK chose (present mode, swapchain images). Writes
-# summary.md, the frame logs and the runs' logs to the output folder. The
-# game runs through scripts/game_test.ps1: hidden, muted, never focused; the
-# windowed modes in one game, fullscreen in a second. See
+# Latency and frame pacing: short hidden game runs of a fixed scene. See
 # docs/benchmarking.md, "Latency and frame pacing".
 #
 #   pwsh scripts/latency_bench.ps1
@@ -53,6 +45,18 @@ param(
     [switch]$NoLayer
 )
 
+# What a run keeps:
+# Latency and frame pacing (#1161): short hidden game runs of a fixed scene.
+# For each display mode it traces the frames (p2sr_trace) and keeps
+# the client's trace summary (average fps, 1% and 0.1% lows, frame time
+# standard deviation, input to present, input to display where the driver
+# says when it showed a frame (#1176), mouse messages per frame) and the
+# present path DXVK chose (present mode, swapchain images). Writes
+# summary.md, the frame logs and the runs' logs to the output folder. The
+# game runs through scripts/game_test.ps1: hidden, muted, never focused; the
+# windowed modes in one game, fullscreen in a second. See
+# docs/benchmarking.md, "Latency and frame pacing".
+
 $ErrorActionPreference = 'Stop'
 $onWindows = ($PSVersionTable.PSEdition -eq 'Desktop') -or $IsWindows
 $repo = Split-Path -Parent $PSScriptRoot
@@ -60,6 +64,7 @@ $repo = Split-Path -Parent $PSScriptRoot
 if (-not $OutputDirectory) {
     $OutputDirectory = Join-Path $repo ('artifacts/latency/' + (Get-Date -Format 'yyyyMMdd-HHmmss'))
 }
+
 # a relative output folder is under the repository.
 if (-not [IO.Path]::IsPathRooted($OutputDirectory)) {
     $OutputDirectory = Join-Path $repo $OutputDirectory
@@ -67,6 +72,7 @@ if (-not [IO.Path]::IsPathRooted($OutputDirectory)) {
 
 $output = [IO.Path]::GetFullPath($OutputDirectory)
 New-Item -ItemType Directory -Force -Path $output | Out-Null
+
 # borderless and fullscreen cover the screen, as they do for a player. The test
 # copy can't change the screen's mode, so a smaller fullscreen size would still
 # present into a screen-sized swapchain, scaled every frame, and measure that
@@ -80,6 +86,7 @@ if ($onWindows) {
     $controller = Get-CimInstance -ClassName Win32_VideoController | Where-Object { $_.CurrentHorizontalResolution } | Select-Object -First 1
     if ($controller) { $screen = @{ Width = [int]$controller.CurrentHorizontalResolution; Height = [int]$controller.CurrentVerticalResolution } }
 }
+
 $modes = @{
     windowed   = @{ Width = 1024; Height = 576; Windowed = 1; NoBorder = 0 }
     borderless = @{ Width = $screen.Width; Height = $screen.Height; Windowed = 1; NoBorder = 1 }
@@ -113,6 +120,7 @@ $latencyRows = @{
 function Invoke-Run([string]$Name, [string[]]$RunModes, [bool]$OwnDesktop) {
     $data = Join-Path $output $Name
     New-Item -ItemType Directory -Force -Path $data | Out-Null
+
     # the run's settings: the client applies fps_max from its config too.
     $latencyRow = if ($LatencyMode) { $latencyRows[$LatencyMode] }
     $config = "version = 2`ngame_options.fps_max = $FpsMax`n$latencyRow"
@@ -159,6 +167,7 @@ function Invoke-Run([string]$Name, [string[]]$RunModes, [bool]$OwnDesktop) {
     }
     if ($Build) { $arguments.Build = $Build }
     if ($Game) { $arguments.Game = $Game }
+
     # the game inherits this process's environment (scripts/lib/game_launcher.cs).
     # run it, with the DXVK switches set only while it runs.
     $savedConfig = $env:DXVK_CONFIG
@@ -191,12 +200,14 @@ function Invoke-Run([string]$Name, [string[]]$RunModes, [bool]$OwnDesktop) {
             $presentPaths[$last] = $asked.Groups[1].Value
             continue
         }
+
         # the path Low latency took (#1177), on the line after present:.
         $path = [regex]::Match($line, '\[p2sr\]\s+low latency: (.+?)\s*$')
         if ($path.Success -and $last) {
             $lowLatency[$last] = $path.Groups[1].Value
             continue
         }
+
         # NVIDIA's own times of the mode's frames (#1177), after p2sr_status.
         $timed = [regex]::Match($line, '\[p2sr\] latency timings: (.+?)\s*$')
         if ($timed.Success -and $last) {
@@ -329,6 +340,7 @@ if (Test-Path -LiteralPath $core) {
 
 [void]$text.AppendLine("# Latency bench $(Split-Path -Leaf $output)")
 [void]$text.AppendLine()
+
 # the line under the heading: what was run, and on what.
 $settings = "Map ``$Map``, fps_max $FpsMax, mat_vsync $Vsync,"
 if ($LatencyMode) { $settings += " latency mode $LatencyMode (Video rows)," }
@@ -374,6 +386,7 @@ foreach ($name in $Mode) {
     [void]$text.AppendLine(('| {0} | {1} | {2:N1} | {3:N1} | {4:N1} | {5:N3} | {6} | {7} | {8} | {9} | {10} |' -f
         $name, $result.Frames, $result.AverageFps, $result.Low1Fps, $result.Low01Fps, $result.FrameSdMs, $latency, $display, $mouse, $present, $images))
 }
+
 [void]$text.AppendLine()
 
 # what the columns measure, and what this system can't say.
@@ -406,4 +419,5 @@ if ($failed) {
     Write-Host 'FAIL: a mode has no trace summary'
     exit 1
 }
+
 exit 0

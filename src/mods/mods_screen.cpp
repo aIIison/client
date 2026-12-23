@@ -290,7 +290,7 @@ namespace p2sr::mods {
 			mod_row_t& row = m_rows[ m_count ];
 			mod_row( mod, row );
 			row.m_index           = static_cast< std::int32_t >( m_count );
-			row.m_settings        = m_sources.m_settings && m_sources.m_settings->has_rows( mod.m_id.c_str( ) );
+			row.m_settings        = m_sources.m_settings && m_sources.m_settings->any_rows( mod.m_id.c_str( ) );
 			m_switches[ m_count ] = mod.m_switch;
 
 			loaded += mod.m_loaded ? 1 : 0;
@@ -519,7 +519,10 @@ namespace p2sr::mods {
 
 	bool ModsScreen::open_settings( std::int32_t index, setting_id_t highlight ) {
 		settings::SettingsScreen* settings = m_sources.m_settings;
-		if( m_model == invalid_model || !settings || index < 0 || index >= static_cast< std::int32_t >( m_count ) )
+		if( m_model == invalid_model || !settings )
+			return false;
+
+		if( index < 0 || index >= static_cast< std::int32_t >( m_count ) )
 			return false;
 
 		const mod_row_t& row = m_rows[ static_cast< std::size_t >( index ) ];

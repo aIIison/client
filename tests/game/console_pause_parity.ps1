@@ -112,16 +112,16 @@ $client = Get-Side 'client'
 $same = $stock.Count -gt 0 -and $client.Count -gt 0
 foreach ($key in $stock.Keys) {
     if (-not $client.Contains($key)) { Write-Host "only the stock console has: $key"; continue }
-    $a = @($stock[$key]); $b = @($client[$key])
-    $count = [Math]::Min($a.Count, $b.Count)
+    $stockLines = @($stock[$key]); $clientLines = @($client[$key])
+    $count = [Math]::Min($stockLines.Count, $clientLines.Count)
     if ($Table) {
         Write-Host "`n**$key** (each frame after the marker: paused, server ticks, client ticks, client time since then)`n"
         Write-Host '| frame | stock | client | |'
         Write-Host '|---|---|---|---|'
     }
     for ($index = 0; $index -lt $count; ++$index) {
-        $left = if ($index -lt $a.Count) { $a[$index] } else { '-' }
-        $right = if ($index -lt $b.Count) { $b[$index] } else { '-' }
+        $left = if ($index -lt $stockLines.Count) { $stockLines[$index] } else { '-' }
+        $right = if ($index -lt $clientLines.Count) { $clientLines[$index] } else { '-' }
         # the client's time moves by each frame's own length; the pause and
         # the ticks have to match exactly.
         $match = (($left -split ' ')[0..2] -join ' ') -eq (($right -split ' ')[0..2] -join ' ')

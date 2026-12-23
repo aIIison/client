@@ -1,4 +1,19 @@
 #!/usr/bin/env pwsh
+# auto_update: the whole automatic update, hidden, against a fake release server
+# on 127.0.0.1. Needs two release builds and openssl. Exit code 0 when every
+# check holds, 2 when it cannot run.
+#
+#   $env:P2SR_VERSION = '0.1.1-rc.1'; pwsh -File scripts/build.ps1 -SkipTests
+#   (copy the boot binary, the core, version.txt, ui, triggers and mods from the build to a folder)
+#   $env:P2SR_VERSION = '0.1.0'; pwsh -File scripts/build.ps1 -SkipTests
+#   pwsh -File tests/game/auto_update.ps1 -NewBuild <that folder>
+param(
+    [Parameter(Mandatory = $true)][string]$NewBuild,
+    [string]$Build = '',
+    [string]$Game = ''
+)
+
+# How it works:
 # auto_update: the whole automatic update, hidden. A fake release server on
 # 127.0.0.1 (honoured only in test mode, through update_check.test_url) offers a newer
 # pre-release whose SHA256SUMS.txt is signed with a key made for this run (update_check.test_key);
@@ -15,18 +30,9 @@
 # in the client folder (there also the user data folder) stay. Needs two release builds, the
 # installed one older than the new one, and openssl (Git for Windows has it). Exit code 0 when
 # every check holds, 2 when it can't run.
-#
-#   $env:P2SR_VERSION = '0.1.1-rc.1'; pwsh -File scripts/build.ps1 -SkipTests
-#   (copy the boot binary, the core, version.txt, ui, triggers and mods from the build to a folder)
-#   $env:P2SR_VERSION = '0.1.0'; pwsh -File scripts/build.ps1 -SkipTests
-#   pwsh -File tests/game/auto_update.ps1 -NewBuild <that folder>
-param(
-    [Parameter(Mandatory = $true)][string]$NewBuild,
-    [string]$Build = '',
-    [string]$Game = ''
-)
 
 $ErrorActionPreference = 'Stop'
+
 # Windows PowerShell 5.1 has no $IsWindows; it only runs on Windows.
 $onWindows = ($PSVersionTable.PSEdition -eq 'Desktop') -or $IsWindows
 $repo = Split-Path -Parent (Split-Path -Parent $PSScriptRoot)
@@ -34,6 +40,7 @@ $repo = Split-Path -Parent (Split-Path -Parent $PSScriptRoot)
 if (-not $Build) {
     $Build = Join-Path $repo $(if ($onWindows) { 'build/vs2022-x86/Release' } else { 'build/linux-x86/Release' })
 }
+
 $boot = if ($onWindows) { 'p2sr.exe' } else { 'p2sr' }
 $core = if ($onWindows) { 'p2sr_core.dll' } else { 'p2sr_core.so' }
 $oldVersion = (Get-Content -LiteralPath (Join-Path $Build 'version.txt') -TotalCount 1).Trim()
@@ -47,6 +54,7 @@ $openssl = (Get-Command openssl -ErrorAction SilentlyContinue | Select-Object -F
 foreach ($candidate in 'C:\Program Files\Git\usr\bin\openssl.exe', 'C:\Program Files\Git\mingw64\bin\openssl.exe') {
     if (-not $openssl -and (Test-Path -LiteralPath $candidate)) { $openssl = $candidate }
 }
+
 if (-not $openssl) { Write-Error 'openssl not found; install Git for Windows (on Linux, openssl)'; exit 2 }
 
 # Linux: whether a file has its execute bit.
@@ -72,11 +80,13 @@ $packageName = if ($onWindows) {
 } else {
     "p2sr-client-$newVersion-linux-x86.tar.gz"
 }
+
 $stage = Join-Path $folder 'stage'
 New-Item -ItemType Directory -Force -Path $stage | Out-Null
 foreach ($name in $boot, $core, 'version.txt', 'ui', 'triggers', 'mods') {
     Copy-Item -LiteralPath (Join-Path $NewBuild $name) -Destination (Join-Path $stage $name) -Recurse -Force
 }
+
 if ($onWindows) {
     Compress-Archive -LiteralPath (
         Get-ChildItem -LiteralPath $stage | Select-Object -ExpandProperty FullName
@@ -89,6 +99,7 @@ if ($onWindows) {
     & tar -czf (Join-Path $files $packageName) -C $stage .
     if ($LASTEXITCODE -ne 0) { Write-Error 'tar could not pack the update'; exit 2 }
 }
+
 $packageHash = (Get-FileHash -LiteralPath (Join-Path $files $packageName) -Algorithm SHA256).Hash.ToLowerInvariant()
 $sumsPath = Join-Path $files 'SHA256SUMS.txt'
 [IO.File]::WriteAllText($sumsPath, "$packageHash  $packageName`n")
@@ -171,6 +182,7 @@ try {
     $data = Join-Path $run $(if ($onWindows) { 'P2SR Client' } else { 'p2sr-client' })
     $client = Join-Path $run 'client'
     New-Item -ItemType Directory -Force -Path $data | Out-Null
+
     # console_details: the update check's lines (its toasts) are client details.
     Write-TestSettings $data "console_details = 1`nupdate_check.test_url = `"$origin/releases`"`nupdate_check.test_key = `"$publicKey`"`n"
     $arguments = @{
@@ -205,6 +217,8 @@ try {
     ) {
         Write-Host 'FAIL: no download toast'; $failures++
     }
+
+    # the staged files are the new build's.
     $stagedCore = Join-Path $client "update/staged/$core"
     if (
         -not (Test-Path -LiteralPath $stagedCore) -or
@@ -222,6 +236,7 @@ try {
                 Write-Host "FAIL: the staged $name has no execute bit"; $failures++
             }
         }
+
         # on Linux the client folder is also the user data folder: files of the player's own
         # in it, in mods/ and in triggers/ must outlast the swap.
         $playerFiles = @(
@@ -245,6 +260,8 @@ try {
         @('no console.log')
     }
     $installed = (Get-Content -LiteralPath (Join-Path $client 'version.txt') -TotalCount 1).Trim()
+
+    # what the boot and the new core say.
     $bootLines = @()
     foreach ($name in 'p2sr.previous.log', 'p2sr.log') {
         $path = Join-Path $logs $name
@@ -287,6 +304,7 @@ try {
             }
         }
     }
+
     # Windows: the boot logs the core it loaded. Linux: the boot execs the game, which preloads
     # the core, so the core's own p2sr_status header names its version.
     $coreLoaded = if ($onWindows) {

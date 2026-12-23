@@ -179,7 +179,9 @@ namespace p2sr::settings {
 			result.push_back( row );
 		}
 
-		if( !placed && setting && setting[ 0 ] && !exceptions.empty( ) )
+		const bool named = setting && setting[ 0 ];
+
+		if( named && !placed && !exceptions.empty( ) )
 			result.push_back( { setting, exceptions } );
 
 		return result;

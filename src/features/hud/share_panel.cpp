@@ -16,7 +16,9 @@ namespace p2sr::share {
 		// the editor has given every action the panel can't do without.
 		bool complete( const panel_actions_t& actions ) noexcept {
 			const bool exports = actions.m_name && actions.m_export;
-			return exports && actions.m_preview && actions.m_keep && actions.m_drop;
+			const bool imports = actions.m_preview && actions.m_keep && actions.m_drop;
+
+			return exports && imports;
 		}
 	}
 

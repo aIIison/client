@@ -12,8 +12,6 @@
 // is played against our runner (docs/recorded_partner.md, "Ties").
 namespace p2sr::recorded_partner {
 	namespace {
-		constexpr std::int32_t none{ -1 };
-
 		constexpr const char* why_kept{ "nothing to wait for: made before the runner's flight, not ended after it" };
 		constexpr const char* why_flew{ "no ground under the partner before its act" };
 

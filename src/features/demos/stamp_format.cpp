@@ -333,6 +333,7 @@ namespace p2sr::demos::stamp {
 		const std::int64_t unix_time = unix_milliseconds >= 0 ? unix_milliseconds / 1000
 		                                                      : ( unix_milliseconds - 999 ) / 1000;
 
+		const char* separator    = fields && fields[ 0 ] ? " " : "";
 		const utc_t moment       = utc( unix_time );
 		const auto  hours        = static_cast< unsigned >( moment.m_seconds / 3600 );
 		const auto  minutes      = static_cast< unsigned >( moment.m_seconds / 60 % 60 );
@@ -340,8 +341,8 @@ namespace p2sr::demos::stamp {
 		const auto  milliseconds = static_cast< unsigned >( unix_milliseconds - unix_time * 1000 );
 
 		std::snprintf( out, size, "%s %04d-%02u-%02u %02u:%02u:%02u.%03u UTC%s%s", event ? event : "", moment.m_year,
-		               moment.m_month, moment.m_day, hours, minutes, seconds, milliseconds,
-		               fields && fields[ 0 ] ? " " : "", fields ? fields : "" );
+		               moment.m_month, moment.m_day, hours, minutes, seconds, milliseconds, separator,
+		               fields ? fields : "" );
 	}
 
 	// -- the signature --

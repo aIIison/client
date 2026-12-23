@@ -70,7 +70,7 @@ namespace p2sr::custom_actions {
 	std::size_t game_action_count( const action_t& action ) noexcept;
 
 	// whether an action sets this row, or remaps this key, already.
-	bool has_step( const action_t& action, step_kind_t kind, const std::string& row ) noexcept;
+	bool contains_step( const action_t& action, step_kind_t kind, const std::string& row ) noexcept;
 
 	// where a step's row goes: the same calls its own controls make.
 	struct targets_t {

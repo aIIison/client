@@ -141,7 +141,8 @@ namespace p2sr {
 		m_coop_link.set_swap_listener( coop_callback< &CoopPart::m_host_swap, &coop::HostSwap::receive >, m_client );
 
 		// it moves on frame by frame.
-		const bool installed = m_client->events( ).add_listener< frame_event_t >( &host_swap_frame, m_client );
+		const bool installed =
+		    m_client->events( ).add_listener< frame_event_t >( coop_callback< &CoopPart::host_swap_frame >, m_client );
 
 		m_client->require( installed, "the coop host swap isn't offered: no room for its frame listener" );
 	}
@@ -188,9 +189,8 @@ namespace p2sr {
 	}
 
 	// what the swap sees of the game each frame: a few fields, no allocation.
-	void CoopPart::host_swap_frame( void* context, const frame_event_t& event ) {
-		const Client&       client = *static_cast< const Client* >( context );
-		const EngineBridge& engine = client.game( ).m_engine;
+	void CoopPart::host_swap_frame( const frame_event_t& event ) {
+		const EngineBridge& engine = m_client->game( ).m_engine;
 		const game_state_t& state  = *event.m_state;
 		const bool          host   = state.m_coop_role == coop_role_t::host;
 
@@ -200,16 +200,16 @@ namespace p2sr {
 		frame.m_role            = state.m_coop_role;
 		frame.m_partner         = engine.coop_partner( );
 		frame.m_protocol        = engine.coop_partner_protocol( );
-		frame.m_linked          = client.feature_active( feature_t::coop_link );
+		frame.m_linked          = m_client->feature_active( feature_t::coop_link );
 		frame.m_partner_present = host && state.m_partner.m_known;
 
 		// where this game is.
 		frame.m_at_menu    = !state.m_map[ 0 ] && !state.m_loading;
 		frame.m_map        = state.m_map;
-		frame.m_lobby      = client.coop( ).lobby_state( );
+		frame.m_lobby      = lobby_state( );
 		frame.m_frame_time = event.m_frame_time;
 
-		client.coop( ).m_host_swap.frame( frame );
+		m_host_swap.frame( frame );
 	}
 
 	// -- the chat --

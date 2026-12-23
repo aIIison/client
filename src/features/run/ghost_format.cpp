@@ -1,4 +1,5 @@
 #include "run/ghost.h"
+#include "maths.h"
 #include "text.h"
 
 #include <algorithm>
@@ -90,7 +91,9 @@ namespace p2sr::ghost {
 			                           sample.m_angles.m_x, sample.m_angles.m_y, sample.m_angles.m_z } )
 				put_f32( out, value );
 
-			put_u32( out, ( sample.m_ducked ? ducked_bit : 0 ) | ( sample.m_airborne ? airborne_bit : 0 ) );
+			const std::uint32_t ducked   = sample.m_ducked ? ducked_bit : 0;
+			const std::uint32_t airborne = sample.m_airborne ? airborne_bit : 0;
+			put_u32( out, ducked | airborne );
 		}
 
 		return out;
@@ -271,7 +274,7 @@ namespace p2sr::ghost {
 				const float x = samples[ index + 1 ].m_position.m_x - samples[ index ].m_position.m_x;
 				const float y = samples[ index + 1 ].m_position.m_y - samples[ index ].m_position.m_y;
 				if( x * x + y * y >= 1.0f )
-					yaw = std::atan2( y, x ) * 180.0f / 3.14159265f;
+					yaw = std::atan2( y, x ) * 180.0f / pi;
 			}
 
 			samples[ index ].m_angles = { 0.0f, yaw, 0.0f };

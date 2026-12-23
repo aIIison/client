@@ -117,8 +117,9 @@ namespace p2sr::coop_lobby {
 		copy_text( map, m_return.m_map );
 		copy_text( name, m_campaign_name );
 
-		const bool hosts  = host_again && map[ 0 ];
-		const bool opened = hosts ? open( map, m_return.m_campaign ? name : nullptr ) : open( );
+		const char* campaign = m_return.m_campaign ? name : nullptr;
+		const bool  hosts    = host_again && map[ 0 ];
+		const bool  opened   = hosts ? open( map, campaign ) : open( );
 		if( !opened ) {
 			end_return( "the main menu: the lobby couldn't open" );
 			notice( "The coop lobby couldn't open again: invite your partner from the menu" );

@@ -120,7 +120,7 @@ namespace p2sr::boards {
 		// a set with a rule for one player of a coop pair: the order the two
 		// reach their halves differs from run to run, so its segments are
 		// never matched in order.
-		bool has_player_rules( const triggers::trigger_set_t& set ) noexcept {
+		bool splits_per_player( const triggers::trigger_set_t& set ) noexcept {
 			for( const triggers::rule_t& rule : set.m_rules ) {
 				player_split_t player{ };
 				if( player_split( rule.m_name.c_str( ), player ) )
@@ -213,14 +213,14 @@ namespace p2sr::boards {
 
 		// no guess when the demo gives the exact times, or when the two players'
 		// splits change order from run to run.
-		if( triggers::replayable( set ) || has_player_rules( set ) )
+		if( triggers::replayable( set ) || splits_per_player( set ) )
 			return 0;
 
 		match_in_order( set, segments, matched );
 		return matched.m_count;
 	}
 
-	bool has_split_rules( const triggers::trigger_set_t& set ) noexcept {
+	bool any_rule_splits( const triggers::trigger_set_t& set ) noexcept {
 		for( const triggers::rule_t& rule : set.m_rules ) {
 			if( split_rule( set, rule ) )
 				return true;
@@ -329,68 +329,59 @@ namespace p2sr::boards {
 		}
 	}
 
-	run_status_t replay_demo( const char* path, const char* user_data, const char* map, std::int32_t final_ticks,
-	                          split_t* splits, std::size_t capacity, std::size_t& count,
-	                          std::vector< timer::path_point_t >& run_path, std::int32_t* run_start,
-	                          const char* game_root, std::string* unjudged ) {
-		count = 0;
-		run_path.clear( );
+	run_status_t replay_demo( const demo_replay_t& demo, replayed_run_t& run ) {
+		run = { };
 
-		if( unjudged )
-			unjudged->clear( );
-
-		if( !path || !user_data || !map || !splits )
+		if( !demo.m_path || !demo.m_user_data || !demo.m_map || !demo.m_splits )
 			return run_status_t::unreadable;
 
 		// read the demo.
 		std::string bytes;
 
-		if( !read_file( path, bytes ) )
+		if( !read_file( demo.m_path, bytes ) )
 			return run_status_t::unreadable;
 
 		// where was the player on each tick of the run?
 		const auto*                           data    = reinterpret_cast< const std::uint8_t* >( bytes.data( ) );
-		const cm_map_t*                       chamber = find_cm_map( map );
+		const cm_map_t*                       chamber = find_cm_map( demo.m_map );
 		std::vector< demos::demo_position_t > positions;
 
-		if( !demos::read_run_positions( data, bytes.size( ), chamber != nullptr, final_ticks, positions ) ||
+		if( !demos::read_run_positions( data, bytes.size( ), chamber != nullptr, demo.m_final_ticks, positions ) ||
 		    positions.empty( ) )
 			return run_status_t::unreadable;
 
-		if( run_start )
-			*run_start = positions.front( ).m_tick;
+		run.m_start = positions.front( ).m_tick;
 
 		// replay the positions through the chamber's split triggers.
 		triggers::trigger_set_t set;
 		std::string             error;
 
-		const bool loaded = triggers::load_for_map( user_data, map, set, error );
+		const bool loaded = triggers::load_for_map( demo.m_user_data, demo.m_map, set, error );
 		if( loaded ) {
 			const std::vector< triggers::replay_point_t > points = replay_points( positions );
 
 			// when did the rules on buttons, portals and other entities fire?
 			std::vector< triggers::replay_event_t > events;
 			std::vector< judgement_t >              judged;
-			demo_rule_events( data, bytes.size( ), positions, set, map, game_root, judged, events );
+			demo_rule_events( data, bytes.size( ), positions, set, demo.m_map, demo.m_game_root, judged, events );
 
 			// the splits are right only when what starts and pauses the run could be judged.
 			if( judged_enough( set, judged ) )
-				count = triggers::replay_splits( set, timer::cm_category, points.data( ), points.size( ),
-				                                 events.data( ), events.size( ), splits, capacity );
+				run.m_count = triggers::replay_splits( set, timer::cm_category, points.data( ), points.size( ),
+				                                       events.data( ), events.size( ), demo.m_splits, demo.m_capacity );
 			else
 				judged.assign( set.m_rules.size( ), judgement_t::unjudged );
 
-			if( unjudged )
-				*unjudged = unjudged_names( set, judged );
+			run.m_unjudged = unjudged_names( set, judged );
 
-			if( count > 0 )
+			if( run.m_count > 0 )
 				return run_status_t::ready;
 		}
 
 		// no splits: the pace against the run's path is what is left.
-		demo_path( positions.data( ), positions.size( ), run_path );
+		demo_path( positions.data( ), positions.size( ), run.m_path );
 
-		if( !run_path.empty( ) )
+		if( !run.m_path.empty( ) )
 			return run_status_t::path_only;
 
 		return loaded ? run_status_t::not_replayable : run_status_t::no_triggers;
@@ -588,7 +579,19 @@ namespace p2sr::boards {
 			                     job.m_splits.data( ), job.m_splits.size( ), count );
 
 		// a demo.
-		return replay_demo( job.m_path.c_str( ), m_user_data.c_str( ), file, job.m_final_ticks, job.m_splits.data( ),
-		                    job.m_splits.size( ), count, job.m_run_path );
+		demo_replay_t demo{ };
+		demo.m_path        = job.m_path.c_str( );
+		demo.m_user_data   = m_user_data.c_str( );
+		demo.m_map         = file;
+		demo.m_final_ticks = job.m_final_ticks;
+		demo.m_splits      = job.m_splits.data( );
+		demo.m_capacity    = job.m_splits.size( );
+
+		replayed_run_t     run;
+		const run_status_t status = replay_demo( demo, run );
+
+		count          = run.m_count;
+		job.m_run_path = std::move( run.m_path );
+		return status;
 	}
 }

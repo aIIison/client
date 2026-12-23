@@ -3,6 +3,7 @@
 #include "text.h"
 
 #include <cstdio>
+#include <cstdlib>
 #include <cstring>
 #include <limits>
 
@@ -79,18 +80,18 @@ namespace p2sr::timer {
 			return format_missing( buffer, size );
 
 		const std::int64_t centiseconds = ticks_to_centiseconds( ticks, interval_per_tick );
-		const bool         negative     = centiseconds < 0;
+		const char*        sign         = centiseconds < 0 ? "-" : "";
 
-		return format_centiseconds( negative ? -centiseconds : centiseconds, negative ? "-" : "", buffer, size );
+		return format_centiseconds( std::abs( centiseconds ), sign, buffer, size );
 	}
 
 	std::size_t format_delta_centiseconds( std::int64_t centiseconds, char* buffer, std::size_t size ) noexcept {
 		if( centiseconds == 0 )
 			return format_centiseconds( 0, "", buffer, size );
 
-		const bool negative = centiseconds < 0;
+		const char* sign = centiseconds < 0 ? "-" : "+";
 
-		return format_centiseconds( negative ? -centiseconds : centiseconds, negative ? "-" : "+", buffer, size );
+		return format_centiseconds( std::abs( centiseconds ), sign, buffer, size );
 	}
 
 	std::size_t format_delta( std::int32_t ticks, char* buffer, std::size_t size, float interval_per_tick ) noexcept {
@@ -137,7 +138,7 @@ namespace p2sr::timer {
 		for( std::size_t index = 0; splits && index < split_count; ++index ) {
 			const live_split_t& live = splits[ index ];
 
-			if( live.m_new_gold && std::strcmp( live.m_split.m_name, name ) == 0 && is_gold( live.m_segment, best ) )
+			if( live.m_new_gold && std::strcmp( live.m_split.m_name, name ) == 0 && beats_gold( live.m_segment, best ) )
 				best = live.m_segment;
 		}
 
@@ -205,7 +206,7 @@ namespace p2sr::timer {
 				++gold_count;
 			}
 
-			if( is_gold( segment, golds[ at ].m_ticks ) )
+			if( beats_gold( segment, golds[ at ].m_ticks ) )
 				golds[ at ].m_ticks = segment;
 		}
 

@@ -1,4 +1,18 @@
 #!/usr/bin/env pwsh
+# The recorded partner against a player that is not placed on the recording: hidden
+# runs of the partner_off_recording_*.cfg scenarios. Exits 1 when a check fails.
+#
+#   pwsh tests/game/partner_off_recording.ps1 -Demos <folder of board_<id>.dem>
+param(
+    # the folder with the board demos; P2SR_TEST_DEMOS by default.
+    [string]$Demos = $env:P2SR_TEST_DEMOS,
+    [string]$Out = '',
+    [string]$Build = '',
+    [string]$Game = '',
+    [switch]$RealTime
+)
+
+# The scenarios:
 # The recorded partner against a player that is not placed: no test
 # drive, the game's own physics, moved only by p2sr_test_teleport, so a rule
 # that only works when the player repeats the recording fails here. Each
@@ -18,16 +32,6 @@
 # The runs play one server tick a frame as fast as the computer draws
 # (game_test.ps1 -Fast); -RealTime plays them at the game's own speed.
 # Each run's log stays in <Out>/<scenario>.log.
-#
-#   pwsh tests/game/partner_off_recording.ps1 -Demos <folder of board_<id>.dem>
-param(
-    # the folder with the board demos; P2SR_TEST_DEMOS by default.
-    [string]$Demos = $env:P2SR_TEST_DEMOS,
-    [string]$Out = '',
-    [string]$Build = '',
-    [string]$Game = '',
-    [switch]$RealTime
-)
 
 $ErrorActionPreference = 'Stop'
 $repo = Split-Path -Parent (Split-Path -Parent $PSScriptRoot)
@@ -35,9 +39,11 @@ $repo = Split-Path -Parent (Split-Path -Parent $PSScriptRoot)
 if (-not $Demos -or -not (Test-Path -LiteralPath $Demos)) {
     Write-Error 'no demo folder: pass -Demos or set P2SR_TEST_DEMOS'; exit 2
 }
+
 if (-not $Out) {
     $Out = Join-Path ([IO.Path]::GetTempPath()) ('p2sr-partner-off-recording-' + (Get-Date -Format 'yyyyMMdd-HHmmss'))
 }
+
 New-Item -ItemType Directory -Force -Path $Out | Out-Null
 
 # each scenario's chamber's WR (as in partner_full_runs.ps1), blue's demo and orange's, and the partner's robot.
@@ -46,6 +52,7 @@ $scenarios = [ordered]@{
     in_the_way      = @{ Boards = @('131849', '131850'); Robot = 'blue' }
     no_shot         = @{ Boards = @('95163', '95164'); Robot = 'blue' }
 }
+
 $failed = $false
 
 # the first line at or after $from that matches: its index and match, or $null.
@@ -56,6 +63,7 @@ function Find-Line([string[]]$lines, [string]$pattern, [int]$from) {
     }
     return $null
 }
+
 function Test-Check([string]$name, [bool]$ok, [string]$detail) {
     Write-Host "  $(if ($ok) { 'pass' } else { 'FAIL' }): $name$(if ($detail) { " ($detail)" })"
     if (-not $ok) { $script:failed = $true }
@@ -101,6 +109,7 @@ foreach ($scenario in $scenarios.Keys) {
         Set-Content -LiteralPath (Join-Path $Out "$scenario.log") -Encoding UTF8
     Test-Check 'the run ended with its script' $ran ''
 
+    # each scenario's own checks.
     if ($scenario -eq 'in_the_way') {
         $put = Find-Line $lines 'test teleport: moved' 0
         $from = if ($put) { $put.Index } else { $lines.Count }
@@ -110,6 +119,7 @@ foreach ($scenario in $scenarios.Keys) {
         ) $(
             if ($stand) { "track tick $($stand.Match.Groups[1].Value)" }
         )
+
         # robots are 32 wide and 72 tall; places are printed to a tenth.
         $blue = @(Get-Places $lines 0 $from)
         $orange = @(Get-Places $lines 1 $from)
@@ -132,6 +142,7 @@ foreach ($scenario in $scenarios.Keys) {
         )
         $portals = if ($on) { Find-Line $lines 'partner body: stands \(portals\)' $on.Index } else { $null }
         Test-Check 'then stands for the portals for good' ($null -ne $portals) ''
+
         # the airlock is past the pair, at 128 up.
         Test-Check 'on the floor, short of the airlock' (
             $blue.Count -gt 0 -and [math]::Abs($blue[-1][2]) -lt 1
@@ -156,6 +167,7 @@ foreach ($scenario in $scenarios.Keys) {
         Test-Check 'at rest where it fell' (
             $places.Count -gt 5 -and ($places[-1] -join ' ') -eq ($places[-5] -join ' ')
         ) "at $($places[-1] -join ' ')"
+
         # the floor it took off from is at -192.
         $under = @($places | Where-Object { $_[2] -lt -193 })
         Test-Check 'never in the floor' ($released -and $under.Count -eq 0) "$($under.Count) places"

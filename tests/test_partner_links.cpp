@@ -31,7 +31,6 @@ namespace p2sr::tests {
 		using recorded_partner::gel_move_t;
 		using recorded_partner::gel_moves;
 		using recorded_partner::grounded;
-		using recorded_partner::hull_half;
 		using recorded_partner::link_kind_name;
 		using recorded_partner::link_kind_t;
 		using recorded_partner::link_side_name;
