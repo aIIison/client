@@ -31,7 +31,7 @@ game's own command. The old names keep working but aren't offered.
 **Means:** issue 1771. New: `p2sr_save`, `p2sr_load`, `p2sr_mark`, `p2sr_goto`, `p2sr_timescale`, `p2sr_retry`,
 `p2sr_loop`, `p2sr_snap`, `p2sr_toggle` and `+p2sr_hold`. Without a number the first four use the slot in use. Binds of
 the old names move at the first level start, and stored custom actions are read by the new ones. Leaving Practice ends
-noclip however it was turned on. A new command lists its words once, with `add_word_command`, for its help and its
+noclip however it was turned on, and Run mode refuses the game's command, also where a Solo Co-op run has cheats on. A new command lists its words once, with `add_word_command`, for its help and its
 completion.
 
 ### 2026-12-23 · maintainer · One clear way to change a key on the key map

@@ -9,6 +9,7 @@
 #include "import_part.h"
 #include "loading_part.h"
 #include "part_callbacks.h"
+#include "run/run_mode.h"
 #include "run_part.h"
 #include "settings_part.h"
 #include "tools_part.h"
@@ -215,6 +216,17 @@ namespace p2sr {
 
 		m_client->require( m_map_from_challenge.install( map_sources ), "map from challenge mode couldn't start" );
 
+		// the game's noclip stays off in Run mode.
+		NoclipGuard::sources_t noclip_sources{ };
+
+		noclip_sources.m_events  = &m_client->events( );
+		noclip_sources.m_context = m_client;
+		noclip_sources.m_cvar    = engine_callback< &EngineBridge::cvar >;
+		noclip_sources.m_allowed = game_callback< &GamePart::may_noclip >;
+		noclip_sources.m_failed  = game_callback< &GamePart::noclip_guard_failed >;
+
+		m_client->require( m_noclip_guard.install( noclip_sources ), "the noclip guard couldn't start" );
+
 		// the OS cursor shows while a client screen is open; without it the game's own input context hides it at
 		// the menu.
 		m_client->require(
@@ -230,6 +242,14 @@ namespace p2sr {
 
 	void GamePart::map_command_failed( const char* why ) {
 		m_client->require( false, ( std::string{ "map from challenge mode: " } + why ).c_str( ) );
+	}
+
+	bool GamePart::may_noclip( ) {
+		return run_mode::require_practice( m_client->mode( ), "noclip" );
+	}
+
+	void GamePart::noclip_guard_failed( const char* why ) {
+		m_client->require( false, why );
 	}
 
 	bool GamePart::cursor_wanted( ) const {

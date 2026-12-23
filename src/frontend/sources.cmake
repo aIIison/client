@@ -12,6 +12,7 @@ list(APPEND P2SR_LIBRARY_SOURCES
   src/frontend/match_lobby.cpp
   src/frontend/match_lobby_steam.cpp
   src/frontend/menu_cursor.cpp
+  src/frontend/noclip_guard.cpp
   src/frontend/pause_takeover.cpp
   src/frontend/signatures_windows.cpp
   src/frontend/startup_picture.cpp
