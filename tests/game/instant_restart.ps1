@@ -33,9 +33,7 @@ $ErrorActionPreference = 'Stop'
 $repo = Split-Path -Parent (Split-Path -Parent $PSScriptRoot)
 
 . (Join-Path $repo 'scripts/lib/test_settings.ps1')
-
-# how far a landing may be off: two frames.
-$tolerance = 0.07
+. (Join-Path $repo 'scripts/lib/frame_ticks.ps1')
 
 # long enough to hear an elevator's door, 3 s after the landing, or up to a partner's first portal.
 $play = if ($Partner) { 'p2sr_wait_event portal_placed 30' } else { 'p2sr_wait_seconds 4' }
@@ -193,8 +191,13 @@ function Test-Map([string]$map, [string[]]$log, [string[]]$times) {
     Write-Host ("  from the key to playing: {0} to {1} ms, {2:0} on average; a real restart {3} ms" -f
         $range.Minimum, $range.Maximum, $range.Average, $before)
 
-    $slow = @($keys | Where-Object { $_ -gt 4 })
-    Test-Check "$map`: the held W counts within 4 ticks" (
+    # two frames of this machine, and four ticks at least.
+    $frame = Get-FrameTicks $log
+    $late = [math]::Max(4, 2 * $frame)
+    Write-Host "  a frame here runs up to $frame ticks"
+
+    $slow = @($keys | Where-Object { $_ -gt $late })
+    Test-Check "$map`: the held W counts within $late ticks" (
         $keys.Count -eq $Restarts - 1 -and $slow.Count -eq 0
     ) "seen $($keys.Count) times, after $($keys -join ' ') ticks"
 
@@ -202,7 +205,7 @@ function Test-Map([string]$map, [string[]]$log, [string[]]$times) {
 
     # a level that takes less than that gives its whole start.
     $wanted = [math]::Min($Lead, (Get-Lead (Get-Attempt $log "REAL $map")))
-    $off = @($leads | Where-Object { [math]::Abs($_ - $wanted) -gt $tolerance })
+    $off = @($leads | Where-Object { [math]::Abs($_ - $wanted) * 60 -gt $late })
     Test-Check ("$map`: the player can go {0:0.00} s after the landing" -f $wanted) (
         $leads.Count -eq $Restarts -and $off.Count -eq 0
     ) ($leads -join ' ')

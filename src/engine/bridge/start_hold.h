@@ -48,17 +48,14 @@ namespace p2sr {
 			return m_held && m_until > tick;
 		}
 
-		// the game may run faster, until shortly before.
-		bool hurries( std::int32_t tick ) const noexcept {
-			return waits( tick ) && m_until != later && m_until - tick > unhurried_ticks;
+		// the game may run faster while a frame of that many ticks can't run past it.
+		bool hurries( std::int32_t tick, std::int32_t frame_ticks ) const noexcept {
+			return waits( tick ) && m_until != later && m_until - tick > frame_ticks;
 		}
 
 	private:
 		// later than any tick.
 		static constexpr std::int32_t later{ ( std::numeric_limits< std::int32_t >::max )( ) };
-
-		// a hurried frame runs up to 10 ticks (docs/re/savestates.md).
-		static constexpr std::int32_t unhurried_ticks{ 12 };
 
 		bool         m_held{ };
 		bool         m_late{ };

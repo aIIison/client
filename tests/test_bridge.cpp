@@ -558,14 +558,17 @@ namespace p2sr::tests {
 			start.level_end( );
 			start.want( std::numeric_limits< std::int32_t >::max( ) );  // its demo is being read
 			const bool unknown = start.waits( ) && start.keep( &rules, 104 ) && !start.due( 105 ) &&
-			                     !start.hurries( 105 );
+			                     !start.hurries( 105, 12 );
 
 			// known: it goes on at that tick, once, and waits again in the next level.
 			start.want( 298 );
-			const bool kept = start.waits( ) && start.hurries( 200 ) && !start.hurries( 270 ) && !start.due( 297 ) &&
-			                  start.due( 298 ) == &rules && !start.waits( ) && !start.due( 299 );
+			const bool kept = start.waits( ) && start.hurries( 200, 12 ) && !start.hurries( 270, 12 ) &&
+			                  !start.due( 297 ) && start.due( 298 ) == &rules && !start.waits( ) && !start.due( 299 );
 			start.level_end( );
 			const bool again = start.waits( ) && start.keep( &rules, 104 );
+
+			// a slow computer runs more ticks in a frame, so it slows down earlier.
+			const bool slower = start.hurries( 200, 97 ) && !start.hurries( 200, 98 );
 
 			// a savestate from before the start, with another tick wanted since.
 			RunStartHold later;
@@ -579,7 +582,7 @@ namespace p2sr::tests {
 			start.level_end( );
 			start.want( 100 );
 
-			return at_once && unknown && kept && again && back && let_go && !start.keep( &rules, 104 ) &&
+			return at_once && unknown && kept && again && slower && back && let_go && !start.keep( &rules, 104 ) &&
 			       !start.waits( );
 		}
 
@@ -590,22 +593,22 @@ namespace p2sr::tests {
 			RunStartHold start;
 			start.want( 298 );
 			start.keep( &rules, 104 );
-			if( !start.hurries( 118 ) )
+			if( !start.hurries( 118, 12 ) )
 				return false;
 
 			start.play_rest( );
 			const RunStartHold saved = start;
-			if( start.hurries( 118 ) || !start.waits( ) )
+			if( start.hurries( 118, 12 ) || !start.waits( ) )
 				return false;
 
 			start.level_end( );
 			start.keep( &rules, 104 );
-			if( !start.hurries( 118 ) )
+			if( !start.hurries( 118, 12 ) )
 				return false;
 
 			start.restore( saved );
 
-			return !start.hurries( 118 ) && start.due( 298 ) == &rules;
+			return !start.hurries( 118, 12 ) && start.due( 298 ) == &rules;
 		}
 
 		// every level event fires exactly once, and restart only for the same

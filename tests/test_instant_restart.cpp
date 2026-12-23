@@ -140,11 +140,15 @@ namespace p2sr::tests {
 				return false;
 
 			hold.hold( );
-			if( !hold.held( ) || !hold.waits( 1000 ) || hold.hurries( 1000 ) )
+			if( !hold.held( ) || !hold.waits( 1000 ) || hold.hurries( 1000, 12 ) )
 				return false;
 
 			hold.hold_until( 200 );
-			if( !hold.hurries( 100 ) || !hold.waits( 195 ) || hold.hurries( 195 ) || hold.waits( 200 ) )
+			if( !hold.hurries( 100, 12 ) || !hold.waits( 195 ) || hold.hurries( 195, 12 ) || hold.waits( 200 ) )
+				return false;
+
+			// a frame of a slow computer could run past it.
+			if( !hold.hurries( 100, 99 ) || hold.hurries( 100, 100 ) )
 				return false;
 
 			hold.let_go( );

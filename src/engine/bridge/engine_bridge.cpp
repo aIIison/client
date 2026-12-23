@@ -522,11 +522,11 @@ namespace p2sr {
 	}
 
 	void EngineBridge::on_frame( ) {
-		const auto  now        = std::chrono::steady_clock::now( );
-		const float frame_time = m_frame ? std::chrono::duration< float >( now - m_last_frame ).count( ) : 0.0f;
-		m_last_frame           = now;
+		const auto now = std::chrono::steady_clock::now( );
+		m_frame_time   = m_frame ? std::chrono::duration< float >( now - m_last_frame ).count( ) : 0.0f;
+		m_last_frame   = now;
 
-		m_cm_timer.time_passed( frame_time );
+		m_cm_timer.time_passed( m_frame_time );
 
 		// what other threads printed since the last frame.
 		console_flush( );
@@ -546,7 +546,7 @@ namespace p2sr {
 			start_level( connected, in_game, loading );
 		}
 
-		m_events->dispatch( frame_event_t{ m_frame++, frame_time, m_game_state } );
+		m_events->dispatch( frame_event_t{ m_frame++, m_frame_time, m_game_state } );
 		m_savestates.frame_end( );
 
 		// world drawing: one branch with nothing drawn.
@@ -644,7 +644,7 @@ namespace p2sr {
 		m_player_model.hide( );
 
 		// a savestate never has the wait's speed.
-		if( !m_start_hold.hurries( current_tick( ) ) )
+		if( !m_start_hold.hurries( current_tick( ), hurried_frame_ticks( ) ) )
 			hurry( false );
 
 		// an instant restart: the level ends a few frames before the load, so its demo is closed by then.
