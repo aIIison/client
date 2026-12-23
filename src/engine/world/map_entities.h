@@ -41,10 +41,6 @@ namespace p2sr {
 	// known_output's, in the root of map's chain of base maps; null when it isn't there.
 	const void* output_operations( const sdk::datamap_t* map ) noexcept;
 
-	// the offset of the field called name in map or its base maps, when it has that type; -1 when there is none. a
-	// dotted name goes through the structures embedded in it: m_PortalLocal.m_hTractorBeam.
-	std::ptrdiff_t field_offset( const sdk::datamap_t* map, const char* name, sdk::fieldtype_t type ) noexcept;
-
 	// appends entity, whose data map is map, to entities: its names, its collision box when it has one of a sensible
 	// size, and what its outputs fire at. outputs is output_operations( ); outputs inside embedded fields count too.
 	// nothing is added for an entity with neither a box nor outputs.

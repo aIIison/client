@@ -276,32 +276,18 @@ namespace p2sr::game {
 		std::ptrdiff_t xref_pose_entity_set_sequence{ };
 		std::ptrdiff_t xref_pose_entity_set_cycle{ };
 
-		// -- the server's entities, as byte offsets into them --
+		// -- the server's entities --
 
-		std::ptrdiff_t entity_class_name{ };       // string_t m_iClassname
-		std::ptrdiff_t entity_flags{ };            // int m_fFlags
-		std::ptrdiff_t entity_target_name{ };      // string_t m_iName
-		std::ptrdiff_t entity_abs_velocity{ };     // Vector m_vecAbsVelocity
-		std::ptrdiff_t entity_abs_origin{ };       // Vector m_vecAbsOrigin
-		std::ptrdiff_t player_life_state{ };       // char m_lifeState
+		// byte offsets of the fields the data map doesn't have; it gives the others (interfaces/server.h).
+
 		std::ptrdiff_t player_last_command{ };     // CUserCmd m_LastCmd
-		std::ptrdiff_t entity_next_think{ };       // int m_nNextThinkTick
-		std::ptrdiff_t player_active_weapon{ };    // EHANDLE m_hActiveWeapon
-		std::ptrdiff_t player_view_model{ };       // EHANDLE m_hViewModel[ ]
 		std::ptrdiff_t player_tick_base{ };        // int m_nTickBase
 		std::ptrdiff_t player_game_paused{ };      // bool m_bGamePaused
 		std::ptrdiff_t player_command_context{ };  // CUtlVector< CCommandContext > m_CommandContext
-		std::ptrdiff_t player_portals_placed{ };   // int, the portals placed statistic
-		std::ptrdiff_t portal_is_secondary{ };     // bool, set on the second portal of a pair
-		std::ptrdiff_t portal_placed_position{ };  // Vector, where the placement put the portal
 
-		// the trigger view's map triggers (docs/re/map_triggers.md): the slot of CBaseEntity::GetDataDescMap,
-		// and the entity's angles and collision box. slot 0: not known on this OS, and the trigger view draws
-		// split zones only.
-		std::size_t    base_entity_get_data_desc_map_slot{ };
-		std::ptrdiff_t entity_abs_angles{ };      // QAngle m_angAbsRotation
-		std::ptrdiff_t entity_collision_mins{ };  // m_Collision ( CCollisionProperty ).m_vecMins
-		std::ptrdiff_t entity_collision_maxs{ };  // m_Collision.m_vecMaxs
+		// CBaseEntity::GetDataDescMap (docs/re/entity_fields.md). 0: not known on this OS, and no field the data
+		// map names can be read.
+		std::size_t base_entity_get_data_desc_map_slot{ };
 
 		// CBaseEntity::SetAbsOrigin and SetAbsVelocity, each ( this, const Vector& ): they place a player every
 		// tick without a teleport (docs/re/map_triggers.md, "Placing a player").

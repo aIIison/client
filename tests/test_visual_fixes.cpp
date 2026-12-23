@@ -436,7 +436,6 @@ namespace p2sr::tests {
 			       create[ game.xref_server_entity_list - 2 ] == 0x8b &&
 			       create[ game.xref_server_entity_list - 1 ] == 0x15 &&
 			       Address( create ).at< std::uint32_t >( game.xref_server_entity_list ) == 0x107339f8u &&
-			       engine.player_view_model == 0xe04 && engine.player_active_weapon == 0x85c &&
 			       engine.weapon_set_view_model_slot == 255;
 		}
 
@@ -478,7 +477,6 @@ namespace p2sr::tests {
 			       linux_create[ game.xref_server_entity_list - 2 ] == 0x8b &&
 			       linux_create[ game.xref_server_entity_list - 1 ] == 0x35 &&
 			       Address( linux_create ).at< std::uint32_t >( game.xref_server_entity_list ) == 0x11b0d9cu &&
-			       engine.player_view_model == 0xe1c && engine.player_active_weapon == 0x874 &&
 			       engine.weapon_set_view_model_slot == 256;
 		}
 

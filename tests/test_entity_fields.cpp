@@ -2,7 +2,7 @@
 #include "abi.h"
 #include "bridge/bridge_logic.h"
 #include "bridge/coop_logic.h"
-#include "engine_signatures.h"
+#include "interfaces/server.h"
 #include "savestates/arena.h"
 #include "world/map_entities.h"
 
@@ -104,6 +104,94 @@ namespace p2sr::tests {
 			                     field_offset( nullptr, "m_flGravity", fieldtype_t::float_type ) == -1;
 
 			return found && typed && missing;
+		}
+
+		// CBaseEntity's fields are its own map's, whatever a class made from it calls its fields; one that is missing
+		// or of another type stays unknown.
+		bool test_server_entity_fields( ) {
+			using sdk::fieldtype_t;
+
+			// the base has its flags, its box in an embedded structure and a name of the wrong type; the class on top
+			// has flags of its own.
+			const sdk::typedescription_t box_fields[]{ data_field( "m_vecMins", fieldtype_t::vector_type, 0x8 ),
+			                                           data_field( "m_vecMaxs", fieldtype_t::vector_type, 0x14 ) };
+			const sdk::datamap_t         box{ box_fields, 2, "CCollisionProperty", nullptr };
+			const sdk::typedescription_t root_fields[]{
+			    data_field( "m_iClassname", fieldtype_t::string_type, 0x60 ),
+			    data_field( "m_iName", fieldtype_t::integer_type, 0xd0 ),
+			    data_field( "m_fFlags", fieldtype_t::integer_type, 0xcc ),
+			    data_field( "m_Collision", fieldtype_t::embedded_type, 0xe8, &box ) };
+			const sdk::datamap_t         root{ root_fields, 4, "CBaseEntity", nullptr };
+			const sdk::typedescription_t own_fields[]{ data_field( "m_fFlags", fieldtype_t::integer_type, 0x400 ) };
+			const sdk::datamap_t         own{ own_fields, 1, "CTriggerOnce", &root };
+
+			sdk::CBaseEntity::find_fields( &own );
+			const auto& fields = sdk::CBaseEntity::fields( );
+
+			// the embedded box adds up.
+			const bool found = fields.m_iClassname.offset( ) == 0x60 && fields.m_fFlags.offset( ) == 0xcc &&
+			                   fields.m_vecMins.offset( ) == 0xf0 && fields.m_vecMaxs.offset( ) == 0xfc &&
+			                   fields.box_known( );
+			const bool refused = !fields.m_iName.known( ) && !fields.names_known( ) && !fields.m_flGravity.known( ) &&
+			                     !fields.place_known( ) && !fields.movement_known( );
+
+			// without a map nothing is known.
+			sdk::CBaseEntity::find_fields( nullptr );
+			return found && refused && !fields.m_iClassname.known( ) && !fields.box_known( );
+		}
+
+		// the player's, a portal's and a portal gun's own fields, read from an entity laid out to match.
+		bool test_server_class_fields( ) {
+			using sdk::fieldtype_t;
+
+			// the player's statistics and funnel are in embedded structures.
+			const sdk::typedescription_t stats_fields[]{
+			    data_field( "iNumPortalsPlaced", fieldtype_t::integer_type, 0x4 ) };
+			const sdk::datamap_t         stats{ stats_fields, 1, "PortalPlayerStatistics_t", nullptr };
+			const sdk::typedescription_t local_fields[]{
+			    data_field( "m_hTractorBeam", fieldtype_t::ehandle_type, 0x8 ) };
+			const sdk::datamap_t         local{ local_fields, 1, "CPortalPlayerLocalData", nullptr };
+			const sdk::typedescription_t player_fields[]{
+			    data_field( "m_hActiveWeapon", fieldtype_t::ehandle_type, 0x10 ),
+			    data_field( "m_StatsThisLevel", fieldtype_t::embedded_type, 0x20, &stats ),
+			    data_field( "m_PortalLocal", fieldtype_t::embedded_type, 0x30, &local ) };
+			const sdk::datamap_t player_map{ player_fields, 3, "CPortal_Player", nullptr };
+
+			// a portal without its placed position, as an update might leave it.
+			const sdk::typedescription_t portal_fields[]{
+			    data_field( "m_iLinkageGroupID", fieldtype_t::character_type, 0x4 ),
+			    data_field( "m_bIsPortal2", fieldtype_t::boolean_type, 0x5 ),
+			    data_field( "m_bActivated", fieldtype_t::boolean_type, 0x6 ) };
+			const sdk::datamap_t portal_map{ portal_fields, 3, "CProp_Portal", nullptr };
+
+			alignas( 4 ) std::uint8_t bytes[ 0x40 ]{ };
+			put( bytes, 0x4, std::uint8_t{ 3 } );
+			put( bytes, 0x5, std::uint8_t{ 1 } );
+			put( bytes, 0x10, std::uint32_t{ 0x0003012a } );
+			put( bytes, 0x24, std::int32_t{ 12 } );
+			put( bytes, 0x38, std::uint32_t{ 77 } );
+			put( bytes, 0x3c, std::int32_t{ 2 } );
+
+			// each class reads its own fields through its accessors.
+			sdk::CBasePlayer::find_fields( &player_map );
+			const auto* player = reinterpret_cast< const sdk::CBasePlayer* >( bytes );
+			const bool  read   = player->m_hActiveWeapon( ) == 0x0003012a && player->iNumPortalsPlaced( ) == 12 &&
+			                  player->m_hTractorBeam( ).m_handle == 77 && player->m_hTractorBeam( ).m_count == 2 &&
+			                  !sdk::CBasePlayer::fields( ).m_hViewModel.known( );
+
+			sdk::CProp_Portal::find_fields( &portal_map );
+			const auto* portal = reinterpret_cast< const sdk::CProp_Portal* >( bytes );
+			const bool  pair   = sdk::CProp_Portal::fields( ).pair_known( ) && portal->m_iLinkageGroupID( ) == 3 &&
+			                  portal->m_bIsPortal2( ) && !portal->m_bActivated( ) &&
+			                  !sdk::CProp_Portal::fields( ).placement_known( );
+
+			// a portal's map has no portal gun's field.
+			sdk::CWeaponPortalgun::find_fields( &portal_map );
+			const bool refused = !sdk::CWeaponPortalgun::fields( ).m_iPortalLinkageGroupID.known( );
+
+			sdk::CBasePlayer::find_fields( nullptr );
+			sdk::CProp_Portal::find_fields( nullptr );
+			return read && pair && refused;
 		}
 
 		// finds a field by name and reads it from the entity.
@@ -275,20 +363,26 @@ namespace p2sr::tests {
 		// an entity's names, box and outputs, read through its data maps as the server lays them out.
 		bool test_map_entities( ) {
 			using sdk::fieldtype_t;
-			const int                        ops{ };  // the output fields' save/restore ops
-			const game::engine_signatures_t& names = game::portal2_engine_signatures( );
+			const int ops{ };  // the output fields' save/restore ops
 
 			// the actions: door_0.Open then relay.Trigger; an embedded output's lift.Enable.
 			sdk::CEventAction relay{ "relay", "Trigger", nullptr, 0.0f, 0, 0, nullptr };
 			sdk::CEventAction door{ "door_0", "Open", nullptr, 0.0f, 0, 0, &relay };
 			sdk::CEventAction lift{ "lift", "Enable", nullptr, 0.0f, 0, 0, nullptr };
 
-			// the maps: CBaseEntity's with m_OnUser1; an embedded struct's with
+			// the maps: CBaseEntity's with m_OnUser1 and its collision box; an embedded struct's with
 			// an output; the entity's own, embedding that struct, based on the first.
+			const sdk::typedescription_t box_fields[]{ data_field( "m_vecMins", fieldtype_t::vector_type, 0x8 ),
+			                                           data_field( "m_vecMaxs", fieldtype_t::vector_type, 0x14 ) };
+			const sdk::datamap_t         box{ box_fields, 2, "CCollisionProperty", nullptr };
 			const sdk::typedescription_t root_fields[]{
-			    data_field( "m_iName", fieldtype_t::void_type, 0 ),
+			    data_field( "m_iClassname", fieldtype_t::string_type, 0x60 ),
+			    data_field( "m_iName", fieldtype_t::string_type, 0xd0 ),
+			    data_field( "m_vecAbsOrigin", fieldtype_t::position_type, 0x1cc ),
+			    data_field( "m_angAbsRotation", fieldtype_t::vector_type, 0x1d8 ),
+			    data_field( "m_Collision", fieldtype_t::embedded_type, 0xe8, &box ),
 			    data_field( known_output, fieldtype_t::void_type, 0x800, nullptr, &ops ) };
-			const sdk::datamap_t         root{ root_fields, 2, "CBaseEntity", nullptr };
+			const sdk::datamap_t         root{ root_fields, 6, "CBaseEntity", nullptr };
 			const sdk::typedescription_t inner_fields[]{
 			    data_field( nullptr, fieldtype_t::void_type, 0x20, nullptr, &ops ) };
 			const sdk::datamap_t         inner{ inner_fields, 1, "inner", nullptr };
@@ -300,16 +394,17 @@ namespace p2sr::tests {
 			// a trigger 20 x 40 x 40 at 100 0 0, its box off its origin and turned a quarter.
 			alignas( 4 ) std::uint8_t entity[ 0x1000 ]{ };
 			auto*                     trigger = reinterpret_cast< sdk::CBaseEntity* >( entity );
-			put( entity, names.entity_class_name, "trigger_once" );
-			put( entity, names.entity_target_name, "door_trigger" );
-			put( entity, names.entity_abs_origin, vector_t{ 100.0f, 0.0f, 0.0f } );
-			put( entity, names.entity_abs_angles, vector_t{ 0.0f, 90.0f, 0.0f } );
-			put( entity, names.entity_collision_mins, vector_t{ 0.0f, -20.0f, 0.0f } );
-			put( entity, names.entity_collision_maxs, vector_t{ 20.0f, 20.0f, 40.0f } );
+			put( entity, 0x60, "trigger_once" );
+			put( entity, 0xd0, "door_trigger" );
+			put( entity, 0x1cc, vector_t{ 100.0f, 0.0f, 0.0f } );
+			put( entity, 0x1d8, vector_t{ 0.0f, 90.0f, 0.0f } );
+			put( entity, 0xf0, vector_t{ 0.0f, -20.0f, 0.0f } );
+			put( entity, 0xfc, vector_t{ 20.0f, 20.0f, 40.0f } );
 			reinterpret_cast< sdk::CBaseEntityOutput* >( entity + 0x800 )->m_ActionList        = &door;
 			reinterpret_cast< sdk::CBaseEntityOutput* >( entity + 0x900 + 0x20 )->m_ActionList = &lift;
 
 			// read it as the game would.
+			sdk::CBaseEntity::find_fields( &own );
 			const void*    outputs = output_operations( &own );
 			map_entities_t entities;
 			read_map_entity( trigger, &own, outputs, entities );
@@ -318,17 +413,24 @@ namespace p2sr::tests {
 			const bool read = outputs == &ops && entities.m_entities.size( ) == 1 && trigger_was_read( entities );
 
 			// flat, without outputs: nothing to draw or follow, so not kept.
-			put( entity, names.entity_collision_maxs, vector_t{ 20.0f, 20.0f, 0.0f } );
+			put( entity, 0xfc, vector_t{ 20.0f, 20.0f, 0.0f } );
 			read_map_entity( trigger, &own, nullptr, entities );
+			sdk::CBaseEntity::find_fields( nullptr );
 
 			return read && entities.m_entities.size( ) == 1;
 		}
 
 		constexpr test_t tests[]{
-		    { "recv_prop_offset", test_recv_prop_offset }, { "find_client_class", test_find_client_class },
-		    { "map_entities", test_map_entities },         { "field_offset", test_field_offset },
-		    { "entity_field", test_entity_field },         { "embedded_field", test_embedded_field },
-		    { "sweep_filter", test_sweep_filter },         { "sweep_ray", test_sweep_ray },
+		    { "recv_prop_offset", test_recv_prop_offset },
+		    { "find_client_class", test_find_client_class },
+		    { "map_entities", test_map_entities },
+		    { "field_offset", test_field_offset },
+		    { "entity_field", test_entity_field },
+		    { "embedded_field", test_embedded_field },
+		    { "sweep_filter", test_sweep_filter },
+		    { "sweep_ray", test_sweep_ray },
+		    { "server_entity_fields", test_server_entity_fields },
+		    { "server_class_fields", test_server_class_fields },
 		};
 	}
 

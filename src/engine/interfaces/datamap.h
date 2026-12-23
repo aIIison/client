@@ -47,6 +47,19 @@ namespace p2sr::sdk {
 	static_assert( sizeof( typedescription_t ) == 0x38 + sizeof( inputfunc_t ), "typedescription_t ABI changed" );
 	static_assert( offsetof( datamap_t, baseMap ) == 0x0c, "datamap_t ABI changed" );
 
+	// how deep base maps and embedded fields are followed, so a damaged map can't loop.
+	inline constexpr std::size_t max_map_depth{ 32 };
+
+	// how many fields map itself has; 0 when that isn't believable, as a data map has a few hundred at most.
+	std::int32_t field_count( const datamap_t* map ) noexcept;
+
+	// the last of map's base maps, which is CBaseEntity's for every entity. null when there is no end.
+	const datamap_t* root_map( const datamap_t* map ) noexcept;
+
+	// the offset of the field called name in map or its base maps, when it has that type; -1 when there is none. a
+	// dotted name goes through the structures embedded in it: m_PortalLocal.m_hTractorBeam.
+	std::ptrdiff_t field_offset( const datamap_t* map, const char* name, fieldtype_t type ) noexcept;
+
 	// one target of an output.
 	struct CEventAction {
 		const char*   m_iTarget;

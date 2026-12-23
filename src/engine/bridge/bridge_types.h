@@ -60,30 +60,11 @@ namespace p2sr {
 	using global_index_fn_t        = std::int32_t( P2SR_CDECL* )( const char* name );
 	using global_counter_fn_t      = void( P2SR_CDECL* )( std::int32_t index, std::int32_t counter );
 
-	// the count of the player's beams follows the handle of its own (docs/re/map_triggers.md).
-	struct tractor_beam_t {
-		std::uint32_t m_handle;
-		std::int32_t  m_count;
-	};
-
 	// split screen: a slot's view centre from the screen's, and the frame it was last on the screen in.
 	struct view_centre_t {
 		std::int32_t  m_x;
 		std::int32_t  m_y;
 		std::uint64_t m_frame;
-	};
-
-	// server_entity's portal and portal gun fields, looked for in the first one's data map.
-	struct portal_fields_t {
-		bool                                m_looked{ };
-		sdk::entity_field_t< std::uint8_t > m_linkage;  // CProp_Portal m_iLinkageGroupID
-		sdk::entity_field_t< std::uint8_t > m_second;   // CProp_Portal m_bIsPortal2
-		sdk::entity_field_t< std::uint8_t > m_placed;   // CProp_Portal m_bActivated
-	};
-
-	struct gun_fields_t {
-		bool                                m_looked{ };
-		sdk::entity_field_t< std::uint8_t > m_linkage;  // CWeaponPortalgun m_iPortalLinkageGroupID
 	};
 
 	// where a player's inputs come from in place of its client's (set_command_source).

@@ -590,6 +590,41 @@ namespace p2sr {
 			             "way can't be checked" );
 	}
 
+	void EngineBridge::turn_off( event_t event, const char* problem ) noexcept {
+		m_hooked[ static_cast< std::size_t >( event ) ] = false;
+		m_events->set_available( event, false );
+		add_problem( problem );
+	}
+
+	// the first player on the server had their fields looked for. what misses one of them is turned off.
+	void EngineBridge::check_found_fields( ) noexcept {
+		if( m_fields_checked )
+			return;
+
+		m_fields_checked   = true;
+		const auto& entity = sdk::CBaseEntity::fields( );
+		const auto& player = sdk::CBasePlayer::fields( );
+
+		if( !entity.movement_known( ) )
+			turn_off( event_t::player_spawn, "engine bridge: the server's player fields weren't found; the players' "
+			                                 "movement is unknown and player_spawn is off" );
+
+		if( !entity.names_known( ) )
+			turn_off( event_t::entity_input, "engine bridge: the entities' names weren't found; entity_input is off" );
+
+		if( !player.iNumPortalsPlaced.known( ) )
+			turn_off( event_t::portal_placed,
+			          "engine bridge: the player's portals placed weren't found; portal_placed is off" );
+
+		if( !player.m_hTractorBeam.known( ) )
+			turn_off( event_t::crouch_fly,
+			          "engine bridge: the player's funnel fields weren't found; crouch_fly is off" );
+
+		if( !entity.m_vecViewOffset.known( ) )
+			add_problem(
+			    "engine bridge: the player's view offset field wasn't found; the HUD's position shows no eye" );
+	}
+
 	void EngineBridge::remove_hooks( ) {
 		m_hooks_removed = true;
 

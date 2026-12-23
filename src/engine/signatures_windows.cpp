@@ -155,22 +155,10 @@ namespace p2sr::game {
 			signatures.renderable_draw_model_slot         = 9;
 			signatures.renderable_model_renderable_slot   = 44;
 
-			signatures.entity_class_name      = 0x60;
-			signatures.entity_flags           = 0xcc;
-			signatures.entity_target_name     = 0xd0;
-			signatures.entity_abs_velocity    = 0x16c;
-			signatures.entity_abs_origin      = 0x1cc;
-			signatures.player_life_state      = 0x229;
 			signatures.player_last_command    = 0xe0c;
-			signatures.entity_next_think      = 0xa4;
-			signatures.player_active_weapon   = 0x85c;
-			signatures.player_view_model      = 0xe04;
 			signatures.player_tick_base       = 0xed0;
 			signatures.player_game_paused     = 0xed4;
 			signatures.player_command_context = 0xc40;
-			signatures.player_portals_placed  = 0x1644;
-			signatures.portal_is_secondary    = 0x504;
-			signatures.portal_placed_position = 0x530;
 
 			// the gel on a surface: docs/re/paint.md.
 			signatures.engine_server_sphere_trace_paint_surface_slot = 131;
@@ -181,9 +169,6 @@ namespace p2sr::game {
 
 			// the map triggers' entity fields: docs/re/map_triggers.md.
 			signatures.base_entity_get_data_desc_map_slot = 11;
-			signatures.entity_abs_angles                  = 0x1d8;
-			signatures.entity_collision_mins              = 0xe8 + 0x8;
-			signatures.entity_collision_maxs              = 0xe8 + 0x14;
 
 			// placing a player (docs/re/map_triggers.md).
 			signatures.base_entity_set_abs_origin   = "55 8B EC 83 EC 3C 56 57 8B F1 E8 ? ? ? ? 8B 7D";
