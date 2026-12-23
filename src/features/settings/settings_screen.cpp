@@ -450,7 +450,7 @@ namespace p2sr::settings {
 	}
 
 	void SettingsScreen::on_direction( std::int32_t owner, std::int32_t direction ) {
-		on_step( static_cast< setting_id_t >( owner ), direction );
+		on_step( static_cast< setting_id_t >( owner ), { static_cast< double >( direction ) } );
 	}
 
 	// a colour row's picker reads and stores through the model, as the rows' other controls do.
@@ -549,12 +549,12 @@ namespace p2sr::settings {
 		publish( );
 	}
 
-	void SettingsScreen::on_step( setting_id_t setting, double steps ) {
-		m_model.step( setting, steps );
+	void SettingsScreen::on_step( setting_id_t setting, control_steps_t steps ) {
+		m_model.step( setting, steps.m_count );
 		publish( );
 	}
 
-	void SettingsScreen::on_slide( setting_id_t setting, double place ) {
+	void SettingsScreen::on_slide( setting_id_t setting, float place ) {
 		if( m_model.slide( setting, place ) )
 			publish( );
 	}

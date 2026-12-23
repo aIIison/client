@@ -457,7 +457,7 @@ namespace p2sr::settings {
 		void on_toggle( setting_id_t setting );
 		void on_tool_action( setting_id_t setting, std::int32_t action );
 		void on_set( setting_id_t setting, const char* text );
-		void on_step( setting_id_t setting, double steps );
+		void on_step( setting_id_t setting, control_steps_t steps );
 		void on_reset( setting_id_t setting );
 		void on_capture( setting_id_t setting );
 		void on_clear( setting_id_t setting );
@@ -466,7 +466,7 @@ namespace p2sr::settings {
 		void on_reset_section( std::size_t heading );
 		void on_heading_button( const char* section );
 
-		void on_slide( setting_id_t setting, double place );
+		void on_slide( setting_id_t setting, float place );
 		void on_restore( );
 		void on_undo( );
 		void on_undo_over( );

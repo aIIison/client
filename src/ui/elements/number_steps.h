@@ -174,6 +174,11 @@ namespace p2sr {
 		return std::clamp( std::round( value / step ) * step, minimum, maximum );
 	}
 
+	// the steps a control asks for, as the last thing an event's method takes (model_binder_t::event).
+	struct control_steps_t {
+		double m_count{ };
+	};
+
 	// the steps an event asks for: its direction at index, then whether Shift
 	// and Alt are down. 0 without a direction.
 	//   step(row.id, 1, ev.shift_key, ev.alt_key)
