@@ -259,7 +259,7 @@ Task #706. The design is the same; what it hooks and how differs (the `*_linux.c
   with such variables has a block per thread, outside the arena. `engine.so` keeps the active split screen
   player as on Windows: `CSplitScreen` (vtable `0x777538`, slot 5, `0x3c54f0`) reads a pointer from its block and
   allocates 4 bytes the first time a thread asks. `libtier0.so` keeps the thread's `CThread` in the second word of
-  its block (`CThread::GetCurrentCThread`, `0x184a2`). A stopped thread notes its control block (`%gs:0`) in the
+  its block (`CThread::GetCurrentCThread`, `0x18490`). A stopped thread notes its control block (`%gs:0`) in the
   signal's handler, and the main thread finds the blocks through glibc's table there (the second word, 8 bytes
   for each module), so nothing asks the loader while a stopped thread may hold its lock.
 - **The render queue's worker.** `materialsystem.so` has a job pool of its own ("MatQueue", one thread; Windows
@@ -268,6 +268,12 @@ Task #706. The design is the same; what it hooks and how differs (the `*_linux.c
   took the sleeping worker's object, mutex and condition variable away, and glibc ended the game
   (`pthread_mutex_lock.c`, `mutex->__data.__owner == 0`). So a save has the pool made first
   (`QueuedFrames::prepare_savestate`).
+- **The loaded map's memory** is one 48 MB block (50331667 bytes) that `engine.so` takes from `libtier0.so`'s
+  allocator, so it has to be in the arena; on Windows the engine reserves it itself. Until #1646 the arena refused a
+  block of that size, because it grew by less than its own search asks for, and the block came from the C library
+  instead. No savestate had it. The map's surfaces in it hold the first shadow on each surface (`+0xe`), and the
+  lists those start are in the arena, so after a load the two didn't match: the game crashed (`0x53176b`, called from
+  `0x532f30`) or ran in circles in `0x536f20`, sooner or later depending on the projected light in view.
 
 Found with the class names GCC keeps: the name, the type_info that points at it and the vtable
 after that. Slots were matched to the Windows ones above by their bodies.

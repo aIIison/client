@@ -203,16 +203,21 @@ namespace p2sr::savestates::arena {
 			}
 		}
 
-		header_t* find_free( std::uint32_t need ) noexcept {
-			std::uint32_t size = need;
-			if( size >= small_size ) {
-				const std::uint32_t round = ( 1u << ( highest_bit( size ) - static_cast< int >( second_level_log ) ) ) -
-				                            1;
-				if( size > 0xffffffffu - round )
-					return nullptr;
+		// the smallest block find_free is sure to find for need: every block of
+		// its size class is big enough. 0: too big for any class.
+		std::uint32_t searched_size( std::uint32_t need ) noexcept {
+			if( need < small_size )
+				return need;
 
-				size += round;
-			}
+			const int           class_bit = highest_bit( need ) - static_cast< int >( second_level_log );
+			const std::uint32_t round     = ( 1u << class_bit ) - 1;
+			return need > 0xffffffffu - round ? 0 : need + round;
+		}
+
+		header_t* find_free( std::uint32_t need ) noexcept {
+			const std::uint32_t size = searched_size( need );
+			if( !size )
+				return nullptr;
 
 			std::uint32_t first{ };
 			std::uint32_t second{ };
@@ -351,7 +356,9 @@ namespace p2sr::savestates::arena {
 			const std::uint32_t need  = need_for( size );
 			header_t*           block = find_free( need );
 			if( !block ) {
-				if( !grow( need ) )
+				// a block of just need bytes could land one size class too low
+				// to be found: from 32 MB on, grow_min no longer makes up for it.
+				if( !grow( searched_size( need ) ) )
 					return nullptr;
 
 				block = find_free( need );
