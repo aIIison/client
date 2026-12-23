@@ -312,7 +312,7 @@ namespace p2sr::tests {
 			setup = static_cast< const log_t* >( context )->m_setup;
 		}
 
-		bool is_paused( void* context ) {
+		bool game_paused( void* context ) {
 			return static_cast< const log_t* >( context )->m_paused;
 		}
 
@@ -364,7 +364,7 @@ namespace p2sr::tests {
 				actions.m_context      = &m_log;
 				actions.m_read         = read_setup;
 				actions.m_fix          = apply_fix;
-				actions.m_paused       = is_paused;
+				actions.m_paused       = game_paused;
 				actions.m_set_variable = set_variable;
 
 				return m_screen.install( { &m_ui, &m_events, &m_state, actions } );
@@ -581,7 +581,7 @@ namespace p2sr::tests {
 			actions.m_context = &rig.m_log;
 			actions.m_read    = read_setup;
 			actions.m_fix     = turn_cheats_off;
-			actions.m_paused  = is_paused;
+			actions.m_paused  = game_paused;
 			actions.m_menu_up = menu_is_up;
 			actions.m_pause   = pause_game;
 			actions.m_resume  = resume_game;

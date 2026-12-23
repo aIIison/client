@@ -244,10 +244,8 @@ namespace p2sr::tests {
 				m_events.dispatch( cm_timer_stop_event_t{ tick, ticks, finished } );
 			}
 
-			// a level restart as the bridge reports it (restart_level, or
-			// mp_restart_level for both coop players): the game's timer stops
-			// unfinished at the shutdown, the level ends, the same map comes
-			// back and the timer counts from zero again.
+			// a level restart as the bridge reports it: the game's timer stops unfinished at the shutdown, the level ends,
+			// the same map comes back and the timer counts from zero again.
 			void restart_level( const char* map, std::int32_t tick, std::int32_t ticks ) {
 				stop( tick, ticks, false );
 				m_events.dispatch( level_end_event_t{ map, tick } );
@@ -332,6 +330,7 @@ namespace p2sr::tests {
 			if( !rig.install( ) )
 				return false;
 
+			// a chamber of the challenge mode list: run attempts, then a practice one.
 			rig.load( "sp_a1_intro3" );
 
 			if( !session_counts_attempts( rig ) || !session_counts_practice_apart( rig ) )
@@ -399,10 +398,8 @@ namespace p2sr::tests {
 			return rig.attempts( ) == 4 && rig.resets( ) == 3 && rig.m_stats.session( false ).m_finished == 1;
 		}
 
-		// a coop host, and Solo Co-op (one client driving both robots in a
-		// splitscreen game, the host of its own): the game's timer is player
-		// 0's, so a restart of both players is one reset, and a robot's death
-		// and respawn (either one's) or the level's transition is none.
+		// a coop host, and Solo Co-op (its own host): the game's timer is player 0's, so a restart of both players is
+		// one reset, and either robot's death and respawn or the level's transition is none.
 		bool reset_once_coop( bool splitscreen ) {
 			rig_t rig;
 

@@ -18,7 +18,13 @@
 
 namespace p2sr::tests {
 	namespace {
-		using namespace restart;
+		using restart::behind_pace;
+		using restart::margin_ticks;
+		using restart::plan_reset;
+		using restart::reset_kind_t;
+		using restart::reset_plan_t;
+		using restart::Restart;
+		using restart::restart_sources_t;
 
 		timer::live_split_t split( std::int32_t pb_delta ) {
 			timer::live_split_t live{ };
@@ -94,17 +100,8 @@ namespace p2sr::tests {
 			}
 		};
 
-		// p2sr_restart, what the Restart bind runs, restarts through the stock command, and auto-restart fires once
-		// per attempt, only behind a PB.
-		bool test_restart( ) {
-			const TempFolder folder{ "restart" };
-			rig_t            rig;
-
-			if( !rig.install( folder.path( ) ) )
-				return false;
-
-			rig.m_events.dispatch( map_loaded_event_t{ "sp_a1_intro3" } );
-
+		// alone and hosting it restarts at once, a guest waits for the level to end, and outside challenge mode it can't.
+		bool restarts_by_role( rig_t& rig ) {
 			// it restarts through restart_level.
 			if( !rig.m_restart.request( ) || rig.m_commands != std::vector< std::string >{ "restart_level" } )
 				return false;
@@ -136,6 +133,11 @@ namespace p2sr::tests {
 
 			rig.m_state.m_challenge_mode = true;
 
+			return true;
+		}
+
+		// auto-restart fires once per attempt, only when switched on and behind a PB.
+		bool auto_restart_fires_once( rig_t& rig ) {
 			// auto-restart: off does nothing; without a PB it never fires.
 			rig.m_events.dispatch( cm_timer_start_event_t{ 1000 } );
 			rig.frames( 1000, 1700 );
@@ -160,6 +162,21 @@ namespace p2sr::tests {
 			rig.frames( 3000, 3800 );
 
 			return rig.m_restart.auto_restarts( ) == 1 && rig.m_commands.size( ) == 3;
+		}
+
+		// p2sr_restart, what the Restart bind runs, restarts through the stock command, and auto-restart fires once
+		// per attempt, only behind a PB.
+		bool test_restart( ) {
+			const TempFolder folder{ "restart" };
+			rig_t            rig;
+
+			if( !rig.install( folder.path( ) ) )
+				return false;
+
+			rig.m_events.dispatch( map_loaded_event_t{ "sp_a1_intro3" } );
+
+			// each step goes on from the one before.
+			return restarts_by_role( rig ) && auto_restart_fires_once( rig );
 		}
 
 		bool plans( const reset_plan_t& plan, reset_kind_t kind, const char* target ) {

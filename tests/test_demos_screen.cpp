@@ -382,6 +382,25 @@ namespace p2sr::tests {
 			return played && during && back && still && given_up && console && removed;
 		}
 
+		// are the two newest demos' files gone and their rows forgotten, the older ones still there?
+		bool deleted_pb_and_next( rig_t& rig ) {
+			// the store as read back from disk.
+			rig.m_store.close( );
+			rig.m_store.open( rig.m_folder.path( ) );
+			demo_t            left[ 8 ]{ };
+			const std::size_t count = rig.m_store.demos( nullptr, left, 8 );
+
+			// the files on disk.
+			const std::string folder = rig.m_demos_folder + "/";
+			std::error_code   error;
+			const bool        files = !fs::exists( fs::u8path( folder + rig.m_demos[ 3 ].m_file ), error ) &&
+			                   !fs::exists( fs::u8path( folder + rig.m_demos[ 2 ].m_file ), error ) &&
+			                   fs::exists( fs::u8path( folder + rig.m_demos[ 0 ].m_file ), error );
+
+			return files && count == 2 && text_is( left[ 0 ].m_file, rig.m_demos[ 1 ].m_file ) &&
+			       text_is( left[ 1 ].m_file, rig.m_demos[ 0 ].m_file );
+		}
+
 		// Delete asks first, and a PB asks twice; it removes the file and the
 		// index row (through Demos), and the next demo is selected.
 		bool test_screen_delete( ) {
@@ -437,16 +456,7 @@ namespace p2sr::tests {
 
 			// the files are gone and the store forgot both rows.
 			demos.flush( );
-			rig.m_store.close( );
-			rig.m_store.open( rig.m_folder.path( ) );
-			demo_t            left[ 8 ]{ };
-			const std::size_t count = rig.m_store.demos( nullptr, left, 8 );
-			std::error_code   error;
-			const bool        files = !fs::exists( fs::u8path( rig.m_demos_folder + "/" + pb_file ), error ) &&
-			                   !fs::exists( fs::u8path( rig.m_demos_folder + "/" + rig.m_demos[ 2 ].m_file ), error ) &&
-			                   fs::exists( fs::u8path( rig.m_demos_folder + "/" + rig.m_demos[ 0 ].m_file ), error );
-			const bool rows = count == 2 && text_is( left[ 0 ].m_file, rig.m_demos[ 1 ].m_file ) &&
-			                  text_is( left[ 1 ].m_file, rig.m_demos[ 0 ].m_file );
+			const bool forgotten = deleted_pb_and_next( rig );
 
 			// Demos refuses anything that isn't a plain name in its folder.
 			const bool refused = !demos.delete_demo( "../config.ini" ) && !demos.delete_demo( "a\\b.dem" ) &&
@@ -456,7 +466,7 @@ namespace p2sr::tests {
 			screen.remove( );
 			demos.remove( );
 
-			return asked && asked_pb && cancelled && pb_gone && reselected && gone && files && rows && refused;
+			return asked && asked_pb && cancelled && pb_gone && reselected && gone && forgotten && refused;
 		}
 
 		// the start of each shown row's file name, in order.
@@ -533,8 +543,9 @@ namespace p2sr::tests {
 				return false;
 
 			demos::DemosScreen& screen = rig.m_screen;
-			// rename the newest, with spaces and its ending typed.
 			screen.open( );
+
+			// rename the newest, with spaces and its ending typed.
 			const std::string old_file = rig.m_demos[ 3 ].m_file;
 			const std::string folder   = rig.m_demos_folder + "/";
 			std::error_code   error;

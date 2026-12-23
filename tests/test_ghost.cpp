@@ -19,7 +19,31 @@
 namespace p2sr::tests {
 	namespace {
 		namespace fs = std::filesystem;
-		using namespace ghost;
+		using ghost::demo_samples;
+		using ghost::demo_state_t;
+		using ghost::draw_figure;
+		using ghost::draw_label;
+		using ghost::draw_trail;
+		using ghost::ghost_clock;
+		using ghost::ghost_header_t;
+		using ghost::ghost_opacity;
+		using ghost::ghost_path;
+		using ghost::ghost_pose;
+		using ghost::ghost_source_t;
+		using ghost::ghost_sources_t;
+		using ghost::label_shown;
+		using ghost::lerp_angle;
+		using ghost::race_colour;
+		using ghost::race_comparison;
+		using ghost::race_for;
+		using ghost::race_label;
+		using ghost::race_t;
+		using ghost::race_tag;
+		using ghost::read_ghost;
+		using ghost::sample_at;
+		using ghost::sample_t;
+		using ghost::trail_points;
+		using ghost::write_ghost;
 
 		bool near( float a, float b ) {
 			return std::fabs( a - b ) < 0.001f;
@@ -176,11 +200,11 @@ namespace p2sr::tests {
 				timer::timer_sources_t timer_sources{ &m_events, &m_store, nullptr };
 				timer_sources.m_board_run = board_run;
 
-				const bool ok = m_store.open( folder ) && m_timer.install( timer_sources ) &&
-				                m_ghost.install( sources );
+				const bool installed = m_store.open( folder ) && m_timer.install( timer_sources ) &&
+				                       m_ghost.install( sources );
 				m_ghost.set_enabled( true );
 
-				return ok;
+				return installed;
 			}
 
 			void frame( ) {
@@ -201,10 +225,8 @@ namespace p2sr::tests {
 				settle( );
 			}
 
-			// an attempt of length ticks, one frame a tick (every third tick
-			// repeated, to show repeats add nothing); finished or reset. the
-			// player runs along x, side units off it (a ghost on the same
-			// path would be inside the player's view and drawn faded out).
+			// an attempt of length ticks, one frame a tick (every third repeated, which adds nothing), finished or reset.
+			// the player runs along x, side units off it: on the ghost's own path it would be drawn faded out.
 			void attempt( std::int32_t start, std::int32_t length, bool finished, float side = 0.0f ) {
 				m_events.dispatch( cm_timer_start_event_t{ start } );
 
@@ -331,7 +353,7 @@ namespace p2sr::tests {
 			return *static_cast< robot_t* >( context );
 		}
 
-		bool has_coop_ghost( const char* folder, robot_t whose ) {
+		bool coop_ghost_saved( const char* folder, robot_t whose ) {
 			return fs::exists( fs::u8path( ghost_path( folder, "mp_coop_doors", "cm", whose ) ) );
 		}
 
@@ -365,16 +387,16 @@ namespace p2sr::tests {
 			// blue finishes: only blue's file.
 			rig.load( "mp_coop_doors" );
 			rig.attempt( 1000, 600, true );
-			const bool blue = has_coop_ghost( folder.path( ), robot_t::blue ) &&
-			                  !has_coop_ghost( folder.path( ), robot_t::orange ) &&
-			                  !has_coop_ghost( folder.path( ), robot_t::none ) &&
+			const bool blue = coop_ghost_saved( folder.path( ), robot_t::blue ) &&
+			                  !coop_ghost_saved( folder.path( ), robot_t::orange ) &&
+			                  !coop_ghost_saved( folder.path( ), robot_t::none ) &&
 			                  status_says( rig, "blue PB ghost for" );
 
 			// orange has none yet, then its own; blue's is still there.
 			play_as( rig, robot, robot_t::orange );
 			const bool none = !rig.m_ghost.has_ghost( ) && status_says( rig, "no orange ghost for" );
 			rig.attempt( 3000, 500, true );
-			const bool orange = has_coop_ghost( folder.path( ), robot_t::orange ) &&
+			const bool orange = coop_ghost_saved( folder.path( ), robot_t::orange ) &&
 			                    rig.m_ghost.ghost_header( ).m_ticks == 500;
 			play_as( rig, robot, robot_t::blue );
 			const bool back = rig.m_ghost.ghost_header( ).m_ticks == 600 && rig.m_ghost.has_ghost( );
@@ -671,23 +693,8 @@ namespace p2sr::tests {
 			return true;
 		}
 
-		// the race follows the comparison: the WR's demo once downloaded (none and why while it isn't), the local PB for
-		// best segments; a new PB doesn't push the WR out; a comparison changed while a ghost races waits for the
-		// attempt's end.
-		bool test_ghost_races( ) {
-			const TempFolder folder{ "ghost_races" };
-			fake_boards_t    boards;
-			ghost_sources_t  sources{ };
-			sources.m_run_demo       = fake_run_demo;
-			sources.m_board_revision = fake_revision;
-			sources.m_context        = &boards;
-			rig_t rig;
-
-			if( !rig.install( folder.path( ), sources ) )
-				return false;
-
-			rig.load( "sp_a2_ricochet" );
-
+		// no ghost while the WR's demo downloads, then it loads and races.
+		bool wr_ghost_arrives( rig_t& rig, fake_boards_t& boards, const char* folder ) {
 			// the WR's demo downloads: no ghost, and the status says so.
 			char status[ 200 ];
 			rig.m_timer.set_comparison( timer::comparison_t::world_record );
@@ -698,7 +705,7 @@ namespace p2sr::tests {
 			                     std::strcmp( status, "no WR ghost for sp_a2_ricochet: its demo is downloading" ) == 0;
 
 			// it arrived: it loads and races.
-			if( !deliver_demo( boards, folder.path( ) ) )
+			if( !deliver_demo( boards, folder ) )
 				return false;
 
 			rig.frame( );
@@ -709,10 +716,18 @@ namespace p2sr::tests {
 			                std::strstr( status, "WR ghost for sp_a2_ricochet, 30 samples" ) &&
 			                std::strstr( status, "from the WR's demo" );
 
+			if( !( waiting && wr ) )
+				std::printf( "  waiting=%d wr=%d status='%s'\n", waiting, wr, status );
+
+			return waiting && wr;
+		}
+
+		// the WR's ghost stays through a new PB, restarts, resets, practice and another chamber.
+		bool wr_ghost_stays( rig_t& rig, const char* folder ) {
 			// a new local PB is saved but the WR's ghost stays.
 			rig.attempt( 1000, 120, true );
 			const bool kept = rig.m_ghost.race( ) == race_t::world_record && rig.m_ghost.ghost_samples( ) == 30 &&
-			                  fs::exists( fs::u8path( ghost_path( folder.path( ), "sp_a2_ricochet", "cm" ) ) );
+			                  fs::exists( fs::u8path( ghost_path( folder, "sp_a2_ricochet", "cm" ) ) );
 
 			// restarts (the map loads again) and a practice finish keep it too,
 			// and so does a reset.
@@ -729,6 +744,16 @@ namespace p2sr::tests {
 			rig.load( "sp_a2_ricochet" );
 			const bool back = rig.m_ghost.race( ) == race_t::world_record && rig.m_ghost.has_ghost( ) &&
 			                  rig.m_ghost.ghost_samples( ) == 30;
+
+			if( !( kept && restarted && back ) )
+				std::printf( "  kept=%d restarted=%d back=%d\n", kept, restarted, back );
+
+			return kept && restarted && back;
+		}
+
+		// a new comparison waits for the attempt's end; a chosen run without a demo gives no ghost.
+		bool comparison_changes( rig_t& rig, fake_boards_t& boards ) {
+			char status[ 200 ];
 
 			// switched mid-attempt to best segments: the WR races on to the
 			// attempt's end, then the local PB (best segments race the PB).
@@ -753,11 +778,32 @@ namespace p2sr::tests {
 			    !rig.m_ghost.has_ghost( ) && boards.m_asked == timer::comparison_t::board_run &&
 			    std::strcmp( status, "no board run ghost for sp_a2_ricochet: it has no demo on the board" ) == 0;
 
-			if( !( waiting && wr && kept && restarted && back && held && pb && missing ) )
-				std::printf( "  waiting=%d wr=%d kept=%d restarted=%d back=%d held=%d pb=%d missing=%d status='%s'\n",
-				             waiting, wr, kept, restarted, back, held, pb, missing, status );
+			if( !( held && pb && missing ) )
+				std::printf( "  held=%d pb=%d missing=%d status='%s'\n", held, pb, missing, status );
 
-			return waiting && wr && kept && restarted && back && held && pb && missing;
+			return held && pb && missing;
+		}
+
+		// the race follows the comparison: the WR's demo once downloaded (none and why while it isn't), the local PB for
+		// best segments; a new PB doesn't push the WR out; a comparison changed while a ghost races waits for the
+		// attempt's end.
+		bool test_ghost_races( ) {
+			const TempFolder folder{ "ghost_races" };
+			fake_boards_t    boards;
+			ghost_sources_t  sources{ };
+			sources.m_run_demo       = fake_run_demo;
+			sources.m_board_revision = fake_revision;
+			sources.m_context        = &boards;
+			rig_t rig;
+
+			if( !rig.install( folder.path( ), sources ) )
+				return false;
+
+			rig.load( "sp_a2_ricochet" );
+
+			// each step goes on from the one before.
+			return wr_ghost_arrives( rig, boards, folder.path( ) ) && wr_ghost_stays( rig, folder.path( ) ) &&
+			       comparison_changes( rig, boards );
 		}
 
 		// where the ghost of these samples is along x at a tick; missing when it has no place.
@@ -771,12 +817,8 @@ namespace p2sr::tests {
 			return position.m_x;
 		}
 
-		// a single player board run's ghost runs on the run's own clock:
-		// its demo's first position is where the run's timer started, 4 ticks
-		// before the demo's first tick on Propulsion Intro's #1 run
-		// (demos::run_start_tick), so the ghost is at the demo's tick t at the
-		// timer's t + 4. a demo without the timer is placed by the run's time,
-		// as before: one ending at 29 that is a 40 tick run starts 11 before it.
+		// a single player board run's ghost runs on the run's clock: its demo starts 4 ticks after the run's timer
+		// (demos::run_start_tick). A demo without the timer is placed by the run's time, back from its end.
 		bool test_ghost_run_clock( ) {
 			// a demo with the timer: walked from tick 0, the timer started 4 ticks before.
 			std::vector< demos::demo_position_t > positions;
@@ -808,6 +850,14 @@ namespace p2sr::tests {
 			return timed && untimed;
 		}
 
+		// a frame at a tick, and where the ghost stands along x then.
+		float shown_at( rig_t& rig, std::int32_t tick ) {
+			rig.m_state.m_tick = tick;
+			rig.frame( );
+
+			return rig.m_ghost.shown_position( ).m_x;
+		}
+
 		// the ghost is where its runner was at the timer's time: for a
 		// demo that started late, through a savestate that takes the timer
 		// back, and while a watched demo plays and seeks.
@@ -836,29 +886,21 @@ namespace p2sr::tests {
 			rig.load( "sp_a1_intro3" );
 			rig.attempt( 1000, 100, true );
 
-			// a frame at a tick, and where the ghost stands then.
-			const auto frame_at = [ & ]( std::int32_t tick ) {
-				rig.m_state.m_tick = tick;
-				rig.frame( );
-
-				return rig.m_ghost.shown_position( ).m_x;
-			};
-
 			// a savestate taken 40 ticks in loads 50 ticks later.
 			timer::timer_snapshot_t saved{ };
 			rig.m_events.dispatch( cm_timer_start_event_t{ 2000 } );
-			bool savestate = near( frame_at( 2040 ), 40.0f );
+			bool savestate = near( shown_at( rig, 2040 ), 40.0f );
 			rig.m_timer.save_state( saved );
-			savestate = savestate && near( frame_at( 2090 ), 90.0f ) && rig.m_timer.restore_state( saved ) &&
-			            near( frame_at( 2041 ), 41.0f );
+			savestate = savestate && near( shown_at( rig, 2090 ), 90.0f ) && rig.m_timer.restore_state( saved ) &&
+			            near( shown_at( rig, 2041 ), 41.0f );
 			rig.m_events.dispatch( cm_timer_stop_event_t{ 2060, 60, false } );
 
 			// a demo's run, 5 ticks in at its first frame, then a seek back.
 			rig.m_state.m_demo_playback = true;
 			rig.m_timer.watch( "sp_a1_intro3" );
 			rig.m_timer.set_watched_run( { 5, 100, nullptr, 0 } );
-			frame_at( 3000 );
-			const bool watched = near( frame_at( 3030 ), 35.0f ) && near( frame_at( 3010 ), 15.0f );
+			shown_at( rig, 3000 );
+			const bool watched = near( shown_at( rig, 3030 ), 35.0f ) && near( shown_at( rig, 3010 ), 15.0f );
 
 			if( !( late && savestate && watched ) )
 				std::printf( "  late=%d savestate=%d watched=%d x=%g\n", late, savestate, watched,
@@ -867,48 +909,51 @@ namespace p2sr::tests {
 			return late && savestate && watched;
 		}
 
-		// a coop run's demo on the run's clock: its positions at the
-		// tick after their commands', from where its timer started. a host's
-		// demo ticks skip ahead where the game waited (20 here, after its
-		// tick 49) and it ends some ticks after the finish (15 here); placed
-		// by the run's time back from its end, the ghost was ahead by both.
+		void add_moment( std::vector< demos::demo_moment_t >& moments, std::int32_t tick, std::int32_t command,
+		                 float x ) {
+			demos::demo_moment_t one{ };
+			one.m_tick         = tick;
+			one.m_command_tick = command;
+			one.m_position     = { x, 0.0f, 0.0f };
+			moments.push_back( one );
+		}
+
+		// the samples of the run that started on this server tick.
+		std::size_t coop_samples( const std::vector< demos::demo_moment_t >& moments, std::int32_t start,
+		                          std::vector< sample_t >& samples ) {
+			std::vector< demos::demo_position_t > positions;
+			demos::coop_positions( moments, start, positions );
+
+			return demo_samples( positions.data( ), positions.size( ), samples );
+		}
+
+		// a coop run's demo is placed from where its timer started, not back from its end: a host's demo ticks skip
+		// ahead where the game waited and it ends some ticks after the finish.
 		bool test_coop_run_clock( ) {
 			// the timer read 1 s (60 ticks) on server tick 400: it started at 340.
 			const std::vector< demos::runner_state_t > timer{
 			    { 380, -1.0f, false, true }, { 400, 1.0f, false, true }, { 401, 1.0f + 1.0f / 60.0f, false, true } };
 			std::vector< demos::demo_moment_t > moments;
-			const auto                          moment = [ & ]( std::int32_t tick, std::int32_t command, float x ) {
-                demos::demo_moment_t one{ };
-                one.m_tick         = tick;
-                one.m_command_tick = command;
-                one.m_position     = { x, 0.0f, 0.0f };
-                moments.push_back( one );
-			};
 
 			// the host's: one a tick, x the run's tick it shows. the run
 			// starts on server tick 120 and lasts 200.
-			moment( 0, 0, -1.0f );  // before any command
+			add_moment( moments, 0, 0, -1.0f );  // before any command
 
 			for( std::int32_t tick = 1; tick < 50; ++tick )
-				moment( tick, tick + 100, static_cast< float >( tick + 101 - 120 ) );
+				add_moment( moments, tick, tick + 100, static_cast< float >( tick + 101 - 120 ) );
 
 			for( std::int32_t tick = 70; tick + 80 < 335; ++tick )
-				moment( tick, tick + 80, static_cast< float >( tick + 81 - 120 ) );
+				add_moment( moments, tick, tick + 80, static_cast< float >( tick + 81 - 120 ) );
 
 			const bool starts = demos::coop_run_start( timer, moments, 200 ) == 340 &&
 			                    demos::coop_run_start( { }, moments, 200 ) == 135 &&
 			                    demos::coop_run_start( { }, moments, 0 ) == -1 &&
 			                    demos::coop_run_start( { }, { }, 200 ) == -1;
 
-			// the samples of the run that started on this server tick.
-			std::vector< sample_t >               samples;
-			std::vector< demos::demo_position_t > positions;
-			const auto                            coop_samples = [ & ]( std::int32_t start ) {
-                demos::coop_positions( moments, start, positions );
-                return demo_samples( positions.data( ), positions.size( ), samples );
-			};
+			// the host's samples from the run's start.
+			std::vector< sample_t > samples;
 
-			const bool host = coop_samples( 120 ) > 0 && samples.front( ).m_tick == 0 &&
+			const bool host = coop_samples( moments, 120, samples ) > 0 && samples.front( ).m_tick == 0 &&
 			                  near( x_at( samples, 0.0, -1000.0f ), 0.0f ) &&
 			                  near( x_at( samples, 10.0, -1000.0f ), 10.0f ) &&
 			                  near( x_at( samples, 100.0, -1000.0f ), 100.0f ) &&
@@ -917,19 +962,19 @@ namespace p2sr::tests {
 			// the guest's: one every third tick, its first commands after the
 			// start (it waits at its first place), x as above.
 			moments.clear( );
-			moment( 0, 0, -1.0f );
+			add_moment( moments, 0, 0, -1.0f );
 
 			for( std::int32_t tick = 1; tick < 100; tick += 3 )
-				moment( tick, tick + 125, static_cast< float >( tick + 126 - 120 ) );
+				add_moment( moments, tick, tick + 125, static_cast< float >( tick + 126 - 120 ) );
 
-			const bool guest = coop_samples( 120 ) > 0 && samples.front( ).m_tick == 0 &&
+			const bool guest = coop_samples( moments, 120, samples ) > 0 && samples.front( ).m_tick == 0 &&
 			                   near( x_at( samples, 0.0, -1000.0f ), 7.0f ) &&
 			                   near( x_at( samples, 7.0, -1000.0f ), 7.0f ) &&
 			                   near( x_at( samples, 50.0, -1000.0f ), 50.0f ) &&
 			                   near( x_at( samples, 51.5, -1000.0f ), 51.5f );
 
 			// one after the demo: no ghost; no start: the whole demo.
-			const bool none = coop_samples( 1000 ) == 0 && coop_samples( -1 ) > 0 &&
+			const bool none = coop_samples( moments, 1000, samples ) == 0 && coop_samples( moments, -1, samples ) > 0 &&
 			                  near( samples.front( ).m_position.m_x, 7.0f );
 
 			if( !( starts && host && guest && none ) )
@@ -963,27 +1008,50 @@ namespace p2sr::tests {
 			return comparison == timer::comparison_t::world_record;
 		}
 
+		void add_coop_tick( std::vector< std::uint8_t >& bytes, std::int32_t tick, std::int32_t command ) {
+			add_tick_command( bytes, tick, command );
+			add_packet( bytes, 2, tick, { static_cast< float >( command + 1 - 150 ), 0.0f, 0.0f }, 0 );
+		}
+
+		// blue's demo of a 300 tick run from server tick 150, x the run's tick. its own ticks skip 20 at 70 ticks into
+		// the run; it has no timer, so the run's time places it.
+		std::vector< std::uint8_t > blues_coop_demo( ) {
+			std::vector< std::uint8_t > bytes = demo_bytes( "mp_coop_doors", 400 );
+			add_player( bytes, 0, 2 );
+
+			for( std::int32_t tick = 0; tick < 120; ++tick )
+				add_coop_tick( bytes, tick, tick + 100 );
+
+			for( std::int32_t tick = 140; tick + 80 < 450; ++tick )
+				add_coop_tick( bytes, tick, tick + 80 );
+
+			add_frame( bytes, 7, 370 );
+
+			return bytes;
+		}
+
+		// the player runs as the demo does; how far the ghost ever is from them.
+		float run_the_wrs_run( rig_t& rig ) {
+			float worst{ };
+			rig.m_events.dispatch( cm_timer_start_event_t{ 5000 } );
+
+			for( std::int32_t tick = 5000; tick <= 5300; ++tick ) {
+				rig.m_state.m_tick                  = tick;
+				rig.m_state.m_player.m_position.m_x = static_cast< float >( tick - 5000 );
+				rig.frame( );
+				worst = std::max(
+				    worst, std::fabs( rig.m_ghost.shown_position( ).m_x - rig.m_state.m_player.m_position.m_x ) );
+			}
+
+			return worst;
+		}
+
 		// a coop WR's demo races on the run's clock: a run the same as it keeps the ghost on the player. the demo is
 		// blue's, so an orange player gets no ghost from it, and the status says why.
 		bool test_coop_demo( ) {
 			const TempFolder folder{ "ghost_coop_demo" };
 
-			// blue's demo of a 300 tick run from server tick 150, x the run's tick. its own ticks skip 20 at 70 ticks
-			// into the run; it has no timer, so the run's time places it.
-			std::vector< std::uint8_t > bytes = demo_bytes( "mp_coop_doors", 400 );
-			add_player( bytes, 0, 2 );
-			const auto add = [ & ]( std::int32_t tick, std::int32_t command ) {
-				add_tick_command( bytes, tick, command );
-				add_packet( bytes, 2, tick, { static_cast< float >( command + 1 - 150 ), 0.0f, 0.0f }, 0 );
-			};
-
-			for( std::int32_t tick = 0; tick < 120; ++tick )
-				add( tick, tick + 100 );
-
-			for( std::int32_t tick = 140; tick + 80 < 450; ++tick )
-				add( tick, tick + 80 );
-
-			add_frame( bytes, 7, 370 );
+			const std::vector< std::uint8_t > bytes = blues_coop_demo( );
 
 			fake_boards_t boards;
 			boards.m_state = demo_state_t::ready;
@@ -1008,17 +1076,8 @@ namespace p2sr::tests {
 			rig.settle( );
 
 			// the player runs the WR's run: the ghost stays on them.
-			bool  on_player = rig.m_ghost.has_ghost( ) && rig.m_ghost.race( ) == race_t::world_record;
-			float worst{ };
-			rig.m_events.dispatch( cm_timer_start_event_t{ 5000 } );
-
-			for( std::int32_t tick = 5000; tick <= 5300; ++tick ) {
-				rig.m_state.m_tick                  = tick;
-				rig.m_state.m_player.m_position.m_x = static_cast< float >( tick - 5000 );
-				rig.frame( );
-				worst = std::max(
-				    worst, std::fabs( rig.m_ghost.shown_position( ).m_x - rig.m_state.m_player.m_position.m_x ) );
-			}
+			bool        on_player = rig.m_ghost.has_ghost( ) && rig.m_ghost.race( ) == race_t::world_record;
+			const float worst     = run_the_wrs_run( rig );
 
 			char status[ 256 ];
 			rig.m_ghost.status( status, sizeof( status ) );

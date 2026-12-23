@@ -21,13 +21,41 @@
 #include <utility>
 #include <vector>
 
-// the update check and automatic updates: versions, the
-// once-a-day rule, the cached answer offline, the client's side on the
-// leaderboard's worker, and an update's download, checks, staging and swap
-// against a fake releases API and asset host.
+// the update check and automatic updates against a fake releases API and asset host: versions, the once-a-day rule,
+// the cached answer offline, the client's side on the leaderboard's worker, and download, checks, staging and swap.
 namespace p2sr::tests {
 	namespace {
-		using namespace update_check;
+		using update_check::asset_allowed;
+		using update_check::assets_prefix;
+		using update_check::check;
+		using update_check::check_options_t;
+		using update_check::check_result_t;
+		using update_check::compare_versions;
+		using update_check::dev_install_t;
+		using update_check::find_sum;
+		using update_check::is_dev_build;
+		using update_check::linux_package;
+		using update_check::offer;
+		using update_check::offers_t;
+		using update_check::package_file_t;
+		using update_check::package_for;
+		using update_check::package_name;
+		using update_check::parse_offers;
+		using update_check::parse_releases;
+		using update_check::parse_version;
+		using update_check::read_offers;
+		using update_check::read_tar_gz;
+		using update_check::read_zip;
+		using update_check::release_t;
+		using update_check::releases_url;
+		using update_check::signature_prefix;
+		using update_check::stage_release;
+		using update_check::sums_signed;
+		using update_check::test_origin;
+		using update_check::update_state_t;
+		using update_check::UpdateCheck;
+		using update_check::version_t;
+		using update_check::windows_package;
 
 		// a releases endpoint: answers with body, or with code when it is set.
 		// m_files are the asset host's: a URL listed there gets its body, any
@@ -183,7 +211,6 @@ namespace p2sr::tests {
 		bool parses_assets( release_t& release ) {
 			bool ok = true;
 
-			// this OS's package, the checksums and their signature.
 			const std::string base = "https://github.com/aIIison/client/releases/download/v0.2.0/";
 			const std::string assets =
 			    R"([ { "tag_name": "v0.2.0", "html_url": "https://github.com/aIIison/client/releases/tag/v0.2.0", "assets": [ { "name": "p2sr-client-0.2.0-linux-x86.tar.gz", "browser_download_url": ")" +
@@ -379,7 +406,6 @@ namespace p2sr::tests {
 			std::string                   problem;
 			bool                          ok = true;
 
-			// damage: a flipped byte fails the CRC-32; a cut archive, junk.
 			std::string damaged = make_zip( files, false );
 			damaged[ 40 ] ^= 1;
 			ok = ok && !read_zip( damaged, &collect, &read, problem ) && problem.find( "damaged" ) != std::string::npos;
@@ -398,7 +424,6 @@ namespace p2sr::tests {
 			std::string                   problem;
 			bool                          ok = true;
 
-			// a path out of the package, absolute, or with a drive.
 			for( const char* path : { "../evil.dll", "ui/../../evil.dll", "/etc/evil", "C:/evil.dll", "ui/./x" } ) {
 				ok = ok && !read_zip( make_zip( { { path, "x", false } } ), &collect, &read, problem ) &&
 				     problem.find( "outside" ) != std::string::npos;
@@ -472,13 +497,11 @@ namespace p2sr::tests {
 			return hex_text( signature.data( ), signature.size( ) ) + "\n";
 		}
 
-		// the release workflow's signature is the same as ours.
+		// the release workflow's openssl signs the same bytes: its signature with the test seed 0x40..0x5f over these
+		// checksums is ours (Ed25519 is deterministic).
 		bool matches_openssl( const std::string& sums ) {
 			bool ok = true;
 
-			// the release workflow's openssl signs the same bytes: its
-			// signature with the test seed 0x40..0x5f over these checksums
-			// (Ed25519 is deterministic, so the two must match).
 			const auto openssl_seed = test_seed( 0x40 );
 			ok                      = ok &&
 			     sign_sums( sums, openssl_seed ) ==
@@ -496,7 +519,6 @@ namespace p2sr::tests {
 		bool asset_hosts_checked( ) {
 			bool ok = true;
 
-			// assets: the repo's release downloads, or a test's 127.0.0.1 origin.
 			ok = ok && asset_allowed( "https://github.com/aIIison/client/releases/download/v0.2.0/x.zip", nullptr ) &&
 			     !asset_allowed( "https://github.com/someone/client/releases/download/v0.2.0/x.zip", nullptr ) &&
 			     !asset_allowed( "https://example.com/aIIison/client/releases/download/x.zip", nullptr ) &&
@@ -713,6 +735,30 @@ namespace p2sr::tests {
 			       result.m_state == update_state_t::staged;
 		}
 
+		// the good one stages: the next start asks for the list again but finds it staged, without downloading it again.
+		bool good_release_stages_once( staging_t& staging, const fake_release_t& good ) {
+			fake_releases_t&  host   = staging.m_host;
+			const std::string folder = staging.m_client;
+			serve( host, good, "0.2.0" );
+			check_options_t day = staging.m_options;
+			day.m_now           = staging.m_now;
+			check_result_t result;
+			std::string    version;
+
+			bool ok = check( staging.m_data.c_str( ), day, result ) && result.m_state == update_state_t::staged &&
+			          result.m_staged_now && result.m_install_problem.empty( ) &&
+			          boot::staged_version( folder, version ) && version == "0.2.0" &&
+			          text_of( boot::staged_folder( folder ) + "/p2sr_core.dll" ) == "core 0.2.0" &&
+			          text_of( boot::staged_folder( folder ) + "/mods/livesplit/mod.json" ) == "livesplit 0.2.0";
+			const std::size_t asked = host.m_requests;
+			ok = ok && check( staging.m_data.c_str( ), day, result ) && result.m_state == update_state_t::staged &&
+			     !result.m_staged_now && !result.m_notify && host.m_requests == asked + 1 &&
+			     UpdateCheck::about_line( result, true ) ==
+			         "Version 0.2.0 is downloaded: it installs the next time you start.";
+
+			return ok;
+		}
+
 		// download, checks and staging against the fake host: a good
 		// release stages; a bad checksum, a missing or bad signature or an
 		// asset from another host is refused and nothing is staged.
@@ -735,21 +781,9 @@ namespace p2sr::tests {
 			bool                 ok   = refuses_bad_releases( staging, good, seed );
 			std::string          version;
 
-			// the good one stages, once: the next start asks for the list again
-			// but finds it staged, without downloading it again.
-			serve( host, good, "0.2.0" );
-			check_options_t day = staged_options;
-			day.m_now           = staging.m_now;
+			ok = ok && good_release_stages_once( staging, good );
+
 			check_result_t result;
-			ok = ok && check( data.path( ), day, result ) && result.m_state == update_state_t::staged &&
-			     result.m_staged_now && result.m_install_problem.empty( ) && boot::staged_version( folder, version ) &&
-			     version == "0.2.0" && text_of( boot::staged_folder( folder ) + "/p2sr_core.dll" ) == "core 0.2.0" &&
-			     text_of( boot::staged_folder( folder ) + "/mods/livesplit/mod.json" ) == "livesplit 0.2.0";
-			const std::size_t asked = host.m_requests;
-			ok = ok && check( data.path( ), day, result ) && result.m_state == update_state_t::staged &&
-			     !result.m_staged_now && !result.m_notify && host.m_requests == asked + 1 &&
-			     UpdateCheck::about_line( result, true ) ==
-			         "Version 0.2.0 is downloaded: it installs the next time you start.";
 
 			// with installing off it is only announced.
 			TempFolder      off_data{ "update_stage_off" };
@@ -787,7 +821,6 @@ namespace p2sr::tests {
 		bool core_reports_update( const std::string& folder ) {
 			bool ok = true;
 
-			// the core's side: the boot's outcome reaches the About line and the toast.
 			TempFolder      data{ "update_apply_data" };
 			fake_releases_t host;
 			host.m_body                = release_body( "v0.2.0" );
@@ -862,14 +895,13 @@ namespace p2sr::tests {
 			                         std::filesystem::u8path( folder + "/ui" ), error );
 		}
 
-		// a swap cut off after ui went in: the next start puts the old ui back first.
+		// a swap cut off after ui went in: the next start puts the old ui back first. this client is 0.2.0 by then, so
+		// the staged update is dropped after and only the rollback shows.
 		bool next_start_rolls_back( const std::string& folder ) {
 			std::string     version, problem;
 			std::error_code error;
 			bool            ok = true;
 
-			// this client is 0.2.0 by then, so the staged update is dropped
-			// after and only the rollback shows.
 			std::filesystem::remove( std::filesystem::u8path( folder + "/triggers" ), error );
 			put_file( boot::update_folder( folder ) + "/applying.txt", "1 ui\n0 triggers/base\n" );
 			swap_ui_in( folder, error );
@@ -887,10 +919,8 @@ namespace p2sr::tests {
 		bool rolls_back_then_applies( const std::string& folder, const std::vector< packed_t >& staged ) {
 			std::string     version, problem;
 			std::error_code error;
-			bool ok = true;
+			bool            ok = true;
 
-			// the same cut-off swap at a start that does install: ui back,
-			// then the whole update in.
 			for( const packed_t& file : staged )
 				put_file( boot::staged_folder( folder ) + "/" + file.m_path, file.m_data );
 
@@ -956,10 +986,6 @@ namespace p2sr::tests {
 			fake_releases_t releases;
 			releases.m_body = release_body( "v0.2.0" );
 			check_result_t result;
-			const auto     exists = [ & ]( const char* name ) {
-                std::error_code error;
-                return std::filesystem::exists( std::filesystem::u8path( folder.file( name ) ), error );
-			};
 
 			// the first start moves them.
 			bool ok =
@@ -967,18 +993,19 @@ namespace p2sr::tests {
 			                R"({ "checked_at": 10, "reached": true, "latest": "0.2.0", "notified": "0.2.0" })" ) &&
 			    write_file( folder.file( "update_releases.json" ), "[]" );
 			ok = ok && check( folder.path( ), options( releases, "0.1.0", 1000 ), result ) &&
-			     result.m_state == update_state_t::newer && !result.m_notify && !exists( "update_check.json" ) &&
-			     !exists( "update_releases.json" ) && exists( "cache/update_check.json" ) &&
-			     exists( "cache/update_releases.json" );
+			     result.m_state == update_state_t::newer && !result.m_notify &&
+			     !exists( folder.file( "update_check.json" ) ) && !exists( folder.file( "update_releases.json" ) ) &&
+			     exists( folder.file( "cache/update_check.json" ) ) &&
+			     exists( folder.file( "cache/update_releases.json" ) );
 
 			// the next start finds nothing to move.
 			ok = ok && check( folder.path( ), options( releases, "0.1.0", 1001 ), result ) && !result.m_notify &&
-			     !exists( "update_check.json" );
+			     !exists( folder.file( "update_check.json" ) );
 
 			// a copy an older client wrote beside the cache is dropped, the cache kept.
 			ok = ok && write_file( folder.file( "update_check.json" ), R"({ "notified": "" })" ) &&
 			     check( folder.path( ), options( releases, "0.1.0", 1002 ), result ) && !result.m_notify &&
-			     !exists( "update_check.json" );
+			     !exists( folder.file( "update_check.json" ) );
 
 			return ok;
 		}
@@ -1019,10 +1046,8 @@ namespace p2sr::tests {
 			return ok;
 		}
 
-		// every start asks with the last answer's ETag: an unchanged list
-		// comes back "not modified" (free of GitHub's request limit) and the
-		// kept answer is used; a changed one replaces it. the request limit
-		// says so in the player's words.
+		// every start asks with the last answer's ETag: "not modified" (free of GitHub's request limit) keeps the old answer,
+		// a changed list replaces it, and the request limit says so in the player's words.
 		bool test_etag( ) {
 			// a list with an ETag.
 			TempFolder      folder{ "update_check_etag" };
@@ -1114,6 +1139,60 @@ namespace p2sr::tests {
 			g_log_lines->emplace_back( line );
 		}
 
+		// with the setting off and in a development build nothing is requested and nothing listens.
+		bool off_and_dev_never_ask( UpdateCheck::sources_t sources, const fake_releases_t& releases, Events& events,
+		                            Config& config, const settings::AboutPage& about ) {
+			// the setting off: no request, the About line says so.
+			config.set_toggle( config.find( UpdateCheck::setting_name ), false );
+			const std::size_t asked = releases.m_requests;
+			UpdateCheck       off;
+			bool              ok = off.install( sources ) && off.done( ) && !off.enabled( ) &&
+			          std::strcmp( about.update( ), "Update check is off." ) == 0 && about.release_page( )[ 0 ] == '\0';
+			off.remove( );
+
+			// a development build: no request, no listener.
+			config.set_toggle( config.find( UpdateCheck::setting_name ), true );
+			sources.m_version = "0.0.0-dev";
+			UpdateCheck dev;
+			ok = ok && dev.install( sources ) && dev.done( ) && events.listener_count( event_t::frame ) == 0 &&
+			     std::strcmp( about.update( ), "A development build doesn't check for updates." ) == 0;
+			std::this_thread::sleep_for( std::chrono::milliseconds{ 50 } );
+			ok = ok && releases.m_requests == asked && asked == 1;
+
+			dev.remove( );
+			return ok;
+		}
+
+		bool test_address_replaces_releases( UpdateCheck::sources_t sources, const fake_releases_t& releases,
+		                                     Events& events, Config& config ) {
+			// in test mode a game test's stub address replaces the releases;
+			// outside it, the address was the constant (above).
+			TempFolder stub_data{ "update_check_stub" };
+			sources.m_version   = "0.1.0";
+			sources.m_test_mode = true;
+			sources.m_user_data = stub_data.path( );
+
+			// config.ini's value, as a game test writes it.
+			setting_info_t test_url{ };
+			test_url.m_name        = UpdateCheck::test_url_setting;
+			test_url.m_owner       = "client";
+			test_url.m_section     = "Updates";
+			test_url.m_label       = "Releases address";
+			test_url.m_description = "A test's stub.";
+			test_url.m_type        = setting_type_t::text;
+			UpdateCheck stubbed;
+			bool        ok = releases.m_urls[ 0 ] == releases_url &&
+			          config.set_text( config.add( test_url ), "http://127.0.0.1:1/releases" ) &&
+			          stubbed.install( sources );
+			if( ok )
+				frames_until_done( events, stubbed );
+
+			ok = ok && stubbed.done( ) && releases.m_urls.back( ) == "http://127.0.0.1:1/releases";
+
+			stubbed.remove( );
+			return ok;
+		}
+
 		// the client's side: queued on the leaderboard's worker, taken on a
 		// frame, the About line filled, the frame listener gone afterwards;
 		// the setting off and a development build never ask.
@@ -1145,8 +1224,8 @@ namespace p2sr::tests {
 			sources.m_fetch         = &fake_fetch;
 			sources.m_fetch_context = &releases;
 			sources.m_now           = 100000;
-			g_log_lines   = &lines;
-			sources.m_log = &keep_line;
+			g_log_lines             = &lines;
+			sources.m_log           = &keep_line;
 
 			// on: a check is queued, and frames pick its answer up.
 			UpdateCheck check;
@@ -1164,48 +1243,9 @@ namespace p2sr::tests {
 			     lines[ 1 ] == "[p2sr] update check: toast: Version 9.0.0 is out. Settings > About links to it.";
 			check.remove( );
 
-			// the setting off: no request, the About line says so.
-			config.set_toggle( config.find( UpdateCheck::setting_name ), false );
-			const std::size_t asked = releases.m_requests;
-			UpdateCheck       off;
-			ok = ok && off.install( sources ) && off.done( ) && !off.enabled( ) &&
-			     std::strcmp( about.update( ), "Update check is off." ) == 0 && about.release_page( )[ 0 ] == '\0';
-			off.remove( );
-
-			// a development build: no request, no listener.
-			config.set_toggle( config.find( UpdateCheck::setting_name ), true );
-			sources.m_version = "0.0.0-dev";
-			UpdateCheck dev;
-			ok = ok && dev.install( sources ) && dev.done( ) && events.listener_count( event_t::frame ) == 0 &&
-			     std::strcmp( about.update( ), "A development build doesn't check for updates." ) == 0;
-			std::this_thread::sleep_for( std::chrono::milliseconds{ 50 } );
-			ok = ok && releases.m_requests == asked && asked == 1;
-
-			// in test mode a game test's stub address replaces the releases;
-			// outside it, the address was the constant (above).
-			TempFolder stub_data{ "update_check_stub" };
-			sources.m_version   = "0.1.0";
-			sources.m_test_mode = true;
-			sources.m_user_data = stub_data.path( );
-
-			// config.ini's value, as a game test writes it.
-			setting_info_t test_url{ };
-			test_url.m_name        = UpdateCheck::test_url_setting;
-			test_url.m_owner       = "client";
-			test_url.m_section     = "Updates";
-			test_url.m_label       = "Releases address";
-			test_url.m_description = "A test's stub.";
-			test_url.m_type        = setting_type_t::text;
-			UpdateCheck stubbed;
-			ok = ok && releases.m_urls[ 0 ] == releases_url &&
-			     config.set_text( config.add( test_url ), "http://127.0.0.1:1/releases" ) && stubbed.install( sources );
-			if( ok )
-				frames_until_done( events, stubbed );
-
-			ok = ok && stubbed.done( ) && releases.m_urls.back( ) == "http://127.0.0.1:1/releases";
+			ok = ok && off_and_dev_never_ask( sources, releases, events, config, about );
+			ok = ok && test_address_replaces_releases( sources, releases, events, config );
 			board.remove( );
-			stubbed.remove( );
-			dev.remove( );
 			about.remove( );
 
 			return ok;
@@ -1219,7 +1259,7 @@ namespace p2sr::tests {
 		// pre-releases on the newest of all; drafts never.
 		bool test_dev_offers( ) {
 			// a pre-release newer than the release.
-			offers_t   offers;
+			offers_t offers;
 
 			bool ok = parse_offers( "[ " + release_entry( "v0.5.0-beta.2", true ) + ", " +
 			                            release_entry( "v0.6.0", false, true ) + ", " + release_entry( "v0.4.0" ) +
@@ -1269,10 +1309,8 @@ namespace p2sr::tests {
 		// staged the player's way: checked like an update and marked chosen, or refused saying why.
 		bool stages_chosen_release( ) {
 			std::string version, problem;
-			bool ok = true;
+			bool        ok = true;
 
-			// staged the player's way: checked like an update, marked chosen;
-			// a bad signature or checksum stages nothing and says why.
 			TempFolder      dev_client{ "update_dev_stage" };
 			const auto      seed = test_seed( 21 );
 			const auto      key  = demos::signature::public_key( seed );
@@ -1289,8 +1327,9 @@ namespace p2sr::tests {
 			bad_signature.m_signature    = sign_sums( good.m_sums, test_seed( 22 ) );
 
 			const std::string dev_folder{ dev_client.path( ) };
-			ok = ok && !staged_with( host, chosen, bad_sum, problem ) && problem.find( "checksum" ) != std::string::npos &&
-			     !boot::staged_version( dev_folder, version ) && !staged_with( host, chosen, bad_signature, problem ) &&
+			ok = ok && !staged_with( host, chosen, bad_sum, problem ) &&
+			     problem.find( "checksum" ) != std::string::npos && !boot::staged_version( dev_folder, version ) &&
+			     !staged_with( host, chosen, bad_signature, problem ) &&
 			     problem.find( "signature" ) != std::string::npos && !boot::staged_version( dev_folder, version );
 			ok = ok && staged_with( host, chosen, good, problem ) && boot::staged_version( dev_folder, version ) &&
 			     version == "0.2.0" && boot::staged_chosen( dev_folder );
@@ -1342,6 +1381,30 @@ namespace p2sr::tests {
 			}
 
 			return check.offers( ) != nullptr;
+		}
+
+		// pre-releases on (the default), then off: the offer follows, and a pending confirm doesn't carry over.
+		bool offer_follows_setting( UpdateCheck& check, Config& config ) {
+			bool ok = offer( *check.offers( ), true )->m_version == "0.3.0-beta.1" && check.press_install( ) &&
+			          check.install_step( ) == dev_install_t::confirming;
+			ok = ok && config.set_toggle( config.find( UpdateCheck::prereleases_setting ), false ) &&
+			     check.install_step( ) == dev_install_t::idle;
+
+			return ok;
+		}
+
+		// two presses: asked, then downloaded, checked and staged as chosen.
+		bool two_presses_install( UpdateCheck& check, Events& events, const char* client ) {
+			std::string version;
+			bool        ok = check.press_install( ) && check.install_step( ) == dev_install_t::confirming &&
+			          !boot::staged_version( client, version ) && check.press_install( ) &&
+			          check.install_step( ) == dev_install_t::installing;
+			offers_arrive( events, check );
+			ok = ok && check.install_step( ) == dev_install_t::idle && check.staged( ) == "0.2.0" &&
+			     boot::staged_version( client, version ) && version == "0.2.0" && boot::staged_chosen( client ) &&
+			     !check.press_install( );
+
+			return ok;
 		}
 
 		// the client's side on a development build: the offers read once on
@@ -1396,25 +1459,10 @@ namespace p2sr::tests {
 
 			// the offers are read once; nothing is checked.
 			UpdateCheck check;
-			bool        ok = check.install( sources ) && check.done( ) && offers_arrive( events, check ) && releases.m_requests == 1 &&
-			          !exists( folder.path( ) + std::string{ "/update_check.json" } );
+			bool        ok = check.install( sources ) && check.done( ) && offers_arrive( events, check ) &&
+			          releases.m_requests == 1 && !exists( folder.path( ) + std::string{ "/update_check.json" } );
 
-			// pre-releases on (the default), then off: the offer follows, and
-			// a pending confirm doesn't carry over.
-			ok = ok && offer( *check.offers( ), true )->m_version == "0.3.0-beta.1" && check.press_install( ) &&
-			     check.install_step( ) == dev_install_t::confirming;
-			ok = ok && config.set_toggle( config.find( UpdateCheck::prereleases_setting ), false ) &&
-			     check.install_step( ) == dev_install_t::idle;
-
-			// two presses: asked, then downloaded, checked and staged as chosen.
-			std::string version;
-			ok = ok && check.press_install( ) && check.install_step( ) == dev_install_t::confirming &&
-			     !boot::staged_version( client.path( ), version ) && check.press_install( ) &&
-			     check.install_step( ) == dev_install_t::installing;
-			offers_arrive( events, check );
-			ok = ok && check.install_step( ) == dev_install_t::idle && check.staged( ) == "0.2.0" &&
-			     boot::staged_version( client.path( ), version ) && version == "0.2.0" &&
-			     boot::staged_chosen( client.path( ) ) && !check.press_install( );
+			ok = ok && offer_follows_setting( check, config ) && two_presses_install( check, events, client.path( ) );
 			board.remove( );
 			check.remove( );
 

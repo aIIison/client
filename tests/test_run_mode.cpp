@@ -26,7 +26,33 @@
 
 namespace p2sr::tests {
 	namespace {
-		using namespace run_mode;
+		using run_mode::allowed_text;
+		using run_mode::badge_level_t;
+		using run_mode::badge_t;
+		using run_mode::counting_reasons;
+		using run_mode::fix_value;
+		using run_mode::fixable;
+		using run_mode::game_setup_t;
+		using run_mode::game_value;
+		using run_mode::inside_rule;
+		using run_mode::level_class;
+		using run_mode::make_badge;
+		using run_mode::nearest_allowed;
+		using run_mode::parse_mode;
+		using run_mode::reason_t;
+		using run_mode::reason_text;
+		using run_mode::require_practice;
+		using run_mode::restart_offer_t;
+		using run_mode::rule_count;
+		using run_mode::rule_kind_t;
+		using run_mode::rule_t;
+		using run_mode::rule_text;
+		using run_mode::rules;
+		using run_mode::rules_broken;
+		using run_mode::RunMode;
+		using run_mode::same_badge;
+		using run_mode::setup_run_status;
+		using run_mode::tickrate_rule;
 
 		void collect_line( void* context, const char* line ) {
 			*static_cast< std::string* >( context ) += std::string{ line } + "\n";
@@ -465,21 +491,9 @@ namespace p2sr::tests {
 			rig.frames( 3 );
 		}
 
-		// sv_cheats or host_timescale on at any point of an attempt or a run keep the badge not legal after they are set
-		// back, until the attempt resets or starts again, a map loads outside a run, or the mode switches. outside a
-		// run, and on a loading screen, the badge is live.
-		bool test_badge_remembers( ) {
-			run_rig_t rig;
-
-			if( !rig.install( ) )
-				return false;
-
-			ConVar cheats    = variable( "sv_cheats", "0", 0.0f );
-			ConVar timescale = variable( "host_timescale", "1", 1.0f );
-			rig.m_run_mode.watch( &cheats, &timescale );
-			std::snprintf( rig.m_state.m_map, sizeof( rig.m_state.m_map ), "%s", "sp_a1_intro3" );
-			const badge_t& badge = rig.m_run_mode.badge( );
-
+		// set on and back in an attempt it is remembered until the reset; outside one it is not.
+		bool attempt_remembers( run_rig_t& rig, ConVar& cheats ) {
+			const badge_t&            badge = rig.m_run_mode.badge( );
 			const timer_start_event_t cm_start{ timer_kind_t::challenge_mode, "sp_a1_intro3", "cm", 0 };
 
 			// no attempt going: nothing to remember.
@@ -497,6 +511,17 @@ namespace p2sr::tests {
 			rig.m_events.dispatch( timer_reset_event_t{ timer_kind_t::challenge_mode, 100 } );
 			const bool reset = shows_legal( badge );
 
+			if( !( live && remembered && reset ) )
+				std::printf( "  live=%d remembered=%d reset=%d\n", live, remembered, reset );
+
+			return live && remembered && reset;
+		}
+
+		// a finish keeps it; the next start and a map loaded after a finish forget it.
+		bool finish_keeps_it( run_rig_t& rig, ConVar& cheats, ConVar& timescale ) {
+			const badge_t&            badge = rig.m_run_mode.badge( );
+			const timer_start_event_t cm_start{ timer_kind_t::challenge_mode, "sp_a1_intro3", "cm", 0 };
+
 			// a finish keeps it, as the finish panel says; the next start forgets it.
 			rig.m_events.dispatch( cm_start );
 			blink( rig, timescale );
@@ -513,8 +538,16 @@ namespace p2sr::tests {
 			rig.m_events.dispatch( map_loaded_event_t{ "sp_a1_intro4" } );
 			const bool loaded = shows_legal( badge );
 
-			// a fullgame run keeps it across its loads; a loading screen's
-			// frames aren't remembered.
+			if( !( finished && started && loaded ) )
+				std::printf( "  finished=%d started=%d loaded=%d\n", finished, started, loaded );
+
+			return finished && started && loaded;
+		}
+
+		// a fullgame run keeps it across its loads, not from a loading screen; a mode switch forgets it.
+		bool fullgame_keeps_it( run_rig_t& rig, ConVar& cheats ) {
+			const badge_t& badge = rig.m_run_mode.badge( );
+
 			rig.m_events.dispatch( timer_start_event_t{ timer_kind_t::fullgame, "sp_a1_intro1", "fullgame:sp", 0 } );
 			rig.m_state.m_loading = true;
 			blink( rig, cheats );
@@ -529,12 +562,29 @@ namespace p2sr::tests {
 			rig.m_run_mode.update( run_mode_t::run, rig.m_values, rig.m_available );
 			const bool switched = shows_legal( badge );
 
-			if( !( live && remembered && reset && finished && started && loaded && loading && across && switched ) )
-				std::printf( "  live=%d remembered=%d reset=%d finished=%d started=%d loaded=%d loading=%d across=%d "
-				             "switched=%d\n",
-				             live, remembered, reset, finished, started, loaded, loading, across, switched );
+			if( !( loading && across && switched ) )
+				std::printf( "  loading=%d across=%d switched=%d\n", loading, across, switched );
 
-			return live && remembered && reset && finished && started && loaded && loading && across && switched;
+			return loading && across && switched;
+		}
+
+		// sv_cheats or host_timescale on at any point of an attempt or a run keep the badge not legal after they are
+		// set back, until the attempt resets or starts again, a map loads outside a run, or the mode switches. outside
+		// a run, and on a loading screen, the badge is live.
+		bool test_badge_remembers( ) {
+			run_rig_t rig;
+
+			if( !rig.install( ) )
+				return false;
+
+			ConVar cheats    = variable( "sv_cheats", "0", 0.0f );
+			ConVar timescale = variable( "host_timescale", "1", 1.0f );
+			rig.m_run_mode.watch( &cheats, &timescale );
+			std::snprintf( rig.m_state.m_map, sizeof( rig.m_state.m_map ), "%s", "sp_a1_intro3" );
+
+			// each step goes on from the one before.
+			return attempt_remembers( rig, cheats ) && finish_keeps_it( rig, cheats, timescale ) &&
+			       fullgame_keeps_it( rig, cheats );
 		}
 
 		// Practice's sv_cheats goes off a frame after the switch to Run, so the attempt going on is marked; the
@@ -725,8 +775,8 @@ namespace p2sr::tests {
 			return once && changed && practice && levels;
 		}
 
-		// a screen's run badge carries its level's class for the template (theme/run_badge.rml), and says it changed only
-		// when the text or the level did.
+		// a screen's run badge carries its level's class for the template (theme/run_badge.rml), and says it changed
+		// only when the text or the level did.
 		bool test_screen_badge( ) {
 			// each level's class.
 			const bool classes = std::strcmp( level_class( badge_level_t::legal ), "legal" ) == 0 &&
@@ -749,8 +799,8 @@ namespace p2sr::tests {
 			return classes && first && same && level && text && no_text;
 		}
 
-		// test mode, a development command and a setting outside the rules each make the badge not legal; only test mode
-		// leaves an attempt counting, since it never reaches the boards anyway.
+		// test mode, a development command and a setting outside the rules each make the badge not legal; only test
+		// mode leaves an attempt counting, since it never reaches the boards anyway.
 		bool test_legality_reasons( ) {
 			const feature_flags_t  available = all_available( );
 			const feature_values_t values{ };
@@ -801,48 +851,50 @@ namespace p2sr::tests {
 			return rule.m_kind == rule_kind_t::range ? rule.m_min : rule.m_value;
 		}
 
+		// a value each rule allows and one it does not.
+		struct rule_row_t {
+			const char* m_name;
+			float       m_inside;
+			float       m_outside;
+		} rule_rows[]{
+		    { "fps_max", 999.0f, 1000.0f },
+		    { "cl_fov", 90.0f, 150.0f },
+		    { "cl_forwardspeed", 175.0f, 400.0f },
+		    { "cl_backspeed", 0.0f, -1.0f },
+		    { "cl_sidespeed", 175.0f, 175.5f },
+		    { "cl_mouselook", 1.0f, 0.5f },
+		    { "cl_showpos", 0.0f, 2.0f },
+		    { "developer", 1.0f, 2.0f },
+		    { "mat_fullbright", 0.0f, 2.0f },
+		    { "sensitivity", 2.5f, std::nanf( "" ) },
+		    { "cl_yawspeed", 210.0f, std::numeric_limits< float >::infinity( ) },
+		    { "cl_pitchspeed", 225.0f, -std::numeric_limits< float >::infinity( ) },
+		    { "m_yaw", 0.022f, std::nanf( "" ) },
+		    { "m_pitch", -0.022f, std::numeric_limits< float >::infinity( ) },
+		    { "m_forward", 1.0f, std::nanf( "" ) },
+		    { "m_side", 0.8f, std::nanf( "" ) },
+		    { "zoom_sensitivity_ratio", 0.5f, std::nanf( "" ) },
+		    { "cl_anglespeedkey", 0.67f, std::numeric_limits< float >::infinity( ) },
+		    { "cl_interp", 0.1f, 0.0f },
+		    { "cl_interp_ratio", 2.0f, 1.0f },
+		    { "rate", 10000.0f, 50000.0f },
+		    { "cl_cmdrate", 30.0f, 100.0f },
+		    { "cl_updaterate", 20.0f, 100.0f },
+		    { "vm_debug", 0.0f, 1.0f },
+		    { "net_fakelag", 0.0f, 100.0f },
+		    { "net_fakejitter", 0.0f, 5.0f },
+		    { "net_fakeloss", 0.0f, 1.0f },
+		    { "tickrate", 60.0f, 100.0f },
+		};
+
 		// every row of the table, with one value it allows and one it doesn't, read with no start value; the table must
 		// name each row.
 		bool test_rule_table( ) {
-			const float nan      = std::nanf( "" );
-			const float infinity = std::numeric_limits< float >::infinity( );
-			struct row_t {
-				const char* m_name;
-				float       m_inside;
-				float       m_outside;
-			} rows[]{
-			    { "fps_max", 999.0f, 1000.0f },
-			    { "cl_fov", 90.0f, 150.0f },
-			    { "cl_forwardspeed", 175.0f, 400.0f },
-			    { "cl_backspeed", 0.0f, -1.0f },
-			    { "cl_sidespeed", 175.0f, 175.5f },
-			    { "cl_mouselook", 1.0f, 0.5f },
-			    { "cl_showpos", 0.0f, 2.0f },
-			    { "developer", 1.0f, 2.0f },
-			    { "mat_fullbright", 0.0f, 2.0f },
-			    { "sensitivity", 2.5f, nan },
-			    { "cl_yawspeed", 210.0f, infinity },
-			    { "cl_pitchspeed", 225.0f, -infinity },
-			    { "m_yaw", 0.022f, nan },
-			    { "m_pitch", -0.022f, infinity },
-			    { "m_forward", 1.0f, nan },
-			    { "m_side", 0.8f, nan },
-			    { "zoom_sensitivity_ratio", 0.5f, nan },
-			    { "cl_anglespeedkey", 0.67f, infinity },
-			    { "cl_interp", 0.1f, 0.0f },
-			    { "cl_interp_ratio", 2.0f, 1.0f },
-			    { "rate", 10000.0f, 50000.0f },
-			    { "cl_cmdrate", 30.0f, 100.0f },
-			    { "cl_updaterate", 20.0f, 100.0f },
-			    { "vm_debug", 0.0f, 1.0f },
-			    { "net_fakelag", 0.0f, 100.0f },
-			    { "net_fakejitter", 0.0f, 5.0f },
-			    { "net_fakeloss", 0.0f, 1.0f },
-			    { "tickrate", 60.0f, 100.0f },
-			};
-			static_assert( sizeof( rows ) / sizeof( rows[ 0 ] ) == rule_count, "a row for every rule" );
+			const float nan = std::nanf( "" );
 
-			for( const row_t& row : rows ) {
+			static_assert( sizeof( rule_rows ) / sizeof( rule_rows[ 0 ] ) == rule_count, "a row for every rule" );
+
+			for( const rule_row_t& row : rule_rows ) {
 				const std::size_t index = rule_index( row.m_name );
 
 				if( index == rule_count || !inside_rule( rules[ index ], row.m_inside, nan ) ||
@@ -988,66 +1040,6 @@ namespace p2sr::tests {
 			       std::strcmp( text, "rate was changed from the game's 30000 (the rules ban changing it)" ) == 0;
 		}
 
-		// the rules' settings are read when they are handed in, when one is set and when Run mode begins, never per
-		// frame; p2sr_status names each one outside the rules.
-		bool test_rules_on_change( ) {
-			run_rig_t rig;
-
-			if( !rig.install( ) )
-				return false;
-
-			ConVar cheats    = variable( "sv_cheats", "0", 0.0f );
-			ConVar timescale = variable( "host_timescale", "1", 1.0f );
-			rig.m_run_mode.watch( &cheats, &timescale );
-			std::vector< ConVar > fakes;
-			fakes.reserve( rule_count );
-			std::array< const ConVar*, rule_count > watched{ };
-
-			for( std::size_t index = 0; index < rule_count; ++index ) {
-				fakes.push_back( variable( rules[ index ].m_name, "", inside_value( rules[ index ] ) ) );
-				watched[ index ] = &fakes.back( );
-			}
-
-			// handed in with fps_max outside.
-			const std::size_t fps = rule_index( "fps_max" );
-			const std::size_t fov = rule_index( "cl_fov" );
-			fakes[ fps ].m_fValue = 1000.0f;
-			rig.m_run_mode.watch_rules( watched.data( ) );
-			std::string status;
-			rig.m_run_mode.print_status( &collect_line, &status );
-			const bool outside = shows( rig.m_run_mode.badge( ), badge_level_t::not_legal, "Run \xC2\xB7 not legal" ) &&
-			                     rig.m_run_mode.badge( ).has( reason_t::rules ) &&
-			                     rig.m_run_mode.rule_value( fps ) == 1000.0f &&
-			                     status.find( "[p2sr]     - fps_max is outside the rules (allowed 30\xE2\x80\x93"
-			                                  "999)\n" ) != std::string::npos;
-
-			// set back without telling: the frames don't read it.
-			fakes[ fps ].m_fValue = 999.0f;
-			rig.frames( 10 );
-			const bool not_per_frame = rig.m_run_mode.badge( ).has( reason_t::rules );
-
-			// another variable changing reads nothing either.
-			rig.m_run_mode.variable_changed( &cheats );
-			const bool others = rig.m_run_mode.badge( ).has( reason_t::rules );
-			rig.m_run_mode.variable_changed( &fakes[ fps ] );
-			const bool back = shows( rig.m_run_mode.badge( ), badge_level_t::legal, "Run \xC2\xB7 legal" );
-
-			// cl_fov 150, then Run mode beginning reads it again.
-			fakes[ fov ].m_fValue = 150.0f;
-			rig.m_run_mode.variable_changed( &fakes[ fov ] );
-			status.clear( );
-			rig.m_run_mode.print_status( &collect_line, &status );
-			const bool fov_named = status.find( "cl_fov is outside the rules (allowed 45\xE2\x80\x93"
-			                                    "140)" ) != std::string::npos &&
-			                       status.find( "fps_max" ) == std::string::npos;
-			rig.m_run_mode.update( run_mode_t::practice, rig.m_values, rig.m_available );
-			fakes[ fov ].m_fValue = 90.0f;
-			rig.m_run_mode.update( run_mode_t::run, rig.m_values, rig.m_available );
-			const bool run_start = shows( rig.m_run_mode.badge( ), badge_level_t::legal, "Run \xC2\xB7 legal" );
-
-			return outside && not_per_frame && others && back && fov_named && run_start;
-		}
-
 		// fake variables for every rule, each at a value it allows.
 		struct rule_fakes_t {
 			std::vector< ConVar >                   m_fakes;
@@ -1069,6 +1061,76 @@ namespace p2sr::tests {
 				run_mode.variable_changed( &fake );
 			}
 		};
+
+		// handed in and when told of a change the setting is read, not by the frames.
+		bool fps_read_when_told( run_rig_t& rig, rule_fakes_t& fakes, ConVar& cheats ) {
+			// handed in with fps_max outside.
+			const std::size_t fps         = rule_index( "fps_max" );
+			fakes.m_fakes[ fps ].m_fValue = 1000.0f;
+			rig.m_run_mode.watch_rules( fakes.m_watched.data( ) );
+			std::string status;
+			rig.m_run_mode.print_status( &collect_line, &status );
+			const bool outside = shows( rig.m_run_mode.badge( ), badge_level_t::not_legal, "Run \xC2\xB7 not legal" ) &&
+			                     rig.m_run_mode.badge( ).has( reason_t::rules ) &&
+			                     rig.m_run_mode.rule_value( fps ) == 1000.0f &&
+			                     status.find( "[p2sr]     - fps_max is outside the rules (allowed 30\xE2\x80\x93"
+			                                  "999)\n" ) != std::string::npos;
+
+			// set back without telling: the frames don't read it.
+			fakes.m_fakes[ fps ].m_fValue = 999.0f;
+			rig.frames( 10 );
+			const bool not_per_frame = rig.m_run_mode.badge( ).has( reason_t::rules );
+
+			// another variable changing reads nothing either.
+			rig.m_run_mode.variable_changed( &cheats );
+			const bool others = rig.m_run_mode.badge( ).has( reason_t::rules );
+			rig.m_run_mode.variable_changed( &fakes.m_fakes[ fps ] );
+			const bool back = shows( rig.m_run_mode.badge( ), badge_level_t::legal, "Run \xC2\xB7 legal" );
+
+			if( !( outside && not_per_frame && others && back ) )
+				std::printf( "  outside=%d not_per_frame=%d others=%d back=%d\n", outside, not_per_frame, others,
+				             back );
+
+			return outside && not_per_frame && others && back;
+		}
+
+		// cl_fov outside is named, and Run mode beginning reads it again.
+		bool fov_read_as_run_begins( run_rig_t& rig, rule_fakes_t& fakes ) {
+			const std::size_t fov         = rule_index( "cl_fov" );
+			fakes.m_fakes[ fov ].m_fValue = 150.0f;
+			rig.m_run_mode.variable_changed( &fakes.m_fakes[ fov ] );
+			std::string status;
+			rig.m_run_mode.print_status( &collect_line, &status );
+			const bool fov_named = status.find( "cl_fov is outside the rules (allowed 45\xE2\x80\x93"
+			                                    "140)" ) != std::string::npos &&
+			                       status.find( "fps_max" ) == std::string::npos;
+			rig.m_run_mode.update( run_mode_t::practice, rig.m_values, rig.m_available );
+			fakes.m_fakes[ fov ].m_fValue = 90.0f;
+			rig.m_run_mode.update( run_mode_t::run, rig.m_values, rig.m_available );
+			const bool run_start = shows( rig.m_run_mode.badge( ), badge_level_t::legal, "Run \xC2\xB7 legal" );
+
+			if( !( fov_named && run_start ) )
+				std::printf( "  fov_named=%d run_start=%d\n", fov_named, run_start );
+
+			return fov_named && run_start;
+		}
+
+		// the rules' settings are read when they are handed in, when one is set and when Run mode begins, never per
+		// frame; p2sr_status names each one outside the rules.
+		bool test_rules_on_change( ) {
+			run_rig_t rig;
+
+			if( !rig.install( ) )
+				return false;
+
+			ConVar cheats    = variable( "sv_cheats", "0", 0.0f );
+			ConVar timescale = variable( "host_timescale", "1", 1.0f );
+			rig.m_run_mode.watch( &cheats, &timescale );
+			rule_fakes_t fakes;
+
+			// each step goes on from the one before.
+			return fps_read_when_told( rig, fakes, cheats ) && fov_read_as_run_begins( rig, fakes );
+		}
 
 		// rate as the game starts it (30000 from Steam's setting) is the game's own; 50000 isn't, and neither is
 		// cl_cmdrate 100. setting them back clears the reason.
@@ -1137,8 +1199,8 @@ namespace p2sr::tests {
 			return normal && changed && not_per_frame;
 		}
 
-		// a setting outside the rules while an attempt is played keeps marking it once set back, like sv_cheats; a reset
-		// forgets it. one outside as the attempt starts counts too.
+		// a setting outside the rules while an attempt is played keeps marking it once set back, like sv_cheats; a
+		// reset forgets it. one outside as the attempt starts counts too.
 		bool test_rules_remembered( ) {
 			run_rig_t rig;
 
@@ -1240,9 +1302,9 @@ namespace p2sr::tests {
 			       status.find( "Development build" ) != std::string::npos;
 		}
 
-		// a session with instant savestates is never legal, in the counting reasons (nothing saved or uploaded), and the
-		// badge offers the restart that drops them; one without them offers the restart that adds them, wherever the
-		// client can restart.
+		// a session with instant savestates is never legal, in the counting reasons (nothing saved or uploaded), and
+		// the badge offers the restart that drops them; one without them offers the restart that adds them, wherever
+		// the client can restart.
 		bool test_instant_savestates( ) {
 			feature_values_t values{ };
 			feature_flags_t  available{ };
@@ -1367,6 +1429,41 @@ namespace p2sr::tests {
 			return recorded;
 		}
 
+		bool practice_attempt_is_listed( Client& client, const char* map ) {
+			// an attempt that switches to practice and back finishes fast but isn't stored. no frame yet: run mode
+			// hasn't looked for the game's settings, so the badge stays legal.
+			Events& events = client.events( );
+			events.dispatch( map_loaded_event_t{ map } );
+			events.dispatch( level_start_event_t{ map, 0 } );
+			events.dispatch( cm_timer_start_event_t{ 100 } );
+			client.set_mode( run_mode_t::practice );
+			std::string status;
+			client.print_status( &collect_line, &status );
+			const bool listed = status.find( "[p2sr]   badge: Practice\n[p2sr]     - Practice mode" ) !=
+			                    std::string::npos;
+			client.set_mode( run_mode_t::run );
+			events.dispatch( cm_timer_stop_event_t{ 400, 300, true } );
+
+			return listed;
+		}
+
+		// run mode can't read the game's settings in a process without a game, and says so.
+		bool unreadable_settings_are_listed( Client& client, const char* map ) {
+			Events& events = client.events( );
+			// the first frame: this process has no game, so sv_cheats can't be read. a faster attempt isn't stored.
+			game_state_t state{ };
+			state.m_interval_per_tick = 1.0f / 60.0f;
+			state.m_challenge_mode    = true;
+			std::snprintf( state.m_map, sizeof( state.m_map ), "%s", map );
+			events.dispatch( frame_event_t{ 1, 0.016f, &state } );
+			events.dispatch( cm_timer_start_event_t{ 2000 } );
+			events.dispatch( cm_timer_stop_event_t{ 2200, 200, true } );
+			std::string status;
+			client.print_status( &collect_line, &status );
+			return status.find( "sv_cheats or host_timescale can't be read" ) != std::string::npos &&
+			       status.find( "this attempt: sv_cheats and host_timescale couldn't be read" ) != std::string::npos;
+		}
+
 		// the client starts in run mode every time, p2sr_status lists the badge, and an attempt that touched practice
 		// is never stored.
 		bool test_client_modes( ) {
@@ -1388,37 +1485,14 @@ namespace p2sr::tests {
 			    status.find( development ? "[p2sr]   badge: Run \xC2\xB7 not legal\n[p2sr]     - Development build"
 			                             : "[p2sr]   badge: Run \xC2\xB7 legal\n" ) != std::string::npos;
 
-			// an attempt that switches to practice and back finishes fast but isn't stored. no frame yet: run mode hasn't
-			// looked for the game's settings, so the badge stays legal.
-			Events& events = client.events( );
-			events.dispatch( map_loaded_event_t{ map } );
-			events.dispatch( level_start_event_t{ map, 0 } );
-			events.dispatch( cm_timer_start_event_t{ 100 } );
-			client.set_mode( run_mode_t::practice );
-			status.clear( );
-			client.print_status( &collect_line, &status );
-			const bool practice = status.find( "[p2sr]   badge: Practice\n[p2sr]     - Practice mode" ) !=
-			                      std::string::npos;
-			client.set_mode( run_mode_t::run );
-			events.dispatch( cm_timer_stop_event_t{ 400, 300, true } );
+			const bool practice = practice_attempt_is_listed( client, map );
+			Events&    events   = client.events( );
 
 			// the next attempt is slower, stays in run mode and is the PB.
 			events.dispatch( cm_timer_start_event_t{ 1000 } );
 			events.dispatch( cm_timer_stop_event_t{ 1500, 500, true } );
 
-			// the first frame: this process has no game, so sv_cheats can't be read. a faster attempt isn't stored.
-			game_state_t state{ };
-			state.m_interval_per_tick = 1.0f / 60.0f;
-			state.m_challenge_mode    = true;
-			std::snprintf( state.m_map, sizeof( state.m_map ), "%s", map );
-			events.dispatch( frame_event_t{ 1, 0.016f, &state } );
-			events.dispatch( cm_timer_start_event_t{ 2000 } );
-			events.dispatch( cm_timer_stop_event_t{ 2200, 200, true } );
-			status.clear( );
-			client.print_status( &collect_line, &status );
-			const bool unknown = status.find( "sv_cheats or host_timescale can't be read" ) != std::string::npos &&
-			                     status.find( "this attempt: sv_cheats and host_timescale couldn't be read" ) !=
-			                         std::string::npos;
+			const bool unknown = unreadable_settings_are_listed( client, map );
 
 			client.set_mode( run_mode_t::practice );
 			client.shutdown( );

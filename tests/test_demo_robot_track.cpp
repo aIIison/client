@@ -35,10 +35,8 @@ namespace p2sr::tests {
 			return demo_bytes( "mp_coop_doors", 10 );
 		}
 
-		// a host's demo: blue's view walks 10 units a tick along x, its
-		// commands one tick ahead of each packet; orange walks along y in
-		// the entity updates, leaves the view on server tick 104 and comes
-		// back on 107. blue is entity 1, orange 2.
+		// a host's demo: blue's view walks along x, its commands a tick ahead of each packet; orange (entity 2)
+		// walks along y in the entity updates, leaves the view on server tick 104 and comes back on 107.
 		std::vector< std::uint8_t > host_demo( ) {
 			std::vector< std::uint8_t > bytes = demos_test_bytes( );
 			add_robot_start( bytes, 0 );
@@ -202,23 +200,61 @@ namespace p2sr::tests {
 			return apart;
 		}
 
+		// one board run's two demos, by board id.
+		struct demo_pair_t {
+			const char* m_map;
+			const char* m_one;
+			const char* m_other;
+		};
+
+		// does the guest's path in the host's demo match the guest's own demo?
+		bool guest_track_matches( const std::string& folder, const demo_pair_t& pair ) {
+			std::string one, other;
+
+			// both demos have to be there.
+			if( !read_file( folder + "/board_" + pair.m_one + ".dem", one, 64u << 20 ) ||
+			    !read_file( folder + "/board_" + pair.m_other + ".dem", other, 64u << 20 ) ) {
+				std::printf( "    robot track board runs: %s missing\n", pair.m_map );
+				return false;
+			}
+
+			// which of the two is the host's?
+			const auto* one_bytes   = reinterpret_cast< const std::uint8_t* >( one.data( ) );
+			const auto* other_bytes = reinterpret_cast< const std::uint8_t* >( other.data( ) );
+			const bool  one_hosts   = demos::recording_robot( one_bytes, one.size( ) ).m_robot == robot_t::blue;
+			const auto* host        = one_hosts ? one_bytes : other_bytes;
+			const auto* guest       = one_hosts ? other_bytes : one_bytes;
+			const auto  host_size   = one_hosts ? one.size( ) : other.size( );
+			const auto  guest_size  = one_hosts ? other.size( ) : one.size( );
+
+			// orange as the host saw it, and as it saw itself.
+			robot_track_t seen, own;
+			const bool    read = demos::read_robot_track( host, host_size, robot_t::orange, seen ) &&
+			                  demos::read_robot_track( guest, guest_size, robot_t::orange, own );
+			const apart_t apart = compare_tracks( seen, own );
+
+			std::printf( "    robot track board runs: %s %zu ticks compared, worst %.2f units, %zu over 16, %zu "
+			             "gaps, %zu portals, %zu presses\n",
+			             pair.m_map, apart.m_compared, static_cast< double >( apart.m_worst ), apart.m_off,
+			             seen.m_gaps.size( ), seen.m_portals.size( ), seen.m_presses.size( ) );
+
+			// the guest's own demo has its client's predicted view, which can be off the server's for a few
+			// ticks after a fast move or a portal; the rest is the same to the unit.
+			return read && seen.m_source == track_source_t::entities && own.m_source == track_source_t::own &&
+			       apart.m_compared >= 100 && apart.m_off * 10 <= apart.m_compared;
+		}
+
 		// board runs with both players' demos (P2SR_TEST_DEMOS, as
 		// board_<id>.dem): the guest's path read from the host's demo
 		// matches the guest's own demo within 16 units outside the gaps.
 		bool test_robot_track_board_runs( ) {
 			// the runs' demos, by board id.
-			const std::string folder = os::environment_variable( "P2SR_TEST_DEMOS" );
-			struct pair_t {
-				const char* m_map;
-				const char* m_one;
-				const char* m_other;
-			};
-
-			constexpr pair_t pairs[]{ { "Doors", "261284", "261285" },
-			                          { "Buttons", "252961", "252962" },
-			                          { "Lasers", "228155", "228156" },
-			                          { "Flings", "310304", "310305" } };
-			std::string      probe;
+			const std::string     folder = os::environment_variable( "P2SR_TEST_DEMOS" );
+			constexpr demo_pair_t pairs[]{ { "Doors", "261284", "261285" },
+			                               { "Buttons", "252961", "252962" },
+			                               { "Lasers", "228155", "228156" },
+			                               { "Flings", "310304", "310305" } };
+			std::string           probe;
 
 			if( folder.empty( ) || !read_file( folder + "/board_261284.dem", probe, 64u << 20 ) ) {
 				std::printf( "    robot track board runs: skipped (P2SR_TEST_DEMOS has no board demos)\n" );
@@ -228,41 +264,8 @@ namespace p2sr::tests {
 			// each pair's host demo against the guest's own.
 			bool all = true;
 
-			for( const pair_t& pair : pairs ) {
-				std::string one, other;
-
-				if( !read_file( folder + "/board_" + pair.m_one + ".dem", one, 64u << 20 ) ||
-				    !read_file( folder + "/board_" + pair.m_other + ".dem", other, 64u << 20 ) ) {
-					std::printf( "    robot track board runs: %s missing\n", pair.m_map );
-					all = false;
-					continue;
-				}
-
-				// which of the two is the host's?
-				const auto* one_bytes   = reinterpret_cast< const std::uint8_t* >( one.data( ) );
-				const auto* other_bytes = reinterpret_cast< const std::uint8_t* >( other.data( ) );
-				const bool  one_hosts   = demos::recording_robot( one_bytes, one.size( ) ).m_robot == robot_t::blue;
-				const auto* host        = one_hosts ? one_bytes : other_bytes;
-				const auto* guest       = one_hosts ? other_bytes : one_bytes;
-				const auto  host_size   = one_hosts ? one.size( ) : other.size( );
-				const auto  guest_size  = one_hosts ? other.size( ) : one.size( );
-
-				// orange as the host saw it, and as it saw itself.
-				robot_track_t seen, own;
-				const bool    read = demos::read_robot_track( host, host_size, robot_t::orange, seen ) &&
-				                  demos::read_robot_track( guest, guest_size, robot_t::orange, own );
-				const apart_t apart = compare_tracks( seen, own );
-
-				std::printf( "    robot track board runs: %s %zu ticks compared, worst %.2f units, %zu over 16, %zu "
-				             "gaps, %zu portals, %zu presses\n",
-				             pair.m_map, apart.m_compared, static_cast< double >( apart.m_worst ), apart.m_off,
-				             seen.m_gaps.size( ), seen.m_portals.size( ), seen.m_presses.size( ) );
-
-				// the guest's own demo has its client's predicted view, which a
-				// few ticks after a fast move or a portal can be off the
-				// server's; the rest is the same to the unit.
-				if( !read || seen.m_source != track_source_t::entities || own.m_source != track_source_t::own ||
-				    apart.m_compared < 100 || apart.m_off * 10 > apart.m_compared )
+			for( const demo_pair_t& pair : pairs ) {
+				if( !guest_track_matches( folder, pair ) )
 					all = false;
 			}
 
@@ -353,7 +356,6 @@ namespace p2sr::tests {
 			demos::take_grounds( own, host );
 
 			// the ground on each tick: the host's, or its own where the host didn't see it.
-
 			for( const auto& [ tick, ground ] : { std::pair{ 0, -1 },
 			                                      { 5, 0 },
 			                                      { 6, 5 },

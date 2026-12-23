@@ -319,16 +319,19 @@ namespace p2sr::tests {
 			return opened && stays && resumed && off && !screen.open( );
 		}
 
-		// with the Session settings panel open beside the menu, one click
-		// on Resume resumes and closes the panel: the entry acts, then the
-		// menu's body hears the same click. The click that opened the panel
-		// (its own entry) leaves it open.
+		// one row for the Session settings panel to show.
+		void add_ghost_row( Config& config ) {
+			config.add( { "feature_pb_ghost", "client", "Challenge mode", "Ghost", "", setting_type_t::toggle, 0.0, 0.0,
+			              1.0, nullptr } );
+		}
+
+		// one click on Resume with the Session settings panel open resumes and closes the panel: the entry acts,
+		// then the menu's body hears the click. The click that opened the panel leaves it open.
 		bool test_click_beside_session_panel( ) {
 			// the menu and the panel, both installed.
 			rig_t  rig;
 			Config config;
-			config.add( { "feature_pb_ghost", "client", "Challenge mode", "Ghost", "", setting_type_t::toggle, 0.0, 0.0,
-			              1.0, nullptr } );
+			add_ghost_row( config );
 			settings::SettingsScreen settings( config, rig.m_ui );
 			settings::SessionPanel   panel;
 			rig.m_log.m_panel = &panel;
@@ -396,18 +399,15 @@ namespace p2sr::tests {
 			return switched;
 		}
 
-		// Confirm mode switches, on by default in Settings > General >
-		// Interface, makes the switch to Practice in a going run ask; off, it
-		// switches at once while Restart, Exit and Quit still ask. Session
-		// settings' Switch to Practice never asks, and its panel stays open.
+		// Confirm mode switches (on by default) makes the switch to Practice in a going run ask; off, it switches at once
+		// while Restart, Exit and Quit still ask. Session settings' switch never asks, and its panel stays open.
 		bool test_confirm_setting( ) {
 			// the menu with a config.
 			rig_t  rig;
 			Config config;
 
 			// a row for the panel to show.
-			config.add( { "feature_pb_ghost", "client", "Challenge mode", "Ghost", "", setting_type_t::toggle, 0.0, 0.0,
-			              1.0, nullptr } );
+			add_ghost_row( config );
 			rig.m_config = &config;
 
 			if( !rig.start( ) )
@@ -455,7 +455,7 @@ namespace p2sr::tests {
 		// gameui_hide from the console), the map ending, a load or the row
 		// going off each close it without resuming again.
 		bool test_screen_closes( ) {
-			// the menu closes on the game's UI hiding, a load, a map end and the row off.
+			// the menu, over the chamber.
 			rig_t rig;
 
 			if( !rig.start( ) )
@@ -666,7 +666,7 @@ namespace p2sr::tests {
 		// loads through the client (its changelevel); a guest's entry is
 		// off and says the host picks, and nothing loads.
 		bool test_screen_select_coop( ) {
-			// the host picks and loads.
+			// the menu, not yet over a coop map.
 			rig_t rig;
 
 			if( !rig.start( ) )
@@ -702,10 +702,8 @@ namespace p2sr::tests {
 			return host && picked && loaded && guest && nothing;
 		}
 
-		// the picked chamber's panel is the CM browser's: it follows
-		// the pick and the chapter, B shows its board, G its ghost toggle,
-		// the boards answering rebuild it at the next frame, and Escape
-		// still goes back to the entries.
+		// the picked chamber's panel is the CM browser's: it follows the pick and the chapter, B shows its board,
+		// G its ghost toggle, the boards answering rebuild it at the next frame, and Escape still goes back.
 		bool test_screen_select_panel( ) {
 			// the list with the chamber's panel.
 			rig_t rig;
@@ -750,10 +748,8 @@ namespace p2sr::tests {
 			return closed && opened && stepped && chapter && board && ghost && quiet && rebuilt && back;
 		}
 
-		// the panel takes the CM browser's keys here too: 1 to 4 open
-		// its tabs, Tab walks the focus through the run settings and out
-		// again, with the focus the arrows and Enter act on the setting and
-		// not the list, and Escape gives the focus back before it leaves.
+		// the panel takes the CM browser's keys: 1 to 4 open tabs, Tab walks the focus through the run settings and out,
+		// a focused setting gets the arrows and Enter, and Escape gives the focus back before it leaves.
 		bool test_screen_select_panel_keys( ) {
 			// the panel inside the chamber list.
 			rig_t rig;
@@ -792,10 +788,8 @@ namespace p2sr::tests {
 			return board && runs && focused && held && toggled && out && kept && back;
 		}
 
-		// the host swap's entry: hidden and skipped while the swap
-		// isn't offered; shown after Select chamber once it is, one entry
-		// both players press (no Decline), and it follows the swap at
-		// each frame.
+		// the host swap's entry is hidden and skipped while no swap is offered; then it shows after Select chamber,
+		// one entry both players press (no Decline), and follows the swap at each frame.
 		bool test_screen_swap( ) {
 			// a coop guest with no swap offered.
 			rig_t rig;
@@ -863,10 +857,22 @@ namespace p2sr::tests {
 			return refused && installed && waiting && events.listener_count( event_t::frame ) == 0;
 		}
 
-		// while a run's timer goes, Restart, Exit to menu, Quit and the switch
-		// to Practice ask first: the first press asks, the second acts;
-		// Escape or another entry drops the question. without a going run
-		// they act at once, and Session settings opens its panel.
+		// in a going run Tab to Practice asks and the next Tab switches; back to Run never asks.
+		bool practice_asks_once( rig_t& rig ) {
+			pause::PauseScreen& screen = rig.m_screen;
+			screen.key( ui_key::tab );
+			const bool asks = screen.confirming_switch( ) && rig.m_log.m_log == "restart;quit;";
+			screen.key( ui_key::tab );
+			const bool switched = !screen.confirming_switch( ) && rig.m_log.m_log == "restart;quit;practice;";
+			rig.m_events.dispatch( mode_changed_event_t{ run_mode_t::practice, run_mode_t::run } );
+			screen.key( ui_key::tab );
+			const bool back = rig.m_log.m_log == "restart;quit;practice;run;";
+
+			return asks && switched && back;
+		}
+
+		// while a run's timer goes, Restart, Exit, Quit and the switch to Practice ask first; Escape or another entry
+		// drops the question. Without a going run they act at once, and Session settings opens its panel.
 		bool test_screen_confirm( ) {
 			// a run going: Restart asks.
 			rig_t rig;
@@ -900,14 +906,7 @@ namespace p2sr::tests {
 			screen.activate( pause::entry_t::quit );
 			const bool quit = rig.m_log.m_log == "restart;quit;" && screen.confirming( ) == pause::entry_t::count;
 
-			// Tab to Practice asks, the next Tab switches; back to Run never asks.
-			screen.key( ui_key::tab );
-			const bool switch_asks = screen.confirming_switch( ) && rig.m_log.m_log == "restart;quit;";
-			screen.key( ui_key::tab );
-			const bool switched = !screen.confirming_switch( ) && rig.m_log.m_log == "restart;quit;practice;";
-			rig.m_events.dispatch( mode_changed_event_t{ run_mode_t::practice, run_mode_t::run } );
-			screen.key( ui_key::tab );
-			const bool back = rig.m_log.m_log == "restart;quit;practice;run;";
+			const bool switching = practice_asks_once( rig );
 
 			// without a going run nothing asks; Session settings opens its panel.
 			rig.m_log.m_run = false;
@@ -917,8 +916,7 @@ namespace p2sr::tests {
 			const bool at_once = !screen.showing( ) && rig.m_log.m_log == "session;exit;";
 
 			screen.remove( );
-			return asked && dropped && restarted && exit_asks && moved && quit_asks && quit && switch_asks &&
-			       switched && back && at_once;
+			return asked && dropped && restarted && exit_asks && moved && quit_asks && quit && switching && at_once;
 		}
 
 		const test_t tests[]{

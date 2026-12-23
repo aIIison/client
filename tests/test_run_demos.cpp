@@ -309,11 +309,8 @@ namespace p2sr::tests {
 			                                                                                      1 );
 		}
 
-		bool test_fetch_run( ) {
-			// a run whose comment links every kind of page on the fake web.
-			TempFolder folder{ "run_demos" };
-			fake_web_t web;
-			run_web( web );
+		// a run whose comment links every kind of page on the fake web.
+		speedrun::run_t linked_run( ) {
 			speedrun::run_t run;
 			run.m_id = "yow3q00z";
 			run.m_comment =
@@ -322,7 +319,31 @@ namespace p2sr::tests {
 			    "/view\nOrange: https://drive.google.com/drive/folders/" + folder_id +
 			    " https://www.dropbox.com/s/evil/run.zip?dl=0 https://www.dropbox.com/s/r/run.rar?dl=0 "
 			    "https://www.mediafire.com/file/abc123/fling.dem/file https://example.com/run.zip https://youtu.be/x";
-			options_t options;
+
+			return run;
+		}
+
+		// are the six demos in the game's order, each with its map and robot from the demo?
+		bool in_game_order( const result_t& result ) {
+			const char* maps[]{ "mp_coop_start", "mp_coop_lobby_3", "mp_coop_lobby_3",
+			                    "mp_coop_doors", "mp_coop_doors",   "mp_coop_fling_3" };
+
+			for( std::size_t index = 0; index < 6; ++index ) {
+				if( result.m_demos[ index ].m_map != maps[ index ] || result.m_demos[ index ].m_robot == robot_t::none )
+					return false;
+			}
+
+			return result.m_demos[ 0 ].m_robot == robot_t::blue && result.m_demos[ 5 ].m_robot == robot_t::orange &&
+			       result.m_demos[ 1 ].m_name != result.m_demos[ 2 ].m_name;
+		}
+
+		bool test_fetch_run( ) {
+			// the fake web, and the run that links it.
+			TempFolder folder{ "run_demos" };
+			fake_web_t web;
+			run_web( web );
+			const speedrun::run_t run = linked_run( );
+			options_t             options;
 			options.m_user_data         = folder.path( );
 			options.m_user_agent        = "P2SR-Client/test";
 			options.m_transport         = fake_transport;
@@ -334,17 +355,7 @@ namespace p2sr::tests {
 			if( !fetch( run, options, result ) || result.m_status != status_t::partial || result.m_demos.size( ) != 6 )
 				return false;
 
-			// in the game's order, each with its map and robot from the demo.
-			const char* maps[]{ "mp_coop_start", "mp_coop_lobby_3", "mp_coop_lobby_3",
-			                    "mp_coop_doors", "mp_coop_doors",   "mp_coop_fling_3" };
-
-			for( std::size_t index = 0; index < 6; ++index ) {
-				if( result.m_demos[ index ].m_map != maps[ index ] || result.m_demos[ index ].m_robot == robot_t::none )
-					return false;
-			}
-
-			if( result.m_demos[ 0 ].m_robot != robot_t::blue || result.m_demos[ 5 ].m_robot != robot_t::orange ||
-			    result.m_demos[ 1 ].m_name == result.m_demos[ 2 ].m_name )
+			if( !in_game_order( result ) )
 				return false;
 
 			// what couldn't be fetched says why; the .rar files, the unknown
@@ -592,9 +603,8 @@ namespace p2sr::tests {
 			return true;
 		}
 
-		bool test_sort( ) {
-			// a single player run: sar_autorecord's base demo first,
-			// then _2 ... _10 as numbers, and a map played twice in a row.
+		// sar_autorecord's base demo comes first, then _2 ... _10 as numbers, and a map may be played twice in a row.
+		bool sorts_single_run( ) {
 			std::vector< run_demos::demo_t > single{
 			    { "", "fullgame_54-53-250_10.dem", "sp_a2_intro", robot_t::none },
 			    { "", "fullgame_54-53-250_2.dem", "sp_a1_intro2", robot_t::none },
@@ -607,13 +617,14 @@ namespace p2sr::tests {
 
 			sort_demos( single );
 
-			if( !same_names( single, { "fullgame_54-53-250.dem", "fullgame_54-53-250_2.dem", "fullgame_54-53-250_6.dem",
-			                           "fullgame_54-53-250_7.dem", "fullgame_54-53-250_9.dem",
-			                           "fullgame_54-53-250_10.dem", "fullgame_54-53-250_100.dem" } ) )
-				return false;
+			return same_names( single,
+			                   { "fullgame_54-53-250.dem", "fullgame_54-53-250_2.dem", "fullgame_54-53-250_6.dem",
+			                     "fullgame_54-53-250_7.dem", "fullgame_54-53-250_9.dem", "fullgame_54-53-250_10.dem",
+			                     "fullgame_54-53-250_100.dem" } );
+		}
 
-			// a coop run, both robots' folders in one download: the hub visits
-			// stay between their courses, each level blue then orange.
+		// both robots' folders in one download: hub visits stay between their courses, each level blue then orange.
+		bool sorts_coop_run( ) {
 			std::vector< run_demos::demo_t > coop{
 			    { "", "coop_21 (2).dem", "mp_coop_lobby_3", robot_t::orange },
 			    { "", "coop_11.dem", "mp_coop_lobby_3", robot_t::blue },
@@ -628,11 +639,12 @@ namespace p2sr::tests {
 
 			sort_demos( coop );
 
-			if( !same_names( coop, { "coop.dem", "coop (2).dem", "coop_2.dem", "coop_3.dem", "coop_10.dem",
-			                         "coop_11.dem", "coop_12.dem", "coop_21.dem", "coop_21 (2).dem" } ) )
-				return false;
+			return same_names( coop, { "coop.dem", "coop (2).dem", "coop_2.dem", "coop_3.dem", "coop_10.dem",
+			                           "coop_11.dem", "coop_12.dem", "coop_21.dem", "coop_21 (2).dem" } );
+		}
 
-			// the client's own run names number from the front.
+		// the client's own run names number from the front.
+		bool sorts_client_names( ) {
 			std::vector< run_demos::demo_t > client{
 			    { "", "03_mp_coop_lobby_3.dem", "mp_coop_lobby_3", robot_t::blue },
 			    { "", "10_mp_coop_lobby_3.dem", "mp_coop_lobby_3", robot_t::blue },
@@ -642,11 +654,12 @@ namespace p2sr::tests {
 
 			sort_demos( client );
 
-			if( !same_names( client, { "01_mp_coop_start.dem", "03_mp_coop_lobby_3.dem", "04_mp_coop_doors.dem",
-			                           "10_mp_coop_lobby_3.dem" } ) )
-				return false;
+			return same_names( client, { "01_mp_coop_start.dem", "03_mp_coop_lobby_3.dem", "04_mp_coop_doors.dem",
+			                             "10_mp_coop_lobby_3.dem" } );
+		}
 
-			// names that say nothing of the order: the maps' place in the game.
+		// names that say nothing of the order go by the maps' place in the game.
+		bool sorts_by_map( ) {
 			std::vector< run_demos::demo_t > named{
 			    { "", "doors.dem", "mp_coop_doors", robot_t::blue },
 			    { "", "y.dem", "unknown_map", robot_t::blue },
@@ -655,6 +668,10 @@ namespace p2sr::tests {
 
 			sort_demos( named );
 			return same_names( named, { "start.dem", "doors.dem", "y.dem" } );
+		}
+
+		bool test_sort( ) {
+			return sorts_single_run( ) && sorts_coop_run( ) && sorts_client_names( ) && sorts_by_map( );
 		}
 
 		const test_t tests[]{
