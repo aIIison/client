@@ -16,21 +16,23 @@ namespace p2sr::boot {
 	std::string vulkan_layer_manifest( const std::string& library ) {
 		// format 1.1.2: a layer with the interface-2 negotiation entry. its
 		// own library resolves to the core the game already has loaded.
-		return std::string{ "{\n"
-		                    "  \"file_format_version\": \"1.1.2\",\n"
-		                    "  \"layer\": {\n"
-		                    "    \"name\": " } +
-		       json::quoted( VulkanLayer::layer_name ) +
-		       ",\n"
-		       "    \"type\": \"GLOBAL\",\n"
-		       "    \"library_path\": " +
-		       json::quoted( library ) +
-		       ",\n"
-		       "    \"api_version\": \"1.3.0\",\n"
-		       "    \"implementation_version\": \"1\",\n"
-		       "    \"description\": \"P2SR Client: Reflex and Anti-Lag 2 for Low latency\"\n"
-		       "  }\n"
-		       "}\n";
+		std::string text = R"({
+  "file_format_version": "1.1.2",
+  "layer": {
+    "name": @name,
+    "type": "GLOBAL",
+    "library_path": @library,
+    "api_version": "1.3.0",
+    "implementation_version": "1",
+    "description": "P2SR Client: Reflex and Anti-Lag 2 for Low latency"
+  }
+}
+)";
+
+		text.replace( text.find( "@name" ), 5, json::quoted( VulkanLayer::layer_name ) );
+		text.replace( text.find( "@library" ), 8, json::quoted( library ) );
+
+		return text;
 	}
 
 	bool install_vulkan_layer( const std::string& library, const std::string& folder, std::string& problem ) {
@@ -39,9 +41,10 @@ namespace p2sr::boot {
 
 		const std::string path     = folder + "/" + manifest_name;
 		const std::string manifest = vulkan_layer_manifest( library );
-		std::string       current;
 
-		if( ( !read_file( path, current ) || current != manifest ) && !write_file( path, manifest ) ) {
+		std::string current;
+		const bool  written = read_file( path, current ) && current == manifest;
+		if( !written && !write_file( path, manifest ) ) {
 			problem = "the client's Vulkan layer manifest couldn't be written to " + folder;
 			return false;
 		}

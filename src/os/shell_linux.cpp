@@ -36,9 +36,14 @@ namespace p2sr::os {
 	}
 
 	namespace {
-		// xdg-open picks the desktop's browser or file manager. it is started
-		// in a session of its own and reaped on a thread that ends with it,
-		// so the game thread never waits and no zombie stays behind.
+		// waits for a child to end, so no zombie stays behind.
+		void reap( pid_t child ) {
+			int status{ };
+			waitpid( child, &status, 0 );
+		}
+
+		// xdg-open picks the desktop's browser or file manager. it gets a session of
+		// its own and is reaped on a thread that ends with it: the game never waits.
 		bool xdg_open( const std::string& target ) {
 			std::vector< std::string > environment = desktop_environment( );
 			std::vector< char* >       envp;
@@ -70,10 +75,7 @@ namespace p2sr::os {
 				return false;
 
 			try {
-				std::thread{ [ child ] {
-					int status{ };
-					waitpid( child, &status, 0 );
-				} }.detach( );
+				std::thread{ &reap, child }.detach( );
 			} catch( ... ) {
 				// the child still runs; it is reaped when the game exits.
 			}

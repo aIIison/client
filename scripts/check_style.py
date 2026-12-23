@@ -12,10 +12,9 @@ from pathlib import Path
 REPO = Path(__file__).resolve().parent.parent
 FOLDERS = ('src', 'sdk', 'tests', 'tools', 'examples', 'mods')
 
-# not rewritten yet: the first row goes when issue 1670 lands, the second with issue 1671, and then the list.
+# not rewritten yet: goes when issue 1670 lands.
 NOT_REWRITTEN = (
     'src/engine/bridge/', 'src/engine/savestates/',
-    'src/os/', 'src/platform/', 'src/boot/', 'tests/test_os.cpp', 'tests/test_memory.cpp',
 )
 
 MAX_COMMENT_LINES = 3

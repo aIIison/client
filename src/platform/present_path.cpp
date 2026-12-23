@@ -25,6 +25,22 @@ namespace p2sr {
 				return 1;
 			}
 		}
+
+		const char* window_text( const present_path_t& path, bool borderless ) noexcept {
+			if( !path.m_windowed )
+				return "fullscreen";
+
+			return borderless ? "borderless window" : "window";
+		}
+
+		// the game never asks DXVK for vsync in a window; mat_vsync acts there through the
+		// client's layer.
+		const char* sync_text( const present_path_t& path ) noexcept {
+			if( path.m_sync )
+				return "vsync on";
+
+			return path.m_windowed ? "no vsync asked (a window never asks for it)" : "vsync off";
+		}
 	}
 
 	present_path_t present_path_of( const D3DPRESENT_PARAMETERS& parameters ) noexcept {
@@ -77,19 +93,12 @@ namespace p2sr {
 		}
 
 		char refresh[ 24 ]{ };
-
 		if( !path.m_windowed && path.m_refresh )
 			std::snprintf( refresh, sizeof( refresh ), " at %u Hz", static_cast< unsigned >( path.m_refresh ) );
 
-		// the game never asks DXVK for vsync in a window;
-		// mat_vsync acts there through the client's layer.
-		const char* sync = path.m_sync == 0
-		                       ? path.m_windowed ? "no vsync asked (a window never asks for it)" : "vsync off"
-		                       : "vsync on";
-		std::snprintf( text, size, "%s %ux%u%s, %s, up to %u frames queued in DXVK",
-		               path.m_windowed ? borderless ? "borderless window" : "window" : "fullscreen",
-		               static_cast< unsigned >( path.m_width ), static_cast< unsigned >( path.m_height ), refresh, sync,
-		               static_cast< unsigned >( dxvk_frame_queue( path ) ) );
+		std::snprintf( text, size, "%s %ux%u%s, %s, up to %u frames queued in DXVK", window_text( path, borderless ),
+		               static_cast< unsigned >( path.m_width ), static_cast< unsigned >( path.m_height ), refresh,
+		               sync_text( path ), static_cast< unsigned >( dxvk_frame_queue( path ) ) );
 	}
 
 	void describe_presented_mode( std::int32_t mode, bool window_vsync, bool fifo_possible, char* text,

@@ -4,12 +4,9 @@
 
 #include <cstdint>
 
-// the few Vulkan declarations the client's layer (vulkan_layer.h) uses,
-// written from the public Vulkan specification and its loader-layer
-// interface (vk_layer.h) instead of vendoring the headers. names and values
-// are the specification's; only what the layer reads or writes is declared.
-// VKAPI_CALL is __stdcall on 32-bit Windows and the default elsewhere, which
-// is P2SR_STDCALL (os/abi.h).
+// the few Vulkan declarations the client's layer (vulkan_layer.h) uses, written from the public
+// Vulkan specification and its loader-layer interface (vk_layer.h) instead of vendoring the
+// headers. names and values are the specification's. its VKAPI_CALL is P2SR_STDCALL (os/abi.h).
 namespace p2sr::vk {
 	using VkResult = std::int32_t;
 	using VkBool32 = std::uint32_t;
@@ -102,19 +99,11 @@ namespace p2sr::vk {
 		const VkBaseInStructure* pNext;
 	};
 
-	struct VkBaseOutStructure {
-		VkStructureType     sType;
-		VkBaseOutStructure* pNext;
-	};
-
 	struct VkExtensionProperties {
 		char          extensionName[ 256 ];
 		std::uint32_t specVersion;
 	};
 
-	// the head of VkPhysicalDeviceProperties: the rest (limits) is read into
-	// a large enough buffer and ignored.
-	// the probe's own instance (vulkan_layer.cpp, start_latency_probe).
 	struct VkApplicationInfo {
 		VkStructureType sType;
 		const void*     pNext;
@@ -136,6 +125,9 @@ namespace p2sr::vk {
 		const char* const*       ppEnabledExtensionNames;
 	};
 
+	constexpr std::int32_t VK_PHYSICAL_DEVICE_TYPE_DISCRETE_GPU = 2;
+
+	// the head of VkPhysicalDeviceProperties; the rest is the limits.
 	struct VkPhysicalDevicePropertiesHead {
 		std::uint32_t apiVersion;
 		std::uint32_t driverVersion;
@@ -171,17 +163,12 @@ namespace p2sr::vk {
 		VkBool32        timelineSemaphore;
 	};
 
-	// the one-flag feature structures share this shape: the timeline
-	// semaphore, present id and anti-lag features.
+	// the shape the one-flag feature structures share: the timeline semaphore, present id,
+	// present wait and anti-lag features.
 	struct VkPhysicalDeviceFlagFeature {
 		VkStructureType sType;
 		void*           pNext;
 		VkBool32        enabled;
-	};
-
-	struct VkSwapchainCreateInfoKHRHead {
-		VkStructureType sType;
-		const void*     pNext;
 	};
 
 	// the whole VkSwapchainCreateInfoKHR, for its present mode: the 64-bit
@@ -413,10 +400,8 @@ namespace p2sr::vk {
 	using PFN_vkAntiLagUpdateAMD    = void( P2SR_STDCALL* )( VkDevice, const VkAntiLagDataAMD* );
 
 	// the extensions, as the specification names them.
-	constexpr const char* nv_low_latency2_name      = "VK_NV_low_latency2";
-	constexpr const char* khr_present_id_name       = "VK_KHR_present_id";
-	constexpr const char* khr_present_wait_name     = "VK_KHR_present_wait";
-	constexpr const char* amd_anti_lag_name         = "VK_AMD_anti_lag";
-	constexpr const char* khr_swapchain_maint1_name = "VK_KHR_swapchain_maintenance1";
-	constexpr const char* ext_swapchain_maint1_name = "VK_EXT_swapchain_maintenance1";
+	constexpr const char* nv_low_latency2_name  = "VK_NV_low_latency2";
+	constexpr const char* khr_present_id_name   = "VK_KHR_present_id";
+	constexpr const char* khr_present_wait_name = "VK_KHR_present_wait";
+	constexpr const char* amd_anti_lag_name     = "VK_AMD_anti_lag";
 }

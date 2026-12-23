@@ -30,6 +30,8 @@ namespace p2sr::os {
 			out.m_base         = base;
 			out.m_headers      = reinterpret_cast< const Elf32_Phdr* >( base + header->e_phoff );
 			out.m_header_count = header->e_phnum;
+
+			// the segment that lists the tables below.
 			const Elf32_Dyn* dynamic{ };
 
 			for( std::size_t index = 0; index < out.m_header_count; ++index )
@@ -86,20 +88,21 @@ namespace p2sr::os {
 			return PROT_READ;
 		}
 
-		// call write with the pages of [address, address + size) writable.
-		template < typename write_t >
-		bool write_pages( const dynamic_t& module, std::uintptr_t address, std::size_t size, write_t write ) noexcept {
-			void* const       page  = reinterpret_cast< void* >( address & ~page_mask );
-			const std::size_t bytes = ( address & page_mask ) + size;
+		// writes over the module's own memory; a page that isn't writable is so
+		// only meanwhile.
+		bool write_memory( const dynamic_t& module, std::uintptr_t address, const void* bytes,
+		                   std::size_t size ) noexcept {
+			void* const       page   = reinterpret_cast< void* >( address & ~page_mask );
+			const std::size_t length = ( address & page_mask ) + size;
 
 			const int own = own_protection( module, address );
-			if( !( own & PROT_WRITE ) && mprotect( page, bytes, own | PROT_READ | PROT_WRITE ) != 0 )
+			if( !( own & PROT_WRITE ) && mprotect( page, length, own | PROT_READ | PROT_WRITE ) != 0 )
 				return false;
 
-			write( );
+			std::memcpy( reinterpret_cast< void* >( address ), bytes, size );
 
 			if( !( own & PROT_WRITE ) )
-				mprotect( page, bytes, own );
+				mprotect( page, length, own );
 
 			return true;
 		}
@@ -123,6 +126,41 @@ namespace p2sr::os {
 			return nullptr;
 		}
 
+		// before the loader resolved the module: the symbol becomes the module's
+		// own, at the replacement, and the loader takes it from here for every
+		// relocation.
+		bool define_symbol( const dynamic_t& module, Elf32_Sym& symbol, std::uintptr_t target ) noexcept {
+			Elf32_Sym own = symbol;
+			own.st_info   = ELF32_ST_INFO( STB_LOCAL, ELF32_ST_TYPE( symbol.st_info ) );
+			own.st_other  = STV_HIDDEN;
+			own.st_value  = target - module.m_base;
+			own.st_shndx  = 1;
+
+			return write_memory( module, reinterpret_cast< std::uintptr_t >( &symbol ), &own, sizeof( own ) );
+		}
+
+		// after it: the relocation's place gets the replacement. false only when it
+		// couldn't be written.
+		bool replace_target( const dynamic_t& module, const Elf32_Rel& relocation, std::uintptr_t target ) noexcept {
+			const std::uintptr_t site  = module.m_base + relocation.r_offset;
+			std::uintptr_t       value = target;
+
+			switch( ELF32_R_TYPE( relocation.r_info ) ) {
+			case R_386_PC32:
+				// a call counts from after its 4 bytes.
+				value = target - site - 4;
+				break;
+			case R_386_32:
+			case R_386_GLOB_DAT:
+			case R_386_JMP_SLOT:
+				break;
+			default:
+				return true;
+			}
+
+			return write_memory( module, site, &value, sizeof( value ) );
+		}
+
 	}
 
 	bool redirect_imports( std::uintptr_t base, const import_t* imports, std::size_t count ) noexcept {
@@ -141,6 +179,7 @@ namespace p2sr::os {
 				if( !number )
 					continue;
 
+				// only a symbol another module defines is an import.
 				Elf32_Sym& symbol = module.m_symbols[ number ];
 				if( symbol.st_shndx != SHN_UNDEF )
 					continue;
@@ -151,32 +190,10 @@ namespace p2sr::os {
 
 				const std::uintptr_t target = reinterpret_cast< std::uintptr_t >( import->m_replacement );
 
-				if( !done ) {
-					// the symbol becomes the module's own, at the replacement:
-					// the loader takes it from here for every relocation.
-					ok = write_pages( module, reinterpret_cast< std::uintptr_t >( &symbol ), sizeof( symbol ),
-					                  [ & ] {
-						                  symbol.st_info  = ELF32_ST_INFO( STB_LOCAL, ELF32_ST_TYPE( symbol.st_info ) );
-						                  symbol.st_other = STV_HIDDEN;
-						                  symbol.st_value = target - base;
-						                  symbol.st_shndx = 1;
-					                  } ) &&
-					     ok;
-					continue;
-				}
-
-				const std::uintptr_t site = base + relocation.r_offset;
-				const int            type = ELF32_R_TYPE( relocation.r_info );
-				if( type != R_386_PC32 && type != R_386_32 && type != R_386_GLOB_DAT && type != R_386_JMP_SLOT )
-					continue;
-
-				ok = write_pages( module, site, sizeof( std::uintptr_t ),
-				                  [ & ] {
-					                  // a call's relocation counts from after its 4 bytes.
-					                  const std::uintptr_t value = type == R_386_PC32 ? target - site - 4 : target;
-					                  std::memcpy( reinterpret_cast< void* >( site ), &value, sizeof( value ) );
-				                  } ) &&
-				     ok;
+				if( done )
+					ok = replace_target( module, relocation, target ) && ok;
+				else
+					ok = define_symbol( module, symbol, target ) && ok;
 			}
 		}
 

@@ -6,9 +6,9 @@
 #include <cstdint>
 
 namespace p2sr {
-	// which way Low latency holds frames back on this GPU: a vendor's
-	// own path through the client's Vulkan layer (platform/vulkan_layer.h),
-	// or the client's pacing (fixes/latency/latency_pacer.h) on every other GPU.
+	// which way Low latency holds frames back on this GPU: a vendor's own path through the
+	// client's Vulkan layer (platform/vulkan_layer.h), or the client's pacing
+	// (fixes/latency/latency_pacer.h) on every other GPU.
 	enum class latency_path_t : std::uint8_t {
 		client,    // the client's pacing
 		reflex,    // NVIDIA Reflex: VK_NV_low_latency2
@@ -31,26 +31,21 @@ namespace p2sr {
 		bool          m_anti_lag{ };      // VK_AMD_anti_lag and its feature
 	};
 
-	// the path for a device, and why it is the client's when it is: a fixed
-	// string, empty for a vendor path.
+	// the path for a device, and why it is the client's when it is: a fixed string, empty for
+	// a vendor path.
 	struct latency_choice_t {
 		latency_path_t m_path{ };
 		const char*    m_why{ "" };
 	};
 
-	// Reflex where the driver has VK_NV_low_latency2 with present ids and the
-	// device has timeline semaphores (its sleep signals one); else Anti-Lag 2
-	// where the driver has VK_AMD_anti_lag; else the client's pacing, with
-	// the reason for the GPU's vendor. Intel has no Vulkan low-latency
-	// extension (XeLL is D3D12 only), so Intel GPUs always get the pacing.
+	// Reflex needs VK_NV_low_latency2, present ids and timeline semaphores (its sleep signals
+	// one); else Anti-Lag 2 where the driver has it; else the client's pacing, with the reason.
+	// Intel has no Vulkan low-latency extension (XeLL is D3D12 only).
 	latency_choice_t choose_latency_path( const latency_device_t& device ) noexcept;
 
-	// the present id a Present carries (VkPresentIdKHR), strictly above the
-	// last one as Vulkan requires: a frame's own id spaced frame_id_stride
-	// apart, so the Presents without a frame (a load's) take the ids between
-	// two frames'. a frame whose id isn't above the last one any more (more
-	// than a stride of loading Presents) takes the next free id, and its
-	// markers simply don't match it.
+	// the present id a Present carries (VkPresentIdKHR), strictly above the last one as Vulkan
+	// requires: a frame's own, a stride apart, or for a Present without a frame (a load's), and
+	// a frame whose id was passed already, the next free one.
 	constexpr std::uint64_t frame_id_stride{ 1024 };
 
 	constexpr std::uint64_t frame_present_id( std::uint64_t frame ) noexcept {
@@ -59,28 +54,22 @@ namespace p2sr {
 
 	std::uint64_t next_present_id( std::uint64_t last, std::uint64_t frame ) noexcept;
 
-	// which game frame each Present of the game's device shows, so the
-	// Reflex markers of one frame and its Present carry one id.
-	// - the game thread starts a frame (begin) and ends it at CEngine::Frame's
-	//   tail (end);
-	// - a Present on the game thread (queued rendering off, a load) shows the
-	//   frame that is running, once;
-	// - a Present on the render thread (mat_queue_mode 2) shows the oldest
-	//   frame that ended and has no Present yet. frames hand over in order
-	//   through a lock-free ring, and a frame that never got a Present
-	//   expires after stale_ns, so the pairing heals by itself.
-	// begin and end on the game thread, present on the presenting thread.
+	// which game frame each Present of the game's device shows, so the frame's Reflex markers
+	// and its Present carry one id (docs/re/latency.md, "Frame ids and markers"). begin and end
+	// run on the game thread, present on the presenting thread.
 	class LatencyFrames {
 	public:
 		static constexpr std::int64_t stale_ns{ 100'000'000 };
 
-		// a frame starts; its id, counted from 1.
+		// a frame starts, until end at CEngine::Frame's tail; its id, counted from 1.
 		std::uint64_t begin( ) noexcept;
 
 		// the running frame ended at now (steady clock, ns).
 		void end( std::int64_t now ) noexcept;
 
-		// the frame a Present at now shows; 0 for none.
+		// the frame a Present at now shows, 0 for none: on the game thread the running one, once;
+		// on the render thread (mat_queue_mode 2) the oldest that ended within stale_ns and has
+		// no Present yet.
 		std::uint64_t present( bool game_thread, std::int64_t now ) noexcept;
 
 		// the frame begin( ) gives next.
@@ -105,21 +94,16 @@ namespace p2sr {
 		SpscRing< ended_t, 16 > m_ended;
 	};
 
-	// which game frame each vkQueuePresentKHR shows. DXVK presents a
-	// D3D9 Present on its own thread later, in order, at most once (none when
-	// it couldn't take a swapchain image, which always recreates the
-	// swapchain before the next one is shown). so each D3D9 Present hands its
-	// frame over in a ring and each vkQueuePresentKHR takes the oldest; a
-	// swapchain created inside the D3D9 Present with sequence n drops the
-	// older ones (resync), as everything before it was shown or never will be.
-	// each hand-off carries two numbers: the vendor path's frame and the
-	// frame trace's (core/frame_metrics.h), 0 for none.
-	// hand on the presenting thread, take on DXVK's.
+	// what a D3D9 Present hands to the Vulkan present DXVK makes of it: the vendor path's
+	// frame and the frame trace's (core/frame_metrics.h), 0 for none.
 	struct handed_frames_t {
 		std::uint64_t m_frame{ };
 		std::uint32_t m_traced{ };
 	};
 
+	// which game frames each vkQueuePresentKHR shows: hand on the presenting thread, take on
+	// DXVK's, which presents them later in order. it skips one only when it recreates the
+	// swapchain, and what was handed over before that never shows (resync).
 	class PresentHandoff {
 	public:
 		// a D3D9 Present of these frames starts; its sequence number.

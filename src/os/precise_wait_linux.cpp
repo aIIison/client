@@ -56,6 +56,7 @@ namespace p2sr::os {
 			}
 		}
 
+		// the last stretch.
 		while( wait_clock_t::now( ) < deadline )
 			spin_pause( );
 	}
