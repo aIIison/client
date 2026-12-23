@@ -68,7 +68,7 @@ Consequences:
 - **Stock yaw locks.** The exact stock "yaw lock" is `m_yaw 0`. srconfigs' `sens_vert_only` uses
   it, and so does any snap whose yaw change is 0.
 - **Our m_pitch bug.** We read `m_pitch`'s raw float (`Client::variable_value` →
-  `con_var_t::value_float`, `src/core/client/client_engine.cpp:632`, `src/engine/console_commands.h:69`).
+  `ConVar::GetFloat`, `src/core/client/client_engine.cpp:632`, `src/engine/console_commands.h:69`).
   We do not read the bounded value the game uses.
   - `Viewsnaps::arm` divides by `|m_pitch|` (`src/features/viewsnaps/viewsnaps.cpp:363-366`).
     `auto_dividers` uses it too (`snap_math.h:150-156`).

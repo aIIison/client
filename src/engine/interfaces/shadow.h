@@ -39,23 +39,23 @@ namespace p2sr::sdk {
 	// the engine's per-flashlight state, only its world surface buckets. the
 	// list holding the states steps its nodes by 0x300 bytes.
 	struct alignas( 16 ) FlashlightInfo_t {
-		std::uint8_t       m_unknown_000[ 0x240 ];
-		material_buckets_t m_MaterialBuckets;
-		std::uint8_t       m_unknown_290[ 0x60 ];
+		std::uint8_t      m_unknown_000[ 0x240 ];
+		CMaterialsBuckets m_MaterialBuckets;
+		std::uint8_t      m_unknown_290[ 0x60 ];
 	};
 
-	using flashlight_node_t = utl_list_node_t< FlashlightInfo_t >;
+	using flashlight_node_t = UtlLinkedListElem_t< FlashlightInfo_t >;
 
 	static_assert( offsetof( FlashlightInfo_t, m_MaterialBuckets ) == 0x240, "FlashlightInfo_t ABI changed" );
-	static_assert( offsetof( flashlight_node_t, m_next ) == 0x2f2, "FlashlightInfo_t ABI changed" );
+	static_assert( offsetof( flashlight_node_t, m_Next ) == 0x2f2, "FlashlightInfo_t ABI changed" );
 	static_assert( sizeof( flashlight_node_t ) == 0x300, "FlashlightInfo_t ABI changed" );
 
 	// the engine's CShadowMgr, the fields its flashlight bucket clear reads.
 	struct CShadowMgr {
-		std::uint8_t      m_unknown_00000[ 0x14190 ];
-		utl_linked_list_t m_FlashlightStates;  // of FlashlightInfo_t
-		std::uint8_t      m_unknown_141ac[ 0xc ];
-		bool              m_bSinglePassFlashlight;
+		std::uint8_t   m_unknown_00000[ 0x14190 ];
+		CUtlLinkedList m_FlashlightStates;  // of FlashlightInfo_t
+		std::uint8_t   m_unknown_141ac[ 0xc ];
+		bool           m_bSinglePassFlashlight;
 	};
 
 	static_assert( offsetof( CShadowMgr, m_FlashlightStates ) == 0x14190, "CShadowMgr ABI changed" );
@@ -80,11 +80,11 @@ namespace p2sr::sdk {
 	// the client's CClientShadowMgr: its shadows by handle, and the depth
 	// textures flashlights draw into.
 	struct CClientShadowMgr {
-		void*                 m_vmt;
-		std::uint8_t          m_unknown_004[ 0x28 ];
-		ClientShadow_t*       m_Shadows;
-		std::uint8_t          m_unknown_030[ 0x130 ];
-		utl_vector_t< void* > m_DepthTextureCache;
+		void*               m_vmt;
+		std::uint8_t        m_unknown_004[ 0x28 ];
+		ClientShadow_t*     m_Shadows;
+		std::uint8_t        m_unknown_030[ 0x130 ];
+		CUtlVector< void* > m_DepthTextureCache;
 	};
 
 	static_assert( offsetof( CClientShadowMgr, m_Shadows ) == 0x2c, "CClientShadowMgr ABI changed" );

@@ -47,14 +47,14 @@ namespace p2sr::sdk {
 	struct trace_t {
 		vector_t       startpos;
 		vector_t       endpos;
-		std::uint8_t   m_plane[ 0x14 ];
+		std::uint8_t   plane[ 0x14 ];
 		float          fraction;
 		std::int32_t   contents;
 		std::uint16_t  dispFlags;
 		bool           allsolid;
 		bool           startsolid;
 		float          fractionleftsolid;
-		std::uint8_t   m_surface[ 8 ];
+		std::uint8_t   surface[ 8 ];
 		std::int32_t   hitgroup;
 		std::int16_t   physicsbone;
 		std::uint16_t  worldSurfaceIndex;

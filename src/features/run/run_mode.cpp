@@ -421,24 +421,23 @@ namespace p2sr::run_mode {
 
 	// what each setting holds now is what the game gave it: rate's start
 	// value comes from Steam's own setting (docs/re/rules.md).
-	void RunMode::watch_rules( const con_var_t* const* variables ) {
+	void RunMode::watch_rules( const ConVar* const* variables ) {
 		for( std::size_t index = 0; index < rule_count; ++index ) {
-			const bool       in_console = variables && rules[ index ].m_kind != rule_kind_t::tickrate;
-			const con_var_t* variable   = in_console ? variables[ index ] : nullptr;
+			const bool    in_console = variables && rules[ index ].m_kind != rule_kind_t::tickrate;
+			const ConVar* variable   = in_console ? variables[ index ] : nullptr;
 
 			m_rule_variables[ index ] = variable;
-			m_rule_starts[ index ]    = variable ? variable->value_float( )
-			                                     : ( std::numeric_limits< float >::quiet_NaN )( );
+			m_rule_starts[ index ] = variable ? variable->GetFloat( ) : ( std::numeric_limits< float >::quiet_NaN )( );
 		}
 
 		check_rules( );
 	}
 
-	void RunMode::variable_changed( const con_var_t* variable ) {
+	void RunMode::variable_changed( const ConVar* variable ) {
 		if( !variable )
 			return;
 
-		for( const con_var_t* watched : m_rule_variables ) {
+		for( const ConVar* watched : m_rule_variables ) {
 			if( watched == variable ) {
 				check_rules( );
 				return;
@@ -464,7 +463,7 @@ namespace p2sr::run_mode {
 
 			// a setting the game hasn't counts as inside.
 			known[ index ]         = m_rule_variables[ index ] != nullptr;
-			m_rule_values[ index ] = known[ index ] ? m_rule_variables[ index ]->value_float( ) : 0.0f;
+			m_rule_values[ index ] = known[ index ] ? m_rule_variables[ index ]->GetFloat( ) : 0.0f;
 		}
 
 		// did the set of broken ones change?
@@ -499,7 +498,7 @@ namespace p2sr::run_mode {
 		refresh( );
 	}
 
-	void RunMode::watch( const con_var_t* cheats, const con_var_t* timescale ) {
+	void RunMode::watch( const ConVar* cheats, const ConVar* timescale ) {
 		m_connected      = true;
 		m_cheats         = cheats;
 		m_timescale      = timescale;
@@ -546,11 +545,11 @@ namespace p2sr::run_mode {
 	// a few loads and compares; refresh( ) only when one changed.
 	void RunMode::check_variables( ) {
 		// Solo Co-op's runs keep sv_cheats on, as the rules allow.
-		const bool cheats = m_cheats && m_cheats->value_integer( ) != 0 &&
+		const bool cheats = m_cheats && m_cheats->GetInt( ) != 0 &&
 		                    !( m_cheats_allowed && m_cheats_allowed( m_cheats_context ) );
 
 		// the wait for a run's start isn't part of it (EngineBridge::hurry).
-		const bool timescale = m_timescale && m_timescale->value_float( ) != 1.0f &&
+		const bool timescale = m_timescale && m_timescale->GetFloat( ) != 1.0f &&
 		                       !( m_sources.m_engine && m_sources.m_engine->run_start_waits( ) );
 
 		// the attempt or run going on remembers what it had while a map was
@@ -604,7 +603,7 @@ namespace p2sr::run_mode {
 		set_plugins( engine.server_plugins_loaded( ) );
 
 		// the rules' settings: read now, then again only when one is set.
-		std::array< const con_var_t*, rule_count > variables{ };
+		std::array< const ConVar*, rule_count > variables{ };
 
 		for( std::size_t index = 0; index < rule_count; ++index )
 			variables[ index ] = engine.find_variable( rules[ index ].m_name );
@@ -730,7 +729,7 @@ namespace p2sr::run_mode {
 			forget( );
 	}
 
-	void RunMode::on_variable( const con_var_t* variable ) {
+	void RunMode::on_variable( const ConVar* variable ) {
 		variable_changed( variable );
 	}
 

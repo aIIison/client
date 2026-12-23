@@ -15,24 +15,24 @@ namespace p2sr {
 	// these fields are validated against the shipped build and SAR's public
 	// Portal 2 implementation. the engine-owned VMT is copied from an
 	// existing command before registration.
-	struct con_command_base_t {
-		con_command_base_t( const char* name, const char* help, int flags );
+	struct ConCommandBase {
+		ConCommandBase( const char* name, const char* help, int flags );
 
-		void*               m_vmt{ };
-		con_command_base_t* m_next{ };
-		bool                m_registered{ };
-		std::uint8_t        m_padding[ 3 ]{ };
-		const char*         m_name{ };
-		const char*         m_help{ };
-		int                 m_flags{ };
+		void*           m_vmt{ };
+		ConCommandBase* m_pNext{ };
+		bool            m_bRegistered{ };
+		std::uint8_t    m_padding[ 3 ]{ };
+		const char*     m_pszName{ };
+		const char*     m_pszHelpString{ };
+		int             m_nFlags{ };
 	};
 
-	struct con_command_t final : con_command_base_t {
-		using callback_fn_t = void( P2SR_CDECL* )( const sdk::CCommand& );
+	struct ConCommand final : ConCommandBase {
+		using FnCommandCallback_t = void( P2SR_CDECL* )( const sdk::CCommand& );
 
 		// the console's tab completion: the line typed so far in, up to
 		// completion_max_items whole command lines out, the count returned.
-		using completion_callback_fn_t = int( P2SR_CDECL* )( const char*, char ( * )[ 64 ] );
+		using FnCommandCompletionCallback = int( P2SR_CDECL* )( const char*, char ( * )[ 64 ] );
 		static constexpr int         completion_max_items{ 64 };
 		static constexpr std::size_t completion_item_length{ 64 };
 
@@ -45,72 +45,73 @@ namespace p2sr {
 		// constructor clears it (docs/re/console.md).
 		static constexpr std::uint8_t callback_interface{ 0x04 };
 
-		con_command_t( const char* name, const char* help, callback_fn_t callback, int flags = 0 );
+		ConCommand( const char* name, const char* help, FnCommandCallback_t callback, int flags = 0 );
 
-		callback_fn_t            m_callback{ };
-		completion_callback_fn_t m_completion_callback{ };
-		std::uint8_t             m_callback_flags{ };
-		std::uint8_t             m_callback_padding[ 3 ]{ };
+		FnCommandCallback_t         m_fnCommandCallback{ };
+		FnCommandCompletionCallback m_fnCompletionCallback{ };
+		std::uint8_t                m_callback_flags{ };
+		std::uint8_t                m_callback_padding[ 3 ]{ };
 	};
 
 	// read-only view of an engine-owned ConVar. Portal 2 places a second VMT
 	// pointer between ConCommandBase and the public value fields.
-	struct con_var_t final : con_command_base_t {
+	struct ConVar final : ConCommandBase {
 		void*       m_variable_vmt;
-		con_var_t*  m_parent;
-		const char* m_default;
-		char*       m_string;
-		int         m_string_length;
-		float       m_float;
-		int         m_integer;
+		ConVar*     m_pParent;
+		const char* m_pszDefaultValue;
+		char*       m_pszString;
+		int         m_StringLength;
+		float       m_fValue;
+		int         m_nValue;
 
 		// the variable the engine's IConVar is part of: its second VMT.
-		static const con_var_t* of( const void* iconvar ) noexcept {
-			return reinterpret_cast< const con_var_t* >( static_cast< const std::uint8_t* >( iconvar ) -
-			                                             sizeof( con_command_base_t ) );
+		static const ConVar* of( const void* iconvar ) noexcept {
+			return reinterpret_cast< const ConVar* >( static_cast< const std::uint8_t* >( iconvar ) -
+			                                          sizeof( ConCommandBase ) );
 		}
 
-		float value_float( ) const noexcept {
-			return m_parent ? m_parent->m_float : m_float;
+		float GetFloat( ) const noexcept {
+			return m_pParent ? m_pParent->m_fValue : m_fValue;
 		}
 
-		int value_integer( ) const noexcept {
-			return m_parent ? m_parent->m_integer : m_integer;
+		int GetInt( ) const noexcept {
+			return m_pParent ? m_pParent->m_nValue : m_nValue;
 		}
 
 		// the value as text; never null.
-		const char* value_text( ) const noexcept {
-			const char* text = m_parent ? m_parent->m_string : m_string;
+		const char* GetString( ) const noexcept {
+			const char* text = m_pParent ? m_pParent->m_pszString : m_pszString;
 			return text ? text : "";
 		}
 	};
 
-	static_assert( sizeof( con_command_base_t ) == 24, "Portal 2 ConCommandBase ABI changed" );
-	static_assert( sizeof( con_command_t ) == 36, "Portal 2 ConCommand ABI changed" );
-	static_assert( sizeof( con_var_t ) == 52, "Portal 2 ConVar ABI changed" );
+	static_assert( sizeof( ConCommandBase ) == 24, "Portal 2 ConCommandBase ABI changed" );
+	static_assert( sizeof( ConCommand ) == 36, "Portal 2 ConCommand ABI changed" );
+	static_assert( sizeof( ConVar ) == 52, "Portal 2 ConVar ABI changed" );
 
 	// Source's public flag values are stable across the Portal 2 branch.
-	constexpr int cvar_flag_development_only{ 1 << 1 };
+	constexpr int cvar_flag_development_only{ 1 << 1 };  // FCVAR_DEVELOPMENTONLY
 
 	// a command the server runs when a client sends it (FCVAR_GAMEDLL): the
 	// engine dispatches a connected client's string command of such a name
 	// itself (docs/re/coop.md, "A guest's requests to its host").
 	constexpr int cvar_flag_game_dll{ 1 << 2 };
-	constexpr int cvar_flag_hidden{ 1 << 4 };
-	constexpr int cvar_flag_cheat{ 1 << 14 };
+	constexpr int cvar_flag_hidden{ 1 << 4 };  // FCVAR_HIDDEN
+	constexpr int cvar_flag_cheat{ 1 << 14 };  // FCVAR_CHEAT
 
 	// a ConVar the engine sends to the server with the player's settings
-	// (docs/re/coop.md, "Userinfo settings").
+	// (FCVAR_USERINFO; docs/re/coop.md, "Userinfo settings").
 	constexpr int cvar_flag_userinfo{ 1 << 9 };
 
 	// a command a remote server may run on this client; without it the
-	// engine refuses the server's command with a warning (docs/re/coop.md).
+	// engine refuses the server's command with a warning
+	// (FCVAR_SERVER_CAN_EXECUTE; docs/re/coop.md).
 	constexpr int cvar_flag_server_can_execute{ 1 << 28 };
 
 	class ConsoleCommandRegistry {
 	public:
-		using callback_fn_t   = con_command_t::callback_fn_t;
-		using completion_fn_t = con_command_t::completion_callback_fn_t;
+		using callback_fn_t   = ConCommand::FnCommandCallback_t;
+		using completion_fn_t = ConCommand::FnCommandCompletionCallback;
 		bool connect( sdk::ICvar* cvar );
 
 		// flags are cvar_flag_* values; none by default.
@@ -120,9 +121,9 @@ namespace p2sr {
 
 		// unregisters and frees one command this registry added; false when it
 		// added none of that name.
-		bool       remove( const char* name );
-		con_var_t* find_variable( const char* name ) const {
-			return m_cvar && name ? static_cast< con_var_t* >( m_cvar->FindCommand( name ) ) : nullptr;
+		bool    remove( const char* name );
+		ConVar* find_variable( const char* name ) const {
+			return m_cvar && name ? static_cast< ConVar* >( m_cvar->FindCommandBase( name ) ) : nullptr;
 		}
 
 		void disconnect( );
@@ -132,21 +133,21 @@ namespace p2sr {
 
 	private:
 		struct restored_flags_t {
-			con_command_base_t* m_command{ };
-			int                 m_original{ };
-			ModuleWatch         m_owner;
+			ConCommandBase* m_command{ };
+			int             m_original{ };
+			ModuleWatch     m_owner;
 		};
 
-		sdk::ICvar*                                     m_cvar        = nullptr;
-		void*                                           m_command_vmt = nullptr;
-		std::vector< std::unique_ptr< con_command_t > > m_commands;
-		std::vector< restored_flags_t >                 m_restored_flags;
+		sdk::ICvar*                                  m_cvar        = nullptr;
+		void*                                        m_command_vmt = nullptr;
+		std::vector< std::unique_ptr< ConCommand > > m_commands;
+		std::vector< restored_flags_t >              m_restored_flags;
 	};
 
 	// the engine's console command of that name when it is one whose
 	// callback is code taking a CCommand; null for none, a ConVar or a
 	// command with a callback interface.
-	con_command_t* code_command( sdk::ICvar* cvar, const char* name ) noexcept;
+	ConCommand* code_command( sdk::ICvar* cvar, const char* name ) noexcept;
 
 	// one engine-owned console command whose callback is swapped for ours:
 	// the original stays callable, so the wrapper decides per call
@@ -155,7 +156,7 @@ namespace p2sr {
 	// still loaded. Game thread only.
 	class CommandWrap {
 	public:
-		using callback_fn_t = con_command_t::callback_fn_t;
+		using callback_fn_t = ConCommand::FnCommandCallback_t;
 
 		CommandWrap( ) = default;
 		~CommandWrap( ) {
@@ -182,10 +183,10 @@ namespace p2sr {
 		}
 
 	private:
-		con_command_t* m_command{ };
-		ModuleWatch    m_owner;
-		callback_fn_t  m_original{ };
-		callback_fn_t  m_callback{ };
+		ConCommand*   m_command{ };
+		ModuleWatch   m_owner;
+		callback_fn_t m_original{ };
+		callback_fn_t m_callback{ };
 	};
 
 }

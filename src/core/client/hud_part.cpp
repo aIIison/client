@@ -319,13 +319,13 @@ namespace p2sr {
 
 	// the player's hud_quickinfo, only read.
 	bool HudPart::quickinfo_on( ) const {
-		static const con_var_t* quickinfo{ };
+		static const ConVar* quickinfo{ };
 
 		// find it once.
 		if( !quickinfo )
 			quickinfo = m_client->game( ).m_engine.find_variable( "hud_quickinfo" );
 
-		return !quickinfo || quickinfo->value_integer( ) != 0;
+		return !quickinfo || quickinfo->GetInt( ) != 0;
 	}
 
 	void HudPart::set_crosshair_preview( const char* picture ) {

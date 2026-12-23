@@ -23,7 +23,7 @@ modules are GCC builds: member functions are cdecl with `this` first. That chang
 beyond the bytes:
 - `CBaseHandle` has a user-written copy constructor, so GCC (the Itanium C++ ABI) passes it to
   `OnRemoveEntity` as a hidden pointer to a copy the caller made, where MSVC passes the 32-bit
-  value itself. The hook takes `entity_handle_t`, a class of the same shape, so each compiler
+  value itself. The hook takes `CBaseHandle`, a class of the same shape, so each compiler
   passes it as the game's own build does (`src/fixes/stability/entity_serials.h`).
 - GCC keeps overloaded virtuals in declaration order and MSVC reverses them, so a Steam
   callback's `Run( param )` is slot 0 on Linux and 1 on Windows, as in

@@ -4,7 +4,7 @@ Issue #992: the Run badge checks every setting the rules limit (`src/features/ru
 The command list bans `rate`, `cl_interp` and `cl_interp_ratio` with a value next to them
 (10000, 0.1, 2), and #978 saw the game start with `rate` at 30000. This note says what sets it,
 and what the other settings start at. No signature or offset is added: the client reads the
-settings through the console (`ICvar::FindCommand`) and its change callback, as #978 did.
+settings through the console (`ICvar::FindCommandBase`) and its change callback, as #978 did.
 Format: [README](README.md).
 
 ## Binaries

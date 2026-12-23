@@ -264,7 +264,7 @@ namespace p2sr::game {
 			// prevent_ehm and custom_ehm: OnRemoveEntity, whole up
 			// to its counter updates (+0x3001c and +0x30018). the list's
 			// entries are laid out as on Windows; GCC passes the CBaseHandle
-			// argument through a pointer (entity_handle_t).
+			// argument through a pointer (CBaseHandle).
 			signatures.entity_list_on_remove = "53 83 EC 08 8B 44 24 14 8B 5C 24 10 8B 10 8B 52 18 81 FA ? ? ? ? 75 ? 8B 40 24 85 C0 74 ? 83 AB 1C 00 03 00 01 83 AB 18 00 03 00 01";
 
 			// keep_steam_logon: CSteam3Server's deny helper's frame

@@ -51,32 +51,32 @@ namespace p2sr {
 		out[ 0 ] = '\0';
 
 		switch( value.fieldType ) {
-		case sdk::field_type_t::string_type:
+		case sdk::fieldtype_t::string_type:
 			std::snprintf( out, size, "%s", value.iszVal ? value.iszVal : "" );
 			break;
-		case sdk::field_type_t::float_type:
-		case sdk::field_type_t::time_type:
+		case sdk::fieldtype_t::float_type:
+		case sdk::fieldtype_t::time_type:
 			std::snprintf( out, size, "%g", static_cast< double >( value.flVal ) );
 			break;
-		case sdk::field_type_t::integer_type:
-		case sdk::field_type_t::tick_type:
+		case sdk::fieldtype_t::integer_type:
+		case sdk::fieldtype_t::tick_type:
 			std::snprintf( out, size, "%d", static_cast< int >( value.iVal ) );
 			break;
-		case sdk::field_type_t::short_type:
+		case sdk::fieldtype_t::short_type:
 			std::snprintf( out, size, "%d", static_cast< int >( static_cast< std::int16_t >( value.iVal ) ) );
 			break;
-		case sdk::field_type_t::character_type:
+		case sdk::fieldtype_t::character_type:
 			std::snprintf( out, size, "%d", static_cast< int >( static_cast< std::int8_t >( value.iVal ) ) );
 			break;
-		case sdk::field_type_t::boolean_type:
+		case sdk::fieldtype_t::boolean_type:
 			std::snprintf( out, size, "%d", value.bVal ? 1 : 0 );
 			break;
-		case sdk::field_type_t::vector_type:
-		case sdk::field_type_t::position_type:
+		case sdk::fieldtype_t::vector_type:
+		case sdk::fieldtype_t::position_type:
 			std::snprintf( out, size, "%g %g %g", static_cast< double >( value.vecVal[ 0 ] ),
 			               static_cast< double >( value.vecVal[ 1 ] ), static_cast< double >( value.vecVal[ 2 ] ) );
 			break;
-		case sdk::field_type_t::color32_type:
+		case sdk::fieldtype_t::color32_type:
 			std::snprintf( out, size, "%u %u %u %u", value.rgbaVal[ 0 ], value.rgbaVal[ 1 ], value.rgbaVal[ 2 ],
 			               value.rgbaVal[ 3 ] );
 			break;
@@ -356,7 +356,7 @@ namespace p2sr {
 		m_menu_frames = 0;
 	}
 
-	bool video_mode_from_config( const sdk::MaterialSystemConfig& config, std::int32_t& width, std::int32_t& height,
+	bool video_mode_from_config( const sdk::MaterialSystem_Config_t& config, std::int32_t& width, std::int32_t& height,
 	                             bool& windowed, bool& borderless ) noexcept {
 		if( config.Width( ) <= 0 || config.Height( ) <= 0 )
 			return false;
@@ -364,13 +364,13 @@ namespace p2sr {
 		const std::uint32_t flags = config.Flags( );
 		width                     = config.Width( );
 		height                    = config.Height( );
-		windowed                  = ( flags & sdk::MaterialSystemConfig::flag_windowed ) != 0;
-		borderless                = windowed && ( flags & sdk::MaterialSystemConfig::flag_no_window_border ) != 0;
+		windowed                  = ( flags & sdk::MaterialSystem_Config_t::flag_windowed ) != 0;
+		borderless                = windowed && ( flags & sdk::MaterialSystem_Config_t::flag_no_window_border ) != 0;
 
 		return true;
 	}
 
-	bool entity_field_cache_t::find( const sdk::datamap_t* map, const char* name, sdk::field_type_t& type,
+	bool entity_field_cache_t::find( const sdk::datamap_t* map, const char* name, sdk::fieldtype_t& type,
 	                                 std::ptrdiff_t& offset ) noexcept {
 		if( !map || !name )
 			return false;
@@ -383,20 +383,20 @@ namespace p2sr {
 				type   = slot.m_type;
 				offset = slot.m_offset;
 
-				return type != sdk::field_type_t::void_type;
+				return type != sdk::fieldtype_t::void_type;
 			}
 		}
 
 		// field_offset matches the name and the type together, so each type
 		// read is asked for in turn; a field has one, so at most one answers.
-		constexpr sdk::field_type_t readable[]{ sdk::field_type_t::integer_type, sdk::field_type_t::boolean_type,
-		                                        sdk::field_type_t::short_type,   sdk::field_type_t::character_type,
-		                                        sdk::field_type_t::float_type,   sdk::field_type_t::ehandle_type,
-		                                        sdk::field_type_t::tick_type };
-		type   = sdk::field_type_t::void_type;
+		constexpr sdk::fieldtype_t readable[]{ sdk::fieldtype_t::integer_type, sdk::fieldtype_t::boolean_type,
+		                                       sdk::fieldtype_t::short_type,   sdk::fieldtype_t::character_type,
+		                                       sdk::fieldtype_t::float_type,   sdk::fieldtype_t::ehandle_type,
+		                                       sdk::fieldtype_t::tick_type };
+		type   = sdk::fieldtype_t::void_type;
 		offset = -1;
 
-		for( const sdk::field_type_t candidate : readable ) {
+		for( const sdk::fieldtype_t candidate : readable ) {
 			offset = field_offset( map, name, candidate );
 			if( offset >= 0 ) {
 				type = candidate;
@@ -412,10 +412,10 @@ namespace p2sr {
 			slot.m_offset = offset;
 		}
 
-		return type != sdk::field_type_t::void_type;
+		return type != sdk::fieldtype_t::void_type;
 	}
 
-	bool entity_field_value( const void* entity, sdk::field_type_t type, std::ptrdiff_t offset,
+	bool entity_field_value( const void* entity, sdk::fieldtype_t type, std::ptrdiff_t offset,
 	                         std::int64_t& value ) noexcept {
 		if( !entity || offset < 0 )
 			return false;
@@ -423,37 +423,37 @@ namespace p2sr {
 		const std::uint8_t* at = static_cast< const std::uint8_t* >( entity ) + offset;
 
 		switch( type ) {
-		case sdk::field_type_t::integer_type:
-		case sdk::field_type_t::tick_type: {
+		case sdk::fieldtype_t::integer_type:
+		case sdk::fieldtype_t::tick_type: {
 			std::int32_t read;
 			std::memcpy( &read, at, sizeof( read ) );
 			value = read;
 
 			return true;
 		}
-		case sdk::field_type_t::short_type: {
+		case sdk::fieldtype_t::short_type: {
 			std::int16_t read;
 			std::memcpy( &read, at, sizeof( read ) );
 			value = read;
 
 			return true;
 		}
-		case sdk::field_type_t::boolean_type:
+		case sdk::fieldtype_t::boolean_type:
 			value = *at != 0 ? 1 : 0;
 
 			return true;
-		case sdk::field_type_t::character_type:
+		case sdk::fieldtype_t::character_type:
 			value = *at;
 
 			return true;
-		case sdk::field_type_t::float_type: {
+		case sdk::fieldtype_t::float_type: {
 			float read;
 			std::memcpy( &read, at, sizeof( read ) );
 			value = static_cast< std::int64_t >( std::llround( read ) );
 
 			return true;
 		}
-		case sdk::field_type_t::ehandle_type: {
+		case sdk::fieldtype_t::ehandle_type: {
 			std::uint32_t read;
 			std::memcpy( &read, at, sizeof( read ) );
 			value = read == 0xffffffffu ? -1 : handle_index( read );

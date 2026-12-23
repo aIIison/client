@@ -1487,7 +1487,7 @@ a hidden Linux copy (virtual X display, `-ip 127.0.0.1`, 2026-12-01) and passed:
   came at tick 814, so the level's real end reported nothing; after it, host and guest each
   logged the resume and then one transition at the level's end (ticks 3022 and 3023).
   Splitscreen gets no waiting video (`tests/game/coop_level_timing.cfg` passes unchanged).
-- **Signature:** none; found by name through `ICvar::FindCommand` (`CommandWrap`).
+- **Signature:** none; found by name through `ICvar::FindCommandBase` (`CommandWrap`).
 - **How found:** string search for the name, its one xref is the registration.
 - **Evidence:** `ev_a60fe03c` (xref), `ev_b5f1ee0a` (`read_bytes` of the registration).
 - **Confidence:** observed. **Status:** verified in game on Windows:
@@ -1529,7 +1529,7 @@ a hidden Linux copy (virtual X display, `-ip 127.0.0.1`, 2026-12-01) and passed:
   vtable `0x107bcd84` (a data-update handler, inferred). So each client sets it itself, on a
   guest too.
 - **Used by:** `EngineBridge::ConVarChanged`, a global change callback; it matches the
-  variable by its `IConVar` address (`con_var_t::of`, 24 bytes into the ConVar from
+  variable by its `IConVar` address (`ConVar::of`, 24 bytes into the ConVar from
   `ICvar::FindVar`) and fires `coop_level_resume` the first time it reads 0 after the
   fadeout in this level.
 - **Why every set is seen:** `client.dll`'s `ConVar::InternalSetValue(const char*)`
@@ -1544,7 +1544,7 @@ a hidden Linux copy (virtual X display, `-ip 127.0.0.1`, 2026-12-01) and passed:
   `event coop_level_resume map=mp_coop_doors tick=199`, once.
 - **Linux:** the ConVar `0x198fec0`, registered at `0x6f8498` (name `0x142650b`, flags 0, own
   change callback `0xd7fca0`) through the constructor `0xdc4290`, which sets the vtable
-  `0x143156c` and, at `+24`, the `IConVar` one `0x14315dc`: the same place `con_var_t::of` uses. The string
+  `0x143156c` and, at `+24`, the `IConVar` one `0x14315dc`: the same place `ConVar::of` uses. The string
   setter (vtable slot 19, `0xdc3420`) doesn't return early on an unchanged value and always calls
   slot 24 (`0xdc22d0`, the change step). That calls the variable's own callbacks with `this + 24`
   and then `g_pCVar` `+84` (slot 21) with the ConVar, the old string and the old float, every
@@ -1561,7 +1561,7 @@ a hidden Linux copy (virtual X display, `-ip 127.0.0.1`, 2026-12-01) and passed:
   `CallGlobalChangeCallbacks`) calls each one as cdecl with the variable's `IConVar` (ConVar
   `+0x18`), the old string and the old float (`add esp, 0xc` after the call).
 - **Used by:** `sdk::ICvar::InstallGlobalChangeCallback` / `RemoveGlobalChangeCallback`
-  (`src/engine/interfaces/cvar.h`), `change_callback_fn_t`, `con_var_t::of` (24 bytes, `sizeof( con_command_base_t )`).
+  (`src/engine/interfaces/cvar.h`), `change_callback_fn_t`, `ConVar::of` (24 bytes, `sizeof( ConCommandBase )`).
 - **Evidence:** `ev_036d7fe5` (slot 19), `ev_6ec9b41f` (slot 20), `ev_682d4af7` (remove
   helper), `ev_58928c62` and `ev_12b2de5a` (slot 21 pseudocode and assembly), `ev_db1e75de`
   (vtable bytes).
@@ -1603,7 +1603,7 @@ the video is one of the four in `coop_loading_videos` (`src/engine/bridge/coop_l
 `[p2sr] coop: kept the loading video <name> off`. Any other video goes to the game as before.
 
 - **Signature:** none. The command is the one already found by name through
-  `ICvar::FindCommand`; nothing new is scanned, on either OS.
+  `ICvar::FindCommandBase`; nothing new is scanned, on either OS.
 - **Where the videos come from** (read in the `p2decompiled` decompile of the shipped
   `server.dll` and `client.dll`, then checked in game):
   - `logic_playmovie`'s input `PlayLevelTransitionMovie` (`server.dll` `0x101967e0`, see above):
@@ -1645,7 +1645,7 @@ skip it with `stopvideos`; `EngineBridge::IntroVideoCommand` (`src/engine/bridge
 the same the moment it opens, live and in demo playback, and logs
 `[p2sr] coop: stopped the intro video coop_intro`.
 
-- **Signature:** none. Both commands are found by name through `ICvar::FindCommand`, on either
+- **Signature:** none. Both commands are found by name through `ICvar::FindCommandBase`, on either
   OS: `playvideo_exitcommand_nointerrupt` is wrapped with `CommandWrap`, and `stopvideos` is
   called through its callback (`code_command`).
 - **How the intro starts** (the map's entity lump, read with a BSP entity dump, and the shipped

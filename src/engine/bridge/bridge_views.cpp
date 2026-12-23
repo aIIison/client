@@ -208,7 +208,7 @@ namespace p2sr {
 
 			if( game::portal2_engine_signatures( ).base_entity_get_data_desc_map_slot )
 				m_view_offset = field_offset( entity->GetDataDescMap( ), "m_vecViewOffset",
-				                              sdk::field_type_t::vector_type );
+				                              sdk::fieldtype_t::vector_type );
 
 			if( !m_view_offset.known( ) )
 				add_problem(

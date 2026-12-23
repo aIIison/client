@@ -97,23 +97,23 @@ namespace p2sr::tests {
 			const sdk::key_symbols_t symbols = table.symbols( );
 			sdk::KeyValuesBuilder    builder;
 
-			const sdk::key_values_t* tree =
+			const sdk::KeyValues* tree =
 			    builder.build( symbols, "settings",
 			                   "system { network LIVE access private } game { mode coop_challenge map mp_coop_doors } "
 			                   "options { action \"create\" }" );
 			if( !tree )
 				return false;
 
-			const sdk::key_values_t* system  = sdk::find_key( symbols, tree, "system" );
-			const sdk::key_values_t* network = sdk::find_key( symbols, tree, "SYSTEM/Network" );
-			const bool               shape   = system && system->m_type == sdk::key_values_t::type_none && network &&
-			                   network->m_type == sdk::key_values_t::type_string &&
+			const sdk::KeyValues* system  = sdk::find_key( symbols, tree, "system" );
+			const sdk::KeyValues* network = sdk::find_key( symbols, tree, "SYSTEM/Network" );
+			const bool            shape   = system && system->m_iDataType == sdk::KeyValues::type_none && network &&
+			                   network->m_iDataType == sdk::KeyValues::type_string &&
 			                   text_is( sdk::key_name( symbols, tree ), "settings" ) &&
 			                   text_is( sdk::key_name( symbols, network ), "network" ) &&
-			                   sdk::find_key( symbols, system, "access" ) == network->m_peer &&
+			                   sdk::find_key( symbols, system, "access" ) == network->m_pPeer &&
 			                   !sdk::find_key( symbols, tree, "system/nothing" ) &&
-			                   sdk::find_key( symbols, tree, "" ) == tree && tree->m_chain == nullptr &&
-			                   network->m_wide_string == nullptr;
+			                   sdk::find_key( symbols, tree, "" ) == tree && tree->m_pChain == nullptr &&
+			                   network->m_wsValue == nullptr;
 			const bool values = text_is( sdk::key_text( symbols, tree, "game/map" ), "mp_coop_doors" ) &&
 			                    text_is( sdk::key_text( symbols, tree, "options/action" ), "create" ) &&
 			                    text_is( sdk::key_text( symbols, tree, "game", "none" ), "none" ) &&
@@ -123,9 +123,9 @@ namespace p2sr::tests {
 			// case-sensitive one split around it.
 			std::int32_t       case_sensitive{ };
 			const std::int32_t symbol = symbol_table_t::find( &table, "network", false, case_sensitive );
-			const bool         bits =
-			    ( network->m_key & 0xffffff ) == static_cast< std::uint32_t >( symbol ) &&
-			    ( ( network->m_key >> 24 ) | ( static_cast< std::uint32_t >( network->m_key_case_high ) << 8 ) ) >= 300;
+			const bool         bits   = ( network->m_key & 0xffffff ) == static_cast< std::uint32_t >( symbol ) &&
+			                  ( ( network->m_key >> 24 ) |
+			                    ( static_cast< std::uint32_t >( network->m_iKeyNameCaseSensitive2 ) << 8 ) ) >= 300;
 
 			sdk::KeyValuesBuilder bad;
 			const bool            refused =
@@ -144,28 +144,28 @@ namespace p2sr::tests {
 			const sdk::key_symbols_t symbols = table.symbols( );
 			sdk::KeyValuesBuilder    builder;
 
-			sdk::key_values_t* tree = builder.build( symbols, "data", "count 0 id 0 text 12 big 109775241234567890" );
+			sdk::KeyValues* tree = builder.build( symbols, "data", "count 0 id 0 text 12 big 109775241234567890" );
 			if( !tree )
 				return false;
 
-			sdk::key_values_t* count = const_cast< sdk::key_values_t* >( sdk::find_key( symbols, tree, "count" ) );
-			sdk::key_values_t* id    = const_cast< sdk::key_values_t* >( sdk::find_key( symbols, tree, "id" ) );
-			std::uint64_t      value = 0x0186000012345678ull;
-			char*              text  = count->m_string;
-			count->m_type            = sdk::key_values_t::type_int;
-			count->m_value           = 2;
-			count->m_string          = nullptr;
-			id->m_type               = sdk::key_values_t::type_uint64;
-			id->m_string             = reinterpret_cast< char* >( &value );
-			const bool read          = sdk::key_integer( symbols, tree, "count" ) == 2 &&
+			sdk::KeyValues* count = const_cast< sdk::KeyValues* >( sdk::find_key( symbols, tree, "count" ) );
+			sdk::KeyValues* id    = const_cast< sdk::KeyValues* >( sdk::find_key( symbols, tree, "id" ) );
+			std::uint64_t   value = 0x0186000012345678ull;
+			char*           text  = count->m_sValue;
+			count->m_iDataType    = sdk::KeyValues::type_int;
+			count->m_iValue       = 2;
+			count->m_sValue       = nullptr;
+			id->m_iDataType       = sdk::KeyValues::type_uint64;
+			id->m_sValue          = reinterpret_cast< char* >( &value );
+			const bool read       = sdk::key_integer( symbols, tree, "count" ) == 2 &&
 			                  sdk::key_uint64( symbols, tree, "id" ) == value &&
 			                  sdk::key_integer( symbols, tree, "text" ) == 12 &&
 			                  sdk::key_uint64( symbols, tree, "big" ) == 109775241234567890ull &&
 			                  text_is( sdk::key_text( symbols, tree, "count", "-" ), "-" ) &&
-			                  sdk::key_integer( symbols, tree, "missing", 7 ) == 7 && count->m_string == nullptr &&
-			                  count->m_type == sdk::key_values_t::type_int;
-			count->m_string = text;
-			id->m_string    = nullptr;
+			                  sdk::key_integer( symbols, tree, "missing", 7 ) == 7 && count->m_sValue == nullptr &&
+			                  count->m_iDataType == sdk::KeyValues::type_int;
+			count->m_sValue = text;
+			id->m_sValue    = nullptr;
 
 			return read;
 		}
@@ -178,11 +178,11 @@ namespace p2sr::tests {
 			const sdk::key_symbols_t symbols = table.symbols( );
 			sdk::KeyValuesBuilder    settings_builder;
 			sdk::KeyValuesBuilder    system_builder;
-			const sdk::key_values_t* settings = settings_builder.build(
-			    symbols, "settings",
-			    "system { network LIVE access private } game { mode coop_challenge map mp_coop_doors } members { "
-			    "numMachines 2 machine0 { player0 { name Host } } machine1 { player0 { name Guest } } }" );
-			const sdk::key_values_t* system = system_builder.build(
+			const sdk::KeyValues*    settings = settings_builder.build(
+                symbols, "settings",
+                "system { network LIVE access private } game { mode coop_challenge map mp_coop_doors } members { "
+			       "numMachines 2 machine0 { player0 { name Host } } machine1 { player0 { name Guest } } }" );
+			const sdk::KeyValues* system = system_builder.build(
 			    symbols, "SysSessionData", "type host state lobby xuidReserve 109775241234567890" );
 			lobby_state_t state{ };
 			MatchLobby::read_session( symbols, system, settings, state );
@@ -222,10 +222,9 @@ namespace p2sr::tests {
 			const sdk::key_symbols_t symbols = table.symbols( );
 			sdk::KeyValuesBuilder    settings_builder;
 			sdk::KeyValuesBuilder    system_builder;
-			const sdk::key_values_t* system = system_builder.build( symbols, "SysSessionData",
-			                                                        "type host state lobby" );
-			char                     text[ 192 ];
-			lobby_state_t            state{ };
+			const sdk::KeyValues* system = system_builder.build( symbols, "SysSessionData", "type host state lobby" );
+			char                  text[ 192 ];
+			lobby_state_t         state{ };
 
 			const bool campaign_text = MatchLobby::session_text( "mp_coop_start", lobby_mode_t::campaign, false, text,
 			                                                     sizeof( text ) ) &&
@@ -247,8 +246,8 @@ namespace p2sr::tests {
 			const bool update_text = MatchLobby::session_text( "mp_coop_start", lobby_mode_t::campaign, true, text,
 			                                                   sizeof( text ) ) &&
 			                         text_is( text, "update { game { mode coop map mp_coop_start } }" );
-			const sdk::key_values_t* update  = settings_builder.build( symbols, "settings", text );
-			const bool               changed = update_text &&
+			const sdk::KeyValues* update  = settings_builder.build( symbols, "settings", text );
+			const bool            changed = update_text &&
 			                     text_is( sdk::key_text( symbols, update, "update/game/mode" ), "coop" ) &&
 			                     text_is( sdk::key_text( symbols, update, "update/game/map" ), "mp_coop_start" );
 			const bool back = MatchLobby::session_text( "mp_coop_doors", lobby_mode_t::challenge, true, text,
@@ -273,24 +272,23 @@ namespace p2sr::tests {
 			const sdk::key_symbols_t symbols = table.symbols( );
 			sdk::KeyValuesBuilder    settings_builder;
 			sdk::KeyValuesBuilder    update_builder;
-			const sdk::key_values_t* marked = settings_builder.build(
-			    symbols, "settings",
-			    "system { network LIVE } game { mode coop_challenge map mp_coop_doors sv_cheats 1 }" );
-			const bool               found   = MatchLobby::cheat_marked( symbols, marked );
-			const sdk::key_values_t* zero    = settings_builder.build( symbols, "settings",
-			                                                           "game { mode coop_challenge sv_cheats 0 }" );
-			const bool               found_0 = MatchLobby::cheat_marked( symbols, zero );
-			const sdk::key_values_t* clean   = settings_builder.build(
+			const sdk::KeyValues*    marked = settings_builder.build(
+                symbols, "settings",
+                "system { network LIVE } game { mode coop_challenge map mp_coop_doors sv_cheats 1 }" );
+			const bool            found   = MatchLobby::cheat_marked( symbols, marked );
+			const sdk::KeyValues* zero    = settings_builder.build( symbols, "settings",
+			                                                        "game { mode coop_challenge sv_cheats 0 }" );
+			const bool            found_0 = MatchLobby::cheat_marked( symbols, zero );
+			const sdk::KeyValues* clean   = settings_builder.build(
                 symbols, "settings", "system { network LIVE } game { mode coop_challenge map mp_coop_doors }" );
 			const bool unmarked = !MatchLobby::cheat_marked( symbols, clean ) &&
 			                      !MatchLobby::cheat_marked( symbols, nullptr );
 
-			const sdk::key_values_t* update = update_builder.build( symbols, "settings",
-			                                                        MatchLobby::cheat_mark_delete );
-			const sdk::key_values_t* game   = update ? sdk::find_key( symbols, update, "delete/game" ) : nullptr;
-			const sdk::key_values_t* named  = game ? sdk::find_key( symbols, game, "sv_cheats" ) : nullptr;
-			const bool shape = named && named->m_type == sdk::key_values_t::type_string && !named->m_peer &&
-			                   !game->m_peer && !sdk::find_key( symbols, update, "update" );
+			const sdk::KeyValues* update = update_builder.build( symbols, "settings", MatchLobby::cheat_mark_delete );
+			const sdk::KeyValues* game   = update ? sdk::find_key( symbols, update, "delete/game" ) : nullptr;
+			const sdk::KeyValues* named  = game ? sdk::find_key( symbols, game, "sv_cheats" ) : nullptr;
+			const bool shape = named && named->m_iDataType == sdk::KeyValues::type_string && !named->m_pPeer &&
+			                   !game->m_pPeer && !sdk::find_key( symbols, update, "update" );
 
 			return found && found_0 && unmarked && shape;
 		}
@@ -952,11 +950,11 @@ namespace p2sr::tests {
 			player.m_results[ 5 ] = block;
 			auto* local           = reinterpret_cast< sdk::IPlayerLocal* >( &player );
 
-			const sdk::title_data_field_t fields[]{ { "CFG.sys.volume", 0, 8, 0 },
-			                                        { "MP.complete.mp_coop_start", 1, 9, 8 },
-			                                        { "MP.complete.mp_coop_doors", 1, 9, 17 },
-			                                        { "MP.taunt", 1, 9, 9 },
-			                                        {} };
+			const sdk::TitleDataFieldsDescription_t fields[]{ { "CFG.sys.volume", 0, 8, 0 },
+			                                                  { "MP.complete.mp_coop_start", 1, 9, 8 },
+			                                                  { "MP.complete.mp_coop_doors", 1, 9, 17 },
+			                                                  { "MP.taunt", 1, 9, 9 },
+			                                                  {} };
 			const bool none = MatchLobby::maps_complete( fields, local ) == 0 && player.m_slot == 5 &&
 			                  player.m_argument == reinterpret_cast< void* >( static_cast< std::uintptr_t >( 1 ) );
 			block[ 1 ]       = 0x02;
@@ -965,9 +963,9 @@ namespace p2sr::tests {
 			block[ 2 ]       = 0x02;
 			const bool both  = MatchLobby::maps_complete( fields, local ) == 2;
 
-			const sdk::title_data_field_t without[]{ { "CFG.sys.volume", 0, 8, 0 }, {} };
-			const sdk::title_data_field_t wide[]{ { "MP.complete.mp_coop_start", 1, 8, 1 }, {} };
-			const bool                    unknown = MatchLobby::maps_complete( nullptr, local ) == -1 &&
+			const sdk::TitleDataFieldsDescription_t without[]{ { "CFG.sys.volume", 0, 8, 0 }, {} };
+			const sdk::TitleDataFieldsDescription_t wide[]{ { "MP.complete.mp_coop_start", 1, 8, 1 }, {} };
+			const bool                              unknown = MatchLobby::maps_complete( nullptr, local ) == -1 &&
 			                     MatchLobby::maps_complete( fields, nullptr ) == -1 &&
 			                     MatchLobby::maps_complete( without, local ) == -1 &&
 			                     MatchLobby::maps_complete( wide, local ) == -1;
@@ -1491,8 +1489,8 @@ namespace p2sr::tests {
 			keys.m_table[ 4 ]         = reinterpret_cast< void* >( &note1< 4 > );
 			keys.m_table[ 9 ]         = reinterpret_cast< void* >( &note3< 9 > );
 
-			char              name[]{ "coop" };
-			sdk::key_values_t tree{ };
+			char           name[]{ "coop" };
+			sdk::KeyValues tree{ };
 			framework.m_results[ 10 ] = &subscription;
 			framework.m_results[ 11 ] = &session;
 			framework.m_results[ 12 ] = &session;
