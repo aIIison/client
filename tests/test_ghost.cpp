@@ -785,6 +785,51 @@ namespace p2sr::tests {
 			return held && pb && missing;
 		}
 
+		// where the run whose way the route line has ends, in ticks; -1 without one.
+		std::int32_t route_end( const rig_t& rig ) {
+			const route_line::route_t* route = rig.m_ghost.route( );
+			return route ? route->m_path.back( ).m_ticks : -1;
+		}
+
+		// a new PB has its way at once, and with the route line on, a comparison picked mid-attempt in Practice
+		// changes the run at once.
+		bool test_ghost_route( ) {
+			const TempFolder folder{ "ghost_route" };
+			fake_boards_t    boards;
+			ghost_sources_t  sources{ };
+			sources.m_run_demo       = fake_run_demo;
+			sources.m_board_revision = fake_revision;
+			sources.m_context        = &boards;
+			rig_t rig;
+
+			if( !rig.install( folder.path( ), sources ) || !deliver_demo( boards, folder.path( ) ) )
+				return false;
+
+			// the PB, 120 units along x.
+			rig.load( "sp_a2_ricochet" );
+			const bool none = route_end( rig ) == -1;
+			rig.attempt( 1000, 120, true );
+			rig.settle( );
+			const std::uint32_t pb_revision = rig.m_ghost.run_revision( );
+			const bool          pb          = route_end( rig ) > 110;
+
+			// mid-attempt, the WR: 30 ticks of its demo.
+			rig.m_ghost.set_needed( true );
+			rig.m_events.dispatch( mode_changed_event_t{ run_mode_t::practice, run_mode_t::run } );
+			rig.m_events.dispatch( cm_timer_start_event_t{ 2000 } );
+			rig.frame( );
+			rig.m_timer.set_comparison( timer::comparison_t::world_record );
+			rig.frame( );
+			rig.settle( );
+			const bool wr = rig.m_ghost.race( ) == race_t::world_record && route_end( rig ) > 20 &&
+			                route_end( rig ) < 40 && rig.m_ghost.run_revision( ) != pb_revision;
+
+			if( !( none && pb && wr ) )
+				std::printf( "  none=%d pb=%d wr=%d\n", none, pb, wr );
+
+			return none && pb && wr;
+		}
+
 		// the race follows the comparison: the WR's demo once downloaded (none and why while it isn't), the local PB
 		// for best segments; a new PB doesn't push the WR out; a comparison changed while a ghost races waits for the
 		// attempt's end.
@@ -1113,6 +1158,7 @@ namespace p2sr::tests {
 		    { "ghost clock", test_ghost_clock },
 		    { "ghost races", test_ghost_races },
 		    { "ghost demo samples", test_demo_samples },
+		    { "ghost route", test_ghost_route },
 		    { "ghost format", test_format },
 		    { "ghost replay", test_replay },
 		    { "ghost pb", test_pb_ghost },

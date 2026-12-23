@@ -33,6 +33,11 @@ param(
 #   -BackToRuns:  start 2 restarts for runs instead of quitting, and start 3
 #                 is that restart's: on the map's start in run mode, without
 #                 instant savestates (the launch that asks isn't run then).
+# The settings start 1 changes right before its restart and start 2 right
+# before it quits are in settings.ini afterwards. Start 1 stays in the map
+# until the client has loaded its Settings pages ahead, as in a real session,
+# and the first game is gone soon after its engine has ended. Every game stops
+# the client to the end, start 3 too, which never loads a map.
 # On Windows the starts stay on a desktop of their own (the default), which
 # the p2sr.exe a restart starts inherits. On Linux they run under the
 # headless compositor game_test.ps1 uses, which the p2sr a restart starts
@@ -68,8 +73,9 @@ $map = if ($Splitscreen) { 'mp_coop_doors' } else { 'sp_a1_intro3' }
 $start = if ($Splitscreen) { "ss_map $map" } else { "map $map" }
 $common = @('p2sr_wait 30', 'p2sr_status')
 $default = $common + @('p2sr_mode practice', $start, 'p2sr_wait_event level_start 180',
-    "p2sr_expect_state map $map", 'p2sr_wait 60',
-    'p2sr_savestate save 1', 'p2sr_wait 10', "p2sr_test_restart instant ""$($scripts.instant)""",
+    "p2sr_expect_state map $map", 'p2sr_wait_seconds 10',
+    'p2sr_savestate save 1', 'p2sr_wait 10', 'p2sr_setting_toggle feature_auto_restart',
+    "p2sr_test_restart instant ""$($scripts.instant)""",
         'p2sr_wait_seconds 60', 'p2sr_fail the game did not restart')
 
 # the resume file starts the map a few frames after the main menu shows.
@@ -83,7 +89,8 @@ $end = if ($BackToRuns) {
 }
 
 $instant = @('p2sr_wait_event level_start 240', "p2sr_expect_state map $map", 'p2sr_wait 60', 'p2sr_status',
-    'p2sr_savestate save 1', 'p2sr_wait 60', 'p2sr_savestate load 1', 'p2sr_wait 120') + $end
+    'p2sr_savestate save 1', 'p2sr_wait 60', 'p2sr_savestate load 1', 'p2sr_wait 120',
+    'p2sr_setting_toggle feature_pb_ghost') + $end
 $runs = @('p2sr_wait_event level_start 240', "p2sr_expect_state map $map", 'p2sr_wait 60', 'p2sr_status', 'p2sr_pass')
 $asked = @('p2sr_wait 30', 'p2sr_status', 'p2sr_pass')
 Set-Content -LiteralPath $scripts.default -Value ($default -join "`n") -Encoding ASCII
@@ -186,6 +193,8 @@ try {
 $markLeft = Test-Path -LiteralPath $markFile
 $askedLog = ''
 if (-not $result -and -not $BackToRuns) {
+    # start 2 may have written a PASS as it quit, which isn't start 3's.
+    Remove-Item -LiteralPath $test -Force -ErrorAction SilentlyContinue
     $started = $null
     try {
         $started = Start-BackgroundGame -GameRoot $Game -Boot $boot -ArgumentList @(
@@ -267,6 +276,45 @@ if (-not (Test-Path -LiteralPath $markFile)) {
 
 foreach ($line in $marks) {
     if (-not $seen.ContainsKey($line)) { Write-Host "FAIL: no '$line' in p2sr.log"; $failures++ }
+}
+
+# what was changed last is saved, on both ways out.
+$saved = Get-Content -LiteralPath (Join-Path $data 'settings.ini') -Raw
+foreach ($name in 'feature_auto_restart', 'feature_pb_ghost') {
+    if ($saved -match "(?m)^$name = on\r?$") {
+        Write-Host "ok: $name, changed right before the game ended, is saved"
+    } else {
+        Write-Host "FAIL: $name, changed right before the game ended, isn't in settings.ini"; $failures++
+    }
+}
+
+# every game that ended stopped the client to the end: one that crashed there has no such line.
+$ended = if ($BackToRuns) { 2 } else { 3 }
+$stopped = @(
+    'p2sr.previous.log', 'p2sr.log' | ForEach-Object { Join-Path $logs $_ } |
+        Where-Object { Test-Path -LiteralPath $_ } | ForEach-Object { Get-Content -LiteralPath $_ } |
+        Where-Object { $_ -match 'client stopped: everything is saved' }
+).Count
+if ($stopped -ge $ended) {
+    Write-Host "ok: the client stopped to the end in $stopped games"
+} else {
+    Write-Host "FAIL: the client stopped to the end in $stopped of $ended games"; $failures++
+}
+
+# the first game's end (Windows, where p2sr.exe outlives it): from its engine's return to the new one
+# going on, about 0.3 s. it took 6 s and more while closing the loaded pages was slow.
+$swap = @(
+    'p2sr.previous.log', 'p2sr.log' | ForEach-Object { Join-Path $logs $_ } |
+        Where-Object { Test-Path -LiteralPath $_ } | ForEach-Object { Get-Content -LiteralPath $_ } |
+        Where-Object { $_ -match 'the game exited with|restart: back from a restart' } | Select-Object -First 2 |
+        ForEach-Object { [TimeSpan]::Parse(($_ -split ' ')[0], [Globalization.CultureInfo]::InvariantCulture) }
+)
+$gap = if (-not $onWindows) { 0 } elseif ($swap.Count -eq 2) { ($swap[1] - $swap[0]).TotalSeconds } else { -1 }
+if ($gap -lt 0 -and $swap.Count -eq 2) { $gap += 86400 } # past midnight
+if ($gap -ge 0 -and $gap -lt 3) {
+    Write-Host ('ok: the first game was gone {0:0.00} s after its engine ended' -f $gap)
+} else {
+    Write-Host ('FAIL: the first game was gone {0:0.00} s after its engine ended' -f $gap); $failures++
 }
 
 # how long a restart took.

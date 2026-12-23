@@ -259,6 +259,7 @@ namespace p2sr::modpacks {
 		// the worker: one scan at a time, its result taken on the game thread.
 		std::thread      m_worker;
 		std::atomic_bool m_scan_done{ };
+		std::atomic_bool m_stop{ };  // the game quits: the scan gives up
 		bool             m_scanning{ };
 		scan_job_t       m_job;
 		scan_result_t    m_result;

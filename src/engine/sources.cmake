@@ -9,6 +9,7 @@ list(APPEND P2SR_LIBRARY_SOURCES
   src/engine/bridge/bridge_entities.cpp
   src/engine/bridge/bridge_install.cpp
   src/engine/bridge/bridge_logic.cpp
+  src/engine/bridge/bridge_server.cpp
   src/engine/bridge/bridge_views.cpp
   src/engine/console.cpp
   src/engine/console_capture.cpp
@@ -18,6 +19,7 @@ list(APPEND P2SR_LIBRARY_SOURCES
   src/engine/demo_player.cpp
   src/engine/demo_recorder_data.cpp
   src/engine/bridge/coop_bridge.cpp
+  src/engine/bridge/coop_guest.cpp
   src/engine/bridge/coop_logic.cpp
   src/engine/bridge/engine_bridge.cpp
   src/engine/game_profile.cpp

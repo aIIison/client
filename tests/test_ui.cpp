@@ -758,6 +758,69 @@ namespace p2sr::tests {
 			return all;
 		}
 
+		// makes a long list and closes it; false when it wasn't made whole. the two times are in milliseconds.
+		bool time_long_list( double& made, double& closed ) {
+			constexpr std::size_t       row_count{ 6000 };
+			std::vector< shrink_row_t > rows( row_count );
+			std::size_t                 count = row_count;
+
+			list_log_t    log;
+			list_render_t render;
+			Rml::SetSystemInterface( &log );
+			Rml::SetRenderInterface( &render );
+
+			if( !Rml::Initialise( ) )
+				return false;
+
+			// describe a row to RmlUi.
+			UiListDefinition list{ rows.data( ), sizeof( shrink_row_t ), &count };
+			list.m_row.m_members.push_back( { "index", offsetof( shrink_row_t, m_index ),
+			                                  std::make_unique< UiFieldDefinition >( ui_value_t::integer, 0 ) } );
+
+			Rml::Context*             context     = Rml::CreateContext( "long_list", { 640, 360 } );
+			Rml::DataModelConstructor constructor = context->CreateDataModel( "list" );
+			constructor.BindCustomDataVariable( "rows", Rml::DataVariable( &list, &list ) );
+
+			// make it.
+			using milliseconds_t           = std::chrono::duration< double, std::milli >;
+			const auto            start    = std::chrono::steady_clock::now( );
+			Rml::ElementDocument* document = context->LoadDocumentFromMemory(
+			    "<rml><body data-model=\"list\"><div id=\"rows\"><p data-for=\"row : rows\" "
+			    "data-class-odd=\"row.index == 1\" data-class-even=\"row.index == 2\"></p></div></body></rml>" );
+
+			document->Show( );
+			context->Update( );
+
+			const auto made_at  = std::chrono::steady_clock::now( );
+			const bool complete = document->GetElementById( "rows" )->GetNumChildren( ) == row_count + 1;
+
+			// and close it.
+			Rml::Shutdown( );
+
+			made   = milliseconds_t{ made_at - start }.count( );
+			closed = milliseconds_t{ std::chrono::steady_clock::now( ) - made_at }.count( );
+
+			return complete;
+		}
+
+		// the RmlUi patch (third_party/rmlui/P2SR_PATCHES.md): an element that leaves finds its data views at once,
+		// so a long list closes faster than it was made. walking every view for every element is slower every time; a
+		// busy machine only now and then, so one good try of five is enough.
+		bool test_ui_long_list_closes( ) {
+			double made{ }, closed{ };
+
+			for( int attempt = 0; attempt < 5; ++attempt ) {
+				if( !time_long_list( made, closed ) )
+					return false;
+
+				if( closed < made )
+					return true;
+			}
+
+			std::printf( "\n  made in %.0f ms, closed in %.0f ms\n", made, closed );
+			return false;
+		}
+
 		// a hidden document costs nothing a frame: a change made in it
 		// while hidden waits, and is applied on the frame it's shown again.
 		bool test_ui_hidden_document_idle( ) {
@@ -1116,6 +1179,7 @@ namespace p2sr::tests {
 		    { "ui model binder", test_ui_model_binder },
 		    { "ui model binder method", test_ui_model_binder_method },
 		    { "ui list shrinks", test_ui_list_shrinks },
+		    { "ui long list closes", test_ui_long_list_closes },
 		    { "ui hidden document idle", test_ui_hidden_document_idle },
 		    { "ui text keeps layout", test_ui_text_keeps_layout },
 		    { "ui file paths", test_ui_file_paths },

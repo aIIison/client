@@ -144,6 +144,8 @@ namespace p2sr {
 		no_small_angle_decay,
 		// a wait at the end of every load, SAR's sar_load_delay
 		load_delay,
+		// a line in the world along the way of the run the splits compare against
+		route_line,
 
 		count
 	};
@@ -383,6 +385,8 @@ namespace p2sr {
 	      "wait this many milliseconds at the end of every load before the game goes on, as SAR's sar_load_delay does; "
 	      "coop runners use it to set where Bridge Testing's ball cycle is when they start",
 	      run_status_t::allowed, feature_group_t::client },
+	    { "route_line", 0, 1, "draw a line in the world where the run your splits compare against goes next",
+	      run_status_t::practice_only, feature_group_t::practice },
 	};
 
 	inline constexpr std::size_t feature_count{ static_cast< std::size_t >( feature_t::count ) };

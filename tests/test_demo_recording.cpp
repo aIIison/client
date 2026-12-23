@@ -516,6 +516,46 @@ namespace p2sr::tests {
 			return pruned && chamber;
 		}
 
+		std::string g_run_line;
+
+		// a finished run's folder that can't get its time keeps its name, and a line says where the demos are.
+		bool test_run_folder_refused( ) {
+			recording_rig_t rig{ "demos_run_refused" };
+			g_run_clock = 1700000000;
+			g_run_line.clear( );
+
+			demos::demos_sources_t sources{ };
+			sources.m_events    = &rig.m_events;
+			sources.m_recorder  = &rig.m_recorder;
+			sources.m_folder    = rig.m_user + "/demos";
+			sources.m_unix_time = []( ) { return g_run_clock; };
+			sources.m_print     = []( void*, const char* line ) { g_run_line = line; };
+
+			if( !rig.m_demos.install( sources ) )
+				return false;
+
+			// a folder with that time is there already, and not empty.
+			const fs::path  runs = rig.m_root / "demos" / "fullgame" / "sp";
+			std::error_code error;
+			fs::create_directories( runs / "20231114-221320_26-08" / "kept", error );
+
+			Events& events = rig.m_events;
+			events.dispatch( level_start_event_t{ "sp_a1_intro1", 100 } );
+			events.dispatch( timer_start_event_t{ timer_kind_t::fullgame, "sp_a1_intro1", "fullgame:sp", 160 } );
+			rig.m_recorder.full_update( );
+			events.dispatch( timer_finish_event_t{ timer_kind_t::fullgame, 1565, 1.0f / 60.0f, 1565.0 / 60.0 } );
+			rig.m_demos.flush( );
+			rig.m_demos.remove( );
+
+			const bool said = g_run_line.find( "20231114-221320_reset" ) != std::string::npos;
+			const bool kept = run_holds( runs / "20231114-221320_reset", { "01_sp_a1_intro1.dem" } );
+
+			if( !said )
+				std::printf( "  line: %s\n", g_run_line.c_str( ) );
+
+			return said && kept;
+		}
+
 		// a run's recording goes on through a reload of its level; one the engine stops itself (a disconnect)
 		// is filed and the next level records again. a reset ends the chain.
 		bool test_run_through_loads( ) {
@@ -796,6 +836,7 @@ namespace p2sr::tests {
 		    { "demos run names", test_run_names },
 		    { "demos run prune", test_run_prune },
 		    { "demos run recording", test_run_recording },
+		    { "demos run folder refused", test_run_folder_refused },
 		    { "demos chapter run", test_chapter_run },
 		    { "demos run through loads", test_run_through_loads },
 		    { "demos keep setting", test_keep_setting },

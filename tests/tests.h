@@ -61,6 +61,7 @@ namespace p2sr::tests {
 	test_table_t recorded_partner_tests( ) noexcept;
 	test_table_t partner_drive_tests( ) noexcept;
 	test_table_t ghost_tests( ) noexcept;
+	test_table_t route_line_tests( ) noexcept;
 	test_table_t run_points_tests( ) noexcept;
 	test_table_t coop_tests( ) noexcept;
 	test_table_t coop_fullgame_tests( ) noexcept;

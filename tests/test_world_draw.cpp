@@ -607,6 +607,12 @@ namespace p2sr::tests {
 			return frame.m_triangles;
 		}
 
+		// whether a view's centre is there from the screen's.
+		bool centred( const screen_view_t& area, float width, float height, std::int32_t want_x, std::int32_t want_y ) {
+			std::int32_t x{ }, y{ };
+			return view_centre( area, width, height, x, y ) && x == want_x && y == want_y;
+		}
+
 		// split screen: a screen rect kept to a slot shows in that slot's view only and replaces only its own slot's. a
 		// view's slot is the engine's active one while drawing, else slot 0 and the local player.
 		bool test_world_draw_slots( ) {
@@ -652,14 +658,11 @@ namespace p2sr::tests {
 			// a view's centre from the screen's, where its crosshair is drawn: split halves, an odd width, the whole
 			// screen; the 1 by 1 view past the corner isn't on the screen.
 			std::int32_t x{ }, y{ };
-			const auto   centre = [ & ]( const screen_view_t& area, float width, float height, std::int32_t want_x,
-                                       std::int32_t want_y ) {
-                return view_centre( area, width, height, x, y ) && x == want_x && y == want_y;
-			};
 
-			return centre( { 0, 0, 1280, 360 }, 1280, 720, 0, -180 ) &&
-			       centre( { 0, 360, 1280, 360 }, 1280, 720, 0, 180 ) &&
-			       centre( { 0, 0, 640, 720 }, 1281, 720, -320, 0 ) && centre( { 0, 0, 1280, 720 }, 1280, 720, 0, 0 ) &&
+			return centred( { 0, 0, 1280, 360 }, 1280, 720, 0, -180 ) &&
+			       centred( { 0, 360, 1280, 360 }, 1280, 720, 0, 180 ) &&
+			       centred( { 0, 0, 640, 720 }, 1281, 720, -320, 0 ) &&
+			       centred( { 0, 0, 1280, 720 }, 1280, 720, 0, 0 ) &&
 			       !view_centre( { 1280, 720, 1, 1 }, 1280, 720, x, y ) &&
 			       !view_centre( { 0, 0, 1280, 720 }, 640, 360, x, y );
 		}
@@ -723,7 +726,7 @@ namespace p2sr::tests {
 			                        0x005B9DFFu ) &&
 			       draw.add_line( draw_layer_t::ghost, { 210, 0, 0 }, { 210, 10, 0 }, 0xFFFFFFFFu ) &&
 			       draw.add_capsule( draw_layer_t::ghost, { 12, 20, 30 }, { 12, 20, 30 }, 10, 1, 1 ) &&
-			       draw.add_ribbon( draw_layer_t::ghost, { -50, 0, 30 }, { 210, 0, 30 }, 8, 8, 1, 1 ) &&
+			       draw.add_ribbon( draw_layer_t::ghost, { -50, 0, 30 }, { -10, 0, 30 }, 8, 8, 1, 1 ) &&
 			       !draw.add_capsule( draw_layer_t::ghost, { }, { }, 0.0f, 1, 1 ) &&
 			       draw.add_dot( draw_layer_t::ghost, { 210, 20, 30 }, 4.5f, 0xFFECEDEFu, 0xFF5B9DFFu ) &&
 			       !draw.add_dot( draw_layer_t::ghost, { }, 0.0f, 1, 1 );
@@ -768,6 +771,64 @@ namespace p2sr::tests {
 			return drawn && fading && triangles == 0 && !draw->busy( );
 		}
 
+		// whether two corners are at the same place on the screen.
+		bool same( const shape_vertex_t& one, const shape_vertex_t& other ) {
+			return std::fabs( one.m_x - other.m_x ) < 0.01f && std::fabs( one.m_y - other.m_y ) < 0.01f;
+		}
+
+		// the triangles of the ribbons in draw, faded in.
+		std::size_t draw_ribbons( WorldDraw& draw, screen_frame_t& frame ) {
+			draw.frame( frame, test_view( ), 1280, 720, 0.0 );
+			draw.frame( frame, test_view( ), 1280, 720, 0.2 );
+
+			return frame.m_triangles;
+		}
+
+		// a ribbon past the camera fades out in front of it, one kept to a slot shows there only, and two that join
+		// share the sides at the bend.
+		bool test_world_draw_ribbons( ) {
+			constexpr std::uint32_t colour{ 0xFF5B9DFFu };
+
+			// one along the view past the camera, whole at both its ends: nothing of it is near the camera, it is
+			// weak right in front and has its whole colour further on.
+			auto frame = std::make_unique< screen_frame_t >( );
+			auto cut   = std::make_unique< WorldDraw >( );
+			cut->add_ribbon( draw_layer_t::route, { -300, 20, 0 }, { 310, 20, 0 }, 6, 6, colour, colour );
+			cut->add_ribbon( draw_layer_t::route, { -100, 20, 0 }, { -50, 20, 0 }, 6, 6, colour, colour );
+			if( draw_ribbons( *cut, *frame ) != 8 )
+				return false;
+
+			const std::uint32_t nearest = frame->m_vertices[ 1 ].m_colour >> 24;
+			const std::uint32_t whole   = frame->m_vertices[ 2 ].m_colour >> 24;
+			const bool          fades   = nearest < 8 && whole > 250;
+
+			// one beside the camera, all of it nearer than that, isn't drawn.
+			auto beside = std::make_unique< WorldDraw >( );
+			beside->add_ribbon( draw_layer_t::route, { 20, 20, 300 }, { 20, 20, -300 }, 6, 6, colour, colour );
+			const bool gone = draw_ribbons( *beside, *frame ) == 0;
+
+			// split screen: only the view of its slot has it.
+			auto slots = std::make_unique< WorldDraw >( );
+			slots->add_ribbon( draw_layer_t::route, { 110, 60, 30 }, { 110, 20, 30 }, 6, 6, colour, colour, 1 );
+			const bool other = draw_ribbons( *slots, *frame ) == 0;
+			slots->set_slot( 1 );
+			const bool own = draw_ribbons( *slots, *frame ) == 4;
+
+			// a bend: the first ribbon's sides at its end are the second's at its start.
+			auto bend = std::make_unique< WorldDraw >( );
+			bend->add_ribbon( draw_layer_t::route, { 110, 60, 30 }, { 110, 20, 30 }, 6, 6, colour, colour );
+			bend->add_ribbon( draw_layer_t::route, { 110, 20, 30 }, { 110, 20, 70 }, 6, 6, colour, colour );
+			if( draw_ribbons( *bend, *frame ) != 8 )
+				return false;
+
+			// a ribbon's triangles are its corners 0 1 4, 0 4 3, 1 2 5, 1 5 4.
+			const shape_vertex_t* first  = frame->m_vertices.data( );
+			const shape_vertex_t* second = first + 12;
+
+			return fades && gone && other && own && same( first[ 5 ], second[ 0 ] ) &&
+			       same( first[ 8 ], second[ 7 ] ) && std::fabs( first[ 5 ].m_x - first[ 2 ].m_x ) > 10.0f;
+		}
+
 		constexpr test_t tests[]{
 		    { "world_view", test_world_view },
 		    { "world_depth", test_world_depth },
@@ -778,6 +839,7 @@ namespace p2sr::tests {
 		    { "world_draw_slots", test_world_draw_slots },
 		    { "world_draw_cover_spans", test_cover_spans },
 		    { "world_draw shapes", test_world_draw_shapes },
+		    { "world_draw ribbons", test_world_draw_ribbons },
 		};
 	}
 

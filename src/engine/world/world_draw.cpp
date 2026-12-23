@@ -1,6 +1,7 @@
 #include "world_draw.h"
 
 #include "text.h"
+#include "vector_maths.h"
 
 #include <algorithm>
 #include <chrono>
@@ -19,6 +20,11 @@ namespace p2sr {
 		constexpr float       focus_fill{ 1.6f };      // the focused zone's faces, times as opaque
 		constexpr std::size_t dot_points{ 16 };        // a handle's outline
 
+		// a ribbon is gone this far in front of the camera, in units, and whole from there: one that runs through the
+		// player's eyes would cover the screen.
+		constexpr float ribbon_gone{ 24.0f };
+		constexpr float ribbon_whole{ 72.0f };
+
 		// how shapes fade with distance: a zone goes down to half its strength at 5000 units, a label is gone there (a
 		// chamber is a few thousand across).
 		float box_fade( float depth ) noexcept {
@@ -35,6 +41,18 @@ namespace p2sr {
 
 		shape_vertex_t flat_vertex( float x, float y, float depth, std::uint32_t colour ) noexcept {
 			return { x, y, depth, colour, 0.0f, 0.0f };
+		}
+
+		// a ribbon's colour at a distance in front of the camera.
+		std::uint32_t near_colour( std::uint32_t colour, float distance ) noexcept {
+			const float strength = ( distance - ribbon_gone ) / ( ribbon_whole - ribbon_gone );
+			return scale_alpha( colour, std::clamp( strength, 0.0f, 1.0f ) );
+		}
+
+		// how far a world point is in front of the camera: the view matrix's last row times the point.
+		float in_front( const view_matrix_t& view, const vector_t& at ) noexcept {
+			const float( &row )[ 4 ] = view.m[ 3 ];
+			return row[ 0 ] * at.m_x + row[ 1 ] * at.m_y + row[ 2 ] * at.m_z + row[ 3 ];
 		}
 	}
 
@@ -216,8 +234,9 @@ namespace p2sr {
 	}
 
 	bool WorldDraw::add_ribbon( draw_layer_t layer, const vector_t& from, const vector_t& to, float from_width,
-	                            float to_width, std::uint32_t from_colour, std::uint32_t to_colour ) noexcept {
-		shape_t* shape = add( shape_kind_t::ribbon, layer, 0, from_colour, to_colour );
+	                            float to_width, std::uint32_t from_colour, std::uint32_t to_colour,
+	                            std::uint8_t slot ) noexcept {
+		shape_t* shape = add( shape_kind_t::ribbon, layer, 0, from_colour, to_colour, slot );
 		if( !shape )
 			return false;
 
@@ -399,6 +418,9 @@ namespace p2sr {
 		// a world ball on the screen; false when it isn't wholly in front.
 		bool circle( const vector_t& centre, float radius, screen_circle_t& on_screen ) const noexcept;
 
+		// a ribbon's part in front of the camera; false when there is none.
+		bool ribbon_part( const shape_t& shape, ribbon_part_t& part ) const noexcept;
+
 		// one shape in its colours now, at alpha.
 		void add_line( const vector_t& from, const vector_t& to, float line_weight, std::uint32_t colour ) noexcept;
 		void add_label( const WorldDraw& owner, const shape_t& shape, std::uint32_t colour, float alpha ) noexcept;
@@ -407,7 +429,8 @@ namespace p2sr {
 		void add_dot( const shape_t& shape, std::uint32_t fill, std::uint32_t rim ) noexcept;
 		void add_capsule( const shape_t& shape, std::uint32_t fill, std::uint32_t rim ) noexcept;
 		void add_screen_rect( const shape_t& shape, std::uint32_t colour, float alpha ) noexcept;
-		void add_ribbon( const shape_t& shape, std::uint32_t start, std::uint32_t end ) noexcept;
+		void add_ribbon( const shape_t& shape, const shape_t* before, const shape_t* after, std::uint32_t start,
+		                 std::uint32_t end ) noexcept;
 
 		// moves everything from the screen's corner to the view's.
 		void move_to_area( ) noexcept;
@@ -586,43 +609,71 @@ namespace p2sr {
 		}
 	}
 
-	void WorldDraw::projection_t::add_ribbon( const shape_t& shape, std::uint32_t start, std::uint32_t end ) noexcept {
-		screen_circle_t from{ };
-		screen_circle_t to{ };
-		if( !m_sink.room( 4 ) || !circle( shape.m_a, shape.m_size_a * 0.5f, from ) ||
-		    !circle( shape.m_b, shape.m_size_b * 0.5f, to ) )
+	bool WorldDraw::projection_t::ribbon_part( const shape_t& shape, ribbon_part_t& part ) const noexcept {
+		const float from_half = shape.m_size_a * 0.5f;
+		const float to_half   = shape.m_size_b * 0.5f;
+
+		// its ends' depths, and how near the camera one may be: a little more than circle( ) needs.
+		const float from    = in_front( m_view, shape.m_a );
+		const float to      = in_front( m_view, shape.m_b );
+		const float nearest = std::fmax( std::fmax( m_near, ribbon_gone ), std::fmax( from_half, to_half ) ) * 1.01f;
+		if( from < nearest && to < nearest )
+			return false;
+
+		// an end that is nearer moves along it to there.
+		const float cut = from == to ? 0.0f : ( nearest - from ) / ( to - from );
+		part.m_first    = from < nearest ? cut : 0.0f;
+		part.m_last     = to < nearest ? cut : 1.0f;
+
+		const vector_t first = between( shape.m_a, shape.m_b, part.m_first );
+		const vector_t last  = between( shape.m_a, shape.m_b, part.m_last );
+		if( !circle( first, from_half + ( to_half - from_half ) * part.m_first, part.m_from ) ||
+		    !circle( last, from_half + ( to_half - from_half ) * part.m_last, part.m_to ) )
+			return false;
+
+		return find_way( part );
+	}
+
+	void WorldDraw::projection_t::add_ribbon( const shape_t& shape, const shape_t* before, const shape_t* after,
+	                                          std::uint32_t start, std::uint32_t end ) noexcept {
+		ribbon_part_t part{ };
+		if( !ribbon_part( shape, part ) )
 			return;
 
-		// the way it runs on the screen.
-		const float dx     = to.m_x - from.m_x;
-		const float dy     = to.m_y - from.m_y;
-		const float length = std::sqrt( dx * dx + dy * dy );
-		if( length < 0.01f )
+		// the ribbons it joins.
+		ribbon_part_t previous{ };
+		ribbon_part_t next{ };
+		const bool    joins_previous = before && ribbon_part( *before, previous );
+		const bool    joins_next     = after && ribbon_part( *after, next );
+
+		const ribbon_part_t* joins_from = joins_previous ? &previous : nullptr;
+		const ribbon_part_t* joins_to   = joins_next ? &next : nullptr;
+
+		// its colours at its shown part's ends.
+		const float         from_depth = in_front( m_view, shape.m_a );
+		const float         to_depth   = in_front( m_view, shape.m_b );
+		const std::uint32_t from       = near_colour( mix_colour( start, end, part.m_first ),
+		                                              from_depth + ( to_depth - from_depth ) * part.m_first );
+		const std::uint32_t to         = near_colour( mix_colour( start, end, part.m_last ),
+		                                              from_depth + ( to_depth - from_depth ) * part.m_last );
+
+		// where along it it gets whole, if it does.
+		const float whole = from_depth == to_depth ? 0.0f : ( ribbon_whole - from_depth ) / ( to_depth - from_depth );
+		screen_circle_t middle{ };
+		const float     half = ( shape.m_size_a + ( shape.m_size_b - shape.m_size_a ) * whole ) * 0.5f;
+		if( whole <= part.m_first || whole >= part.m_last ||
+		    !circle( between( shape.m_a, shape.m_b, whole ), half, middle ) ) {
+			add_ribbon_triangles( m_sink, part, joins_from, joins_to, from, to );
 			return;
+		}
 
-		// across that way, half its width either side of the middle: at least a pixel.
-		const float nx        = -dy / length;
-		const float ny        = dx / length;
-		const float from_half = std::fmax( from.m_radius, 1.0f );
-		const float to_half   = std::fmax( to.m_radius, 1.0f );
-
-		// a side, the middle and the other side at each end; the sides are clear.
-		const std::uint32_t  start_clear = start & 0x00FFFFFFu;
-		const std::uint32_t  end_clear   = end & 0x00FFFFFFu;
-		const shape_vertex_t corners[ 6 ]{
-		    flat_vertex( from.m_x + nx * from_half, from.m_y + ny * from_half, from.m_depth, start_clear ),
-		    flat_vertex( from.m_x, from.m_y, from.m_depth, start ),
-		    flat_vertex( from.m_x - nx * from_half, from.m_y - ny * from_half, from.m_depth, start_clear ),
-		    flat_vertex( to.m_x + nx * to_half, to.m_y + ny * to_half, to.m_depth, end_clear ),
-		    flat_vertex( to.m_x, to.m_y, to.m_depth, end ),
-		    flat_vertex( to.m_x - nx * to_half, to.m_y - ny * to_half, to.m_depth, end_clear ),
-		};
-
-		// two triangles on each side of the middle.
-		static constexpr std::uint8_t order[ 4 ][ 3 ]{ { 0, 1, 4 }, { 0, 4, 3 }, { 1, 2, 5 }, { 1, 5, 4 } };
-
-		for( const auto& triangle : order )
-			m_sink.add( corners[ triangle[ 0 ] ], corners[ triangle[ 1 ] ], corners[ triangle[ 2 ] ] );
+		// in two there, so that only the near one is weaker.
+		const std::uint32_t whole_colour = mix_colour( start, end, whole );
+		ribbon_part_t       rest         = part;
+		part.m_to                        = middle;
+		rest.m_from                      = middle;
+		add_ribbon_triangles( m_sink, part, joins_from, nullptr, from, whole_colour );
+		add_ribbon_triangles( m_sink, rest, nullptr, joins_to, whole_colour, to );
 	}
 
 	void WorldDraw::projection_t::move_to_area( ) noexcept {
@@ -658,7 +709,7 @@ namespace p2sr {
 		projection_t to{ out, view, place };
 
 		for( std::size_t index = 0; index < m_count; ++index )
-			draw( to, m_shapes[ index ] );
+			draw( to, index );
 
 		to.move_to_area( );
 
@@ -667,7 +718,25 @@ namespace p2sr {
 		m_showing         = to.m_sink.m_count != 0 || to.m_label_count != 0;
 	}
 
-	void WorldDraw::draw( projection_t& to, const shape_t& shape ) const noexcept {
+	bool WorldDraw::joined( std::size_t index ) const noexcept {
+		if( index + 1 >= m_count )
+			return false;
+
+		// both ribbons, of the same layer?
+		const shape_t& shape = m_shapes[ index ];
+		const shape_t& after = m_shapes[ index + 1 ];
+		if( shape.m_kind != shape_kind_t::ribbon || !after.same_as( shape ) )
+			return false;
+
+		return apart( shape.m_b, after.m_a ) < 0.01f;
+	}
+
+	void WorldDraw::draw( projection_t& to, std::size_t index ) const noexcept {
+		// one kept to a slot shows in that slot's view only.
+		const shape_t& shape = m_shapes[ index ];
+		if( shape.m_slot != every_slot && shape.m_slot != m_slot )
+			return;
+
 		// its own fade within its layer's.
 		const float alpha = overlay::ease_out( shape.m_shown ) *
 		                    overlay::ease_out( m_layer_shown[ static_cast< std::size_t >( shape.m_layer ) ] );
@@ -698,13 +767,11 @@ namespace p2sr {
 			to.add_capsule( shape, faded, faded_b );
 			break;
 		case shape_kind_t::screen_rect:
-			// one kept to a slot shows in that slot's view only.
-			if( shape.m_slot == every_slot || shape.m_slot == m_slot )
-				to.add_screen_rect( shape, colour, alpha );
-
+			to.add_screen_rect( shape, colour, alpha );
 			break;
 		case shape_kind_t::ribbon:
-			to.add_ribbon( shape, faded, faded_b );
+			to.add_ribbon( shape, index > 0 && joined( index - 1 ) ? &m_shapes[ index - 1 ] : nullptr,
+			               joined( index ) ? &m_shapes[ index + 1 ] : nullptr, faded, faded_b );
 			break;
 		}
 	}

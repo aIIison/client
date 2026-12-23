@@ -331,9 +331,17 @@ namespace p2sr::demos {
 				fs::remove( from, error );
 		}
 
-		void rename_folder( const std::string& source, const std::string& target ) {
+		void rename_folder( const std::string& source, const std::string& target, print_fn_t print ) {
 			std::error_code error;
 			fs::rename( fs::u8path( source ), fs::u8path( target ), error );
+
+			if( !error || !print )
+				return;
+
+			// the index has the demos under the new name, so the Demos screen shows them as missing.
+			const std::string line = "[p2sr] demos: a run's folder couldn't get its time (error " +
+			                         std::to_string( error.value( ) ) + "); its demos are in " + source;
+			print( nullptr, line.c_str( ) );
 		}
 
 		// a run's folder goes with its last demo.
@@ -518,7 +526,7 @@ namespace p2sr::demos {
 			const std::string working = m_sources.m_folder + "/" + run_folder( category, m_run_started_at, -1 );
 			const std::string target  = m_sources.m_folder + "/" + folder;
 
-			m_files.post( [ working, target ] { rename_folder( working, target ); } );
+			m_files.post( [ working, target, print = m_sources.m_print ] { rename_folder( working, target, print ); } );
 		}
 
 		// what the index says of each.

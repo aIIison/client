@@ -1,5 +1,6 @@
 #include "demos_part.h"
 
+#include "console.h"
 #include "feature_table.h"
 #include "game_part.h"
 #include "menus_part.h"
@@ -19,6 +20,7 @@ namespace p2sr {
 		sources.m_store    = &m_client->store( );
 		sources.m_recorder = &m_demo_recorder;
 		sources.m_folder   = m_demo_folder;
+		sources.m_print    = &console_print_line;
 
 		// which ones it keeps.
 		sources.m_keep   = demos::keep_setting( m_client->config( ) );

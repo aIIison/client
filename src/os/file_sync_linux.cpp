@@ -14,4 +14,8 @@ namespace p2sr::os {
 
 		return flushed;
 	}
+
+	std::FILE* open_shared( const std::string& path ) {
+		return std::fopen( path.c_str( ), "rbe" );
+	}
 }

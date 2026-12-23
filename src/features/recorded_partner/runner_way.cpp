@@ -1,6 +1,7 @@
 #include "runner_way.h"
 
 #include "replay.h"
+#include "vector_maths.h"
 
 #include <algorithm>
 #include <limits>
@@ -12,11 +13,6 @@ namespace p2sr::recorded_partner {
 		// packet (in all 96 record demos): with the partner on a tick of its track, the
 		// run's runner was where theirs has them on the next.
 		constexpr std::int32_t runner_lag{ 1 };
-
-		vector_t between( const vector_t& start, const vector_t& end, float share ) noexcept {
-			return { start.m_x + ( end.m_x - start.m_x ) * share, start.m_y + ( end.m_y - start.m_y ) * share,
-			         start.m_z + ( end.m_z - start.m_z ) * share };
-		}
 	}
 
 	// -- where the run's was --

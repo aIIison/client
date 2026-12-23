@@ -8,6 +8,7 @@
 #include "run/attempts.h"
 #include "run/ghost.h"
 #include "run/restart.h"
+#include "run/route_line.h"
 #include "run/run_mode.h"
 #include "run/timer.h"
 #include "store.h"
@@ -29,6 +30,7 @@ namespace p2sr {
 		void install_guard( );
 		void install_restart( );
 		void install_ghost( );
+		void install_route_line( );
 		void follow_maps( );
 		void follow_levels( );
 		void install_fullgame( );
@@ -113,9 +115,10 @@ namespace p2sr {
 		Client* m_client{ };
 
 		timer::Timer           m_timer;
-		attempts::SessionStats m_attempts;  // this session's attempts, for the HUD and the CM browser
-		restart::Restart       m_restart;   // p2sr_restart and auto-restart
-		ghost::Ghost           m_ghost;     // the ghost of the compared run; reads the timer
+		attempts::SessionStats m_attempts;    // this session's attempts, for the HUD and the CM browser
+		restart::Restart       m_restart;     // p2sr_restart and auto-restart
+		ghost::Ghost           m_ghost;       // the ghost of the compared run; reads the timer
+		route_line::RouteLine  m_route_line;  // where the compared run goes next; reads the ghost
 
 		// the game's own leaderboard upload, kept from a finish that doesn't count.
 		LeaderboardGuard m_leaderboard_guard;
