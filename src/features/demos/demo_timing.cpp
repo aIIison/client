@@ -390,7 +390,7 @@ namespace p2sr::demos {
 	namespace {
 		// a demo's frames from its sync tick on, and its packets.
 		struct recording_t {
-			const std::uint8_t*          m_bytes;
+			const std::uint8_t*          m_bytes{ };
 			bool                         m_synced{ };
 			std::vector< timed_frame_t > m_frames;
 			std::vector< packet_t >      m_packets;
@@ -444,9 +444,12 @@ namespace p2sr::demos {
 		if( recorded_robot( bytes, size ) == robot_t::none )
 			return false;
 
-		recording_t demo{ bytes };
-		const bool  whole = walk_frames( bytes, size, header_size, false,
-		                                 [ & ]( const frame_t& frame ) { return demo.take( frame ); } );
+		// its frames and packets, in file order.
+		recording_t demo{ };
+		demo.m_bytes = bytes;
+
+		const bool whole = walk_frames( bytes, size, header_size, false,
+		                                [ & ]( const frame_t& frame ) { return demo.take( frame ); } );
 
 		if( !whole || demo.m_packets.empty( ) )
 			return false;
