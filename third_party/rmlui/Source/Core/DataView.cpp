@@ -46,6 +46,7 @@ void DataViews::Add(DataViewPtr view)
 
 void DataViews::OnElementRemove(Element* element)
 {
+	// p2sr patch (third_party/rmlui/P2SR_PATCHES.md): its own views are found at once.
 	const auto range = views.equal_range(element);
 	for (auto it = range.first; it != range.second; ++it)
 		views_to_remove.push_back(std::move(it->second));

@@ -780,41 +780,103 @@ namespace p2sr::tests {
 			*cancel = true;
 		}
 
-		// a request to a server that takes the connection and never answers ends when it is cancelled, not after its
-		// timeout: a game that quits waits for it.
-		bool test_http_cancel_while_waiting( ) {
-			if( !os::http_available( ) || !livesplit_os_startup( ) )
-				return true;
+		// a server on this machine for one request: once it has the request it sends reply, and the connection stays
+		// open. an empty reply never answers.
+		void answer_once( livesplit_socket_t listener, const std::string* reply, livesplit_socket_t* connection ) {
+			for( int step = 0; step < 500 && *connection == LIVESPLIT_NO_SOCKET; ++step ) {
+				*connection = livesplit_os_accept( listener );
+				livesplit_os_sleep( 10 );
+			}
 
-			// the connection waits in the backlog, unanswered.
-			const livesplit_socket_t silent = livesplit_os_listen( "127.0.0.1", 0 );
-			const std::string url = "http://127.0.0.1:" + std::to_string( livesplit_os_bound_port( silent ) ) + "/";
+			// the whole request first.
+			std::string request;
+			for( int step = 0; step < 500 && request.find( "\r\n\r\n" ) == std::string::npos; ++step ) {
+				char               buffer[ 512 ];
+				const std::int32_t received = livesplit_os_receive( *connection, buffer, sizeof( buffer ) );
+				if( received < 0 )
+					return;
 
-			std::string        body;
+				request.append( buffer, static_cast< std::size_t >( received ) );
+				livesplit_os_sleep( 10 );
+			}
+
+			livesplit_os_send( *connection, reply->data( ), reply->size( ), 5000 );
+		}
+
+		struct local_answer_t {
+			os::http_response_t       m_response;
+			std::string               m_body;
+			std::chrono::milliseconds m_waited{ };
+		};
+
+		// one real request to such a server, cancelled shortly after its start if asked.
+		local_answer_t ask_local_server( const std::string& reply, bool cancelled ) {
+			local_answer_t           out;
+			const livesplit_socket_t listener   = livesplit_os_listen( "127.0.0.1", 0 );
+			livesplit_socket_t       connection = LIVESPLIT_NO_SOCKET;
+			const std::string url = "http://127.0.0.1:" + std::to_string( livesplit_os_bound_port( listener ) ) + "/";
+
 			std::atomic_bool   cancel{ };
 			os::http_request_t request{ };
 			request.m_url          = url.c_str( );
 			request.m_user_agent   = "P2SR-Client/test";
 			request.m_timeout_ms   = 30000;
 			request.m_sink         = &append_reply;
-			request.m_sink_context = &body;
-			request.m_cancel       = &cancel;
+			request.m_sink_context = &out.m_body;
+			request.m_cancel       = cancelled ? &cancel : nullptr;
 
-			// asked while it waits.
+			// ask, with the server and the cancel on threads of their own.
 			const auto  start = std::chrono::steady_clock::now( );
+			std::thread server{ &answer_once, listener, &reply, &connection };
 			std::thread quit{ &cancel_soon, &cancel };
 
-			const os::http_response_t response = os::http_get( request );
-			const auto                waited   = std::chrono::steady_clock::now( ) - start;
+			out.m_response = os::http_get( request );
+			out.m_waited =
+			    std::chrono::duration_cast< std::chrono::milliseconds >( std::chrono::steady_clock::now( ) - start );
 
 			quit.join( );
-			livesplit_os_close( silent );
+			server.join( );
+			livesplit_os_close( connection );
+			livesplit_os_close( listener );
+
+			return out;
+		}
+
+		// an answer longer than one read arrives whole, with its headers.
+		bool test_http_answer( ) {
+			if( !os::http_available( ) || !livesplit_os_startup( ) )
+				return true;
+
+			const std::string    body( 200000, 'x' );
+			const std::string    reply  = "HTTP/1.1 200 OK\r\nETag: \"one\"\r\nContent-Length: 200000\r\n\r\n" + body;
+			const local_answer_t answer = ask_local_server( reply, false );
 			livesplit_os_cleanup( );
 
-			return response.m_status == os::http_status_t::cancelled && waited < std::chrono::seconds{ 15 };
+			return answer.m_response.m_status == os::http_status_t::ok && answer.m_response.m_code == 200 &&
+			       answer.m_response.m_etag == "\"one\"" && answer.m_response.m_received == body.size( ) &&
+			       answer.m_body == body;
+		}
+
+		// a request ends when it is cancelled, not after its timeout, whether the server never answers or stops in the
+		// middle of the body: a game that quits waits for it.
+		bool test_http_cancel_while_waiting( ) {
+			if( !os::http_available( ) || !livesplit_os_startup( ) )
+				return true;
+
+			bool ok = true;
+			for( const char* reply : { "", "HTTP/1.1 200 OK\r\nContent-Length: 100\r\n\r\nhello" } ) {
+				const local_answer_t answer = ask_local_server( reply, true );
+				ok                          = ok && answer.m_response.m_status == os::http_status_t::cancelled &&
+				     answer.m_waited < std::chrono::seconds{ 15 };
+			}
+
+			livesplit_os_cleanup( );
+
+			return ok;
 		}
 
 		constexpr test_t tests[]{
+		    { "http answer", test_http_answer },
 		    { "http cancel while waiting", test_http_cancel_while_waiting },
 		    { "json values", test_json_values },
 		    { "json strings", test_json_strings },

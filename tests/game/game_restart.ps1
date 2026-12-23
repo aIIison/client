@@ -193,6 +193,8 @@ try {
 $markLeft = Test-Path -LiteralPath $markFile
 $askedLog = ''
 if (-not $result -and -not $BackToRuns) {
+    # start 2 may have written a PASS as it quit, which isn't start 3's.
+    Remove-Item -LiteralPath $test -Force -ErrorAction SilentlyContinue
     $started = $null
     try {
         $started = Start-BackgroundGame -GameRoot $Game -Boot $boot -ArgumentList @(
@@ -299,8 +301,8 @@ if ($stopped -ge $ended) {
     Write-Host "FAIL: the client stopped to the end in $stopped of $ended games"; $failures++
 }
 
-# the first game's end (Windows, where p2sr.exe outlives it): from its engine's return to the new one going on, about 0.3 s. it took 6 s
-# and more while closing the loaded pages was slow.
+# the first game's end (Windows, where p2sr.exe outlives it): from its engine's return to the new one
+# going on, about 0.3 s. it took 6 s and more while closing the loaded pages was slow.
 $swap = @(
     'p2sr.previous.log', 'p2sr.log' | ForEach-Object { Join-Path $logs $_ } |
         Where-Object { Test-Path -LiteralPath $_ } | ForEach-Object { Get-Content -LiteralPath $_ } |
