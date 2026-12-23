@@ -18,9 +18,6 @@
 // drops, falls, gates and outcomes. Replay::load does it on a thread of its own.
 namespace p2sr::recorded_partner {
 	namespace {
-		// the largest demo read: hours of coop.
-		constexpr std::size_t max_demo_bytes{ 256u * 1024u * 1024u };
-
 		// which robot's demo saw a gate change.
 		std::uint8_t seen_by( robot_t robot ) noexcept {
 			switch( robot ) {

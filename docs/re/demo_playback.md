@@ -558,14 +558,32 @@ Do a board run's inputs, driven through our game (`p2sr_test_drive`), give the r
   board time ends at the level's exit, and so does the client's timer (engine_events.md, "A run's two ends").
 - **What the player holds** is in a single player demo as in a coop one: `CPortal_Player`'s `m_hAttachedObject`, with the
   objects' places beside it ([coop.md](coop.md), "What a coop player carries, in its demo"). `demos::read_carried`
-  returns nothing only because its `net_server_info` case (`demo_carried.cpp`, `on_message`) takes the player's slot
-  just for `m_players == 2`. With `message.m_slot < message.m_players` there it gave the pickups, drops and paths of these
-  demos, and the drive placed the dropped cubes. The `CPhysicsProp` (the monster boxes, radios) and
-  `CNPC_PersonalityCore` a player can hold come out too.
-- **Limit:** the player is held on the run's places, so its finish says little about its cubes. Without that change nothing
-  corrects a cube, and one that settles elsewhere on a button isn't seen in the ticks above.
+  gives the pickups, drops and paths of both, and the drive places the dropped cubes. The `CPhysicsProp` (the monster
+  boxes, radios) and `CNPC_PersonalityCore` a player can hold come out too.
+- **Limit:** the player is held on the run's places, so its finish says little about its cubes.
 - **How found:** hidden runs on Windows (build 27196539); the last timer values and the carried objects with a scratch
-  reader over the client's own demo code. The change above was tried in a local build and isn't in the client.
+  reader over the client's own demo code. The ticks above are from before the carried objects were read.
+- **Confidence:** observed on Windows. The demo format is the same on Linux.
+
+### Handing a single player run to the player
+
+Is the player who takes over from a run where the run was, looking and moving as it did? Yes, with the velocity of the
+demo itself.
+
+- **The velocity:** the packet that gives the player's place on a server tick has their `m_vecVelocity` beside it
+  (`demos::read_runner`). Placed there with that velocity and given the run's commands, our game is 0.0 units off the run
+  10 ticks later (median and 90th percentile). With the velocity taken from the path it is 0.8 (median) and 2.9 off, and
+  with what our game had by itself 1.0 and 2.1.
+- **On the way:** with that velocity set on each tick, four runs (sp_a2_laser_chaining, sp_a2_sphere_peek,
+  sp_a2_trust_fling, sp_a2_bridge_intro) finished 3, 0, 0 and 1 ticks after the demo, at normal speed and ten times it.
+  Our game was 0.0 units off a tick on nearly every tick, and 5.9 once.
+- **At the handover** on eight chambers (those, sp_a4_tb_intro, sp_a1_intro5, sp_a1_intro6 and sp_a2_dual_lasers) the
+  view was 0.000 degrees off and the portals 0.00 units, 2.43 once.
+- **In the client** (`tests/game/takeover.ps1`, the WRs of six of those chambers): every handover came on the picked tick,
+  0.00 units off, with the aim within 0.1 degrees of the runner's own mouse. The splits up to there were 0.00 off, one
+  0.03 (the server runs 2 ticks a frame). A key held through the handover counts at once.
+- **Used by:** `recorded_partner::Replay` (`own_velocity`) in single player, for `takeover::Takeover`.
+- **How found:** hidden runs on Windows, logging place, view, velocity and portals beside the demo's on each tick.
 - **Confidence:** observed on Windows. The demo format is the same on Linux.
 
 ### A driven player on the screen

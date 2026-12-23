@@ -169,6 +169,11 @@ namespace p2sr::settings {
 		    { "trigger_view_every_trigger" },
 		};
 
+		constexpr layout_row_t takeover_rows[]{
+		    { "takeover_point" },
+		    { "takeover_lead_in", slider },
+		};
+
 		constexpr layout_row_t recorded_partner_rows[]{
 		    { "recorded_partner_robot" },
 		    { "recorded_partner_timing" },
@@ -325,6 +330,7 @@ namespace p2sr::settings {
 
 		    section( savestates_section, practice_page, "Savestates and restarts", savestate_rows ),
 		    section( tools_section, practice_page, "Tools", tool_rows ),
+		    section( takeover_section, practice_page, "Takeover", takeover_rows ),
 		    section( "Recorded partner", practice_page, "Recorded partner", recorded_partner_rows ),
 		    section( "EHM", practice_page, "Entity handles (EHM)", ehm_rows, "Entity slot, serial" ),
 

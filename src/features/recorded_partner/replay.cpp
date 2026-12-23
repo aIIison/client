@@ -414,11 +414,27 @@ namespace p2sr::recorded_partner {
 
 			if( path_at( m_demo.m_moments, at - 1, before ) )
 				give_rise( path, before );
+
+			own_velocity( path, at );
 		}
 
 		const aside_at_t aside = aside_at( at );
 		path.m_position        = offset_by( path.m_position, aside.m_off );
 		path.m_velocity        = offset_by( path.m_velocity, aside.m_move, ticks_per_second );
+	}
+
+	// a single player demo's packets come with every place it has, and tell how fast the runner was there: with that
+	// the game's next step is the run's own, to the last digit.
+	void Replay::own_velocity( path_t& path, std::int32_t at ) const {
+		// halfway through a portal it is on either side.
+		if( m_demo.m_robot != robot_t::none || path.m_portal )
+			return;
+
+		// the packet with the place of a tick is sent on the next one.
+		const demos::runner_state_t* packet = demos::runner_at( m_demo.m_runner_states, at + 1 );
+
+		if( packet && packet->m_tick == at + 1 )
+			path.m_velocity = packet->m_velocity;
 	}
 
 	// as p2-practice plays a partner: each tick it is put where its run had it, in Exact clear of the other
@@ -552,20 +568,8 @@ namespace p2sr::recorded_partner {
 		// this frame is drawn about a frame's time after the last.
 		m_view_since += frame_time;
 
-		const std::int32_t now   = player_tick( server_tick );
-		double             drawn = drawn_tick( now, m_view_step, m_view_since );
-		path_t             path{ };
-
-		// where the run crossed a portal since, the client already shows the player past it (the crossing isn't
-		// drawn in between), and the view is the newest.
-		for( auto step = static_cast< std::int32_t >( std::floor( drawn ) ); step < now; ++step ) {
-			if( path_at( m_demo.m_moments, step, path ) && path.m_portal ) {
-				drawn = static_cast< double >( now );
-				break;
-			}
-		}
-
-		vector_t view{ };
+		const double drawn = view_tick( player_tick( server_tick ) );
+		vector_t     view{ };
 
 		if( !view_at( m_demo.m_commands, m_demo.m_moments, std::max( m_demo.m_lag, 0 ), drawn, view ) )
 			return -1.0;
@@ -574,6 +578,37 @@ namespace p2sr::recorded_partner {
 			m_sources.m_set_view( m_sources.m_context, m_slot, idle_view( view ) );
 
 		return drawn;
+	}
+
+	double Replay::view_tick( std::int32_t now ) const {
+		const double drawn = drawn_tick( now, m_view_step, m_view_since );
+
+		// the runner's own screen showed their mouse at once, a step before the player drawn, but no portal the
+		// player isn't through yet.
+		if( m_own_view ) {
+			const double own  = drawn + static_cast< double >( m_view_step );
+			const auto   last = static_cast< std::int32_t >( std::ceil( own ) );
+
+			return std::min( own, static_cast< double >( next_trip( now, last ) ) );
+		}
+
+		// where the run crossed a portal since, the client already shows the player past it (the crossing isn't
+		// drawn in between), and the view is the newest.
+		const auto from = static_cast< std::int32_t >( std::floor( drawn ) );
+
+		return next_trip( from, now ) < now ? static_cast< double >( now ) : drawn;
+	}
+
+	// the first tick from one to another on which the run went through a portal; to when it did on none.
+	std::int32_t Replay::next_trip( std::int32_t from, std::int32_t to ) const {
+		path_t path{ };
+
+		for( std::int32_t tick = from; tick < to; ++tick ) {
+			if( path_at( m_demo.m_moments, tick, path ) && path.m_portal )
+				return tick;
+		}
+
+		return to;
 	}
 
 	// standing, it looks where the run looked there, or at the other player

@@ -98,6 +98,10 @@ namespace p2sr::practice {
 		// the row is switched on and its feature available, whatever the mode.
 		bool ( *m_row )( void* context, feature_t row );
 
+		// a takeover's run plays the player: nothing of them may be saved or changed until they have the controls.
+		// null: never.
+		bool ( *m_run_plays )( void* context );
+
 		// instant savestates: a save or load of slot (1 to 9) at the start of a later
 		// frame; Practice::instant_done hears how it went. false when one waits
 		// already. null: no savestates.
@@ -205,6 +209,9 @@ namespace p2sr::practice {
 		// when it did or it isn't Practice mode.
 		const char* cheats_problem( ) const;
 
+		// sv_cheats on, remembering what to put back; false when it couldn't, which print hears.
+		bool cheats_on( print_fn_t print, void* context );
+
 		bool looping( ) const noexcept {
 			return m_loop.running( );
 		}
@@ -268,9 +275,6 @@ namespace p2sr::practice {
 		// whether the tool may act now; says why not through print. on_guest:
 		// the tool works on a coop guest too.
 		bool allowed( feature_t row, const char* tool, print_fn_t print, void* context, bool on_guest = false ) const;
-
-		// sv_cheats on, remembering what to put back; false when it couldn't.
-		bool cheats_on( print_fn_t print, void* context );
 
 		// puts back what the tools changed, as switching to run mode does.
 		void restore( );

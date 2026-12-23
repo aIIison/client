@@ -105,8 +105,9 @@ namespace p2sr::sandbox {
 			hud::layout_id_t layout{ };
 			bool named = hud::layout_named( variant.c_str( ), layout ) || variant.rfind( "partner-", 0 ) == 0;
 
-			for( const char* state : { "demo", "nobar", "clean", "leave", "leave-clean", "maps", "present",
-			                           "coop-splits", "coop-done", "coop-long", "viewsnap" } )
+			for( const char* state :
+			     { "demo", "nobar", "clean", "leave", "leave-clean", "maps", "present", "coop-splits", "coop-done",
+			       "coop-long", "viewsnap", "takeover", "takeover-cover" } )
 				named = named || variant == state;
 
 			// the word is taken only if it named something.

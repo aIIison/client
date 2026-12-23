@@ -5,6 +5,7 @@
 #include "hud/crosshair.h"
 #include "hud/hud.h"
 #include "hud/hud_editor.h"
+#include "takeover/takeover_hud.h"
 #include "viewsnaps/viewsnap_hud.h"
 
 #include <cstddef>
@@ -61,6 +62,7 @@ namespace p2sr {
 		hud::Hud               m_hud;
 		fullgame::FullgameHud  m_fullgame_hud;
 		viewsnaps::ViewsnapHud m_viewsnap_hud;
+		takeover::TakeoverHud  m_takeover_hud;
 
 		// the layout editor, and which screens it closed and brings back.
 		hud::HudEditor m_hud_editor;

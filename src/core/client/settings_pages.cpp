@@ -13,6 +13,7 @@
 #include "menus_part.h"
 #include "os.h"
 #include "part_callbacks.h"
+#include "run_part.h"
 #include "run/run_mode.h"
 #include "settings/button_row.h"
 #include "settings/settings_keys.h"
@@ -90,6 +91,9 @@ namespace p2sr {
 
 		for( std::size_t index = 0; index < count; ++index )
 			m_settings.set_heading_button( sections[ index ], "Switch to Practice", to_practice, m_client );
+
+		// the takeover's Start.
+		m_client->run( ).show_takeover_state( );
 	}
 
 	bool SettingsPart::in_run_mode( ) const {

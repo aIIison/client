@@ -103,6 +103,11 @@ namespace p2sr::restart {
 		bool ( *m_ask_host )( void* context ){ };
 		void* m_ask_context{ };
 
+		// a takeover played this attempt's start, so its time says nothing: it never restarts by itself.
+		// null: none does.
+		bool ( *m_taken_over )( void* context ){ };
+		void* m_taken_over_context{ };
+
 		// a short message for the player (a guest's restart the host didn't
 		// make); null prints it only.
 		void ( *m_toast )( void* context, const char* text ){ };

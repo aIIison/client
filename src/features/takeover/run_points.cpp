@@ -27,6 +27,7 @@ namespace p2sr::takeover {
 		struct found_t {
 			std::int32_t               m_run_start;
 			std::int32_t               m_final_ticks;
+			std::int32_t               m_last_input;
 			std::vector< run_point_t > m_points;
 
 			void add( point_kind_t kind, std::int32_t tick, const char* name ) {
@@ -34,6 +35,10 @@ namespace p2sr::takeover {
 
 				// before the run, at its very start, or too near its end.
 				if( ticks <= 0 || ticks > m_final_ticks - end_ticks )
+					return;
+
+				// a demo cut short: the run doesn't get there.
+				if( tick > m_last_input )
 					return;
 
 				run_point_t point{ };
@@ -106,6 +111,11 @@ namespace p2sr::takeover {
 				if( gate.m_kind == gate_kind_t::portal && own )
 					found.add( point_kind_t::portal, gate.m_open, portal_name( demo.m_robot, gate.m_portal ) );
 			}
+		}
+
+		void add_pickups( found_t& found, const replay_demo_t& demo ) {
+			for( const recorded_partner::partner_held_t& held : demo.m_held )
+				found.add( point_kind_t::pickup, held.m_from, "Pickup" );
 		}
 
 		// the step from one moment to the next went through a portal.
@@ -232,11 +242,15 @@ namespace p2sr::takeover {
 
 	std::vector< run_point_t > find_points( const replay_demo_t& demo, std::int32_t final_ticks, const split_t* splits,
 	                                        std::size_t split_count ) {
-		found_t found{ demo.m_run_start, final_ticks, {} };
+		if( demo.m_commands.empty( ) )
+			return { };
+
+		found_t found{ demo.m_run_start, final_ticks, demo.m_commands.back( ).m_tick, {} };
 
 		// everything that happens in the run.
 		add_splits( found, splits, split_count );
 		add_gates( found, demo );
+		add_pickups( found, demo );
 		add_trips( found, demo );
 		add_stops( found, demo.m_moments );
 
@@ -258,5 +272,26 @@ namespace p2sr::takeover {
 		number_names( points );
 
 		return points;
+	}
+
+	std::int32_t takeover_tick( const replay_demo_t& demo, std::int32_t tick ) {
+		const std::vector< demo_moment_t >& moments = demo.m_moments;
+
+		// from the last moment up to the tick back to the first one too near it.
+		for( std::size_t index = moments.size( ); index-- > 1; ) {
+			const demo_moment_t& before = moments[ index - 1 ];
+			const demo_moment_t& after  = moments[ index ];
+
+			if( before.m_tick >= tick )
+				continue;
+
+			if( after.m_tick < tick - trip_ticks )
+				break;
+
+			if( went_through( demo.m_gates, before, after ) )
+				return before.m_tick;
+		}
+
+		return tick;
 	}
 }

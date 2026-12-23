@@ -1,0 +1,504 @@
+#include "takeover.h"
+
+#include "callback.h"
+#include "console.h"
+#include "find_or_add.h"
+#include "text.h"
+#include "vector_maths.h"
+
+#include <algorithm>
+#include <cmath>
+#include <cstdio>
+#include <utility>
+
+namespace p2sr::takeover {
+	using recorded_partner::follow_t;
+
+	namespace {
+		// the run plays this many times as fast up to the lead-in, when there is at least this much of it, in ticks.
+		constexpr const char*  hurry_command{ "host_timescale 10" };
+		constexpr std::int32_t worth_hurrying{ static_cast< std::int32_t >( ticks_per_second ) };
+
+		// the cover starts to fade out this long before the lead-in, so all of that is in view.
+		constexpr std::int32_t uncover_ticks{ static_cast< std::int32_t >( ticks_per_second ) / 4 };
+
+		// a map command may set challenge mode only once the level runs: by this far into the run it has.
+		constexpr std::int32_t challenge_ticks{ static_cast< std::int32_t >( ticks_per_second ) / 4 };
+
+		// what the line says while the player is to pick the moment.
+		constexpr const char* pick_moment{ "Press Take over to take the controls" };
+
+		setting_info_t takeover_setting( const char* name, const char* label, const char* description ) {
+			setting_info_t info{ };
+			info.m_name        = name;
+			info.m_owner       = "client";
+			info.m_section     = "Practice";
+			info.m_label       = label;
+			info.m_description = description;
+
+			return info;
+		}
+	}
+
+	// -- set up --
+
+	Takeover::~Takeover( ) {
+		remove( );
+	}
+
+	bool Takeover::install( const takeover_sources_t& sources ) {
+		remove( );
+
+		// what it can't do without.
+		if( !sources.m_replay.m_set_source || !sources.m_replay.m_place )
+			return false;
+
+		m_sources   = sources;
+		m_installed = true;
+
+		// on the run's own clock, in the player's own view.
+		m_replay.set_sources( sources.m_replay, "takeover" );
+		m_replay.set_gives_way( false );
+		m_replay.set_own_view( true );
+		m_replay.set_exact( true );
+
+		if( add_settings( ) && listen( ) )
+			return true;
+
+		remove( );
+		return false;
+	}
+
+	bool Takeover::add_settings( ) {
+		setting_info_t point = takeover_setting( point_setting, "Take over at",
+		                                         "The run you compare with plays up to here, then you play on. Your "
+		                                         "point is when you press the Take over key." );
+		point.m_type         = setting_type_t::choice;
+		point.m_default_text = own_point_id;
+		point.m_choices      = m_points.choices( );
+		point.m_choice_count = PointList::choice_count;
+		m_point_setting      = find_or_add( *m_sources.m_config, point );
+
+		setting_info_t lead_in = takeover_setting( lead_in_setting, "Lead-in",
+		                                           "How many seconds of the run you see before the point." );
+		lead_in.m_type         = setting_type_t::decimal;
+		lead_in.m_default      = 2.0;
+		lead_in.m_minimum      = 0.5;
+		lead_in.m_maximum      = 5.0;
+		m_lead_in_setting      = find_or_add( *m_sources.m_config, lead_in );
+
+		return m_point_setting != invalid_setting && m_lead_in_setting != invalid_setting;
+	}
+
+	bool Takeover::listen( ) {
+		Events& events = *m_sources.m_events;
+
+		return events.add_listener< frame_event_t >( member_callback< &Takeover::on_frame >, this ) &&
+		       events.add_listener< level_start_event_t >( member_callback< &Takeover::on_level_start >, this ) &&
+		       events.add_listener< level_end_event_t >( member_callback< &Takeover::on_level_end >, this ) &&
+		       events.add_listener< cm_timer_start_event_t >( member_callback< &Takeover::on_timer_start >, this ) &&
+		       events.add_listener< portal_placed_event_t >( member_callback< &Takeover::on_portal >, this ) &&
+		       events.add_listener< entity_input_event_t >( member_callback< &Takeover::on_input >, this );
+	}
+
+	void Takeover::remove( ) {
+		if( !m_installed )
+			return;
+
+		stop( );
+		m_sources.m_events->remove_listeners( this );
+		m_replay.set_sources( { }, "takeover" );
+
+		m_installed = false;
+		m_enabled   = false;
+		m_sources   = { };
+	}
+
+	void Takeover::set_enabled( bool enabled ) {
+		m_enabled = enabled && m_installed;
+
+		if( !m_enabled )
+			stop( );
+	}
+
+	// -- the key and the button --
+
+	void Takeover::press( ) {
+		switch( m_phase ) {
+		case phase_t::off:
+			start( );
+			break;
+
+		case phase_t::playing:
+			// this very moment, on the next frame.
+			m_picked = true;
+			m_target = m_tick;
+			m_sources.m_config->set_text( m_point_setting, own_point_id );
+			break;
+
+		case phase_t::yours:
+			play_again( );
+			break;
+
+		default:
+			break;
+		}
+	}
+
+	void Takeover::start( ) {
+		if( !m_enabled || on( ) )
+			return;
+
+		// the next frame looks for the run and goes on once it is read (follow_run).
+		m_phase = phase_t::reading;
+		m_sources.m_changed( m_sources.m_replay.m_context );
+	}
+
+	void Takeover::stop( ) {
+		if( !on( ) )
+			return;
+
+		m_replay.release( );
+		end_hurry( );
+		hide( );
+
+		m_phase     = phase_t::off;
+		m_own_point = -1;
+		m_sources.m_changed( m_sources.m_replay.m_context );
+	}
+
+	void Takeover::end( const char* why ) {
+		stop( );
+		m_sources.m_toast( m_sources.m_replay.m_context, why );
+		console_detail( "[p2sr] takeover: %s\n", why );
+	}
+
+	void Takeover::play_again( ) {
+		m_phase = phase_t::restarting;
+
+		if( !m_sources.m_restart( m_sources.m_replay.m_context ) )
+			end( "The chamber couldn't restart, so the takeover ended." );
+	}
+
+	// -- the run --
+
+	void Takeover::follow_run( const game_state_t& state ) {
+		if( m_loader.done( ) )
+			take_run( );
+
+		// the run stays while it is being played, and nothing is read while the player plays: only from the menu,
+		// where its points are picked, or when it is to start.
+		const bool wanted = m_phase == phase_t::reading || ( !on( ) && state.m_paused );
+
+		if( !wanted || m_loader.busy( ) )
+			return;
+
+		// is it the run asked for last?
+		const std::uint32_t revision = m_sources.m_run_revision( m_sources.m_replay.m_context );
+
+		const bool  alone = state.m_challenge_mode && state.m_coop_role == coop_role_t::none;
+		const char* map   = alone && !state.m_demo_playback ? state.m_map : "";
+
+		if( revision != m_revision || m_map != map ) {
+			m_revision = revision;
+			m_map      = map;
+			ask_for_run( );
+		}
+
+		// a start goes on, or says why it can't.
+		if( m_phase != phase_t::reading || m_loader.busy( ) )
+			return;
+
+		if( m_problem )
+			end( m_problem );
+		else
+			play_again( );
+	}
+
+	void Takeover::ask_for_run( ) {
+		if( m_map.empty( ) ) {
+			no_run( not_a_chamber );
+			return;
+		}
+
+		run_file_t file{ };
+		file.m_map       = m_map;
+		file.m_user_data = m_sources.m_user_data;
+		file.m_game_root = m_sources.m_game_root( );
+
+		switch( m_sources.m_run_demo( m_sources.m_replay.m_context, m_map.c_str( ), file.m_path, file.m_ticks ) ) {
+		case ghost::demo_state_t::ready:
+			break;
+
+		case ghost::demo_state_t::downloading:
+			no_run( "The run's demo is downloading: try again in a moment." );
+			return;
+
+		case ghost::demo_state_t::failed:
+			no_run( "The run's demo couldn't be downloaded." );
+			return;
+
+		case ghost::demo_state_t::no_demo:
+			no_run( "The run you compare with has no demo." );
+			return;
+
+		default:
+			no_run( "There is no run to take over from yet: compare with a run that has a demo." );
+			return;
+		}
+
+		// the same demo is read once.
+		if( file.m_path == m_path && !m_problem )
+			return;
+
+		no_run( "The run's demo is being read." );
+		m_path = file.m_path;
+
+		if( !m_loader.start( std::move( file ) ) )
+			no_run( "The run's demo can't be read." );
+	}
+
+	void Takeover::take_run( ) {
+		loaded_run_t run{ };
+		m_problem = m_loader.take( run );
+
+		if( m_problem ) {
+			no_run( m_problem );
+			return;
+		}
+
+		m_replay.use( run.m_demo, 0 );
+		m_points.set( std::move( run.m_points ) );
+		m_sources.m_changed( m_sources.m_replay.m_context );
+	}
+
+	void Takeover::no_run( const char* why ) {
+		m_problem = why;
+		m_path.clear( );
+		m_replay.clear( );
+		m_points.set( { } );
+		m_sources.m_changed( m_sources.m_replay.m_context );
+	}
+
+	// -- the events --
+
+	void Takeover::on_frame( const frame_event_t& event ) {
+		if( !m_enabled )
+			return;
+
+		follow_run( *event.m_state );
+
+		if( plays( ) )
+			play( *event.m_state, event.m_frame_time );
+	}
+
+	void Takeover::on_level_start( const level_start_event_t& event ) {
+		if( !on( ) || m_phase == phase_t::reading )
+			return;
+
+		// every start of the chamber plays the run again. another map ends it, and so does a demo of this one.
+		if( event.m_map && m_map == event.m_map && !m_sources.m_state->m_demo_playback )
+			begin( event.m_tick );
+		else
+			stop( );
+	}
+
+	void Takeover::on_level_end( const level_end_event_t& ) {
+		if( !on( ) || m_phase == phase_t::reading )
+			return;
+
+		m_replay.release( );
+		end_hurry( );
+		hide( );
+		m_phase = phase_t::restarting;
+	}
+
+	// the run's time is ours: it starts where our timer starts.
+	void Takeover::on_timer_start( const cm_timer_start_event_t& event ) {
+		m_replay.timer_started( event.m_tick );
+	}
+
+	void Takeover::on_portal( const portal_placed_event_t& event ) {
+		m_replay.portal( event );
+	}
+
+	void Takeover::on_input( const entity_input_event_t& event ) {
+		m_replay.heard( event.m_target_name, event.m_input_name, event.m_parameter, event.m_tick );
+	}
+
+	// -- playing it --
+
+	void Takeover::begin( std::int32_t level_tick ) {
+		void* context = m_sources.m_replay.m_context;
+
+		// from here, or from where the timer starts.
+		const bool waits = m_sources.m_run_start_waits( context );
+
+		if( !m_replay.start( waits ? recorded_partner::starts_later : level_tick ) ) {
+			end( "The run can't be played in this game." );
+			return;
+		}
+
+		m_tick   = m_replay.demo( ).m_run_start;
+		m_picked = false;
+		pick_point( );
+
+		// is there enough of it before the lead-in to hurry through?
+		if( m_target >= 0 && m_lead_in - m_tick > worth_hurrying )
+			hurry( );
+		else
+			show_run( );
+
+		show( );
+	}
+
+	void Takeover::pick_point( ) {
+		const Config&      config = *m_sources.m_config;
+		const run_point_t* point  = m_points.find( config.text( m_point_setting ) );
+
+		m_target = point ? point->m_tick : m_own_point;
+		copy_text( m_point_name, point ? point->m_name : own_point_name );
+
+		if( m_target < 0 )
+			return;
+
+		m_target = takeover_tick( m_replay.demo( ), m_target );
+
+		const float seconds = config.decimal( m_lead_in_setting );
+		m_lead_in           = m_target - static_cast< std::int32_t >( std::lround( seconds * ticks_per_second ) );
+	}
+
+	void Takeover::hurry( ) {
+		void* context = m_sources.m_replay.m_context;
+
+		// nobody should see it, and the game's speed is a cheat: without either the run plays as it was.
+		if( !m_sources.m_can_cover( context ) || !m_sources.m_cheats_on( context ) ) {
+			show_run( );
+			return;
+		}
+
+		m_phase = phase_t::hurrying;
+
+		if( !m_sources.m_cvar( context, "host_timescale", m_timescale ) )
+			m_timescale = 1.0f;
+
+		run( hurry_command );
+	}
+
+	void Takeover::end_hurry( ) {
+		if( m_phase != phase_t::hurrying )
+			return;
+
+		char command[ 48 ];
+		std::snprintf( command, sizeof( command ), "host_timescale %g", static_cast< double >( m_timescale ) );
+		run( command );
+	}
+
+	void Takeover::show_run( ) {
+		end_hurry( );
+		m_phase = phase_t::playing;
+	}
+
+	// false when the run can't go on, which it says.
+	bool Takeover::can_play( const game_state_t& state ) {
+		if( !state.m_challenge_mode && m_tick - m_replay.demo( ).m_run_start > challenge_ticks ) {
+			end( not_a_chamber );
+			return false;
+		}
+
+		// it would die there each time.
+		if( player_died( ) ) {
+			end( "You died while the run played, so the takeover ended." );
+			return false;
+		}
+
+		return true;
+	}
+
+	bool Takeover::player_died( ) const {
+		constexpr std::int32_t player_entity{ 1 };
+
+		const recorded_partner::replay_sources_t& game = m_sources.m_replay;
+		std::int64_t                              life{ };
+
+		// 0 is alive.
+		return game.m_field && game.m_field( game.m_context, player_entity, "m_lifeState", life ) && life != 0;
+	}
+
+	// one frame of the run in the player's hands.
+	void Takeover::play( const game_state_t& state, float frame_time ) {
+		if( !can_play( state ) )
+			return;
+
+		void* context = m_sources.m_replay.m_context;
+
+		// where our game has them, then where the run was.
+		const player_state_t player = m_sources.m_player( context, 0 );
+
+		m_replay.timer_ticks( state.m_tick, m_sources.m_timer_ticks( context ) );
+		const follow_t followed = m_replay.follow( state.m_tick, player );
+		m_replay.view( state.m_tick, frame_time );
+
+		if( followed == follow_t::failed ) {
+			end( "The run can't be played in this game." );
+			return;
+		}
+
+		if( followed == follow_t::ended ) {
+			end( "The run is over. Press Take over while it plays to pick your point." );
+			return;
+		}
+
+		m_tick = m_replay.player_tick( state.m_tick );
+
+		// it comes into view for the lead-in, or when the HUD goes off and the cover with it.
+		if( m_phase == phase_t::hurrying &&
+		    ( m_tick >= m_lead_in - uncover_ticks || !m_sources.m_can_cover( context ) ) )
+			show_run( );
+
+		// the game runs two ticks a frame, so the point may lie between this one and the next.
+		if( m_target >= 0 && m_tick + 1 >= m_target )
+			hand_over( player );
+		else
+			show( );
+	}
+
+	void Takeover::hand_over( const player_state_t& player ) {
+		m_replay.release( );
+		end_hurry( );
+		hide( );
+		m_phase = phase_t::yours;
+
+		// the moment they picked is the tick they got the controls on: a retry comes back to that one.
+		if( m_picked )
+			m_own_point = m_tick;
+
+		// how near our game came to the run by itself on the last tick; the player was then put on it.
+		recorded_partner::path_t place{ };
+		path_at( m_replay.demo( ).m_moments, m_tick, place );
+
+		console_detail( "[p2sr] takeover: yours at run tick %d (%s, %d into the run), our game %.2f units off\n",
+		                m_tick, m_point_name, m_tick - m_replay.demo( ).m_run_start,
+		                static_cast< double >( apart( player.m_position, place.m_position ) ) );
+	}
+
+	// -- what the player sees --
+
+	void Takeover::show( ) {
+		takeover_view_t view{ };
+		view.m_covered = m_phase == phase_t::hurrying;
+		view.m_line    = m_phase == phase_t::playing;
+		view.m_name    = m_target >= 0 ? m_point_name : pick_moment;
+		view.m_ticks   = m_target >= 0 ? std::max( m_target - m_tick, 0 ) : no_time;
+
+		m_sources.m_show( m_sources.m_replay.m_context, view );
+	}
+
+	void Takeover::hide( ) {
+		m_sources.m_show( m_sources.m_replay.m_context, { } );
+	}
+
+	void Takeover::run( const char* command ) {
+		m_sources.m_replay.m_run( m_sources.m_replay.m_context, command );
+	}
+}

@@ -299,9 +299,10 @@ namespace p2sr::tests {
 			client.print_status( &collect_line, &status );
 			bool ok = client.mode( ) == run_mode_t::run;
 
-			for( const feature_t which : { feature_t::savestates, feature_t::teleports, feature_t::noclip,
-			                               feature_t::timescale, feature_t::segment_loops, feature_t::custom_ehm,
-			                               feature_t::trigger_editor, feature_t::recorded_partner } ) {
+			for( const feature_t which :
+			     { feature_t::savestates, feature_t::teleports, feature_t::noclip, feature_t::timescale,
+			       feature_t::segment_loops, feature_t::custom_ehm, feature_t::trigger_editor,
+			       feature_t::recorded_partner, feature_t::takeover } ) {
 				char name[ 48 ];
 				std::snprintf( name, sizeof( name ), "feature_%s", feature_info( which ).m_name );
 				if( !( !settings::FeatureSettings::listed( which ) &&

@@ -61,9 +61,14 @@ namespace p2sr::tests {
 			std::vector< std::string > m_commands;
 			std::vector< std::string > m_toasts;
 			bool                       m_instant{ };  // the level's start is kept
+			bool                       m_taken_over{ };
 
 			static bool instant( void* context ) {
 				return static_cast< rig_t* >( context )->m_instant;
+			}
+
+			static bool taken_over( void* context ) {
+				return static_cast< rig_t* >( context )->m_taken_over;
 			}
 
 			static bool collect_command( void* context, const char* command ) {
@@ -88,6 +93,9 @@ namespace p2sr::tests {
 				sources.m_toast_context   = this;
 				sources.m_instant         = instant;
 				sources.m_instant_context = this;
+
+				sources.m_taken_over         = taken_over;
+				sources.m_taken_over_context = this;
 
 				return m_store.open( folder ) && m_config.load( folder ) &&
 				       m_timer.install( { &m_events, &m_store, nullptr } ) && m_restart.install( sources );
@@ -198,6 +206,24 @@ namespace p2sr::tests {
 			return rig.m_restart.request_quick( ) && rig.m_commands.size( ) == commands + 2;
 		}
 
+		// an attempt a takeover started goes on however late it is, also once the takeover has ended.
+		bool auto_restart_leaves_takeovers( rig_t& rig ) {
+			rig.m_restart.set_auto( true );
+			rig.m_taken_over = true;
+			rig.m_events.dispatch( cm_timer_start_event_t{ 4000 } );
+			rig.m_taken_over = false;
+			rig.frames( 4000, 4800 );
+
+			if( rig.m_restart.auto_restarts( ) != 2 )
+				return false;
+
+			// the next one is the player's own.
+			rig.m_events.dispatch( cm_timer_start_event_t{ 5000 } );
+			rig.frames( 5000, 5800 );
+
+			return rig.m_restart.auto_restarts( ) == 3;
+		}
+
 		// p2sr_restart, what the Restart bind runs, restarts through the stock command, and auto-restart fires once
 		// per attempt, only behind a PB.
 		bool test_restart( ) {
@@ -210,7 +236,8 @@ namespace p2sr::tests {
 			rig.m_events.dispatch( map_loaded_event_t{ "sp_a1_intro3" } );
 
 			// each step goes on from the one before.
-			return restarts_by_role( rig ) && auto_restart_fires_once( rig ) && restarts_instantly( rig );
+			return restarts_by_role( rig ) && auto_restart_fires_once( rig ) && restarts_instantly( rig ) &&
+			       auto_restart_leaves_takeovers( rig );
 		}
 
 		bool plans( const reset_plan_t& plan, reset_kind_t kind, const char* target ) {

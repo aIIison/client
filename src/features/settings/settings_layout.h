@@ -94,11 +94,12 @@ namespace p2sr::settings {
 	inline constexpr const char* hud_section{ "HUD" };
 	inline constexpr const char* indicator_section{ "Portal indicator" };
 	inline constexpr const char* savestates_section{ "Savestates" };
+	inline constexpr const char* tools_section{ "Tools" };
+	inline constexpr const char* takeover_section{ "Takeover" };
+	inline constexpr const char* updates_section{ "Updates" };
 
 	// the row that restarts the game with or without instant savestates.
 	inline constexpr const char* instant_savestates_row{ "tool_instant_savestates" };
-	inline constexpr const char* tools_section{ "Tools" };
-	inline constexpr const char* updates_section{ "Updates" };
 
 	// every section, page by page in the navigation's order.
 	const layout_section_t* layout_sections( std::size_t& count ) noexcept;

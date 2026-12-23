@@ -1,0 +1,144 @@
+#include "run_part.h"
+
+#include "coop_part.h"
+#include "feature_table.h"
+#include "game_part.h"
+#include "hud_part.h"
+#include "menus_part.h"
+#include "part_callbacks.h"
+#include "settings/session_rows.h"
+#include "settings_part.h"
+#include "tools_part.h"
+
+#include <array>
+#include <cstdint>
+#include <string>
+
+// the takeover: the run it plays, the player it plays it with, and its section on Session settings.
+namespace p2sr {
+
+	void RunPart::install_takeover( ) {
+		const bool installed = m_takeover.install( takeover_sources( ) );
+
+		m_client->require(
+		    feature_t::takeover, installed,
+		    "takeover couldn't start: its settings, its listeners or the player's controls were refused" );
+	}
+
+	takeover::takeover_sources_t RunPart::takeover_sources( ) {
+		takeover::takeover_sources_t sources{ };
+
+		// the player it plays, as the recorded partner is played.
+		sources.m_replay          = recorded_partner::replay_sources( m_client->coop( ).partner_sources( ) );
+		sources.m_player          = engine_callback< &EngineBridge::server_player >;
+		sources.m_timer_ticks     = engine_callback< &EngineBridge::cm_timer_ticks >;
+		sources.m_run_start_waits = engine_callback< &EngineBridge::run_start_waits >;
+		sources.m_cvar            = member_callback< &Client::game, &GamePart::variable_value >;
+
+		// what lets it hurry.
+		sources.m_cheats_on = run_callback< &RunPart::cheats_for_takeover >;
+		sources.m_can_cover = run_callback< &RunPart::can_cover_takeover >;
+
+		// what it follows, and the run.
+		sources.m_events       = &m_client->events( );
+		sources.m_config       = &m_client->config( );
+		sources.m_state        = &m_client->game_state( );
+		sources.m_run_demo     = run_callback< &RunPart::takeover_demo >;
+		sources.m_run_revision = run_callback< &RunPart::takeover_revision >;
+		sources.m_user_data    = m_client->user_data( ).c_str( );
+		sources.m_game_root    = &Client::game_root;
+
+		// what it asks of the client.
+		sources.m_restart = run_callback< &RunPart::restart_for_takeover >;
+		sources.m_show    = hud_callback< &HudPart::m_takeover_hud, &takeover::TakeoverHud::show >;
+		sources.m_changed = run_callback< &RunPart::show_takeover_state >;
+		sources.m_toast   = &show_toast< toast_t::info >;
+
+		return sources;
+	}
+
+	// -- the run --
+
+	// the run the splits compare against, as the ghost picks it: while the board's PB has no demo here, the local one.
+	ghost::demo_state_t RunPart::takeover_demo( const char* map, std::string& path, std::int32_t& ticks ) {
+		const ghost::race_t race = ghost::race_for( m_timer.comparison( ), m_timer.pb_from_board( ) );
+
+		if( race == ghost::race_t::local_pb )
+			return local_pb_demo( map, path, ticks );
+
+		// a board run's.
+		char                      file[ max_store_path ]{ };
+		const ghost::demo_state_t state = ghost_demo( map, ghost::race_comparison( race ), robot_t::none, file,
+		                                              sizeof( file ) );
+
+		path  = file;
+		ticks = race == ghost::race_t::board_pb ? m_timer.pb_ticks( ) : m_timer.compare_ticks( );
+
+		if( race != ghost::race_t::board_pb || state == ghost::demo_state_t::ready )
+			return state;
+
+		const ghost::demo_state_t local = local_pb_demo( map, path, ticks );
+
+		return local == ghost::demo_state_t::ready ? local : state;
+	}
+
+	// the newest demo of a PB the client recorded on the map.
+	ghost::demo_state_t RunPart::local_pb_demo( const char* map, std::string& path, std::int32_t& ticks ) const {
+		std::array< demo_t, 64 > demos{ };
+		const std::size_t        count = m_client->store( ).demos( map, demos.data( ), demos.size( ) );
+
+		for( std::size_t index = 0; index < count; ++index ) {
+			if( !demos[ index ].m_pb )
+				continue;
+
+			path  = m_client->user_data( ) + "/demos/" + demos[ index ].m_file;
+			ticks = demos[ index ].m_ticks;
+
+			return ghost::demo_state_t::ready;
+		}
+
+		return m_timer.local_pb_ticks( ) == no_time ? ghost::demo_state_t::unknown : ghost::demo_state_t::no_demo;
+	}
+
+	std::uint32_t RunPart::takeover_revision( ) const {
+		return m_timer.revision( ) + m_client->menus( ).m_boards.runs_revision( );
+	}
+
+	// -- what it asks of the client --
+
+	// the level loads: the run plays from its very start, not from a kept one. started from the pause menu, the game
+	// has to run first.
+	bool RunPart::restart_for_takeover( ) {
+		return !m_instant_restart.busy( ) && request_restart( restart_t::resume_and_reload );
+	}
+
+	bool RunPart::cheats_for_takeover( ) {
+		return m_client->tools( ).m_practice_tools.cheats_on( nullptr, nullptr );
+	}
+
+	// the cover is part of the HUD, which the player may have switched off.
+	bool RunPart::can_cover_takeover( ) const {
+		return m_client->hud( ).m_takeover_hud.installed( ) && m_client->feature_active( feature_t::hud );
+	}
+
+	// the section's button is Stop while it is on, and Run mode has none. setting it lays the rows out again, with the
+	// run's points.
+	void RunPart::show_takeover_state( ) {
+		settings::SettingsScreen::open_fn_t press{ };
+
+		if( m_client->mode( ) == run_mode_t::practice )
+			press = run_callback< &RunPart::switch_takeover >;
+
+		m_client->settings( ).m_settings.set_heading_button( settings::takeover_section,
+		                                                     m_takeover.on( ) ? "Stop" : "Start", press, m_client );
+	}
+
+	bool RunPart::switch_takeover( ) {
+		if( m_takeover.on( ) )
+			m_takeover.stop( );
+		else
+			m_takeover.start( );
+
+		return true;
+	}
+}

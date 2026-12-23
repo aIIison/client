@@ -281,7 +281,7 @@ namespace p2sr::sandbox {
 		if( !m_pause.start( m_options.m_badge, false, false ) )
 			std::printf( "the pause menu couldn't start\n" );
 
-		add_sample_tool_rows( m_settings );
+		add_sample_tool_rows( m_settings, true );
 
 		if( !m_settings.install( ) || !m_session.install( panel ) || !m_session.open( ) )
 			std::printf( "the Session settings panel couldn't start\n" );
@@ -383,7 +383,7 @@ namespace p2sr::sandbox {
 
 	// the rows with a button of their own.
 	void Sandbox::add_row_buttons( ) {
-		add_sample_tool_rows( m_settings );
+		add_sample_tool_rows( m_settings, false );
 
 		settings::row_tool_t layout{ "feature_hud" };
 		layout.m_context     = this;

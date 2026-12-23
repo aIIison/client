@@ -42,6 +42,7 @@ namespace p2sr::tests {
 		run_mode_t                 m_mode{ run_mode_t::run };
 		bool                       m_rows{ true };
 		bool                       m_splitscreen{ };
+		bool                       m_run_plays{ };
 		game_state_t               m_state{ };
 
 		// a coop guest's bookmarks: why its host can't take one,
@@ -79,6 +80,10 @@ namespace p2sr::tests {
 
 		static bool row( void* context, feature_t ) {
 			return static_cast< fake_engine_t* >( context )->m_rows;
+		}
+
+		static bool run_plays( void* context ) {
+			return static_cast< fake_engine_t* >( context )->m_run_plays;
 		}
 
 		static bool instant( void* context, bool load, std::size_t slot ) {
@@ -131,6 +136,7 @@ namespace p2sr::tests {
 		sources.m_toast     = fake_engine_t::toast;
 		sources.m_mode      = fake_engine_t::mode;
 		sources.m_row       = fake_engine_t::row;
+		sources.m_run_plays = fake_engine_t::run_plays;
 
 		return sources;
 	}

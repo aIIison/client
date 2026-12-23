@@ -54,6 +54,8 @@ namespace p2sr::tests {
 		    "tool_loop_bookmarks",
 		    "tool_recorded_partner",
 		    "recorded_partner_robot",
+		    "takeover_point",
+		    "takeover_lead_in",
 		    "recorded_partner_timing",
 		    "ehm_slot",
 		    "ehm_serial",

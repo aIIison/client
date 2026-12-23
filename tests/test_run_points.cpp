@@ -22,6 +22,7 @@ namespace p2sr::tests {
 		using takeover::find_points;
 		using takeover::point_kind_t;
 		using takeover::run_point_t;
+		using takeover::takeover_tick;
 
 		// -- a made-up run --
 
@@ -40,6 +41,10 @@ namespace p2sr::tests {
 				moment.m_position = { static_cast< float >( tick ), 0.0f, 0.0f };
 				demo.m_moments.push_back( moment );
 			}
+
+			demos::demo_usercmd_t last{ };
+			last.m_tick = run_start + ticks;
+			demo.m_commands.push_back( last );
 
 			return demo;
 		}
@@ -205,6 +210,36 @@ namespace p2sr::tests {
 			                    { 498, point_kind_t::trip, "Portal trip 2" } } );
 		}
 
+		// what the player picks up, each time.
+		bool test_pickups( ) {
+			replay_demo_t demo = walking_run( );
+
+			for( const std::int32_t ticks : { 100, 300 } ) {
+				recorded_partner::partner_held_t held{ };
+				held.m_from = run_start + ticks;
+				held.m_to   = run_start + ticks + 50;
+				demo.m_held.push_back( held );
+			}
+
+			return all_match(
+			    find_points( demo, run_ticks, nullptr, 0 ),
+			    { { 100, point_kind_t::pickup, "Pickup 1" }, { 300, point_kind_t::pickup, "Pickup 2" } } );
+		}
+
+		// a player takes over on the point's tick, or before a trip that has barely ended there.
+		bool test_takeover_tick( ) {
+			replay_demo_t demo = walking_run( );
+
+			for( demo_moment_t& moment : demo.m_moments )
+				moment.m_portal = moment.m_tick == run_start + 200;
+
+			const std::int32_t before_trip = run_start + 198;
+
+			return takeover_tick( demo, run_start + 150 ) == run_start + 150 &&
+			       takeover_tick( demo, run_start + 204 ) == before_trip &&
+			       takeover_tick( demo, run_start + 240 ) == run_start + 240;
+		}
+
 		// the arrival elevator rides up and stands, and the runner shifts about in it: all of that is the start. the
 		// first stop after they left it is a point.
 		bool test_stop_in_elevator( ) {
@@ -325,15 +360,29 @@ namespace p2sr::tests {
 			return good == read;
 		}
 
+		// a demo cut short has no point after its last input: the run doesn't get there.
+		bool test_cut_short( ) {
+			replay_demo_t demo = walking_run( );
+			add_portal( demo, 200, 1 );
+			add_portal( demo, 400, 2 );
+			demo.m_commands.back( ).m_tick = run_start + 300;
+
+			return all_match( find_points( demo, run_ticks, nullptr, 0 ),
+			                  { { 200, point_kind_t::portal, "Blue portal" } } );
+		}
+
 		constexpr test_t tests[]{
 		    { "run points names", test_names },
 		    { "run points coop portals", test_coop_portals },
 		    { "run points merges", test_merges },
 		    { "run points start and end", test_start_and_end },
 		    { "run points trips and stops", test_trips_and_stops },
+		    { "run points pickups", test_pickups },
+		    { "run points takeover tick", test_takeover_tick },
 		    { "run points stop in the elevator", test_stop_in_elevator },
 		    { "run points near portals", test_near_portals },
 		    { "run points most", test_most_points },
+		    { "run points cut short", test_cut_short },
 		    { "run points board demos", test_board_demos },
 		};
 	}

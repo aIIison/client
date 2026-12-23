@@ -75,6 +75,14 @@ namespace p2sr::practice {
 		if( !run_mode::require_practice( m_sources.m_mode( m_sources.m_context ), tool ) )
 			return false;
 
+		// nor while a run plays the player.
+		if( m_sources.m_run_plays && m_sources.m_run_plays( m_sources.m_context ) ) {
+			std::snprintf( line, sizeof( line ), "[p2sr] %s: wait until the takeover gives you the controls", tool );
+			say( print, context, line );
+
+			return false;
+		}
+
 		// a guest's game doesn't run the server.
 		if( !on_guest && m_sources.m_state->m_coop_role == coop_role_t::guest ) {
 			std::snprintf( line, sizeof( line ),

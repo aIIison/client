@@ -147,6 +147,8 @@ namespace p2sr {
 		// a line in the world along the way of the run the splits compare against
 		route_line,
 		instant_restart,
+		// the compared run plays up to a point, then the player has the controls
+		takeover,
 
 		count
 	};
@@ -391,6 +393,9 @@ namespace p2sr {
 	    { "instant_restart", 1, 1,
 	      "restart from a savestate of the level's start instead of loading the level, in a game with instant "
 	      "savestates",
+	      run_status_t::practice_only, feature_group_t::practice },
+	    { "takeover", 1, 1,
+	      "play the run your splits compare against in your own view up to a point of it, then hand you the controls",
 	      run_status_t::practice_only, feature_group_t::practice },
 	};
 

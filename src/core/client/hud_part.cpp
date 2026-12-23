@@ -48,6 +48,11 @@ namespace p2sr {
 		const bool hint_installed = m_viewsnap_hud.install( m_client->ui( ), m_hud.registry( ) );
 
 		m_client->require( hint_installed, "the viewsnap hint couldn't start: the UI refused its document or data" );
+
+		// the takeover's line and cover.
+		const bool line_installed = m_takeover_hud.install( m_client->ui( ), m_hud.registry( ) );
+
+		m_client->require( line_installed, "the takeover's line couldn't start: the UI refused its document or data" );
 	}
 
 	bool HudPart::start_hud( ) {

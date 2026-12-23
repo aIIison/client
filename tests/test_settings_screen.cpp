@@ -356,7 +356,7 @@ namespace p2sr::tests {
 			bool               ok = ghost != invalid_setting && config.find( "feature_main_menu" ) == invalid_setting &&
 			          config.find( "feature_settings_screen" ) == invalid_setting &&
 			          config.find( "feature_pause_menu" ) == invalid_setting &&
-			          client.m_applied == static_cast< int >( listed ) && listed == feature_count - 26;
+			          client.m_applied == static_cast< int >( listed ) && listed == feature_count - 27;
 			const setting_info_t* rate_info = config.info( rate );
 			ok = ok && rate_info && rate_info->m_type == setting_type_t::integer && rate_info->m_maximum == 1000.0 &&
 			     std::strcmp( rate_info->m_section, "Rendering" ) == 0 &&

@@ -69,6 +69,8 @@ namespace p2sr::settings {
 		    { "ehm_slot", feature_t::custom_ehm },
 		    { "ehm_serial", feature_t::custom_ehm },
 		    { "trigger_view_every_trigger", feature_t::trigger_view },
+		    { "takeover_point", feature_t::takeover },
+		    { "takeover_lead_in", feature_t::takeover },
 		    { "tool_recorded_partner", feature_t::recorded_partner },
 		    { "recorded_partner_robot", feature_t::recorded_partner },
 		    { "recorded_partner_timing", feature_t::recorded_partner },

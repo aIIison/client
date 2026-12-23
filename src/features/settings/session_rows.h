@@ -60,6 +60,7 @@ namespace p2sr::settings {
 	inline constexpr session_section_t session_sections[]{
 	    { savestates_section, session_when::practice },
 	    { tools_section, session_when::practice },
+	    { takeover_section, session_when::practice },
 	    { loops_section, session_when::practice },
 	    { "Recorded partner", session_when::practice | session_when::coop_chamber },
 	    { run_section, session_when::always },
@@ -106,6 +107,9 @@ namespace p2sr::settings {
 	    { "feature_trigger_view", tools_section, false },
 	    { "trigger_view_every_trigger", tools_section, false },
 	    { editors_row, tools_section, true },
+
+	    { "takeover_point", takeover_section, true },
+	    { "takeover_lead_in", takeover_section, true },
 
 	    { "tool_segment_loop", loops_section, false },
 	    { "split_loop_start", loops_section, true },

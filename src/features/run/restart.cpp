@@ -339,6 +339,9 @@ namespace p2sr::restart {
 		if( timer.state( ) != timer::timer_state_t::running || timer.pb_ticks( ) == no_time )
 			return;
 
+		if( m_sources.m_taken_over && m_sources.m_taken_over( m_sources.m_taken_over_context ) )
+			return;
+
 		m_margin   = margin_ticks( m_sources.m_config->decimal( m_margin_setting ), timer.interval_per_tick( ) );
 		m_deadline = timer.pb_ticks( ) + m_margin;
 		m_armed    = true;

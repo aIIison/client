@@ -6,7 +6,7 @@
 #include <cstdint>
 #include <vector>
 
-// what the player who recorded a coop demo carried: each object they picked up, when they let go of it and where it
+// what the player who recorded a demo carried: each object they picked up, when they let go of it and where it
 // went until it came to rest, on the server's clock. call read_carried( ). docs/re/coop.md ("What a coop player
 // carries, in its demo") has where each value comes from.
 namespace p2sr::demos {
