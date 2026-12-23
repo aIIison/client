@@ -94,8 +94,7 @@ namespace p2sr::settings {
 	    { "savestate_slot", savestates_section, false },
 	    { "bookmark_slot", savestates_section, false },
 	    { instant_savestates_row, savestates_section, true },
-	    { "feature_instant_restart", savestates_section, true },
-	    { "instant_restart_lead", savestates_section, true, session_when::always, "feature_instant_restart" },
+	    { "instant_restart_lead", savestates_section, true },
 	    { "guest_bookmarks", savestates_section, true, session_when::hosting },
 	    { "guest_savestates", savestates_section, true, session_when::hosting },
 
@@ -140,14 +139,14 @@ namespace p2sr::settings {
 	    // a challenge mode run may switch these too.
 	    { "fullbright", "View", true },
 	    { "fullbright_brightness", "View", true, session_when::always, "fullbright" },
-	    { "feature_funnel_into_portals", "View", false },
+	    { "feature_funnel_into_portals", "View", true },
 
 	    { "coop_remote_view", coop_section, true },  // coop::RemoteView::setting
 
 	    // a coop session's own value, never saved; it waits only in coop.
 	    { "feature_load_delay", coop_section, false },
 
-	    { "feature_prevent_ehm", "EHM", false },
+	    { "feature_prevent_ehm", "EHM", true },
 	    { "ehm_slot", "EHM", false, session_when::practice },
 	    { "ehm_serial", "EHM", false, session_when::practice },
 	};

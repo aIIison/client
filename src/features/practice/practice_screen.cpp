@@ -170,7 +170,6 @@ namespace p2sr::practice {
 		bind.value( "partner_timing_offered", m_timing_offered );
 
 		// its restarts.
-		bind.value( "instant_restart", m_instant_restart );
 		bind_card_row( bind, "restart_leads", m_restart_lead.row( ) );
 
 		// the chapter tabs and their maps.
@@ -192,7 +191,6 @@ namespace p2sr::practice {
 		bind.event< &PracticeScreen::pick_robot >( "robot" );
 		bind.event< &PracticeScreen::pick_timing >( "timing" );
 		bind.event< &PracticeScreen::toggle_challenge >( "toggle_challenge" );
-		bind.event< &PracticeScreen::toggle_instant_restart >( "toggle_instant_restart" );
 
 		// the number fields', named as their template names them.
 		bind.event< &PracticeScreen::type_number >( "set" );
@@ -222,10 +220,6 @@ namespace p2sr::practice {
 
 	void PracticeScreen::toggle_challenge( ) {
 		set_challenge( !m_challenge );
-	}
-
-	void PracticeScreen::toggle_instant_restart( ) {
-		set_instant_restart( !m_instant_restart );
 	}
 
 	NumberRow& PracticeScreen::number_row( std::int32_t row ) noexcept {
@@ -393,7 +387,7 @@ namespace p2sr::practice {
 			m_selected = m_row_count > 0 ? m_rows[ 0 ].m_index : -1;
 		}
 
-		read_restart( );
+		m_restart_lead.read( );
 
 		// the card: the map's name, where it is and its picture.
 		m_name[ 0 ]  = '\0';
@@ -635,26 +629,6 @@ namespace p2sr::practice {
 		publish( );
 	}
 
-	// the settings are added after the screen, so they are looked up as it shows them.
-	void PracticeScreen::read_restart( ) {
-		const Config*      config  = m_sources.m_config;
-		const setting_id_t setting = config ? config->find( instant_restart::switch_setting ) : invalid_setting;
-
-		m_instant_restart = setting != invalid_setting && config->toggle( setting );
-		m_restart_lead.read( );
-	}
-
-	void PracticeScreen::set_instant_restart( bool on ) {
-		Config*            config  = m_sources.m_config;
-		const setting_id_t setting = config ? config->find( instant_restart::switch_setting ) : invalid_setting;
-		if( setting == invalid_setting )
-			return;
-
-		config->set_toggle( setting, on );
-		read_restart( );
-		publish( );
-	}
-
 	void PracticeScreen::retry_partner( ) {
 		const practice_actions_t& actions = m_sources.m_actions;
 		if( m_partner == 0 || !m_challenge || !actions.m_retry_partner )
@@ -701,9 +675,6 @@ namespace p2sr::practice {
 			break;
 		case ui_key::c:
 			toggle_challenge( );
-			break;
-		case ui_key::i:
-			toggle_instant_restart( );
 			break;
 		case ui_key::p:
 			if( m_partner != 0 && m_challenge )

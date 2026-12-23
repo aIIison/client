@@ -141,7 +141,7 @@ selected rule; players use the keys and the panel.
 
 While editing, every zone, portal and jump rule of the set is drawn in the world with its
 name: zones in mint, portal zones in orange, the selected rule in the accent blue with its handles. With
-the `trigger_view` row on (practice only; *Settings → Practice → Tools → Show triggers*), the loaded map's set is drawn
+the `trigger_view` row on (practice only; *Session settings → Tools → Show triggers*), the loaded map's set is drawn
 the same way while not editing, from the map's load, hit or not. The overlay uses the engine
 bridge's world drawing, whose shapes stay until cleared: it is redrawn only when a map loads or
 the set, the selection or a switch changes, and cleared when the level ends, so nothing of a

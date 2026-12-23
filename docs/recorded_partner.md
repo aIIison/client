@@ -575,8 +575,8 @@ takes for the board's download, `<data>/demo_cache/board_<id>.dem`.
 - **In `p2sr_status`:** `partner body: on track`, `stands (<reason>)` (a keep with its thing: `stands
   (keep: funnel)`), `released (<reason>)`, `exact`, or `none`. The log's detail lines name each stand,
   fall and jump taken up again with its track tick and server tick.
-- **Settings > Practice > Recorded partner:** You play, Partner timing. The
-  Session settings have the partner's switch (`tool_recorded_partner`).
+- **Session settings > Recorded partner:** the partner's switch (`tool_recorded_partner`), You play and Partner
+  timing.
 - **The Practice screen** has a Recorded partner part on a coop map: You play, Partner timing, the run it
   plays with its runners and time, and its demo's state. Showing it starts the download. With Challenge
   mode off it only says that a partner needs it. Without a demo (none, a failed download, or a board that

@@ -24,6 +24,15 @@ each one still in force, and rewrites or drops the lines of the decisions it rep
 
 ## New entries
 
+### 2026-12-23 · maintainer · Settings only holds what isn't set better elsewhere
+**Decision:** a row that belongs to the map or the session leaves Settings when the Practice screen, a chamber's page,
+the Full game screen or Session settings has it. Prevent EHM is on by default, allowed in runs, and only in Session
+settings. Instant restarts are no option: in Practice they are always on, and only the time before the start is set.
+**Means:** issue 1769. Settings has no Practice page; compare against, ghost, restart when behind and its margin, the
+full game category and its single player start, funnel into portals and the EHM rows are gone from it too. Its search
+still finds them all, and opens or names the place. A row that only Session settings has is saved, unless it is a
+tool that acts at once. This replaces the 2026-12-22 layout's Practice page.
+
 ### 2026-12-23 · maintainer · One clear way to change a key on the key map
 **Decision:** the key map keeps its look and gets a simpler way to change keys. A change shows at once and Undo takes it
 back. With a key picked, a click on an action puts it there instead of what the key did; an action's own key box asks

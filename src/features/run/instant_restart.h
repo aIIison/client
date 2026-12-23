@@ -14,7 +14,6 @@
 // at the first restart, instead of the level. the player lands a chosen time before they can go
 // (docs/practice-takeover-plan.md). until then nobody hears level_start, so each attempt starts as after a real one.
 namespace p2sr::instant_restart {
-	inline constexpr const char* switch_setting{ "feature_instant_restart" };  // the feature's row
 	inline constexpr const char* lead_setting{ "instant_restart_lead" };
 
 	// what it needs of the client, all with m_context.
