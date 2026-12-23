@@ -2,10 +2,12 @@
 
 #include "elements/commit_field.h"
 #include "elements/fit_table.h"
+#include "elements/fold_row.h"
 #include "elements/graph_element.h"
 #include "elements/icon_button.h"
 #include "elements/keep_in_view.h"
 #include "elements/label_tween.h"
+#include "elements/number_slider.h"
 #include "elements/place_slot.h"
 #include "elements/row_window.h"
 #include "elements/scroll_spy.h"
@@ -255,6 +257,8 @@ namespace p2sr {
 		register_icon_button_element( );
 		register_keep_in_view_element( );
 		register_place_slot_element( );
+		register_fold_row_element( );
+		register_number_slider_element( );
 		register_label_tween_element( );
 		register_row_window_element( );
 		register_scroll_spy_element( );

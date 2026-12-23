@@ -99,8 +99,8 @@ namespace p2sr::restart {
 		margin.m_name        = margin_setting;
 		margin.m_owner       = "client";
 		margin.m_section     = "Challenge mode";
-		margin.m_label       = "Auto-restart margin";
-		margin.m_description = "With auto-restart on, restart once you are this many seconds behind your PB.";
+		margin.m_label       = "How far behind";
+		margin.m_description = "Seconds behind your PB before it restarts.";
 		margin.m_type        = setting_type_t::decimal;
 		margin.m_default     = default_margin_seconds;
 		margin.m_minimum     = 0.0;

@@ -1,0 +1,22 @@
+<!--
+	Template for a Settings page's top bar (p2sr-settings-bar): the search over
+	all of Settings, Changed by place, Restore defaults for the page's settings
+	and Close, with the undo and keep bars over them (settings_bars.rml). Inject
+	it with an inline template element whose src is p2sr-settings-bar, in a
+	model that has SettingsScreen::bind_search and a close event. Keep markup
+	out of this comment: RmlUi finds the template's head and body by searching
+	for their tags.
+-->
+<template name="p2sr-settings-bar">
+<head>
+</head>
+<body>
+	<div class="settings-bar">
+		<input type="text" find-field="" class="text-field search" placeholder="Search all settings" data-attr-value="query" data-event-change="search(ev.value, ev.linebreak)" data-event-keydown="search_key(ev.key_identifier)"/>
+		<div class="button small" data-class-primary="by_place" data-event-click="by_place()">Changed by place</div>
+		<div class="page-button" data-class-hidden="searching"><div class="button small" data-model="settings" data-event-click="restore()">Restore defaults</div></div>
+		<div class="button small" data-event-click="close()">Close<span class="kbd">Esc</span></div>
+		<div class="bar-layer" data-model="settings"><template src="p2sr-settings-bars"/></div>
+	</div>
+</body>
+</template>

@@ -51,7 +51,10 @@ namespace p2sr::settings {
 			feature_t   m_feature;
 		};
 
+		// in Settings' order: the first section of a page carries its note (practice_sections).
 		constexpr owned_setting_t owned_settings[]{
+		    { instant_savestates_row, feature_t::savestates },
+		    { "instant_restart_lead", feature_t::instant_restart },
 		    { "tool_noclip", feature_t::noclip },
 		    { "tool_timescale", feature_t::timescale },
 		    { "practice_timescale", feature_t::timescale },
@@ -66,14 +69,16 @@ namespace p2sr::settings {
 		    { "ehm_slot", feature_t::custom_ehm },
 		    { "ehm_serial", feature_t::custom_ehm },
 		    { "trigger_view_every_trigger", feature_t::trigger_view },
+		    { "takeover_point", feature_t::takeover },
+		    { "takeover_lead_in", feature_t::takeover },
 		    { "tool_recorded_partner", feature_t::recorded_partner },
 		    { "recorded_partner_robot", feature_t::recorded_partner },
 		    { "recorded_partner_timing", feature_t::recorded_partner },
 		};
 
-		// once under a Settings section with practice-only rows, in Run mode.
+		// once on a Settings page with practice-only rows, in Run mode.
 		constexpr const char practice_note[]{
-		    "These work in Practice mode. In Run mode they keep their values and can't be changed." };
+		    "The greyed rows work in Practice mode. In Run mode they keep their values." };
 
 		// a reason's length without a closing "unavailable" ("optional shadow-depth reuse unavailable"):
 		// the note says it once, in front.
@@ -148,12 +153,15 @@ namespace p2sr::settings {
 		if( !section )
 			return;
 
-		if( self.m_locked_section && std::strcmp( section, self.m_locked_section ) == 0 ) {
+		// the crosshair's lock covers the portal indicator, which Settings shows on its own.
+		const bool crosshair = std::strcmp( section, "Crosshair" ) == 0 ||
+		                       std::strcmp( section, indicator_section ) == 0;
+		if( self.m_locked_section && crosshair ) {
 			copy_text( note, size, self.m_locked_note );
 			return;
 		}
 
-		// Run mode locks a Settings section's practice-only rows; the Session settings panel says so once at
+		// Run mode locks a Settings page's practice-only rows; the Session settings panel says so once at
 		// its top instead.
 		if( !self.m_installed || !self.run_mode( ) )
 			return;
@@ -214,12 +222,12 @@ namespace p2sr::settings {
 			if( panel_only( info->m_name ) )
 				continue;
 
-			// its section, once.
+			// its section, unless its page has one.
 			const char* section = shown_section( *info );
 			bool        listed  = false;
 
 			for( std::size_t index = 0; index < count && !listed; ++index )
-				listed = std::strcmp( sections[ index ], section ) == 0;
+				listed = section_page( sections[ index ] ) == section_page( section );
 
 			if( !listed && count < capacity )
 				sections[ count++ ] = section;
@@ -341,7 +349,9 @@ namespace p2sr::settings {
 			return true;
 		}
 
-		if( note_need( owner_of( info->m_name ), note, size ) )
+		// the row that brings instant savestates doesn't ask for them.
+		const bool brings_need = std::strcmp( info->m_name, instant_savestates_row ) == 0;
+		if( !brings_need && note_need( owner_of( info->m_name ), note, size ) )
 			return false;
 
 		// a row that follows another says so while that one is off.

@@ -15,6 +15,7 @@
 #include <array>
 #include <cstddef>
 #include <cstdint>
+#include <utility>
 
 // the settings screen: SettingsModel's list as the "settings" data model and screen
 // (screens/settings/settings.rml), and the navigation every Settings page shows. a page shows all its sections one
@@ -26,7 +27,8 @@ namespace p2sr::settings {
 		char         m_id[ 32 ];
 		char         m_label[ 32 ];
 		char         m_screen[ 48 ];
-		std::int32_t m_sections;  // an added page's sub-sections; 0 for unknown
+		char         m_group[ 32 ];  // the caption over it, on the first page of a group; empty for the others
+		std::int32_t m_sections;     // an added page's sub-sections; 0 for unknown
 	};
 
 	// where a page's list scrolls (its <scroll-spy>, ui/elements/scroll_spy.h): to a
@@ -45,7 +47,7 @@ namespace p2sr::settings {
 		static constexpr const char* document  = "screens/settings/settings.rml";
 
 		// the Session settings panel's screen (session_panel.h), which shows
-		// its rows as a game page does (show_page_rows with session_page_id).
+		// its rows as a page with its own document does (show_page_rows with session_page_id).
 		static constexpr const char* session_screen_id = "session";
 
 		static constexpr std::size_t max_pages{ 12 };
@@ -125,25 +127,33 @@ namespace p2sr::settings {
 		// the navigation.
 		page_jump_t page_jump( ui_model_t model ) noexcept;
 
-		// a button on the heading of the section with this label, such as Edit layout on HUD. null open
+		// an added page by its id, at its top. false for none.
+		bool show_page( const char* id );
+
+		// a button on the heading of the section with this id, such as Switch to Practice on Tools. null open
 		// takes the button away. false for a full table.
 		using open_fn_t = bool ( * )( void* context );
 		bool set_heading_button( const char* section, const char* label, open_fn_t open, void* context );
 
 		// a tool's row (SettingsModel::set_row_tool) on the list and
-		// the game pages' rows. false for a full table.
+		// the pages' own rows. false for a full table.
 		bool set_row_tool( const row_tool_t& tool );
 
 		// a tool's state changed without its row (its bind ran): the rows
 		// show it. Each frame while a page with tool rows shows.
 		void refresh_tools( );
 
-		// a picture under the heading of the section with this label
-		// (SettingsModel::set_heading_image): the Crosshair section's live
-		// preview. an empty source takes it away.
-		bool set_heading_image( const char* section, const char* source );
+		// the picture under a setting's row (SettingsModel::set_row_image): the crosshair's live preview. an empty
+		// source takes it away.
+		void set_row_image( const char* setting, const char* source );
 
-		// show the list's page with a section of this label, at that
+		// where the game's own options come from; null for none.
+		void set_game_rows( GameRows* rows );
+
+		// one of them changed other than by its row here: the rows show it.
+		void game_rows_changed( );
+
+		// show the list's page with a section of this id or label, at that
 		// section; false when none has it.
 		bool select_section( const char* label );
 
@@ -168,15 +178,14 @@ namespace p2sr::settings {
 		// its row highlighted, ending the search. false for no match there.
 		bool open_result( std::size_t index );
 
-		// the list at a row (a setting id), scrolled to it and highlighted,
-		// as a match opens: Your keys' Go to on Controls. false for a
-		// row the list doesn't show.
+		// the page with a row (row_t::m_id), scrolled to it and highlighted, as a match opens: Your keys' Go to on
+		// Keys & mouse. false for a row no page shows.
 		bool reveal_setting( setting_id_t setting );
 
-		// a key on the screen (ui_key): Escape cancels a key capture, else clears a search, else leaves;
-		// the other keys work the rows as they do the main menu, Delete resets a row and Shift+Enter opens
-		// its menu. a capture or an open list takes its keys before they get here.
-		void key( std::int32_t key, bool shift = false );
+		// a key on the screen (ui_key), after a capture or an open list took its own. Escape cancels a capture, clears
+		// a search or leaves, Delete resets a row, Shift+Enter opens its menu, Ctrl+Z undoes Restore defaults, and the
+		// rest work the rows. a video mode on trial takes Enter (keep) and Escape (back).
+		void key( std::int32_t key, bool shift = false, bool control = false );
 
 		// a key in a text field (the search, a text row): the screen's key( )
 		// gets it next, and leaves it to the field. Enter in the search
@@ -185,6 +194,11 @@ namespace p2sr::settings {
 
 		void field_key( std::int32_t key ) noexcept {
 			m_field_key = key;
+		}
+
+		// whether a text field had that key, asked by a page with its own document.
+		bool take_field_key( std::int32_t key ) noexcept {
+			return std::exchange( m_field_key, -1 ) == key;
 		}
 
 		// the mouse pressed a row (button as ui_capture's): the keyboard goes
@@ -202,7 +216,7 @@ namespace p2sr::settings {
 		}
 
 		// rows whose state the config doesn't hold (FeatureSettings): see
-		// SettingsModel::set_row_state. The game pages' rows too.
+		// SettingsModel::set_row_state. The pages with their own document too.
 		void set_row_state( SettingsModel::row_state_fn_t row_state, void* context ) noexcept {
 			m_model.set_row_state( row_state, context );
 			m_page_model.set_row_state( row_state, context );
@@ -215,7 +229,7 @@ namespace p2sr::settings {
 
 		// the rows' menus: each row's offers and tag
 		// (SettingsModel::set_row_menu, FeatureSettings), and what the menu
-		// changes. The game pages' rows too.
+		// changes. The pages with their own document too.
 		void set_row_menu( SettingsModel::row_menu_fn_t row_menu, void* context,
 		                   const RowMenu::source_t& source ) noexcept {
 			m_model.set_row_menu( row_menu, context );
@@ -223,18 +237,38 @@ namespace p2sr::settings {
 			m_menu.set_source( source );
 		}
 
-		// the client's rows on the game's own pages (layout_page_t::m_game), and a mod's on Mods, with the list's
-		// own events; the page owns the focus and the highlight. show_page_rows takes the add_page id, where each
-		// section shows, and owner (a mod's id) for that mod's rows only. false when it has none.
-		bool show_page_rows( const char* id, const page_slot_t* slots, std::size_t count, const char* owner = nullptr );
+		// the rows on a page with its own document (layout_page_t::m_own), with the list's own events. show_page_rows
+		// takes the add_page id, and owner (a mod's id) for that mod's rows only. false when it has none.
+		bool show_page_rows( const char* id, const char* owner = nullptr );
 
 		// whether a mod has rows.
 		bool any_rows( const char* owner ) const {
 			return m_page_model.any_rows( owner );
 		}
 
-		// a page's rows for its own search and focus order (SettingsModel::search_entries).
-		void page_entries( const char* id, search_add_fn_t add, void* sink ) const;
+		// those rows for the page's own search source: their sections counted from first_section, their items above
+		// every id of the page's own rows, as its document's spy-row says too.
+		static constexpr std::int32_t page_row_base{ 0x100000 };
+
+		static constexpr bool page_row( std::int32_t item ) noexcept {
+			return item >= page_row_base;
+		}
+
+		void         page_entries( const char* id, std::int32_t first_section, search_add_fn_t add, void* sink ) const;
+		std::int32_t page_section_count( const char* id ) const;
+
+		// opens the page at one of them, a match's section and item, highlighted.
+		bool show_page_row( ui_model_t model, const char* id, std::int32_t section, std::int32_t item );
+
+		// Restore defaults over them, and taking it back; the serial counts the restores.
+		bool restore_page_rows( );
+		bool undo_page_rows( );
+		void forget_page_undo( ) noexcept {
+			m_page_model.forget_undo( );
+		}
+		std::uint32_t page_undo_serial( ) const noexcept {
+			return m_page_model.undo_serial( );
+		}
 
 		void focus_page_row( setting_id_t setting, bool shown );
 		void highlight_page_row( setting_id_t setting );
@@ -243,11 +277,15 @@ namespace p2sr::settings {
 		// its list or binds a key, Delete resets it, Shift+Enter opens its menu. false without a focused row.
 		bool page_row_key( std::int32_t key, bool shift );
 
-		// the Session settings panel (session_panel.h) moves the focus over its rows (the page rows), which it shows
-		// with the keyboard's ring: the previous (< 0) or next row, or the first or last (edge). false at an end or
-		// without rows.
+		// every key on such a page, as on the list: the rows', Page Up and Page Down through its sections and on to the
+		// pages around, Ctrl+Z, and Escape for what is open over the rows. false when Escape found nothing to close.
+		bool own_page_key( ui_model_t model, const char* id, std::int32_t key, bool shift, bool control );
+
+		// the focus over the page's rows, shown with the keyboard's ring: the previous (< 0) or next row, the first or
+		// last (edge), or a section's first. false at an end or without rows.
 		bool move_page_focus( std::int32_t direction );
 		bool page_focus_edge( std::int32_t direction );
+		void focus_page_section( std::int32_t section );
 
 		// the panel's rows keep their values in this (session_rows.h): the list's
 		// model too, which binds and custom actions edit rows through. null: every
@@ -269,13 +307,13 @@ namespace p2sr::settings {
 			m_page_press_context = context;
 		}
 
-		// the page rows from kept on wait unseen for the second settle_page_rows after it (once a frame),
+		// the page's rows wait unseen for the second settle_page_rows after it (once a frame),
 		// then fade in (.swap): the Session settings panel's rows when where the player is changes. a row
 		// the UI makes fades only once it existed hidden.
-		void hold_page_rows( std::int32_t kept );
+		void hold_page_rows( );
 		void settle_page_rows( );
 
-		// the game pages' rows as they show.
+		// those rows as they show.
 		const SettingsModel& page_model( ) const noexcept {
 			return m_page_model;
 		}
@@ -316,7 +354,7 @@ namespace p2sr::settings {
 
 		// a "#RRGGBB" colour row that has an alpha, in its own digits or a
 		// setting beside it (SettingsModel::set_colour_alpha), on the list
-		// and the game pages' rows. false for a full table.
+		// and the pages' own rows. false for a full table.
 		bool set_colour_alpha( const char* colour, const char* alpha ) {
 			return m_model.set_colour_alpha( colour, alpha ) && m_page_model.set_colour_alpha( colour, alpha );
 		}
@@ -330,7 +368,7 @@ namespace p2sr::settings {
 			m_values.set_capture( capture, context );
 		}
 
-		// the bar edit_values opens, on the list or a game page's rows.
+		// the bar edit_values opens, on the list or a page's own rows.
 		const ValueBind& values( ) const noexcept {
 			return m_values;
 		}
@@ -350,7 +388,7 @@ namespace p2sr::settings {
 		}
 
 		// a row's value by place, opened from its menu, on the list
-		// or a game page's rows; its owner is the setting.
+		// or a page's own rows; its owner is the setting.
 		PlaceEditor& places( ) noexcept {
 			return m_places;
 		}
@@ -358,11 +396,6 @@ namespace p2sr::settings {
 		const PlaceEditor& places( ) const noexcept {
 			return m_places;
 		}
-
-		// a setting no list shows whose values by place a game page's row edits (the FPS cap's), by name: its id, and
-		// its values by place as a row's tag sums them up ("Practice: 60"); invalid_setting when there is none or it
-		// doesn't change by place.
-		setting_id_t place_tag( const char* name, char* tag, std::size_t size ) const;
 
 	private:
 		// a page's place in the navigation, and what it opens.
@@ -416,6 +449,7 @@ namespace p2sr::settings {
 		void                   bind_row_events( model_binder_t& bind );
 		void                   bind_capture_events( model_binder_t& bind );
 		void                   bind_screen_events( model_binder_t& bind );
+		void                   bind_bars( model_binder_t& bind );
 
 		// the document's events.
 		void on_section( std::size_t section );
@@ -432,6 +466,13 @@ namespace p2sr::settings {
 		void on_reset_section( std::size_t heading );
 		void on_heading_button( const char* section );
 
+		void on_slide( setting_id_t setting, double value );
+		void on_restore( );
+		void on_undo( );
+		void on_undo_over( );
+		void on_keep( );
+		void on_revert( );
+
 		// the dropdown's and the colour picker's; owner is the row's setting.
 		bool fill_choices( std::int32_t owner, Dropdown& list );
 		void on_choose( std::int32_t owner, std::size_t index );
@@ -441,13 +482,15 @@ namespace p2sr::settings {
 
 		// a setting changed: the list again, at once while Settings shows, else when it is next read.
 		void on_config_changed( setting_id_t setting );
+		void show_changes( );
 		void apply_interface_scale( ) const;
-		void refresh( );
+		void refresh( );  // reads the game's values and the settings again when one changed
 
-		// pushes everything the document shows after the model changed, and only the game page's rows.
+		// pushes everything the document shows after the model changed, and only a page's own rows.
 		void publish( );
 		void publish_when_installed( );
 		void publish_page_rows( );
+		void publish_bars( );
 		void dirty( const char* name );
 
 		// the search changed: only the model whose field was typed in shows it. Every other page's document
@@ -456,11 +499,17 @@ namespace p2sr::settings {
 		void          show_matches( navigation_t& slot, bool searching );
 		search_page_t searched_page( std::size_t place );
 
-		// the list's model, or the game page's rows' while a game page shows, on its own screen.
+		// the list's model, or a page's own rows' while that page shows.
 		SettingsModel& shown_model( ) noexcept;
 		bool           page_shown( ) const;
 
-		// a key on the focused row; row_action is one that acts on it, on the list's or a game page's rows:
+		// what takes a key before the rows: a video mode on trial, and what is open over them. close_innermost is
+		// Escape's: false when nothing is.
+		bool trial_key( std::int32_t key );
+		bool rows_covered( ) const noexcept;
+		bool close_innermost( );
+
+		// a key on the focused row; row_action is one that acts on it, on the list's or a page's own rows:
 		// true when it changed something the screen shows.
 		void row_key( std::int32_t key, bool shift );
 		bool row_action( SettingsModel& model, std::int32_t key, bool shift );
@@ -470,12 +519,16 @@ namespace p2sr::settings {
 		// the keyboard's section or page change (Page Up, Page Down); turn_past is one past the page's ends:
 		// false when the list stays, or another screen opened.
 		void turn_section( std::int32_t direction );
+		void turn_page_section( ui_model_t model, const char* id, std::int32_t direction );
 		bool turn_past( std::int32_t direction );
 
 		// the list's page changes: its rows fade in again. show_list_end opens one at its last section.
 		bool turn_list_page( std::size_t page );
 		bool show_list_end( std::size_t page );
 		bool select_on_page( const char* label, bool instant );
+
+		// a row a page with its own document shows, opened there. false when none has it.
+		bool reveal_on_own_page( setting_id_t setting );
 
 		// the navigation: its pages again in every model it is bound into, and its page at a place, reached
 		// going forward (1: at its first section) or back (-1: at its last). false past the ends.
@@ -497,11 +550,11 @@ namespace p2sr::settings {
 		Ui&           m_ui;
 		ui_model_t    m_handle{ invalid_model };
 		bool          m_listening{ };
-		bool          m_stale{ };  // a setting changed while Settings was closed
+		bool          m_stale{ };  // a setting or a game's value changed while Settings was closed
 		setting_id_t  m_interface_scale{ invalid_setting };
 		SettingsModel m_model;
 
-		// a game page's client rows, the screen that shows them (empty for none) and its press.
+		// the rows of a page with its own document, the screen that shows them (empty for none) and its press.
 		SettingsModel   m_page_model;
 		char            m_page_screen[ 48 ]{ };
 		page_press_fn_t m_page_press{ };
@@ -514,10 +567,9 @@ namespace p2sr::settings {
 		ValueBind    m_values;
 		PlaceEditor  m_places;
 
-		// bound: the page rows from m_page_kept on wait until settle_page_rows, m_page_hold calls away.
+		// bound: the page's rows wait until settle_page_rows, m_page_hold calls away.
 		bool         m_page_settling{ };
 		std::int32_t m_page_hold{ };
-		std::int32_t m_page_kept{ };
 
 		// bound: where the list is.
 		std::int32_t m_section{ };
@@ -529,6 +581,15 @@ namespace p2sr::settings {
 		bool         m_capturing{ };
 		std::int32_t m_highlight{ -1 };
 		std::int32_t m_field_key{ -1 };  // the key a text field had, on its way to key( )
+
+		// bound: the undo bar and a new video mode's trial. each flip starts its countdown over (a new animation name
+		// restarts it), once per new edit or mode (the serials).
+		std::uint32_t m_undo_serial{ };
+		std::uint32_t m_trial_serial{ };
+		bool          m_undo_shown{ };
+		bool          m_undo_flip{ };
+		bool          m_trial_shown{ };
+		bool          m_trial_flip{ };
 
 		// bound: the search.
 		char m_query[ SettingsSearch::max_query ]{ };
@@ -545,7 +606,7 @@ namespace p2sr::settings {
 
 		std::array< heading_action_t, SettingsModel::max_heading_buttons > m_heading_actions{ };
 
-		// the added pages, then the navigation's (the list's and those, in nav_order) with what each opens,
+		// the added pages, then the navigation's (the list's and those, in the layout's order) with what each opens,
 		// and every model showing them: the list's, then each page's.
 		std::array< page_t, max_pages >                           m_pages{ };
 		std::size_t                                               m_page_count{ };

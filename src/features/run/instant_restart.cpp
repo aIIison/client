@@ -40,8 +40,7 @@ namespace p2sr::instant_restart {
 		lead.m_owner       = "client";
 		lead.m_section     = "Practice";
 		lead.m_label       = "Time before the start";
-		lead.m_description = "How many seconds before you can go an instant restart puts you, such as before the "
-		                     "elevator's door opens. More than the level has gives its whole start.";
+		lead.m_description = "How many seconds you wait at the start after an instant restart.";
 		lead.m_type        = setting_type_t::decimal;
 		lead.m_default     = 3.0;
 		lead.m_minimum     = 1.0;

@@ -243,8 +243,7 @@ namespace p2sr::demos {
 			mode.m_owner       = "client";
 			mode.m_section     = "Demos";
 			mode.m_label       = "Block demo commands";
-			mode.m_description = "Stops commands a demo carries from changing your setup as it plays: the ones on the "
-			                     "list, or all. Its input commands, and the ones coop timing needs, still run.";
+			mode.m_description = "Stops a demo's commands from changing your setup.";
 
 			mode.m_type         = setting_type_t::choice;
 			mode.m_default_text = "all";
@@ -263,8 +262,7 @@ namespace p2sr::demos {
 			list.m_owner       = "client";
 			list.m_section     = "Demos";
 			list.m_label       = "Blocked demo commands";
-			list.m_description = "Command names, or the start of names (m_ is every mouse setting), separated by "
-			                     "commas. Used when Block demo commands is set to the list.";
+			list.m_description = "Names or starts of names, with commas between.";
 
 			list.m_type         = setting_type_t::text;
 			list.m_default_text = default_blocked_commands;

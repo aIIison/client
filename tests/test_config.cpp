@@ -243,13 +243,11 @@ namespace p2sr::tests {
 			                                         setting_type_t::toggle, 1.0, 0.0, 1.0, nullptr } );
 
 			// the values load, under their new sections and pages.
-			const bool kept = config.toggle( ehm ) && config.toggle( sway ) && !config.toggle( timer );
-			const bool shown =
-			    std::strcmp( settings::shown_section( *config.info( ehm ) ), "EHM" ) == 0 &&
-			    std::strcmp( settings::shown_section( *config.info( sway ) ), "Portal gun" ) == 0 &&
-			    std::strcmp( settings::layout_pages[ settings::shown_page( *config.info( ehm ) ) ].m_id, "session" ) ==
-			        0 &&
-			    std::strcmp( settings::layout_pages[ settings::section_page( "Timer" ) ].m_id, "timer" ) == 0;
+			const bool kept  = config.toggle( ehm ) && config.toggle( sway ) && !config.toggle( timer );
+			const bool shown = std::strcmp( settings::shown_section( *config.info( ehm ) ), "EHM" ) == 0 &&
+			                   std::strcmp( settings::shown_section( *config.info( sway ) ), "View" ) == 0 &&
+			                   settings::shown_page( *config.info( ehm ) ) == settings::practice_page &&
+			                   settings::shown_page( *config.info( timer ) ) == settings::challenge_mode_page;
 
 			return kept && shown;
 		}

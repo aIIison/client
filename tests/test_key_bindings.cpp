@@ -52,42 +52,14 @@ namespace p2sr::tests {
 
 		using game_options::release_key;
 
-		// a key option's keys as their names for people show them ("" for none).
-		bool keys_are( const GameOptionsModel& model, const char* command, const char* keys ) {
-			const std::string shown = model.key_labels_of( command );
-			if( shown != keys ) {
-				std::printf( "\n  %s has '%s', expected '%s'\n", command, shown.c_str( ), keys );
-				return false;
-			}
-
-			return true;
-		}
-
-		// every key a player binds is a game bind on the Controls page,
-		// the client's actions too, after the mouse, and no other page
-		// has one.
-		bool test_keys_on_controls( ) {
+		// every key a player binds is a game bind with a row on Keys & mouse, the client's actions too.
+		bool test_key_rows( ) {
 			fake_game_t game                           = sample_game( );
 			game.m_binds[ settings::key_named( "r" ) ] = "p2sr_restart";
 			GameOptionsModel model( game.sources( ) );
 			model.refresh( );
 
-			// the Controls page holds only binds.
-			bool        only_binds = true;
-			std::size_t keys{ };
-
-			// check its rows.
-			for( std::size_t index = 0; index < *model.row_count( ); ++index ) {
-				const option_row_t& row = model.rows( )[ index ];
-				if( row.m_heading )
-					continue;
-
-				const bool key = row.m_kind == static_cast< std::int32_t >( option_kind_t::key );
-				only_binds = only_binds && ( !key || row.m_page == static_cast< std::int32_t >( page_t::controls ) );
-				keys += key ? 1 : 0;
-			}
-
-			// the client's commands among them.
+			// the client's commands.
 			const char* const client[]{ "p2sr_restart",
 			                            "p2sr_practice save_bookmark",
 			                            "p2sr_practice load_bookmark",
@@ -106,43 +78,36 @@ namespace p2sr::tests {
 
 			// each has its row.
 			for( const char* command : client )
-				all = all && model.find( command ) != GameOptionsModel::option_count( );
+				all = all && row_with( model, static_cast< std::int32_t >( model.find( command ) ) );
 
 			// every old key setting's command has its row there.
 			for( const old_key_t& old : old_keys )
-				all = all && model.find( old.m_command ) != GameOptionsModel::option_count( );
+				all = all && row_with( model, static_cast< std::int32_t >( model.find( old.m_command ) ) );
 
 			// a bound one shows its key, with no conflict.
 			const bool restart = model.keys_of( "p2sr_restart" ) == "r" && row_of( model, "Restart" ) &&
 			                     !row_of( model, "Restart" )->m_conflict;
 
-			return only_binds && keys > 13 && all && restart;
+			return all && restart;
 		}
 
-		// Your keys is a sub-section of Controls, listed even while no
-		// key is bound, its heading's note saying so; the Setting binds and
-		// Custom actions sub-sections are gone into it.
+		// Your keys is listed even while no key is bound, its heading's note saying so.
 		bool test_keys_section( ) {
 			fake_game_t game = sample_game( );
 			game.m_binds.clear( );
 			GameOptionsModel model( game.sources( ) );
 			model.refresh( );
-			const std::int32_t  section = model.find_section( page_t::controls, GameOptionsModel::keys_section );
 			const option_row_t* heading{ };
 
 			// find the section's heading.
 			for( std::size_t index = 0; index < *model.row_count( ); ++index ) {
 				const option_row_t& row = model.rows( )[ index ];
-				if( row.m_heading && row.m_section == section &&
-				    row.m_page == static_cast< std::int32_t >( page_t::controls ) )
+				if( row.m_heading && std::strcmp( row.m_label, GameOptionsModel::keys_section ) == 0 )
 					heading = &row;
 			}
 
 			// an empty section says so.
-			const bool empty = section > 0 && heading &&
-			                   std::strcmp( heading->m_note, GameOptionsModel::no_keys ) == 0 &&
-			                   model.find_section( page_t::controls, "Setting binds" ) < 0 &&
-			                   model.find_section( page_t::controls, "Custom actions" ) < 0;
+			const bool empty = heading && std::strcmp( heading->m_note, GameOptionsModel::no_keys ) == 0;
 
 			// a bind picked from a row's menu waits there for its key.
 			const std::size_t   added   = model.add_setting_bind( "+p2sr_setting_on feature_hud" );
@@ -150,13 +115,12 @@ namespace p2sr::tests {
 
 			// it is listed as Not bound, and takes the key pressed.
 			const bool listed =
-			    added != GameOptionsModel::no_option && waiting && waiting->m_section == section &&
-			    std::strcmp( waiting->m_label, "Not bound" ) == 0 &&
+			    added != GameOptionsModel::no_option && waiting && std::strcmp( waiting->m_label, "Not bound" ) == 0 &&
 			    waiting->m_kind == static_cast< std::int32_t >( option_kind_t::bound ) &&
 			    model.begin_capture( added ) && row_with( model, static_cast< std::int32_t >( added ) )->m_capturing &&
 			    model.capture_key( settings::key_named( "k" ) ) &&
 			    !row_with( model, static_cast< std::int32_t >( added ) ) && row_of( model, "K" ) &&
-			    std::strcmp( row_of( model, "K" )->m_description, "feature_hud: on while held \xC2\xB7 Settings" ) == 0;
+			    std::strcmp( row_of( model, "K" )->m_description, "feature_hud: on while held \xC2\xB7 HUD" ) == 0;
 			if( !( empty && listed ) )
 				std::printf( "\n  empty=%d listed=%d\n", empty, listed );
 
@@ -239,18 +203,19 @@ namespace p2sr::tests {
 		// one entry per key, its jobs together, the remaps as plain text.
 		bool entries_in_words( const std::vector< bound_key_t >& keys ) {
 			const bool entries =
-			    keys.size( ) == 12 && entry_is( keys, "SPACE", "Jump \xC2\xB7 Controls", "" ) &&
-			    entry_is( keys, "w", "Move forward \xC2\xB7 Controls, +remote_view \xC2\xB7 Console or cfg",
+			    keys.size( ) == 12 && entry_is( keys, "SPACE", "Jump \xC2\xB7 Keys & mouse", "" ) &&
+			    entry_is( keys, "w", "Move forward \xC2\xB7 Keys & mouse, +remote_view \xC2\xB7 Console or cfg",
 			              "Both run on each press" ) &&
 			    entry_is( keys, "g", "Fullbright: toggle \xC2\xB7 Practice", "" ) &&
 			    entry_is( keys, "h", "Field of view: 110 while held, else 90 \xC2\xB7 Settings", "" ) &&
 			    entry_is( keys, "c", "Crouch \xC2\xB7 Custom action", "" ) &&
 			    entry_is( keys, "F5", "jpeg \xC2\xB7 Console or cfg", "" ) &&
-			    entry_is( keys, "ALT", "Slow walk \xC2\xB7 Controls", "" ) &&
-			    entry_is( keys, "1",
-			              "Jump \xC2\xB7 Controls, Fullbright: toggle \xC2\xB7 Practice, Crouch \xC2\xB7 Custom action",
-			              "All 3 run on each press" ) &&
-			    entry_is( keys, "MWHEELUP", "Jump \xC2\xB7 Controls; Scroll makes it Duck while on", "" ) &&
+			    entry_is( keys, "ALT", "Slow walk \xC2\xB7 Keys & mouse", "" ) &&
+			    entry_is(
+			        keys, "1",
+			        "Jump \xC2\xB7 Keys & mouse, Fullbright: toggle \xC2\xB7 Practice, Crouch \xC2\xB7 Custom action",
+			        "All 3 run on each press" ) &&
+			    entry_is( keys, "MWHEELUP", "Jump \xC2\xB7 Keys & mouse; Scroll makes it Duck while on", "" ) &&
 			    entry_is( keys, "MWHEELDOWN", "Other makes it +use while on; Third makes it Duck while on",
 			              "2 custom actions remap it: the one turned on last wins" );
 
@@ -366,12 +331,12 @@ namespace p2sr::tests {
 			const option_row_t* wheel = row_of( model, "Wheel Up" );
 			const bool          rows =
 			    both && both->m_conflict &&
-			    std::strcmp( both->m_description, "Move forward, Use \xC2\xB7 Controls" ) == 0 && both->m_owned &&
-			    space && std::strcmp( space->m_description, "Jump \xC2\xB7 Controls" ) == 0 && !space->m_conflict &&
+			    std::strcmp( both->m_description, "Move forward, Use \xC2\xB7 Keys & mouse" ) == 0 && both->m_owned &&
+			    space && std::strcmp( space->m_description, "Jump \xC2\xB7 Keys & mouse" ) == 0 && !space->m_conflict &&
 			    space->m_kind == static_cast< std::int32_t >( option_kind_t::bound ) &&
 			    std::strcmp( model.name_of( static_cast< std::size_t >( space->m_id ) ), "SPACE" ) == 0 && wheel &&
 			    !wheel->m_conflict &&
-			    std::strcmp( wheel->m_description, "Jump \xC2\xB7 Controls; Scroll makes it Duck while on" ) == 0;
+			    std::strcmp( wheel->m_description, "Jump \xC2\xB7 Keys & mouse; Scroll makes it Duck while on" ) == 0;
 
 			// Change key moves the key's jobs, keeping what the new key did; Undo moves them back.
 			game.m_log.clear( );
@@ -426,10 +391,9 @@ namespace p2sr::tests {
 			const bool        shown = model.setting_bind_count( ) == 2 && held >= GameOptionsModel::setting_bind_base &&
 			                   keys_are( model, "+p2sr_setting_on feature_hud", "K" ) &&
 			                   keys_are( model, "p2sr_setting_toggle mystery_row", "J" ) && row_of( model, "K" ) &&
-			                   std::strcmp( row_of( model, "K" )->m_description,
-			                                "HUD: on while held \xC2\xB7 Settings" ) == 0 &&
-			                   row_of( model, "K" )->m_page == static_cast< std::int32_t >( page_t::controls ) &&
-			                   value_is( model, "Jump", "J" );
+			                   std::strcmp( row_of( model, "K" )->m_description, "HUD: on while held \xC2\xB7 HUD" ) ==
+			                       0 &&
+			                   keys_are( model, "+jump", "J" );
 
 			return shown;
 		}
@@ -594,7 +558,7 @@ namespace p2sr::tests {
 			return moved && again && gone;
 		}
 
-		// the Controls page's old quick save and load become the game's own
+		// the keys page's old quick save and load become the game's own
 		// commands; whatever else a key runs stays.
 		bool test_old_commands( ) {
 			fake_game_t game                            = sample_game( );
@@ -610,7 +574,7 @@ namespace p2sr::tests {
 			GameOptionsModel model( sources );
 			model.refresh( );
 
-			return moved && value_is( model, "Quick save", "F6" ) && value_is( model, "Quick load", "F9" ) &&
+			return moved && keys_are( model, "save quick", "F6" ) && keys_are( model, "load quick", "F9" ) &&
 			       model.find( "save_quick" ) == GameOptionsModel::option_count( ) &&
 			       model.find( "load_quick" ) == GameOptionsModel::option_count( );
 		}
@@ -629,7 +593,7 @@ namespace p2sr::tests {
 			                   model.capture_key( settings::key_named( "k" ) ) &&
 			                   game.m_binds[ settings::key_named( "k" ) ] ==
 			                       "p2sr_setting_toggle feature_hud; +jump; say hi" &&
-			                   model.setting_bind_count( ) == 1 && value_is( model, "Jump", "K" ) &&
+			                   model.setting_bind_count( ) == 1 && keys_are( model, "+jump", "K" ) &&
 			                   row_of( model, "Jump" )->m_other_count == 2;
 
 			// the row's own remove buttons: the setting bind, then the text.
@@ -714,48 +678,36 @@ namespace p2sr::tests {
 			return lines && log == "-use 20" && ran;
 		}
 
-		// Reset and Restore defaults set the game's values; rows the
-		// game picks for the hardware have none.
+		// Reset sets the game's value; a row the game picks for the hardware has none.
 		bool test_defaults( ) {
 			fake_game_t game              = sample_game( );
 			game.m_variables[ "m_pitch" ] = -0.03f;
 			GameOptionsModel model( game.sources( ) );
 			model.refresh( );
 
-			// reset and restore.
-			const std::size_t volume = model.find( "volume" );
-			const bool        rows   = row_of( model, "Master volume" )->m_resettable &&
-			                  !row_of( model, "Master volume" )->m_at_default &&
-			                  row_of( model, "Voice volume" )->m_at_default &&
-			                  !row_of( model, "Anti-aliasing" )->m_resettable &&
-			                  !row_of( model, "Resolution" )->m_resettable &&
-			                  std::strcmp( row_of( model, "Master volume" )->m_range, "0% to 100%" ) == 0 &&
-			                  std::strcmp( row_of( model, "Brightness" )->m_range, "1.6 to 2.6" ) == 0;
-			const bool reset = model.reset( volume ) && game.m_variables[ "volume" ] == 1.0f &&
-			                   row_of( model, "Master volume" )->m_at_default && !model.can_undo( ) &&
+			// Reset shows on a row that has a default and isn't at it.
+			const bool rows = value_row( model, "Master volume" ).m_changed &&
+			                  !value_row( model, "Voice volume" ).m_changed &&
+			                  !value_row( model, "Anti-aliasing" ).m_changed &&
+			                  !value_row( model, "Resolution" ).m_changed;
+
+			// a slider's ends, as its row shows them.
+			const settings::row_t volume_row = value_row( model, "Master volume" );
+			const bool            ends       = volume_row.m_minimum == 0.0f && volume_row.m_maximum == 100.0f;
+
+			const bool reset = model.reset( model.find( "volume" ) ) && game.m_variables[ "volume" ] == 1.0f &&
+			                   !value_row( model, "Master volume" ).m_changed && !model.can_undo( ) &&
 			                   !model.reset( model.find( "mat_antialias" ) );
 
 			// Invert mouse goes back to not inverted at the same sensitivity.
 			const bool invert = model.reset( model.find( "m_pitch" ) ) &&
 			                    std::fabs( game.m_variables[ "m_pitch" ] - 0.03f ) < 1e-6f;
 
-			// a page at once, and back with one undo.
-			game.m_log.clear( );
-			const bool restored = model.restore_defaults( page_t::video ) &&
-			                      game.m_variables[ "r_portal_use_pvs_optimization" ] == 0.0f &&
-			                      game.m_variables[ "save_screenshot" ] == 0.0f &&
-			                      game.m_variables[ "mat_antialias" ] == 4.0f &&
-			                      game.m_log.find( "mat_setvideomode" ) == std::string::npos && model.can_undo( ) &&
-			                      std::strcmp( model.undo_text( ), "Restored the defaults" ) == 0;
-			const bool undone = model.undo( ) && game.m_variables[ "r_portal_use_pvs_optimization" ] == 1.0f &&
-			                    game.m_variables[ "save_screenshot" ] == 1.0f && !model.can_undo( );
-
 			// say which part failed.
-			if( !( rows && reset && invert && restored && undone ) )
-				std::printf( "\n  rows=%d reset=%d invert=%d restored=%d undone=%d\n", rows, reset, invert, restored,
-				             undone );
+			if( !( rows && ends && reset && invert ) )
+				std::printf( "\n  rows=%d ends=%d reset=%d invert=%d\n", rows, ends, reset, invert );
 
-			return rows && reset && invert && restored && undone;
+			return rows && ends && reset && invert;
 		}
 
 		// Clear and Reset on key rows can be taken back, but never over
@@ -777,7 +729,7 @@ namespace p2sr::tests {
 			const std::uint32_t serial = model.undo_serial( );
 			const bool          undone = model.undo( ) && game.m_binds[ settings::key_named( "SPACE" ) ] == "+jump" &&
 			                    game.m_binds[ settings::key_named( "MWHEELDOWN" ) ] == "+jump" && !model.can_undo( ) &&
-			                    value_is( model, "Jump", "Space, Wheel Down" );
+			                    keys_are( model, "+jump", "Space, Wheel Down" );
 
 			// a key bound again after the clear keeps its new bind.
 			model.clear_key( jump );
@@ -796,8 +748,7 @@ namespace p2sr::tests {
 			                   row_of( model, "Jump" )->m_at_default && !row_of( model, "Restart" )->m_resettable;
 
 			// every action the game binds, and the client's Restart stays.
-			const bool restored = model.restore_defaults( page_t::controls ) &&
-			                      game.m_binds[ settings::key_named( "w" ) ] == "+forward" &&
+			const bool restored = model.restore_keys( ) && game.m_binds[ settings::key_named( "w" ) ] == "+forward" &&
 			                      game.m_binds[ settings::key_named( "TAB" ) ] == "+remote_view" &&
 			                      game.m_binds[ settings::key_named( "CTRL" ) ] == "+duck" &&
 			                      game.m_binds[ settings::key_named( "r" ) ] == "p2sr_restart" &&
@@ -819,7 +770,7 @@ namespace p2sr::tests {
 		    { "game options several commands", test_several_commands },
 		    { "game options held keys", test_held_keys },
 		    { "game options old commands", test_old_commands },
-		    { "game options keys on controls", test_keys_on_controls },
+		    { "game options key rows", test_key_rows },
 		    { "game options setting binds", test_setting_binds },
 		    { "game options your keys", test_key_jobs },
 		    { "game options your keys actions", test_key_job_actions },

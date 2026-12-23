@@ -135,6 +135,12 @@ namespace p2sr {
 		return policy;
 	}
 
+	// a value on the nearest step, for a slider's drag: a fixed step, else the size given.
+	inline double on_step( double value, const step_policy_t& policy, double size ) noexcept {
+		const double step = policy.m_rule == step_rule_t::fixed ? policy.m_size : size;
+		return std::round( value / step ) * step;
+	}
+
 	// the steps an event asks for: its direction at index, then whether Shift
 	// and Alt are down. 0 without a direction.
 	//   step(row.id, 1, ev.shift_key, ev.alt_key)

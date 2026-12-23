@@ -7,7 +7,7 @@
 #include "game_options/game_options_screen.h"
 #include "game_options/held_keys.h"
 #include "game_options/remembered_cvar.h"
-#include "settings/about_page.h"
+#include "settings/about_rows.h"
 #include "settings/feature_settings.h"
 #include "settings/held_values.h"
 #include "settings/menu_sounds.h"
@@ -37,12 +37,12 @@ namespace p2sr {
 		void install_custom_actions( );
 		void follow_places( );
 		void install_screen( );
-		void add_import_button( );
+		void add_import_row( );
 		void install_menu_sounds( );
-		void install_about_page( );  // after every other page; it shows the update check's answer
+		void install_about( );
 		void install_preload( );
 		void install_game_options( );
-		void install_custom_actions_page( );
+		void install_custom_actions_page( );  // before the page's document loads, which binds its model
 		void follow_held_keys( );
 		void add_commands( );
 
@@ -61,11 +61,15 @@ namespace p2sr {
 
 		// -- each row's menu: its values by place and its binds (settings_part.cpp) --
 
-		bool list_place( setting_id_t setting, std::size_t index, char* label, std::size_t size );
-		void edit_place( setting_id_t setting, std::int32_t index );
-		void bind_row( setting_id_t setting, settings::bind_kind_t kind );
-		bool bound_keys( setting_id_t setting, settings::bind_kind_t kind, char* keys, std::size_t size );
-		bool unbind_row( setting_id_t setting, settings::bind_kind_t kind );
+		// what a row's binds call it: the setting's name, or the game option's.
+		std::string row_name( setting_id_t row ) const;
+
+		std::uint32_t row_offers( setting_id_t row );
+		bool          list_place( setting_id_t setting, std::size_t index, char* label, std::size_t size );
+		void          edit_place( setting_id_t setting, std::int32_t index );
+		void          bind_row( setting_id_t setting, settings::bind_kind_t kind );
+		bool          bound_keys( setting_id_t setting, settings::bind_kind_t kind, char* keys, std::size_t size );
+		bool          unbind_row( setting_id_t setting, settings::bind_kind_t kind );
 
 		// -- the custom actions' steps, and the imports' (settings_part.cpp) --
 
@@ -152,16 +156,22 @@ namespace p2sr {
 		// -- the Session settings rows of the tools that act when used (settings_pages.cpp) --
 
 		bool add_tool_rows( );
+		bool add_savestates_row( );
+		bool add_editors_row( );
 		bool add_switch_rows( );
 		bool add_slot_rows( );
 		bool add_tool_row( settings::row_tool_t tool );
 
-		// Run mode: Switch to Practice on each section with practice-only rows, and the restart that
-		// changes instant savestates in Practice mode.
+		// Run mode: Switch to Practice on each page with practice-only rows.
 		void practice_headings( );
-		void savestate_heading( );
 		bool in_run_mode( ) const;
-		bool restart_savestates( );
+
+		// Instant savestates' row: the game started with them, and the restart that changes it.
+		bool instant_savestates( ) const;
+		bool can_restart( ) const;
+		void restart_savestates( std::int32_t );
+
+		void import_board_times( std::int32_t );
 
 		bool restart_segment( );
 		void toggle_noclip( std::int32_t );
@@ -206,13 +216,13 @@ namespace p2sr {
 		settings::SessionRows     m_session_rows{ m_client->config( ) };  // the Session settings panel's values
 		settings::SettingsScreen  m_settings{ m_client->config( ), m_client->ui( ) };
 		settings::MenuSounds      m_menu_sounds;
-		settings::AboutPage       m_about_page;  // the version and the client folder
+		settings::AboutRows       m_about;  // the version and the client folder
 		update_check::UpdateCheck m_update_check;
 		bool                      m_crosshair_lock{ true };  // off only for game tests
 		bool                      m_old_keys_moved{ };       // the old key settings became game binds this session
 
-		// the game's own options (video, audio, controls) as Settings pages;
-		// values, binds and the video mode come from the engine bridge.
+		// the game's own options on Settings' pages, and Keys & mouse; values,
+		// binds and the video mode come from the engine bridge.
 		game_options::GameOptionsScreen m_game_options;
 
 		// cl_fov, cl_viewmodelfov, fps_max, Render scale and Intensity across
@@ -240,7 +250,7 @@ namespace p2sr {
 		// the player's own values of what an armed snap or a custom action holds.
 		settings::HeldValues m_held_values;
 
-		// the player's own actions, bound on Controls, and their page; each step
+		// the player's own actions and their section of Keys & mouse; each step
 		// goes through Settings' and the game options' own models.
 		custom_actions::CustomActions     m_custom_actions;
 		custom_actions::CustomActionsPage m_custom_actions_page;

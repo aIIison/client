@@ -4,6 +4,7 @@
 #include "boards/playback.h"
 #include "challenge_mode/cm_screen.h"
 #include "coop/coop_lobby_screen.h"
+#include "custom_actions/custom_actions_page.h"
 #include "demos/demos_screen.h"
 #include "fullgame/fullgame_hud.h"
 #include "fullgame/fullgame_screen.h"
@@ -16,7 +17,6 @@
 #include "mods_screen.h"
 #include "menus/pause_screen.h"
 #include "practice/practice_screen.h"
-#include "settings/about_page.h"
 #include "settings/settings_screen.h"
 #include "triggers/trigger_tools.h"
 #include "triggers/triggers_page.h"
@@ -24,8 +24,6 @@
 #include <algorithm>
 
 namespace p2sr::mods {
-	static_assert( game_options::page_count == 3, "list every game options screen id below" );
-
 	const std::vector< std::string >& client_ids( ) {
 		static const std::vector< std::string > ids{
 		    // data models: a constant on the screen where it has one; the literals are models whose screens
@@ -43,8 +41,8 @@ namespace p2sr::mods {
 		    triggers::TriggersPage::model_name,
 		    triggers::TriggerTools::model_name,
 		    ModsScreen::model_name,
-		    settings::AboutPage::model_name,
 		    modpacks::ModpacksPage::model_name,
+		    custom_actions::CustomActionsPage::model_name,
 		    "cm",
 		    "menu",
 		    "game_options",
@@ -63,11 +61,7 @@ namespace p2sr::mods {
 		    triggers::TriggersPage::screen_id,
 		    triggers::TriggerTools::screen_id,
 		    ModsScreen::screen_id,
-		    settings::AboutPage::screen_id,
-		    modpacks::ModpacksPage::screen_id,
-		    game_options::GameOptionsScreen::screen_ids[ 0 ],
-		    game_options::GameOptionsScreen::screen_ids[ 1 ],
-		    game_options::GameOptionsScreen::screen_ids[ 2 ],
+		    game_options::GameOptionsScreen::screen_id,
 		};
 
 		return ids;

@@ -6,6 +6,7 @@
 #include "option_table.h"
 #include "settings/setting_binds.h"
 #include "settings/settings_keys.h"
+#include "settings/settings_layout.h"
 #include "text.h"
 
 #include <algorithm>
@@ -271,7 +272,7 @@ namespace p2sr::game_options {
 			m_bound_keys.resize( max_bound_keys );
 	}
 
-	// each command by its row's name on Controls, a setting bind with its section.
+	// each command by its row's name on Keys & mouse, a setting bind with its section.
 	bool GameOptionsModel::key_text( const std::string& command, key_text_t& named ) const {
 		for( std::size_t position = 0; option_at( position ) != no_option; ++position ) {
 			const std::size_t option = option_at( position );
@@ -298,11 +299,11 @@ namespace p2sr::game_options {
 		if( settings::number_bind( kind ) && settings::parse_value_pair( setting, pair ) )
 			setting = pair.m_name;
 
-		// a game option's section on its page, else the Settings row's.
-		const std::size_t option  = find( setting.c_str( ) );
-		const char*       section = nullptr;
-		if( valid( option ) )
-			section = options[ option ].m_section;
+		// a game option's section by the layout, else the Settings row's.
+		const settings::layout_section_t* shown   = nullptr;
+		const char*                       section = nullptr;
+		if( settings::find_layout_row( setting.c_str( ), &shown ) )
+			section = shown->m_label;
 		else if( m_sources.m_setting_section )
 			section = m_sources.m_setting_section( m_sources.m_context, setting.c_str( ) );
 
@@ -461,7 +462,7 @@ namespace p2sr::game_options {
 		const std::string command = key_command( index );
 		const std::string text    = std::string{ "Cleared the keys of " } + key_label_of( index );
 
-		const before_t before = values_now( );
+		const before_t before = binds_now( );
 		const bool     done   = unbind_command( command.c_str( ) );
 		keep_undo( before, text.c_str( ) );
 
@@ -535,7 +536,7 @@ namespace p2sr::game_options {
 		bool       done  = true;
 		if( std::any_of( key.m_jobs.begin( ), key.m_jobs.end( ), bound ) ) {
 			const std::string text   = std::string{ key_label( key.m_code ) } + " moved to " + key_label( code );
-			const before_t    before = values_now( );
+			const before_t    before = binds_now( );
 			done                     = move_binds( key, code );
 			keep_undo( before, text.c_str( ) );
 		}
@@ -589,7 +590,7 @@ namespace p2sr::game_options {
 		bool done = true;
 		if( command_on( key.m_code )[ 0 ] ) {
 			const std::string text   = std::string{ "Cleared " } + key_label( key.m_code );
-			const before_t    before = values_now( );
+			const before_t    before = binds_now( );
 			done                     = bind( key.m_code, "" );
 			keep_undo( before, text.c_str( ) );
 		}
@@ -618,7 +619,7 @@ namespace p2sr::game_options {
 
 		bool found{ };
 		for( std::int32_t code = 1; code < key_end; ++code ) {
-			// read the engine's bind when it is there: Controls may never have opened, so m_binds can still
+			// read the engine's bind when it is there: Keys & mouse may never have opened, so m_binds can still
 			// be empty.
 			const char* current = m_sources.m_binding ? m_sources.m_binding( m_sources.m_context, code )
 			                                          : command_on( code );

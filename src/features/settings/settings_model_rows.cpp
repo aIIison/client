@@ -11,8 +11,7 @@
 namespace p2sr::settings {
 	// -- headings --
 
-	// name is what heading buttons and pictures are set by: a client section's shown name, a mod's
-	// section's own.
+	// name is what a heading's button and note go by: a client section's id, a mod's section's own.
 	void SettingsModel::add_heading( row_kind_t kind, const char* label, const char* name, std::int32_t anchor ) {
 		if( m_count >= max_rows )
 			return;
@@ -24,16 +23,12 @@ namespace p2sr::settings {
 		row.m_anchor = anchor;
 		row.m_kind   = static_cast< std::int32_t >( kind );
 		copy_text( row.m_label, label );
+		copy_text( row.m_name, name );
 
-		// its button, its picture and its note.
+		// its button and its note.
 		for( const heading_button_t& button : m_buttons ) {
 			if( button.m_label[ 0 ] && std::strcmp( button.m_section, name ) == 0 )
 				copy_text( row.m_button, button.m_label );
-		}
-
-		for( const heading_image_t& image : m_images ) {
-			if( image.m_source[ 0 ] && std::strcmp( image.m_section, name ) == 0 )
-				copy_text( row.m_image, image.m_source );
 		}
 
 		if( m_heading_state )
@@ -72,54 +67,79 @@ namespace p2sr::settings {
 		return true;
 	}
 
-	bool SettingsModel::set_heading_image( const char* section, const char* source ) {
-		if( !section || !section[ 0 ] )
-			return false;
-
-		heading_image_t* free{ };
-
-		// it has one already: its picture changes.
-		for( heading_image_t& image : m_images ) {
-			if( image.m_source[ 0 ] && std::strcmp( image.m_section, section ) == 0 ) {
-				copy_text( image.m_source, source ? source : "" );
-				rebuild( );
-
-				return true;
-			}
-
-			if( !image.m_source[ 0 ] && !free )
-				free = &image;
-		}
-
-		// a new one, unless there is nothing to show.
-		if( !source || !source[ 0 ] )
-			return true;
-		if( !free )
-			return false;
-
-		copy_text( free->m_section, section );
-		copy_text( free->m_source, source );
+	void SettingsModel::set_row_image( const char* setting, const char* source ) {
+		m_image_setting = setting ? setting : "";
+		m_image_source  = source ? source : "";
 		rebuild( );
-
-		return true;
 	}
 
-	void SettingsModel::add_setting( setting_id_t setting, const setting_info_t& info ) {
+	// the row that opens and closes the rows after it.
+	void SettingsModel::add_fold( const std::string& section, const char* names, bool open ) {
 		if( m_count >= max_rows )
 			return;
 
-		// a tool's row hides while it has nothing to do.
-		const row_tool_t* tool = this->tool( setting );
-		if( tool && tool->m_shown && !tool->m_shown( tool->m_context ) )
+		// its section is the last one added.
+		const auto id  = fold_row_base + static_cast< setting_id_t >( m_section_count - 1 );
+		row_t&     row = m_rows[ m_count ];
+		row            = { };
+		row.m_id       = static_cast< std::int32_t >( id );
+		row.m_index    = static_cast< std::int32_t >( m_count++ );
+		row.m_anchor   = -1;
+		row.m_place    = -1;
+		row.m_kind     = static_cast< std::int32_t >( row_kind_t::fold );
+		row.m_type     = -1;
+		row.m_on       = open;
+
+		copy_text( row.m_name, section );
+		copy_text( row.m_label, "Advanced" );
+		copy_text( row.m_description, names ? names : "" );
+	}
+
+	// -- a setting's row --
+
+	void SettingsModel::add_listed( const listed_row_t& listed ) {
+		if( m_count >= max_rows )
 			return;
 
 		row_t& row   = m_rows[ m_count ];
 		row          = { };
-		row.m_id     = static_cast< std::int32_t >( setting );
+		row.m_id     = static_cast< std::int32_t >( listed.m_id );
 		row.m_index  = static_cast< std::int32_t >( m_count++ );
 		row.m_anchor = -1;
 		row.m_kind   = static_cast< std::int32_t >( row_kind_t::setting );
-		row.m_type   = static_cast< std::int32_t >( info.m_type );
+		row.m_slider = listed.m_shown_as == shown_as_t::slider || listed.m_shown_as == shown_as_t::advanced_slider;
+
+		// a game option, or a setting.
+		if( game_row( listed.m_id ) )
+			add_game_row( row, listed.m_id );
+		else
+			add_setting( row, listed.m_id, *m_config.info( listed.m_id ) );
+
+		if( row.m_changed )
+			mark_headings_changed( );
+	}
+
+	void SettingsModel::add_game_row( row_t& row, setting_id_t id ) {
+		m_game_rows->fill_row( option_of( id ), row );
+
+		// its values by place are those of the setting the client keeps it in.
+		const setting_id_t place = place_setting( id );
+		row.m_place              = place == invalid_setting ? -1 : static_cast< std::int32_t >( place );
+		row.m_menu               = offers( id, row.m_tag, sizeof( row.m_tag ) ) != 0;
+	}
+
+	setting_id_t SettingsModel::place_setting( setting_id_t row ) const {
+		if( !game_row( row ) )
+			return m_config.info( row ) ? row : invalid_setting;
+
+		const char* kept = m_game_rows ? m_game_rows->kept_setting( option_of( row ) ) : nullptr;
+		return kept ? m_config.find( kept ) : invalid_setting;
+	}
+
+	void SettingsModel::add_setting( row_t& row, setting_id_t setting, const setting_info_t& info ) {
+		const row_tool_t* tool = this->tool( setting );
+		row.m_type             = static_cast< std::int32_t >( info.m_type );
+		row.m_place            = static_cast< std::int32_t >( setting );
 		copy_text( row.m_label, info.m_label );
 		copy_text( row.m_description, info.m_description );
 
@@ -129,6 +149,12 @@ namespace p2sr::settings {
 
 		fill_value( row, setting, info );
 
+		// a value that goes back when the game restarts says so.
+		if( m_session && m_session->session( setting ) )
+			copy_text( row.m_mark, "This session" );
+		if( m_image_setting == info.m_name )
+			copy_text( row.m_image, m_image_source );
+
 		// its state replaces the note under it, and may lock it.
 		if( m_row_state ) {
 			char note[ sizeof( row.m_note ) ]{ };
@@ -137,17 +163,14 @@ namespace p2sr::settings {
 				copy_text( row.m_note, note );
 		}
 
-		// its menu, or a tool's buttons.
-		if( m_row_menu && !tool )
+		// its menu, or a tool's buttons; both when they stand beside its own switch.
+		if( m_row_menu && ( !tool || tool->m_beside ) )
 			row.m_menu = m_row_menu( m_row_menu_context, setting, row.m_tag, sizeof( row.m_tag ) ) != 0;
 		if( tool )
 			fill_tool( row, *tool );
 
 		// Reset shows only where it does something; a tool toggle has nothing to reset.
-		const bool resettable = !row.m_locked && !( tool && tool->m_state );
-		row.m_changed         = resettable && changed_from_default( setting );
-		if( row.m_changed )
-			mark_headings_changed( );
+		row.m_changed = !row.m_locked && !( tool && tool->m_state ) && changed_from_default( setting );
 	}
 
 	// the row's value as its control shows it.
@@ -180,8 +203,7 @@ namespace p2sr::settings {
 
 		case setting_type_t::choice: {
 			// the label the dropdown shows.
-			const char* label = choice_label( setting, current_choice( setting ) );
-			copy_text( row.m_value, label ? label : "" );
+			copy_text( row.m_value, choice_label( setting, current_choice( setting ) ) );
 			break;
 		}
 
@@ -206,10 +228,6 @@ namespace p2sr::settings {
 		row.m_minimum = static_cast< float >( info.m_minimum );
 		row.m_maximum = static_cast< float >( info.m_maximum );
 		copy_text( row.m_value, value_text( info, row.m_number ) );
-
-		const std::string minimum = value_text( info, info.m_minimum );
-		const std::string maximum = value_text( info, info.m_maximum );
-		std::snprintf( row.m_range, sizeof( row.m_range ), "%s to %s", minimum.c_str( ), maximum.c_str( ) );
 	}
 
 	// another key setting on the same key.
@@ -283,6 +301,13 @@ namespace p2sr::settings {
 	}
 
 	bool SettingsModel::changed_from_default( setting_id_t setting ) const {
+		// a game option's row says so itself.
+		if( game_row( setting ) && m_game_rows ) {
+			row_t row{ };
+			m_game_rows->fill_row( option_of( setting ), row );
+			return row.m_changed;
+		}
+
 		const setting_info_t* info = m_config.info( setting );
 		if( !info )
 			return false;
@@ -320,6 +345,17 @@ namespace p2sr::settings {
 			return 0;
 
 		tag[ 0 ] = '\0';
+
+		// a game option: two values for a key, and values by place where the client keeps it.
+		if( game_row( setting ) ) {
+			value_row_t         number{ };
+			const setting_id_t  kept     = place_setting( setting );
+			const bool          bindable = m_game_rows && m_game_rows->value_row( option_of( setting ), number );
+			const std::uint32_t places   = kept == invalid_setting ? 0 : offers( kept, tag, size ) & row_offer::places;
+
+			return places | ( bindable ? row_offer::value_bind : 0 );
+		}
+
 		return m_row_menu ? m_row_menu( m_row_menu_context, setting, tag, size ) : 0;
 	}
 
@@ -384,6 +420,12 @@ namespace p2sr::settings {
 	}
 
 	bool SettingsModel::on( setting_id_t setting ) const {
+		// a game option and an Advanced row have no setting: as they show.
+		if( game_row( setting ) || fold_row( setting ) ) {
+			const std::int32_t row = row_of_setting( setting );
+			return row >= 0 && m_rows[ static_cast< std::size_t >( row ) ].m_on;
+		}
+
 		const row_tool_t* tool = this->tool( setting );
 		return tool && tool->m_state ? tool->m_state( tool->m_context ) : stored( setting ) != 0.0;
 	}
@@ -395,7 +437,7 @@ namespace p2sr::settings {
 		if( !info || !tool )
 			return false;
 
-		return !tool->m_state && info->m_type == setting_type_t::toggle;
+		return !tool->m_state && !tool->m_beside && info->m_type == setting_type_t::toggle;
 	}
 
 	bool SettingsModel::tools_changed( ) const {
@@ -432,7 +474,11 @@ namespace p2sr::settings {
 		if( !tool->m_note )
 			return false;
 
+		// as the row shows it, cut to its length.
 		const char* note = tool->m_note( tool->m_context );
-		return std::strcmp( note ? note : "", row.m_note ) != 0;
+		char        shown[ sizeof( row.m_note ) ]{ };
+		copy_text( shown, note ? note : "" );
+
+		return std::strcmp( shown, row.m_note ) != 0;
 	}
 }

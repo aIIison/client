@@ -44,6 +44,11 @@ namespace p2sr::tests {
 			static_cast< fake_tool_t* >( context )->m_actions.push_back( action );
 		}
 
+		// savestates that miss something.
+		const char* savestates_need( void*, feature_t which ) {
+			return which == feature_t::savestates ? "Needs something" : nullptr;
+		}
+
 		// an undo there is only sometimes, with a note.
 		struct fake_undo_t {
 			bool        m_shown{ };
@@ -101,6 +106,23 @@ namespace p2sr::tests {
 			ok = ok && !model.act( config.find( "feature_pb_ghost" ), 0 );
 
 			return ok;
+		}
+
+		// a switch that only shows its state: no toggle (a key or a click on it) runs the tool, only its button does.
+		bool tool_button_only( Config& config, SettingsModel& model ) {
+			const auto restart = config.add( { "tool_restart", "client", "Practice", "Restart", "",
+			                                   setting_type_t::toggle, 0.0, 0.0, 1.0, nullptr } );
+
+			fake_tool_t tool;
+			row_tool_t  row{ "tool_restart", tool_on, tool_run, &tool };
+			row.m_labels[ 0 ] = "Restart to change";
+			row.m_button_only = true;
+
+			if( !model.set_row_tool( row ) || model.buttons_only( restart ) )
+				return false;
+
+			const bool still = !model.toggle( restart ) && tool.m_actions.empty( );
+			return still && model.act( restart, 0 ) && tool.m_actions.size( ) == 1;
 		}
 
 		// a text button with no switch: listed only while shown,
@@ -170,11 +192,42 @@ namespace p2sr::tests {
 			SettingsModel model( config );
 
 			return tool_switch_rows( config, model, tool ) && tool_button_row( config, model, undo ) &&
-			       tool_import_row( config, model, undo );
+			       tool_import_row( config, model, undo ) && tool_button_only( config, model );
+		}
+
+		// the row that brings instant savestates: locked in Run mode as the other practice rows, and never asking for
+		// what it brings itself, as the slot's row does.
+		bool test_instant_savestates_row( ) {
+			fake_client_t   client;
+			Config          config;
+			FeatureSettings rows;
+
+			FeatureSettings::sources_t sources = client.sources( );
+			sources.m_need                     = savestates_need;
+			if( !rows.install( config, sources ) )
+				return false;
+
+			const auto instant = config.add( { instant_savestates_row, "client", savestates_section, "Instant", "",
+			                                   setting_type_t::toggle, 0.0, 0.0, 1.0, nullptr } );
+			const auto slot    = config.add( { "savestate_slot", "client", savestates_section, "Slot", "",
+			                                   setting_type_t::integer, 1.0, 1.0, 9.0, nullptr } );
+			rows.rows_added( );
+
+			char       note[ 160 ]{ };
+			const bool locked = FeatureSettings::row_state( &rows, instant, note, sizeof( note ) );
+
+			client.m_mode      = run_mode_t::practice;
+			const bool open    = !FeatureSettings::row_state( &rows, instant, note, sizeof( note ) );
+			const bool quiet   = note[ 0 ] == '\0';
+			const bool slot_on = !FeatureSettings::row_state( &rows, slot, note, sizeof( note ) );
+			const bool asks    = text_is( note, "Needs something" );
+			rows.remove( );
+
+			return locked && open && quiet && slot_on && asks;
 		}
 
 		// a practice-only feature's tool row and tuning lock in Run
-		// mode with their values kept; each Settings section holding some
+		// mode with their values kept; each Settings page holding some
 		// gets a note, and Practice unlocks them.
 		bool test_practice_only_rows( ) {
 			fake_client_t   client;
@@ -202,11 +255,13 @@ namespace p2sr::tests {
 			ok = ok && !model.step( timescale, 1.0 ) && config.decimal( timescale ) == 0.5 && !model.toggle( noclip ) &&
 			     model.step( plain, 1.0 );
 
-			// every practice-only row is on the Session settings panel now,
-			// which hides them in Run mode: no Settings section gets the note.
+			// the Practice page says so once, under the first section with such rows.
 			const char* sections[ FeatureSettings::max_practice_sections ]{ };
-			ok = ok && rows.practice_sections( sections, FeatureSettings::max_practice_sections ) == 0;
+			ok = ok && rows.practice_sections( sections, FeatureSettings::max_practice_sections ) == 1;
 			char note[ 160 ]{ };
+			FeatureSettings::heading_state( &rows, tools_section, note, sizeof( note ) );
+			ok        = ok && note[ 0 ] != '\0';
+			note[ 0 ] = '\0';
 			FeatureSettings::heading_state( &rows, "Recorded partner", note, sizeof( note ) );
 			ok = ok && note[ 0 ] == '\0';
 
@@ -214,7 +269,7 @@ namespace p2sr::tests {
 			client.m_mode = run_mode_t::practice;
 			model.rebuild( );
 			char none[ 160 ]{ };
-			FeatureSettings::heading_state( &rows, "Recorded partner", none, sizeof( none ) );
+			FeatureSettings::heading_state( &rows, tools_section, none, sizeof( none ) );
 			ok = ok && !model.locked( timescale ) && !model.locked( wait ) && model.step( timescale, 1.0 ) &&
 			     config.decimal( timescale ) > 0.5 && none[ 0 ] == '\0';
 
@@ -663,7 +718,7 @@ namespace p2sr::tests {
 			     press_value( bind_kind_t::hold_first, pair, 40.0, false, value ) && value == 60.0;
 			ok = ok && !press_value( bind_kind_t::hold_on, pair, 40.0, true, value );
 
-			// as the Controls page names them.
+			// as the Keys & mouse page names them.
 			return ok && values_label( bind_kind_t::values, pair ) == "40 / 60" &&
 			       values_label( bind_kind_t::hold_second, pair ) == "60 while held, else 40" &&
 			       values_label( bind_kind_t::hold_first, pair ) == "40 while held, else 60";
@@ -1023,6 +1078,7 @@ namespace p2sr::tests {
 		    { "settings row toggle bind", test_toggle_bind },
 		    { "settings tool rows", test_tool_rows },
 		    { "settings practice-only rows", test_practice_only_rows },
+		    { "settings instant savestates row", test_instant_savestates_row },
 		    { "settings row plain rows", test_plain_rows },
 		    { "settings section places held", test_section_places_held },
 		    { "settings row places saved", test_places_saved },

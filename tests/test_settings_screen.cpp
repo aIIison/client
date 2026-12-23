@@ -1,6 +1,6 @@
 ﻿#include "config.h"
 #include "config_file.h"
-#include "settings/about_page.h"
+#include "settings/about_rows.h"
 #include "settings/feature_settings.h"
 #include "hud/hud.h"
 #include "settings/menu_sounds.h"
@@ -79,10 +79,10 @@ namespace p2sr::tests {
 		bool test_settings_sections( ) {
 			Config config;
 			add_settings_fixture( config );
-			config.add( { "fullgame_splits", "client", "Fullgame", "Split per chapter", "Splits per chapter.",
+			config.add( { "restart_early", "client", "Restarts", "Restart early", "Restarts behind the PB.",
 			              setting_type_t::toggle, 0.0, 0.0, 0.0, nullptr } );
 
-			// the client's keys are game binds on the Controls page: a
+			// the client's keys are game binds on Keys & mouse: a
 			// client key setting, like the old ones kept to move them there,
 			// is never listed.
 			config.add( { "restart_key", "client", "Challenge mode", "Restart", "An old key.", setting_type_t::key,
@@ -90,11 +90,12 @@ namespace p2sr::tests {
 			settings::SettingsModel model( config );
 			model.rebuild( );
 
-			const bool pages = pages_outline( model ) == "timer:Timer & splits|hud:HUD & crosshair|general:General|";
-			const bool first = model.page( ) == 0 && model.selected( ) == 0 &&
-			                   sections_outline( model ) == "0:Timer|1:Fullgame|" &&
+			const bool pages = pages_outline( model ) ==
+			                   "hud:HUD & crosshair|challenge_mode:Challenge mode|general:General|";
+			const bool first = model.page( ) == 0 && model.select_page( 1 ) && model.selected( ) == 0 &&
+			                   sections_outline( model ) == "0:Timer|1:Restarts|" &&
 			                   settings_outline( model ) ==
-			                       "0:Timer|2:Show the timer|2:Decimal places|0:Fullgame|2:Split per chapter|";
+			                       "0:Timer|2:Show the timer|2:Decimal places|0:Restarts|2:Restart early|";
 			const bool anchor = model.rows( )[ 0 ].m_anchor == 0 && model.rows( )[ 1 ].m_anchor == -1 &&
 			                    model.rows( )[ 3 ].m_anchor == 1 && model.sections( )[ 1 ].m_row == 3;
 
@@ -109,29 +110,29 @@ namespace p2sr::tests {
 			                   !model.spied( 0 ) && !model.spied( 2 ) && model.selected( ) == 0;
 
 			// another page starts at its top at once.
-			const bool hud = model.select_page( 1 ) && model.page( ) == 1 && model.selected( ) == 0 &&
+			const bool hud = model.select_page( 0 ) && model.page( ) == 0 && model.selected( ) == 0 &&
 			                 settings_outline( model ) == "0:HUD|2:HUD scale|" && model.jump_instant( ) &&
 			                 model.jump_section( ) == 0 && model.jump_serial( ) == serial + 2;
-			const bool out = !model.select_page( 3 ) && model.page( ) == 1;
+			const bool out = !model.select_page( 3 ) && model.page( ) == 0;
 
 			const bool mod = mods_page_lists_mods( config );
 
 			// a new section keeps the page by id and the highlight by name.
-			model.select_page( 0 );
+			model.select_page( 1 );
 			model.select( 1 );
-			config.add( { "timer_extra", "client", "Challenge mode", "Margin", "A margin.", setting_type_t::toggle, 0.0,
-			              0.0, 0.0, nullptr } );
+			config.add( { "timer_extra", "client", "Ghost", "Margin", "A margin.", setting_type_t::toggle, 0.0, 0.0,
+			              0.0, nullptr } );
 			model.rebuild( );
-			const bool kept = model.page( ) == 0 && model.selected( ) == 2 &&
-			                  sections_outline( model ) == "0:Timer|1:Challenge mode|2:Fullgame|" &&
+			const bool kept = model.page( ) == 1 && model.selected( ) == 2 &&
+			                  sections_outline( model ) == "0:Timer|1:Ghost|2:Restarts|" &&
 			                  settings_row( model, "Margin" ) && !settings_row( model, "Restart" );
 
 			// a setting found elsewhere: its page at once, its section, its row kept in view.
 			const setting_id_t scale    = config.find( "hud_scale" );
-			const bool         revealed = model.reveal( scale ) && model.page( ) == 1 && model.selected( ) == 0 &&
+			const bool         revealed = model.reveal( scale ) && model.page( ) == 0 && model.selected( ) == 0 &&
 			                      model.jump_instant( ) && settings_row( model, "HUD scale" ) &&
 			                      model.jump_row( ) == settings_row( model, "HUD scale" )->m_index &&
-			                      model.reveal( config.find( "fullgame_splits" ) ) && model.page( ) == 0 &&
+			                      model.reveal( config.find( "restart_early" ) ) && model.page( ) == 1 &&
 			                      model.selected( ) == 2 && model.reveal( config.find( "timer_digits" ) ) &&
 			                      model.selected( ) == 0 && !model.jump_instant( ) &&
 			                      !model.reveal( config.find( "restart_key" ) );
@@ -139,63 +140,41 @@ namespace p2sr::tests {
 			return pages && first && anchor && picked && spied && hud && mod && out && kept && revealed;
 		}
 
-		// the section a row of a setting's own section is shown under.
-		std::string section_shown( const char* name, const char* section ) {
-			const setting_info_t info{ name, "client", section, "A row", "", setting_type_t::toggle,
-			                           0.0,  0.0,      0.0,     nullptr };
-
-			return settings::shown_section( info );
-		}
-
-		// the layout: a feature's section moved whole, single rows
-		// moved out of a long one, and the page of each, with an unknown
-		// section on General.
+		// a row the layout names shows in its section there, any other in its own; a section the layout doesn't know
+		// is on General.
 		bool test_settings_layout( ) {
-			const bool moved = section_shown( "feature_funnel_into_portals", "Movement" ) == "Run" &&
-			                   section_shown( "guest_bookmarks", "Practice" ) == "Savestates & bookmarks" &&
-			                   section_shown( "guest_savestates", "Practice" ) == "Savestates & bookmarks" &&
-			                   section_shown( "feature_prevent_ehm", "Fixes" ) == "EHM" &&
-			                   section_shown( "ehm_slot", "Practice" ) == "EHM" &&
-			                   section_shown( "feature_triggers", "Triggers" ) == "Custom splits" &&
-			                   section_shown( "feature_pb_ghost", "Challenge mode" ) == "Challenge mode" &&
-			                   section_shown( "practice_other", "Practice" ) == "Practice tools" &&
-			                   section_shown( "feature_trigger_view", "Triggers" ) == "Trigger tools" &&
-			                   section_shown( "feature_shadow_cache", "Rendering" ) == "Rendering" &&
-			                   section_shown( "console_height", "Console" ) == "Console" &&
-			                   section_shown( "demo_name", "" ) == "General";
-			const bool paged =
-			    settings::section_page( "Custom splits" ) == 0 && settings::section_page( "Practice tools" ) == 1 &&
-			    settings::section_page( "Crosshair" ) == 2 && settings::section_page( "Leaderboards" ) == 3 &&
-			    settings::section_page( "Fixes" ) == 4 && settings::section_page( "Frame rate & latency" ) == 4 &&
-			    settings::section_page( "Loading" ) == 4 &&
-			    settings::section_page( "Console" ) == settings::general_page &&
-			    settings::section_page( "Something new" ) == settings::general_page &&
-			    settings::section_page( nullptr ) == settings::general_page;
-			const bool order = settings::section_rank( "Timer" ) < settings::section_rank( "Fullgame" ) &&
-			                   settings::section_rank( "Updates" ) < settings::section_rank( "Something new" ) &&
-			                   std::string( settings::layout_pages[ settings::mods_page ].m_id ) == "mods" &&
-			                   settings::layout_pages[ settings::mods_page ].m_game;
+			setting_info_t info{ "feature_pb_ghost",
+			                     "client",
+			                     "Challenge mode",
+			                     "A row",
+			                     "",
+			                     setting_type_t::toggle,
+			                     0.0,
+			                     0.0,
+			                     0.0,
+			                     nullptr };
+			const bool     named = settings::shown_section( info ) == std::string( "Ghost" ) &&
+			                   settings::shown_page( info ) == settings::challenge_mode_page;
 
-			// the navigation: the game's pages first, the client's by use, About last,
-			// a page nobody named just before it, and every list page in it; the
-			// Session settings panel's page is in no navigation.
-			const auto rank = []( const char* id ) { return settings::nav_rank( id ); };
-			const bool nav  = rank( "video" ) < rank( "audio" ) && rank( "audio" ) < rank( "controls" ) &&
-			                 rank( "controls" ) < rank( "hud" ) && rank( "hud" ) < rank( "timer" ) &&
-			                 rank( "timer" ) < rank( "demos" ) && rank( "demos" ) < rank( "practice" ) &&
-			                 rank( "practice" ) < rank( "triggers" ) && rank( "triggers" ) < rank( "custom_actions" ) &&
-			                 rank( "custom_actions" ) < rank( "performance" ) &&
-			                 rank( "performance" ) < rank( "mods" ) && rank( "mods" ) < rank( "modpacks" ) &&
-			                 rank( "modpacks" ) < rank( "general" ) && rank( "general" ) < rank( "about" ) &&
-			                 rank( "mod_settings" ) == rank( "about" ) && rank( "unknown page" ) == rank( "about" ) &&
-			                 rank( nullptr ) == rank( "about" );
-			bool listed = true;
+			// one the panel alone has.
+			info.m_name      = "guest_bookmarks";
+			const bool panel = settings::shown_section( info ) == std::string( settings::savestates_section );
 
-			for( const settings::layout_page_t& page : settings::layout_pages )
-				listed = listed && ( std::strcmp( page.m_id, settings::session_page_id ) == 0 ||
-				                     settings::nav_rank( page.m_id ) < settings::nav_count - 1 );
+			// new rows, in a section the layout has and in one it hasn't.
+			info.m_name       = "brand_new";
+			info.m_section    = "Console";
+			const bool joined = settings::shown_page( info ) == settings::general_page;
+			info.m_section    = "Something new";
+			const bool own    = settings::shown_section( info ) == std::string( "Something new" ) &&
+			                 settings::shown_page( info ) == settings::general_page;
+			info.m_section   = "";
+			const bool other = settings::shown_section( info ) == std::string( "Other" );
 
-			return moved && paged && order && nav && listed;
+			// labels are what the player reads, ids stay.
+			const bool labels = settings::section_label( "Quality" ) == std::string( "Graphics quality" ) &&
+			                    settings::section_label( "Something new" ) == std::string( "Something new" );
+
+			return named && panel && joined && own && other && labels;
 		}
 
 		// a popup kept on screen: under its button while it fits, else
@@ -264,16 +243,17 @@ namespace p2sr::tests {
 			add_settings_fixture( config );
 			settings::SettingsModel model( config );
 			model.rebuild( );
+			model.select_page( 1 );
 
 			const settings::row_t* shown  = settings_row( model, "Show the timer" );
 			const settings::row_t* digits = settings_row( model, "Decimal places" );
 			const bool             timer = shown && shown->m_on && std::strcmp( shown->m_value, "On" ) == 0 && digits &&
-			                   std::strcmp( digits->m_value, "3" ) == 0 &&
-			                   std::strcmp( digits->m_range, "0 to 3" ) == 0;
-			model.select_page( 1 );
+			                   std::strcmp( digits->m_value, "3" ) == 0 && digits->m_minimum == 0.0f &&
+			                   digits->m_maximum == 3.0f;
+			model.select_page( 0 );
 			const settings::row_t* scale = settings_row( model, "HUD scale" );
-			const bool             hud   = scale && std::strcmp( scale->m_value, "1" ) == 0 &&
-			                 std::strcmp( scale->m_range, "0.5 to 2" ) == 0;
+			const bool             hud = scale && std::strcmp( scale->m_value, "1" ) == 0 && scale->m_minimum == 0.5f &&
+			                 scale->m_maximum == 2.0f;
 			model.select_page( 2 );
 			const settings::row_t* name    = settings_row( model, "Demo name" );
 			const bool             general = name && std::strcmp( name->m_value, "run" ) == 0;
@@ -380,7 +360,7 @@ namespace p2sr::tests {
 			const setting_info_t* rate_info = config.info( rate );
 			ok = ok && rate_info && rate_info->m_type == setting_type_t::integer && rate_info->m_maximum == 1000.0 &&
 			     std::strcmp( rate_info->m_section, "Rendering" ) == 0 &&
-			     std::strcmp( config.info( ghost )->m_description, "Race the run your splits compare against." ) == 0;
+			     std::strcmp( config.info( ghost )->m_description, "Races the run you compare against." ) == 0;
 
 			// each switch with the settings it belongs to.
 			ok = ok && std::strcmp( config.info( ghost )->m_section, "Challenge mode" ) == 0 &&
@@ -430,7 +410,7 @@ namespace p2sr::tests {
 
 			// a row that couldn't start: locked, with why.
 			model.reveal( config.find( "feature_auto_demos" ) );
-			const settings::row_t* demos = settings_row( model, "Auto demos" );
+			const settings::row_t* demos = settings_row( model, "Record every attempt" );
 			ok                           = ok && demos && demos->m_locked &&
 			     std::strcmp( demos->m_note, "Unavailable: the demo hook wasn't found" ) == 0 &&
 			     !model.toggle( config.find( "feature_auto_demos" ) );
@@ -450,17 +430,13 @@ namespace p2sr::tests {
 			return ok;
 		}
 
-		bool feature_rows_approved( Config& config, feature_client_t& client, settings::SettingsModel& model ) {
-			settings::FeatureSettings& rows = client.m_rows;
+		bool feature_rows_approved( const Config& config, settings::SettingsModel& model ) {
 
 			// rows approved for runs have no note: the portal gun's shadow
 			// (on Video) and the performance fixes.
-			settings::SettingsModel video( config, true );
-			video.set_row_state( &settings::FeatureSettings::row_state, &rows );
-			const settings::row_t* shadow =
-			    video.show_page( "video" ) ? settings_row( video, "No shadows on the portal gun" ) : nullptr;
-			bool ok = shadow && !shadow->m_locked && !shadow->m_note[ 0 ] &&
-			          !model.reveal( config.find( "feature_no_viewmodel_shadow" ) );
+			model.reveal( config.find( "feature_no_viewmodel_shadow" ) );
+			const settings::row_t* shadow = settings_row( model, "No shadows on the portal gun" );
+			bool                   ok     = shadow && !shadow->m_locked && !shadow->m_note[ 0 ];
 			model.reveal( config.find( "performance_rendering" ) );
 			const settings::row_t* cache = settings_row( model, "Faster rendering" );
 			ok                           = ok && cache && !cache->m_locked && !cache->m_note[ 0 ] &&
@@ -531,7 +507,7 @@ namespace p2sr::tests {
 			rows.lock_section( "Crosshair", note );
 			model.reveal( crosshair );
 			model.reveal( arm_id );
-			const settings::row_t* crosshair_row = settings_row( model, "Custom crosshair" );
+			const settings::row_t* crosshair_row = row_of( model, crosshair );
 			const settings::row_t* arm_row       = settings_row( model, "Arm length" );
 			char                   heading_note[ 96 ]{ };
 			char                   other_note[ 96 ]{ };
@@ -546,7 +522,7 @@ namespace p2sr::tests {
 			          model.toggle( ghost );
 			rows.lock_section( nullptr, nullptr );
 			model.rebuild( );
-			crosshair_row = settings_row( model, "Custom crosshair" );
+			crosshair_row = row_of( model, crosshair );
 			ok            = ok && crosshair_row && !crosshair_row->m_locked && !rows.section_lock( arm_id ) &&
 			     model.set_value( arm_id, "9" ) && config.integer( arm_id ) == 9;
 
@@ -565,8 +541,7 @@ namespace p2sr::tests {
 			settings::SettingsModel model( config );
 			model.set_row_state( &settings::FeatureSettings::row_state, &client.m_rows );
 
-			const bool all = feature_rows_edit( config, client, model ) &&
-			                 feature_rows_approved( config, client, model ) &&
+			const bool all = feature_rows_edit( config, client, model ) && feature_rows_approved( config, model ) &&
 			                 feature_group_rows( config, client, model ) &&
 			                 feature_section_lock( config, client, model );
 			client.m_rows.remove( );
@@ -722,7 +697,7 @@ namespace p2sr::tests {
 			const bool whole = model.set_value( digits, "-3" ) && config.integer( digits ) == 0 &&
 			                   model.set_value( digits, "2.6" ) && config.integer( digits ) == 3;
 
-			model.select_page( 1 );
+			model.reveal( scale );
 			const settings::row_t* row = settings_row( model, "HUD scale" );
 
 			return typing && enter && left && partial && decimal && whole && row &&
@@ -946,34 +921,33 @@ namespace p2sr::tests {
 			return defaults && off && volume && refused && unlisted && removed;
 		}
 
-		// Settings > About shows the client's version and folder, joins
-		// the navigation once even when installed again, and its document
-		// binds both.
+		// General's About shows the client's version and folder as rows, added once even when installed again.
 		bool test_settings_about( ) {
 			Ui                       ui;
 			Config                   config;
 			settings::SettingsScreen screen( config, ui );
-			settings::AboutPage      about;
+			settings::AboutRows      about;
 
-			if( !screen.install( ) || !about.install( ui, screen, version( ), "C:/Programs/P2SR Client" ) )
+			const char* folder = "C:/Programs/P2SR Client";
+			if( !screen.install( ) || !about.install( config, screen, version( ), folder ) )
 				return false;
 
-			// the page shows both, and is added once.
-			const bool shown = std::strcmp( about.version( ), ( std::string{ "Version " } + version( ) ).c_str( ) ) ==
-			                       0 &&
-			                   std::strcmp( about.folder( ), "C:/Programs/P2SR Client" ) == 0;
-			const bool page = screen.page_count( ) == 1 && std::strcmp( screen.pages( )[ 0 ].m_id, "about" ) == 0 &&
-			                  std::strcmp( screen.pages( )[ 0 ].m_label, "About" ) == 0;
-			const bool again = about.install( ui, screen, version( ), "" ) && screen.page_count( ) == 1;
+			// both are kept, and the rows are General's.
+			const bool shown = std::string( about.version( ) ) == std::string{ "P2SR Client " } + version( ) &&
+			                   std::strcmp( about.folder( ), folder ) == 0;
+			screen.show_list_page( 0 );
+			const bool page = screen.model( ).page_count( ) == 1 &&
+			                  settings_outline( screen.model( ) ).find( "0:About|2:P2SR Client " ) != std::string::npos;
+
+			const std::size_t rows = *screen.model( ).row_count( );
+			const bool again = about.install( config, screen, version( ), "" ) && *screen.model( ).row_count( ) == rows;
 			about.remove( );
 
-			// its document binds them.
-			const std::string document = read_text( fixture_path( "../src/ui/screens/settings/about.rml" ) );
-			const bool        bound    = document.find( "data-model=\"about\"" ) != std::string::npos &&
-			                   document.find( "{{ version }}" ) != std::string::npos &&
-			                   document.find( "{{ folder }}" ) != std::string::npos;
+			if( !( shown && page && again ) )
+				std::printf( "\n  shown=%d page=%d again=%d (%s, %s)\n", shown, page, again, about.version( ),
+				             settings_outline( screen.model( ) ).c_str( ) );
 
-			return shown && page && again && bound;
+			return shown && page && again;
 		}
 
 		// picking a sub-section jumps there, and Page Up and Down walk over the pages' ends.
@@ -1015,9 +989,8 @@ namespace p2sr::tests {
 		bool documents_list_subsections( ) {
 			bool listed = true;
 
-			for( const char* path :
-			     { "../src/ui/screens/game_options/game_options.rml", "../src/ui/screens/triggers/triggers.rml",
-			       "../src/ui/screens/modpacks/modpacks.rml" } ) {
+			for( const char* path : { "../src/ui/screens/game_options/game_options.rml",
+			                          "../src/ui/screens/triggers/triggers.rml", "../src/ui/screens/mods/mods.rml" } ) {
 				const std::string document = read_text( fixture_path( path ) );
 				listed                     = listed && document.find( "nav-sections" ) != std::string::npos &&
 				         document.find( "subsection" ) != std::string::npos &&

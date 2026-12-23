@@ -1,9 +1,8 @@
-// the Custom actions page: its list, what its editor shows, opening and keys.
+// Custom actions on Keys & mouse: the list, what its editor shows, and Escape.
 #include "custom_actions_page.h"
 
 #include "callback.h"
 #include "elements/number_steps.h"
-#include "screen_input.h"
 #include "settings/settings_keys.h"
 #include "text.h"
 
@@ -16,9 +15,6 @@
 
 namespace p2sr::custom_actions {
 	namespace {
-		// the sub-section the search's results are in.
-		constexpr std::int32_t your_actions{ 0 };
-
 		// the tables as the screen reads them.
 		const ui_field_t action_fields[]{
 		    { "index", ui_value_t::integer, offsetof( action_row_t, m_index ), 0 },
@@ -47,53 +43,6 @@ namespace p2sr::custom_actions {
 		    { "label", ui_value_t::text, offsetof( pick_row_t, m_label ), sizeof( pick_row_t::m_label ) },
 		    { "where", ui_value_t::text, offsetof( pick_row_t, m_where ), sizeof( pick_row_t::m_where ) },
 		};
-
-		// "2 settings", "1 setting".
-		std::string counted( std::size_t count, const char* one, const char* more ) {
-			return std::to_string( count ) + ( count == 1 ? one : more );
-		}
-
-		// "2 settings, 1 key remap and a game action".
-		std::string steps_text( const action_t& action ) {
-			const std::size_t actions = game_action_count( action );
-			std::size_t       remaps{ };
-			for( const step_t& step : action.m_steps ) {
-				if( step.m_kind == step_kind_t::key_remap )
-					++remaps;
-			}
-
-			std::vector< std::string > parts;
-			const std::size_t          settings = action.m_steps.size( ) - actions - remaps;
-			if( settings > 0 )
-				parts.push_back( counted( settings, " setting", " settings" ) );
-			if( remaps > 0 )
-				parts.push_back( counted( remaps, " key remap", " key remaps" ) );
-			if( actions > 0 )
-				parts.push_back( "a game action" );
-			if( parts.empty( ) )
-				return "no steps yet";
-
-			// "and" before the last one, a comma before the others.
-			std::string text = parts[ 0 ];
-			for( std::size_t index = 1; index < parts.size( ); ++index ) {
-				text += index + 1 == parts.size( ) ? " and " : ", ";
-				text += parts[ index ];
-			}
-
-			return text;
-		}
-
-		// "While held · 2 settings and a game action · Only in Coop".
-		std::string summary_of( const action_t& action ) {
-			std::string summary = std::string{ mode_label( action.m_mode ) } + " \xC2\xB7 " + steps_text( action );
-
-			char tag[ 96 ]{ };
-			settings::condition_tag( action.m_condition, tag, sizeof( tag ) );
-			if( tag[ 0 ] )
-				summary += std::string{ " \xC2\xB7 Only in " } + tag;
-
-			return summary;
-		}
 
 		// a number's range, as Settings' rows show it: "45 to 140".
 		std::string range_of( const step_row_t& row ) {
@@ -126,11 +75,7 @@ namespace p2sr::custom_actions {
 		if( m_model == invalid_model )
 			return false;
 
-		bool bound = bind_model( );
-		if( sources.m_settings )
-			bound = bound && add_to_settings( *sources.m_settings );
-
-		bound = bound && ui.add_screen( screen_id, document );
+		const bool bound = bind_model( );
 		publish( );
 
 		return bound;
@@ -159,7 +104,6 @@ namespace p2sr::custom_actions {
 		bind.value( "keys", m_keys );
 		bind.value( "note", m_note );
 		bind.value( "pick_query", m_query );
-		bind.value( "status", m_status );
 		bind_events( bind );
 
 		set_menu_source( );
@@ -192,13 +136,6 @@ namespace p2sr::custom_actions {
 		bind.event< &CustomActionsPage::search >( "pick_search" );
 		bind.event< &CustomActionsPage::pick >( "pick" );
 		bind.event( "remap_captured", member_callback< &CustomActionsPage::captured > );
-
-		bind.event< &CustomActionsPage::key >( "key" );
-		bind.event< &CustomActionsPage::close >( "close" );
-
-		// the rows' values and the keys, as they are when the page shows (back from Controls with a new
-		// key, too).
-		bind.event< &CustomActionsPage::refresh >( "opened" );
 	}
 
 	void CustomActionsPage::captured( const char* const* arguments, std::size_t count ) {
@@ -232,66 +169,31 @@ namespace p2sr::custom_actions {
 		return done;
 	}
 
-	// -- in Settings' navigation and search --
+	// -- in Settings' search --
 
-	bool CustomActionsPage::add_to_settings( settings::SettingsScreen& settings ) {
-		if( !settings.bind_navigation( m_model ) || !settings.bind_search( m_model ) )
-			return false;
-		if( !settings.add_page( page_id, title, screen_id ) || !settings.set_page_sections( page_id, section_count ) )
-			return false;
-
-		settings::search_source_t search{ };
-		search.m_entries = member_callback< &CustomActionsPage::search_entries >;
-		search.m_show    = member_callback< &CustomActionsPage::show_result >;
-		search.m_context = this;
-
-		return settings.add_search_source( page_id, search );
-	}
-
-	// the search finds New action and each action by its name.
-	void CustomActionsPage::search_entries( settings::search_add_fn_t add, void* sink ) const {
-		settings::search_entry_t making{ };
+	void CustomActionsPage::search_entries( std::int32_t section, settings::search_add_fn_t add, void* sink ) const {
+		settings::search_entry_t entry{ };
+		entry.m_section       = "Custom actions";
+		entry.m_section_index = section;
 
 		// the button that makes one, then every action.
-		making.m_label = "New action";
-		making.m_description =
-		    "Make your own action out of settings, game options and one game action, then bind it on "
-		    "Controls.";
-		making.m_section       = title;
-		making.m_keywords      = "custom actions bind";
-		making.m_section_index = your_actions;
-		making.m_item          = -1;
-		add( sink, making );
+		entry.m_label       = "New action";
+		entry.m_description = "Changes settings, holds a game action or remaps a key, with one key.";
+		entry.m_keywords    = "custom actions bind";
+		add( sink, entry );
 
+		entry.m_keywords = nullptr;
 		for( std::size_t index = 0; index < m_count; ++index ) {
-			settings::search_entry_t entry{ };
-			entry.m_label         = m_rows[ index ].m_name;
-			entry.m_description   = m_rows[ index ].m_summary;
-			entry.m_section       = title;
-			entry.m_section_index = your_actions;
-			entry.m_item          = static_cast< std::int32_t >( index );
+			entry.m_label       = m_rows[ index ].m_name;
+			entry.m_description = m_rows[ index ].m_summary;
+			entry.m_item        = static_cast< std::int32_t >( m_sources.m_actions->actions( )[ index ].m_id );
 			add( sink, entry );
 		}
 	}
 
-	bool CustomActionsPage::show_result( std::int32_t section, std::int32_t item ) {
-		const std::int32_t index = page_index( );
-		if( index < 0 || !m_sources.m_settings->show( index, section ) )
-			return false;
-		if( item >= 0 && m_edit_index != item )
-			edit( static_cast< std::size_t >( item ) );
-
-		return true;
-	}
-
 	void CustomActionsPage::remove( ) {
-		if( m_model != invalid_model ) {
-			if( m_sources.m_settings )
-				m_sources.m_settings->unbind_navigation( m_model );
-
-			m_sources.m_ui->close( screen_id );
+		if( m_model != invalid_model )
 			m_sources.m_ui->destroy_model( m_model );
-		}
 
 		m_model   = invalid_model;
 		m_count   = 0;
@@ -350,12 +252,7 @@ namespace p2sr::custom_actions {
 		if( m_confirm >= static_cast< std::int32_t >( m_count ) )
 			m_confirm = -1;
 
-		m_full = actions.size( ) >= CustomActions::max_actions;
-
-		const std::size_t count = actions.size( );
-
-		// the page's own texts.
-		std::snprintf( m_status, sizeof( m_status ), count == 1 ? "%zu action" : "%zu actions", count );
+		m_full   = actions.size( ) >= CustomActions::max_actions;
 		m_serial = m_sources.m_actions->serial( );
 		publish_editor( );
 		m_sources.m_ui->dirty_all( m_model );
@@ -371,6 +268,36 @@ namespace p2sr::custom_actions {
 			keys = m_sources.m_keys( m_sources.m_context, action_bind( action.m_id ).c_str( ) );
 
 		copy_text( row.m_keys, keys.empty( ) ? "No key" : keys.c_str( ) );
+	}
+
+	// "Field of view 60, Sensitivity 0.2, Duck. While held, only in Coop."
+	std::string CustomActionsPage::summary_of( const action_t& action ) const {
+		std::string summary;
+		for( const step_t& step : action.m_steps ) {
+			step_view_t view{ };
+			show_step( step, view );
+
+			// a switch says its state, a number or a choice its value; a game action and a remap their names.
+			const auto kind = static_cast< value_kind_t >( view.m_kind );
+			const bool held = kind == value_kind_t::game_action || kind == value_kind_t::key_remap;
+
+			summary += summary.empty( ) ? "" : ", ";
+			summary += view.m_label;
+			if( !held )
+				summary += std::string{ " " } + view.m_value;
+		}
+
+		if( summary.empty( ) )
+			summary = "No steps yet";
+
+		summary += std::string{ ". " } + mode_label( action.m_mode );
+
+		char where[ 96 ]{ };
+		settings::condition_tag( action.m_condition, where, sizeof( where ) );
+		if( where[ 0 ] )
+			summary += std::string{ ", only in " } + where;
+
+		return summary + ".";
 	}
 
 	void CustomActionsPage::publish_editor( ) {
@@ -408,7 +335,7 @@ namespace p2sr::custom_actions {
 			publish_picks( );
 	}
 
-	// "Mouse wheel up does Jump": the key as people name it, the action as Controls does.
+	// "Mouse wheel up does Jump": the key as people name it, the action as its row does.
 	void CustomActionsPage::show_remap( const step_t& step, step_view_t& view ) const {
 		const char*       key   = settings::key_display_name( settings::key_named( step.m_row.c_str( ) ) );
 		const step_row_t* shown = find_row( m_step_rows, step_kind_t::game_action, step.m_value );
@@ -575,83 +502,40 @@ namespace p2sr::custom_actions {
 			m_sources.m_ui->dirty( m_model, "confirm" );
 	}
 
-	// -- opening, closing and keys --
+	// -- opening an action, and Escape --
 
-	bool CustomActionsPage::open( ) {
-		if( m_model == invalid_model || !m_sources.m_settings )
-			return false;
-
-		const std::int32_t index = page_index( );
-		return index >= 0 && m_sources.m_settings->show( index );
-	}
-
-	bool CustomActionsPage::show_action( std::uint32_t id ) {
+	bool CustomActionsPage::show_action( std::int32_t id ) {
 		const std::vector< action_t >& actions = m_sources.m_actions->actions( );
-		std::size_t                    index{ };
+		const auto                     wanted  = static_cast< std::uint32_t >( id );
+		if( id == 0 || m_editing == wanted )
+			return true;
 
-		while( index < actions.size( ) && actions[ index ].m_id != id )
-			++index;
+		for( std::size_t index = 0; index < actions.size( ); ++index ) {
+			if( actions[ index ].m_id == wanted )
+				return edit( index );
+		}
 
-		if( index >= actions.size( ) || !open( ) )
+		return false;
+	}
+
+	bool CustomActionsPage::escape( ) {
+		if( m_menu.showing( ) ) {
+			m_menu.close( );
+		}
+		else if( m_picking || m_remap_capture ) {
+			close_picker( );
+		}
+		else if( m_confirm >= 0 ) {
+			cancel_delete( );
+		}
+		else if( m_editing ) {
+			m_editing = 0;
+			publish( );
+		}
+		else {
 			return false;
-
-		return m_editing == id || edit( index );
-	}
-
-	void CustomActionsPage::close( ) {
-		m_menu.close( );
-		end_remap( );
-		m_picking = false;
-		m_confirm = -1;
-
-		if( m_model != invalid_model )
-			m_sources.m_ui->close( screen_id );
-	}
-
-	void CustomActionsPage::key( std::int32_t key ) {
-		settings::SettingsScreen* settings = m_sources.m_settings;
-		if( key == ui_key::escape ) {
-			if( settings && settings->search( ).searching( ) )
-				settings->end_search( );
-			else if( m_picking || m_remap_capture )
-				close_picker( );
-			else if( m_confirm >= 0 )
-				cancel_delete( );
-			else if( m_editing ) {
-				m_editing = 0;
-				publish( );
-			}
-			else
-				close( );
-
-			return;
 		}
 
-		if( key == ui_key::page_up || key == ui_key::page_down )
-			turn( key == ui_key::page_up ? -1 : 1 );
-	}
-
-	std::int32_t CustomActionsPage::page_index( ) const noexcept {
-		const settings::SettingsScreen* settings = m_sources.m_settings;
-		for( std::size_t index = 0; settings && index < settings->page_count( ); ++index ) {
-			if( std::strcmp( settings->pages( )[ index ].m_id, page_id ) == 0 )
-				return static_cast< std::int32_t >( index );
-		}
-
-		return -1;
-	}
-
-	void CustomActionsPage::turn( std::int32_t direction ) {
-		settings::SettingsScreen* settings = m_sources.m_settings;
-		if( !settings )
-			return;
-
-		const std::int32_t section = settings->subsection( m_model ) + direction;
-		if( section >= 0 && section < section_count ) {
-			settings->set_subsection( m_model, section );
-			return;
-		}
-
-		settings->turn_from( page_id, direction );
+		return true;
 	}
 }

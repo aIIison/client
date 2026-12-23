@@ -61,15 +61,14 @@ namespace p2sr {
 
 		// the old boards when the new ones are away, on by default.
 		setting_info_t fallback{ };
-		fallback.m_name    = "leaderboard_old_fallback";
-		fallback.m_owner   = "client";
-		fallback.m_section = "Leaderboards";
-		fallback.m_label   = "Use the old boards when offline";
-		fallback.m_description =
-		    "When the boards can't be reached, read single player times and demos from board.portal2.sr instead.";
-		fallback.m_type    = setting_type_t::toggle;
-		fallback.m_default = 1;
-		m_fallback_setting = config.add( fallback );
+		fallback.m_name        = "leaderboard_old_fallback";
+		fallback.m_owner       = "client";
+		fallback.m_section     = "Leaderboards";
+		fallback.m_label       = "Use the old boards when offline";
+		fallback.m_description = "For single player times and demos.";
+		fallback.m_type        = setting_type_t::toggle;
+		fallback.m_default     = 1;
+		m_fallback_setting     = config.add( fallback );
 
 		// how much disk the demos may take.
 		setting_info_t limit{ };
@@ -77,7 +76,7 @@ namespace p2sr {
 		limit.m_owner         = "client";
 		limit.m_section       = "Leaderboards";
 		limit.m_label         = "Demo cache size (MB)";
-		limit.m_description   = "How much disk downloaded board demos may use; the least recently watched go first.";
+		limit.m_description   = "For downloaded demos. The ones watched longest ago go first.";
 		limit.m_type          = setting_type_t::integer;
 		limit.m_default       = default_cache_mb;
 		limit.m_minimum       = smallest_cache_mb;

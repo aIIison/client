@@ -18,10 +18,9 @@ namespace p2sr::tests {
 			rule_kind_t kind{ };
 			action_t    action{ };
 			if( !( parse_kind( "fly", kind, true ) && kind == rule_kind_t::crouch_fly && !parse_kind( "fly", kind ) &&
-			       parse_kind( "crouch_fly", kind ) &&
-			       std::strcmp( sar_kind_name( rule_kind_t::crouch_fly ), "fly" ) == 0 &&
-			       parse_action( "force_start", action ) && action == action_t::force_start &&
-			       !parse_action( "jump", action ) && kind_name( rule_kind_t::count ) == nullptr ) )
+			       parse_kind( "crouch_fly", kind ) && parse_action( "force_start", action ) &&
+			       action == action_t::force_start && !parse_action( "jump", action ) &&
+			       kind_name( rule_kind_t::count ) == nullptr ) )
 				return false;
 
 			return format_decimal( 0.031f ) == "0.031" && format_decimal( -10272.05f ) == "-10272.05" &&

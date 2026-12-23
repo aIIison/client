@@ -54,10 +54,11 @@ namespace p2sr::tests {
 			                   run_search( search, pages, "hud nothing" ).empty( );
 
 			// a page without rows of its own is found by its name.
-			const bool page  = run_search( search, pages, "trig" ) == "0:Triggers|2:Open the Triggers page|";
-			const bool every = run_search( search, pages, "e" )
-			                           .rfind( "0:Client|1:Timer|2:Show the timer|2:Decimal places|1:HUD|", 0 ) == 0 &&
-			                   search_outline( search ).find( "0:Video|" ) != std::string::npos;
+			const bool page = run_search( search, pages, "trig" ) == "0:Triggers|2:Open the Triggers page|";
+			const bool every =
+			    run_search( search, pages, "e" ).rfind( "0:Client|1:HUD|2:HUD scale|1:Timer|2:Show the timer|", 0 ) ==
+			        0 &&
+			    search_outline( search ).find( "0:Video|" ) != std::string::npos;
 
 			// nothing matches: still searching, no results.
 			const bool none = run_search( search, pages, "nothing like this" ).empty( ) && search.searching( ) &&
@@ -201,10 +202,9 @@ namespace p2sr::tests {
 			add_settings_fixture( config );
 			settings::SettingsScreen screen( config, ui );
 
-			if( !screen.install( ) || !screen.open( ) )
-				return false;
-
 			const setting_id_t timer = config.find( "timer_visible" );
+			if( !screen.install( ) || !screen.open( ) || !screen.model( ).reveal( timer ) )
+				return false;
 
 			config.set_toggle( timer, false );
 			const bool live = row_on( screen, timer ) == 0;
@@ -258,7 +258,7 @@ namespace p2sr::tests {
 			const bool opened = !screen.open_result( 0 ) && screen.open_result( 2 ) && !screen.search( ).searching( ) &&
 			                    screen.highlight( ) == scale &&
 			                    settings_outline( screen.model( ) ) == "0:HUD|2:HUD scale|" &&
-			                    screen.model( ).page( ) == 1 && screen.model( ).jump_row( ) == 1;
+			                    screen.model( ).page( ) == 0 && screen.model( ).jump_row( ) == 1;
 
 			// a page's match: its source shows it.
 			screen.set_query( "brightness" );
@@ -319,9 +319,8 @@ namespace p2sr::tests {
 			                    !model.toggle( compare ) && model.reset( compare ) &&
 			                    std::strcmp( row.m_value, "Personal best" ) == 0;
 
-			const bool list = model.choice_count( compare ) == 3 &&
-			                  std::strcmp( model.choice_label( compare, 1 ), "Sum of best" ) == 0 &&
-			                  !model.choice_label( compare, 3 ) && model.choice_count( invalid_setting ) == 0;
+			const bool list = model.choice_count( compare ) == 3 && model.choice_label( compare, 1 ) == "Sum of best" &&
+			                  model.choice_label( compare, 3 ).empty( ) && model.choice_count( invalid_setting ) == 0;
 			const bool chosen = model.choose( compare, 2 ) && std::strcmp( config.text( compare ), "none" ) == 0 &&
 			                    std::strcmp( row.m_value, "Nothing" ) == 0 && !model.choose( compare, 3 );
 

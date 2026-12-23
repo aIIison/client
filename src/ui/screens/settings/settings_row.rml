@@ -1,16 +1,18 @@
 <!--
 	Template for one row of a Settings list (p2sr-settings-row): a
-	page's heading (kind 0, a section or a mod), a mod's section heading
-	(kind 1), or a setting (kind 2) with its controls, its menu (Key and
-	conditions, features/settings/row_menu.h, whose places open the place
-	editor, settings/place_editor.h) and its Reset, then the room its values
-	by place unfold into (place-slot, ui/elements/place_slot.h). Inject it with an
-	inline template element whose src is p2sr-settings-row, inside a data-for
-	over rows named row, in an element bound to the settings model
-	(features/settings/settings_screen.h): the list's rows, and the client's
-	rows a game page shows after its own options (page_rows), so both are the
-	same rows. A colour row (row.colour) shows the theme's colour picker.
-	The document links this file, the dropdown, the colour picker and
+	section's heading (kind 0), a mod's section heading (kind 1), a setting
+	(kind 2) or a section's Advanced row (kind 4), which folds the rows after
+	it away. A setting has its controls, its menu (Key and conditions,
+	features/settings/row_menu.h, whose places open the place editor,
+	settings/place_editor.h) and its Reset, then the room its values by place
+	unfold into (place-slot, ui/elements/place_slot.h). row.mark says that
+	its value goes back when the game restarts. The crosshair's row shows it
+	on three walls (row.image). Inject it with an inline template element
+	whose src is p2sr-settings-row, inside a data-for over rows named row, in
+	an element bound to the settings model
+	(features/settings/settings_screen.h): the list's rows, or those of a
+	page with its own document (page_rows). The document links this file,
+	the number field, the Advanced row, the dropdown, the colour picker and
 	settings.rcss.
 	Keep markup out of this comment: RmlUi finds the template's head and body
 	by searching for their tags.
@@ -19,62 +21,70 @@
 <head>
 </head>
 <body>
-	<!-- a page's heading -->
+	<!-- a section's heading -->
 	<div class="row spread owner-heading" data-if="row.kind == 0">
 		<span>{{ row.label }}</span>
 		<div class="heading-buttons">
 			<icon-button class="button small icon-button ghost reset-section" data-class-unchanged="!row.changed" data-event-click="reset_section(row.index)" tip="Reset section"><img src="/p2sr/theme/icons/reset.tga"/></icon-button>
-			<div class="button small" data-if="row.button != ''" data-event-click="heading_button(row.label)"><label-tween data-attr-text="row.button"/></div>
+			<div class="button small" data-if="row.button != ''" data-event-click="heading_button(row.name)"><label-tween data-attr-text="row.button"/></div>
 		</div>
 	</div>
 
-	<!-- a section's heading -->
+	<!-- a mod's section -->
 	<div class="row spread section-heading" data-if="row.kind == 1">
 		<span class="eyebrow">{{ row.label }}</span>
 		<div class="heading-buttons">
 			<icon-button class="button small icon-button ghost reset-section" data-class-unchanged="!row.changed" data-event-click="reset_section(row.index)" tip="Reset section"><img src="/p2sr/theme/icons/reset.tga"/></icon-button>
-			<div class="button small" data-if="row.button != ''" data-event-click="heading_button(row.label)"><label-tween data-attr-text="row.button"/></div>
+			<div class="button small" data-if="row.button != ''" data-event-click="heading_button(row.name)"><label-tween data-attr-text="row.button"/></div>
 		</div>
 	</div>
-	<div class="empty-state reveal" data-if="row.kind != 2" data-class-hidden="row.kind == 2 || row.note == ''">{{ row.note }}</div>
-	<div class="heading-image" data-if="row.kind != 2 &amp;&amp; row.image != ''"><img data-attr-src="row.image"/></div>
+	<div class="empty-state swap" data-class-hidden="row.kind &gt; 1 || row.note == ''">{{ row.note }}</div>
+
+	<!-- the row that opens the rarely needed ones after it -->
+	<div data-if="row.kind == 4"><template src="p2sr-advanced-row"/></div>
 
 	<!-- a setting: its text, its controls, its menu and Reset -->
-	<div class="setting" number-row="" data-if="row.kind == 2" data-class-disabled="row.locked" data-class-highlighted="row.id == highlight || row.id == menu_owner || row.id == place_owner" data-class-focused="row.focused" data-event-mousedown="row_press(row.id, ev.button)">
-		<keep-in-view class="whole-row" data-attrif-on="row.focused"/>
-		<div class="setting-text">
-			<div class="setting-label">{{ row.label }}<span class="badge accent row-tag" data-if="row.tag != ''">{{ row.tag }}</span></div>
-			<div class="setting-description">{{ row.description }}</div>
-			<div class="setting-range" data-if="row.range != ''">{{ row.range }}</div>
-			<div class="setting-note" data-if="row.note != ''" data-class-conflict="row.conflict" data-class-locked="row.locked">{{ row.note }}</div>
-		</div>
-		<div class="setting-controls">
-			<div class="toggle" data-if="row.type == 0" data-class-on="row.on" data-class-disabled="row.locked" data-event-click="toggle(row.id)"><div class="toggle-knob"/></div>
-			<div class="button small stepper" data-if="row.type == 1 || row.type == 2" data-class-disabled="row.locked || row.number &lt;= row.minimum" data-event-click="step(row.id, -1, ev.shift_key, ev.alt_key)">−</div>
-			<input type="text" class="text-field number" data-if="row.type == 1 || row.type == 2" data-attr-value="row.value" data-event-commit="set(row.id, ev.value)" data-event-step="step(row.id, ev.direction, ev.shift_key, ev.alt_key)"/>
-			<div class="button small stepper" data-if="row.type == 1 || row.type == 2" data-class-disabled="row.locked || row.number &gt;= row.maximum" data-event-click="step(row.id, 1, ev.shift_key, ev.alt_key)">+</div>
-			<input type="text" class="text-field" data-if="row.type == 3 &amp;&amp; !row.colour" data-attr-value="row.value" data-event-change="set(row.id, ev.value)" data-event-keydown="field_key(ev.key_identifier)"/>
-			<div data-if="row.type == 3 &amp;&amp; row.colour"><template src="p2sr-colour-picker"/></div>
-			<div data-if="row.type == 5"><template src="p2sr-dropdown"/></div>
-			<div class="button small key-button" data-if="row.type == 4" data-class-capturing="row.capturing" data-event-click="capture(row.id)">{{ row.value }}</div>
-			<icon-button class="button small icon-button ghost" data-if="row.type == 4" data-event-click="clear(row.id)" tip="Clear"><img src="/p2sr/theme/icons/clear.tga"/></icon-button>
-			<div class="row-menu">
-				<div id="key-capture" class="dropdown-list row-menu-list reveal" data-class-hidden="menu_owner != row.id" data-event-keycapture="menu_captured(ev.key_identifier, ev.button, ev.wheel)">
-					<keep-on-screen data-attrif-on="menu_owner == row.id"/>
-					<div class="row-menu-about">Other values in certain places, and keys that change it.</div>
-					<div data-for="item : menu_items">
-						<div class="eyebrow row-menu-heading" data-if="item.heading">{{ item.label }}</div>
-						<div class="dropdown-item row-menu-item" data-if="!item.heading" data-class-current="item.checked" data-class-highlighted="item.highlighted" data-event-mouseover="menu_hover(item.index)" data-event-click="menu_pick(item.index)"><img src="/p2sr/theme/icons/check.tga" data-class-checked="item.checked"/>{{ item.label }}</div>
+	<fold-row data-if="row.kind == 2" data-attr-row="row.id" data-attrif-folded="row.folded">
+		<div class="setting" number-row="" data-class-disabled="row.locked" data-class-highlighted="row.id == highlight || row.id == menu_owner || (row.place &gt;= 0 &amp;&amp; row.place == place_owner)" data-class-focused="row.focused" data-event-mousedown="row_press(row.id, ev.button)">
+			<keep-in-view class="whole-row" data-attrif-on="row.focused"/>
+			<div class="setting-text">
+				<div class="setting-label">{{ row.label }}<span class="badge row-tag" data-if="row.mark != ''">{{ row.mark }}</span><span class="badge accent row-tag" data-if="row.tag != ''">{{ row.tag }}</span></div>
+				<div class="setting-description" data-if="row.description != ''">{{ row.description }}</div>
+				<div class="setting-note" data-if="row.note != ''" data-class-conflict="row.conflict" data-class-locked="row.locked">{{ row.note }}</div>
+			</div>
+			<div class="setting-controls">
+				<icon-button class="button small icon-button ghost" data-if="row.actions &gt; 0 &amp;&amp; row.action_label0 == ''" data-class-disabled="row.locked" data-event-click="tool_action(row.id, 0)" data-attr-tip="row.action_tip0"><img data-attr-src="row.action_icon0"/></icon-button>
+				<div class="button small swap" data-if="row.action_label1 != ''" data-class-hidden="row.actions &lt; 2" data-class-disabled="row.locked" data-event-click="tool_action(row.id, 1)">{{ row.action_label1 }}</div>
+				<div class="button small" data-if="row.actions &gt; 0 &amp;&amp; row.action_label0 != ''" data-class-disabled="row.locked" data-event-click="tool_action(row.id, 0)">{{ row.action_label0 }}</div>
+				<icon-button class="button small icon-button ghost" data-if="row.actions &gt; 1 &amp;&amp; row.action_label1 == ''" data-class-disabled="row.locked" data-event-click="tool_action(row.id, 1)" data-attr-tip="row.action_tip1"><img data-attr-src="row.action_icon1"/></icon-button>
+				<div class="toggle" data-if="row.type == 0" data-class-on="row.on" data-class-disabled="row.locked" data-event-click="toggle(row.id)"><div class="toggle-knob"/></div>
+				<div data-if="row.type == 1 || row.type == 2"><template src="p2sr-number-field"/></div>
+				<input type="text" class="text-field" data-if="row.type == 3 &amp;&amp; !row.colour" data-attr-value="row.value" data-event-change="set(row.id, ev.value)" data-event-keydown="field_key(ev.key_identifier)"/>
+				<div data-if="row.type == 3 &amp;&amp; row.colour"><template src="p2sr-colour-picker"/></div>
+				<div data-if="row.type == 5"><template src="p2sr-dropdown"/></div>
+				<div class="button small key-button" data-if="row.type == 4" data-class-capturing="row.capturing" data-event-click="capture(row.id)">{{ row.value }}</div>
+				<icon-button class="button small icon-button ghost" data-if="row.type == 4" data-event-click="clear(row.id)" tip="Clear"><img src="/p2sr/theme/icons/clear.tga"/></icon-button>
+				<div class="row-menu">
+					<div id="key-capture" class="dropdown-list row-menu-list reveal" data-class-hidden="menu_owner != row.id" data-event-keycapture="menu_captured(ev.key_identifier, ev.button, ev.wheel)">
+						<keep-on-screen data-attrif-on="menu_owner == row.id"/>
+						<div class="row-menu-about">Other values in certain places, and keys that change it.</div>
+						<div data-for="item : menu_items">
+							<div class="eyebrow row-menu-heading" data-if="item.heading">{{ item.label }}</div>
+							<div class="dropdown-item row-menu-item" data-if="!item.heading" data-class-current="item.checked" data-class-highlighted="item.highlighted" data-event-mouseover="menu_hover(item.index)" data-event-click="menu_pick(item.index)"><img src="/p2sr/theme/icons/check.tga" data-class-checked="item.checked"/>{{ item.label }}</div>
+						</div>
 					</div>
 				</div>
+				<icon-button class="button small icon-button ghost reset" data-class-unchanged="!row.changed" data-event-click="reset(row.id)" tip="Reset (Del)"><img src="/p2sr/theme/icons/reset.tga"/></icon-button>
 			</div>
-			<icon-button class="button small icon-button ghost" data-if="row.actions &gt; 0 &amp;&amp; row.action_label0 == ''" data-class-disabled="row.locked" data-event-click="tool_action(row.id, 0)" data-attr-tip="row.action_tip0"><img data-attr-src="row.action_icon0"/></icon-button>
-			<div class="button small" data-if="row.actions &gt; 0 &amp;&amp; row.action_label0 != ''" data-class-disabled="row.locked" data-event-click="tool_action(row.id, 0)">{{ row.action_label0 }}</div>
-			<icon-button class="button small icon-button ghost" data-if="row.actions &gt; 1 &amp;&amp; row.action_label1 == ''" data-class-disabled="row.locked" data-event-click="tool_action(row.id, 1)" data-attr-tip="row.action_tip1"><img data-attr-src="row.action_icon1"/></icon-button>
-			<div class="button small swap" data-if="row.action_label1 != ''" data-class-hidden="row.actions &lt; 2" data-class-disabled="row.locked" data-event-click="tool_action(row.id, 1)">{{ row.action_label1 }}</div>
-			<icon-button class="button small icon-button ghost reset" data-class-unchanged="!row.changed" data-event-click="reset(row.id)" tip="Reset (Del)"><img src="/p2sr/theme/icons/reset.tga"/></icon-button>
 		</div>
+	</fold-row>
+	<place-slot data-if="row.kind == 2" data-attrif-on="row.place &gt;= 0 &amp;&amp; place_owner == row.place"/>
+
+	<!-- the crosshair, where it is hard to see -->
+	<div class="walls" data-if="row.image != ''">
+		<div class="wall white"><img data-attr-src="row.image"/><span>On a white wall</span></div>
+		<div class="wall metal"><img data-attr-src="row.image"/><span>On metal</span></div>
+		<div class="wall dark"><img data-attr-src="row.image"/><span>In the dark</span></div>
 	</div>
-	<place-slot data-attrif-on="row.kind == 2 &amp;&amp; place_owner == row.id"/>
 </body>
 </template>

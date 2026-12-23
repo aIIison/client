@@ -183,11 +183,9 @@ namespace p2sr::settings {
 		// the switch for every performance row leads their section.
 		const bool first = m_performance == invalid_setting;
 		if( performance_row( label.m_feature ) && first && m_sources.m_set_performance ) {
-			m_performance =
-			    add_switch_row( performance_setting, label.m_section, "All performance fixes",
-			                    "Switches every performance fix on this page off, or back on, at once. Newer "
-			                    "DXVK and the rows under Fixes keep their own switches." );
-			added = m_performance != invalid_setting;
+			m_performance = add_switch_row( performance_setting, label.m_section, "All performance fixes",
+			                                "Turns them all off, or back on, to compare. They are safe in runs." );
+			added         = m_performance != invalid_setting;
 		}
 
 		// a group's row leads its members, in their section.

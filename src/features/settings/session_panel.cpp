@@ -5,25 +5,11 @@
 #include "menus/screen_shared.h"
 #include "ui_bind.h"
 
-#include <array>
 #include <cstring>
 
 // the Session settings panel: the screen, its keys, and the sections that follow where the player
 // is.
 namespace p2sr::settings {
-	namespace {
-		// every section shows with its own heading, one under the other.
-		constexpr std::array< page_slot_t, SettingsModel::max_sections > sections_in_order( ) {
-			std::array< page_slot_t, SettingsModel::max_sections > list{ };
-			for( std::size_t index = 0; index < list.size( ); ++index )
-				list[ index ] = { 0, static_cast< std::int32_t >( index ) };
-
-			return list;
-		}
-
-		constexpr std::array< page_slot_t, SettingsModel::max_sections > slots = sections_in_order( );
-	}
-
 	SessionPanel::~SessionPanel( ) {
 		remove( );
 	}
@@ -48,27 +34,24 @@ namespace p2sr::settings {
 		bind.event< &SessionPanel::switch_to_practice >( "practice" );
 		bind.event< &SessionPanel::close >( "close" );
 
-		// Edit triggers and Edit viewsnaps are buttons on their sections' headings: an editor closes the
-		// panel and the menu, and says why when it can't open.
-		if( m_sources.m_edit_triggers )
-			bind.also( m_sources.m_settings->set_heading_button(
-			    trigger_section, "Edit triggers", member_callback< &SessionPanel::edit_triggers >, this ) );
-
-		if( m_sources.m_edit_viewsnaps )
-			bind.also( m_sources.m_settings->set_heading_button(
-			    practice_tools_section, "Edit viewsnaps", member_callback< &SessionPanel::edit_viewsnaps >, this ) );
+		// the Editors row: an editor closes the panel and the menu, and says why when it can't open.
+		if( m_sources.m_edit_triggers && m_sources.m_edit_viewsnaps ) {
+			row_tool_t editors{ };
+			editors.m_setting     = editors_row;
+			editors.m_act         = member_callback< &SessionPanel::open_editor >;
+			editors.m_context     = this;
+			editors.m_labels[ 0 ] = "Viewsnaps";
+			editors.m_labels[ 1 ] = "Triggers";
+			bind.also( m_sources.m_settings->set_row_tool( editors ) );
+		}
 
 		return bind.m_bound && ui.add_screen( screen_id, document );
 	}
 
-	bool SessionPanel::edit_triggers( ) {
+	void SessionPanel::open_editor( std::int32_t which ) {
+		const auto open = which == 0 ? m_sources.m_edit_viewsnaps : m_sources.m_edit_triggers;
 		close( );
-		return m_sources.m_edit_triggers( m_sources.m_context );
-	}
-
-	bool SessionPanel::edit_viewsnaps( ) {
-		close( );
-		return m_sources.m_edit_viewsnaps( m_sources.m_context );
+		open( m_sources.m_context );
 	}
 
 	void SessionPanel::remove( ) {
@@ -77,10 +60,11 @@ namespace p2sr::settings {
 			m_sources.m_ui->destroy_model( m_model );
 		}
 
-		if( m_sources.m_settings && m_sources.m_edit_triggers )
-			m_sources.m_settings->set_heading_button( trigger_section, "", nullptr, nullptr );
-		if( m_sources.m_settings && m_sources.m_edit_viewsnaps )
-			m_sources.m_settings->set_heading_button( practice_tools_section, "", nullptr, nullptr );
+		if( m_sources.m_settings && m_sources.m_edit_triggers ) {
+			row_tool_t none{ };
+			none.m_setting = editors_row;
+			m_sources.m_settings->set_row_tool( none );
+		}
 
 		m_model      = invalid_model;
 		m_run_locked = false;
@@ -102,7 +86,7 @@ namespace p2sr::settings {
 		m_sources.m_ui->dirty( m_model, "run_locked" );
 		settings.set_session_where( m_where );
 
-		if( !settings.show_page_rows( session_page_id, slots.data( ), slots.size( ) ) )
+		if( !settings.show_page_rows( session_page_id ) )
 			return false;
 
 		// with the focus on its first row.
@@ -144,29 +128,13 @@ namespace p2sr::settings {
 		if( same_mode && same_coop && std::strcmp( where.m_map, m_where.m_map ) == 0 )
 			return;
 
-		// the first section (Run) stays as it is; every row after it waits a frame unseen, then fades in.
-		const std::size_t kept = first_practice_row( );
-
+		// the rows wait a frame unseen, then fade in where they are now.
 		m_where      = where;
 		m_run_locked = !where.m_practice;
 		m_sources.m_ui->dirty( m_model, "run_locked" );
-		m_sources.m_settings->hold_page_rows( static_cast< std::int32_t >( kept ) );
+		m_sources.m_settings->hold_page_rows( );
 		m_sources.m_settings->set_session_where( m_where );
-		m_sources.m_settings->show_page_rows( session_page_id, slots.data( ), slots.size( ) );
-	}
-
-	// where the first section ends.
-	std::size_t SessionPanel::first_practice_row( ) const {
-		const SettingsModel& rows  = m_sources.m_settings->page_model( );
-		const std::size_t    count = rows.listed_count( ) ? *rows.listed_count( ) : 0;
-
-		for( std::size_t index = 1; index < count; ++index ) {
-			const auto kind = static_cast< row_kind_t >( rows.rows( )[ index ].m_kind );
-			if( kind == row_kind_t::owner || kind == row_kind_t::section )
-				return index;
-		}
-
-		return count;
+		m_sources.m_settings->show_page_rows( session_page_id );
 	}
 
 	void SessionPanel::switch_to_practice( ) {

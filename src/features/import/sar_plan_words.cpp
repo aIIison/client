@@ -38,7 +38,7 @@ namespace p2sr::sar_import {
 		for( const step_t& step : steps ) {
 			if( step.m_kind == step_kind_t::setting && step.m_row == slow_walk_row )
 				return skipped(
-				    "The client's Slow walk is a key of its own on Controls; a custom action can't hold it." );
+				    "The client's Slow walk is a key of its own on Keys & mouse; a custom action can't hold it." );
 		}
 
 		part_t part;
@@ -81,13 +81,13 @@ namespace p2sr::sar_import {
 		return out;
 	}
 
-	// a game action as Controls names it ("Jump" for +jump).
+	// a game action as Keys & mouse names it ("Jump" for +jump).
 	std::string Planner::action_label( const std::string& command ) const {
 		const step_row_t* found = row( step_kind_t::game_action, command );
 		return found ? found->m_label : command;
 	}
 
-	// a setting bind, worded as the Controls page does.
+	// a setting bind, worded as the Keys & mouse page does.
 	std::string Planner::bind_what( settings::bind_kind_t kind, const std::string& setting ) const {
 		settings::value_pair_t pair;
 
@@ -488,7 +488,7 @@ namespace p2sr::sar_import {
 		return convert( inner, code, place | where, depth + 1 );
 	}
 
-	// Slow walk is a key held on Controls, never a switch: a
+	// Slow walk is a key held on Keys & mouse, never a switch: a
 	// SAR switch for it comes over as that key, and the review says so.
 	part_t Planner::slow_walk_part( bool switched ) const {
 		const std::string bind = settings::setting_bind( settings::bind_kind_t::hold_on, slow_walk_row );

@@ -23,7 +23,7 @@ namespace p2sr {
 	struct frame_event_t;
 
 	namespace settings {
-		class AboutPage;
+		class AboutRows;
 		class SettingsScreen;
 	}
 }
@@ -234,7 +234,7 @@ namespace p2sr::update_check {
 			Events*              m_events;
 			Config*              m_config;
 			Ui*                  m_ui;     // the toast; null in tests
-			settings::AboutPage* m_about;  // the About line; may be null
+			settings::AboutRows* m_about;  // the About line; may be null
 
 			// the Updates heading's install button on a development build; null: none.
 			settings::SettingsScreen* m_settings;
@@ -276,7 +276,7 @@ namespace p2sr::update_check {
 			return m_enabled;
 		}
 
-		// the line Settings > About shows for state.
+		// the line Settings > General shows for state.
 		static std::string about_line( const check_result_t& result, bool enabled );
 
 		// a development build's About line: the version it installs at the next start (staged), why the last

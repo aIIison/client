@@ -380,7 +380,7 @@ namespace p2sr {
 
 		// a custom action's key.
 		engine.add_command( custom_actions::press_command,
-		                    "Run a custom action, as its key on Controls does: +p2sr_action <id>.",
+		                    "Run a custom action, as its key on Keys & mouse does: +p2sr_action <id>.",
 		                    &custom_action_command );
 
 		engine.add_command( custom_actions::release_command,

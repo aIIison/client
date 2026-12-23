@@ -31,8 +31,7 @@ namespace p2sr::settings {
 	}
 
 	bool panel_only( const char* name ) noexcept {
-		const session_row_t* row = find_session_row( name );
-		return row && !row->m_shared;
+		return find_session_row( name ) && !find_layout_row( name );
 	}
 
 	const session_section_t* find_session_section( const char* name ) noexcept {

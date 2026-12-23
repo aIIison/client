@@ -1,4 +1,4 @@
-// the Custom actions page's editor: an action's name, mode, key and steps, and the search that adds a
+// Custom actions' editor: an action's name, mode, key and steps, and the search that adds a
 // step.
 #include "custom_actions_page.h"
 

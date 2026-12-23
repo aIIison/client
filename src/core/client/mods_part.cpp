@@ -68,13 +68,15 @@ namespace p2sr {
 			if( mods::mod_state( mod ) != mods::mod_state_t::failed )
 				continue;
 
-			m_client->ui( ).toast( "A mod couldn't load; Settings > Mods says why", toast_t::warning );
+			m_client->ui( ).toast( "A mod couldn't load; Settings > Mods & modpacks says why", toast_t::warning );
 			return;
 		}
 	}
 
-	// the Mods page joins the settings screen's navigation.
+	// the Mods & modpacks page joins the settings screen's navigation.
 	void ModsPart::install_page( ) {
+		install_modpacks_list( );
+
 		const std::string    mods_folder = m_client->user_data( ) + "/mods";
 		mods::mods_sources_t sources{ };
 
@@ -86,9 +88,10 @@ namespace p2sr {
 		sources.m_folder    = mods_folder.c_str( );
 		sources.m_safe_mode = m_client->safe_mode( );
 
-		// the mods it lists.
-		sources.m_status  = member_callback< &mods::ModLoader::status >;
-		sources.m_context = &m_mods;
+		// the mods and modpacks it lists.
+		sources.m_status   = member_callback< &mods::ModLoader::status >;
+		sources.m_context  = &m_mods;
+		sources.m_modpacks = &m_modpacks_page;
 
 		// a mod's switch applies at the next start, so the page offers to quit.
 		sources.m_quit         = menus_callback< &MenusPart::quit_game >;
@@ -96,7 +99,7 @@ namespace p2sr {
 
 		const bool installed = m_mods_screen.install( sources );
 
-		m_client->require( installed, "the Mods page couldn't start: the UI refused its document or data" );
+		m_client->require( installed, "the Mods & modpacks page couldn't start: the UI refused its document or data" );
 	}
 
 	// -- the modpacks --
@@ -141,23 +144,19 @@ namespace p2sr {
 		m_client->demos( ).m_demo_stamps.modpacks_changed( );
 	}
 
-	// the Modpacks page, after Mods.
-	void ModsPart::install_modpacks_page( ) {
-		if( !m_client->feature_available( feature_t::modpacks ) )
-			return;
-
+	// before the page itself, whose document shows its rows. without the feature it says why there are none.
+	void ModsPart::install_modpacks_list( ) {
 		modpacks::page_sources_t sources{ };
 
-		// what the page works with, and what it says while modpacks are off.
+		// the modpacks, and what it says while they are off.
 		sources.m_ui         = &m_client->ui( );
-		sources.m_settings   = &m_client->settings( ).m_settings;
 		sources.m_modpacks   = &m_modpacks;
 		sources.m_off_reason = mods_callback< &ModsPart::modpacks_off_reason >;
 		sources.m_context    = m_client;
 
 		const bool installed = m_modpacks_page.install( sources );
 
-		m_client->require( installed, "the Modpacks page couldn't start: the UI refused its document or data" );
+		m_client->require( installed, "the modpacks' list couldn't start: the UI refused its data" );
 	}
 
 	const char* ModsPart::modpacks_off_reason( ) const {

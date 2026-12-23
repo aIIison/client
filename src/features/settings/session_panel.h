@@ -22,12 +22,10 @@ namespace p2sr::settings {
 			SettingsScreen* m_settings;  // its models show the rows
 			void*           m_context;
 
-			// open the trigger editor (Client::open_trigger_editor), which
-			// says itself why it can't; null: no button.
+			// open the trigger editor (Client::open_trigger_editor) and the viewsnap route editor
+			// (Client::open_viewsnap_editor), which say themselves why they can't: the Editors row's buttons. null:
+			// no such row.
 			bool ( *m_edit_triggers )( void* context ){ };
-
-			// the same for the viewsnap route editor (Client::open_viewsnap_editor),
-			// on the Practice tools heading; null: no button.
 			bool ( *m_edit_viewsnaps )( void* context ){ };
 
 			// the pause menu is still up under the panel; null: always. The
@@ -69,9 +67,8 @@ namespace p2sr::settings {
 				close( );
 		}
 
-		// Switch to Practice, the button under Run in Run mode: the
-		// mode changes at once and the panel stays open, laid out again in
-		// place: the Run section stays and the practice sections fade in.
+		// Switch to Practice, the button over the rows in Run mode: the mode changes at once and the panel stays open,
+		// laid out again in place: the practice sections fade in at its top, with the rows they push down.
 		void switch_to_practice( );
 
 		// once a frame while open, before anything changes where: rows a
@@ -85,14 +82,12 @@ namespace p2sr::settings {
 		void key( std::int32_t key, bool shift = false );
 
 	private:
-		bool edit_triggers( );
-		bool edit_viewsnaps( );
+		void open_editor( std::int32_t which );
 
 		// the sections follow where the player is, while open.
 		void            on_frame( const frame_event_t& event );
 		void            refresh_where( );
 		session_where_t where_now( ) const;
-		std::size_t     first_practice_row( ) const;
 
 		sources_t       m_sources{ };
 		ui_model_t      m_model{ invalid_model };

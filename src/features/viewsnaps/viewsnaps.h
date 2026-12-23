@@ -200,6 +200,11 @@ namespace p2sr::viewsnaps {
 		bool reset_to_base( );
 		bool reset_to_base( const std::string& map );  // any map's, for the Settings page
 
+		// Make it yours: the map's community routes in a file of the player's own, to edit. false when there are none,
+		// the map has the player's own already, or the file couldn't be written; error says why. a file of theirs that
+		// couldn't be read stays as it is.
+		bool make_yours( const std::string& map, std::string& error );
+
 		// the route Record snap from this view adds to, by its place in
 		// map_set( ): the panel's open one while it holds here, else the
 		// first of the player's own set that does, else a new one. -1 for none.

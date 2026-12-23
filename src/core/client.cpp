@@ -127,7 +127,7 @@ namespace p2sr {
 		hud( ).install_hud( );
 		settings( ).install_screen( );
 		hud( ).install_editor( );
-		settings( ).add_import_button( );
+		settings( ).add_import_row( );
 		settings( ).install_menu_sounds( );
 
 		// the boards, before the screens that ask them.
@@ -150,7 +150,7 @@ namespace p2sr {
 		imports( ).install_imports( );
 		tools( ).install_trigger_tools( );
 		hud( ).install_crosshair( );
-		settings( ).install_about_page( );
+		settings( ).install_about( );
 		settings( ).install_preload( );
 		settings( ).m_feature_settings.rows_added( );
 	}
@@ -281,7 +281,6 @@ namespace p2sr {
 		tools( ).install_viewsnaps_pages( );
 		settings( ).follow_held_keys( );
 		mods( ).install_page( );
-		mods( ).install_modpacks_page( );
 	}
 
 	// -- the first frame --
@@ -642,9 +641,6 @@ namespace p2sr {
 
 		if( m_ui.showing( mods::ModsScreen::screen_id ) )
 			mods( ).m_mods_screen.close( );
-
-		if( m_ui.showing( modpacks::ModpacksPage::screen_id ) )
-			mods( ).m_modpacks_page.close( );
 
 		if( settings( ).m_game_options.showing( ) )
 			settings( ).m_game_options.close( );

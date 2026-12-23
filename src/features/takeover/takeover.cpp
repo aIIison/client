@@ -71,8 +71,8 @@ namespace p2sr::takeover {
 
 	bool Takeover::add_settings( ) {
 		setting_info_t point = takeover_setting( point_setting, "Take over at",
-		                                         "Where in the run you get the controls. With Your point, the run "
-		                                         "plays from its start until you press the Take over key." );
+		                                         "The run you compare with plays up to here, then you play on. Your "
+		                                         "point is when you press the Take over key." );
 		point.m_type         = setting_type_t::choice;
 		point.m_default_text = own_point_id;
 		point.m_choices      = m_points.choices( );

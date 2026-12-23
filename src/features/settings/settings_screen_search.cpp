@@ -171,8 +171,37 @@ namespace p2sr::settings {
 		return show( result.m_page );
 	}
 
+	bool SettingsScreen::reveal_on_own_page( setting_id_t setting ) {
+		// the match a page's own source gave for the row.
+		struct finder_t {
+			std::int32_t m_item;
+			std::int32_t m_section{ -1 };
+
+			void look( const search_entry_t& entry ) {
+				if( entry.m_item == m_item )
+					m_section = entry.m_section_index;
+			}
+		};
+
+		for( std::size_t page = 0; page < m_page_count; ++page ) {
+			const search_source_t& source = m_search_sources[ page ];
+			if( !source.m_entries || !source.m_show )
+				continue;
+
+			finder_t finder{ static_cast< std::int32_t >( setting ) + page_row_base };
+			source.m_entries( source.m_context, member_callback< &finder_t::look >, &finder );
+			if( finder.m_section >= 0 )
+				return source.m_show( source.m_context, finder.m_section, finder.m_item );
+		}
+
+		return false;
+	}
+
 	bool SettingsScreen::reveal_setting( setting_id_t setting ) {
 		m_search.clear( );
+		if( reveal_on_own_page( setting ) )
+			return true;
+
 		if( !m_ui.showing( screen_id ) && !show( -1 ) )
 			return false;
 

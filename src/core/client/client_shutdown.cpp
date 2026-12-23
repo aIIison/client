@@ -88,7 +88,7 @@ namespace p2sr {
 		// About sits in Settings' navigation like the pages above. the update check's frame listener goes with
 		// it; its task on the leaderboard's worker ends when the worker stops below.
 		settings( ).m_update_check.remove( );
-		settings( ).m_about_page.remove( );
+		settings( ).m_about.remove( );
 	}
 
 	void Client::remove_mods_and_fixes( ) {

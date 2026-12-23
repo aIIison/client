@@ -7,7 +7,7 @@
 #include <cstdio>
 #include <cstring>
 
-// the practice tools' settings, and the actions the keys on the Controls page run.
+// the practice tools' settings, and the actions the keys on the Keys & mouse page run.
 namespace p2sr::practice {
 	namespace {
 		setting_info_t practice_setting( const char* name, const char* label, const char* description ) {
@@ -98,52 +98,45 @@ namespace p2sr::practice {
 
 	// the slots, and the tools' rows on the Session settings panel.
 	void Practice::add_tool_settings( Config& config ) {
-		m_slot_setting =
-		    find_or_add( config, slot_setting( bookmark_slot_setting, "Bookmark slot",
-		                                       "The bookmark, 1 to 9, that Save bookmark and Load bookmark use." ) );
+		m_slot_setting = find_or_add(
+		    config, slot_setting( bookmark_slot_setting, "Bookmark slot", "The one your bookmark keys use." ) );
 
-		m_savestate_slot_setting =
-		    find_or_add( config, slot_setting( savestate_slot_setting, "Savestate slot",
-		                                       "The savestate, 1 to 9, that Save savestate and Load savestate use." ) );
+		m_savestate_slot_setting = find_or_add(
+		    config, slot_setting( savestate_slot_setting, "Savestate slot", "The one your savestate keys use." ) );
 
-		m_tool_settings[ 0 ] = find_or_add(
-		    config, toggle_setting( noclip_row_setting, "Noclip",
-		                            "Flies through walls and floors while on. The same as the Noclip bind." ) );
+		m_tool_settings[ 0 ] =
+		    find_or_add( config, toggle_setting( noclip_row_setting, "Noclip", "Fly through walls and floors." ) );
 
 		m_tool_settings[ 1 ] = find_or_add(
-		    config, toggle_setting( timescale_row_setting, "Timescale",
-		                            "Plays at the Practice timescale while on. The same as the Timescale bind." ) );
+		    config, toggle_setting( timescale_row_setting, "Timescale", "Plays at the Practice timescale." ) );
 
 		// the speed the Timescale row and bind switch to.
 		setting_info_t timescale = practice_setting( timescale_setting, "Practice timescale",
-		                                             "The game's speed while the Timescale bind has it switched on." );
+		                                             "The game's speed while Timescale is on." );
 		timescale.m_type         = setting_type_t::decimal;
 		timescale.m_default      = 0.5;
 		timescale.m_minimum      = 0.1;
 		timescale.m_maximum      = 10.0;
 		m_timescale_setting      = find_or_add( config, timescale );
 
-		m_tool_settings[ 2 ] = find_or_add(
-		    config, toggle_setting( loop_row_setting, "Loop between splits",
-		                            "Plays the segment from the Loop start split to the Loop end split over "
-		                            "and over while on. The same as the Loop between splits bind." ) );
+		m_tool_settings[ 2 ] =
+		    find_or_add( config, toggle_setting( loop_row_setting, "Loop between splits",
+		                                         "Plays the segment between the two splits below over and over." ) );
 
 		m_tool_settings[ 3 ] =
 		    find_or_add( config, toggle_setting( bookmark_loop_row_setting, "Loop between bookmarks",
-		                                         "Plays the segment from bookmark 1 to bookmark 2 on this map over and "
-		                                         "over while on. The same as the Loop between bookmarks bind." ) );
+		                                         "Plays the segment from bookmark 1 to bookmark 2 over and over." ) );
 	}
 
 	// the two split zones Loop between splits runs between.
 	void Practice::add_loop_settings( Config& config ) {
 		setting_info_t start = zone_setting( split_loop_start_setting, "Loop start split",
-		                                     "The split zone Loop between splits starts in, from this map's splits." );
+		                                     "The split of this map the loop starts at." );
 		start.m_default_text = first_zone_choice;
 		start.m_choices      = m_zones.start_choices( );
 		m_loop_start_setting = find_or_add( config, start );
 
-		setting_info_t end = zone_setting( split_loop_end_setting, "Loop end split",
-		                                   "The split zone that ends a pass of Loop between splits." );
+		setting_info_t end = zone_setting( split_loop_end_setting, "Loop end split", "The split that ends it." );
 		end.m_default_text = next_zone_choice;
 		end.m_choices      = m_zones.end_choices( );
 		m_loop_end_setting = find_or_add( config, end );
@@ -151,34 +144,29 @@ namespace p2sr::practice {
 
 	void Practice::add_server_settings( Config& config ) {
 		// custom EHM's slot: the server has 8192 of them.
-		setting_info_t slot = practice_setting( ehm_slot_setting, "EHM entity slot",
-		                                        "The entity slot, 0 to 8191, whose serial Set slot serial changes." );
+		setting_info_t slot = practice_setting( ehm_slot_setting, "Entity slot",
+		                                        "The slot whose serial Set slot serial changes." );
 		slot.m_type         = setting_type_t::integer;
 		slot.m_maximum      = 8191.0;
 		m_ehm_slot_setting  = find_or_add( config, slot );
 
 		// and the serial it gets, 15 bits; 16384 is the one that misreads a handle.
-		setting_info_t serial =
-		    practice_setting( ehm_serial_setting, "EHM serial",
-		                      "The serial, 0 to 32767, Set slot serial gives the slot the next time "
-		                      "its entity is removed. 16384 is the one that causes EHM." );
-		serial.m_type        = setting_type_t::integer;
-		serial.m_default     = 16384.0;
-		serial.m_maximum     = 32767.0;
-		m_ehm_serial_setting = find_or_add( config, serial );
+		setting_info_t serial = practice_setting( ehm_serial_setting, "Serial",
+		                                          "What the slot gets once its entity is removed. 16384 causes EHM." );
+		serial.m_type         = setting_type_t::integer;
+		serial.m_default      = 16384.0;
+		serial.m_maximum      = 32767.0;
+		m_ehm_serial_setting  = find_or_add( config, serial );
 
 		// the host's say over its coop guest's bookmarks and savestates.
-		constexpr const char* guest_description =
-		    "In Practice mode, lets your coop guest load its bookmarks, which moves its player in your game. "
-		    "Off refuses them.";
+		constexpr const char* guest_description = "Your guest can load its bookmarks in your game.";
 
 		setting_info_t guest      = toggle_setting( guest_bookmarks_setting, "Guest bookmarks", guest_description );
 		guest.m_default           = 1.0;
 		m_guest_bookmarks_setting = find_or_add( config, guest );
 
 		constexpr const char* savestates_description =
-		    "In Practice mode, lets your coop guest save and load savestates in your game. A load takes both of "
-		    "you back. Off refuses them.";
+		    "Your guest can save and load savestates in your game. A load takes both of you back.";
 
 		setting_info_t savestates  = toggle_setting( guest_savestates_setting, "Guest savestates",
 		                                             savestates_description );

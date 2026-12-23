@@ -8,9 +8,8 @@
 
 // which features have a row in the settings, and what it says.
 namespace p2sr::settings {
-	// a feature's section and label in the settings list, and what it says instead of the feature
-	// table's help. each switch leads the section it belongs to. what isn't here has no row: fixes with
-	// nothing to lose, and tools that a bind or a button starts (docs/decisions.md).
+	// a feature's section and label, and what it says instead of the feature table's help. settings_layout.h says where
+	// it shows. what isn't here has no row: fixes with nothing to lose, and tools that a bind or a button starts.
 	struct row_label_t {
 		feature_t   m_feature;
 		const char* m_section;
@@ -19,71 +18,59 @@ namespace p2sr::settings {
 	};
 
 	inline constexpr row_label_t row_labels[]{
-	    { feature_t::cm_timer, "Timer", "Challenge mode timer" },
-	    { feature_t::stock_cm_timer, "Timer", "Game's challenge mode timer" },
-	    { feature_t::auto_restart, "Challenge mode", "Restart behind PB pace" },
-	    { feature_t::pb_ghost, "Challenge mode", "Ghost" },
-	    { feature_t::coop_link, "Challenge mode", "Coop link" },
-	    { feature_t::autosplitter, "Fullgame", "Fullgame autosplitter" },
-	    { feature_t::load_removal, "Fullgame", "Load removal" },
-	    { feature_t::ss_fullscreen_active, "Fullgame", "Solo Co-op: only your robot's view" },
-	    { feature_t::triggers, "Triggers", "Split triggers",
-	      "Split challenge mode chambers at custom points, from the trigger sets on the Triggers page." },
-	    { feature_t::trigger_view, "Triggers", "Show triggers" },
+	    { feature_t::cm_timer, "Timer", "Timer", "Times your run, with splits." },
+	    { feature_t::stock_cm_timer, "Timer", "Game's own timer", "Also shows the game's Portals and Time panel." },
+	    { feature_t::auto_restart, "Challenge mode", "Restart when behind",
+	      "Restarts the chamber once you fall behind your PB." },
+	    { feature_t::pb_ghost, "Challenge mode", "Ghost", "Races the run you compare against." },
+	    { feature_t::coop_link, "Challenge mode", "Share timer and splits",
+	      "With a partner who also uses the client." },
+	    { feature_t::autosplitter, "Fullgame", "Autosplitter", "Splits by itself on every map change." },
+	    { feature_t::load_removal, "Fullgame", "Load removal", "Pauses the timer while the game loads." },
+	    { feature_t::ss_fullscreen_active, "Fullgame", "Only your robot's view",
+	      "The robot you control fills the screen." },
+	    { feature_t::triggers, "Triggers", "Split triggers", "Splits a chamber where the set for its map says." },
+	    { feature_t::trigger_view, "Triggers", "Show triggers", "Draws triggers and split zones in the world." },
 	    { feature_t::route_line, "Practice", "Route line",
-	      "A soft line shows where the run you compare against goes next, from where you are. Needs challenge mode." },
+	      "A soft line shows where the run you compare against goes next." },
 	    { feature_t::instant_restart, "Practice", "Instant restarts",
-	      "The Restart key puts you back at the level's start at once, without a loading screen. A level's first "
-	      "restart prepares it. Needs a game started with Instant savestates, and about 400 MB of memory." },
-	    { feature_t::hud, "HUD", "HUD" },
-	    { feature_t::custom_crosshair, "Crosshair", "Custom crosshair",
-	      "Draw your own crosshair in place of the game's dots, as the rows below set it." },
-	    { feature_t::custom_quickhud, "Crosshair", "Custom portal indicator",
-	      "Draw your own portal indicator in place of the game's brackets: a side for each portal, filled while it "
-	      "is placed, as the rows below set it." },
-	    { feature_t::crosshair_pixels, "Crosshair", "Crosshair size",
-	      "How many pixels across the game's crosshair and a crosshair picture are drawn; 21 is the game's stock "
-	      "size. 0 leaves the game's crosshair as it is." },
+	      "Restart takes you back to the start at once. Single player, with Instant savestates and 400 MB of memory." },
+	    { feature_t::hud, "HUD", "HUD", "Timer, splits, speed, inputs and status while you play." },
+	    { feature_t::custom_crosshair, "Crosshair", "Crosshair",
+	      "Your own crosshair in place of the game's four dots." },
+	    { feature_t::custom_quickhud, "Crosshair", "Portal indicator",
+	      "Which portals are placed, on the left and right of the crosshair." },
+	    { feature_t::crosshair_pixels, "Crosshair", "Size of the game's crosshair",
+	      "In pixels, for a crosshair picture too. 21 is the game's own size, 0 leaves it alone." },
 	    { feature_t::funnel_into_portals, "Movement", "Funnel into portals",
-	      "Eases you into a portal you walk toward, as the game does. Practice mode and challenge mode runs can "
-	      "switch it off; a fullgame run keeps it on." },
+	      "Eases you into a portal you walk toward. Always on in a full game run." },
 	    { feature_t::dialogue_mute, "Volume", "Mute dialogue",
-	      "Silences GLaDOS, Wheatley, the announcer, Cave Johnson, the cores and the potato, and keeps other "
-	      "sounds from ducking under them. Their lines still play on in silence: switching it off mid-line brings "
-	      "back the rest of the line." },
-	    { feature_t::no_weapon_sway, "Portal gun", "No weapon sway" },
-	    { feature_t::no_viewmodel_shadow, "Portal gun", "No shadows on the portal gun" },
-	    { feature_t::viewsnaps, "Viewsnaps", "Viewsnaps",
-	      "Arms a map's viewsnaps with the Arm next snap key: one count up and one right lands the view on the "
-	      "shot. Reset mouse puts your sensitivity back." },
-	    { feature_t::auto_demos, "Demos", "Auto demos" },
-	    { feature_t::leaderboards, "Leaderboards", "Leaderboards" },
-	    { feature_t::prevent_ehm, "Fixes", "Prevent EHM",
-	      "Makes entity handle misinterpretation (EHM) impossible, so it can't happen by accident." },
-	    { feature_t::no_focus_sleep, "Fixes", "Don't sleep when unfocused",
-	      "Keeps the game at full speed while another window has the focus, instead of slowing it down to save "
-	      "power." },
-	    { feature_t::keep_steam_logon, "Fixes", "Keep partners when Steam logon fails",
-	      "Keeps a coop partner connected when Steam fails to confirm their logon or answers too late, instead of "
-	      "dropping them with No Steam logon." },
+	      "Silences GLaDOS, Wheatley, the announcer and the others." },
+	    { feature_t::no_weapon_sway, "Portal gun", "No weapon sway", "The portal gun stays still as you turn." },
+	    { feature_t::no_viewmodel_shadow, "Portal gun", "No shadows on the portal gun",
+	      "Draws the portal gun without the shadows that fall on it." },
+	    { feature_t::viewsnaps, "Viewsnaps", "Viewsnaps", "One count up and one right lands the view on the shot." },
+	    { feature_t::auto_demos, "Demos", "Record every attempt", "PB demos are kept forever." },
+	    { feature_t::leaderboards, "Leaderboards", "Leaderboards",
+	      "Shows the challenge mode boards, and downloads runs to watch." },
+	    { feature_t::prevent_ehm, "Fixes", "Prevent EHM", "So it can't happen by accident." },
+	    { feature_t::no_focus_sleep, "Fixes", "Full speed in the background",
+	      "The game doesn't slow down while another window is in front." },
+	    { feature_t::keep_steam_logon, "Fixes", "Keep partner when Steam fails",
+	      "They stay connected when Steam can't confirm their logon." },
 	    { feature_t::frametime_uncap, "Fixes", "Real frame time above 1000 fps",
-	      "Above 1000 fps, counts each frame as the time that really passed, so game time and physics don't run "
-	      "ahead of real time." },
+	      "Game time doesn't run ahead of real time." },
 	    { feature_t::no_minor_angle_decay, "Fixes", "No minor angle decay",
-	      "Keeps the view from slowly drifting off the pitch limit while you look straight up or down, as SAR's "
-	      "minor angle decay patch does." },
+	      "The view doesn't drift while you look straight up or down." },
 	    { feature_t::no_small_angle_decay, "Fixes", "No small angle decay",
-	      "Keeps the view from drifting while the mouse is still, as SAR's small angle decay patch does." },
+	      "The view doesn't drift while the mouse is still." },
 
 	    { feature_t::frame_limiter, "Frame rate & latency", "Steadier frame limiter",
-	      "Runs the game at your frame cap, timing each frame from when the last one was due, and waits on a "
-	      "precise timer instead of keeping a CPU core busy. No extra frames run to catch up." },
+	      "Runs the game right at your FPS cap." },
 	    { feature_t::low_latency, "Frame rate & latency", "Low latency",
-	      "Starts each frame just in time when it would wait for the graphics card or display (no cap, or vsync), "
-	      "so input shows sooner. Game time is unchanged. Steps aside for Reflex or Anti-Lag 2." },
+	      "Starts each frame just in time when it would have to wait." },
 	    { feature_t::frame_queue_depth, "Frame rate & latency", "Render queue depth",
-	      "How many frames the renderer may work behind the game. 1, the default, is the game's own; 2 can be "
-	      "smoother." },
+	      "Frames the renderer may work behind the game. 1 is the game's own, 2 can be smoother." },
 	    { feature_t::shadow_cache, "Rendering", "Shadow receiver cache",
 	      "Skips redrawing light shadows on surfaces that haven't changed, for a higher frame rate in lit rooms." },
 	    { feature_t::multicore, "Rendering", "Keep multicore rendering",
@@ -96,27 +83,22 @@ namespace p2sr::settings {
 	      "Leaves in-world screens out of shadow drawing in the coop hub, the only map where it matters." },
 	    { feature_t::shadow_depth_reuse, "Rendering", "Reuse shadow depth maps",
 	      "Reuses shadow work the game already did this frame instead of doing it again." },
-	    { feature_t::shadow_depth_fps, "Rendering", "Shadow depth refresh rate",
-	      "Also reuses shadows across frames, refreshed this many times a second. Lower is faster; 0 turns it off. "
-	      "Runs allow 0 or 30 and up." },
+	    { feature_t::shadow_depth_fps, "Rendering", "Shadow refresh rate",
+	      "Times a second shadows are redrawn. Lower is faster, 0 redraws every frame. Runs: 0, or 30 and up." },
 	    { feature_t::partner_view_fps, "Rendering", "Partner view rate",
-	      "How often per second your coop partner's view (the picture-in-picture, or the other half in split "
-	      "screen) is drawn. Lower is faster; 0 draws it every frame. Runs allow 0 or 30 and up." },
+	      "Times a second your partner's view is drawn. 0 draws it every frame. Runs: 0, or 30 and up." },
 	    { feature_t::newer_dxvk, "Rendering", "Newer DXVK",
-	      "Renders through DXVK 3.0.2, the tested build that comes with the client, instead of the game's older "
-	      "one. Takes effect at the next start; the game's own file stays as it is." },
+	      "Draws through a newer version than the game's. From the next start." },
 	    { feature_t::raw_mouse_thread, "Input", "Mouse on its own thread",
-	      "Reads the mouse on a thread of its own, so a 4000 or 8000 Hz mouse no longer lowers the frame rate. "
-	      "Aiming, clicks and the wheel stay the same, on the same frames." },
+	      "A 4000 or 8000 Hz mouse no longer costs frames." },
 	    { feature_t::xinput_throttle, "Input", "Fewer controller probes",
-	      "Looks for newly plugged-in controllers once a second instead of on every frame." },
+	      "Looks for new controllers once a second instead of every frame." },
 	    { feature_t::load_screen_delays, "Loading", "Skip loading screen delays",
 	      "Skips the loading screen's fade-in and minimum time, so map changes and restarts are quicker." },
 	    { feature_t::load_uncap, "Loading", "Uncapped frame rate during loads",
 	      "Lifts the frame cap while a level loads, so it loads quicker, and puts your cap back after." },
 	    { feature_t::load_delay, "Coop", "Load delay",
-	      "Waits this many milliseconds at the end of every coop load, as SAR's sar_load_delay does. Coop runners "
-	      "use it to choose where Bridge Testing's ball cycle is when they start. 0: no wait." },
+	      "Milliseconds to wait at the end of every coop load, 0 for none." },
 	};
 
 	// switches that stand for several rows: fixes that do one job share a row, which leads their
@@ -141,15 +123,13 @@ namespace p2sr::settings {
 	inline constexpr group_row_t group_rows[]{
 	    { "performance_rendering",
 	      "Faster rendering",
-	      "Skips shadow and lighting work that wouldn't change the picture and keeps multicore rendering on, for a "
-	      "higher frame rate in lit rooms.",
+	      "Skips shadow and light work that wouldn't change the picture.",
 	      { feature_t::shadow_cache, feature_t::multicore, feature_t::flashlight_flush, feature_t::occlusion_skip,
 	        feature_t::vgui_shadow_skip, feature_t::shadow_depth_reuse },
 	      6 },
 	    { "performance_loading",
 	      "Faster loads",
-	      "Skips the loading screen's fade-in and minimum time and lifts the frame cap while a level loads, so map "
-	      "changes and restarts are quicker. Your cap comes back after.",
+	      "Skips the loading screen's fade and lifts the FPS cap while a level loads.",
 	      { feature_t::load_screen_delays, feature_t::load_uncap },
 	      2 },
 	};

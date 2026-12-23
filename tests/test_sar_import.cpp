@@ -521,7 +521,7 @@ namespace p2sr::tests {
 			return result;
 		}
 
-		// Slow walk is a key held on Controls. srconfigs' hold comes
+		// Slow walk is a key held on Keys & mouse. srconfigs' hold comes
 		// over as that key with its speed; its switch, and an alias that
 		// switches the speeds, come over as the held key, and the review says so.
 		bool test_slow_walk_import( ) {

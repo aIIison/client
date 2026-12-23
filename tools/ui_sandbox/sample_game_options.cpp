@@ -29,7 +29,7 @@ namespace p2sr::sandbox {
 	const char* SampleGameOptions::setting_section( const char* setting ) const {
 		const setting_info_t* info = m_config.info( m_config.find( setting ) );
 
-		return info ? settings::shown_section( *info ) : nullptr;
+		return info ? settings::section_label( settings::shown_section( *info ) ) : nullptr;
 	}
 
 	bool SampleGameOptions::variable( const char* name, float& value ) const {
@@ -116,49 +116,24 @@ namespace p2sr::sandbox {
 		m_extra_binds[ key ] = command;
 	}
 
-	void SampleGameOptions::open_dropdown( ) {
-		const game_options::GameOptionsModel& model = m_screen.model( );
-
-		// the page's first choice row.
-		for( std::size_t index = 0; index < *model.row_count( ); ++index ) {
-			const game_options::option_row_t& row = model.rows( )[ index ];
-
-			if( row.m_page == static_cast< std::int32_t >( m_page ) &&
-			    row.m_kind == static_cast< std::int32_t >( game_options::option_kind_t::choice ) &&
-			    m_screen.dropdown( ).open( row.m_id ) )
-				return;
-		}
-	}
-
-	bool SampleGameOptions::start( const std::string& page ) {
+	bool SampleGameOptions::start( ) {
 		// the made-up game first: the screen reads it as it installs.
 		set_sample_variables( );
 		set_sample_binds( );
 
-		if( !install_screen( ) )
-			return false;
-
-		m_page = game_options::page_t::video;
-
-		// the page named.
-		if( page == "audio" )
-			m_page = game_options::page_t::audio;
-
-		else if( page == "controls" )
-			m_page = game_options::page_t::controls;
-
-		return m_screen.open( m_page );
+		return install_screen( );
 	}
 
 	// a runner's setup, from the game's defaults with a few changes.
 	void SampleGameOptions::set_sample_variables( ) {
 		m_variables = {
-		    { "mat_monitorgamma", 2.2f }, { "fps_max", 300.0f },        { "mat_vsync", 0.0f },
-		    { "mat_antialias", 4.0f },    { "mat_forceaniso", 8.0f },   { "gpu_level", 3.0f },
-		    { "cpu_level", 2.0f },        { "gpu_mem_level", 2.0f },    { "mat_motion_blur_enabled", 0.0f },
-		    { "cl_fov", 90.0f },          { "cl_viewmodelfov", 50.0f }, { "volume", 0.35f },
-		    { "snd_musicvolume", 0.0f },  { "voice_scale", 1.0f },      { "snd_mute_losefocus", 1.0f },
-		    { "sensitivity", 0.42f },     { "m_pitch", 0.022f },        { "m_rawinput", 1.0f },
+		    { "mat_monitorgamma", 2.2f },  { "fps_max", 300.0f },        { "mat_vsync", 0.0f },
+		    { "mat_antialias", 4.0f },     { "mat_forceaniso", 8.0f },   { "gpu_level", 3.0f },
+		    { "cpu_level", 2.0f },         { "gpu_mem_level", 2.0f },    { "mat_motion_blur_enabled", 0.0f },
+		    { "cl_fov", 90.0f },           { "cl_viewmodelfov", 50.0f }, { "volume", 0.35f },
+		    { "snd_musicvolume", 0.0f },   { "voice_scale", 1.0f },      { "snd_mute_losefocus", 1.0f },
+		    { "sensitivity", 0.42f },      { "m_pitch", 0.022f },        { "m_rawinput", 1.0f },
+		    { "mat_viewportscale", 1.0f }, { "r_intensity", 1.0f },
 		};
 	}
 

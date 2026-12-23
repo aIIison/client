@@ -7,7 +7,7 @@
 
 // the bar that gives a number a key with two values: what the key does with them (value_kind: 0
 // toggles, 1 the second while held, 2 the first while held) and two fields in the row's range; then
-// the Controls page takes the key (theme/value_bind.rml). game thread.
+// the Keys & mouse page takes the key (theme/value_bind.rml). game thread.
 namespace p2sr::settings {
 	// the number a bind is for, in the units its row shows.
 	struct value_row_t {

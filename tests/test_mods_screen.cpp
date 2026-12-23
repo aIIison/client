@@ -276,7 +276,7 @@ namespace p2sr::tests {
 			return !listed && settings.page_count( ) == 1 && std::strcmp( settings.pages( )[ 0 ].m_id, "mods" ) == 0;
 		}
 
-		bool navigation_opens_mod_settings( mods_page_t& page ) {
+		bool button_opens_mod_settings( mods_page_t& page ) {
 			Ui&                       ui       = page.m_ui;
 			settings::SettingsScreen& settings = page.m_settings;
 			mods::ModsScreen&         screen   = page.m_screen;
@@ -287,9 +287,9 @@ namespace p2sr::tests {
 			                     !screen.open_settings( 1 ) && !screen.open_settings( 2 ) &&
 			                     !screen.open_settings( 9 ) && screen.viewing( ) == -1;
 
-			// the navigation opens them: that mod's rows only, under its sections.
-			screen.pick( 0 );
-			const bool picked = screen.viewing( ) == 0 && mod_settings_row( settings, "Show the jumps" ) &&
+			// its settings button opens them: that mod's rows only, under its sections.
+			const bool opened = screen.open_settings( 0 ) && screen.viewing( ) == 0 &&
+			                    mod_settings_row( settings, "Show the jumps" ) &&
 			                    mod_settings_row( settings, "Reset the count" ) &&
 			                    mod_settings_row( settings, "Display" ) &&
 			                    !mod_settings_row( settings, "Show the timer" ) && settings.highlight( ) == -1;
@@ -299,18 +299,13 @@ namespace p2sr::tests {
 			const bool back = screen.viewing( ) == -1 && screen.focused( ) == 0 &&
 			                  ui.showing( mods::ModsScreen::screen_id );
 
-			// the settings button does the same; Esc goes back, the ring on the mod.
-			const bool button = screen.open_settings( 0 ) && screen.viewing( ) == 0;
+			// so does Esc, the ring on the mod.
+			screen.open_settings( 0 );
 			screen.key( ui_key::escape );
 			const bool escaped = screen.viewing( ) == -1 && screen.focused( ) == 0 && rows[ 0 ].m_focused &&
 			                     ui.showing( mods::ModsScreen::screen_id );
 
-			// a mod without settings in the navigation: its row, in the list.
-			screen.open_settings( 0 );
-			screen.pick( 1 );
-			const bool row = screen.viewing( ) == -1 && screen.focused( ) == 1 && rows[ 1 ].m_focused;
-
-			return buttons && picked && back && button && escaped && row;
+			return buttons && opened && back && escaped;
 		}
 
 		bool keys_work_mod_settings( mods_page_t& page, const jumps_settings_t& ids ) {
@@ -366,7 +361,7 @@ namespace p2sr::tests {
 			return found && cleared && from_list;
 		}
 
-		// a mod's settings show on the Mods page: the navigation and the settings button open them, Back
+		// a mod's settings show on the Mods page: its settings button opens them, Back
 		// and Esc return to the list, the keys work the rows, and the search opens them at the row.
 		bool test_mods_page_settings( ) {
 			mods_page_t page;
@@ -381,17 +376,17 @@ namespace p2sr::tests {
 				return false;
 
 			// each part goes on from where the one before left the page.
-			const bool gone      = mod_settings_page_is_gone( page );
-			const bool navigated = navigation_opens_mod_settings( page );
-			const bool keyed     = keys_work_mod_settings( page, ids );
-			const bool searched  = search_opens_mod_settings( page, ids );
+			const bool gone     = mod_settings_page_is_gone( page );
+			const bool opened   = button_opens_mod_settings( page );
+			const bool keyed    = keys_work_mod_settings( page, ids );
+			const bool searched = search_opens_mod_settings( page, ids );
 
 			// closing the page leaves a mod's settings.
 			page.m_screen.close( );
 			const bool closed = page.m_screen.viewing( ) == -1 && !page.m_ui.showing( mods::ModsScreen::screen_id );
 			page.m_screen.remove( );
 
-			return gone && navigated && keyed && searched && closed;
+			return gone && opened && keyed && searched && closed;
 		}
 
 		constexpr test_t tests[]{

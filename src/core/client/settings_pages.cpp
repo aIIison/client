@@ -7,6 +7,7 @@
 #include "demos/demos.h"
 #include "events.h"
 #include "feature_table.h"
+#include "find_or_add.h"
 #include "game_part.h"
 #include "loading_part.h"
 #include "menus_part.h"
@@ -14,6 +15,7 @@
 #include "part_callbacks.h"
 #include "run_part.h"
 #include "run/run_mode.h"
+#include "settings/button_row.h"
 #include "settings/settings_keys.h"
 #include "settings/settings_layout.h"
 #include "settings/settings_model.h"
@@ -29,13 +31,20 @@
 #include <iterator>
 #include <string>
 
-// the Settings screen and its pages, and the Session settings rows of the tools that act when used.
+// the Settings screen and its pages, and the rows of the tools that act when used.
 namespace p2sr {
 
 	namespace {
 		// what a tool's row asks the practice tools.
 		template < auto function >
 		constexpr auto tools_callback = member_callback< &Client::tools, &ToolsPart::m_practice_tools, function >;
+
+		// what Keys & mouse asks the custom actions.
+		template < auto function >
+		constexpr auto custom_actions_callback = settings_callback< &SettingsPart::m_custom_actions_page, function >;
+
+		// the row this file adds itself.
+		constexpr const char* import_row{ "tool_board_import" };
 	}
 
 	// -- the Settings screen --
@@ -46,13 +55,25 @@ namespace p2sr {
 		                      []( Client& client ) { return client.settings( ).m_settings.install( ); } );
 	}
 
-	// Leaderboards imports the player's own data from the boards again.
-	void SettingsPart::add_import_button( ) {
+	// Import has a row that brings the player's own data over from the boards again.
+	void SettingsPart::add_import_row( ) {
 		if( !m_client->feature_available( feature_t::leaderboards ) )
 			return;
 
-		m_settings.set_heading_button( "Leaderboards", "Import my times",
-		                               boards_callback< &boards::Boards::import_again >, m_client );
+		const setting_info_t row = settings::button_row( import_row, "Import times", "Leaderboards",
+		                                                 "Your PBs, their history and golds." );
+
+		settings::row_tool_t tool{ };
+		tool.m_setting     = import_row;
+		tool.m_labels[ 0 ] = "Import\xE2\x80\xA6";
+		tool.m_act         = settings_callback< &SettingsPart::import_board_times >;
+
+		const bool added = find_or_add( m_client->config( ), row ) != invalid_setting && add_tool_row( tool );
+		m_client->require( added, "the leaderboards' import row couldn't be added" );
+	}
+
+	void SettingsPart::import_board_times( std::int32_t ) {
+		m_client->menus( ).m_boards.import_again( );
 	}
 
 	// -- headings that follow the mode --
@@ -64,40 +85,15 @@ namespace p2sr {
 		if( in_run_mode( ) )
 			to_practice = menus_callback< &MenusPart::switch_to_practice >;
 
-		// one on each section with practice-only rows.
+		// one on each page with practice-only rows.
 		const char*       sections[ settings::FeatureSettings::max_practice_sections ]{ };
 		const std::size_t count = m_feature_settings.practice_sections( sections, std::size( sections ) );
-		bool              has_savestates{ };
 
-		for( std::size_t index = 0; index < count; ++index ) {
-			const char* section = sections[ index ];
+		for( std::size_t index = 0; index < count; ++index )
+			m_settings.set_heading_button( sections[ index ], "Switch to Practice", to_practice, m_client );
 
-			m_settings.set_heading_button( section, "Switch to Practice", to_practice, m_client );
-			has_savestates = has_savestates || std::strcmp( section, settings::savestate_section ) == 0;
-		}
-
-		// the savestates' heading has another button in Practice mode.
-		if( !in_run_mode( ) || !has_savestates )
-			savestate_heading( );
-	}
-
-	// the restart that changes instant savestates: for runs in a game with them, else with them.
-	void SettingsPart::savestate_heading( ) {
-		const char* title = m_client->loading( ).m_instant_session ? "Restart for runs"
-		                                                           : "Restart with instant savestates";
-
-		settings::SettingsScreen::open_fn_t restart{ };
-
-		if( !in_run_mode( ) && m_client->loading( ).can_restart( ) )
-			restart = settings_callback< &SettingsPart::restart_savestates >;
-
-		m_settings.set_heading_button( settings::savestate_section, title, restart, m_client );
-	}
-
-	bool SettingsPart::restart_savestates( ) {
-		LoadingPart& loading = m_client->loading( );
-
-		return loading.restart_game( !loading.m_instant_session );
+		// the takeover's Start.
+		m_client->run( ).show_takeover_state( );
 	}
 
 	bool SettingsPart::in_run_mode( ) const {
@@ -108,14 +104,11 @@ namespace p2sr {
 
 	// each does what its bind does, through the same Practice action, so Run mode refuses both.
 	bool SettingsPart::add_tool_rows( ) {
-		if( !add_switch_rows( ) || !add_slot_rows( ) )
+		if( !add_switch_rows( ) || !add_slot_rows( ) || !add_savestates_row( ) || !add_editors_row( ) )
 			return false;
 
-		// the takeover's Start.
-		m_client->run( ).show_takeover_state( );
-
 		// Restart segment is a button on the heading, as its bind is a key.
-		return m_settings.set_heading_button( settings::segment_section, "Restart segment",
+		return m_settings.set_heading_button( settings::loops_section, "Restart segment",
 		                                      settings_callback< &SettingsPart::restart_segment >, m_client );
 	}
 
@@ -188,6 +181,45 @@ namespace p2sr {
 
 		// add them, up to the first the screen refuses.
 		return add_tool_row( savestates ) && add_tool_row( bookmarks ) && add_tool_row( serial );
+	}
+
+	// a switch that needs a new game: with savestates that load in a blink, or for runs without them.
+	bool SettingsPart::add_savestates_row( ) {
+		const setting_info_t row = settings::button_row( settings::instant_savestates_row, settings::savestates_section,
+		                                                 "Instant savestates",
+		                                                 "Save and load in a blink. Changing it restarts the game." );
+
+		settings::row_tool_t tool{ };
+		tool.m_setting     = settings::instant_savestates_row;
+		tool.m_labels[ 0 ] = "Restart to change";
+		tool.m_state       = settings_callback< &SettingsPart::instant_savestates >;
+		tool.m_shown       = settings_callback< &SettingsPart::can_restart >;
+		tool.m_act         = settings_callback< &SettingsPart::restart_savestates >;
+
+		// a key on the row never restarts the game.
+		tool.m_button_only = true;
+
+		return find_or_add( m_client->config( ), row ) != invalid_setting && add_tool_row( tool );
+	}
+
+	bool SettingsPart::instant_savestates( ) const {
+		return m_client->loading( ).m_instant_session;
+	}
+
+	bool SettingsPart::can_restart( ) const {
+		return m_client->loading( ).can_restart( );
+	}
+
+	void SettingsPart::restart_savestates( std::int32_t ) {
+		m_client->loading( ).restart_game( !instant_savestates( ) );
+	}
+
+	// the Session settings panel sets its buttons (settings::SessionPanel).
+	bool SettingsPart::add_editors_row( ) {
+		const setting_info_t row = settings::button_row( settings::editors_row, settings::tools_section, "Editors",
+		                                                 "Move split triggers and viewsnaps in the world." );
+
+		return find_or_add( m_client->config( ), row ) != invalid_setting;
 	}
 
 	bool SettingsPart::restart_segment( ) {
@@ -276,20 +308,23 @@ namespace p2sr {
 
 	// -- the game's own options --
 
-	// they join the navigation before the Mods page. their values are the game's cvars and binds,
-	// changed through console commands as the stock menu does; the game writes its config itself.
+	// rows of Settings' pages, and Keys & mouse. their values are the game's cvars and binds, changed through console
+	// commands as the stock menu does; the game writes its config itself.
 	void SettingsPart::install_game_options( ) {
 		const bool installed = m_game_options.install( game_option_sources( ), m_client->ui( ), m_settings );
 
-		m_client->require( installed, "the game options pages couldn't start: the UI refused their document or data" );
+		m_client->require( installed, "the game's options couldn't start: the UI refused their document or data" );
 
 		// Your keys' Go to opens the Settings row or the custom action behind a key.
 		game_options::owners_t owners{ };
-
 		owners.m_setting = member_callback< &Client::config, &Config::find >;
-		owners.m_action =
-		    settings_callback< &SettingsPart::m_custom_actions_page, &custom_actions::CustomActionsPage::show_action >;
 		owners.m_context = m_client;
+
+		// the custom actions are the page's last section.
+		owners.m_action_entries = custom_actions_callback< &custom_actions::CustomActionsPage::search_entries >;
+		owners.m_show_action    = custom_actions_callback< &custom_actions::CustomActionsPage::show_action >;
+		owners.m_actions_opened = custom_actions_callback< &custom_actions::CustomActionsPage::refresh >;
+		owners.m_actions_escape = custom_actions_callback< &custom_actions::CustomActionsPage::escape >;
 
 		m_game_options.set_owners( owners );
 	}
@@ -363,15 +398,15 @@ namespace p2sr {
 		return true;
 	}
 
-	// the section that holds the row, for Your keys.
+	// the section that holds the row, as its heading says it, for Your keys.
 	const char* SettingsPart::setting_section( const char* setting ) const {
 		const Config&         config = m_client->config( );
 		const setting_info_t* info   = config.info( config.find( setting ) );
 
-		return info ? settings::shown_section( *info ) : nullptr;
+		return info ? settings::section_label( settings::shown_section( *info ) ) : nullptr;
 	}
 
-	// -- the custom actions, on the game options pages and on their own --
+	// -- the custom actions, on Keys & mouse --
 
 	// the action's bind command and its name; false past the last.
 	bool SettingsPart::custom_action_at( std::size_t index, char* command, std::size_t command_size, char* name,
@@ -402,14 +437,13 @@ namespace p2sr {
 	void SettingsPart::install_custom_actions_page( ) {
 		custom_actions::page_sources_t sources{ };
 
-		// what the page works with.
-		sources.m_ui       = &m_client->ui( );
-		sources.m_settings = &m_settings;
-		sources.m_actions  = &m_custom_actions;
-		sources.m_context  = m_client;
-		sources.m_rows     = settings_callback< &SettingsPart::step_rows >;
+		// what they work with.
+		sources.m_ui      = &m_client->ui( );
+		sources.m_actions = &m_custom_actions;
+		sources.m_context = m_client;
+		sources.m_rows    = settings_callback< &SettingsPart::step_rows >;
 
-		// an action's keys, which are bound on Controls.
+		// an action's keys, which are bound on the key map.
 		sources.m_keys = settings_callback< &SettingsPart::key_labels >;
 		sources.m_capture =
 		    settings_callback< &SettingsPart::m_game_options, &game_options::GameOptionsScreen::capture_setting_bind >;
@@ -418,7 +452,7 @@ namespace p2sr {
 
 		const bool installed = m_custom_actions_page.install( sources );
 
-		m_client->require( installed, "the Custom actions page couldn't start: the UI refused its document or data" );
+		m_client->require( installed, "the custom actions couldn't show: the UI refused their data" );
 	}
 
 	// every row a step can set, with the game's values read again.
@@ -434,15 +468,15 @@ namespace p2sr {
 
 	// -- About, and the update check --
 
-	void SettingsPart::install_about_page( ) {
+	void SettingsPart::install_about( ) {
 		const bool        has_settings  = m_client->feature_available( feature_t::settings_screen );
 		const std::string client_folder = Client::core_folder( );
 
 		if( has_settings ) {
-			const bool installed = m_about_page.install( m_client->ui( ), m_settings, version( ),
-			                                             client_folder.c_str( ) );
+			const bool installed = m_about.install( m_client->config( ), m_settings, version( ),
+			                                        client_folder.c_str( ) );
 
-			m_client->require( installed, "the About page couldn't start: the UI refused its document or data" );
+			m_client->require( installed, "the rows about the client couldn't be added" );
 		}
 
 		update_check::UpdateCheck::sources_t sources{ };
@@ -452,7 +486,7 @@ namespace p2sr {
 		sources.m_events      = &m_client->events( );
 		sources.m_config      = &m_client->config( );
 		sources.m_ui          = &m_client->ui( );
-		sources.m_about       = &m_about_page;
+		sources.m_about       = &m_about;
 		sources.m_log         = &console_detail_line;
 
 		// a development build never asks: it offers the newest release on the Updates heading.
@@ -502,8 +536,7 @@ namespace p2sr {
 
 		m_client->events( ).remove_listener< frame_event_t >( &preload_frame, m_client );
 
-		// the game options pages make their rows as they load, from the game's values, which are
-		// there by now.
+		// the game's options are read before the pages load, from the game's values, which are there by now.
 		m_game_options.fill( );
 
 		// the screen, then each page.

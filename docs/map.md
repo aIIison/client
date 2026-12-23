@@ -61,8 +61,8 @@ src/
     hud/               HUD elements, HUD editor, crosshair, share codes
     menus/             main menu, pause menu and what the menu screens share
     loading/           boot, loading and restart screens, and coming back after a restart
-    settings/          the Settings screen and its rows
-    game_options/      the game's own options as Settings pages
+    settings/          the Settings screen, its pages' layout (settings_layout.cpp) and its rows
+    game_options/      the game's own options as rows of Settings' pages, and the Keys & mouse page
     custom_actions/    the player's own actions and key remaps
     import/            bringing over a SAR setup or LiveSplit splits
     console/           the client's console
@@ -232,18 +232,20 @@ about. How the code should look is in [style.md](style.md#readable-code).
 
 ### A setting
 
-Example: "Auto-restart margin", `auto_restart_margin`.
+Example: "How far behind", `auto_restart_margin`.
 
 1. In the feature's `install( )`, fill a `setting_info_t` (name, section, label, description, type,
    default, limits) and pass it to `Config::add( )`: `Restart::install( )` in
    `src/features/run/restart.cpp`. Keep the id it returns.
 2. Read it with that id, `config.decimal( id )`. Saving is automatic.
-3. The row appears in Settings by itself, under its section. A new section needs a page in
-   `src/features/settings/settings_layout.cpp`; without one it lands on General.
+3. Give it a line in `src/features/settings/settings_layout.cpp`, under the section and page where a
+   player looks for it: whether it is a slider or under Advanced, and names it had before, which the
+   search still finds. Without a line it shows in a section of its own on General.
 4. If it should also be in the pause menu's Session settings, add it to
    `src/features/settings/session_rows.h`.
-5. Test it in the feature's test file, here `tests/test_restart.cpp`, or in `tests/test_settings.cpp`
-   for how the row shows.
+5. Add its name to `client_rows` in `tests/test_settings_pages.cpp`, which checks that every row is on
+   exactly one page. Test it in the feature's test file, here `tests/test_restart.cpp`, or in
+   `tests/test_settings.cpp` for how the row shows.
 
 An on/off switch for a whole feature is a **feature row** instead. It also says whether the feature is
 allowed in Run mode. Append it to both lists in `src/core/feature_table.h`, give it a section and

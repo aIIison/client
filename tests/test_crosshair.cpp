@@ -7,6 +7,7 @@
 #include "hud/crosshair_pictures.h"
 #include "hud/crosshair_shapes.h"
 #include "settings/settings_model.h"
+#include "settings_test_support.h"
 #include "text.h"
 #include "render/ui_image.h"
 #include "render/ui_images.h"
@@ -894,67 +895,34 @@ namespace p2sr::tests {
 			return ok && !rig->m_crosshair.hiding_brackets( );
 		}
 
-		// the section's rows in their groups, each under a smaller heading marked "# ".
-		std::string listed_section( settings::SettingsModel& model ) {
-			std::string listed;
-			bool        in_section = false;
-
-			for( std::size_t index = 0; index < *model.row_count( ); ++index ) {
-				const settings::row_t& row = model.rows( )[ index ];
-				if( row.m_kind == static_cast< std::int32_t >( settings::row_kind_t::owner ) )
-					in_section = false;
-
-				if( row.m_anchor >= 0 )
-					in_section = std::strcmp( row.m_label, section ) == 0;
-				else if( in_section )
-					listed += std::string( row.m_kind == static_cast< std::int32_t >( settings::row_kind_t::setting )
-					                           ? ""
-					                           : "# " ) +
-					          row.m_label + "|";
-			}
-
-			return listed;
-		}
-
-		// the Crosshair section's heading carries the preview's source.
-		bool test_heading_image( ) {
+		// a crosshair row on Settings carries the preview's source, and an empty source takes it away.
+		bool test_row_image( ) {
 			// a settings page over the installed feature.
 			auto rig = std::make_unique< crosshair_rig_t >( );
 			if( !rig->install( ) )
 				return false;
 
 			settings::SettingsModel model( rig->m_config );
-			bool                    ok = model.set_heading_image( section, rig->m_preview.c_str( ) ) &&
-			          model.reveal( rig->m_config.find( colour_setting ) );
+			const setting_id_t      colour = rig->m_config.find( colour_setting );
+			model.set_row_image( colour_setting, rig->m_preview.c_str( ) );
+			model.rebuild( );
 
-			// the heading's row carries the picture.
-			bool found = false;
-
-			for( std::size_t index = 0; index < *model.row_count( ); ++index ) {
-				const settings::row_t& row = model.rows( )[ index ];
-				if( row.m_kind != static_cast< std::int32_t >( settings::row_kind_t::setting ) &&
-				    std::strcmp( row.m_label, section ) == 0 )
-					found = std::strcmp( row.m_image, rig->m_preview.c_str( ) ) == 0;
-			}
-
-			const std::string listed = listed_section( model );
-
-			ok = ok &&
-			     listed ==
-			         "# Shape|Crosshair style|# Size|Scale with resolution|Arm length|Gap|Thickness|Outline|Scaling|# "
-			         "Colour|Colour|# Portal indicator|Portal indicator style|"
-			         "Blue portal colour|Orange portal colour|";
-			if( !ok )
-				std::printf( "  crosshair rows: %s\n", listed.c_str( ) );
-
-			// an empty source takes it away.
-			ok = ok && found && model.set_heading_image( section, "" );
-
+			// that row and no other.
+			std::size_t pictures = 0;
 			for( std::size_t index = 0; index < *model.row_count( ); ++index )
-				ok = ok && model.rows( )[ index ].m_image[ 0 ] == '\0';
+				pictures += model.rows( )[ index ].m_image[ 0 ] != '\0' ? 1 : 0;
 
+			const settings::row_t* row   = row_for( model, colour );
+			const bool             shown = pictures == 1 && row && row->m_image == rig->m_preview;
+
+			model.set_row_image( colour_setting, "" );
+			model.rebuild( );
+			row = row_for( model, colour );
+
+			const bool gone = row && row->m_image[ 0 ] == '\0';
 			rig->m_crosshair.remove( );
-			return ok;
+
+			return shown && gone;
 		}
 
 		constexpr test_t tests[]{
@@ -968,7 +936,7 @@ namespace p2sr::tests {
 		    { "crosshair_split_quickhud", test_split_quickhud },
 		    { "crosshair_split_views", test_split_views },
 		    { "crosshair_quickhud_hidden", test_quickhud_hidden },
-		    { "crosshair_heading_image", test_heading_image },
+		    { "crosshair_row_image", test_row_image },
 		    { "crosshair_settings_migration", test_settings_migration },
 		    { "crosshair_resolution_scale", test_resolution_scale },
 		};

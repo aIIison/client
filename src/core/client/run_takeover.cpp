@@ -121,11 +121,16 @@ namespace p2sr {
 		return m_client->hud( ).m_takeover_hud.installed( ) && m_client->feature_active( feature_t::hud );
 	}
 
-	// the section's button is Stop while it is on; setting it lays the rows out again, with the run's points.
+	// the section's button is Stop while it is on, and Run mode has none. setting it lays the rows out again, with the
+	// run's points.
 	void RunPart::show_takeover_state( ) {
+		settings::SettingsScreen::open_fn_t press{ };
+
+		if( m_client->mode( ) == run_mode_t::practice )
+			press = run_callback< &RunPart::switch_takeover >;
+
 		m_client->settings( ).m_settings.set_heading_button( settings::takeover_section,
-		                                                     m_takeover.on( ) ? "Stop" : "Start",
-		                                                     run_callback< &RunPart::switch_takeover >, m_client );
+		                                                     m_takeover.on( ) ? "Stop" : "Start", press, m_client );
 	}
 
 	bool RunPart::switch_takeover( ) {

@@ -4,7 +4,7 @@
 #include <string>
 
 // a Settings row's binds: a key that toggles the row or holds it on or off, or gives a number two
-// values. each is a game bind of one of the console commands below, so the Controls page lists,
+// values. each is a game bind of one of the console commands below, so the Keys & mouse page lists,
 // sets and clears it. the engine runs the '-' command with the same words when the key goes up.
 namespace p2sr::settings {
 	enum class bind_kind_t : std::int32_t {
@@ -66,12 +66,12 @@ namespace p2sr::settings {
 	// '_' and '.'; for a number's binds the value_pair. an older bind ("p2sr_setting_switch") is the number's toggle.
 	bool parse_setting_bind( const char* part, bind_kind_t& kind, std::string& setting );
 
-	// what a kind does, for the menu and the Controls page, worded alike for
+	// what a kind does, for the menu and the Keys & mouse page, worded alike for
 	// both kinds of row: "Toggle", "On while held", "Off while held";
 	// "Toggle", "Second value while held", "First value while held".
 	const char* bind_kind_label( bind_kind_t kind ) noexcept;
 
-	// a number bind as the Controls page names it: "90 / 110" for a toggle,
+	// a number bind as the Keys & mouse page names it: "90 / 110" for a toggle,
 	// "110 while held, else 90" for a hold.
 	std::string values_label( bind_kind_t kind, const value_pair_t& pair );
 }

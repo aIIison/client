@@ -69,58 +69,40 @@ namespace p2sr::sandbox {
 	namespace {
 		void add_run_settings( Config& config ) {
 			const setting_info_t samples[]{
-			    choice(
-			        "timer_compare", "Timer", "Compare against",
-			        "What the timer's splits and final time are measured against: your PB, your best segments added "
-			        "up, the world record, or a run you chose on a chamber's board.",
-			        "pb", comparisons, std::size( comparisons ) ),
-			    number( "auto_restart_margin", "Challenge mode", "Auto-restart margin",
-			            "With auto-restart on, restart once you are this many seconds behind your PB.",
-			            setting_type_t::decimal, 0.5, 0.0, 60.0 ),
+			    choice( "timer_compare", "Timer", "Compare against",
+			            "What your splits and final time are measured against.", "pb", comparisons,
+			            std::size( comparisons ) ),
+			    number( "auto_restart_margin", "Challenge mode", "How far behind",
+			            "Seconds behind your PB before it restarts.", setting_type_t::decimal, 0.5, 0.0, 60.0 ),
 
 			    // the fullgame timer's rows.
-			    choice( "fullgame_category", "Fullgame", "Category", "The category runs are timed and kept under.",
-			            "sp", categories, std::size( categories ) ),
+			    choice( "fullgame_category", "Fullgame", "Category", "What your run is timed and saved as.", "sp",
+			            categories, std::size( categories ) ),
 			    toggle( "fullgame_chapter_splits", "client", "Fullgame", "Split per chapter",
-			            "Splits once per chapter instead of on every map change.", false ),
+			            "One split per chapter instead of one per map.", false ),
 			    toggle( "fullgame_experimental", "client", "Fullgame", "Experimental categories",
-			            "Adds Single Player SLA and its chapters to the categories. Menuing is timed there, and the "
-			            "client's own menu makes those times differ from the stock game's.",
-			            false ),
+			            "Adds Single Player SLA. The client's menus change its times.", false ),
 
 			    // how runs start.
-			    choice(
-			        "fullgame_start", "Fullgame", "Single player start",
-			        "How Single Player and chapter 1 runs start: a new game, or the Container Ride or Vault save with "
-			        "the time the rules give it.",
-			        "new_game", starts, std::size( starts ) ),
+			    choice( "fullgame_start", "Fullgame", "Single player", "How a full run and chapter 1 begin.",
+			            "new_game", starts, std::size( starts ) ),
 			    toggle(
 
 			        // what the chapter runs start with.
-			        "fullgame_chapter_betsrighter", "client", "Fullgame", "Chapter runs start with betsrighter",
-			        "Chapters 2 to 9 start as a full game run carries on: the player takes no damage. A board variable "
-			        "on speedrun.com.",
-			        true ),
+			        "fullgame_chapter_betsrighter", "client", "Fullgame", "Chapters start with betsrighter",
+			        "Chapters 2 to 9 start as in the middle of a full run.", true ),
 			    toggle( "fullgame_chapter_fly", "client", "Fullgame", "Chapter 9 starts with crouch fly",
-			            "Chapter 9 starts with the funnel crouch fly carried over from Repulsion Polarity. A board "
-			            "variable on speedrun.com.",
-			            true ),
+			            "As a full run carries it over.", true ),
 
 			    // the pause menu adds it (pause_screen.h).
-			    // the pause menu adds it (pause_screen.h).
-			    toggle(
-			        "confirm_mode_switch", "client", "Interface", "Confirm mode switches",
-			        "Switching from Run to Practice while a run is going asks first. Off switches at once. Leaving a "
-			        "run (Restart, Exit, Quit) always asks.",
-			        true ),
+			    toggle( "confirm_mode_switch", "client", "Interface", "Ask before switching mode",
+			            "When you switch to Practice during a run.", true ),
 
 			    // the practice slots.
-			    number( "bookmark_slot", "Practice", "Bookmark slot",
-			            "The bookmark, 1 to 9, that Save bookmark and Load bookmark use.", setting_type_t::integer, 1.0,
-			            1.0, 9.0 ),
-			    number( "savestate_slot", "Practice", "Savestate slot",
-			            "The savestate, 1 to 9, that Save savestate and Load savestate use.", setting_type_t::integer,
-			            1.0, 1.0, 9.0 ),
+			    number( "bookmark_slot", "Practice", "Bookmark slot", "The one your bookmark keys use.",
+			            setting_type_t::integer, 1.0, 1.0, 9.0 ),
+			    number( "savestate_slot", "Practice", "Savestate slot", "The one your savestate keys use.",
+			            setting_type_t::integer, 1.0, 1.0, 9.0 ),
 			};
 
 			// in this order, as the features add them.
@@ -131,94 +113,73 @@ namespace p2sr::sandbox {
 		void add_practice_settings( Config& config ) {
 			const setting_info_t samples[]{
 			    // the tools' rows, as Practice and RecordedPartner add them.
-			    toggle( "tool_noclip", "client", "Practice", "Noclip",
-			            "Flies through walls and floors while on. The same as the Noclip bind.", false ),
-			    toggle( "tool_timescale", "client", "Practice", "Timescale",
-			            "Plays at the Practice timescale while on. The same as the Timescale bind.", false ),
+			    toggle( "tool_noclip", "client", "Practice", "Noclip", "Fly through walls and floors.", false ),
+			    toggle( "tool_timescale", "client", "Practice", "Timescale", "Plays at the Practice timescale.",
+			            false ),
 
 			    // the timescale and its speed.
 			    number( "practice_timescale", "Practice", "Practice timescale",
-			            "The game's speed while the Timescale bind has it switched on.", setting_type_t::decimal, 0.5,
-			            0.1, 10.0 ),
+			            "The game's speed while Timescale is on.", setting_type_t::decimal, 0.5, 0.1, 10.0 ),
 			    number( "instant_restart_lead", "Practice", "Time before the start",
-			            "How many seconds before you can go an instant restart puts you.", setting_type_t::decimal, 3.0,
-			            1.0, 15.0 ),
+			            "How many seconds you wait at the start after an instant restart.", setting_type_t::decimal,
+			            3.0, 1.0, 15.0 ),
 
 			    // the two loops.
 			    toggle( "tool_segment_loop", "client", "Practice", "Loop between splits",
-			            "Plays the segment from the Loop start split to the Loop end split over and over while on. The "
-			            "same as the Loop between splits bind.",
-			            false ),
-			    toggle(
-			        "tool_loop_bookmarks", "client", "Practice", "Loop between bookmarks",
-			        "Plays the segment from bookmark 1 to bookmark 2 on this map over and over while on. The same as "
-			        "the Loop between bookmarks bind.",
-			        false ),
+			            "Plays the segment between the two splits below over and over.", false ),
+			    toggle( "tool_loop_bookmarks", "client", "Practice", "Loop between bookmarks",
+			            "Plays the segment from bookmark 1 to bookmark 2 over and over.", false ),
 
 			    // coop.
-			    toggle(
-			        "coop_remote_view", "client", "Coop", "Always show partner's view",
-			        "Keeps your coop partner's view open the whole time, as if you held the Remote view key; that key "
-			        "still works as usual.",
-			        false ),
+			    toggle( "coop_remote_view", "client", "Coop", "Always show partner's view",
+			            "Keeps the view open, as if you held the Remote view key.", false ),
 			    toggle( "tool_recorded_partner", "client", "Practice", "Recorded partner",
-			            "Replays a board run's partner as the other robot while on. Switching it on starts this coop "
-			            "chamber again with it.",
-			            false ),
-			    toggle(
-			        "guest_bookmarks", "client", "Practice", "Guest bookmarks",
-			        "In Practice mode, lets your coop guest load its bookmarks, which moves its player in your game. "
-			        "Off refuses them.",
-			        true ),
+			            "Replays a board run's partner. Switching it on starts the chamber again.", false ),
+			    toggle( "guest_bookmarks", "client", "Practice", "Guest bookmarks",
+			            "Your guest can load its bookmarks in your game.", true ),
 			    toggle( "guest_savestates", "client", "Practice", "Guest savestates",
-			            "In Practice mode, lets your coop guest save and load savestates in your game. A load takes "
-			            "both of you back. Off refuses them.",
-			            true ),
+			            "Your guest can save and load savestates in your game. A load takes both of you back.", true ),
+
+			    // the rows with only a button.
+			    toggle( "tool_instant_savestates", "client", settings::savestates_section, "Instant savestates",
+			            "Save and load in a blink. Changing it restarts the game.", false ),
+			    toggle( settings::editors_row, "client", settings::tools_section, "Editors",
+			            "Move split triggers and viewsnaps in the world.", false ),
+			    toggle( "tool_board_import", "client", "Import times", "Leaderboards",
+			            "Your PBs, their history and golds.", false ),
 
 			    // what the split loop plays between.
-			    choice( "split_loop_start", "Practice", "Loop start split",
-			            "The split zone Loop between splits starts in, from this map's splits.", "first", zones,
+			    choice( "split_loop_start", "Practice", "Loop start split", "The split of this map the loop starts at.",
+			            "first", zones, std::size( zones ) ),
+			    choice( "split_loop_end", "Practice", "Loop end split", "The split that ends it.", "next", zones,
 			            std::size( zones ) ),
-			    choice( "split_loop_end", "Practice", "Loop end split",
-			            "The split zone that ends a pass of Loop between splits.", "next", zones, std::size( zones ) ),
 
 			    // the EHM tools.
-			    number( "ehm_slot", "Practice", "EHM entity slot",
-			            "The entity slot, 0 to 8191, whose serial Set slot serial changes.", setting_type_t::integer,
-			            0.0, 0.0, 8191.0 ),
-			    number(
-			        "ehm_serial", "Practice", "EHM serial",
-			        "The serial, 0 to 32767, Set slot serial gives the slot the next time its entity is removed. 16384 "
-			        "is the one that causes EHM.",
-			        setting_type_t::integer, 16384.0, 0.0, 32767.0 ),
-			    choice(
-			        "recorded_partner_robot", "Practice", "You play",
-			        "Your robot with a recorded partner; the partner plays the other one. Changing it while a partner "
-			        "is on starts this coop chamber again as the other robot.",
-			        "orange", robots, std::size( robots ) ),
+			    number( "ehm_slot", "Practice", "Entity slot", "The slot whose serial Set slot serial changes.",
+			            setting_type_t::integer, 0.0, 0.0, 8191.0 ),
+			    number( "ehm_serial", "Practice", "Serial",
+			            "What the slot gets once its entity is removed. 16384 causes EHM.", setting_type_t::integer,
+			            16384.0, 0.0, 32767.0 ),
+			    choice( "recorded_partner_robot", "Practice", "You play",
+			            "A board run's partner plays the other robot.", "orange", robots, std::size( robots ) ),
 
 			    // the recorded partner's timing row, from the feature itself.
 			    recorded_partner::timing_setting_info( ),
 
 			    // the takeover's.
 			    choice( "takeover_point", "Practice", "Take over at",
-			            "Where in the run you get the controls. With Your point, the run plays from its start until "
-			            "you press the Take over key.",
+			            "The run you compare with plays up to here, then you play on. Your point is when you press "
+			            "the Take over key.",
 			            "own", points, std::size( points ) ),
 			    number( "takeover_lead_in", "Practice", "Lead-in",
 			            "How many seconds of the run you see before the point.", setting_type_t::decimal, 2.0, 0.5,
 			            5.0 ),
 
 			    // the triggers' rows.
-			    toggle(
-			        "trigger_view_every_trigger", "client", "Triggers", "Show every map trigger",
-			        "Show triggers also draws every other trigger of the map, in grey, not only the ones your splits "
-			        "are tied to (Practice mode).",
-			        false ),
-			    toggle( "triggers_base_updates", "client", "Triggers", "Update the community trigger sets",
-			            "Once a day, download newer split triggers from p2sr/portal2-mtriggers; your own sets in "
-			            "triggers/user are never changed.",
-			            true ),
+			    toggle( "trigger_view_every_trigger", "client", "Triggers", "Show every map trigger",
+			            "Also draws the triggers your splits don't use, in grey.", false ),
+			    toggle( "triggers_base_updates", "client", "Triggers", "Keep community sets up to date",
+			            "Checks once a day. Your own are never changed.", true ),
 			};
 
 			// in this order.
@@ -230,53 +191,29 @@ namespace p2sr::sandbox {
 		void add_crosshair_settings( Config& config ) {
 			const setting_info_t samples[]{
 			    // the style and its measures.
-			    choice(
-			        "crosshair_style", "Crosshair", "Crosshair style",
-			        "Four arms round a gap, with or without a centre dot; the same without the top arm; a dot; or a "
-			        "PNG picture from the crosshairs folder (Open folder shows it).",
-			        "classic", styles, std::size( styles ) ),
-			    number( "crosshair_size", "Crosshair", "Arm length",
-			            "How long each arm of the crosshair is, in pixels; fractions such as 2.5 are drawn smoothly.",
-			            setting_type_t::decimal, 6.0, 0.0, 64.0 ),
-			    number( "crosshair_gap", "Crosshair", "Gap", "How far the arms keep from the centre, in pixels.",
-			            setting_type_t::decimal, 3.0, 0.0, 64.0 ),
-			    number( "crosshair_line_thickness", "Crosshair", "Thickness",
-			            "How thick the arms and the dot are, in pixels.", setting_type_t::decimal, 2.0, 0.5, 16.0 ),
-			    number(
-			        "crosshair_outline", "Crosshair", "Outline",
-			        "A black border round the crosshair this many pixels wide, so it shows on any wall; 0 for none. A "
-			        "picture gets it too.",
-			        setting_type_t::decimal, 1.0, 0.0, 4.0 ),
+			    choice( "crosshair_style", "Crosshair", "Style", "", "classic", styles, std::size( styles ) ),
+			    number( "crosshair_size", "Crosshair", "Arm length", "In pixels.", setting_type_t::decimal, 6.0, 0.0,
+			            64.0 ),
+			    number( "crosshair_gap", "Crosshair", "Gap", "In pixels.", setting_type_t::decimal, 3.0, 0.0, 64.0 ),
+			    number( "crosshair_line_thickness", "Crosshair", "Thickness", "In pixels.", setting_type_t::decimal,
+			            2.0, 0.5, 16.0 ),
+			    number( "crosshair_outline", "Crosshair", "Outline", "A black border, so it shows on any wall.",
+			            setting_type_t::decimal, 1.0, 0.0, 4.0 ),
 
 			    // how the sizes scale and draw.
-			    toggle(
-			        "crosshair_resolution_scale", "client", "Crosshair", "Scale with resolution",
-			        "Off: every size here is exact screen pixels. On: every size is in 1080p pixels, scaled with the "
-			        "window's height, so it looks the same at any resolution.",
-			        false ),
-			    choice(
-			        "crosshair_scaling", "Crosshair", "Scaling",
-			        "Smooth draws fractions of a pixel with soft edges and scales pictures smoothly. Point keeps every "
-			        "edge on a whole pixel and scales pictures pixel by pixel.",
-			        "smooth", scalings, std::size( scalings ) ),
+			    toggle( "crosshair_resolution_scale", "client", "Crosshair", "Scale with resolution",
+			            "The sizes are for 1080p and grow with the screen. Off: exact pixels.", false ),
+			    choice( "crosshair_scaling", "Crosshair", "Scaling",
+			            "Smooth softens the edges, Point keeps every edge on a whole pixel.", "smooth", scalings,
+			            std::size( scalings ) ),
 
 			    // the colours.
-			    text( "crosshair_colour", "Crosshair", "Colour",
-			          "The crosshair's colour as #RRGGBB, or #RRGGBBAA with its opacity: #00FF0080 is half-seen green. "
-			          "It "
-			          "tints a picture; white keeps the picture's own colours.",
-			          "#00FF00" ),
-			    text( "quickhud_blue", "Crosshair", "Blue portal colour",
-			          "The blue portal's side of the indicator, as #RRGGBB or #RRGGBBAA.", "#40A0FF" ),
-			    text( "quickhud_orange", "Crosshair", "Orange portal colour",
-			          "The orange portal's side of the indicator, as #RRGGBB or #RRGGBBAA.", "#FFA020" ),
+			    text( "crosshair_colour", "Crosshair", "Colour", "", "#00FF00" ),
+			    text( "quickhud_blue", "Crosshair", "Blue portal colour", "", "#40A0FF" ),
+			    text( "quickhud_orange", "Crosshair", "Orange portal colour", "", "#FFA020" ),
 
 			    // the portal indicator.
-			    choice(
-			        "quickhud_style", "Crosshair", "Portal indicator style",
-			        "Brackets like the game's, bars or squares, filled while the portal is placed; a picture set from "
-			        "the crosshairs folder; or Hidden, which hides the game's too.",
-			        "brackets", indicators, std::size( indicators ) ),
+			    choice( "quickhud_style", "Crosshair", "Style", "", "brackets", indicators, std::size( indicators ) ),
 			};
 
 			// in this order.
@@ -288,80 +225,52 @@ namespace p2sr::sandbox {
 		void add_client_settings( Config& config ) {
 			const setting_info_t samples[]{
 			    // demos.
-			    number(
-			        "demos_keep", "Demos", "Demos to keep",
-			        "How many demos that aren't personal bests are kept; a full game or chapter run's demos count as "
-			        "one. 0 keeps them all.",
-			        setting_type_t::integer, 100.0, 0.0, 100000.0 ),
-			    choice(
-			        "demo_commands_block", "Demos", "Block demo commands",
-			        "Stops commands a demo carries from changing your setup as it plays: the ones on the list, or all. "
-			        "Its input commands, and the ones coop timing needs, still run.",
-			        "all", blocks, std::size( blocks ) ),
-			    text(
-			        "demo_commands_blocked", "Demos", "Blocked demo commands",
-			        "Command names, or the start of names (m_ is every mouse setting), separated by commas. Used when "
-			        "Block demo commands is set to the list.",
-			        "m_,sensitivity,fov" ),
+			    number( "demos_keep", "Demos", "Demos to keep",
+			            "How many that aren't PBs, 0 for all. A full game run counts as one.", setting_type_t::integer,
+			            100.0, 0.0, 100000.0 ),
+			    choice( "demo_commands_block", "Demos", "Block demo commands",
+			            "Stops a demo's commands from changing your setup.", "all", blocks, std::size( blocks ) ),
+			    text( "demo_commands_blocked", "Demos", "Blocked demo commands",
+			          "Names or starts of names, with commas between.", "m_,sensitivity,fov" ),
 
 			    // leaderboards.
 			    toggle( "leaderboard_old_fallback", "client", "Leaderboards", "Use the old boards when offline",
-			            "When the boards can't be reached, read single player times and demos from board.portal2.sr "
-			            "instead.",
-			            true ),
+			            "For single player times and demos.", true ),
 			    number( "leaderboard_demo_cache_mb", "Leaderboards", "Demo cache size (MB)",
-			            "How much disk downloaded board demos may use; the least recently watched go first.",
-			            setting_type_t::integer, 1024.0, 32.0, 65536.0 ),
+			            "For downloaded demos. The ones watched longest ago go first.", setting_type_t::integer, 1024.0,
+			            32.0, 65536.0 ),
 
 			    // the menu.
-			    toggle( "menu_cycle_pictures", "client", "Menu", "Cycle chamber pictures",
-			            "The main menu's background drifts slowly through the chamber pictures; off keeps one still "
-			            "picture.",
+			    toggle( "menu_cycle_pictures", "client", "Menu", "Moving chamber pictures", "Behind the main menu.",
 			            true ),
 
-			    // the console's rows.
 			    // the core adds it before the Console feature adds its rows.
 			    console::details_setting_info( ),
 			    number( "console_height", "Console", "Console height",
-			            "How far down the screen the console reaches, in percent; the game stays in view below it.",
-			            setting_type_t::integer, 40.0, 20.0, 90.0 ),
+			            "How far down the screen it reaches, in percent.", setting_type_t::integer, 40.0, 20.0, 90.0 ),
 			    number( "console_notify_lines", "Console", "Lines at the top left",
-			            "How many recent console lines show at the top left of the screen; 0 shows none.",
-			            setting_type_t::integer, 0.0, 0.0, 32.0 ),
-			    number( "console_notify_time", "Console", "Seconds at the top left",
-			            "How long a console line stays at the top left of the screen, in seconds.",
-			            setting_type_t::integer, 8.0, 1.0, 60.0 ),
+			            "How many recent lines show while you play.", setting_type_t::integer, 0.0, 0.0, 32.0 ),
+			    number( "console_notify_time", "Console", "Seconds they stay", "", setting_type_t::integer, 8.0, 1.0,
+			            60.0 ),
+			    text( "console_filter", "Console", "Filter", "Shows only the lines with this text.", "" ),
 
-			    // the imports' rows (core/client/client_import.cpp): the SAR setup's, then LiveSplit's.
-			    // the imports' rows (core/client/client_import.cpp): the SAR setup's, then LiveSplit's.
-			    toggle( "tool_sar_import", "client", "Import", "Import SAR setup",
-			            "Bring over your binds, settings, split triggers and per-map settings from SAR or srconfigs.",
-			            false ),
-			    toggle(
-			        "livesplit_import", "client", "Import", "Import LiveSplit splits",
-			        "Bring over your PB, golds and every attempt with its resets from LiveSplit's splits files (.lss).",
-			        false ),
+			    // the chat's.
+			    number( "chat_line_seconds", "Chat", "Seconds a chat line stays", "Before it fades.",
+			            setting_type_t::integer, 12.0, 1.0, 60.0 ),
+
+			    // the imports' rows (core/client/import_part.cpp): the SAR setup's, then LiveSplit's.
+			    toggle( "tool_sar_import", "client", "Import", "SourceAutoRecord or srconfigs",
+			            "Binds, settings and split triggers. You see everything before it is applied.", false ),
+			    toggle( "livesplit_import", "client", "Import", "LiveSplit",
+			            "PB, golds and every attempt, from a splits file.", false ),
 
 			    // updates.
-			    toggle( "update_check", "client", "Updates", "Check for updates",
-			            "At every start, ask whether a newer P2SR Client is out and say so.", true ),
-			    toggle(
-			        "update_prereleases", "client", "Updates", "Include pre-releases",
-			        "Test versions that come out before a full release count as updates too. Turn it off to wait for "
-			        "full releases.",
-			        true ),
-			    toggle(
-			        "update_install", "client", "Updates", "Install updates automatically",
-			        "Download a newer version in the background and install it the next time you start the game. When "
-			        "it is off, you're only told a new version is out.",
-			        true ),
-
-			    // a HUD element's settings.
-			    // a HUD element's settings as HudRegistry adds them: its placement
-			    // belongs to the HUD layout editor, so no row lists them.
-			    toggle( "hud_timer_visible", "client", "HUD", "Timer", "Shows this element over gameplay.", true ),
-			    number( "hud_timer_x", "HUD", "Timer position (across)", "Placed in the HUD layout editor.",
-			            setting_type_t::decimal, 0.02, -1.0, 1.0 ),
+			    toggle( "update_check", "client", "Updates", "Check for updates", "Each time the client starts.",
+			            true ),
+			    toggle( "update_prereleases", "client", "Updates", "Test versions too",
+			            "Releases that come out before a full one.", true ),
+			    toggle( "update_install", "client", "Updates", "Install by itself",
+			            "Downloads while you play, installs at the next start.", true ),
 			};
 
 			// in this order.
@@ -391,7 +300,7 @@ namespace p2sr::sandbox {
 
 		// the client's own settings besides the feature rows, as its features add them (labels, sections, types), so
 		// Settings' pages look as in the game. key codes are the engine's: 29 is S. the client's own keys are game
-		// binds on the Controls page, so only a mod's key is here.
+		// binds on Keys & mouse, so only a mod's key is here.
 		add_run_settings( config );
 		add_practice_settings( config );
 		add_crosshair_settings( config );
@@ -451,6 +360,10 @@ namespace p2sr::sandbox {
 		void do_nothing( void*, std::int32_t ) {
 		}
 
+		bool instant_savestates( void* ) {
+			return !sample_no_savestates;
+		}
+
 		bool press_nothing( void* ) {
 			return true;
 		}
@@ -468,9 +381,8 @@ namespace p2sr::sandbox {
 		}
 
 		const char* feature_need( void*, feature_t which ) {
-			return sample_no_savestates && which == feature_t::savestates
-			           ? "Needs instant savestates: restart with them from the button on this heading"
-			           : nullptr;
+			return sample_no_savestates && which == feature_t::savestates ? "Needs Instant savestates, which is off"
+			                                                              : nullptr;
 		}
 
 		bool allowed_in_run( void*, feature_t which ) {
@@ -497,17 +409,17 @@ namespace p2sr::sandbox {
 			                         0.0, 0.0, nullptr },
 			         setting_info_t{ game_options::CvarRows::slow_speed_setting, "client",
 			                         game_options::CvarRows::movement_section, "Slow walk speed",
-			                         "How fast you move forward, back and sideways while the Slow walk key is held; "
-			                         "175 is the game's normal speed.",
+			                         "How fast you walk while the Slow walk key is down. 175 is the game's normal "
+			                         "speed.",
 			                         setting_type_t::integer, game_options::slow_walk_default, 0.0,
 			                         game_options::slow_walk_normal, nullptr },
 			         setting_info_t{ game_options::CvarRows::fullbright_setting, "client",
 			                         game_options::CvarRows::fullbright_section, "Fullbright",
-			                         "Lights every surface a little, so dark rooms are easier to see.",
-			                         setting_type_t::toggle, 0.0, 0.0, 0.0, nullptr },
+			                         "Lights dark rooms a little. Allowed in runs.", setting_type_t::toggle, 0.0, 0.0,
+			                         0.0, nullptr },
 			         setting_info_t{ game_options::CvarRows::brightness_setting, "client",
 			                         game_options::CvarRows::fullbright_section, "Fullbright brightness",
-			                         "How much light Fullbright adds to every surface.", setting_type_t::decimal,
+			                         "How much light it adds.", setting_type_t::decimal,
 			                         game_options::fullbright_default, 0.0, 1.0, nullptr },
 			     } )
 				config.add( row );
@@ -518,7 +430,7 @@ namespace p2sr::sandbox {
 		sample_practice = practice;
 	}
 
-	void add_sample_tool_rows( settings::SettingsScreen& screen, bool no_savestates ) {
+	void add_sample_tool_rows( settings::SettingsScreen& screen, bool practice ) {
 		const char* const names[ 5 ]{ "tool_noclip", "tool_timescale", "tool_segment_loop", "tool_recorded_partner",
 		                              "tool_loop_bookmarks" };
 
@@ -540,14 +452,20 @@ namespace p2sr::sandbox {
 		                       { "save", "export" },
 		                       { "Save savestate", "Load savestate" } } );
 
-		// a start without instant savestates: their heading's restart brings them.
-		if( no_savestates )
-			screen.set_heading_button( settings::savestate_section, "Restart with instant savestates", &press_nothing,
-			                           nullptr );
+		// instant savestates change with the game's restart.
+		settings::row_tool_t savestates{ "tool_instant_savestates" };
+		savestates.m_labels[ 0 ] = "Restart to change";
+		savestates.m_state       = &instant_savestates;
+		savestates.m_act         = &do_nothing;
+		savestates.m_button_only = true;
+		screen.set_row_tool( savestates );
 
-		// the other headings and rows with buttons.
-		screen.set_heading_button( settings::segment_section, "Restart segment", &press_nothing, nullptr );
-		screen.set_heading_button( settings::takeover_section, "Start", &press_nothing, nullptr );
+		// the loops' heading, and the other rows with buttons.
+		screen.set_heading_button( settings::loops_section, "Restart segment", &press_nothing, nullptr );
+
+		if( practice )
+			screen.set_heading_button( settings::takeover_section, "Start", &press_nothing, nullptr );
+
 		screen.set_row_tool( { "bookmark_slot",
 		                       nullptr,
 		                       &do_nothing,

@@ -1,5 +1,6 @@
 #pragma once
 
+#include <algorithm>
 #include <cerrno>
 #include <clocale>
 #include <cmath>
@@ -364,6 +365,12 @@ namespace p2sr {
 
 		value = parsed;
 		return true;
+	}
+
+	// a number as a player types it in a field: a decimal comma is a point.
+	inline std::string typed_number( std::string text ) {
+		std::replace( text.begin( ), text.end( ), ',', '.' );
+		return text;
 	}
 
 	// a whole number, optionally negative, in a 32 bit range. a fraction is allowed and dropped ("3.000000",

@@ -5,7 +5,7 @@
 #include "events.h"
 #include "find_or_add.h"
 #include "leaderboard.h"
-#include "settings/about_page.h"
+#include "settings/about_rows.h"
 #include "settings/settings_screen.h"
 #include "text.h"
 #include "ui.h"
@@ -119,14 +119,10 @@ namespace p2sr::update_check {
 	bool UpdateCheck::read_settings( Config& config ) {
 		// the three Updates rows. pre-releases count unless the player turns them off.
 		const setting_info_t rows[]{
-		    setting_row( setting_name, "Check for updates",
-		                 "At every start, ask whether a newer P2SR Client is out and say so." ),
-		    setting_row( prereleases_setting, "Include pre-releases",
-		                 "Test versions that come out before a full release count as updates too. Turn it off to wait "
-		                 "for full releases." ),
-		    setting_row( install_setting, "Install updates automatically",
-		                 "Download a newer version in the background and install it the next time you start the game. "
-		                 "When it is off, you're only told a new version is out." ),
+		    setting_row( setting_name, "Check for updates", "Each time the client starts." ),
+		    setting_row( prereleases_setting, "Test versions too", "Releases that come out before a full one." ),
+		    setting_row( install_setting, "Install by itself",
+		                 "Downloads while you play, installs at the next start." ),
 		};
 
 		// add them, or find them from an earlier install.
@@ -546,14 +542,14 @@ namespace p2sr::update_check {
 			return "Updated to version " + m_version + ".";
 
 		if( !m_shown.m_apply_problem.empty( ) )
-			return "Update " + m_shown.m_latest + " couldn't be installed. Settings > About says why.";
+			return "Update " + m_shown.m_latest + " couldn't be installed. Settings > General says why.";
 
 		// then a download that just finished, then a newer release.
 		if( m_shown.m_staged_now )
 			return "Update " + m_shown.m_latest + " downloaded: it installs the next time you start.";
 
 		if( m_shown.m_notify )
-			return "Version " + m_shown.m_latest + " is out. Settings > About links to it.";
+			return "Version " + m_shown.m_latest + " is out. Settings > General links to it.";
 
 		return { };
 	}

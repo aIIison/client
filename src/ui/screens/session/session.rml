@@ -3,28 +3,26 @@
 	<title>Session settings</title>
 	<link type="text/template" href="../../theme/screen.rml"/>
 	<link type="text/template" href="../../theme/dropdown.rml"/>
+	<link type="text/template" href="../../theme/number_field.rml"/>
+	<link type="text/template" href="../../theme/advanced_row.rml"/>
 	<link type="text/template" href="../../theme/colour_picker.rml"/>
 	<link type="text/template" href="../../theme/value_bind.rml"/>
 	<link type="text/template" href="../../theme/place_editor.rml"/>
 	<link type="text/template" href="../settings/settings_row.rml"/>
 	<link type="text/rcss" href="../settings/settings.rcss"/>
 	<!--
-		The Session settings panel: a drawer at the right edge that the
-		pause menu opens, with the menu still showing beside it. It holds
-		everything a player changes while playing, in sections that show only
-		where they apply (features/settings/session_rows.h): Run always,
-		the practice tools in Practice mode, Recorded partner in a coop
-		chamber, Coop in coop. A section whose tools reset when the game
-		restarts says so under its heading. The rows are Settings' own
-		(features/settings/session_panel.h): the "session" page of its layout,
-		bound into the settings model as page_rows and shown in the list's own
-		row markup (settings_row.rml), with its menu, binds, conditions,
-		dropdown and value bar, kept to one line each; a section that comes
-		fades in with its rows (.swap). The panel's own model has the keyboard
-		(key), close, run_locked (Run mode, where the practice sections are
-		hidden: said once under Run, where they would be), practice (its button, which switches at once
-		and keeps the panel open). Edit triggers
-		and Restart segment are heading buttons.
+		The Session settings panel: a drawer at the right edge that the pause
+		menu opens, with the menu still showing beside it. It holds what a
+		player changes while playing, in the order and words of Settings'
+		pages, each section only where it applies
+		(features/settings/session_rows.h): in Practice mode its tools first,
+		then what every mode has.
+
+		The rows are Settings' own (features/settings/session_panel.h): the
+		"session" page, bound into the settings model as page_rows, kept to one
+		line each. A row that goes back when the game restarts has a mark
+		(row.mark). In Run mode (run_locked) one line says where the practice
+		tools are, with a button that switches and keeps the panel open.
 	-->
 	<style>
 		/* a drawer (pass-under): beside it the pointer reaches the
@@ -72,12 +70,11 @@
 			gap: 12dp;
 		}
 
-		/* the rows and, in Run mode, the line where the practice sections
-		   would be: under Run, which stays at the top in both modes. One
-		   scroll for both, so the list itself doesn't scroll here. Its
-		   scrollbar always keeps its place, so the rows don't narrow when
-		   Switch to Practice makes them overflow; in Run mode, which
-		   fits, the thumb is clear, and it fades in with the practice rows. */
+		/* the line and the rows share one scroll, so the list itself doesn't
+		   scroll here. Its scrollbar always keeps its place, so the rows
+		   don't narrow when Switch to Practice makes them overflow; in Run
+		   mode, which fits, the thumb is clear, and it fades in with the
+		   practice rows. */
 		.session-scroll {
 			flex: 1 1 0dp;
 			min-height: 0dp;
@@ -89,9 +86,8 @@
 			background-color: transparent;
 		}
 
-		/* a change of where (Switch to Practice): the rows after
-		   Run wait a frame hidden (the settings model's page_settling and
-		   page_kept), then fade in; Run's rows stay as they are. */
+		/* a change of where (Switch to Practice): the rows wait a frame
+		   hidden (the settings model's page_settling), then fade in. */
 		.session-panel .settings-list {
 			flex: 0 0 auto;
 			overflow-y: visible;
@@ -104,7 +100,7 @@
 			align-items: center;
 			gap: 12dp;
 			padding: 8dp 12dp;
-			margin-top: 12dp;
+			margin-top: 4dp;
 			border-radius: 8dp;
 			background-color: #FFFFFF0A;
 			color: #B4B9C1;
@@ -123,9 +119,12 @@
 			align-items: center;
 		}
 
-		.session-panel .setting-description,
-		.session-panel .setting-range {
+		.session-panel .setting-text .setting-description {
 			display: none;
+		}
+
+		.session-panel number-slider {
+			width: 180dp;
 		}
 
 		.session-panel .settings-bar {
@@ -135,13 +134,6 @@
 		.session-panel .owner-heading,
 		.session-panel .section-heading {
 			padding-top: 8dp;
-		}
-
-		/* a section's note (what resets at game restart) sits close under
-		   its heading, in the panel's smaller type. */
-		.session-panel .page-row .empty-state {
-			padding: 4dp 12dp 8dp 13dp;
-			font-size: 13dp;
 		}
 	</style>
 </head>
@@ -162,13 +154,13 @@
 				<template src="p2sr-value-bind"/>
 			</div>
 			<div class="session-scroll" data-class-fits="run_locked">
-				<div class="settings-list" data-model="settings">
-					<div class="swap page-row" data-for="row, index : page_rows" data-class-hidden="row.kind == 3 || page_settling &amp;&amp; index &gt;= page_kept"><template src="p2sr-settings-row"/></div>
-					<template src="p2sr-place-editor"/>
-				</div>
 				<div class="session-mode swap" data-class-hidden="!run_locked">
 					<span class="text">The practice tools are in Practice mode.</span>
 					<div class="button small" data-event-click="practice()">Switch to Practice</div>
+				</div>
+				<div class="settings-list" data-model="settings">
+					<div class="swap page-row" data-for="row : page_rows" data-class-hidden="row.kind == 3 || page_settling"><template src="p2sr-settings-row"/></div>
+					<template src="p2sr-place-editor"/>
 				</div>
 			</div>
 		</div>

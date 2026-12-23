@@ -23,8 +23,6 @@ namespace p2sr::tests {
 	namespace {
 		using game_options::aspect_name;
 
-		using game_options::option_section_t;
-
 		using game_options::resolution_label;
 
 		bool test_bind_parts( ) {
@@ -49,18 +47,18 @@ namespace p2sr::tests {
 			                   value_is( model, "Anisotropic filtering", "Custom (3)" ) &&
 			                   value_is( model, "Shader detail", "Very high" ) &&
 			                   value_is( model, "Master volume", "35%" ) &&
-			                   value_is( model, "Mouse sensitivity", "0.42" ) && row_of( model, "Raw input" )->m_on &&
-			                   !row_of( model, "Invert mouse" )->m_on && !row_of( model, "Vertical sync" )->m_on &&
+			                   value_is( model, "Mouse sensitivity", "0.42" ) && value_row( model, "Raw input" ).m_on &&
+			                   !value_row( model, "Invert mouse" ).m_on && !value_row( model, "Vertical sync" ).m_on &&
 			                   model.mismatches( ) == 0;
 
 			// a variable the game doesn't have is left out.
-			const bool missing = !row_of( model, "Model and texture detail" );
+			const bool missing = option_of( model, "Model and texture detail" ) == GameOptionsModel::option_count( );
 
 			// a switch sends its command and saves.
 			game.m_log.clear( );
 			const std::size_t vsync = model.find( "mat_vsync" );
 			const bool        video = model.toggle( vsync ) && game.m_log == "mat_vsync 1;mat_savechanges;" &&
-			                   row_of( model, "Vertical sync" )->m_on;
+			                   value_row( model, "Vertical sync" ).m_on;
 			game.m_log.clear( );
 			const bool audio = model.step( model.find( "volume" ), 1 ) && game.m_log == "volume 0.4;" &&
 			                   value_is( model, "Master volume", "40%" ) &&
@@ -73,7 +71,7 @@ namespace p2sr::tests {
 			                 model.step( model.find( "fps_max" ), -1 ) && value_is( model, "FPS cap", "120" ) &&
 			                 model.step( model.find( "fps_max" ), 1 ) && model.step( model.find( "fps_max" ), 1 ) &&
 			                 value_is( model, "FPS cap", "165" );
-			const bool invert = model.toggle( model.find( "m_pitch" ) ) && row_of( model, "Invert mouse" )->m_on &&
+			const bool invert = model.toggle( model.find( "m_pitch" ) ) && value_row( model, "Invert mouse" ).m_on &&
 			                    game.m_variables[ "m_pitch" ] < 0.0f;
 
 			// a choice off the list goes to the first one; then it steps on.
@@ -125,11 +123,11 @@ namespace p2sr::tests {
 			                   value_is( model, "Field of view", "100" );
 
 			// the FPS cap is 30 to 999, never uncapped: a typed 0 is 30.
-			const std::size_t   fps_max = model.find( "fps_max" );
-			const option_row_t* cap_row = row_of( model, "FPS cap" );
+			const std::size_t     fps_max = model.find( "fps_max" );
+			const settings::row_t cap_row = value_row( model, "FPS cap" );
 			game.m_log.clear( );
 			game.m_changed.clear( );
-			const bool cap = cap_row && cap_row->m_minimum == 30.0f && cap_row->m_maximum == 999.0f &&
+			const bool cap = cap_row.m_minimum == 30.0f && cap_row.m_maximum == 999.0f &&
 			                 model.set_value( fps_max, "0" ) && game.m_log == "fps_max 30;" &&
 			                 game.m_changed == "fps_max 30;" && model.set_value( fps_max, "5000" ) &&
 			                 value_is( model, "FPS cap", "999" ) && !model.step( fps_max, 1 ) &&
@@ -145,104 +143,6 @@ namespace p2sr::tests {
 			return high && low && view && mouse && inside && words && cap && model.mismatches( ) == 0;
 		}
 
-		// a section's label by its page and place; null for none.
-		const char* section_label( const GameOptionsModel& model, page_t page, std::int32_t index ) {
-			const option_section_t* sections = model.sections( );
-
-			for( std::size_t entry = 0; entry < *model.section_count( ); ++entry ) {
-				if( sections[ entry ].m_page == static_cast< std::int32_t >( page ) &&
-				    sections[ entry ].m_index == index )
-					return sections[ entry ].m_label;
-			}
-
-			return nullptr;
-		}
-
-		// a page's section names in order, comma separated.
-		std::string section_names( const GameOptionsModel& model, page_t page ) {
-			std::string text;
-
-			for( std::int32_t index = 0; section_label( model, page, index ); ++index )
-				text += std::string( index > 0 ? ", " : "" ) + section_label( model, page, index );
-
-			return text;
-		}
-
-		// every option's row once, in a listed sub-section, after its heading.
-		bool rows_under_headings( const GameOptionsModel& model ) {
-			bool        every   = true;
-			std::size_t options = 0;
-			const char* heading = nullptr;
-
-			// a heading row names the section of the rows after it.
-			for( std::size_t index = 0; index < *model.row_count( ); ++index ) {
-				const option_row_t& row   = model.rows( )[ index ];
-				const auto          page  = static_cast< page_t >( row.m_page );
-				const char*         label = section_label( model, page, row.m_section );
-
-				if( row.m_heading ) {
-					heading = label && std::strcmp( label, row.m_label ) == 0 ? label : nullptr;
-					continue;
-				}
-
-				++options;
-
-				if( !label || label != heading ) {
-					std::printf( "\n  %s isn't under its sub-section's heading\n", row.m_label );
-					every = false;
-				}
-			}
-
-			// and every option has a row.
-			every = every && options == GameOptionsModel::option_count( );
-
-			return every;
-		}
-
-		// every Video, Audio and Controls row belongs to a sub-section
-		// of its page, under that sub-section's heading, and the navigation
-		// lists each page's sub-sections in order.
-		bool test_sections( ) {
-			fake_game_t game = sample_game( );
-
-			// every option the table has, so none is left out.
-			game.m_variables[ "gpu_mem_level" ]   = 1.0f;
-			game.m_variables[ "cl_viewmodelfov" ] = 60.0f;
-
-			// the client's own menu sound rows.
-			game.m_variables[ "p2sr_menu_sounds" ]        = 1.0f;
-			game.m_variables[ "p2sr_menu_sounds_volume" ] = 0.8f;
-			GameOptionsModel model( game.sources( ) );
-			model.refresh( );
-
-			// the sections the navigation lists.
-			const std::size_t count = *model.section_count( );
-
-			// as the navigation lists them.
-			const bool navigation = section_names( model, page_t::video ) == "Display, Quality, Portal gun" &&
-			                        section_names( model, page_t::audio ) == "Volume, Voice, Menus" &&
-			                        section_names( model, page_t::controls ) ==
-			                            "Mouse, Movement, Portal gun, Interaction, Run, Practice, Viewsnaps, Demos, "
-			                            "Triggers, Coop, Game, Your keys" &&
-			                        count == 18;
-
-			const bool every = rows_under_headings( model );
-
-			const bool found = model.find_section( page_t::controls, "Portal gun" ) == 2 &&
-			                   model.find_section( page_t::video, "Voice" ) == -1;
-			const bool row = row_of( model, "Fire orange portal" )->m_section == 2 &&
-			                 row_of( model, "Zoom" )->m_section == 3 && row_of( model, "Voice volume" )->m_section == 1;
-
-			// say which part failed.
-			if( !( navigation && every && found && row ) )
-				std::printf( "\n  navigation=%d every=%d found=%d row=%d (%s | %s | %s)\n", navigation, every, found,
-				             row, section_names( model, page_t::video ).c_str( ),
-				             section_names( model, page_t::audio ).c_str( ),
-				             section_names( model, page_t::controls ).c_str( ) );
-
-			return navigation && every && found && row;
-		}
-
 		// the display mode isn't known until it is picked; then the size and
 		// the mode go out together, as mat_setvideomode takes them.
 		bool test_video_mode( ) {
@@ -252,20 +152,10 @@ namespace p2sr::tests {
 
 			// until a mode is picked Resolution is off and Display mode says Unknown.
 			const bool unknown = value_is( model, "Resolution", "1920 \xC3\x97 1080 (16:9)" ) &&
-			                     row_of( model, "Resolution" )->m_disabled &&
+			                     value_row( model, "Resolution" ).m_locked &&
 			                     value_is( model, "Display mode", "Unknown" ) && !model.step( model.find( "" ), 1 );
-			std::size_t resolution = GameOptionsModel::option_count( );
-			std::size_t display    = resolution;
-
-			// the two rows' option ids.
-			for( std::size_t index = 0; index < *model.row_count( ); ++index ) {
-				const option_row_t& row = model.rows( )[ index ];
-				if( std::strcmp( row.m_label, "Resolution" ) == 0 )
-					resolution = static_cast< std::size_t >( row.m_id );
-
-				if( std::strcmp( row.m_label, "Display mode" ) == 0 )
-					display = static_cast< std::size_t >( row.m_id );
-			}
+			const std::size_t resolution = option_of( model, "Resolution" );
+			const std::size_t display    = option_of( model, "Display mode" );
 
 			// a disabled row doesn't step.
 			const bool blocked = !model.step( resolution, 1 ) && game.m_log.empty( );
@@ -274,7 +164,7 @@ namespace p2sr::tests {
 			const bool picked = model.step( display, 1 ) &&
 			                    game.m_log == "mat_setvideomode 1920 1080 0 0;mat_savechanges;" &&
 			                    value_is( model, "Display mode", "Exclusive fullscreen" ) &&
-			                    !row_of( model, "Resolution" )->m_disabled;
+			                    !value_row( model, "Resolution" ).m_locked;
 			game.m_log.clear( );
 			const bool larger = model.step( resolution, 1 ) &&
 			                    game.m_log == "mat_setvideomode 1920 1200 0 0;mat_savechanges;" &&
@@ -306,8 +196,9 @@ namespace p2sr::tests {
 		// a key row shows its keys, and what else they do.
 		bool key_row_shown( const GameOptionsModel& model ) {
 			const option_row_t* forward = row_of( model, "Move forward" );
-			const bool          shown   = value_is( model, "Jump", "Space, Wheel Down" ) &&
-			                   value_is( model, "Move back", "Not bound" ) && forward && forward->m_other_count == 1 &&
+			const bool          shown   = keys_are( model, "+jump", "Space, Wheel Down" ) &&
+			                   row_of( model, "Move back" )->m_key_count == 0 && forward &&
+			                   forward->m_other_count == 1 &&
 			                   std::strcmp( forward->m_others[ 0 ], "W also does Remote view" ) == 0 &&
 			                   row_of( model, "Remote view" )->m_other_count == 1 && model.mismatches( ) == 0;
 
@@ -318,14 +209,14 @@ namespace p2sr::tests {
 		bool captured_keys_bind( fake_game_t& game, GameOptionsModel& model ) {
 			// capture, cancel, bind, clear.
 			const std::size_t jump   = model.find( "+jump" );
-			const bool        escape = model.begin_capture( jump ) && value_is( model, "Jump", "Press a key" ) &&
+			const bool        escape = model.begin_capture( jump ) && row_of( model, "Jump" )->m_capturing &&
 			                    !model.capture_key( settings::key_escape ) && !model.capturing( ) &&
-			                    game.m_log.empty( ) && value_is( model, "Jump", "Space, Wheel Down" );
+			                    game.m_log.empty( ) && keys_are( model, "+jump", "Space, Wheel Down" );
 
 			// E did Use: it does both now, as one bind, and each row shows the other.
 			const bool bound = model.begin_capture( jump ) && model.capture_key( settings::key_named( "e" ) ) &&
 			                   game.m_log == "bind \"e\" \"+use; +jump\";" &&
-			                   value_is( model, "Jump", "E, Space, Wheel Down" ) && value_is( model, "Use", "E" ) &&
+			                   keys_are( model, "+jump", "E, Space, Wheel Down" ) && keys_are( model, "+use", "E" ) &&
 			                   std::strcmp( row_of( model, "Jump" )->m_others[ 0 ], "E also does Use" ) == 0 &&
 			                   model.keys_of( "+jump" ) == "e, SPACE, MWHEELDOWN" &&
 			                   row_of( model, "Jump" )->m_key_count == 3 &&
@@ -357,16 +248,15 @@ namespace p2sr::tests {
 
 			// clearing one action of a shared key keeps the other on it.
 			const bool cleared = model.clear_key( model.find( "+forward" ) ) &&
-			                     game.m_log == "bind \"w\" \"+remote_view\";" &&
-			                     value_is( model, "Move forward", "Not bound" ) &&
-			                     value_is( model, "Remote view", "W" ) &&
+			                     game.m_log == "bind \"w\" \"+remote_view\";" && keys_are( model, "+forward", "" ) &&
+			                     keys_are( model, "+remote_view", "W" ) &&
 			                     row_of( model, "Remote view" )->m_other_count == 0;
 			game.m_log.clear( );
 
 			// removing one key takes the action off only it; the key keeps the rest.
 			const bool removed = model.remove_key( jump, settings::key_named( "e" ) ) &&
 			                     game.m_log == "bind \"e\" \"+use\";" &&
-			                     value_is( model, "Jump", "Space, Wheel Down" ) &&
+			                     keys_are( model, "+jump", "Space, Wheel Down" ) &&
 			                     !model.remove_key( jump, settings::key_named( "e" ) ) &&
 			                     !model.remove_key( jump, settings::key_none );
 
@@ -382,15 +272,15 @@ namespace p2sr::tests {
 			// bind made in the console since.
 			game.m_binds[ settings::key_named( "q" ) ] = "+jump";
 			model.refresh( );
-			const bool kept = value_is( model, "Jump", "Q, Space, Wheel Down" ) && value_is( model, "Use", "1, E" ) &&
-			                  value_is( model, "Move forward", "Not bound" ) && model.mismatches( ) == 0;
+			const bool kept = keys_are( model, "+jump", "Q, Space, Wheel Down" ) && keys_are( model, "+use", "1, E" ) &&
+			                  keys_are( model, "+forward", "" ) && model.mismatches( ) == 0;
 
 			// more keys than the row shows one by one are still counted.
 			game.m_binds[ settings::key_named( "MOUSE4" ) ] = "+jump";
 			game.m_binds[ settings::key_named( "MOUSE5" ) ] = "+jump";
 			model.refresh( );
 			const bool many = row_of( model, "Jump" )->m_key_count == 5 &&
-			                  value_is( model, "Jump", "Q, Space, Mouse 4, Mouse 5, Wheel Down" );
+			                  keys_are( model, "+jump", "Q, Space, Mouse 4, Mouse 5, Wheel Down" );
 
 			if( !( kept && many ) )
 				std::printf( "\n  kept=%d many=%d\n", kept, many );
@@ -597,7 +487,7 @@ namespace p2sr::tests {
 			return empty && filled;
 		}
 
-		// the pages' choice rows open the dropdown over the model: the keys
+		// a choice row on Settings opens the dropdown over the model: the keys
 		// pick what the arrows stepped to, Left and Right still step.
 		bool test_screen_dropdown( ) {
 			Ui                       ui;
@@ -610,12 +500,12 @@ namespace p2sr::tests {
 			if( !settings.install( ) || !screen.install( game.sources( ), ui, settings ) )
 				return false;
 
-			refresh_pages( screen );
+			settings.show_list_page( settings::video_page );
 
 			// the dropdown of a choice row.
-			const GameOptionsModel& model     = screen.model( );
-			Dropdown&               dropdown  = screen.dropdown( );
-			const auto              antialias = static_cast< std::int32_t >( model.find( "mat_antialias" ) );
+			const GameOptionsModel& model    = screen.model( );
+			Dropdown&               dropdown = settings.dropdown( );
+			const auto antialias = static_cast< std::int32_t >( game_row_id( model.find( "mat_antialias" ) ) );
 			const bool listed = dropdown.open( antialias ) && dropdown.count( ) == 4 && dropdown.highlighted( ) == 2 &&
 			                    std::strcmp( dropdown.label( 3 ), "8x MSAA" ) == 0;
 			dropdown.captured( ui_key::down, -1, 0 );
@@ -628,14 +518,14 @@ namespace p2sr::tests {
 			dropdown.key( antialias, ui_key::left );
 			const bool stepped = game.m_log == "mat_antialias 4;mat_savechanges;";
 
-			// Resolution waits for a display mode; key and number rows have no list.
-			const bool closed = !dropdown.open( static_cast< std::int32_t >( option_of( model, "Resolution" ) ) ) &&
-			                    !dropdown.open( static_cast< std::int32_t >( model.find( "volume" ) ) ) &&
-			                    !dropdown.open( static_cast< std::int32_t >( model.find( "+jump" ) ) );
+			// Resolution waits for a display mode; number rows have no list.
+			const auto resolution = static_cast< std::int32_t >( game_row_id( option_of( model, "Resolution" ) ) );
+			const auto volume     = static_cast< std::int32_t >( game_row_id( model.find( "volume" ) ) );
+			const bool closed     = !dropdown.open( resolution ) && !dropdown.open( volume );
 
 			// leaving the page closes an open list.
 			dropdown.open( antialias );
-			screen.close( );
+			settings.close( );
 			const bool left = !dropdown.showing( );
 			screen.remove( );
 
@@ -772,8 +662,7 @@ namespace p2sr::tests {
 			return every && all && presses;
 		}
 
-		// the pages in Settings: three entries with their summaries, and the
-		// console's p2sr_options doing what the page does.
+		// its page in Settings, and the console's p2sr_options doing what the pages' rows do.
 		bool test_screen( ) {
 			Ui                       ui;
 			Config                   config;
@@ -785,13 +674,15 @@ namespace p2sr::tests {
 			if( !settings.install( ) || !screen.install( game.sources( ), ui, settings ) )
 				return false;
 
-			// its three pages.
-			const bool pages = settings.page_count( ) == 3 &&
-			                   std::strcmp( settings.pages( )[ 0 ].m_id, "video" ) == 0 &&
-			                   std::strcmp( settings.pages( )[ 2 ].m_label, "Controls" ) == 0;
+			// the keys' page, and the navigation beside it has the pages the values are rows of.
+			screen.open( );
+			const settings::SettingsModel& list  = settings.model( );
+			const bool                     pages = settings.page_count( ) == 1 &&
+			                   std::strcmp( settings.pages( )[ 0 ].m_label, "Keys & mouse" ) == 0 &&
+			                   list.page_count( ) == 3 && std::strcmp( list.pages( )[ 0 ].m_label, "Video" ) == 0 &&
+			                   std::strcmp( list.pages( )[ 1 ].m_label, "Audio" ) == 0 &&
+			                   std::strcmp( list.pages( )[ 2 ].m_label, "General" ) == 0;
 
-			// read the game's values through the console command.
-			refresh_pages( screen );
 			std::string printed;
 
 			// set, check, bind and keys print what they did.
@@ -812,6 +703,9 @@ namespace p2sr::tests {
 			// remove closes.
 			screen.remove( );
 			const bool removed = !screen.showing( );
+
+			if( !( pages && console && removed ) )
+				std::printf( "\n  pages=%d console=%d removed=%d (%s)\n", pages, console, removed, printed.c_str( ) );
 
 			return pages && console && removed;
 		}
@@ -860,7 +754,6 @@ namespace p2sr::tests {
 		    { "game options bind parts", test_bind_parts },
 		    { "game options values", test_values },
 		    { "game options typed numbers clamped", test_typed_clamped },
-		    { "game options sections", test_sections },
 		    { "game options video mode", test_video_mode },
 		    { "game options bindings", test_bindings },
 		    { "game options switch value", test_switch_value },

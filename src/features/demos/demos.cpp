@@ -294,8 +294,7 @@ namespace p2sr::demos {
 			info.m_owner       = "client";
 			info.m_section     = "Demos";
 			info.m_label       = "Demos to keep";
-			info.m_description = "How many demos that aren't personal bests are kept; a full game or chapter run's "
-			                     "demos count as one. 0 keeps them all.";
+			info.m_description = "How many that aren't PBs, 0 for all. A full game run counts as one.";
 
 			info.m_type    = setting_type_t::integer;
 			info.m_default = fallback;

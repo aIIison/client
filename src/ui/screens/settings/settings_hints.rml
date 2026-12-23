@@ -1,0 +1,20 @@
+<!--
+	Template for the keys under a Settings page's rows (p2sr-settings-hints).
+	Inject it after the list with an inline template element whose src is
+	p2sr-settings-hints. Keep markup out of this comment: RmlUi finds the
+	template's head and body by searching for their tags.
+-->
+<template name="p2sr-settings-hints">
+<head>
+</head>
+<body>
+	<div class="hints settings-hints">
+		<span class="hint"><span class="kbd">↑↓</span>Move</span>
+		<span class="hint"><span class="kbd">←→</span>Change</span>
+		<span class="hint"><span class="kbd">Enter</span>Select</span>
+		<span class="hint"><span class="kbd">Del</span>Reset</span>
+		<span class="hint"><span class="kbd">Right click</span>Key &amp; conditions</span>
+		<span class="hint"><span class="kbd">Ctrl+Z</span>Undo</span>
+	</div>
+</body>
+</template>

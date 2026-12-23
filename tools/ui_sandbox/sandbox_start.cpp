@@ -110,8 +110,6 @@ namespace p2sr::sandbox {
 			start_menu( );
 		else if( m_options.m_mods )
 			start_mods( );
-		else if( m_options.m_modpacks )
-			start_modpacks( );
 		else if( m_options.m_cm )
 			start_cm( );
 		else if( m_options.m_fullgame_menu ) {
@@ -126,8 +124,6 @@ namespace p2sr::sandbox {
 			if( !m_demos.start( m_options.m_badge ) )
 				std::printf( "the Demos screen couldn't start\n" );
 		}
-		else if( m_options.m_game_options )
-			start_game_options( );
 		else if( m_options.m_custom_actions )
 			start_custom_actions( );
 		else if( m_options.m_viewsnaps )
@@ -184,15 +180,8 @@ namespace p2sr::sandbox {
 	void Sandbox::start_mods( ) {
 		add_sample_settings( m_config );
 
-		if( !m_settings.install( ) || !m_mods.start( m_options.m_mods_view ) )
+		if( !m_settings.install( ) || !m_modpacks.start( ) || !m_mods.start( m_options.m_mods_view ) )
 			std::printf( "the Mods page couldn't start\n" );
-	}
-
-	void Sandbox::start_modpacks( ) {
-		add_sample_settings( m_config );
-
-		if( !m_settings.install( ) || !m_mods.start( ) || !m_modpacks.start( ) )
-			std::printf( "the Modpacks page couldn't start\n" );
 	}
 
 	void Sandbox::start_cm( ) {
@@ -203,21 +192,13 @@ namespace p2sr::sandbox {
 			m_cm.show_chapter( static_cast< std::size_t >( m_options.m_chapter - 1 ) );
 	}
 
-	void Sandbox::start_game_options( ) {
-		add_sample_settings( m_config );
-		add_sample_latency_rows( m_config, m_options.m_gpu, m_options.m_gpu_value );
-
-		if( !m_settings.install( ) || !m_game_options.start( m_options.m_options_page ) )
-			std::printf( "the game options pages couldn't start\n" );
-	}
-
 	void Sandbox::start_custom_actions( ) {
 		add_sample_settings( m_config );
 
-		const bool pages = m_settings.install( ) && m_custom_actions.prepare( ) && m_game_options.start( "video" );
+		const bool pages = m_settings.install( ) && m_custom_actions.prepare( ) && m_game_options.start( );
 
 		if( !pages || !m_custom_actions.start( m_options.m_custom_actions_state ) )
-			std::printf( "the Custom actions page couldn't start\n" );
+			std::printf( "the custom actions couldn't start\n" );
 	}
 
 	void Sandbox::start_viewsnaps( ) {
@@ -234,7 +215,7 @@ namespace p2sr::sandbox {
 		add_sample_settings( m_config );
 
 		if( !m_settings.install( ) || !m_triggers.start( m_options.m_triggers_screen ) )
-			std::printf( "the Triggers page or the trigger editor couldn't start\n" );
+			std::printf( "the Split triggers page or the trigger editor couldn't start\n" );
 	}
 
 	void Sandbox::start_pause( ) {
@@ -288,18 +269,19 @@ namespace p2sr::sandbox {
 
 		// the panel's buttons and where the player is, from the sandbox.
 		settings::SessionPanel::sources_t panel{ };
-		panel.m_ui            = &m_ui;
-		panel.m_settings      = &m_settings;
-		panel.m_context       = this;
-		panel.m_edit_triggers = member_callback< &Sandbox::open_trigger_editor >;
-		panel.m_run_mode      = member_callback< &Sandbox::session_run_mode >;
-		panel.m_practice      = member_callback< &Sandbox::switch_session_practice >;
-		panel.m_where         = member_callback< &Sandbox::session_place >;
+		panel.m_ui             = &m_ui;
+		panel.m_settings       = &m_settings;
+		panel.m_context        = this;
+		panel.m_edit_triggers  = member_callback< &Sandbox::open_trigger_editor >;
+		panel.m_edit_viewsnaps = member_callback< &Sandbox::open_viewsnap_editor >;
+		panel.m_run_mode       = member_callback< &Sandbox::session_run_mode >;
+		panel.m_practice       = member_callback< &Sandbox::switch_session_practice >;
+		panel.m_where          = member_callback< &Sandbox::session_place >;
 
 		if( !m_pause.start( m_options.m_badge, false, false ) )
 			std::printf( "the pause menu couldn't start\n" );
 
-		add_sample_tool_rows( m_settings, no_savestates );
+		add_sample_tool_rows( m_settings, true );
 
 		if( !m_settings.install( ) || !m_session.install( panel ) || !m_session.open( ) )
 			std::printf( "the Session settings panel couldn't start\n" );
@@ -307,6 +289,11 @@ namespace p2sr::sandbox {
 
 	bool Sandbox::open_trigger_editor( ) {
 		m_ui.toast( "The trigger editor would open for this map", toast_t::success );
+		return true;
+	}
+
+	bool Sandbox::open_viewsnap_editor( ) {
+		m_ui.toast( "The viewsnap editor would open for this map", toast_t::success );
 		return true;
 	}
 
@@ -340,12 +327,14 @@ namespace p2sr::sandbox {
 		add_sample_settings( m_config );
 		add_sample_latency_rows( m_config, m_options.m_gpu, m_options.m_gpu_value );
 
-		// the rows' menus, with a few values by place; a bind opens the
-		// sample Controls page at its row, waiting for a key.
+		// the rows' menus, with a few values by place; a bind opens
+		// Keys & mouse at its row, waiting for a key.
 		use_feature_rows( );
 
 		add_heading_buttons( );
+		add_row_buttons( );
 		add_import_rows( );
+		start_crosshair_preview( );
 		install_settings_pages( );
 
 		if( m_options.m_sar_import &&
@@ -353,9 +342,6 @@ namespace p2sr::sandbox {
 			std::printf( "the SAR setup import's review couldn't start\n" );
 
 		show_by_place( );
-
-		if( !m_options.m_scaling.empty( ) )
-			start_scaling_preview( );
 
 		// the pages load ahead as in the client (Client::preload_frame).
 		m_game_options.fill( );
@@ -388,12 +374,6 @@ namespace p2sr::sandbox {
 		if( m_options.m_in_map )
 			m_feature_settings.lock_section( crosshair::section, crosshair::map_lock_note );
 
-		m_settings.set_heading_button( "HUD", "Edit layout", member_callback< &Sandbox::press_edit_layout >, this );
-		m_settings.set_heading_button( "Leaderboards", "Import my times",
-		                               member_callback< &Sandbox::press_import_times >, this );
-		m_settings.set_heading_button( "Crosshair", "Open folder", member_callback< &Sandbox::press_open_folder >,
-		                               this );
-
 		// a development build's way back, with the client's labels.
 		m_settings.set_heading_button(
 		    update_check::UpdateCheck::section,
@@ -401,24 +381,46 @@ namespace p2sr::sandbox {
 		    member_callback< &Sandbox::press_offer >, this );
 	}
 
+	// the rows with a button of their own.
+	void Sandbox::add_row_buttons( ) {
+		add_sample_tool_rows( m_settings, false );
+
+		settings::row_tool_t layout{ "feature_hud" };
+		layout.m_context     = this;
+		layout.m_labels[ 0 ] = "Edit layout";
+		layout.m_act         = member_callback< &Sandbox::press_edit_layout >;
+		layout.m_beside      = true;
+		m_settings.set_row_tool( layout );
+
+		settings::row_tool_t folder{ crosshair::style_setting };
+		folder.m_context     = this;
+		folder.m_labels[ 0 ] = "Open folder";
+		folder.m_act         = member_callback< &Sandbox::press_open_folder >;
+		folder.m_beside      = true;
+		m_settings.set_row_tool( folder );
+
+		settings::row_tool_t times{ "tool_board_import" };
+		times.m_context     = this;
+		times.m_labels[ 0 ] = "Import…";
+		times.m_act         = member_callback< &Sandbox::press_import_times >;
+		m_settings.set_row_tool( times );
+	}
+
 	bool Sandbox::press_practice( ) {
 		m_ui.toast( "Practice mode would start now", toast_t::info );
 		return true;
 	}
 
-	bool Sandbox::press_edit_layout( ) {
+	void Sandbox::press_edit_layout( std::int32_t ) {
 		m_ui.toast( "The game would open the HUD layout editor now", toast_t::success );
-		return true;
 	}
 
-	bool Sandbox::press_import_times( ) {
+	void Sandbox::press_import_times( std::int32_t ) {
 		m_ui.toast( "Importing your times from the boards", toast_t::info );
-		return true;
 	}
 
-	bool Sandbox::press_open_folder( ) {
+	void Sandbox::press_open_folder( std::int32_t ) {
 		m_ui.toast( "The crosshairs folder would open now", toast_t::info );
-		return true;
 	}
 
 	// the first press asks, the second says what the client would do.
@@ -486,14 +488,14 @@ namespace p2sr::sandbox {
 	bool Sandbox::add_settings_pages( ) {
 		const std::string folder = folder_of( os::executable_path( ) );
 
-		if( !m_settings.install( ) || !m_custom_actions.prepare( ) || !m_game_options.start( "video" ) )
+		if( !m_settings.install( ) || !m_custom_actions.prepare( ) || !m_game_options.start( ) )
 			return false;
 
-		if( !m_custom_actions.start( "list" ) || !m_mods.start( ) || !m_modpacks.start( ) )
+		if( !m_custom_actions.start( "list" ) || !m_modpacks.start( ) || !m_mods.start( ) )
 			return false;
 
-		return m_triggers.start( "page" ) && m_about.install( m_ui, m_settings, version( ), folder.c_str( ) ) &&
-		       m_settings.show( -1 );
+		return m_viewsnaps.start( "page" ) && m_triggers.start( "page" ) &&
+		       m_about.install( m_config, m_settings, version( ), folder.c_str( ) ) && m_settings.show( -1 );
 	}
 
 	// every page the client adds, in its order (core/client/client_screens.cpp).
@@ -506,8 +508,8 @@ namespace p2sr::sandbox {
 			std::printf( "no settings page or section %s\n", m_options.m_settings_section.c_str( ) );
 	}
 
-	// --scaling: the real Crosshair feature over the sample rows, so the preview under the heading is built by it.
-	void Sandbox::start_scaling_preview( ) {
+	// the real Crosshair feature over the sample rows, which builds the preview under its switch.
+	void Sandbox::start_crosshair_preview( ) {
 		// the preview reads the sandbox's config and draws its own crosshair.
 		crosshair::crosshair_sources_t sources{ };
 		sources.m_events        = &m_crosshair_events;
@@ -519,14 +521,17 @@ namespace p2sr::sandbox {
 		sources.m_context       = this;
 		sources.m_ui            = &m_ui;
 
-		// as in the client, a scaling it can't take leaves the preview out.
-		if( !m_config.set_text( m_config.find( crosshair::scaling_setting ), m_options.m_scaling.c_str( ) ) ||
-		    !m_crosshair.install( sources ) )
-			std::printf( "the Crosshair feature couldn't start with --scaling %s\n", m_options.m_scaling.c_str( ) );
+		// --scaling: smooth or point.
+		if( !m_options.m_scaling.empty( ) &&
+		    !m_config.set_text( m_config.find( crosshair::scaling_setting ), m_options.m_scaling.c_str( ) ) )
+			std::printf( "--scaling takes no %s\n", m_options.m_scaling.c_str( ) );
+
+		if( !m_crosshair.install( sources ) )
+			std::printf( "the Crosshair feature couldn't start\n" );
 	}
 
 	void Sandbox::set_crosshair_preview( const char* source ) {
-		m_settings.set_heading_image( crosshair::section, source );
+		m_settings.set_row_image( "feature_custom_crosshair", source );
 	}
 
 	// -- row menus and values by place --
@@ -536,7 +541,7 @@ namespace p2sr::sandbox {
 
 		// a row's menu, as the client offers it.
 		row_menu.m_context    = this;
-		row_menu.m_offers     = member_callback< &Sandbox::m_feature_settings, &settings::FeatureSettings::offers >;
+		row_menu.m_offers     = member_callback< &Sandbox::row_offers >;
 		row_menu.m_place      = member_callback< &Sandbox::place_label >;
 		row_menu.m_edit_place = member_callback< &Sandbox::edit_place >;
 		row_menu.m_bind       = member_callback< &Sandbox::bind_row >;
@@ -550,13 +555,18 @@ namespace p2sr::sandbox {
 		m_settings.places( ).set_source( places );
 	}
 
-	bool Sandbox::place_label( setting_id_t setting, std::size_t index, char* label, std::size_t size ) const {
+	std::uint32_t Sandbox::row_offers( setting_id_t row ) const {
+		return m_settings.model( ).offers( row );
+	}
+
+	bool Sandbox::place_label( setting_id_t row, std::size_t index, char* label, std::size_t size ) const {
+		const setting_id_t setting = m_settings.model( ).place_setting( row );
 		return settings::place_item( m_feature_settings.places( setting ), *m_config.info( setting ), index, label,
 		                             size );
 	}
 
-	void Sandbox::edit_place( setting_id_t setting, std::int32_t index ) {
-		m_settings.places( ).open( setting, index );
+	void Sandbox::edit_place( setting_id_t row, std::int32_t index ) {
+		m_settings.places( ).open( m_settings.model( ).place_setting( row ), index );
 	}
 
 	void Sandbox::bind_row( setting_id_t setting, settings::bind_kind_t kind ) {
@@ -566,7 +576,7 @@ namespace p2sr::sandbox {
 			m_settings.edit_values( setting, kind );
 
 		else if( m_options.m_session )
-			m_ui.toast( "The Controls page would wait for a key now", toast_t::info );
+			m_ui.toast( "Keys & mouse would wait for a key now", toast_t::info );
 
 		else if( info )
 			m_game_options.capture_setting_bind( settings::setting_bind( kind, info->m_name ).c_str( ) );

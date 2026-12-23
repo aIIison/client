@@ -269,6 +269,7 @@ add_executable(p2sr_tests
   tests/test_hud_fit.cpp
   tests/test_hud_updates.cpp
   tests/test_settings_screen.cpp
+  tests/test_settings_pages.cpp
   tests/test_settings_search.cpp
   tests/test_colour_picker.cpp
   tests/test_menu_screen.cpp

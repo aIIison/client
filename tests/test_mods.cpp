@@ -1211,8 +1211,8 @@ namespace p2sr::tests {
 				ok = ok && mods::client_id( id );
 
 			// a mod "main" with a screen "menu" would shadow the main menu, and a mod
-			// "game_options" with "video" the first game options page.
-			ok = ok && mods::client_id( "main_menu" ) && mods::client_id( "game_options_video" ) &&
+			// "game_options" with "controls" Keys & mouse.
+			ok = ok && mods::client_id( "main_menu" ) && mods::client_id( "game_options_controls" ) &&
 			     mods::client_id( "cm" ) && mods::client_id( "fullgame_menu" ) && mods::client_id( "trigger_editor" ) &&
 			     mods::client_id( "hud" ) && mods::client_id( "settings" );
 

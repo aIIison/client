@@ -13,7 +13,7 @@
 // value by place and trigger file was in <user data>/sar_import/undo.json; a second import keeps the oldest
 // values, so one Undo goes back to before the first. runs on a button, never per frame.
 namespace p2sr::sar_import {
-	// where Apply goes: the calls the Controls page, the rows' controls and
+	// where Apply goes: the calls the Keys & mouse page, the rows' controls and
 	// their place editor make. A test gives fakes.
 	struct apply_targets_t {
 		void* m_context{ };

@@ -2,7 +2,7 @@
 
 #include "custom_actions.h"
 #include "settings/row_menu.h"
-#include "settings/settings_screen.h"
+#include "settings/settings_search.h"
 #include "step_rows.h"
 #include "ui.h"
 #include "ui_bind.h"
@@ -12,8 +12,8 @@
 #include <string>
 #include <vector>
 
-// the Custom actions page in Settings: the player's actions with Edit, Duplicate and Delete, and the open action's
-// editor under its row: its name, mode, place, keys and steps. steps come from a search over every row one can set
+// Custom actions on Settings' Keys & mouse: the player's actions with Edit, and the open action's editor under its
+// row: its name, mode, place, keys and steps, Duplicate and Delete. steps come from a search over every row one can set
 // (step_rows.h). game thread, as the player acts; never per frame.
 namespace p2sr::custom_actions {
 	// one action as RML binds it.
@@ -21,7 +21,7 @@ namespace p2sr::custom_actions {
 		std::int32_t m_index;    // for the row's events
 		bool         m_editing;  // its editor is open under it
 		char         m_name[ CustomActions::max_name + 1 ];
-		char         m_summary[ 160 ];  // "While held · 3 steps · Only in Coop"
+		char         m_summary[ 160 ];  // "Field of view 60, Duck. While held, only in Coop."
 		char         m_keys[ 64 ];      // "F, Mouse 4", or "No key"
 	};
 
@@ -48,9 +48,8 @@ namespace p2sr::custom_actions {
 	};
 
 	struct page_sources_t {
-		Ui*                       m_ui;
-		settings::SettingsScreen* m_settings;  // the page joins its navigation and search
-		CustomActions*            m_actions;
+		Ui*            m_ui;
+		CustomActions* m_actions;
 
 		// every row a step can set, read as the page opens (step_rows over the game options).
 		std::vector< step_row_t > ( *m_rows )( void* context );
@@ -59,7 +58,7 @@ namespace p2sr::custom_actions {
 		// 4"); empty for none. null: none shown.
 		std::string ( *m_keys )( void* context, const char* command );
 
-		// opens Controls at an action's row, waiting for a key.
+		// goes to the action's row on the key map, waiting for a key.
 		bool ( *m_capture )( void* context, const char* command );
 
 		// takes a deleted action's bind off every key. may be null.
@@ -70,29 +69,23 @@ namespace p2sr::custom_actions {
 
 	class CustomActionsPage {
 	public:
-		static constexpr const char* page_id    = "custom_actions";
-		static constexpr const char* screen_id  = "custom_actions";
-		static constexpr const char* model_name = "custom_actions";
-		static constexpr const char* document   = "screens/settings/custom_actions.rml";
-		static constexpr const char* title      = "Custom actions";
+		static constexpr const char* model_name{ "custom_actions" };
 
 		// the most matches the step search lists; typing narrows them.
 		static constexpr std::size_t max_picks{ 48 };
-
-		// the sub-sections: the actions (0), then how they work (1).
-		static constexpr std::int32_t section_count{ 2 };
 
 		CustomActionsPage( ) = default;
 		~CustomActionsPage( );
 		CustomActionsPage( const CustomActionsPage& )            = delete;
 		CustomActionsPage& operator=( const CustomActionsPage& ) = delete;
 
-		// registers the screen and its model, and adds the page to Settings;
-		// false when the UI or Settings refused any of it.
+		// makes the data model, which the page's document binds
+		// (screens/game_options/custom_actions.rml): before that loads.
+		// false when the UI refused it.
 		bool install( const page_sources_t& sources );
 		void remove( );
 
-		// reads the rows and the keys again and shows the list.
+		// reads the rows and the keys again and shows the list, as the page opens.
 		void refresh( );
 
 		// the list's buttons.
@@ -123,16 +116,15 @@ namespace p2sr::custom_actions {
 		// search then lists the game actions it can do.
 		bool remap_captured( std::int32_t code );
 
-		bool open( );
-		void close( );
+		// an action's editor opens: a match of Settings' search, or Your keys' Go to. 0 for New action's row.
+		// false for an unknown action.
+		bool show_action( std::int32_t id );
 
-		// the page with an action's editor open: Your keys' Go to on
-		// Controls. false for an unknown action.
-		bool show_action( std::uint32_t id );
+		// New action and each action by its name, for Settings' search, on the page's section.
+		void search_entries( std::int32_t section, settings::search_add_fn_t add, void* sink ) const;
 
-		// a key on the page (ui_key): Escape closes the search, then a confirm, the editor and the page;
-		// Page Up and Page Down go to the other sub-section, then the pages around.
-		void key( std::int32_t key );
+		// Escape ends the step search, then a confirm, then the editor. false when none was open.
+		bool escape( );
 
 		// the action being edited; 0 for none.
 		std::uint32_t editing( ) const noexcept {
@@ -182,19 +174,13 @@ namespace p2sr::custom_actions {
 		settings::condition_t condition_of( setting_id_t action ) const;
 		bool                  set_condition( setting_id_t action, settings::condition_t condition );
 
-		// the page in Settings' navigation and search.
-		bool         add_to_settings( settings::SettingsScreen& settings );
-		void         search_entries( settings::search_add_fn_t add, void* sink ) const;
-		bool         show_result( std::int32_t section, std::int32_t item );
-		std::int32_t page_index( ) const noexcept;
-		void         turn( std::int32_t direction );
-
 		// the list and the editor from the actions, and the UI told.
-		void publish( );
-		void show_row( const action_t& action, action_row_t& row ) const;
-		void publish_editor( );
-		void show_step( const step_t& step, step_view_t& view ) const;
-		void show_remap( const step_t& step, step_view_t& view ) const;
+		void        publish( );
+		void        show_row( const action_t& action, action_row_t& row ) const;
+		std::string summary_of( const action_t& action ) const;
+		void        publish_editor( );
+		void        show_step( const step_t& step, step_view_t& view ) const;
+		void        show_remap( const step_t& step, step_view_t& view ) const;
 
 		// the step search.
 		void publish_picks( );
@@ -235,6 +221,5 @@ namespace p2sr::custom_actions {
 		char         m_note[ 160 ]{ };   // why a step wasn't added
 		char         m_prompt[ 96 ]{ };  // "What should Mouse wheel up do?"
 		char         m_query[ 64 ]{ };   // the step search's text
-		char         m_status[ 48 ]{ };  // "3 actions"
 	};
 }

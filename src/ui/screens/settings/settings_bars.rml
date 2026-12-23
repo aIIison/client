@@ -1,0 +1,34 @@
+<!--
+	Template for what lies over a Settings page's top bar for a moment
+	(p2sr-settings-bars), in the settings model: the two values of a number's
+	key, a key capture, Undo after Restore defaults, and Keep or Revert for a
+	new display mode. The last two run out with the line along their bottom:
+	its animation ends in an event, and a flip starts it again. Inject it
+	inside the page's bar with an inline template element whose src is
+	p2sr-settings-bars. The document links this file, the value bar
+	(theme/value_bind.rml) and settings.rcss. Keep markup out of this
+	comment: RmlUi finds the template's head and body by searching for their
+	tags.
+-->
+<template name="p2sr-settings-bars">
+<head>
+</head>
+<body>
+	<template src="p2sr-value-bind"/>
+	<div id="key-capture" class="key-capture reveal" data-class-hidden="!capturing" data-event-keycapture="captured(ev.key_identifier, ev.button, ev.wheel)">
+		<span class="key-capture-text">Press a key, a mouse button or the wheel to bind it. Esc cancels.</span>
+		<div class="button compact" data-event-click="cancel()">Cancel</div>
+	</div>
+	<div class="key-capture timed-bar undo-bar reveal" data-class-hidden="!undo_shown || capturing" data-class-flip="undo_flip">
+		<span class="key-capture-text">Restored the defaults</span>
+		<div class="button compact" data-event-click="undo()">Undo</div>
+		<div class="countdown" data-event-animationend="undo_over()"/>
+	</div>
+	<div class="key-capture timed-bar trial-bar reveal" data-class-hidden="!trial_shown" data-class-flip="trial_flip">
+		<span class="key-capture-text">Keep this display mode? It goes back in 10 s.</span>
+		<div class="button compact primary" data-event-click="keep()">Keep<span class="kbd on-accent">Enter</span></div>
+		<div class="button compact" data-event-click="revert()">Revert<span class="kbd">Esc</span></div>
+		<div class="countdown" data-event-animationend="revert()"/>
+	</div>
+</body>
+</template>

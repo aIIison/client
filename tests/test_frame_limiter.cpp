@@ -375,7 +375,7 @@ namespace p2sr::tests {
 			const setting_id_t    setting = config.find( "feature_no_focus_sleep" );
 			const setting_info_t* info    = config.info( setting );
 			if( !( info && std::strcmp( info->m_section, "Fixes" ) == 0 &&
-			       std::strcmp( info->m_label, "Don't sleep when unfocused" ) == 0 && !config.toggle( setting ) &&
+			       std::strcmp( info->m_label, "Full speed in the background" ) == 0 && !config.toggle( setting ) &&
 			       client.value == 0 ) )
 				return false;
 
@@ -403,8 +403,8 @@ namespace p2sr::tests {
 			return held;
 		}
 
-		// CInputSystem::SleepUntilInput (docs/re/fixes.md), the wait it passes on, and the row "Don't sleep when
-		// unfocused": off by default, allowed in runs, a fix outside the performance group.
+		// CInputSystem::SleepUntilInput (docs/re/fixes.md), the wait it passes on, and the row "Full speed in
+		// the background": off by default, allowed in runs, a fix outside the performance group.
 		bool test_no_focus_sleep( ) {
 			const game::fixes_signatures_t& game = game::portal2_fixes_signatures( );
 

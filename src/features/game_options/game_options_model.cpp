@@ -12,26 +12,16 @@
 #include <iterator>
 
 namespace p2sr::game_options {
-	namespace {
-		// a row of a page's sub-section (-1: any), as the keyboard goes over them.
-		bool shown_row( const option_row_t& row, std::int32_t page, std::int32_t section ) noexcept {
-			if( row.m_heading || row.m_page != page )
-				return false;
-
-			return section < 0 || row.m_section == section;
-		}
-	}
-
-	std::int32_t next_focus( const option_row_t* rows, std::size_t count, std::int32_t page, std::int32_t section,
-	                         std::int32_t focus, std::int32_t move ) noexcept {
-		// the shown rows' places: the first, the last, and the focused one's.
+	std::int32_t next_focus( const option_row_t* rows, std::size_t count, std::int32_t focus,
+	                         std::int32_t move ) noexcept {
+		// the rows' places: the first, the last, and the focused one's.
 		std::size_t first = count;
 		std::size_t last  = count;
 		std::size_t at    = count;
 
 		for( std::size_t index = 0; rows && index < count; ++index ) {
 			const option_row_t& row = rows[ index ];
-			if( !shown_row( row, page, section ) )
+			if( row.m_heading )
 				continue;
 
 			if( first == count )
@@ -52,13 +42,13 @@ namespace p2sr::game_options {
 		if( at == count )
 			return rows[ move > 0 ? first : last ].m_id;
 
-		// the next shown row that way; the focused one at an end.
+		// the next row that way; the focused one at an end.
 		const std::size_t end  = move > 0 ? last : first;
 		std::size_t       next = at;
 
 		while( next != end ) {
 			next = move > 0 ? next + 1 : next - 1;
-			if( shown_row( rows[ next ], page, section ) )
+			if( !rows[ next ].m_heading )
 				return rows[ next ].m_id;
 		}
 
@@ -95,6 +85,10 @@ namespace p2sr::game_options {
 
 	bool GameOptionsModel::current_text( std::size_t index, std::string& text ) {
 		read( );
+		return row_text( index, text );
+	}
+
+	bool GameOptionsModel::row_text( std::size_t index, std::string& text ) const {
 		if( !valid( index ) || !m_values[ index ].m_present )
 			return false;
 
@@ -176,7 +170,6 @@ namespace p2sr::game_options {
 		read_video( );
 		read( );
 		read_binds( );
-		read_client_rows( );
 		build( );
 	}
 
@@ -185,8 +178,6 @@ namespace p2sr::game_options {
 	const char* GameOptionsModel::name_of( std::size_t option ) const noexcept {
 		if( const bound_key_t* key = bound_key( option ) )
 			return settings::engine_key_name( key->m_code );
-		if( option >= client_row_base && option - client_row_base < m_client_row_count )
-			return m_client_rows[ option - client_row_base ].m_name;
 
 		return valid( option ) ? options[ option ].m_variable : key_command( option );
 	}
@@ -236,7 +227,6 @@ namespace p2sr::game_options {
 		if( m_sources.m_changed )
 			m_sources.m_changed( m_sources.m_context, option.m_variable, value );
 
-		build( );
 		return true;
 	}
 
@@ -401,6 +391,7 @@ namespace p2sr::game_options {
 
 		return false;
 	}
+
 	bool GameOptionsModel::set_toggle( std::size_t index, float value ) {
 		// inverted or not, at the same sensitivity.
 		if( options[ index ].m_special == special_t::invert ) {
@@ -413,30 +404,22 @@ namespace p2sr::game_options {
 
 	// -- taking an edit back --
 
-	GameOptionsModel::before_t GameOptionsModel::values_now( ) const {
-		return { m_values, std::make_unique< bind_table_t >( m_binds ) };
+	GameOptionsModel::before_t GameOptionsModel::binds_now( ) const {
+		return std::make_unique< bind_table_t >( m_binds );
 	}
 
 	void GameOptionsModel::keep_undo( const before_t& before, const char* text ) {
 		forget_undo( );
 
-		// the values that changed.
-		for( std::size_t index = 0; index < options_size; ++index ) {
-			const value_t& old = before.m_values[ index ];
-			const value_t& now = m_values[ index ];
-			if( old.m_present && now.m_present && !same( old.m_value, now.m_value ) )
-				m_undo_values.push_back( { index, old.m_value, now.m_value } );
-		}
-
 		// the binds that changed.
 		for( std::int32_t code = 1; code < key_end; ++code ) {
-			const char* old = before.m_binds->m_commands[ static_cast< std::size_t >( code ) ].data( );
+			const char* old = before->m_commands[ static_cast< std::size_t >( code ) ].data( );
 			const char* now = command_on( code );
 			if( std::strcmp( old, now ) != 0 )
 				m_undo_binds.push_back( { code, old, now } );
 		}
 
-		if( m_undo_values.empty( ) && m_undo_binds.empty( ) )
+		if( m_undo_binds.empty( ) )
 			return;
 
 		copy_text( m_undo_text.data( ), m_undo_text.size( ), text );
@@ -447,18 +430,11 @@ namespace p2sr::game_options {
 		if( !can_undo( ) )
 			return false;
 
-		// each change back, unless something else changed it since.
-		const std::vector< value_change_t > values = std::move( m_undo_values );
-		const std::vector< bind_change_t >  binds  = std::move( m_undo_binds );
+		// each key back, unless something else changed it since.
+		const std::vector< bind_change_t > binds = std::move( m_undo_binds );
 		forget_undo( );
 
 		bool done = true;
-		for( const value_change_t& change : values ) {
-			const value_t& now = m_values[ change.m_option ];
-			if( now.m_present && same( now.m_value, change.m_after ) )
-				done = apply( change.m_option, change.m_before ) && done;
-		}
-
 		for( const bind_change_t& change : binds ) {
 			if( change.m_after == command_on( change.m_code ) )
 				done = bind( change.m_code, change.m_before.c_str( ) ) && done;
@@ -469,7 +445,6 @@ namespace p2sr::game_options {
 	}
 
 	void GameOptionsModel::forget_undo( ) noexcept {
-		m_undo_values.clear( );
 		m_undo_binds.clear( );
 		m_undo_text[ 0 ] = '\0';
 	}
@@ -549,41 +524,25 @@ namespace p2sr::game_options {
 			return false;
 
 		const std::string text   = std::string{ "Reset the keys of " } + options[ index ].m_label;
-		const before_t    before = values_now( );
+		const before_t    before = binds_now( );
 		const bool        done   = reset_keys( index );
 		keep_undo( before, text.c_str( ) );
 
 		return done;
 	}
 
-	bool GameOptionsModel::restore_defaults( page_t page ) {
-		const before_t before = values_now( );
-		const bool     done   = reset_page( page );
-		keep_undo( before, "Restored the defaults" );
+	// a key row without the game's own keys stays.
+	bool GameOptionsModel::restore_keys( ) {
+		const before_t before = binds_now( );
+		bool           done   = true;
 
-		return done;
-	}
-
-	bool GameOptionsModel::reset_page( page_t page ) {
-		bool done = true;
 		for( std::size_t index = 0; index < options_size; ++index ) {
 			const option_t& option = options[ index ];
-			if( option.m_page != page )
-				continue;
-
-			// a row without a default stays.
-			if( option.m_kind == option_kind_t::key ) {
-				if( bound_by_default( option.m_variable ) )
-					done = reset_keys( index ) && done;
-
-				continue;
-			}
-
-			float value{ };
-			if( m_values[ index ].m_present && default_value( index, value ) )
-				done = reset_value( index ) && done;
+			if( option.m_kind == option_kind_t::key && bound_by_default( option.m_variable ) )
+				done = reset_keys( index ) && done;
 		}
 
+		keep_undo( before, "Restored the defaults" );
 		return done;
 	}
 

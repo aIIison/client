@@ -13,7 +13,7 @@ namespace p2sr::game_options {
 	struct old_key_t {
 		const char*  m_setting;  // its name in config.ini
 		std::int32_t m_default;  // the engine's code it had by default; 0 for none
-		const char*  m_command;  // what the Controls page binds for it
+		const char*  m_command;  // what the Keys & mouse page binds for it
 	};
 
 	inline constexpr old_key_t old_keys[]{
@@ -39,7 +39,7 @@ namespace p2sr::game_options {
 	};
 
 	inline constexpr old_command_t old_commands[]{
-	    // the Controls page's old ones: the game's own commands now.
+	    // the Keys & mouse page's old ones: the game's own commands now.
 	    { "save_quick", "save quick" },
 	    { "load_quick", "load quick" },
 

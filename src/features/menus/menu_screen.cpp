@@ -85,10 +85,9 @@ namespace p2sr::menu {
 		                                setting_type_t::text, 0.0, 0.0, 0.0, "", nullptr, 0, setting_store_t::state } );
 
 		// the pictures behind the menu.
-		m_cycle_pictures = find_or_add( config, { cycle_pictures_setting, "client", "Menu", "Cycle chamber pictures",
-		                                          "The main menu's background drifts slowly through the chamber "
-		                                          "pictures; off keeps one still picture.",
-		                                          setting_type_t::toggle, 1.0, 0.0, 1.0, nullptr } );
+		m_cycle_pictures = find_or_add( config,
+		                                { cycle_pictures_setting, "client", "Menu", "Moving chamber pictures",
+		                                  "Behind the main menu.", setting_type_t::toggle, 1.0, 0.0, 1.0, nullptr } );
 
 		// the first start's import offer shows once.
 		m_import_offered =

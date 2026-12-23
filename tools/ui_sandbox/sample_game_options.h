@@ -11,7 +11,7 @@
 #include <map>
 #include <string>
 
-// ui_sandbox --options: the game options pages in Settings over a made-up game, its cvars and a config.cfg's
+// the game's options and Keys & mouse in Settings over a made-up game, its cvars and a config.cfg's
 // worth of binds. edits change the fake cvars; the menu sounds' rows change the sandbox's own settings.
 namespace p2sr::sandbox {
 	class SampleGameOptions {
@@ -21,9 +21,8 @@ namespace p2sr::sandbox {
 		SampleGameOptions( const SampleGameOptions& )            = delete;
 		SampleGameOptions& operator=( const SampleGameOptions& ) = delete;
 
-		// the settings screen is installed already; this adds the pages and
-		// opens the one named (video for anything else).
-		bool start( const std::string& page );
+		// the settings screen is installed already; this adds the page.
+		bool start( );
 
 		// the rows before a page opened, as the client makes them once the
 		// main menu shows (GameOptionsScreen::fill).
@@ -31,16 +30,12 @@ namespace p2sr::sandbox {
 			m_screen.fill( );
 		}
 
-		// opens the first choice row's dropdown on the page showing
-		// (Resolution on Video).
-		void open_dropdown( );
-
 		// a Settings row's bind from its menu, as the client hands it over.
 		bool capture_setting_bind( const char* command ) {
 			return m_screen.capture_setting_bind( command );
 		}
 
-		// the player's custom actions, listed under Controls; before start( ).
+		// the player's custom actions, whose keys Your keys lists; before start( ).
 		void set_custom_actions( const custom_actions::CustomActions* actions ) noexcept {
 			m_actions = actions;
 		}
@@ -77,7 +72,6 @@ namespace p2sr::sandbox {
 		std::map< std::string, float >        m_variables;
 		std::map< std::int32_t, std::string > m_binds;
 		game_options::GameOptionsScreen       m_screen;
-		game_options::page_t                  m_page{ };
 		const custom_actions::CustomActions*  m_actions{ };
 		std::map< std::string, std::string >  m_extra_binds;
 	};

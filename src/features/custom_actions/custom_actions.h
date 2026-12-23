@@ -10,7 +10,7 @@
 #include <string>
 #include <vector>
 
-// the player's own actions, made on Settings' Custom actions page: steps that set rows, hold one game action or
+// the player's own actions, made on Settings (Keys & mouse): steps that set rows, hold one game action or
 // remap keys, run by a bound key. every step goes in through its row's own way (targets_t), so ranges and Run mode
 // apply as by hand. only a key press runs one. portable; game thread only.
 namespace p2sr::custom_actions {
@@ -26,7 +26,7 @@ namespace p2sr::custom_actions {
 	// what a step sets.
 	enum class step_kind_t : std::int32_t {
 		setting,      // a Settings row, by its setting's name
-		option,       // a game option (Video, Audio, Controls), by its variable
+		option,       // a game option (Video, Audio, Keys & mouse), by its variable
 		game_action,  // one of the game's + actions, by its command ("+duck")
 		// a key does a game action instead of its bind: the key's engine name and the command ("MWHEELUP", "+jump")
 		key_remap,
@@ -158,7 +158,7 @@ namespace p2sr::custom_actions {
 		// null for an unknown id.
 		const action_t* find( std::uint32_t id ) const noexcept;
 
-		// counts the edits, so the page and Controls see a new list.
+		// counts the edits, so the page and Keys & mouse see a new list.
 		std::uint32_t serial( ) const noexcept {
 			return m_serial;
 		}

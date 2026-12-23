@@ -63,8 +63,7 @@ namespace p2sr::fullgame {
 		offer_categories( false );
 
 		// what is run.
-		setting_info_t category = setting_row( category_setting, "Category",
-		                                       "The category runs are timed and kept under." );
+		setting_info_t category = setting_row( category_setting, "Category", "What your run is timed and saved as." );
 		category.m_type         = setting_type_t::choice;
 		category.m_default_text = default_category;
 		category.m_choices      = category_choices.data( );
@@ -73,21 +72,17 @@ namespace p2sr::fullgame {
 
 		// how it is split.
 		const setting_info_t chapter_splits = setting_row( chapter_splits_setting, "Split per chapter",
-		                                                   "Splits once per chapter instead of on every map change." );
+		                                                   "One split per chapter instead of one per map." );
 		m_chapters_setting                  = find_or_add( config, chapter_splits );
 
 		// what else is offered.
 		const setting_info_t experimental =
 		    setting_row( experimental_setting, "Experimental categories",
-		                 "Adds Single Player SLA and its chapters to the categories. Menuing is timed there, and the "
-		                 "client's own menu makes those times differ from the stock game's." );
+		                 "Adds Single Player SLA. The client's menus change its times." );
 		m_experimental_setting = find_or_add( config, experimental );
 
 		// where it starts.
-		setting_info_t start =
-		    setting_row( start_setting, "Single player start",
-		                 "How Single Player and chapter 1 runs start: a new game, or the Container Ride or Vault save "
-		                 "with the time the rules give it." );
+		setting_info_t start = setting_row( start_setting, "Single player", "How a full run and chapter 1 begin." );
 		start.m_type         = setting_type_t::choice;
 		start.m_default_text = default_start;
 		start.m_choices      = start_choice_items.data( );
@@ -97,17 +92,14 @@ namespace p2sr::fullgame {
 
 	void Timer::add_chapter_settings( Config& config ) {
 		// both are on by default, as srconfigs has them.
-		setting_info_t betsrighter =
-		    setting_row( betsrighter_setting, "Chapter runs start with betsrighter",
-		                 "Chapters 2 to 9 start as a full game run carries on: the player takes no damage. A board "
-		                 "variable on speedrun.com." );
-		betsrighter.m_default = 1.0;
-		m_betsrighter_setting = find_or_add( config, betsrighter );
+		setting_info_t betsrighter = setting_row( betsrighter_setting, "Chapters start with betsrighter",
+		                                          "Chapters 2 to 9 start as in the middle of a full run." );
+		betsrighter.m_default      = 1.0;
+		m_betsrighter_setting      = find_or_add( config, betsrighter );
 
 		// only chapter 9 has this one.
 		setting_info_t fly = setting_row( fly_setting, "Chapter 9 starts with crouch fly",
-		                                  "Chapter 9 starts with the funnel crouch fly carried over from Repulsion "
-		                                  "Polarity. A board variable on speedrun.com." );
+		                                  "As a full run carries it over." );
 		fly.m_default      = 1.0;
 		m_fly_setting      = find_or_add( config, fly );
 	}

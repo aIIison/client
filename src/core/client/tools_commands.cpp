@@ -47,7 +47,7 @@ namespace p2sr {
 			                                            nullptr );
 		}
 
-		// the practice actions the Controls page binds to keys, each with its slot from Settings and a toast.
+		// the practice actions the Keys & mouse page binds to keys, each with its slot from Settings and a toast.
 		void P2SR_CDECL practice_command( const sdk::CCommand& command ) {
 			const char* action = command.Arg( 1 );
 

@@ -4,102 +4,127 @@
 
 #include <cstddef>
 
-// where the settings list shows the client's rows: its pages, the sections on each and their order.
-// features keep their own section names; a section not named here lands on General, so a row added
-// later still shows. the game's own pages can hold client sections too, after the game's options.
+// where Settings shows each row: its pages by what a player does, the sections on each, and their rows in order.
+// a row not named here still shows: at the end of the section it names, else in a section of its own on General.
 namespace p2sr::settings {
 	struct layout_page_t {
-		const char* m_id;     // stable, for the navigation and the sandbox
-		const char* m_label;  // as the navigation shows it
-		bool        m_game;   // it has its own document, which shows its rows itself: the game's own pages and Mods
+		const char* m_id;         // stable, for the navigation and the sandbox
+		const char* m_label;      // as the navigation shows it
+		const char* m_group;      // the group the page starts in the navigation; null for one inside it
+		bool        m_own{ };     // it has its own document, which shows its rows itself
+		bool        m_hidden{ };  // in no navigation: the Session settings panel's
 	};
 
-	// the list's pages, in the list's own order (the navigation's is nav_order below), then the pages that show their
-	// rows themselves: Mods (a mod's rows, under its name) and the game's pages; a page without rows isn't shown.
+	// the pages, in the navigation's order.
 	inline constexpr layout_page_t layout_pages[]{
-	    { "timer", "Timer & splits", false },
-	    { "practice", "Practice", false },
-	    { "hud", "HUD & crosshair", false },
-	    { "demos", "Demos & boards", false },
-	    { "performance", "Performance", false },
-	    { "viewsnaps", "Viewsnaps", true },
-	    { "general", "General", false },
-	    { "mods", "Mods", true },
-	    { "video", "Video", true },
-	    { "audio", "Audio", true },
-	    { "controls", "Controls", true },
-	    { "session", "Session settings", true },
+	    { "video", "Video", "Game" },
+	    { "audio", "Audio", nullptr },
+	    { "controls", "Keys & mouse", nullptr, true },
+	    { "hud", "HUD & crosshair", nullptr },
+	    { "challenge_mode", "Challenge mode", "Runs & practice" },
+	    { "fullgame", "Full game", nullptr },
+	    { "coop", "Coop", nullptr },
+	    { "practice", "Practice", nullptr },
+	    { "viewsnaps", "Viewsnaps", nullptr, true },
+	    { "triggers", "Split triggers", nullptr, true },
+	    { "demos", "Demos & boards", nullptr },
+	    { "performance", "Performance", "Client" },
+	    { "mods", "Mods & modpacks", nullptr, true },
+	    { "import", "Import", nullptr },
+	    { "general", "General", nullptr },
+	    { "session", "Session settings", nullptr, true, true },
 	};
 	inline constexpr std::size_t layout_page_count{ sizeof( layout_pages ) / sizeof( layout_pages[ 0 ] ) };
-	inline constexpr std::size_t timer_page{ 0 };
-	inline constexpr std::size_t practice_page{ 1 };
-	inline constexpr std::size_t hud_page{ 2 };
-	inline constexpr std::size_t demos_page{ 3 };
-	inline constexpr std::size_t performance_page{ 4 };
-	inline constexpr std::size_t viewsnaps_page{ 5 };
-	inline constexpr std::size_t general_page{ 6 };
-	inline constexpr std::size_t mods_page{ 7 };
-	inline constexpr std::size_t video_page{ 8 };
-	inline constexpr std::size_t audio_page{ 9 };
-	inline constexpr std::size_t controls_page{ 10 };
 
-	// the Session settings panel's rows (session_rows.h): a page in the
-	// game pages' style that the pause menu opens, in no navigation; the list
-	// leaves it out.
-	inline constexpr std::size_t session_page{ 11 };
+	// each page's place among them.
+	inline constexpr std::size_t video_page{ 0 };
+	inline constexpr std::size_t audio_page{ 1 };
+	inline constexpr std::size_t controls_page{ 2 };
+	inline constexpr std::size_t hud_page{ 3 };
+	inline constexpr std::size_t challenge_mode_page{ 4 };
+	inline constexpr std::size_t fullgame_page{ 5 };
+	inline constexpr std::size_t coop_page{ 6 };
+	inline constexpr std::size_t practice_page{ 7 };
+	inline constexpr std::size_t viewsnaps_page{ 8 };
+	inline constexpr std::size_t triggers_page{ 9 };
+	inline constexpr std::size_t demos_page{ 10 };
+	inline constexpr std::size_t performance_page{ 11 };
+	inline constexpr std::size_t mods_page{ 12 };
+	inline constexpr std::size_t import_page{ 13 };
+	inline constexpr std::size_t general_page{ 14 };
+
+	// the Session settings panel's rows (session_rows.h): a page in the style of those with their own document,
+	// which the pause menu opens.
+	inline constexpr std::size_t session_page{ 15 };
 	inline constexpr const char* session_page_id{ "session" };
 
-	// the navigation's order, by page id: the game's own settings, then the client's by how often a
-	// runner opens them, then the mods, General and About. a page with no id here goes before About; an
-	// id with no page is skipped.
-	inline constexpr const char* nav_order[]{
-	    "video",          "audio",       "controls",  "hud",  "timer",    "demos",   "practice", "triggers",
-	    "custom_actions", "performance", "viewsnaps", "mods", "modpacks", "general", "about",
+	// how a row shows.
+	enum class shown_as_t {
+		plain,            // a switch, a list, or an exact number between - and +
+		slider,           // a number where a rough value is fine: a slider with a number field
+		advanced,         // folded away under the section's Advanced row
+		advanced_slider,  // both
 	};
-	inline constexpr std::size_t nav_count{ sizeof( nav_order ) / sizeof( nav_order[ 0 ] ) };
 
-	// a page's place in nav_order; a page it doesn't name has About's.
-	std::size_t nav_rank( const char* id ) noexcept;
+	// one row, by its setting's name or, for the game's own, its cvar.
+	struct layout_row_t {
+		const char* m_name;
+		shown_as_t  m_shown_as{ };
+		const char* m_old_names{ };  // what it was called before, which the search still finds; null for nothing
+	};
 
-	// a layout page's place in layout_pages by its id; layout_page_count
-	// for none.
+	struct layout_section_t {
+		const char*         m_id;  // unique: heading buttons, notes and pictures go by it
+		std::size_t         m_page;
+		const char*         m_label;
+		const char*         m_advanced;  // what its Advanced row says is in it; null for none
+		const layout_row_t* m_rows;
+		std::size_t         m_row_count;
+
+		const layout_row_t* begin( ) const noexcept {
+			return m_rows;
+		}
+
+		const layout_row_t* end( ) const noexcept {
+			return m_rows + m_row_count;
+		}
+	};
+
+	// the sections something else sets a heading button, a note or a picture on.
+	inline constexpr const char* hud_section{ "HUD" };
+	inline constexpr const char* indicator_section{ "Portal indicator" };
+	inline constexpr const char* savestates_section{ "Savestates" };
+	inline constexpr const char* tools_section{ "Tools" };
+	inline constexpr const char* takeover_section{ "Takeover" };
+	inline constexpr const char* updates_section{ "Updates" };
+
+	// the row that restarts the game with or without instant savestates.
+	inline constexpr const char* instant_savestates_row{ "tool_instant_savestates" };
+
+	// every section, page by page in the navigation's order.
+	const layout_section_t* layout_sections( std::size_t& count ) noexcept;
+
+	// a section by its id, and the row a setting has with its section; null for one the layout doesn't name.
+	const layout_section_t* find_section( const char* id ) noexcept;
+	const layout_row_t*     find_layout_row( const char* name, const layout_section_t** section = nullptr ) noexcept;
+
+	// a page's place in the navigation by its id; layout_page_count for none.
 	std::size_t layout_page( const char* id ) noexcept;
 
-	// a client section's rows in groups: each group under a smaller heading, its rows in the order named; a row of the
-	// section that no group names follows them, under none. Rows are named by setting (a feature row's
-	// "feature_<row>").
-	struct row_group_t {
-		const char*        m_section;  // the shown section
-		const char*        m_label;
-		const char* const* m_rows;
-		std::size_t        m_count;
-	};
-
-	// the groups of a shown section, in order; 0 for a section without.
-	std::size_t row_groups( const char* section, const row_group_t*& groups ) noexcept;
-
-	// whether a group of the section names the setting.
-	bool grouped( const char* section, const char* name ) noexcept;
-
-	// the section a client row shows under: the Session settings panel's
-	// for a row only the panel shows (session_rows.h), the layout's for its
-	// name, then for its section, else its own section ("General" for none).
+	// the id of the section a client row shows in, on Settings' own pages or, for a row only the Session settings
+	// panel has, there. a row the layout doesn't name keeps its own section's.
 	const char* shown_section( const setting_info_t& info ) noexcept;
 
-	// the page a client row shows on: session_page for a row only the
-	// panel shows, else its shown section's.
+	// a section's name as its heading shows it: its id for one the layout doesn't name.
+	const char* section_label( const char* id ) noexcept;
+
+	// the page a client row shows on.
 	std::size_t shown_page( const setting_info_t& info ) noexcept;
 
-	// the page a shown section sits on: general_page for one the layout
-	// doesn't name.
-	std::size_t section_page( const char* section ) noexcept;
+	// the page a section sits on: general_page for one the layout doesn't name.
+	std::size_t section_page( const char* id ) noexcept;
 
-	// a shown section's place among the layout's sections; past them all for
-	// one it doesn't name.
-	std::size_t section_rank( const char* section ) noexcept;
-
-	// settings.ini's order (Config::set_file_order): a client setting under
-	// its page's id, after a comment with its shown section, pages in the
-	// navigation's order and sections in the layout's. false for a mod's.
+	// settings.ini's order (Config::set_file_order): a client setting under its page's id, after a comment with its
+	// section, in the order Settings lists them. false for a mod's.
 	bool file_place( void* context, const setting_info_t& info, setting_file_place_t& place ) noexcept;
 }

@@ -499,43 +499,35 @@ namespace p2sr::tests {
 				return false;
 
 			page_row_t row;
-			page_row( sets[ 0 ], "a3c5992aaaa", "mp_coop_doors", row );
+			page_row( sets[ 0 ], 2, "mp_coop_doors", row );
 			if( !( row.m_user && row.m_current && std::strcmp( row.m_title, "Doors" ) == 0 &&
-			       std::strcmp( row.m_state, "Your set" ) == 0 && std::strstr( row.m_detail, "a3c5992" ) &&
-			       !std::strstr( row.m_detail, "a3c5992a" ) ) )
+			       std::strcmp( row.m_detail, "2 splits. Loaded now." ) == 0 ) )
 				return false;
 
-			page_row( sets[ 1 ], "a3c5992aaaa", "mp_coop_doors", row );
-			if( !( !row.m_user && !row.m_current && std::strcmp( row.m_state, "Base set" ) == 0 ) )
+			page_row( sets[ 1 ], 1, "mp_coop_doors", row );
+			if( !( !row.m_user && !row.m_current && std::strcmp( row.m_detail, "1 split." ) == 0 ) )
 				return false;
 
-			// revert reads Delete where there is no base set to go back to.
-			if( !( std::strcmp( row.m_revert, "Revert to base" ) == 0 ) )
+			// revert reads Delete where there is no community set to go back to.
+			if( !( std::strcmp( row.m_revert, "Revert" ) == 0 ) )
 				return false;
 
-			page_row( sets[ 2 ], "a3c5992aaaa", "mp_coop_doors", row );
-			if( !( std::strcmp( row.m_revert, "Delete" ) == 0 && std::strstr( row.m_confirm, "no base set" ) ) )
-				return false;
-
-			return true;
+			page_row( sets[ 2 ], 2, "mp_coop_doors", row );
+			return std::strcmp( row.m_revert, "Delete" ) == 0 && std::strstr( row.m_confirm, "no community set" );
 		}
 
-		// export writes SAR's syntax; revert deletes the user file only.
-		bool exports_and_reverts( const TempFolder& root ) {
+		// Make it yours copies the base set for a map without one of the player's; revert deletes the user file only.
+		bool copies_and_reverts( const TempFolder& root ) {
 			const std::string folder = root.path( );
 			std::error_code   error_code;
-			std::string       path;
 			std::string       error;
 
-			if( !( export_user_set( folder.c_str( ), "mp_coop_doors", path, error ) &&
-			       path == root.file( "triggers/export/mp_coop_doors.cfg" ) ) )
-				return false;
-
-			std::vector< trigger_set_t > imported;
-			const std::string            exported = read_text( path );
-			if( !( import_sar( exported.data( ), exported.size( ), imported, error ) && imported.size( ) == 1 &&
-			       imported[ 0 ].m_rules.size( ) == 2 &&
-			       !export_user_set( folder.c_str( ), "sp_a1_intro1", path, error ) ) )
+			const bool copied = make_yours( folder.c_str( ), "sp_a1_intro1", error ) &&
+			                    read_text( user_path( folder.c_str( ), "sp_a1_intro1" ) ) ==
+			                        read_text( base_path( folder.c_str( ), "sp_a1_intro1" ) );
+			if( !( copied && !make_yours( folder.c_str( ), "sp_a1_intro1", error ) &&
+			       !make_yours( folder.c_str( ), "sp_mine", error ) &&
+			       revert_to_base( folder.c_str( ), "sp_a1_intro1", error ) ) )
 				return false;
 
 			// revert deletes the user file only: the base set is active again.
@@ -570,12 +562,12 @@ namespace p2sr::tests {
 
 			sources.m_context = &edits;
 			if( !( page.install( sources ) && page.row_count( ) == 3 && page.rows( )[ 0 ].m_current &&
-			       page.rows( )[ 0 ].m_user && !page.revert( 1 ) && page.export_set( 0 ) ) )
+			       page.rows( )[ 0 ].m_user && !page.revert( 1 ) ) )
 				return false;
 
-			// the player's own sets come first, then the base sets under their heading.
-			if( !( !page.rows( )[ 0 ].m_first_base && page.rows( )[ 1 ].m_first_base &&
-			       std::strcmp( page.rows( )[ 1 ].m_map, "mp_coop_doors" ) == 0 && !page.rows( )[ 2 ].m_first_base ) )
+			// the player's own sets come first, then the community's.
+			if( !( !page.rows( )[ 1 ].m_user && std::strcmp( page.rows( )[ 1 ].m_map, "mp_coop_doors" ) == 0 &&
+			       !page.rows( )[ 2 ].m_user ) )
 				return false;
 
 			// revert asks first; cancel takes the question back, a base set's row never asks.
@@ -586,14 +578,20 @@ namespace p2sr::tests {
 
 			page.cancel_revert( );
 			if( !( page.confirming( ) == -1 && page.ask_revert( 0 ) && page.revert( 0 ) && page.row_count( ) == 2 &&
-			       page.confirming( ) == -1 && page.rows( )[ 0 ].m_first_base ) )
+			       page.confirming( ) == -1 && !page.rows( )[ 0 ].m_user ) )
+				return false;
+
+			// a community set made the player's own moves up to theirs.
+			if( !( page.make_yours( 1 ) && page.row_count( ) == 2 && page.rows( )[ 0 ].m_user &&
+			       std::strcmp( page.rows( )[ 0 ].m_map, "sp_a1_intro1" ) == 0 && !page.make_yours( 0 ) &&
+			       page.revert( 0 ) ) )
 				return false;
 
 			// Edit works on the loaded map's row only; another row says to load it.
 			copy_text( state.m_map, "mp_coop_doors" );
 			page.refresh( );
-			if( !( page.edit( 0 ) && edits == 1 && !page.edit( 1 ) && edits == 1 &&
-			       std::strstr( page.notice( ), "load" ) && page.edit_loaded( ) && edits == 2 ) )
+			if( !( page.edit( 0 ) && edits == 1 && !page.edit( 1 ) && edits == 1 && page.edit_loaded( ) &&
+			       edits == 2 ) )
 				return false;
 
 			page.remove( );
@@ -601,7 +599,7 @@ namespace p2sr::tests {
 			return true;
 		}
 
-		// the Triggers page's work: listing, revert and export.
+		// the Split triggers page's work: listing, Make it yours and revert.
 		bool test_triggers_page( ) {
 			TempFolder        root{ "triggers_page" };
 			const std::string folder = root.path( );
@@ -622,7 +620,7 @@ namespace p2sr::tests {
 			write_file( user_path( folder.c_str( ), "mp_coop_doors" ), write_set( doors ) );
 			write_file( user_path( folder.c_str( ), "sp_mine" ), write_set( doors ) );
 
-			return lists_sets( root ) && exports_and_reverts( root ) && page_works( folder );
+			return lists_sets( root ) && copies_and_reverts( root ) && page_works( folder );
 		}
 
 		constexpr test_t tests[]{

@@ -373,9 +373,9 @@ p2sr_wait 30
 echo [players] sp off
 p2sr_modpacks_page
 p2sr_wait 30
-p2sr_ui_probe modpacks "toggle(pack.index)"
+p2sr_ui_probe mods "toggle(pack.index)"
 p2sr_wait_event level_start 120
-p2sr_ui_probe modpacks "close()"
+p2sr_ui_probe mods "close()"
 sv_cheats 1
 p2sr_wait 120
 prop_dynamic_create player/ballbot/ballbot

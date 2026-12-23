@@ -182,10 +182,10 @@ namespace p2sr::sar_import {
 		                           const std::string& from ) const;
 		std::string   action_summary( const custom_actions::action_t& action ) const;
 
-		// a game action as Controls names it ("Jump" for +jump).
+		// a game action as Keys & mouse names it ("Jump" for +jump).
 		std::string action_label( const std::string& command ) const;
 
-		// a setting bind, worded as the Controls page does.
+		// a setting bind, worded as the Keys & mouse page does.
 		std::string bind_what( settings::bind_kind_t kind, const std::string& setting ) const;
 		part_t      setting_part( settings::bind_kind_t kind, const std::string& setting ) const;
 
@@ -217,7 +217,7 @@ namespace p2sr::sar_import {
 		part_t only_part( const srconfigs_alias_t& alias, const std::vector< std::string >& words, std::int32_t code,
 		                  settings::condition_t place, std::size_t depth );
 
-		// Slow walk is a key held on Controls, never a switch: a
+		// Slow walk is a key held on Keys & mouse, never a switch: a
 		// SAR switch for it comes over as that key, and the review says so.
 		part_t slow_walk_part( bool switched ) const;
 		part_t needs( const char* setting, part_t part ) const;

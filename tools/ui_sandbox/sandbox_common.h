@@ -25,7 +25,7 @@
 #include "sample_pause.h"
 #include "sample_loading.h"
 #include "sample_coop_lobby.h"
-#include "settings/about_page.h"
+#include "settings/about_rows.h"
 #include "update_check/update_check.h"
 #include "settings/feature_settings.h"
 #include "sample_chat.h"
@@ -93,8 +93,7 @@ namespace p2sr::sandbox {
 		std::string  m_settings_section;
 		std::int32_t m_settings_subsection{ 1 };  // --settings <page> [n]: the page's nth sub-section
 
-		// --scaling smooth|point: --settings runs the real Crosshair feature with that Scaling, so its preview shows
-		//
+		// --scaling smooth|point: the crosshair preview's Scaling in --settings.
 		std::string  m_scaling;
 		bool         m_in_map{ };  // --in-map: --settings as while a map is loaded, the Crosshair section locked
 		std::int32_t m_switch_page{
@@ -106,7 +105,6 @@ namespace p2sr::sandbox {
 		bool                                                 m_menu{ };
 		bool                                                 m_mods{ };
 		std::string                                          m_mods_view;  // --mods <id>: that mod's settings
-		bool                                                 m_modpacks{ };
 
 		// --sar-import [empty | expanded | off | search <text>]: Settings > General > Import with the import's review
 		//
@@ -114,7 +112,7 @@ namespace p2sr::sandbox {
 		std::string m_sar_import_state;  // and how it shows (sample_sar_import.h)
 		std::string m_sar_import_query;
 		bool        m_custom_actions{ };
-		std::string m_custom_actions_state;  // --custom-actions [list|editor|remap_key|remap|controls]
+		std::string m_custom_actions_state;  // --custom-actions [list|editor|remap_key|remap|keys]
 		bool        m_viewsnaps{ };
 		std::string m_viewsnaps_state;  // --viewsnaps [builtin|edit|record|run|menu|left|collapsed|empty]
 		std::string m_by_place;  // --by-place [tag|editor|maps|new|filter]: --settings Console with values by place
@@ -132,10 +130,8 @@ namespace p2sr::sandbox {
 		// --practice partner [state]: Doors with a recorded partner's demo in that state
 		std::string m_practice_partner;
 		bool        m_demos{ };
-		bool        m_game_options{ };
-		std::string m_options_page;  // --options [video|audio|controls]
 
-		// --gpu nvidia|amd [off|on|boost]: the GPU the Video page's latency rows pretend the game has; none
+		// --gpu nvidia|amd [off|on|boost]: the GPU Video's latency rows pretend the game has; none
 		// without
 		std::string m_gpu;
 		std::string m_gpu_value;  // and the shown row's value
@@ -155,7 +151,7 @@ namespace p2sr::sandbox {
 		// --hud-editor
 		// [drag|top|hidden|nobar|options|options-end|picker|search|picker-edit|picker-edit-right|share|import|resize]
 		std::string m_hud_editor_state;
-		bool        m_dropdown{ };  // --dropdown: --options and --settings open their first choice row's dropdown
+		bool        m_dropdown{ };  // --dropdown: --settings opens its first choice row's dropdown
 		std::string m_colour;       // --colour NAME: --settings opens that colour row's picker
 		bool        m_loading{ };
 		bool        m_loading_fullgame{ };  // --loading fullgame: a fullgame run's time on it
@@ -265,9 +261,7 @@ namespace p2sr::sandbox {
 		void start_hud( );
 		void start_menu( );
 		void start_mods( );
-		void start_modpacks( );
 		void start_cm( );
-		void start_game_options( );
 		void start_custom_actions( );
 		void start_viewsnaps( );
 		void start_triggers( );
@@ -279,10 +273,11 @@ namespace p2sr::sandbox {
 
 		// the parts of --settings.
 		void add_heading_buttons( );
+		void add_row_buttons( );
 		void add_import_rows( );
 		bool add_settings_pages( );
 		void install_settings_pages( );
-		void start_scaling_preview( );
+		void start_crosshair_preview( );
 
 		// the feature rows' states and their menus.
 		void use_feature_rows( );
@@ -293,24 +288,26 @@ namespace p2sr::sandbox {
 
 		// the Session settings panel's callbacks.
 		bool open_trigger_editor( );
+		bool open_viewsnap_editor( );
 		bool session_run_mode( ) const;
 		void switch_session_practice( );
 		void session_place( settings::session_where_t& where ) const;
 
 		// the headings' buttons and the imports' rows.
 		bool press_practice( );
-		bool press_edit_layout( );
-		bool press_import_times( );
-		bool press_open_folder( );
+		void press_edit_layout( std::int32_t );
+		void press_import_times( std::int32_t );
+		void press_open_folder( std::int32_t );
 		bool press_offer( );  // the Updates heading's button of a development build
 		void press_sar_import( std::int32_t action );
 		void press_livesplit_import( std::int32_t action );
 		void set_crosshair_preview( const char* source );
 
 		// the row menus' callbacks.
-		bool place_label( setting_id_t setting, std::size_t index, char* label, std::size_t size ) const;
-		void edit_place( setting_id_t setting, std::int32_t index );
-		void bind_row( setting_id_t setting, settings::bind_kind_t kind );
+		std::uint32_t row_offers( setting_id_t row ) const;
+		bool          place_label( setting_id_t row, std::size_t index, char* label, std::size_t size ) const;
+		void          edit_place( setting_id_t row, std::int32_t index );
+		void          bind_row( setting_id_t setting, settings::bind_kind_t kind );
 
 		// -- sandbox_common.cpp --
 
@@ -372,7 +369,7 @@ namespace p2sr::sandbox {
 		settings::FeatureSettings m_feature_settings;          // the feature rows, over made-up feature states
 		settings::SessionRows     m_session_rows{ m_config };  // the Session settings panel's values
 		settings::SettingsScreen  m_settings;
-		Events                    m_crosshair_events;  // --scaling: the Crosshair feature over the sample rows
+		Events                    m_crosshair_events;  // the Crosshair feature over the sample rows
 		WorldDraw                 m_crosshair_draw;
 		crosshair::Crosshair      m_crosshair;
 		settings::SessionPanel    m_session;
@@ -385,11 +382,9 @@ namespace p2sr::sandbox {
 		// --menu: the main menu over a sample store; F1 opens the settings screen.
 		SampleMenu m_menu;
 
-		// --mods: the Mods page in Settings over made-up mods.
-		SampleMods m_mods;
-
-		// --modpacks: the Modpacks page in Settings over made-up modpacks.
+		// --mods: Mods & modpacks in Settings, over made-up ones.
 		SampleModpacks m_modpacks;
+		SampleMods     m_mods;
 
 		// --fullgame: the fullgame HUD element over a sample run instead of a document.
 		Config         m_fullgame_config;
@@ -407,7 +402,7 @@ namespace p2sr::sandbox {
 		// --demos: the Demos screen over a dozen sample demos.
 		SampleDemos m_demos;
 
-		// --options: the game options pages in Settings over a made-up game.
+		// the game's options and Keys & mouse in Settings over a made-up game.
 		SampleGameOptions   m_game_options;
 		SampleCustomActions m_custom_actions;
 		SampleViewsnaps     m_viewsnaps;
@@ -416,8 +411,8 @@ namespace p2sr::sandbox {
 		// --triggers: the Triggers page in Settings, or the trigger editor over a made-up chamber.
 		SampleTriggers m_triggers;
 
-		// --settings: the About page, so the navigation lists every page as the client's does.
-		settings::AboutPage         m_about;
+		// --settings: the About rows, as the client's.
+		settings::AboutRows         m_about;
 		update_check::dev_install_t m_offer_step{ update_check::dev_install_t::idle };
 
 		// --pause: the pause menu over a challenge mode chamber.

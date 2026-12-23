@@ -33,7 +33,7 @@ namespace p2sr::custom_actions {
 		value_kind_t                m_value_kind{ };
 		std::string                 m_row;    // the setting, variable or command
 		std::string                 m_label;  // as its page names it
-		std::string                 m_where;  // its page and section: "HUD & crosshair · Crosshair", "Video"
+		std::string                 m_where;  // its page and section: "HUD & crosshair · Crosshair"
 		double                      m_minimum{ };
 		double                      m_maximum{ };
 		step_policy_t               m_steps;  // how - and + move it (settings/row_steps.h)
@@ -45,7 +45,7 @@ namespace p2sr::custom_actions {
 
 	// every row a step can set, in the pages' order: "Key does..." first (no m_row: the page asks for a
 	// key and a game action), Settings' listed switches, numbers and choices, the game options'
-	// switches and numbers, then the game's actions on Controls.
+	// switches and numbers, then the game's actions.
 	std::vector< step_row_t > step_rows( const Config& config, const game_options::GameOptionsModel& options );
 
 	// a step's row among them; null when it is gone (a mod's, unloaded).

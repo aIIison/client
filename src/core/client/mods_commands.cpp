@@ -74,12 +74,12 @@ namespace p2sr {
 
 		// the page over whatever shows, for the game test that clicks its switch.
 		void P2SR_CDECL modpacks_page_command( const sdk::CCommand& ) {
-			if( !g_client.ui( ).open( modpacks::ModpacksPage::screen_id ) )
-				console_print( "[p2sr] modpacks: the Modpacks page isn't there\n" );
+			if( !g_client.mods( ).m_mods_screen.open( ) )
+				console_print( "[p2sr] modpacks: the Mods & modpacks page isn't there\n" );
 		}
 	}
 
-	// players use the Modpacks page in Settings, which does the same.
+	// players use the Mods & modpacks page in Settings, which does the same.
 	void ModsPart::add_commands( ) {
 		EngineBridge& engine = m_client->game( ).m_engine;
 
@@ -103,6 +103,6 @@ namespace p2sr {
 		    "Print a mounted modpack's files and hashes as an approved list entry: p2sr_modpacks_manifest <name>.",
 		    &modpacks_manifest_command );
 
-		engine.add_command( "p2sr_modpacks_page", "Open the Modpacks page.", &modpacks_page_command );
+		engine.add_command( "p2sr_modpacks_page", "Open the Mods & modpacks page.", &modpacks_page_command );
 	}
 }

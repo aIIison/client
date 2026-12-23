@@ -3,7 +3,7 @@
 #include "events.h"
 #include "files.h"
 #include "leaderboard.h"
-#include "settings/about_page.h"
+#include "settings/about_rows.h"
 #include "settings/settings_screen.h"
 #include "store.h"
 #include "test_support.h"
@@ -285,7 +285,7 @@ namespace p2sr::tests {
 
 		// with the setting off and in a development build nothing is requested and nothing listens.
 		bool off_and_dev_never_ask( UpdateCheck::sources_t sources, const fake_releases_t& releases, Events& events,
-		                            Config& config, const settings::AboutPage& about ) {
+		                            Config& config, const settings::AboutRows& about ) {
 			// the setting off: no request, the About line says so.
 			config.set_toggle( config.find( UpdateCheck::setting_name ), false );
 			const std::size_t asked = releases.m_requests;
@@ -348,13 +348,13 @@ namespace p2sr::tests {
 			Events                   events;
 			Ui                       ui;
 			settings::SettingsScreen screen( config, ui );
-			settings::AboutPage      about;
+			settings::AboutRows      about;
 			Leaderboard              board;
 			fake_releases_t          releases;
 			releases.m_body = release_body( "v9.0.0" );
 			std::vector< std::string > lines;
 
-			if( !screen.install( ) || !about.install( ui, screen, "0.1.0", "" ) ||
+			if( !screen.install( ) || !about.install( config, screen, "0.1.0", "" ) ||
 			    !board.install( config, store, folder.path( ) ) )
 				return false;
 
@@ -384,7 +384,7 @@ namespace p2sr::tests {
 			     std::strcmp( about.update( ), "Version 9.0.0 is out." ) == 0 &&
 			     std::strcmp( about.release_page( ), "https://github.com/aIIison/client/releases/tag/v9.0.0" ) == 0 &&
 			     events.listener_count( event_t::frame ) == 0 && lines.size( ) == 2 &&
-			     lines[ 1 ] == "[p2sr] update check: toast: Version 9.0.0 is out. Settings > About links to it.";
+			     lines[ 1 ] == "[p2sr] update check: toast: Version 9.0.0 is out. Settings > General links to it.";
 			check.remove( );
 
 			ok = ok && off_and_dev_never_ask( sources, releases, events, config, about );

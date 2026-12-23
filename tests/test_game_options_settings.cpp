@@ -11,6 +11,7 @@
 #include "settings/settings_keys.h"
 #include "settings/settings_model.h"
 #include "settings/settings_screen.h"
+#include "settings_test_support.h"
 #include "test_support.h"
 #include "tests.h"
 #include "ui.h"
@@ -22,15 +23,7 @@
 
 namespace p2sr::tests {
 	namespace {
-		// a page's client section joins one of its own (no heading of its own).
-		bool slot_joined( const GameOptionsModel& model, page_t page, std::size_t section ) {
-			std::size_t count{ };
-			const auto* slots = model.client_slots( page, count );
-
-			return section < count && slots[ section ].m_place < 0;
-		}
-
-		// Settings and the game pages over a sample game, on one UI.
+		// Settings and the keys page over a sample game, on one UI.
 		struct game_pages_t {
 			Ui                       m_ui;
 			Config                   m_config;
@@ -43,82 +36,85 @@ namespace p2sr::tests {
 			}
 		};
 
-		// a game option is found before its page was opened, and opening it highlights it.
+		// a game option's row on the list, as its focus and highlight name it.
+		setting_id_t option_row( const GameOptionsScreen& screen, const char* name ) {
+			return game_row_id( screen.model( ).find( name ) );
+		}
+
+		// a game option is found on its page and section, and opening it highlights it.
 		bool search_opens_game_option( game_pages_t& pages ) {
 			auto& [ ui, config, settings, game, screen ] = pages;
 
 			settings.set_query( "anti-aliasing" );
 			const settings::SettingsSearch&  search = settings.search( );
 			const settings::search_result_t* match  = search.first_match( );
-			const bool found = match && match->m_page == 0 && std::strcmp( match->m_label, "Anti-aliasing" ) == 0 &&
+			const bool                       found  = match && std::strcmp( match->m_label, "Anti-aliasing" ) == 0 &&
 			                   std::strcmp( search.results( )[ 0 ].m_label, "Video" ) == 0 &&
-			                   std::strcmp( search.results( )[ 1 ].m_label, "Quality" ) == 0;
+			                   std::strcmp( search.results( )[ 1 ].m_label, "Graphics quality" ) == 0;
 
 			// opening the result highlights it.
-			const std::size_t  antialias = screen.model( ).find( "mat_antialias" );
-			const std::int32_t quality   = screen.model( ).find_section( page_t::video, "Quality" );
-			const bool         opened = match && settings.open_result( static_cast< std::size_t >( match->m_index ) ) &&
-			                    ui.showing( GameOptionsScreen::screen_ids[ 0 ] ) &&
-			                    !ui.showing( settings::SettingsScreen::screen_id ) &&
-			                    screen.highlight( ) == static_cast< std::int32_t >( antialias ) && quality > 0;
+			const bool opened = match && settings.open_result( static_cast< std::size_t >( match->m_index ) ) &&
+			                    ui.showing( settings::SettingsScreen::screen_id ) &&
+			                    settings.highlight( ) ==
+			                        static_cast< std::int32_t >( option_row( screen, "mat_antialias" ) );
 
 			return found && opened;
 		}
 
-		// other pages' rows are found by help text and by key; picking a section ends the highlight.
+		// other pages' rows are found by help text and by variable, a key on Keys & mouse; an old name finds its row.
 		bool search_finds_other_pages( game_pages_t& pages ) {
 			auto& [ ui, config, settings, game, screen ] = pages;
-			const std::size_t antialias                  = screen.model( ).find( "mat_antialias" );
 
-			// another page's rows, by their help text; the keys on Controls too.
-			settings.show( -1 );
-			settings.set_query( "music" );
+			settings.set_query( "soundtrack" );
 			const settings::search_result_t* music = settings.search( ).first_match( );
-			const bool                       audio = music && music->m_page == 1 &&
-			                   screen.highlight( ) == static_cast< std::int32_t >( antialias );
+			const bool                       audio = music &&
+			                   music->m_item == static_cast< std::int32_t >( option_row( screen, "snd_musicvolume" ) );
+
+			settings.set_query( "fps_max" );
+			const settings::search_result_t* cap      = settings.search( ).first_match( );
+			const bool                       variable = cap && std::strcmp( cap->m_label, "FPS cap" ) == 0;
+
+			settings.set_query( "portal visibility optimization" );
+			const settings::search_result_t* renamed = settings.search( ).first_match( );
+			const bool old_name = renamed && renamed->m_item == static_cast< std::int32_t >( option_row(
+			                                                        screen, "r_portal_use_pvs_optimization" ) );
+
 			settings.set_query( "jump" );
-			const settings::search_result_t* jump  = settings.search( ).first_match( );
-			const bool                       binds = jump && jump->m_page == 2 &&
-			                   jump->m_item == static_cast< std::int32_t >( screen.model( ).find( "+jump" ) );
+			const auto                       action = static_cast< std::int32_t >( screen.model( ).find( "+jump" ) );
+			const settings::search_result_t* jump   = settings.search( ).first_match( );
+			const bool                       binds  = jump && jump->m_page == 0 && jump->m_item == action &&
+			                   settings.open_result( static_cast< std::size_t >( jump->m_index ) ) &&
+			                   ui.showing( GameOptionsScreen::screen_id ) && screen.highlight( ) == action;
 
-			// picking a section ends that.
-			screen.select_section( 0 );
-			const bool ended = screen.highlight( ) == -1;
+			if( !( audio && variable && old_name && binds ) )
+				std::printf( "\n  audio=%d variable=%d old_name=%d binds=%d\n", audio, variable, old_name, binds );
 
-			return audio && binds && ended;
+			return audio && variable && old_name && binds;
 		}
 
-		// a search from a game page opens other pages and the list.
-		bool search_from_a_page( game_pages_t& pages ) {
+		// a match under a folded Advanced row opens it, so its row shows.
+		bool match_unfolds_advanced( game_pages_t& pages ) {
 			auto& [ ui, config, settings, game, screen ] = pages;
+			const setting_id_t     screenshot            = option_row( screen, "save_screenshot" );
+			const settings::row_t* folded                = row_for( settings.model( ), screenshot );
+			const bool             before                = folded && folded->m_folded;
 
-			// a search from one of these pages is the same one: another
-			// page's row, by its variable, then a row of the list.
-			screen.open( page_t::audio );
-			settings.set_query( "fps_max" );
-			const settings::search_result_t* cap   = settings.search( ).first_match( );
-			const bool                       other = cap && std::strcmp( cap->m_label, "FPS cap" ) == 0 &&
-			                   settings.open_result( static_cast< std::size_t >( cap->m_index ) ) &&
-			                   ui.showing( GameOptionsScreen::screen_ids[ 0 ] ) &&
-			                   !ui.showing( GameOptionsScreen::screen_ids[ 1 ] );
-			settings.set_query( "sample scale" );
-			const settings::search_result_t* scale = settings.search( ).first_match( );
-			const bool                       list  = scale && scale->m_page == -1 &&
-			                  settings.open_result( static_cast< std::size_t >( scale->m_index ) ) &&
-			                  ui.showing( settings::SettingsScreen::screen_id ) &&
-			                  !ui.showing( GameOptionsScreen::screen_ids[ 0 ] ) &&
-			                  settings.highlight( ) == static_cast< std::int32_t >( config.find( "sample_scale" ) );
+			settings.set_query( "screenshots with saves" );
+			const settings::search_result_t* match = settings.search( ).first_match( );
+			const bool opened = match && settings.open_result( static_cast< std::size_t >( match->m_index ) );
 
-			return other && list;
+			const settings::row_t* shown = row_for( settings.model( ), screenshot );
+
+			return before && opened && shown && !shown->m_folded;
 		}
 
 		// picking a sub-section or leaving the page ends a search.
 		bool leaving_ends_search( game_pages_t& pages ) {
 			auto& [ ui, config, settings, game, screen ] = pages;
 
-			screen.open( page_t::controls );
+			screen.open( );
 			settings.set_query( "jump" );
-			screen.select_section( 1 );
+			screen.select_section( GameOptionsScreen::first_settings_section );
 			const bool picked = !settings.search( ).searching( );
 			settings.set_query( "jump" );
 			screen.close( );
@@ -127,41 +123,39 @@ namespace p2sr::tests {
 			return picked && left;
 		}
 
-		// Settings' search finds every page's rows, before any page
-		// was opened: a match opens its page at its sub-section with the row
-		// highlighted, and picking a sub-section ends the highlight.
+		// Settings' search finds the game's own options: a match opens its page at its sub-section with the row
+		// highlighted.
 		bool test_settings_search( ) {
 			game_pages_t pages;
-			pages.m_config.add( { "sample_scale", "client", "Sample", "Sample scale", "A row of the list.",
-			                      setting_type_t::toggle, 0.0, 0.0, 0.0, nullptr } );
-
-			// install and open.
-			if( !pages.install( ) || !pages.m_settings.open( ) )
+			if( !pages.install( ) || !pages.m_settings.open( ) ||
+			    !pages.m_settings.show_list_page( settings::video_page ) )
 				return false;
 
-			const bool opened = search_opens_game_option( pages );
-			const bool others = search_finds_other_pages( pages );
-			const bool from   = search_from_a_page( pages );
-			const bool ended  = leaving_ends_search( pages );
+			const bool unfolded = match_unfolds_advanced( pages );
+			const bool opened   = search_opens_game_option( pages );
+			const bool others   = search_finds_other_pages( pages );
+			const bool ended    = leaving_ends_search( pages );
 			pages.m_screen.remove( );
 
-			return opened && others && from && ended;
+			if( !( unfolded && opened && others && ended ) )
+				std::printf( "\n  unfolded=%d opened=%d others=%d ended=%d\n", unfolded, opened, others, ended );
+
+			return unfolded && opened && others && ended;
 		}
 
 		// arrows step Video's Display rows, and Delete resets one.
 		bool keys_step_display_rows( game_pages_t& pages ) {
 			auto& [ ui, config, settings, game, screen ] = pages;
-			const GameOptionsModel& model                = screen.model( );
 
-			// Video's Display: Resolution first, then Display mode and Render scale.
-			screen.key( ui_key::down, false, false );
-			const bool first = screen.focus( ) == static_cast< std::int32_t >( option_of( model, "Resolution" ) );
-			screen.key( ui_key::down, false, false );
-			screen.key( ui_key::down, false, false );
-			screen.key( ui_key::left, false, false );
-			const bool stepped = screen.focus( ) == static_cast< std::int32_t >( model.find( "mat_viewportscale" ) ) &&
+			// Video's Display: Display mode first, then Resolution and Render scale.
+			settings.key( ui_key::down );
+			const bool first = settings.model( ).focused( ) == option_row( screen, "display_mode" );
+			settings.key( ui_key::down );
+			settings.key( ui_key::down );
+			settings.key( ui_key::left );
+			const bool stepped = settings.model( ).focused( ) == option_row( screen, "mat_viewportscale" ) &&
 			                     std::fabs( game.m_variables[ "mat_viewportscale" ] - 0.95f ) < 1e-6f;
-			screen.key( ui_key::del, false, false );
+			settings.key( ui_key::del );
 			const bool reset = game.m_variables[ "mat_viewportscale" ] == 1.0f;
 
 			if( !( first && stepped && reset ) )
@@ -173,17 +167,13 @@ namespace p2sr::tests {
 		// space toggles a switch row, and Right leaves it on.
 		bool keys_toggle_switch( game_pages_t& pages ) {
 			auto& [ ui, config, settings, game, screen ] = pages;
-			const GameOptionsModel& model                = screen.model( );
+			const setting_id_t vsync                     = option_row( screen, "mat_vsync" );
 
-			const auto vsync = static_cast< std::int32_t >( model.find( "mat_vsync" ) );
-			for( int step = 0; step < 10 && screen.focus( ) != vsync; ++step )
-				screen.key( ui_key::down, false, false );
-
-			// space toggles it.
-			screen.key( ui_key::space, false, false );
-			const bool toggled = screen.focus( ) == vsync && game.m_variables[ "mat_vsync" ] == 1.0f;
-			screen.key( ui_key::right, false, false );
-			const bool stays = game.m_variables[ "mat_vsync" ] == 1.0f && screen.focus( ) == vsync;
+			settings.key( ui_key::down );
+			settings.key( ui_key::space );
+			const bool toggled = settings.model( ).focused( ) == vsync && game.m_variables[ "mat_vsync" ] == 1.0f;
+			settings.key( ui_key::right );
+			const bool stays = settings.model( ).focused( ) == vsync && game.m_variables[ "mat_vsync" ] == 1.0f;
 
 			if( !( toggled && stays ) )
 				std::printf( "\n  toggled=%d stays=%d\n", toggled, stays );
@@ -191,63 +181,53 @@ namespace p2sr::tests {
 			return toggled && stays;
 		}
 
-		// the page is one list, so Down goes on into the next sub-section; Home and End reach its ends.
+		// the page is one list, so Down goes on into the next sub-section; Home and End reach its ends, where Enter
+		// opens the Advanced row.
 		bool keys_walk_the_page( game_pages_t& pages ) {
 			auto& [ ui, config, settings, game, screen ] = pages;
-			const GameOptionsModel& model                = screen.model( );
 
-			const auto antialias = static_cast< std::int32_t >( model.find( "mat_antialias" ) );
-			screen.key( ui_key::down, false, false );
-			const bool fov = screen.focus( ) == static_cast< std::int32_t >( model.find( "cl_fov" ) );
-			screen.key( ui_key::down, false, false );
-			const bool onward = fov && screen.focus( ) == antialias;
-			screen.key( ui_key::end, false, false );
-			const bool end = screen.focus( ) != antialias && screen.focus( ) >= 0;
-			screen.key( ui_key::home, false, false );
-			const bool home = screen.focus( ) == static_cast< std::int32_t >( option_of( model, "Resolution" ) );
+			settings.key( ui_key::down );
+			const bool cap = settings.model( ).focused( ) == option_row( screen, "fps_max" );
+			settings.key( ui_key::down );
+			const bool onward = cap && settings.model( ).focused( ) == option_row( screen, "cl_fov" );
+			settings.key( ui_key::end );
+			const bool end = settings::fold_row( settings.model( ).focused( ) );
+			settings.key( ui_key::enter );
+			settings.key( ui_key::end );
+			const bool unfolded = settings.model( ).focused( ) == option_row( screen, "save_screenshot" );
+			settings.key( ui_key::home );
+			const bool home = settings.model( ).focused( ) == option_row( screen, "display_mode" );
 
-			if( !( onward && end && home ) )
-				std::printf( "\n  onward=%d end=%d home=%d\n", onward, end, home );
+			if( !( onward && end && unfolded && home ) )
+				std::printf( "\n  onward=%d end=%d unfolded=%d home=%d\n", onward, end, unfolded, home );
 
-			return onward && end && home;
+			return onward && end && unfolded && home;
 		}
 
-		// Page Down and Up scroll between sub-sections, and picking one does too.
+		// Page Down and Up scroll between sub-sections, the focus on the first row there.
 		bool keys_jump_subsections( game_pages_t& pages ) {
 			auto& [ ui, config, settings, game, screen ] = pages;
-			const auto antialias = static_cast< std::int32_t >( screen.model( ).find( "mat_antialias" ) );
+			const settings::SettingsModel& model         = settings.model( );
 
-			// Page Down scrolls smoothly to the next sub-section, the focus on
-			// its first row; Page Up back. Picking one in the navigation
-			// scrolls there too, and the keyboard goes on from it.
-			const ui_model_t handle = screen.handle( );
-			screen.select_section( 0 );
-			screen.key( ui_key::page_down, false, false );
-			const settings::page_jump_t down = settings.page_jump( handle );
-			const bool paged = settings.subsection( handle ) == 1 && down.m_section == 1 && !down.m_instant &&
-			                   screen.focus( ) == antialias;
-			screen.key( ui_key::page_up, false, false );
-			const bool up = settings.subsection( handle ) == 0 &&
-			                settings.page_jump( handle ).m_serial == down.m_serial + 1;
-			screen.select_section( 1 );
-			screen.key( ui_key::down, false, false );
-			const bool picked = settings.subsection( handle ) == 1 && screen.focus( ) == antialias;
+			settings.key( ui_key::page_down );
+			const std::int32_t serial = model.jump_serial( );
+			const bool         paged = model.selected( ) == 1 && model.jump_section( ) == 1 && !model.jump_instant( ) &&
+			                   model.focused( ) == option_row( screen, "fps_max" );
+			settings.key( ui_key::page_up );
+			const bool up = model.selected( ) == 0 && model.jump_serial( ) == serial + 1;
 
-			if( !( paged && up && picked ) )
-				std::printf( "\n  paged=%d up=%d picked=%d\n", paged, up, picked );
+			if( !( paged && up ) )
+				std::printf( "\n  paged=%d up=%d\n", paged, up );
 
-			return paged && up && picked;
+			return paged && up;
 		}
 
-		// the keyboard moves between a page's rows and changes them.
+		// the keyboard moves between the game's options on the list and changes them.
 		bool test_keyboard( ) {
 			game_pages_t pages;
-
-			// install the screen.
-			if( !pages.install( ) )
+			if( !pages.install( ) || !pages.m_settings.open( ) ||
+			    !pages.m_settings.show_list_page( settings::video_page ) )
 				return false;
-
-			refresh_pages( pages.m_screen );
 
 			// each subject in turn, the focus carrying on.
 			const bool stepped = keys_step_display_rows( pages );
@@ -259,40 +239,34 @@ namespace p2sr::tests {
 			return stepped && toggled && walked && jumped;
 		}
 
-		// Key & conditions has no button: a right press on a number
-		// row opens its value-bind bar and moves the focus there; a left
-		// press, or a right one on a switch, doesn't.
-		bool test_row_right_click( ) {
-			Ui                       ui;
-			Config                   config;
-			settings::SettingsScreen settings( config, ui );
-			fake_game_t              game = sample_game( );
-			GameOptionsScreen        screen;
-
-			// install the screen.
-			if( !settings.install( ) || !screen.install( game.sources( ), ui, settings ) )
+		// on Keys & mouse the focus goes from the keys on to Settings' own rows and back.
+		bool test_keys_page_focus( ) {
+			game_pages_t pages;
+			if( !pages.install( ) || !pages.m_screen.open( ) )
 				return false;
 
-			refresh_pages( screen );
-			const auto scale = static_cast< std::int32_t >( screen.model( ).find( "mat_viewportscale" ) );
-			const auto vsync = static_cast< std::int32_t >( screen.model( ).find( "mat_vsync" ) );
+			pages.m_screen.fill( );
+			auto& [ ui, config, settings, game, screen ] = pages;
+			const settings::SettingsModel& rows          = settings.page_model( );
 
-			// press rows of each kind.
-			screen.press_row( scale, 0 );
-			const bool left = screen.focus( ) == scale && !screen.values( ).showing( );
-			screen.press_row( vsync, 1 );
-			const bool switch_row = screen.focus( ) == vsync && !screen.values( ).showing( );
-			screen.press_row( scale, 1 );
-			const bool number = screen.focus( ) == scale && screen.values( ).showing( );
+			screen.key( ui_key::home, false, false );
+			const bool keys = screen.focus( ) >= 0 && rows.focused( ) == invalid_setting;
 
-			// remove the screen.
+			// Page Down: the mouse's rows, and Left steps the first.
+			screen.key( ui_key::page_down, false, false );
+			const bool mouse = screen.focus( ) == -1 && rows.focused( ) == option_row( screen, "sensitivity" );
+			screen.key( ui_key::right, false, false );
+			const bool stepped = game.m_variables[ "sensitivity" ] > 0.42f;
+
+			// Up leaves them for the last key row.
+			screen.key( ui_key::up, false, false );
+			const bool back = screen.focus( ) >= 0 && rows.focused( ) == invalid_setting;
 			screen.remove( );
 
-			// say which part failed.
-			if( !( left && switch_row && number ) )
-				std::printf( "\n  left=%d switch_row=%d number=%d\n", left, switch_row, number );
+			if( !( keys && mouse && stepped && back ) )
+				std::printf( "\n  keys=%d mouse=%d stepped=%d back=%d\n", keys, mouse, stepped, back );
 
-			return left && switch_row && number;
+			return keys && mouse && stepped && back;
 		}
 
 		// a row menu's entry by its label; max_items for none.
@@ -305,23 +279,11 @@ namespace p2sr::tests {
 			return settings::RowMenu::max_items;
 		}
 
-		// a game page's client row as Settings shows it; null for none.
-		const settings::row_t* page_row( const settings::SettingsScreen& settings, setting_id_t setting ) {
-			const settings::SettingsModel& model = settings.page_model( );
-			for( std::size_t index = 0; index < *model.row_count( ); ++index ) {
-				if( model.rows( )[ index ].m_kind == static_cast< std::int32_t >( settings::row_kind_t::setting ) &&
-				    model.rows( )[ index ].m_id == static_cast< std::int32_t >( setting ) )
-					return &model.rows( )[ index ];
-			}
-
-			return nullptr;
-		}
-
 		run_mode_t practice_mode( void* ) {
 			return run_mode_t::practice;
 		}
 
-		// the client's rows beside Settings and the game pages, and what the row menu last bound.
+		// the client's rows beside the game's, and what the row menu last bound.
 		struct client_page_t {
 			Ui                        m_ui;
 			Config                    m_config;
@@ -337,7 +299,7 @@ namespace p2sr::tests {
 		};
 
 		std::uint32_t client_offers( void* context, setting_id_t setting ) {
-			return static_cast< client_page_t* >( context )->m_rows.offers( setting );
+			return static_cast< client_page_t* >( context )->m_settings.model( ).offers( setting );
 		}
 
 		// the row menu's places.
@@ -389,8 +351,8 @@ namespace p2sr::tests {
 			if( !config.load( folder.path( ) ) || !rows.install( config, sources ) )
 				return false;
 
-			page.m_amount = config.add( { "test_sway_amount", "client", "Portal gun", "Sway amount",
-			                              "How far it sways.", setting_type_t::integer, 5.0, 0.0, 10.0, nullptr } );
+			page.m_amount = config.add( { "test_sway_amount", "client", "View", "Sway amount", "How far it sways.",
+			                              setting_type_t::integer, 5.0, 0.0, 10.0, nullptr } );
 			rows.rows_added( );
 			page.m_sway   = config.find( "feature_no_weapon_sway" );
 			page.m_shadow = config.find( "feature_no_viewmodel_shadow" );
@@ -399,7 +361,7 @@ namespace p2sr::tests {
 		}
 
 		// the client's wiring, as core/client.cpp does it: a number's bind
-		// opens the value bar, a switch's waits for its key on Controls.
+		// opens the value bar, a switch's waits for its key on Keys & mouse.
 		bool open_client_page( client_page_t& page ) {
 			settings::RowMenu::source_t menu{ };
 			menu.m_context    = &page;
@@ -427,36 +389,32 @@ namespace p2sr::tests {
 			// install and open.
 			return page.m_settings.install( ) &&
 			       page.m_screen.install( page.m_game.sources( ), page.m_ui, page.m_settings ) &&
-			       page.m_screen.open( page_t::video );
+			       page.m_settings.open( ) && page.m_settings.show_list_page( settings::video_page );
 		}
 
-		// the file's rows loaded, and they sit on Video's own Portal gun section.
+		// a row's place on the page shown; the row count for none.
+		std::size_t place_of( const settings::SettingsModel& model, setting_id_t setting ) {
+			const settings::row_t* row = row_for( model, setting );
+			return row ? static_cast< std::size_t >( row - model.rows( ) ) : *model.row_count( );
+		}
+
+		// the file's rows loaded, and they sit on Video among the game's own.
 		bool client_rows_on_video( client_page_t& page ) {
 			auto& [ ui, config, rows, settings, screen, game, amount, sway, shadow, bound_row, kind ] = page;
-			const GameOptionsModel& model                                                             = screen.model( );
+			const settings::SettingsModel& model = settings.model( );
 
-			const settings::row_t* sway_row   = page_row( settings, sway );
-			const settings::row_t* shadow_row = page_row( settings, shadow );
-			const bool             loaded =
-			    sway_row && sway_row->m_on && shadow_row && !shadow_row->m_on &&
-			    std::strcmp( shadow_row->m_tag, "Coop: On" ) == 0 && rows.places( shadow ).size( ) == 1 &&
-			    model.find(
-			        settings::setting_bind( settings::bind_kind_t::toggle, "feature_no_weapon_sway" ).c_str( ) ) >=
-			        GameOptionsModel::setting_bind_base;
+			const settings::row_t* sway_row   = row_for( model, sway );
+			const settings::row_t* shadow_row = row_for( model, shadow );
+			const std::string bind = settings::setting_bind( settings::bind_kind_t::toggle, "feature_no_weapon_sway" );
+			const bool        loaded = sway_row && sway_row->m_on && shadow_row && !shadow_row->m_on &&
+			                    std::strcmp( shadow_row->m_tag, "Coop: On" ) == 0 &&
+			                    rows.places( shadow ).size( ) == 1 &&
+			                    screen.model( ).find( bind.c_str( ) ) >= GameOptionsModel::setting_bind_base;
 
-			// Video's own Portal gun section, after the game's portal gun
-			// field of view; off the list.
-			const std::int32_t  section = model.find_section( page_t::video, "Portal gun" );
-			const option_row_t* fov     = row_of( model, "Portal gun field of view" );
-			const bool          placed  = section >= 1 && section == model.own_sections( page_t::video ) - 1 &&
-			                    slot_joined( model, page_t::video, 0 ) && fov && fov->m_section == section &&
-			                    fov < row_with( model, model.client_option( static_cast< std::int32_t >( sway ) ) ) &&
-			                    model.client_option( static_cast< std::int32_t >( sway ) ) >= 0 &&
-			                    model.client_setting( model.client_option( static_cast< std::int32_t >( amount ) ) ) ==
-			                        static_cast< std::int32_t >( amount ) &&
-			                    *settings.page_model( ).section_count( ) == 1 &&
-			                    std::strcmp( settings.page_model( ).sections( )[ 0 ].m_label, "Portal gun" ) == 0 &&
-			                    !settings.model( ).reveal( sway );
+			// right after the game's portal gun field of view; the shadow under Graphics quality's Advanced row.
+			const std::size_t fov    = place_of( model, option_row( screen, "cl_viewmodelfov" ) );
+			const bool        placed = fov < *model.row_count( ) && place_of( model, sway ) == fov + 1 && shadow_row &&
+			                    shadow_row->m_folded;
 
 			if( !( loaded && placed ) )
 				std::printf( "\n  loaded=%d placed=%d\n", loaded, placed );
@@ -464,36 +422,32 @@ namespace p2sr::tests {
 			return loaded && placed;
 		}
 
-		// the keyboard reaches them after the page's own rows and changes them.
+		// the keyboard goes from the game's rows on to them and changes them.
 		bool keys_change_client_rows( client_page_t& page ) {
 			auto& [ ui, config, rows, settings, screen, game, amount, sway, shadow, bound_row, kind ] = page;
-			const GameOptionsModel& model                                                             = screen.model( );
+			const settings::SettingsModel& model = settings.model( );
 
-			screen.key( ui_key::end, false, false );
-			const bool last = screen.focus( ) == model.client_option( static_cast< std::int32_t >( amount ) ) &&
-			                  settings.page_model( ).focused( ) == amount && settings.page_model( ).showing_focus( );
-			while( screen.focus( ) != model.client_option( static_cast< std::int32_t >( sway ) ) &&
-			       screen.focus( ) >= 0 && settings.page_model( ).focused( ) != invalid_setting )
-				screen.key( ui_key::up, false, false );
+			settings.press_row( option_row( screen, "cl_viewmodelfov" ), 0 );
+			settings.key( ui_key::down );
+			settings.key( ui_key::down );
 
 			// the focus reaches the row.
-			const bool focused = settings.page_model( ).focused( ) == sway;
-			screen.key( ui_key::left, false, false );
+			const bool focused = model.focused( ) == sway && model.showing_focus( );
+			settings.key( ui_key::left );
 			const bool left = !config.toggle( sway );
-			screen.key( ui_key::right, false, false );
+			settings.key( ui_key::right );
 			const bool right = config.toggle( sway );
-			screen.key( ui_key::enter, false, false );
+			settings.key( ui_key::enter );
 			const bool enter = !config.toggle( sway );
-			screen.key( ui_key::enter, false, false );
-			screen.key( ui_key::del, false, false );
-			const bool reset = !config.toggle( sway ) && page_row( settings, sway ) &&
-			                   !page_row( settings, sway )->m_on;
+			settings.key( ui_key::enter );
+			settings.key( ui_key::del );
+			const bool reset = !config.toggle( sway ) && row_for( model, sway ) && !row_for( model, sway )->m_on;
 
-			if( !( last && focused && left && right && enter && reset ) )
-				std::printf( "\n  last=%d focused=%d left=%d right=%d enter=%d reset=%d\n", last, focused, left, right,
-				             enter, reset );
+			if( !( focused && left && right && enter && reset ) )
+				std::printf( "\n  focused=%d left=%d right=%d enter=%d reset=%d\n", focused, left, right, enter,
+				             reset );
 
-			return last && focused && left && right && enter && reset;
+			return focused && left && right && enter && reset;
 		}
 
 		// Shift+Enter's menu adds a place, then hands the bind over.
@@ -502,17 +456,17 @@ namespace p2sr::tests {
 
 			// Shift+Enter opens its menu: Add a place opens the editor, and the place shows on the row's tag
 			// once it names somewhere; Escape closes it. Bind hands over to the page that takes the key.
-			screen.key( ui_key::enter, true, false );
+			settings.key( ui_key::enter, true );
 			settings::RowMenu& row_menu = settings.menu( );
 			const bool         opened = row_menu.showing( ) && row_menu.owner( ) == static_cast< std::int32_t >( sway );
 			row_menu.pick( menu_item( row_menu, "Add a place\xE2\x80\xA6" ) );
 			settings.places( ).flip( 1 );
 			const bool limited = settings.places( ).showing( ) && rows.places( sway ).size( ) == 1 &&
-			                     page_row( settings, sway ) &&
-			                     std::strcmp( page_row( settings, sway )->m_tag, "Coop: On" ) == 0;
-			screen.key( ui_key::escape, false, false );
-			screen.key( ui_key::enter, true, false );
-			const bool reopened = !settings.places( ).showing( ) && screen.showing( ) && row_menu.showing( );
+			                     row_for( settings.model( ), sway ) &&
+			                     std::strcmp( row_for( settings.model( ), sway )->m_tag, "Coop: On" ) == 0;
+			settings.key( ui_key::escape );
+			settings.key( ui_key::enter, true );
+			const bool reopened = !settings.places( ).showing( ) && row_menu.showing( );
 			row_menu.pick( menu_item( row_menu, settings::bind_kind_label( settings::bind_kind_t::toggle ) ) );
 			const bool bound = bound_row == sway && kind == settings::bind_kind_t::toggle && !row_menu.showing( );
 
@@ -522,47 +476,44 @@ namespace p2sr::tests {
 			return opened && limited && reopened && bound;
 		}
 
-		// a right press on the number opens its menu, and a value bind the value bar.
-		bool right_press_binds_values( client_page_t& page ) {
-			auto& [ ui, config, rows, settings, screen, game, amount, sway, shadow, bound_row, kind ] = page;
-			const GameOptionsModel& model                                                             = screen.model( );
-			settings::RowMenu&      row_menu = settings.menu( );
+		// a right press on a number opens its menu, a left one doesn't; a value bind opens the value bar, and Escape
+		// closes it.
+		bool right_press_binds_values( client_page_t& page, setting_id_t number ) {
+			settings::SettingsScreen& settings = page.m_settings;
+			settings::RowMenu&        row_menu = settings.menu( );
 
-			// a right press on the number: the focus goes there and its menu
-			// opens; a value bind opens Settings' value bar, Escape closes it.
-			settings.press_row( amount, 1 );
-			const bool pressed = screen.focus( ) == model.client_option( static_cast< std::int32_t >( amount ) ) &&
-			                     row_menu.owner( ) == static_cast< std::int32_t >( amount );
+			settings.press_row( number, 0 );
+			const bool left = settings.model( ).focused( ) == number && !row_menu.showing( );
+			settings.press_row( number, 1 );
+			const bool right = row_menu.owner( ) == static_cast< std::int32_t >( number );
+
 			row_menu.pick( menu_item( row_menu, settings::bind_kind_label( settings::bind_kind_t::values ) ) );
-			const bool values = bound_row == amount && settings.values( ).showing( );
-			screen.key( ui_key::escape, false, false );
-			const bool closed = !settings.values( ).showing( ) && screen.showing( );
+			const bool values = page.m_bound == number && settings.values( ).showing( );
+			settings.key( ui_key::escape );
+			const bool closed = !settings.values( ).showing( ) &&
+			                    page.m_ui.showing( settings::SettingsScreen::screen_id );
 
-			if( !( pressed && values && closed ) )
-				std::printf( "\n  pressed=%d values=%d closed=%d\n", pressed, values, closed );
+			if( !( left && right && values && closed ) )
+				std::printf( "\n  left=%d right=%d values=%d closed=%d\n", left, right, values, closed );
 
-			return pressed && values && closed;
+			return left && right && values && closed;
 		}
 
-		// the search finds them under Video's Portal gun and opens the row highlighted.
+		// the search finds them and opens the row highlighted.
 		bool search_finds_client_row( client_page_t& page ) {
 			auto& [ ui, config, rows, settings, screen, game, amount, sway, shadow, bound_row, kind ] = page;
-			const GameOptionsModel& model                                                             = screen.model( );
-			const std::int32_t      section = model.find_section( page_t::video, "Portal gun" );
 
 			settings.set_query( "weapon sway" );
 			const settings::search_result_t* match = settings.search( ).first_match( );
-			const bool found = match && match->m_page == 0 && std::strcmp( match->m_label, "No weapon sway" ) == 0 &&
-			                   match->m_section_index == section &&
+			const bool                       found = match && std::strcmp( match->m_label, "No weapon sway" ) == 0 &&
 			                   settings.open_result( static_cast< std::size_t >( match->m_index ) ) &&
-			                   screen.highlight( ) == model.client_option( static_cast< std::int32_t >( sway ) ) &&
 			                   settings.highlight( ) == static_cast< std::int32_t >( sway );
 
 			return found;
 		}
 
-		// the portal gun's rows are on Video as Settings' own rows. an older file's value, condition
-		// and bind still load, and the rows work as on a client page: order, search, menu and binds.
+		// the client's rows on Video, among the game's own. an older file's value, condition and bind still load,
+		// and the rows work as the others do: order, search, menu and binds.
 		bool test_client_rows( ) {
 			TempFolder    folder{ "client_rows" };
 			client_page_t page;
@@ -570,25 +521,24 @@ namespace p2sr::tests {
 			if( !load_client_rows( page, folder ) || !open_client_page( page ) )
 				return false;
 
-			refresh_pages( page.m_screen );
-
 			// each subject in turn, on the one page.
 			const bool shown  = client_rows_on_video( page );
 			const bool keys   = keys_change_client_rows( page );
 			const bool menu   = client_row_menu_works( page );
-			const bool values = right_press_binds_values( page );
+			const bool values = right_press_binds_values( page, page.m_amount );
+			const bool option = right_press_binds_values( page, option_row( page.m_screen, "cl_viewmodelfov" ) );
 			const bool found  = search_finds_client_row( page );
 
 			// remove everything.
 			page.m_screen.remove( );
 			page.m_rows.remove( );
 
-			return shown && keys && menu && values && found;
+			return shown && keys && menu && values && option && found;
 		}
 
 		constexpr test_t tests[]{
 		    { "game options keyboard", test_keyboard },
-		    { "game options row right click", test_row_right_click },
+		    { "game options keys page focus", test_keys_page_focus },
 		    { "game options client rows on video", test_client_rows },
 		    { "game options in settings search", test_settings_search },
 		};

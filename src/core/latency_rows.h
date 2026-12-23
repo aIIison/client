@@ -13,7 +13,7 @@ namespace p2sr {
 		static constexpr const char* reflex_setting{ "video_reflex" };
 		static constexpr const char* anti_lag_setting{ "video_anti_lag" };
 
-		// the game's own Video section the rows join.
+		// the section both name; settings_layout.h says where they show.
 		static constexpr const char* section{ "Display" };
 
 		// adds both rows, each offering every choice until offer( ); false when either couldn't be added. both default

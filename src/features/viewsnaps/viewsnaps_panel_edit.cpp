@@ -164,7 +164,7 @@ namespace p2sr::viewsnaps {
 
 		// the other fields are angles.
 		double value{ };
-		if( !text || !parse_decimal( text, value ) || !std::isfinite( value ) )
+		if( !text || !parse_decimal( typed_number( text ), value ) || !std::isfinite( value ) )
 			return refuse( "An angle is a number of degrees, like 89 or -12.5." );
 
 		switch( which ) {

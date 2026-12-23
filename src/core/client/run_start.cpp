@@ -191,7 +191,7 @@ namespace p2sr {
 		// tell the player where they are now.
 		if( moved > 0 )
 			console_detail( "[p2sr] binds: %u keys of the client's old key settings are game binds now (the "
-			                "Controls page lists them)\n",
+			                "Keys & mouse page lists them)\n",
 			                static_cast< unsigned >( moved ) );
 	}
 

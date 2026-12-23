@@ -56,19 +56,42 @@ namespace p2sr::settings {
 		return result;
 	}
 
+	bool SettingsModel::type( setting_id_t setting, setting_type_t& type ) const {
+		if( const setting_info_t* info = m_config.info( setting ) ) {
+			type = info->m_type;
+			return true;
+		}
+
+		if( !game_row( setting ) || !m_game_rows )
+			return false;
+
+		row_t row{ };
+		m_game_rows->fill_row( option_of( setting ), row );
+		type = static_cast< setting_type_t >( row.m_type );
+
+		return true;
+	}
+
 	bool SettingsModel::toggle( setting_id_t setting ) {
+		if( game_row( setting ) )
+			return m_game_rows && changed( m_game_rows->toggle( option_of( setting ) ) );
+
 		const setting_info_t* info = m_config.info( setting );
 		if( !info || info->m_type != setting_type_t::toggle || locked( setting ) )
 			return false;
 
 		// a tool's toggle does what its bind does; a row of buttons only runs its first.
-		if( this->tool( setting ) )
-			return act( setting, 0 );
+		const row_tool_t* tool = this->tool( setting );
+		if( tool && !tool->m_beside )
+			return !tool->m_button_only && act( setting, 0 );
 
 		return put( setting, stored( setting ) == 0.0 ? 1.0 : 0.0 );
 	}
 
 	bool SettingsModel::set_value( setting_id_t setting, const char* text ) {
+		if( game_row( setting ) )
+			return m_game_rows && changed( m_game_rows->set_value( option_of( setting ), text ) );
+
 		const setting_info_t* info = m_config.info( setting );
 		if( !info || !text || locked( setting ) )
 			return false;
@@ -203,19 +226,31 @@ namespace p2sr::settings {
 	}
 
 	std::size_t SettingsModel::choice_count( setting_id_t setting ) const noexcept {
+		if( game_row( setting ) )
+			return m_game_rows ? m_game_rows->choice_count( option_of( setting ) ) : 0;
+
 		const setting_info_t* info = m_config.info( setting );
 		return info && info->m_type == setting_type_t::choice ? offered_count( *info ) : 0;
 	}
 
-	const char* SettingsModel::choice_label( setting_id_t setting, std::size_t index ) const noexcept {
+	std::string SettingsModel::choice_label( setting_id_t setting, std::size_t index ) const {
 		if( index >= choice_count( setting ) )
-			return nullptr;
+			return { };
+
+		if( game_row( setting ) ) {
+			char label[ 64 ]{ };
+			m_game_rows->choice_label( option_of( setting ), index, label, sizeof( label ) );
+			return label;
+		}
 
 		const setting_choice_t& choice = m_config.info( setting )->m_choices[ index ];
 		return choice.m_label ? choice.m_label : choice.m_id;
 	}
 
 	std::size_t SettingsModel::current_choice( setting_id_t setting ) const noexcept {
+		if( game_row( setting ) )
+			return m_game_rows ? m_game_rows->current_choice( option_of( setting ) ) : 0;
+
 		const char* const id = m_config.text( setting );
 		for( std::size_t index = 0; index < choice_count( setting ); ++index ) {
 			if( std::strcmp( m_config.info( setting )->m_choices[ index ].m_id, id ) == 0 )
@@ -228,6 +263,8 @@ namespace p2sr::settings {
 	bool SettingsModel::choose( setting_id_t setting, std::size_t index ) {
 		if( index >= choice_count( setting ) || locked( setting ) )
 			return false;
+		if( game_row( setting ) )
+			return changed( m_game_rows->choose( option_of( setting ), index ) );
 
 		const setting_choice_t& choice = m_config.info( setting )->m_choices[ index ];
 		return changed( m_config.set_text( setting, choice.m_id ) );
@@ -266,7 +303,40 @@ namespace p2sr::settings {
 		return true;
 	}
 
+	// a slider's drag, on the steps its arrow keys take where those are even, else on the finest the row shows.
+	bool SettingsModel::slide( setting_id_t setting, double value ) {
+		const setting_info_t* info = m_config.info( setting );
+		value_row_t           number{ };
+		std::string           name;
+		bool                  whole{ };
+
+		if( info ) {
+			name  = info->m_name;
+			whole = info->m_type == setting_type_t::integer;
+		}
+		else if( game_row( setting ) && m_game_rows && m_game_rows->value_row( option_of( setting ), number ) ) {
+			name  = number.m_name;
+			whole = number.m_whole;
+		}
+		else {
+			return false;
+		}
+
+		const double      finest = whole ? 1.0 : 0.05;
+		const std::string text   = settings::value_text( on_step( value, row_steps( name.c_str( ) ), finest ) );
+
+		// the mouse moved within one step: nothing to save or to send to the game.
+		const double current = info ? stored( setting ) : number.m_value;
+		if( text == settings::value_text( current ) )
+			return false;
+
+		return set_value( setting, text.c_str( ) );
+	}
+
 	bool SettingsModel::step( setting_id_t setting, double steps ) {
+		if( game_row( setting ) )
+			return m_game_rows && changed( m_game_rows->step( option_of( setting ), steps ) );
+
 		const setting_info_t* info = m_config.info( setting );
 		if( !info || steps == 0.0 || locked( setting ) )
 			return false;
@@ -291,6 +361,8 @@ namespace p2sr::settings {
 	// -- saving and resetting --
 
 	bool SettingsModel::reset( setting_id_t setting ) {
+		if( game_row( setting ) )
+			return m_game_rows && changed( m_game_rows->reset( option_of( setting ) ) );
 		if( locked( setting ) )
 			return false;
 
@@ -344,7 +416,9 @@ namespace p2sr::settings {
 		m_capturing = invalid_setting;
 		bool reset  = false;
 		for( const setting_id_t setting : settings ) {
-			if( m_session && m_session->session( setting ) )
+			if( game_row( setting ) )
+				reset = m_game_rows->reset( option_of( setting ) ) || reset;
+			else if( m_session && m_session->session( setting ) )
 				reset = m_session->reset( setting ) || reset;
 			else
 				reset = m_config.reset( setting ) || reset;

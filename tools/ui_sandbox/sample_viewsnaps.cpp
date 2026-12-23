@@ -152,7 +152,7 @@ namespace p2sr::sandbox {
 
 		// ask about the first of the player's own.
 		for( std::size_t index = 0; index < m_settings_page.row_count( ); ++index ) {
-			if( m_settings_page.rows( )[ index ].m_yours && m_settings_page.rows( )[ index ].m_first )
+			if( m_settings_page.rows( )[ index ].m_yours )
 				return m_settings_page.ask_revert( index );
 		}
 

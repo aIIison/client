@@ -170,7 +170,7 @@ namespace p2sr {
 			return nullptr;
 
 		if( m_client->loading( ).can_restart( ) )
-			return "Needs instant savestates: restart with them from the button on this heading";
+			return "Needs Instant savestates, which is off";
 
 		return "Needs instant savestates, which only Practice mode's restart brings";
 	}
@@ -238,7 +238,7 @@ namespace p2sr {
 		settings::RowMenu::source_t menu{ };
 
 		menu.m_context    = m_client;
-		menu.m_offers     = rows_callback< &settings::FeatureSettings::offers >;
+		menu.m_offers     = settings_callback< &SettingsPart::row_offers >;
 		menu.m_place      = settings_callback< &SettingsPart::list_place >;
 		menu.m_edit_place = settings_callback< &SettingsPart::edit_place >;
 		menu.m_bind       = settings_callback< &SettingsPart::bind_row >;
@@ -248,18 +248,32 @@ namespace p2sr {
 		m_settings.set_row_menu( &settings::FeatureSettings::row_menu, &m_feature_settings, menu );
 	}
 
-	bool SettingsPart::list_place( setting_id_t setting, std::size_t index, char* label, std::size_t size ) {
-		const std::vector< settings::exception_t > places = m_feature_settings.places( setting );
-		const setting_info_t&                      info   = *m_client->config( ).info( setting );
+	std::string SettingsPart::row_name( setting_id_t row ) const {
+		if( settings::game_row( row ) )
+			return m_game_options.model( ).name_of( row - settings::game_row_base );
+
+		const setting_info_t* info = m_client->config( ).info( row );
+		return info ? info->m_name : "";
+	}
+
+	std::uint32_t SettingsPart::row_offers( setting_id_t row ) {
+		return m_settings.model( ).offers( row );
+	}
+
+	bool SettingsPart::list_place( setting_id_t row, std::size_t index, char* label, std::size_t size ) {
+		// a game option's are those of the setting the client keeps it in.
+		const setting_id_t                         setting = m_settings.model( ).place_setting( row );
+		const std::vector< settings::exception_t > places  = m_feature_settings.places( setting );
+		const setting_info_t&                      info    = *m_client->config( ).info( setting );
 
 		return settings::place_item( places, info, index, label, size );
 	}
 
-	void SettingsPart::edit_place( setting_id_t setting, std::int32_t index ) {
-		m_settings.places( ).open( setting, index );
+	void SettingsPart::edit_place( setting_id_t row, std::int32_t index ) {
+		m_settings.places( ).open( m_settings.model( ).place_setting( row ), index );
 	}
 
-	// the Controls page opens for the bind's key.
+	// the Keys & mouse page opens for the bind's key.
 	void SettingsPart::bind_row( setting_id_t setting, settings::bind_kind_t kind ) {
 		// a number's bind asks for its two values first.
 		if( settings::number_bind( kind ) ) {
@@ -267,23 +281,21 @@ namespace p2sr {
 			return;
 		}
 
-		const setting_info_t* info = m_client->config( ).info( setting );
-
-		if( !info )
+		const std::string name = row_name( setting );
+		if( name.empty( ) )
 			return;
 
-		const std::string command = settings::setting_bind( kind, info->m_name );
+		const std::string command = settings::setting_bind( kind, name.c_str( ) );
 		m_game_options.capture_setting_bind( command.c_str( ) );
 	}
 
 	bool SettingsPart::bound_keys( setting_id_t setting, settings::bind_kind_t kind, char* keys, std::size_t size ) {
-		const setting_info_t* info = m_client->config( ).info( setting );
-
-		if( !info )
+		const std::string name = row_name( setting );
+		if( name.empty( ) )
 			return false;
 
 		// does any key have it?
-		const row_binds_t binds = row_binds( m_client->game( ).m_engine, kind, info->m_name );
+		const row_binds_t binds = row_binds( m_client->game( ).m_engine, kind, name.c_str( ) );
 
 		if( binds.m_keys.empty( ) )
 			return false;
@@ -294,12 +306,11 @@ namespace p2sr {
 
 	// takes a bind the row's menu made off its keys.
 	bool SettingsPart::unbind_row( setting_id_t setting, settings::bind_kind_t kind ) {
-		const setting_info_t* info = m_client->config( ).info( setting );
-
-		if( !info )
+		const std::string name = row_name( setting );
+		if( name.empty( ) )
 			return false;
 
-		const row_binds_t binds = row_binds( m_client->game( ).m_engine, kind, info->m_name );
+		const row_binds_t binds = row_binds( m_client->game( ).m_engine, kind, name.c_str( ) );
 		bool              any_cleared{ };
 
 		for( const std::string& command : binds.m_commands ) {
@@ -343,7 +354,7 @@ namespace p2sr {
 
 		m_client->require( installed, "custom actions: the config refused their setting" );
 
-		// a number's two values, once chosen, wait for their key on Controls.
+		// a number's two values, once chosen, wait for their key on Keys & mouse.
 		m_settings.set_value_capture(
 		    settings_callback< &SettingsPart::m_game_options, &game_options::GameOptionsScreen::capture_setting_bind >,
 		    m_client );

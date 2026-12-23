@@ -261,7 +261,7 @@ namespace p2sr::tests {
 			const setting_id_t    setting = config.find( "feature_stock_cm_timer" );
 			const setting_info_t* info    = config.info( setting );
 			if( !( info && info->m_type == setting_type_t::toggle && std::strcmp( info->m_section, "Timer" ) == 0 &&
-			       std::strcmp( info->m_label, "Game's challenge mode timer" ) == 0 && !config.toggle( setting ) &&
+			       std::strcmp( info->m_label, "Game's own timer" ) == 0 && !config.toggle( setting ) &&
 			       client.value == 0 && client.applied == 1 ) )
 				return false;
 

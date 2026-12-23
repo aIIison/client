@@ -14,16 +14,18 @@
 namespace p2sr::sandbox {
 	class SampleCustomActions {
 	public:
-		SampleCustomActions( Ui& ui, Config& config, settings::SettingsScreen& settings, SampleGameOptions& options );
+		SampleCustomActions( Ui& ui, Config& config, SampleGameOptions& options );
 		SampleCustomActions( const SampleCustomActions& )            = delete;
 		SampleCustomActions& operator=( const SampleCustomActions& ) = delete;
 
-		// the actions and their keys, before the game options pages start,
-		// so Controls lists them. false when the config refused them.
+		// the actions and their keys, before Keys & mouse starts,
+		// so Your keys lists them, with the model their page binds. false when
+		// the config or the UI refused them.
 		bool prepare( );
 
-		// adds the page, after the game options pages, and shows the state: list; editor, the step editor with its
-		// step search open and a second game action refused; controls, the Controls page at its Custom actions.
+		// joins Keys & mouse, once that is there, and shows the state: list; editor, the step editor with its step
+		// search open and a second game action refused; remap_key and remap, the "Key does..." step; keys, the end
+		// of Your keys.
 		bool start( const std::string& state );
 
 	private:
@@ -36,7 +38,7 @@ namespace p2sr::sandbox {
 		// start's steps.
 		bool install_page( );
 		void set_owners( );
-		bool show_controls( bool end );
+		bool show_keys( );
 		void show_editor( );
 		bool show_remap( bool search );
 
@@ -46,11 +48,9 @@ namespace p2sr::sandbox {
 		bool                                      capture_key( const char* command );
 		bool                                      clear_key( const char* command );
 		setting_id_t                              setting_named( const char* name ) const;
-		bool                                      show_action( std::uint32_t id );
 
 		Ui&                               m_ui;
 		Config&                           m_config;
-		settings::SettingsScreen&         m_settings;
 		SampleGameOptions&                m_options;
 		custom_actions::CustomActions     m_actions;
 		custom_actions::CustomActionsPage m_page;

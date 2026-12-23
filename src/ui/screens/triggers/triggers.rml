@@ -1,159 +1,99 @@
 <rml>
 <head>
-	<title>Triggers</title>
+	<title>Split triggers</title>
 	<link type="text/template" href="../../theme/screen.rml"/>
+	<link type="text/template" href="../../theme/dropdown.rml"/>
+	<link type="text/template" href="../../theme/number_field.rml"/>
+	<link type="text/template" href="../../theme/advanced_row.rml"/>
+	<link type="text/template" href="../../theme/colour_picker.rml"/>
+	<link type="text/template" href="../../theme/value_bind.rml"/>
+	<link type="text/template" href="../../theme/place_editor.rml"/>
+	<link type="text/template" href="../../theme/settings_search.rml"/>
+	<link type="text/template" href="../settings/settings_bars.rml"/>
+	<link type="text/template" href="../settings/settings_bar.rml"/>
+	<link type="text/template" href="../settings/settings_row.rml"/>
+	<link type="text/template" href="../settings/settings_hints.rml"/>
 	<link type="text/rcss" href="../settings/settings.rcss"/>
 	<!--
-		The Triggers page in Settings. Every map with a split
-		trigger set in user data comes from the 'triggers' data model
-		(features/triggers/triggers_page): set.user is the player's own set,
-		which wins over the base set and can be reverted (only the player's
-		file is deleted, after a second press: confirm is the row asking, -1
-		for none) or exported to SAR's cfg syntax. Edit opens the trigger
-		editor on the map loaded now (set.current); can_make offers it for a
-		loaded map without a set. The navigation is
-		Settings' own (SettingsScreen::bind_navigation), bound into this model;
-		under this page it lists two sub-sections, the player's own sets (0,
-		yours of them, listed first) and the base sets (1, from the row with
-		set.first_base). Both show one under the other in one scrolling list,
-		as on the settings list: each heading's block carries
-		spy-section, and the scroll-spy element scrolls to the one picked
-		(jump_*) and reports the one the scroll shows (spied), which the
-		highlight (subsection) follows.
+		The Split triggers page in Settings: its settings, then a row for every
+		map with a set from the 'triggers' data model
+		(features/triggers/triggers_page.h).
+
+		The player's sets come first (yours of them) and replace the community's
+		for their map. Edit opens the trigger editor on the player's; Make it yours
+		copies the community's first. Revert, or Delete where the community has
+		none, asks in the row (confirm is the row asking, -1 for none).
 	-->
-	<style>
-		.triggers-heading {
-			display: flex;
-			flex-direction: row;
-			align-items: baseline;
-			flex: 1 1 auto;
-			gap: 16dp;
-		}
-
-
-		.trigger-set {
-			display: flex;
-			flex-direction: row;
-			align-items: center;
-			gap: 24dp;
-			padding: 12dp 4dp;
-			border-bottom: 1dp #FFFFFF0F;
-		}
-
-		.trigger-text {
-			display: flex;
-			flex-direction: column;
-			flex: 1 1 auto;
-			gap: 4dp;
-			min-width: 0dp;
-		}
-
-		.trigger-map {
-			margin-left: 10dp;
-			font-family: "JetBrains Mono";
-			font-size: 13dp;
-			color: #9BA1AB;
-		}
-
-		.trigger-title .badge {
-			margin-left: 8dp;
-		}
-
-		.trigger-controls {
-			display: flex;
-			flex-direction: row;
-			align-items: center;
-			gap: 4dp;
-			flex-shrink: 0;
-		}
-
-		/* the second press: the row's buttons give way to the question. the
-		   negative margin keeps the row's height, so nothing below moves. */
-		.trigger-confirm {
-			gap: 16dp;
-			margin: -7dp 0dp;
-			padding: 6dp 6dp 6dp 16dp;
-			border-radius: 6dp;
-			border: 1dp #FF5C5C59;
-			background-color: #FF5C5C14;
-		}
-
-		.bar-actions {
-			gap: 12dp;
-		}
-	</style>
 </head>
-<body template="p2sr-screen" screen-group="settings" data-model="triggers" data-event-keydown="key(ev.key_identifier)">
+<body template="p2sr-screen" screen-group="settings" data-model="triggers" data-event-show="opened()" data-event-keydown="key(ev.key_identifier, ev.shift_key, ev.ctrl_key)">
 	<div class="settings-page">
 		<div class="settings-nav">
 			<div class="settings-title">Settings</div>
 			<div class="settings-nav-list">
 				<div data-for="page : pages">
+					<div class="nav-group" data-if="page.group != ''">{{ page.group }}</div>
 					<div class="nav-page" data-class-selected="page.id == 'triggers'" data-event-click="page(page.index)">{{ page.label }}</div>
 					<div class="nav-sections" data-if="page.id == 'triggers'">
-						<div class="nav-section" data-class-selected="subsection == 0" data-event-click="subsection(0)">Your sets</div>
-						<div class="nav-section" data-class-selected="subsection == 1" data-event-click="subsection(1)">Base sets</div>
+						<div class="nav-section" data-class-selected="subsection == 0 &amp;&amp; !searching" data-event-click="subsection(0)">Splitting</div>
+						<div class="nav-section" data-class-selected="subsection == 1 &amp;&amp; !searching" data-event-click="subsection(1)">Your sets</div>
+						<div class="nav-section" data-class-selected="subsection == 2 &amp;&amp; !searching" data-event-click="subsection(2)">Community sets</div>
 					</div>
 				</div>
 			</div>
 		</div>
 
 		<div class="settings-main">
-			<div class="settings-bar">
-				<div class="triggers-heading"><span class="title-s text-strong">Triggers</span><span class="status">{{ status }}</span></div>
-				<div class="row bar-actions">
-					<div class="button small swap" data-class-hidden="!can_make" data-event-click="make()">Make a set for this map</div>
-					<div class="button small" data-event-click="close()">Close</div>
-				</div>
-			</div>
-			<div class="settings-notice" data-if="notice != ''"><span>{{ notice }}</span></div>
-			<div class="settings-notice" data-if="notice == ''"><span>Your own set for a map always wins over the base set. Edit opens the trigger editor on the map you are playing (Practice mode). Reverting deletes only your file.</span></div>
+			<template src="p2sr-settings-bar"/>
 
-			<div class="settings-list page-turn" data-class-turned="turned">
+			<div class="settings-list page-turn" data-class-turned="turned" data-class-searching="searching">
 				<scroll-spy data-attr-section="jump_section" data-attr-row="jump_row" data-attrif-instant="jump_instant" data-attr-serial="jump_serial" data-event-spy="spied(ev.section)"/>
-				<div spy-section="0">
+				<template src="p2sr-settings-search"/>
+
+				<!-- the settings -->
+				<div class="swap page-row" data-model="settings" data-for="row : page_rows" data-class-hidden="row.kind == 3" data-attr-spy-row="row.id + 1048576" data-attr-spy-section="row.anchor"><template src="p2sr-settings-row"/></div>
+				<div data-model="settings"><template src="p2sr-place-editor"/></div>
+
+				<!-- the player's own sets, and the map loaded now while it has none -->
+				<div class="swap" spy-section="1" data-class-hidden="searching">
 					<div class="owner-heading">Your sets</div>
-					<div class="setting-description">The sets you made or changed in the trigger editor. Each one replaces its map's base set.</div>
-					<div class="empty-state swap" data-class-hidden="yours != 0">None yet. Load a map, then press Make a set for this map, or Edit on its base set.</div>
-				</div>
-				<div data-for="set : sets" data-attr-spy-section="set.first_base ? 1 : -1">
-					<div data-if="set.first_base">
-						<div class="owner-heading">Base sets</div>
-						<div class="setting-description">The sets from portal2-mtriggers, for every map you haven't made your own set for.</div>
+					<div class="empty-state swap" data-class-hidden="yours != 0 || can_make">None yet. Make a community set yours to change it.</div>
+					<div class="setting swap" data-class-hidden="!can_make">
+						<div class="setting-text">
+							<div class="setting-label">{{ loaded }}</div>
+							<div class="setting-description">No set yet.</div>
+						</div>
+						<div class="setting-controls"><div class="button small" data-event-click="make()">Make a set</div><div class="icon-slot"/></div>
 					</div>
-					<div class="trigger-set">
-						<div class="trigger-text">
-							<div class="trigger-title">
-								<span class="setting-label">{{ set.title }}</span><span class="trigger-map" data-if="set.title != set.map">{{ set.map }}</span>
-								<span class="badge accent" data-if="set.user">{{ set.state }}</span><span class="badge" data-if="!set.user">{{ set.state }}</span>
-								<span class="badge behind" data-if="set.current">Loaded now</span>
-							</div>
+				</div>
+
+				<!-- every map's set: the player's, then the community's under their heading -->
+				<div class="swap" data-class-hidden="searching" data-for="set : sets" data-attr-spy-row="set.index" data-attr-spy-section="set.index == yours ? 2 : -1">
+					<div class="owner-heading" data-if="set.index == yours">Community sets</div>
+					<div class="setting" data-class-highlighted="set.index == jump_row">
+						<div class="setting-text">
+							<div class="setting-label">{{ set.title }}</div>
 							<div class="setting-description">{{ set.detail }}</div>
 						</div>
-						<div class="trigger-controls swap" data-class-hidden="confirm == set.index">
-							<icon-button class="button small icon-button ghost" data-event-click="edit(set.index)" tip="Edit"><img src="../../theme/icons/edit.tga"/></icon-button>
-							<icon-button class="button small icon-button ghost" data-if="set.user" data-event-click="export(set.index)" tip="Export for SAR"><img src="../../theme/icons/export.tga"/></icon-button>
-							<icon-button class="button small icon-button ghost danger" data-if="set.user" data-event-click="revert(set.index)" data-attr-tip="set.revert"><img data-attr-src="set.revert == 'Delete' ? '../../theme/icons/delete.tga' : '../../theme/icons/reset.tga'"/></icon-button>
-							<div class="icon-slot" data-if="!set.user"></div><div class="icon-slot" data-if="!set.user"></div>
+						<div class="setting-controls swap" data-class-hidden="confirm == set.index">
+							<div class="button small" data-if="set.user" data-event-click="edit(set.index)">Edit</div>
+							<div class="button small" data-if="set.user" data-event-click="revert(set.index)">{{ set.revert }}</div>
+							<div class="button small" data-if="!set.user" data-event-click="make_yours(set.index)">Make it yours</div>
+							<div class="icon-slot"/>
 						</div>
-						<div class="trigger-controls trigger-confirm swap" data-class-hidden="confirm != set.index">
+						<div class="setting-controls action-confirm swap" data-class-hidden="confirm != set.index">
 							<span class="body-s text">{{ set.confirm }}</span>
 							<div class="button small primary" data-event-click="revert(set.index)">{{ set.revert }}</div>
 							<div class="button small" data-event-click="cancel()">Cancel<span class="kbd">Esc</span></div>
 						</div>
 					</div>
 				</div>
-				<div class="swap" data-class-hidden="sets.size != yours" data-attr-spy-section="sets.size == yours ? 1 : -1">
-					<div class="owner-heading">Base sets</div>
-					<div class="setting-description">The sets from portal2-mtriggers, for every map you haven't made your own set for.</div>
-					<div class="empty-state">No base sets yet. They live in {{ folder }}.</div>
+				<div class="swap" data-class-hidden="searching || sets.size != yours" data-attr-spy-section="sets.size == yours ? 2 : -1">
+					<div class="owner-heading">Community sets</div>
+					<div class="empty-state">No community sets yet.</div>
 				</div>
 			</div>
 
-			<div class="hints settings-hints">
-				<span class="hint"><span class="kbd">PgUp</span><span class="kbd">PgDn</span>Section</span>
-				<span class="hint"><span class="kbd">Esc</span>Back</span>
-			</div>
+			<template src="p2sr-settings-hints"/>
 		</div>
 	</div>
 </body>

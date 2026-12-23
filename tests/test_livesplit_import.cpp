@@ -537,12 +537,10 @@ namespace p2sr::tests {
 			return picked;
 		}
 
-		// the row shows in Settings > General > Import with the SAR setup's, with no import yet.
+		// the row shows on Settings' Import page, with no import yet.
 		bool row_is_listed( const Config& config, const LivesplitImport& import ) {
-			// the row shows in Settings > General > Import with the SAR setup's.
 			const setting_info_t* row = config.info( config.find( row_setting ) );
-			if( !row || std::strcmp( settings::shown_section( *row ), "Import" ) != 0 ||
-			    settings::shown_page( *row ) != settings::general_page || import.imported( ) ||
+			if( !row || settings::shown_page( *row ) != settings::import_page || import.imported( ) ||
 			    import.imported_note( )[ 0 ] != '\0' )
 				return false;
 

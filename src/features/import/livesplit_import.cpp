@@ -95,10 +95,9 @@ namespace p2sr::livesplit_import {
 	void LivesplitImport::add_settings( Config& config ) {
 		// the Settings row's place: a toggle that is never read, shown as
 		// the row's two buttons.
-		find_or_add( config, { row_setting, "client", row_section, "Import LiveSplit splits",
-		                       "Bring over your PB, golds and every attempt with its resets from LiveSplit's splits "
-		                       "files (.lss).",
-		                       setting_type_t::toggle, 0.0, 0.0, 1.0, nullptr } );
+		find_or_add( config, { row_setting, "client", row_section, "LiveSplit",
+		                       "PB, golds and every attempt, from a splits file.", setting_type_t::toggle, 0.0, 0.0,
+		                       1.0, nullptr } );
 
 		// the date of the last import, and LiveSplit's folder.
 		m_imported_setting = find_or_add( config, { imported_setting, "client", row_section, "Imported at",

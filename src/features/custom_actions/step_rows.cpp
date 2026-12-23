@@ -13,9 +13,6 @@
 
 namespace p2sr::custom_actions {
 	namespace {
-		// the game options pages, as Settings' navigation names them.
-		constexpr const char* option_pages[ game_options::page_count ]{ "Video", "Audio", "Controls" };
-
 		std::size_t offered_count( const setting_info_t& info ) noexcept {
 			std::size_t count = 0;
 			while( count < info.m_choice_count && info.m_choices[ count ].m_id )
@@ -24,13 +21,17 @@ namespace p2sr::custom_actions {
 			return count;
 		}
 
-		// a Settings row's place on the list, "HUD & crosshair · Crosshair"; a mod's is its name.
-		std::string setting_where( const setting_info_t& info ) {
-			const bool        client  = std::strcmp( info.m_owner, "client" ) == 0;
-			const std::size_t page    = client ? settings::shown_page( info ) : settings::mods_page;
-			const char*       section = client ? settings::shown_section( info ) : info.m_owner;
-
+		// "HUD & crosshair · Crosshair".
+		std::string place_of( std::size_t page, const char* section ) {
 			return std::string{ settings::layout_pages[ page ].m_label } + " \xC2\xB7 " + section;
+		}
+
+		// a Settings row's place; a mod's is its name.
+		std::string setting_where( const setting_info_t& info ) {
+			if( std::strcmp( info.m_owner, "client" ) != 0 )
+				return place_of( settings::mods_page, info.m_owner );
+
+			return place_of( settings::shown_page( info ), settings::section_label( settings::shown_section( info ) ) );
 		}
 
 		// the row's saved value, as a step holds it.
@@ -92,54 +93,53 @@ namespace p2sr::custom_actions {
 			return true;
 		}
 
-		// a game option's switch or number goes to rows, a game action to actions.
-		void add_option_row( const game_options::GameOptionsModel& options, const game_options::option_row_t& shown,
-		                     const char* name, std::vector< step_row_t >& rows, std::vector< step_row_t >& actions ) {
-			step_row_t row;
+		// a game option's switch or number; false for a list, whose entries a step can't name.
+		bool option_row( const game_options::GameOptionsModel& options, std::size_t option, const char* name,
+		                 step_row_t& row ) {
+			const settings::layout_section_t* section{ };
+			if( !settings::find_layout_row( name, &section ) )
+				return false;
+
+			settings::row_t shown{ };
+			options.fill_row( option, shown );
 			row.m_kind  = step_kind_t::option;
 			row.m_row   = name;
 			row.m_label = shown.m_label;
-			row.m_where = option_pages[ static_cast< std::size_t >( shown.m_page ) ];
+			row.m_where = place_of( section->m_page, section->m_label );
 
-			switch( static_cast< game_options::option_kind_t >( shown.m_kind ) ) {
-			case game_options::option_kind_t::toggle:
+			if( shown.m_type == static_cast< std::int32_t >( setting_type_t::toggle ) ) {
 				row.m_value_kind = value_kind_t::toggle;
 				row.m_value      = shown.m_on ? "1" : "0";
-				rows.push_back( row );
-				break;
-
-			case game_options::option_kind_t::number: {
-				settings::value_row_t value{ };
-				if( !options.value_row( static_cast< std::size_t >( shown.m_id ), value ) )
-					break;
-
-				row.m_value_kind = value_kind_t::number;
-				row.m_whole      = value.m_whole;
-				row.m_minimum    = value.m_minimum;
-				row.m_maximum    = value.m_maximum;
-				row.m_steps      = settings::row_steps( name );
-				row.m_unit       = value.m_percent ? "%" : "";
-				row.m_value      = settings::value_text( value.m_value );
-				rows.push_back( row );
-				break;
+				return true;
 			}
 
-			case game_options::option_kind_t::key:
-				// the game's own + actions; the client's commands (Slow walk's
-				// +p2sr_setting_on) aren't one.
-				if( name[ 0 ] != '+' || std::strncmp( name, "+p2sr_", 6 ) == 0 )
-					break;
+			settings::value_row_t value{ };
+			if( !options.value_row( option, value ) )
+				return false;
 
-				row.m_kind       = step_kind_t::game_action;
-				row.m_value_kind = value_kind_t::game_action;
-				row.m_where      = "Controls \xC2\xB7 Game action";
-				actions.push_back( row );
-				break;
+			row.m_value_kind = value_kind_t::number;
+			row.m_whole      = value.m_whole;
+			row.m_minimum    = value.m_minimum;
+			row.m_maximum    = value.m_maximum;
+			row.m_steps      = settings::row_steps( name );
+			row.m_unit       = value.m_percent ? "%" : "";
+			row.m_value      = settings::value_text( value.m_value );
 
-			case game_options::option_kind_t::choice:
-			case game_options::option_kind_t::bound:
-				break;
-			}
+			return true;
+		}
+
+		// a key row of the game's own + actions; the client's commands (Slow walk's +p2sr_setting_on) aren't one.
+		bool action_row( const game_options::option_row_t& shown, const char* name, step_row_t& row ) {
+			if( !name || name[ 0 ] != '+' || std::strncmp( name, "+p2sr_", 6 ) == 0 )
+				return false;
+
+			row.m_kind       = step_kind_t::game_action;
+			row.m_value_kind = value_kind_t::game_action;
+			row.m_row        = name;
+			row.m_label      = shown.m_label;
+			row.m_where      = place_of( settings::controls_page, "Game action" );
+
+			return true;
 		}
 
 		// the setting a step sets; invalid_setting for a step of another kind.
@@ -174,22 +174,27 @@ namespace p2sr::custom_actions {
 				rows.push_back( row );
 		}
 
-		// the game options' switches and numbers, then the game's actions.
-		std::vector< step_row_t > actions;
+		// the game options' switches and numbers.
+		for( std::size_t option = 0; option < option_count; ++option ) {
+			const char* name = options.name_of( option );
+			std::size_t found{ };
+			if( !name || !options.find_row( name, found ) )
+				continue;
+
+			if( step_row_t row; option_row( options, option, name, row ) )
+				rows.push_back( row );
+		}
+
+		// the game's actions, from the key rows.
 		for( std::size_t index = 0; index < *options.row_count( ); ++index ) {
 			const game_options::option_row_t& shown  = options.rows( )[ index ];
 			const auto                        option = static_cast< std::size_t >( shown.m_id );
 			if( shown.m_heading || shown.m_id < 0 || option >= option_count )
 				continue;
 
-			const char* name = options.name_of( option );
-			if( !name || !name[ 0 ] )
-				continue;
-
-			add_option_row( options, shown, name, rows, actions );
+			if( step_row_t row; action_row( shown, options.name_of( option ), row ) )
+				rows.push_back( row );
 		}
-
-		rows.insert( rows.end( ), actions.begin( ), actions.end( ) );
 
 		return rows;
 	}

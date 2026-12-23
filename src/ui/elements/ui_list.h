@@ -57,7 +57,7 @@ namespace p2sr {
 		std::size_t         m_row_size;
 		const std::size_t*  m_row_count;
 
-		// how many rows RmlUi was told about, and what a dropped one reads.
+		// the most rows RmlUi was ever told about, and what a dropped one reads.
 		std::size_t                 m_shown_count{ };
 		std::vector< std::uint8_t > m_blank_row;
 	};
