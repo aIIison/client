@@ -347,6 +347,7 @@ namespace p2sr {
 	void QueuedFrames::prepare_savestate( ) {
 		if( m_job_pool && m_materials )
 			m_job_pool( m_materials );
+
 		release_context( );
 	}
 
