@@ -64,14 +64,14 @@ namespace p2sr {
 	}
 
 	// null before the engine is up.
-	const con_var_t* CoopPart::server_cheats( ) const {
+	const ConVar* CoopPart::server_cheats( ) const {
 		return m_client->game( ).m_engine.find_variable( "sv_cheats" );
 	}
 
 	bool CoopPart::cheats_on( ) const {
-		const con_var_t* cheats = server_cheats( );
+		const ConVar* cheats = server_cheats( );
 
-		return cheats && cheats->value_integer( ) != 0;
+		return cheats && cheats->GetInt( ) != 0;
 	}
 
 	void CoopPart::release_held_buttons( ) {
@@ -255,14 +255,14 @@ namespace p2sr {
 	// once sv_cheats was on, the game marks the session for good, and no later level end sends a
 	// result (docs/re/coop.md, "The session's cheat mark"). a clean level takes the mark away.
 	void CoopPart::clear_session_cheats( const char* map ) {
-		const con_var_t* cheats = server_cheats( );
+		const ConVar* cheats = server_cheats( );
 
 		if( !cheats )
 			return;
 
 		// is this level a clean run?
 		const bool clean = cm::clears_cheat_mark( m_client->mode( ), m_client->game_state( ), map,
-		                                          cheats->value_integer( ) );
+		                                          cheats->GetInt( ) );
 
 		if( !clean || !m_match_lobby.cheat_marked( ) )
 			return;
