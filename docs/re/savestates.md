@@ -175,8 +175,8 @@ Hidden runs of `tests/game/cm_savestates.ps1`, Release build, sp_a1_intro3 in ch
 | Memory for each savestate | a file | 325 to 375 MB |
 
 **Made at the level's start** (`tests/game/savestate_loop.ps1 -LevelStart`, Windows, build 27196539): in challenge
-mode, saved on the first frames after `level_start`, 3 s before an arrival elevator's door, and loaded 50 times in a
-row. No load failed and nothing crashed.
+mode, saved on the first frames after `level_start` and loaded 50 times in a row. That is 3 s before the elevator's door
+on the first two maps and 6.6 s before the lift's on the third. No load failed and nothing crashed.
 
 | Map | Save | Size | First load | Later loads (median, longest) |
 |---|---|---|---|---|
@@ -229,10 +229,10 @@ Yes, as far as two normal starts agree with each other.
 
 - **Checked:** 34 single player chambers, each restarted at both speeds without input, and the 8 coop chambers whose
   start waits for something the recorded partner's run needs, held until the run's tick (`RunStartHold`). Compared:
-  every entity input with its tick, the place and angles of every solid or moving entity 200, 240 and 480 ticks after
-  the load, and in single player the sounds playing.
+  every entity input with its tick, the place and angles of every solid or moving entity 200, 240 and (on all but 3) 480 ticks
+  after the load, and in single player the sounds playing.
 - **The same:** the timer's start, the door's tick, panels, moving platforms, turrets and the droppers.
-- **Not the same, as between two starts at one speed:**
+- **Not the same,** as two starts at one speed also differ:
   - unnamed loose `prop_physics` (debris) on 6 of the 34, up to 5 units off;
   - random timers (sp_a2_intro's portal gun, ambient sounds) and the script polling in sp_a1_wakeup;
   - in coop, a dropper's cube may fall a tick earlier or later (3 of the 8, also between two hurried starts), so it lies
