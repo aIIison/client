@@ -22,6 +22,7 @@
 #include <cstdlib>
 #include <cstring>
 #include <ctime>
+#include <iterator>
 
 namespace p2sr::os {
 
@@ -213,29 +214,66 @@ namespace p2sr::os {
 		static_assert( sizeof( storage_entry_t ) == 8 );
 		constexpr std::uintptr_t no_storage{ ~std::uintptr_t{} };
 
-		// visit( thread, slot, value ) for every word in the thread-local memory
-		// of the caller and the stopped threads that points into [start, end).
+		// a word of thread-local memory that points into the range asked for.
+		struct found_pointer_t {
+			std::uint32_t   m_thread;
+			std::uint32_t   m_slot;
+			std::uintptr_t* m_where;
+		};
+		constexpr std::size_t max_found{ 1024 };
+		found_pointer_t       g_found[ max_found ]{ };
+		std::size_t           g_found_count{ };
+
+		// a thread's copy of a module's variables; null when it has none yet.
 		// asking the loader instead could wait for a lock a stopped thread holds.
-		template < typename visit_t >
-		void each_thread_pointer( std::uintptr_t start, std::uintptr_t end, const visit_t& visit ) noexcept {
-			const std::size_t noted = std::min( g_noted_count.load( ), max_noted );
-			for( std::size_t index = 0; index <= noted; ++index ) {
-				const stopped_thread_t thread = index == noted ? this_thread( ) : g_noted[ index ];
-				const auto* const entries = reinterpret_cast< const storage_entry_t* const* >( thread.m_control )[ 1 ];
-				for( std::size_t which = 0; entries && which < g_storage_count; ++which ) {
-					const thread_storage_t& storage = g_storages[ which ];
-					if( storage.m_module > entries[ -1 ].m_value )
-						continue;
-					const std::uintptr_t memory = entries[ storage.m_module ].m_value;
-					if( !memory || memory == no_storage )
-						continue;
-					auto* const words = reinterpret_cast< std::uintptr_t* >( memory );
-					for( std::size_t word = 0; word < storage.m_words; ++word )
-						if( words[ word ] >= start && words[ word ] < end )
-							visit( thread.m_id, static_cast< std::uint32_t >( storage.m_module << 16 | word ),
-							       words[ word ] );
-				}
+		std::uintptr_t* storage_of( const stopped_thread_t& thread, const thread_storage_t& storage ) noexcept {
+			// a thread that didn't stop in time hasn't noted itself.
+			if( !thread.m_control )
+				return nullptr;
+
+			const auto* const entries = reinterpret_cast< const storage_entry_t* const* >( thread.m_control )[ 1 ];
+			if( !entries || storage.m_module > entries[ -1 ].m_value )
+				return nullptr;
+
+			const std::uintptr_t memory = entries[ storage.m_module ].m_value;
+			return memory == no_storage ? nullptr : reinterpret_cast< std::uintptr_t* >( memory );
+		}
+
+		void find_in_storage( const stopped_thread_t& thread, const thread_storage_t& storage, std::uintptr_t start,
+		                      std::uintptr_t end ) noexcept {
+			std::uintptr_t* const words = storage_of( thread, storage );
+			if( !words )
+				return;
+
+			for( std::size_t word = 0; word < storage.m_words; ++word ) {
+				if( words[ word ] < start || words[ word ] >= end || g_found_count == max_found )
+					continue;
+				const auto slot            = static_cast< std::uint32_t >( storage.m_module << 16 | word );
+				g_found[ g_found_count++ ] = { thread.m_id, slot, &words[ word ] };
 			}
+		}
+
+		// g_found: every pointer into [start, end) in the thread-local memory of
+		// the caller and the stopped threads.
+		void find_thread_pointers( std::uintptr_t start, std::uintptr_t end ) noexcept {
+			g_found_count = 0;
+
+			const stopped_thread_t self  = this_thread( );
+			const std::size_t      noted = std::min( g_noted_count.load( ), max_noted );
+			for( std::size_t which = 0; which < g_storage_count; ++which ) {
+				find_in_storage( self, g_storages[ which ], start, end );
+				for( std::size_t index = 0; index < noted; ++index )
+					find_in_storage( g_noted[ index ], g_storages[ which ], start, end );
+			}
+		}
+
+		// what the pointer was when saved was read; 0: it wasn't there.
+		std::uintptr_t saved_value( const found_pointer_t& found, const thread_pointer_t* saved,
+		                            std::size_t count ) noexcept {
+			for( std::size_t index = 0; index < count; ++index )
+				if( saved[ index ].m_thread == found.m_thread && saved[ index ].m_slot == found.m_slot )
+					return saved[ index ].m_value;
+			return 0;
 		}
 
 		struct directory_entry_t {
@@ -470,6 +508,7 @@ namespace p2sr::os {
 
 	std::size_t suspend_other_threads( const std::uint32_t* keep, std::size_t keep_count ) noexcept {
 		find_storages( );
+		std::fill( std::begin( g_noted ), std::end( g_noted ), stopped_thread_t{ } );
 		g_noted_count.store( 0 );
 		if( !take_signal( ) )
 			return 0;
@@ -516,23 +555,20 @@ namespace p2sr::os {
 
 	std::size_t thread_pointers( std::uintptr_t start, std::uintptr_t end, thread_pointer_t* out,
 	                             std::size_t max ) noexcept {
-		std::size_t count = 0;
-		each_thread_pointer( start, end, [ & ]( std::uint32_t thread, std::uint32_t slot, std::uintptr_t& value ) {
-			if( count < max )
-				out[ count++ ] = { thread, slot, value };
-		} );
+		find_thread_pointers( start, end );
+
+		const std::size_t count = std::min( g_found_count, max );
+		for( std::size_t index = 0; index < count; ++index )
+			out[ index ] = { g_found[ index ].m_thread, g_found[ index ].m_slot, *g_found[ index ].m_where };
 		return count;
 	}
 
 	void restore_thread_pointers( std::uintptr_t start, std::uintptr_t end, const thread_pointer_t* saved,
 	                              std::size_t count ) noexcept {
-		each_thread_pointer( start, end, [ & ]( std::uint32_t thread, std::uint32_t slot, std::uintptr_t& value ) {
-			std::uintptr_t then = 0;
-			for( std::size_t index = 0; index < count; ++index )
-				if( saved[ index ].m_thread == thread && saved[ index ].m_slot == slot )
-					then = saved[ index ].m_value;
-			value = then;
-		} );
+		find_thread_pointers( start, end );
+
+		for( std::size_t index = 0; index < g_found_count; ++index )
+			*g_found[ index ].m_where = saved_value( g_found[ index ], saved, count );
 	}
 
 	bool watch_library_loads( library_loaded_fn_t loaded, void* context ) noexcept {
