@@ -533,6 +533,16 @@ namespace p2sr::sar_import {
 		return true;
 	}
 
+	bool names_place( const condition_node_t& condition ) noexcept {
+		if( condition.m_kind == kind_t::word )
+			return condition.m_name != "menu";
+
+		if( condition.m_kind == kind_t::test )
+			return one_of( condition.m_name, { "map", "prev_map", "?category" } );
+
+		return std::any_of( condition.m_children.begin( ), condition.m_children.end( ), names_place );
+	}
+
 	bool condition_scope( const condition_node_t& condition, const condition_world_t& world, scope_t& scope ) {
 		scope = { };
 		terms_t terms;
