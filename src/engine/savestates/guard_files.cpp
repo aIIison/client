@@ -297,15 +297,19 @@ namespace p2sr::savestates::guards::files {
 		g_kept_file = 0;
 	}
 
-	bool closed( const char* path ) {
+	slot_mask_t closed( const char* path ) {
 		std::uintptr_t file{ };
+		slot_mask_t    writers{ };
 		{
 			std::lock_guard< std::recursive_mutex > guard{ g_mutex };
 			file = std::exchange( g_kept_file, 0 );
+
+			// no savestate has it: it is closed.
+			if( const entry_t* const entry = file ? find( file ) : nullptr )
+				writers = entry->m_mask;
 		}
 
-		// no savestate has it: it is closed.
-		return !file || os::copy_file_to( file, path );
+		return writers && path && os::copy_file_to( file, path ) ? 0 : writers;
 	}
 
 	bool install( ) {

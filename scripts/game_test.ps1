@@ -170,6 +170,13 @@ try {
         $console = Join-Path $started.Profile 'console.log'
         if ($KeepData -and (Test-Path -LiteralPath $console)) { Copy-Item -LiteralPath $console -Destination (Join-Path $data 'logs/console.log') }
 
+        # what the script's own `record` left in the game's folder, with -KeepData.
+        $recorded = @(Get-ChildItem -LiteralPath $started.Profile -Filter '*.dem*' -File)
+        if ($KeepData -and $recorded) {
+            $kept = New-Item -ItemType Directory -Force -Path (Join-Path $data 'recorded')
+            $recorded | Copy-Item -Destination $kept.FullName
+        }
+
         # the profile's copy of the sound cache: for a player the game would have written its own folder.
         $cache = 'maps/soundcache/_master.cache'
         $times = @((Join-Path $Game "portal2/$cache"), (Join-Path $started.Profile $cache)) | ForEach-Object { (Get-Item -LiteralPath $_ -ErrorAction SilentlyContinue).LastWriteTimeUtc }

@@ -728,7 +728,14 @@ namespace p2sr::savestates {
 	}
 
 	bool file_closed( const char* path ) {
-		return guards::files::closed( path );
+		const slot_mask_t writers = guards::files::closed( path );
+
+		for( std::size_t slot = 0; slot < slot_limit; ++slot ) {
+			if( writers & slot_bit( slot ) )
+				release( slot, false );
+		}
+
+		return !writers;
 	}
 
 	void drop( std::size_t slot ) {

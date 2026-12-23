@@ -106,6 +106,7 @@ namespace p2sr::demos {
 		listener.m_context      = this;
 		listener.m_ready        = member_callback< &EngineDemoRecorder::file_ready >;
 		listener.m_closed       = member_callback< &EngineDemoRecorder::file_closed >;
+		listener.m_ours         = member_callback< &EngineDemoRecorder::ours >;
 		listener.m_undone       = member_callback< &EngineDemoRecorder::recording_undone >;
 		listener.m_brought_back = member_callback< &EngineDemoRecorder::recording_brought_back >;
 		m_engine->set_demo_file_listener( listener );

@@ -147,11 +147,14 @@ namespace p2sr {
 			return;
 
 		// a savestate from before now still writes into the file the engine closed: this one stays as it is.
-		if( !savestates::file_closed( path.c_str( ) ) )
-			console_print( "[p2sr] demos: loading a savestate would cut %s\n", path.c_str( ) );
+		const file_listener_t& listener = m_file_listener;
+		const bool             ours     = listener.m_ours && listener.m_ours( listener.m_context, path.c_str( ) );
+		if( !savestates::file_closed( ours ? path.c_str( ) : nullptr ) )
+			console_print( "[p2sr] savestates saved while %s was recording are gone: loading one would cut that demo\n",
+			               path.c_str( ) );
 
-		if( m_file_listener.m_closed )
-			m_file_listener.m_closed( m_file_listener.m_context, path.c_str( ), continues );
+		if( listener.m_closed )
+			listener.m_closed( listener.m_context, path.c_str( ), continues );
 	}
 
 	bool DemoRecorderData::savestate_loaded( const recording_t& saved ) {

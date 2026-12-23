@@ -3,7 +3,8 @@
 # was finished, after a restart and after a death, with auto demos and with the player's own
 # `record`. Checks that every finished attempt, also the one after a normal restart, has a demo of
 # its own that is whole (signed, and as long as its header says), that no recording is left without
-# an end, and that the player's own demo stays as they stopped it. Exit code 0 on PASS.
+# an end, and that the player's own demo stays as they stopped it, with no other file beside it: the
+# savestate taken while it recorded is gone, and one from before it leaves it alone. Exit code 0 on PASS.
 #
 #   pwsh tests/game/savestate_demos.ps1
 param(
@@ -40,14 +41,14 @@ $lines += $load + 'kill' + 'p2sr_wait_seconds 6' + $load + 'echo FINISH 4' + $fi
 # an attempt after a normal restart.
 $lines += 'p2sr_restart full', $started, 'echo FINISH 5', $finish | ForEach-Object { $_ }
 
-# the player's own recording, stopped after the savestate, then loaded back into.
-$lines += 'p2sr_feature auto_demos 0', 'p2sr_restart full', $started, 'record own', 'p2sr_wait_seconds 2' | ForEach-Object { $_ }
-$lines += 'p2sr_savestate save 2', 'p2sr_wait_seconds 2', 'echo STOP own', 'stop', 'p2sr_wait 10'
-$lines += 'p2sr_savestate load 2', 'p2sr_wait_seconds 1', 'p2sr_feature auto_demos 1'
-$lines += 'p2sr_restart full', $started, 'echo FINISH 6', $finish | ForEach-Object { $_ }
+# the player's own recording, with a savestate from before it and one from inside it.
+$lines += 'p2sr_feature auto_demos 0', 'p2sr_restart full', $started, 'p2sr_savestate save 3' | ForEach-Object { $_ }
+$lines += 'p2sr_wait_seconds 1', 'record own', 'p2sr_wait_seconds 2', 'p2sr_savestate save 2', 'p2sr_wait_seconds 2'
+$lines += 'echo STOP own', 'stop', 'p2sr_wait 10', 'echo LOAD own'
+$lines += 'p2sr_savestate load 2', 'p2sr_wait_seconds 1', 'p2sr_savestate load 3', 'p2sr_wait_seconds 2'
 
-# what the player's own demo holds now, and how long it plays.
-$lines += 'echo LIST own', 'listdemo own', 'disconnect', 'p2sr_wait 120', 'echo PLAY own', 'playdemo own', 'p2sr_wait_seconds 12'
+# the recorder is free again: an attempt with a demo as always.
+$lines += 'p2sr_feature auto_demos 1', 'p2sr_restart full', $started, 'echo FINISH 6', $finish | ForEach-Object { $_ }
 $lines += 'p2sr_pass'
 
 Set-Content -LiteralPath $script -Value ($lines -join "`n") -Encoding ASCII
@@ -90,19 +91,22 @@ function Get-DemoTicks([string]$path) {
     return $ticks, $last, [math]::Ceiling($ticks / $frames)
 }
 
-# every filed demo, whole and signed. the last packet is up to a frame before the end: a few ticks on a slow computer.
+# whole and signed, so with every byte it had when it was signed at its stop. the last packet is up to a frame before
+# the end: a few ticks on a slow computer.
 $validator = Join-Path $Build $(if ($IsLinux) { 'demo_validator' } else { 'demo_validator.exe' })
-$demos = @(Get-ChildItem -LiteralPath (Join-Path $data 'demos') -Filter '*.dem' -File | Sort-Object LastWriteTime)
-$broken = @()
-foreach ($demo in $demos) {
+function Test-Whole([IO.FileInfo]$demo) {
     $ticks = Get-DemoTicks $demo.FullName
     & $validator --allow-development $demo.FullName | Out-Null
     $signed = $LASTEXITCODE -eq 0
     $short = $ticks[0] - $ticks[1]
     $whole = $signed -and $ticks[1] -gt 0 -and $short -ge 0 -and $short -le $ticks[2] + 1
     Write-Host "$($demo.Name): $($ticks[0]) ticks, $short short, $($ticks[2]) a frame, signed $signed, whole $whole"
-    if (-not $whole) { $broken += $demo.Name }
+    return $whole
 }
+
+# every filed demo.
+$demos = @(Get-ChildItem -LiteralPath (Join-Path $data 'demos') -Filter '*.dem' -File | Sort-Object LastWriteTime)
+$broken = @($demos | Where-Object { -not (Test-Whole $_) } | ForEach-Object { $_.Name })
 $finished = @($demos | Where-Object { $_.Name -notmatch '_reset\.dem$' })
 Test-Check 'each of the six finishes has a demo of its own' ($finished.Count -eq 6) "$($finished.Count) demos"
 Test-Check 'every filed demo is whole' ($broken.Count -eq 0) "broken: $($broken -join ', ')"
@@ -116,21 +120,22 @@ function Get-Since([string]$marker) {
     return $log | Select-Object -Skip ($index + 1)
 }
 
-# the first number a pattern finds after an echo, or -1.
-function Get-Number([string]$marker, [string]$pattern) {
-    $found = Get-Since $marker | Select-String -Pattern $pattern | Select-Object -First 1
-    if ($found) { return [double]$found.Matches[0].Groups[1].Value }
-    return -1
-}
-
-# the player's own demo is as long as it was when they stopped it, though a load went back into it. a playback
-# starts well after the recording's start, so it only has to play more than half of it.
-$stopped = Get-Number 'STOP own' 'event demo_stop .*ticks=(\d+)'
-$listed = Get-Number 'LIST own' '^Ticks\s*: (\d+)'
-$played = Get-Number 'PLAY own' 'playback finished \( ([\d.]+) seconds'
+# the player's own demo, in the game's folder: as long as at its stop, whole, and nothing else there.
+$own = @(Get-ChildItem -LiteralPath (Join-Path $data 'recorded') -File -ErrorAction SilentlyContinue)
+Test-Check "the player's folder has their demo alone" (($own.Name -join ', ') -eq 'own.dem') ($own.Name -join ', ')
+$stopped = Get-Since 'STOP own' | Select-String -Pattern 'event demo_stop .*ticks=(\d+)' | Select-Object -First 1
+$ticks = if ($stopped) { [int]$stopped.Matches[0].Groups[1].Value } else { -1 }
+$now = if ($own) { (Get-DemoTicks $own[0].FullName)[0] } else { 0 }
 Test-Check "the player's own demo is as they stopped it" (
-    $stopped -gt 200 -and $listed -eq $stopped -and $played -gt $stopped / 60 / 2
-) "$stopped ticks at the stop, $listed now, plays $played s"
+    $ticks -gt 200 -and $now -eq $ticks -and (Test-Whole $own[0])
+) "$ticks ticks at the stop, $now now"
+
+# the savestate that needed the demo's file is gone, and the player is told so once.
+$told = @($log | Where-Object { $_ -match 'savestates saved while .*own\.dem was recording are gone' }).Count
+$after = @(Get-Since 'LOAD own' | Where-Object { $_ -match 'savestate (\d)' } | Select-Object -First 2)
+Test-Check 'the savestate from inside it is gone, the one from before it loads' (
+    $told -eq 1 -and $after.Count -eq 2 -and $after[0] -notmatch 'loaded in' -and $after[1] -match 'savestate 3 loaded in'
+) "told $told times; $($after -join '; ')"
 
 if ($failed -or $KeepData) {
     Write-Host "user data kept in $data"

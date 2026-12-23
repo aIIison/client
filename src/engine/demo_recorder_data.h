@@ -35,6 +35,9 @@ namespace p2sr {
 			// when the recording goes on into the next level's file.
 			void ( *m_closed )( void* context, const char* path, bool continues ){ };
 
+			// whether the file is the client's own, which a copy may replace; the player's is never touched.
+			bool ( *m_ours )( void* context, const char* path ){ };
+
 			// a savestate load went back to before the recording: its file stays without an end. path is empty when
 			// none was open.
 			void ( *m_undone )( void* context, const char* path ){ };
