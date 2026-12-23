@@ -52,6 +52,7 @@ namespace p2sr::settings {
 
 		void close( );
 
+		// the page's place, and what it shows.
 		Ui*             m_ui{ };
 		SettingsScreen* m_settings{ };
 		ui_model_t      m_model{ invalid_model };

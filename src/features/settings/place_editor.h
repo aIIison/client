@@ -161,28 +161,47 @@ namespace p2sr::settings {
 		void                       bind_events( model_binder_t& bind );
 		const setting_info_t*      info( ) const;
 		std::vector< exception_t > stored( ) const;
-		exception_t*               line_of( std::size_t line ) noexcept;
-		void                       edit( std::size_t line, const exception_t& edited );
-		void                       publish( );
-		void                       publish_maps( );
 
-		Config&                    m_config;
-		source_t                   m_source{ };
-		changed_fn_t               m_changed{ };
-		void*                      m_changed_context{ };
-		Ui*                        m_ui{ };
-		ui_model_t                 m_model{ invalid_model };
-		std::vector< exception_t > m_exceptions;  // the row's list as last read, then the draft
+		// a line's exception, and the picked line's; null for none.
+		exception_t* line_of( std::size_t line ) noexcept;
+		exception_t* picked_line( ) noexcept;
 
-		static constexpr std::size_t         bit_count{ sizeof( condition_names ) / sizeof( condition_names[ 0 ] ) };
-		std::array< place_bit_t, bit_count > m_bits{ };         // in condition_names' order, group by group
-		std::array< std::size_t, 3 >         m_group_sizes{ };  // each group's bits
-		std::array< std::size_t, 3 >         m_group_shown{ };  // the same while a line is picked, else 0
+		// what an edit does to the row's list.
+		void edit( std::size_t line, const exception_t& edited );
+		void edit_picked( const place_t& place );
+		void store( );
+
+		// what shows.
+		void show_lines( const setting_info_t& row );
+		void show_picked( const place_t& place );
+		void publish_maps( );
+		void publish( );
+
+		Config&      m_config;
+		source_t     m_source{ };
+		changed_fn_t m_changed{ };
+		void*        m_changed_context{ };
+		Ui*          m_ui{ };
+		ui_model_t   m_model{ invalid_model };
+
+		// the row's list as last read, then the draft.
+		std::vector< exception_t > m_exceptions;
+
+		static constexpr std::size_t bit_count{ sizeof( condition_names ) / sizeof( condition_names[ 0 ] ) };
+
+		// the bits in condition_names' order, group by group; a group shows none while no line is picked.
+		std::array< place_bit_t, bit_count > m_bits{ };
+		std::array< std::size_t, 3 >         m_group_sizes{ };
+		std::array< std::size_t, 3 >         m_group_shown{ };
+
 		std::array< place_line_t, max_exceptions + 1 > m_lines{ };
 		std::size_t                                    m_line_count{ };
-		std::vector< map_t >                           m_map_list;  // made on the first search
-		std::vector< place_map_t >                     m_maps;      // fixed size, so the UI's pointer stays
-		std::size_t                                    m_map_count{ };
+
+		// the maps: all there are, made on the first search, and the ones the search shows (a fixed size, so
+		// the UI's pointer stays).
+		std::vector< map_t >       m_map_list;
+		std::vector< place_map_t > m_maps;
+		std::size_t                m_map_count{ };
 
 		// bound scalars.
 		bool         m_shown{ };

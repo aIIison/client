@@ -7,6 +7,7 @@
 
 #include <cstdio>
 
+// Settings > About.
 namespace p2sr::settings {
 	AboutPage::~AboutPage( ) {
 		remove( );
@@ -18,8 +19,11 @@ namespace p2sr::settings {
 
 		m_ui       = &ui;
 		m_settings = &settings;
+
+		// what it shows.
 		std::snprintf( m_version, sizeof( m_version ), "Version %s", version ? version : "" );
 		copy_text( m_folder, folder ? folder : "" );
+
 		m_model = ui.create_model( model_name );
 
 		if( m_model == invalid_model )

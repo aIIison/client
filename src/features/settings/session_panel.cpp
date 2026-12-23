@@ -8,6 +8,8 @@
 #include <array>
 #include <cstring>
 
+// the Session settings panel: the screen, its keys, and the sections that follow where the player
+// is.
 namespace p2sr::settings {
 	namespace {
 		// every section shows with its own heading, one under the other.
@@ -20,10 +22,6 @@ namespace p2sr::settings {
 		}
 
 		constexpr std::array< page_slot_t, SettingsModel::max_sections > slots = sections_in_order( );
-
-		SessionPanel& panel_of( void* context ) {
-			return *static_cast< SessionPanel* >( context );
-		}
 	}
 
 	SessionPanel::~SessionPanel( ) {
@@ -32,9 +30,10 @@ namespace p2sr::settings {
 
 	bool SessionPanel::install( const sources_t& sources ) {
 		if( !sources.m_ui || !sources.m_settings )
-			return false;
 
-		remove( );
+			remove( );
+
+		// the screen's own values.
 		m_sources = sources;
 		Ui& ui    = *m_sources.m_ui;
 		m_model   = ui.create_model( model_name );
@@ -48,11 +47,12 @@ namespace p2sr::settings {
 		bind.event< &SessionPanel::switch_to_practice >( "practice" );
 		bind.event< &SessionPanel::close >( "close" );
 
-		// Edit triggers is a button on the Trigger tools heading: the editor
-		// closes the panel and the menu, and says why when it can't open.
+		// Edit triggers and Edit viewsnaps are buttons on their sections' headings: an editor closes the
+		// panel and the menu, and says why when it can't open.
 		if( m_sources.m_edit_triggers )
 			bind.also( m_sources.m_settings->set_heading_button(
 			    trigger_section, "Edit triggers", member_callback< &SessionPanel::edit_triggers >, this ) );
+
 		if( m_sources.m_edit_viewsnaps )
 			bind.also( m_sources.m_settings->set_heading_button(
 			    practice_tools_section, "Edit viewsnaps", member_callback< &SessionPanel::edit_viewsnaps >, this ) );
@@ -94,6 +94,7 @@ namespace p2sr::settings {
 		if( m_open )
 			return true;
 
+		// the panel shows for where the player is now.
 		SettingsScreen& settings = *m_sources.m_settings;
 		m_where                  = where_now( );
 		m_run_locked             = !m_where.m_practice;
@@ -103,8 +104,10 @@ namespace p2sr::settings {
 		if( !settings.show_page_rows( session_page_id, slots.data( ), slots.size( ) ) )
 			return false;
 
+		// with the focus on its first row.
 		settings.page_focus_edge( -1 );
-		m_open  = show_screen( *m_sources.m_ui, m_sources.m_events, screen_id, &on_frame, this );
+		m_open  = show_screen( *m_sources.m_ui, m_sources.m_events, screen_id,
+		                       member_callback< &SessionPanel::on_frame >, this );
 		m_fresh = m_open;
 
 		return m_open;
@@ -115,7 +118,7 @@ namespace p2sr::settings {
 			return;
 
 		m_sources.m_settings->close_popups( );
-		hide_screen( m_sources.m_ui, m_sources.m_events, screen_id, &on_frame, this );
+		hide_screen( m_sources.m_ui, m_sources.m_events, screen_id, member_callback< &SessionPanel::on_frame >, this );
 		m_open = false;
 	}
 
@@ -128,31 +131,20 @@ namespace p2sr::settings {
 		return where;
 	}
 
-	// the sections show where they apply: Run mode hides the practice
-	// ones and says once where they are; a change (the pause menu's switch, a
-	// partner joining) lays the rows out again, and a section that comes
-	// fades in. Compared field by field, so nothing changes while still.
+	// the sections show where they apply; a change (the pause menu's switch, a partner joining) lays
+	// the rows out again, and a section that comes fades in.
 	void SessionPanel::refresh_where( ) {
 		const session_where_t where = where_now( );
-		if( where.m_practice == m_where.m_practice && where.m_coop == m_where.m_coop &&
-		    where.m_coop_chamber == m_where.m_coop_chamber && where.m_hosting == m_where.m_hosting &&
-		    std::strcmp( where.m_map, m_where.m_map ) == 0 )
+
+		// compared field by field, so nothing changes while still.
+		const bool same_mode = where.m_practice == m_where.m_practice;
+		const bool same_coop = where.m_coop == m_where.m_coop && where.m_coop_chamber == m_where.m_coop_chamber &&
+		                       where.m_hosting == m_where.m_hosting;
+		if( same_mode && same_coop && std::strcmp( where.m_map, m_where.m_map ) == 0 )
 			return;
 
-		// the first section (Run) stays as it is; every row after it waits
-		// a frame unseen, then fades in, as a new section or one that moved
-		// down.
-		const SettingsModel& rows  = m_sources.m_settings->page_model( );
-		const std::size_t    count = rows.listed_count( ) ? *rows.listed_count( ) : 0;
-		std::size_t          kept  = count;
-
-		for( std::size_t index = 1; index < count; ++index ) {
-			const auto kind = static_cast< row_kind_t >( rows.rows( )[ index ].m_kind );
-			if( kind == row_kind_t::owner || kind == row_kind_t::section ) {
-				kept = index;
-				break;
-			}
-		}
+		// the first section (Run) stays as it is; every row after it waits a frame unseen, then fades in.
+		const std::size_t kept = first_practice_row( );
 
 		m_where      = where;
 		m_run_locked = !where.m_practice;
@@ -160,6 +152,20 @@ namespace p2sr::settings {
 		m_sources.m_settings->hold_page_rows( static_cast< std::int32_t >( kept ) );
 		m_sources.m_settings->set_session_where( m_where );
 		m_sources.m_settings->show_page_rows( session_page_id, slots.data( ), slots.size( ) );
+	}
+
+	// where the first section ends.
+	std::size_t SessionPanel::first_practice_row( ) const {
+		const SettingsModel& rows  = m_sources.m_settings->page_model( );
+		const std::size_t    count = rows.listed_count( ) ? *rows.listed_count( ) : 0;
+
+		for( std::size_t index = 1; index < count; ++index ) {
+			const auto kind = static_cast< row_kind_t >( rows.rows( )[ index ].m_kind );
+			if( kind == row_kind_t::owner || kind == row_kind_t::section )
+				return index;
+		}
+
+		return count;
 	}
 
 	void SessionPanel::switch_to_practice( ) {
@@ -176,27 +182,25 @@ namespace p2sr::settings {
 			m_sources.m_settings->settle_page_rows( );
 	}
 
-	// only while open: the menu under it going away (the game resumed, the
-	// map ended) closes it.
-	void SessionPanel::on_frame( void* context, const frame_event_t& event ) {
-		auto& panel   = panel_of( context );
-		panel.m_fresh = false;
-		panel.settle( );
-		panel.refresh_where( );
+	void SessionPanel::on_frame( const frame_event_t& event ) {
+		m_fresh = false;
+		settle( );
+		refresh_where( );
 
 		// a tool's bind ran while the panel shows: its row follows.
-		panel.m_sources.m_settings->refresh_tools( );
-		if( map_started( event ) &&
-		    ( !panel.m_sources.m_active || panel.m_sources.m_active( panel.m_sources.m_context ) ) )
-			return;
+		m_sources.m_settings->refresh_tools( );
 
-		panel.close( );
+		// the menu under it going away (the game resumed, the map ended) closes it.
+		const bool active = !m_sources.m_active || m_sources.m_active( m_sources.m_context );
+		if( !map_started( event ) || !active )
+			close( );
 	}
 
 	void SessionPanel::key( std::int32_t key, bool shift ) {
 		SettingsScreen& settings = *m_sources.m_settings;
 		switch( key ) {
 		case ui_key::escape:
+			// what is open over the panel first.
 			if( settings.values( ).showing( ) )
 				settings.values( ).close( );
 			else if( settings.places( ).showing( ) )

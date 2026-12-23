@@ -38,8 +38,8 @@ namespace p2sr::settings {
 		bool set( const char* name, const char* text );
 
 	private:
-		static void on_change( void* context, setting_id_t setting );
-		void        apply( );
+		void on_change( setting_id_t setting );
+		void apply( );
 
 		Config*      m_config{ };
 		UiSounds*    m_sounds{ };

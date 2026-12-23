@@ -15,8 +15,7 @@
 // SettingsScreen binds the results, the tests drive it directly. All calls
 // on the game thread.
 namespace p2sr::settings {
-	// one row a page offers the search. the texts are the page's own and only
-	// read during the add call.
+	// one row a page offers the search. the texts are the page's own and only read during the add call.
 	struct search_entry_t {
 		const char*  m_label;
 		const char*  m_description;    // its help text; may be null
@@ -29,26 +28,25 @@ namespace p2sr::settings {
 
 	using search_add_fn_t = void ( * )( void* sink, const search_entry_t& entry );
 
-	// a page's rows, for the search: m_entries calls add once per row, in the
-	// page's order; m_show opens the page at that sub-section with the row
-	// highlighted. null m_entries offers the page itself as its one row; null
-	// m_show opens the page at its start.
+	// a page's rows, for the search: m_entries calls add once per row, in the page's order; m_show
+	// opens the page at that sub-section with the row highlighted. null m_entries offers the page
+	// itself as its one row; null m_show opens the page at its start.
 	struct search_source_t {
 		void ( *m_entries )( void* context, search_add_fn_t add, void* sink );
 		bool ( *m_show )( void* context, std::int32_t section, std::int32_t item );
 		void* m_context;
 	};
 
-	// one page in a search, in the navigation's order. m_page is the page's
-	// index (SettingsScreen::show), -1 for the client's list.
+	// one page in a search, in the navigation's order. m_page is the page's index
+	// (SettingsScreen::show), -1 for the client's list.
 	struct search_page_t {
 		const char*     m_label;
 		std::int32_t    m_page;
 		search_source_t m_source;
 	};
 
-	// what a result row is: a page's heading, a sub-section's, a match, or
-	// a row the list keeps for a later search that shows nothing now.
+	// what a result row is: a page's heading, a sub-section's, a match, or a row the list keeps for a
+	// later search that shows nothing now.
 	enum class result_kind_t : std::int32_t {
 		page,
 		section,
@@ -70,9 +68,8 @@ namespace p2sr::settings {
 
 	class SettingsSearch {
 	public:
-		// more than a screen shows; past it the player types more. Every
-		// row is laid out again on each key, so this bounds what a key
-		// costs.
+		// more than a screen shows; past it the player types more. every row is laid out again on each key,
+		// so this bounds what a key costs.
 		static constexpr std::size_t max_results{ 32 };
 		static constexpr std::size_t max_query{ 64 };
 
@@ -109,16 +106,15 @@ namespace p2sr::settings {
 			return &m_count;
 		}
 
-		// the rows a list of the results keeps: the most a search has
-		// filled, those past result_count of kind none. A list bound to
-		// these only ever grows, so a key changes rows in place instead of
+		// the rows a list of the results keeps: the most a search has filled, those past result_count of
+		// kind none. a list bound to these only ever grows, so a key changes rows in place instead of
 		// building and dropping elements.
 		std::size_t rows( ) const noexcept {
 			return m_rows;
 		}
 
-		// whether the last run or clear changed a row: a key that keeps the
-		// same matches leaves the list as it is.
+		// whether the last run or clear changed a row: a key that keeps the same matches leaves the list as
+		// it is.
 		bool changed( ) const noexcept {
 			return m_changed;
 		}
@@ -132,34 +128,39 @@ namespace p2sr::settings {
 			return m_truncated;
 		}
 
-		// the first match, or the match at a result's index; null for none
-		// (a heading, or out of range).
+		// the first match, or the match at a result's index; null for none (a heading, or out of range).
 		const search_result_t* first_match( ) const noexcept;
 		const search_result_t* match( std::size_t index ) const noexcept;
 
-		// whether every word of query is in one of the texts (null ones are
-		// skipped), without case; an empty query matches anything.
+		// whether every word of query is in one of the texts (null ones are skipped), without case; an
+		// empty query matches anything.
 		static bool matches( const char* query, const char* const* texts, std::size_t text_count ) noexcept;
 
 	private:
 		// adds one row to the results, under its page's and section's headings.
-		static void add( void* sink, const search_entry_t& entry );
-		bool        push( result_kind_t kind, const char* label, const char* description, const search_entry_t* entry );
+		void add( const search_entry_t& entry );
+		bool found( const search_entry_t& entry ) const noexcept;
+		void push( result_kind_t kind, const char* label, const char* description, const search_entry_t* entry );
+
 		// puts a row in place; it fades in again only if it changed.
 		void put( std::size_t index, const search_result_t& row ) noexcept;
+
 		// the count, matches, query and changed back to none; the rows stay.
 		void reset( ) noexcept;
+
 		// the kept rows from there on show nothing.
 		void blank( std::size_t from ) noexcept;
 
 		std::array< search_result_t, max_results > m_results{ };
 		std::size_t                                m_count{ };
 		std::size_t                                m_rows{ };
-		bool                                       m_changed{ };
-		std::size_t                                m_matches{ };
-		bool                                       m_truncated{ };
-		bool                                       m_by_place{ };
-		char                                       m_query[ max_query ]{ };
+
+		// what the search was, and what it found.
+		bool        m_changed{ };
+		std::size_t m_matches{ };
+		bool        m_truncated{ };
+		bool        m_by_place{ };
+		char        m_query[ max_query ]{ };
 
 		// while run( ) walks a page: which one, and the headings added so far.
 		const search_page_t* m_page{ };

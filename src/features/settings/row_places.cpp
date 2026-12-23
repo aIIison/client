@@ -6,6 +6,7 @@
 #include <algorithm>
 #include <cstring>
 
+// a row's values by place: which one holds, and how they are written and read.
 namespace p2sr::settings {
 	namespace {
 		constexpr const char* middle_dot{ " \xC2\xB7 " };  // U+00B7, between a place's parts
@@ -22,6 +23,37 @@ namespace p2sr::settings {
 		std::string number_text( double value ) {
 			return format_decimal( static_cast< float >( value ) );
 		}
+
+		// "<bits>@<map>,<map>:<value>", and back.
+		std::string exception_text( const exception_t& exception ) {
+			const place_t& place = exception.m_place;
+			std::string    text  = condition_words( place.m_where & only_in::every );
+			for( std::size_t map = 0; map < place.m_maps.size( ); ++map )
+				text += ( map ? "," : "@" ) + place.m_maps[ map ];
+
+			return text + ":" + number_text( exception.m_value );
+		}
+
+		bool read_exception( const char*& at, exception_t& exception ) {
+			place_t&          place = exception.m_place;
+			const std::string words = part( at, "@:|;" );
+			place.m_where           = parse_condition( words.c_str( ) );
+
+			// its maps.
+			while( *at == '@' || *at == ',' ) {
+				++at;
+				std::string map = part( at, ",:|;" );
+				if( !map.empty( ) )
+					place.m_maps.push_back( std::move( map ) );
+			}
+
+			// its value; without one, or a place, it says nothing.
+			if( *at != ':' )
+				return false;
+
+			++at;
+			return parse_decimal( part( at, "|;" ), exception.m_value ) && !place.empty( );
+		}
 	}
 
 	bool place_holds( const place_t& place, const here_t& here ) noexcept {
@@ -31,12 +63,14 @@ namespace p2sr::settings {
 		if( place.m_maps.empty( ) )
 			return true;
 
-		return std::any_of( place.m_maps.begin( ), place.m_maps.end( ), [ & ]( const std::string& map ) {
+		const auto loaded = [ &here ]( const std::string& map ) {
 			return equal_without_case( map, here.m_map.c_str( ) );
-		} );
+		};
+		return std::any_of( place.m_maps.begin( ), place.m_maps.end( ), loaded );
 	}
 
 	const exception_t* holding( const std::vector< exception_t >& exceptions, const here_t& here ) noexcept {
+		// those with maps first.
 		for( const bool maps : { true, false } ) {
 			for( const exception_t& exception : exceptions ) {
 				if( exception.m_place.m_maps.empty( ) != maps && place_holds( exception.m_place, here ) )
@@ -91,15 +125,8 @@ namespace p2sr::settings {
 				continue;
 
 			text += ( text.empty( ) ? "" : ";" ) + row.m_setting + "=";
-			for( std::size_t index = 0; index < row.m_exceptions.size( ); ++index ) {
-				const exception_t& exception = row.m_exceptions[ index ];
-				text += ( index ? "|" : "" ) + condition_words( exception.m_place.m_where & only_in::every );
-
-				for( std::size_t map = 0; map < exception.m_place.m_maps.size( ); ++map )
-					text += ( map ? "," : "@" ) + exception.m_place.m_maps[ map ];
-
-				text += ":" + number_text( exception.m_value );
-			}
+			for( std::size_t index = 0; index < row.m_exceptions.size( ); ++index )
+				text += ( index ? "|" : "" ) + exception_text( row.m_exceptions[ index ] );
 		}
 
 		return text;
@@ -113,32 +140,19 @@ namespace p2sr::settings {
 
 			while( *at == '=' || *at == '|' ) {
 				++at;
-				exception_t       exception;
-				const std::string words   = part( at, "@:|;" );
-				exception.m_place.m_where = parse_condition( words.c_str( ) );
-
-				while( *at == '@' || *at == ',' ) {
-					++at;
-					std::string map = part( at, ",:|;" );
-					if( !map.empty( ) )
-						exception.m_place.m_maps.push_back( std::move( map ) );
-				}
-
-				double value{ };
-				if( *at == ':' ) {
-					++at;
-					if( parse_decimal( part( at, "|;" ), value ) && !exception.m_place.empty( ) &&
-					    row.m_exceptions.size( ) < max_exceptions ) {
-						exception.m_value = value;
-						row.m_exceptions.push_back( std::move( exception ) );
-					}
-				}
+				exception_t exception;
+				const bool  read = read_exception( at, exception );
+				if( read && row.m_exceptions.size( ) < max_exceptions )
+					row.m_exceptions.push_back( std::move( exception ) );
 
 				part( at, "|;" );
 			}
 
-			if( !row.m_setting.empty( ) && !row.m_exceptions.empty( ) && !find_places( rows, row.m_setting.c_str( ) ) )
+			// a row counts once, when anything was read for it.
+			const bool named = !row.m_setting.empty( ) && !row.m_exceptions.empty( );
+			if( named && !find_places( rows, row.m_setting.c_str( ) ) )
 				rows.push_back( std::move( row ) );
+
 			if( *at == ';' )
 				++at;
 		}
@@ -149,8 +163,10 @@ namespace p2sr::settings {
 	std::vector< row_places_t > with_places( const std::vector< row_places_t >& rows, const char* setting,
 	                                         const std::vector< exception_t >& exceptions ) {
 		std::vector< row_places_t > result;
-		bool                        placed{ };
 
+		bool placed{ };
+
+		// every other row as it was, this one with its new exceptions.
 		for( const row_places_t& row : rows ) {
 			if( setting && row.m_setting == setting ) {
 				if( !exceptions.empty( ) )
@@ -173,18 +189,23 @@ namespace p2sr::settings {
 		// the bits as a row's "Only in" tag says them, " or " inside a group.
 		char tag[ 128 ]{ };
 		condition_tag( place.m_where, tag, sizeof( tag ) );
+
 		std::string label = tag;
 
+		// a short label says "CM".
 		for( const char* long_form : { "Challenge mode", "challenge mode" } ) {
 			const std::size_t at = label.find( long_form );
 			if( short_form && at != std::string::npos )
 				label.replace( at, std::strlen( long_form ), "CM" );
 		}
 
-		if( place.m_maps.size( ) == 1 )
-			label += ( label.empty( ) ? "" : middle_dot ) + map_label( place.m_maps.front( ) );
-		else if( !place.m_maps.empty( ) )
-			label += ( label.empty( ) ? "" : middle_dot ) + std::to_string( place.m_maps.size( ) ) + " maps";
+		// the map's name, or how many maps.
+		const std::size_t maps      = place.m_maps.size( );
+		const char*       separator = label.empty( ) ? "" : middle_dot;
+		if( maps == 1 )
+			label += separator + map_label( place.m_maps.front( ) );
+		else if( maps > 1 )
+			label += separator + std::to_string( maps ) + " maps";
 
 		return label;
 	}

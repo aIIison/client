@@ -73,15 +73,18 @@ namespace p2sr::settings {
 	private:
 		void publish( );
 
+		// the page it is in, and what takes the key.
 		Ui*          m_ui{ };
 		ui_model_t   m_model{ invalid_model };
 		capture_fn_t m_capture{ };
 		void*        m_capture_context{ };
-		std::string  m_name;
-		double       m_minimum{ };
-		double       m_maximum{ };
-		bool         m_whole{ };
-		bind_kind_t  m_kind{ bind_kind_t::values };
+
+		// the row it is for, and what the key does.
+		std::string m_name;
+		double      m_minimum{ };
+		double      m_maximum{ };
+		bool        m_whole{ };
+		bind_kind_t m_kind{ bind_kind_t::values };
 
 		// bound scalars.
 		bool         m_shown{ };

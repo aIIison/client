@@ -7,13 +7,15 @@
 #include <cstring>
 #include <utility>
 
+// the engine's keys: their codes, their names, and the bind strings they run.
 namespace p2sr::settings {
 	namespace {
-		// the engine's button names, indexed by code: the pointer table in
-		// Portal 2's inputsystem.dll (read from the shipped binary; the order
-		// is also the public SDK's ButtonCode_t). index 0 is "no key".
+		// the engine's button names, indexed by code: the pointer table in Portal 2's inputsystem.dll (read
+		// from the shipped binary; the order is also the public SDK's ButtonCode_t).
+		// clang-format off
 		constexpr const char* engine_names[]{
 		    "",
+
 		    // 1-10: digits, 11-36: letters
 		    "0",
 		    "1",
@@ -51,6 +53,7 @@ namespace p2sr::settings {
 		    "x",
 		    "y",
 		    "z",
+
 		    // 37-52: keypad
 		    "KP_INS",
 		    "KP_END",
@@ -68,6 +71,7 @@ namespace p2sr::settings {
 		    "KP_PLUS",
 		    "KP_ENTER",
 		    "KP_DEL",
+
 		    // 53-63: punctuation
 		    "[",
 		    "]",
@@ -80,6 +84,7 @@ namespace p2sr::settings {
 		    "\\",
 		    "-",
 		    "=",
+
 		    // 64-87: editing and modifiers
 		    "ENTER",
 		    "SPACE",
@@ -105,6 +110,7 @@ namespace p2sr::settings {
 		    "LWIN",
 		    "RWIN",
 		    "APP",
+
 		    // 88-91: arrows, 92-103: function keys
 		    "UPARROW",
 		    "LEFTARROW",
@@ -122,6 +128,7 @@ namespace p2sr::settings {
 		    "F10",
 		    "F11",
 		    "F12",
+
 		    // 104-106: lock toggles, 107-113: mouse
 		    "CAPSLOCKTOGGLE",
 		    "NUMLOCKTOGGLE",
@@ -134,12 +141,13 @@ namespace p2sr::settings {
 		    "MWHEELUP",
 		    "MWHEELDOWN",
 		};
+		// clang-format on
 		static_assert( sizeof( engine_names ) / sizeof( engine_names[ 0 ] ) ==
 		                   static_cast< std::size_t >( key_last ) + 1,
 		               "one name per code up to the mouse wheel" );
 
-		// display names for codes whose engine name isn't readable as is;
-		// digits and letters are shown upper case straight from the table.
+		// display names for codes whose engine name isn't readable as is; digits and letters are shown
+		// upper case straight from the table.
 		struct display_t {
 			std::int32_t m_code;
 			const char*  m_name;
@@ -166,8 +174,7 @@ namespace p2sr::settings {
 		                                     "C", "D", "E", "F", "G", "H", "I", "J", "K", "L", "M", "N",
 		                                     "O", "P", "Q", "R", "S", "T", "U", "V", "W", "X", "Y", "Z" };
 
-		// RmlUi's KeyIdentifier values (Input.h of the vendored 6.3, a stable
-		// enum) to engine codes.
+		// RmlUi's KeyIdentifier values (Input.h of the vendored 6.3, a stable enum) to engine codes.
 		struct ui_key_t {
 			std::int32_t m_identifier;
 			std::int32_t m_code;
@@ -187,6 +194,8 @@ namespace p2sr::settings {
 		};
 	}
 
+	// -- codes and names --
+
 	const char* engine_key_name( std::int32_t code ) noexcept {
 		if( code <= key_none || code > key_last )
 			return nullptr;
@@ -202,6 +211,7 @@ namespace p2sr::settings {
 		if( code >= 1 && code <= 36 )
 			return upper_names[ code - 1 ];
 
+		// the ones with a name of their own.
 		for( const display_t& display : display_names ) {
 			if( display.m_code == code )
 				return display.m_name;
@@ -212,8 +222,8 @@ namespace p2sr::settings {
 	}
 
 	std::int32_t key_from_ui( std::int32_t key_identifier ) noexcept {
-		// digits (2-11), letters (12-37), keypad digits (51-60) and F1-F12
-		// (107-118) are runs in both enums.
+		// digits (2-11), letters (12-37), keypad digits (51-60) and F1-F12 (107-118) are runs in both
+		// enums.
 		if( key_identifier >= 2 && key_identifier <= 11 )
 			return key_identifier - 1;
 		if( key_identifier >= 12 && key_identifier <= 37 )
@@ -223,6 +233,7 @@ namespace p2sr::settings {
 		if( key_identifier >= 107 && key_identifier <= 118 )
 			return key_identifier - 15;
 
+		// the rest one by one.
 		for( const ui_key_t& key : ui_keys ) {
 			if( key.m_identifier == key_identifier )
 				return key.m_code;
@@ -260,6 +271,8 @@ namespace p2sr::settings {
 		return key_none;
 	}
 
+	// -- bind strings --
+
 	bool bind_has( const char* bind, const char* command ) noexcept {
 		if( !bind || !command || !command[ 0 ] )
 			return false;
@@ -268,6 +281,7 @@ namespace p2sr::settings {
 		const char*       part   = bind;
 
 		while( *part ) {
+			// the part's ends, without spaces.
 			while( *part == ' ' || *part == '\t' )
 				++part;
 
@@ -279,7 +293,8 @@ namespace p2sr::settings {
 			while( last > part && ( last[ -1 ] == ' ' || last[ -1 ] == '\t' ) )
 				--last;
 
-			if( static_cast< std::size_t >( last - part ) == length && std::strncmp( part, command, length ) == 0 )
+			const auto size = static_cast< std::size_t >( last - part );
+			if( size == length && std::strncmp( part, command, length ) == 0 )
 				return true;
 
 			part = *end ? end + 1 : end;

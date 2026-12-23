@@ -1,11 +1,13 @@
 #include "menu_sounds.h"
 
+#include "callback.h"
 #include "text.h"
 
+#include <algorithm>
 #include <cstring>
 
+// the menus' sounds as settings, and what the Audio page's rows read and set.
 namespace p2sr::settings {
-
 	MenuSounds::~MenuSounds( ) {
 		remove( );
 	}
@@ -15,6 +17,7 @@ namespace p2sr::settings {
 		m_config = &config;
 		m_sounds = &sounds;
 
+		// on by default.
 		setting_info_t enabled{ };
 		enabled.m_name        = enabled_setting;
 		enabled.m_owner       = "client";
@@ -25,6 +28,7 @@ namespace p2sr::settings {
 		enabled.m_default     = 1.0;
 		m_enabled             = config.add( enabled );
 
+		// its own volume.
 		setting_info_t volume{ };
 		volume.m_name        = volume_setting;
 		volume.m_owner       = "client";
@@ -36,19 +40,19 @@ namespace p2sr::settings {
 		volume.m_maximum     = 1.0;
 		m_volume             = config.add( volume );
 
-		if( m_enabled == invalid_setting || m_volume == invalid_setting || !config.add_listener( &on_change, this ) ) {
+		const bool added = m_enabled != invalid_setting && m_volume != invalid_setting;
+		if( !added || !config.add_listener( member_callback< &MenuSounds::on_change >, this ) ) {
 			remove( );
 			return false;
 		}
 
 		apply( );
-
 		return true;
 	}
 
 	void MenuSounds::remove( ) {
 		if( m_config )
-			m_config->remove_listener( &on_change, this );
+			m_config->remove_listener( member_callback< &MenuSounds::on_change >, this );
 
 		m_config  = nullptr;
 		m_sounds  = nullptr;
@@ -59,6 +63,7 @@ namespace p2sr::settings {
 	bool MenuSounds::value( const char* name, float& value ) const {
 		if( !m_config || !name )
 			return false;
+
 		if( std::strcmp( name, enabled_command ) == 0 ) {
 			value = m_config->toggle( m_enabled ) ? 1.0f : 0.0f;
 			return true;
@@ -73,24 +78,22 @@ namespace p2sr::settings {
 
 	bool MenuSounds::set( const char* name, const char* text ) {
 		double number{ };
-		if( !m_config || !name || !text || !parse_decimal( text, number ) )
+		if( !m_config || !name || !text )
+			return false;
+		if( !parse_decimal( text, number ) )
 			return false;
 
-		bool changed{ };
 		if( std::strcmp( name, enabled_command ) == 0 )
-			changed = m_config->set_toggle( m_enabled, number != 0.0 );
-		else if( std::strcmp( name, volume_command ) == 0 )
-			changed = m_config->set_decimal( m_volume, static_cast< float >( number < 0.0   ? 0.0
-			                                                                 : number > 1.0 ? 1.0
-			                                                                                : number ) );
+			return m_config->set_toggle( m_enabled, number != 0.0 );
+		if( std::strcmp( name, volume_command ) == 0 )
+			return m_config->set_decimal( m_volume, static_cast< float >( std::clamp( number, 0.0, 1.0 ) ) );
 
-		return changed;
+		return false;
 	}
 
-	void MenuSounds::on_change( void* context, setting_id_t setting ) {
-		auto& self = *static_cast< MenuSounds* >( context );
-		if( setting == self.m_enabled || setting == self.m_volume )
-			self.apply( );
+	void MenuSounds::on_change( setting_id_t setting ) {
+		if( setting == m_enabled || setting == m_volume )
+			apply( );
 	}
 
 	void MenuSounds::apply( ) {

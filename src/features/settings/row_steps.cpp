@@ -3,6 +3,7 @@
 #include <cstring>
 #include <iterator>
 
+// the rows that don't step automatically.
 namespace p2sr::settings {
 	namespace {
 		struct row_policy_t {
@@ -26,6 +27,7 @@ namespace p2sr::settings {
 		    { "game_options.fov", fixed_steps( 1.0 ) },
 		    { "game_options.viewmodel_fov", fixed_steps( 1.0 ) },
 		    { "game_options.fps_max", listed_steps( frame_rates ) },
+
 		    // game options, as they show: percents in whole percents
 		    { "mat_viewportscale", fixed_steps( 5.0 ) },
 		    { "mat_monitorgamma", fixed_steps( 0.1 ) },

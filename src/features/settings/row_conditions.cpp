@@ -4,8 +4,10 @@
 
 #include <cstring>
 
+// "only in": where a row acts, as bits, as the tag players read and as the config's words.
 namespace p2sr::settings {
 	namespace {
+		// one of a group's bits is enough; every group named must hold.
 		constexpr condition_t groups[]{ only_in::players, only_in::colours, only_in::modes };
 
 		// the "<setting>=" entry of a list: where its words start, or null.
@@ -24,11 +26,14 @@ namespace p2sr::settings {
 	}
 
 	condition_t possible_conditions( const play_t& play ) noexcept {
+		// at the menu only the mode is known.
 		const condition_t modes = play.m_practice ? only_in::practice : only_in::challenge_mode | only_in::fullgame;
 		if( !play.m_in_level )
 			return only_in::players | only_in::colours | modes;
 
 		condition_t possible = play.m_coop ? only_in::coop : only_in::single_player;
+
+		// in a level exactly where the player is.
 		if( play.m_coop && play.m_blue )
 			possible |= only_in::blue;
 		if( play.m_coop && play.m_orange )
@@ -55,24 +60,29 @@ namespace p2sr::settings {
 		out[ 0 ] = '\0';
 		std::string tag;
 
+		// group by group.
+
 		for( const condition_t group : groups ) {
 			if( !( condition & group ) )
 				continue;
 
+			// " and " between groups is a dot.
 			bool first = true;
 			if( !tag.empty( ) )
 				tag += " \xC2\xB7 ";  // U+00B7, the middle dot
 
+			// " or " inside one.
 			for( const condition_name_t& name : condition_names ) {
 				if( !( name.m_bit & group & condition ) )
 					continue;
 
-				// the first label keeps its capital, the rest go on in lowercase.
 				if( !first )
 					tag += " or ";
 
 				const std::size_t start = tag.size( );
 				tag += name.m_label;
+
+				// the first label keeps its capital.
 				if( !first )
 					tag[ start ] = lowercase( tag[ start ] );
 
@@ -105,7 +115,9 @@ namespace p2sr::settings {
 			const std::size_t length = static_cast< std::size_t >( end - word );
 
 			for( const condition_name_t& name : condition_names ) {
-				if( std::strlen( name.m_word ) == length && std::strncmp( word, name.m_word, length ) == 0 )
+				const bool same = std::strlen( name.m_word ) == length &&
+				                  std::strncmp( word, name.m_word, length ) == 0;
+				if( same )
 					condition |= name.m_bit;
 			}
 
@@ -126,7 +138,7 @@ namespace p2sr::settings {
 	}
 
 	std::string with_condition( const char* list, const char* setting, condition_t condition ) {
-		// every other entry as it was, then this row's.
+		// every other entry as it was.
 		std::string       result;
 		const std::string prefix = std::string{ setting ? setting : "" } + "=";
 
@@ -145,6 +157,7 @@ namespace p2sr::settings {
 			entry = end ? end + 1 : nullptr;
 		}
 
+		// then this row's.
 		const std::string words = condition_words( condition & only_in::every );
 		if( setting && setting[ 0 ] && !words.empty( ) ) {
 			if( !result.empty( ) )

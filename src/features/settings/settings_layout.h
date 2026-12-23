@@ -17,9 +17,7 @@ namespace p2sr::settings {
 	struct layout_page_t {
 		const char* m_id;     // stable, for the navigation and the sandbox
 		const char* m_label;  // as the navigation shows it
-		// a page with its own document, which shows its rows itself (SettingsScreen::show_page_rows): the game's own
-		// and Mods
-		bool m_game;
+		bool        m_game;   // it has its own document, which shows its rows itself: the game's own pages and Mods
 	};
 
 	// the list's pages, in the list's own order (the navigation's is
@@ -41,6 +39,12 @@ namespace p2sr::settings {
 	    { "session", "Session settings", true },
 	};
 	inline constexpr std::size_t layout_page_count{ sizeof( layout_pages ) / sizeof( layout_pages[ 0 ] ) };
+	inline constexpr std::size_t timer_page{ 0 };
+	inline constexpr std::size_t practice_page{ 1 };
+	inline constexpr std::size_t hud_page{ 2 };
+	inline constexpr std::size_t demos_page{ 3 };
+	inline constexpr std::size_t performance_page{ 4 };
+	inline constexpr std::size_t viewsnaps_page{ 5 };
 	inline constexpr std::size_t general_page{ 6 };
 	inline constexpr std::size_t mods_page{ 7 };
 	inline constexpr std::size_t video_page{ 8 };
@@ -85,6 +89,7 @@ namespace p2sr::settings {
 
 	// the groups of a shown section, in order; 0 for a section without.
 	std::size_t row_groups( const char* section, const row_group_t*& groups ) noexcept;
+
 	// whether a group of the section names the setting.
 	bool grouped( const char* section, const char* name ) noexcept;
 

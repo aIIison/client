@@ -26,20 +26,25 @@ namespace p2sr::settings {
 			Events*         m_events;    // may be null: it never closes by itself
 			SettingsScreen* m_settings;  // its models show the rows
 			void*           m_context;
+
 			// open the trigger editor (Client::open_trigger_editor), which
 			// says itself why it can't; null: no button.
 			bool ( *m_edit_triggers )( void* context ){ };
+
 			// the same for the viewsnap route editor (Client::open_viewsnap_editor),
 			// on the Practice tools heading; null: no button.
 			bool ( *m_edit_viewsnaps )( void* context ){ };
+
 			// the pause menu is still up under the panel; null: always. The
 			// panel closes with it when the game resumes.
 			bool ( *m_active )( void* context ){ };
+
 			// the run mode, and the switch to Practice, which switches at once
 			// and never asks; null: Practice, no note on the panel. Run
 			// mode hides the practice sections and says where they are.
 			bool ( *m_run_mode )( void* context ){ };
 			void ( *m_practice )( void* context ){ };
+
 			// where the player is past the mode (coop, a coop chamber,
 			// hosting online coop): m_practice is left as the mode says.
 			// null: none of them.
@@ -56,6 +61,7 @@ namespace p2sr::settings {
 
 		bool open( );
 		void close( );
+
 		bool showing( ) const noexcept {
 			return m_open;
 		}
@@ -88,9 +94,11 @@ namespace p2sr::settings {
 		bool edit_triggers( );
 		bool edit_viewsnaps( );
 
-		static void     on_frame( void* context, const frame_event_t& event );
+		// the sections follow where the player is, while open.
+		void            on_frame( const frame_event_t& event );
+		void            refresh_where( );
 		session_where_t where_now( ) const;
-		void            refresh_where( );  // the sections follow where the player is, while open
+		std::size_t     first_practice_row( ) const;
 
 		sources_t       m_sources{ };
 		ui_model_t      m_model{ invalid_model };
