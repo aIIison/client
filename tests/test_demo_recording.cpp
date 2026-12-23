@@ -1,0 +1,811 @@
+#include "boards/board_runs.h"
+#include "config.h"
+#include "demo_files/demo_carried.h"
+#include "demo_files/demo_entities.h"
+#include "demo_files/demo_lag.h"
+#include "demo_files/demo_positions.h"
+#include "demo_files/demo_reader.h"
+#include "demo_files/demo_runner.h"
+#include "demo_files/demo_signals.h"
+#include "demo_files/demo_usercmds.h"
+#include "demos/demo_commands.h"
+#include "demos/demo_signature.h"
+#include "demos/demo_stamps.h"
+#include "demos/demo_start.h"
+#include "demos/demo_timing.h"
+#include "demos/demo_values.h"
+#include "demos/demos.h"
+#include "demos/stamp_summary.h"
+#include "demos/watched_run.h"
+#include "events.h"
+#include "run/rules.h"
+#include "settings/settings_model.h"
+#include "store.h"
+#include "test_demo_files.h"
+#include "test_support.h"
+#include "tests.h"
+#include "text.h"
+
+#include <algorithm>
+#include <cstdio>
+#include <cstring>
+#include <filesystem>
+#include <string>
+#include <system_error>
+#include <vector>
+
+namespace p2sr::tests {
+	namespace {
+		namespace fs = std::filesystem;
+
+		// the engine's recorder: one file per level, "<name>.dem", "<name>_2.dem" and on. a level's sign-on
+		// closes the file and the next full update opens another; each lands in a fake game folder as it closes.
+		class FakeRecorder final : public demos::DemoRecorder {
+		public:
+			explicit FakeRecorder( fs::path folder ) : m_folder( std::move( folder ) ) {
+			}
+
+			bool start( const char* name ) override {
+				m_name = name;
+				m_names.push_back( name );
+				m_file      = 1;
+				m_recording = true;
+				m_open      = true;  // the full update it asks for comes in a few ticks
+				++m_starts;
+
+				return true;
+			}
+
+			void stop( ) override {
+				++m_stops;
+
+				if( m_open )
+					close( false );
+
+				m_recording = false;
+			}
+
+			void set_closed_listener( closed_fn_t closed, void* context ) override {
+				m_closed  = closed;
+				m_context = context;
+			}
+
+			// SIGNONSTATE_NEW of the next level: the open file closes.
+			void sign_on_new( ) {
+				if( !m_open )
+					return;
+
+				close( true );
+				++m_file;
+				++m_continued;
+			}
+
+			// SIGNONSTATE_FULL: a recording going on opens its next file.
+			void full_update( ) {
+				m_open = m_recording;
+			}
+
+			// the engine stops the recording itself: a disconnect, `stop`.
+			void engine_stop( ) {
+				if( m_open )
+					close( false );
+
+				m_recording = false;
+			}
+
+			fs::path                   m_folder;
+			std::string                m_name;
+			std::vector< std::string > m_names;  // every recording's name, in order
+			int                        m_starts{ };
+			int                        m_stops{ };
+			int                        m_continued{ };  // files closed with the recording going on
+			bool                       m_recording{ };
+
+		private:
+			void close( bool continues ) {
+				m_open                 = false;
+				const std::string file = m_name + ( m_file > 1 ? "_" + std::to_string( m_file ) : "" ) + ".dem";
+				const std::string path = ( m_folder / file ).u8string( );
+				const std::vector< std::uint8_t > bytes = demo_bytes( "sp_a1_intro2", 565 );
+				write_file( path, std::string( bytes.begin( ), bytes.end( ) ) );
+
+				if( m_closed )
+					m_closed( m_context, path.c_str( ), continues );
+			}
+
+			int         m_file{ };
+			bool        m_open{ };
+			closed_fn_t m_closed{ };
+			void*       m_context{ };
+		};
+
+		std::int64_t g_clock{ 1700000000 };
+
+		// the demos part over a fake recorder, a store and its own folder.
+		struct recording_rig_t {
+			explicit recording_rig_t( const char* name ) : m_folder( name ) {
+				std::error_code error;
+				fs::create_directories( m_root / "game", error );
+			}
+
+			// the store's writes land; then the next prune sees them.
+			void reopen_store( ) {
+				m_store.close( );
+				m_store.open( m_user.c_str( ) );
+			}
+
+			TempFolder        m_folder;
+			const fs::path    m_root{ fs::u8path( m_folder.path( ) ) };
+			const std::string m_user{ m_root.u8string( ) };
+			Events            m_events;
+			Store             m_store;
+			FakeRecorder      m_recorder{ m_root / "game" };
+			demos::Demos      m_demos;
+		};
+
+		// a finished attempt: recorded, stopped at the finish, moved to its final name, a PB, and what Watch demo
+		// plays; the level's end records nothing more and keeps it for Watch demo from the menu.
+		bool records_finish( recording_rig_t& rig ) {
+			const fs::path& root     = rig.m_root;
+			Events&         events   = rig.m_events;
+			FakeRecorder&   recorder = rig.m_recorder;
+			demos::Demos&   demos    = rig.m_demos;
+			game_state_t    state{ };
+			state.m_interval_per_tick = default_interval_per_tick;
+
+			// play the map to its finish.
+			events.dispatch( frame_event_t{ 1, 0.0f, &state } );
+			events.dispatch( level_start_event_t{ "sp_a1_intro2", 100 } );
+			const bool started = demos.recording( ) && recorder.m_starts == 1 && demos.finished_demo( ).empty( );
+			events.dispatch( cm_timer_stop_event_t{ 665, 565, true } );
+			const fs::path first = root / "demos" / "sp_a1_intro2_20231114-221320_9-41.dem";
+			demos.flush( );
+			const std::string watched = demos.finished_demo( );
+			const bool at_stop = !demos.recording( ) && recorder.m_stops == 1 && fs::u8path( watched ) == first &&
+			                     fs::exists( first );
+
+			// the file has the finish's time.
+			demos::demo_header_t header{ };
+			bool                 ok = started && at_stop && !fs::exists( root / "game" / "p2sr_sp_a1_intro2_1.dem" ) &&
+			          demos::read_header( first.u8string( ), header ) && header.m_ticks == 565;
+
+			// the level's end changes nothing.
+			events.dispatch( level_end_event_t{ "sp_a1_intro2", 700 } );
+			demos.flush( );
+			ok = ok && recorder.m_stops == 1 && fs::exists( first ) && demos.finished_demo( ) == watched;
+
+			if( !ok )
+				std::printf( "  finish=%d\n", ok );
+
+			return ok;
+		}
+
+		// with two non-PB demos kept, three resets drop the oldest and never the PB.
+		bool prunes_resets( recording_rig_t& rig ) {
+			const fs::path& root   = rig.m_root;
+			Events&         events = rig.m_events;
+			const fs::path  first  = root / "demos" / "sp_a1_intro2_20231114-221320_9-41.dem";
+
+			// three resets, a second apart.
+			for( int attempt = 0; attempt < 3; ++attempt ) {
+				++g_clock;
+				events.dispatch( level_start_event_t{ "sp_a1_intro2", 100 } );
+				events.dispatch( restart_event_t{ "sp_a1_intro2", 150 } );
+				rig.m_demos.flush( );
+				rig.reopen_store( );
+			}
+
+			// the files that stayed.
+			const bool pruned = fs::exists( first ) &&
+			                    !fs::exists( root / "demos" / "sp_a1_intro2_20231114-221321_reset.dem" ) &&
+			                    fs::exists( root / "demos" / "sp_a1_intro2_20231114-221322_reset.dem" ) &&
+			                    fs::exists( root / "demos" / "sp_a1_intro2_20231114-221323_reset.dem" );
+
+			// and their entries in the index.
+			demo_t            index[ 8 ]{ };
+			const std::size_t count   = rig.m_store.demos( "sp_a1_intro2", index, 8 );
+			bool              pb_kept = false;
+
+			for( std::size_t entry = 0; entry < count; ++entry )
+				pb_kept = pb_kept || ( index[ entry ].m_pb && index[ entry ].m_ticks == 565 );
+
+			const bool indexed = count == 3 && pb_kept;
+
+			if( !( pruned && indexed ) )
+				std::printf( "  pruned=%d indexed=%d (count %zu)\n", pruned, indexed, count );
+
+			return pruned && indexed;
+		}
+
+		// nothing records beside another tool's recording, or when switched off.
+		bool stays_off( recording_rig_t& rig ) {
+			Events&       events   = rig.m_events;
+			FakeRecorder& recorder = rig.m_recorder;
+			demos::Demos& demos    = rig.m_demos;
+			game_state_t  state{ };
+			state.m_interval_per_tick = default_interval_per_tick;
+
+			// another tool (SAR) already records: no second recording.
+			state.m_demo_recording = true;
+			events.dispatch( frame_event_t{ 2, 0.0f, &state } );
+			events.dispatch( level_start_event_t{ "sp_a1_intro2", 100 } );
+			const bool coexist = !demos.recording( ) && recorder.m_starts == 4;
+
+			// switched off (auto_demos 0): nothing starts.
+			state.m_demo_recording = false;
+			events.dispatch( frame_event_t{ 3, 0.0f, &state } );
+			demos.set_enabled( false );
+			events.dispatch( level_start_event_t{ "sp_a1_intro2", 100 } );
+			const bool disabled = !demos.recording( ) && recorder.m_starts == 4;
+
+			if( !( coexist && disabled ) )
+				std::printf( "  coexist=%d disabled=%d\n", coexist, disabled );
+
+			return coexist && disabled;
+		}
+
+		// attempts are recorded, named, indexed and pruned as they end.
+		bool test_recording( ) {
+			recording_rig_t rig{ "demos" };
+
+			if( !rig.m_store.open( rig.m_user.c_str( ) ) ||
+			    !rig.m_demos.install( { &rig.m_events, &rig.m_store, &rig.m_recorder, rig.m_user + "/demos", 2,
+			                            []( ) { return g_clock; } } ) )
+				return false;
+
+			const bool passed = records_finish( rig ) && prunes_resets( rig ) && stays_off( rig );
+			rig.m_demos.remove( );
+			rig.m_store.close( );
+
+			return passed;
+		}
+
+		std::int64_t g_finish_clock{ };
+
+		// Watch demo plays the file filed at this attempt's finish, never an older one's, and nothing once a
+		// restart or new map began another; a reset stopping the game's timer files nothing early.
+		bool test_finished_demo( ) {
+			const TempFolder folder{ "demos_finished" };
+			const fs::path   root = fs::u8path( folder.path( ) );
+			std::error_code  error;
+			fs::create_directories( root / "game", error );
+			const std::string user = root.u8string( );
+
+			Events       events;
+			FakeRecorder recorder( root / "game" );
+			demos::Demos demos;
+			g_finish_clock = 1700000000;
+			bool ok =
+			    demos.install( { &events, nullptr, &recorder, user + "/demos", 0, []( ) { return g_finish_clock; } } );
+
+			// a reset: the game's timer stops unfinished, the demo keeps recording.
+			events.dispatch( level_start_event_t{ "sp_a1_intro2", 100 } );
+			events.dispatch( cm_timer_stop_event_t{ 300, 200, false } );
+			ok = ok && demos.recording( ) && recorder.m_stops == 0 && demos.finished_demo( ).empty( );
+			events.dispatch( restart_event_t{ "sp_a1_intro2", 310 } );
+
+			// the next attempt starts while the worker may still be moving the reset's file: it records under its
+			// own name, so neither is lost, and finishes under its own start time.
+			++g_finish_clock;
+			events.dispatch( level_start_event_t{ "sp_a1_intro2", 100 } );
+			events.dispatch( cm_timer_stop_event_t{ 665, 565, true } );
+			demos.flush( );
+			const fs::path finished = root / "demos" / "sp_a1_intro2_20231114-221321_9-41.dem";
+			const bool     names    = recorder.m_names.size( ) == 2 && recorder.m_names[ 0 ] != recorder.m_names[ 1 ];
+			ok                      = ok && names && !demos.recording( ) && recorder.m_stops == 2 &&
+			     fs::u8path( demos.finished_demo( ) ) == finished && fs::exists( finished ) &&
+			     fs::exists( root / "demos" / "sp_a1_intro2_20231114-221320_reset.dem" );
+
+			// Restart on the panel: a new attempt, nothing to watch until it finishes.
+			events.dispatch( restart_event_t{ "sp_a1_intro2", 700 } );
+			ok = ok && demos.finished_demo( ).empty( ) && recorder.m_stops == 2;
+			++g_finish_clock;
+			events.dispatch( level_start_event_t{ "sp_a1_intro2", 100 } );
+			ok = ok && demos.recording( ) && demos.finished_demo( ).empty( );
+
+			demos.remove( );
+
+			if( !ok )
+				std::printf( "  stops=%d starts=%d finished=%s\n", recorder.m_stops, recorder.m_starts,
+				             demos.finished_demo( ).c_str( ) );
+
+			return ok;
+		}
+
+		// a run's folder and its demos' names.
+		bool test_run_names( ) {
+			return demos::run_folder( "fullgame:sp", 1700000000, 565 ) == "fullgame/sp/20231114-221320_9-41" &&
+			       demos::run_folder( "sp_ch2", 1700000000, -1 ) == "fullgame/sp_ch2/20231114-221320_reset" &&
+			       demos::run_folder( "fullgame:../x y", 1700000000, -1 ) == "fullgame/___x_y/20231114-221320_reset" &&
+			       demos::run_folder( nullptr, 1700000000, -1 ) == "fullgame/unknown/20231114-221320_reset" &&
+			       demos::run_demo_name( 1, "sp_a1_intro1" ) == "01_sp_a1_intro1.dem" &&
+			       demos::run_demo_name( 12, "sp_a2_intro" ) == "12_sp_a2_intro.dem";
+		}
+
+		// a run's folder is one attempt, pruned whole and never when
+		// it holds a PB; loose demos count as before.
+		bool test_run_prune( ) {
+			demo_t      index[ 8 ]{ };
+			const char* files[]{ "fullgame/sp/c_reset/02_b.dem",
+			                     "fullgame/sp/c_reset/01_a.dem",
+			                     "z.dem",
+			                     "fullgame/sp/b_reset/02_b.dem",
+			                     "fullgame/sp/a_9-41/02_b.dem",
+			                     "fullgame/sp/b_reset/01_a.dem",
+			                     "fullgame/sp/a_9-41/01_a.dem",
+			                     "y.dem" };  // newest first
+
+			for( int entry = 0; entry < 8; ++entry )
+				copy_text( index[ entry ].m_file, files[ entry ] );
+
+			index[ 6 ].m_pb = true;  // one PB demo keeps its whole folder
+
+			// keep two: the newest folder and z stay; b's folder goes whole, y goes.
+			const std::vector< std::string > prune    = demos::to_prune( index, 8, 2 );
+			const std::vector< std::string > expected = { "fullgame/sp/b_reset/02_b.dem",
+			                                              "fullgame/sp/b_reset/01_a.dem", "y.dem" };
+
+			// keep one: z goes too.
+			const std::vector< std::string > tighter = demos::to_prune( index, 8, 1 );
+
+			const bool ok = prune == expected && tighter.size( ) == 4 && tighter[ 0 ] == "z.dem" &&
+			                demos::to_prune( index, 8, 0 ).empty( );
+			if( !ok ) {
+				for( const std::string& file : prune )
+					std::printf( "  pruned %s\n", file.c_str( ) );
+			}
+
+			return ok;
+		}
+
+		std::int64_t g_run_clock{ };
+
+		// one level: its full update (a recording going on opens its file
+		// for it), it starts, plays and ends, and the next level's sign-on
+		// closes the file.
+		void play_level( Events& events, FakeRecorder& recorder, const char* map, std::int32_t tick ) {
+			++g_run_clock;
+			recorder.full_update( );
+			events.dispatch( level_start_event_t{ map, tick } );
+			events.dispatch( level_end_event_t{ map, tick + 500 } );
+			recorder.sign_on_new( );
+		}
+
+		// the run's folder holds exactly these demos, in this order.
+		bool run_holds( const fs::path& folder, const std::vector< std::string >& names ) {
+			std::vector< std::string > found;
+			std::error_code            error;
+
+			for( const auto& entry : fs::directory_iterator( folder, error ) )
+				found.push_back( entry.path( ).filename( ).u8string( ) );
+
+			std::sort( found.begin( ), found.end( ) );
+
+			if( found != names ) {
+				std::printf( "  %s holds %zu demos:", folder.u8string( ).c_str( ), found.size( ) );
+
+				for( const std::string& name : found )
+					std::printf( " %s", name.c_str( ) );
+
+				std::printf( "\n" );
+			}
+
+			return found == names;
+		}
+
+		// the finished run: one recording through three maps, stopped at the finish, in one folder.
+		bool records_finished_run( recording_rig_t& rig, const fs::path& finished ) {
+			const fs::path& root     = rig.m_root;
+			Events&         events   = rig.m_events;
+			FakeRecorder&   recorder = rig.m_recorder;
+			demos::Demos&   demos    = rig.m_demos;
+
+			// started on the first map.
+			events.dispatch( level_start_event_t{ "sp_a1_intro1", 100 } );
+			events.dispatch( timer_start_event_t{ timer_kind_t::fullgame, "sp_a1_intro1", "fullgame:sp", 160 } );
+			const bool in_run = demos.recording( ) && demos.in_run( );
+
+			// through the second.
+			events.dispatch( level_end_event_t{ "sp_a1_intro1", 600 } );
+			recorder.sign_on_new( );
+			play_level( events, recorder, "sp_a1_intro2", 700 );
+			const bool rolled = demos.recording( ) && recorder.m_recording && recorder.m_starts == 1 &&
+			                    recorder.m_stops == 0 && recorder.m_continued == 2;
+
+			// finished in the third.
+			++g_run_clock;
+			recorder.full_update( );
+			events.dispatch( level_start_event_t{ "sp_a1_intro3", 1300 } );
+			events.dispatch( timer_finish_event_t{ timer_kind_t::fullgame, 1565, 1.0f / 60.0f, 1565.0 / 60.0 } );
+			const bool stopped = !demos.recording( ) && !demos.in_run( ) && recorder.m_starts == 1 &&
+			                     recorder.m_stops == 1 && recorder.m_continued == 2;
+			events.dispatch( level_end_event_t{ "sp_a1_intro3", 1800 } );
+			demos.flush( );
+
+			// the folder is named by the finish's time.
+			const bool ok = in_run && rolled && stopped && recorder.m_stops == 1 &&
+			                run_holds( finished,
+			                           { "01_sp_a1_intro1.dem", "02_sp_a1_intro2.dem", "03_sp_a1_intro3.dem" } ) &&
+			                !fs::exists( root / "demos" / "fullgame" / "sp" / "20231114-221320_reset" );
+
+			if( !ok )
+				std::printf( "  finished run=%d\n", ok );
+
+			return ok;
+		}
+
+		// with one attempt kept beside the PB, the older of two reset folders goes whole.
+		bool prunes_reset_runs( recording_rig_t& rig, const fs::path& finished ) {
+			const fs::path& root     = rig.m_root;
+			Events&         events   = rig.m_events;
+			FakeRecorder&   recorder = rig.m_recorder;
+
+			// two runs reset on their second map.
+			for( int attempt = 0; attempt < 2; ++attempt ) {
+				++g_run_clock;
+				events.dispatch( level_start_event_t{ "sp_a1_intro1", 100 } );
+				events.dispatch( timer_start_event_t{ timer_kind_t::fullgame, "sp_a1_intro1", "fullgame:sp", 160 } );
+				events.dispatch( level_end_event_t{ "sp_a1_intro1", 600 } );
+				recorder.sign_on_new( );
+				play_level( events, recorder, "sp_a1_intro2", 700 );
+				events.dispatch( timer_reset_event_t{ timer_kind_t::fullgame, 1040 } );
+				rig.m_demos.flush( );
+				rig.reopen_store( );
+			}
+
+			// the folders left, and the index's entries.
+			const fs::path older = root / "demos" / "fullgame" / "sp" / "20231114-221323_reset";
+			const fs::path newer = root / "demos" / "fullgame" / "sp" / "20231114-221325_reset";
+			const bool     reset = !fs::exists( older ) &&
+			                   run_holds( newer, { "01_sp_a1_intro1.dem", "02_sp_a1_intro2.dem" } ) &&
+			                   fs::exists( finished / "03_sp_a1_intro3.dem" );
+
+			demo_t            index[ 16 ]{ };
+			const std::size_t count = rig.m_store.demos( nullptr, index, 16 );
+			std::size_t       pbs   = 0;
+
+			for( std::size_t entry = 0; entry < count; ++entry )
+				pbs += index[ entry ].m_pb && index[ entry ].m_ticks == 1565 &&
+				               std::strncmp( index[ entry ].m_file, "fullgame/sp/20231114-221320_26-08/", 34 ) == 0
+				           ? 1
+				           : 0;
+
+			const bool indexed = count == 5 && pbs == 3 &&
+			                     std::strcmp( index[ 0 ].m_file,
+			                                  "fullgame/sp/20231114-221325_reset/02_sp_a1_intro2.dem" ) == 0;
+
+			if( !( reset && indexed ) )
+				std::printf( "  reset=%d indexed=%d (count %zu, pbs %zu)\n", reset, indexed, count, pbs );
+
+			return reset && indexed;
+		}
+
+		// a run's demos over three maps go into one folder in play order, named by the time (or reset); one
+		// recording through its loads, stopped only at the finish. each run is one attempt: the PB kept, the
+		// oldest reset pruned whole.
+		bool test_run_recording( ) {
+			recording_rig_t rig{ "demos_run" };
+			g_run_clock = 1700000000;
+
+			if( !rig.m_store.open( rig.m_user.c_str( ) ) ||
+			    !rig.m_demos.install( { &rig.m_events, &rig.m_store, &rig.m_recorder, rig.m_user + "/demos", 1,
+			                            []( ) { return g_run_clock; } } ) )
+				return false;
+
+			const fs::path finished = rig.m_root / "demos" / "fullgame" / "sp" / "20231114-221320_26-08";
+
+			if( !records_finished_run( rig, finished ) )
+				return false;
+
+			rig.reopen_store( );
+			const bool pruned = prunes_reset_runs( rig, finished );
+
+			// a challenge mode timer's events are no run's.
+			Events&       events = rig.m_events;
+			demos::Demos& demos  = rig.m_demos;
+			events.dispatch( level_start_event_t{ "sp_a1_intro2", 100 } );
+			events.dispatch( timer_start_event_t{ timer_kind_t::challenge_mode, "sp_a1_intro2", "cm", 100 } );
+			const bool chamber = demos.recording( ) && !demos.in_run( );
+
+			rig.m_demos.remove( );
+			rig.m_store.close( );
+
+			if( !chamber )
+				std::printf( "  chamber=%d\n", chamber );
+
+			return pruned && chamber;
+		}
+
+		// a run's recording goes on through a reload of its level; one the engine stops itself (a disconnect)
+		// is filed and the next level records again. a reset ends the chain.
+		bool test_run_through_loads( ) {
+			const TempFolder folder{ "demos_run_loads" };
+			const fs::path   root = fs::u8path( folder.path( ) );
+			std::error_code  error;
+			fs::create_directories( root / "game", error );
+			const std::string user = root.u8string( );
+
+			Events       events;
+			FakeRecorder recorder( root / "game" );
+			demos::Demos demos;
+			g_run_clock = 1700000000;
+			bool ok =
+			    demos.install( { &events, nullptr, &recorder, user + "/demos", 0, []( ) { return g_run_clock; } } );
+
+			events.dispatch( level_start_event_t{ "sp_a1_intro1", 100 } );
+			events.dispatch( timer_start_event_t{ timer_kind_t::fullgame, "sp_a1_intro1", "fullgame:sp", 160 } );
+
+			// a reload: the level ends, the file rolls over, the level restarts.
+			events.dispatch( level_end_event_t{ "sp_a1_intro1", 400 } );
+			recorder.sign_on_new( );
+			recorder.full_update( );
+			events.dispatch( restart_event_t{ "sp_a1_intro1", 100 } );
+			events.dispatch( level_start_event_t{ "sp_a1_intro1", 100 } );
+			ok = ok && demos.recording( ) && recorder.m_starts == 1 && recorder.m_stops == 0 &&
+			     recorder.m_continued == 1;
+
+			// a disconnect: the engine stops the recording; the next level records again, in the run.
+			recorder.engine_stop( );
+			events.dispatch( level_end_event_t{ "sp_a1_intro1", 300 } );
+			ok = ok && !demos.recording( ) && demos.in_run( ) && recorder.m_stops == 0;
+			events.dispatch( level_start_event_t{ "sp_a1_intro2", 100 } );
+			ok = ok && demos.recording( ) && recorder.m_starts == 2;
+
+			// the reset ends the chain.
+			events.dispatch( timer_reset_event_t{ timer_kind_t::fullgame, 900 } );
+			ok = ok && !demos.in_run( ) && recorder.m_stops == 1;
+			demos.flush( );
+			const fs::path run = root / "demos" / "fullgame" / "sp" / "20231114-221320_reset";
+			ok = ok && run_holds( run, { "01_sp_a1_intro1.dem", "02_sp_a1_intro1.dem", "03_sp_a1_intro2.dem" } );
+
+			demos.remove( );
+
+			if( !ok )
+				std::printf( "  starts=%d stops=%d continued=%d\n", recorder.m_starts, recorder.m_stops,
+				             recorder.m_continued );
+
+			return ok;
+		}
+
+		// a chapter run's folder holds its maps only: the map before, ended before its start, stays a demo of
+		// its own. a run in practice mode is no PB.
+		bool test_chapter_run( ) {
+			const TempFolder folder{ "demos_chapter" };
+			const fs::path   root = fs::u8path( folder.path( ) );
+			std::error_code  error;
+			fs::create_directories( root / "game", error );
+			const std::string user = root.u8string( );
+
+			Events       events;
+			Store        store;
+			FakeRecorder recorder( root / "game" );
+			demos::Demos demos;
+			g_run_clock = 1700000000;
+			bool ok = store.open( user.c_str( ) ) && demos.install( { &events, &store, &recorder, user + "/demos", 0,
+			                                                          []( ) { return g_run_clock; } } );
+
+			// the chapter before, then chapter 2 from its first map's load to
+			// its last map's end, which the timer sees when the next map loads.
+			play_level( events, recorder, "sp_a2_intro", 100 );
+			++g_run_clock;
+			events.dispatch( level_start_event_t{ "sp_a2_laser_intro", 100 } );
+			events.dispatch(
+			    timer_start_event_t{ timer_kind_t::fullgame, "sp_a2_laser_intro", "fullgame:sp_ch2", 100 } );
+			events.dispatch( mode_changed_event_t{ run_mode_t::practice, run_mode_t::run } );
+			events.dispatch( mode_changed_event_t{ run_mode_t::run, run_mode_t::practice } );
+			events.dispatch( level_end_event_t{ "sp_a2_laser_intro", 600 } );
+			recorder.sign_on_new( );
+			play_level( events, recorder, "sp_a2_laser_stairs", 100 );
+			events.dispatch( map_loaded_event_t{ "sp_a2_dual_lasers" } );
+			events.dispatch( timer_finish_event_t{ timer_kind_t::fullgame, 1000, 1.0f / 60.0f, 1000.0 / 60.0 } );
+
+			// the next map is no part of it.
+			play_level( events, recorder, "sp_a2_dual_lasers", 100 );
+			demos.flush( );
+
+			const fs::path chapter = root / "demos" / "fullgame" / "sp_ch2" / "20231114-221322_16-66";
+			ok = ok && run_holds( chapter, { "01_sp_a2_laser_intro.dem", "02_sp_a2_laser_stairs.dem" } ) &&
+			     fs::exists( root / "demos" / "sp_a2_intro_20231114-221321_reset.dem" ) &&
+			     fs::exists( root / "demos" / "sp_a2_dual_lasers_20231114-221324_reset.dem" );
+			store.close( );
+			store.open( user.c_str( ) );
+
+			demo_t            index[ 8 ]{ };
+			const std::size_t count = store.demos( "sp_a2_laser_intro", index, 8 );
+			const bool        no_pb = count == 1 && !index[ 0 ].m_pb && index[ 0 ].m_ticks == 1000;
+
+			demos.remove( );
+			store.close( );
+
+			if( !( ok && no_pb ) )
+				std::printf( "  ok=%d no_pb=%d (count %zu)\n", ok, no_pb, count );
+
+			return ok && no_pb;
+		}
+
+		// the setting is added on first use, read as set, and rejects nothing it should keep.
+		bool test_keep_setting( ) {
+			Config             config;
+			bool               ok      = demos::keep_setting( config ) == 100;
+			const setting_id_t setting = config.find( "demos_keep" );
+			ok                         = ok && setting != invalid_setting && config.set_integer( setting, 7 ) &&
+			     demos::keep_setting( config ) == 7;
+
+			return ok && config.set_integer( setting, 0 ) && demos::keep_setting( config ) == 0;
+		}
+
+		// which of a demo's commands are blocked. names match without
+		// case, an entry matches every name it starts; input commands and
+		// coop timing's always run; off blocks nothing and all everything else.
+		bool test_command_matching( ) {
+			using mode_t                             = demos::command_block_t;
+			const std::vector< std::string > list    = demos::parse_command_list( demos::default_blocked_commands );
+			const auto                       blocked = [ & ]( mode_t mode, const char* statement ) {
+                return demos::command_blocked( mode, list, statement );
+			};
+
+			const bool prefixes = blocked( mode_t::list, "exec autoexec" ) &&
+			                      blocked( mode_t::list, "  BIND mouse1 +attack" ) &&
+			                      blocked( mode_t::list, "bindtoggle x" ) && blocked( mode_t::list, "unbindall" ) &&
+			                      blocked( mode_t::list, "m_yaw 0.022" ) && blocked( mode_t::list, "sensitivity 2" ) &&
+			                      blocked( mode_t::list, "p2sr_feature hud 0" ) &&
+			                      blocked( mode_t::list, "sv_cheats 1" ) && blocked( mode_t::list, "disconnect" ) &&
+			                      !blocked( mode_t::list, "echo hi" ) && !blocked( mode_t::list, "say exec" ) &&
+			                      !blocked( mode_t::list, "mat_fullbright 1" ) && !blocked( mode_t::list, "ex" ) &&
+			                      !blocked( mode_t::list, "" ) && !blocked( mode_t::list, "   " );
+
+			// the default list never blocks input, nor does "all" or a list
+			// that names it.
+			const std::vector< std::string > named = demos::parse_command_list( "+jump, -jump +forward" );
+			bool input = named.empty( ) && demos::input_command( "+forward" ) && demos::input_command( " -jump 32" ) &&
+			             !demos::input_command( "-" ) && !demos::input_command( "forward" );
+
+			for( const char* command : { "+forward", "-forward", "+jump", "-jump", "+attack 107", "-duck", "+use" } )
+				input = input && !blocked( mode_t::list, command ) && !blocked( mode_t::all, command );
+
+			bool kept = true;
+
+			for( const char* command : demos::kept_commands )
+				kept = kept && !blocked( mode_t::all, command ) &&
+				       !demos::command_blocked( mode_t::list, { "playvideo", "stop_", "ss_" }, command );
+
+			kept = kept && blocked( mode_t::all, "playvideo intro" );
+
+			const bool modes = !blocked( mode_t::off, "exec autoexec" ) && blocked( mode_t::all, "echo hi" ) &&
+			                   blocked( mode_t::all, "mat_fullbright 1" ) &&
+			                   !demos::command_blocked( mode_t::list, { }, "exec autoexec" );
+
+			// a line is filtered statement by statement; a ';' in quotes doesn't split it.
+			char       out[ 64 ]{ };
+			const bool lines =
+			    demos::filter_command_line( mode_t::list, list, "echo a; exec x;+jump", out, sizeof( out ) ) == 1 &&
+			    std::strcmp( out, "echo a;+jump" ) == 0 &&
+			    demos::filter_command_line( mode_t::list, list, "echo \"a; exec x\"", out, sizeof( out ) ) == 0 &&
+			    demos::filter_command_line( mode_t::list, list, "exec x; bind k y", out, sizeof( out ) ) == 2 &&
+			    out[ 0 ] == '\0' &&
+			    demos::filter_command_line( mode_t::off, list, "exec x", out, sizeof( out ) ) == 0 &&
+			    demos::filter_command_line( mode_t::all, list, "echo a; ss_force_primary_fullscreen 0", out,
+			                                sizeof( out ) ) == 1 &&
+			    std::strcmp( out, " ss_force_primary_fullscreen 0" ) == 0 &&
+			    demos::filter_command_line( mode_t::list, list, "exec x; echo aaaaaaaaaa", out, 8 ) == 2 &&
+			    out[ 0 ] == '\0';
+
+			if( !( prefixes && input && kept && modes && lines ) )
+				std::printf( "  prefixes=%d input=%d kept=%d modes=%d lines=%d out=%s\n", prefixes, input, kept, modes,
+				             lines, out );
+
+			return prefixes && input && kept && modes && lines;
+		}
+
+		// the two settings' ids, and the block they steer.
+		struct command_settings_t {
+			Config              m_config;
+			demos::CommandBlock m_block;
+			setting_id_t        m_mode{ };
+			setting_id_t        m_list{ };
+		};
+
+		// all by default, and a saved choice stays what it was.
+		bool command_block_defaults( command_settings_t& settings, settings::SettingsModel& model ) {
+			demos::CommandBlock& block     = settings.m_block;
+			const bool           installed = block.mode( ) == demos::command_block_t::all &&
+			                       block.list( ) == demos::parse_command_list( demos::default_blocked_commands ) &&
+			                       !block.list( ).empty( );
+
+			// all by default: only input and what coop timing needs run.
+			const char* exec       = "exec autoexec";
+			const char* timing     = "stop_transition_videos_fadeout 1";
+			const bool  default_on = block.filter( exec )[ 0 ] == '\0' && block.filter( "echo hi" )[ 0 ] == '\0' &&
+			                        std::strcmp( block.filter( "+jump" ), "+jump" ) == 0 &&
+			                        block.filter( timing ) == timing;
+
+			// a saved choice stays what it was.
+			const bool listed = model.choose( settings.m_mode, 1 ) && block.mode( ) == demos::command_block_t::list &&
+			                    std::strcmp( block.filter( "echo hi" ), "echo hi" ) == 0 &&
+			                    block.install( settings.m_config ) && block.mode( ) == demos::command_block_t::list;
+
+			if( !( installed && default_on && listed ) )
+				std::printf( "  installed=%d default_on=%d listed=%d\n", installed, default_on, listed );
+
+			return installed && default_on && listed;
+		}
+
+		// edits through the settings screen's model steer the block.
+		bool command_block_edits( command_settings_t& settings, settings::SettingsModel& model ) {
+			demos::CommandBlock& block = settings.m_block;
+			const setting_id_t   mode  = settings.m_mode;
+			const setting_id_t   list  = settings.m_list;
+			const char*          exec  = "exec autoexec";
+
+			// the player edits the list: an entry added, one taken out.
+			const bool edited = model.set_value( list, "Echo, bind  ,+jump" ) &&
+			                    block.list( ) == std::vector< std::string >{ "echo", "bind" } &&
+			                    block.filter( exec ) == exec && block.filter( "echo hi" )[ 0 ] == '\0' &&
+			                    std::strcmp( block.filter( "+jump" ), "+jump" ) == 0;
+
+			// a long list shows whole in its row.
+			model.rebuild( );
+			bool shown = false;
+
+			for( std::size_t row = 0; row < *model.row_count( ); ++row )
+				shown = shown || ( model.rows( )[ row ].m_id == static_cast< std::int32_t >( list ) &&
+				                   std::strcmp( model.rows( )[ row ].m_value, "Echo, bind  ,+jump" ) == 0 );
+
+			// reset, the other modes, then the block is removed.
+			const bool reset = model.reset( list ) &&
+			                   block.list( ) == demos::parse_command_list( demos::default_blocked_commands );
+			const bool modes = model.choose( mode, 2 ) && block.mode( ) == demos::command_block_t::all &&
+			                   block.filter( "echo hi" )[ 0 ] == '\0' && model.choose( mode, 0 ) &&
+			                   block.mode( ) == demos::command_block_t::off && block.filter( exec ) == exec;
+			block.remove( );
+			const bool removed = block.mode( ) == demos::command_block_t::off && block.filter( exec ) == exec;
+
+			if( !( edited && shown && reset && modes && removed ) )
+				std::printf( "  edited=%d shown=%d reset=%d modes=%d removed=%d\n", edited, shown, reset, modes,
+				             removed );
+
+			return edited && shown && reset && modes && removed;
+		}
+
+		// the Demos section's two settings, on with the default list,
+		// and edits through the settings screen's model that the block follows.
+		bool test_command_settings( ) {
+			command_settings_t   settings;
+			demos::CommandBlock& block = settings.m_block;
+
+			if( !block.install( settings.m_config ) )
+				return false;
+
+			settings.m_mode = settings.m_config.find( demos::CommandBlock::mode_setting );
+			settings.m_list = settings.m_config.find( demos::CommandBlock::list_setting );
+			settings::SettingsModel model( settings.m_config );
+
+			if( !command_block_defaults( settings, model ) || !command_block_edits( settings, model ) )
+				return false;
+
+			// a client started again finds its settings and their values.
+			demos::CommandBlock again;
+			const bool kept = again.install( settings.m_config ) && again.mode( ) == demos::command_block_t::off;
+
+			return kept;
+		}
+
+		constexpr test_t tests[]{
+		    { "demos recording", test_recording },
+		    { "demos finished demo", test_finished_demo },
+		    { "demos run names", test_run_names },
+		    { "demos run prune", test_run_prune },
+		    { "demos run recording", test_run_recording },
+		    { "demos chapter run", test_chapter_run },
+		    { "demos run through loads", test_run_through_loads },
+		    { "demos keep setting", test_keep_setting },
+		    { "demos command matching", test_command_matching },
+		    { "demos command settings", test_command_settings },
+		};
+	}
+
+	// demo recording tests go here, in this file only.
+	test_table_t demo_recording_tests( ) noexcept {
+		return make_table( tests );
+	}
+}

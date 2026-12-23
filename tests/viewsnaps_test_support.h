@@ -1,0 +1,52 @@
+#pragma once
+
+#include "test_support.h"
+#include "viewsnaps/routes.h"
+#include "viewsnaps/srconfigs_routes.h"
+
+#include <cmath>
+#include <string>
+#include <vector>
+
+// what the test files split from test_viewsnaps.cpp share.
+namespace p2sr::tests {
+	using namespace viewsnaps;
+	using namespace settings::only_in;
+
+	inline std::vector< snap_route_t > srconfigs_routes( ) {
+		return parse_srconfigs_routes(
+		    read_text( fixture_path( "fixtures/sar_import/srconfigs/srconfigs/viewsnap.cfg" ) ) );
+	}
+
+	// the base set the client ships (tools/viewsnaps_import writes it).
+	inline std::string base_folder( ) {
+		return fixture_path( "../src/features/viewsnaps/base" );
+	}
+
+	inline const snap_route_t* find_route( const std::vector< snap_route_t >& routes, const char* map,
+	                                       const char* variant = "" ) {
+		for( const snap_route_t& route : routes ) {
+			if( route.m_places.m_maps.size( ) == 1 && route.m_places.m_maps[ 0 ] == map && route.m_variant == variant )
+				return &route;
+		}
+
+		return nullptr;
+	}
+
+	inline snap_step_t step_of( float from_pitch, float from_yaw, float to_pitch, float to_yaw,
+	                            snap_kind_t kind = snap_kind_t::snap, axis_lock_t lock = axis_lock_t::both ) {
+		snap_step_t step;
+		step.m_from_pitch = from_pitch;
+		step.m_from_yaw   = from_yaw;
+		step.m_to_pitch   = to_pitch;
+		step.m_to_yaw     = to_yaw;
+		step.m_kind       = kind;
+		step.m_lock       = lock;
+
+		return step;
+	}
+
+	inline bool close( float left, float right, float within = 0.0001f ) {
+		return std::fabs( left - right ) <= within;
+	}
+}
