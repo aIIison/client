@@ -2,9 +2,11 @@
 
 #include "text.h"
 
+#include <algorithm>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
+#include <string_view>
 
 // the console lines about an outcome's entity in our game: one has it tell the relay when it does it, one
 // does it for the player, and one moves the player's own portal to the run's place.
@@ -22,10 +24,16 @@ namespace p2sr::recorded_partner {
 			       std::to_string( index ) + ")} ";
 		}
 
-		// a name or class the console line can hold: no quotes, and no
-		// separators of an output.
-		bool plain( const char* text ) noexcept {
-			return text[ 0 ] && !std::strpbrk( text, "\":,;{}" );
+		// a character that can stand in the console line: it ends neither the script's string, nor an output's
+		// part, nor the line itself.
+		bool harmless( char character ) noexcept {
+			const auto code = static_cast< unsigned char >( character );
+			return code >= ' ' && !std::strchr( "\"\\:,;{}", character );
+		}
+
+		// a name or class the console line can hold. a name comes from somebody's demo, so it may be anything.
+		bool plain( std::string_view text ) noexcept {
+			return !text.empty( ) && std::all_of( text.begin( ), text.end( ), &harmless );
 		}
 
 		// what snprintf wrote is the whole text.
