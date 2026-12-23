@@ -40,7 +40,7 @@ $tolerance = 0.07
 # long enough to hear an elevator's door, 3 s after the landing, or up to a partner's first portal.
 $play = if ($Partner) { 'p2sr_wait_event portal_placed 30' } else { 'p2sr_wait_seconds 4' }
 
-$lines = @('p2sr_wait 30', 'p2sr_mode practice', 'p2sr_setting_toggle console_details', 'bind w')
+$lines = @('p2sr_wait 30', 'p2sr_mode practice', 'p2sr_compare wr', 'p2sr_setting_toggle console_details', 'bind w')
 if ($NoMemory) { $lines += 'p2sr_test_no_memory' }
 
 foreach ($map in $Maps) {

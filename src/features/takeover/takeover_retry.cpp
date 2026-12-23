@@ -99,6 +99,8 @@ namespace p2sr::takeover {
 		// cut to the lead-in: the picture comes in softly.
 		m_sources.m_fade_in( m_sources.m_replay.m_context );
 
+		// a coop run's lead-in may start before its robots are dropped in.
+		m_alive  = false;
 		m_picked = false;
 		m_phase  = phase_t::playing;
 	}

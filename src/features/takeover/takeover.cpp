@@ -163,7 +163,7 @@ namespace p2sr::takeover {
 
 		// the next frame looks for the run and goes on once it is read (follow_run).
 		m_phase = phase_t::reading;
-		m_sources.m_changed( m_sources.m_replay.m_context );
+		changed( );
 	}
 
 	void Takeover::stop( ) {
@@ -180,7 +180,7 @@ namespace p2sr::takeover {
 		m_own_point    = -1;
 		m_tried_target = -1;
 		m_refused      = false;
-		m_sources.m_changed( m_sources.m_replay.m_context );
+		changed( );
 	}
 
 	void Takeover::end( const char* why ) {
@@ -189,21 +189,52 @@ namespace p2sr::takeover {
 		console_detail( "[p2sr] takeover: %s\n", why );
 	}
 
+	void Takeover::look_ahead( const char* map, const robots_t& robots ) {
+		if( !m_installed )
+			return;
+
+		// another chamber or robot: what was on belongs to a level the player left. the same one may be starting.
+		if( m_ahead_map != map || m_ahead_robots.m_slot != robots.m_slot || m_ahead_robots.m_both != robots.m_both ) {
+			stop( );
+			m_ahead_map    = map;
+			m_ahead_robots = robots;
+		}
+
+		// at once, so the points of the one before are never shown for it.
+		follow_run( *m_sources.m_state );
+	}
+
+	void Takeover::look_away( ) {
+		m_ahead_map.clear( );
+	}
+
+	bool Takeover::start_ahead( ) {
+		if( !m_enabled || on( ) || m_problem || m_ahead_map.empty( ) || m_map != m_ahead_map )
+			return false;
+
+		wait_for_level( );
+		changed( );
+		return true;
+	}
+
 	void Takeover::play_again( ) {
 		if( !retry( ) )
 			restart_chamber( );
 	}
 
 	void Takeover::restart_chamber( ) {
-		void* context = m_sources.m_replay.m_context;
-		m_phase       = phase_t::restarting;
+		wait_for_level( );
+
+		if( !m_sources.m_restart( m_sources.m_replay.m_context ) )
+			end( "The chamber couldn't restart, so the takeover ended." );
+	}
+
+	void Takeover::wait_for_level( ) {
+		m_phase = phase_t::restarting;
 
 		// both robots' run starts at its own tick, so what moves on the map is as far as in the run.
 		if( m_robots.m_both )
-			m_sources.m_set_run_start( context, m_replay.demo( ).m_run_start );
-
-		if( !m_sources.m_restart( context ) )
-			end( "The chamber couldn't restart, so the takeover ended." );
+			m_sources.m_set_run_start( m_sources.m_replay.m_context, m_replay.demo( ).m_run_start );
 	}
 
 	// -- the run --
@@ -212,9 +243,10 @@ namespace p2sr::takeover {
 		if( m_loader.done( ) )
 			take_run( );
 
-		// the run stays while it is being played, and nothing is read while the player plays: only from the menu,
-		// where its points are picked, or when it is to start.
-		const bool wanted = m_phase == phase_t::reading || ( !on( ) && state.m_paused );
+		// the run stays while it is being played, and nothing is read while the player plays: only from a menu, where
+		// its points are picked, or when it is to start.
+		const bool ahead  = state.m_map[ 0 ] == '\0' && !m_ahead_map.empty( );
+		const bool wanted = m_phase == phase_t::reading || ( !on( ) && ( state.m_paused || ahead ) );
 
 		if( !wanted || m_loader.busy( ) )
 			return;
@@ -222,15 +254,16 @@ namespace p2sr::takeover {
 		// is it the run asked for last?
 		void*               context  = m_sources.m_replay.m_context;
 		const std::uint32_t revision = m_sources.m_run_revision( context );
-		const robots_t      robots   = m_sources.m_robots( context );
+		const robots_t      robots   = ahead ? m_ahead_robots : m_sources.m_robots( context );
 		const bool          swapped  = robots.m_slot != m_robots.m_slot || robots.m_both != m_robots.m_both;
 
 		const bool  offline = state.m_coop_role == coop_role_t::none || state.m_splitscreen;
 		const bool  chamber = state.m_challenge_mode && offline && !state.m_demo_playback;
-		const char* map     = chamber ? state.m_map : "";
+		const char* here    = chamber ? state.m_map : "";
+		const char* map     = ahead ? m_ahead_map.c_str( ) : here;
 
-		// the same demo is another robot's run then.
-		if( swapped )
+		// the same demo is another run then.
+		if( swapped || m_map != map )
 			m_path.clear( );
 
 		if( swapped || revision != m_revision || m_map != map ) {
@@ -251,6 +284,8 @@ namespace p2sr::takeover {
 	}
 
 	void Takeover::ask_for_run( ) {
+		m_demo_state = ghost::demo_state_t::unknown;
+
 		if( m_map.empty( ) ) {
 			no_run( not_a_chamber );
 			return;
@@ -262,7 +297,9 @@ namespace p2sr::takeover {
 		file.m_user_data         = m_sources.m_user_data;
 		file.m_files.m_game_root = m_sources.m_game_root( );
 
-		switch( m_sources.m_run_demo( m_sources.m_replay.m_context, m_map.c_str( ), m_robots, file.m_files ) ) {
+		m_demo_state = m_sources.m_run_demo( m_sources.m_replay.m_context, m_map.c_str( ), m_robots, file.m_files );
+
+		switch( m_demo_state ) {
 		case ghost::demo_state_t::ready:
 			break;
 
@@ -311,7 +348,7 @@ namespace p2sr::takeover {
 			m_other.use( run.m_other, 1 - m_robots.m_slot );
 
 		m_points.set( std::move( run.m_points ) );
-		m_sources.m_changed( m_sources.m_replay.m_context );
+		changed( );
 	}
 
 	void Takeover::no_run( const char* why ) {
@@ -320,13 +357,19 @@ namespace p2sr::takeover {
 		m_replay.clear( );
 		m_other.clear( );
 		m_points.set( { } );
+		changed( );
+	}
+
+	void Takeover::changed( ) {
+		++m_shown_revision;
 		m_sources.m_changed( m_sources.m_replay.m_context );
 	}
 
 	// -- the events --
 
 	void Takeover::on_frame( const frame_event_t& event ) {
-		if( !m_enabled )
+		// in Run mode the Practice screen may still set one up.
+		if( !m_enabled && m_ahead_map.empty( ) )
 			return;
 
 		follow_run( *event.m_state );

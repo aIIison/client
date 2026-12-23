@@ -905,6 +905,7 @@ namespace p2sr::tests {
 		bool test_coop_wait( ) {
 			game_t game;
 			play_coop( game, 0, true );
+			game.m_savestates = true;
 
 			if( !game.install( ) )
 				return false;
@@ -933,7 +934,19 @@ namespace p2sr::tests {
 			game.m_life = 0;
 			game.frame( );
 
-			return game.ran( "host_timescale 10" ) && game.play_to_handover( ) && near( game.m_player, 200.0f );
+			if( !game.ran( "host_timescale 10" ) || !game.play_to_handover( ) || !near( game.m_player, 200.0f ) )
+				return false;
+
+			// a retry back to before the drop doesn't take them for dead either.
+			game.m_life = 2;
+
+			if( !game.retry( ) )
+				return false;
+
+			game.frame( );
+			game.m_life = 0;
+
+			return game.play_to_handover( );
 		}
 
 		void miss_a_half( game_t& game ) {
@@ -968,6 +981,50 @@ namespace p2sr::tests {
 			return game.wait_for_restart( );
 		}
 
+		// set up in the menu, in Run mode too: the picked chamber's points come, never another one's, and its first
+		// start plays up to the point without loading again.
+		bool test_from_menu( ) {
+			game_t game;
+
+			if( !game.install( ) )
+				return false;
+
+			game.m_takeover.set_enabled( false );
+			game.m_state.m_map[ 0 ] = '\0';
+			game.m_takeover.look_ahead( chamber, { } );
+
+			for( int tries = 0; tries < 2000 && !game.pick( "Exit" ); ++tries ) {
+				game.frame( );
+				std::this_thread::sleep_for( std::chrono::milliseconds( 2 ) );
+			}
+
+			// another chamber, and back while its demo is still being read.
+			const bool read = !game.m_takeover.problem( ) && !game.m_takeover.start_ahead( );
+			game.m_takeover.look_ahead( "sp_a1_intro4", { } );
+			const bool gone = game.m_takeover.problem( ) && !game.pick( "Exit" );
+			game.m_takeover.look_ahead( chamber, { } );
+
+			if( !read || !gone || game.pick( "Exit" ) )
+				return false;
+
+			for( int tries = 0; tries < 2000 && game.m_takeover.problem( ); ++tries ) {
+				game.frame( );
+				std::this_thread::sleep_for( std::chrono::milliseconds( 2 ) );
+			}
+
+			// Start switches to Practice, the level loads and the screen closes.
+			game.m_takeover.set_enabled( true );
+
+			if( !game.m_takeover.start_ahead( ) )
+				return false;
+
+			game.frame( );
+			game.m_takeover.look_away( );
+			game.start_level( chamber );
+
+			return game.play_to_handover( ) && near( game.m_player, 200.0f ) && game.m_restarts == 0;
+		}
+
 		constexpr test_t tests[]{
 		    { "takeover at a point", test_point },
 		    { "takeover at your point", test_own_point },
@@ -988,6 +1045,7 @@ namespace p2sr::tests {
 		    { "takeover in Solo Co-op", test_coop },
 		    { "takeover waits for a coop run", test_coop_wait },
 		    { "takeover coop problems", test_coop_problems },
+		    { "takeover from the menu", test_from_menu },
 		};
 	}
 

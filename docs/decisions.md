@@ -24,6 +24,15 @@ each one still in force, and rewrites or drops the lines of the decisions it rep
 
 ## New entries
 
+### 2026-12-23 · maintainer · A takeover is set up before the level starts
+**Decision:** the Practice screen sets a takeover up in the main menu, for single player and Solo Co-op: whether to
+take over, the run, the point and the lead-in. Start opens the level straight into it. The run is the player's PB, the
+WR or the one picked with Compare on the chamber's board, the same choice as the splits' comparison.
+**Means:** issue 1745, `src/features/practice/takeover_card.*`. The run loader reads a chamber's points without its
+level, and what the splits compare against is one answer for every map (`RunPart::run_to_play`): the recorded partner
+plays that run too, instead of always the Board tab's or the WR. In coop a PB without both robots' demos leaves the WR.
+`docs/recorded_partner.md` and `docs/practice-takeover-plan.md` are updated.
+
 ### 2026-12-23 · maintainer · Practice is set up on the Practice screen only
 **Decision:** how a chamber is practiced is chosen in one place, the Practice screen. The boards have no button that
 starts practice with a run's player, and Practice in the challenge mode browser opens the Practice screen at the

@@ -13,11 +13,13 @@
 #include "savestates/savestates.h"
 #include "settings/session_rows.h"
 #include "settings_part.h"
+#include "text.h"
 #include "tools_part.h"
 #include "ui.h"
 
 #include <array>
 #include <cstdint>
+#include <cstring>
 #include <string>
 #include <utility>
 
@@ -100,23 +102,75 @@ namespace p2sr {
 		if( !cm::coop_map( map ) )
 			return compared_demo( map, files );
 
-		return robots.m_both ? both_demos( map, robots.m_slot, files ) : partner_run( files );
+		// a partner that is still to come plays the same run.
+		if( robots.m_both || m_client->coop( ).m_recorded_partner.slot( ) < 0 )
+			return both_demos( map, robots.m_slot, files );
+
+		return partner_run( files );
 	}
 
-	// the run the splits compare against, as the ghost picks it: while the board's PB has no demo here, the local one.
+	// as the ghost picks it, but a coop run needs both robots' demos: without them the PB leaves the WR.
+	ghost::race_t RunPart::run_to_play( const char* map ) {
+		boards::Boards&           boards     = m_client->menus( ).m_boards;
+		const timer::comparison_t comparison = m_timer.comparison( );
+
+		if( comparison == timer::comparison_t::world_record )
+			return ghost::race_t::world_record;
+
+		if( comparison == timer::comparison_t::board_run )
+			return boards.run_picked( map ) ? ghost::race_t::board_run : ghost::race_t::world_record;
+
+		if( cm::coop_map( map ) )
+			return boards.own_pair_has_demos( map ) ? ghost::race_t::board_pb : ghost::race_t::world_record;
+
+		return pb_from_board( map ) ? ghost::race_t::board_pb : ghost::race_t::local_pb;
+	}
+
+	// whether the PB on a map is the boards'. the timer knows it for the map it is on.
+	bool RunPart::pb_from_board( const char* map ) {
+		if( std::strcmp( m_client->game_state( ).m_map, map ) == 0 )
+			return m_timer.pb_from_board( );
+
+		recorded_partner::run_files_t local{ };
+		timer::board_run_t            board{ };
+
+		m_client->menus( ).m_boards.board_run( map, timer::comparison_t::personal_best, board );
+		const bool recorded = local_pb_demo( map, local ) == ghost::demo_state_t::ready;
+
+		return timer::board_pb_wins( recorded ? local.m_ticks : no_time, board.m_ticks );
+	}
+
+	void RunPart::describe_run( const char* map, timer::board_run_t& run ) {
+		const ghost::race_t race = run_to_play( map );
+		run.m_ticks              = no_time;
+
+		if( race != ghost::race_t::local_pb ) {
+			m_client->menus( ).m_boards.board_run( map, ghost::race_comparison( race ), run );
+			return;
+		}
+
+		recorded_partner::run_files_t local{ };
+
+		if( local_pb_demo( map, local ) == ghost::demo_state_t::ready ) {
+			run.m_ticks = local.m_ticks;
+			copy_text( run.m_label, "You (PB)" );
+		}
+	}
+
+	// while the board's PB has no demo here, the local one.
 	ghost::demo_state_t RunPart::compared_demo( const char* map, recorded_partner::run_files_t& files ) {
-		const ghost::race_t race = ghost::race_for( m_timer.comparison( ), m_timer.pb_from_board( ) );
+		const ghost::race_t race = run_to_play( map );
 
 		if( race == ghost::race_t::local_pb )
 			return local_pb_demo( map, files );
 
-		// a board run's.
+		// a board run's. the ghost has a download of its own, which a map that isn't loaded leaves alone.
+		boards::Boards&           boards = m_client->menus( ).m_boards;
 		char                      file[ max_store_path ]{ };
-		const ghost::demo_state_t state = ghost_demo( map, ghost::race_comparison( race ), robot_t::none, file,
-		                                              sizeof( file ) );
+		const ghost::demo_state_t state = demo_state( boards.partner_demo(
+		    map, ghost::race_comparison( race ), robot_t::none, file, sizeof( file ), &files.m_ticks ) );
 
-		files.m_path  = file;
-		files.m_ticks = race == ghost::race_t::board_pb ? m_timer.pb_ticks( ) : m_timer.compare_ticks( );
+		files.m_path = file;
 
 		if( race != ghost::race_t::board_pb || state == ghost::demo_state_t::ready )
 			return state;
@@ -126,7 +180,7 @@ namespace p2sr {
 		return local == ghost::demo_state_t::ready ? local : state;
 	}
 
-	// the partner's own run, whatever the splits compare against: the two only fit together in one run.
+	// the run the partner plays, as it read it: the two only fit together in one run.
 	ghost::demo_state_t RunPart::partner_run( recorded_partner::run_files_t& files ) const {
 		const recorded_partner::run_files_t* partner = m_client->coop( ).m_recorded_partner.run_files( );
 
@@ -142,18 +196,12 @@ namespace p2sr {
 		return ghost::demo_state_t::ready;
 	}
 
-	// both robots' demos of the run the splits compare against, the player's own first. one recorded here is a single
-	// file, which isn't read for both.
+	// both robots' demos of the run, the player's own first.
 	ghost::demo_state_t RunPart::both_demos( const char* map, std::int32_t slot,
 	                                         recorded_partner::run_files_t& files ) {
-		const ghost::race_t race = ghost::race_for( m_timer.comparison( ), m_timer.pb_from_board( ) );
-
-		if( race == ghost::race_t::local_pb )
-			return ghost::demo_state_t::no_demo;
-
 		// both are asked for at once, so they download side by side.
 		boards::Boards&           boards     = m_client->menus( ).m_boards;
-		const timer::comparison_t comparison = ghost::race_comparison( race );
+		const timer::comparison_t comparison = ghost::race_comparison( run_to_play( map ) );
 		char                      paths[ 2 ][ max_store_path ]{ };
 
 		const ghost::demo_state_t blue = demo_state(
@@ -182,11 +230,17 @@ namespace p2sr {
 			return ghost::demo_state_t::ready;
 		}
 
-		return m_timer.local_pb_ticks( ) == no_time ? ghost::demo_state_t::unknown : ghost::demo_state_t::no_demo;
+		// the timer knows of a PB without one, on the map it is on.
+		const bool loaded = std::strcmp( m_client->game_state( ).m_map, map ) == 0;
+		const bool beaten = loaded && m_timer.local_pb_ticks( ) != no_time;
+
+		return beaten ? ghost::demo_state_t::no_demo : ghost::demo_state_t::unknown;
 	}
 
 	std::uint32_t RunPart::takeover_revision( ) const {
-		return m_timer.revision( ) + m_client->menus( ).m_boards.runs_revision( ) +
+		const boards::Boards& boards = m_client->menus( ).m_boards;
+
+		return m_timer.revision( ) + boards.revision( ) + boards.runs_revision( ) +
 		       m_client->coop( ).m_recorded_partner.runs_read( );
 	}
 

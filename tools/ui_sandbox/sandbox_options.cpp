@@ -31,7 +31,8 @@ namespace p2sr::sandbox {
 		    "  --mods [id], --custom-actions [state], --viewsnaps [state], --triggers [screen]\n"
 		    "  --fullgame, --fullgame-menu [stage], --cm [imported|loading|long|play|stats|board [map]], --cm-finish "
 		    "[state]\n"
-		    "  --practice [partner [state] [orange]], --demos, --coop-lobby [screen], --session [practice] [place]\n"
+		    "  --practice [partner [state] [orange]] [takeover [state]], --demos, --coop-lobby [screen], --session "
+		    "[practice] [place]\n"
 		    "  --pause [chambers|swap|swap-off], --preflight, --chapter N, --gpu "
 		    "nvidia|amd [off|on|boost]\n"
 		    "  --loading [fullgame], --boot [stage], --switching [instant], --console [state], --chat [state], "
@@ -232,19 +233,25 @@ namespace p2sr::sandbox {
 				options.m_stats = arguments.take_word( "many" ) ? "many" : "stats";
 		}
 
-		// --practice partner [unknown | downloading | ready | no_demo | failed] [orange]
+		// --practice [partner [state] [orange]] [takeover [state]], a state being unknown, downloading, ready, no_demo
+		// or failed.
 		void read_practice( options_t& options, arguments_t& arguments ) {
 			options.m_practice = true;
 
-			if( !arguments.take_word( "partner" ) )
-				return;
+			if( arguments.take_word( "partner" ) ) {
+				options.m_practice_partner = "downloading";
+				arguments.take_one_of( { "unknown", "downloading", "ready", "no_demo", "failed" },
+				                       options.m_practice_partner );
 
-			options.m_practice_partner = "downloading";
-			arguments.take_one_of( { "unknown", "downloading", "ready", "no_demo", "failed" },
-			                       options.m_practice_partner );
+				if( arguments.take_word( "orange" ) )
+					options.m_practice_partner += " orange";
+			}
 
-			if( arguments.take_word( "orange" ) )
-				options.m_practice_partner += " orange";
+			if( arguments.take_word( "takeover" ) ) {
+				options.m_practice_takeover = "ready";
+				arguments.take_one_of( { "unknown", "downloading", "ready", "no_demo", "failed" },
+				                       options.m_practice_takeover );
+			}
 		}
 
 		// --loading [fullgame]: fullgame shows a run's time on it.

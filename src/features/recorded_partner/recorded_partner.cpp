@@ -186,7 +186,7 @@ namespace p2sr::recorded_partner {
 	}
 
 	// the partner for one map of the session, its run chosen as for the
-	// first: the Board tab's, else the WR.
+	// first: the one the splits compare against.
 	bool RecordedPartner::arm_map( const char* map ) {
 		drop( );
 		copy_text( m_map, sizeof( m_map ), map );

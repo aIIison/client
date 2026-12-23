@@ -127,6 +127,11 @@ namespace p2sr {
 		void          partner_run( const char* map, practice::partner_run_t& run );
 		std::uint32_t partner_revision( ) const;
 
+		// its Takeover block.
+		practice::takeover_actions_t practice_takeover_actions( ) const;
+		bool                         takeover_offered( ) const;
+		void                         takeover_run( const char* map, bool partner, practice::takeover_run_t& run );
+
 		// -- the pause menu (menus_pause.cpp) --
 
 		bool                          start_pause( );

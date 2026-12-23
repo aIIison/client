@@ -117,7 +117,7 @@ namespace p2sr::sandbox {
 				std::printf( "the Fullgame screen couldn't start\n" );
 		}
 		else if( m_options.m_practice ) {
-			if( !m_practice.start( m_options.m_badge, m_options.m_practice_partner ) )
+			if( !m_practice.start( m_options.m_badge, m_options.m_practice_partner, m_options.m_practice_takeover ) )
 				std::printf( "the Practice screen couldn't start\n" );
 		}
 		else if( m_options.m_demos ) {
