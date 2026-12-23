@@ -511,8 +511,9 @@ namespace p2sr::tests {
 				return false;
 
 			// upstream moved on: doors only (tramride's two maps were dropped), at 2000.
-			fake_github_t github = make_github( "2222222222222222222222222222222222222222", "1970-01-01T00:33:20Z",
-			                                    { { "portal2/coop/doors.cfg", read_text( trigger_fixture( "doors.cfg" ) ) } } );
+			fake_github_t github =
+			    make_github( "2222222222222222222222222222222222222222", "1970-01-01T00:33:20Z",
+			                 { { "portal2/coop/doors.cfg", read_text( trigger_fixture( "doors.cfg" ) ) } } );
 			return downloads_newer( root, github, user_file, user_text ) && asks_once_a_day( root, github ) &&
 			       keeps_newer_download( root, github ) && takes_later_shipped( root, github, user_file, user_text );
 		}
