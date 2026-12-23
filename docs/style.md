@@ -250,8 +250,8 @@ Use these instead of writing the steps out; `src/features/menus/menu_screen.cpp`
   Commands for tests only come after the `test_mode( )` check.
 - Parse arguments strictly and reject bad input rather than coercing it.
 - All output goes through `console_print( "[p2sr] ...\n" )`:
-  lowercase after the tag, printf-style formatting, ending in `\n`. Text from worker threads is
-  queued and printed on the main thread.
+  lowercase after the tag, printf-style formatting, ending in `\n`. Text from other threads is
+  queued, and the main thread prints it at the start of its next frame.
 - A player sees only errors, a feature that went off and why, and the answer to a command they
   ran (`p2sr_status` and the `p2sr_*` commands). Status chatter, per-event traces and debug
   detail go through `console_detail( ... )` (or `console_detail_line` as a print callback),
