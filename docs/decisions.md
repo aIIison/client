@@ -29,6 +29,14 @@ each one still in force, and rewrites or drops the lines of the decisions it rep
 the HUD's angles. Practice shows them in full, and the snap keeps the full angles in both (#1760).
 **Means:** `Viewsnaps::recorded_from_text` makes the text for the notification and the panel.
 
+### 2026-12-23 · maintainer · Debug commands show no live gameplay in Run mode
+**Decision:** a moderator (betsruner) asked for it and the maintainer approved it: in Run mode no debug command shows
+what the game or the player is doing, and the UI's test command can't act on a screen in a player's game.
+**Means:** issue 1761. It narrows the entry of 2026-12-10 on the Run badge, which let every command that only prints
+keep working: those that print live gameplay are refused like the ones that change something, and a switch to Run ends
+their logs. A test launch, never legal, may still print there. `p2sr_ui_probe` only reports outside test launches.
+`docs/testing.md` and `docs/verification.md` are updated.
+
 ### 2026-12-23 · maintainer · A takeover is set up before the level starts
 **Decision:** the Practice screen sets a takeover up in the main menu, for single player and Solo Co-op: whether to
 take over, the run, the point and the lead-in. Start opens the level straight into it. The run is the player's PB, the

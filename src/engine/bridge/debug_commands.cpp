@@ -1,3 +1,4 @@
+#include "callback.h"
 #include "console.h"
 #include "coop_logic.h"
 #include "debug_commands.h"
@@ -15,8 +16,8 @@
 #include <string_view>
 
 // the p2sr_debug_* console commands: checks for the world drawing, the events, the game options and the coop code,
-// run by hand or by the test scripts. the ones that only print work in every mode; the ones that change something
-// (drawing, driving or moving a player) ask the development gate first, which refuses them in Run mode.
+// run by hand or by the test scripts. the ones that change something or print live gameplay ask the development gate
+// first, which refuses them in Run mode; the binds, the aliases and the video mode print in every mode.
 
 namespace p2sr {
 	namespace {
@@ -291,6 +292,25 @@ namespace p2sr {
 		return !m_gate || m_gate( m_gate_context, command );
 	}
 
+	bool DebugCommands::readable( const char* command ) const {
+		return m_test_launch || allowed( command );
+	}
+
+	bool DebugCommands::follow_mode( ) noexcept {
+		return m_bridge.m_events->add_listener< mode_changed_event_t >(
+		    member_callback< &DebugCommands::on_mode_changed >, this );
+	}
+
+	// in a test launch too, where they can be turned on again.
+	void DebugCommands::on_mode_changed( const mode_changed_event_t& event ) {
+		if( event.m_mode != run_mode_t::run || ( !m_event_level && !m_pause_trace ) )
+			return;
+
+		set_events( 0 );
+		set_pause_trace( false );
+		console_print( "[p2sr] run mode: p2sr_debug_events and p2sr_debug_pause_trace are off\n" );
+	}
+
 	void P2SR_CDECL DebugCommands::TeleportCommand( const sdk::CCommand& command ) {
 		EngineBridge* bridge = EngineBridge::m_instance;
 		if( !bridge || !bridge->m_debug.allowed( "p2sr_debug_teleport" ) )
@@ -340,23 +360,33 @@ namespace p2sr {
 		return true;
 	}
 
-	// prints where both players are on the server; with a player and a tick
-	// count, makes that player walk forward for that many ticks.
-	void P2SR_CDECL DebugCommands::DriveCommand( const sdk::CCommand& command ) {
-		EngineBridge* bridge = EngineBridge::m_instance;
-		if( !bridge )
-			return;
-
-		// where both are; without arguments, that is all.
+	// where both players are on the server.
+	void DebugCommands::print_places( ) const {
 		for( std::int32_t number = 0; number < 2; ++number ) {
-			const player_state_t& player = bridge->m_server_players[ number ];
+			const player_state_t& player = m_bridge.m_server_players[ number ];
 			console_print( "[p2sr] p2sr_debug_drive: player %d known %d at %.1f %.1f %.1f\n", number,
 			               player.m_known ? 1 : 0, static_cast< double >( player.m_position.m_x ),
 			               static_cast< double >( player.m_position.m_y ),
 			               static_cast< double >( player.m_position.m_z ) );
 		}
+	}
 
-		if( command.ArgC( ) == 1 || !bridge->m_debug.allowed( "p2sr_debug_drive" ) )
+	// prints where both players are; with a player and a tick count, makes
+	// that player walk forward for that many ticks.
+	void P2SR_CDECL DebugCommands::DriveCommand( const sdk::CCommand& command ) {
+		EngineBridge* bridge = EngineBridge::m_instance;
+		if( !bridge )
+			return;
+
+		// asked before anything is printed.
+		const DebugCommands& debug = bridge->m_debug;
+		const bool           asks  = command.ArgC( ) == 1;
+		if( asks ? !debug.readable( "p2sr_debug_drive" ) : !debug.allowed( "p2sr_debug_drive" ) )
+			return;
+
+		debug.print_places( );
+
+		if( asks )
 			return;
 
 		// driving one is a cheat.
@@ -385,6 +415,9 @@ namespace p2sr {
 	// centre, and the centre's ray should start near the eye.
 	void P2SR_CDECL DebugCommands::ProjectCommand( const sdk::CCommand& ) {
 		EngineBridge* bridge = EngineBridge::m_instance;
+		if( bridge && !bridge->m_debug.readable( "p2sr_debug_project" ) )
+			return;
+
 		view_matrix_t matrix{ };
 		float         width  = 0;
 		float         height = 0;
@@ -511,7 +544,12 @@ namespace p2sr {
 			return;
 		}
 
-		bridge->m_debug.set_events( std::atoi( command.Arg( 1 ) ) );
+		// off works in every mode.
+		const int level = std::atoi( command.Arg( 1 ) );
+		if( level > 0 && !bridge->m_debug.readable( "p2sr_debug_events" ) )
+			return;
+
+		bridge->m_debug.set_events( level );
 	}
 
 	// p2sr_debug_pause_trace: what runs while the game is paused, one
@@ -519,19 +557,28 @@ namespace p2sr {
 	// tick for tick.
 	void P2SR_CDECL DebugCommands::PauseTraceCommand( const sdk::CCommand& command ) {
 		EngineBridge* bridge = EngineBridge::m_instance;
-		if( !bridge || !bridge->m_events )
+		if( !bridge )
 			return;
 
+		// off works in every mode.
 		const bool on = command.ArgC( ) < 2 || std::atoi( command.Arg( 1 ) ) != 0;
-		if( on == bridge->m_debug.m_pause_trace )
+		if( on && !bridge->m_debug.readable( "p2sr_debug_pause_trace" ) )
 			return;
 
-		bridge->m_debug.m_pause_trace = on;
+		bridge->m_debug.set_pause_trace( on );
+	}
+
+	void DebugCommands::set_pause_trace( bool on ) {
+		Events* const events = m_bridge.m_events;
+		if( !events || on == m_pause_trace )
+			return;
+
+		m_pause_trace = on;
 
 		if( on )
-			bridge->m_events->add_listener< frame_event_t >( &pause_trace_frame, &bridge->m_debug.m_pause_trace );
+			events->add_listener< frame_event_t >( &pause_trace_frame, &m_pause_trace );
 		else
-			bridge->m_events->remove_listeners( &bridge->m_debug.m_pause_trace );
+			events->remove_listeners( &m_pause_trace );
 	}
 
 	void DebugCommands::pause_trace_frame( void*, const frame_event_t& event ) {
@@ -662,10 +709,17 @@ namespace p2sr {
 	void DebugCommands::stop( ) {
 		m_drive = { };
 		set_events( 0 );
+		set_pause_trace( false );
+
+		if( m_bridge.m_events )
+			m_bridge.m_events->remove_listeners( this );
 	}
 
 	void P2SR_CDECL DebugCommands::CoopCommand( const sdk::CCommand& ) {
 		EngineBridge* bridge = EngineBridge::m_instance;
+		if( bridge && !bridge->m_debug.readable( "p2sr_debug_coop" ) )
+			return;
+
 		if( !bridge || !bridge->m_engine_client ) {
 			console_print( "[p2sr] p2sr_debug_coop: the engine client isn't there\n" );
 			return;
@@ -726,23 +780,29 @@ namespace p2sr {
 		if( !bridge )
 			return;
 
-		// reading a slot is development; -1 stops in every mode.
+		// off works in every mode, and prints nothing of the player.
 		const std::string_view text = command.ArgC( ) == 2 ? command.Arg( 1 ) : "";
 		if( text == "-1" ) {
 			bridge->m_guest.read_slot( -1 );
+			console_print( "[p2sr] p2sr_debug_client_player: off\n" );
+			return;
 		}
-		else if( text == "0" || text == "1" ) {
-			if( !bridge->m_debug.allowed( "p2sr_debug_client_player" ) )
-				return;
 
-			bridge->m_guest.read_slot( text[ 0 ] - '0' );
-		}
-		else if( command.ArgC( ) != 1 ) {
+		const bool slot = text == "0" || text == "1";
+		if( !slot && command.ArgC( ) != 1 ) {
 			console_print( "[p2sr] usage: p2sr_debug_client_player [-1|0|1]\n" );
 			return;
 		}
 
-		bridge->m_debug.print_client_player( );
+		// reading a slot changes what the client sees; without one it only prints.
+		const DebugCommands& debug = bridge->m_debug;
+		if( slot ? !debug.allowed( "p2sr_debug_client_player" ) : !debug.readable( "p2sr_debug_client_player" ) )
+			return;
+
+		if( slot )
+			bridge->m_guest.read_slot( text[ 0 ] - '0' );
+
+		debug.print_client_player( );
 	}
 
 	void DebugCommands::print_client_player( ) const {

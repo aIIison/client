@@ -429,7 +429,8 @@ namespace p2sr {
 
 		// Run mode refuses development commands, and one left on from practice marks the run.
 		m_run_mode.set_development_source( run_callback< &RunPart::development_on >, m_client );
-		m_client->game( ).m_engine.set_development_gate( run_callback< &RunPart::allow_development >, m_client );
+		m_client->game( ).m_engine.set_development_gate( run_callback< &RunPart::allow_development >, m_client,
+		                                                 m_client->test_mode( ) );
 	}
 
 	bool RunPart::development_on( ) const {
