@@ -7,6 +7,15 @@
 
 namespace p2sr {
 
+	namespace {
+		// a key's press or release, not a mouse move or an analog value.
+		bool of_key( const sdk::InputEvent& event ) noexcept {
+			return event.m_nType == sdk::InputEvent::button_pressed ||
+			       event.m_nType == sdk::InputEvent::button_double_clicked ||
+			       event.m_nType == sdk::InputEvent::button_released;
+		}
+	}
+
 	KeyReleases* KeyReleases::m_instance{ };
 
 	KeyReleases::~KeyReleases( ) {
@@ -64,22 +73,18 @@ namespace p2sr {
 
 		sdk::InputEvent* events = count > 0 ? const_cast< sdk::InputEvent* >( input->GetEventData( ) ) : nullptr;
 		for( int index = 0; events && index < count; ++index ) {
+			sdk::InputEvent& event = events[ index ];
+			if( !of_key( event ) )
+				continue;
+
 			// a taken key's press and release become those of no key, before
 			// anything else (the game, the releases below) reads them.
-			const int type = events[ index ].m_nType;
+			const bool pressed = event.m_nType != sdk::InputEvent::button_released;
+			if( releases->m_filter && releases->m_filter( releases->m_filter_context, event.m_nData, pressed ) )
+				event.m_nData = 0;
 
-			if( releases->m_filter &&
-			    ( type == sdk::InputEvent::button_pressed || type == sdk::InputEvent::button_double_clicked ||
-			      type == sdk::InputEvent::button_released ) &&
-			    releases->m_filter( releases->m_filter_context, events[ index ].m_nData,
-			                        type != sdk::InputEvent::button_released ) )
-				events[ index ].m_nData = 0;
-
-			const bool key = type == sdk::InputEvent::button_pressed ||
-			                 type == sdk::InputEvent::button_double_clicked || type == sdk::InputEvent::button_released;
-			if( key && releases->m_count < releases->m_keys.size( ) )
-				releases->m_keys[ releases->m_count++ ] = { events[ index ].m_nData,
-				                                            type != sdk::InputEvent::button_released };
+			if( releases->m_count < releases->m_keys.size( ) )
+				releases->m_keys[ releases->m_count++ ] = { event.m_nData, pressed };
 		}
 	}
 

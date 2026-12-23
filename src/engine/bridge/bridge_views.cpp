@@ -10,6 +10,19 @@
 // each player's view: angles, eye, crosshair and the world overlay's projection.
 
 namespace p2sr {
+	namespace {
+		// for act_for: context is the angles.
+		bool set_angles( sdk::IVEngineClient& engine, void* context ) {
+			engine.SetViewAngles( &static_cast< const vector_t* >( context )->m_x );
+			return true;
+		}
+
+		bool get_angles( sdk::IVEngineClient& engine, void* context ) {
+			engine.GetViewAngles( &static_cast< vector_t* >( context )->m_x );
+			return true;
+		}
+	}
+
 	screen_frame_t* EngineBridge::SceneFrame( void* context, const screen_view_t& area ) {
 		// one projection a frame, for its first 3D view; in split screen one
 		// per player's view, each into its own part of the screen.
@@ -103,7 +116,8 @@ namespace p2sr {
 	// only player 0 is acted for.
 	bool EngineBridge::act_for( std::int32_t player, bool ( *act )( sdk::IVEngineClient& engine, void* context ),
 	                            void*        context ) noexcept {
-		if( m_hooks_removed || !m_engine_client || !m_engine_client->IsInGame( ) || player < 0 || player > 1 )
+		const bool in_game = !m_hooks_removed && m_engine_client && m_engine_client->IsInGame( );
+		if( !in_game || player < 0 || player > 1 )
 			return false;
 
 		sdk::IVEngineClient& engine = *m_engine_client;
@@ -119,58 +133,43 @@ namespace p2sr {
 	}
 
 	bool EngineBridge::set_view_angles( std::int32_t player, const vector_t& angles ) noexcept {
-		return act_for(
-		    player,
-		    []( sdk::IVEngineClient& engine, void* context ) {
-			    engine.SetViewAngles( &static_cast< const vector_t* >( context )->m_x );
-			    return true;
-		    },
-		    const_cast< vector_t* >( &angles ) );
+		return act_for( player, &set_angles, const_cast< vector_t* >( &angles ) );
 	}
 
 	bool EngineBridge::client_view( std::int32_t player, vector_t& angles ) noexcept {
-		return act_for(
-		    player,
-		    []( sdk::IVEngineClient& engine, void* context ) {
-			    engine.GetViewAngles( &static_cast< vector_t* >( context )->m_x );
-			    return true;
-		    },
-		    &angles );
+		return act_for( player, &get_angles, &angles );
+	}
+
+	bool EngineBridge::ReadSentAngles( sdk::IVEngineClient& engine, void* context ) {
+		const auto& own    = *static_cast< sent_angles_t* >( context );
+		const void* entity = own.m_bridge->client_entity( engine.GetLocalPlayer( ) );
+		if( !entity )
+			return false;
+
+		// sent as 0 to 360; a view's pitch is -90 to 90.
+		const client_fields_t& fields = own.m_bridge->m_client_fields;
+		*own.m_angles                 = { std::remainder( fields.m_eye_pitch.of( entity ), 360.0f ),
+		                                  std::remainder( fields.m_eye_yaw.of( entity ), 360.0f ), 0.0f };
+
+		return true;
 	}
 
 	bool EngineBridge::sent_eye_angles( std::int32_t player, vector_t& angles ) noexcept {
-		struct ask_t {
-			EngineBridge* m_bridge;
-			vector_t*     m_angles;
-		} ask{ this, &angles };
-
 		if( !m_client_fields.m_eye_pitch.known( ) || !m_client_fields.m_eye_yaw.known( ) )
 			return false;
 
-		return act_for(
-		    player,
-		    []( sdk::IVEngineClient& engine, void* context ) {
-			    const ask_t& own    = *static_cast< ask_t* >( context );
-			    const void*  entity = own.m_bridge->client_entity( engine.GetLocalPlayer( ) );
-			    if( !entity )
-				    return false;
-
-			    // sent as 0 to 360; a view's pitch is -90 to 90.
-			    *own.m_angles = { std::remainder( own.m_bridge->m_client_fields.m_eye_pitch.of( entity ), 360.0f ),
-			                      std::remainder( own.m_bridge->m_client_fields.m_eye_yaw.of( entity ), 360.0f ),
-			                      0.0f };
-
-			    return true;
-		    },
-		    &ask );
+		sent_angles_t ask{ this, &angles };
+		return act_for( player, &ReadSentAngles, &ask );
 	}
 
 	bool EngineBridge::drawn_view( std::int32_t player, vector_t& eye, vector_t& angles ) const noexcept {
+		const bool in_game = !m_hooks_removed && m_engine_client && m_engine_client->IsInGame( );
+		if( !in_game || m_engine_client->GetActiveSplitScreenPlayerSlot( ) != player )
+			return false;
+
 		view_matrix_t matrix{ };
 		float         width{ }, height{ };
-
-		if( m_hooks_removed || !m_engine_client || !m_engine_client->IsInGame( ) ||
-		    m_engine_client->GetActiveSplitScreenPlayerSlot( ) != player || !view( matrix, width, height ) )
+		if( !view( matrix, width, height ) )
 			return false;
 
 		return view_from_matrix( matrix, eye, angles );
@@ -183,9 +182,9 @@ namespace p2sr {
 		// the same player as the game state's (update_game_state): the
 		// client's entity where the server's isn't read, and a demo's
 		// recording player, the client's local one while it plays.
-		const game_state_t& state = *m_game_state;
-		if( state.m_demo_playback || m_client_view_slot >= 0 ||
-		    ( state.m_coop_role == coop_role_t::guest && !m_server_active ) ) {
+		const game_state_t& state     = *m_game_state;
+		const bool          no_server = state.m_coop_role == coop_role_t::guest && !m_server_active;
+		if( state.m_demo_playback || m_client_view_slot >= 0 || no_server ) {
 			const std::int32_t local = m_client_view_slot >= 0 ? m_client_view_slot + 1
 			                                                   : m_engine_client->GetLocalPlayer( );
 
@@ -197,8 +196,8 @@ namespace p2sr {
 			return true;
 		}
 
-		sdk::CBasePlayer* entity = m_server_active ? player_entity( state.m_splitscreen ? controlled_slot( ) : 0 )
-		                                           : nullptr;
+		const std::int32_t slot   = state.m_splitscreen ? controlled_slot( ) : 0;
+		sdk::CBasePlayer*  entity = m_server_active ? player_entity( slot ) : nullptr;
 		if( !entity )
 			return false;
 
@@ -240,7 +239,8 @@ namespace p2sr {
 		// seen in this frame or the one before: the views are drawn after
 		// the frame event, so a view gone from the screen drops a frame late.
 		const view_centre_t& centre = m_view_centres[ slot ];
-		if( centre.m_frame == ~std::uint64_t{ } || centre.m_frame > m_frame || m_frame - centre.m_frame > 1 )
+		const bool           seen   = centre.m_frame != ~std::uint64_t{ } && centre.m_frame <= m_frame;
+		if( !seen || m_frame - centre.m_frame > 1 )
 			return false;
 
 		x = centre.m_x;

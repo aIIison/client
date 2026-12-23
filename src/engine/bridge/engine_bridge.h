@@ -840,6 +840,12 @@ namespace p2sr {
 		void add_problem( const char* text ) noexcept;
 		void set_state( bridge_state_t state ) noexcept;
 
+		// print_status' line of the events that can't fire right now.
+		void print_events_off( print_fn_t print, void* context ) const;
+
+		// the local player's Steam ID from its player info; context is the bridge.
+		static std::uint64_t PlayerInfoSteamId( const void* context );
+
 		// bridge_install.cpp: install_game_thread and its steps, in their order.
 		void install_game_thread( );
 		void connect_game( );
@@ -872,6 +878,15 @@ namespace p2sr {
 			m_hooked[ static_cast< std::size_t >( event ) ] = true;
 		}
 
+		bool hooked( event_t event ) const noexcept {
+			return m_hooked[ static_cast< std::size_t >( event ) ];
+		}
+
+		// the bridge for a hook to work with; null once the hooks are out.
+		static EngineBridge* active( ) noexcept {
+			return m_instance && !m_instance->m_hooks_removed ? m_instance : nullptr;
+		}
+
 		// bridge_demos.cpp
 		void install_demo_recorder( );
 
@@ -887,16 +902,27 @@ namespace p2sr {
 		void start_pending_challenge( bool at_menu );
 		void draw_overlay_without_views( );
 		void savestate_frame( bool in_map );
+		struct savestate_trackers_t;
+		void savestate_loaded( const savestate_trackers_t& trackers );
+		void trace_frame( );
+		void start_level( bool connected, bool in_game, bool loading );
+		void on_stage( int stage );
 		void wait_for_guest( bool online, sdk::INetChannelInfo* guest, SavestateService::frame_t& frame );
 		void refresh_state( bool connected, bool in_game, bool loading );
+		void refresh_players( bool in_game, bool two_players );
 		void release_held_buttons( );
 
 		// unkept_only: only those a savestate load didn't keep held.
-		std::size_t  release_buttons( bool unkept_only );
-		void         on_game_frame( );
-		void         sample_players( std::int32_t tick );
-		void         sample_crouch_fly( std::int32_t number, sdk::CBasePlayer* player, std::int32_t tick );
-		void         apply_cm_timer( const cm_timer_change_t& change );
+		std::size_t release_buttons( bool unkept_only );
+		void        on_game_frame( );
+		void        sample_players( std::int32_t tick );
+		void        sample_crouch_fly( std::int32_t number, sdk::CBasePlayer* player, std::int32_t tick );
+		void        apply_cm_timer( const cm_timer_change_t& change );
+
+		// whether the run ends as player touches the end flags, and its timer's stop.
+		bool run_ended( std::int32_t player ) const noexcept;
+		void finish_cm_timer( );
+
 		std::int32_t current_tick( ) const noexcept;
 		bool         challenge_mode( ) const noexcept;
 
@@ -906,8 +932,26 @@ namespace p2sr {
 		// server entities; only valid inside a server call (GameFrame, an
 		// input, a touch), while the server runs.
 		sdk::CBasePlayer* player_entity( std::int32_t number ) const noexcept;
-		std::int32_t      player_number( const void* entity ) const noexcept;
-		float             seconds_taken( ) const noexcept;
+
+		// sent_eye_angles' question to act_for, and what answers it.
+		struct sent_angles_t {
+			EngineBridge* m_bridge;
+			vector_t*     m_angles;
+		};
+
+		static bool ReadSentAngles( sdk::IVEngineClient& engine, void* context );
+
+		// whether this process runs the server and its entities may be used.
+		bool server_here( ) const noexcept;
+
+		// the server's globals for reading entities; null when not server_here( ).
+		const sdk::server_globals_t* readable_server( ) const noexcept;
+
+		// whether an entity's fields can be found by name on this build.
+		bool entity_fields_known( ) const noexcept;
+
+		std::int32_t player_number( const void* entity ) const noexcept;
+		float        seconds_taken( ) const noexcept;
 
 		// the networked fields a coop guest reads from client entities, as
 		// offsets into the entity; -1 where the client has none.
@@ -1151,10 +1195,22 @@ namespace p2sr {
 			sdk::entity_field_t< std::uint8_t > m_linkage;  // CWeaponPortalgun m_iPortalLinkageGroupID
 		};
 
+		// what portal_fields reads of each class. weapon_of: -1 without a weapon.
+		std::int32_t weapon_of( sdk::CBasePlayer* player ) const noexcept;
+		void         read_portal( sdk::CBaseEntity* entity, server_entity_t& found ) const noexcept;
+		void         read_portal_gun( sdk::CBaseEntity* entity, server_entity_t& found ) const noexcept;
+
 		void                         portal_fields( sdk::CBaseEntity* entity, server_entity_t& found ) const noexcept;
 		mutable portal_fields_t      m_portal_fields;
 		mutable gun_fields_t         m_gun_fields;
 		mutable entity_field_cache_t m_entity_fields;  // server_entity_field's
+
+		// what paint_at says where there is no gel; the gels are numbered below it.
+		static constexpr std::int32_t no_gel{ 4 };
+
+		// the gel with the most texels in m_paint_colors, as the player's
+		// movement picks it; no_gel without one.
+		std::int32_t most_painted( ) const noexcept;
 
 		// paint_at's texels: the engine grows it, and it is kept so a query
 		// allocates only when an area has more texels than any before.

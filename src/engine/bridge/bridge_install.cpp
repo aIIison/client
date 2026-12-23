@@ -15,9 +15,19 @@ namespace p2sr {
 		// the events only the server sees: a coop guest of a stock host
 		// can't fire them.
 		constexpr bool server_only( event_t event ) noexcept {
-			return event == event_t::player_spawn || event == event_t::cm_timer_start ||
-			       event == event_t::cm_timer_stop || event == event_t::entity_input ||
-			       event == event_t::portal_placed || event == event_t::cm_flags || event == event_t::crouch_fly;
+			switch( event ) {
+			case event_t::player_spawn:
+			case event_t::cm_timer_start:
+			case event_t::cm_timer_stop:
+			case event_t::entity_input:
+			case event_t::portal_placed:
+			case event_t::cm_flags:
+			case event_t::crouch_fly:
+				return true;
+
+			default:
+				return false;
+			}
 		}
 	}
 

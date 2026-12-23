@@ -36,12 +36,14 @@ namespace p2sr {
                                         operand.operand< std::uint8_t >( -1 ) == 0xa1 );
 		auto*         recorder = loads ? operand.to< Address >( ).to< sdk::CDemoRecorder* >( ) : nullptr;
 
+		// a real recorder's vtable has the engine's RTTI in front of it.
 		void** methods = vmt_of( recorder );
 		if( !methods || !m_modules.m_engine.contains( Address{ methods[ -1 ] } ) ) {
 			add_problem( "engine bridge: the demo recorder wasn't found; demo_start and demo_stop are off" );
 			return;
 		}
 
+		// the originals first: a hook can be called as soon as it is in.
 		void** start_slot = recorder->StartRecordingSlot( );
 		void** stop_slot  = recorder->StopRecordingSlot( );
 		void** state_slot = recorder->SetSignonStateSlot( );
@@ -52,6 +54,7 @@ namespace p2sr {
 		m_original_set_signon_state.store( reinterpret_cast< set_signon_state_fn_t >( *state_slot ),
 		                                   std::memory_order_release );
 
+		// all three or none.
 		if( !m_start_recording.install( start_slot, reinterpret_cast< void* >( &StartRecording ) ) ||
 		    !m_stop_recording.install( stop_slot, reinterpret_cast< void* >( &StopRecording ) ) ||
 		    !m_set_signon_state.install( state_slot, reinterpret_cast< void* >( &SetSignonState ) ) ) {
@@ -80,8 +83,11 @@ namespace p2sr {
 	}
 
 	bool EngineBridge::start_recording( const char* path ) {
+		if( !path || !path[ 0 ] )
+			return false;
+
 		sdk::IBaseClientDLL* base_client = m_interfaces.base_client( );
-		if( !path || !path[ 0 ] || !m_demo_recorder || m_hooks_removed || !base_client )
+		if( !m_demo_recorder || m_hooks_removed || !base_client )
 			return false;
 
 		// the checks and calls of the engine's DemoRecord, in its order
@@ -95,6 +101,7 @@ namespace p2sr {
 		if( folder.empty( ) || folder.size( ) >= sizeof( m_demo_folder ) || !allow_writes_to( folder.c_str( ) ) )
 			return false;
 
+		// the client may refuse, and says why.
 		char refusal[ 260 ]{ };
 
 		if( !base_client->CanRecordDemo( refusal, sizeof( refusal ) ) ) {
@@ -154,8 +161,8 @@ namespace p2sr {
 		if( m_save_redirect.installed( ) )
 			return true;
 
-		if( !run_saves || !run_saves[ 0 ] || std::strlen( run_saves ) >= sizeof( m_run_save_folder ) ||
-		    !file_system( ) ) {
+		const bool fits = run_saves && run_saves[ 0 ] && std::strlen( run_saves ) < sizeof( m_run_save_folder );
+		if( !fits || !file_system( ) ) {
 			add_problem( "engine bridge: the file system wasn't found; run saves are off" );
 			return false;
 		}
@@ -233,11 +240,13 @@ namespace p2sr {
 		m_original_set_signon_state.load( std::memory_order_acquire )( self, state );
 
 		EngineBridge* bridge = m_instance;
-		if( bridge && !bridge->m_hooks_removed && self == bridge->m_demo_recorder )
-			bridge->m_demo_recorder_data.signon_state( state, self->IsRecording( ) );
+		if( !bridge || bridge->m_hooks_removed || self != bridge->m_demo_recorder )
+			return;
 
-		if( bridge && !bridge->m_hooks_removed && self == bridge->m_demo_recorder && state == sdk::signon_state_full &&
-		    bridge->m_demo_waiting && self->IsRecording( ) ) {
+		bridge->m_demo_recorder_data.signon_state( state, self->IsRecording( ) );
+
+		// the full update a recording waited for: its first tick.
+		if( state == sdk::signon_state_full && bridge->m_demo_waiting && self->IsRecording( ) ) {
 			bridge->m_demo_waiting = false;
 			bridge->m_events->dispatch( demo_start_event_t{ bridge->m_demo_name, bridge->recording_first_tick( ) } );
 		}
