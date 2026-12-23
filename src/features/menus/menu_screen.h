@@ -7,6 +7,7 @@
 #include "menu_model.h"
 #include "store.h"
 #include "ui.h"
+#include "ui_bind.h"
 #include "screen_shared.h"
 
 #include <array>
@@ -183,6 +184,11 @@ namespace p2sr::menu {
 			char         m_text[ 48 ];
 			bool         m_on;
 		};
+
+		// install( )'s steps.
+		void add_settings( Config& config );
+		bool bind_model( );
+		void bind_events( model_binder_t& bind );
 
 		void publish( );
 		void set_focus( std::int32_t focus );

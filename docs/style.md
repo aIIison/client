@@ -151,6 +151,20 @@ namespace p2sr {
   `static_assert` that keeps the two in sync. Each row also records whether the feature is
   allowed in **Run mode**.
 
+### Shared helpers
+Use these instead of writing the steps out; `src/features/menus/menu_screen.cpp` shows both.
+- **Binding a screen's model:** `model_binder_t` (`ui_bind.h`), one line per value, list and event.
+  It takes the type and size from the member, and `m_bound` says at the end whether all of it worked.
+  `also( )` adds the result of something that binds itself, or of a text buffer reached through a
+  pointer (`ui.bind_text`).
+  ```cpp
+  model_binder_t bind{ ui, m_model, this };  // this: the events' context
+  bind.value( "focus", m_focus );
+  bind.list( "recent", recent_fields, m_view.m_recent.data( ), m_view.m_recent_count );
+  bind.also( m_badge.bind( ui, m_model ) );
+  ```
+- **A setting that may exist already:** `m_start = find_or_add( config, info );` (`find_or_add.h`).
+  A place that treats "found" differently from "added" keeps its own code.
 ### Hooks and memory
 - Use the RAII primitives in `util/memory/hook.h` (`VmtHook`, `CallSitePatch`, `BytePatch`):
   non-copyable, self-removing, and verified on write. "A later owner wins": never overwrite bytes

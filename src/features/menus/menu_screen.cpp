@@ -2,6 +2,7 @@
 
 #include "clock.h"
 #include "cm_maps.h"
+#include "find_or_add.h"
 #include "screen_input.h"
 #include "text.h"
 #include "version.h"
@@ -51,27 +52,8 @@ namespace p2sr::menu {
 			m_sources.m_unix_time = &unix_time;
 		std::snprintf( m_version, sizeof( m_version ), "v%s", version( ) );
 
-		// the chamber Continue offers lives in the config, so it survives restarts.
-		if( Config* config = m_sources.m_config ) {
-			m_last_chamber = config->find( last_chamber_setting );
-			if( m_last_chamber == invalid_setting )
-				m_last_chamber =
-				    config->add( { last_chamber_setting, "client", "Menu", "Last chamber",
-				                   "The challenge mode chamber the main menu's Continue resumes.", setting_type_t::text,
-				                   0.0, 0.0, 0.0, "", nullptr, 0, setting_store_t::state } );
-			m_cycle_pictures = config->find( cycle_pictures_setting );
-			if( m_cycle_pictures == invalid_setting )
-				m_cycle_pictures = config->add( { cycle_pictures_setting, "client", "Menu", "Cycle chamber pictures",
-				                                  "The main menu's background drifts slowly through the chamber "
-				                                  "pictures; off keeps one still picture.",
-				                                  setting_type_t::toggle, 1.0, 0.0, 1.0, nullptr } );
-			m_import_offered = config->find( import_offered_setting );
-			if( m_import_offered == invalid_setting )
-				m_import_offered =
-				    config->add( { import_offered_setting, "client", "Menu", "Import offered",
-				                   "The main menu showed the first start's import offer.", setting_type_t::toggle, 0.0,
-				                   0.0, 1.0, nullptr, nullptr, 0, setting_store_t::state } );
-		}
+		if( m_sources.m_config )
+			add_settings( *m_sources.m_config );
 
 		if( Events* events = m_sources.m_events ) {
 			events->add_listener< map_loaded_event_t >( &on_map_loaded, this );
@@ -84,60 +66,85 @@ namespace p2sr::menu {
 		if( m_model == invalid_model )
 			return false;
 
-		// the type behind the Continue card's numbers and the two lists.
-		const auto text = [ & ]( const char* name, char* buffer, std::size_t size ) {
-			return ui.bind_text( m_model, name, buffer, size );
-		};
-		menu_view_t& view = m_view;
-		bool bound = ui.bind_integer( m_model, "focus", &m_focus ) && ui.bind_integer( m_model, "mode", &m_mode ) &&
-		             ui.bind_toggle( m_model, "confirm_quit", &m_confirm_quit ) &&
-		             ui.bind_toggle( m_model, "offer_shown", &m_offer_shown ) &&
-		             ui.bind_toggle( m_model, "offer_sar", &m_offer_sar ) &&
-		             ui.bind_toggle( m_model, "offer_livesplit", &m_offer_livesplit ) &&
-		             text( "offer_text", m_offer_text, sizeof( m_offer_text ) ) && m_badge.bind( ui, m_model ) &&
-		             m_backdrop.bind( ui, m_model ) &&
-		             ( !m_sources.m_invite_card || m_sources.m_invite_card->bind( ui, m_model ) ) &&
-		             text( "version", m_version, sizeof( m_version ) ) &&
-		             ui.bind_toggle( m_model, "has_continue", &view.m_has_continue ) &&
-		             ui.bind_toggle( m_model, "waiting", &m_waiting ) &&
-		             text( "continue_name", view.m_continue_name, sizeof( view.m_continue_name ) ) &&
-		             text( "continue_detail", view.m_continue_detail, sizeof( view.m_continue_detail ) ) &&
-		             text( "pb", view.m_pb, sizeof( view.m_pb ) ) &&
-		             text( "world_record", view.m_world_record, sizeof( view.m_world_record ) ) &&
-		             text( "gap", view.m_gap, sizeof( view.m_gap ) ) &&
-		             ui.bind_toggle( m_model, "gap_behind", &view.m_gap_behind ) &&
-		             ui.bind_integer( m_model, "attempts", &view.m_attempts ) &&
-		             ui.bind_integer( m_model, "session_attempts", &view.m_session_attempts ) &&
-		             ui.bind_integer( m_model, "session_pbs", &view.m_session_pbs ) &&
-		             text( "play_time", view.m_play_time, sizeof( view.m_play_time ) ) &&
-		             ui.bind_list( m_model, "recent", recent_fields,
-		                           sizeof( recent_fields ) / sizeof( recent_fields[ 0 ] ), view.m_recent.data( ),
-		                           sizeof( recent_pb_t ), &view.m_recent_count );
+		m_installed = bind_model( ) && ui.add_screen( screen_id, document );
+		refresh( );
+
+		return m_installed;
+	}
+
+	void MenuScreen::add_settings( Config& config ) {
+		// the chamber Continue offers lives in the config, so it survives restarts.
+		m_last_chamber = find_or_add( config,
+		                              { last_chamber_setting, "client", "Menu", "Last chamber",
+		                                "The challenge mode chamber the main menu's Continue resumes.",
+		                                setting_type_t::text, 0.0, 0.0, 0.0, "", nullptr, 0, setting_store_t::state } );
+
+		m_cycle_pictures = find_or_add( config, { cycle_pictures_setting, "client", "Menu", "Cycle chamber pictures",
+		                                          "The main menu's background drifts slowly through the chamber "
+		                                          "pictures; off keeps one still picture.",
+		                                          setting_type_t::toggle, 1.0, 0.0, 1.0, nullptr } );
+
+		m_import_offered =
+		    find_or_add( config, { import_offered_setting, "client", "Menu", "Import offered",
+		                           "The main menu showed the first start's import offer.", setting_type_t::toggle, 0.0,
+		                           0.0, 1.0, nullptr, nullptr, 0, setting_store_t::state } );
+	}
+
+	bool MenuScreen::bind_model( ) {
+		Ui&            ui = *m_sources.m_ui;
+		model_binder_t bind{ ui, m_model, this };
+		bind.value( "focus", m_focus );
+		bind.value( "mode", m_mode );
+		bind.value( "confirm_quit", m_confirm_quit );
+		bind.value( "version", m_version );
+		bind.also( m_badge.bind( ui, m_model ) );
+		bind.also( m_backdrop.bind( ui, m_model ) );
+		bind.also( !m_sources.m_invite_card || m_sources.m_invite_card->bind( ui, m_model ) );
+
+		bind.value( "offer_shown", m_offer_shown );
+		bind.value( "offer_sar", m_offer_sar );
+		bind.value( "offer_livesplit", m_offer_livesplit );
+		bind.value( "offer_text", m_offer_text );
+
+		// the Continue card, this session and the two lists.
+		bind.value( "has_continue", m_view.m_has_continue );
+		bind.value( "waiting", m_waiting );
+		bind.value( "continue_name", m_view.m_continue_name );
+		bind.value( "continue_detail", m_view.m_continue_detail );
+		bind.value( "pb", m_view.m_pb );
+		bind.value( "world_record", m_view.m_world_record );
+		bind.value( "gap", m_view.m_gap );
+		bind.value( "gap_behind", m_view.m_gap_behind );
+		bind.value( "attempts", m_view.m_attempts );
+		bind.value( "session_attempts", m_view.m_session_attempts );
+		bind.value( "session_pbs", m_view.m_session_pbs );
+		bind.value( "play_time", m_view.m_play_time );
+		bind.list( "recent", recent_fields, m_view.m_recent.data( ), m_view.m_recent_count );
 
 		const ui_field_t status_fields[]{
 		    { "index", ui_value_t::integer, offsetof( status_row_t, m_index ), 0 },
 		    { "text", ui_value_t::text, offsetof( status_row_t, m_text ), sizeof( status_row_t::m_text ) },
 		    { "on", ui_value_t::toggle, offsetof( status_row_t, m_on ), 0 },
 		};
-		bound = bound &&
-		        ui.bind_list( m_model, "status", status_fields, sizeof( status_fields ) / sizeof( status_fields[ 0 ] ),
-		                      m_status.data( ), sizeof( status_row_t ), &m_status_count );
+		bind.list( "status", status_fields, m_status.data( ), m_status_count );
 
-		const auto event = [ & ]( const char* name, ui_event_fn_t callback ) {
-			bound = bound && ui.bind_event( m_model, name, callback, this );
-		};
-		event( "focus", []( void* context, const char* const* arguments, std::size_t count ) {
+		bind_events( bind );
+		return bind.m_bound;
+	}
+
+	void MenuScreen::bind_events( model_binder_t& bind ) {
+		bind.event( "focus", []( void* context, const char* const* arguments, std::size_t count ) {
 			std::int32_t entry{ };
 			if( argument_number( arguments, count, entry ) )
 				static_cast< MenuScreen* >( context )->set_focus( entry );
 		} );
-		event( "select", []( void* context, const char* const* arguments, std::size_t count ) {
+		bind.event( "select", []( void* context, const char* const* arguments, std::size_t count ) {
 			std::int32_t entry{ };
 			if( argument_number( arguments, count, entry ) && entry >= 0 &&
 			    entry < static_cast< std::int32_t >( entry_t::count ) )
 				static_cast< MenuScreen* >( context )->activate( static_cast< entry_t >( entry ) );
 		} );
-		event( "mode", []( void* context, const char* const* arguments, std::size_t count ) {
+		bind.event( "mode", []( void* context, const char* const* arguments, std::size_t count ) {
 			auto*        screen = static_cast< MenuScreen* >( context );
 			std::int32_t mode{ };
 			if( argument_number( arguments, count, mode ) && mode != screen->m_mode &&
@@ -145,24 +152,24 @@ namespace p2sr::menu {
 				screen->m_sources.m_actions.m_set_mode( screen->m_sources.m_actions.m_context,
 				                                        mode == 0 ? run_mode_t::run : run_mode_t::practice );
 		} );
-		event( "key", []( void* context, const char* const* arguments, std::size_t count ) {
+		bind.event( "key", []( void* context, const char* const* arguments, std::size_t count ) {
 			std::int32_t key{ };
 			if( argument_number( arguments, count, key ) )
 				static_cast< MenuScreen* >( context )->key( key );
 		} );
-		event( "recent", []( void* context, const char* const* arguments, std::size_t count ) {
+		bind.event( "recent", []( void* context, const char* const* arguments, std::size_t count ) {
 			std::int32_t index{ };
 			if( argument_number( arguments, count, index ) )
 				static_cast< MenuScreen* >( context )->open_recent( index );
 		} );
-		event( "status", []( void* context, const char* const* arguments, std::size_t count ) {
+		bind.event( "status", []( void* context, const char* const* arguments, std::size_t count ) {
 			std::int32_t index{ };
 			if( argument_number( arguments, count, index ) )
 				static_cast< MenuScreen* >( context )->open_status( index );
 		} );
 		// the import offer's buttons: offer('sar'), offer('livesplit') and
 		// offer('close'), which sounds as going back.
-		event( "offer", []( void* context, const char* const* arguments, std::size_t count ) {
+		bind.event( "offer", []( void* context, const char* const* arguments, std::size_t count ) {
 			const char* answer = count > 0 && arguments[ 0 ] ? arguments[ 0 ] : "";
 			auto*       screen = static_cast< MenuScreen* >( context );
 			if( std::strcmp( answer, "sar" ) == 0 )
@@ -172,12 +179,6 @@ namespace p2sr::menu {
 			else
 				screen->answer_offer( offer_answer_t::not_now );
 		} );
-
-		bound       = bound && ui.add_screen( screen_id, document );
-		m_installed = bound;
-		refresh( );
-
-		return bound;
 	}
 
 	void MenuScreen::remove( ) {

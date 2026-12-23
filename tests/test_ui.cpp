@@ -45,6 +45,7 @@
 #include "ui.h"
 #include "user_data.h"
 #include "ui_backend.h"
+#include "ui_bind.h"
 #include "elements/ui_list.h"
 #include "ui_scale.h"
 #include "ui_sounds.h"
@@ -1068,6 +1069,46 @@ namespace p2sr::tests {
 			return valid && rejected;
 		}
 
+		// model_binder_t queues each value, list and event once, and nothing
+		// more after the first one the UI refuses.
+		bool test_ui_model_binder( ) {
+			struct row_t {
+				std::int32_t m_value;
+			};
+			const row_t       rows[ 2 ]{ { 1 }, { 2 } };
+			const std::size_t count = 2;
+			const ui_field_t  fields[]{ { "value", ui_value_t::integer, offsetof( row_t, m_value ), 0 } };
+			bool              toggle{ };
+			std::int32_t      integer{ };
+			float             decimal{ };
+			char              text[ 8 ]{ };
+
+			Ui             ui;
+			model_binder_t bind{ ui, ui.create_model( "binder_test" ) };
+			bind.value( "binder_toggle", toggle );
+			bind.value( "binder_integer", integer );
+			bind.value( "binder_decimal", decimal );
+			bind.value( "binder_text", text );
+			bind.list( "binder_rows", fields, rows, count );
+			bind.event( "binder_event", []( void*, const char* const*, std::size_t ) {} );
+			bind.also( true );
+			const bool bound = bind.m_bound;
+
+			bind.value( "", toggle );
+			const bool refused = !bind.m_bound;
+			bind.value( "binder_late", integer );
+			bind.also( true );
+
+			std::vector< std::string > names;
+			for( const auto& [ kind, name ] : UiBackend::instance( ).queued_commands( ) )
+				if( name.rfind( "binder_", 0 ) == 0 && kind != ui_command_t::kind_t::create_model )
+					names.push_back( name );
+			ui.destroy_model( bind.m_model );
+
+			const std::vector< std::string > expected{ "binder_toggle", "binder_integer", "binder_decimal",
+			                                           "binder_text",   "binder_rows",    "binder_event" };
+			return bound && refused && !bind.m_bound && names == expected;
+		}
 		// a list that gets shorter (a search, the PBs-only filter) drops
 		// its rows' elements without RmlUi reading past the producer's rows
 		// (#570): the views on the repeated element itself update level with
@@ -4950,6 +4991,7 @@ namespace p2sr::tests {
 		    { "ui events capacity", test_ui_events_capacity },
 		    { "ui event arguments", test_ui_event_arguments },
 		    { "ui lists", test_ui_lists },
+		    { "ui model binder", test_ui_model_binder },
 		    { "ui list shrinks", test_ui_list_shrinks },
 		    { "ui hidden document idle", test_ui_hidden_document_idle },
 		    { "ui text keeps layout", test_ui_text_keeps_layout },

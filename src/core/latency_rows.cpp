@@ -1,5 +1,7 @@
 #include "latency_rows.h"
 
+#include "find_or_add.h"
+
 #include <cstring>
 #include <iterator>
 
@@ -7,11 +9,6 @@ namespace p2sr {
 	namespace {
 		bool is( const Config& config, setting_id_t setting, const char* id ) noexcept {
 			return setting != invalid_setting && std::strcmp( config.text( setting ), id ) == 0;
-		}
-
-		setting_id_t find_or_add( Config& config, const setting_info_t& info ) {
-			const setting_id_t found = config.find( info.m_name );
-			return found != invalid_setting ? found : config.add( info );
 		}
 	}
 
