@@ -12,121 +12,158 @@
 
 #include <string>
 
+// native mods and modpacks: what they get from the client, and their pages in Settings.
 namespace p2sr {
 
-	// a mod that fails is listed in p2sr_status and on the Mods page and
-	// turns no client feature off; -p2sr_safe loads none. mod commands and
-	// cvars wait for the engine's console.
+	// -- the mods --
+
+	// a mod that fails is listed in p2sr_status and on the Mods page, and turns no client feature off.
 	void ModsPart::install_mods( ) {
-		mods::mod_services_t mod_services{ };
-		mod_services.m_events    = &m_client->events( );
-		mod_services.m_config    = &m_client->config( );
-		mod_services.m_store     = m_client->store( ).opened( ) ? &m_client->store( ) : nullptr;
-		mod_services.m_ui        = &m_client->ui( );
-		mod_services.m_state     = &m_client->game_state( );
-		mod_services.m_user_data = m_client->user_data( ).c_str( );
-		mod_services.m_mode      = m_client->mode( );
-		mod_services.m_safe_mode = m_client->safe_mode( );
-		mod_services.m_hud       = m_client->feature_available( feature_t::hud ) ? &m_client->hud( ).m_hud.registry( )
-		                                                                         : nullptr;
-		mod_services.m_log       = &console_print_line;
+		const bool started = m_mods.start( mod_services( ) );
 
-		// timer_ticks reads the timers that started.
-		mod_services.m_cm_timer = m_client->feature_available( feature_t::cm_timer ) ? &m_client->run( ).m_timer
-		                                                                             : nullptr;
-		mod_services.m_fullgame_timer =
-		    m_client->feature_available( feature_t::autosplitter ) ? &m_client->run( ).m_fullgame : nullptr;
+		m_client->require( started, "mods unavailable: the loader couldn't start" );
 
-		// first-party mods (the LiveSplit bridge) ship in the client's own mods/ folder.
+		tell_failed_mods( );
+	}
+
+	mods::mod_services_t ModsPart::mod_services( ) {
+		mods::mod_services_t services{ };
+
+		// what every mod works with.
+		services.m_events    = &m_client->events( );
+		services.m_config    = &m_client->config( );
+		services.m_ui        = &m_client->ui( );
+		services.m_state     = &m_client->game_state( );
+		services.m_user_data = m_client->user_data( ).c_str( );
+		services.m_mode      = m_client->mode( );
+		services.m_safe_mode = m_client->safe_mode( );
+		services.m_log       = &console_print_line;
+
+		// the mods that ship with the client are in its own mods/ folder.
 		static const std::string client_folder = Client::core_folder( );
-		mod_services.m_client_folder           = client_folder.c_str( );
+		services.m_client_folder               = client_folder.c_str( );
 
-		// mods write their demo data through the stamps (1.2).
-		mod_services.m_demo_data = m_client->demos( ).m_demo_stamps.installed( ) ? &m_client->demos( ).m_demo_stamps
-		                                                                         : nullptr;
+		// the rest only when it started: the store, the HUD, the timers and the demos' stamps.
+		if( m_client->store( ).opened( ) )
+			services.m_store = &m_client->store( );
 
-		m_client->require( m_mods.start( mod_services ), "mods unavailable: the loader couldn't start" );
+		if( m_client->feature_available( feature_t::hud ) )
+			services.m_hud = &m_client->hud( ).m_hud.registry( );
+
+		if( m_client->feature_available( feature_t::cm_timer ) )
+			services.m_cm_timer = &m_client->run( ).m_timer;
+
+		if( m_client->feature_available( feature_t::autosplitter ) )
+			services.m_fullgame_timer = &m_client->run( ).m_fullgame;
+
+		if( m_client->demos( ).m_demo_stamps.installed( ) )
+			services.m_demo_data = &m_client->demos( ).m_demo_stamps;
+
+		return services;
+	}
+
+	// one toast, however many failed.
+	void ModsPart::tell_failed_mods( ) {
 		for( const mods::mod_status_t& mod : m_mods.status( ) ) {
-			if( mods::mod_state( mod ) == mods::mod_state_t::failed ) {
-				m_client->ui( ).toast( "A mod couldn't load; Settings > Mods says why", toast_t::warning );
-				break;
-			}
+			if( mods::mod_state( mod ) != mods::mod_state_t::failed )
+				continue;
+
+			m_client->ui( ).toast( "A mod couldn't load; Settings > Mods says why", toast_t::warning );
+			return;
 		}
 	}
 
+	// the Mods page joins the settings screen's navigation.
+	void ModsPart::install_page( ) {
+		const std::string    mods_folder = m_client->user_data( ) + "/mods";
+		mods::mods_sources_t sources{ };
+
+		// what the page works with.
+		sources.m_ui        = &m_client->ui( );
+		sources.m_config    = &m_client->config( );
+		sources.m_events    = &m_client->events( );
+		sources.m_settings  = &m_client->settings( ).m_settings;
+		sources.m_folder    = mods_folder.c_str( );
+		sources.m_safe_mode = m_client->safe_mode( );
+
+		// the mods it lists.
+		sources.m_status  = member_callback< &mods::ModLoader::status >;
+		sources.m_context = &m_mods;
+
+		// a mod's switch applies at the next start, so the page offers to quit.
+		sources.m_quit         = menus_callback< &MenusPart::quit_game >;
+		sources.m_quit_context = m_client;
+
+		const bool installed = m_mods_screen.install( sources );
+
+		m_client->require( installed, "the Mods page couldn't start: the UI refused its document or data" );
+	}
+
+	// -- the modpacks --
+
+	// they mount through the engine bridge once the engine is up. whether this OS can is known at the first frame.
 	void ModsPart::install_modpacks( ) {
-		// modpacks mount through the bridge's file system once the engine is
-		// up; whether this OS has the slots for it is known at the first
-		// frame (connect_console). the page refreshes when a scan comes back,
-		// and the run badge follows what is mounted: a modpack Run
-		// mode doesn't allow, whatever mounted it.
-		modpacks::modpacks_sources_t modpacks{ };
-		modpacks.m_config    = &m_client->config( );
-		modpacks.m_events    = &m_client->events( );
-		modpacks.m_user_data = m_client->user_data( ).c_str( );
-		modpacks.m_mounts    = member_callback< &Client::game, &GamePart::m_engine, &EngineBridge::asset_mounts >;
-		modpacks.m_context   = m_client;
-		modpacks.m_changed   = []( void* context ) {
-            auto& client = *static_cast< Client* >( context );
-            client.mods( ).m_modpacks_page.refresh( );
-            client.run( ).m_run_mode.set_unapproved_modpack( client.mods( ).m_modpacks.unapproved_mounted( ) );
-            // a recording writes what is mounted when that changed.
-            client.demos( ).m_demo_stamps.modpacks_changed( );
-		};
-		modpacks.m_changed_context = m_client;
+		modpacks::modpacks_sources_t sources{ };
+		sources.m_context = m_client;
 
-		// a change applied in a map loads the level again: a chamber
-		// the way the Restart key restarts it, any other map with its
-		// restart command.
-		modpacks.m_restart = member_callback< &Client::run, &RunPart::m_restart, &restart::Restart::request >;
-		modpacks.m_run     = member_callback< &Client::run_command >;
+		// what the modpacks work with.
+		sources.m_config    = &m_client->config( );
+		sources.m_events    = &m_client->events( );
+		sources.m_user_data = m_client->user_data( ).c_str( );
+		sources.m_mounts    = member_callback< &Client::game, &GamePart::m_engine, &EngineBridge::asset_mounts >;
 
-		// never while a run's timer goes, for a change found on its own.
-		modpacks.m_run_going = member_callback< &Client::run, &RunPart::timer_running >;
+		// what follows a change.
+		sources.m_changed         = mods_callback< &ModsPart::modpacks_changed >;
+		sources.m_changed_context = m_client;
 
-		m_client->require( feature_t::modpacks, m_modpacks.install( modpacks ),
+		// a change applied in a map loads the level again: a chamber as the Restart key does, any
+		// other map with its restart command. never on its own while a run's timer goes.
+		sources.m_restart   = member_callback< &Client::run, &RunPart::m_restart, &restart::Restart::request >;
+		sources.m_run       = member_callback< &Client::run_command >;
+		sources.m_run_going = member_callback< &Client::run, &RunPart::timer_running >;
+
+		const bool installed = m_modpacks.install( sources );
+
+		m_client->require( feature_t::modpacks, installed,
 		                   "modpacks unavailable: the config refused their setting or no events" );
 	}
 
-	void ModsPart::install_page( ) {
-		// the Mods page joins the settings screen's navigation.
-		const std::string    mods_folder = m_client->user_data( ) + "/mods";
-		mods::mods_sources_t mods_sources{ };
-		mods_sources.m_ui        = &m_client->ui( );
-		mods_sources.m_config    = &m_client->config( );
-		mods_sources.m_events    = &m_client->events( );
-		mods_sources.m_settings  = &m_client->settings( ).m_settings;
-		mods_sources.m_folder    = mods_folder.c_str( );
-		mods_sources.m_safe_mode = m_client->safe_mode( );
-		mods_sources.m_context   = &m_mods;
-		mods_sources.m_status    = member_callback< &mods::ModLoader::status >;
+	void ModsPart::modpacks_changed( ) {
+		m_modpacks_page.refresh( );
 
-		// a mod's switch applies at the next start: the page offers to quit.
-		mods_sources.m_quit         = member_callback< &Client::menus, &MenusPart::quit_game >;
-		mods_sources.m_quit_context = m_client;
+		// the run badge marks a mounted modpack Run mode doesn't allow, whatever mounted it.
+		m_client->run( ).m_run_mode.set_unapproved_modpack( m_modpacks.unapproved_mounted( ) );
 
-		m_client->require( m_mods_screen.install( mods_sources ),
-		                   "the Mods page couldn't start: the UI refused its document or data" );
+		// a recording writes what is mounted now.
+		m_client->demos( ).m_demo_stamps.modpacks_changed( );
 	}
 
+	// the Modpacks page, after Mods.
 	void ModsPart::install_modpacks_page( ) {
-		// the Modpacks page, after Mods; it says why modpacks are off.
-		if( m_client->feature_available( feature_t::modpacks ) ) {
-			modpacks::page_sources_t modpacks{ };
-			modpacks.m_ui         = &m_client->ui( );
-			modpacks.m_settings   = &m_client->settings( ).m_settings;
-			modpacks.m_modpacks   = &m_modpacks;
-			modpacks.m_context    = m_client;
-			modpacks.m_off_reason = []( void* context ) -> const char* {
-				const auto& client = *static_cast< const Client* >( context );
-				if( client.feature_active( feature_t::modpacks ) )
-					return nullptr;
-				if( !client.feature_available( feature_t::modpacks ) )
-					return "Modpacks aren't available: the client's status lists why.";
-				return "Modpacks are switched off for this client.";
-			};
-			m_client->require( m_modpacks_page.install( modpacks ),
-			                   "the Modpacks page couldn't start: the UI refused its document or data" );
-		}
+		if( !m_client->feature_available( feature_t::modpacks ) )
+			return;
+
+		modpacks::page_sources_t sources{ };
+
+		// what the page works with, and what it says while modpacks are off.
+		sources.m_ui         = &m_client->ui( );
+		sources.m_settings   = &m_client->settings( ).m_settings;
+		sources.m_modpacks   = &m_modpacks;
+		sources.m_off_reason = mods_callback< &ModsPart::modpacks_off_reason >;
+		sources.m_context    = m_client;
+
+		const bool installed = m_modpacks_page.install( sources );
+
+		m_client->require( installed, "the Modpacks page couldn't start: the UI refused its document or data" );
+	}
+
+	const char* ModsPart::modpacks_off_reason( ) const {
+		if( m_client->feature_active( feature_t::modpacks ) )
+			return nullptr;
+
+		if( !m_client->feature_available( feature_t::modpacks ) )
+			return "Modpacks aren't available: the client's status lists why.";
+
+		return "Modpacks are switched off for this client.";
 	}
 }

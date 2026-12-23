@@ -27,376 +27,484 @@
 #include <iterator>
 #include <string>
 
+// the Settings screen and its pages, and the Session settings rows of the tools that act when used.
 namespace p2sr {
 
 	namespace {
-		// the material system's video mode; without it (p2sr_status says
-		// why) the screen size, with the display mode unknown.
-		bool video_mode( void* context, game_options::video_mode_t& mode ) {
-			const EngineBridge& engine = static_cast< Client* >( context )->game( ).m_engine;
-			bool                windowed{ };
-			bool                borderless{ };
-			if( engine.video_mode( mode.m_width, mode.m_height, windowed, borderless ) ) {
-				mode.m_display = game_options::display_mode_t::fullscreen;
-				if( windowed )
-					mode.m_display = borderless ? game_options::display_mode_t::borderless
-					                            : game_options::display_mode_t::windowed;
-				return true;
-			}
+		// what the pages ask the game, and what a tool's row asks the practice tools.
+		template < auto function >
+		constexpr auto engine_callback = member_callback< &Client::game, &GamePart::m_engine, function >;
 
-			view_matrix_t matrix{ };
-			float         width{ };
-			float         height{ };
-			if( !engine.view( matrix, width, height ) )
-				return false;
-
-			mode = { static_cast< std::int32_t >( width ), static_cast< std::int32_t >( height ),
-			         game_options::display_mode_t::unknown };
-			return true;
-		}
-
-		// a Settings row's binds show its label and description.
-		bool setting_text( void* context, const char* setting, const char*& label, const char*& description ) {
-			const Config&         config = static_cast< Client* >( context )->config( );
-			const setting_info_t* info   = config.info( config.find( setting ) );
-			if( !info )
-				return false;
-
-			label       = info->m_label;
-			description = info->m_description;
-			return true;
-		}
-
-		// and the section that holds the row, for Your keys.
-		const char* setting_section( void* context, const char* setting ) {
-			const Config&         config = static_cast< Client* >( context )->config( );
-			const setting_info_t* info   = config.info( config.find( setting ) );
-			return info ? settings::shown_section( *info ) : nullptr;
-		}
+		template < auto function >
+		constexpr auto tools_callback = member_callback< &Client::tools, &ToolsPart::m_practice_tools, function >;
 	}
 
-	void SettingsPart::practice_headings( ) {
-		const char*       sections[ settings::FeatureSettings::max_practice_sections ]{ };
-		const std::size_t count = m_feature_settings.practice_sections( sections, std::size( sections ) );
-		const bool        run   = m_client->mode( ) == run_mode_t::run;
+	// -- the Settings screen --
 
-		settings::SettingsScreen::open_fn_t to_practice{ };
-		if( run )
-			to_practice = []( void* context ) {
-				static_cast< Client* >( context )->menus( ).m_pause.switch_mode( run_mode_t::practice, false );
-				return true;
-			};
-		for( std::size_t index = 0; index < count; ++index )
-			m_settings.set_heading_button( sections[ index ], "Switch to Practice", to_practice, m_client );
-
-		// the restart that changes instant savestates, on the
-		// savestates' heading in Practice mode: for runs in a game with
-		// them, else with them for one game.
-		bool switch_listed = false;
-		for( std::size_t index = 0; index < count; ++index )
-			switch_listed = switch_listed || std::strcmp( sections[ index ], settings::savestate_section ) == 0;
-		if( run && switch_listed )
-			return;
-		const bool restart = !run && m_client->loading( ).can_restart( );
-
-		const char* title = m_client->loading( ).m_instant_session ? "Restart for runs"
-		                                                           : "Restart with instant savestates";
-
-		settings::SettingsScreen::open_fn_t on_click{ };
-		if( restart )
-			on_click = []( void* context ) {
-				auto& client = *static_cast< Client* >( context );
-				return client.loading( ).restart_game( !client.loading( ).m_instant_session );
-			};
-		m_settings.set_heading_button( settings::savestate_section, title, on_click, m_client );
-	}
-
-	// the tools that act only when used get Session settings rows that do what
-	// their bind does: the same Practice action, so one path, and Run mode
-	// refuses them there as it does the bind.
-	bool SettingsPart::add_tool_rows( ) {
-		// Restart segment is a button on the Segment loops heading, as its bind is a key.
-		return add_switch_rows( ) && add_slot_rows( ) &&
-		       m_settings.set_heading_button(
-		           settings::segment_section, "Restart segment",
-		           []( void* context ) {
-			           static_cast< Client* >( context )->tools( ).m_practice_tools.action( "restart_segment" );
-			           return true;
-		           },
-		           m_client );
-	}
-
-	bool SettingsPart::add_switch_rows( ) {
-		using settings::row_tool_t;
-
-		row_tool_t noclip{ practice::noclip_row_setting };
-		noclip.m_state = []( void* context ) {
-			return static_cast< const Client* >( context )->tools( ).m_practice_tools.noclipping( );
-		};
-		noclip.m_act = []( void* context, std::int32_t ) {
-			static_cast< Client* >( context )->tools( ).m_practice_tools.action( "noclip" );
-		};
-
-		row_tool_t timescale{ practice::timescale_row_setting };
-		timescale.m_state = []( void* context ) {
-			return static_cast< const Client* >( context )->tools( ).m_practice_tools.timescaled( );
-		};
-		timescale.m_act = []( void* context, std::int32_t ) {
-			static_cast< Client* >( context )->tools( ).m_practice_tools.action( "timescale" );
-		};
-
-		// a loop action stops a loop that runs; each row shows its own kind.
-		row_tool_t loop{ practice::loop_row_setting };
-		loop.m_state = []( void* context ) {
-			return static_cast< const Client* >( context )->tools( ).m_practice_tools.looping_splits( );
-		};
-		loop.m_act = []( void* context, std::int32_t ) {
-			static_cast< Client* >( context )->tools( ).m_practice_tools.action( "loop_splits" );
-		};
-
-		row_tool_t bookmark_loop{ practice::bookmark_loop_row_setting };
-		bookmark_loop.m_state = []( void* context ) {
-			return static_cast< const Client* >( context )->tools( ).m_practice_tools.looping_bookmarks( );
-		};
-		bookmark_loop.m_act = []( void* context, std::int32_t ) {
-			static_cast< Client* >( context )->tools( ).m_practice_tools.action( "loop_bookmarks" );
-		};
-
-		// on starts this coop chamber again with a partner, as the Practice
-		// screen does; off stops the one that plays.
-		row_tool_t partner{ recorded_partner::row_setting };
-		partner.m_state = []( void* context ) {
-			const auto& partner = static_cast< const Client* >( context )->coop( ).m_recorded_partner;
-			return partner.session( ) || partner.armed( );
-		};
-		partner.m_act = []( void* context, std::int32_t ) {
-			auto& client = *static_cast< Client* >( context );
-			if( client.coop( ).m_recorded_partner.session( ) || client.coop( ).m_recorded_partner.armed( ) ) {
-				client.coop( ).m_recorded_partner.stop( );
-				return;
-			}
-
-			if( !cm::coop_map( client.game_state( ).m_map ) ||
-			    !client.coop( ).start_partner( client.game_state( ).m_map ) )
-				client.ui( ).toast( "A recorded partner plays in a coop chamber with a board run", toast_t::info );
-		};
-
-		bool ok = true;
-		for( row_tool_t* tool : { &noclip, &timescale, &loop, &bookmark_loop, &partner } ) {
-			tool->m_context = m_client;
-			ok              = ok && m_settings.set_row_tool( *tool );
-		}
-
-		return ok;
-	}
-
-	bool SettingsPart::add_slot_rows( ) {
-		using settings::row_tool_t;
-
-		// Save and Load beside the slot rows; Set beside the EHM serial. a
-		// start without instant savestates has no savestates: their
-		// heading offers the restart that brings them (practice_headings).
-		row_tool_t savestates{ practice::savestate_slot_setting,      nullptr, nullptr, nullptr, { "save", "export" },
-		                       { "Save savestate", "Load savestate" } };
-		savestates.m_act = []( void* context, std::int32_t action ) {
-			static_cast< Client* >( context )->tools( ).m_practice_tools.action( action == 0 ? "save_savestate"
-			                                                                                 : "load_savestate" );
-		};
-
-		row_tool_t bookmarks{ practice::bookmark_slot_setting,     nullptr, nullptr, nullptr, { "save", "export" },
-		                      { "Save bookmark", "Load bookmark" } };
-		bookmarks.m_act = []( void* context, std::int32_t action ) {
-			static_cast< Client* >( context )->tools( ).m_practice_tools.action( action == 0 ? "save_bookmark"
-			                                                                                 : "load_bookmark" );
-		};
-
-		row_tool_t serial{ practice::ehm_serial_setting, nullptr, nullptr, nullptr, { "check" },
-		                   { "Set slot serial" } };
-		serial.m_act = []( void* context, std::int32_t ) {
-			static_cast< Client* >( context )->tools( ).m_practice_tools.action( "slot_serial" );
-		};
-
-		bool ok = true;
-		for( row_tool_t* tool : { &savestates, &bookmarks, &serial } ) {
-			tool->m_context = m_client;
-			ok              = ok && m_settings.set_row_tool( *tool );
-		}
-
-		return ok;
-	}
-
+	// it lists every setting the features added; each edit saves config.ini.
 	void SettingsPart::install_screen( ) {
-		// the settings screen lists every setting the features above added;
-		// each edit saves config.ini.
 		m_client->require_ui( feature_t::settings_screen, settings::SettingsScreen::document,
 		                      []( Client& client ) { return client.settings( ).m_settings.install( ); } );
 	}
 
+	// Leaderboards imports the player's own data from the boards again.
 	void SettingsPart::add_import_button( ) {
-		// Leaderboards imports the player's own data from the boards again.
-		if( m_client->feature_available( feature_t::leaderboards ) )
-			m_settings.set_heading_button(
-			    "Leaderboards", "Import my times",
-			    member_callback< &Client::menus, &MenusPart::m_boards, &boards::Boards::import_again >, m_client );
+		if( !m_client->feature_available( feature_t::leaderboards ) )
+			return;
+
+		m_settings.set_heading_button( "Leaderboards", "Import my times",
+		                               boards_callback< &boards::Boards::import_again >, m_client );
 	}
 
-	// the menus' sounds: the UI asks for them as it is used, and the
-	// game thread plays them through the engine's sound system. Settings >
-	// Audio switches them and sets their volume.
+	// -- headings that follow the mode --
+
+	void SettingsPart::practice_headings( ) {
+		// the button acts in Run mode; Practice takes it away.
+		settings::SettingsScreen::open_fn_t to_practice{ };
+
+		if( in_run_mode( ) )
+			to_practice = menus_callback< &MenusPart::switch_to_practice >;
+
+		// one on each section with practice-only rows.
+		const char*       sections[ settings::FeatureSettings::max_practice_sections ]{ };
+		const std::size_t count = m_feature_settings.practice_sections( sections, std::size( sections ) );
+		bool              has_savestates{ };
+
+		for( std::size_t index = 0; index < count; ++index ) {
+			const char* section = sections[ index ];
+
+			m_settings.set_heading_button( section, "Switch to Practice", to_practice, m_client );
+			has_savestates = has_savestates || std::strcmp( section, settings::savestate_section ) == 0;
+		}
+
+		// the savestates' heading has another button in Practice mode.
+		if( !in_run_mode( ) || !has_savestates )
+			savestate_heading( );
+	}
+
+	// the restart that changes instant savestates: for runs in a game with them, else with them.
+	void SettingsPart::savestate_heading( ) {
+		const char* title = m_client->loading( ).m_instant_session ? "Restart for runs"
+		                                                           : "Restart with instant savestates";
+
+		settings::SettingsScreen::open_fn_t restart{ };
+
+		if( !in_run_mode( ) && m_client->loading( ).can_restart( ) )
+			restart = settings_callback< &SettingsPart::restart_savestates >;
+
+		m_settings.set_heading_button( settings::savestate_section, title, restart, m_client );
+	}
+
+	bool SettingsPart::restart_savestates( ) {
+		LoadingPart& loading = m_client->loading( );
+
+		return loading.restart_game( !loading.m_instant_session );
+	}
+
+	bool SettingsPart::in_run_mode( ) const {
+		return m_client->mode( ) == run_mode_t::run;
+	}
+
+	// -- the tools' rows on Session settings --
+
+	// each does what its bind does, through the same Practice action, so Run mode refuses both.
+	bool SettingsPart::add_tool_rows( ) {
+		if( !add_switch_rows( ) || !add_slot_rows( ) )
+			return false;
+
+		// Restart segment is a button on the heading, as its bind is a key.
+		return m_settings.set_heading_button( settings::segment_section, "Restart segment",
+		                                      settings_callback< &SettingsPart::restart_segment >, m_client );
+	}
+
+	bool SettingsPart::add_tool_row( settings::row_tool_t tool ) {
+		tool.m_context = m_client;
+
+		return m_settings.set_row_tool( tool );
+	}
+
+	// the rows with a switch, which shows whether the tool is on.
+	bool SettingsPart::add_switch_rows( ) {
+		settings::row_tool_t noclip{ };
+		noclip.m_setting = practice::noclip_row_setting;
+		noclip.m_state   = tools_callback< &practice::Practice::noclipping >;
+		noclip.m_act     = settings_callback< &SettingsPart::toggle_noclip >;
+
+		settings::row_tool_t timescale{ };
+		timescale.m_setting = practice::timescale_row_setting;
+		timescale.m_state   = tools_callback< &practice::Practice::timescaled >;
+		timescale.m_act     = settings_callback< &SettingsPart::toggle_timescale >;
+
+		// a loop action stops any loop that runs; each row shows its own kind.
+		settings::row_tool_t split_loop{ };
+		split_loop.m_setting = practice::loop_row_setting;
+		split_loop.m_state   = tools_callback< &practice::Practice::looping_splits >;
+		split_loop.m_act     = settings_callback< &SettingsPart::toggle_split_loop >;
+
+		settings::row_tool_t bookmark_loop{ };
+		bookmark_loop.m_setting = practice::bookmark_loop_row_setting;
+		bookmark_loop.m_state   = tools_callback< &practice::Practice::looping_bookmarks >;
+		bookmark_loop.m_act     = settings_callback< &SettingsPart::toggle_bookmark_loop >;
+
+		settings::row_tool_t partner{ };
+		partner.m_setting = recorded_partner::row_setting;
+		partner.m_state   = settings_callback< &SettingsPart::partner_plays >;
+		partner.m_act     = settings_callback< &SettingsPart::toggle_partner >;
+
+		// add them, up to the first the screen refuses.
+		return add_tool_row( noclip ) && add_tool_row( timescale ) && add_tool_row( split_loop ) &&
+		       add_tool_row( bookmark_loop ) && add_tool_row( partner );
+	}
+
+	// the rows with buttons: Save and Load beside a slot, Set beside the EHM serial.
+	bool SettingsPart::add_slot_rows( ) {
+		settings::row_tool_t savestates{ };
+		savestates.m_setting    = practice::savestate_slot_setting;
+		savestates.m_act        = settings_callback< &SettingsPart::savestate_action >;
+		savestates.m_icons[ 0 ] = "save";
+		savestates.m_icons[ 1 ] = "export";
+		savestates.m_tips[ 0 ]  = "Save savestate";
+		savestates.m_tips[ 1 ]  = "Load savestate";
+
+		settings::row_tool_t bookmarks{ };
+		bookmarks.m_setting    = practice::bookmark_slot_setting;
+		bookmarks.m_act        = settings_callback< &SettingsPart::bookmark_action >;
+		bookmarks.m_icons[ 0 ] = "save";
+		bookmarks.m_icons[ 1 ] = "export";
+		bookmarks.m_tips[ 0 ]  = "Save bookmark";
+		bookmarks.m_tips[ 1 ]  = "Load bookmark";
+
+		settings::row_tool_t serial{ };
+		serial.m_setting    = practice::ehm_serial_setting;
+		serial.m_act        = settings_callback< &SettingsPart::set_slot_serial >;
+		serial.m_icons[ 0 ] = "check";
+		serial.m_tips[ 0 ]  = "Set slot serial";
+
+		// add them, up to the first the screen refuses.
+		return add_tool_row( savestates ) && add_tool_row( bookmarks ) && add_tool_row( serial );
+	}
+
+	bool SettingsPart::restart_segment( ) {
+		m_client->tools( ).m_practice_tools.action( "restart_segment" );
+		return true;
+	}
+
+	void SettingsPart::toggle_noclip( std::int32_t ) {
+		m_client->tools( ).m_practice_tools.action( "noclip" );
+	}
+
+	void SettingsPart::toggle_timescale( std::int32_t ) {
+		m_client->tools( ).m_practice_tools.action( "timescale" );
+	}
+
+	void SettingsPart::toggle_split_loop( std::int32_t ) {
+		m_client->tools( ).m_practice_tools.action( "loop_splits" );
+	}
+
+	void SettingsPart::toggle_bookmark_loop( std::int32_t ) {
+		m_client->tools( ).m_practice_tools.action( "loop_bookmarks" );
+	}
+
+	void SettingsPart::savestate_action( std::int32_t action ) {
+		m_client->tools( ).m_practice_tools.action( action == 0 ? "save_savestate" : "load_savestate" );
+	}
+
+	void SettingsPart::bookmark_action( std::int32_t action ) {
+		m_client->tools( ).m_practice_tools.action( action == 0 ? "save_bookmark" : "load_bookmark" );
+	}
+
+	void SettingsPart::set_slot_serial( std::int32_t ) {
+		m_client->tools( ).m_practice_tools.action( "slot_serial" );
+	}
+
+	bool SettingsPart::partner_plays( ) const {
+		const recorded_partner::RecordedPartner& partner = m_client->coop( ).m_recorded_partner;
+
+		return partner.session( ) || partner.armed( );
+	}
+
+	// on starts this coop chamber again with a partner, as the Practice screen does.
+	void SettingsPart::toggle_partner( std::int32_t ) {
+		// off stops the one that plays.
+		if( partner_plays( ) ) {
+			m_client->coop( ).m_recorded_partner.stop( );
+			return;
+		}
+
+		// only a coop chamber with a board run has one.
+		const char* map = m_client->game_state( ).m_map;
+
+		if( !cm::coop_map( map ) || !m_client->coop( ).start_partner( map ) )
+			m_client->ui( ).toast( "A recorded partner plays in a coop chamber with a board run", toast_t::info );
+	}
+
+	// -- the menus' sounds --
+
+	// the UI asks for them as it is used, and the game thread plays them through the engine.
 	void SettingsPart::install_menu_sounds( ) {
-		UiSounds& sounds = UiBackend::instance( ).sounds( );
+		UiSounds&  sounds    = UiBackend::instance( ).sounds( );
+		const bool installed = m_menu_sounds.install( m_client->config( ), sounds );
 
-		m_client->require( m_menu_sounds.install( m_client->config( ), sounds ),
-		                   "menu sounds: their settings couldn't be added" );
-		sounds.set_player(
-		    []( void* context, ui_sound_t sound, const char* file, float volume ) {
-			    auto&      client = *static_cast< Client* >( context );
-			    const bool played = client.game( ).m_engine.play_ui_sound( file, volume );
+		m_client->require( installed, "menu sounds: their settings couldn't be added" );
 
-			    // a game test reads the sounds from the console log.
-			    if( client.test_mode( ) )
-				    console_detail( "[p2sr] ui sound %s: %s at %.2f%s\n", ui_sound_name( sound ), file, volume,
-				                    !played ? ", not played: no engine sound interface"
-				                    : !client.game( ).m_engine.ui_sound_plays_paused( )
-				                        ? ", held while paused: no UI sound mark"
-				                        : "" );
-		    },
-		    m_client );
+		sounds.set_player( settings_callback< &SettingsPart::play_menu_sound >, m_client );
 	}
 
+	void SettingsPart::play_menu_sound( ui_sound_t sound, const char* file, float volume ) {
+		EngineBridge& engine = m_client->game( ).m_engine;
+		const bool    played = engine.play_ui_sound( file, volume );
+
+		// a game test reads the sounds from the console log.
+		if( !m_client->test_mode( ) )
+			return;
+
+		const char* problem = "";
+
+		if( !played )
+			problem = ", not played: no engine sound interface";
+		else if( !engine.ui_sound_plays_paused( ) )
+			problem = ", held while paused: no UI sound mark";
+
+		console_detail( "[p2sr] ui sound %s: %s at %.2f%s\n", ui_sound_name( sound ), file, volume, problem );
+	}
+
+	// -- the game's own options --
+
+	// they join the navigation before the Mods page. their values are the game's cvars and binds,
+	// changed through console commands as the stock menu does; the game writes its config itself.
 	void SettingsPart::install_game_options( ) {
-		// the game's options join the settings screen's navigation, before
-		// the Mods page. values are the game's cvars and binds, read when a
-		// page opens and changed through console commands, as the stock menu
-		// does; the game writes its config itself.
-		game_options::sources_t options{ };
-		options.m_variable = member_callback< &Client::game, &GamePart::variable_value >;
-		options.m_command  = member_callback< &Client::run_command >;
+		const bool installed = m_game_options.install( game_option_sources( ), m_client->ui( ), m_settings );
 
-		options.m_video_mode = &video_mode;
-		options.m_binding    = member_callback< &Client::game, &GamePart::m_engine, &EngineBridge::key_binding >;
-		options.m_changed    = member_callback< &Client::settings, &SettingsPart::option_changed >;
+		m_client->require( installed, "the game options pages couldn't start: the UI refused their document or data" );
 
-		options.m_setting_text    = &setting_text;
-		options.m_setting_section = &setting_section;
-
-		// the player's custom actions get a key row each.
-		options.m_custom_action = []( void* context, std::size_t index, char* command, std::size_t command_size,
-		                              char* name, std::size_t name_size ) {
-			const auto& actions = static_cast< Client* >( context )->settings( ).m_custom_actions.actions( );
-			if( index >= actions.size( ) )
-				return false;
-			copy_text( command, command_size, custom_actions::action_bind( actions[ index ].m_id ) );
-			copy_text( name, name_size, actions[ index ].m_name );
-			return true;
-		};
-
-		// their "Key does..." steps join Your keys, which can move one.
-		options.m_key_remap = []( void* context, std::size_t index, game_options::key_remap_t& remap ) {
-			return game_options::remap_at( static_cast< Client* >( context )->settings( ).m_custom_actions.actions( ),
-			                               index, remap );
-		};
-		options.m_remap_key = []( void* context, std::uint32_t action, std::size_t step, std::int32_t code ) {
-			custom_actions::CustomActions& actions = static_cast< Client* >( context )->settings( ).m_custom_actions;
-			return code == settings::key_none ? actions.remove_step( action, step )
-			                                  : actions.set_remap_key( action, step, code );
-		};
-		options.m_context = m_client;
-
-		m_client->require( m_game_options.install( options, m_client->ui( ), m_settings ),
-		                   "the game options pages couldn't start: the UI refused their document or data" );
-
-		// Your keys' Go to opens the Settings row or custom action behind a key.
+		// Your keys' Go to opens the Settings row or the custom action behind a key.
 		game_options::owners_t owners{ };
-		owners.m_setting = []( void* context, const char* name ) {
-			return static_cast< Client* >( context )->config( ).find( name );
-		};
-		owners.m_action  = member_callback< &Client::settings, &SettingsPart::m_custom_actions_page,
-		                                    &custom_actions::CustomActionsPage::show_action >;
+
+		owners.m_setting = member_callback< &Client::config, &Config::find >;
+		owners.m_action =
+		    settings_callback< &SettingsPart::m_custom_actions_page, &custom_actions::CustomActionsPage::show_action >;
 		owners.m_context = m_client;
+
 		m_game_options.set_owners( owners );
 	}
 
+	game_options::sources_t SettingsPart::game_option_sources( ) const {
+		game_options::sources_t sources{ };
+		sources.m_context = m_client;
+
+		// the game's variables, binds and video mode.
+		sources.m_variable   = member_callback< &Client::game, &GamePart::variable_value >;
+		sources.m_command    = member_callback< &Client::run_command >;
+		sources.m_binding    = engine_callback< &EngineBridge::key_binding >;
+		sources.m_video_mode = settings_callback< &SettingsPart::video_mode >;
+		sources.m_changed    = settings_callback< &SettingsPart::option_changed >;
+
+		// the binds of the client's own Settings rows.
+		sources.m_setting_text    = settings_callback< &SettingsPart::setting_text >;
+		sources.m_setting_section = settings_callback< &SettingsPart::setting_section >;
+
+		// the player's custom actions get a key row each, and their "Key does..." steps join Your keys.
+		sources.m_custom_action = settings_callback< &SettingsPart::custom_action_at >;
+		sources.m_key_remap     = settings_callback< &SettingsPart::key_remap_at >;
+		sources.m_remap_key     = settings_callback< &SettingsPart::move_key_remap >;
+
+		return sources;
+	}
+
+	bool SettingsPart::video_mode( game_options::video_mode_t& mode ) const {
+		const EngineBridge& engine = m_client->game( ).m_engine;
+		bool                windowed{ };
+		bool                borderless{ };
+
+		// does the material system know it?
+		if( engine.video_mode( mode.m_width, mode.m_height, windowed, borderless ) ) {
+			if( !windowed )
+				mode.m_display = game_options::display_mode_t::fullscreen;
+			else if( borderless )
+				mode.m_display = game_options::display_mode_t::borderless;
+			else
+				mode.m_display = game_options::display_mode_t::windowed;
+
+			return true;
+		}
+
+		// without it (p2sr_status says why), the screen's size.
+		view_matrix_t matrix{ };
+		float         width{ };
+		float         height{ };
+
+		if( !engine.view( matrix, width, height ) )
+			return false;
+
+		mode.m_width   = static_cast< std::int32_t >( width );
+		mode.m_height  = static_cast< std::int32_t >( height );
+		mode.m_display = game_options::display_mode_t::unknown;
+
+		return true;
+	}
+
+	// a Settings row's binds show its label and description.
+	bool SettingsPart::setting_text( const char* setting, const char*& label, const char*& description ) const {
+		const Config&         config = m_client->config( );
+		const setting_info_t* info   = config.info( config.find( setting ) );
+
+		if( !info )
+			return false;
+
+		label       = info->m_label;
+		description = info->m_description;
+
+		return true;
+	}
+
+	// the section that holds the row, for Your keys.
+	const char* SettingsPart::setting_section( const char* setting ) const {
+		const Config&         config = m_client->config( );
+		const setting_info_t* info   = config.info( config.find( setting ) );
+
+		return info ? settings::shown_section( *info ) : nullptr;
+	}
+
+	// -- the custom actions, on the game options pages and on their own --
+
+	// the action's bind command and its name; false past the last.
+	bool SettingsPart::custom_action_at( std::size_t index, char* command, std::size_t command_size, char* name,
+	                                     std::size_t name_size ) const {
+		const std::vector< custom_actions::action_t >& actions = m_custom_actions.actions( );
+
+		if( index >= actions.size( ) )
+			return false;
+
+		copy_text( command, command_size, custom_actions::action_bind( actions[ index ].m_id ) );
+		copy_text( name, name_size, actions[ index ].m_name );
+
+		return true;
+	}
+
+	bool SettingsPart::key_remap_at( std::size_t index, game_options::key_remap_t& remap ) const {
+		return game_options::remap_at( m_custom_actions.actions( ), index, remap );
+	}
+
+	// no key takes the step away.
+	bool SettingsPart::move_key_remap( std::uint32_t action, std::size_t step, std::int32_t code ) {
+		if( code == settings::key_none )
+			return m_custom_actions.remove_step( action, step );
+
+		return m_custom_actions.set_remap_key( action, step, code );
+	}
+
 	void SettingsPart::install_custom_actions_page( ) {
-		// the Custom actions page; its actions are bound on Controls.
-		custom_actions::page_sources_t actions{ };
-		actions.m_ui       = &m_client->ui( );
-		actions.m_settings = &m_settings;
-		actions.m_actions  = &m_custom_actions;
-		actions.m_context  = m_client;
-		actions.m_rows     = []( void* context ) {
-            auto& client = *static_cast< Client* >( context );
-            client.settings( ).m_game_options.model( ).refresh( );
-            return custom_actions::step_rows( client.config( ), client.settings( ).m_game_options.model( ) );
-		};
-		actions.m_keys = []( void* context, const char* command ) {
-			return static_cast< Client* >( context )->settings( ).m_game_options.model( ).key_labels_of( command );
-		};
-		actions.m_capture = member_callback< &Client::settings, &SettingsPart::m_game_options,
-		                                     &game_options::GameOptionsScreen::capture_setting_bind >;
-		actions.m_unbind  = member_callback< &Client::settings, &SettingsPart::m_game_options,
-		                                     &game_options::GameOptionsScreen::clear_setting_bind >;
-		m_client->require( m_custom_actions_page.install( actions ),
-		                   "the Custom actions page couldn't start: the UI refused its document or data" );
+		custom_actions::page_sources_t sources{ };
+
+		// what the page works with.
+		sources.m_ui       = &m_client->ui( );
+		sources.m_settings = &m_settings;
+		sources.m_actions  = &m_custom_actions;
+		sources.m_context  = m_client;
+		sources.m_rows     = settings_callback< &SettingsPart::step_rows >;
+
+		// an action's keys, which are bound on Controls.
+		sources.m_keys = settings_callback< &SettingsPart::key_labels >;
+		sources.m_capture =
+		    settings_callback< &SettingsPart::m_game_options, &game_options::GameOptionsScreen::capture_setting_bind >;
+		sources.m_unbind =
+		    settings_callback< &SettingsPart::m_game_options, &game_options::GameOptionsScreen::clear_setting_bind >;
+
+		const bool installed = m_custom_actions_page.install( sources );
+
+		m_client->require( installed, "the Custom actions page couldn't start: the UI refused its document or data" );
 	}
 
-	// Settings and its pages load ahead once the main menu shows: the
-	// first visit to a page would otherwise wait for its document, up to
-	// 450 ms in the game. The UI loads them while the menu sits still.
-	void SettingsPart::install_preload( ) {
-		if( m_client->feature_available( feature_t::settings_screen ) )
-			m_client->require( m_client->events( ).add_listener< frame_event_t >( &preload_frame, m_client ),
-			                   "Settings' pages load when first opened: no room for their frame listener" );
+	// every row a step can set, with the game's values read again.
+	std::vector< custom_actions::step_row_t > SettingsPart::step_rows( ) {
+		m_game_options.model( ).refresh( );
+
+		return custom_actions::step_rows( m_client->config( ), m_game_options.model( ) );
 	}
 
-	void SettingsPart::preload_frame( void* context, const frame_event_t& ) {
-		SettingsPart& self = static_cast< Client* >( context )->settings( );
-		if( self.m_client->feature_available( feature_t::main_menu ) && !self.m_client->menus( ).m_menu.showing( ) )
-			return;
-
-		self.m_client->events( ).remove_listener< frame_event_t >( &preload_frame, context );
-
-		// the game's values are there by now: the game options pages make
-		// their rows as they load, not when one first opens.
-		self.m_game_options.fill( );
-		UiBackend::instance( ).preload( settings::SettingsScreen::screen_id );
-		for( std::size_t index = 0; index < self.m_settings.page_count( ); ++index )
-			UiBackend::instance( ).preload( self.m_settings.pages( )[ index ].m_screen );
+	std::string SettingsPart::key_labels( const char* command ) {
+		return m_game_options.model( ).key_labels_of( command );
 	}
+
+	// -- About, and the update check --
 
 	void SettingsPart::install_about_page( ) {
-		if( m_client->feature_available( feature_t::settings_screen ) )
-			m_client->require(
-			    m_about_page.install( m_client->ui( ), m_settings, version( ), Client::core_folder( ).c_str( ) ),
-			    "the About page couldn't start: the UI refused its document or data" );
-
-		// at every start on the leaderboard's worker; the toast and the About line
-		// come back on a frame. a development build never checks, only reads
-		// what it could install.
-		update_check::UpdateCheck::sources_t update{ };
-		update.m_leaderboard = &m_client->menus( ).m_leaderboard;
-		update.m_events      = &m_client->events( );
-		update.m_config      = &m_client->config( );
-		update.m_ui          = &m_client->ui( );
-		update.m_about       = &m_about_page;
-
-		// a development build offers the newest release on the Updates heading.
-		update.m_settings  = m_client->feature_available( feature_t::settings_screen ) ? &m_settings : nullptr;
-		update.m_user_data = m_client->user_data( ).c_str( );
-		update.m_version   = version( );
-
-		// the client folder p2sr and the core run from, where an update is
-		// staged, and the package of the OS the core was built for.
+		const bool        has_settings  = m_client->feature_available( feature_t::settings_screen );
 		const std::string client_folder = Client::core_folder( );
-		update.m_client_folder          = client_folder.c_str( );
-		update.m_package                = &update_check::package_for(
-            os::module_path( os::module_containing( reinterpret_cast< const void* >( &Client::core_folder ) ) ) );
-		update.m_test_mode = m_client->test_mode( );
-		update.m_now       = unix_time( );
-		update.m_log       = &console_detail_line;
+
+		if( has_settings ) {
+			const bool installed = m_about_page.install( m_client->ui( ), m_settings, version( ),
+			                                             client_folder.c_str( ) );
+
+			m_client->require( installed, "the About page couldn't start: the UI refused its document or data" );
+		}
+
+		update_check::UpdateCheck::sources_t sources{ };
+
+		// it asks at every start on the leaderboard's worker, and answers with a toast and About's line.
+		sources.m_leaderboard = &m_client->menus( ).m_leaderboard;
+		sources.m_events      = &m_client->events( );
+		sources.m_config      = &m_client->config( );
+		sources.m_ui          = &m_client->ui( );
+		sources.m_about       = &m_about_page;
+		sources.m_log         = &console_detail_line;
+
+		// a development build never asks: it offers the newest release on the Updates heading.
+		sources.m_settings = has_settings ? &m_settings : nullptr;
+
+		// this client: its version, when it started, and where an update is staged.
+		sources.m_version       = version( );
+		sources.m_now           = unix_time( );
+		sources.m_test_mode     = m_client->test_mode( );
+		sources.m_user_data     = m_client->user_data( ).c_str( );
+		sources.m_client_folder = client_folder.c_str( );
+
+		// the package of the OS this library was built for.
+		const auto        library = os::module_containing( reinterpret_cast< const void* >( &Client::core_folder ) );
+		const std::string path    = os::module_path( library );
+		sources.m_package         = &update_check::package_for( path );
+
+		const bool installed = m_update_check.install( sources );
 
 		m_client->require(
-		    m_update_check.install( update ),
+		    installed,
 		    "the update check couldn't start: the board worker isn't running or its setting couldn't be added" );
+	}
+
+	// -- loading ahead --
+
+	// the first visit to a page would otherwise wait for its document, up to 450 ms in the game.
+	void SettingsPart::install_preload( ) {
+		if( !m_client->feature_available( feature_t::settings_screen ) )
+			return;
+
+		const bool listens = m_client->events( ).add_listener< frame_event_t >( &preload_frame, m_client );
+
+		m_client->require( listens, "Settings' pages load when first opened: no room for their frame listener" );
+	}
+
+	void SettingsPart::preload_frame( void* client, const frame_event_t& ) {
+		static_cast< Client* >( client )->settings( ).preload_pages( );
+	}
+
+	void SettingsPart::preload_pages( ) {
+		// wait for the main menu: the UI loads them while it sits still.
+		const bool has_menu = m_client->feature_available( feature_t::main_menu );
+
+		if( has_menu && !m_client->menus( ).m_menu.showing( ) )
+			return;
+
+		m_client->events( ).remove_listener< frame_event_t >( &preload_frame, m_client );
+
+		// the game options pages make their rows as they load, from the game's values, which are
+		// there by now.
+		m_game_options.fill( );
+
+		// the screen, then each page.
+		UiBackend& backend = UiBackend::instance( );
+		backend.preload( settings::SettingsScreen::screen_id );
+
+		for( std::size_t index = 0; index < m_settings.page_count( ); ++index )
+			backend.preload( m_settings.pages( )[ index ].m_screen );
 	}
 }

@@ -12,190 +12,235 @@
 #include "tools_part.h"
 #include "version.h"
 
+#include <cstdint>
 #include <string>
 
+// the Fullgame and Practice screens: how their buttons start a run or a map.
 namespace p2sr {
 
 	namespace {
-		// in Run mode each start goes through the pre-run check, which may
-		// hold it first; Practice switches the mode before, so it
-		// never does.
-		bool start_run( void* context, const char* map, const char* ) {
-			return static_cast< Client* >( context )->run( ).start_map( map, false );
-		}
-
-		bool load_run( void* context, const char* save, const char* ) {
-			char command[ 96 ];
-			return fullgame::load_line( save, command, sizeof( command ) ) &&
-			       static_cast< Client* >( context )->run_command( command );
-		}
-
-		bool coop_run( void* context, const char* map, const char* category ) {
-			auto& client = *static_cast< Client* >( context );
-			if( cm::coop_partner_ready( client.game_state( ).m_coop_role, client.game( ).m_engine.coop_partner( ) ) ) {
-				if( client.coop( ).m_match_lobby.state( ).m_role == lobby_role_t::host )
-					client.coop( ).m_match_lobby.host( map, lobby_mode_t::campaign );
-				return client.run( ).start_map( map, false );
-			}
-
-			return client.feature_active( feature_t::coop_lobby ) && client.coop( ).m_coop_lobby.open( map, category );
-		}
-
-		bool solo_coop_run( void* context, const char* map, const char* ) {
-			return static_cast< Client* >( context )->coop( ).start_solo_coop( map );
-		}
-
-		// the Fullgame screen's Play, Continue and coop starts.
-		bool play_map( void* context, const char* map, bool practice ) {
-			auto& client = *static_cast< Client* >( context );
-			if( practice )
-				client.set_mode( run_mode_t::practice );
-			return client.menus( ).m_preflight.start( { &start_run, context, map, nullptr } );
-		}
-
-		// Continue's save goes on with a run that is going; Play has reset it by now.
-		bool play_save( void* context, const char* save, bool practice ) {
-			auto& client = *static_cast< Client* >( context );
-			if( practice )
-				client.set_mode( run_mode_t::practice );
-			return client.menus( ).m_preflight.start(
-			    { &load_run, context, save, nullptr,
-			      client.run( ).m_fullgame.state( ) == timer::timer_state_t::running } );
-		}
-
-		bool play_coop( void* context, const char* map, const char* category, bool practice ) {
-			auto& client = *static_cast< Client* >( context );
-			if( !practice )
-				return client.menus( ).m_preflight.start( { &coop_run, context, map, category } );
-			if( !coop_run( context, map, category ) )
-				return false;
-
-			client.set_mode( run_mode_t::practice );
-			return true;
-		}
-
-		// Solo Co-op: a splitscreen game of its own on the category's map.
-		bool play_splitscreen( void* context, const char* map, bool practice ) {
-			auto& client = *static_cast< Client* >( context );
-			if( !cm::coop_map( map ) )
-				return false;
-			if( practice )
-				client.set_mode( run_mode_t::practice );
-			return client.menus( ).m_preflight.start( { &solo_coop_run, context, map, nullptr } );
-		}
-
-		// a coop map outside a coop session starts as Solo Co-op, in
-		// challenge mode when the screen's switch is on.
-		// its sessions go back to it.
-		bool start_practice( void* context, const char* map, bool challenge ) {
-			auto& client = *static_cast< Client* >( context );
-			client.menus( ).m_cm_finish.set_chamber_list( cm::chamber_list_t::practice );
-			client.set_mode( run_mode_t::practice );
-			client.coop( ).m_recorded_partner.stop( );
-			if( cm::practice_solo_coop( map, client.game_state( ).m_coop_role ) )
-				return client.coop( ).start_solo_coop( map, challenge );
-			return client.run( ).start_map( map, challenge );
-		}
+		template < auto function >
+		constexpr auto partner_callback = member_callback< &Client::coop, &CoopPart::m_recorded_partner, function >;
 	}
+
+	// -- the Fullgame screen --
 
 	void MenusPart::install_fullgame( ) {
-		// the Fullgame and Practice screens follow the menu's row too. Play
-		// starts the category's run in Run mode from its start: its first map, out of
-		// challenge mode, so the fullgame timer's start rule fires, or a
-		// run save in the client folder's saves/, which the save redirect
-		// serves; Practice switches to practice mode first. Both end the
-		// fullgame run going as a reset. Continue loads the game's
-		// newest save; the game's save folder is only read. Saves load out
-		// of challenge mode (fullgame::load_line). A
-		// coop category's map is a campaign run: the host of a session
-		// with its partner there starts it at once, its online session
-		// switched to the campaign first (else a coop_challenge session
-		// would load it in challenge mode); without a partner the coop
-		// lobby hosts the campaign on it.
-		fullgame::FullgameScreen::sources_t fullgame_sources{ };
-		fullgame_sources.m_ui           = &m_client->ui( );
-		fullgame_sources.m_store        = &m_client->store( );
-		fullgame_sources.m_config       = &m_client->config( );
-		fullgame_sources.m_events       = &m_client->events( );
-		m_client->run( ).m_saves_folder = folder_of( os::executable_path( ) ) + "/portal2/SAVE";
-		fullgame_sources.m_saves        = m_client->run( ).m_saves_folder.c_str( );
-		fullgame_sources.m_timer        = &m_client->run( ).m_fullgame;
+		// the game's own saves, which Continue loads the newest of; only read.
+		RunPart& run       = m_client->run( );
+		run.m_saves_folder = folder_of( os::executable_path( ) ) + "/portal2/SAVE";
 
-		fullgame_sources.m_actions               = { &play_map, &play_save, &play_coop, m_client };
-		fullgame_sources.m_actions.m_splitscreen = &play_splitscreen;
-		fullgame_sources.m_actions.m_run_mode    = &play_in_run_mode;
+		// the run saves bundled with the client; the screen keeps its own copy.
+		const std::string run_saves = Client::run_saves_folder( );
 
-		// the Board tab: speedrun.com's fullgame boards, cached in
-		// the user data folder; a run's demos play through the client's
-		// playback, and the screen comes back after them.
-		fullgame_sources.m_user_data           = m_client->user_data( ).c_str( );
-		fullgame_sources.m_user_agent          = user_agent( );
-		fullgame_sources.m_game_root           = &Client::game_root;
-		fullgame_sources.m_actions.m_play_demo = member_callback< &Client::demos, &DemosPart::play_demo >;
-		fullgame_sources.m_actions.m_demo_ends =
-		    member_callback< &Client::game, &GamePart::m_engine, &EngineBridge::demo_ends >;
-		fullgame_sources.m_actions.m_demo_tick =
-		    member_callback< &Client::demos, &DemosPart::m_demo_start_engine, &demos::EngineStartFix::playback_tick >;
-		fullgame_sources.m_actions.m_open_url = []( void*, const char* url ) { return os::open_url( url ); };
+		fullgame::FullgameScreen::sources_t sources{ };
 
-		// the bundled run saves; the screen keeps its own copy.
-		const std::string run_saves  = Client::run_saves_folder( );
-		fullgame_sources.m_run_saves = run_saves.c_str( );
+		// what the screen works with.
+		sources.m_ui        = &m_client->ui( );
+		sources.m_store     = &m_client->store( );
+		sources.m_config    = &m_client->config( );
+		sources.m_events    = &m_client->events( );
+		sources.m_timer     = &run.m_fullgame;
+		sources.m_saves     = run.m_saves_folder.c_str( );
+		sources.m_run_saves = run_saves.c_str( );
+		sources.m_actions   = fullgame_actions( );
 
-		m_client->require( m_fullgame_menu.install( fullgame_sources ),
-		                   "the Fullgame screen couldn't start: the UI refused its document or data" );
+		// the Board tab: speedrun.com's boards, cached in the user data folder.
+		sources.m_user_data  = m_client->user_data( ).c_str( );
+		sources.m_user_agent = user_agent( );
+		sources.m_game_root  = &Client::game_root;
+
+		const bool installed = m_fullgame_menu.install( sources );
+
+		m_client->require( installed, "the Fullgame screen couldn't start: the UI refused its document or data" );
 	}
 
-	void MenusPart::install_practice( ) {
-		practice::PracticeScreen::sources_t practice_sources{ };
-		practice_sources.m_ui     = &m_client->ui( );
-		practice_sources.m_config = &m_client->config( );
-		practice_sources.m_events = &m_client->events( );
+	fullgame::fullgame_actions_t MenusPart::fullgame_actions( ) const {
+		fullgame::fullgame_actions_t actions{ };
+		actions.m_context = m_client;
 
-		practice_sources.m_actions = { &start_practice, m_client };
+		// start a run.
+		actions.m_run_mode    = menus_callback< &MenusPart::play_in_run_mode >;
+		actions.m_start       = menus_callback< &MenusPart::play_fullgame >;
+		actions.m_load        = menus_callback< &MenusPart::continue_fullgame >;
+		actions.m_coop_lobby  = menus_callback< &MenusPart::play_coop_fullgame >;
+		actions.m_splitscreen = menus_callback< &MenusPart::play_solo_coop >;
 
-		// Edit triggers starts the map the same way, then opens its trigger editor.
-		practice_sources.m_actions.m_edit_triggers = []( void* context, const char* map, bool challenge ) {
-			auto& client = *static_cast< Client* >( context );
-			copy_text( client.tools( ).m_edit_triggers_map, map );
-			if( start_practice( context, map, challenge ) )
-				return true;
+		// watch a run from the board: its demos one after another, or its video.
+		actions.m_play_demo = member_callback< &Client::demos, &DemosPart::play_demo >;
+		actions.m_demo_ends = member_callback< &Client::game, &GamePart::m_engine, &EngineBridge::demo_ends >;
+		actions.m_demo_tick =
+		    member_callback< &Client::demos, &DemosPart::m_demo_start_engine, &demos::EngineStartFix::playback_tick >;
+		actions.m_open_url = []( void*, const char* url ) { return os::open_url( url ); };
 
-			client.tools( ).m_edit_triggers_map[ 0 ] = '\0';
+		return actions;
+	}
+
+	// a category starts at its first map, out of challenge mode, so the fullgame timer starts with it.
+	bool MenusPart::play_fullgame( const char* map, bool practice ) {
+		if( practice )
+			m_client->set_mode( run_mode_t::practice );
+
+		return start_checked( menus_callback< &MenusPart::start_run >, map );
+	}
+
+	bool MenusPart::start_run( const char* map, const char* ) {
+		return m_client->run( ).start_map( map, false );
+	}
+
+	// a save: Continue's goes on with a run that is going. Play has reset it by now.
+	bool MenusPart::continue_fullgame( const char* save, bool practice ) {
+		if( practice )
+			m_client->set_mode( run_mode_t::practice );
+
+		preflight::start_t start{ };
+
+		start.m_run         = menus_callback< &MenusPart::load_run >;
+		start.m_context     = m_client;
+		start.m_target      = save;
+		start.m_run_goes_on = m_client->run( ).m_fullgame.state( ) == timer::timer_state_t::running;
+
+		return m_preflight.start( start );
+	}
+
+	bool MenusPart::load_run( const char* save, const char* ) {
+		char command[ 96 ];
+
+		return fullgame::load_line( save, command, sizeof( command ) ) && m_client->run_command( command );
+	}
+
+	bool MenusPart::play_coop_fullgame( const char* map, const char* category, bool practice ) {
+		if( !practice )
+			return start_checked( menus_callback< &MenusPart::start_coop_run >, map, category );
+
+		// practice skips the check, and switches the mode once the start worked.
+		if( !start_coop_run( map, category ) )
 			return false;
-		};
 
-		// with a recorded partner, a session that follows its chamber changes.
-		practice_sources.m_actions.m_start_partner = []( void* context, const char* map ) {
-			auto& client = *static_cast< Client* >( context );
-			client.menus( ).m_cm_finish.set_chamber_list( cm::chamber_list_t::practice );
-			return client.coop( ).start_partner( map );
-		};
-		practice_sources.m_actions.m_partner_offered = &partner_offered;
+		m_client->set_mode( run_mode_t::practice );
+		return true;
+	}
 
-		// the card shows the run the partner would play: the Board
-		// tab's chosen run, else the WR, and its partner's demo.
-		practice_sources.m_actions.m_partner_run = []( void* context, const char* map, practice::partner_run_t& run ) {
-			auto&              client = *static_cast< Client* >( context );
-			timer::board_run_t board{ };
-			run.m_player = client.coop( ).m_recorded_partner.player_robot( );
-			run.m_demo   = client.coop( ).m_recorded_partner.demo( map );
-			if( client.menus( ).m_boards.board_run( map, timer::comparison_t::board_run, board ) ) {
-				run.m_ticks = board.m_ticks;
-				copy_text( run.m_runners, board.m_label );
-			}
-		};
-		practice_sources.m_actions.m_set_player_robot =
-		    member_callback< &Client::coop, &CoopPart::m_recorded_partner,
-		                     &recorded_partner::RecordedPartner::set_player_robot >;
-		practice_sources.m_actions.m_retry_partner =
-		    member_callback< &Client::menus, &MenusPart::m_boards, &boards::Boards::retry_partner_demo >;
-		practice_sources.m_actions.m_partner_revision = []( void* context ) {
-			const auto& client = *static_cast< const Client* >( context );
-			return client.menus( ).m_boards.revision( ) + client.menus( ).m_boards.runs_revision( );
-		};
+	bool MenusPart::start_coop_run( const char* map, const char* category ) {
+		CoopPart& coop = m_client->coop( );
 
-		m_client->require( m_practice.install( practice_sources ),
-		                   "the Practice screen couldn't start: the UI refused its document or data" );
+		// without a partner, the coop lobby hosts the campaign on this map.
+		if( !partner_here( ) )
+			return m_client->feature_active( feature_t::coop_lobby ) && coop.m_coop_lobby.open( map, category );
+
+		// an online session becomes a campaign first: a challenge mode one would load the map in that mode.
+		if( coop.m_match_lobby.state( ).m_role == lobby_role_t::host )
+			coop.m_match_lobby.host( map, lobby_mode_t::campaign );
+
+		return m_client->run( ).start_map( map, false );
+	}
+
+	// Solo Co-op: a splitscreen game of its own on the category's map.
+	bool MenusPart::play_solo_coop( const char* map, bool practice ) {
+		if( !cm::coop_map( map ) )
+			return false;
+
+		if( practice )
+			m_client->set_mode( run_mode_t::practice );
+
+		return start_checked( menus_callback< &MenusPart::start_solo_coop_run >, map );
+	}
+
+	bool MenusPart::start_solo_coop_run( const char* map, const char* ) {
+		return m_client->coop( ).start_solo_coop( map );
+	}
+
+	// -- the Practice screen --
+
+	void MenusPart::install_practice( ) {
+		practice::PracticeScreen::sources_t sources{ };
+
+		// what the screen works with.
+		sources.m_ui      = &m_client->ui( );
+		sources.m_config  = &m_client->config( );
+		sources.m_events  = &m_client->events( );
+		sources.m_actions = practice_actions( );
+
+		const bool installed = m_practice.install( sources );
+
+		m_client->require( installed, "the Practice screen couldn't start: the UI refused its document or data" );
+	}
+
+	practice::practice_actions_t MenusPart::practice_actions( ) const {
+		practice::practice_actions_t actions{ };
+		actions.m_context = m_client;
+
+		// start a map.
+		actions.m_start         = menus_callback< &MenusPart::start_practice >;
+		actions.m_edit_triggers = menus_callback< &MenusPart::practice_triggers >;
+		actions.m_start_partner = menus_callback< &MenusPart::practice_with_recorded_partner >;
+
+		// the recorded partner's card.
+		actions.m_partner_offered  = menus_callback< &MenusPart::partner_offered >;
+		actions.m_partner_run      = menus_callback< &MenusPart::partner_run >;
+		actions.m_partner_revision = menus_callback< &MenusPart::partner_revision >;
+		actions.m_set_player_robot = partner_callback< &recorded_partner::RecordedPartner::set_player_robot >;
+		actions.m_retry_partner    = boards_callback< &boards::Boards::retry_partner_demo >;
+
+		return actions;
+	}
+
+	bool MenusPart::start_practice( const char* map, bool challenge ) {
+		// its sessions come back to the Practice screen.
+		m_cm_finish.set_chamber_list( cm::chamber_list_t::practice );
+
+		// practice, without the recorded partner of an earlier start.
+		m_client->set_mode( run_mode_t::practice );
+		m_client->coop( ).m_recorded_partner.stop( );
+
+		// a coop map outside a coop session starts as Solo Co-op.
+		if( cm::practice_solo_coop( map, m_client->game_state( ).m_coop_role ) )
+			return m_client->coop( ).start_solo_coop( map, challenge );
+
+		return m_client->run( ).start_map( map, challenge );
+	}
+
+	// Edit triggers starts the map the same way, and its trigger editor opens there.
+	bool MenusPart::practice_triggers( const char* map, bool challenge ) {
+		ToolsPart& tools = m_client->tools( );
+
+		// remember the map before it starts.
+		copy_text( tools.m_edit_triggers_map, map );
+
+		if( start_practice( map, challenge ) )
+			return true;
+
+		// it didn't start, so no editor waits for it.
+		tools.m_edit_triggers_map[ 0 ] = '\0';
+		return false;
+	}
+
+	// a session that follows its chamber changes.
+	bool MenusPart::practice_with_recorded_partner( const char* map ) {
+		m_cm_finish.set_chamber_list( cm::chamber_list_t::practice );
+
+		return m_client->coop( ).start_partner( map );
+	}
+
+	// the run the partner would play: the one chosen on the Board tab, else the WR.
+	void MenusPart::partner_run( const char* map, practice::partner_run_t& run ) {
+		recorded_partner::RecordedPartner& partner = m_client->coop( ).m_recorded_partner;
+
+		// the player's robot, and the partner's demo.
+		run.m_player = partner.player_robot( );
+		run.m_demo   = partner.demo( map );
+
+		// do the boards know the run's time and players?
+		timer::board_run_t board{ };
+
+		if( !m_boards.board_run( map, timer::comparison_t::board_run, board ) )
+			return;
+
+		run.m_ticks = board.m_ticks;
+		copy_text( run.m_runners, board.m_label );
+	}
+
+	std::uint32_t MenusPart::partner_revision( ) const {
+		return m_boards.revision( ) + m_boards.runs_revision( );
 	}
 }

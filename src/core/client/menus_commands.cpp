@@ -7,231 +7,371 @@
 #include "screen_input.h"
 #include "shell.h"
 
+#include <algorithm>
 #include <cstddef>
 #include <cstdint>
 #include <cstdlib>
-#include <cstring>
 #include <string>
+#include <string_view>
 
+// the menus' console commands, for development and the game tests.
 namespace p2sr {
 
 	namespace {
-		// p2sr_test_board_pictures [map]: with a map, opens the challenge mode
-		// browser on that chamber's Board tab; either way says how many rows
-		// of the board show now and how many show a Steam picture
-		// (tests/game/board_avatars.cfg).
-		void P2SR_CDECL test_board_pictures_command( const sdk::CCommand& command ) {
-			if( command.ArgC( ) > 1 ) {
-				const std::int32_t index = cm::map_index( command.Arg( 1 ) );
-				if( index < 0 || !g_client.menus( ).m_cm.open( ) ) {
-					console_print( "[p2sr] board pictures: couldn't open the browser on %s\n", command.Arg( 1 ) );
-					return;
-				}
+		// -- the screens' starts --
 
-				g_client.menus( ).m_cm.select_chamber( index );
-				g_client.menus( ).m_cm.panel( ).show_board( true );
+		// p2sr_cm_play <map>: the browser's Play for one chamber (tests/game/cm_browser.cfg).
+		void P2SR_CDECL cm_play_command( const sdk::CCommand& command ) {
+			const char* map     = command.Arg( 1 );
+			const bool  started = g_client.menus( ).m_cm.play_map( map );
+
+			console_print( started ? "[p2sr] cm browser: playing %s\n" : "[p2sr] cm browser: %s couldn't start\n",
+			               map );
+		}
+
+		// p2sr_fullgame_new: the Fullgame screen's Play (tests/game/fullgame_menu.cfg).
+		void P2SR_CDECL fullgame_new_command( const sdk::CCommand& ) {
+			const bool started = g_client.menus( ).m_fullgame_menu.play( );
+
+			console_print( started ? "[p2sr] fullgame screen: playing\n"
+			                       : "[p2sr] fullgame screen: the run couldn't start\n" );
+		}
+
+		// p2sr_practice_start <map> [cm|nocm]: the Practice screen's Start.
+		void P2SR_CDECL practice_start_command( const sdk::CCommand& command ) {
+			practice::PracticeScreen& screen = g_client.menus( ).m_practice;
+			const char*               map    = command.Arg( 1 );
+			const std::string_view    choice = command.Arg( 2 );
+
+			// cm or nocm sets the screen's Challenge mode switch first.
+			if( choice == "cm" || choice == "nocm" )
+				screen.set_challenge( choice == "cm" );
+
+			const bool started = screen.start_map( map );
+
+			console_print( started ? "[p2sr] practice screen: starting %s\n"
+			                       : "[p2sr] practice screen: %s couldn't start\n",
+			               map );
+		}
+
+		// p2sr_practice_partner <map>: its Start with a recorded partner.
+		void P2SR_CDECL practice_partner_command( const sdk::CCommand& command ) {
+			const char* map     = command.Arg( 1 );
+			const bool  started = g_client.menus( ).m_practice.start_map( map, true );
+
+			console_print( started ? "[p2sr] practice screen: starting %s with a recorded partner\n"
+			                       : "[p2sr] practice screen: %s couldn't start with a recorded partner\n",
+			               map );
+		}
+
+		// -- what the menus show --
+
+		// p2sr_preflight: the pre-run check's lines (tests/game/preflight.cfg).
+		void P2SR_CDECL preflight_command( const sdk::CCommand& ) {
+			g_client.menus( ).m_preflight.print( &console_print_line, nullptr );
+		}
+
+		// p2sr_menu: the main menu's Continue card and Recent PBs (tests/game/menu_board_pb.cfg).
+		void P2SR_CDECL menu_command( const sdk::CCommand& ) {
+			const menu::MenuScreen&  menu = g_client.menus( ).m_menu;
+			const menu::menu_view_t& view = menu.view( );
+
+			// "name time" for each recent PB, with commas between.
+			std::string recent;
+
+			for( std::size_t index = 0; index < view.m_recent_count; ++index ) {
+				const menu::recent_pb_t& run = view.m_recent[ index ];
+
+				if( index > 0 )
+					recent += ", ";
+
+				recent += std::string{ run.m_name } + " " + run.m_time;
 			}
 
-			const boards::board_panel_t& board = g_client.menus( ).m_cm.panel( ).board_panel( );
-			unsigned                     known{ };
-			unsigned                     friends{ };
-			unsigned                     friend_pictures{ };
-			unsigned                     stranger_pictures{ };
-			for( std::size_t row = 0; row < board.m_count; ++row ) {
-				for( std::size_t runner = 0; runner < 2; ++runner ) {
-					if( board.m_rows[ row ].m_ids[ runner ] == 0 )
-						continue;
+			console_print( "[p2sr] main menu: %s, continue %s, PB %s, WR %s, gap %s; recent PBs: %s\n",
+			               menu.showing( ) ? "open" : "closed", view.m_has_continue ? view.m_continue_map : "none",
+			               view.m_pb, view.m_world_record, view.m_gap, recent.empty( ) ? "none" : recent.c_str( ) );
+		}
 
-					const bool is_friend = board.m_rows[ row ].m_friends[ runner ];
-					const bool picture   = board.m_rows[ row ].m_avatars[ runner ][ 0 ] != '\0';
-					++known;
-					friends += is_friend ? 1u : 0u;
-					friend_pictures += is_friend && picture ? 1u : 0u;
-					stranger_pictures += !is_friend && picture ? 1u : 0u;
-				}
+		// the browser's Board tab, on the chamber of map.
+		bool open_board( const char* map ) {
+			cm::CmScreen&      browser = g_client.menus( ).m_cm;
+			const std::int32_t index   = cm::map_index( map );
+
+			if( index < 0 || !browser.open( ) )
+				return false;
+
+			browser.select_chamber( index );
+			browser.panel( ).show_board( true );
+
+			return true;
+		}
+
+		// how many of a board's runners have a Steam id, and how many of those show a picture.
+		struct runner_counts_t {
+			unsigned m_known;
+			unsigned m_friends;
+			unsigned m_friend_pictures;
+			unsigned m_stranger_pictures;
+		};
+
+		void count_runner( const boards::board_row_t& row, std::size_t runner, runner_counts_t& counts ) {
+			if( row.m_ids[ runner ] == 0 )
+				return;
+
+			const bool is_friend   = row.m_friends[ runner ];
+			const bool has_picture = row.m_avatars[ runner ][ 0 ] != '\0';
+
+			++counts.m_known;
+
+			if( is_friend )
+				++counts.m_friends;
+
+			if( has_picture )
+				++( is_friend ? counts.m_friend_pictures : counts.m_stranger_pictures );
+		}
+
+		// p2sr_test_board_pictures [map]: counts the board's rows and their Steam pictures, on that
+		// chamber's Board tab when a map is given (tests/game/board_avatars.cfg).
+		void P2SR_CDECL test_board_pictures_command( const sdk::CCommand& command ) {
+			const bool has_map = command.ArgC( ) > 1;
+
+			if( has_map && !open_board( command.Arg( 1 ) ) ) {
+				console_print( "[p2sr] board pictures: couldn't open the browser on %s\n", command.Arg( 1 ) );
+				return;
+			}
+
+			// a coop row has two runners.
+			const boards::board_panel_t& board = g_client.menus( ).m_cm.panel( ).board_panel( );
+			runner_counts_t              counts{ };
+
+			for( std::size_t row = 0; row < board.m_count; ++row ) {
+				count_runner( board.m_rows[ row ], 0, counts );
+				count_runner( board.m_rows[ row ], 1, counts );
 			}
 
 			console_print( "[p2sr] board pictures: %u rows, %u runners with a Steam id, %u friends (%u with a "
 			               "picture), %u others (%u with a picture)\n",
-			               static_cast< unsigned >( board.m_count ), known, friends, friend_pictures, known - friends,
-			               stranger_pictures );
+			               static_cast< unsigned >( board.m_count ), counts.m_known, counts.m_friends,
+			               counts.m_friend_pictures, counts.m_known - counts.m_friends, counts.m_stranger_pictures );
 		}
 
-		// p2sr_cm_play <map>: the browser's Play for one chamber, for the
-		// game tests (tests/game/cm_browser.cfg).
-		void P2SR_CDECL cm_play_command( const sdk::CCommand& command ) {
-			const char* map = command.Arg( 1 );
-			console_print( g_client.menus( ).m_cm.play_map( map ) ? "[p2sr] cm browser: playing %s\n"
-			                                                      : "[p2sr] cm browser: %s couldn't start\n",
-			               map );
+		// -- the pause menu --
+
+		// takes Select chamber, picks the map in its list and loads it, as a click on each would.
+		void select_chamber( pause::PauseScreen& screen, const char* map ) {
+			screen.activate( pause::entry_t::select_chamber );
+
+			// is the map in the list?
+			const auto chapter = static_cast< std::int32_t >( cm::chapter_of( map ) );
+			const bool listed  = screen.show_chapter( chapter ) && screen.pick_chamber( cm::map_index( map ) );
+
+			console_print( "[p2sr] pause menu: select chamber %s, list %s, %u chambers\n", map,
+			               listed ? "picked it" : "doesn't hold it",
+			               static_cast< unsigned >( screen.chamber_count( ) ) );
+
+			// load it, or close the list again.
+			if( listed )
+				screen.load_chamber( );
+			else
+				screen.key( ui_key::escape );
 		}
 
-		void P2SR_CDECL practice_start_command( const sdk::CCommand& command ) {
-			const char* map = command.Arg( 1 );
+		// chooses the open menu's entry of that name.
+		void choose_pause_entry( pause::PauseScreen& screen, std::string_view name ) {
+			struct entry_name_t {
+				const char*    m_name;
+				pause::entry_t m_entry;
+			};
 
-			// cm or nocm sets the screen's Challenge mode switch first.
-			if( std::strcmp( command.Arg( 2 ), "cm" ) == 0 || std::strcmp( command.Arg( 2 ), "nocm" ) == 0 )
-				g_client.menus( ).m_practice.set_challenge( std::strcmp( command.Arg( 2 ), "cm" ) == 0 );
-			console_print( g_client.menus( ).m_practice.start_map( map )
-			                   ? "[p2sr] practice screen: starting %s\n"
-			                   : "[p2sr] practice screen: %s couldn't start\n",
-			               map );
-		}
+			constexpr entry_name_t entries[]{
+			    { "resume", pause::entry_t::resume },     { "restart", pause::entry_t::restart },
+			    { "settings", pause::entry_t::settings }, { "exit", pause::entry_t::exit_to_menu },
+			    { "quit", pause::entry_t::quit },         { "hud_layout", pause::entry_t::hud_layout },
+			};
 
-		void P2SR_CDECL practice_partner_command( const sdk::CCommand& command ) {
-			const char* map = command.Arg( 1 );
-			console_print( g_client.menus( ).m_practice.start_map( map, true )
-			                   ? "[p2sr] practice screen: starting %s with a recorded partner\n"
-			                   : "[p2sr] practice screen: %s couldn't start with a recorded partner\n",
-			               map );
-		}
-
-		// p2sr_menu: what the main menu's Continue card and Recent PBs show,
-		// for the game tests (tests/game/menu_board_pb.cfg).
-		void P2SR_CDECL menu_command( const sdk::CCommand& ) {
-			const menu::menu_view_t& view = g_client.menus( ).m_menu.view( );
-			std::string              recent;
-			for( std::size_t index = 0; index < view.m_recent_count; ++index )
-				recent += std::string{ index ? ", " : "" } + view.m_recent[ index ].m_name + " " +
-				          view.m_recent[ index ].m_time;
-			console_print( "[p2sr] main menu: %s, continue %s, PB %s, WR %s, gap %s; recent PBs: %s\n",
-			               g_client.menus( ).m_menu.showing( ) ? "open" : "closed",
-			               view.m_has_continue ? view.m_continue_map : "none", view.m_pb, view.m_world_record,
-			               view.m_gap, recent.empty( ) ? "none" : recent.c_str( ) );
-		}
-
-		// p2sr_pause [entry]: whether the pause menu is open and the game
-		// paused; with an entry (resume, restart, settings, exit, quit, hud_layout) the
-		// open menu's entry is chosen first, mode flips its Run/Practice
-		// switch as Tab does, and chamber <map> takes Select chamber, picks
-		// the map in its list and loads it, as a click on each would, for
-		// the game tests (tests/game/pause.cfg, hud_layouts.cfg,
-		// pause_select_chamber.cfg). gameui_activate opens the menu the way Esc does.
-		void P2SR_CDECL pause_command( const sdk::CCommand& command ) {
-			const char* const   names[]{ "resume", "restart", "settings", "exit", "quit", "hud_layout" };
-			const char*         name   = command.ArgC( ) > 1 ? command.Arg( 1 ) : "";
-			pause::PauseScreen& screen = g_client.menus( ).m_pause;
-			if( std::strcmp( name, "mode" ) == 0 && screen.showing( ) )
-				screen.key( ui_key::tab );
-			if( std::strcmp( name, "chamber" ) == 0 && command.ArgC( ) > 2 && screen.showing( ) ) {
-				const char* map = command.Arg( 2 );
-				screen.activate( pause::entry_t::select_chamber );
-				const bool listed = screen.show_chapter( static_cast< std::int32_t >( cm::chapter_of( map ) ) ) &&
-				                    screen.pick_chamber( cm::map_index( map ) );
-				console_print( "[p2sr] pause menu: select chamber %s, list %s, %u chambers\n", map,
-				               listed ? "picked it" : "doesn't hold it",
-				               static_cast< unsigned >( screen.chamber_count( ) ) );
-				if( listed )
-					screen.load_chamber( );
-				else
-					screen.key( ui_key::escape );
+			for( const entry_name_t& entry : entries ) {
+				if( name == entry.m_name )
+					screen.activate( entry.m_entry );
 			}
+		}
 
-			for( std::size_t entry = 0; name[ 0 ] && entry < sizeof( names ) / sizeof( names[ 0 ] ); ++entry ) {
-				if( std::strcmp( name, names[ entry ] ) == 0 && g_client.menus( ).m_pause.showing( ) )
-					g_client.menus( ).m_pause.activate( static_cast< pause::entry_t >( entry ) );
+		// p2sr_pause [entry]: chooses an entry of the open pause menu, then prints its state. mode flips
+		// its Run/Practice switch as Tab does (tests/game/pause.cfg, pause_select_chamber.cfg).
+		void P2SR_CDECL pause_command( const sdk::CCommand& command ) {
+			MenusPart&             menus  = g_client.menus( );
+			pause::PauseScreen&    screen = menus.m_pause;
+			const std::string_view name   = command.Arg( 1 );
+
+			// an entry needs the menu open.
+			if( screen.showing( ) ) {
+				if( name == "mode" )
+					screen.key( ui_key::tab );
+				else if( name == "chamber" && command.ArgC( ) > 2 )
+					select_chamber( screen, command.Arg( 2 ) );
+				else
+					choose_pause_entry( screen, name );
 			}
 
 			console_print( "[p2sr] pause menu: %s, game %s, game ui %s, takeover %s\n",
-			               g_client.menus( ).m_pause.showing( ) ? "open" : "closed",
+			               screen.showing( ) ? "open" : "closed",
 			               g_client.game_state( ).m_paused ? "paused" : "running",
-			               g_client.menus( ).m_pause_takeover.game_ui_visible( ) ? "up" : "down",
-			               g_client.menus( ).m_pause_takeover.hooked( ) ? "hooked" : "not hooked" );
+			               menus.m_pause_takeover.game_ui_visible( ) ? "up" : "down",
+			               menus.m_pause_takeover.hooked( ) ? "hooked" : "not hooked" );
 		}
 
-		// what copy and cut put on the clipboard is printed, and paste pastes text;
-		// the clipboard gets back the text it held before, so a test run doesn't
-		// leave its own text on the player's clipboard.
-		void console_clipboard( console::Console& console, const char* action, const std::string& text ) {
+		// -- the console --
+
+		// a key of the input line, by the name p2sr_console gives it.
+		struct console_key_t {
+			const char*  m_name;
+			std::int32_t m_key;
+			bool         m_control;
+			bool         m_shift;
+		};
+
+		constexpr console_key_t console_keys[]{
+		    { "up", ui_key::up, false, false },       { "down", ui_key::down, false, false },
+		    { "tab", ui_key::tab, false, false },     { "shift_tab", ui_key::tab, false, true },
+		    { "select_all", ui_key::a, true, false },
+		};
+
+		// Ctrl+V with this text, without leaving it on the player's clipboard.
+		void paste_in_console( console::Console& console, const std::string& text ) {
+			// keep what the clipboard holds.
 			std::string kept;
 			const bool  had_text = os::paste_text( kept );
-			const bool  paste    = std::strcmp( action, "paste" ) == 0;
-			if( paste )
-				os::copy_text( text.c_str( ) );
-			console.key( paste ? ui_key::v : action[ 1 ] == 'o' ? ui_key::c : ui_key::x, true, false );
-			console.frame( );
-			std::string clipboard;
-			os::paste_text( clipboard );
-			if( !paste ) {
-				for( char& character : clipboard )
-					character = character == '\n' ? '|' : character;
-				console_print( "[p2sr] console clipboard: %s\n", clipboard.c_str( ) );
-			}
 
-			// a clipboard without text before (empty, or a picture it
-			// can't hold on to) is left empty rather than with the test's text.
+			// paste the text.
+			os::copy_text( text.c_str( ) );
+			console.key( ui_key::v, true, false );
+			console.frame( );
+
+			// put it back. a clipboard without text before is left empty.
 			os::copy_text( had_text ? kept.c_str( ) : "" );
 		}
 
-		void print_console( const console::Console& console ) {
-			const ConsoleLog* log = g_client.game( ).m_engine.console_log( );
+		// Ctrl+C or Ctrl+X, and prints what that put on the clipboard.
+		void copy_from_console( console::Console& console, std::int32_t key ) {
+			// keep what the clipboard holds.
+			std::string kept;
+			const bool  had_text = os::paste_text( kept );
+
+			// copy or cut.
+			console.key( key, true, false );
+			console.frame( );
+
+			// print it on one line.
+			std::string copied;
+			os::paste_text( copied );
+			std::replace( copied.begin( ), copied.end( ), '\n', '|' );
+
+			console_print( "[p2sr] console clipboard: %s\n", copied.c_str( ) );
+
+			// put it back. a clipboard without text before is left empty.
+			os::copy_text( had_text ? kept.c_str( ) : "" );
+		}
+
+		// the command's words from first on, with a space between them.
+		std::string words_from( const sdk::CCommand& command, int first ) {
+			std::string text;
+
+			for( int index = first; index < command.ArgC( ); ++index ) {
+				if( index > first )
+					text += " ";
+
+				text += command.Arg( index );
+			}
+
+			return text;
+		}
+
+		std::size_t number_at( const sdk::CCommand& command, int index ) {
+			return std::strtoul( command.Arg( index ), nullptr, 10 );
+		}
+
+		void act_on_console( console::Console& console, const sdk::CCommand& command ) {
+			const std::string_view action = command.Arg( 1 );
+			const std::string      text   = words_from( command, 2 );
+
+			// open and close it.
+			if( action == "open" && g_client.feature_active( feature_t::console ) )
+				console.open( );
+			else if( action == "close" )
+				console.close( );
+
+			// type, and look through the output.
+			else if( action == "type" )
+				console.set_input( text.c_str( ) );
+			else if( action == "submit" )
+				console.submit( );
+			else if( action == "filter" )
+				console.set_filter( text.c_str( ) );
+
+			// select output as a drag does, or part of the input line.
+			else if( action == "select" && command.ArgC( ) == 6 )
+				console.select_output( number_at( command, 2 ), number_at( command, 3 ), number_at( command, 4 ),
+				                       number_at( command, 5 ) );
+			else if( action == "select_input" && command.ArgC( ) == 4 )
+				console.select_input( number_at( command, 2 ), number_at( command, 3 ) );
+
+			// the clipboard.
+			else if( action == "copy" )
+				copy_from_console( console, ui_key::c );
+			else if( action == "cut" )
+				copy_from_console( console, ui_key::x );
+			else if( action == "paste" )
+				paste_in_console( console, text );
+
+			// the other keys.
+			for( const console_key_t& key : console_keys ) {
+				if( action == key.m_name )
+					console.key( key.m_key, key.m_control, key.m_shift );
+			}
+		}
+
+		void print_console_state( const console::Console& console ) {
+			EngineBridge&     engine      = g_client.game( ).m_engine;
+			const ConsoleLog* log         = engine.console_log( );
+			const std::size_t suggestions = console.suggestion_count( );
+
 			console_print( "[p2sr] console: %s, game console %s, takeover %s, capture %s (%zu lines), %zu shown, %zu "
 			               "suggestions%s%s, %zu history\n",
-			               console.showing( ) ? "open" : "closed",
-			               g_client.game( ).m_engine.console_visible( ) ? "visible" : "hidden",
+			               console.showing( ) ? "open" : "closed", engine.console_visible( ) ? "visible" : "hidden",
 			               g_client.menus( ).m_console_takeover.hooked( ) ? "hooked" : "not hooked", log ? "on" : "off",
-			               log ? log->count( ) : 0, console.row_count( ), console.suggestion_count( ),
-			               console.suggestion_count( ) ? ", first " : "",
-			               console.suggestion_count( ) ? console.suggestions( )[ 0 ].m_name : "",
-			               console.history_size( ) );
+			               log ? log->count( ) : 0, console.row_count( ), suggestions, suggestions ? ", first " : "",
+			               suggestions ? console.suggestions( )[ 0 ].m_name : "", console.history_size( ) );
+		}
 
-			// the three newest shown lines, oldest first; the state line above isn't among them yet.
-			for( std::size_t index = console.row_count( ) < 3 ? console.row_count( ) : 3; index > 0; --index )
+		void print_console( const console::Console& console ) {
+			print_console_state( console );
+
+			// the three newest shown lines, oldest first; the state line isn't among them yet.
+			const std::size_t newest = std::min< std::size_t >( console.row_count( ), 3 );
+
+			for( std::size_t index = newest; index > 0; --index )
 				console_print( "[p2sr] console line: %s\n", console.rows( )[ index - 1 ].m_text );
 
-			// the input line with its selection in brackets.
+			// the input line, with its selection in brackets.
 			std::size_t       start{ };
 			std::size_t       end{ };
 			const std::string input    = console.input( );
 			const bool        selected = console.input_selection( start, end );
-			console_print( "[p2sr] console input: %s%s%s%s%s\n", input.substr( 0, start ).c_str( ), selected ? "[" : "",
-			               input.substr( start, end - start ).c_str( ), selected ? "]" : "",
-			               input.substr( end ).c_str( ) );
+
+			const std::string before = input.substr( 0, start );
+			const std::string inside = input.substr( start, end - start );
+			const std::string after  = input.substr( end );
+
+			console_print( "[p2sr] console input: %s%s%s%s%s\n", before.c_str( ), selected ? "[" : "", inside.c_str( ),
+			               selected ? "]" : "", after.c_str( ) );
 		}
 
-		// p2sr_console [open|close|type <text>|submit|filter <text>|select <row> <offset> <row> <offset>|select_input
-		// <from> <to>|up|down|select_all|copy|cut|paste <text>]: the client's console's state after the action, for the
-		// game test (tests/game/console.cfg). type and submit go through the screen's own input, as typing and Enter
-		// do; showconsole opens it the way the console
-		// key's bind does.
+		// p2sr_console [action]: acts on the client's console through its own input, then prints its
+		// state (tests/game/console.cfg).
 		void P2SR_CDECL console_command( const sdk::CCommand& command ) {
 			console::Console& console = g_client.menus( ).m_console;
-			const char*       action  = command.ArgC( ) > 1 ? command.Arg( 1 ) : "";
-			std::string       text;
-			for( int index = 2; index < command.ArgC( ); ++index )
-				text += ( index > 2 ? " " : "" ) + std::string{ command.Arg( index ) };
-			if( std::strcmp( action, "open" ) == 0 ) {
-				if( g_client.feature_active( feature_t::console ) )
-					console.open( );
-			} else if( std::strcmp( action, "close" ) == 0 )
-				console.close( );
-			else if( std::strcmp( action, "type" ) == 0 )
-				console.set_input( text.c_str( ) );
-			else if( std::strcmp( action, "submit" ) == 0 )
-				console.submit( );
-			// up, down: the arrow keys in the input line.
-			else if( std::strcmp( action, "up" ) == 0 || std::strcmp( action, "down" ) == 0 )
-				console.key( action[ 0 ] == 'u' ? ui_key::up : ui_key::down, false, false );
-			// tab, shift_tab: Tab and Shift+Tab, the completions in turn.
-			else if( std::strcmp( action, "tab" ) == 0 || std::strcmp( action, "shift_tab" ) == 0 )
-				console.key( ui_key::tab, false, action[ 0 ] == 's' );
-			else if( std::strcmp( action, "filter" ) == 0 )
-				console.set_filter( text.c_str( ) );
-			// select <row> <offset> <row> <offset>: output, as a drag selects it.
-			else if( std::strcmp( action, "select" ) == 0 && command.ArgC( ) == 6 )
-				console.select_output(
-				    std::strtoul( command.Arg( 2 ), nullptr, 10 ), std::strtoul( command.Arg( 3 ), nullptr, 10 ),
-				    std::strtoul( command.Arg( 4 ), nullptr, 10 ), std::strtoul( command.Arg( 5 ), nullptr, 10 ) );
-			// select_input <from> <to>: part of the input line.
-			else if( std::strcmp( action, "select_input" ) == 0 && command.ArgC( ) == 4 )
-				console.select_input( std::strtoul( command.Arg( 2 ), nullptr, 10 ),
-				                      std::strtoul( command.Arg( 3 ), nullptr, 10 ) );
-			// select_all, copy, cut, paste: Ctrl+A, Ctrl+C, Ctrl+X and Ctrl+V.
-			else if( std::strcmp( action, "select_all" ) == 0 )
-				console.key( ui_key::a, true, false );
-			else if( std::strcmp( action, "copy" ) == 0 || std::strcmp( action, "cut" ) == 0 ||
-			         std::strcmp( action, "paste" ) == 0 )
-				console_clipboard( console, action, text );
+
+			act_on_console( console, command );
 
 			// the state as of the next frame's work, which runs a submitted line.
 			console.frame( );
@@ -242,18 +382,12 @@ namespace p2sr {
 	void MenusPart::add_commands( ) {
 		EngineBridge& engine = m_client->game( ).m_engine;
 
+		// the screens' starts.
 		engine.add_command( "p2sr_cm_play", "Play a chamber through the challenge mode browser: p2sr_cm_play <map>.",
 		                    &cm_play_command );
 
-		// p2sr_fullgame_new and p2sr_practice_start <map>: the Fullgame
-		// screen's Play and the Practice screen's Start, for the game tests
-		// (tests/game/fullgame_menu.cfg, fullgame_categories.cfg).
 		engine.add_command( "p2sr_fullgame_new", "Play the selected category through the Fullgame screen.",
-		                    []( const sdk::CCommand& ) {
-			                    console_print( g_client.menus( ).m_fullgame_menu.play( )
-			                                       ? "[p2sr] fullgame screen: playing\n"
-			                                       : "[p2sr] fullgame screen: the run couldn't start\n" );
-		                    } );
+		                    &fullgame_new_command );
 
 		engine.add_command( "p2sr_practice_start",
 		                    "Start a map in practice through the Practice screen: p2sr_practice_start <map> [cm|nocm].",
@@ -265,16 +399,14 @@ namespace p2sr {
 		    "<map>.",
 		    &practice_partner_command );
 
-		// p2sr_preflight: the pre-run check's lines, for development
-		// and the game test (tests/game/preflight.cfg); players open it from
-		// the run badge.
-		engine.add_command(
-		    "p2sr_preflight",
-		    "Print the pre-run check: what keeps an attempt from counting or from showing as verified.",
-		    []( const sdk::CCommand& ) { g_client.menus( ).m_preflight.print( &console_print_line, nullptr ); } );
+		// what the menus show.
+		engine.add_command( "p2sr_preflight",
+		                    "Print the pre-run check: what keeps an attempt from counting or from showing as verified.",
+		                    &preflight_command );
 
 		engine.add_command( "p2sr_menu", "Print the main menu's Continue card and recent PBs.", &menu_command );
 
+		// the pause menu and the console.
 		engine.add_command( "p2sr_pause",
 		                    "Show the pause menu's state, or choose an entry of the open one: p2sr_pause "
 		                    "[resume|restart|settings|exit|quit|hud_layout|mode|chamber <map>].",
@@ -287,6 +419,7 @@ namespace p2sr {
 		    "<to>|up|down|tab|shift_tab|select_all|copy|cut|paste <text>].",
 		    &console_command );
 
+		// the rest only for a scripted check.
 		if( !m_client->test_mode( ) )
 			return;
 

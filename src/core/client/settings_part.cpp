@@ -20,396 +20,511 @@
 #include <chrono>
 #include <cstddef>
 #include <cstdint>
-#include <cstdio>
 #include <cstring>
 #include <string>
 #include <thread>
 #include <vector>
 
+// the feature rows as settings rows: their menus, the custom actions, and their values by place.
 namespace p2sr {
 
 	namespace {
-		// where the player is, for the Settings rows' values by place:
-		// the map that loaded or started (none at the menu), the
-		// game state, and the mode. who plays which colour is known once
-		// the level started; until then either may.
-		settings::play_t play_of( const game_state_t& state, const char* map, bool started, run_mode_t mode ) noexcept {
-			settings::play_t play{ };
-			play.m_in_level = map && map[ 0 ];
-			play.m_coop     = play.m_in_level && ( cm::coop_map( map ) || state.m_coop_role != coop_role_t::none );
-			play.m_blue     = !started || state.m_coop_role == coop_role_t::host;
-			play.m_orange   = !started || state.m_coop_role == coop_role_t::guest || state.m_splitscreen;
-			play.m_challenge_mode = state.m_challenge_mode;
-			play.m_practice       = mode == run_mode_t::practice;
-			return play;
-		}
+		// what the menus ask the rows' settings.
+		template < auto function >
+		constexpr auto rows_callback = settings_callback< &SettingsPart::m_feature_settings, function >;
 
-		// the rows' values by place follow the player's place and map;
-		// the rows that affect gameplay only where the rules let a
-		// place act.
-		// A demo records each value by place that starts or stops holding,
-		// with what made it: trigger.
-		void stamp_places( const settings::FeatureSettings& rows, const Config& config,
-		                   const std::vector< settings::FeatureSettings::place_change_t >& changes,
-		                   demos::DemoStamps& stamps, const std::string& trigger ) {
-			for( const auto& change : changes )
-				stamps.place_changed( Client::place_stamp( config, rows, change.m_setting, change.m_place, trigger ) );
-		}
+		// the binds of one kind a setting has now: their commands, and the names of their keys.
+		struct row_binds_t {
+			std::vector< std::string > m_commands;
+			std::string                m_keys;
+		};
 
-		void follow_play( settings::FeatureSettings& rows, const Config& config, const game_state_t& state,
-		                  const char* map, bool started, run_mode_t mode, demos::DemoStamps& stamps,
-		                  const std::string& trigger ) {
-			const settings::play_t play = play_of( state, map, started, mode );
-			stamp_places( rows, config,
-			              rows.set_context( settings::possible_conditions( play ), map,
-			                                settings::gameplay_conditions_free( play ) ),
-			              stamps, trigger );
-		}
+		// whether part of a key's bind is setting's, of this kind. command gets it as it was made.
+		bool is_row_bind( const std::string& part, settings::bind_kind_t kind, const char* setting,
+		                  std::string& command ) {
+			settings::bind_kind_t found{ };
+			std::string           name;
 
-		// the commands of one kind a setting has on keys now: one at most,
-		// or for a number's binds one a pair. names gets their keys.
-		std::vector< std::string > row_binds( const EngineBridge& engine, settings::bind_kind_t kind,
-		                                      const char* setting, std::string* names = nullptr ) {
-			std::vector< std::string > commands;
-			for( std::int32_t code = 1; code < static_cast< std::int32_t >( game_options::bind_code_count ); ++code ) {
-				for( const std::string& part : settings::bind_parts( engine.key_binding( code ) ) ) {
-					settings::bind_kind_t  found{ };
-					settings::value_pair_t pair{ };
-					std::string            name;
-					if( !settings::parse_setting_bind( part.c_str( ), found, name ) || found != kind )
-						continue;
-					if( settings::number_bind( kind )
-					        ? !settings::parse_value_pair( name, pair ) || pair.m_name != setting
-					        : name != setting )
-						continue;
+			// is it a setting's bind, of this kind?
+			if( !settings::parse_setting_bind( part.c_str( ), found, name ) || found != kind )
+				return false;
 
-					const std::string command = settings::setting_bind( kind, name.c_str( ) );
-					if( std::find( commands.begin( ), commands.end( ), command ) == commands.end( ) )
-						commands.push_back( command );
-					if( names ) {
-						const char* key = settings::key_display_name( code );
-						*names += names->empty( ) ? "" : ", ";
-						*names += key ? key : "?";
-					}
-				}
+			// is it this setting's? a number's bind holds its two values too.
+			settings::value_pair_t pair{ };
+			std::string            bound = name;
+
+			if( settings::number_bind( kind ) ) {
+				if( !settings::parse_value_pair( name, pair ) )
+					return false;
+
+				bound = pair.m_name;
 			}
 
-			return commands;
-		}
-
-		// a feature row's setting changed.
-		void apply_row( void* context, feature_t which, int value, bool chosen ) {
-			auto& client = *static_cast< Client* >( context );
-
-			// these rows are what this run loaded; their setting waits for the next start.
-			if( settings::start_only( which ) && client.started( ) )
-				return;
-			// the row's effective value: a condition or a hold bind
-			// may stand in for the player's, and Run mode applies after it.
-			client.features( )[ static_cast< std::size_t >( which ) ] = value;
-
-			// a performance row set by hand ends what switching them all off remembered.
-			if( chosen && performance_row( static_cast< std::size_t >( which ) ) )
-				client.game( ).m_fixes.forget_saved_performance( );
-			// during start-up, startup( ) applies them all at the end.
-			if( client.started( ) )
-				client.apply_enabled_state( );
-		}
-
-		// the row's menu can remove a bind it made, instead of
-		// sending the player to the Controls page for it.
-		bool bound_keys( void* context, setting_id_t setting, settings::bind_kind_t kind, char* keys,
-		                 std::size_t size ) {
-			auto&                 client = *static_cast< Client* >( context );
-			const setting_info_t* info   = client.config( ).info( setting );
-			if( !info )
+			if( bound != setting )
 				return false;
 
-			std::string names;
-			row_binds( client.game( ).m_engine, kind, info->m_name, &names );
-			if( names.empty( ) )
-				return false;
-
-			copy_text( keys, size, names );
+			command = settings::setting_bind( kind, name.c_str( ) );
 			return true;
 		}
 
-		void place_map_loaded( void* context, const map_loaded_event_t& event ) {
-			auto& client = *static_cast< Client* >( context );
-			client.config( ).save( );
-			follow_play( client.settings( ).m_feature_settings, client.config( ), client.game_state( ), event.m_map,
-			             false, client.mode( ), client.demos( ).m_demo_stamps,
-			             std::string{ "map " } + event.m_map + " loaded" );
-			client.settings( ).follow_funnel( );
+		void add_row_bind( row_binds_t& binds, const std::string& command, std::int32_t code ) {
+			// one command at most, or for a number's binds one a pair.
+			const auto known = std::find( binds.m_commands.begin( ), binds.m_commands.end( ), command );
 
-			// the crosshair and portal indicator keep what they have
-			// until the map unloads, in every mode, and for a
-			// whole Run mode attempt.
-			client.settings( ).follow_crosshair_lock( true, true );
+			if( known == binds.m_commands.end( ) )
+				binds.m_commands.push_back( command );
 
-			// SAR's sar_load_delay: this runs inside the
-			// engine's end of the load, so the next frame's game time
-			// takes the wait in as SAR's does (docs/re/engine_events.md).
-			// a coop session's own value: it waits only in coop,
-			// and goes back to 0 when the session ends (SessionRows::coop).
-			const int wait = client.features( )[ static_cast< std::size_t >( feature_t::load_delay ) ];
-			if( play_of( client.game_state( ), event.m_map, false, client.mode( ) ).m_coop &&
-			    client.feature_active( feature_t::load_delay ) ) {
-				console_detail( "[p2sr] load delay: waiting %d ms at the end of the load\n", wait );
-				std::this_thread::sleep_for( std::chrono::milliseconds{ wait } );
+			// "F5, F6" for the keys.
+			const char* key = settings::key_display_name( code );
+
+			if( !binds.m_keys.empty( ) )
+				binds.m_keys += ", ";
+
+			binds.m_keys += key ? key : "?";
+		}
+
+		row_binds_t row_binds( const EngineBridge& engine, settings::bind_kind_t kind, const char* setting ) {
+			constexpr auto code_count = static_cast< std::int32_t >( game_options::bind_code_count );
+
+			row_binds_t binds;
+			std::string command;
+
+			// a key's bind can hold several commands.
+			for( std::int32_t code = 1; code < code_count; ++code ) {
+				for( const std::string& part : settings::bind_parts( engine.key_binding( code ) ) ) {
+					if( is_row_bind( part, kind, setting, command ) )
+						add_row_bind( binds, command, code );
+				}
 			}
-		}
 
-		void place_level_started( void* context, const level_start_event_t& event ) {
-			auto& client = *static_cast< Client* >( context );
-			follow_play( client.settings( ).m_feature_settings, client.config( ), client.game_state( ), event.m_map,
-			             true, client.mode( ), client.demos( ).m_demo_stamps,
-			             std::string{ "level " } + event.m_map + " started" );
-			client.settings( ).follow_funnel( );
-		}
-
-		void place_level_ended( void* context, const level_end_event_t& ) {
-			// a hold whose key comes up after the level is let go of here.
-			auto& client = *static_cast< Client* >( context );
-			client.settings( ).m_feature_settings.release_holds( );
-
-			// a Run mode attempt keeps its crosshair through the
-			// transition: the section stays locked and its
-			// rows keep the place they had.
-			if( client.settings( ).crosshair_attempt( ) )
-				client.settings( ).m_feature_settings.hold_section_places( );
-			follow_play( client.settings( ).m_feature_settings, client.config( ), client.game_state( ), "", false,
-			             client.mode( ), client.demos( ).m_demo_stamps, "level ended" );
-			client.settings( ).follow_crosshair_lock( false, true );
-		}
-
-		void give_cvars_back( void* context, const client_shutdown_event_t& ) {
-			// the player's own cvar values go back while the game still writes its config.
-			static_cast< Client* >( context )->settings( ).m_cvar_rows.restore( );
-			static_cast< Client* >( context )->tools( ).m_viewsnaps.shutdown( );
-		}
-
-		void place_mode_changed( void* context, const mode_changed_event_t& ) {
-			auto&       client = *static_cast< Client* >( context );
-			const char* map    = client.game_state( ).m_loading ? "" : client.game_state( ).m_map;
-			follow_play( client.settings( ).m_feature_settings, client.config( ), client.game_state( ), map,
-			             map[ 0 ] != '\0', client.mode( ), client.demos( ).m_demo_stamps,
-			             std::string{ "mode changed to " } + run_mode_name( client.mode( ) ) );
-			client.settings( ).practice_headings( );
-			client.settings( ).follow_crosshair_lock( );
+			return binds;
 		}
 	}
 
-	// the switchable feature rows as settings rows.
+	// -- the feature rows --
+
 	void SettingsPart::install_rows( ) {
-		// the feature rows' saved values, before anything reads them; the
-		// settings screen shows each row with why it can't be used.
-		settings::FeatureSettings::sources_t feature_sources{ };
-		feature_sources.m_context   = m_client;
-		feature_sources.m_apply     = &apply_row;
-		feature_sources.m_available = member_callback< &Client::feature_available >;
-		feature_sources.m_reason    = []( void* context, feature_t which ) {
-            return settings::feature_reason( which, static_cast< const Client* >( context )->errors( ) );
-		};
-
-		// savestates in a start without instant savestates.
-		feature_sources.m_need = []( void* context, feature_t which ) -> const char* {
-			const Client& client = *static_cast< const Client* >( context );
-			if( which != feature_t::savestates || !client.loading( ).savestates_need( ) )
-				return nullptr;
-			return client.loading( ).can_restart( )
-			           ? "Needs instant savestates: restart with them from the button on this heading"
-			           : "Needs instant savestates, which only Practice mode's restart brings";
-		};
-		feature_sources.m_mode = member_callback< &Client::mode >;
-
-		// the funnel row in Run mode: a challenge mode run may switch it, and
-		// so may the menu, where it waits for the map; a fullgame run can't.
-		feature_sources.m_run_allowed = []( void* context, feature_t which ) {
-			const game_state_t& state = static_cast< const Client* >( context )->game_state( );
-			return which == feature_t::funnel_into_portals &&
-			       ( !state.m_map[ 0 ] || game_options::funnel_run_allowed( state.m_challenge_mode ) );
-		};
-		feature_sources.m_locked = []( void* context, const char* setting ) -> const char* {
-			const bool challenge = static_cast< const Client* >( context )->game_state( ).m_challenge_mode;
-			return !challenge && std::strcmp( setting, recorded_partner::row_setting ) == 0
-			           ? recorded_partner::needs_challenge_mode
-			           : nullptr;
-		};
-		feature_sources.m_set_performance = []( void* context, bool on ) {
-			auto& client = *static_cast< Client* >( context );
-			if( client.game( ).m_fixes.installed( ) )
-				client.game( ).m_fixes.set_performance( on );
-		};
-
-		// the Session settings panel's rows keep their values in this, never saved.
+		// the Session settings panel's rows keep their values in m_session_rows, never saved.
 		m_feature_settings.use_session( &m_session_rows );
 
-		// the Coop rows last one coop session: they go back to their defaults
-		// when the client joins or leaves one, never at a level change.
-		m_client->require( m_client->events( ).add_listener< frame_event_t >(
-		                       []( void* context, const frame_event_t& event ) {
-			                       static_cast< Client* >( context )->settings( ).m_session_rows.coop(
-			                           event.m_state->m_coop_role != coop_role_t::none );
-		                       },
-		                       m_client ),
+		// the Coop rows go back to their defaults when a coop session starts or ends.
+		const bool follows_coop = m_client->events( ).add_listener< frame_event_t >(
+		    settings_callback< &SettingsPart::follow_coop_session >, m_client );
+
+		m_client->require( follows_coop,
 		                   "the Coop session rows outlast their session: no room for their frame listener" );
 		m_settings.set_session( &m_session_rows );
 
-		m_client->require( m_feature_settings.install( m_client->config( ), feature_sources ),
-		                   "feature settings: the config refused a feature row's setting" );
+		// load the rows' saved values, before anything reads them.
+		const bool installed = m_feature_settings.install( m_client->config( ), row_sources( ) );
+
+		m_client->require( installed, "feature settings: the config refused a feature row's setting" );
 	}
 
-	// each row's state and its menu.
+	settings::FeatureSettings::sources_t SettingsPart::row_sources( ) const {
+		settings::FeatureSettings::sources_t sources{ };
+		sources.m_context = m_client;
+
+		// a changed row.
+		sources.m_apply           = settings_callback< &SettingsPart::apply_row >;
+		sources.m_set_performance = settings_callback< &SettingsPart::set_performance >;
+
+		// whether a row can be used, and what it says when it can't.
+		sources.m_available   = member_callback< &Client::feature_available >;
+		sources.m_reason      = settings_callback< &SettingsPart::unavailable_reason >;
+		sources.m_need        = settings_callback< &SettingsPart::row_need >;
+		sources.m_mode        = member_callback< &Client::mode >;
+		sources.m_run_allowed = settings_callback< &SettingsPart::run_allowed >;
+		sources.m_locked      = settings_callback< &SettingsPart::row_lock >;
+
+		return sources;
+	}
+
+	// value is what counts here: a place or a hold bind may stand in for the player's own.
+	void SettingsPart::apply_row( feature_t which, int value, bool chosen ) {
+		const auto row = static_cast< std::size_t >( which );
+
+		// some rows are what this run loaded: their setting waits for the next start.
+		if( settings::start_only( which ) && m_client->started( ) )
+			return;
+
+		m_client->features( )[ row ] = value;
+
+		// a performance row set by hand ends what switching them all off remembered.
+		if( chosen && performance_row( row ) )
+			m_client->game( ).m_fixes.forget_saved_performance( );
+
+		// during start-up, startup( ) applies them all at the end.
+		if( m_client->started( ) )
+			m_client->apply_enabled_state( );
+	}
+
+	const char* SettingsPart::unavailable_reason( feature_t which ) const {
+		return settings::feature_reason( which, m_client->errors( ) );
+	}
+
+	// savestates, in a start without instant savestates.
+	const char* SettingsPart::row_need( feature_t which ) const {
+		if( which != feature_t::savestates || !m_client->loading( ).savestates_need( ) )
+			return nullptr;
+
+		if( m_client->loading( ).can_restart( ) )
+			return "Needs instant savestates: restart with them from the button on this heading";
+
+		return "Needs instant savestates, which only Practice mode's restart brings";
+	}
+
+	// the recorded partner plays in challenge mode only.
+	const char* SettingsPart::row_lock( const char* setting ) const {
+		if( m_client->game_state( ).m_challenge_mode )
+			return nullptr;
+
+		if( std::strcmp( setting, recorded_partner::row_setting ) != 0 )
+			return nullptr;
+
+		return recorded_partner::needs_challenge_mode;
+	}
+
+	// the funnel row in Run mode: a challenge mode run may switch it, and so may the menu, where it
+	// waits for the map. a fullgame run can't.
+	bool SettingsPart::run_allowed( feature_t which ) const {
+		const game_state_t& state = m_client->game_state( );
+
+		if( which != feature_t::funnel_into_portals )
+			return false;
+
+		return !state.m_map[ 0 ] || game_options::funnel_run_allowed( state.m_challenge_mode );
+	}
+
+	void SettingsPart::set_performance( bool on ) {
+		if( m_client->game( ).m_fixes.installed( ) )
+			m_client->game( ).m_fixes.set_performance( on );
+	}
+
+	void SettingsPart::follow_coop_session( const frame_event_t& event ) {
+		m_session_rows.coop( event.m_state->m_coop_role != coop_role_t::none );
+	}
+
+	// -- each row's menu --
+
 	void SettingsPart::install_row_menu( ) {
-		// the funnel row works wherever the rows do (the cvar is the game's).
+		// the funnel row works wherever the rows do: the cvar is the game's.
 		m_client->available( )[ static_cast< std::size_t >( feature_t::funnel_into_portals ) ] = true;
+
 		m_settings.set_row_state( &settings::FeatureSettings::row_state, &m_feature_settings );
 		m_settings.set_heading_state( &settings::FeatureSettings::heading_state, &m_feature_settings );
 
-		// each row's menu: its values by place, edited in the
-		// place editor, and a bind that opens the Controls page for its key.
-		settings::RowMenu::source_t row_menu{ };
-		row_menu.m_context = m_client;
-		row_menu.m_offers =
-		    member_callback< &Client::settings, &SettingsPart::m_feature_settings, &settings::FeatureSettings::offers >;
-		row_menu.m_place = []( void* context, setting_id_t setting, std::size_t index, char* label, std::size_t size ) {
-			auto& client = *static_cast< Client* >( context );
-			return settings::place_item( client.settings( ).m_feature_settings.places( setting ),
-			                             *client.config( ).info( setting ), index, label, size );
-		};
-		row_menu.m_edit_place = []( void* context, setting_id_t setting, std::int32_t index ) {
-			static_cast< Client* >( context )->settings( ).m_settings.places( ).open( setting, index );
-		};
-
+		// the place editor, where a row's values by place are edited.
 		settings::PlaceEditor::source_t places{ };
-		places.m_context = m_client;
-		places.m_places =
-		    member_callback< &Client::settings, &SettingsPart::m_feature_settings, &settings::FeatureSettings::places >;
-		places.m_set_places = member_callback< &Client::settings, &SettingsPart::m_feature_settings,
-		                                       &settings::FeatureSettings::set_places >;
+
+		places.m_context    = m_client;
+		places.m_places     = rows_callback< &settings::FeatureSettings::places >;
+		places.m_set_places = rows_callback< &settings::FeatureSettings::set_places >;
+
 		m_settings.places( ).set_source( places );
-		row_menu.m_bind = []( void* context, setting_id_t setting, settings::bind_kind_t kind ) {
-			auto&                 client = *static_cast< Client* >( context );
-			const setting_info_t* info   = client.config( ).info( setting );
-			if( settings::number_bind( kind ) )
-				client.settings( ).m_settings.edit_values( setting, kind );
-			else if( info )
-				client.settings( ).m_game_options.capture_setting_bind(
-				    settings::setting_bind( kind, info->m_name ).c_str( ) );
-		};
 
-		row_menu.m_bound  = &bound_keys;
-		row_menu.m_unbind = []( void* context, setting_id_t setting, settings::bind_kind_t kind ) {
-			auto&                 client = *static_cast< Client* >( context );
-			const setting_info_t* info   = client.config( ).info( setting );
-			bool                  done{ };
-			for( const std::string& command :
-			     info ? row_binds( client.game( ).m_engine, kind, info->m_name ) : std::vector< std::string >{ } )
-				done = client.settings( ).m_game_options.clear_setting_bind( command.c_str( ) ) || done;
+		// the menu lists those values and the row's binds.
+		settings::RowMenu::source_t menu{ };
 
-			return done;
-		};
-		m_settings.set_row_menu( &settings::FeatureSettings::row_menu, &m_feature_settings, row_menu );
+		menu.m_context    = m_client;
+		menu.m_offers     = rows_callback< &settings::FeatureSettings::offers >;
+		menu.m_place      = settings_callback< &SettingsPart::list_place >;
+		menu.m_edit_place = settings_callback< &SettingsPart::edit_place >;
+		menu.m_bind       = settings_callback< &SettingsPart::bind_row >;
+		menu.m_bound      = settings_callback< &SettingsPart::bound_keys >;
+		menu.m_unbind     = settings_callback< &SettingsPart::unbind_row >;
+
+		m_settings.set_row_menu( &settings::FeatureSettings::row_menu, &m_feature_settings, menu );
 	}
+
+	bool SettingsPart::list_place( setting_id_t setting, std::size_t index, char* label, std::size_t size ) {
+		const std::vector< settings::exception_t > places = m_feature_settings.places( setting );
+		const setting_info_t&                      info   = *m_client->config( ).info( setting );
+
+		return settings::place_item( places, info, index, label, size );
+	}
+
+	void SettingsPart::edit_place( setting_id_t setting, std::int32_t index ) {
+		m_settings.places( ).open( setting, index );
+	}
+
+	// the Controls page opens for the bind's key.
+	void SettingsPart::bind_row( setting_id_t setting, settings::bind_kind_t kind ) {
+		// a number's bind asks for its two values first.
+		if( settings::number_bind( kind ) ) {
+			m_settings.edit_values( setting, kind );
+			return;
+		}
+
+		const setting_info_t* info = m_client->config( ).info( setting );
+
+		if( !info )
+			return;
+
+		const std::string command = settings::setting_bind( kind, info->m_name );
+		m_game_options.capture_setting_bind( command.c_str( ) );
+	}
+
+	bool SettingsPart::bound_keys( setting_id_t setting, settings::bind_kind_t kind, char* keys, std::size_t size ) {
+		const setting_info_t* info = m_client->config( ).info( setting );
+
+		if( !info )
+			return false;
+
+		// does any key have it?
+		const row_binds_t binds = row_binds( m_client->game( ).m_engine, kind, info->m_name );
+
+		if( binds.m_keys.empty( ) )
+			return false;
+
+		copy_text( keys, size, binds.m_keys );
+		return true;
+	}
+
+	// takes a bind the row's menu made off its keys.
+	bool SettingsPart::unbind_row( setting_id_t setting, settings::bind_kind_t kind ) {
+		const setting_info_t* info = m_client->config( ).info( setting );
+
+		if( !info )
+			return false;
+
+		const row_binds_t binds = row_binds( m_client->game( ).m_engine, kind, info->m_name );
+		bool              any_cleared{ };
+
+		for( const std::string& command : binds.m_commands ) {
+			const bool cleared = m_game_options.clear_setting_bind( command.c_str( ) );
+			any_cleared        = any_cleared || cleared;
+		}
+
+		return any_cleared;
+	}
+
+	// -- the custom actions --
 
 	void SettingsPart::install_custom_actions( ) {
-		// custom actions: each step goes in as the row's own control
-		// does, a game action is a console command, and the action's
-		// condition reads where the rows' conditions say the player is.
 		custom_actions::targets_t targets{ };
 		targets.m_context = m_client;
-		targets.m_read    = []( void* context, const custom_actions::step_t& step, std::string& value ) {
-            auto& client = *static_cast< Client* >( context );
-            return custom_actions::read_step( client.config( ), client.settings( ).m_game_options.model( ), step,
-			                                     value );
-		};
-		targets.m_write = []( void* context, const custom_actions::step_t& step, const char* value ) {
-			auto& client = *static_cast< Client* >( context );
-			return custom_actions::write_step( client.config( ), client.settings( ).m_settings.model( ),
-			                                   client.settings( ).m_game_options.model( ), step, value );
-		};
+
+		// a step goes in as the row's own control does, a game action as a console command.
+		targets.m_read    = settings_callback< &SettingsPart::read_step >;
+		targets.m_write   = settings_callback< &SettingsPart::write_step >;
 		targets.m_command = member_callback< &Client::run_command >;
 
-		// a key remap takes keys in the input hook only while one is on.
-		targets.m_remapping = []( void* context, bool active ) {
-			constexpr KeyReleases::filter_fn_t take = []( void* remap_context, std::int32_t code, bool pressed ) {
-				return static_cast< Client* >( remap_context )
-				    ->settings( )
-				    .m_custom_actions.remaps( )
-				    .event( code, pressed );
-			};
-			auto& client = *static_cast< Client* >( context );
-			client.game( ).m_engine.key_releases( ).set_filter( active ? take : nullptr, &client );
-		};
-		targets.m_possible = []( void* context ) {
-			return static_cast< const Client* >( context )->settings( ).m_feature_settings.context( );
-		};
+		// a key remap, and where the player is, for an action's condition.
+		targets.m_remapping = settings_callback< &SettingsPart::filter_keys >;
+		targets.m_possible  = rows_callback< &settings::FeatureSettings::context >;
+
 		m_custom_actions.set_targets( targets );
 
-		m_client->require( m_custom_actions.install( m_client->config( ), m_client->user_data( ) ),
-		                   "custom actions: the config refused their setting" );
-		m_settings.set_value_capture( member_callback< &Client::settings, &SettingsPart::m_game_options,
-		                                               &game_options::GameOptionsScreen::capture_setting_bind >,
-		                              m_client );
+		// load the player's actions.
+		const bool installed = m_custom_actions.install( m_client->config( ), m_client->user_data( ) );
+
+		m_client->require( installed, "custom actions: the config refused their setting" );
+
+		// a number's two values, once chosen, wait for their key on Controls.
+		m_settings.set_value_capture(
+		    settings_callback< &SettingsPart::m_game_options, &game_options::GameOptionsScreen::capture_setting_bind >,
+		    m_client );
 	}
 
+	bool SettingsPart::read_step( const custom_actions::step_t& step, std::string& value ) {
+		return custom_actions::read_step( m_client->config( ), m_game_options.model( ), step, value );
+	}
+
+	bool SettingsPart::write_step( const custom_actions::step_t& step, const char* value ) {
+		return custom_actions::write_step( m_client->config( ), m_settings.model( ), m_game_options.model( ), step,
+		                                   value );
+	}
+
+	void SettingsPart::filter_keys( bool active ) {
+		KeyReleases::filter_fn_t filter{ };
+
+		if( active )
+			filter = settings_callback< &SettingsPart::m_custom_actions, &custom_actions::CustomActions::remaps,
+			                            &custom_actions::KeyRemaps::event >;
+
+		m_client->game( ).m_engine.key_releases( ).set_filter( filter, m_client );
+	}
+
+	// -- where the player is, which the values by place follow --
+
+	// they change at the events below, never per frame. these listeners come first, so every
+	// feature already acts on the row's value when its own listener runs.
 	void SettingsPart::follow_places( ) {
-		// the rows' values by place follow where the player is, at the events that
-		// change it, never per frame; their listeners come first, so every
-		// feature already acts on the row's value when its own listener runs.
-		follow_play( m_feature_settings, m_client->config( ), m_client->game_state( ), "", false, m_client->mode( ),
-		             m_client->demos( ).m_demo_stamps, "client start" );
+		follow_play( "", false, "client start" );
 
-		m_client->require(
-		    m_client->events( ).add_listener< map_loaded_event_t >( &place_map_loaded, m_client ) &&
-		        m_client->events( ).add_listener< level_start_event_t >( &place_level_started, m_client ) &&
-		        m_client->events( ).add_listener< level_end_event_t >( &place_level_ended, m_client ) &&
-		        m_client->events( ).add_listener< client_shutdown_event_t >( &give_cvars_back, m_client ) &&
-		        m_client->events( ).add_listener< mode_changed_event_t >( &place_mode_changed, m_client ) &&
-		        // the attempt that held the crosshair ended.
-		        m_client->events( ).add_listener< timer_reset_event_t >(
-		            []( void* context, const timer_reset_event_t& ) {
-			            static_cast< Client* >( context )->settings( ).follow_crosshair_lock( );
-		            },
-		            m_client ) &&
-		        m_client->events( ).add_listener< timer_finish_event_t >(
-		            []( void* context, const timer_finish_event_t& ) {
-			            static_cast< Client* >( context )->settings( ).follow_crosshair_lock( );
-		            },
-		            m_client ),
-		    "settings rows: no room for the listeners their places follow" );
+		Events& events = m_client->events( );
+
+		// the map and the level.
+		bool listens = events.add_listener< map_loaded_event_t >( settings_callback< &SettingsPart::map_loaded >,
+		                                                          m_client );
+
+		listens = listens && events.add_listener< level_start_event_t >(
+		                         settings_callback< &SettingsPart::level_started >, m_client );
+
+		listens = listens &&
+		          events.add_listener< level_end_event_t >( settings_callback< &SettingsPart::level_ended >, m_client );
+
+		// the game's end, and the mode.
+		listens = listens && events.add_listener< client_shutdown_event_t >(
+		                         settings_callback< &SettingsPart::give_cvars_back >, m_client );
+
+		listens = listens && events.add_listener< mode_changed_event_t >(
+		                         settings_callback< &SettingsPart::mode_changed >, m_client );
+
+		// the end of an attempt, which held the crosshair.
+		listens = listens &&
+		          events.add_listener< timer_reset_event_t >( settings_callback< &SettingsPart::run_reset >, m_client );
+
+		listens = listens && events.add_listener< timer_finish_event_t >(
+		                         settings_callback< &SettingsPart::run_finished >, m_client );
+
+		m_client->require( listens, "settings rows: no room for the listeners their places follow" );
 	}
 
-	// Practice mode and a challenge mode run may switch the funnel off; a
-	// fullgame run keeps the game's. At map loads too, since
-	// whether the map is a challenge mode one decides it.
+	settings::play_t SettingsPart::play_at( const char* map, bool started ) const noexcept {
+		const game_state_t& state = m_client->game_state( );
+		settings::play_t    play{ };
+
+		// the map, and whether it is played in coop.
+		play.m_in_level = map && map[ 0 ];
+		play.m_coop     = play.m_in_level && ( cm::coop_map( map ) || state.m_coop_role != coop_role_t::none );
+
+		// until the level started, the player may be either colour.
+		play.m_blue   = !started || state.m_coop_role == coop_role_t::host;
+		play.m_orange = !started || state.m_coop_role == coop_role_t::guest || state.m_splitscreen;
+
+		// the two modes.
+		play.m_challenge_mode = state.m_challenge_mode;
+		play.m_practice       = m_client->mode( ) == run_mode_t::practice;
+
+		return play;
+	}
+
+	void SettingsPart::follow_play( const char* map, bool started, const std::string& trigger ) {
+		const settings::play_t play = play_at( map, started );
+
+		// the rows that affect gameplay change only where the rules let a place act.
+		const settings::condition_t possible      = settings::possible_conditions( play );
+		const bool                  gameplay_free = settings::gameplay_conditions_free( play );
+
+		const place_changes_t changes = m_feature_settings.set_context( possible, map, gameplay_free );
+
+		stamp_places( changes, trigger );
+	}
+
+	// a demo records each value by place that starts or stops holding, with what made it.
+	void SettingsPart::stamp_places( const place_changes_t& changes, const std::string& trigger ) {
+		demos::DemoStamps& stamps = m_client->demos( ).m_demo_stamps;
+
+		for( const auto& change : changes )
+			stamps.place_changed( Client::place_stamp( m_client->config( ), m_feature_settings, change.m_setting,
+			                                           change.m_place, trigger ) );
+	}
+
+	void SettingsPart::map_loaded( const map_loaded_event_t& event ) {
+		// a load is a good moment to write the settings.
+		m_client->config( ).save( );
+
+		follow_play( event.m_map, false, std::string{ "map " } + event.m_map + " loaded" );
+		follow_funnel( );
+
+		// the crosshair keeps what it has until the map unloads.
+		follow_crosshair_lock( true, true );
+
+		wait_load_delay( event.m_map );
+	}
+
+	void SettingsPart::level_started( const level_start_event_t& event ) {
+		follow_play( event.m_map, true, std::string{ "level " } + event.m_map + " started" );
+		follow_funnel( );
+	}
+
+	void SettingsPart::level_ended( const level_end_event_t& ) {
+		// a hold whose key comes up after the level is let go of here.
+		m_feature_settings.release_holds( );
+
+		// a Run mode attempt keeps its crosshair through the transition.
+		if( crosshair_attempt( ) )
+			m_feature_settings.hold_section_places( );
+
+		follow_play( "", false, "level ended" );
+		follow_crosshair_lock( false, true );
+	}
+
+	void SettingsPart::mode_changed( const mode_changed_event_t& ) {
+		const game_state_t& state = m_client->game_state( );
+
+		// a map that still loads counts as none.
+		const char* map     = state.m_loading ? "" : state.m_map;
+		const bool  started = map[ 0 ] != '\0';
+
+		follow_play( map, started, std::string{ "mode changed to " } + run_mode_name( m_client->mode( ) ) );
+
+		practice_headings( );
+		follow_crosshair_lock( );
+	}
+
+	void SettingsPart::run_reset( const timer_reset_event_t& ) {
+		follow_crosshair_lock( );
+	}
+
+	void SettingsPart::run_finished( const timer_finish_event_t& ) {
+		follow_crosshair_lock( );
+	}
+
+	// the player's own cvar values go back while the game still writes its config.
+	void SettingsPart::give_cvars_back( const client_shutdown_event_t& ) {
+		m_cvar_rows.restore( );
+		m_client->tools( ).m_viewsnaps.shutdown( );
+	}
+
+	// SAR's sar_load_delay, in coop only. this runs inside the engine's end of the load, so the next
+	// frame's game time takes the wait in as SAR's does (docs/re/engine_events.md).
+	void SettingsPart::wait_load_delay( const char* map ) {
+		if( !play_at( map, false ).m_coop || !m_client->feature_active( feature_t::load_delay ) )
+			return;
+
+		const int wait = m_client->features( )[ static_cast< std::size_t >( feature_t::load_delay ) ];
+
+		console_detail( "[p2sr] load delay: waiting %d ms at the end of the load\n", wait );
+		std::this_thread::sleep_for( std::chrono::milliseconds{ wait } );
+	}
+
+	// practice mode and a challenge mode run may switch the funnel off; a fullgame run keeps the game's.
 	void SettingsPart::follow_funnel( ) {
-		const int row = m_client->features( )[ static_cast< std::size_t >( feature_t::funnel_into_portals ) ];
-		m_cvar_rows.set_funnel_off(
-		    game_options::funnel_off( row, m_client->mode( ), m_client->game_state( ).m_challenge_mode ) );
+		const int  row       = m_client->features( )[ static_cast< std::size_t >( feature_t::funnel_into_portals ) ];
+		const bool challenge = m_client->game_state( ).m_challenge_mode;
+
+		m_cvar_rows.set_funnel_off( game_options::funnel_off( row, m_client->mode( ), challenge ) );
 	}
+
+	// -- the Crosshair section's lock --
 
 	bool SettingsPart::crosshair_attempt( ) const noexcept {
 		return m_crosshair_lock && m_client->mode( ) == run_mode_t::run && m_client->run( ).timer_running( );
 	}
 
 	void SettingsPart::follow_crosshair_lock( bool in_map, bool map_change ) {
+		settings::FeatureSettings& rows = m_feature_settings;
+
+		// a game test switched the lock off.
 		if( !m_crosshair_lock ) {
-			stamp_places( m_feature_settings, m_client->config( ), m_feature_settings.release_section_places( ),
-			              m_client->demos( ).m_demo_stamps, "crosshair lock off" );
-			m_feature_settings.lock_section( nullptr, nullptr );
+			stamp_places( rows.release_section_places( ), "crosshair lock off" );
+			rows.lock_section( nullptr, nullptr );
+
 			return;
 		}
 
-		// a map keeps what it loaded with until it unloads, so an
-		// attempt that ends in a map lets go at the next map change; one that
-		// ends at the menu lets go at once.
-		settings::FeatureSettings& rows    = m_feature_settings;
-		const bool                 attempt = crosshair_attempt( );
-		if( rows.section_places_held( ) && !attempt && ( map_change || !in_map ) )
-			stamp_places( rows, m_client->config( ), rows.release_section_places( ), m_client->demos( ).m_demo_stamps,
-			              "attempt ended" );
+		// an attempt that ended in a map lets go at the next map change, one that ended at the menu
+		// at once: a map keeps what it loaded with.
+		const bool attempt  = crosshair_attempt( );
+		const bool may_free = map_change || !in_map;
+
+		if( rows.section_places_held( ) && !attempt && may_free )
+			stamp_places( rows.release_section_places( ), "attempt ended" );
+
+		// lock the section, with why, or free it.
 		if( rows.section_places_held( ) )
 			rows.lock_section( crosshair::section, attempt ? crosshair::attempt_lock_note : crosshair::map_lock_note );
 		else if( in_map )
@@ -419,6 +534,8 @@ namespace p2sr {
 	}
 
 	void SettingsPart::follow_crosshair_lock( ) {
-		follow_crosshair_lock( m_client->game_state( ).m_map[ 0 ] || m_client->game_state( ).m_loading, false );
+		const game_state_t& state = m_client->game_state( );
+
+		follow_crosshair_lock( state.m_map[ 0 ] || state.m_loading, false );
 	}
 }
