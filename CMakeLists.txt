@@ -213,32 +213,94 @@ add_executable(p2sr_tests
   tests/test_os.cpp
   tests/test_memory.cpp
   tests/test_engine.cpp
+  tests/test_bridge.cpp
+  tests/test_coop_bridge.cpp
+  tests/test_game_config.cpp
+  tests/test_world_draw.cpp
+  tests/test_entity_fields.cpp
   tests/test_core.cpp
   tests/test_data.cpp
   tests/test_config.cpp
   tests/test_timer.cpp
+  tests/test_timer_comparison.cpp
+  tests/test_timer_watch.cpp
   tests/test_demos.cpp
+  tests/test_demo_partner.cpp
+  tests/test_demo_recording.cpp
+  tests/test_watched_runs.cpp
+  tests/test_demo_start.cpp
+  tests/test_stamp_reading.cpp
+  tests/test_demo_stamps.cpp
   tests/test_partner_clock.cpp
+  tests/test_partner_gates.cpp
+  tests/test_partner_outcomes.cpp
+  tests/test_partner_presses.cpp
+  tests/test_partner_flights.cpp
+  tests/test_partner_ties.cpp
   tests/test_partner_sync.cpp
   tests/test_triggers.cpp
+  tests/test_trigger_base.cpp
+  tests/test_trigger_editor.cpp
+  tests/test_trigger_tools.cpp
   tests/test_restart.cpp
   tests/test_practice.cpp
+  tests/test_practice_saves.cpp
+  tests/test_partner_logic.cpp
+  tests/test_recorded_partner.cpp
+  tests/test_partner_drive.cpp
   tests/test_ghost.cpp
   tests/test_crosshair.cpp
   tests/test_coop.cpp
+  tests/test_coop_fullgame.cpp
+  tests/test_coop_swap.cpp
+  tests/test_coop_link.cpp
   tests/test_ui.cpp
+  tests/test_ui_images.cpp
+  tests/test_ui_input.cpp
+  tests/test_hud_fit.cpp
+  tests/test_hud_updates.cpp
+  tests/test_settings_screen.cpp
+  tests/test_settings_search.cpp
+  tests/test_colour_picker.cpp
+  tests/test_menu_screen.cpp
+  tests/test_display.cpp
   tests/test_mods.cpp
   tests/test_fixes.cpp
+  tests/test_frame_limiter.cpp
+  tests/test_latency.cpp
+  tests/test_fps_fixes.cpp
+  tests/test_visual_fixes.cpp
+  tests/test_raw_mouse.cpp
+  tests/test_server_fixes.cpp
+  tests/test_coop_fixes.cpp
   tests/test_leaderboard.cpp
   tests/test_attempts.cpp
   tests/test_run_mode.cpp
   tests/test_fullgame.cpp
   tests/test_cm.cpp
+  tests/test_cm_finish.cpp
+  tests/test_cm_finish_board.cpp
   tests/test_menus.cpp
   tests/test_demos_screen.cpp
   tests/test_hud.cpp
+  tests/test_hud_layout.cpp
+  tests/test_hud_editor.cpp
+  tests/test_hud_editor_tools.cpp
+  tests/test_hud_splits.cpp
+  tests/test_hud_options.cpp
+  tests/test_hud_readout.cpp
+  tests/test_hud_perf.cpp
+  tests/test_hud_share.cpp
   tests/test_game_options.cpp
+  tests/test_game_options_settings.cpp
+  tests/test_key_bindings.cpp
+  tests/test_cvar_rows.cpp
   tests/test_boards.cpp
+  tests/test_boards_compare.cpp
+  tests/test_playback.cpp
+  tests/test_cm_board.cpp
+  tests/test_board_import.cpp
+  tests/test_demo_rules.cpp
   tests/test_frontend.cpp
   tests/test_livesplit.cpp
   tests/test_pause.cpp
@@ -250,10 +312,15 @@ add_executable(p2sr_tests
   tests/test_modpacks.cpp
   tests/test_update_check.cpp
   tests/test_settings.cpp
+  tests/test_settings_row_menu.cpp
+  tests/test_settings_session.cpp
   tests/test_custom_actions.cpp
   tests/test_sar_import.cpp
   tests/test_livesplit_import.cpp
   tests/test_viewsnaps.cpp
+  tests/test_viewsnaps_routes.cpp
+  tests/test_viewsnaps_base.cpp
+  tests/test_viewsnaps_arm.cpp
   tests/test_map_presses.cpp
   tests/test_run_demos.cpp
   tests/test_speedrun.cpp

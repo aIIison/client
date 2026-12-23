@@ -1,0 +1,91 @@
+#pragma once
+
+#include "address.h"
+#include "feature_table.h"
+#include "json.h"
+#include "pattern.h"
+#include "settings/feature_settings.h"
+
+#include <algorithm>
+#include <array>
+#include <cstddef>
+#include <cstdint>
+
+// what the test files split from test_fixes.cpp share.
+namespace p2sr::tests {
+	// whether a signature matches the bytes one build recorded, at their start.
+	inline bool matches_recorded( const char* signature, const std::uint8_t* bytes, std::size_t size ) {
+		return signature &&
+		       pattern::find( Address( bytes ), size, pattern::parse( signature ) ).as< const std::uint8_t* >( ) ==
+		           bytes;
+	}
+
+	// a DisplayHooks that keeps its Reset listeners as DisplayAdjustments
+	// does (two slots, one per context) and runs them at reset( ).
+	class test_display_t final : public DisplayHooks {
+	public:
+		bool add_reset_listener( reset_listener_fn_t listener, void* context ) noexcept override {
+			for( listener_t& slot : m_listeners ) {
+				if( slot.m_listener )
+					continue;
+
+				slot = { listener, context };
+				return true;
+			}
+
+			return false;
+		}
+
+		void remove_reset_listener( void* context ) noexcept override {
+			for( listener_t& slot : m_listeners )
+				if( slot.m_context == context )
+					slot = { };
+		}
+
+		void finish_scaled_view( IDirect3DDevice9*, const RECT& ) override {
+		}
+
+		void reset( ) const {
+			for( const listener_t& slot : m_listeners )
+				if( slot.m_listener )
+					slot.m_listener( slot.m_context );
+		}
+
+		std::size_t listeners( ) const noexcept {
+			return static_cast< std::size_t >(
+			    std::count_if( m_listeners.begin( ), m_listeners.end( ),
+			                   []( const listener_t& slot ) { return slot.m_listener != nullptr; } ) );
+		}
+
+	private:
+		struct listener_t {
+			reset_listener_fn_t m_listener{ };
+			void*               m_context{ };
+		};
+
+		std::array< listener_t, 2 > m_listeners{ };
+	};
+
+	// -- settings rows --
+
+	// every feature is there.
+	inline bool every_feature( void*, feature_t ) {
+		return true;
+	}
+
+	// the client is in a run.
+	inline run_mode_t in_a_run( void* ) {
+		return run_mode_t::run;
+	}
+
+	// the settings rows' way to a test's client.
+	inline settings::FeatureSettings::sources_t row_sources(
+	    void* context, decltype( settings::FeatureSettings::sources_t::m_apply ) apply ) {
+		settings::FeatureSettings::sources_t sources{ };
+		sources.m_context   = context;
+		sources.m_apply     = apply;
+		sources.m_available = &every_feature;
+
+		return sources;
+	}
+}
