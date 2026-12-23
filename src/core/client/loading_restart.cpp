@@ -427,10 +427,14 @@ namespace p2sr {
 			where = m_resume.m_screen.c_str( );
 
 		// the log and the console.
-		early_log( "[p2sr] restart: resumed %s in %s mode%s%s, instant savestates %s%s", where, mode,
-		           m_resume.m_challenge ? ", challenge mode" : "",
-		           m_resume.m_coop == game_restart::coop_t::splitscreen ? ", split screen" : "",
-		           m_instant_session ? "on" : "off", went ? "" : " (it couldn't be opened)" );
+		const bool  split_screen   = m_resume.m_coop == game_restart::coop_t::splitscreen;
+		const char* challenge_note = m_resume.m_challenge ? ", challenge mode" : "";
+		const char* split_note     = split_screen ? ", split screen" : "";
+		const char* savestates     = m_instant_session ? "on" : "off";
+		const char* failed_note    = went ? "" : " (it couldn't be opened)";
+
+		early_log( "[p2sr] restart: resumed %s in %s mode%s%s, instant savestates %s%s", where, mode, challenge_note,
+		           split_note, savestates, failed_note );
 		console_detail( "[p2sr] restart: back at %s in %s mode\n", where, mode );
 
 		// did it come back?

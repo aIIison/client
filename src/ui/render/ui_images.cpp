@@ -1,5 +1,6 @@
 #include "ui_images.h"
 
+#include "text.h"
 #include "ui_backend.h"
 
 #include <cstring>
@@ -14,10 +15,7 @@ namespace p2sr {
 		constexpr std::size_t max_name{ 32 };
 
 		bool name_character( char value ) noexcept {
-			const bool letter = ( value >= 'a' && value <= 'z' ) || ( value >= 'A' && value <= 'Z' );
-			const bool digit  = value >= '0' && value <= '9';
-
-			return letter || digit || value == '-' || value == '_';
+			return letter_or_digit( value ) || value == '-' || value == '_';
 		}
 
 		bool valid_name( const char* name ) noexcept {

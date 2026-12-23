@@ -5,11 +5,17 @@
 #include <algorithm>
 #include <cstddef>
 #include <cstring>
+#include <initializer_list>
+#include <string_view>
 
 namespace p2sr::sar_import {
 	namespace {
 		using node_t = condition_node_t;
 		using kind_t = condition_node_t::kind_t;
+
+		bool one_of( const std::string& word, std::initializer_list< const char* > list ) {
+			return std::find( list.begin( ), list.end( ), word ) != list.end( );
+		}
 
 		void finish_word( std::vector< std::string >& tokens, std::string& word ) {
 			if( !word.empty( ) )
@@ -25,7 +31,7 @@ namespace p2sr::sar_import {
 			std::string                word;
 
 			for( const char value : text ) {
-				if( value == ' ' || value == '\t' || value == '\r' || value == '\n' || value == '\v' )
+				if( std::string_view{ " \t\r\n\v" }.find( value ) != std::string_view::npos )
 					finish_word( tokens, word );
 				else if( std::strchr( "()!&|=", value ) ) {
 					finish_word( tokens, word );
@@ -44,18 +50,13 @@ namespace p2sr::sar_import {
 			return token.size( ) == 1 && std::strchr( "()!&|=", token[ 0 ] );
 		}
 
-		bool place_word( const std::string& word ) noexcept {
-			for( const char* known : { "orange", "coop", "cm", "same_map", "workshop", "menu" } ) {
-				if( word == known )
-					return true;
-			}
-
-			return false;
+		bool place_word( const std::string& word ) {
+			return one_of( word, { "orange", "coop", "cm", "same_map", "workshop", "menu" } );
 		}
 
 		// a test's name in one spelling: var:x is ?x, cvar:x is #x.
 		bool test_name( const std::string& word, std::string& name ) {
-			if( word == "map" || word == "prev_map" || word == "game" || word == "steamid" ) {
+			if( one_of( word, { "map", "prev_map", "game", "steamid" } ) ) {
 				name = word;
 				return true;
 			}
@@ -71,7 +72,7 @@ namespace p2sr::sar_import {
 			}
 
 			name = word;
-			return word.size( ) > 1 && ( word[ 0 ] == '?' || word[ 0 ] == '#' || word[ 0 ] == '%' );
+			return word.size( ) > 1 && std::string_view{ "?#%" }.find( word[ 0 ] ) != std::string_view::npos;
 		}
 
 		class Parser {
@@ -237,8 +238,7 @@ namespace p2sr::sar_import {
 				return true;
 			}
 
-			if( node.m_name == "map" || node.m_name == "prev_map" || node.m_name == "steamid" ||
-			    node.m_name == "?category" )
+			if( one_of( node.m_name, { "map", "prev_map", "steamid", "?category" } ) )
 				return false;
 
 			condition_world_t at_load = world;

@@ -77,7 +77,10 @@ namespace p2sr::game_options {
 	}
 
 	bool GameOptionsModel::set_video_mode( std::int32_t width, std::int32_t height, display_mode_t display ) {
-		if( !m_video_known || display == display_mode_t::unknown || width <= 0 || height <= 0 )
+		if( !m_video_known || display == display_mode_t::unknown )
+			return false;
+
+		if( width <= 0 || height <= 0 )
 			return false;
 
 		const int windowed   = display == display_mode_t::fullscreen ? 0 : 1;

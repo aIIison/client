@@ -263,7 +263,7 @@ namespace p2sr::recorded_partner {
 
 		// the partner of a map, and its demo.
 		robot_t partner_robot( ) const noexcept;  // as set, not as played (m_robot)
-		bool    is_exact( ) const noexcept;
+		bool    strict_timing( ) const noexcept;
 		bool    arm_map( const char* map );
 		void    drop( );
 		void    hold_run_start( std::int32_t tick );

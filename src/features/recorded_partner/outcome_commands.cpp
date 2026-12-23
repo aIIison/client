@@ -75,7 +75,10 @@ namespace p2sr::recorded_partner {
 	                    std::string& command ) {
 		command.clear( );
 
-		if( outcome.m_kind == outcome_kind_t::portal || outcome.m_entity < 0 || ( slot != 0 && slot != 1 ) )
+		if( slot != 0 && slot != 1 )
+			return false;
+
+		if( outcome.m_kind == outcome_kind_t::portal || outcome.m_entity < 0 )
 			return false;
 
 		char find[ 256 ];

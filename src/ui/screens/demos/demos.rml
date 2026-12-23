@@ -7,7 +7,7 @@
 	<link type="text/rcss" href="../../theme/backdrop.rcss"/>
 	<link type="text/rcss" href="../../theme/browser.rcss"/>
 	<!--
-		The Demos screen (task 3.16), bound to the 'demos' data model from
+		The Demos screen, bound to the 'demos' data model from
 		features/demos. selected is the demo's index in the screen's
 		copy of the store's demo index, which rows and the card share;
 		map_filter is -1 for every map, picked from a dropdown (map_rows has

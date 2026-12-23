@@ -543,7 +543,7 @@ namespace p2sr::triggers {
 		const trigger_set_t& set = m_editor.set( );
 		for( std::size_t index = 0; index < set.m_rules.size( ); ++index ) {
 			const rule_t& candidate = set.m_rules[ index ];
-			if( has_zone( candidate.m_kind ) )
+			if( uses_zone( candidate.m_kind ) )
 				pointer.consider( candidate.m_zone, candidate.m_name.c_str( ), static_cast< std::int32_t >( index ),
 				                  -1 );
 		}

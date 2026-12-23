@@ -1,4 +1,5 @@
 #include "portal_spots.h"
+#include "maths.h"
 
 #include "run_path.h"
 
@@ -19,9 +20,8 @@ namespace p2sr::recorded_partner {
 
 		// a view's axes from its pitch and yaw (no roll).
 		view_basis_t view_basis( const vector_t& angles ) noexcept {
-			constexpr float radians = 0.017453292519943295f;
-			const float     pitch = angles.m_x * radians, yaw = angles.m_y * radians;
-			const float     cp = std::cos( pitch ), sp = std::sin( pitch ), cy = std::cos( yaw ), sy = std::sin( yaw );
+			const float pitch = angles.m_x * radians_per_degree, yaw = angles.m_y * radians_per_degree;
+			const float cp = std::cos( pitch ), sp = std::sin( pitch ), cy = std::cos( yaw ), sy = std::sin( yaw );
 
 			return { { cp * cy, cp * sy, -sp }, { -sy, cy, 0.0f }, { sp * cy, sp * sy, cp } };
 		}

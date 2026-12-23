@@ -1,5 +1,6 @@
 #include "map_io.h"
 
+#include "maths.h"
 #include "text.h"
 
 #include <algorithm>
@@ -354,15 +355,13 @@ namespace p2sr::demos {
 	}
 
 	turn_t turn_of( const vector_t& angles ) noexcept {
-		constexpr float radians = 3.14159265f / 180.0f;
-
 		// the sine and cosine of pitch, yaw and roll.
-		const float sp = std::sin( angles.m_x * radians );
-		const float cp = std::cos( angles.m_x * radians );
-		const float sy = std::sin( angles.m_y * radians );
-		const float cy = std::cos( angles.m_y * radians );
-		const float sr = std::sin( angles.m_z * radians );
-		const float cr = std::cos( angles.m_z * radians );
+		const float sp = std::sin( angles.m_x * radians_per_degree );
+		const float cp = std::cos( angles.m_x * radians_per_degree );
+		const float sy = std::sin( angles.m_y * radians_per_degree );
+		const float cy = std::cos( angles.m_y * radians_per_degree );
+		const float sr = std::sin( angles.m_z * radians_per_degree );
+		const float cr = std::cos( angles.m_z * radians_per_degree );
 
 		return { { { cp * cy, sr * sp * cy - cr * sy, cr * sp * cy + sr * sy },
 		           { cp * sy, sr * sp * sy + cr * cy, cr * sp * sy - sr * cy },
@@ -397,7 +396,7 @@ namespace p2sr::demos {
 		return { };
 	}
 
-	bool is_button( const std::string& class_name ) noexcept {
+	bool button_class( const std::string& class_name ) noexcept {
 		for( const char* button : { "prop_button", "prop_under_button", "prop_floor_button", "prop_floor_cube_button",
 		                            "prop_floor_ball_button", "prop_under_floor_button" } ) {
 			if( equal_without_case( class_name, button ) )

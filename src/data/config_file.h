@@ -8,22 +8,13 @@
 
 namespace p2sr {
 
-	// the settings files, inside the user data folder: settings.ini holds what a player chooses in a menu,
-	// state.ini what the client remembers. people may edit settings.ini by hand while the game is closed:
-	//
-	//   # comment
-	//   version = 3
-	//
-	//   [hud]
-	//   # --- Crosshair ---
-	//   # Colour. The drawn crosshair's colour. Default: "#FFFFFF".
-	//   crosshair_colour = "#FF7F00"
-	//   feature_no_weapon_sway = off
-	//   feature_no_weapon_sway @ coop = on
+	// the settings files, inside the user data folder (docs/settings-format-plan.md shows both): settings.ini holds
+	// what a player chooses in a menu, state.ini what the client remembers. only values that differ from their
+	// default are written. people may edit settings.ini by hand while the game is closed.
 
-	// only values that differ from their default are written, and "name @ place = value" is the value in one
-	// place (words of [A-Za-z0-9_./-]). a [section] in settings.ini is only a heading; in state.ini it is the
-	// name's prefix: [cm] board_tab is cm.board_tab, and [client] holds names without a dot.
+	// "name = value", and "name @ place = value" for the value in one place (words of [A-Za-z0-9_./-]). a [section]
+	// in settings.ini is only a heading; in state.ini it is the name's prefix: [cm] board_tab is cm.board_tab, and
+	// [client] holds names without a dot.
 
 	// toggles read on, off, true, false, 1 or 0 and are written on or off; choices are written bare; text is
 	// double-quoted with \\, \", \n, \r and \t escapes; numbers are plain decimals with a '.' whatever the locale.

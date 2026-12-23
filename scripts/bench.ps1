@@ -291,8 +291,8 @@ function Get-Interval([double[]]$Values) {
     }
     $variance = ($Values | ForEach-Object { ($_ - $mean) * ($_ - $mean) } | Measure-Object -Sum).Sum / ($count - 1)
     # Two-sided 95% Student t quantiles for small round counts.
-    $t = @{ 1 = 12.706; 2 = 4.303; 3 = 3.182; 4 = 2.776; 5 = 2.571; 6 = 2.447; 7 = 2.365; 8 = 2.306; 9 = 2.262 }
-    $quantile = if ($t.ContainsKey($count - 1)) { $t[$count - 1] } else { 2.0 }
+    $studentT = @{ 1 = 12.706; 2 = 4.303; 3 = 3.182; 4 = 2.776; 5 = 2.571; 6 = 2.447; 7 = 2.365; 8 = 2.306; 9 = 2.262 }
+    $quantile = if ($studentT.ContainsKey($count - 1)) { $studentT[$count - 1] } else { 2.0 }
     [pscustomobject]@{ Mean = $mean; HalfWidth = $quantile * [Math]::Sqrt($variance / $count) }
 }
 

@@ -527,7 +527,7 @@ namespace p2sr::timer {
 		// against the gold. none in practice: nothing shows one or a time save.
 		const split_t* gold = shows_golds( ) ? find_split( m_golds.data( ), m_gold_count, name ) : nullptr;
 		live.m_gold         = gold ? gold->m_ticks : no_time;
-		live.m_new_gold     = shows_golds( ) && is_gold( live.m_segment, live.m_gold );
+		live.m_new_gold     = shows_golds( ) && beats_gold( live.m_segment, live.m_gold );
 	}
 
 	bool Timer::waits_for( const char* partner, const char* const* names, std::size_t name_count ) const noexcept {

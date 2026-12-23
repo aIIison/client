@@ -19,6 +19,11 @@ namespace p2sr::sar_import {
 			return out;
 		}
 
+		// one step there and one back, of the same row.
+		bool same_row( const std::vector< mapped_t >& steps, const std::vector< mapped_t >& back ) {
+			return steps.size( ) == 1 && back.size( ) == 1 && steps[ 0 ].m_step.m_row == back[ 0 ].m_step.m_row;
+		}
+
 		bool same_effects( const std::vector< effect_t >& left, const std::vector< effect_t >& right ) {
 			if( left.size( ) != right.size( ) )
 				return false;
@@ -149,8 +154,7 @@ namespace p2sr::sar_import {
 			return skipped( why );
 
 		// one row: the row's own toggle or two values.
-		if( steps.size( ) == 1 && back.size( ) == 1 && on.m_presses.empty( ) && !remaps( on ) &&
-		    steps[ 0 ].m_step.m_row == back[ 0 ].m_step.m_row ) {
+		if( same_row( steps, back ) && on.m_presses.empty( ) && !remaps( on ) ) {
 			part_t part = one_row( steps[ 0 ].m_step, back[ 0 ].m_step.m_value, false );
 			add_sides( part, on );
 
@@ -191,8 +195,7 @@ namespace p2sr::sar_import {
 		if( steps.empty( ) && down.m_presses.size( ) == 1 )
 			return replaced( down.m_presses[ 0 ], action_label( down.m_presses[ 0 ] ) );
 
-		if( steps.size( ) == 1 && back.size( ) == 1 && down.m_presses.empty( ) && !remaps( down ) &&
-		    steps[ 0 ].m_step.m_row == back[ 0 ].m_step.m_row ) {
+		if( same_row( steps, back ) && down.m_presses.empty( ) && !remaps( down ) ) {
 			part_t part = one_row( steps[ 0 ].m_step, back[ 0 ].m_step.m_value, true );
 			add_sides( part, down );
 

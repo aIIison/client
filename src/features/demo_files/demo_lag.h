@@ -19,13 +19,9 @@ namespace p2sr::demos {
 	// the server ticks each sample of the fewest covers: a second.
 	inline constexpr std::int32_t lag_window{ 60 };
 
-	// the ticks after their tick_count the server ran the recording player's
-	// commands (slot 0): 0 for a host's demo, -1 when no packet says which of
-	// them the server had.
-	//
-	// each packet says the newest command the server had by then: one that came
-	// in as soon as it could ran that many ticks after its tick_count. the
-	// fewest within a second is without waiting on the network; this is their median.
+	// the ticks after their tick_count the server ran the recording player's commands (slot 0): 0 for a host's
+	// demo, -1 when no packet says which of them the server had. each packet says the newest it had: the fewest
+	// ticks late within a second is without waiting on the network, and this is the median of those.
 	std::int32_t command_lag( const std::vector< demo_usercmd_t >& commands,
 	                          const std::vector< server_tick_t >&  ticks );
 

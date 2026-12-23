@@ -1,0 +1,338 @@
+#include "tests.h"
+#include "abi.h"
+#include "bridge/bridge_logic.h"
+#include "bridge/coop_logic.h"
+#include "engine_signatures.h"
+#include "savestates/arena.h"
+#include "world/map_entities.h"
+
+#include <cmath>
+#include <cstddef>
+#include <cstdint>
+#include <cstring>
+
+namespace p2sr::tests {
+	namespace {
+		// networked fields from synthetic receive tables: own fields first,
+		// nested offsets add up, a path walks into an embedded table.
+		bool test_recv_prop_offset( ) {
+			// three tables: statistics and a base, both reached from the player's.
+			sdk::RecvProp stats_props[ 2 ]{ };
+			stats_props[ 0 ].m_pVarName = "iNumPortalsPlaced";
+			stats_props[ 0 ].m_Offset   = 4;
+			stats_props[ 1 ].m_pVarName = "fNumSecondsTaken";
+			stats_props[ 1 ].m_Offset   = 0xc;
+			sdk::RecvTable stats{ stats_props, 2, nullptr, "DT_PortalPlayerStatistics", false, false };
+
+			sdk::RecvProp base_props[ 2 ]{ };
+			base_props[ 0 ].m_pVarName = "m_iTeamNum";
+			base_props[ 0 ].m_Offset   = 0xf0;
+			base_props[ 1 ].m_pVarName = "m_nSkin";
+			base_props[ 1 ].m_Offset   = 0x200;
+			sdk::RecvTable base{ base_props, 2, nullptr, "DT_BaseEntity", false, false };
+
+			sdk::RecvProp player_props[ 3 ]{ };
+			player_props[ 0 ].m_pVarName   = "baseclass";
+			player_props[ 0 ].m_pDataTable = &base;
+			player_props[ 1 ].m_pVarName   = "m_StatsThisLevel";
+			player_props[ 1 ].m_pDataTable = &stats;
+			player_props[ 1 ].m_Offset     = 0x23c8;
+			player_props[ 2 ].m_pVarName   = "m_nSkin";
+			player_props[ 2 ].m_Offset     = 0x300;
+			sdk::RecvTable player{ player_props, 3, nullptr, "DT_Portal_Player", false, false };
+
+			// each path gives its summed offset, anything else -1.
+			return recv_prop_offset( &player, "m_StatsThisLevel.fNumSecondsTaken" ) == 0x23c8 + 0xc &&
+			       recv_prop_offset( &player, "m_StatsThisLevel.iNumPortalsPlaced" ) == 0x23c8 + 4 &&
+			       recv_prop_offset( &player, "m_iTeamNum" ) == 0xf0 &&
+			       recv_prop_offset( &player, "m_nSkin" ) == 0x300 &&
+			       recv_prop_offset( &player, "m_StatsThisLevel" ) == 0x23c8 &&
+			       recv_prop_offset( &player, "m_StatsThisLevel.m_iTeamNum" ) == -1 &&
+			       recv_prop_offset( &player, "m_nSkin.x" ) == -1 && recv_prop_offset( &player, "m_iTeam" ) == -1 &&
+			       recv_prop_offset( &player, ".m_nSkin" ) == -1 && recv_prop_offset( &player, "" ) == -1 &&
+			       recv_prop_offset( nullptr, "m_nSkin" ) == -1;
+		}
+
+		bool test_find_client_class( ) {
+			// three classes in a list.
+			sdk::ClientClass portal{ nullptr, nullptr, "CProp_Portal", nullptr, nullptr, 2 };
+			sdk::ClientClass animating{ nullptr, nullptr, "CBaseAnimating", nullptr, &portal, 1 };
+			sdk::ClientClass player{ nullptr, nullptr, "CPortal_Player", nullptr, &animating, 0 };
+
+			// found by exact name only.
+			return find_client_class( &player, "CProp_Portal" ) == &portal &&
+			       find_client_class( &player, "CPortal_Player" ) == &player &&
+			       !find_client_class( &player, "CProp_Portal2" ) && !find_client_class( nullptr, "CProp_Portal" ) &&
+			       !find_client_class( &player, nullptr );
+		}
+
+		template < typename value_t >
+		void put( std::uint8_t* base, std::ptrdiff_t offset, value_t value ) {
+			std::memcpy( base + offset, &value, sizeof( value ) );
+		}
+
+		sdk::typedescription_t data_field( const char* name, sdk::fieldtype_t type, std::int32_t offset,
+		                                   const sdk::datamap_t* embedded   = nullptr,
+		                                   const void*           operations = nullptr ) {
+			sdk::typedescription_t field{ };
+			field.fieldType       = type;
+			field.fieldName       = name;
+			field.fieldOffset     = offset;
+			field.pSaveRestoreOps = operations;
+			field.td              = embedded;
+
+			return field;
+		}
+
+		// a field found by name in a data map or its base maps, only with the type asked for.
+		bool test_field_offset( ) {
+			using sdk::fieldtype_t;
+
+			// a class with one field and two more in its base.
+			const sdk::typedescription_t root_fields[]{
+			    data_field( "m_takedamage", fieldtype_t::character_type, 0x23e ),
+			    data_field( "m_flGravity", fieldtype_t::float_type, 0x318 ) };
+			const sdk::datamap_t         root{ root_fields, 2, "CBaseEntity", nullptr };
+			const sdk::typedescription_t own_fields[]{ data_field( "m_iHealth", fieldtype_t::integer_type, 0 ) };
+			const sdk::datamap_t         own{ own_fields, 1, "CPortal_Player", &root };
+
+			// both base fields are found; another type, name or no map gives -1.
+			const bool found = field_offset( &own, "m_takedamage", fieldtype_t::character_type ) == 0x23e &&
+			                   field_offset( &own, "m_flGravity", fieldtype_t::float_type ) == 0x318;
+			const bool typed   = field_offset( &own, "m_flGravity", fieldtype_t::character_type ) == -1;
+			const bool missing = field_offset( &own, "m_nope", fieldtype_t::float_type ) == -1 &&
+			                     field_offset( nullptr, "m_flGravity", fieldtype_t::float_type ) == -1;
+
+			return found && typed && missing;
+		}
+
+		// finds a field by name and reads it from the entity.
+		bool read_field( entity_field_cache_t& cache, const sdk::datamap_t& own, const void* from, const char* name,
+		                 std::int64_t& value ) {
+			sdk::fieldtype_t type{ };
+			std::ptrdiff_t   offset{ };
+
+			return cache.find( &own, name, type, offset ) && entity_field_value( from, type, offset, value );
+		}
+
+		// a server entity's field by name, from a fake data map: int, bool, rounded float and handles, from the class
+		// or its base; false for an unknown field, another type and a null entity.
+		bool test_entity_field( ) {
+			using sdk::fieldtype_t;
+
+			// a data map with a base map, and an entity laid out to match.
+			const sdk::typedescription_t root_fields[]{
+			    data_field( "m_bDisabled", fieldtype_t::boolean_type, 0x10 ),
+			    data_field( "m_vecOrigin", fieldtype_t::vector_type, 0x20 ),
+			    data_field( "m_nNextThinkTick", fieldtype_t::tick_type, 0x30 ) };
+			const sdk::datamap_t         root{ root_fields, 3, "CBaseEntity", nullptr };
+			const sdk::typedescription_t own_fields[]{
+			    data_field( "m_nSequence", fieldtype_t::integer_type, 0x40 ),
+			    data_field( "m_flPlaybackRate", fieldtype_t::float_type, 0x44 ),
+			    data_field( "m_hGroundEntity", fieldtype_t::ehandle_type, 0x48 ),
+			    data_field( "m_hSourcePortal", fieldtype_t::ehandle_type, 0x4c ) };
+			const sdk::datamap_t own{ own_fields, 4, "CBaseAnimating", &root };
+			std::uint8_t         entity[ 0x60 ]{ };
+			put( entity, 0x10, std::uint8_t{ 1 } );
+			put( entity, 0x30, std::int32_t{ 647 } );
+			put( entity, 0x40, std::int32_t{ -7 } );
+			put( entity, 0x44, 2.6f );
+			put( entity, 0x48, std::uint32_t{ 0x0003012a } );  // serial 3, entity 298
+			put( entity, 0x4c, std::uint32_t{ 0xffffffff } );  // none
+
+			// read each supported type by name.
+			entity_field_cache_t cache;
+
+			std::int64_t sequence = 0, disabled = 0, rate = 0, again = 0, other = 0;
+			const bool   found = read_field( cache, own, entity, "m_nSequence", sequence ) && sequence == -7 &&
+			                   read_field( cache, own, entity, "m_bDisabled", disabled ) && disabled == 1 &&
+			                   read_field( cache, own, entity, "m_flPlaybackRate", rate ) && rate == 3;
+
+			// a handle gives its entity index, or -1 for none.
+			std::int64_t ground = 0, source = 0;
+			const bool   handles = read_field( cache, own, entity, "m_hGroundEntity", ground ) && ground == 298 &&
+			                     read_field( cache, own, entity, "m_hSourcePortal", source ) && source == -1;
+
+			// a tick from the base map, and a second read from the cache.
+			std::int64_t think = 0;
+			const bool   tick  = read_field( cache, own, entity, "m_nNextThinkTick", think ) && think == 647;
+			const bool   kept  = read_field( cache, own, entity, "m_nSequence", again ) && again == -7;
+
+			// an unknown name (twice), another type, a null entity, map or name.
+			const bool refused = !read_field( cache, own, entity, "m_nope", other ) &&
+			                     !read_field( cache, own, entity, "m_nope", other ) &&
+			                     !read_field( cache, own, entity, "m_vecOrigin", other ) &&
+			                     !read_field( cache, own, nullptr, "m_nSequence", other );
+			fieldtype_t    type{ };
+			std::ptrdiff_t offset{ };
+			const bool     empty = !cache.find( nullptr, "m_nSequence", type, offset ) &&
+			                   !cache.find( &own, nullptr, type, offset );
+
+			return found && handles && tick && kept && refused && empty;
+		}
+
+		// a dotted name goes through embedded structures, their base maps included; the value is read from the entity's
+		// start.
+		bool test_embedded_field( ) {
+			using sdk::fieldtype_t;
+
+			// data maps two structures deep, the middle one reached through a base map.
+			const sdk::typedescription_t deep_fields[]{ data_field( "m_nCount", fieldtype_t::integer_type, 0x4 ) };
+			const sdk::datamap_t         deep{ deep_fields, 1, "deep", nullptr };
+			const sdk::typedescription_t inner_fields[]{
+			    data_field( "m_hTractorBeam", fieldtype_t::ehandle_type, 0x18 ),
+			    data_field( "m_Deep", fieldtype_t::embedded_type, 0x20, &deep ) };
+			const sdk::datamap_t         inner{ inner_fields, 2, "CPortalPlayerLocalData", nullptr };
+			const sdk::typedescription_t root_fields[]{
+			    data_field( "m_PortalLocal", fieldtype_t::embedded_type, 0x40, &inner ) };
+			const sdk::datamap_t         root{ root_fields, 1, "CPortal_Player", nullptr };
+			const sdk::typedescription_t own_fields[]{ data_field( "m_iHealth", fieldtype_t::integer_type, 0x8 ) };
+			const sdk::datamap_t         own{ own_fields, 1, "own", &root };
+
+			const auto offset = [ & ]( const char* name, fieldtype_t type ) {
+				return field_offset( &own, name, type );
+			};
+
+			// nested names resolve; a wrong type, part or separator doesn't.
+			const bool found = offset( "m_PortalLocal.m_hTractorBeam", fieldtype_t::ehandle_type ) == 0x58 &&
+			                   offset( "m_PortalLocal.m_Deep.m_nCount", fieldtype_t::integer_type ) == 0x64;
+			const bool refused = offset( "m_PortalLocal.m_hTractorBeam", fieldtype_t::float_type ) == -1 &&
+			                     offset( "m_PortalLocal.m_nope", fieldtype_t::ehandle_type ) == -1 &&
+			                     offset( "m_nope.m_hTractorBeam", fieldtype_t::ehandle_type ) == -1 &&
+			                     offset( "m_iHealth.m_nCount", fieldtype_t::integer_type ) == -1 &&
+			                     offset( "m_PortalLocal.", fieldtype_t::ehandle_type ) == -1 &&
+			                     offset( "m_Portal.m_hTractorBeam", fieldtype_t::ehandle_type ) == -1;
+
+			// an entity with a handle where the embedded field lands.
+			std::uint8_t entity[ 0x80 ]{ };
+			put( entity, 0x58, std::uint32_t{ 0x0003012a } );
+			entity_field_cache_t cache;
+			fieldtype_t          type{ };
+			std::ptrdiff_t       at{ };
+			std::int64_t         beam = 0;
+
+			// the offsets add up, bad paths are refused and the value reads from the entity.
+			return found && refused && cache.find( &own, "m_PortalLocal.m_hTractorBeam", type, at ) &&
+			       entity_field_value( entity, type, at, beam ) && beam == 298;
+		}
+
+		// a sweep meets only the entities listed, or everything but one.
+		bool test_sweep_filter( ) {
+			// a list of two, an empty list, everything but one, and a list with no entities given.
+			const std::int32_t only[]{ 2, 298 };
+			const SweepFilter  listed{ only, 2, 298 };
+			const SweepFilter  none{ only, 0, -1 };
+			const SweepFilter  all{ nullptr, 0, 2 };
+			const SweepFilter  entities{ nullptr, 1, 2 };
+
+			// each hits what it should and asks for the matching kind of trace.
+			return listed.hits( 2 ) && listed.hits( 298 ) && !listed.hits( 0 ) && !listed.hits( 3 ) &&
+			       listed.GetTraceType( ) == sdk::TraceType_t::TRACE_ENTITIES_ONLY && !none.hits( 2 ) &&
+			       !none.hits( 0 ) && none.GetTraceType( ) == sdk::TraceType_t::TRACE_ENTITIES_ONLY && all.hits( 0 ) &&
+			       all.hits( 298 ) && !all.hits( 2 ) && all.GetTraceType( ) == sdk::TraceType_t::TRACE_EVERYTHING &&
+			       entities.hits( 298 ) && !entities.hits( 2 ) &&
+			       entities.GetTraceType( ) == sdk::TraceType_t::TRACE_ENTITIES_ONLY;
+		}
+
+		// the ray is the box's centre and half size, and leads back to the place it was asked for.
+		bool test_sweep_ray( ) {
+			// a swept player box, and a point that doesn't move.
+			const sdk::Ray_t box   = sweep_ray( { 10, 20, 30 }, { 14, 20, 30 }, { -16, -16, 0 }, { 16, 16, 72 } );
+			const sdk::Ray_t still = sweep_ray( { 10, 20, 30 }, { 10, 20, 30 }, { }, { } );
+
+			// the box starts at its centre with half extents; only the point is a ray.
+			return box.m_Start.m_x == 10 && box.m_Start.m_y == 20 && box.m_Start.m_z == 66 &&
+			       box.m_StartOffset.m_z == -36 && box.m_Delta.m_x == 4 && box.m_Delta.m_z == 0 &&
+			       box.m_Extents.m_x == 16 && box.m_Extents.m_y == 16 && box.m_Extents.m_z == 36 && box.m_IsSwept &&
+			       !box.m_IsRay && !still.m_IsSwept && still.m_IsRay;
+		}
+
+		bool near_value( float a, float b ) {
+			return std::fabs( a - b ) < 0.01f;
+		}
+
+		// the trigger's names, its box and the embedded output before the base map's two.
+		bool trigger_was_read( const map_entities_t& entities ) {
+			const map_entity_t& read = entities.m_entities[ 0 ];
+
+			// its names, and a box of the right size, turn and centre.
+			if( std::strcmp( read.m_class_name, "trigger_once" ) != 0 ||
+			    std::strcmp( read.m_target_name, "door_trigger" ) != 0 || !read.m_bounds ||
+			    !near_value( read.m_size.m_x, 20.0f ) || !near_value( read.m_size.m_y, 40.0f ) ||
+			    !near_value( read.m_size.m_z, 40.0f ) || !near_value( read.m_yaw, 90.0f ) ||
+			    !near_value( read.m_center.m_x, 100.0f ) || !near_value( read.m_center.m_y, 10.0f ) ||
+			    !near_value( read.m_center.m_z, 20.0f ) )
+				return false;
+
+			// the three outputs, in the order the maps give them.
+			return read.m_first_output == 0 && read.m_output_count == 3 &&
+			       std::strcmp( entities.m_outputs[ 0 ].m_target, "lift" ) == 0 &&
+			       std::strcmp( entities.m_outputs[ 1 ].m_target, "door_0" ) == 0 &&
+			       std::strcmp( entities.m_outputs[ 1 ].m_input, "Open" ) == 0 &&
+			       std::strcmp( entities.m_outputs[ 2 ].m_input, "Trigger" ) == 0;
+		}
+
+		// an entity's names, box and outputs, read through its data maps as the server lays them out.
+		bool test_map_entities( ) {
+			using sdk::fieldtype_t;
+			const int                        ops{ };  // the output fields' save/restore ops
+			const game::engine_signatures_t& names = game::portal2_engine_signatures( );
+
+			// the actions: door_0.Open then relay.Trigger; an embedded output's lift.Enable.
+			sdk::CEventAction relay{ "relay", "Trigger", nullptr, 0.0f, 0, 0, nullptr };
+			sdk::CEventAction door{ "door_0", "Open", nullptr, 0.0f, 0, 0, &relay };
+			sdk::CEventAction lift{ "lift", "Enable", nullptr, 0.0f, 0, 0, nullptr };
+
+			// the maps: CBaseEntity's with m_OnUser1; an embedded struct's with
+			// an output; the entity's own, embedding that struct, based on the first.
+			const sdk::typedescription_t root_fields[]{
+			    data_field( "m_iName", fieldtype_t::void_type, 0 ),
+			    data_field( known_output, fieldtype_t::void_type, 0x800, nullptr, &ops ) };
+			const sdk::datamap_t         root{ root_fields, 2, "CBaseEntity", nullptr };
+			const sdk::typedescription_t inner_fields[]{
+			    data_field( nullptr, fieldtype_t::void_type, 0x20, nullptr, &ops ) };
+			const sdk::datamap_t         inner{ inner_fields, 1, "inner", nullptr };
+			const sdk::typedescription_t own_fields[]{
+			    data_field( nullptr, fieldtype_t::float_type, 0 ),
+			    data_field( nullptr, fieldtype_t::embedded_type, 0x900, &inner ) };
+			const sdk::datamap_t own{ own_fields, 2, "CTriggerOnce", &root };
+
+			// a trigger 20 x 40 x 40 at 100 0 0, its box off its origin and turned a quarter.
+			alignas( 4 ) std::uint8_t entity[ 0x1000 ]{ };
+			auto*                     trigger = reinterpret_cast< sdk::CBaseEntity* >( entity );
+			put( entity, names.entity_class_name, "trigger_once" );
+			put( entity, names.entity_target_name, "door_trigger" );
+			put( entity, names.entity_abs_origin, vector_t{ 100.0f, 0.0f, 0.0f } );
+			put( entity, names.entity_abs_angles, vector_t{ 0.0f, 90.0f, 0.0f } );
+			put( entity, names.entity_collision_mins, vector_t{ 0.0f, -20.0f, 0.0f } );
+			put( entity, names.entity_collision_maxs, vector_t{ 20.0f, 20.0f, 40.0f } );
+			reinterpret_cast< sdk::CBaseEntityOutput* >( entity + 0x800 )->m_ActionList        = &door;
+			reinterpret_cast< sdk::CBaseEntityOutput* >( entity + 0x900 + 0x20 )->m_ActionList = &lift;
+
+			// read it as the game would.
+			const void*    outputs = output_operations( &own );
+			map_entities_t entities;
+			read_map_entity( trigger, &own, outputs, entities );
+
+			// one entity, with its names, turned box and three outputs.
+			const bool read = outputs == &ops && entities.m_entities.size( ) == 1 && trigger_was_read( entities );
+
+			// flat, without outputs: nothing to draw or follow, so not kept.
+			put( entity, names.entity_collision_maxs, vector_t{ 20.0f, 20.0f, 0.0f } );
+			read_map_entity( trigger, &own, nullptr, entities );
+
+			return read && entities.m_entities.size( ) == 1;
+		}
+
+		constexpr test_t tests[]{
+		    { "recv_prop_offset", test_recv_prop_offset }, { "find_client_class", test_find_client_class },
+		    { "map_entities", test_map_entities },         { "field_offset", test_field_offset },
+		    { "entity_field", test_entity_field },         { "embedded_field", test_embedded_field },
+		    { "sweep_filter", test_sweep_filter },         { "sweep_ray", test_sweep_ray },
+		};
+	}
+
+	test_table_t entity_fields_tests( ) noexcept {
+		return make_table( tests );
+	}
+}

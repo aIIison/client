@@ -54,8 +54,11 @@ namespace p2sr::timer {
 	const split_t* find_split( const split_t* splits, std::size_t count, const char* name ) noexcept;
 
 	// a segment beats the gold when there is no gold yet, or it is faster.
-	inline bool is_gold( std::int32_t segment, std::int32_t gold ) noexcept {
-		return segment != no_time && segment >= 0 && ( gold == no_time || segment < gold );
+	inline bool beats_gold( std::int32_t segment, std::int32_t gold ) noexcept {
+		if( segment == no_time || segment < 0 )
+			return false;
+
+		return gold == no_time || segment < gold;
 	}
 
 	// one split of the running attempt with everything the HUD shows.

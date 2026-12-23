@@ -1,4 +1,5 @@
 #include "triggers.h"
+#include "maths.h"
 
 #include <cmath>
 #include <cstdio>
@@ -22,8 +23,6 @@ namespace p2sr::triggers {
 		                   static_cast< std::size_t >( action_t::count ),
 		               "a name per action" );
 
-		constexpr double degrees_to_radians = 3.14159265358979323846 / 180.0;
-
 		// what is wrong with one rule of the set, without saying which; empty when nothing is.
 		std::string rule_problem( const trigger_set_t& set, const rule_t& rule ) {
 			if( rule.m_kind >= rule_kind_t::count || rule.m_action >= action_t::count )
@@ -37,7 +36,7 @@ namespace p2sr::triggers {
 			if( rule.m_kind == rule_kind_t::entity && ( rule.m_input_name.empty( ) || !names_entity ) )
 				return "an entity rule needs an input name and a target or class name";
 
-			if( has_zone( rule.m_kind ) && !has_size( rule.m_zone ) )
+			if( uses_zone( rule.m_kind ) && !zone_sized( rule.m_zone ) )
 				return "the zone needs a size above zero on every axis";
 
 			if( rule.m_portal < -1 || rule.m_portal > 1 )
@@ -66,12 +65,12 @@ namespace p2sr::triggers {
 		return rule.m_action == action_t::inherit ? set.m_default_action : rule.m_action;
 	}
 
-	bool has_zone( rule_kind_t kind ) noexcept {
+	bool uses_zone( rule_kind_t kind ) noexcept {
 		return kind == rule_kind_t::zone || kind == rule_kind_t::portal || kind == rule_kind_t::jump;
 	}
 
 	// a size that isn't a number is above nothing either.
-	bool has_size( const zone_t& zone ) noexcept {
+	bool zone_sized( const zone_t& zone ) noexcept {
 		return zone.m_size.m_x > 0.0f && zone.m_size.m_y > 0.0f && zone.m_size.m_z > 0.0f;
 	}
 
@@ -122,7 +121,7 @@ namespace p2sr::triggers {
 		const double x     = static_cast< double >( point.m_x ) - zone.m_center.m_x;
 		const double y     = static_cast< double >( point.m_y ) - zone.m_center.m_y;
 		const double z     = static_cast< double >( point.m_z ) - zone.m_center.m_z;
-		const double angle = -static_cast< double >( zone.m_angle ) * degrees_to_radians;
+		const double angle = -static_cast< double >( zone.m_angle ) * ( pi_v< double > / 180.0 );
 
 		const double local_x = x * std::cos( angle ) - y * std::sin( angle );
 		const double local_y = x * std::sin( angle ) + y * std::cos( angle );

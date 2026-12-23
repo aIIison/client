@@ -89,8 +89,8 @@ namespace p2sr::mods {
 
 		// what the loaded mods listen for.
 		for( const std::unique_ptr< instance_t >& instance : m_mods ) {
-			frame = frame || instance->has_listener( P2SR_EVENT_FRAME );
-			input = input || instance->has_listener( P2SR_EVENT_ENTITY_INPUT );
+			frame = frame || instance->listens_to( P2SR_EVENT_FRAME );
+			input = input || instance->listens_to( P2SR_EVENT_ENTITY_INPUT );
 		}
 
 		// the frames.

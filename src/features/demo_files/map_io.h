@@ -83,7 +83,7 @@ namespace p2sr::demos {
 	const std::string* map_value( const map_io_entity_t& entity, const char* key ) noexcept;
 
 	// a map class a player presses: a pedestal or a floor button.
-	bool is_button( const std::string& class_name ) noexcept;
+	bool button_class( const std::string& class_name ) noexcept;
 
 	// the turn of an entity's angles (pitch, yaw, roll), the public SDK's
 	// AngleMatrix: world = m_rows * local.

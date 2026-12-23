@@ -17,12 +17,9 @@
 #include <cstdint>
 #include <vector>
 
-// the chamber panel beside a chamber list, in the challenge mode browser and
-// the pause menu: the highlighted chamber's times, a tab with the player's own
-// runs and one with its board, and the run settings under them. Its markup is
-// the p2sr-chamber-panel template (ui/screens/challenge_mode/chamber_panel.rml),
-// bound into the screen's own data model. It is built only when the screen
-// picks a chamber or the boards answer. Everything on the game thread.
+// the chamber panel beside a chamber list, in the challenge mode browser and the pause menu: times, the player's runs,
+// the board and the run settings (ui/screens/challenge_mode/chamber_panel.rml), bound into the screen's own model. it
+// is built only when a chamber is picked or the boards answer. game thread only.
 namespace p2sr::cm {
 	// whether practice can start with a coop board run's player as the
 	// recorded partner: the client knows which robot they played,
@@ -96,12 +93,9 @@ namespace p2sr::cm {
 		void ( *m_board_hold )( void* context, bool hold );
 		void* m_context;
 
-		// Practice with this partner, for the player of a coop run whose demo it
-		// is. m_partner_ready says whether the client knows which robot they
-		// played; asking may download the demo, and the board's revision moves
-		// when that ends. m_practice_partner then starts the chamber with them as
-		// the recorded partner; false when it can't. null, or m_partner_offered
-		// false, hides the buttons.
+		// Practice with this partner: m_partner_ready says whether the client knows which robot they played (asking may
+		// download the demo; the board's revision moves when that ends), then m_practice_partner starts the chamber
+		// with them, or returns false. null, or m_partner_offered false, hides the buttons.
 		partner_ready_t ( *m_partner_ready )( void* context, const char* map, std::int64_t demo ){ };
 		bool ( *m_practice_partner )( void* context, const char* map, std::int64_t demo ){ };
 		bool ( *m_partner_offered )( void* context ){ };
@@ -370,7 +364,7 @@ namespace p2sr::cm {
 
 		// whether a board row has a button, and its next one in the row's
 		// order from button (-1 before the first) by step; -1 when none.
-		bool         has_button( const boards::board_row_t& row, board_button_t button ) const noexcept;
+		bool         offers_button( const boards::board_row_t& row, board_button_t button ) const noexcept;
 		std::int32_t next_button( const boards::board_row_t& row, std::int32_t button,
 		                          std::int32_t step ) const noexcept;
 		void         press( const boards::board_row_t& row, board_button_t button );

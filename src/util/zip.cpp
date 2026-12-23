@@ -6,6 +6,7 @@
 
 #include <algorithm>
 #include <climits>
+#include <cstring>
 
 // reading a zip that is in memory: finding its entries, unpacking them and checking them.
 
@@ -59,7 +60,12 @@ namespace p2sr::zip {
 				end = path.size( );
 
 			const std::string part = path.substr( start, end - start );
-			if( part == "." || part == ".." || ( part.empty( ) && end != path.size( ) ) )
+			const bool        last = end == path.size( );
+
+			if( part == "." || part == ".." )
+				return false;
+
+			if( part.empty( ) && !last )
 				return false;
 
 			start = end + 1;
@@ -71,9 +77,7 @@ namespace p2sr::zip {
 	}
 
 	bool looks_like_zip( const void* bytes, std::size_t size ) noexcept {
-		const auto* head = static_cast< const unsigned char* >( bytes );
-
-		return size >= 4 && head[ 0 ] == 'P' && head[ 1 ] == 'K' && head[ 2 ] == 3 && head[ 3 ] == 4;
+		return size >= 4 && std::memcmp( bytes, "PK\x03\x04", 4 ) == 0;
 	}
 
 	namespace {

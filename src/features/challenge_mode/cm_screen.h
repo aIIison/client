@@ -16,12 +16,9 @@
 #include <cstddef>
 #include <cstdint>
 
-// the challenge mode browser, which the main menu's Challenge Mode opens:
-// chapter pills, the chamber table, a search, the chapter's sum of PBs, and the
-// selected chamber's panel (chamber_panel.h) with Play, Practice and Watch PB
-// demo under it. What it does to the game goes through cm_actions_t. It is
-// rebuilt only when the store, the boards or the chapter change; while it is
-// closed no frame reaches it. Everything on the game thread.
+// the challenge mode browser behind the main menu's Challenge Mode: chapters, chambers, a search and the selected
+// chamber's panel (chamber_panel.h). it acts on the game through cm_actions_t and is rebuilt only when the store, the
+// boards or the chapter change. game thread only; closed, no frame reaches it.
 namespace p2sr::cm {
 	class CmScreen {
 	public:

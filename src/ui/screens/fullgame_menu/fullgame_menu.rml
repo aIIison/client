@@ -10,7 +10,7 @@
 	<link type="text/rcss" href="../../theme/board.rcss"/>
 	<link type="text/rcss" href="../challenge_mode/chamber_panel.rcss"/>
 	<!--
-		The Full game screen (task 3.2), bound to the 'fullgame_menu' data
+		The Full game screen, bound to the 'fullgame_menu' data
 		model from features/fullgame. group is the selected category's
 		group (0 Full game, 1 Chapters, 2 Courses) and categories that group's
 		list; category is the selected category's index (categories[].index);

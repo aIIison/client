@@ -427,7 +427,7 @@ namespace p2sr::viewsnaps {
 		return set_of( map ).empty( ) ? set_origin_t::none : set_origin_t::base;
 	}
 
-	bool Viewsnaps::has_base( ) const {
+	bool Viewsnaps::base_available( ) const {
 		const std::string map = here( ).m_map;
 		return std::any_of( m_base.begin( ), m_base.end( ),
 		                    [ & ]( const snap_route_t& route ) { return file_map( route ) == map; } );

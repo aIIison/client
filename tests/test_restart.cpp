@@ -73,7 +73,7 @@ namespace p2sr::tests {
 
 			bool install( const char* folder ) {
 				// a challenge mode chamber at 60 ticks a second.
-				m_state.m_interval_per_tick = 1.0f / 60.0f;
+				m_state.m_interval_per_tick = default_interval_per_tick;
 				m_state.m_challenge_mode    = true;
 				copy_text( m_state.m_map, "sp_a1_intro3" );
 
@@ -422,7 +422,7 @@ namespace p2sr::tests {
 			}
 
 			bool install( const char* folder ) {
-				m_state.m_interval_per_tick = 1.0f / 60.0f;
+				m_state.m_interval_per_tick = default_interval_per_tick;
 
 				// everything restart does to the game is collected by the functions above.
 				restart_sources_t sources{ &m_events,       &m_config, &m_timer, &m_state,

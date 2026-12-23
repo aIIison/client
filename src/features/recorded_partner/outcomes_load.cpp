@@ -278,9 +278,9 @@ namespace p2sr::recorded_partner {
 
 		// its positions on the server's clock, as the demo's own (to_run_clock).
 		std::vector< demos::demo_moment_t >  moments;
-		std::vector< demos::demo_usercmd_t > none;
+		std::vector< demos::demo_usercmd_t > no_commands;
 		demos::read_moments( other, size, moments );
-		to_run_clock( none, moments );
+		to_run_clock( no_commands, moments );
 
 		// where it saw the objects go, for the falls.
 		std::vector< demos::carried_t >      carried;

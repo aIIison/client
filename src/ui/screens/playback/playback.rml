@@ -3,7 +3,7 @@
 	<title>Playback</title>
 	<link type="text/template" href="../../theme/screen.rml"/>
 	<!--
-		The playback controls (task 3.11), bound to the 'playback' data model
+		The playback controls, bound to the 'playback' data model
 		from features/boards: a bar at the bottom while a demo plays, the
 		demo itself showing through the rest of the screen. segments are the
 		seek bar's clickable steps; played marks the ones behind the position.
@@ -137,6 +137,8 @@
 </head>
 <body template="p2sr-screen" data-model="playback" data-event-keydown="key(ev.key_identifier)">
 	<div class="spacer"/>
+
+	<!-- the maps of the demo list -->
 	<div class="column maps tool-panel reveal" data-class-hidden="!maps_shown || clean || bar_hidden">
 		<div class="table-head"><span class="col-name">Map</span><span class="col-time">Split</span></div>
 		<div class="table dense maps-list">
@@ -146,6 +148,8 @@
 			</div>
 		</div>
 	</div>
+
+	<!-- the playback bar: title, seek line and controls -->
 	<div class="column bar tool-panel reveal footer" data-class-hidden="clean || bar_hidden">
 		<div class="row spread">
 			<span class="title">{{ title }}</span>
@@ -183,6 +187,8 @@
 			</div>
 		</div>
 	</div>
+
+	<!-- asked before leaving the demo -->
 	<div class="leave-layer reveal" data-class-hidden="!asking">
 		<div class="column tool-panel leave-dialog">
 			<span class="title-m">Leave the demo?</span>

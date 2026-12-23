@@ -104,7 +104,10 @@ namespace p2sr {
 	// -- a call --
 
 	bool CallSitePatch::install( void* address, const std::vector< std::uint8_t >& expected, void* replacement ) {
-		if( installed( ) || !address || !replacement || expected.size( ) < x86::branch_size )
+		if( installed( ) || !address || !replacement )
+			return false;
+
+		if( expected.size( ) < x86::branch_size )
 			return false;
 
 		// the call, then nops over the rest of the instructions it replaces.
@@ -122,7 +125,10 @@ namespace p2sr {
 
 	bool BytePatch::install( void* address, const std::vector< std::uint8_t >& expected,
 	                         const std::vector< std::uint8_t >& replacement ) {
-		if( m_installed || !address || expected.empty( ) || expected.size( ) != replacement.size( ) )
+		if( m_installed || !address )
+			return false;
+
+		if( expected.empty( ) || expected.size( ) != replacement.size( ) )
 			return false;
 
 		// remember what to put back.

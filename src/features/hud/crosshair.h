@@ -314,10 +314,11 @@ namespace p2sr::crosshair {
 		void add_picture( std::size_t slot, const picture_t& picture, const picture_layer_t& layer, built_t& built );
 		void show_rows( std::size_t count );
 
-		// the preview on the settings heading.
+		// the preview on the settings heading (crosshair_preview.cpp).
 		void build_preview( );
 		void preview_quickhud( std::uint8_t* pixels ) const;
 		void preview_crosshair( std::uint8_t* pixels ) const;
+		void remove_preview( );
 
 		// the pictures folder (crosshair_folder.cpp). scan lists it again into the
 		// choices: true when a list changed.

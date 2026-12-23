@@ -39,7 +39,7 @@ namespace p2sr::ghost {
 
 	// the longest attempt a ghost keeps: 30 minutes at 60 ticks a second
 	// (about 3 MB a buffer). a longer attempt keeps its first 30 minutes.
-	inline constexpr std::size_t max_samples{ 30 * 60 * 60 };
+	inline constexpr std::size_t max_samples{ 30 * 60 * static_cast< std::size_t >( ticks_per_second ) };
 
 	// where a ghost came from.
 	enum class ghost_source_t : std::uint32_t {
@@ -192,12 +192,9 @@ namespace p2sr::ghost {
 		const char*         m_user_data;
 		WorldDraw*          m_draw;  // null: recorded and replayed, never drawn (no UI)
 
-		// the demo of the board run a comparison measures against on a map
-		// (the boards' run_demo): the player's own for personal_best, the WR
-		// for world_record, the chosen run for board_run. path gets the
-		// downloaded file when it is ready; the first ask starts the
-		// download. null: only the local PB's ghost. a coop run's demo is the
-		// one of the player who was that robot.
+		// the demo of a comparison's board run on a map (the boards' run_demo); in coop, of the player who was that
+		// robot. the first ask starts the download, and path gets the file once it is here. null: only the local
+		// PB's ghost.
 		demo_state_t ( *m_run_demo )( void* context, const char* map, timer::comparison_t comparison, robot_t robot,
 		                              char* path, std::size_t size ){ };
 
@@ -240,7 +237,7 @@ namespace p2sr::ghost {
 		}
 
 		// for tests and the status line.
-		bool has_ghost( ) const noexcept {
+		bool ghost_ready( ) const noexcept {
 			return m_ghost_ready;
 		}
 

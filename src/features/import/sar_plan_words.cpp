@@ -147,8 +147,10 @@ namespace p2sr::sar_import {
 			return cond_part( words, code, place, depth );
 
 		// sar_alias cm_only cond "cm": a place to put before a command.
-		if( found != m_script.m_definitions.end( ) && found->second.m_sar && !found->second.m_function &&
-		    words.size( ) >= 2 ) {
+		const bool defined   = found != m_script.m_definitions.end( );
+		const bool sar_alias = defined && found->second.m_sar && !found->second.m_function;
+
+		if( sar_alias && words.size( ) >= 2 ) {
 			const std::vector< cfg_command_t > body = split_cfg( found->second.m_body );
 			if( body.size( ) == 1 && body[ 0 ].m_words.size( ) == 2 &&
 			    equal_without_case( body[ 0 ].m_words[ 0 ], "cond" ) ) {
@@ -159,11 +161,13 @@ namespace p2sr::sar_import {
 			}
 		}
 
-		if( found != m_script.m_definitions.end( ) )
+		if( defined )
 			return placed( definition_part( words, code ), place );
 
-		if( starts_with( word, "sar_" ) || starts_with( word, "svar_" ) || word == "conds" ||
-		    starts_with( word, "ghost_" ) )
+		const bool sar_command = starts_with( word, "sar_" ) || starts_with( word, "svar_" ) ||
+		                         starts_with( word, "ghost_" );
+
+		if( sar_command || word == "conds" )
 			return skipped( "A SAR command the client has nothing like." );
 
 		// a game command: as it is, or in a custom action for its place.
@@ -338,9 +342,11 @@ namespace p2sr::sar_import {
 
 		case srconfigs_word_t::slowwalk_toggle:
 		case srconfigs_word_t::slowwalk_hold: {
-			part_t part = slow_walk_part( alias.m_kind == srconfigs_word_t::slowwalk_toggle );
-			double speed{ };
-			if( !argument.empty( ) && parse_decimal( argument, speed ) && speed >= 0.0 && speed < normal_speed )
+			part_t     part = slow_walk_part( alias.m_kind == srconfigs_word_t::slowwalk_toggle );
+			double     speed{ };
+			const bool given = !argument.empty( ) && parse_decimal( argument, speed );
+
+			if( given && speed >= 0.0 && speed < normal_speed )
 				side( part, slow_speed_row, settings::value_text( std::round( speed ) ), "the speed in the bind" );
 
 			return part;

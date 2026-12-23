@@ -214,7 +214,7 @@ namespace p2sr::game_options {
 		}
 
 		// its default keys, and what it shows for the ones it has.
-		row.m_resettable = valid( option ) && has_default_keys( command );
+		row.m_resettable = valid( option ) && bound_by_default( command );
 		row.m_at_default = !row.m_resettable || at_default( option );
 
 		const char* bound = keys.empty( ) ? "Not bound" : keys.c_str( );
@@ -270,8 +270,11 @@ namespace p2sr::game_options {
 			add_heading( page_t::controls, section, keys_section );
 
 		// the ones that wait for a key, then every bound one.
-		const std::size_t waiting = build_waiting_keys( section );
-		if( m_bound_keys.empty( ) && waiting == 0 && m_count > 0 && m_rows[ m_count - 1 ].m_heading )
+		const std::size_t waiting      = build_waiting_keys( section );
+		const bool        none         = m_bound_keys.empty( ) && waiting == 0;
+		const bool        under_header = m_count > 0 && m_rows[ m_count - 1 ].m_heading;
+
+		if( none && under_header )
 			copy_text( m_rows[ m_count - 1 ].m_note, no_keys );
 
 		for( std::size_t index = 0; index < m_bound_keys.size( ) && m_count < max_rows; ++index ) {

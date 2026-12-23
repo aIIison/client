@@ -47,6 +47,11 @@ namespace p2sr::pause {
 			}
 		}
 
+		// whether a run would end; only asked when an entry would end it.
+		bool run_going( const pause_actions_t& actions ) {
+			return actions.m_run_going && actions.m_run_going( actions.m_context );
+		}
+
 		// what the player is in: "Demo", "Challenge mode", "Coop" or "Single player".
 		const char* session_name( const game_state_t& state ) noexcept {
 			if( state.m_demo_playback )
@@ -576,14 +581,14 @@ namespace p2sr::pause {
 	// -- "Leave the run?" --
 
 	bool PauseScreen::ask_first( entry_t entry ) {
-		const pause_actions_t& actions = m_sources.m_actions;
-		const auto             index   = static_cast< std::int32_t >( entry );
-		const bool             leaves  = entry == entry_t::exit_to_menu || entry == entry_t::quit ||
-		                    ( entry == entry_t::restart && m_view.m_can_restart );
+		const pause_actions_t& actions  = m_sources.m_actions;
+		const auto             index    = static_cast< std::int32_t >( entry );
+		const bool             exits    = entry == entry_t::exit_to_menu || entry == entry_t::quit;
+		const bool             restarts = entry == entry_t::restart && m_view.m_can_restart;
 
 		// the second press, or nothing to lose: the entry acts.
-		const bool asks = leaves && m_confirm != index;
-		if( !asks || !actions.m_run_going || !actions.m_run_going( actions.m_context ) ) {
+		const bool asks = ( exits || restarts ) && m_confirm != index;
+		if( !asks || !run_going( actions ) ) {
 			drop_question( );
 			return false;
 		}
@@ -613,10 +618,10 @@ namespace p2sr::pause {
 		// Run to Practice ends a going run: the first press asks, while the
 		// setting asks for it.
 		const bool confirms = m_confirm_setting == invalid_setting || m_sources.m_config->toggle( m_confirm_setting );
+		const bool asks     = ask && confirms && mode == run_mode_t::practice;
+		const bool ends_run = asks && run_going( actions );
 
-		const bool going = ask && confirms && mode == run_mode_t::practice && actions.m_run_going &&
-		                   actions.m_run_going( actions.m_context );
-		if( going && !m_confirm_switch ) {
+		if( ends_run && !m_confirm_switch ) {
 			m_confirm        = -1;
 			m_confirm_switch = true;
 			publish( );

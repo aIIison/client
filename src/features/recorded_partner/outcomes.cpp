@@ -34,7 +34,7 @@ namespace p2sr::recorded_partner {
 		}
 
 		// what the run's entity did, going down or coming up.
-		bool is_of( const partner_outcome_t& outcome, std::int32_t entity, bool down ) noexcept {
+		bool outcome_matches( const partner_outcome_t& outcome, std::int32_t entity, bool down ) noexcept {
 			return outcome.m_entity == entity && outcome_down( outcome.m_kind ) == down;
 		}
 
@@ -119,7 +119,10 @@ namespace p2sr::recorded_partner {
 	// -- the player's own portals --
 
 	std::int32_t linked_portal( entity_fn_t entity, void* context, std::int32_t slot, std::int32_t portal ) {
-		if( !entity || ( slot != 0 && slot != 1 ) || ( portal != 1 && portal != 2 ) )
+		const bool known_player = slot == 0 || slot == 1;
+		const bool known_portal = portal == 1 || portal == 2;
+
+		if( !entity || !known_player || !known_portal )
 			return -1;
 
 		// what does the player hold? the players are the entities after the world.
@@ -608,10 +611,10 @@ namespace p2sr::recorded_partner {
 				continue;
 
 			// the runner's part, or its undoing: the partner's own comes after the link.
-			const bool undone = std::strstr( input, "Subtract" ) || std::strstr( input, "False" ) ||
-			                    ( equal_without_case( input, "SetValue" ) && std::strcmp( parameter, "0" ) == 0 );
+			const bool taken_back = std::strstr( input, "Subtract" ) || std::strstr( input, "False" );
+			const bool zeroed     = equal_without_case( input, "SetValue" ) && std::strcmp( parameter, "0" ) == 0;
 
-			if( undone )
+			if( taken_back || zeroed )
 				state.m_since = -1;
 			else if( state.m_since < 0 )
 				state.m_since = server_tick;
@@ -624,7 +627,7 @@ namespace p2sr::recorded_partner {
 		// what was done for it, heard back: a button's output can come a few
 		// ticks after its input.
 		for( partner_outcome_t& outcome : list ) {
-			if( !is_of( outcome, entity, down ) || outcome.m_delivered < 0 || outcome.m_echoed )
+			if( !outcome_matches( outcome, entity, down ) || outcome.m_delivered < 0 || outcome.m_echoed )
 				continue;
 
 			if( server_tick - outcome.m_delivered <= 2 * outcome_late ) {
@@ -640,7 +643,8 @@ namespace p2sr::recorded_partner {
 		     ++index ) {
 			partner_outcome_t& outcome = list[ index ];
 
-			if( !settled( outcome ) && is_of( outcome, entity, down ) && tick <= outcome.m_tick + outcome_late ) {
+			if( !settled( outcome ) && outcome_matches( outcome, entity, down ) &&
+			    tick <= outcome.m_tick + outcome_late ) {
 				land( outcome, server_tick, "" );
 				return;
 			}

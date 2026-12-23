@@ -392,7 +392,10 @@ namespace p2sr::settings {
 		const setting_info_t* info = m_config.info( setting );
 		const row_tool_t*     tool = this->tool( setting );
 
-		return info && tool && !tool->m_state && info->m_type == setting_type_t::toggle;
+		if( !info || !tool )
+			return false;
+
+		return !tool->m_state && info->m_type == setting_type_t::toggle;
 	}
 
 	bool SettingsModel::tools_changed( ) const {

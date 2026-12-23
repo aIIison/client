@@ -9,18 +9,12 @@
 #include <string>
 #include <vector>
 
-// the HUD layouts' file, <user data>/hud_layouts.json: per layout
-// its name and the elements that differ from their defaults, each with only
-// the fields that differ, so a better default in a later release reaches
-// every element the player left alone:
-//
-//   { "version": 1, "layouts": { "cm": { "name": "Mine", "elements": {
-//       "timer": { "anchor": "bottom", "x": 0, "y": -0.104, "options": { "splits": 0 } } } } } }
-//
-// an element's fields: "shown" (true or false), "anchor" (anchor_name),
-// "x" and "y" (the offset), and "options" by option id (a toggle true or
-// false, a choice its id, a number itself). Pure functions on plain data,
-// so the tests cover them without a UI.
+// the HUD layouts' file, <user data>/hud_layouts.json (docs/settings-format-plan.md): per layout its name and the
+// elements that differ from their defaults, each with only the fields that differ, so a better default in a later
+// release reaches every element the player left alone.
+
+// an element's fields: "shown" (true or false), "anchor" (anchor_name), "x" and "y" (the offset), and "options" by
+// option id (a toggle true or false, a choice its id, a number itself).
 namespace p2sr::hud {
 	inline constexpr const char*  layouts_file_name{ "hud_layouts.json" };
 	inline constexpr std::int64_t layouts_file_version{ 1 };

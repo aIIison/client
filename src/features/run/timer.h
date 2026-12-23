@@ -156,12 +156,9 @@ namespace p2sr::timer {
 		// (the tests' rigs; the client always connects run mode).
 		std::uint32_t ( *m_not_legal )( void* context ){ };
 
-		// the board run a comparison measures against on a map, from what
-		// the boards know now: the WR for world_record, the run chosen on
-		// the Board tab for board_run, and the player's own run for
-		// personal_best, which is the PB when it beats the local one
-		// (board_run_t). false when there is none. asking never waits.
-		// null: board runs are unknown.
+		// the board run a comparison measures against on a map: the WR, the run chosen on the Board tab, or for
+		// personal_best the player's own, which is the PB when it beats the local one (board_run_t). asking never
+		// waits; false when there is none. null: board runs are unknown.
 		bool ( *m_board_run )( void* context, const char* map, comparison_t comparison, board_run_t& run ){ };
 
 		// the same for comparison_splits, which only shows a comparison: its

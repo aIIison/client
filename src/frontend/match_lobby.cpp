@@ -588,16 +588,20 @@ namespace p2sr {
 		if( m_subscription )
 			link = "connected";
 
+		// what it plays, and with whom.
+		const char* role    = roles[ static_cast< std::size_t >( m_state.m_role ) ];
+		const char* phase   = phases[ static_cast< std::size_t >( m_state.m_phase ) ];
+		const char* mode    = m_state.m_mode[ 0 ] ? m_state.m_mode : "none";
+		const char* map     = m_state.m_map[ 0 ] ? m_state.m_map : "none";
+		const char* partner = m_state.m_partner ? m_state.m_partner_name : "none";
+		const char* ready   = m_state.m_partner_ready ? " (ready)" : "";
+
 		char line[ 256 ];
 		std::snprintf( line, sizeof( line ),
 		               "coop lobby: %s, steam %s, holding auto start %s; session %s, %s, mode %s, map %s, steam lobby "
 		               "%s, partner %s%s, cheat mark %s, maps complete %d",
-		               link, yes_no( m_friends != nullptr ), yes_no( m_holding ),
-		               roles[ static_cast< std::size_t >( m_state.m_role ) ],
-		               phases[ static_cast< std::size_t >( m_state.m_phase ) ],
-		               m_state.m_mode[ 0 ] ? m_state.m_mode : "none", m_state.m_map[ 0 ] ? m_state.m_map : "none",
-		               yes_no( m_state.m_lobby != 0 ), m_state.m_partner ? m_state.m_partner_name : "none",
-		               m_state.m_partner_ready ? " (ready)" : "", yes_no( cheat_marked( ) ),
+		               link, yes_no( m_friends != nullptr ), yes_no( m_holding ), role, phase, mode, map,
+		               yes_no( m_state.m_lobby != 0 ), partner, ready, yes_no( cheat_marked( ) ),
 		               static_cast< int >( maps_complete( ) ) );
 		print( context, line );
 	}

@@ -20,6 +20,7 @@ $repo = Split-Path -Parent (Split-Path -Parent $PSScriptRoot)
 if (-not $Build) {
     $Build = if ($onWindows) { Join-Path $repo 'build/vs2022-x86/Release' } else { Join-Path $repo 'build/linux-x86' }
 }
+
 $validator = Join-Path $Build $(if ($onWindows) { 'demo_validator.exe' } else { 'demo_validator' })
 if (-not (Test-Path -LiteralPath $validator)) {
     Write-Host "skipped: no $validator; run scripts/build.ps1 first"; exit 2
@@ -35,6 +36,7 @@ foreach ($pack in 'mpd_a', 'mpd_b') {
         (Join-Path $folder "$pack.vmt"), "`"UnlitGeneric`"`n{`n`t`"`$basetexture`" `"p2sr_test/$pack`"`n}`n"
     )
 }
+
 $data = (Resolve-Path -LiteralPath $data).Path
 $leaf = Split-Path -Leaf $data
 Write-TestSettings $data "modpacks.order = `"mpd_a:1,mpd_b:0`"`n"
@@ -93,6 +95,7 @@ $failed = $false
 function Test-Check([string]$name, [bool]$ok, [string]$detail) {
     if ($ok) { Write-Host "ok: $name" } else { Write-Host "FAIL: $name ($detail)"; $script:failed = $true }
 }
+
 Test-Check 'the game test passed' (
     @($output -match 'game test exit 0').Count -eq 1
 ) (
@@ -109,17 +112,20 @@ foreach ($line in $log) {
     $manifest = [regex]::Match($line, '^\s*manifest ([0-9a-f]{64}),')
     if ($manifest.Success -and $pack) { $hashes[$pack] = $manifest.Groups[1].Value }
 }
+
 Test-Check 'p2sr_modpacks printed both manifest hashes' (
     $hashes.ContainsKey('mpd_a') -and $hashes.ContainsKey('mpd_b')
 ) (
     ($log -match 'mpd_|manifest') -join ' | '
 )
+
 # BLAKE3 of each manifest's one line, "materials/p2sr_test/<pack>.vmt <its BLAKE3>\n",
 # worked out apart from the client.
 $expected = @{
     mpd_a = 'ed497ad186adeec3bd60c7c8aec6cffde24d15b412e1fd5b26942125b5cfceb9'
     mpd_b = '6856ed7741394464949486b0b14b963a90c144c3ee8a8c97c8e83b5572ce059f'
 }
+
 Test-Check 'the manifest hashes are the expected BLAKE3' (
     $hashes['mpd_a'] -eq $expected.mpd_a -and $hashes['mpd_b'] -eq $expected.mpd_b
 ) "mpd_a $($hashes['mpd_a']), mpd_b $($hashes['mpd_b'])"
@@ -159,6 +165,7 @@ if ($failed) {
     Write-Host 'FAIL'
     exit 1
 }
+
 if (-not $KeepData) { Remove-Item -LiteralPath $data -Recurse -Force -ErrorAction Continue }
 Write-Host 'PASS'
 exit 0

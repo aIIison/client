@@ -19,6 +19,7 @@ namespace p2sr::ui_key {
 	inline constexpr std::int32_t g{ 18 };
 	inline constexpr std::int32_t h{ 19 };
 	inline constexpr std::int32_t i{ 20 };
+	inline constexpr std::int32_t l{ 23 };
 	inline constexpr std::int32_t m{ 24 };
 	inline constexpr std::int32_t n{ 25 };
 	inline constexpr std::int32_t o{ 26 };
@@ -32,6 +33,7 @@ namespace p2sr::ui_key {
 	inline constexpr std::int32_t numpad_0{ 51 };
 	inline constexpr std::int32_t numpad_9{ 60 };
 	inline constexpr std::int32_t numpad_enter{ 61 };
+	inline constexpr std::int32_t backspace{ 69 };
 	inline constexpr std::int32_t tab{ 70 };
 	inline constexpr std::int32_t enter{ 72 };
 	inline constexpr std::int32_t escape{ 81 };
@@ -43,6 +45,7 @@ namespace p2sr::ui_key {
 	inline constexpr std::int32_t up{ 91 };
 	inline constexpr std::int32_t right{ 92 };
 	inline constexpr std::int32_t down{ 93 };
+	inline constexpr std::int32_t insert{ 98 };
 	inline constexpr std::int32_t del{ 99 };
 	inline constexpr std::int32_t f1{ 107 };
 	inline constexpr std::int32_t f2{ 108 };
@@ -61,6 +64,14 @@ namespace p2sr::ui_key {
 
 		return 0;
 	}
+}
+
+// the mouse in every screen: its buttons, as RmlUi numbers them, and the lines of text a wheel notch moves.
+namespace p2sr::ui_mouse {
+	inline constexpr std::int32_t left{ 0 };
+	inline constexpr std::int32_t right{ 1 };
+
+	inline constexpr float wheel_lines{ 3.0f };
 }
 
 // a key capture (a key binder waiting for the next key, an open dropdown): while an element with id

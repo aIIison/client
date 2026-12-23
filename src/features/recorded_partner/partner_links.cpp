@@ -13,8 +13,6 @@
 // how each kind of link is found in the recording (docs/recorded_partner.md, "Links").
 namespace p2sr::recorded_partner {
 	namespace {
-		constexpr std::int32_t none{ -1 };
-
 		// in the air since its last act there is nowhere to wait, and from its last ground nobody could see
 		// a gate that changed only after it (a packet shows the tick before it): whether to jump is the
 		// body's and the ties' to say.
@@ -260,10 +258,10 @@ namespace p2sr::recorded_partner {
 			for( const std::size_t index : mapped.m_sources ) {
 				const demos::map_io_entity_t& source = io.m_entities[ index ];
 
-				if( !is_source( source ) )
+				if( !gate_source( source ) )
 					continue;
 
-				if( demos::is_button( source.m_class_name ) )
+				if( demos::button_class( source.m_class_name ) )
 					button_activations( demo, source, runner, latest, found );
 				else
 					trigger_activations( demo, source, runner, latest, found );
@@ -336,7 +334,7 @@ namespace p2sr::recorded_partner {
 				// does the shot go through it?
 				const vector_t eye     = raised( at.m_position, eye_height );
 				const auto     through = [ & ]( const demos::map_io_entity_t& entity ) {
-                    return is_gate_entity( gate, entity ) && crosses( entity, eye, shot.m_position );
+                    return part_of_gate( gate, entity ) && crosses( entity, eye, shot.m_position );
 				};
 
 				if( std::any_of( io.m_entities.begin( ), io.m_entities.end( ), through ) )

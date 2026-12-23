@@ -76,21 +76,15 @@ namespace p2sr::boards {
 		std::uint32_t                           m_used;        // 0: the slot is free
 	};
 
-	// the boards' segments of a run as splits of a chamber's set, matched by
-	// name: "<set name> - <rule>", "<any category> - <rule>" or just "<rule>".
-	// segments without a rule still count toward the time. an older category's
-	// name for one coop player's split ("Ground B", "<rule> - Blue") matches that
-	// player's rule.
-	//
-	// when no name matches, a run with one segment per split rule and one for
-	// the finish is matched in order; see match_in_order.
-	// returns the split count in run order; 0 when nothing matches.
+	// the boards' segments of a run as splits of a chamber's set, by the rule's name after an optional "<category> - ",
+	// older names for one coop player's split ("Ground B", "<rule> - Blue") too; if none matches, see match_in_order.
+	// a segment without a rule still counts toward the time. returns the split count in run order, 0 for no match.
 	std::size_t match_segments( const triggers::trigger_set_t& set, const leaderboard::segment_t* segments,
 	                            std::size_t count, split_t* splits, std::size_t capacity );
 
 	// whether a set has a rule that splits (its own action, or the set's
 	// default for one that inherits): only then do segments match anything.
-	bool has_split_rules( const triggers::trigger_set_t& set ) noexcept;
+	bool any_rule_splits( const triggers::trigger_set_t& set ) noexcept;
 
 	// the same with the map's set (user file, else base, as
 	// triggers::load_for_map). reads files: never on the game thread.
@@ -126,23 +120,33 @@ namespace p2sr::boards {
 	void demo_path( const demos::demo_position_t* positions, std::size_t count,
 	                std::vector< timer::path_point_t >& path );
 
-	// works out a demo's split times for a map: where the player was on each
-	// tick, replayed through the map's trigger set (user file, else base, as
-	// triggers::load_for_map). when no split can be replayed, run_path gets the
-	// run's path (path_only). reads files: never on the game thread.
-	//
-	// final_ticks: the run's time, which places a coop run in its demo when the
-	// demo lacks its timer's start (demos::coop_positions); no_time when unknown.
-	// run_start: gets the tick the run starts on, the demo's own in single
-	// player and the server's in coop. may be null.
-	// game_root: the folder holding bin; with it, entity and portal rules are
-	// judged too (demo_rules.h). may be null.
-	// unjudged: gets the names of the rules that couldn't be judged, all of them
-	// when none of the splits are right. may be null.
-	run_status_t replay_demo( const char* path, const char* user_data, const char* map, std::int32_t final_ticks,
-	                          split_t* splits, std::size_t capacity, std::size_t& count,
-	                          std::vector< timer::path_point_t >& run_path, std::int32_t* run_start = nullptr,
-	                          const char* game_root = nullptr, std::string* unjudged = nullptr );
+	// a demo to replay, and the room for its splits.
+	struct demo_replay_t {
+		const char* m_path{ };
+		const char* m_user_data{ };  // holds the trigger sets
+		const char* m_map{ };
+		const char* m_game_root{ };  // the folder holding bin, to judge entity and portal rules too; may be null
+
+		// the run's time, which places a coop run in its demo when the demo lacks its timer's start
+		// (demos::coop_positions).
+		std::int32_t m_final_ticks{ no_time };
+
+		split_t*    m_splits{ };
+		std::size_t m_capacity{ };
+	};
+
+	// what a replayed demo shows of its run.
+	struct replayed_run_t {
+		std::size_t                        m_count{ };  // the splits
+		std::vector< timer::path_point_t > m_path;      // the run's path, when no split could be replayed
+		std::int32_t                       m_start{ };  // its first tick: the demo's, in coop the server's
+		std::string                        m_unjudged;  // rules that couldn't be judged; all without right splits
+	};
+
+	// works out a demo's split times for a map: where the player was on each tick, replayed through the map's
+	// trigger set (triggers::load_for_map). path_only when no split could be replayed.
+	// reads files: never on the game thread.
+	run_status_t replay_demo( const demo_replay_t& demo, replayed_run_t& run );
 
 	// matches the boards' segments and reads and replays downloaded demos
 	// on its own thread, one at a time, in order. the game thread never

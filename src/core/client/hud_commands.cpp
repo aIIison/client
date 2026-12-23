@@ -103,7 +103,9 @@ namespace p2sr {
 				return true;
 			}
 
-			if( action == "all" && pair && ( on || value == "off" ) ) {
+			const bool switched = on || value == "off";
+
+			if( action == "all" && pair && switched ) {
 				editor.set_all_layouts( on );
 				return true;
 			}

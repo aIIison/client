@@ -19,16 +19,9 @@
 #include <string>
 #include <vector>
 
-// the trigger editor and the trigger view, both practice only:
-// - the editor (row trigger_editor) changes the loaded map's split triggers in a
-//   panel (screens/triggers/editor.rml) and with the mouse in the world, and saves
-//   them as the player's own set, which the matcher uses from the next attempt.
-// - the view (row trigger_view) draws the map's zones in the world, and the map's own
-//   triggers its entity rules are tied to (map_triggers.h).
-// Both draw into WorldDraw's triggers layer, whose shapes stay until cleared, so there
-// is no per-frame work: it is redrawn only when something changes. While both are off
-// only map loads, level starts and ends and the setting are heard. All calls on the
-// game thread.
+// the trigger editor (screens/triggers/editor.rml) and the trigger view, both practice only. the editor saves the
+// player's own set, which the matcher uses from the next attempt; the view draws the zones and the map's own triggers
+// (map_triggers.h). both are redrawn only when something changes. game thread only.
 namespace p2sr::triggers {
 	// the toggle that shows every trigger of the map in the view, not only
 	// the ones the splits use.

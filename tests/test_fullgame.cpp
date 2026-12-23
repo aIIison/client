@@ -29,7 +29,7 @@ namespace p2sr::tests {
 			}
 
 			bool install( const char* folder, Config* config = nullptr ) {
-				m_state.m_interval_per_tick = 1.0f / 60.0f;
+				m_state.m_interval_per_tick = default_interval_per_tick;
 				fullgame::fullgame_sources_t sources{ &m_events, folder ? &m_store : nullptr, config, &fixed_clock };
 				sources.m_not_legal = []( void* context ) { return static_cast< rig_t* >( context )->m_not_legal; };
 				sources.m_not_legal_context = this;
@@ -1972,7 +1972,7 @@ namespace p2sr::tests {
 			sources.m_give_setup = &take_setup;
 
 			sources.m_give_context          = &given;
-			rig.m_state.m_interval_per_tick = 1.0f / 60.0f;
+			rig.m_state.m_interval_per_tick = default_interval_per_tick;
 
 			if( !rig.m_timer.install( sources ) ||
 			    !config.set_text( config.find( fullgame::category_setting ), "sp_ch3" ) )

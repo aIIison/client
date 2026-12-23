@@ -176,6 +176,7 @@
 </head>
 <body template="p2sr-screen" data-model="cm_finish" data-event-keydown="key(ev.key_identifier)">
 	<div class="card finish-window">
+		<!-- the run: chamber and status on the left, times and records on the right -->
 		<div class="row finish-head">
 			<div class="column left" data-event-click="column(1)">
 				<span class="eyebrow swap" data-class-hidden="!has_eyebrow">{{ eyebrow }}</span>
@@ -205,11 +206,14 @@
 				</div>
 			</div>
 		</div>
+
+		<!-- why it did not save, or what the boards said -->
 		<div class="column note swap" data-class-hidden="!details" data-class-problem="boards_problem">
 			<span class="swap" data-class-hidden="!has_fix">{{ fix }}</span>
 			<span>{{ boards }}</span>
 		</div>
 		<div class="row finish-body">
+			<!-- the chambers to start next -->
 			<div class="column left">
 				<div class="map-choice" data-for="row : chapters"><template src="p2sr-dropdown"/></div>
 				<div class="table-head"><span class="col-num">#</span><span class="col-name">Chamber</span><span class="col-time">PB</span></div>
@@ -222,6 +226,7 @@
 				</div>
 			</div>
 			<div class="column right">
+				<!-- the Leaderboard and Splits tabs, with each one's tools -->
 				<div class="row finish-tabs">
 					<div class="finish-tab" data-class-active="board_tab == 0" data-event-click="tab(0)">Leaderboard</div>
 					<div class="finish-tab" data-class-active="board_tab == 1" data-event-click="tab(1)">Splits</div>
@@ -237,6 +242,8 @@
 						<div class="compare-choice" data-for="row : compare_rows"><template src="p2sr-dropdown"/></div>
 					</div>
 				</div>
+
+				<!-- the board -->
 				<div class="column board results swap" data-class-hidden="board_tab == 1">
 					<span class="card-title swap" data-class-hidden="!picking">{{ picked }}</span>
 					<div class="table-head swap" data-class-hidden="!has_board"><span class="col-num">#</span><span class="col-name">Runner</span><span class="col-time">Time</span><span class="col-count">vs PB</span><span class="watch-slot swap" data-class-hidden="board_coop"/><span class="watch-slot swap" data-class-hidden="board_coop"/></div>
@@ -277,6 +284,8 @@
 					</div>
 					<span class="note swap" data-class-hidden="board_note == ''">{{ board_note }}</span>
 				</div>
+
+				<!-- the splits -->
 				<div class="column results finish-splits swap" data-class-hidden="board_tab != 1">
 					<span class="card-title swap" data-class-hidden="!picking">{{ name }}</span>
 					<div class="table-head swap" data-class-hidden="splits.size == 0"><span class="col-name">Split</span><span class="column-head">Time</span><span class="column-head">Compare</span><span class="column-head">Delta</span></div>

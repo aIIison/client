@@ -88,9 +88,14 @@ namespace p2sr {
 				recent += std::string{ run.m_name } + " " + run.m_time;
 			}
 
-			console_print( "[p2sr] main menu: %s, continue %s, PB %s, WR %s, gap %s; recent PBs: %s\n",
-			               menu.showing( ) ? "open" : "closed", view.m_has_continue ? view.m_continue_map : "none",
-			               view.m_pb, view.m_world_record, view.m_gap, recent.empty( ) ? "none" : recent.c_str( ) );
+			if( recent.empty( ) )
+				recent = "none";
+
+			const char* state        = menu.showing( ) ? "open" : "closed";
+			const char* continue_map = view.m_has_continue ? view.m_continue_map : "none";
+
+			console_print( "[p2sr] main menu: %s, continue %s, PB %s, WR %s, gap %s; recent PBs: %s\n", state,
+			               continue_map, view.m_pb, view.m_world_record, view.m_gap, recent.c_str( ) );
 		}
 
 		// the browser's Board tab, on the chamber of map.
@@ -335,12 +340,23 @@ namespace p2sr {
 			const ConsoleLog* log         = engine.console_log( );
 			const std::size_t suggestions = console.suggestion_count( );
 
+			const bool        hooked       = g_client.menus( ).m_console_takeover.hooked( );
+			const char*       state        = console.showing( ) ? "open" : "closed";
+			const char*       game_console = engine.console_visible( ) ? "visible" : "hidden";
+			const char*       takeover     = hooked ? "hooked" : "not hooked";
+			const char*       capture      = log ? "on" : "off";
+			const std::size_t lines        = log ? log->count( ) : 0;
+
+			// the first suggestion by name.
+			std::string first;
+
+			if( suggestions )
+				first = std::string{ ", first " } + console.suggestions( )[ 0 ].m_name;
+
 			console_print( "[p2sr] console: %s, game console %s, takeover %s, capture %s (%zu lines), %zu shown, %zu "
-			               "suggestions%s%s, %zu history\n",
-			               console.showing( ) ? "open" : "closed", engine.console_visible( ) ? "visible" : "hidden",
-			               g_client.menus( ).m_console_takeover.hooked( ) ? "hooked" : "not hooked", log ? "on" : "off",
-			               log ? log->count( ) : 0, console.row_count( ), suggestions, suggestions ? ", first " : "",
-			               suggestions ? console.suggestions( )[ 0 ].m_name : "", console.history_size( ) );
+			               "suggestions%s, %zu history\n",
+			               state, game_console, takeover, capture, lines, console.row_count( ), suggestions,
+			               first.c_str( ), console.history_size( ) );
 		}
 
 		void print_console( const console::Console& console ) {

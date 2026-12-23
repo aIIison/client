@@ -123,10 +123,14 @@
 
 			<div class="settings-list page-turn" data-class-turned="turned">
 				<scroll-spy data-attr-section="jump_section" data-attr-row="jump_row" data-attrif-instant="jump_instant" data-attr-serial="jump_serial" data-event-spy="spied(ev.section)"/>
+
+				<!-- where the routes are used -->
 				<div spy-section="0">
 					<div class="swap page-row" data-model="settings" data-for="row : page_rows" data-class-hidden="row.kind != 1 &amp;&amp; row.kind != 2" data-attr-spy-row="row.index"><template src="p2sr-settings-row"/></div>
 					<div data-model="settings"><template src="p2sr-place-editor"/></div>
 				</div>
+
+				<!-- the player's own routes -->
 				<div spy-section="1">
 					<div class="owner-heading">Your routes</div>
 					<div class="setting-description">The routes you made or changed in the route editor. A map with a file of yours uses its routes instead of the base routes.</div>
@@ -137,6 +141,8 @@
 						<div class="owner-heading">Base routes</div>
 						<div class="setting-description">The routes that come with the client, for every map you haven't made your own routes for.</div>
 					</div>
+
+					<!-- one route, the player's or a base one -->
 					<div class="route-set">
 						<div class="route-text">
 							<div class="route-title">

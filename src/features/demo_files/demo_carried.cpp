@@ -14,7 +14,6 @@
 // what a coop demo's players picked up, and the way each object went, packet by packet.
 namespace p2sr::demos {
 	namespace {
-		constexpr std::size_t max_entities{ 2048 };
 		// players are the entities after the world: 1 and 2 in coop.
 		constexpr std::int32_t players{ 2 };
 		// enough of a guest's packets for catch_window.
@@ -184,7 +183,7 @@ namespace p2sr::demos {
 		// false when a packet's entities can't be read.
 		bool read_entities( reading_t& reading, const net_message_t& message ) {
 			// before the player's slot or the tables there is nothing to follow.
-			if( reading.m_player <= 0 || !reading.m_entities.has_tables( ) )
+			if( reading.m_player <= 0 || !reading.m_entities.tables_read( ) )
 				return true;
 
 			if( reading.m_entities.read_entities( message ) )

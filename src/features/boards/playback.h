@@ -1,6 +1,7 @@
 #pragma once
 
 #include "events.h"
+#include "ticks.h"
 #include "ui.h"
 #include "ui_bind.h"
 
@@ -14,13 +15,9 @@ namespace p2sr::hud {
 	class HudRegistry;
 }
 
-// the playback controls over any demo the game plays back: play/pause, seek,
-// speed, frame step, back to the start and stop, as a bar at the bottom of
-// the screen. Each control is one of the engine's own demo commands. The
-// position is the demo's own tick, and the length comes from the demo's header
-// when it was played through the client. The bar, or the whole demo UI, can
-// hide while the demo plays on; the keys still work. Escape and Stop ask
-// "Leave the demo?" first. Everything on the game thread.
+// the playback controls over any demo the game plays, as a bar at the bottom of the screen; each is one of the engine's
+// own demo commands. the bar or the whole demo UI can hide, and the keys still work. the length is the demo header's,
+// known when the client played it. game thread only.
 namespace p2sr::boards {
 	// the speeds the controls step through.
 	inline constexpr float        playback_speeds[]{ 0.25f, 0.5f, 1.0f, 2.0f, 4.0f };
@@ -29,7 +26,7 @@ namespace p2sr::boards {
 	    static_cast< std::int32_t >( sizeof( playback_speeds ) / sizeof( playback_speeds[ 0 ] ) ) };
 
 	// how far one seek step jumps, in ticks (5 seconds).
-	inline constexpr std::int32_t seek_step_ticks{ 5 * 60 };
+	inline constexpr std::int32_t seek_step_ticks{ 5 * static_cast< std::int32_t >( ticks_per_second ) };
 
 	// a seek back plays the demo again from its start: for this many
 	// frames after a seek (loading ones not counted), playback stopping
@@ -212,7 +209,7 @@ namespace p2sr::boards {
 		}
 
 		// the seek bar and the length show.
-		bool has_length( ) const noexcept {
+		bool length_known( ) const noexcept {
 			return m_has_length;
 		}
 

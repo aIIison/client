@@ -3,6 +3,7 @@
 #include "text.h"
 
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <cstring>
 
@@ -84,53 +85,74 @@ namespace p2sr::hud {
 			}
 		}
 
+		// the box's own lines on the axis: both edges and the middle.
+		std::array< float, 3 > lines_of( const axis_t& axis ) noexcept {
+			return { axis.m_start, axis.m_start + axis.m_length * 0.5f, axis.m_start + axis.m_length };
+		}
+
+		// the closest target so far, and the value it gives; of equals the last.
+		struct closest_t {
+			float m_gap;
+			float m_value;
+
+			void offer( float gap, float value ) noexcept {
+				if( gap <= m_gap ) {
+					m_gap   = gap;
+					m_value = value;
+				}
+			}
+		};
+
+		void offer_shifts( closest_t& closest, const axis_t& axis, float target ) noexcept {
+			for( const float line : lines_of( axis ) )
+				closest.offer( std::fabs( target - line ), target - line );
+		}
+
 		// the box's start moved so its nearest line within distance sits on a target.
 		float snap_axis( const axis_t& axis, const box_t* others, std::size_t other_count, float margin,
 		                 float distance ) {
-			const float lines[]{ axis.m_start, axis.m_start + axis.m_length * 0.5f, axis.m_start + axis.m_length };
-			float       best = distance;
-			float       shift{ };
-			bool        found{ };
+			closest_t shift{ distance, 0.0f };
 
-			// the closest pair of a target and one of the box's lines; of equals the last.
-			for_each_target( axis, others, other_count, margin, [ & ]( float target, guide_source_t ) {
-				for( const float line : lines ) {
-					const float gap = std::fabs( target - line );
-					if( gap <= best ) {
-						best  = gap;
-						shift = target - line;
-						found = true;
-					}
-				}
-			} );
+			for_each_target( axis, others, other_count, margin,
+			                 [ & ]( float target, guide_source_t ) { offer_shifts( shift, axis, target ); } );
 
-			return found ? axis.m_start + shift : axis.m_start;
+			return axis.m_start + shift.m_value;
+		}
+
+		void add_guide( snap_t& snap, const axis_t& axis, float target, guide_source_t source ) noexcept {
+			// does one of the box's lines sit on it?
+			bool lined_up{ };
+
+			for( const float line : lines_of( axis ) )
+				lined_up = lined_up || std::fabs( target - line ) <= aligned;
+
+			if( !lined_up || snap.m_guide_count >= max_guides )
+				return;
+
+			// the same place is shown once, whatever lines up there.
+			for( std::size_t index = 0; index < snap.m_guide_count; ++index ) {
+				const guide_t& guide = snap.m_guides[ index ];
+				if( guide.m_vertical == axis.m_vertical && std::fabs( guide.m_position - target ) <= aligned )
+					return;
+			}
+
+			snap.m_guides[ snap.m_guide_count++ ] = { axis.m_vertical, target, source };
 		}
 
 		// every target line the box lines up with on this axis, once each.
 		void add_guides( const axis_t& axis, const box_t* others, std::size_t other_count, float margin,
 		                 snap_t& snap ) {
-			const float lines[]{ axis.m_start, axis.m_start + axis.m_length * 0.5f, axis.m_start + axis.m_length };
-
 			for_each_target( axis, others, other_count, margin, [ & ]( float target, guide_source_t source ) {
-				// does one of the box's lines sit on it?
-				bool lined_up{ };
-
-				for( const float line : lines )
-					lined_up = lined_up || std::fabs( target - line ) <= aligned;
-
-				if( !lined_up || snap.m_guide_count >= max_guides )
-					return;
-
-				// the same place is shown once, whatever lines up there.
-				for( std::size_t index = 0; index < snap.m_guide_count; ++index ) {
-					const guide_t& guide = snap.m_guides[ index ];
-					if( guide.m_vertical == axis.m_vertical && std::fabs( guide.m_position - target ) <= aligned )
-						return;
-				}
-
-				snap.m_guides[ snap.m_guide_count++ ] = { axis.m_vertical, target, source };
+				add_guide( snap, axis, target, source );
 			} );
+		}
+
+		// the scale that puts the box's moving edge on the target; length is the box's at scale 1.
+		void offer_scale( closest_t& closest, const axis_t& axis, float length, float target ) noexcept {
+			const float edge = axis.m_start + axis.m_length;
+
+			if( target > axis.m_start )
+				closest.offer( std::fabs( target - edge ), ( target - axis.m_start ) / length );
 		}
 
 		// third of the screen a centre point is in: 0, 1 or 2.
@@ -214,8 +236,10 @@ namespace p2sr::hud {
 	}
 
 	bool same_placement( const placement_t& a, const placement_t& b ) noexcept {
-		return a.m_visible == b.m_visible && a.m_layout.m_anchor == b.m_layout.m_anchor &&
-		       std::fabs( a.m_layout.m_x - b.m_layout.m_x ) < 1e-4f &&
+		if( a.m_visible != b.m_visible || a.m_layout.m_anchor != b.m_layout.m_anchor )
+			return false;
+
+		return std::fabs( a.m_layout.m_x - b.m_layout.m_x ) < 1e-4f &&
 		       std::fabs( a.m_layout.m_y - b.m_layout.m_y ) < 1e-4f;
 	}
 
@@ -250,7 +274,10 @@ namespace p2sr::hud {
 		}
 
 		// exactly four, and the switch is 0 or 1.
-		if( count != 3 || words[ 3 ].empty( ) || ( words[ 0 ] != "0" && words[ 0 ] != "1" ) )
+		if( count != 3 || words[ 3 ].empty( ) )
+			return false;
+
+		if( words[ 0 ] != "0" && words[ 0 ] != "1" )
 			return false;
 
 		// the anchor by name, the offsets no larger than the screen.
@@ -361,24 +388,17 @@ namespace p2sr::hud {
 			const box_t scaled{ box.m_x, box.m_y, box.m_width * scale, box.m_height * scale };
 
 			// the nearest target to either moving edge, on its own side of the corner kept.
-			float best    = distance;
-			float snapped = scale;
+			closest_t snapped{ distance, scale };
 
 			for( const bool vertical : { true, false } ) {
 				const axis_t axis   = vertical ? across( scaled, screen_width ) : down( scaled, screen_height );
 				const float  length = vertical ? box.m_width : box.m_height;
-				const float  edge   = axis.m_start + axis.m_length;
-
 				for_each_target( axis, others, other_count, margin, [ & ]( float target, guide_source_t ) {
-					const float gap = std::fabs( target - edge );
-					if( gap <= best && target > axis.m_start ) {
-						best    = gap;
-						snapped = ( target - axis.m_start ) / length;
-					}
+					offer_scale( snapped, axis, length, target );
 				} );
 			}
 
-			scale = snapped;
+			scale = snapped.m_value;
 		}
 
 		// within its range, and never past the screen's right or bottom edge.

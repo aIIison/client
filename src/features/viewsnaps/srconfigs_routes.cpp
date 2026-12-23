@@ -71,11 +71,13 @@ namespace p2sr::viewsnaps {
 			// is it a mini-snap? its size is the most pitch a count turns.
 			float      mini{ };
 			const bool is_mini = words.size( ) >= 6 && number( words[ 5 ], mini ) && mini == 1.0f;
-			if( is_mini )
+			if( is_mini ) {
 				step.m_kind = snap_kind_t::mini;
 
-			if( is_mini && words.size( ) >= 7 && ( !number( words[ 6 ], step.m_turn ) || step.m_turn <= 0.0f ) )
-				return false;
+				const bool sized = words.size( ) >= 7;
+				if( sized && ( !number( words[ 6 ], step.m_turn ) || step.m_turn <= 0.0f ) )
+					return false;
+			}
 
 			// an axis the snap doesn't turn is locked, as srconfigs holds it. a mini-snap that doesn't
 			// turn pitch leaves it free (it takes the counts from the yaw), so only yaw is locked there.
@@ -111,8 +113,11 @@ namespace p2sr::viewsnaps {
 			if( step.m_to_pitch < 0.0f || step.m_to_yaw < 0.0f )
 				return false;
 
+			if( words.size( ) < 4 )
+				return true;
+
 			float divider{ };
-			return words.size( ) < 4 || ( number( words[ 3 ], divider ) && divider >= 1.0f && divider <= 1e9f );
+			return number( words[ 3 ], divider ) && divider >= 1.0f && divider <= 1e9f;
 		}
 
 		// sar_expand set_sens 0.0001 <m_yaw> $$__tmp, the divider worked out from the player's

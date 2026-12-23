@@ -1,4 +1,14 @@
 #!/usr/bin/env pwsh
+# SAR setup import: imports tests/fixtures/sar_import/game in a hidden run and
+# checks console.log. Exit code 0 when every check holds.
+#
+#   pwsh tests/game/sar_import.ps1
+param(
+    [string]$Build = '',
+    [string]$Game = ''
+)
+
+# What it checks:
 # SAR setup import: imports tests/fixtures/sar_import/game through
 # p2sr_import_sar in a hidden run of scripts/game_test.ps1, then checks
 # console.log:
@@ -11,13 +21,6 @@
 # - a cfg binding J to its SAR bind again (as autoexec does at every start)
 #   is outdone: the client binds J back to the import's;
 # - Undo puts J's bind back as it was.
-# Exit code 0 when every check holds.
-#
-#   pwsh tests/game/sar_import.ps1
-param(
-    [string]$Build = '',
-    [string]$Game = ''
-)
 
 $ErrorActionPreference = 'Stop'
 $repo = Split-Path -Parent (Split-Path -Parent $PSScriptRoot)
@@ -26,6 +29,8 @@ $fixture = (Join-Path $repo 'tests/fixtures/sar_import/game') -replace '\\', '/'
 $data = Join-Path ([IO.Path]::GetTempPath()) ('p2sr-test-data-sar-' + [guid]::NewGuid().ToString('N'))
 New-Item -ItemType Directory -Force -Path $data | Out-Null
 $script = Join-Path $data 'sar_import.cfg'
+
+# the script for the game: import, try the binds, keep, undo.
 $lines = @(
     'p2sr_wait 30'
     'p2sr_mode practice'
@@ -80,6 +85,7 @@ $log = @()
 if (Test-Path -LiteralPath $console) {
     $log = @(Get-Content -LiteralPath $console -Encoding UTF8 | ForEach-Object { $_.Trim() })
 }
+
 Remove-Item -Recurse -Force -LiteralPath $data -ErrorAction Continue
 
 # the lines between two markers.
@@ -97,11 +103,13 @@ $on = Get-Between 'MARK walk on' 'MARK walk off'
 $off = Get-Between 'MARK walk off' 'MARK keep'
 $keep = Get-Between 'MARK keep' 'MARK undo'
 $undo = Get-Between 'MARK undo' 'MARK end'
+
 # cl_forwardspeed's value as the game prints it.
 function Get-Speed([string]$Text) {
     if ($Text -match '"cl_forwardspeed" = "([0-9.]+)"') { return $Matches[1] }
     return $null
 }
+
 $walkSpeed = Get-Speed $walk
 $onSpeed = Get-Speed $on
 $offSpeed = Get-Speed $off
@@ -124,10 +132,12 @@ foreach ($check in $checks.GetEnumerator()) {
     Write-Host ('{0}: {1}' -f ($(if ($check.Value) { 'ok' } else { 'FAIL' })), $check.Key)
     $failed = $failed -or -not $check.Value
 }
+
 if ($failed) {
     Write-Host "plan, apply, binds:`n$(Get-Between 'MARK plan' 'MARK jump')"
     Write-Host "jump: $($jump.Substring(0, [Math]::Min(1500, $jump.Length)))"
     Write-Host "walk:`n$walk`n$on`n$off`nkeep:`n$keep`nundo:`n$undo"
     exit 1
 }
+
 exit 0

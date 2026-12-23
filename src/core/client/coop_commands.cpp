@@ -8,6 +8,7 @@
 #include "screen_input.h"
 #include "shell.h"
 #include "text.h"
+#include "ticks.h"
 
 #include <algorithm>
 #include <cstddef>
@@ -298,7 +299,7 @@ namespace p2sr {
 		void print_gate( const demos::gate_t& gate, std::int32_t run_start ) {
 			// when, counted from the run's start.
 			const std::int32_t open    = gate.m_open - run_start;
-			const double       seconds = static_cast< double >( open ) / 60.0;
+			const double       seconds = static_cast< double >( open ) / static_cast< double >( ticks_per_second );
 			const vector_t&    at      = gate.m_position;
 
 			// which demos saw it.

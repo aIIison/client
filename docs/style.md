@@ -287,8 +287,10 @@ Use these instead of writing the steps out; `src/features/menus/menu_screen.cpp`
 ## Tests
 - No framework. `bool test_xxx( )` functions in an anonymous namespace return `false` at the
   first failed check. `tests/test_main.cpp` runs a `test_t` table.
-- One file per area (`tests/test_timer.cpp`, `tests/test_data.cpp`, …), each exposing its own
-  table, already registered in `test_main.cpp`. A task adds tests only to its own area's file.
+- One file per subject (`tests/test_timer_watch.cpp`, `tests/test_hud_editor.cpp`, …), each exposing its own table,
+  registered in `tests.h`, `test_main.cpp` and `CMakeLists.txt`. A file that nears 1000 lines is split by subject; what
+  the parts share goes into `<area>_test_support.h`.
+- A test that writes files does it in a `TempFolder` (`tests/test_support.h`), so two runs never share one.
 - Tests link the `p2sr_core` static library and never need the game.
 - Cover patch primitives, pattern shapes, ABI `sizeof` contracts, and every pure algorithm a
   feature exports (timer math, split deltas, store queries, demo header parsing).

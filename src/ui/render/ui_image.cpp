@@ -164,7 +164,10 @@ namespace p2sr {
 		if( png_file( data, size ) )
 			return decode_png( data, size, out );
 
-		if( data && size >= 2 && data[ 0 ] == 0xFF && data[ 1 ] == 0xD8 )
+		// a JPEG starts with these two bytes.
+		const bool large_enough = data && size >= 2;
+
+		if( large_enough && data[ 0 ] == 0xFF && data[ 1 ] == 0xD8 )
 			return decode_jpeg( data, size, out );
 
 		return decode_tga( data, size, out );

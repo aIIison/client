@@ -162,7 +162,7 @@ namespace p2sr::boards {
 		// the boards' segments go to the worker; without any (or offline), the demo.
 		cached_run_t& run = m_runs.take( fetch.m_key );
 
-		if( has_data( result.m_status ) && m_reader.match( fetch.m_key, result.m_segments ) )
+		if( holds_data( result.m_status ) && m_reader.match( fetch.m_key, result.m_segments ) )
 			run.m_status = run_status_t::matching;
 		else
 			request_run( fetch.m_key, false, fetch );

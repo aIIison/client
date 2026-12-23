@@ -53,10 +53,8 @@ namespace p2sr::mods {
 				return false;
 
 			for( std::size_t index = consumed + 1; index < version.size( ); ++index ) {
-				const char value  = version[ index ];
-				const bool letter = ( value >= 'a' && value <= 'z' ) || ( value >= 'A' && value <= 'Z' );
-				const bool digit  = value >= '0' && value <= '9';
-				if( !letter && !digit && value != '.' && value != '-' )
+				const char value = version[ index ];
+				if( !letter_or_digit( value ) && value != '.' && value != '-' )
 					return false;
 			}
 
@@ -187,10 +185,12 @@ namespace p2sr::mods {
 				return true;
 
 			// where the element starts.
-			document.m_x         = static_cast< float >( json::number( item, "x", 0.0 ) );
-			document.m_y         = static_cast< float >( json::number( item, "y", 0.0 ) );
-			const bool on_screen = document.m_x >= 0.0f && document.m_x <= 1.0f && document.m_y >= 0.0f &&
-			                       document.m_y <= 1.0f;
+			document.m_x = static_cast< float >( json::number( item, "x", 0.0 ) );
+			document.m_y = static_cast< float >( json::number( item, "y", 0.0 ) );
+
+			const bool across    = document.m_x >= 0.0f && document.m_x <= 1.0f;
+			const bool down      = document.m_y >= 0.0f && document.m_y <= 1.0f;
+			const bool on_screen = across && down;
 			if( !on_screen )
 				error = where + ": x and y are fractions of the screen, 0 to 1";
 
@@ -320,7 +320,10 @@ namespace p2sr::mods {
 				return false;
 			}
 
-			if( ( manifest.m_windows && windows_library.empty( ) ) || ( manifest.m_linux && linux_library.empty( ) ) ) {
+			const bool windows_missing = manifest.m_windows && windows_library.empty( );
+			const bool linux_missing   = manifest.m_linux && linux_library.empty( );
+
+			if( windows_missing || linux_missing ) {
 				error = "\"native\" needs a library for every OS in \"platforms\"";
 				return false;
 			}

@@ -15,7 +15,10 @@ namespace p2sr::game_options {
 	namespace {
 		// a row of a page's sub-section (-1: any), as the keyboard goes over them.
 		bool shown_row( const option_row_t& row, std::int32_t page, std::int32_t section ) noexcept {
-			return !row.m_heading && row.m_page == page && ( section < 0 || row.m_section == section );
+			if( row.m_heading || row.m_page != page )
+				return false;
+
+			return section < 0 || row.m_section == section;
 		}
 	}
 
@@ -530,7 +533,7 @@ namespace p2sr::game_options {
 		if( options[ index ].m_kind != option_kind_t::key )
 			return reset_value( index );
 
-		if( !has_default_keys( options[ index ].m_variable ) )
+		if( !bound_by_default( options[ index ].m_variable ) )
 			return false;
 
 		const std::string text   = std::string{ "Reset the keys of " } + options[ index ].m_label;
@@ -558,7 +561,7 @@ namespace p2sr::game_options {
 
 			// a row without a default stays.
 			if( option.m_kind == option_kind_t::key ) {
-				if( has_default_keys( option.m_variable ) )
+				if( bound_by_default( option.m_variable ) )
 					done = reset_keys( index ) && done;
 
 				continue;

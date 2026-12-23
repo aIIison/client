@@ -538,9 +538,11 @@ namespace p2sr::viewsnaps {
 			return route.m_name.empty( ) ? "Route" : route.m_name;
 
 		// the first letter in capitals, or all of a short one ("CM").
-		std::string label = route.m_variant;
-		for( std::size_t at = 0; at < label.size( ); ++at ) {
-			if( ( at == 0 || label.size( ) <= 2 ) && label[ at ] >= 'a' && label[ at ] <= 'z' )
+		std::string       label    = route.m_variant;
+		const std::size_t capitals = label.size( ) <= 2 ? label.size( ) : 1;
+
+		for( std::size_t at = 0; at < capitals; ++at ) {
+			if( label[ at ] >= 'a' && label[ at ] <= 'z' )
 				label[ at ] = static_cast< char >( label[ at ] - 'a' + 'A' );
 		}
 

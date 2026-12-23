@@ -360,7 +360,7 @@ namespace p2sr::sandbox {
 	}
 
 	void SampleHud::set_up_game( bool coop ) {
-		m_state.m_interval_per_tick = 1.0f / 60.0f;
+		m_state.m_interval_per_tick = default_interval_per_tick;
 		m_state.m_demo_recording    = !m_grow;
 		m_state.m_player.m_known    = true;
 
