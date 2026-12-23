@@ -13,10 +13,9 @@ namespace p2sr {
 	// measured (docs/performance.md) and the wall screens sit flush on the walls, but not for every map.
 	bool vgui_shadow_skip_map( const char* map ) noexcept;
 
-	// vgui_shadow_skip: leaves the in-world screens (C_VGuiScreen) out of the flashlights' shadow-depth passes.
-	//
-	// they are opaque renderables, so every pass laid out and painted the whole panel tree, text and all, into a
-	// depth-only target. skipped, a screen no longer blocks a projected light.
+	// vgui_shadow_skip: leaves the in-world screens (C_VGuiScreen) out of the flashlights' shadow-depth passes, each of
+	// which painted the whole panel tree, text and all, into a depth-only target. skipped, a screen no longer blocks a
+	// projected light.
 	class VguiScreenShadowSkip {
 	public:
 		~VguiScreenShadowSkip( );

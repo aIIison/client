@@ -14,10 +14,8 @@ namespace p2sr::settings {
 		bool        m_game;   // it has its own document, which shows its rows itself: the game's own pages and Mods
 	};
 
-	// the list's pages, in the list's own order (the navigation's is
-	// nav_order below), then the pages that show their rows themselves: Mods
-	// (a mod's rows, under its name) and the game's pages; a page
-	// without rows isn't shown.
+	// the list's pages, in the list's own order (the navigation's is nav_order below), then the pages that show their
+	// rows themselves: Mods (a mod's rows, under its name) and the game's pages; a page without rows isn't shown.
 	inline constexpr layout_page_t layout_pages[]{
 	    { "timer", "Timer & splits", false },
 	    { "practice", "Practice", false },
@@ -67,10 +65,9 @@ namespace p2sr::settings {
 	// for none.
 	std::size_t layout_page( const char* id ) noexcept;
 
-	// a client section's rows in groups: each group under a smaller
-	// heading, its rows in the order named; a row of the section that no
-	// group names follows them, under none. Rows are named by setting (a
-	// feature row's "feature_<row>").
+	// a client section's rows in groups: each group under a smaller heading, its rows in the order named; a row of the
+	// section that no group names follows them, under none. Rows are named by setting (a feature row's
+	// "feature_<row>").
 	struct row_group_t {
 		const char*        m_section;  // the shown section
 		const char*        m_label;

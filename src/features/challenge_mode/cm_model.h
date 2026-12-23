@@ -168,11 +168,9 @@ namespace p2sr::cm {
 	// the board time) comes from. a tie is the same run.
 	pb_source_t pb_source( const chamber_stats_t& stats ) noexcept;
 
-	// a chamber's PB history: the store's PBs and the board's (both newest
-	// first) merged, newest first, each time once. a board run and a local PB of
-	// the same time are one run, dated when it was first seen. a local PB slower
-	// than a board time set before it never was the PB and is left out. returns
-	// the record count.
+	// a chamber's PB history: the store's PBs and the board's (both newest first) merged, newest first, each time
+	// once. a board run and a local PB of the same time are one run, dated when it was first seen. a local PB slower
+	// than a board time set before it never was the PB and is left out. returns the record count.
 	std::size_t merge_history( const pb_t* local, std::size_t local_count, const pb_record_t* board,
 	                           std::size_t board_count, pb_record_t* out, std::size_t capacity ) noexcept;
 
@@ -180,10 +178,9 @@ namespace p2sr::cm {
 	// count, with each chamber's PB as the store gives it.
 	void build_summary( const Store& store, std::size_t chapter, summary_t& summary );
 
-	// the panel for a chamber (into cm_maps): PB and where it comes from,
-	// the boards' numbers, the merged PB history, the last finished
-	// attempts from the history graph (3.2) and this session's attempts in
-	// the current mode. session may be null.
+	// the panel for a chamber (into cm_maps): PB and where it comes from, the boards' numbers, the merged PB history,
+	// the last finished attempts from the history graph (3.2) and this session's attempts in the current mode. session
+	// may be null.
 	void build_detail( const Store& store, const attempts::SessionStats* session, bool practice, std::int32_t index,
 	                   const board_source_t& board, detail_t& detail );
 
@@ -195,17 +192,14 @@ namespace p2sr::cm {
 	// unknown partner may not have joined yet.
 	bool coop_partner_ready( coop_role_t role, coop_partner_t partner ) noexcept;
 
-	// a coop map from the Practice screen outside any coop session starts
-	// as Solo Co-op: a splitscreen game of its own, like the
-	// Fullgame screen's. in a session the host starts it with the
-	// partner (coop_partner_ready), and a guest can't, as before.
+	// a coop map from the Practice screen outside any coop session starts as Solo Co-op: a splitscreen game of its
+	// own, like the Fullgame screen's. in a session the host starts it with the partner (coop_partner_ready), and a
+	// guest can't, as before.
 	bool practice_solo_coop( const char* map, coop_role_t role ) noexcept;
 
-	// whether a level start in map clears the match session's cheat mark
-	// (docs/re/coop.md): in run mode with sv_cheats at 0, for a coop host and for
-	// single player challenge mode, the only single player levels whose end sends
-	// a result. m_server_visible can't tell yet: the server's first tick comes
-	// after a single player level start.
+	// whether a level start in map clears the match session's cheat mark (docs/re/coop.md): in run mode with sv_cheats
+	// at 0, for a coop host and for single player challenge mode, the only single player levels whose end sends a
+	// result. m_server_visible can't tell yet: the server's first tick comes after a single player level start.
 	bool clears_cheat_mark( run_mode_t mode, const game_state_t& state, const char* map,
 	                        std::int32_t sv_cheats ) noexcept;
 

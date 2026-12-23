@@ -9,10 +9,9 @@
 #include <string>
 #include <vector>
 
-// one robot's path through a coop demo: where it was, looked and crouched on
-// each of the run's ticks, and the portals, buttons, grounds and funnels of
-// it. call read_robot_track( ). docs/re/demo_playback.md ("Both robots from
-// one demo") has what each holds. on a loader thread, never per frame.
+// one robot's path through a coop demo: where it was, looked and crouched on each of the run's ticks, and the portals,
+// buttons, grounds and funnels of it. call read_robot_track( ). docs/re/demo_playback.md ("Both robots from one demo")
+// has what each holds. on a loader thread, never per frame.
 namespace p2sr::demos {
 	// -- what a track holds --
 
@@ -59,10 +58,8 @@ namespace p2sr::demos {
 		vector_t     m_angles;    // its facing; zero when not sent
 	};
 
-	// what the robot stands on from a tick on: its m_hGroundEntity,
-	// an entity index (the other robot's is 1 or 2), 0 for the world and a
-	// portal's own copy of the world round it (CPSCollisionEntity), -1 for
-	// nothing.
+	// what the robot stands on from a tick on: its m_hGroundEntity, an entity index (the other robot's is 1 or 2), 0
+	// for the world and a portal's own copy of the world round it (CPSCollisionEntity), -1 for nothing.
 	struct track_ground_t {
 		std::int32_t m_tick;  // the server's
 		std::int32_t m_entity;
@@ -137,10 +134,9 @@ namespace p2sr::demos {
 
 	// -- two demos of the same run --
 
-	// a robot's track from its own demo goes on with what another demo of
-	// the same run saw of it after its last moment: an own demo can
-	// stop before the run's end. its moments, gaps, portals, presses,
-	// grounds, funnels, trips and deaths from then on are added.
+	// a robot's track from its own demo goes on with what another demo of the same run saw of it after its last
+	// moment: an own demo can stop before the run's end. its moments, gaps, portals, presses, grounds, funnels, trips
+	// and deaths from then on are added.
 	void continue_track( robot_track_t& track, const robot_track_t& seen );
 
 	// a guest's own demo has its ground once a packet, every 3 or 4 ticks; the

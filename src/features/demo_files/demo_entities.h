@@ -9,10 +9,9 @@
 #include <unordered_map>
 #include <vector>
 
-// the entities in a demo's packets: one entity's networked values, or every
-// entity's, followed through the demo. set up a DemoEntities with follow( ),
-// then call walk_entity_packets( ). docs/re/coop.md ("A coop demo's entities")
-// has the layouts. for the files in this folder only; never per frame.
+// the entities in a demo's packets: one entity's networked values, or every entity's, followed through the demo. set
+// up a DemoEntities with follow( ), then call walk_entity_packets( ). docs/re/coop.md ("A coop demo's entities") has
+// the layouts. for the files in this folder only; never per frame.
 namespace p2sr::demos {
 	// -- the server's send tables --
 
@@ -108,10 +107,9 @@ namespace p2sr::demos {
 		bool         m_cell_coded;
 	};
 
-	// where a demo's entities are in the world. one with a parent
-	// (moveparent) sends its origin and rotation from it, so every entity's
-	// props are taken, not only those of the entities asked for. a portal
-	// sends its place in the world too (m_ptOrigin).
+	// where a demo's entities are in the world. one with a parent (moveparent) sends its origin and rotation from it,
+	// so every entity's props are taken, not only those of the entities asked for. a portal sends its place in the
+	// world too (m_ptOrigin).
 	class EntityPlaces {
 	public:
 		// a prop that is part of an entity's place; false for any other.

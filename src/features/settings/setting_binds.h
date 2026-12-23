@@ -62,10 +62,8 @@ namespace p2sr::settings {
 	// for a number's binds, setting is the value_pair.
 	std::string setting_bind( bind_kind_t kind, const char* setting );
 
-	// one ';' part of a bind: whether it is a setting bind, and which. the
-	// setting is a whole word of letters, digits, '_' and '.'; for a number's
-	// binds the value_pair. an older bind ("p2sr_setting_switch")
-	// is the number's toggle.
+	// one ';' part of a bind: whether it is a setting bind, and which. the setting is a whole word of letters, digits,
+	// '_' and '.'; for a number's binds the value_pair. an older bind ("p2sr_setting_switch") is the number's toggle.
 	bool parse_setting_bind( const char* part, bind_kind_t& kind, std::string& setting );
 
 	// what a kind does, for the menu and the Controls page, worded alike for

@@ -16,9 +16,8 @@ namespace p2sr {
 	bool occlusion_pass_redundant( const sdk::worldbrushdata_t* world_brush ) noexcept;
 
 	// occlusion_skip: skips the occlusion pass on maps without occluders, which is every map Portal 2 ships.
-	//
-	// CClientLeafSystem::BuildRenderablesList runs ExtractOccludedRenderables for every view, asking the engine
-	// about each studio model and static prop through a mutex-guarded IsOccluded call.
+	// BuildRenderablesList asks the engine about each studio model and static prop in every view, through a
+	// mutex-guarded IsOccluded call.
 	class OcclusionSkip {
 	public:
 		~OcclusionSkip( );

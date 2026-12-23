@@ -364,6 +364,21 @@ namespace p2sr::tests {
 			       rig.count( "select source from golds where name = 'Cube Area'" ) == 1;
 		}
 
+		// the local run is as it was recorded, and nothing of the board's is stored.
+		bool local_run_untouched( import_rig_t& rig ) {
+			rig.flush( );
+			chamber_stats_t stats{ };
+			pb_t            history[ 4 ]{ };
+
+			return rig.m_store.chamber( "sp_a2_turret_intro", "cm", stats ) && stats.m_pb_ticks == 1000 &&
+			       stats.m_board_pb_ticks == no_time &&
+			       rig.m_store.pb_history( "sp_a2_turret_intro", "cm", history, 4 ) == 1 && !history[ 0 ].m_board &&
+			       !rig.m_store.chamber( "sp_a2_ricochet", "cm", stats ) &&
+			       rig.count( "select count( * ) from board_pbs" ) == 0 &&
+			       rig.count( "select count( * ) from pb_history where source = 1" ) == 0 &&
+			       rig.count( "select count( * ) from golds" ) == 0;
+		}
+
 		// a failed request (offline, or one changelog midway) stops the import with nothing written and a toast,
 		// and the next start tries again. the Leaderboards row off cancels it the same way.
 		bool test_boards_import_failed( ) {
@@ -382,19 +397,7 @@ namespace p2sr::tests {
 			rig.m_store.record_attempt( attempt, nullptr, 0 );
 			rig.flush( );
 
-			const auto untouched = [ & ] {
-				rig.flush( );
-				chamber_stats_t stats{ };
-				pb_t            history[ 4 ]{ };
-
-				return rig.m_store.chamber( "sp_a2_turret_intro", "cm", stats ) && stats.m_pb_ticks == 1000 &&
-				       stats.m_board_pb_ticks == no_time &&
-				       rig.m_store.pb_history( "sp_a2_turret_intro", "cm", history, 4 ) == 1 && !history[ 0 ].m_board &&
-				       !rig.m_store.chamber( "sp_a2_ricochet", "cm", stats ) &&
-				       rig.count( "select count( * ) from board_pbs" ) == 0 &&
-				       rig.count( "select count( * ) from pb_history where source = 1" ) == 0 &&
-				       rig.count( "select count( * ) from golds" ) == 0;
-			};
+			const auto untouched = [ & ] { return local_run_untouched( rig ); };
 
 			const auto unmarked = [ & ] {
 				return text_is( rig.m_config.text( rig.m_config.find( boards::Boards::imported_setting ) ), "" );

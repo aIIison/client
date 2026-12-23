@@ -29,6 +29,8 @@ namespace p2sr::tests {
 	test_table_t world_draw_tests( ) noexcept;
 	test_table_t entity_fields_tests( ) noexcept;
 	test_table_t core_tests( ) noexcept;
+	test_table_t client_tests( ) noexcept;
+	test_table_t boot_tests( ) noexcept;
 	test_table_t data_tests( ) noexcept;
 	test_table_t config_tests( ) noexcept;
 	test_table_t timer_tests( ) noexcept;
@@ -76,6 +78,7 @@ namespace p2sr::tests {
 	test_table_t menu_screen_tests( ) noexcept;
 	test_table_t display_tests( ) noexcept;
 	test_table_t mods_tests( ) noexcept;
+	test_table_t mods_screen_tests( ) noexcept;
 	test_table_t fixes_tests( ) noexcept;
 	test_table_t frame_limiter_tests( ) noexcept;
 	test_table_t latency_tests( ) noexcept;
@@ -87,7 +90,9 @@ namespace p2sr::tests {
 	test_table_t leaderboard_tests( ) noexcept;
 	test_table_t attempts_tests( ) noexcept;
 	test_table_t run_mode_tests( ) noexcept;
+	test_table_t run_rules_tests( ) noexcept;
 	test_table_t fullgame_tests( ) noexcept;
+	test_table_t fullgame_categories_tests( ) noexcept;
 	test_table_t cm_tests( ) noexcept;
 	test_table_t cm_finish_tests( ) noexcept;
 	test_table_t cm_finish_board_tests( ) noexcept;
@@ -103,6 +108,7 @@ namespace p2sr::tests {
 	test_table_t hud_perf_tests( ) noexcept;
 	test_table_t hud_share_tests( ) noexcept;
 	test_table_t crosshair_tests( ) noexcept;
+	test_table_t crosshair_pictures_tests( ) noexcept;
 	test_table_t game_options_tests( ) noexcept;
 	test_table_t game_options_settings_tests( ) noexcept;
 	test_table_t key_bindings_tests( ) noexcept;
@@ -119,10 +125,13 @@ namespace p2sr::tests {
 	test_table_t preflight_tests( ) noexcept;
 	test_table_t loading_tests( ) noexcept;
 	test_table_t coop_lobby_tests( ) noexcept;
+	test_table_t coop_reset_tests( ) noexcept;
 	test_table_t console_tests( ) noexcept;
 	test_table_t chat_tests( ) noexcept;
 	test_table_t modpacks_tests( ) noexcept;
+	test_table_t modpacks_run_tests( ) noexcept;
 	test_table_t update_check_tests( ) noexcept;
+	test_table_t update_staging_tests( ) noexcept;
 	test_table_t settings_tests( ) noexcept;
 	test_table_t settings_row_menu_tests( ) noexcept;
 	test_table_t settings_session_tests( ) noexcept;
@@ -140,6 +149,8 @@ namespace p2sr::tests {
 	test_table_t demo_robot_track_tests( ) noexcept;
 	test_table_t partner_links_tests( ) noexcept;
 	test_table_t partner_body_tests( ) noexcept;
+	test_table_t partner_takeoff_tests( ) noexcept;
 	test_table_t partner_aside_tests( ) noexcept;
 	test_table_t partner_relations_tests( ) noexcept;
+	test_table_t partner_play_tests( ) noexcept;
 }

@@ -28,11 +28,9 @@ namespace p2sr {
 	}
 }
 
-// the update check and automatic updates. at every start the leaderboard's network worker reads the releases, and
-// downloads, checks and unpacks a newer signed one into <client>/update/staged; the boot binary swaps it in at the
-// next start (boot/boot_update.h). a release that doesn't install itself gets one quiet toast, and a line with a
-// button to its page in Settings > About. a development build only offers the newest release on the Updates
-// heading, for the player to go back to a real build.
+// the update check and automatic updates: at every start a worker reads the releases and stages a newer signed one in
+// <client>/update/staged; the boot binary swaps it in at the next start (boot/boot_update.h). one that doesn't install
+// itself gets one quiet toast; a development build only offers the newest release.
 namespace p2sr::update_check {
 	// where the releases are read: GitHub's API for the repo, newest first. the one place to change when
 	// releases move to a public endpoint; each release must carry "tag_name" (v1.2.3), "html_url" (the page the
@@ -126,11 +124,9 @@ namespace p2sr::update_check {
 	// why the boot couldn't install an update, in the player's words.
 	std::string boot_problem( const boot::update_result_t& last );
 
-	// asks m_url for the releases and compares the newest with m_current; when m_install is set, a newer signed one
-	// is downloaded and staged (stage_release). a failed request (offline, a 404 while the repo is private) keeps
-	// the last answer known, from <user data>/cache/update_check.json, which also remembers the version the toast
-	// was shown for. takes the boot's word on the last update (boot/boot_update.h). blocking: call it on a worker.
-	// false only when the cache can't be written.
+	// asks m_url for the releases and compares the newest with m_current; with m_install, a newer signed one is staged.
+	// a failed request keeps the last answer known, from <user data>/cache/update_check.json, which also remembers the
+	// last toast. blocking: call it on a worker. false only when the cache can't be written.
 	bool check( const char* user_data, const check_options_t& options, check_result_t& result );
 
 	// one release from GitHub's answer, with the assets an update needs.
@@ -202,10 +198,9 @@ namespace p2sr::update_check {
 	bool read_zip( const std::string& archive, package_file_fn_t visit, void* context, std::string& problem );
 	bool read_tar_gz( const std::string& archive, package_file_fn_t visit, void* context, std::string& problem );
 
-	// downloads release's package, its checksums and their signature, checks all three and unpacks the package
-	// into <client>/update/staged, marking it with its version (boot/boot_update.h), as the player's choice
-	// when m_chosen is set. false with the reason, in the player's words, when it isn't staged; cancelled says
-	// the cancel flag stopped it.
+	// downloads release's package, its checksums and their signature, checks all three and unpacks the package into
+	// <client>/update/staged, marked with its version, as the player's choice when m_chosen is set. false with the
+	// reason, in the player's words, when it isn't staged; cancelled says the cancel flag stopped it.
 	bool stage_release( const check_options_t& options, const release_t& release, std::string& problem,
 	                    bool& cancelled );
 
@@ -218,10 +213,9 @@ namespace p2sr::update_check {
 		installing,  // downloading and checking on the worker
 	};
 
-	// the client's side: the "update_check" setting and its two companions. install queues the check once on the
-	// leaderboard's worker; a frame listener, which exists only while the check runs, takes its answer. on a
-	// development build the worker reads the offers instead, and the Updates heading's button installs the one the
-	// player picks. game thread, except where it says otherwise.
+	// the client's side: the "update_check" setting and its two companions. install queues the check once on a worker;
+	// a frame listener, which exists only while it runs, takes its answer. a development build reads the offers
+	// instead, for the Updates heading's button. game thread, except where it says otherwise.
 	class UpdateCheck {
 	public:
 		static constexpr const char* section{ "Updates" };

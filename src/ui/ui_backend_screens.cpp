@@ -90,7 +90,7 @@ namespace p2sr {
 	}
 
 	// -- fades --
-	//
+
 	// a fading screen's document carries the render interface's fade filter: RmlUi draws it into a layer, which
 	// is composited with the screen's opacity of the moment. nothing is restyled or rebuilt while it fades.
 	namespace {
@@ -229,10 +229,9 @@ namespace p2sr {
 		screen.m_fading   = false;
 	}
 
-	// the pointer reaches only the top open screen. a click on one under it (the main menu around Settings)
-	// would focus that one, which pulls it in front: the screen on top would seem gone, though still open.
-	// a drawer (the Session settings panel over the pause menu) says pass-under on its body: the open screen
-	// under it takes the pointer too, so a click beside the drawer acts there at once.
+	// the pointer reaches only the top open screen: a click on one under it would focus that one and pull it in front.
+	// a drawer (the Session settings panel over the pause menu) says pass-under on its body: the open screen under it
+	// takes the pointer too, so a click beside the drawer acts there at once.
 	void UiBackend::route_pointer( ) {
 		const screen_t* top   = top_screen( );
 		const screen_t* under = top && top->m_document->HasAttribute( "pass-under" ) ? top_screen( top ) : nullptr;

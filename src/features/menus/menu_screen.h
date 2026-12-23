@@ -15,9 +15,8 @@
 #include <cstddef>
 #include <cstdint>
 
-// the main menu (docs/mockups/main.png): shown whenever the game sits at its
-// own menu, with navigation, the Continue card, this session, recent PBs, the
-// Run/Practice switch and a status bar. What it does to the game goes through
+// the main menu (docs/mockups/main.png): shown whenever the game sits at its own menu, with navigation, the Continue
+// card, this session, recent PBs, the Run/Practice switch and a status bar. What it does to the game goes through
 // menu_actions_t, which the client provides. Everything on the game thread.
 namespace p2sr::menu {
 	// the menu's entries, in order.
@@ -59,10 +58,9 @@ namespace p2sr::menu {
 		bool ( *m_open_setting )( void* context, const char* label ){ };
 	};
 
-	// the first start's import offer: a card on the main menu with
-	// the imports a player coming from SAR or LiveSplit may want, and Not
-	// now. Each import opens its own review, as Settings > General > Import
-	// does. A null import isn't offered.
+	// the first start's import offer: a card on the main menu with the imports a player coming from SAR or LiveSplit
+	// may want, and Not now. Each import opens its own review, as Settings > General > Import does. A null import
+	// isn't offered.
 	struct import_offer_t {
 		bool m_sar{ };  // a SAR setup is in the game's cfg folder
 		void ( *m_import_sar )( void* context ){ };
@@ -137,10 +135,9 @@ namespace p2sr::menu {
 		// the run badge in the corner (run_mode.h): its text and level.
 		void set_badge( const run_mode::badge_t& badge );
 
-		// keyboard: Up/Down move through the entries, Left/Right between them
-		// and the Continue card, Enter activates, Tab switches the mode, C
-		// opens the pre-run check, F1 opens the settings, Escape drops Quit's
-		// question, else the import offer. key is RmlUi's key identifier.
+		// keyboard: Up/Down move through the entries, Left/Right between them and the Continue card, Enter activates,
+		// Tab switches the mode, C opens the pre-run check, F1 opens the settings, Escape drops Quit's question, else
+		// the import offer. key is RmlUi's key identifier.
 		void key( std::int32_t key );
 
 		// Quit asks first: its second press quits.
@@ -171,10 +168,9 @@ namespace p2sr::menu {
 			return m_mode == 0 ? run_mode_t::run : run_mode_t::practice;
 		}
 
-		// the import offer. offered: it was shown on this config
-		// before. offer_imports shows the card once and remembers it; false
-		// when it was shown before or there is nothing to offer. A button
-		// (or Escape, for Not now) answers it and the card fades out.
+		// the import offer. offered: it was shown on this config before. offer_imports shows the card once and
+		// remembers it; false when it was shown before or there is nothing to offer. A button (or Escape, for Not now)
+		// answers it and the card fades out.
 		bool import_offered( ) const noexcept;
 		bool offer_imports( const import_offer_t& offer );
 		void answer_offer( offer_answer_t answer );

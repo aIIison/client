@@ -8,10 +8,9 @@ namespace p2sr::game {
 
 	namespace {
 
-		// Portal 2 on Linux: bin/linux32/engine.so, portal2/bin/linux32/client.so and others, whose hashes
-		// are in docs/re/fixes.md. every value was found by matching the Windows function in the stripped
-		// Linux binary, and has a note there ("Linux") or in the file named below. a null field is a fix
-		// that isn't ported: it stays off, and the note says why.
+		// Portal 2 on Linux. every value was found by matching the Windows function in the stripped Linux binary, and
+		// has a note in docs/re/fixes.md ("Linux", with the files' hashes) or in the file named below. a null field is
+		// a fix that isn't ported: it stays off, and the note says why.
 		fixes_signatures_t portal2_linux( ) noexcept {
 			fixes_signatures_t signatures{ };
 
@@ -40,10 +39,9 @@ namespace p2sr::game {
 			signatures.frame_current_time    = 0x10;
 			signatures.float_time_export     = "Plat_FloatTime";
 
-			// the flashlight buckets: ClearAllFlashlightMaterialBuckets is inlined at the end of two
-			// CShadowMgr functions (engine.so 0x5317c0 and 0x531660), with the shadow manager in ebx. the
-			// first signature is at 0x5317fb, after that function's own reset, and holds the two RemoveAll
-			// calls. the offsets in CShadowMgr and FlashlightInfo_t are the same as on Windows.
+			// the flashlight buckets: ClearAllFlashlightMaterialBuckets is inlined at the end of two CShadowMgr
+			// functions (engine.so 0x5317c0 and 0x531660), with the shadow manager in ebx. the first signature starts
+			// at 0x5317fb and holds the two RemoveAll calls. the structs' offsets are the same as on Windows.
 			signatures.flashlight_bucket_flush                 = "75 58 0F B7 93 9C 41 01 00 66 83 FA FF 74 4B 8B 83 90 41 01 00 0F B7 D2 83 EC 0C 8D 34 52 C1 E6 08 01 F0 "
 			                                                     "83 80 8C 02 00 00 01 8D B8 40 02 00 00 05 70 02 00 00 50 E8 ? ? ? ? 89 3C 24 E8 ? ? ? ?";
 			signatures.xref_flashlight_elements_remove_all     = 55;
@@ -54,10 +52,9 @@ namespace p2sr::game {
 			signatures.flashlight_bucket_flush_second_epilogue = 0x5e;
 			signatures.flashlight_bucket_flush_push            = 0x53;  // push ebx
 
-			// CViewRender: Render from its prologue, which only CViewRender's vtable holds, with the same
-			// slots as on Windows. then the function for each view, which stores gpGlobals->framecount - 1
-			// before SetupCurrentView. CViewSetup is only ints, floats and bools, so its offsets are the
-			// same too.
+			// CViewRender: Render from its prologue, which only CViewRender's vtable holds, with the same slots as on
+			// Windows. then the function for each view, which stores gpGlobals->framecount - 1 before
+			// SetupCurrentView. CViewSetup is only ints, floats and bools, so its offsets are the same too.
 			signatures.view_render             = "55 89 E5 57 56 53 81 EC 9C 01 00 00 A1 ? ? ? ? 89 85 5C FE FF FF 85 C0 0F 85 ? ? ? ? C7 85 9C FE FF FF 00 00 00 00 8B 45 08";
 			signatures.vmt_view_render         = 5;
 			signatures.vmt_render_view         = 6;
@@ -154,18 +151,16 @@ namespace p2sr::game {
 			signatures.viewmodel_fov_write_call     = 13;
 			signatures.viewmodel_fov_write_skip     = "90 90 90";
 
-			// hide_coop_score (docs/re/coop_hud.md): the whole ShouldDraw in the panel's CHudElement vtable
-			// (slot 12), and the first bytes after it. GCC has the same body for the panel's own vtable
-			// right before, and only the next function's start (push ebx; sub esp, 0x20) tells the two
-			// apart.
+			// hide_coop_score (docs/re/coop_hud.md): the whole ShouldDraw in the panel's CHudElement vtable (slot 12),
+			// and the first bytes after it. GCC has the same body for the panel's own vtable right before, and only
+			// the next function's start (push ebx; sub esp, 0x20) tells the two apart.
 			signatures.coop_score_should_draw =
 			    "A1 ? ? ? ? 85 C0 74 3F 83 EC 18 8B 10 50 FF 92 88 00 00 00 83 C4 10 84 C0 75 0C 31 C0 83 C4 0C C3 8D B6 00 00 00 00 A1 ? ? ? ? 83 EC 0C 8B 10 50 FF 92 "
 			    "10 01 00 00 83 C4 10 83 F0 01 83 C4 0C C3 8D 74 26 00 90 31 C0 C3 8D 74 26 00 90 53 83 EC 20";
 
-			// stock_cm_timer (docs/re/cm_hud.md): the whole function in slot 12 of the panel's primary
-			// vtable, and the first bytes after it. CHudElement is the primary base, so GCC has no second
-			// copy, but another panel's ShouldDraw is the same, and only the next function's start (mov
-			// eax, imm32) tells the two apart.
+			// stock_cm_timer (docs/re/cm_hud.md): the whole function in slot 12 of the panel's primary vtable, and the
+			// first bytes after it. CHudElement is the primary base, so GCC has no second copy, but another panel's
+			// ShouldDraw is the same, and only the next function's start (mov eax, imm32) tells the two apart.
 			signatures.cm_stats_should_draw = "53 83 EC 14 8B 5C 24 1C 53 E8 ? ? ? ? 83 C4 10 84 C0 75 0B 83 C4 08 31 C0 5B C3 8D 74 26 00 89 5C 24 10 83 C4 08 5B E9 ? ? ? ? 66 90 90 B8";
 
 			// hide_sar_chat (docs/re/coop_hud.md): MsgFunc_SayText2 through its loads of the bf_read's next
@@ -205,10 +200,9 @@ namespace p2sr::game {
 			signatures.help_format_text = 8;
 			signatures.help_format_full = "25 73 0A 00";
 
-			// no_weapon_sway (docs/re/viewmodel.md): CalcViewModelLag from its entry through AngleVectors,
-			// the test of gpGlobals->frametime and the first read of m_vecLastFacing (+0xda0).
-			// C_PredictedViewModel's override only jumps here, so this is the one copy. push esi becomes
-			// ret.
+			// no_weapon_sway (docs/re/viewmodel.md): CalcViewModelLag from its entry through AngleVectors, the test of
+			// gpGlobals->frametime and the first read of m_vecLastFacing (+0xda0). C_PredictedViewModel's override
+			// only jumps here, so this is the one copy. push esi becomes ret.
 			signatures.view_model_lag        = "56 53 83 EC 24 8B 74 24 30 8B 5C 24 34 6A 00 6A 00 8D 44 24 1C 50 FF 74 24 44 E8 ? ? ? ? A1 ? ? ? ? 83 C4 10 66 0F EF C9 "
 			                                   "F3 0F 10 40 10 0F 2E C1 7A ? 0F 2F C1 75 ? 83 C4 24 5B 5E C3 F3 0F 10 64 24 18 F3 0F 10 74 24 14 0F 28 D4 F3 0F 10 AE A0 0D 00 00";
 			signatures.view_model_lag_return = "C3";
@@ -219,10 +213,9 @@ namespace p2sr::game {
 			signatures.shadow_add_to_receiver          = "55 89 E5 57 56 53 83 EC 44 8B 45 0C 8B 5D 08 8B 55 14 8B 75 10 89 45 C8 0F B7 C0 8B 7B 2C 89 45 D4 69 C0 14 01 00 00";
 			signatures.shadow_add_to_receiver_prologue = 6;
 
-			// fix_viewmodel (docs/re/viewmodel.md): CreateViewModel's check of the handle the player has.
-			// GCC creates the entity in a helper it jumps to. the operands are the entity list and
-			// m_hViewModel's offset (0xe1c). m_hActiveWeapon is 0x874 into the player, and SetViewModel is
-			// the weapons' slot 256, one past Windows for GCC's two destructor slots.
+			// fix_viewmodel (docs/re/viewmodel.md): CreateViewModel's check of the handle the player has. GCC creates
+			// the entity in a helper it jumps to. the operands are the entity list and m_hViewModel's offset.
+			// SetViewModel is the weapons' slot 256, one past Windows for GCC's two destructor slots.
 			signatures.player_create_view_model = "56 8B 35 ? ? ? ? 53 8B 4C 24 0C 8B 5C 24 10 8B 84 99 ? ? ? ? 83 F8 FF 74 ? 0F B7 D0 C1 E8 10 8D 14 52 8D 14 D6 39 42 08 75 ? "
 			                                      "8B 42 04 85 C0 74 ? 5B 5E C3";
 			signatures.xref_player_view_models  = 19;
@@ -251,9 +244,8 @@ namespace p2sr::game {
 			signatures.xref_steam_client_deny_vtable = 3;
 			signatures.steam_callback_run_slot       = 0;
 
-			// frametime_uncap (docs/re/frametime.md): Host_AccumulateTime at 1x timescale, from the 2.0
-			// ceiling of the -tools branch through the floor's comparison (comisd with the double 0.001)
-			// and its load (movss of the float 0.001) to the store of the frame time. both branches jump to
+			// frametime_uncap (docs/re/frametime.md): Host_AccumulateTime at 1x timescale, from the -tools branch's 2.0
+			// ceiling through the floor's comparison and its load to the store of the frame time. both branches jump to
 			// that one load, and jmp short over it lands on the store with the frame time still in xmm0.
 			signatures.frametime_floor      = "F3 0F 10 0D ? ? ? ? F3 0F 11 05 ? ? ? ? 0F 2F C8 0F 86 ? ? ? ? 66 0F EF C9 F3 0F 5A C8 66 0F 2F 0D ? ? ? ? 77 08 F3 0F 10 05 ? ? ? ? "
 			                                  "F3 0F 11 05 ? ? ? ? E9";
@@ -306,10 +298,9 @@ namespace p2sr::game {
 			signatures.xref_server_plugin_load_call = 43;
 			signatures.server_plugin_load           = "57 56 53 83 EC 1C 8B 74 24 2C 68 90 00 00 00 E8 ? ? ? ? C7 80 84 00 00 00 00 00 00 00 89 C3 C7 80 8C 00 00 00 00 00 00 00 C6 80 80 00 00 00 00 C6 00 00";
 
-			// no_small_angle_decay (docs/re/angle_decay.md): ApplyMouse through GetLocalPlayer( -1 ), the
-			// call for the portal-local data and the read of the up vector in it. the detour moves push
-			// ebp; push edi; push esi; push ebx; sub esp, 0B8h: 10 bytes. there is no apply_mouse_acos: the
-			// game calls acosf there, in float.
+			// no_small_angle_decay (docs/re/angle_decay.md): ApplyMouse through GetLocalPlayer( -1 ), the call for the
+			// portal-local data and the read of the up vector in it. the detour moves push ebp; push edi; push esi;
+			// push ebx; sub esp, 0B8h: 10 bytes. there is no apply_mouse_acos: the game calls acosf there, in float.
 			signatures.apply_mouse                   = "55 57 56 53 81 EC B8 00 00 00 8B B4 24 D4 00 00 00 8B AC 24 D8 00 00 00 6A FF E8 ? ? ? ? 83 C4 10 85 C0 0F 84 ? ? ? ? 83 EC 0C 89 C3 50 E8 ? ? ? ? 8B 90 C4 00 00 00";
 			signatures.apply_mouse_prologue          = 10;
 			signatures.apply_mouse_local_player_call = 0x1a;
@@ -322,9 +313,8 @@ namespace p2sr::game {
 			signatures.xref_client_input = 1;
 			signatures.apply_mouse_slot  = 56;
 
-			// not ported (docs/re/fixes.md, "Linux"): shadow_depth_reuse and
-			// shadow_depth_fps install only with shadow_cache; xinput_throttle
-			// doesn't apply (no XInput).
+			// not ported (docs/re/fixes.md, "Linux"): shadow_depth_reuse and shadow_depth_fps install only with
+			// shadow_cache; xinput_throttle doesn't apply (no XInput).
 			// clang-format on
 			return signatures;
 		}

@@ -11,25 +11,21 @@
 
 namespace p2sr {
 
-	// the reasons for a deny (Steam's EDenyReason) the client keeps a connection through: the server lost
-	// its Steam connection, got an error on it, or Steam didn't answer in time. all three are failures of
-	// Steam's check, not findings against the player. the game drops the player with "No Steam logon", or
-	// "Client timed out" for the last.
+	// the reasons for a deny (Steam's EDenyReason) the client keeps a connection through: the server lost its Steam
+	// connection, got an error on it, or Steam didn't answer in time. all three are failures of Steam's check, not
+	// findings against the player.
 	inline constexpr std::int32_t steam_deny_connection_lost{ 11 };
 	inline constexpr std::int32_t steam_deny_connection_error{ 12 };
 	inline constexpr std::int32_t steam_deny_response_timed_out{ 13 };
 
-	// whether the connection stays for a deny with this reason. every other one drops as the game has it:
-	// an old game, no license, a VAC ban, the account in use elsewhere, a kick, and above all not logged on
-	// (3), as the speedrun moderators can't allow anything that could help a copy without a valid Steam
-	// logon.
+	// whether the connection stays for a deny with this reason. every other one drops as the game has it: an old game,
+	// no license, a VAC ban, the account in use elsewhere, a kick, and above all not logged on (3), as the speedrun
+	// moderators can't allow anything that could help a copy without a valid Steam logon.
 	bool steam_logon_kept( std::int32_t reason ) noexcept;
 
-	// keep_steam_logon (docs/re/server_fixes.md): a coop partner isn't dropped when Steam fails to confirm
-	// their logon. the game drops a player in two places: on the host, when Steam denies or kicks the
-	// guest, and in the guest's own game, when Steam says the server denied it. while the row is on, both
-	// ignore a deny steam_logon_kept says yes to. it changes neither gameplay nor timing, so it is on by
-	// default. game thread only, where Steam's callbacks run.
+	// keep_steam_logon (docs/re/server_fixes.md): a coop partner isn't dropped when Steam fails to confirm their logon.
+	// the game drops a player on the host, when Steam denies the guest, and in the guest's own game; while the row is
+	// on, both ignore a deny steam_logon_kept says yes to. game thread only.
 	class SteamLogon {
 	public:
 		SteamLogon( ) = default;

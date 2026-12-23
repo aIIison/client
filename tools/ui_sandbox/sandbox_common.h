@@ -58,11 +58,9 @@ namespace p2sr::sandbox {
 		std::string m_badge;    // --badge: the run badge --hud and --menu show
 		std::string m_compare;  // --compare pb|best|wr: what --hud's splits compare against
 
-		// --hud-element: documents shown as HUD elements over whatever else
-		// runs, at any path (a mod's, say); with --hud they join the HUD as a
-		// mod's element does, sandbox_element_<n>. --stylesheet: added to every
-		// document; --unstyle takes it off again after a few frames, before
-		// --screenshot, to check the documents come back.
+		// --hud-element: documents shown as HUD elements over whatever else runs, at any path (a mod's, say); with
+		// --hud they join the HUD as a mod's element does, sandbox_element_<n>. --stylesheet: added to every document;
+		// --unstyle takes it off again after a few frames, before --screenshot, to check the documents come back.
 		std::vector< std::string > m_hud_elements;
 		std::string                m_stylesheet;
 		bool                       m_unstyle{ };
@@ -179,10 +177,9 @@ namespace p2sr::sandbox {
 		std::string
 		    m_toasts;  // --toasts [one | long | stack]: toasts at the start (stack: three); --mid toast then adds one
 
-		// --record <folder>: --frames pictures at --fps in one run, each
-		// frame a fixed step on from the last (the UI's clock too), saved as
-		// <folder>/00000.bmp on, after --warmup frames that aren't saved;
-		// --timeline <file> plays scripted input over them (timeline.h).
+		// --record <folder>: --frames pictures at --fps in one run, each frame a fixed step on from the last (the UI's
+		// clock too), saved as <folder>/00000.bmp on, after --warmup frames that aren't saved; --timeline <file> plays
+		// scripted input over them (timeline.h).
 		std::string  m_record;
 		std::string  m_timeline;
 		std::int32_t m_record_frames{ 600 };
@@ -204,9 +201,8 @@ namespace p2sr::sandbox {
 	// exit code; call it right after parse, before any window exists.
 	bool exit_for_usage( const options_t& options, int& exit_code );
 
-	// --badge: the run badge in this mode from made-up inputs, one per state:
-	// legal (also for an empty or unknown state), fixes, modpacks, mods, both, plugins
-	// and cheats. practice is the clean setup, and the samples start in
+	// --badge: the run badge in this mode from made-up inputs, one per state: legal (also for an empty or unknown
+	// state), fixes, modpacks, mods, both, plugins and cheats. practice is the clean setup, and the samples start in
 	// practice mode for it.
 	run_mode::badge_t sample_badge( const std::string& state, run_mode_t mode );
 

@@ -362,10 +362,9 @@ namespace p2sr::sandbox {
 			m_screen.open( m_view, m_can_watch );
 	}
 
-	// what the Splits tab compares against, as the timer would build
-	// each from the attempt: a PB a little off it at each split, the golds
-	// before it added up, the WR known at its first split and its finish
-	// only, and no board run chosen.
+	// what the Splits tab compares against, as the timer would build each from the attempt: a PB a little off it at
+	// each split, the golds before it added up, the WR known at its first split and its finish only, and no board run
+	// chosen.
 	void SampleCmFinish::build_comparisons( const cm::finish_input_t& input ) {
 		const std::size_t count = input.m_split_count < max_store_splits ? input.m_split_count : max_store_splits;
 		std::int32_t      golds{ };
@@ -379,8 +378,12 @@ namespace p2sr::sandbox {
 			// the PB's time, and the gold segments so far.
 			const split_t& split = input.m_splits[ index ].m_split;
 			copy_text( pb.m_splits[ index ].m_name, split.m_name );
-			pb.m_splits[ index ].m_ticks = index + 1 == count ? input.m_previous_pb
-			                                                  : split.m_ticks + ( index % 2 == 0 ? 8 : -8 );
+			pb.m_splits[ index ].m_ticks = split.m_ticks + ( index % 2 == 0 ? 8 : -8 );
+
+			// the last split is the finish.
+			if( index + 1 == count )
+				pb.m_splits[ index ].m_ticks = input.m_previous_pb;
+
 			golds += input.m_splits[ index ].m_gold;
 			best.m_splits[ index ]         = pb.m_splits[ index ];
 			best.m_splits[ index ].m_ticks = golds;

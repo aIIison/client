@@ -11,10 +11,9 @@ namespace Rml {
 	class EventListener;
 }
 
-// the menus' sounds. every screen sounds the same because the shared components make them, not the
-// screens: a listener on the UI's RmlUi context hears hovers and clicks on any element with a click
-// action, and the UI backend adds toasts and screens opening and closing. the game thread plays one
-// Portal 2 stock UI sound a frame through the engine (ui_sandbox logs them instead).
+// the menus' sounds, made by the shared components, not the screens: a listener on the UI's RmlUi context hears hovers
+// and clicks on any element with a click action, and the UI backend adds toasts and screens opening and closing. the
+// game thread plays one Portal 2 stock UI sound a frame through the engine.
 namespace p2sr {
 	// in order of precedence: when several are asked for before the game
 	// thread plays one, the first of them plays and the others are dropped,

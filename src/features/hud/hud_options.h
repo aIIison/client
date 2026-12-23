@@ -8,10 +8,9 @@
 #include <cstdint>
 #include <string>
 
-// a HUD element's options, set in the HUD layout editor and saved with each layout: the common ones (size, opacity,
-// background) and the element's own small table of toggles, choices and numbers. Every value is a whole number: a
-// toggle 0 or 1, a choice the index of its pick, a number itself. Pure functions, so the tests cover them without a
-// UI.
+// a HUD element's options, saved with each layout: the common ones (size, opacity, background) and the element's own
+// small table. every value is a whole number: a toggle 0 or 1, a choice the index of its pick, a number itself. pure
+// functions, so the tests cover them without a UI.
 namespace p2sr::hud {
 	enum class option_type_t : std::int32_t {
 		toggle,
@@ -74,11 +73,9 @@ namespace p2sr::hud {
 	// a group's heading, in characters at most: the editor's row holds it.
 	inline constexpr std::size_t max_group_heading{ 15 };
 
-	// a table an element may declare: at most max_element_options, every id
-	// a snake_case identifier taken by no other option (the common ones
-	// included), every default valid, a choice with 1 to max_option_choices
-	// choices, a number with a step that reaches its default and a group
-	// heading 1 to max_group_heading characters long.
+	// a table an element may declare: at most max_element_options, every id a snake_case identifier taken by no other
+	// option (the common ones included), every default valid, a choice with 1 to max_option_choices choices, a number
+	// with a step that reaches its default and a group heading 1 to max_group_heading characters long.
 	bool valid_options( const option_t* options, std::size_t count ) noexcept;
 
 	// the heading the editor shows over an option (by index in the values),
@@ -95,10 +92,9 @@ namespace p2sr::hud {
 	// every option at its default; past the table's end 0.
 	option_values_t default_values( const option_table_t& table ) noexcept;
 
-	// the value moved by steps (-1 or +1, ten at once): a number as every
-	// number control steps (number_steps.h; the size by tens) within its
-	// range and on its values, a choice to the previous or next pick, a
-	// toggle switched. stays where it is at either end.
+	// the value moved by steps (-1 or +1, ten at once): a number as every number control steps (number_steps.h; the
+	// size by tens) within its range and on its values, a choice to the previous or next pick, a toggle switched.
+	// stays where it is at either end.
 	std::int32_t step_value( const option_t& option, std::int32_t value, double steps ) noexcept;
 
 	// a number option's value closest to value, in its range and on its steps.
@@ -118,11 +114,9 @@ namespace p2sr::hud {
 	// newer client's) or with a value the option doesn't take is skipped.
 	option_values_t parse_options( const option_table_t& table, const char* text );
 
-	// one layout's setting for an element: its placement, then its options
-	// that aren't at their defaults: "1 top_right -0.025 0.044 size=120".
-	// parse_setting is false, and leaves both alone, for a placement it
-	// can't read; a setting from before the options reads as every
-	// option at its default.
+	// one layout's setting for an element: its placement, then its options that aren't at their defaults: "1 top_right
+	// -0.025 0.044 size=120". parse_setting is false, and leaves both alone, for a placement it can't read; a setting
+	// from before the options reads as every option at its default.
 	std::string format_setting( const placement_t& placement, const option_table_t& table,
 	                            const option_values_t& values );
 	bool        parse_setting( const char* text, const option_table_t& table, placement_t& placement,

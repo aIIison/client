@@ -253,10 +253,9 @@ namespace p2sr::recorded_partner {
 			return type ? std::atoi( type->c_str( ) ) : bounce_gel;
 		}
 
-		// a place in a sprayer's stream: ahead of it, within gate_reach of the
-		// line it aims along.
-		// shortcut: a straight line; blobs fall, so a portal far under the arc of a sprayer aimed across is missed.
-		// Follow the arc when a map needs it.
+		// a place in a sprayer's stream: ahead of it, within gate_reach of the line it aims along. shortcut: a
+		// straight line; blobs fall, so a portal far under the arc of a sprayer aimed across is missed. Follow the arc
+		// when a map needs it.
 		bool in_stream( const demos::map_io_entity_t& sprayer, const vector_t& place ) noexcept {
 			// the way it aims.
 			const std::string* angles = demos::map_value( sprayer, "angles" );

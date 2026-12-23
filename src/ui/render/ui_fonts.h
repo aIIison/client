@@ -15,9 +15,8 @@ namespace p2sr {
 	// and broken bytes count as none: no OS font draws them here.
 	std::uint32_t missing_font_scripts( const char* text ) noexcept;
 
-	// for each script in scripts not tried yet, the first OS font found for
-	// it is loaded as a fallback face (on the presenting thread, once per
-	// process). a font is a few megabytes, so only text that needs one loads
-	// it. the scripts that got a face this call.
+	// for each script in scripts not tried yet, the first OS font found for it is loaded as a fallback face (on the
+	// presenting thread, once per process). a font is a few megabytes, so only text that needs one loads it. the
+	// scripts that got a face this call.
 	std::uint32_t load_fallback_fonts( std::uint32_t scripts );
 }

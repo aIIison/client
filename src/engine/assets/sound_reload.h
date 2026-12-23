@@ -46,17 +46,14 @@ namespace p2sr {
 			return m_sounds != nullptr;
 		}
 
-		// reloads every sound the engine has loaded whose file contains( name ) is true for; name is "sound/<path>" in
-		// lowercase with '/'. a sound a channel plays right now is left alone.
-		//
-		// only while no map is loaded, and not in the frame one was left: with a map loaded the header cache's rebuild
-		// goes into the map's own cache, which the level's shutdown tears down.
+		// reloads every loaded sound whose file contains( name ) is true for; name is "sound/<path>" in lowercase with
+		// '/'. a sound that plays right now is left alone. only while no map is loaded, and not in the frame one was
+		// left: the header cache's rebuild would go into the map's own cache.
 		result_t reload( contains_fn_t contains, void* context );
 
-		// the header cache the game ships never looks at the files: a file it doesn't list is "missing", and a listed
-		// one keeps its header. on, a sound it doesn't list, or whose file changed ("sound/<path>"), has its header
-		// read from the file when its source is next made; a loaded one keeps its source. off, it is as the game does
-		// it.
+		// the game's header cache never looks at the files: a sound it doesn't list is "missing", and a listed one
+		// keeps its header. on, a sound that isn't listed or whose file changed ("sound/<path>") has its header read
+		// from the file when its source is next made. off, it is as the game does it.
 		void read_files( bool on, sdk::IFileSystem& file_system, const std::vector< std::string >& changed );
 
 	private:

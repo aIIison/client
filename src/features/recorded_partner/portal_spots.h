@@ -29,10 +29,9 @@ namespace p2sr::recorded_partner {
 	// whose portals a robot's are: blue's fired by player 1, orange's by 2; 0 for none.
 	std::int32_t portal_owner( robot_t robot ) noexcept;
 
-	// a portal at position does a portal gate's job for the partner: it is on the run's portal's surface and
-	// its opening overlaps the run's (less than a portal's width and height apart along that surface).
-	// the partner is put on its own path, so it crosses where the run did: it needs the runner's portal
-	// there, not at the run's exact spot. on Lasers blue's first portal 2, 108 units along the wall, isn't.
+	// a portal at position does a portal gate's job for the partner: it is on the run's portal's surface and its
+	// opening overlaps the run's. the partner is put on its own path and crosses where the run did, so it needs the
+	// runner's portal there, not at the run's exact spot.
 	bool serves( const demos::gate_t& gate, const vector_t& position ) noexcept;
 
 	// how far a live portal stands beside the recorded one on the same wall, floor or ceiling: level, 0

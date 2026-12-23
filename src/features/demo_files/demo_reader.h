@@ -140,11 +140,9 @@ namespace p2sr::demos {
 		}
 	}
 
-	// walks the frames from offset (the header's end) in file order,
-	// calling visit( frame ) for each; visit returns false to stop there.
-	// the stop frame ends the walk unless past_stop: SourceAutoRecord's
-	// checksum, and the client's, come after it. false for a file that ends
-	// inside a frame or holds an unknown command.
+	// walks the frames from offset (the header's end) in file order, calling visit( frame ) for each; visit returns
+	// false to stop there. the stop frame ends the walk unless past_stop: SourceAutoRecord's checksum, and the
+	// client's, come after it. false for a file that ends inside a frame or holds an unknown command.
 	template < typename visit_t >
 	bool walk_frames( const std::uint8_t* bytes, std::size_t size, std::size_t offset, bool past_stop,
 	                  visit_t&& visit ) {

@@ -29,10 +29,8 @@ namespace p2sr {
 	bool heavy_entities_active( bool enabled, coop_role_t role ) noexcept;
 
 	// send_heavy_entities: the server sends a heavy entity to every client all the time (docs/re/server_fixes.md).
-	//
-	// stock sends it only while it is in the client's PVS, so a coop partner who turns a corner gets many at once,
-	// and the burst is a lag spike. only what the host's server sends changes, never what happens. everything on the
-	// server's thread (the game thread).
+	// stock sends it only while in the client's PVS, so a coop partner who turns a corner gets many at once, a lag
+	// spike. only what the host sends changes, never what happens. the server's thread.
 	class HeavyEntities {
 	public:
 		HeavyEntities( ) = default;

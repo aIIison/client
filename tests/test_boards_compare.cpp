@@ -2,18 +2,18 @@
 #include "boards/board_panel.h"
 #include "boards/board_runs.h"
 #include "boards/boards.h"
+#include "boards_test_support.h"
 #include "events.h"
 #include "files.h"
 #include "leaderboard.h"
+#include "run/timer.h"
+#include "screen_input.h"
 #include "store.h"
 #include "test_demo_files.h"
 #include "test_support.h"
-#include "ticks.h"
 #include "tests.h"
-#include "screen_input.h"
-#include "run/timer.h"
+#include "ticks.h"
 #include "triggers/triggers.h"
-#include "boards_test_support.h"
 
 #include <algorithm>
 #include <cstddef>
@@ -90,6 +90,13 @@ namespace p2sr::tests {
 			return chosen && pending && times && shown && cached && world;
 		}
 
+		bool says_no_splits( boards_rig_t& rig ) {
+			boards::board_panel_t latest{ };
+			rig.m_boards.panel( "sp_a1_intro4", latest, timer::comparison_t::board_run );
+
+			return std::strncmp( latest.m_compare_note, "No splits recorded for this run", 31 ) == 0;
+		}
+
 		// a run without a demo, or a chamber without triggers, gives its final time only and says why.
 		bool compare_gives_final_time( boards_rig_t& rig ) {
 			split_t               splits[ 8 ]{ };
@@ -111,12 +118,7 @@ namespace p2sr::tests {
 			// a chamber without split triggers: the demo downloads, no split replays, and the run's
 			// path is what the pace measures against.
 			const bool          chosen_other = rig.m_boards.compare( "sp_a1_intro4", 0 );
-			const bool          no_triggers  = wait_until( rig.m_boards, [ & ] {
-                boards::board_panel_t latest{ };
-                rig.m_boards.panel( "sp_a1_intro4", latest, timer::comparison_t::board_run );
-
-                return std::strncmp( latest.m_compare_note, "No splits recorded for this run", 31 ) == 0;
-            } );
+			const bool          no_triggers  = wait_until( rig.m_boards, [ & ] { return says_no_splits( rig ); } );
 			timer::path_point_t path[ 64 ]{ };
 			timer::board_run_t  walked{ };
 			walked.m_splits         = splits;
@@ -351,13 +353,14 @@ namespace p2sr::tests {
 			timer.set_comparison( timer::comparison_t::world_record );
 			std::int32_t ticks{ };
 			split_t      splits[ 16 ]{ };
-			std::size_t  count{ };
-			const bool   ready = wait_until( rig.m_boards, [ & ] {
-                count = run_splits( rig.m_boards, "mp_coop_doors", timer::comparison_t::world_record, ticks, splits,
-				                      16 );
+			const auto   read_splits = [ & ] {
+                return run_splits( rig.m_boards, "mp_coop_doors", timer::comparison_t::world_record, ticks, splits,
+				                     16 );
+			};
 
-                return count > 0;
-            } );
+			const bool        ready = wait_until( rig.m_boards, [ & ] { return read_splits( ) > 0; } );
+			const std::size_t count = read_splits( );
+
 			// the run as the boards know it: both players' splits, cumulative.
 			const auto at = [ & ]( const char* name ) { return split_ticks( splits, count, name ); };
 
@@ -836,6 +839,25 @@ namespace p2sr::tests {
 			return picked && both && right;
 		}
 
+		// the WR's splits from the board, and the player's time and demo.
+		bool both_runs_arrived( boards_rig_t& rig, char ( &demo )[ 512 ] ) {
+			split_t      splits[ 8 ]{ };
+			std::int32_t wr_ticks{ };
+			std::int32_t own_ticks{ };
+
+			const std::size_t wr  = run_splits( rig.m_boards, "sp_a2_ricochet", timer::comparison_t::world_record,
+			                                    wr_ticks, splits, 8 );
+			const std::size_t own = run_splits( rig.m_boards, "sp_a2_ricochet", timer::comparison_t::personal_best,
+			                                    own_ticks, splits, 8 );
+
+			// the player's run has no splits.
+			if( wr != 4 || own != 0 || own_ticks != ticks_from_centiseconds( 2002, default_interval_per_tick ) )
+				return false;
+
+			return rig.m_boards.run_demo( "sp_a2_ricochet", timer::comparison_t::personal_best, robot_t::none, demo,
+			                              sizeof( demo ) ) == boards::run_status_t::ready;
+		}
+
 		// the player's own board run, found by their Steam ID: time and splits come beside the WR's without
 		// either fetch cancelling the other, and its demo downloads for the PB ghost.
 		bool test_boards_own_run( ) {
@@ -847,24 +869,10 @@ namespace p2sr::tests {
 			// the player is runner 3 (changelog 7002, demo 502): the boards have segments for the WR only.
 			serve_ricochet( rig );
 			rig.m_boards.set_steam_id( 10003ULL );
-			split_t            own_splits[ 8 ]{ };
-			split_t            wr_splits[ 8 ]{ };
-			std::int32_t       own_ticks{ };
-			std::int32_t       wr_ticks{ };
-			const std::int32_t expected = ticks_from_centiseconds( 2002, default_interval_per_tick );
 
-			// both runs arrive: the WR's splits from the board, the player's time and demo.
+			// asked for side by side, as neither fetch may cancel the other.
 			char       demo[ 512 ]{ };
-			const bool fetched = wait_until( rig.m_boards, [ & ] {
-				const std::size_t wr  = run_splits( rig.m_boards, "sp_a2_ricochet", timer::comparison_t::world_record,
-				                                    wr_ticks, wr_splits, 8 );
-				const std::size_t own = run_splits( rig.m_boards, "sp_a2_ricochet", timer::comparison_t::personal_best,
-				                                    own_ticks, own_splits, 8 );
-
-				return wr == 4 && own == 0 && own_ticks == expected &&
-				       rig.m_boards.run_demo( "sp_a2_ricochet", timer::comparison_t::personal_best, robot_t::none, demo,
-				                              sizeof( demo ) ) == boards::run_status_t::ready;
-			} );
+			const bool fetched = wait_until( rig.m_boards, [ & ] { return both_runs_arrived( rig, demo ); } );
 			const bool demo_ok = fetched && std::filesystem::exists( std::filesystem::u8path( demo ) ) &&
 			                     rig.m_network.m_urls.find( "/changelog/7002/segments" ) != std::string::npos &&
 			                     rig.m_network.m_urls.find( "/demos/502/file" ) != std::string::npos;
@@ -884,6 +892,8 @@ namespace p2sr::tests {
 			                                       wr_demo, sizeof( wr_demo ) ) == boards::run_status_t::unknown;
 
 			// someone not on the board has no run there.
+			split_t      own_splits[ 8 ]{ };
+			std::int32_t own_ticks{ };
 			rig.m_boards.set_steam_id( 99999ULL );
 			const bool none = run_splits( rig.m_boards, "sp_a2_ricochet", timer::comparison_t::personal_best, own_ticks,
 			                              own_splits, 8 ) == 0 &&

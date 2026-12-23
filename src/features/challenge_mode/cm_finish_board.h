@@ -80,10 +80,9 @@ namespace p2sr::cm {
 	finish_board_row_t finish_row( const finish_place_t&                            place,
 	                               const std::vector< leaderboard::board_entry_t >& entries, std::int32_t pb ) noexcept;
 
-	// the sparkline of a chamber's PB history (records newest first, as
-	// merge_history gives them): one bar per PB, oldest first, as tall (in
-	// percent of the sparkline) as its time against the others, with the time, the
-	// newest one marked. returns the bar count.
+	// the sparkline of a chamber's PB history (records newest first, as merge_history gives them): one bar per PB,
+	// oldest first, as tall (in percent of the sparkline) as its time against the others, with the time, the newest
+	// one marked. returns the bar count.
 	std::size_t build_pb_bars( const pb_record_t* records, std::size_t count, finish_bar_t* bars,
 	                           std::size_t capacity ) noexcept;
 

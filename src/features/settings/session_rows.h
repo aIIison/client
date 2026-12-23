@@ -197,10 +197,9 @@ namespace p2sr::settings {
 		// edits never reach the saved value. A change is saved once.
 		void start( );
 
-		// whether the client is in a coop session (its coop role, which a
-		// level change or restart keeps). joining or leaving one (disconnect,
-		// Exit to menu, the partner's return to the lobby) sets the Coop
-		// section's session rows back to their defaults.
+		// whether the client is in a coop session (its coop role, which a level change or restart keeps). joining or
+		// leaving one (disconnect, Exit to menu, the partner's return to the lobby) sets the Coop section's session
+		// rows back to their defaults.
 		void coop( bool in_session );
 
 		// where a row's stand-in is applied from a place that also stands in

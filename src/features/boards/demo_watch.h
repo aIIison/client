@@ -7,11 +7,9 @@
 #include <string>
 #include <vector>
 
-// watching a demo from a screen and coming back to it: plays the demo, waits
-// while it plays, and calls the screen back a frame after the game reached its
-// menu again. A list of demos (a fullgame run's, one per level) plays as one
-// watch: each that plays to its own end starts the next. It listens to frames
-// only while it waits. Everything on the game thread.
+// plays a demo from a screen and calls the screen back a frame after the game reached its menu again. a list of demos
+// (a fullgame run's, one per level) plays as one watch: each that plays to its own end starts the next. it listens to
+// frames only while it waits. game thread only.
 namespace p2sr::boards {
 	class DemoWatch {
 	public:
@@ -30,10 +28,9 @@ namespace p2sr::boards {
 			void ( *m_back )( void* context );
 			void* m_context;
 
-			// how many demos played to their stop frame (EngineBridge::
-			// demo_ends): a list's demo goes on to the next only when this
-			// moved while it played; any other stop is the player leaving.
-			// null: a list's demo that stops ends the list.
+			// how many demos played to their stop frame (EngineBridge:: demo_ends): a list's demo goes on to the next
+			// only when this moved while it played; any other stop is the player leaving. null: a list's demo that
+			// stops ends the list.
 			std::uint32_t ( *m_demo_ends )( void* context ){ };
 		};
 
@@ -63,10 +60,9 @@ namespace p2sr::boards {
 			return m_list.size( );
 		}
 
-		// the player picks the list's demo index (Previous, Next, the map
-		// selector). the demo it replaces neither moves the list on nor ends it,
-		// and list_index turns to index once that demo is gone.
-		// false when no list plays or index didn't play.
+		// the player picks the list's demo index (Previous, Next, the map selector). the demo it replaces neither
+		// moves the list on nor ends it, and list_index turns to index once that demo is gone. false when no list
+		// plays or index didn't play.
 		bool jump( std::size_t index );
 
 		// another demo takes over from the one that plays: the wait starts anew.

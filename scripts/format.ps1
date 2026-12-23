@@ -1,6 +1,6 @@
 #!/usr/bin/env pwsh
-# Formats the C++ with clang-format 19.1.5; -Check changes nothing and fails on a difference or a line over
-# 120 columns.
+# Formats the C++ with clang-format 19.1.5; -Check changes nothing and fails on a difference, a line over
+# 120 columns or a place that breaks docs/style.md (scripts/check_style.py).
 #
 #   pwsh scripts/format.ps1 [-Check]
 param(
@@ -38,14 +38,8 @@ if (-not $clangFormatPath) {
 $roots = 'src', 'sdk', 'tests', 'tools', 'examples' |
     ForEach-Object { Join-Path $repo $_ } |
     Where-Object { Test-Path -LiteralPath $_ }
-# left as they are while another branch works in them; delete the list once it is merged.
-$skip = 'src/core/client', 'src/fixes/fixes.cpp', 'src/fixes/fps/queued_frames.', 'src/os/snapshot_memory_linux.cpp'
 $files = @(Get-ChildItem $roots -Recurse -File |
-    Where-Object { $_.Extension -in '.c', '.cpp', '.hpp', '.h' } |
-    Where-Object {
-        $path = $_.FullName.Substring($repo.Length + 1).Replace('\', '/')
-        -not ($skip | Where-Object { $path.StartsWith($_) })
-    })
+    Where-Object { $_.Extension -in '.c', '.cpp', '.hpp', '.h' })
 if (-not $files) { return }
 
 # in batches: all paths together are longer than a Windows command line.
@@ -86,4 +80,10 @@ if ($Check) {
         }
     }
     if ($long) { throw "lines over 120 columns:`n$($long -join "`n")" }
+
+    # the rules of docs/style.md that a machine can judge.
+    $python = Get-Command python, python3 -ErrorAction SilentlyContinue | Select-Object -First 1
+    if (-not $python) { throw 'python was not found; scripts/check_style.py needs it.' }
+    & $python.Source (Join-Path $PSScriptRoot 'check_style.py')
+    if ($LASTEXITCODE -ne 0) { throw 'the code breaks docs/style.md (the places are above)' }
 }

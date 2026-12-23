@@ -170,10 +170,9 @@ namespace p2sr::hud {
 	void Hud::update_timer( ) {
 		const timer::Timer& timer = *m_sources.m_timer;
 
-		// splits, a state change or a new comparison (or a map change) work
-		// the splits out again; the ticks alone never do. the partner's PB
-		// comes with the run's start and splits, but the host may learn it
-		// from the guest's setting only later.
+		// splits, a state change or a new comparison (or a map change) work the splits out again; the ticks alone
+		// never do. the partner's PB comes with the run's start and splits, but the host may learn it from the guest's
+		// setting only later.
 		const auto          timer_state    = static_cast< std::int32_t >( timer.state( ) );
 		const std::int32_t  partner_pb     = m_sources.m_link ? m_sources.m_link->partner_pb_ticks( ) : no_time;
 		const std::uint32_t route_revision = m_sources.m_triggers ? m_sources.m_triggers->revision( ) : 0;
@@ -394,10 +393,9 @@ namespace p2sr::hud {
 		show_splits( );
 	}
 
-	// one row: a split this attempt reached (live_index below reached_count( ))
-	// or one ahead, against the comparison's split of the same name (reference).
-	// a row the comparison never reached, for either player, shows only once
-	// this attempt reaches it.
+	// one row: a split this attempt reached (live_index below reached_count( )) or one ahead, against the comparison's
+	// split of the same name (reference). a row the comparison never reached, for either player, shows only once this
+	// attempt reaches it.
 	void Hud::add_split_row( const char* name, std::size_t live_index, const split_t* reference, bool compare_timed ) {
 		if( m_row_count == max_splits )
 			return;

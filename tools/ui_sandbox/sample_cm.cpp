@@ -32,10 +32,9 @@ namespace p2sr::sandbox {
 	};
 
 	namespace {
-		// chapter 1, Incinerator and a coop chamber, as the public boards had
-		// them (2026-12): the WR and its runner, and the board's time at the
-		// player's rank plus 40, where the sample board ends. the player's PB,
-		// attempts and rank are made up but where such a PB ranks; 0 for none.
+		// chapter 1, Incinerator and a coop chamber, as the public boards had them (2026-12): the WR and its runner,
+		// and the board's time at the player's rank plus 40, where the sample board ends. the player's PB, attempts
+		// and rank are made up but where such a PB ranks; 0 for none.
 		constexpr sample_chamber_t chambers[]{
 		    { "sp_a1_intro1", 346.95, 344.73, "MilkyFrenchToast", 347.36, 23, 146 },
 		    { "sp_a1_intro2", 25.45, 23.63, "i spider", 25.93, 211, 81 },
@@ -449,10 +448,9 @@ namespace p2sr::sandbox {
 		return m_boards.lookup( map, entry );
 	}
 
-	// each chamber's board: the real WR first, made-up runners spread up to
-	// the board's time over 500 places (or 40 below the player), quickly at
-	// first as on the real boards, and the player at their rank with their
-	// PB. 500 runs show the row window scrolling a whole board.
+	// each chamber's board: the real WR first, made-up runners spread up to the board's time over 500 places (or 40
+	// below the player), quickly at first as on the real boards, and the player at their rank with their PB. 500 runs
+	// show the row window scrolling a whole board.
 	void SampleChambers::fill_boards( bool own_times ) {
 		for( const sample_chamber_t& chamber : chambers )
 			fill_board( chamber );

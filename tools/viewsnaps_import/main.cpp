@@ -8,9 +8,8 @@
 #include <vector>
 
 // viewsnaps_import <srconfigs viewsnap.cfg> <out folder> <commit> <committed at>: converts srconfigs' routes into the
-// base set the client ships (src/features/viewsnaps/base, docs/viewsnaps-plan.md), as the online update does from a
-// newer commit. <commit> is 40 hex digits, <committed at> its committer date in unix seconds. test_viewsnaps checks
-// the shipped files are exactly what this makes of tests/fixtures/sar_import/srconfigs/srconfigs/viewsnap.cfg.
+// base set the client ships, as the online update does from a newer commit. <commit> is 40 hex digits, <committed at>
+// its committer date in unix seconds. test_viewsnaps checks the shipped files.
 int main( int count, char** arguments ) {
 	using namespace p2sr;
 

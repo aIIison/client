@@ -189,10 +189,9 @@ namespace p2sr::ghost {
 			job.m_error = job.m_path + ": the ghost is for " + job.m_header.m_map + "; it is ignored";
 	}
 
-	// a board run's demo on the run's own clock, as the board run's splits
-	// (demos::read_run_positions): a single player run from where its timer
-	// started, a coop run on its commands' ticks. the other
-	// robot's demo of a coop run never races: it isn't the player's track.
+	// a board run's demo on the run's own clock, as the board run's splits (demos::read_run_positions): a single
+	// player run from where its timer started, a coop run on its commands' ticks. the other robot's demo of a coop run
+	// never races: it isn't the player's track.
 	void Ghost::read_demo( job_t& job ) {
 		const std::string unreadable = std::string{ "the " } + race_label( job.m_race ) +
 		                               "'s demo couldn't be read for the ghost";
@@ -486,10 +485,9 @@ namespace p2sr::ghost {
 		if( robot != m_robot )
 			set_robot( robot );
 
-		// which run races: worked out again only when the timer's comparison
-		// or PB or a board demo moved. a ghost racing now keeps racing to the
-		// end of the attempt; one still missing (its demo was downloading)
-		// joins the attempt as soon as it is there.
+		// which run races: worked out again only when the timer's comparison or PB or a board demo moved. a ghost
+		// racing now keeps racing to the end of the attempt; one still missing (its demo was downloading) joins the
+		// attempt as soon as it is there.
 		const std::uint32_t board_revision =
 		    m_sources.m_board_revision ? m_sources.m_board_revision( m_sources.m_context ) : 0;
 		const std::uint32_t timer_revision = m_sources.m_timer ? m_sources.m_timer->revision( ) : 0;

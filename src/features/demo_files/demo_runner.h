@@ -8,9 +8,8 @@
 #include <string>
 #include <vector>
 
-// a run on its own clock in a Portal 2 demo: the challenge mode timer that
-// the board's time is read from, the recording player's crouch, and the run's
-// positions (read_run_positions). docs/re/demo_playback.md ("The run's own
+// a run on its own clock in a Portal 2 demo: the challenge mode timer that the board's time is read from, the
+// recording player's crouch, and the run's positions (read_run_positions). docs/re/demo_playback.md ("The run's own
 // timer and crouch in a demo") has what each holds.
 namespace p2sr::demos {
 	// -- each packet's state --

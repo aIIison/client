@@ -444,10 +444,8 @@ namespace p2sr::hud {
 			push( "partner_orange" );
 	}
 
-	// a watched challenge mode demo shows the challenge mode HUD
-	// as the live run did. during playback only the watched run says so:
-	// the game's challenge mode flag is the player's own session's, and a
-	// fullgame run's demo isn't one.
+	// a watched challenge mode demo shows the challenge mode HUD as the live run did. during playback only the watched
+	// run says so: the game's challenge mode flag is the player's own session's, and a fullgame run's demo isn't one.
 	void Hud::follow_challenge_mode( const game_state_t& state ) {
 		const bool watched        = m_sources.m_timer && m_sources.m_timer->watching( );
 		const bool challenge_mode = state.m_demo_playback ? watched : state.m_challenge_mode;

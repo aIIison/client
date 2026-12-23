@@ -49,11 +49,9 @@ namespace p2sr::sar_import {
 	// whether a condition asks where the player is: a map, coop, challenge mode, a srconfigs category.
 	bool names_place( const condition_node_t& condition ) noexcept;
 
-	// where a condition holds, when it only says where the player is, for
-	// sar_on_load rules: the maps it names (any of them), the place bits
-	// (row_conditions.h) that must hold too, and a srconfigs category it
-	// names. false when it says more than that: a test on an svar the import
-	// can't follow, same_map, two places that can't be one condition.
+	// where a condition holds, when it only says where the player is, for sar_on_load rules: the maps it names (any of
+	// them), the place bits (row_conditions.h) that must hold too, and a srconfigs category. false when it says more:
+	// an svar the import can't follow, same_map, or two places that can't be one.
 	struct scope_t {
 		std::vector< std::string > m_maps;  // empty: any map
 		settings::condition_t      m_where{ settings::only_in::anywhere };

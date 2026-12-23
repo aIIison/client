@@ -14,11 +14,9 @@
 
 namespace p2sr {
 
-	// partner_view_fps: renders the co-op partner's view at most N times per second and redraws the last picture in
-	// between (docs/performance.md, "Partner view cap").
-	//
-	// the view may be a held +remote_view or the other half of a local split screen; the engine runs a complete second
-	// RenderView for it every frame. the view being controlled always renders.
+	// partner_view_fps: renders the co-op partner's view (+remote_view, or the other half of a local split screen) at
+	// most N times per second and redraws the last picture in between (docs/performance.md, "Partner view cap"). stock
+	// runs a complete RenderView for it every frame. the controlled view always renders.
 	class PartnerView {
 	public:
 		~PartnerView( );

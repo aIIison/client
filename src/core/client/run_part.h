@@ -44,10 +44,9 @@ namespace p2sr {
 		// a level started: the map start_map loaded gets its challenge mode switch.
 		void level_started( const char* map );
 
-		// start an official map, in challenge mode or not: the menu's Continue,
-		// the CM browser, a fullgame New game and chapter, and the Practice
-		// screen. false for a map that isn't official (or without challenge mode,
-		// for challenge), or before the engine is up.
+		// start an official map, in challenge mode or not: the menu's Continue, the CM browser, a fullgame New game
+		// and chapter, and the Practice screen. false for a map that isn't official (or without challenge mode, for
+		// challenge), or before the engine is up.
 		bool start_map( const char* map, bool challenge );
 
 		// a chamber in challenge mode: the menu's Continue, the CM browser's
