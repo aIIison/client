@@ -371,6 +371,36 @@ namespace p2sr::tests {
 			return !timer.level_end( 900 ).m_stopped;
 		}
 
+		// a chamber ends at its flags or at the level's exit, whichever comes first, and only once.
+		bool test_cm_timer_exit( ) {
+			constexpr float interval = 1.0f / 60.0f;
+
+			// only the exit's own input ends a level.
+			const bool exit   = ends_level( "portal_stats_controller", "OnLevelEnd" );
+			const bool start  = ends_level( "portal_stats_controller", "OnLevelStart" );
+			const bool relay  = ends_level( "logic_relay", "OnLevelEnd" );
+			const bool no_one = ends_level( nullptr, "OnLevelEnd" ) || ends_level( "portal_stats_controller", nullptr );
+			if( !exit || start || relay || no_one )
+				return false;
+
+			// a hundred ticks to the first end, sixty more to the second.
+			CmTimerTracker timer;
+			timer.sample( true, interval, 201, interval );
+			const cm_timer_change_t first = timer.finish( 100.0f * interval, 300, interval );
+			timer.sample( true, 160.0f * interval, 360, interval );
+			const cm_timer_change_t second = timer.finish( 160.0f * interval, 360, interval );
+			const cm_timer_change_t left   = timer.level_end( 660 );
+			if( !first.m_finished || first.m_ticks != 100 || second.m_stopped || left.m_stopped )
+				return false;
+
+			// a level left before either end isn't finished, and an end that comes after that changes nothing.
+			timer.sample( true, interval, 701, interval );
+			const cm_timer_change_t quit = timer.level_end( 750 );
+			const cm_timer_change_t late = timer.finish( 50.0f * interval, 751, interval );
+
+			return quit.m_stopped && !quit.m_finished && !late.m_stopped;
+		}
+
 		// a reset stops the attempt unfinished and starts the next; a level
 		// end mid-attempt stops it unfinished.
 		bool test_cm_timer_reset( ) {
@@ -863,6 +893,7 @@ namespace p2sr::tests {
 		    { "cm_end_flags", test_cm_end_flags },
 		    { "client_buttons", test_client_buttons },
 		    { "cm_timer", test_cm_timer },
+		    { "cm_timer_exit", test_cm_timer_exit },
 		    { "cm_timer_reset", test_cm_timer_reset },
 		    { "cm timer host load", test_cm_timer_host_load },
 		    { "cm_timer_finish_ticks", test_cm_timer_finish_ticks },

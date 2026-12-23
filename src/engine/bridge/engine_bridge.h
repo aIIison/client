@@ -685,6 +685,7 @@ namespace p2sr {
 		                                                   void* activator, void* caller, const sdk::variant_t* value,
 		                                                   int output );
 		static void report_input( sdk::CBaseEntity* self, const char* input, const sdk::variant_t& value );
+		static void finish_at_exit( sdk::CBaseEntity* self, const char* input );
 		static void P2SR_THISCALL_HOOK CoopStart( void* self P2SR_EDX );
 
 		// the wait for a run's start goes by at ten times the speed.
@@ -832,7 +833,7 @@ namespace p2sr {
 		void        sample_crouch_fly( std::int32_t number, sdk::CBasePlayer* player, std::int32_t tick );
 		void        apply_cm_timer( const cm_timer_change_t& change );
 
-		// whether the run ends as player touches the end flags, and its timer's stop.
+		// whether the run ends as player reaches the end flags or the exit, and its timer's stop.
 		bool run_ended( std::int32_t player ) const noexcept;
 		void finish_cm_timer( );
 
