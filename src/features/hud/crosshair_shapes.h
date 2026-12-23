@@ -4,13 +4,10 @@
 #include <cstddef>
 #include <cstdint>
 
-// the custom crosshair and quickhud's shapes: lists of axis-aligned
-// rects around the screen's centre pixel, which the overlay draws
-// (engine/world/world_draw.h, add_screen_rect) and the settings' preview
-// rasterizes. Sizes are pixels and may be fractions of one: drawn
-// smoothly, a rect's edge pixels show as much as it covers of them; with
-// Point scaling every length is rounded to whole pixels first. Whole sizes
-// draw the same either way. Pure, for the tests.
+// the custom crosshair and quickhud's shapes: lists of rects around the screen's
+// centre pixel, which the overlay draws (WorldDraw::add_screen_rect) and the
+// settings' preview rasterizes. sizes are pixels and may be fractions of one: a
+// rect's edge pixels show as much as it covers of them. pure, for the tests.
 namespace p2sr::crosshair {
 	// one rect: x and y its top-left corner in pixels from the centre pixel
 	// (which covers 0 to 1), width and height in pixels, its colour
@@ -89,9 +86,10 @@ namespace p2sr::crosshair {
 		bool m_placed[ 2 ]{ };
 
 		bool operator==( const quickhud_state_t& other ) const noexcept {
-			return m_held == other.m_held && m_can_fire[ 0 ] == other.m_can_fire[ 0 ] &&
-			       m_can_fire[ 1 ] == other.m_can_fire[ 1 ] && m_placed[ 0 ] == other.m_placed[ 0 ] &&
-			       m_placed[ 1 ] == other.m_placed[ 1 ];
+			const bool same_blue   = m_can_fire[ 0 ] == other.m_can_fire[ 0 ] && m_placed[ 0 ] == other.m_placed[ 0 ];
+			const bool same_orange = m_can_fire[ 1 ] == other.m_can_fire[ 1 ] && m_placed[ 1 ] == other.m_placed[ 1 ];
+
+			return m_held == other.m_held && same_blue && same_orange;
 		}
 
 		bool operator!=( const quickhud_state_t& other ) const noexcept {
@@ -126,6 +124,13 @@ namespace p2sr::crosshair {
 
 	// the colour with its alpha replaced: 0 to 255.
 	std::uint32_t with_alpha( std::uint32_t colour, std::int32_t alpha ) noexcept;
+
+	// where a pixel starts in an RGBA image width pixels wide.
+	inline std::size_t pixel_offset( std::int32_t x, std::int32_t y, std::int32_t width ) noexcept {
+		return ( static_cast< std::size_t >( y ) * static_cast< std::size_t >( width ) +
+		         static_cast< std::size_t >( x ) ) *
+		       4;
+	}
 
 	// rects drawn over rgba (side by side pixels, straight alpha, rows top
 	// first), the centre pixel at side / 2 each way, a pixel a rect covers

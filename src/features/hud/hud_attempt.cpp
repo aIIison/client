@@ -24,14 +24,17 @@ namespace p2sr::hud {
 		if( !rows || ( !splits && split_count ) )
 			return 0;
 
+		// how many segments had a reset? the last of those ends the list.
 		// without splits and without a reset past one, there is one segment.
 		std::size_t used = counts.m_resets.size( );
 		while( used > 0 && counts.m_resets[ used - 1 ] == 0 )
 			--used;
 
+		// without splits and without a reset past one, there is one segment.
 		if( split_count == 0 && used <= 1 )
 			return 0;
 
+		// a row for each segment with resets.
 		std::size_t count{ };
 		for( std::size_t segment = 0; segment < used && count < capacity; ++segment ) {
 			if( counts.m_resets[ segment ] == 0 )
@@ -39,6 +42,7 @@ namespace p2sr::hud {
 
 			reset_row_t& row = rows[ count++ ];
 
+			// named after the split it leads to.
 			if( segment < split_count )
 				copy_text( row.m_name, splits[ segment ].m_name );
 			else if( segment == split_count && split_count > 0 )
@@ -56,6 +60,7 @@ namespace p2sr::hud {
 		if( !buffer || size == 0 )
 			return 0;
 
+		// no attempt yet.
 		if( counts.m_attempts == 0 ) {
 			copy_text( buffer, size, display::missing_text );
 			return std::strlen( buffer );
@@ -88,6 +93,8 @@ namespace p2sr::hud {
 
 	void Hud::refresh_attempts( ) {
 		const attempts::SessionStats* session = m_sources.m_attempts;
+
+		// what is shown is as new as the session.
 		if( session )
 			m_attempts_revision = session->revision( );
 
@@ -111,13 +118,15 @@ namespace p2sr::hud {
 		const attempts::chamber_session_t  none{ };
 		const attempts::chamber_session_t* found   = session ? session->chamber( map, m_practice_mode ) : nullptr;
 		const attempts::chamber_session_t& chamber = found ? *found : none;
+		const attempts::attempt_counts_t&  counts  = chamber.m_counts;
 		display::format_time( chamber.m_best_ticks, m_session_best, sizeof( m_session_best ),
 		                      m_sources.m_timer->interval_per_tick( ) );
-		format_finished( chamber.m_counts, m_finished, sizeof( m_finished ) );
-		m_resets          = static_cast< std::int32_t >( chamber.m_counts.m_attempts - chamber.m_counts.m_finished );
-		m_reset_row_count = hud::reset_rows( chamber.m_counts, splits.data( ), split_count, m_reset_rows.data( ),
+		format_finished( counts, m_finished, sizeof( m_finished ) );
+		m_resets          = static_cast< std::int32_t >( counts.m_attempts - counts.m_finished );
+		m_reset_row_count = hud::reset_rows( counts, splits.data( ), split_count, m_reset_rows.data( ),
 		                                     m_reset_rows.size( ) );
 
+		// show it all.
 		if( m_model != invalid_model ) {
 			push( "attempt" );
 			push( "session_best" );

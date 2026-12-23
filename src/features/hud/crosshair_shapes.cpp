@@ -40,6 +40,7 @@ namespace p2sr::crosshair {
 		// with alpha is even all round.
 		void add_frame( rect_list_t& out, float x, float y, float width, float height, float border, scaling_t scaling,
 		                std::uint32_t colour, std::uint32_t key ) noexcept {
+			// too small for a hole in it: filled.
 			border = std::min( { border, half( width, scaling ), half( height, scaling ) } );
 			if( border <= 0.0f ) {
 				add_rect( out, x, y, width, height, colour, key );
@@ -50,6 +51,28 @@ namespace p2sr::crosshair {
 			add_rect( out, x, y + height - border, width, border, colour, key + 1 );
 			add_rect( out, x, y + border, border, height - 2 * border, colour, key + 2 );
 			add_rect( out, x + width - border, y + border, border, height - 2 * border, colour, key + 3 );
+		}
+
+		// how much of the pixel at a whole coordinate a rect covers along one axis.
+		float covered( std::int32_t at, float from, float to ) noexcept {
+			const float start = std::max( static_cast< float >( at ), from );
+			const float end   = std::min( static_cast< float >( at + 1 ), to );
+
+			return std::max( end - start, 0.0f );
+		}
+
+		// a colour over one pixel of the image, both straight alpha.
+		void blend_colour( std::uint8_t* pixel, const float ( &colour )[ 3 ], float alpha ) noexcept {
+			const float below = static_cast< float >( pixel[ 3 ] ) / 255.0f;
+			const float shown = alpha + below * ( 1.0f - alpha );
+
+			for( int channel = 0; channel < 3; ++channel ) {
+				const float under = static_cast< float >( pixel[ channel ] ) * below * ( 1.0f - alpha );
+				const float value = ( colour[ channel ] * alpha + under ) / shown;
+				pixel[ channel ]  = static_cast< std::uint8_t >( std::lround( std::clamp( value, 0.0f, 255.0f ) ) );
+			}
+
+			pixel[ 3 ] = static_cast< std::uint8_t >( std::lround( shown * 255.0f ) );
 		}
 	}
 
@@ -80,22 +103,22 @@ namespace p2sr::crosshair {
 	void crosshair_rects( const crosshair_options_t& options, float scale, rect_list_t& out ) noexcept {
 		out.m_count = 0;
 
+		// the sizes on the screen.
 		const scaling_t scaling   = options.m_scaling;
 		const float     size      = scaled_length( options.m_size, scale, scaling );
 		const float     gap       = scaled_length( options.m_gap, scale, scaling, 0 );
-		const float     thickness = scaling == scaling_t::point
-		                                ? std::max( scaled_length( options.m_thickness, scale, scaling ), 1.0f )
-		                                : scaled_length( options.m_thickness, scale, scaling );
 		const float     outline   = scaled_length( options.m_outline, scale, scaling );
+		float           thickness = scaled_length( options.m_thickness, scale, scaling );
+
+		if( scaling == scaling_t::point )
+			thickness = std::max( thickness, 1.0f );
 
 		if( !( thickness > 0.0f ) )
 			return;
 
-		// the centre block, thickness wide, on the centre pixel: round its
-		// middle when the thickness rounded up is odd, round its top-left
-		// corner when even, so whole sizes stay on whole pixels and a
-		// fraction below one stays inside the centre pixel; the arms keep
-		// gap pixels from it on every side.
+		// the centre block, thickness wide: round the centre pixel's middle when the
+		// thickness rounded up is odd, round its top-left corner when even, so whole
+		// sizes stay on whole pixels. the arms keep gap pixels from it.
 		const float middle = static_cast< std::int32_t >( std::ceil( thickness ) ) % 2 == 1 ? 0.5f : 0.0f;
 		const float near   = middle - thickness * 0.5f;
 		const float far    = near + thickness;
@@ -105,16 +128,20 @@ namespace p2sr::crosshair {
 			bool  m_shown;
 		};
 
-		const bool   arms = options.m_style != crosshair_style_t::dot && size > 0.0f;
+		// which parts does the style have?
+		const bool arms    = options.m_style != crosshair_style_t::dot && size > 0.0f;
+		const bool top_arm = arms && options.m_style != crosshair_style_t::t_shape;
+		const bool dot     = options.m_centre_dot || options.m_style == crosshair_style_t::dot;
+
 		const part_t parts[]{
-		    { near - gap - size, near, size, thickness, arms },  // left
-		    { far + gap, near, size, thickness, arms },          // right
-		    { near, near - gap - size, thickness, size, arms && options.m_style != crosshair_style_t::t_shape },  // top
-		    { near, far + gap, thickness, size, arms },  // bottom
-		    { near, near, thickness, thickness, options.m_centre_dot || options.m_style == crosshair_style_t::dot },
+		    { near - gap - size, near, size, thickness, arms },     // left
+		    { far + gap, near, size, thickness, arms },             // right
+		    { near, near - gap - size, thickness, size, top_arm },  // top
+		    { near, far + gap, thickness, size, arms },             // bottom
+		    { near, near, thickness, thickness, dot },
 		};
 
-		// black, as opaque as the crosshair.
+		// the outline first: black, as opaque as the crosshair.
 		const std::uint32_t edge = options.m_colour & 0xFF000000u;
 
 		if( outline > 0.0f && alpha_of( options.m_colour ) != 0 ) {
@@ -126,6 +153,7 @@ namespace p2sr::crosshair {
 			}
 		}
 
+		// the parts over it.
 		for( std::uint32_t index = 0; index < std::size( parts ); ++index ) {
 			const part_t& part = parts[ index ];
 			if( part.m_shown )
@@ -138,9 +166,11 @@ namespace p2sr::crosshair {
 	                     rect_list_t& out ) noexcept {
 		out.m_count = 0;
 
+		// hidden, or no gun to show.
 		if( options.m_hidden || !state.m_held )
 			return;
 
+		// the sizes on the screen.
 		const scaling_t scaling   = options.m_scaling;
 		const float     reach     = scaled_length( quickhud_reach, scale, scaling );
 		const float     height    = scaled_length( quickhud_height, scale, scaling );
@@ -155,20 +185,21 @@ namespace p2sr::crosshair {
 			if( !state.m_can_fire[ side ] )
 				continue;
 
+			// a portal the gun can fire: which side, colour and state?
 			const bool          placed = state.m_placed[ side ];
 			const bool          left   = side == 0;
 			const std::uint32_t colour = left ? options.m_blue : options.m_orange;
 			const std::uint32_t key    = quickhud_key + static_cast< std::uint32_t >( side ) * side_keys;
 
-			// a side's shape, width wide, from the centre pixel's side out:
-			// its left edge.
+			// where a shape this wide starts, on its side of the centre pixel.
 			const auto from = [ & ]( float width ) { return left ? -reach - width : reach + 1.0f; };
 
 			switch( options.m_style ) {
 			case quickhud_style_t::brackets: {
-				const std::uint32_t shown =
-				    placed ? colour : with_alpha( colour, static_cast< std::int32_t >( alpha_of( colour ) / 3 ) );
-				const float x = from( thickness );
+				// an unplaced portal's bracket is a third as opaque.
+				const auto          faint = static_cast< std::int32_t >( alpha_of( colour ) / 3 );
+				const std::uint32_t shown = placed ? colour : with_alpha( colour, faint );
+				const float         x     = from( thickness );
 
 				// the ticks point in, toward the centre.
 				const float tick_x = left ? x : x + thickness - tick;
@@ -220,51 +251,30 @@ namespace p2sr::crosshair {
 
 		for( std::size_t index = 0; index < rects.m_count; ++index ) {
 			const rect_t& rect = rects.m_rects[ index ];
-			const float x0 = rect.m_x + static_cast< float >( centre ), y0 = rect.m_y + static_cast< float >( centre );
-			const float x1 = x0 + rect.m_width, y1 = y0 + rect.m_height;
+			const float   x0   = rect.m_x + static_cast< float >( centre );
+			const float   y0   = rect.m_y + static_cast< float >( centre );
+			const float   x1   = x0 + rect.m_width;
+			const float   y1   = y0 + rect.m_height;
+
+			// the pixels it touches, inside the image.
 			const std::int32_t left   = std::max( static_cast< std::int32_t >( std::floor( x0 ) ), 0 );
 			const std::int32_t top    = std::max( static_cast< std::int32_t >( std::floor( y0 ) ), 0 );
 			const std::int32_t right  = std::min( static_cast< std::int32_t >( std::ceil( x1 ) ), side );
 			const std::int32_t bottom = std::min( static_cast< std::int32_t >( std::ceil( y1 ) ), side );
 
-			// how much of the pixel at a whole coordinate the rect covers along one axis.
-			const auto covered = []( std::int32_t at, float from, float to ) {
-				return std::max( std::min( static_cast< float >( at + 1 ), to ) -
-				                     std::max( static_cast< float >( at ), from ),
-				                 0.0f );
+			const float rect_alpha = static_cast< float >( alpha_of( rect.m_colour ) ) / 255.0f;
+			const float colour[ 3 ]{
+			    static_cast< float >( rect.m_colour >> 16 & 0xFF ),
+			    static_cast< float >( rect.m_colour >> 8 & 0xFF ),
+			    static_cast< float >( rect.m_colour & 0xFF ),
 			};
 
-			const float rect_alpha = static_cast< float >( alpha_of( rect.m_colour ) ) / 255.0f;
-			const float source[ 3 ]{ static_cast< float >( rect.m_colour >> 16 & 0xFF ),
-			                         static_cast< float >( rect.m_colour >> 8 & 0xFF ),
-			                         static_cast< float >( rect.m_colour & 0xFF ) };
-
+			// a pixel it covers in part shows that part of its alpha.
 			for( std::int32_t y = top; y < bottom; ++y ) {
 				for( std::int32_t x = left; x < right; ++x ) {
-					const float source_alpha = rect_alpha * covered( x, x0, x1 ) * covered( y, y0, y1 );
-					if( source_alpha <= 0.0f )
-						continue;
-
-					std::uint8_t* pixel = rgba +
-					                      ( static_cast< std::size_t >( y ) * static_cast< std::size_t >( side ) +
-					                        static_cast< std::size_t >( x ) ) *
-					                          4;
-					const float dest_alpha = static_cast< float >( pixel[ 3 ] ) / 255.0f;
-
-					const float alpha = source_alpha + dest_alpha * ( 1.0f - source_alpha );
-					if( alpha <= 0.0f )
-						continue;
-
-					for( int channel = 0; channel < 3; ++channel ) {
-						const float value =
-						    ( source[ channel ] * source_alpha +
-						      static_cast< float >( pixel[ channel ] ) * dest_alpha * ( 1.0f - source_alpha ) ) /
-						    alpha;
-						pixel[ channel ] =
-						    static_cast< std::uint8_t >( std::lround( std::clamp( value, 0.0f, 255.0f ) ) );
-					}
-
-					pixel[ 3 ] = static_cast< std::uint8_t >( std::lround( alpha * 255.0f ) );
+					const float alpha = rect_alpha * covered( x, x0, x1 ) * covered( y, y0, y1 );
+					if( alpha > 0.0f )
+						blend_colour( rgba + pixel_offset( x, y, side ), colour, alpha );
 				}
 			}
 		}

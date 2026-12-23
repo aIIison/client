@@ -99,6 +99,65 @@ namespace p2sr::hud {
 			}
 		}
 
+		// the parent's member when it is an object; null for anything else.
+		const json::value_t* object_member( const json::value_t& parent, const char* key ) {
+			const json::value_t* found = json::member( parent, key );
+			return found && found->m_type == json::type_t::object ? found : nullptr;
+		}
+
+		// a layout's elements as they are; what isn't an object is skipped.
+		void read_elements( const json::value_t& layout, stored_layout_t& stored ) {
+			const json::value_t* elements = object_member( layout, "elements" );
+			if( !elements )
+				return;
+
+			for( std::size_t index = 0; index < elements->m_items.size( ); ++index ) {
+				if( elements->m_items[ index ].m_type != json::type_t::object )
+					continue;
+
+				stored.m_ids.push_back( elements->m_keys[ index ] );
+				stored.m_fields.push_back( elements->m_items[ index ] );
+			}
+		}
+
+		// one layout's name and elements, each only when there is one.
+		void write_layout( json::writer_t& writer, const stored_layout_t& layout ) {
+			writer.begin_object( );
+
+			if( !layout.m_name.empty( ) )
+				writer.member( "name", layout.m_name );
+
+			if( !layout.m_ids.empty( ) ) {
+				writer.key( "elements" );
+				writer.begin_object( );
+
+				for( std::size_t index = 0; index < layout.m_ids.size( ) && index < layout.m_fields.size( ); ++index ) {
+					writer.key( layout.m_ids[ index ] );
+					write_value( writer, layout.m_fields[ index ] );
+				}
+
+				writer.end_object( );
+			}
+
+			writer.end_object( );
+		}
+
+		// an option's value: a toggle's true or false, a choice's id, a number itself; -1 for anything else.
+		std::int32_t read_option( const option_t& option, const json::value_t& value ) {
+			if( option.m_type == option_type_t::toggle && value.m_type == json::type_t::boolean )
+				return value.m_boolean ? 1 : 0;
+
+			if( option.m_type == option_type_t::choice && value.m_type == json::type_t::string )
+				return find_choice( option, value.m_text );
+
+			const bool whole = value.m_type == json::type_t::number && value.m_integral;
+			if( option.m_type != option_type_t::number || !whole )
+				return -1;
+
+			const bool fits = value.m_integer >= INT32_MIN && value.m_integer <= INT32_MAX;
+			return fits ? static_cast< std::int32_t >( value.m_integer ) : -1;
+		}
+
 		// an offset field in [-1, 1].
 		void read_offset( const json::value_t& fields, const char* key, float& offset ) {
 			const json::value_t* field = json::member( fields, key );
@@ -109,34 +168,29 @@ namespace p2sr::hud {
 
 	bool read_layouts( const std::string& text, stored_layouts_t& out ) {
 		out = { };
-		json::value_t document;
 
-		if( !json::parse( text.c_str( ), text.size( ), document ) || document.m_type != json::type_t::object ||
-		    json::integer( document, "version" ) != layouts_file_version )
+		// is it a file of ours, in the version this client reads?
+		json::value_t document;
+		if( !json::parse( text.c_str( ), text.size( ), document ) || document.m_type != json::type_t::object )
 			return false;
 
-		const json::value_t* layouts = json::member( document, "layouts" );
+		if( json::integer( document, "version" ) != layouts_file_version )
+			return false;
 
-		for( std::size_t index = 0;
-		     layouts && layouts->m_type == json::type_t::object && index < layouts->m_items.size( ); ++index ) {
+		const json::value_t* layouts = object_member( document, "layouts" );
+		if( !layouts )
+			return true;
+
+		// each layout this client knows by name.
+		for( std::size_t index = 0; index < layouts->m_items.size( ); ++index ) {
 			layout_id_t          id{ };
 			const json::value_t& layout = layouts->m_items[ index ];
 			if( !layout_named( layouts->m_keys[ index ].c_str( ), id ) || layout.m_type != json::type_t::object )
 				continue;
 
-			stored_layout_t& stored       = out[ static_cast< std::size_t >( id ) ];
-			stored.m_name                 = json::text( layout, "name" );
-			const json::value_t* elements = json::member( layout, "elements" );
-
-			for( std::size_t element = 0;
-			     elements && elements->m_type == json::type_t::object && element < elements->m_items.size( );
-			     ++element ) {
-				if( elements->m_items[ element ].m_type != json::type_t::object )
-					continue;
-
-				stored.m_ids.push_back( elements->m_keys[ element ] );
-				stored.m_fields.push_back( elements->m_items[ element ] );
-			}
+			stored_layout_t& stored = out[ static_cast< std::size_t >( id ) ];
+			stored.m_name           = json::text( layout, "name" );
+			read_elements( layout, stored );
 		}
 
 		return true;
@@ -149,31 +203,14 @@ namespace p2sr::hud {
 		writer.key( "layouts" );
 		writer.begin_object( );
 
+		// a layout with nothing of its own is left out.
 		for( std::size_t index = 0; index < layout_count; ++index ) {
 			const stored_layout_t& layout = layouts[ index ];
 			if( layout.m_name.empty( ) && layout.m_ids.empty( ) )
 				continue;
 
 			writer.key( layout_name( static_cast< layout_id_t >( index ) ) );
-			writer.begin_object( );
-
-			if( !layout.m_name.empty( ) )
-				writer.member( "name", layout.m_name );
-
-			if( !layout.m_ids.empty( ) ) {
-				writer.key( "elements" );
-				writer.begin_object( );
-
-				for( std::size_t element = 0; element < layout.m_ids.size( ) && element < layout.m_fields.size( );
-				     ++element ) {
-					writer.key( layout.m_ids[ element ] );
-					write_value( writer, layout.m_fields[ element ] );
-				}
-
-				writer.end_object( );
-			}
-
-			writer.end_object( );
+			write_layout( writer, layout );
 		}
 
 		writer.end_object( );
@@ -201,6 +238,7 @@ namespace p2sr::hud {
 		if( std::fabs( placement.m_layout.m_y - fallback.m_layout.m_y ) >= 1e-4f )
 			add( fields, "y", decimal( placement.m_layout.m_y ) );
 
+		// the options away from their defaults.
 		json::value_t options = object( );
 
 		for( std::size_t index = 0; index < table.count( ) && index < max_options; ++index ) {
@@ -227,10 +265,12 @@ namespace p2sr::hud {
 		if( fields.m_type != json::type_t::object )
 			return;
 
+		// whether it shows.
 		const json::value_t* shown = json::member( fields, "shown" );
 		if( shown && shown->m_type == json::type_t::boolean )
 			placement.m_visible = shown->m_boolean;
 
+		// where it sits.
 		const json::value_t* anchor = json::member( fields, "anchor" );
 		if( anchor && anchor->m_type == json::type_t::string )
 			anchor_named( anchor->m_text.c_str( ), placement.m_layout.m_anchor );
@@ -238,32 +278,21 @@ namespace p2sr::hud {
 		read_offset( fields, "x", placement.m_layout.m_x );
 		read_offset( fields, "y", placement.m_layout.m_y );
 
-		const json::value_t* options = json::member( fields, "options" );
+		// each option the element has; a value it doesn't take is skipped.
+		const json::value_t* options = object_member( fields, "options" );
+		if( !options )
+			return;
 
-		for( std::size_t index = 0;
-		     options && options->m_type == json::type_t::object && index < options->m_items.size( ); ++index ) {
+		for( std::size_t index = 0; index < options->m_items.size( ); ++index ) {
 			const std::size_t at = table.find( options->m_keys[ index ].c_str( ) );
 			if( at >= table.count( ) || at >= max_options )
 				continue;
 
-			const option_t&      option = *table.at( at );
-			const json::value_t& value  = options->m_items[ index ];
-			std::int32_t         parsed{ -1 };
+			const option_t&    option = *table.at( at );
+			const std::int32_t value  = read_option( option, options->m_items[ index ] );
 
-			if( option.m_type == option_type_t::toggle && value.m_type == json::type_t::boolean )
-				parsed = value.m_boolean ? 1 : 0;
-			else if( option.m_type == option_type_t::choice && value.m_type == json::type_t::string ) {
-				for( std::size_t choice = 0; choice < option.m_choice_count; ++choice ) {
-					if( value.m_text == option.m_choices[ choice ].m_id )
-						parsed = static_cast< std::int32_t >( choice );
-				}
-			}
-			else if( option.m_type == option_type_t::number && value.m_type == json::type_t::number &&
-			         value.m_integral && value.m_integer >= INT32_MIN && value.m_integer <= INT32_MAX )
-				parsed = static_cast< std::int32_t >( value.m_integer );
-
-			if( valid_value( option, parsed ) )
-				values[ at ] = parsed;
+			if( valid_value( option, value ) )
+				values[ at ] = value;
 		}
 	}
 }

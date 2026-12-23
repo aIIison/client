@@ -31,11 +31,9 @@ namespace p2sr::hud {
 
 			return before_without_case( a, b );
 		}
-	}
 
-	void ElementPicker::set_entries( std::vector< picker_entry_t > entries ) {
-		m_entries = std::move( entries );
-		std::sort( m_entries.begin( ), m_entries.end( ), []( const picker_entry_t& a, const picker_entry_t& b ) {
+		// by group, then by label.
+		bool entry_before( const picker_entry_t& a, const picker_entry_t& b ) noexcept {
 			if( a.m_source != b.m_source )
 				return source_before( a.m_source, b.m_source );
 
@@ -43,7 +41,12 @@ namespace p2sr::hud {
 				return before_without_case( a.m_label, b.m_label );
 
 			return a.m_element < b.m_element;
-		} );
+		}
+	}
+
+	void ElementPicker::set_entries( std::vector< picker_entry_t > entries ) {
+		m_entries = std::move( entries );
+		std::sort( m_entries.begin( ), m_entries.end( ), entry_before );
 
 		m_groups.clear( );
 		m_group_of.assign( m_entries.size( ), 0 );
@@ -51,19 +54,23 @@ namespace p2sr::hud {
 		m_on_count = 0;
 
 		for( std::size_t index = 0; index < m_entries.size( ); ++index ) {
-			const std::size_t element = m_entries[ index ].m_element;
-			if( element >= m_position.size( ) )
-				m_position.resize( element + 1, m_entries.size( ) );
+			const picker_entry_t& entry = m_entries[ index ];
 
-			m_position[ element ] = index;
+			// remember where the element is in the list.
+			if( entry.m_element >= m_position.size( ) )
+				m_position.resize( entry.m_element + 1, m_entries.size( ) );
 
-			if( m_groups.empty( ) || m_entries[ m_groups.back( ).m_first ].m_source != m_entries[ index ].m_source )
+			m_position[ entry.m_element ] = index;
+
+			// another source starts another group.
+			if( m_groups.empty( ) || m_entries[ m_groups.back( ).m_first ].m_source != entry.m_source )
 				m_groups.push_back( { index, 0, 0 } );
 
+			// count it, in its group and overall.
 			group_t& group = m_groups.back( );
 			++group.m_count;
 
-			if( m_entries[ index ].m_on ) {
+			if( entry.m_on ) {
 				++group.m_on;
 				++m_on_count;
 			}
@@ -80,6 +87,7 @@ namespace p2sr::hud {
 		if( index >= m_entries.size( ) || m_entries[ index ].m_on == on )
 			return false;
 
+		// the counts follow the switch.
 		m_entries[ index ].m_on = on;
 		group_t& group          = m_groups[ m_group_of[ index ] ];
 		group.m_on              = on ? group.m_on + 1 : group.m_on - 1;
@@ -96,11 +104,13 @@ namespace p2sr::hud {
 	}
 
 	void ElementPicker::scroll( std::int32_t rows ) {
-		if( rows < 0 )
-			scroll_to( m_first > static_cast< std::size_t >( -rows ) ? m_first - static_cast< std::size_t >( -rows )
-			                                                         : 0 );
-		else
+		if( rows >= 0 ) {
 			scroll_to( m_first + static_cast< std::size_t >( rows ) );
+			return;
+		}
+
+		const auto up = static_cast< std::size_t >( -rows );
+		scroll_to( m_first > up ? m_first - up : 0 );
 	}
 
 	void ElementPicker::scroll_to( std::size_t first ) {
@@ -124,6 +134,7 @@ namespace p2sr::hud {
 				if( !whole && !contains_without_case( m_entries[ index ].m_label.c_str( ), query ) )
 					continue;
 
+				// the first match brings the heading.
 				if( m_lines.size( ) == heading )
 					m_lines.push_back( { group, true } );
 
@@ -134,6 +145,7 @@ namespace p2sr::hud {
 		scroll_to( m_first );
 	}
 
+	// the rows in view, from the lines the search left.
 	void ElementPicker::fill( ) {
 		m_row_count = 0;
 		for( std::size_t line = m_first; line < m_lines.size( ) && m_row_count < shown_rows; ++line ) {
@@ -142,6 +154,8 @@ namespace p2sr::hud {
 			row                 = { };
 
 			row.m_heading = shown.m_heading;
+
+			// a heading: the group and how many of it are on.
 			if( shown.m_heading ) {
 				const group_t& group = m_groups[ shown.m_index ];
 				row.m_element        = -1;
@@ -150,6 +164,7 @@ namespace p2sr::hud {
 				continue;
 			}
 
+			// an element and its switch.
 			const picker_entry_t& entry = m_entries[ shown.m_index ];
 			row.m_element               = static_cast< std::int32_t >( entry.m_element );
 			row.m_on                    = entry.m_on;

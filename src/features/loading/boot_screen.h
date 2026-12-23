@@ -6,25 +6,11 @@
 
 #include <cstdint>
 
-// the client's boot screen: from the first frame the UI can draw
-// until the main menu (or the screen or map a restart goes back to) is
-// ready, the client's mark and one progress bar, driven by the engine's
-// own start-up stages (frontend/startup_stages.h). before the engine runs
-// frames it presents itself from those stages on the game's main thread,
-// the way the loading screen presents from the engine's progress calls;
-// what the engine draws before the UI is up is the client's startup
-// picture, the same mark in the same place (docs/re/boot.md). it looks like
-// the loading screen and fades into the menu; a load that starts while it
-// is up takes over from it. once closed it has no listener and costs
-// nothing. everything on the game thread.
-//
-// a restart is one screen too: the game it replaces fades into the
-// switching screen (the same look with a caption, SwitchingScreen), whose
-// last frame p2sr.exe's cover window shows over the game's place while one
-// game closes and the next starts; this game's boot screen opens with the
-// same caption, takes the cover's bar over at its first present and closes
-// the cover once that is on screen, so the bar runs on from where the cover
-// had it.
+// the client's boot screen: its mark and one progress bar, from the first
+// frame the UI can draw until the main menu (or what a restart goes back to)
+// is ready. it looks like the loading screen, and a restart's old game ends on
+// the same picture (SwitchingScreen), so a restart reads as one screen.
+// the engine's start-up and what it draws before the UI: docs/re/boot.md.
 namespace p2sr::loading {
 	// the bar's percentage for an engine start-up stage, named by the
 	// format string it passes to COM_TimestampedLog (docs/re/boot.md). an
@@ -136,17 +122,24 @@ namespace p2sr::loading {
 		}
 
 	private:
-		static void on_frame( void* context, const frame_event_t& event );
+		void on_frame( const frame_event_t& event );
+		void first_frame( std::int64_t now_us );
 
+		// the bar.
 		void set_progress( std::int32_t percent, std::int64_t now_us );
+		void reach_progress( std::int64_t now_us );
 		void advance( std::int64_t now_us, std::uint32_t presents );
+
+		// a restart's cover window.
 		void take_cover( );
 		void close_cover( );
+
 		void close( );
 
-		sources_t     m_sources{ };
-		ui_model_t    m_model{ invalid_model };
-		bool          m_installed{ };
+		sources_t  m_sources{ };
+		ui_model_t m_model{ invalid_model };
+
+		// how far the start is.
 		bool          m_open{ };
 		bool          m_framed{ };  // the engine's first frame ran
 		std::uint32_t m_ready_frames{ };
@@ -154,13 +147,16 @@ namespace p2sr::loading {
 		std::int64_t  m_start_us{ };
 		std::uint32_t m_presents{ };
 
+		// the bar. m_bar is what the document shows.
 		std::int32_t m_progress{ };  // the stages' percentage
 		float        m_base{ };      // where the bar started: a restart's cover's
-		float        m_bar{ };       // bound: m_motion's, towards continued_percent( m_base, m_progress )
+		float        m_bar{ };
 		ProgressBar  m_motion;
-		char         m_caption[ 64 ]{ };
-		bool         m_cover_checked{ };
-		bool         m_cover_open{ };
+
+		// a restart's caption and cover window.
+		char m_caption[ 64 ]{ };
+		bool m_cover_checked{ };
+		bool m_cover_open{ };
 	};
 
 	// a restart's last frames in the game it replaces: the boot
@@ -198,7 +194,7 @@ namespace p2sr::loading {
 		}
 
 	private:
-		static void on_frame( void* context, const frame_event_t& event );
+		void on_frame( const frame_event_t& event );
 
 		Ui*        m_ui{ };
 		Events*    m_events{ };

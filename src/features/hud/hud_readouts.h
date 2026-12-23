@@ -42,12 +42,10 @@ namespace p2sr::hud {
 	// the em dash for no_reading.
 	void format_readout( std::int64_t steps, std::size_t decimals, char* buffer, std::size_t size ) noexcept;
 
-	// a shown number's width, in characters of its monospaced figures:
-	// as wide as its text, so no room is left around it, and steady
-	// as its digits come and go. a longer text widens it at once; a shorter
-	// one narrows it only once texts that short have held for
-	// fit_hold_seconds, so a rate flickering between 99 and 100 doesn't make
-	// the panel jitter. the document turns it into a width that tweens.
+	// a shown number's width in characters: as wide as its text, and steady as its
+	// digits come and go. a longer text widens it at once; a shorter one narrows it
+	// only after fit_hold_seconds, so a rate flickering between 99 and 100 doesn't
+	// make the panel jitter. the document turns it into a width that tweens.
 	inline constexpr double fit_hold_seconds{ 2.0 };
 
 	struct fit_t {

@@ -33,11 +33,13 @@ namespace p2sr::hud {
 
 	// the chip as shown: the badge, or "Demo" while one plays.
 	void Hud::show_status( ) {
+		// a demo reads as practice.
 		const char* text  = m_playback ? "Demo" : m_badge;
 		const char* level = run_mode::level_class( m_playback ? run_mode::badge_level_t::practice : m_badge_level );
 		if( std::strcmp( level, m_status_level ) == 0 && std::strcmp( text, m_status ) == 0 )
 			return;
 
+		// show the new one, once there is a document to show it.
 		copy_text( m_status, text );
 		copy_text( m_status_level, level );
 

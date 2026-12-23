@@ -5,13 +5,11 @@
 
 #include <cstddef>
 
-// the coop players' pills on a split row: "-0.12" in a blue
-// pill and "+0.05" in an orange one on a line under the split's name, by
-// colour only and always blue first, each that player's own delta against
-// the same player's split in the comparison. A pill only ever holds a
-// delta: the comparison's time is the row's target (split_row_t), never a
-// pill's. The HUD's split list and the finish screen's Splits tab show
-// them the same way; this is what they bind. Nothing here allocates.
+// the coop players' pills on a split row: "-0.12" in a blue pill and "+0.05" in
+// an orange one, always blue first, each that player's own delta against the
+// same player's split in the comparison. the HUD's split list and the finish
+// screen's Splits tab show them the same way; this is what they bind. nothing
+// here allocates.
 namespace p2sr {
 	// one player's pill as a row shows it.
 	struct pill_view_t {

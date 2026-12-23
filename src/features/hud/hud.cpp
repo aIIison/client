@@ -1,5 +1,6 @@
 #include "hud.h"
 
+#include "callback.h"
 #include "cm_maps.h"
 #include "hud_elements.h"
 #include "text.h"
@@ -23,21 +24,25 @@ namespace p2sr::hud {
 		if( !sources.m_ui )
 			return false;
 
+		// start over when it was installed before.
 		remove( );
 		m_sources = sources;
 		Ui& ui    = *sources.m_ui;
 
+		// the data model the elements' documents read.
 		m_model = ui.create_model( model_name );
 		if( m_model == invalid_model )
 			return false;
 
+		// every value first, then the elements that show them.
 		const bool bound = bind_model( );
 		const bool added = add_elements( );
 
+		// the game tells the HUD about frames, levels and modes.
 		if( Events* events = sources.m_events ) {
-			events->add_listener< frame_event_t >( &on_frame, this );
-			events->add_listener< level_start_event_t >( &on_level_start, this );
-			events->add_listener< mode_changed_event_t >( &on_mode, this );
+			events->add_listener< frame_event_t >( member_callback< &Hud::on_frame >, this );
+			events->add_listener< level_start_event_t >( member_callback< &Hud::on_level_start >, this );
+			events->add_listener< mode_changed_event_t >( member_callback< &Hud::on_mode >, this );
 		}
 
 		// hidden until a map runs.
@@ -50,18 +55,26 @@ namespace p2sr::hud {
 
 	bool Hud::bind_model( ) {
 		model_binder_t bind{ *m_sources.m_ui, m_model };
+
+		// the timer and the numbers of the attempt.
 		bind_timer( bind );
 		bind.value( "player_known", m_reading_known );
 		bind_speed( bind );
 		bind_attempt( bind );
 		bind_status( bind );
+
+		// the coop partner.
 		bind.value( "partner_column", m_partner_column );
 		bind.value( "partner_orange", m_partner_orange );
 		bind.value( "connection_sample", m_connection_sample );
+
+		// the inputs, every element's options and the readouts.
 		bind_inputs( bind );
 		bind_views( bind );
 		bind_readouts( bind );
 		bind_performance( bind );
+
+		// no width is waiting to narrow yet.
 		m_narrow_at = 0.0;
 		bind_speed_widths( bind );
 		bind_movement( bind );
@@ -70,21 +83,23 @@ namespace p2sr::hud {
 		return bind.m_bound;
 	}
 
-	// each element's own options, bound before the registry hands them
-	// over: one row, <id>_view, with them by their ids, so a document
-	// reads them as view.splits. the common ones (size, opacity,
-	// background) are the registry's to apply through the UI.
+	// each element's own options, bound before the registry hands them over: one row, <id>_view, with them by their
+	// ids, so a document reads them as view.splits. the common ones (size, opacity, background) are the registry's to
+	// apply through the UI.
 	void Hud::bind_views( model_binder_t& bind ) {
 		for( std::size_t element = 0; element < element_count; ++element ) {
+			// the options start at their defaults.
 			const hud_element_t& info = built_in[ element ].m_element;
 			m_views[ element ]        = default_values( { info.m_options, info.m_option_count } );
 			m_view_names[ element ]   = info.m_id + "_view";
 
+			// one field for each option, after the common ones.
 			std::array< ui_field_t, max_element_options > fields{ };
 
-			for( std::size_t option = 0; option < info.m_option_count; ++option )
-				fields[ option ] = { info.m_options[ option ].m_id, ui_value_t::integer,
-				                     ( common_option_count + option ) * sizeof( std::int32_t ), 0 };
+			for( std::size_t option = 0; option < info.m_option_count; ++option ) {
+				const std::size_t offset = ( common_option_count + option ) * sizeof( std::int32_t );
+				fields[ option ]         = { info.m_options[ option ].m_id, ui_value_t::integer, offset, 0 };
+			}
 
 			bind.also( m_sources.m_ui->bind_list( m_model, m_view_names[ element ].c_str( ), fields.data( ),
 			                                      info.m_option_count, &m_views[ element ], sizeof( option_values_t ),
@@ -100,9 +115,10 @@ namespace p2sr::hud {
 		m_element_index.fill( static_cast< std::size_t >( -1 ) );
 		bool all_added = true;
 
+		// each one tells the HUD when its options change.
 		for( std::size_t element = 0; element < element_count; ++element ) {
 			hud_element_t shown   = built_in[ element ].m_element;
-			shown.m_apply         = &on_options;
+			shown.m_apply         = member_callback< &Hud::on_options >;
 			shown.m_apply_context = this;
 
 			if( m_registry.add( shown, &built_in[ element ].m_old ) )
@@ -122,6 +138,7 @@ namespace p2sr::hud {
 		m_registry.select( m_layout, m_clock, false );
 		hold_chamber( );
 
+		// no key is held, and the hold time moves in from the older settings.
 		m_holds = { };
 
 		if( m_registry.migrating( ) )
@@ -132,11 +149,13 @@ namespace p2sr::hud {
 	}
 
 	void Hud::remove( ) {
+		// stop listening before anything goes.
 		stop_performance( );
 
 		if( m_sources.m_events )
 			m_sources.m_events->remove_listeners( this );
 
+		// the elements go before the model they read.
 		m_registry.remove( );
 
 		if( m_sources.m_ui && m_model != invalid_model )
@@ -160,18 +179,17 @@ namespace p2sr::hud {
 		return nullptr;
 	}
 
-	void Hud::on_options( void* context, const char* id, const option_values_t& values ) {
-		auto*                  hud   = static_cast< Hud* >( context );
-		const option_values_t* found = hud->view( id );
-
-		const std::size_t element = found ? static_cast< std::size_t >( found - hud->m_views.data( ) ) : element_count;
-		if( element == element_count || hud->m_model == invalid_model )
+	void Hud::on_options( const char* id, const option_values_t& values ) {
+		// is it one of the client's elements?
+		const option_values_t* found = view( id );
+		if( !found || m_model == invalid_model )
 			return;
 
-		// the element's own options; pushed only when one changed.
-		option_values_t&      view = hud->m_views[ element ];
+		const auto            element = static_cast< std::size_t >( found - m_views.data( ) );
+		option_values_t&      view    = m_views[ element ];
 		const option_values_t before{ view };
 
+		// take over the element's own options; the common ones are the registry's.
 		const std::size_t own = built_in[ element ].m_element.m_option_count;
 		for( std::size_t option = common_option_count; option < common_option_count + own; ++option )
 			view[ option ] = values[ option ];
@@ -179,42 +197,50 @@ namespace p2sr::hud {
 		if( before == view )
 			return;
 
-		hud->push( hud->m_view_names[ element ].c_str( ) );
+		push( m_view_names[ element ].c_str( ) );
 
-		// what the HUD itself works out from them: the timer's decimals and
-		// what the HUD itself works out from them.
+		// work out again what the HUD itself makes from them, such as the timer's decimals.
 		if( element == timer_element )
-			hud->timer_options_changed( before, view );
+			timer_options_changed( before, view );
 		else if( element == speed_element )
-			hud->speed_options_changed( before, view );
+			speed_options_changed( before, view );
 		else if( element == performance_element )
-			hud->refresh_performance( );
+			refresh_performance( );
 		else if( element >= first_readout && element < performance_element )
-			hud->readout_options_changed( element - first_readout, before, view );
+			readout_options_changed( element - first_readout, before, view );
 	}
 
+	// when the next width narrows: the earliest of every value's.
 	void Hud::note_widths( ) {
 		m_narrow_at = 0.0;
 
+		// the readouts.
 		for( const readout_t& readout : m_readouts ) {
 			for( const readout_axis_t& axis : readout )
 				m_narrow_at = next_narrowing( m_narrow_at, axis.m_fit );
 		}
 
+		// the movement stats.
 		for( const readout_axis_t& value : m_movement.m_jump )
 			m_narrow_at = next_narrowing( m_narrow_at, value.m_fit );
 
-		m_narrow_at                   = next_narrowing( m_narrow_at, m_movement.m_sync.m_fit );
+		m_narrow_at = next_narrowing( m_narrow_at, m_movement.m_sync.m_fit );
+
+		// the coop connection.
 		const connection_view_t& link = m_connection.view( );
 		for( const readout_axis_t* value : { &link.m_ping, &link.m_loss, &link.m_choke } )
 			m_narrow_at = next_narrowing( m_narrow_at, value->m_fit );
 
+		// the speed.
 		for( const fit_t& fit : m_speed_fits )
 			m_narrow_at = next_narrowing( m_narrow_at, fit );
 	}
 
+	// narrows every width that is due, and pushes only the elements where one did.
 	void Hud::settle_widths( ) {
 		settle_readout_widths( );
+
+		// the movement stats.
 		bool movement = settle_fit( m_movement.m_sync.m_fit, m_clock );
 
 		for( readout_axis_t& value : m_movement.m_jump )
@@ -223,6 +249,7 @@ namespace p2sr::hud {
 		if( movement )
 			push( "movement" );
 
+		// the coop connection.
 		connection_view_t& link       = m_connection.view( );
 		bool               connection = false;
 
@@ -232,6 +259,7 @@ namespace p2sr::hud {
 		if( connection )
 			push( "connection" );
 
+		// the speed.
 		bool speed = false;
 
 		for( fit_t& fit : m_speed_fits )
@@ -240,12 +268,15 @@ namespace p2sr::hud {
 		if( speed )
 			push( "speed_widths" );
 
+		// and when the next one is due.
 		note_widths( );
 	}
 
 	void Hud::pick_layout( ) {
 		const layout_id_t layout = choose_layout( m_practice_mode ? run_mode_t::practice : run_mode_t::run,
 		                                          m_challenge_mode );
+
+		// the editor keeps showing the layout it edits.
 		if( layout != m_layout ) {
 			m_layout = layout;
 
@@ -327,13 +358,13 @@ namespace p2sr::hud {
 		if( m_model == invalid_model )
 			return;
 
-		// a layout switch's second half, and a new map's challenge mode flag
-		// (set before it loads) picking the layout; the editor's preview too.
+		// move a layout switch and the lift on, in the editor's preview too.
 		m_clock += frame_time > 0.0f ? frame_time : 0.0f;
 
 		if( m_registry.switching( ) || m_registry.lifting( ) )
 			m_registry.tick( m_clock );
 
+		// a new map's challenge mode flag, set before it loads, picks the layout.
 		follow_challenge_mode( state );
 
 		// the editor's preview: only the performance overlay goes on, each
@@ -360,33 +391,22 @@ namespace p2sr::hud {
 		if( m_sources.m_attempts && m_sources.m_attempts->revision( ) != m_attempts_revision )
 			refresh_attempts( );
 
-		// a demo's values are its recording player's, never someone's here.
-		const player_state_t player = !state.m_demo_playback ? state.m_player
-		                              : m_sources.m_demo_player
-		                                  ? m_sources.m_demo_player( m_sources.m_demo_player_context )
-		                                  : player_state_t{ };
+		// is there a player whose values can show?
+		const player_state_t player        = shown_player( state );
+		const bool           known_changed = player.m_known != m_reading_known;
 
-		const bool known_changed = player.m_known != m_reading_known;
 		if( known_changed || m_first ) {
 			m_reading_known = player.m_known;
 			push( "player_known" );
 		}
 
+		// the elements that follow the player and the partner.
 		update_speed( player.m_velocity, known_changed );
 		update_readouts( player );
 		update_movement( player, state.m_tick );
 		update_connection( state );
 		update_inputs( player );
-
-		// the partner's robot: orange (P-body) while this player hosts as blue.
-		const bool orange = state.m_coop_role == coop_role_t::host;
-		if( orange != m_partner_orange ) {
-			m_partner_orange = orange;
-
-			if( m_partner || m_partner_column )
-				push( "partner_orange" );
-		}
-
+		update_partner_robot( state );
 		update_status( state );
 
 		// the widths: when a value's text changed, the next narrowing
@@ -400,6 +420,28 @@ namespace p2sr::hud {
 			settle_widths( );
 
 		m_first = false;
+	}
+
+	player_state_t Hud::shown_player( const game_state_t& state ) const {
+		if( !state.m_demo_playback )
+			return state.m_player;
+
+		if( !m_sources.m_demo_player )
+			return { };
+
+		return m_sources.m_demo_player( m_sources.m_demo_player_context );
+	}
+
+	// the partner's robot: orange (P-body) while this player hosts as blue.
+	void Hud::update_partner_robot( const game_state_t& state ) {
+		const bool orange = state.m_coop_role == coop_role_t::host;
+		if( orange == m_partner_orange )
+			return;
+
+		m_partner_orange = orange;
+
+		if( m_partner || m_partner_column )
+			push( "partner_orange" );
 	}
 
 	// a watched challenge mode demo shows the challenge mode HUD
@@ -420,8 +462,9 @@ namespace p2sr::hud {
 	// hidden in menus, while loading and while switched off: false then, and
 	// every element starts afresh when the HUD shows again.
 	bool Hud::show_in_level( const game_state_t& state ) {
-		const bool visible = m_enabled.load( std::memory_order_relaxed ) && state.m_map[ 0 ] != '\0' &&
-		                     !state.m_loading;
+		const bool in_level = state.m_map[ 0 ] != '\0' && !state.m_loading;
+		const bool visible  = in_level && m_enabled.load( std::memory_order_relaxed );
+
 		if( visible != m_visible || m_first ) {
 			m_visible = visible;
 			m_sources.m_ui->set_hud_visible( visible );
@@ -430,6 +473,7 @@ namespace p2sr::hud {
 		if( visible )
 			return true;
 
+		// hidden: nothing carries over to when it shows again.
 		m_first           = false;
 		m_movement_live   = false;
 		m_connection_live = false;
@@ -440,48 +484,49 @@ namespace p2sr::hud {
 		return false;
 	}
 
-	void Hud::on_frame( void* context, const frame_event_t& event ) {
-		static_cast< Hud* >( context )->update( *event.m_state, event.m_frame_time );
+	void Hud::on_frame( const frame_event_t& event ) {
+		update( *event.m_state, event.m_frame_time );
 	}
 
-	void Hud::on_level_start( void* context, const level_start_event_t& event ) {
-		auto*           hud     = static_cast< Hud* >( context );
+	void Hud::on_level_start( const level_start_event_t& event ) {
+		// a chamber by its name, any other map as the game calls it.
 		const cm_map_t* chamber = event.m_map ? find_cm_map( event.m_map ) : nullptr;
-		copy_text( hud->m_chamber, chamber ? chamber->m_name : event.m_map );
+		copy_text( m_chamber, chamber ? chamber->m_name : event.m_map );
 
 		// a restart or a new map: none of this level's splits is reached
 		// until an attempt runs, and the splits are worked out again. a
 		// watched demo's map loading again (a seek back) keeps its run.
-		if( hud->m_sources.m_timer && hud->m_sources.m_timer->state( ) != timer::timer_state_t::running &&
-		    !hud->m_sources.m_timer->watching( ) ) {
-			hud->m_hits_stale       = true;
-			hud->m_last_split_count = static_cast< std::size_t >( -1 );
+		const timer::Timer* timer = m_sources.m_timer;
+
+		if( timer && timer->state( ) != timer::timer_state_t::running && !timer->watching( ) ) {
+			m_hits_stale       = true;
+			m_last_split_count = static_cast< std::size_t >( -1 );
 		}
 
-		if( hud->m_model != invalid_model )
-			hud->push( "chamber" );
+		if( m_model != invalid_model )
+			push( "chamber" );
 
-		hud->refresh_attempts( );
+		refresh_attempts( );
 
 		// a new level's jumps start afresh.
-		hud->m_movement_live = false;
+		m_movement_live = false;
 	}
 
-	void Hud::on_mode( void* context, const mode_changed_event_t& event ) {
-		auto* hud            = static_cast< Hud* >( context );
-		hud->m_practice_mode = event.m_mode == run_mode_t::practice;
+	void Hud::on_mode( const mode_changed_event_t& event ) {
+		m_practice_mode = event.m_mode == run_mode_t::practice;
 
 		// Run mode caps the readouts' decimal places, so they read again: at
 		// the next frame they show, at once in the editor's preview.
 		for( std::size_t readout = 0; readout < readout_count; ++readout ) {
-			for( readout_axis_t& axis : hud->m_readouts[ readout ] )
+			for( readout_axis_t& axis : m_readouts[ readout ] )
 				axis.m_steps = stale_reading;
 
-			if( hud->m_preview )
-				hud->show_readout( readout, true );
+			if( m_preview )
+				show_readout( readout, true );
 		}
 
-		hud->pick_layout( );
-		hud->refresh_attempts( );
+		// each mode has its own layout and its own numbers.
+		pick_layout( );
+		refresh_attempts( );
 	}
 }

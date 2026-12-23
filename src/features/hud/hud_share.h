@@ -8,14 +8,9 @@
 #include <string>
 #include <vector>
 
-// a HUD layout as a share (hud/share_code.h): its name, then every
-// element of one layout by id with its setting as the layout keeps it
-// (hud_options.h: placement and options), so a round trip gives back the
-// same layout. Importing sets the elements it names into a layout; the
-// others stay as they are, and ids this client doesn't have (a mod's) are
-// left out. A practice-only element stays hidden outside the
-// practice layout, as the registry keeps it. Pure functions on the
-// registry, so the tests cover them without a UI.
+// a HUD layout as a share (hud/share_code.h): its name, then every element of one layout by id with its placement and
+// options, so a round trip gives back the same layout. Importing sets the elements it names into a layout and leaves
+// the others alone. Pure functions on the registry, so the tests cover them without a UI.
 namespace p2sr::hud {
 	// the payload format this build writes and reads.
 	inline constexpr std::int32_t share_version{ 1 };

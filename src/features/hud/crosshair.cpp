@@ -1,38 +1,20 @@
 #include "crosshair.h"
 
+#include "callback.h"
 #include "find_or_add.h"
 #include "console.h"
 #include "crosshair_migration.h"
-#include "shell.h"
 #include "render/ui_images.h"
 
 #include <algorithm>
-#include <chrono>
 #include <cmath>
 #include <cstdio>
 #include <cstring>
-#include <filesystem>
 #include <iterator>
-#include <system_error>
 #include <vector>
 
 namespace p2sr::crosshair {
 	namespace {
-		// the shapes each style lists first, then the pictures.
-		constexpr setting_choice_t crosshair_styles[]{
-		    { "classic", "Classic" },
-		    { "classic_dot", "Classic with a centre dot" },
-		    { "t", "T" },
-		    { "t_dot", "T with a centre dot" },
-		    { "dot", "Dot" },
-		};
-
-		constexpr setting_choice_t quickhud_styles[]{
-		    { "brackets", "Brackets" },
-		    { "bars", "Bars" },
-		    { "squares", "Squares" },
-		    { hidden_choice, "Hidden" },
-		};
 
 		constexpr setting_choice_t scalings[]{
 		    { smooth_choice, "Smooth" },
@@ -46,9 +28,6 @@ namespace p2sr::crosshair {
 		// the two names the preview alternates between: the renderer keeps
 		// a texture per source, so a changed picture gets the name not shown.
 		constexpr const char* preview_names[]{ "crosshair_preview_a", "crosshair_preview_b" };
-
-		// how often the folder is listed again while Settings is open.
-		constexpr double scan_interval{ 1.0 };
 
 		// the options but the two styles, whose lists are the Crosshair's
 		// own (install adds those). The layout (settings_layout.cpp) puts
@@ -149,43 +128,72 @@ namespace p2sr::crosshair {
 			return std::strncmp( text, prefix, std::strlen( prefix ) ) == 0;
 		}
 
-		double seconds( ) noexcept {
-			return std::chrono::duration< double >( std::chrono::steady_clock::now( ).time_since_epoch( ) ).count( );
+		// a picture's style reads as the classic shape, which isn't drawn then.
+		crosshair_style_t crosshair_style_of( const char* style ) noexcept {
+			if( std::strcmp( style, "t" ) == 0 || std::strcmp( style, "t_dot" ) == 0 )
+				return crosshair_style_t::t_shape;
+
+			if( std::strcmp( style, "dot" ) == 0 )
+				return crosshair_style_t::dot;
+
+			return crosshair_style_t::classic;
+		}
+
+		quickhud_style_t quickhud_style_of( const char* style ) noexcept {
+			if( std::strcmp( style, "bars" ) == 0 )
+				return quickhud_style_t::bars;
+
+			if( std::strcmp( style, "squares" ) == 0 )
+				return quickhud_style_t::squares;
+
+			return quickhud_style_t::brackets;
+		}
+
+		// how a portal of the held gun reads in the log.
+		const char* portal_text( const quickhud_state_t& gun, int side ) noexcept {
+			if( !gun.m_can_fire[ side ] )
+				return "can't fire";
+
+			return gun.m_placed[ side ] ? "placed" : "not placed";
 		}
 	}
 
 	crosshair_options_t crosshair_options( const Config& config ) noexcept {
 		crosshair_options_t options{ };
 
-		// a picture's style draws the picture; the shapes under it aren't drawn.
-		const char* style         = text_or( config, style_setting, "classic" );
-		options.m_style           = std::strcmp( style, "t" ) == 0 || std::strcmp( style, "t_dot" ) == 0
-		                                ? crosshair_style_t::t_shape
-		                            : std::strcmp( style, "dot" ) == 0 ? crosshair_style_t::dot
-		                                                               : crosshair_style_t::classic;
-		options.m_centre_dot      = std::strcmp( style, "classic_dot" ) == 0 || std::strcmp( style, "t_dot" ) == 0;
-		options.m_size            = decimal_or( config, size_setting, options.m_size );
-		options.m_gap             = decimal_or( config, gap_setting, options.m_gap );
-		options.m_thickness       = decimal_or( config, thickness_setting, options.m_thickness );
-		options.m_outline         = decimal_or( config, outline_setting, options.m_outline );
-		options.m_colour          = colour_or( config, colour_setting, default_colour );
-		options.m_scaling         = scaling_of( config );
+		// the style, and whether it has a dot.
+		const char* style    = text_or( config, style_setting, "classic" );
+		options.m_style      = crosshair_style_of( style );
+		options.m_centre_dot = std::strcmp( style, "classic_dot" ) == 0 || std::strcmp( style, "t_dot" ) == 0;
+
+		// the sizes.
+		options.m_size      = decimal_or( config, size_setting, options.m_size );
+		options.m_gap       = decimal_or( config, gap_setting, options.m_gap );
+		options.m_thickness = decimal_or( config, thickness_setting, options.m_thickness );
+		options.m_outline   = decimal_or( config, outline_setting, options.m_outline );
+
+		// how it is drawn.
+		options.m_colour  = colour_or( config, colour_setting, default_colour );
+		options.m_scaling = scaling_of( config );
+
+		// how wide a picture is.
 		const setting_id_t pixels = config.find( pixels_row );
-		options.m_pixels          = pixels == invalid_setting ? 0.0f : static_cast< float >( config.integer( pixels ) );
+		if( pixels != invalid_setting )
+			options.m_pixels = static_cast< float >( config.integer( pixels ) );
 
 		return options;
 	}
 
 	quickhud_options_t quickhud_options( const Config& config ) noexcept {
 		quickhud_options_t options{ };
-		const char*        style = text_or( config, quickhud_style_setting, "brackets" );
-		options.m_hidden         = std::strcmp( style, hidden_choice ) == 0;
-		options.m_style          = std::strcmp( style, "bars" ) == 0      ? quickhud_style_t::bars
-		                           : std::strcmp( style, "squares" ) == 0 ? quickhud_style_t::squares
-		                                                                  : quickhud_style_t::brackets;
-		options.m_blue           = colour_or( config, blue_setting, default_blue );
-		options.m_orange         = colour_or( config, orange_setting, default_orange );
-		options.m_scaling        = scaling_of( config );
+
+		const char* style = text_or( config, quickhud_style_setting, "brackets" );
+		options.m_hidden  = std::strcmp( style, hidden_choice ) == 0;
+		options.m_style   = quickhud_style_of( style );
+
+		options.m_blue    = colour_or( config, blue_setting, default_blue );
+		options.m_orange  = colour_or( config, orange_setting, default_orange );
+		options.m_scaling = scaling_of( config );
 
 		return options;
 	}
@@ -217,134 +225,120 @@ namespace p2sr::crosshair {
 		remove( );
 	}
 
-	// a style's list: its shapes, then the pictures as prefix and name,
-	// labelled with what they are, then a null id.
-	void Crosshair::fill_choices( picture_choices_t& out, const setting_choice_t* shapes, std::size_t shape_count,
-	                              const picture_names_t& names, const char* prefix, const char* kind ) noexcept {
-		std::size_t count = 0;
-
-		for( std::size_t index = 0; index < shape_count; ++index )
-			out.m_choices[ count++ ] = shapes[ index ];
-
-		for( std::size_t index = 0; index < names.m_count; ++index ) {
-			std::snprintf( out.m_ids[ index ].data( ), out.m_ids[ index ].size( ), "%s%s", prefix,
-			               names.m_names[ index ].data( ) );
-			std::snprintf( out.m_labels[ index ].data( ), out.m_labels[ index ].size( ), "%s (%s)",
-			               names.m_names[ index ].data( ), kind );
-			out.m_choices[ count++ ] = { out.m_ids[ index ].data( ), out.m_labels[ index ].data( ) };
-		}
-		while( count < out.m_choices.size( ) )
-			out.m_choices[ count++ ] = { nullptr, nullptr };
-	}
-
-	void Crosshair::fill_lists( ) noexcept {
-		fill_choices( m_style_choices, crosshair_styles, std::size( crosshair_styles ), m_files, picture_prefix,
-		              "picture" );
-		fill_choices( m_quickhud_choices, quickhud_styles, std::size( quickhud_styles ), m_sets, set_prefix,
-		              "pictures" );
-	}
-
 	bool Crosshair::install( const crosshair_sources_t& sources ) {
-		if( m_installed || !sources.m_events || !sources.m_config || !sources.m_draw || !sources.m_portal_gun ||
-		    !sources.m_window_height )
+		if( m_installed || !sources.m_events || !sources.m_config || !sources.m_draw )
+			return false;
+
+		if( !sources.m_portal_gun || !sources.m_window_height )
 			return false;
 
 		m_sources = sources;
-		m_folder  = sources.m_user_data && sources.m_user_data[ 0 ]
-		                ? std::string( sources.m_user_data ) + "/" + pictures_folder
-		                : std::string( );
+
+		// the pictures folder, listed into the styles; without the UI only the shapes.
+		const bool user_data = sources.m_user_data && sources.m_user_data[ 0 ];
+		m_folder             = user_data ? std::string( sources.m_user_data ) + "/" + pictures_folder : std::string( );
 		fill_lists( );
 
 		if( m_sources.m_ui && !m_folder.empty( ) ) {
-			std::error_code error;
-			std::filesystem::create_directories( std::filesystem::u8path( m_folder ), error );
+			make_folder( );
 			scan( );
 		}
 
-		// the styles list the folder's pictures and picture sets after their
-		// shapes; without the UI only the shapes.
-		const setting_info_t style_info{
-		    style_setting,
-		    "client",
-		    section,
-		    "Crosshair style",
-		    "Four arms round a gap, with or without a centre dot; the same without the top arm; a dot; or a PNG "
-		    "picture from the crosshairs folder (Open folder shows it).",
-		    setting_type_t::choice,
-		    0.0,
-		    0.0,
-		    0.0,
-		    "classic",
-		    m_style_choices.m_choices.data( ),
-		    m_style_choices.m_choices.size( ) };
-		const setting_info_t quickhud_info{
-		    quickhud_style_setting,
-		    "client",
-		    section,
-		    "Portal indicator style",
-		    "Brackets like the game's, bars or squares, filled while the portal is placed; a picture set; or Hidden, "
-		    "which hides the game's too. Needs Custom portal indicator on.",
-		    setting_type_t::choice,
-		    0.0,
-		    0.0,
-		    0.0,
-		    "brackets",
-		    m_quickhud_choices.m_choices.data( ),
-		    m_quickhud_choices.m_choices.size( ) };
-
-		bool        ok   = true;
-		std::size_t slot = 0;
-		const auto  add  = [ & ]( const setting_info_t& info ) {
-            m_settings[ slot ] = find_or_add( *m_sources.m_config, info );
-            ok                 = ok && m_settings[ slot ] != invalid_setting;
-            ++slot;
-		};
-
-		add( style_info );
-		add( quickhud_info );
-
-		for( const setting_info_t& info : option_settings )
-			add( info );
-
-		// the size row sizes a crosshair picture; the client adds it first.
-		m_settings[ slot ] = sources.m_config->find( pixels_row );
-
-		// the old settings, hidden, folded in once.
-		for( setting_info_t info : old_settings ) {
-			info.m_store = setting_store_t::state;
-			ok           = ok && find_or_add( *m_sources.m_config, info ) != invalid_setting;
-		}
-
-		// a crosshair picture keeps the width it was drawn at.
-		const auto picture_width = []( void* context, const char* name ) {
-			const auto& folder = static_cast< const Crosshair* >( context )->m_folder;
-			image_t     image{ };
-
-			return folder.empty( ) || load_picture( folder + "/" + name + ".png", image ) != picture_error_t::none
-			           ? 0
-			           : image.m_width;
-		};
-
-		if( ok && migrate_settings( *sources.m_config, picture_width, this ) )
+		// the settings, with the old ones folded in once.
+		const bool settings_added = add_settings( );
+		if( settings_added &&
+		    migrate_settings( *sources.m_config, member_callback< &Crosshair::picture_width >, this ) )
 			console_print( "[p2sr] custom_crosshair: the crosshair settings were folded into the new set\n" );
 
-		m_listening = sources.m_config->add_listener( &on_setting, this );
-		ok          = ok && m_listening && sources.m_events->add_listener< frame_event_t >( &on_frame, this ) &&
-		     sources.m_events->add_listener< map_loaded_event_t >( &on_map_loaded, this ) &&
-		     sources.m_events->add_listener< level_end_event_t >( &on_level_end, this );
+		// hear of changes, frames and maps.
+		Events& events = *sources.m_events;
+		m_listening    = sources.m_config->add_listener( member_callback< &Crosshair::on_setting >, this );
+
+		const bool ready =
+		    settings_added && m_listening &&
+		    events.add_listener< frame_event_t >( member_callback< &Crosshair::on_frame >, this ) &&
+		    events.add_listener< map_loaded_event_t >( member_callback< &Crosshair::on_map_loaded >, this ) &&
+		    events.add_listener< level_end_event_t >( member_callback< &Crosshair::on_level_end >, this );
 		m_installed = true;
 
-		if( !ok ) {
+		if( !ready ) {
 			remove( );
 			return false;
 		}
 
+		// show what is chosen.
 		read_options( );
 		install_pictures( );
 		load_pictures( true );
 		build_preview( );
 
 		return true;
+	}
+
+	// false when one was refused.
+	bool Crosshair::add_settings( ) {
+		Config& config = *m_sources.m_config;
+
+		// the styles list the folder's pictures and picture sets after their shapes.
+		setting_info_t style{ };
+		style.m_name    = style_setting;
+		style.m_owner   = "client";
+		style.m_section = section;
+		style.m_label   = "Crosshair style";
+		style.m_description =
+		    "Four arms round a gap, with or without a centre dot; the same without the top arm; a dot; or a PNG "
+		    "picture from the crosshairs folder (Open folder shows it).";
+		style.m_type         = setting_type_t::choice;
+		style.m_default_text = "classic";
+		style.m_choices      = m_style_choices.m_choices.data( );
+		style.m_choice_count = m_style_choices.m_choices.size( );
+
+		setting_info_t quickhud{ };
+		quickhud.m_name    = quickhud_style_setting;
+		quickhud.m_owner   = "client";
+		quickhud.m_section = section;
+		quickhud.m_label   = "Portal indicator style";
+		quickhud.m_description =
+		    "Brackets like the game's, bars or squares, filled while the portal is placed; a picture set; or Hidden, "
+		    "which hides the game's too. Needs Custom portal indicator on.";
+		quickhud.m_type         = setting_type_t::choice;
+		quickhud.m_default_text = "brackets";
+		quickhud.m_choices      = m_quickhud_choices.m_choices.data( );
+		quickhud.m_choice_count = m_quickhud_choices.m_choices.size( );
+
+		// the options, in the order they are shown.
+		std::size_t slot     = 0;
+		m_settings[ slot++ ] = find_or_add( config, style );
+		m_settings[ slot++ ] = find_or_add( config, quickhud );
+
+		for( const setting_info_t& info : option_settings )
+			m_settings[ slot++ ] = find_or_add( config, info );
+
+		const auto options_end = m_settings.begin( ) + option_count;
+		bool       added       = std::find( m_settings.begin( ), options_end, invalid_setting ) == options_end;
+
+		// the size row sizes a crosshair picture; the client adds it first.
+		m_settings[ slot ] = config.find( pixels_row );
+
+		// the old settings, hidden.
+		for( setting_info_t info : old_settings ) {
+			info.m_store = setting_store_t::state;
+			added        = added && find_or_add( config, info ) != invalid_setting;
+		}
+
+		return added;
+	}
+
+	// 0 for a picture that can't be read.
+	std::int32_t Crosshair::picture_width( const char* name ) const {
+		if( m_folder.empty( ) )
+			return 0;
+
+		image_t image{ };
+		if( load_picture( m_folder + "/" + name + ".png", image ) != picture_error_t::none )
+			return 0;
+
+		return image.m_width;
 	}
 
 	// the HUD document that draws the pictures, hidden until one shows.
@@ -358,6 +352,7 @@ namespace p2sr::crosshair {
 		if( m_model == invalid_model )
 			return;
 
+		// the document draws a list of pictures.
 		if( !ui->bind_list( m_model, "pictures", picture_fields, std::size( picture_fields ), m_rows.data( ),
 		                    sizeof( picture_row_view_t ), &m_row_count ) ||
 		    !ui->add_hud_element( pictures_element, pictures_document ) ) {
@@ -386,7 +381,7 @@ namespace p2sr::crosshair {
 		m_sources.m_events->remove_listeners( this );
 
 		if( m_listening )
-			m_sources.m_config->remove_listener( &on_setting, this );
+			m_sources.m_config->remove_listener( member_callback< &Crosshair::on_setting >, this );
 
 		// the heading lets go of the picture before it goes.
 		if( m_preview >= 0 && m_sources.m_set_preview )
@@ -405,10 +400,7 @@ namespace p2sr::crosshair {
 			m_sources.m_ui->destroy_model( m_model );
 
 		drop( m_picture );
-
-		for( auto& side : m_set )
-			for( picture_t& picture : side )
-				drop( picture );
+		drop_set( );
 
 		flush_retired( );
 
@@ -433,22 +425,9 @@ namespace p2sr::crosshair {
 		m_quickhud  = quickhud;
 		m_dirty     = true;
 
+		// the portal guns are read afresh.
 		for( quickhud_state_t& state : m_states )
 			state = { };
-	}
-
-	bool Crosshair::open_folder( ) {
-		if( m_folder.empty( ) )
-			return false;
-
-		std::error_code error;
-		std::filesystem::create_directories( std::filesystem::u8path( m_folder ), error );
-		const bool shown = os::open_folder( m_folder.c_str( ) );
-
-		if( m_installed && !m_in_map && scan( ) )
-			load_pictures( true );
-
-		return shown;
 	}
 
 	void Crosshair::read_options( ) {
@@ -457,124 +436,7 @@ namespace p2sr::crosshair {
 		m_resolution       = resolution_mode( *m_sources.m_config );
 	}
 
-	bool Crosshair::scan( ) {
-		m_last_scan = seconds( );
-
-		if( m_folder.empty( ) || !m_sources.m_ui )
-			return false;
-
-		picture_names_t files{ };
-		picture_names_t sets{ };
-		scan_pictures( m_folder, files, sets );
-
-		if( files == m_files && sets == m_sets )
-			return false;
-
-		m_files = files;
-		m_sets  = sets;
-		fill_lists( );
-
-		return true;
-	}
-
-	void Crosshair::load_pictures( bool toast ) {
-		// Point scaling draws them nearest pixel: loaded again when it changes.
-		const bool nearest  = m_options.m_scaling == scaling_t::point;
-		const bool resample = nearest != m_nearest;
-		m_nearest           = nearest;
-
-		const char* chosen = chosen_picture( *m_sources.m_config );
-		if( m_picture_choice != chosen || ( resample && !m_picture_choice.empty( ) ) ) {
-			m_picture_choice = chosen;
-			drop( m_picture );
-
-			if( !m_picture_choice.empty( ) && m_element )
-				load_one( m_folder + "/" + m_picture_choice + ".png", m_picture_choice.c_str( ), 0, m_picture, toast );
-
-			m_dirty = true;
-		}
-
-		const char* set = chosen_set( *m_sources.m_config );
-		if( m_set_choice != set || ( resample && !m_set_choice.empty( ) ) ) {
-			m_set_choice = set;
-
-			for( auto& side : m_set )
-				for( picture_t& picture : side )
-					drop( picture );
-
-			if( !m_set_choice.empty( ) && m_element ) {
-				// all four, or none: the shapes stay.
-				bool loaded = true;
-				for( int side = 0; side < 2 && loaded; ++side ) {
-					for( int placed = 0; placed < 2 && loaded; ++placed )
-						loaded = load_one( m_folder + "/" + m_set_choice + "/" + set_files[ side ][ placed ],
-						                   m_set_choice.c_str( ), 1 + side * 2 + placed, m_set[ side ][ placed ],
-						                   toast );
-				}
-
-				if( !loaded ) {
-					for( auto& side : m_set )
-						for( picture_t& picture : side )
-							drop( picture );
-				}
-			}
-
-			m_dirty = true;
-		}
-	}
-
-	bool Crosshair::load_one( const std::string& path, const char* label, int slot, picture_t& out, bool toast ) {
-		image_t               image{ };
-		const picture_error_t error = load_picture( path, image );
-		char                  name[ 32 ]{ };
-		std::snprintf( name, sizeof( name ), "crosshair_picture_%u", static_cast< unsigned >( ++m_generation ) );
-
-		if( error == picture_error_t::none &&
-		    add_ui_image( name, image.m_width, image.m_height, image.m_pixels.data( ), m_nearest ) &&
-		    ui_image_source( name, out.m_source, sizeof( out.m_source ) ) ) {
-			std::snprintf( out.m_name, sizeof( out.m_name ), "%s", name );
-			out.m_width  = image.m_width;
-			out.m_height = image.m_height;
-			out.m_pixels = std::move( image.m_pixels );
-			console_detail( "[p2sr] custom_crosshair: picture %s (%s) is %dx%d\n", label,
-			                slot == 0 ? "crosshair" : "portal indicator", static_cast< int >( out.m_width ),
-			                static_cast< int >( out.m_height ) );
-
-			return true;
-		}
-
-		remove_ui_image( name );
-		out = { };
-		char        text[ 192 ]{ };
-		const char* what = slot == 0 ? "the crosshair" : "the portal indicator";
-		std::snprintf( text, sizeof( text ), "Can't use %s as %s: %s. The shapes are drawn instead.", label, what,
-		               error == picture_error_t::none ? "it couldn't be added" : picture_error_text( error ) );
-		console_print( "[p2sr] custom_crosshair: %s\n", text );
-
-		if( toast && m_sources.m_ui )
-			m_sources.m_ui->toast( text, toast_t::warning );
-
-		return false;
-	}
-
-	// a picture goes once no row shows it (flush_retired).
-	void Crosshair::drop( picture_t& picture ) {
-		if( picture.m_name[ 0 ] != '\0' ) {
-			if( m_retired_count < m_retired.size( ) )
-				std::snprintf( m_retired[ m_retired_count++ ].data( ), m_retired[ 0 ].size( ), "%s", picture.m_name );
-			else
-				remove_ui_image( picture.m_name );
-		}
-
-		picture = { };
-	}
-
-	void Crosshair::flush_retired( ) {
-		for( std::size_t index = 0; index < m_retired_count; ++index )
-			remove_ui_image( m_retired[ index ].data( ) );
-
-		m_retired_count = 0;
-	}
+	// the HUD document draws the first count rows; with none it is hidden.
 
 	void Crosshair::show_rows( std::size_t count ) {
 		m_row_count = count;
@@ -590,61 +452,57 @@ namespace p2sr::crosshair {
 		}
 	}
 
-	void Crosshair::on_setting( void* context, setting_id_t setting ) {
-		auto* self = static_cast< Crosshair* >( context );
-		for( const setting_id_t option : self->m_settings ) {
-			if( option == setting ) {
-				const bool hiding     = self->hiding_brackets( );
-				const bool hidden     = self->quickhud_hidden( );
-				const bool resolution = self->m_resolution;
-				self->read_options( );
+	void Crosshair::on_setting( setting_id_t setting ) {
+		// is it one of the crosshair's?
+		if( std::find( m_settings.begin( ), m_settings.end( ), setting ) == m_settings.end( ) )
+			return;
 
-				if( ( self->hiding_brackets( ) != hiding || self->m_resolution != resolution ) &&
-				    self->m_sources.m_stock_changed )
-					self->m_sources.m_stock_changed( self->m_sources.m_context );
+		const bool was_hiding_brackets = hiding_brackets( );
+		const bool was_hidden          = quickhud_hidden( );
+		const bool was_resolution      = m_resolution;
+		read_options( );
 
-				// one line when it is hidden or shown; the game tests read it.
-				if( self->quickhud_hidden( ) != hidden )
-					console_detail( "[p2sr] custom_quickhud: the portal indicator is %s\n",
-					                self->quickhud_hidden( ) ? "hidden" : "shown" );
+		// the stock crosshair follows some of them.
+		const bool stock_changed = hiding_brackets( ) != was_hiding_brackets || m_resolution != was_resolution;
+		if( stock_changed && m_sources.m_stock_changed )
+			m_sources.m_stock_changed( m_sources.m_context );
 
-				self->load_pictures( true );
-				self->m_dirty = true;
-				self->build_preview( );
+		// one line when it is hidden or shown; the game tests read it.
+		if( quickhud_hidden( ) != was_hidden )
+			console_detail( "[p2sr] custom_quickhud: the portal indicator is %s\n",
+			                quickhud_hidden( ) ? "hidden" : "shown" );
 
-				return;
-			}
-		}
+		// show the change.
+		load_pictures( true );
+		m_dirty = true;
+		build_preview( );
 	}
 
-	void Crosshair::on_map_loaded( void* context, const map_loaded_event_t& ) {
-		static_cast< Crosshair* >( context )->m_in_map = true;
+	void Crosshair::on_map_loaded( const map_loaded_event_t& ) {
+		m_in_map = true;
 	}
 
-	void Crosshair::on_level_end( void* context, const level_end_event_t& ) {
-		static_cast< Crosshair* >( context )->m_in_map = false;
+	void Crosshair::on_level_end( const level_end_event_t& ) {
+		m_in_map = false;
 	}
 
-	void Crosshair::on_frame( void* context, const frame_event_t& event ) {
-		static_cast< Crosshair* >( context )->follow( *event.m_state );
+	void Crosshair::on_frame( const frame_event_t& event ) {
+		follow( *event.m_state );
 	}
 
 	void Crosshair::follow( const game_state_t& state ) {
-		// both off, or the crosshair off and the portal indicator hidden:
-		// this branch is the whole cost, after one frame that takes the
-		// shapes away.
+		// nothing to draw: this branch is the whole cost, after one frame that
+		// takes the shapes away.
 		const bool quickhud = quickhud_drawn( );
-		if( !m_crosshair && !quickhud && !m_shown )
+		const bool drawing  = m_crosshair || quickhud;
+		if( !drawing && !m_shown )
 			return;
 
-		// a picture put in the folder shows in Settings' lists within a
-		// second while Settings is open, from the main menu only.
-		if( ( m_crosshair || quickhud ) && !m_in_map && m_sources.m_settings_open &&
-		    m_sources.m_settings_open( m_sources.m_context ) && seconds( ) - m_last_scan >= scan_interval && scan( ) ) {
-			load_pictures( true );
-			build_preview( );
-		}
+		// a picture put in the folder shows in Settings' lists.
+		if( drawing )
+			rescan( );
 
+		// split screen starts or ends: the second robot starts over.
 		const bool in_level = state.m_map[ 0 ] && !state.m_loading;
 
 		if( state.m_splitscreen != m_split ) {
@@ -654,9 +512,10 @@ namespace p2sr::crosshair {
 			m_dirty           = true;
 		}
 
+		// only where the game would draw its own.
 		follow_game_draws( in_level, state.m_paused );
 
-		if( !in_level || !m_game_draws || ( !m_crosshair && !quickhud ) ) {
+		if( !in_level || !m_game_draws || !drawing ) {
 			if( m_shown )
 				hide( );
 
@@ -664,13 +523,14 @@ namespace p2sr::crosshair {
 		}
 
 		// the sizes as they are, or with Scale with resolution with the window.
-		const float scale = resolution_scale( m_resolution,
-		                                      m_resolution ? m_sources.m_window_height( m_sources.m_context ) : 0.0f );
+		const float height = m_resolution ? m_sources.m_window_height( m_sources.m_context ) : 0.0f;
+		const float scale  = resolution_scale( m_resolution, height );
 		if( scale != m_scale ) {
 			m_scale = scale;
 			m_dirty = true;
 		}
 
+		// what the shapes depend on besides the options.
 		if( m_split )
 			follow_views( );
 
@@ -681,20 +541,27 @@ namespace p2sr::crosshair {
 			build( );
 	}
 
-	// where the game would draw its own crosshair in a map: its own check
-	// says yes, and the game isn't paused, as in the pause menu, where that
-	// check still says yes. In split screen each slot's HUD answers for its
-	// own view.
-	void Crosshair::follow_game_draws( bool in_level, bool paused ) {
-		const std::size_t slots      = slot_count( );
-		bool              game_draws = false;
+	// whether the game would draw its own crosshair in a slot's view: its own check
+	// says yes and the game isn't paused, since that check still says yes in the
+	// pause menu. outside a level nothing has said no yet.
+	bool Crosshair::game_draws( std::size_t slot, bool in_level, bool paused ) const {
+		if( !in_level )
+			return true;
 
-		for( std::size_t slot = 0; slot < slots; ++slot ) {
-			const bool draws =
-			    !in_level ||
-			    ( !paused && ( !m_sources.m_game_draws ||
-			                   m_sources.m_game_draws( m_sources.m_context, static_cast< std::int32_t >( slot ) ) ) );
-			game_draws = game_draws || draws;
+		if( paused )
+			return false;
+
+		return !m_sources.m_game_draws ||
+		       m_sources.m_game_draws( m_sources.m_context, static_cast< std::int32_t >( slot ) );
+	}
+
+	// in split screen each slot's HUD answers for its own view.
+	void Crosshair::follow_game_draws( bool in_level, bool paused ) {
+		bool any_draws = false;
+
+		for( std::size_t slot = 0; slot < slot_count( ); ++slot ) {
+			const bool draws = game_draws( slot, in_level, paused );
+			any_draws        = any_draws || draws;
 
 			if( draws == m_slot_draws[ slot ] )
 				continue;
@@ -708,11 +575,10 @@ namespace p2sr::crosshair {
 				                static_cast< int >( slot ), draws ? "draws" : "hides" );
 		}
 
-		if( game_draws != m_game_draws ) {
-			m_game_draws = game_draws;
-
-			// one line when it changes; the game tests read it.
-			console_detail( "[p2sr] custom_crosshair: the game %s its crosshair\n", game_draws ? "draws" : "hides" );
+		// one line when it changes; the game tests read it.
+		if( any_draws != m_game_draws ) {
+			m_game_draws = any_draws;
+			console_detail( "[p2sr] custom_crosshair: the game %s its crosshair\n", any_draws ? "draws" : "hides" );
 		}
 	}
 
@@ -724,35 +590,42 @@ namespace p2sr::crosshair {
 		m_dirty = true;
 	}
 
-	// the views on the screen and their centres, for the pictures;
-	// none known: the controlled robot's, at the screen's centre.
+	// the split-screen views and their centres. only the pictures need them: a view
+	// keeps its shapes centred itself.
 	void Crosshair::follow_views( ) {
 		bool         shown[ split_slots ]{ };
 		std::int32_t centres[ split_slots ][ 2 ]{ };
 
+		// which views are on the screen, and where?
 		for( std::size_t slot = 0; slot < split_slots; ++slot ) {
-			shown[ slot ] = m_sources.m_view_centre &&
+			std::int32_t( &centre )[ 2 ] = centres[ slot ];
+			shown[ slot ]                = m_sources.m_view_centre &&
 			                m_sources.m_view_centre( m_sources.m_context, static_cast< std::int32_t >( slot ),
-			                                         centres[ slot ][ 0 ], centres[ slot ][ 1 ] );
+			                                         centre[ 0 ], centre[ 1 ] );
 
 			if( !shown[ slot ] )
-				centres[ slot ][ 0 ] = centres[ slot ][ 1 ] = 0;
+				centre[ 0 ] = centre[ 1 ] = 0;
 		}
 
-		if( !shown[ 0 ] && !shown[ 1 ] )
-			shown[ m_sources.m_controlled_slot && m_sources.m_controlled_slot( m_sources.m_context ) == 1 ? 1 : 0 ] =
-			    true;
+		// none known: the controlled robot's, at the screen's centre.
+		if( !shown[ 0 ] && !shown[ 1 ] ) {
+			const bool second = m_sources.m_controlled_slot && m_sources.m_controlled_slot( m_sources.m_context ) == 1;
+			shown[ second ? 1 : 0 ] = true;
+		}
 
+		const bool pictures = ( m_crosshair && crosshair_picture( ) ) || ( quickhud_drawn( ) && quickhud_pictures( ) );
+
+		// did one move, appear or go?
 		for( std::size_t slot = 0; slot < split_slots; ++slot ) {
-			if( shown[ slot ] == m_views_shown[ slot ] && centres[ slot ][ 0 ] == m_centres[ slot ][ 0 ] &&
-			    centres[ slot ][ 1 ] == m_centres[ slot ][ 1 ] )
+			const bool moved = centres[ slot ][ 0 ] != m_centres[ slot ][ 0 ] ||
+			                   centres[ slot ][ 1 ] != m_centres[ slot ][ 1 ];
+			if( !moved && shown[ slot ] == m_views_shown[ slot ] )
 				continue;
 
 			m_views_shown[ slot ]  = shown[ slot ];
 			m_centres[ slot ][ 0 ] = centres[ slot ][ 0 ];
 			m_centres[ slot ][ 1 ] = centres[ slot ][ 1 ];
-			m_dirty                = m_dirty || ( m_crosshair && crosshair_picture( ) ) ||
-			          ( quickhud_drawn( ) && quickhud_pictures( ) );
+			m_dirty                = m_dirty || pictures;
 		}
 	}
 
@@ -761,6 +634,7 @@ namespace p2sr::crosshair {
 		// hud_quickinfo 0: the game draws no brackets, so no side shows.
 		const bool quickinfo = !m_sources.m_quickinfo || m_sources.m_quickinfo( m_sources.m_context );
 
+		// what each robot holds, and which portals are placed.
 		for( std::size_t slot = 0; slot < slot_count( ); ++slot ) {
 			quickhud_state_t gun{ };
 			if( !quickinfo || !m_sources.m_portal_gun( m_sources.m_context, static_cast< std::int32_t >( slot ), gun ) )
@@ -775,159 +649,180 @@ namespace p2sr::crosshair {
 			// one line when the portals change; the game tests read it.
 			constexpr const char* slot_names[]{ "slot 0: ", "slot 1: " };
 			console_detail( "[p2sr] custom_quickhud: %sgun %s, blue %s, orange %s\n", m_split ? slot_names[ slot ] : "",
-			                gun.m_held ? "held" : "not held",
-			                !gun.m_can_fire[ 0 ] ? "can't fire"
-			                : gun.m_placed[ 0 ]  ? "placed"
-			                                     : "not placed",
-			                !gun.m_can_fire[ 1 ] ? "can't fire"
-			                : gun.m_placed[ 1 ]  ? "placed"
-			                                     : "not placed" );
+			                gun.m_held ? "held" : "not held", portal_text( gun, 0 ), portal_text( gun, 1 ) );
 		}
 	}
 
+	// everything drawn again: in split screen a set for each robot's view, kept to
+	// it and from its own state; otherwise one, in every view.
 	void Crosshair::build( ) {
-		WorldDraw& draw = *m_sources.m_draw;
-		draw.clear( draw_layer_t::crosshair );
-		std::size_t  count    = 0;
-		std::size_t  pictures = 0;
-		std::int32_t left     = 0;  // the view's centre from the screen's
-		std::int32_t top      = 0;
-		const auto   add_row  = [ & ]( const picture_t& picture, const picture_place_t& place, std::uint32_t tint ) {
-            if( pictures >= m_rows.size( ) )
-                return;
-            picture_row_view_t& row = m_rows[ pictures++ ];
-            std::snprintf( row.m_source, sizeof( row.m_source ), "%s", picture.m_source );
-            std::snprintf( row.m_colour, sizeof( row.m_colour ), "#%02X%02X%02X%02X",
-			                  static_cast< unsigned >( ( tint >> 16 ) & 0xFF ),
-			                  static_cast< unsigned >( ( tint >> 8 ) & 0xFF ), static_cast< unsigned >( tint & 0xFF ),
-			                  static_cast< unsigned >( tint >> 24 ) );
+		m_sources.m_draw->clear( draw_layer_t::crosshair );
+		built_t built{ };
 
-            row.m_left   = left + place.m_left;
-            row.m_top    = top + place.m_top;
-            row.m_width  = place.m_width;
-            row.m_height = place.m_height;
-		};
-
-		const auto add_rects = [ & ]( std::uint8_t slot ) {
-			for( std::size_t index = 0; index < m_rects.m_count; ++index ) {
-				const rect_t& rect = m_rects.m_rects[ index ];
-				count += draw.add_screen_rect( draw_layer_t::crosshair, rect.m_x, rect.m_y, rect.m_width, rect.m_height,
-				                               rect.m_colour, rect.m_key, slot )
-				             ? 1
-				             : 0;
-			}
-		};
-
-		// in split screen a set for each robot's view, kept to it and from
-		// its own state; otherwise one, in every view.
-		const std::size_t slots = m_split ? split_slots : 1;
-		for( std::size_t slot = 0; slot < slots; ++slot ) {
+		for( std::size_t slot = 0; slot < slot_count( ); ++slot ) {
 			if( m_split && !m_slot_draws[ slot ] )
 				continue;
 
-			const std::uint8_t keep     = m_split ? static_cast< std::uint8_t >( slot ) : WorldDraw::every_slot;
-			const bool         pictured = !m_split || m_views_shown[ slot ];
-			left                        = m_split ? m_centres[ slot ][ 0 ] : 0;
-			top                         = m_split ? m_centres[ slot ][ 1 ] : 0;
+			if( m_crosshair )
+				build_crosshair( slot, built );
 
-			if( m_crosshair ) {
-				if( crosshair_picture( ) ) {
-					picture_layer_t layers[ max_picture_layers ];
-
-					const std::size_t layer_count = pictured ? crosshair_picture_layers( m_picture.m_width,
-					                                                                     m_picture.m_height, m_options,
-					                                                                     m_scale, layers )
-					                                         : 0;
-					for( std::size_t index = 0; index < layer_count; ++index )
-						add_row( m_picture, layers[ index ].m_place, layers[ index ].m_tint );
-				}
-				else {
-					crosshair_rects( m_options, m_scale, m_rects );
-					add_rects( keep );
-				}
-			}
-
-			if( quickhud_drawn( ) ) {
-				const quickhud_state_t& state = m_states[ slot ];
-
-				if( quickhud_pictures( ) ) {
-					for( int side = 0; side < 2 && state.m_held && pictured; ++side ) {
-						if( !state.m_can_fire[ side ] )
-							continue;
-
-						const picture_t& picture = m_set[ side ][ state.m_placed[ side ] ? 1 : 0 ];
-						add_row( picture, side_place( side, picture.m_width, picture.m_height, m_scale ), 0xFFFFFFFFu );
-					}
-				}
-				else {
-					quickhud_rects( m_quickhud_options, state, m_scale, m_rects );
-					add_rects( keep );
-				}
-			}
+			if( quickhud_drawn( ) )
+				build_quickhud( slot, built );
 		}
 
-		show_rows( pictures );
+		// show the pictures; the ones no row shows any more can go.
+		show_rows( built.m_pictures );
 		flush_retired( );
+
 		m_shown = true;
 		m_dirty = false;
-		console_detail( "[p2sr] custom_crosshair: %zu shapes at %.3fx, %zu pictures\n", count, m_scale, pictures );
+		console_detail( "[p2sr] custom_crosshair: %zu shapes at %.3fx, %zu pictures\n", built.m_shapes, m_scale,
+		                built.m_pictures );
 	}
 
-	// the crosshair and an example quickhud (blue placed, orange not), as
-	// they look with the options now; built on a change, never per frame.
+	void Crosshair::build_crosshair( std::size_t slot, built_t& built ) {
+		// the shapes, without a picture.
+		if( !crosshair_picture( ) ) {
+			crosshair_rects( m_options, m_scale, m_rects );
+			add_rects( slot, built );
+			return;
+		}
+
+		// is its view on the screen?
+		if( m_split && !m_views_shown[ slot ] )
+			return;
+
+		picture_layer_t   layers[ max_picture_layers ];
+		const std::size_t layer_count = crosshair_picture_layers( m_picture.m_width, m_picture.m_height, m_options,
+		                                                          m_scale, layers );
+
+		for( std::size_t index = 0; index < layer_count; ++index )
+			add_picture( slot, m_picture, layers[ index ], built );
+	}
+
+	void Crosshair::build_quickhud( std::size_t slot, built_t& built ) {
+		const quickhud_state_t& state = m_states[ slot ];
+
+		// the shapes, without a picture set.
+		if( !quickhud_pictures( ) ) {
+			quickhud_rects( m_quickhud_options, state, m_scale, m_rects );
+			add_rects( slot, built );
+			return;
+		}
+
+		// is there a gun, and is its view on the screen?
+		if( !state.m_held || ( m_split && !m_views_shown[ slot ] ) )
+			return;
+
+		// a picture for each portal it can fire, in its own colours.
+		for( int side = 0; side < 2; ++side ) {
+			if( !state.m_can_fire[ side ] )
+				continue;
+
+			const picture_t&      picture = m_set[ side ][ state.m_placed[ side ] ? 1 : 0 ];
+			const picture_place_t place   = side_place( side, picture.m_width, picture.m_height, m_scale );
+			add_picture( slot, picture, { place, 0xFFFFFFFFu }, built );
+		}
+	}
+
+	// m_rects into the layer, for one view in split screen.
+	void Crosshair::add_rects( std::size_t slot, built_t& built ) {
+		const std::uint8_t view = m_split ? static_cast< std::uint8_t >( slot ) : WorldDraw::every_slot;
+
+		for( std::size_t index = 0; index < m_rects.m_count; ++index ) {
+			const rect_t& rect = m_rects.m_rects[ index ];
+			if( m_sources.m_draw->add_screen_rect( draw_layer_t::crosshair, rect.m_x, rect.m_y, rect.m_width,
+			                                       rect.m_height, rect.m_colour, rect.m_key, view ) )
+				++built.m_shapes;
+		}
+	}
+
+	// the next row of the HUD document.
+	void Crosshair::add_picture( std::size_t slot, const picture_t& picture, const picture_layer_t& layer,
+	                             built_t& built ) {
+		if( built.m_pictures >= m_rows.size( ) )
+			return;
+
+		picture_row_view_t& row = m_rows[ built.m_pictures++ ];
+		std::snprintf( row.m_source, sizeof( row.m_source ), "%s", picture.m_source );
+
+		// 0xAARRGGBB as #RRGGBBAA.
+		const std::uint32_t tint = layer.m_tint;
+		std::snprintf( row.m_colour, sizeof( row.m_colour ), "#%06X%02X", static_cast< unsigned >( tint & 0xFFFFFF ),
+		               static_cast< unsigned >( tint >> 24 ) );
+
+		// placed from its view's centre.
+		row.m_left   = layer.m_place.m_left + ( m_split ? m_centres[ slot ][ 0 ] : 0 );
+		row.m_top    = layer.m_place.m_top + ( m_split ? m_centres[ slot ][ 1 ] : 0 );
+		row.m_width  = layer.m_place.m_width;
+		row.m_height = layer.m_place.m_height;
+	}
+
+	// the crosshair and an example quickhud, as they look with the options now;
+	// built on a change, never per frame.
 	void Crosshair::build_preview( ) {
 		if( !m_sources.m_set_preview )
 			return;
 
 		std::vector< std::uint8_t > pixels( static_cast< std::size_t >( preview_side ) * preview_side * 4, 0 );
-		rect_list_t                 rects{ };
-		quickhud_state_t            example{ };
-		example.m_held          = true;
-		example.m_can_fire[ 0 ] = example.m_can_fire[ 1 ] = true;
-		example.m_placed[ 0 ]                             = true;
-
-		// a hidden portal indicator: no pictures, and quickhud_rects gives no shapes.
-		if( !m_quickhud_options.m_hidden && quickhud_pictures( ) ) {
-			for( int side = 0; side < 2; ++side ) {
-				const picture_t& picture = m_set[ side ][ example.m_placed[ side ] ? 1 : 0 ];
-				draw_picture( picture.m_pixels.data( ), picture.m_width, picture.m_height,
-				              side_place( side, picture.m_width, picture.m_height, preview_scale ), preview_side,
-				              pixels.data( ) );
-			}
-		}
-		else {
-			quickhud_rects( m_quickhud_options, example, preview_scale, rects );
-			rasterize( rects, preview_side, pixels.data( ) );
-		}
-
-		if( crosshair_picture( ) ) {
-			picture_layer_t layers[ max_picture_layers ];
-
-			const std::size_t layer_count = crosshair_picture_layers( m_picture.m_width, m_picture.m_height, m_options,
-			                                                          preview_scale, layers );
-			for( std::size_t index = 0; index < layer_count; ++index )
-				draw_picture( m_picture.m_pixels.data( ), m_picture.m_width, m_picture.m_height,
-				              layers[ index ].m_place, preview_side, pixels.data( ), layers[ index ].m_tint );
-		}
-		else {
-			crosshair_rects( m_options, preview_scale, rects );
-			rasterize( rects, preview_side, pixels.data( ) );
-		}
-
-		const int   next = m_preview == 0 ? 1 : 0;
-		const char* name = preview_names[ next ];
-		char        source[ 64 ]{ };
+		preview_quickhud( pixels.data( ) );
+		preview_crosshair( pixels.data( ) );
 
 		// the name not shown: its old texture goes with it.
+		const int   next = m_preview == 0 ? 1 : 0;
+		const char* name = preview_names[ next ];
 		remove_ui_image( name );
 
 		// Point scaling draws it nearest pixel, like the game's own crosshair.
-		if( !add_ui_image( name, preview_side, preview_side, pixels.data( ),
-		                   m_options.m_scaling == scaling_t::point ) ||
-		    !ui_image_source( name, source, sizeof( source ) ) )
+		const bool nearest = m_options.m_scaling == scaling_t::point;
+		if( !add_ui_image( name, preview_side, preview_side, pixels.data( ), nearest ) )
+			return;
+
+		char source[ 64 ]{ };
+		if( !ui_image_source( name, source, sizeof( source ) ) )
 			return;
 
 		m_sources.m_set_preview( m_sources.m_context, source );
 		m_preview = next;
+	}
+
+	void Crosshair::preview_quickhud( std::uint8_t* pixels ) const {
+		// blue placed, orange not.
+		quickhud_state_t example{ };
+		example.m_held          = true;
+		example.m_can_fire[ 0 ] = true;
+		example.m_can_fire[ 1 ] = true;
+		example.m_placed[ 0 ]   = true;
+
+		// a hidden portal indicator: no pictures, and quickhud_rects gives no shapes.
+		if( m_quickhud_options.m_hidden || !quickhud_pictures( ) ) {
+			rect_list_t rects{ };
+			quickhud_rects( m_quickhud_options, example, preview_scale, rects );
+			rasterize( rects, preview_side, pixels );
+			return;
+		}
+
+		for( int side = 0; side < 2; ++side ) {
+			const picture_t&      picture = m_set[ side ][ example.m_placed[ side ] ? 1 : 0 ];
+			const picture_place_t place   = side_place( side, picture.m_width, picture.m_height, preview_scale );
+			draw_picture( picture.m_pixels.data( ), picture.m_width, picture.m_height, place, preview_side, pixels );
+		}
+	}
+
+	void Crosshair::preview_crosshair( std::uint8_t* pixels ) const {
+		if( !crosshair_picture( ) ) {
+			rect_list_t rects{ };
+			crosshair_rects( m_options, preview_scale, rects );
+			rasterize( rects, preview_side, pixels );
+			return;
+		}
+
+		picture_layer_t   layers[ max_picture_layers ];
+		const std::size_t layer_count = crosshair_picture_layers( m_picture.m_width, m_picture.m_height, m_options,
+		                                                          preview_scale, layers );
+
+		for( std::size_t index = 0; index < layer_count; ++index )
+			draw_picture( m_picture.m_pixels.data( ), m_picture.m_width, m_picture.m_height, layers[ index ].m_place,
+			              preview_side, pixels, layers[ index ].m_tint );
 	}
 }

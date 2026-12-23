@@ -7,15 +7,8 @@
 #include <cstdint>
 #include <string>
 
-// where a HUD element sits, and the HUD layout editor's geometry: anchors,
-// snapping with guides, clamping and hit testing. Pure functions on plain
-// numbers, so the tests cover them without a UI.
-//
-// A position is an anchor (a corner, an edge's middle or the centre) plus an
-// offset in fractions of the screen: the element's own anchor point sits at
-// the screen's anchor point moved by the offset. An element anchored to the
-// right keeps its distance from the right edge on any screen, a centred one
-// stays centred, whatever its size and the aspect ratio.
+// where a HUD element sits, and the HUD layout editor's geometry: anchors, snapping with guides, clamping and hit
+// testing. Pure functions on plain numbers, so the tests cover them without a UI.
 namespace p2sr::hud {
 	enum class anchor_t : std::int32_t {
 		top_left,
@@ -45,7 +38,9 @@ namespace p2sr::hud {
 	// every anchor as a choice setting's list, anchor_count entries in anchor_t's order.
 	const setting_choice_t* anchor_choices( ) noexcept;
 
-	// an element's place: the anchor and the offset, fractions of the screen.
+	// an element's place: its own anchor point sits at the screen's anchor point (a corner, an edge's middle or the
+	// centre) moved by the offset, in fractions of the screen. so one anchored to the right keeps its distance from
+	// the right edge on any screen, whatever its size.
 	struct layout_t {
 		anchor_t m_anchor{ anchor_t::top_left };
 		float    m_x{ };
@@ -150,23 +145,17 @@ namespace p2sr::hud {
 		std::size_t m_guide_count{ };
 	};
 
-	// snap a box being dragged: on each axis its nearest edge or centre line
-	// within distance pixels of a target line moves onto it. targets are the
-	// screen's edges and centre lines, the safe margin inside each edge
-	// (margin pixels), and the edges and centres of the other boxes. the
-	// guides are every target line the snapped box lines up with. distance 0
-	// snaps nothing (Alt while dragging) and shows no guides.
+	// snap a box being dragged: on each axis its nearest edge or centre line within distance pixels of a target line
+	// moves onto it. targets are the screen's edges and centre lines, the safe margin inside each edge (margin
+	// pixels), and the other boxes' edges and centres. the guides are the targets the snapped box lines up with.
+	// distance 0 snaps nothing (Alt while dragging) and shows none.
 	snap_t snap_box( const box_t& box, const box_t* others, std::size_t other_count, float screen_width,
 	                 float screen_height, float margin, float distance ) noexcept;
 
-	// a box resized by a handle at its bottom-right corner held at x, y,
-	// its top-left corner staying put. it keeps its shape (the size
-	// option is one scale), so the edge farther past the pointer follows it,
-	// and a right or bottom edge within distance pixels of a target line
-	// (snap_box's targets) moves onto it, the other edge with it. the scale
-	// stays between least and most of the box's, and the box on the screen.
-	// the guides are what the final box lines up with; distance 0 snaps
-	// nothing and shows no guides.
+	// a box resized by a handle at its bottom-right corner held at x, y, its top-left corner staying put. it keeps its
+	// shape (the size option is one scale): the edge farther past the pointer follows it, or snaps to a target line as
+	// in snap_box, the other edge with it. the scale stays between least and most of the box's, and the box on the
+	// screen.
 	snap_t snap_resize( const box_t& box, float x, float y, float least, float most, const box_t* others,
 	                    std::size_t other_count, float screen_width, float screen_height, float margin,
 	                    float distance ) noexcept;

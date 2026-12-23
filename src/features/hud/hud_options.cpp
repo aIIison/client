@@ -22,6 +22,38 @@ namespace p2sr::hud {
 
 		// an option's id: up to 24 bytes, so a saved word stays short.
 		constexpr std::size_t max_option_id{ 24 };
+
+		// a choice with 1 to max_option_choices choices; true for any other option.
+		bool valid_choices( const option_t& option ) noexcept {
+			if( option.m_type != option_type_t::choice )
+				return true;
+
+			return option.m_choices && option.m_choice_count > 0 && option.m_choice_count <= max_option_choices;
+		}
+
+		// an "id=value" word into the values; one the table doesn't have or take is skipped.
+		void read_word( const option_table_t& table, const std::string& word, option_values_t& values ) {
+			const std::size_t equals = word.find( '=' );
+			if( equals == std::string::npos )
+				return;
+
+			const std::size_t index = table.find( word.substr( 0, equals ).c_str( ) );
+			if( index >= table.count( ) || index >= max_options )
+				return;
+
+			// a choice by its id, anything else a whole number.
+			const option_t&   option = *table.at( index );
+			const std::string value  = word.substr( equals + 1 );
+			std::int32_t      parsed{ -1 };
+
+			if( option.m_type == option_type_t::choice )
+				parsed = find_choice( option, value );
+			else if( !parse_whole( value.c_str( ), parsed ) || value.find( '.' ) != std::string::npos )
+				parsed = -1;
+
+			if( valid_value( option, parsed ) )
+				values[ index ] = parsed;
+		}
 	}
 
 	const option_t* common_options( ) noexcept {
@@ -52,12 +84,22 @@ namespace p2sr::hud {
 			return value == 0 || value == 1;
 		case option_type_t::choice:
 			return value >= 0 && static_cast< std::size_t >( value ) < option.m_choice_count;
-		case option_type_t::number:
-			return option.m_step > 0 && value >= option.m_minimum && value <= option.m_maximum &&
-			       ( value - option.m_minimum ) % option.m_step == 0;
+		case option_type_t::number: {
+			const bool in_range = value >= option.m_minimum && value <= option.m_maximum;
+			return option.m_step > 0 && in_range && ( value - option.m_minimum ) % option.m_step == 0;
+		}
 		}
 
 		return false;
+	}
+
+	std::int32_t find_choice( const option_t& option, const std::string& id ) noexcept {
+		for( std::size_t choice = 0; choice < option.m_choice_count; ++choice ) {
+			if( id == option.m_choices[ choice ].m_id )
+				return static_cast< std::int32_t >( choice );
+		}
+
+		return -1;
 	}
 
 	bool valid_options( const option_t* options, std::size_t count ) noexcept {
@@ -68,20 +110,24 @@ namespace p2sr::hud {
 
 		for( std::size_t index = 0; index < count; ++index ) {
 			const option_t& option = options[ index ];
-			if( !valid_identifier( option.m_id, 1, max_option_id ) || !option.m_label || !option.m_label[ 0 ] ||
-			    table.find( option.m_id ) != common_option_count + index )
+			if( !valid_identifier( option.m_id, 1, max_option_id ) || !option.m_label || !option.m_label[ 0 ] )
 				return false;
 
-			if( option.m_type == option_type_t::choice &&
-			    ( !option.m_choices || option.m_choice_count == 0 || option.m_choice_count > max_option_choices ) )
+			// the first option with this id has to be this one.
+			if( table.find( option.m_id ) != common_option_count + index )
 				return false;
 
+			if( !valid_choices( option ) )
+				return false;
+
+			// its range and its default.
 			if( option.m_type == option_type_t::number && option.m_minimum > option.m_maximum )
 				return false;
 
 			if( !valid_value( option, option.m_default ) )
 				return false;
 
+			// a heading that fits its row.
 			if( option.m_group && ( !option.m_group[ 0 ] || std::strlen( option.m_group ) > max_group_heading ) )
 				return false;
 		}
@@ -94,12 +140,14 @@ namespace p2sr::hud {
 		if( !option )
 			return "";
 
+		// the common options come first, under one heading.
 		if( index == 0 )
 			return "Look";
 
 		if( option->m_group )
 			return option->m_group;
 
+		// the element's first option, when it starts no group of its own.
 		return index == common_option_count ? "Content" : "";
 	}
 
@@ -113,19 +161,24 @@ namespace p2sr::hud {
 	}
 
 	std::int32_t nearest_value( const option_t& option, double value ) noexcept {
-		const double offset = std::clamp( value, static_cast< double >( option.m_minimum ),
-		                                  static_cast< double >( option.m_maximum ) ) -
-		                      option.m_minimum;
-		const auto steps = static_cast< std::int32_t >( std::lround( offset / option.m_step ) );
+		// how far into the range it is.
+		const auto   minimum = static_cast< double >( option.m_minimum );
+		const auto   maximum = static_cast< double >( option.m_maximum );
+		const double offset  = std::clamp( value, minimum, maximum ) - minimum;
 
-		return option.m_minimum +
-		       std::min( steps, ( option.m_maximum - option.m_minimum ) / option.m_step ) * option.m_step;
+		// the closest step, and no step past the last one in the range.
+		const auto         steps = static_cast< std::int32_t >( std::lround( offset / option.m_step ) );
+		const std::int32_t last  = ( option.m_maximum - option.m_minimum ) / option.m_step;
+
+		return option.m_minimum + std::min( steps, last ) * option.m_step;
 	}
 
 	bool parse_number( const option_t& option, const char* text, std::int32_t& value ) noexcept {
+		// cut the unit off.
 		std::string number = trim( text ? text : "" );
 		number.erase( std::min( number.find_first_not_of( "+-.0123456789" ), number.size( ) ) );
 
+		// the closest value the option takes.
 		double typed{ };
 		if( option.m_type != option_type_t::number || !parse_decimal( number.c_str( ), typed ) )
 			return false;
@@ -150,9 +203,11 @@ namespace p2sr::hud {
 		case option_type_t::number: {
 			// the size by tens (Alt a whole percent); any other number
 			// automatically (number_steps.h), never finer than its own step.
-			const step_policy_t policy = &option == &common[ option_size ] ? fixed_steps( 10.0 ) : step_policy_t{ };
-			return nearest_value(
-			    option, step_number( value, steps, policy, option.m_minimum, option.m_maximum, option.m_step ) );
+			const step_policy_t policy  = &option == &common[ option_size ] ? fixed_steps( 10.0 ) : step_policy_t{ };
+			const double        stepped = step_number( value, steps, policy, option.m_minimum, option.m_maximum,
+			                                           option.m_step );
+
+			return nearest_value( option, stepped );
 		}
 		}
 
@@ -167,6 +222,7 @@ namespace p2sr::hud {
 			if( values[ index ] == option.m_default || !valid_value( option, values[ index ] ) )
 				continue;
 
+			// a choice by its id, anything else as the number it is.
 			text += std::string{ " " } + option.m_id + "=";
 
 			if( option.m_type == option_type_t::choice )
@@ -193,29 +249,7 @@ namespace p2sr::hud {
 				continue;
 			}
 
-			const std::size_t equals = word.find( '=' );
-			if( equals != std::string::npos ) {
-				const std::size_t index = table.find( word.substr( 0, equals ).c_str( ) );
-				const std::string value = word.substr( equals + 1 );
-
-				if( index < table.count( ) && index < max_options ) {
-					const option_t& option = *table.at( index );
-					std::int32_t    parsed{ -1 };
-
-					if( option.m_type == option_type_t::choice ) {
-						for( std::size_t choice = 0; choice < option.m_choice_count; ++choice ) {
-							if( value == option.m_choices[ choice ].m_id )
-								parsed = static_cast< std::int32_t >( choice );
-						}
-					}
-					else if( !parse_whole( value.c_str( ), parsed ) || value.find( '.' ) != std::string::npos )
-						parsed = -1;
-
-					if( valid_value( option, parsed ) )
-						values[ index ] = parsed;
-				}
-			}
-
+			read_word( table, word, values );
 			word.clear( );
 
 			if( !*character )
@@ -244,6 +278,7 @@ namespace p2sr::hud {
 				++end;
 		}
 
+		// both are left alone when the placement can't be read.
 		placement_t parsed = placement;
 		if( !parse_placement( std::string{ text, static_cast< std::size_t >( end - text ) }.c_str( ), parsed ) )
 			return false;

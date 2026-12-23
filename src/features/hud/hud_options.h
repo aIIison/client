@@ -8,12 +8,10 @@
 #include <cstdint>
 #include <string>
 
-// a HUD element's options, set in the HUD layout editor and saved with
-// each layout: the common ones every element has (size, opacity, background)
-// and the element's own, which it declares as a small table of toggles,
-// choices and numbers. Every value is a whole number: a toggle 0 or 1, a
-// choice the index of its pick, a number itself. Pure functions on plain
-// data, so the tests cover them without a UI.
+// a HUD element's options, set in the HUD layout editor and saved with each layout: the common ones (size, opacity,
+// background) and the element's own small table of toggles, choices and numbers. Every value is a whole number: a
+// toggle 0 or 1, a choice the index of its pick, a number itself. Pure functions, so the tests cover them without a
+// UI.
 namespace p2sr::hud {
 	enum class option_type_t : std::int32_t {
 		toggle,
@@ -34,8 +32,9 @@ namespace p2sr::hud {
 		const setting_choice_t* m_choices;  // choice only: ids saved, labels shown
 		std::size_t             m_choice_count;
 		const char*             m_unit;  // number only, after the value ("%", "u/s"); null for none
-		const char*
-		    m_group;  // a heading over this option that starts a group of the ones after it ("Graphs"); null for none
+
+		// a heading over this option that starts a group of the ones after it ("Graphs"); null for none.
+		const char* m_group;
 	};
 
 	// an element's own options at most, and the choices one may offer (the
@@ -89,6 +88,9 @@ namespace p2sr::hud {
 
 	// whether a value is one the option takes.
 	bool valid_value( const option_t& option, std::int32_t value ) noexcept;
+
+	// the index of a choice option's pick with this id; -1 for none.
+	std::int32_t find_choice( const option_t& option, const std::string& id ) noexcept;
 
 	// every option at its default; past the table's end 0.
 	option_values_t default_values( const option_table_t& table ) noexcept;

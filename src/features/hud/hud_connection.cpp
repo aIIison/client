@@ -4,7 +4,6 @@
 #include "text.h"
 
 #include <cmath>
-#include <utility>
 
 namespace p2sr::hud {
 	namespace {
@@ -14,7 +13,7 @@ namespace p2sr::hud {
 		    readout_layout,
 		};
 
-		// and before any coop connection: a good one.
+		// what the editor shows without a connection: a good one.
 		constexpr coop_connection_t sample_connection{ coop_link_t::online, 0.042f, 0.0f, 0.0f };
 
 		std::int32_t rounded( float value, float scale ) noexcept {
@@ -35,11 +34,24 @@ namespace p2sr::hud {
 				return "";
 			}
 		}
+
+		// a number read again, its width following: true when it reads differently.
+		bool read_number( readout_axis_t& shown, std::int32_t number, bool online, double now, bool force ) noexcept {
+			if( !read_axis( shown, static_cast< float >( number ), online, 0, force ) )
+				return false;
+
+			fit_axis( shown, now, force );
+			return true;
+		}
 	}
 
 	connection_reading_t read_connection( const coop_connection_t& connection ) noexcept {
-		return { rounded( connection.m_latency, 1000.0f ), rounded( connection.m_loss, 100.0f ),
-		         rounded( connection.m_choke, 100.0f ) };
+		connection_reading_t reading{ };
+		reading.m_ping  = rounded( connection.m_latency, 1000.0f );
+		reading.m_loss  = rounded( connection.m_loss, 100.0f );
+		reading.m_choke = rounded( connection.m_choke, 100.0f );
+
+		return reading;
 	}
 
 	void ConnectionMonitor::clear( ) noexcept {
@@ -56,39 +68,35 @@ namespace p2sr::hud {
 		// numbers only from a channel to the partner; the em dash without one.
 		const bool                 online  = connection.m_link == coop_link_t::online;
 		const connection_reading_t reading = read_connection( connection );
-		const bool                 ping    = online && reading.m_ping >= ping_warning_ms;
-		const bool                 loss    = online && reading.m_loss >= loss_warning_percent;
+		bool                       changed = read_number( m_view.m_ping, reading.m_ping, online, now, force );
+		changed = read_number( m_view.m_loss, reading.m_loss, online, now, force ) || changed;
+		changed = read_number( m_view.m_choke, reading.m_choke, online, now, force ) || changed;
 
+		// is one of them bad? then it warns, and for a while after.
+		const bool ping  = online && reading.m_ping >= ping_warning_ms;
+		const bool loss  = online && reading.m_loss >= loss_warning_percent;
 		const bool choke = online && reading.m_choke >= choke_warning_percent;
 		if( ping || loss || choke )
 			m_warn_until = now + connection_warning_hold_seconds;
 
 		const bool warning = online && now < m_warn_until;
 
-		bool changed = false;
+		// the status and the marks, when one of them changed.
+		const bool same_status = m_read && connection.m_link == m_link && warning == m_view.m_warning;
+		const bool same_marks  = ping == m_view.m_ping_high && loss == m_view.m_loss_high &&
+		                        choke == m_view.m_choke_high;
+		if( !force && same_status && same_marks )
+			return changed;
 
-		for( const auto& [ value, number ] :
-		     { std::pair{ &m_view.m_ping, reading.m_ping }, std::pair{ &m_view.m_loss, reading.m_loss },
-		       std::pair{ &m_view.m_choke, reading.m_choke } } ) {
-			if( read_axis( *value, static_cast< float >( number ), online, 0, force ) ) {
-				changed = true;
-				fit_axis( *value, now, force );  // its width follows
-			}
-		}
+		m_read              = true;
+		m_link              = connection.m_link;
+		m_view.m_warning    = warning;
+		m_view.m_ping_high  = ping;
+		m_view.m_loss_high  = loss;
+		m_view.m_choke_high = choke;
+		copy_text( m_view.m_status, status_text( connection.m_link, warning ) );
 
-		if( force || !m_read || connection.m_link != m_link || warning != m_view.m_warning ||
-		    ping != m_view.m_ping_high || loss != m_view.m_loss_high || choke != m_view.m_choke_high ) {
-			changed             = true;
-			m_read              = true;
-			m_link              = connection.m_link;
-			m_view.m_warning    = warning;
-			m_view.m_ping_high  = ping;
-			m_view.m_loss_high  = loss;
-			m_view.m_choke_high = choke;
-			copy_text( m_view.m_status, status_text( connection.m_link, warning ) );
-		}
-
-		return changed;
+		return true;
 	}
 
 	const option_table_t connection_options{ connection_table, std::size( connection_table ) };
@@ -97,6 +105,7 @@ namespace p2sr::hud {
 		m_connection.clear( );
 		m_connection_live = false;
 
+		// one row: its texts, the numbers' widths, then the marks.
 		const ui_field_t fields[]{
 		    { "status", ui_value_t::text, offsetof( connection_view_t, m_status ),
 		      sizeof( connection_view_t::m_status ) },

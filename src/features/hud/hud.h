@@ -25,26 +25,18 @@
 #include <cstdint>
 #include <string>
 
-// the in-run HUD (docs/mockups/hud.png): a registry of HUD elements whose
-// visibility, position and options live in hud_layouts.json, one layout
-// per mode picked automatically, and the client's own
-// elements (timer with splits, speed, inputs, attempt, status chips, the
-// position, angles and velocity readouts, the performance overlay, the
-// practice layout's jump stats and strafe sync, and the coop connection) fed
-// from the game state, the frame times, the timer, the session's attempt
-// stats and the engine's net channel.
-// Everything on the game thread; the frame path allocates nothing and
-// pushes only values that changed.
+// the in-run HUD (docs/mockups/hud.png): the client's own elements, fed from the game state, the frame times, the
+// timer, the session's attempt stats and the engine's net channel. Where they sit and what shows is the registry's
+// (hud_registry.h). Everything is on the game thread; the frame path allocates nothing and pushes only values that
+// changed.
 namespace p2sr::coop {
 	class Link;
 }
 
 namespace p2sr::hud {
-	// one row of the timer's split list. Its delta is only ever a delta:
-	// the time this attempt reached the split (in coop the later
-	// of the two players, when both have) minus the comparison's time for
-	// it. A split not reached yet has none; its time column shows the
-	// comparison's time as the target instead.
+	// one row of the timer's split list. its delta is this attempt's time at the split (in coop the later of the two
+	// players', when both have one) minus the comparison's. a split not reached yet has no delta; its time is then the
+	// comparison's, as the target.
 	struct split_row_t {
 		char m_name[ 64 ];
 		char m_time[ 16 ];   // this attempt's time at the split; not reached, the comparison's (m_target) or "—"
@@ -176,9 +168,8 @@ namespace p2sr::hud {
 		latency_fn_t m_latency{ };
 		void*        m_latency_context{ };
 
-		// the view offset (the eye less the origin) of the player whose
-		// values the HUD shows (EngineBridge::player_view_offset), read
-		// only while the position element shows and points at the eye. false
+		// the view offset (the eye less the origin) of the player whose values the HUD shows
+		// (EngineBridge::player_view_offset), read only while the position element shows and points at the eye. false
 		// or null: the eye isn't known, and the element shows no values.
 		bool ( *m_view_offset )( void* context, vector_t& offset ){ };
 		void* m_view_offset_context{ };
@@ -392,13 +383,17 @@ namespace p2sr::hud {
 		void end_preview( );
 		void follow_challenge_mode( const game_state_t& state );
 		bool show_in_level( const game_state_t& state );
+		void update_partner_robot( const game_state_t& state );
+
+		// the player whose values show: during a demo its recording player, nobody when that isn't known.
+		player_state_t shown_player( const game_state_t& state ) const;
 
 		// whether one of the client's elements (hud_elements.h) shows in the layout shown.
 		bool element_shown( std::size_t element ) const noexcept;
 
 		// an element's options from the registry: pushes the bound values
 		// that changed, and has the element work out again what they change.
-		static void on_options( void* context, const char* id, const option_values_t& values );
+		void on_options( const char* id, const option_values_t& values );
 
 		// the values' widths: the next narrowing due, and the
 		// narrowings due by now.
@@ -413,9 +408,9 @@ namespace p2sr::hud {
 		// out of challenge mode; the editor's preview shows them.
 		void hold_chamber( );
 
-		static void on_frame( void* context, const frame_event_t& event );
-		static void on_level_start( void* context, const level_start_event_t& event );
-		static void on_mode( void* context, const mode_changed_event_t& event );
+		void on_frame( const frame_event_t& event );
+		void on_level_start( const level_start_event_t& event );
+		void on_mode( const mode_changed_event_t& event );
 
 		// hud_timer.cpp. the timer's texts and split rows as shown come from the
 		// full ones, with its decimal places (decimals( )) and splits shown:
@@ -574,6 +569,8 @@ namespace p2sr::hud {
 		std::int32_t m_speed{ };
 		std::int32_t m_horizontal{ };
 		std::int32_t m_vertical{ };
+		std::int32_t m_fill{ };
+		bool         m_speed_live{ };
 
 		// the speed's numbers' widths: total, horizontal, vertical; and the
 		// next of every value's narrowings due (0 for none), worked out again
@@ -581,8 +578,6 @@ namespace p2sr::hud {
 		std::array< fit_t, 3 > m_speed_fits{ };
 		double                 m_narrow_at{ };
 		bool                   m_widths_moved{ };
-		std::int32_t           m_fill{ };
-		bool                   m_speed_live{ };
 
 		// inputs: forward, left, back, right, jump, duck, primary, secondary.
 		// the clock is the frame times added up since install.
