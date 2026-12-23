@@ -9,13 +9,10 @@
 #include <cstdint>
 #include <vector>
 
-// the numbers behind the attempt displays: the history graph of a chamber's
-// last finished attempts (the CM browser's detail panel), and this session's
-// attempt stats per chamber and for the whole session (the HUD's attempt
-// element and the CM browser). No UI. Every algorithm is a free function
-// below so the tests check it directly; SessionStats only feeds them from
-// the timer's attempts. Everything runs on the game thread, nothing
-// allocates after install and nothing runs per frame.
+// the numbers behind the attempt displays: the history graph of a chamber's last finished attempts, and
+// this session's attempts per chamber and altogether. No UI. Every algorithm is a free function, so the
+// tests check it directly. Everything runs on the game thread, nothing allocates after install and nothing
+// runs per frame.
 namespace p2sr::attempts {
 	// ---- the history graph ------------------------------------------------------
 
@@ -57,8 +54,8 @@ namespace p2sr::attempts {
 	// so 0 is the first segment and max_store_splits is after the last split.
 	inline constexpr std::size_t reset_segment_count{ max_store_splits + 1 };
 
-	// finished times kept per chamber for the session median; the mean and
-	// the best cover every finished attempt.
+	// finished times kept per chamber for the session median; the best covers
+	// every finished attempt.
 	inline constexpr std::size_t max_session_times{ max_store_history };
 
 	// what is counted for the whole session and for each chamber.
@@ -73,9 +70,8 @@ namespace p2sr::attempts {
 	struct chamber_session_t {
 		attempt_counts_t                              m_counts{ };
 		std::int32_t                                  m_best_ticks{ no_time };
-		std::int64_t                                  m_total_ticks{ };  // every finished time, for the mean
-		std::uint32_t                                 m_timed{ };        // finished times counted in the total
-		std::array< std::int32_t, max_session_times > m_recent{ };       // the newest finished times, a ring
+		std::uint32_t                                 m_timed{ };   // finished times counted
+		std::array< std::int32_t, max_session_times > m_recent{ };  // the newest finished times, a ring
 	};
 
 	// one ended attempt. segment is the number of splits it reached; past
@@ -90,9 +86,7 @@ namespace p2sr::attempts {
 	// one; 0 without attempts.
 	std::uint32_t finish_rate( const attempt_counts_t& counts ) noexcept;
 
-	// the mean of every finished time, rounded to the nearest tick, and the
-	// median of the newest max_session_times. no_time without one.
-	std::int32_t mean_ticks( const chamber_session_t& chamber ) noexcept;
+	// the median of the newest max_session_times finished times; no_time without one.
 	std::int32_t median_ticks( const chamber_session_t& chamber ) noexcept;
 
 	// what SessionStats watches; install takes it.
@@ -101,12 +95,9 @@ namespace p2sr::attempts {
 		const timer::Timer* m_timer;
 	};
 
-	// this session's attempts, counted as the timer ends them: the same
-	// attempts the timer records in the store, run and practice apart. the
-	// timer's own end of an attempt (timer_finish, timer_reset) is the one
-	// place an attempt ends, so each counts exactly once: never again from
-	// the raw game events that led to it, which a coop guest sees twice (its
-	// own and the host's), and which go on after the attempt ended.
+	// this session's attempts, run and practice apart, counted as the timer ends them (timer_finish,
+	// timer_reset). the raw game events behind that would count some twice: a coop guest sees its own and
+	// the host's, and they go on after the attempt ended.
 	class SessionStats {
 	public:
 		SessionStats( ) = default;
@@ -134,8 +125,8 @@ namespace p2sr::attempts {
 		}
 
 	private:
-		static void on_finish( void* context, const timer_finish_event_t& event );
-		static void on_reset( void* context, const timer_reset_event_t& event );
+		void on_finish( const timer_finish_event_t& event );
+		void on_reset( const timer_reset_event_t& event );
 
 		// the timer's attempt just ended; its map, splits and mode are still the attempt's.
 		void end( attempt_result_t result, std::int32_t ticks );

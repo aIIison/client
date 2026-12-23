@@ -8,6 +8,7 @@
 #include <algorithm>
 #include <cstdio>
 
+// builds the attempt stats view from the store and binds it into a screen.
 namespace p2sr::attempts {
 	namespace {
 		const ui_field_t reset_fields[]{
@@ -40,6 +41,14 @@ namespace p2sr::attempts {
 			return count;
 		}
 
+		// the faster of two times, either of which may be missing.
+		std::int32_t faster( std::int32_t best, std::int32_t ticks ) noexcept {
+			if( ticks == no_time )
+				return best;
+
+			return best == no_time || ticks < best ? ticks : best;
+		}
+
 		// the reset map: the segments with a reset, their shares and bars.
 		void build_reset_map( const stats_input_t& input, stats_view_t& view ) noexcept {
 			// a route without splits is one segment: every reset ended in
@@ -61,11 +70,13 @@ namespace p2sr::attempts {
 			for( const std::uint32_t count : counts.m_resets )
 				total += count;
 
+			// no resets yet: no rows either.
 			view.m_resets = static_cast< std::int32_t >( std::min< std::uint64_t >( total, 0x7FFFFFFF ) );
 
 			if( total == 0 )
 				return;
 
+			// the segments that have some, by name.
 			std::array< hud::reset_row_t, reset_segment_count > named{ };
 
 			const std::size_t count = hud::reset_rows( counts, input.m_splits, split_count, named.data( ),
@@ -73,6 +84,7 @@ namespace p2sr::attempts {
 			if( count == 0 )
 				return;
 
+			// which one has the most?
 			std::size_t most{ };
 
 			for( std::size_t index = 1; index < count; ++index ) {
@@ -80,6 +92,7 @@ namespace p2sr::attempts {
 					most = index;
 			}
 
+			// a row each: its name, count, share and bar.
 			const auto highest = static_cast< std::uint64_t >( named[ most ].m_count );
 
 			for( std::size_t index = 0; index < count; ++index ) {
@@ -147,12 +160,10 @@ namespace p2sr::attempts {
 		std::int32_t best = chamber.m_local_pb_ticks;
 
 		for( std::size_t index = 0; index < timed; ++index )
-			if( input.m_history[ index ] != no_time && ( best == no_time || input.m_history[ index ] < best ) )
-				best = input.m_history[ index ];
+			best = faster( best, input.m_history[ index ] );
 
-		if( chamber.m_pb_ticks != no_time && chamber.m_pb_ticks != chamber.m_board_pb_ticks &&
-		    ( best == no_time || chamber.m_pb_ticks < best ) )
-			best = chamber.m_pb_ticks;
+		if( chamber.m_pb_ticks != chamber.m_board_pb_ticks )
+			best = faster( best, chamber.m_pb_ticks );
 
 		view.m_has_best = best != no_time;
 		display::format_time( best, view.m_best, sizeof( view.m_best ) );
@@ -169,6 +180,7 @@ namespace p2sr::attempts {
 			return;
 		}
 
+		// the chamber's numbers and its finished times.
 		std::array< std::int32_t, max_store_history >    history{ };
 		std::array< split_t, max_store_splits >          splits{ };
 		std::array< std::uint32_t, reset_segment_count > counts{ };
@@ -191,6 +203,7 @@ namespace p2sr::attempts {
 		                 [ & ]( const split_t& split ) { return player_split( split.m_name, player ); } ) )
 			input.m_split_count = 0;
 
+		// where its resets ended.
 		input.m_resets         = counts.data( );
 		input.m_reset_segments = store->reset_segments( map, category, counts.data( ), counts.size( ) );
 

@@ -13,21 +13,10 @@
 #include <cstddef>
 #include <cstdint>
 
-// restart (task 3.3): p2sr_restart, which the Restart bind on the Controls
-// page runs, restarts the challenge mode chamber the way the game's
-// own Restart does (restart_level, or mp_restart_level for a coop host;
-// docs/re/restart.md), so the attempt ends as a normal reset. In practice
-// mode it restarts any level the same way, challenge mode or not.
-// Out of challenge mode in run mode it resets the fullgame category's run:
-// the run ends
-// as a reset and the category starts again as the Fullgame screen's Play
-// starts it (a run save loads, or the first map starts; a coop host resets
-// both players' progress first and waits until it arrived). Auto-restart (row auto_restart)
-// restarts the chamber once the attempt falls further behind PB pace than a
-// margin; it never resets a fullgame run. A coop guest's Restart has
-// the host restart for both: a level through the host's server, which takes
-// mp_restart_level from either player, a run by asking a P2SR host's client
-// over the coop link. A guest is told when the restart didn't show.
+// restart: p2sr_restart, which the Restart bind on the Controls page runs, and auto-restart, which restarts
+// the chamber once the attempt falls further behind the PB than a margin. In a challenge mode chamber, or
+// in practice in any level, the level restarts as the game's own Restart does (docs/re/restart.md); out of
+// it the fullgame category's run ends as a reset and starts again. A coop guest's restart is the host's.
 namespace p2sr::restart {
 	inline constexpr const char* margin_setting{ "auto_restart_margin" };
 	inline constexpr float       default_margin_seconds{ 0.5f };
@@ -67,13 +56,9 @@ namespace p2sr::restart {
 		const char*  m_why;     // why nothing happens; null otherwise
 	};
 
-	// in a challenge mode chamber, or in practice in any map, the level
-	// restarts (a coop guest's through the host's server, which restarts
-	// both); anywhere else the fullgame category's run starts again
-	// from its start (start_plan), a coop category's by the host of a coop
-	// game (its guest asks the host), and a Solo Co-op one not yet.
-	// Without a fullgame timer (null category) only chambers
-	// restart.
+	// in a challenge mode chamber, or in practice in any map, the level restarts; anywhere else the fullgame
+	// category's run starts again (start_plan), a coop one by the host, and a Solo Co-op one not yet. without
+	// a fullgame timer (null category) only chambers restart.
 	reset_plan_t plan_reset( const game_state_t& state, const fullgame::category_t* category,
 	                         const fullgame::start_choice_t* choice, bool practice = false ) noexcept;
 
@@ -168,9 +153,9 @@ namespace p2sr::restart {
 		}
 
 	private:
-		static void on_start( void* context, const cm_timer_start_event_t& event );
-		static void on_frame( void* context, const frame_event_t& event );
-		static void on_level_end( void* context, const level_end_event_t& event );
+		void on_start( const cm_timer_start_event_t& event );
+		void on_frame( const frame_event_t& event );
+		void on_level_end( const level_end_event_t& event );
 
 		void say_once( const char* why );
 		void arm( );
