@@ -436,10 +436,8 @@ namespace p2sr::tests {
 			return passed;
 		}
 
-		// the fullgame HUD element's sum of best, the last split's possible
-		// time save and its gold highlight, from a first run with no
-		// history and a second that sets a gold; the editor has an option
-		// for each part.
+		// the fullgame HUD element's sum of best, the last split's possible time save and its gold highlight, from a
+		// first run with no history and a second that sets a gold; the editor has an option for each part.
 		bool test_fullgame_hud_gold( ) {
 			// the timer, its HUD element and the layout registry.
 			TempFolder            folder{ "fullgame_hud" };
@@ -614,10 +612,8 @@ namespace p2sr::tests {
 			++*static_cast< std::int32_t* >( context );
 		}
 
-		// a run that starts at Long Fall's time and ends on its second
-		// demo's tick 400, as its end rule fires there: the final split
-		// and time hold until a seek back before it, and a later demo
-		// splits no more.
+		// a run that starts at Long Fall's time and ends on its second demo's tick 400, as its end rule fires there:
+		// the final split and time hold until a seek back before it, and a later demo splits no more.
 		bool watch_from_long_fall( rig_t& rig ) {
 			demos_t demos{ };
 			rig.m_state.m_demo_playback = true;
@@ -659,10 +655,9 @@ namespace p2sr::tests {
 			return passed;
 		}
 
-		// a Vault save run timed by its timer's count (SP WR z0g5dney's
-		// first two demos): the first demo's 1404 ticks count 20041, the
-		// save's 18980 from the start input on its tick 343; the run ends
-		// on the board's time, a tick before the count's.
+		// a Vault save run timed by its timer's count (SP WR z0g5dney's first two demos): the first demo's 1404 ticks
+		// count 20041, the save's 18980 from the start input on its tick 343; the run ends on the board's time, a tick
+		// before the count's.
 		bool watch_timer_count( rig_t& rig ) {
 			demos_t demos{ };
 			rig.m_state.m_demo_playback = true;
@@ -789,10 +784,9 @@ namespace p2sr::tests {
 			return passed;
 		}
 
-		// a fullgame run's demos playing back: the time carried from
-		// one demo to the next, a split where a new map's demo begins against
-		// the PB, none for the same map again, nothing stored or sent and no
-		// live run meanwhile. the HUD shows it, and nothing for a lone demo.
+		// a fullgame run's demos playing back: the time carried from one demo to the next, a split where a new map's
+		// demo begins against the PB, none for the same map again, nothing stored or sent and no live run meanwhile.
+		// the HUD shows it, and nothing for a lone demo.
 		bool test_fullgame_watch( ) {
 			// the timer with its HUD element, on the fullgame layout.
 			TempFolder            folder{ "fullgame_watch" };
@@ -1035,10 +1029,9 @@ namespace p2sr::tests {
 			return passed;
 		}
 
-		// a coop guest's run that follows the host's: the host's
-		// category, the host's time per level whatever the guest's own loads
-		// and load removal, no splits or rules of its own, and the category
-		// setting back once the run ends.
+		// a coop guest's run that follows the host's: the host's category, the host's time per level whatever the
+		// guest's own loads and load removal, no splits or rules of its own, and the category setting back once the
+		// run ends.
 		bool test_fullgame_follow( ) {
 			// a timer with a store and settings, load removal off.
 			TempFolder folder{ "fullgame_follow" };
@@ -1847,10 +1840,9 @@ namespace p2sr::tests {
 			return elsewhere && idle && started;
 		}
 
-		// without the coop level timing events, a coop level counts from its
-		// start to its end as before, and p2sr_status says the times aren't
-		// the rules'. A followed run holds its time from the guest's
-		// own transition until the host's split.
+		// without the coop level timing events, a coop level counts from its start to its end as before, and
+		// p2sr_status says the times aren't the rules'. A followed run holds its time from the guest's own transition
+		// until the host's split.
 		bool test_fullgame_coop_fallback( ) {
 			rig_t rig;
 

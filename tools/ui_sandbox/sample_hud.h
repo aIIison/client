@@ -51,10 +51,8 @@ namespace p2sr::sandbox {
 		SampleHud( const SampleHud& )            = delete;
 		SampleHud& operator=( const SampleHud& ) = delete;
 
-		// badge: the --badge state the status chip shows; coop: --hud coop;
-		// grow: --hud long; compare: the --compare comparison (pb, best,
-		// wr), empty keeps the setting's; layout: cm, fullgame or practice,
-		// empty for cm.
+		// badge: the --badge state the status chip shows; coop: --hud coop; grow: --hud long; compare: the --compare
+		// comparison (pb, best, wr), empty keeps the setting's; layout: cm, fullgame or practice, empty for cm.
 		bool start( const std::string& badge, bool coop, bool grow, const std::string& compare,
 		            const std::string& layout );
 		void tick( );
@@ -71,16 +69,13 @@ namespace p2sr::sandbox {
 		// the timer's resize handle, its bottom edge snapped to the middle line.
 		bool edit( const std::string& state );
 
-		// --hud-element with --hud: each document joins the HUD as a mod's
-		// element does (sandbox_element_<n>, placed by its top-left corner,
-		// no options of its own), so --hud-option and the editor reach it.
-		// false for a document the UI refused.
+		// --hud-element with --hud: each document joins the HUD as a mod's element does (sandbox_element_<n>, placed
+		// by its top-left corner, no options of its own), so --hud-option and the editor reach it. false for a
+		// document the UI refused.
 		bool add_elements( const std::vector< std::string >& documents );
 
-		// --hud-option: element, option and value, three words each, set in
-		// every layout; the option "visible" (1 or 0) shows or hides
-		// the element instead.
-		// false for an element, option or value the HUD doesn't have.
+		// --hud-option: element, option and value, three words each, set in every layout; the option "visible" (1 or
+		// 0) shows or hides the element instead. false for an element, option or value the HUD doesn't have.
 		bool set_options( const std::vector< std::string >& words );
 
 		// --timeline's `@hud <element>`: the centre of the element with that

@@ -54,10 +54,9 @@ namespace p2sr::game {
 			signatures.flashlight_bucket_flush_second_epilogue = 0x5e;
 			signatures.flashlight_bucket_flush_push            = 0x53;  // push ebx
 
-			// CViewRender: Render from its prologue, which only CViewRender's vtable holds, with the same
-			// slots as on Windows. then the function for each view, which stores gpGlobals->framecount - 1
-			// before SetupCurrentView. CViewSetup is only ints, floats and bools, so its offsets are the
-			// same too.
+			// CViewRender: Render from its prologue, which only CViewRender's vtable holds, with the same slots as on
+			// Windows. then the function for each view, which stores gpGlobals->framecount - 1 before
+			// SetupCurrentView. CViewSetup is only ints, floats and bools, so its offsets are the same too.
 			signatures.view_render             = "55 89 E5 57 56 53 81 EC 9C 01 00 00 A1 ? ? ? ? 89 85 5C FE FF FF 85 C0 0F 85 ? ? ? ? C7 85 9C FE FF FF 00 00 00 00 8B 45 08";
 			signatures.vmt_view_render         = 5;
 			signatures.vmt_render_view         = 6;
@@ -154,18 +153,16 @@ namespace p2sr::game {
 			signatures.viewmodel_fov_write_call     = 13;
 			signatures.viewmodel_fov_write_skip     = "90 90 90";
 
-			// hide_coop_score (docs/re/coop_hud.md): the whole ShouldDraw in the panel's CHudElement vtable
-			// (slot 12), and the first bytes after it. GCC has the same body for the panel's own vtable
-			// right before, and only the next function's start (push ebx; sub esp, 0x20) tells the two
-			// apart.
+			// hide_coop_score (docs/re/coop_hud.md): the whole ShouldDraw in the panel's CHudElement vtable (slot 12),
+			// and the first bytes after it. GCC has the same body for the panel's own vtable right before, and only
+			// the next function's start (push ebx; sub esp, 0x20) tells the two apart.
 			signatures.coop_score_should_draw =
 			    "A1 ? ? ? ? 85 C0 74 3F 83 EC 18 8B 10 50 FF 92 88 00 00 00 83 C4 10 84 C0 75 0C 31 C0 83 C4 0C C3 8D B6 00 00 00 00 A1 ? ? ? ? 83 EC 0C 8B 10 50 FF 92 "
 			    "10 01 00 00 83 C4 10 83 F0 01 83 C4 0C C3 8D 74 26 00 90 31 C0 C3 8D 74 26 00 90 53 83 EC 20";
 
-			// stock_cm_timer (docs/re/cm_hud.md): the whole function in slot 12 of the panel's primary
-			// vtable, and the first bytes after it. CHudElement is the primary base, so GCC has no second
-			// copy, but another panel's ShouldDraw is the same, and only the next function's start (mov
-			// eax, imm32) tells the two apart.
+			// stock_cm_timer (docs/re/cm_hud.md): the whole function in slot 12 of the panel's primary vtable, and the
+			// first bytes after it. CHudElement is the primary base, so GCC has no second copy, but another panel's
+			// ShouldDraw is the same, and only the next function's start (mov eax, imm32) tells the two apart.
 			signatures.cm_stats_should_draw = "53 83 EC 14 8B 5C 24 1C 53 E8 ? ? ? ? 83 C4 10 84 C0 75 0B 83 C4 08 31 C0 5B C3 8D 74 26 00 89 5C 24 10 83 C4 08 5B E9 ? ? ? ? 66 90 90 B8";
 
 			// hide_sar_chat (docs/re/coop_hud.md): MsgFunc_SayText2 through its loads of the bf_read's next
@@ -205,10 +202,9 @@ namespace p2sr::game {
 			signatures.help_format_text = 8;
 			signatures.help_format_full = "25 73 0A 00";
 
-			// no_weapon_sway (docs/re/viewmodel.md): CalcViewModelLag from its entry through AngleVectors,
-			// the test of gpGlobals->frametime and the first read of m_vecLastFacing (+0xda0).
-			// C_PredictedViewModel's override only jumps here, so this is the one copy. push esi becomes
-			// ret.
+			// no_weapon_sway (docs/re/viewmodel.md): CalcViewModelLag from its entry through AngleVectors, the test of
+			// gpGlobals->frametime and the first read of m_vecLastFacing (+0xda0). C_PredictedViewModel's override
+			// only jumps here, so this is the one copy. push esi becomes ret.
 			signatures.view_model_lag        = "56 53 83 EC 24 8B 74 24 30 8B 5C 24 34 6A 00 6A 00 8D 44 24 1C 50 FF 74 24 44 E8 ? ? ? ? A1 ? ? ? ? 83 C4 10 66 0F EF C9 "
 			                                   "F3 0F 10 40 10 0F 2E C1 7A ? 0F 2F C1 75 ? 83 C4 24 5B 5E C3 F3 0F 10 64 24 18 F3 0F 10 74 24 14 0F 28 D4 F3 0F 10 AE A0 0D 00 00";
 			signatures.view_model_lag_return = "C3";
@@ -306,10 +302,9 @@ namespace p2sr::game {
 			signatures.xref_server_plugin_load_call = 43;
 			signatures.server_plugin_load           = "57 56 53 83 EC 1C 8B 74 24 2C 68 90 00 00 00 E8 ? ? ? ? C7 80 84 00 00 00 00 00 00 00 89 C3 C7 80 8C 00 00 00 00 00 00 00 C6 80 80 00 00 00 00 C6 00 00";
 
-			// no_small_angle_decay (docs/re/angle_decay.md): ApplyMouse through GetLocalPlayer( -1 ), the
-			// call for the portal-local data and the read of the up vector in it. the detour moves push
-			// ebp; push edi; push esi; push ebx; sub esp, 0B8h: 10 bytes. there is no apply_mouse_acos: the
-			// game calls acosf there, in float.
+			// no_small_angle_decay (docs/re/angle_decay.md): ApplyMouse through GetLocalPlayer( -1 ), the call for the
+			// portal-local data and the read of the up vector in it. the detour moves push ebp; push edi; push esi;
+			// push ebx; sub esp, 0B8h: 10 bytes. there is no apply_mouse_acos: the game calls acosf there, in float.
 			signatures.apply_mouse                   = "55 57 56 53 81 EC B8 00 00 00 8B B4 24 D4 00 00 00 8B AC 24 D8 00 00 00 6A FF E8 ? ? ? ? 83 C4 10 85 C0 0F 84 ? ? ? ? 83 EC 0C 89 C3 50 E8 ? ? ? ? 8B 90 C4 00 00 00";
 			signatures.apply_mouse_prologue          = 10;
 			signatures.apply_mouse_local_player_call = 0x1a;

@@ -120,10 +120,9 @@ namespace p2sr::recorded_partner {
 	// the spans the demo's player held something, in pickup order.
 	void held_from( const std::vector< demos::carried_t >& carried, std::vector< partner_held_t >& held );
 
-	// an object made during the run (a dropper's cube) has no places in the demo: its class's baseline comes
-	// in a string table update, which the demo reader doesn't read.
-	// while held, it is taken to be held_distance in front of the player's eye, one place for each of
-	// the player's moments in hand.
+	// an object made during the run (a dropper's cube) has no places in the demo: its class's baseline comes in a
+	// string table update, which the demo reader doesn't read. while held, it is taken to be held_distance in front of
+	// the player's eye, one place for each of the player's moments in hand.
 	void guess_held_path( const std::vector< demos::demo_moment_t >& moments, demos::carried_t& carried );
 
 	// where an object the run's player at then held at object is held by a

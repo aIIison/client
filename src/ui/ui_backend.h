@@ -273,9 +273,8 @@ namespace p2sr {
 		void mark_dirty( ui_model_t model, const char* name ) noexcept;
 		void mark_all_dirty( ui_model_t model ) noexcept;
 
-		// --- bound events ---
-		// RmlUi raises a screen's events where it handles input, on the thread that presents; Ui promises
-		// them on the game thread. so raising one only queues it, and the game thread runs the queue once a
+		// --- bound events --- RmlUi raises a screen's events where it handles input, on the thread that presents; Ui
+		// promises them on the game thread. so raising one only queues it, and the game thread runs the queue once a
 		// frame, oldest first.
 
 		// the game thread: the generation a bind_event records for model.

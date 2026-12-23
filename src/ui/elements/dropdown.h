@@ -71,10 +71,9 @@ namespace p2sr {
 		// a key on a closed row's button: Left and Right step it.
 		void key( std::int32_t owner, std::int32_t key );
 
-		// what the open list captures: a key (ui_key), a mouse button pressed
-		// outside the list (closes it) or wheel notches. The arrows, page keys,
-		// Home and End move, Enter or Space picks, Escape or Tab closes, and a
-		// letter or digit jumps to the next entry that starts with it.
+		// what the open list captures: a key (ui_key), a mouse button pressed outside the list (closes it) or wheel
+		// notches. The arrows, page keys, Home and End move, Enter or Space picks, Escape or Tab closes, and a letter
+		// or digit jumps to the next entry that starts with it.
 		void captured( std::int32_t key, std::int32_t button, std::int32_t wheel );
 
 		// the mouse over an entry highlights it; a click picks it.

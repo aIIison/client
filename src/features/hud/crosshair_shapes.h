@@ -4,16 +4,13 @@
 #include <cstddef>
 #include <cstdint>
 
-// the custom crosshair and quickhud's shapes: lists of rects around the screen's
-// centre pixel, which the overlay draws (WorldDraw::add_screen_rect) and the
-// settings' preview rasterizes. sizes are pixels and may be fractions of one: a
+// the custom crosshair and quickhud's shapes: lists of rects around the screen's centre pixel, which the overlay draws
+// (WorldDraw::add_screen_rect) and the settings' preview rasterizes. sizes are pixels and may be fractions of one: a
 // rect's edge pixels show as much as it covers of them. pure, for the tests.
 namespace p2sr::crosshair {
-	// one rect: x and y its top-left corner in pixels from the centre pixel
-	// (which covers 0 to 1), width and height in pixels, its colour
-	// 0xAARRGGBB, and a key that stays with the same part of the shape from
-	// one build to the next, so the overlay tweens a colour change instead
-	// of popping it.
+	// one rect: x and y its top-left corner in pixels from the centre pixel (which covers 0 to 1), width and height in
+	// pixels, its colour 0xAARRGGBB, and a key that stays with the same part of the shape from one build to the next,
+	// so the overlay tweens a colour change instead of popping it.
 	struct rect_t {
 		float         m_x;
 		float         m_y;
@@ -109,17 +106,15 @@ namespace p2sr::crosshair {
 	// first, then the part.
 	void crosshair_rects( const crosshair_options_t& options, float scale, rect_list_t& out ) noexcept;
 
-	// the quickhud at scale into out (emptied first): nothing while it is
-	// hidden or no portal gun is held; a side for each portal the gun can fire, filled
-	// while that portal is placed and an outline while it isn't. brackets
-	// show an unplaced portal at a third of its alpha.
+	// the quickhud at scale into out (emptied first): nothing while it is hidden or no portal gun is held; a side for
+	// each portal the gun can fire, filled while that portal is placed and an outline while it isn't. brackets show an
+	// unplaced portal at a third of its alpha.
 	void quickhud_rects( const quickhud_options_t& options, const quickhud_state_t& state, float scale,
 	                     rect_list_t& out ) noexcept;
 
-	// a colour setting's text (util/colour.h's parse_hex_colour: "#RRGGBB",
-	// with two more digits for its alpha, "#RRGGBBAA", or the short
-	// "#RGB" and "#RGBA"; the '#' optional, either case) as 0xAARRGGBB,
-	// alpha 0xFF when it has none; false, out unchanged, for anything else.
+	// a colour setting's text (util/colour.h's parse_hex_colour: "#RRGGBB", with two more digits for its alpha,
+	// "#RRGGBBAA", or the short "#RGB" and "#RGBA"; the '#' optional, either case) as 0xAARRGGBB, alpha 0xFF when it
+	// has none; false, out unchanged, for anything else.
 	bool parse_colour( const char* text, std::uint32_t& out ) noexcept;
 
 	// the colour with its alpha replaced: 0 to 255.

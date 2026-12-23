@@ -5,11 +5,9 @@
 
 #include <string>
 
-// a setting a SAR setup changes in certain places only:
-// sar_on_load with cond or conds naming maps, where the player plays or a
-// srconfigs category with such a place. Apply adds it to the Settings row's
-// values by place (row_places.h, sar_apply.cpp), after the row's own, and
-// Undo puts the row's places back as they were. Plain data, portable.
+// a setting a SAR setup changes in certain places only: sar_on_load with cond or conds naming maps, where the player
+// plays or a srconfigs category with such a place. Apply adds it to the Settings row's values by place (row_places.h,
+// sar_apply.cpp), after the row's own, and Undo puts the row's places back as they were. Plain data, portable.
 namespace p2sr::sar_import {
 	struct place_change_t {
 		// where: "Only in" bits, maps, or both.

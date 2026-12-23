@@ -56,10 +56,9 @@ namespace p2sr::run_mode {
 			}
 		}
 
-		// what changes gameplay or can't be vouched for: the game's settings,
-		// on now or earlier in the run, a test run, development commands and
-		// settings outside the rules. a modpack Run mode doesn't allow only
-		// makes the run unverified.
+		// what changes gameplay or can't be vouched for: the game's settings, on now or earlier in the run, a test
+		// run, development commands and settings outside the rules. a modpack Run mode doesn't allow only makes the
+		// run unverified.
 		constexpr std::uint32_t not_legal_reasons =
 		    bit( reason_t::cheats ) | bit( reason_t::timescale ) | bit( reason_t::cheats_earlier ) |
 		    bit( reason_t::timescale_earlier ) | bit( reason_t::test_mode ) | bit( reason_t::development ) |

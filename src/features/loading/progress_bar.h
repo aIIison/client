@@ -3,11 +3,9 @@
 #include <cstddef>
 #include <cstdint>
 
-// the bar of the loading and boot screens. the game thread calls back seconds
-// apart in some stages, so between two stages the bar creeps towards the next
-// one's percentage without reaching it. it moves in steps of at most max_step,
-// never jumps or runs backwards, and glides to 100 once the load is done.
-// purely visual: nothing waits for it.
+// the bar of the loading and boot screens. the game thread calls back seconds apart in some stages, so between two
+// stages the bar creeps towards the next one's percentage without reaching it. it moves in steps of at most max_step,
+// never jumps or runs backwards, and glides to 100 once the load is done. purely visual: nothing waits for it.
 namespace p2sr::loading {
 	// between stages the estimate covers 63% of the way to the next stage's
 	// percentage in creep_seconds.
@@ -73,11 +71,9 @@ namespace p2sr::loading {
 			return now_us - m_step_us >= step_interval_us && !full( );
 		}
 
-		// one step at now, at most one per step_interval_us; true when the
-		// bar moved. presents counts the screen's presents so far (the
-		// engine's and the client's): while it hasn't changed since the last
-		// step, that step isn't on screen yet and the bar waits for it.
-		// uncounted_presents (frames, which all present) never waits.
+		// one step at now, at most one per step_interval_us; true when the bar moved. presents counts the screen's
+		// presents so far (the engine's and the client's): while it hasn't changed since the last step, that step
+		// isn't on screen yet and the bar waits for it. uncounted_presents (frames, which all present) never waits.
 		bool advance( std::int64_t now_us, std::uint32_t presents = uncounted_presents ) noexcept;
 
 		// the bar as it showed from now, for the log: each step.

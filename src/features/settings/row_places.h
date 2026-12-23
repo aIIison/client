@@ -53,10 +53,9 @@ namespace p2sr::settings {
 	// a row's exceptions in a list; null for a row without.
 	const row_places_t* find_places( const std::vector< row_places_t >& rows, const char* setting ) noexcept;
 
-	// a place as the settings file writes a row's value there (a Config
-	// variant, "name @ <place> = value"): its condition words, then its
-	// maps, split by spaces ("coop orange mp_coop_doors"). parse_place reads
-	// it back; a word that isn't a condition word is a map.
+	// a place as the settings file writes a row's value there (a Config variant, "name @ <place> = value"): its
+	// condition words, then its maps, split by spaces ("coop orange mp_coop_doors"). parse_place reads it back; a word
+	// that isn't a condition word is a map.
 	std::string place_text( const place_t& place );
 	place_t     parse_place( const char* text );
 

@@ -199,10 +199,9 @@ namespace p2sr::viewsnaps {
 		// until the next change); empty at the menu.
 		std::vector< const snap_route_t* > map_set( ) const;
 
-		// the map's whole set replaced and saved as the player's own file
-		// (the base set is never written): false at the menu, for a route
-		// with no name or past max_steps, or past max_player_routes routes.
-		// each route's first map becomes the map's.
+		// the map's whole set replaced and saved as the player's own file (the base set is never written): false at
+		// the menu, for a route with no name or past max_steps, or past max_player_routes routes. each route's first
+		// map becomes the map's.
 		bool save_set( std::vector< snap_route_t > routes );
 
 		// deletes the player's file for the map: the base set is used again
@@ -221,10 +220,9 @@ namespace p2sr::viewsnaps {
 			return m_editing;
 		}
 
-		// Record snap from this view, in Run mode as in Practice (it only
-		// reads the view): the first press keeps the view as the snap's
-		// start, the second adds the step from it to the view now. false
-		// when it refused (the menu), saying why.
+		// Record snap from this view, in Run mode as in Practice (it only reads the view): the first press keeps the
+		// view as the snap's start, the second adds the step from it to the view now. false when it refused (the
+		// menu), saying why.
 		bool record( );
 		bool may_record( ) const noexcept {
 			return m_installed;

@@ -4,11 +4,9 @@
 #include <cstdint>
 #include <string>
 
-// "only in…": where a Settings row acts. A row keeps one value, the
-// same in every game mode; its condition only says where that value
-// counts. Where the condition doesn't hold the row acts as off, or at its
-// default for a number row, and Run mode still applies after that, so a
-// condition never turns on what Run mode keeps off. Portable and UI-free.
+// "only in…": where a Settings row acts. A row keeps one value, the same in every game mode; its condition only says
+// where that value counts. Where the condition doesn't hold the row acts as off, or at its default for a number row,
+// and Run mode still applies after that, so a condition never turns on what Run mode keeps off. Portable and UI-free.
 namespace p2sr::settings {
 	// a condition is a set of bits; none means anywhere. inside a group the
 	// bits are alternatives (single player or coop), and every group with a

@@ -19,10 +19,9 @@ namespace p2sr {
 	inline constexpr std::int32_t steam_deny_connection_error{ 12 };
 	inline constexpr std::int32_t steam_deny_response_timed_out{ 13 };
 
-	// whether the connection stays for a deny with this reason. every other one drops as the game has it:
-	// an old game, no license, a VAC ban, the account in use elsewhere, a kick, and above all not logged on
-	// (3), as the speedrun moderators can't allow anything that could help a copy without a valid Steam
-	// logon.
+	// whether the connection stays for a deny with this reason. every other one drops as the game has it: an old game,
+	// no license, a VAC ban, the account in use elsewhere, a kick, and above all not logged on (3), as the speedrun
+	// moderators can't allow anything that could help a copy without a valid Steam logon.
 	bool steam_logon_kept( std::int32_t reason ) noexcept;
 
 	// keep_steam_logon (docs/re/server_fixes.md): a coop partner isn't dropped when Steam fails to confirm

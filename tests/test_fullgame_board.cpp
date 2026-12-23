@@ -328,10 +328,9 @@ namespace p2sr::tests {
 			return write_file( path, std::string( bytes.begin( ), bytes.end( ) ) ) ? path : std::string{ };
 		}
 
-		// a watched run ends where the live timer's end rule fires,
-		// judged from its demos: coop's outro movie as the demo's command
-		// shows it, a chapter's map end at its map's demo's end; the start
-		// time is a new game's, or the category's fixed one.
+		// a watched run ends where the live timer's end rule fires, judged from its demos: coop's outro movie as the
+		// demo's command shows it, a chapter's map end at its map's demo's end; the start time is a new game's, or the
+		// category's fixed one.
 		bool test_watch_bounds( ) {
 			// a map whose outro movie ends the run.
 			const TempFolder root{ "watch_bounds" };
@@ -419,11 +418,9 @@ namespace p2sr::tests {
 			return bounds.m_times.empty( ) ? no_time : bounds.m_times.back( ).m_before + bounds.m_end_tick;
 		}
 
-		// a run whose last demo has its timer's count (SAR's 0x0a)
-		// is timed by it, demo by demo, and ends on the board's time. a
-		// Vault save start, as the SP WR (z0g5dney): the first demo plays
-		// 1404 ticks, its sign-on on the save's clock (19390), and counts
-		// 20041: the save's 18980 from its start input on.
+		// a run whose last demo has its timer's count (SAR's 0x0a) is timed by it, demo by demo, and ends on the
+		// board's time. a Vault save start, as the SP WR (z0g5dney): the first demo plays 1404 ticks, its sign-on on
+		// the save's clock (19390), and counts 20041: the save's 18980 from its start input on.
 		bool test_watch_timer_count( ) {
 			const TempFolder root{ "watch_count" };
 			// the save's demo, then one carrying the count.

@@ -23,11 +23,9 @@ namespace p2sr::sandbox {
 		SampleChambers( const SampleChambers& )            = delete;
 		SampleChambers& operator=( const SampleChambers& ) = delete;
 
-		// fills the store and the boards; the timer listens on events.
-		// imported: a player new to the client, whose store holds
-		// only what the first start's import brought from the boards: the
-		// chambers' board PBs and Portal Carousel's PB history, no attempts.
-		// long_times: every time is an hour or more longer.
+		// fills the store and the boards; the timer listens on events. imported: a player new to the client, whose
+		// store holds only what the first start's import brought from the boards: the chambers' board PBs and Portal
+		// Carousel's PB history, no attempts. long_times: every time is an hour or more longer.
 		bool start( Events& events, bool imported = false, bool long_times = false );
 
 		// the panel's actions; the browser adds Play, Practice and Watch.

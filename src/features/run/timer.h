@@ -32,10 +32,9 @@ namespace p2sr::timer {
 	// an unknown id.
 	bool compare_command( Timer& timer, const char* id, char* line, std::size_t size );
 
-	// p2sr_compare without arguments: the comparison, its splits, final
-	// time, path and pace, and the splits shown now, with the map:
-	// "[p2sr] compare: pb (PB) on sp_a1_intro3, 3 splits, final 9.41, path 0
-	// points, pace -; this attempt 0 splits".
+	// p2sr_compare without arguments: the comparison, its splits, final time, path and pace, and the splits shown now,
+	// with the map: "[p2sr] compare: pb (PB) on sp_a1_intro3, 3 splits, final 9.41, path 0 points, pace -; this
+	// attempt 0 splits".
 	std::size_t format_comparison( const Timer& timer, char* line, std::size_t size );
 
 	// the attempt's splits against the comparison's, for p2sr_compare:
@@ -47,10 +46,9 @@ namespace p2sr::timer {
 	// 2.00 (-0.48)", "-" for a player not there yet; 0 without any.
 	std::size_t format_player_rows( const Timer& timer, char* line, std::size_t size );
 
-	// what the run history holds, for p2sr_status: "[p2sr]   run history: this session 2 attempts, 1 PB;
-	// sp_a1_intro3: 2 attempts, 1 finished, PB 7.80 with 2 splits, PB demo
-	// sp_a1_intro3_20261201-113522_7-80.dem". the chamber's part only with a map. says so when the store
-	// isn't open, as then nothing is saved. not for the per-frame path.
+	// what the run history holds, for p2sr_status: "[p2sr]   run history: this session 2 attempts, 1 PB; sp_a1_intro3:
+	// 2 attempts, 1 finished, PB 7.80 with 2 splits, PB demo sp_a1_intro3_20261201-113522_7-80.dem". the chamber's
+	// part only with a map. says so when the store isn't open, as then nothing is saved. not for the per-frame path.
 	std::size_t format_history( const Store& store, const char* map, char* line, std::size_t size,
 	                            float interval_per_tick = default_interval_per_tick );
 
@@ -76,10 +74,9 @@ namespace p2sr::timer {
 	inline constexpr std::int32_t watch_start_frames{ 300 };
 	inline constexpr std::int32_t watch_gap_frames{ 60 };
 
-	// a demo stops on its last tick without showing it, and a frame can show
-	// every second tick (sv_alternateticks, docs/re/demo_playback.md), so
-	// its last frame can be this many ticks before the run's end. the run
-	// is finished from there, so its final time and delta show.
+	// a demo stops on its last tick without showing it, and a frame can show every second tick (sv_alternateticks,
+	// docs/re/demo_playback.md), so its last frame can be this many ticks before the run's end. the run is finished
+	// from there, so its final time and delta show.
 	inline constexpr std::int32_t watch_end_ticks{ 2 };
 
 	// how many of the splits (cumulative, in order) the run has reached at
@@ -99,10 +96,9 @@ namespace p2sr::timer {
 		finished,  // the last attempt reached the end; holds its time until the next start
 	};
 
-	// the attempt as a savestate saw it: the practice tools keep one
-	// per savestate and put it back when that savestate loads, so the timer
-	// runs on from the saved tick with the splits it had. what it is
-	// compared against stays as it is now.
+	// the attempt as a savestate saw it: the practice tools keep one per savestate and put it back when that savestate
+	// loads, so the timer runs on from the saved tick with the splits it had. what it is compared against stays as it
+	// is now.
 	struct timer_snapshot_t {
 		bool                                         m_taken;
 		timer_state_t                                m_state;
@@ -149,11 +145,9 @@ namespace p2sr::timer {
 		// set_comparison( ) picks another.
 		Config* m_config{ };
 
-		// what keeps the setup from counting right now, as run mode's reason
-		// bits (features/run); 0 when it is legal. asked at the start,
-		// every frame of the attempt and at its end, so a setting changed
-		// for a moment still marks the attempt. null: every attempt counts
-		// (the tests' rigs; the client always connects run mode).
+		// what keeps the setup from counting right now, as run mode's reason bits (features/run); 0 when it is legal.
+		// asked at the start, every frame of the attempt and at its end, so a setting changed for a moment still marks
+		// the attempt. null: every attempt counts (the tests' rigs; the client always connects run mode).
 		std::uint32_t ( *m_not_legal )( void* context ){ };
 
 		// the board run a comparison measures against on a map: the WR, the run chosen on the Board tab, or for
@@ -265,10 +259,8 @@ namespace p2sr::timer {
 			return m_split_count;
 		}
 
-		// the splits as players read them: a coop pair ("Ground Blue" and
-		// "Ground Orange") is one checkpoint, "Ground", at the later of the
-		// two, once both players reached it. every comparison below
-		// is against these.
+		// the splits as players read them: a coop pair ("Ground Blue" and "Ground Orange") is one checkpoint,
+		// "Ground", at the later of the two, once both players reached it. every comparison below is against these.
 		const live_split_t* checkpoints( ) const noexcept {
 			return m_checkpoints.data( );
 		}
@@ -304,10 +296,9 @@ namespace p2sr::timer {
 			return m_gold_count;
 		}
 
-		// what the splits are measured against (build_comparison): loaded
-		// at the start of each attempt and when the setting changes, never
-		// per tick. the HUD shows these; pb_splits( ) and pb_ticks( ) stay
-		// the PB's for the ghost, auto-restart and the coop link.
+		// what the splits are measured against (build_comparison): loaded at the start of each attempt and when the
+		// setting changes, never per tick. the HUD shows these; pb_splits( ) and pb_ticks( ) stay the PB's for the
+		// ghost, auto-restart and the coop link.
 		comparison_t comparison( ) const noexcept {
 			return m_comparison;
 		}
@@ -350,10 +341,9 @@ namespace p2sr::timer {
 			return m_compare_label;
 		}
 
-		// against a board run without splits: how far behind (+) or
-		// ahead (-) of where that run was at the point of its path the player
-		// last passed, in ticks; no_time without a path or before the first
-		// point matched. worked out once per game tick while running.
+		// against a board run without splits: how far behind (+) or ahead (-) of where that run was at the point of
+		// its path the player last passed, in ticks; no_time without a path or before the first point matched. worked
+		// out once per game tick while running.
 		std::int32_t pace( ) const noexcept {
 			return m_pace;
 		}
@@ -388,20 +378,16 @@ namespace p2sr::timer {
 			return m_not_legal;
 		}
 
-		// the running (or last) attempt counts: legal from start to finish
-		// and never in practice mode. one that doesn't is never stored, so
-		// it can't be a PB, a gold or a finished attempt, and never goes to
-		// the boards (frontend/leaderboard_guard). a watched demo's run
-		// (watch( )) is never the player's.
+		// the running (or last) attempt counts: legal from start to finish and never in practice mode. one that
+		// doesn't is never stored, so it can't be a PB, a gold or a finished attempt, and never goes to the boards
+		// (frontend/leaderboard_guard). a watched demo's run (watch( )) is never the player's.
 		bool counts( ) const noexcept {
 			return !m_practice && m_not_legal == 0 && !m_watching;
 		}
 
-		// golds and what is built from them (a split's gold, a new gold, the
-		// sum of best) show only outside practice:
-		// savestates, noclip and the rest make a practice segment
-		// meaningless. the mode an attempt starts in decides, for the whole
-		// attempt and until the next starts; before any, the mode now does.
+		// golds and what is built from them (a split's gold, a new gold, the sum of best) show only outside practice:
+		// savestates, noclip and the rest make a practice segment meaningless. the mode an attempt starts in decides,
+		// for the whole attempt and until the next starts; before any, the mode now does.
 		bool shows_golds( ) const noexcept {
 			return m_state == timer_state_t::idle ? !m_practice_mode : m_golds_shown;
 		}
@@ -438,10 +424,9 @@ namespace p2sr::timer {
 		// a savestate is taken: the attempt as it is now.
 		void save_state( timer_snapshot_t& snapshot ) const noexcept;
 
-		// a savestate loads: the attempt it saw comes back. it touched
-		// practice, so it never counts; nothing is stored or sent as an
-		// event. false, changing nothing, while a demo's run is watched or
-		// when the snapshot is of another map.
+		// a savestate loads: the attempt it saw comes back. it touched practice, so it never counts; nothing is stored
+		// or sent as an event. false, changing nothing, while a demo's run is watched or when the snapshot is of
+		// another map.
 		bool restore_state( const timer_snapshot_t& snapshot ) noexcept;
 
 	private:

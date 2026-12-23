@@ -40,10 +40,9 @@ namespace p2sr::timer {
 	// the comparison with this id; false for anything else.
 	bool comparison_named( const char* id, comparison_t& comparison ) noexcept;
 
-	// what a comparison is built from: the PB's splits and time, the golds
-	// (best segments in route order), and the board run compared against
-	// (the WR or a chosen run): its time and its splits, from the boards or
-	// worked out from its demo, when known.
+	// what a comparison is built from: the PB's splits and time, the golds (best segments in route order), and the
+	// board run compared against (the WR or a chosen run): its time and its splits, from the boards or worked out from
+	// its demo, when known.
 	struct comparison_source_t {
 		const split_t* m_pb_splits;
 		std::size_t    m_pb_split_count;

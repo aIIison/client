@@ -78,10 +78,9 @@ namespace p2sr::share {
 		SharePanel( const SharePanel& )            = delete;
 		SharePanel& operator=( const SharePanel& ) = delete;
 
-		// binds the panel's values (share_*) and events into the editor's
-		// model; false when the UI refused any. The model must outlive it.
-		// the events are share('verb') for act, share_rename(value) for
-		// set_name and share_file(index) for open_file.
+		// binds the panel's values (share_*) and events into the editor's model; false when the UI refused any. The
+		// model must outlive it. the events are share('verb') for act, share_rename(value) for set_name and
+		// share_file(index) for open_file.
 		bool bind( const sources_t& sources );
 		void unbind( );
 

@@ -7,10 +7,9 @@
 
 namespace p2sr {
 
-	// the stock loading screen's own waits, cvars the game hides as development-only: the fade from the
-	// last frame to the loading image, and the least time the screen stays up. the fade comes before the
-	// old level shuts down, about 1 s on every map change and restart_level, with the level paused
-	// (docs/re/loads.md).
+	// the stock loading screen's own waits, cvars the game hides as development-only: the fade from the last frame to
+	// the loading image, and the least time the screen stays up. the fade comes before the old level shuts down, about
+	// 1 s on every map change and restart_level, with the level paused (docs/re/loads.md).
 	inline constexpr const char* load_screen_delay_cvars[]{
 	    "ui_loadingscreen_fadein_time",
 	    "ui_loadingscreen_transition_time",
@@ -26,10 +25,9 @@ namespace p2sr {
 	// "<name> <value>", the console line that sets one; false when it doesn't fit.
 	bool format_cvar_command( const char* name, const char* value, char* out, std::size_t size ) noexcept;
 
-	// load_screen_delays: while on, the three waits are 0, so a load starts at once and its screen goes as
-	// soon as the level is in. off puts back what the game had. the engine's command path sets them, so
-	// their change callbacks run, and for that the development-only flag comes off until the console
-	// registry disconnects.
+	// load_screen_delays: while on, the three waits are 0, so a load starts at once and its screen goes as soon as the
+	// level is in. off puts back what the game had. the engine's command path sets them, so their change callbacks
+	// run, and for that the development-only flag comes off until the console registry disconnects.
 	class LoadScreenDelays {
 	public:
 		~LoadScreenDelays( );

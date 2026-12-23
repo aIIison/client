@@ -21,10 +21,9 @@
 // (hud/share_panel.h). The document animates with RCSS transitions, and frames are listened to only while the editor
 // is open, so it costs nothing otherwise. Everything on the game thread.
 namespace p2sr::hud {
-	// one element's frame as the editor's document binds it ({{ item.label }}).
-	// an element gets a frame when it first shows while the editor is open
-	// and keeps it until the editor closes, so the frame fades out when the
-	// element is hidden and in again when it comes back.
+	// one element's frame as the editor's document binds it ({{ item.label }}). an element gets a frame when it first
+	// shows while the editor is open and keeps it until the editor closes, so the frame fades out when the element is
+	// hidden and in again when it comes back.
 	struct editor_item_t {
 		std::int32_t m_index;  // the element's index in the registry
 		char         m_label[ 48 ];
@@ -37,11 +36,9 @@ namespace p2sr::hud {
 		bool         m_measured;  // the UI has laid it out, so it has a size
 	};
 
-	// the strip the editor's info bar takes at the top or bottom edge, in
-	// the screens' dp (ui_dp_ratio, the Interface scale): the bar's height
-	// and its gap from the edge. On a
-	// screen narrower than editor_bar_wrap_aspect (4:3, 5:4) the bar takes
-	// two rows (the document's @media rule).
+	// the strip the editor's info bar takes at the top or bottom edge, in the screens' dp (ui_dp_ratio, the Interface
+	// scale): the bar's height and its gap from the edge. On a screen narrower than editor_bar_wrap_aspect (4:3, 5:4)
+	// the bar takes two rows (the document's @media rule).
 	inline constexpr float editor_bar_dp{ 64.0f };
 	inline constexpr float editor_bar_wrapped_dp{ 104.0f };
 	inline constexpr float editor_bar_wrap_aspect{ 1.5f };
@@ -188,10 +185,9 @@ namespace p2sr::hud {
 		// selection or while dragging.
 		bool apply_all( );
 
-		// shows or hides an element in every layout, copying the edited
-		// layout's place and options when it is shown. A practice-only
-		// element stays hidden in the layouts it isn't allowed in. false for
-		// a bad index or while dragging.
+		// shows or hides an element in every layout, copying the edited layout's place and options when it is shown. A
+		// practice-only element stays hidden in the layouts it isn't allowed in. false for a bad index or while
+		// dragging.
 		bool set_shown_all( std::size_t index, bool shown );
 
 		// Edit all layouts: while on, every edit lands in every layout. a move or an option changes only that in the
@@ -208,10 +204,9 @@ namespace p2sr::hud {
 		// back. false while dragging.
 		bool copy_to_all( );
 
-		// the Add element picker beside the bar: open lists every element
-		// afresh with an empty search. Escape closes it before anything else.
-		// while its search has the focus (searching) the keys are the
-		// field's; otherwise they edit the elements as with it closed.
+		// the Add element picker beside the bar: open lists every element afresh with an empty search. Escape closes
+		// it before anything else. while its search has the focus (searching) the keys are the field's; otherwise they
+		// edit the elements as with it closed.
 		void open_picker( );
 		void close_picker( );
 		void searching( bool focused ) noexcept {
@@ -233,9 +228,8 @@ namespace p2sr::hud {
 		// layout) back to its defaults.
 		void reset_all( );
 
-		// the options panel: an option of the selected element (its index in
-		// the element's values) moved by steps (number_steps.h), a number typed,
-		// a choice picked, or a toggle switched. nothing for an element without
+		// the options panel: an option of the selected element (its index in the element's values) moved by steps
+		// (number_steps.h), a number typed, a choice picked, or a toggle switched. nothing for an element without
 		// options.
 		void step_option( std::size_t option, double steps );
 		void type_option( std::size_t option, const char* text );
@@ -440,10 +434,9 @@ namespace p2sr::hud {
 		void commit( std::size_t index, const box_t& box );
 		void resize( std::size_t index, float scale_before );
 
-		// frames for the elements shown that have none yet; true when any
-		// came. a registry that grew or shrank (a mod came or went) starts
-		// every frame afresh. when every frame is taken, those of hidden
-		// elements go first (compact).
+		// frames for the elements shown that have none yet; true when any came. a registry that grew or shrank (a mod
+		// came or went) starts every frame afresh. when every frame is taken, those of hidden elements go first
+		// (compact).
 		bool gather( );
 		void compact( );
 
@@ -514,10 +507,9 @@ namespace p2sr::hud {
 		// none; sized when the editor opens or the registry's count changes.
 		std::vector< std::int32_t > m_slot_of;
 
-		// each frame's size as shown: a new one tweens from the shown size
-		// in the time and easing the element's scale does (screen_fade.h),
-		// so the frame stays on the element. width and height as the fade's
-		// values, and the size the UI measured last.
+		// each frame's size as shown: a new one tweens from the shown size in the time and easing the element's scale
+		// does (screen_fade.h), so the frame stays on the element. width and height as the fade's values, and the size
+		// the UI measured last.
 		struct frame_size_t {
 			screen_fade_t m_width;
 			screen_fade_t m_height;

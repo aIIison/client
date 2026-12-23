@@ -147,17 +147,15 @@ namespace p2sr::ghost {
 	// never covers the view, and a little with distance. 0 to 1.
 	float ghost_opacity( float distance ) noexcept;
 
-	// how the player model stands for a ghost there: faces its yaw,
-	// and stands, runs, crouches or floats as the sample and its velocity
-	// (units a second) say. seconds drives the animation. its colour is the
-	// figure's fill: the model is drawn untextured in it.
+	// how the player model stands for a ghost there: faces its yaw, and stands, runs, crouches or floats as the sample
+	// and its velocity (units a second) say. seconds drives the animation. its colour is the figure's fill: the model
+	// is drawn untextured in it.
 	player_pose_t ghost_pose( const sample_t& sample, const vector_t& velocity, double seconds, float opacity,
 	                          race_t race = race_t::local_pb ) noexcept;
 
-	// where between ticks the ghost is drawn: clock moves on by the
-	// frame's time and stays within the tick before the attempt's tick, so
-	// it moves every frame rather than once a tick. a clock more than a
-	// tick out (the first frame, a savestate, a seek) starts again at tick.
+	// where between ticks the ghost is drawn: clock moves on by the frame's time and stays within the tick before the
+	// attempt's tick, so it moves every frame rather than once a tick. a clock more than a tick out (the first frame,
+	// a savestate, a seek) starts again at tick.
 	double ghost_clock( double clock, std::int32_t tick, float frame_time, float interval ) noexcept;
 
 	// into the ghost layer only, scaled by opacity, in the race's colour: a

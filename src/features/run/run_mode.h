@@ -84,11 +84,9 @@ namespace p2sr::run_mode {
 		with_instant,  // it hasn't: start again with them, for that game only
 	};
 
-	// the badge: a level, the short text the HUD chip and the menu tag show,
-	// one bit per reason, one bit per rules[] entry outside the rules, and one
-	// per entry inside them now but outside earlier in the run going on. the
-	// text is a static string, so a badge is plain data and comparing two
-	// costs nothing.
+	// the badge: a level, the short text the HUD chip and the menu tag show, one bit per reason, one bit per rules[]
+	// entry outside the rules, and one per entry inside them now but outside earlier in the run going on. the text is
+	// a static string, so a badge is plain data and comparing two costs nothing.
 	struct badge_t {
 		badge_level_t   m_level;
 		const char*     m_text;
@@ -118,10 +116,9 @@ namespace p2sr::run_mode {
 		                    ( 1u << static_cast< std::uint32_t >( reason_t::development_build ) ) );
 	}
 
-	// the badge for this mode, these feature values and installs, the native mods and modpacks loaded, and
-	// the game's settings. an active pending_approval feature makes it "Unverified fixes on".
-	// unapproved_modpack: one Run mode doesn't allow is mounted, which makes the run unverified, never not
-	// legal.
+	// the badge for this mode, these feature values and installs, the native mods and modpacks loaded, and the game's
+	// settings. an active pending_approval feature makes it "Unverified fixes on". unapproved_modpack: one Run mode
+	// doesn't allow is mounted, which makes the run unverified, never not legal.
 	badge_t make_badge( run_mode_t mode, const feature_values_t& values, const feature_flags_t& available,
 	                    bool unverified_mods, bool unapproved_modpack, const game_setup_t& game ) noexcept;
 
@@ -179,11 +176,9 @@ namespace p2sr::run_mode {
 
 	class RunMode {
 	public:
-		// sv_cheats and host_timescale are read this often: every frame, so
-		// a setting changed for a moment still marks the running attempt as
-		// not counting. each check is two reads of a cvar's value.
-		// what an attempt or run had stays on the badge until it resets or
-		// starts again, a map loads outside a run, or the mode switches.
+		// sv_cheats and host_timescale are read this often: every frame, so a setting changed for a moment still marks
+		// the running attempt as not counting. each check is two reads of a cvar's value. what an attempt or run had
+		// stays on the badge until it resets or starts again, a map loads outside a run, or the mode switches.
 		static constexpr std::uint32_t check_interval_frames{ 1 };
 
 		struct sources_t {
@@ -199,10 +194,9 @@ namespace p2sr::run_mode {
 		RunMode( const RunMode& )            = delete;
 		RunMode& operator=( const RunMode& ) = delete;
 
-		// listens for the first frame, where it registers p2sr_mode with
-		// the engine bridge and starts reading the game's settings, for map
-		// loads, where it asks the bridge about server plugins, and for the
-		// timers' starts and ends, which bound what the badge remembers.
+		// listens for the first frame, where it registers p2sr_mode with the engine bridge and starts reading the
+		// game's settings, for map loads, where it asks the bridge about server plugins, and for the timers' starts
+		// and ends, which bound what the badge remembers.
 		bool install( const sources_t& sources );
 		void remove( );
 
@@ -265,16 +259,14 @@ namespace p2sr::run_mode {
 		void set_development_source( bool ( *on )( void* context ), void* context );
 		bool development_on( ) const;
 
-		// every development command that changes something asks this before
-		// it acts: true in practice mode; in run mode it prints one
-		// line saying the command is off, marks the badge not legal for the
-		// attempt or run going on, and returns false.
+		// every development command that changes something asks this before it acts: true in practice mode; in run
+		// mode it prints one line saying the command is off, marks the badge not legal for the attempt or run going
+		// on, and returns false.
 		bool allow_development( const char* command, print_fn_t print, void* context );
 
-		// the rules' variables (rules[], null where the game has none and
-		// for the tickrate). the first frame finds them and has the engine
-		// bridge report every change; tests hand in their own. read now, when
-		// each one's start value is kept, and on each change.
+		// the rules' variables (rules[], null where the game has none and for the tickrate). the first frame finds
+		// them and has the engine bridge report every change; tests hand in their own. read now, when each one's start
+		// value is kept, and on each change.
 		void watch_rules( const ConVar* const* variables );
 
 		// a console variable was set: read it again when it is one of rules[].

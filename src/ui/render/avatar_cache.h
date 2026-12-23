@@ -34,20 +34,17 @@ namespace p2sr {
 		// and as many again of rows scrolled past.
 		static constexpr std::size_t capacity{ 128 };
 
-		// the pictures one tick asks Steam for at most: each copies the
-		// picture's RGBA, adds a UI image and has the renderer upload its
-		// texture on the next draw. measured in ui_sandbox, four
-		// pictures cost well under a millisecond, and a full board window
-		// (64 runners) loads in 16 frames.
+		// the pictures one tick asks Steam for at most: each copies the picture's RGBA, adds a UI image and has the
+		// renderer upload its texture on the next draw. measured in ui_sandbox, four pictures cost well under a
+		// millisecond, and a full board window (64 runners) loads in 16 frames.
 		static constexpr std::size_t loads_per_tick{ 4 };
 
 		// how long a list has to rest before take_arrivals( ) says yes.
 		static constexpr float settle_seconds{ 0.1f };
 
-		// a picture Steam is fetching is asked for again after retry_delay( tries
-		// so far ) seconds: quickly at first, then every few seconds (a cold
-		// fetch of many strangers' pictures takes Steam a while), and given up
-		// on after max_tries asks, about two minutes.
+		// a picture Steam is fetching is asked for again after retry_delay( tries so far ) seconds: quickly at first,
+		// then every few seconds (a cold fetch of many strangers' pictures takes Steam a while), and given up on after
+		// max_tries asks, about two minutes.
 		static constexpr float        first_retry_seconds{ 0.5f };
 		static constexpr float        longest_retry_seconds{ 4.0f };
 		static constexpr std::int32_t max_tries{ 32 };
@@ -88,17 +85,13 @@ namespace p2sr {
 			m_images = images;
 		}
 
-		// the users listed now (SteamID64s, the ones in view first; 0 and
-		// repeats are skipped): new ones are asked for on the next ticks, in
-		// this order. users no longer listed keep a picture they have while
-		// there is room, the longest unlisted freed first; one still waiting
-		// for Steam is dropped.
+		// the users listed now (SteamID64s, the ones in view first; 0 and repeats are skipped): new ones are asked for
+		// on the next ticks, in this order. users no longer listed keep a picture they have while there is room, the
+		// longest unlisted freed first; one still waiting for Steam is dropped.
 		void request( const std::uint64_t* ids, std::size_t count );
 
-		// seconds since the last call, while the list shows: asks Steam for
-		// at most loads_per_tick pictures that are due, listed order first.
-		// true when a picture became ready. with nothing to wait for it
-		// returns at once.
+		// seconds since the last call, while the list shows: asks Steam for at most loads_per_tick pictures that are
+		// due, listed order first. true when a picture became ready. with nothing to wait for it returns at once.
 		bool tick( float seconds );
 
 		// true once when pictures arrived since the last request (or the last

@@ -23,10 +23,9 @@ namespace p2sr::restart {
 
 	// ---- the decision -----------------------------------------------------------
 
-	// whether an attempt is further behind its PB than margin_ticks: its
-	// running time passed the PB's time plus the margin, or one of its
-	// splits came more than the margin after the PB's split of the same
-	// name. never without a PB (pb_ticks is no_time).
+	// whether an attempt is further behind its PB than margin_ticks: its running time passed the PB's time plus the
+	// margin, or one of its splits came more than the margin after the PB's split of the same name. never without a PB
+	// (pb_ticks is no_time).
 	bool behind_pace( std::int32_t ticks, std::int32_t pb_ticks, const timer::live_split_t* splits,
 	                  std::size_t split_count, std::int32_t margin_ticks ) noexcept;
 

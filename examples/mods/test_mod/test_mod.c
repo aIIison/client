@@ -1,7 +1,6 @@
-// test_mod: the minimal native mod the loader's tests load on both OSes. It
-// calls every function in p2sr_api_t once during init and reacts to a few
-// events, leaving what it saw in its key/value store and the log, where the
-// tests read it back. Plain C99, like any mod could be.
+// test_mod: the minimal native mod the loader's tests load on both OSes. It calls every function in p2sr_api_t once
+// during init and reacts to a few events, leaving what it saw in its key/value store and the log, where the tests read
+// it back. Plain C99, like any mod could be.
 
 #include "p2sr_mod.h"
 

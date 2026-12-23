@@ -47,11 +47,9 @@ namespace p2sr {
 	// storage): what the vertex shader takes while an element is transformed.
 	D3DMATRIX ui_transformed_projection( const float* transform, const D3DMATRIX& projection ) noexcept;
 
-	// RmlUi's render interface on a D3D9 device: on DXVK in the game, on the
-	// system's D3D9 in ui_sandbox. its few small shaders are precompiled into
-	// ui_shaders.h from shaders/ui.hlsl. buffers and textures live in the
-	// managed pool and survive Reset; only the state block is recreated.
-	// every call is on the thread that presents.
+	// RmlUi's render interface on a D3D9 device: on DXVK in the game, on the system's D3D9 in ui_sandbox. its few
+	// small shaders are precompiled into ui_shaders.h from shaders/ui.hlsl. buffers and textures live in the managed
+	// pool and survive Reset; only the state block is recreated. every call is on the thread that presents.
 	class D3d9RenderInterface final : public Rml::RenderInterface {
 	public:
 		~D3d9RenderInterface( ) override;
@@ -73,11 +71,9 @@ namespace p2sr {
 		bool begin_frame( std::int32_t width, std::int32_t height );
 		void end_frame( );
 
-		// the world overlay's triangles between begin_frame and
-		// end_frame, in back buffer pixels over everything: the texture (0
-		// for none) modulated by their colours, m_u and m_v its coordinates.
-		// the vertices go through a buffer made once. clip: only inside that
-		// rect (a split-screen view); null for anywhere.
+		// the world overlay's triangles between begin_frame and end_frame, in back buffer pixels over everything: the
+		// texture (0 for none) modulated by their colours, m_u and m_v its coordinates. the vertices go through a
+		// buffer made once. clip: only inside that rect (a split-screen view); null for anywhere.
 		void draw_shapes( const shape_vertex_t* vertices, std::size_t triangles, Rml::TextureHandle texture,
 		                  const screen_view_t* clip = nullptr );
 
@@ -102,10 +98,9 @@ namespace p2sr {
 			m_shutting_down = true;
 		}
 
-		// the game's frame behind a screen, blurred: an image source a
-		// document's decorator names, e.g. the pause menu's
-		// "decorator: image( /p2sr/backdrop fill )". It shows the last
-		// capture_backdrop( ), or nothing until one succeeded.
+		// the game's frame behind a screen, blurred: an image source a document's decorator names, e.g. the pause
+		// menu's "decorator: image( /p2sr/backdrop fill )". It shows the last capture_backdrop( ), or nothing until
+		// one succeeded.
 		static constexpr const char* backdrop_source{ "/p2sr/backdrop" };
 
 		// right after begin_frame, before anything is drawn: copy the back buffer at a quarter of its size and blur it
@@ -199,10 +194,9 @@ namespace p2sr {
 			DWORD               m_quality{ };
 		};
 
-		// whether the module that made the device (DXVK's d3d9) is still
-		// loaded. at process exit the game unloads it before the client's
-		// static objects are destroyed; its objects are gone then. only
-		// looked up once set_shutting_down( ) was called.
+		// whether the module that made the device (DXVK's d3d9) is still loaded. at process exit the game unloads it
+		// before the client's static objects are destroyed; its objects are gone then. only looked up once
+		// set_shutting_down( ) was called.
 		bool device_alive( ) const noexcept;
 
 		// the UI's shaders, made once per device; false if the device refuses.

@@ -102,10 +102,8 @@ namespace p2sr {
 		return std::max( finest, std::ceil( ( maximum - minimum ) / most ) );
 	}
 
-	// the policy a control with this range and finest value steps by: an
-	// automatic one made scaled, with range_step its most; a scaled one's
-	// least filled in: its finest value, or 0.1 for a decimal one (less for a
-	// range under 1).
+	// the policy a control with this range and finest value steps by: an automatic one made scaled, with range_step
+	// its most; a scaled one's least filled in: its finest value, or 0.1 for a decimal one (less for a range under 1).
 	inline step_policy_t resolved_steps( const step_policy_t& policy, double minimum, double maximum,
 	                                     double finest ) noexcept {
 		const double  range = maximum - minimum;
@@ -197,10 +195,9 @@ namespace p2sr {
 		return value;
 	}
 
-	// value moved by one press of steps (+-1, +-10 with Shift, +-0.1 with
-	// Alt) under policy, within minimum and maximum. finest is the smallest
-	// difference the control keeps (1 for whole numbers). The one path every
-	// number control steps through.
+	// value moved by one press of steps (+-1, +-10 with Shift, +-0.1 with Alt) under policy, within minimum and
+	// maximum. finest is the smallest difference the control keeps (1 for whole numbers). The one path every number
+	// control steps through.
 	inline double step_number( double value, double steps, const step_policy_t& policy, double minimum, double maximum,
 	                           double finest ) noexcept {
 		if( steps == 0.0 )

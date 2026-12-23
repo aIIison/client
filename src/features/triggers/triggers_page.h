@@ -33,10 +33,9 @@ namespace p2sr::triggers {
 	// user file or it couldn't be deleted.
 	bool revert_to_base( const char* user_data, const char* map, std::string& error );
 
-	// <user data>/triggers/export/<map>.cfg: the user's set for map in SAR's
-	// syntax (export_sar), for people who still time with SAR. path is the
-	// file written. false with the reason when there is no readable user
-	// set or the file couldn't be written.
+	// <user data>/triggers/export/<map>.cfg: the user's set for map in SAR's syntax (export_sar), for people who still
+	// time with SAR. path is the file written. false with the reason when there is no readable user set or the file
+	// couldn't be written.
 	bool export_user_set( const char* user_data, const char* map, std::string& path, std::string& error );
 
 	// one map as RML binds it (plain fields, fixed buffers).

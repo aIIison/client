@@ -96,11 +96,9 @@ namespace p2sr::boards {
 		// download stops.
 		void set_enabled( bool enabled );
 
-		// the account "you" is on the boards: the Steam ID the game runs as.
-		// 0 keeps the one remembered. as soon as it is known (here, or the
-		// remembered one at install) the player's times on every map are
-		// asked for and go to the store as their board PBs. the first time a
-		// Steam ID is set here, the player's data is imported.
+		// the account "you" is on the boards: the Steam ID the game runs as. 0 keeps the one remembered. as soon as it
+		// is known (here, or the remembered one at install) the player's times on every map are asked for and go to
+		// the store as their board PBs. the first time a Steam ID is set here, the player's data is imported.
 		void set_steam_id( std::uint64_t steam_id );
 
 		// Settings, Leaderboards: import the player's data from the boards
@@ -116,16 +114,13 @@ namespace p2sr::boards {
 			return m_profile;
 		}
 
-		// WR and the player's rank for the browser's table and panel; false while
-		// nothing is known. asks for the board, and for the player's times on
-		// every map, when they are too old; revision( ) moves once the answers
+		// WR and the player's rank for the browser's table and panel; false while nothing is known. asks for the
+		// board, and for the player's times on every map, when they are too old; revision( ) moves once the answers
 		// are in. offline, the cached answers stand in.
 		bool lookup( const char* map, cm::board_entry_t& entry );
 
-		// the player's board PBs of a chamber, newest first, for its PB
-		// history: their changelog on the map (asked for like lookup, once
-		// per Leaderboard::profile_ttl) and their current time. returns the
-		// record count.
+		// the player's board PBs of a chamber, newest first, for its PB history: their changelog on the map (asked for
+		// like lookup, once per Leaderboard::profile_ttl) and their current time. returns the record count.
 		std::size_t history( const char* map, cm::pb_record_t* records, std::size_t capacity );
 
 		// the same for the main menu, which never reaches the network: what
@@ -144,31 +139,25 @@ namespace p2sr::boards {
 		// changes under the player; false lets them in.
 		void hold( bool hold );
 
-		// the board panel of a chamber: its places from panel.m_first on
-		// (kept, clamped to the board); asks like lookup. while comparison
-		// is the WR or a chosen board run, the panel says which run the
-		// timer compares against and how far its splits got.
+		// the board panel of a chamber: its places from panel.m_first on (kept, clamped to the board); asks like
+		// lookup. while comparison is the WR or a chosen board run, the panel says which run the timer compares
+		// against and how far its splits got.
 		void panel( const char* map, board_panel_t& panel,
 		            timer::comparison_t comparison = timer::comparison_t::personal_best );
 
-		// Compare against this run on a board place (a row's m_entry): its run
-		// becomes the chamber's chosen run, and its splits are fetched (the
-		// boards' segments, else worked out from its demo on a worker)
-		// unless they are known. false for a bad place.
+		// Compare against this run on a board place (a row's m_entry): its run becomes the chamber's chosen run, and
+		// its splits are fetched (the boards' segments, else worked out from its demo on a worker) unless they are
+		// known. false for a bad place.
 		bool compare( const char* map, std::int32_t row );
 
-		// the board run a comparison measures against on a map: the WR, the run
-		// chosen on that chamber (the WR while none is), or the player's own
-		// entry for personal_best. fills its time and label, and its splits or
-		// path once known; the first ask starts fetching them. false without
-		// one. never waits.
+		// the board run a comparison measures against on a map: the WR, the run chosen on that chamber (the WR while
+		// none is), or the player's own entry for personal_best. fills its time and label, and its splits or path once
+		// known; the first ask starts fetching them. false without one. never waits.
 		bool board_run( const char* map, timer::comparison_t comparison, timer::board_run_t& run );
 
-		// the same for a view that only shows a comparison (the finish
-		// screen's Splits tab): its splits are fetched in a slot of
-		// their own, so a view's pick never replaces or cancels the run the
-		// timer waits for. both wait on one download when they want the
-		// same run.
+		// the same for a view that only shows a comparison (the finish screen's Splits tab): its splits are fetched in
+		// a slot of their own, so a view's pick never replaces or cancels the run the timer waits for. both wait on
+		// one download when they want the same run.
 		bool view_run( const char* map, timer::comparison_t comparison, timer::board_run_t& run );
 
 		// bumped when a board run's splits or path changed, so the timer
@@ -181,19 +170,15 @@ namespace p2sr::boards {
 		// no run is compared against on that map.
 		bool board_run_status( const char* map, timer::comparison_t comparison, char* line, std::size_t size );
 
-		// the demo of the board run a comparison measures against, for the
-		// ghost: ready puts the downloaded file in path. the first ask starts
-		// the download, asking for another run cancels it, and runs_revision( )
-		// moves when it ends. unknown without such a run. a coop run has a demo
-		// from each player: robot picks whose.
+		// the demo of the board run a comparison measures against, for the ghost: ready puts the downloaded file in
+		// path. the first ask starts the download, asking for another run cancels it, and runs_revision( ) moves when
+		// it ends. unknown without such a run. a coop run has a demo from each player: robot picks whose.
 		run_status_t run_demo( const char* map, timer::comparison_t comparison, robot_t robot, char* path,
 		                       std::size_t size );
 
-		// the same for the recorded partner, with a download of its
-		// own so it never cancels the ghost's: the demo of the player who
-		// was robot in a board run. ticks, when not null, gets the run's
-		// final time in ticks while it is ready. each robot's has its own
-		// download, so the partner can have both halves of a run.
+		// the same for the recorded partner, with a download of its own so it never cancels the ghost's: the demo of
+		// the player who was robot in a board run. ticks, when not null, gets the run's final time in ticks while it
+		// is ready. each robot's has its own download, so the partner can have both halves of a run.
 		run_status_t partner_demo( const char* map, timer::comparison_t comparison, robot_t robot, char* path,
 		                           std::size_t size, std::int32_t* ticks );
 
@@ -202,10 +187,9 @@ namespace p2sr::boards {
 		// runs_revision( ) moves. nothing while none failed.
 		void retry_partner_demo( );
 
-		// which robot the runner of a coop board run with this demo played:
-		// ready with robot set once known. when the board doesn't say, the demo
-		// is downloaded to find out: downloading until revision( ) moves.
-		// unreadable when the demo doesn't say either.
+		// which robot the runner of a coop board run with this demo played: ready with robot set once known. when the
+		// board doesn't say, the demo is downloaded to find out: downloading until revision( ) moves. unreadable when
+		// the demo doesn't say either.
 		run_status_t demo_robot( const char* map, std::int64_t demo, robot_t& robot );
 
 		// Compare against the run with this demo, as compare does for its
@@ -217,20 +201,18 @@ namespace p2sr::boards {
 		// saved. false for a bad place.
 		bool be_row( const char* map, std::int32_t row );
 
-		// Watch on a board place (a row's m_entry): downloads a runner's demo (0, or 1 for a coop
-		// run's second) into the demo cache, then plays it, while the coop
-		// partner's demo follows it into the cache. false for a runner without
-		// a demo, or while another download runs.
+		// Watch on a board place (a row's m_entry): downloads a runner's demo (0, or 1 for a coop run's second) into
+		// the demo cache, then plays it, while the coop partner's demo follows it into the cache. false for a runner
+		// without a demo, or while another download runs.
 		bool watch( const char* map, std::int32_t row, std::int32_t runner );
 
 		// The finish screen filters the full answer locally. Borrowed until the next poll.
 		const std::vector< leaderboard::board_entry_t >* entries( const char* map );
 		bool                                             watch_demo( const char* map, std::int64_t demo );
 
-		// Watch PB demo: the player's own run on the board, where it is
-		// faster than the local PB demo (no_time without one) and has a demo.
-		// plays like watch( ); when the download fails, the local one plays
-		// instead, with a toast. false when the local one is to be played.
+		// Watch PB demo: the player's own run on the board, where it is faster than the local PB demo (no_time without
+		// one) and has a demo. plays like watch( ); when the download fails, the local one plays instead, with a
+		// toast. false when the local one is to be played.
 		bool watch_own( const char* map, std::int32_t local_ticks );
 
 		// the partner's side of the board run whose demo at path plays: what
@@ -243,10 +225,9 @@ namespace p2sr::boards {
 		// false without one.
 		bool switch_side( const char* path );
 
-		// the time of the board run whose demo at path plays, and its segments
-		// on the boards in segments, once they came; no_time, and no
-		// segments, for any other demo. the segments are asked for before the
-		// demo, so they are in by the time it plays.
+		// the time of the board run whose demo at path plays, and its segments on the boards in segments, once they
+		// came; no_time, and no segments, for any other demo. the segments are asked for before the demo, so they are
+		// in by the time it plays.
 		std::int32_t watched_run( const char* path, std::vector< leaderboard::segment_t >& segments ) const;
 
 		// Watch video on a board place: opens that runner's video page in
@@ -453,10 +434,8 @@ namespace p2sr::boards {
 		bool                                  m_partner_wanted{ };
 		char                                  m_partner_note[ 64 ]{ };
 
-		// board runs to compare against: the run chosen per
-		// chamber, their splits, the one run request out (its segments or
-		// its demo, beside Watch's download) and the worker that matches and
-		// reads them.
+		// board runs to compare against: the run chosen per chamber, their splits, the one run request out (its
+		// segments or its demo, beside Watch's download) and the worker that matches and reads them.
 		std::array< picked_run_t, cm_map_count > m_chosen{ };
 		RunCache                                 m_runs;
 		std::uint32_t                            m_runs_revision{ 1 };

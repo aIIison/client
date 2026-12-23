@@ -29,10 +29,9 @@ typedef int32_t livesplit_command_t;
 // a tick count, rounded to the nearest millisecond. Negative times are 0.
 size_t livesplit_format_time( int32_t ticks, float interval_per_tick, char* out, size_t size );
 
-// one command's message: a text line ending in "\r\n" for LIVESPLIT_SERVER,
-// a JSON object for LIVESPLIT_ONE (frame it with livesplit_ws_frame). ticks
-// and interval_per_tick are read by LIVESPLIT_SET_GAME_TIME only. The text
-// is zero-terminated; the count excludes the zero.
+// one command's message: a text line ending in "\r\n" for LIVESPLIT_SERVER, a JSON object for LIVESPLIT_ONE (frame it
+// with livesplit_ws_frame). ticks and interval_per_tick are read by LIVESPLIT_SET_GAME_TIME only. The text is
+// zero-terminated; the count excludes the zero.
 size_t livesplit_message( livesplit_flavour_t flavour, livesplit_command_t command, int32_t ticks,
                           float interval_per_tick, char* out, size_t size );
 
@@ -56,10 +55,9 @@ size_t livesplit_ws_handshake( const char* key, size_t key_length, char* out, si
 #define LIVESPLIT_WS_PONG  0xA
 size_t livesplit_ws_frame( int32_t opcode, const void* payload, size_t length, uint8_t* out, size_t size );
 
-// reads one frame from the client (masked, as RFC 6455 requires): the bytes
-// it spans, 0 while more is needed, or (size_t)-1 when it is malformed or
-// longer than 64 KiB. The unmasked payload is copied into payload, cut to
-// capacity; *payload_length is its full length.
+// reads one frame from the client (masked, as RFC 6455 requires): the bytes it spans, 0 while more is needed, or
+// (size_t)-1 when it is malformed or longer than 64 KiB. The unmasked payload is copied into payload, cut to capacity;
+// *payload_length is its full length.
 size_t livesplit_ws_read_frame( const uint8_t* data, size_t length, int32_t* opcode, uint8_t* payload, size_t capacity,
                                 size_t* payload_length );
 

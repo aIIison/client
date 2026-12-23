@@ -30,10 +30,9 @@ namespace p2sr::boards {
 			void ( *m_back )( void* context );
 			void* m_context;
 
-			// how many demos played to their stop frame (EngineBridge::
-			// demo_ends): a list's demo goes on to the next only when this
-			// moved while it played; any other stop is the player leaving.
-			// null: a list's demo that stops ends the list.
+			// how many demos played to their stop frame (EngineBridge:: demo_ends): a list's demo goes on to the next
+			// only when this moved while it played; any other stop is the player leaving. null: a list's demo that
+			// stops ends the list.
 			std::uint32_t ( *m_demo_ends )( void* context ){ };
 		};
 
@@ -63,10 +62,9 @@ namespace p2sr::boards {
 			return m_list.size( );
 		}
 
-		// the player picks the list's demo index (Previous, Next, the map
-		// selector). the demo it replaces neither moves the list on nor ends it,
-		// and list_index turns to index once that demo is gone.
-		// false when no list plays or index didn't play.
+		// the player picks the list's demo index (Previous, Next, the map selector). the demo it replaces neither
+		// moves the list on nor ends it, and list_index turns to index once that demo is gone. false when no list
+		// plays or index didn't play.
 		bool jump( std::size_t index );
 
 		// another demo takes over from the one that plays: the wait starts anew.

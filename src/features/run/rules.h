@@ -5,20 +5,18 @@
 #include <limits>
 #include <string_view>
 
-// the rules' limits that the run badge reads (docs/verification.md, R-cmd and R-misc): every row of the
-// command list that names a game setting the client can read, and what the rules' prose adds. written by
-// hand from p2sr/rules at commit 3cb8816 (commands.csv, 01_commands.md and 08_miscellaneous.md); the list's
-// SAR rows are left out.
+// the rules' limits that the run badge reads (docs/verification.md, R-cmd and R-misc): every row of the command list
+// that names a game setting the client can read, and what the rules' prose adds. written by hand from p2sr/rules at
+// commit 3cb8816 (commands.csv, 01_commands.md and 08_miscellaneous.md); the list's SAR rows are left out.
 namespace p2sr::run_mode {
 	// how a rule reads its value.
 	enum class rule_kind_t : std::uint8_t {
 		// between m_min and m_max; only whole numbers with m_whole (the list
 		// gives "0, 1").
 		range,
-		// any number but NaN or an infinity: the list's "Non-NaN related
-		// values", and the commands page's ban on movement settings that make
-		// the engine produce NaN or infinite movement. m_value is the game's
-		// own, what the pre-run check sets back.
+		// any number but NaN or an infinity: the list's "Non-NaN related values", and the commands page's ban on
+		// movement settings that make the engine produce NaN or infinite movement. m_value is the game's own, what the
+		// pre-run check sets back.
 		finite,
 		// "Banned": it stays at m_value, the game's default and the list's value, or at what the client first read when
 		// that lies in [m_min, m_max]: the engine sets rate from Steam's setting as it starts, from 1000 to 30000
@@ -65,10 +63,9 @@ namespace p2sr::run_mode {
 	    { "m_side", rule_kind_t::finite, 0.0f, 0.0f, 0.8f, false },
 	    { "zoom_sensitivity_ratio", rule_kind_t::finite, 0.0f, 0.0f, 0.5f, false },
 	    { "cl_anglespeedkey", rule_kind_t::finite, 0.0f, 0.0f, 0.67f, false },
-	    // banned: the list's value is the game's own (cl_interp 0.1,
-	    // cl_interp_ratio 2, rate 10000), or none, which leaves them at the
-	    // game's 0. cl_cmdrate and cl_updaterate aren't on the list; they
-	    // are the network rates the rules leave at the game's.
+	// banned: the list's value is the game's own (cl_interp 0.1, cl_interp_ratio 2, rate 10000), or none, which leaves
+	// them at the game's 0. cl_cmdrate and cl_updaterate aren't on the list; they are the network rates the rules
+	// leave at the game's.
 	    { "cl_interp", rule_kind_t::game, 0.1f, 0.1f, 0.1f, false },
 	    { "cl_interp_ratio", rule_kind_t::game, 2.0f, 2.0f, 2.0f, false },
 	    { "rate", rule_kind_t::game, 1000.0f, 30000.0f, 10000.0f, false },

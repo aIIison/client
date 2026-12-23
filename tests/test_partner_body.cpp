@@ -680,10 +680,9 @@ namespace p2sr::tests {
 			       step( run, 19, game ) == body_reason_t::funnel && step( run, 20, game ) == body_reason_t::none;
 		}
 
-		// Funnel Catch's blue: up a funnel to the ceiling it ends at, still there
-		// until its crouch takes it through its own portal, whose other end it
-		// placed three ticks before.
-		// up a funnel to x 80, z 200 by 30, ducking from 45 and through its own portal at 51.
+		// Funnel Catch's blue: up a funnel to the ceiling it ends at, still there until its crouch takes it through
+		// its own portal, whose other end it placed three ticks before. up a funnel to x 80, z 200 by 30, ducking from
+		// 45 and through its own portal at 51.
 		run_t funnel_rest_run( ) {
 			run_t run;
 			run.walk( 20 );
@@ -1378,10 +1377,9 @@ namespace p2sr::tests {
 			return up( 30, 112.0f ) == -1;
 		}
 
-		// before a jump past a door: ours as the run's was, or not in the way.
-		// a rate of 0 is a shut door's too, and says nothing; one still
-		// opening as the run's was lets it by though it is in the way.
-		// whether ours is as the run's was (same) and in the way, over what the door's opening said.
+		// before a jump past a door: ours as the run's was, or not in the way. a rate of 0 is a shut door's too, and
+		// says nothing; one still opening as the run's was lets it by though it is in the way. whether ours is as the
+		// run's was (same) and in the way, over what the door's opening said.
 		bool takeoff_by_door_state( ) {
 			run_t door;
 			door.jump( );

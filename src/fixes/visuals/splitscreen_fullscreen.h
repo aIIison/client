@@ -28,10 +28,9 @@ namespace p2sr {
 	void fullscreen_rects( int controlled, std::int32_t x, std::int32_t y, std::int32_t width, std::int32_t height,
 	                       splitscreen_rect_t ( &rects )[ 2 ] ) noexcept;
 
-	// while the row is on in split-screen coop, the game's ss_pipsplit is held at pipsplit_held, and the
-	// player's own value kept to put back. at 1, the game's default, the client treats the second slot as a
-	// picture in the picture, which squeezes the shown robot's view. 2 lays out the same slots without that
-	// (docs/re/splitscreen.md, IsPIP).
+	// while the row is on in split-screen coop, the game's ss_pipsplit is held at pipsplit_held, and the player's own
+	// value kept to put back. at 1, the game's default, the client treats the second slot as a picture in the picture,
+	// which squeezes the shown robot's view. 2 lays out the same slots without that (docs/re/splitscreen.md, IsPIP).
 	struct pipsplit_hold_t {
 		bool         m_holding{ };
 		std::int32_t m_saved{ };

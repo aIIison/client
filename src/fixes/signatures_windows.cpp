@@ -197,10 +197,9 @@ namespace p2sr::game {
 			signatures.network_property_in_pvs          = "55 8B EC 51 53 8B 5D 08 56 57 33 FF 89 4D FC 66 39 79 1A 75 ? 3B BB 10 20 00 00 0F 8D";
 			signatures.network_property_in_pvs_prologue = 5;
 
-			// prevent_ehm and custom_ehm (docs/re/server_fixes.md): OnRemoveEntity up to its two counters
-			// at +0x3001c and +0x30018, which go down by one. RemoveEntityAtSlot reads the CEntInfo at list
-			// + 4 + slot * 24, passes ( serial << 16 ) | slot as the handle, then stores ( serial + 1 ) &
-			// 0x7fff at +4.
+			// prevent_ehm and custom_ehm (docs/re/server_fixes.md): OnRemoveEntity up to its two counters at +0x3001c
+			// and +0x30018, which go down by one. RemoveEntityAtSlot reads the CEntInfo at list + 4 + slot * 24,
+			// passes ( serial << 16 ) | slot as the handle, then stores ( serial + 1 ) & 0x7fff at +4.
 			signatures.entity_list_on_remove = "55 8B EC 56 8B F1 8B 4D 08 8B 01 8B 50 14 FF D2 83 78 1C 00 74 ? 83 C8 FF 01 86 ? ? ? ? 01 86";
 
 			// keep_steam_logon (docs/re/server_fixes.md): CSteam3Server's helper up to its "Steam deny %s"

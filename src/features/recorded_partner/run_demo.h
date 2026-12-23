@@ -125,10 +125,9 @@ namespace p2sr::recorded_partner {
 		char    m_map[ max_map_name ]{ };
 	};
 
-	// reads a demo's bytes for the split-screen player slot (its signals are sent as that player). false when
-	// it has no commands, positions or server ticks.
-	// the run starts where its timer did, else final_ticks (the run's time, 0 when it isn't known) before
-	// its end, else at the demo's first packet.
+	// reads a demo's bytes for the split-screen player slot (its signals are sent as that player). false when it has
+	// no commands, positions or server ticks. the run starts where its timer did, else final_ticks (the run's time, 0
+	// when it isn't known) before its end, else at the demo's first packet.
 	bool read_replay( const std::uint8_t* data, std::size_t size, std::int32_t slot, std::int32_t final_ticks,
 	                  replay_demo_t& demo );
 

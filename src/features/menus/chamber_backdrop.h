@@ -37,10 +37,9 @@ namespace p2sr {
 		// stops at. selecting what already shows or waits does nothing.
 		bool select( const char* map );
 
-		// the main menu: every chamber in an order shuffled from seed, the
-		// first one first when it has a picture. cycle moves on every
-		// slide_seconds and lets each picture drift; without it the first
-		// picture stays still. true: publish.
+		// the main menu: every chamber in an order shuffled from seed, the first one first when it has a picture.
+		// cycle moves on every slide_seconds and lets each picture drift; without it the first picture stays still.
+		// true: publish.
 		bool start_slideshow( const char* first, std::uint32_t seed, bool cycle );
 
 		// ends the slideshow and the drift (the screen closes). true: publish.

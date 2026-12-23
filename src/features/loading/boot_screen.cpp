@@ -9,10 +9,9 @@
 
 namespace p2sr::loading {
 	namespace {
-		// one start-up stage and the bar's percentage from it: about the
-		// share of a start's time from launcher.dll to the first frame that
-		// has passed when the engine logs it (docs/re/boot.md, measured on
-		// Windows). only stages each start logs once, in this order.
+		// one start-up stage and the bar's percentage from it: about the share of a start's time from launcher.dll to
+		// the first frame that has passed when the engine logs it (docs/re/boot.md, measured on Windows). only stages
+		// each start logs once, in this order.
 		struct boot_step_t {
 			const char*  m_stage;
 			std::int32_t m_percent;

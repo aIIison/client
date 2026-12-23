@@ -251,10 +251,9 @@ namespace p2sr::tests {
 			return auto_arm_off_arms_nothing( );
 		}
 
-		// turning the feature on leaves m_rawinput alone; arming sets it to 1
-		// and Reset mouse puts the player's 0 back. like srconfigs, an armed
-		// snap never notices the mouse: nothing says it landed and the next
-		// snap arms only when the player asks.
+		// turning the feature on leaves m_rawinput alone; arming sets it to 1 and Reset mouse puts the player's 0
+		// back. like srconfigs, an armed snap never notices the mouse: nothing says it landed and the next snap arms
+		// only when the player asks.
 		struct flow_rig_t {
 			Events                     m_events;
 			Config                     m_config;

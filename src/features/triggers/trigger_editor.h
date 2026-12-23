@@ -11,9 +11,8 @@
 #include <string>
 #include <vector>
 
-// the trigger editor's logic: a copy of one map's trigger set that the editor
-// changes, each change one step undo takes back, saved to the user's own file
-// only. Pure logic with no UI or engine, so the tests drive it; trigger_tools.h
+// the trigger editor's logic: a copy of one map's trigger set that the editor changes, each change one step undo takes
+// back, saved to the user's own file only. Pure logic with no UI or engine, so the tests drive it; trigger_tools.h
 // puts it on the screen and in the world.
 namespace p2sr::triggers {
 	// ---- zones ------------------------------------------------------------------
@@ -53,17 +52,14 @@ namespace p2sr::triggers {
 	handle_t pick_handle( const zone_t& zone, const view_matrix_t& view, float width, float height, float x, float y,
 	                      float radius ) noexcept;
 
-	// how far along the ray (unit direction) the zone's box is, for picking it
-	// with the mouse: where the ray enters it, or where it leaves one the ray
-	// starts in, so a room-sized zone never hides what stands in it. negative
-	// when the ray misses it.
+	// how far along the ray (unit direction) the zone's box is, for picking it with the mouse: where the ray enters
+	// it, or where it leaves one the ray starts in, so a room-sized zone never hides what stands in it. negative when
+	// the ray misses it.
 	float zone_distance( const zone_t& zone, const vector_t& ray_origin, const vector_t& ray_direction ) noexcept;
 
-	// drags a handle to the mouse ray: a face slides along its axis to the
-	// point of that axis nearest the ray while the opposite face stays put
-	// (never thinner than min_zone_size); the centre moves in the horizontal
-	// plane through it. false, changing nothing, when the ray runs along the
-	// axis or misses the plane.
+	// drags a handle to the mouse ray: a face slides along its axis to the point of that axis nearest the ray while
+	// the opposite face stays put (never thinner than min_zone_size); the centre moves in the horizontal plane through
+	// it. false, changing nothing, when the ray runs along the axis or misses the plane.
 	bool drag_handle( zone_t& zone, handle_t handle, const vector_t& ray_origin,
 	                  const vector_t& ray_direction ) noexcept;
 
@@ -193,10 +189,9 @@ namespace p2sr::triggers {
 		bool set_zone( std::size_t index, const zone_t& zone );
 		bool rotate_zone( std::size_t index, float degrees );
 
-		// writes the set to user_path( user_data, map ), making the user
-		// folder when needed; never anything under triggers/base. false with
-		// the reason for a set validate refuses or a file that couldn't be
-		// written. afterwards the origin is user and nothing is dirty.
+		// writes the set to user_path( user_data, map ), making the user folder when needed; never anything under
+		// triggers/base. false with the reason for a set validate refuses or a file that couldn't be written.
+		// afterwards the origin is user and nothing is dirty.
 		bool save( const char* user_data, std::string& error );
 
 		// ---- undo -----------------------------------------------------------------
@@ -275,9 +270,8 @@ namespace p2sr::triggers {
 	// a drag handle: a white disc ringed in the accent, radius in dp.
 	inline constexpr float handle_radius{ 4.5f };
 
-	// adds the set's zones with their names to draw, each keyed by its name
-	// so an edit fades and tweens only what changed; the selected rule's in
-	// focus, with its drag handles when handles is set. stops quietly when
-	// draw is full. never allocates.
+	// adds the set's zones with their names to draw, each keyed by its name so an edit fades and tweens only what
+	// changed; the selected rule's in focus, with its drag handles when handles is set. stops quietly when draw is
+	// full. never allocates.
 	void draw_set( WorldDraw& draw, const trigger_set_t& set, std::int32_t selected, bool handles ) noexcept;
 }

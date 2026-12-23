@@ -7,11 +7,9 @@
 #include <cstddef>
 #include <cstdint>
 
-// the pre-run check: every reason on the run badge as a line that
-// says what it is and how to fix it. the badge's reasons are run mode's
-// (run/run_mode.h); this only reads them, and splits "Unverified fixes
-// on" into the rows behind it. what a fix does to
-// the game goes through the client (preflight_screen.h).
+// the pre-run check: every reason on the run badge as a line that says what it is and how to fix it. the badge's
+// reasons are run mode's (run/run_mode.h); this only reads them, and splits "Unverified fixes on" into the rows behind
+// it. what a fix does to the game goes through the client (preflight_screen.h).
 namespace p2sr::preflight {
 	// what a line's button does.
 	enum class fix_t : std::uint8_t {
@@ -85,10 +83,8 @@ namespace p2sr::preflight {
 	// left out.
 	std::uint64_t problem_key( const line_t* lines, std::size_t count ) noexcept;
 
-	// whether a start that could be submitted stops at the check first. only
-	// a Run-mode start with problems does, and not when they are the set the
-	// player last chose Play anyway for this session (accepted), so a quick
-	// restart doesn't ask again. a start with no problems forgets that set:
-	// the same problems coming back later ask again.
+	// whether a start that could be submitted stops at the check first. only a Run-mode start with problems does, and
+	// not when they are the set the player last chose Play anyway for this session (accepted), so a quick restart
+	// doesn't ask again. a start with no problems forgets that set: the same problems coming back later ask again.
 	bool check_first( run_mode_t mode, std::uint64_t problems, std::uint64_t& accepted ) noexcept;
 }

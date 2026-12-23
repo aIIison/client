@@ -81,10 +81,9 @@ namespace p2sr::tests {
 		constexpr setting_choice_t crazy_boxes[]{ { "viewsnap_crazy_box=easy", "Crazy Box Easy" },
 		                                          { "viewsnap_crazy_box=hard", "Crazy Box Hard" } };
 
-		// a client in miniature, as the custom actions' tests make it: the
-		// config with the feature rows and the cvar rows the import sets,
-		// Settings' model, a made-up game's options and binds, and the
-		// actions; Apply and Undo go through it as the client's do.
+		// a client in miniature, as the custom actions' tests make it: the config with the feature rows and the cvar
+		// rows the import sets, Settings' model, a made-up game's options and binds, and the actions; Apply and Undo
+		// go through it as the client's do.
 		struct bench_t {
 			Config                                config;
 			settings::FeatureSettings             rows;
@@ -467,9 +466,8 @@ namespace p2sr::tests {
 			                   useswap->m_action.m_steps[ 0 ].m_value == "+use" && action_of( plan, "Toggle duck" );
 
 			// its settings: the SAR rows it sets, fullbright_amount (srconfigs' 0.1, now off the default), the slow
-			// walk speed in the bind; its own machinery collapses to one line.
-			// srconfigs' defaults for its svars change nothing; the rows the
-			// client has on already (Keep partners, Auto demos) stay as they are.
+			// walk speed in the bind; its own machinery collapses to one line. srconfigs' defaults for its svars
+			// change nothing; the rows the client has on already (Keep partners, Auto demos) stay as they are.
 			const bool settings =
 			    changed( plan, "feature_prevent_ehm", "1" ) && changed( plan, "feature_no_focus_sleep", "1" ) &&
 			    changed( plan, "slow_walk_speed", "50" ) && changed( plan, "fullbright_brightness", "0.1" ) &&

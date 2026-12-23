@@ -7,10 +7,8 @@
 #include <string>
 #include <vector>
 
-// the light bridges and funnels a coop run's robots used
-// (docs/re/demo_carriers.md), from a demo's entity updates: call
-// read_carriers( ), then take_carriers( ) with the other robot's own demo. on
-// a loader thread, never per frame.
+// the light bridges and funnels a coop run's robots used (docs/re/demo_carriers.md), from a demo's entity updates:
+// call read_carriers( ), then take_carriers( ) with the other robot's own demo. on a loader thread, never per frame.
 namespace p2sr::demos {
 	enum class carrier_kind_t : std::uint8_t {
 		bridge,  // on a tick its m_hGroundEntity is a CProjectedWallEntity

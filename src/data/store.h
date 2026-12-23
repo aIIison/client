@@ -214,8 +214,7 @@ namespace p2sr {
 
 		// the player's own data from the boards, for one category: their PB per chamber, their PB history (the
 		// changelog, newest first per chamber) and the best segments of their board runs. the PBs count like
-		// set_board_pbs' times, the history rows have m_board set, and a local gold that is as good or better
-		// stays.
+		// set_board_pbs' times, the history rows have m_board set, and a local gold that is as good or better stays.
 		void import_board( const char* category, rows_t< board_pb_t > pbs, rows_t< pb_t > history,
 		                   rows_t< board_gold_t > golds );
 

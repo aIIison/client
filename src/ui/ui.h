@@ -52,10 +52,9 @@ namespace p2sr {
 		// a safe no-op and the reason is listed by p2sr_status.
 		bool available( ) const noexcept;
 
-		// screens: full-window RML documents such as the main menu or settings.
-		// a screen id names a built-in screen ("main_menu", "challenge_mode",
-		// "settings", ...) or one added by a mod. opening a screen routes mouse
-		// and keyboard to the UI until it closes.
+		// screens: full-window RML documents such as the main menu or settings. a screen id names a built-in screen
+		// ("main_menu", "challenge_mode", "settings", ...) or one added by a mod. opening a screen routes mouse and
+		// keyboard to the UI until it closes.
 		bool add_screen( const char* id, const char* document );
 		bool open( const char* screen );
 		void close( const char* screen );

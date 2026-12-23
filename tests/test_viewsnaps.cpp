@@ -313,10 +313,9 @@ namespace p2sr::tests {
 			snap_values_t values;
 			snap_step_t   step;
 
-			// a mini-snap (Repulsion Intro's seamshot), as srconfigs works it
-			// out: ceil( 19.9065 / 2 ) = 10 pitch counts, round( 95.169 * 10 /
-			// 19.9065 ) = 48 yaw counts; the divider per axis puts the hand at
-			// the player's own speed, srconfigs' one round( sensitivity / own ) with Auto off.
+			// a mini-snap (Repulsion Intro's seamshot), as srconfigs works it out: ceil( 19.9065 / 2 ) = 10 pitch
+			// counts, round( 95.169 * 10 / 19.9065 ) = 48 yaw counts; the divider per axis puts the hand at the
+			// player's own speed, srconfigs' one round( sensitivity / own ) with Auto off.
 			step = step_of( 0.0f, -90.0f, -19.9065f, 174.831f, snap_kind_t::mini );
 			if( !( lands( step, 2.0f ) && snap_values( step, 2.0f, 500, values ) && values.m_counts_y == -10 &&
 			       values.m_counts_x == 48 && values.m_sensitivity * default_turn <= default_mini_size ) )

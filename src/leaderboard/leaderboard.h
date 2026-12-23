@@ -119,10 +119,9 @@ namespace p2sr {
 		// run's demo id; from the old boards it is the changelog id.
 		board_request_id_t request_demo( std::int64_t demo_id, leaderboard::source_t source );
 
-		// work of another feature that goes online (the update check) runs on this worker too, between board
-		// requests, so the client has one network thread. task gets context and a flag that is set when the
-		// worker stops; it should give up soon after. it hands back no result: the task publishes its own.
-		// false when not installed.
+		// work of another feature that goes online (the update check) runs on this worker too, between board requests,
+		// so the client has one network thread. task gets context and a flag that is set when the worker stops; it
+		// should give up soon after. it hands back no result: the task publishes its own. false when not installed.
 		using task_fn_t = void ( * )( void* context, const std::atomic_bool& cancel );
 		bool run_task( task_fn_t task, void* context );
 

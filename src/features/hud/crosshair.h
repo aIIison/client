@@ -19,11 +19,9 @@
 // an option, the scale or the portals change. fixes/ hides the stock ones while
 // these draw. in split screen each view has its own set. game thread.
 namespace p2sr::crosshair {
-	// the options' settings (one compact set, in the layout's groups).
-	// The style is a shape's id (crosshair_styles) or picture_prefix and a
-	// picture's name; the portal indicator's style a shape's, hidden_choice,
-	// or set_prefix and a picture set's name. Colours are #RRGGBB or
-	// #RRGGBBAA; the sizes pixels, fractions allowed.
+	// the options' settings (one compact set, in the layout's groups). The style is a shape's id (crosshair_styles) or
+	// picture_prefix and a picture's name; the portal indicator's style a shape's, hidden_choice, or set_prefix and a
+	// picture set's name. Colours are #RRGGBB or #RRGGBBAA; the sizes pixels, fractions allowed.
 	inline constexpr const char* style_setting{ "crosshair_style" };
 	inline constexpr const char* size_setting{ "crosshair_size" };
 	inline constexpr const char* gap_setting{ "crosshair_gap" };
@@ -123,10 +121,8 @@ namespace p2sr::crosshair {
 		// null: no preview.
 		void ( *m_set_preview )( void* context, const char* source );
 
-		// whether the game draws its own crosshair now: both draw
-		// only then, as the stock one would. slot: in split screen that
-		// robot's HUD's answer; otherwise the one answer. null: they
-		// draw whenever a map is shown.
+		// whether the game draws its own crosshair now: both draw only then, as the stock one would. slot: in split
+		// screen that robot's HUD's answer; otherwise the one answer. null: they draw whenever a map is shown.
 		bool ( *m_game_draws )( void* context, std::int32_t slot );
 
 		// whether the game's hud_quickinfo is on: without it the

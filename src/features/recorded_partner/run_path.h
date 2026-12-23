@@ -59,10 +59,9 @@ namespace p2sr::recorded_partner {
 	// or its newest command behind the server's tick. a longer one was a hitch, not the game's pace.
 	inline constexpr std::int32_t max_step{ 4 };
 
-	// the run's server tick where it starts when the demo doesn't have its timer: demo_tail and the run's
-	// final time before the last packet. -1 without any packet.
-	// the first packet's without a time, when the demo starts later than that, and for a guest that
-	// recorded on after its run (its demo starts with the run).
+	// the run's server tick where it starts when the demo doesn't have its timer: demo_tail and the run's final time
+	// before the last packet. -1 without any packet. the first packet's without a time, when the demo starts later
+	// than that, and for a guest that recorded on after its run (its demo starts with the run).
 	std::int32_t run_start_tick( const std::vector< demos::server_tick_t >& ticks, std::int32_t final_ticks,
 	                             bool guest ) noexcept;
 
@@ -120,10 +119,9 @@ namespace p2sr::recorded_partner {
 	                 const std::vector< demos::gate_t >& gates ) noexcept;
 	void mark_trips( demos::robot_track_t& track, const std::vector< demos::gate_t >& gates ) noexcept;
 
-	// leaving the ground, the run's velocity barely rises for a tick or two, and the game puts a player it
-	// finds a little above the floor and not rising fast back down.
-	// so the rise it makes since before is taken when that is faster, unless it is a portal
-	// (jump_reach in a tick).
+	// leaving the ground, the run's velocity barely rises for a tick or two, and the game puts a player it finds a
+	// little above the floor and not rising fast back down. so the rise it makes since before is taken when that is
+	// faster, unless it is a portal (jump_reach in a tick).
 	void give_rise( path_t& path, const path_t& before ) noexcept;
 
 	// -- what the run saw --

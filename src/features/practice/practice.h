@@ -165,10 +165,9 @@ namespace p2sr::practice {
 
 		// -- a coop guest's bookmarks --
 
-		// the host's half of a coop guest's bookmark: moves the
-		// guest's player to the spot when this player's bookmarks row is on,
-		// it is in Practice mode, its Guest bookmarks row allows it and a map
-		// runs; otherwise the answer says why not.
+		// the host's half of a coop guest's bookmark: moves the guest's player to the spot when this player's
+		// bookmarks row is on, it is in Practice mode, its Guest bookmarks row allows it and a map runs; otherwise the
+		// answer says why not.
 		coop_teleport_answer_t guest_load( const vector_t& position, const vector_t& angles, const vector_t& velocity );
 
 		// the guest's half: the host's answer to its latest load, printed and

@@ -370,10 +370,9 @@ namespace p2sr::sandbox {
 	void add_sample_settings( Config& config ) {
 		config.add( cm::board_start_setting( ) );
 
-		// the client's own settings besides the feature rows, as its features
-		// add them (labels, sections, types), so Settings' pages look as in
-		// the game. key codes are the engine's: 29 is S. the client's own
-		// keys are game binds on the Controls page, so only a mod's key is here.
+		// the client's own settings besides the feature rows, as its features add them (labels, sections, types), so
+		// Settings' pages look as in the game. key codes are the engine's: 29 is S. the client's own keys are game
+		// binds on the Controls page, so only a mod's key is here.
 		add_run_settings( config );
 		add_practice_settings( config );
 		add_crosshair_settings( config );

@@ -4,10 +4,9 @@
 
 namespace p2sr::game {
 
-	// what frontend/ needs to know of the game, for the running OS. null or 0 means the OS has none, and
-	// what needs it stays off, or the game's own version stays, as p2sr_status says. signatures_windows.cpp
-	// and signatures_linux.cpp have the values, and docs/re/frontend.md a note on each. vgui's interface
-	// slots are in engine_signatures_t.
+	// what frontend/ needs to know of the game, for the running OS. null or 0 means the OS has none, and what needs it
+	// stays off, or the game's own version stays, as p2sr_status says. signatures_windows.cpp and signatures_linux.cpp
+	// have the values, and docs/re/frontend.md a note on each. vgui's interface slots are in engine_signatures_t.
 	struct frontend_signatures_t {
 		// the pause menu: CBaseModPanel::OnGameUIActivated in the client. it is the last thing Esc does,
 		// once the game has paused, and opens the stock menu.

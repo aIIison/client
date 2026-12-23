@@ -237,10 +237,9 @@ namespace p2sr::recorded_partner {
 		return true;
 	}
 
-	// an orange partner is the second splitscreen player: the coop
-	// scoreboard shows its runner's name once the level has that player. a
-	// blue one is the first, whose name is the player's own Steam name
-	// (docs/re/coop.md, "The second player's name").
+	// an orange partner is the second splitscreen player: the coop scoreboard shows its runner's name once the level
+	// has that player. a blue one is the first, whose name is the player's own Steam name (docs/re/coop.md, "The
+	// second player's name").
 	void RecordedPartner::name_partner( ) {
 		if( !m_sources.m_name || m_replay.start_tick( ) < 0 || !m_replay.ready( ) )
 			return;
@@ -312,10 +311,8 @@ namespace p2sr::recorded_partner {
 		fetch_other( );
 	}
 
-	// the other robot's demo of the run, for the run's timer when the
-	// partner's hasn't it: a guest's demo can begin after the timer
-	// started. without it the partner plays all the same, placed by the
-	// run's time.
+	// the other robot's demo of the run, for the run's timer when the partner's hasn't it: a guest's demo can begin
+	// after the timer started. without it the partner plays all the same, placed by the run's time.
 	void RecordedPartner::fetch_other( ) {
 		char               path[ 512 ];
 		const robot_t      other = m_robot == robot_t::blue ? robot_t::orange : robot_t::blue;
@@ -687,10 +684,9 @@ namespace p2sr::recorded_partner {
 		return true;
 	}
 
-	// test mode, once a server tick while the run plays: the
-	// partner's view on the server (its newest command's) and as the server
-	// sent it, against the run's at the partner's tick; the client's own
-	// view of it against the run's where the client draws it.
+	// test mode, once a server tick while the run plays: the partner's view on the server (its newest command's) and
+	// as the server sent it, against the run's at the partner's tick; the client's own view of it against the run's
+	// where the client draws it.
 	void RecordedPartner::check_view( const game_state_t& state, double drawn ) {
 		if( !m_sources.m_client_view || drawn < 0.0 || state.m_tick == m_view_checked )
 			return;

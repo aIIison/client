@@ -9,11 +9,9 @@
 // instead: its section's heading to the top, its row (-1 for none) kept in view, smoothly unless it has instant.
 // Hidden rows don't count, and nothing runs while the list is still.
 namespace p2sr {
-	// the section a scroll position shows, as an index into tops (each
-	// section's heading top in the list's content, top to bottom): the last
-	// one above a line a third down the view, or at the end of the list the
-	// last one that shows, so short sections at the end are reached too. -1
-	// when the list doesn't scroll or has no sections.
+	// the section a scroll position shows, as an index into tops (each section's heading top in the list's content,
+	// top to bottom): the last one above a line a third down the view, or at the end of the list the last one that
+	// shows, so short sections at the end are reached too. -1 when the list doesn't scroll or has no sections.
 	std::int32_t spied_section( const float* tops, std::size_t count, float scroll_top, float view_height,
 	                            float content_height ) noexcept;
 

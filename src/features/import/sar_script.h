@@ -126,10 +126,9 @@ namespace p2sr::sar_import {
 		// already running (an exec cycle) is skipped and noted.
 		void exec( const std::string& name );
 
-		// runs one key event's commands ("+scrollup 112") and gives what they
-		// do; svars and aliases they change stay changed, so a toggle's next
-		// press does the other half. place words of cond are false here; the
-		// import takes a bind's place apart before it presses.
+		// runs one key event's commands ("+scrollup 112") and gives what they do; svars and aliases they change stay
+		// changed, so a toggle's next press does the other half. place words of cond are false here; the import takes
+		// a bind's place apart before it presses.
 		std::vector< effect_t > press( const std::string& line );
 
 		// the last press went through SAR: a sar_alias, a function, cond,

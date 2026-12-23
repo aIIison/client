@@ -67,10 +67,9 @@ namespace p2sr::hud {
 		pill_view_t m_orange{ };
 	};
 
-	// whether a split row shows: one the comparison never reached
-	// (it has no time there, for either player) is hidden unless this
-	// attempt reached it, by either player. a comparison without splits (a
-	// WR known by its final time only) hides none, so the whole set shows.
+	// whether a split row shows: one the comparison never reached (it has no time there, for either player) is hidden
+	// unless this attempt reached it, by either player. a comparison without splits (a WR known by its final time
+	// only) hides none, so the whole set shows.
 	constexpr bool split_row_shown( bool reached, bool compared, bool comparison_has_splits ) noexcept {
 		return reached || compared || !comparison_has_splits;
 	}
@@ -104,10 +103,9 @@ namespace p2sr::hud {
 		std::int32_t m_count;
 	};
 
-	// the segments the session reset in, in route order, named after the
-	// chamber's PB splits: "End" for the one after the last split, "Segment
-	// n" past that or without PB splits. none for a chamber without splits
-	// whose resets all came before any split: the total says it all.
+	// the segments the session reset in, in route order, named after the chamber's PB splits: "End" for the one after
+	// the last split, "Segment n" past that or without PB splits. none for a chamber without splits whose resets all
+	// came before any split: the total says it all.
 	std::size_t reset_rows( const attempts::attempt_counts_t& counts, const split_t* splits, std::size_t split_count,
 	                        reset_row_t* rows, std::size_t capacity ) noexcept;
 
@@ -119,10 +117,9 @@ namespace p2sr::hud {
 	// about 15 ms, too short to see.
 	inline constexpr std::int32_t default_input_hold_ms{ 100 };
 
-	// one key of the inputs element. a key is lit while the game's commands
-	// hold it and until hold seconds after a press began, so every press
-	// shows for at least that long and a longer one exactly as long as it
-	// is held. hold 0 shows the commands as they are.
+	// one key of the inputs element. a key is lit while the game's commands hold it and until hold seconds after a
+	// press began, so every press shows for at least that long and a longer one exactly as long as it is held. hold 0
+	// shows the commands as they are.
 	struct key_hold_t {
 		bool   m_seen;   // the commands held the key at the last update
 		double m_until;  // the press started at the last rising edge stays lit until this time
@@ -133,11 +130,9 @@ namespace p2sr::hud {
 	// the connection to the coop partner (EngineBridge::coop_connection).
 	using connection_fn_t = coop_connection_t ( * )( void* context );
 
-	// the frames' latencies, from the one source behind p2sr_trace
-	// and p2sr_latency_timings: delay and render say which the performance
-	// overlay shows (the input delay or its graph, the render time); the
-	// source times only those, and stops when both are false. it writes the
-	// readings since the last call, max at most.
+	// the frames' latencies, from the one source behind p2sr_trace and p2sr_latency_timings: delay and render say
+	// which the performance overlay shows (the input delay or its graph, the render time); the source times only
+	// those, and stops when both are false. it writes the readings since the last call, max at most.
 	using latency_fn_t = std::size_t ( * )( void* context, bool delay, bool render, latency_reading_t* out,
 	                                        std::size_t max );
 	inline constexpr std::size_t max_latency_readings{ 96 };
@@ -208,10 +203,9 @@ namespace p2sr::hud {
 		// badge is about the game being played.
 		void set_badge( const char* text, run_mode::badge_level_t level );
 
-		// the HUD layout editor: the HUD shows over whatever is on screen, with
-		// sample splits, resets and chamber name where it has none, so every
-		// element has its usual size; the frame path pushes nothing until it
-		// ends, and then everything is shown afresh.
+		// the HUD layout editor: the HUD shows over whatever is on screen, with sample splits, resets and chamber name
+		// where it has none, so every element has its usual size; the frame path pushes nothing until it ends, and
+		// then everything is shown afresh.
 		void set_preview( bool preview );
 
 		bool preview( ) const noexcept {
@@ -330,20 +324,18 @@ namespace p2sr::hud {
 		// null for another id.
 		const option_values_t* view( const char* id ) const noexcept;
 
-		// the client's elements, in the order they are added: the readouts
-		// (position, angles, velocity), the performance overlay, the
-		// practice-only movement stats (jump stats, strafe sync), then the
-		// coop connection, last.
+		// the client's elements, in the order they are added: the readouts (position, angles, velocity), the
+		// performance overlay, the practice-only movement stats (jump stats, strafe sync), then the coop connection,
+		// last.
 		static constexpr std::size_t element_count{ 12 };
 
 		// the coop connection element's id: held hidden outside coop.
 		static constexpr const char* connection_id{ "coop_connection" };
 		static constexpr std::size_t readout_count{ 3 };
 
-		// a readout's axis as shown: x, y, z or pitch, yaw, roll of the
-		// position (0), angles (1) or velocity (2). formatted only while its
-		// element and the axis show, and only when it reads differently at
-		// the element's decimal places; "" before it first showed.
+		// a readout's axis as shown: x, y, z or pitch, yaw, roll of the position (0), angles (1) or velocity (2).
+		// formatted only while its element and the axis show, and only when it reads differently at the element's
+		// decimal places; "" before it first showed.
 		const char* readout_text( std::size_t readout, std::size_t axis ) const noexcept {
 			return readout < readout_count && axis < readout_axes ? m_readouts[ readout ][ axis ].m_text : "";
 		}
@@ -482,11 +474,9 @@ namespace p2sr::hud {
 		void stop_performance( );
 		void measure_latency( bool delay, bool render );
 
-		// hud_movement.cpp: the jumps followed from the player's ticks
-		// while either element shows in Practice, pushed when they read
-		// differently. push_movement: the values from the tracker
-		// (show_movement), with force all of them; with sample, a sample jump
-		// where none was made (the editor's preview).
+		// hud_movement.cpp: the jumps followed from the player's ticks while either element shows in Practice, pushed
+		// when they read differently. push_movement: the values from the tracker (show_movement), with force all of
+		// them; with sample, a sample jump where none was made (the editor's preview).
 		void bind_movement( model_binder_t& bind );
 		void update_movement( const player_state_t& player, std::int32_t tick );
 		void push_movement( bool force, bool sample );

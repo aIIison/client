@@ -59,10 +59,8 @@ namespace p2sr::tests {
 			return g_allocations.load( );
 		}
 
-		// a runner on the recording's time: the track is the old run tick on
-		// every server tick, the link free before it gets there, freed
-		// partway through its loitering (630 to 650) and that loitering
-		// played, not skipped.
+		// a runner on the recording's time: the track is the old run tick on every server tick, the link free before
+		// it gets there, freed partway through its loitering (630 to 650) and that loitering played, not skipped.
 		bool test_clock_on_time( ) {
 			// a door the recording's partner loiters before, already open.
 			link_t door   = link_at( link_kind_t::gate, link_side_t::wait );
@@ -678,10 +676,9 @@ namespace p2sr::tests {
 			return loaded && cleared;
 		}
 
-		// Exact: the track plays one tick a tick whatever the links
-		// and the runner do, no link's state touched, no loitering skipped,
-		// signals at their ticks; its last command played as recorded,
-		// then it ends. the choice takes effect at the next start.
+		// Exact: the track plays one tick a tick whatever the links and the runner do, no link's state touched, no
+		// loitering skipped, signals at their ticks; its last command played as recorded, then it ends. the choice
+		// takes effect at the next start.
 		bool test_clock_exact( ) {
 			// a shut door, which Exact ignores.
 			link_t door   = link_at( link_kind_t::gate, link_side_t::wait );
@@ -1046,10 +1043,9 @@ namespace p2sr::tests {
 			return rig.m_replay.track( );
 		}
 
-		// a track tick's command is given once: when the second step of two run in
-		// one frame fails after our game ran both, its shot isn't fired again as
-		// the partner goes on; a loaded clock fires it again. a step that was
-		// free as its command was given is taken.
+		// a track tick's command is given once: when the second step of two run in one frame fails after our game ran
+		// both, its shot isn't fired again as the partner goes on; a loaded clock fires it again. a step that was free
+		// as its command was given is taken.
 		bool test_clock_command_once( ) {
 			bool ok = true;
 
