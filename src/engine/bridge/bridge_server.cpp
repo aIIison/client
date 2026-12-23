@@ -190,14 +190,18 @@ namespace p2sr {
 
 	// nine chambers have no end flags, so their run ends at the level's exit (docs/re/engine_events.md).
 	void EngineBridge::finish_at_exit( sdk::CBaseEntity* self, const char* input ) {
-		// where the flags already stopped the timer, the exit changes nothing.
 		EngineBridge* bridge = active( );
-		if( !bridge || !bridge->m_cm_timer.running( ) )
+		if( !bridge || !ends_level( self->m_iClassname( ), input ) )
 			return;
 
 		// in coop only the flags end a run.
-		if( ends_level( self->m_iClassname( ), input ) && bridge->run_ended( 0 ) )
-			bridge->finish_cm_timer( );
+		if( !bridge->run_ended( 0 ) )
+			return;
+
+		// where the flags already stopped the timer, this only keeps another attempt from starting.
+		const float interval = bridge->m_server_globals->interval_per_tick;
+		bridge->apply_cm_timer(
+		    bridge->m_cm_timer.exit( bridge->seconds_taken( ), bridge->current_tick( ), interval ) );
 	}
 
 	void EngineBridge::set_run_start( std::int32_t tick ) noexcept {

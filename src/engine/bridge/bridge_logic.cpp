@@ -161,7 +161,7 @@ namespace p2sr {
 
 		// the timer counted for some ticks before this one; it started at the
 		// tick the count began.
-		const bool can_start = challenge_mode && !m_finished;
+		const bool can_start = challenge_mode && !m_finished && !m_leaving;
 		if( can_start && seconds > 0.0f ) {
 			m_ticks             = ticks_from_seconds( seconds, interval );
 			m_running           = true;
@@ -180,6 +180,12 @@ namespace p2sr {
 		return finish_ticks( ticks_from_seconds( seconds, interval ), tick );
 	}
 
+	cm_timer_change_t CmTimerTracker::exit( float seconds, std::int32_t tick, float interval ) noexcept {
+		m_leaving = true;
+
+		return finish( seconds, tick, interval );
+	}
+
 	cm_timer_change_t CmTimerTracker::finish_ticks( std::int32_t ticks, std::int32_t tick ) noexcept {
 		if( !m_running )
 			return { };
@@ -193,6 +199,7 @@ namespace p2sr {
 	cm_timer_change_t CmTimerTracker::level_end( std::int32_t tick ) noexcept {
 		const cm_timer_change_t change = m_running ? stop( tick, false ) : cm_timer_change_t{ };
 		m_finished                     = false;
+		m_leaving                      = false;
 		m_load_wait                    = 0.0f;
 		m_seconds                      = 0.0f;
 		m_ticks                        = 0;
