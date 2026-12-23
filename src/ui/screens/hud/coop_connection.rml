@@ -5,12 +5,12 @@
 	<link type="text/rcss" href="../../theme/components.rcss"/>
 	<link type="text/rcss" href="hud_element.rcss"/>
 	<link type="text/rcss" href="readout.rcss"/>
-	<!-- the connection to the coop partner (#612), as the engine's own net
+	<!-- the connection to the coop partner, as the engine's own net
 	     channel measures it: a calm status while it is fine and an orange
 	     "Lagging" while it isn't, then the ping in milliseconds and the
 	     packet loss and choke in percent, each orange past its limit. shown
 	     only in coop; the layout editor shows a sample in solo, dimmed, with
-	     "Coop only" for its status (#875). its options (#500) pick the values, the title, the
+	     "Coop only" for its status. its options pick the values, the title, the
 	     labels and the layout, as the readouts' do. -->
 </head>
 <body data-model="hud">

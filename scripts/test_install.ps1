@@ -45,5 +45,5 @@ try {
     if ($failures) { throw ($failures -join "`n") }
     Write-Host 'install keeps the player''s mods, triggers and settings: ok'
 } finally {
-    Remove-Item -LiteralPath $root -Recurse -Force -ErrorAction SilentlyContinue
+    Remove-Item -LiteralPath $root -Recurse -Force -ErrorAction Continue
 }

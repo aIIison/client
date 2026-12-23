@@ -1,0 +1,64 @@
+#pragma once
+
+#include "boards/demo_watch.h"
+#include "boards/playback.h"
+#include "client.h"
+#include "demos/demo_commands.h"
+#include "demos/demo_stamps.h"
+#include "demos/demo_start.h"
+#include "demos/demo_values.h"
+#include "demos/demos.h"
+#include "demos/demos_screen.h"
+#include "demos/engine_demo_player.h"
+#include "demos/engine_demo_recorder.h"
+#include "demos/watched_run.h"
+
+#include <string>
+
+namespace p2sr {
+
+	// demos: recording them with their verification data, playing and watching them.
+	struct DemosPart {
+		explicit DemosPart( Client* client ) : m_client( client ) {
+		}
+
+		// the install steps, in the order Client runs them.
+		void install_stamps( );
+		void install_recording( );
+		void install_start( );
+		void install_watched_run( );
+		void install_watch( );
+		void install_playback( );
+		void install_screen( );
+		void add_commands( );
+
+		// play a demo file (an absolute path) with the playback controls showing
+		// title: the Demos screen, the CM browser's PB demo and board runs.
+		bool play_demo( const char* path, const char* title );
+		bool switch_demo( const char* path, const char* title );
+		bool local_pb( const char* map, demo_t& pb ) const;
+		bool play_local_pb( const char* map );
+
+		Client* m_client{ };
+
+		demos::EngineDemoRecorder m_demo_recorder;
+		demos::DemoStamps         m_demo_stamps;  // verification data in every demo the client records
+		demos::Demos              m_demos;
+		std::string               m_demo_folder;  // <user data>/demos
+
+		demos::WatchedRun m_watched_run;  // a challenge mode demo the client plays shows its run on the timer
+		// single-player demos the client plays start aligned to their tick pairs;
+		// the watched run and the playback controls wait for it.
+		demos::EngineStartFix m_demo_start_engine;
+		demos::DemoStart      m_demo_start;
+		demos::DemoValues     m_demo_values;
+		demos::CommandBlock   m_demo_commands;  // what a playing demo's commands may change
+
+		demos::DemosScreen m_demos_screen;  // the Demos screen the menu opens
+		// the CM browser's watch flow (its PB demo and board runs come back to
+		// it), and the playback controls over any demo.
+		boards::DemoWatch        m_cm_watch;
+		boards::PlaybackControls m_playback;
+	};
+
+}

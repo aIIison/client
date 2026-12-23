@@ -29,14 +29,17 @@ param(
     # settings.ini lines the run's user data folder starts with, for settings
     # read at the start (the Video page's NVIDIA Reflex, #1180)
     [string[]]$Config = @(),
-    [double]$Tolerance = 0.002
+    [double]$Tolerance = 0.002,
+    # keep the run's user data folder after a pass
+    [switch]$KeepData
 )
 
 $ErrorActionPreference = 'Stop'
 $repo = Split-Path -Parent (Split-Path -Parent $PSScriptRoot)
 . (Join-Path $repo 'scripts/lib/test_settings.ps1')
 
-if (-not $Folder) {
+$own = -not $Folder
+if ($own) {
     $arguments = @{ Script = $(if ($Script) { $Script } else { Join-Path $PSScriptRoot 'timescale.cfg' }); KeepData = $true; TimeoutSeconds = 400 }
     if ($Build) { $arguments.Build = $Build }
     if ($Game) { $arguments.Game = $Game }
@@ -137,5 +140,6 @@ foreach ($name in $names) {
 }
 if ($anyStall) { Write-Host 'note: some frames took over 100 ms; the engine counts each as 100 ms, so that time is left out (stalled s). Something else on the machine held the game back.' }
 if ($failed) { exit 1 }
+if ($own -and -not $KeepData) { Remove-Item -LiteralPath $Folder -Recurse -Force -ErrorAction Continue }
 Write-Host 'PASS'
 exit 0

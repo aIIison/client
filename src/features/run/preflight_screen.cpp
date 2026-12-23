@@ -16,7 +16,6 @@ namespace p2sr::preflight {
 		    { "when", ui_value_t::text, offsetof( line_t, m_when ), sizeof( line_t::m_when ) },
 		    { "can_fix", ui_value_t::toggle, offsetof( line_t, m_can_fix ), 0 },
 		};
-		constexpr std::size_t line_field_count = sizeof( line_fields ) / sizeof( line_fields[ 0 ] );
 	}
 
 	PreflightScreen::~PreflightScreen( ) {
@@ -34,24 +33,18 @@ namespace p2sr::preflight {
 		if( m_model == invalid_model )
 			return false;
 
-		bool bound = m_badge.bind( ui, m_model ) && ui.bind_toggle( m_model, "clear", &m_clear ) &&
-		             ui.bind_integer( m_model, "focus", &m_focus ) && ui.bind_toggle( m_model, "gate", &m_gate ) &&
-		             ui.bind_toggle( m_model, "play_focused", &m_play_focused ) &&
-		             ui.bind_integer( m_model, "play_stop", &m_play_stop ) &&
-		             ui.bind_list( m_model, "counting", line_fields, line_field_count, m_counting.data( ),
-		                           sizeof( line_t ), &m_counting_count ) &&
-		             ui.bind_list( m_model, "unverified", line_fields, line_field_count, m_unverified.data( ),
-		                           sizeof( line_t ), &m_unverified_count );
+		model_binder_t bind{ ui, m_model, this };
+		bind.also( m_badge.bind( ui, m_model ) );
+		bind.value( "clear", m_clear );
+		bind.value( "focus", m_focus );
+		bind.value( "gate", m_gate );
+		bind.value( "play_focused", m_play_focused );
+		bind.value( "play_stop", m_play_stop );
+		bind.list( "counting", line_fields, m_counting.data( ), m_counting_count );
+		bind.list( "unverified", line_fields, m_unverified.data( ), m_unverified_count );
 
-		const auto event = [ & ]( const char* name, ui_event_fn_t callback ) {
-			bound = bound && ui.bind_event( m_model, name, callback, this );
-		};
-		event( "fix", []( void* context, const char* const* arguments, std::size_t count ) {
-			std::int32_t index{ };
-			if( argument_number( arguments, count, index ) )
-				static_cast< PreflightScreen* >( context )->fix( index );
-		} );
-		event( "focus", []( void* context, const char* const* arguments, std::size_t count ) {
+		bind.event< &PreflightScreen::fix >( "fix" );
+		bind.event( "focus", []( void* context, const char* const* arguments, std::size_t count ) {
 			auto*        screen = static_cast< PreflightScreen* >( context );
 			std::int32_t index{ };
 			if( !argument_number( arguments, count, index ) || index == screen->m_focus )
@@ -64,22 +57,12 @@ namespace p2sr::preflight {
 				screen->publish( );
 			}
 		} );
-		event( "close", []( void* context, const char* const*, std::size_t ) {
-			static_cast< PreflightScreen* >( context )->close( );
-		} );
-		event( "play", []( void* context, const char* const*, std::size_t ) {
-			static_cast< PreflightScreen* >( context )->play( );
-		} );
-		event( "key", []( void* context, const char* const* arguments, std::size_t count ) {
-			std::int32_t key{ };
-			if( argument_number( arguments, count, key ) )
-				static_cast< PreflightScreen* >( context )->key( key );
-		} );
+		bind.event< &PreflightScreen::close >( "close" );
+		bind.event< &PreflightScreen::play >( "play" );
+		bind.event< &PreflightScreen::key >( "key" );
 
-		bound       = bound && ui.add_screen( screen_id, document );
-		m_installed = bound;
-
-		return bound;
+		m_installed = bind.m_bound && ui.add_screen( screen_id, document );
+		return m_installed;
 	}
 
 	void PreflightScreen::remove( ) {

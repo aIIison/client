@@ -26,14 +26,20 @@
 # their blocks below. -TopVpk (#837) runs the -Vpk case with each VPK put
 # straight into the modpacks folder, a modpack of its own named as the file.
 #
-#   pwsh tests/game/modpacks.ps1 [-Watch | -Players | -Vpk | -TopVpk]
+# -SoundFiles is a case of its own too: a modpack's sounds that the game hasn't
+# played yet, and the game's sound cache left as it was at quit.
+#
+#   pwsh tests/game/modpacks.ps1 [-Watch | -Players | -Vpk | -TopVpk | -SoundFiles]
 param(
     [string]$Build = '',
     [string]$Game = '',
+    # keep the run's user data folder (logs, captures) after a pass
+    [switch]$KeepData,
     [switch]$Watch,
     [switch]$Players,
     [switch]$Vpk,
-    [switch]$TopVpk
+    [switch]$TopVpk,
+    [switch]$SoundFiles
 )
 
 $ErrorActionPreference = 'Stop'
@@ -225,7 +231,7 @@ function Invoke-CaseRun([string]$Data, [string]$Name, [string]$Cfg, [scriptblock
     $output | ForEach-Object { Write-Host $_ }
     $log = Join-Path $Data 'logs/console.log'
     $lines = if (Test-Path -LiteralPath $log) { @(Get-Content -LiteralPath $log | ForEach-Object { $_.Trim() }) } else { @() }
-    return @{ Passed = ($output | Select-Object -Last 1) -eq 'PASS'; Lines = $lines }
+    return @{ Passed = ($output | Select-Object -Last 1) -eq 'PASS'; Lines = $lines; Output = $output }
 }
 
 # p2sr_modpacks' state lines after a marker, and the level loads between two.
@@ -266,6 +272,11 @@ function Write-Checks($Checks) {
         $failed = $failed -or -not $check.Value
     }
     return -not $failed
+}
+
+# a passed case leaves nothing on the disk.
+function Remove-RunData {
+    if (-not $KeepData) { Remove-Item -LiteralPath $data -Recurse -Force -ErrorAction Continue; Write-Host 'captures removed; -KeepData keeps them' }
 }
 
 # -Players (#606): a modpack that replaces the player models (Chell by the
@@ -376,7 +387,7 @@ p2sr_pass
     $checks['sp: the ball bot is the stock one again after the modpack went off'] = $offDifference -lt $onDifference / 2
     $checks['the game ran on to the end (no crash)'] = $run.Passed
     Write-Host "captures in $captures (players_stock, _on, _off, _hub_on, _hub_off .bmp)"
-    if (Write-Checks $checks) { exit 0 }
+    if (Write-Checks $checks) { Remove-RunData; exit 0 }
     exit 1
 }
 
@@ -599,6 +610,53 @@ p2sr_pass
     $checks['off: the stock wall is back'] = $share['off'].red -lt 0.001 -and $share['off'].green -lt 0.001 -and $share['off'].blue -lt 0.001
     $checks['the game ran on to the end (no crash)'] = $run.Passed
     Write-Host "captures in $captures (vpk_stock, _single, _set, _edited, _off .bmp)"
+    if (Write-Checks $checks) { Remove-RunData; exit 0 }
+    exit 1
+}
+
+# -SoundFiles: a new sound file and two of the game's own replaced, one the game
+# has played before the modpack goes on and one it hasn't. each has to play at
+# the modpack's length. the game quits by itself with the modpack on, which is
+# when the engine would save a changed sound cache into its own folder.
+if ($SoundFiles) {
+    $data = Join-Path ([IO.Path]::GetTempPath()) ('p2sr-test-data-modpacks-' + [guid]::NewGuid().ToString('N'))
+    $lengths = [ordered]@{ 'p2sr_test/beep.wav' = 2205; 'buttons/button_synth_negative_01.wav' = 4410; 'buttons/button_synth_positive_01.wav' = 8820 }
+    foreach ($name in $lengths.Keys) {
+        $file = Join-Path $data "modpacks/p2sr_test/sound/$name"
+        New-Item -ItemType Directory -Force -Path (Split-Path -Parent $file) | Out-Null
+        [IO.File]::WriteAllBytes($file, (New-BeepWav $lengths[$name]))
+    }
+    $cfg = @'
+p2sr_wait 60
+play buttons/button_synth_negative_01.wav
+p2sr_wait 90
+p2sr_mode practice
+p2sr_feature modpacks
+p2sr_modpacks_enable p2sr_test 1
+p2sr_wait 240
+play p2sr_test/beep.wav
+play buttons/button_synth_negative_01.wav
+play buttons/button_synth_positive_01.wav
+p2sr_wait 60
+echo [sounds] played
+soundlist
+echo [sounds] end
+quit
+p2sr_wait 600
+p2sr_fail the game didn't quit
+'@
+    $run = Invoke-CaseRun $data 'sounds' $cfg
+    $start = [array]::IndexOf($run.Lines, '[sounds] played')
+    $end = [array]::IndexOf($run.Lines, '[sounds] end')
+    $played = if ($start -ge 0 -and $end -gt $start) { $run.Lines[$start..$end] } else { @() }
+    $checks = [ordered]@{}
+    foreach ($name in $lengths.Keys) {
+        $listed = $played | ForEach-Object { [regex]::Match($_, '(\d+)\s*:\s*' + [regex]::Escape($name.Replace('/', '\')) + '$') } | Where-Object Success | Select-Object -First 1
+        $length = if ($listed) { [int]$listed.Groups[1].Value } else { 0 }
+        $checks["$name plays at the modpack's length ($length)"] = $length -eq 2 * $lengths[$name]
+    }
+    $checks['the game quit by itself'] = "$($run.Output | Select-Object -Last 1)" -match 'test: quit'
+    $checks['the game left its sound cache as it was'] = -not ($run.Output -match 'rewrote its sound cache')
     if (Write-Checks $checks) { exit 0 }
     exit 1
 }
@@ -817,4 +875,5 @@ foreach ($check in $checks.GetEnumerator()) {
 Write-Host "steps: on '$(Get-StepState 'on')'; edited '$(Get-StepState 'edited')'; model swapped '$(Get-StepState 'model swapped')'; sound on '$(Get-StepState 'sound on')'; sound waiting '$(Get-StepState 'sound waiting')'; sound applied '$(Get-StepState 'sound applied')'; off '$(Get-StepState 'off')'"
 Write-Host "captures in $data/logs (modpacks_stock, _on, _edited, _model_desk, _model_sign, _off .bmp)"
 if ($failed) { exit 1 }
+Remove-RunData
 exit 0

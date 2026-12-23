@@ -5,12 +5,12 @@
 	<link type="text/template" href="../../theme/settings_search.rml"/>
 	<link type="text/rcss" href="settings.rcss"/>
 	<!--
-		The Custom actions page in Settings (#1061). Every row comes from the
+		The Custom actions page in Settings. Every row comes from the
 		'custom_actions' data model (features/custom_actions/custom_actions_page):
 		the player's actions (sub-section 0), each with Edit, Duplicate and
 		Delete (confirm is the row asking, -1 for none), and how they work (1),
-		one under the other in one scrolling list, as on the settings list
-		(#902). Edit opens the action's editor under its row (action.editing,
+		one under the other in one scrolling list, as on the settings list.
+		Edit opens the action's editor under its row (action.editing,
 		edit_index): name (commit field), mode (0 each press, 1 toggle, 2
 		while held), where (the rows' "Only in" picker, menu_*: settings/row_menu.h),
 		keys with Set key (Controls at the action's row), and its steps (kind:
@@ -121,7 +121,7 @@
 			opacity: 1;
 		}
 
-		/* small screens (#872): the small text stays readable. */
+		/* small screens: the small text stays readable. */
 		@media (max-height: 860px) {
 			.pick-where {
 				font-size: 16.5dp;

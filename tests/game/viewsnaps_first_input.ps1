@@ -22,7 +22,7 @@ if ($Game) { $common.Game = $Game }
 & (Join-Path $repo 'scripts/game_test.ps1') -Script (Join-Path $PSScriptRoot 'viewsnaps_first_input.cfg') @common | Out-Null
 $console = Join-Path $data 'logs/console.log'
 $log = if (Test-Path -LiteralPath $console) { [IO.File]::ReadAllText($console) } else { '' }
-Remove-Item -LiteralPath $data -Recurse -Force -ErrorAction SilentlyContinue
+Remove-Item -LiteralPath $data -Recurse -Force -ErrorAction Continue
 
 function Get-After([string]$Check, [string]$Pattern) {
     $at = $log.IndexOf("viewsnaps check $Check")

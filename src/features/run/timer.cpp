@@ -2,6 +2,7 @@
 
 #include "checkpoints.h"
 #include "clock.h"
+#include "find_or_add.h"
 #include "text.h"
 #include "triggers/triggers.h"
 
@@ -714,24 +715,21 @@ namespace p2sr::timer {
 
 		// the comparison setting; the config may have it from an earlier install.
 		if( Config* config = m_sources.m_config ) {
-			m_compare_setting = config->find( compare_setting );
-			if( m_compare_setting == invalid_setting ) {
-				setting_info_t info{ compare_setting,
-				                     "client",
-				                     "Timer",
-				                     "Compare against",
-				                     "What the timer's splits and final time are measured against: your PB, your best "
-				                     "segments added up, the world record, or a run you chose on a chamber's board.",
-				                     setting_type_t::choice,
-				                     0.0,
-				                     0.0,
-				                     0.0,
-				                     comparison_id( comparison_t::personal_best ) };
-				info.m_choices      = comparison_choices( );
-				info.m_choice_count = comparison_count;
-				m_compare_setting   = config->add( info );
-			}
-			m_listening = m_compare_setting != invalid_setting && config->add_listener( &on_setting, this );
+			setting_info_t info{ compare_setting,
+			                     "client",
+			                     "Timer",
+			                     "Compare against",
+			                     "What the timer's splits and final time are measured against: your PB, your best "
+			                     "segments added up, the world record, or a run you chose on a chamber's board.",
+			                     setting_type_t::choice,
+			                     0.0,
+			                     0.0,
+			                     0.0,
+			                     comparison_id( comparison_t::personal_best ) };
+			info.m_choices      = comparison_choices( );
+			info.m_choice_count = comparison_count;
+			m_compare_setting   = find_or_add( *config, info );
+			m_listening         = m_compare_setting != invalid_setting && config->add_listener( &on_setting, this );
 		}
 		load_comparison( );
 

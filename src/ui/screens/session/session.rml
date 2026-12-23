@@ -9,10 +9,10 @@
 	<link type="text/template" href="../settings/settings_row.rml"/>
 	<link type="text/rcss" href="../settings/settings.rcss"/>
 	<!--
-		The Session settings panel (#1079): a drawer at the right edge that the
+		The Session settings panel: a drawer at the right edge that the
 		pause menu opens, with the menu still showing beside it. It holds
 		everything a player changes while playing, in sections that show only
-		where they apply (#1212, features/settings/session_rows.h): Run always,
+		where they apply (features/settings/session_rows.h): Run always,
 		the practice tools in Practice mode, Recorded partner in a coop
 		chamber, Coop in coop. A section whose tools reset when the game
 		restarts says so under its heading. The rows are Settings' own
@@ -23,11 +23,11 @@
 		fades in with its rows (.swap). The panel's own model has the keyboard
 		(key), close, run_locked (Run mode, where the practice sections are
 		hidden: said once under Run, where they would be), practice (its button, which switches at once
-		and keeps the panel open, #1219). Edit triggers
+		and keeps the panel open). Edit triggers
 		and Restart segment are heading buttons.
 	-->
 	<style>
-		/* a drawer (pass-under, #1212): beside it the pointer reaches the
+		/* a drawer (pass-under): beside it the pointer reaches the
 		   pause menu, whose click closes the panel after acting. */
 		body {
 			background-color: transparent;
@@ -76,7 +76,7 @@
 		   would be: under Run, which stays at the top in both modes. One
 		   scroll for both, so the list itself doesn't scroll here. Its
 		   scrollbar always keeps its place, so the rows don't narrow when
-		   Switch to Practice makes them overflow (#1219); in Run mode, which
+		   Switch to Practice makes them overflow; in Run mode, which
 		   fits, the thumb is clear, and it fades in with the practice rows. */
 		.session-scroll {
 			flex: 1 1 0dp;
@@ -89,7 +89,7 @@
 			background-color: transparent;
 		}
 
-		/* a change of where (Switch to Practice, #1219): the rows after
+		/* a change of where (Switch to Practice): the rows after
 		   Run wait a frame hidden (the settings model's page_settling and
 		   page_kept), then fade in; Run's rows stay as they are. */
 		.session-panel .settings-list {

@@ -12,7 +12,7 @@
 // the old game to exit; the new game's core, in the same process, takes the
 // cover's bar and closes it. the cover takes the foreground only when the
 // old game had it. not part of os.h; restart_cover_windows.cpp and
-// restart_cover_linux.cpp (no restart on Linux yet, #1200: no cover).
+// restart_cover_linux.cpp (no restart on Linux yet, so no cover).
 namespace p2sr::os {
 	// the old game, as it starts the boot step again: what the new process's
 	// cover needs, in its environment. picture: a top-down 32-bit BMP of the

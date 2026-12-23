@@ -1,5 +1,6 @@
 #include "hud_movement.h"
 
+#include "hud_elements.h"
 #include "text.h"
 
 #include <algorithm>
@@ -8,6 +9,23 @@
 
 namespace p2sr::hud {
 	namespace {
+		// the movement stats: the jump's values in jump_t's order,
+		// then how they show, as the readouts do.
+		constexpr option_t jump_table[]{
+		    on( "gain", "Speed gain" ),
+		    on( "takeoff", "Takeoff speed" ),
+		    on( "distance", "Distance" ),
+		    on( "height", "Height" ),
+		    readout_title,
+		    readout_labels,
+		    readout_layout,
+		};
+		constexpr option_t sync_table[]{ readout_title };
+
+		// the sample the editor's preview shows before any jump.
+		constexpr jump_t       sample_jump{ 312.0f, 18.0f, 248.6f, 45.3f };
+		constexpr std::int32_t sample_sync{ 82 };
+
 		float horizontal_speed( const vector_t& velocity ) noexcept {
 			return std::hypot( velocity.m_x, velocity.m_y );
 		}
@@ -155,5 +173,61 @@ namespace p2sr::hud {
 		}
 
 		return changed;
+	}
+
+	const option_table_t jump_options{ jump_table, std::size( jump_table ) };
+	const option_table_t sync_options{ sync_table, std::size( sync_table ) };
+
+	// one row, so both elements take one of the model's values.
+	void Hud::bind_movement( model_binder_t& bind ) {
+		m_jumps.clear( );
+		m_movement      = { };
+		m_movement_live = false;
+
+		const std::size_t jump = offsetof( movement_view_t, m_jump );
+		const ui_field_t  fields[]{
+            number_text( "gain", jump ),
+            number_text( "takeoff", jump + sizeof( readout_axis_t ) ),
+            number_text( "distance", jump + 2 * sizeof( readout_axis_t ) ),
+            number_text( "height", jump + 3 * sizeof( readout_axis_t ) ),
+            number_text( "sync", offsetof( movement_view_t, m_sync ) ),
+            number_width( "gain_width", jump ),
+            number_width( "takeoff_width", jump + sizeof( readout_axis_t ) ),
+            number_width( "distance_width", jump + 2 * sizeof( readout_axis_t ) ),
+            number_width( "height_width", jump + 3 * sizeof( readout_axis_t ) ),
+            number_width( "sync_width", offsetof( movement_view_t, m_sync ) ),
+            { "gain_up", ui_value_t::toggle, offsetof( movement_view_t, m_gain_up ), 0 },
+            { "gain_down", ui_value_t::toggle, offsetof( movement_view_t, m_gain_down ), 0 },
+            { "jumped", ui_value_t::toggle, offsetof( movement_view_t, m_jumped ), 0 },
+        };
+		static_assert( jump_value_count == 4, "a field per jump value" );
+		bind.list( "movement", fields, &m_movement, m_movement_rows );
+	}
+
+	void Hud::push_movement( bool force, bool sample ) {
+		const bool    landed = m_jumps.landed( );
+		const jump_t* jump   = landed ? &m_jumps.last( ) : sample ? &sample_jump : nullptr;
+		if( show_movement( m_movement, jump, landed || !sample ? sync_percent( m_jumps.sync( ) ) : sample_sync, force,
+		                   m_clock ) ) {
+			push( "movement" );
+			m_widths_moved = true;
+		}
+	}
+
+	void Hud::update_movement( const player_state_t& player, std::int32_t tick ) {
+		// nothing at all unless an element shows (in Practice: the practice
+		// layout alone shows them); they start afresh each time they come on.
+		const bool shown = m_practice_mode && ( element_shown( jump_element ) || element_shown( sync_element ) );
+		if( !shown ) {
+			m_movement_live = false;
+			return;
+		}
+
+		const bool start = !m_movement_live;
+		if( start )
+			m_jumps.clear( );
+		m_movement_live = true;
+		if( m_jumps.sample( player, tick ) || start )
+			push_movement( start, false );
 	}
 }

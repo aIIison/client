@@ -4,7 +4,7 @@
 	<link type="text/rcss" href="../../theme/theme.rcss"/>
 	<link type="text/rcss" href="../../theme/components.rcss"/>
 	<link type="text/rcss" href="hud_element.rcss"/>
-	<!-- the held keys and buttons. its options (#500) show or hide the
+	<!-- the held keys and buttons. its options show or hide the
 	     movement keys, jump, duck and the mouse buttons. -->
 	<style>
 		#hud-content {

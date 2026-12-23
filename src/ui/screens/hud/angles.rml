@@ -5,7 +5,7 @@
 	<link type="text/rcss" href="../../theme/components.rcss"/>
 	<link type="text/rcss" href="hud_element.rcss"/>
 	<link type="text/rcss" href="readout.rcss"/>
-	<!-- where the player looks, in degrees. its options (#500) pick the
+	<!-- where the player looks, in degrees. its options pick the
 	     axes (roll off by default), the decimal places, the title, the axis
 	     labels and the layout. -->
 </head>

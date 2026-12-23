@@ -1,4 +1,4 @@
-/* The attempt stats view (attempt_stats.rml, #614): placed inside the CM
+/* The attempt stats view (attempt_stats.rml): placed inside the CM
    chamber panel and the Fullgame screen's stats card. It only places the
    theme's stats and draws the reset map's bars. */
 

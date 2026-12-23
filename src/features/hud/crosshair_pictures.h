@@ -12,7 +12,7 @@
 // player puts in <user data>/crosshairs. A crosshair picture is one file
 // there; a quickhud picture set is a folder there holding one picture per
 // side and per state (set_files). A crosshair picture is drawn as many
-// pixels across as crosshair_pixels' row (#1484; its own width while the
+// pixels across as crosshair_pixels' row (its own width while the
 // row is 0), a quickhud picture at its own size, both then scaled like the
 // shapes by Scale with resolution: the crosshair centred, each quickhud
 // side as far from the centre as the shapes' sides. Scanning and loading touch the disk and run only when a

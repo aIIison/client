@@ -256,48 +256,63 @@ namespace p2sr {
 		m_device->SetRenderState( D3DRS_ALPHABLENDENABLE, TRUE );
 	}
 
+	// the two targets the blur passes go between, at a quarter of the frame's size.
+	bool D3d9RenderInterface::backdrop_textures( ) {
+		const std::int32_t small_width  = m_width / 4 > 0 ? m_width / 4 : 1;
+		const std::int32_t small_height = m_height / 4 > 0 ? m_height / 4 : 1;
+		if( m_backdrop[ 0 ] && small_width == m_backdrop_width && small_height == m_backdrop_height )
+			return true;
+
+		release_backdrop( );
+		for( com_ptr< IDirect3DTexture9 >& texture : m_backdrop ) {
+			if( FAILED( m_device->CreateTexture( static_cast< UINT >( small_width ),
+			                                     static_cast< UINT >( small_height ), 1, D3DUSAGE_RENDERTARGET,
+			                                     D3DFMT_X8R8G8B8, D3DPOOL_DEFAULT, texture.put( ), nullptr ) ) ) {
+				release_backdrop( );
+				return false;
+			}
+		}
+		m_backdrop_width  = small_width;
+		m_backdrop_height = small_height;
+
+		return true;
+	}
+
+	// the game's frame at a quarter of its size; a multisampled back
+	// buffer is resolved at full size first.
+	bool D3d9RenderInterface::shrink_back_buffer( IDirect3DSurface9* target ) {
+		IDirect3DSurface9* back_buffer = m_back_buffer.get( );
+		if( SUCCEEDED( m_device->StretchRect( back_buffer, nullptr, target, nullptr, D3DTEXF_LINEAR ) ) )
+			return true;
+
+		D3DSURFACE_DESC description{ };
+		if( FAILED( back_buffer->GetDesc( &description ) ) )
+			return false;
+		if( !m_backdrop_resolve && FAILED( m_device->CreateRenderTarget( description.Width, description.Height,
+		                                                                 D3DFMT_X8R8G8B8, D3DMULTISAMPLE_NONE, 0, FALSE,
+		                                                                 m_backdrop_resolve.put( ), nullptr ) ) )
+			return false;
+		if( FAILED( m_device->StretchRect( back_buffer, nullptr, m_backdrop_resolve.get( ), nullptr, D3DTEXF_NONE ) ) ||
+		    FAILED( m_device->StretchRect( m_backdrop_resolve.get( ), nullptr, target, nullptr, D3DTEXF_LINEAR ) ) )
+			return false;
+
+		return true;
+	}
+
 	bool D3d9RenderInterface::capture_backdrop( ) {
 		if( !m_in_frame || !m_back_buffer || m_depth != 0 )
 			return false;
 
-		m_backdrop_ready                = false;
-		const std::int32_t small_width  = m_width / 4 > 0 ? m_width / 4 : 1;
-		const std::int32_t small_height = m_height / 4 > 0 ? m_height / 4 : 1;
-		if( !m_backdrop[ 0 ] || small_width != m_backdrop_width || small_height != m_backdrop_height ) {
-			release_backdrop( );
-			for( com_ptr< IDirect3DTexture9 >& texture : m_backdrop ) {
-				if( FAILED( m_device->CreateTexture( static_cast< UINT >( small_width ),
-				                                     static_cast< UINT >( small_height ), 1, D3DUSAGE_RENDERTARGET,
-				                                     D3DFMT_X8R8G8B8, D3DPOOL_DEFAULT, texture.put( ), nullptr ) ) ) {
-					release_backdrop( );
-					return false;
-				}
-			}
-			m_backdrop_width  = small_width;
-			m_backdrop_height = small_height;
-		}
+		m_backdrop_ready = false;
+		if( !backdrop_textures( ) )
+			return false;
 
-		IDirect3DSurface9*           back_buffer = m_back_buffer.get( );
 		com_ptr< IDirect3DSurface9 > first;
 		if( FAILED( m_backdrop[ 0 ]->GetSurfaceLevel( 0, first.put( ) ) ) )
 			return false;
 
-		// the game's frame at a quarter of its size; a multisampled back
-		// buffer is resolved at full size first.
-		if( FAILED( m_device->StretchRect( back_buffer, nullptr, first.get( ), nullptr, D3DTEXF_LINEAR ) ) ) {
-			D3DSURFACE_DESC description{ };
-			if( FAILED( back_buffer->GetDesc( &description ) ) )
-				return false;
-			if( !m_backdrop_resolve && FAILED( m_device->CreateRenderTarget(
-			                               description.Width, description.Height, D3DFMT_X8R8G8B8, D3DMULTISAMPLE_NONE,
-			                               0, FALSE, m_backdrop_resolve.put( ), nullptr ) ) )
-				return false;
-			if( FAILED(
-			        m_device->StretchRect( back_buffer, nullptr, m_backdrop_resolve.get( ), nullptr, D3DTEXF_NONE ) ) ||
-			    FAILED( m_device->StretchRect( m_backdrop_resolve.get( ), nullptr, first.get( ), nullptr,
-			                                   D3DTEXF_LINEAR ) ) )
-				return false;
-		}
+		if( !shrink_back_buffer( first.get( ) ) )
+			return false;
 
 		// the passes add four quarter-weight samples each.
 		m_device->SetRenderState( D3DRS_SCISSORTESTENABLE, FALSE );
@@ -305,10 +320,10 @@ namespace p2sr {
 		m_device->SetRenderState( D3DRS_DESTBLEND, D3DBLEND_ONE );
 		m_device->SetPixelShader( m_textured_shader.get( ) );
 		const D3DVIEWPORT9 small_viewport{
-		    0, 0, static_cast< DWORD >( small_width ), static_cast< DWORD >( small_height ), 0.0f, 1.0f };
+		    0, 0, static_cast< DWORD >( m_backdrop_width ), static_cast< DWORD >( m_backdrop_height ), 0.0f, 1.0f };
 		m_device->SetViewport( &small_viewport );
-		const D3DMATRIX small_projection = ui_projection( static_cast< float >( small_width ),
-		                                                  static_cast< float >( small_height ) );
+		const D3DMATRIX small_projection = ui_projection( static_cast< float >( m_backdrop_width ),
+		                                                  static_cast< float >( m_backdrop_height ) );
 		m_device->SetVertexShaderConstantF( 0, &small_projection._11, 4 );
 		const float no_offset[ 4 ]{ };
 		m_device->SetVertexShaderConstantF( 4, no_offset, 1 );
@@ -604,6 +619,49 @@ namespace p2sr {
 		return true;
 	}
 
+	// inset: a split-screen view's own rect, which it then draws in; null for the whole screen.
+	void D3d9RenderInterface::clear_scene( const RECT* inset ) {
+		// the frame's first view to draw clears the whole picture; a later
+		// split-screen view only its own rect, beside the earlier one's (or
+		// over it, a picture-in-picture inset).
+		if( !inset || !m_scene_cleared ) {
+			m_device->Clear( 0, nullptr, D3DCLEAR_TARGET, 0, 0.0f, 0 );
+			m_scene_cleared = true;
+		} else {
+			const D3DRECT rect{ inset->left, inset->top, inset->right, inset->bottom };
+			m_device->Clear( 1, &rect, D3DCLEAR_TARGET, 0, 0.0f, 0 );
+		}
+		if( inset ) {
+			m_device->SetScissorRect( inset );
+			m_device->SetRenderState( D3DRS_SCISSORTESTENABLE, TRUE );
+		}
+	}
+
+	void D3d9RenderInterface::draw_scene_triangles( const screen_frame_t& frame, bool tested ) {
+		const D3DMATRIX projection = ui_projection( static_cast< float >( m_scene_width ),
+		                                            static_cast< float >( m_scene_height ) );
+		const float     offset[ 4 ]{ };
+		m_device->SetVertexShaderConstantF( 0, &projection._11, 4 );
+		m_device->SetVertexShaderConstantF( 4, offset, 1 );
+		// the dash in dp, as the world drawing's weights (world_draw.cpp).
+		const float dp = static_cast< float >( m_scene_height ) / 900.0f;
+		const float look[ 4 ]{ overlay::dash_period * dp, overlay::dash_length * dp, overlay::hidden_fill,
+		                       overlay::hidden_edge };
+		m_device->SetPixelShaderConstantF( 0, look, 1 );
+
+		// what the scene hides first, then what it doesn't: each pixel is
+		// one or the other. without the depth, all of it as in view.
+		if( tested ) {
+			m_device->SetRenderState( D3DRS_ZENABLE, D3DZB_TRUE );
+			m_device->SetRenderState( D3DRS_ZFUNC, D3DCMP_GREATER );
+			m_device->SetPixelShader( m_hidden_shader.get( ) );
+			draw_triangles( frame.m_vertices.data( ), frame.m_triangles );
+			m_device->SetRenderState( D3DRS_ZFUNC, D3DCMP_LESSEQUAL );
+		}
+		m_device->SetPixelShader( m_colour_shader.get( ) );
+		draw_triangles( frame.m_vertices.data( ), frame.m_triangles );
+	}
+
 	bool D3d9RenderInterface::draw_scene_shapes( const screen_frame_t& frame ) {
 		if( !m_device || m_in_frame || !create_shaders( ) )
 			return false;
@@ -665,42 +723,8 @@ namespace p2sr {
 			m_device->SetDepthStencilSurface( nullptr );
 		set_ui_state( );
 		m_device->SetTexture( 0, nullptr );
-		// the frame's first view to draw clears the whole picture; a later
-		// split-screen view only its own rect, beside the earlier one's (or
-		// over it, a picture-in-picture inset).
-		if( !split || !m_scene_cleared ) {
-			m_device->Clear( 0, nullptr, D3DCLEAR_TARGET, 0, 0.0f, 0 );
-			m_scene_cleared = true;
-		} else {
-			const D3DRECT inset{ area.left, area.top, area.right, area.bottom };
-			m_device->Clear( 1, &inset, D3DCLEAR_TARGET, 0, 0.0f, 0 );
-		}
-		if( split ) {
-			m_device->SetScissorRect( &area );
-			m_device->SetRenderState( D3DRS_SCISSORTESTENABLE, TRUE );
-		}
-
-		const D3DMATRIX projection = ui_projection( static_cast< float >( width ), static_cast< float >( height ) );
-		const float     offset[ 4 ]{ };
-		m_device->SetVertexShaderConstantF( 0, &projection._11, 4 );
-		m_device->SetVertexShaderConstantF( 4, offset, 1 );
-		// the dash in dp, as the world drawing's weights (world_draw.cpp).
-		const float dp = static_cast< float >( height ) / 900.0f;
-		const float look[ 4 ]{ overlay::dash_period * dp, overlay::dash_length * dp, overlay::hidden_fill,
-		                       overlay::hidden_edge };
-		m_device->SetPixelShaderConstantF( 0, look, 1 );
-
-		// what the scene hides first, then what it doesn't: each pixel is
-		// one or the other. without the depth, all of it as in view.
-		if( tested ) {
-			m_device->SetRenderState( D3DRS_ZENABLE, D3DZB_TRUE );
-			m_device->SetRenderState( D3DRS_ZFUNC, D3DCMP_GREATER );
-			m_device->SetPixelShader( m_hidden_shader.get( ) );
-			draw_triangles( frame.m_vertices.data( ), frame.m_triangles );
-			m_device->SetRenderState( D3DRS_ZFUNC, D3DCMP_LESSEQUAL );
-		}
-		m_device->SetPixelShader( m_colour_shader.get( ) );
-		draw_triangles( frame.m_vertices.data( ), frame.m_triangles );
+		clear_scene( split ? &area : nullptr );
+		draw_scene_triangles( frame, tested );
 
 		if( m_scene_multisampled )
 			m_device->StretchRect( m_scene_multisampled.get( ), nullptr, m_scene_level.get( ), nullptr, D3DTEXF_NONE );

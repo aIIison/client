@@ -16,8 +16,8 @@
 		this view (Run mode and Practice) keeps the view as a start
 		(recording), then adds the step to the open route. The routes scroll
 		in one column; each is the viewsnaps-route template (route.rml). New
-		route makes one; Share opens the shared Share panel (share_panel.rml,
-		#616) beside the panel: export the set, or import one for this map,
+		route makes one; Share opens the shared Share panel (share_panel.rml)
+		beside the panel: export the set, or import one for this map,
 		shown in the list (previewing) until it is kept. Which route a map
 		arms is chosen on Settings, not here. The panel moves to the screen's
 		other side (panel_left) and folds to its title bar (collapsed),
@@ -286,7 +286,7 @@
 			color: #FF9A4D;
 		}
 
-		/* small screens (#872): the small text stays readable. */
+		/* small screens: the small text stays readable. */
 		@media (max-height: 860px) {
 			.snap-field {
 				font-size: 15dp;

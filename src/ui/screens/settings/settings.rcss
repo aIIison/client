@@ -7,7 +7,7 @@ body {
 }
 
 /* like every screen's frame (theme/screen.rml), the page stays 2048dp
-   wide in the middle of an ultrawide window (#1087). */
+   wide in the middle of an ultrawide window. */
 .settings-page {
 	display: flex;
 	flex-direction: row;
@@ -44,7 +44,7 @@ body {
 }
 
 /* the pages and the sections under the open one: one line each, never
-   squeezed, all of them in view at 1600x900 and 1280x720 (#898); a list
+   squeezed, all of them in view at 1600x900 and 1280x720; a list
    too long for the screen scrolls. */
 .settings-nav-list {
 	flex: 1 1 0dp;
@@ -61,7 +61,7 @@ body {
 	transition: background-color border-color color 0.12s quadratic-out;
 }
 
-/* the pages at the body-l size on 40dp rows (#1087), the sections a step
+/* the pages at the body-l size on 40dp rows, the sections a step
    smaller under the open one. */
 .nav-page {
 	margin-bottom: 2dp;
@@ -79,7 +79,7 @@ body {
 }
 
 /* the game options pages' document picks its own entry by its screen
-   (game_options.rml, #941). */
+   (game_options.rml). */
 .nav-page.selected,
 body[p2sr-screen="game_options_video"] .nav-entry[nav-page="video"] .nav-page,
 body[p2sr-screen="game_options_audio"] .nav-entry[nav-page="audio"] .nav-page,
@@ -124,8 +124,8 @@ body[p2sr-screen="game_options_controls"] .nav-entry[nav-page="controls"] .nav-p
 
 /* the page takes the width the navigation leaves: sized from that, not
    from its content, which a flex box would lay out once more, the whole
-   list with it, only to measure it (#941). It fills the width beside the
-   navigation (#1087). */
+   list with it, only to measure it. It fills the width beside the
+   navigation. */
 .settings-main {
 	display: flex;
 	flex-direction: column;
@@ -146,8 +146,7 @@ body[p2sr-screen="game_options_controls"] .nav-entry[nav-page="controls"] .nav-p
 }
 
 /* the list takes the room the bar and the hints leave: sized from that,
-   not from its rows, which would be laid out once more to measure them
-   (#910). */
+   not from its rows, which would be laid out once more to measure them. */
 .settings-list {
 	flex: 1 1 0dp;
 	min-height: 0dp;
@@ -187,7 +186,7 @@ body[p2sr-screen="game_options_controls"] .nav-entry[nav-page="controls"] .nav-p
 }
 
 /* a section's picture under its heading: the Crosshair section's live
-   preview (#774), drawn pixel for pixel on a dark square. */
+   preview, drawn pixel for pixel on a dark square. */
 .heading-image {
 	margin: 4dp 0dp 8dp 4dp;
 }
@@ -212,8 +211,8 @@ keep-in-view.whole-row {
 }
 
 /* a row the search hides is gone at once (display: none): an opacity
-   transition on it would only be worked out on every frame for nothing
-   (#910). Shown again, it still fades in. */
+   transition on it would only be worked out on every frame for nothing.
+   Shown again, it still fades in. */
 .settings-list .swap.hidden {
 	transition: none;
 }
@@ -221,7 +220,7 @@ keep-in-view.whole-row {
 /* key binding, on every page that binds keys: a key row's button, and the
    prompt a capture shows (id key-capture, see ui/screen_input.h) with its
    own Cancel button. Neither moves anything when a capture starts or
-   ends (#310): the button is as wide for "Press a key" as for any key's
+   ends: the button is as wide for "Press a key" as for any key's
    name, and the prompt lies over the bar at the top instead of pushing
    the list down. */
 .key-button {
@@ -280,8 +279,8 @@ keep-in-view.whole-row {
 	flex: 1 1 auto;
 }
 
-/* two values for a key (#662): the same prompt, grown down over the top of
-   the list for what the key does (#903) and its fields, its buttons inside
+/* two values for a key: the same prompt, grown down over the top of
+   the list for what the key does and its fields, its buttons inside
    its padding. */
 .value-bind {
 	bottom: auto;
@@ -315,7 +314,7 @@ keep-in-view.whole-row {
 	color: #868C96;
 }
 
-/* a row's values by place (#1269, theme/place_editor.rml): unfolded under
+/* a row's values by place (theme/place_editor.rml): unfolded under
    the row (its place-slot, ui/elements/place_slot.h, makes the room and puts the
    editor on it, clipped to the room while it unfolds), indented under the
    row's text, in the menus' panel colour. A line is a place and its value
@@ -541,7 +540,7 @@ place-slot {
 	color: #9BA1AB;
 }
 
-/* the search (#610): Down from the field reaches the first match; a
+/* the search: Down from the field reaches the first match; a
    match is a row that opens its page (Enter or a click), Up and Down move
    between matches. It shares the selection mark and the nav's hover. */
 .search-result {
@@ -551,7 +550,7 @@ place-slot {
 
 /* a match lays out as plain blocks, no flex boxes: every key lays the
    matches out again, and a flex box formats what it holds over and over
-   to measure it, nine times the cost here (#910). Its padding centres the
+   to measure it, nine times the cost here. Its padding centres the
    text as the rows' flex box does, with the chevron placed on the right. */
 .setting.search-result {
 	display: block;
@@ -613,7 +612,7 @@ place-slot {
 
 /* a setting row: its text grows, its controls keep their size. A row
    opened from the search is highlighted until the page shows something
-   else; the keyboard's row (#872) has the selection mark. The row itself never
+   else; the keyboard's row has the selection mark. The row itself never
    takes RmlUi's focus or its Enter: the screen's keys act on the
    keyboard's row, so nothing is pressed twice. */
 .setting {
@@ -638,7 +637,7 @@ place-slot {
 
 /* a row's text stacks as plain blocks, not the theme's flex column, with
    the same 2dp between its lines: laying the rows out (ending a search,
-   turning a page) then costs a quarter less (#910). */
+   turning a page) then costs a quarter less. */
 .setting-text {
 	display: block;
 	flex: 1 1 auto;
@@ -657,7 +656,7 @@ place-slot {
 	flex-shrink: 0;
 }
 
-/* a row's values by place ("CM: 60 · +2", #1269), after its label: the
+/* a row's values by place ("CM: 60 · +2"), after its label: the
    accent badge, in the row's own case, as its values and map names read. */
 .row-tag {
 	margin-left: 8dp;
@@ -667,9 +666,9 @@ place-slot {
 	text-transform: none;
 }
 
-/* a row's menu (#609, Key & conditions): the theme's dropdown list under
+/* a row's menu (Key & conditions): the theme's dropdown list under
    the row's controls, right-aligned with them; above them when there is no
-   room below (keep-on-screen, #903). Its anchor is an empty box as tall as
+   room below (keep-on-screen). Its anchor is an empty box as tall as
    the controls that takes no place among them. */
 .row-menu {
 	position: absolute;
@@ -755,7 +754,7 @@ place-slot {
 	margin-right: 10dp;
 }
 
-/* a row's icon button (#898): Reset, square like the steppers. Its name
+/* a row's icon button: Reset, square like the steppers. Its name
    shows in a tip to its left while the mouse is over it; the hints under
    the list name its key. */
 /* the list's scroll spy (ui/elements/scroll_spy.h) takes no place. */
@@ -804,7 +803,7 @@ scroll-spy {
 	}
 }
 
-/* small screens (#872): the UI scales with the window's height, so below
+/* small screens: the UI scales with the window's height, so below
    900 pixels the small text is set larger to stay at least 13 pixels. */
 /* a list row's editor (Custom actions, Viewsnaps): the row asking to
    delete, the editor under it, its lines and step rows. */

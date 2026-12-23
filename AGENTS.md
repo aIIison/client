@@ -6,7 +6,8 @@ human running it. Read it fully before touching anything. `CLAUDE.md` and
 
 ## Read first, every time
 1. [docs/plan.md](docs/plan.md): what we're building, the waves, the architecture.
-2. [docs/style.md](docs/style.md): code style. Matches p2boost, plus cross-platform rules.
+2. [docs/style.md](docs/style.md): code style. Its "Readable code" section is the default for
+   everything you write.
 3. `docs/contracts.md`: the frozen shared interfaces.
 4. [docs/decisions.md](docs/decisions.md): new decisions in full, then a short index of every
    decision still in force, by area. It overrides older wording anywhere else. When your issue
@@ -62,6 +63,8 @@ stock feature piece by piece where the plan replaces it), stop and ask on the is
    undo, or a real product decision the docs don't cover.
 
 ## Hard rules
+- **Readable by people.** Code that works but is cramped, clever or hidden in lambdas isn't done
+  (docs/style.md, "Readable code").
 - **Leave it cleaner than you found it.** When your change makes something obsolete (a
   workaround, a helper, a comment saying "until #N lands", a doc section, a CMake entry), delete
   it in the same PR. Keep each area organized: code lives in the folder its kind belongs to, and
@@ -150,6 +153,7 @@ their way.
 - `game_test.ps1` and `bench.ps1` make sure Steam is running and signed in before every game
   start: they start it minimised (`-silent`) when it isn't and wait for it. Never close or
   restart a Steam you didn't start.
+- Leave nothing on the disk: outputs go under your worktree and are deleted before you report.
 - If a check truly needs a human to look or play, stop and ask in the issue or chat instead.
 
 ## Reverse engineering: use REA
@@ -165,12 +169,17 @@ OSes) is done with **REA** (Reverse Engineer Anything): the `rea` MCP server and
 - Export REA evidence bundles to `research/rea/` (gitignored) so you can attach or share them
   if a reviewer asks.
 
-## Code health checks
-Code quality is checked on a schedule, not only in review. After every wave, and in any case
-after about ten merged feature PRs, a maintainer's agent runs a code-health pass over `main`:
-obsolete code, stale comments and docs, misplaced code, duplication and hard-rule breaks. The
-findings go into one issue labelled `code-health` and are fixed in small PRs that don't overlap
-work in flight. Reviewers also check every PR for these before merging.
+## Written well the first time
+There are no clean-up passes afterwards, so each PR is clean when it lands. Before you mark one
+ready, read every file you changed from top to bottom as someone who has never seen it, and fix
+whatever makes you stop:
+- It reads like English and has air in it: docs/style.md, "Readable code".
+- Nothing is there twice, and nothing obsolete is left: code, comments, docs, CMake entries.
+- Everything is in the folder its kind belongs to ([docs/map.md](docs/map.md)).
+- You find these yourself. The human shouldn't have to point at them.
+
+Code you touch that isn't in this style yet is brought to it in the same PR, as far as the functions
+you change. Reviewers send back a PR that isn't readable, however correct it is.
 
 ## When the spec is wrong or missing
 Don't guess and don't widen your scope. Comment on the issue, or open a new issue labelled

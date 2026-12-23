@@ -4,8 +4,12 @@ list(APPEND P2SR_LIBRARY_SOURCES
   src/features/hud/crosshair_shapes.cpp
   src/features/hud/crosshair_pictures.cpp
   src/features/hud/hud.cpp
+  src/features/hud/hud_attempt.cpp
   src/features/hud/hud_connection.cpp
   src/features/hud/hud_editor.cpp
+  src/features/hud/hud_editor_panels.cpp
+  src/features/hud/hud_elements.cpp
+  src/features/hud/hud_inputs.cpp
   src/features/hud/hud_layout.cpp
   src/features/hud/hud_layouts_file.cpp
   src/features/hud/hud_movement.cpp
@@ -13,7 +17,11 @@ list(APPEND P2SR_LIBRARY_SOURCES
   src/features/hud/hud_picker.cpp
   src/features/hud/hud_performance.cpp
   src/features/hud/hud_readouts.cpp
+  src/features/hud/hud_registry.cpp
   src/features/hud/hud_share.cpp
+  src/features/hud/hud_speed.cpp
+  src/features/hud/hud_status.cpp
+  src/features/hud/hud_timer.cpp
   src/features/hud/split_pills.cpp
   src/features/hud/share_code.cpp
   src/features/hud/share_panel.cpp

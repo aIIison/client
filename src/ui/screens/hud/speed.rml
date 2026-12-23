@@ -5,7 +5,7 @@
 	<link type="text/rcss" href="../../theme/components.rcss"/>
 	<link type="text/rcss" href="hud_element.rcss"/>
 	<!-- speed in units per second; the meter fills at the "Meter full at"
-	     option (500 u/s by default). its options (#500) show or hide the
+	     option (500 u/s by default). its options show or hide the
 	     meter and the horizontal and vertical speeds. -->
 	<style>
 		#hud-content {

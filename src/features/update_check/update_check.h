@@ -319,6 +319,9 @@ namespace p2sr::update_check {
 		bool press_install( );
 
 	private:
+		// where the releases are, or a scripted test's own address and key.
+		void read_test_address( Config& config );
+
 		// what the worker runs next.
 		enum class job_t : std::uint8_t {
 			check,    // a release's daily check

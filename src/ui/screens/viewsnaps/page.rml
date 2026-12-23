@@ -22,7 +22,7 @@
 		the 'settings' model, like the Mods page), then the player's routes
 		(1) and the base routes (2, from the row with route.first_base). All
 		show one under the other in one scrolling list, as on the settings
-		list (#902): each heading's block carries spy-section, and the
+		list: each heading's block carries spy-section, and the
 		scroll-spy element scrolls to the one picked (jump_*) and reports the
 		one the scroll shows (spied), which the highlight (subsection) follows.
 	-->

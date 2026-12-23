@@ -94,7 +94,9 @@ package the way a tester would.
 4. Closes the game it started (only that process), deletes its profile and, without `-KeepData`,
    the user data folder, and prints the test log.
 
-Nothing is written to the game folder.
+Nothing is written to the game folder. Before each game start, the test folders that ended runs
+left in the temp folder and that nothing changed for a day are removed, ones kept with `-KeepData`
+there included.
 
 ### The player's own config (#866)
 

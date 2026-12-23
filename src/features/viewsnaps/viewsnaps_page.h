@@ -126,6 +126,11 @@ namespace p2sr::viewsnaps {
 		static void on_map_loaded( void* context, const map_loaded_event_t& event );
 		void        opened( );
 
+		// the page and its rows in Settings' search (settings::search_source_t).
+		bool        add_to_settings( settings::SettingsScreen& settings );
+		static void search_entries( void* context, settings::search_add_fn_t add, void* sink );
+		static bool show_search_entry( void* context, std::int32_t group, std::int32_t item );
+
 		page_sources_t            m_sources{ };
 		std::string               m_base_folder;
 		std::string               m_user_folder;

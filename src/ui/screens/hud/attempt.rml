@@ -6,7 +6,7 @@
 	<link type="text/rcss" href="hud_element.rcss"/>
 	<!-- this attempt's number, and this session in the chamber: the best
 	     time, finished attempts and the segments the resets happened in.
-	     its options (#500) show or hide each row. -->
+	     its options show or hide each row. -->
 	<style>
 		#hud-content {
 			display: flex;

@@ -10,6 +10,10 @@
 #include "frame_metrics.h"
 #include "settings/settings_model.h"
 #include "blake3.h"
+#include "boards/boards.h"
+#include "game_options/remembered_cvar.h"
+#include "menus/menu_screen.h"
+#include "practice/practice_screen.h"
 #include "job_queue.h"
 #include "sha256.h"
 #include "spsc_ring.h"
@@ -1669,8 +1673,8 @@ namespace p2sr::tests {
 			       metrics->take_latencies( readings, FrameMetrics::live_readings ) == 0;
 		}
 
-		// member_callback reaches a member function through data members, with
-		// the callback's arguments, and a void callback drops the result.
+		// member_callback reaches a member function through data members and
+		// accessors, with the callback's arguments, and a void callback drops the result.
 		struct callback_inner_t {
 			int m_total{ };
 
@@ -1687,6 +1691,10 @@ namespace p2sr::tests {
 		struct callback_outer_t {
 			callback_inner_t m_inner;
 
+			callback_inner_t& inner( ) noexcept {
+				return m_inner;
+			}
+
 			bool empty( ) const {
 				return m_inner.m_total == 0;
 			}
@@ -1699,15 +1707,16 @@ namespace p2sr::tests {
 			using empty_t = bool ( * )( void* );
 
 			callback_outer_t outer{ };
-			const add_t      add   = member_callback< &callback_outer_t::m_inner, &callback_inner_t::add >;
-			const drop_t     drop  = member_callback< &callback_outer_t::m_inner, &callback_inner_t::add >;
-			const total_t    total = member_callback< &callback_outer_t::m_inner, &callback_inner_t::total >;
-			const empty_t    empty = member_callback< &callback_outer_t::empty >;
+			const add_t      add     = member_callback< &callback_outer_t::m_inner, &callback_inner_t::add >;
+			const drop_t     drop    = member_callback< &callback_outer_t::m_inner, &callback_inner_t::add >;
+			const total_t    total   = member_callback< &callback_outer_t::m_inner, &callback_inner_t::total >;
+			const total_t    through = member_callback< &callback_outer_t::inner, &callback_inner_t::total >;
+			const empty_t    empty   = member_callback< &callback_outer_t::empty >;
 			if( !empty( &outer ) || add( &outer, 2 ) != 2 )
 				return false;
 
 			drop( &outer, 3 );
-			return total( &outer ) == 5 && !empty( &outer );
+			return total( &outer ) == 5 && through( &outer ) == 5 && !empty( &outer );
 		}
 
 		// the hand-over ring: full at its capacity, in order, and correct while

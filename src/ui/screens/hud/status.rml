@@ -4,10 +4,10 @@
 	<link type="text/rcss" href="../../theme/theme.rcss"/>
 	<link type="text/rcss" href="../../theme/components.rcss"/>
 	<link type="text/rcss" href="hud_element.rcss"/>
-	<!-- Run/Practice with the legal status, in the run badge's level colours (.run-state) ("Demo" while one plays, #875),
+	<!-- Run/Practice with the legal status, in the run badge's level colours (.run-state) ("Demo" while one plays),
 	     and the demo recording chip, whose slot opens and closes so the
-	     run chip slides aside instead of jumping (#875);
-	     the chips are their own panels. its options (#500) show or hide
+	     run chip slides aside instead of jumping;
+	     the chips are their own panels. its options show or hide
 	     each chip. -->
 </head>
 <body data-model="hud">

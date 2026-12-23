@@ -24,6 +24,19 @@ each one still in force, and rewrites or drops the lines of the decisions it rep
 
 ## New entries
 
+### 2026-12-23 · maintainer · Code reads almost like English, everywhere and from now on
+**Decision:** the code is spaced out and easy on the eyes: small steps with a blank line and a short comment
+each, early returns, named functions, and lambdas only for one short statement. The whole codebase is
+brought to this style, and it is the default for anything new. Code comes out well the first time, so no
+separate clean-up passes are planned after this one; agents find unreadable code themselves.
+**Means:** #1642 covers every folder. `docs/style.md`, "Readable code", holds the rules and an example, and
+`AGENTS.md`, "Written well the first time", replaces the scheduled code health checks.
+
+### 2026-12-23 · maintainer · Tests, scripts and agents remove what they leave on the disk
+**Decision:** Test runs, scripts and agents clean up after themselves, so that the disk doesn't fill.
+**Means:** #1663: a passed game test leaves nothing without `-KeepData`, later runs remove what ended
+runs left, and `AGENTS.md`, "Testing in the game", says the same for agents' outputs.
+
 ### 2026-12-23 · maintainer · The clean-up's layout, line limit and changes to `client.h`
 **Decision:** the clean-up starts now and runs while no other work is open; the parked #943 and #1645 are
 the exceptions. The proposed folder layout is approved, and so is a line limit of 120 columns. `client.h` is

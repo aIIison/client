@@ -5,7 +5,7 @@
 	<link type="text/rcss" href="../../theme/components.rcss"/>
 	<link type="text/rcss" href="../hud/hud_element.rcss"/>
 	<link type="text/rcss" href="chat.rcss"/>
-	<!-- the client's chat feed (#989), bound to the 'chat' data model from
+	<!-- the client's chat feed, bound to the 'chat' data model from
 	     features/coop: feed holds its rows, oldest first, each with the
 	     sender's name (name_before), the message after it (before), the
 	     sender's player number (1 Atlas, 2 P-body, 0 the game) and whether

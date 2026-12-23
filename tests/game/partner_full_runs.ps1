@@ -454,7 +454,7 @@ p2sr_pass
             Copy-Item -Path (Join-Path $data 'logs/*.bmp') -Destination $Out -ErrorAction SilentlyContinue
             if (Test-Path -LiteralPath $console) { Copy-Item -LiteralPath $console -Destination (Join-Path $Out "$label.console.log") }
         }
-        Remove-Item -LiteralPath $data -Recurse -Force -ErrorAction SilentlyContinue
+        Remove-Item -LiteralPath $data -Recurse -Force -ErrorAction Continue
     }
 }
 

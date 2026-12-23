@@ -13,28 +13,28 @@
 		The settings screen (task 2.5). Every row comes from the config's
 		metadata through the 'settings' data model (features/settings), in
 		the p2sr-settings-row template (settings_row.rml), which the game
-		pages' client rows share (#1064): kind 0
+		pages' client rows share: kind 0
 		is the view's heading (a section or a mod), 1 a section heading, 2 a
 		setting; type is the setting type (0 toggle, 1
 		integer, 2 decimal, 3 text, 4 key, 5 choice, a dropdown: ui/elements/dropdown.h).
 		A number is typed, applied on Enter or on leaving the field (a commit
 		field, ui/elements/commit_field.h), or stepped with - and + (settings/row_steps.h). A locked row
 		(row.locked: unavailable, or practice only in Run mode) is greyed, says
-		why in its note and has no Reset; a section locked as a whole (#1012:
-		the Crosshair section in a map) says why once, in its heading's note,
+		why in its note and has no Reset; a section locked as a whole
+		(the Crosshair section in a map) says why once, in its heading's note,
 		which fades in and out. Reset (and each heading's Reset
 		section) fades in only when it would change something (row.changed).
-		A row with a menu (#609: where it acts and its binds,
+		A row with a menu (where it acts and its binds,
 		features/settings/row_menu.h) opens it, "Key & conditions", on a
 		right-click or Shift+Enter, under the row's controls, and the row is
 		highlighted while it is open; there is no button for it. row.tag
-		sums up its values by place (#1269), which its menu's places edit in
+		sums up its values by place, which its menu's places edit in
 		the place editor (p2sr-place-editor), which unfolds under the row.
-		The keyboard's row (row.focused, #872) has the focus ring and scrolls
+		The keyboard's row (row.focused) has the focus ring and scrolls
 		into view; the hints under the list name its keys.
-		Changed by place (by_place, #1269) lists in the search's place every
+		Changed by place (by_place) lists in the search's place every
 		row with values by place, with them; the field narrows it.
-		The search (#610, features/settings/settings_search.h) lists results in
+		The search (features/settings/settings_search.h) lists results in
 		place of the rows while searching: kind 0 a page's heading, 1 a
 		sub-section's, 2 a match, which opens its page with its row
 		highlighted (highlight, a setting id on this page). Enter in the field
@@ -44,7 +44,7 @@
 		(SettingsScreen::add_page), in one "pages" list. The list page shown
 		(list_page) has its sections under it, section being the highlighted
 		one (-1 while searching), kept in view. The list shows all of the
-		page's sections one under the other (#898): each section's heading
+		page's sections one under the other: each section's heading
 		row carries spy-section (row.anchor), and the scroll-spy element
 		scrolls to the section picked in the navigation (jump_*) and reports
 		the section the scroll shows (spied), which the highlight follows.

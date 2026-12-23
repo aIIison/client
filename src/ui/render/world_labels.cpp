@@ -94,6 +94,48 @@ namespace p2sr {
 		return width;
 	}
 
+	bool WorldLabels::draw_glyphs( FT_Face face, std::vector< unsigned char >& alpha, int atlas_height ) {
+		int x = white_block + 1, y = 0, shelf = white_block;
+		for( std::size_t index = 0; index < glyph_count; ++index ) {
+			const FT_ULong character = index < 95 ? 32 + index : 160 + ( index - 95 );
+			glyph_t&       out       = m_glyphs[ index ];
+			out                      = { };
+			if( FT_Load_Char( face, character, FT_LOAD_RENDER ) != 0 )
+				continue;
+
+			const FT_GlyphSlot slot   = face->glyph;
+			const FT_Bitmap&   bitmap = slot->bitmap;
+			const int          width = static_cast< int >( bitmap.width ), height = static_cast< int >( bitmap.rows );
+			out.m_advance = static_cast< float >( ( slot->advance.x + 32 ) >> 6 );
+			if( width == 0 || height == 0 || bitmap.pixel_mode != FT_PIXEL_MODE_GRAY )
+				continue;
+			if( x + width > atlas_width ) {
+				x = 0;
+				y += shelf + 1;
+				shelf = 0;
+			}
+			if( y + height > atlas_height )
+				return false;
+			for( int row = 0; row < height; ++row ) {
+				for( int column = 0; column < width; ++column )
+					alpha[ static_cast< std::size_t >( y + row ) * atlas_width + x + column ] =
+					    bitmap.buffer[ row * bitmap.pitch + column ];
+			}
+			out.m_u0     = static_cast< float >( x ) / atlas_width;
+			out.m_v0     = static_cast< float >( y ) / atlas_height;
+			out.m_u1     = static_cast< float >( x + width ) / atlas_width;
+			out.m_v1     = static_cast< float >( y + height ) / atlas_height;
+			out.m_left   = static_cast< float >( slot->bitmap_left );
+			out.m_top    = static_cast< float >( slot->bitmap_top );
+			out.m_width  = static_cast< float >( width );
+			out.m_height = static_cast< float >( height );
+			x += width + 1;
+			shelf = height > shelf ? height : shelf;
+		}
+
+		return true;
+	}
+
 	void WorldLabels::build( D3d9RenderInterface& render, int pixels ) {
 		std::vector< unsigned char > font;
 		FT_Library                   library{ };
@@ -111,46 +153,7 @@ namespace p2sr {
 				for( int x = 0; x < white_block; ++x )
 					alpha[ static_cast< std::size_t >( y ) * atlas_width + x ] = 255;
 			}
-			int x = white_block + 1, y = 0, shelf = white_block;
-			built = true;
-			for( std::size_t index = 0; index < glyph_count && built; ++index ) {
-				const FT_ULong character = index < 95 ? 32 + index : 160 + ( index - 95 );
-				glyph_t&       out       = m_glyphs[ index ];
-				out                      = { };
-				if( FT_Load_Char( face, character, FT_LOAD_RENDER ) != 0 )
-					continue;
-
-				const FT_GlyphSlot slot   = face->glyph;
-				const FT_Bitmap&   bitmap = slot->bitmap;
-				const int width = static_cast< int >( bitmap.width ), height = static_cast< int >( bitmap.rows );
-				out.m_advance = static_cast< float >( ( slot->advance.x + 32 ) >> 6 );
-				if( width == 0 || height == 0 || bitmap.pixel_mode != FT_PIXEL_MODE_GRAY )
-					continue;
-				if( x + width > atlas_width ) {
-					x = 0;
-					y += shelf + 1;
-					shelf = 0;
-				}
-				if( y + height > atlas_height ) {
-					built = false;
-					break;
-				}
-				for( int row = 0; row < height; ++row ) {
-					for( int column = 0; column < width; ++column )
-						alpha[ static_cast< std::size_t >( y + row ) * atlas_width + x + column ] =
-						    bitmap.buffer[ row * bitmap.pitch + column ];
-				}
-				out.m_u0     = static_cast< float >( x ) / atlas_width;
-				out.m_v0     = static_cast< float >( y ) / atlas_height;
-				out.m_u1     = static_cast< float >( x + width ) / atlas_width;
-				out.m_v1     = static_cast< float >( y + height ) / atlas_height;
-				out.m_left   = static_cast< float >( slot->bitmap_left );
-				out.m_top    = static_cast< float >( slot->bitmap_top );
-				out.m_width  = static_cast< float >( width );
-				out.m_height = static_cast< float >( height );
-				x += width + 1;
-				shelf = height > shelf ? height : shelf;
-			}
+			built = draw_glyphs( face, alpha, atlas_height );
 
 			// the text sits in a line's middle by the font's ascent and descent,
 			// as RmlUi centres a line.

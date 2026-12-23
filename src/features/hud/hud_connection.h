@@ -71,7 +71,7 @@ namespace p2sr::hud {
 			return m_view;
 		}
 
-		// the view to narrow its widths in (Hud::settle_widths, #1206).
+		// the view to narrow its widths in (Hud::settle_widths).
 		connection_view_t& view( ) noexcept {
 			return m_view;
 		}

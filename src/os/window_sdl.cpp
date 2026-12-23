@@ -101,6 +101,39 @@ namespace p2sr::os {
 		}
 	}
 
+	namespace {
+		// an SDL text event's UTF-8 as one event per character, up to the first bad one.
+		int decode_text( const std::uint8_t* text, input_event_t* events, int capacity ) noexcept {
+			int count = 0;
+			for( std::size_t index = 0; index < 32 && text[ index ] && count < capacity; ) {
+				const std::uint8_t lead   = text[ index ];
+				const std::size_t  length = lead < 0x80             ? 1
+				                            : ( lead >> 5 ) == 0x6  ? 2
+				                            : ( lead >> 4 ) == 0xE  ? 3
+				                            : ( lead >> 3 ) == 0x1E ? 4
+				                                                    : 0;
+				if( length == 0 || index + length > 32 )
+					break;
+
+				std::uint32_t code_point = length == 1 ? lead : lead & ( 0x7F >> length );
+				bool          valid      = true;
+				for( std::size_t next = 1; next < length; ++next ) {
+					const std::uint8_t part = text[ index + next ];
+					valid                   = valid && ( part & 0xC0 ) == 0x80;
+					code_point              = ( code_point << 6 ) | ( part & 0x3F );
+				}
+				if( !valid )
+					break;
+
+				input_event_t character = blank( input_kind_t::text );
+				character.m_character   = code_point;
+				events[ count++ ]       = character;
+				index += length;
+			}
+			return count;
+		}
+	}
+
 	int decode_sdl_event( const void* event, std::uint32_t window_id, input_event_t* events, int capacity ) noexcept {
 		if( !event || !events || capacity <= 0 )
 			return 0;
@@ -134,37 +167,9 @@ namespace p2sr::os {
 			return 1;
 		}
 
-		case sdl_text_input: {
+		case sdl_text_input:
 			// 32 bytes of NUL-terminated UTF-8 at 12.
-			const std::uint8_t* text  = bytes + 12;
-			int                 count = 0;
-			for( std::size_t index = 0; index < 32 && text[ index ] && count < capacity; ) {
-				const std::uint8_t lead   = text[ index ];
-				const std::size_t  length = lead < 0x80             ? 1
-				                            : ( lead >> 5 ) == 0x6  ? 2
-				                            : ( lead >> 4 ) == 0xE  ? 3
-				                            : ( lead >> 3 ) == 0x1E ? 4
-				                                                    : 0;
-				if( length == 0 || index + length > 32 )
-					break;
-
-				std::uint32_t code_point = length == 1 ? lead : lead & ( 0x7F >> length );
-				bool          valid      = true;
-				for( std::size_t next = 1; next < length; ++next ) {
-					const std::uint8_t part = text[ index + next ];
-					valid                   = valid && ( part & 0xC0 ) == 0x80;
-					code_point              = ( code_point << 6 ) | ( part & 0x3F );
-				}
-				if( !valid )
-					break;
-
-				input_event_t character = blank( input_kind_t::text );
-				character.m_character   = code_point;
-				events[ count++ ]       = character;
-				index += length;
-			}
-			return count;
-		}
+			return decode_text( bytes + 12, events, capacity );
 
 		case sdl_mouse_motion: {
 			// x at 20, y at 24.

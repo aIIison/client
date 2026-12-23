@@ -10,20 +10,20 @@
 	<link type="text/rcss" href="../../theme/board.rcss"/>
 	<link type="text/rcss" href="../challenge_mode/chamber_panel.rcss"/>
 	<!--
-		The Full game screen (task 3.2, #397), bound to the 'fullgame_menu' data
+		The Full game screen (task 3.2), bound to the 'fullgame_menu' data
 		model from features/fullgame. group is the selected category's
 		group (0 Full game, 1 Chapters, 2 Courses) and categories that group's
 		list; category is the selected category's index (categories[].index);
 		start is the chosen start (starts[].index), shown for single player's
 		full game and chapter 1. The picture of the selected category's chapter
-		sits behind it all (backdrop, #243).
-		The selected category is one card (#1485), laid out as the challenge
+		sits behind it all (backdrop).
+		The selected category is one card, laid out as the challenge
 		mode browser's chamber panel and styled by its sheet
 		(chamber_panel.rcss): its title, the Your runs and Board tabs, a body
 		that scrolls, the start choice in view above the buttons, then Play,
 		Practice and Continue. Your runs shows the PB, sum of best and
 		attempts, then the category's attempt stats (the p2sr-attempt-stats
-		template, #614). Board (#1426), offered while board_offered (the
+		template). Board, offered while board_offered (the
 		category has a speedrun.com fullgame board) and shown while
 		board_shown, folds those numbers into one line and lists the board in
 		the challenge mode board's rows (theme/board.rcss), through a row
@@ -33,7 +33,7 @@
 		(row.demos 2), else why not (row.demos_note), its video and its
 		speedrun.com page; a coop category adds the recorded partner's two
 		actions when the client offers them. As the list nears its end the
-		next page loads (#1510): board_more shows a quiet row at
+		next page loads: board_more shows a quiet row at
 		board_more_row under the runs, with Retry while board_more_failed.
 		downloading and download say how a run's demos are coming along.
 	-->
@@ -102,7 +102,7 @@
 			padding-right: 18dp;
 		}
 
-		/* the row under the runs while the next page loads (#1510): quiet,
+		/* the row under the runs while the next page loads: quiet,
 		   in the runs' own place, fading in and out. */
 		.board-more {
 			position: absolute;

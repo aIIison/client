@@ -1,5 +1,5 @@
 <!--
-	Template for a colour row (p2sr-colour-picker, #1416): the row's colour as
+	Template for a colour row (p2sr-colour-picker): the row's colour as
 	a swatch beside its hex field, and the popover the swatch opens: the
 	saturation and value square, the hue strip, the alpha strip when the
 	colour has alpha, the hex field, the R, G, B (and A) fields and the preset

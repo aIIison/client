@@ -88,6 +88,17 @@ namespace p2sr {
 			bits.put( distance - distance_base[ code ], distance_extra[ code ] );
 		}
 
+		// the checksum that ends zlib data.
+		std::uint32_t adler32( const std::uint8_t* bytes, std::size_t size ) {
+			std::uint32_t low  = 1;
+			std::uint32_t high = 0;
+			for( std::size_t index = 0; index < size; ++index ) {
+				low  = ( low + bytes[ index ] ) % 65521u;
+				high = ( high + low ) % 65521u;
+			}
+			return high << 16 | low;
+		}
+
 		// zlib data: one fixed-Huffman block, matches found through a hash of
 		// the next three bytes and a short chain of earlier places.
 		std::string deflate_fixed( const std::string& data ) {
@@ -158,13 +169,7 @@ namespace p2sr {
 			put_symbol( bits, 256 );
 			bits.flush( );
 
-			std::uint32_t low  = 1;
-			std::uint32_t high = 0;
-			for( std::size_t index = 0; index < size; ++index ) {
-				low  = ( low + bytes[ index ] ) % 65521u;
-				high = ( high + low ) % 65521u;
-			}
-			const std::uint32_t adler = high << 16 | low;
+			const std::uint32_t adler = adler32( bytes, size );
 			for( int shift = 24; shift >= 0; shift -= 8 )
 				out.push_back( static_cast< char >( adler >> shift & 0xFFu ) );
 			return out;

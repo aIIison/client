@@ -1,8 +1,9 @@
 # Code style
 
-P2SR Client's style comes from **p2boost**; this file decides. p2boost is Windows-only and
-P2SR Client is not, so the [cross-platform rules](#cross-platform) hold wherever p2boost's habits
-conflict with them. When this file doesn't cover a case, match the code around you.
+This file decides how code looks here. The naming and formatting come from **p2boost**;
+[Readable code](#readable-code) and the [cross-platform rules](#cross-platform) win wherever its habits
+differ. When this file doesn't cover a case, match `src/core/client/menus_browser.cpp`, not older
+code around you that hasn't been cleaned up yet.
 
 `scripts/format.ps1` (clang-format, config in `.clang-format`) enforces the mechanical rules,
 and CI fails on any diff. It needs clang-format 19.1.5 exactly, the one Visual Studio 2022
@@ -65,21 +66,67 @@ namespace p2sr {
 
 ## Readable code
 
-- **Lines** are at most 120 characters, tabs counted as 4. clang-format breaks code; comments
-  and long strings are broken by hand. CI checks it. Tables of signatures may be longer (they
-  and data tables go between `// clang-format off` and `on`).
-- **Functions** aim at 60 lines and stay under 100. A long function is a list of steps: give each
-  step a function named for what it does. Tables are exempt. Don't cut a function only to meet the
+Code is written for the person who reads it next. It should read almost like English, be easy on
+the eyes and never look cramped. This is the default for every new line, in `src/`, `tests/`,
+`tools/` and `examples/` alike.
+
+```cpp
+// the run's player becomes the recorded partner, and you play the other robot.
+bool MenusPart::practice_with_partner( const char* map, std::int64_t demo ) {
+	robot_t partner{ };
+
+	// the demo has to be here, and say which robot it plays.
+	if( m_boards.demo_robot( map, demo, partner ) != boards::run_status_t::ready )
+		return false;
+
+	// make their run the one you compare against.
+	if( !m_boards.compare_demo( map, demo ) )
+		return false;
+
+	m_client->run( ).m_timer.set_comparison( timer::comparison_t::board_run );
+
+	// you play the robot they didn't.
+	const bool blue = partner == robot_t::blue;
+	m_client->coop( ).m_recorded_partner.set_player_robot( blue ? robot_t::orange : robot_t::blue );
+
+	// the chamber was started from the browser, so come back to it.
+	return_to_browser( );
+
+	return m_client->coop( ).start_partner( map );
+}
+```
+
+- **Small steps with air between them.** A function is a list of steps: get what you need, check it,
+  do it, return. A blank line separates every step, follows every guard clause, and comes before the
+  last `return`. About a quarter of a file is blank lines, never two in a row.
+- **A short comment above each step** of a function that has several: one line, lowercase, plain
+  words, ending with a period. It says what the step does or asks its question
+  (`// does this list have any rows?`), so a reader can follow the function by its comments alone.
+  A one-step function needs none inside. When something has to be explained at length, that goes to
+  `docs/` or to the member it is about; a comment never grows past three lines.
+- **Leave early.** Handle what can't go on first and return, or `continue` in a loop. At most three
+  levels of nesting.
+- **One thing per line.** A condition with four or more parts is split into checks of their own or
+  named (`const bool boards_on = ...`). No `?:` inside another, and no call in a call in a call: name
+  the result in the middle.
+- **Names say what happens:** `play_from_browser`, `has_local`; never `ok`, `res` or `cb`. A long path
+  used more than twice gets a named reference.
+- **No lambdas, except one short statement** such as a sort order. A command, an event handler or a
+  button's action is a named member function, bound with `member_callback< ... >`; a part gives its long
+  path a short name (`menus_callback`). A callback never starts by casting its context back.
+- **Structs are filled by name,** one field per line, in groups. No rows of unnamed values, except the
+  tables of signatures and data. Seven or more parameters become a struct.
+- **Classes read from the outside in:** what it does first, then its data. Members stand in groups, each
+  under a one-line comment, with types and names aligned.
+- **Functions** aim at 40 lines and stay under 100; tables are exempt. Don't cut one only to meet the
   number: a piece that needs six parameters was not a step.
-- **Blank lines** separate steps inside a function: what is prepared, what is decided, what is
-  done. Lines that belong together stay together.
-- **Names before nesting.** A lambda longer than about ten lines, or one inside another, becomes a
-  named function.
-- **Comments say why**, where the code can't: an engine fact, an order that matters, a case that
-  looks wrong but isn't. Don't repeat what a name already says. No issue or PR numbers: git knows
-  them. A link to `docs/re/…` is fine.
-- **A file holds one subject.** Its first comment says in a sentence what it is for. When it can't
-  be read in one go, look for the second subject in it.
+- **A file holds one subject** and says it in its first comment, in one sentence. It is ordered like a
+  story: set-up first, then what that calls, in the order it is called, with `// -- name --` between
+  subjects. Past 800 lines, look for the second subject.
+- **Lines** are at most 120 characters, tabs counted as 4, and mostly much shorter. clang-format breaks
+  code; comments and long strings are broken by hand. CI checks it. Tables of signatures may be longer
+  (they and data tables go between `// clang-format off` and `on`).
+- **No issue or PR numbers** in comments: git knows them. A link to `docs/re/...` is fine.
 
 ---
 
@@ -100,7 +147,7 @@ namespace p2sr {
 - **Put testable logic in free functions declared in the feature's header**, so tests can call
   them without the game. Example: `split_delta( ... )`, `format_time( ... )`.
 - When a class is split across files, comment the private section with the file that implements it:
-  `// client_commands.cpp`.
+  `// settings_pages.cpp`.
 - No file headers and no license headers. A file starts with `#pragma once` or `#include`.
 
 ---
@@ -137,12 +184,14 @@ namespace p2sr {
 ## Patterns
 
 ### Feature lifecycle
-- Every feature is a **member object of `Client`**, not a self-registering global.
-- `Client::install_features( )` calls each feature's `install( ... )`, passing dependencies by
-  reference or as non-owning pointers, and wraps the call in `require( ok, "reason" )`.
+- Every feature is a **member object of its area's part of `Client`** (`src/core/client/x_part.h`),
+  not a self-registering global. A part's functions install its features; `client.cpp` calls them in
+  order. A callback's context is the `Client`, never the part.
+- A part calls each feature's `install( ... )`, passing dependencies by reference or as non-owning
+  pointers, and wraps the call in `require( ok, "reason" )`.
   A failure is collected and shown by `p2sr_status`. It never crashes the game.
-  Its sources table binds a client member in one line with `member_callback< ... >`
-  (`util/callback.h`); a lambda is only for a callback with logic of its own.
+  A sources table binds a member of a part in one line with `member_callback< ... >`
+  (`util/callback.h`); a callback with logic of its own is a member function too.
 - `bool install( ... )`, an idempotent `void remove( )` (also called from the destructor),
   `installed( ) const noexcept`, `set_enabled( bool ) noexcept` backed by a `std::atomic_bool`
   (relaxed).
@@ -188,7 +237,9 @@ Use these instead of writing the steps out; `src/features/menus/menu_screen.cpp`
 - Fetch interfaces once at startup through `InterfaceFactory`, and hand features non-owning pointers.
 
 ### Console
-- Commands live in a static `command_t` table (name, help, handler, completion).
+- Each part adds its commands in `add_commands( )` (`src/core/client/x_commands.cpp`), one
+  `add_command( name, help, function )` each; a handler longer than a few lines is a named function.
+  Commands for tests only come after the `test_mode( )` check.
 - Parse arguments strictly and reject bad input rather than coercing it.
 - All output goes through `console_print( "[p2sr] ...\n" )`:
   lowercase after the tag, printf-style formatting, ending in `\n`. Text from worker threads is
@@ -210,7 +261,7 @@ Use these instead of writing the steps out; `src/features/menus/menu_screen.cpp`
 - **Avoid:** `std::shared_ptr`, `std::function`, `std::optional`, `std::string_view`, iostreams,
   RTTI, `NULL`, C-style casts.
 - Callbacks are plain function pointers with a `void* context`: `member_callback` first
-  (`util/callback.h`), a captureless lambda for logic.
+  (`util/callback.h`), never a lambda with logic in it.
 - Use brace initialization everywhere (`DWORD old_protection{ };`, `return { };`).
   `const` locals by default, and `auto` in moderation (cast results, lambdas, iterators).
 - `inline constexpr` for tables and constants in headers.
@@ -219,8 +270,8 @@ Use these instead of writing the steps out; `src/features/menus/menu_screen.cpp`
 
 ## Comments
 - Only `//` comments. No `/* */`, no Doxygen, no TODO/FIXME (open an issue instead).
-- Comment where the why isn't visible in the code: intent, an invariant, or an engine fact.
-  Mostly lowercase, ending with a period.
+- One short line above each step (Readable code, above). Say why where the code can't: an engine fact,
+  an order that matters, a case that looks wrong but isn't. Mostly lowercase, ending with a period.
 - Reverse-engineering notes can include the disassembly that justifies a patch.
 
 ---

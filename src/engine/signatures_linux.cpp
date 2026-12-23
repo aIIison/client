@@ -242,6 +242,8 @@ namespace p2sr::game {
 			signatures.xref_sound_purge_sfx_table        = 0x18;
 			signatures.sound_cache_init                  = "E8 ? ? ? ? 83 C4 0C 6A 00 68 ? ? ? ? 68 ? ? ? ? E8 ? ? ? ? 8B 15 ? ? ? ? 58 A1 ? ? ? ? 59 8B 0A C1 E8 02 50 52 FF";
 			signatures.xref_sound_cache_init_cache       = 0x1b;
+			// sound_header_cache isn't known here yet, which keeps the sound reload off: without it the
+			// game would save the modpacks' headers into its own folder.
 			signatures.sound_wave_cache_flush            = "A1 ? ? ? ? 83 EC 08 8B 10 6A 01 50 FF 52 48 81 C4 2C 01 00 00 5B 5E 5F 5D C3";
 			signatures.xref_sound_wave_cache_flush_cache = 0x01;
 			signatures.sound_mutex_module                = "libc.so.6";

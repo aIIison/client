@@ -6,6 +6,7 @@
 #include "screen_fade.h"
 #include "screen_lines.h"
 #include "render/render_d3d9.h"
+#include "render/save_back_buffer.h"
 #include "spsc_ring.h"
 #include "stale_keys.h"
 #include "test_pointer.h"
@@ -101,10 +102,6 @@ namespace p2sr {
 	// absolute as given, and "/p2sr/theme/<file>" in the client's theme
 	// folder from any document, a mod's included.
 	std::string ui_file_path( const std::string& ui_folder, const std::string& path );
-
-	// write the device's back buffer to a UTF-8 path: a PNG when the name
-	// ends in .png, a 32-bit BMP otherwise; false for other surface formats.
-	bool save_back_buffer( IDirect3DDevice9* device, const char* path );
 
 	// the clock the UI's animations, fades, toasts and world labels read, in
 	// seconds: the steady clock unless set_ui_clock gave another. ui_sandbox
@@ -351,15 +348,15 @@ namespace p2sr {
 			return m_warnings.load( std::memory_order_relaxed );
 		}
 
-		// how long the last backdrop capture took on the presenting thread,
-		// in microseconds: the copy and the blur passes, sent to the
-		// GPU once per screen that opens. 0 before the first.
 		// how long the last still (p2sr-open="still") took to read back, in
 		// microseconds, for the load's detail line.
 		std::uint32_t still_us( ) const noexcept {
 			return m_still_us.load( std::memory_order_relaxed );
 		}
 
+		// how long the last backdrop capture took on the presenting thread,
+		// in microseconds: the copy and the blur passes, sent to the
+		// GPU once per screen that opens. 0 before the first.
 		std::uint32_t backdrop_us( ) const noexcept {
 			return m_backdrop_us.load( std::memory_order_relaxed );
 		}
@@ -394,7 +391,7 @@ namespace p2sr {
 		// lands on. click names an element by its action ("play()") to click
 		// there through RmlUi the way the mouse does; empty clicks none. the
 		// report also lists the screen's text fields, and click can instead
-		// type into one: "type <n> <text>" (probe_text_fields, #310), or turn the
+		// type into one: "type <n> <text>" (probe_text_fields), or turn the
 		// mouse wheel over an element: "wheel <action> <notches>".
 		// probe_report( ) hands the report over once.
 		void request_probe( const char* screen, const char* click );
@@ -535,52 +532,108 @@ namespace p2sr {
 			bool   m_leaving{ };  // fading out (.toast.leaving)
 		};
 
+		// the world drawing's part of a frame.
+		struct world_frame_t {
+			const shape_vertex_t* m_vertices{ };  // drawn over everything; null when the scene has them already
+			std::size_t           m_triangles{ };
+			const screen_label_t* m_labels{ };
+			std::size_t           m_label_count{ };
+			bool                  m_in_scene{ };  // drawn against the scene's depth: only composited here
+
+			bool empty( ) const noexcept {
+				return m_triangles == 0 && m_label_count == 0 && !m_in_scene;
+			}
+		};
+
+		struct capture_t {
+			std::string                           m_path;
+			std::chrono::milliseconds             m_delay;
+			std::chrono::steady_clock::time_point m_due{ };  // set when it reaches the front
+		};
+
 		UiBackend( ) = default;
 		~UiBackend( );
 
-		// ui_backend.cpp
+		// ui_backend.cpp: start, stop and one frame
+		bool          start_rml( );
+		void          subscribe_window( void* window );
+		bool          visible( ) const noexcept;
 		std::uint16_t draw( std::int32_t width, std::int32_t height, bool& still );
+		bool          follow_size( std::int32_t width, std::int32_t height );  // true when it changed
+		void          apply_commands( );
+		void          apply_input( );
+		void          preload_next( bool busy, double now );
+		bool          apply_dirty( );  // marks what the models changed dirty in RmlUi; true when anything was
+		world_frame_t world_frame( );
+		void          update_documents( bool toasts, double now );
+		bool          draw_layers( const world_frame_t& world, bool documents );
 		void          take_still( );
 		bool          still_frame( );
-		void          subscribe_window( void* window );
 		std::uint16_t traced_screen_opacity( ) const noexcept;
-		void          apply( ui_command_t& command );
-		void          apply_input( );
-		void          deliver_input( const os::input_event_t& event );
-		void          to_back_buffer( std::int32_t& x, std::int32_t& y ) const noexcept;
-		bool          deliver_capture( const os::input_event_t& event );
-		bool          deliver_shortcut( const os::input_event_t& event ) const;
-		// marks what the models changed dirty in RmlUi; true when anything was.
-		bool        apply_dirty( );
-		void        show_toast( const std::string& text, std::int32_t kind );
-		void        leave_toast( toast_t& toast, double now );
-		void        expire_toasts( );
-		void        place_toasts( bool jump );
-		void        load( screen_t& screen );
-		void        preload_next( bool busy, double now );
-		void        route_pointer( );
-		screen_t*   top_screen( const screen_t* below = nullptr );  // the open screen in front, or the one under below
-		style_t     adopt( Rml::ElementDocument* document ) const;
-		void        restyle( Rml::ElementDocument* document, const style_t& own ) const;
-		void        restyle_all( ) const;
-		std::string resolve( const std::string& path ) const;
-		bool        visible( ) const noexcept;
-		void        show_screen( screen_t& screen );
-		void        hide_screen( screen_t& screen );
-		void        drop_screen( screen_t& screen );
-		void        start_fade( screen_t& screen, float target );
-		void        end_fade( screen_t& screen );
-		void        show_hud( hud_t& element, bool visible );
-		void        style_hud( hud_t& element, float scale, float opacity, bool panel );
-		void        start_fade( hud_t& element, bool filter );
-		void        end_fade( hud_t& element );
-		void        filter_hud( hud_t& element, bool filter ) const;
-		void        scale_hud( hud_t& element ) const;
-		void        update_fades( );
-		float       fade_opacity( const void* document ) const noexcept;
-		void        place_hud( hud_t& element ) const;
-		bool        measure_hud( );
+		void          save_captures( std::chrono::steady_clock::time_point frame_started );
+
+		// ui_backend_commands.cpp; the drops with m_command_mutex held
+		bool drop_unbuilt_model( ui_model_t model );
+		bool drop_unbuilt_hud( const std::string& id );
+		void apply( ui_command_t& command );
+
+		// ui_backend_models.cpp
+		void        create_model( const ui_command_t& command );
+		void        destroy_model( ui_model_t id );
+		static void free_constructors( model_t& model );
+		void        bind_value( const ui_command_t& command );
+		void        bind_list( const ui_command_t& command );
+		void        bind_event( const ui_command_t& command );
+
+		// ui_backend_input.cpp
+		void deliver_input( const os::input_event_t& event );
+		void press_button( std::int32_t button, int modifiers );
+		bool deliver_capture( const os::input_event_t& event );
+		bool deliver_shortcut( const os::input_event_t& event ) const;
+		void to_back_buffer( std::int32_t& x, std::int32_t& y ) const noexcept;
+
+		// ui_backend_screens.cpp
+		void      load( screen_t& screen );
+		void      open_screen( const std::string& id );
+		void      show_screen( screen_t& screen );
+		void      hide_screen( screen_t& screen );
+		void      drop_screen( screen_t& screen );
+		void      route_pointer( );
+		screen_t* top_screen( const screen_t* below = nullptr );  // the open screen in front, or the one under below
+		void      start_fade( screen_t& screen, float target );
+		void      end_fade( screen_t& screen );
+		void      update_fades( );
+		float     fade_opacity( const void* document ) const noexcept;
+		style_t   adopt( Rml::ElementDocument* document ) const;
+		void      restyle( Rml::ElementDocument* document, const style_t& own ) const;
+		void      restyle_all( ) const;
+		void      add_stylesheet( const std::string& id, const std::string& path );
+		void      remove_stylesheet( const std::string& id );
+
+		// ui_backend_hud.cpp
+		void add_hud( const std::string& id, const std::string& path );
+		void remove_hud( const std::string& id );
+		void change_hud( hud_t& element, const ui_command_t& command );
+		void show_hud( hud_t& element, bool visible );
+		void style_hud( hud_t& element, float scale, float opacity, bool panel );
+		void start_fade( hud_t& element, bool filter );
+		void end_fade( hud_t& element );
+		void filter_hud( hud_t& element, bool filter ) const;
+		void scale_hud( hud_t& element ) const;
+		void place_hud( hud_t& element ) const;
+		bool measure_hud( );
+
+		// ui_backend_toasts.cpp
+		void load_toasts( );
+		void show_toast( const std::string& text, std::int32_t kind );
+		void leave_toast( toast_t& toast, double now );
+		void expire_toasts( );
+		void place_toasts( bool jump );
+
+		// ui_backend_probe.cpp
+		std::string document_name( const Rml::ElementDocument* document ) const;
 		void        probe( const std::string& id, const std::string& click );
+		void        probe_screen( const screen_t& screen, const std::string& click, std::string& report );
 
 		std::mutex                  m_frame_mutex;    // held while a frame runs
 		std::mutex                  m_command_mutex;  // guards m_commands
@@ -647,13 +700,7 @@ namespace p2sr {
 		bool                         m_still_wanted{ };
 		std::atomic< std::uint32_t > m_still_us{ };
 		std::atomic< std::uint32_t > m_backdrop_us{ };
-		struct capture_t {
-			std::string                           m_path;
-			std::chrono::milliseconds             m_delay;
-			std::chrono::steady_clock::time_point m_due{ };  // set when it reaches the front
-		};
-
-		std::vector< capture_t > m_captures;  // guarded by m_command_mutex
+		std::vector< capture_t >     m_captures;  // guarded by m_command_mutex
 
 		// p2sr_test_pointer: steps waiting (guarded by m_command_mutex), the
 		// pointer and its arrow (render thread), and p2sr_test_record.

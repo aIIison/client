@@ -223,7 +223,7 @@ try {
 } finally {
     Stop-Job -Job $server -ErrorAction SilentlyContinue
     Remove-Job -Job $server -Force -ErrorAction SilentlyContinue
-    Remove-Item -LiteralPath $folder -Recurse -Force -ErrorAction SilentlyContinue
+    Remove-Item -LiteralPath $folder -Recurse -Force -ErrorAction Continue
 }
 
 if ($failures) { exit 1 }
