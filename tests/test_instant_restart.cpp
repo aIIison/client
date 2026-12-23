@@ -438,6 +438,17 @@ namespace p2sr::tests {
 			if( !rig.asked( { } ) || rig.m_kept )
 				return false;
 
+			// a savestate of the player's own from after the drop loads: that is no drop.
+			rig.m_restart.player_loads( );
+			rig.m_events.dispatch( player_spawn_event_t{ 0, drop_tick } );
+			if( rig.m_restart.restart( ) )
+				return false;
+
+			rig.restart_level( );
+			rig.start_level( );
+			if( !rig.asked( { } ) )
+				return false;
+
 			// it comes back before the drop: that drop says nothing about its run's.
 			rig.m_run_start = 240;
 			rig.m_events.dispatch( player_spawn_event_t{ 0, drop_tick } );

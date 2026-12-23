@@ -58,6 +58,7 @@ namespace p2sr {
 
 		// coop_part.cpp: what Switch robot and the partner view ask of the client.
 		bool          in_splitscreen_level( ) const;
+		bool          level_loads( ) const;
 		bool          solo_category_chosen( ) const;
 		const ConVar* server_cheats( ) const;
 		bool          cheats_on( ) const;

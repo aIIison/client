@@ -167,6 +167,9 @@ namespace p2sr {
 		// drops what the render caches hold, after a new map or a display change.
 		void invalidate_render_caches( ) noexcept;
 
+		// after a savestate's load: the split screen as the row wants it now.
+		void lay_out_splitscreen( );
+
 		// while a savestate is on its way, the multicore fix leaves mat_queue_mode alone.
 		void hold_render_threading( bool hold ) noexcept {
 			m_hold_render_threading = hold;

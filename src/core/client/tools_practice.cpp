@@ -120,6 +120,9 @@ namespace p2sr {
 		                                      m_client ) )
 			return false;
 
+		if( load )
+			m_client->run( ).m_instant_restart.player_loads( );
+
 		// the multicore fix leaves the render mode alone until it is done.
 		game.m_fixes.hold_render_threading( true );
 		return true;
@@ -168,6 +171,7 @@ namespace p2sr {
 		// what the fixes keep of the frames before a load isn't the game's any more.
 		fixes.invalidate_render_caches( );
 		m_client->settings( ).put_options_back( );
+		fixes.lay_out_splitscreen( );
 	}
 
 	// why there are no instant savestates now; null while there are.

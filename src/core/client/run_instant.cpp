@@ -87,8 +87,10 @@ namespace p2sr {
 			return false;
 
 		// the snap for the level's start is set before the player is there, as in a real restart.
-		if( load )
+		if( load ) {
 			m_client->tools( ).m_viewsnaps.level_loads( );
+			m_client->coop( ).m_robot_switch.level_restarts( );
+		}
 
 		// the multicore fix leaves the render mode alone until it is done.
 		game.m_fixes.hold_render_threading( true );

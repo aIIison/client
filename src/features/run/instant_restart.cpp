@@ -137,6 +137,11 @@ namespace p2sr::instant_restart {
 		forget( );
 	}
 
+	void InstantRestart::player_loads( ) {
+		if( m_moment.watching( ) )
+			stop_watching( );
+	}
+
 	void InstantRestart::forget( ) {
 		m_landing = none;
 

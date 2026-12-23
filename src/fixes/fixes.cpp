@@ -265,6 +265,10 @@ namespace p2sr {
 			engine_client->ExecuteClientCmd( SplitscreenFullscreen::relayout_command );
 	}
 
+	void Fixes::lay_out_splitscreen( ) {
+		m_splitscreen_fullscreen.lay_out( m_interfaces.engine_client( ) );
+	}
+
 	void Fixes::stock_crosshair( bool hide_dots, bool hide_brackets, int reference_height ) {
 		m_stock_dots.set_hidden( hide_dots );
 		m_crosshair_scale.set_hide_brackets( hide_brackets );

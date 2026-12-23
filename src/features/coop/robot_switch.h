@@ -14,7 +14,7 @@ namespace p2sr::coop {
 	inline constexpr const char* switch_command{ "p2sr_switch_robot" };
 
 	// why the key can't switch now, or null when it can.
-	const char* switch_refusal( bool splitscreen, run_mode_t mode, bool solo_category ) noexcept;
+	const char* switch_refusal( bool splitscreen, bool loading, run_mode_t mode, bool solo_category ) noexcept;
 
 	// what it uses of the game.
 	struct robot_switch_sources_t {
@@ -25,6 +25,9 @@ namespace p2sr::coop {
 		// both players of a coop map on this client.
 		bool ( *m_splitscreen )( void* context );
 
+		// the level loads, or its start is being kept: a switch would be kept with it.
+		bool ( *m_loading )( void* context );
+
 		// the fullgame category chosen is a Solo Co-op one.
 		bool ( *m_solo_category )( void* context );
 
@@ -32,6 +35,9 @@ namespace p2sr::coop {
 
 		// the robot that has the controls: 0 the first (blue), 1 the second.
 		std::int32_t ( *m_controlled )( void* context );
+
+		// the robot the player starts a level with: the second beside a recorded partner that is the first.
+		std::int32_t ( *m_own )( void* context );
 
 		// sv_cheats is on; false when it can't be read.
 		bool ( *m_cheats )( void* context );
@@ -55,6 +61,10 @@ namespace p2sr::coop {
 
 		// the key: the other robot gets the controls. false, with one line saying why, when it can't.
 		bool request( );
+
+		// the level is about to start again, with the controls on the player's own robot: the other one lets go of what
+		// it holds, or it would walk off by itself once it gets the controls back.
+		void level_restarts( );
 
 		// sv_cheats is on because the key turned it on.
 		bool cheats_on( ) const noexcept {

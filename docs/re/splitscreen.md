@@ -83,3 +83,7 @@ While the row is on and the last layout had two local players, the fix also hold
 at 2 (checked each frame on the game thread) and lays the slots out again. The player's own value
 is put back when the row goes off, the map is left or the fixes are removed. A player who already
 has 2 isn't held.
+
+A savestate holds the cvar and the table too, as they were with the row then. So a load leaves
+`ss_pipsplit` as the player has it, and the slots are laid out again after it. Without that, a row
+switched off since came back as a full view with the other robot's picture in it (`observed`, Windows).
