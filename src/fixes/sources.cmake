@@ -6,6 +6,8 @@ list(APPEND P2SR_LIBRARY_SOURCES
   src/fixes/visuals/crosshair_scale.cpp
   src/fixes/stability/entity_serials.cpp
   src/fixes/fixes.cpp
+  src/fixes/fixes_commands.cpp
+  src/fixes/fixes_install.cpp
   src/fixes/fps/flashlight_buckets.cpp
   src/fixes/latency/frame_limiter.cpp
   src/fixes/latency/latency_pacer.cpp
