@@ -1,34 +1,19 @@
 #include "run_part.h"
 
-#include "boards/demo_watch.h"
-#include "boards/playback.h"
 #include "cm_maps.h"
 #include "console.h"
 #include "coop_part.h"
-#include "demos/demo_start.h"
-#include "demos/demos.h"
-#include "demos/demos_screen.h"
-#include "demos/engine_demo_recorder.h"
-#include "demos/stamp_summary.h"
 #include "feature_table.h"
 #include "game_maps.h"
 #include "game_options/old_keys.h"
 #include "game_part.h"
 #include "game_state.h"
-#include "hud/hud.h"
-#include "hud/hud_editor.h"
 #include "import_part.h"
-#include "loading/boot_screen.h"
-#include "loading/loading_screen.h"
-#include "loading/resume.h"
 #include "menus_part.h"
-#include "mod_loader.h"
 #include "settings_part.h"
-#include "shell.h"
 #include "text.h"
 #include "tools_part.h"
 #include "ui.h"
-#include "ui_backend.h"
 
 #include <cstddef>
 #include <cstdio>
@@ -133,6 +118,7 @@ namespace p2sr {
 			if( edit )
 				m_client->tools( ).open_trigger_editor( );
 		}
+
 		if( !m_start_map[ 0 ] )
 			return;
 

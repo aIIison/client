@@ -5,19 +5,9 @@
 #include "feature_table.h"
 #include "game_part.h"
 #include "game_state.h"
-#include "import/livesplit_import.h"
-#include "import/sar_import_screen.h"
-#include "loading/boot_screen.h"
-#include "loading/loading_screen.h"
 #include "menus_part.h"
-#include "modpacks/modpacks.h"
-#include "modpacks/modpacks_page.h"
-#include "mods_screen.h"
 #include "run_part.h"
-#include "screen_input.h"
-#include "settings/settings_model.h"
 #include "settings_part.h"
-#include "shell.h"
 #include "tools_part.h"
 #include "ui.h"
 #include "vulkan_layer.h"
@@ -52,10 +42,12 @@ namespace p2sr {
 			sources.m_link = client.feature_available( feature_t::coop_link ) ? &client.coop( ).m_coop_link : nullptr;
 			sources.m_triggers  = &client.tools( ).m_triggers;
 			sources.m_user_data = client.user_data( ).c_str( );
+
 			// the coop connection element reads the engine's net channel.
 			sources.m_connection =
 			    member_callback< &Client::game, &GamePart::m_engine, &EngineBridge::coop_connection >;
 			sources.m_connection_context = &client;
+
 			// a demo's values come from its file, when the client started it.
 			sources.m_demo_player_context = &client;
 			sources.m_demo_player         = []( void* context ) {
@@ -64,10 +56,12 @@ namespace p2sr {
 				                   ? client.demos( ).m_demo_values.at( client.demos( ).m_demo_start_engine.playback_tick( ) )
 				                   : player_state_t{ };
 			};
+
 			// the position's eye: the view offset of the player it shows.
 			sources.m_view_offset =
 			    member_callback< &Client::game, &GamePart::m_engine, &EngineBridge::player_view_offset >;
 			sources.m_view_offset_context = &client;
+
 			// the performance overlay's latencies: the frame trace's
 			// input delay and the Vulkan layer's render time, timed only
 			// while the overlay shows them.
@@ -92,6 +86,7 @@ namespace p2sr {
 		// the screens open_hud_editor closed come back.
 		void hud_editor_closed( void* context, bool ) {
 			auto& client = *static_cast< Client* >( context );
+
 			// the menu only while the game is still at it; the pause menu
 			// closes itself at its next frame if the game was resumed meanwhile.
 			if( ( client.hud( ).m_hud_editor_return & 1u ) && client.game_state( ).m_map[ 0 ] == '\0' )
@@ -221,10 +216,12 @@ namespace p2sr {
 			m_hud_editor_return |= 1u;
 			m_client->ui( ).close( menu::MenuScreen::screen_id );
 		}
+
 		if( m_client->menus( ).m_pause.showing( ) ) {
 			m_hud_editor_return |= 2u;
 			m_client->menus( ).m_pause.close( );
 		}
+
 		if( m_client->ui( ).showing( settings::SettingsScreen::screen_id ) ) {
 			m_hud_editor_return |= 4u;
 			m_client->settings( ).m_settings.close( );

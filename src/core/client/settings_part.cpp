@@ -1,50 +1,20 @@
 #include "settings_part.h"
 
-#include "boards/boards.h"
-#include "challenge_mode/cm_screen.h"
-#include "chat_takeover.h"
 #include "config.h"
 #include "console.h"
-#include "console/console.h"
-#include "console_takeover.h"
-#include "coop/coop_link.h"
-#include "coop/coop_lobby_screen.h"
-#include "coop/remote_view.h"
 #include "demos_part.h"
 #include "events.h"
 #include "feature_table.h"
-#include "fullgame/fullgame_screen.h"
 #include "game_part.h"
-#include "game_profile.h"
 #include "game_state.h"
 #include "hud/crosshair.h"
-#include "hud/hud.h"
-#include "hud/hud_editor.h"
-#include "import/livesplit_import.h"
-#include "import/sar_import_screen.h"
-#include "leaderboard.h"
 #include "loading_part.h"
-#include "match_lobby.h"
-#include "menus/menu_screen.h"
-#include "menus/pause_screen.h"
-#include "modpacks/modpacks_page.h"
-#include "mods_screen.h"
-#include "pause_takeover.h"
-#include "practice/practice_screen.h"
 #include "recorded_partner/recorded_partner.h"
-#include "recorded_partner/test_drive.h"
-#include "run/preflight_screen.h"
 #include "run_part.h"
-#include "screen_input.h"
-#include "settings/session_panel.h"
 #include "settings/setting_binds.h"
 #include "settings/settings_keys.h"
-#include "settings/settings_model.h"
-#include "shell.h"
 #include "text.h"
 #include "tools_part.h"
-#include "ui.h"
-#include "ui_backend.h"
 
 #include <algorithm>
 #include <chrono>
@@ -130,12 +100,14 @@ namespace p2sr {
 		// a feature row's setting changed.
 		void apply_row( void* context, feature_t which, int value, bool chosen ) {
 			auto& client = *static_cast< Client* >( context );
+
 			// these rows are what this run loaded; their setting waits for the next start.
 			if( settings::start_only( which ) && client.started( ) )
 				return;
 			// the row's effective value: a condition or a hold bind
 			// may stand in for the player's, and Run mode applies after it.
 			client.features( )[ static_cast< std::size_t >( which ) ] = value;
+
 			// a performance row set by hand ends what switching them all off remembered.
 			if( chosen && performance_row( static_cast< std::size_t >( which ) ) )
 				client.game( ).m_fixes.forget_saved_performance( );
@@ -169,10 +141,12 @@ namespace p2sr {
 			             false, client.mode( ), client.demos( ).m_demo_stamps,
 			             std::string{ "map " } + event.m_map + " loaded" );
 			client.settings( ).follow_funnel( );
+
 			// the crosshair and portal indicator keep what they have
 			// until the map unloads, in every mode, and for a
 			// whole Run mode attempt.
 			client.settings( ).follow_crosshair_lock( true, true );
+
 			// SAR's sar_load_delay: this runs inside the
 			// engine's end of the load, so the next frame's game time
 			// takes the wait in as SAR's does (docs/re/engine_events.md).
@@ -198,6 +172,7 @@ namespace p2sr {
 			// a hold whose key comes up after the level is let go of here.
 			auto& client = *static_cast< Client* >( context );
 			client.settings( ).m_feature_settings.release_holds( );
+
 			// a Run mode attempt keeps its crosshair through the
 			// transition: the section stays locked and its
 			// rows keep the place they had.

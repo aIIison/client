@@ -5,30 +5,12 @@
 #include "demos_part.h"
 #include "events.h"
 #include "feature_table.h"
-#include "fullgame/fullgame_hud.h"
 #include "game_part.h"
-#include "hud/crosshair.h"
-#include "hud/hud.h"
-#include "hud/hud_editor.h"
-#include "import/livesplit_import.h"
-#include "import/sar_import_screen.h"
-#include "load_hooks.h"
-#include "loading/boot_screen.h"
-#include "loading/loading_screen.h"
-#include "modpacks/modpacks_page.h"
-#include "mods_screen.h"
 #include "run_part.h"
-#include "screen_input.h"
 #include "settings_part.h"
 #include "shell.h"
-#include "triggers/trigger_tools.h"
 #include "triggers/triggers.h"
-#include "triggers/triggers_page.h"
 #include "ui.h"
-#include "viewsnaps/viewsnap_hud.h"
-#include "viewsnaps/viewsnaps.h"
-#include "viewsnaps/viewsnaps_page.h"
-#include "viewsnaps/viewsnaps_panel.h"
 
 #include <cstddef>
 #include <cstdint>
@@ -90,6 +72,7 @@ namespace p2sr {
 		bool start_menu( Client& client ) {
 			menu::menu_actions_t actions{ };
 			actions.m_context = &client;
+
 			// Continue starts the chamber in challenge mode, a session whose
 			// chamber list is the browser's.
 			actions.m_resume = []( void* context, const char* map ) {
@@ -100,6 +83,7 @@ namespace p2sr {
 			actions.m_open     = &menu_opens;
 			actions.m_set_mode = member_callback< &Client::set_mode >;
 			actions.m_quit     = member_callback< &Client::menus, &MenusPart::quit_game >;
+
 			// Continue's WR and gap: what the boards know, else their cache.
 			actions.m_world_record = []( void* context, const char* map, std::int32_t& ticks ) {
 				cm::board_entry_t entry{ no_time, 0 };
@@ -123,6 +107,7 @@ namespace p2sr {
 			sources.m_config  = &client.config( );
 			sources.m_events  = &client.events( );
 			sources.m_actions = actions;
+
 			// a friend's coop invite, kept by the coop lobby.
 			sources.m_invite_card = &client.coop( ).m_coop_lobby.invite_card( );
 			return client.menus( ).m_menu.install( sources );

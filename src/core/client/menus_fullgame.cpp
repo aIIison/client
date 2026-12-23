@@ -1,26 +1,15 @@
 #include "menus_part.h"
 
-#include "config.h"
 #include "coop_part.h"
-#include "custom_actions/custom_actions.h"
-#include "custom_actions/custom_actions_page.h"
 #include "demos_part.h"
 #include "feature_table.h"
-#include "game_options/game_options_screen.h"
 #include "game_part.h"
-#include "hud/hud.h"
-#include "hud/hud_editor.h"
-#include "import/livesplit_import.h"
-#include "loading/boot_screen.h"
-#include "loading/loading_screen.h"
 #include "mod_loader.h"
 #include "os.h"
 #include "run_part.h"
-#include "settings/feature_settings.h"
 #include "shell.h"
 #include "text.h"
 #include "tools_part.h"
-#include "update_check/update_check.h"
 #include "version.h"
 
 #include <string>
@@ -48,6 +37,7 @@ namespace p2sr {
 					client.coop( ).m_match_lobby.host( map, lobby_mode_t::campaign );
 				return client.run( ).start_map( map, false );
 			}
+
 			return client.feature_active( feature_t::coop_lobby ) && client.coop( ).m_coop_lobby.open( map, category );
 		}
 

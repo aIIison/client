@@ -2,7 +2,6 @@
 
 #include "clock.h"
 #include "cm_maps.h"
-#include "config.h"
 #include "console.h"
 #include "coop_part.h"
 #include "core_start.h"
@@ -12,30 +11,13 @@
 #include "game_maps.h"
 #include "game_part.h"
 #include "game_state.h"
-#include "hud/hud.h"
-#include "hud/hud_editor.h"
-#include "import/livesplit_import.h"
-#include "import/sar_import_screen.h"
 #include "menus_part.h"
-#include "mod_loader.h"
-#include "modpacks/modpacks_page.h"
-#include "mods_screen.h"
-#include "practice/practice.h"
 #include "relaunch.h"
 #include "restart_cover.h"
 #include "run_part.h"
-#include "screen_input.h"
-#include "settings/settings_model.h"
 #include "settings_part.h"
-#include "triggers/trigger_tools.h"
-#include "triggers/triggers.h"
-#include "triggers/triggers_page.h"
 #include "ui.h"
 #include "ui_backend.h"
-#include "viewsnaps/viewsnaps.h"
-#include "viewsnaps/viewsnaps_page.h"
-#include "viewsnaps/viewsnaps_panel.h"
-#include "vulkan_layer.h"
 
 #include <cstddef>
 #include <cstdint>
@@ -134,6 +116,7 @@ namespace p2sr {
 			if( m_client->menus( ).m_cm.selected( ) >= 0 )
 				resume.m_chamber = cm_maps[ m_client->menus( ).m_cm.selected( ) ].m_file;
 		}
+
 		if( resume.m_player_count )
 			early_log( "[p2sr] restart: %u players on %s, the first at %.1f %.1f %.1f",
 			           static_cast< unsigned >( resume.m_player_count ), resume.m_map.c_str( ),
@@ -159,6 +142,7 @@ namespace p2sr {
 			m_switch_step = switch_step_t::fading;
 			return true;
 		}
+
 		m_switching.close( );
 		return launch_restart( instant, { } );
 	}
@@ -214,6 +198,7 @@ namespace p2sr {
 				std::filesystem::create_directories( std::filesystem::u8path( self.m_client->user_data( ) + "/cache" ),
 				                                     error );
 			}
+
 			self.m_switch_picture = self.m_client->user_data( ) + "/cache/restart_cover.bmp";
 			UiBackend::instance( ).request_capture( self.m_switch_picture.c_str( ), 0 );
 			self.m_switch_step    = switch_step_t::saving;
@@ -256,10 +241,12 @@ namespace p2sr {
 			if( !self.m_boot.showing( ) )
 				os::close_restart_cover( );
 		}
+
 		if( !self.m_resumed ) {
 			self.m_client->events( ).remove_listener< frame_event_t >( &resume_frame, client );
 			return;
 		}
+
 		if( event.m_state->m_loading || event.m_state->m_map[ 0 ] || !self.m_client->menus( ).m_menu.showing( ) )
 			return;
 		if( ++self.m_resume_frames < resume_delay_frames )
@@ -289,6 +276,7 @@ namespace p2sr {
 				m_client->menus( ).m_cm.select_chapter( cm::chapter_of( chamber ) );
 				m_client->menus( ).m_cm.select_chamber( index );
 			}
+
 			return true;
 		}
 
@@ -371,6 +359,7 @@ namespace p2sr {
 			placed = self.m_client->game( ).m_engine.teleport( static_cast< std::int32_t >( index ), &player.m_position,
 			                                                   &player.m_angles, &player.m_velocity );
 		}
+
 		if( !placed && allowed && ++self.m_resume_frames < place_frames )
 			return;
 

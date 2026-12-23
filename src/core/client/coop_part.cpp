@@ -1,28 +1,13 @@
 #include "coop_part.h"
 
-#include "boards/playback.h"
 #include "console.h"
-#include "demos/demo_commands.h"
-#include "demos/demos_screen.h"
-#include "demos/stamp_summary.h"
 #include "feature_table.h"
-#include "game_options/game_options_screen.h"
 #include "game_part.h"
 #include "game_state.h"
-#include "hud/hud_editor.h"
-#include "import/livesplit_import.h"
-#include "import/sar_import_screen.h"
-#include "loading/boot_screen.h"
-#include "loading/loading_screen.h"
 #include "menus_part.h"
-#include "modpacks/modpacks.h"
 #include "run_part.h"
-#include "settings/feature_settings.h"
-#include "shell.h"
 #include "text.h"
 #include "tools_part.h"
-#include "ui.h"
-#include "update_check/update_check.h"
 
 #include <cstdint>
 #include <cstdio>
@@ -135,6 +120,7 @@ namespace p2sr {
 	void CoopPart::connect_link( ) {
 		m_client->game( ).m_engine.set_coop_sync_listener( &coop::Link::sync_listener, &m_coop_link );
 		m_client->game( ).m_engine.set_coop_ask_listener( &coop::Link::ask_listener, &m_coop_link );
+
 		// the coop spawn fix talks to orange's client through the
 		// link, whether or not the link's own row is on.
 		coop_spawn_link_t spawn{ };
@@ -148,6 +134,7 @@ namespace p2sr {
 		m_coop_link.set_restart_listener( &partner_restarts, m_client );
 		m_coop_link.set_restart_answer_listener(
 		    member_callback< &Client::run, &RunPart::m_restart, &restart::Restart::host_answered >, m_client );
+
 		// a guest's bookmark: the host's practice tools move the
 		// guest's player, or say why not; the guest hears the answer.
 		m_coop_link.set_teleport_listener(

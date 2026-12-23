@@ -1,27 +1,12 @@
 #include "demos_part.h"
 
 #include "console.h"
-#include "coop/chat.h"
-#include "coop/coop_lobby_screen.h"
 #include "demos/stamp_summary.h"
-#include "game_options/game_options_screen.h"
 #include "game_part.h"
 #include "hud_part.h"
-#include "import/livesplit_import.h"
-#include "import/sar_import_screen.h"
-#include "loading/boot_screen.h"
-#include "loading/loading_screen.h"
 #include "menus_part.h"
 #include "mod_loader.h"
-#include "recorded_partner/recorded_partner.h"
-#include "recorded_partner/test_drive.h"
 #include "run_part.h"
-#include "triggers/trigger_tools.h"
-#include "ui.h"
-#include "update_check/update_check.h"
-#include "viewsnaps/viewsnaps.h"
-#include "viewsnaps/viewsnaps_panel.h"
-#include "vulkan_layer.h"
 
 #include <algorithm>
 #include <cstddef>
@@ -56,6 +41,7 @@ namespace p2sr {
 					console_print( "[p2sr] demo verify: no recorded demo\n" );
 					return;
 				}
+
 				file = newest.m_file;
 			}
 
@@ -70,6 +56,7 @@ namespace p2sr {
 				console_print( "[p2sr] demo verify: %s couldn't be read as a demo\n", path.c_str( ) );
 				return;
 			}
+
 			console_print( "[p2sr] demo verify: %s\n", path.c_str( ) );
 			demos::print_report(
 			    report, []( void*, const char* line ) { console_print( "[p2sr]   %s\n", line ); }, nullptr );
@@ -94,6 +81,7 @@ namespace p2sr {
 				               playback.paused( ) ? "paused" : "playing", playback.asking( ) ? "open" : "closed" );
 				return;
 			}
+
 			// the position a control went to (a seek lands on an aligned tick).
 			const bool done = g_client.demos( ).m_playback.command( command.Arg( 1 ), command.Arg( 2 ) );
 			if( done )
@@ -143,12 +131,14 @@ namespace p2sr {
 					paths.push_back( g_client.demos( ).m_demo_folder + "/" + demo->m_file );
 				return paths;
 			}
+
 			for( int index = 1; index < command.ArgC( ); ++index ) {
 				const std::filesystem::path file = std::filesystem::u8path( command.Arg( index ) );
 				paths.push_back( file.is_absolute( )
 				                     ? file.u8string( )
 				                     : ( std::filesystem::u8path( g_client.user_data( ) ) / file ).u8string( ) );
 			}
+
 			return paths;
 		}
 

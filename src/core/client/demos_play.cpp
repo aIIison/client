@@ -1,35 +1,14 @@
 #include "demos_part.h"
 
-#include "chat_takeover.h"
 #include "cm_maps.h"
-#include "coop/coop_lobby_screen.h"
-#include "coop/host_swap.h"
-#include "custom_actions/custom_actions_page.h"
 #include "demo_files/demo_positions.h"
 #include "demos/demo_timing.h"
-#include "display_format.h"
 #include "feature_table.h"
 #include "game_part.h"
 #include "hud_part.h"
-#include "import/livesplit_import.h"
-#include "loading/boot_screen.h"
-#include "loading/loading_screen.h"
-#include "match_lobby.h"
 #include "menus_part.h"
-#include "modpacks/modpacks.h"
-#include "modpacks/modpacks_page.h"
-#include "mods_screen.h"
-#include "recorded_partner/recorded_partner.h"
 #include "run_part.h"
-#include "settings/about_page.h"
-#include "settings/feature_settings.h"
-#include "settings/settings_model.h"
-#include "settings/settings_screen.h"
 #include "shell.h"
-#include "triggers/triggers.h"
-#include "update_check/update_check.h"
-#include "viewsnaps/viewsnaps.h"
-#include "vulkan_layer.h"
 
 #include <algorithm>
 #include <cstddef>
@@ -108,6 +87,7 @@ namespace p2sr {
 				demos[ demo ].m_ticks = bounds.m_times[ demo ].m_ticks;
 				demos[ demo ].m_split = timer.watched_split( demo );
 			}
+
 			current = watch.list_index( );
 			return count;
 		};

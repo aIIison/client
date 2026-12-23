@@ -1,40 +1,13 @@
 #include "coop_part.h"
 
-#include "boards/demo_watch.h"
-#include "boards/playback.h"
-#include "config.h"
-#include "custom_actions/custom_actions.h"
-#include "custom_actions/custom_actions_page.h"
-#include "demos/demo_stamps.h"
-#include "demos/demo_start.h"
-#include "demos/demos.h"
-#include "demos/demos_screen.h"
-#include "demos/engine_demo_player.h"
-#include "demos/engine_demo_recorder.h"
-#include "events.h"
 #include "feature_table.h"
-#include "fullgame/fullgame.h"
 #include "game_part.h"
 #include "game_state.h"
-#include "hud/hud_editor.h"
-#include "import/livesplit_import.h"
-#include "leaderboard_guard.h"
-#include "loading/boot_screen.h"
-#include "loading/loading_screen.h"
 #include "menus_part.h"
-#include "mod_loader.h"
-#include "run/ghost.h"
 #include "run/run_mode.h"
 #include "run/timer.h"
-#include "screen_input.h"
-#include "settings/feature_settings.h"
-#include "triggers/trigger_tools.h"
 #include "ui.h"
-#include "ui_backend.h"
 #include "update_check/update_check.h"
-#include "viewsnaps/viewsnaps.h"
-#include "viewsnaps/viewsnaps_panel.h"
-#include "vulkan_layer.h"
 
 #include <cstddef>
 #include <cstdint>
@@ -123,6 +96,7 @@ namespace p2sr {
 			partner_sources.m_sent_eye_angles =
 			    member_callback< &Client::game, &GamePart::m_engine, &EngineBridge::sent_eye_angles >;
 		}
+
 		partner_sources.m_game_root = &Client::game_root;
 		partner_sources.m_field =
 		    member_callback< &Client::game, &GamePart::m_engine, &EngineBridge::server_entity_field >;

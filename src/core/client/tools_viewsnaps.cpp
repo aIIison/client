@@ -1,38 +1,13 @@
 #include "tools_part.h"
 
-#include "boards/demo_watch.h"
-#include "boards/playback.h"
-#include "chat_takeover.h"
-#include "config.h"
-#include "coop/chat.h"
-#include "coop/coop_lobby_screen.h"
-#include "coop/host_swap.h"
-#include "demos/demo_commands.h"
-#include "demos/demo_start.h"
-#include "demos/demo_values.h"
-#include "demos/demos_screen.h"
-#include "demos/watched_run.h"
 #include "feature_table.h"
-#include "fullgame/fullgame.h"
 #include "game_part.h"
 #include "game_state.h"
 #include "hud_part.h"
-#include "import/livesplit_import.h"
-#include "import/sar_import_screen.h"
-#include "leaderboard_guard.h"
-#include "loading/boot_screen.h"
-#include "loading/loading_screen.h"
-#include "match_lobby.h"
 #include "menus_part.h"
-#include "modpacks/modpacks_page.h"
-#include "mods_screen.h"
-#include "recorded_partner/recorded_partner.h"
 #include "run/run_mode.h"
-#include "run/timer.h"
-#include "settings/settings_model.h"
 #include "settings_part.h"
 #include "ui.h"
-#include "ui_backend.h"
 
 #include <cstddef>
 #include <cstdint>
@@ -69,6 +44,7 @@ namespace p2sr {
 				game[ read * 2 ]     = x;
 				game[ read * 2 + 1 ] = y;
 			}
+
 			return mouse.divider_installed( );
 		}
 	}

@@ -1,41 +1,9 @@
 #include "hud_part.h"
 
-#include "boards/demo_watch.h"
 #include "boards/playback.h"
-#include "challenge_mode/cm_finish_screen.h"
-#include "challenge_mode/cm_screen.h"
 #include "console.h"
-#include "console/console.h"
-#include "coop/chat.h"
-#include "coop/coop_lobby_screen.h"
-#include "coop/host_swap.h"
-#include "custom_actions/custom_actions.h"
-#include "demos/demo_start.h"
-#include "demos/demos_screen.h"
-#include "fullgame/fullgame_screen.h"
-#include "game_options/game_options_screen.h"
 #include "game_part.h"
-#include "import/livesplit_import.h"
-#include "import/sar_import_screen.h"
-#include "leaderboard.h"
-#include "loading/boot_screen.h"
-#include "loading/loading_screen.h"
-#include "menus/menu_screen.h"
-#include "menus/pause_screen.h"
-#include "mod_loader.h"
-#include "modpacks/modpacks_page.h"
-#include "practice/practice.h"
-#include "practice/practice_screen.h"
-#include "run/preflight_screen.h"
-#include "settings/session_panel.h"
-#include "settings/settings_model.h"
 #include "text.h"
-#include "triggers/trigger_tools.h"
-#include "ui.h"
-#include "ui_backend.h"
-#include "update_check/update_check.h"
-#include "viewsnaps/viewsnaps.h"
-#include "viewsnaps/viewsnaps_panel.h"
 
 #include <cstddef>
 #include <cstdint>
@@ -71,6 +39,7 @@ namespace p2sr {
 					    "[p2sr] usage: p2sr_hud_edit drag <x> <y> <to x> <to y> [free], with the editor open\n" );
 					return;
 				}
+
 				editor.press( static_cast< float >( point[ 0 ] ), static_cast< float >( point[ 1 ] ) );
 				editor.move( static_cast< float >( point[ 2 ] ), static_cast< float >( point[ 3 ] ), free );
 				editor.release( static_cast< float >( point[ 2 ] ), static_cast< float >( point[ 3 ] ), free );

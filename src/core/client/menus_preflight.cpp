@@ -1,43 +1,15 @@
 #include "menus_part.h"
 
-#include "boards/demo_watch.h"
-#include "boards/playback.h"
 #include "config.h"
 #include "coop_part.h"
-#include "custom_actions/custom_actions.h"
-#include "custom_actions/custom_actions_page.h"
-#include "demos/demo_commands.h"
-#include "demos/demo_stamps.h"
-#include "demos/demos_screen.h"
-#include "events.h"
 #include "feature_table.h"
-#include "fullgame/fullgame_hud.h"
-#include "game_options/game_options_screen.h"
 #include "game_part.h"
 #include "game_state.h"
-#include "hud/crosshair.h"
-#include "hud/hud_editor.h"
-#include "import/livesplit_import.h"
-#include "import/sar_import_screen.h"
 #include "loading_part.h"
 #include "mods_part.h"
-#include "practice/practice.h"
 #include "run/rules.h"
 #include "run_part.h"
-#include "settings/about_page.h"
-#include "settings/feature_settings.h"
-#include "settings/settings_screen.h"
-#include "shell.h"
 #include "text.h"
-#include "triggers/trigger_tools.h"
-#include "triggers/triggers_page.h"
-#include "ui.h"
-#include "ui_backend.h"
-#include "update_check/update_check.h"
-#include "viewsnaps/viewsnap_hud.h"
-#include "viewsnaps/viewsnaps.h"
-#include "viewsnaps/viewsnaps_page.h"
-#include "viewsnaps/viewsnaps_panel.h"
 
 #include <cstddef>
 #include <cstdio>
@@ -64,7 +36,9 @@ namespace p2sr {
 					switched_on = switched_on || mod.m_enabled;
 				}
 			}
+
 			setup.m_mods_next_off = unverified && !switched_on;
+
 			// the modpack Run mode doesn't allow: its switch
 			// takes it out; its sounds go when the map ends.
 			const std::string& unapproved = client.run( ).m_run_mode.unapproved_modpack( );
@@ -74,6 +48,7 @@ namespace p2sr {
 			copy_text( setup.m_modpack, unapproved );
 			setup.m_modpacks_leaving = !unapproved.empty( ) && ( !client.mods( ).m_modpacks.enabled( ) || !on );
 			setup.m_development_on   = client.run( ).m_run_mode.development_on( );
+
 			// the host's client clears the session's cheat mark at a level start
 			// (clear_session_cheats); a host without it leaves it to its guest.
 			setup.m_session_marked = client.game_state( ).m_coop_role == coop_role_t::guest &&
@@ -104,6 +79,7 @@ namespace p2sr {
 					if( mod.m_loaded && mod.m_native && !mod.m_first_party && mod.m_switch != invalid_setting )
 						off = client.config( ).set_toggle( mod.m_switch, false ) || off;
 				}
+
 				return off;
 			}
 			case preflight::fix_t::modpacks_off: {
@@ -113,6 +89,7 @@ namespace p2sr {
 					if( pack.m_enabled && !modpacks::run_allowed( pack ) )
 						names.push_back( pack.m_name );
 				}
+
 				for( const std::string& name : names )
 					off = client.mods( ).m_modpacks.set_pack_enabled( name, false ) || off;
 				return off;

@@ -1,12 +1,8 @@
 #include "tools_part.h"
 
-#include "boards/playback.h"
 #include "command_arguments.h"
 #include "console.h"
-#include "demos/engine_demo_recorder.h"
-#include "game_options/game_options_screen.h"
 #include "game_part.h"
-#include "mod_loader.h"
 
 #include <algorithm>
 #include <cstring>

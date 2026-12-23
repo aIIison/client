@@ -1,49 +1,15 @@
 #include "coop_part.h"
 
-#include "boards/demo_watch.h"
-#include "boards/playback.h"
-#include "config.h"
-#include "custom_actions/custom_actions.h"
-#include "custom_actions/custom_actions_page.h"
-#include "demos/demo_commands.h"
-#include "demos/demos.h"
-#include "demos/demos_screen.h"
-#include "demos/engine_demo_recorder.h"
 #include "events.h"
 #include "feature_table.h"
-#include "fullgame/fullgame_hud.h"
-#include "game_options/game_options_screen.h"
 #include "game_part.h"
 #include "game_state.h"
-#include "hud/hud_editor.h"
-#include "import/livesplit_import.h"
-#include "import/sar_import_screen.h"
-#include "load_hooks.h"
-#include "loading/boot_screen.h"
-#include "loading/loading_screen.h"
 #include "menus_part.h"
 #include "mod_loader.h"
-#include "modpacks/modpacks.h"
-#include "modpacks/modpacks_page.h"
-#include "mods_screen.h"
 #include "run_part.h"
-#include "screen_input.h"
-#include "settings/about_page.h"
-#include "settings/feature_settings.h"
-#include "settings/settings_model.h"
-#include "settings/settings_screen.h"
 #include "text.h"
-#include "triggers/trigger_tools.h"
-#include "triggers/triggers.h"
-#include "triggers/triggers_page.h"
 #include "ui.h"
 #include "update_check/update_check.h"
-#include "viewsnaps/viewsnap_hud.h"
-#include "viewsnaps/viewsnaps.h"
-#include "viewsnaps/viewsnaps_base.h"
-#include "viewsnaps/viewsnaps_page.h"
-#include "viewsnaps/viewsnaps_panel.h"
-#include "vulkan_layer.h"
 
 #include <cstdint>
 
@@ -69,6 +35,7 @@ namespace p2sr {
 			actions.m_invites  = member_callback< &Client::coop, &CoopPart::m_match_lobby, &MatchLobby::invites >;
 			actions.m_avatar   = member_callback< &Client::coop, &CoopPart::m_match_lobby, &MatchLobby::avatar >;
 			actions.m_set_mode = member_callback< &Client::set_mode >;
+
 			// the progress reset: the game's own commands, the menu,
 			// and the coop link to a partner on the client.
 			actions.m_command   = member_callback< &Client::run_command >;
@@ -87,6 +54,7 @@ namespace p2sr {
 				                     &coop_lobby::CoopLobbyScreen::reset_by_host >,
 				    &client );
 			}
+
 			if( !client.coop( ).m_coop_lobby.install(
 			        { &client.ui( ), &client.events( ), &client.game_state( ), actions, &client.config( ) } ) )
 				return false;
@@ -96,9 +64,11 @@ namespace p2sr {
 			sources.m_context = &client;
 			sources.m_changed =
 			    member_callback< &Client::coop, &CoopPart::m_coop_lobby, &coop_lobby::CoopLobbyScreen::changed >;
+
 			// found out on the game thread: the row goes off, and p2sr_status says why.
 			sources.m_failed  = &Client::row_failed< feature_t::coop_lobby >;
 			sources.m_command = member_callback< &Client::run_command >;
+
 			// a partner gone takes the player back to the lobby; a
 			// host swap moves both players itself.
 			sources.m_disconnected = []( void* context, disconnect_reason_t reason, const lobby_state_t& before ) {
@@ -211,20 +181,20 @@ namespace p2sr {
 
 	// what the swap sees of the game each frame: a few fields, no allocation.
 	void CoopPart::host_swap_frame( void* context, const frame_event_t& event ) {
-		CoopPart&           client = static_cast< Client* >( context )->coop( );
-		const game_state_t& state  = *event.m_state;
-		const MatchLobby&   match  = client.m_match_lobby;
+		CoopPart&           self  = static_cast< Client* >( context )->coop( );
+		const game_state_t& state = *event.m_state;
+		const MatchLobby&   match = self.m_match_lobby;
 		coop::swap_frame_t  frame{ };
 		frame.m_role            = state.m_coop_role;
-		frame.m_partner         = client.m_client->game( ).m_engine.coop_partner( );
-		frame.m_protocol        = client.m_client->game( ).m_engine.coop_partner_protocol( );
-		frame.m_linked          = client.m_client->feature_active( feature_t::coop_link );
+		frame.m_partner         = self.m_client->game( ).m_engine.coop_partner( );
+		frame.m_protocol        = self.m_client->game( ).m_engine.coop_partner_protocol( );
+		frame.m_linked          = self.m_client->feature_active( feature_t::coop_link );
 		frame.m_partner_present = state.m_coop_role == coop_role_t::host && state.m_partner.m_known;
 		frame.m_at_menu         = !state.m_map[ 0 ] && !state.m_loading;
 		frame.m_map             = state.m_map;
 		frame.m_lobby           = match.connected( ) ? &match.state( ) : nullptr;
 		frame.m_frame_time      = event.m_frame_time;
-		client.m_host_swap.frame( frame );
+		self.m_host_swap.frame( frame );
 	}
 
 	// the client's chat: its own feed on the HUD and its own chat box,

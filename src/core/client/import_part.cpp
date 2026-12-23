@@ -1,48 +1,18 @@
 #include "import_part.h"
 
-#include "boards/playback.h"
 #include "config.h"
 #include "console.h"
-#include "coop/chat.h"
-#include "coop/coop_link.h"
-#include "coop/coop_lobby_screen.h"
-#include "coop/remote_view.h"
-#include "demos/demo_stamps.h"
 #include "demos/demos.h"
-#include "demos/demos_screen.h"
 #include "display_format.h"
 #include "events.h"
 #include "feature_table.h"
-#include "fullgame/fullgame.h"
-#include "fullgame/fullgame_hud.h"
 #include "game_part.h"
-#include "hud/crosshair.h"
-#include "hud/hud.h"
-#include "hud/hud_editor.h"
-#include "load_hooks.h"
-#include "loading/boot_screen.h"
-#include "loading/loading_screen.h"
-#include "loading/resume.h"
 #include "menus_part.h"
-#include "mod_loader.h"
-#include "modpacks/modpacks.h"
-#include "modpacks/modpacks_page.h"
-#include "mods_screen.h"
-#include "practice/practice.h"
-#include "recorded_partner/recorded_partner.h"
-#include "run/restart.h"
 #include "run/run_mode.h"
 #include "settings/settings_keys.h"
 #include "settings/settings_model.h"
 #include "settings_part.h"
-#include "triggers/trigger_tools.h"
-#include "triggers/triggers_page.h"
 #include "ui.h"
-#include "ui_backend.h"
-#include "viewsnaps/viewsnap_hud.h"
-#include "viewsnaps/viewsnaps.h"
-#include "viewsnaps/viewsnaps_page.h"
-#include "viewsnaps/viewsnaps_panel.h"
 
 #include <cstddef>
 #include <cstdint>
@@ -69,6 +39,7 @@ namespace p2sr {
 				self.events( ).remove_listener< frame_event_t >( &offer_import_frame, client );
 				return;
 			}
+
 			// the boards' own first import can take minutes; the offer doesn't wait for it.
 			if( !self.menus( ).m_menu.showing( ) )
 				return;
@@ -76,6 +47,7 @@ namespace p2sr {
 			const std::string    folder = ImportPart::cfg_folder( );
 			menu::import_offer_t offer;
 			offer.m_context = client;
+
 			// any SAR file found counts here, also the ones the import
 			// screen starts unchosen.
 			std::vector< sar_import::cfg_file_t > files = folder.empty( ) ? std::vector< sar_import::cfg_file_t >{ }
@@ -292,6 +264,7 @@ namespace p2sr {
 			keep_imported_binds( );
 			return;
 		}
+
 		if( verb == "undo" ) {
 			console_print( undo_import( ) ? "[p2sr] sar import: undone\n" : "[p2sr] sar import: nothing to undo\n" );
 			return;
@@ -306,6 +279,7 @@ namespace p2sr {
 			console_print( "[p2sr] sar import: bind %s: %s -> %s\n", key ? key : "?", change.m_before.c_str( ),
 			               change.m_what.c_str( ) );
 		}
+
 		for( const sar_import::setting_change_t& change : plan.m_settings )
 			console_print( "[p2sr] sar import: setting %s: %s -> %s\n", change.m_step.m_row.c_str( ),
 			               change.m_before.c_str( ), change.m_step.m_value.c_str( ) );
@@ -327,6 +301,7 @@ namespace p2sr {
 			console_print( "[p2sr] sar import: %s\n", error.c_str( ) );
 			return;
 		}
+
 		console_print(
 		    "[p2sr] sar import: applied %zu binds, %zu settings, %zu actions, %zu trigger files, %zu values by place\n",
 		    result.m_binds, result.m_settings, result.m_actions, result.m_triggers, result.m_places );

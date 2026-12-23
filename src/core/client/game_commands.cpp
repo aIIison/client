@@ -1,35 +1,11 @@
 #include "game_part.h"
 
-#include "challenge_mode/cm_screen.h"
 #include "config.h"
 #include "console.h"
-#include "console/console.h"
-#include "coop/chat.h"
-#include "custom_actions/custom_actions.h"
-#include "custom_actions/custom_actions_page.h"
 #include "demos_part.h"
-#include "fullgame/fullgame.h"
-#include "fullgame/fullgame_screen.h"
-#include "game_options/game_options_screen.h"
 #include "game_state.h"
-#include "hud/hud.h"
-#include "hud/hud_editor.h"
-#include "import/sar_import_screen.h"
 #include "loading_part.h"
-#include "match_lobby.h"
-#include "menus/menu_screen.h"
-#include "menus/pause_screen.h"
-#include "mod_loader.h"
-#include "modpacks/modpacks_page.h"
-#include "mods_screen.h"
-#include "practice/practice_screen.h"
-#include "recorded_partner/recorded_partner.h"
-#include "recorded_partner/test_drive.h"
-#include "run/ghost.h"
-#include "run/preflight_screen.h"
 #include "run/run_mode.h"
-#include "run/timer.h"
-#include "settings/feature_settings.h"
 #include "settings/settings_model.h"
 #include "tools_part.h"
 #include "ui_backend.h"
@@ -70,6 +46,7 @@ namespace p2sr {
 				console_print( "[p2sr] usage: p2sr_test_restart <runs|instant> [next script]\n" );
 				return;
 			}
+
 			g_client.loading( ).m_restart_script = command.ArgC( ) >= 3 ? command.Arg( 2 ) : "";
 			g_client.loading( ).restart_game( instant );
 		}
@@ -80,12 +57,14 @@ namespace p2sr {
 		// (tests/game/ghost_wr.cfg). letters, digits, - and _ only.
 		void P2SR_CDECL test_capture_command( const sdk::CCommand& command ) {
 			const char* name = command.Arg( 1 );
+
 			// a demo whose start is still being aligned hasn't
 			// started yet: its frames aren't the run's.
 			if( g_client.demos( ).m_demo_start.starting( ) ) {
 				console_print( "[p2sr] test capture: %s not saved, the demo's start is still being aligned\n", name );
 				return;
 			}
+
 			bool ok = name[ 0 ] != '\0' && std::strlen( name ) < 64;
 			for( const char* at = name; ok && *at; ++at )
 				ok = std::isalnum( static_cast< unsigned char >( *at ) ) || *at == '-' || *at == '_';
@@ -113,6 +92,7 @@ namespace p2sr {
 					               words[ 2 ].c_str( ) );
 					return;
 				}
+
 				char position[ 2 ][ 32 ];
 				std::snprintf( position[ 0 ], sizeof( position[ 0 ] ), "%.1f",
 				               x + std::strtof( words[ 3 ].c_str( ), nullptr ) );
@@ -121,12 +101,14 @@ namespace p2sr {
 				words.erase( words.begin( ) + 1, words.begin( ) + 5 );
 				words.insert( words.begin( ) + 1, { position[ 0 ], position[ 1 ] } );
 			}
+
 			std::vector< test_pointer_step_t > steps;
 			std::string                        error;
 			if( !parse_test_pointer( words, steps, error ) ) {
 				console_print( "[p2sr] test pointer: %s\n", error.c_str( ) );
 				return;
 			}
+
 			if( steps.front( ).m_kind == test_pointer_step_t::kind_t::glide && steps.front( ).m_screen.empty( ) )
 				console_print( "[p2sr] test pointer: glide to %.0f %.0f\n", steps.front( ).m_x, steps.front( ).m_y );
 			UiBackend::instance( ).queue_test_pointer( std::move( steps ) );
@@ -143,6 +125,7 @@ namespace p2sr {
 				console_print( "[p2sr] test record: stopping\n" );
 				return;
 			}
+
 			bool ok = name[ 0 ] != '\0' && std::strlen( name ) < 64;
 			for( const char* at = name; ok && *at; ++at )
 				ok = std::isalnum( static_cast< unsigned char >( *at ) ) || *at == '-' || *at == '_';
@@ -152,6 +135,7 @@ namespace p2sr {
 				console_print( "[p2sr] test record: %s isn't a name of letters, digits, - and _\n", name );
 				return;
 			}
+
 			const bool started = recorder.start( g_client.user_data( ) + "/logs/" + name, fps, seconds );
 			console_print( started ? "[p2sr] test record: logs/%s at %.0f fps\n"
 			                       : "[p2sr] test record: %s not started (a recording is still being written, "
@@ -191,6 +175,7 @@ namespace p2sr {
 						break;
 				}
 			}
+
 			if( command.ArgC( ) > 1 )
 				UiBackend::instance( ).request_probe( command.Arg( 1 ), command.Arg( 2 ) );
 		}
@@ -217,6 +202,7 @@ namespace p2sr {
 				if( !set )
 					console_print( "[p2sr] p2sr_latency_mode: %s isn't offered here\n", command.Arg( 1 ) );
 			}
+
 			// whether each row is on the Video page (its GPU has the path).
 			const auto shown = []( setting_id_t row ) {
 				const setting_info_t* info = g_client.config( ).info( row );

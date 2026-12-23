@@ -1,37 +1,14 @@
 #include "settings_part.h"
 
-#include "boards/boards.h"
-#include "challenge_mode/cm_finish_screen.h"
-#include "challenge_mode/cm_screen.h"
 #include "config.h"
-#include "console/console.h"
-#include "console_takeover.h"
-#include "coop/chat.h"
-#include "coop/remote_view.h"
 #include "demos_part.h"
 #include "events.h"
 #include "feature_table.h"
 #include "game_part.h"
 #include "game_state.h"
-#include "hud/hud.h"
-#include "load_hooks.h"
-#include "loading/resume.h"
-#include "menus/menu_screen.h"
-#include "menus/pause_screen.h"
-#include "modpacks/modpacks_page.h"
-#include "mods_screen.h"
-#include "practice/practice.h"
-#include "recorded_partner/test_drive.h"
 #include "run/rules.h"
-#include "run/timer.h"
-#include "screen_input.h"
 #include "settings/settings_keys.h"
-#include "settings/settings_model.h"
-#include "store.h"
-#include "triggers/trigger_tools.h"
 #include "triggers/triggers.h"
-#include "ui_backend.h"
-#include "viewsnaps/viewsnaps.h"
 
 #include <cstddef>
 #include <cstdint>
@@ -53,6 +30,7 @@ namespace p2sr {
 		void record_action( void* context, std::string_view command ) {
 			auto&       actions = *static_cast< actions_t* >( context );
 			std::string game_action;
+
 			// "+p2sr_action <id>", or the game's "-p2sr_action <id>" for it.
 			char part[ 64 ]{ };
 			std::snprintf( part, sizeof( part ), "+%.*s",
@@ -68,8 +46,10 @@ namespace p2sr {
 							game_action = command.front( ) == '+' ? step.m_row : "-" + step.m_row.substr( 1 );
 					}
 				}
+
 				command = game_action;
 			}
+
 			if( command.empty( ) || !run_mode::action_command( command ) )
 				return;
 			const std::string_view name = command.substr( 0, command.find( ' ' ) );
@@ -136,7 +116,7 @@ namespace p2sr {
 			self.m_placed_pending[ index ] = true;
 			self.m_placed_frames           = 0;
 			self.m_placed_waited           = 0;
-			self.m_client->events( ).add_listener< frame_event_t >( &placed_options_frame, &self );
+			self.m_client->events( ).add_listener< frame_event_t >( &placed_options_frame, client );
 			return;
 		}
 	}
@@ -153,12 +133,13 @@ namespace p2sr {
 			self.m_placed_frames = 0;
 			return;
 		}
+
 		if( ++self.m_placed_frames < placed_settle_frames )
 			return;
 
 		self.m_placed_waited = 0;
 
-		self.m_client->events( ).remove_listener< frame_event_t >( &placed_options_frame, &self );
+		self.m_client->events( ).remove_listener< frame_event_t >( &placed_options_frame, client );
 		for( std::size_t index = 0; index < game_options::kept_option_count; ++index ) {
 			char line[ 48 ]{ };
 			if( std::exchange( self.m_placed_pending[ index ], false ) &&
@@ -209,22 +190,22 @@ namespace p2sr {
 	}
 
 	void SettingsPart::held_keys_frame( void* context, const frame_event_t& event ) {
-		SettingsPart&                client = static_cast< Client* >( context )->settings( );
+		SettingsPart&                self = static_cast< Client* >( context )->settings( );
 		game_options::held_sources_t sources{ };
 		sources.m_binding = member_callback< &Client::game, &GamePart::m_engine, &EngineBridge::key_binding >;
 		sources.m_command = member_callback< &Client::run_command >;
-		sources.m_context = &client;
+		sources.m_context = context;
 
 		// keys run their binds only while the game, not a menu or the
 		// console, takes them: it isn't paused then.
 		const game_state_t& state  = *event.m_state;
-		const bool          stamps = client.m_client->mode( ) == run_mode_t::run &&
-		                    client.m_client->demos( ).m_demo_stamps.stamping( ) && state.m_map[ 0 ] != '\0' &&
+		const bool          stamps = self.m_client->mode( ) == run_mode_t::run &&
+		                    self.m_client->demos( ).m_demo_stamps.stamping( ) && state.m_map[ 0 ] != '\0' &&
 		                    !state.m_loading && !state.m_paused && !state.m_demo_playback;
-		client.m_client->game( ).m_engine.key_releases( ).take(
-		    [ &client, &sources, stamps ]( std::int32_t code, bool pressed ) {
+		self.m_client->game( ).m_engine.key_releases( ).take(
+		    [ &self, &sources, stamps ]( std::int32_t code, bool pressed ) {
 			    if( stamps )
-				    client.stamp_key( code, pressed );
+				    self.stamp_key( code, pressed );
 			    if( !pressed )
 				    game_options::release_key( sources, code );
 		    } );
@@ -240,6 +221,7 @@ namespace p2sr {
 			return;
 
 		actions_t actions{ m_client, { }, 0 };
+
 		// a command that runs an alias counts as the commands the alias runs.
 		struct bound_t {
 			EngineBridge*    m_engine;

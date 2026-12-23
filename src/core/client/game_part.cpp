@@ -1,43 +1,16 @@
 #include "game_part.h"
 
-#include "boards/boards.h"
 #include "callback.h"
-#include "challenge_mode/cm_screen.h"
-#include "chat_takeover.h"
-#include "config.h"
 #include "console.h"
-#include "console_takeover.h"
-#include "coop/coop_link.h"
-#include "coop/coop_lobby_screen.h"
-#include "coop/host_swap.h"
 #include "demos_part.h"
 #include "events.h"
 #include "feature_table.h"
-#include "fullgame/fullgame_screen.h"
 #include "game_state.h"
-#include "hud/crosshair.h"
-#include "hud/hud.h"
-#include "hud/hud_editor.h"
 #include "import_part.h"
-#include "leaderboard.h"
 #include "loading_part.h"
-#include "match_lobby.h"
-#include "menus/menu_screen.h"
-#include "menus/pause_screen.h"
-#include "mod_loader.h"
-#include "modpacks/modpacks.h"
-#include "pause_takeover.h"
-#include "practice/practice_screen.h"
-#include "recorded_partner/recorded_partner.h"
-#include "recorded_partner/test_drive.h"
-#include "run/preflight_screen.h"
 #include "run_part.h"
-#include "settings/session_panel.h"
-#include "settings/setting_binds.h"
-#include "settings/settings_model.h"
 #include "settings_part.h"
 #include "tools_part.h"
-#include "ui.h"
 #include "ui_backend.h"
 #include "vulkan_layer.h"
 
@@ -73,6 +46,7 @@ namespace p2sr {
 			if( fixes_row( index ) )
 				m_client->available( )[ index ] = m_fixes.available( static_cast< feature_t >( index ) );
 		}
+
 		for( std::size_t index = 0; index < m_fixes.problem_count( ); ++index )
 			m_client->require( false, m_fixes.problem( index ) );
 

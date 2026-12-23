@@ -1,48 +1,15 @@
 #include "game_part.h"
 
-#include "boards/boards.h"
 #include "bundled_dxvk.h"
-#include "challenge_mode/cm_screen.h"
 #include "config.h"
-#include "coop/coop_link.h"
-#include "coop/coop_lobby_screen.h"
-#include "coop/remote_view.h"
-#include "custom_actions/custom_actions_page.h"
-#include "demos/demo_stamps.h"
 #include "events.h"
 #include "feature_table.h"
-#include "fullgame/fullgame.h"
-#include "fullgame/fullgame_screen.h"
-#include "game_options/cvar_rows.h"
-#include "game_options/remembered_cvar.h"
-#include "hud/crosshair.h"
-#include "hud/hud_editor.h"
-#include "import/livesplit_import.h"
-#include "import/sar_import_screen.h"
-#include "leaderboard.h"
-#include "load_hooks.h"
-#include "match_lobby.h"
-#include "menus/menu_screen.h"
-#include "modpacks/modpacks_page.h"
-#include "mods_screen.h"
 #include "os.h"
 #include "platform_signatures.h"
-#include "recorded_partner/recorded_partner.h"
-#include "run/preflight_screen.h"
 #include "run/run_mode.h"
-#include "settings/feature_settings.h"
-#include "settings/settings_model.h"
-#include "settings/settings_screen.h"
-#include "startup_picture.h"
-#include "startup_stages.h"
-#include "triggers/trigger_tools.h"
-#include "triggers/triggers_page.h"
 #include "ui_backend.h"
 #include "update_check/update_check.h"
 #include "user_data.h"
-#include "viewsnaps/viewsnaps.h"
-#include "viewsnaps/viewsnaps_page.h"
-#include "viewsnaps/viewsnaps_panel.h"
 #include "vulkan_layer.h"
 #include "vulkan_layer_env.h"
 
@@ -88,47 +55,45 @@ namespace p2sr {
 
 	// the first frame, once.
 	void GamePart::attach_input( void* context, const frame_event_t& ) {
-		GamePart& client = static_cast< Client* >( context )->game( );
-		client.m_client->events( ).remove_listener< frame_event_t >( &attach_input, context );
-		client.m_render.attach_input( );
+		GamePart& self = static_cast< Client* >( context )->game( );
+		self.m_client->events( ).remove_listener< frame_event_t >( &attach_input, context );
+		self.m_render.attach_input( );
 	}
 
 	void GamePart::attach_display( void* context, const frame_event_t& ) {
-		GamePart& client = static_cast< Client* >( context )->game( );
-		if( !client.m_display.installed( ) && !client.m_display.install( client.m_engine.cvar( ) ) ) {
-			client.m_client->events( ).remove_listener< frame_event_t >( &attach_display, context );
-			client.m_client->require( false,
-			                          "display adjustments unavailable: the console or mat_monitorgamma and "
-			                          "mat_viewportscale weren't found; Brightness, Render scale and Intensity do "
-			                          "nothing under Vulkan" );
-			client.m_fixes.attach_display( nullptr );
+		GamePart& self = static_cast< Client* >( context )->game( );
+		if( !self.m_display.installed( ) && !self.m_display.install( self.m_engine.cvar( ) ) ) {
+			self.m_client->events( ).remove_listener< frame_event_t >( &attach_display, context );
+			self.m_client->require( false, "display adjustments unavailable: the console or mat_monitorgamma and "
+			                               "mat_viewportscale weren't found; Brightness, Render scale and Intensity do "
+			                               "nothing under Vulkan" );
+			self.m_fixes.attach_display( nullptr );
 			return;
 		}
 
 		// the render hook finds the device on its own thread; until then, try
 		// again next frame.
-		const render_state_t state = client.m_render.state( );
+		const render_state_t state = self.m_render.state( );
 		if( state == render_state_t::waiting_for_modules || state == render_state_t::waiting_for_device )
 			return;
 
-		client.m_client->events( ).remove_listener< frame_event_t >( &attach_display, context );
+		self.m_client->events( ).remove_listener< frame_event_t >( &attach_display, context );
 		portal2_modules_t modules;
 		modules.refresh( );
-		if( state != render_state_t::drawing || !client.m_display.attach( client.m_render.device( ), modules ) ) {
-			client.m_client->require( false,
-			                          "display adjustments unavailable: the D3D9 device's SetViewport couldn't be "
-			                          "hooked; Brightness in a window, Render scale and Intensity do nothing" );
-			client.m_fixes.attach_display( nullptr );
+		if( state != render_state_t::drawing || !self.m_display.attach( self.m_render.device( ), modules ) ) {
+			self.m_client->require( false, "display adjustments unavailable: the D3D9 device's SetViewport couldn't be "
+			                               "hooked; Brightness in a window, Render scale and Intensity do nothing" );
+			self.m_fixes.attach_display( nullptr );
 			return;
 		}
 
-		client.m_render.set_display( &client.m_display );
+		self.m_render.set_display( &self.m_display );
 
 		// the performance fixes get its hooks, as p2boost's Plugin hands them
 		// over.
-		client.m_fixes.attach_display( &client.m_display );
-		if( !client.m_display.viewport_commit_found( ) )
-			client.m_client->require(
+		self.m_fixes.attach_display( &self.m_display );
+		if( !self.m_display.viewport_commit_found( ) )
+			self.m_client->require(
 			    false,
 			    game::portal2_platform_signatures( ).viewport_commit_skip
 			        ? "display adjustments: shaderapivk's zero-size viewport skip didn't match; with Render scale "
@@ -138,10 +103,10 @@ namespace p2sr {
 	}
 
 	void GamePart::remove_display( void* context, const client_shutdown_event_t& ) {
-		GamePart& client = static_cast< Client* >( context )->game( );
-		client.m_fixes.release_display( );
-		client.m_render.set_display( nullptr );
-		client.m_display.remove( );
+		GamePart& self = static_cast< Client* >( context )->game( );
+		self.m_fixes.release_display( );
+		self.m_render.set_display( nullptr );
+		self.m_display.remove( );
 	}
 
 	// the bundled DXVK loads now or not at all: the engine, and the game's
@@ -190,6 +155,7 @@ namespace p2sr {
 				    "the client's Vulkan layer couldn't be put under DXVK in a game run as administrator" );
 				vulkan_layer( ).start_probe( );
 			}
+
 			return;
 		}
 

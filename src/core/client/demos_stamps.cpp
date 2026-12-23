@@ -1,31 +1,15 @@
 #include "demos_part.h"
 
-#include "boards/boards.h"
 #include "config.h"
-#include "coop/remote_view.h"
 #include "feature_table.h"
 #include "game_part.h"
 #include "hud/crosshair.h"
-#include "hud/hud.h"
-#include "hud/hud_editor.h"
-#include "import/livesplit_import.h"
-#include "import/sar_import_screen.h"
-#include "loading/loading_screen.h"
-#include "match_lobby.h"
-#include "menus/menu_screen.h"
-#include "menus/pause_screen.h"
 #include "mods_part.h"
 #include "os.h"
-#include "recorded_partner/test_drive.h"
 #include "run_part.h"
-#include "settings/settings_model.h"
 #include "settings_part.h"
 #include "text.h"
-#include "triggers/trigger_tools.h"
-#include "ui_backend.h"
 #include "version.h"
-#include "viewsnaps/viewsnaps_panel.h"
-#include "vulkan_layer.h"
 
 #include <cstddef>
 #include <cstring>
@@ -49,6 +33,7 @@ namespace p2sr {
 				state.m_features[ index ] = { client.feature( which ), client.feature_available( which ),
 				                              client.feature_active( which ) };
 			}
+
 			// the funnel row acts in a challenge mode run, as the rules allow.
 			demos::stamp_feature_t& funnel =
 			    state.m_features[ static_cast< std::size_t >( feature_t::funnel_into_portals ) ];
@@ -117,8 +102,10 @@ namespace p2sr {
 						files.push_back( { choice + "/" + file,
 						                   ( folder / std::filesystem::u8path( choice ) / file ).u8string( ) } );
 				}
+
 				return;
 			}
+
 			// a picture: "<choice>.png", the extension in any case.
 			std::error_code error;
 			for( std::filesystem::directory_iterator entry{ folder, error }, end; !error && entry != end;
@@ -130,6 +117,7 @@ namespace p2sr {
 					return;
 				}
 			}
+
 			files.push_back( { choice + ".png", ( folder / std::filesystem::u8path( choice + ".png" ) ).u8string( ) } );
 		}
 	}

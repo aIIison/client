@@ -1,32 +1,18 @@
 #include "client.h"
 
-#include "boards/boards.h"
 #include "callback.h"
-#include "challenge_mode/cm_screen.h"
-#include "console/console.h"
-#include "console_takeover.h"
 #include "coop_part.h"
 #include "demos_part.h"
-#include "display_format.h"
-#include "events.h"
 #include "feature_table.h"
-#include "fullgame/fullgame_screen.h"
 #include "game_part.h"
-#include "hud/crosshair.h"
 #include "hud/hud.h"
-#include "hud/hud_editor.h"
-#include "import/livesplit_import.h"
 #include "leaderboard.h"
 #include "loading_part.h"
 #include "mods_part.h"
-#include "pause_takeover.h"
-#include "run/preflight_screen.h"
 #include "run_part.h"
-#include "screen_input.h"
 #include "settings_part.h"
 #include "text.h"
 #include "tools_part.h"
-#include "ui.h"
 #include "ui_backend.h"
 #include "version.h"
 #include "vulkan_layer.h"
@@ -289,6 +275,7 @@ namespace p2sr {
 			describe_present_path(
 			    asked, client.game( ).m_engine.video_mode( width, height, windowed, borderless ) && borderless, path,
 			    sizeof( path ) );
+
 			// what the Vulkan presents use, through the client's layer.
 			const VulkanLayer& layer        = vulkan_layer( );
 			const bool         window_vsync = asked.m_windowed && client.game( ).m_mat_vsync &&
@@ -320,6 +307,7 @@ namespace p2sr {
 			// the viewsnaps' count divider on the game's mouse read (docs/viewsnaps-plan.md).
 			const RawMouse&     mouse   = client.game( ).m_fixes.raw_mouse( );
 			const CountDivider& divider = mouse.count_divider( );
+
 			// "set at read": the game's reads of the mouse before the divider was set.
 			const auto set_at = static_cast< unsigned long long >( mouse.divider_read( ) );
 			const auto reads  = static_cast< unsigned long long >( mouse.reads( ) );
@@ -373,6 +361,7 @@ namespace p2sr {
 				std::snprintf( line, sizeof( line ), "[p2sr]     - %s", error.c_str( ) );
 				print( context, line );
 			}
+
 			if( render_problem ) {
 				std::snprintf( line, sizeof( line ), "[p2sr]     - %s", render_problem );
 				print( context, line );
@@ -425,12 +414,14 @@ namespace p2sr {
 				print( context, line );
 				return;
 			}
+
 			const char* lock = settings( ).m_feature_settings.section_lock( static_cast< feature_t >( index ) );
 			if( lock ) {
 				std::snprintf( line, sizeof( line ), "[p2sr] %s: %s", feature_table[ index ].m_name, lock );
 				print( context, line );
 				return;
 			}
+
 			if( !set_feature( static_cast< feature_t >( index ), number ) ) {
 				std::snprintf( line, sizeof( line ), "[p2sr] %s is unavailable on this build",
 				               feature_table[ index ].m_name );

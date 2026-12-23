@@ -1,38 +1,12 @@
 #include "settings_part.h"
 
-#include "boards/boards.h"
-#include "boards/playback.h"
-#include "challenge_mode/cm_screen.h"
 #include "command_arguments.h"
 #include "config.h"
 #include "console.h"
-#include "console/console.h"
-#include "coop/remote_view.h"
-#include "coop/robot_switch.h"
-#include "demos/demo_commands.h"
-#include "demos/demos_screen.h"
-#include "demos/engine_demo_recorder.h"
 #include "game_part.h"
-#include "hud/hud.h"
-#include "hud/hud_editor.h"
-#include "import/sar_import_screen.h"
-#include "menus/menu_screen.h"
-#include "menus/pause_screen.h"
-#include "mod_loader.h"
-#include "modpacks/modpacks_page.h"
-#include "mods_screen.h"
-#include "practice/practice_screen.h"
-#include "recorded_partner/test_drive.h"
 #include "run/run_mode.h"
-#include "run/timer.h"
 #include "settings/setting_binds.h"
 #include "settings/settings_model.h"
-#include "triggers/trigger_tools.h"
-#include "triggers/triggers_page.h"
-#include "ui_backend.h"
-#include "viewsnaps/viewsnaps.h"
-#include "viewsnaps/viewsnaps_page.h"
-#include "viewsnaps/viewsnaps_panel.h"
 
 #include <cstddef>
 #include <cstdint>
@@ -103,6 +77,7 @@ namespace p2sr {
 			const auto        kind    = name[ 0 ] != '+' && name[ 0 ] != '-' ? settings::bind_kind_t::values
 			                            : second                             ? settings::bind_kind_t::hold_second
 			                                                                 : settings::bind_kind_t::hold_first;
+
 			// a locked row: one line at the press, nothing at the release.
 			if( const char* lock = g_client.settings( ).m_feature_settings.section_lock(
 			        g_client.config( ).find( command.Arg( 1 ) ) ) ) {
@@ -110,6 +85,7 @@ namespace p2sr {
 					console_print( "[p2sr] %s: %s: %s\n", name, command.Arg( 1 ), lock );
 				return;
 			}
+
 			settings::value_pair_t pair;
 			if( !settings::parse_value_pair(
 			        std::string{ command.Arg( 1 ) } + " " + command.Arg( 2 ) + " " + command.Arg( 3 ), pair ) ||
@@ -156,6 +132,7 @@ namespace p2sr {
 				console_print( "[p2sr] %s: give an action's number: %s <id>\n", name, custom_actions::press_command );
 				return;
 			}
+
 			switch( g_client.settings( ).m_custom_actions.press( id, pressed ) ) {
 			case custom_actions::pressed_t::applied:
 				console_detail( "[p2sr] custom action %u: set\n", id );
@@ -193,10 +170,12 @@ namespace p2sr {
 				if( !added.empty( ) )
 					exceptions.push_back( added.front( ).m_exceptions.front( ) );
 			}
+
 			if( !rows.placeable( setting ) || ( command.ArgC( ) >= 3 && !rows.set_places( setting, exceptions ) ) ) {
 				console_print( "[p2sr] by place: %s can't change by place like that\n", command.Arg( 1 ) );
 				return;
 			}
+
 			const setting_info_t& info = *g_client.config( ).info( setting );
 			std::string           list;
 			char                  item[ 96 ];

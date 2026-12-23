@@ -1,32 +1,15 @@
 #include "menus_part.h"
 
-#include "config.h"
 #include "console.h"
 #include "coop_part.h"
-#include "custom_actions/custom_actions.h"
-#include "custom_actions/custom_actions_page.h"
 #include "demos_part.h"
 #include "events.h"
 #include "feature_table.h"
 #include "game_part.h"
-#include "hud/hud.h"
-#include "hud/hud_editor.h"
-#include "import/livesplit_import.h"
-#include "load_hooks.h"
-#include "loading/boot_screen.h"
-#include "loading/loading_screen.h"
 #include "mod_loader.h"
 #include "run_part.h"
-#include "screen_input.h"
-#include "settings/feature_settings.h"
-#include "startup_stages.h"
-#include "triggers/triggers.h"
 #include "ui.h"
-#include "ui_backend.h"
 #include "update_check/update_check.h"
-#include "viewsnaps/viewsnaps.h"
-#include "viewsnaps/viewsnaps_base.h"
-#include "vulkan_layer.h"
 
 #include <cstdint>
 #include <string>
@@ -47,6 +30,7 @@ namespace p2sr {
 				client.set_mode( run_mode_t::practice );
 				return true;
 			}
+
 			// the chamber hosted for a Run-mode attempt: the check may come first.
 			return client.menus( ).m_preflight.start(
 			    { []( void* context, const char* target, const char* ) {

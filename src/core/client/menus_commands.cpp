@@ -1,52 +1,11 @@
 #include "menus_part.h"
 
-#include "boards/demo_watch.h"
-#include "boards/playback.h"
-#include "chat_takeover.h"
 #include "console.h"
-#include "coop/chat.h"
-#include "coop/coop_lobby_screen.h"
-#include "coop/host_swap.h"
-#include "custom_actions/custom_actions_page.h"
-#include "demos/demo_stamps.h"
-#include "demos/demo_start.h"
-#include "demos/demos.h"
-#include "demos/demos_screen.h"
-#include "demos/engine_demo_recorder.h"
 #include "feature_table.h"
-#include "fullgame/fullgame.h"
-#include "game_options/game_options_screen.h"
 #include "game_part.h"
-#include "hud/hud.h"
-#include "hud/hud_editor.h"
-#include "import/livesplit_import.h"
-#include "import/sar_import_screen.h"
-#include "leaderboard_guard.h"
-#include "load_hooks.h"
-#include "loading/boot_screen.h"
-#include "loading/loading_screen.h"
-#include "match_lobby.h"
-#include "mod_loader.h"
-#include "modpacks/modpacks_page.h"
-#include "mods_screen.h"
-#include "practice/practice.h"
 #include "run/run_mode.h"
-#include "run/timer.h"
 #include "screen_input.h"
-#include "settings/feature_settings.h"
-#include "settings/settings_model.h"
-#include "settings/settings_screen.h"
 #include "shell.h"
-#include "startup_stages.h"
-#include "text.h"
-#include "triggers/trigger_tools.h"
-#include "triggers/triggers.h"
-#include "triggers/triggers_page.h"
-#include "ui.h"
-#include "viewsnaps/viewsnaps.h"
-#include "viewsnaps/viewsnaps_base.h"
-#include "viewsnaps/viewsnaps_page.h"
-#include "viewsnaps/viewsnaps_panel.h"
 
 #include <cstddef>
 #include <cstdint>
@@ -68,6 +27,7 @@ namespace p2sr {
 					console_print( "[p2sr] board pictures: couldn't open the browser on %s\n", command.Arg( 1 ) );
 					return;
 				}
+
 				g_client.menus( ).m_cm.select_chamber( index );
 				g_client.menus( ).m_cm.panel( ).show_board( true );
 			}
@@ -90,6 +50,7 @@ namespace p2sr {
 					stranger_pictures += !is_friend && picture ? 1u : 0u;
 				}
 			}
+
 			console_print( "[p2sr] board pictures: %u rows, %u runners with a Steam id, %u friends (%u with a "
 			               "picture), %u others (%u with a picture)\n",
 			               static_cast< unsigned >( board.m_count ), known, friends, friend_pictures, known - friends,
@@ -107,6 +68,7 @@ namespace p2sr {
 
 		void P2SR_CDECL practice_start_command( const sdk::CCommand& command ) {
 			const char* map = command.Arg( 1 );
+
 			// cm or nocm sets the screen's Challenge mode switch first.
 			if( std::strcmp( command.Arg( 2 ), "cm" ) == 0 || std::strcmp( command.Arg( 2 ), "nocm" ) == 0 )
 				g_client.menus( ).m_practice.set_challenge( std::strcmp( command.Arg( 2 ), "cm" ) == 0 );
@@ -164,10 +126,12 @@ namespace p2sr {
 				else
 					screen.key( ui_key::escape );
 			}
+
 			for( std::size_t entry = 0; name[ 0 ] && entry < sizeof( names ) / sizeof( names[ 0 ] ); ++entry ) {
 				if( std::strcmp( name, names[ entry ] ) == 0 && g_client.menus( ).m_pause.showing( ) )
 					g_client.menus( ).m_pause.activate( static_cast< pause::entry_t >( entry ) );
 			}
+
 			console_print( "[p2sr] pause menu: %s, game %s, game ui %s, takeover %s\n",
 			               g_client.menus( ).m_pause.showing( ) ? "open" : "closed",
 			               g_client.game_state( ).m_paused ? "paused" : "running",
@@ -234,10 +198,12 @@ namespace p2sr {
 						character = character == '\n' ? '|' : character;
 					console_print( "[p2sr] console clipboard: %s\n", clipboard.c_str( ) );
 				}
+
 				// a clipboard without text before (empty, or a picture it
 				// can't hold on to) is left empty rather than with the test's text.
 				os::copy_text( had_text ? kept.c_str( ) : "" );
 			}
+
 			// the state as of the next frame's work, which runs a submitted line.
 			console.frame( );
 
@@ -251,6 +217,7 @@ namespace p2sr {
 			               console.suggestion_count( ) ? ", first " : "",
 			               console.suggestion_count( ) ? console.suggestions( )[ 0 ].m_name : "",
 			               console.history_size( ) );
+
 			// the three newest shown lines, oldest first; the state line above isn't among them yet.
 			for( std::size_t index = console.row_count( ) < 3 ? console.row_count( ) : 3; index > 0; --index )
 				console_print( "[p2sr] console line: %s\n", console.rows( )[ index - 1 ].m_text );

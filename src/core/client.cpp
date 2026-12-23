@@ -19,15 +19,10 @@
 #include "events.h"
 #include "feature_table.h"
 #include "os.h"
-#include "screen_input.h"
-#include "settings/settings_model.h"
 #include "store_schema.h"
 #include "text.h"
 #include "ui.h"
-#include "ui_backend.h"
 #include "user_data.h"
-#include "vulkan_layer.h"
-#include "vulkan_layer_env.h"
 
 #include <atomic>
 #include <cstddef>
@@ -162,6 +157,7 @@ namespace p2sr {
 			early_log( "[p2sr] settings: skipped %s", m_config.skipped( index ) );
 			m_errors.emplace_back( std::string{ "settings: skipped " } + m_config.skipped( index ) );
 		}
+
 		m_save_wait = 0.0f;
 
 		require( m_events.add_listener< frame_event_t >( &save_settings_frame, this ),
@@ -355,6 +351,7 @@ namespace p2sr {
 			    ( name[ 2 ] | 0x20 ) == 'n' )
 				return folder.parent_path( ).u8string( );
 		}
+
 		return { };
 	}
 
@@ -549,6 +546,7 @@ namespace p2sr {
 			if( fixes_row( index ) && feature_active( static_cast< feature_t >( index ) ) )
 				fixes[ index ] = m_features[ index ];
 		}
+
 		game( ).m_fixes.apply( fixes );
 	}
 

@@ -1,44 +1,25 @@
 #include "settings_part.h"
 
-#include "boards/demo_watch.h"
-#include "boards/playback.h"
 #include "clock.h"
 #include "config.h"
 #include "console.h"
 #include "coop_part.h"
-#include "demos/demo_commands.h"
 #include "demos/demos.h"
-#include "demos/demos_screen.h"
-#include "demos/engine_demo_recorder.h"
 #include "events.h"
 #include "feature_table.h"
-#include "fullgame/fullgame_hud.h"
 #include "game_part.h"
-#include "hud/hud.h"
-#include "hud/hud_editor.h"
-#include "import/livesplit_import.h"
-#include "import/sar_import_screen.h"
-#include "leaderboard_guard.h"
 #include "loading_part.h"
 #include "menus_part.h"
-#include "mod_loader.h"
-#include "modpacks/modpacks_page.h"
-#include "mods_screen.h"
 #include "os.h"
-#include "run/attempts.h"
 #include "run/run_mode.h"
-#include "run/timer.h"
-#include "screen_input.h"
 #include "settings/settings_keys.h"
 #include "settings/settings_layout.h"
 #include "settings/settings_model.h"
-#include "shell.h"
 #include "text.h"
 #include "tools_part.h"
 #include "ui.h"
 #include "ui_backend.h"
 #include "version.h"
-#include "viewsnaps/viewsnap_hud.h"
 
 #include <cstddef>
 #include <cstdint>
@@ -158,6 +139,7 @@ namespace p2sr {
 				client.coop( ).m_recorded_partner.stop( );
 				return;
 			}
+
 			if( !cm::coop_map( client.game_state( ).m_map ) ||
 			    !client.coop( ).start_partner( client.game_state( ).m_map ) )
 				client.ui( ).toast( "A recorded partner plays in a coop chamber with a board run", toast_t::info );
@@ -229,6 +211,7 @@ namespace p2sr {
 		    []( void* context, ui_sound_t sound, const char* file, float volume ) {
 			    auto&      client = *static_cast< Client* >( context );
 			    const bool played = client.game( ).m_engine.play_ui_sound( file, volume );
+
 			    // a game test reads the sounds from the console log.
 			    if( client.test_mode( ) )
 				    console_detail( "[p2sr] ui sound %s: %s at %.2f%s\n", ui_sound_name( sound ), file, volume,
@@ -342,18 +325,18 @@ namespace p2sr {
 	}
 
 	void SettingsPart::preload_frame( void* context, const frame_event_t& ) {
-		SettingsPart& client = static_cast< Client* >( context )->settings( );
-		if( client.m_client->feature_available( feature_t::main_menu ) && !client.m_client->menus( ).m_menu.showing( ) )
+		SettingsPart& self = static_cast< Client* >( context )->settings( );
+		if( self.m_client->feature_available( feature_t::main_menu ) && !self.m_client->menus( ).m_menu.showing( ) )
 			return;
 
-		client.m_client->events( ).remove_listener< frame_event_t >( &preload_frame, context );
+		self.m_client->events( ).remove_listener< frame_event_t >( &preload_frame, context );
 
 		// the game's values are there by now: the game options pages make
 		// their rows as they load, not when one first opens.
-		client.m_game_options.fill( );
+		self.m_game_options.fill( );
 		UiBackend::instance( ).preload( settings::SettingsScreen::screen_id );
-		for( std::size_t index = 0; index < client.m_settings.page_count( ); ++index )
-			UiBackend::instance( ).preload( client.m_settings.pages( )[ index ].m_screen );
+		for( std::size_t index = 0; index < self.m_settings.page_count( ); ++index )
+			UiBackend::instance( ).preload( self.m_settings.pages( )[ index ].m_screen );
 	}
 
 	void SettingsPart::install_about_page( ) {

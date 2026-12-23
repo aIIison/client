@@ -1,17 +1,11 @@
 #include "run_part.h"
 
-#include "boards/playback.h"
 #include "console.h"
-#include "coop/coop_link.h"
-#include "game_options/game_options_screen.h"
 #include "game_part.h"
 #include "hud_part.h"
 #include "menus_part.h"
 #include "mod_loader.h"
-#include "recorded_partner/test_drive.h"
 #include "text.h"
-#include "triggers/trigger_tools.h"
-#include "viewsnaps/viewsnaps.h"
 
 #include <cstdint>
 #include <cstring>
@@ -46,11 +40,13 @@ namespace p2sr {
 					return;
 				}
 			}
+
 			if( command.ArgC( ) > 1 &&
 			    !timer::compare_command( g_client.run( ).m_timer, command.Arg( 1 ), line, sizeof( line ) ) ) {
 				console_print( "%s\n", line );
 				return;
 			}
+
 			timer::format_comparison( g_client.run( ).m_timer, line, sizeof( line ) );
 			console_print( "%s\n", line );
 			if( timer::format_attempt_splits( g_client.run( ).m_timer, line, sizeof( line ) ) > 0 )

@@ -1,58 +1,12 @@
 #include "coop_part.h"
 
-#include "boards/boards.h"
-#include "boards/playback.h"
-#include "challenge_mode/cm_finish_screen.h"
-#include "challenge_mode/cm_screen.h"
 #include "console.h"
-#include "console/console.h"
-#include "console_takeover.h"
-#include "demos/demo_stamps.h"
-#include "demos/demos.h"
-#include "demos/demos_screen.h"
-#include "demos/engine_demo_recorder.h"
-#include "demos/stamp_summary.h"
 #include "feature_table.h"
-#include "fullgame/fullgame.h"
-#include "fullgame/fullgame_screen.h"
-#include "game_options/game_options_screen.h"
 #include "game_part.h"
-#include "hud/hud.h"
-#include "hud/hud_editor.h"
-#include "import/livesplit_import.h"
-#include "import/sar_import_screen.h"
-#include "leaderboard_guard.h"
-#include "load_hooks.h"
-#include "loading/boot_screen.h"
-#include "loading/loading_screen.h"
-#include "menus/menu_screen.h"
-#include "menus/pause_screen.h"
-#include "mod_loader.h"
-#include "mods_screen.h"
-#include "pause_takeover.h"
-#include "practice/practice.h"
-#include "practice/practice_screen.h"
-#include "run/preflight_screen.h"
-#include "run/restart.h"
 #include "run/run_mode.h"
-#include "run/timer.h"
 #include "screen_input.h"
-#include "settings/feature_settings.h"
-#include "settings/session_panel.h"
-#include "settings/setting_binds.h"
-#include "settings/settings_model.h"
 #include "shell.h"
-#include "startup_stages.h"
-#include "store.h"
 #include "text.h"
-#include "triggers/trigger_tools.h"
-#include "triggers/triggers.h"
-#include "ui.h"
-#include "viewsnaps/viewsnaps.h"
-#include "viewsnaps/viewsnaps_base.h"
-#include "viewsnaps/viewsnaps_page.h"
-#include "viewsnaps/viewsnaps_panel.h"
-#include "vulkan_layer.h"
 
 #include <cstddef>
 #include <cstdint>
@@ -96,12 +50,14 @@ namespace p2sr {
 				g_client.coop( ).m_test_drive.stop( );
 				return;
 			}
+
 			if( command.ArgC( ) < 3 || command.ArgC( ) > 5 || !parse_whole( command.Arg( 1 ), slot ) ||
 			    ( command.ArgC( ) >= 4 && ( !parse_whole( command.Arg( 3 ), ticks ) || ticks < 0 ) ) ) {
 				console_print( "[p2sr] usage: p2sr_test_drive <0|1> <demo file> [run ticks] [the other robot's "
 				               "demo file] | off\n" );
 				return;
 			}
+
 			// an absolute path stays as it is under /.
 			const auto in_data = []( const char* given ) {
 				return ( std::filesystem::u8path( g_client.user_data( ) ) / std::filesystem::u8path( given ) )
@@ -121,6 +77,7 @@ namespace p2sr {
 				console_print( "[p2sr] usage: p2sr_test_drive_hold <0|1> <ticks into the run> <ticks>\n" );
 				return;
 			}
+
 			g_client.coop( ).m_test_drive.hold( slot, into, ticks );
 		}
 
@@ -134,6 +91,7 @@ namespace p2sr {
 				console_print( "[p2sr] usage: p2sr_test_partner_hold <ticks into the run> <ticks>\n" );
 				return;
 			}
+
 			g_client.coop( ).m_recorded_partner.test_hold( into, ticks );
 		}
 
@@ -185,8 +143,10 @@ namespace p2sr {
 						character = character == '\n' ? '|' : character;
 					console_print( "[p2sr] chat clipboard: %s\n", clipboard.c_str( ) );
 				}
+
 				os::copy_text( had_text ? kept.c_str( ) : "" );
 			}
+
 			chat.frame( );
 
 			console_print( "[p2sr] chat: box %s%s, takeover %s, %zu kept, %zu in the feed, %llu shown, %llu by the "
@@ -199,6 +159,7 @@ namespace p2sr {
 			               static_cast< unsigned long long >( chat.judged( chat::verdict_t::client_rename ) ),
 			               static_cast< unsigned long long >( chat.judged( chat::verdict_t::sar_sync ) ),
 			               static_cast< unsigned long long >( g_client.coop( ).m_chat_takeover.stock_lines( ) ) );
+
 			// the three newest kept lines, oldest first, with who sent them.
 			const chat::History& history = chat.history( );
 			for( std::size_t index = history.size( ) > 3 ? history.size( ) - 3 : 0; index < history.size( ); ++index )
@@ -211,6 +172,7 @@ namespace p2sr {
 					console_print( "[p2sr] chat kept out (%s): %s\n", chat::verdict_name( verdict ),
 					               chat.last_kept_out( verdict ) );
 			}
+
 			for( const std::string& line : chat.sent( ) )
 				console_print( "[p2sr] chat sent: %s\n", line.c_str( ) );
 			std::size_t       start{ };
@@ -241,8 +203,10 @@ namespace p2sr {
 				console_print( g_client.coop( ).m_coop_lobby.primary( ) ? "[p2sr] coop lobby: started\n"
 				                                                        : "[p2sr] coop lobby: couldn't start\n" );
 			}
+
 			g_client.coop( ).m_match_lobby.print_status(
 			    []( void*, const char* line ) { console_print( "[p2sr] %s\n", line ); }, nullptr );
+
 			// the invite list: how many friends it lists and how many show their picture.
 			const coop_lobby::CoopLobbyScreen& lobby = g_client.coop( ).m_coop_lobby;
 			unsigned                           pictures{ };
@@ -265,10 +229,12 @@ namespace p2sr {
 				console_print( "[p2sr] Swap host isn't offered: %s\n", why );
 				return;
 			}
+
 			if( !swap.act( ) ) {
 				console_print( "[p2sr] Swap host: a swap is already under way\n" );
 				return;
 			}
+
 			coop::swap_view_t view{ };
 			swap.view( view );
 			console_print( "[p2sr] %s: %s\n", view.m_title, view.m_note );

@@ -1,55 +1,16 @@
 #include "loading_part.h"
 
-#include "boards/demo_watch.h"
-#include "boards/playback.h"
 #include "callback.h"
-#include "chat_takeover.h"
-#include "config.h"
 #include "console.h"
-#include "coop/chat.h"
-#include "coop/coop_link.h"
-#include "coop/coop_lobby_screen.h"
-#include "coop/host_swap.h"
 #include "core_start.h"
-#include "custom_actions/custom_actions_page.h"
-#include "demos/demo_stamps.h"
-#include "demos/demos.h"
-#include "demos/demos_screen.h"
 #include "display_format.h"
-#include "events.h"
 #include "feature_table.h"
-#include "fullgame/fullgame_hud.h"
-#include "game_options/game_options_screen.h"
 #include "game_part.h"
-#include "hud/crosshair.h"
-#include "hud/hud.h"
-#include "hud/hud_editor.h"
-#include "import/livesplit_import.h"
-#include "import/sar_import_screen.h"
 #include "loading/instant_launch.h"
-#include "match_lobby.h"
 #include "menus_part.h"
-#include "modpacks/modpacks.h"
-#include "modpacks/modpacks_page.h"
-#include "mods_screen.h"
-#include "recorded_partner/recorded_partner.h"
-#include "recorded_partner/test_drive.h"
 #include "restart_cover.h"
 #include "run_part.h"
-#include "settings/about_page.h"
-#include "settings/feature_settings.h"
-#include "settings/settings_screen.h"
-#include "triggers/trigger_tools.h"
-#include "triggers/triggers.h"
-#include "triggers/triggers_page.h"
-#include "ui.h"
 #include "ui_backend.h"
-#include "update_check/update_check.h"
-#include "viewsnaps/viewsnap_hud.h"
-#include "viewsnaps/viewsnaps.h"
-#include "viewsnaps/viewsnaps_page.h"
-#include "viewsnaps/viewsnaps_panel.h"
-#include "vulkan_layer.h"
 
 #include <algorithm>
 #include <cstddef>
@@ -121,6 +82,7 @@ namespace p2sr {
 			boot.m_presents      = []( void* context, bool enabled ) {
                 static_cast< Client* >( context )->game( ).m_render.set_load_presents( enabled );
 			};
+
 			// the menu, or the screen a restart went back to; a map a
 			// restart goes back to takes over with its load.
 			boot.m_ready = []( void* context ) {
@@ -129,6 +91,7 @@ namespace p2sr {
 				       ( client.menus( ).m_menu.showing( ) || !client.feature_active( feature_t::main_menu ) );
 			};
 			boot.m_closed = &boot_closed;
+
 			// a restart's cover hands its bar over and closes
 			// once this screen is on screen.
 			boot.m_cover_percent = []( void* ) { return os::restart_cover_percent( ); };
@@ -136,6 +99,7 @@ namespace p2sr {
                 os::close_restart_cover( );
                 early_log( "[p2sr] restart: the boot screen is on screen; the cover window closed" );
 			};
+
 			// every present the boot screen is on, for the frame-by-frame log.
 			UiBackend::instance( ).trace_presents( loading::BootScreen::screen_id );
 			return client.loading( ).m_boot.install(
@@ -147,6 +111,7 @@ namespace p2sr {
 		// a load starts: the loading screen covers it, or the stock one draws.
 		void load_started( void* context, const char* level, bool local_server ) {
 			auto& client = *static_cast< Client* >( context );
+
 			// a load straight from the start (a restart's map) takes
 			// over from the boot screen: the loading screen opens
 			// opaque on the same frame the boot screen fades under it.
@@ -185,6 +150,7 @@ namespace p2sr {
 			m_client->require_ui( feature_t::loading_screen, loading::BootScreen::document, &start_boot_screen );
 			if( m_boot.showing( ) && m_startup_stages.install( ) ) {
 				m_startup_stages.set_listener( &startup_stage, m_client );
+
 				// the game's startup picture, drawn before the UI's first
 				// frame, shows the boot screen's background and mark.
 				loading::startup_files_t files;
@@ -261,14 +227,14 @@ namespace p2sr {
 	// an engine start-up stage on the main thread: the startup
 	// picture's redirect and the boot screen's bar.
 	void LoadingPart::startup_stage( void* context, const char* stage ) {
-		LoadingPart& client = static_cast< Client* >( context )->loading( );
-		client.m_startup_picture.stage( stage );
-		client.m_boot.stage( stage );
+		LoadingPart& self = static_cast< Client* >( context )->loading( );
+		self.m_startup_picture.stage( stage );
+		self.m_boot.stage( stage );
 		if( std::strcmp( stage, "DrawStartupGraphic - Finish" ) == 0 )
 			early_log( "[p2sr] boot: startup picture: %u files the client's%s%s",
-			           static_cast< unsigned >( client.m_startup_picture.redirected( ) ),
-			           client.m_startup_picture.problem( ) ? "; " : "",
-			           client.m_startup_picture.problem( ) ? client.m_startup_picture.problem( ) : "" );
+			           static_cast< unsigned >( self.m_startup_picture.redirected( ) ),
+			           self.m_startup_picture.problem( ) ? "; " : "",
+			           self.m_startup_picture.problem( ) ? self.m_startup_picture.problem( ) : "" );
 	}
 
 	// once per load, at its end.
@@ -301,6 +267,7 @@ namespace p2sr {
                     frame.m_still ? "s" : "", frame.m_thread ? "*" : "" );
 				used += written > 0 ? static_cast< std::size_t >( written ) : 0;
 			}
+
 			early_log( "[p2sr] frames %s #%u: %s", what, static_cast< unsigned >( first ), line );
 		}
 	}
@@ -331,6 +298,7 @@ namespace p2sr {
 				                   static_cast< int >( sample.m_stage ) );
 				used += written > 0 ? static_cast< std::size_t >( written ) : 0;
 			}
+
 			early_log( "[p2sr] bar %s #%u: %s", what, static_cast< unsigned >( first ), line );
 		}
 	}
