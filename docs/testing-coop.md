@@ -71,7 +71,8 @@ Windows Firewall never asks and nothing is reachable from outside.
   that happen nearly every time.
 
 `tests/game/coop_savestates.ps1` uses all of this for a host's savestates (#1624): it runs its two scripts
-through `coop_test.ps1` and checks both consoles.
+through `coop_test.ps1` and checks both consoles. `tests/game/coop_string_tables.ps1` (#1625) does the same and
+compares the string tables and entities both games print.
 
 ## What it can't test
 

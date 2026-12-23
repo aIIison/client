@@ -73,6 +73,11 @@ namespace p2sr {
 			const savestates::kept_span_t* m_kept;     // what a load leaves as it is; null for nothing more
 		};
 
+		// frame_start( frame ) will run the waiting operation.
+		bool runs( const frame_t& frame ) const noexcept {
+			return m_pending && frame.m_in_map && !frame.m_refusal && !frame.m_hold && m_wait <= 1;
+		}
+
 		// the start of a frame. true when the waiting operation ran or was
 		// refused; result says how, and finish tells whoever asked once the
 		// bridge has caught up with it.
