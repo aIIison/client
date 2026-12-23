@@ -17,6 +17,7 @@
 #include "module.h"
 #include "os.h"
 #include "page_array.h"
+#include "paint_pool.h"
 #include "rtti.h"
 #include "segments.h"
 #include "snapshot_memory.h"
@@ -65,7 +66,7 @@ namespace p2sr::savestates {
 			return game::portal2_engine_signatures( );
 		}
 
-		// finish and pause the job pool and the async reads, so no job runs
+		// finish and pause the job pools and the async reads, so no job runs
 		// while memory is copied.
 		void quiesce( ) {
 			if( g_file_system ) {
@@ -77,9 +78,15 @@ namespace p2sr::savestates {
 				g_thread_pool->SuspendExecution( );
 				g_pool_suspended = true;
 			}
+
+			if( sdk::IThreadPool* const paint = paint_pool::held( ) )
+				paint->SuspendExecution( );
 		}
 
 		void resume( ) {
+			if( sdk::IThreadPool* const paint = paint_pool::held( ) )
+				paint->ResumeExecution( );
+
 			if( g_thread_pool && g_pool_suspended )
 				g_thread_pool->ResumeExecution( );
 
@@ -513,6 +520,11 @@ namespace p2sr::savestates {
 				free_buffers( slot );
 		}
 
+		void drop_all( ) {
+			for( std::size_t slot = 0; slot < slot_limit; ++slot )
+				release( slot, false );
+		}
+
 		// up to three, leaving a core to the game thread.
 		void start_copy_workers( ) {
 			const unsigned cores = std::max( std::thread::hardware_concurrency( ), 1u );
@@ -544,6 +556,9 @@ namespace p2sr::savestates {
 			g_thread_pool = find_thread_pool( vstdlib );
 			if( !g_thread_pool )
 				return "the engine's job pool wasn't found";
+
+			if( !paint_pool::find( ) )
+				return "the paint blobs' job pool wasn't found";
 
 			if( !engine.m_file_system )
 				return "the file system wasn't found";
@@ -610,6 +625,9 @@ namespace p2sr::savestates {
 		// the slot is empty.
 		slot_t& slot = g_slots[ index ];
 		release( index, true );
+
+		if( !paint_pool::hold( ) )
+			return fail( outcome, "the paint blobs' job pool couldn't be made" );
 
 		// 1) prepare, with the other threads running.
 		quiesce( );
@@ -710,9 +728,9 @@ namespace p2sr::savestates {
 			release( slot, false );
 	}
 
-	void drop_all( ) {
-		for( std::size_t slot = 0; slot < slot_limit; ++slot )
-			release( slot, false );
+	void shutdown( ) {
+		drop_all( );
+		paint_pool::release( );
 	}
 
 	void level_shutdown( ) {

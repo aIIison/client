@@ -200,8 +200,8 @@ namespace p2sr::instant_restart {
 		if( m_step == step_t::making )
 			end_making( );
 
-		// the level goes for good, unless its kept start is on the way. a later load of the map can't go back to it: in
-		// or out of challenge mode it is another level, and on maps with paint the game would hang.
+		// the level goes for good, unless its kept start is on the way. a later load of the map starts anew: in or out
+		// of challenge mode it is another level.
 		if( m_step == step_t::idle )
 			forget( );
 	}

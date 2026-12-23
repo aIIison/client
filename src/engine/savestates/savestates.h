@@ -91,7 +91,9 @@ namespace p2sr::savestates {
 	// slot holds a savestate of map.
 	bool saved( std::size_t slot, const char* map ) noexcept;
 	void drop( std::size_t slot );
-	void drop_all( );
+
+	// the game quits: every savestate goes, and what they kept of the game.
+	void shutdown( );
 
 	// for the game tests: from now on a new savestate finds no memory for it.
 	void test_without_memory( ) noexcept;

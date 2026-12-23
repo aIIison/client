@@ -59,6 +59,7 @@ list(APPEND P2SR_LIBRARY_SOURCES
   src/engine/savestates/guard_media.cpp
   src/engine/savestates/guard_steam.cpp
   src/engine/savestates/guards.cpp
+  src/engine/savestates/paint_pool.cpp
   src/engine/savestates/patches.cpp
   src/engine/savestates/patches_windows.cpp
   src/engine/savestates/patches_linux.cpp
