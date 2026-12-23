@@ -135,9 +135,9 @@ namespace p2sr {
 		const bool    named  = bridge && map && bridge->m_challenge_map[ 0 ];
 		if( named && std::strcmp( map, bridge->m_challenge_map ) == 0 ) {
 			if( ConVar* variable = bridge->m_commands.find_variable( "sv_bonus_challenge" ) ) {
-				ConVar* value    = variable->m_parent ? variable->m_parent : variable;
-				value->m_integer = bridge->m_challenge_at_init ? 1 : 0;
-				value->m_float   = bridge->m_challenge_at_init ? 1.0f : 0.0f;
+				ConVar* value   = variable->m_pParent ? variable->m_pParent : variable;
+				value->m_nValue = bridge->m_challenge_at_init ? 1 : 0;
+				value->m_fValue = bridge->m_challenge_at_init ? 1.0f : 0.0f;
 			}
 		}
 
@@ -197,15 +197,15 @@ namespace p2sr {
 			return;
 
 		constexpr float hurried_speed{ 10.0f };
-		ConVar*         value = m_timescale->m_parent ? m_timescale->m_parent : m_timescale;
+		ConVar*         value = m_timescale->m_pParent ? m_timescale->m_pParent : m_timescale;
 
 		if( on )
-			m_unhurried_speed = value->m_float;
+			m_unhurried_speed = value->m_fValue;
 
 		// one set meanwhile stays.
-		if( on || value->m_float == hurried_speed ) {
-			value->m_float   = on ? hurried_speed : m_unhurried_speed;
-			value->m_integer = static_cast< int >( value->m_float );
+		if( on || value->m_fValue == hurried_speed ) {
+			value->m_fValue = on ? hurried_speed : m_unhurried_speed;
+			value->m_nValue = static_cast< int >( value->m_fValue );
 		}
 
 		m_hurries = on;
