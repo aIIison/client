@@ -246,6 +246,7 @@ add_executable(p2sr_tests
   tests/test_trigger_editor.cpp
   tests/test_trigger_tools.cpp
   tests/test_restart.cpp
+  tests/test_instant_restart.cpp
   tests/test_practice.cpp
   tests/test_practice_saves.cpp
   tests/test_partner_logic.cpp

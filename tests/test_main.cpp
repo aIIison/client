@@ -42,6 +42,7 @@ namespace p2sr::tests {
 		    trigger_editor_tests,
 		    trigger_tools_tests,
 		    restart_tests,
+		    instant_restart_tests,
 		    practice_tests,
 		    practice_saves_tests,
 		    partner_logic_tests,

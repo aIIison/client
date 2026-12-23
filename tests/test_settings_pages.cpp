@@ -42,6 +42,7 @@ namespace p2sr::tests {
 		    "guest_bookmarks",
 		    "guest_savestates",
 		    "tool_instant_savestates",
+		    "instant_restart_lead",
 		    "tool_noclip",
 		    "tool_timescale",
 		    "practice_timescale",

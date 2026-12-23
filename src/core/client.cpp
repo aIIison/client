@@ -243,6 +243,7 @@ namespace p2sr {
 		tools( ).install_triggers( );
 		run( ).install_ghost( );
 		run( ).install_route_line( );
+		run( ).install_instant_restart( );
 		coop( ).install_link( );
 
 		// they hear a map load and a level start after everything above.

@@ -537,6 +537,14 @@ namespace p2sr {
 		m_update_due = now + std::min( m_context->GetNextUpdateDelay( ), m_hud_context->GetNextUpdateDelay( ) );
 	}
 
+	// the game's picture fades in from the shade over it.
+	void UiBackend::fade_shade( ) {
+		const double now = ui_clock( );
+		m_render->draw_shade( m_shade.opacity( now ) );
+
+		m_shaded = !m_shade.done( now );
+	}
+
 	// our pictures over the game's, back to front; true while a screen fades
 	// in over a still.
 	bool UiBackend::draw_layers( const world_frame_t& world, bool documents ) {
@@ -563,12 +571,14 @@ namespace p2sr {
 		}
 
 		// the documents, the HUD under the screens.
-		if( documents ) {
-			if( !still )
-				m_hud_context->Render( );
+		if( documents && !still )
+			m_hud_context->Render( );
 
+		if( m_shaded )
+			fade_shade( );
+
+		if( documents )
 			m_context->Render( );
-		}
 
 		return still;
 	}
@@ -614,7 +624,7 @@ namespace p2sr {
 		// the fast path: nothing queued and nothing on screen.
 		const bool has_commands = m_has_commands.load( std::memory_order_acquire );
 		const bool has_world    = m_screen_lines && m_screen_lines->pending( );
-		if( !has_commands && !has_world && !visible( ) && m_input.empty( ) )
+		if( !has_commands && !has_world && !visible( ) && !m_shaded && m_input.empty( ) )
 			return 0;
 
 		const std::unique_lock frame{ m_frame_mutex, std::try_to_lock };
@@ -638,7 +648,7 @@ namespace p2sr {
 		// is there anything to draw?
 		const world_frame_t world     = world_frame( );
 		const bool          documents = visible( );
-		if( !documents && world.empty( ) )
+		if( !documents && world.empty( ) && !m_shaded )
 			return 0;
 
 		// only a test run waiting for a capture times the frame.

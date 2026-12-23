@@ -54,6 +54,7 @@ namespace p2sr::settings {
 		// in Settings' order: the first section of a page carries its note (practice_sections).
 		constexpr owned_setting_t owned_settings[]{
 		    { instant_savestates_row, feature_t::savestates },
+		    { "instant_restart_lead", feature_t::instant_restart },
 		    { "tool_noclip", feature_t::noclip },
 		    { "tool_timescale", feature_t::timescale },
 		    { "practice_timescale", feature_t::timescale },

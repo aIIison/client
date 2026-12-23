@@ -243,6 +243,7 @@ namespace p2sr::crosshair {
 		    settings_added && m_listening &&
 		    events.add_listener< frame_event_t >( member_callback< &Crosshair::on_frame >, this ) &&
 		    events.add_listener< map_loaded_event_t >( member_callback< &Crosshair::on_map_loaded >, this ) &&
+		    events.add_listener< level_start_event_t >( member_callback< &Crosshair::on_level_start >, this ) &&
 		    events.add_listener< level_end_event_t >( member_callback< &Crosshair::on_level_end >, this );
 		m_installed = true;
 
@@ -454,6 +455,11 @@ namespace p2sr::crosshair {
 	}
 
 	void Crosshair::on_map_loaded( const map_loaded_event_t& ) {
+		m_in_map = true;
+	}
+
+	// an instant restart loads no map.
+	void Crosshair::on_level_start( const level_start_event_t& ) {
 		m_in_map = true;
 	}
 

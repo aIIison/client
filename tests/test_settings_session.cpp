@@ -259,14 +259,15 @@ namespace p2sr::tests {
 			const std::string run_solo = panel_shows( config, panel, { false, false, false, false } );
 			const std::string practice = panel_shows( config, panel, { true, false, false, false } );
 			const std::string hosting  = panel_shows( config, panel, { true, true, true, true } );
-			const bool contexts = run_solo.find( "Run:" ) == 0 && run_solo.find( "Savestates" ) == std::string::npos &&
-			                      run_solo.find( "EHM" ) == std::string::npos &&
-			                      practice.find( "Savestates and restarts:bookmark_slot,|Tools:" ) == 0 &&
-			                      practice.find( "guest_" ) == std::string::npos &&
-			                      hosting.find( "bookmark_slot,guest_bookmarks,guest_savestates," ) !=
-			                          std::string::npos &&
-			                      practice.find( "|Run:" ) != std::string::npos &&
-			                      practice.find( "|Entity handles (EHM):" ) != std::string::npos;
+			const bool        contexts =
+			    run_solo.find( "Run:" ) == 0 && run_solo.find( "Savestates" ) == std::string::npos &&
+			    run_solo.find( "EHM" ) == std::string::npos &&
+			    practice.find( "Savestates and restarts:bookmark_slot,feature_instant_restart,|Tools:" ) == 0 &&
+			    practice.find( "guest_" ) == std::string::npos &&
+			    hosting.find( "bookmark_slot,feature_instant_restart,guest_bookmarks,guest_savestates," ) !=
+			        std::string::npos &&
+			    practice.find( "|Run:" ) != std::string::npos &&
+			    practice.find( "|Entity handles (EHM):" ) != std::string::npos;
 
 			if( !contexts )
 				std::printf( "\n  run: %s\n  practice: %s\n  hosting: %s\n", run_solo.c_str( ), practice.c_str( ),

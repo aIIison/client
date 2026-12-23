@@ -23,6 +23,9 @@ namespace p2sr {
 		double         m_ms;     // the operation itself, in milliseconds
 		std::size_t    m_bytes;  // the savestate's memory
 		const char*    m_error;  // why it failed; empty on success
+
+		// it failed because its level went first.
+		bool m_level_gone{ };
 	};
 
 	using savestate_done_fn_t = void ( * )( void* context, const savestate_done_t& done );
@@ -47,7 +50,7 @@ namespace p2sr {
 		bool request( savestate_op_t op, std::size_t slot, savestate_done_fn_t done, void* context );
 
 		// the waiting operation, if there is one, doesn't run: done hears why.
-		void drop( const char* why );
+		void drop( const char* why, bool level_gone = false );
 
 		bool pending( ) const noexcept {
 			return m_pending;

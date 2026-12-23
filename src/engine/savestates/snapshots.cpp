@@ -238,8 +238,14 @@ namespace p2sr::savestates {
 
 		// ---- save steps ---------------------------------------------------------
 
+		// test_without_memory.
+		bool g_no_memory{ };
+
 		// a savestate is page-file backed: leave the system some memory of its own.
 		bool enough_memory( const slot_t& slot, std::size_t total ) {
+			if( g_no_memory )
+				return false;
+
 			if( total <= slot.m_store_size )
 				return true;
 
@@ -683,6 +689,10 @@ namespace p2sr::savestates {
 		outcome.m_ms    = elapsed_ms( started );
 
 		return true;
+	}
+
+	void test_without_memory( ) noexcept {
+		g_no_memory = true;
 	}
 
 	void drop( std::size_t slot ) {

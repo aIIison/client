@@ -57,6 +57,7 @@ namespace p2sr::tests {
 	test_table_t trigger_editor_tests( ) noexcept;
 	test_table_t trigger_tools_tests( ) noexcept;
 	test_table_t restart_tests( ) noexcept;
+	test_table_t instant_restart_tests( ) noexcept;
 	test_table_t practice_tests( ) noexcept;
 	test_table_t practice_saves_tests( ) noexcept;
 	test_table_t partner_logic_tests( ) noexcept;

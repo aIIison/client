@@ -211,7 +211,7 @@ the arrival elevator lets the player walk 20 units, the old one 38.
 | What holds the player | Input that ends it | Chambers | Ticks into the timer |
 |---|---|---|---|
 | Arrival elevator | `Trigger` on `*arrival_elevator-open` (`logic_relay`) | 37 | 186, in chapter 8 and sp_a4_finale1 172 (once 174) |
-| Old Aperture's lift | `Open` on `*entrance_lift_door*_movelinear` | 7 | 252; 216 in sp_a3_portal_intro, 402 in sp_a3_jump_intro |
+| Old Aperture's lift | `Open`, on some maps `open`, on `*entrance_lift_door*_movelinear` | 7 | 252; 216 in sp_a3_portal_intro, 402 in sp_a3_jump_intro |
 | A view that freezes the player | `Disable` on a `point_viewcontrol` | sp_a3_01 | 772 |
 | Nothing, single player | the spawn | 15 | 3 |
 | Nothing, coop | the spawn: both robots drop | 48 | 72, after the run's start |
@@ -231,6 +231,19 @@ the arrival elevator lets the player walk 20 units, the old one 38.
 - **How found:** the entity lumps of all 108 maps read from the `.bsp` files, then hidden runs over every one with
   `+forward` held (`tests/game/level_starts.ps1`): on no map did a held player get away before the input in the table.
 - **Confidence:** observed on Windows. The maps are the same on Linux.
+
+### A load in between
+
+On sp_a3_crazy_box a savestate from before the level loaded again (`restart_level`, or left and started again) hangs the
+game as it loads, the player's own slots too. sp_a1_intro4 has no paint and loads it fine. Open: instant restarts drop
+their kept start at every level's end instead (`src/features/run/instant_restart.cpp`), the player's slots stay.
+
+- **Where:** the main thread never leaves `client.dll` `0x10420ab0`, called from `CSectionBlobRenderer::EndTile`
+  (`0x10422dd0`), which draws the paint blobs. It waits for a tile's fragments to be drawn and calls `0x1041fd80`
+  ("Recycling fragments to draw to prevent deadlock") over and over.
+- **How found:** the hung thread's stack read twice in hidden runs, then REA on `client.dll` (`ev_82a958f27719`,
+  `ev_4794eb6dcc02`).
+- **Confidence:** the hang in 4 of 4 runs on Windows, the place in 2; why the fragments never come back isn't known.
 
 ### The wait at ten times the speed
 
@@ -252,7 +265,7 @@ Yes, as far as two normal starts agree with each other.
   start up to the door took 0.34 s at 60 frames a second and 0.29 s uncapped, instead of 3.1. The 8 coop starts, held 168
   to 494 ticks, took 0.6 to 1.4 s instead of 2.8 to 8.3.
 - **`sv_cheats` has to be on.** The engine heeds `host_timescale` only then. A map started for challenge mode begins
-  without it, so `hurry` does nothing there until the client turns it on. Solo Co-op has it on.
+  without it, so `hurry` sets the variable's value alone as well, which nobody is told, and puts it back with the speed.
 - **How found:** hidden runs with a script that printed the entities (`script_execute`) and `snd_dumpclientsounds`, with the
   inputs from `p2sr_debug_events 1`.
 - **Confidence:** observed on Windows.

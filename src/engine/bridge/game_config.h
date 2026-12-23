@@ -12,6 +12,9 @@
 #include <vector>
 
 namespace p2sr {
+	// these cvars, and the ones a level's restart keeps where a savestate's load doesn't.
+	std::vector< const char* > with_restart_variables( std::vector< const char* > names );
+
 	// the player's archived cvars and binds, which the game keeps in config.cfg and writes only as it quits
 	// (docs/re/loads.md, "The config writer"): written with the game's own writer when they changed, never with a
 	// value the client holds, and kept through a savestate's load. game thread only.

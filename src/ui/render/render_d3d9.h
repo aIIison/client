@@ -71,6 +71,9 @@ namespace p2sr {
 		bool begin_frame( std::int32_t width, std::int32_t height );
 		void end_frame( );
 
+		// between begin_frame and end_frame: the screens' dark background over everything drawn so far, this opaque.
+		void draw_shade( float opacity );
+
 		// the world overlay's triangles between begin_frame and end_frame, in back buffer pixels over everything: the
 		// texture (0 for none) modulated by their colours, m_u and m_v its coordinates. the vertices go through a
 		// buffer made once. clip: only inside that rect (a split-screen view); null for anywhere.
@@ -199,7 +202,7 @@ namespace p2sr {
 		void restore_scissor( );
 
 		// texture over the whole back buffer, one texel per pixel, modulated
-		// by colour, with the blending set now.
+		// by colour, with the blending set now. null: the colour alone.
 		void draw_texture_quad( IDirect3DTexture9* texture, D3DCOLOR colour );
 
 		// the back buffer's rect, and the overlap of two rects (zeros when they don't overlap).

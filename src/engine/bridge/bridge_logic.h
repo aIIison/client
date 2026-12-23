@@ -203,6 +203,11 @@ namespace p2sr {
 			return m_map;
 		}
 
+		// the map of the level that last shut down.
+		const char* previous_map( ) const noexcept {
+			return m_previous;
+		}
+
 		// between map_loaded and level_shutdown.
 		bool loaded( ) const noexcept {
 			return m_loaded;

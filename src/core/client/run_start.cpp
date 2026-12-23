@@ -108,7 +108,11 @@ namespace p2sr {
 
 	// -- restarting --
 
-	bool RunPart::request_restart( bool resume ) {
+	bool RunPart::request_restart( restart_t how ) {
+		// the key again, while the level goes back to its start.
+		if( m_instant_restart.busy( ) )
+			return true;
+
 		// nothing to restart: the restart says why, and nothing waits.
 		if( m_restart.plan( ).m_kind == restart::reset_kind_t::unavailable )
 			return m_restart.request( );
@@ -117,16 +121,26 @@ namespace p2sr {
 		preflight::start_t start{ };
 		start.m_context = m_client;
 
-		// from the pause menu, the game has to run first.
-		if( resume )
-			start.m_run = run_callback< &RunPart::resume_and_restart >;
-		else
+		switch( how ) {
+		case restart_t::quick:
 			start.m_run = run_callback< &RunPart::restart_now >;
+			break;
+		case restart_t::reload:
+			start.m_run = run_callback< &RunPart::reload_now >;
+			break;
+		case restart_t::resume_and_reload:
+			start.m_run = run_callback< &RunPart::resume_and_restart >;
+			break;
+		}
 
 		return m_client->menus( ).m_preflight.start( start );
 	}
 
 	bool RunPart::restart_now( const char*, const char* ) {
+		return m_restart.request_quick( );
+	}
+
+	bool RunPart::reload_now( const char*, const char* ) {
 		return m_restart.request( );
 	}
 

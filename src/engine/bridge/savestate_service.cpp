@@ -62,13 +62,13 @@ namespace p2sr {
 		return true;
 	}
 
-	void SavestateService::drop( const char* why ) {
+	void SavestateService::drop( const char* why, bool level_gone ) {
 		if( !m_pending )
 			return;
 
 		m_pending = false;
 		force_threading( false );
-		finish( savestate_done_t{ m_op, m_slot, false, 0.0, 0, why } );
+		finish( savestate_done_t{ m_op, m_slot, false, 0.0, 0, why, level_gone } );
 	}
 
 	bool SavestateService::frame_start( const frame_t& frame, savestate_done_t& result ) {
@@ -84,6 +84,8 @@ namespace p2sr {
 			result.m_bytes = 0;
 			result.m_error = frame.m_in_map ? frame.m_refusal : "it only works in a map";
 			m_pending      = false;
+
+			result.m_level_gone = !frame.m_in_map;
 			force_threading( false );
 
 			return true;
@@ -127,7 +129,7 @@ namespace p2sr {
 	}
 
 	void SavestateService::level_shutdown( ) {
-		drop( "the level changed" );
+		drop( "the level changed", true );
 
 		if( available( ) )
 			savestates::level_shutdown( );

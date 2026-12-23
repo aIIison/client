@@ -107,6 +107,10 @@ namespace p2sr::restart {
 		// make); null prints it only.
 		void ( *m_toast )( void* context, const char* text ){ };
 		void* m_toast_context{ };
+
+		// an instant restart (instant_restart.h): false when the level has to load. null: it always does.
+		bool ( *m_instant )( void* context ){ };
+		void* m_instant_context{ };
 	};
 
 	class Restart {
@@ -125,9 +129,11 @@ namespace p2sr::restart {
 			m_auto.store( enabled, std::memory_order_relaxed );
 		}
 
-		// p2sr_restart, the Restart key: restart the chamber, or the
-		// fullgame run out of challenge mode (plan_reset). false, with one
-		// line saying why, when it can't.
+		// p2sr_restart, the Restart key: as request( ), but a level goes back to its start without a load where it can.
+		bool request_quick( );
+
+		// load the chamber again, or the fullgame run out of challenge mode
+		// (plan_reset). false, with one line saying why, when it can't.
 		bool request( );
 
 		// what request( ) would do now; the pause menu names its entry by it.
@@ -157,6 +163,7 @@ namespace p2sr::restart {
 
 		void say_once( const char* why );
 		void arm( );
+		bool restart_quickly( );
 		bool restart_chamber( const char* command );
 		bool reset_run( const reset_plan_t& plan );
 		bool start_run( const char* map );

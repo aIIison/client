@@ -194,6 +194,7 @@ namespace p2sr::tests {
 			game_state_t               m_state{ };
 			std::vector< std::string > m_commands;
 			std::size_t                m_restarts{ };
+			std::size_t                m_told{ };
 			bool                       m_run_going{ };
 			const approved_pack_t*     m_approved_list{ };
 
@@ -204,6 +205,10 @@ namespace p2sr::tests {
 			static bool count_restart( void* context ) {
 				++static_cast< reload_rig_t* >( context )->m_restarts;
 				return true;
+			}
+
+			static void count_told( void* context ) {
+				++static_cast< reload_rig_t* >( context )->m_told;
 			}
 
 			static bool record_command( void* context, const char* command ) {
@@ -226,6 +231,9 @@ namespace p2sr::tests {
 				sources.m_restart       = &count_restart;
 				sources.m_run           = &record_command;
 				sources.m_run_going     = &run_going;
+
+				sources.m_changed         = &count_told;
+				sources.m_changed_context = this;
 
 				return m_config.load( folder ) && m_modpacks.install( sources );
 			}
@@ -684,12 +692,13 @@ namespace p2sr::tests {
 			ok = ok && rig.settle( ) && rig.m_modpacks.set_pack_enabled( "alpha", true ) && rig.settle( ) &&
 			     rig.reloads( ) == 1;
 
-			// a run goes: the watch's change waits, nothing restarts.
+			// a run goes: the watch's change waits, nothing restarts, and the client hears of it already.
 			rig.m_run_going = true;
+			rig.m_told      = 0;
 			ok              = ok && write_in( folder, "modpacks/alpha/materials/a.vtf", std::string( 200, 'b' ) );
 			rig.m_modpacks.reload_changed( );
 			const bool held = ok && rig.until_state( "Applies at the next load" ) && rig.m_modpacks.busy( ) &&
-			                  rig.reloads( ) == 1;
+			                  rig.reloads( ) == 1 && rig.m_told > 0;
 
 			// still waiting a while later, the run still going.
 			for( int frame = 0; frame < 30; ++frame )

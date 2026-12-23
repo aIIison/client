@@ -94,6 +94,8 @@ namespace p2sr::settings {
 	    { "savestate_slot", savestates_section, false },
 	    { "bookmark_slot", savestates_section, false },
 	    { instant_savestates_row, savestates_section, true },
+	    { "feature_instant_restart", savestates_section, true },
+	    { "instant_restart_lead", savestates_section, true, session_when::always, "feature_instant_restart" },
 	    { "guest_bookmarks", savestates_section, true, session_when::hosting },
 	    { "guest_savestates", savestates_section, true, session_when::hosting },
 

@@ -2,7 +2,7 @@
 
 #include <algorithm>
 
-// the renderer's pictures of the game's frame: the still a screen fades in over, and the blurred backdrop.
+// the renderer's pictures of the game's frame: the still a screen fades in over, its shade, and the blurred backdrop.
 namespace p2sr {
 	// -- the still --
 
@@ -76,6 +76,17 @@ namespace p2sr {
 		m_still_width  = 0;
 		m_still_height = 0;
 		m_still_ready  = false;
+	}
+
+	// -- the shade --
+
+	void D3d9RenderInterface::draw_shade( float opacity ) {
+		if( !m_in_frame )
+			return;
+
+		// #0E0F11.
+		const auto alpha = static_cast< std::uint32_t >( opacity * 255.0f );
+		draw_texture_quad( nullptr, line_colour( alpha << 24 | 0x0E0F11u ) );
 	}
 
 	// -- the backdrop --

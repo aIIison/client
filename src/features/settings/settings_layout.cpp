@@ -158,6 +158,8 @@ namespace p2sr::settings {
 
 		constexpr layout_row_t savestate_rows[]{
 		    { instant_savestates_row, { }, "Restart with instant savestates" },
+		    { "feature_instant_restart" },
+		    { "instant_restart_lead", slider },
 		};
 
 		constexpr layout_row_t tool_rows[]{
