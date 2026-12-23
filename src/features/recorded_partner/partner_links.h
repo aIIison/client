@@ -33,7 +33,7 @@ namespace p2sr::recorded_partner {
 	// tick (a hull's width).
 	inline constexpr float loiter_reach{ 32.0f };
 	// a runner this near (plus hull_half) its recorded place has got that
-	// far on its path (the wait before a sprayer press, #1531).
+	// far on its path (the wait before a sprayer press).
 	inline constexpr float path_reach{ 64.0f };
 	// a link blocked this many server ticks (10 s) says what it waits for.
 	inline constexpr std::int32_t cue_after{ 600 };
@@ -155,7 +155,7 @@ namespace p2sr::recorded_partner {
 	void build_links( replay_demo_t& demo, const demos::map_io_t* io, const demos::robot_track_t* runner,
 	                  const demos::robot_track_t* partner = nullptr );
 
-	// ---- shared with the partner's clock and its relations (partner_clock.cpp, partner_relations.cpp) ----
+	// ---- shared with the partner's clock and its relations (partner_clock.cpp, live_state.cpp, partner_relations.cpp) ----
 
 	// owner's portal up at tick nearest to at, within gate_reach; null for none.
 	const demos::gate_t* portal_near( const std::vector< demos::gate_t >& gates, std::int32_t owner, std::int32_t tick,

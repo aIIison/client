@@ -11,8 +11,8 @@
 
 namespace p2sr::recorded_partner {
 	namespace {
-		// the setting stores the partner's robot (its key's meaning since
-		// #797); its row reads from the player's side: You play Blue
+		// the setting stores the partner's robot (what its
+		// key says); its row reads from the player's side: You play Blue
 		// is a partner playing orange.
 		constexpr setting_choice_t robots[]{
 		    { "orange", "Blue (Atlas)" },

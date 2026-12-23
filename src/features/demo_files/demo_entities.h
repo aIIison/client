@@ -1,6 +1,7 @@
 #pragma once
 
 #include "demo_messages.h"
+#include "demo_reader.h"
 
 #include <cstddef>
 #include <cstdint>
@@ -151,6 +152,9 @@ namespace p2sr::demos {
 		// from, as the packets send only the props that differ from it.
 		// false when the frame can't be read.
 		bool read_string_tables( const std::uint8_t* body, std::size_t size );
+		// the tables, or the baselines, when that is what a frame holds; false
+		// when they can't be read.
+		bool read_table_frame( const frame_t& frame );
 		// a string table's creation or update in a packet or sign-on:
 		// a class whose first entity comes during the run (a dropper's cube)
 		// has its baseline added to the instancebaseline table then, after

@@ -198,70 +198,61 @@ namespace p2sr::demos {
 			std::reverse( places.begin( ), places.end( ) );
 		}
 
-		// after a packet: who took or let go of what, and where it went.
-		void take_packet( reading_t& reading ) {
-			if( reading.m_tick < 0 || reading.m_player <= 0 )
+		// the other player took an entity or let go of theirs.
+		void take_others( reading_t& reading, std::int32_t entity ) {
+			if( reading.m_others && !reading.m_others->empty( ) && reading.m_others->back( ).m_dropped < 0 )
+				reading.m_others->back( ).m_dropped = reading.m_tick;
+			if( entity <= players || static_cast< std::size_t >( entity ) >= max_entities )
+				return;
+			taken( reading, entity );
+			if( !reading.m_others )
 				return;
 
+			taken_t     other{ };
+			const char* class_name = reading.m_entities.entity_class( entity );
+			other.m_entity         = entity;
+			other.m_tick           = reading.m_tick;
+			other.m_dropped        = -1;
+			copy_text( other.m_class, sizeof( other.m_class ), class_name ? class_name : "" );
+			copy_text( other.m_name, sizeof( other.m_name ),
+			           reading.m_states[ static_cast< std::size_t >( entity ) ].m_name );
+			reading.m_others->push_back( other );
+		}
+
+		// the player's hands hold another entity than before, or none.
+		void take_own( reading_t& reading, std::int32_t entity ) {
 			std::vector< carried_t >& carried = *reading.m_carried;
-			for( std::int32_t player = 1; player <= players; ++player ) {
-				entity_state_t& state = reading.m_states[ static_cast< std::size_t >( player ) ];
-				if( !state.m_attached_changed )
-					continue;
-				state.m_attached_changed  = false;
-				const std::int32_t entity = state.m_attached;
-				if( state.m_was_attached != entity ) {
-					object_event( reading, state.m_was_attached, object_event_t::dropped );
-					object_event( reading, entity, object_event_t::held );
-					state.m_was_attached = entity;
-				}
-				if( player != reading.m_player ) {
-					if( reading.m_others && !reading.m_others->empty( ) && reading.m_others->back( ).m_dropped < 0 )
-						reading.m_others->back( ).m_dropped = reading.m_tick;
-					if( entity > players && static_cast< std::size_t >( entity ) < max_entities ) {
-						taken( reading, entity );
-						if( reading.m_others ) {
-							taken_t     other{ };
-							const char* class_name = reading.m_entities.entity_class( entity );
-							other.m_entity         = entity;
-							other.m_tick           = reading.m_tick;
-							other.m_dropped        = -1;
-							copy_text( other.m_class, sizeof( other.m_class ), class_name ? class_name : "" );
-							copy_text( other.m_name, sizeof( other.m_name ),
-							           reading.m_states[ static_cast< std::size_t >( entity ) ].m_name );
-							reading.m_others->push_back( other );
-						}
-					}
-					continue;
-				}
-
-				const std::int32_t held =
-				    reading.m_held >= 0 ? carried[ static_cast< std::size_t >( reading.m_held ) ].m_entity : -1;
-				if( entity == held )
-					continue;
-				if( reading.m_held >= 0 ) {
-					carried[ static_cast< std::size_t >( reading.m_held ) ].m_dropped = reading.m_tick;
-					reading.m_settling.push_back( static_cast< std::size_t >( reading.m_held ) );
-					reading.m_held = -1;
-				}
-				if( entity <= players || static_cast< std::size_t >( entity ) >= max_entities )
-					continue;
-				taken( reading, entity );
-				carried_t   picked{ };
-				const char* class_name = reading.m_entities.entity_class( entity );
-				picked.m_entity        = entity;
-				copy_text( picked.m_class, sizeof( picked.m_class ), class_name ? class_name : "" );
-				picked.m_picked = picked.m_held = reading.m_tick;
-				picked.m_dropped = picked.m_rest = -1;
-				picked.m_moved = reading.m_states[ static_cast< std::size_t >( entity ) ].m_last_moved;
-				copy_text( picked.m_name, sizeof( picked.m_name ),
-				           reading.m_states[ static_cast< std::size_t >( entity ) ].m_name );
-				coming( reading.m_states[ static_cast< std::size_t >( entity ) ], reading.m_tick, picked.m_coming );
-				reading.m_held = static_cast< std::int32_t >( carried.size( ) );
-				carried.push_back( std::move( picked ) );
-				add_point( reading, carried.back( ) );
+			const std::int32_t        held =
+                reading.m_held >= 0 ? carried[ static_cast< std::size_t >( reading.m_held ) ].m_entity : -1;
+			if( entity == held )
+				return;
+			if( reading.m_held >= 0 ) {
+				carried[ static_cast< std::size_t >( reading.m_held ) ].m_dropped = reading.m_tick;
+				reading.m_settling.push_back( static_cast< std::size_t >( reading.m_held ) );
+				reading.m_held = -1;
 			}
+			if( entity <= players || static_cast< std::size_t >( entity ) >= max_entities )
+				return;
 
+			taken( reading, entity );
+			const entity_state_t& state = reading.m_states[ static_cast< std::size_t >( entity ) ];
+			carried_t             picked{ };
+			const char*           class_name = reading.m_entities.entity_class( entity );
+			picked.m_entity                  = entity;
+			copy_text( picked.m_class, sizeof( picked.m_class ), class_name ? class_name : "" );
+			picked.m_picked = picked.m_held = reading.m_tick;
+			picked.m_dropped = picked.m_rest = -1;
+			picked.m_moved                   = state.m_last_moved;
+			copy_text( picked.m_name, sizeof( picked.m_name ), state.m_name );
+			coming( state, reading.m_tick, picked.m_coming );
+			reading.m_held = static_cast< std::int32_t >( carried.size( ) );
+			carried.push_back( std::move( picked ) );
+			add_point( reading, carried.back( ) );
+		}
+
+		// the path of what is in hand, and of what was dropped until it rests.
+		void follow_paths( reading_t& reading ) {
+			std::vector< carried_t >& carried = *reading.m_carried;
 			if( reading.m_held >= 0 ) {
 				carried_t&            in_hand = carried[ static_cast< std::size_t >( reading.m_held ) ];
 				const entity_state_t& state   = reading.m_states[ static_cast< std::size_t >( in_hand.m_entity ) ];
@@ -283,6 +274,10 @@ namespace p2sr::demos {
 				if( state.m_asleep || reading.m_tick - dropped.m_dropped >= longest_settle )
 					settle( reading, index );
 			}
+		}
+
+		// each entity's last places, for the way it came by when it is taken.
+		void keep_places( reading_t& reading ) {
 			for( std::size_t entity = 0; entity < max_entities; ++entity ) {
 				entity_state_t& state = reading.m_states[ entity ];
 				vector_t        at{ };
@@ -296,6 +291,41 @@ namespace p2sr::demos {
 					state.m_last_moved = reading.m_tick;
 				state.m_moved = state.m_asleep = false;
 			}
+		}
+
+		// after a packet: who took or let go of what, and where it went.
+		void take_packet( reading_t& reading ) {
+			if( reading.m_tick < 0 || reading.m_player <= 0 )
+				return;
+
+			for( std::int32_t player = 1; player <= players; ++player ) {
+				entity_state_t& state = reading.m_states[ static_cast< std::size_t >( player ) ];
+				if( !state.m_attached_changed )
+					continue;
+				state.m_attached_changed  = false;
+				const std::int32_t entity = state.m_attached;
+				if( state.m_was_attached != entity ) {
+					object_event( reading, state.m_was_attached, object_event_t::dropped );
+					object_event( reading, entity, object_event_t::held );
+					state.m_was_attached = entity;
+				}
+				if( player == reading.m_player )
+					take_own( reading, entity );
+				else
+					take_others( reading, entity );
+			}
+			follow_paths( reading );
+			keep_places( reading );
+		}
+
+		bool read_frame( reading_t& reading, const frame_t& frame ) {
+			reading.m_failed = !reading.m_entities.read_table_frame( frame );
+			if( frame.m_command == command_signon || frame.m_command == command_packet ) {
+				if( !walk_messages( frame.m_body, frame.m_body_size, &on_message, &reading ) )
+					reading.m_failed = true;
+				take_packet( reading );
+			}
+			return !reading.m_failed;
 		}
 	}
 
@@ -319,20 +349,8 @@ namespace p2sr::demos {
 
 		demo_header_t header{ };
 		const bool    walked = parse_header( bytes, size, header ) &&
-		                    walk_frames( bytes, size, header_size, false, [ & ]( const frame_t& frame ) {
-			                    if( frame.m_command == command_data_tables ) {
-				                    if( !reading->m_entities.read_tables( frame.m_body, frame.m_body_size ) )
-					                    reading->m_failed = true;
-			                    } else if( frame.m_command == command_string_table ) {
-				                    if( !reading->m_entities.read_string_tables( frame.m_body, frame.m_body_size ) )
-					                    reading->m_failed = true;
-			                    } else if( frame.m_command == command_signon || frame.m_command == command_packet ) {
-				                    if( !walk_messages( frame.m_body, frame.m_body_size, &on_message, reading.get( ) ) )
-					                    reading->m_failed = true;
-				                    take_packet( *reading );
-			                    }
-			                    return !reading->m_failed;
-		                    } );
+		                    walk_frames( bytes, size, header_size, false,
+		                                 [ & ]( const frame_t& frame ) { return read_frame( *reading, frame ); } );
 		if( !walked || reading->m_failed || reading->m_player < 0 ) {
 			carried.clear( );
 			if( others )

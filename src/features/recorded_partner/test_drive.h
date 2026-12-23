@@ -120,7 +120,7 @@ namespace p2sr::recorded_partner {
 		std::int32_t ( *m_partner_slot )( void* context );
 		bool ( *m_partner_clock )( void* context, const char* map, std::int32_t& run_start, std::int32_t& timer_seen,
 		                           std::int32_t& last_command );
-		// the game's root an adapting drive's links come from (adapt( ), #1499),
+		// the game's root an adapting drive's links come from (adapt( )),
 		// asked at each load, as the partner's (optional).
 		std::string ( *m_game_root )( );
 	};

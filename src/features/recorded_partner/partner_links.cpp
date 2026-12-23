@@ -610,8 +610,8 @@ namespace p2sr::recorded_partner {
 		// 1 before the partner's own press of a button that switched a gel
 		// link's sprayer on: the stream's portal the runner placed first,
 		// alone. the sprayer runs for a while only, so pressed before
-		// the runner got that far, its gel misses the pair for good (#1531:
-		// the map's timer stops it, 2.5 s after Propulsion Retrieval's press,
+		// the runner got that far, its gel misses the pair for good (the
+		// map's timer stops it, 2.5 s after Propulsion Retrieval's press,
 		// 1.3 s after Vault Entrance's; the recording's close is that timer).
 		// a sprayer that never stops needs no wait. when the recording's
 		// portal came after the block, an on-time runner would hold the

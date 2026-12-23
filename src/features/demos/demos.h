@@ -53,7 +53,7 @@ namespace p2sr::demos {
 	// how many ticks a demo plays: the header's count, or its last frame's
 	// tick when that is later: a demo that ended on a map change counts its
 	// stop on the next map's clock (negative in sar_autorecord's fullgame
-	// demos, #1475). only frames after the sign-on count: those carry the
+	// demos). only frames after the sign-on count: those carry the
 	// clock of the level or save the recording came from. a demo that
 	// pauses for good (setpause with no unpause after it, as a coop level's
 	// transition ends) plays to that tick: its paused tail goes by at once.
@@ -70,7 +70,7 @@ namespace p2sr::demos {
 	std::string attempt_stamp( std::int64_t unix_time, std::int32_t ticks,
 	                           float interval_per_tick = default_interval_per_tick );
 
-	// <map>_<attempt_stamp>.dem. Demos recorded before #282 are named "9.42"
+	// <map>_<attempt_stamp>.dem. Older demos are named "9.42"
 	// or "1-35.13" and still play: the playdemo line keeps the .dem.
 	std::string file_name( const char* map, std::int64_t unix_time, std::int32_t ticks,
 	                       float interval_per_tick = default_interval_per_tick );

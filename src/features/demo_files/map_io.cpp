@@ -110,77 +110,105 @@ namespace p2sr::demos {
 		           { -sp, sr * cp, cr * cp } } };
 	}
 
+	namespace {
+		// the entity lump: "key" "value" pairs between braces.
+		struct lump_reader_t {
+			const char* m_text;
+			std::size_t m_size;
+			std::size_t m_at;
+
+			// to the next quote, brace or the end.
+			void skip( ) noexcept {
+				while( !ended( ) && m_text[ m_at ] != '"' && m_text[ m_at ] != '{' && m_text[ m_at ] != '}' )
+					++m_at;
+			}
+
+			bool ended( ) const noexcept {
+				return m_at >= m_size || m_text[ m_at ] == '\0';
+			}
+
+			// the text in the quotes that open here.
+			bool quoted( std::string& out ) {
+				const std::size_t end =
+				    m_at + 1 < m_size
+				        ? static_cast< std::size_t >( std::find( m_text + m_at + 1, m_text + m_size, '"' ) - m_text )
+				        : m_size;
+				if( end >= m_size )
+					return false;
+				out.assign( m_text + m_at + 1, end - m_at - 1 );
+				m_at = end + 1;
+				return true;
+			}
+		};
+
+		// one key of an entity; its brush model goes to model.
+		void take_key( const std::string& key, const std::string& value, map_io_entity_t& entity, std::int32_t& model,
+		               std::vector< map_io_output_t >& outputs ) {
+			map_io_output_t output;
+			if( same( key, "classname" ) )
+				entity.m_class_name = value;
+			else if( same( key, "targetname" ) )
+				entity.m_target_name = value;
+			else if( same( key, "filtername" ) )
+				entity.m_filter = value;
+			else if( same( key, "origin" ) )
+				entity.m_origin = read_vector( value );
+			else if( same( key, "spawnflags" ) )
+				entity.m_spawnflags = std::atoi( value.c_str( ) );
+			else if( same( key, "StartDisabled" ) )
+				entity.m_start_disabled = std::atoi( value.c_str( ) ) != 0;
+			else if( same( key, "model" ) && value.size( ) > 1 && value[ 0 ] == '*' )
+				model = std::atoi( value.c_str( ) + 1 );
+			else if( key.size( ) > 2 && ( key[ 0 ] | 0x20 ) == 'o' && ( key[ 1 ] | 0x20 ) == 'n' &&
+			         read_output( key, value, output ) )
+				outputs.push_back( std::move( output ) );
+			else
+				entity.m_values.emplace_back( key, value );
+		}
+
+		// an entity's pairs, up to its closing brace; false when they break off.
+		bool read_entity( lump_reader_t& reader, map_io_entity_t& entity, std::int32_t& model,
+		                  std::vector< map_io_output_t >& outputs ) {
+			std::string key;
+			std::string value;
+			while( true ) {
+				reader.skip( );
+				if( reader.ended( ) )
+					return false;
+				if( reader.m_text[ reader.m_at ] == '}' ) {
+					++reader.m_at;
+					return true;
+				}
+				if( reader.m_text[ reader.m_at ] == '{' || !reader.quoted( key ) )
+					return false;
+				reader.skip( );
+				if( reader.m_at >= reader.m_size || reader.m_text[ reader.m_at ] != '"' || !reader.quoted( value ) )
+					return false;
+				take_key( key, value, entity, model, outputs );
+			}
+		}
+	}
+
 	bool parse_map_io( const char* text, std::size_t size, const std::vector< map_model_t >& models, map_io_t& map ) {
 		map.m_entities.clear( );
 		map.m_outputs.clear( );
 		if( !text )
 			return false;
 
-		// "key" "value" pairs between braces.
-		std::size_t at{ };
-		const auto  skip = [ & ]( ) {
-            while( at < size && text[ at ] != '"' && text[ at ] != '{' && text[ at ] != '}' && text[ at ] != '\0' )
-                ++at;
-		};
-		const auto quoted = [ & ]( std::string& out ) {
-			const std::size_t end =
-			    at + 1 < size ? static_cast< std::size_t >( std::find( text + at + 1, text + size, '"' ) - text )
-			                  : size;
-			if( end >= size )
-				return false;
-			out.assign( text + at + 1, end - at - 1 );
-			at = end + 1;
-			return true;
-		};
-
-		std::string key;
-		std::string value;
+		lump_reader_t reader{ text, size, 0 };
 		while( true ) {
-			skip( );
-			if( at >= size || text[ at ] == '\0' )
+			reader.skip( );
+			if( reader.ended( ) )
 				return true;
-			if( text[ at ] != '{' )
+			if( text[ reader.m_at ] != '{' )
 				return false;
-			++at;
+			++reader.m_at;
 
 			map_io_entity_t entity{ };
 			entity.m_first_output = map.m_outputs.size( );
 			std::int32_t model    = -1;
-			while( true ) {
-				skip( );
-				if( at >= size || text[ at ] == '\0' )
-					return false;
-				if( text[ at ] == '}' ) {
-					++at;
-					break;
-				}
-				if( text[ at ] == '{' || !quoted( key ) )
-					return false;
-				skip( );
-				if( at >= size || text[ at ] != '"' || !quoted( value ) )
-					return false;
-
-				map_io_output_t output;
-				if( same( key, "classname" ) )
-					entity.m_class_name = value;
-				else if( same( key, "targetname" ) )
-					entity.m_target_name = value;
-				else if( same( key, "filtername" ) )
-					entity.m_filter = value;
-				else if( same( key, "origin" ) )
-					entity.m_origin = read_vector( value );
-				else if( same( key, "spawnflags" ) )
-					entity.m_spawnflags = std::atoi( value.c_str( ) );
-				else if( same( key, "StartDisabled" ) )
-					entity.m_start_disabled = std::atoi( value.c_str( ) ) != 0;
-				else if( same( key, "model" ) && value.size( ) > 1 && value[ 0 ] == '*' )
-					model = std::atoi( value.c_str( ) + 1 );
-				else if( key.size( ) > 2 && ( key[ 0 ] | 0x20 ) == 'o' && ( key[ 1 ] | 0x20 ) == 'n' &&
-				         read_output( key, value, output ) )
-					map.m_outputs.push_back( std::move( output ) );
-				else
-					entity.m_values.emplace_back( key, value );
-			}
+			if( !read_entity( reader, entity, model, map.m_outputs ) )
+				return false;
 
 			if( model >= 0 && static_cast< std::size_t >( model ) < models.size( ) ) {
 				const std::string* angles = map_value( entity, "angles" );

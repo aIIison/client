@@ -244,6 +244,7 @@ namespace p2sr::demos {
 		m_sources         = sources;
 		m_folder          = sources.m_folder;
 		m_can_open_folder = sources.m_actions.m_open_folder != nullptr;
+
 		// the buffers are sized once here, so opening never grows them.
 		m_index.assign( max_listed, demo_t{ } );
 		m_sizes.assign( max_listed, missing_file );
@@ -263,35 +264,52 @@ namespace p2sr::demos {
 		if( m_model == invalid_model )
 			return false;
 
-		const auto text = [ & ]( const char* name, char* buffer, std::size_t size ) {
-			return ui.bind_text( m_model, name, buffer, size );
-		};
-		bool bound =
-		    m_badge.bind( ui, m_model ) && m_backdrop.bind( ui, m_model ) &&
-		    text( "subtitle", m_subtitle, sizeof( m_subtitle ) ) &&
-		    ui.bind_integer( m_model, "map_filter", &m_map_filter ) && text( "search", m_search, sizeof( m_search ) ) &&
-		    ui.bind_integer( m_model, "sort", &m_sort ) && ui.bind_toggle( m_model, "descending", &m_descending ) &&
-		    text( "rename_name", m_rename, sizeof( m_rename ) ) &&
-		    ui.bind_toggle( m_model, "rename_focus", &m_rename_focus ) &&
-		    ui.bind_toggle( m_model, "pbs_only", &m_pbs_only ) && ui.bind_integer( m_model, "total", &m_total ) &&
-		    ui.bind_integer( m_model, "selected", &m_selected ) && ui.bind_integer( m_model, "confirm", &m_confirm ) &&
-		    ui.bind_toggle( m_model, "can_open_folder", &m_can_open_folder ) &&
-		    text( "name", m_name, sizeof( m_name ) ) && text( "file", m_file, sizeof( m_file ) ) &&
-		    text( "category", m_category, sizeof( m_category ) ) && text( "time", m_time, sizeof( m_time ) ) &&
-		    text( "date", m_date, sizeof( m_date ) ) && text( "file_size", m_size, sizeof( m_size ) ) &&
-		    ui.bind_toggle( m_model, "pb", &m_pb ) && ui.bind_toggle( m_model, "missing", &m_missing ) &&
-		    ui.bind_integer( m_model, "stamp_verdict", &m_stamp.m_verdict ) &&
-		    text( "stamp_plugins", m_stamp.m_plugins, sizeof( m_stamp.m_plugins ) ) &&
-		    text( "stamp_client", m_stamp.m_client, sizeof( m_stamp.m_client ) ) &&
-		    text( "stamp_settings", m_stamp.m_settings, sizeof( m_stamp.m_settings ) ) &&
-		    text( "stamp_files", m_stamp.m_files, sizeof( m_stamp.m_files ) ) &&
-		    text( "stamp_timer", m_stamp.m_timer, sizeof( m_stamp.m_timer ) ) &&
-		    ui.bind_integer( m_model, "stamp_signed", &m_stamp.m_signed ) &&
-		    text( "stamp_signature", m_stamp.m_signature, sizeof( m_stamp.m_signature ) ) &&
-		    ui.bind_list( m_model, "rows", row_fields, sizeof( row_fields ) / sizeof( row_fields[ 0 ] ), m_rows.data( ),
-		                  sizeof( demo_row_t ), &m_row_count );
+		model_binder_t bind{ ui, m_model, this };
+		bind_values( bind );
+		bind_map_list( bind );
+		bind_events( bind );
+		m_installed = bind.m_bound && ui.add_screen( screen_id, document );
+		return m_installed;
+	}
 
-		// the map filter: a dropdown of every map with demos, All maps first.
+	void DemosScreen::bind_values( model_binder_t& bind ) {
+		bind.also( m_badge.bind( bind.m_ui, m_model ) );
+		bind.also( m_backdrop.bind( bind.m_ui, m_model ) );
+		bind.value( "subtitle", m_subtitle );
+		bind.value( "map_filter", m_map_filter );
+		bind.value( "search", m_search );
+		bind.value( "sort", m_sort );
+		bind.value( "descending", m_descending );
+		bind.value( "rename_name", m_rename );
+		bind.value( "rename_focus", m_rename_focus );
+		bind.value( "pbs_only", m_pbs_only );
+		bind.value( "total", m_total );
+		bind.value( "selected", m_selected );
+		bind.value( "confirm", m_confirm );
+		bind.value( "can_open_folder", m_can_open_folder );
+
+		// the selected demo's card, and its verification lines.
+		bind.value( "name", m_name );
+		bind.value( "file", m_file );
+		bind.value( "category", m_category );
+		bind.value( "time", m_time );
+		bind.value( "date", m_date );
+		bind.value( "file_size", m_size );
+		bind.value( "pb", m_pb );
+		bind.value( "missing", m_missing );
+		bind.value( "stamp_verdict", m_stamp.m_verdict );
+		bind.value( "stamp_plugins", m_stamp.m_plugins );
+		bind.value( "stamp_client", m_stamp.m_client );
+		bind.value( "stamp_settings", m_stamp.m_settings );
+		bind.value( "stamp_files", m_stamp.m_files );
+		bind.value( "stamp_timer", m_stamp.m_timer );
+		bind.value( "stamp_signed", m_stamp.m_signed );
+		bind.value( "stamp_signature", m_stamp.m_signature );
+		bind.list( "rows", row_fields, m_rows.data( ), m_row_count );
+	}
+
+	// the map filter: a dropdown of every map with demos, All maps first.
+	void DemosScreen::bind_map_list( model_binder_t& bind ) {
 		Dropdown::source_t maps{ };
 		maps.m_fill = []( void* context, std::int32_t, Dropdown& list ) {
 			const auto* screen = static_cast< DemosScreen* >( context );
@@ -308,78 +326,55 @@ namespace p2sr::demos {
 			static_cast< DemosScreen* >( context )->key( direction < 0 ? ui_key::left : ui_key::right );
 		};
 		maps.m_context = this;
-		bound          = bound &&
-		        ui.bind_list( m_model, "map_rows", map_row_fields,
-		                      sizeof( map_row_fields ) / sizeof( map_row_fields[ 0 ] ), &m_map_row, sizeof( map_row_t ),
-		                      &m_map_row_count ) &&
-		        m_map_list.bind( ui, m_model, maps );
+		bind.list( "map_rows", map_row_fields, &m_map_row, m_map_row_count );
+		bind.also( m_map_list.bind( bind.m_ui, m_model, maps ) );
+	}
 
-		const auto event = [ & ]( const char* name, ui_event_fn_t callback ) {
-			bound = bound && ui.bind_event( m_model, name, callback, this );
-		};
-		event( "pick", []( void* context, const char* const* arguments, std::size_t count ) {
-			std::int32_t index{ };
-			if( argument_number( arguments, count, index ) )
-				static_cast< DemosScreen* >( context )->select( index );
-		} );
-		event( "search", []( void* context, const char* const* arguments, std::size_t count ) {
+	void DemosScreen::bind_events( model_binder_t& bind ) {
+		bind.event< &DemosScreen::select >( "pick" );
+		bind.event( "search", []( void* context, const char* const* arguments, std::size_t count ) {
 			static_cast< DemosScreen* >( context )->search( count > 0 ? arguments[ 0 ] : "" );
 		} );
 		// the search field's focus: while it has it, letters are its own.
-		event( "searching", []( void* context, const char* const* arguments, std::size_t count ) {
+		bind.event( "searching", []( void* context, const char* const* arguments, std::size_t count ) {
 			std::int32_t focused{ };
 			static_cast< DemosScreen* >( context )->m_searching = argument_number( arguments, count, focused ) &&
 			                                                      focused != 0;
 		} );
-		event( "sort", []( void* context, const char* const* arguments, std::size_t count ) {
+		bind.event( "sort", []( void* context, const char* const* arguments, std::size_t count ) {
 			std::int32_t column{ };
 			if( argument_number( arguments, count, column ) && column >= 0 &&
 			    column < static_cast< std::int32_t >( sort_t::count ) )
 				static_cast< DemosScreen* >( context )->sort_by( static_cast< sort_t >( column ) );
 		} );
-		event( "rename", []( void* context, const char* const* arguments, std::size_t count ) {
+		bind.event( "rename", []( void* context, const char* const* arguments, std::size_t count ) {
 			static_cast< DemosScreen* >( context )->rename( count > 0 ? arguments[ 0 ] : "" );
 		} );
-		// the name field lost the focus: F2 can put it back.
-		event( "rename_left", []( void* context, const char* const*, std::size_t ) {
-			auto* screen = static_cast< DemosScreen* >( context );
-			if( screen->m_rename_focus ) {
-				screen->m_rename_focus = false;
-				screen->publish( );
-			}
-		} );
-		event( "pbs_only", []( void* context, const char* const* arguments, std::size_t count ) {
+		bind.event< &DemosScreen::leave_rename >( "rename_left" );
+		bind.event( "pbs_only", []( void* context, const char* const* arguments, std::size_t count ) {
 			std::int32_t on{ };
 			if( argument_number( arguments, count, on ) )
 				static_cast< DemosScreen* >( context )->set_pbs_only( on != 0 );
 		} );
-		event( "play", []( void* context, const char* const*, std::size_t ) {
-			static_cast< DemosScreen* >( context )->play( );
-		} );
-		event( "delete", []( void* context, const char* const*, std::size_t ) {
-			static_cast< DemosScreen* >( context )->request_delete( );
-		} );
-		event( "cancel", []( void* context, const char* const*, std::size_t ) {
-			static_cast< DemosScreen* >( context )->cancel_delete( );
-		} );
-		event( "folder", []( void* context, const char* const*, std::size_t ) {
-			static_cast< DemosScreen* >( context )->open_folder( );
-		} );
-		event( "back", []( void* context, const char* const*, std::size_t ) {
-			static_cast< DemosScreen* >( context )->close( );
-		} );
-		event( "key", []( void* context, const char* const* arguments, std::size_t count ) {
+		bind.event< &DemosScreen::play >( "play" );
+		bind.event< &DemosScreen::request_delete >( "delete" );
+		bind.event< &DemosScreen::cancel_delete >( "cancel" );
+		bind.event< &DemosScreen::open_folder >( "folder" );
+		bind.event< &DemosScreen::close >( "back" );
+		bind.event( "key", []( void* context, const char* const* arguments, std::size_t count ) {
 			std::int32_t key{ };
 			std::int32_t shift{ };
 			argument_number( arguments, count, shift, 1 );
 			if( argument_number( arguments, count, key ) )
 				static_cast< DemosScreen* >( context )->key( key, shift != 0 );
 		} );
+	}
 
-		bound       = bound && ui.add_screen( screen_id, document );
-		m_installed = bound;
-
-		return bound;
+	void DemosScreen::leave_rename( ) {
+		if( !m_rename_focus )
+			return;
+		m_rename_focus = false;
+		publish( );
 	}
 
 	void DemosScreen::remove( ) {

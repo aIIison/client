@@ -1,0 +1,118 @@
+#include "replay.h"
+
+#include <cmath>
+
+// portals as surfaces: whether one of ours serves for one of the run's, how far
+// beside it stands, and where another can be placed.
+namespace p2sr::recorded_partner {
+	namespace {
+		struct view_basis_t {
+			vector_t m_forward;
+			vector_t m_left;
+			vector_t m_up;
+		};
+
+		// a view's axes from its pitch and yaw (no roll).
+		view_basis_t view_basis( const vector_t& angles ) noexcept {
+			constexpr float radians = 0.017453292519943295f;
+			const float     pitch = angles.m_x * radians, yaw = angles.m_y * radians;
+			const float     cp = std::cos( pitch ), sp = std::sin( pitch ), cy = std::cos( yaw ), sy = std::sin( yaw );
+			return { { cp * cy, cp * sy, -sp }, { -sy, cy, 0.0f }, { sp * cy, sp * sy, cp } };
+		}
+
+		float dot( const vector_t& one, const vector_t& other ) noexcept {
+			return one.m_x * other.m_x + one.m_y * other.m_y + one.m_z * other.m_z;
+		}
+	}
+
+	std::int32_t portal_owner( robot_t robot ) noexcept {
+		return robot == robot_t::blue ? 1 : robot == robot_t::orange ? 2 : 0;
+	}
+
+	bool serves( const demos::gate_t& gate, const vector_t& position ) noexcept {
+		const view_basis_t axes = view_basis( gate.m_angles );
+		const vector_t     away{ position.m_x - gate.m_position.m_x, position.m_y - gate.m_position.m_y,
+                             position.m_z - gate.m_position.m_z };
+		return std::fabs( dot( away, axes.m_forward ) ) <= portal_surface_reach &&
+		       std::fabs( dot( away, axes.m_left ) ) < portal_width &&
+		       std::fabs( dot( away, axes.m_up ) ) < portal_height;
+	}
+
+	vector_t forward_of( const vector_t& angles ) noexcept {
+		return view_basis( angles ).m_forward;
+	}
+
+	std::array< vector_t, 9 > portal_spots( const vector_t& place, const vector_t& angles ) noexcept {
+		// a unit in from its edges.
+		constexpr float           across{ portal_width * 0.5f - 1.0f }, up{ portal_height * 0.5f - 1.0f };
+		const view_basis_t        axes = view_basis( angles );
+		std::array< vector_t, 9 > spots{ };
+		for( std::size_t index = 0; index < spots.size( ); ++index )
+			spots[ index ] =
+			    offset_by( offset_by( place, axes.m_left, across * ( static_cast< float >( index % 3 ) - 1.0f ) ),
+			               axes.m_up, up * ( static_cast< float >( index / 3 ) - 1.0f ) );
+		return spots;
+	}
+
+	bool place_clear( const demos::gate_t& gate, const std::vector< vector_t >& live,
+	                  const std::function< bool( const vector_t& ) >& usable, vector_t& place ) {
+		// a unit apart, so that rounding makes none of them touch.
+		constexpr float    apart_by{ 1.0f };
+		const view_basis_t axes = view_basis( gate.m_angles );
+		// on a floor or a ceiling the other is turned any way.
+		const bool  flat   = std::fabs( axes.m_forward.m_z ) >= 0.99f;
+		const float turned = std::hypot( portal_width, portal_height ) * 0.5f;
+		const float wide   = flat ? portal_width * 0.5f + turned : portal_width;
+		const float high   = flat ? portal_height * 0.5f + turned : portal_height;
+		const auto  clear  = [ & ]( const vector_t& at ) {
+            return std::none_of( live.begin( ), live.end( ), [ & ]( const vector_t& one ) {
+                const vector_t away = offset_by( one, at, -1.0f );
+                return std::fabs( dot( away, axes.m_forward ) ) <= portal_surface_reach &&
+                       std::fabs( dot( away, axes.m_left ) ) < wide && std::fabs( dot( away, axes.m_up ) ) < high;
+            } );
+		};
+		place = gate.m_position;
+		if( clear( place ) )
+			return true;
+		float best{ -1.0f };
+		for( const vector_t& one : live ) {
+			if( !serves( gate, one ) )
+				continue;
+			const vector_t away{ one.m_x - gate.m_position.m_x, one.m_y - gate.m_position.m_y,
+			                     one.m_z - gate.m_position.m_z };
+			for( const float side : { -1.0f, 1.0f } ) {
+				for( const bool across : { true, false } ) {
+					const vector_t& axis = across ? axes.m_left : axes.m_up;
+					const float     move = dot( away, axis ) + side * ( ( across ? wide : high ) + apart_by );
+					const vector_t  at   = offset_by( gate.m_position, axis, move );
+					if( ( best < 0.0f || std::fabs( move ) < best ) && clear( at ) && usable( at ) ) {
+						best  = std::fabs( move );
+						place = at;
+					}
+				}
+			}
+		}
+		return best >= 0.0f;
+	}
+
+	bool portal_shift( const demos::gate_t& gate, const vector_t& position, vector_t& shift ) noexcept {
+		shift = { };
+		if( serves( gate, position ) )
+			return true;
+		const view_basis_t axes = view_basis( gate.m_angles );
+		const vector_t     away{ position.m_x - gate.m_position.m_x, position.m_y - gate.m_position.m_y,
+                             position.m_z - gate.m_position.m_z };
+		const float        slope = std::fabs( axes.m_forward.m_z );
+		if( std::fabs( dot( away, axes.m_forward ) ) > portal_surface_reach )
+			return false;
+		if( slope >= 0.99f ) {
+			shift = { away.m_x, away.m_y, 0.0f };
+			return true;
+		}
+		if( slope > 0.01f || std::fabs( dot( away, axes.m_up ) ) >= portal_height )
+			return false;
+		const float along = dot( away, axes.m_left );
+		shift             = { axes.m_left.m_x * along, axes.m_left.m_y * along, 0.0f };
+		return true;
+	}
+}

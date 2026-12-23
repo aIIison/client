@@ -66,14 +66,11 @@ namespace p2sr::demos {
 		fix.m_first_tick = first_tick;
 	}
 
-	start_action_t start_fix_step( start_fix_t& fix, const start_frame_t& frame ) noexcept {
-		if( fix.m_phase == start_phase_t::off )
-			return start_action_t::none;
-
+	namespace {
 		// no playback: a load (the demo's own, a reload after a skip back,
 		// someone's seek back), or the demo stopped.
-		if( !frame.m_playing ) {
-			if( !frame.m_loading && ++fix.m_idle > ( fix.m_seen ? start_gap_frames : start_wait_frames ) ) {
+		start_action_t while_not_playing( start_fix_t& fix, bool loading ) noexcept {
+			if( !loading && ++fix.m_idle > ( fix.m_seen ? start_gap_frames : start_wait_frames ) ) {
 				const bool started = fix.m_again || fix.m_phase == start_phase_t::playing;
 				fix.m_phase        = start_phase_t::off;
 				return started ? start_action_t::none : start_action_t::abandon;
@@ -91,15 +88,7 @@ namespace p2sr::demos {
 			return start_action_t::none;
 		}
 
-		const std::int32_t moved = fix.m_last_tick < 0 ? 0 : frame.m_tick - fix.m_last_tick;
-		const bool         wrong = odd( frame.m_tick ) == odd( fix.m_first_tick );
-		fix.m_idle               = 0;
-		fix.m_seen               = true;
-		fix.m_still              = frame.m_tick == fix.m_last_tick ? fix.m_still + 1 : 0;
-		fix.m_last_tick          = frame.m_tick;
-
-		switch( fix.m_phase ) {
-		case start_phase_t::waiting:
+		start_action_t while_waiting( start_fix_t& fix, const start_frame_t& frame ) noexcept {
 			// someone's seek ahead takes the skip back's place.
 			if( frame.m_skipping ) {
 				fix.m_phase = start_phase_t::settling;
@@ -112,17 +101,13 @@ namespace p2sr::demos {
 				return start_action_t::skip;
 			}
 			return start_action_t::none;
+		}
 
-		case start_phase_t::skipping:
-			// the skip shows as a skip, or (more often) as a reload; one that
-			// shows neither is done too.
-			if( frame.m_skipping || ++fix.m_frames > start_reload_frames )
-				fix.m_phase = start_phase_t::settling;
-			return start_action_t::none;
-
-		case start_phase_t::playing:
+		// moved: the ticks since the last frame; wrong: on the first packet's
+		// parity, where the pairs are the wrong way round.
+		start_action_t while_playing( start_fix_t& fix, bool skipping, std::int32_t moved, bool wrong ) noexcept {
 			// a seek: most are over within a frame and only show as a jump.
-			if( frame.m_skipping || moved < 0 || moved > seek_jump ) {
+			if( skipping || moved < 0 || moved > seek_jump ) {
 				fix.m_tries = 0;
 				return start_action_t::none;
 			}
@@ -141,8 +126,10 @@ namespace p2sr::demos {
 				return start_action_t::realigned;
 			}
 			return start_action_t::none;
+		}
 
-		case start_phase_t::jumping:
+		start_action_t while_jumping( start_fix_t& fix, const start_frame_t& frame, std::int32_t moved,
+		                              bool wrong ) noexcept {
 			if( frame.m_skipping )
 				return start_action_t::none;
 			// on the target (a reload starts there, a skip ahead stops there):
@@ -164,9 +151,10 @@ namespace p2sr::demos {
 				return start_action_t::release;
 			}
 			return start_action_t::none;
+		}
 
-		case start_phase_t::settling:
-			if( frame.m_skipping )
+		start_action_t while_settling( start_fix_t& fix, bool skipping, bool wrong ) noexcept {
+			if( skipping )
 				return start_action_t::none;
 			// on the first packet's parity the pairs are the wrong way round:
 			// one tick on its own shifts them.
@@ -178,20 +166,21 @@ namespace p2sr::demos {
 			}
 			fix.m_phase = start_phase_t::playing;
 			return start_action_t::finish;
+		}
 
-		case start_phase_t::aligning:
+		start_action_t while_aligning( start_fix_t& fix, bool skipping, bool wrong ) noexcept {
 			++fix.m_frames;
 			// after the start, whether it helped shows once the demo runs on.
 			if( fix.m_again ) {
 				const std::uint32_t let_go = release_after[ ( fix.m_tries - 1 ) % std::size( release_after ) ];
-				if( !frame.m_skipping && fix.m_still < start_still_frames && fix.m_frames < start_hold_frames &&
+				if( !skipping && fix.m_still < start_still_frames && fix.m_frames < start_hold_frames &&
 				    ( let_go ? fix.m_frames < let_go : wrong ) )
 					return start_action_t::none;
 				fix.m_phase = start_phase_t::playing;
 				return start_action_t::release;
 			}
 			// a seek while held: back to normal ticks, then check again.
-			if( frame.m_skipping ) {
+			if( skipping ) {
 				fix.m_phase = start_phase_t::settling;
 				return start_action_t::release;
 			}
@@ -208,7 +197,39 @@ namespace p2sr::demos {
 				return start_action_t::unaligned;
 			}
 			return start_action_t::none;
+		}
+	}
 
+	start_action_t start_fix_step( start_fix_t& fix, const start_frame_t& frame ) noexcept {
+		if( fix.m_phase == start_phase_t::off )
+			return start_action_t::none;
+		if( !frame.m_playing )
+			return while_not_playing( fix, frame.m_loading );
+
+		const std::int32_t moved = fix.m_last_tick < 0 ? 0 : frame.m_tick - fix.m_last_tick;
+		const bool         wrong = odd( frame.m_tick ) == odd( fix.m_first_tick );
+		fix.m_idle               = 0;
+		fix.m_seen               = true;
+		fix.m_still              = frame.m_tick == fix.m_last_tick ? fix.m_still + 1 : 0;
+		fix.m_last_tick          = frame.m_tick;
+
+		switch( fix.m_phase ) {
+		case start_phase_t::waiting:
+			return while_waiting( fix, frame );
+		case start_phase_t::skipping:
+			// the skip shows as a skip, or (more often) as a reload; one that
+			// shows neither is done too.
+			if( frame.m_skipping || ++fix.m_frames > start_reload_frames )
+				fix.m_phase = start_phase_t::settling;
+			return start_action_t::none;
+		case start_phase_t::playing:
+			return while_playing( fix, frame.m_skipping, moved, wrong );
+		case start_phase_t::jumping:
+			return while_jumping( fix, frame, moved, wrong );
+		case start_phase_t::settling:
+			return while_settling( fix, frame.m_skipping, wrong );
+		case start_phase_t::aligning:
+			return while_aligning( fix, frame.m_skipping, wrong );
 		default:
 			return start_action_t::none;
 		}

@@ -6,6 +6,7 @@
 #include "events.h"
 #include "store.h"
 #include "ui.h"
+#include "ui_bind.h"
 #include "menus/screen_shared.h"
 #include "demos/stamp_summary.h"
 
@@ -241,6 +242,12 @@ namespace p2sr::demos {
 		}
 
 	private:
+		void bind_values( model_binder_t& bind );
+		void bind_map_list( model_binder_t& bind );
+		void bind_events( model_binder_t& bind );
+
+		// the name field lost the focus: F2 can put it back.
+		void leave_rename( );
 		void read_index( );
 		void build( );
 		void publish( );

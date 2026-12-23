@@ -60,6 +60,13 @@ namespace p2sr::demos {
 			bool         m_failed{ };
 
 			std::unordered_map< std::int32_t, std::int32_t > m_parents;  // every entity's moveparent, as an index
+
+			std::vector< demo_usercmd_t > m_commands;
+			std::int32_t                  m_command_ticks[ 2 ]{ };  // each slot's newest command's
+			std::vector< view_t >         m_views[ 2 ];
+			std::vector< std::int32_t >   m_view_ticks;                 // each packet's server tick, -1 without one
+			std::int32_t                  m_seen_until[ 2 ]{ -1, -1 };  // the last tick each player was in view on
+			bool                          m_seen[ 2 ]{ };
 		};
 
 		player_t* player_of( reading_t& reading, std::int32_t entity ) noexcept {
@@ -174,6 +181,133 @@ namespace p2sr::demos {
 			recording_t   m_recording;
 		};
 
+		void read_command( reading_t& reading, const frame_t& frame ) {
+			demo_usercmd_t command{ frame.m_tick, frame.m_slot, {} };
+			decode_usercmd( frame.m_body, frame.m_body_size, command.m_command );
+			if( frame.m_slot < 2 && command.m_command.m_tick > 0 )
+				reading.m_command_ticks[ frame.m_slot ] = command.m_command.m_tick;
+			if( frame.m_tick >= 0 )
+				reading.m_commands.push_back( command );
+		}
+
+		void read_views( reading_t& reading, const frame_t& frame ) {
+			for( std::size_t slot = 0; slot < command_infos; ++slot ) {
+				const std::uint8_t* info = frame.m_info + slot * command_info_bytes;
+				view_t              view{ };
+				std::memcpy( &view.m_position, info + info_origin, sizeof( view.m_position ) );
+				std::memcpy( &view.m_angles, info + info_angles, sizeof( view.m_angles ) );
+				view.m_command_tick = reading.m_command_ticks[ slot ];
+				reading.m_views[ slot ].push_back( view );
+			}
+			reading.m_view_ticks.push_back( reading.m_server_tick );
+		}
+
+		// a player as the packet's server tick left it, when it is in view.
+		void add_player( reading_t& reading, std::size_t index, robot_track_t& track ) {
+			const std::int32_t tick   = reading.m_server_tick;
+			player_t&          player = reading.m_players[ index ];
+			vector_t           position{ };
+			if( !player.m_in_view || !player.m_origin.position( position ) )
+				return;
+			if( player.m_split_xy )
+				position.m_z = player.m_height;
+
+			if( !track.m_gaps.empty( ) && track.m_gaps.back( ).m_to < 0 )
+				track.m_gaps.back( ).m_to = tick;
+			add_moment( track.m_moments, { tick,
+			                               position,
+			                               { player.m_pitch, player.m_yaw, 0.0f },
+			                               player.m_ducked || ( player.m_flags & flag_ducking ) != 0 } );
+
+			const char*        under  = reading.m_entities.entity_class( player.m_ground );
+			const std::int32_t ground = under && std::strcmp( under, "CPSCollisionEntity" ) == 0 ? 0 : player.m_ground;
+			if( track.m_grounds.empty( ) || track.m_grounds.back( ).m_entity != ground )
+				track.m_grounds.push_back( { tick, ground } );
+			add_parents( reading.m_parents, ground, track.m_parents );
+			if( track.m_funnels.empty( ) ? player.m_funnel >= 0 : track.m_funnels.back( ).m_entity != player.m_funnel )
+				track.m_funnels.push_back( { tick, player.m_funnel } );
+
+			if( player.m_trip )
+				track.m_trips.push_back( tick );
+			player.m_trip = false;
+			if( player.m_died )
+				track.m_deaths.push_back( tick );
+			player.m_died                 = false;
+			reading.m_seen[ index ]       = true;
+			reading.m_seen_until[ index ] = tick;
+		}
+
+		void read_packet( reading_t& reading, const frame_t& frame, both_t& both ) {
+			reading.m_server_tick = -1;
+			if( !walk_messages( frame.m_body, frame.m_body_size, &on_message, &reading ) ) {
+				reading.m_failed = true;
+				return;
+			}
+			if( frame.m_command != command_packet || frame.m_tick < 0 )
+				return;
+
+			read_views( reading, frame );
+			if( reading.m_server_tick < 0 )
+				return;
+
+			for( std::size_t index = 0; index < 2; ++index )
+				add_player( reading, index, both.m_tracks[ index ] );
+			// one that left the view since: a gap from its last tick.
+			for( std::size_t index = 0; index < 2; ++index ) {
+				robot_track_t& track = both.m_tracks[ index ];
+				if( reading.m_seen[ index ] && !reading.m_players[ index ].m_in_view &&
+				    ( track.m_gaps.empty( ) || track.m_gaps.back( ).m_to >= 0 ) )
+					track.m_gaps.push_back( { reading.m_seen_until[ index ], -1 } );
+			}
+		}
+
+		bool read_frame( reading_t& reading, const frame_t& frame, both_t& both ) {
+			switch( frame.m_command ) {
+			case command_user_command:
+				read_command( reading, frame );
+				break;
+			case command_signon:
+			case command_packet:
+				read_packet( reading, frame, both );
+				break;
+			default:
+				reading.m_failed = !reading.m_entities.read_table_frame( frame );
+				break;
+			}
+			return !reading.m_failed;
+		}
+
+		// a robot's track from the views of a player slot instead of its entity.
+		void take_view( const reading_t& reading, std::size_t slot, track_source_t source, robot_track_t& track ) {
+			track.m_source = source;
+			track.m_moments.clear( );
+			track.m_gaps.clear( );
+			for( std::size_t at = 0; at < reading.m_views[ slot ].size( ); ++at ) {
+				const view_t& view = reading.m_views[ slot ][ at ];
+				// before its first command, the packet's server tick.
+				const std::int32_t tick = view.m_command_tick > 0 ? view.m_command_tick + 1
+				                                                  : reading.m_view_ticks[ at ];
+				if( tick < 0 )
+					continue;
+				add_moment( track.m_moments, { tick, view.m_position, view.m_angles, false } );
+			}
+			for( const demo_usercmd_t& command : reading.m_commands ) {
+				if( command.m_slot == slot )
+					track.m_commands.push_back( command );
+			}
+		}
+
+		// a view's crouch: its entity's last before each moment.
+		void take_crouch( const std::vector< track_moment_t >& entity_moments, robot_track_t& track ) {
+			for( track_moment_t& moment : track.m_moments ) {
+				const auto after = std::upper_bound(
+				    entity_moments.begin( ), entity_moments.end( ), moment.m_tick,
+				    []( std::int32_t wanted, const track_moment_t& one ) { return wanted < one.m_tick; } );
+				if( after != entity_moments.begin( ) )
+					moment.m_ducked = std::prev( after )->m_ducked;
+			}
+		}
+
 		bool read_both( const std::uint8_t* bytes, std::size_t size, both_t& both ) {
 			demo_header_t header{ };
 			if( !parse_header( bytes, size, header ) )
@@ -182,153 +316,34 @@ namespace p2sr::demos {
 			auto reading = std::make_unique< reading_t >( );
 			reading->m_entities.follow( every_entity, &on_prop, reading.get( ) );
 			reading->m_entities.on_leave( &on_leave );
-
-			std::vector< demo_usercmd_t > commands;
-			std::int32_t                  command_ticks[ 2 ]{ };
-			std::vector< view_t >         views[ 2 ];
-			std::vector< std::int32_t >   view_ticks;                 // each packet's server tick, -1 without one
-			std::int32_t                  seen_until[ 2 ]{ -1, -1 };  // the last tick each player was in view on
-			bool                          seen[ 2 ]{ };
 			const bool walked = walk_frames( bytes, size, header_size, false, [ & ]( const frame_t& frame ) {
-				switch( frame.m_command ) {
-				case command_user_command: {
-					demo_usercmd_t command{ frame.m_tick, frame.m_slot, {} };
-					decode_usercmd( frame.m_body, frame.m_body_size, command.m_command );
-					if( frame.m_slot < 2 && command.m_command.m_tick > 0 )
-						command_ticks[ frame.m_slot ] = command.m_command.m_tick;
-					if( frame.m_tick >= 0 )
-						commands.push_back( command );
-					break;
-				}
-				case command_data_tables:
-					if( !reading->m_entities.read_tables( frame.m_body, frame.m_body_size ) )
-						reading->m_failed = true;
-					break;
-				case command_string_table:
-					if( !reading->m_entities.read_string_tables( frame.m_body, frame.m_body_size ) )
-						reading->m_failed = true;
-					break;
-				case command_signon:
-				case command_packet: {
-					reading->m_server_tick = -1;
-					if( !walk_messages( frame.m_body, frame.m_body_size, &on_message, reading.get( ) ) ) {
-						reading->m_failed = true;
-						break;
-					}
-					if( frame.m_command != command_packet || frame.m_tick < 0 )
-						break;
-
-					for( std::size_t slot = 0; slot < command_infos; ++slot ) {
-						const std::uint8_t* info = frame.m_info + slot * command_info_bytes;
-						view_t              view{ };
-						std::memcpy( &view.m_position, info + info_origin, sizeof( view.m_position ) );
-						std::memcpy( &view.m_angles, info + info_angles, sizeof( view.m_angles ) );
-						view.m_command_tick = command_ticks[ slot ];
-						views[ slot ].push_back( view );
-					}
-					view_ticks.push_back( reading->m_server_tick );
-
-					// the players the server sent: each in view at this tick.
-					const std::int32_t tick = reading->m_server_tick;
-					for( std::size_t index = 0; index < 2 && tick >= 0; ++index ) {
-						player_t& player = reading->m_players[ index ];
-						vector_t  position{ };
-						if( !player.m_in_view || !player.m_origin.position( position ) )
-							continue;
-						if( player.m_split_xy )
-							position.m_z = player.m_height;
-						std::vector< track_gap_t >& gaps = both.m_tracks[ index ].m_gaps;
-						if( !gaps.empty( ) && gaps.back( ).m_to < 0 )
-							gaps.back( ).m_to = tick;
-						const track_moment_t moment{ tick,
-						                             position,
-						                             { player.m_pitch, player.m_yaw, 0.0f },
-						                             player.m_ducked || ( player.m_flags & flag_ducking ) != 0 };
-						add_moment( both.m_tracks[ index ].m_moments, moment );
-						std::vector< track_ground_t >& grounds = both.m_tracks[ index ].m_grounds;
-						const char*                    under   = reading->m_entities.entity_class( player.m_ground );
-						const std::int32_t             ground =
-                            under && std::strcmp( under, "CPSCollisionEntity" ) == 0 ? 0 : player.m_ground;
-						if( grounds.empty( ) || grounds.back( ).m_entity != ground )
-							grounds.push_back( { tick, ground } );
-						add_parents( reading->m_parents, ground, both.m_tracks[ index ].m_parents );
-						std::vector< track_ground_t >& funnels = both.m_tracks[ index ].m_funnels;
-						if( funnels.empty( ) ? player.m_funnel >= 0 : funnels.back( ).m_entity != player.m_funnel )
-							funnels.push_back( { tick, player.m_funnel } );
-						if( player.m_trip )
-							both.m_tracks[ index ].m_trips.push_back( tick );
-						player.m_trip = false;
-						if( player.m_died )
-							both.m_tracks[ index ].m_deaths.push_back( tick );
-						player.m_died       = false;
-						seen[ index ]       = true;
-						seen_until[ index ] = tick;
-					}
-					// one that left the view since: a gap from its last tick.
-					for( std::size_t index = 0; index < 2 && tick >= 0; ++index ) {
-						robot_track_t& track = both.m_tracks[ index ];
-						if( seen[ index ] && !reading->m_players[ index ].m_in_view &&
-						    ( track.m_gaps.empty( ) || track.m_gaps.back( ).m_to >= 0 ) )
-							track.m_gaps.push_back( { seen_until[ index ], -1 } );
-					}
-					break;
-				}
-				default:
-					break;
-				}
-				return !reading->m_failed;
+				return read_frame( *reading, frame, both );
 			} );
 
 			// who recorded it, and whether the second slot played too.
 			both.m_recording            = recording_robot( bytes, size );
 			const recording_t recording = both.m_recording;
 
-			// the views' tracks: the recording player's own, and the second
-			// player's in a split-screen demo.
-			const auto take_view = [ & ]( std::size_t slot, robot_t robot, track_source_t source ) {
-				robot_track_t& track = both.m_tracks[ robot == robot_t::blue ? 0 : 1 ];
-				track.m_source       = source;
-				track.m_moments.clear( );
-				track.m_gaps.clear( );
-				for( std::size_t at = 0; at < views[ slot ].size( ); ++at ) {
-					const view_t& view = views[ slot ][ at ];
-					// before its first command, the packet's server tick.
-					const std::int32_t tick = view.m_command_tick > 0 ? view.m_command_tick + 1 : view_ticks[ at ];
-					if( tick < 0 )
-						continue;
-					add_moment( track.m_moments, { tick, view.m_position, view.m_angles, false } );
-				}
-				for( const demo_usercmd_t& command : commands ) {
-					if( command.m_slot == slot )
-						track.m_commands.push_back( command );
-				}
-			};
-
 			// the entity moments of each robot, kept for the crouch of its view.
 			const std::vector< track_moment_t > entity_moments[ 2 ]{ both.m_tracks[ 0 ].m_moments,
 			                                                         both.m_tracks[ 1 ].m_moments };
-			for( std::size_t index = 0; index < 2; ++index )
-				both.m_tracks[ index ].m_robot = index == 0 ? robot_t::blue : robot_t::orange;
+			both.m_tracks[ 0 ].m_robot = robot_t::blue;
+			both.m_tracks[ 1 ].m_robot = robot_t::orange;
+
+			// the views' tracks: the recording player's own, and the second
+			// player's in a split-screen demo.
 			if( recording.m_robot != robot_t::none ) {
-				take_view( 0, recording.m_robot, track_source_t::own );
+				const std::size_t own = recording.m_robot == robot_t::blue ? 0 : 1;
+				take_view( *reading, 0, track_source_t::own, both.m_tracks[ own ] );
 				if( recording.m_split_screen )
-					take_view( 1, recording.m_robot == robot_t::blue ? robot_t::orange : robot_t::blue,
-					           track_source_t::split_screen );
+					take_view( *reading, 1, track_source_t::split_screen, both.m_tracks[ 1 - own ] );
 			}
 			for( std::size_t index = 0; index < 2; ++index ) {
 				robot_track_t& track = both.m_tracks[ index ];
 				if( track.m_source == track_source_t::none && !track.m_moments.empty( ) )
 					track.m_source = track_source_t::entities;
-				if( track.m_source == track_source_t::entities || entity_moments[ index ].empty( ) )
-					continue;
-				// a view's crouch: its entity's last before each moment.
-				for( track_moment_t& moment : track.m_moments ) {
-					const auto after = std::upper_bound(
-					    entity_moments[ index ].begin( ), entity_moments[ index ].end( ), moment.m_tick,
-					    []( std::int32_t wanted, const track_moment_t& one ) { return wanted < one.m_tick; } );
-					if( after != entity_moments[ index ].begin( ) )
-						moment.m_ducked = std::prev( after )->m_ducked;
-				}
+				if( track.m_source != track_source_t::entities && !entity_moments[ index ].empty( ) )
+					take_crouch( entity_moments[ index ], track );
 			}
 			return walked && !reading->m_failed;
 		}

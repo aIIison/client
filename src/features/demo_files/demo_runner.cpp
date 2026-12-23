@@ -101,6 +101,17 @@ namespace p2sr::demos {
 			else
 				states.push_back( state );
 		}
+
+		bool read_frame( reading_t& reading, const frame_t& frame ) {
+			reading.m_failed = !reading.m_entities.read_table_frame( frame );
+			if( frame.m_command == command_signon || frame.m_command == command_packet ) {
+				if( !walk_messages( frame.m_body, frame.m_body_size, &on_message, &reading ) )
+					reading.m_failed = true;
+				else if( frame.m_command == command_packet )
+					take_packet( reading );
+			}
+			return !reading.m_failed;
+		}
 	}
 
 	bool read_runner( const std::uint8_t* bytes, std::size_t size, std::vector< runner_state_t >& states ) {
@@ -111,21 +122,8 @@ namespace p2sr::demos {
 
 		demo_header_t header{ };
 		const bool    walked = parse_header( bytes, size, header ) &&
-		                    walk_frames( bytes, size, header_size, false, [ & ]( const frame_t& frame ) {
-			                    if( frame.m_command == command_data_tables ) {
-				                    if( !reading->m_entities.read_tables( frame.m_body, frame.m_body_size ) )
-					                    reading->m_failed = true;
-			                    } else if( frame.m_command == command_string_table ) {
-				                    if( !reading->m_entities.read_string_tables( frame.m_body, frame.m_body_size ) )
-					                    reading->m_failed = true;
-			                    } else if( frame.m_command == command_signon || frame.m_command == command_packet ) {
-				                    if( !walk_messages( frame.m_body, frame.m_body_size, &on_message, reading.get( ) ) )
-					                    reading->m_failed = true;
-				                    else if( frame.m_command == command_packet )
-					                    take_packet( *reading );
-			                    }
-			                    return !reading->m_failed;
-		                    } );
+		                    walk_frames( bytes, size, header_size, false,
+		                                 [ & ]( const frame_t& frame ) { return read_frame( *reading, frame ); } );
 		std::stable_sort(
 		    states.begin( ), states.end( ),
 		    []( const runner_state_t& left, const runner_state_t& right ) { return left.m_tick < right.m_tick; } );

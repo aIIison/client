@@ -144,96 +144,120 @@ namespace p2sr::recorded_partner {
 		       !holds( 0, fall.m_ours ) && !holds( 1, fall.m_ours ) && !in_way( m_watched, path.m_position );
 	}
 
+	namespace {
+		// the run's fall one of ours is on, falling at down units a tick from a
+		// place, and the tick of it there; null for none. a dropper can let
+		// several fall: the run's nearest in time to now.
+		partner_fall_t* way_from( std::vector< partner_fall_t >& falls, const vector_t& place, float down,
+		                          std::int32_t now, std::int32_t& from ) noexcept {
+			partner_fall_t* way = nullptr;
+			std::int32_t    below{ std::numeric_limits< std::int32_t >::max( ) };
+			for( partner_fall_t& one : falls ) {
+				if( one.m_ours >= 0 )
+					continue;
+				const demos::demo_moment_t& first = one.m_path.front( );
+				const std::int32_t          tick  = fall_tick( one, place, down );
+				if( tick >= 0 && ( !way || std::abs( tick - now ) < std::abs( from - now ) ) ) {
+					way  = &one;
+					from = tick;
+				} else if( tick < 0 && !one.m_lay && one.m_path.back( ).m_position.m_z < place.m_z &&
+				           std::hypot( first.m_position.m_x - place.m_x, first.m_position.m_y - place.m_y ) <=
+				               fall_reach )
+					below = std::min( below, std::abs( first.m_tick - now ) );
+			}
+			// one nearer in time was first seen further down, or fell slower at first: ours is on it further down.
+			if( way && std::abs( from - now ) > fall_look_ticks && below < std::abs( from - now ) )
+				return nullptr;
+			return way;
+		}
+	}
+
+	void Replay::look_for_falling( std::int32_t server_tick ) {
+		if( m_seen_looked >= 0 && server_tick - m_seen_looked < fall_look_ticks )
+			return;
+
+		m_seen_looked     = server_tick;
+		const auto before = m_seen_objects;
+		const auto known  = before.begin( ) + static_cast< std::ptrdiff_t >( m_seen_count );
+		m_seen_count      = 0;
+		server_entity_t found{ };
+		for( std::int32_t index = 1; index < max_entity_index && m_seen_count < m_seen_objects.size( ); ++index ) {
+			if( !m_sources.m_entity( m_sources.m_context, index, found ) || !falls_by_itself( found.m_class ) )
+				continue;
+			const auto was = std::find_if( before.begin( ), known,
+			                               [ index ]( const seen_object_t& one ) { return one.m_index == index; } );
+			m_seen_objects[ m_seen_count++ ] =
+			    was == known ? seen_object_t{ index, found.m_position, found.m_position, server_tick } : *was;
+		}
+	}
+
+	bool Replay::starts_falling( seen_object_t& seen, std::int32_t server_tick, std::int32_t ran,
+	                             server_entity_t& found, float& down ) {
+		if( !m_sources.m_entity( m_sources.m_context, seen.m_index, found ) || !falls_by_itself( found.m_class ) )
+			return false;
+		down            = ( seen.m_position.m_z - found.m_position.m_z ) / static_cast< float >( ran );
+		seen.m_position = found.m_position;
+		seen.m_touched  = seen.m_touched || holds( 0, seen.m_index ) || holds( 1, seen.m_index );
+
+		const bool lay = server_tick - seen.m_since >= fall_look_ticks;
+		if( lay )
+			seen.m_touched = false;
+		if( apart( seen.m_rest, found.m_position ) >= fall_rest ) {
+			if( lay )
+				seen.m_left = server_tick;
+			seen.m_rest  = found.m_position;
+			seen.m_since = server_tick;
+		}
+		return !( down < fall_slowest ) && !seen.m_touched &&
+		       std::none_of( m_demo.m_falls.begin( ), m_demo.m_falls.end( ),
+		                     [ & ]( const partner_fall_t& one ) { return one.m_ours == seen.m_index; } );
+	}
+
+	void Replay::take_way( const seen_object_t& seen, const server_entity_t& found, float down,
+	                       std::int32_t server_tick, std::int32_t ran ) {
+		const std::int32_t    now = run_tick( server_tick );
+		std::int32_t          from{ };
+		partner_fall_t* const way = way_from( m_demo.m_falls, found.m_position, down, now, from );
+
+		// before the run's start it is the map's own clock, the same as in the run.
+		if( !way || ( server_tick < m_start_tick && std::abs( from - now ) > fall_look_ticks ) )
+			return;
+		const std::int32_t since_left = way->m_path.front( ).m_tick + server_tick - seen.m_left;
+		if( way->m_lay && seen.m_left >= 0 && std::abs( since_left - from ) <= fall_spread )
+			from = since_left;
+		if( std::abs( now - from ) <= fall_look_ticks )
+			from = now;
+
+		path_t path{ };
+		way->m_ours   = seen.m_index;
+		way->m_at     = from;
+		way->m_easing = 0;
+		if( !falling( *way, path ) ) {
+			way->m_ours = -1;
+			return;
+		}
+		// moved below, on to the tick the game is at.
+		way->m_at     = from - ran;
+		way->m_off    = { found.m_position.m_x - path.m_position.m_x, found.m_position.m_y - path.m_position.m_y,
+		                  found.m_position.m_z - path.m_position.m_z };
+		way->m_easing = fall_look_ticks;
+		console_detail( "[p2sr] %s: ours of %s (%d) falls at run tick %d as the run's %d did at %d: it goes the "
+		                "same way, to %d\n",
+		                m_name, found.m_class, way->m_ours, now, way->m_entity, from, way->m_path.back( ).m_tick );
+	}
+
 	void Replay::fall( std::int32_t server_tick, std::int32_t ran ) {
 		std::vector< partner_fall_t >& falls = m_demo.m_falls;
 		// the test drive's runner leaves them to the partner.
 		if( !m_gives_way || falls.empty( ) || !m_sources.m_entity || !m_sources.m_move )
 			return;
 
-		server_entity_t found{ };
-		if( m_seen_looked < 0 || server_tick - m_seen_looked >= fall_look_ticks ) {
-			m_seen_looked     = server_tick;
-			const auto before = m_seen_objects;
-			const auto known  = before.begin( ) + static_cast< std::ptrdiff_t >( m_seen_count );
-			m_seen_count      = 0;
-			for( std::int32_t index = 1; index < max_entity_index && m_seen_count < m_seen_objects.size( ); ++index ) {
-				if( !m_sources.m_entity( m_sources.m_context, index, found ) || !falls_by_itself( found.m_class ) )
-					continue;
-				const auto was = std::find_if( before.begin( ), known,
-				                               [ index ]( const seen_object_t& one ) { return one.m_index == index; } );
-				m_seen_objects[ m_seen_count++ ] =
-				    was == known ? seen_object_t{ index, found.m_position, found.m_position, server_tick } : *was;
-			}
-		}
-
-		const std::int32_t now = run_tick( server_tick );
+		look_for_falling( server_tick );
 		for( std::size_t at = 0; at < m_seen_count; ++at ) {
-			seen_object_t& seen = m_seen_objects[ at ];
-			if( !m_sources.m_entity( m_sources.m_context, seen.m_index, found ) || !falls_by_itself( found.m_class ) )
-				continue;
-			const float down = ( seen.m_position.m_z - found.m_position.m_z ) / static_cast< float >( ran );
-			seen.m_position  = found.m_position;
-			seen.m_touched   = seen.m_touched || holds( 0, seen.m_index ) || holds( 1, seen.m_index );
-
-			const bool lay = server_tick - seen.m_since >= fall_look_ticks;
-			if( lay )
-				seen.m_touched = false;
-			if( apart( seen.m_rest, found.m_position ) >= fall_rest ) {
-				if( lay )
-					seen.m_left = server_tick;
-				seen.m_rest  = found.m_position;
-				seen.m_since = server_tick;
-			}
-			if( down < fall_slowest || seen.m_touched ||
-			    std::any_of(
-			        falls.begin( ), falls.end( ),
-			        [ & ]( const partner_fall_t& one ) { return one.m_ours == seen.m_index; } ) )
-				continue;
-
-			// a dropper can let several fall: the run's nearest in time.
-			partner_fall_t* way = nullptr;
-			std::int32_t    from{ }, below{ std::numeric_limits< std::int32_t >::max( ) };
-			for( partner_fall_t& one : falls ) {
-				if( one.m_ours >= 0 )
-					continue;
-				const demos::demo_moment_t& first = one.m_path.front( );
-				const std::int32_t          tick  = fall_tick( one, found.m_position, down );
-				if( tick >= 0 && ( !way || std::abs( tick - now ) < std::abs( from - now ) ) ) {
-					way  = &one;
-					from = tick;
-				} else if( tick < 0 && !one.m_lay && one.m_path.back( ).m_position.m_z < found.m_position.m_z &&
-				           std::hypot( first.m_position.m_x - found.m_position.m_x,
-				                       first.m_position.m_y - found.m_position.m_y ) <= fall_reach )
-					below = std::min( below, std::abs( first.m_tick - now ) );
-			}
-			// one nearer in time was first seen further down, or fell slower at first: ours is on it further down.
-			if( way && std::abs( from - now ) > fall_look_ticks && below < std::abs( from - now ) )
-				continue;
-			// before the run's start it is the map's own clock, the same as in the run.
-			if( !way || ( server_tick < m_start_tick && std::abs( from - now ) > fall_look_ticks ) )
-				continue;
-			const std::int32_t since_left = way->m_path.front( ).m_tick + server_tick - seen.m_left;
-			if( way->m_lay && seen.m_left >= 0 && std::abs( since_left - from ) <= fall_spread )
-				from = since_left;
-			if( std::abs( now - from ) <= fall_look_ticks )
-				from = now;
-
-			path_t path{ };
-			way->m_ours   = seen.m_index;
-			way->m_at     = from;
-			way->m_easing = 0;
-			if( !falling( *way, path ) ) {
-				way->m_ours = -1;
-				continue;
-			}
-			// moved below, on to the tick the game is at.
-			way->m_at     = from - ran;
-			way->m_off    = { found.m_position.m_x - path.m_position.m_x, found.m_position.m_y - path.m_position.m_y,
-			                  found.m_position.m_z - path.m_position.m_z };
-			way->m_easing = fall_look_ticks;
-			console_detail( "[p2sr] %s: ours of %s (%d) falls at run tick %d as the run's %d did at %d: it goes the "
-			                "same way, to %d\n",
-			                m_name, found.m_class, way->m_ours, now, way->m_entity, from, way->m_path.back( ).m_tick );
+			server_entity_t found{ };
+			float           down{ };
+			if( starts_falling( m_seen_objects[ at ], server_tick, ran, found, down ) )
+				take_way( m_seen_objects[ at ], found, down, server_tick, ran );
 		}
 
 		for( partner_fall_t& one : falls ) {

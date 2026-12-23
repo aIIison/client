@@ -88,7 +88,7 @@ namespace p2sr::demos {
 
 	// the tick of the demo's first packet after its sync tick with a tick
 	// above 0: where its recording's tick pairs start (the demo start fix,
-	// #545, demo_start.h). false, with tick -1, when the file has none or
+	// demo_start.h). false, with tick -1, when the file has none or
 	// isn't a Portal 2 demo. The file version reads the whole file: once
 	// per demo played, never per frame.
 	bool first_packet_tick( const std::uint8_t* bytes, std::size_t size, std::int32_t& tick );

@@ -160,24 +160,15 @@ namespace p2sr::recorded_partner {
 		return best;
 	}
 
-	void outcomes_from( const replay_demo_t& demo, const std::vector< demos::demo_moment_t >* other,
-	                    std::vector< partner_outcome_t >& outcomes ) {
-		outcomes.clear( );
-		const std::vector< demos::demo_moment_t >& moments = demo.m_moments;
-
-		// buttons: touched, or the nearest one for each use.
-		struct used_t {
-			std::int32_t m_use;
-			float        m_away;
-		};
-		std::vector< std::int32_t >      pressed;  // the floor buttons down under it
-		std::vector< partner_outcome_t > uses;
-		std::vector< used_t >            used;
-		for( const demos::press_change_t& change : demo.m_presses ) {
-			if( change.m_tick <= demo.m_run_start )
-				continue;
-			path_t at{ };
-			if( change.m_kind == demos::press_kind_t::touch ) {
+	namespace {
+		// the floor buttons it went onto and off: touched by it, or by what it
+		// held, and not nearer to the other player.
+		void touch_outcomes( const replay_demo_t& demo, const std::vector< demos::demo_moment_t >* other,
+		                     std::vector< partner_outcome_t >& outcomes ) {
+			std::vector< std::int32_t > pressed;  // the floor buttons down under it
+			for( const demos::press_change_t& change : demo.m_presses ) {
+				if( change.m_tick <= demo.m_run_start || change.m_kind != demos::press_kind_t::touch )
+					continue;
 				const auto down = std::find( pressed.begin( ), pressed.end( ), change.m_entity );
 				if( !change.m_down ) {
 					if( down == pressed.end( ) )
@@ -187,7 +178,9 @@ namespace p2sr::recorded_partner {
 					                                  change.m_name, change.m_position ) );
 					continue;
 				}
-				if( down != pressed.end( ) || !path_at( moments, change.m_tick, at ) )
+
+				path_t at{ };
+				if( down != pressed.end( ) || !path_at( demo.m_moments, change.m_tick, at ) )
 					continue;
 				float  away = apart( raised( at.m_position, middle_height ), change.m_position );
 				path_t theirs{ };
@@ -205,54 +198,79 @@ namespace p2sr::recorded_partner {
 				pressed.push_back( change.m_entity );
 				outcomes.push_back( make_outcome( change.m_tick, outcome_kind_t::press, change.m_entity, change.m_name,
 				                                  change.m_position ) );
-				continue;
-			}
-			if( !change.m_down )
-				continue;
-			const std::int32_t use = use_tick( demo, change.m_tick );
-			if( use < 0 || !path_at( moments, use, at ) )
-				continue;
-			const float away = use_distance( demo.m_gates, use, raised( at.m_position, eye_height ),
-			                                 change.m_position );
-			if( away > use_reach )
-				continue;
-			const auto              same    = std::find_if( used.begin( ), used.end( ),
-			                                                [ use ]( const used_t& one ) { return one.m_use == use; } );
-			const partner_outcome_t outcome = make_outcome( change.m_tick, outcome_kind_t::use, change.m_entity,
-			                                                change.m_name, change.m_position );
-			if( same == used.end( ) ) {
-				used.push_back( { use, away } );
-				uses.push_back( outcome );
-			} else if( away < same->m_away ) {
-				same->m_away                                               = away;
-				uses[ static_cast< std::size_t >( same - used.begin( ) ) ] = outcome;
 			}
 		}
-		outcomes.insert( outcomes.end( ), uses.begin( ), uses.end( ) );
+
+		// the buttons it used: the nearest one for each use.
+		void use_outcomes( const replay_demo_t& demo, std::vector< partner_outcome_t >& outcomes ) {
+			struct used_t {
+				std::int32_t m_use;
+				float        m_away;
+			};
+			std::vector< partner_outcome_t > uses;
+			std::vector< used_t >            used;
+			for( const demos::press_change_t& change : demo.m_presses ) {
+				if( change.m_tick <= demo.m_run_start || change.m_kind == demos::press_kind_t::touch || !change.m_down )
+					continue;
+				path_t             at{ };
+				const std::int32_t use = use_tick( demo, change.m_tick );
+				if( use < 0 || !path_at( demo.m_moments, use, at ) )
+					continue;
+				const float away = use_distance( demo.m_gates, use, raised( at.m_position, eye_height ),
+				                                 change.m_position );
+				if( away > use_reach )
+					continue;
+				const auto              same    = std::find_if( used.begin( ), used.end( ),
+				                                                [ use ]( const used_t& one ) { return one.m_use == use; } );
+				const partner_outcome_t outcome = make_outcome( change.m_tick, outcome_kind_t::use, change.m_entity,
+				                                                change.m_name, change.m_position );
+				if( same == used.end( ) ) {
+					used.push_back( { use, away } );
+					uses.push_back( outcome );
+				} else if( away < same->m_away ) {
+					same->m_away                                               = away;
+					uses[ static_cast< std::size_t >( same - used.begin( ) ) ] = outcome;
+				}
+			}
+			outcomes.insert( outcomes.end( ), uses.begin( ), uses.end( ) );
+		}
 
 		// what it picked up and dropped.
-		for( const partner_held_t& held : demo.m_held ) {
-			if( held.m_from <= demo.m_run_start || held.m_path.empty( ) )
-				continue;
-			outcomes.push_back( make_outcome( held.m_from, outcome_kind_t::pickup, held.m_entity, "",
-			                                  held.m_path.front( ).m_position ) );
-			if( held.m_to != ( std::numeric_limits< std::int32_t >::max )( ) )
-				outcomes.push_back( make_outcome( held.m_to, outcome_kind_t::drop, held.m_entity, "",
-				                                  held.m_path.back( ).m_position ) );
+		void hand_outcomes( const replay_demo_t& demo, std::vector< partner_outcome_t >& outcomes ) {
+			for( const partner_held_t& held : demo.m_held ) {
+				if( held.m_from <= demo.m_run_start || held.m_path.empty( ) )
+					continue;
+				outcomes.push_back( make_outcome( held.m_from, outcome_kind_t::pickup, held.m_entity, "",
+				                                  held.m_path.front( ).m_position ) );
+				if( held.m_to != ( std::numeric_limits< std::int32_t >::max )( ) )
+					outcomes.push_back( make_outcome( held.m_to, outcome_kind_t::drop, held.m_entity, "",
+					                                  held.m_path.back( ).m_position ) );
+			}
 		}
 
 		// its own portals.
-		const std::int32_t own = portal_owner( demo.m_robot );
-		for( const demos::gate_t& gate : demo.m_gates ) {
-			if( gate.m_kind != demos::gate_kind_t::portal || own == 0 || gate.m_owner != own ||
-			    gate.m_open <= demo.m_run_start )
-				continue;
-			partner_outcome_t portal = make_outcome( gate.m_open, outcome_kind_t::portal, -1, gate.m_name,
-			                                         gate.m_position );
-			portal.m_portal          = gate.m_portal;
-			portal.m_angles          = gate.m_angles;
-			outcomes.push_back( portal );
+		void portal_outcomes( const replay_demo_t& demo, std::vector< partner_outcome_t >& outcomes ) {
+			const std::int32_t own = portal_owner( demo.m_robot );
+			for( const demos::gate_t& gate : demo.m_gates ) {
+				if( gate.m_kind != demos::gate_kind_t::portal || own == 0 || gate.m_owner != own ||
+				    gate.m_open <= demo.m_run_start )
+					continue;
+				partner_outcome_t portal = make_outcome( gate.m_open, outcome_kind_t::portal, -1, gate.m_name,
+				                                         gate.m_position );
+				portal.m_portal          = gate.m_portal;
+				portal.m_angles          = gate.m_angles;
+				outcomes.push_back( portal );
+			}
 		}
+	}
+
+	void outcomes_from( const replay_demo_t& demo, const std::vector< demos::demo_moment_t >* other,
+	                    std::vector< partner_outcome_t >& outcomes ) {
+		outcomes.clear( );
+		touch_outcomes( demo, other, outcomes );
+		use_outcomes( demo, outcomes );
+		hand_outcomes( demo, outcomes );
+		portal_outcomes( demo, outcomes );
 		std::stable_sort( outcomes.begin( ), outcomes.end( ),
 		                  []( const partner_outcome_t& left, const partner_outcome_t& right ) {
 			                  return left.m_tick < right.m_tick;

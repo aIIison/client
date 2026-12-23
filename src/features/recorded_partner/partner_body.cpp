@@ -740,39 +740,33 @@ namespace p2sr::recorded_partner {
 		       demo.m_rests[ static_cast< std::size_t >( tick ) ];
 	}
 
-	void build_body( replay_demo_t& demo, const demos::robot_track_t& partner, const demos::robot_track_t* runner ) {
-		std::vector< body_item_t >& items = demo.m_items;
-		items.clear( );
-		demo.m_runner_moments.clear( );
-		if( runner )
-			demo.m_runner_moments = runner->m_moments;
-		on_ground_ticks( demo.m_moments, partner, demo.m_on_ground );
-		const std::int32_t last = static_cast< std::int32_t >( demo.m_on_ground.size( ) ) - 1;
+	namespace {
 		// a funnel that ends at a wall holds it still there: it can wait as on the
 		// ground, but not halfway into a crouch, which would go on without it.
-		const auto settled = [ & ]( std::int32_t tick ) {
-			const demos::demo_usercmd_t* command = demos::usercmd_at( demo.m_commands, tick );
-			const demos::track_moment_t* moment  = moment_at( partner.m_moments, tick );
-			return command && moment && ( ( command->m_command.m_buttons & button_duck ) != 0 ) == moment->m_ducked;
-		};
-		demo.m_rests.assign( demo.m_on_ground.size( ), false );
-		for( std::int32_t tick = max_step; tick <= last; ++tick ) {
-			if( !demo.m_on_ground[ static_cast< std::size_t >( tick ) ] && settled( tick ) &&
-			    demos::funnel_at( partner, tick + 1 ) >= 0 &&
-			    apart( place_at( demo, tick - max_step ), place_at( demo, tick ) ) * ticks_per_second <
-			        standing_speed * static_cast< float >( max_step ) )
-				demo.m_rests[ static_cast< std::size_t >( tick ) ] =
-				    demo.m_on_ground[ static_cast< std::size_t >( tick ) ] = true;
+		void find_rests( replay_demo_t& demo, const demos::robot_track_t& partner, std::int32_t last ) {
+			const auto settled = [ & ]( std::int32_t tick ) {
+				const demos::demo_usercmd_t* command = demos::usercmd_at( demo.m_commands, tick );
+				const demos::track_moment_t* moment  = moment_at( partner.m_moments, tick );
+				return command && moment && ( ( command->m_command.m_buttons & button_duck ) != 0 ) == moment->m_ducked;
+			};
+			demo.m_rests.assign( demo.m_on_ground.size( ), false );
+			for( std::int32_t tick = max_step; tick <= last; ++tick ) {
+				if( !demo.m_on_ground[ static_cast< std::size_t >( tick ) ] && settled( tick ) &&
+				    demos::funnel_at( partner, tick + 1 ) >= 0 &&
+				    apart( place_at( demo, tick - max_step ), place_at( demo, tick ) ) * ticks_per_second <
+				        standing_speed * static_cast< float >( max_step ) )
+					demo.m_rests[ static_cast< std::size_t >( tick ) ] =
+					    demo.m_on_ground[ static_cast< std::size_t >( tick ) ] = true;
+			}
 		}
-		flights_from( demo.m_on_ground, demo.m_flights );
 
-		trip_items( demo, items );
-		for( const body_item_t& trip : items ) {
+		// each of its own portals a trip goes through is needed by then: that
+		// portal's last shot before the trip.
+		void needed_shots( replay_demo_t& demo, const body_item_t& trip ) {
 			for( const std::int32_t index : trip.m_gates ) {
 				if( index < 0 ||
 				    demo.m_gates[ static_cast< std::size_t >( index ) ].m_owner != portal_owner( demo.m_robot ) )
 					continue;
-				// that portal's last shot before the trip.
 				partner_outcome_t* placed = nullptr;
 				for( partner_outcome_t& outcome : demo.m_outcomes ) {
 					if( outcome.m_kind == outcome_kind_t::portal &&
@@ -784,71 +778,64 @@ namespace p2sr::recorded_partner {
 					placed->m_needed = trip.m_tick;
 			}
 		}
-		gate_items( demo, last, items );
+
 		// the floors: one item for each stretch on the same one. without the
 		// host's demo a guest's ground is as old as its last packet, so its last
 		// ticks may already be on the next.
-		std::size_t  floor{ };
-		std::int32_t under{ };
-		std::int32_t through{ none };
-		for( std::int32_t tick = 0; tick <= last; ++tick ) {
-			const std::int32_t ground =
-			    demo.m_on_ground[ static_cast< std::size_t >( tick ) ] ? stood_on( partner, tick ) : 0;
-			std::int32_t pair[ 2 ]{ none, none };
-			if( ground > 0 )
-				pair_at( demo, tick, pair );
-			if( ground > 0 && ( ground != under || pair[ 0 ] != through ) ) {
-				floor = items.size( );
-				items.push_back( make( body_item_kind_t::floor, tick, tick ) );
-				std::copy( std::begin( pair ), std::end( pair ), std::begin( items.back( ).m_gates ) );
-				items.back( ).m_on_runner = ground == other_player( demo );
-				items.back( ).m_state     = moved_by( demo, partner, ground, tick );
+		void floor_items( const replay_demo_t& demo, const demos::robot_track_t& partner, std::int32_t last,
+		                  std::vector< body_item_t >& items ) {
+			std::size_t  floor{ };
+			std::int32_t under{ };
+			std::int32_t through{ none };
+			for( std::int32_t tick = 0; tick <= last; ++tick ) {
+				const std::int32_t ground =
+				    demo.m_on_ground[ static_cast< std::size_t >( tick ) ] ? stood_on( partner, tick ) : 0;
+				std::int32_t pair[ 2 ]{ none, none };
+				if( ground > 0 )
+					pair_at( demo, tick, pair );
+				if( ground > 0 && ( ground != under || pair[ 0 ] != through ) ) {
+					floor = items.size( );
+					items.push_back( make( body_item_kind_t::floor, tick, tick ) );
+					std::copy( std::begin( pair ), std::end( pair ), std::begin( items.back( ).m_gates ) );
+					items.back( ).m_on_runner = ground == other_player( demo );
+					items.back( ).m_state     = moved_by( demo, partner, ground, tick );
+				}
+				if( ground > 0 ) {
+					items[ floor ].m_until = std::max( items[ floor ].m_tick, tick - max_step );
+					// a guest's packets have it on the bridge some ticks after it landed there.
+					if( items[ floor ].m_carrier < 0 )
+						items[ floor ].m_carrier = carrier_at( demo, demos::carrier_kind_t::bridge, tick + 1 );
+				}
+				under   = ground;
+				through = pair[ 0 ];
 			}
-			if( ground > 0 ) {
-				items[ floor ].m_until = std::max( items[ floor ].m_tick, tick - max_step );
-				// a guest's packets have it on the bridge some ticks after it landed there.
-				if( items[ floor ].m_carrier < 0 )
-					items[ floor ].m_carrier = carrier_at( demo, demos::carrier_kind_t::bridge, tick + 1 );
-			}
-			under   = ground;
-			through = pair[ 0 ];
-		}
-		for( std::size_t index = 0; index < demo.m_carriers.size( ); ++index ) {
-			const demos::carrier_use_t& use = demo.m_carriers[ index ];
-			if( use.m_player != portal_owner( demo.m_robot ) || use.m_kind != demos::carrier_kind_t::funnel )
-				continue;
-			items.push_back( make( body_item_kind_t::funnel, use.m_tick, use.m_until < 0 ? last : use.m_until - 1 ) );
-			if( carrier_made( demo, use ).m_known )
-				items.back( ).m_carrier = static_cast< std::int32_t >( index );
-			else
-				console_detail( "[p2sr] recorded partner: its funnel at run tick %d isn't checked: the recording "
-				                "hasn't its portal\n",
-				                use.m_tick );
-		}
-		std::stable_sort( items.begin( ), items.end( ), []( const body_item_t& left, const body_item_t& right ) {
-			return left.m_tick < right.m_tick;
-		} );
-		for( std::size_t index = 0; index < items.size( ); ++index ) {
-			if( items[ index ].m_kind == body_item_kind_t::trip )
-				clear_ticks( demo, index, items[ index ] );
-		}
-		demo.m_acts.clear( );
-		for( std::size_t index = 0; index < demo.m_commands.size( ); ++index ) {
-			if( fires( demo.m_commands[ index ].m_command,
-			           index > 0 ? &demo.m_commands[ index - 1 ].m_command : nullptr ) )
-				demo.m_acts.push_back( demo.m_commands[ index ].m_tick - 1 );
 		}
 
-		// outside a flight, trusted is what the runner made only as it got there.
-		for( body_item_t& item : items )
-			item.m_verdict = verdict_of( demo, item, item.m_tick - 1, runner );
+		void funnel_items( const replay_demo_t& demo, std::int32_t last, std::vector< body_item_t >& items ) {
+			for( std::size_t index = 0; index < demo.m_carriers.size( ); ++index ) {
+				const demos::carrier_use_t& use = demo.m_carriers[ index ];
+				if( use.m_player != portal_owner( demo.m_robot ) || use.m_kind != demos::carrier_kind_t::funnel )
+					continue;
+				items.push_back(
+				    make( body_item_kind_t::funnel, use.m_tick, use.m_until < 0 ? last : use.m_until - 1 ) );
+				if( carrier_made( demo, use ).m_known )
+					items.back( ).m_carrier = static_cast< std::int32_t >( index );
+				else
+					console_detail( "[p2sr] recorded partner: its funnel at run tick %d isn't checked: the recording "
+					                "hasn't its portal\n",
+					                use.m_tick );
+			}
+		}
 
-		for( flight_t& flight : demo.m_flights ) {
-			const auto from = [ & ]( std::int32_t tick ) {
-				return static_cast< std::size_t >(
-				    std::find_if( items.begin( ), items.end( ),
-				                  [ & ]( const body_item_t& item ) { return item.m_tick >= tick; } ) -
-				    items.begin( ) );
+		// what a jump needs is judged from its takeoff, where the runner may still have it to make.
+		void judge_flight( replay_demo_t& demo, flight_t& flight, const demos::robot_track_t& partner,
+		                   const demos::robot_track_t* runner, std::int32_t last ) {
+			std::vector< body_item_t >& items = demo.m_items;
+			const auto                  from  = [ & ]( std::int32_t tick ) {
+                return static_cast< std::size_t >(
+                    std::find_if( items.begin( ), items.end( ),
+				                                    [ & ]( const body_item_t& item ) { return item.m_tick >= tick; } ) -
+                    items.begin( ) );
 			};
 			const demos::track_moment_t* there = runner ? moment_at( runner->m_moments, flight.m_takeoff ) : nullptr;
 			flight.m_first_item                = from( flight.m_takeoff + 1 );
@@ -870,6 +857,46 @@ namespace p2sr::recorded_partner {
 				                item.m_tick, flight.m_takeoff );
 			}
 		}
+	}
+
+	void build_body( replay_demo_t& demo, const demos::robot_track_t& partner, const demos::robot_track_t* runner ) {
+		std::vector< body_item_t >& items = demo.m_items;
+		items.clear( );
+		demo.m_runner_moments.clear( );
+		if( runner )
+			demo.m_runner_moments = runner->m_moments;
+
+		on_ground_ticks( demo.m_moments, partner, demo.m_on_ground );
+		const std::int32_t last = static_cast< std::int32_t >( demo.m_on_ground.size( ) ) - 1;
+		find_rests( demo, partner, last );
+		flights_from( demo.m_on_ground, demo.m_flights );
+
+		trip_items( demo, items );
+		for( const body_item_t& trip : items )
+			needed_shots( demo, trip );
+		gate_items( demo, last, items );
+		floor_items( demo, partner, last, items );
+		funnel_items( demo, last, items );
+		std::stable_sort( items.begin( ), items.end( ), []( const body_item_t& left, const body_item_t& right ) {
+			return left.m_tick < right.m_tick;
+		} );
+		for( std::size_t index = 0; index < items.size( ); ++index ) {
+			if( items[ index ].m_kind == body_item_kind_t::trip )
+				clear_ticks( demo, index, items[ index ] );
+		}
+
+		demo.m_acts.clear( );
+		for( std::size_t index = 0; index < demo.m_commands.size( ); ++index ) {
+			if( fires( demo.m_commands[ index ].m_command,
+			           index > 0 ? &demo.m_commands[ index - 1 ].m_command : nullptr ) )
+				demo.m_acts.push_back( demo.m_commands[ index ].m_tick - 1 );
+		}
+
+		// outside a flight, trusted is what the runner made only as it got there.
+		for( body_item_t& item : items )
+			item.m_verdict = verdict_of( demo, item, item.m_tick - 1, runner );
+		for( flight_t& flight : demo.m_flights )
+			judge_flight( demo, flight, partner, runner, last );
 	}
 
 	namespace {

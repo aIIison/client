@@ -466,6 +466,14 @@ namespace p2sr::demos {
 		}
 	}
 
+	bool DemoEntities::read_table_frame( const frame_t& frame ) {
+		if( frame.m_command == command_data_tables )
+			return read_tables( frame.m_body, frame.m_body_size );
+		if( frame.m_command == command_string_table )
+			return read_string_tables( frame.m_body, frame.m_body_size );
+		return true;
+	}
+
 	bool DemoEntities::read_string_tables( const std::uint8_t* body, std::size_t size ) {
 		m_baselines.clear( );
 		m_baseline_keys.clear( );
@@ -636,11 +644,8 @@ namespace p2sr::demos {
 		const bool    walked =
 		    parse_header( bytes, size, header ) &&
 		    walk_frames( bytes, size, header_size, false, [ & ]( const frame_t& frame ) {
-			    if( frame.m_command == command_data_tables )
-				    walking.m_failed = !entities.read_tables( frame.m_body, frame.m_body_size );
-			    else if( frame.m_command == command_string_table )
-				    walking.m_failed = !entities.read_string_tables( frame.m_body, frame.m_body_size );
-			    else if( frame.m_command == command_signon || frame.m_command == command_packet ) {
+			    walking.m_failed = !entities.read_table_frame( frame );
+			    if( frame.m_command == command_signon || frame.m_command == command_packet ) {
 				    if( !walk_messages( frame.m_body, frame.m_body_size, &on_walked_message, &walking ) )
 					    walking.m_failed = true;
 				    else

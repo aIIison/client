@@ -55,7 +55,7 @@ namespace p2sr::recorded_partner {
 	inline constexpr std::int32_t demo_tail{ 16 };
 
 	// the run's server tick where it starts when the demo doesn't have its
-	// timer (#916 reads the timer's own start): a demo ends demo_tail ticks
+	// timer (m_timer_start is the timer's own): a demo ends demo_tail ticks
 	// after its run, so its last packet's server tick less those and the
 	// run's final time. the first packet's without a time or when the demo
 	// starts later than that, and for a guest that recorded on after its run:
@@ -106,7 +106,7 @@ namespace p2sr::recorded_partner {
 	// max_step of each, every step that is shorter through a pair of portals than
 	// straight, or longer than jump_reach a tick. a guest's moments are 3 ticks
 	// apart or more, so a trip isn't always faster than a player can move (Turret
-	// Walls, #1516; Turret Assassin's orange goes 135 units in 3 at 677, Bridge
+	// Walls; Turret Assassin's orange goes 135 units in 3 at 677, Bridge
 	// Fling's 590 in 11 at 672).
 	void mark_trips( std::vector< demos::demo_moment_t >& moments, const std::vector< std::int32_t >& trips,
 	                 const std::vector< demos::gate_t >& gates ) noexcept;
@@ -137,7 +137,7 @@ namespace p2sr::recorded_partner {
 
 	// a shot of the player's own moves a portal of its pair; with the other
 	// player going into that pair, our shot can come a tick or two off the
-	// run's order (#1026: Doors' orange portal 2 at 564, Infinifling's
+	// run's order (Doors' orange portal 2 at 564, Infinifling's
 	// orange portal 1 at 761). the shot waits, as Replay::shot_until has
 	// it, for at most shot_wait_most ticks (within outcome_late, so it
 	// still counts as the run's portal).
@@ -388,7 +388,7 @@ namespace p2sr::recorded_partner {
 	inline constexpr std::int32_t outcome_late{ 6 };
 	// a portal our shot put more than portal_reach from the run's place in
 	// its turn is placed for the player on the run's tick, not outcome_late
-	// after it (#1009: Doors' orange portal 1 at 545, shot from inside the
+	// after it (Doors' orange portal 1 at 545, shot from inside the
 	// floor portal, landed 687 units off; placed 8 ticks late, blue came out
 	// of it after orange's next shot had moved the pair).
 	bool misplaced( const partner_outcome_t& outcome, std::int32_t portal, const vector_t& position,
@@ -530,7 +530,7 @@ namespace p2sr::recorded_partner {
 	// the run's clock, its signals and drops, the recording player's state
 	// in each packet (its crouch, for the game tests), the run's start (its
 	// timer's, when the demo has it) and the lag (-1: no packet tells), the
-	// run's gates (#962: from both demos of the run once the other's is
+	// run's gates (from both demos of the run once the other's is
 	// shared), and from its header the runner and the map.
 	struct replay_demo_t {
 		std::vector< demos::demo_usercmd_t > m_commands;
@@ -1113,6 +1113,35 @@ namespace p2sr::recorded_partner {
 		// in "The partner's clock" order: watch, free, skip loitering, rate,
 		// play.
 		void advance( std::int32_t server_tick, const player_state_t& player );
+		// 1, 2: watch the links near the track, and free those whose check is
+		// old enough.
+		void watch_links( std::int32_t server_tick );
+		// 3: the recording's loitering before the next link, once that is free,
+		// skipped only to take back lateness: never past the recording's time
+		// (into on time before this tick plays).
+		void skip_loitering( );
+		// since when a door is as the run's was: watched from the run's own
+		// change on, over the ran ticks to come.
+		void watch_doors( std::int32_t ran );
+		// off its track: what it stood on went, also while a link holds it
+		// there, or never came. stood: it had stopped before this tick.
+		void watch_floor( std::int32_t server_tick, std::int32_t ran, bool stood, const body_world_t& world );
+		// released in the air it takes the same jump up again where that leaves
+		// it once its way is free (a bump against the runner), or where it lands
+		// as in the run (a bridge that came a tick late): that cost it some
+		// ticks, not the jump. not past the next stop, into the run.
+		void take_up_jump( std::int32_t server_tick, const player_state_t& player, double stop,
+		                   const body_world_t& world );
+		// 5: play. a body takes one step after the other, each only if our game
+		// lets it now (next_step); in the air it is released where it can't.
+		void play_steps( std::int32_t server_tick, std::int32_t ran, const player_state_t& player,
+		                 body_world_t& world );
+		// whether the step from a position into the run can be taken now.
+		body_step_t step_from( double into, std::int32_t server_tick, body_world_t& world );
+		// the log's line about its way beside its path, just looked for.
+		void report_way( std::int32_t tick, std::int32_t server_tick, double milliseconds ) const;
+		// ran ticks stood at a link, or at a test's hold.
+		void count_wait( std::int32_t server_tick, std::int32_t ran, std::size_t link, std::size_t held );
 		// the track, before a strike on what the run held, won't play the
 		// tick before the strike as our laser thinks (phase_lead).
 		bool off_phase( double track );
@@ -1123,6 +1152,8 @@ namespace p2sr::recorded_partner {
 		// its block tick into the run, the link (its index; no_link for a
 		// test's hold, which is held_at), none: false.
 		bool next_stop( double& into, std::size_t& link, std::size_t& held ) const noexcept;
+
+		// live_state.cpp, down to body_world.
 		// a link's live check against our game: its production is there now
 		// (a state), or the runner used it (a use, kept).
 		bool passes( std::size_t index );
@@ -1171,6 +1202,11 @@ namespace p2sr::recorded_partner {
 		bool robots_collide( ) const;
 		// the light bridges of our game.
 		body_entities_t bridges( );
+		// one of a pair of live portals is within reach of a place.
+		bool portal_near( const vector_t& place, float reach );
+		// how far the pair that serves two gates stands beside them, the nearer
+		// player's; false when none does.
+		bool pair_shift( const demos::gate_t& entry, const demos::gate_t& exit, vector_t& in, vector_t& out );
 		// our game as the body's rules read it, now.
 		body_world_t body_world( );
 		// where it is beside its path at a track tick, for the placements: written as the
@@ -1198,8 +1234,18 @@ namespace p2sr::recorded_partner {
 		// the run's view, or the idle view while waiting and easing back.
 		vector_t idle_view( const vector_t& run ) const noexcept;
 
+		// replay_load.cpp: a run's demos read into m_load, on the loader's thread;
+		// false when the partner's can't be read.
+		bool read_run( const std::string& path, std::int32_t slot, std::int32_t final_ticks, const std::string& other,
+		               const std::string& game_root );
 		void join_loader( );
 		void forget( );
+		// a level's start: the track, its stand and the views; then the run's
+		// objects, presses and outcomes, all still to come.
+		void reset_clock( );
+		void reset_objects( );
+		// nothing hurts the player. a spawn sets it afresh.
+		void stop_damage( );
 		// the player put where its run is, false when it can't be.
 		bool place( const player_state_t& player, const path_t& path, std::int32_t ran, std::int32_t at );
 		// the game refused a placement: it stops, saying why once.
@@ -1352,6 +1398,15 @@ namespace p2sr::recorded_partner {
 			std::int32_t m_left{ -1 };  // the server tick it left the place it lay at
 			bool         m_touched{ };  // a player had it since it lay still
 		};
+		// our cubes and balls in the map, looked for now and then.
+		void look_for_falling( std::int32_t server_tick );
+		// one of them, found in our game, falls and isn't on a way of the run's
+		// yet: down is how far it fell in a tick.
+		bool starts_falling( seen_object_t& seen, std::int32_t server_tick, std::int32_t ran, server_entity_t& found,
+		                     float& down );
+		// put on the run's way it is on, if there is one.
+		void take_way( const seen_object_t& seen, const server_entity_t& found, float down, std::int32_t server_tick,
+		               std::int32_t ran );
 		std::array< seen_object_t, 32 > m_seen_objects{ };
 		std::size_t                     m_seen_count{ };
 		std::int32_t                    m_seen_looked{ -1 };  // the server tick they were last looked for; -1 look now

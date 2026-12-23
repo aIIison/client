@@ -18,9 +18,9 @@
 // they are reached and the comparison with its deltas. Its run comes from the
 // demo file: the final time from the demo index for one of the player's own
 // demos (else the demo's length), and the splits the client wrote into the
-// demo as it recorded the run (recorded_splits, #1128); a board run's demo
-// without them has the run's segments on the boards (boards::board_splits,
-// #1146); any other has them replayed from where the player was on each tick
+// demo as it recorded the run (recorded_splits); a board run's demo
+// without them has the run's segments on the boards (boards::board_splits);
+// any other has them replayed from where the player was on each tick
 // through the chamber's split triggers, as a board run's are
 // (boards::replay_demo), its entity and portal rules judged from the
 // demo's entity data and the map's outputs (boards/demo_rules.h). The file is read on a thread of its own; the

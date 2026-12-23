@@ -34,8 +34,8 @@ namespace p2sr::demos {
 	};
 
 	// the kind of button an entity of a server class is; false for none
-	// (doors and every other class). an unnamed one counts too (#1146,
-	// #1521: Vault Entrance's sprayer buttons), told apart by where it is.
+	// (doors and every other class). an unnamed one counts too
+	// (Vault Entrance's sprayer buttons), told apart by where it is.
 	bool press_kind( const char* class_name, const char* name, press_kind_t& kind ) noexcept;
 
 	// follows the buttons' animations through a demo's packets. the parts

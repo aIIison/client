@@ -19,6 +19,41 @@ namespace p2sr::demos {
 			return data;
 		}
 
+		// name and value pairs.
+		void skip_variables( message_bits_t& bits ) noexcept {
+			for( std::uint32_t count = bits.read( 8 ); count > 0 && !bits.over( ); --count ) {
+				bits.skip_string( );
+				bits.skip_string( );
+			}
+		}
+
+		// count, made on the client, else each class.
+		void skip_class_info( message_bits_t& bits ) noexcept {
+			const std::uint32_t count  = bits.read( 16 );
+			const bool          create = bits.bit( );
+			if( create )
+				return;
+
+			const std::size_t id_bits = floor_log2( count ) + 1;
+			for( std::uint32_t entry = 0; entry < count && !bits.over( ); ++entry ) {
+				bits.skip( id_bits );
+				bits.skip_string( );
+				bits.skip_string( );
+			}
+		}
+
+		// a reliable one holds one sound, else a count.
+		void skip_sounds( message_bits_t& bits ) noexcept {
+			std::uint32_t length{ };
+			if( bits.bit( ) )
+				length = bits.read( 8 );
+			else {
+				bits.skip( 8 );
+				length = bits.read( 16 );
+			}
+			bits.skip( length );
+		}
+
 		// the messages a reader doesn't need, skipped by their layout; false for an unknown type.
 		bool skip_message( message_bits_t& bits, std::uint32_t type ) noexcept {
 			switch( type ) {
@@ -37,11 +72,8 @@ namespace p2sr::demos {
 			case 11:  // set pause
 				bits.skip( 1 );
 				return true;
-			case 6:  // set console variables: name and value pairs
-				for( std::uint32_t count = bits.read( 8 ); count > 0 && !bits.over( ); --count ) {
-					bits.skip_string( );
-					bits.skip_string( );
-				}
+			case 6:  // set console variables
+				skip_variables( bits );
 				return true;
 			case 7:  // sign-on state: state, spawn count, players, two byte blocks
 				bits.skip( 8 + 32 + 32 );
@@ -52,19 +84,9 @@ namespace p2sr::demos {
 				bits.skip( 1 );
 				bits.skip( bits.read( 16 ) );
 				return true;
-			case 10: {  // class info: count, made on the client, else each class
-				const std::uint32_t count  = bits.read( 16 );
-				const bool          create = bits.bit( );
-				if( !create ) {
-					const std::size_t id_bits = floor_log2( count ) + 1;
-					for( std::uint32_t entry = 0; entry < count && !bits.over( ); ++entry ) {
-						bits.skip( id_bits );
-						bits.skip_string( );
-						bits.skip_string( );
-					}
-				}
+			case 10:  // class info
+				skip_class_info( bits );
 				return true;
-			}
 			case 14:  // voice init: codec, quality
 				bits.skip_string( );
 				bits.skip( 8 );
@@ -75,17 +97,9 @@ namespace p2sr::demos {
 				bits.skip( 2 + length );
 				return true;
 			}
-			case 17: {  // sounds: a reliable one holds one sound, else a count
-				std::uint32_t length{ };
-				if( bits.bit( ) )
-					length = bits.read( 8 );
-				else {
-					bits.skip( 8 );
-					length = bits.read( 16 );
-				}
-				bits.skip( length );
+			case 17:  // sounds
+				skip_sounds( bits );
 				return true;
-			}
 			case 18:  // set view
 				bits.skip( 11 );
 				return true;

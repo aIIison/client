@@ -51,7 +51,7 @@ namespace p2sr::recorded_partner {
 	// Partner timing: "adaptive" (the default) or "strict"; anything
 	// else saved reads as "adaptive".
 	inline constexpr const char* timing_setting{ "recorded_partner_timing" };
-	// #1102: its Session settings row, which shows whether a partner plays
+	// its Session settings row, which shows whether a partner plays
 	// and starts or stops one; only the row's place, never read.
 	inline constexpr const char* row_setting{ "tool_recorded_partner" };
 

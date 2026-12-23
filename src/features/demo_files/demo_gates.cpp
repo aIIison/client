@@ -305,15 +305,11 @@ namespace p2sr::demos {
 		    []( const gate_change_t& left, const gate_change_t& right ) { return left.m_tick < right.m_tick; } );
 	}
 
-	std::vector< gate_t > gates_from( const std::vector< gate_change_t >& changes ) {
-		std::vector< gate_t >                    gates;
-		std::vector< building_t >                building;
-		std::unordered_map< std::int32_t, bool > door_open;  // each door entity's
-		for( const gate_change_t& change : changes ) {
-			bool opens{ }, closes{ };
+	namespace {
+		// what a change does to its gate; open is what a door's entity is now.
+		void read_change( const gate_change_t& change, bool& open, bool& opens, bool& closes ) noexcept {
 			switch( change.m_kind ) {
-			case gate_kind_t::door: {
-				bool& open = door_open[ change.m_entity ];
+			case gate_kind_t::door:
 				if( change.m_prop == gate_prop_t::sequence ) {
 					open   = !open;
 					opens  = open;
@@ -321,7 +317,6 @@ namespace p2sr::demos {
 				} else if( change.m_value != 0 && !open )
 					opens = open = true;
 				break;
-			}
 			case gate_kind_t::fizzler:
 			case gate_kind_t::portal:
 			case gate_kind_t::mover:
@@ -334,6 +329,31 @@ namespace p2sr::demos {
 			case gate_kind_t::catches:
 				break;
 			}
+		}
+
+		gate_t new_gate( const gate_change_t& change, const std::string& name ) {
+			const bool portal = change.m_kind == gate_kind_t::portal;
+			gate_t     gate{ };
+			copy_text( gate.m_name, sizeof( gate.m_name ), name );
+			gate.m_kind   = change.m_kind;
+			gate.m_open   = change.m_tick;
+			gate.m_close  = -1;
+			gate.m_owner  = portal ? change.m_owner : 0;
+			gate.m_portal = portal ? change.m_portal : 0;
+			gate.m_angles = portal ? change.m_angles : vector_t{ };
+			gate.m_entity = change.m_entity;
+			gate.m_prop   = change.m_prop;
+			return gate;
+		}
+	}
+
+	std::vector< gate_t > gates_from( const std::vector< gate_change_t >& changes ) {
+		std::vector< gate_t >                    gates;
+		std::vector< building_t >                building;
+		std::unordered_map< std::int32_t, bool > door_open;  // each door entity's
+		for( const gate_change_t& change : changes ) {
+			bool opens{ }, closes{ };
+			read_change( change, door_open[ change.m_entity ], opens, closes );
 
 			const std::string name = gate_name( change );
 			auto              in   = std::find_if( building.begin( ), building.end( ), [ & ]( const building_t& gate ) {
@@ -354,21 +374,11 @@ namespace p2sr::demos {
 				in = building.end( ) - 1;
 			}
 			if( !in->m_open ) {
-				gate_t gate{ };
-				copy_text( gate.m_name, sizeof( gate.m_name ), name );
-				gate.m_kind   = change.m_kind;
-				gate.m_open   = change.m_tick;
-				gate.m_close  = -1;
-				gate.m_owner  = change.m_kind == gate_kind_t::portal ? change.m_owner : 0;
-				gate.m_portal = change.m_kind == gate_kind_t::portal ? change.m_portal : 0;
-				gate.m_angles = change.m_kind == gate_kind_t::portal ? change.m_angles : vector_t{ };
-				gate.m_entity = change.m_entity;
-				gate.m_prop   = change.m_prop;
-				in->m_gate    = gates.size( );
-				in->m_open    = true;
-				in->m_sum     = { };
-				in->m_count   = 0;
-				gates.push_back( gate );
+				in->m_gate  = gates.size( );
+				in->m_open  = true;
+				in->m_sum   = { };
+				in->m_count = 0;
+				gates.push_back( new_gate( change, name ) );
 			}
 			gate_t& gate = gates[ in->m_gate ];
 			gate.m_seen  = static_cast< std::uint8_t >( gate.m_seen | change.m_seen );

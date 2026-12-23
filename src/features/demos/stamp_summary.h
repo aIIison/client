@@ -27,7 +27,7 @@ namespace p2sr::demos {
 
 	enum class stamp_verdict_t : std::int32_t {
 		unread,    // not read yet, or not a demo
-		none,      // no plugin data: recorded without the client (or before #1018)
+		none,      // no plugin data: recorded without the client, or by an older one
 		valid,     // follows the Plugin Demo Data format
 		modified,  // breaks it: changed after it was recorded, or written wrong
 	};
