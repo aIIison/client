@@ -178,6 +178,7 @@ namespace p2sr {
 		// go to its chapter, then to the chamber.
 		m_cm.select_chapter( cm::chapter_of( map ) );
 		m_cm.select_chamber( index );
+
 		return true;
 	}
 

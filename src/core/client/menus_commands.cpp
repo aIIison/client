@@ -103,6 +103,7 @@ namespace p2sr {
 
 			browser.select_chamber( index );
 			browser.panel( ).show_board( true );
+
 			return true;
 		}
 

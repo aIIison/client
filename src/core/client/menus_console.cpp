@@ -121,6 +121,7 @@ namespace p2sr {
 		if( !ConsoleTakeover::supported( ) ) {
 			m_client->require( false, "console: the game's console panel can't be hidden on this OS yet; the "
 			                          "console key opens the client's console" );
+
 			return true;
 		}
 

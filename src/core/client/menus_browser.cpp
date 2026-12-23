@@ -276,6 +276,7 @@ namespace p2sr {
 		const cm::chamber_list_t list    = m_cm_finish.chamber_list( );
 		const bool               started = m_cm.play_map( map );
 		m_cm_finish.set_chamber_list( list );
+
 		return started;
 	}
 

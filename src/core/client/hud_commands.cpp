@@ -42,22 +42,27 @@ namespace p2sr {
 		}
 
 		bool drag_in_editor( hud::HudEditor& editor, const sdk::CCommand& command ) {
+			// is there an editor to drag in, and a drag to make?
 			drag_t drag{ };
 
 			if( !editor.showing( ) || !read_drag( command, drag ) ) {
 				console_print(
 				    "[p2sr] usage: p2sr_hud_edit drag <x> <y> <to x> <to y> [free], with the editor open\n" );
+
 				return false;
 			}
 
+			// where it starts and ends.
 			const auto from_x = static_cast< float >( drag.m_points[ 0 ] );
 			const auto from_y = static_cast< float >( drag.m_points[ 1 ] );
 			const auto to_x   = static_cast< float >( drag.m_points[ 2 ] );
 			const auto to_y   = static_cast< float >( drag.m_points[ 3 ] );
 
+			// the mouse goes down, moves and lets go.
 			editor.press( from_x, from_y );
 			editor.move( to_x, to_y, drag.m_free );
 			editor.release( to_x, to_y, drag.m_free );
+
 			return true;
 		}
 
@@ -66,6 +71,7 @@ namespace p2sr {
 			const std::string_view action = command.Arg( 1 );
 			const std::string_view value  = command.Arg( 2 );
 			const bool             pair   = command.ArgC( ) == 3;
+			const bool             on     = value == "on";
 
 			// no action opens it.
 			if( action.empty( ) ) {
@@ -97,8 +103,8 @@ namespace p2sr {
 				return true;
 			}
 
-			if( action == "all" && pair && ( value == "on" || value == "off" ) ) {
-				editor.set_all_layouts( value == "on" );
+			if( action == "all" && pair && ( on || value == "off" ) ) {
+				editor.set_all_layouts( on );
 				return true;
 			}
 
@@ -109,6 +115,7 @@ namespace p2sr {
 
 			console_print( "[p2sr] usage: p2sr_hud_edit [done|cancel|drag <x> <y> <to x> <to y> [free]|layout "
 			               "<cm|fullgame|practice>|all <on|off>|copy]\n" );
+
 			return false;
 		}
 

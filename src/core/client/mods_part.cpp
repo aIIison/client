@@ -145,6 +145,7 @@ namespace p2sr {
 
 		modpacks::page_sources_t sources{ };
 
+		// what the page works with, and what it says while modpacks are off.
 		sources.m_ui         = &m_client->ui( );
 		sources.m_settings   = &m_client->settings( ).m_settings;
 		sources.m_modpacks   = &m_modpacks;

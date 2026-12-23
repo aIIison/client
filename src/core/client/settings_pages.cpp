@@ -339,6 +339,7 @@ namespace p2sr {
 		mode.m_width   = static_cast< std::int32_t >( width );
 		mode.m_height  = static_cast< std::int32_t >( height );
 		mode.m_display = game_options::display_mode_t::unknown;
+
 		return true;
 	}
 
@@ -352,6 +353,7 @@ namespace p2sr {
 
 		label       = info->m_label;
 		description = info->m_description;
+
 		return true;
 	}
 
@@ -375,6 +377,7 @@ namespace p2sr {
 
 		copy_text( command, command_size, custom_actions::action_bind( actions[ index ].m_id ) );
 		copy_text( name, name_size, actions[ index ].m_name );
+
 		return true;
 	}
 

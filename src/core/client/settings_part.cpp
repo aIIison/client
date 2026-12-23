@@ -512,6 +512,7 @@ namespace p2sr {
 		if( !m_crosshair_lock ) {
 			stamp_places( rows.release_section_places( ), "crosshair lock off" );
 			rows.lock_section( nullptr, nullptr );
+
 			return;
 		}
 

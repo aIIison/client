@@ -171,6 +171,7 @@ namespace p2sr {
 		switch( fix ) {
 		case preflight::fix_t::run_mode:
 			play_in_run_mode( );
+
 			return in_run_mode( );
 
 		case preflight::fix_t::cheats:

@@ -131,6 +131,7 @@ namespace p2sr {
 			if( !pressed && id == invalid_setting ) {
 				rows.release_holds( );
 				console_print( "[p2sr] %s: every held row let go\n", name );
+
 				return;
 			}
 

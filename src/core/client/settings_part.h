@@ -192,6 +192,7 @@ namespace p2sr {
 		// the game's own options (video, audio, controls) as Settings pages;
 		// values, binds and the video mode come from the engine bridge.
 		game_options::GameOptionsScreen m_game_options;
+
 		// cl_fov, cl_viewmodelfov, fps_max, Render scale and Intensity across
 		// game restarts, in game_options::kept_options' order.
 		std::array< game_options::RememberedCvar, game_options::kept_option_count > m_remembered;

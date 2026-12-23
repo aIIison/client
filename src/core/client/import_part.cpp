@@ -283,6 +283,7 @@ namespace p2sr {
 		const std::vector< custom_actions::step_row_t > rows =
 		    custom_actions::step_rows( m_client->config( ), m_client->settings( ).m_game_options.model( ) );
 
+		// what the plan compares the files with.
 		sar_import::plan_sources_t sources{ };
 
 		sources.m_rows      = &rows;
@@ -314,6 +315,7 @@ namespace p2sr {
 		    "The SAR setup import is undone: your binds, settings, values by place, custom actions and trigger "
 		    "sets are back.",
 		    toast_t::success );
+
 		return true;
 	}
 
@@ -404,11 +406,13 @@ namespace p2sr {
 			sar_import::applied_t result;
 			std::string           error;
 
+			// make the changes.
 			if( !g_client.imports( ).apply_import( plan, result, error ) ) {
 				console_print( "[p2sr] sar import: %s\n", error.c_str( ) );
 				return;
 			}
 
+			// how many were made, and which were refused.
 			console_print( "[p2sr] sar import: applied %zu binds, %zu settings, %zu actions, %zu trigger files, %zu "
 			               "values by place\n",
 			               result.m_binds, result.m_settings, result.m_actions, result.m_triggers, result.m_places );
