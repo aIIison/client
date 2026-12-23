@@ -5,18 +5,18 @@
 	<link type="text/template" href="../../theme/settings_search.rml"/>
 	<link type="text/rcss" href="../settings/settings.rcss"/>
 	<!--
-		The Modpacks page in Settings (#230, #880). Every row comes from the
+		The Modpacks page in Settings. Every row comes from the
 		'modpacks' data model (features/modpacks/modpacks_page): the modpack
 		folders in their order, first wins, each with its switch and Up and
 		Down (sub-section 0), and how they load (1), one under the other in
-		one scrolling list, as on the settings list (#902): each
+		one scrolling list, as on the settings list: each
 		sub-section's block carries spy-section, and the scroll-spy element
 		scrolls to the one picked (jump_*) and reports the one the scroll
 		shows (spied), which the highlight (subsection) follows. Reload (an
-		icon button, #1150) reads the folders
-		again and reloads what changed in the running game, then the level (#503); busy is true
+		icon button) reads the folders
+		again and reloads what changed in the running game, then the level; busy is true
 		while it reads or waits to apply. watch is the "Apply changes on
-		their own" switch above the list (#417): watch() turns it over. Open
+		their own" switch above the list: watch() turns it over. Open
 		modpacks folder shows it. The notice says why modpacks are
 		off, or what the last change did. The navigation is Settings' own
 		(SettingsScreen::bind_navigation) and the bar has its search
@@ -42,7 +42,7 @@
 			color: #9BA1AB;
 		}
 
-		/* small screens (#872): the small text stays readable. */
+		/* small screens: the small text stays readable. */
 		@media (max-height: 860px) {
 			.modpack-error,
 			.modpack-place {

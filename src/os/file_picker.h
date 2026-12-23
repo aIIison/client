@@ -7,7 +7,7 @@
 #include <vector>
 
 // the system's file picker, for importing a file the player has (a LiveSplit
-// splits file, #1244; SAR configs, #1243). not part of os.h, like shell.h.
+// splits file, SAR configs). not part of os.h, like shell.h.
 // file_picker_windows.cpp: the common item dialog; file_picker_linux.cpp:
 // zenity, else kdialog.
 namespace p2sr::os {

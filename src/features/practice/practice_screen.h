@@ -8,6 +8,7 @@
 #include "recorded_partner/recorded_partner.h"
 #include "robot.h"
 #include "ui.h"
+#include "ui_bind.h"
 #include "menus/screen_shared.h"
 
 #include <array>
@@ -59,20 +60,26 @@ namespace p2sr::practice {
 		// challenge mode when challenge is set.
 		bool ( *m_start )( void* context, const char* map, bool challenge );
 		void* m_context;
+
 		// the same for a coop map with a recorded partner, always in
 		// challenge mode; null, or m_partner_offered false: not offered.
 		bool ( *m_start_partner )( void* context, const char* map ){ };
 		bool ( *m_partner_offered )( void* context ){ };
+
 		// the partner's run on a map and the player's robot; null
 		// shows neither. asking may start its demo's download.
 		void ( *m_partner_run )( void* context, const char* map, partner_run_t& run ){ };
+
 		// You play on the card: the partner plays the other robot.
 		void ( *m_set_player_robot )( void* context, robot_t robot ){ };
+
 		// moves when the partner's run or demo may have changed; null never.
 		std::uint32_t ( *m_partner_revision )( void* context ){ };
+
 		// downloads the partner's demo again after a failed download;
 		// null: no Retry download.
 		void ( *m_retry_partner )( void* context ){ };
+
 		// start the map as m_start does, then open its trigger editor; null: no button.
 		bool ( *m_edit_triggers )( void* context, const char* map, bool challenge ){ };
 	};
@@ -86,8 +93,10 @@ namespace p2sr::practice {
 		// the config setting that remembers the last map started here. it is
 		// state, not a choice: the '.' keeps it off the Settings screen.
 		static constexpr const char* last_map_setting = "practice.last_map";
+
 		// the Challenge mode switch, kept the same way.
 		static constexpr const char* challenge_setting = "practice.challenge_mode";
+
 		// the start choice: with a recorded partner while on.
 		static constexpr const char* with_partner_setting = "practice.with_partner";
 
@@ -113,9 +122,11 @@ namespace p2sr::practice {
 
 		// opens at the last map started here, when there is one.
 		bool open( );
+
 		// opens at the map, an official one, else as open( ) does: where a
 		// session started here comes back to its chamber list.
 		bool open_at( const char* map );
+
 		// open_at once the game is at its menu, a frame after the main menu
 		// opened there so it sits above it, for a client that is
 		// leaving the map; a map starting first drops it. false without events.
@@ -134,12 +145,15 @@ namespace p2sr::practice {
 
 		void select_chapter( std::size_t chapter );
 		void select_map( std::int32_t index );
+
 		// the selected map the way the start choice says: with a recorded
 		// partner when it is chosen and offered and the Challenge mode switch
 		// is on, else alone.
 		bool start( );
+
 		// the selected map alone, in practice.
 		bool start_alone( );
+
 		// the selected coop map with a recorded partner, in challenge
 		// mode: the switch goes on with it.
 		bool start_partner( );
@@ -151,11 +165,13 @@ namespace p2sr::practice {
 		bool start_with_partner( ) const noexcept {
 			return m_with_partner != 0;
 		}
+
 		// Retry download, after the partner's demo failed.
 		void retry_partner( );
 
 		// You play: the player's robot with a recorded partner.
 		void set_player_robot( robot_t robot );
+
 		// Partner timing: Exact, or Adaptive, while the
 		// partner has the setting.
 		void set_partner_exact( bool exact );
@@ -193,6 +209,10 @@ namespace p2sr::practice {
 		}
 
 	private:
+		void add_settings( Config& config );
+		bool bind_model( );
+		void bind_events( model_binder_t& bind );
+
 		void build( );
 		void build_partner( );
 		void publish( );

@@ -80,6 +80,7 @@ namespace p2sr {
 	private:
 		// the workshop manager's per-frame update.
 		using update_fn_t = void( P2SR_THISCALL* )( void* manager );
+
 		// the file request's handler of a finished download: given Steam's
 		// call result and whether Steam's I/O failed.
 		using finished_fn_t = void( P2SR_THISCALL* )( void* request, const void* result, bool io_failure );
@@ -88,6 +89,7 @@ namespace p2sr {
 		static void P2SR_THISCALL_HOOK Finished( void* request P2SR_EDX, const void* result, bool io_failure );
 
 		static UgcDownloadGuard* m_instance;
+
 		// a detour's trampoline outlives a remove( ) that another tool's
 		// later patch keeps in place, so each hook reaches it on its own.
 		static std::atomic< update_fn_t >   m_update_original;
@@ -97,6 +99,7 @@ namespace p2sr {
 		Detour                       m_finished;
 		std::atomic_bool             m_enabled{ };
 		std::atomic< std::uint32_t > m_dropped{ };
+
 		// the first held update logs that the sync is paused, once.
 		bool m_paused_logged{ };
 	};

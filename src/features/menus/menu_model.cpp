@@ -34,6 +34,7 @@ namespace p2sr::menu {
 
 			const cm_map_t* chamber = find_cm_map( last_map );
 			char            where[ 48 ]{ };
+
 			if( chamber )
 				std::snprintf( where, sizeof( where ), "%s · Chapter %u",
 				               chamber->m_mode == cm_mode_t::coop ? "Coop" : "Challenge mode",
@@ -45,17 +46,21 @@ namespace p2sr::menu {
 			if( store.chamber( last_map, "cm", stats ) ) {
 				view.m_attempts = static_cast< std::int32_t >( stats.m_attempts );
 				display::format_time( stats.m_pb_ticks, view.m_pb, sizeof( view.m_pb ) );
+
 				if( stats.m_last_attempt_at > 0 ) {
 					char ago[ 32 ]{ };
 					display::format_ago( now - stats.m_last_attempt_at, ago, sizeof( ago ) );
 					std::snprintf( view.m_continue_detail, sizeof( view.m_continue_detail ), "%s · last attempt %s",
 					               where, ago );
 				}
+
 				display::format_gap( stats.m_pb_ticks, world_record_ticks, view.m_gap, sizeof( view.m_gap ),
 				                     view.m_gap_behind );
 			}
+
 			if( !view.m_continue_detail[ 0 ] )
 				copy_text( view.m_continue_detail, where );
+
 			display::format_time( world_record_ticks, view.m_world_record, sizeof( view.m_world_record ) );
 		}
 
@@ -77,12 +82,15 @@ namespace p2sr::menu {
 		for( std::size_t index = 0; index < count && view.m_recent_count < menu_view_t::max_recent; ++index ) {
 			const pb_t& pb = pbs[ index ];
 			bool        listed{ };
+
 			for( std::size_t row = 0; row < view.m_recent_count; ++row )
 				listed = listed || std::strcmp( view.m_recent[ row ].m_map, pb.m_map ) == 0;
+
 			if( listed )
 				continue;
 
-			chamber_stats_t    stats{ };
+			chamber_stats_t stats{ };
+
 			const std::int32_t board = store.chamber( pb.m_map, pb.m_category, stats ) ? stats.m_board_pb_ticks
 			                                                                           : no_time;
 			if( timer::board_pb_wins( pb.m_ticks, board ) )
@@ -96,12 +104,15 @@ namespace p2sr::menu {
 			row.m_index                 = static_cast< std::int32_t >( view.m_recent_count++ );
 			copy_text( row.m_map, pb.m_map );
 			copy_text( row.m_name, chamber_name( pb.m_map ) );
+
 			const std::int32_t chamber = cm::map_index( pb.m_map );
 			if( chamber >= 0 )
 				display::format_chamber_number( cm::chamber_number( static_cast< std::size_t >( chamber ) ),
 				                                row.m_number, sizeof( row.m_number ) );
+
 			display::format_ago( now - pb.m_set_at, row.m_ago, sizeof( row.m_ago ) );
 			timer::format_time( pb.m_ticks, row.m_time, sizeof( row.m_time ) );
+
 			std::int64_t delta{ };
 			if( timer::delta_centiseconds( pb.m_ticks, previous, delta ) )
 				timer::format_delta_centiseconds( delta, row.m_delta, sizeof( row.m_delta ) );

@@ -13,6 +13,10 @@
 
 namespace p2sr {
 
+	namespace game {
+		struct fixes_signatures_t;
+	}
+
 	// with mat_queue_mode 2 CMaterialSystem::EndFrame hands the frame's queued
 	// render context to a thread-pool job and starts recording the next frame
 	// into the other of its two queued contexts, so it first waits for the job
@@ -113,6 +117,26 @@ namespace p2sr {
 		static void P2SR_THISCALL_HOOK BeginFrame( void* self P2SR_EDX, float frame_time );
 		static void P2SR_THISCALL_HOOK ForceSingleThreaded( sdk::CMaterialSystem* self P2SR_EDX );
 
+		// what install( ) finds of the material system by signature.
+		struct code_t {
+			Address m_end_frame;
+			Address m_begin_frame;
+			Address m_ctor;  // null where the vtable makes the contexts
+			Address m_stack_init;
+			Address m_stack_term;
+			Address m_force_single;
+			Address m_render_data_index;
+			Address m_render_data_stacks;
+		};
+
+		// install( )'s steps, in their order; false: this build doesn't match.
+		bool find_os_functions( const portal2_modules_t& modules, const game::fixes_signatures_t& game );
+		bool find_code( const Module& module, const game::fixes_signatures_t& game, code_t& code ) const;
+		bool read_end_frame( const portal2_modules_t& modules, const code_t& code );
+		bool find_tls_slot( const Module& module, Address end_frame );
+		bool read_job_functions( const portal2_modules_t& modules, Address end_frame );
+		bool hook( void** end_slot, void** begin_slot, Address force_single, const game::fixes_signatures_t& game );
+
 		bool                          fast_path_allowed( sdk::CMaterialSystem* materials ) const noexcept;
 		void*                         tls_context( ) const noexcept;
 		sdk::CMatQueuedRenderContext* recording_context( ) const noexcept;
@@ -129,6 +153,10 @@ namespace p2sr {
 		void                          wait_job( sdk::CJob* job ) const;
 		void                          wait_job_event( sdk::CJob* job ) const;
 		void                          run_ring( sdk::CMaterialSystem* materials );
+		void adopt_engine_job( sdk::CMaterialSystem* materials, sdk::CMatQueuedRenderContext* recording );
+		// the context to record into next: the one whose job is oldest, or has none.
+		std::size_t oldest_context( std::size_t recording_index ) const noexcept;
+		sdk::CJob*  newest_job( ) const noexcept;
 
 		static QueuedFrames* m_instance;
 		// the detour's trampoline outlives a remove( ) that another tool's

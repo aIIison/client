@@ -19,6 +19,7 @@ namespace p2sr {
 		const auto account         = static_cast< std::uint32_t >( raw );
 		const bool individual      = ( ( raw >> account_type_shift ) & 0xf ) == account_type_individual;
 		const bool public_universe = ( raw >> universe_shift ) == universe_public;
+
 		return account && individual && public_universe ? steam_id_base + account : 0;
 	}
 
@@ -26,6 +27,7 @@ namespace p2sr {
 		const Module steam_api{ module };
 		connect( steam_api.export_function< user_fn_t >( "SteamAPI_SteamUser_v021" ),
 		         steam_api.export_function< steam_id_fn_t >( "SteamAPI_ISteamUser_GetSteamID" ) );
+
 		return connected( );
 	}
 
@@ -42,17 +44,20 @@ namespace p2sr {
 	std::uint64_t SteamUser::steam_id( ) const noexcept {
 		if( m_known || !connected( ) )
 			return m_known;
+
 		// null until the game initialised Steam (SteamAPI_Init); asking
 		// again later is how the id shows up once it has.
 		void* const user = m_user( );
 		if( user )
 			m_known = individual_steam_id( m_steam_id( user ) );
+
 		return m_known;
 	}
 
 	std::uint64_t SteamUser::steam_id_or( fallback_fn_t fallback, const void* context ) const noexcept {
 		if( const std::uint64_t id = steam_id( ) )
 			return id;
+
 		return fallback ? fallback( context ) : 0;
 	}
 

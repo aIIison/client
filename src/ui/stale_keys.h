@@ -30,16 +30,19 @@ namespace p2sr {
 					m_drop_text = false;
 					return false;
 				}
+
 				// a new press clears what an earlier one left; a repeat keeps it.
 				std::uint8_t state = key->load( std::memory_order_relaxed );
 				while( !( state & held ) && !key->compare_exchange_weak( state, held, std::memory_order_relaxed ) ) {
 				}
+
 				m_drop_text = ( state & held ) && ( state & stale );
 				return m_drop_text;
 			}
 			case os::input_kind_t::key_up:
 				if( std::atomic< std::uint8_t >* key = slot( event.m_key ) )
 					key->store( 0, std::memory_order_relaxed );
+
 				m_drop_text = false;
 				return false;
 			case os::input_kind_t::text:
@@ -48,6 +51,7 @@ namespace p2sr {
 				// the keys are let go elsewhere, with no release here.
 				for( std::atomic< std::uint8_t >& key : m_keys )
 					key.store( 0, std::memory_order_relaxed );
+
 				m_drop_text = false;
 				return false;
 			default:

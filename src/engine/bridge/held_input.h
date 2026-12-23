@@ -28,6 +28,7 @@ namespace p2sr {
 		Address m_button;
 		Address m_function;
 	};
+
 	inline constexpr std::size_t button_scan_bytes{ 48 };
 	bool                         find_button_call( Address code, std::size_t length, button_call_t& out ) noexcept;
 

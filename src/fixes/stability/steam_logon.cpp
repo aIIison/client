@@ -27,32 +27,39 @@ namespace p2sr {
 		// its Run slot is replaced for it alone (docs/re/server_fixes.md).
 		const Address server   = modules.m_engine.find( game->steam_server_deny );
 		const Address callback = modules.m_engine.find( game->steam_client_deny_callback );
-		void**        vtable   = callback ? callback.operand< void** >( game->xref_steam_client_deny_vtable ) : nullptr;
+
+		void** vtable = callback ? callback.operand< void** >( game->xref_steam_client_deny_vtable ) : nullptr;
 		if( !server || !vtable ||
 		    !modules.m_engine.contains( Address{ vtable }, sizeof( void* ) * ( game->steam_callback_run_slot + 1 ) ) )
 			return false;
 
 		m_kept.store( 0, std::memory_order_relaxed );
 		m_instance = this;
+
 		if( !m_server_deny.install( server.as< void* >( ), game->steam_server_deny_prologue,
 		                            reinterpret_cast< void* >( &ServerDeny ) ) ) {
 			m_instance = nullptr;
 			return false;
 		}
+
 		m_server_original.store( reinterpret_cast< server_deny_fn_t >( m_server_deny.trampoline( ) ),
 		                         std::memory_order_release );
+
 		if( !m_client_deny.install( vtable + game->steam_callback_run_slot,
 		                            reinterpret_cast< void* >( &ClientDenyRun ) ) ) {
 			remove( );
 			return false;
 		}
+
 		return true;
 	}
 
 	void SteamLogon::remove( ) {
 		m_client_deny.remove( );
+
 		if( m_server_deny.remove( ) )
 			m_server_original.store( nullptr, std::memory_order_release );
+
 		if( m_instance == this )
 			m_instance = nullptr;
 	}
@@ -65,6 +72,7 @@ namespace p2sr {
 		m_kept.fetch_add( 1, std::memory_order_relaxed );
 		console_detail( "[p2sr] keep_steam_logon: Steam couldn't confirm a logon (reason %d); %s stays connected\n",
 		                reason, where );
+
 		return true;
 	}
 

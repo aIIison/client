@@ -14,6 +14,7 @@ namespace p2sr {
 	ugc_guard_mode_t ugc_guard_mode( bool update_hooked, bool finished_hooked ) noexcept {
 		if( update_hooked )
 			return ugc_guard_mode_t::paused;
+
 		if( finished_hooked )
 			return ugc_guard_mode_t::dropped;
 
@@ -60,6 +61,7 @@ namespace p2sr {
 		                                reinterpret_cast< void* >( &Update ) ) ) {
 			m_update_original.store( reinterpret_cast< update_fn_t >( m_update.trampoline( ) ),
 			                         std::memory_order_release );
+
 			return true;
 		}
 
@@ -71,6 +73,7 @@ namespace p2sr {
 		                                    reinterpret_cast< void* >( &Finished ) ) ) {
 			m_finished_original.store( reinterpret_cast< finished_fn_t >( m_finished.trampoline( ) ),
 			                           std::memory_order_release );
+
 			return true;
 		}
 
@@ -81,8 +84,10 @@ namespace p2sr {
 	void UgcDownloadGuard::remove( ) {
 		if( m_update.remove( ) )
 			m_update_original.store( nullptr, std::memory_order_release );
+
 		if( m_finished.remove( ) )
 			m_finished_original.store( nullptr, std::memory_order_release );
+
 		if( m_instance == this )
 			m_instance = nullptr;
 	}
@@ -96,6 +101,7 @@ namespace p2sr {
 				                "download while the client runs\n" );
 				guard->m_paused_logged = true;
 			}
+
 			return;
 		}
 

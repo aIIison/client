@@ -67,6 +67,7 @@ namespace p2sr {
 			power *= 10.0;
 		else if( power > magnitude * ( 1.0 + slack ) )
 			power /= 10.0;
+
 		if( below && power >= magnitude * ( 1.0 - slack ) )
 			power /= 10.0;
 
@@ -79,6 +80,7 @@ namespace p2sr {
 	inline double scaled_step( double value, double direction, const step_policy_t& policy ) noexcept {
 		const double magnitude = std::fabs( value );
 		double       size      = policy.m_size;
+
 		if( magnitude > policy.m_size && magnitude > 0.0 )
 			size = std::max( policy.m_size,
 			                 policy.m_share * decade( magnitude, ( value > 0.0 ) != ( direction > 0.0 ) ) );
@@ -92,6 +94,7 @@ namespace p2sr {
 		constexpr double sizes[]{ 0.01, 0.02, 0.05, 0.1,   0.2,   0.25,  0.5,    1.0,    2.0,   5.0,
 		                          10.0, 25.0, 50.0, 100.0, 250.0, 500.0, 1000.0, 2500.0, 5000.0 };
 		constexpr double most{ 30.0 };
+
 		for( const double size : sizes ) {
 			if( size >= finest * ( 1.0 - 1e-9 ) && ( maximum - minimum ) / size <= most )
 				return size;
@@ -109,16 +112,19 @@ namespace p2sr {
 		const double  range = maximum - minimum;
 		const double  least = range > 0.0 ? std::max( finest, std::min( 0.1, decade( range, false ) / 10.0 ) ) : finest;
 		step_policy_t steps = policy;
+
 		switch( policy.m_rule ) {
 		case step_rule_t::automatic: {
 			const double most = range_step( minimum, maximum, finest );
 			steps             = scaled_steps( std::min( least, most ) );
 			steps.m_most      = most;
+
 			return steps;
 		}
 		case step_rule_t::scaled:
 			steps.m_size  = policy.m_size > 0.0 ? std::max( policy.m_size, finest ) : least;
 			steps.m_share = policy.m_share > 0.0 ? policy.m_share : 1.0;
+
 			return steps;
 		case step_rule_t::fixed:
 			return fixed_steps( std::max( policy.m_size, finest ) );
@@ -162,17 +168,21 @@ namespace p2sr {
 	inline double listed_step( double value, double steps, const double* values, std::size_t count ) noexcept {
 		if( !values || count == 0 || steps == 0.0 )
 			return value;
+
 		if( steps > 0.0 ) {
 			for( std::size_t index = 0; index < count; ++index ) {
 				if( values[ index ] > value )
 					return values[ index ];
 			}
+
 			return value;
 		}
+
 		for( std::size_t index = count; index > 0; --index ) {
 			if( values[ index - 1 ] < value )
 				return values[ index - 1 ];
 		}
+
 		return value;
 	}
 
@@ -187,6 +197,7 @@ namespace p2sr {
 
 		const step_policy_t rule = resolved_steps( policy, minimum, maximum, finest );
 		double              next = value;
+
 		switch( rule.m_rule ) {
 		case step_rule_t::listed:
 			// the range's ends count as the list's first and last values.
@@ -195,6 +206,7 @@ namespace p2sr {
 				next = maximum;
 			else if( steps < 0.0 && ( next >= value || next < minimum ) )
 				next = minimum;
+
 			break;
 		case step_rule_t::scaled:
 			next = stepped( value, steps, 0.0, scaled_step( value, steps, rule ), finest );

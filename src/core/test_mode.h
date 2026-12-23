@@ -82,6 +82,9 @@ namespace p2sr {
 		void step( const game_state_t& state );
 
 	private:
+		// counts each of these events as it fires (m_fired); false when a listener couldn't be added.
+		template < typename... event_payloads_t >
+		bool count_events( Events& events );
 		template < typename event_payload_t >
 		static void on_event( void* context, const event_payload_t& event );
 		static void on_frame( void* context, const frame_event_t& event );
@@ -96,6 +99,7 @@ namespace p2sr {
 		std::int32_t                          m_frames_left{ };
 		std::chrono::steady_clock::time_point m_started{ };
 		std::chrono::steady_clock::time_point m_step_started{ };
+
 		// how often each event fired, and how many of those the script has
 		// used up: a wait takes one firing since the last command ran, even
 		// one that came in the same frame as the step before it finished.

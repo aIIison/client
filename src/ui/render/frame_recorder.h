@@ -43,8 +43,10 @@ namespace p2sr {
 	public:
 		// copies in flight or waiting for the disk.
 		static constexpr std::size_t slot_count{ 10 };
+
 		// frames between starting a copy and mapping it.
 		static constexpr std::uint32_t map_after{ 3 };
+
 		// threads encoding and writing the frames.
 		static constexpr std::size_t writer_count{ 3 };
 

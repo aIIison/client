@@ -31,13 +31,16 @@ namespace p2sr::os {
 		while( place < count && ( sizes[ place ].m_width < width ||
 		                          ( sizes[ place ].m_width == width && sizes[ place ].m_height < height ) ) )
 			++place;
+
 		if( place < count && sizes[ place ].m_width == width && sizes[ place ].m_height == height )
 			return false;
+
 		if( count >= capacity )
 			return false;
 
 		for( std::size_t index = count; index > place; --index )
 			sizes[ index ] = sizes[ index - 1 ];
+
 		sizes[ place ] = { width, height };
 		++count;
 

@@ -13,10 +13,10 @@
 		bound to the 'cm' data model from features/challenge_mode. chapter is the selected
 		tab (single player chapters, then coop courses); selected is the
 		chamber's index in the map list, which rows and the panel share.
-		The panel is the shared chamber panel (chamber_panel.rml, #491),
+		The panel is the shared chamber panel (chamber_panel.rml),
 		with Play, Practice and Watch PB demo under it. The selected
-		chamber's picture sits behind it all (backdrop, #228). Every action
-		has a key (#876): the hints under it all name the list's keys, or
+		chamber's picture sits behind it all (backdrop). Every action
+		has a key: the hints under it all name the list's keys, or
 		the panel's while it has the focus (panel_focus). While the boards
 		haven't answered (waiting), a muted dash holds each time's place.
 	-->
@@ -38,7 +38,7 @@
 			flex-shrink: 0;
 		}
 
-		/* the screen's keys act on the list and the panel's focus (#876):
+		/* the screen's keys act on the list and the panel's focus:
 		   nothing here takes RmlUi's focus, its Tab or its Enter. Ctrl+F
 		   still gives the search the focus; the search sets its own
 		   tab-index inline, as a form control sets its own. */

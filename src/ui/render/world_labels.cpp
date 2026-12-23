@@ -55,6 +55,7 @@ namespace p2sr {
 			bytes.resize( files->Length( file ) );
 			const std::size_t read = bytes.empty( ) ? 0 : files->Read( bytes.data( ), bytes.size( ), file );
 			files->Close( file );
+
 			return !bytes.empty( ) && read == bytes.size( );
 		}
 	}
@@ -63,13 +64,16 @@ namespace p2sr {
 		const auto before = [ labels ]( std::size_t a, std::size_t b ) {
 			if( labels[ a ].m_focus != labels[ b ].m_focus )
 				return labels[ a ].m_focus;
+
 			return labels[ a ].m_depth < labels[ b ].m_depth;
 		};
+
 		// an insertion sort: a few dozen labels, no allocation.
 		for( std::size_t index = 0; index < count; ++index ) {
 			std::size_t place = index;
 			for( ; place > 0 && before( index, order[ place - 1 ] ); --place )
 				order[ place ] = order[ place - 1 ];
+
 			order[ place ] = index;
 		}
 	}
@@ -77,6 +81,7 @@ namespace p2sr {
 	const WorldLabels::glyph_t* WorldLabels::glyph( std::uint32_t character ) const noexcept {
 		if( character >= 32 && character < 127 )
 			return &m_glyphs[ character - 32 ];
+
 		if( character >= 160 && character < 256 )
 			return &m_glyphs[ 95 + character - 160 ];
 
@@ -85,6 +90,7 @@ namespace p2sr {
 
 	float WorldLabels::text_width( const char* text ) const noexcept {
 		float width = 0;
+
 		for( auto                at        = reinterpret_cast< const unsigned char* >( text );
 		     const std::uint32_t character = next_character( at ); ) {
 			if( const glyph_t* found = glyph( character ) )
@@ -92,6 +98,55 @@ namespace p2sr {
 		}
 
 		return width;
+	}
+
+	bool WorldLabels::draw_glyphs( FT_Face face, std::vector< unsigned char >& alpha, int atlas_height ) {
+		int x = white_block + 1, y = 0, shelf = white_block;
+
+		for( std::size_t index = 0; index < glyph_count; ++index ) {
+			const FT_ULong character = index < 95 ? 32 + index : 160 + ( index - 95 );
+			glyph_t&       out       = m_glyphs[ index ];
+			out                      = { };
+
+			if( FT_Load_Char( face, character, FT_LOAD_RENDER ) != 0 )
+				continue;
+
+			const FT_GlyphSlot slot   = face->glyph;
+			const FT_Bitmap&   bitmap = slot->bitmap;
+			const int          width = static_cast< int >( bitmap.width ), height = static_cast< int >( bitmap.rows );
+			out.m_advance = static_cast< float >( ( slot->advance.x + 32 ) >> 6 );
+
+			if( width == 0 || height == 0 || bitmap.pixel_mode != FT_PIXEL_MODE_GRAY )
+				continue;
+
+			if( x + width > atlas_width ) {
+				x = 0;
+				y += shelf + 1;
+				shelf = 0;
+			}
+
+			if( y + height > atlas_height )
+				return false;
+
+			for( int row = 0; row < height; ++row ) {
+				for( int column = 0; column < width; ++column )
+					alpha[ static_cast< std::size_t >( y + row ) * atlas_width + x + column ] =
+					    bitmap.buffer[ row * bitmap.pitch + column ];
+			}
+
+			out.m_u0     = static_cast< float >( x ) / atlas_width;
+			out.m_v0     = static_cast< float >( y ) / atlas_height;
+			out.m_u1     = static_cast< float >( x + width ) / atlas_width;
+			out.m_v1     = static_cast< float >( y + height ) / atlas_height;
+			out.m_left   = static_cast< float >( slot->bitmap_left );
+			out.m_top    = static_cast< float >( slot->bitmap_top );
+			out.m_width  = static_cast< float >( width );
+			out.m_height = static_cast< float >( height );
+			x += width + 1;
+			shelf = height > shelf ? height : shelf;
+		}
+
+		return true;
 	}
 
 	void WorldLabels::build( D3d9RenderInterface& render, int pixels ) {
@@ -102,55 +157,19 @@ namespace p2sr {
 
 		FT_Face face{ };
 		bool    built = false;
+
 		if( FT_New_Memory_Face( library, font.data( ), static_cast< FT_Long >( font.size( ) ), 0, &face ) == 0 &&
 		    FT_Set_Char_Size( face, 0, static_cast< FT_F26Dot6 >( pixels ) << 6, 0, 0 ) == 0 ) {
 			// shelves of glyphs, a pixel apart; a big size gets a taller atlas.
 			const int                    atlas_height = pixels > 20 ? 1024 : 512;
 			std::vector< unsigned char > alpha( static_cast< std::size_t >( atlas_width ) * atlas_height );
+
 			for( int y = 0; y < white_block; ++y ) {
 				for( int x = 0; x < white_block; ++x )
 					alpha[ static_cast< std::size_t >( y ) * atlas_width + x ] = 255;
 			}
-			int x = white_block + 1, y = 0, shelf = white_block;
-			built = true;
-			for( std::size_t index = 0; index < glyph_count && built; ++index ) {
-				const FT_ULong character = index < 95 ? 32 + index : 160 + ( index - 95 );
-				glyph_t&       out       = m_glyphs[ index ];
-				out                      = { };
-				if( FT_Load_Char( face, character, FT_LOAD_RENDER ) != 0 )
-					continue;
 
-				const FT_GlyphSlot slot   = face->glyph;
-				const FT_Bitmap&   bitmap = slot->bitmap;
-				const int width = static_cast< int >( bitmap.width ), height = static_cast< int >( bitmap.rows );
-				out.m_advance = static_cast< float >( ( slot->advance.x + 32 ) >> 6 );
-				if( width == 0 || height == 0 || bitmap.pixel_mode != FT_PIXEL_MODE_GRAY )
-					continue;
-				if( x + width > atlas_width ) {
-					x = 0;
-					y += shelf + 1;
-					shelf = 0;
-				}
-				if( y + height > atlas_height ) {
-					built = false;
-					break;
-				}
-				for( int row = 0; row < height; ++row ) {
-					for( int column = 0; column < width; ++column )
-						alpha[ static_cast< std::size_t >( y + row ) * atlas_width + x + column ] =
-						    bitmap.buffer[ row * bitmap.pitch + column ];
-				}
-				out.m_u0     = static_cast< float >( x ) / atlas_width;
-				out.m_v0     = static_cast< float >( y ) / atlas_height;
-				out.m_u1     = static_cast< float >( x + width ) / atlas_width;
-				out.m_v1     = static_cast< float >( y + height ) / atlas_height;
-				out.m_left   = static_cast< float >( slot->bitmap_left );
-				out.m_top    = static_cast< float >( slot->bitmap_top );
-				out.m_width  = static_cast< float >( width );
-				out.m_height = static_cast< float >( height );
-				x += width + 1;
-				shelf = height > shelf ? height : shelf;
-			}
+			built = draw_glyphs( face, alpha, atlas_height );
 
 			// the text sits in a line's middle by the font's ascent and descent,
 			// as RmlUi centres a line.
@@ -161,22 +180,27 @@ namespace p2sr {
 			// white premultiplied by each texel's coverage.
 			if( built ) {
 				std::vector< unsigned char > rgba( alpha.size( ) * 4 );
+
 				for( std::size_t texel = 0; texel < alpha.size( ); ++texel ) {
 					for( int channel = 0; channel < 4; ++channel )
 						rgba[ texel * 4 + channel ] = alpha[ texel ];
 				}
+
 				m_atlas = render.GenerateTexture( { rgba.data( ), rgba.size( ) }, { atlas_width, atlas_height } );
 				built   = m_atlas != 0;
 			}
 		}
+
 		if( face )
 			FT_Done_Face( face );
+
 		FT_Done_FreeType( library );
 	}
 
 	void WorldLabels::release( D3d9RenderInterface& render ) noexcept {
 		if( m_atlas )
 			render.ReleaseTexture( m_atlas );
+
 		m_atlas  = 0;
 		m_device = nullptr;
 		m_pixels = 0;
@@ -188,6 +212,7 @@ namespace p2sr {
 		float        elapsed = static_cast< float >( now - m_last );
 		elapsed              = elapsed < 0.0f || elapsed > 0.25f ? 1.0f / 60.0f : elapsed;
 		m_last               = now;
+
 		if( !labels || count == 0 ) {
 			m_states.fill( { } );
 			return;
@@ -204,10 +229,13 @@ namespace p2sr {
 			m_pixels = pixels;
 			build( render, pixels );
 		}
+
 		if( !m_atlas )
 			return;
+
 		if( !m_vertices ) {
 			m_vertices.reset( new( std::nothrow ) shape_vertex_t[ max_triangles * 3 ] );
+
 			if( !m_vertices )
 				return;
 		}
@@ -225,6 +253,7 @@ namespace p2sr {
 
 		// where each would stand, then moved up clear of the ones before it.
 		overlay::label_box_t boxes[ ScreenLines::label_capacity ]{ };
+
 		for( std::size_t index = 0; index < count; ++index ) {
 			const screen_label_t& label = labels[ order[ index ] ];
 			const float           width = std::round( padding + dot + gap + text_width( label.m_text ) + padding );
@@ -236,13 +265,16 @@ namespace p2sr {
 			                                false,
 			                                label.m_view };
 		}
+
 		overlay::layout_labels( boxes, count, space, 3.0f * ( pill + space ) );
+
 		// in split screen a pill stays inside its view: one that would cross
 		// its edge fades out as one without room.
 		for( std::size_t index = 0; index < count; ++index ) {
 			const screen_label_t& label = labels[ order[ index ] ];
 			overlay::label_box_t& box   = boxes[ index ];
-			const float           top   = box.m_y - box.m_shift;
+
+			const float top = box.m_y - box.m_shift;
 			if( label.m_view != 0 && ( box.m_x < label.m_area.m_x || top < label.m_area.m_y ||
 			                           box.m_x + box.m_width > label.m_area.m_x + label.m_area.m_width ||
 			                           top + box.m_height > label.m_area.m_y + label.m_area.m_height ) )
@@ -252,16 +284,20 @@ namespace p2sr {
 		// each label's fade and slide from frame to frame, by its key.
 		for( state_t& state : m_states )
 			state.m_seen = false;
+
 		state_t* states[ ScreenLines::label_capacity ]{ };
+
 		for( std::size_t index = 0; index < count; ++index ) {
 			const std::uint32_t key   = labels[ order[ index ] ].m_key;
 			state_t*            found = nullptr;
+
 			for( state_t& state : m_states ) {
 				if( state.m_key == key && key != 0 && !state.m_seen ) {
 					found = &state;
 					break;
 				}
 			}
+
 			// a new one starts where it belongs: the world drawing faded it in.
 			for( std::size_t slot = 0; !found && slot < m_states.size( ); ++slot ) {
 				if( m_states[ slot ].m_key == 0 ) {
@@ -269,16 +305,20 @@ namespace p2sr {
 					*found = { key, boxes[ index ].m_placed ? 1.0f : 0.0f, boxes[ index ].m_shift, false };
 				}
 			}
+
 			if( !found )
 				continue;
+
 			found->m_seen     = true;
 			states[ index ]   = found;
 			const float shown = found->m_shown + ( boxes[ index ].m_placed ? step : -step );
 			found->m_shown    = shown < 0.0f ? 0.0f : ( shown > 1.0f ? 1.0f : shown );
+
 			// one that lost its place fades where it was.
 			if( boxes[ index ].m_placed )
 				found->m_shift += ( boxes[ index ].m_shift - found->m_shift ) * std::fmin( 1.0f, step * 2.0f );
 		}
+
 		for( state_t& state : m_states ) {
 			if( !state.m_seen )
 				state = { };
@@ -291,23 +331,30 @@ namespace p2sr {
             for( std::size_t vertex = from * 3; vertex < sink.m_count * 3; ++vertex )
                 m_vertices[ vertex ].m_u = m_vertices[ vertex ].m_v = 0.0f;
 		};
+
 		// one pass for the only view; in split screen one per view, kept to
 		// its rect.
 		bool groups[ 3 ]{ };
+
 		for( std::size_t index = 0; index < count; ++index )
 			groups[ labels[ index ].m_view < 3 ? labels[ index ].m_view : 0 ] = true;
+
 		for( std::uint8_t group = 0; group < 3; ++group ) {
 			if( !groups[ group ] )
 				continue;
+
 			const std::size_t    group_first = sink.m_count;
 			const screen_view_t* clip        = nullptr;
+
 			for( std::size_t index = count; index-- > 0; ) {
 				const screen_label_t& label = labels[ order[ index ] ];
 				if( ( label.m_view < 3 ? label.m_view : 0 ) != group )
 					continue;
-				clip                   = group != 0 ? &label.m_area : nullptr;
-				const state_t* state   = states[ index ];
-				const float    opacity = state ? label.m_opacity * overlay::ease_out( state->m_shown ) : 0.0f;
+
+				clip                 = group != 0 ? &label.m_area : nullptr;
+				const state_t* state = states[ index ];
+
+				const float opacity = state ? label.m_opacity * overlay::ease_out( state->m_shown ) : 0.0f;
 				if( opacity <= 0.004f )
 					continue;
 
@@ -315,6 +362,7 @@ namespace p2sr {
 				const float left = box.m_x, top = std::round( box.m_y - state->m_shift ), right = left + box.m_width,
 				            bottom      = top + box.m_height;
 				const std::size_t first = sink.m_count;
+
 				// pushed up: a leader down to its point, and a dot on it.
 				if( state->m_shift > 1.0f ) {
 					overlay::add_line( sink, label.m_x, label.m_y, label.m_x, bottom, std::fmax( scale, 1.0f ),
@@ -323,6 +371,7 @@ namespace p2sr {
 					overlay::circle_outline( label.m_x, label.m_y, anchor_size * scale, anchor, dot_points );
 					overlay::add_shape( sink, anchor, dot_points, scale_alpha( label.m_colour, opacity ), 0, 0.0f );
 				}
+
 				const std::uint32_t   ground = label.m_focus ? overlay::over( accent_soft, hud_ground ) : hud_ground;
 				const std::uint32_t   border = label.m_focus ? accent : overlay::over( hairline, ground );
 				overlay::edge_point_t outline[ overlay::rounded_points ];
@@ -339,11 +388,13 @@ namespace p2sr {
 				const std::uint32_t colour   = scale_alpha( label.m_focus ? strong_colour : text_colour, opacity );
 				const float         baseline = top + pill / 2.0f + m_baseline;
 				float               pen      = left + padding + dot + gap;
+
 				for( auto                at        = reinterpret_cast< const unsigned char* >( label.m_text );
 				     const std::uint32_t character = next_character( at ); ) {
 					const glyph_t* found = glyph( character );
 					if( !found )
 						continue;
+
 					if( found->m_width > 0.0f && sink.room( 2 ) ) {
 						const float          x0 = pen + found->m_left, y0 = baseline - found->m_top;
 						const float          x1 = x0 + found->m_width, y1 = y0 + found->m_height;
@@ -353,12 +404,15 @@ namespace p2sr {
 						    { x1, y1, 0.0f, colour, found->m_u1, found->m_v1 },
 						    { x0, y1, 0.0f, colour, found->m_u0, found->m_v1 },
 						};
+
 						sink.add( corners[ 0 ], corners[ 1 ], corners[ 2 ] );
 						sink.add( corners[ 0 ], corners[ 2 ], corners[ 3 ] );
 					}
+
 					pen += found->m_advance;
 				}
 			}
+
 			render.draw_shapes( m_vertices.get( ) + group_first * 3, sink.m_count - group_first, m_atlas, clip );
 		}
 	}

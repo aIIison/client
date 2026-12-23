@@ -13,6 +13,7 @@ namespace p2sr::dialogue_mute {
 	inline constexpr const char* mixgroups[]{
 	    "potatosVO", "gladosVO", "announcerVO", "wheatleyVO", "caveVO", "coreVO",
 	};
+
 	inline constexpr std::size_t mixgroup_count{ sizeof( mixgroups ) / sizeof( mixgroups[ 0 ] ) };
 
 }

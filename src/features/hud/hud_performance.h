@@ -55,6 +55,7 @@ namespace p2sr::hud {
 		void push( const value_t& value ) noexcept {
 			m_values[ m_next ] = value;
 			m_next             = ( m_next + 1 ) % capacity;
+
 			if( m_count < capacity )
 				++m_count;
 		}

@@ -42,6 +42,12 @@ namespace p2sr::sdk {
 			                           priority );
 		}
 
+		// the handle every spelling of one file name shares.
+		void* FindOrAddFileName( const char* name ) {
+			return call_virtual< void*, const char* >(
+			    this, game::portal2_engine_signatures( ).file_system_find_or_add_file_name_slot, name );
+		}
+
 		bool AsyncSuspend( ) {
 			return call_virtual< bool >( this, game::portal2_engine_signatures( ).file_system_async_suspend_slot );
 		}

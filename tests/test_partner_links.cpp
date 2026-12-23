@@ -32,12 +32,14 @@ namespace p2sr::tests {
 			replay_demo_t demo;
 			demo.m_robot     = robot_t::orange;
 			demo.m_run_start = 0;
+
 			return demo;
 		}
 
 		demos::robot_track_t runner_track( ) {
 			demos::robot_track_t track;
 			track.m_robot = robot_t::blue;
+
 			return track;
 		}
 
@@ -78,15 +80,18 @@ namespace p2sr::tests {
 				if( link.m_kind == kind && link.m_side == side )
 					return &link;
 			}
+
 			return nullptr;
 		}
 
 		void print_links( const char* what, const replay_demo_t& demo ) {
 			std::printf( "    %s (%s, run start %d):\n", what, demo.m_map, demo.m_run_start );
+
 			for( const link_t& link : demo.m_links ) {
 				std::printf( "      %s %s p %d c/k %d b %d loiter %d lag %d", link_kind_name( link.m_kind ),
 				             link_side_name( link.m_side ), link.m_made, link.m_used, link.m_block, link.m_loiter,
 				             link.m_lag );
+
 				if( link.m_kind == link_kind_t::portal )
 					std::printf( " %s (%d) -> %s (%d)", link.m_gates[ 0 ].m_name, link.m_gates[ 0 ].m_open,
 					             link.m_gates[ 1 ].m_name, link.m_gates[ 1 ].m_open );
@@ -95,6 +100,7 @@ namespace p2sr::tests {
 					             link.m_gates[ 0 ].m_name );
 				else if( link.m_kind == link_kind_t::press )
 					std::printf( " %s", link.m_target );
+
 				std::printf( "\n" );
 			}
 		}
@@ -104,12 +110,16 @@ namespace p2sr::tests {
 		bool test_grounded( ) {
 			replay_demo_t standing = partner_demo( );
 			walk( standing, 0, 10, { }, { 100.0f, 0.0f, 0.0f } );
+
 			// a bunny hop: falling, then rising again between two moments.
 			replay_demo_t hop = partner_demo( );
+
 			for( const float z : { 40.0f, 20.0f, 8.0f, 12.0f, 40.0f } )
 				hop.m_moments.push_back(
 				    { static_cast< std::int32_t >( hop.m_moments.size( ) ), { 0.0f, 0.0f, z }, { }, { }, 0u, 0u, 0 } );
+
 			replay_demo_t air = partner_demo( );
+
 			for( const float z : { 0.0f, 50.0f, 90.0f, 120.0f } )
 				air.m_moments.push_back(
 				    { static_cast< std::int32_t >( air.m_moments.size( ) ), { 0.0f, 0.0f, z }, { }, { }, 0u, 0u, 0 } );
@@ -117,13 +127,16 @@ namespace p2sr::tests {
 			const bool stands = grounded( standing, 5 );
 			const bool lands  = grounded( hop, 3 ) && !grounded( hop, 2 );
 			const bool flies  = !grounded( air, 2 );
+
 			// the top of a jump goes neither up nor down: the demo knows better.
 			standing.m_on_ground.assign( 11, true );
 			standing.m_on_ground[ 5 ] = false;
-			const bool top            = !grounded( standing, 5 ) && block_tick( standing, 6 ) == 4 &&
+
+			const bool top = !grounded( standing, 5 ) && block_tick( standing, 6 ) == 4 &&
 			                 standing_tick( standing, 0, 5 ) == 4;
 			if( !( stands && lands && flies && top ) )
 				std::printf( "    grounded: stands %d lands %d flies %d top %d\n", stands, lands, flies, top );
+
 			return stands && lands && flies && top;
 		}
 
@@ -132,11 +145,13 @@ namespace p2sr::tests {
 		replay_demo_t jumping_demo( ) {
 			replay_demo_t demo = partner_demo( );
 			walk( demo, 0, 148, { }, { 148.0f, 0.0f, 0.0f } );
+
 			for( std::int32_t tick = 149; tick <= 170; ++tick ) {
 				const float up = static_cast< float >( ( tick - 148 ) * ( 171 - tick ) );
 				demo.m_moments.push_back(
 				    { tick, { static_cast< float >( tick ), 0.0f, up }, { }, { }, 0u, 0u, tick } );
 			}
+
 			walk( demo, 171, 200, { 171.0f, 0.0f, 0.0f }, { 200.0f, 0.0f, 0.0f } );
 			return demo;
 		}
@@ -153,6 +168,7 @@ namespace p2sr::tests {
 			const bool ok = before_jump == 147 && after_outcome == 147 && in_the_air == -1;
 			if( !ok )
 				std::printf( "    block tick: %d %d %d\n", before_jump, after_outcome, in_the_air );
+
 			return ok;
 		}
 
@@ -192,11 +208,13 @@ namespace p2sr::tests {
 			flying.m_gates.back( ).m_open = 140;
 			flying.m_outcomes.push_back( outcome( 147, outcome_kind_t::portal, "orange portal 1" ) );
 			build_links( flying, &io, nullptr );
+
 			const bool ok = enabled && waits && flying.m_links.empty( );
 			if( !ok ) {
 				std::printf( "    projector wait: switched on %d before the jump %d\n", enabled, waits );
 				print_links( "projector", flying );
 			}
+
 			return ok;
 		}
 
@@ -205,6 +223,7 @@ namespace p2sr::tests {
 			replay_demo_t demo = partner_demo( );
 			demo.m_gates.push_back( gate( "fizz", gate_kind_t::fizzler, 200, -1, { 1000.0f, 0.0f, 0.0f } ) );
 			walk( demo, 1, 300, { 0.0f, 0.0f, 0.0f }, { 1200.0f, 0.0f, 0.0f } );
+
 			return demo;
 		}
 
@@ -264,6 +283,7 @@ namespace p2sr::tests {
 			if( !ok )
 				std::printf( "    gate wait: runner's %d %d partner's %d trigger %d nobody %d body's %d\n", runners,
 				             capped_once, partners, trigger, nobody, bodys );
+
 			return ok;
 		}
 
@@ -272,9 +292,11 @@ namespace p2sr::tests {
 		bool near_at_block( const link_t* link, const demos::robot_track_t& runner ) {
 			if( !link || link->m_block < 0 || link->m_block + 30 > link->m_used )
 				return false;
+
 			const auto there =
 			    std::find_if( runner.m_moments.begin( ), runner.m_moments.end( ),
 			                  [ & ]( const demos::track_moment_t& one ) { return one.m_tick == link->m_block; } );
+
 			return there != runner.m_moments.end( ) &&
 			       std::abs( apart( there->m_position, link->m_place ) - link->m_reach ) < 0.01f;
 		}
@@ -296,15 +318,18 @@ namespace p2sr::tests {
 			const link_t* timed   = find_link( ready, link_kind_t::gate, link_side_t::ready );
 			const bool    readies = timed && timed->m_used >= 110 && timed->m_used < 300 && timed->m_block >= 0 &&
 			                     timed->m_block < 100 && timed->m_reach > 0.0f && timed->m_lag == 0;
+
 			// it leaves the ground at 60 for its use: the runner as near as at 60, not at 100.
 			replay_demo_t jump = ready;
 			for( demos::demo_moment_t& moment : jump.m_moments )
 				moment.m_position.m_z = moment.m_tick > 60 && moment.m_tick < 140
 				                            ? static_cast< float >( moment.m_tick - 60 ) * 5.0f
 				                            : 0.0f;
+
 			build_links( jump, &io, &comes );
 			const link_t* early = find_link( jump, link_kind_t::gate, link_side_t::ready );
 			const bool    jumps = near_at_block( early, comes );
+
 			// closed by the partner's own outcome: not timed.
 			ready.m_outcomes.push_back( outcome( 298, outcome_kind_t::use, "pedestal", 8 ) );
 			build_links( ready, &io, &comes );
@@ -313,6 +338,7 @@ namespace p2sr::tests {
 			const bool ok = readies && jumps && not_timed;
 			if( !ok )
 				std::printf( "    gate ready: ready %d jumps %d not timed %d\n", readies, jumps, not_timed );
+
 			return ok;
 		}
 
@@ -321,9 +347,11 @@ namespace p2sr::tests {
 		bool test_press_twins( ) {
 			replay_demo_t demo = partner_demo( );
 			walk( demo, 1, 700, { }, { } );
+
 			for( demos::demo_moment_t& moment : demo.m_moments )
 				moment.m_position.m_z =
 				    moment.m_tick > 600 && moment.m_tick < 660 ? static_cast< float >( moment.m_tick - 600 ) : 0.0f;
+
 			demos::demo_usercmd_t use{ };
 			use.m_tick              = 640;
 			use.m_command.m_buttons = button_use;
@@ -335,9 +363,11 @@ namespace p2sr::tests {
 			const demos::map_io_t io;
 			build_links( demo, &io, &runner );
 			const link_t* link = find_link( demo, link_kind_t::press, link_side_t::wait );
-			const bool    ok   = link && link->m_made == 650 && link->m_used == 640 && near_at_block( link, runner );
+
+			const bool ok = link && link->m_made == 650 && link->m_used == 640 && near_at_block( link, runner );
 			if( !ok )
 				print_links( "press twins", demo );
+
 			return ok;
 		}
 
@@ -357,6 +387,7 @@ namespace p2sr::tests {
 			replay_demo_t demo = partner_demo( );
 			walk( demo, 1, 600, { }, { } );
 			demo.m_outcomes.push_back( outcome( 500, outcome_kind_t::use, "b1", 8 ) );
+
 			// the runner's button down at the partner's press: a link before it.
 			demos::robot_track_t first = runner_track( );
 			walk( first, 1, 600, { 500.0f, 0.0f, 0.0f }, { 500.0f, 0.0f, 0.0f } );
@@ -386,6 +417,7 @@ namespace p2sr::tests {
 			const bool ok = waits && follows && unfired;
 			if( !ok )
 				std::printf( "    press: waits %d follows %d unfired %d\n", waits, follows, unfired );
+
 			return ok;
 		}
 
@@ -396,6 +428,7 @@ namespace p2sr::tests {
 			    { }, { 500.0f, 0.0f, 0.0f }, { 1000.0f, 0.0f, 0.0f }, { 1500.0f, 0.0f, 0.0f } };
 			constexpr const char* branches[]{ "branch_1", "branch_2", "branch_3", "branch_4" };
 			demos::map_io_t       io;
+
 			for( std::size_t index = 0; index < 4; ++index ) {
 				add_entity( io, "prop_button", "race", places[ index ],
 				            { { "OnPressed", "relay", "Trigger" },
@@ -403,17 +436,22 @@ namespace p2sr::tests {
 				              { "OnButtonReset", branches[ index ], "SetValue", "0" } } );
 				io.m_entities.back( ).m_values.push_back( { "Delay", "8" } );
 			}
+
 			add_entity( io, "logic_branch_listener", "", { }, { { "OnAllTrue", "race", "Lock" } } );
+
 			for( const char* branch : branches )
 				io.m_entities.back( ).m_values.push_back( { std::string{ "Branch0" } + branch[ 7 ], branch } );
 
 			const auto by_runner = [ & ]( std::int32_t tick, std::int32_t button ) {
 				demos::press_change_t one = press( tick, true, "race", 10 + button );
 				one.m_position            = places[ button ];
+
 				return one;
 			};
+
 			demos::robot_track_t runner = runner_track( );
 			walk( runner, 1, 1500, { 500.0f, 0.0f, 0.0f }, { 1500.0f, 0.0f, 0.0f } );
+
 			// each button is up again soon, its timer still running.
 			for( const std::int32_t button : { 1, 3 } ) {
 				runner.m_presses.push_back( by_runner( button == 1 ? 490 : 560, button ) );
@@ -444,10 +482,12 @@ namespace p2sr::tests {
 			// off the ground from 540 on, before the runner's press at 560: the
 			// runner as near its button as it was at 540, not its press.
 			jump.m_outcomes.erase( jump.m_outcomes.begin( ) );
+
 			for( demos::demo_moment_t& moment : jump.m_moments )
 				moment.m_position.m_z = moment.m_tick > 540 && moment.m_tick < 700
 				                            ? static_cast< float >( moment.m_tick - 540 ) * 5.0f
 				                            : 0.0f;
+
 			build_links( jump, &io, &runner );
 			const link_t* ahead = find_link( jump, link_kind_t::press, link_side_t::wait );
 			const bool    near  = ahead && ahead->m_made == 560 && ahead->m_block <= 540 && ahead->m_block > 530 &&
@@ -459,6 +499,7 @@ namespace p2sr::tests {
 				print_links( "press same name", demo );
 				print_links( "in the air", jump );
 			}
+
 			return ok;
 		}
 
@@ -468,6 +509,7 @@ namespace p2sr::tests {
 			demos::map_io_t io;
 			add_entity( io, "prop_floor_button", "plate", { 0.0f, 500.0f, 0.0f },
 			            { { "OnPressed", "fizzler", "Disable" } } );
+
 			// two of one name: the shot's is the second.
 			for( const float height : { 500.0f, 0.0f } ) {
 				add_entity( io, "trigger_portal_cleanser", "fizzler", { 1000.0f, 0.0f, height } );
@@ -475,6 +517,7 @@ namespace p2sr::tests {
 				io.m_entities.back( ).m_mins = { 999.0f, -64.0f, height };
 				io.m_entities.back( ).m_maxs = { 1001.0f, 64.0f, height + 128.0f };
 			}
+
 			demos::robot_track_t runner = runner_track( );
 			walk( runner, 1, 300, { 0.0f, 500.0f, 0.0f }, { 0.0f, 500.0f, 0.0f } );
 			runner.m_presses.push_back( press( 195, true, "plate" ) );
@@ -483,15 +526,19 @@ namespace p2sr::tests {
 				walk( demo, 1, 300, { }, { } );
 				demo.m_gates.push_back( gate( "fizzler", gate_kind_t::fizzler, 200, 260, { 1000.0f, 0.0f, 64.0f } ) );
 				demo.m_outcomes.push_back( outcome( tick, outcome_kind_t::portal, "orange portal 1", -1, at ) );
+
 				if( own )
 					demo.m_outcomes.push_back( outcome( 199, outcome_kind_t::press, "plate", 9 ) );
+
 				build_links( demo, &io, own ? nullptr : &runner );
 				return demo;
 			};
+
 			const replay_demo_t through = shot( 250, { 2000.0f, 0.0f, 64.0f }, false );
 			const link_t*       wait    = find_link( through, link_kind_t::gate, link_side_t::wait );
 			const bool          waits   = wait && wait->m_made == 200 && wait->m_used == 244 && wait->m_block == 243 &&
 			                   wait->m_lag == 1;
+
 			// beside it, short of it, after it was on again, or its own plate.
 			const bool none =
 			    count( shot( 250, { 2000.0f, 200.0f, 64.0f }, false ), link_kind_t::gate, link_side_t::wait ) == 0 &&
@@ -502,6 +549,7 @@ namespace p2sr::tests {
 				std::printf( "    gate shot: waits %d none %d\n", waits, none );
 				print_links( "through", through );
 			}
+
 			return waits && none;
 		}
 
@@ -537,13 +585,16 @@ namespace p2sr::tests {
 			for( demos::demo_moment_t& moment : demo.m_moments )
 				moment.m_position.m_z =
 				    moment.m_tick > 250 && moment.m_tick < 450 ? static_cast< float >( moment.m_tick - 250 ) : 0.0f;
+
 			demos::robot_track_t runner = runner_track( );
 			walk( runner, 1, 500, { 900.0f, 0.0f, 0.0f }, { 400.0f, 0.0f, 0.0f } );
 			build_links( demo, nullptr, &runner );
 			const link_t* caught = find_link( demo, link_kind_t::object, link_side_t::wait );
-			const bool    ok     = none && lies && caught && caught->m_made == 300 && near_at_block( caught, runner );
+
+			const bool ok = none && lies && caught && caught->m_made == 300 && near_at_block( caught, runner );
 			if( !ok )
 				print_links( "object", demo );
+
 			return ok;
 		}
 
@@ -562,13 +613,15 @@ namespace p2sr::tests {
 				copy_text( one.m_name, sizeof( one.m_name ), name );
 				changes.push_back( one );
 			};
+
 			change( 100, 40, gate_kind_t::door, demos::gate_prop_t::sequence, 3, "door_a-door_lower" );
 			change( 101, 41, gate_kind_t::door, demos::gate_prop_t::sequence, 4, "door_a-door_upper" );
 			change( 150, 50, gate_kind_t::fizzler, demos::gate_prop_t::disabled, 1, "fizz" );
 			change( 160, 60, gate_kind_t::projector, demos::gate_prop_t::enabled, 1, "bridge" );
 			change( 200, 40, gate_kind_t::door, demos::gate_prop_t::sequence, 1, "door_a-door_lower" );
 			const std::vector< gate_t > gates = demos::gates_from( changes );
-			const bool                  ok    = gates.size( ) == 3 && gates[ 0 ].m_entity == 40 &&
+
+			const bool ok = gates.size( ) == 3 && gates[ 0 ].m_entity == 40 &&
 			                gates[ 0 ].m_prop == demos::gate_prop_t::sequence && gates[ 0 ].m_value_count == 2 &&
 			                gates[ 0 ].m_values[ 0 ] == 3 && gates[ 0 ].m_values[ 1 ] == 4 &&
 			                gates[ 0 ].m_close == 200 && gates[ 1 ].m_entity == 50 && gates[ 1 ].m_value_count == 1 &&
@@ -576,6 +629,7 @@ namespace p2sr::tests {
 			                gates[ 2 ].m_prop == demos::gate_prop_t::enabled;
 			if( !ok )
 				std::printf( "    gate values: %zu gates\n", gates.size( ) );
+
 			return ok;
 		}
 
@@ -593,6 +647,7 @@ namespace p2sr::tests {
 				    near_tick( tie.m_touch.m_first, k ) )
 					return &tie;
 			}
+
 			return nullptr;
 		}
 
@@ -660,15 +715,19 @@ namespace p2sr::tests {
 		bool gel_from( const replay_demo_t& demo, const char* sprayer, const char* entry, const char* exit,
 		               std::int32_t made ) {
 			std::size_t gels{ };
+
 			for( const link_t& link : demo.m_links ) {
 				if( link.m_kind != link_kind_t::gel )
 					continue;
+
 				++gels;
+
 				if( std::strcmp( link.m_source.m_name, sprayer ) != 0 ||
 				    std::strcmp( link.m_gates[ 0 ].m_name, entry ) != 0 ||
 				    std::strcmp( link.m_gates[ 1 ].m_name, exit ) != 0 || ( made >= 0 && link.m_made != made ) )
 					return false;
 			}
+
 			return gels > 0;
 		}
 
@@ -706,25 +765,32 @@ namespace p2sr::tests {
 			    { "Speed Catch, blue", "151101", "151102", speed_catch_blue },
 			    { "Speed Fling, blue gel", "144628", "144627", speed_fling_blue_gel },
 			};
+
 			bool ok = true;
 			int  ran{ };
+
 			for( const pair_t& pair : pairs ) {
 				replay_demo_t        demo;
 				demos::robot_track_t runner, partner;
 				demos::map_io_t      io;
+
 				if( !board_links( pair.m_partner, pair.m_runner, demo, runner, partner, io ) ) {
 					std::printf(
 					    "    world record links: %s skipped (no P2SR_TEST_DEMOS demos or P2SR_TEST_GAME map)\n",
 					    pair.m_name );
 					continue;
 				}
+
 				++ran;
 				build_relations( demo, &io, runner, partner );
+
 				const bool right = pair.m_check( demo, runner, partner );
 				if( !right )
 					print_links( pair.m_name, demo );
+
 				ok = ok && right;
 			}
+
 			std::printf( "    world record links: %d of %zu pairs ran\n", ran, sizeof( pairs ) / sizeof( pairs[ 0 ] ) );
 			return ok;
 		}
@@ -739,6 +805,7 @@ namespace p2sr::tests {
 				demo.m_moments.push_back(
 				    { tick, { 0.0f, 0.0f, 600.0f * time - 300.0f * time * time }, { }, { }, 0u, 0u, tick } );
 			}
+
 			track.m_grounds = { { 12, 0 }, { 13, -1 } };
 		}
 
@@ -747,6 +814,7 @@ namespace p2sr::tests {
 			const auto expect_true = []( bool right, const char* what ) {
 				if( !right )
 					std::printf( "    gel: wrong: %s\n", what );
+
 				return right;
 			};
 
@@ -784,12 +852,14 @@ namespace p2sr::tests {
 				replay_demo_t        demo = partner_demo( );
 				demos::robot_track_t track;
 				bounce_onto( demo, track );
+
 				for( std::int32_t tick = 0; tick <= 24; ++tick ) {
 					demos::track_moment_t moment{ };
 					moment.m_tick   = tick;
 					moment.m_ducked = tick < 14;
 					track.m_moments.push_back( moment );
 				}
+
 				std::vector< gel_move_t > moves;
 				gel_moves( demo.m_moments, track, sprayed, 0, moves );
 				ok = expect_true( moves.empty( ), "standing up in the air is no gel move" ) && ok;
@@ -799,9 +869,11 @@ namespace p2sr::tests {
 			{
 				replay_demo_t        demo = partner_demo( );
 				demos::robot_track_t track;
+
 				for( std::int32_t tick = 0; tick <= 24; tick += 3 )
 					demo.m_moments.push_back(
 					    { tick, { 0.0f, 0.0f, tick >= 12 ? 8.0f : 0.0f }, { }, { }, 0u, 0u, tick } );
+
 				track.m_grounds = { { 0, 0 } };
 				std::vector< gel_move_t > moves;
 				gel_moves( demo.m_moments, track, sprayed, 0, moves );
@@ -830,15 +902,19 @@ namespace p2sr::tests {
 					track.m_grounds = { { 0, 0 } };
 					demo.m_moments.clear( );
 					demos::demo_moment_t moment{ };
+
 					for( const auto& [ ticks, moved ] : steps ) {
 						moment.m_tick += ticks;
 						moment.m_position.m_x += moved;
 						demo.m_moments.push_back( moment );
 					}
+
 					std::vector< gel_move_t > moves;
 					gel_moves( demo.m_moments, track, sprayed, 0, moves );
+
 					return moves;
 				};
+
 				const std::vector< gel_move_t > moves = moves_of( { { 1, 0.0f },
 				                                                    { 3, 35.1f },
 				                                                    { 3, 21.0f },
@@ -900,6 +976,7 @@ namespace p2sr::tests {
 				                      link->m_made == 12 && link->m_lag == link->m_block - 12,
 				                  "a speed run waits on its sprayer and the runner's pair its stream went through" ) &&
 				     ok;
+
 				// the floor portal off the stream: the sprayer alone.
 				demo.m_gates[ 1 ].m_position = { 700.0f, 0.0f, 0.0f };
 				build_links( demo, &io, nullptr, &track );
@@ -960,6 +1037,7 @@ namespace p2sr::tests {
 				                  "a sprayer that never stops needs no wait before its press" ) &&
 				     ok;
 			}
+
 			return ok;
 		}
 
@@ -970,15 +1048,18 @@ namespace p2sr::tests {
 			const std::string folder = os::environment_variable( "P2SR_TEST_DEMOS" );
 			const std::string game   = os::environment_variable( "P2SR_TEST_GAME" );
 			std::error_code   error;
+
 			if( folder.empty( ) || game.empty( ) || !std::filesystem::is_directory( folder, error ) ) {
 				std::printf( "    gel world records: skipped (no P2SR_TEST_DEMOS demos or P2SR_TEST_GAME)\n" );
 				return true;
 			}
+
 			struct wanted_t {
 				const char*  m_id;
 				std::int32_t m_power;
 				std::int32_t m_count;
 			};
+
 			constexpr wanted_t wanted[]{
 			    { "139238", bounce_gel, 1 },  // Bridge Gels: a bounce off blue gel
 			    { "144628", speed_gel, 3 },   // Propulsion Crushers
@@ -986,23 +1067,29 @@ namespace p2sr::tests {
 			    { "175094", speed_gel, 1 },   // Vault Entrance
 			    { "175095", speed_gel, 1 },
 			};
+
 			bool ok   = true;
 			int  read = 0, sprayed = 0;
+
 			for( const auto& entry : std::filesystem::directory_iterator( folder, error ) ) {
 				const std::string name = entry.path( ).filename( ).string( );
 				if( name.rfind( "board_", 0 ) != 0 || entry.path( ).extension( ) != ".dem" )
 					continue;
+
 				std::string          bytes;
 				replay_demo_t        demo;
 				demos::robot_track_t track;
 				demos::map_io_t      io;
+
 				if( !read_file( entry.path( ).string( ), bytes, 64u << 20 ) )
 					continue;
+
 				const robot_t robot = demos::recorded_robot( bytes_of( bytes ), bytes.size( ) );
 				if( !read_replay( bytes_of( bytes ), bytes.size( ), robot == robot_t::orange ? 1 : 0, 0, demo ) ||
 				    !demos::read_robot_track( bytes_of( bytes ), bytes.size( ), robot, track ) ||
 				    !demos::read_map_io( demos::map_file( game, demo.m_map ), io ) )
 					continue;
+
 				++read;
 				const bool sprayer = std::any_of( io.m_entities.begin( ), io.m_entities.end( ),
 				                                  []( const demos::map_io_entity_t& entity ) {
@@ -1012,17 +1099,21 @@ namespace p2sr::tests {
 				std::vector< gel_move_t > moves;
 				gel_moves( demo.m_moments, track, io, demo.m_run_start, moves );
 				const std::string id = name.substr( 6, name.size( ) - 10 );
+
 				if( !sprayer && !moves.empty( ) ) {
 					std::printf( "    gel world records: %s (%s) has %zu gel moves without gel, the first at %d\n",
 					             name.c_str( ), demo.m_map, moves.size( ), moves[ 0 ].m_tick );
 					ok = false;
 				}
+
 				for( const wanted_t& one : wanted ) {
 					if( id != one.m_id )
 						continue;
+
 					const auto found = std::count_if( moves.begin( ), moves.end( ), [ & ]( const gel_move_t& move ) {
 						return move.m_power == one.m_power;
 					} );
+
 					if( found != one.m_count || static_cast< std::int32_t >( moves.size( ) ) != one.m_count ) {
 						std::printf( "    gel world records: %s (%s) has %zu gel moves, wanted %d\n", name.c_str( ),
 						             demo.m_map, moves.size( ), one.m_count );
@@ -1030,6 +1121,7 @@ namespace p2sr::tests {
 					}
 				}
 			}
+
 			std::printf( "    gel world records: %d demos read, %d in maps with gel\n", read, sprayed );
 			return ok;
 		}

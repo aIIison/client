@@ -21,17 +21,20 @@ namespace p2sr::boot {
 		// else up to the first blank. backslashes are plain characters here.
 		argument_t read_program_name( const std::string& line, std::size_t position ) {
 			argument_t argument{ { }, position, position };
+
 			if( position < line.size( ) && line[ position ] == '"' ) {
 				const std::size_t close = line.find( '"', position + 1 );
 				const std::size_t end   = close == std::string::npos ? line.size( ) : close;
 				argument.m_value        = line.substr( position + 1, end - position - 1 );
 				argument.m_end          = close == std::string::npos ? end : end + 1;
+
 				return argument;
 			}
 
 			std::size_t end = position;
 			while( end < line.size( ) && !blank( line[ end ] ) )
 				++end;
+
 			argument.m_value = line.substr( position, end - position );
 			argument.m_end   = end;
 
@@ -55,16 +58,19 @@ namespace p2sr::boot {
 						++backslashes;
 						++position;
 					}
+
 					if( position >= line.size( ) || line[ position ] != '"' ) {
 						argument.m_value.append( backslashes, '\\' );
 						continue;
 					}
 
 					argument.m_value.append( backslashes / 2, '\\' );
+
 					if( backslashes % 2 == 1 ) {
 						argument.m_value += '"';
 						++position;
 					}
+
 					continue;
 				}
 
@@ -74,6 +80,7 @@ namespace p2sr::boot {
 						position += 2;
 						continue;
 					}
+
 					quoted = !quoted;
 					++position;
 					continue;
@@ -82,6 +89,7 @@ namespace p2sr::boot {
 				argument.m_value += value;
 				++position;
 			}
+
 			argument.m_end = position;
 
 			return argument;
@@ -118,6 +126,7 @@ namespace p2sr::boot {
 		char unescape( char value ) noexcept {
 			if( value == 'n' )
 				return '\n';
+
 			if( value == 't' )
 				return '\t';
 
@@ -138,6 +147,7 @@ namespace p2sr::boot {
 				if( value == '/' && position + 1 < source.size( ) && source[ position + 1 ] == '/' ) {
 					while( position < source.size( ) && source[ position ] != '\n' )
 						++position;
+
 					continue;
 				}
 
@@ -148,10 +158,12 @@ namespace p2sr::boot {
 				}
 
 				std::string text;
+
 				if( value != '"' ) {
 					while( position < source.size( ) && !blank( source[ position ] ) && source[ position ] != '"' &&
 					       source[ position ] != '{' && source[ position ] != '}' )
 						text += source[ position++ ];
+
 					tokens.push_back( { token_kind_t::text, text } );
 					continue;
 				}
@@ -164,8 +176,10 @@ namespace p2sr::boot {
 						position += 2;
 						continue;
 					}
+
 					text += source[ position++ ];
 				}
+
 				++position;
 				tokens.push_back( { token_kind_t::text, text } );
 			}
@@ -180,16 +194,19 @@ namespace p2sr::boot {
 		void walk_vdf( const std::string& source, visit_fn_t visit, void* context ) {
 			const std::vector< token_t > tokens = tokenize_vdf( source );
 			int                          depth  = 0;
+
 			for( std::size_t index = 0; index < tokens.size( ); ++index ) {
 				const token_t& token = tokens[ index ];
 				if( token.m_kind == token_kind_t::close ) {
 					depth = depth > 0 ? depth - 1 : 0;
 					continue;
 				}
+
 				if( token.m_kind == token_kind_t::open ) {
 					++depth;
 					continue;
 				}
+
 				if( index + 1 >= tokens.size( ) )
 					break;
 
@@ -197,7 +214,8 @@ namespace p2sr::boot {
 				if( next.m_kind == token_kind_t::text ) {
 					visit( context, depth, token.m_text, next.m_text );
 					++index;
-				} else if( next.m_kind == token_kind_t::open ) {
+				}
+				else if( next.m_kind == token_kind_t::open ) {
 					++depth;
 					++index;
 				}
@@ -234,10 +252,12 @@ namespace p2sr::boot {
 
 		// arguments[ 0 ] is p2sr.exe itself.
 		std::size_t first_game_argument = 1;
+
 		if( arguments.size( ) >= 2 && is_game_executable( arguments[ 1 ].m_value ) ) {
 			launch.m_game_executable = arguments[ 1 ].m_value;
 			first_game_argument      = 2;
 		}
+
 		if( arguments.size( ) > first_game_argument )
 			launch.m_game_arguments = trim( command_line.substr( arguments[ first_game_argument ].m_begin ) );
 
@@ -254,10 +274,12 @@ namespace p2sr::boot {
 
 	launch_options_t parse_launch_options( const std::vector< std::string >& arguments ) {
 		launch_options_t options{ };
+
 		for( std::size_t index = 0; index < arguments.size( ); ++index ) {
 			const std::string& argument = arguments[ index ];
 			const bool         value    = index + 1 < arguments.size( ) && !arguments[ index + 1 ].empty( ) &&
 			                   arguments[ index + 1 ][ 0 ] != '-' && arguments[ index + 1 ][ 0 ] != '+';
+
 			if( equal_without_case( argument, "-p2sr_safe" ) )
 				options.m_safe = true;
 			else if( equal_without_case( argument, "-p2sr_ui_test" ) )
@@ -275,16 +297,21 @@ namespace p2sr::boot {
 
 	std::string with_default_switches( const std::string& arguments ) {
 		std::string result;
+
 		for( const char* name : default_switches ) {
 			if( has_switch( arguments, name ) )
 				continue;
+
 			if( !result.empty( ) )
 				result += ' ';
+
 			result += name;
 		}
+
 		if( !arguments.empty( ) ) {
 			if( !result.empty( ) )
 				result += ' ';
+
 			result += arguments;
 		}
 
@@ -316,10 +343,12 @@ namespace p2sr::boot {
 
 	void add_default_switches( std::vector< std::string >& command, std::size_t game_index ) {
 		std::vector< std::string > missing;
+
 		for( const char* name : default_switches ) {
 			bool present = false;
 			for( std::size_t index = game_index + 1; index < command.size( ) && !present; ++index )
 				present = equal_without_case( command[ index ], name );
+
 			if( !present )
 				missing.emplace_back( name );
 		}
@@ -334,6 +363,7 @@ namespace p2sr::boot {
 		    library_folders,
 		    []( void* context, int depth, const std::string& key, const std::string& value ) {
 			    auto& found = *static_cast< std::vector< std::string >* >( context );
+
 			    // current format: "libraryfolders" { "0" { "path" "..." } };
 			    // old format: "LibraryFolders" { "1" "..." }.
 			    const bool current = depth == 2 && equal_without_case( key, "path" );
@@ -344,6 +374,7 @@ namespace p2sr::boot {
 			    for( const std::string& folder : found )
 				    if( folder == value )
 					    return;
+
 			    found.push_back( value );
 		    },
 		    &folders );

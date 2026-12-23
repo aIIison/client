@@ -24,13 +24,15 @@ namespace p2sr::os {
 		};
 
 		protection_t from_permissions( const char* permissions ) noexcept {
-			const bool read    = permissions[ 0 ] == 'r';
-			const bool write   = permissions[ 1 ] == 'w';
+			const bool read  = permissions[ 0 ] == 'r';
+			const bool write = permissions[ 1 ] == 'w';
+
 			const bool execute = permissions[ 2 ] == 'x';
 			if( execute )
 				return write  ? protection_t::read_write_execute
 				       : read ? protection_t::read_execute
 				              : protection_t::execute;
+
 			if( write )
 				return protection_t::read_write;
 
@@ -72,12 +74,14 @@ namespace p2sr::os {
 				// part holds the range and the permissions.
 				const bool parse = line_start;
 				line_start       = std::strchr( line, '\n' ) != nullptr;
+
 				if( !parse )
 					continue;
 
 				unsigned long begin{ };
 				unsigned long end{ };
 				char          permissions[ 5 ]{ };
+
 				if( std::sscanf( line, "%lx-%lx %4s", &begin, &end, permissions ) != 3 )
 					continue;
 
@@ -103,6 +107,7 @@ namespace p2sr::os {
 		bool object_span( const dl_phdr_info& info, std::uintptr_t& base, std::size_t& size ) noexcept {
 			std::uintptr_t lowest{ ( std::numeric_limits< std::uintptr_t >::max )( ) };
 			std::uintptr_t highest{ };
+
 			for( Elf32_Half index = 0; index < info.dlpi_phnum; ++index ) {
 				const Elf32_Phdr& header = info.dlpi_phdr[ index ];
 				if( header.p_type != PT_LOAD )
@@ -110,15 +115,18 @@ namespace p2sr::os {
 
 				if( header.p_vaddr < lowest )
 					lowest = header.p_vaddr;
+
 				if( header.p_vaddr + header.p_memsz > highest )
 					highest = header.p_vaddr + header.p_memsz;
 			}
+
 			if( highest <= lowest )
 				return false;
 
 			const std::uintptr_t first = lowest & ~static_cast< std::uintptr_t >( page_size( ) - 1 );
 			base                       = info.dlpi_addr + first;
 			size                       = highest - first;
+
 			return true;
 		}
 
@@ -142,6 +150,7 @@ namespace p2sr::os {
 				    const bool main_program = state.m_objects.empty( ) && ( !info->dlpi_name || !info->dlpi_name[ 0 ] );
 				    object.m_path = main_program ? state.m_executable : info->dlpi_name ? info->dlpi_name : "";
 				    state.m_objects.push_back( std::move( object ) );
+
 				    return 0;
 			    },
 			    &context );
@@ -166,17 +175,21 @@ namespace p2sr::os {
 				// the gap before this mapping is unmapped.
 				region = { previous_end, mapping.m_begin - previous_end, protection_t::none };
 				found  = true;
+
 				return false;
 			}
+
 			if( target < mapping.m_end ) {
 				region = { mapping.m_begin, mapping.m_end - mapping.m_begin, mapping.m_protection };
 				found  = true;
+
 				return false;
 			}
 
 			previous_end = mapping.m_end;
 			return true;
 		} );
+
 		if( !read )
 			return false;
 
@@ -192,9 +205,10 @@ namespace p2sr::os {
 		if( !address || !size )
 			return false;
 
-		constexpr std::uintptr_t last  = ( std::numeric_limits< std::uintptr_t >::max )( );
-		const std::uintptr_t     mask  = static_cast< std::uintptr_t >( page_size( ) - 1 );
-		const std::uintptr_t     first = reinterpret_cast< std::uintptr_t >( address );
+		constexpr std::uintptr_t last = ( std::numeric_limits< std::uintptr_t >::max )( );
+		const std::uintptr_t     mask = static_cast< std::uintptr_t >( page_size( ) - 1 );
+
+		const std::uintptr_t first = reinterpret_cast< std::uintptr_t >( address );
 		if( first > last - mask || size > last - mask - first )
 			return false;
 
@@ -208,6 +222,7 @@ namespace p2sr::os {
 		const bool           read = for_each_mapping( [ & ]( const mapping_t& mapping ) {
             if( mapping.m_end <= cursor )
                 return true;
+
             if( mapping.m_begin > cursor || ( cursor != begin && mapping.m_protection != previous ) ) {
                 uniform = false;
                 return false;
@@ -215,6 +230,7 @@ namespace p2sr::os {
 
             previous = mapping.m_protection;
             cursor   = mapping.m_end;
+
             return cursor < end;
         } );
 		if( !read || !uniform || cursor < end )
@@ -240,6 +256,7 @@ namespace p2sr::os {
 			const long value = sysconf( _SC_PAGESIZE );
 			return value > 0 ? static_cast< std::size_t >( value ) : std::size_t{ 0x1000 };
 		}( );
+
 		return size;
 	}
 
@@ -273,9 +290,11 @@ namespace p2sr::os {
 
 		// a name with a slash is a full path; anything else is a file name.
 		const bool full_path = std::strchr( name, '/' ) != nullptr;
+
 		for( const object_t& object : objects( ) ) {
 			if( object.m_path.empty( ) )
 				continue;
+
 			if( std::strcmp( full_path ? object.m_path.c_str( ) : base_name( object.m_path ), name ) == 0 )
 				return object.m_base;
 		}
@@ -296,6 +315,7 @@ namespace p2sr::os {
 		dl_iterate_phdr(
 		    []( dl_phdr_info* info, std::size_t, void* data ) -> int {
 			    auto& state = *static_cast< context_t* >( data );
+
 			    for( Elf32_Half index = 0; index < info->dlpi_phnum; ++index ) {
 				    const Elf32_Phdr&    header = info->dlpi_phdr[ index ];
 				    const std::uintptr_t begin  = info->dlpi_addr + header.p_vaddr;
@@ -306,6 +326,7 @@ namespace p2sr::os {
 				    std::size_t size{ };
 				    return object_span( *info, state.m_base, size ) ? 1 : 0;
 			    }
+
 			    return 0;
 		    },
 		    &context );
@@ -333,6 +354,7 @@ namespace p2sr::os {
 		std::size_t                   index{ };
 		while( index < loaded.size( ) && loaded[ index ].m_base != base )
 			++index;
+
 		if( index == loaded.size( ) || loaded[ index ].m_path.empty( ) )
 			return nullptr;
 
@@ -354,6 +376,7 @@ namespace p2sr::os {
 		// global scope instead, and still only count when they lie in it.
 		if( !symbol )
 			symbol = dlsym( RTLD_DEFAULT, name );
+
 		return symbol && module_containing( symbol ) == base ? symbol : nullptr;
 	}
 

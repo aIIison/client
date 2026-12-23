@@ -34,6 +34,7 @@ namespace p2sr {
 			image_t m_image;
 			bool    m_nearest;
 		};
+
 		struct store_t {
 			std::mutex                                        m_mutex;
 			std::vector< std::pair< std::string, stored_t > > m_images;
@@ -48,17 +49,20 @@ namespace p2sr {
 	bool ui_image_source( const char* name, char* buffer, std::size_t size ) noexcept {
 		if( buffer && size )
 			buffer[ 0 ] = '\0';
+
 		if( !buffer || !valid_name( name ) || std::strlen( source_prefix ) + std::strlen( name ) >= size )
 			return false;
 
 		std::strcpy( buffer, source_prefix );
 		std::strcat( buffer, name );
+
 		return true;
 	}
 
 	bool add_ui_image( const char* name, std::int32_t width, std::int32_t height, const std::uint8_t* rgba,
 	                   bool nearest ) {
 		char source[ 64 ];
+
 		if( !rgba || width <= 0 || height <= 0 || width > max_ui_image_side || height > max_ui_image_side ||
 		    !ui_image_source( name, source, sizeof( source ) ) )
 			return false;
@@ -70,18 +74,21 @@ namespace p2sr {
 
 		store_t&              images = store( );
 		const std::lock_guard lock{ images.m_mutex };
+
 		for( auto& [ kept, picture ] : images.m_images ) {
 			if( kept == source ) {
 				picture = { std::move( image ), nearest };
 				return true;
 			}
 		}
+
 		images.m_images.emplace_back( source, stored_t{ std::move( image ), nearest } );
 		return true;
 	}
 
 	void remove_ui_image( const char* name ) {
 		char source[ 64 ];
+
 		if( !ui_image_source( name, source, sizeof( source ) ) )
 			return;
 
@@ -89,6 +96,7 @@ namespace p2sr {
 		{
 			store_t&              images = store( );
 			const std::lock_guard lock{ images.m_mutex };
+
 			for( auto at = images.m_images.begin( ); at != images.m_images.end( ); ++at ) {
 				if( at->first == source ) {
 					images.m_images.erase( at );
@@ -115,11 +123,14 @@ namespace p2sr {
 
 		store_t&              images = store( );
 		const std::lock_guard lock{ images.m_mutex };
+
 		for( const auto& [ kept, picture ] : images.m_images ) {
 			if( kept == source ) {
 				out = picture.m_image;
+
 				if( nearest )
 					*nearest = picture.m_nearest;
+
 				return true;
 			}
 		}
@@ -130,6 +141,7 @@ namespace p2sr {
 	std::size_t ui_image_count( ) {
 		store_t&              images = store( );
 		const std::lock_guard lock{ images.m_mutex };
+
 		return images.m_images.size( );
 	}
 }

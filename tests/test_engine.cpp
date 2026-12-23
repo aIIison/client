@@ -24,6 +24,7 @@
 #include "mod_console.h"
 #include "bridge/online_guest.h"
 #include "bridge/save_redirect.h"
+#include "bridge/string_table_copy.h"
 #include "steam_user.h"
 #include "text.h"
 #include "world/world_draw.h"
@@ -88,12 +89,15 @@ namespace p2sr::tests {
 			struct probe_t final : sdk::Functor< probe_t > {
 				probe_t( int* runs, int* destroyed ) noexcept : m_runs{ runs }, m_destroyed{ destroyed } {
 				}
+
 				~probe_t( ) {
 					++*m_destroyed;
 				}
+
 				void Run( ) override {
 					++*m_runs;
 				}
+
 				int* m_runs;
 				int* m_destroyed;
 			};
@@ -102,9 +106,12 @@ namespace p2sr::tests {
 			auto* probe = new probe_t( &runs, &destroyed );
 			if( call_virtual< int >( probe, 0 ) != 2 )
 				return false;
+
 			call_virtual< void >( probe, 3 );
+
 			if( call_virtual< int >( probe, 1 ) != 1 || destroyed != 0 )
 				return false;
+
 			return runs == 1 && call_virtual< int >( probe, 1 ) == 0 && destroyed == 1;
 		}
 
@@ -128,6 +135,7 @@ namespace p2sr::tests {
 			static_assert( sdk::IBaseClientDLL::frame_stage_notify_slot == 35 );
 			static_assert( sdk::IServerGameDLL::game_frame_slot == 4 );
 			static_assert( sdk::IPlayerInfoManager::get_global_vars_slot == 1 );
+
 			// the coop guest's (docs/re/coop.md): no destructor in these
 			// interfaces, so the same on both compilers.
 			static_assert( sdk::IBaseClientDLL::get_all_classes_slot == 8 );
@@ -138,29 +146,35 @@ namespace p2sr::tests {
 			static_assert( sdk::IClientNetworkable::get_client_class_slot == 2 );
 			static_assert( sdk::IVEngineServer::client_command_slot == 39 );
 			static_assert( sdk::IVEngineServer::get_client_convar_value_slot == 55 );
+
 			// the coop connection's (#612, docs/re/coop.md "Connection quality").
 			static_assert( sdk::IVEngineClient::get_net_channel_info_slot == 74 );
 			static_assert( sdk::IVEngineServer::get_player_net_info_slot == 21 );
 			static_assert( sdk::INetChannelInfo::get_avg_latency_slot == 10 );
 			static_assert( sdk::INetChannelInfo::get_avg_loss_slot == 11 );
 			static_assert( sdk::INetChannelInfo::get_avg_choke_slot == 12 );
+
 			// ScoreboardTempUpdate is the 61st user message on both sides; the
 			// model lookup sits after the destructor (one slot on MSVC, two on
 			// GCC) or is unavailable.
 			const game::engine_signatures_t& signatures = game::portal2_engine_signatures( );
 			if( signatures.scoreboard_message_type != 60 )
 				return false;
+
 			const std::size_t model_index = signatures.model_info_get_model_index_slot;
 			if( model_index != 0 && model_index != 2 && model_index != 3 )
 				return false;
+
 			// MSVC: after IHandleEntity's three slots and GetCollideable and
 			// GetNetworkable; GCC adds a destructor pair in front.
 			const std::size_t base_entity = game::portal2_engine_signatures( ).server_unknown_get_base_entity_slot;
 			if( base_entity != 5 && base_entity != 6 )
 				return false;
+
 			static_assert( sizeof( sdk::variant_t ) == 20 );
 			static_assert( offsetof( sdk::variant_t, fieldType ) == 16 );
 			static_assert( offsetof( sdk::server_globals_t, interval_per_tick ) == 0x1c );
+
 			return true;
 		}
 
@@ -175,8 +189,10 @@ namespace p2sr::tests {
 			const pattern::bytes_t bytes = pattern::parse( signature );
 			if( bytes.empty( ) )
 				return false;
+
 			if( operand && ( operand < 0 || static_cast< std::size_t >( operand ) + 4 > bytes.size( ) ) )
 				return false;
+
 			return covered <= bytes.size( );
 		}
 
@@ -217,13 +233,16 @@ namespace p2sr::tests {
 				const auto operand = static_cast< std::size_t >( engine.xref_client_state_disconnect_demo_recorder );
 				const bool mov_ecx = operand >= 2 && !bytes[ operand - 2 ].m_wildcard &&
 				                     bytes[ operand - 2 ].m_value == 0x8b && bytes[ operand - 1 ].m_value == 0x0d;
+
 				const bool mov_eax = operand >= 1 && !bytes[ operand - 1 ].m_wildcard &&
 				                     bytes[ operand - 1 ].m_value == 0xa1;
 				if( !mov_ecx && !mov_eax )
 					return false;
+
 				const std::size_t slots[]{
 				    engine.demo_recorder_get_recording_tick_slot, engine.demo_recorder_start_recording_slot,
 				    engine.demo_recorder_is_recording_slot, engine.demo_recorder_stop_recording_slot };
+
 				for( std::size_t first = 0; first < 4; ++first ) {
 					for( std::size_t second = first + 1; second < 4; ++second ) {
 						if( slots[ first ] == slots[ second ] )
@@ -238,6 +257,7 @@ namespace p2sr::tests {
 			    engine.portal_placement ? engine.portal_placement_prologue : Detour::min_prologue,
 			    engine.coop_start ? engine.coop_start_prologue : Detour::min_prologue,
 			    engine.player_process_usercmds ? engine.player_process_usercmds_prologue : Detour::min_prologue };
+
 			for( const std::size_t prologue : prologues ) {
 				if( prologue < Detour::min_prologue || prologue > Detour::max_prologue )
 					return false;
@@ -250,6 +270,7 @@ namespace p2sr::tests {
 				                                engine.entity_abs_origin,   engine.player_life_state,
 				                                engine.player_last_command, engine.player_portals_placed,
 				                                engine.portal_is_secondary, engine.portal_placed_position };
+
 				for( const std::ptrdiff_t offset : offsets ) {
 					if( offset <= 0 )
 						return false;
@@ -267,8 +288,10 @@ namespace p2sr::tests {
 			// minutes lose about six ticks), and the event then reports the
 			// game's own count, which is what it submits.
 			float seconds = 0.0f;
+
 			for( int tick = 0; tick < 60 * 60; ++tick )
 				seconds += interval;
+
 			return ticks_from_seconds( seconds, interval ) == 60 * 60 && ticks_from_seconds( 0.0f, interval ) == 0 &&
 			       ticks_from_seconds( interval * 0.4f, interval ) == 0 &&
 			       ticks_from_seconds( interval * 0.6f, interval ) == 1 && ticks_from_seconds( 1.0f, 0.0f ) == 0 &&
@@ -280,19 +303,23 @@ namespace p2sr::tests {
 		// a whole cent, one cent short.
 		bool test_ticks_from_centiseconds( ) {
 			constexpr float interval = 1.0f / 60.0f;
+
 			for( std::int32_t ticks = 0; ticks <= 1000000; ++ticks ) {
 				const auto centiseconds =
 				    static_cast< std::int32_t >( static_cast< std::int64_t >( ticks ) * 100 / 60 );
 				if( ticks_from_centiseconds( centiseconds, interval ) != ticks )
 					return false;
+
 				if( ticks && ticks % 3 == 0 && ticks_from_centiseconds( centiseconds - 1, interval ) != ticks )
 					return false;
 			}
 
 			// the game's own float sum for a minute, as the server sends it.
 			float seconds = 0.0f;
+
 			for( int tick = 0; tick < 60 * 60; ++tick )
 				seconds += interval;
+
 			return ticks_from_centiseconds( static_cast< std::int32_t >( seconds * 100.0f ), interval ) == 60 * 60 &&
 			       ticks_from_centiseconds( 100, 0.0f ) == 0 && ticks_from_centiseconds( -1, interval ) == 0;
 		}
@@ -302,12 +329,16 @@ namespace p2sr::tests {
 			cm_end_flags_t flags{ true, true };
 			if( !cm_end_flags_from_skin( 3, flags ) || flags.m_first || flags.m_second )
 				return false;
+
 			if( !cm_end_flags_from_skin( 2, flags ) || flags.m_first || !flags.m_second )
 				return false;
+
 			if( !cm_end_flags_from_skin( 1, flags ) || !flags.m_first || flags.m_second )
 				return false;
+
 			if( !cm_end_flags_from_skin( 0, flags ) || !flags.m_first || !flags.m_second )
 				return false;
+
 			return !cm_end_flags_from_skin( 4, flags ) && !cm_end_flags_from_skin( -1, flags );
 		}
 
@@ -325,6 +356,7 @@ namespace p2sr::tests {
 			    !parse_button_command( "jump", jump, down ) && !parse_button_command( nullptr, jump, down );
 
 			ClientButtons buttons;
+
 			// W and Up both on +forward: held until both are up.
 			buttons.command( 0, forward, true, "87" );
 			buttons.command( 0, forward, true, "88" );
@@ -408,6 +440,7 @@ namespace p2sr::tests {
 			sdk::client_class_t portal{ nullptr, nullptr, "CProp_Portal", nullptr, nullptr, 2 };
 			sdk::client_class_t animating{ nullptr, nullptr, "CBaseAnimating", nullptr, &portal, 1 };
 			sdk::client_class_t player{ nullptr, nullptr, "CPortal_Player", nullptr, &animating, 0 };
+
 			return find_client_class( &player, "CProp_Portal" ) == &portal &&
 			       find_client_class( &player, "CPortal_Player" ) == &player &&
 			       !find_client_class( &player, "CProp_Portal2" ) && !find_client_class( nullptr, "CProp_Portal" ) &&
@@ -420,22 +453,28 @@ namespace p2sr::tests {
 			if( !parse_coop_protocol( "1", protocol ) || protocol != 1 || !parse_coop_protocol( "12", protocol ) ||
 			    protocol != 12 )
 				return false;
+
 			for( const char* bad : { "", "0", "01", "-1", "1a", " 1", "99999999999" } ) {
 				if( parse_coop_protocol( bad, protocol ) )
 					return false;
 			}
+
 			if( parse_coop_protocol( nullptr, protocol ) )
 				return false;
 
 			if( !coop_line_safe( "start 120 sp_a1_intro1" ) )
 				return false;
+
 			for( const char* bad : { "", "a;quit", "a\"b", "a\nb", "a\tb" } ) {
 				if( coop_line_safe( bad ) )
 					return false;
 			}
+
 			std::string line( max_coop_line, 'a' );
+
 			if( !coop_line_safe( line.c_str( ) ) )
 				return false;
+
 			line += 'a';
 			return !coop_line_safe( line.c_str( ) ) && !coop_line_safe( nullptr ) && handle_index( 0x00050003u ) == 3;
 		}
@@ -445,19 +484,27 @@ namespace p2sr::tests {
 		bool test_coop_partner_host( ) {
 			CoopPartnerTracker coop;
 			coop.frame( coop_role_t::none, false, false, 0.0f );
+
 			if( coop.partner( ) != coop_partner_t::none )
 				return false;
 
 			coop.frame( coop_role_t::host, false, false, 1.0f );
+
 			if( coop.partner( ) != coop_partner_t::unknown || coop.host_setting( "1" ) )
 				return false;
+
 			coop.frame( coop_role_t::host, false, true, 2.0f );
+
 			if( coop.host_setting( "" ) || coop.partner( ) != coop_partner_t::unknown )
 				return false;
+
 			coop.frame( coop_role_t::host, false, true, 11.9f );
+
 			if( coop.partner( ) != coop_partner_t::unknown )
 				return false;
+
 			coop.frame( coop_role_t::host, false, true, 12.0f );
+
 			if( coop.partner( ) != coop_partner_t::stock || coop.protocol( ) != 0 )
 				return false;
 
@@ -465,14 +512,18 @@ namespace p2sr::tests {
 			if( !coop.host_setting( "1" ) || coop.partner( ) != coop_partner_t::p2sr || coop.protocol( ) != 1 ||
 			    coop.host_setting( "1" ) )
 				return false;
+
 			if( coop.host_setting( "" ) || coop.partner( ) != coop_partner_t::stock )
 				return false;
 
 			// the guest left: the next one is asked and greeted again.
 			coop.frame( coop_role_t::host, false, false, 13.0f );
+
 			if( coop.partner( ) != coop_partner_t::unknown )
 				return false;
+
 			coop.frame( coop_role_t::host, false, true, 14.0f );
+
 			if( !coop.host_setting( "2" ) || coop.protocol( ) != 2 )
 				return false;
 
@@ -489,38 +540,49 @@ namespace p2sr::tests {
 		bool test_coop_partner_reads( ) {
 			CoopPartnerTracker coop;
 			coop.frame( coop_role_t::host, false, true, 0.0f );
+
 			for( std::uint32_t read = 1; read < CoopPartnerTracker::host_setting_reads; ++read ) {
 				if( !coop.host_reads_setting( ) || coop.host_setting( "" ) )
 					return false;
 			}
+
 			if( !coop.host_setting( "3" ) || coop.partner( ) != coop_partner_t::p2sr )
 				return false;
+
 			for( std::uint32_t read = 0; read < CoopPartnerTracker::host_setting_reads; ++read )
 				coop.host_setting( "3" );
+
 			if( !coop.host_reads_setting( ) )
 				return false;
 
 			// a P2SR guest's reads never spend the cap: one that doesn't parse
 			// for a moment makes it stock, and the next read P2SR again (#1379).
 			coop.host_setting( "" );
+
 			if( coop.partner( ) != coop_partner_t::stock || !coop.host_reads_setting( ) )
 				return false;
+
 			coop.host_setting( "3" );
+
 			if( coop.partner( ) != coop_partner_t::p2sr || coop.protocol( ) != 3 )
 				return false;
 
 			// a guest that comes back silent is stock once the reads are spent.
 			coop.frame( coop_role_t::host, false, false, 1.0f );
 			coop.frame( coop_role_t::host, false, true, 2.0f );
+
 			for( std::uint32_t read = 0; read < CoopPartnerTracker::host_setting_reads; ++read )
 				coop.host_setting( "" );
+
 			coop.frame( coop_role_t::host, false, true, 13.0f );
+
 			if( coop.host_reads_setting( ) || coop.host_setting( "3" ) || coop.partner( ) != coop_partner_t::stock )
 				return false;
 
 			// it reconnects: read again.
 			coop.frame( coop_role_t::host, false, false, 14.0f );
 			coop.frame( coop_role_t::host, false, true, 15.0f );
+
 			return coop.host_reads_setting( ) && coop.host_setting( "3" );
 		}
 
@@ -528,18 +590,24 @@ namespace p2sr::tests {
 		bool test_coop_partner_guest( ) {
 			CoopPartnerTracker coop;
 			coop.frame( coop_role_t::guest, false, false, 0.0f );
+
 			if( coop.partner( ) != coop_partner_t::unknown || coop.host_setting( "1" ) )
 				return false;
+
 			coop.frame( coop_role_t::guest, false, true, 30.0f );
 			coop.frame( coop_role_t::guest, false, false, 35.0f );
 			coop.frame( coop_role_t::guest, false, true, 50.0f );
 			coop.frame( coop_role_t::guest, false, true, 59.0f );
+
 			if( coop.partner( ) != coop_partner_t::unknown )
 				return false;
+
 			if( coop.guest_hello( 0 ) || !coop.guest_hello( 1 ) || coop.partner( ) != coop_partner_t::p2sr ||
 			    coop.protocol( ) != 1 )
 				return false;
+
 			coop.frame( coop_role_t::guest, false, true, 70.0f );
+
 			if( coop.partner( ) != coop_partner_t::p2sr )
 				return false;
 
@@ -547,6 +615,7 @@ namespace p2sr::tests {
 			coop.frame( coop_role_t::none, false, false, 71.0f );
 			coop.frame( coop_role_t::guest, false, true, 72.0f );
 			coop.frame( coop_role_t::guest, false, true, 82.0f );
+
 			return coop.partner( ) == coop_partner_t::stock &&
 			       std::strcmp( coop_partner_name( coop_partner_t::stock ), "stock" ) == 0;
 		}
@@ -565,30 +634,42 @@ namespace p2sr::tests {
 
 			virtual void unused0( ) {
 			}
+
 			virtual void unused1( ) {
 			}
+
 			virtual void unused2( ) {
 			}
+
 			virtual void unused3( ) {
 			}
+
 			virtual void unused4( ) {
 			}
+
 			virtual void unused5( ) {
 			}
+
 			virtual void unused6( ) {
 			}
+
 			virtual void unused7( ) {
 			}
+
 			virtual void unused8( ) {
 			}
+
 			virtual void unused9( ) {
 			}
+
 			virtual float GetAvgLatency( int flow ) {
 				return m_latency + 0.1f * static_cast< float >( flow );
 			}
+
 			virtual float GetAvgLoss( int flow ) {
 				return m_loss + 0.1f * static_cast< float >( flow );
 			}
+
 			virtual float GetAvgChoke( int flow ) {
 				return m_choke + 0.1f * static_cast< float >( flow );
 			}
@@ -632,6 +713,7 @@ namespace p2sr::tests {
 				if( !coop_loading_video( video ) )
 					return false;
 			}
+
 			return coop_loading_video( "COOP_BOTS_LOAD" ) && !coop_loading_video( "p2_menu01" ) &&
 			       !coop_loading_video( "coop_bts_radar" ) && !coop_loading_video( "coop_bots_load_" ) &&
 			       !coop_loading_video( "" ) && !coop_loading_video( nullptr );
@@ -643,14 +725,20 @@ namespace p2sr::tests {
 		// reported.
 		bool test_coop_level_tracker( ) {
 			CoopLevelTracker level;
+
 			if( level.fullscreen( 0, true ) )
 				return false;
+
 			level.fadeout( );
+
 			if( level.fullscreen( 1, true ) || !level.fullscreen( 0, true ) || level.fullscreen( 0, true ) )
 				return false;
+
 			level.fadeout( );
+
 			if( level.fullscreen( 0, true ) )
 				return false;
+
 			if( !level.transition( true ) || level.transition( true ) )
 				return false;
 
@@ -658,17 +746,22 @@ namespace p2sr::tests {
 			// before the resume (online coop's waiting or joining video,
 			// #827) isn't the transition and doesn't use it up.
 			level.level_end( );
+
 			if( level.fullscreen( 0, true ) || level.transition( true ) )
 				return false;
+
 			level.fadeout( );
+
 			if( level.transition( true ) )
 				return false;
+
 			if( !level.fullscreen( 0, true ) || !level.transition( true ) )
 				return false;
 
 			// challenge mode and single player: nothing, and nothing is used up.
 			level.level_end( );
 			level.fadeout( );
+
 			if( level.fullscreen( 0, false ) || level.transition( false ) )
 				return false;
 
@@ -678,17 +771,23 @@ namespace p2sr::tests {
 		bool test_map_names( ) {
 			char name[ max_map_name ];
 			copy_map_name( "maps/sp_a1_intro1.bsp", name, sizeof( name ) );
+
 			if( std::strcmp( name, "sp_a1_intro1" ) != 0 )
 				return false;
+
 			copy_map_name( "workshop\\123\\my_map", name, sizeof( name ) );
+
 			if( std::strcmp( name, "workshop/123/my_map" ) != 0 )
 				return false;
+
 			copy_map_name( nullptr, name, sizeof( name ) );
+
 			if( name[ 0 ] )
 				return false;
 
 			char small[ 4 ];
 			copy_map_name( "mp_coop_lobby_3", small, sizeof( small ) );
+
 			return std::strcmp( small, "mp_" ) == 0;
 		}
 
@@ -699,23 +798,27 @@ namespace p2sr::tests {
 			value.fieldType = sdk::field_type_t::string_type;
 			value.iszVal    = "!player";
 			format_variant( value, text, sizeof( text ) );
+
 			if( std::strcmp( text, "!player" ) != 0 )
 				return false;
 
 			value.iszVal = nullptr;
 			format_variant( value, text, sizeof( text ) );
+
 			if( text[ 0 ] )
 				return false;
 
 			value.fieldType = sdk::field_type_t::float_type;
 			value.flVal     = 0.5f;
 			format_variant( value, text, sizeof( text ) );
+
 			if( std::strcmp( text, "0.5" ) != 0 )
 				return false;
 
 			value.fieldType = sdk::field_type_t::integer_type;
 			value.iVal      = -3;
 			format_variant( value, text, sizeof( text ) );
+
 			if( std::strcmp( text, "-3" ) != 0 )
 				return false;
 
@@ -724,11 +827,13 @@ namespace p2sr::tests {
 			value.vecVal[ 1 ] = 2.5f;
 			value.vecVal[ 2 ] = -4.0f;
 			format_variant( value, text, sizeof( text ) );
+
 			if( std::strcmp( text, "1 2.5 -4" ) != 0 )
 				return false;
 
 			value.fieldType = sdk::field_type_t::void_type;
 			format_variant( value, text, sizeof( text ) );
+
 			return text[ 0 ] == '\0';
 		}
 
@@ -740,16 +845,19 @@ namespace p2sr::tests {
 			// outside challenge mode the statistic counts but the timer doesn't.
 			if( timer.sample( false, 5.0f, 100, interval ).m_started )
 				return false;
+
 			timer.level_end( 101 );
 
 			// the first sample may come a few ticks late; the start is where the count began.
 			if( timer.sample( true, 0.0f, 200, interval ).m_started )
 				return false;
+
 			const cm_timer_change_t start = timer.sample( true, 3.0f * interval, 203, interval );
 			if( !start.m_started || start.m_start_tick != 200 || start.m_stopped || !timer.running( ) )
 				return false;
 
 			float seconds = 3.0f * interval;
+
 			for( std::int32_t tick = 204; tick < 204 + 600; ++tick ) {
 				seconds += interval;
 				const cm_timer_change_t change = timer.sample( true, seconds, tick, interval );
@@ -762,6 +870,7 @@ namespace p2sr::tests {
 			if( !stop.m_stopped || !stop.m_finished || stop.m_ticks != 603 || stop.m_stop_tick != 803 ||
 			    timer.running( ) )
 				return false;
+
 			if( timer.finish( seconds, 804, interval ).m_stopped ||
 			    timer.sample( true, seconds + interval, 804, interval ).m_started )
 				return false;
@@ -793,6 +902,7 @@ namespace p2sr::tests {
 			timer.sample( true, interval, 30, interval );
 			timer.finish( 2.0f * interval, 31, interval );
 			const cm_timer_change_t again = timer.sample( true, interval, 40, interval );
+
 			return !again.m_stopped && again.m_started && again.m_start_tick == 39;
 		}
 
@@ -800,11 +910,13 @@ namespace p2sr::tests {
 		bool test_cm_timer_finish_ticks( ) {
 			constexpr float interval = 1.0f / 60.0f;
 			CmTimerTracker  timer;
+
 			if( timer.finish_ticks( 10, 5 ).m_stopped )
 				return false;
 
 			timer.sample( true, interval, 100, interval );
 			const cm_timer_change_t stop = timer.finish_ticks( 1234, 1300 );
+
 			return stop.m_stopped && stop.m_finished && stop.m_ticks == 1234 && stop.m_stop_tick == 1300 &&
 			       !timer.running( ) && !timer.finish_ticks( 1, 1301 ).m_stopped;
 		}
@@ -816,6 +928,7 @@ namespace p2sr::tests {
 			const bool calm = !fly.sample( 0, none ) && !fly.sample( 1, 0x1234 ) && !fly.sample( 0, 0x1234 ) &&
 			                  !fly.sample( -1, none );
 			const bool once = fly.sample( 1, none ) && !fly.sample( 1, none ) && !fly.sample( 2, none );
+
 			// back in a beam, or out of every beam, ends it; the next one counts again.
 			return calm && once && !fly.sample( 2, 0x1234 ) && fly.sample( 1, none ) && !fly.sample( 0, none ) &&
 			       fly.sample( 1, none );
@@ -836,16 +949,19 @@ namespace p2sr::tests {
 			                  start.due( 298 ) == &rules && !start.waits( ) && !start.due( 299 );
 			start.level_end( );
 			const bool again = start.waits( ) && start.keep( &rules, 104 );
+
 			// a savestate from before the start, with another tick wanted since.
 			RunStartHold later;
 			later.want( 200 );
 			later.restore( start );
 			const bool back = later.waits( ) && !later.due( 199 ) && later.due( 200 ) == &rules;
+
 			// the partner is gone, or its run started before ours.
 			start.want( -1 );
 			const bool let_go = !start.waits( ) && start.due( 110 ) == &rules && !start.due( 111 );
 			start.level_end( );
 			start.want( 100 );
+
 			return at_once && unknown && kept && again && back && let_go && !start.keep( &rules, 104 ) &&
 			       !start.waits( );
 		}
@@ -860,21 +976,26 @@ namespace p2sr::tests {
 
 			if( !level.map_loaded( "sp_a1_intro1" ) || std::strcmp( level.map( ), "sp_a1_intro1" ) != 0 )
 				return false;
+
 			if( level.frame( true, false, false, restart ) || level.frame( true, true, true, restart ) )
 				return false;
+
 			if( !level.frame( true, true, false, restart ) || restart || level.frame( true, true, false, restart ) )
 				return false;
 
 			// restart_level: the same map, never disconnected.
 			if( !level.level_shutdown( ) || level.level_shutdown( ) || level.map( )[ 0 ] )
 				return false;
+
 			level.map_loaded( "sp_a1_intro1" );
+
 			if( !level.frame( true, true, false, restart ) || !restart )
 				return false;
 
 			// the next map is no restart.
 			level.level_shutdown( );
 			level.map_loaded( "sp_a1_intro2" );
+
 			if( !level.frame( true, true, false, restart ) || restart )
 				return false;
 
@@ -882,6 +1003,7 @@ namespace p2sr::tests {
 			level.level_shutdown( );
 			level.frame( false, false, false, restart );
 			level.map_loaded( "sp_a1_intro2" );
+
 			return level.frame( true, true, false, restart ) && !restart;
 		}
 
@@ -898,10 +1020,12 @@ namespace p2sr::tests {
 			// push ebp; mov ebp, esp; mov eax, [ebp+8]; add eax, [ebp+0xc]; pop ebp; ret
 			const std::uint8_t code[]{ 0x55, 0x8b, 0xec, 0x8b, 0x45, 0x08, 0x03, 0x45, 0x0c, 0x5d, 0xc3 };
 			const std::size_t  size = os::page_size( );
-			auto*              page =
+
+			auto* page =
 			    static_cast< std::uint8_t* >( os::allocate_pages( size, os::protection_t::read_write_execute ) );
 			if( !page )
 				return false;
+
 			std::memcpy( page, code, sizeof( code ) );
 			os::flush_instruction_cache( page, sizeof( code ) );
 			const auto add = reinterpret_cast< add_fn_t >( page );
@@ -909,12 +1033,14 @@ namespace p2sr::tests {
 			bool passed = false;
 			{
 				Detour detour;
+
 				if( detour.install( page, 6, reinterpret_cast< void* >( &detoured_add ) ) ) {
 					g_add_original = reinterpret_cast< add_fn_t >( detour.trampoline( ) );
 					passed         = add( 2, 3 ) == 105 && g_add_original( 2, 3 ) == 5 &&
 					         !detour.install( page, 6, reinterpret_cast< void* >( &detoured_add ) );
 					passed = detour.remove( ) && passed;
 				}
+
 				passed = passed && std::memcmp( page, code, sizeof( code ) ) == 0 && add( 2, 3 ) == 5;
 
 				// too few bytes for the jump: refused, nothing changed.
@@ -933,16 +1059,20 @@ namespace p2sr::tests {
 			const std::uint32_t account = 12345678;
 			std::uint8_t        info[ player_info_size ]{ };
 			std::memcpy( info + player_info_friends_id, &account, sizeof( account ) );
+
 			// universe 1, individual (type 1), desktop instance 1.
 			const std::uint64_t desktop = 0x0110000100000000ull | account;
 			if( individual_steam_id( desktop ) != 76561197972611406ull ||
 			    individual_steam_id( desktop ) != steam_id_from_player_info( info ) )
 				return false;
+
 			// another instance is the same account.
 			if( individual_steam_id( 0x0110000000000000ull | account ) != 76561197972611406ull )
 				return false;
+
 			const std::uint64_t anonymous_server = 0x0140000000000000ull | account;  // type 4
 			const std::uint64_t beta_universe    = 0x0210000100000000ull | account;  // universe 2
+
 			return individual_steam_id( 0 ) == 0 && individual_steam_id( 0x0110000100000000ull ) == 0 &&
 			       individual_steam_id( anonymous_server ) == 0 && individual_steam_id( beta_universe ) == 0;
 		}
@@ -990,10 +1120,12 @@ namespace p2sr::tests {
 			// no exports (the module isn't there): the player's info, and Steam is never called.
 			SteamUser missing;
 			fake::reset( &steam_interface, signed_in );
+
 			if( missing.connect( "p2sr_no_such_steam_api.dll" ) || missing.connected( ) ||
 			    missing.steam_id_or( &fake::player_info, &from_map ) != from_map || fake::users_given != 0 ||
 			    fake::fallbacks != 1 )
 				return false;
+
 			// no fallback either: 0.
 			if( missing.steam_id_or( nullptr, nullptr ) != 0 )
 				return false;
@@ -1002,15 +1134,18 @@ namespace p2sr::tests {
 			SteamUser user;
 			user.connect( &fake::steam_user, &fake::steam_id );
 			fake::reset( nullptr, signed_in );
+
 			if( user.steam_id( ) != 0 || user.steam_id_or( &fake::player_info, &from_map ) != from_map ||
 			    fake::ids_asked != 0 || fake::fallbacks != 1 )
 				return false;
 
 			// Steam is up: its account wins and the player's info isn't asked.
 			fake::reset( &steam_interface, signed_in );
+
 			if( user.steam_id_or( &fake::player_info, &from_map ) != from_steam || fake::fallbacks != 0 ||
 			    fake::ids_asked != 1 )
 				return false;
+
 			// remembered: Steam isn't asked again.
 			if( user.steam_id( ) != from_steam || fake::users_given != 1 || fake::ids_asked != 1 )
 				return false;
@@ -1019,12 +1154,14 @@ namespace p2sr::tests {
 			SteamUser odd;
 			odd.connect( &fake::steam_user, &fake::steam_id );
 			fake::reset( &steam_interface, 0x0140000000000000ull | 12345678u );
+
 			if( odd.steam_id_or( &fake::player_info, &from_map ) != from_map || fake::fallbacks != 1 )
 				return false;
 
 			// disconnected: back to the fallback alone.
 			user.disconnect( );
 			fake::reset( &steam_interface, signed_in );
+
 			return !user.connected( ) && user.steam_id_or( &fake::player_info, &from_map ) == from_map &&
 			       fake::users_given == 0;
 		}
@@ -1035,28 +1172,37 @@ namespace p2sr::tests {
 			std::uint8_t        info[ player_info_size ]{ };
 			const std::uint32_t account = 12345678;
 			std::memcpy( info + player_info_friends_id, &account, sizeof( account ) );
+
 			if( steam_id_from_player_info( info ) != 76561197972611406ull || steam_id_from_player_info( nullptr ) != 0 )
 				return false;
+
 			std::uint8_t empty[ player_info_size ]{ };
+
 			if( steam_id_from_player_info( empty ) != 0 )
 				return false;
 
 			char command[ 128 ];
+
 			if( !play_demo_command( "C:/Users/a b/p2sr/demos/run.dem", command, sizeof( command ) ) ||
 			    std::strcmp( command, "playdemo \"C:/Users/a b/p2sr/demos/run.dem\"" ) != 0 )
 				return false;
+
 			// a name with another dot keeps its .dem, or playdemo would take ".83" as the extension.
 			if( !play_demo_command( "C:/p2sr/demos/sp_a1_intro3_20261201-002053_2.83.dem", command,
 			                        sizeof( command ) ) ||
 			    std::strcmp( command, "playdemo \"C:/p2sr/demos/sp_a1_intro3_20261201-002053_2.83.dem\"" ) != 0 )
 				return false;
+
 			if( !play_demo_command( "/home/a/.local/share/p2sr-client/demos/RUN.DEM", command, sizeof( command ) ) )
 				return false;
+
 			char tiny[ 8 ];
+
 			for( const char* bad : { "", ".dem", "run.txt", "run", "a;quit.dem", "a\"b.dem", "a\nb.dem" } ) {
 				if( play_demo_command( bad, command, sizeof( command ) ) )
 					return false;
 			}
+
 			if( play_demo_command( nullptr, command, sizeof( command ) ) ||
 			    play_demo_command( "long_name.dem", tiny, sizeof( tiny ) ) )
 				return false;
@@ -1067,17 +1213,21 @@ namespace p2sr::tests {
 			if( !second_player_name_command( "Runner \"X\"; quit\n", command, sizeof( command ) ) ||
 			    std::strcmp( command, "name2 \"Runner X quit\"" ) != 0 )
 				return false;
+
 			if( !second_player_name_command( "abcdefghijklmnopqrstuvwxyz01234567", command, sizeof( command ) ) ||
 			    std::strcmp( command, "name2 \"abcdefghijklmnopqrstuvwxyz01234\"" ) != 0 )
 				return false;
+
 			// 29 bytes, then a 3-byte character that doesn't fit.
 			if( !second_player_name_command( "abcdefghijklmnopqrstuvwxyz012\xE2\x9C\x93", command,
 			                                 sizeof( command ) ) ||
 			    std::strcmp( command, "name2 \"abcdefghijklmnopqrstuvwxyz012\"" ) != 0 )
 				return false;
+
 			if( !second_player_name_command( "J\xC3\xA9r\xC3\xB4me", command, sizeof( command ) ) ||
 			    std::strcmp( command, "name2 \"J\xC3\xA9r\xC3\xB4me\"" ) != 0 )
 				return false;
+
 			return !second_player_name_command( "\"\";", command, sizeof( command ) ) &&
 			       !second_player_name_command( nullptr, command, sizeof( command ) ) &&
 			       !second_player_name_command( "Runner", tiny, sizeof( tiny ) );
@@ -1096,22 +1246,26 @@ namespace p2sr::tests {
 			std::int32_t width{ };
 			std::int32_t height{ };
 			bool         windowed{ };
-			bool         borderless{ };
+
+			bool borderless{ };
 			if( video_mode_from_config( view, width, height, windowed, borderless ) )
 				return false;
 
 			set_config_word( config, sdk::MaterialSystemConfig::width_offset, 1280 );
 			set_config_word( config, sdk::MaterialSystemConfig::height_offset, 720 );
 			set_config_word( config, sdk::MaterialSystemConfig::flags_offset, 0x10 );
+
 			if( !video_mode_from_config( view, width, height, windowed, borderless ) || width != 1280 ||
 			    height != 720 || windowed || borderless )
 				return false;
 
 			set_config_word( config, sdk::MaterialSystemConfig::flags_offset, 0x11 );
+
 			if( !video_mode_from_config( view, width, height, windowed, borderless ) || !windowed || borderless )
 				return false;
 
 			set_config_word( config, sdk::MaterialSystemConfig::flags_offset, 0x20011 );
+
 			if( !video_mode_from_config( view, width, height, windowed, borderless ) || !windowed || !borderless )
 				return false;
 
@@ -1132,16 +1286,20 @@ namespace p2sr::tests {
 			static void P2SR_THISCALL_HOOK Register( void* P2SR_EDX, void* command ) {
 				registered.push_back( static_cast< con_command_base_t* >( command ) );
 			}
+
 			static void P2SR_THISCALL_HOOK Unregister( void* P2SR_EDX, void* command ) {
 				registered.erase( std::remove( registered.begin( ), registered.end( ), command ), registered.end( ) );
 			}
+
 			static void* P2SR_THISCALL_HOOK Find( void* P2SR_EDX, const char* name ) {
 				if( std::strcmp( name, "listdemo" ) == 0 )
 					return &listdemo;
+
 				for( con_command_base_t* command : registered ) {
 					if( std::strcmp( command->m_name, name ) == 0 )
 						return command;
 				}
+
 				return nullptr;
 			}
 		};
@@ -1154,9 +1312,11 @@ namespace p2sr::tests {
 				const int count = static_cast< int >( arguments.size( ) );
 				std::memcpy( m_bytes, &count, sizeof( count ) );
 				std::size_t index = 0;
+
 				for( const char* argument : arguments )
 					std::memcpy( m_bytes + 1032 + index++ * sizeof( const char* ), &argument, sizeof( argument ) );
 			}
+
 			const sdk::CCommand& command( ) const noexcept {
 				return *reinterpret_cast< const sdk::CCommand* >( m_bytes );
 			}
@@ -1180,8 +1340,10 @@ namespace p2sr::tests {
 			fake_cvar_t cvar{ table };
 
 			ConsoleCommandRegistry registry;
+
 			if( !registry.connect( reinterpret_cast< sdk::ICvar* >( &cvar ) ) )
 				return false;
+
 			mod_calls_t calls;
 			bool        ok = false;
 			{
@@ -1192,6 +1354,7 @@ namespace p2sr::tests {
                     seen->m_count  = count;
                     seen->m_second = count > 1 ? arguments[ 1 ] : "";
 				};
+
 				ok = console.add_command( "mymod_hello", "says hello", callback, &calls ) &&
 				     !console.add_command( "MYMOD_HELLO", "", callback, &calls ) &&
 				     !console.add_command( "listdemo", "", callback, &calls ) &&
@@ -1216,9 +1379,11 @@ namespace p2sr::tests {
 				console.remove_command( "mymod_hello" );
 				ok = ok && fake_cvar_t::registered.size( ) == 1;
 			}
+
 			// the console going away takes the rest with it.
 			ok = ok && fake_cvar_t::registered.empty( );
 			registry.disconnect( );
+
 			return ok;
 		}
 
@@ -1229,6 +1394,7 @@ namespace p2sr::tests {
 			const float near_plane = 4.0f, far_plane = 4096.0f;
 			const float a = far_plane / ( far_plane - near_plane ),
 			            b = -near_plane * far_plane / ( far_plane - near_plane );
+
 			// rows: right = -y, up = z, depth = x; translated by -camera.
 			return { { { 0, -1, 0, 20 }, { 0, 0, 1, -30 }, { a, 0, 0, -10 * a + b }, { 1, 0, 0, -10 } } };
 		}
@@ -1246,6 +1412,7 @@ namespace p2sr::tests {
 
 			CommandWrap wrap;
 			const auto  callback = []( const sdk::CCommand& ) {};
+
 			return !wrap.install( reinterpret_cast< sdk::ICvar* >( &cvar ), coop_transition_video_command, callback ) &&
 			       !wrap.installed( ) && !wrap.install( nullptr, coop_transition_fadeout_command, callback );
 		}
@@ -1256,26 +1423,31 @@ namespace p2sr::tests {
 			if( !world_to_screen( view, { 110, 20, 30 }, 1280, 720, x, y ) || std::fabs( x - 640 ) > 0.01f ||
 			    std::fabs( y - 360 ) > 0.01f )
 				return false;
+
 			if( world_to_screen( view, { -50, 20, 30 }, 1280, 720, x, y ) )
 				return false;
 
 			const vector_t point{ 300, -40, 75 };
 			if( !world_to_screen( view, point, 1280, 720, x, y ) )
 				return false;
+
 			vector_t origin{ }, direction{ };
 			if( !screen_ray( view, x, y, 1280, 720, origin, direction ) )
 				return false;
+
 			// the point lies on the ray: its offset from the origin is parallel to the direction.
 			const vector_t offset{ point.m_x - origin.m_x, point.m_y - origin.m_y, point.m_z - origin.m_z };
 			const float    along = offset.m_x * direction.m_x + offset.m_y * direction.m_y + offset.m_z * direction.m_z;
 			const vector_t miss{ offset.m_x - along * direction.m_x, offset.m_y - along * direction.m_y,
 			                     offset.m_z - along * direction.m_z };
 			const float    distance = std::sqrt( miss.m_x * miss.m_x + miss.m_y * miss.m_y + miss.m_z * miss.m_z );
+
 			// and the centre's ray starts near the camera, along +x.
 			vector_t      centre_origin{ }, centre_direction{ };
 			const bool    centre = screen_ray( view, 640, 360, 1280, 720, centre_origin, centre_direction );
 			view_matrix_t singular{ };
 			view_matrix_t inverse{ };
+
 			return along > 0 && distance < 0.05f && centre && std::fabs( centre_origin.m_x - 14 ) < 0.01f &&
 			       std::fabs( centre_origin.m_y - 20 ) < 0.01f && std::fabs( centre_direction.m_x - 1 ) < 0.0001f &&
 			       !invert( singular, inverse ) && !screen_ray( singular, 1, 1, 2, 2, centre_origin, centre_direction );
@@ -1286,7 +1458,8 @@ namespace p2sr::tests {
 		bool test_world_depth( ) {
 			const view_matrix_t view  = test_view( );
 			const depth_map_t   depth = depth_mapping( view );
-			vector_t            camera{ };
+
+			vector_t camera{ };
 			if( std::fabs( near_depth( depth ) - 4.0f ) > 0.01f || !camera_position( view, camera ) ||
 			    std::fabs( camera.m_x - 10 ) > 0.01f || std::fabs( camera.m_y - 20 ) > 0.01f ||
 			    std::fabs( camera.m_z - 30 ) > 0.01f )
@@ -1294,17 +1467,21 @@ namespace p2sr::tests {
 
 			// in front: as it is; across the near plane: cut, every point at
 			// least near deep; behind: nothing.
-			screen_point_t    points[ max_polygon + 1 ];
-			const vector_t    ahead[ 4 ]{ { 110, 0, 20 }, { 110, 40, 20 }, { 110, 40, 40 }, { 110, 0, 40 } };
-			const vector_t    across[ 4 ]{ { 0, 0, 20 }, { 110, 0, 20 }, { 110, 0, 40 }, { 0, 0, 40 } };
-			const vector_t    behind[ 4 ]{ { 0, 0, 20 }, { 5, 0, 20 }, { 5, 0, 40 }, { 0, 0, 40 } };
+			screen_point_t points[ max_polygon + 1 ];
+			const vector_t ahead[ 4 ]{ { 110, 0, 20 }, { 110, 40, 20 }, { 110, 40, 40 }, { 110, 0, 40 } };
+			const vector_t across[ 4 ]{ { 0, 0, 20 }, { 110, 0, 20 }, { 110, 0, 40 }, { 0, 0, 40 } };
+			const vector_t behind[ 4 ]{ { 0, 0, 20 }, { 5, 0, 20 }, { 5, 0, 40 }, { 0, 0, 40 } };
+
 			const std::size_t whole = polygon_to_screen( view, ahead, 4, 1280, 720, 4.0f, points );
 			if( whole != 4 || std::fabs( points[ 0 ].m_w - 100 ) > 0.01f )
 				return false;
+
 			const std::size_t cut  = polygon_to_screen( view, across, 4, 1280, 720, 4.0f, points );
 			bool              deep = cut == 4;
+
 			for( std::size_t index = 0; index < cut; ++index )
 				deep = deep && points[ index ].m_w >= 4.0f - 0.001f;
+
 			// the depth a shape is tested at (#408): a little nearer than the
 			// point, in the buffer's 0 to 1, never nearer than the near plane.
 			const float true_depth = depth.m_a + depth.m_b / 100.0f;
@@ -1332,52 +1509,65 @@ namespace p2sr::tests {
 			if( !overlay::add_line( sink, 10, 10, 110, 10, 2.0f, 0xFF102030u ) ||
 			    sink.m_count != overlay::line_triangles )
 				return false;
+
 			float top = 1e9f, bottom = -1e9f;
 			bool  ok = true;
+
 			for( std::size_t index = 0; index < sink.m_count * 3; ++index ) {
 				const shape_vertex_t& vertex = vertices[ index ];
 				top                          = std::fmin( top, vertex.m_y );
 				bottom                       = std::fmax( bottom, vertex.m_y );
+
 				// the core is opaque, the feather's edge clear.
 				const float offset = std::fabs( vertex.m_y - 10 );
 				ok = ok && ( offset > 1.5f ? ( vertex.m_colour >> 24 ) == 0 : vertex.m_colour == 0xFF102030u ) &&
 				     vertex.m_u == 0.0f && vertex.m_v == 0.0f;
 			}
+
 			if( !ok || std::fabs( top - 8 ) > 0.001f || std::fabs( bottom - 12 ) > 0.001f )
 				return false;
+
 			// nothing for a point; no room, no line.
 			sink.m_count = 0;
 			if( !overlay::add_line( sink, 5, 5, 5, 5, 2, 1 ) || sink.m_count != 0 )
 				return false;
+
 			overlay::triangle_sink_t full{ vertices, 60, 64 };
 			if( overlay::add_line( full, 0, 0, 10, 0, 1, 1 ) || full.m_count != 60 )
 				return false;
+
 			// a world edge (#408): each end has its depth, u counts the pixels
 			// along it (its caps too), v marks it.
 			const overlay::line_depth_t ends{ 0.25f, 0.75f };
 			if( !overlay::add_line( sink, 10, 10, 110, 10, 2.0f, 0xFF102030u, &ends ) ||
 			    sink.m_count != overlay::line_triangles )
 				return false;
+
 			for( std::size_t index = 0; index < sink.m_count * 3; ++index ) {
 				const shape_vertex_t& vertex = vertices[ index ];
 				const bool            start  = vertex.m_x < 60;
 				ok = ok && vertex.m_z == ( start ? 0.25f : 0.75f ) && vertex.m_u == ( start ? 0.0f : 102.0f ) &&
 				     vertex.m_v == 1.0f && std::fabs( vertex.m_x - ( start ? 9 : 111 ) ) < 0.001f;
 			}
+
 			sink.m_count = 0;
+
 			if( !ok )
 				return false;
 
 			overlay::edge_point_t outline[ overlay::rounded_points ];
 			overlay::rounded_outline( 100, 50, 180, 76, 8, outline );
+
 			for( const overlay::edge_point_t& point : outline ) {
 				ok = ok && point.m_x >= 99.999f && point.m_x <= 180.001f && point.m_y >= 49.999f &&
 				     point.m_y <= 76.001f && std::fabs( std::hypot( point.m_nx, point.m_ny ) - 1 ) < 0.001f &&
 				     ( point.m_x - 140 ) * point.m_nx + ( point.m_y - 63 ) * point.m_ny > 0;
 			}
+
 			shape_vertex_t           shape_vertices[ overlay::shape_triangles( overlay::rounded_points, true ) * 3 ]{ };
 			overlay::triangle_sink_t shapes{ shape_vertices, 0,
 			                                 overlay::shape_triangles( overlay::rounded_points, true ) };
+
 			if( !ok ||
 			    !overlay::add_shape( shapes, outline, overlay::rounded_points, 0xA80C0D0Fu, 0xFF5B9DFFu, 1.5f ) ||
 			    shapes.m_count != shapes.m_capacity ||
@@ -1400,6 +1590,7 @@ namespace p2sr::tests {
 			    { 100, 100, 80, 26, 0, false }, { 110, 104, 60, 26, 0, false }, { 90, 98, 100, 26, 0, false },
 			    { 300, 100, 80, 26, 0, false }, { 100, 100, 80, 26, 0, false },
 			};
+
 			overlay::layout_labels( boxes, 5, 4, 70 );
 			const auto clear = [ & ]( std::size_t a, std::size_t b ) {
 				const float a_top = boxes[ a ].m_y - boxes[ a ].m_shift, b_top = boxes[ b ].m_y - boxes[ b ].m_shift;
@@ -1408,6 +1599,7 @@ namespace p2sr::tests {
 				       boxes[ a ].m_x + boxes[ a ].m_width + 4 <= boxes[ b ].m_x ||
 				       boxes[ b ].m_x + boxes[ b ].m_width + 4 <= boxes[ a ].m_x;
 			};
+
 			return boxes[ 0 ].m_placed && boxes[ 0 ].m_shift == 0 && boxes[ 1 ].m_placed &&
 			       std::fabs( boxes[ 1 ].m_shift - 34 ) < 0.001f && boxes[ 2 ].m_placed &&
 			       std::fabs( boxes[ 2 ].m_y - boxes[ 2 ].m_shift - 40 ) < 0.001f && boxes[ 3 ].m_placed &&
@@ -1424,6 +1616,7 @@ namespace p2sr::tests {
 			vector_t edges[ 12 ][ 2 ];
 			box_edges( { 0, 0, 0 }, { 2, 4, 6 }, 0.0f, edges );
 			int lengths[ 3 ]{ };
+
 			for( const auto& edge : edges ) {
 				const float dx = edge[ 1 ].m_x - edge[ 0 ].m_x, dy = edge[ 1 ].m_y - edge[ 0 ].m_y,
 				            dz     = edge[ 1 ].m_z - edge[ 0 ].m_z;
@@ -1432,19 +1625,25 @@ namespace p2sr::tests {
 				lengths[ 1 ] += std::fabs( length - 4 ) < 0.001f;
 				lengths[ 2 ] += std::fabs( length - 6 ) < 0.001f;
 			}
+
 			if( lengths[ 0 ] != 4 || lengths[ 1 ] != 4 || lengths[ 2 ] != 4 )
 				return false;
+
 			// a quarter turn swaps the box's x and y extents.
 			box_edges( { 0, 0, 0 }, { 2, 4, 6 }, 90.0f, edges );
 			float largest_x = 0;
+
 			for( const auto& edge : edges )
 				largest_x = std::fmax( largest_x, std::fabs( edge[ 0 ].m_x ) );
+
 			if( std::fabs( largest_x - 2 ) > 0.001f )
 				return false;
+
 			// each face's corners lie half the box out along its normal.
 			vector_t faces[ 6 ][ 4 ], normals[ 6 ];
 			box_faces( { 1, 2, 3 }, { 2, 4, 6 }, 30.0f, faces, normals );
 			const float halves[ 3 ]{ 1, 2, 3 };
+
 			for( int face = 0; face < 6; ++face ) {
 				for( const vector_t& corner : faces[ face ] ) {
 					const float out = ( corner.m_x - 1 ) * normals[ face ].m_x +
@@ -1463,16 +1662,19 @@ namespace p2sr::tests {
 			const view_matrix_t view = test_view( );
 			draw->frame( *frame, view, 1280, 720, 0.0 );  // nothing to draw: an empty frame
 			triangles = frame->m_triangles;
+
 			if( triangles != 0 ||
 			    !draw->add_box( draw_layer_t::triggers, { 200, 20, 30 }, { 32, 32, 32 }, 0, 0xFF00FFFFu ) ||
 			    !draw->add_line( draw_layer_t::triggers, { 100, 0, 30 }, { -100, 0, 30 }, 0xFFFFFFFFu ) ||
 			    !draw->add_label( draw_layer_t::triggers, { 200, 20, 46 }, "Portal Entry", 0xFF7FD1B9u ) )
 				return false;
+
 			// the first frame starts the fade: nothing shows yet.
 			draw->frame( *frame, view, 1280, 720, 1.0 );
 			triangles = frame->m_triangles;
 			if( triangles != 0 || !draw->busy( ) )
 				return false;
+
 			// faded in: the box's faces (two triangles each) and twelve edges,
 			// the line cut at the near plane, the label above the box.
 			draw->frame( *frame, view, 1280, 720, 1.2 );
@@ -1480,34 +1682,43 @@ namespace p2sr::tests {
 			const shape_vertex_t* drawn = frame->m_vertices.data( );
 			labels                      = frame->m_label_count;
 			const screen_label_t* label = frame->m_labels.data( );
+
 			if( triangles != 6 * 2 + 12 * overlay::line_triangles + overlay::line_triangles || labels != 1 ||
 			    std::strcmp( label->m_text, "Portal Entry" ) != 0 || label->m_y > 360 ||
 			    std::fabs( label->m_x - 640 ) > 0.01f || label->m_opacity != 1.0f || label->m_key == 0 ||
 			    draw->count( ) != 3 )
 				return false;
+
 			// faces toward the camera lighter and more opaque than the far ones.
 			const std::uint32_t front = drawn[ 0 ].m_colour, back = drawn[ 6 * 3 ].m_colour;
 			bool                in_depth = true;  // every corner has a depth in the buffer's range (#408)
+
 			for( std::size_t index = 0; index < triangles * 3; ++index )
 				in_depth = in_depth && drawn[ index ].m_z >= 0.0f && drawn[ index ].m_z < 1.0f;
+
 			if( front == back || !in_depth )
 				return false;
 
 			// each layer clears only its own shapes; the cleared layer fades out.
 			if( !draw->add_line( draw_layer_t::ghost, { 100, 0, 0 }, { 110, 0, 0 }, 0xFFFFA040u ) )
 				return false;
+
 			draw->clear( draw_layer_t::triggers );
 			draw->frame( *frame, view, 1280, 720, 1.25 );
+
 			triangles = frame->m_triangles;
 			if( draw->count( ) != 1 || triangles <= overlay::line_triangles )
 				return false;
+
 			draw->frame( *frame, view, 1280, 720, 1.45 );
 			triangles = frame->m_triangles;
 			if( triangles != overlay::line_triangles || drawn[ 1 ].m_colour != 0xFFFFA040u )
 				return false;
+
 			draw->clear( draw_layer_t::ghost );
 			draw->frame( *frame, view, 1280, 720, 1.5 );
 			draw->frame( *frame, view, 1280, 720, 1.7 );
+
 			triangles = frame->m_triangles;
 			if( triangles != 0 || draw->busy( ) )
 				return false;
@@ -1521,13 +1732,15 @@ namespace p2sr::tests {
 			draw->add_line( draw_layer_t::triggers, { 200, 0, 0 }, { 200, 10, 0 }, 0xFF0000FFu, 7 );
 			draw->add_line( draw_layer_t::triggers, { 200, 0, 0 }, { 200, 10, 0 }, 0xFFFF0000u, 8 );
 			draw->frame( *frame, view, 1280, 720, 2.26 );
-			triangles                     = frame->m_triangles;
+			triangles = frame->m_triangles;
+
 			const std::uint32_t tweening  = drawn[ 1 ].m_colour,
 			                    appearing = drawn[ overlay::line_triangles * 3 + 1 ].m_colour;
 			if( triangles != 2 * overlay::line_triangles || ( tweening >> 24 ) != 0xFF || ( tweening & 0xFF ) == 0 ||
 			    ( tweening & 0xFF ) == 0xFF || ( appearing >> 24 ) == 0 || ( appearing >> 24 ) == 0xFF ||
 			    draw->count( ) != 2 )
 				return false;
+
 			draw->clear( draw_layer_t::triggers );
 			draw->frame( *frame, view, 1280, 720, 2.5 );
 			draw->frame( *frame, view, 1280, 720, 2.7 );
@@ -1544,9 +1757,11 @@ namespace p2sr::tests {
 			const float dimmed = frame->m_labels[ 0 ].m_opacity;
 			draw->set_label_shade( shade_side_t::left, 100.0f );
 			draw->frame( *frame, view, 1280, 720, 3.6 );
+
 			if( frame->m_label_count != 1 || !( dimming < 1.0f && dimming > dimmed ) ||
 			    std::fabs( dimmed - WorldDraw::label_shade_alpha ) > 0.01f || frame->m_labels[ 0 ].m_opacity != 1.0f )
 				return false;
+
 			draw->set_label_shade( shade_side_t::none, 0.0f );
 			draw->clear( draw_layer_t::triggers );
 			draw->frame( *frame, view, 1280, 720, 3.8 );
@@ -1555,6 +1770,7 @@ namespace p2sr::tests {
 			// a full list refuses more.
 			for( std::size_t index = 0; index < WorldDraw::max_shapes; ++index )
 				draw->add_line( draw_layer_t::triggers, { 100, 0, 0 }, { 110, 0, 0 }, 0 );
+
 			return !draw->add_line( draw_layer_t::ghost, { 100, 0, 0 }, { 110, 0, 0 }, 0 ) &&
 			       text_key( "a" ) != text_key( "b" ) && text_key( "" ) != 0;
 		}
@@ -1573,11 +1789,14 @@ namespace p2sr::tests {
 			screen_frame_t* first = lines->begin( );
 			first->m_triangles    = 1;
 			lines->publish( first );
+
 			screen_frame_t* second = lines->begin( );
 			if( !second || second == first )
 				return false;
+
 			second->m_triangles = 2;
 			lines->publish( second );
+
 			if( !lines->pending( ) || lines->present( in_scene ) != second || in_scene ||
 			    lines->present( in_scene ) != second || !lines->pending( ) )
 				return false;
@@ -1585,11 +1804,14 @@ namespace p2sr::tests {
 			screen_frame_t* scene = lines->begin( );
 			scene->m_triangles    = 3;
 			lines->show( scene, true );
+
 			if( !lines->pending( ) || lines->present( in_scene ) != scene || !in_scene || lines->pending( ) ||
 			    lines->present( in_scene ) || in_scene )
 				return false;
+
 			screen_frame_t* whole = lines->begin( );
 			lines->show( whole, false );
+
 			if( lines->present( in_scene ) != whole || in_scene )
 				return false;
 
@@ -1599,6 +1821,7 @@ namespace p2sr::tests {
 			lines->publish( paused );
 			whole = lines->begin( );
 			lines->show( whole, true );
+
 			if( lines->present( in_scene ) != whole || !in_scene || lines->pending( ) || lines->present( in_scene ) )
 				return false;
 
@@ -1607,8 +1830,10 @@ namespace p2sr::tests {
 			std::size_t     count = 0;
 			while( count < ScreenLines::frame_count && ( taken[ count ] = lines->begin( ) ) != nullptr )
 				++count;
+
 			if( count != ScreenLines::frame_count - 1 || lines->begin( ) )
 				return false;
+
 			lines->release( taken[ 1 ] );
 			return lines->begin( ) == taken[ 1 ] && lines->index_of( whole ) < ScreenLines::frame_count &&
 			       lines->index_of( nullptr ) >= ScreenLines::frame_count;
@@ -1623,11 +1848,14 @@ namespace p2sr::tests {
 			auto                draw  = std::make_unique< WorldDraw >( );
 			auto                whole = std::make_unique< screen_frame_t >( );
 			const view_matrix_t view  = test_view( );
+
 			if( !draw->add_label( draw_layer_t::debug, { 200, 20, 46 }, "Split", 0xFF7FD1B9u ) ||
 			    !draw->add_line( draw_layer_t::debug, { 100, 0, 30 }, { -100, 0, 30 }, 0xFFFFFFFFu ) )
 				return false;
+
 			draw->frame( *whole, view, 1280, 720, 0.0 );
 			draw->frame( *whole, view, 1280, 720, 0.2 );
+
 			if( whole->m_label_count != 1 || whole->m_view != 0 || whole->m_labels[ 0 ].m_view != 0 ||
 			    whole->m_area.m_width != 1280 )
 				return false;
@@ -1642,11 +1870,13 @@ namespace p2sr::tests {
 			draw->frame_view( *right, view, right_area, 1, 1280, 720, 0.21 );
 			const screen_label_t& on_left  = left->m_labels[ 0 ];
 			const screen_label_t& on_right = right->m_labels[ 0 ];
+
 			if( left->m_view != 1 || right->m_view != 2 || left->m_label_count != 1 || right->m_label_count != 1 ||
 			    std::fabs( on_left.m_x - 320 ) > 0.01f || std::fabs( on_right.m_x - 960 ) > 0.01f ||
 			    on_right.m_view != 2 || on_right.m_area.m_x != 640 || on_left.m_key == on_right.m_key ||
 			    right->m_triangles == 0 || right->m_triangles != left->m_triangles )
 				return false;
+
 			for( std::size_t vertex = 0; vertex < right->m_triangles * 3; ++vertex ) {
 				if( std::fabs( right->m_vertices[ vertex ].m_x - left->m_vertices[ vertex ].m_x - 640 ) > 0.01f ||
 				    right->m_vertices[ vertex ].m_y != left->m_vertices[ vertex ].m_y )
@@ -1657,21 +1887,25 @@ namespace p2sr::tests {
 			left->m_triangles = 0;
 			lines->show( left, true );
 			lines->show( right, true );
-			bool                  in_scene = false;
-			const screen_frame_t* shown    = lines->present( in_scene );
+			bool in_scene = false;
+
+			const screen_frame_t* shown = lines->present( in_scene );
 			if( shown != right || !in_scene || shown->m_label_count != 2 || shown->m_labels[ 1 ].m_view != 1 ||
 			    lines->pending( ) )
 				return false;
+
 			// the left frame went back: every frame but the one held can be filled.
 			std::size_t free = 0;
 			while( lines->begin( ) )
 				++free;
+
 			if( free != ScreenLines::frame_count - 1 )
 				return false;
 
 			// two pills at one spot in different views both stay put.
 			overlay::label_box_t boxes[ 2 ]{ { 100, 100, 80, 26, 0, false, 1 }, { 100, 100, 80, 26, 0, false, 2 } };
 			overlay::layout_labels( boxes, 2, 4, 70 );
+
 			return boxes[ 0 ].m_placed && boxes[ 1 ].m_placed && boxes[ 1 ].m_shift == 0;
 		}
 
@@ -1686,10 +1920,12 @@ namespace p2sr::tests {
 			auto                    frame = std::make_unique< screen_frame_t >( );
 			const view_matrix_t     view  = test_view( );
 			constexpr std::uint32_t white{ 0xFFFFFFu }, blue{ 0x0000FFu }, orange{ 0xFF8000u };
+
 			if( !draw->add_screen_rect( draw_layer_t::crosshair, -1, -1, 2, 2, 0xFF000000u | white, 1 ) ||
 			    !draw->add_screen_rect( draw_layer_t::crosshair, -20, 0, 4, 4, 0xFF000000u | blue, 2, 0 ) ||
 			    !draw->add_screen_rect( draw_layer_t::crosshair, 16, 0, 4, 4, 0xFF000000u | orange, 2, 1 ) )
 				return false;
+
 			// a slot's view: its triangles, and the colours other than the white one shown.
 			double     now   = 0.0;
 			const auto drawn = [ & ]( std::uint8_t slot, std::uint32_t& other ) {
@@ -1697,22 +1933,28 @@ namespace p2sr::tests {
 				draw->frame_view( *frame, view, { 0, 0, 640, 720 }, slot, 1280, 720, now );
 				now += 0.2;
 				other = 0;
+
 				for( std::size_t vertex = 0; vertex < frame->m_triangles * 3; ++vertex ) {
 					const std::uint32_t colour = frame->m_vertices[ vertex ].m_colour & 0xFFFFFFu;
 					if( colour != white )
 						other = other && other != colour ? 0xFFFFFFFFu : colour;
 				}
+
 				return frame->m_triangles;
 			};
+
 			std::uint32_t other{ };
+
 			for( int fade = 0; fade < 4; ++fade )
 				drawn( 0, other );
+
 			if( drawn( 0, other ) != 4 || other != blue || drawn( 1, other ) != 4 || other != orange )
 				return false;
 
 			// built again with slot 1's first: each takes its own slot's place,
 			// so neither tweens from the other's colour.
 			draw->clear( draw_layer_t::crosshair );
+
 			if( !draw->add_screen_rect( draw_layer_t::crosshair, -1, -1, 2, 2, 0xFF000000u | white, 1 ) ||
 			    !draw->add_screen_rect( draw_layer_t::crosshair, 16, 0, 4, 4, 0xFF000000u | orange, 2, 1 ) ||
 			    !draw->add_screen_rect( draw_layer_t::crosshair, -20, 0, 4, 4, 0xFF000000u | blue, 2, 0 ) ||
@@ -1735,6 +1977,7 @@ namespace p2sr::tests {
                                        std::int32_t want_y ) {
                 return view_centre( area, width, height, x, y ) && x == want_x && y == want_y;
 			};
+
 			return centre( { 0, 0, 1280, 360 }, 1280, 720, 0, -180 ) &&
 			       centre( { 0, 360, 1280, 360 }, 1280, 720, 0, 180 ) &&
 			       centre( { 0, 0, 640, 720 }, 1281, 720, -320, 0 ) && centre( { 0, 0, 1280, 720 }, 1280, 720, 0, 0 ) &&
@@ -1750,12 +1993,14 @@ namespace p2sr::tests {
 			const auto   is = [ & ]( std::size_t index, float from, float to, float cover ) {
                 return spans[ index ].m_from == from && spans[ index ].m_to == to && spans[ index ].m_cover == cover;
 			};
+
 			bool ok = cover_spans( 2.0f, 6.0f, spans ) == 1 && is( 0, 2.0f, 6.0f, 1.0f );
 			ok      = ok && cover_spans( 1.5f, 4.25f, spans ) == 3 && is( 0, 1.0f, 2.0f, 0.5f ) &&
 			     is( 1, 2.0f, 4.0f, 1.0f ) && is( 2, 4.0f, 5.0f, 0.25f );
 			ok = ok && cover_spans( 0.25f, 0.75f, spans ) == 1 && is( 0, 0.0f, 1.0f, 0.5f );
 			ok = ok && cover_spans( -0.5f, 0.5f, spans ) == 2 && is( 0, -1.0f, 0.0f, 0.5f ) &&
 			     is( 1, 0.0f, 1.0f, 0.5f );
+
 			return ok && cover_spans( 3.0f, 3.0f, spans ) == 0;
 		}
 
@@ -1777,6 +2022,7 @@ namespace p2sr::tests {
 			capsule_outline( { 100, 100, 10, 0 }, { 200, 100, 20, 0 }, outline );
 			std::size_t on_b = 0, switches = 0;
 			bool        hugs = true;
+
 			for( std::size_t index = 0; index < outline_points; ++index ) {
 				const outline_point_t& point  = outline[ index ];
 				const float            cx     = point.m_on_b ? 200.0f : 100.0f;
@@ -1786,11 +2032,13 @@ namespace p2sr::tests {
 				on_b += point.m_on_b ? 1 : 0;
 				switches += point.m_on_b != outline[ ( index + 1 ) % outline_points ].m_on_b ? 1 : 0;
 			}
+
 			if( !projected || !hugs || on_b <= outline_points / 2 || switches != 2 )
 				return false;
 
 			auto frame = std::make_unique< screen_frame_t >( );
 			auto draw  = std::make_unique< WorldDraw >( );
+
 			// 200 units ahead: a capsule, a ribbon, a line, a handle; a capsule
 			// around the camera and a ribbon behind it draw nothing.
 			if( !draw->add_capsule( draw_layer_t::ghost, { 210, 20, 20 }, { 210, 20, 40 }, 10, 0x665B9DFFu,
@@ -1804,6 +2052,7 @@ namespace p2sr::tests {
 			    !draw->add_dot( draw_layer_t::ghost, { 210, 20, 30 }, 4.5f, 0xFFECEDEFu, 0xFF5B9DFFu ) ||
 			    draw->add_dot( draw_layer_t::ghost, { }, 0.0f, 1, 1 ) )
 				return false;
+
 			draw->frame( *frame, view, 1280, 720, 0.0 );
 			draw->frame( *frame, view, 1280, 720, 0.2 );
 			std::size_t           triangles = frame->m_triangles;
@@ -1817,6 +2066,7 @@ namespace p2sr::tests {
 			const bool fading = triangles != 0 && draw->busy( );
 			draw->frame( *frame, view, 1280, 720, 0.45 );
 			triangles = frame->m_triangles;
+
 			return drawn && fading && triangles == 0 && !draw->busy( );
 		}
 
@@ -1825,6 +2075,7 @@ namespace p2sr::tests {
 		bool test_batch_buttons( ) {
 			sdk::CUserCmd       commands[ 4 ]{ };
 			const std::uint32_t buttons[]{ button_jump, button_duck, button_attack, button_use };
+
 			for( std::size_t index = 0; index < 4; ++index )
 				commands[ index ].buttons = buttons[ index ];
 
@@ -1844,6 +2095,7 @@ namespace p2sr::tests {
 		// and the commands it refuses stay as they were.
 		bool test_replace_commands( ) {
 			sdk::CUserCmd commands[ 3 ]{ };
+
 			for( std::int32_t index = 0; index < 3; ++index ) {
 				commands[ index ].command_number = 100 - index;
 				commands[ index ].tick_count     = 50 - index;
@@ -1861,18 +2113,22 @@ namespace p2sr::tests {
 			const command_source_fn_t source = []( void* context, std::int32_t tick, player_command_t& command ) {
 				auto* seen                           = static_cast< asked_t* >( context );
 				seen->m_ticks[ seen->m_count++ & 3 ] = tick;
+
 				if( tick == 49 )
 					return false;  // this one keeps its own
+
 				command.m_angles  = { 10.0f, static_cast< float >( tick ), 0.0f };
 				command.m_forward = 175.0f;
 				command.m_side    = -175.0f;
 				command.m_buttons = button_jump;
 				command.m_impulse = 101;
 				command.m_mouse_x = -4;
+
 				if( tick == 50 ) {
 					command.m_used         = 1001;
 					command.m_used_through = 124;
 				}
+
 				return true;
 			};
 
@@ -1893,6 +2149,7 @@ namespace p2sr::tests {
 			// no commands or no source: nothing happens.
 			replace_commands( nullptr, 3, source, &asked );
 			replace_commands( commands, 3, nullptr, &asked );
+
 			return replaced && kept && asked_each && asked.m_count == 3;
 		}
 
@@ -1906,10 +2163,12 @@ namespace p2sr::tests {
 				return std::any_of( std::begin( held_buttons ), std::end( held_buttons ),
 				                    [ name ]( const char* button ) { return std::strcmp( button, name ) == 0; } );
 			};
+
 			for( std::size_t index = 0; index < held_button_count; ++index ) {
 				const char* name = held_buttons[ index ];
 				if( !name || !name[ 0 ] || name[ 0 ] == '+' || name[ 0 ] == '-' || std::strlen( name ) + 2 > 32 )
 					return false;
+
 				for( std::size_t other = index + 1; other < held_button_count; ++other ) {
 					if( std::strcmp( name, held_buttons[ other ] ) == 0 )
 						return false;
@@ -1923,6 +2182,7 @@ namespace p2sr::tests {
 			    "showscores",  "graph",      "quick_ping",          "showportals",      "posedebug",
 			    "camin",       "camout",     "camdistance",         "cammousemove",     "demoui2",
 			    "showbudget",  "showvprof",  "vgui_drawtree",       "mat_texture_list", "voicerecord" };
+
 			return std::all_of( std::begin( keys ), std::end( keys ), held ) &&
 			       std::none_of( std::begin( ui ), std::end( ui ), held );
 		}
@@ -1940,6 +2200,7 @@ namespace p2sr::tests {
 				std::int32_t  m_duck[ 6 ];
 				std::int32_t  m_tick;  // anything else
 			};
+
 			constexpr int forward_key{ 2 };  // held now: down in every layer
 			constexpr int duck_key{ 3 };     // held at the save only
 			memory_t      now{ };
@@ -1967,10 +2228,12 @@ namespace p2sr::tests {
 			    { base + offsetof( memory_t, m_forward ), sizeof( memory.m_forward ), 0, 1 },
 			    { base + offsetof( memory_t, m_duck ), sizeof( memory.m_duck ), 0, 1 },
 			};
+
 			for( const savestates::kept_span_t& span : spans ) {
 				if( !kept.add( span ) )
 					return false;
 			}
+
 			kept.take( );
 			memory = saved;  // the restore
 			kept.put_back( );
@@ -1978,6 +2241,7 @@ namespace p2sr::tests {
 			const bool held = memory.m_bits[ 0 ] == now.m_bits[ 0 ] && memory.m_keys[ forward_key ][ 4 ] == 9 &&
 			                  memory.m_keys[ duck_key ][ 4 ] == 0 && memory.m_forward[ 0 ] == forward_key &&
 			                  memory.m_forward[ 2 ] == 1 && memory.m_duck[ 0 ] == 0 && memory.m_duck[ 2 ] == 0;
+
 			// the rest is the savestate's, the binds among it.
 			const bool restored = memory.m_tick == 100 && memory.m_keys[ forward_key ][ 0 ] == 0x33 &&
 			                      memory.m_keys[ duck_key ][ 0 ] == 0x22;
@@ -1992,6 +2256,7 @@ namespace p2sr::tests {
 			kept.put_back( );
 			const bool truncated = kept.count( ) == 1 && memory.m_bits[ 0 ] == now.m_bits[ 0 ] &&
 			                       memory.m_forward[ 0 ] == 0;
+
 			return held && restored && refused && truncated;
 		}
 
@@ -2013,6 +2278,7 @@ namespace p2sr::tests {
 			ticks.start( );
 			const bool again = !ticks.accepts( 121, 90, false );
 			ticks.stop( );
+
 			return idle && before && stale && same && older && request && arrived && again &&
 			       ticks.accepts( 121, 90, false );
 		}
@@ -2026,6 +2292,7 @@ namespace p2sr::tests {
 				std::int32_t m_received[ 2 ];
 				std::int32_t m_parts[ 8 ][ 3 ];
 			};
+
 			game::online_guest_layout_t layout{ };
 			layout.m_stream_bits       = offsetof( channel_t, m_stream );
 			layout.m_waiting_messages  = offsetof( channel_t, m_waiting );
@@ -2038,19 +2305,112 @@ namespace p2sr::tests {
 			layout.m_sub_channel_state = 8;
 
 			channel_t channel{ };
+
 			// a free part keeps what it carried last.
 			channel.m_parts[ 7 ][ 0 ] = 4;
+
 			if( !nothing_reliable_waits( &channel, layout ) )
 				return false;
+
 			for( std::int32_t* const field :
 			     { &channel.m_stream, &channel.m_waiting[ 0 ], &channel.m_waiting[ 1 ], &channel.m_received[ 0 ],
 			       &channel.m_received[ 1 ], &channel.m_parts[ 0 ][ 2 ], &channel.m_parts[ 7 ][ 2 ] } ) {
 				*field = 1;
+
 				if( nothing_reliable_waits( &channel, layout ) )
 					return false;
+
 				*field = 0;
 			}
+
 			return true;
+		}
+
+		// after a load every index of the server's string tables means
+		// what it meant to the guest before it.
+		bool test_string_table_copy( ) {
+			struct entry_t {
+				std::string m_name;
+				std::string m_data;
+				bool        m_sent;
+			};
+
+			struct table_t {
+				std::vector< entry_t > m_entries;
+				std::size_t            m_room{ 8 };
+
+				int GetNumStrings( ) const {
+					return static_cast< int >( m_entries.size( ) );
+				}
+
+				const char* GetString( int index ) const {
+					return m_entries[ static_cast< std::size_t >( index ) ].m_name.c_str( );
+				}
+
+				const void* GetStringUserData( int index, int* size ) const {
+					const std::string& data = m_entries[ static_cast< std::size_t >( index ) ].m_data;
+					*size                   = static_cast< int >( data.size( ) );
+
+					return data.empty( ) ? nullptr : data.data( );
+				}
+
+				// as the engine's: an entry is sent only when its data changes.
+				void SetStringUserData( int index, int size, const void* data ) {
+					entry_t&          entry = m_entries[ static_cast< std::size_t >( index ) ];
+					const std::string next  = data ? std::string( static_cast< const char* >( data ),
+					                                              static_cast< std::size_t >( size ) )
+					                               : std::string{ };
+					entry.m_sent            = entry.m_sent || next != entry.m_data;
+					entry.m_data            = next;
+				}
+
+				int AddString( bool, const char* name, int size, const void* data ) {
+					if( m_entries.size( ) >= m_room )
+						return 0xffff;
+
+					m_entries.push_back(
+					    { name,
+					      data ? std::string( static_cast< const char* >( data ), static_cast< std::size_t >( size ) )
+					           : std::string{ },
+					      true } );
+
+					return GetNumStrings( ) - 1;
+				}
+			};
+
+			const table_t saved{ { { "same", "a", false }, { "changed", "old", false }, { "emptied", "", false } } };
+			table_t       before         = saved;
+			before.m_entries[ 1 ].m_data = "new";
+			before.m_entries[ 2 ].m_data = "x";
+			before.m_entries.push_back( { "cube", "", false } );
+			before.m_entries.push_back( { "turret", std::string( "\0b", 2 ), false } );
+			StringTableCopy copy;
+			copy.take( before );
+
+			table_t    loaded = saved;
+			const auto result = copy.put_back( loaded );
+			const auto is     = [ & ]( std::size_t index, const char* name, const std::string& data, bool sent ) {
+                const entry_t& entry = loaded.m_entries[ index ];
+                return entry.m_name == name && entry.m_data == data && entry.m_sent == sent;
+			};
+
+			const bool back = result.m_added == 2 && result.m_moved == 0 && result.m_changed == 2 &&
+			                  loaded.m_entries.size( ) == 5 && is( 0, "same", "a", false ) &&
+			                  is( 1, "changed", "old", true ) && is( 2, "emptied", "", true ) &&
+			                  is( 3, "cube", "", true ) && is( 4, "turret", std::string( "\0b", 2 ), true );
+
+			// a full table: the entry that finds no room is counted.
+			table_t full     = saved;
+			full.m_room      = 4;
+			const auto moved = copy.put_back( full );
+
+			// nothing new since the save: nothing is sent.
+			table_t untouched = saved;
+			copy.take( untouched );
+			const auto none = copy.put_back( untouched );
+
+			return back && moved.m_added == 2 && moved.m_moved == 1 && !none.m_added && !none.m_changed &&
+			       !untouched.m_entries[ 0 ].m_sent;
 		}
 
 		// #1402: the kbutton_t a "+name" or "-name" callback hands KeyDown or
@@ -2067,9 +2427,11 @@ namespace p2sr::tests {
 			const bool    found = find_button_call( start, sizeof( code ), call ) &&
 			                   call.m_button == Address{ std::uintptr_t{ 0x109e6ba8 } } &&
 			                   call.m_function == start.add( 27 + 0x10 );
+
 			// a push not followed by a call, or a call past the scanned bytes, isn't one.
 			std::uint8_t  push_only[ 16 ]{ 0x68, 1, 2, 3, 4, 0x90, 0x90, 0x90, 0x90, 0x90, 0x68, 1, 2, 3, 4, 0xe8 };
 			button_call_t none{ };
+
 			return found && !find_button_call( Address{ push_only }, sizeof( push_only ), none ) &&
 			       !find_button_call( start, 26, none ) && !find_button_call( Address{ }, 48, none );
 		}
@@ -2084,11 +2446,13 @@ namespace p2sr::tests {
 			const auto  moved = [ & ]( const char* name, const char* expected ) {
                 return redirect_save_name( name, run_saves, out, sizeof( out ) ) && std::strcmp( out, expected ) == 0;
 			};
+
 			const auto kept = [ & ]( const char* name ) {
 				copy_text( out, "untouched" );
 				return !redirect_save_name( name, run_saves, out, sizeof( out ) ) &&
 				       std::strcmp( out, "untouched" ) == 0;
 			};
+
 			const bool run = moved( "SAVE\\76561198000000000\\p2sr_vault.sav", "C:/data/saves/p2sr_vault.sav" ) &&
 			                 moved( "save/76561198000000000/P2SR_VAULT.TGA", "C:/data/saves/P2SR_VAULT.TGA" ) &&
 			                 moved( "//DEFAULT_WRITE_PATH/SAVE/76561198000000000/p2sr_containerride.sav",
@@ -2111,6 +2475,7 @@ namespace p2sr::tests {
 			// a name that wouldn't fit, or no folder, leaves it alone too.
 			char       small[ 16 ];
 			const bool fits = !redirect_save_name( "SAVE/1/p2sr_vault.sav", run_saves, small, sizeof( small ) );
+
 			return run && others && fits && !redirect_save_name( "SAVE/1/p2sr_vault.sav", "", out, sizeof( out ) ) &&
 			       !redirect_save_name( "SAVE/1/p2sr_vault.sav", nullptr, out, sizeof( out ) );
 		}
@@ -2126,12 +2491,14 @@ namespace p2sr::tests {
 
 			const std::size_t own[]{ engine.file_system_open_ex_slot, engine.file_system_remove_file_slot,
 			                         engine.file_system_rename_file_slot, engine.file_system_async_write_slot };
+
 			for( std::size_t first = 0; first < 4; ++first ) {
 				for( std::size_t second = first + 1; second < 4; ++second ) {
 					if( own[ first ] == own[ second ] )
 						return false;
 				}
 			}
+
 			return engine.file_system_base_offset == 4 &&
 			       engine.base_file_system_size_slot != engine.base_file_system_file_exists_slot &&
 			       engine.base_file_system_size_slot && engine.base_file_system_file_exists_slot &&
@@ -2144,6 +2511,7 @@ namespace p2sr::tests {
 			ChallengeStart start;
 			const bool     idle    = start.frame( true ) == challenge_step_t::wait && !start.pending( );
 			const bool     refused = !start.queue( "" ) && !start.queue( nullptr ) && !start.pending( );
+
 			if( !start.queue( "sp_a1_intro4" ) )
 				return false;
 
@@ -2166,6 +2534,7 @@ namespace p2sr::tests {
 			bool expired = start.queue( "sp_a1_intro4" );
 			for( std::uint32_t frame = 1; expired && frame < ChallengeStart::max_wait_frames; ++frame )
 				expired = start.frame( false ) == challenge_step_t::wait;
+
 			expired = expired && start.frame( false ) == challenge_step_t::expired && !start.pending( );
 
 			// cleared, nothing starts.
@@ -2176,6 +2545,7 @@ namespace p2sr::tests {
 
 			std::string long_name( max_map_name, 'a' );
 			const bool  too_long = !start.queue( long_name.c_str( ) );
+
 			return idle && refused && in_map && flicker && first && started && once && replaced && expired && cleared &&
 			       too_long;
 		}
@@ -2194,6 +2564,7 @@ namespace p2sr::tests {
 			field.fieldOffset     = offset;
 			field.pSaveRestoreOps = operations;
 			field.td              = embedded;
+
 			return field;
 		}
 
@@ -2213,6 +2584,7 @@ namespace p2sr::tests {
 			const bool typed   = field_offset( &own, "m_flGravity", field_type_t::character_type ) == -1;
 			const bool missing = field_offset( &own, "m_nope", field_type_t::float_type ) == -1 &&
 			                     field_offset( nullptr, "m_flGravity", field_type_t::float_type ) == -1;
+
 			return found && typed && missing;
 		}
 
@@ -2244,8 +2616,10 @@ namespace p2sr::tests {
 			auto                 read = [ & ]( const void* from, const char* name, std::int64_t& value ) {
                 field_type_t   type{ };
                 std::ptrdiff_t offset{ };
+
                 return cache.find( &own, name, type, offset ) && entity_field_value( from, type, offset, value );
 			};
+
 			std::int64_t sequence = 0, disabled = 0, rate = 0, again = 0, other = 0;
 			const bool   found = read( entity, "m_nSequence", sequence ) && sequence == -7 &&
 			                   read( entity, "m_bDisabled", disabled ) && disabled == 1 &&
@@ -2262,6 +2636,7 @@ namespace p2sr::tests {
 			std::ptrdiff_t offset{ };
 			const bool     empty = !cache.find( nullptr, "m_nSequence", type, offset ) &&
 			                   !cache.find( &own, nullptr, type, offset );
+
 			return found && handles && tick && kept && refused && empty;
 		}
 
@@ -2284,6 +2659,7 @@ namespace p2sr::tests {
 			const auto offset = [ & ]( const char* name, field_type_t type ) {
 				return field_offset( &own, name, type );
 			};
+
 			const bool found = offset( "m_PortalLocal.m_hTractorBeam", field_type_t::ehandle_type ) == 0x58 &&
 			                   offset( "m_PortalLocal.m_Deep.m_nCount", field_type_t::integer_type ) == 0x64;
 			const bool refused = offset( "m_PortalLocal.m_hTractorBeam", field_type_t::float_type ) == -1 &&
@@ -2299,6 +2675,7 @@ namespace p2sr::tests {
 			field_type_t         type{ };
 			std::ptrdiff_t       at{ };
 			std::int64_t         beam = 0;
+
 			return found && refused && cache.find( &own, "m_PortalLocal.m_hTractorBeam", type, at ) &&
 			       entity_field_value( entity, type, at, beam ) && beam == 298;
 		}
@@ -2310,6 +2687,7 @@ namespace p2sr::tests {
 			const SweepFilter  none{ only, 0, -1 };
 			const SweepFilter  all{ nullptr, 0, 2 };
 			const SweepFilter  entities{ nullptr, 1, 2 };
+
 			return listed.hits( 2 ) && listed.hits( 298 ) && !listed.hits( 0 ) && !listed.hits( 3 ) &&
 			       listed.GetTraceType( ) == sdk::TraceType_t::TRACE_ENTITIES_ONLY && !none.hits( 2 ) &&
 			       !none.hits( 0 ) && none.GetTraceType( ) == sdk::TraceType_t::TRACE_ENTITIES_ONLY && all.hits( 0 ) &&
@@ -2323,6 +2701,7 @@ namespace p2sr::tests {
 		bool test_sweep_ray( ) {
 			const sdk::Ray_t box   = sweep_ray( { 10, 20, 30 }, { 14, 20, 30 }, { -16, -16, 0 }, { 16, 16, 72 } );
 			const sdk::Ray_t still = sweep_ray( { 10, 20, 30 }, { 10, 20, 30 }, { }, { } );
+
 			return box.m_Start.m_x == 10 && box.m_Start.m_y == 20 && box.m_Start.m_z == 66 &&
 			       box.m_StartOffset.m_z == -36 && box.m_Delta.m_x == 4 && box.m_Delta.m_z == 0 &&
 			       box.m_Extents.m_x == 16 && box.m_Extents.m_y == 16 && box.m_Extents.m_z == 36 && box.m_IsSwept &&
@@ -2371,7 +2750,8 @@ namespace p2sr::tests {
 			map_entities_t entities;
 			read_map_entity( trigger, &own, outputs, entities );
 			const auto near = []( float a, float b ) { return std::fabs( a - b ) < 0.01f; };
-			bool       ok   = outputs == &ops && entities.m_entities.size( ) == 1;
+
+			bool ok = outputs == &ops && entities.m_entities.size( ) == 1;
 			if( ok ) {
 				const map_entity_t& read = entities.m_entities[ 0 ];
 				ok                       = std::strcmp( read.m_class_name, "trigger_once" ) == 0 &&
@@ -2388,6 +2768,7 @@ namespace p2sr::tests {
 			// flat, without outputs: nothing to draw or follow, so not kept.
 			put( entity, names.entity_collision_maxs, vector_t{ 20.0f, 20.0f, 0.0f } );
 			read_map_entity( trigger, &own, nullptr, entities );
+
 			return ok && entities.m_entities.size( ) == 1;
 		}
 
@@ -2400,6 +2781,7 @@ namespace p2sr::tests {
 				return signature && pattern::find( Address( bytes ), size, pattern::parse( signature ) )
 				                            .as< const std::uint8_t* >( ) == bytes;
 			};
+
 			// engine.dll: MIX_PaintChannels' list paint 0x100313c0, the duck
 			// update 0x100333c0 and S_GetMixGroupIndex 0x10033be0.
 			static constexpr std::uint8_t windows_mix[]{ 0x55, 0x8b, 0xec, 0x83, 0xec, 0x10, 0xb8, 0x44, 0xac, 0x00,
@@ -2411,6 +2793,7 @@ namespace p2sr::tests {
 			static constexpr std::uint8_t windows_index[]{ 0x55, 0x8b, 0xec, 0x56, 0x8b, 0x75, 0x08, 0x56,
 			                                               0xe8, 0x13, 0xee, 0xff, 0xff, 0x83, 0xc4, 0x04,
 			                                               0x83, 0xf8, 0x7f, 0x76, 0x12, 0x56, 0x68 };
+
 			// engine.so: 0x2fd100, 0x300a20 and 0x301ba0.
 			static constexpr std::uint8_t linux_mix[]{
 			    0x55, 0x89, 0xe5, 0x57, 0x56, 0x53, 0x83, 0xec, 0x2c, 0xa1, 0xb8, 0x91, 0xc7, 0x00, 0xf3, 0x0f,
@@ -2435,6 +2818,7 @@ namespace p2sr::tests {
 			                      engine.sound_duck_update_prologue == 8 &&
 			                      matches( engine.sound_mixgroup_index, linux_index, sizeof( linux_index ) ) &&
 			                      linux_index[ engine.xref_sound_mixgroup_index_find ] == 0xe8;
+
 			// the channel layout is the same on both: 24 volumes at 0x18, 8
 			// mix group ids at 0xbc, the summed volume at 0xe0.
 			return on_windows != on_linux && engine.channel_volumes == 0x18 &&
@@ -2445,11 +2829,13 @@ namespace p2sr::tests {
 		// the set of mix group ids: only 0 to 127, and empty again when cleared.
 		bool test_mixgroup_set( ) {
 			MixgroupSet set;
+
 			if( !set.empty( ) )
 				return false;
 
 			set.add( -1 );
 			set.add( 128 );
+
 			if( !set.empty( ) )
 				return false;
 
@@ -2457,6 +2843,7 @@ namespace p2sr::tests {
 			set.add( 31 );
 			set.add( 32 );
 			set.add( 127 );
+
 			if( set.empty( ) || !set.contains( 0 ) || !set.contains( 31 ) || !set.contains( 32 ) ||
 			    !set.contains( 127 ) || set.contains( 1 ) || set.contains( 33 ) || set.contains( -1 ) ||
 			    set.contains( 128 ) )
@@ -2502,8 +2889,10 @@ namespace p2sr::tests {
 					    text += ( text.empty( ) ? "" : "|" ) + std::string{ part };
 				    },
 				    &text );
+
 				return text;
 			};
+
 			const std::string looped = ran( "loop" );
 			const bool expanded = ran( "+both 57" ) == "+jump|+use" && ran( "quote" ) == "say \"a;b\"|+jump|+use" &&
 			                      ran( " +forward " ) == "+forward" &&
@@ -2511,6 +2900,7 @@ namespace p2sr::tests {
 			                                            std::string{ "loop" }.size( ) &&
 			                      looped.rfind( "loop|+duck", 0 ) == 0;
 			aliases.remove( );
+
 			return none && found && expanded && !aliases.value( "outer" );
 		}
 
@@ -2529,6 +2919,7 @@ namespace p2sr::tests {
 			alignas( 8 ) std::uint8_t channels[ channel_size * channel_count ]{ };
 			int                       sounds[ channel_count ]{ };
 			const auto channel_at = [ & ]( std::size_t index ) { return channels + index * channel_size; };
+
 			for( std::size_t index = 0; index < channel_count; ++index ) {
 				const void*        sfx = &sounds[ index ];
 				const std::int32_t groups[]{ -1, static_cast< std::int32_t >( index ) };
@@ -2537,6 +2928,7 @@ namespace p2sr::tests {
 				std::memcpy( channel_at( index ) + layout.m_mixgroups, groups, sizeof( groups ) );
 				std::memcpy( channel_at( index ) + layout.m_volumes, volumes, sizeof( volumes ) );
 			}
+
 			// channel 3 is free (no sound) though in a muted group.
 			const void* none = nullptr;
 			std::memcpy( channel_at( 3 ) + layout.m_sfx, &none, sizeof( none ) );
@@ -2545,12 +2937,14 @@ namespace p2sr::tests {
 				float value;
 				std::memcpy( &value, channel_at( index ) + layout.m_volumes + which * sizeof( float ),
 				             sizeof( value ) );
+
 				return value;
 			};
 
 			MixgroupSet muted;
 			muted.add( 1 );
 			muted.add( 3 );
+
 			if( !channel_in_groups( channel_at( 1 ), layout, muted ) ||
 			    channel_in_groups( channel_at( 0 ), layout, muted ) ||
 			    channel_in_groups( channel_at( 2 ), layout, muted ) )
@@ -2558,14 +2952,17 @@ namespace p2sr::tests {
 
 			const std::int16_t list[]{ 0, 1, 2, 3, -1, 9 };
 			SilencedChannels   silenced;
+
 			if( silenced.silence( channels, channel_count, list, 6, layout, muted, layout.m_volumes,
 			                      layout.m_volume_count ) != 1 )
 				return false;
+
 			if( volume( 1, 0 ) != 0.0f || volume( 1, 1 ) != 0.0f || volume( 1, 2 ) != 0.0f || volume( 0, 0 ) != 1.0f ||
 			    volume( 2, 0 ) != 3.0f )
 				return false;
 
 			silenced.restore( layout );
+
 			if( volume( 1, 0 ) != 2.0f || volume( 1, 1 ) != 2.0f || volume( 1, 2 ) != 3.0f )
 				return false;
 
@@ -2573,8 +2970,10 @@ namespace p2sr::tests {
 			if( silenced.silence( channels, channel_count, list, 6, layout, muted, layout.m_volumes,
 			                      layout.m_volume_count ) != 1 )
 				return false;
+
 			std::memcpy( channel_at( 1 ) + layout.m_sfx, &none, sizeof( none ) );
 			silenced.restore( layout );
+
 			if( volume( 1, 0 ) != 0.0f )
 				return false;
 
@@ -2643,6 +3042,7 @@ namespace p2sr::tests {
 		    { "button_call", test_button_call },
 		    { "confirmed_ticks", test_confirmed_ticks },
 		    { "nothing_reliable_waits", test_nothing_reliable_waits },
+		    { "string_table_copy", test_string_table_copy },
 		    { "mixgroup_mute_signatures", test_mixgroup_mute_signatures },
 		    { "mixgroup_set", test_mixgroup_set },
 		    { "silenced_channels", test_silenced_channels },

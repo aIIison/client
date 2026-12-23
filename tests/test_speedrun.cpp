@@ -35,6 +35,7 @@ namespace p2sr::tests {
 		bool test_parse_coop_board( ) {
 			const std::string    body = fixture( "board_coop_amc.json" );
 			std::vector< run_t > runs;
+
 			if( !parse_board( body.data( ), body.size( ), runs ) || runs.size( ) != 5 )
 				return false;
 
@@ -43,9 +44,11 @@ namespace p2sr::tests {
 			if( first.m_place != 1 || first.m_id != "yow3q00z" || first.m_time_ms != 1500150 ||
 			    first.m_date != "2026-12-17" || first.m_videos.size( ) != 2 )
 				return false;
+
 			if( first.m_runners.size( ) != 2 || !runner_is( first.m_runners[ 0 ], "Led_Astray", false ) ||
 			    !runner_is( first.m_runners[ 1 ], "Rattlery", false ) )
 				return false;
+
 			if( first.m_comment.find( "drive.google.com" ) == std::string::npos ||
 			    first.m_weblink != "https://www.speedrun.com/portal_2/runs/yow3q00z" )
 				return false;
@@ -53,6 +56,7 @@ namespace p2sr::tests {
 			// a user with a guest, and two guests.
 			const run_t& mixed  = runs[ 3 ];
 			const run_t& guests = runs[ 4 ];
+
 			if( mixed.m_place != 52 || mixed.m_runners.size( ) != 2 ||
 			    !runner_is( mixed.m_runners[ 0 ], "ADGOD", false ) ||
 			    !runner_is( mixed.m_runners[ 1 ], "nqiep", true ) )
@@ -66,6 +70,7 @@ namespace p2sr::tests {
 		bool test_parse_sp_board( ) {
 			const std::string    body = fixture( "board_sp.json" );
 			std::vector< run_t > runs;
+
 			if( !parse_board( body.data( ), body.size( ), runs ) || runs.size( ) != 3 )
 				return false;
 
@@ -73,6 +78,7 @@ namespace p2sr::tests {
 				if( run.m_runners.size( ) != 1 || run.m_runners[ 0 ].m_guest || run.m_runners[ 0 ].m_name.empty( ) )
 					return false;
 			}
+
 			return runs[ 0 ].m_place == 1 && runs[ 0 ].m_time_ms == 3293233 && runs[ 2 ].m_place == 3 &&
 			       runs[ 1 ].m_time_ms > runs[ 0 ].m_time_ms;
 		}
@@ -80,6 +86,7 @@ namespace p2sr::tests {
 		bool test_parse_run( ) {
 			const std::string body = fixture( "run_9me610z7.json" );
 			run_t             run;
+
 			if( !parse_run( body.data( ), body.size( ), run ) )
 				return false;
 
@@ -98,22 +105,27 @@ namespace p2sr::tests {
 			                               R"({"data":{"runs":[{"place":1,"run":{"id":"abc","times":{},"players":[]}}]}})" };
 			std::vector< run_t > runs;
 			run_t                run;
+
 			for( const char* body : bodies ) {
 				if( parse_board( body, std::strlen( body ), runs ) || !runs.empty( ) ||
 				    parse_run( body, std::strlen( body ), run ) )
 					return false;
 			}
+
 			return true;
 		}
 
 		bool test_urls( ) {
 			const std::string amc  = board_url( "coop_amc" );
 			const std::string solo = board_url( "solo" );
+
 			if( amc != "https://www.speedrun.com/api/v1/leaderboards/om1mw4d2/category/"
 			           "l9kv40kg?top=100&embed=players&var-38dj54e8=mln3x8nq" )
 				return false;
+
 			if( solo.find( "category/prkl4wdn?" ) == std::string::npos || solo.find( "var-" ) != std::string::npos )
 				return false;
+
 			if( board_url( "sp_sla" ).find( "var-9l7x7xzn=p12r4mdl" ) == std::string::npos )
 				return false;
 
@@ -155,26 +167,32 @@ namespace p2sr::tests {
 			}
 
 			os::http_response_t response;
+
 			if( network->m_down ) {
 				response.m_status = os::http_status_t::network_error;
 				return response;
 			}
+
 			if( network->m_too_many ) {
 				response.m_status = os::http_status_t::http_error;
 				response.m_code   = 420;
+
 				return response;
 			}
 
 			std::string body;
+
 			if( url.find( "/category/l9kv40kg" ) != std::string::npos )
 				body = fixture( "board_coop_amc.json" );
 			else if( url.find( "/category/jzd33ndn" ) != std::string::npos )
 				body = fixture( "board_sp.json" );
 			else if( url.find( "/runs/9me610z7" ) != std::string::npos )
 				body = fixture( "run_9me610z7.json" );
+
 			if( body.empty( ) ) {
 				response.m_status = os::http_status_t::http_error;
 				response.m_code   = 404;
+
 				return response;
 			}
 
@@ -182,6 +200,7 @@ namespace p2sr::tests {
 			response.m_status   = os::http_status_t::ok;
 			response.m_code     = 200;
 			response.m_received = body.size( );
+
 			return response;
 		}
 
@@ -195,8 +214,10 @@ namespace p2sr::tests {
 			for( int attempt = 0; attempt < 500; ++attempt ) {
 				if( boards.take_result( result ) )
 					return true;
+
 				std::this_thread::sleep_for( std::chrono::milliseconds{ 10 } );
 			}
+
 			return false;
 		}
 
@@ -214,18 +235,22 @@ namespace p2sr::tests {
 			boards.set_transport( fake_transport, &network );
 			boards.set_clock( fake_clock, nullptr );
 			boards.set_min_interval( std::chrono::milliseconds{ 0 } );
+
 			if( !boards.install( folder.path( ) ) )
 				return false;
 
 			result_t result;
+
 			if( !ask_board( boards, "coop_amc", result ) || result.m_status != status_t::ok ||
 			    result.m_runs.size( ) != 5 || network.requests( ) != 1 )
 				return false;
+
 			if( network.m_agent.rfind( "P2SR-Client/", 0 ) != 0 )
 				return false;
 
 			// asked again within its time: the cache, no request.
 			g_now += Boards::ttl - 1;
+
 			if( !ask_board( boards, "coop_amc", result ) || result.m_status != status_t::ok ||
 			    result.m_runs.size( ) != 5 || network.requests( ) != 1 )
 				return false;
@@ -237,6 +262,7 @@ namespace p2sr::tests {
 			    network.m_urls.back( ).find( "top=200" ) == std::string::npos ||
 			    boards.board( "coop_amc", 0 ) != invalid_request )
 				return false;
+
 			if( !std::filesystem::exists( std::filesystem::u8path( folder.path( ) ) / "cache" / "speedrun" /
 			                              "board_coop_amc_200.json" ) )
 				return false;
@@ -244,6 +270,7 @@ namespace p2sr::tests {
 			// past it and offline: the cached board, marked stale.
 			g_now += 2;
 			network.m_down = true;
+
 			if( !ask_board( boards, "coop_amc", result ) || result.m_status != status_t::stale ||
 			    result.m_runs.size( ) != 5 || network.requests( ) != 3 || boards.online( ) )
 				return false;
@@ -251,6 +278,7 @@ namespace p2sr::tests {
 			// nothing cached and offline; then back online, a run by id.
 			if( !ask_board( boards, "sp", result ) || result.m_status != status_t::offline || !result.m_runs.empty( ) )
 				return false;
+
 			network.m_down        = false;
 			const request_id_t id = boards.run( "9me610z7" );
 			if( id == invalid_request || !wait_result( boards, result ) || result.m_status != status_t::ok ||
@@ -269,16 +297,19 @@ namespace p2sr::tests {
 			again.set_transport( fake_transport, &network );
 			again.set_clock( fake_clock, nullptr );
 			again.set_min_interval( std::chrono::milliseconds{ 0 } );
+
 			if( !again.install( folder.path( ) ) || !ask_board( again, "coop_amc", result ) ||
 			    result.m_status != status_t::stale )
 				return false;
 
 			// no request ran on this (the game's) thread.
 			const std::lock_guard lock{ network.m_mutex };
+
 			for( const std::thread::id thread : network.m_threads ) {
 				if( thread == std::this_thread::get_id( ) )
 					return false;
 			}
+
 			return std::filesystem::exists( std::filesystem::u8path( folder.path( ) ) / "cache" / "speedrun" /
 			                                "board_coop_amc.json" );
 		}
@@ -292,10 +323,12 @@ namespace p2sr::tests {
 			boards.set_transport( fake_transport, &network );
 			boards.set_clock( fake_clock, nullptr );
 			boards.set_min_interval( std::chrono::milliseconds{ 0 } );
+
 			if( !boards.install( folder.path( ) ) )
 				return false;
 
 			result_t result;
+
 			if( !ask_board( boards, "coop_amc", result ) || result.m_status != status_t::ok )
 				return false;
 
@@ -303,14 +336,17 @@ namespace p2sr::tests {
 			// and no request at all until the back off ends.
 			g_now += Boards::ttl + 1;
 			network.m_too_many = true;
+
 			if( !ask_board( boards, "coop_amc", result ) || result.m_status != status_t::stale ||
 			    network.requests( ) != 2 )
 				return false;
+
 			if( !ask_board( boards, "sp", result ) || result.m_status != status_t::offline || network.requests( ) != 2 )
 				return false;
 
 			network.m_too_many = false;
 			g_now += Boards::backoff;
+
 			return ask_board( boards, "sp", result ) && result.m_status == status_t::ok && result.m_runs.size( ) == 3 &&
 			       network.requests( ) == 3;
 		}
@@ -324,6 +360,7 @@ namespace p2sr::tests {
 			boards.set_transport( fake_transport, &network );
 			boards.set_clock( fake_clock, nullptr );
 			boards.set_min_interval( std::chrono::milliseconds{ 200 } );
+
 			if( !boards.install( folder.path( ) ) )
 				return false;
 
@@ -333,16 +370,19 @@ namespace p2sr::tests {
 			boards.board( "sp" );
 			boards.run( "9me610z7" );
 			result_t result;
+
 			for( int count = 0; count < 3; ++count ) {
 				if( !wait_result( boards, result ) || result.m_status != status_t::ok )
 					return false;
 			}
+
 			const auto took = std::chrono::steady_clock::now( ) - start;
 
 			// a category with no board is never queued; removing mid-wait
 			// returns at once.
 			if( boards.board( "sp_ch1" ) != invalid_request || boards.run( "a/b" ) != invalid_request )
 				return false;
+
 			boards.board( "coop_any" );
 			boards.remove( );
 
@@ -354,20 +394,24 @@ namespace p2sr::tests {
 		// category's board from speedrun.com itself, through the real client.
 		bool test_live_boards( ) {
 			std::error_code error;
+
 			if( !std::filesystem::exists( "p2sr_live_tests", error ) )
 				return true;
 
 			TempFolder folder{ "speedrun_live" };
 			Boards     boards;
+
 			if( !boards.install( folder.path( ) ) )
 				return false;
 
 			bool good = true;
+
 			for( const char* category : { "sp", "sp_sla", "coop_amc", "coop_any", "coop_all", "solo" } ) {
 				result_t   result;
 				const bool asked = boards.board( category ) != invalid_request;
 				for( int attempt = 0; asked && attempt < 3000 && !boards.take_result( result ); ++attempt )
 					std::this_thread::sleep_for( std::chrono::milliseconds{ 10 } );
+
 				const run_t* first = result.m_runs.empty( ) ? nullptr : &result.m_runs.front( );
 				std::printf( "    live speedrun %s: %d, %zu runs, first %s %lld ms by %zu\n", category,
 				             static_cast< int >( result.m_status ), result.m_runs.size( ),
@@ -376,6 +420,7 @@ namespace p2sr::tests {
 				             first ? first->m_runners.size( ) : std::size_t{ 0 } );
 				good = good && result.m_status == status_t::ok && first && first->m_place == 1;
 			}
+
 			return good;
 		}
 

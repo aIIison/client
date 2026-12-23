@@ -20,6 +20,7 @@ namespace p2sr::boards {
 
 	bool DemoWatch::play( const char* path, const char* title ) {
 		cancel( );
+
 		if( !path || !m_sources.m_play || !m_sources.m_play( m_sources.m_context, path, title ) )
 			return false;
 
@@ -29,11 +30,13 @@ namespace p2sr::boards {
 
 	bool DemoWatch::play_list( const std::vector< std::string >& paths, const char* title ) {
 		cancel( );
+
 		if( paths.empty( ) || !m_sources.m_play )
 			return false;
 
 		m_list  = paths;
 		m_title = title ? title : "";
+
 		if( !play_from( 0 ) ) {
 			m_list.clear( );
 			return false;
@@ -50,14 +53,17 @@ namespace p2sr::boards {
 
 			m_index = index;
 			m_ends  = demo_ends( );
+
 			return true;
 		}
+
 		return false;
 	}
 
 	bool DemoWatch::play_at( std::size_t index ) {
 		char title[ 160 ];
 		std::snprintf( title, sizeof( title ), "%s %zu/%zu", m_title.c_str( ), index + 1, m_list.size( ) );
+
 		return m_sources.m_play( m_sources.m_context, m_list[ index ].c_str( ), title );
 	}
 
@@ -68,6 +74,7 @@ namespace p2sr::boards {
 		m_jump = index;
 		m_ends = demo_ends( );
 		keep( );
+
 		return true;
 	}
 
@@ -77,6 +84,7 @@ namespace p2sr::boards {
 
 		m_waiting = true;
 		keep( );
+
 		return true;
 	}
 
@@ -89,6 +97,7 @@ namespace p2sr::boards {
 	void DemoWatch::cancel( ) {
 		if( m_waiting && m_sources.m_events )
 			m_sources.m_events->remove_listener< frame_event_t >( &on_frame, this );
+
 		m_waiting = false;
 		m_list.clear( );
 		m_index = 0;
@@ -110,18 +119,23 @@ namespace p2sr::boards {
 	void DemoWatch::on_frame( void* context, const frame_event_t& event ) {
 		auto*               watch = static_cast< DemoWatch* >( context );
 		const game_state_t& state = *event.m_state;
+
 		if( watch->m_jump != no_jump ) {
 			if( state.m_demo_playback && !state.m_loading )
 				return;
+
 			watch->m_index = std::exchange( watch->m_jump, no_jump );
 			watch->keep( );
 		}
+
 		if( state.m_demo_playback ) {
 			watch->m_played      = true;
 			watch->m_idle_frames = 0;
 			watch->m_at_menu     = false;
+
 			return;
 		}
+
 		if( state.m_loading ) {
 			watch->m_at_menu = false;
 			return;
@@ -130,15 +144,18 @@ namespace p2sr::boards {
 		const bool at_menu     = state.m_map[ 0 ] == '\0';
 		const bool menu_before = watch->m_at_menu;
 		watch->m_at_menu       = at_menu;
-		const bool ended       = at_menu && menu_before && watch->m_played;
+
+		const bool ended = at_menu && menu_before && watch->m_played;
 		if( ended && watch->m_index + 1 < watch->m_list.size( ) && watch->m_sources.m_demo_ends &&
 		    watch->m_sources.m_demo_ends( watch->m_sources.m_context ) != watch->m_ends &&
 		    watch->play_from( watch->m_index + 1 ) ) {
 			watch->keep( );
 			return;
 		}
+
 		if( ended || ++watch->m_idle_frames > start_frames ) {
 			watch->cancel( );
+
 			if( at_menu && watch->m_sources.m_back )
 				watch->m_sources.m_back( watch->m_sources.m_context );
 		}

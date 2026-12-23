@@ -29,6 +29,7 @@ namespace p2sr {
 
 			m_display = display;
 			m_known   = true;
+
 			return settle( );
 		}
 

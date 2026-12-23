@@ -40,6 +40,7 @@ namespace p2sr {
 		elements.m_head          = invalid_list_index;
 		elements.m_tail          = invalid_list_index;
 		elements.m_element_count = 0;
+
 		return true;
 	}
 
@@ -67,6 +68,7 @@ namespace p2sr {
 		if( game->flashlight_bucket_flush_second ) {
 			const Address second = modules.m_engine.find( game->flashlight_bucket_flush_second );
 			m_instance           = this;
+
 			if( !second ||
 			    !patch_inline( m_inline[ 0 ], clear, game->flashlight_bucket_flush_epilogue,
 			                   game->flashlight_bucket_flush_push ) ||
@@ -75,19 +77,23 @@ namespace p2sr {
 				m_inline[ 0 ].remove( );
 				m_inline[ 1 ].remove( );
 				m_instance = nullptr;
+
 				return false;
 			}
+
 			return true;
 		}
 
 		// replace the function at its entry with a jump to ClearAll.
 		const std::vector< std::uint8_t > expected{ 0x53, 0x8b, 0xd9, 0x80, 0xbb };
+
 		const std::vector< std::uint8_t > replacement =
 		    x86::relative_jump( clear, Address{ reinterpret_cast< void* >( &ClearAll ) } );
 		if( replacement.size( ) != expected.size( ) )
 			return false;
 
 		m_instance = this;
+
 		if( !m_entry.install( clear.as< void* >( ), expected, replacement ) ) {
 			m_instance = nullptr;
 			return false;
@@ -108,15 +114,18 @@ namespace p2sr {
 		std::vector< std::uint8_t >       replacement{ static_cast< std::uint8_t >( push ) };
 		const std::vector< std::uint8_t > call =
 		    x86::relative_call( site.add( 1 ), Address{ reinterpret_cast< void* >( &ClearAll ) } );
+
 		const std::vector< std::uint8_t > jump = x86::relative_jump( site.add( 9 ), site.add( epilogue ) );
 		if( call.size( ) != 5 || jump.size( ) != 5 )
 			return false;
+
 		replacement.insert( replacement.end( ), call.begin( ), call.end( ) );
 		replacement.insert( replacement.end( ), { 0x83, 0xc4, 0x04 } );
 		replacement.insert( replacement.end( ), jump.begin( ), jump.end( ) );
 
 		const std::uint8_t*               bytes = site.as< const std::uint8_t* >( );
 		const std::vector< std::uint8_t > expected( bytes, bytes + length );
+
 		return patch.install( site.as< void* >( ), expected, replacement );
 	}
 
@@ -141,14 +150,17 @@ namespace p2sr {
 
 		const bool used_only = instance->enabled( );
 		auto*      states    = reinterpret_cast< sdk::flashlight_node_t* >( manager->m_FlashlightStates.m_memory );
+
 		for( std::uint16_t flashlight = manager->m_FlashlightStates.m_head; flashlight != invalid_list_index;
 		     flashlight               = states[ flashlight ].m_next ) {
 			material_buckets_t& buckets = states[ flashlight ].m_element.m_MaterialBuckets;
 
 			// CMaterialsBuckets::Flush.
 			++buckets.m_flush_count;
+
 			if( !used_only || !release_used_surface_elements( buckets ) )
 				instance->m_remove_all_elements( &buckets.m_elements );
+
 			instance->m_remove_all_sort_ids( &buckets.m_used_sort_ids );
 		}
 	}

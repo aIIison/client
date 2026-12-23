@@ -47,6 +47,7 @@ namespace p2sr {
 			if( length > 4 && equal_without_case( rest + length - 4, ".vtf" ) && !std::strpbrk( rest, "/\\" ) )
 				return startup_picture_t::background;
 		}
+
 		const char* rest = after_path( name, "materials/vgui/portal2logo.vtf" );
 		if( rest && !*rest )
 			return startup_picture_t::title;
@@ -60,10 +61,12 @@ namespace p2sr {
 
 	bool StartupPicture::install( const char* background, const char* title ) {
 		remove( );
+
 		if( !background || !title || std::strlen( background ) >= max_path || std::strlen( title ) >= max_path ) {
 			m_problem = "the client's folder path is too long";
 			return false;
 		}
+
 		if( !game::portal2_engine_signatures( ).file_system_module ||
 		    !game::portal2_engine_signatures( ).file_system_open_ex_slot ) {
 			m_problem = "the file system's open isn't known on this OS yet";
@@ -75,6 +78,7 @@ namespace p2sr {
 		m_problem   = nullptr;
 		m_done      = false;
 		m_installed = true;
+
 		return true;
 	}
 
@@ -102,14 +106,17 @@ namespace p2sr {
 		const Module                     module{ signatures.file_system_module };
 		sdk::IFileSystem* const file_system = module ? sdk::InterfaceFactory{ module }.get< sdk::IFileSystem >( )
 		                                             : nullptr;
+
 		void** const slot = file_system ? vmt_slot( file_system, signatures.file_system_open_ex_slot ) : nullptr;
 		if( !slot || !module.contains( Address{ slot } ) || !module.contains( Address{ *slot } ) ) {
 			m_problem = "the file system's open wasn't found";
 			m_done    = true;
+
 			return;
 		}
 
 		m_original.store( reinterpret_cast< open_ex_fn_t >( *slot ), std::memory_order_release );
+
 		if( !m_open_ex.install( slot, reinterpret_cast< void* >( &OpenEx ) ) ) {
 			m_problem = "the file system's open couldn't be hooked";
 			m_done    = true;

@@ -68,10 +68,15 @@ namespace p2sr {
 		struct frame_t {
 			bool                           m_in_map;  // a map runs and nothing loads
 			const char*                    m_map;
-			bool                           m_hold;     // not in this frame (an online guest's data is on its way, #1624)
+			bool                           m_hold;  // not in this frame (an online guest's data is on its way, #1624)
 			const char*                    m_refusal;  // it can't run at all, and why; null when it can
 			const savestates::kept_span_t* m_kept;     // what a load leaves as it is; null for nothing more
 		};
+
+		// frame_start( frame ) will run the waiting operation.
+		bool runs( const frame_t& frame ) const noexcept {
+			return m_pending && frame.m_in_map && !frame.m_refusal && !frame.m_hold && m_wait <= 1;
+		}
 
 		// the start of a frame. true when the waiting operation ran or was
 		// refused; result says how, and finish tells whoever asked once the
@@ -95,6 +100,7 @@ namespace p2sr {
 
 	private:
 		static constexpr std::size_t thread_variable_count{ 4 };
+
 		// frames the worker threads get to drain after the cvars go off.
 		static constexpr std::uint32_t drain_frames{ 4 };
 

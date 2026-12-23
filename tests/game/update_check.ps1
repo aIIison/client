@@ -77,7 +77,7 @@ try {
 } finally {
     Stop-Job -Job $stub -ErrorAction SilentlyContinue
     Remove-Job -Job $stub -Force -ErrorAction SilentlyContinue
-    Remove-Item -LiteralPath $folder -Recurse -Force -ErrorAction SilentlyContinue
+    Remove-Item -LiteralPath $folder -Recurse -Force -ErrorAction Continue
 }
 
 if ($failures) { exit 1 }

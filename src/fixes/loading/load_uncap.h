@@ -20,6 +20,7 @@ namespace p2sr {
 	inline load_uncap_action_t load_uncap_step( bool lifted, bool enabled, bool loading, bool demo_playback ) noexcept {
 		if( lifted )
 			return enabled && loading ? load_uncap_action_t::none : load_uncap_action_t::restore;
+
 		return enabled && loading && !demo_playback ? load_uncap_action_t::lift : load_uncap_action_t::none;
 	}
 
@@ -65,6 +66,7 @@ namespace p2sr {
 		// false without fps_max or the engine client: the row stays
 		// unavailable and nothing changes.
 		bool install( ConsoleCommandRegistry& commands, sdk::IVEngineClient* engine_client );
+
 		// puts the player's value back.
 		void remove( );
 

@@ -17,14 +17,16 @@ namespace p2sr {
 
 	bool ViewmodelRestore::install( const portal2_modules_t& modules ) {
 		remove( );
-		const game::fixes_signatures_t* game   = game::fixes( );
-		const Module&                   server = modules.m_server;
+		const game::fixes_signatures_t* game = game::fixes( );
+
+		const Module& server = modules.m_server;
 		if( !game || !server || !game->player_create_view_model )
 			return false;
 
 		const sdk::InterfaceFactory factory{ server };
 		auto*                       player_info = factory ? factory.get< sdk::IPlayerInfoManager >( ) : nullptr;
-		const Address               create      = server.find( game->player_create_view_model );
+
+		const Address create = server.find( game->player_create_view_model );
 		if( !player_info || !create )
 			return false;
 
@@ -61,6 +63,7 @@ namespace p2sr {
 
 		const std::uint32_t before = player->m_hViewModel( );
 		m_create( player, 0 );
+
 		if( player->m_hViewModel( ) == before )
 			return;
 

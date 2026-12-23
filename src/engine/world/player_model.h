@@ -96,6 +96,7 @@ namespace p2sr {
 		// the game still has our model: a level change takes them all away.
 		bool        alive( ) const noexcept;
 		const void* model_for( const void* player, robot_t robot );
+
 		// gives m_entity our renderable vtable, or its own back. false when
 		// its vtable isn't the one copied.
 		bool    untextured( );

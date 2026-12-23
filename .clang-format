@@ -10,7 +10,9 @@ TabWidth: 4
 UseTab: ForIndentation
 AccessModifierOffset: -4
 NamespaceIndentation: All
-BreakBeforeBraces: Attach
+BreakBeforeBraces: Custom
+BraceWrapping:
+  BeforeElse: true
 BreakTemplateDeclarations: Yes
 AllowShortBlocksOnASingleLine: Never
 AllowShortFunctionsOnASingleLine: None

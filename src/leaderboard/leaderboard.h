@@ -73,6 +73,7 @@ namespace p2sr {
 		// the same thing twice within this, whatever the caller does.
 		static constexpr std::int64_t board_ttl{ 5 * 60 };  // a map's board
 		static constexpr std::int64_t profile_ttl{ 10 * 60 };
+
 		// a run's segments never change, but a run's demo may be read by the
 		// boards after it was asked for.
 		static constexpr std::int64_t segments_ttl{ 60 * 60 };
@@ -176,6 +177,7 @@ namespace p2sr {
 		};
 
 		// leaderboard.cpp
+		void               add_settings( Config& config );
 		board_request_id_t queue( board_request_t request, std::string key, leaderboard::source_t source,
 		                          bool cache_only = false );
 		void               run( );

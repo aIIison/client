@@ -68,6 +68,7 @@ namespace p2sr {
 		// text for a kick.
 		using server_deny_fn_t = void( P2SR_THISCALL* )( void* server, void* client, std::int32_t reason,
 		                                                 const char* text );
+
 		// CCallback< CSteam3Client, ClientGameServerDeny_t >::Run( param ).
 		using callback_run_fn_t = void( P2SR_THISCALL* )( void* callback, sdk::ClientGameServerDeny_t* param );
 
@@ -76,6 +77,7 @@ namespace p2sr {
 		static void P2SR_THISCALL_HOOK ClientDenyRun( void* callback P2SR_EDX, sdk::ClientGameServerDeny_t* param );
 
 		static SteamLogon* m_instance;
+
 		// a detour's trampoline outlives a remove( ) that another tool's
 		// later patch keeps in place.
 		static std::atomic< server_deny_fn_t > m_server_original;

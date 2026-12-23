@@ -59,6 +59,6 @@ try {
     if ($ok) { Write-Host 'PASS' } else { Write-Host 'FAIL' }
 } finally {
     Remove-Item -LiteralPath $script -Force -ErrorAction SilentlyContinue
-    if ($KeepData) { Write-Host "user data kept in $data" } else { Remove-Item -LiteralPath $data -Recurse -Force -ErrorAction SilentlyContinue }
+    if ($KeepData) { Write-Host "user data kept in $data" } else { Remove-Item -LiteralPath $data -Recurse -Force -ErrorAction Continue }
 }
 if ($ok) { exit 0 } else { exit 1 }

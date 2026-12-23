@@ -32,18 +32,22 @@ namespace p2sr {
 		m_sources  = sources;
 		m_frames   = 0;
 		m_instance = this;
+
 		return m_sources.m_events->add_listener< frame_event_t >( &on_frame, this );
 	}
 
 	void ConsoleTakeover::remove( ) {
 		if( m_sources.m_events )
 			m_sources.m_events->remove_listeners( this );
+
 		m_is_console_visible.remove( );
 		m_hide_console.remove( );
 		m_activate.remove( );
 		m_show_console.remove( );
+
 		if( m_instance == this )
 			m_instance = nullptr;
+
 		m_sources     = { };
 		m_engine_vgui = nullptr;
 	}
@@ -55,6 +59,7 @@ namespace p2sr {
 		m_activating = true;
 		m_engine_vgui->ActivateGameUI( );
 		m_activating = false;
+
 		return m_engine_vgui->IsGameUIVisible( );
 	}
 
@@ -68,6 +73,7 @@ namespace p2sr {
 
 	void ConsoleTakeover::fail( const char* why ) {
 		console_print( "[p2sr] console: %s\n", why );
+
 		if( m_sources.m_failed )
 			m_sources.m_failed( m_sources.m_context, why );
 	}
@@ -82,7 +88,7 @@ namespace p2sr {
 	}
 
 	// optional: without these slots toggleconsole leaves the client's console
-	// open, as before #1062, and its own close still ends the pause.
+	// open, and its own close still ends the pause.
 	bool ConsoleTakeover::hook_close( sdk::IEngineVGui* engine_vgui ) {
 		const game::engine_signatures_t& names = game::portal2_engine_signatures( );
 		if( !names.engine_vgui_hide_console_slot || !names.engine_vgui_is_console_visible_slot )
@@ -92,10 +98,12 @@ namespace p2sr {
 		void** visible = engine_vgui->IsConsoleVisibleSlot( );
 		m_original_hide_console.store( reinterpret_cast< method_fn_t >( *hide ), std::memory_order_release );
 		m_original_is_console_visible.store( reinterpret_cast< query_fn_t >( *visible ), std::memory_order_release );
+
 		if( !m_hide_console.install( hide, reinterpret_cast< void* >( &HideConsole ) ) ||
 		    !m_is_console_visible.install( visible, reinterpret_cast< void* >( &IsConsoleVisible ) ) ) {
 			m_is_console_visible.remove( );
 			m_hide_console.remove( );
+
 			return false;
 		}
 
@@ -107,10 +115,12 @@ namespace p2sr {
 	bool ConsoleTakeover::hook( ) {
 		const game::engine_signatures_t& names = game::portal2_engine_signatures( );
 		auto* engine_vgui                      = frontend::find_interface< sdk::IEngineVGui >( names.engine_module );
-		auto* panel                            = frontend::find_interface< sdk::IGameConsole >( names.client_module );
+
+		auto* panel = frontend::find_interface< sdk::IGameConsole >( names.client_module );
 		if( !engine_vgui || !panel ) {
 			fail( "the engine's VEngineVGui001 or the client's GameConsole004 wasn't found; the game's own console "
 			      "stays" );
+
 			return false;
 		}
 
@@ -120,19 +130,23 @@ namespace p2sr {
 		void** activate     = panel->ActivateSlot( );
 		m_original_show_console.store( reinterpret_cast< method_fn_t >( *show_console ), std::memory_order_release );
 		m_original_activate.store( reinterpret_cast< method_fn_t >( *activate ), std::memory_order_release );
+
 		if( !m_show_console.install( show_console, reinterpret_cast< void* >( &ShowConsole ) ) ||
 		    !m_activate.install( activate, reinterpret_cast< void* >( &Activate ) ) ) {
 			m_activate.remove( );
 			m_show_console.remove( );
 			fail(
 			    "IEngineVGui::ShowConsole or IGameConsole::Activate couldn't be hooked; the game's own console stays" );
+
 			return false;
 		}
 
 		m_engine_vgui = engine_vgui;
+
 		if( !hook_close( engine_vgui ) )
 			console_print( "[p2sr] console: toggleconsole can't close the client's console on this build; its key and "
 			               "Esc still do\n" );
+
 		// -console showed the panel before the hooks went in: the client's
 		// console takes its place.
 		if( panel->IsConsoleVisible( ) && take( ) )

@@ -4,7 +4,7 @@
 
 #include <cstdint>
 
-// the crosshair's settings before #1415 and #1484, folded once into the ones
+// the crosshair's settings before the one compact set, folded once into the ones
 // that hold them now, so no player loses a setup: the centre dot and the
 // crosshair picture into the crosshair style, the opacity into the colour
 // (#RRGGBBAA), hiding the portal indicator and its picture set into the

@@ -89,6 +89,7 @@ namespace p2sr::os {
 	// and of the threads suspend_other_threads stopped, in out (at most max).
 	std::size_t thread_pointers( std::uintptr_t start, std::uintptr_t end, thread_pointer_t* out,
 	                             std::size_t max ) noexcept;
+
 	// the same slots as they were when saved was read: one that points into
 	// [start, end) and isn't in saved becomes null.
 	void restore_thread_pointers( std::uintptr_t start, std::uintptr_t end, const thread_pointer_t* saved,

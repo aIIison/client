@@ -83,6 +83,7 @@ namespace p2sr {
 		static bool P2SR_THISCALL_HOOK IsInPVS( sdk::CServerNetworkProperty* property P2SR_EDX, const void* info );
 
 		static HeavyEntities* m_instance;
+
 		// a detour's trampoline outlives a remove( ) that another tool's
 		// later patch keeps in place.
 		static std::atomic< in_pvs_fn_t > m_original;

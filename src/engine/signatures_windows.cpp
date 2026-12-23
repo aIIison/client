@@ -93,6 +93,7 @@ namespace p2sr::game {
 			signatures.online_guest.m_client_handler          = 0x4;
 			signatures.online_guest.m_client_channel          = 0xe0;
 			signatures.online_guest.m_client_confirmed_tick   = 0xe8;
+			signatures.online_guest.m_client_tables_tick      = 0xec;
 			signatures.online_guest.m_client_full_update_tick = 0x208;
 			signatures.online_guest_checks                    = {
                 "C7 46 08 01 00 00 00 89 5E 0C 89 5E 10 89 5E 14 89 5E 18 89 9E",
@@ -102,6 +103,7 @@ namespace p2sr::game {
                 "8D 8F 48 03 00 00 8D 64 24 00 83 79 14 01 8B D9 89 5D ? 74 ? 40 83 C1 1C 83 F8 08 7C",
                 "55 8B EC 51 DD 05 ? ? ? ? DC A1 A8 00 00 00",
                 "83 CB FF 3B FB 75 ? 8B 8E E0 00 00 00 8B 01 8B 90 F0 00 00 00 FF D2 84 C0 75 ? 68 ? ? ? ? FF 15 ? ? ? ? 83 C4 04 68 ? ? ? ? 8B CE 89 9E E8 00 00 00 89 9E 08 02 00 00",
+                "8B 81 EC 00 00 00 8B 91 E4 00 00 00 8B 89 E8 00 00 00 3B D0 0F 4F C2 3B C8 7E 02 8B C1 C3",
             };
 			signatures.acknowledged_framecount      = "55 8B EC 51 56 57 8B 7D 08 8B F1 3B BE E8 00 00 00 74 ? 8B 0D";
 			signatures.acknowledged_framecount_slot = 4;
@@ -201,6 +203,7 @@ namespace p2sr::game {
 			signatures.file_system_add_vpk_file_slot     = 110;
 			signatures.file_system_remove_vpk_file_slot  = 111;
 			signatures.file_system_async_finish_all_slot = 44;
+			signatures.file_system_find_or_add_file_name_slot = 39;
 			signatures.material_system_reload_files_slot = 131;
 			// a texture's handles, docs/re/modpacks.md.
 			signatures.material_system_first_material_slot   = 84;
@@ -224,6 +227,8 @@ namespace p2sr::game {
 			signatures.xref_sound_purge_sfx_table        = 0x1d;
 			signatures.sound_cache_init                  = "68 ? ? ? ? E8 ? ? ? ? 8B 0D ? ? ? ? 8B 15 ? ? ? ? 8B 01 8B 00 83 C4 0C C1 EA 02 52 FF D0 C3";
 			signatures.xref_sound_cache_init_cache       = 0x0c;
+			signatures.sound_header_cache                = "8B 46 48 83 C4 10 85 C0 74 04 8B F0 EB 03 8B 76 44";
+			signatures.xref_sound_header_cache_master    = 0x10;
 			signatures.sound_wave_cache_flush            = "5E 8B 0D ? ? ? ? 8B 01 8B 50 48 6A 01 FF D2 5F 8B E5 5D C3";
 			signatures.xref_sound_wave_cache_flush_cache = 0x03;
 			signatures.sound_mutex_module                = "tier0.dll";

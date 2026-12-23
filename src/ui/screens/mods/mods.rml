@@ -10,13 +10,13 @@
 	<link type="text/template" href="../settings/settings_row.rml"/>
 	<link type="text/rcss" href="../settings/settings.rcss"/>
 	<!--
-		The Mods page in Settings (task 3.10, #880). Every row comes from the
+		The Mods page in Settings (task 3.10). Every row comes from the
 		mod loader through the 'mods' data model (mods/mods_screen), all of
 		them in one list: state is 0 loaded, 1 off in Run mode, 2 off, 3 error,
 		and state_name says it in words; detail is why a mod failed or is
 		off, else what it does. A mod without a version never got as far as
 		its manifest, so its kind isn't known. A first-party mod (the client's
-		own mods/ folder, #174) is badged "Built in". The navigation is
+		own mods/ folder) is badged "Built in". The navigation is
 		Settings' own (SettingsScreen::bind_navigation), bound into this
 		model; under this page it lists every mod with a dot for its state.
 		A click there (pick) opens that mod's settings when it has some
@@ -25,7 +25,7 @@
 		(bind_search), Open mods folder and Close. pending is true when a
 		switch changed since this start: the notice offers Quit to apply
 		(can_quit), which asks first (confirm).
-		A mod's settings (#1150) show in place of the list while viewing is
+		A mod's settings show in place of the list while viewing is
 		its index (-1: the list): its settings button beside its switch
 		(only on a mod with settings), the navigation or Shift+Enter opens
 		them, and Back, Esc or the navigation's Mods leaves them. The view
@@ -121,7 +121,7 @@
 			vertical-align: middle;
 		}
 
-		/* small screens (#872): the small text stays readable. */
+		/* small screens: the small text stays readable. */
 		@media (max-height: 860px) {
 			.mod-state,
 			.mod-detail,

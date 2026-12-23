@@ -24,6 +24,7 @@ namespace p2sr::boards {
 			while( text[ length ] && text[ length ] != stop ) {
 				if( !id_character( text[ length ] ) )
 					return 0;
+
 				++length;
 			}
 
@@ -33,6 +34,7 @@ namespace p2sr::boards {
 		bool all_digits( const char* text ) noexcept {
 			if( !text[ 0 ] )
 				return false;
+
 			for( ; *text; ++text ) {
 				if( *text < '0' || *text > '9' )
 					return false;
@@ -57,22 +59,26 @@ namespace p2sr::boards {
 			display::format_rank( entry.m_rank, row.m_rank, sizeof( row.m_rank ) );
 			row.m_coop  = entry.m_runner_count > 1;
 			row.m_roles = entry.m_roles;
+
 			if( row.m_coop )
 				std::snprintf( row.m_name, sizeof( row.m_name ), "%s & %s", entry.m_runners[ 0 ].m_name,
 				               entry.m_runners[ 1 ].m_name );
 			else
 				copy_text( row.m_name, entry.m_runners[ 0 ].m_name );
+
 			row.m_ticks = ticks_from_centiseconds( entry.m_score, default_interval_per_tick );
 			row.m_place = entry.m_rank;
 			timer::format_time( row.m_ticks, row.m_time, sizeof( row.m_time ) );
 
 			char url[ 160 ];
 			row.m_you = you;
+
 			for( std::size_t runner = 0; runner < 2; ++runner ) {
 				copy_text( row.m_runners[ runner ], entry.m_runners[ runner ].m_name );
 				row.m_demos[ runner ]     = std::max< std::int64_t >( entry.m_runners[ runner ].m_demo_id, 0 );
 				row.m_has_demo[ runner ]  = row.m_demos[ runner ] > 0;
 				row.m_has_video[ runner ] = video_url( entry, runner, url, sizeof( url ) );
+
 				if( static_cast< std::int32_t >( runner ) < entry.m_runner_count &&
 				    all_digits( entry.m_runners[ runner ].m_profile ) )
 					row.m_ids[ runner ] = std::strtoull( entry.m_runners[ runner ].m_profile, nullptr, 10 );
@@ -90,6 +96,7 @@ namespace p2sr::boards {
 	board_row_t entry_row( const leaderboard::board_entry_t& entry, std::int32_t index ) noexcept {
 		board_row_t row;
 		fill_row( entry, index, false, row );
+
 		return row;
 	}
 
@@ -110,12 +117,14 @@ namespace p2sr::boards {
 	                          std::int32_t& first, board_row_t* rows, std::size_t capacity ) noexcept {
 		const auto total = static_cast< std::int32_t >( entries ? count : 0 );
 		first            = std::clamp( first, 0, std::max( 0, total - static_cast< std::int32_t >( capacity ) ) );
+
 		if( !entries || !rows )
 			return 0;
 
 		const std::int32_t you   = find_entry( entries, count, profile );
 		const std::size_t  start = static_cast< std::size_t >( first );
-		std::size_t        built = 0;
+
+		std::size_t built = 0;
 		for( ; built < capacity && start + built < count; ++built ) {
 			const auto index = static_cast< std::int32_t >( start + built );
 			fill_row( entries[ start + built ], index, index == you,
@@ -141,23 +150,28 @@ namespace p2sr::boards {
 			return false;
 
 		buffer[ 0 ] = '\0';
+
 		if( runner >= 2 || static_cast< std::int32_t >( runner ) >= entry.m_runner_count )
 			return false;
 
 		// "F_VBWvTGH2M" or "F_VBWvTGH2M?start=23".
 		const leaderboard::runner_t& who     = entry.m_runners[ runner ];
 		const char*                  youtube = who.m_youtube_id;
-		const std::size_t            length  = id_length( youtube, '?' );
+
+		const std::size_t length = id_length( youtube, '?' );
 		if( length > 0 ) {
 			const char* rest = youtube + length;
 			if( rest[ 0 ] == '\0' ) {
 				std::snprintf( buffer, size, "https://www.youtube.com/watch?v=%.*s", static_cast< int >( length ),
 				               youtube );
+
 				return true;
 			}
+
 			if( std::strncmp( rest, "?start=", 7 ) == 0 && all_digits( rest + 7 ) ) {
 				std::snprintf( buffer, size, "https://www.youtube.com/watch?v=%.*s&t=%ss", static_cast< int >( length ),
 				               youtube, rest + 7 );
+
 				return true;
 			}
 		}
@@ -186,6 +200,7 @@ namespace p2sr::boards {
 	                  char* buffer, std::size_t size ) noexcept {
 		char ago[ 32 ];
 		display::format_ago( age, ago, sizeof( ago ) );
+
 		switch( status ) {
 		case board_status_t::ok:
 			copy_text( buffer, size, source == leaderboard::source_t::old_boards ? "From board.portal2.sr" : "" );

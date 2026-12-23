@@ -27,6 +27,7 @@ namespace p2sr {
 	bool format_spawn_schedule( const spawn_schedule_t& schedule, char* buffer, std::size_t size ) noexcept {
 		const int written = std::snprintf( buffer, size, "schedule %d %d", schedule.m_first_command,
 		                                   schedule.m_start_tick );
+
 		return written > 0 && static_cast< std::size_t >( written ) < size;
 	}
 
@@ -36,6 +37,7 @@ namespace p2sr {
 		const std::int32_t run = due < waiting ? due : waiting;
 		if( run == waiting )
 			return { };
+
 		if( run <= 0 )
 			return { true, 0 };
 
@@ -53,6 +55,7 @@ namespace p2sr {
 	void SpawnPacer::stop( ) noexcept {
 		if( m_phase == phase_t::none )
 			return;
+
 		m_phase = phase_t::none;
 		m_stop  = true;
 	}
@@ -66,8 +69,10 @@ namespace p2sr {
 		// dead: the think that respawns the partner waits for the server's
 		// clock instead of the partner's.
 		m_drop_tick_base = 0;
+
 		if( next_think > 0 )
 			m_held_think = next_think;
+
 		next_think = -1;
 
 		const std::int32_t due = tick + spawn_lead_ticks;
@@ -77,6 +82,7 @@ namespace p2sr {
 		m_held_think   = 0;
 		m_think_tick   = due;
 		m_respawn_tick = tick;
+
 		return true;
 	}
 
@@ -101,6 +107,7 @@ namespace p2sr {
 			else
 				stop( );
 		}
+
 		if( m_phase == phase_t::run && tick >= m_schedule.m_start_tick + spawn_pace_ticks )
 			m_phase = phase_t::none;
 
@@ -120,6 +127,7 @@ namespace p2sr {
 	void SpawnPacer::sent( bool sent ) noexcept {
 		if( !sent )
 			return;
+
 		m_phase = phase_t::hold;
 		m_paced = 0;
 	}
@@ -148,6 +156,7 @@ namespace p2sr {
 			return false;
 
 		tick_base = m_drop_tick_base;
+
 		// set by commands that came while paused, it runs this one with no time.
 		game_paused = false;
 		return true;
@@ -156,8 +165,10 @@ namespace p2sr {
 	bool SpawnPacer::ran( std::int32_t tick, std::int32_t command_number, bool grounded,
 	                      std::int32_t tick_base ) noexcept {
 		m_last_command = command_number;
+
 		if( m_phase == phase_t::run )
 			++m_paced;
+
 		if( !m_drop_tick_base )
 			return false;
 
@@ -167,14 +178,17 @@ namespace p2sr {
 			m_drop_tick_base = tick_base;
 			return false;
 		}
+
 		m_drop_tick_base = 0;
 		m_drop_ticks     = tick - m_respawn_tick;
+
 		return true;
 	}
 
 	bool SpawnPacer::take_stop( ) noexcept {
 		const bool stop = m_stop;
 		m_stop          = false;
+
 		return stop;
 	}
 
@@ -185,12 +199,14 @@ namespace p2sr {
 		if( holding ) {
 			if( !paused )
 				return spawn_hold_step_t::release;
+
 			return !waiting || seconds >= spawn_hold_seconds ? spawn_hold_step_t::resume : spawn_hold_step_t::none;
 		}
 
 		if( noticed >= 0 ) {
 			if( !waiting || paused )
 				return spawn_hold_step_t::release;
+
 			return noticed >= spawn_hold_notice_frames ? spawn_hold_step_t::hold : spawn_hold_step_t::none;
 		}
 
@@ -218,8 +234,10 @@ namespace p2sr {
 		std::int32_t ran = scheduled_command( schedule, server_tick );
 		if( ran >= ack )
 			return false;
+
 		if( ran < last_ack )
 			ran = last_ack;
+
 		if( ran == ack )
 			return false;
 
@@ -250,6 +268,7 @@ namespace p2sr {
 		auto* player_info = server_factory ? server_factory.get< sdk::IPlayerInfoManager >( ) : nullptr;
 		void* prediction  = client_factory ? client_factory.get( game::client_prediction_interface ) : nullptr;
 		m_paused_image    = commands.find_variable( paused_image_cvar );
+
 		if( !vtable || !modules.m_server.contains( Address{ vtable } ) || !client ||
 		    !modules.m_engine.contains( client ) || !player_info || !prediction || !m_paused_image )
 			return false;
@@ -261,6 +280,7 @@ namespace p2sr {
 		m_engine_server = interfaces.engine_server( );
 		m_engine_client = interfaces.engine_client( );
 		m_client_state  = client.as< sdk::CClientState* (*)( ) >( );
+
 		// the engine's own code must agree on where the client state's fields are.
 		const game::engine_signatures_t& engine = game::portal2_engine_signatures( );
 		if( acks.operand< std::int32_t >( game->xref_client_state_command_ack ) != engine.client_state_command_ack ||
@@ -279,6 +299,7 @@ namespace p2sr {
 		m_original_packet.store(
 		    vfunc< packet_fn_t >( prediction, static_cast< std::ptrdiff_t >( game->prediction_packet_slot ) ),
 		    std::memory_order_release );
+
 		if( !m_command.install( vtable + game->player_run_command_slot,
 		                        reinterpret_cast< void* >( &PlayerRunCommand ) ) ||
 		    !m_packet.install( vmt_slot( prediction, game->prediction_packet_slot ),
@@ -295,16 +316,20 @@ namespace p2sr {
 	void CoopSpawn::remove( ) {
 		if( m_instance == this ) {
 			let_go( );
+
 			if( m_holding )
 				end_hold( false );
+
 			set_paused_image( false );
 		}
 
 		m_simulate.remove( );
 		m_command.remove( );
 		m_packet.remove( );
+
 		if( m_instance == this )
 			m_instance = nullptr;
+
 		m_globals       = nullptr;
 		m_engine_server = nullptr;
 		m_engine_client = nullptr;
@@ -326,12 +351,15 @@ namespace p2sr {
 		// each context's commands, and the dropped packets it replays.
 		const utl_vector_t< sdk::CCommandContext >& contexts = player.m_CommandContext( );
 		std::int32_t                                waiting{ };
+
 		for( std::int32_t index = 0; contexts.m_pMemory && index < contexts.m_Size; ++index ) {
 			const sdk::CCommandContext& context = contexts.m_pMemory[ index ];
 			if( !context.cmds.m_Size )
 				continue;
+
 			waiting += context.numcmds + ( context.dropped_packets < 24 ? context.dropped_packets : 0 );
 		}
+
 		return waiting;
 	}
 
@@ -346,10 +374,12 @@ namespace p2sr {
 
 		const std::uint8_t life = player->m_lifeState( );
 		m_pacer.thought( life, player->m_nNextThinkTick( ) );
+
 		if( life != life_alive )
 			return;
 
 		++m_respawns;
+
 		// the game tests and the hand test read it.
 		console_detail( "[p2sr] coop_spawn_fix: orange respawned on server tick %d, its clock at %d\n", tick,
 		                m_pacer.think_tick( ) );
@@ -364,32 +394,39 @@ namespace p2sr {
 		if( simulating && tick != m_last_tick ) {
 			// once a server tick, before the partner's commands.
 			m_last_tick = tick;
+
 			if( m_pacer.tick( tick, player->m_lifeState( ), player->m_nNextThinkTick( ) ) )
 				respawn( player, tick );
 
 			if( m_pacer.announce( tick, player->m_lifeState( ) ) ) {
 				char line[ 64 ];
+
 				// the test has no remote client to tell; its pacing shows in the log.
 				const bool sent = format_spawn_schedule( m_pacer.schedule( ), line, sizeof( line ) ) &&
 				                  ( send( line ) || m_test );
 				m_pacer.sent( sent );
+
 				if( sent )
 					++m_schedules;
 			}
 		}
 
 		const spawn_simulate_t step = m_pacer.simulate( tick, waiting_commands( *player ), simulating );
+
 		if( m_pacer.take_stop( ) )
 			send( "stop" );
+
 		return step;
 	}
 
 	void P2SR_THISCALL_HOOK CoopSpawn::PhysicsSimulate( sdk::CBasePlayer* player P2SR_EDX ) {
-		const simulate_fn_t    original = m_original_simulate.load( std::memory_order_acquire );
-		CoopSpawn*             self     = m_instance;
-		const spawn_simulate_t step     = self ? self->simulate( player ) : spawn_simulate_t{ };
+		const simulate_fn_t original = m_original_simulate.load( std::memory_order_acquire );
+		CoopSpawn*          self     = m_instance;
+
+		const spawn_simulate_t step = self ? self->simulate( player ) : spawn_simulate_t{ };
 		if( step.m_hold || !original )
 			return;
+
 		if( !step.m_sim_ticks ) {
 			original( player );
 			return;
@@ -408,8 +445,10 @@ namespace p2sr {
 	                                                     void* move_helper ) {
 		const command_fn_t original = m_original_command.load( std::memory_order_acquire );
 		CoopSpawn*         self     = m_instance;
+
 		if( !original )
 			return;
+
 		if( !self || !self->m_enabled.load( std::memory_order_relaxed ) || self->m_role != coop_role_t::host ) {
 			original( player, command, move_helper );
 			return;
@@ -420,6 +459,7 @@ namespace p2sr {
 		const bool simulating = !self->m_engine_server->IsPaused( );
 		if( self->m_holding && !simulating )
 			return;
+
 		if( player != self->partner( ) ) {
 			original( player, command, move_helper );
 			return;
@@ -439,6 +479,7 @@ namespace p2sr {
 	void CoopSpawn::correct( int& acknowledged ) {
 		if( !m_following || !m_client_state )
 			return;
+
 		sdk::CClientState* state = m_client_state( );
 		if( !state )
 			return;
@@ -451,6 +492,7 @@ namespace p2sr {
 
 		std::int32_t&      ack = state->command_ack( );
 		const std::int32_t was = ack;
+
 		if( !correct_acknowledged( m_schedule, server_tick, state->last_command_ack( ), ack ) )
 			return;
 
@@ -463,8 +505,10 @@ namespace p2sr {
 	void P2SR_THISCALL_HOOK CoopSpawn::PreEntityPacketReceived( void* prediction P2SR_EDX, int acknowledged,
 	                                                            int world_update, int ticks_elapsed ) {
 		const packet_fn_t original = m_original_packet.load( std::memory_order_acquire );
+
 		if( CoopSpawn* self = m_instance; self && self->m_enabled.load( std::memory_order_relaxed ) )
 			self->correct( acknowledged );
+
 		if( original )
 			original( prediction, acknowledged, world_update, ticks_elapsed );
 	}
@@ -479,9 +523,12 @@ namespace p2sr {
 		// back on the partner's own clock.
 		if( sdk::CBasePlayer* player = partner( ); player && m_pacer.held_think( ) )
 			player->m_nNextThinkTick( ) = m_pacer.held_think( );
+
 		m_pacer.reset( );
+
 		if( m_pacer.take_stop( ) )
 			send( "stop" );
+
 		m_last_tick = -1;
 	}
 
@@ -492,6 +539,7 @@ namespace p2sr {
 		const bool        enabled = m_enabled.load( std::memory_order_relaxed );
 		const coop_role_t role    = state.m_demo_playback ? coop_role_t::none : state.m_coop_role;
 		const bool        remote  = role != coop_role_t::none && ( !state.m_splitscreen || m_test );
+
 		if( role != m_role ) {
 			let_go( );
 			m_follows   = false;
@@ -504,25 +552,31 @@ namespace p2sr {
 		// partner's. a change is sent once, so this costs nothing per frame.
 		if( --m_read_frames <= 0 ) {
 			m_read_frames = spawn_read_frames;
+
 			if( m_link.m_post )
 				m_link.m_post( m_link.m_context, enabled && remote ? "1" : "0" );
 
 			bool follows{ };
+
 			if( enabled && remote && role == coop_role_t::host ) {
 				const char* value = m_test ? "1" : m_link.m_partner ? m_link.m_partner( m_link.m_context ) : "";
 				follows           = value && std::strcmp( value, "1" ) == 0;
 			}
+
 			if( m_follows && !follows )
 				let_go( );
+
 			m_follows = follows;
 		}
 
 		if( !enabled || role != coop_role_t::guest )
 			m_following = false;
+
 		if( role == coop_role_t::host && m_follows && !m_test )
 			hold_frame( frame_time );
 		else if( m_holding || m_noticed >= 0 )
 			end_hold( m_holding );
+
 		if( m_image_hidden && role != coop_role_t::host && role != coop_role_t::guest )
 			set_paused_image( false );
 	}
@@ -531,6 +585,7 @@ namespace p2sr {
 		sdk::CBasePlayer* player = partner( );
 		if( !player || m_hold_done )
 			return;
+
 		// the partner is in: its full update is behind it.
 		if( player->m_lifeState( ) == life_alive && !m_holding && m_noticed < 0 ) {
 			m_hold_done = true;
@@ -545,8 +600,10 @@ namespace p2sr {
 		const bool  waiting = handler->m_nForceWaitForTick > 0;
 		const float latency = channel->GetAvgLatency( sdk::INetChannelInfo::flow_outgoing );
 		const bool  paused  = m_engine_server->IsPaused( );
+
 		if( m_holding )
 			m_hold_seconds += frame_time;
+
 		switch( spawn_hold_step( waiting, latency, paused, m_holding, m_noticed, m_hold_seconds ) ) {
 		case spawn_hold_step_t::notice:
 			// orange's client hides its pause image before the pause comes.
@@ -554,6 +611,7 @@ namespace p2sr {
 				set_paused_image( true );
 				m_noticed = 0;
 			}
+
 			break;
 		case spawn_hold_step_t::hold:
 			m_engine_server->ServerPause( true, true );
@@ -572,6 +630,7 @@ namespace p2sr {
 		case spawn_hold_step_t::none:
 			if( m_noticed >= 0 && !m_holding )
 				++m_noticed;
+
 			break;
 		}
 	}
@@ -579,10 +638,12 @@ namespace p2sr {
 	void CoopSpawn::end_hold( bool unpause ) {
 		if( unpause && m_engine_server )
 			m_engine_server->ServerPause( false, true );
+
 		if( m_holding || m_noticed >= 0 ) {
 			send( "hold 0" );
 			m_hold_done = true;
 		}
+
 		m_holding = false;
 		m_noticed = -1;
 		set_paused_image( false );
@@ -605,13 +666,15 @@ namespace p2sr {
 			return;
 
 		char command[ 64 ];
+
 		if( hidden ) {
 			const int written = std::snprintf( m_image_value, sizeof( m_image_value ), "%s",
 			                                   m_paused_image->value_text( ) );
 			if( written <= 0 || static_cast< std::size_t >( written ) >= sizeof( m_image_value ) ||
 			    !format_cvar_command( paused_image_cvar, "0", command, sizeof( command ) ) )
 				return;
-		} else if( !format_cvar_command( paused_image_cvar, m_image_value, command, sizeof( command ) ) ) {
+		}
+		else if( !format_cvar_command( paused_image_cvar, m_image_value, command, sizeof( command ) ) ) {
 			return;
 		}
 
@@ -630,23 +693,30 @@ namespace p2sr {
 			if( !parse_whole( arguments[ 1 ], schedule.m_first_command ) ||
 			    !parse_whole( arguments[ 2 ], schedule.m_start_tick ) || schedule.m_first_command <= 0 )
 				return false;
+
 			m_schedule  = schedule;
 			m_following = true;
 			++m_schedules;
+
 			return true;
 		}
+
 		if( std::strcmp( kind, "stop" ) == 0 && count == 1 ) {
 			m_following = false;
 			return true;
 		}
+
 		if( std::strcmp( kind, "hold" ) == 0 && count == 2 &&
 		    ( std::strcmp( arguments[ 1 ], "1" ) == 0 || std::strcmp( arguments[ 1 ], "0" ) == 0 ) ) {
 			const bool hold = arguments[ 1 ][ 0 ] == '1';
 			set_paused_image( hold );
+
 			if( hold )
 				++m_holds;
+
 			return true;
 		}
+
 		return false;
 	}
 

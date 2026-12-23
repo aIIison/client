@@ -30,6 +30,7 @@ namespace p2sr::run_demos {
 		transport_fn_t          m_transport{ };   // null: os::http_get
 		void*                   m_transport_context{ };
 		const std::atomic_bool* m_cancel{ };  // set from any thread to stop
+
 		// the running download: bytes so far and the size the server
 		// announced (0 when unknown); for a Drive folder, its files done
 		// and its file count. false cancels.

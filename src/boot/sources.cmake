@@ -29,7 +29,7 @@ list(APPEND P2SR_BOOT_SOURCES
 # the boot step's portable logic (command line, Steam library files, a
 # staged update's swap) also goes into the static library, so the tests run
 # it without the game. the core loads the bundled DXVK from there while
-# p2sr.exe starts, and stages updates for it (#1028).
+# p2sr.exe starts, and stages updates for it.
 list(APPEND P2SR_LIBRARY_SOURCES
   src/boot/boot_launch.cpp
   src/boot/boot_update.cpp

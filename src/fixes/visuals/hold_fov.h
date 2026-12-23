@@ -94,6 +94,7 @@ namespace p2sr {
 				if( !m_patches[ index ].installed( ) )
 					return false;
 			}
+
 			return m_count > 0;
 		}
 

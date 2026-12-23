@@ -1,6 +1,6 @@
 <!--
 	Template for a Settings row's values by place (p2sr-place-editor,
-	settings/place_editor.h, #1269): the row's own value first, then each
+	settings/place_editor.h): the row's own value first, then each
 	place on a line with its value (the row's own control: a switch, or - and
 	+ around a number field, place_type 0 switch, 1 and 2 numbers), Move up,
 	Move down and Remove, then Add a place. A line's place opens under it

@@ -28,6 +28,7 @@ namespace p2sr::game {
 		const char* set_cursor_icon_code{ };
 		const char* set_mouse_capture_code{ };
 		const char* raw_mouse_accumulators_code{ };
+
 		// the count divider on Windows: the client's two
 		// calls of that getter that drop what they read, each from the call's
 		// setup to the return right after it: the game takes the mouse, and
@@ -35,6 +36,7 @@ namespace p2sr::game {
 		// told so.
 		const char* mouse_taken_read{ };
 		const char* mouse_cleared_read{ };
+
 		// the count divider on Linux: the engine client's
 		// GetMouseDelta (slot 161), where the client reads the mouse. null
 		// where it reads the input system's sums above.

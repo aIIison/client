@@ -27,7 +27,7 @@ namespace p2sr {
 		bool install( const portal2_modules_t& modules );
 		void remove( );
 
-		// a key the game must not see (#1072): called for each key press and
+		// a key the game must not see: called for each key press and
 		// release of a read, by its engine code; true takes the event, which
 		// the game then reads as a press or release of no key. null: every
 		// key goes to the game. set only while a custom action remaps one.
@@ -51,6 +51,7 @@ namespace p2sr {
 		void take( const function_t& key ) {
 			for( std::size_t index = 0; index < m_count; ++index )
 				key( m_keys[ index ].m_code, m_keys[ index ].m_pressed );
+
 			m_count = 0;
 		}
 

@@ -34,10 +34,12 @@ namespace p2sr {
 	bool MouseMessageCount::start( FrameMetrics* metrics ) {
 		if( m_hook )
 			return true;
+
 		if( !metrics )
 			return false;
 
 		g_metrics.store( metrics, std::memory_order_relaxed );
+
 		// a hook on this thread alone, in this process: no DLL is injected anywhere.
 		m_hook = SetWindowsHookExW( WH_GETMESSAGE, &count_message, nullptr, GetCurrentThreadId( ) );
 		if( !m_hook )

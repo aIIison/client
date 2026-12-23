@@ -7,6 +7,7 @@
 #include "events.h"
 #include "store.h"
 #include "ui.h"
+#include "ui_bind.h"
 
 #include <array>
 #include <cstdint>
@@ -71,6 +72,7 @@ namespace p2sr::cm {
 		                  const char* map );  // start this chamber from the menu, like the browser's Play
 		bool ( *m_leave )(
 		    void* context );  // leave the map; at the menu the screen starts the chamber it was asked for
+
 		// play this attempt's demo, with the title the playback controls
 		// show; asked at the menu, after the screen left the map.
 		bool ( *m_watch )( void* context, const char* title );
@@ -86,6 +88,7 @@ namespace p2sr::cm {
 		bool ( *m_paused )( void* context );
 
 		void* m_context;
+
 		// what the Splits tab compares against: a comparison's
 		// splits and final time for the finished chamber, as the timer
 		// builds them (Timer::comparison_splits); never waits. null: every
@@ -107,6 +110,7 @@ namespace p2sr::cm {
 			Ui*     m_ui;
 			Events* m_events;  // may be null: it never closes by itself, and a chamber can't start from the menu
 			finish_actions_t m_actions;
+
 			// the level select's times and the board column's boards: the
 			// browser's own sources. both may be empty: no times, and the
 			// board column says why.
@@ -228,9 +232,11 @@ namespace p2sr::cm {
 		bool friends_only( ) const noexcept {
 			return m_friends_only;
 		}
+
 		std::int32_t board_total( ) const noexcept {
 			return m_total;
 		}
+
 		std::int32_t board_first( ) const noexcept {
 			return m_first;
 		}
@@ -253,6 +259,7 @@ namespace p2sr::cm {
 		// robot they played, else once a download of their demo says.
 		void video_board( std::int32_t place, std::int32_t runner );
 		void practice_board( std::int32_t place, std::int32_t runner );
+
 		// the demo whose player's robot practice waits for; 0 for none.
 		std::int64_t practice_waiting( ) const noexcept {
 			return m_practice_demo;
@@ -271,19 +278,42 @@ namespace p2sr::cm {
 		chamber_list_t take_watch_list( ) noexcept {
 			const chamber_list_t list = m_watch_list;
 			m_watch_list              = chamber_list_t::browser;
+
 			return list;
 		}
 
 	private:
-		void          publish( );
-		void          publish_rows( );
-		void          notice( const char* text );
-		void          resume( );
-		void          move_column( std::int32_t step );
-		void          step( std::int32_t step );
-		void          act_on_column( std::int32_t runner = -1 );
-		void          build_levels( );
-		void          build_board( bool refresh = false );
+		// the data model (cm_finish_bind.cpp).
+		bool bind_model( );
+		void bind_columns( model_binder_t& bind );
+		void bind_finish( model_binder_t& bind );
+		void bind_events( model_binder_t& bind );
+
+		static bool fill_dropdown( void* context, std::int32_t owner, Dropdown& list );
+		static void pick_dropdown( void* context, std::int32_t owner, std::size_t index );
+
+		// open( )'s steps.
+		void show_finish( const finish_view_t& view, bool can_watch );
+		void read_comparison( );
+		void read_board_start( );
+
+		void publish( );
+		void publish_rows( );
+		void notice( const char* text );
+		void resume( );
+		void move_column( std::int32_t step );
+		void step( std::int32_t step );
+		void act_on_column( std::int32_t runner = -1 );
+		void build_levels( );
+		void build_board( bool refresh = false );
+		void show_splits( );
+
+		// the board of the chamber the cursor is on; null when it has none to
+		// show, and m_board_note says why.
+		const std::vector< leaderboard::board_entry_t >* board_entries( );
+
+		// the board's places, the PB and the WR on it.
+		void          read_board( const std::vector< leaderboard::board_entry_t >& entries );
 		void          show_window( std::int32_t first );
 		void          focus_place( std::int32_t index, bool nearest );
 		void          show_avatars( );
@@ -292,6 +322,7 @@ namespace p2sr::cm {
 		void          build_spark( const cm_map_t& map );
 		void          compare_splits( );
 		void          refresh_boards( );
+
 		// a board place's row while bound; null outside the window.
 		const finish_board_row_t* bound_place( std::int32_t place ) const noexcept;
 		void                      start_practice( std::int64_t demo );

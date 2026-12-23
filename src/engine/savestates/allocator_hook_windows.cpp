@@ -20,17 +20,20 @@ namespace p2sr::savestates::allocator_hook {
 
 	namespace {
 
-		using alloc_fn_t              = void*(P2SR_THISCALL*)( void* self, std::size_t size );
-		using alloc_debug_fn_t        = void*(P2SR_THISCALL*)( void* self, std::size_t size, const char* file, int line );
-		using realloc_fn_t            = void*(P2SR_THISCALL*)( void* self, void* pointer, std::size_t size );
-		using realloc_debug_fn_t      = void*(P2SR_THISCALL*)( void* self, void* pointer, std::size_t size, const char* file, int line );
-		using free_fn_t               = void( P2SR_THISCALL* )( void* self, void* pointer );
-		using free_debug_fn_t         = void( P2SR_THISCALL* )( void* self, void* pointer, const char* file, int line );
-		using expand_fn_t             = void*(P2SR_THISCALL*)( void* self, void* pointer, std::size_t size );
-		using expand_debug_fn_t       = void*(P2SR_THISCALL*)( void* self, void* pointer, std::size_t size, const char* file, int line );
-		using get_size_fn_t           = std::size_t( P2SR_THISCALL* )( void* self, void* pointer );
-		using region_alloc_fn_t       = void*(P2SR_THISCALL*)( void* self, int region, std::size_t size );
-		using region_alloc_debug_fn_t = void*(P2SR_THISCALL*)( void* self, int region, std::size_t size, const char* file, int line );
+		using alloc_fn_t         = void*(P2SR_THISCALL*)( void* self, std::size_t size );
+		using alloc_debug_fn_t   = void*(P2SR_THISCALL*)( void* self, std::size_t size, const char* file, int line );
+		using realloc_fn_t       = void*(P2SR_THISCALL*)( void* self, void* pointer, std::size_t size );
+		using realloc_debug_fn_t = void*(P2SR_THISCALL*)( void* self, void* pointer, std::size_t size, const char* file,
+		                                                  int line );
+		using free_fn_t          = void( P2SR_THISCALL* )( void* self, void* pointer );
+		using free_debug_fn_t    = void( P2SR_THISCALL* )( void* self, void* pointer, const char* file, int line );
+		using expand_fn_t        = void*(P2SR_THISCALL*)( void* self, void* pointer, std::size_t size );
+		using expand_debug_fn_t  = void*(P2SR_THISCALL*)( void* self, void* pointer, std::size_t size, const char* file,
+                                                         int line );
+		using get_size_fn_t      = std::size_t( P2SR_THISCALL* )( void* self, void* pointer );
+		using region_alloc_fn_t  = void*(P2SR_THISCALL*)( void* self, int region, std::size_t size );
+		using region_alloc_debug_fn_t = void*(P2SR_THISCALL*)( void* self, int region, std::size_t size,
+		                                                       const char* file, int line );
 		using key_values_alloc_fn_t   = void*(P2SR_THISCALL*)( void* self, int size );
 		using key_values_free_fn_t    = void( P2SR_THISCALL* )( void* self, void* pointer );
 
@@ -67,7 +70,8 @@ namespace p2sr::savestates::allocator_hook {
 
 		bool readable_code( std::uintptr_t address ) noexcept {
 			os::pages_t pages{ };
-			return os::query_pages( reinterpret_cast< const void* >( address ), pages ) && pages.m_image && pages.m_state == os::page_state_t::committed;
+			return os::query_pages( reinterpret_cast< const void* >( address ), pages ) && pages.m_image &&
+			       pages.m_state == os::page_state_t::committed;
 		}
 
 		P2SR_NOINLINE bool crt_thread_data( std::size_t size ) noexcept {
@@ -76,23 +80,29 @@ namespace p2sr::savestates::allocator_hook {
 
 			std::uintptr_t marker{ };
 			const auto*    stack = &marker;
+
 			for( int index = 0; index < 64; ++index ) {
 				const std::uintptr_t value = stack[ index ];
+
 				// the arguments first: the OS is asked about a return address
 				// only there. the game's own 0x214-byte blocks (15 for each
 				// portal placed on a moving panel) then cost nothing, where
 				// asking about every value cost up to 45 ms: the OS measures
 				// the whole run of pages around an address, the arena's or a
 				// module's code (#845).
-				if( value < 0x10000 || stack[ index + 1 ] != 1 || stack[ index + 2 ] != thread_data_size || !readable_code( value - 12 ) || !readable_code( value - 1 ) )
+				if( value < 0x10000 || stack[ index + 1 ] != 1 || stack[ index + 2 ] != thread_data_size ||
+				    !readable_code( value - 12 ) || !readable_code( value - 1 ) )
 					continue;
 
 				const auto*   code = reinterpret_cast< const std::uint8_t* >( value );
 				std::uint32_t pushed{ };
 				std::memcpy( &pushed, code - 11, sizeof( pushed ) );
-				if( code[ -5 ] == 0xe8 && code[ -7 ] == 0x6a && code[ -6 ] == 0x01 && code[ -12 ] == 0x68 && pushed == thread_data_push )
+
+				if( code[ -5 ] == 0xe8 && code[ -7 ] == 0x6a && code[ -6 ] == 0x01 && code[ -12 ] == 0x68 &&
+				    pushed == thread_data_push )
 					return true;
 			}
+
 			return false;
 		}
 
@@ -103,7 +113,9 @@ namespace p2sr::savestates::allocator_hook {
 
 			void* block = arena::allocate( size );
 			if( !block )
-				g_overflow.store( true, std::memory_order_relaxed );  // full: tier0's heap takes it, and the savestates may miss it
+				g_overflow.store(
+				    true, std::memory_order_relaxed );  // full: tier0's heap takes it, and the savestates may miss it
+
 			return block;
 		}
 
@@ -114,14 +126,15 @@ namespace p2sr::savestates::allocator_hook {
 				std::memcpy( moved, pointer, old < size ? old : size );
 				arena::free( pointer );
 			}
+
 			return moved;
 		}
 
-		void* reallocate( void* self, void* pointer, std::size_t size, const char* file, int line, bool debug ) noexcept {
+		void* reallocate( void* self, void* pointer, std::size_t size, const char* file, int line,
+		                  bool debug ) noexcept {
 			if( !pointer ) {
 				void* block = arena_allocate( size );
-				return block ? block : debug ? g_alloc_debug( self, size, file, line )
-				                             : g_alloc( self, size );
+				return block ? block : debug ? g_alloc_debug( self, size, file, line ) : g_alloc( self, size );
 			}
 
 			if( arena::contains( pointer ) ) {
@@ -144,6 +157,7 @@ namespace p2sr::savestates::allocator_hook {
 					const std::size_t old = g_get_size( self, pointer );
 					std::memcpy( block, pointer, old < size ? old : size );
 					g_free( self, pointer );
+
 					return block;
 				}
 			}
@@ -157,7 +171,8 @@ namespace p2sr::savestates::allocator_hook {
 				return block ? block : g_alloc( self, size );
 			}
 
-			static void* P2SR_THISCALL_HOOK AllocDebug( void* self P2SR_EDX, std::size_t size, const char* file, int line ) {
+			static void* P2SR_THISCALL_HOOK AllocDebug( void* self P2SR_EDX, std::size_t size, const char* file,
+			                                            int line ) {
 				void* block = arena_allocate( size );
 				return block ? block : g_alloc_debug( self, size, file, line );
 			}
@@ -167,7 +182,8 @@ namespace p2sr::savestates::allocator_hook {
 				return block ? block : g_region_alloc( self, region, size );
 			}
 
-			static void* P2SR_THISCALL_HOOK RegionAllocDebug( void* self P2SR_EDX, int region, std::size_t size, const char* file, int line ) {
+			static void* P2SR_THISCALL_HOOK RegionAllocDebug( void* self P2SR_EDX, int region, std::size_t size,
+			                                                  const char* file, int line ) {
 				void* block = arena_allocate( size );
 				return block ? block : g_region_alloc_debug( self, region, size, file, line );
 			}
@@ -176,7 +192,8 @@ namespace p2sr::savestates::allocator_hook {
 				return reallocate( self, pointer, size, nullptr, 0, false );
 			}
 
-			static void* P2SR_THISCALL_HOOK ReallocDebug( void* self P2SR_EDX, void* pointer, std::size_t size, const char* file, int line ) {
+			static void* P2SR_THISCALL_HOOK ReallocDebug( void* self P2SR_EDX, void* pointer, std::size_t size,
+			                                              const char* file, int line ) {
 				return reallocate( self, pointer, size, file, line, true );
 			}
 
@@ -199,12 +216,14 @@ namespace p2sr::savestates::allocator_hook {
 				return arena::contains( pointer ) ? nullptr : g_expand( self, pointer, size );
 			}
 
-			static void* P2SR_THISCALL_HOOK ExpandDebug( void* self P2SR_EDX, void* pointer, std::size_t size, const char* file, int line ) {
+			static void* P2SR_THISCALL_HOOK ExpandDebug( void* self P2SR_EDX, void* pointer, std::size_t size,
+			                                             const char* file, int line ) {
 				return arena::contains( pointer ) ? nullptr : g_expand_debug( self, pointer, size, file, line );
 			}
 
 			static std::size_t P2SR_THISCALL_HOOK GetSize( void* self P2SR_EDX, void* pointer ) {
-				return pointer && arena::contains( pointer ) ? arena::usable_size( pointer ) : g_get_size( self, pointer );
+				return pointer && arena::contains( pointer ) ? arena::usable_size( pointer )
+				                                             : g_get_size( self, pointer );
 			}
 
 			static void* P2SR_THISCALL_HOOK KeyValuesAlloc( void* self P2SR_EDX, int size ) {
@@ -234,7 +253,7 @@ namespace p2sr::savestates::allocator_hook {
 			return true;
 
 		const game::engine_signatures_t& signatures = game::portal2_engine_signatures( );
-		void** const                     vtable     = rtti::find_msvc_vtable( Module{ Address{ tier0 } }, signatures.mem_alloc_type );
+		void** const vtable = rtti::find_msvc_vtable( Module{ Address{ tier0 } }, signatures.mem_alloc_type );
 		if( !vtable ) {
 			std::snprintf( error, size, "tier0's allocator wasn't found" );
 			return false;
@@ -245,22 +264,37 @@ namespace p2sr::savestates::allocator_hook {
 		// by the bytes of arguments they pop, which catches a changed layout
 		// before anything is written.
 		const slot_t slots[]{
-		    { signatures.mem_alloc_get_size_slot, 4, reinterpret_cast< void* >( &hooks_t::GetSize ), reinterpret_cast< void** >( &g_get_size ) },
-		    { signatures.mem_alloc_free_slot, 4, reinterpret_cast< void* >( &hooks_t::Free ), reinterpret_cast< void** >( &g_free ) },
-		    { signatures.mem_alloc_free_debug_slot, 0xc, reinterpret_cast< void* >( &hooks_t::FreeDebug ), reinterpret_cast< void** >( &g_free_debug ) },
-		    { signatures.mem_alloc_realloc_slot, 8, reinterpret_cast< void* >( &hooks_t::Realloc ), reinterpret_cast< void** >( &g_realloc ) },
-		    { signatures.mem_alloc_realloc_debug_slot, 0x10, reinterpret_cast< void* >( &hooks_t::ReallocDebug ), reinterpret_cast< void** >( &g_realloc_debug ) },
-		    { signatures.mem_alloc_expand_slot, -2, reinterpret_cast< void* >( &hooks_t::Expand ), reinterpret_cast< void** >( &g_expand ) },
-		    { signatures.mem_alloc_expand_debug_slot, -2, reinterpret_cast< void* >( &hooks_t::ExpandDebug ), reinterpret_cast< void** >( &g_expand_debug ) },
-		    { signatures.mem_alloc_alloc_slot, 4, reinterpret_cast< void* >( &hooks_t::Alloc ), reinterpret_cast< void** >( &g_alloc ) },
-		    { signatures.mem_alloc_alloc_debug_slot, 0xc, reinterpret_cast< void* >( &hooks_t::AllocDebug ), reinterpret_cast< void** >( &g_alloc_debug ) },
-		    { signatures.mem_alloc_region_alloc_slot, 8, reinterpret_cast< void* >( &hooks_t::RegionAlloc ), reinterpret_cast< void** >( &g_region_alloc ) },
-		    { signatures.mem_alloc_region_alloc_debug_slot, 0x10, reinterpret_cast< void* >( &hooks_t::RegionAllocDebug ), reinterpret_cast< void** >( &g_region_alloc_debug ) },
+		    { signatures.mem_alloc_get_size_slot, 4, reinterpret_cast< void* >( &hooks_t::GetSize ),
+		      reinterpret_cast< void** >( &g_get_size ) },
+		    { signatures.mem_alloc_free_slot, 4, reinterpret_cast< void* >( &hooks_t::Free ),
+		      reinterpret_cast< void** >( &g_free ) },
+		    { signatures.mem_alloc_free_debug_slot, 0xc, reinterpret_cast< void* >( &hooks_t::FreeDebug ),
+		      reinterpret_cast< void** >( &g_free_debug ) },
+		    { signatures.mem_alloc_realloc_slot, 8, reinterpret_cast< void* >( &hooks_t::Realloc ),
+		      reinterpret_cast< void** >( &g_realloc ) },
+		    { signatures.mem_alloc_realloc_debug_slot, 0x10, reinterpret_cast< void* >( &hooks_t::ReallocDebug ),
+		      reinterpret_cast< void** >( &g_realloc_debug ) },
+		    { signatures.mem_alloc_expand_slot, -2, reinterpret_cast< void* >( &hooks_t::Expand ),
+		      reinterpret_cast< void** >( &g_expand ) },
+		    { signatures.mem_alloc_expand_debug_slot, -2, reinterpret_cast< void* >( &hooks_t::ExpandDebug ),
+		      reinterpret_cast< void** >( &g_expand_debug ) },
+		    { signatures.mem_alloc_alloc_slot, 4, reinterpret_cast< void* >( &hooks_t::Alloc ),
+		      reinterpret_cast< void** >( &g_alloc ) },
+		    { signatures.mem_alloc_alloc_debug_slot, 0xc, reinterpret_cast< void* >( &hooks_t::AllocDebug ),
+		      reinterpret_cast< void** >( &g_alloc_debug ) },
+		    { signatures.mem_alloc_region_alloc_slot, 8, reinterpret_cast< void* >( &hooks_t::RegionAlloc ),
+		      reinterpret_cast< void** >( &g_region_alloc ) },
+		    { signatures.mem_alloc_region_alloc_debug_slot, 0x10,
+		      reinterpret_cast< void* >( &hooks_t::RegionAllocDebug ),
+		      reinterpret_cast< void** >( &g_region_alloc_debug ) },
 		};
+
 		for( const slot_t& slot : slots ) {
 			// Expand has no fixed check: its debug overload just returns null.
 			if( slot.m_popped >= 0 && x86::popped_bytes( vtable[ slot.m_slot ] ) != slot.m_popped ) {
-				std::snprintf( error, size, "tier0's allocator slot %u isn't the expected function", static_cast< unsigned >( slot.m_slot ) );
+				std::snprintf( error, size, "tier0's allocator slot %u isn't the expected function",
+				               static_cast< unsigned >( slot.m_slot ) );
+
 				return false;
 			}
 		}
@@ -269,6 +303,7 @@ namespace p2sr::savestates::allocator_hook {
 		std::size_t reserve = arena_reserve;
 		while( reserve >= ( 256u << 20 ) && !arena::initialize( reserve ) )
 			reserve -= 128u << 20;
+
 		if( reserve < ( 256u << 20 ) ) {
 			std::snprintf( error, size, "the arena's address space couldn't be reserved" );
 			return false;
@@ -276,13 +311,17 @@ namespace p2sr::savestates::allocator_hook {
 
 		for( const slot_t& slot : slots )
 			*slot.m_original = vtable[ slot.m_slot ];
+
 		g_routing.store( true );
+
 		for( const slot_t& slot : slots ) {
 			// a slot patched halfway leaves the rest on tier0, which still
 			// takes and frees its own blocks: the arena just isn't complete.
 			if( !patch_slot( &vtable[ slot.m_slot ], slot.m_replacement, nullptr ) ) {
 				g_overflow.store( true );
-				std::snprintf( error, size, "tier0's allocator slot %u couldn't be patched", static_cast< unsigned >( slot.m_slot ) );
+				std::snprintf( error, size, "tier0's allocator slot %u couldn't be patched",
+				               static_cast< unsigned >( slot.m_slot ) );
+
 				return false;
 			}
 		}
@@ -293,20 +332,25 @@ namespace p2sr::savestates::allocator_hook {
 
 	bool check_table( std::uintptr_t tier0, std::size_t& checked, std::size_t& foreign ) {
 		checked = foreign = 0;
+
 		if( !tier0 )
 			return false;
 
 		const game::engine_signatures_t& signatures = game::portal2_engine_signatures( );
 		const Module                     module{ Address{ tier0 } };
-		void** const                     vtable = rtti::find_msvc_vtable( module, signatures.mem_alloc_type );
+
+		void** const vtable = rtti::find_msvc_vtable( module, signatures.mem_alloc_type );
 		if( !vtable )
 			return false;
 
-		for( const std::size_t slot : { signatures.mem_alloc_get_size_slot, signatures.mem_alloc_free_slot, signatures.mem_alloc_free_debug_slot, signatures.mem_alloc_realloc_slot,
-		                                signatures.mem_alloc_realloc_debug_slot, signatures.mem_alloc_expand_slot, signatures.mem_alloc_expand_debug_slot,
-		                                signatures.mem_alloc_alloc_slot, signatures.mem_alloc_alloc_debug_slot, signatures.mem_alloc_region_alloc_slot,
-		                                signatures.mem_alloc_region_alloc_debug_slot } ) {
+		for( const std::size_t slot :
+		     { signatures.mem_alloc_get_size_slot, signatures.mem_alloc_free_slot, signatures.mem_alloc_free_debug_slot,
+		       signatures.mem_alloc_realloc_slot, signatures.mem_alloc_realloc_debug_slot,
+		       signatures.mem_alloc_expand_slot, signatures.mem_alloc_expand_debug_slot,
+		       signatures.mem_alloc_alloc_slot, signatures.mem_alloc_alloc_debug_slot,
+		       signatures.mem_alloc_region_alloc_slot, signatures.mem_alloc_region_alloc_debug_slot } ) {
 			++checked;
+
 			if( !module.contains( Address{ vtable[ slot ] } ) )
 				++foreign;
 		}
@@ -320,8 +364,10 @@ namespace p2sr::savestates::allocator_hook {
 
 		const game::engine_signatures_t& signatures = game::portal2_engine_signatures( );
 		using key_values_system_fn_t                = void*(P2SR_CDECL*)( );
-		const auto system                           = reinterpret_cast< key_values_system_fn_t >( os::module_export( vstdlib, signatures.key_values_system_export ) );
-		void*      object                           = system ? system( ) : nullptr;
+		const auto system                           = reinterpret_cast< key_values_system_fn_t >(
+            os::module_export( vstdlib, signatures.key_values_system_export ) );
+
+		void* object = system ? system( ) : nullptr;
 		if( !object )
 			return false;
 
@@ -329,7 +375,8 @@ namespace p2sr::savestates::allocator_hook {
 		// vtable pointer isn't set, so both slots must point into vstdlib.
 		const Module module{ Address{ vstdlib } };
 		void** const vtable = *static_cast< void*** >( object );
-		if( !module.contains( Address{ vtable } ) || !module.contains( Address{ vtable[ signatures.key_values_alloc_slot ] } ) ||
+		if( !module.contains( Address{ vtable } ) ||
+		    !module.contains( Address{ vtable[ signatures.key_values_alloc_slot ] } ) ||
 		    !module.contains( Address{ vtable[ signatures.key_values_free_slot ] } ) )
 			return false;
 
@@ -342,9 +389,11 @@ namespace p2sr::savestates::allocator_hook {
 		tried              = true;
 		g_key_values_alloc = reinterpret_cast< key_values_alloc_fn_t >( vtable[ signatures.key_values_alloc_slot ] );
 		g_key_values_free  = reinterpret_cast< key_values_free_fn_t >( vtable[ signatures.key_values_free_slot ] );
-		g_key_values_installed =
-		    patch_slot( &vtable[ signatures.key_values_free_slot ], reinterpret_cast< void* >( &hooks_t::KeyValuesFree ), nullptr ) &&
-		    patch_slot( &vtable[ signatures.key_values_alloc_slot ], reinterpret_cast< void* >( &hooks_t::KeyValuesAlloc ), nullptr );
+		g_key_values_installed = patch_slot( &vtable[ signatures.key_values_free_slot ],
+		                                     reinterpret_cast< void* >( &hooks_t::KeyValuesFree ), nullptr ) &&
+		                         patch_slot( &vtable[ signatures.key_values_alloc_slot ],
+		                                     reinterpret_cast< void* >( &hooks_t::KeyValuesAlloc ), nullptr );
+
 		return g_key_values_installed;
 	}
 

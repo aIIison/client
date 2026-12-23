@@ -7,11 +7,11 @@
 		from features/boards: a bar at the bottom while a demo plays, the
 		demo itself showing through the rest of the screen. segments are the
 		seek bar's clickable steps; played marks the ones behind the position.
-		With the bar or the whole demo UI hidden nothing is left on screen
-		(#948); its key brings it back where it was. asking: Escape or Stop
-		asked "Leave the demo?" (#1401), over the paused demo, whatever the
+		With the bar or the whole demo UI hidden nothing is left on screen;
+		its key brings it back where it was. asking: Escape or Stop
+		asked "Leave the demo?", over the paused demo, whatever the
 		bar does; Leave stops it, Keep watching plays on. has_list: the demo
-		plays in a fullgame run's list (#1486): Previous, Next and Maps show,
+		plays in a fullgame run's list: Previous, Next and Maps show,
 		and maps_shown opens the map selector over the bar, its rows a map
 		each with its split, and its demos under it when it has several.
 	-->

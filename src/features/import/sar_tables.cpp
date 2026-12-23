@@ -12,13 +12,16 @@ namespace p2sr::sar_import {
 		// the name itself, else the longest prefix that covers it.
 		const sar_cvar_t* best   = nullptr;
 		std::size_t       length = 0;
+
 		for( const sar_cvar_t& row : sar_cvars ) {
 			const std::size_t size = std::strlen( row.m_cvar );
 			if( row.m_cvar[ size - 1 ] != '*' ) {
 				if( equal_without_case( name, row.m_cvar ) )
 					return &row;
+
 				continue;
 			}
+
 			if( size - 1 > length && starts_without_case( name.c_str( ), row.m_cvar, size - 1 ) ) {
 				best   = &row;
 				length = size - 1;
@@ -31,40 +34,48 @@ namespace p2sr::sar_import {
 	bool sar_cvar_value( const sar_cvar_t& row, const std::string& value, const row_range_t& range, std::string& out ) {
 		double     number{ };
 		const bool numeric = parse_decimal( value, number );
+
 		switch( row.m_map ) {
 		case value_map_t::toggle:
 			if( !numeric )
 				return false;
+
 			out = number != 0.0 ? "1" : "0";
 			return true;
 
 		case value_map_t::positive:
 			if( !numeric || number < 0.0 )
 				return false;
+
 			out = number > 0.0 ? "1" : "0";
 			return true;
 
 		case value_map_t::fast_load:
 			out = equal_without_case( value, "none" ) || ( numeric && number == 0.0 ) ? "0" : "1";
+
 			return true;
 
 		case value_map_t::positive_number:
 			if( !numeric || number <= 0.0 )
 				return false;
+
 			number = std::clamp( number, range.m_minimum, range.m_maximum );
 			out    = settings::value_text( range.m_whole ? std::round( number ) : number );
+
 			return true;
 
 		case value_map_t::choice:
 			for( std::size_t index = 0; index < row.m_value_count; ++index ) {
 				const sar_value_t& pair = row.m_values[ index ];
 				double             listed{ };
+
 				if( equal_without_case( value, pair.m_sar ) ||
 				    ( numeric && parse_decimal( pair.m_sar, listed ) && listed == number ) ) {
 					out = pair.m_row;
 					return true;
 				}
 			}
+
 			return false;
 
 		case value_map_t::skip:

@@ -21,6 +21,7 @@ namespace p2sr::sandbox {
 			game.m_development_build  = development_build;
 			game.m_instant_savestates = state == "all" || state == "instant";
 			game.m_restart_possible   = true;
+
 			return run_mode::make_badge( mode, values, available, mods, modpacks, game );
 		}
 	}
@@ -80,10 +81,13 @@ namespace p2sr::sandbox {
 
 		copy_text( m_state.m_map, swap.empty( ) ? "sp_a1_intro2" : "mp_coop_doors" );
 		m_state.m_challenge_mode = true;
+
 		if( !swap.empty( ) )
 			m_state.m_coop_role = coop_role_t::host;
+
 		m_badge = badge.empty( ) && preflight ? "all" : badge;
 		m_mode  = sample_mode( m_badge );
+
 		// the --badge state is the setup the pre-run check reads and fixes:
 		// "all" has something on every line.
 		const bool all      = m_badge == "all";
@@ -101,18 +105,22 @@ namespace p2sr::sandbox {
             say( context, "The game would unpause now (gameui_hide)" );
             return true;
 		};
+
 		actions.m_restart = []( void* context ) {
 			say( context, "The game would unpause and restart the chamber now" );
 			return true;
 		};
+
 		actions.m_settings = []( void* context ) {
 			say( context, "The settings screen would open over the menu" );
 			return true;
 		};
+
 		actions.m_exit = []( void* context ) {
 			say( context, "The game would leave the map for the main menu now" );
 			return true;
 		};
+
 		actions.m_quit     = []( void* context ) { say( context, "The game would quit now" ); };
 		actions.m_set_mode = []( void* context, run_mode_t mode ) {
 			auto& sample  = *static_cast< SamplePause* >( context );
@@ -121,30 +129,37 @@ namespace p2sr::sandbox {
 			    mode_changed_event_t{ mode, mode == run_mode_t::run ? run_mode_t::practice : run_mode_t::run } );
 			sample.show_badge( );
 		};
+
 		// a chamber attempt runs in Run mode, so leaving it asks first.
 		actions.m_run_going = []( void* context ) {
 			return static_cast< const SamplePause* >( context )->m_mode == run_mode_t::run;
 		};
+
 		actions.m_session_settings = []( void* context ) {
 			say( context, "The Session settings panel would open over the menu" );
 			return true;
 		};
+
 		actions.m_load_chamber = []( void* context, const char* map ) {
 			char text[ 96 ];
 			std::snprintf( text, sizeof( text ), "The game would load %s in this session now", map );
 			say( context, text );
+
 			return true;
 		};
+
 		if( !swap.empty( ) ) {
 			start_swap( swap == "swap" );
 			actions.m_swap_view = []( void* context, coop::swap_view_t& view ) {
 				static_cast< SamplePause* >( context )->m_swap.view( view );
 			};
+
 			actions.m_swap = []( void* context ) {
 				say( context, "Your partner would be asked to press Swap host too" );
 				return true;
 			};
 		}
+
 		pause::PauseScreen::sources_t sources{ };
 		sources.m_ui              = &m_ui;
 		sources.m_events          = &m_events;
@@ -154,13 +169,16 @@ namespace p2sr::sandbox {
 		sources.m_config          = &m_chambers.config( );
 		sources.m_chamber_actions = m_chambers.actions( );
 		sources.m_invite_card     = &m_invite;
+
 		if( invite )
 			sample_invite( m_invite );
+
 		if( !m_screen.install( sources ) || !start_preflight( ) )
 			return false;
 
 		if( m_mode == run_mode_t::practice )
 			m_events.dispatch( mode_changed_event_t{ run_mode_t::practice, run_mode_t::run } );
+
 		show_badge( );
 
 		return m_screen.open( ) && ( !preflight || m_preflight.open( ) );
@@ -183,13 +201,16 @@ namespace p2sr::sandbox {
             setup.m_badge      = setup_badge( sample.m_mode, sample.m_values, sample.m_mods, sample.m_modpacks,
 			                                     sample.m_cheats, sample.m_plugins, sample.m_development_build,
 			                                     sample.m_badge );
-            setup.m_mode       = sample.m_mode;
-            setup.m_values     = sample.m_values;
+
+            setup.m_mode   = sample.m_mode;
+            setup.m_values = sample.m_values;
             setup.m_available.fill( true );
             setup.m_mods_next_off = sample.m_mods_off;
 		};
+
 		actions.m_fix = []( void* context, preflight::fix_t fix, feature_t ) {
 			auto& sample = *static_cast< SamplePause* >( context );
+
 			switch( fix ) {
 			case preflight::fix_t::run_mode:
 				sample.m_mode = run_mode_t::run;
@@ -217,23 +238,29 @@ namespace p2sr::sandbox {
 			default:
 				return false;
 			}
+
 			sample.show_badge( );
 			return true;
 		};
+
 		actions.m_paused = []( void* context ) {
 			return static_cast< const SamplePause* >( context )->m_screen.showing( );
 		};
+
 		g_badge_click = { []( void* context ) { return static_cast< SamplePause* >( context )->m_preflight.open( ); },
 		                  this };
+
 		return m_preflight.install( { &m_ui, &m_events, &m_state, actions } );
 	}
 
 	void SamplePause::frame( ) {
 		m_events.dispatch( frame_event_t{ 0, 0.0f, &m_state } );
+
 		if( m_screen.showing( ) ) {
 			m_closed_frames = 0;
 			return;
 		}
+
 		if( ++m_closed_frames >= reopen_frames )
 			m_screen.open( );
 	}

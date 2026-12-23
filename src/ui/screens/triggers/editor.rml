@@ -9,17 +9,17 @@
 		data model from features/triggers/trigger_tools. The game shows
 		through the left side: a press there picks a drag handle of the
 		selected zone, or selects the rule whose zone, map trigger or label is
-		there (#660), and moving the mouse drags a handle;
+		there, and moving the mouse drags a handle;
 		the zones themselves are drawn in the world by the overlay. The panel
 		on the right lists the rules and the selected one's controls; its
 		Inputs button opens the entity inputs that just fired in a panel of
-		their own beside it (#661). selected_action is action_t: 1 start,
-		3 split, 4 stop. Share opens the shared Share panel (share_panel.rml,
-		#616) over the world: export the set, or import one for this map.
+		their own beside it. selected_action is action_t: 1 start,
+		3 split, 4 stop. Share opens the shared Share panel (share_panel.rml)
+		over the world: export the set, or import one for this map.
 		The panel moves to the screen's other side (panel_left) and folds to
 		its title bar (collapsed), sliding and fading; Undo and Ctrl+Z take
 		back the last change, and Stop editing with unsaved changes asks
-		Save / Discard / Cancel in place of the buttons (stop_prompt, #874).
+		Save / Discard / Cancel in place of the buttons (stop_prompt).
 	-->
 	<style>
 		body {

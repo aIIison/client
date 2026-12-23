@@ -76,6 +76,6 @@ if ($failed) {
     Write-Host "user data kept in $data"
     exit 1
 }
-Remove-Item -LiteralPath $data -Recurse -Force -ErrorAction SilentlyContinue
+Remove-Item -LiteralPath $data -Recurse -Force -ErrorAction Continue
 Write-Host 'PASS'
 exit 0

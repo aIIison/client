@@ -15,6 +15,7 @@ namespace p2sr::os {
 			timespec   time{ };
 			time.tv_sec  = static_cast< time_t >( since / 1'000'000'000 );
 			time.tv_nsec = static_cast< long >( since % 1'000'000'000 );
+
 			return time;
 		}
 
@@ -44,9 +45,11 @@ namespace p2sr::os {
 		if( m_timer && wake > now ) {
 			const timespec time = monotonic_time( wake );
 			int            result{ };
+
 			do
 				result = clock_nanosleep( CLOCK_MONOTONIC, TIMER_ABSTIME, &time, nullptr );
 			while( result == EINTR );
+
 			if( result == 0 ) {
 				now = wait_clock_t::now( );
 				m_margin.observe( now > wake ? now - wake : wait_duration_t{ } );
@@ -69,6 +72,7 @@ namespace p2sr::os {
 		const auto        thread = static_cast< id_t >( syscall( SYS_gettid ) );
 		errno                    = 0;
 		priority.m_previous      = getpriority( PRIO_PROCESS, thread );
+
 		if( errno != 0 )
 			return priority;
 

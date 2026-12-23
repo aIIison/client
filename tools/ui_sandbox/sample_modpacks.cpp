@@ -15,10 +15,13 @@ namespace p2sr::sandbox {
 			static const std::string folder = [] {
 				std::error_code       error;
 				std::filesystem::path temp = std::filesystem::temp_directory_path( error );
+
 				if( error )
 					temp = ".";
+
 				return ( temp / "p2sr-sandbox" / "user data" ).u8string( );
 			}( );
+
 			return folder;
 		}
 
@@ -29,6 +32,7 @@ namespace p2sr::sandbox {
 			std::filesystem::create_directories( file.parent_path( ), error );
 			std::ofstream out( file, std::ios::binary );
 			out << text;
+
 			return static_cast< bool >( out );
 		}
 	}
@@ -54,6 +58,7 @@ namespace p2sr::sandbox {
 		    { "materials/models/weapons/v_portalgun.vmt", "\"VertexLitGeneric\" {}" },
 		    { "materials/models/weapons/v_portalgun.vtf", "texture" },
 		    { "models/weapons/v_portalgun.mdl", "model" } };
+
 		for( std::size_t index = 0; index < 3; ++index ) {
 			Blake3 hash;
 			hash.update( approved_files[ index ][ 1 ],
@@ -61,6 +66,7 @@ namespace p2sr::sandbox {
 			m_hashes[ index ]         = blake3_hex( hash.finish( ) );
 			m_approved_files[ index ] = { approved_files[ index ][ 0 ], m_hashes[ index ].c_str( ) };
 		}
+
 		m_approved[ 0 ] = { "HD portal gun", m_approved_files, 3 };
 
 		// the order Modpacks reads at install: three on, the last one off.
@@ -76,12 +82,15 @@ namespace p2sr::sandbox {
 		sources.m_mounts    = []( void* context ) -> AssetMounts* {
             return &static_cast< SampleModpacks* >( context )->m_mounts;
 		};
+
 		sources.m_context = this;
 		sources.m_changed = []( void* context ) { static_cast< SampleModpacks* >( context )->m_page.refresh( ); };
 		sources.m_changed_context = this;
 		sources.m_approved_list   = m_approved;
+
 		if( !m_modpacks.install( sources ) )
 			return false;
+
 		m_modpacks.set_approved_only( true );
 		m_modpacks.set_enabled( true );
 
@@ -90,6 +99,7 @@ namespace p2sr::sandbox {
 		page.m_settings   = &m_settings;
 		page.m_modpacks   = &m_modpacks;
 		page.m_off_reason = []( void* ) -> const char* { return nullptr; };
+
 		return m_page.install( page ) && m_settings.show( static_cast< std::int32_t >( m_settings.page_count( ) ) - 1 );
 	}
 

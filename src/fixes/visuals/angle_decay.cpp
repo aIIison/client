@@ -43,6 +43,7 @@ namespace p2sr {
 			const Address acos_call = acos_site ? acos_site.add( game->xref_apply_mouse_acos ) : Address{ };
 			if( !acos_call || !acos_call.call_target( ) || !build_thunk( ) )
 				return false;
+
 			m_acos_call = acos_call.as< std::uint8_t* >( );
 			std::memcpy( m_acos_original, m_acos_call, sizeof( m_acos_original ) );
 		}
@@ -54,11 +55,13 @@ namespace p2sr {
 		m_up_offset    = game->portal_local_up;
 		m_prologue     = game->apply_mouse_prologue;
 		m_min_pitch    = game->small_angle_decay_min_pitch;
+
 		// the input object only the test needs; the rows work without it.
 		const Address input = game->client_input ? modules.m_client.find( game->client_input ) : Address{ };
 		m_input             = input ? input.operand< void** >( game->xref_client_input ) : nullptr;
 		m_apply_mouse_slot  = game->apply_mouse_slot;
 		m_instance          = this;
+
 		return true;
 	}
 
@@ -79,31 +82,38 @@ namespace p2sr {
 		code.insert( code.end( ), call.begin( ), call.end( ) );
 		code.insert( code.end( ), { 0x83, 0xc4, 0x04, 0xc3 } );
 		std::memcpy( thunk, code.data( ), code.size( ) );
+
 		os::protection_t ignored{ };
 		if( call.empty( ) || !os::protect( thunk, size, os::protection_t::read_execute, &ignored ) ) {
 			os::free_pages( thunk, size );
 			return false;
 		}
+
 		os::flush_instruction_cache( thunk, size );
 
 		m_thunk      = thunk;
 		m_thunk_size = size;
+
 		return true;
 	}
 
 	void AngleDecay::remove( ) {
 		set_small_enabled( false );
+
 		// the thunk stays while another tool's later patch keeps ours in place.
 		const bool restored = m_acos_patch.remove( );
 		if( restored && m_thunk )
 			os::free_pages( m_thunk, m_thunk_size );
+
 		if( restored ) {
 			m_thunk      = nullptr;
 			m_thunk_size = 0;
 		}
+
 		m_function  = nullptr;
 		m_acos_call = nullptr;
 		m_input     = nullptr;
+
 		if( m_instance == this )
 			m_instance = nullptr;
 	}
@@ -114,6 +124,7 @@ namespace p2sr {
 
 		// one line each time the patch goes in or out; the game test reads it.
 		const std::vector< std::uint8_t > original( std::begin( m_acos_original ), std::end( m_acos_original ) );
+
 		if( !enabled && m_acos_patch.installed( ) && m_acos_patch.remove( ) )
 			console_detail( "[p2sr] no_minor_angle_decay: the view's arc cosine is the game's again\n" );
 		else if( enabled && !m_acos_patch.installed( ) && m_thunk &&
@@ -127,6 +138,7 @@ namespace p2sr {
 				m_original.store( nullptr, std::memory_order_release );
 				console_detail( "[p2sr] no_small_angle_decay: off\n" );
 			}
+
 			return;
 		}
 
@@ -151,6 +163,7 @@ namespace p2sr {
 
 		float up[ 3 ];
 		std::memcpy( up, local + m_up_offset, sizeof( up ) );
+
 		return up[ 2 ] == 1.0f;
 	}
 
@@ -166,16 +179,21 @@ namespace p2sr {
 		// smaller than this.
 		alignas( 16 ) std::uint8_t command[ 0x100 ]{ };
 		const auto                 apply = reinterpret_cast< apply_mouse_fn_t >( m_function );
+
 		for( int pass = 0; pass < passes; ++pass )
 			apply( input, 0, angles, command, 0.0f, mouse_y );
+
 		return true;
 	}
+
 	void P2SR_THISCALL_HOOK AngleDecay::ApplyMouse( void* input P2SR_EDX, int slot, float* angles, void* command,
 	                                                float mouse_x, float mouse_y ) {
 		const apply_mouse_fn_t original = m_original.load( std::memory_order_acquire );
 		AngleDecay* const      self     = m_instance;
+
 		if( !original )
 			return;
+
 		if( !self || !angles ) {
 			original( input, slot, angles, command, mouse_x, mouse_y );
 			return;

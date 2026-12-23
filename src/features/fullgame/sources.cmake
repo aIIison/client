@@ -8,4 +8,5 @@ list(APPEND P2SR_LIBRARY_SOURCES
   src/features/fullgame/fullgame_hud.cpp
   src/features/fullgame/fullgame_board.cpp
   src/features/fullgame/fullgame_screen.cpp
+  src/features/fullgame/fullgame_screen_board.cpp
 )

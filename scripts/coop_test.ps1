@@ -146,7 +146,7 @@ function Invoke-CoopRun($Sides) {
                 Write-Host "$($side.Name):"
                 Get-Content -LiteralPath $side.Log | ForEach-Object { Write-Host "  $_" }
             }
-            if ($KeepData) { Write-Host "$($side.Name) user data kept in $($side.Data)" } else { Remove-Item -LiteralPath $side.Data -Recurse -Force -ErrorAction SilentlyContinue }
+            if ($KeepData) { Write-Host "$($side.Name) user data kept in $($side.Data)" } else { Remove-Item -LiteralPath $side.Data -Recurse -Force -ErrorAction Continue }
         }
     }
 }

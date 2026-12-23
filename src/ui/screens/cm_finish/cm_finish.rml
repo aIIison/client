@@ -118,7 +118,7 @@
 		.board-tool.active { background-color: #5B9DFF20; color: #78AFFF; }
 		.board .table { gap: 0dp; }
 		/* the Splits tab's rows are the theme's table rows, like the lists
-		   beside them, with the timer's split cells in them (#1211). */
+		   beside them, with the timer's split cells in them. */
 		.finish-splits .table-row, .finish-splits .table-head { gap: 10dp; }
 		.finish-splits .split-name { font-size: 16dp; color: #ECEDEF; }
 		.finish-splits .split-time, .finish-splits .split-delta { font-size: 15dp; }
@@ -287,7 +287,7 @@
 							<span class="split-time target page-turn" data-class-turned="compare_turned" data-class-empty="!split.compared">{{ split.compare }}</span>
 							<span class="split-delta page-turn" data-class-turned="compare_turned" data-class-ahead="split.ahead" data-class-behind="split.behind" data-class-gold="split.gold">{{ split.delta }}</span>
 						</div>
-						<!-- with a recorded partner (#1429): what it waited for, in
+						<!-- with a recorded partner: what it waited for, in
 						     order, when each wait was over and how long it was. -->
 						<div class="table-head partner-head swap" data-class-hidden="waits.size == 0" data-class-after-splits="splits.size > 0"><span class="col-name">Partner's wait</span><span class="column-head">Time</span><span class="column-head"/><span class="column-head">Waited</span></div>
 						<div class="table-row" data-for="wait : waits">

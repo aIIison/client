@@ -9,7 +9,7 @@ namespace p2sr {
 	inline constexpr const char* store_file_name{ "history.db" };
 
 	// the schema version a store is migrated to when it opens. every version
-	// has one forward migration in store.cpp; a file from a newer client is
+	// has one forward migration in store_database.cpp; a file from a newer client is
 	// never touched.
 	inline constexpr std::uint32_t store_schema_version{ 5 };
 

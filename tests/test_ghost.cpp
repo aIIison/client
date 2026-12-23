@@ -44,6 +44,7 @@ namespace p2sr::tests {
 			ghost_header_t                read{ };
 			std::vector< sample_t >       samples;
 			std::string                   error;
+
 			if( !read_ghost( bytes, read, samples, error ) || std::strcmp( read.m_map, "sp_a1_intro3" ) != 0 ||
 			    std::strcmp( read.m_category, "cm" ) != 0 || read.m_ticks != 600 ||
 			    !near( read.m_interval_per_tick, 1.0f / 60.0f ) || read.m_source != ghost_source_t::attempt ||
@@ -56,13 +57,17 @@ namespace p2sr::tests {
 			std::vector< sample_t > moves = line;
 			moves[ 1 ].m_ducked           = true;
 			moves[ 2 ].m_airborne         = true;
-			std::string old               = write_ghost( header, moves.data( ), moves.size( ) );
+
+			std::string old = write_ghost( header, moves.data( ), moves.size( ) );
 			if( !read_ghost( old, read, samples, error ) || samples[ 0 ].m_ducked || !samples[ 1 ].m_ducked ||
 			    samples[ 1 ].m_airborne || !samples[ 2 ].m_airborne )
 				return false;
+
 			old[ 8 ] = 1;
+
 			for( std::size_t sample = moves.size( ); sample > 0; --sample )
 				old.erase( old.size( ) - ( moves.size( ) - sample ) * 28 - 4, 4 );
+
 			if( !read_ghost( old, read, samples, error ) || samples.size( ) != 4 || samples[ 1 ].m_ducked ||
 			    !near( samples[ 3 ].m_position.m_z, 5.0f ) )
 				return false;
@@ -71,9 +76,11 @@ namespace p2sr::tests {
 			std::string newer     = bytes;
 			newer[ 8 ]            = 3;
 			std::string backwards = write_ghost( header, std::vector< sample_t >{ line[ 1 ], line[ 0 ] }.data( ), 2 );
+
 			for( const std::string& bad : { std::string{ "P2SRGHST" }, bytes.substr( 0, bytes.size( ) - 1 ),
 			                                std::string{ "NOTAGHOSTFILE" } + bytes, newer, backwards } ) {
 				error.clear( );
+
 				if( read_ghost( bad, read, samples, error ) || error.empty( ) || !samples.empty( ) )
 					return false;
 			}
@@ -97,13 +104,17 @@ namespace p2sr::tests {
 			if( !at( 1.0 ) || !near( position.m_x, 10.0f ) ||
 			    !near( angles.m_y, 180.0f ) )  // halfway from 170 to -170 the short way
 				return false;
+
 			if( !at( 1.0 ) || !near( position.m_x, 10.0f ) )  // a repeated tick
 				return false;
+
 			if( !at( 6.5 ) || !near( position.m_x, 65.0f ) || !near( position.m_z, 2.5f ) ||
 			    cursor != 2 )  // a skip past samples
 				return false;
+
 			if( !at( 2.0 ) || !near( position.m_x, 20.0f ) || cursor != 1 )  // a jump back
 				return false;
+
 			if( !at( -5.0 ) || !near( position.m_x, 0.0f ) || !at( 400.0 ) ||
 			    !near( position.m_x, 100.0f ) )  // before the start, after the end
 				return false;
@@ -118,6 +129,7 @@ namespace p2sr::tests {
 		struct rig_t {
 			Events m_events;
 			Store  m_store;
+
 			// a WorldDraw is too big for a test's stack. Before the ghost:
 			// the ghost clears its shapes off it when it goes.
 			std::unique_ptr< WorldDraw > m_draw{ std::make_unique< WorldDraw >( ) };
@@ -142,6 +154,7 @@ namespace p2sr::tests {
 				const bool ok             = m_store.open( folder ) && m_timer.install( timer_sources ) &&
 				                m_ghost.install( sources );
 				m_ghost.set_enabled( true );
+
 				return ok;
 			}
 
@@ -169,15 +182,18 @@ namespace p2sr::tests {
 			// path would be inside the player's view and drawn faded out).
 			void attempt( std::int32_t start, std::int32_t length, bool finished, float side = 0.0f ) {
 				m_events.dispatch( cm_timer_start_event_t{ start } );
+
 				for( std::int32_t tick = start; tick <= start + length; ++tick ) {
 					m_state.m_tick                  = tick;
 					m_state.m_player.m_position.m_x = static_cast< float >( tick - start );
 					m_state.m_player.m_position.m_y = side;
 					m_events.dispatch( frame_event_t{ 0, 1.0f / 60.0f, &m_state } );
 					m_racing_shapes = std::max( m_racing_shapes, m_draw->count( ) );
+
 					if( tick % 3 == 0 )
 						m_events.dispatch( frame_event_t{ 0, 0.0f, &m_state } );
 				}
+
 				m_events.dispatch( cm_timer_stop_event_t{ start + length, length, finished } );
 				m_events.dispatch( frame_event_t{ 0, 1.0f / 60.0f, &m_state } );
 				settle( );
@@ -189,9 +205,12 @@ namespace p2sr::tests {
 		bool test_local_feet( ) {
 			const TempFolder folder{ "ghost_feet" };
 			rig_t            rig;
+
 			if( !rig.install( folder.path( ) ) )
 				return false;
+
 			rig.load( "sp_a1_intro3" );
+
 			for( const bool ducked : { false, true } ) {
 				rig.m_state.m_player.m_position.m_z = ducked ? 160.0f : 100.0f;
 				rig.m_state.m_player.m_ducked       = ducked;
@@ -200,12 +219,14 @@ namespace p2sr::tests {
 				ghost_header_t          header{ };
 				std::vector< sample_t > samples;
 				std::string             error;
+
 				if( !read_file( ghost_path( folder.path( ), "sp_a1_intro3", "cm" ), bytes ) ||
 				    !read_ghost( bytes, header, samples, error ) || samples.empty( ) ||
 				    !near( samples.front( ).m_position.m_z, rig.m_state.m_player.m_position.m_z ) ||
 				    !near( samples.back( ).m_position.m_z, rig.m_state.m_player.m_position.m_z ) )
 					return false;
 			}
+
 			return true;
 		}
 
@@ -215,13 +236,17 @@ namespace p2sr::tests {
 			const TempFolder folder{ "ghost" };
 			{
 				rig_t rig;
+
 				if( !rig.install( folder.path( ) ) )
 					return false;
+
 				rig.load( "sp_a1_intro3" );
+
 				if( rig.m_ghost.has_ghost( ) )
 					return false;
 
 				rig.attempt( 1000, 600, true );
+
 				if( !rig.m_ghost.has_ghost( ) || rig.m_ghost.ghost_samples( ) != 601 ||
 				    rig.m_ghost.ghost_header( ).m_ticks != 600 ||
 				    !fs::exists( fs::u8path( ghost_path( folder.path( ), "sp_a1_intro3", "cm" ) ) ) )
@@ -234,22 +259,29 @@ namespace p2sr::tests {
 				rig.m_draw->add_box( draw_layer_t::triggers, { }, { 8, 8, 8 }, 0.0f, 0xFFFFFFFFu );
 				rig.attempt( 3000, 700, true, 200.0f );
 				rig.attempt( 5000, 100, false, 200.0f );
+
 				if( rig.m_ghost.ghost_header( ).m_ticks != 600 || rig.m_ghost.drawn( ) < 700 ||
 				    rig.m_racing_shapes != 1 + trail_points + 3 + 1 || rig.m_draw->count( ) != 1 )
 					return false;
+
 				rig.m_draw->clear( draw_layer_t::triggers );
 
 				rig.attempt( 7000, 500, true );
+
 				if( rig.m_ghost.ghost_header( ).m_ticks != 500 || rig.m_ghost.ghost_samples( ) != 501 )
 					return false;
+
 				rig.m_ghost.remove( );
 			}
 
 			// a fresh start reads the 500 tick ghost back from disk.
 			rig_t rig;
+
 			if( !rig.install( folder.path( ) ) )
 				return false;
+
 			rig.load( "sp_a1_intro3" );
+
 			if( !rig.m_ghost.has_ghost( ) || rig.m_ghost.ghost_header( ).m_ticks != 500 ||
 			    rig.m_ghost.ghost_samples( ) != 501 )
 				return false;
@@ -261,6 +293,7 @@ namespace p2sr::tests {
 			rig.attempt( 9000, 50, false );
 			char status[ 200 ];
 			rig.m_ghost.status( status, sizeof( status ) );
+
 			return !rig.m_ghost.has_ghost( ) && rig.m_ghost.drawn( ) == draws && rig.m_racing_shapes == 0 &&
 			       std::strstr( status, "no ghost for sp_a1_intro4" ) != nullptr;
 		}
@@ -274,17 +307,21 @@ namespace p2sr::tests {
 			sources.m_context = &robot;
 			sources.m_robot   = []( void* context ) { return *static_cast< robot_t* >( context ); };
 			rig_t rig;
+
 			if( !rig.install( folder.path( ), sources ) )
 				return false;
 
 			const auto exists = [ & ]( robot_t whose ) {
 				return fs::exists( fs::u8path( ghost_path( folder.path( ), "mp_coop_doors", "cm", whose ) ) );
 			};
+
 			const auto status = [ & ]( const char* text ) {
 				char line[ 200 ];
 				rig.m_ghost.status( line, sizeof( line ) );
+
 				return std::strstr( line, text ) != nullptr;
 			};
+
 			const auto play_as = [ & ]( robot_t next ) {
 				robot = next;
 				rig.frame( );
@@ -320,6 +357,7 @@ namespace p2sr::tests {
 			if( !( blue && none && orange && back && switched && mixed ) )
 				std::printf( "  blue=%d none=%d orange=%d back=%d switched=%d mixed=%d\n", blue, none, orange, back,
 				             switched, mixed );
+
 			return blue && none && orange && back && switched && mixed;
 		}
 
@@ -328,13 +366,16 @@ namespace p2sr::tests {
 		bool test_ghost_rules( ) {
 			const TempFolder folder{ "ghost_rules" };
 			rig_t            rig;
+
 			if( !rig.install( folder.path( ) ) )
 				return false;
+
 			rig.load( "sp_a2_laser_intro" );
 
 			rig.m_events.dispatch( mode_changed_event_t{ run_mode_t::practice, run_mode_t::run } );
 			rig.attempt( 100, 300, true );
 			rig.m_events.dispatch( mode_changed_event_t{ run_mode_t::run, run_mode_t::practice } );
+
 			if( rig.m_ghost.has_ghost( ) )
 				return false;
 
@@ -342,8 +383,10 @@ namespace p2sr::tests {
 			rig.attempt( 1000, 300, true );
 			char status[ 200 ];
 			rig.m_ghost.status( status, sizeof( status ) );
+
 			if( rig.m_ghost.has_ghost( ) || rig.m_ghost.recorded_samples( ) != 0 || std::strcmp( status, "off" ) != 0 )
 				return false;
+
 			rig.m_ghost.set_enabled( true );
 
 			const std::string path = ghost_path( folder.path( ), "sp_a2_laser_intro", "cm" );
@@ -351,6 +394,7 @@ namespace p2sr::tests {
 			write_file( path, "P2SRGHST and then nonsense" );
 			rig.load( "sp_a2_laser_intro" );
 			rig.m_ghost.status( status, sizeof( status ) );
+
 			return !rig.m_ghost.has_ghost( ) && std::strstr( status, "ignored" ) != nullptr &&
 			       std::strstr( status, "#91" ) == nullptr;
 		}
@@ -374,6 +418,7 @@ namespace p2sr::tests {
 			                    near( samples[ 2 ].m_angles.m_y, 180.0f ) &&
 			                    near( samples[ 3 ].m_angles.m_y, 180.0f ) && near( samples[ 0 ].m_angles.m_x, 0.0f );
 			const bool empty = demo_samples( nullptr, 0, samples ) == 0 && samples.empty( );
+
 			return made && facing && empty;
 		}
 
@@ -396,6 +441,7 @@ namespace p2sr::tests {
 			                   std::strcmp( race_label( race_t::board_pb ), "PB" ) == 0 &&
 			                   std::strcmp( race_label( race_t::world_record ), "WR" ) == 0 &&
 			                   std::strcmp( race_label( race_t::board_run ), "board run" ) == 0;
+
 			return picked && best && asked && named;
 		}
 
@@ -418,11 +464,13 @@ namespace p2sr::tests {
 			draw_trail( *draw, { 0, 0, 0 }, trail, 3, 1.0f );
 			draw_figure( *draw, { 0, 0, 0 }, { 0, 90, 0 }, false, 1.0f );
 			const std::size_t shapes = draw->count( );
+
 			// it fades in over the first frames.
 			draw->frame( *frame, view, 1280, 720, 0.0 );
 			draw->frame( *frame, view, 1280, 720, 0.2 );
 			std::size_t           triangles = frame->m_triangles;
 			const shape_vertex_t* vertices  = frame->m_vertices.data( );
+
 			// two capsules (the body with the two triangles where its outline
 			// goes from one end's circle to the other's, the head a ball) and
 			// four ribbons (three of trail, the beam).
@@ -432,10 +480,13 @@ namespace p2sr::tests {
 			draw_figure( *draw, { 0, 0, 0 }, { 0, 0, 0 }, false, 0.5f );
 			draw->frame( *frame, view, 1280, 720, 0.21 );
 			triangles = frame->m_triangles;
+
 			// half as solid: the rim's alpha halves.
 			std::uint32_t most = 0;
+
 			for( std::size_t index = 0; index < triangles * 3; ++index )
 				most = std::max( most, vertices[ index ].m_colour >> 24 );
+
 			return faded && drawn && draw->count( ) == 3 && most == 0x73u;
 		}
 
@@ -457,6 +508,7 @@ namespace p2sr::tests {
 			sample.m_ducked            = true;
 			const player_pose_t ducks  = ghost_pose( sample, { }, 0.0, 1.0f );
 			const player_pose_t sneaks = ghost_pose( sample, { 0, 60, 0 }, 0.0, 1.0f );
+
 			return models && stands.m_animation == player_animation_t::stand && near( stands.m_yaw, 90 ) &&
 			       near( stands.m_position.m_z, 3 ) && near( stands.m_cycle, 0.5f ) && stands.m_colour == 0x802E4F80u &&
 			       runs.m_animation == player_animation_t::run && near( runs.m_move_x, 1 ) &&
@@ -501,6 +553,7 @@ namespace p2sr::tests {
 				    static_cast< unsigned >( ghost_pose( sample, { }, 0.0, 1.0f, race_t::world_record ).m_colour ),
 				    static_cast< unsigned >( ghost_pose( sample, { }, 0.0, 1.0f, race_t::board_run ).m_colour ),
 				    labelled, shown );
+
 			return tags && tints && models && labelled && shown;
 		}
 
@@ -519,6 +572,7 @@ namespace p2sr::tests {
 			const double    paused   = ghost_clock( 100.5, 101, 0.0f, tick );        // no time passed
 			const double    no_ticks = ghost_clock( 100.5, 101, tick, 0.0f );
 			const auto      same     = []( double a, double b ) { return a > b - 1e-4 && a < b + 1e-4; };
+
 			return same( first, 100 ) && same( between, 100 ) && same( next, 100.4 ) && same( again, 100.8 ) &&
 			       same( behind, 100 ) && same( back, 101 ) && same( skipped, 160 ) && same( paused, 100.5 ) &&
 			       same( no_ticks, 100.5 );
@@ -544,17 +598,23 @@ namespace p2sr::tests {
 			                         std::size_t size ) {
 				auto& fake   = *static_cast< fake_boards_t* >( context );
 				fake.m_asked = comparison;
+
 				if( fake.m_state == demo_state_t::ready )
 					copy_text( path, size, fake.m_path.c_str( ) );
+
 				return fake.m_state;
 			};
+
 			sources.m_board_revision = []( void* context ) {
 				return static_cast< fake_boards_t* >( context )->m_revision;
 			};
+
 			sources.m_context = &boards;
 			rig_t rig;
+
 			if( !rig.install( folder.path( ), sources ) )
 				return false;
+
 			rig.load( "sp_a2_ricochet" );
 
 			// the WR's demo downloads: no ghost, and the status says so.
@@ -568,12 +628,15 @@ namespace p2sr::tests {
 
 			// it arrived: it loads and races.
 			std::vector< std::uint8_t > bytes = demo_bytes( "sp_a2_ricochet", 30 );
+
 			for( std::int32_t tick = 0; tick < 30; ++tick )
 				add_packet( bytes, 2, tick, { static_cast< float >( tick ) * 10.0f, 0.0f, 64.0f }, 0 );
+
 			add_frame( bytes, 7, 30 );
 			boards.m_path = std::string{ folder.path( ) } + "/wr.dem";
 			if( !write_file( boards.m_path, std::string( bytes.begin( ), bytes.end( ) ) ) )
 				return false;
+
 			boards.m_state = demo_state_t::ready;
 			++boards.m_revision;
 			rig.frame( );
@@ -631,6 +694,7 @@ namespace p2sr::tests {
 			if( !( waiting && wr && kept && restarted && back && held && pb && missing ) )
 				std::printf( "  waiting=%d wr=%d kept=%d restarted=%d back=%d held=%d pb=%d missing=%d status='%s'\n",
 				             waiting, wr, kept, restarted, back, held, pb, missing, status );
+
 			return waiting && wr && kept && restarted && back && held && pb && missing;
 		}
 
@@ -642,17 +706,21 @@ namespace p2sr::tests {
 		// as before: one ending at 29 that is a 40 tick run starts 11 before it.
 		bool test_ghost_run_clock( ) {
 			std::vector< demos::demo_position_t > positions;
+
 			for( std::int32_t tick = 0; tick < 30; ++tick )
 				positions.push_back( { tick, { static_cast< float >( tick ) * 10.0f, 0.0f, 0.0f } } );
+
 			demos::keep_run_from( positions, -4 );
 			std::vector< sample_t > samples;
 			demo_samples( positions.data( ), positions.size( ), samples );
 			const auto at = [ & ]( double tick ) {
 				std::size_t cursor{ };
 				vector_t    position{ }, angles{ };
+
 				return sample_at( samples.data( ), samples.size( ), tick, cursor, position, angles ) ? position.m_x
 				                                                                                     : -1.0f;
 			};
+
 			const bool timed = samples.size( ) == 31 && near( at( 0.0 ), 0.0f ) && near( at( 4.0 ), 0.0f ) &&
 			                   near( at( 14.0 ), 100.0f ) && near( at( 33.0 ), 290.0f );
 
@@ -667,6 +735,7 @@ namespace p2sr::tests {
 			if( !( timed && untimed ) )
 				std::printf( "  run clock: timed %d (%.1f %.1f) untimed %d\n", timed,
 				             static_cast< double >( at( 4.0 ) ), static_cast< double >( at( 14.0 ) ), untimed );
+
 			return timed && untimed;
 		}
 
@@ -676,29 +745,36 @@ namespace p2sr::tests {
 		bool test_ghost_timeline( ) {
 			// a 700 tick run whose demo missed the first 600.
 			std::vector< demos::demo_position_t > positions;
+
 			for( std::int32_t tick = 0; tick <= 100; ++tick )
 				positions.push_back( { tick, { static_cast< float >( tick ), 0.0f, 0.0f } } );
+
 			demos::keep_run( positions, 700 );
 			std::vector< sample_t > samples;
 			demo_samples( positions.data( ), positions.size( ), samples );
 			const auto at = [ & ]( double tick ) {
 				std::size_t cursor{ };
 				vector_t    position{ }, angles{ };
+
 				return sample_at( samples.data( ), samples.size( ), tick, cursor, position, angles ) ? position.m_x
 				                                                                                     : -1.0f;
 			};
+
 			const bool late = near( at( 0.0 ), 0.0f ) && near( at( 600.0 ), 0.0f ) && near( at( 640.0 ), 40.0f ) &&
 			                  near( at( 900.0 ), 100.0f );
 
 			const TempFolder folder{ "ghost_timeline" };
 			rig_t            rig;
+
 			if( !rig.install( folder.path( ) ) )
 				return false;
+
 			rig.load( "sp_a1_intro3" );
 			rig.attempt( 1000, 100, true );
 			const auto frame_at = [ & ]( std::int32_t tick ) {
 				rig.m_state.m_tick = tick;
 				rig.frame( );
+
 				return rig.m_ghost.shown_position( ).m_x;
 			};
 
@@ -721,6 +797,7 @@ namespace p2sr::tests {
 			if( !( late && savestate && watched ) )
 				std::printf( "  late=%d savestate=%d watched=%d x=%g\n", late, savestate, watched,
 				             static_cast< double >( rig.m_ghost.shown_position( ).m_x ) );
+
 			return late && savestate && watched;
 		}
 
@@ -741,13 +818,17 @@ namespace p2sr::tests {
                 one.m_position     = { x, 0.0f, 0.0f };
                 moments.push_back( one );
 			};
+
 			// the host's: one a tick, x the run's tick it shows. the run
 			// starts on server tick 120 and lasts 200.
 			moment( 0, 0, -1.0f );  // before any command
+
 			for( std::int32_t tick = 1; tick < 50; ++tick )
 				moment( tick, tick + 100, static_cast< float >( tick + 101 - 120 ) );
+
 			for( std::int32_t tick = 70; tick + 80 < 335; ++tick )
 				moment( tick, tick + 80, static_cast< float >( tick + 81 - 120 ) );
+
 			const bool starts = demos::coop_run_start( timer, moments, 200 ) == 340 &&
 			                    demos::coop_run_start( { }, moments, 200 ) == 135 &&
 			                    demos::coop_run_start( { }, moments, 0 ) == -1 &&
@@ -759,12 +840,15 @@ namespace p2sr::tests {
                 demos::coop_positions( moments, start, positions );
                 return demo_samples( positions.data( ), positions.size( ), samples );
 			};
+
 			const auto at = [ & ]( double tick ) {
 				std::size_t cursor{ };
 				vector_t    position{ }, angles{ };
+
 				return sample_at( samples.data( ), samples.size( ), tick, cursor, position, angles ) ? position.m_x
 				                                                                                     : -1000.0f;
 			};
+
 			const bool host = coop_samples( 120 ) > 0 && samples.front( ).m_tick == 0 && near( at( 0.0 ), 0.0f ) &&
 			                  near( at( 10.0 ), 10.0f ) && near( at( 100.0 ), 100.0f ) && near( at( 200.0 ), 200.0f );
 
@@ -772,8 +856,10 @@ namespace p2sr::tests {
 			// start (it waits at its first place), x as above.
 			moments.clear( );
 			moment( 0, 0, -1.0f );
+
 			for( std::int32_t tick = 1; tick < 100; tick += 3 )
 				moment( tick, tick + 125, static_cast< float >( tick + 126 - 120 ) );
+
 			const bool guest = coop_samples( 120 ) > 0 && samples.front( ).m_tick == 0 && near( at( 0.0 ), 7.0f ) &&
 			                   near( at( 7.0 ), 7.0f ) && near( at( 50.0 ), 50.0f ) && near( at( 51.5 ), 51.5f );
 
@@ -783,6 +869,7 @@ namespace p2sr::tests {
 
 			if( !( starts && host && guest && none ) )
 				std::printf( "  starts=%d host=%d guest=%d none=%d\n", starts, host, guest, none );
+
 			return starts && host && guest && none;
 		}
 
@@ -791,6 +878,7 @@ namespace p2sr::tests {
 		// orange player gets no ghost from it, and the status says why.
 		bool test_coop_demo( ) {
 			const TempFolder folder{ "ghost_coop_demo" };
+
 			// blue's demo of a 300 tick run from server tick 150: its own
 			// ticks skip 20 after its tick 119, 70 ticks into the run, and it
 			// ends with the run (it has no timer, so the run's time places
@@ -802,10 +890,13 @@ namespace p2sr::tests {
 				add_tick_command( bytes, tick, command );
 				add_packet( bytes, 2, tick, { static_cast< float >( command + 1 - 150 ), 0.0f, 0.0f }, 0 );
 			};
+
 			for( std::int32_t tick = 0; tick < 120; ++tick )
 				add( tick, tick + 100 );
+
 			for( std::int32_t tick = 140; tick + 80 < 450; ++tick )
 				add( tick, tick + 80 );
+
 			add_frame( bytes, 7, 370 );
 
 			fake_boards_t boards;
@@ -821,19 +912,25 @@ namespace p2sr::tests {
 			                         std::size_t size ) {
 				const auto& fake = *static_cast< context_t* >( context )->m_boards;
 				copy_text( path, size, fake.m_path.c_str( ) );
+
 				return fake.m_state;
 			};
+
 			sources.m_robot   = []( void* context ) { return *static_cast< context_t* >( context )->m_robot; };
 			sources.m_context = &context;
+
 			// the boards know the WR's time.
 			const auto wr = []( void*, const char*, timer::comparison_t comparison, timer::board_run_t& run ) {
 				run.m_ticks = 300;
 				return comparison == timer::comparison_t::world_record;
 			};
+
 			rig_t rig;
+
 			if( !write_file( boards.m_path, std::string( bytes.begin( ), bytes.end( ) ) ) ||
 			    !rig.install( folder.path( ), sources, wr ) )
 				return false;
+
 			rig.load( "mp_coop_doors" );
 			rig.m_timer.set_comparison( timer::comparison_t::world_record );
 			rig.frame( );
@@ -843,6 +940,7 @@ namespace p2sr::tests {
 			bool  on_player = rig.m_ghost.has_ghost( ) && rig.m_ghost.race( ) == race_t::world_record;
 			float worst{ };
 			rig.m_events.dispatch( cm_timer_start_event_t{ 5000 } );
+
 			for( std::int32_t tick = 5000; tick <= 5300; ++tick ) {
 				rig.m_state.m_tick                  = tick;
 				rig.m_state.m_player.m_position.m_x = static_cast< float >( tick - 5000 );
@@ -850,6 +948,7 @@ namespace p2sr::tests {
 				worst = std::max(
 				    worst, std::fabs( rig.m_ghost.shown_position( ).m_x - rig.m_state.m_player.m_position.m_x ) );
 			}
+
 			char status[ 256 ];
 			rig.m_ghost.status( status, sizeof( status ) );
 			on_player = on_player && worst < 0.01f && std::strstr( status, ", 0 units from you" ) != nullptr;
@@ -867,6 +966,7 @@ namespace p2sr::tests {
 			if( !( on_player && other ) )
 				std::printf( "  on_player=%d (worst %.1f) other=%d status='%s'\n", on_player,
 				             static_cast< double >( worst ), other, status );
+
 			return on_player && other;
 		}
 

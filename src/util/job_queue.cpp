@@ -13,6 +13,7 @@ namespace p2sr {
 			const std::lock_guard lock{ m_mutex };
 			m_stop = false;
 		}
+
 		m_thread = std::thread( [ this ] { worker( ); } );
 		return true;
 	}
@@ -25,6 +26,7 @@ namespace p2sr {
 			const std::lock_guard lock{ m_mutex };
 			m_stop = true;
 		}
+
 		m_wake.notify_all( );
 		m_thread.join( );
 	}
@@ -32,10 +34,13 @@ namespace p2sr {
 	bool JobQueue::post( job_t job ) {
 		{
 			const std::lock_guard lock{ m_mutex };
+
 			if( !m_thread.joinable( ) || m_stop )
 				return false;
+
 			m_jobs.push_back( std::move( job ) );
 		}
+
 		m_wake.notify_one( );
 		return true;
 	}
@@ -49,6 +54,7 @@ namespace p2sr {
 		std::unique_lock lock{ m_mutex };
 		while( true ) {
 			m_wake.wait( lock, [ this ] { return m_stop || !m_jobs.empty( ); } );
+
 			if( m_jobs.empty( ) && m_stop )
 				break;
 
@@ -59,9 +65,11 @@ namespace p2sr {
 			job( );
 			lock.lock( );
 			m_busy = false;
+
 			if( m_jobs.empty( ) )
 				m_idle.notify_all( );
 		}
+
 		m_idle.notify_all( );
 	}
 }

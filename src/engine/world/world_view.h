@@ -54,6 +54,7 @@ namespace p2sr {
 		float m_a;
 		float m_b;
 	};
+
 	depth_map_t depth_mapping( const view_matrix_t& matrix ) noexcept;
 
 	// the near plane's depth (the nearest the view draws); 1 when the

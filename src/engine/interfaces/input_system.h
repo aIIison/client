@@ -30,6 +30,7 @@ namespace p2sr::sdk {
 		static constexpr std::size_t event_count_slot{ 19 };
 		static constexpr std::size_t event_data_slot{ 20 };
 		static constexpr std::size_t reset_input_state_slot{ 28 };
+
 		// Windows (docs/re/raw_mouse.md): the window the input system is
 		// attached to, the cursor it shows (null hides it), the window that
 		// holds the mouse (null frees it), and the raw mouse sums, which slot

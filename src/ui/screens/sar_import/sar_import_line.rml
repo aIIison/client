@@ -1,6 +1,6 @@
 <!--
-	Template for one line of the SAR import's review (p2sr-review-line,
-	#1254), the same in every section: its arrow when it is a file that runs
+	Template for one line of the SAR import's review (p2sr-review-line),
+	the same in every section: its arrow when it is a file that runs
 	others (indented by its depth in the exec tree), its texts with the
 	search's matches marked (RML from features/import), what a folded
 	file holds, where it comes from (its cfg line as the tip) and its switch.

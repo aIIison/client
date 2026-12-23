@@ -23,6 +23,7 @@ namespace p2sr {
 				return write_result_t::protection_failed;
 
 			write_result_t result{ write_result_t::mismatch };
+
 			if( std::memcmp( address, expected, size ) == 0 ) {
 				std::memcpy( address, replacement, size );
 				os::flush_instruction_cache( address, size );
@@ -91,6 +92,7 @@ namespace p2sr {
 		m_method      = nullptr;
 		m_previous    = nullptr;
 		m_replacement = nullptr;
+
 		return result == write_result_t::written;
 	}
 
@@ -106,7 +108,8 @@ namespace p2sr {
 		m_address  = static_cast< std::uint8_t* >( address );
 		m_owner    = ModuleWatch{ address };
 		m_original = expected;
-		m_patched  = x86::relative_call( Address{ m_address }, Address{ replacement }, expected.size( ) );
+
+		m_patched = x86::relative_call( Address{ m_address }, Address{ replacement }, expected.size( ) );
 		if( m_patched.empty( ) )
 			return false;
 
@@ -133,6 +136,7 @@ namespace p2sr {
 
 		m_installed = false;
 		m_address   = nullptr;
+
 		return result == write_result_t::written;
 	}
 
@@ -173,6 +177,7 @@ namespace p2sr {
 
 		m_installed = false;
 		m_address   = nullptr;
+
 		return result == write_result_t::written;
 	}
 

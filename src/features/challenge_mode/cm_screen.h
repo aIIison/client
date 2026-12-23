@@ -8,6 +8,7 @@
 #include "events.h"
 #include "store.h"
 #include "ui.h"
+#include "ui_bind.h"
 #include "menus/screen_shared.h"
 
 #include <array>
@@ -28,6 +29,7 @@ namespace p2sr::cm {
 	public:
 		static constexpr const char* screen_id = "challenge_mode";
 		static constexpr const char* document  = "screens/challenge_mode/challenge_mode.rml";
+
 		// the config setting that remembers the chamber the browser showed
 		// last, so it opens there again; state, kept off the Settings screen
 		// by its '.'. Continue's chamber is the one last played.
@@ -141,6 +143,9 @@ namespace p2sr::cm {
 		}
 
 	private:
+		bool bind_model( );
+		void bind_events( model_binder_t& bind );
+
 		// start the selected chamber in the mode the player is in.
 		bool start_selected( );
 

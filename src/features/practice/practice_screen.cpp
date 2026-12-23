@@ -1,6 +1,7 @@
 #include "practice_screen.h"
 
 #include "display_format.h"
+#include "find_or_add.h"
 #include "screen_input.h"
 #include "text.h"
 
@@ -41,6 +42,7 @@ namespace p2sr::practice {
 
 	bool find_map( const char* map, std::size_t& chapter, std::int32_t& index ) noexcept {
 		const cm_map_t* maps = game_maps( );
+
 		for( std::size_t entry = 0; map && entry < game_map_count; ++entry ) {
 			if( std::strcmp( maps[ entry ].m_file, map ) != 0 )
 				continue;
@@ -49,6 +51,7 @@ namespace p2sr::practice {
 				if( cm::in_chapter( maps[ entry ], candidate ) ) {
 					chapter = candidate;
 					index   = static_cast< std::int32_t >( entry );
+
 					return true;
 				}
 			}
@@ -84,83 +87,86 @@ namespace p2sr::practice {
 		m_sources = sources;
 		cm::build_tabs( m_tabs );
 		m_single_player_count = 0;
+
 		for( const cm_chapter_t& chapter : cm_chapters )
 			m_single_player_count += chapter.m_mode == cm_mode_t::single_player ? 1 : 0;
+
 		m_coop_count = cm::chapter_count - m_single_player_count;
 
-		if( Config* config = m_sources.m_config ) {
-			m_last_map = config->find( last_map_setting );
-			if( m_last_map == invalid_setting )
-				m_last_map =
-				    config->add( { last_map_setting, "client", "Menu", "Last practice map",
-				                   "The map the Practice screen started last; it opens there.", setting_type_t::text,
-				                   0.0, 0.0, 0.0, "", nullptr, 0, setting_store_t::state } );
-			m_challenge_setting = config->find( challenge_setting );
-			if( m_challenge_setting == invalid_setting )
-				m_challenge_setting = config->add(
-				    { challenge_setting, "client", "Menu", "Practice in challenge mode",
-				      "The Practice screen's Challenge mode switch: maps start in challenge mode while it is on.",
-				      setting_type_t::toggle, 0.0, 0.0, 0.0, nullptr, nullptr, 0, setting_store_t::state } );
-			m_challenge            = m_challenge_setting != invalid_setting && config->toggle( m_challenge_setting );
-			m_with_partner_setting = config->find( with_partner_setting );
-			if( m_with_partner_setting == invalid_setting )
-				m_with_partner_setting = config->add(
-				    { with_partner_setting, "client", "Menu", "Practice with a recorded partner",
-				      "The Practice screen's start choice: coop maps start with a recorded partner while on.",
-				      setting_type_t::toggle, 0.0, 0.0, 1.0, nullptr, nullptr, 0, setting_store_t::state } );
-			m_prefer_partner = m_with_partner_setting != invalid_setting && config->toggle( m_with_partner_setting );
-		}
+		if( m_sources.m_config )
+			add_settings( *m_sources.m_config );
 
 		Ui& ui  = *m_sources.m_ui;
 		m_model = ui.create_model( model_name );
 		if( m_model == invalid_model )
 			return false;
 
-		const auto text = [ & ]( const char* name, char* buffer, std::size_t size ) {
-			return ui.bind_text( m_model, name, buffer, size );
-		};
-		bool bound = m_badge.bind( ui, m_model ) && m_backdrop.bind( ui, m_model ) &&
-		             text( "subtitle", m_subtitle, sizeof( m_subtitle ) ) && text( "name", m_name, sizeof( m_name ) ) &&
-		             text( "file", m_file, sizeof( m_file ) ) && text( "where", m_where, sizeof( m_where ) ) &&
-		             ui.bind_integer( m_model, "chapter", &m_chapter_value ) &&
-		             ui.bind_integer( m_model, "selected", &m_selected ) &&
-		             ui.bind_integer( m_model, "partner", &m_partner ) &&
-		             ui.bind_toggle( m_model, "challenge", &m_challenge ) &&
-		             text( "partner_runners", m_partner_run.m_runners, sizeof( m_partner_run.m_runners ) ) &&
-		             text( "partner_time", m_partner_time, sizeof( m_partner_time ) ) &&
-		             text( "partner_demo", m_partner_demo, sizeof( m_partner_demo ) ) &&
-		             ui.bind_toggle( m_model, "player_orange", &m_player_orange ) &&
-		             ui.bind_toggle( m_model, "partner_timed", &m_partner_timed ) &&
-		             ui.bind_toggle( m_model, "partner_known", &m_partner_known ) &&
-		             ui.bind_integer( m_model, "partner_state", &m_partner_state ) &&
-		             ui.bind_integer( m_model, "with_partner", &m_with_partner ) &&
-		             ui.bind_toggle( m_model, "partner_usable", &m_partner_usable ) &&
-		             ui.bind_toggle( m_model, "partner_exact", &m_partner_exact ) &&
-		             ui.bind_toggle( m_model, "partner_timing_offered", &m_timing_offered ) &&
-		             ui.bind_list( m_model, "rows", row_fields, sizeof( row_fields ) / sizeof( row_fields[ 0 ] ),
-		                           m_rows.data( ), sizeof( map_row_t ), &m_row_count ) &&
-		             ui.bind_list( m_model, "sp_chapters", tab_fields, 2, m_tabs.data( ), sizeof( cm::chapter_tab_t ),
-		                           &m_single_player_count ) &&
-		             ui.bind_list( m_model, "coop_chapters", tab_fields, 2, m_tabs.data( ) + m_single_player_count,
-		                           sizeof( cm::chapter_tab_t ), &m_coop_count );
+		m_installed = bind_model( ) && ui.add_screen( screen_id, document );
+		return m_installed;
+	}
 
-		const auto event = [ & ]( const char* name, ui_event_fn_t callback ) {
-			bound = bound && ui.bind_event( m_model, name, callback, this );
-		};
-		event( "chapter", []( void* context, const char* const* arguments, std::size_t count ) {
+	void PracticeScreen::add_settings( Config& config ) {
+		m_last_map = find_or_add( config,
+		                          { last_map_setting, "client", "Menu", "Last practice map",
+		                            "The map the Practice screen started last; it opens there.", setting_type_t::text,
+		                            0.0, 0.0, 0.0, "", nullptr, 0, setting_store_t::state } );
+
+		m_challenge_setting = find_or_add(
+		    config, { challenge_setting, "client", "Menu", "Practice in challenge mode",
+		              "The Practice screen's Challenge mode switch: maps start in challenge mode while it is on.",
+		              setting_type_t::toggle, 0.0, 0.0, 0.0, nullptr, nullptr, 0, setting_store_t::state } );
+		m_challenge = m_challenge_setting != invalid_setting && config.toggle( m_challenge_setting );
+
+		m_with_partner_setting = find_or_add(
+		    config, { with_partner_setting, "client", "Menu", "Practice with a recorded partner",
+		              "The Practice screen's start choice: coop maps start with a recorded partner while on.",
+		              setting_type_t::toggle, 0.0, 0.0, 1.0, nullptr, nullptr, 0, setting_store_t::state } );
+		m_prefer_partner = m_with_partner_setting != invalid_setting && config.toggle( m_with_partner_setting );
+	}
+
+	bool PracticeScreen::bind_model( ) {
+		Ui&            ui = *m_sources.m_ui;
+		model_binder_t bind{ ui, m_model, this };
+		bind.also( m_badge.bind( ui, m_model ) );
+		bind.also( m_backdrop.bind( ui, m_model ) );
+		bind.value( "subtitle", m_subtitle );
+		bind.value( "name", m_name );
+		bind.value( "file", m_file );
+		bind.value( "where", m_where );
+		bind.value( "chapter", m_chapter_value );
+		bind.value( "selected", m_selected );
+		bind.value( "partner", m_partner );
+		bind.value( "challenge", m_challenge );
+
+		bind.value( "partner_runners", m_partner_run.m_runners );
+		bind.value( "partner_time", m_partner_time );
+		bind.value( "partner_demo", m_partner_demo );
+		bind.value( "player_orange", m_player_orange );
+		bind.value( "partner_timed", m_partner_timed );
+		bind.value( "partner_known", m_partner_known );
+		bind.value( "partner_state", m_partner_state );
+		bind.value( "with_partner", m_with_partner );
+		bind.value( "partner_usable", m_partner_usable );
+		bind.value( "partner_exact", m_partner_exact );
+		bind.value( "partner_timing_offered", m_timing_offered );
+
+		bind.list( "rows", row_fields, m_rows.data( ), m_row_count );
+		bind.list( "sp_chapters", tab_fields, m_tabs.data( ), m_single_player_count );
+		bind.list( "coop_chapters", tab_fields, m_tabs.data( ) + m_single_player_count, m_coop_count );
+
+		bind_events( bind );
+		return bind.m_bound;
+	}
+
+	void PracticeScreen::bind_events( model_binder_t& bind ) {
+		bind.event( "chapter", []( void* context, const char* const* arguments, std::size_t count ) {
 			std::int32_t chapter{ };
 			if( argument_number( arguments, count, chapter ) && chapter >= 0 )
 				static_cast< PracticeScreen* >( context )->select_chapter( static_cast< std::size_t >( chapter ) );
 		} );
-		event( "pick", []( void* context, const char* const* arguments, std::size_t count ) {
-			std::int32_t index{ };
-			if( argument_number( arguments, count, index ) )
-				static_cast< PracticeScreen* >( context )->select_map( index );
-		} );
-		event( "start", []( void* context, const char* const*, std::size_t ) {
-			static_cast< PracticeScreen* >( context )->start( );
-		} );
-		event( "edit_triggers", []( void* context, const char* const*, std::size_t ) {
+		bind.event< &PracticeScreen::select_map >( "pick" );
+		bind.event< &PracticeScreen::start >( "start" );
+		bind.event( "edit_triggers", []( void* context, const char* const*, std::size_t ) {
 			auto*                     screen  = static_cast< PracticeScreen* >( context );
 			const practice_actions_t& actions = screen->m_sources.m_actions;
 			if( screen->m_selected >= 0 && actions.m_edit_triggers &&
@@ -169,51 +175,40 @@ namespace p2sr::practice {
 			    screen->m_sources.m_ui )
 				screen->m_sources.m_ui->toast( "The chamber couldn't start", toast_t::info );
 		} );
-		event( "start_with", []( void* context, const char* const* arguments, std::size_t count ) {
+		bind.event( "start_with", []( void* context, const char* const* arguments, std::size_t count ) {
 			std::int32_t partner{ };
 			if( argument_number( arguments, count, partner ) )
 				static_cast< PracticeScreen* >( context )->set_start_partner( partner != 0 );
 		} );
-		event( "retry", []( void* context, const char* const*, std::size_t ) {
-			static_cast< PracticeScreen* >( context )->retry_partner( );
-		} );
-		event( "robot", []( void* context, const char* const* arguments, std::size_t count ) {
+		bind.event< &PracticeScreen::retry_partner >( "retry" );
+		bind.event( "robot", []( void* context, const char* const* arguments, std::size_t count ) {
 			std::int32_t orange{ };
 			if( argument_number( arguments, count, orange ) )
 				static_cast< PracticeScreen* >( context )->set_player_robot( orange != 0 ? robot_t::orange
 				                                                                         : robot_t::blue );
 		} );
-		event( "timing", []( void* context, const char* const* arguments, std::size_t count ) {
+		bind.event( "timing", []( void* context, const char* const* arguments, std::size_t count ) {
 			std::int32_t exact{ };
 			if( argument_number( arguments, count, exact ) )
 				static_cast< PracticeScreen* >( context )->set_partner_exact( exact != 0 );
 		} );
-		event( "toggle_challenge", []( void* context, const char* const*, std::size_t ) {
+		bind.event( "toggle_challenge", []( void* context, const char* const*, std::size_t ) {
 			auto* screen = static_cast< PracticeScreen* >( context );
 			screen->set_challenge( !screen->challenge( ) );
 		} );
-		event( "back", []( void* context, const char* const*, std::size_t ) {
-			static_cast< PracticeScreen* >( context )->close( );
-		} );
-		event( "key", []( void* context, const char* const* arguments, std::size_t count ) {
-			std::int32_t key{ };
-			if( argument_number( arguments, count, key ) )
-				static_cast< PracticeScreen* >( context )->key( key );
-		} );
-
-		bound       = bound && ui.add_screen( screen_id, document );
-		m_installed = bound;
-
-		return bound;
+		bind.event< &PracticeScreen::close >( "back" );
+		bind.event< &PracticeScreen::key >( "key" );
 	}
 
 	void PracticeScreen::remove( ) {
 		if( m_sources.m_events )
 			m_sources.m_events->remove_listeners( this );
+
 		if( m_sources.m_ui && m_model != invalid_model ) {
 			m_sources.m_ui->close( screen_id );
 			m_sources.m_ui->destroy_model( m_model );
 		}
+
 		m_model     = invalid_model;
 		m_open      = false;
 		m_installed = false;
@@ -229,15 +224,18 @@ namespace p2sr::practice {
 			return false;
 
 		// else the last map started here, so the screen opens where the player was.
-		const char*  last = m_sources.m_config && m_last_map != invalid_setting ? m_sources.m_config->text( m_last_map )
-		                                                                        : nullptr;
-		std::size_t  chapter{ };
+		const char* last = m_sources.m_config && m_last_map != invalid_setting ? m_sources.m_config->text( m_last_map )
+		                                                                       : nullptr;
+		std::size_t chapter{ };
+
 		std::int32_t index{ };
 		if( ( map && find_map( map, chapter, index ) ) || ( last && find_map( last, chapter, index ) ) ) {
 			m_chapter  = chapter;
 			m_selected = index;
 		}
+
 		build( );
+
 		if( m_open )
 			return true;
 
@@ -254,10 +252,12 @@ namespace p2sr::practice {
 		copy_text( m_return_map, map ? map : "" );
 		m_return_at_menu = false;
 		m_return_left    = false;
+
 		if( !m_returning ) {
 			m_returning = true;
 			m_sources.m_events->add_listener< frame_event_t >( &on_returning, this );
 		}
+
 		return true;
 	}
 
@@ -279,6 +279,7 @@ namespace p2sr::practice {
 	void PracticeScreen::close( ) {
 		if( m_open )
 			remember_map( );
+
 		hide_screen( m_installed && m_open ? m_sources.m_ui : nullptr, m_sources.m_events, screen_id, &on_frame, this );
 		m_open = false;
 	}
@@ -290,6 +291,7 @@ namespace p2sr::practice {
 		shown.m_level           = run_mode::badge_level_t::practice;
 		shown.m_text            = "Practice";
 		shown.m_reasons |= 1u << static_cast< std::uint32_t >( run_mode::reason_t::practice );
+
 		if( m_badge.set( shown ) )
 			publish( );
 	}
@@ -304,12 +306,14 @@ namespace p2sr::practice {
 		std::size_t row = 0;
 		while( row < m_row_count && m_rows[ row ].m_index != m_selected )
 			++row;
+
 		if( row == m_row_count ) {
 			row        = 0;
 			m_selected = m_row_count > 0 ? m_rows[ 0 ].m_index : -1;
 		}
 
 		m_name[ 0 ] = m_file[ 0 ] = m_where[ 0 ] = '\0';
+
 		if( m_selected >= 0 ) {
 			const cm_map_t& map = game_maps( )[ m_selected ];
 			copy_text( m_name, map.m_name );
@@ -318,6 +322,7 @@ namespace p2sr::practice {
 			               map.m_mode == cm_mode_t::coop ? "Coop course" : "Chapter",
 			               static_cast< unsigned >( map.m_chapter ) );
 		}
+
 		m_backdrop.select( m_selected >= 0 ? game_maps( )[ m_selected ].m_file : nullptr );
 		const practice_actions_t& actions = m_sources.m_actions;
 		m_partner                         = m_selected >= 0 && game_maps( )[ m_selected ].m_mode == cm_mode_t::coop &&
@@ -337,16 +342,20 @@ namespace p2sr::practice {
 			return;
 
 		m_partner_revision = actions.m_partner_revision ? actions.m_partner_revision( actions.m_context ) : 0;
+
 		// out of challenge mode there is no partner, and asking for its run would download its demo.
 		if( !m_challenge ) {
 			m_with_partner = 0;
 			return;
 		}
+
 		m_partner_run = { robot_t::blue, recorded_partner::demo_state_t::unknown, no_time, {} };
 		actions.m_partner_run( actions.m_context, game_maps( )[ m_selected ].m_file, m_partner_run );
+
 		m_partner_known = m_partner_run.m_runners[ 0 ] != 0;
 		if( !m_partner_known )
 			copy_text( m_partner_run.m_runners, display::missing_text );
+
 		display::format_time( m_partner_run.m_ticks, m_partner_time, sizeof( m_partner_time ) );
 		copy_text( m_partner_demo,
 		           demo_text( m_partner_run.m_demo,
@@ -391,6 +400,7 @@ namespace p2sr::practice {
 
 	bool PracticeScreen::start_alone( ) {
 		const practice_actions_t& actions = m_sources.m_actions;
+
 		if( m_selected < 0 )
 			return false;
 
@@ -398,6 +408,7 @@ namespace p2sr::practice {
 		if( !actions.m_start || !actions.m_start( actions.m_context, map, m_challenge ) ) {
 			if( m_sources.m_ui )
 				m_sources.m_ui->toast( "The chamber couldn't start", toast_t::info );
+
 			return false;
 		}
 
@@ -409,9 +420,12 @@ namespace p2sr::practice {
 	void PracticeScreen::set_challenge( bool challenge ) {
 		if( challenge == m_challenge )
 			return;
+
 		m_challenge = challenge;
+
 		if( m_sources.m_config && m_challenge_setting != invalid_setting )
 			m_sources.m_config->set_toggle( m_challenge_setting, challenge );
+
 		build_partner( );
 		publish( );
 	}
@@ -428,6 +442,7 @@ namespace p2sr::practice {
 
 	bool PracticeScreen::start_partner( ) {
 		const practice_actions_t& actions = m_sources.m_actions;
+
 		if( m_partner == 0 || m_selected < 0 )
 			return false;
 
@@ -435,12 +450,14 @@ namespace p2sr::practice {
 		if( !actions.m_start_partner( actions.m_context, map ) ) {
 			if( m_sources.m_ui )
 				m_sources.m_ui->toast( "The chamber couldn't start with a recorded partner", toast_t::info );
+
 			return false;
 		}
 
 		// it started in challenge mode, whatever the switch said.
 		set_challenge( true );
 		remember_map( );
+
 		return true;
 	}
 
@@ -453,6 +470,7 @@ namespace p2sr::practice {
 		m_chapter  = chapter;
 		m_selected = index;
 		build( );
+
 		return partner ? start_partner( ) : start_alone( );
 	}
 
@@ -460,22 +478,28 @@ namespace p2sr::practice {
 		if( partner && !m_challenge ) {
 			if( m_sources.m_ui )
 				m_sources.m_ui->toast( recorded_partner::needs_challenge_mode, toast_t::info );
+
 			return false;
 		}
+
 		if( partner && !m_partner_usable ) {
 			const bool failed = m_partner_state ==
 			                    static_cast< std::int32_t >( recorded_partner::demo_state_t::failed );
+
 			if( m_sources.m_ui )
 				m_sources.m_ui->toast( failed ? "The partner's demo couldn't be downloaded: Retry download tries again"
 				                              : "This run has no demo of the partner's robot",
 				                       toast_t::info );
+
 			return false;
 		}
 
 		m_with_partner   = partner ? 1 : 0;
 		m_prefer_partner = partner;
+
 		if( m_sources.m_config && m_with_partner_setting != invalid_setting )
 			m_sources.m_config->set_toggle( m_with_partner_setting, partner );
+
 		publish( );
 		return true;
 	}
@@ -484,9 +508,11 @@ namespace p2sr::practice {
 		Config* config = m_sources.m_config;
 		if( !config || m_partner == 0 )
 			return;
+
 		const setting_id_t setting = config->find( recorded_partner::timing_setting );
 		if( setting == invalid_setting )
 			return;
+
 		config->set_text( setting, exact ? "strict" : "adaptive" );
 		build_partner( );
 		publish( );
@@ -511,14 +537,17 @@ namespace p2sr::practice {
 		case ui_key::up:
 			if( row > 0 && row < m_row_count )
 				select_map( m_rows[ row - 1 ].m_index );
+
 			break;
 		case ui_key::down:
 			if( row + 1 < m_row_count )
 				select_map( m_rows[ row + 1 ].m_index );
+
 			break;
 		case ui_key::left:
 			if( m_chapter > 0 )
 				select_chapter( m_chapter - 1 );
+
 			break;
 		case ui_key::right:
 			select_chapter( m_chapter + 1 );
@@ -529,6 +558,7 @@ namespace p2sr::practice {
 		case ui_key::tab:
 			if( m_partner != 0 )
 				set_start_partner( m_with_partner == 0 );
+
 			break;
 		case ui_key::escape:
 			close( );
@@ -550,11 +580,13 @@ namespace p2sr::practice {
 
 		const practice_actions_t& actions = screen->m_sources.m_actions;
 		bool                      changed = screen->m_backdrop.tick( event.m_frame_time );
+
 		if( screen->m_partner != 0 && actions.m_partner_revision &&
 		    actions.m_partner_revision( actions.m_context ) != screen->m_partner_revision ) {
 			screen->build_partner( );
 			changed = true;
 		}
+
 		if( changed )
 			screen->publish( );
 	}
@@ -570,11 +602,13 @@ namespace p2sr::practice {
 		const bool new_map       = in_map && screen->m_return_left;
 		screen->m_return_at_menu = at_menu;
 		screen->m_return_left    = screen->m_return_left || !in_map;
+
 		if( !ready && !new_map )
 			return;
 
 		screen->m_returning = false;
 		screen->m_sources.m_events->remove_listener< frame_event_t >( &on_returning, context );
+
 		if( ready )
 			screen->open_at( screen->m_return_map );
 	}

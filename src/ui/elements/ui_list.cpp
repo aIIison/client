@@ -11,16 +11,20 @@ namespace p2sr {
 		switch( m_type ) {
 		case ui_value_t::toggle:
 			variant = *static_cast< const bool* >( pointer );
+
 			return true;
 		case ui_value_t::integer:
 			variant = static_cast< int >( *static_cast< const std::int32_t* >( pointer ) );
+
 			return true;
 		case ui_value_t::decimal:
 			variant = *static_cast< const float* >( pointer );
+
 			return true;
 		case ui_value_t::text: {
 			const char* text = static_cast< const char* >( pointer );
 			variant          = Rml::String( text, strnlen( text, m_capacity ) );
+
 			return true;
 		}
 		}
@@ -37,6 +41,7 @@ namespace p2sr {
 				return Rml::DataVariable( member.m_definition.get( ),
 				                          static_cast< std::uint8_t* >( pointer ) + member.m_offset );
 		}
+
 		Rml::Log::Message( Rml::Log::LT_WARNING, "list rows have no field '%s'", address.name.c_str( ) );
 
 		return { };
@@ -44,6 +49,7 @@ namespace p2sr {
 
 	Rml::StringList UiRowDefinition::ReflectMemberNames( ) {
 		Rml::StringList names;
+
 		for( const member_t& member : m_members )
 			names.push_back( member.m_name );
 
@@ -71,6 +77,7 @@ namespace p2sr {
 		const std::size_t index = static_cast< std::size_t >( address.index );
 		if( address.index >= 0 && index < *m_row_count )
 			return Rml::DataVariable( &m_row, const_cast< std::uint8_t* >( m_rows + index * m_row_size ) );
+
 		if( address.index >= 0 && index < m_shown_count )
 			return Rml::DataVariable( &m_row, m_blank_row.data( ) );
 

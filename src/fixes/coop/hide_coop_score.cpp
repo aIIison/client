@@ -24,15 +24,18 @@ namespace p2sr {
 
 		m_reported.store( false, std::memory_order_relaxed );
 		m_instance = this;
+
 		if( !m_should_draw.install( slot, reinterpret_cast< void* >( &ShouldDraw ) ) ) {
 			m_instance = nullptr;
 			return false;
 		}
+
 		return true;
 	}
 
 	void HideCoopScore::remove( ) {
 		m_should_draw.remove( );
+
 		if( m_instance == this )
 			m_instance = nullptr;
 	}
@@ -50,6 +53,7 @@ namespace p2sr {
 				hide->m_reported.store( true, std::memory_order_relaxed );
 				console_detail( "[p2sr] hide_coop_score: the coop score panel asked to draw and was kept hidden\n" );
 			}
+
 			return false;
 		}
 

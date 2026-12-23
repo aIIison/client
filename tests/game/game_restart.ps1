@@ -182,7 +182,7 @@ foreach ($name in 'p2sr.previous.log', 'p2sr.log') {
     $path = Join-Path $logs $name
     if (Test-Path -LiteralPath $path) { Get-Content -LiteralPath $path | Where-Object { $_ -match '\[p2sr\] (restart: |p2sr\.exe .* starting|starting the game|the game exited|boot: the boot screen showed|load \d+ )' } | ForEach-Object { Write-Host "  $name $_" } }
 }
-if ($KeepData) { Write-Host "user data kept in $data" } else { Remove-Item -LiteralPath $data -Recurse -Force -ErrorAction SilentlyContinue }
+if ($KeepData) { Write-Host "user data kept in $data" } else { Remove-Item -LiteralPath $data -Recurse -Force -ErrorAction Continue }
 if ($failures) { Write-Host "FAIL ($failures)"; exit 1 }
 Write-Host 'PASS'
 exit 0

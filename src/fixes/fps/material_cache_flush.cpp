@@ -16,6 +16,7 @@ namespace p2sr {
 	bool MaterialCacheFlush::install( const portal2_modules_t& modules, const Portal2Interfaces& interfaces ) {
 		const game::fixes_signatures_t* game      = game::fixes( );
 		sdk::IMaterialSystem*           materials = interfaces.material_system( );
+
 		if( m_instance || m_cache_used.installed( ) || !game || !game->materials_cache_used_slot ||
 		    !game->materials_force_single_threaded || !materials || !modules.m_material_system )
 			return false;
@@ -30,18 +31,23 @@ namespace p2sr {
 		m_force_single = force_single.as< material_system_fn_t >( );
 		m_game_thread  = os::current_thread_id( );
 		m_instance     = this;
+
 		if( !m_cache_used.install( slot, reinterpret_cast< void* >( &CacheUsedMaterials ) ) ) {
 			m_instance     = nullptr;
 			m_force_single = nullptr;
+
 			return false;
 		}
+
 		return true;
 	}
 
 	void MaterialCacheFlush::remove( ) {
 		m_cache_used.remove( );
+
 		if( m_instance == this )
 			m_instance = nullptr;
+
 		m_force_single = nullptr;
 	}
 
@@ -55,6 +61,7 @@ namespace p2sr {
 		// off the main thread.
 		if( flush->m_force_single && os::current_thread_id( ) == flush->m_game_thread )
 			flush->m_force_single( self );
+
 		original( self );
 	}
 

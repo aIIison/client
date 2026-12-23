@@ -22,6 +22,7 @@ namespace p2sr {
 		// native address ctors.
 		P2SR_FORCEINLINE Address( std::uintptr_t address ) noexcept : m_addr{ address } {
 		}
+
 		P2SR_FORCEINLINE Address( const void* address ) noexcept
 		    : m_addr{ reinterpret_cast< std::uintptr_t >( address ) } {
 		}
@@ -75,6 +76,7 @@ namespace p2sr {
 			static_assert( std::is_trivially_copyable_v< t >, "Address::at requires a trivial type" );
 
 			t out{ };
+
 			if( m_addr )
 				std::memcpy( &out, add( offset ).as< const void* >( ), sizeof( out ) );
 

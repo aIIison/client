@@ -22,6 +22,7 @@ namespace p2sr::os {
 
 			std::wstring value( length, L'\0' );
 			value.resize( GetEnvironmentVariableW( name, value.data( ), length ) );
+
 			return value;
 		}
 	}
@@ -60,13 +61,16 @@ namespace p2sr::os {
 		// out of a job that ends with this process (an updated p2sr.exe's
 		// parent holds one), where the job allows it.
 		PROCESS_INFORMATION process{ };
-		BOOL                started = CreateProcessW( path.c_str( ), command_line.data( ), nullptr, nullptr, FALSE,
-		                                              CREATE_BREAKAWAY_FROM_JOB, nullptr, nullptr, &startup, &process );
+
+		BOOL started = CreateProcessW( path.c_str( ), command_line.data( ), nullptr, nullptr, FALSE,
+		                               CREATE_BREAKAWAY_FROM_JOB, nullptr, nullptr, &startup, &process );
 		if( !started && GetLastError( ) == ERROR_ACCESS_DENIED )
 			started = CreateProcessW( path.c_str( ), command_line.data( ), nullptr, nullptr, FALSE, 0, nullptr, nullptr,
 			                          &startup, &process );
+
 		const DWORD error = started ? ERROR_SUCCESS : GetLastError( );
 		SetEnvironmentVariableW( wait_variable, nullptr );
+
 		if( !started ) {
 			problem = "p2sr.exe couldn't start: " + system_error_text( error );
 			return false;
@@ -75,6 +79,7 @@ namespace p2sr::os {
 		id = process.dwProcessId;
 		CloseHandle( process.hThread );
 		CloseHandle( process.hProcess );
+
 		return true;
 	}
 
@@ -87,12 +92,14 @@ namespace p2sr::os {
 		SetEnvironmentVariableW( wait_variable, nullptr );
 		const DWORD  id      = std::wcstoul( named.c_str( ), nullptr, 10 );
 		const HANDLE process = id ? OpenProcess( SYNCHRONIZE, FALSE, id ) : nullptr;
+
 		// gone already (or never a process): nothing to wait for.
 		if( !process )
 			return true;
 
 		const DWORD waited = WaitForSingleObject( process, timeout_ms );
 		CloseHandle( process );
+
 		if( waited == WAIT_OBJECT_0 )
 			return true;
 

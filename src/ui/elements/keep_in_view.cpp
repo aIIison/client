@@ -42,12 +42,14 @@ namespace p2sr {
 		protected:
 			void OnAttributeChange( const Rml::ElementAttributes& changed ) override {
 				Rml::Element::OnAttributeChange( changed );
+
 				if( changed.count( on_attribute ) != 0 )
 					m_updates = HasAttribute( on_attribute ) ? updates_to_layout : 0;
 			}
 
 			void OnUpdate( ) override {
 				Rml::Element::OnUpdate( );
+
 				if( m_updates == 0 || --m_updates != 0 )
 					return;
 
@@ -68,12 +70,14 @@ namespace p2sr {
 		protected:
 			void OnAttributeChange( const Rml::ElementAttributes& changed ) override {
 				Rml::Element::OnAttributeChange( changed );
+
 				if( changed.count( on_attribute ) == 0 )
 					return;
 
 				// back under the button while it opens, measured once laid out.
 				// closing leaves it where it is, so it fades out in place.
 				m_updates = HasAttribute( on_attribute ) ? updates_to_show : 0;
+
 				// unseen until it is in its place, so it never jumps there.
 				if( Rml::Element* popup = GetParentNode( ); popup && m_updates != 0 ) {
 					popup->RemoveProperty( Rml::PropertyId::Top );
@@ -83,6 +87,7 @@ namespace p2sr {
 
 			void OnUpdate( ) override {
 				Rml::Element::OnUpdate( );
+
 				if( m_updates == 0 )
 					return;
 
@@ -92,6 +97,7 @@ namespace p2sr {
 				Rml::Element* const popup  = GetParentNode( );
 				Rml::Element* const anchor = popup ? popup->GetParentNode( ) : nullptr;
 				Rml::Context* const screen = GetContext( );
+
 				if( !popup )
 					return;
 
@@ -102,6 +108,7 @@ namespace p2sr {
 				// shown where it is when it never got a size in time.
 				m_updates = 0;
 				popup->RemoveProperty( Rml::PropertyId::Visibility );
+
 				if( !sized || !anchor || !screen )
 					return;
 
@@ -110,8 +117,9 @@ namespace p2sr {
 				const float below_top     = popup->GetAbsoluteOffset( Rml::BoxArea::Border ).y;
 				const float height        = popup->GetBox( ).GetSize( Rml::BoxArea::Border ).y;
 				const float margin        = edge_margin_dp * screen->GetDensityIndependentPixelRatio( );
-				const float top           = popup_top( anchor_top, below_top, below_top - anchor_bottom, height,
-				                                       static_cast< float >( screen->GetDimensions( ).y ), margin );
+
+				const float top = popup_top( anchor_top, below_top, below_top - anchor_bottom, height,
+				                             static_cast< float >( screen->GetDimensions( ).y ), margin );
 				if( top != below_top )
 					popup->SetProperty( Rml::PropertyId::Top,
 					                    Rml::Property( popup->GetOffsetTop( ) + top - below_top, Rml::Unit::PX ) );

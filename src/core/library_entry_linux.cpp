@@ -30,6 +30,7 @@ namespace p2sr {
 
 			std::string kept;
 			std::string entry;
+
 			for( const char* cursor = current;; ++cursor ) {
 				const char value = *cursor;
 				if( value != ':' && value != ' ' && value != '\t' && value != '\0' ) {
@@ -39,7 +40,9 @@ namespace p2sr {
 
 				if( !entry.empty( ) && base_name( entry ) != "p2sr_core.so" )
 					kept += ( kept.empty( ) ? "" : ":" ) + entry;
+
 				entry.clear( );
+
 				if( value == '\0' )
 					break;
 			}
@@ -70,11 +73,13 @@ namespace p2sr {
 		// glibc hands a constructor the program's arguments.
 		__attribute__( ( constructor ) ) void load( int count, char** arguments, char** environment ) {
 			static_cast< void >( environment );
+
 			if( !in_game( ) )
 				return;
 
 			g_in_game = true;
 			leave_preload( );
+
 			// a test run's log stays in its own -p2sr_data folder.
 			use_user_data( boot::parse_launch_options( std::vector< std::string >( arguments, arguments + count ) ) );
 
@@ -103,6 +108,7 @@ extern "C" __attribute__( ( visibility( "default" ) ) ) int __libc_start_main(
 		p2sr::g_main = main;
 		main         = &p2sr::start_then_main;
 	}
+
 	return original( main, count, arguments, init, fini, rtld_fini, stack_end );
 }
 

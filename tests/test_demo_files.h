@@ -35,6 +35,7 @@ namespace p2sr::tests {
 		const std::int32_t counts[]{ ticks, ticks / 2, 12345 };
 		std::memcpy( bytes.data( ) + 16 + 1040, &seconds, sizeof( seconds ) );
 		std::memcpy( bytes.data( ) + 16 + 1044, counts, sizeof( counts ) );
+
 		return bytes;
 	}
 
@@ -76,6 +77,7 @@ namespace p2sr::tests {
                 message[ at / 8 ] = static_cast< std::uint8_t >( message[ at / 8 ] | one << ( at % 8 ) );
             }
 		};
+
 		put( 16, 6 );
 		put( 'H', 8 );
 		put( 'i', 8 );
@@ -94,6 +96,7 @@ namespace p2sr::tests {
 	                               const vector_t& origin ) {
 		add_packet( bytes, 2, tick, origin, 8 );
 		const std::uint64_t message = 4u | static_cast< std::uint64_t >( server_tick ) << 6;
+
 		for( std::size_t index = 0; index < 8; ++index )
 			bytes[ bytes.size( ) - 8 + index ] = static_cast< std::uint8_t >( message >> ( 8 * index ) );
 	}
@@ -107,6 +110,7 @@ namespace p2sr::tests {
 			for( std::size_t bit = 0; bit < count; ++bit, ++m_bits ) {
 				if( m_bits / 8 >= m_bytes.size( ) )
 					m_bytes.push_back( 0 );
+
 				m_bytes[ m_bits / 8 ] = static_cast< std::uint8_t >( m_bytes[ m_bits / 8 ] | ( ( value >> bit ) & 1u )
 				                                                                                 << ( m_bits % 8 ) );
 			}
@@ -121,6 +125,7 @@ namespace p2sr::tests {
 		void put_string( const char* text ) {
 			for( ; *text; ++text )
 				put( static_cast< std::uint8_t >( *text ), 8 );
+
 			put( 0, 8 );
 		}
 
@@ -129,6 +134,7 @@ namespace p2sr::tests {
 			const auto whole = static_cast< std::uint32_t >( std::fabs( value ) );
 			put( whole != 0 ? 1u : 0u, 1 );
 			put( 0, 1 );
+
 			if( whole != 0 ) {
 				put( value < 0.0f ? 1u : 0u, 1 );
 				put( whole - 1, 14 );
@@ -176,8 +182,10 @@ namespace p2sr::tests {
 		info.put( 2, 8 );
 		info.put_float( 1.0f / 60.0f );
 		info.put( 'w', 8 );
+
 		for( int text = 0; text < 4; ++text )
 			info.put_string( "" );
+
 		add_message_frame( bytes, 1, -1, { }, info );
 
 		bit_writer_t tables;
@@ -190,6 +198,7 @@ namespace p2sr::tests {
             tables.put_float( 1.0f );
             tables.put( bits, 7 );
 		};
+
 		tables.put( 1, 1 );
 		tables.put( 0, 1 );
 		tables.put_string( "DT_World" );
@@ -239,6 +248,7 @@ namespace p2sr::tests {
 		body.put( 4, 6 );
 		body.put( packet.m_server_tick, 32 );
 		body.put( 0, 32 );
+
 		if( packet.m_ping ) {
 			bit_writer_t locator;
 			locator.put( packet.m_pinger, 16 );
@@ -257,6 +267,7 @@ namespace p2sr::tests {
 			body.put( static_cast< std::uint32_t >( locator.m_bits ), 12 );
 			body.append( locator );
 		}
+
 		// a field's index after the last one, the new way of numbering them.
 		const auto field = []( bit_writer_t& entity, std::int32_t& last, std::int32_t index ) {
 			if( index == last + 1 )
@@ -266,16 +277,20 @@ namespace p2sr::tests {
 				entity.put( 1, 1 );
 				entity.put( static_cast< std::uint32_t >( index - last - 1 ), 3 );
 			}
+
 			last = index;
 		};
+
 		// an entity entering as a player (class 1).
 		const auto enter = []( bit_writer_t& entity ) {
 			entity.put( 1, 2 );
 			entity.put( 0, 10 );
 		};
+
 		bit_writer_t  entities;
 		std::uint32_t updated{ };
 		std::int32_t  previous{ -1 };
+
 		if( packet.m_seconds >= 0.0f ) {
 			entities.put( 1, 6 );  // entity 1
 			entities.put( 0, 1 );
@@ -291,34 +306,43 @@ namespace p2sr::tests {
 			previous = 1;
 			++updated;
 		}
+
 		if( packet.m_enters || packet.m_conditions >= 0 || packet.m_taunt ) {
 			bit_writer_t& entity = entities;
 			entity.put( static_cast< std::uint32_t >( 2 - previous - 1 ), 6 );  // entity 2
 			entity.put( 0, 1 );
 			entity.put( packet.m_enters ? 1u : 0u, 1 );
+
 			if( packet.m_enters )
 				enter( entity );
+
 			entity.put( 1, 1 );  // the new way of numbering fields
 			std::int32_t last{ -1 };
+
 			if( packet.m_enters ) {
 				field( entity, last, 0 );
 				entity.put( 200, 8 );
 			}
+
 			if( packet.m_conditions >= 0 ) {
 				field( entity, last, 1 );
 				entity.put( static_cast< std::uint32_t >( packet.m_conditions ), 4 );
 			}
+
 			if( packet.m_taunt ) {
 				field( entity, last, 2 );
 				entity.put( static_cast< std::uint32_t >( std::strlen( packet.m_taunt ) ), 9 );
+
 				for( const char* letter = packet.m_taunt; *letter; ++letter )
 					entity.put( static_cast< std::uint8_t >( *letter ), 8 );
 			}
+
 			entity.put( 0, 2 );
 			entity.put( 127, 7 );
 			entity.put( 127, 7 );
 			++updated;
 		}
+
 		if( updated > 0 ) {
 			body.put( 26, 6 );
 			body.put( 0, 11 );
@@ -328,6 +352,7 @@ namespace p2sr::tests {
 			body.put( 0, 1 );
 			body.append( entities );
 		}
+
 		add_message_frame( bytes, 2, packet.m_tick, packet.m_origin, body );
 	}
 
@@ -335,8 +360,10 @@ namespace p2sr::tests {
 	// origin (the feet), on the floor, for 30 ticks.
 	inline std::string walking_demo( const char* map ) {
 		std::vector< std::uint8_t > bytes = demo_bytes( map, 30 );
+
 		for( std::int32_t tick = 0; tick < 30; ++tick )
 			add_packet( bytes, 2, tick, { static_cast< float >( tick ) * 10.0f, 0.0f, 0.0f }, 0 );
+
 		add_frame( bytes, 7, 30 );
 		return std::string( bytes.begin( ), bytes.end( ) );
 	}
@@ -351,6 +378,7 @@ namespace p2sr::tests {
 		const std::string path = triggers::user_path( user_data, map );
 		std::error_code   error;
 		std::filesystem::create_directories( std::filesystem::u8path( path ).parent_path( ), error );
+
 		return write_file( path, text );
 	}
 
@@ -366,8 +394,10 @@ namespace p2sr::tests {
 		info.put( 2, 8 );
 		info.put_float( 1.0f / 60.0f );
 		info.put( 'w', 8 );
+
 		for( int text = 0; text < 4; ++text )
 			info.put_string( "" );
+
 		add_message_frame( bytes, 1, -1, { }, info );
 
 		bit_writer_t tables;
@@ -380,6 +410,7 @@ namespace p2sr::tests {
             tables.put_float( 1.0f );
             tables.put( bits, 7 );
 		};
+
 		tables.put( 1, 1 );
 		tables.put( 0, 1 );
 		tables.put_string( "DT_World" );
@@ -430,20 +461,25 @@ namespace p2sr::tests {
 		body.put( 0, 32 );
 		bit_writer_t entities;
 		std::int32_t previous{ -1 };
+
 		for( const robot_entity_t& player : players ) {
 			entities.put( static_cast< std::uint32_t >( player.m_entity - previous - 1 ), 6 );
 			previous = player.m_entity;
+
 			if( player.m_leaves ) {
 				entities.put( 1, 1 );
 				entities.put( 0, 1 );  // not deleted
 				continue;
 			}
+
 			entities.put( 0, 1 );
 			entities.put( player.m_enters ? 1u : 0u, 1 );
+
 			if( player.m_enters ) {
 				entities.put( 1, 2 );  // class 1, the player
 				entities.put( 0, 10 );
 			}
+
 			entities.put( 1, 1 );  // the new way of numbering fields: 0, 1, 2, 3 in turn
 			entities.put( 1, 1 );
 			entities.put_float( player.m_origin.m_x );
@@ -459,6 +495,7 @@ namespace p2sr::tests {
 			entities.put( 127, 7 );
 			entities.put( 127, 7 );
 		}
+
 		if( !players.empty( ) ) {
 			body.put( 26, 6 );
 			body.put( 0, 11 );
@@ -468,6 +505,7 @@ namespace p2sr::tests {
 			body.put( 0, 1 );
 			body.append( entities );
 		}
+
 		add_frame( bytes, 2, tick );
 		std::uint8_t info[ 2 * 76 ]{ };
 		std::memcpy( info + 4, &view, sizeof( view ) );

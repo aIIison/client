@@ -14,7 +14,8 @@ namespace p2sr::savestates::waits {
 
 	namespace {
 
-		constexpr std::size_t max_bytes{ sizeof( pthread_cond_t ) > sizeof( sem_t ) ? sizeof( pthread_cond_t ) : sizeof( sem_t ) };
+		constexpr std::size_t max_bytes{ sizeof( pthread_cond_t ) > sizeof( sem_t ) ? sizeof( pthread_cond_t )
+		                                                                            : sizeof( sem_t ) };
 
 		// open addressing with tombstones. an object destroyed while a
 		// savestate has it stays as a dead entry.
@@ -37,24 +38,32 @@ namespace p2sr::savestates::waits {
 
 		entry_t* find( void* object, bool add ) noexcept {
 			entry_t* room = nullptr;
-			for( std::size_t index = home( object ), tried = 0; tried < capacity; index = ( index + 1 ) & ( capacity - 1 ), ++tried ) {
+
+			for( std::size_t index = home( object ), tried = 0; tried < capacity;
+			     index = ( index + 1 ) & ( capacity - 1 ), ++tried ) {
 				entry_t& entry = g_entries[ index ];
 				if( entry.m_object == object )
 					return &entry;
+
 				if( !room && ( !entry.m_object || entry.m_object == tombstone ) )
 					room = &entry;
+
 				if( !entry.m_object )
 					break;
 			}
+
 			if( !add || !room )
 				return nullptr;
+
 			*room          = entry_t{ };
 			room->m_object = object;
+
 			return room;
 		}
 
 		void made( void* object, std::size_t size ) {
 			std::lock_guard< std::mutex > guard{ g_mutex };
+
 			if( entry_t* const entry = find( object, true ) ) {
 				entry->m_size  = static_cast< std::uint32_t >( size );
 				entry->m_mask  = 0;
@@ -67,7 +76,9 @@ namespace p2sr::savestates::waits {
 			entry_t* const                entry = find( object, false );
 			if( !entry )
 				return;
+
 			entry->m_alive = false;
+
 			if( !entry->m_mask )
 				entry->m_object = tombstone;
 		}
@@ -104,7 +115,8 @@ namespace p2sr::savestates::waits {
 	bool install( ) {
 		return replace_import( "pthread_cond_init", reinterpret_cast< void* >( &condition_init ) ) &&
 		       replace_import( "pthread_cond_destroy", reinterpret_cast< void* >( &condition_destroy ) ) &&
-		       replace_import( "sem_init", reinterpret_cast< void* >( &semaphore_init ) ) && replace_import( "sem_destroy", reinterpret_cast< void* >( &semaphore_destroy ) );
+		       replace_import( "sem_init", reinterpret_cast< void* >( &semaphore_init ) ) &&
+		       replace_import( "sem_destroy", reinterpret_cast< void* >( &semaphore_destroy ) );
 	}
 
 	void on_save( std::size_t slot ) {
@@ -119,6 +131,7 @@ namespace p2sr::savestates::waits {
 		std::lock_guard< std::mutex > guard{ g_mutex };
 		for_each( [ slot ]( entry_t& entry ) {
 			entry.m_mask &= ~slot_bit( slot );
+
 			if( !entry.m_alive && !entry.m_mask )
 				entry.m_object = tombstone;
 		} );
@@ -137,7 +150,9 @@ namespace p2sr::savestates::waits {
 			const bool restored = ( entry.m_mask & slot_bit( slot ) ) != 0;
 			if( restored && entry.m_alive )
 				std::memcpy( entry.m_object, entry.m_bytes, entry.m_size );
+
 			entry.m_alive = restored;
+
 			if( !restored && !entry.m_mask )
 				entry.m_object = tombstone;
 		} );

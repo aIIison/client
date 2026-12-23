@@ -838,7 +838,7 @@
 
 /* every ghost icon button is the same 24dp square with its 16dp icon in
    the middle, whatever its state: only the tint behind it changes, never
-   its size or place (#1087). A row of them sits in .icon-slot boxes, so
+   its size or place. A row of them sits in .icon-slot boxes, so
    a missing one keeps its place and the rest stay in line. */
 .button.small.icon-button.ghost {
 	display: flex;
@@ -998,7 +998,7 @@
    The track and the knob are pictures with soft edges (shapes/, made by
    scripts/toggle_shapes.py), tinted with image-color: RmlUi draws a
    rounded background with hard edges, which stepped along the pill's
-   curves at every scale (#1404). Their colours below are image-colors.
+   curves at every scale. Their colours below are image-colors.
    --------------------------------------------------------------------- */
 .toggle {
 	display: block;
@@ -1092,7 +1092,7 @@
 /* ---------------------------------------------------------------------
    Option rows: a floating panel's settings (the HUD layout editor's
    element options), in the Settings rows' metrics so a panel reads like a
-   Settings page (#1404): a row is at least 44dp, 6dp above and below its
+   Settings page: a row is at least 44dp, 6dp above and below its
    content, with a faint line under it; its label is 14dp, 16dp from its
    control at the right; a group's .eyebrow heading has 20dp over it. A
    control that doesn't fit beside its label goes under it, at the right.
@@ -1289,7 +1289,7 @@
 
 /* a list whose rows all fit with room to spare (a chapter's chambers):
    taller rows and larger type, so the list looks intended rather than
-   sparse. A chamber list is a <fit-table> (ui/elements/fit_table.h, #1113), which
+   sparse. A chamber list is a <fit-table> (ui/elements/fit_table.h), which
    picks .roomy, the default or .dense from its measured height, never from
    its row count alone. A long list (the demos) keeps the default rows. */
 .table.roomy .table-row {
@@ -1474,7 +1474,7 @@
    opaque enough to read over any backdrop, in its level's colour: accent
    for legal, warning for unverified, behind for not legal, text for
    practice. Only legal shows the check mark, which fades and folds away
-   for the others. It opens the pre-run check (#611): a chevron after the
+   for the others. It opens the pre-run check: a chevron after the
    text says so, and it lights up under the pointer. In a .run-badge-at
    element, .large is the 44dp size and .static neither clicks nor shows
    the chevron. The level's colours and the check's fold are the
@@ -1744,15 +1744,15 @@
 	color: #F2C14E;
 }
 
-/* a split's time not reached yet (#1127): the comparison's time there,
+/* a split's time not reached yet: the comparison's time there,
    the target, muted so it doesn't read as this attempt's. */
 .split-time.target {
 	color: #868C96;
 	font-weight: 500;
 }
 
-/* a split's name with the coop players' pills on a line under it (#1101,
-   #1127): the row keeps the solo columns, so the panel keeps its solo
+/* a split's name with the coop players' pills on a line under it:
+   the row keeps the solo columns, so the panel keeps its solo
    width; the name ellipsises on its line and the pills never widen it. */
 .split-label {
 	flex: 1 1 0dp;
@@ -1773,7 +1773,7 @@
 	overflow: hidden;
 }
 
-/* one coop player at a split (#1101): a compact pill in their robot's
+/* one coop player at a split: a compact pill in their robot's
    colour, blue (Atlas) or .orange (P-body), with no letter; blue always
    comes first. It holds only their own delta against the same player in
    the comparison, sign kept, in a light tint of the same colour (.gold for
@@ -1827,7 +1827,7 @@
 	background-color: #FF9A4D12;
 }
 
-/* a split that just set a gold (#613): the row lights up gold for a moment
+/* a split that just set a gold: the row lights up gold for a moment
    and fades back, once, when the class comes; a still row costs nothing.
    The model drops the class after the animation, so the next gold plays it
    again. */
@@ -2120,7 +2120,7 @@
 /* ---------------------------------------------------------------------
    Colour picker: a colour row's swatch beside its hex field, and the
    popover the swatch opens (template p2sr-colour-picker in
-   colour_picker.rml, controller ui/elements/colour_picker.h, #1416). The popover
+   colour_picker.rml, controller ui/elements/colour_picker.h). The popover
    is a dropdown list's surface: over the rows, never clipped, fading in
    and out. A colour with alpha shows over the ground's dark.
    --------------------------------------------------------------------- */

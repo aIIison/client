@@ -81,7 +81,7 @@ namespace p2sr {
 		std::size_t                         m_values{ };
 	};
 
-	// mutes chosen mix groups at the mixer (dialogue_mute, #1060,
+	// mutes chosen mix groups at the mixer (dialogue_mute,
 	// docs/re/dialogue_mute.md). while on, two engine functions are
 	// detoured, both called with the mixer's mutex held:
 	//   - the paint of one channel list: every listed channel in a muted
@@ -143,6 +143,7 @@ namespace p2sr {
 
 		// looks the group names up; mixer mutex held.
 		void resolve_groups( ) noexcept;
+
 		// resolve_groups now and then while none was found (a mod without
 		// these groups looks them up rarely); mixer mutex held.
 		bool has_groups( ) noexcept;

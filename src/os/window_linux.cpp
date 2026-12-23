@@ -22,11 +22,13 @@ namespace p2sr::os {
 			int ( *m_get_event_filter )( event_filter_fn_t* filter, void** data );
 			std::uint32_t ( *m_get_window_id )( void* window );
 			void ( *m_get_window_size )( void* window, int* width, int* height );
+
 			// optional: only the window icon needs them.
 			void* ( *m_create_surface_from )( void* pixels, int width, int height, int depth, int pitch,
 			                                  std::uint32_t r, std::uint32_t g, std::uint32_t b, std::uint32_t a );
 			void ( *m_set_window_icon )( void* window, void* surface );
 			void ( *m_free_surface )( void* surface );
+
 			// optional: only post_letter_key (game tests) needs it.
 			int ( *m_push_event )( void* event );
 		};
@@ -77,14 +79,17 @@ namespace p2sr::os {
 
 		int filter( void* data, void* event ) {
 			static_cast< void >( data );
+
 			if( g_active.load( std::memory_order_acquire ) ) {
 				input_event_t events[ 8 ];
 				const int     count    = decode_sdl_event( event, g_window_id, events, 8 );
 				bool          consumed = false;
+
 				for( int index = 0; index < count; ++index )
 					consumed = ( g_listener( g_context, events[ index ] ) &&
 					             !always_reaches_game( events[ index ].m_kind ) ) ||
 					           consumed;
+
 				if( consumed )
 					return 0;
 			}
@@ -110,6 +115,7 @@ namespace p2sr::os {
 		void*             previous_data{ };
 		if( !g_sdl.m_get_event_filter( &previous, &previous_data ) )
 			previous = nullptr;
+
 		// re-subscribing after an unsubscribe that couldn't take the filter
 		// back finds ours still in place; it must not chain to itself.
 		if( previous != &filter ) {
@@ -117,6 +123,7 @@ namespace p2sr::os {
 			g_previous_data   = previous_data;
 			g_sdl.m_set_event_filter( &filter, nullptr );
 		}
+
 		g_subscribed = true;
 
 		return true;
@@ -189,8 +196,10 @@ namespace p2sr::os {
             event[ 12 ] = state;
             std::memcpy( event + 16, &scancode, sizeof( scancode ) );
             std::memcpy( event + 20, &keycode, sizeof( keycode ) );
+
             return g_sdl.m_push_event( event ) == 1;
 		};
+
 		return window_id != 0 && ( post == key_post_t::release || push( 0x300, 1 ) ) &&
 		       ( post == key_post_t::press || push( 0x301, 0 ) );
 	}

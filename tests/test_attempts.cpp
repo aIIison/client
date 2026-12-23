@@ -45,6 +45,7 @@ namespace p2sr::tests {
 		bool test_graph_scale( ) {
 			attempts::history_graph_t graph;
 			const std::int32_t        times[]{ 700, 600, 800, 650 };
+
 			if( !attempts::build_graph( times, 4, 600, graph ) )
 				return false;
 
@@ -87,6 +88,7 @@ namespace p2sr::tests {
 		// more than 16 times: the newest 16, oldest first.
 		bool test_graph_window( ) {
 			std::int32_t times[ 20 ]{ };
+
 			for( std::int32_t index = 0; index < 20; ++index )
 				times[ index ] = 1000 + index;
 
@@ -101,6 +103,7 @@ namespace p2sr::tests {
 		bool test_graph_from_store( ) {
 			TempFolder folder{ "attempts" };
 			Store      store;
+
 			if( !store.open( folder.path( ) ) )
 				return false;
 
@@ -113,6 +116,7 @@ namespace p2sr::tests {
 				attempt.m_practice = practice;
 				store.record_attempt( attempt, nullptr, 0 );
 			};
+
 			record( attempt_result_t::finished, 700, false );
 			record( attempt_result_t::finished, 400, true );
 			record( attempt_result_t::reset, 100, false );
@@ -121,6 +125,7 @@ namespace p2sr::tests {
 
 			// the writes land on the worker; reopening waits for them.
 			store.close( );
+
 			if( !store.open( folder.path( ) ) )
 				return false;
 
@@ -152,8 +157,10 @@ namespace p2sr::tests {
 
 			// the median keeps the newest times; the mean and the best keep all.
 			attempts::chamber_session_t long_session;
+
 			for( std::int32_t index = 0; index < 70; ++index )
 				attempts::count_attempt( long_session, attempt_result_t::finished, index < 6 ? 10 : 1000 + index, 0 );
+
 			const bool windowed = long_session.m_timed == 70 && long_session.m_best_ticks == 10 &&
 			                      attempts::median_ticks( long_session ) == 1038 &&
 			                      attempts::mean_ticks( long_session ) == 949 &&
@@ -227,8 +234,10 @@ namespace p2sr::tests {
 
 		bool test_session( ) {
 			rig_t rig;
+
 			if( !rig.install( ) )
 				return false;
+
 			rig.load( "sp_a1_intro3" );
 
 			// a reset in the second segment, an unfinished stop in the first,
@@ -291,8 +300,10 @@ namespace p2sr::tests {
 		// restart and the next map's load add nothing.
 		bool test_reset_once_single_player( ) {
 			rig_t rig;
+
 			if( !rig.install( ) )
 				return false;
+
 			rig.load( "sp_a1_intro3" );
 
 			rig.start( 100 );
@@ -328,8 +339,10 @@ namespace p2sr::tests {
 		// and respawn (either one's) or the level's transition is none.
 		bool reset_once_coop( bool splitscreen ) {
 			rig_t rig;
+
 			if( !rig.install( ) )
 				return false;
+
 			rig.m_state.m_coop_role   = coop_role_t::host;
 			rig.m_state.m_splitscreen = splitscreen;
 			rig.load( "mp_coop_doors" );
@@ -346,13 +359,16 @@ namespace p2sr::tests {
 			// three restarts in a row, each with both robots spawning again.
 			for( std::int32_t attempt = 0; attempt < 3; ++attempt ) {
 				const std::int32_t at = 400 + attempt * 1000;
+
 				if( attempt > 0 ) {
 					rig.start( at - 300 );
 					rig.start( at - 286 );
 				}
+
 				rig.restart_level( "mp_coop_doors", at, 300 );
 				rig.spawn_both( at + 30 );
 			}
+
 			const bool restarts = rig.attempts( ) == 3 && rig.resets( ) == 3;
 
 			rig.start( 4000 );
@@ -378,8 +394,10 @@ namespace p2sr::tests {
 		// attempt still counts once.
 		bool test_reset_once_coop_guest( ) {
 			rig_t rig;
+
 			if( !rig.install( ) )
 				return false;
+
 			rig.m_state.m_coop_role = coop_role_t::guest;
 			rig.load( "mp_coop_doors" );
 
@@ -388,6 +406,7 @@ namespace p2sr::tests {
 			// and the guest's own stop, level end and reload then add nothing.
 			if( !rig.m_timer.follow_start( 100 ) )
 				return false;
+
 			rig.start( 103 );
 			const bool own_start = rig.attempts( ) == 0 && rig.m_timer.state( ) == timer::timer_state_t::running;
 			rig.m_timer.follow_stop( 300, false );
@@ -422,6 +441,7 @@ namespace p2sr::tests {
 			Events                 events;
 			timer::Timer           timer;
 			attempts::SessionStats stats;
+
 			if( stats.install( { nullptr, &timer } ) || stats.install( { &events, nullptr } ) ||
 			    stats.chamber( "sp_a1_intro3", false ) || !stats.install( { &events, &timer } ) ||
 			    events.listener_count( event_t::timer_reset ) != 1 || !timer.install( { &events, nullptr, nullptr } ) )
@@ -443,12 +463,14 @@ namespace p2sr::tests {
 		std::string shown_time( std::int32_t ticks ) {
 			char text[ 16 ]{ };
 			display::format_time( ticks, text, sizeof( text ) );
+
 			return text;
 		}
 
 		chamber_stats_t chamber_counts( std::uint32_t attempts, std::uint32_t finished, std::int32_t best ) {
 			chamber_stats_t chamber{ no_time, attempts, finished, 0, 0, no_time, best, no_time };
 			chamber.m_pb_ticks = best;
+
 			return chamber;
 		}
 
@@ -458,8 +480,10 @@ namespace p2sr::tests {
 			const auto share = []( std::uint64_t part, std::uint64_t whole ) {
 				char text[ 8 ]{ };
 				display::format_share( part, whole, text, sizeof( text ) );
+
 				return std::string{ text };
 			};
+
 			return share( 3, 1000 ) == "<1%" && share( 5, 1000 ) == "1%" && share( 4, 6 ) == "67%" &&
 			       share( 999, 1000 ) == ">99%" && share( 1000, 1000 ) == "100%" && share( 0, 1000 ) == "0%" &&
 			       share( 0, 0 ) == "0%" && share( 1, 1 ) == "100%";
@@ -541,8 +565,10 @@ namespace p2sr::tests {
 			const std::uint32_t     counts[]{ 400, 0, 350, 246, 1 };
 			std::int32_t            history[ max_store_history ]{ };
 			attempts::stats_input_t input{ };
+
 			for( std::size_t index = 0; index < max_store_history; ++index )
 				history[ index ] = 1000 + static_cast< std::int32_t >( index );
+
 			input.m_chamber        = chamber_counts( 1000, 3, 990 );
 			input.m_history        = history;
 			input.m_history_count  = max_store_history;
@@ -591,6 +617,7 @@ namespace p2sr::tests {
 		bool test_stats_from_store( ) {
 			TempFolder folder{ "attempt_stats" };
 			Store      store;
+
 			if( !store.open( folder.path( ) ) )
 				return false;
 
@@ -607,6 +634,7 @@ namespace p2sr::tests {
 				door.m_ticks = 300;
 				store.record_attempt( attempt, &door, split_count );
 			};
+
 			record( attempt_result_t::finished, 700, false, 1 );
 			record( attempt_result_t::finished, 400, true, 1 );
 			record( attempt_result_t::reset, 100, false, 0 );
@@ -616,6 +644,7 @@ namespace p2sr::tests {
 
 			// the writes land on the worker; reopening waits for them.
 			store.close( );
+
 			if( !store.open( folder.path( ) ) )
 				return false;
 

@@ -1,5 +1,5 @@
-/* the readouts (#501): position, angles and velocity, an axis a row with
-   its label and its value. The options (#500) pick the axes, the title, the
+/* the readouts: position, angles and velocity, an axis a row with
+   its label and its value. The options pick the axes, the title, the
    labels and the layout: a column, or one line (.line). Each value is as wide
    as its text, held a moment when it gets shorter (hud_element.rcss, .fit),
    so a flickering digit doesn't shift the panel. */
@@ -38,7 +38,7 @@
 }
 
 /* the value takes the room between its label and its unit, so the values
-   (an em dash too) end on one line whatever the label's width (#875). */
+   (an em dash too) end on one line whatever the label's width. */
 .readout-value {
 	flex: 1 0 auto;
 	font-size: 16dp;
@@ -54,7 +54,7 @@
 	flex: 0 0 auto;
 }
 
-/* the jump stats' units (#615), after their values: a fixed width so the
+/* the jump stats' units, after their values: a fixed width so the
    values line up whichever unit follows. */
 .readout-unit {
 	font-size: 12dp;
@@ -66,7 +66,7 @@
 }
 
 /* a speed gained in the air reads as ahead, one lost as behind; so does a
-   coop connection's number past its limit (#612). */
+   coop connection's number past its limit. */
 .readout-value.ahead {
 	color: #5B9DFF;
 }
@@ -75,7 +75,7 @@
 	color: #FF9A4D;
 }
 
-/* the coop connection's status (#612): calm, a success dot and the text in
+/* the coop connection's status: calm, a success dot and the text in
    Text 3; warning, both in Behind. the change of colour fades. */
 .connection-state {
 	font-size: 13dp;

@@ -371,7 +371,9 @@ namespace p2sr::triggers {
 			std::size_t   m_count;
 			bool          m_fired[ max_rules ];
 		};
+
 		void save_progress( progress_t& progress ) const noexcept;
+
 		// false, changing nothing, when the set changed since.
 		bool restore_progress( const progress_t& progress ) noexcept;
 

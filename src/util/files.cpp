@@ -14,12 +14,16 @@ namespace p2sr {
 	namespace {
 		std::array< std::uint32_t, 256 > make_crc_table( ) noexcept {
 			std::array< std::uint32_t, 256 > table{ };
+
 			for( std::uint32_t index = 0; index < 256; ++index ) {
 				std::uint32_t value = index;
+
 				for( int bit = 0; bit < 8; ++bit )
 					value = ( value & 1 ) ? ( value >> 1 ) ^ 0xedb88320u : value >> 1;
+
 				table[ index ] = value;
 			}
+
 			return table;
 		}
 	}
@@ -28,6 +32,7 @@ namespace p2sr {
 		static const std::array< std::uint32_t, 256 > table = make_crc_table( );
 		const auto*                                   bytes = static_cast< const unsigned char* >( data );
 		crc                                                 = ~crc;
+
 		for( std::size_t index = 0; index < size; ++index )
 			crc = table[ ( crc ^ bytes[ index ] ) & 0xff ] ^ ( crc >> 8 );
 
@@ -44,9 +49,11 @@ namespace p2sr {
 		while( size > 0 ) {
 			const auto wanted = static_cast< std::streamsize >( size < sizeof( buffer ) ? size : sizeof( buffer ) );
 			file.read( buffer, wanted );
+
 			const auto count = file.gcount( );
 			if( count <= 0 )
 				break;
+
 			crc = crc32( buffer, static_cast< std::size_t >( count ), crc );
 			size -= static_cast< std::uint64_t >( count );
 		}
@@ -67,8 +74,10 @@ namespace p2sr {
 				out.clear( );
 				return false;
 			}
+
 			out.append( buffer, count );
 		}
+
 		if( file.bad( ) ) {
 			out.clear( );
 			return false;
@@ -89,6 +98,7 @@ namespace p2sr {
 
 				file.write( text.data( ), static_cast< std::streamsize >( text.size( ) ) );
 				file.flush( );
+
 				if( !file )
 					return false;
 			}
@@ -96,14 +106,17 @@ namespace p2sr {
 			if( durable && !os::sync_file( temporary.u8string( ) ) ) {
 				std::error_code ignored;
 				fs::remove( temporary, ignored );
+
 				return false;
 			}
 
 			std::error_code error;
 			fs::rename( temporary, target, error );
+
 			if( !error ) {
 				if( durable )
 					os::sync_file( target.parent_path( ).empty( ) ? "." : target.parent_path( ).u8string( ) );
+
 				return true;
 			}
 
@@ -122,12 +135,14 @@ namespace p2sr {
 
 	std::string move_aside( const std::string& path ) {
 		const fs::path file = fs::u8path( path );
+
 		for( int suffix = 0; suffix <= 100; ++suffix ) {
 			fs::path target = file;
 			target += ".corrupt-" + std::to_string( unix_time( ) ) +
 			          ( suffix ? "-" + std::to_string( suffix ) : std::string{ } );
 
 			std::error_code error;
+
 			if( fs::exists( target, error ) )
 				continue;
 

@@ -37,6 +37,7 @@ namespace p2sr {
 		path.m_sync     = sync_interval( parameters.PresentationInterval );
 		path.m_back_buffers =
 		    static_cast< std::uint8_t >( std::min< std::uint32_t >( parameters.BackBufferCount, 0xff ) );
+
 		return path;
 	}
 
@@ -57,6 +58,7 @@ namespace p2sr {
 		path.m_refresh      = static_cast< std::uint16_t >( packed >> 16 );
 		path.m_width        = static_cast< std::uint16_t >( packed >> 32 );
 		path.m_height       = static_cast< std::uint16_t >( packed >> 48 );
+
 		return path;
 	}
 
@@ -68,15 +70,18 @@ namespace p2sr {
 	void describe_present_path( const present_path_t& path, bool borderless, char* text, std::size_t size ) noexcept {
 		if( !text || !size )
 			return;
+
 		if( !path.m_known ) {
 			std::snprintf( text, size, "not known yet: the render hook hasn't seen the device" );
 			return;
 		}
 
 		char refresh[ 24 ]{ };
+
 		if( !path.m_windowed && path.m_refresh )
 			std::snprintf( refresh, sizeof( refresh ), " at %u Hz", static_cast< unsigned >( path.m_refresh ) );
-		// the game never asks DXVK for vsync in a window (#1158 section 2);
+
+		// the game never asks DXVK for vsync in a window;
 		// mat_vsync acts there through the client's layer.
 		const char* sync = path.m_sync == 0
 		                       ? path.m_windowed ? "no vsync asked (a window never asks for it)" : "vsync off"
@@ -91,6 +96,7 @@ namespace p2sr {
 	                              std::size_t size ) noexcept {
 		if( !text || !size )
 			return;
+
 		if( mode < 0 ) {
 			std::snprintf( text, size, "no present seen by the client's Vulkan layer" );
 			return;
@@ -98,6 +104,7 @@ namespace p2sr {
 
 		constexpr const char* names[]{ "IMMEDIATE", "MAILBOX", "FIFO", "FIFO_RELAXED" };
 		const char* name = mode < static_cast< std::int32_t >( std::size( names ) ) ? names[ mode ] : "another mode";
+
 		if( window_vsync && mode == 2 )
 			std::snprintf( text, size, "presented in %s (mat_vsync in a window, through the client's Vulkan layer)",
 			               name );

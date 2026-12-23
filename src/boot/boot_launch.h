@@ -60,11 +60,11 @@ namespace p2sr::boot {
 
 	// what the client reads from the game's command line.
 	struct launch_options_t {
-		std::string m_data;         // -p2sr_data <path>: the user data folder; empty when absent
-		std::string m_test_script;  // -p2sr_test <script>: a scripted in-game check (test_mode.h)
-		bool        m_safe;         // -p2sr_safe: start with every mod disabled
-		bool        m_ui_test;      // -p2sr_ui_test: open the UI test document and capture the screen
-		bool m_no_focus_sleep;  // -p2sr_no_focus_sleep: turn no_focus_sleep on (the scripts' background games, #563)
+		std::string m_data;            // -p2sr_data <path>: the user data folder; empty when absent
+		std::string m_test_script;     // -p2sr_test <script>: a scripted in-game check (test_mode.h)
+		bool        m_safe;            // -p2sr_safe: start with every mod disabled
+		bool        m_ui_test;         // -p2sr_ui_test: open the UI test document and capture the screen
+		bool        m_no_focus_sleep;  // -p2sr_no_focus_sleep: turn no_focus_sleep on (the scripts' background games)
 	};
 
 	// the client's switches in the game's argv (the program first). they
@@ -106,12 +106,14 @@ namespace p2sr::boot {
 	std::uint32_t copy_module_path( const char_t* path, std::size_t length, char_t* buffer, std::uint32_t size,
 	                                bool& truncated ) noexcept {
 		truncated = length >= size;
+
 		if( size == 0 || !buffer )
 			return 0;
 
 		const std::size_t count = truncated ? size - 1 : length;
 		for( std::size_t index = 0; index < count; ++index )
 			buffer[ index ] = path[ index ];
+
 		buffer[ count ] = 0;
 
 		return truncated ? size : static_cast< std::uint32_t >( count );

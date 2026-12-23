@@ -39,6 +39,7 @@ namespace p2sr::sandbox {
 		AssetMounts               m_mounts;
 		modpacks::Modpacks        m_modpacks;
 		modpacks::ModpacksPage    m_page;
+
 		// the approved list: HD portal gun as the sample writes it.
 		std::string               m_hashes[ 3 ];
 		modpacks::approved_file_t m_approved_files[ 3 ]{ };

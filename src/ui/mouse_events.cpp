@@ -23,6 +23,7 @@ namespace p2sr {
 			Rml::Element* element = target;
 			while( element && !element->HasAttribute( attribute ) )
 				element = element->GetParentNode( );
+
 			return element;
 		}
 	}
@@ -32,15 +33,18 @@ namespace p2sr {
 		const bool    mouse = mouse_event( id );
 		Rml::Element* hit   = mouse ? carrying( target, ui_text_hit::attribute ) : nullptr;
 		Rml::Context* sized = mouse && carrying( target, ui_screen_size::attribute ) ? target->GetContext( ) : nullptr;
-		Rml::Element* area  = mouse || drag_event( id ) ? carrying( target, ui_pointer_fraction::attribute ) : nullptr;
+
+		Rml::Element* area = mouse || drag_event( id ) ? carrying( target, ui_pointer_fraction::attribute ) : nullptr;
 		if( !hit && !sized && !area )
 			return Rml::EventPtr( new Rml::Event( target, id, type, parameters, interruptible ) );
 
 		Rml::Dictionary with{ parameters };
+
 		if( hit ) {
 			const Rml::Vector2f point{ with[ "mouse_x" ].Get< float >( ), with[ "mouse_y" ].Get< float >( ) };
 			with[ ui_text_hit::parameter ] = text_offset_at( hit, point );
 		}
+
 		if( area ) {
 			// the padding box, where the area's picture is drawn.
 			const Rml::Vector2f origin = area->GetAbsoluteOffset( Rml::BoxArea::Padding );
@@ -48,13 +52,16 @@ namespace p2sr {
 			const auto          across = [ & ]( float at, float from, float length ) {
                 return length > 0.0f ? std::clamp( ( at - from ) / length, 0.0f, 1.0f ) : 0.0f;
 			};
+
 			with[ ui_pointer_fraction::x ] = across( with[ "mouse_x" ].Get< float >( ), origin.x, size.x );
 			with[ ui_pointer_fraction::y ] = across( with[ "mouse_y" ].Get< float >( ), origin.y, size.y );
 		}
+
 		if( sized ) {
 			with[ ui_screen_size::height ] = static_cast< float >( sized->GetDimensions( ).y );
 			with[ ui_screen_size::dp ]     = sized->GetDensityIndependentPixelRatio( );
 		}
+
 		return Rml::EventPtr( new Rml::Event( target, id, type, with, interruptible ) );
 	}
 

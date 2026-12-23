@@ -38,6 +38,7 @@ namespace p2sr::hud {
 		std::sort( m_entries.begin( ), m_entries.end( ), []( const picker_entry_t& a, const picker_entry_t& b ) {
 			if( a.m_source != b.m_source )
 				return source_before( a.m_source, b.m_source );
+
 			if( a.m_label != b.m_label )
 				return before_without_case( a.m_label, b.m_label );
 
@@ -48,10 +49,12 @@ namespace p2sr::hud {
 		m_group_of.assign( m_entries.size( ), 0 );
 		m_position.clear( );
 		m_on_count = 0;
+
 		for( std::size_t index = 0; index < m_entries.size( ); ++index ) {
 			const std::size_t element = m_entries[ index ].m_element;
 			if( element >= m_position.size( ) )
 				m_position.resize( element + 1, m_entries.size( ) );
+
 			m_position[ element ] = index;
 
 			if( m_groups.empty( ) || m_entries[ m_groups.back( ).m_first ].m_source != m_entries[ index ].m_source )
@@ -59,10 +62,12 @@ namespace p2sr::hud {
 
 			group_t& group = m_groups.back( );
 			++group.m_count;
+
 			if( m_entries[ index ].m_on ) {
 				++group.m_on;
 				++m_on_count;
 			}
+
 			m_group_of[ index ] = m_groups.size( ) - 1;
 		}
 
@@ -80,6 +85,7 @@ namespace p2sr::hud {
 		group.m_on              = on ? group.m_on + 1 : group.m_on - 1;
 		m_on_count              = on ? m_on_count + 1 : m_on_count - 1;
 		fill( );
+
 		return true;
 	}
 
@@ -108,15 +114,19 @@ namespace p2sr::hud {
 	void ElementPicker::filter( ) {
 		m_lines.clear( );
 		const char* query = m_query.c_str( );
+
 		for( std::size_t group = 0; group < m_groups.size( ); ++group ) {
 			const group_t&    info    = m_groups[ group ];
 			const bool        whole   = contains_without_case( m_entries[ info.m_first ].m_source.c_str( ), query );
 			const std::size_t heading = m_lines.size( );
+
 			for( std::size_t index = info.m_first; index < info.m_first + info.m_count; ++index ) {
 				if( !whole && !contains_without_case( m_entries[ index ].m_label.c_str( ), query ) )
 					continue;
+
 				if( m_lines.size( ) == heading )
 					m_lines.push_back( { group, true } );
+
 				m_lines.push_back( { index, false } );
 			}
 		}
@@ -130,7 +140,8 @@ namespace p2sr::hud {
 			const line_t& shown = m_lines[ line ];
 			picker_row_t& row   = m_rows[ m_row_count++ ];
 			row                 = { };
-			row.m_heading       = shown.m_heading;
+
+			row.m_heading = shown.m_heading;
 			if( shown.m_heading ) {
 				const group_t& group = m_groups[ shown.m_index ];
 				row.m_element        = -1;

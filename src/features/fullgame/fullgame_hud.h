@@ -65,6 +65,7 @@ namespace p2sr::fullgame {
 
 	private:
 		void push( const char* name );
+		void show_splits( const Timer& timer );
 
 		// the element's options from the registry: what its parts show.
 		static void on_options( void* context, const char* id, const hud::option_values_t& values );

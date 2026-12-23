@@ -25,12 +25,15 @@ namespace p2sr::boards {
 
 		struct sources_t {
 			Events* m_events;  // null: the demo plays, and nothing comes back after it
+
 			// play the demo file (an absolute path); title names it for the
 			// playback controls, and may be null.
 			bool ( *m_play )( void* context, const char* path, const char* title );
+
 			// the demo ended and the game is at its menu: show the screen again.
 			void ( *m_back )( void* context );
 			void* m_context;
+
 			// how many demos played to their stop frame (EngineBridge::
 			// demo_ends): a list's demo goes on to the next only when this
 			// moved while it played; any other stop is the player leaving.
@@ -59,6 +62,7 @@ namespace p2sr::boards {
 		std::size_t list_index( ) const noexcept {
 			return m_list.empty( ) ? 0 : m_index;
 		}
+
 		std::size_t list_size( ) const noexcept {
 			return m_list.size( );
 		}
@@ -91,6 +95,7 @@ namespace p2sr::boards {
 		std::uint32_t demo_ends( ) const {
 			return m_sources.m_demo_ends ? m_sources.m_demo_ends( m_sources.m_context ) : 0;
 		}
+
 		bool listen( );
 
 		sources_t    m_sources{ };

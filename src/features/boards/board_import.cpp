@@ -16,6 +16,7 @@
 namespace p2sr::boards {
 	void import_pbs( const std::vector< leaderboard::score_t >& scores, std::vector< board_pb_t >& out ) {
 		out.clear( );
+
 		for( const leaderboard::score_t& score : scores ) {
 			const std::int32_t index = board_map_index( score.m_map );
 			if( index < 0 || score.m_score < 0 )
@@ -47,6 +48,7 @@ namespace p2sr::boards {
 		// the chamber's runs only; each replaced the one after it, and the
 		// oldest replaced nothing the boards know of.
 		std::vector< const leaderboard::change_t* > runs;
+
 		for( const leaderboard::change_t& change : changes ) {
 			if( std::strcmp( change.m_map, id ) == 0 && change.m_score >= 0 )
 				runs.push_back( &change );
@@ -80,8 +82,10 @@ namespace p2sr::boards {
 
 		// the segment to the finish is every one after the last split.
 		std::int64_t total{ };
+
 		for( std::size_t index = 0; index < count; ++index )
 			total += segments[ index ].m_ticks;
+
 		split_t finish{ };
 		copy_text( finish.m_name, triggers::finish_name( set ) );
 		finish.m_ticks = static_cast< std::int32_t >( total );
@@ -140,18 +144,22 @@ namespace p2sr::boards {
 		// folder (or a thread) there are none, and so no golds.
 		for( triggers::trigger_set_t& set : m_sets )
 			set = { };
+
 		m_sets_ready.store( m_user_data.empty( ), std::memory_order_release );
+
 		if( m_user_data.empty( ) )
 			return;
 
 		try {
 			m_loader = std::thread{ [ this ] {
 				std::string error;
+
 				for( std::size_t index = 0; index < cm_map_count; ++index ) {
 					if( !triggers::load_for_map( m_user_data.c_str( ), cm_maps[ index ].m_file, m_sets[ index ],
 					                             error ) )
 						m_sets[ index ] = { };
 				}
+
 				m_sets_ready.store( true, std::memory_order_release );
 			} };
 		} catch( const std::system_error& ) {
@@ -162,9 +170,12 @@ namespace p2sr::boards {
 	void BoardImport::cancel( Leaderboard* leaderboard ) {
 		if( leaderboard && m_request != invalid_board_request )
 			leaderboard->cancel( m_request );
+
 		m_request = invalid_board_request;
+
 		if( running( ) )
 			m_state = import_state_t::idle;
+
 		stop_loader( );
 	}
 
@@ -199,27 +210,33 @@ namespace p2sr::boards {
 		switch( m_phase ) {
 		case phase_t::scores:
 			import_pbs( result.m_scores, m_pbs );
+
 			for( const board_pb_t& pb : m_pbs ) {
 				const std::int32_t index = cm::map_index( pb.m_map );
 				if( index >= 0 )
 					m_maps.push_back( static_cast< std::size_t >( index ) );
 			}
+
 			std::sort( m_maps.begin( ), m_maps.end( ) );
 			m_map_cursor = 0;
 			m_phase      = m_maps.empty( ) ? phase_t::write : phase_t::changelog;
+
 			return;
 		case phase_t::changelog:
 			m_changes = std::move( result.m_changes );
 			import_history( cm_maps[ m_maps[ m_map_cursor ] ].m_file, m_changes, m_history );
 			m_change_cursor = 0;
 			m_phase         = phase_t::segments;
+
 			return;
 		case phase_t::segments: {
 			const std::size_t map = m_maps[ m_map_cursor ];
 			import_golds( m_sets[ map ], cm_maps[ map ].m_file, result.m_segments.data( ), result.m_segments.size( ),
 			              m_golds );
+
 			if( ++m_change_cursor >= m_changes.size( ) )
 				next_chamber( );
+
 			return;
 		}
 		default:
@@ -236,6 +253,7 @@ namespace p2sr::boards {
 		while( m_phase == phase_t::segments ) {
 			if( !m_sets_ready.load( std::memory_order_acquire ) )
 				return m_state;
+
 			if( m_change_cursor < m_changes.size( ) && has_split_rules( m_sets[ m_maps[ m_map_cursor ] ] ) )
 				break;
 
@@ -247,6 +265,7 @@ namespace p2sr::boards {
 			                    m_golds.data( ), m_golds.size( ) );
 			m_state = import_state_t::done;
 			stop_loader( );
+
 			return m_state;
 		}
 

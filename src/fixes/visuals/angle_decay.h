@@ -22,6 +22,7 @@ namespace p2sr {
 	                                 bool upright, float min_pitch ) noexcept {
 		if( mouse_x == 0.0f && after[ 1 ] != before[ 1 ] )
 			after[ 1 ] = before[ 1 ];
+
 		if( mouse_y == 0.0f && after[ 0 ] != before[ 0 ] && ( upright || std::fabs( after[ 0 ] ) < 45.0f ) &&
 		    std::fabs( after[ 0 ] ) > min_pitch )
 			after[ 0 ] = before[ 0 ];
@@ -95,8 +96,10 @@ namespace p2sr {
 		// ApplyMouse( slot, view angles, user command, mouse x, mouse y ).
 		using apply_mouse_fn_t = void( P2SR_THISCALL* )( void* input, int slot, float* angles, void* command,
 		                                                 float mouse_x, float mouse_y );
+
 		// C_BasePlayer::GetLocalPlayer( split-screen slot, -1 the active one ).
 		using local_player_fn_t = void*(P2SR_CDECL*)( int slot );
+
 		// the player's portal-local data, which holds its up vector.
 		using portal_local_fn_t = std::uint8_t*(P2SR_THISCALL*)( void* player );
 
@@ -104,6 +107,7 @@ namespace p2sr {
 		                                           float mouse_x, float mouse_y );
 
 		static AngleDecay* m_instance;
+
 		// a detour's trampoline outlives a remove( ) that another tool's
 		// later patch keeps in place.
 		static std::atomic< apply_mouse_fn_t > m_original;

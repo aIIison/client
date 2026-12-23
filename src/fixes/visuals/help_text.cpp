@@ -16,6 +16,7 @@ namespace p2sr {
 		remove( );
 		const game::fixes_signatures_t* game = game::fixes( );
 		std::vector< std::uint8_t >     original, patched;
+
 		if( !game ||
 		    !signature_patch( game->help_format, game->help_format_text, game->help_format_full, original, patched ) )
 			return false;
@@ -25,6 +26,7 @@ namespace p2sr {
 		                                       original, patched );
 		const bool vstdlib = m_vstdlib.install(
 		    modules.m_vstdlib.find( game->help_format ).add( offset ).as< void* >( ), original, patched );
+
 		return engine && vstdlib;
 	}
 

@@ -575,6 +575,9 @@ namespace p2sr::modpacks {
 		m_mounted          = std::move( m_plan );
 		m_plan             = { };
 		m_plan_pending     = false;
+		mounts.read_sound_files(
+		    std::any_of( m_mounted.begin( ), m_mounted.end( ), []( const mount_t& mount ) { return mount.m_streams; } ),
+		    m_changes.m_sounds );
 		if( !( nothing && m_quiet_reload ) )
 			m_state = change_text( m_changes, textures_kept, models_live, sounds_live, !m_mounted.empty( ) );
 		m_changes      = { };

@@ -13,6 +13,10 @@
 
 namespace p2sr {
 
+	namespace game {
+		struct fixes_signatures_t;
+	}
+
 	// the patched CEngine::Frame tail, reached through a register thunk
 	// (frame_limiter.cpp): the host state is in esi and the caller's frame in ebp.
 	void FrameCompleteDispatch( void* host_state, void* caller_frame );
@@ -54,6 +58,7 @@ namespace p2sr {
 		static constexpr double maximum{ 0.002 };
 		static constexpr double fall{ 0.25 };
 		static constexpr double rise{ 1.0 / 32.0 };
+
 		// a wait shorter than this past the gap stays in the check.
 		static constexpr double minimum_split{ 0.0002 };
 
@@ -191,7 +196,13 @@ namespace p2sr {
 		static bool P2SR_THISCALL_HOOK FrameReady( void* engine P2SR_EDX, float accumulated, float* target );
 
 		// frame_limiter.cpp: the wait in the fps_max check.
-		bool   frame_ready( void* engine, float accumulated, float* target ) noexcept;
+		void install_wait( const portal2_modules_t& modules, const game::fixes_signatures_t& game );
+		bool frame_ready( void* engine, float accumulated, float* target ) noexcept;
+		bool follow_latency_rows( bool low_latency, bool& marked ) noexcept;
+
+		// true when it took longer than the outer loop's own turn.
+		bool   driver_wait( ) noexcept;
+		void   wait_for( double seconds ) noexcept;
 		double pace( ) noexcept;
 		bool   presents_recent( ) const noexcept;
 		void   start_frame( double at, bool marked ) noexcept;
@@ -207,6 +218,7 @@ namespace p2sr {
 		CallSitePatch    m_host_call;
 		host_frame_fn_t  m_host_frame{ };
 		std::atomic_bool m_enabled{ };
+
 		// what the last frame's tail left in the accumulator; read and cleared
 		// by the next host call. engine thread only.
 		float m_carried{ };
@@ -232,6 +244,7 @@ namespace p2sr {
 		std::atomic< std::uint64_t > m_waits{ };
 		std::atomic< std::uint64_t > m_paced{ };
 		std::atomic< float >         m_pace_ms{ };
+
 		// the vendor's path: whether this frame's driver wait ran, and
 		// whether the running frame is one the layer marks.
 		bool                          m_vendor_slept{ };

@@ -14,7 +14,7 @@
 namespace p2sr {
 
 	// the coop spawn fix (docs/re/coop_spawn.md), after SourceAutoRecord's
-	// PR #393. when this game hosts online coop and the partner's client
+	// own. when this game hosts online coop and the partner's client
 	// follows the host's schedule, the partner (orange) respawns and drops
 	// on the same ticks every attempt:
 	// 1. orange's respawn think, which the game runs inside orange's own
@@ -36,18 +36,23 @@ namespace p2sr {
 	// the ticks before the server's own clock orange's respawn runs on:
 	// 2.267 is the fastest time that can still read 2.467 on an mtrigger.
 	inline constexpr std::int32_t spawn_lead_ticks{ 6 };
+
 	// how long from the respawn orange's commands are paced; the drop is 71.
 	inline constexpr std::int32_t spawn_pace_ticks{ 90 };
+
 	// the least time ahead of the respawn a schedule goes out, so it reaches
 	// orange's client before the paced commands' snapshots do.
 	inline constexpr std::int32_t spawn_announce_ticks{ 3 };
+
 	// orange's average latency above which the host holds the game for its
 	// full update, and the longest a hold lasts.
 	inline constexpr float spawn_hold_latency{ 0.2f };
 	inline constexpr float spawn_hold_seconds{ 10.0f };
+
 	// the host's frames between telling orange's client a hold is coming
 	// and holding.
 	inline constexpr std::int32_t spawn_hold_notice_frames{ 4 };
+
 	// the host's frames between reads of whether orange's client follows.
 	inline constexpr std::int32_t spawn_read_frames{ 60 };
 

@@ -30,6 +30,7 @@ namespace p2sr {
 
 		std::snprintf( blocked.m_files[ count ], blocked_plugins_t::max_file, "%s", file );
 		blocked.m_count.store( count + 1, std::memory_order_release );
+
 		return true;
 	}
 
@@ -38,13 +39,16 @@ namespace p2sr {
 			return;
 
 		out[ 0 ] = '\0';
+
 		if( !file )
 			return;
 
 		const char* start = file;
+
 		for( const char* at = file; *at; ++at )
 			if( *at == '/' || *at == '\\' )
 				start = at + 1;
+
 		const char* const dot    = std::strrchr( start, '.' );
 		const std::size_t length = dot && dot != start ? static_cast< std::size_t >( dot - start )
 		                                               : std::strlen( start );
@@ -60,6 +64,7 @@ namespace p2sr {
 		if( !hooked && !count ) {
 			std::snprintf( out, size, "not blocked, %s; a plugin that loads makes the run unverified",
 			               problem ? problem : "waiting for the engine" );
+
 			return;
 		}
 
@@ -94,6 +99,7 @@ namespace p2sr {
 
 		m_problem.store( nullptr, std::memory_order_release );
 		m_instance = this;
+
 		// the core starts before the engine; were it already loaded, its
 		// plugins may be in too, and the call only keeps out later loads.
 		const Module engine{ game::portal2_engine_signatures( ).engine_module };
@@ -104,6 +110,7 @@ namespace p2sr {
 		if( !m_watching && !os::watch_library_loads( &library_loaded, nullptr ) ) {
 			m_instance = nullptr;
 			m_problem.store( "module loads can't be watched", std::memory_order_release );
+
 			return false;
 		}
 
@@ -113,6 +120,7 @@ namespace p2sr {
 
 	void PluginBlock::remove( ) {
 		m_call.remove( );
+
 		if( m_instance == this )
 			m_instance = nullptr;
 	}
@@ -128,9 +136,11 @@ namespace p2sr {
 
 	bool PluginBlock::place( const Module& engine ) {
 		const game::fixes_signatures_t& game = game::portal2_fixes_signatures( );
+
 		// LoadPlugins' one call to LoadPlugin, checked by its callee.
-		const Address site   = engine.find( game.server_plugin_load_call );
-		const Address call   = site ? site.add( game.xref_server_plugin_load_call ) : Address{ };
+		const Address site = engine.find( game.server_plugin_load_call );
+		const Address call = site ? site.add( game.xref_server_plugin_load_call ) : Address{ };
+
 		const Address target = call ? call.call_target( ) : Address{ };
 		if( !site || !engine.matches( target, game.server_plugin_load ) ) {
 			m_problem.store( "the engine's plugin loader wasn't found", std::memory_order_release );
@@ -139,6 +149,7 @@ namespace p2sr {
 
 		const std::uint8_t*               bytes = call.as< const std::uint8_t* >( );
 		const std::vector< std::uint8_t > expected( bytes, bytes + 5 );
+
 		if( !m_call.install( call.as< void* >( ), expected, reinterpret_cast< void* >( &LoadPlugin ) ) ) {
 			m_problem.store( "the engine's plugin loader couldn't be patched", std::memory_order_release );
 			return false;

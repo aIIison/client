@@ -41,8 +41,10 @@ namespace p2sr {
 			// a Huffman code goes most significant bit first.
 			void code( std::uint32_t value, int count ) {
 				std::uint32_t reversed = 0;
+
 				for( int bit = 0; bit < count; ++bit )
 					reversed |= ( value >> bit & 1u ) << ( count - 1 - bit );
+
 				put( reversed, count );
 			}
 
@@ -78,14 +80,29 @@ namespace p2sr {
 			std::uint32_t code = 28;
 			while( length_base[ code ] > length )
 				--code;
+
 			put_symbol( bits, 257 + code );
 			bits.put( length - length_base[ code ], length_extra[ code ] );
 
 			code = 29;
 			while( distance_base[ code ] > distance )
 				--code;
+
 			bits.code( code, 5 );
 			bits.put( distance - distance_base[ code ], distance_extra[ code ] );
+		}
+
+		// the checksum that ends zlib data.
+		std::uint32_t adler32( const std::uint8_t* bytes, std::size_t size ) {
+			std::uint32_t low  = 1;
+			std::uint32_t high = 0;
+
+			for( std::size_t index = 0; index < size; ++index ) {
+				low  = ( low + bytes[ index ] ) % 65521u;
+				high = ( high + low ) % 65521u;
+			}
+
+			return high << 16 | low;
 		}
 
 		// zlib data: one fixed-Huffman block, matches found through a hash of
@@ -111,9 +128,11 @@ namespace p2sr {
                          ( static_cast< std::uint32_t >( bytes[ at + 1 ] ) << 5 ) ^ bytes[ at + 2 ] ) &
                        ( ( 1u << hash_bits ) - 1 );
 			};
+
 			const auto insert = [ & ]( std::size_t at ) {
 				if( at + 2 >= size )
 					return;
+
 				const std::uint32_t key = hash( at );
 				previous[ at % window ] = head[ key ];
 				head[ key ]             = static_cast< std::int32_t >( at );
@@ -123,9 +142,11 @@ namespace p2sr {
 			while( at < size ) {
 				std::size_t best_length   = 0;
 				std::size_t best_distance = 0;
+
 				if( at + 2 < size ) {
 					std::int32_t      candidate = head[ hash( at ) ];
 					const std::size_t limit     = std::min( max_length, size - at );
+
 					for( int step = 0;
 					     step < chain && candidate >= 0 && at - static_cast< std::size_t >( candidate ) <= window;
 					     ++step ) {
@@ -133,12 +154,15 @@ namespace p2sr {
 						std::size_t       length = 0;
 						while( length < limit && bytes[ from + length ] == bytes[ at + length ] )
 							++length;
+
 						if( length > best_length ) {
 							best_length   = length;
 							best_distance = at - from;
+
 							if( length == limit )
 								break;
 						}
+
 						candidate = previous[ from % window ];
 					}
 				}
@@ -146,27 +170,27 @@ namespace p2sr {
 				if( best_length >= 3 ) {
 					put_match( bits, static_cast< std::uint32_t >( best_length ),
 					           static_cast< std::uint32_t >( best_distance ) );
+
 					for( std::size_t offset = 0; offset < best_length; ++offset )
 						insert( at + offset );
+
 					at += best_length;
-				} else {
+				}
+				else {
 					put_symbol( bits, bytes[ at ] );
 					insert( at );
 					++at;
 				}
 			}
+
 			put_symbol( bits, 256 );
 			bits.flush( );
 
-			std::uint32_t low  = 1;
-			std::uint32_t high = 0;
-			for( std::size_t index = 0; index < size; ++index ) {
-				low  = ( low + bytes[ index ] ) % 65521u;
-				high = ( high + low ) % 65521u;
-			}
-			const std::uint32_t adler = high << 16 | low;
+			const std::uint32_t adler = adler32( bytes, size );
+
 			for( int shift = 24; shift >= 0; shift -= 8 )
 				out.push_back( static_cast< char >( adler >> shift & 0xFFu ) );
+
 			return out;
 		}
 
@@ -188,6 +212,7 @@ namespace p2sr {
 			const int to_left  = std::abs( estimate - left );
 			const int to_up    = std::abs( estimate - up );
 			const int to_both  = std::abs( estimate - up_left );
+
 			return static_cast< std::uint8_t >( to_left <= to_up && to_left <= to_both ? left
 			                                    : to_up <= to_both                     ? up
 			                                                                           : up_left );
@@ -204,12 +229,16 @@ namespace p2sr {
 		std::vector< std::uint8_t >                  current( row_bytes );
 		std::vector< std::uint8_t >                  above( row_bytes, 0 );
 		std::array< std::vector< std::uint8_t >, 5 > filtered;
+
 		for( auto& row : filtered )
 			row.resize( row_bytes );
+
 		std::string raw;
 		raw.reserve( ( row_bytes + 1 ) * static_cast< std::size_t >( height ) );
+
 		for( std::int32_t y = 0; y < height; ++y ) {
 			const std::uint8_t* source = bgrx + static_cast< std::size_t >( y ) * pitch;
+
 			for( std::int32_t x = 0; x < width; ++x ) {
 				current[ x * 3 ]     = source[ x * 4 + 2 ];
 				current[ x * 3 + 1 ] = source[ x * 4 + 1 ];
@@ -218,8 +247,10 @@ namespace p2sr {
 
 			std::size_t   best      = 0;
 			std::uint64_t best_cost = std::numeric_limits< std::uint64_t >::max( );
+
 			for( std::size_t filter = 0; filter < filtered.size( ); ++filter ) {
 				std::uint64_t cost = 0;
+
 				for( std::size_t index = 0; index < row_bytes; ++index ) {
 					const int  left             = index >= 3 ? current[ index - 3 ] : 0;
 					const int  up               = above[ index ];
@@ -233,11 +264,13 @@ namespace p2sr {
 					filtered[ filter ][ index ] = value;
 					cost += value < 128 ? value : 256 - value;
 				}
+
 				if( cost < best_cost ) {
 					best_cost = cost;
 					best      = filter;
 				}
 			}
+
 			raw.push_back( static_cast< char >( best ) );
 			raw.append( reinterpret_cast< const char* >( filtered[ best ].data( ) ), row_bytes );
 			above.swap( current );
@@ -253,6 +286,7 @@ namespace p2sr {
 		put_chunk( png, "IHDR", header );
 		put_chunk( png, "IDAT", deflate_fixed( raw ) );
 		put_chunk( png, "IEND", { } );
+
 		return png;
 	}
 
@@ -263,12 +297,14 @@ namespace p2sr {
 
 	bool decode_png( const std::uint8_t* data, std::size_t size, image_t& out, bool premultiplied ) {
 		out = { };
+
 		if( !png_file( data, size ) || size > static_cast< std::size_t >( std::numeric_limits< int >::max( ) ) )
 			return false;
 
-		int          width    = 0;
-		int          height   = 0;
-		int          channels = 0;
+		int width    = 0;
+		int height   = 0;
+		int channels = 0;
+
 		stb_pixels_t pixels{ stbi_load_from_memory( data, static_cast< int >( size ), &width, &height, &channels, 4 ) };
 		if( !pixels.m_pixels || width <= 0 || height <= 0 || width > max_image_side || height > max_image_side )
 			return false;
@@ -277,8 +313,10 @@ namespace p2sr {
 		out.m_width             = width;
 		out.m_height            = height;
 		out.m_pixels.assign( pixels.m_pixels, pixels.m_pixels + count * 4 );
+
 		if( premultiplied )
 			premultiply_alpha( out.m_pixels.data( ), count );
+
 		return true;
 	}
 }

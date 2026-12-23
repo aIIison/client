@@ -364,6 +364,7 @@ namespace p2sr::sdk {
 			float        vecVal[ 3 ];
 			std::uint8_t rgbaVal[ 4 ];
 		};
+
 		std::uint32_t eVal;
 		field_type_t  fieldType;
 	};

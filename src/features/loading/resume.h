@@ -11,7 +11,7 @@
 // game and have the boot step start it again. Where the player was goes in
 // a resume file in the user data folder, which the next start reads once
 // and deletes: the map or the client's menu screen, the mode, the chamber,
-// whether that start has instant savestates and (#1226) where each player
+// whether that start has instant savestates and where each player
 // stood, so a switch into Practice puts them back there. A split screen
 // game comes back as one on the same map with both players; an online
 // coop session can't be resumed by one game alone, so it lands on a menu

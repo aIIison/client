@@ -52,8 +52,10 @@ namespace p2sr::ui_key {
 	inline char character( std::int32_t key ) noexcept {
 		if( key >= a && key <= z )
 			return static_cast< char >( 'a' + ( key - a ) );
+
 		if( key >= digit_0 && key <= digit_9 )
 			return static_cast< char >( '0' + ( key - digit_0 ) );
+
 		if( key >= numpad_0 && key <= numpad_9 )
 			return static_cast< char >( '0' + ( key - numpad_0 ) );
 
@@ -77,6 +79,7 @@ namespace p2sr::ui_key {
 //   <div id="key-capture" data-if="capturing" data-event-keycapture="captured(ev.key_identifier, ev.button, ev.wheel)">
 namespace p2sr::ui_capture {
 	inline constexpr const char* element_id{ "key-capture" };
+
 	// a capture element with this class (the theme's .reveal.hidden) is
 	// fading out and captures nothing more.
 	inline constexpr const char* hidden_class{ "hidden" };
@@ -108,7 +111,7 @@ namespace p2sr::ui_screen_size {
 }
 
 // where in an element the mouse is, for a drag that picks a value from it
-// (the colour picker's square and strips, #1416): mouse events (as for
+// (the colour picker's square and strips): mouse events (as for
 // text-hit) and drag events inside an element that carries the attribute
 // carry fraction_x and fraction_y, the mouse's place across and down its
 // box from 0 to 1, held at its edges while a drag goes past them. Give
@@ -132,6 +135,7 @@ namespace p2sr {
 
 		char*      end    = nullptr;
 		const long parsed = std::strtol( arguments[ index ], &end, 10 );
+
 		if( end == arguments[ index ] || ( *end != '\0' && *end != '.' ) )
 			return false;
 

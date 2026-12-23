@@ -1,5 +1,5 @@
 <!--
-	Template for the invite card (p2sr-invite-card, #816): a friend's coop
+	Template for the invite card (p2sr-invite-card): a friend's coop
 	invite on the main menu and the pause menu, with Accept and Dismiss, so
 	it never needs the Steam overlay. Inject it with an inline template
 	element whose src is p2sr-invite-card inside an element of the

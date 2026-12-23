@@ -11,14 +11,17 @@ namespace p2sr {
 		bool number( const std::string& word, float& value ) {
 			char* end{ };
 			value = std::strtof( word.c_str( ), &end );
+
 			return !word.empty( ) && end && *end == '\0';
 		}
 
 		// a button word: left (or none), right or middle; -1 for another.
 		std::int32_t button_named( const std::vector< std::string >& words, std::size_t at ) {
 			const std::string word = at < words.size( ) ? words[ at ] : "left";
+
 			if( words.size( ) > at + 1 )
 				return -1;
+
 			return word == "left" ? 0 : word == "right" ? 1 : word == "middle" ? 2 : -1;
 		}
 
@@ -45,10 +48,13 @@ namespace p2sr {
 
 	os::key_t key_named( const std::string& name ) noexcept {
 		using os::key_t;
+
 		if( name.size( ) == 1 && name[ 0 ] >= 'a' && name[ 0 ] <= 'z' )
 			return static_cast< key_t >( static_cast< int >( key_t::a ) + ( name[ 0 ] - 'a' ) );
+
 		if( name.size( ) == 1 && name[ 0 ] >= '0' && name[ 0 ] <= '9' )
 			return static_cast< key_t >( static_cast< int >( key_t::digit_0 ) + ( name[ 0 ] - '0' ) );
+
 		if( name.size( ) >= 2 && name.size( ) <= 3 && name[ 0 ] == 'f' ) {
 			const int number = std::atoi( name.c_str( ) + 1 );
 			if( number >= 1 && number <= 12 )
@@ -59,6 +65,7 @@ namespace p2sr {
 			const char* m_name;
 			key_t       m_key;
 		};
+
 		constexpr named_t named[]{ { "up", key_t::up },
 		                           { "down", key_t::down },
 		                           { "left", key_t::left },
@@ -78,6 +85,7 @@ namespace p2sr {
 		                           { "ctrl", key_t::control },
 		                           { "alt", key_t::alt },
 		                           { "grave", key_t::grave } };
+
 		for( const named_t& key : named ) {
 			if( name == key.m_name )
 				return key.m_key;
@@ -92,12 +100,14 @@ namespace p2sr {
 		test_pointer_step_t step{ };
 		const std::string   what = words.empty( ) ? std::string( ) : words[ 0 ];
 		float               milliseconds{ };
+
 		if( what == "glide" ) {
 			step.m_kind        = kind_t::glide;
 			const bool element = words.size( ) > 2 && words[ 1 ].size( ) > 1 && words[ 1 ][ 0 ] == '@';
 			if( element ) {
-				step.m_screen           = words[ 1 ].substr( 1 );
-				step.m_text             = words[ 2 ];
+				step.m_screen = words[ 1 ].substr( 1 );
+				step.m_text   = words[ 2 ];
+
 				const std::size_t sharp = step.m_text.rfind( '#' );
 				if( sharp != std::string::npos ) {
 					const int nth = std::atoi( step.m_text.c_str( ) + sharp + 1 );
@@ -105,18 +115,22 @@ namespace p2sr {
 					step.m_text.erase( sharp );
 				}
 			}
+
 			if( ( words.size( ) == 3 || words.size( ) == 4 ) &&
 			    ( element || ( number( words[ 1 ], step.m_x ) && number( words[ 2 ], step.m_y ) ) ) &&
 			    ( words.size( ) == 3 || ( number( words[ 3 ], milliseconds ) && milliseconds >= 0.0f ) ) ) {
 				step.m_seconds = milliseconds / 1000.0;
 				steps.push_back( step );
+
 				return true;
 			}
-		} else if( what == "press" || what == "release" || what == "click" ) {
+		}
+		else if( what == "press" || what == "release" || what == "click" ) {
 			step.m_kind   = what == "release" ? kind_t::release : kind_t::press;
 			step.m_button = button_named( words, 1 );
 			if( step.m_button >= 0 ) {
 				steps.push_back( step );
+
 				if( what == "click" ) {
 					test_pointer_step_t hold{ };
 					hold.m_kind    = kind_t::wait;
@@ -125,38 +139,51 @@ namespace p2sr {
 					step.m_kind = kind_t::release;
 					steps.push_back( step );
 				}
+
 				return true;
 			}
-		} else if( what == "wait" ) {
+		}
+		else if( what == "wait" ) {
 			step.m_kind = kind_t::wait;
+
 			if( words.size( ) == 2 && number( words[ 1 ], milliseconds ) && milliseconds >= 0.0f ) {
 				step.m_seconds = milliseconds / 1000.0;
 				steps.push_back( step );
+
 				return true;
 			}
-		} else if( what == "key" ) {
+		}
+		else if( what == "key" ) {
 			step.m_kind = kind_t::key;
 			step.m_key  = words.size( ) > 1 ? key_named( words[ 1 ] ) : os::key_t::unknown;
 			bool good   = step.m_key != os::key_t::unknown;
+
 			for( std::size_t at = 2; at < words.size( ); ++at )
 				good = good && add_modifier( words[ at ], step.m_modifiers );
+
 			if( good ) {
 				steps.push_back( step );
 				return true;
 			}
-		} else if( what == "type" ) {
+		}
+		else if( what == "type" ) {
 			step.m_kind = kind_t::type;
+
 			for( std::size_t at = 1; at < words.size( ); ++at )
 				step.m_text += ( at > 1 ? " " : "" ) + words[ at ];
+
 			if( !step.m_text.empty( ) ) {
 				steps.push_back( step );
 				return true;
 			}
-		} else if( what == "hide" && words.size( ) == 1 ) {
+		}
+		else if( what == "hide" && words.size( ) == 1 ) {
 			step.m_kind = kind_t::hide;
 			steps.push_back( step );
+
 			return true;
-		} else {
+		}
+		else {
 			error = "no step \"" + what + "\"";
 			return false;
 		}
@@ -185,12 +212,14 @@ namespace p2sr {
 		using kind_t = test_pointer_step_t::kind_t;
 		while( !m_steps.empty( ) ) {
 			test_pointer_step_t& step = m_steps.front( );
+
 			if( m_started < 0.0 ) {
 				m_started = now;
 				m_typed   = 0;
 				m_from_x  = m_x;
 				m_from_y  = m_y;
 			}
+
 			// an element target is found once, when its glide starts.
 			if( step.m_kind == kind_t::glide && !step.m_screen.empty( ) ) {
 				if( !resolve || !resolve( context, step.m_screen, step.m_text, step.m_nth, step.m_x, step.m_y ) ) {
@@ -198,20 +227,24 @@ namespace p2sr {
 					step.m_x = m_x;
 					step.m_y = m_y;
 				}
+
 				step.m_screen.clear( );
 			}
 
 			const double      elapsed = now - m_started;
 			bool              ended   = true;
 			os::input_event_t event{ };
+
 			switch( step.m_kind ) {
 			case kind_t::glide:
 				if( elapsed < step.m_seconds ) {
 					const float t = ease_in_out( static_cast< float >( elapsed / step.m_seconds ) );
 					move_to( m_from_x + ( step.m_x - m_from_x ) * t, m_from_y + ( step.m_y - m_from_y ) * t, events );
 					ended = false;
-				} else
+				}
+				else
 					move_to( step.m_x, step.m_y, events );
+
 				break;
 			case kind_t::press:
 			case kind_t::release:
@@ -241,6 +274,7 @@ namespace p2sr {
 					event.m_character = static_cast< unsigned char >( step.m_text[ m_typed ] );
 					events.push_back( event );
 				}
+
 				ended = m_typed == step.m_text.size( ) &&
 				        elapsed >= static_cast< double >( step.m_text.size( ) ) * type_step;
 				break;
@@ -252,6 +286,7 @@ namespace p2sr {
 
 			if( !ended )
 				return;
+
 			// the next step starts where this one should have ended, so a late
 			// frame doesn't stretch the script.
 			const double length = step.m_kind == kind_t::glide || step.m_kind == kind_t::wait ? step.m_seconds

@@ -19,6 +19,7 @@ namespace p2sr::os {
 			HANDLE     m_handle{ INVALID_HANDLE_VALUE };
 			OVERLAPPED m_overlapped{ };
 			bool       m_pending{ };  // a read is in flight
+
 			// DWORDs, so aligned as ReadDirectoryChangesW asks. the records
 			// are never read: that something changed is all the count needs.
 			DWORD m_buffer[ 1024 ];
@@ -26,6 +27,7 @@ namespace p2sr::os {
 			bool read( ) noexcept {
 				m_pending = ReadDirectoryChangesW( m_handle, m_buffer, sizeof( m_buffer ), TRUE, change_filter, nullptr,
 				                                   &m_overlapped, nullptr ) != FALSE;
+
 				return m_pending;
 			}
 		};
@@ -46,9 +48,11 @@ namespace p2sr::os {
 					DWORD bytes{ };
 					GetOverlappedResult( folder->m_handle, &folder->m_overlapped, &bytes, TRUE );
 				}
+
 				CloseHandle( folder->m_overlapped.hEvent );
 				CloseHandle( folder->m_handle );
 			}
+
 			if( m_stop )
 				CloseHandle( m_stop );
 		}
@@ -58,6 +62,7 @@ namespace p2sr::os {
 			const DWORD count = static_cast< DWORD >( m_folders.size( ) );
 			for( DWORD index = 0; index < count; ++index )
 				events[ index ] = m_folders[ index ]->m_overlapped.hEvent;
+
 			events[ count ] = m_stop;
 
 			for( ;; ) {
@@ -73,6 +78,7 @@ namespace p2sr::os {
 				DWORD     bytes{ };
 				GetOverlappedResult( folder.m_handle, &folder.m_overlapped, &bytes, FALSE );
 				m_changes.fetch_add( 1, std::memory_order_relaxed );
+
 				if( !folder.read( ) )
 					ResetEvent( folder.m_overlapped.hEvent );
 			}
@@ -97,7 +103,8 @@ namespace p2sr::os {
 			if( impl->m_folders.size( ) >= max_folders )
 				break;
 
-			auto folder      = std::make_unique< folder_t >( );
+			auto folder = std::make_unique< folder_t >( );
+
 			folder->m_handle = CreateFileW( to_wide_path( path ).c_str( ), FILE_LIST_DIRECTORY,
 			                                FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE, nullptr,
 			                                OPEN_EXISTING, FILE_FLAG_BACKUP_SEMANTICS | FILE_FLAG_OVERLAPPED, nullptr );
@@ -108,17 +115,21 @@ namespace p2sr::os {
 			if( !folder->m_overlapped.hEvent || !folder->read( ) ) {
 				if( folder->m_overlapped.hEvent )
 					CloseHandle( folder->m_overlapped.hEvent );
+
 				CloseHandle( folder->m_handle );
 				continue;
 			}
+
 			impl->m_folders.push_back( std::move( folder ) );
 		}
+
 		if( impl->m_folders.empty( ) )
 			return false;
 
 		impl_t* running = impl.get( );
 		impl->m_thread  = std::thread{ [ running ] { running->run( ); } };
 		m_impl          = std::move( impl );
+
 		return true;
 	}
 
@@ -127,8 +138,10 @@ namespace p2sr::os {
 			return;
 
 		SetEvent( m_impl->m_stop );
+
 		if( m_impl->m_thread.joinable( ) )
 			m_impl->m_thread.join( );
+
 		m_impl.reset( );
 	}
 

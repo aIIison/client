@@ -72,6 +72,7 @@ namespace p2sr::tests {
 			const bool unlisted = loading::stage_percent( 1, true, 12 ) == 12 &&
 			                      loading::stage_percent( 27, true, 50 ) == 50 &&
 			                      loading::stage_percent( -1, false, 5 ) == 5;
+
 			// a guest connects (stage 3) after the stages numbered above it.
 			const bool remote = loading::stage_percent( 17, false, 12 ) == 15 &&
 			                    loading::stage_percent( 3, false, 15 ) == 20 &&
@@ -104,8 +105,10 @@ namespace p2sr::tests {
 			const std::string  vtf    = loading::vtf_from_rgba( rgba, 2, 1 );
 			std::uint32_t      header = 0, format = 0, low_res = 0;
 			std::uint16_t      width = 0, height = 0;
+
 			if( vtf.size( ) != 88 )
 				return false;
+
 			std::memcpy( &header, vtf.data( ) + 12, 4 );
 			std::memcpy( &width, vtf.data( ) + 16, 2 );
 			std::memcpy( &height, vtf.data( ) + 18, 2 );
@@ -123,6 +126,7 @@ namespace p2sr::tests {
 		bool test_load_over( ) {
 			float      idle    = 0.0f;
 			const bool loading = !loading::load_over( true, true, 0.016f, idle ) && idle == 0.0f;
+
 			// after the finish without a level start, spawn_seconds of
 			// frames that don't load.
 			const bool spawns = !loading::load_over( true, false, 0.3f, idle ) &&
@@ -177,6 +181,7 @@ namespace p2sr::tests {
 			bool  forward = true, bounded = true, small = true;
 			float last   = bar.value( );
 			float at_two = 0.0f;
+
 			for( int step = 0; step < 300; ++step ) {
 				now += frame;
 				bar.advance( now );
@@ -184,11 +189,14 @@ namespace p2sr::tests {
 				bounded = bounded && bar.value( ) < 50.0f;
 				small   = small && bar.value( ) - last <= loading::max_step;
 				last    = bar.value( );
+
 				if( step == 120 )
 					at_two = last;
 			}
+
 			// still moving after two seconds in one stage, and past most of it.
 			const bool moving = last > at_two && at_two > 40.0f;
+
 			// too soon for another step.
 			const bool paced = !bar.advance( now + frame / 2 ) && bar.value( ) == last;
 
@@ -203,11 +211,13 @@ namespace p2sr::tests {
 			const float before = bar.value( );
 			bar.advance( now );
 			const bool stalled = bar.value( ) > before && bar.value( ) - before <= loading::max_step;
+
 			for( int step = 0; step < 60; ++step ) {
 				now += frame;
 				bar.advance( now );
 				bounded = bounded && bar.value( ) < 81.0f;
 			}
+
 			const bool caught_up = bar.value( ) > 79.0f;
 
 			// during a load the next step waits until the last was presented.
@@ -224,20 +234,24 @@ namespace p2sr::tests {
 			bar.finish( now );
 			last            = bar.value( );
 			float max_glide = 0.0f;
-			int   steps     = 0;
+
+			int steps = 0;
 			for( ; steps < 60 && !bar.full( ); ++steps ) {
 				now += frame;
 				bar.advance( now );
 				max_glide = std::fmax( max_glide, bar.value( ) - last );
 				last      = bar.value( );
 			}
+
 			const bool glides = bar.value( ) == 100.0f && max_glide <= loading::max_step + 0.01f && steps <= 8;
 			const bool stays  = !bar.advance( now + frame ) && bar.value( ) == 100.0f;
+
 			// a slow frame after the finish still steps no more than max_step.
 			bar.start( 90.0f, now );
 			bar.finish( now );
 			const bool slow = bar.advance( now + 90000 ) && bar.value( ) == 95.0f && bar.advance( now + 130000 ) &&
 			                  bar.full( );
+
 			// a stage after the finish doesn't take it back.
 			bar.reach( 99.0f, 100.0f, now );
 			const bool full = bar.full( );
@@ -254,6 +268,7 @@ namespace p2sr::tests {
 			    { 0, 0.0f, -1 },     { 10000, 2.0f, 2 },     { 20000, 2.0f, 2 },     { 300000, 6.0f, 3 },
 			    { 310000, 7.0f, 3 }, { 320000, 100.0f, 26 }, { 900000, 100.0f, 26 },
 			};
+
 			const loading::bar_motion_t motion = loading::bar_motion( samples, std::size( samples ) );
 			const loading::bar_motion_t none   = loading::bar_motion( samples, 0 );
 			const loading::bar_motion_t one    = loading::bar_motion( samples, 3 );
@@ -298,6 +313,7 @@ namespace p2sr::tests {
 			                                           &run_time, &count_settled, nullptr };
 			g_presents = 0;
 			g_settled  = 0;
+
 			if( !screen.install( sources ) || events.listener_count( event_t::frame ) != 0 )
 				return false;
 
@@ -310,6 +326,7 @@ namespace p2sr::tests {
 			                    events.listener_count( event_t::level_start ) == 1;
 			screen.progress( 9 );
 			screen.progress( 2 );
+
 			// every progress call offers the UI a present.
 			const bool moved = screen.percent( ) == 20 && g_presents == 2;
 
@@ -326,14 +343,17 @@ namespace p2sr::tests {
 			events.dispatch( level_start_event_t{ } );
 			const bool closing = !screen.showing( ) && screen.covering( ) &&
 			                     !ui.showing( loading::LoadingScreen::screen_id ) && closed == 1;
+
 			// it covers a few more frames, until the UI has applied the close,
 			// and listens until the bar has glided to 100 as it fades.
 			for( std::uint32_t frame = 0; frame < loading::LoadingScreen::settle_frames; ++frame )
 				events.dispatch( frame_event_t{ 10 + frame, 0.016f, &state } );
+
 			for( std::uint32_t frame = 0; frame < 40 && events.listener_count( event_t::frame ) != 0; ++frame ) {
 				std::this_thread::sleep_for( std::chrono::milliseconds( 20 ) );
 				events.dispatch( frame_event_t{ 50 + frame, 0.02f, &state } );
 			}
+
 			const bool done = !screen.covering( ) && screen.progress_bar( ).full( ) && g_settled == 1 &&
 			                  events.listener_count( event_t::frame ) == 0 &&
 			                  events.listener_count( event_t::level_start ) == 0;
@@ -351,10 +371,13 @@ namespace p2sr::tests {
 			const bool settling = screen.begin( "sp_a1_intro5", true ) && screen.covering( ) &&
 			                      events.listener_count( event_t::frame ) == 1;
 			state.m_loading = true;
+
 			for( std::uint32_t frame = 0; frame <= loading::LoadingScreen::settle_frames; ++frame )
 				events.dispatch( frame_event_t{ 20 + frame, 0.016f, &state } );
+
 			const bool stays = screen.showing( ) && events.listener_count( event_t::frame ) == 1;
 			screen.remove( );
+
 			if( !screen.install( { &ui, &events, &count_close, &closed, nullptr, nullptr, nullptr, nullptr } ) )
 				return false;
 
@@ -416,6 +439,7 @@ namespace p2sr::tests {
 			g_cover_closed          = 0;
 			const bool installed    = boot.install( sources, "Switching to runs" ) && boot.showing( );
 			boot.stage( "CSourceAppSystemGroup::Create()" );
+
 			// the cover's 30 % holds, the stage's 2 % is 2 % of the rest; the
 			// cover stays until the second present.
 			const bool handed = g_cover_closed == 0 && boot.presents( ) == 1 && boot.bar( ) >= 30.0f;
@@ -442,10 +466,12 @@ namespace p2sr::tests {
 			int             contexts[ 5 ]{ };
 			load_listener_t listener{ &listener_started, nullptr, nullptr, nullptr };
 			bool            added = true;
+
 			for( int& context : contexts ) {
 				listener.m_context = &context;
 				added              = added && ( hooks.add_listener( listener ) == ( &context != &contexts[ 4 ] ) );
 			}
+
 			const bool empty = !hooks.add_listener( { nullptr, nullptr, nullptr, &contexts[ 0 ] } );
 			hooks.remove_listener( &contexts[ 1 ] );
 			listener.m_context = &contexts[ 4 ];
@@ -473,6 +499,7 @@ namespace p2sr::tests {
 			                     stats.m_other_thread == 1 && stats.m_first_us == 200 &&
 			                     stats.m_first_covered_us == 200 && stats.m_max_interval_us == 10000 &&
 			                     stats.m_total_interval_us == 12800;
+
 			// frame by frame (#1226): each present's time, opacity, still and thread.
 			const present_frame_t first  = trace.frame( 0 );
 			const present_frame_t second = trace.frame( 1 );

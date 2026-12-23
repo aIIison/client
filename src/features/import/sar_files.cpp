@@ -52,6 +52,7 @@ namespace p2sr::sar_import {
 		constexpr const char* names[]{ "config.cfg",       "config_default.cfg", "joystick.cfg",
 		                               "listenserver.cfg", "server.cfg",         "game.cfg",
 		                               "skill.cfg",        "skill_manifest.cfg", "valve.rc" };
+
 		for( const char* game : names ) {
 			if( equal_without_case( name, game ) )
 				return true;
@@ -72,10 +73,12 @@ namespace p2sr::sar_import {
 			const std::string name   = files[ parent ].m_name;
 			const fs::path    folder = fs::u8path( cfg_folder );
 			std::size_t       at     = parent + 1;
+
 			for( const file_read_t& file : reached.m_files ) {
 				if( !file.m_found || listed( files, file.m_name ) ||
 				    ( file.m_srconfigs && !equal_without_case( file.m_name, "srconfigs/srconfigs.cfg" ) ) )
 					continue;
+
 				const std::string runner = listed( files, file.m_by ) ? file.m_by : name;
 				cfg_file_t        child{ file.m_name,
                                   ( folder / fs::u8path( file.m_name ) ).u8string( ),
@@ -111,11 +114,13 @@ namespace p2sr::sar_import {
 		// the start file, then every file it runs.
 		if( fs::is_regular_file( folder / "autoexec.cfg", error ) )
 			add( "autoexec.cfg", "Runs at every start", true );
+
 		if( fs::is_regular_file( folder / "srconfigs" / "srconfigs.cfg", error ) &&
 		    !listed( files, "srconfigs/srconfigs.cfg" ) )
 			add( "srconfigs/srconfigs.cfg", "srconfigs", false );
 
 		std::vector< std::string > others;
+
 		for( fs::directory_iterator at{ folder, error }, end; !error && at != end; at.increment( error ) ) {
 			const std::string name = at->path( ).filename( ).u8string( );
 			if( !at->is_regular_file( error ) || !ends_with( lowercase( name ), ".cfg" ) || game_file( name ) ||
@@ -123,10 +128,13 @@ namespace p2sr::sar_import {
 				continue;
 
 			std::string text;
+
 			if( read_file( at->path( ).u8string( ), text ) && uses_sar( text ) )
 				others.push_back( name );
 		}
+
 		std::sort( others.begin( ), others.end( ) );
+
 		for( const std::string& name : others ) {
 			if( !listed( files, name ) )
 				add( name, "Uses SAR; you run it yourself", false );
@@ -143,6 +151,7 @@ namespace p2sr::sar_import {
 		file.m_path   = path;
 		file.m_note   = "Added by you";
 		file.m_picked = true;
+
 		// a file listed already is read from where it was picked, on its own.
 		for( cfg_file_t& known : files ) {
 			if( equal_without_case( known.m_name, file.m_name.c_str( ) ) ) {
@@ -150,8 +159,10 @@ namespace p2sr::sar_import {
 				return files;
 			}
 		}
+
 		files.push_back( file );
 		add_chain( cfg_folder, files, files.size( ) - 1 );
+
 		return files;
 	}
 
@@ -159,6 +170,7 @@ namespace p2sr::sar_import {
 		script_t       script;
 		read_context_t context{ &cfg_folder, &files };
 		Interpreter    reader{ script, { read_cfg, nullptr, &context } };
+
 		for( const cfg_file_t& file : files ) {
 			if( file.m_chosen && file.m_parent.empty( ) )
 				reader.exec( file.m_name );
@@ -173,6 +185,7 @@ namespace p2sr::sar_import {
 		read_context_t context{ &cfg_folder, &files };
 		const reader_t reader{ read_cfg, nullptr, &context };
 		Interpreter    interpreter{ script, reader };
+
 		for( const cfg_file_t& file : files ) {
 			if( file.m_chosen && file.m_parent.empty( ) )
 				interpreter.exec( file.m_name );
@@ -184,8 +197,10 @@ namespace p2sr::sar_import {
 		for( const bind_change_t& change : plan.m_binds ) {
 			if( change.m_file.empty( ) )
 				continue;
+
 			const cfg_file_t* root  = root_of( files, change.m_file );
 			const bool        start = root && equal_without_case( root->m_name, "autoexec.cfg" );
+
 			const std::string note =
 			    change.m_file + ( start
 			                          ? " sets these keys at every start; the client keeps your imported binds over it."
@@ -194,6 +209,7 @@ namespace p2sr::sar_import {
 			if( std::find( plan.m_notes.begin( ), plan.m_notes.end( ), note ) == plan.m_notes.end( ) )
 				plan.m_notes.push_back( note );
 		}
+
 		return plan;
 	}
 }

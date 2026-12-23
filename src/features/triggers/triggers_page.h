@@ -71,6 +71,7 @@ namespace p2sr::triggers {
 		// the map loaded now got another set (its user file was deleted):
 		// the matcher and the overlay read it again. may be null.
 		void ( *m_reload )( void* context );
+
 		// opens the trigger editor on the map loaded now, closing Settings
 		// (Client::open_trigger_editor); false when it was refused (it says
 		// why). null: no Edit buttons work.
@@ -85,6 +86,7 @@ namespace p2sr::triggers {
 		static constexpr const char* model_name = "triggers";
 		static constexpr const char* document   = "screens/triggers/triggers.rml";
 		static constexpr std::size_t max_rows{ 512 };
+
 		// the sub-sections: the player's own sets (0), then the base sets (1).
 		static constexpr std::int32_t section_count{ 2 };
 
@@ -117,6 +119,7 @@ namespace p2sr::triggers {
 		// Edit on a row: the editor, for the map loaded now only. false for
 		// another map's row (the notice says to load it) or when refused.
 		bool edit( std::size_t index );
+
 		// Make a set for this map: the editor on the map loaded now, which
 		// has no set yet.
 		bool edit_loaded( );
@@ -149,6 +152,7 @@ namespace p2sr::triggers {
 		page_sources_t m_sources{ };
 		std::string    m_user_data;
 		ui_model_t     m_model{ invalid_model };
+
 		// max_rows rows, made at install and never resized, so the UI's
 		// pointer to them stays valid; too big for a Client on a test's stack.
 		std::vector< page_row_t > m_rows;

@@ -30,6 +30,7 @@ namespace p2sr::sandbox {
 		    { "wr", "World record" },
 		    { "run", "Board run" },
 		};
+
 		constexpr setting_choice_t categories[]{
 		    { "sp", "Single Player" }, { "coop", "Coop" }, { "coop_amc", "Coop AMC" } };
 		constexpr setting_choice_t starts[]{
@@ -64,6 +65,7 @@ namespace p2sr::sandbox {
 
 	void add_sample_settings( Config& config ) {
 		config.add( cm::board_start_setting( ) );
+
 		// the client's own settings besides the feature rows, as its features
 		// add them (labels, sections, types), so Settings' pages look as in
 		// the game. key codes are the engine's: 29 is S. the client's own
@@ -256,10 +258,13 @@ namespace p2sr::sandbox {
 
 		for( const setting_info_t& sample : samples )
 			config.add( sample );
+
 		// the viewsnaps' rows, as the feature adds them (#1286).
 		for( std::size_t index = 0; index < viewsnaps::row_count; ++index )
 			config.add( viewsnaps::rows( )[ index ] );
+
 		viewsnaps::base_updates_enabled( config );
+
 		// a map's route row, as add_route_rows makes it (Crazy Box has three routes).
 		static constexpr setting_choice_t crazy_box_routes[]{ { "viewsnap_crazy_box=easy", "Easy" },
 		                                                      { "viewsnap_crazy_box=hard", "Hard" },
@@ -275,10 +280,12 @@ namespace p2sr::sandbox {
 		const latency_path_t have = gpu == "nvidia" ? latency_path_t::reflex
 		                            : gpu == "amd"  ? latency_path_t::anti_lag
 		                                            : latency_path_t::client;
+
 		if( !rows.add( config ) )
 			return;
 
 		rows.offer( have );
+
 		if( !value.empty( ) )
 			config.set_text( config.find( have == latency_path_t::anti_lag ? LatencyRows::anti_lag_setting
 			                                                               : LatencyRows::reflex_setting ),
@@ -287,10 +294,13 @@ namespace p2sr::sandbox {
 
 	// the sandbox rows' mode is the Practice mode this stands for (--session practice).
 	static bool sample_practice = true;
+
 	// --available: no row stands for a feature that couldn't install.
 	static bool sample_all_available = false;
+
 	// a game started without instant savestates (#1019).
 	static bool sample_no_savestates = false;
+
 	// the map is a challenge mode one: Run mode lets the funnel row act (#1212).
 	static bool sample_challenge_mode = true;
 
@@ -306,6 +316,7 @@ namespace p2sr::sandbox {
 	void add_sample_tool_rows( settings::SettingsScreen& screen, bool no_savestates ) {
 		const char* const names[ 5 ]{ "tool_noclip", "tool_timescale", "tool_segment_loop", "tool_recorded_partner",
 		                              "tool_loop_bookmarks" };
+
 		for( std::size_t index = 0; index < 5; ++index ) {
 			settings::row_tool_t tool{ names[ index ] };
 			tool.m_context = &sample_tools[ index ];
@@ -313,8 +324,10 @@ namespace p2sr::sandbox {
 			tool.m_act     = []( void* context, std::int32_t ) {
                 *static_cast< bool* >( context ) = !*static_cast< bool* >( context );
 			};
+
 			screen.set_row_tool( tool );
 		}
+
 		// the buttons' tools act in the game only.
 		const auto none = []( void*, std::int32_t ) {};
 		screen.set_row_tool( { "savestate_slot",
@@ -323,10 +336,12 @@ namespace p2sr::sandbox {
 		                       nullptr,
 		                       { "save", "export" },
 		                       { "Save savestate", "Load savestate" } } );
+
 		// a start without instant savestates: their heading's restart brings them (#1218).
 		if( no_savestates )
 			screen.set_heading_button(
 			    settings::savestate_section, "Restart with instant savestates", []( void* ) { return true; }, nullptr );
+
 		screen.set_heading_button(
 		    settings::segment_section, "Restart segment", []( void* ) { return true; }, nullptr );
 		screen.set_row_tool(
@@ -339,6 +354,7 @@ namespace p2sr::sandbox {
 		sample_all_available  = all_available;
 		sample_no_savestates  = no_savestates;
 		sample_challenge_mode = challenge_mode;
+
 		// slow walk and fullbright, as game_options::CvarRows adds them (#1059).
 		for( const setting_info_t& row : {
 		         setting_info_t{ game_options::CvarRows::slow_walk_setting, "client",
@@ -367,28 +383,34 @@ namespace p2sr::sandbox {
 		sources.m_available = []( void*, feature_t which ) {
 			return sample_all_available || ( which != feature_t::auto_demos && which != feature_t::shadow_depth_fps );
 		};
+
 		sources.m_reason = []( void*, feature_t which ) {
 			return which == feature_t::auto_demos ? "the demo recorder's hook wasn't found on this build"
 			                                      : "optional shadow-depth reuse unavailable";
 		};
+
 		sources.m_need = []( void*, feature_t which ) -> const char* {
 			return sample_no_savestates && which == feature_t::savestates
 			           ? "Needs instant savestates: restart with them from the button on this heading"
 			           : nullptr;
 		};
+
 		sources.m_run_allowed = []( void*, feature_t which ) {
 			return which == feature_t::funnel_into_portals && sample_challenge_mode;
 		};
+
 		sources.m_locked = []( void*, const char* setting ) -> const char* {
 			return !sample_challenge_mode && std::strcmp( setting, recorded_partner::row_setting ) == 0
 			           ? recorded_partner::needs_challenge_mode
 			           : nullptr;
 		};
+
 		sample_practice   = practice;
 		sources.m_context = &sample_practice;
 		sources.m_mode    = []( void* context ) {
             return *static_cast< const bool* >( context ) ? run_mode_t::practice : run_mode_t::run;
 		};
+
 		sources.m_set_performance = []( void*, bool ) {};
 		rows.install( config, sources );
 	}

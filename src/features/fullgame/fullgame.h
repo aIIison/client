@@ -302,8 +302,7 @@ namespace p2sr::fullgame {
 
 	inline constexpr std::size_t start_choice_count{ sizeof( start_choices ) / sizeof( start_choices[ 0 ] ) };
 
-	// a new game until the player picks a save: it needs nothing set up, and
-	// the client's saves come with #393.
+	// a new game until the player picks a save: it needs nothing set up.
 	inline constexpr const char* default_start{ "new_game" };
 
 	// the setups a single player chapter run starts with, as
@@ -423,6 +422,7 @@ namespace p2sr::fullgame {
 		std::int32_t m_start_ticks{ };
 		std::int32_t m_end_demo{ -1 };  // -1: the demos don't show the end
 		std::int32_t m_end_tick{ };
+
 		// one per demo; a demo past them counts its own tick.
 		std::vector< demo_time_t > m_times;
 	};
@@ -642,6 +642,7 @@ namespace p2sr::fullgame {
 		const watch_bounds_t& watched_bounds( ) const noexcept {
 			return m_watch_bounds;
 		}
+
 		std::int32_t watched_split( std::size_t demo ) const noexcept {
 			return demo < m_watch_splits.size( ) ? m_watch_splits[ demo ] : no_time;
 		}
@@ -687,6 +688,11 @@ namespace p2sr::fullgame {
 			std::size_t       m_end{ };
 		};
 
+		// install( )'s steps.
+		bool listen( );
+		void add_settings( Config& config );
+
+		static void  on_rule( void* context, std::int32_t tick );
 		static void  on_setting( void* context, setting_id_t setting );
 		void         read_settings( );
 		void         apply_rules( );
@@ -726,6 +732,7 @@ namespace p2sr::fullgame {
 		setting_id_t          m_start_setting{ invalid_setting };
 		setting_id_t          m_betsrighter_setting{ invalid_setting };
 		setting_id_t          m_fly_setting{ invalid_setting };
+
 		// the chapter setups: the run's, and a first map load that
 		// waits for its level to start to give them.
 		chapter_setup_t m_run_setup{ };
@@ -742,11 +749,13 @@ namespace p2sr::fullgame {
 		bool  m_coop{ };
 		bool  m_guest{ };  // a coop guest: its own rules don't run (the host's run comes over the coop link)
 		bool  m_practice_mode{ };
+
 		// the level counts: between level_start and level_end, or a coop level's resume and transition (coop_rules)
 		bool m_in_level{ };
 		bool m_resumed{ };  // this level's coop_level_resume came (on a followed run: or the host's, follow_resume)
 		std::int32_t m_resume_tick{ };   // its tick, while m_resumed
 		bool         m_transitioned{ };  // this level's coop_level_transition came
+
 		// the tick this level's counting starts from: its start, the start rule's, or its demo's first
 		std::int32_t m_level_base{ };
 		bool         m_load_tail{ };  // the frame after a level start still spans the load
@@ -755,6 +764,7 @@ namespace p2sr::fullgame {
 		timer::timer_state_t m_state{ timer::timer_state_t::idle };
 		std::int32_t         m_ticks{ };
 		std::int32_t         m_level_ticks{ };  // finished levels and the start time, in ticks
+
 		// loads (without load removal), the menu (SLA) and paused time on Wakeup, by frame time
 		double        m_extra_seconds{ };
 		double        m_wakeup_paused_seconds{ };  // the part of m_extra_seconds paused on sp_a1_wakeup

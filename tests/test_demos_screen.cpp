@@ -30,6 +30,7 @@ namespace p2sr::tests {
 			demo.m_ticks       = ticks < 0 ? 0 : ticks;
 			demo.m_recorded_at = recorded_at;
 			demo.m_pb          = pb;
+
 			return demo;
 		}
 
@@ -97,8 +98,10 @@ namespace p2sr::tests {
                 const std::size_t count = demos::build_rows( index, sizes, 5, { nullptr, false, nullptr }, rows, 5 );
                 demos::sort_rows( rows, count, index, sizes, sort, descending );
                 std::string text;
+
                 for( std::size_t row = 0; row < count; ++row )
                     text += std::to_string( rows[ row ].m_index );
+
                 return text;
 			};
 
@@ -120,6 +123,7 @@ namespace p2sr::tests {
 			                   !demos::sorts_descending( demos::sort_t::map ) &&
 			                   !demos::sorts_descending( demos::sort_t::time ) &&
 			                   !demos::sorts_descending( demos::sort_t::category );
+
 			return map && kind && time && date && size && first;
 		}
 
@@ -144,8 +148,10 @@ namespace p2sr::tests {
 			     demos::rename_target( "a.dem", "x .dem", target, sizeof( target ) ) && text_is( target, "x.dem" );
 			const char* refused[]{ "",   "   ",   ".dem", ".hidden", "a/b",        "a\b",   "C:x",       "what?",
 			                       "a*", "\"q\"", "<a>",  "a|b",     "tab	here", "ends.", "ends. .dem" };
+
 			for( const char* bad : refused )
 				ok = ok && !demos::rename_target( "a.dem", bad, target, sizeof( target ) );
+
 			const std::string longest( demos::max_demo_name, 'n' );
 			const std::string longer( demos::max_demo_name + 1, 'n' );
 			ok = ok && demos::rename_target( "a.dem", longest.c_str( ), target, sizeof( target ) ) &&
@@ -156,6 +162,7 @@ namespace p2sr::tests {
 			demos::stamp_summary_t summary{ };
 			copy_text( summary.m_plugins, "Not a demo the client can read" );
 			demos::fill_missing_lines( summary );
+
 			return ok && text_is( summary.m_plugins, "Not a demo the client can read" ) &&
 			       text_is( summary.m_client, display::missing_text ) &&
 			       text_is( summary.m_settings, display::missing_text ) &&
@@ -172,12 +179,14 @@ namespace p2sr::tests {
 		bool log_play( void* context, const char* path, const char* ) {
 			static_cast< actions_log_t* >( context )->m_log += "play:" + fs::u8path( path ).filename( ).u8string( ) +
 			                                                   ";";
+
 			return true;
 		}
 
 		bool log_delete( void* context, const char* file ) {
 			auto& log = *static_cast< actions_log_t* >( context );
 			log.m_log += std::string( "delete:" ) + file + ";";
+
 			return !log.m_demos || log.m_demos->delete_demo( file );
 		}
 
@@ -200,15 +209,20 @@ namespace p2sr::tests {
 			bool start( ) {
 				std::error_code error;
 				fs::create_directories( fs::u8path( m_demos_folder ), error );
+
 				if( !m_store.open( m_folder.path( ) ) )
 					return false;
+
 				for( const demo_t& demo : m_demos ) {
 					m_store.record_demo( demo );
+
 					if( std::strcmp( demo.m_map, "sp_a1_intro3" ) != 0 )
 						write_file( m_demos_folder + "/" + demo.m_file, std::string( 4096, 'd' ) );
 				}
+
 				// the writes land, and the cache is read back from disk.
 				m_store.close( );
+
 				if( !m_store.open( m_folder.path( ) ) )
 					return false;
 
@@ -218,6 +232,7 @@ namespace p2sr::tests {
 				sources.m_events  = &m_events;
 				sources.m_folder  = m_demos_folder.c_str( );
 				sources.m_actions = { &log_play, &log_delete, nullptr, &m_log };
+
 				return m_screen.install( sources );
 			}
 
@@ -234,6 +249,7 @@ namespace p2sr::tests {
 		// missing file shows as missing; no frame reaches it while closed.
 		bool test_screen_list( ) {
 			rig_t rig;
+
 			if( !rig.start( ) || rig.listeners( ) != 0 )
 				return false;
 
@@ -285,6 +301,7 @@ namespace p2sr::tests {
 		// demo played and the game is back at its menu, the screen is back.
 		bool test_screen_play( ) {
 			rig_t rig;
+
 			if( !rig.start( ) )
 				return false;
 
@@ -300,12 +317,15 @@ namespace p2sr::tests {
 			rig.m_state.m_loading = false;
 			copy_text( rig.m_state.m_map, "sp_a1_intro2" );
 			rig.m_state.m_demo_playback = true;
+
 			for( int frame = 0; frame < demos::DemosScreen::start_frames * 2; ++frame )
 				rig.frame( );
+
 			const bool during           = !screen.showing( ) && screen.waiting( );
 			rig.m_state.m_demo_playback = false;
 			rig.m_state.m_map[ 0 ]      = '\0';
 			rig.frame( );
+
 			// a frame after the main menu reopened (#277).
 			const bool after_menu = !screen.showing( ) && screen.waiting( );
 			rig.frame( );
@@ -314,8 +334,10 @@ namespace p2sr::tests {
 
 			// a demo that never starts: back after start_frames at the menu.
 			screen.play( );
+
 			for( int frame = 0; frame < demos::DemosScreen::start_frames; ++frame )
 				rig.frame( );
+
 			const bool still = !screen.showing( ) && screen.waiting( );
 			rig.frame( );
 			const bool given_up = screen.showing( ) && !screen.waiting( );
@@ -329,6 +351,7 @@ namespace p2sr::tests {
 
 			screen.remove( );
 			const bool removed = rig.listeners( ) == 0;
+
 			return played && during && back && still && given_up && console && removed;
 		}
 
@@ -336,6 +359,7 @@ namespace p2sr::tests {
 		// index row (through Demos), and the next demo is selected.
 		bool test_screen_delete( ) {
 			rig_t rig;
+
 			if( !rig.start( ) )
 				return false;
 
@@ -344,8 +368,10 @@ namespace p2sr::tests {
 			demo_sources.m_events = &rig.m_events;
 			demo_sources.m_store  = &rig.m_store;
 			demo_sources.m_folder = rig.m_demos_folder;
+
 			if( !demos.install( demo_sources ) )
 				return false;
+
 			rig.m_log.m_demos = &demos;
 
 			demos::DemosScreen& screen = rig.m_screen;
@@ -401,6 +427,7 @@ namespace p2sr::tests {
 
 			screen.remove( );
 			demos.remove( );
+
 			return asked && asked_pb && cancelled && pb_gone && reselected && gone && files && rows && refused;
 		}
 
@@ -409,6 +436,7 @@ namespace p2sr::tests {
 		// keeps the screen's letters to itself.
 		bool test_screen_sort_search( ) {
 			rig_t rig;
+
 			if( !rig.start( ) )
 				return false;
 
@@ -416,10 +444,13 @@ namespace p2sr::tests {
 			screen.open( );
 			const auto files = [ & ] {
 				std::string text;
+
 				for( std::size_t row = 0; row < screen.row_count( ); ++row )
 					text += std::string( screen.demo( screen.rows( )[ row ].m_index ).m_file ).substr( 0, 12 ) + ",";
+
 				return text;
 			};
+
 			const bool newest = screen.sort( ) == demos::sort_t::date && screen.descending( ) &&
 			                    text_is( screen.demo( screen.rows( )[ 0 ].m_index ).m_file, rig.m_demos[ 3 ].m_file );
 
@@ -430,6 +461,7 @@ namespace p2sr::tests {
 			screen.key( ui_key::s, true );
 			const bool smallest = screen.sort( ) == demos::sort_t::size && !screen.descending( ) &&
 			                      screen.rows( )[ 0 ].m_missing;
+
 			// on past the last column to the first: game order.
 			screen.key( ui_key::s );
 			const bool by_map = screen.sort( ) == demos::sort_t::map && !screen.descending( ) &&
@@ -467,6 +499,7 @@ namespace p2sr::tests {
 		// changes nothing. Only the test's own temporary folder is touched.
 		bool test_screen_rename( ) {
 			rig_t rig;
+
 			if( !rig.start( ) )
 				return false;
 

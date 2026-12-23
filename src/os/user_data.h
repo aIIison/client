@@ -65,6 +65,7 @@ namespace p2sr::os {
 			const std::size_t end = std::min< std::size_t >( list.find( separator, start ), list.size( ) );
 			if( list.compare( start, end - start, value ) == 0 )
 				return list;
+
 			start = end + 1;
 		}
 
@@ -90,6 +91,7 @@ namespace p2sr::os {
 		                     ( written < 0 ? 0 : static_cast< std::size_t >( written ) );
 		if( length > size - 2 )
 			length = size - 2;
+
 		line[ length++ ] = '\n';
 		line[ length ]   = '\0';
 

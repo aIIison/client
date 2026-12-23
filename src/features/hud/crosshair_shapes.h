@@ -93,6 +93,7 @@ namespace p2sr::crosshair {
 			       m_can_fire[ 1 ] == other.m_can_fire[ 1 ] && m_placed[ 0 ] == other.m_placed[ 0 ] &&
 			       m_placed[ 1 ] == other.m_placed[ 1 ];
 		}
+
 		bool operator!=( const quickhud_state_t& other ) const noexcept {
 			return !( *this == other );
 		}

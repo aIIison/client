@@ -5,7 +5,7 @@
 #include <algorithm>
 #include <cstddef>
 
-// the toasts in the bottom-right corner (ui_backend.cpp shows them): how long
+// the toasts in the bottom-right corner (ui_backend_toasts.cpp shows them): how long
 // each kind stays, how many show at once, how tall each one's slot is and how
 // high the stack sits, so it clears the HUD's elements in that corner and a
 // screen's .footer, .hints and backdrop caption.
@@ -47,6 +47,7 @@ namespace p2sr::toast_stack {
 		const float column  = screen_width - ( margin_dp + width_dp ) * dp;
 		const bool  reaches = box.m_width > 0.0f && box.m_height > 0.0f && box.m_x + box.m_width > column &&
 		                     box.m_y + box.m_height > screen_height * 0.75f;
+
 		return reaches ? std::max( bottom, screen_height - box.m_y + clearance_dp * dp ) : bottom;
 	}
 }

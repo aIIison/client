@@ -20,16 +20,20 @@ namespace p2sr::sar_import {
                     tokens.push_back( word );
                 word.clear( );
 			};
+
 			for( const char value : text ) {
 				if( value == ' ' || value == '\t' || value == '\r' || value == '\n' || value == '\v' ) {
 					finish( );
-				} else if( std::strchr( "()!&|=", value ) ) {
+				}
+				else if( std::strchr( "()!&|=", value ) ) {
 					finish( );
 					tokens.emplace_back( 1, value );
-				} else {
+				}
+				else {
 					word += value;
 				}
 			}
+
 			finish( );
 
 			return tokens;
@@ -54,14 +58,17 @@ namespace p2sr::sar_import {
 				name = word;
 				return true;
 			}
+
 			if( starts_with( word, "var:" ) && word.size( ) > 4 ) {
 				name = "?" + word.substr( 4 );
 				return true;
 			}
+
 			if( starts_with( word, "cvar:" ) && word.size( ) > 5 ) {
 				name = "#" + word.substr( 5 );
 				return true;
 			}
+
 			name = word;
 			return word.size( ) > 1 && ( word[ 0 ] == '?' || word[ 0 ] == '#' || word[ 0 ] == '%' );
 		}
@@ -84,8 +91,10 @@ namespace p2sr::sar_import {
 
 			bool any( node_t& out, std::size_t depth ) {
 				node_t first;
+
 				if( !all( first, depth ) )
 					return false;
+
 				if( !next_is( "|" ) ) {
 					out = std::move( first );
 					return true;
@@ -97,8 +106,10 @@ namespace p2sr::sar_import {
 				while( next_is( "|" ) ) {
 					++m_at;
 					node_t other;
+
 					if( !all( other, depth ) )
 						return false;
+
 					out.m_children.push_back( std::move( other ) );
 				}
 
@@ -107,8 +118,10 @@ namespace p2sr::sar_import {
 
 			bool all( node_t& out, std::size_t depth ) {
 				node_t first;
+
 				if( !unary( first, depth ) )
 					return false;
+
 				if( !next_is( "&" ) ) {
 					out = std::move( first );
 					return true;
@@ -120,8 +133,10 @@ namespace p2sr::sar_import {
 				while( next_is( "&" ) ) {
 					++m_at;
 					node_t other;
+
 					if( !unary( other, depth ) )
 						return false;
+
 					out.m_children.push_back( std::move( other ) );
 				}
 
@@ -135,17 +150,23 @@ namespace p2sr::sar_import {
 				if( next_is( "!" ) ) {
 					++m_at;
 					node_t inner;
+
 					if( !unary( inner, depth + 1 ) )
 						return false;
+
 					out        = { };
 					out.m_kind = kind_t::no;
 					out.m_children.push_back( std::move( inner ) );
+
 					return true;
 				}
+
 				if( next_is( "(" ) ) {
 					++m_at;
+
 					if( !any( out, depth + 1 ) || !next_is( ")" ) )
 						return false;
+
 					++m_at;
 					return true;
 				}
@@ -153,22 +174,30 @@ namespace p2sr::sar_import {
 				const std::string& word = m_tokens[ m_at ];
 				if( operator_token( word ) )
 					return false;
+
 				++m_at;
 
 				out = { };
+
 				if( next_is( "=" ) ) {
 					++m_at;
+
 					if( m_at >= m_tokens.size( ) || operator_token( m_tokens[ m_at ] ) ||
 					    !test_name( word, out.m_name ) )
 						return false;
+
 					out.m_kind  = kind_t::test;
 					out.m_value = m_tokens[ m_at++ ];
+
 					return true;
 				}
+
 				if( !place_word( word ) )
 					return false;
+
 				out.m_kind = kind_t::word;
 				out.m_name = word;
+
 				return true;
 			}
 
@@ -213,9 +242,11 @@ namespace p2sr::sar_import {
 			if( node.m_kind == kind_t::word ) {
 				if( node.m_name != "menu" )
 					return false;
+
 				holds = false;
 				return true;
 			}
+
 			if( node.m_name == "map" || node.m_name == "prev_map" || node.m_name == "steamid" ||
 			    node.m_name == "?category" )
 				return false;
@@ -223,11 +254,13 @@ namespace p2sr::sar_import {
 			condition_world_t at_load = world;
 			at_load.m_menu            = false;
 			holds                     = condition_holds( node, at_load );
+
 			return true;
 		}
 
 		bool dnf( const node_t& node, bool negated, const condition_world_t& world, terms_t& out ) {
 			out.clear( );
+
 			switch( node.m_kind ) {
 			case kind_t::word:
 			case kind_t::test: {
@@ -235,8 +268,10 @@ namespace p2sr::sar_import {
 				if( constant( node, world, holds ) ) {
 					if( holds != negated )
 						out.emplace_back( );
+
 					return true;
 				}
+
 				out.push_back( { { &node, negated } } );
 				return true;
 			}
@@ -250,14 +285,19 @@ namespace p2sr::sar_import {
 				const bool product = ( node.m_kind == kind_t::all ) != negated;
 				if( product )
 					out.emplace_back( );
+
 				for( const node_t& child : node.m_children ) {
 					terms_t terms;
+
 					if( !dnf( child, negated, world, terms ) )
 						return false;
+
 					if( !product ) {
 						out.insert( out.end( ), terms.begin( ), terms.end( ) );
-					} else {
+					}
+					else {
 						terms_t joined;
+
 						for( const term_t& left : out ) {
 							for( const term_t& right : terms ) {
 								term_t both = left;
@@ -265,11 +305,14 @@ namespace p2sr::sar_import {
 								joined.push_back( std::move( both ) );
 							}
 						}
+
 						out = std::move( joined );
 					}
+
 					if( out.size( ) > max_terms )
 						return false;
 				}
+
 				return true;
 			}
 			}
@@ -291,8 +334,10 @@ namespace p2sr::sar_import {
 
 		bool literal_bits( const literal_t& literal, settings::condition_t& bits ) noexcept {
 			const std::string& name = literal.m_node->m_name;
+
 			if( literal.m_node->m_kind != kind_t::word )
 				return false;
+
 			if( name == "cm" )
 				bits = literal.m_negated ? settings::only_in::fullgame : settings::only_in::challenge_mode;
 			else if( name == "coop" )
@@ -309,23 +354,30 @@ namespace p2sr::sar_import {
 		// it never holds (cm and not cm).
 		bool term_place( const term_t& term, place_t& place, bool& possible ) {
 			possible = true;
+
 			for( const literal_t& literal : term ) {
 				const node_t&         node = *literal.m_node;
 				settings::condition_t bits{ };
+
 				if( node.m_kind == kind_t::test && node.m_name == "map" && !literal.m_negated ) {
 					if( place.m_has_map && place.m_map != node.m_value )
 						possible = false;
+
 					place.m_map     = node.m_value;
 					place.m_has_map = true;
 					continue;
 				}
+
 				if( node.m_kind == kind_t::test && node.m_name == "?category" && !literal.m_negated ) {
 					if( !category_where( node.m_value, bits ) )
 						return false;
+
 					if( !place.m_category.empty( ) && place.m_category != node.m_value )
 						possible = false;
+
 					place.m_category = node.m_value;
-				} else if( !literal_bits( literal, bits ) ) {
+				}
+				else if( !literal_bits( literal, bits ) ) {
 					return false;
 				}
 
@@ -335,6 +387,7 @@ namespace p2sr::sar_import {
 						place.m_allowed &= ~group | ( bits & group );
 				}
 			}
+
 			for( const settings::condition_t group : groups ) {
 				if( !( place.m_allowed & group ) )
 					possible = false;
@@ -345,6 +398,7 @@ namespace p2sr::sar_import {
 
 		settings::condition_t place_condition( settings::condition_t allowed ) noexcept {
 			settings::condition_t out{ };
+
 			for( const settings::condition_t group : groups ) {
 				if( ( allowed & group ) != group )
 					out |= allowed & group;
@@ -362,6 +416,7 @@ namespace p2sr::sar_import {
 	std::string condition_value( const std::string& value, const condition_world_t& world ) {
 		if( value.size( ) > 1 && value[ 0 ] == '?' )
 			return lookup( world.m_svars, value.substr( 1 ) );
+
 		if( value.size( ) > 1 && value[ 0 ] == '#' )
 			return lookup( world.m_cvars, value.substr( 1 ) );
 
@@ -378,12 +433,16 @@ namespace p2sr::sar_import {
 			const std::string& name  = condition.m_name;
 			if( name == "game" )
 				return equal_without_case( value.c_str( ), "portal2" );
+
 			if( name == "map" || name == "prev_map" || name == "steamid" )
 				return false;
+
 			if( name[ 0 ] == '?' )
 				return lookup( world.m_svars, name.substr( 1 ) ) == value;
+
 			if( name[ 0 ] == '#' )
 				return same_value( lookup( world.m_cvars, name.substr( 1 ) ), value );
+
 			return name.substr( 1 ) == value;
 		}
 
@@ -395,6 +454,7 @@ namespace p2sr::sar_import {
 				if( !condition_holds( child, world ) )
 					return false;
 			}
+
 			return true;
 
 		case kind_t::any:
@@ -402,6 +462,7 @@ namespace p2sr::sar_import {
 				if( condition_holds( child, world ) )
 					return true;
 			}
+
 			return false;
 		}
 
@@ -410,6 +471,7 @@ namespace p2sr::sar_import {
 
 	bool category_where( const std::string& category, settings::condition_t& where ) noexcept {
 		using namespace settings::only_in;
+
 		if( category == "sp_cm" )
 			where = challenge_mode | single_player;
 		else if( category == "coop_cm" )
@@ -427,39 +489,50 @@ namespace p2sr::sar_import {
 	bool condition_scope( const condition_node_t& condition, const condition_world_t& world, scope_t& scope ) {
 		scope = { };
 		terms_t terms;
+
 		if( !dnf( condition, false, world, terms ) )
 			return false;
 
 		std::vector< place_t > places;
+
 		for( const term_t& term : terms ) {
 			place_t place;
 			bool    possible{ };
 			if( !term_place( term, place, possible ) )
 				return false;
+
 			if( possible )
 				places.push_back( std::move( place ) );
 		}
+
 		if( places.empty( ) )
 			return false;
 
 		// every term names a map, in the same place: those maps there.
 		const bool maps = places[ 0 ].m_has_map;
+
 		for( const place_t& place : places ) {
 			if( place.m_has_map != maps )
 				return false;
 		}
+
 		if( maps ) {
 			for( const place_t& place : places ) {
 				if( place.m_allowed != places[ 0 ].m_allowed || place.m_category != places[ 0 ].m_category )
 					return false;
+
 				bool listed = false;
+
 				for( const std::string& map : scope.m_maps )
 					listed = listed || map == place.m_map;
+
 				if( !listed )
 					scope.m_maps.push_back( place.m_map );
 			}
+
 			scope.m_where    = place_condition( places[ 0 ].m_allowed );
 			scope.m_category = places[ 0 ].m_category;
+
 			return true;
 		}
 
@@ -467,25 +540,33 @@ namespace p2sr::sar_import {
 		// what any of them does (sp_cm or coop_cm: challenge mode).
 		settings::condition_t allowed = places[ 0 ].m_allowed;
 		bool                  same    = true;
+
 		for( const place_t& place : places ) {
 			std::size_t differing = 0;
+
 			for( const settings::condition_t group : groups )
 				differing += ( place.m_allowed & group ) != ( places[ 0 ].m_allowed & group ) ? 1 : 0;
+
 			if( differing > 1 )
 				return false;
+
 			allowed |= place.m_allowed;
 			same = same && place.m_category == places[ 0 ].m_category;
 		}
+
 		// two groups differing between terms would be a wider union than the
 		// terms; check the union per group stays within one group's change.
 		std::size_t widened = 0;
+
 		for( const settings::condition_t group : groups )
 			widened += ( allowed & group ) != ( places[ 0 ].m_allowed & group ) ? 1 : 0;
+
 		if( widened > 1 )
 			return false;
 
 		scope.m_where    = place_condition( allowed );
 		scope.m_category = same ? places[ 0 ].m_category : std::string{ };
+
 		return true;
 	}
 }

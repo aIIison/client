@@ -27,6 +27,7 @@ namespace p2sr {
 
 		m_model_info = interfaces.model_info( );
 		m_function   = modules.m_client.find( game->shadow_add_to_receiver );
+
 		return installed( );
 	}
 
@@ -41,8 +42,10 @@ namespace p2sr {
 			// original it may still call through.
 			if( m_detour.installed( ) && m_detour.remove( ) )
 				m_original.store( nullptr, std::memory_order_release );
+
 			if( !m_detour.installed( ) && m_instance == this )
 				m_instance = nullptr;
+
 			return;
 		}
 
@@ -52,11 +55,13 @@ namespace p2sr {
 
 		m_reported.store( false, std::memory_order_relaxed );
 		m_instance = this;
+
 		if( !m_detour.install( m_function.as< void* >( ), game->shadow_add_to_receiver_prologue,
 		                       reinterpret_cast< void* >( &AddShadowToReceiver ) ) ) {
 			m_instance = nullptr;
 			return;
 		}
+
 		m_original.store( reinterpret_cast< add_fn_t >( m_detour.trampoline( ) ), std::memory_order_release );
 	}
 
@@ -82,6 +87,7 @@ namespace p2sr {
 				shadow->m_reported.store( true, std::memory_order_relaxed );
 				console_detail( "[p2sr] no_viewmodel_shadow: kept a shadow off the portal gun\n" );
 			}
+
 			return;
 		}
 

@@ -59,6 +59,7 @@ namespace p2sr {
 	class WorldDraw {
 	public:
 		static constexpr std::size_t max_shapes{ 256 };
+
 		// a screen rect for every split-screen slot's view.
 		static constexpr std::uint8_t every_slot{ 0xFF };
 
@@ -70,16 +71,19 @@ namespace p2sr {
 		              std::uint32_t key = 0, bool focus = false ) noexcept;
 		bool add_line( draw_layer_t layer, const vector_t& from, const vector_t& to, std::uint32_t colour,
 		               std::uint32_t key = 0 ) noexcept;
+
 		// a label standing on a world point: a pill in the UI's font with a
 		// dot of colour, over everything, kept clear of the other labels,
 		// fading out with distance. up to screen_label_t::max_text bytes of
 		// UTF-8; focus rings it.
 		bool add_label( draw_layer_t layer, const vector_t& at, const char* text, std::uint32_t colour,
 		                std::uint32_t key = 0, bool focus = false ) noexcept;
+
 		// a handle: a disc of radius dp (the UI's units) at any distance,
 		// filled with fill and ringed with rim.
 		bool add_dot( draw_layer_t layer, const vector_t& at, float radius, std::uint32_t fill, std::uint32_t rim,
 		              std::uint32_t key = 0 ) noexcept;
+
 		// a soft, solid capsule: what a ball of radius sweeps from a to b (a
 		// ball when they are the same point) as the camera sees it. fill
 		// toward its edge and a quarter as opaque along its middle, so it
@@ -87,6 +91,7 @@ namespace p2sr {
 		// while either end is less than its radius in front of the camera.
 		bool add_capsule( draw_layer_t layer, const vector_t& a, const vector_t& b, float radius, std::uint32_t fill,
 		                  std::uint32_t rim ) noexcept;
+
 		// a soft ribbon from one point to another, facing the camera:
 		// brightest along its middle and fading out to its sides, from_width
 		// and to_width units across and coloured from_colour to to_colour
@@ -94,6 +99,7 @@ namespace p2sr {
 		// front of the camera.
 		bool add_ribbon( draw_layer_t layer, const vector_t& from, const vector_t& to, float from_width, float to_width,
 		                 std::uint32_t from_colour, std::uint32_t to_colour ) noexcept;
+
 		// a rect on the screen, not in the world: x and y its top-left
 		// corner in pixels from the screen's centre (the pixel at half the
 		// width and height, rounded down, as the game centres its
@@ -104,6 +110,7 @@ namespace p2sr {
 		// every_slot shows it in each.
 		bool add_screen_rect( draw_layer_t layer, float x, float y, float width, float height, std::uint32_t colour,
 		                      std::uint32_t key = 0, std::uint8_t slot = every_slot ) noexcept;
+
 		// the layer's shapes go: drawn again before the next frame, they are
 		// replaced (keyed ones keep their fade); otherwise they fade out.
 		void clear( draw_layer_t layer ) noexcept;
@@ -114,7 +121,7 @@ namespace p2sr {
 		// labels within width dp of one side of the screen show at
 		// label_shade_alpha of their strength, and those a little nearer the
 		// middle partly so: an open panel lies over that side (the trigger
-		// editor's, #874), and a pill half under its edge shouldn't read as
+		// editor's), and a pill half under its edge shouldn't read as
 		// cut. the dimming and its width tween in 0.12 s; none ends it.
 		void set_label_shade( shade_side_t side, float width ) noexcept;
 
@@ -181,17 +188,22 @@ namespace p2sr {
 			char          m_text[ screen_label_t::max_text + 1 ];
 		};
 
+		struct projection_t;  // world_draw.cpp: one view being drawn
+
 		// a new shape at the end of the list in these colours, matched with
 		// the cleared shape it replaces (of the same slot); null when the list
 		// is full.
 		shape_t* add( shape_kind_t kind, draw_layer_t layer, std::uint32_t key, std::uint32_t colour,
 		              std::uint32_t colour_b, std::uint8_t slot = every_slot ) noexcept;
+
 		// moves the fades on by step (a fraction of the fade time) and
 		// drops the shapes that are gone.
 		void advance( float step ) noexcept;
+
 		// frame( ) and frame_view( ): tag is the frame's m_view.
 		void project( screen_frame_t& out, const view_matrix_t& view, const screen_view_t& area, std::uint8_t tag,
 		              float screen_width, float screen_height, double now ) noexcept;
+
 		// how much a label at x pixels is dimmed: 1 for not at all.
 		float label_shade( float x, float width, float dp ) const noexcept;
 
@@ -275,6 +287,7 @@ namespace p2sr {
 		float m_to;
 		float m_cover;
 	};
+
 	std::size_t cover_spans( float from, float to, cover_span_t ( &out )[ 3 ] ) noexcept;
 
 	// a split-screen view's centre, where screen rects are centred in it,

@@ -4,8 +4,7 @@
 // there, without a window message per report (#1162, docs/re/raw_mouse.md).
 // start always fails, so the row stays unavailable.
 namespace p2sr::os {
-	struct RawInputThread::impl_t {
-	};
+	struct RawInputThread::impl_t {};
 
 	RawInputThread::RawInputThread( ) = default;
 

@@ -31,7 +31,7 @@ function Invoke-SetupRun([string]$Config) {
     $console = Join-Path $data 'logs/console.log'
     $lines = @()
     if (Test-Path -LiteralPath $console) { $lines = @(Get-Content -LiteralPath $console -Encoding UTF8 | ForEach-Object { $_.Trim() }) }
-    Remove-Item -Recurse -Force -LiteralPath $data -ErrorAction SilentlyContinue
+    Remove-Item -Recurse -Force -LiteralPath $data -ErrorAction Continue
     return @{ Passed = (($output | Select-Object -Last 1) -eq 'PASS'); Lines = $lines }
 }
 

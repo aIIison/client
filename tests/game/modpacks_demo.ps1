@@ -9,7 +9,9 @@
 #   powershell -NoProfile -File tests/game/modpacks_demo.ps1
 param(
     [string]$Build = '',
-    [string]$Game = ''
+    [string]$Game = '',
+    # keep the run's user data folder (logs, captures) after a pass
+    [switch]$KeepData
 )
 
 $ErrorActionPreference = 'Stop'
@@ -118,5 +120,6 @@ if ($failed) {
     Write-Host 'FAIL'
     exit 1
 }
+if (-not $KeepData) { Remove-Item -LiteralPath $data -Recurse -Force -ErrorAction Continue }
 Write-Host 'PASS'
 exit 0

@@ -81,45 +81,15 @@ namespace p2sr {
 		    !game || !game->materials_end_frame || !game::portal2_engine_signatures( ).materials_layout ||
 		    !complete( sdk::materials_layout( ) ) )
 			return false;
+
 		const layout_t& layout = sdk::materials_layout( );
-		const bool      gcc    = layout.build == build_t::gcc;
 		m_layout               = &layout;
 
-		// the OS functions the engine reaches its render-context slot and its
-		// job events through; without them the ring can't switch contexts.
-		const Module thread_module{ game->thread_module };
-		if( gcc ) {
-			m_tls_address = thread_module.export_function< tls_address_fn_t >( game->tls_address_export );
-			m_event_wait  = modules.m_tier0.export_function< event_wait_fn_t >( game->event_wait_export );
-			m_mem_alloc   = modules.m_tier0.export_function< sdk::IMemAlloc** >( game->mem_alloc_export );
-			if( !m_tls_address || !m_event_wait || !m_mem_alloc )
-				return false;
-		} else {
-			m_tls_get_value   = thread_module.export_function< tls_get_value_fn_t >( game->tls_get_value_export );
-			m_tls_set_value   = thread_module.export_function< tls_set_value_fn_t >( game->tls_set_value_export );
-			m_wait_for_object = thread_module.export_function< wait_for_object_fn_t >( game->wait_for_object_export );
-			if( !m_tls_get_value || !m_tls_set_value || !m_wait_for_object )
-				return false;
-		}
-
-		const Module& module       = modules.m_material_system;
-		const Address end_frame    = module.find( game->materials_end_frame );
-		const Address begin_frame  = module.find( game->materials_begin_frame );
-		const bool    by_vmt       = layout.vmt_materials_create_context != 0;
-		const Address ctor         = by_vmt ? Address{ } : module.find( game->materials_queued_context_ctor );
-		const Address lock_data    = module.find( game->materials_lock_render_data );
-		const Address stack_init   = module.find( game->materials_memory_stack_init );
-		const Address stack_term   = module.find( game->materials_memory_stack_term );
-		const Address force_single = module.find( game->materials_force_single_threaded );
-		if( !end_frame || !begin_frame || ( !ctor && !layout.vmt_materials_create_context ) || !lock_data ||
-		    !stack_init || !stack_term || !force_single )
+		if( !find_os_functions( modules, *game ) )
 			return false;
 
-		const Address render_data_index  = lock_data.operand( layout.lock_render_data_index );
-		const Address render_data_stacks = lock_data.operand( layout.lock_render_data_stacks );
-		if( !module.contains( render_data_index, sizeof( int ) ) ||
-		    !module.contains( render_data_stacks, static_cast< std::size_t >( layout.third_render_data_stack +
-		                                                                      layout.render_data_buffer_size ) ) )
+		code_t code;
+		if( !find_code( modules.m_material_system, *game, code ) )
 			return false;
 
 		// the live object's table may be a copy another plugin installed, so
@@ -128,31 +98,116 @@ namespace p2sr {
 		void** slot       = nullptr;
 		void** begin_slot = nullptr;
 		for( std::size_t index = 0; live && index < 200 && ( !slot || !begin_slot ); ++index ) {
-			if( live[ index ] == end_frame.as< void* >( ) )
+			if( live[ index ] == code.m_end_frame.as< void* >( ) )
 				slot = live + index;
-			if( live[ index ] == begin_frame.as< void* >( ) )
+			if( live[ index ] == code.m_begin_frame.as< void* >( ) )
 				begin_slot = live + index;
 		}
 		if( !slot || !begin_slot )
 			return false;
 
 		for( const operand_t& operand : operands( layout ) ) {
-			if( present( operand ) && !operand_matches( end_frame, operand ) )
+			if( present( operand ) && !operand_matches( code.m_end_frame, operand ) )
 				return false;
 		}
 
-		const Address in_main_thread = gcc ? rel32_target( end_frame, layout.op_in_main_thread )
-		                                   : imported( layout, end_frame, layout.op_in_main_thread );
-		const Address thread_pool    = imported( layout, end_frame, layout.op_thread_pool );
-		const Address vprof          = imported( layout, end_frame, layout.op_vprof );
+		if( !read_end_frame( modules, code ) || !read_job_functions( modules, code.m_end_frame ) )
+			return false;
+
+		m_materials = materials;
+
+		// the TLS slot must hold a render context (or nothing) on this thread.
+		m_contexts          = { materials->queued_context( 0 ), materials->queued_context( 1 ), nullptr };
+		const void* current = tls_context( );
+		if( current && current != materials->hardware_context( ) && !recording_context( ) )
+			return false;
+
+		m_jobs     = { };
+		m_active   = false;
+		m_instance = this;
+		return hook( slot, begin_slot, code.m_force_single, *game );
+	}
+
+	// the OS functions the engine reaches its render-context slot and its
+	// job events through; without them the ring can't switch contexts.
+	bool QueuedFrames::find_os_functions( const portal2_modules_t& modules, const game::fixes_signatures_t& game ) {
+		const Module thread_module{ game.thread_module };
+		if( m_layout->build == build_t::gcc ) {
+			m_tls_address = thread_module.export_function< tls_address_fn_t >( game.tls_address_export );
+			m_event_wait  = modules.m_tier0.export_function< event_wait_fn_t >( game.event_wait_export );
+			m_mem_alloc   = modules.m_tier0.export_function< sdk::IMemAlloc** >( game.mem_alloc_export );
+			return m_tls_address && m_event_wait && m_mem_alloc;
+		}
+
+		m_tls_get_value   = thread_module.export_function< tls_get_value_fn_t >( game.tls_get_value_export );
+		m_tls_set_value   = thread_module.export_function< tls_set_value_fn_t >( game.tls_set_value_export );
+		m_wait_for_object = thread_module.export_function< wait_for_object_fn_t >( game.wait_for_object_export );
+		return m_tls_get_value && m_tls_set_value && m_wait_for_object;
+	}
+
+	bool QueuedFrames::find_code( const Module& module, const game::fixes_signatures_t& game, code_t& code ) const {
+		const layout_t& layout  = *m_layout;
+		code.m_end_frame        = module.find( game.materials_end_frame );
+		code.m_begin_frame      = module.find( game.materials_begin_frame );
+		const bool by_vmt       = layout.vmt_materials_create_context != 0;
+		code.m_ctor             = by_vmt ? Address{ } : module.find( game.materials_queued_context_ctor );
+		const Address lock_data = module.find( game.materials_lock_render_data );
+		code.m_stack_init       = module.find( game.materials_memory_stack_init );
+		code.m_stack_term       = module.find( game.materials_memory_stack_term );
+		code.m_force_single     = module.find( game.materials_force_single_threaded );
+		if( !code.m_end_frame || !code.m_begin_frame || ( !code.m_ctor && !by_vmt ) || !lock_data ||
+		    !code.m_stack_init || !code.m_stack_term || !code.m_force_single )
+			return false;
+
+		code.m_render_data_index  = lock_data.operand( layout.lock_render_data_index );
+		code.m_render_data_stacks = lock_data.operand( layout.lock_render_data_stacks );
+		return module.contains( code.m_render_data_index, sizeof( int ) ) &&
+		       module.contains(
+		           code.m_render_data_stacks,
+		           static_cast< std::size_t >( layout.third_render_data_stack + layout.render_data_buffer_size ) );
+	}
+
+	// what EndFrame's own body names: the engine's globals and the functions it
+	// flips a frame with.
+	bool QueuedFrames::read_end_frame( const portal2_modules_t& modules, const code_t& code ) {
+		const layout_t& layout         = *m_layout;
+		const Address   end_frame      = code.m_end_frame;
+		const Address   in_main_thread = layout.build == build_t::gcc
+		                                     ? rel32_target( end_frame, layout.op_in_main_thread )
+		                                     : imported( layout, end_frame, layout.op_in_main_thread );
+		const Address   thread_pool    = imported( layout, end_frame, layout.op_thread_pool );
+		const Address   vprof          = imported( layout, end_frame, layout.op_vprof );
 		if( !modules.m_tier0.contains( in_main_thread ) || !thread_pool )
 			return false;
 
-		// the TLS slot: MSVC keeps its kernel32 index in a variable. GCC adds
-		// a constant to a relocated address (the next instruction's, which
-		// shows the relocation happened) for its GOT, and the TLS index (a
-		// module id and an offset) sits at a displacement from that.
-		if( gcc ) {
+		if( !find_tls_slot( modules.m_material_system, end_frame ) )
+			return false;
+
+		m_in_main_thread     = in_main_thread.as< in_main_thread_fn_t >( );
+		m_vprof_enabled      = vprof ? vprof.add( layout.vprof_enabled ).as< const int* >( ) : nullptr;
+		m_queue_mode_cvar    = immediate< Address >( end_frame, layout.op_queue_mode ).as< con_var_t** >( );
+		m_shader_api         = immediate< Address >( end_frame, layout.op_shader_api ).as< sdk::CShaderAPI** >( );
+		m_thread_pool        = thread_pool.as< sdk::IThreadPool** >( );
+		m_begin_queue        = rel32_target( end_frame, layout.op_begin_queue ).as< begin_queue_fn_t >( );
+		m_end_queue          = rel32_target( end_frame, layout.op_end_queue ).as< end_queue_fn_t >( );
+		m_context_shutdown   = rel32_target( end_frame, layout.op_context_shutdown ).as< context_shut_fn_t >( );
+		m_allocate           = rel32_target( end_frame, layout.op_allocate ).as< allocate_fn_t >( );
+		m_thread_execute     = immediate< Address >( end_frame, layout.op_thread_execute ).as< thread_execute_fn_t >( );
+		m_context_construct  = code.m_ctor.as< context_ctor_fn_t >( );
+		m_render_data_index  = code.m_render_data_index.as< int* >( );
+		m_render_data_stacks = code.m_render_data_stacks.as< std::uint8_t* >( );
+		m_stack_init         = code.m_stack_init.as< stack_init_fn_t >( );
+		m_stack_term         = code.m_stack_term.as< stack_term_fn_t >( );
+		return true;
+	}
+
+	// the TLS slot: MSVC keeps its kernel32 index in a variable. GCC adds
+	// a constant to a relocated address (the next instruction's, which
+	// shows the relocation happened) for its GOT, and the TLS index (a
+	// module id and an offset) sits at a displacement from that.
+	bool QueuedFrames::find_tls_slot( const Module& module, Address end_frame ) {
+		const layout_t& layout = *m_layout;
+		if( layout.build == build_t::gcc ) {
 			const Address next_instruction = end_frame.add( layout.op_tls_got.m_offset - 2 );
 			const Address got              = immediate< Address >( end_frame, layout.op_tls );
 			if( got != next_instruction )
@@ -169,30 +224,19 @@ namespace p2sr {
 			m_tls_index = *tls_object.as< const std::uint32_t* >( );
 		}
 
-		m_in_main_thread     = in_main_thread.as< in_main_thread_fn_t >( );
-		m_vprof_enabled      = vprof ? vprof.add( layout.vprof_enabled ).as< const int* >( ) : nullptr;
-		m_queue_mode_cvar    = immediate< Address >( end_frame, layout.op_queue_mode ).as< con_var_t** >( );
-		m_shader_api         = immediate< Address >( end_frame, layout.op_shader_api ).as< sdk::CShaderAPI** >( );
-		m_thread_pool        = thread_pool.as< sdk::IThreadPool** >( );
-		m_begin_queue        = rel32_target( end_frame, layout.op_begin_queue ).as< begin_queue_fn_t >( );
-		m_end_queue          = rel32_target( end_frame, layout.op_end_queue ).as< end_queue_fn_t >( );
-		m_context_shutdown   = rel32_target( end_frame, layout.op_context_shutdown ).as< context_shut_fn_t >( );
-		m_allocate           = rel32_target( end_frame, layout.op_allocate ).as< allocate_fn_t >( );
-		m_thread_execute     = immediate< Address >( end_frame, layout.op_thread_execute ).as< thread_execute_fn_t >( );
-		m_context_construct  = ctor.as< context_ctor_fn_t >( );
-		m_render_data_index  = render_data_index.as< int* >( );
-		m_render_data_stacks = render_data_stacks.as< std::uint8_t* >( );
-		m_stack_init         = stack_init.as< stack_init_fn_t >( );
-		m_stack_term         = stack_term.as< stack_term_fn_t >( );
-		m_materials          = materials;
+		return true;
+	}
 
-		// every code target and vtable must be material-system code or data.
+	// the functions EndFrame makes and waits for its jobs with. every code
+	// target and vtable must be material-system code or data.
+	bool QueuedFrames::read_job_functions( const portal2_modules_t& modules, Address end_frame ) {
+		const layout_t&               layout = *m_layout;
 		std::array< const void*, 12 > targets{
 		    reinterpret_cast< const void* >( m_begin_queue ), reinterpret_cast< const void* >( m_end_queue ),
 		    reinterpret_cast< const void* >( m_context_shutdown ), reinterpret_cast< const void* >( m_allocate ),
 		    reinterpret_cast< const void* >( m_thread_execute ) };
 		std::size_t count = 5;
-		if( gcc ) {
+		if( layout.build == build_t::gcc ) {
 			m_event_construct      = rel32_target( end_frame, layout.op_event_construct ).as< event_construct_fn_t >( );
 			m_job_pool             = rel32_target( end_frame, layout.op_job_pool ).as< job_pool_fn_t >( );
 			m_job_vtable           = immediate< void* >( end_frame, layout.op_job_vtable );
@@ -219,33 +263,33 @@ namespace p2sr {
 			targets[ count++ ] = reinterpret_cast< const void* >( m_job_construct );
 			targets[ count++ ] = reinterpret_cast< const void* >( m_context_init );
 		}
+
 		for( std::size_t index = 0; index < count; ++index ) {
-			if( !module.contains( Address{ const_cast< void* >( targets[ index ] ) } ) )
+			if( !modules.m_material_system.contains( Address{ const_cast< void* >( targets[ index ] ) } ) )
 				return false;
 		}
 
-		// the TLS slot must hold a render context (or nothing) on this thread.
-		m_contexts          = { materials->queued_context( 0 ), materials->queued_context( 1 ), nullptr };
-		const void* current = tls_context( );
-		if( current && current != materials->hardware_context( ) && !recording_context( ) )
-			return false;
-		m_jobs     = { };
-		m_active   = false;
-		m_instance = this;
-		if( !m_end_frame.install( slot, reinterpret_cast< void* >( &EndFrame ) ) ) {
+		return true;
+	}
+
+	bool QueuedFrames::hook( void** end_slot, void** begin_slot, Address force_single,
+	                         const game::fixes_signatures_t& game ) {
+		if( !m_end_frame.install( end_slot, reinterpret_cast< void* >( &EndFrame ) ) ) {
 			m_instance  = nullptr;
 			m_materials = nullptr;
 			return false;
 		}
+
 		if( !m_begin_frame.install( begin_slot, reinterpret_cast< void* >( &BeginFrame ) ) ) {
 			m_end_frame.remove( );
 			m_instance  = nullptr;
 			m_materials = nullptr;
 			return false;
 		}
+
 		// without the drain before ForceSingleThreaded a save can leave a
 		// frame in the private context, so the ring needs both.
-		if( !m_force_single.install( force_single.as< void* >( ), game->materials_force_single_threaded_prologue,
+		if( !m_force_single.install( force_single.as< void* >( ), game.materials_force_single_threaded_prologue,
 		                             reinterpret_cast< void* >( &ForceSingleThreaded ) ) ) {
 			m_begin_frame.remove( );
 			m_end_frame.remove( );
@@ -253,6 +297,7 @@ namespace p2sr {
 			m_materials = nullptr;
 			return false;
 		}
+
 		m_force_single_original.store( reinterpret_cast< void_fn_t >( m_force_single.trampoline( ) ),
 		                               std::memory_order_release );
 		return true;
@@ -287,8 +332,7 @@ namespace p2sr {
 			m_context_shutdown( m_private );
 		// what its destructor would let go and Shutdown doesn't: the call
 		// queue's 8 MB reservation. a savestate releases the context each
-		// time, and the leak ran a 32-bit game out of memory (#801, on
-		// Linux #811).
+		// time, and the leak ran a 32-bit game out of memory.
 		if( m_layout->queued_context_call_stack )
 			m_stack_term( reinterpret_cast< std::uint8_t* >( m_private ) + m_layout->queued_context_call_stack );
 		// CreateRenderContext took it from the engine's allocator.
@@ -518,29 +562,8 @@ namespace p2sr {
 			set_recording_context( recording );
 		}
 
-		if( !m_active ) {
-			// adopt the engine's in-flight job: it replays the context that is
-			// not the recording one. the engine flips the context index only
-			// in queued EndFrames but the stack index in every BeginFrame, so
-			// after single-threaded frames (Mel's maps force mat_queue_mode 0
-			// after spawn) context k need not record into stack k: take each
-			// context's stack from the index the frame was recorded with.
-			const int recorded_stack = *m_render_data_index == 1 ? 1 : 0;
-			for( std::size_t index = 0; index < 2; ++index )
-				m_context_stack[ index ] = m_contexts[ index ] == recording ? recorded_stack : 1 - recorded_stack;
-			m_context_stack[ 2 ]  = 2;
-			m_jobs                = { };
-			m_job_order           = { };
-			sdk::CJob* engine_job = materials->m_pActiveAsyncJob( );
-			for( std::size_t index = 0; index < 2; ++index ) {
-				if( m_contexts[ index ] != recording && engine_job ) {
-					engine_job->AddRef( );
-					m_jobs[ index ]      = engine_job;
-					m_job_order[ index ] = ++m_order;
-				}
-			}
-			m_active = true;
-		}
+		if( !m_active )
+			adopt_engine_job( materials, recording );
 
 		std::size_t recording_index = 0;
 		while( recording_index < m_contexts.size( ) && m_contexts[ recording_index ] != recording )
@@ -558,30 +581,14 @@ namespace p2sr {
 		}
 
 		// the next recording context: the one whose job is oldest (or none).
-		std::size_t next = recording_index;
-		int         best = 0x7fffffff;
-		for( std::size_t index = 0; index < m_contexts.size( ); ++index ) {
-			if( index == recording_index || !m_contexts[ index ] )
-				continue;
-			const int order = m_jobs[ index ] ? m_job_order[ index ] : -1;
-			if( order < best ) {
-				best = order;
-				next = index;
-			}
-		}
+		const std::size_t next = oldest_context( recording_index );
 		if( m_jobs[ next ] ) {
 			wait_job( m_jobs[ next ] );
 			release_job( m_jobs[ next ] );
 		}
 
 		// the newest job is the one this frame's job must follow.
-		sdk::CJob* newest       = nullptr;
-		int        newest_order = -1;
-		for( std::size_t index = 0; index < m_contexts.size( ); ++index )
-			if( m_jobs[ index ] && m_job_order[ index ] > newest_order ) {
-				newest       = m_jobs[ index ];
-				newest_order = m_job_order[ index ];
-			}
+		sdk::CJob* const newest = newest_job( );
 
 		// MSVC's EndFrame brackets each frame's calls with marker functors;
 		// GCC's has none.
@@ -592,12 +599,13 @@ namespace p2sr {
 		if( m_queue_functor )
 			m_queue_functor( m_contexts[ next ]->own_call_queue( ), shader_api, m_begin_marker );
 		set_recording_context( m_contexts[ next ] );
+
 		// the next frame's render data lives in its context's stack, so the
 		// stacks rotate with the contexts and a stack is reused only after the
-		// job that read it was waited for above. The
-		// index itself moves in the BeginFrame hook: until then it stays on
-		// the stack just recorded, as the engine leaves it, so the engine's
-		// single current-alloc-point still belongs to the indexed stack.
+		// job that read it was waited for above. The index itself moves in the
+		// BeginFrame hook: until then it stays on the stack just recorded, as
+		// the engine leaves it, so the engine's single current-alloc-point
+		// still belongs to the indexed stack.
 		m_render_data_target = m_context_stack[ next ];
 		if( next < 2 )
 			materials->current_context_index( ) = static_cast< int >( next );
@@ -615,6 +623,58 @@ namespace p2sr {
 		}
 		materials->in_end_frame( ) = 0;
 		m_ring_frames.fetch_add( 1, std::memory_order_relaxed );
+	}
+
+	// adopt the engine's in-flight job: it replays the context that is
+	// not the recording one. the engine flips the context index only
+	// in queued EndFrames but the stack index in every BeginFrame, so
+	// after single-threaded frames (Mel's maps force mat_queue_mode 0
+	// after spawn) context k need not record into stack k: take each
+	// context's stack from the index the frame was recorded with.
+	void QueuedFrames::adopt_engine_job( sdk::CMaterialSystem* materials, sdk::CMatQueuedRenderContext* recording ) {
+		const int recorded_stack = *m_render_data_index == 1 ? 1 : 0;
+		for( std::size_t index = 0; index < 2; ++index )
+			m_context_stack[ index ] = m_contexts[ index ] == recording ? recorded_stack : 1 - recorded_stack;
+		m_context_stack[ 2 ]  = 2;
+		m_jobs                = { };
+		m_job_order           = { };
+		sdk::CJob* engine_job = materials->m_pActiveAsyncJob( );
+		for( std::size_t index = 0; index < 2; ++index ) {
+			if( m_contexts[ index ] != recording && engine_job ) {
+				engine_job->AddRef( );
+				m_jobs[ index ]      = engine_job;
+				m_job_order[ index ] = ++m_order;
+			}
+		}
+		m_active = true;
+	}
+
+	std::size_t QueuedFrames::oldest_context( std::size_t recording_index ) const noexcept {
+		std::size_t next = recording_index;
+		int         best = 0x7fffffff;
+		for( std::size_t index = 0; index < m_contexts.size( ); ++index ) {
+			if( index == recording_index || !m_contexts[ index ] )
+				continue;
+			const int order = m_jobs[ index ] ? m_job_order[ index ] : -1;
+			if( order < best ) {
+				best = order;
+				next = index;
+			}
+		}
+
+		return next;
+	}
+
+	sdk::CJob* QueuedFrames::newest_job( ) const noexcept {
+		sdk::CJob* newest       = nullptr;
+		int        newest_order = -1;
+		for( std::size_t index = 0; index < m_contexts.size( ); ++index )
+			if( m_jobs[ index ] && m_job_order[ index ] > newest_order ) {
+				newest       = m_jobs[ index ];
+				newest_order = m_job_order[ index ];
+			}
+
+		return newest;
 	}
 
 	// back to the engine's two-context state: every job finished, and the

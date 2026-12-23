@@ -41,6 +41,7 @@ namespace p2sr::savestates::call_site {
 
 		bool game_module( const char* name ) noexcept {
 			char key[ 40 ];
+
 			if( std::strlen( name ) > 36 )
 				return false;
 
@@ -49,8 +50,9 @@ namespace p2sr::savestates::call_site {
 		}
 
 		bool api_layer( const char* name ) noexcept {
-			return !std::strcmp( name, "kernelbase.dll" ) || !std::strcmp( name, "kernel32.dll" ) || !std::strcmp( name, "apphelp.dll" ) ||
-			       !std::strcmp( name, "acgenral.dll" ) || !std::strcmp( name, "aclayers.dll" ) || !std::strcmp( name, "acspecfc.dll" );
+			return !std::strcmp( name, "kernelbase.dll" ) || !std::strcmp( name, "kernel32.dll" ) ||
+			       !std::strcmp( name, "apphelp.dll" ) || !std::strcmp( name, "acgenral.dll" ) ||
+			       !std::strcmp( name, "aclayers.dll" ) || !std::strcmp( name, "acspecfc.dll" );
 		}
 
 		kind_t classify( std::uintptr_t address, const char*& name ) noexcept {
@@ -63,7 +65,9 @@ namespace p2sr::savestates::call_site {
 			if( base == g_client_base )
 				return kind_t::client;
 
-			const long count = g_module_count.load( ) < static_cast< long >( max_modules ) ? g_module_count.load( ) : static_cast< long >( max_modules );
+			const long count = g_module_count.load( ) < static_cast< long >( max_modules )
+			                       ? g_module_count.load( )
+			                       : static_cast< long >( max_modules );
 			for( long index = 0; index < count; ++index ) {
 				if( g_modules[ index ].m_ready.load( ) && g_modules[ index ].m_base == base ) {
 					name = g_modules[ index ].m_name;
@@ -73,12 +77,13 @@ namespace p2sr::savestates::call_site {
 
 			char found[ 64 ]{ };
 			os::image_name( base, found, sizeof( found ) );
-			const kind_t kind  = !found[ 0 ]                                        ? kind_t::other
-			                     : api_layer( found )                               ? kind_t::api
-			                     : !std::strcmp( found, "gameoverlayrenderer.dll" ) ? kind_t::hooker
-			                     : game_module( found )                             ? kind_t::game
-			                                                                        : kind_t::other;
-			const long   index = g_module_count.fetch_add( 1 );
+			const kind_t kind = !found[ 0 ]                                        ? kind_t::other
+			                    : api_layer( found )                               ? kind_t::api
+			                    : !std::strcmp( found, "gameoverlayrenderer.dll" ) ? kind_t::hooker
+			                    : game_module( found )                             ? kind_t::game
+			                                                                       : kind_t::other;
+
+			const long index = g_module_count.fetch_add( 1 );
 			if( index < static_cast< long >( max_modules ) ) {
 				module_entry_t& entry = g_modules[ index ];
 				entry.m_base          = base;
@@ -87,6 +92,7 @@ namespace p2sr::savestates::call_site {
 				entry.m_ready.store( true );
 				name = entry.m_name;
 			}
+
 			return kind;
 		}
 
@@ -97,10 +103,12 @@ namespace p2sr::savestates::call_site {
 		char        list[ sizeof( g_game_modules ) ]{ };
 		std::size_t length = 0;
 		list[ length++ ]   = ' ';
+
 		for( const char* character = modules; *character && length + 2 < sizeof( list ); ++character ) {
 			const char value = *character;
 			list[ length++ ] = value >= 'A' && value <= 'Z' ? static_cast< char >( value + 32 ) : value;
 		}
+
 		list[ length ] = ' ';
 		std::memcpy( g_game_modules, list, sizeof( list ) );
 	}
@@ -110,18 +118,22 @@ namespace p2sr::savestates::call_site {
 		const std::size_t count   = os::capture_stack( frames, 24 );
 		bool              leading = true;
 		kind_t            previous{ kind_t::other };
+
 		for( std::size_t index = 0; index < count; ++index ) {
 			const char*  name{ };
 			const kind_t kind = classify( reinterpret_cast< std::uintptr_t >( frames[ index ] ), name );
+
 			// our frames at the top are the hook; one further down means the
 			// client made the call.
 			if( kind == kind_t::client ) {
 				if( leading )
 					continue;
+
 				return false;
 			}
 
 			leading = false;
+
 			if( kind == kind_t::api ) {
 				previous = kind;
 				continue;
@@ -132,6 +144,7 @@ namespace p2sr::savestates::call_site {
 			if( kind == kind_t::hooker ) {
 				if( previous != kind_t::api )
 					return false;
+
 				previous = kind;
 				continue;
 			}
@@ -141,8 +154,10 @@ namespace p2sr::savestates::call_site {
 
 			if( owner && size )
 				std::snprintf( owner, size, "%s", name );
+
 			return true;
 		}
+
 		return false;
 	}
 

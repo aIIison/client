@@ -28,6 +28,7 @@ namespace p2sr::game {
 		std::ptrdiff_t m_client_handler;     // the channel's message handler inside the client object
 		std::ptrdiff_t m_client_channel;
 		std::ptrdiff_t m_client_confirmed_tick;
+		std::ptrdiff_t m_client_tables_tick;  // the string table changes up to it are confirmed
 		std::ptrdiff_t m_client_full_update_tick;
 	};
 
@@ -50,6 +51,7 @@ namespace p2sr::game {
 		const char* vstdlib_module{ };
 		const char* tier0_module{ };
 		const char* file_system_module{ };
+
 		// the Steam API: the signed-in account's id through its flat exports
 		// (docs/re/steam_user.md).
 		const char* steam_api_module{ };
@@ -93,12 +95,14 @@ namespace p2sr::game {
 		std::size_t engine_vgui_load_started_slot{ };
 		std::size_t engine_vgui_load_finished_slot{ };
 		std::size_t engine_vgui_update_progress_slot{ };
+
 		// vgui2's VGUI_Panel009 (docs/re/frontend.md).
 		std::size_t panel_set_visible_slot{ };
 		std::size_t panel_is_visible_slot{ };
 		std::size_t panel_get_child_count_slot{ };
 		std::size_t panel_get_child_slot{ };
 		std::size_t panel_get_name_slot{ };
+
 		// the client module's GameConsole004 (docs/re/console.md).
 		std::size_t game_console_activate_slot{ };
 		std::size_t game_console_hide_slot{ };
@@ -110,6 +114,7 @@ namespace p2sr::game {
 		std::size_t demo_recorder_set_signon_state_slot{ };
 		std::size_t demo_recorder_is_recording_slot{ };
 		std::size_t demo_recorder_stop_recording_slot{ };
+
 		// RecordCustomData( callback, data, size ), for the demo stamps
 		// (docs/re/engine_events.md). 0: not known on this OS.
 		std::size_t demo_recorder_record_custom_data_slot{ };
@@ -125,6 +130,7 @@ namespace p2sr::game {
 		std::size_t    demo_player_is_skipping_slot{ };
 		const char*    demo_console_command{ };
 		std::ptrdiff_t xref_demo_console_command{ };
+
 		// the packet reader's dem_stop case (docs/re/demo_playback.md,
 		// "A demo's own end"): the call at xref_demo_stop runs only when a demo
 		// plays to its stop frame, never for stopdemo or a disconnect. null:
@@ -164,6 +170,7 @@ namespace p2sr::game {
 		// detoured; accept_input_prologue bytes move to the trampoline.
 		const char* accept_input{ };
 		std::size_t accept_input_prologue{ };
+
 		// how the game passes AcceptInput's variant_t: by value (MSVC), or by
 		// a hidden pointer (GCC: the game's variant_t isn't trivially
 		// copyable). picks the matching hook.
@@ -188,6 +195,7 @@ namespace p2sr::game {
 		// what ent_teleport calls; null pointers keep that part. one slot
 		// later on Linux, for the same destructor pair.
 		std::size_t base_entity_teleport_slot{ };
+
 		// CBaseEntity::Think and CBaseCombatWeapon::SetViewModel, the same way
 		// (docs/re/coop_spawn.md, docs/re/viewmodel.md).
 		std::size_t base_entity_think_slot{ };
@@ -205,7 +213,8 @@ namespace p2sr::game {
 		// shows each of those offsets; every check must be found. with
 		// acknowledged_framecount null, online savestates are off.
 		online_guest_layout_t        online_guest{ };
-		std::array< const char*, 7 > online_guest_checks{ };
+		std::array< const char*, 8 > online_guest_checks{ };
+
 		// CGameClient::UpdateAcknowledgedFramecount and its slot.
 		const char* acknowledged_framecount{ };
 		std::size_t acknowledged_framecount_slot{ };
@@ -244,11 +253,13 @@ namespace p2sr::game {
 		// GetModelIndex, a slot later on GCC for the destructor pair; 0:
 		// unavailable, and the guest's cm_flags stays off.
 		std::size_t model_info_get_model_index_slot{ };
+
 		// IVModelInfoClient::GetModelName( model ), the slot after
 		// GetModelIndex; "?" for a null model. no_viewmodel_shadow
 		// (docs/re/viewmodel.md) names a shadow receiver's model with it. 0:
 		// unknown, and the row stays off.
 		std::size_t model_info_get_model_name_slot{ };
+
 		// ScoreboardTempUpdate's user message type: its place in the game's
 		// RegisterUserMessages, which server and client share. -1: unknown,
 		// and coop finishes aren't seen.
@@ -262,10 +273,12 @@ namespace p2sr::game {
 		const char*    temp_models{ };
 		std::ptrdiff_t xref_temp_models_global{ };
 		std::size_t    temp_models_spawn_slot{ };
+
 		// in a temporary model: when it goes (float), and the slot of
 		// IClientUnknown::GetClientAlphaProperty.
 		std::ptrdiff_t temp_model_die{ };
 		std::size_t    client_unknown_alpha_property_slot{ };
+
 		// its IClientRenderable: where in it that part's vtable pointer is,
 		// how many slots that vtable has and how many words of type data
 		// stand in front of it, the slot of DrawModel and that of
@@ -278,6 +291,7 @@ namespace p2sr::game {
 		std::size_t    renderable_vtable_prefix{ };
 		std::size_t    renderable_draw_model_slot{ };
 		std::size_t    renderable_model_renderable_slot{ };
+
 		// one place in the client that puts an entity somewhere in a named
 		// animation, for the direct calls that do it.
 		const char*    pose_entity{ };
@@ -359,6 +373,7 @@ namespace p2sr::game {
 		std::size_t file_system_add_vpk_file_slot{ };
 		std::size_t file_system_remove_vpk_file_slot{ };
 		std::size_t file_system_async_finish_all_slot{ };
+		std::size_t file_system_find_or_add_file_name_slot{ };
 		std::size_t material_system_reload_files_slot{ };
 
 		// a texture reloaded in place gets new shader API handles when its
@@ -410,6 +425,12 @@ namespace p2sr::game {
 		std::ptrdiff_t xref_sound_purge_sfx_table{ };
 		const char*    sound_cache_init{ };
 		std::ptrdiff_t xref_sound_cache_init_cache{ };
+
+		// where audiosourcecache picks the map's or the master header cache
+		// (GetInfo): the byte at the xref is the master one's offset in it.
+		const char*    sound_header_cache{ };
+		std::ptrdiff_t xref_sound_header_cache_master{ };
+
 		// the purge's last step: the async wave data cache's flush of
 		// every unlocked entry, after the
 		// sources are gone. the operand at the xref is the pointer to the
@@ -476,6 +497,7 @@ namespace p2sr::game {
 		// the game's modules, with a space around each name: a savestate
 		// copies their writable sections, and their calls are the game's.
 		const char* game_modules{ };
+
 		// Windows: tier0's allocator, CStdMemAlloc by its RTTI name, and the
 		// slots of IMemAlloc the arena takes over; every one is checked by the
 		// bytes of stack arguments its function pops before it is patched.
@@ -491,10 +513,12 @@ namespace p2sr::game {
 		std::size_t mem_alloc_get_size_slot{ };
 		std::size_t mem_alloc_region_alloc_debug_slot{ };
 		std::size_t mem_alloc_region_alloc_slot{ };
+
 		// vstdlib's KeyValues pool, through its KeyValuesSystem( ) export.
 		const char* key_values_system_export{ };
 		std::size_t key_values_alloc_slot{ };
 		std::size_t key_values_free_slot{ };
+
 		// what a savestate stops before it copies: vstdlib's job pool
 		// (g_pThreadPool) and the file system's async reads (VFileSystem017;
 		// file_system_async_finish_all_slot above finishes them first).
@@ -505,14 +529,17 @@ namespace p2sr::game {
 		std::size_t thread_pool_resume_slot{ };
 		std::size_t file_system_async_suspend_slot{ };
 		std::size_t file_system_async_resume_slot{ };
+
 		// after a restore: IBaseClientDLL::IN_ClearStates lets go of held
 		// buttons; before it, IEngineSound::StopAllSounds( bool ).
 		std::size_t client_clear_input_slot{ };
 		std::size_t engine_sound_stop_all_slot{ };
+
 		// CEngine's frame clock, which keeps its value across a restore.
 		const char*    engine_type{ };
 		std::ptrdiff_t engine_frame_timing{ };
 		std::size_t    engine_frame_timing_size{ };
+
 		// the player's held input, which a load leaves as it is
 		// (docs/re/savestates.md "Held keys"). null input_state_check or
 		// key_states: not known on this OS, and a load lets go of every key.
@@ -525,14 +552,17 @@ namespace p2sr::game {
 		std::size_t    input_state_stride{ };
 		std::size_t    input_state_count{ };
 		std::size_t    input_state_button_bytes{ };
+
 		// engine: the key table's flags byte of key 0 is the operand at
 		// xref_key_states; key_state_count keys, key_state_stride apart.
 		const char*    key_states{ };
 		std::ptrdiff_t xref_key_states{ };
 		std::size_t    key_state_stride{ };
 		std::size_t    key_state_count{ };
+
 		// client: a kbutton_t, one per split screen player.
 		std::size_t kbutton_size{ };
+
 		// the MP3 decoders (vaudio_miles' CVAudio) and Bink videos a savestate
 		// keeps alive. -1: the decoder functions pop nothing to check.
 		const char* audio_module{ };

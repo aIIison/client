@@ -15,6 +15,7 @@ namespace p2sr::x86 {
 	                                                              std::uint8_t opcode, size_t size = 5 ) {
 		if( !instruction || !target )
 			return { };
+
 		if( size < 5 )
 			return { };
 
@@ -53,9 +54,11 @@ namespace p2sr::x86 {
 		for( int index = 0; code && index < 0x600; ++index ) {
 			if( code[ index ] == 0xc2 && code[ index + 2 ] == 0x00 )
 				return code[ index + 1 ];
+
 			if( code[ index ] == 0xcc && code[ index + 1 ] == 0xcc && code[ index + 2 ] == 0xcc )
 				break;
 		}
+
 		return -1;
 	}
 
@@ -68,17 +71,22 @@ namespace p2sr::x86 {
 			const int mod    = modrm[ 0 ] >> 6;
 			const int rm     = modrm[ 0 ] & 7;
 			int       length = 1;
+
 			if( mod == 3 )
 				return length;
+
 			if( rm == 4 ) {
 				++length;
+
 				if( mod == 0 && ( modrm[ 1 ] & 7 ) == 5 )
 					length += 4;
 			}
+
 			if( mod == 1 )
 				length += 1;
 			else if( mod == 2 || ( mod == 0 && rm == 5 ) )
 				length += 4;
+
 			return length;
 		}
 
@@ -92,31 +100,41 @@ namespace p2sr::x86 {
 				const int length = movable_instruction( code + 1 );
 				return length ? length + 1 : 0;
 			}
+
 			if( ( opcode >= 0x40 && opcode <= 0x5f ) || opcode == 0x90 )
 				return 1;
+
 			if( opcode >= 0xb0 && opcode <= 0xb7 )
 				return 2;
+
 			if( opcode >= 0xb8 && opcode <= 0xbf )
 				return 5;
+
 			if( opcode == 0x6a )
 				return 2;
+
 			if( opcode == 0x68 || opcode == 0xa1 || opcode == 0xa3 )
 				return 5;
 
 			// op r/m, r without an immediate.
 			constexpr std::uint8_t register_forms[]{ 0x01, 0x03, 0x09, 0x0b, 0x21, 0x23, 0x29, 0x2b,
 			                                         0x31, 0x33, 0x39, 0x3b, 0x85, 0x89, 0x8b, 0x8d };
+
 			for( const std::uint8_t form : register_forms )
 				if( opcode == form )
 					return 1 + modrm_length( code + 1 );
+
 			// op r/m, imm8 and op r/m, imm32.
 			if( opcode == 0x80 || opcode == 0x83 || opcode == 0xc6 )
 				return 2 + modrm_length( code + 1 );
+
 			if( opcode == 0x81 || opcode == 0xc7 )
 				return 5 + modrm_length( code + 1 );
+
 			// push r/m only.
 			if( opcode == 0xff && ( ( code[ 1 ] >> 3 ) & 7 ) == 6 )
 				return 1 + modrm_length( code + 1 );
+
 			return 0;
 		}
 
@@ -134,8 +152,10 @@ namespace p2sr::x86 {
 			const int instruction = detail::movable_instruction( code + length );
 			if( !instruction || length + static_cast< std::size_t >( instruction ) > maximum )
 				return 0;
+
 			length += static_cast< std::size_t >( instruction );
 		}
+
 		return length;
 	}
 

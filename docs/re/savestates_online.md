@@ -9,14 +9,15 @@ two hidden copies on one computer ([testing-coop.md](../testing-coop.md)). Windo
 | Part | State |
 |---|---|
 | The connection and the single full update (#1624) | in the client: `src/engine/bridge/online_guest.{h,cpp}`, called from `EngineBridge::savestate_frame` |
-| The string tables (section 3, #1625) | not yet: a new entity class, model or sound after a load can stop the guest's game |
+| The string tables (section 3, #1625) | in the client: `src/engine/bridge/string_table_copy.{h,cpp}`, called from `EngineBridge::savestate_frame` and `OnlineGuest::loaded` |
 | Players can use it (#1626) | not yet: only a scripted test's host gets past the refusal in `practice.cpp` |
 
 The guest needs no savestates of its own, no reconnect and no loading screen. Around a load the host
 
 1. **waits until nothing reliable is on its way** to or from the guest (before a save too),
 2. **keeps 24 bytes** of the server's channel to the guest: its sequence numbers and reliable state,
-3. **asks for the guest's full update itself, and ignores ticks from before the load** that the guest still
+3. **copies the string tables** and adds the entries the load took away again (section 3),
+4. **asks for the guest's full update itself, and ignores ticks from before the load** that the guest still
    confirms. Without this the guest is right again too, but later (section 4).
 
 Everything is off, with a line in `p2sr_status`, unless every offset below was found in the engine's own
@@ -97,6 +98,20 @@ its name.
   | `CNetworkStringTable` | `0x10390a1c` | 1 `GetTableName( )`, 3 `GetNumStrings( )`, 8 `AddString( server, name, size, data )`, 9 `GetString( index )`, 11 `GetStringUserData( index, &size )` |
 
   Found by type information; the argument bytes each slot pops match (16 for slot 8, 8 for slot 11).
+  Slot 10 (`0x101d3910`) is `SetStringUserData( index, size, data )`.
+- **What a guest is sent** (*installed*): `SendSnapshot` calls `WriteUpdateMessage` (`0x101d60c0`) with the
+  highest of the client's ticks at `+0xe4`, `+0xe8` and `+0xec` (slot 27 of its second vtable, `0x10064f90`).
+  A table writes the entries whose changed tick is newer than that (`0x101d4e30`), with the name only when
+  the entry's created tick is newer too. A full update makes no difference to it.
+- **So two more things are needed**, both read in the code and not seen going wrong in a game:
+  - Data that changed after the save goes back in the load without being marked as changed. The client sets
+    the old data and then the loaded data again, because a table marks an entry only when its data differs
+    (`0x101d8ac0`).
+  - The entries put back carry the loaded tick, which `+0xec` may equal. It is set one lower.
+- **In the game:** `tests/game/coop_string_tables.ps1` makes things of five classes between 15 loads of two
+  savestates, then compares what `dumpstringtables` prints in both games. All 3586 entries had the same
+  number in both, 149 of them new since the save, and both games had the same 167 entities (each player's
+  own view model left out, which only that player is sent).
 
 ## 4. One full update instead of two
 
@@ -141,6 +156,7 @@ In the server's client object, which is the channel's message handler (slot 50) 
 
 | Offsets | Seen in | Signature starts |
 |---|---|---|
+| the string tables' confirmed tick `+0xec` | the highest of the three ticks, `0x10064f90` | `8B 81 EC 00 00 00 8B 91 E4` |
 | channel `+0xe0`, confirmed tick `+0xe8`, full update's tick `+0x208` | `CBaseClient::UpdateAcknowledgedFramecount`, `0x100662a0` | `83 CB FF 3B FB 75` |
 | the hooked function | `CGameClient::UpdateAcknowledgedFramecount`, `0x10128c40`, slot 4 of the vtable at `0x10374534` | `55 8B EC 51 56 57 8B 7D 08 8B F1 3B BE` |
 
@@ -166,9 +182,9 @@ time. The host saved once and loaded that savestate again and again.
 - **Time:** the host's loads took 11 to 23 ms, except one of 474 ms (cause not looked into). The guest sees no
   loading screen.
 - **Waiting for reliable data** took no frames in any run that kept the channel.
-- **Not explained:** the guest's console printed `Bone access not allowed (entity 27:class
-  C_NPC_Portal_FloorTurret)` three times when a turret was made after a load. Whether a stock guest does
-  too wasn't checked.
+- **Not from savestates:** the guest's console printed `Bone access not allowed (entity 27:class
+  C_NPC_Portal_FloorTurret)` when a turret was made after a load. A guest prints it for turrets made with no
+  save or load at all, too (#1625: nine times in one run).
 
 ### A bad connection
 

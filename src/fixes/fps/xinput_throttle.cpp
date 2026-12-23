@@ -44,6 +44,7 @@ namespace p2sr {
 		}
 
 		m_instance = this;
+
 		if( !m_get_state.install( slot, reinterpret_cast< void* >( &GetState ) ) ) {
 			m_instance = nullptr;
 			return false;
@@ -69,6 +70,7 @@ namespace p2sr {
 		// PollXDevices acts on a not-connected result only for a slot it still
 		// considers connected, so repeating it for an absent slot changes nothing.
 		const std::uint64_t now = now_ms( );
+
 		if( user_index < slot_count && instance->enabled( ) &&
 		    xinput_probe_skippable( instance->m_absent[ user_index ], now, instance->m_next_probe[ user_index ] ) ) {
 			instance->m_skipped.fetch_add( 1, std::memory_order_relaxed );
@@ -76,10 +78,12 @@ namespace p2sr {
 		}
 
 		const std::uint32_t result = original( user_index, state );
+
 		if( user_index < slot_count ) {
 			instance->m_absent[ user_index ]     = result == xinput_device_not_connected;
 			instance->m_next_probe[ user_index ] = now + xinput_absent_probe_interval_ms;
 		}
+
 		return result;
 	}
 

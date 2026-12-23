@@ -4,7 +4,7 @@
 #include <cstdint>
 
 // the calls a loaded ELF module makes into other libraries (Linux only, for
-// instant savestates: #706, docs/re/savestates.md "Linux").
+// instant savestates: docs/re/savestates.md "Linux").
 namespace p2sr::os {
 
 	struct import_t {

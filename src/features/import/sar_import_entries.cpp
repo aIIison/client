@@ -1,0 +1,239 @@
+#include "sar_import_screen.h"
+
+#include "files.h"
+#include "settings/row_conditions.h"
+#include "settings/settings_keys.h"
+#include "text.h"
+
+#include <algorithm>
+#include <cstdlib>
+#include <filesystem>
+#include <map>
+#include <utility>
+
+// the plan as the import screen's entries, a section at a time.
+namespace p2sr::sar_import {
+	namespace {
+		std::string place_text( settings::condition_t where ) {
+			char tag[ 96 ]{ };
+			settings::condition_tag( where, tag, sizeof( tag ) );
+
+			return tag;
+		}
+
+		// "a, b, c, +2".
+		std::string first_three( const std::vector< std::string >& names ) {
+			std::string out;
+
+			for( std::size_t index = 0; index < names.size( ) && index < 3; ++index )
+				out += ( index ? ", " : "" ) + names[ index ];
+
+			if( names.size( ) > 3 )
+				out += ", +" + std::to_string( names.size( ) - 3 );
+
+			return out;
+		}
+
+		// where a line of the plan comes from (origin_text's "extra.cfg, line
+		// 12"), taken apart again; a line of 0 when it names none.
+		origin_t origin_of( const std::string& from ) {
+			const std::size_t at = from.rfind( ", line " );
+			if( at == std::string::npos )
+				return { from, 0 };
+
+			return { from.substr( 0, at ),
+			         static_cast< std::size_t >( std::strtoul( from.c_str( ) + at + 7, nullptr, 10 ) ) };
+		}
+
+		// "binds.cfg:12".
+		std::string where_text( const origin_t& origin ) {
+			return origin.m_line ? origin.m_file + ":" + std::to_string( origin.m_line ) : origin.m_file;
+		}
+	}
+
+	// the setup's cfg files, read once each, for the line a change comes from.
+	class SarImportScreen::SourceLines {
+	public:
+		SourceLines( const std::vector< cfg_file_t >& files, std::string folder )
+		    : m_files( files ), m_folder( std::move( folder ) ) {
+		}
+
+		// where the entry comes from, and that line itself.
+		void place( entry_t& entry, const std::string& text ) {
+			// a place that names no file ("the alias") isn't shown.
+			const origin_t origin = origin_of( text );
+			if( origin.m_line == 0 && !ends_with( lowercase( origin.m_file ), ".cfg" ) )
+				return;
+
+			entry.m_where  = where_text( origin );
+			entry.m_source = line( origin );
+		}
+
+	private:
+		std::string line( const origin_t& origin ) {
+			if( origin.m_line == 0 || origin.m_file.empty( ) )
+				return { };
+
+			auto found = m_texts.find( origin.m_file );
+			if( found == m_texts.end( ) )
+				found = m_texts.emplace( origin.m_file, read_lines( origin.m_file ) ).first;
+
+			return origin.m_line <= found->second.size( ) ? found->second[ origin.m_line - 1 ] : std::string{ };
+		}
+
+		std::vector< std::string > read_lines( const std::string& name ) const {
+			namespace fs     = std::filesystem;
+			std::string path = ( fs::u8path( m_folder ) / fs::u8path( name ) ).u8string( );
+
+			for( const cfg_file_t& file : m_files ) {
+				if( file.m_picked && equal_without_case( file.m_name, name.c_str( ) ) )
+					path = file.m_path;
+			}
+
+			std::string                text;
+			std::vector< std::string > lines;
+
+			if( !read_file( path, text ) )
+				return lines;
+
+			std::size_t start = 0;
+			while( start <= text.size( ) ) {
+				const std::size_t end = std::min< std::size_t >( text.find( '\n', start ), text.size( ) );
+				lines.push_back( trim( text.substr( start, end - start ) ) );
+				start = end + 1;
+			}
+
+			return lines;
+		}
+
+		const std::vector< cfg_file_t >&                    m_files;
+		std::string                                         m_folder;
+		std::map< std::string, std::vector< std::string > > m_texts;
+	};
+
+	void SarImportScreen::make_entries( ) {
+		for( std::vector< entry_t >& entries : m_entries )
+			entries.clear( );
+
+		SourceLines lines{ m_files, m_sources.m_folder ? m_sources.m_folder( m_sources.m_context ) : std::string{} };
+		list_files( );
+		list_binds( lines );
+		list_settings( lines );
+		list_actions( lines );
+		list_triggers( );
+		list_places( lines );
+		list_skipped( lines );
+	}
+
+	// the files, each under the one that runs it.
+	void SarImportScreen::list_files( ) {
+		std::vector< entry_t >& files = entries( section_t::files );
+
+		for( const cfg_file_t& file : m_files ) {
+			entry_t entry;
+			entry.m_title = file.m_name;
+			entry.m_main  = file.m_note;
+
+			for( const std::string& runner : { file.m_runner, file.m_parent } ) {
+				for( std::size_t index = 0; entry.m_parent < 0 && !runner.empty( ) && index < files.size( ); ++index ) {
+					if( equal_without_case( m_files[ index ].m_name, runner.c_str( ) ) )
+						entry.m_parent = static_cast< std::int32_t >( index );
+				}
+			}
+
+			entry.m_depth = entry.m_parent >= 0 ? files[ static_cast< std::size_t >( entry.m_parent ) ].m_depth + 1 : 0;
+			files.push_back( std::move( entry ) );
+		}
+
+		for( std::size_t index = 0; index < files.size( ); ++index ) {
+			for( std::int32_t above = files[ index ].m_parent; above >= 0;
+			     above              = files[ static_cast< std::size_t >( above ) ].m_parent )
+                ++files[ static_cast< std::size_t >( above ) ].m_below;
+		}
+	}
+
+	void SarImportScreen::list_binds( SourceLines& lines ) {
+		for( const bind_change_t& change : m_plan.m_binds ) {
+			entry_t     entry;
+			const char* key = settings::key_display_name( change.m_code );
+			entry.m_title   = key ? key : "";
+			entry.m_main    = change.m_what;
+			entry.m_sub     = "Was: " + change.m_before;
+			entry.m_id      = line_id( change );
+			entry.m_action  = change.m_action;
+
+			if( change.m_file.empty( ) )
+				entry.m_where = "Game binds";
+			else
+				lines.place( entry, origin_text( { change.m_file, change.m_line } ) );
+
+			entries( section_t::binds ).push_back( std::move( entry ) );
+		}
+	}
+
+	void SarImportScreen::list_settings( SourceLines& lines ) {
+		for( const setting_change_t& change : m_plan.m_settings ) {
+			entry_t entry;
+			entry.m_title = change.m_label;
+			entry.m_main  = change.m_before_label + " \xE2\x86\x92 " + change.m_after_label;
+			entry.m_sub   = change.m_where;
+			entry.m_id    = line_id( change );
+			lines.place( entry, change.m_from );
+			entries( section_t::settings ).push_back( std::move( entry ) );
+		}
+	}
+
+	void SarImportScreen::list_actions( SourceLines& lines ) {
+		for( const action_plan_t& action : m_plan.m_actions ) {
+			entry_t entry;
+			entry.m_title = action.m_action.m_name;
+			entry.m_main  = action.m_summary;
+
+			if( action.m_action.m_condition != settings::only_in::anywhere )
+				entry.m_main += middle_dot + std::string{ "only in " } + place_text( action.m_action.m_condition );
+
+			entry.m_id = line_id( action );
+			lines.place( entry, action.m_from );
+			entries( section_t::actions ).push_back( std::move( entry ) );
+		}
+	}
+
+	void SarImportScreen::list_triggers( ) {
+		for( const triggers::trigger_set_t& set : m_plan.m_triggers ) {
+			entry_t entry;
+			entry.m_title = set.m_name;
+			entry.m_main  = count_text( set.m_rules.size( ), "trigger", "triggers" );
+			entry.m_sub   = first_three( set.m_maps );
+			entry.m_id    = line_id( set );
+			entries( section_t::triggers ).push_back( std::move( entry ) );
+		}
+	}
+
+	// each as the row's tag says it ("CM: On"), and Off elsewhere when
+	// it switches the row off outside its place.
+	void SarImportScreen::list_places( SourceLines& lines ) {
+		for( const place_change_t& change : m_plan.m_places ) {
+			entry_t entry;
+			entry.m_title = change.m_label;
+			entry.m_main  = settings::place_label( change.m_place, true ) + ": " + change.m_value_label;
+
+			if( change.m_normal_off )
+				entry.m_main += middle_dot + std::string{ "Off elsewhere" };
+
+			entry.m_sub = first_three( change.m_place.m_maps );
+			entry.m_id  = line_id( change );
+			lines.place( entry, change.m_from );
+			entries( section_t::places ).push_back( std::move( entry ) );
+		}
+	}
+
+	void SarImportScreen::list_skipped( SourceLines& lines ) {
+		for( const skip_t& skip : m_plan.m_skipped ) {
+			entry_t entry;
+			entry.m_title = skip.m_what;
+			entry.m_main  = skip.m_reason;
+			lines.place( entry, skip.m_from );
+			entries( section_t::skipped ).push_back( std::move( entry ) );
+		}
+	}
+}

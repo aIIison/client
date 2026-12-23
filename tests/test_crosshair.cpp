@@ -73,6 +73,7 @@ namespace p2sr::tests {
 			ok = ok && rects.m_count == 10 && is( rects.m_rects[ 0 ], -8, -2, 6, 4 ) &&
 			     rects.m_rects[ 0 ].m_colour == 0x80000000u && rects.m_rects[ 9 ].m_colour == 0x8000FF00u &&
 			     is( rects.m_rects[ 9 ], -1, -1, 2, 2 );
+
 			// each part keeps its key from one build to the next.
 			const std::uint32_t key = rects.m_rects[ 5 ].m_key;
 			crosshair_rects( options, 1.0f, rects );
@@ -83,6 +84,7 @@ namespace p2sr::tests {
 			options.m_centre_dot = false;
 			crosshair_rects( options, 2.0f, rects );
 			ok = ok && rects.m_count == 4 && is( rects.m_rects[ 0 ], -14, -2, 8, 4 );
+
 			// smaller: smooth keeps the fraction; Point keeps whole pixels,
 			// the thickness a pixel at least.
 			options.m_thickness = 1;
@@ -106,9 +108,11 @@ namespace p2sr::tests {
 			ok = ok && rects.m_count == 4 && is( rects.m_rects[ 0 ], -5, 0, 3, 1 ) &&
 			     is( rects.m_rects[ 1 ], 3, 0, 3, 1 );
 			options.m_scaling = scaling_t::smooth;
+
 			// no arms: nothing.
 			options.m_size = 0;
 			crosshair_rects( options, 1.0f, rects );
+
 			return ok && rects.m_count == 0;
 		}
 
@@ -125,6 +129,7 @@ namespace p2sr::tests {
 			state.m_can_fire[ 0 ] = state.m_can_fire[ 1 ] = true;
 			state.m_placed[ 0 ]                           = true;
 			quickhud_rects( options, state, 1.0f, rects );
+
 			// brackets: three rects a side; the placed one solid, the other a third as opaque.
 			ok = ok && rects.m_count == 6 && rects.m_rects[ 0 ].m_colour == options.m_blue &&
 			     rects.m_rects[ 0 ].m_x < 0.0f && rects.m_rects[ 3 ].m_colour == with_alpha( options.m_orange, 85 ) &&
@@ -133,6 +138,7 @@ namespace p2sr::tests {
 
 			options.m_style = quickhud_style_t::bars;
 			quickhud_rects( options, state, 1.0f, rects );
+
 			// a filled bar for blue, an outline of four for orange.
 			ok = ok && rects.m_count == 5 && is( rects.m_rects[ 0 ], -20, -10, 4, 20 ) &&
 			     rects.m_rects[ 1 ].m_colour == options.m_orange;
@@ -150,6 +156,7 @@ namespace p2sr::tests {
 
 			state.m_held = false;
 			quickhud_rects( options, state, 1.0f, rects );
+
 			return ok && rects.m_count == 0;
 		}
 
@@ -157,6 +164,7 @@ namespace p2sr::tests {
 			std::uint32_t colour = 7;
 			bool ok = parse_colour( "#40a0FF", colour ) && colour == 0xFF40A0FFu && parse_colour( "00ff00", colour ) &&
 			          colour == 0xFF00FF00u;
+
 			// alpha digits, and the short forms the colour picker reads too (#1416).
 			ok = ok && parse_colour( "#00FF0080", colour ) && colour == 0x8000FF00u && parse_colour( "#0f0", colour ) &&
 			     colour == 0xFF00FF00u;
@@ -164,6 +172,7 @@ namespace p2sr::tests {
 			ok     = ok && !parse_colour( "#12345", colour ) && !parse_colour( "#1234567", colour ) &&
 			     !parse_colour( "zz0000", colour ) && !parse_colour( nullptr, colour ) && !parse_colour( "", colour ) &&
 			     colour == 7;
+
 			return ok && with_alpha( 0xFF102030u, 128 ) == 0x80102030u &&
 			       with_alpha( 0xFF102030u, 300 ) == 0xFF102030u && with_alpha( 0xFF102030u, -1 ) == 0x00102030u;
 		}
@@ -187,16 +196,19 @@ namespace p2sr::tests {
 			rasterize( rects, side, pixels.data( ) );
 			ok = ok && at( 2, 2 )[ 0 ] == 255 && at( 2, 2 )[ 1 ] >= 127 && at( 2, 2 )[ 1 ] <= 129 &&
 			     at( 2, 2 )[ 3 ] == 255;
+
 			// half-opaque over nothing: the colour, half opaque.
 			rects.m_count = 0;
 			rects.add( { 1, 1, 1, 1, 0x80FFFFFFu, 4 } );
 			rasterize( rects, side, pixels.data( ) );
 			ok = ok && at( 3, 3 )[ 0 ] == 255 && at( 3, 3 )[ 3 ] == 128;
+
 			// a fraction of a pixel: as much of it as the rect covers (#1415).
 			std::fill( pixels.begin( ), pixels.end( ), std::uint8_t{ 0 } );
 			rects.m_count = 0;
 			rects.add( { -1.5f, -2, 2, 0.5f, 0xFFFFFFFFu, 5 } );
 			rasterize( rects, side, pixels.data( ) );
+
 			return ok && at( 0, 0 )[ 3 ] >= 63 && at( 0, 0 )[ 3 ] <= 64 && at( 1, 0 )[ 3 ] >= 127 &&
 			       at( 1, 0 )[ 3 ] <= 128 && at( 2, 0 )[ 3 ] >= 63 && at( 2, 0 )[ 3 ] <= 64 && at( 3, 0 )[ 3 ] == 0 &&
 			       at( 0, 1 )[ 3 ] == 0;
@@ -235,21 +247,27 @@ namespace p2sr::tests {
 					out       = slot == 1 ? rig->m_second_gun : rig->m_gun;
 					++rig->m_gun_reads;
 					rig->m_slots_read |= 1u << slot;
+
 					return true;
 				};
+
 				sources.m_game_draws = []( void* context, std::int32_t slot ) {
 					auto* rig = static_cast< rig_t* >( context );
 					return slot == 1 ? rig->m_second_draws : rig->m_game_draws;
 				};
+
 				sources.m_view_centre = []( void* context, std::int32_t slot, std::int32_t& x, std::int32_t& y ) {
 					auto* rig = static_cast< rig_t* >( context );
 					x         = rig->m_centres[ slot ][ 0 ];
 					y         = rig->m_centres[ slot ][ 1 ];
+
 					return rig->m_views[ slot ];
 				};
+
 				sources.m_controlled_slot = []( void* context ) {
 					return static_cast< rig_t* >( context )->m_controlled;
 				};
+
 				sources.m_quickinfo     = []( void* context ) { return static_cast< rig_t* >( context )->m_quickinfo; };
 				sources.m_stock_changed = []( void* context ) { ++static_cast< rig_t* >( context )->m_stock_changes; };
 				sources.m_window_height = []( void* context ) { return static_cast< rig_t* >( context )->m_height; };
@@ -258,9 +276,11 @@ namespace p2sr::tests {
                     rig->m_preview = source;
                     ++rig->m_previews;
 				};
+
 				sources.m_context   = this;
 				sources.m_ui        = m_ui;
 				sources.m_user_data = m_user_data;
+
 				return m_crosshair.install( sources );
 			}
 
@@ -296,6 +316,7 @@ namespace p2sr::tests {
 			     options.m_centre_dot && hud.m_style == quickhud_style_t::squares && hud.m_blue == 0xFF40A0FFu &&
 			     hud.m_orange == 0xFFFFA020u && options.m_thickness == 0.5f && options.m_scaling == scaling_t::point &&
 			     hud.m_scaling == scaling_t::point;
+
 			// the styles' other choices: a picture, a picture set, hidden; Scale
 			// with resolution, which tells the stock crosshair (#1484).
 			const int changes = rig->m_stock_changes;
@@ -304,21 +325,25 @@ namespace p2sr::tests {
 			     rig->m_crosshair.resolution( ) && rig->m_stock_changes == changes + 1 &&
 			     config.set_text( config.find( quickhud_style_setting ), hidden_choice ) &&
 			     quickhud_options( config ).m_hidden && std::strcmp( chosen_picture( config ), "" ) == 0;
+
 			// the hidden choice reads just Hidden; the thickness starts at a step (#1484).
 			const setting_info_t* indicator = config.info( config.find( quickhud_style_setting ) );
 			const setting_info_t* thickness = config.info( config.find( thickness_setting ) );
 			ok = ok && indicator && std::strcmp( indicator->m_choices[ 3 ].m_id, hidden_choice ) == 0 &&
 			     std::strcmp( indicator->m_choices[ 3 ].m_label, "Hidden" ) == 0 && thickness &&
 			     thickness->m_minimum == 0.5;
+
 			// a picture's size is the crosshair size row's, 0 without it.
 			ok = ok && crosshair_options( config ).m_pixels == 0.0f &&
 			     config.add( { pixels_row, "client", section, "Crosshair size", "", setting_type_t::integer, 21.0, 0.0,
 			                   256.0, nullptr } ) != invalid_setting &&
 			     crosshair_options( config ).m_pixels == 21.0f;
+
 			// every row's description fits its row whole.
 			for( setting_id_t setting = 0; setting < config.count( ); ++setting )
 				ok = ok &&
 				     std::strlen( config.info( setting )->m_description ) < sizeof( settings::row_t::m_description );
+
 			// the old settings are hidden.
 			const setting_info_t* dot = config.info( config.find( centre_dot_setting ) );
 			ok                        = ok && dot && dot->m_store == setting_store_t::state &&
@@ -329,6 +354,7 @@ namespace p2sr::tests {
 			ok = ok && crosshair_options( empty ).m_size == 6 &&
 			     quickhud_options( empty ).m_style == quickhud_style_t::brackets;
 			rig->m_crosshair.remove( );
+
 			return ok;
 		}
 
@@ -344,6 +370,7 @@ namespace p2sr::tests {
 			     snapped_thickness( 0.75 ) == 1.0f && snapped_thickness( 1.2 ) == 1.0f &&
 			     snapped_thickness( 1.3 ) == 1.5f && snapped_thickness( 2.0 ) == 2.0f &&
 			     snapped_thickness( 16.0 ) == 16.0f;
+
 			return ok;
 		}
 
@@ -359,6 +386,7 @@ namespace p2sr::tests {
 			                                     { "t_dot", "" },   { "dot", "" },         { "picture:ring", "" } };
 			constexpr setting_choice_t indicators[]{
 			    { "brackets", "" }, { "bars", "" }, { "squares", "" }, { "hidden", "" }, { "pictures:pads", "" } };
+
 			// "ring" is 64 pixels wide; any other picture can't be read.
 			const auto widths = []( void*, const char* name ) { return std::strcmp( name, "ring" ) == 0 ? 64 : 0; };
 			const auto add_to = []( Config& config, const char* name, setting_type_t type, double value, double minimum,
@@ -367,11 +395,13 @@ namespace p2sr::tests {
 				return config.add(
 				    { name, "client", section, name, "", type, value, minimum, maximum, text, choices, count } );
 			};
+
 			// every setting the folds name, in its own Config.
 			struct settings_t {
 				setting_id_t style, colour, hud, size, thickness, resolution, pixels, old_thickness, mode, scale, alpha,
 				    dot, hidden, picture, pictures, version;
 			};
+
 			const auto add_all = [ & ]( Config& config ) {
 				return settings_t{
 				    add_to( config, style_setting, setting_type_t::choice, 0.0, 0.0, 0.0, "classic", styles,
@@ -393,15 +423,18 @@ namespace p2sr::tests {
 				    add_to( config, quickhud_picture_setting, setting_type_t::text, 0.0, 0.0, 0.0, shapes_choice ),
 				    add_to( config, settings_version_setting, setting_type_t::integer, 0.0, 0.0, 1000.0 ) };
 			};
+
 			const auto at = [ & ]( const Config& config, setting_id_t setting, const char* place ) {
 				const setting_type_t type    = config.info( setting )->m_type;
 				const bool           numbers = type != setting_type_t::text && type != setting_type_t::choice;
+
 				for( std::size_t index = 0; index < config.variant_count( setting ); ++index ) {
 					setting_variant_t variant{ };
 					if( config.variant( setting, index, variant ) && std::strcmp( variant.m_place, place ) == 0 )
 						return numbers ? std::to_string( variant.m_value )
 						               : std::string( variant.m_text ? variant.m_text : "" );
 				}
+
 				return std::string( "(none)" );
 			};
 
@@ -433,9 +466,11 @@ namespace p2sr::tests {
 			     config.variant_count( old.colour ) == 0 &&
 			     std::strcmp( config.text( old.hud ), "pictures:pads" ) == 0 &&
 			     at( config, old.hud, "coop" ) == "hidden" && config.decimal( old.size ) == 9.0f;
+
 			// the thickness on its steps.
 			ok = ok && config.decimal( old.thickness ) == 0.5f &&
 			     at( config, old.thickness, "coop" ) == std::to_string( 1.0 );
+
 			// a window height scaled with the window: Scale with resolution, the
 			// stock 21 pixels times 1080 over 720, round(31.5); 21 in Wakeup; the
 			// 64 pixel picture times 1080 over 720 in fullgame.
@@ -445,6 +480,7 @@ namespace p2sr::tests {
 			     at( config, old.pixels, "sp_a1_wakeup" ) == std::to_string( 21.0 ) &&
 			     at( config, old.pixels, "coop" ) == std::to_string( 32.0 ) &&
 			     at( config, old.pixels, "fullgame" ) == std::to_string( 96.0 );
+
 			// the old ones are back at their defaults, without places.
 			ok = ok && config.integer( old.alpha ) == 255 && !config.toggle( old.dot ) &&
 			     config.variant_count( old.dot ) == 0 && config.variant_count( old.picture ) == 0 &&
@@ -479,6 +515,7 @@ namespace p2sr::tests {
 			const settings_t kept = add_all( stock );
 			ok                    = ok && stock.set_text( kept.mode, "resolution" ) && migrate_settings( stock ) &&
 			     stock.toggle( kept.resolution ) && stock.integer( kept.pixels ) == 21;
+
 			return ok;
 		}
 
@@ -488,6 +525,7 @@ namespace p2sr::tests {
 		bool test_crosshair_feature( ) {
 			auto rig = std::make_unique< rig_t >( );
 			bool ok  = rig->install( ) && !rig->m_crosshair.drawing_crosshair( );
+
 			// the preview is on the heading from the start, and a change makes a new one.
 			const int previews = rig->m_previews;
 			ok                 = ok && previews == 1 && rig->m_preview.rfind( "?p2sr/image/", 0 ) == 0;
@@ -501,6 +539,7 @@ namespace p2sr::tests {
 
 			copy_text( rig->m_state.m_map, "sp_a1_intro3" );
 			rig->frame( );
+
 			// classic with the outline: four arms and their outlines.
 			ok = ok && rig->m_draw->count( ) == 8;
 
@@ -509,6 +548,7 @@ namespace p2sr::tests {
 			     rig->m_previews == previews + 1 && rig->m_preview != before;
 			rig->frame( );
 			ok = ok && rig->m_draw->count( ) >= 10;
+
 			// the preview follows Scaling: nearest pixel with Point, filtered with Smooth.
 			image_t image{ };
 			bool    nearest{ };
@@ -534,6 +574,7 @@ namespace p2sr::tests {
 
 			const std::size_t images = ui_image_count( );
 			rig->m_crosshair.remove( );
+
 			return ok && rig->m_preview.empty( ) && ui_image_count( ) < images && !rig->m_crosshair.installed( );
 		}
 
@@ -555,6 +596,7 @@ namespace p2sr::tests {
 			rig->m_game_draws = false;
 			rig->frame( );
 			ok = ok && rig->m_draw->count( ) == 0;
+
 			// paused (the pause menu): hidden too, whatever the game's check says.
 			rig->m_game_draws     = true;
 			rig->m_state.m_paused = true;
@@ -562,6 +604,7 @@ namespace p2sr::tests {
 			ok                    = ok && rig->m_draw->count( ) == 0;
 			rig->m_state.m_paused = false;
 			rig->m_game_draws     = false;
+
 			// a change the game would show waits too.
 			rig->m_gun.m_placed[ 0 ] = true;
 			ok = ok && rig->m_config.set_text( rig->m_config.find( style_setting ), "classic_dot" );
@@ -583,6 +626,7 @@ namespace p2sr::tests {
 			rig->frame( );
 			ok = ok && rig->m_draw->count( ) == dotted;
 			rig->m_crosshair.remove( );
+
 			return ok;
 		}
 
@@ -594,6 +638,7 @@ namespace p2sr::tests {
 			bool ok  = rig->install( );
 			copy_text( rig->m_state.m_map, "mp_coop_doors" );
 			rig->m_crosshair.set_enabled( true, true );
+
 			// blue's robot fires its first portal, orange's its second, both placed.
 			rig->m_gun                 = { true, { true, false }, { true, false } };
 			rig->m_second_gun          = { true, { false, true }, { false, true } };
@@ -609,16 +654,21 @@ namespace p2sr::tests {
 				rig->m_draw->frame_view( *frame, view_matrix_t{ }, { 0, 0, 640, 720 }, slot, 1280, 720, now );
 				now += 0.2;
 				blue = orange = false;
+
 				for( std::size_t vertex = 0; vertex < frame->m_triangles * 3; ++vertex ) {
 					const std::uint32_t colour = frame->m_vertices[ vertex ].m_colour & 0xFFFFFFu;
 					blue                       = blue || colour == 0x40A0FFu;
 					orange                     = orange || colour == 0xFFA020u;
 				}
+
 				return frame->m_triangles;
 			};
+
 			bool blue{ }, orange{ };
+
 			for( int fade = 0; fade < 3; ++fade )
 				sides( 0, blue, orange );
+
 			const std::size_t first = sides( 0, blue, orange );
 			ok                      = ok && first > 8 && blue && !orange;
 			ok                      = ok && sides( 1, blue, orange ) == first && !blue && orange;
@@ -631,6 +681,7 @@ namespace p2sr::tests {
 			sides( 1, blue, orange );  // the slots' own fade out
 			ok = ok && rig->m_slots_read == 1u && sides( 1, blue, orange ) == first && blue && !orange;
 			rig->m_crosshair.remove( );
+
 			return ok;
 		}
 
@@ -654,8 +705,10 @@ namespace p2sr::tests {
 					rig->m_draw->frame_view( *frame, view_matrix_t{ }, { 0, 0, 1280, 360 }, slot, 1280, 720, now );
 					now += 0.2;
 				}
+
 				return frame->m_triangles;
 			};
+
 			const std::size_t both = triangles( 0 );
 			ok                     = ok && both > 16 && triangles( 1 ) == both;
 
@@ -663,11 +716,13 @@ namespace p2sr::tests {
 			rig->m_second_draws = false;
 			rig->frame( );
 			ok = ok && triangles( 1 ) == 0 && triangles( 0 ) == both;
+
 			// and back.
 			rig->m_second_draws = true;
 			rig->frame( );
 			ok = ok && triangles( 1 ) == both && triangles( 0 ) == both;
 			rig->m_crosshair.remove( );
+
 			return ok;
 		}
 
@@ -689,6 +744,7 @@ namespace p2sr::tests {
 			auto rig       = std::make_unique< rig_t >( );
 			ok             = ok && rig->install( ) && !quickhud_options( rig->m_config ).m_hidden;
 			Config& config = rig->m_config;
+
 			// hidden is one of the portal indicator style's choices (#1415).
 			const setting_id_t hidden = config.find( quickhud_style_setting );
 			const auto*        info   = config.info( hidden );
@@ -706,8 +762,10 @@ namespace p2sr::tests {
 			     rig->m_stock_changes == 0;
 			rig->frame( );
 			const int reads = rig->m_gun_reads;
+
 			for( int frame = 0; frame < 5; ++frame )
 				rig->frame( );
+
 			ok = ok && rig->m_draw->count( ) == 0 && rig->m_gun_reads == reads &&
 			     !rig->m_crosshair.drawing_quickhud( ) && rig->m_crosshair.hiding_brackets( );
 
@@ -723,10 +781,12 @@ namespace p2sr::tests {
 			ok = ok && !rig->m_crosshair.hiding_brackets( ) && !rig->m_crosshair.quickhud_hidden( ) &&
 			     config.set_text( hidden, "brackets" ) && config.set_text( hidden, hidden_choice ) &&
 			     !rig->m_crosshair.hiding_brackets( ) && rig->m_stock_changes == 0;
+
 			// the row on again: hidden hides the brackets.
 			rig->m_crosshair.set_enabled( false, true );
 			ok = ok && rig->m_crosshair.hiding_brackets( ) && rig->m_crosshair.quickhud_hidden( );
 			rig->m_crosshair.remove( );
+
 			return ok && !rig->m_crosshair.hiding_brackets( );
 		}
 
@@ -740,20 +800,24 @@ namespace p2sr::tests {
 			bool                    ok = model.set_heading_image( section, rig->m_preview.c_str( ) ) &&
 			          model.reveal( rig->m_config.find( colour_setting ) );
 			bool found = false;
+
 			for( std::size_t index = 0; index < *model.row_count( ); ++index ) {
 				const settings::row_t& row = model.rows( )[ index ];
 				if( row.m_kind != static_cast< std::int32_t >( settings::row_kind_t::setting ) &&
 				    std::strcmp( row.m_label, section ) == 0 )
 					found = std::strcmp( row.m_image, rig->m_preview.c_str( ) ) == 0;
 			}
+
 			// the section's rows in their groups (#1415), each under a smaller
 			// heading; the old settings aren't listed.
 			std::string listed;
 			bool        in_section = false;
+
 			for( std::size_t index = 0; index < *model.row_count( ); ++index ) {
 				const settings::row_t& row = model.rows( )[ index ];
 				if( row.m_kind == static_cast< std::int32_t >( settings::row_kind_t::owner ) )
 					in_section = false;
+
 				if( row.m_anchor >= 0 )
 					in_section = std::strcmp( row.m_label, section ) == 0;
 				else if( in_section )
@@ -762,6 +826,7 @@ namespace p2sr::tests {
 					                           : "# " ) +
 					          row.m_label + "|";
 			}
+
 			ok = ok &&
 			     listed ==
 			         "# Shape|Crosshair style|# Size|Scale with resolution|Arm length|Gap|Thickness|Outline|Scaling|# "
@@ -772,8 +837,10 @@ namespace p2sr::tests {
 
 			// an empty source takes it away.
 			ok = ok && found && model.set_heading_image( section, "" );
+
 			for( std::size_t index = 0; index < *model.row_count( ); ++index )
 				ok = ok && model.rows( )[ index ].m_image[ 0 ] == '\0';
+
 			rig->m_crosshair.remove( );
 			return ok;
 		}
@@ -799,6 +866,7 @@ namespace p2sr::tests {
 		// checked-in pictures.
 		std::string make_png( std::uint32_t width, std::uint32_t height, const std::vector< std::uint8_t >& rgba ) {
 			std::string raw;
+
 			for( std::uint32_t y = 0; y < height; ++y ) {
 				raw += '\0';  // filter: none
 				raw.append( reinterpret_cast< const char* >( rgba.data( ) ) +
@@ -808,6 +876,7 @@ namespace p2sr::tests {
 
 			std::string zlib{ '\x78', '\x01' };
 			std::size_t at = 0;
+
 			do {
 				const std::size_t length = std::min< std::size_t >( raw.size( ) - at, 65535 );
 				zlib += static_cast< char >( at + length == raw.size( ) ? 1 : 0 );
@@ -819,10 +888,12 @@ namespace p2sr::tests {
 				at += length;
 			} while( at < raw.size( ) );
 			std::uint32_t a = 1, b = 0;
+
 			for( const char character : raw ) {
 				a = ( a + static_cast< std::uint8_t >( character ) ) % 65521;
 				b = ( b + a ) % 65521;
 			}
+
 			put_u32( zlib, b << 16 | a );
 
 			std::string png{ '\x89', 'P', 'N', 'G', '\r', '\n', '\x1A', '\n' };
@@ -833,17 +904,20 @@ namespace p2sr::tests {
 			put_chunk( png, "IHDR", header );
 			put_chunk( png, "IDAT", zlib );
 			put_chunk( png, "IEND", std::string( ) );
+
 			return png;
 		}
 
 		std::string solid_png( std::uint32_t width, std::uint32_t height, std::uint32_t argb ) {
 			std::vector< std::uint8_t > rgba( static_cast< std::size_t >( width ) * height * 4 );
+
 			for( std::size_t index = 0; index < rgba.size( ); index += 4 ) {
 				rgba[ index ]     = static_cast< std::uint8_t >( argb >> 16 );
 				rgba[ index + 1 ] = static_cast< std::uint8_t >( argb >> 8 );
 				rgba[ index + 2 ] = static_cast< std::uint8_t >( argb );
 				rgba[ index + 3 ] = static_cast< std::uint8_t >( argb >> 24 );
 			}
+
 			return make_png( width, height, rgba );
 		}
 
@@ -861,6 +935,7 @@ namespace p2sr::tests {
 			ok = ok && decode_image( data, png.size( ), image ) && image.m_width == 2;
 			ok = ok && !decode_png( data, png.size( ) - 20, image ) && image.m_pixels.empty( );
 			const std::uint8_t jpeg[]{ 0xFF, 0xD8, 0xFF, 0xE0, 0, 0, 0, 0 };
+
 			return ok && !png_file( jpeg, sizeof( jpeg ) ) && !decode_png( jpeg, sizeof( jpeg ), image );
 		}
 
@@ -875,10 +950,12 @@ namespace p2sr::tests {
 			std::error_code error;
 			std::filesystem::create_directories( std::filesystem::u8path( folder.file( "set1" ) ), error );
 			std::filesystem::create_directories( std::filesystem::u8path( folder.file( "set2" ) ), error );
+
 			for( const auto& side : set_files ) {
 				for( const char* file : side )
 					ok = ok && write_file( folder.file( ( std::string( "set1/" ) + file ).c_str( ) ), png );
 			}
+
 			ok = ok && write_file( folder.file( "set2/blue_placed.png" ), png );
 
 			picture_names_t files, sets;
@@ -889,6 +966,7 @@ namespace p2sr::tests {
 
 			scan_pictures( folder.file( "missing" ), files, sets );
 			ok = ok && files.m_count == 0 && sets.m_count == 0;
+
 			return ok && picture_name( "my cross-hair_2.0" ) && !picture_name( "" ) && !picture_name( " a" ) &&
 			       !picture_name( "shapes" ) && !picture_name( std::string( max_picture_name + 1, 'a' ).c_str( ) ) &&
 			       picture_name( std::string( max_picture_name, 'a' ).c_str( ) );
@@ -908,6 +986,7 @@ namespace p2sr::tests {
 			     image.m_pixels.empty( );
 			ok = ok && load_picture( folder.file( "text.png" ), image ) == picture_error_t::not_png;
 			ok = ok && load_picture( folder.file( "missing.png" ), image ) == picture_error_t::unreadable;
+
 			return ok && std::strlen( picture_error_text( picture_error_t::too_large ) ) != 0;
 		}
 
@@ -918,6 +997,7 @@ namespace p2sr::tests {
 			                          std::int32_t width, std::int32_t height ) {
 				return place.m_left == left && place.m_top == top && place.m_width == width && place.m_height == height;
 			};
+
 			bool ok = is_place( centred_place( 5, 5, 1.0f ), -2, -2, 5, 5 ) &&
 			          is_place( centred_place( 4, 6, 2.0f ), -4, -6, 8, 12 );
 			ok = ok && is_place( side_place( 0, 8, 10, 1.0f ), -24, -5, 8, 10 ) &&
@@ -931,8 +1011,10 @@ namespace p2sr::tests {
 			const auto alpha = [ & ]( int x, int y ) {
 				return preview[ ( static_cast< std::size_t >( y ) * 8 + static_cast< std::size_t >( x ) ) * 4 + 3 ];
 			};
+
 			ok = ok && alpha( 3, 3 ) == 255 && alpha( 4, 4 ) == 255 && alpha( 2, 3 ) == 0 && alpha( 5, 4 ) == 0 &&
 			     preview[ ( 3 * 8 + 3 ) * 4 ] == 255;
+
 			// one far outside is cut, not written past the buffer.
 			draw_picture( red.data( ), 2, 2, { 100, 100, 2, 2 }, 8, preview.data( ) );
 			return ok;
@@ -949,9 +1031,11 @@ namespace p2sr::tests {
 			          layers[ 8 ].m_place.m_left == -2 && layers[ 0 ].m_tint == 0xFF000000u &&
 			          layers[ 0 ].m_place.m_left == -3 && layers[ 0 ].m_place.m_top == -3 &&
 			          layers[ 7 ].m_place.m_left == -1 && layers[ 7 ].m_place.m_top == -1;
+
 			// scaled: the outline too.
 			count = crosshair_picture_layers( 5, 5, options, 2.0f, layers );
 			ok    = ok && count == max_picture_layers && layers[ 0 ].m_place.m_left == layers[ 8 ].m_place.m_left - 2;
+
 			// no outline, or an unseen crosshair: the picture alone, in the colour.
 			options.m_colour  = 0x8000FF00u;
 			options.m_outline = 0;
@@ -960,6 +1044,7 @@ namespace p2sr::tests {
 			options.m_outline = 1;
 			options.m_colour  = 0x0000FF00u;
 			ok                = ok && crosshair_picture_layers( 5, 5, options, 1.0f, layers ) == 1;
+
 			// drawn as many pixels across as the size row (#1484), the height
 			// kept in proportion, then scaled; 0 keeps its own size.
 			options.m_pixels = 10.0f;
@@ -979,6 +1064,7 @@ namespace p2sr::tests {
 			ok = ok && centre[ 0 ] == 0 && centre[ 1 ] == 255 && centre[ 2 ] == 0 && centre[ 3 ] == 128;
 			draw_picture( grey.data( ), 1, 1, { -1, -1, 1, 1 }, 4, preview.data( ), 0xFFFF0000u );
 			const std::uint8_t* corner = &preview[ ( 1 * 4 + 1 ) * 4 ];
+
 			return ok && corner[ 0 ] == 128 && corner[ 1 ] == 0 && corner[ 3 ] == 255;
 		}
 
@@ -997,6 +1083,7 @@ namespace p2sr::tests {
 			rig->m_user_data = folder.path( );
 			ok               = ok && rig->install( );
 			Config& config   = rig->m_config;
+
 			// the styles list the pictures after their shapes (#1415).
 			const setting_info_t* picture = config.info( config.find( style_setting ) );
 			const setting_info_t* set     = config.info( config.find( quickhud_style_setting ) );
@@ -1011,6 +1098,7 @@ namespace p2sr::tests {
 			// chosen, the picture is drawn by the document in place of the
 			// shapes; one that isn't a PNG leaves the shapes.
 			const std::size_t images = ui_image_count( );
+
 			// the picture, and a new preview showing it.
 			ok = ok && config.set_text( config.find( style_setting ), "picture:dot" ) &&
 			     ui_image_count( ) == images + 2;
@@ -1018,11 +1106,13 @@ namespace p2sr::tests {
 			copy_text( rig->m_state.m_map, "sp_a1_intro3" );
 			rig->frame( );
 			ok = ok && rig->m_draw->count( ) == 0;
+
 			// the picture carries the crosshair's colour (#952): its outline's
 			// eight black copies, then the picture tinted.
 			const auto row_colour = [ & ]( std::size_t index ) {
 				return std::string( rig->m_crosshair.picture_rows( )[ index ].m_colour );
 			};
+
 			ok = ok && rig->m_crosshair.picture_row_count( ) == max_picture_layers && row_colour( 0 ) == "#000000FF" &&
 			     row_colour( 8 ) == "#FFFFFFFF";
 			ok = ok && config.set_text( config.find( colour_setting ), "#00FF0080" );
@@ -1033,6 +1123,7 @@ namespace p2sr::tests {
 			rig->frame( );
 			ok = ok && rig->m_crosshair.picture_row_count( ) == 1 && row_colour( 0 ) == "#00FF0080" &&
 			     config.set_decimal( config.find( outline_setting ), 1.0 );
+
 			// Point scaling loads it again, drawn nearest pixel.
 			const std::string smooth = rig->m_crosshair.picture_rows( )[ 0 ].m_source;
 			image_t           image{ };
@@ -1045,6 +1136,7 @@ namespace p2sr::tests {
 			rig->frame( );
 			ok = ok && rig->m_draw->count( ) == 8;
 			rig->m_crosshair.remove( );
+
 			return ok && ui_image_count( ) <= images;
 		}
 
@@ -1060,6 +1152,7 @@ namespace p2sr::tests {
 			bool              ok =
 			    std::filesystem::create_directories( std::filesystem::u8path( folder.file( "crosshairs/set1" ) ) ) &&
 			    write_file( folder.file( "crosshairs/dot.png" ), png );
+
 			for( const auto& side : set_files ) {
 				for( const char* file : side )
 					ok = ok && write_file( folder.file( ( std::string( "crosshairs/set1/" ) + file ).c_str( ) ), png );
@@ -1084,6 +1177,7 @@ namespace p2sr::tests {
 			                                                     rig->m_crosshair.picture_rows( ) +
 			                                                         rig->m_crosshair.picture_row_count( ) );
 			ok = ok && single.size( ) == one;
+
 			// a row as the single player's moved by x, y.
 			const auto moved = [ & ]( std::size_t index, std::size_t from, std::int32_t x, std::int32_t y ) {
 				const Crosshair::picture_row_view_t& row = rig->m_crosshair.picture_rows( )[ index ];
@@ -1113,6 +1207,7 @@ namespace p2sr::tests {
 			rig->m_centres[ 1 ][ 1 ] = 0;
 			rig->frame( );
 			ok = ok && rig->m_crosshair.picture_row_count( ) == max_picture_layers && moved( 0, 0, 0, 0 );
+
 			// no view known: the controlled robot's (blue's), at the centre.
 			rig->m_views[ 1 ] = false;
 			rig->frame( );
@@ -1128,6 +1223,7 @@ namespace p2sr::tests {
 			ok = ok && rig->m_crosshair.picture_row_count( ) == one && moved( 0, 0, 0, 0 ) &&
 			     moved( one - 1, one - 1, 0, 0 );
 			rig->m_crosshair.remove( );
+
 			return ok;
 		}
 

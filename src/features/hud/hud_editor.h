@@ -8,6 +8,7 @@
 #include "screen_fade.h"
 #include "hud/share_panel.h"
 #include "ui.h"
+#include "ui_bind.h"
 
 #include <array>
 #include <cstddef>
@@ -68,7 +69,7 @@ namespace p2sr::hud {
 	// the screens' dp (ui_dp_ratio, the Interface scale): the bar's height
 	// and its gap from the edge. On a
 	// screen narrower than editor_bar_wrap_aspect (4:3, 5:4) the bar takes
-	// two rows (#875; the document's @media rule).
+	// two rows (the document's @media rule).
 	inline constexpr float editor_bar_dp{ 64.0f };
 	inline constexpr float editor_bar_wrapped_dp{ 104.0f };
 	inline constexpr float editor_bar_wrap_aspect{ 1.5f };
@@ -95,6 +96,7 @@ namespace p2sr::hud {
 	// one row of the options panel: an option of the selected element.
 	struct editor_option_t {
 		std::int32_t m_index;  // in the element's values (hud_options.h)
+
 		// "Look" over the common options, the group's (option_t::m_group) or "Content" over the element's; else ""
 		char         m_heading[ 16 ];
 		char         m_label[ 32 ];
@@ -248,6 +250,7 @@ namespace p2sr::hud {
 		void searching( bool focused ) noexcept {
 			m_searching = focused;
 		}
+
 		void search( const char* query );
 		void scroll_picker( std::int32_t rows );
 
@@ -398,6 +401,19 @@ namespace p2sr::hud {
 		void capture( std::vector< saved_t >& saved ) const;
 		void restore( const std::vector< saved_t >& saved );
 
+		bool bind_model( );
+		void bind_events( model_binder_t& bind );
+
+		// hud_editor_panels.cpp. list_elements: the picker's list for the layout
+		// edited: every element but the practice-only ones outside the practice
+		// layout.
+		void bind_picker_events( model_binder_t& bind );
+		void bind_option_events( model_binder_t& bind );
+		void describe_options( );
+		void describe_picker( );
+		void sync_picker( );
+		void list_elements( );
+
 		// what Undo puts back: kept before an edit it can undo.
 		void keep_undo( );
 		void resize_move( float x, float y, bool free );
@@ -405,13 +421,6 @@ namespace p2sr::hud {
 		void close( bool saved );
 		void publish( );
 		void describe( );
-		void describe_options( );
-		void describe_picker( );
-		void sync_picker( );
-
-		// the picker's list for the layout edited: every element but the
-		// practice-only ones outside the practice layout.
-		void list_elements( );
 		void show_element( std::size_t index );
 
 		// every element shown again from the registry, after a change to many.
@@ -472,6 +481,7 @@ namespace p2sr::hud {
 			std::vector< saved_t > m_layouts;
 			std::int32_t           m_selected{ -1 };
 		};
+
 		std::vector< undo_t > m_undo;
 
 		// the Share panel and the edited layout before its preview.

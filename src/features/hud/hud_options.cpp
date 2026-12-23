@@ -65,18 +65,23 @@ namespace p2sr::hud {
 			return false;
 
 		const option_table_t table{ options, count };
+
 		for( std::size_t index = 0; index < count; ++index ) {
 			const option_t& option = options[ index ];
 			if( !valid_identifier( option.m_id, 1, max_option_id ) || !option.m_label || !option.m_label[ 0 ] ||
 			    table.find( option.m_id ) != common_option_count + index )
 				return false;
+
 			if( option.m_type == option_type_t::choice &&
 			    ( !option.m_choices || option.m_choice_count == 0 || option.m_choice_count > max_option_choices ) )
 				return false;
+
 			if( option.m_type == option_type_t::number && option.m_minimum > option.m_maximum )
 				return false;
+
 			if( !valid_value( option, option.m_default ) )
 				return false;
+
 			if( option.m_group && ( !option.m_group[ 0 ] || std::strlen( option.m_group ) > max_group_heading ) )
 				return false;
 		}
@@ -88,8 +93,10 @@ namespace p2sr::hud {
 		const option_t* option = table.at( index );
 		if( !option )
 			return "";
+
 		if( index == 0 )
 			return "Look";
+
 		if( option->m_group )
 			return option->m_group;
 
@@ -98,6 +105,7 @@ namespace p2sr::hud {
 
 	option_values_t default_values( const option_table_t& table ) noexcept {
 		option_values_t values{ };
+
 		for( std::size_t index = 0; index < table.count( ) && index < max_options; ++index )
 			values[ index ] = table.at( index )->m_default;
 
@@ -117,6 +125,7 @@ namespace p2sr::hud {
 	bool parse_number( const option_t& option, const char* text, std::int32_t& value ) noexcept {
 		std::string number = trim( text ? text : "" );
 		number.erase( std::min( number.find_first_not_of( "+-.0123456789" ), number.size( ) ) );
+
 		double typed{ };
 		if( option.m_type != option_type_t::number || !parse_decimal( number.c_str( ), typed ) )
 			return false;
@@ -130,6 +139,7 @@ namespace p2sr::hud {
 			return value;
 
 		std::int32_t next = value;
+
 		switch( option.m_type ) {
 		case option_type_t::toggle:
 			next = value ? 0 : 1;
@@ -151,12 +161,14 @@ namespace p2sr::hud {
 
 	std::string format_options( const option_table_t& table, const option_values_t& values ) {
 		std::string text;
+
 		for( std::size_t index = 0; index < table.count( ) && index < max_options; ++index ) {
 			const option_t& option = *table.at( index );
 			if( values[ index ] == option.m_default || !valid_value( option, values[ index ] ) )
 				continue;
 
 			text += std::string{ " " } + option.m_id + "=";
+
 			if( option.m_type == option_type_t::choice )
 				text += option.m_choices[ values[ index ] ].m_id;
 			else
@@ -168,11 +180,13 @@ namespace p2sr::hud {
 
 	option_values_t parse_options( const option_table_t& table, const char* text ) {
 		option_values_t values = default_values( table );
+
 		if( !text )
 			return values;
 
 		// words split at spaces, each "id=value".
 		std::string word;
+
 		for( const char* character = text;; ++character ) {
 			if( *character && *character != ' ' ) {
 				word += *character;
@@ -183,21 +197,27 @@ namespace p2sr::hud {
 			if( equals != std::string::npos ) {
 				const std::size_t index = table.find( word.substr( 0, equals ).c_str( ) );
 				const std::string value = word.substr( equals + 1 );
+
 				if( index < table.count( ) && index < max_options ) {
 					const option_t& option = *table.at( index );
 					std::int32_t    parsed{ -1 };
+
 					if( option.m_type == option_type_t::choice ) {
 						for( std::size_t choice = 0; choice < option.m_choice_count; ++choice ) {
 							if( value == option.m_choices[ choice ].m_id )
 								parsed = static_cast< std::int32_t >( choice );
 						}
-					} else if( !parse_whole( value.c_str( ), parsed ) || value.find( '.' ) != std::string::npos )
+					}
+					else if( !parse_whole( value.c_str( ), parsed ) || value.find( '.' ) != std::string::npos )
 						parsed = -1;
+
 					if( valid_value( option, parsed ) )
 						values[ index ] = parsed;
 				}
 			}
+
 			word.clear( );
+
 			if( !*character )
 				break;
 		}
@@ -230,6 +250,7 @@ namespace p2sr::hud {
 
 		placement = parsed;
 		values    = parse_options( table, end );
+
 		return true;
 	}
 
@@ -240,15 +261,18 @@ namespace p2sr::hud {
 		switch( option.m_type ) {
 		case option_type_t::toggle:
 			copy_text( buffer, size, value ? "On" : "Off" );
+
 			return;
 		case option_type_t::choice:
 			copy_text( buffer, size, valid_value( option, value ) ? option.m_choices[ value ].m_label : "" );
+
 			return;
 		case option_type_t::number: {
 			// a percent sign hugs its number; any other unit is spaced (docs/style.md, UI).
 			const char* unit  = option.m_unit ? option.m_unit : "";
 			const bool  close = !unit[ 0 ] || std::strcmp( unit, "%" ) == 0;
 			std::snprintf( buffer, size, "%d%s%s", static_cast< int >( value ), close ? "" : " ", unit );
+
 			return;
 		}
 		}

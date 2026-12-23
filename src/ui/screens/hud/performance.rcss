@@ -1,8 +1,8 @@
-/* the performance overlay (#502), on top of the readouts' rows
+/* the performance overlay, on top of the readouts' rows
    (readout.rcss): narrow when it shows the frame rate alone, each value as
    wide as its text (hud_element.rcss, .fit), and under them the graphs
    (ui/elements/graph_element.h) of the frame time, the frame rate and the input
-   delay (#1207): each a header with its name and its top, over a line in
+   delay: each a header with its name and its top, over a line in
    its colour on a faint baseline. */
 .perf-unit {
 	font-size: 12dp;

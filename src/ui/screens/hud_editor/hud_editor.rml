@@ -5,27 +5,27 @@
 	<link type="text/template" href="../share/share_panel.rml"/>
 	<link type="text/rcss" href="../share/share_panel.rcss"/>
 	<!--
-		The HUD layout editor (#189), bound to the 'hud_editor' data model from
+		The HUD layout editor, bound to the 'hud_editor' data model from
 		features/hud/hud_editor. The HUD's own documents draw under this one;
 		each item is a frame over an element, in screen pixels. The stage takes
 		the presses (the editor finds the element under the pointer itself),
 		the body follows the pointer while an element is dragged. Only the
-		elements the layout shows have a frame (#585); one hidden fades out.
+		elements the layout shows have a frame; one hidden fades out.
 		Guides show what the dragged element lines up with. The options panel
-		(#500) lists the selected element's options, type 0 a toggle, 1 a
+		lists the selected element's options, type 0 a toggle, 1 a
 		choice, 2 a number (hud_options.h); every click saves at once. The
 		picker (Add element, hud_picker.h) lists every element in a window of
 		rows that scrolls with the wheel, grouped under headings; Close (or
-		Escape) on it closes it, and the elements stay editable beside it
-		(#1213). Share on the
-		bar opens the shared Share panel (share_panel.rml, #616) over the
+		Escape) on it closes it, and the elements stay editable beside it.
+		Share on the
+		bar opens the shared Share panel (share_panel.rml) over the
 		middle, exporting or importing the layout edited.
-		The bar's contents never change with the selection (#875): what is
+		The bar's contents never change with the selection: what is
 		about the selected element (its place, Reset, Copy to all, Remove) is
 		in the options panel. On a screen narrower than 3:2 the bar's two
 		halves go on two rows, so it fits at 1024x768 (editor_bar_strip). The
 		tip under the bar lists the keys. The selected frame has a resize
-		handle at its bottom-right corner (#875).
+		handle at its bottom-right corner.
 	-->
 	<style>
 		body {
@@ -111,7 +111,7 @@
 			font-weight: 600;
 		}
 
-		/* the resize handle (#875): on the selected frame's bottom-right
+		/* the resize handle: on the selected frame's bottom-right
 		   corner, which a drag moves (HudEditor::press). */
 		.handle {
 			position: absolute;
@@ -153,7 +153,7 @@
 		   through while an element is dragged or it is hidden (H). its
 		   track spans the screen inside the 12dp gap and takes no clicks;
 		   the row centring the bar slides along it between the edges. every
-		   change tweens in the screen fade's time and easing (#331). the
+		   change tweens in the screen fade's time and easing. the
 		   centring is the row's flex, not a translate: RmlUi keeps a
 		   tweened percentage in the pixels of the width it started from. */
 		.bar-track {
@@ -203,7 +203,7 @@
 			gap: 8dp;
 		}
 
-		/* narrower than 3:2 (4:3, 5:4): the halves on two rows (#875). */
+		/* narrower than 3:2 (4:3, 5:4): the halves on two rows. */
 		@media (max-aspect-ratio: 3/2) {
 			.bar {
 				flex-direction: column;
@@ -270,12 +270,12 @@
 			background-color: #FFFFFF1F;
 		}
 
-		/* the layout picker (#336) is the theme's segmented control, the
+		/* the layout picker is the theme's segmented control, the
 		   bar's height. the dot marks the layout the mode uses now. it shows by its colour,
 		   not opacity: RmlUi hands opacity down instead of multiplying it, so
-		   a dot with its own would stay when the bar fades (#804).
+		   a dot with its own would stay when the bar fades.
 
-		   Edit all layouts (#803): the other layouts an edit lands in are
+		   Edit all layouts: the other layouts an edit lands in are
 		   lit too, fainter than the one edited. */
 		.segmented.compact .segment.affected {
 			background-color: #ECEDEF2E;
@@ -347,7 +347,7 @@
 		   in with a selection and out while dragging or with the bar. the
 		   track keeps clear of the bar and its tip at the top and the
 		   bottom (a wrapped bar's strip, editor_bar_strip, and the tip
-		   under it), so the panel never reaches either (#1221). */
+		   under it), so the panel never reaches either. */
 		.options-track {
 			position: absolute;
 			z-index: 1;
@@ -382,7 +382,7 @@
 
 		/* wide enough for the longest label beside the widest control (a
 		   three-way choice, a number with its steps) at the Settings rows'
-		   sizes (the theme's .panel-option, #1404); a row that still
+		   sizes (the theme's .panel-option); a row that still
 		   doesn't fit puts its control under its label. */
 		.options {
 			pointer-events: auto;
@@ -408,7 +408,7 @@
 		}
 
 		/* a focused option scrolls into view whole, with its group's
-		   heading (keep_in_view.h, as the settings rows do, #1216); a new
+		   heading (keep_in_view.h, as the settings rows do); a new
 		   selection scrolls back to the top. the markers take no room. */
 		.options-scroll keep-in-view {
 			position: absolute;
@@ -426,7 +426,7 @@
 			margin-top: 2dp;
 		}
 
-		/* the selected element's own actions (#875), under its name. the
+		/* the selected element's own actions, under its name. the
 		   head ends in a line, as a Settings page's heading does; the rows
 		   under it are the theme's .panel-option. */
 		.options-actions {
@@ -439,8 +439,8 @@
 			border-bottom: 1dp #FFFFFF1F;
 		}
 
-		/* the options panel on the left moves past the open picker
-		   (#1213), so both stay usable side by side. */
+		/* the options panel on the left moves past the open picker,
+		   so both stay usable side by side. */
 		.options-row.left.past-picker {
 			margin-left: 332dp;
 		}
@@ -450,8 +450,7 @@
 		   ten rows of one height, so the panel keeps its size as the search
 		   and the scroll change what it shows. the track centres it by its
 		   flex, not a translate: half its height in a translate could be
-		   half a pixel, which blurred its text and its toggles' edges
-		   (#1404). */
+		   half a pixel, which blurred its text and its toggles' edges. */
 		.picker-track {
 			position: absolute;
 			z-index: 1;
@@ -514,7 +513,7 @@
 			box-sizing: border-box;
 		}
 
-		/* the hover fill keeps the theme's row inset (#1211): 10dp clear of
+		/* the hover fill keeps the theme's row inset: 10dp clear of
 		   the label and the toggle, the margin giving back what the padding
 		   adds, so neither moves. */
 		.picker .setting {

@@ -7,11 +7,16 @@
 #include <cstddef>
 #include <cstdint>
 #include <string>
+#include <vector>
 
 namespace p2sr {
 
 	namespace game {
 		struct engine_signatures_t;
+	}
+
+	namespace sdk {
+		class IFileSystem;
 	}
 
 	// the engine's reload of a changed sound (docs/re/modpacks.md
@@ -25,8 +30,12 @@ namespace p2sr {
 	// deleted, and the header read again from the file (the cache's own
 	// rebuild of one entry); the next play makes a new source from the file
 	// the file system finds now. a sound a channel plays right now is left
-	// alone. no hook: the engine's own globals and slots, game thread only,
-	// never per frame.
+	// alone. the header cache the game ships never looks at the files, so a
+	// file it doesn't list is "missing" and a listed one keeps its header:
+	// read_files( ) makes it look. the engine writes a changed cache back
+	// into the game's folder at its shutdown, so remove( ) marks it
+	// unchanged. no hook: the engine's own globals and slots, game thread
+	// only, never per frame.
 	class SoundReload {
 	public:
 		using contains_fn_t = bool ( * )( void* context, const char* name );
@@ -42,6 +51,9 @@ namespace p2sr {
 		// false, with nothing kept, when a signature isn't found once in
 		// engine or tier0 lacks the mutex's exports.
 		bool install( const Module& engine, const game::engine_signatures_t& signatures );
+
+		// also keeps the engine from saving the headers this changed: before
+		// its sound shutdown.
 		void remove( ) noexcept;
 
 		bool installed( ) const noexcept {
@@ -55,8 +67,28 @@ namespace p2sr {
 		// map's own cache, which the level's shutdown tears down.
 		result_t reload( contains_fn_t contains, void* context );
 
+		// on: a sound the header cache doesn't list, or whose file changed
+		// ("sound/<path>"), has its header read from the file when its source
+		// is next made. a loaded one keeps its source. off: as the game does.
+		void read_files( bool on, sdk::IFileSystem& file_system, const std::vector< std::string >& changed );
+
 	private:
+		// the game's own header cache; null when it isn't what is expected.
+		sdk::sound_header_cache_t* headers( ) const noexcept;
+		void                       set_reads_files( sdk::sound_header_cache_t& cache, bool on ) noexcept;
+
 		using mutex_fn_t = void( P2SR_THISCALL* )( void* mutex );
+
+		struct target_t {
+			sdk::CSfxTable* m_sfx;
+			int             m_type;
+			bool            m_playing;
+			bool            m_loaded;  // it had a source: the engine played or precached it
+		};
+
+		// false when the table isn't a tree as it should be: touch nothing.
+		bool find_changed( contains_fn_t contains, void* context, std::vector< target_t >& targets ) const;
+		void drop_sources( std::vector< target_t >& targets );
 
 		std::size_t                     m_max_channels{ };
 		void*                           m_mutex{ };
@@ -66,7 +98,11 @@ namespace p2sr {
 		const std::int16_t*             m_active_list{ };
 		const sdk::channel_t*           m_channels{ };
 		const sdk::sfx_table_map_t*     m_sounds{ };
-		sdk::CAudioSourceCache* const*  m_cache{ };       // audiosourcecache
+		sdk::CAudioSourceCache* const*  m_cache{ };   // audiosourcecache
+		std::ptrdiff_t                  m_master{ };  // its master cache's offset
+		bool                            m_reads_files{ };
+		std::uint8_t                    m_never_checked{ };  // the cache's own flag while m_reads_files
+		bool                            m_changed_headers{ };
 		sdk::CAsyncWavDataCache* const* m_wave_cache{ };  // the async wave data cache
 		ModuleWatch                     m_owner;
 	};

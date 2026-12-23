@@ -27,6 +27,7 @@ namespace p2sr {
 			constexpr const char  suffix[]{ ".vtf" };
 			constexpr std::size_t suffix_length{ sizeof( suffix ) - 1 };
 			const std::size_t     length = name ? std::strlen( name ) : 0;
+
 			return length >= suffix_length && std::memcmp( name + length - suffix_length, suffix, suffix_length ) == 0;
 		}
 	}
@@ -35,6 +36,7 @@ namespace p2sr {
 		auto& self = *static_cast< ReloadGate* >( gate );
 		if( !self.m_contains || !self.m_contains( self.m_context, name ) )
 			return false;
+
 		if( !texture_file( name ) )
 			return true;
 
@@ -51,6 +53,7 @@ namespace p2sr {
 	                           const Module& engine, const game::engine_signatures_t& signatures ) {
 		if( installed( ) )
 			return true;
+
 		if( !file_system || !material_system || !supported( signatures ) )
 			return false;
 
@@ -64,15 +67,18 @@ namespace p2sr {
 		m_file_system     = file_system;
 		m_models.install( cvar, signatures );
 		m_sounds.install( engine, signatures );
+
 		return true;
 	}
 
 	void AssetMounts::remove( ) {
 		if( m_file_system && !m_mounted.empty( ) ) {
 			finish_reads( );
+
 			for( const std::string& base : m_mounted )
 				m_file_system->RemoveVPKFile( base.c_str( ) );
 		}
+
 		m_mounted.clear( );
 		m_models.remove( );
 		m_sounds.remove( );
@@ -86,6 +92,7 @@ namespace p2sr {
 			return;
 
 		m_file_system->AddVPKFile( base, vpk_add_to_head );
+
 		if( std::find( m_mounted.begin( ), m_mounted.end( ), base ) == m_mounted.end( ) )
 			m_mounted.emplace_back( base );
 	}
@@ -111,6 +118,7 @@ namespace p2sr {
 	void AssetMounts::settle( ) {
 		if( m_material_system )
 			m_material_system->ReloadMaterials( no_material );
+
 		finish_reads( );
 	}
 
@@ -121,9 +129,11 @@ namespace p2sr {
 		ReloadGate    gate{ contains, context, textures_reload( ) };
 		sdk::FileList list{ &ReloadGate::contains, &gate };
 		m_material_system->ReloadFilesInList( &list );
+
 		// after the textures, before anything draws again.
 		if( gate.reloaded( ) > 0 )
 			mark_materials( );
+
 		return gate.skipped( );
 	}
 
@@ -132,6 +142,7 @@ namespace p2sr {
 			return;
 
 		m_material_system->ReloadMaterials( nullptr );
+
 		if( !textures_reload( ) )
 			return;
 

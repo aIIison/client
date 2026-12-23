@@ -14,6 +14,7 @@ namespace p2sr {
 		class IVEngineClient;
 		struct InputSystemMouse;
 	}
+
 	struct con_var_t;
 
 	// whether the game holds the mouse for mouse look, from the input
@@ -57,7 +58,8 @@ namespace p2sr {
 	private:
 		// the game's int sums wrap; so do these.
 		static std::int32_t add( std::int32_t sum, std::int32_t delta ) noexcept {
-			return static_cast< std::int32_t >( static_cast< std::uint32_t >( sum ) + static_cast< std::uint32_t >( delta ) );
+			return static_cast< std::int32_t >( static_cast< std::uint32_t >( sum ) +
+			                                    static_cast< std::uint32_t >( delta ) );
 		}
 
 		std::int32_t m_x{ };
@@ -135,6 +137,7 @@ namespace p2sr {
 				const std::int64_t want = bin( m_total, n );
 				const std::int64_t out  = want - m_given;
 				m_given                 = want;
+
 				return static_cast< int >( out );
 			}
 
@@ -155,8 +158,10 @@ namespace p2sr {
 	// as when it takes the mouse after a load. it empties the sums like any
 	// other, but the view doesn't turn by it, so the divider doesn't see it:
 	// the hand stays where in its bin it was. game thread only.
-	inline void hand_out_mouse_read( RawMouseLatch& latch, CountDivider& divider, int& x, int& y, bool dropped ) noexcept {
+	inline void hand_out_mouse_read( RawMouseLatch& latch, CountDivider& divider, int& x, int& y,
+	                                 bool dropped ) noexcept {
 		latch.read( x, y );
+
 		if( !dropped )
 			divider.apply( x, y );
 	}
@@ -278,6 +283,7 @@ namespace p2sr {
 		bool                   m_running{ };  // the thread holds the mouse
 		bool                   m_start_failed{ };
 		bool                   m_capture{ };  // what the thread was last told
+
 		// where the client's two dropped reads return to (Windows).
 		const void*   m_taken_return{ };
 		const void*   m_cleared_return{ };

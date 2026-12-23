@@ -106,6 +106,7 @@ namespace p2sr::tests {
 )";
 			demos::map_io_t                           io;
 			const std::vector< demos::press_group_t > groups = groups_of( lump, io );
+
 			// down for 150 / 300 s, then the wait and the outputs' delays.
 			const bool ok = groups.size( ) == 2 && groups[ 0 ].m_presses.size( ) == 2 &&
 			                is( groups[ 0 ].m_presses[ 0 ], "lever_1", "levers", 1.1f ) &&
@@ -116,6 +117,7 @@ namespace p2sr::tests {
 			                groups[ 1 ].m_presses[ 1 ].m_position.m_z == 6.0f;
 			if( !ok )
 				std::printf( "  managers: %zu groups\n", groups.size( ) );
+
 			return ok;
 		}
 
@@ -197,7 +199,8 @@ namespace p2sr::tests {
 )";
 			demos::map_io_t                           io;
 			const std::vector< demos::press_group_t > groups = groups_of( lump, io );
-			const bool                                ok = groups.size( ) == 3 && groups[ 0 ].m_presses.size( ) == 2 &&
+
+			const bool ok = groups.size( ) == 3 && groups[ 0 ].m_presses.size( ) == 2 &&
 			                is( groups[ 0 ].m_presses[ 0 ], "race_buttons", "branch_1", 8.0f ) &&
 			                is( groups[ 0 ].m_presses[ 1 ], "race_buttons", "branch_2", 8.0f ) &&
 			                groups[ 1 ].m_presses.size( ) == 2 &&
@@ -207,6 +210,7 @@ namespace p2sr::tests {
 			                is( groups[ 2 ].m_presses[ 1 ], "plate_2", "held", 0.0f );
 			if( !ok )
 				std::printf( "  listener and counter: %zu groups\n", groups.size( ) );
+
 			return ok;
 		}
 
@@ -219,6 +223,7 @@ namespace p2sr::tests {
 				std::printf( "    installed maps: skipped (no P2SR_TEST_GAME)\n" );
 				return true;
 			}
+
 			const struct {
 				const char* m_map;
 				const char* m_logic;
@@ -237,13 +242,18 @@ namespace p2sr::tests {
 			    { "mp_coop_teambts", "coopman_turret_door1", 2, 0.89f },
 			    { "mp_coop_wall_5", "coopman_turret_door1", 2, 0.79f },
 			};
+
 			std::size_t found{ }, read{ };
 			bool        ok = true;
+
 			for( const cm_map_t& map : cm_maps ) {
 				demos::map_io_t io;
+
 				if( map.m_mode != cm_mode_t::coop || !demos::read_map_io( demos::map_file( game, map.m_file ), io ) )
 					continue;
+
 				++read;
+
 				for( const demos::press_group_t& group : demos::press_groups( io ) ) {
 					const std::string& logic = io.m_entities[ group.m_entity ].m_target_name;
 					const float        lasts =
@@ -257,13 +267,16 @@ namespace p2sr::tests {
 						    return std::string{ map.m_file } == one.m_map && logic == one.m_logic &&
 						           group.m_presses.size( ) == one.m_presses && std::fabs( lasts - one.m_lasts ) < 0.01f;
 					    } );
+
 					if( !known )
 						std::printf( "  %s: %s, %zu presses, %.2f s\n", map.m_file, logic.c_str( ),
 						             group.m_presses.size( ), lasts );
+
 					ok = ok && known;
 					++found;
 				}
 			}
+
 			std::printf( "    installed maps: %zu press groups in %zu coop chambers\n", found, read );
 			return ok && found == std::size( expected ) && read == 48;
 		}
@@ -294,6 +307,7 @@ namespace p2sr::tests {
                        near( entity.m_mins.m_z, mins.m_z ) && near( entity.m_maxs.m_x, maxs.m_x ) &&
                        near( entity.m_maxs.m_y, maxs.m_y ) && near( entity.m_maxs.m_z, maxs.m_z );
 			};
+
 			const bool ok = parsed && is( io.m_entities[ 0 ], { -96, 112, 128 }, { 352, 480, 256 } ) &&
 			                is( io.m_entities[ 1 ], { -56, 72, 128 }, { 312, 520, 256 } );
 			if( !ok && parsed )
@@ -301,6 +315,7 @@ namespace p2sr::tests {
 				             io.m_entities[ 0 ].m_mins.m_y, io.m_entities[ 0 ].m_mins.m_z,
 				             io.m_entities[ 0 ].m_maxs.m_x, io.m_entities[ 0 ].m_maxs.m_y,
 				             io.m_entities[ 0 ].m_maxs.m_z );
+
 			return ok;
 		}
 

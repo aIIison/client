@@ -1,5 +1,7 @@
 #include "latency_rows.h"
 
+#include "find_or_add.h"
+
 #include <cstring>
 #include <iterator>
 
@@ -7,11 +9,6 @@ namespace p2sr {
 	namespace {
 		bool is( const Config& config, setting_id_t setting, const char* id ) noexcept {
 			return setting != invalid_setting && std::strcmp( config.text( setting ), id ) == 0;
-		}
-
-		setting_id_t find_or_add( Config& config, const setting_info_t& info ) {
-			const setting_id_t found = config.find( info.m_name );
-			return found != invalid_setting ? found : config.add( info );
 		}
 	}
 
@@ -29,6 +26,7 @@ namespace p2sr {
 		                                    "pacing (stacked, both only add delay).",
 		                                    setting_type_t::choice, 0.0, 0.0, 0.0, "off", m_anti_lag_choices,
 		                                    std::size( m_anti_lag_choices ) } );
+
 		return m_reflex != invalid_setting && m_anti_lag != invalid_setting;
 	}
 
@@ -36,6 +34,7 @@ namespace p2sr {
 		// a null first id ends the list at once: the row isn't listed.
 		if( have != latency_path_t::reflex )
 			m_reflex_choices[ 0 ] = setting_choice_t{ };
+
 		if( have != latency_path_t::anti_lag )
 			m_anti_lag_choices[ 0 ] = setting_choice_t{ };
 	}
@@ -44,6 +43,7 @@ namespace p2sr {
 		// a row that isn't offered reads as its default, Off (Config::text).
 		if( m_reflex != invalid_setting && !is( config, m_reflex, "off" ) )
 			return latency_path_t::reflex;
+
 		if( is( config, m_anti_lag, "on" ) )
 			return latency_path_t::anti_lag;
 

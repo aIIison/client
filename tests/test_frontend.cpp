@@ -34,6 +34,7 @@ namespace p2sr::tests {
 		bool screen_open( void* context ) {
 			auto* screens = static_cast< screens_t* >( context );
 			++screens->m_asked;
+
 			return screens->m_open;
 		}
 
@@ -53,11 +54,14 @@ namespace p2sr::tests {
 			    menu_cursor_step_t::keep, menu_cursor_step_t::release, menu_cursor_step_t::keep,
 			    menu_cursor_step_t::show, menu_cursor_step_t::release,
 			};
+
 			bool shown = false;
+
 			for( std::size_t index = 0; index < sizeof( wanted ); ++index ) {
 				const menu_cursor_step_t step = menu_cursor_step( wanted[ index ], shown );
 				if( step != expected[ index ] )
 					return false;
+
 				if( step != menu_cursor_step_t::keep )
 					shown = step == menu_cursor_step_t::show;
 			}
@@ -70,6 +74,7 @@ namespace p2sr::tests {
 		// enough.
 		bool test_menu_cursor_screens( ) {
 			Ui ui;
+
 			if( !ui.add_screen( "cursor_test", "screens/test/missing.rml" ) || !ui.open( "cursor_test" ) )
 				return false;
 
@@ -82,32 +87,38 @@ namespace p2sr::tests {
 			Events     events;
 			MenuCursor cursor;
 			screens_t  screens;
+
 			if( cursor.install( events, nullptr, nullptr ) || !cursor.install( events, &screen_open, &screens ) )
 				return false;
 
 			char status[ 160 ];
 			cursor.status( status, sizeof( status ) );
+
 			if( std::strcmp( status, "the game's" ) != 0 )
 				return false;
 
 			game_state_t state{ };
 			events.dispatch( frame_event_t{ 0, 1.0f / 60.0f, &state } );
+
 			if( screens.m_asked != 1 || cursor.shown( ) || cursor.problem( ) )
 				return false;
 
 			screens.m_open = true;
 			events.dispatch( frame_event_t{ 1, 1.0f / 60.0f, &state } );
+
 			if( screens.m_asked != 2 || cursor.shown( ) || !cursor.problem( ) )
 				return false;
 
 			events.dispatch( frame_event_t{ 2, 1.0f / 60.0f, &state } );
 			cursor.status( status, sizeof( status ) );
+
 			if( screens.m_asked != 2 || std::strncmp( status, "unavailable, ", 13 ) != 0 )
 				return false;
 
 			cursor.remove( );
 			events.dispatch( frame_event_t{ 3, 1.0f / 60.0f, &state } );
 			cursor.status( status, sizeof( status ) );
+
 			return screens.m_asked == 2 &&
 			       std::strcmp( status, "unavailable, the input system's InputStackSystemVersion001 wasn't found" ) ==
 			           0;
@@ -123,17 +134,21 @@ namespace p2sr::tests {
 			static void P2SR_CDECL     open( const sdk::CCommand& ) {
                 ++open_calls;
 			}
+
 			static void P2SR_CDECL show( const sdk::CCommand& ) {
 				++show_calls;
 			}
+
 			static inline con_command_t open_command{ "leaderboard_open", "", &open };
 			static inline con_command_t show_command{ "+leaderboard", "", &show };
 
 			static void* P2SR_THISCALL_HOOK Find( void* P2SR_EDX, const char* name ) {
 				if( std::strcmp( name, "leaderboard_open" ) == 0 )
 					return &open_command;
+
 				if( std::strcmp( name, "+leaderboard" ) == 0 )
 					return &show_command;
+
 				return nullptr;
 			}
 		};
@@ -146,9 +161,11 @@ namespace p2sr::tests {
 				const int count = static_cast< int >( arguments.size( ) );
 				std::memcpy( m_bytes, &count, sizeof( count ) );
 				std::size_t index = 0;
+
 				for( const char* argument : arguments )
 					std::memcpy( m_bytes + 1032 + index++ * sizeof( const char* ), &argument, sizeof( argument ) );
 			}
+
 			const sdk::CCommand& command( ) const noexcept {
 				return *reinterpret_cast< const sdk::CCommand* >( m_bytes );
 			}
@@ -182,6 +199,7 @@ namespace p2sr::tests {
 			const auto  failed = []( void* context, const char* reason ) {
                 *static_cast< std::string* >( context ) = reason;
 			};
+
 			const auto no_cvar = []( void* ) -> sdk::ICvar* { return nullptr; };
 			if( !popup.install( { &events, no_cvar, failed, nullptr, &why } ) || !popup.hook( engine_cvar ) ||
 			    !popup.hooked( ) || !why.empty( ) )
@@ -203,6 +221,7 @@ namespace p2sr::tests {
 			popup.remove( );
 			const bool restored = open.m_callback == &popup_cvar_t::open && show.m_callback == &popup_cvar_t::show &&
 			                      !popup.hooked( );
+
 			return dropped && closed && off && restored;
 		}
 
@@ -223,6 +242,7 @@ namespace p2sr::tests {
 			const auto  failed = []( void* context, const char* reason ) {
                 *static_cast< std::string* >( context ) = reason;
 			};
+
 			const auto none    = []( void* ) -> sdk::ICvar* { return nullptr; };
 			const bool refused = popup.install( { &events, none, failed, nullptr, &why } ) &&
 			                     !popup.hook( engine_cvar ) && !popup.hooked( ) && !why.empty( ) &&
@@ -231,6 +251,7 @@ namespace p2sr::tests {
 			const bool no_cvar = !popup.hook( nullptr ) && !why.empty( );
 			show.m_callback    = &popup_cvar_t::show;
 			popup.remove( );
+
 			return refused && no_cvar;
 		}
 
@@ -243,10 +264,12 @@ namespace p2sr::tests {
 			// push ebp; mov ebp, esp; mov eax, [ebp+8]; inc dword [eax]; pop ebp; ret
 			const std::uint8_t code[]{ 0x55, 0x8b, 0xec, 0x8b, 0x45, 0x08, 0xff, 0x00, 0x5d, 0xc3 };
 			const std::size_t  size = os::page_size( );
-			auto*              page =
+
+			auto* page =
 			    static_cast< std::uint8_t* >( os::allocate_pages( size, os::protection_t::read_write_execute ) );
 			if( !page )
 				return false;
+
 			std::memcpy( page, code, sizeof( code ) );
 			os::flush_instruction_cache( page, sizeof( code ) );
 			using handler_fn_t  = void( P2SR_CDECL* )( int* );
@@ -257,10 +280,12 @@ namespace p2sr::tests {
 			const auto  reported = []( void* context, const char* reason ) {
                 *static_cast< std::string* >( context ) = reason;
 			};
+
 			const auto no_cvar = []( void* ) -> sdk::ICvar* { return nullptr; };
 			{
 				Events      events;
 				HideCmPopup popup;
+
 				if( popup.install( { &events, no_cvar, reported, reported, &why } ) &&
 				    popup.hook_cheat_session( page, 6 ) && popup.cheat_session_hooked( ) && why.empty( ) ) {
 					handler( &calls );
@@ -292,6 +317,7 @@ namespace p2sr::tests {
 			static void P2SR_CDECL map( const sdk::CCommand& ) {
 				++calls;
 			}
+
 			static inline con_command_t command{ "map", "", &map };
 
 			static void* P2SR_THISCALL_HOOK Find( void* P2SR_EDX, const char* name ) {
@@ -322,6 +348,7 @@ namespace p2sr::tests {
 			    !MapFromChallenge::forward_line( popup_command_t{ "map", "a;quit" }.command( ), line,
 			                                     sizeof( line ) ) &&
 			    !MapFromChallenge::forward_line( popup_command_t{ "map", "sp_a1_intro4" }.command( ), line, 12 );
+
 			return menu && level && cm && loading && forward && two && refused;
 		}
 
@@ -351,6 +378,7 @@ namespace p2sr::tests {
                 static_cast< engine_t* >( context )->m_commands.emplace_back( command );
                 return true;
 			};
+
 			if( !wrap.install( sources ) || !wrap.hook( reinterpret_cast< sdk::ICvar* >( &cvar ) ) )
 				return false;
 
@@ -358,14 +386,17 @@ namespace p2sr::tests {
 			map.m_callback( popup_command_t{ "map", "sp_a1_intro4" }.command( ) );
 			const bool forwarded = map_cvar_t::calls == 0 && engine.m_commands.size( ) == 1 &&
 			                       engine.m_commands[ 0 ] == "disconnect; map sp_a1_intro4" && wrap.forwarded( ) == 1;
+
 			// the forwarded map, while the snapshot still says challenge mode.
 			map.m_callback( popup_command_t{ "map", "sp_a1_intro4" }.command( ) );
 			const bool through = map_cvar_t::calls == 1 && engine.m_commands.size( ) == 1;
+
 			// outside challenge mode it runs as it was.
 			engine.m_state.m_challenge_mode = false;
 			map.m_callback( popup_command_t{ "map", "sp_a1_intro5" }.command( ) );
 			const bool plain = map_cvar_t::calls == 2 && engine.m_commands.size( ) == 1;
 			wrap.remove( );
+
 			return forwarded && through && plain && map.m_callback == &map_cvar_t::map;
 		}
 
@@ -421,7 +452,9 @@ namespace p2sr::tests {
 			    { 8, nullptr, false },  { 11, context, true }, { 13, context, false },
 			    { 10, context, false }, { 10, context, true },
 			};
+
 			const std::vector< input_stack_call_t >& calls = input_stack_fake_t::calls;
+
 			if( context != &input_stack_fake_t::pushed ||
 			    calls.size( ) != sizeof( expected ) / sizeof( expected[ 0 ] ) )
 				return false;
@@ -478,6 +511,7 @@ namespace p2sr::tests {
 			auto* console                                       = reinterpret_cast< sdk::IGameConsole* >( &stock );
 			console->Hide( );
 			ok = stock.called( 1 ) && ok;
+
 			return !console->IsConsoleVisible( ) && stock.called( 2 ) && ok;
 		}
 

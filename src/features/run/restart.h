@@ -86,9 +86,11 @@ namespace p2sr::restart {
 		bool ( *m_load )( void* context, const char* save );  // false when the save isn't there
 		bool ( *m_start )( void* context, const char* map );
 		void* m_context;
+
 		// a coop run's progress reset on the host's server, as the coop
 		// lobby's; without m_command a coop run doesn't restart.
 		coop_lobby::reset_calls_t m_coop{ };
+
 		// how that reset is seen to arrive: the course starts once it has.
 		coop_lobby::reset_wait_calls_t m_coop_wait{ };
 		coop_partner_t ( *m_partner )( void* context ){ };  // null: no partner to wait for
@@ -103,17 +105,21 @@ namespace p2sr::restart {
 		void*               m_run_context;
 		print_fn_t          m_print;  // null prints nothing
 		void*               m_print_context;
+
 		// the fullgame reset; with a null timer only chambers restart.
 		fullgame::Timer* m_fullgame{ };
 		reset_actions_t  m_reset{ };
+
 		// the run mode: in practice any level restarts; null is run mode.
 		run_mode_t ( *m_mode )( void* context ){ };
 		void* m_mode_context{ };
+
 		// a coop guest's run reset: asks the host's client over the
 		// coop link; false when the host doesn't run P2SR Client or the
 		// request couldn't go out. null: the guest can't ask.
 		bool ( *m_ask_host )( void* context ){ };
 		void* m_ask_context{ };
+
 		// a short message for the player (a guest's restart the host didn't
 		// make); null prints it only.
 		void ( *m_toast )( void* context, const char* text ){ };

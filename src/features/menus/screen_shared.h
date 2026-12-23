@@ -20,6 +20,7 @@ namespace p2sr {
 	struct badge_click_t {
 		bool ( *m_open )( void* context );
 		void* m_context;
+
 		// a screen's restart button beside the badge: start the game
 		// again without instant savestates, or with them. null does nothing.
 		bool ( *m_restart )( void* context, bool instant ){ };
@@ -44,6 +45,7 @@ namespace p2sr {
 				if( g_badge_click.m_open )
 					g_badge_click.m_open( g_badge_click.m_context );
 			};
+
 			const ui_event_fn_t restart = []( void* context, const char* const*, std::size_t ) {
 				const std::int32_t offer = static_cast< const screen_badge_t* >( context )->m_restart;
 				if( offer != 0 && g_badge_click.m_restart )
@@ -51,6 +53,7 @@ namespace p2sr {
 					    g_badge_click.m_context,
 					    offer == static_cast< std::int32_t >( run_mode::restart_offer_t::with_instant ) );
 			};
+
 			return ui.bind_text( model, "badge", m_text, sizeof( m_text ) ) &&
 			       ui.bind_text( model, "badge_level", m_level, sizeof( m_level ) ) &&
 			       ui.bind_event( model, "check", check, nullptr ) &&
@@ -62,6 +65,7 @@ namespace p2sr {
 		bool set( const run_mode::badge_t& badge ) noexcept {
 			const char*        level   = run_mode::level_class( badge.m_level );
 			const std::int32_t restart = static_cast< std::int32_t >( badge.m_restart );
+
 			if( !badge.m_text || ( std::strcmp( level, m_level ) == 0 && std::strcmp( badge.m_text, m_text ) == 0 &&
 			                       restart == m_restart ) )
 				return false;
@@ -69,6 +73,7 @@ namespace p2sr {
 			copy_text( m_text, badge.m_text );
 			copy_text( m_level, level );
 			m_restart = restart;
+
 			return true;
 		}
 	};
@@ -94,6 +99,7 @@ namespace p2sr {
 	                         void* context ) {
 		if( events )
 			events->remove_listener< frame_event_t >( on_frame, context );
+
 		if( ui )
 			ui->close( id );
 	}
