@@ -237,6 +237,7 @@ namespace p2sr::game {
 			signatures.file_system_add_vpk_file_slot     = 110;
 			signatures.file_system_remove_vpk_file_slot  = 111;
 			signatures.file_system_async_finish_all_slot = 44;
+			signatures.file_system_find_or_add_file_name_slot = 39;
 			signatures.material_system_reload_files_slot = 131;
 			signatures.model_reload_command              = "r_flushlod";
 
@@ -266,8 +267,9 @@ namespace p2sr::game {
 			signatures.sound_cache_init                  = "E8 ? ? ? ? 83 C4 0C 6A 00 68 ? ? ? ? 68 ? ? ? ? E8 ? ? ? ? 8B 15 ? ? ? ? 58 A1 ? ? ? ? 59 8B 0A C1 E8 02 50 52 FF";
 			signatures.xref_sound_cache_init_cache       = 0x1b;
 
-			// sound_header_cache isn't known here yet, which keeps the sound reload off: without it the game
-			// would save the modpacks' headers into its own folder.
+			// CAudioSourceCache::GetInfo (0x342d50) where it falls back to the master cache.
+			signatures.sound_header_cache                = "8B 73 44 85 F6 75 A4 8B 95 D4 FC FF FF 31 DB 85 D2 74 DE";
+			signatures.xref_sound_header_cache_master    = 0x02;
 			signatures.sound_wave_cache_flush            = "A1 ? ? ? ? 83 EC 08 8B 10 6A 01 50 FF 52 48 81 C4 2C 01 00 00 5B 5E 5F 5D C3";
 			signatures.xref_sound_wave_cache_flush_cache = 0x01;
 			signatures.sound_mutex_module                = "libc.so.6";

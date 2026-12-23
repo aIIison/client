@@ -653,8 +653,22 @@ engine has nothing to save. The file name handles come from the file system's
 The master cache's offset in `audiosourcecache` is read from `GetInfo` (`0x10043f50`), which picks
 the map's cache or the master one: `8B 46 48 83 C4 10 85 C0 74 04 8B F0 EB 03 8B 76 44` (one match,
 `0x10043fa0`), the offset's byte at `+0x10`. The version and the check type have to be what is said
-above, else the sound reload does nothing. Not known on Linux yet, where the sound reload is off
-until then (#1656).
+above, else the sound reload does nothing.
+
+**Linux** (`engine.so` of 2026-12-07, SHA-256 `1825b391…`; IDA, as REA's Windows build doesn't
+decompile ELF files) keeps the same cache in the same way:
+
+- `GetInfo` (`0x342d50`, slot 4 of the vtable `0x7436dc`) and `RebuildCacheEntry` (`0x342f10`,
+  slot 6) take the map's cache at `+0x48`, else the master one at `+0x44`:
+  `8B 73 44 85 F6 75 A4 8B 95 D4 FC FF FF 31 DB 85 D2 74 DE` (one match, `0x342e18`), the offset's
+  byte at `+0x02`.
+- The cache's constructor (`0x3416d0`, `0x58` bytes) sets the version 3 at `+0x44`, the check type 1
+  at `+0x50` and the flags at `+0x54`. The master cache's load (`0x343140`) passes 1 for them: never
+  check the files.
+- The lookup (`0x348270`), the rebuild (`0x348bc0`) and the entry's search (`0x347c90`) use nodes of
+  `0x18` bytes from `+0x8`, with the sizes at `+0xc` and `+0x10` and the header's index at `+0x14`,
+  the never-check bit `1` and the changed bit `8`. The key is the handle of `FindOrAddFileName`,
+  slot 39 (`+0x9c`) as on Windows.
 
 - **Evidence:** the master cache's load `ev_d1eb45f28ac3`, `ev_4bd6c7967d19` and constructor
   `ev_f8cab4f4d574`, its folder `ev_c8da8c14c8f7`, `ev_0205929205e4` and the save `ev_08ab0d5c3a0b`,
