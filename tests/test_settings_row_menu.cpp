@@ -892,7 +892,7 @@ namespace p2sr::tests {
 			editor.set_value( 0, "250" );
 			editor.set_value( 0, "lots" );
 			ok = ok && rows.places( rate ).size( ) == 1 && rows.places( rate )[ 0 ].m_value == 250.0;
-			editor.step_value( 0, 1.0 );
+			editor.step_value( 0, { 1.0 } );
 			ok = ok && rows.places( rate )[ 0 ].m_value > 250.0;
 
 			// the whole list shows: a second place added, then moved up before

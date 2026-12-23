@@ -48,7 +48,7 @@ namespace p2sr {
 
 		// an event that calls a method of the context with its arguments, in order, as the method takes them.
 		// it isn't called without its numbers; a const char*, a bool and an optional place may be missing. a
-		// double, last, is a control's steps (argument_steps).
+		// control_steps_t is last.
 		template < auto Method >
 		void event( const char* name ) {
 			event( name, &run< Method > );
@@ -106,8 +106,9 @@ namespace p2sr {
 			return true;
 		}
 
-		static bool read( const char* const* arguments, std::size_t count, std::size_t index, double& steps ) noexcept {
-			steps = argument_steps( arguments, count, index );
+		static bool read( const char* const* arguments, std::size_t count, std::size_t index,
+		                  control_steps_t& steps ) noexcept {
+			steps.m_count = argument_steps( arguments, count, index );
 			return true;
 		}
 

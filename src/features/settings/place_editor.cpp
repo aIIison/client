@@ -285,16 +285,16 @@ namespace p2sr::settings {
 		publish( );
 	}
 
-	void PlaceEditor::step_value( std::size_t line, double steps ) {
+	void PlaceEditor::step_value( std::size_t line, control_steps_t steps ) {
 		exception_t*          exception = line_of( line );
 		const setting_info_t* row       = info( );
 		if( !exception || !row || m_type == 0 )
 			return;
-		if( steps == 0.0 )
+		if( steps.m_count == 0.0 )
 			return;
 
 		exception_t edited = *exception;
-		edited.m_value     = SettingsModel::stepped( *row, edited.m_value, steps );
+		edited.m_value     = SettingsModel::stepped( *row, edited.m_value, steps.m_count );
 		edit( line, edited );
 		publish( );
 	}

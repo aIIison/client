@@ -104,7 +104,7 @@ namespace p2sr::custom_actions {
 		bool open_conditions( );
 		bool set_key( );
 		bool toggle_step( std::size_t index );
-		bool step_step( std::size_t index, double steps );
+		bool step_step( std::size_t index, control_steps_t steps );
 		bool set_step( std::size_t index, const char* text );
 		bool remove_step( std::size_t index );
 

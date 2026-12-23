@@ -623,9 +623,19 @@ namespace p2sr::tests {
 			struct screen_t {
 				std::int32_t m_key{ };
 				int          m_closed{ };
+				float        m_place{ };
+				double       m_steps{ };
 
 				void key( std::int32_t key ) {
 					m_key = key;
+				}
+
+				void slide( std::int32_t, float place ) {
+					m_place = place;
+				}
+
+				void step( std::int32_t, control_steps_t steps ) {
+					m_steps = steps.m_count;
 				}
 
 				bool close( ) {
@@ -640,7 +650,14 @@ namespace p2sr::tests {
 			model_binder_t::run< &screen_t::key >( &screen, nullptr, 0 );
 			model_binder_t::run< &screen_t::close >( &screen, nullptr, 0 );
 
-			return screen.m_key == 27 && screen.m_closed == 1;
+			// a slider's place keeps its fraction, and Shift makes a step a large one.
+			const char* const slid[]{ "3", "0.625" };
+			const char* const stepped[]{ "3", "-1", "1", "0" };
+			model_binder_t::run< &screen_t::slide >( &screen, slid, 2 );
+			model_binder_t::run< &screen_t::step >( &screen, stepped, 4 );
+
+			return screen.m_key == 27 && screen.m_closed == 1 && screen.m_place == 0.625f &&
+			       screen.m_steps == -large_steps;
 		}
 
 		// counts RmlUi's complaints about reads past a list.
@@ -792,7 +809,7 @@ namespace p2sr::tests {
 			    "body { width: 640px; height: 360px; } #page { height: 100px; overflow-y: scroll; } "
 			    "scrollbarvertical { width: 10px; } number-slider { height: 40px; } #rest { height: 900px; }"
 			    "</style></head>"
-			    "<body><div id=\"page\"><number-slider id=\"slider\" minimum=\"0\" maximum=\"10\" value=\"5\"/>"
+			    "<body><div id=\"page\"><number-slider id=\"slider\" place=\"0.5\"/>"
 			    "<div id=\"rest\"/></div></body></rml>" );
 
 			document->GetElementById( "slider" )->AddEventListener( "slide", &slides );

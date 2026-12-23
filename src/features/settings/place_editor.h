@@ -80,7 +80,7 @@ namespace p2sr::settings {
 		void pick( std::size_t line );
 		void add( );
 		void toggle_value( std::size_t line );
-		void step_value( std::size_t line, double steps );
+		void step_value( std::size_t line, control_steps_t steps );
 		void set_value( std::size_t line, const char* text );
 		void move( std::size_t line, std::int32_t places );
 		void remove( std::size_t line );

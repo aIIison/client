@@ -51,16 +51,16 @@ namespace p2sr::custom_actions {
 		return done;
 	}
 
-	bool CustomActionsPage::step_step( std::size_t index, double steps ) {
+	bool CustomActionsPage::step_step( std::size_t index, control_steps_t steps ) {
 		const action_t* action = edited( );
-		if( !action || index >= action->m_steps.size( ) || steps == 0.0 )
+		if( !action || index >= action->m_steps.size( ) || steps.m_count == 0.0 )
 			return false;
 
 		const step_t&     step = action->m_steps[ index ];
 		const step_row_t* row  = row_of( step );
 		bool              done{ };
 		if( row && row->m_value_kind != value_kind_t::game_action ) {
-			const std::string value = stepped_value( *row, step.m_value, steps );
+			const std::string value = stepped_value( *row, step.m_value, steps.m_count );
 			done                    = m_sources.m_actions->set_step_value( m_editing, index, value.c_str( ) );
 		}
 
