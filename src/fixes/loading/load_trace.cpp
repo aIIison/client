@@ -19,24 +19,25 @@ namespace p2sr {
 	}
 
 	void LoadTrace::level_end( double now, std::int32_t tick ) noexcept {
-		// a level that shuts down without a mark starts the load itself (an
-		// elevator, a trigger's changelevel, the game's own restart).
+		// a level that shuts down without a mark starts the load itself: an elevator, a changelevel
+		// trigger, the game's own restart.
 		if( !m_loading )
 			begin( now, false );
 
-		if( m_current.m_level_end_ms < 0 ) {
-			m_current.m_level_end_ms   = now - m_start;
-			m_current.m_level_end_tick = tick;
+		// only the first shutdown counts.
+		if( m_current.m_level_end_ms >= 0 )
+			return;
 
-			// no frame loaded before the shutdown.
-			if( m_current.m_marked && m_current.m_load_tick < 0 )
-				m_current.m_load_tick = tick;
-		}
+		m_current.m_level_end_ms   = now - m_start;
+		m_current.m_level_end_tick = tick;
+
+		// no frame loaded before the shutdown, so the load begins here.
+		if( m_current.m_marked && m_current.m_load_tick < 0 )
+			m_current.m_load_tick = tick;
 	}
 
 	void LoadTrace::map_loaded( double now, const char* map, std::int32_t tick ) noexcept {
-		// a map that loads without either (the first map from the menu after
-		// a disconnect that was never seen) still gets a record from here.
+		// the first map from the menu has neither a mark nor an old level, so its load starts here.
 		if( !m_loading )
 			begin( now, false );
 
@@ -49,8 +50,10 @@ namespace p2sr {
 		if( !m_loading )
 			return;
 
-		m_current.m_level_start_ms         = now - m_start;
-		m_current.m_level_start_tick       = tick;
+		m_current.m_level_start_ms   = now - m_start;
+		m_current.m_level_start_tick = tick;
+
+		// the load is over: keep it in place of the oldest.
 		m_records[ m_count % max_records ] = m_current;
 		++m_count;
 		m_loading = false;
@@ -62,6 +65,7 @@ namespace p2sr {
 
 		m_cm_pending = false;
 
+		// it can come before level_start or after it.
 		if( m_loading )
 			m_current.m_cm_start_tick = tick;
 		else if( m_count )
@@ -74,6 +78,7 @@ namespace p2sr {
 
 		++m_current.m_frames;
 
+		// the first loading frame after a mark, unless the old level shut down before one.
 		if( loading && m_current.m_marked && m_current.m_load_tick < 0 && m_current.m_level_end_ms < 0 )
 			m_current.m_load_tick = tick;
 	}
@@ -92,6 +97,7 @@ namespace p2sr {
 		if( !out || !size )
 			return;
 
+		// times to a tenth of a millisecond, and the ticks for checking the fullgame timer.
 		std::snprintf( out, size,
 		               "load %u %s: total %.1f ms, level_end %.1f, map_loaded %.1f, frames %u, ticks %d %d, cm_start "
 		               "%d, old level ticks %d %d, load began at %d%s",

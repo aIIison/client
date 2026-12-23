@@ -1,16 +1,16 @@
-"""Makes a user data folder for tests/game/crosshair_pictures.cfg (#781).
+"""Makes a user data folder for tests/game/crosshair_pictures.cfg.
 
     python tests/game/crosshair_pictures.py <folder>
     pwsh scripts/game_test.ps1 -Script tests/game/crosshair_pictures.cfg -DataFolder <folder>
 
-or, with a colour, for tests/game/crosshair_picture_tint.cfg (#952): the
+or, with a colour, for tests/game/crosshair_picture_tint.cfg: the
 folder also gets crosshairs/white.png (the ring in white), and its
 settings.ini chooses it in that crosshair colour.
 
     python tests/game/crosshair_pictures.py <folder> --tint "#FF40C0"
     pwsh scripts/game_test.ps1 -Script tests/game/crosshair_picture_tint.cfg -DataFolder <folder>
 
-or, for tests/game/crosshair_resolution.cfg (#1415): ring and pads in
+or, for tests/game/crosshair_resolution.cfg: ring and pads in
 Scale with resolution and Point scaling.
 
     python tests/game/crosshair_pictures.py <folder> --resolution
@@ -72,7 +72,7 @@ def main():
         (pads / f"{side}_placed.png").write_bytes(png(6, 16, bar(colour, True)))
         (pads / f"{side}_empty.png").write_bytes(png(6, 16, bar(colour, False)))
     (folder / "logs").mkdir(exist_ok=True)
-    # the styles name the picture and the picture set (#1415).
+    # the styles name the picture and the picture set.
     chosen = f'crosshair_style = "picture:white"\ncrosshair_colour = "{tint}"\n' if tint else 'crosshair_style = "picture:ring"\nquickhud_style = "pictures:pads"\n'
     if resolution:
         chosen += 'crosshair_resolution_scale = on\ncrosshair_scaling = "point"\n'

@@ -14,17 +14,11 @@
 
 namespace p2sr {
 
-	// a held +remote_view assigns the co-op partner to split-screen slot 1, and
-	// CViewRender::Render then runs a complete second RenderView for that slot
-	// every frame: visibility, render lists, portal recursion, shadow depth,
-	// and water for a picture only ss_pipscale of the screen wide. local
-	// split-screen renders the second player's half the same way. the
-	// partner_view_fps fix renders the partner's slot at most N times per
-	// second and redraws the last picture in between: the remote slot, or in
-	// local split-screen the player in_forceuser is not sending input to. the
-	// view being controlled always renders every frame. the picture is the
-	// slot's finished unscaled rect, HUD included, so mat_viewportscale only
-	// changes what the real renders cost.
+	// partner_view_fps: renders the co-op partner's view at most N times per second and redraws the last picture in
+	// between (docs/performance.md, "Partner view cap").
+	//
+	// the view may be a held +remote_view or the other half of a local split screen; the engine runs a complete second
+	// RenderView for it every frame. the view being controlled always renders.
 	class PartnerView {
 	public:
 		~PartnerView( );
@@ -46,12 +40,10 @@ namespace p2sr {
 			return available( ) && m_device && m_reuse_supported;
 		}
 
+		// how often the partner's view renders for real; 0 renders it every frame.
 		void set_max_fps( int fps ) noexcept;
-		int  max_fps( ) const noexcept {
-            return m_max_fps.load( std::memory_order_relaxed );
-		}
 
-		// forget the last picture so the next remote frame renders for real.
+		// forgets the last picture, so the next partner frame renders for real.
 		void invalidate( ) noexcept {
 			m_picture_rect_valid = false;
 		}
@@ -64,7 +56,7 @@ namespace p2sr {
 			return m_reused.load( std::memory_order_relaxed );
 		}
 
-		// executed in render-thread order by a queued device call.
+		// saves or redraws the picture; run in render-thread order by a queued device call.
 		void run_device_call( bool save, const RECT& rect );
 
 	private:
@@ -73,14 +65,18 @@ namespace p2sr {
 
 		static void P2SR_THISCALL_HOOK RenderView( sdk::CViewRender* self P2SR_EDX, const sdk::CViewSetup* view,
 		                                           const void* hud_view, int clear_flags, int what_to_draw );
-		static void                    ResetListener( void* context );
 
+		// which split-screen slot this view is, whether a remote player fills a slot, and the partner's slot; -1: none.
 		int  view_slot( const sdk::CViewRender* self, const sdk::CViewSetup* view ) const noexcept;
 		bool slot_is_remote( int slot ) const noexcept;
 		int  partner_slot( ) const noexcept;
+
 		bool queue_device_call( bool save, const RECT& rect );
+
+		// the picture, on the render thread.
+		bool save_picture( IDirect3DDevice9* device, const RECT& rect, D3DFORMAT format );
 		bool ensure_picture( IDirect3DDevice9* device, UINT width, UINT height, D3DFORMAT format );
-		bool draw_picture( IDirect3DDevice9* device, const RECT& rect );
+		void draw_picture( IDirect3DDevice9* device, const RECT& rect );
 		void release_device_resources( ) noexcept;
 
 		static PartnerView* m_instance;
@@ -89,19 +85,23 @@ namespace p2sr {
 		IDirect3DDevice9*     m_device{ };
 		DisplayHooks*         m_display{ };
 		sdk::IMaterialSystem* m_material_system{ };
-		ConVar*               m_force_user{ };
-		const std::uint32_t*  m_local_slot_mask{ };
-		const std::uint32_t*  m_remote_players{ };
 		bool                  m_reuse_supported{ };
+
+		// in_forceuser: which local player the input goes to.
+		ConVar* m_force_user{ };
+
+		// the client's split-screen state: a bit per slot with a local player, and each slot's remote player.
+		const std::uint32_t* m_local_slot_mask{ };
+		const std::uint32_t* m_remote_players{ };
 
 		std::atomic_int m_max_fps{ };
 
-		// main-thread picture schedule.
+		// the main thread's picture schedule.
 		Qpc::tick_t m_last_render{ };
 		RECT        m_picture_rect{ };
 		bool        m_picture_rect_valid{ };
 
-		// render-thread resources; released before device Reset.
+		// the render thread's resources; released before a device Reset.
 		com_ptr< IDirect3DTexture9 >    m_picture;
 		com_ptr< IDirect3DStateBlock9 > m_state_block;
 		UINT                            m_picture_width{ };
@@ -109,7 +109,9 @@ namespace p2sr {
 		D3DFORMAT                       m_picture_format{ D3DFMT_UNKNOWN };
 		std::atomic_bool                m_picture_ready{ };
 
-		std::atomic_int              m_pending_calls{ };
+		// device calls queued and not destroyed yet.
+		std::atomic_int m_pending_calls{ };
+
 		std::atomic< std::uint64_t > m_rendered{ };
 		std::atomic< std::uint64_t > m_reused{ };
 	};

@@ -7,15 +7,14 @@
 
 namespace p2sr {
 
-	// what the menu cursor does on a frame.
+	// what the menu cursor does in a frame.
 	enum class menu_cursor_step_t : std::uint8_t {
 		keep,     // nothing changed
-		show,     // a client screen wants the mouse: show the cursor
-		release,  // none does any more: hand the cursor back to the game
+		show,     // a client screen wants the mouse now
+		release,  // none does any more, so the game gets it back
 	};
 
-	// the step for a frame: wanted is true while a client screen takes mouse
-	// input, shown while the client's cursor is on.
+	// wanted: a client screen takes mouse input. shown: the client's cursor is on.
 	menu_cursor_step_t menu_cursor_step( bool wanted, bool shown ) noexcept;
 
 	namespace sdk {
@@ -23,33 +22,27 @@ namespace p2sr {
 		class IInputStackSystem;
 	}
 
-	// menu_cursor: the OS cursor in the client's menus. Portal 2 decides the
-	// cursor through the input system's stack of input contexts: the topmost
-	// enabled one sets the cursor's visibility and whether the mouse is
-	// captured. the game window's context hides it and captures the mouse,
-	// and vgui enables its own context only while one of its popups wants
-	// the mouse, which none does once hide_stock_menu hides the stock front
-	// end. so this pushes a context of its own on top (cursor visible, mouse
-	// free) and enables it only while a client screen is open; otherwise
-	// it is off and the game's contexts decide as before, so gameplay mouse
-	// look is never touched (docs/re/frontend.md).
+	// menu_cursor: the OS cursor in the client's menus (docs/re/frontend.md). the game's input system has a
+	// stack of input contexts, and the topmost enabled one decides whether the cursor shows and the mouse
+	// is captured. the game window's hides and captures it, and vgui's is on only while a stock popup wants
+	// the mouse. so this puts a context of its own on top, with a visible cursor and a free mouse, and
+	// enables it only while a client screen is open.
 	class MenuCursor {
 	public:
-		// true while a client screen takes mouse input; called once a frame.
+		// whether a client screen takes mouse input, asked once a frame.
 		using wanted_fn_t = bool ( * )( void* context );
 
 		~MenuCursor( );
 
-		// listens to frames; the input system is looked up on the game thread
-		// the first time a screen wants the cursor. false without a wanted function.
+		// follows the frames, and finds the input system when a screen first wants the cursor. false
+		// without a wanted function.
 		bool install( Events& events, wanted_fn_t wanted, void* context );
 
-		// stops listening. our context is never popped: the stack's pop takes
-		// whatever is on top, which may not be ours, and at shutdown the
-		// input system may already be gone. installing again reuses it.
+		// stops listening. our context stays on the stack, as a pop would take whatever is on top, and at
+		// shutdown the input system may be gone. installing again uses it again.
 		void remove( );
 
-		// the client's cursor is on right now.
+		// whether the client's cursor is on now.
 		bool shown( ) const noexcept {
 			return m_shown;
 		}
@@ -59,23 +52,29 @@ namespace p2sr {
 			return m_problem;
 		}
 
-		// its p2sr_status text: shown, the game's, or why it is unavailable.
+		// its text for p2sr_status.
 		void status( char* buffer, std::size_t size ) const noexcept;
 
 	private:
-		static void on_frame( void* context, const frame_event_t& event );
+		void on_frame( const frame_event_t& event );
 
+		// puts our context on the stack. false, with the problem set, when it can't, and then this stays off.
 		bool connect( ) noexcept;
+
+		// hands the mouse to the client's screens, or back to the game.
 		void enable( bool enabled ) noexcept;
 
-		Events*                 m_events{ };
-		wanted_fn_t             m_wanted{ };
-		void*                   m_wanted_context{ };
-		sdk::IInputStackSystem* m_input_stack{ };    // the input system's IInputStackSystem
-		sdk::IBaseClientDLL*    m_client{ };         // for IN_ClearStates, or null
-		void*                   m_input_context{ };  // our context on its stack
-		const char*             m_problem{ };        // set once connecting failed: stays off
-		bool                    m_shown{ };
+		Events*     m_events{ };
+		wanted_fn_t m_wanted{ };
+		void*       m_wanted_context{ };
+
+		// the game's side. without the client's IN_ClearStates m_client is null.
+		sdk::IInputStackSystem* m_input_stack{ };
+		sdk::IBaseClientDLL*    m_client{ };
+		void*                   m_input_context{ };
+
+		const char* m_problem{ };
+		bool        m_shown{ };
 	};
 
 }

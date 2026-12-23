@@ -21,7 +21,12 @@ function Test-Check([string]$name, [bool]$ok, [string]$detail) {
     if ($ok) { Write-Host "ok: $name ($detail)" } else { Write-Host "FAIL: $name ($detail)"; $script:failed = $true }
 }
 function Get-Matches([string[]]$lines, [string]$pattern) {
-    return , @($lines | ForEach-Object { [regex]::Match($_, $pattern) } | Where-Object Success | ForEach-Object { $_.Groups[1].Value })
+    return , @(
+        $lines |
+            ForEach-Object { [regex]::Match($_, $pattern) } |
+            Where-Object Success |
+            ForEach-Object { $_.Groups[1].Value }
+    )
 }
 
 $data = Join-Path ([IO.Path]::GetTempPath()) ('p2sr-test-data-' + [guid]::NewGuid().ToString('N'))
@@ -32,9 +37,13 @@ Write-TestSettings $data "console_details = 1`nrecorded_partner_timing = `"stric
 $actions = foreach ($action in @(@(1, 'Play Orange', 'blue'), @(2, 'Play Blue', 'orange'))) {
     '{ "id": ' + $action[0] + ', "name": "' + $action[1] + '", "mode": "press", "steps": [ { "kind": "setting", "row": "recorded_partner_robot", "value": "' + $action[2] + '" } ] }'
 }
-[IO.File]::WriteAllText((Join-Path $data 'custom_actions.json'), '{ "version": 1, "actions": [ ' + ($actions -join ', ') + ' ] }')
+[IO.File]::WriteAllText(
+    (Join-Path $data 'custom_actions.json'), '{ "version": 1, "actions": [ ' + ($actions -join ', ') + ' ] }'
+)
 
-$arguments = @{ Script = (Join-Path $PSScriptRoot 'recorded_partner_role.cfg'); DataFolder = $data; TimeoutSeconds = 420 }
+$arguments = @{
+    Script = (Join-Path $PSScriptRoot 'recorded_partner_role.cfg'); DataFolder = $data; TimeoutSeconds = 420
+}
 if ($Build) { $arguments.Build = $Build }
 if ($Game) { $arguments.Game = $Game }
 & (Join-Path $repo 'scripts/game_test.ps1') @arguments 6>&1 | ForEach-Object { Write-Host "$_" }
@@ -50,12 +59,18 @@ $forced = (Get-Matches $lines '"in_forceuser" = "(\d)"') -join ' '
 $blue = Get-Matches $lines 'p2sr_debug_drive: player 0 known 1 at (\S+ \S+)'
 $orange = Get-Matches $lines 'p2sr_debug_drive: player 1 known 1 at (\S+ \S+)'
 Test-Check 'each change starts the chamber again once' ($starts -eq 'mp_coop_doors, mp_coop_teambts') $starts
-Test-Check 'the partner plays the other robot each time' ($partners -eq 'mp_coop_doors plays orange, mp_coop_doors plays blue, mp_coop_teambts plays blue, mp_coop_teambts plays orange, mp_coop_teambts plays orange') $partners
+Test-Check 'the partner plays the other robot each time' (
+    $partners -eq 'mp_coop_doors plays orange, mp_coop_doors plays blue, mp_coop_teambts plays blue, mp_coop_teambts plays orange, mp_coop_teambts plays orange'
+) $partners
 $menu = Get-Matches $lines 'pause menu: (closed, game running)'
-Test-Check 'the pause menu and Session settings are gone after the switch' ($menu.Count -eq 1 -and (Get-Matches $lines 'ui probe\s+(session isn.t open)').Count -eq 1) "$menu"
+Test-Check 'the pause menu and Session settings are gone after the switch' (
+    $menu.Count -eq 1 -and (Get-Matches $lines 'ui probe\s+(session isn.t open)').Count -eq 1
+) "$menu"
 Test-Check 'the player is blue, orange, orange, blue, and blue again' ($forced -eq '0 1 1 0 0') "in_forceuser $forced"
 if ($blue.Count -eq 8 -and $orange.Count -eq 8) {
-    $moved = foreach ($at in 0, 2, 4, 6) { "$(if ($blue[$at] -ne $blue[$at + 1]) { 'blue' })$(if ($orange[$at] -ne $orange[$at + 1]) { 'orange' })" }
+    $moved = foreach ($at in 0, 2, 4, 6) {
+        "$(if ($blue[$at] -ne $blue[$at + 1]) { 'blue' })$(if ($orange[$at] -ne $orange[$at + 1]) { 'orange' })"
+    }
     Test-Check 'only the partner''s robot moves' (($moved -join ' ') -eq 'orange blue blue orange') ($moved -join ' ')
 } else {
     Test-Check 'every position was logged' $false "$($blue.Count) blue, $($orange.Count) orange"

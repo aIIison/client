@@ -588,7 +588,8 @@ namespace p2sr::triggers {
 			const std::uint32_t key    = text_key( rule.m_name.c_str( ) );
 
 			// the zone, with its name on top.
-			if( !draw.add_box( draw_layer_t::triggers, zone.m_center, zone.m_size, zone.m_angle, colour, key, chosen ) )
+			const world_box_t box{ zone.m_center, zone.m_size, zone.m_angle };
+			if( !draw.add_box( draw_layer_t::triggers, box, colour, key, chosen ) )
 				return;
 
 			const vector_t label = handle_point( zone, handle_t::top );

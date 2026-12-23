@@ -11,22 +11,8 @@
 
 #include <string>
 
-// ui_sandbox --fullgame-menu: the Fullgame screen over a throwaway store and
-// save folders (in a temp folder, deleted on exit) with a few Single Player
-// runs split by chapter and a Container Ride save but no Vault save. Play,
-// Practice and Continue say what the game would do. Its resets reached a
-// few chapters each, which the runs page's stats show in their reset map (#614).
-// --fullgame-menu livesplit opens the LiveSplit import's review over two
-// made-up splits files with their histories instead (livesplit-one: the
-// first only; livesplit-start: before a file is in it); imported shows the
-// screen's runs page and its stats after Import (#1244, #1255). --fullgame-menu board
-// shows the Board tab on Cooperative: All Main Courses, board-sp on Single
-// Player (No SLA), with speedrun.com's recorded answers from
-// tests/fixtures/speedrun; board-download is the coop board with a run's
-// demos downloading (#1426). board-long, board-more and board-more-failed
-// page through a made-up Single Player board of long_board_runs runs (#1510):
-// scrolled to its end with every page in, with the second page loading for
-// three seconds, and with it failed.
+// ui_sandbox --fullgame-menu: the Fullgame screen over a throwaway store and save folders (in a temp folder, deleted
+// on exit) with a few Single Player runs split by chapter. Play, Practice and Continue say what the game would do.
 namespace p2sr::sandbox {
 	class SampleFullgameMenu {
 	public:
@@ -35,26 +21,50 @@ namespace p2sr::sandbox {
 		SampleFullgameMenu( const SampleFullgameMenu& )            = delete;
 		SampleFullgameMenu& operator=( const SampleFullgameMenu& ) = delete;
 
-		// badge: the --badge state the tag shows; stats: "stats" gives the
-		// runs page its stats, "many" with 1000 attempts; "livesplit" and
-		// "livesplit", "livesplit-one", "livesplit-start" and "imported" the
-		// LiveSplit import; empty: none of them.
+		// the stages:
+		//   livesplit: the LiveSplit import's review over two made-up splits files with histories; livesplit-one:
+		//     the first only; livesplit-start: before a file is in it; imported: the runs page after Import.
+		//   board: the Board tab on Cooperative: All Main Courses; board-sp: on Single Player (No SLA), with
+		//     speedrun.com's recorded answers from tests/fixtures/speedrun; board-download: a run's demos downloading.
+		//   board-long, board-more, board-more-failed: a made-up Single Player board of long_board_runs runs,
+		//     scrolled to its end with every page in, with the second page loading for 3 s, and with it failed.
+		// badge: the --badge state the tag shows; stats: "stats" gives the runs page its stats, "many" with 1000
+		// attempts; "livesplit", "livesplit-one", "livesplit-start" and "imported" the LiveSplit import; empty: none.
 		bool start( const std::string& badge, const std::string& stats );
 
 		// the screen's frame, as the game sends it: the board's pages come in.
 		void frame( );
 
 	private:
-		static bool start_map( void* context, const char* map, bool practice );
-		static bool load( void* context, const char* save, bool practice );
-		bool        add_runs( const std::string& stats );
-		bool        start_import( const std::string& stage );
-		bool        start_board( const std::string& stage );
+		// start's steps.
+		void make_folders( );
+		void add_settings( );
+		bool install_screen( );
+		bool add_runs( const std::string& stats );
+		void record_reset( const fullgame::category_t& category, const char* key, std::size_t chapters );
+		void record_run( const fullgame::category_t& category, const char* key, const double ( &offsets )[ 9 ] );
+		void wait_for_attempts( const char* map, const char* category, std::uint32_t attempts );
+
+		// the LiveSplit stages.
+		bool start_import( const std::string& stage );
+		bool review_files( bool both );
+		bool show_imported( );
+
+		// the board stages.
+		bool start_board( const std::string& stage );
+		void board_frame( std::uint64_t frame );
+		void page_through( const std::string& stage );
+		bool start_download( );
+
+		// the screen's actions say what the game would do.
+		bool say( const char* format, const char* name );
+		bool start_map( const char* map, bool practice );
+		bool load( const char* save, bool practice );
 
 		// speedrun.com's answers from the test fixtures, or the made-up long
 		// board's pages; a demo download that stays at 45% until it is
 		// cancelled.
-		static os::http_response_t board_answer( void* context, const os::http_request_t& request );
+		os::http_response_t        board_answer( const os::http_request_t& request );
 		static os::http_response_t demo_answer( void* context, const os::http_request_t& request );
 
 		Ui&                               m_ui;

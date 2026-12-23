@@ -9,6 +9,7 @@
 #include "elements/place_slot.h"
 #include "elements/row_window.h"
 #include "elements/scroll_spy.h"
+#include "callback.h"
 #include "files.h"
 #include "mouse_events.h"
 #include "os.h"
@@ -21,7 +22,6 @@
 #include <cstring>
 #include <filesystem>
 #include <fstream>
-#include <utility>
 
 // starting and stopping RmlUi, and one frame of it: draw( ) and its steps.
 // the rest of the UiBackend is in ui_backend_*.cpp, by subject.
@@ -58,11 +58,21 @@ namespace p2sr {
 			std::atomic< std::uint32_t >* m_warnings;
 		};
 
-		// RmlUi's file interface. RmlUi sees paths relative to the UI folder
-		// ("test/test.rml", "theme/fonts/Inter-Regular.ttf"): its URL parser
-		// mistakes a Windows drive letter for a protocol, which would break
-		// every path relative to a stylesheet. this joins them to the folder
-		// and opens them with UTF-8 paths on both OSes.
+		// where Seek counts from, in iostream's words.
+		std::ios::seekdir seek_direction( int origin ) noexcept {
+			switch( origin ) {
+			case SEEK_SET:
+				return std::ios::beg;
+			case SEEK_CUR:
+				return std::ios::cur;
+			default:
+				return std::ios::end;
+			}
+		}
+
+		// RmlUi's file interface. RmlUi sees paths relative to the UI folder ("test/test.rml"): its URL
+		// parser mistakes a Windows drive letter for a protocol, which would break every path relative to a
+		// stylesheet. this joins them to the folder and opens them with UTF-8 paths on both OSes.
 		class FileInterface final : public Rml::FileInterface {
 		public:
 			void set_root( const std::string& root ) {
@@ -94,10 +104,7 @@ namespace p2sr {
 			bool Seek( Rml::FileHandle handle, long offset, int origin ) override {
 				auto* file = reinterpret_cast< std::ifstream* >( handle );
 				file->clear( );
-				const std::ios::seekdir direction = origin == SEEK_SET   ? std::ios::beg
-				                                    : origin == SEEK_CUR ? std::ios::cur
-				                                                         : std::ios::end;
-				file->seekg( offset, direction );
+				file->seekg( offset, seek_direction( origin ) );
 
 				return static_cast< bool >( *file );
 			}
@@ -116,14 +123,21 @@ namespace p2sr {
 		SystemInterface* g_system{ };
 		FileInterface*   g_files{ };
 		MouseEvents*     g_events{ };
-	}
 
-	namespace {
+		// false once the backend's static instance is destroyed at process exit.
+		std::atomic_bool g_backend_alive{ true };
+
 		double steady_seconds( ) noexcept {
 			return std::chrono::duration< double >( std::chrono::steady_clock::now( ).time_since_epoch( ) ).count( );
 		}
 
 		std::atomic< ui_clock_fn_t > g_ui_clock{ &steady_seconds };
+
+		std::uint32_t microseconds_since( std::chrono::steady_clock::time_point started ) noexcept {
+			const auto duration = std::chrono::steady_clock::now( ) - started;
+			return static_cast< std::uint32_t >(
+			    std::chrono::duration_cast< std::chrono::microseconds >( duration ).count( ) );
+		}
 	}
 
 	void set_ui_clock( ui_clock_fn_t clock ) noexcept {
@@ -143,19 +157,18 @@ namespace p2sr {
 				return ui_folder + "theme/" + path.substr( length );
 		}
 
-		const bool absolute = !path.empty( ) && ( path[ 0 ] == '/' || ( path.size( ) > 1 && path[ 1 ] == ':' ) );
+		// absolute on Linux, or with a Windows drive letter: as given.
+		const bool rooted = !path.empty( ) && path[ 0 ] == '/';
+		const bool drive  = path.size( ) > 1 && path[ 1 ] == ':';
 
-		return absolute ? path : ui_folder + path;
+		return rooted || drive ? path : ui_folder + path;
 	}
 
 	void UiBackend::set_log_sink( log_fn_t sink ) noexcept {
 		g_log_sink.store( sink, std::memory_order_relaxed );
 	}
 
-	namespace {
-		// false once the backend's static instance is destroyed at process exit.
-		std::atomic_bool g_backend_alive{ true };
-	}
+	// -- start and stop --
 
 	// at process exit the game may never have shut the client down, and this
 	// static goes before the client's own (it was made later). RmlUi is shut
@@ -196,13 +209,11 @@ namespace p2sr {
 		if( !m_render )
 			m_render = std::make_unique< D3d9RenderInterface >( );
 
+		// how RmlUi draws, and how opaque each document is while it fades.
 		m_render->set_device( device );
-		m_render->set_fade_source(
-		    []( void* context, const void* document ) {
-			    return static_cast< const UiBackend* >( context )->fade_opacity( document );
-		    },
-		    this );
+		m_render->set_fade_source( member_callback< &UiBackend::fade_opacity >, this );
 
+		// where the documents are.
 		m_folder = ui_folder ? ui_folder : "";
 		if( !m_folder.empty( ) && m_folder.back( ) != '/' )
 			m_folder += '/';
@@ -210,6 +221,7 @@ namespace p2sr {
 		if( !m_rml_started && !start_rml( ) )
 			return false;
 
+		// forget the last window and listen to this one.
 		m_window = nullptr;
 
 		if( window )
@@ -221,6 +233,7 @@ namespace p2sr {
 	}
 
 	bool UiBackend::start_rml( ) {
+		// what RmlUi asks for the time, files and drawing.
 		if( !g_system )
 			g_system = new SystemInterface{ &m_warnings };
 
@@ -240,6 +253,8 @@ namespace p2sr {
 			g_events = new MouseEvents{ };
 
 		Rml::Factory::RegisterEventInstancer( g_events );
+
+		// our own elements.
 		register_fit_table_element( );
 		register_graph_element( );
 		register_icon_button_element( );
@@ -250,6 +265,7 @@ namespace p2sr {
 		register_scroll_spy_element( );
 		register_focus_field_element( );
 
+		// one context for the screens and one for the HUD, sized by the first frame.
 		m_context     = Rml::CreateContext( "p2sr", { 1280, 720 } );
 		m_hud_context = Rml::CreateContext( "p2sr_hud", { 1280, 720 } );
 		if( !m_context || !m_hud_context ) {
@@ -271,15 +287,11 @@ namespace p2sr {
 	void UiBackend::subscribe_window( void* window ) {
 		m_window = window;
 		os::set_window_icon( window );
-		os::subscribe_window_input(
-		    window,
-		    []( void* context, const os::input_event_t& event ) {
-			    return static_cast< UiBackend* >( context )->push_input( event );
-		    },
-		    this );
+		os::subscribe_window_input( window, member_callback< &UiBackend::push_input >, this );
 	}
 
 	void UiBackend::detach( ) {
+		// no more input, and no frame in progress.
 		os::unsubscribe_window_input( );
 		const std::lock_guard frame{ m_frame_mutex };
 		m_attached.store( false, std::memory_order_release );
@@ -292,6 +304,7 @@ namespace p2sr {
 		m_stylesheets.clear( );
 		m_toast_style.reset( );
 
+		// the models' slots are free again.
 		if( m_rml_started ) {
 			for( model_t& model : m_models ) {
 				free_constructors( model );
@@ -303,6 +316,7 @@ namespace p2sr {
 			m_rml_started = false;
 		}
 
+		// what RmlUi owned is gone with it.
 		m_context        = nullptr;
 		m_hud_context    = nullptr;
 		m_toast_document = nullptr;
@@ -324,6 +338,9 @@ namespace p2sr {
 		m_recorder.release( );
 	}
 
+	// -- one frame --
+
+	// is there any document to draw?
 	bool UiBackend::visible( ) const noexcept {
 		if( !m_toasts.empty( ) || m_fading > 0 || m_open_screens.load( std::memory_order_relaxed ) > 0 )
 			return true;
@@ -350,6 +367,7 @@ namespace p2sr {
 				m_recorder.frame( m_render->device( ) );
 		}
 
+		// a load is being traced: what this present showed.
 		if( m_present_trace.armed( ) )
 			m_present_trace.record( steady_us( ), covered, still, os::current_thread_id( ) );
 	}
@@ -372,20 +390,29 @@ namespace p2sr {
 				continue;
 
 			const float opacity = screen.m_fading ? screen.m_fade.opacity( m_fade_now ) : 1.0f;
-			return opacity >= 1.0f ? PresentTrace::covered
-			                       : static_cast< std::uint16_t >( opacity <= 0.0f ? 0.0f : opacity * 1000.0f );
+			if( opacity >= 1.0f )
+				return PresentTrace::covered;
+
+			return static_cast< std::uint16_t >( std::max( opacity, 0.0f ) * 1000.0f );
 		}
 
 		return 0;
 	}
 
-	bool UiBackend::DrawScene( void* context, const screen_frame_t& frame ) {
-		auto* backend = static_cast< UiBackend* >( context );
-		if( !backend->m_attached.load( std::memory_order_acquire ) )
+	bool UiBackend::draw_scene( const screen_frame_t& frame ) {
+		if( !m_attached.load( std::memory_order_acquire ) )
 			return false;
 
-		const std::unique_lock lock{ backend->m_frame_mutex, std::try_to_lock };
-		return lock.owns_lock( ) && backend->m_render && backend->m_render->draw_scene_shapes( frame );
+		const std::unique_lock lock{ m_frame_mutex, std::try_to_lock };
+		return lock.owns_lock( ) && m_render && m_render->draw_scene_shapes( frame );
+	}
+
+	// the game's frame behind the documents that show it blurred.
+	void UiBackend::capture_backdrop( ) {
+		m_backdrop_wanted  = false;
+		const auto started = std::chrono::steady_clock::now( );
+		m_render->capture_backdrop( );
+		m_backdrop_us.store( microseconds_since( started ), std::memory_order_relaxed );
 	}
 
 	// the still a screen fades in over (p2sr-open="still"), at the frame
@@ -395,21 +422,22 @@ namespace p2sr {
 		m_still_wanted     = false;
 		const auto started = std::chrono::steady_clock::now( );
 		const bool taken   = m_render->capture_still( );
-		m_still_us.store( static_cast< std::uint32_t >( std::chrono::duration_cast< std::chrono::microseconds >(
-		                                                    std::chrono::steady_clock::now( ) - started )
-		                                                    .count( ) ),
-		                  std::memory_order_relaxed );
+		m_still_us.store( microseconds_since( started ), std::memory_order_relaxed );
 		m_fade_now = ui_clock( );
 
 		for( screen_t& screen : m_screens ) {
 			if( !screen.m_fading || !screen.m_document )
 				continue;
 
-			if( screen.m_document == m_still_document && !taken ) {
+			// the screen that opened: nothing to fade in over without a still.
+			const bool opened = screen.m_document == m_still_document;
+			if( opened && !taken ) {
 				screen.m_fade.settle( 1.0f, m_fade_now );
 				end_fade( screen );
 			}
-			else if( screen.m_document != m_still_document && !screen.m_open && taken ) {
+
+			// a screen fading out: the still has it already.
+			else if( !opened && !screen.m_open && taken ) {
 				screen.m_fade.settle( 0.0f, m_fade_now );
 				end_fade( screen );
 			}
@@ -433,12 +461,10 @@ namespace p2sr {
 		return false;
 	}
 
-	// the back buffer can change without a Reset we saw (a video mode set
-	// before the hook went in), so the real size is read whenever there is
-	// something to draw; the arguments are only the fallback. it is read
-	// before the commands apply, so a toast or screen they add is laid out
-	// at the real size and dp, not the context's first 1280x720.
+	// the back buffer can change without a Reset we saw (a video mode set before the hook went in), so its
+	// real size is read whenever there is something to draw; the arguments are only the fallback.
 	bool UiBackend::follow_size( std::int32_t width, std::int32_t height ) {
+		// ask the back buffer itself.
 		com_ptr< IDirect3DSurface9 > back_buffer;
 		D3DSURFACE_DESC              description{ };
 
@@ -448,6 +474,7 @@ namespace p2sr {
 			height = static_cast< std::int32_t >( description.Height );
 		}
 
+		// lay everything out again for the new size.
 		const bool resized = width != m_width || height != m_height;
 		if( resized ) {
 			m_width  = width;
@@ -468,35 +495,6 @@ namespace p2sr {
 		return resized;
 	}
 
-	void UiBackend::apply_commands( ) {
-		std::vector< ui_command_t > commands;
-		{
-			const std::unique_lock lock{ m_command_mutex, std::try_to_lock };
-			if( lock.owns_lock( ) ) {
-				commands.swap( m_commands );
-				m_has_commands.store( false, std::memory_order_release );
-			}
-		}
-
-		// a switch closes one screen and opens another. loading the new
-		// one's document (up to a second for a big page) between the two
-		// would let the closing screen fade out first, showing what is
-		// behind for a frame or more: every document the batch
-		// opens is loaded before any of it applies.
-		for( const ui_command_t& command : commands ) {
-			if( command.m_kind != ui_command_t::kind_t::open )
-				continue;
-
-			for( screen_t& screen : m_screens ) {
-				if( screen.m_id == command.m_name )
-					load( screen );
-			}
-		}
-
-		for( ui_command_t& command : commands )
-			apply( command );
-	}
-
 	// the world drawing shows even with every document hidden. drawn
 	// against the scene's depth already, only its picture and labels are left.
 	UiBackend::world_frame_t UiBackend::world_frame( ) {
@@ -505,11 +503,22 @@ namespace p2sr {
 		if( !lines )
 			return { };
 
-		return { in_scene ? nullptr : lines->m_vertices.data( ), in_scene ? 0 : lines->m_triangles,
-		         lines->m_labels.data( ), lines->m_label_count, in_scene && lines->m_triangles != 0 };
+		world_frame_t world{ };
+		world.m_labels      = lines->m_labels.data( );
+		world.m_label_count = lines->m_label_count;
+
+		if( in_scene )
+			world.m_in_scene = lines->m_triangles != 0;
+		else {
+			world.m_vertices  = lines->m_vertices.data( );
+			world.m_triangles = lines->m_triangles;
+		}
+
+		return world;
 	}
 
 	void UiBackend::update_documents( bool toasts, double now ) {
+		// the fades first: they decide what is still shown.
 		if( m_fading > 0 || m_hud_fading > 0 )
 			update_fades( );
 
@@ -525,6 +534,7 @@ namespace p2sr {
 		if( toasts )
 			place_toasts( false );
 
+		// until then nothing moves on its own.
 		m_update_due = now + std::min( m_context->GetNextUpdateDelay( ), m_hud_context->GetNextUpdateDelay( ) );
 	}
 
@@ -536,23 +546,15 @@ namespace p2sr {
 		if( m_still_wanted )
 			take_still( );
 
-		if( m_backdrop_wanted ) {
-			m_backdrop_wanted  = false;
-			const auto started = std::chrono::steady_clock::now( );
-			m_render->capture_backdrop( );
-			const auto duration =
-			    std::chrono::duration_cast< std::chrono::microseconds >( std::chrono::steady_clock::now( ) - started )
-			        .count( );
-			m_backdrop_us.store( static_cast< std::uint32_t >( duration ), std::memory_order_relaxed );
-		}
+		if( m_backdrop_wanted )
+			capture_backdrop( );
 
 		// while a screen fades in over a still, the still is what is
 		// under it: the HUD, the world drawing and the screens closing
 		// are in it already, and drawn again they would show twice.
 		const bool still = m_still_document && still_frame( );
-		if( still ) {
+		if( still )
 			m_render->draw_still( );
-		}
 		else {
 			if( world.m_in_scene )
 				m_render->composite_scene( );
@@ -561,6 +563,7 @@ namespace p2sr {
 			m_world_labels.draw( *m_render, world.m_labels, world.m_label_count, m_height );
 		}
 
+		// the documents, the HUD under the screens.
 		if( documents ) {
 			if( !still )
 				m_hud_context->Render( );
@@ -580,6 +583,7 @@ namespace p2sr {
 		if( !lock.owns_lock( ) || m_captures.empty( ) )
 			return;
 
+		// its delay counts from the first frame it is in front.
 		capture_t& capture = m_captures.front( );
 		if( capture.m_due == std::chrono::steady_clock::time_point{ } )
 			capture.m_due = now + capture.m_delay;
@@ -587,6 +591,7 @@ namespace p2sr {
 		if( now < capture.m_due )
 			return;
 
+		// it is due: the picture, UI included.
 		save_back_buffer( m_render->device( ), capture.m_path.c_str( ) );
 
 		// what the UI laid out against, next to the image.
@@ -596,31 +601,34 @@ namespace p2sr {
 		               m_width, m_height, dimensions.x, dimensions.y, m_context->GetDensityIndependentPixelRatio( ),
 		               static_cast< long long >( cost_us ) );
 		write_file( capture.m_path + ".txt", std::string( info ) + "\n" );
+
+		// the next one counts from here.
 		m_captures.erase( m_captures.begin( ) );
 		m_capture_pending.store( !m_captures.empty( ), std::memory_order_release );
 	}
 
 	// how opaque the traced screen (trace_presents) was drawn, per mille.
 	std::uint16_t UiBackend::draw( std::int32_t width, std::int32_t height, bool& stilled ) {
-		stilled = false;
-
 		if( !m_attached.load( std::memory_order_acquire ) )
 			return 0;
 
 		// the fast path: nothing queued and nothing on screen.
 		const bool has_commands = m_has_commands.load( std::memory_order_acquire );
-		if( !has_commands && !visible( ) && m_input.empty( ) && !( m_screen_lines && m_screen_lines->pending( ) ) )
+		const bool has_world    = m_screen_lines && m_screen_lines->pending( );
+		if( !has_commands && !has_world && !visible( ) && m_input.empty( ) )
 			return 0;
 
 		const std::unique_lock frame{ m_frame_mutex, std::try_to_lock };
 		if( !frame.owns_lock( ) || !m_context )
 			return 0;
 
+		// the size comes first, so what the commands add is laid out at the real size and dp.
 		const bool resized = follow_size( width, height );
 
 		if( has_commands )
 			apply_commands( );
 
+		// what the player did, what the models changed and which toasts are due.
 		const bool input  = !m_input.empty( ) || m_pointer_pending.load( std::memory_order_acquire );
 		const bool toasts = !m_toasts.empty( );
 		apply_input( );
@@ -628,6 +636,7 @@ namespace p2sr {
 		const bool dirty = apply_dirty( );
 		expire_toasts( );
 
+		// is there anything to draw?
 		const world_frame_t world     = world_frame( );
 		const bool          documents = visible( );
 		if( !documents && world.empty( ) )
@@ -637,19 +646,18 @@ namespace p2sr {
 		const bool timed  = m_capture_pending.load( std::memory_order_acquire );
 		const auto before = timed ? std::chrono::steady_clock::now( ) : std::chrono::steady_clock::time_point{ };
 
-		// in a level only the HUD shows, and on most frames nothing in it
-		// changed: no command, input, data, toast, fade or size, and RmlUi
-		// wants no update for an animation or transition. Updating would
-		// still walk every element of every shown document. With a
-		// screen open everything updates, as a screen's elements may.
-		const double rml_now = Rml::GetSystemInterface( )->GetElapsedTime( );
-
-		const bool idle = !has_commands && !input && !dirty && !toasts && !resized && m_fading == 0 &&
-		                  m_hud_fading == 0 && m_open_screens.load( std::memory_order_relaxed ) == 0 &&
-		                  rml_now < m_update_due;
+		// in a level only the HUD shows, and on most frames nothing in it changed: updating would still walk
+		// every element of every shown document. with a screen open everything updates, as a screen's
+		// elements may.
+		const double rml_now  = Rml::GetSystemInterface( )->GetElapsedTime( );
+		const bool   changed  = has_commands || input || dirty || toasts || resized;
+		const bool   fading   = m_fading > 0 || m_hud_fading > 0;
+		const bool   animated = rml_now >= m_update_due;
+		const bool   idle     = !changed && !fading && !animated && !wants_input( );
 		if( documents && !idle )
 			update_documents( toasts, rml_now );
 
+		// draw it, with the scripted pointer on top.
 		std::uint16_t covered = 0;
 
 		if( m_render->begin_frame( m_width, m_height ) ) {
@@ -667,115 +675,5 @@ namespace p2sr {
 			save_captures( before );
 
 		return covered;
-	}
-
-	void UiBackend::apply_input( ) {
-		// a screen just took input: the pointer is where it last moved before.
-		std::int32_t x{ };
-		std::int32_t y{ };
-		if( wants_input( ) && m_parked_pointer.take( x, y ) ) {
-			to_back_buffer( x, y );
-			m_context->ProcessMouseMove( x, y, 0 );
-		}
-
-		while( const os::input_event_t* next = m_input.front( ) ) {
-			const os::input_event_t event = *next;
-			m_input.pop( );
-			deliver_input( event );
-		}
-
-		// p2sr_test_pointer's steps, through the same path as the window's.
-		if( m_pointer_pending.load( std::memory_order_acquire ) ) {
-			const std::unique_lock lock{ m_command_mutex, std::try_to_lock };
-			if( lock.owns_lock( ) ) {
-				for( test_pointer_step_t& step : m_pointer_steps )
-					m_test_pointer.add( std::move( step ) );
-
-				m_pointer_steps.clear( );
-				m_pointer_pending.store( false, std::memory_order_release );
-			}
-		}
-
-		if( !m_test_pointer.idle( ) ) {
-			m_pointer_events.clear( );
-			const auto resolve = []( void* context, const std::string& screen, const std::string& action,
-			                         std::size_t nth, float& x, float& y ) {
-				return static_cast< UiBackend* >( context )->clickable_centre( screen.c_str( ), action.c_str( ), nth, x,
-				                                                               y );
-			};
-
-			m_test_pointer.advance( ui_clock( ), m_pointer_events, resolve, this );
-
-			for( const os::input_event_t& event : m_pointer_events )
-				deliver_input( event );
-		}
-	}
-
-	bool UiBackend::apply_dirty( ) {
-		bool any = false;
-
-		for( model_t& model : m_models ) {
-			// a text field's change the game thread hasn't run yet: its
-			// values stay marked dirty until it has, so the field never
-			// shows a value from before what was typed since.
-			if( !model.m_used.load( std::memory_order_acquire ) || !model.m_handle ||
-			    model.m_held.load( std::memory_order_acquire ) != 0 )
-				continue;
-
-			Rml::DataModelHandle handle =
-			    static_cast< Rml::DataModelConstructor* >( model.m_handle )->GetModelHandle( );
-			Rml::DataModelHandle hud_handle =
-			    static_cast< Rml::DataModelConstructor* >( model.m_hud_handle )->GetModelHandle( );
-
-			if( model.m_all_dirty.exchange( false, std::memory_order_acq_rel ) ) {
-				handle.DirtyAllVariables( );
-				hud_handle.DirtyAllVariables( );
-				any = true;
-			}
-
-			const std::size_t count = model.m_variable_count.load( std::memory_order_acquire );
-			for( std::size_t index = 0; index < count; ++index ) {
-				if( model.m_variables[ index ].m_dirty.exchange( false, std::memory_order_acq_rel ) ) {
-					handle.DirtyVariable( model.m_variables[ index ].m_name );
-					hud_handle.DirtyVariable( model.m_variables[ index ].m_name );
-					any = true;
-				}
-			}
-		}
-
-		return any;
-	}
-
-	void UiBackend::preload( const char* screen ) {
-		ui_command_t command{ };
-		command.m_kind = ui_command_t::kind_t::preload;
-		command.m_name = screen ? screen : "";
-		queue( std::move( command ) );
-	}
-
-	// one queued document at a time, only while open screens sit still: no
-	// command, input or fade this frame or in the quarter second before, so
-	// a load never lands on a frame the player is watching change. The next
-	// waits until the last one's rows are made (a few each frame). With
-	// nothing open the UI doesn't draw at all, and a level is never slowed.
-	void UiBackend::preload_next( bool busy, double now ) {
-		if( busy || m_fading > 0 )
-			m_busy_at = now;
-
-		if( m_preload.empty( ) || m_open_screens.load( std::memory_order_relaxed ) == 0 || now - m_busy_at < 0.25 ||
-		    Rml::HiddenRowsPending( ) )
-			return;
-
-		while( !m_preload.empty( ) ) {
-			const std::string id = std::move( m_preload.front( ) );
-			m_preload.erase( m_preload.begin( ) );
-
-			for( screen_t& screen : m_screens ) {
-				if( screen.m_id == id && !screen.m_document ) {
-					load( screen );
-					return;
-				}
-			}
-		}
 	}
 }

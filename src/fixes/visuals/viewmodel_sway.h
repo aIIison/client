@@ -9,13 +9,10 @@
 
 namespace p2sr {
 
-	// no_weapon_sway: the portal gun no longer lags behind the view
-	// as the player turns. The client's view model calls CalcViewModelLag
-	// each frame to move itself back along the last facing; while the row is
-	// on, the function returns at once and leaves the position and angles it
-	// was given as they are. Off, the game's bytes are back: nothing is
-	// patched and nothing runs. Only this client's view changes. Everything
-	// on the game thread.
+	// no_weapon_sway: the portal gun doesn't lag behind the view as the player turns. the client's view
+	// model moves itself back along the last facing in CalcViewModelLag, each frame. while the row is on,
+	// that function returns at once and leaves the position and angles alone. off, the game's bytes are
+	// back. only this client's view changes. game thread only.
 	class ViewmodelSway {
 	public:
 		ViewmodelSway( ) = default;
@@ -23,12 +20,12 @@ namespace p2sr {
 		ViewmodelSway( const ViewmodelSway& )            = delete;
 		ViewmodelSway& operator=( const ViewmodelSway& ) = delete;
 
-		// finds the function; patches nothing until set_enabled( true ).
-		// false when the signature isn't on this OS or doesn't match.
+		// finds the function, but patches nothing until set_enabled( true ). false when the signature isn't
+		// on this OS or doesn't match.
 		bool install( const portal2_modules_t& modules );
 		void remove( );
 
-		// on writes the return over the entry, off puts the game's bytes back.
+		// on writes a return over the function's start, off puts the game's bytes back.
 		void set_enabled( bool enabled );
 
 		bool installed( ) const noexcept {

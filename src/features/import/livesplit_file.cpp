@@ -44,6 +44,7 @@ namespace p2sr::livesplit_import {
 		constexpr int max_depth{ 32 };
 
 		void append_utf8( std::string& out, std::uint32_t code_point ) {
+			// one to four bytes, by the size of the code point; past Unicode's end nothing is written.
 			if( code_point < 0x80 )
 				out += static_cast< char >( code_point );
 			else if( code_point < 0x800 ) {
@@ -130,6 +131,7 @@ namespace p2sr::livesplit_import {
 			}
 
 			bool name( std::string& out ) {
+				// a name is the longest run of name characters here, and can't be empty.
 				const std::size_t from = m_at;
 				while( m_at < m_text.size( ) && name_character( m_text[ m_at ] ) )
 					++m_at;
@@ -143,15 +145,18 @@ namespace p2sr::livesplit_import {
 				while( m_at < m_text.size( ) && m_text[ m_at ] != stop ) {
 					const char character = m_text[ m_at ];
 
+					// a CDATA section ends the plain text; the caller reads it as it is.
 					if( stop == '<' && starts( "<![CDATA[" ) )
 						break;
 
+					// most characters stand for themselves.
 					if( character != '&' ) {
 						out += character;
 						++m_at;
 						continue;
 					}
 
+					// a reference is short and ends with a semicolon.
 					const std::size_t end = m_text.find( ';', m_at );
 					if( end == std::string_view::npos || end - m_at > 12 )
 						return false;
@@ -159,6 +164,7 @@ namespace p2sr::livesplit_import {
 					const std::string_view entity = m_text.substr( m_at + 1, end - m_at - 1 );
 					m_at                          = end + 1;
 
+					// the five named ones, or a character by its number.
 					if( entity == "lt" )
 						out += '<';
 					else if( entity == "gt" )
@@ -200,6 +206,7 @@ namespace p2sr::livesplit_import {
 			}
 
 			bool element( node_t& out, int depth ) {
+				// the opening tag, not too deep in the tree.
 				if( depth > max_depth || !starts( "<" ) )
 					return false;
 
@@ -208,6 +215,7 @@ namespace p2sr::livesplit_import {
 				if( !name( out.m_name ) )
 					return false;
 
+				// its attributes, until the tag closes itself or opens the content.
 				for( ;; ) {
 					skip_space( );
 
@@ -221,6 +229,7 @@ namespace p2sr::livesplit_import {
 						break;
 					}
 
+					// name="value", in either kind of quotes.
 					std::pair< std::string, std::string > attribute;
 
 					if( !name( attribute.first ) )
@@ -312,6 +321,7 @@ namespace p2sr::livesplit_import {
 		// a time element's Game Time or Real Time (RealTime and GameTime
 		// children); no_time when it has none.
 		std::int32_t time_of( const node_t* node, bool game_time ) noexcept {
+			// negative and unreadable times count as none.
 			std::int32_t ticks = no_time;
 			if( !parse_time( child_text( node, game_time ? "GameTime" : "RealTime" ), ticks ) || ticks < 0 )
 				return no_time;
@@ -319,7 +329,7 @@ namespace p2sr::livesplit_import {
 			return ticks;
 		}
 
-		bool has_game_time( const node_t* node ) noexcept {
+		bool gives_game_time( const node_t* node ) noexcept {
 			return !child_text( node, "GameTime" ).empty( );
 		}
 
@@ -336,6 +346,7 @@ namespace p2sr::livesplit_import {
 		}
 
 		bool whole( std::string_view text, std::int64_t& value ) noexcept {
+			// 15 digits at most, so the value can't overflow.
 			if( text.empty( ) || text.size( ) > 15 )
 				return false;
 
@@ -373,6 +384,7 @@ namespace p2sr::livesplit_import {
 			text.remove_prefix( 1 );
 
 		// the fraction after the seconds, to 7 digits (LiveSplit's 100 ns).
+		// the fraction is the part after a dot that follows the last colon.
 		std::int64_t      fraction = 0;
 		const std::size_t colon    = text.rfind( ':' );
 
@@ -405,6 +417,7 @@ namespace p2sr::livesplit_import {
 			text = text.substr( day_dot + 1 );
 		}
 
+		// split at the colons, three parts at the most.
 		std::int64_t parts[ 3 ]{ };
 		std::size_t  count = 0;
 
@@ -421,6 +434,7 @@ namespace p2sr::livesplit_import {
 			text = text.substr( end + 1 );
 		}
 
+		// add the parts up, and refuse anything past 24 days.
 		std::int64_t seconds = 0;
 
 		for( std::size_t index = 0; index < count; ++index )
@@ -442,6 +456,8 @@ namespace p2sr::livesplit_import {
 	bool parse_date( std::string_view text, std::int64_t& seconds ) noexcept {
 		// "MM/dd/yyyy HH:mm:ss" as the leaderboard's "yyyy-MM-dd HH:mm:ss".
 		text = trimmed( text );
+
+		// is it the one shape LiveSplit writes?
 		if( text.size( ) != 19 || text[ 2 ] != '/' || text[ 5 ] != '/' || text[ 10 ] != ' ' )
 			return false;
 
@@ -455,6 +471,7 @@ namespace p2sr::livesplit_import {
 
 	namespace {
 		void read_segment( const node_t& segment, lss_run_t& run ) {
+			// the segment's name, PB split and best segment.
 			lss_segment_t& out = run.m_segments.emplace_back( );
 			out.m_name         = std::string{ child_text( &segment, "Name" ) };
 			out.m_pb_ticks     = time_of( personal_best( segment ), run.m_game_time );
@@ -498,12 +515,14 @@ namespace p2sr::livesplit_import {
 			}
 		}
 
+		// its id and final time.
 		void read_attempt( const node_t& attempt, lss_run_t& run ) {
 			lss_attempt_t out{ 0, time_of( &attempt, run.m_game_time ), 0, 0 };
 			std::int64_t  id{ };
 			if( const std::string* text_id = attempt.attribute( "id" ); text_id && signed_whole( *text_id, id ) )
 				out.m_id = static_cast< std::int32_t >( id );
 
+			// when it started and ended; without an end, the start stands for both.
 			std::int64_t when{ };
 			if( const std::string* started = attempt.attribute( "started" ); started && parse_date( *started, when ) )
 				out.m_started_at = when;
@@ -518,6 +537,7 @@ namespace p2sr::livesplit_import {
 	}
 
 	bool parse_lss( std::string_view text, lss_run_t& run, std::string& problem ) {
+		// parse the XML.
 		run = { };
 		node_t root;
 
@@ -526,12 +546,14 @@ namespace p2sr::livesplit_import {
 			return false;
 		}
 
+		// is it a splits file at all?
 		const node_t* segments = root.child( "Segments" );
 		if( root.m_name != "Run" || !segments ) {
 			problem = "it isn't a LiveSplit splits file";
 			return false;
 		}
 
+		// the run's own details.
 		run.m_game     = std::string{ child_text( &root, "GameName" ) };
 		run.m_category = std::string{ child_text( &root, "CategoryName" ) };
 
@@ -547,12 +569,13 @@ namespace p2sr::livesplit_import {
 		const node_t* history = root.child( "AttemptHistory" );
 
 		for( const node_t& segment : segments->m_children )
-			run.m_game_time = run.m_game_time || has_game_time( personal_best( segment ) ) ||
-			                  has_game_time( segment.child( "BestSegmentTime" ) );
+			run.m_game_time = run.m_game_time || gives_game_time( personal_best( segment ) ) ||
+			                  gives_game_time( segment.child( "BestSegmentTime" ) );
 
 		for( std::size_t index = 0; history && index < history->m_children.size( ); ++index )
-			run.m_game_time = run.m_game_time || has_game_time( &history->m_children[ index ] );
+			run.m_game_time = run.m_game_time || gives_game_time( &history->m_children[ index ] );
 
+		// the segments, then the metadata and the attempts.
 		for( const node_t& segment : segments->m_children ) {
 			if( segment.m_name == "Segment" )
 				read_segment( segment, run );
@@ -567,6 +590,7 @@ namespace p2sr::livesplit_import {
 				read_attempt( attempt, run );
 		}
 
+		// a run without segments has nothing to import.
 		if( run.m_segments.empty( ) ) {
 			problem = "it has no segments";
 			return false;
@@ -577,6 +601,8 @@ namespace p2sr::livesplit_import {
 
 	bool parse_recent_splits( std::string_view text, std::vector< recent_splits_t >& recent ) {
 		recent.clear( );
+
+		// parse the XML and find the list.
 		node_t root;
 
 		if( !Reader{ text }.root( root ) )
@@ -594,8 +620,17 @@ namespace p2sr::livesplit_import {
 
 			const std::string* game     = file->attribute( "gameName" );
 			const std::string* category = file->attribute( "categoryName" );
-			recent.push_back(
-			    { std::string{ path }, game ? *game : std::string{ }, category ? *category : std::string{} } );
+
+			recent_splits_t splits{ };
+			splits.m_path = std::string{ path };
+
+			if( game )
+				splits.m_game = *game;
+
+			if( category )
+				splits.m_category = *category;
+
+			recent.push_back( std::move( splits ) );
 		}
 
 		return true;

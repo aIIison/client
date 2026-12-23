@@ -11,20 +11,20 @@
 namespace p2sr {
 	float popup_top( float anchor_top, float below_top, float gap, float height, float view_height,
 	                 float margin ) noexcept {
+		// under the button.
 		if( below_top + height <= view_height - margin )
 			return below_top;
 
+		// above the button.
 		const float above_top = anchor_top - gap - height;
 		if( above_top >= margin )
 			return above_top;
 
+		// neither: over it.
 		return std::max( view_height - margin - height, margin );
 	}
 
 	namespace {
-		// a row made in this update has its place only in the next one.
-		constexpr int updates_to_layout{ 2 };
-
 		// a popup shows a little after its on attribute: it is measured in
 		// the first update it has a size, for this many.
 		constexpr int updates_to_show{ 8 };
@@ -74,11 +74,12 @@ namespace p2sr {
 				if( changed.count( on_attribute ) == 0 )
 					return;
 
-				// back under the button while it opens, measured once laid out.
-				// closing leaves it where it is, so it fades out in place.
+				// opening waits for the layout; closing leaves the popup where it
+				// is, so it fades out in place.
 				m_updates = HasAttribute( on_attribute ) ? updates_to_show : 0;
 
-				// unseen until it is in its place, so it never jumps there.
+				// back under the button to be measured there, and unseen until
+				// it is in its place, so it never jumps.
 				if( Rml::Element* popup = GetParentNode( ); popup && m_updates != 0 ) {
 					popup->RemoveProperty( Rml::PropertyId::Top );
 					popup->SetProperty( Rml::PropertyId::Visibility, Rml::Property( Rml::Style::Visibility::Hidden ) );
@@ -91,16 +92,13 @@ namespace p2sr {
 				if( m_updates == 0 )
 					return;
 
-				// laid out under the button once it has a size: not before the
-				// next update, the one after it shows.
 				--m_updates;
-				Rml::Element* const popup  = GetParentNode( );
-				Rml::Element* const anchor = popup ? popup->GetParentNode( ) : nullptr;
-				Rml::Context* const screen = GetContext( );
 
+				Rml::Element* const popup = GetParentNode( );
 				if( !popup )
 					return;
 
+				// it has no size before the next update; the one after that shows it.
 				const bool sized = popup->GetBox( ).GetSize( Rml::BoxArea::Border ).y > 0.0f;
 				if( m_updates > updates_to_show - updates_to_layout || ( !sized && m_updates != 0 ) )
 					return;
@@ -109,23 +107,34 @@ namespace p2sr {
 				m_updates = 0;
 				popup->RemoveProperty( Rml::PropertyId::Visibility );
 
-				if( !sized || !anchor || !screen )
-					return;
-
-				const float anchor_top    = anchor->GetAbsoluteOffset( Rml::BoxArea::Border ).y;
-				const float anchor_bottom = anchor_top + anchor->GetBox( ).GetSize( Rml::BoxArea::Border ).y;
-				const float below_top     = popup->GetAbsoluteOffset( Rml::BoxArea::Border ).y;
-				const float height        = popup->GetBox( ).GetSize( Rml::BoxArea::Border ).y;
-				const float margin        = edge_margin_dp * screen->GetDensityIndependentPixelRatio( );
-
-				const float top = popup_top( anchor_top, below_top, below_top - anchor_bottom, height,
-				                             static_cast< float >( screen->GetDimensions( ).y ), margin );
-				if( top != below_top )
-					popup->SetProperty( Rml::PropertyId::Top,
-					                    Rml::Property( popup->GetOffsetTop( ) + top - below_top, Rml::Unit::PX ) );
+				if( sized )
+					place( *popup );
 			}
 
 		private:
+			// moves the popup, laid out under its button, to where it fits.
+			void place( Rml::Element& popup ) {
+				Rml::Element* const anchor = popup.GetParentNode( );
+				Rml::Context* const screen = GetContext( );
+				if( !anchor || !screen )
+					return;
+
+				// both on the screen, in pixels.
+				const float anchor_top    = anchor->GetAbsoluteOffset( Rml::BoxArea::Border ).y;
+				const float anchor_bottom = anchor_top + anchor->GetBox( ).GetSize( Rml::BoxArea::Border ).y;
+				const float below_top     = popup.GetAbsoluteOffset( Rml::BoxArea::Border ).y;
+				const float height        = popup.GetBox( ).GetSize( Rml::BoxArea::Border ).y;
+				const float view_height   = static_cast< float >( screen->GetDimensions( ).y );
+				const float margin        = edge_margin_dp * screen->GetDensityIndependentPixelRatio( );
+
+				// set only when it moves.
+				const float top = popup_top( anchor_top, below_top, below_top - anchor_bottom, height, view_height,
+				                             margin );
+				if( top != below_top )
+					popup.SetProperty( Rml::PropertyId::Top,
+					                   Rml::Property( popup.GetOffsetTop( ) + top - below_top, Rml::Unit::PX ) );
+			}
+
 			int m_updates{ };
 		};
 	}

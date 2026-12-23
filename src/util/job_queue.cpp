@@ -1,5 +1,7 @@
 #include "job_queue.h"
 
+// the worker thread and its queue.
+
 namespace p2sr {
 	JobQueue::~JobQueue( ) {
 		stop( );
@@ -52,7 +54,9 @@ namespace p2sr {
 
 	void JobQueue::worker( ) {
 		std::unique_lock lock{ m_mutex };
+
 		while( true ) {
+			// sleep until there is a job; when told to stop, only once none is left.
 			m_wake.wait( lock, [ this ] { return m_stop || !m_jobs.empty( ); } );
 
 			if( m_jobs.empty( ) && m_stop )
@@ -61,6 +65,8 @@ namespace p2sr {
 			job_t job = std::move( m_jobs.front( ) );
 			m_jobs.pop_front( );
 			m_busy = true;
+
+			// run it without the lock, so others can post meanwhile.
 			lock.unlock( );
 			job( );
 			lock.lock( );

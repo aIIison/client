@@ -6,6 +6,7 @@
 
 namespace p2sr::find_field {
 	namespace {
+		// is this a find field with text in it?
 		bool filled( const Rml::Element* element ) {
 			return element && element->HasAttribute( attribute ) &&
 			       !element->GetAttribute< Rml::String >( "value", "" ).empty( );
@@ -40,27 +41,26 @@ namespace p2sr::find_field {
 	}
 
 	bool deliver( Rml::Context& context, const os::input_event_t& event ) {
-		Rml::Element* focused = context.GetFocusElement( );
-		switch( action_for( event, filled( focused ) ) ) {
-		case action_t::none:
+		Rml::Element*  focused = context.GetFocusElement( );
+		const action_t action  = action_for( event, filled( focused ) );
+		if( action == action_t::none )
 			return false;
-		case action_t::focus: {
+
+		// Ctrl+F goes to the screen's find field, if it has one.
+		if( action == action_t::focus ) {
 			Rml::Element* field = shown_field( focused ? focused->GetOwnerDocument( ) : nullptr );
 			if( !field )
 				return false;
 
 			field->Focus( true );
-			context.ProcessKeyDown( Rml::Input::KI_A, Rml::Input::KM_CTRL );
-
-			return true;
 		}
-		case action_t::clear:
-			context.ProcessKeyDown( Rml::Input::KI_A, Rml::Input::KM_CTRL );
+
+		// both select the whole text, and Escape then deletes it.
+		context.ProcessKeyDown( Rml::Input::KI_A, Rml::Input::KM_CTRL );
+
+		if( action == action_t::clear )
 			context.ProcessKeyDown( Rml::Input::KI_BACK, 0 );
 
-			return true;
-		}
-
-		return false;
+		return true;
 	}
 }

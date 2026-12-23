@@ -984,8 +984,7 @@ save 1–2%.
   `partner_view_fps`, `queued_frames` `frame_queue_depth`,
   `projected_shadow_cache` `shadow_cache`,
   `shadow_depth_reuse` `shadow_depth_reuse` and `shadow_depth_fps`).
-- `src/core/frame_metrics.*`, `src/util/qpc.h`: the frame trace and the clock; `src/fixes/fps/frame_target.h`: the frame
-  target.
+- `src/core/frame_metrics.*`, `src/util/qpc.h`: the frame trace and the clock.
 - `src/fixes/fixes_signatures.h`, `signatures_windows.cpp`,
   `signatures_linux.cpp`: every signature, offset and slot.
 - `src/fixes/` helpers p2boost kept elsewhere: engine layouts

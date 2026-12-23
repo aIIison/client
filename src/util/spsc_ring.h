@@ -5,12 +5,11 @@
 #include <cstddef>
 
 namespace p2sr {
-	// a fixed ring that hands values from one thread to another (the UI's
-	// input from the window thread, its events to the game thread): one
-	// producer and one consumer at a time, lock-free, never allocating. each
-	// side works in a slot in place, so a large value is never copied: the
-	// producer fills reserve( )'s slot and publishes it, the consumer reads
-	// front( ) and pops it once done. it holds capacity values, a power of
+	// a fixed ring that hands values from one thread to another (the UI's input from the window thread, its
+	// events to the game thread): one producer and one consumer at a time, lock-free, never allocating.
+
+	// each side works in a slot in place, so a large value is never copied: the producer fills reserve( )'s slot
+	// and publishes it, the consumer reads front( ) and pops it once done. it holds capacity values, a power of
 	// two so the running counts wrap cleanly.
 	template < typename value_t, std::size_t capacity >
 	class SpscRing {

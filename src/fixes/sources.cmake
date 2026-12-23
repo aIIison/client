@@ -3,6 +3,7 @@
 list(APPEND P2SR_LIBRARY_SOURCES
   src/fixes/visuals/angle_decay.cpp
   src/fixes/coop/coop_spawn.cpp
+  src/fixes/coop/coop_spawn_pacing.cpp
   src/fixes/visuals/crosshair_scale.cpp
   src/fixes/stability/entity_serials.cpp
   src/fixes/fixes.cpp
@@ -29,6 +30,7 @@ list(APPEND P2SR_LIBRARY_SOURCES
   src/fixes/fps/projected_frustum.cpp
   src/fixes/fps/projected_shadow_cache.cpp
   src/fixes/fps/queued_frames.cpp
+  src/fixes/fps/queued_frames_install.cpp
   src/fixes/fps/shadow_depth_reuse.cpp
   src/fixes/signature_patch.cpp
   src/fixes/stability/steam_logon.cpp

@@ -23,9 +23,9 @@ namespace p2sr::store_database {
 		return sqlite3_exec( database, sql, nullptr, nullptr, nullptr );
 	}
 
-	// a fixed record field as a string; the field may fill its buffer
-	// without a terminator.
-	inline std::string field( const char* text, std::size_t size ) {
+	// a fixed record field as a string; the field may fill its buffer without a terminator.
+	template < std::size_t size >
+	std::string field( const char ( &text )[ size ] ) {
 		const void* end = std::memchr( text, '\0', size );
 		return { text, end ? static_cast< const char* >( end ) : text + size };
 	}
@@ -44,7 +44,7 @@ namespace p2sr::store_database {
 		Statement( const Statement& )            = delete;
 		Statement& operator=( const Statement& ) = delete;
 
-		// the prepare error, or SQLITE_OK.
+		// what went wrong while preparing it or reading its rows; SQLITE_OK when nothing did.
 		int error( ) const noexcept {
 			return m_error;
 		}
@@ -63,6 +63,20 @@ namespace p2sr::store_database {
 
 		void bind_null( int index ) noexcept {
 			sqlite3_bind_null( m_statement, index );
+		}
+
+		// move to the next result, for a while loop. false after the last one, or when something went
+		// wrong: error( ) tells which.
+		bool next( ) noexcept {
+			if( m_error != SQLITE_OK )
+				return false;
+
+			const int result = step( );
+			if( result == SQLITE_ROW )
+				return true;
+
+			m_error = result == SQLITE_DONE ? SQLITE_OK : result;
+			return false;
 		}
 
 		// SQLITE_ROW, SQLITE_DONE or an error.
@@ -107,24 +121,6 @@ namespace p2sr::store_database {
 		int           m_error{ };
 	};
 
-	// call row( statement ) for every result; SQLITE_OK or the error.
-	template < typename row_t >
-	int each_row( Statement& statement, const row_t& row ) {
-		if( statement.error( ) != SQLITE_OK )
-			return statement.error( );
-
-		for( ;; ) {
-			const int result = statement.step( );
-			if( result == SQLITE_DONE )
-				return SQLITE_OK;
-
-			if( result != SQLITE_ROW )
-				return result;
-
-			row( statement );
-		}
-	}
-
 	enum class open_result_t : std::uint8_t {
 		opened,
 		corrupt,  // not a database, or damaged: moved aside and started fresh
@@ -135,9 +131,8 @@ namespace p2sr::store_database {
 	// open the database at path in WAL mode and migrate it to version.
 	open_result_t open_database( const std::string& path, std::uint32_t version, sqlite3*& database );
 
-	// move a corrupt database and its WAL aside, so the old history stays
-	// on disk for recovery while a fresh store starts. the moved path, or
-	// empty when it couldn't be moved.
+	// move a corrupt database and its WAL aside, so the old history stays on disk for recovery while a fresh
+	// store starts. the moved path, or empty when it couldn't be moved.
 	std::string move_database_aside( const std::string& path );
 
 	// remember where the last corrupt database went (last_store_recovery).

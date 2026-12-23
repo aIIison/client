@@ -19,32 +19,35 @@ namespace p2sr {
 	}
 
 	bool OcclusionSkip::install( const portal2_modules_t& modules ) {
-		const game::fixes_signatures_t* game = game::fixes( );
-		if( m_instance || m_call.installed( ) || !modules.m_engine || !modules.m_client || !game ||
-		    !game->world_occluder_count )
+		if( m_instance || m_call.installed( ) )
 			return false;
 
-		// RecomputeOccluderEdgeList reads host_state.worldbrush and walks its
-		// occluders; the signature also pins the numoccluders offset.
-		const Address world = modules.m_engine.find( game->world_occluder_count );
+		if( !modules.m_engine || !modules.m_client )
+			return false;
 
-		m_world_brush = world ? world.operand< sdk::worldbrushdata_t* const* >( game->xref_world_brush_pointer )
-		                      : nullptr;
-		if( !m_world_brush )
+		const game::fixes_signatures_t* game = game::fixes( );
+		if( !game || !game->world_occluder_count )
 			return false;
 
 		// the only call to ExtractOccludedRenderables, inside BuildRenderablesList.
-		const Address site = modules.m_client.find( game->occluded_renderables_call );
-		const Address call = site ? site.add( game->xref_occluded_renderables_call ) : Address{ };
-
-		const Address target = call ? call.call_target( ) : Address{ };
-		if( !site || !modules.m_client.matches( target, game->occluded_renderables ) ) {
-			m_world_brush = nullptr;
+		const Address site   = modules.m_client.find( game->occluded_renderables_call );
+		const Address call   = site.add( game->xref_occluded_renderables_call );
+		const Address target = call.call_target( );
+		if( !site || !modules.m_client.matches( target, game->occluded_renderables ) )
 			return false;
-		}
 
+		// RecomputeOccluderEdgeList reads host_state.worldbrush and walks its occluders; the signature also pins the
+		// numoccluders offset.
+		const Address world = modules.m_engine.find( game->world_occluder_count );
+
+		m_world_brush = world.operand< sdk::worldbrushdata_t* const* >( game->xref_world_brush_pointer );
+		if( !m_world_brush )
+			return false;
+
+		// the call as the signature matched it.
 		const std::uint8_t*               bytes = call.as< const std::uint8_t* >( );
 		const std::vector< std::uint8_t > expected( bytes, bytes + 5 );
+
 		m_original = target.as< extract_fn_t >( );
 		m_instance = this;
 
@@ -75,8 +78,8 @@ namespace p2sr {
 		if( !instance || !instance->m_original )
 			return count;
 
-		// with no occluders every candidate survives in place, so returning the
-		// input count reproduces the stock compaction exactly.
+		// with no occluders every candidate survives in place, so the input count is exactly what the stock pass
+		// would return.
 		if( instance->enabled( ) && occlusion_pass_redundant( *instance->m_world_brush ) ) {
 			instance->m_skipped.fetch_add( 1, std::memory_order_relaxed );
 			return count;

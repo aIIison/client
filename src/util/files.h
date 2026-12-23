@@ -4,10 +4,9 @@
 #include <cstdint>
 #include <string>
 
-// whole-file reads and writes for the client's own files. paths are UTF-8 on
-// both OSes (a user name may have any letter in it), so these are the way to
-// open one; the C library's fopen and the char* streams read a Windows path
-// in the ANSI code page.
+// whole-file reads and writes for the client's own files. paths are UTF-8 on both OSes (a user name may have any
+// letter in it), so these are the way to open one: the C library's fopen and the char* streams read a Windows
+// path in the ANSI code page.
 namespace p2sr {
 	// more than any file the client reads whole: settings, trigger sets,
 	// manifests, Steam's library files.
@@ -21,10 +20,8 @@ namespace p2sr {
 	// leaves the old file whole.
 	bool write_file( const std::string& path, const std::string& text );
 
-	// write_file that also flushes the temporary to disk before the rename and
-	// the folder after it, so a power cut leaves the old file or the new one,
-	// never an empty one. for settings and state; it waits on the disk, so
-	// not per frame.
+	// write_file that also flushes the temporary to disk before the rename and the folder after it, so a power
+	// cut leaves the old file or the new one, never an empty one. it waits on the disk, so not per frame.
 	bool write_file_durable( const std::string& path, const std::string& text );
 
 	// the CRC-32 of zlib, VPK entries and SourceAutoRecord's demo checksums;

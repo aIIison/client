@@ -9,17 +9,13 @@
 
 namespace p2sr {
 
-	// stores one native process address without losing its type.
+	// an address in this process. null goes through every step (add( ), rel32( ), at( ) of null is null or
+	// zero), so a chain needs only one check at its end.
 	class Address {
-	protected:
-		std::uintptr_t m_addr;
-
 	public:
-		// default ctor.
 		P2SR_FORCEINLINE Address( ) noexcept : m_addr{ } {
 		}
 
-		// native address ctors.
 		P2SR_FORCEINLINE Address( std::uintptr_t address ) noexcept : m_addr{ address } {
 		}
 
@@ -31,7 +27,6 @@ namespace p2sr {
 		P2SR_FORCEINLINE Address( t address ) noexcept : m_addr{ reinterpret_cast< std::uintptr_t >( address ) } {
 		}
 
-		// native conversions.
 		P2SR_FORCEINLINE operator bool( ) const noexcept {
 			return m_addr != 0;
 		}
@@ -40,7 +35,6 @@ namespace p2sr {
 			return m_addr;
 		}
 
-		// compare native addresses.
 		P2SR_FORCEINLINE bool operator==( Address address ) const noexcept {
 			return m_addr == address.m_addr;
 		}
@@ -49,7 +43,7 @@ namespace p2sr {
 			return m_addr != address.m_addr;
 		}
 
-		// cast the stored address.
+		// the address as a pointer or a number.
 		template < typename t = Address >
 		P2SR_FORCEINLINE t as( ) const noexcept {
 			if constexpr( std::is_same_v< t, Address > )
@@ -60,17 +54,15 @@ namespace p2sr {
 				return static_cast< t >( m_addr );
 		}
 
-		// add a byte offset.
 		P2SR_FORCEINLINE Address add( std::ptrdiff_t offset ) const noexcept {
 			return m_addr ? Address{ m_addr + static_cast< std::uintptr_t >( offset ) } : Address{ };
 		}
 
-		// subtract a byte offset.
 		P2SR_FORCEINLINE Address sub( std::ptrdiff_t offset ) const noexcept {
 			return m_addr ? Address{ m_addr - static_cast< std::uintptr_t >( offset ) } : Address{ };
 		}
 
-		// read a trivial value at a byte offset.
+		// the value stored at a byte offset from here; zero for a null address.
 		template < typename t = Address >
 		P2SR_FORCEINLINE t at( std::ptrdiff_t offset = 0 ) const noexcept {
 			static_assert( std::is_trivially_copyable_v< t >, "Address::at requires a trivial type" );
@@ -83,21 +75,20 @@ namespace p2sr {
 			return out;
 		}
 
-		// the value an instruction carries at a byte offset into it (an
-		// absolute address, a displacement or an immediate): code bytes, never
-		// a game object's fields.
+		// the value an instruction carries at a byte offset into it (an absolute address, a displacement or an
+		// immediate): code bytes, never a game object's fields.
 		template < typename t = Address >
 		P2SR_FORCEINLINE t operand( std::ptrdiff_t offset ) const noexcept {
 			return at< t >( offset );
 		}
 
-		// dereference the stored address.
+		// the value stored right here.
 		template < typename t = Address >
 		P2SR_FORCEINLINE t to( ) const noexcept {
 			return at< t >( );
 		}
 
-		// follow a signed x86 rel32 operand.
+		// where the relative operand at a byte offset leads: it counts from the end of its own four bytes.
 		P2SR_FORCEINLINE Address rel32( std::ptrdiff_t offset = 0 ) const noexcept {
 			if( !m_addr )
 				return { };
@@ -106,9 +97,8 @@ namespace p2sr {
 			return displacement.add( sizeof( std::int32_t ) ).add( displacement.at< std::int32_t >( ) );
 		}
 
-		// the target of the direct call (E8 rel32) at this address, or null when
-		// the instruction here is anything else. failing closed keeps a changed
-		// game build from sending a hook through an unrelated displacement.
+		// the target of the direct call (E8 rel32) at this address, or null when the instruction here is anything
+		// else, so a changed game build never sends a hook through an unrelated displacement.
 		P2SR_FORCEINLINE Address call_target( ) const noexcept {
 			return at< std::uint8_t >( ) == 0xe8 ? rel32( 1 ) : Address{ };
 		}
@@ -117,6 +107,8 @@ namespace p2sr {
 		P2SR_FORCEINLINE Address jump_target( ) const noexcept {
 			return at< std::uint8_t >( ) == 0xe9 ? rel32( 1 ) : Address{ };
 		}
-	};
 
+	protected:
+		std::uintptr_t m_addr;
+	};
 }

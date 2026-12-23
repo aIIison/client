@@ -13,8 +13,6 @@
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
-#include <filesystem>
-#include <system_error>
 #include <utility>
 
 namespace p2sr::livesplit_import {
@@ -41,9 +39,6 @@ namespace p2sr::livesplit_import {
 		    { "selected", ui_value_t::toggle, offsetof( page_row_t, m_selected ), 0 },
 		};
 
-		// LiveSplit's settings file, in its folder.
-		constexpr const char* settings_file{ "settings.cfg" };
-
 		bool setting_on( const Config* config, const char* name ) {
 			const setting_id_t setting = config ? config->find( name ) : invalid_setting;
 			return setting != invalid_setting && config->toggle( setting );
@@ -51,40 +46,11 @@ namespace p2sr::livesplit_import {
 
 		// a file name without its .lss: "Portal 2 - Single Player".
 		std::string shown_name( const std::string& file ) {
+			// cut the extension, when there is one.
 			const std::size_t dot = file.rfind( '.' );
 			return dot != std::string::npos && dot > 0 && equal_without_case( file.substr( dot ).c_str( ), ".lss" )
 			           ? file.substr( 0, dot )
 			           : file;
-		}
-
-		// a read thread's work: the folder's recent Portal 2 files, then each file.
-		void read_files( std::vector< std::string > paths, const std::string& folder, std::string& problem,
-		                 std::vector< std::string >& out_paths ) {
-			if( !folder.empty( ) ) {
-				std::string                    text;
-				std::vector< recent_splits_t > recent;
-
-				if( !read_file( folder + "/" + settings_file, text ) )
-					problem = "its settings.cfg couldn't be read";
-				else if( !parse_recent_splits( text, recent ) )
-					problem = "its settings.cfg has no recent splits list";
-
-				for( const recent_splits_t& file : recent ) {
-					std::error_code error;
-
-					if( !contains_without_case( file.m_game.c_str( ), "portal 2" ) ||
-					    !std::filesystem::is_regular_file( std::filesystem::u8path( file.m_path ), error ) ||
-					    std::find( paths.begin( ), paths.end( ), file.m_path ) != paths.end( ) )
-						continue;
-
-					paths.push_back( file.m_path );
-				}
-			}
-
-			if( paths.size( ) > max_pages )
-				paths.resize( max_pages );
-
-			out_paths = std::move( paths );
 		}
 	}
 
@@ -95,12 +61,16 @@ namespace p2sr::livesplit_import {
 	bool LivesplitImport::install( const sources_t& sources ) {
 		remove( );
 		m_sources = sources;
+
+		// nothing works without a store.
 		if( !m_sources.m_store )
 			return false;
 
+		// the Settings row and its remembered values.
 		if( Config* config = m_sources.m_config )
 			add_settings( *config );
 
+		// what the dropdowns ask.
 		Dropdown::source_t source{ };
 		source.m_context = this;
 		source.m_fill    = &fill_dropdown;
@@ -109,6 +79,7 @@ namespace p2sr::livesplit_import {
 
 		m_installed = true;
 
+		// the screen with its model, or the dropdowns alone for the tests.
 		if( Ui* ui = m_sources.m_ui ) {
 			m_model     = ui->create_model( model_name );
 			m_installed = m_model != invalid_model && bind_model( ) && ui->add_screen( screen_id, document ) &&
@@ -129,6 +100,7 @@ namespace p2sr::livesplit_import {
 		                       "files (.lss).",
 		                       setting_type_t::toggle, 0.0, 0.0, 1.0, nullptr } );
 
+		// the date of the last import, and LiveSplit's folder.
 		m_imported_setting = find_or_add( config, { imported_setting, "client", row_section, "Imported at",
 		                                            "When the last LiveSplit import was made.", setting_type_t::text,
 		                                            0.0, 0.0, 0.0, "", nullptr, 0, setting_store_t::state } );
@@ -137,6 +109,7 @@ namespace p2sr::livesplit_import {
 		                                          "Where LiveSplit's settings.cfg is.", setting_type_t::text, 0.0, 0.0,
 		                                          0.0, "", nullptr, 0, setting_store_t::state } );
 
+		// show what was remembered.
 		set_imported( m_imported_setting != invalid_setting
 		                  ? std::strtoll( config.text( m_imported_setting ), nullptr, 10 )
 		                  : 0 );
@@ -145,6 +118,8 @@ namespace p2sr::livesplit_import {
 
 	bool LivesplitImport::bind_model( ) {
 		model_binder_t bind{ *m_sources.m_ui, m_model, this };
+
+		// text and state.
 		bind.value( "file", m_file );
 		bind.value( "source", m_source );
 		bind.value( "summary", m_summary );
@@ -160,37 +135,47 @@ namespace p2sr::livesplit_import {
 		bind.value( "empty", m_empty_shown );
 		bind.value( "busy", m_busy_shown );
 		bind.value( "applying", m_applying_shown );
+
+		// the lists.
 		bind.list( "pages", page_fields, m_page_rows.data( ), m_page_row_count );
 		bind.list( "category_rows", category_fields, m_category_rows.data( ), m_category_count );
 		bind.list( "segments", segment_fields, m_rows.data( ), m_row_count );
 
+		// the buttons and keys.
 		bind.event< &LivesplitImport::apply >( "import" );
 		bind.event< &LivesplitImport::close >( "close" );
 		bind.event< &LivesplitImport::choose_file >( "choose" );
 		bind.event< &LivesplitImport::find_files >( "find" );
 		bind.event< &LivesplitImport::remove_page >( "remove_page" );
-		bind.event( "page", []( void* context, const char* const* arguments, std::size_t count ) {
-			std::int32_t index{ };
-			if( argument_number( arguments, count, index ) && index >= 0 )
-				static_cast< LivesplitImport* >( context )->set_page( static_cast< std::size_t >( index ) );
-		} );
-		bind.event( "toggle_chapters", []( void* context, const char* const*, std::size_t ) {
-			auto* screen = static_cast< LivesplitImport* >( context );
-			screen->set_chapters( !screen->chapters( ) );
-		} );
+		bind.event( "page", &page_event );
+		bind.event( "toggle_chapters", &toggle_chapters_event );
 		bind.event< &LivesplitImport::key >( "key" );
 
 		return bind.m_bound;
 	}
 
+	void LivesplitImport::page_event( void* context, const char* const* arguments, std::size_t count ) {
+		std::int32_t index{ };
+
+		if( argument_number( arguments, count, index ) && index >= 0 )
+			static_cast< LivesplitImport* >( context )->set_page( static_cast< std::size_t >( index ) );
+	}
+
+	void LivesplitImport::toggle_chapters_event( void* context, const char* const*, std::size_t ) {
+		auto& screen = *static_cast< LivesplitImport* >( context );
+		screen.set_chapters( !screen.chapters( ) );
+	}
+
 	// the category's dropdown lists every category; a segment's, Skip and the route.
 	bool LivesplitImport::fill_dropdown( void* context, std::int32_t owner, Dropdown& dropdown ) {
 		auto& screen = *static_cast< LivesplitImport* >( context );
+		// no page to change, or an import holds them.
 		if( screen.m_pages.empty( ) || screen.m_apply )
 			return false;
 
 		const page_t& page = *screen.m_pages[ screen.m_page ];
 
+		// the category's own dropdown.
 		if( owner == category_id ) {
 			for( const fullgame::category_t& category : fullgame::categories )
 				dropdown.add( category.m_name, &category == page.m_category );
@@ -198,6 +183,7 @@ namespace p2sr::livesplit_import {
 			return true;
 		}
 
+		// a segment's: Skip, then the route's splits.
 		const auto segment = static_cast< std::size_t >( owner - segment_id_base );
 		if( owner < segment_id_base || segment >= page.m_match.size( ) || !page.m_category )
 			return false;
@@ -214,6 +200,7 @@ namespace p2sr::livesplit_import {
 	void LivesplitImport::pick_dropdown( void* context, std::int32_t owner, std::size_t index ) {
 		auto& screen = *static_cast< LivesplitImport* >( context );
 
+		// a category, or a segment's split; the row before the first split is Skip.
 		if( owner == category_id )
 			screen.set_category( index );
 		else if( owner >= segment_id_base )
@@ -228,6 +215,7 @@ namespace p2sr::livesplit_import {
 
 		const page_t& page = *screen.m_pages[ screen.m_page ];
 
+		// one category on or back, without wrapping.
 		if( owner == category_id ) {
 			const std::ptrdiff_t at   = page.m_category ? page.m_category - fullgame::categories : -1;
 			const std::ptrdiff_t next = at + direction;
@@ -237,6 +225,7 @@ namespace p2sr::livesplit_import {
 			return;
 		}
 
+		// one split on or back, Skip included.
 		const auto segment = static_cast< std::size_t >( owner - segment_id_base );
 		if( owner < segment_id_base || segment >= page.m_match.size( ) )
 			return;
@@ -251,6 +240,7 @@ namespace p2sr::livesplit_import {
 		if( m_apply_thread.joinable( ) )
 			m_apply_thread.join( );
 
+		// drop the listeners and the screen.
 		if( m_sources.m_events )
 			m_sources.m_events->remove_listeners( this );
 
@@ -259,6 +249,7 @@ namespace p2sr::livesplit_import {
 			m_sources.m_ui->destroy_model( m_model );
 		}
 
+		// forget everything.
 		m_model     = invalid_model;
 		m_installed = false;
 		m_open      = false;
@@ -311,55 +302,6 @@ namespace p2sr::livesplit_import {
 			m_listening = m_sources.m_events->add_listener< frame_event_t >( &on_frame, this );
 	}
 
-	bool LivesplitImport::choose_file( ) {
-		if( !m_installed || busy( ) )
-			return false;
-
-		const pick_fn_t pick = m_sources.m_pick ? m_sources.m_pick : &os::pick_files;
-		m_pick               = pick( "Import LiveSplit splits", "LiveSplit splits", "lss" );
-		m_pick_kind          = pick_kind_t::splits;
-
-		if( !m_pick )
-			return false;
-
-		listen( );
-		poll( );
-
-		return true;
-	}
-
-	bool LivesplitImport::find_files( ) {
-		if( !m_installed || busy( ) )
-			return false;
-
-		if( !m_folder.empty( ) )
-			return read_recent( m_folder );
-
-		const pick_fn_t pick = m_sources.m_pick ? m_sources.m_pick : &os::pick_file;
-		m_pick      = pick( "Find LiveSplit's files: choose settings.cfg in LiveSplit's folder", "LiveSplit settings",
-		                    "cfg" );
-		m_pick_kind = pick_kind_t::settings;
-
-		if( !m_pick )
-			return false;
-
-		listen( );
-		poll( );
-
-		return true;
-	}
-
-	bool LivesplitImport::read_recent( const std::string& folder ) {
-		if( !m_installed || busy( ) || folder.empty( ) )
-			return false;
-
-		auto job      = std::make_shared< read_job_t >( );
-		job->m_folder = folder;
-		start_read( std::move( job ) );
-
-		return true;
-	}
-
 	void LivesplitImport::undo( ) {
 		if( !m_installed )
 			return;
@@ -377,6 +319,7 @@ namespace p2sr::livesplit_import {
 
 	// the pick, the read and the import: each checked once a frame until it is done.
 	void LivesplitImport::poll( ) {
+		// a pick that has ended starts the read, or says why it couldn't.
 		if( m_pick && m_pick->m_status.load( std::memory_order_acquire ) != os::pick_status_t::waiting ) {
 			const std::shared_ptr< const os::file_pick_t > pick = std::move( m_pick );
 			const os::pick_status_t                        done = pick->m_status.load( std::memory_order_acquire );
@@ -397,11 +340,13 @@ namespace p2sr::livesplit_import {
 			}
 		}
 
+		// a finished read becomes pages.
 		if( m_read && m_read->m_done.load( std::memory_order_acquire ) ) {
 			const std::shared_ptr< read_job_t > read = std::move( m_read );
 			take_read( *read );
 		}
 
+		// a finished import is taken in; a running one shows its progress.
 		if( m_apply && m_apply->m_done.load( std::memory_order_acquire ) )
 			finish_apply( );
 		else if( m_apply ) {
@@ -418,106 +363,23 @@ namespace p2sr::livesplit_import {
 			}
 		}
 
+		// the screen shows whether something is going.
 		const bool busy_now = busy( );
 		if( busy_now != m_busy_shown )
 			publish( );
 
+		// nothing left to wait for.
 		if( !busy_now && m_listening ) {
 			m_sources.m_events->remove_listener< frame_event_t >( &on_frame, this );
 			m_listening = false;
 		}
 	}
 
-	// splits files with a long history are a few megabytes each: they are
-	// read and parsed on a thread of their own, or here when none can start.
-	void LivesplitImport::start_read( std::shared_ptr< read_job_t > job ) {
-		m_read          = job;
-		const auto work = [ job ] {
-			std::vector< std::string > paths;
-			read_files( std::move( job->m_paths ), job->m_folder, job->m_problem, paths );
-
-			for( const std::string& path : paths ) {
-				read_file_t& file = job->m_files.emplace_back( );
-				file.m_path       = path;
-				file.m_read       = read_lss( path, file.m_run, file.m_problem );
-			}
-
-			job->m_done.store( true, std::memory_order_release );
-		};
-
-		try {
-			std::thread{ work }.detach( );
-		} catch( ... ) {
-			work( );
-		}
-
-		listen( );
-		publish( );
-	}
-
-	void LivesplitImport::take_read( read_job_t& job ) {
-		Ui* ui = m_sources.m_ui;
-
-		if( !job.m_folder.empty( ) ) {
-			if( !job.m_problem.empty( ) ) {
-				// a folder that moved is asked for again next time.
-				set_folder( "" );
-				std::snprintf( m_empty_note, sizeof( m_empty_note ), "That isn't LiveSplit's folder: %s.",
-				               job.m_problem.c_str( ) );
-
-				if( ui )
-					ui->toast( m_empty_note, toast_t::error );
-
-				publish( );
-				return;
-			}
-
-			set_folder( job.m_folder );
-
-			if( job.m_files.empty( ) )
-				copy_text( m_empty_note, "LiveSplit hasn't opened Portal 2 splits lately. Choose the files instead." );
-		}
-
-		std::size_t first = 0;
-		bool        added = false;
-
-		for( read_file_t& file : job.m_files ) {
-			const std::string name = base_name( file.m_path );
-
-			if( !file.m_read ) {
-				if( ui ) {
-					char text[ 192 ];
-					std::snprintf( text, sizeof( text ), "%s can't be imported: %s.", name.c_str( ),
-					               file.m_problem.c_str( ) );
-					ui->toast( text, toast_t::error );
-				}
-
-				continue;
-			}
-
-			if( file.m_run.m_segments.size( ) > max_segments ) {
-				if( ui )
-					ui->toast( "That splits file has more segments than any Portal 2 run.", toast_t::error );
-
-				continue;
-			}
-
-			if( review( std::move( file.m_run ), name.c_str( ), file.m_path.c_str( ) ) && !added ) {
-				first = m_page;
-				added = true;
-			}
-		}
-
-		if( added )
-			set_page( first );
-		else
-			publish( );
-	}
-
 	bool LivesplitImport::review( lss_run_t run, const char* file_name, const char* path ) {
 		if( !m_installed || m_apply )
 			return false;
 
+		// more segments than the screen can list.
 		if( run.m_segments.size( ) > max_segments ) {
 			if( m_sources.m_ui )
 				m_sources.m_ui->toast( "That splits file has more segments than any Portal 2 run.", toast_t::error );
@@ -534,6 +396,7 @@ namespace p2sr::livesplit_import {
 				index = at;
 		}
 
+		// a new file needs a free place.
 		if( index == m_pages.size( ) ) {
 			if( m_pages.size( ) >= max_pages ) {
 				if( m_sources.m_ui )
@@ -545,6 +408,7 @@ namespace p2sr::livesplit_import {
 			m_pages.push_back( nullptr );
 		}
 
+		// read the file's setup and category, then build its page.
 		auto page           = std::make_shared< page_t >( );
 		page->m_name        = shown_name( file_name ? file_name : "" );
 		page->m_path        = where;
@@ -610,7 +474,9 @@ namespace p2sr::livesplit_import {
 		if( m_pages.empty( ) || m_apply )
 			return false;
 
+		// the page shown.
 		page_t& page = *m_pages[ m_page ];
+		// is there such a segment and split?
 		if( !page.m_category || segment >= page.m_match.size( ) || split < skipped ||
 		    split >= static_cast< std::int32_t >( page.m_route.m_count ) )
 			return false;
@@ -639,6 +505,7 @@ namespace p2sr::livesplit_import {
 		auto job     = std::make_shared< apply_job_t >( );
 		job->m_store = m_sources.m_store;
 
+		// take the pages that have a category.
 		for( std::size_t index = 0; index < m_pages.size( ); ++index ) {
 			const std::shared_ptr< page_t >& page = m_pages[ index ];
 			if( !page->m_category )
@@ -660,6 +527,7 @@ namespace p2sr::livesplit_import {
 		if( job->m_pages.empty( ) )
 			return false;
 
+		// build them on a thread, or here when none can start.
 		m_dropdown.close( );
 		m_apply    = job;
 		m_progress = 0;
@@ -684,20 +552,23 @@ namespace p2sr::livesplit_import {
 		std::vector< split_t >            splits;
 		attempts.reserve( job.m_total );
 
+		// the attempts of all pages together.
 		for( const std::shared_ptr< page_t >& page : job.m_pages ) {
 			build_attempts( page->m_run, *page->m_category, page->m_key, page->m_route, page->m_match, attempts,
 			                splits );
 			job.m_built.store( static_cast< std::uint32_t >( attempts.size( ) ), std::memory_order_relaxed );
 		}
 
+		// sessions span the pages.
 		job.m_sessions = group_sessions( attempts );
 		job.m_attempts = static_cast< std::uint32_t >( attempts.size( ) );
 
+		// the store: splits, then attempts.
 		for( const std::shared_ptr< page_t >& page : job.m_pages ) {
 			const import_plan_t& plan = page->m_plan;
-			job.m_store->import_splits( plan.m_import, plan.m_pb_splits.data( ), plan.m_pb_splits.size( ),
-			                            plan.m_golds.data( ), plan.m_golds.size( ), plan.m_history.data( ),
-			                            plan.m_history.size( ) );
+			job.m_store->import_splits( plan.m_import, { plan.m_pb_splits.data( ), plan.m_pb_splits.size( ) },
+			                            { plan.m_golds.data( ), plan.m_golds.size( ) },
+			                            { plan.m_history.data( ), plan.m_history.size( ) } );
 		}
 
 		job.m_store->import_attempts( store_source, attempts.data( ), attempts.size( ), splits.data( ),
@@ -709,12 +580,14 @@ namespace p2sr::livesplit_import {
 		if( !m_apply )
 			return;
 
+		// wait for the thread.
 		if( m_apply_thread.joinable( ) )
 			m_apply_thread.join( );
 
 		const std::shared_ptr< apply_job_t > job = std::move( m_apply );
 		set_imported( unix_time( ) );
 
+		// say what came in.
 		if( m_sources.m_ui ) {
 			char text[ 192 ];
 
@@ -737,6 +610,7 @@ namespace p2sr::livesplit_import {
 			m_sources.m_ui->toast( text, toast_t::success );
 		}
 
+		// the review is done.
 		m_pages.clear( );
 		m_page = 0;
 		close( );
@@ -745,6 +619,7 @@ namespace p2sr::livesplit_import {
 
 	// remembered in the config, so Undo and the date are there next start.
 	void LivesplitImport::set_imported( std::int64_t at ) {
+		// the date and its note.
 		m_imported_at        = at > 0 ? at : 0;
 		m_imported_note[ 0 ] = '\0';
 
@@ -754,6 +629,7 @@ namespace p2sr::livesplit_import {
 			std::snprintf( m_imported_note, sizeof( m_imported_note ), "Imported %s", date );
 		}
 
+		// keep it in the config; "" after Undo.
 		Config* config = m_sources.m_config;
 		if( !config || m_imported_setting == invalid_setting )
 			return;
@@ -816,6 +692,7 @@ namespace p2sr::livesplit_import {
 
 	// the route and the matches for the page's category, and the import from them.
 	void LivesplitImport::rebuild( page_t& page ) {
+		// clear what an earlier category left.
 		page.m_route = { };
 		page.m_match.assign( page.m_run.m_segments.size( ), skipped );
 		page.m_plan     = { };
@@ -824,6 +701,7 @@ namespace p2sr::livesplit_import {
 		if( !page.m_category )
 			return;
 
+		// build it for this one.
 		category_route( *page.m_category, page.m_chapters, page.m_route );
 		match_segments( page.m_run, page.m_route, page.m_match );
 		store_key( page );

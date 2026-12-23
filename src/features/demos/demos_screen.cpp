@@ -710,15 +710,18 @@ namespace p2sr::demos {
 	}
 
 	void DemosScreen::drop_selected( ) {
-		// the row below is selected next, else the one above. this takes the rows to be in index order: the entry
-		// after moves up a place, the one before stays.
+		// the row below is selected next, else the one above.
 		const std::size_t row  = selected_row( );
 		std::int32_t      next = -1;
 
 		if( row + 1 < m_row_count )
-			next = m_rows[ row + 1 ].m_index - 1;
+			next = m_rows[ row + 1 ].m_index;
 		else if( row > 0 )
 			next = m_rows[ row - 1 ].m_index;
+
+		// the index closes the gap, whatever order the rows are in.
+		if( next > m_selected )
+			--next;
 
 		// the entries after it close the gap.
 		const auto at  = static_cast< std::ptrdiff_t >( m_selected );

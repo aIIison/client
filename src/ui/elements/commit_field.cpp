@@ -30,11 +30,13 @@ namespace p2sr {
 			}
 		};
 
+		// starts typing in a field, with its text selected.
 		void focus_text( Rml::Element* field ) {
 			field->Focus( true );
 			field->GetContext( )->ProcessKeyDown( Rml::Input::KI_A, Rml::Input::KM_CTRL );
 		}
 
+		// the first commit field that shows in element.
 		Rml::Element* field_in( Rml::Element* element ) {
 			if( !element->IsVisible( ) )
 				return nullptr;
@@ -54,6 +56,7 @@ namespace p2sr {
 		// control, or the row has none.
 		Rml::Element* clicked_field( Rml::Element* element ) {
 			for( ; element; element = element->GetParentNode( ) ) {
+				// controls keep their own clicks.
 				if( element->GetTagName( ) == "input" || element->HasAttribute( "data-event-click" ) ||
 				    element->HasAttribute( "data-event-keycapture" ) )
 					return nullptr;
@@ -65,6 +68,14 @@ namespace p2sr {
 			return nullptr;
 		}
 
+		// what a change or a blur means for the field it happened in.
+		field_event_t field_event( Rml::Event& event ) {
+			if( event.GetId( ) != Rml::EventId::Change )
+				return field_event_t::left;
+
+			return event.GetParameter< bool >( "linebreak", false ) ? field_event_t::enter : field_event_t::typed;
+		}
+
 		// one listener for every document, in the capture phase, that sees
 		// each field's changes and blurs and sends its commit when one ends
 		// an edit. RmlUi's change events can't be held back (they aren't
@@ -74,6 +85,7 @@ namespace p2sr {
 			void ProcessEvent( Rml::Event& event ) override {
 				Rml::Element* field = event.GetTargetElement( );
 
+				// a click on a number's row starts typing in its field.
 				if( event.GetId( ) == Rml::EventId::Click ) {
 					if( Rml::Element* clicked = clicked_field( field ) )
 						focus_text( clicked );
@@ -81,39 +93,39 @@ namespace p2sr {
 					return;
 				}
 
+				// everything else is about commit fields only.
 				if( !field || !commit_field( field ) )
 					return;
 
-				if( event.GetId( ) == Rml::EventId::Focus ) {
-					static FieldKeys keys;
-					field->RemoveEventListener( Rml::EventId::Keydown, &keys );
-					field->AddEventListener( Rml::EventId::Keydown, &keys );
-
-					return;
-				}
-
-				if( event.GetId( ) == Rml::EventId::Keydown ) {
+				if( event.GetId( ) == Rml::EventId::Focus )
+					keep_keys( *field );
+				else if( event.GetId( ) == Rml::EventId::Keydown )
 					key( *field, event );
-					return;
-				}
-
-				const bool          change = event.GetId( ) == Rml::EventId::Change;
-				const field_event_t what   = !change                                            ? field_event_t::left
-				                             : event.GetParameter< bool >( "linebreak", false ) ? field_event_t::enter
-				                                                                                : field_event_t::typed;
-				bool                edited = field->HasAttribute( edited_attribute );
-				const bool          commit = commit_now( what, edited );
-
-				if( edited )
-					field->SetAttribute( edited_attribute, true );
 				else
-					field->RemoveAttribute( edited_attribute );
-
-				if( commit )
-					send( *field, field->GetAttribute< Rml::String >( "value", "" ) );
+					edited( *field, field_event( event ) );
 			}
 
 		private:
+			// the field's listener for its own keys, added once however often it gets the focus.
+			static void keep_keys( Rml::Element& field ) {
+				static FieldKeys keys;
+				field.RemoveEventListener( Rml::EventId::Keydown, &keys );
+				field.AddEventListener( Rml::EventId::Keydown, &keys );
+			}
+
+			static void edited( Rml::Element& field, field_event_t what ) {
+				bool       unsaved = field.HasAttribute( edited_attribute );
+				const bool commit  = commit_now( what, unsaved );
+
+				if( unsaved )
+					field.SetAttribute( edited_attribute, true );
+				else
+					field.RemoveAttribute( edited_attribute );
+
+				if( commit )
+					send( field, field.GetAttribute< Rml::String >( "value", "" ) );
+			}
+
 			static void send( Rml::Element& field, const Rml::String& value ) {
 				field.DispatchEvent( "commit", { { "value", Rml::Variant( value ) } } );
 			}
@@ -123,14 +135,17 @@ namespace p2sr {
 				                                         field.HasAttribute( "data-event-step" ) );
 				const bool           edited = field.HasAttribute( edited_attribute );
 
+				// only leaving the field and stepping are handled here.
 				if( action.m_key != field_key_t::cancel && action.m_key != field_key_t::stepped )
 					return;
 
+				// either one ends the edit.
 				event.StopPropagation( );
 				field.RemoveAttribute( edited_attribute );
 
 				if( action.m_key == field_key_t::cancel ) {
 					// nothing to set: the row shows its value again.
+					// what was typed counts before the step does.
 					if( edited )
 						send( field, "" );
 
@@ -141,6 +156,7 @@ namespace p2sr {
 				if( edited )
 					send( field, field.GetAttribute< Rml::String >( "value", "" ) );
 
+				// a page key steps as Shift does.
 				const bool shift = action.m_large || event.GetParameter< bool >( "shift_key", false );
 				field.DispatchEvent(
 				    "step", { { "direction", Rml::Variant( static_cast< int >( action.m_direction ) ) },
@@ -150,17 +166,17 @@ namespace p2sr {
 		};
 	}
 
-	namespace {
-		void text_fields( Rml::Element* element, std::vector< Rml::Element* >& found ) {
-			if( !element->IsVisible( ) )
-				return;
+	void watch_commit_fields( Rml::ElementDocument* document ) {
+		static CommitFields listener;
 
-			if( element->GetTagName( ) == "input" && element->GetAttribute< Rml::String >( "type", "" ) == "text" )
-				found.push_back( element );
+		if( !document )
+			return;
 
-			for( int index = 0; index < element->GetNumChildren( ); ++index )
-				text_fields( element->GetChild( index ), found );
-		}
+		document->AddEventListener( Rml::EventId::Change, &listener, true );
+		document->AddEventListener( Rml::EventId::Blur, &listener, true );
+		document->AddEventListener( Rml::EventId::Focus, &listener, true );
+		document->AddEventListener( Rml::EventId::Keydown, &listener, true );
+		document->AddEventListener( Rml::EventId::Click, &listener, true );
 	}
 
 	field_action_t field_key( std::int32_t key, bool steps ) noexcept {
@@ -180,26 +196,61 @@ namespace p2sr {
 		}
 	}
 
+	// -- the UI probe --
+
+	namespace {
+		// every text field that shows in element, in order.
+		void text_fields( Rml::Element* element, std::vector< Rml::Element* >& found ) {
+			if( !element->IsVisible( ) )
+				return;
+
+			if( element->GetTagName( ) == "input" && element->GetAttribute< Rml::String >( "type", "" ) == "text" )
+				found.push_back( element );
+
+			for( int index = 0; index < element->GetNumChildren( ); ++index )
+				text_fields( element->GetChild( index ), found );
+		}
+
+		// replaces a field's text a key at a time, and reports the text after each.
+		std::string type_text( Rml::Element& field, const Rml::String& text ) {
+			// empty it first.
+			Rml::Context* context = field.GetContext( );
+			field.Focus( );
+			context->ProcessKeyDown( Rml::Input::KI_A, Rml::Input::KM_CTRL );
+			context->ProcessKeyDown( Rml::Input::KI_BACK, 0 );
+
+			// then a character at a time.
+			std::string report;
+
+			for( const char character : text ) {
+				context->ProcessTextInput( static_cast< Rml::Character >( character ) );
+				report += " \"" + field.GetAttribute< Rml::String >( "value", "" ) + "\"";
+			}
+
+			return report;
+		}
+	}
+
 	std::string probe_text_fields( Rml::ElementDocument* document, const std::string& action ) {
 		std::vector< Rml::Element* > fields;
 
 		if( document )
 			text_fields( document, fields );
 
+		// what each one holds now.
 		std::string report;
 
 		for( std::size_t index = 0; index < fields.size( ); ++index )
 			report += "[p2sr] ui probe   field " + std::to_string( index ) + ": \"" +
 			          fields[ index ]->GetAttribute< Rml::String >( "value", "" ) + "\"\n";
 
-		// "type <field> <text>" ends with Enter, "leave <field> <text>" by
-		// taking the focus away, "keys <field> <text>" not at all; the text
-		// replaces the field's, a key at a time.
+		// is there something to type?
 		const std::string verb  = action.substr( 0, action.find( ' ' ) );
 		const bool        enter = verb == "type";
 		if( !enter && verb != "leave" && verb != "keys" )
 			return report;
 
+		// which field, and the text after its number.
 		const std::size_t start = verb.size( ) + 1;
 		const std::size_t space = action.find( ' ', start );
 
@@ -207,34 +258,29 @@ namespace p2sr {
 		if( field >= fields.size( ) )
 			return report + "[p2sr] ui probe   no field " + std::to_string( field ) + "\n";
 
-		Rml::Element*     target  = fields[ field ];
-		Rml::Context*     context = document->GetContext( );
-		const Rml::String text    = space == std::string::npos ? "" : action.substr( space + 1 );
-		target->Focus( );
-		context->ProcessKeyDown( Rml::Input::KI_A, Rml::Input::KM_CTRL );
-		context->ProcessKeyDown( Rml::Input::KI_BACK, 0 );
-		report += "[p2sr] ui probe   typing into field " + std::to_string( field ) + ":";
+		Rml::Element&     target = *fields[ field ];
+		const Rml::String text   = space == std::string::npos ? "" : action.substr( space + 1 );
+		report += "[p2sr] ui probe   typing into field " + std::to_string( field ) + ":" + type_text( target, text ) +
+		          "\n";
 
-		for( const char character : text ) {
-			context->ProcessTextInput( static_cast< Rml::Character >( character ) );
-			report += " \"" + target->GetAttribute< Rml::String >( "value", "" ) + "\"";
+		// then the edit ends the way the verb says.
+		const char* ending = "still in the field";
+
+		if( enter ) {
+			document->GetContext( )->ProcessKeyDown( Rml::Input::KI_RETURN, 0 );
+			ending = "pressed Enter";
+		}
+		else if( verb == "leave" ) {
+			target.Blur( );
+			ending = "left the field";
 		}
 
-		report += "\n";
-
-		if( enter )
-			context->ProcessKeyDown( Rml::Input::KI_RETURN, 0 );
-		else if( verb == "leave" )
-			target->Blur( );
-
-		report += "[p2sr] ui probe   " +
-		          std::string( enter             ? "pressed Enter"
-		                       : verb == "leave" ? "left the field"
-		                                         : "still in the field" ) +
-		          "; the next probe shows the value\n";
+		report += std::string( "[p2sr] ui probe   " ) + ending + "; the next probe shows the value\n";
 
 		return report;
 	}
+
+	// -- focus-field --
 
 	namespace {
 		class FocusField final : public Rml::Element {
@@ -258,9 +304,11 @@ namespace p2sr {
 				if( !m_waiting )
 					return;
 
-				m_waiting            = false;
+				m_waiting = false;
+
 				Rml::Element* around = GetParentNode( );
-				if( Rml::Element* field = around ? field_in( around ) : nullptr )
+				Rml::Element* field  = around ? field_in( around ) : nullptr;
+				if( field )
 					focus_text( field );
 			}
 
@@ -275,16 +323,4 @@ namespace p2sr {
 		Rml::Factory::RegisterElementInstancer( "focus-field", instancer );
 	}
 
-	void watch_commit_fields( Rml::ElementDocument* document ) {
-		static CommitFields listener;
-
-		if( !document )
-			return;
-
-		document->AddEventListener( Rml::EventId::Change, &listener, true );
-		document->AddEventListener( Rml::EventId::Blur, &listener, true );
-		document->AddEventListener( Rml::EventId::Focus, &listener, true );
-		document->AddEventListener( Rml::EventId::Keydown, &listener, true );
-		document->AddEventListener( Rml::EventId::Click, &listener, true );
-	}
 }

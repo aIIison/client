@@ -1,5 +1,6 @@
 #include "sample_console.h"
 
+#include "callback.h"
 #include "screen_input.h"
 #include "text.h"
 #include "ui_backend.h"
@@ -44,9 +45,22 @@ namespace p2sr::sandbox {
 			return nullptr;
 		}
 
+		bool list_commands( void*, console_command_visit_fn_t visit, void* visit_context ) {
+			for( const sample_command_t& command : commands )
+				visit( visit_context, command.m_name, command.m_help, 0 );
+
+			return true;
+		}
+
+		const char* command_value( void*, const char* name ) {
+			const sample_command_t* command = find_command( name );
+			return command ? command->m_value : nullptr;
+		}
+
 		// made-up start-up output, as the game prints it: plain, coloured
 		// (the client's own lines, warnings) and developer lines.
 		void print_sample( ConsoleLog& log ) {
+			// the client's own lines, the engine's and a developer's, in their colours.
 			log.append( console_kind_t::normal, 0, "Portal 2 sandbox console\n" );
 			log.append( console_kind_t::normal, 0, "Loading the game's settings from config.cfg\n" );
 			log.append( console_kind_t::developer, 0, "Mounting search path: portal2_dlc2\n" );
@@ -57,12 +71,15 @@ namespace p2sr::sandbox {
 			log.append( console_kind_t::colored, 0xFF9A4D,
 			            "Warning: the material \"models/props/glados_damage\" is missing a texture\n" );
 
+			// enough lines to scroll.
 			for( int line = 0; line < 30; ++line ) {
+				// numbered so the scroll position shows.
 				char text[ 96 ];
 				std::snprintf( text, sizeof( text ), "Precaching sound\t\"portal2/world/ambience_%02d.wav\"\n", line );
 				log.append( line % 3 == 0 ? console_kind_t::developer : console_kind_t::normal, 0, text );
 			}
 
+			// then the kinds a runner meets: a status, a time, an error, a long line and a cvar.
 			log.append( console_kind_t::normal, 0, "Map: sp_a1_intro3\nPlayers: 1 (1 max)\n" );
 			log.append( console_kind_t::colored, 0x7FD1B9,
 			            "[p2sr] cm timer: 0:24.400 on sp_a1_intro3, a new personal best\n" );
@@ -89,61 +106,70 @@ namespace p2sr::sandbox {
 	}
 
 	// echoes the line and answers for the variables and commands the sample knows.
-	void SampleConsole::run( void* context, const char* line ) {
-		auto& sample = *static_cast< SampleConsole* >( context );
-		char  echo[ 300 ];
+	void SampleConsole::run( const char* line ) {
+		char echo[ 300 ];
 		std::snprintf( echo, sizeof( echo ), "] %s\n", line );
-		sample.m_log.append( console_kind_t::normal, 0, echo );
+		m_log.append( console_kind_t::normal, 0, echo );
 
+		// answer as the console would for the first word.
 		char name[ 64 ]{ };
 		std::sscanf( line, "%63s", name );
 		const sample_command_t* command = find_command( name );
 		char                    answer[ 300 ];
 
+		// an unknown word, a cvar or a command.
 		if( !command )
 			std::snprintf( answer, sizeof( answer ), "Unknown command \"%s\"\n", name );
+
 		else if( command->m_value )
 			std::snprintf( answer, sizeof( answer ), "\"%s\" = \"%s\"\n - %s\n", command->m_name, command->m_value,
 			               command->m_help );
+
 		else
 			std::snprintf( answer, sizeof( answer ), "%s: the sandbox has no game to run it in\n", command->m_name );
 
-		sample.m_log.append( command ? console_kind_t::normal : console_kind_t::colored, 0xFF9A4D, answer );
+		m_log.append( command ? console_kind_t::normal : console_kind_t::colored, 0xFF9A4D, answer );
+	}
+
+	ConsoleLog* SampleConsole::log( ) {
+		return &m_log;
 	}
 
 	bool SampleConsole::start( const std::string& state ) {
 		print_sample( m_log );
 
-		console::console_sources_t sources{ };
-		sources.m_ui      = &m_ui;
-		sources.m_events  = &m_events;
-		sources.m_config  = &m_config;
-		sources.m_context = this;
-		sources.m_log = []( void* context ) -> ConsoleLog* { return &static_cast< SampleConsole* >( context )->m_log; };
-		sources.m_commands = []( void*, console_command_visit_fn_t visit, void* visit_context ) {
-			for( const sample_command_t& command : commands )
-				visit( visit_context, command.m_name, command.m_help, 0 );
-
-			return true;
-		};
-
-		sources.m_value = []( void*, const char* name ) -> const char* {
-			const sample_command_t* command = find_command( name );
-			return command ? command->m_value : nullptr;
-		};
-
-		sources.m_binding = []( void*, std::int32_t code ) -> const char* {
-			return code == 57 ? "toggleconsole" : nullptr;  // ` as in the game's default binds
-		};
-
-		sources.m_run = &run;
-
-		if( !m_console.install( sources ) || !m_console.open( ) )
+		if( !install_console( ) )
 			return false;
 
 		// ` closes and opens it, as in the game.
 		UiBackend::instance( ).set_shortcut_listener( &console::Console::on_shortcut, &m_console );
+		show_state( state );
 
+		return true;
+	}
+
+	// the console over the sample log, commands and binds.
+	bool SampleConsole::install_console( ) {
+		// the console over the sandbox's log, answering from its made-up commands.
+		console::console_sources_t sources{ };
+		sources.m_ui       = &m_ui;
+		sources.m_events   = &m_events;
+		sources.m_config   = &m_config;
+		sources.m_context  = this;
+		sources.m_log      = member_callback< &SampleConsole::log >;
+		sources.m_commands = &list_commands;
+		sources.m_value    = &command_value;
+		sources.m_binding  = []( void*, std::int32_t code ) -> const char* {
+            return code == 57 ? "toggleconsole" : nullptr;  // ` as in the game's default binds
+		};
+
+		// then open it.
+		sources.m_run = member_callback< &SampleConsole::run >;
+
+		return m_console.install( sources ) && m_console.open( );
+	}
+
+	void SampleConsole::show_state( const std::string& state ) {
 		// complete: what "sv_" matches, the first chosen with Tab.
 		if( state == "complete" ) {
 			m_console.set_input( "sv_" );
@@ -165,21 +191,22 @@ namespace p2sr::sandbox {
 			for( int character = 0; character < 3; ++character )
 				m_console.key( ui_key::left, false, true );
 		}
+
 		else if( state == "drag" ) {
 			m_console.set_input( "sv_gravity 300" );
 			m_drag = true;
 		}
 
 		// tall, short: the bottom edge dragged past the screen's margin and
-		// past the least height; hover: the mouse resting on it (#1228).
+		// past the least height; hover: the mouse resting on it.
 		else if( state == "tall" )
 			m_edge = edge_t::tall;
+
 		else if( state == "short" )
 			m_edge = edge_t::low;
+
 		else if( state == "hover" )
 			m_edge = edge_t::hover;
-
-		return true;
 	}
 
 	// --console tall | short | hover: the bottom edge through the UI's own
@@ -188,7 +215,15 @@ namespace p2sr::sandbox {
 	void SampleConsole::edge( ) {
 		constexpr std::int32_t x{ 800 };
 		constexpr std::int32_t on_edge{ 356 };
-		const std::int32_t     to = m_edge == edge_t::tall ? 890 : m_edge == edge_t::low ? 20 : on_edge;
+		std::int32_t           to = on_edge;
+
+		if( m_edge == edge_t::tall )
+			to = 890;
+
+		else if( m_edge == edge_t::low )
+			to = 20;
+
+		// down on the edge, move to where the state wants it, let go.
 		struct step_t {
 			std::uint32_t    m_frame;
 			os::input_kind_t m_kind;
@@ -204,6 +239,7 @@ namespace p2sr::sandbox {
 		    { 15, os::input_kind_t::mouse_move, on_edge + 200 },
 		};
 
+		// send this frame's step.
 		for( const step_t& step : steps ) {
 			// hover: the mouse only moves onto the edge and stays.
 			if( step.m_frame != m_frames || ( m_edge == edge_t::hover && step.m_frame != 10 ) )
@@ -216,6 +252,7 @@ namespace p2sr::sandbox {
 			UiBackend::instance( ).push_input( event );
 		}
 
+		// then print what the drag did.
 		if( m_frames == 20 )
 			std::printf( "console edge: height %.2f%%, saved %d%%\n", m_console.height( ),
 			             m_config.integer( m_config.find( console::Console::height_setting ) ) );
@@ -242,6 +279,7 @@ namespace p2sr::sandbox {
 		    { 20, os::input_kind_t::mouse_down, 400, 191, 1 }, { 21, os::input_kind_t::mouse_up, 400, 191, 1 },
 		};
 
+		// send this frame's step.
 		for( const step_t& step : steps ) {
 			if( step.m_frame != m_frames )
 				continue;
@@ -254,10 +292,13 @@ namespace p2sr::sandbox {
 			UiBackend::instance( ).push_input( event );
 		}
 
+		// then print what the drag selected.
 		if( m_frames != 22 )
 			return;
 
+		// the marked output lines, bottom up, and the input's selection.
 		for( std::size_t row = m_console.row_count( ); row > 0; --row ) {
+			// and the input's.
 			const console::row_t& shown = m_console.rows( )[ row - 1 ];
 			if( shown.m_marked[ 0 ] )
 				std::printf( "console drag: line marked [%s]\n", shown.m_marked );

@@ -188,7 +188,7 @@ namespace p2sr::triggers {
 			const std::uint32_t place = static_cast< std::uint32_t >( pick.m_entity ) * 2654435761u;
 			const std::uint32_t key   = ( text_key( name ) ^ place ) | 1u;
 
-			if( !draw.add_box( draw_layer_t::triggers, entity.m_center, entity.m_size, entity.m_yaw,
+			if( !draw.add_box( draw_layer_t::triggers, { entity.m_center, entity.m_size, entity.m_yaw },
 			                   tied ? map_trigger_colour : other_trigger_colour, key, chosen ) )
 				return;
 

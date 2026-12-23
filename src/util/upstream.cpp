@@ -1,12 +1,18 @@
 #include "upstream.h"
 
+#include "clock.h"
 #include "files.h"
 #include "http_body.h"
 #include "json.h"
+#include "text.h"
 
 #include <algorithm>
 #include <filesystem>
 #include <system_error>
+#include <utility>
+
+// keeping a data set up to date with its GitHub repository: asking for the latest commit, downloading and
+// replacing the set, and the worker that does it.
 
 namespace p2sr::upstream {
 	namespace {
@@ -15,49 +21,58 @@ namespace p2sr::upstream {
 		constexpr const char* api_root{ "https://api.github.com/repos/" };
 		constexpr const char* raw_root{ "https://raw.githubusercontent.com/" };
 
-		// connecting, and the longest stall of a transfer.
-		constexpr std::uint32_t request_timeout_ms{ 15000 };
-
 		// far more than an upstream file, the commit or a tree answer needs.
 		constexpr std::size_t max_body{ 4 * 1024 * 1024 };
 
+		// the digits at [ at, at + count ) as a number; -1 when any isn't a digit.
+		int read_digits( const std::string& text, std::size_t at, std::size_t count ) noexcept {
+			int value = 0;
+
+			for( std::size_t index = at; index < at + count; ++index ) {
+				if( !decimal_digit( text[ index ] ) )
+					return -1;
+
+				value = value * 10 + ( text[ index ] - '0' );
+			}
+
+			return value;
+		}
+
+		bool within( int value, int minimum, int maximum ) noexcept {
+			return value >= minimum && value <= maximum;
+		}
+
 		// "2025-05-27T11:56:07Z" (GitHub's UTC dates) in unix seconds; 0 when it isn't one.
-		std::int64_t parse_utc( const std::string& text ) {
-			// the digits at [ at, at + count ) as a number; -1 when any isn't a digit.
-			const auto number = [ &text ]( std::size_t at, std::size_t count ) {
-				int value = 0;
-
-				for( std::size_t index = at; index < at + count; ++index ) {
-					if( text[ index ] < '0' || text[ index ] > '9' )
-						return -1;
-
-					value = value * 10 + ( text[ index ] - '0' );
-				}
-
-				return value;
-			};
-
-			if( text.size( ) != 20 || text[ 4 ] != '-' || text[ 7 ] != '-' || text[ 10 ] != 'T' || text[ 13 ] != ':' ||
-			    text[ 16 ] != ':' || text[ 19 ] != 'Z' )
+		std::int64_t parse_utc( const std::string& text ) noexcept {
+			// the separators have to be where they belong.
+			constexpr char form[]{ "0000-00-00T00:00:00Z" };
+			if( text.size( ) != sizeof( form ) - 1 )
 				return 0;
 
-			const int year = number( 0, 4 ), month = number( 5, 2 ), day = number( 8, 2 ), hour = number( 11, 2 ),
-			          minute = number( 14, 2 ), second = number( 17, 2 );
-			if( year < 1970 || month < 1 || month > 12 || day < 1 || day > 31 || hour < 0 || hour > 23 || minute < 0 ||
-			    minute > 59 || second < 0 || second > 60 )
+			for( std::size_t index = 0; index < text.size( ); ++index )
+				if( form[ index ] != '0' && text[ index ] != form[ index ] )
+					return 0;
+
+			// the date.
+			const int year  = read_digits( text, 0, 4 );
+			const int month = read_digits( text, 5, 2 );
+			const int day   = read_digits( text, 8, 2 );
+			if( year < 1970 || !within( month, 1, 12 ) || !within( day, 1, 31 ) )
 				return 0;
 
-			// days since 1970-01-01 in the proleptic Gregorian calendar.
-			const int          shifted = year - ( month <= 2 ? 1 : 0 );
-			const int          era     = ( shifted >= 0 ? shifted : shifted - 399 ) / 400;
-			const int          of_era  = shifted - era * 400;
-			const int          of_year = ( 153 * ( month + ( month > 2 ? -3 : 9 ) ) + 2 ) / 5 + day - 1;
-			const int          of_400  = of_era * 365 + of_era / 4 - of_era / 100 + of_year;
-			const std::int64_t days    = static_cast< std::int64_t >( era ) * 146097 + of_400 - 719468;
+			// the time of day; a leap second is second 60.
+			const int hour   = read_digits( text, 11, 2 );
+			const int minute = read_digits( text, 14, 2 );
+			const int second = read_digits( text, 17, 2 );
+			if( !within( hour, 0, 23 ) || !within( minute, 0, 59 ) || !within( second, 0, 60 ) )
+				return 0;
 
+			const std::int64_t days = civil_days( year, static_cast< unsigned >( month ),
+			                                      static_cast< unsigned >( day ) );
 			return days * 86400 + hour * 3600 + minute * 60 + second;
 		}
 
+		// when GitHub was asked last; 0 for never.
 		std::int64_t last_check( const fs::path& state ) {
 			std::string   text;
 			json::value_t root;
@@ -68,29 +83,60 @@ namespace p2sr::upstream {
 			return json::integer( root, "checked_at" );
 		}
 
+		// asks GitHub for the repository's latest commit; false with the reason.
+		bool latest_commit( const options_t& options, const char* repo, commit_t& latest, std::string& problem ) {
+			std::string text;
+			if( !fetch( options, api_url( repo, "commits/HEAD" ), text, problem ) )
+				return false;
+
+			// the date is at commit.committer.date; whatever is missing makes the commit unreadable below.
+			json::value_t        answer;
+			const bool           parsed    = json::parse( text.data( ), text.size( ), answer );
+			const json::value_t* details   = parsed ? json::member( answer, "commit" ) : nullptr;
+			const json::value_t* committer = details ? json::member( *details, "committer" ) : nullptr;
+
+			latest.m_commit       = json::text( answer, "sha" );
+			latest.m_committed_at = committer ? parse_utc( json::text( *committer, "date" ) ) : 0;
+
+			if( !valid_commit( latest.m_commit ) || latest.m_committed_at <= 0 ) {
+				problem = "GitHub's answer about the latest upstream commit is unreadable";
+				return false;
+			}
+
+			return true;
+		}
+
 		void remove_folder( const fs::path& folder ) {
 			std::error_code error_code;
 			fs::remove_all( folder, error_code );
 		}
 	}
 
-	bool is_commit( const std::string& text ) noexcept {
-		return text.size( ) == 40 && std::all_of( text.begin( ), text.end( ), []( char character ) {
-			       return ( character >= '0' && character <= '9' ) || ( character >= 'a' && character <= 'f' );
-		       } );
+	// -- the manifest --
+
+	bool valid_commit( const std::string& text ) noexcept {
+		return text.size( ) == 40 && text.find_first_not_of( "0123456789abcdef" ) == std::string::npos;
 	}
 
 	bool read_manifest( const std::string& folder, const char* repo, commit_t& out ) {
 		out = { };
-		std::string   text;
-		json::value_t root;
+		std::string    text;
+		json::value_t  root;
+		const fs::path file = fs::u8path( folder ) / manifest_file;
 
-		if( !read_file( ( fs::u8path( folder ) / manifest_file ).u8string( ), text ) ||
-		    !json::parse( text.data( ), text.size( ), root ) || json::text( root, "upstream" ) != ( repo ? repo : "" ) )
+		if( !read_file( file.u8string( ), text ) || !json::parse( text.data( ), text.size( ), root ) )
 			return false;
 
-		commit_t read{ json::text( root, "commit" ), json::integer( root, "committed_at" ) };
-		if( !is_commit( read.m_commit ) || read.m_committed_at <= 0 )
+		// is it this repository's?
+		if( json::text( root, "upstream" ) != ( repo ? repo : "" ) )
+			return false;
+
+		// a commit without its date can't be compared, so it needs both.
+		commit_t read;
+		read.m_commit       = json::text( root, "commit" );
+		read.m_committed_at = json::integer( root, "committed_at" );
+
+		if( !valid_commit( read.m_commit ) || read.m_committed_at <= 0 )
 			return false;
 
 		out = std::move( read );
@@ -104,6 +150,8 @@ namespace p2sr::upstream {
 		       "\",\n  \"committed_at\": " + std::to_string( commit.m_committed_at ) + "\n}\n";
 	}
 
+	// -- downloading --
+
 	bool cancelled( const options_t& options ) noexcept {
 		return options.m_cancel && options.m_cancel->load( std::memory_order_relaxed );
 	}
@@ -113,14 +161,16 @@ namespace p2sr::upstream {
 		os::http_request_t request{ };
 		request.m_url          = url.c_str( );
 		request.m_user_agent   = options.m_user_agent ? options.m_user_agent : "";
-		request.m_timeout_ms   = request_timeout_ms;
+		request.m_timeout_ms   = http_timeout_ms;
 		request.m_sink         = http_body_sink;
 		request.m_sink_context = &received;
 		request.m_cancel       = options.m_cancel;
 
+		// tests answer for themselves.
 		const os::http_response_t response = options.m_fetch ? options.m_fetch( options.m_fetch_context, request )
 		                                                     : os::http_get( request );
 
+		// the limit first: it stops the transfer, which then looks like a failed one.
 		if( received.m_too_big ) {
 			problem = url + ": the answer is too large";
 			return false;
@@ -149,22 +199,23 @@ namespace p2sr::upstream {
 		if( path.empty( ) || path.front( ) == '/' || path.find( ".." ) != std::string::npos )
 			return false;
 
-		for( const char character : path ) {
-			const bool plain = ( character >= 'a' && character <= 'z' ) || ( character >= 'A' && character <= 'Z' ) ||
-			                   ( character >= '0' && character <= '9' ) || character == '_' || character == '-' ||
-			                   character == '.' || character == '/';
-			if( !plain )
+		for( const char character : path )
+			if( !letter_or_digit( character ) && std::string{ "_-./" }.find( character ) == std::string::npos )
 				return false;
-		}
 
 		return true;
 	}
 
+	// -- updating --
+
 	bool replace_folder( const std::string& target, const std::string& fresh, const std::string& old,
 	                     std::string& problem ) {
-		const fs::path target_path = fs::u8path( target ), fresh_path = fs::u8path( fresh ),
-		               old_path = fs::u8path( old );
+		const fs::path  target_path = fs::u8path( target );
+		const fs::path  fresh_path  = fs::u8path( fresh );
+		const fs::path  old_path    = fs::u8path( old );
 		std::error_code error_code;
+
+		// move the old folder aside.
 		remove_folder( old_path );
 
 		const bool had_target = fs::exists( target_path, error_code );
@@ -177,12 +228,13 @@ namespace p2sr::upstream {
 			}
 		}
 
+		// put the new one in its place; if that fails, the old one comes back.
 		fs::rename( fresh_path, target_path, error_code );
 
 		if( error_code ) {
 			problem = "can't move the new set into " + target + ": " + error_code.message( );
-			std::error_code restore_error;
 
+			std::error_code restore_error;
 			if( had_target )
 				fs::rename( old_path, target_path, restore_error );
 
@@ -201,6 +253,7 @@ namespace p2sr::upstream {
 		const fs::path base  = root / "base";
 		const fs::path state = root / "update.json";
 
+		// what is installed now.
 		commit_t installed;
 		read_manifest( base.u8string( ), repo, installed );
 		result.m_commit = installed.m_commit;
@@ -210,8 +263,8 @@ namespace p2sr::upstream {
 		if( checked_at > 0 && checked_at <= options.m_now && options.m_now - checked_at < update_interval )
 			return true;
 
-		// the attempt counts as the day's check even when it fails, so a
-		// network that's down isn't asked again at every start.
+		// the attempt counts as the day's check even when it fails, so a network that's down isn't asked again
+		// at every start.
 		std::error_code error_code;
 		fs::create_directories( root, error_code );
 
@@ -222,21 +275,10 @@ namespace p2sr::upstream {
 
 		result.m_checked = true;
 
-		std::string   text;
-		json::value_t commit;
-
-		if( !fetch( options, api_url( repo, "commits/HEAD" ), text, result.m_problem ) )
+		// is there a newer commit?
+		commit_t latest;
+		if( !latest_commit( options, repo, latest, result.m_problem ) )
 			return false;
-
-		const json::value_t* details =
-		    json::parse( text.data( ), text.size( ), commit ) ? json::member( commit, "commit" ) : nullptr;
-		const json::value_t* committer = details ? json::member( *details, "committer" ) : nullptr;
-
-		commit_t latest{ json::text( commit, "sha" ), committer ? parse_utc( json::text( *committer, "date" ) ) : 0 };
-		if( !is_commit( latest.m_commit ) || latest.m_committed_at <= 0 ) {
-			result.m_problem = "GitHub's answer about the latest upstream commit is unreadable";
-			return false;
-		}
 
 		if( latest.m_commit == installed.m_commit || latest.m_committed_at <= installed.m_committed_at )
 			return true;
@@ -247,13 +289,18 @@ namespace p2sr::upstream {
 		remove_folder( staging );
 		remove_folder( fresh );
 		fs::create_directories( staging, error_code );
-		const bool ok = convert( options, latest, staging.u8string( ), fresh.u8string( ), result.m_problem ) &&
-		                replace_folder( base.u8string( ), fresh.u8string( ), ( root / "base.old" ).u8string( ),
-		                                result.m_problem );
+
+		bool replaced = convert( options, latest, staging.u8string( ), fresh.u8string( ), result.m_problem );
+		if( replaced ) {
+			const fs::path old = root / "base.old";
+			replaced = replace_folder( base.u8string( ), fresh.u8string( ), old.u8string( ), result.m_problem );
+		}
+
+		// whatever happened, leave nothing half-done.
 		remove_folder( staging );
 		remove_folder( fresh );
 
-		if( !ok )
+		if( !replaced )
 			return false;
 
 		result.m_updated = true;
@@ -261,6 +308,8 @@ namespace p2sr::upstream {
 
 		return true;
 	}
+
+	// -- the worker --
 
 	Installer::~Installer( ) {
 		stop( );
@@ -277,6 +326,7 @@ namespace p2sr::upstream {
 		m_user_data     = user_data ? user_data : "";
 		m_update_result = { };
 
+		// the worker keeps its own copy of the options.
 		m_update_asked = update != nullptr && update_fn != nullptr;
 		if( m_update_asked ) {
 			m_update              = *update;
@@ -286,14 +336,7 @@ namespace p2sr::upstream {
 		}
 
 		try {
-			m_thread = std::thread( [ this, install, update_fn ] {
-				install( m_shipped.c_str( ), m_user_data.c_str( ), m_result );
-
-				if( m_update_asked )
-					update_fn( m_user_data.c_str( ), m_update, m_update_result );
-
-				m_done.store( true, std::memory_order_release );
-			} );
+			m_thread = std::thread( &Installer::run, this, install, update_fn );
 		} catch( const std::system_error& ) {
 			m_result           = { };
 			m_result.m_problem = "the base set couldn't be installed: no worker thread";
@@ -303,6 +346,15 @@ namespace p2sr::upstream {
 		}
 
 		return true;
+	}
+
+	void Installer::run( install_fn_t install, update_fn_t update_fn ) {
+		install( m_shipped.c_str( ), m_user_data.c_str( ), m_result );
+
+		if( m_update_asked )
+			update_fn( m_user_data.c_str( ), m_update, m_update_result );
+
+		m_done.store( true, std::memory_order_release );
 	}
 
 	void Installer::stop( ) {

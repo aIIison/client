@@ -1,5 +1,6 @@
 #include "load_hooks.h"
 
+#include "callback.h"
 #include "engine_signatures.h"
 #include "frontend_interface.h"
 #include "interfaces/engine.h"
@@ -23,10 +24,11 @@ namespace p2sr {
 			return false;
 
 		remove( );
+
 		m_events  = &events;
 		m_problem = nullptr;
 
-		return events.add_listener< frame_event_t >( &on_frame, this );
+		return events.add_listener< frame_event_t >( member_callback< &LoadHooks::on_frame >, this );
 	}
 
 	void LoadHooks::remove( ) {
@@ -34,6 +36,8 @@ namespace p2sr {
 			m_events->remove_listeners( this );
 
 		m_events = nullptr;
+
+		// the hooks come out in the reverse order.
 		m_progress.remove( );
 		m_finished.remove( );
 		m_started.remove( );
@@ -45,8 +49,10 @@ namespace p2sr {
 	}
 
 	bool LoadHooks::add_listener( const load_listener_t& listener ) noexcept {
-		if( m_listener_count >= max_listeners ||
-		    ( !listener.m_started && !listener.m_progress && !listener.m_finished ) )
+		if( m_listener_count >= max_listeners )
+			return false;
+
+		if( !listener.m_started && !listener.m_progress && !listener.m_finished )
 			return false;
 
 		m_listeners[ m_listener_count++ ] = listener;
@@ -54,6 +60,7 @@ namespace p2sr {
 	}
 
 	void LoadHooks::remove_listener( void* context ) noexcept {
+		// move the ones that stay together.
 		std::size_t kept = 0;
 
 		for( std::size_t index = 0; index < m_listener_count; ++index ) {
@@ -64,9 +71,9 @@ namespace p2sr {
 		m_listener_count = kept;
 	}
 
-	// the engine's VEngineVGui001 is one object with one vtable, so each
-	// method has one slot to swap.
+	// the engine's VEngineVGui001 is one object, so each method has one slot.
 	bool LoadHooks::hook( ) noexcept {
+		// the engine's object with the three methods.
 		auto* engine_vgui =
 		    frontend::find_interface< sdk::IEngineVGui >( game::portal2_engine_signatures( ).engine_module );
 		if( !engine_vgui ) {
@@ -74,6 +81,7 @@ namespace p2sr {
 			return false;
 		}
 
+		// all three or none. the hooks find this object through m_instance, so that comes first.
 		m_instance = this;
 
 		if( !m_started.install( engine_vgui->OnLevelLoadingStartedSlot( ),
@@ -94,18 +102,18 @@ namespace p2sr {
 		return true;
 	}
 
-	// once: the engine is up by the first frame.
-	void LoadHooks::on_frame( void* context, const frame_event_t& ) {
-		auto* hooks = static_cast< LoadHooks* >( context );
-		hooks->m_events->remove_listener< frame_event_t >( &on_frame, context );
-		hooks->m_hooked = hooks->hook( );
+	// the engine is there by the first frame, so one is enough.
+	void LoadHooks::on_frame( const frame_event_t& ) {
+		m_events->remove_listener< frame_event_t >( member_callback< &LoadHooks::on_frame >, this );
+		m_hooked = hook( );
 	}
 
-	// the listeners see the start before the engine's GameUI opens its
-	// loading dialog for it.
+	// the listeners hear of the start first, before the engine opens its loading dialog.
 	void P2SR_THISCALL_HOOK LoadHooks::OnLevelLoadingStarted( void* self P2SR_EDX, const char* level,
 	                                                          bool local_server ) {
 		LoadHooks* hooks = m_instance;
+
+		// the listeners first.
 		if( hooks ) {
 			hooks->m_loading = true;
 
@@ -116,12 +124,15 @@ namespace p2sr {
 			}
 		}
 
+		// then the engine.
 		const auto original = hooks ? hooks->m_started.previous< started_fn_t >( ) : nullptr;
 		if( original )
 			original( self, level, local_server );
 	}
 
+	// of the end they hear last, once the engine has closed it.
 	void P2SR_THISCALL_HOOK LoadHooks::OnLevelLoadingFinished( void* self P2SR_EDX ) {
+		// the engine first.
 		LoadHooks* hooks    = m_instance;
 		const auto original = hooks ? hooks->m_finished.previous< finished_fn_t >( ) : nullptr;
 		if( original )
@@ -130,6 +141,7 @@ namespace p2sr {
 		if( !hooks )
 			return;
 
+		// then the listeners.
 		hooks->m_loading = false;
 
 		for( std::size_t index = 0; index < hooks->m_listener_count; ++index ) {
@@ -139,8 +151,7 @@ namespace p2sr {
 		}
 	}
 
-	// the listeners see the stage first, so the repaint the engine may do
-	// for it already shows it.
+	// the listeners hear of the stage first, so it already shows when the engine repaints for it.
 	void P2SR_THISCALL_HOOK LoadHooks::UpdateProgressBar( void* self P2SR_EDX, std::int32_t stage ) {
 		LoadHooks* hooks    = m_instance;
 		const auto original = hooks ? hooks->m_progress.previous< progress_fn_t >( ) : nullptr;

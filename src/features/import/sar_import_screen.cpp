@@ -96,6 +96,8 @@ namespace p2sr::sar_import {
 			std::string result = marked( cut, query );
 			while( result.size( ) >= size && !cut.empty( ) ) {
 				std::size_t length = cut.size( ) * 3 / 4;
+
+				// cut to three quarters, back to a whole character, and mark again.
 				while( length > 0 && ( static_cast< unsigned char >( cut[ length ] ) & 0xC0 ) == 0x80 )
 					--length;
 
@@ -123,6 +125,7 @@ namespace p2sr::sar_import {
 		m_sources = sources;
 		Ui& ui    = *m_sources.m_ui;
 
+		// the model, then the screen with it.
 		m_model = ui.create_model( model_name );
 		if( m_model == invalid_model )
 			return false;
@@ -137,16 +140,59 @@ namespace p2sr::sar_import {
 		bind.list( name, line_fields, lines.m_lines.data( ), lines.m_count );
 	}
 
+	// the section an event names in its first argument.
+	bool SarImportScreen::event_section( const char* const* arguments, std::size_t count, section_t& section ) {
+		std::int32_t number{ };
+		if( !argument_number( arguments, count, number ) || number < 0 ||
+		    static_cast< std::size_t >( number ) >= section_count )
+			return false;
+
+		section = static_cast< section_t >( number );
+		return true;
+	}
+
+	void SarImportScreen::toggle_line_event( void* context, const char* const* arguments, std::size_t count ) {
+		section_t    section{ };
+		std::int32_t index{ };
+
+		if( event_section( arguments, count, section ) && argument_number( arguments, count, index, 1 ) )
+			static_cast< SarImportScreen* >( context )->toggle_line( section, index );
+	}
+
+	void SarImportScreen::fold_event( void* context, const char* const* arguments, std::size_t count ) {
+		section_t section{ };
+
+		if( event_section( arguments, count, section ) )
+			static_cast< SarImportScreen* >( context )->fold_section( section );
+	}
+
+	void SarImportScreen::fold_line_event( void* context, const char* const* arguments, std::size_t count ) {
+		section_t    section{ };
+		std::int32_t index{ };
+
+		if( event_section( arguments, count, section ) && argument_number( arguments, count, index, 1 ) )
+			static_cast< SarImportScreen* >( context )->fold_line( section, index );
+	}
+
+	void SarImportScreen::search_event( void* context, const char* const* arguments, std::size_t count ) {
+		static_cast< SarImportScreen* >( context )->search( count > 0 ? arguments[ 0 ] : "" );
+	}
+
 	bool SarImportScreen::bind_model( ) {
 		model_binder_t bind{ *m_sources.m_ui, m_model, this };
+
+		// the lists.
 		bind_lines( bind, "notes", m_notes, 8 );
 
+		// every section, its matches marked for the search.
 		for( std::size_t section = 0; section < section_count; ++section ) {
 			m_sections[ section ].m_index = static_cast< std::int32_t >( section );
 			bind_lines( bind, list_names[ section ], m_lists[ section ], max_lines );
 		}
 
 		bind.list( "sections", section_fields, m_sections.data( ), m_section_rows );
+
+		// the rest of what is bound.
 		bind.value( "empty", m_empty );
 		bind.value( "found", m_found );
 		bind.value( "can_pick", m_can_pick );
@@ -160,29 +206,10 @@ namespace p2sr::sar_import {
 	}
 
 	void SarImportScreen::bind_events( model_binder_t& bind ) {
-		bind.event( "toggle_line", []( void* context, const char* const* arguments, std::size_t count ) {
-			std::int32_t section{ };
-			std::int32_t index{ };
-			if( argument_number( arguments, count, section ) && argument_number( arguments, count, index, 1 ) &&
-			    section >= 0 && static_cast< std::size_t >( section ) < section_count )
-				static_cast< SarImportScreen* >( context )->toggle_line( static_cast< section_t >( section ), index );
-		} );
-		bind.event( "fold", []( void* context, const char* const* arguments, std::size_t count ) {
-			std::int32_t section{ };
-			if( argument_number( arguments, count, section ) && section >= 0 &&
-			    static_cast< std::size_t >( section ) < section_count )
-				static_cast< SarImportScreen* >( context )->fold_section( static_cast< section_t >( section ) );
-		} );
-		bind.event( "fold_line", []( void* context, const char* const* arguments, std::size_t count ) {
-			std::int32_t section{ };
-			std::int32_t index{ };
-			if( argument_number( arguments, count, section ) && argument_number( arguments, count, index, 1 ) &&
-			    section >= 0 && static_cast< std::size_t >( section ) < section_count )
-				static_cast< SarImportScreen* >( context )->fold_line( static_cast< section_t >( section ), index );
-		} );
-		bind.event( "search", []( void* context, const char* const* arguments, std::size_t count ) {
-			static_cast< SarImportScreen* >( context )->search( count > 0 ? arguments[ 0 ] : "" );
-		} );
+		bind.event( "toggle_line", &toggle_line_event );
+		bind.event( "fold", &fold_event );
+		bind.event( "fold_line", &fold_line_event );
+		bind.event( "search", &search_event );
 		bind.event< &SarImportScreen::search_key >( "search_key" );
 		bind.event< &SarImportScreen::pick >( "pick" );
 		bind.event< &SarImportScreen::apply >( "apply" );
@@ -210,6 +237,7 @@ namespace p2sr::sar_import {
 		if( !m_installed )
 			return false;
 
+		// a fresh review of the files as they are now.
 		m_files        = m_sources.m_find ? m_sources.m_find( m_sources.m_context ) : std::vector< cfg_file_t >{ };
 		m_problem[ 0 ] = '\0';
 		m_query[ 0 ]   = '\0';
@@ -221,6 +249,7 @@ namespace p2sr::sar_import {
 		if( m_open )
 			return true;
 
+		// already up: it only needs the new plan.
 		m_open = show_screen( *m_sources.m_ui, m_sources.m_events, screen_id, &on_frame, this );
 		return m_open;
 	}
@@ -261,6 +290,7 @@ namespace p2sr::sar_import {
 	}
 
 	bool SarImportScreen::apply( ) {
+		// what is chosen, applied.
 		const plan_t plan = chosen( );
 		if( plan.empty( ) || !m_sources.m_apply )
 			return false;
@@ -275,6 +305,7 @@ namespace p2sr::sar_import {
 			return false;
 		}
 
+		// say what went in, and the first refusal.
 		std::string text = "SAR setup imported: " + count_text( result.m_binds, "key bind", "key binds" ) + ", " +
 		                   count_text( result.m_settings, "setting", "settings" ) + ", " +
 		                   count_text( result.m_actions, "custom action", "custom actions" ) + ".";
@@ -307,6 +338,7 @@ namespace p2sr::sar_import {
 			return;
 		}
 
+		// the switch leaves a change out or takes it back in.
 		const entry_t& entry = entries[ static_cast< std::size_t >( index ) ];
 		if( entry.m_id.empty( ) )
 			return;
@@ -424,6 +456,7 @@ namespace p2sr::sar_import {
 	void SarImportScreen::run_search( ) {
 		const std::string query = lowercase( trim( m_query ) );
 
+		// which entries have the query in them.
 		for( std::size_t section = 0; section < section_count; ++section ) {
 			std::vector< entry_t >& entries = m_entries[ section ];
 			std::size_t             hits    = 0;
@@ -492,6 +525,8 @@ namespace p2sr::sar_import {
 				continue;
 
 			const std::size_t count = std::min< std::size_t >( m_entries[ section ].size( ), max_lines );
+
+			// the heading, then its shown lines.
 			for( std::size_t index = 0; index < count; ++index ) {
 				if( line_shown( section, index ) )
 					out.push_back( { static_cast< std::int32_t >( section ), static_cast< std::int32_t >( index ) } );
@@ -517,12 +552,14 @@ namespace p2sr::sar_import {
 		// a place that went away (folded, searched out): its section's heading.
 		std::int32_t at = -1;
 
+		// find the cursor, preferring its line over its heading.
 		for( std::size_t index = 0; index < all.size( ); ++index ) {
 			if( all[ index ].m_section == m_cursor.m_section &&
 			    ( all[ index ].m_line == m_cursor.m_line || ( at < 0 && all[ index ].m_line < 0 ) ) )
 				at = static_cast< std::int32_t >( index );
 		}
 
+		// step from there, staying in the list.
 		const std::int32_t last = static_cast< std::int32_t >( all.size( ) ) - 1;
 		m_cursor = all[ static_cast< std::size_t >( std::clamp( ( at < 0 ? 0 : at ) + step, 0, last ) ) ];
 		publish( );
@@ -536,6 +573,7 @@ namespace p2sr::sar_import {
 			return;
 		}
 
+		// what the cursor is on, and whether it is open.
 		const section_t section = static_cast< section_t >( m_cursor.m_section );
 		const bool      heading = m_cursor.m_line < 0;
 		bool            open    = heading && section_open( static_cast< std::size_t >( m_cursor.m_section ) );
@@ -552,7 +590,8 @@ namespace p2sr::sar_import {
 			return;
 		}
 
-		if( ( key == ui_key::left && !open ) || ( key == ui_key::right && open ) || ( !heading && !branch ) )
+		const bool already = ( key == ui_key::left && !open ) || ( key == ui_key::right && open );
+		if( already || ( !heading && !branch ) )
 			return;
 
 		if( heading )
@@ -565,6 +604,8 @@ namespace p2sr::sar_import {
 		auto* screen = static_cast< SarImportScreen* >( context );
 		if( !screen->m_pick || screen->m_pick->m_status.load( ) == os::pick_status_t::waiting )
 			return;
+
+		// the pick has ended: take the file or say why not.
 
 		const std::shared_ptr< const os::file_pick_t > pick = std::move( screen->m_pick );
 		screen->m_picking                                   = false;
@@ -584,6 +625,7 @@ namespace p2sr::sar_import {
 		const std::string query = lowercase( trim( m_query ) );
 		m_found                 = !searching( );
 
+		// the sections, the files' switches, the notes and the summary.
 		for( std::size_t section = 0; section < section_count; ++section )
 			publish_section( section, query );
 
@@ -610,6 +652,7 @@ namespace p2sr::sar_import {
 		const std::vector< entry_t >& entries = m_entries[ section ];
 		list_t&                       list    = m_lists[ section ];
 
+		// the lines that fit.
 		list.m_count = std::min< std::size_t >( entries.size( ), max_lines );
 		for( std::size_t index = 0; index < list.m_count; ++index )
 			publish_line( section, index, query );
@@ -624,6 +667,7 @@ namespace p2sr::sar_import {
 			std::snprintf( last.m_title, sizeof( last.m_title ), "%zu more", entries.size( ) - ( max_lines - 1 ) );
 		}
 
+		// then the heading: open, matched, focused, and its count.
 		const std::size_t hits = matches( static_cast< section_t >( section ) );
 		review_section_t& head = m_sections[ section ];
 		head.m_open            = section_open( section );
@@ -639,14 +683,15 @@ namespace p2sr::sar_import {
 	void SarImportScreen::publish_line( std::size_t section, std::size_t index, const std::string& query ) {
 		const entry_t& entry = m_entries[ section ][ index ];
 		review_line_t& line  = m_lists[ section ].m_lines[ index ];
-		line                 = { };
-		line.m_index         = static_cast< std::int32_t >( index );
-		line.m_section       = static_cast< std::int32_t >( section );
-		line.m_depth         = entry.m_depth;
-		line.m_shown         = line_shown( section, index );
-		line.m_focused       = m_keyboard && m_cursor.m_section == line.m_section && m_cursor.m_line == line.m_index;
-		line.m_switch        = !entry.m_id.empty( );
-		line.m_on            = m_left_out.count( entry.m_id ) == 0;
+
+		line           = { };
+		line.m_index   = static_cast< std::int32_t >( index );
+		line.m_section = static_cast< std::int32_t >( section );
+		line.m_depth   = entry.m_depth;
+		line.m_shown   = line_shown( section, index );
+		line.m_focused = m_keyboard && m_cursor.m_section == line.m_section && m_cursor.m_line == line.m_index;
+		line.m_switch  = !entry.m_id.empty( );
+		line.m_on      = m_left_out.count( entry.m_id ) == 0;
 
 		copy_marked( line.m_title, entry.m_title, query );
 		copy_marked( line.m_main, entry.m_main, query );
@@ -654,6 +699,7 @@ namespace p2sr::sar_import {
 		copy_marked( line.m_where, entry.m_where, query );
 		copy_text( line.m_source, entry.m_source );
 
+		// a key follows its custom action.
 		if( entry.m_action >= 0 ) {
 			const entry_t& action = entries( section_t::actions )[ static_cast< std::size_t >( entry.m_action ) ];
 			line.m_follows        = m_left_out.count( action.m_id ) != 0;
@@ -666,6 +712,7 @@ namespace p2sr::sar_import {
 		std::vector< entry_t >& files      = entries( section_t::files );
 		list_t&                 file_lines = m_lists[ static_cast< std::size_t >( section_t::files ) ];
 		for( std::size_t index = 0; index < file_lines.m_count && index < m_files.size( ); ++index ) {
+			// the file at the top of its chain decides.
 			review_line_t& line = file_lines.m_lines[ index ];
 			std::size_t    root = index;
 			while( files[ root ].m_parent >= 0 )
@@ -688,6 +735,7 @@ namespace p2sr::sar_import {
 		m_can_pick          = m_sources.m_can_pick && !m_picking;
 		std::string summary;
 
+		// what Apply would change.
 		if( !m_empty ) {
 			summary = count_text( chosen.m_binds.size( ), "key bind", "key binds" ) + middle_dot +
 			          count_text( chosen.m_settings.size( ), "setting", "settings" ) + middle_dot +
@@ -704,6 +752,7 @@ namespace p2sr::sar_import {
 			summary = "Nothing to change";
 		}
 
+		// how much of the plan is switched off.
 		const std::size_t left = m_plan.m_binds.size( ) + m_plan.m_settings.size( ) + m_plan.m_actions.size( ) +
 		                         m_plan.m_triggers.size( ) + m_plan.m_places.size( ) -
 		                         ( chosen.m_binds.size( ) + chosen.m_settings.size( ) + chosen.m_actions.size( ) +

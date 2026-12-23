@@ -11,8 +11,7 @@
 
 namespace p2sr::sdk {
 
-	// SIGNONSTATE_FULL in the public SDK's const.h: the client has the
-	// full game state and runs.
+	// SIGNONSTATE_FULL in the public SDK's const.h: the client has the full game state and runs.
 	inline constexpr int signon_state_full{ 6 };
 
 	// the engine's CBaseClient, the server's side of a connected player: above 0,
@@ -24,8 +23,8 @@ namespace p2sr::sdk {
 
 	static_assert( offsetof( CBaseClient, m_nForceWaitForTick ) == 0x204, "CBaseClient ABI changed" );
 
-	// the engine's CClientState, through GetBaseLocalClient. its fields differ
-	// per OS, so their offsets are in engine_signatures_t.
+	// the engine's CClientState, through GetBaseLocalClient. its fields differ per OS, so their offsets are in
+	// engine_signatures_t.
 	class CClientState final : public Interface {
 	public:
 		std::int32_t& command_ack( ) noexcept {
@@ -41,8 +40,8 @@ namespace p2sr::sdk {
 		}
 	};
 
-	// CEngine, only the time its Frame has added up since the last frame ran
-	// (docs/re/fixes.md, frame_complete).
+	// CEngine, but only the time its Frame has added up since the last frame ran (docs/re/fixes.md,
+	// frame_complete).
 	struct CEngine {
 		std::uint8_t m_unknown_00[ 0x18 ];
 		float        m_accumulated_time;
@@ -50,14 +49,12 @@ namespace p2sr::sdk {
 
 	static_assert( offsetof( CEngine, m_accumulated_time ) == 0x18, "CEngine ABI changed" );
 
-	// INetChannelInfo: what a net channel measures of its connection
-	// (docs/re/coop.md, "Connection quality"). the engine hands it
-	// out, never through CreateInterface. no destructor in the interface, so
-	// the slots are the same with GCC. a flow is the public SDK's
-	// FLOW_OUTGOING (0) or FLOW_INCOMING (1); every average is the engine's
-	// own, over its last packets.
+	// INetChannelInfo: what a net channel measures of its connection (docs/re/coop.md, "Connection quality"). the
+	// engine hands it out, never through CreateInterface. it has no destructor, so GCC's slots are the same. every
+	// average is the engine's own, over its last packets.
 	class INetChannelInfo final : public Interface {
 	public:
+		// the public SDK's FLOW_OUTGOING and FLOW_INCOMING.
 		static constexpr int         flow_outgoing{ 0 };
 		static constexpr int         flow_incoming{ 1 };
 		static constexpr std::size_t get_avg_latency_slot{ 10 };
@@ -79,18 +76,18 @@ namespace p2sr::sdk {
 			return call_virtual< float, int >( this, get_avg_choke_slot, flow );
 		}
 
-		// INetChannel's: who takes the channel's messages. on the server, the
-		// client the channel belongs to.
+		// INetChannel's own: who takes the channel's messages. on the server, that is the client the channel
+		// belongs to.
 		CBaseClient* GetMsgHandler( ) {
 			return call_virtual< CBaseClient* >( this,
 			                                     game::portal2_engine_signatures( ).net_channel_get_msg_handler_slot );
 		}
 	};
 
-	// VEngineClient015: screen size, client count, key bindings, level and
-	// demo state, and console commands. Portal 2 has one slot more than the Alien Swarm SDK
-	// between IsDrawingLoadingImage and GetLevelName, and one fewer again
-	// before ExecuteClientCmd (docs/re/engine_events.md).
+	// VEngineClient015: the screen's size, the players, key bindings, the level, demos and console commands.
+	//
+	// Portal 2 has one slot more than the Alien Swarm SDK between IsDrawingLoadingImage and GetLevelName, and
+	// one fewer again before ExecuteClientCmd (docs/re/engine_events.md).
 	class IVEngineClient final : public Interface {
 	public:
 		static constexpr const char* version{ "VEngineClient015" };
@@ -122,16 +119,16 @@ namespace p2sr::sdk {
 		// Linux: the mouse's counts since the last read (docs/re/raw_mouse.md).
 		static constexpr std::size_t get_mouse_delta_slot{ 161 };
 
-		// the engine's ButtonCode_t count: Key_BindingForKey answers null for a
-		// code at or past it (docs/re/engine_events.md).
+		// the engine's ButtonCode_t count: Key_BindingForKey answers null for a code at or past it
+		// (docs/re/engine_events.md).
 		static constexpr int button_code_count{ 0x2a3 };
 
 		bool Con_IsVisible( ) {
 			return call_virtual< bool >( this, con_is_visible_slot );
 		}
 
-		// fills info (player_info_size bytes, docs/re/engine_events.md); false
-		// for a player that isn't there.
+		// fills info, which is player_info_size bytes (docs/re/engine_events.md). false for a player that isn't
+		// there.
 		bool GetPlayerInfo( int player, void* info ) {
 			return call_virtual< bool, int, void* >( this, get_player_info_slot, player, info );
 		}
@@ -145,14 +142,14 @@ namespace p2sr::sdk {
 			return call_virtual< int >( this, get_local_player_slot );
 		}
 
-		// the active splitscreen slot's view angles (pitch, yaw, roll) into
-		// three floats (docs/re/engine_events.md).
+		// writes the active splitscreen slot's view angles (pitch, yaw, roll) into three floats
+		// (docs/re/engine_events.md).
 		void GetViewAngles( float* angles ) {
 			call_virtual< void, float* >( this, get_view_angles_slot, angles );
 		}
 
-		// sets the active splitscreen slot's view angles, each normalised to
-		// -180..180; NaNs are refused (docs/re/engine_events.md).
+		// sets the active splitscreen slot's view angles, each brought into -180..180. NaNs are refused
+		// (docs/re/engine_events.md).
 		void SetViewAngles( const float* angles ) {
 			call_virtual< void, const float* >( this, set_view_angles_slot, angles );
 		}
@@ -169,9 +166,8 @@ namespace p2sr::sdk {
 			return call_virtual< bool >( this, is_drawing_loading_image_slot );
 		}
 
-		// the game folder the engine runs (com_gamedir: <Portal 2>/portal2, or
-		// what -game named), where a relative demo name is recorded to
-		// (docs/re/engine_events.md).
+		// the game folder the engine runs, where a relative demo name is recorded to: com_gamedir, which is
+		// <Portal 2>/portal2 or what -game named (docs/re/engine_events.md).
 		const char* GetGameDirectory( ) {
 			return call_virtual< const char* >( this, get_game_directory_slot );
 		}
@@ -181,8 +177,8 @@ namespace p2sr::sdk {
 			return call_virtual< const char* >( this, get_level_name_short_slot );
 		}
 
-		// the channel to the server; null while not connected. a host's own
-		// is the loopback (docs/re/coop.md, "Connection quality").
+		// the channel to the server; null while not connected. a host's own is the loopback (docs/re/coop.md,
+		// "Connection quality").
 		INetChannelInfo* GetNetChannelInfo( ) {
 			return call_virtual< INetChannelInfo* >( this, get_net_channel_info_slot );
 		}
@@ -191,9 +187,8 @@ namespace p2sr::sdk {
 			return call_virtual< bool >( this, is_playing_demo_slot );
 		}
 
-		// the playing demo's tick, counted as its file counts them: the
-		// engine's tick since playback started (docs/re/demo_playback.md,
-		// "Starting a demo aligned").
+		// the playing demo's tick, counted as its file counts them: the engine's tick since playback started
+		// (docs/re/demo_playback.md, "Starting a demo aligned").
 		int GetDemoPlaybackTick( ) {
 			return call_virtual< int >( this, get_demo_playback_tick_slot );
 		}
@@ -210,8 +205,7 @@ namespace p2sr::sdk {
 			call_virtual< void, int&, int& >( this, get_screen_size_slot, width, height );
 		}
 
-		// the command bound to a key code (ButtonCode_t), the engine's own
-		// string; null when nothing is bound.
+		// the command bound to a key code (ButtonCode_t), the engine's own string; null when nothing is bound.
 		const char* Key_BindingForKey( int code ) {
 			return call_virtual< const char*, int >( this, key_binding_for_key_slot, code );
 		}
@@ -228,8 +222,8 @@ namespace p2sr::sdk {
 			call_virtual< void, const char* >( this, execute_client_cmd_slot, command );
 		}
 
-		// queues a command line for the engine's own point in the frame, as
-		// if typed into the console (docs/re/test_mode.md).
+		// queues a command line for the engine's own point in the frame, as if typed into the console
+		// (docs/re/test_mode.md).
 		void ClientCmd_Unrestricted( const char* command ) {
 			call_virtual< void, const char* >( this, client_cmd_unrestricted_slot, command );
 		}
@@ -238,9 +232,8 @@ namespace p2sr::sdk {
 			return call_virtual< int >( this, active_split_screen_slot );
 		}
 
-		// the engine acts for another split-screen player on this thread
-		// (clamped to the players there are); returns the one before
-		// (docs/re/engine_events.md).
+		// makes the engine act for another split-screen player on this thread, clamped to the players there
+		// are. returns the one before (docs/re/engine_events.md).
 		int SetActiveSplitScreenPlayerSlot( int slot ) {
 			return call_virtual< int, int >( this, set_active_split_screen_slot, slot );
 		}
@@ -248,17 +241,16 @@ namespace p2sr::sdk {
 
 	class IMaterial;
 
-	// VEngineModel016 owns model-instance transfers during ragdoll creation,
-	// and the material every model drawn next is drawn with.
+	// VEngineModel016: passes a model's instance on when a ragdoll takes its place, and sets the material every
+	// model drawn next is drawn with.
 	class IVModelRender final : public Interface {
 	public:
 		static constexpr const char* version{ "VEngineModel016" };
 		static constexpr std::size_t forced_material_override_slot{ 1 };
 		static constexpr std::size_t change_instance_slot{ 7 };
 
-		// every model drawn until it is called again with null is drawn in
-		// material, whatever its own are; type 0 is the plain override. it
-		// hands both to the studio renderer (docs/re/ghost.md).
+		// every model is drawn in material, whatever its own are, until this is called again with null. type 0
+		// is the plain override. it hands both to the studio renderer (docs/re/ghost.md).
 		void ForcedMaterialOverride( IMaterial* material, int type ) {
 			call_virtual< void, IMaterial*, int >( this, forced_material_override_slot, material, type );
 		}
@@ -272,9 +264,9 @@ namespace p2sr::sdk {
 		}
 	};
 
-	// VEngineVGui001 owns the final UI paint callback, the one SAR also hooks, the GameUI (the
-	// stock menus) and the loading screen. GCC gives its virtual destructor two slots, so the slots
-	// below are in engine_signatures_t (docs/re/frontend.md).
+	// VEngineVGui001: the last UI paint of a frame, which SAR hooks too, the GameUI (the stock menus) and the
+	// loading screen. GCC gives its virtual destructor two slots, so the slots below are in engine_signatures_t
+	// (docs/re/frontend.md).
 	class IEngineVGui final : public Interface {
 	public:
 		static constexpr const char* version{ "VEngineVGui001" };
@@ -288,34 +280,31 @@ namespace p2sr::sdk {
 			                                    type );
 		}
 
-		// the GameUI is up (the game paused for it) until gameui_hide or Esc
-		// hides it again.
+		// the GameUI is up, with the game paused for it, until gameui_hide or Esc hides it again.
 		bool IsGameUIVisible( ) {
 			return call_virtual< bool >( this, game::portal2_engine_signatures( ).engine_vgui_is_game_ui_visible_slot );
 		}
 
-		// the GameUI's activation, the first thing ShowConsole( ) does: it shows
-		// the GameUI and has the game's UI pause a level (setpause nomsg),
-		// then open its menu (docs/re/console.md).
+		// shows the GameUI and has the game's UI pause a level (setpause nomsg), then open its menu. it is the
+		// first thing ShowConsole( ) does (docs/re/console.md).
 		void ActivateGameUI( ) {
 			call_virtual< void >( this, game::portal2_engine_signatures( ).engine_vgui_activate_game_ui_slot );
 		}
 
-		// what gameui_hide runs: in a paused level it queues unpause, then
-		// hides the GameUI (docs/re/frontend.md). toggleconsole calls it
-		// right after HideConsole( ) when it closes the console.
+		// what gameui_hide runs: in a paused level it queues unpause, then hides the GameUI
+		// (docs/re/frontend.md). toggleconsole calls it right after HideConsole( ) when it closes the console.
 		void HideGameUI( ) {
 			call_virtual< void >( this, game::portal2_engine_signatures( ).engine_vgui_hide_game_ui_slot );
 		}
 
-		// ShowConsole( ) activates the GameUI (which pauses a level) and then
-		// the console panel; showconsole and toggleconsole run it.
+		// ShowConsole( ) activates the GameUI, which pauses a level, and then the console panel. showconsole
+		// and toggleconsole run it.
 		void** ShowConsoleSlot( ) noexcept {
 			return method_slot( game::portal2_engine_signatures( ).engine_vgui_show_console_slot );
 		}
 
-		// toggleconsole asks IsConsoleVisible( ) first: true, it runs
-		// HideConsole( ) and HideGameUI( ) (docs/re/console.md).
+		// toggleconsole asks IsConsoleVisible( ) first; when it is true, it runs HideConsole( ) and HideGameUI(
+		// ) (docs/re/console.md).
 		void** HideConsoleSlot( ) noexcept {
 			return method_slot( game::portal2_engine_signatures( ).engine_vgui_hide_console_slot );
 		}
@@ -324,26 +313,26 @@ namespace p2sr::sdk {
 			return method_slot( game::portal2_engine_signatures( ).engine_vgui_is_console_visible_slot );
 		}
 
-		// the loading screen's methods, which the engine calls on the main
-		// thread for every load: OnLevelLoadingStarted( const char* level,
-		// bool local_server ) from the start of the loading plaque,
-		// OnLevelLoadingFinished( ) from its end, and UpdateProgressBar( int
-		// stage ) as the load moves on.
+		// the loading screen's methods, which the engine calls on the main thread for every load.
+		//
+		// OnLevelLoadingStarted( const char* level, bool local_server ), from the start of the loading plaque.
 		void** OnLevelLoadingStartedSlot( ) noexcept {
 			return method_slot( game::portal2_engine_signatures( ).engine_vgui_load_started_slot );
 		}
 
+		// OnLevelLoadingFinished( ), from the plaque's end.
 		void** OnLevelLoadingFinishedSlot( ) noexcept {
 			return method_slot( game::portal2_engine_signatures( ).engine_vgui_load_finished_slot );
 		}
 
+		// UpdateProgressBar( int stage ), as the load moves on.
 		void** UpdateProgressBarSlot( ) noexcept {
 			return method_slot( game::portal2_engine_signatures( ).engine_vgui_update_progress_slot );
 		}
 	};
 
-	// GameConsole004 (client): the stock console panel. The engine's start-up -console path
-	// activates it directly. Its slots are in engine_signatures_t too (docs/re/console.md).
+	// GameConsole004 (client): the stock console panel. the engine's start-up path for -console activates it
+	// directly. its slots are in engine_signatures_t too (docs/re/console.md).
 	class IGameConsole final : public Interface {
 	public:
 		static constexpr const char* version{ "GameConsole004" };
@@ -361,10 +350,9 @@ namespace p2sr::sdk {
 		}
 	};
 
-	// VEngineServer022: the server side of the engine. the calls the coop
-	// channel needs (docs/re/coop.md, "The detection channel") and the
-	// guest's connection; no destructor in the interface, so the
-	// slots are the same on both compilers.
+	// VEngineServer022: the server side of the engine, the calls the coop channel needs (docs/re/coop.md, "The
+	// detection channel") and the guest's connection. it has no destructor, so the slots are the same on both
+	// compilers.
 	class IVEngineServer final : public Interface {
 	public:
 		static constexpr const char* version{ "VEngineServer022" };
@@ -374,14 +362,14 @@ namespace p2sr::sdk {
 		static constexpr std::size_t is_paused_slot{ 81 };
 		static constexpr std::size_t server_pause_slot{ 121 };
 
-		// the server's channel to a client, by client index (1-based, the
-		// player's entity index); null for one that isn't connected.
+		// the server's channel to a client, by client index (1-based, the player's entity index). null for one
+		// that isn't connected.
 		INetChannelInfo* GetPlayerNetInfo( int client ) {
 			return call_virtual< INetChannelInfo*, int >( this, get_player_net_info_slot, client );
 		}
 
-		// a client's userinfo setting as its last NET_SetConVar gave it, by
-		// client index (1-based, the player's entity index); "" when unset.
+		// a client's userinfo setting as its last NET_SetConVar gave it, by client index (1-based, the player's
+		// entity index). "" when unset.
 		const char* GetClientConVarValue( int client, const char* name ) {
 			return call_virtual< const char*, int, const char* >( this, get_client_convar_value_slot, client, name );
 		}
@@ -390,16 +378,15 @@ namespace p2sr::sdk {
 			return call_virtual< bool >( this, is_paused_slot );
 		}
 
-		// pauses or resumes the server; forced, whatever sv_pausable says.
+		// pauses or resumes the server; with force, whatever sv_pausable says.
 		void ServerPause( bool pause, bool force ) {
 			call_virtual< void, bool, bool >( this, server_pause_slot, pause, force );
 		}
 
-		// the gel of model's paintable surfaces that face normal (0.9 or
-		// more along it) inside the ball of radius around position, one
-		// paint power per texel (0 bounce, 2 speed, 3 portal, 4 none) into
-		// colors, which it empties first and grows with the engine's
-		// allocator (docs/re/paint.md). nothing without a paint map.
+		// reads the gel on model's paintable surfaces inside the ball of radius around position, where they face normal
+		// (0.9 or more along it), one paint power per texel into colors: 0 bounce, 2 speed, 3 portal, 4 none. colors is
+		// emptied first and grows with the engine's allocator. a map without a paint map gives nothing
+		// (docs/re/paint.md).
 		void SphereTracePaintSurface( const void* model, const vector_t& position, const vector_t& normal, float radius,
 		                              CUtlVector< std::uint8_t >& colors ) {
 			call_virtual< void, const void*, const vector_t&, const vector_t&, float, CUtlVector< std::uint8_t >& >(
@@ -407,9 +394,8 @@ namespace p2sr::sdk {
 			    normal, radius, colors );
 		}
 
-		// sends the client a console command line through its reliable
-		// stream. a varargs member, so cdecl with this first on both
-		// compilers; the line always goes through "%s".
+		// sends the client a console command line through its reliable stream. a varargs member, so it is cdecl
+		// with this first on both compilers, and the line always goes through "%s".
 		void ClientCommand( void* edict, const char* line ) {
 			using function_t  = void( P2SR_CDECL* )( void*, void*, const char*, ... );
 			const auto target = method( client_command_slot ).as< function_t >( );
@@ -417,9 +403,8 @@ namespace p2sr::sdk {
 		}
 	};
 
-	// VModelInfoClient004: models by precache index. the interface has a
-	// virtual destructor, so its slots are per compiler and live in
-	// engine_signatures_t.
+	// VModelInfoClient004: models by precache index. the interface has a virtual destructor, so its slots are
+	// per compiler and live in engine_signatures_t.
 	class IVModelInfoClient final : public Interface {
 	public:
 		static constexpr const char* version{ "VModelInfoClient004" };

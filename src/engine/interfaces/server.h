@@ -14,9 +14,8 @@ namespace p2sr::sdk {
 	struct datamap_t;
 	struct edict_t;
 
-	// the server's CGlobalVars, as the public Alien Swarm SDK lays it out
-	// (globalvars_base.h, edict.h). Portal 2 reads tickcount at 0x18 and
-	// pEdicts at 0x58 itself, which pins the layout (docs/re/engine_events.md).
+	// the server's CGlobalVars, as the public Alien Swarm SDK lays it out (globalvars_base.h, edict.h). Portal
+	// 2 itself reads tickcount at 0x18 and pEdicts at 0x58, which pins the layout (docs/re/engine_events.md).
 	struct CGlobalVars {
 		float        realtime;
 		std::int32_t framecount;
@@ -53,12 +52,11 @@ namespace p2sr::sdk {
 	static_assert( offsetof( CGlobalVars, mapname ) == 0x3c, "CGlobalVars ABI changed" );
 	static_assert( offsetof( CGlobalVars, pEdicts ) == 0x58, "CGlobalVars ABI changed" );
 
-	// CUserCmd, the public SDK's layout (usercmd.h) with Portal 2's own
-	// fields after it. Portal 2's CPlayerInfo::GetLastUserCommand copies the
-	// first fields from the same offsets (docs/re/engine_events.md), the
-	// server's ProcessUsercmds steps its commands by 0x60 bytes and its
-	// ReadUsercmd fills the rest (docs/re/input_hud.md, "Supplying a
-	// player's commands").
+	// CUserCmd, the public SDK's layout (usercmd.h) with Portal 2's own fields after it.
+	//
+	// CPlayerInfo::GetLastUserCommand copies the first fields from the same offsets (docs/re/engine_events.md),
+	// the server's ProcessUsercmds steps its commands by 0x60 bytes, and its ReadUsercmd fills the rest
+	// (docs/re/input_hud.md, "Supplying a player's commands").
 	struct CUserCmd {
 		void*         m_vmt;
 		std::int32_t  command_number;
@@ -92,8 +90,8 @@ namespace p2sr::sdk {
 	static_assert( offsetof( CUserCmd, m_used ) == 0x3e, "CUserCmd ABI changed" );
 	static_assert( sizeof( CUserCmd ) == 0x60, "CUserCmd ABI changed" );
 
-	// one packet of commands waiting for the player's PhysicsSimulate (the
-	// public SDK's player.h; docs/re/coop_spawn.md).
+	// one packet of commands waiting for the player's PhysicsSimulate (the public SDK's player.h;
+	// docs/re/coop_spawn.md).
 	struct CCommandContext {
 		CUtlVector< CUserCmd > cmds;
 		std::int32_t           numcmds;
@@ -106,8 +104,8 @@ namespace p2sr::sdk {
 	static_assert( offsetof( CCommandContext, dropped_packets ) == 0x1c, "CCommandContext ABI changed" );
 	static_assert( sizeof( CCommandContext ) == 0x24, "CCommandContext ABI changed" );
 
-	// a server entity. GCC lays the class out differently, so every field and
-	// slot is in engine_signatures_t; the accessors have the fields' names.
+	// a server entity. GCC lays the class out differently, so every field and slot is in engine_signatures_t.
+	// the accessors have the fields' names.
 	class CBaseEntity : public Interface {
 	public:
 		const char* m_iClassname( ) noexcept {
@@ -156,7 +154,7 @@ namespace p2sr::sdk {
 			    this, game::portal2_engine_signatures( ).base_entity_get_data_desc_map_slot );
 		}
 
-		// null pointers keep that part.
+		// a null pointer leaves that part as it is.
 		void Teleport( const vector_t* origin, const vector_t* angles, const vector_t* velocity,
 		               bool slow_high_accuracy ) {
 			call_virtual< void, const vector_t*, const vector_t*, const vector_t*, bool >(
@@ -242,19 +240,22 @@ namespace p2sr::sdk {
 	static_assert( offsetof( edict_t, m_pUnk ) == 0x0c, "edict_t ABI changed" );
 	static_assert( sizeof( edict_t ) == 0x10, "edict_t ABI changed" );
 
-	// m_fStateFlags bits (edict.h): the edict is free, or it belongs to a whole
-	// server entity and not only a networkable.
+	// m_fStateFlags bits (edict.h): the edict is free, or it belongs to a whole server entity and not only a
+	// networkable.
 	inline constexpr std::uint32_t edict_free_flag{ 1u << 1 };
 	inline constexpr std::uint32_t edict_full_flag{ 1u << 2 };
 
-	// the entity in one edict: null for an index out of range, a free edict
-	// or one without an entity. only while the server runs.
+	// the entity in one edict: null for an index out of range, a free edict or one without an entity. only
+	// while the server runs.
 	inline CBaseEntity* edict_entity( const CGlobalVars& globals, std::int32_t index ) noexcept {
 		if( !globals.pEdicts || index < 0 || index >= globals.maxEntities )
 			return nullptr;
 
 		const edict_t& edict = globals.pEdicts[ index ];
-		return edict.m_fStateFlags & edict_free_flag || !edict.m_pUnk ? nullptr : edict.m_pUnk->GetBaseEntity( );
+		if( edict.m_fStateFlags & edict_free_flag || !edict.m_pUnk )
+			return nullptr;
+
+		return edict.m_pUnk->GetBaseEntity( );
 	}
 
 	// what the server networks of an entity; only its edict (m_pPev).
@@ -265,9 +266,8 @@ namespace p2sr::sdk {
 
 	static_assert( offsetof( CServerNetworkProperty, m_pPev ) == 0x0c, "CServerNetworkProperty ABI changed" );
 
-	// the server's entity list (the public SDK's entitylist_base.h;
-	// docs/re/server_fixes.md): an entity handle is a slot in its low 16 bits
-	// and that slot's serial number above them.
+	// the server's entity list (the public SDK's entitylist_base.h; docs/re/server_fixes.md). an entity handle
+	// is a slot in its low 16 bits, and that slot's serial number above them.
 	inline constexpr std::int32_t  entity_slot_count{ 0x2000 };
 	inline constexpr std::uint32_t entity_handle_slot_mask{ 0xffff };
 	inline constexpr std::uint32_t invalid_entity_handle{ 0xffffffffu };
@@ -292,6 +292,7 @@ namespace p2sr::sdk {
 				return nullptr;
 
 			const CEntInfo& info = m_EntPtrArray[ slot ];
+
 			return static_cast< std::uint32_t >( info.m_SerialNumber ) == handle >> 16 ? info.m_pEntity : nullptr;
 		}
 	};
@@ -311,9 +312,8 @@ namespace p2sr::sdk {
 		static constexpr std::size_t level_init_slot{ 2 };
 		static constexpr std::size_t game_frame_slot{ 4 };
 
-		// LevelInit( map, entities, old level, landmark, load game,
-		// background): parses the map's entities and runs the game systems'
-		// level init (docs/re/engine_events.md).
+		// LevelInit( map, entities, old level, landmark, load game, background ): parses the map's entities and
+		// runs the game systems' level init (docs/re/engine_events.md).
 		void** LevelInitSlot( ) noexcept {
 			return method_slot( level_init_slot );
 		}
@@ -352,8 +352,8 @@ namespace p2sr::sdk {
 		tick_type      = 17,
 	};
 
-	// variant_t, the value an entity input carries: a 12-byte union, an
-	// entity handle and the field type (the public SDK's variant_t.h).
+	// variant_t, the value an entity input carries: a 12-byte union, an entity handle and the field type (the
+	// public SDK's variant_t.h).
 	struct variant_t {
 		union {
 			bool         bVal;

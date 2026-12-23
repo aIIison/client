@@ -8,8 +8,8 @@
 
 namespace p2sr::sdk {
 
-	// IMatchEventsSubscription (matchmaking): the match events a sink hears of. The game calls the
-	// sink's one slot, OnEvent( event ), on the game thread with an event it deletes afterwards.
+	// IMatchEventsSubscription (matchmaking): the match events a sink hears of. the game calls the sink's one
+	// slot, OnEvent( event ), on the game thread, and deletes the event afterwards.
 	class IMatchEventsSubscription final : public Interface {
 	public:
 		static constexpr std::size_t subscribe_slot{ 0 };
@@ -24,8 +24,8 @@ namespace p2sr::sdk {
 		}
 	};
 
-	// IMatchSession (matchmaking): one session of the match framework. Its system data says whether
-	// this game hosts or joins; its settings say which map and mode it plays.
+	// IMatchSession (matchmaking): one session of the match framework. its system data says whether this game
+	// hosts or joins, and its settings say which map and mode it plays.
 	class IMatchSession final : public Interface {
 	public:
 		static constexpr std::size_t system_data_slot{ 0 };
@@ -54,15 +54,14 @@ namespace p2sr::sdk {
 		}
 	};
 
-	// one value of the match title's player data: which of a player's data blocks holds it, its size
-	// in bits (9 is a single bit) and its offset (a single bit's in bits, else in bytes).
+	// one value of the match title's player data.
 	struct TitleDataFieldsDescription_t {
 		static constexpr std::int32_t single_bit{ 9 };
 
 		const char*  m_szFieldName;
-		std::int32_t m_iTitleDataBlock;
-		std::int32_t m_eDataType;
-		std::int32_t m_numBytesOffset;
+		std::int32_t m_iTitleDataBlock;  // which of a player's data blocks holds it
+		std::int32_t m_eDataType;        // its size in bits; 9 is a single bit
+		std::int32_t m_numBytesOffset;   // in bits for a single bit, otherwise in bytes
 	};
 
 	// IMatchTitle (matchmaking): what the game tells the match framework about itself.
@@ -82,7 +81,7 @@ namespace p2sr::sdk {
 		static constexpr std::size_t  title_data_slot{ 5 };
 		static constexpr std::int32_t title_data_blocks{ 3 };
 
-		// one block of the player's title data; null outside title_data_blocks.
+		// one block of the player's title data; null for a block outside title_data_blocks.
 		const std::uint8_t* GetPlayerTitleData( std::int32_t block ) {
 			return call_virtual< const std::uint8_t*, std::int32_t >( this, title_data_slot, block );
 		}
@@ -109,8 +108,8 @@ namespace p2sr::sdk {
 		}
 	};
 
-	// MATCHFRAMEWORK_001 (matchmaking): the game's match framework, which holds one session at a
-	// time. Creating and matching copy the settings they are given.
+	// MATCHFRAMEWORK_001 (matchmaking): the game's match framework, which holds one session at a time. creating
+	// and matching copy the settings they are given.
 	class IMatchFramework final : public Interface {
 	public:
 		static constexpr const char* version{ "MATCHFRAMEWORK_001" };
@@ -142,7 +141,7 @@ namespace p2sr::sdk {
 			call_virtual< void, KeyValues* >( this, create_session_slot, settings );
 		}
 
-		// joins the session the settings name; it closes any session first.
+		// joins the session the settings name, after closing any session there is.
 		void MatchSession( KeyValues* settings ) {
 			call_virtual< void, KeyValues* >( this, match_session_slot, settings );
 		}

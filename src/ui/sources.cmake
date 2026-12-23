@@ -8,6 +8,9 @@ list(APPEND P2SR_LIBRARY_SOURCES
   src/ui/render/avatar_cache.cpp
   src/ui/render/ui_fonts.cpp
   src/ui/render/render_d3d9.cpp
+  src/ui/render/render_backdrop.cpp
+  src/ui/render/render_layers.cpp
+  src/ui/render/render_world.cpp
   src/ui/render/world_labels.cpp
   src/ui/ui.cpp
   src/ui/ui_backend.cpp

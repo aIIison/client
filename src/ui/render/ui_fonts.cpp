@@ -3,6 +3,7 @@
 #include "text.h"
 #include "ui_backend.h"
 
+#include <algorithm>
 #include <cstdio>
 #include <cstdlib>
 #include <string>
@@ -44,23 +45,60 @@ namespace p2sr {
 		    nullptr,
 		};
 
+		// characters from m_first to m_last, both included.
+		struct character_range_t {
+			std::uint32_t m_first;
+			std::uint32_t m_last;
+		};
+
+		// Latin, Greek, Cyrillic, punctuation and symbols: the theme's fonts have them.
+		constexpr character_range_t theme_ranges[]{
+		    { 0x0000, 0x052F },
+		    { 0x1D00, 0x2BFF },
+		    { 0x2C60, 0x2C7F },
+		    { 0xA640, 0xA7FF },
+		};
+
+		constexpr character_range_t hangul_ranges[]{
+		    { 0x1100, 0x11FF },
+		    { 0x3130, 0x318F },
+		    { 0xA960, 0xA97F },
+		    { 0xAC00, 0xD7FF },
+		};
+
+		constexpr character_range_t cjk_ranges[]{
+		    { 0x2E80, 0x9FFF }, { 0xF900, 0xFAFF }, { 0xFE30, 0xFE4F }, { 0xFF00, 0xFFEF }, { 0x20000, 0x31FFF },
+		};
+
+		// surrogates, private use, specials, emoji and other pictographs: no font is looked for.
+		constexpr character_range_t skipped_ranges[]{
+		    { 0xD800, 0xF8FF },
+		    { 0xFFF0, 0xFFFFFFFF },
+		};
+
+		template < std::size_t count >
+		bool in_ranges( std::uint32_t character, const character_range_t ( &ranges )[ count ] ) noexcept {
+			for( const character_range_t& range : ranges ) {
+				if( character >= range.m_first && character <= range.m_last )
+					return true;
+			}
+
+			return false;
+		}
+
+		// the script a fallback face is needed for; 0 for none. the first match
+		// counts, since some ranges lie inside later ones.
 		std::uint32_t script_of( std::uint32_t character ) noexcept {
-			// Latin, Greek, Cyrillic, punctuation and symbols: the theme's fonts.
-			if( character < 0x0530 || ( character >= 0x1D00 && character < 0x2C00 ) ||
-			    ( character >= 0x2C60 && character < 0x2C80 ) || ( character >= 0xA640 && character < 0xA800 ) )
+			if( in_ranges( character, theme_ranges ) )
 				return 0;
 
-			if( ( character >= 0x1100 && character < 0x1200 ) || ( character >= 0x3130 && character < 0x3190 ) ||
-			    ( character >= 0xA960 && character < 0xA980 ) || ( character >= 0xAC00 && character < 0xD800 ) )
+			if( in_ranges( character, hangul_ranges ) )
 				return font_script_hangul;
 
-			if( ( character >= 0x2E80 && character < 0xA000 ) || ( character >= 0xF900 && character < 0xFB00 ) ||
-			    ( character >= 0xFE30 && character < 0xFE50 ) || ( character >= 0xFF00 && character < 0xFFF0 ) ||
-			    ( character >= 0x20000 && character < 0x32000 ) )
+			if( in_ranges( character, cjk_ranges ) )
 				return font_script_cjk;
 
-			// surrogates, private use, specials, emoji and other pictographs.
-			if( ( character >= 0xD800 && character < 0xF900 ) || character >= 0xFFF0 )
+			if( in_ranges( character, skipped_ranges ) )
 				return 0;
 
 			return font_script_other;
@@ -75,11 +113,14 @@ namespace p2sr {
 			return true;
 		}
 
+		// the first of the candidates this computer has; empty for none.
 		std::string first_font( const char* const* candidates ) {
 			const char* windows = std::getenv( "WINDIR" );
 
 			for( ; *candidates; ++candidates ) {
 				std::string path = *candidates;
+
+				// %WINDIR%, whichever drive Windows is on.
 				if( path[ 0 ] == '%' ) {
 					if( !windows || !windows[ 0 ] )
 						continue;
@@ -94,8 +135,8 @@ namespace p2sr {
 			return { };
 		}
 
-		std::uint32_t              g_tried{ };
-		std::vector< std::string > g_loaded;  // one file may serve two scripts
+		std::uint32_t              g_tried{ };  // the scripts looked for already
+		std::vector< std::string > g_loaded;    // one file may serve two scripts
 	}
 
 	std::uint32_t missing_font_scripts( const char* text ) noexcept {
@@ -104,8 +145,9 @@ namespace p2sr {
 		if( !text )
 			return scripts;
 
-		for( auto                at        = reinterpret_cast< const unsigned char* >( text );
-		     const std::uint32_t character = next_character( at ); ) {
+		auto at = reinterpret_cast< const unsigned char* >( text );
+		while( const std::uint32_t character = next_character( at ) ) {
+			// broken bytes come as the replacement character.
 			if( character != 0xFFFD )
 				scripts |= script_of( character );
 		}
@@ -133,14 +175,12 @@ namespace p2sr {
 				continue;
 
 			loaded |= script;
-			bool known = false;
 
-			for( const std::string& file : g_loaded )
-				known = known || file == path;
-
-			if( known )
+			// another script brought the same file already.
+			if( std::find( g_loaded.begin( ), g_loaded.end( ), path ) != g_loaded.end( ) )
 				continue;
 
+			// the presenting thread loads it.
 			g_loaded.push_back( path );
 			ui_command_t add{ };
 			add.m_kind  = ui_command_t::kind_t::add_font;

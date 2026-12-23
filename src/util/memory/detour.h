@@ -7,12 +7,12 @@
 
 namespace p2sr {
 
-	// an inline hook: the first bytes of a function become a jump to the
-	// replacement, and a trampoline runs those bytes and jumps back, so the
-	// replacement can call the original. for functions no vtable reaches,
-	// such as a virtual every entity class shares. the caller proves with a
-	// signature that the moved bytes are whole instructions that don't
-	// depend on where they run (no relative call, jump or branch).
+	// an inline hook, for functions no vtable reaches, such as a virtual every entity class shares: the first
+	// bytes of a function become a jump to the replacement, and a trampoline runs those bytes and jumps back, so
+	// the replacement can call the original.
+
+	// the caller proves with a signature that the moved bytes are whole instructions that don't depend on where
+	// they run (no relative call, jump or branch).
 	class Detour {
 	public:
 		// the moved bytes must hold the 5-byte jump and fit the trampoline.
@@ -27,9 +27,8 @@ namespace p2sr {
 		// false, changing nothing, when the function's bytes can't be patched.
 		bool install( void* function, std::size_t prologue, void* replacement );
 
-		// restore the function. false when another tool patched it after us:
-		// then its bytes stay as they are and the trampoline stays allocated,
-		// because the other tool's hook may still call through ours.
+		// restore the function. false when another tool patched it after us: then its bytes stay as they are, and
+		// so does the trampoline.
 		bool remove( );
 
 		bool installed( ) const noexcept {
@@ -46,5 +45,4 @@ namespace p2sr {
 		std::uint8_t* m_trampoline{ };
 		std::size_t   m_trampoline_size{ };
 	};
-
 }

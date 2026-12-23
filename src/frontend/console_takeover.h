@@ -10,54 +10,38 @@
 
 namespace p2sr {
 
-	// console_takeover: the stock console panel never shows; the client's
-	// console opens in its place (docs/re/console.md). showconsole and
-	// toggleconsole (what the console key is bound to) run the engine's
-	// IEngineVGui::ShowConsole, which activates the GameUI (pausing a level)
-	// and then the panel; a hook on that slot hands the request to the
-	// client's console instead. The client's console pauses a level as the
-	// stock one does: opening it calls pause_game( ), the same
-	// ActivateGameUI the stock ShowConsole calls first, from inside the hook
-	// when the console key's bind got there. A hook on the panel's own
-	// IGameConsole::Activate catches the other path to it, the engine's
-	// start-up -console (which doesn't pause in the stock game either), and a
-	// panel already up when the hooks go in is hidden. When the client's
-	// console doesn't take a request (its row is off, the UI can't draw), the
-	// stock path runs unchanged. While the client's console holds a pause it
-	// made, IsConsoleVisible( ) answers true and HideConsole( ) closes it:
-	// toggleconsole then closes it exactly as it closes the stock
-	// panel, HideConsole( ) and HideGameUI( ) inside the command, and the
-	// console's own close (its key, Esc) runs HideGameUI( ) at once, as the
-	// stock panel's does. Everything on the game thread.
+	// console_takeover: the client's console opens in place of the game's (docs/re/console.md). ShowConsole
+	// and the panel's own Activate, which -console uses, are hooked. it pauses a level as the stock one
+	// does, and while it holds that pause it counts as the visible console, so toggleconsole closes it with
+	// the stock HideConsole( ) and HideGameUI( ). what it doesn't take goes on as in the stock game. game
+	// thread only.
 	class ConsoleTakeover {
 	public:
-		// the client's console was asked to show: true when it took the
-		// request, so the stock panel doesn't open.
+		// the client's console should open. true when it did, so the stock one doesn't.
 		using open_fn_t = bool ( * )( void* context );
 
-		// the hooks couldn't install on this game; why, as one sentence.
+		// why the hooks couldn't go in, as one sentence.
 		using failed_fn_t = void ( * )( void* context, const char* why );
 
-		// the client's console is open and holds a pause it made.
+		// whether the client's console is open and holds a pause it made.
 		using holding_fn_t = bool ( * )( void* context );
 
-		// toggleconsole closes the client's console; the command itself
-		// ends the pause right after (HideGameUI).
+		// toggleconsole closes the client's console. the command itself ends the pause right after.
 		using hide_fn_t = void ( * )( void* context );
 
 		struct sources_t {
-			Events*      m_events;
-			open_fn_t    m_open;
-			failed_fn_t  m_failed  = nullptr;  // may be null
-			holding_fn_t m_holding = nullptr;  // may be null: toggleconsole doesn't close the client's console
-			hide_fn_t    m_hide    = nullptr;  // may be null, as m_holding
-			void*        m_context = nullptr;
+			Events*     m_events;
+			open_fn_t   m_open;
+			failed_fn_t m_failed = nullptr;  // may be null
+
+			// without both, toggleconsole doesn't close the client's console.
+			holding_fn_t m_holding = nullptr;
+			hide_fn_t    m_hide    = nullptr;
+
+			void* m_context = nullptr;
 		};
 
-		// how many frames apart the client module is looked for until it's loaded.
-		static constexpr std::uint32_t find_interval_frames{ 60 };
-
-		// true when the running OS has the slots it needs.
+		// whether this OS has the slots it needs.
 		static bool supported( ) noexcept;
 
 		ConsoleTakeover( ) = default;
@@ -65,12 +49,11 @@ namespace p2sr {
 		ConsoleTakeover( const ConsoleTakeover& )            = delete;
 		ConsoleTakeover& operator=( const ConsoleTakeover& ) = delete;
 
-		// listens to frames until the client module is there, then hooks it
-		// once and stops listening. false on an unsupported OS.
+		// waits for the client module, then hooks it once. false on an unsupported OS.
 		bool install( const sources_t& sources );
 		void remove( );
 
-		// off: the stock console opens again from the next request on.
+		// off, the stock console opens again, from the next request on.
 		void set_enabled( bool enabled ) noexcept {
 			m_enabled.store( enabled, std::memory_order_relaxed );
 		}
@@ -79,18 +62,15 @@ namespace p2sr {
 			return m_show_console.installed( ) && m_activate.installed( );
 		}
 
-		// ends a pause pause_game( ) made the way the stock console's close
-		// does: HideGameUI( ) now, which queues unpause and hides the GameUI.
-		// false when the slot isn't known.
+		// ends pause_game( )'s pause as the stock console does when it closes: HideGameUI( ), which queues
+		// unpause. false when the slot isn't known.
 		bool resume_game( );
 
-		// activates the GameUI exactly as the stock ShowConsole does before
-		// it shows its panel: the game's UI sends setpause nomsg, so a level
-		// pauses the stock console's way. activating( ) is true during the
-		// call, so the pause menu keeps closed: the console is what is up.
-		// true when the GameUI is up after it. call it only in a level.
+		// pauses a level as the stock console does before it shows its panel: ActivateGameUI( ), where the
+		// game's UI sends setpause nomsg. true when the GameUI is up afterwards. only for use in a level.
 		bool pause_game( );
 
+		// true during that call, so the pause menu knows it isn't meant.
 		bool activating( ) const noexcept {
 			return m_activating;
 		}
@@ -109,19 +89,19 @@ namespace p2sr {
 		static void P2SR_THISCALL_HOOK Activate( void* self P2SR_EDX );
 		static void P2SR_THISCALL_HOOK HideConsole( void* self P2SR_EDX );
 		static bool P2SR_THISCALL_HOOK IsConsoleVisible( void* self P2SR_EDX );
-		static void                    on_frame( void* context, const frame_event_t& event );
 
-		// the client's console takes the request.
+		void on_frame( const frame_event_t& event );
+
+		// offers the client's console a request. true when it takes it.
 		bool take( ) const;
 
-		// the client's console holds a pause toggleconsole should end.
+		// whether the client's console holds a pause toggleconsole should end.
 		bool holding( ) const;
 
-		// hooks toggleconsole's close; false (and nothing hooked) when the
-		// slots aren't known.
+		// hooks what toggleconsole closes with. false, hooking nothing, when the slots aren't known.
 		bool hook_close( sdk::IEngineVGui* engine_vgui );
 
-		// hooks both slots; false (and m_failed told why) when it can't.
+		// hooks what opens the console. false, having told m_failed why, when it can't.
 		bool hook( );
 		void fail( const char* why );
 

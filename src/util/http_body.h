@@ -1,12 +1,17 @@
 #pragma once
 
 #include <cstddef>
+#include <cstdint>
 #include <string>
 
+// what the client's HTTP requests share: how long they wait, and collecting the answer.
 namespace p2sr {
-	// collects an HTTP response body in memory, refusing anything over a limit.
-	// pass http_body_sink as os::http_request_t::m_sink with the body as its
-	// context; m_too_big says the limit was hit and the transfer stopped.
+	// connecting, and the longest stall of a transfer.
+	inline constexpr std::uint32_t http_timeout_ms{ 15000 };
+
+	// collects a response body in memory, refusing anything over a limit. pass http_body_sink as
+	// os::http_request_t::m_sink with the body as its context; m_too_big says the limit was hit and the transfer
+	// stopped.
 	struct http_body_t {
 		explicit http_body_t( std::size_t limit ) noexcept : m_limit( limit ) {
 		}

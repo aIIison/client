@@ -1,7 +1,12 @@
 #include "sha256.h"
 
+#include "text.h"
+
+#include <algorithm>
 #include <filesystem>
 #include <fstream>
+
+// SHA-256. the names and constants are those of FIPS 180-4.
 
 namespace p2sr {
 	namespace {
@@ -27,23 +32,33 @@ namespace p2sr {
 	}
 
 	void Sha256::block( const std::uint8_t* data ) noexcept {
+		// the block as 16 big-endian words.
 		std::uint32_t words[ 64 ];
 
-		for( int index = 0; index < 16; ++index )
-			words[ index ] = ( std::uint32_t{ data[ index * 4 ] } << 24 ) |
-			                 ( std::uint32_t{ data[ index * 4 + 1 ] } << 16 ) |
-			                 ( std::uint32_t{ data[ index * 4 + 2 ] } << 8 ) | std::uint32_t{ data[ index * 4 + 3 ] };
+		for( int index = 0; index < 16; ++index ) {
+			const std::uint8_t* bytes = data + index * 4;
+			words[ index ]            = std::uint32_t{ bytes[ 0 ] } << 24 | std::uint32_t{ bytes[ 1 ] } << 16 |
+			                 std::uint32_t{ bytes[ 2 ] } << 8 | std::uint32_t{ bytes[ 3 ] };
+		}
 
+		// the other 48 are made from them.
 		for( int index = 16; index < 64; ++index ) {
-			const std::uint32_t low = rotate( words[ index - 15 ], 7 ) ^ rotate( words[ index - 15 ], 18 ) ^
-			                          ( words[ index - 15 ] >> 3 );
-			const std::uint32_t high = rotate( words[ index - 2 ], 17 ) ^ rotate( words[ index - 2 ], 19 ) ^
-			                           ( words[ index - 2 ] >> 10 );
+			const std::uint32_t early = words[ index - 15 ];
+			const std::uint32_t late  = words[ index - 2 ];
+			const std::uint32_t low   = rotate( early, 7 ) ^ rotate( early, 18 ) ^ ( early >> 3 );
+			const std::uint32_t high  = rotate( late, 17 ) ^ rotate( late, 19 ) ^ ( late >> 10 );
+
 			words[ index ] = words[ index - 16 ] + low + words[ index - 7 ] + high;
 		}
 
-		std::uint32_t a = m_state[ 0 ], b = m_state[ 1 ], c = m_state[ 2 ], d = m_state[ 3 ];
-		std::uint32_t e = m_state[ 4 ], f = m_state[ 5 ], g = m_state[ 6 ], h = m_state[ 7 ];
+		std::uint32_t a = m_state[ 0 ];
+		std::uint32_t b = m_state[ 1 ];
+		std::uint32_t c = m_state[ 2 ];
+		std::uint32_t d = m_state[ 3 ];
+		std::uint32_t e = m_state[ 4 ];
+		std::uint32_t f = m_state[ 5 ];
+		std::uint32_t g = m_state[ 6 ];
+		std::uint32_t h = m_state[ 7 ];
 
 		for( int index = 0; index < 64; ++index ) {
 			const std::uint32_t sum1   = rotate( e, 6 ) ^ rotate( e, 11 ) ^ rotate( e, 25 );
@@ -51,16 +66,19 @@ namespace p2sr {
 			const std::uint32_t first  = h + sum1 + choice + round_constants[ index ] + words[ index ];
 			const std::uint32_t sum0   = rotate( a, 2 ) ^ rotate( a, 13 ) ^ rotate( a, 22 );
 			const std::uint32_t major  = ( a & b ) ^ ( a & c ) ^ ( b & c );
-			h                          = g;
-			g                          = f;
-			f                          = e;
-			e                          = d + first;
-			d                          = c;
-			c                          = b;
-			b                          = a;
-			a                          = first + sum0 + major;
+
+			// every word moves one place on.
+			h = g;
+			g = f;
+			f = e;
+			e = d + first;
+			d = c;
+			c = b;
+			b = a;
+			a = first + sum0 + major;
 		}
 
+		// what came out is added to the state.
 		m_state[ 0 ] += a;
 		m_state[ 1 ] += b;
 		m_state[ 2 ] += c;
@@ -74,6 +92,7 @@ namespace p2sr {
 	void Sha256::update( const void* data, std::size_t size ) noexcept {
 		const auto* bytes = static_cast< const std::uint8_t* >( data );
 		m_length += size;
+
 		while( size > 0 ) {
 			// whole blocks straight from the input when nothing is waiting.
 			if( m_used == 0 && size >= m_buffer.size( ) ) {
@@ -83,14 +102,15 @@ namespace p2sr {
 				continue;
 			}
 
-			const std::size_t take = size < m_buffer.size( ) - m_used ? size : m_buffer.size( ) - m_used;
-			for( std::size_t index = 0; index < take; ++index )
-				m_buffer[ m_used + index ] = bytes[ index ];
+			// else fill the waiting block as far as the bytes go.
+			const std::size_t take = std::min( size, m_buffer.size( ) - m_used );
+			std::copy_n( bytes, take, m_buffer.begin( ) + static_cast< std::ptrdiff_t >( m_used ) );
 
 			m_used += take;
 			bytes += take;
 			size -= take;
 
+			// full: hash it.
 			if( m_used == m_buffer.size( ) ) {
 				block( m_buffer.data( ) );
 				m_used = 0;
@@ -99,14 +119,16 @@ namespace p2sr {
 	}
 
 	sha256_digest_t Sha256::finish( ) noexcept {
-		// a 1 bit, zeros up to 56 bytes into a block, then the length in bits, big-endian.
+		// a 1 bit, then zeros up to 56 bytes into a block.
 		const std::uint64_t bits = m_length * 8;
 		const std::uint8_t  one  = 0x80;
 		const std::uint8_t  zero = 0;
 		update( &one, 1 );
+
 		while( m_used != 56 )
 			update( &zero, 1 );
 
+		// the length in bits, big-endian, fills the block.
 		std::uint8_t length[ 8 ];
 
 		for( int index = 0; index < 8; ++index )
@@ -114,7 +136,9 @@ namespace p2sr {
 
 		update( length, sizeof( length ) );
 
+		// the state's words, big-endian.
 		sha256_digest_t digest{ };
+
 		for( std::size_t index = 0; index < digest.size( ); ++index )
 			digest[ index ] = static_cast< std::uint8_t >( m_state[ index / 4 ] >> ( 24 - ( index % 4 ) * 8 ) );
 
@@ -122,16 +146,7 @@ namespace p2sr {
 	}
 
 	std::string sha256_hex( const sha256_digest_t& digest ) {
-		constexpr char digits[]{ "0123456789abcdef" };
-		std::string    hex;
-		hex.reserve( digest.size( ) * 2 );
-
-		for( const std::uint8_t byte : digest ) {
-			hex += digits[ byte >> 4 ];
-			hex += digits[ byte & 0xf ];
-		}
-
-		return hex;
+		return hex_text( digest.data( ), digest.size( ) );
 	}
 
 	std::string sha256_hex( const void* data, std::size_t size ) {
@@ -149,6 +164,8 @@ namespace p2sr {
 
 		Sha256 hash;
 		char   buffer[ 64 * 1024 ];
+
+		// piece by piece; the last one isn't full.
 		while( file.read( buffer, sizeof( buffer ) ) || file.gcount( ) > 0 )
 			hash.update( buffer, static_cast< std::size_t >( file.gcount( ) ) );
 

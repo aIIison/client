@@ -10,21 +10,40 @@
 #include <cstring>
 #include <utility>
 
+// reading and writing the text of the settings files: values, names, places, whole documents and the
+// comment above a setting.
+
 namespace p2sr {
 
 	namespace {
 		// the blanks around names, values and sections.
 		constexpr const char* blanks = " \t";
 
+		// the most digits a whole number has (INT_MIN and INT_MAX have ten).
+		constexpr std::size_t max_digits{ 10 };
+
+		// what names and places are made of.
+		bool name_character( char character ) noexcept {
+			return letter_or_digit( character ) || character == '_' || character == '.' || character == '-';
+		}
+
+		// a comment line, or nothing at all.
+		bool skipped_line( const std::string& line ) noexcept {
+			return line.empty( ) || line[ 0 ] == '#' || line[ 0 ] == ';';
+		}
+
 		bool parse_integer( const std::string& text, double& value ) {
-			std::size_t index = text.size( ) && ( text[ 0 ] == '-' || text[ 0 ] == '+' ) ? 1 : 0;
-			if( index == text.size( ) || text.size( ) - index > 10 )
+			// a sign may come first, then it needs digits.
+			const bool        sign  = !text.empty( ) && ( text[ 0 ] == '-' || text[ 0 ] == '+' );
+			const std::size_t first = sign ? 1 : 0;
+			if( first == text.size( ) || text.size( ) - first > max_digits )
 				return false;
 
-			for( ; index < text.size( ); ++index )
-				if( text[ index ] < '0' || text[ index ] > '9' )
+			for( std::size_t index = first; index < text.size( ); ++index )
+				if( !decimal_digit( text[ index ] ) )
 					return false;
 
+			// it has to fit an int.
 			const long long parsed = std::strtoll( text.c_str( ), nullptr, 10 );
 			if( parsed < INT_MIN || parsed > INT_MAX )
 				return false;
@@ -33,6 +52,7 @@ namespace p2sr {
 			return true;
 		}
 
+		// text in quotes, with the characters a line can't hold escaped.
 		void escape( const std::string& text, std::string& out ) {
 			out += '"';
 
@@ -67,6 +87,7 @@ namespace p2sr {
 			value.clear( );
 
 			for( std::size_t index = 1; index < text.size( ); ++index ) {
+				// the closing quote has to be the last character.
 				const char character = text[ index ];
 				if( character == '"' )
 					return index + 1 == text.size( );
@@ -76,6 +97,7 @@ namespace p2sr {
 					continue;
 				}
 
+				// a backslash: the next character says what is meant.
 				if( ++index == text.size( ) )
 					return false;
 
@@ -100,6 +122,7 @@ namespace p2sr {
 				}
 			}
 
+			// never closed.
 			return false;
 		}
 
@@ -138,6 +161,24 @@ namespace p2sr {
 			return nullptr;
 		}
 
+		// text as a sentence on one line, whatever line breaks it has, with a space after it.
+		void append_sentence( std::string& out, const char* text ) {
+			const std::string clean = trim( text ? text : "", " \t\r\n" );
+			if( clean.empty( ) )
+				return;
+
+			for( const char character : clean ) {
+				const bool blank = character == '\n' || character == '\r' || character == '\t';
+				out += blank ? ' ' : character;
+			}
+
+			// it ends like a sentence.
+			if( out.back( ) != '.' && out.back( ) != '?' && out.back( ) != '!' )
+				out += '.';
+
+			out += ' ';
+		}
+
 		// the number of a file's version line.
 		bool read_version( bool quoted, const std::string& value, std::uint32_t& version ) {
 			double number{ };
@@ -153,14 +194,9 @@ namespace p2sr {
 		if( !name || !name[ 0 ] )
 			return false;
 
-		for( const char* character = name; *character; ++character ) {
-			const char value = *character;
-
-			const bool valid = ( value >= 'a' && value <= 'z' ) || ( value >= 'A' && value <= 'Z' ) ||
-			                   ( value >= '0' && value <= '9' ) || value == '_' || value == '.' || value == '-';
-			if( !valid )
+		for( const char* character = name; *character; ++character )
+			if( !name_character( *character ) )
 				return false;
-		}
 
 		return true;
 	}
@@ -175,15 +211,17 @@ namespace p2sr {
 		bool malformed{ };
 		bool versioned{ };
 		bool skipping{ };
+
 		while( position <= text.size( ) ) {
 			std::string line = next_line( text, position );
 			if( !line.empty( ) && line.back( ) == '\r' )
 				line.pop_back( );
 
 			line = trim( line, blanks );
-			if( line.empty( ) || line[ 0 ] == '#' || line[ 0 ] == ';' )
+			if( skipped_line( line ) )
 				continue;
 
+			// not a text file?
 			if( line.find( '\0' ) != std::string::npos ) {
 				malformed = true;
 				continue;
@@ -193,22 +231,27 @@ namespace p2sr {
 			// their values, [fullgame] and [practice] are skipped.
 			if( line[ 0 ] == '[' ) {
 				const std::string section = section_name( line );
-				skipping                  = section == "fullgame" || section == "practice";
-				if( !skipping && section != "shared" && section != "challenge_mode" )
-					malformed = true;
+				const bool        used    = section == "shared" || section == "challenge_mode";
+
+				skipping  = section == "fullgame" || section == "practice";
+				malformed = malformed || ( !skipping && !used );
 
 				continue;
 			}
 
+			// everything else is name = value.
 			const std::size_t equals = line.find( '=' );
 			if( equals == std::string::npos ) {
 				malformed = true;
 				continue;
 			}
 
-			config_line_t entry{ trim( line.substr( 0, equals ), blanks ), { }, false };
-			if( !config_name_valid( entry.m_name.c_str( ) ) ||
-			    read_value( trim( line.substr( equals + 1 ), blanks ), entry.m_quoted, entry.m_value ) ) {
+			config_line_t entry{ };
+			entry.m_name = trim( line.substr( 0, equals ), blanks );
+
+			const std::string raw     = trim( line.substr( equals + 1 ), blanks );
+			const char*       problem = read_value( raw, entry.m_quoted, entry.m_value );
+			if( problem || !config_name_valid( entry.m_name.c_str( ) ) ) {
 				malformed = true;
 				continue;
 			}
@@ -223,6 +266,7 @@ namespace p2sr {
 				continue;
 			}
 
+			// a skipped section's values go with it.
 			if( skipping || entry.m_name == "profile" )
 				continue;
 
@@ -284,15 +328,13 @@ namespace p2sr {
 		bool        blank{ };
 
 		for( const char character : place ) {
+			// blanks in front are dropped, and so are those at the end.
 			if( character == ' ' || character == '\t' ) {
 				blank = !normal.empty( );
 				continue;
 			}
 
-			const bool valid = ( character >= 'a' && character <= 'z' ) || ( character >= 'A' && character <= 'Z' ) ||
-			                   ( character >= '0' && character <= '9' ) || character == '_' || character == '.' ||
-			                   character == '/' || character == '-';
-			if( !valid )
+			if( !name_character( character ) && character != '/' )
 				return false;
 
 			if( blank )
@@ -309,40 +351,46 @@ namespace p2sr {
 	ini_parse_t parse_ini( const std::string& text, std::uint32_t newest, bool prefixed, ini_document_t& document ) {
 		document = { 0, { }, {} };
 
+		// not a text file?
 		if( text.find( '\0' ) != std::string::npos )
 			return ini_parse_t::unusable;
 
 		std::size_t position = text_start( text );
-
+		std::size_t number{ };  // the line's, from 1
+		std::string section;    // the one being read
 		bool        versioned{ };
-		std::string section;
-		std::size_t number{ };
+
 		while( position <= text.size( ) ) {
 			const std::string line = trim( next_line( text, position ), " \t\r" );
 			++number;
 
-			if( line.empty( ) || line[ 0 ] == '#' || line[ 0 ] == ';' )
+			if( skipped_line( line ) )
 				continue;
 
+			// a section: what follows belongs to it.
 			if( line[ 0 ] == '[' ) {
-				const std::string name = section_name( line );
-				if( !config_name_valid( name.c_str( ) ) ) {
+				section = section_name( line );
+
+				if( !config_name_valid( section.c_str( ) ) ) {
 					document.m_skipped.push_back( { number, "not a [section]" } );
 					section.clear( );
-					continue;
 				}
 
-				section = name;
 				continue;
 			}
 
+			// everything else is name = value.
 			const std::size_t equals = line.find( '=' );
 			if( equals == std::string::npos ) {
 				document.m_skipped.push_back( { number, "no '='" } );
 				continue;
 			}
 
-			ini_line_t        entry{ section, trim( line.substr( 0, equals ), blanks ), { }, { }, false };
+			ini_line_t entry{ };
+			entry.m_section = section;
+			entry.m_name    = trim( line.substr( 0, equals ), blanks );
+
+			// name @ place: a value for one place only.
 			const std::size_t at = entry.m_name.find( '@' );
 			if( at != std::string::npos ) {
 				entry.m_place = entry.m_name.substr( at + 1 );
@@ -354,7 +402,9 @@ namespace p2sr {
 				}
 			}
 
-			if( prefixed && entry.m_name != "version" && !section.empty( ) && section != "client" )
+			// in state.ini the section is part of the name.
+			const bool named_section = !section.empty( ) && section != "client";
+			if( prefixed && named_section && entry.m_name != "version" )
 				entry.m_name = section + "." + entry.m_name;
 
 			if( !config_name_valid( entry.m_name.c_str( ) ) ) {
@@ -368,6 +418,7 @@ namespace p2sr {
 				continue;
 			}
 
+			// the file's own version, once.
 			if( entry.m_name == "version" && entry.m_place.empty( ) ) {
 				if( !versioned && read_version( entry.m_quoted, entry.m_value, document.m_version ) )
 					versioned = true;
@@ -407,24 +458,11 @@ namespace p2sr {
 	}
 
 	std::string setting_comment( const setting_info_t& info ) {
-		// one line: a label or description never breaks it.
-		const auto sentence = []( const char* text, std::string& out ) {
-			const std::string clean = trim( text ? text : "", " \t\r\n" );
-			if( clean.empty( ) )
-				return;
-
-			for( const char character : clean )
-				out += character == '\n' || character == '\r' || character == '\t' ? ' ' : character;
-
-			if( out.back( ) != '.' && out.back( ) != '?' && out.back( ) != '!' )
-				out += '.';
-
-			out += ' ';
-		};
-
 		std::string comment;
-		sentence( info.m_label, comment );
-		sentence( info.m_description, comment );
+		append_sentence( comment, info.m_label );
+		append_sentence( comment, info.m_description );
+
+		// the default, and the values it takes.
 		comment += "Default: ";
 
 		switch( info.m_type ) {
@@ -443,7 +481,7 @@ namespace p2sr {
 		case setting_type_t::text:
 			escape( info.m_default_text ? info.m_default_text : "", comment );
 			break;
-		case setting_type_t::choice: {
+		case setting_type_t::choice:
 			comment += info.m_default_text ? info.m_default_text : "";
 			comment += " (";
 
@@ -453,10 +491,8 @@ namespace p2sr {
 			comment += ")";
 			break;
 		}
-		}
 
 		comment += '.';
 		return comment;
 	}
-
 }

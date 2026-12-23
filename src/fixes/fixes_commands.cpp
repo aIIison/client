@@ -6,39 +6,42 @@
 #include <cstdlib>
 #include <cstring>
 
-// the fixes' console commands: p2sr_performance, p2sr_loads and the development
-// tests.
+// the fixes' console commands.
 
 namespace p2sr {
 	namespace {
-		// a strict 0 or 1, as p2boost's parse_toggle accepts.
+		// exactly one argument, and it is 0 or 1.
 		bool parse_toggle( const sdk::CCommand& command, bool& enabled ) noexcept {
 			if( command.ArgC( ) != 2 )
 				return false;
 
 			const char* text = command.Arg( 1 );
-			if( !text || ( text[ 0 ] != '0' && text[ 0 ] != '1' ) || text[ 1 ] )
+			if( !text || text[ 0 ] == '\0' || text[ 1 ] )
 				return false;
 
 			enabled = text[ 0 ] == '1';
-			return true;
+			return enabled || text[ 0 ] == '0';
+		}
+
+		// the argument at index as a number, or fallback when there are fewer.
+		float number_or( const sdk::CCommand& command, int index, float fallback ) noexcept {
+			return command.ArgC( ) > index ? static_cast< float >( std::atof( command.Arg( index ) ) ) : fallback;
 		}
 	}
 
 	Fixes* Fixes::running( ) noexcept {
-		return m_instance && m_instance->m_installed && !m_instance->m_hooks_removed ? m_instance : nullptr;
+		return m_instance && m_instance->in_game( ) ? m_instance : nullptr;
 	}
 
 	bool Fixes::development_allowed( const char* command ) const {
 		return !m_host.m_development || m_host.m_development( *m_host.m_client, command );
 	}
 
-	// p2sr_performance, p2boost_enable's global A/B switch: 0 switches every
-	// performance row off and remembers the values, 1 brings them back (or the
-	// defaults). the rows themselves change, so the run-status badge follows.
+	// the rows themselves change, so what the client says about the run follows them.
 	void Fixes::set_performance( bool on ) {
 		Client& client = *m_host.m_client;
 
+		// switching off: remember every row, unless they are off already.
 		if( !on && !m_performance_off ) {
 			for( std::size_t index = 0; index < feature_count; ++index )
 				m_performance_saved[ index ] = client.feature( static_cast< feature_t >( index ) );
@@ -46,6 +49,7 @@ namespace p2sr {
 			m_performance_off = true;
 		}
 
+		// switching on: what was remembered, or else the defaults. off is 0 for every row.
 		feature_values_t values{ };
 
 		if( on )
@@ -58,21 +62,29 @@ namespace p2sr {
 			m_performance_off = false;
 	}
 
+	bool Fixes::any_performance( ) const {
+		const Client& client = *m_host.m_client;
+
+		for( std::size_t index = 0; index < feature_count; ++index ) {
+			const auto which = static_cast< feature_t >( index );
+			if( !performance_row( index ) || !client.feature_active( which ) )
+				continue;
+
+			if( client.feature( which ) > settings::row_minimum( which ) )
+				return true;
+		}
+
+		return false;
+	}
+
 	void Fixes::performance_command( const sdk::CCommand& command ) {
-		Client& client = *m_host.m_client;
-
+		// without an argument it only answers.
 		if( command.ArgC( ) == 1 ) {
-			bool any{ };
-
-			for( std::size_t index = 0; index < feature_count; ++index )
-				any = any || ( performance_row( index ) && client.feature_active( static_cast< feature_t >( index ) ) &&
-				               client.feature( static_cast< feature_t >( index ) ) >
-				                   settings::row_minimum( static_cast< feature_t >( index ) ) );
-
-			console_print( "[p2sr] performance fixes %s (p2sr_performance 0|1)\n", any ? "on" : "off" );
+			console_print( "[p2sr] performance fixes %s (p2sr_performance 0|1)\n", any_performance( ) ? "on" : "off" );
 			return;
 		}
 
+		// with one it switches every row.
 		bool on{ };
 		if( !parse_toggle( command, on ) ) {
 			console_print( "[p2sr] usage: p2sr_performance 0|1\n" );
@@ -81,13 +93,15 @@ namespace p2sr {
 
 		set_performance( on );
 		console_print( "[p2sr] performance fixes %s; run status %s\n", on ? "on" : "off",
-		               run_status_name( client.run_status( ) ) );
+		               run_status_name( m_host.m_client->run_status( ) ) );
 	}
 
-	// p2sr_loads: every kept load, the last one, or mark the start of the
-	// next (the load benchmark sends "p2sr_loads mark; restart_level").
+	// p2sr_loads prints the kept loads or the last one. the load benchmark sends "p2sr_loads mark;
+	// restart_level", so the next load counts from the command.
 	void Fixes::loads_command( const sdk::CCommand& command ) {
 		const char* what = command.ArgC( ) > 1 ? command.Arg( 1 ) : "";
+
+		// the two that print no loads.
 		if( !std::strcmp( what, "mark" ) ) {
 			m_load_trace.mark( load_clock_ms( ), m_state ? m_state->m_tick : -1 );
 			return;
@@ -103,17 +117,21 @@ namespace p2sr {
 		const bool        last  = !std::strcmp( what, "last" );
 		const std::size_t count = m_load_trace.count( );
 
+		// anything but "last" is a mistake.
 		if( what[ 0 ] && !last ) {
 			console_print( "[p2sr] usage: p2sr_loads [last|mark|clear]\n" );
 			return;
 		}
 
-		console_print( "[p2sr] loads finished: %u\n", static_cast< unsigned >( m_load_trace.finished( ) ) );
+		const std::size_t finished = m_load_trace.finished( );
+		console_print( "[p2sr] loads finished: %u\n", static_cast< unsigned >( finished ) );
+
+		// a line for each, numbered from the first load of the session.
 		const std::size_t first = last && count ? count - 1 : 0;
+
 		for( std::size_t index = first; index < count; ++index ) {
 			char line[ 256 ];
-			format_load_record( m_load_trace.record( index ), m_load_trace.finished( ) - count + index + 1, line,
-			                    sizeof( line ) );
+			format_load_record( m_load_trace.record( index ), finished - count + index + 1, line, sizeof( line ) );
 			console_print( "[p2sr] %s\n", line );
 		}
 	}
@@ -134,11 +152,11 @@ namespace p2sr {
 		if( !fixes )
 			return;
 
-		// forcing the pacing is development, refused in Run mode;
-		// giving it back works in every mode.
 		const double milliseconds = command.ArgC( ) == 2 ? std::atof( command.Arg( 1 ) ) : -1.0;
-		if( milliseconds >= 0.0 && milliseconds <= 100.0 &&
-		    ( milliseconds == 0.0 || fixes->development_allowed( "p2sr_pacing_test" ) ) )
+		const bool   valid        = milliseconds >= 0.0 && milliseconds <= 100.0;
+
+		// forcing the pacing is refused in run mode. giving it back works in every mode.
+		if( valid && ( milliseconds == 0.0 || fixes->development_allowed( "p2sr_pacing_test" ) ) )
 			fixes->m_frame_limiter.force_pace_interval( milliseconds / 1000.0 );
 
 		console_print( "[p2sr] low_latency pacing forced to %.3f ms; 0 is off (p2sr_pacing_test <0..100 ms>)\n",
@@ -152,13 +170,16 @@ namespace p2sr {
 
 		VulkanLayer& layer = vulkan_layer( );
 
-		if( command.ArgC( ) == 2 &&
-		    ( std::strcmp( command.Arg( 1 ), "0" ) == 0 || std::strcmp( command.Arg( 1 ), "1" ) == 0 ) ) {
-			layer.collect_timings( command.Arg( 1 )[ 0 ] == '1' );
-			console_print( "[p2sr] latency timings %s\n", command.Arg( 1 )[ 0 ] == '1' ? "collecting" : "stopped" );
+		// start or stop collecting.
+		bool collect{ };
+		if( parse_toggle( command, collect ) ) {
+			layer.collect_timings( collect );
+			console_print( "[p2sr] latency timings %s\n", collect ? "collecting" : "stopped" );
 
 			return;
 		}
+
+		// print what there is.
 
 		char summary[ 384 ];
 
@@ -174,8 +195,7 @@ namespace p2sr {
 		if( !fixes )
 			return;
 
-		// turning it on is development, refused in Run mode; off
-		// works in every mode.
+		// turning it on is refused in run mode. off works in every mode.
 		bool on{ };
 		if( parse_toggle( command, on ) && ( !on || fixes->development_allowed( "p2sr_coop_spawn_test" ) ) )
 			fixes->m_coop_spawn.set_test( on );
@@ -189,17 +209,17 @@ namespace p2sr {
 		if( !fixes )
 			return;
 
-		// development, refused in Run mode. it changes no game state:
-		// the angles are the command's own, never the view's.
+		// refused in run mode, though it changes nothing in the game: the angles are the command's own.
 		if( !fixes->development_allowed( "p2sr_angle_decay_test" ) )
 			return;
 
+		// the arguments, or a view at the pitch clamp and a mouse that doesn't move.
 		const int   passes  = command.ArgC( ) > 1 ? std::atoi( command.Arg( 1 ) ) : 0;
-		const float pitch   = command.ArgC( ) > 2 ? static_cast< float >( std::atof( command.Arg( 2 ) ) )
-		                                          : angle_decay_test_pitch;
-		const float mouse_y = command.ArgC( ) > 3 ? static_cast< float >( std::atof( command.Arg( 3 ) ) ) : 0.0f;
+		const float pitch   = number_or( command, 2, angle_decay_test_pitch );
+		const float mouse_y = number_or( command, 3, 0.0f );
 		float       angles[ 3 ]{ pitch, angle_decay_test_yaw, 0.0f };
 
+		// run the passes, and print where the view ends.
 		if( passes <= 0 || !fixes->m_angle_decay.hold_still( passes, mouse_y, angles ) ) {
 			console_print( "[p2sr] angle_decay test: needs a level, a positive pass count and the fixes' signatures "
 			               "(p2sr_angle_decay_test <passes> [pitch] [mouse y])\n" );

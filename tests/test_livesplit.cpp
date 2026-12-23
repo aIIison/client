@@ -15,7 +15,7 @@
 #include <system_error>
 #include <vector>
 
-// the LiveSplit bridge (mods/livesplit, #99): its protocol byte for byte,
+// the LiveSplit bridge (mods/livesplit): its protocol byte for byte,
 // and the built mod loaded through ModLoader against a local LiveSplit
 // stand-in on 127.0.0.1, for both LiveSplit's TCP server and LiveSplit One.
 namespace p2sr::tests {
@@ -44,6 +44,7 @@ namespace p2sr::tests {
 			char small[ 8 ]{ };
 			char odd[ 32 ]{ };
 
+			// an odd tick rate, then whole ticks up to hours, and a buffer too small.
 			return livesplit_format_time( 100, 0.015f, odd, sizeof( odd ) ) == 11 &&
 			       std::strcmp( odd, "0:00:01.500" ) == 0 && time_is( 0, "0:00:00.000" ) &&
 			       time_is( 60, "0:00:01.000" ) && time_is( 565, "0:00:09.417" ) && time_is( 3601, "0:01:00.017" ) &&
@@ -55,6 +56,8 @@ namespace p2sr::tests {
 		// LiveSplit Server's text lines and LiveSplit One's JSON commands.
 		bool test_messages( ) {
 			char small[ 6 ]{ };
+
+			// each command in each flavour; a small buffer and an unknown command write nothing.
 			return message_is( LIVESPLIT_SERVER, LIVESPLIT_START, 0, "starttimer\r\n" ) &&
 			       message_is( LIVESPLIT_SERVER, LIVESPLIT_SPLIT, 0, "split\r\n" ) &&
 			       message_is( LIVESPLIT_SERVER, LIVESPLIT_RESET, 0, "reset\r\n" ) &&
@@ -73,7 +76,8 @@ namespace p2sr::tests {
 		}
 
 		// RFC 6455's own handshake and frame examples (sections 1.3 and 5.7).
-		bool test_websocket( ) {
+		// the upgrade request's key is found, and answered as the RFC does.
+		bool handshake_matches_rfc( ) {
 			const std::string request =
 			    "GET /chat HTTP/1.1\r\nHost: server.example.com\r\nUpgrade: websocket\r\nConnection: Upgrade\r\n"
 			    "sec-websocket-key:   dGhlIHNhbXBsZSBub25jZQ== \r\nSec-WebSocket-Version: 13\r\n\r\nextra";
@@ -81,15 +85,20 @@ namespace p2sr::tests {
 			const std::size_t length = livesplit_ws_request_key( request.data( ), request.size( ), &key );
 			char              answer[ 256 ]{ };
 			const std::size_t written = length ? livesplit_ws_handshake( key, length, answer, sizeof( answer ) ) : 0;
-			const bool        handshake =
-			    livesplit_ws_request_length( request.data( ), request.size( ) ) == request.size( ) - 5 &&
-			    livesplit_ws_request_length( request.data( ), 20 ) == 0 &&
-			    std::string( key, length ) == "dGhlIHNhbXBsZSBub25jZQ==" && written == std::strlen( answer ) &&
-			    std::string( answer ) == "HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\nConnection: "
-			                             "Upgrade\r\nSec-WebSocket-Accept: s3pPLMBiTxaQ9kYGzzhZRbK+xOo=\r\n\r\n" &&
-			    livesplit_ws_request_key( "GET / HTTP/1.1\r\n\r\n", 18, &key ) == 0;
+
+			return livesplit_ws_request_length( request.data( ), request.size( ) ) == request.size( ) - 5 &&
+			       livesplit_ws_request_length( request.data( ), 20 ) == 0 &&
+			       std::string( key, length ) == "dGhlIHNhbXBsZSBub25jZQ==" && written == std::strlen( answer ) &&
+			       std::string( answer ) == "HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\nConnection: "
+			                                "Upgrade\r\nSec-WebSocket-Accept: s3pPLMBiTxaQ9kYGzzhZRbK+xOo=\r\n\r\n" &&
+			       livesplit_ws_request_key( "GET / HTTP/1.1\r\n\r\n", 18, &key ) == 0;
+		}
+
+		bool test_websocket( ) {
+			const bool handshake = handshake_matches_rfc( );
 
 			// the server's frames are unmasked: "Hello", and a 200-byte one with a 16-bit length.
+			// frames are written into a buffer, or not at all when it is too small.
 			std::uint8_t       frame[ 256 ]{ };
 			const std::uint8_t hello[]{ 0x81, 0x05, 'H', 'e', 'l', 'l', 'o' };
 			const std::string  long_text( 200, 'x' );
@@ -132,7 +141,12 @@ namespace p2sr::tests {
 			std::uint64_t        m_frame{ };
 			mods::mod_services_t m_services{ };
 
+			static void append_log( void* context, const char* line ) {
+				*static_cast< std::string* >( context ) += std::string( line ) + "\n";
+			}
+
 			bool start( bool one, std::int32_t port ) {
+				// the built mod goes into the folder's mods.
 				std::error_code error;
 				const fs::path  mods = fs::u8path( m_folder.path( ) ) / "mods";
 				fs::create_directories( mods, error );
@@ -142,6 +156,7 @@ namespace p2sr::tests {
 				if( error )
 					return false;
 
+				// its settings: which flavour, and where.
 				char ini[ 256 ];
 				std::snprintf( ini, sizeof( ini ),
 				               "version = 1\n[shared]\nlivesplit_enabled = 1\nlivesplit_one = %d\nlivesplit_host = "
@@ -152,6 +167,7 @@ namespace p2sr::tests {
 				if( !m_config.load( m_folder.path( ) ) )
 					return false;
 
+				// the loader's services, with the mod's log kept for failures.
 				m_state.m_interval_per_tick = sixtieth;
 				m_services.m_events         = &m_events;
 				m_services.m_config         = &m_config;
@@ -159,9 +175,7 @@ namespace p2sr::tests {
 				m_services.m_user_data      = m_folder.path( );
 				m_services.m_mode           = run_mode_t::run;
 				m_services.m_log_context    = &m_log;
-				m_services.m_log            = []( void* context, const char* line ) {
-                    *static_cast< std::string* >( context ) += std::string( line ) + "\n";
-				};
+				m_services.m_log            = &append_log;
 
 				return m_loader.start( m_services );
 			}
@@ -224,47 +238,59 @@ namespace p2sr::tests {
 			return text;
 		}
 
+		// a chamber with one trigger split arrives as LiveSplit's text lines.
+		bool server_gets_run( rig_t& rig, livesplit_socket_t connection ) {
+			// the end is LiveSplit's last split.
+			rig.m_events.dispatch(
+			    timer_start_event_t{ timer_kind_t::challenge_mode, "sp_a2_laser_intro", "cm", 100 } );
+			rig.m_events.dispatch( timer_split_event_t{ timer_kind_t::challenge_mode, "door", 0, 300, 300, true } );
+
+			// another timer's events don't touch this run.
+			rig.m_events.dispatch( timer_reset_event_t{ timer_kind_t::fullgame, 5 } );
+			rig.m_events.dispatch( timer_finish_event_t{ timer_kind_t::challenge_mode, 600, sixtieth, 10.0 } );
+
+			const std::string expected = "reset\r\nstarttimer\r\ninitgametime\r\npausegametime\r\nsetgametime "
+			                             "0:00:00.000\r\nsetgametime 0:00:05.000\r\nsplit\r\n"
+			                             "setgametime 0:00:10.000\r\nsplit\r\n";
+
+			const std::string sent = read_bytes( connection, expected.size( ) );
+			if( sent == expected )
+				return true;
+
+			std::printf( "  sent [%s]\n", sent.c_str( ) );
+			return false;
+		}
+
+		// the mod's line in the loader's status list.
+		std::string livesplit_status_line( rig_t& rig ) {
+			for( const mods::mod_status_t& entry : rig.m_loader.status( ) ) {
+				if( entry.m_id == "livesplit" )
+					return entry.m_status_text;
+			}
+
+			return { };
+		}
+
 		// LiveSplit's TCP server: the mod connects, sends a CM run, notices the
 		// server going away and reconnects on its own.
 		bool test_server( ) {
 			if( !livesplit_os_startup( ) )
 				return false;
 
+			// a stand-in server, and the mod pointed at it.
 			const livesplit_socket_t listener = livesplit_os_listen( "127.0.0.1", 0 );
 			const std::int32_t       port = listener == LIVESPLIT_NO_SOCKET ? 0 : livesplit_os_bound_port( listener );
 			rig_t                    rig;
 			bool                     ok = port != 0 && rig.start( false, port );
 
+			// the mod connects.
 			livesplit_socket_t connection = ok ? accept_within( listener ) : LIVESPLIT_NO_SOCKET;
 			ok = ok && connection != LIVESPLIT_NO_SOCKET && rig.wait_status( "LiveSplit connected" );
+			// connected: the run's events are sent, and the status names the server.
 			if( ok ) {
-				// a chamber with one trigger split; the end is LiveSplit's last split.
-				rig.m_events.dispatch(
-				    timer_start_event_t{ timer_kind_t::challenge_mode, "sp_a2_laser_intro", "cm", 100 } );
-				rig.m_events.dispatch( timer_split_event_t{ timer_kind_t::challenge_mode, "door", 0, 300, 300, true } );
-
-				// another timer's events don't touch this run.
-				rig.m_events.dispatch( timer_reset_event_t{ timer_kind_t::fullgame, 5 } );
-				rig.m_events.dispatch( timer_finish_event_t{ timer_kind_t::challenge_mode, 600, sixtieth, 10.0 } );
-
-				const std::string expected = "reset\r\nstarttimer\r\ninitgametime\r\npausegametime\r\nsetgametime "
-				                             "0:00:00.000\r\nsetgametime 0:00:05.000\r\nsplit\r\n"
-				                             "setgametime 0:00:10.000\r\nsplit\r\n";
-
-				const std::string sent = read_bytes( connection, expected.size( ) );
-				if( sent != expected ) {
-					std::printf( "  sent [%s]\n", sent.c_str( ) );
-					ok = false;
-				}
-
-				std::string line;
-
-				for( const mods::mod_status_t& entry : rig.m_loader.status( ) ) {
-					if( entry.m_id == "livesplit" )
-						line = entry.m_status_text;
-				}
-
-				ok = ok && line == "connected to LiveSplit at 127.0.0.1:" + std::to_string( port );
+				ok = server_gets_run( rig, connection );
+				ok = ok &&
+				     livesplit_status_line( rig ) == "connected to LiveSplit at 127.0.0.1:" + std::to_string( port );
 			}
 
 			// the server goes away: the state says so, and the mod comes back by itself.
@@ -280,6 +306,7 @@ namespace p2sr::tests {
 				     rig.wait_status( "LiveSplit off" );
 			}
 
+			// stop the mod and close both ends.
 			rig.m_loader.stop( );
 			livesplit_os_close( connection );
 			livesplit_os_close( listener );
@@ -319,6 +346,47 @@ namespace p2sr::tests {
 			return texts;
 		}
 
+		// a fullgame run arrives as JSON commands in text frames.
+		bool one_gets_run( rig_t& rig, livesplit_socket_t connection ) {
+			// its last split comes as a split, so the finish adds none.
+			rig.m_events.dispatch( timer_start_event_t{ timer_kind_t::fullgame, "sp_a1_intro1", "fullgame:sp", 200 } );
+			rig.m_events.dispatch(
+			    timer_split_event_t{ timer_kind_t::fullgame, "Container Ride", 0, 120, 120, false } );
+			rig.m_events.dispatch( timer_finish_event_t{ timer_kind_t::fullgame, 120, sixtieth, 2.0 } );
+
+			const std::string expected =
+			    "1:{\"command\":\"reset\"};1:{\"command\":\"start\"};1:{\"command\":\"initializeGameTime\"};1:{"
+			    "\"command\":\"pauseGameTime\"};"
+			    "1:{\"command\":\"setGameTime\",\"time\":\"0:00:00.000\"};1:{\"command\":\"setGameTime\",\"time\":"
+			    "\"0:00:02.000\"};"
+			    "1:{\"command\":\"split\"};1:{\"command\":\"setGameTime\",\"time\":\"0:00:02.000\"};";
+			std::string bytes;
+
+			for( int step = 0; step < 50 && frame_texts( bytes ) != expected; ++step )
+				bytes += read_bytes( connection, 1 );
+
+			if( frame_texts( bytes ) == expected )
+				return true;
+
+			std::printf( "  sent [%s]\n", frame_texts( bytes ).c_str( ) );
+			return false;
+		}
+
+		// LiveSplit One's answers are dropped, a ping gets a pong, a close gets a close.
+		bool one_answers_control( rig_t& rig, livesplit_socket_t connection ) {
+			const std::string pings = masked_frame( 0x1, "{\"success\":null}" ) + masked_frame( 0x9, "hi" );
+
+			if( !livesplit_os_send( connection, pings.data( ), pings.size( ), 500 ) ||
+			    !( frame_texts( read_bytes( connection, 4 ) ) == "10:hi;" ) )
+				return false;
+
+			const std::string close = masked_frame( 0x8, "" );
+
+			return livesplit_os_send( connection, close.data( ), close.size( ), 500 ) &&
+			       frame_texts( read_bytes( connection, 2 ) ) == "8:;" &&
+			       rig.wait_status( "Waiting for LiveSplit One" );
+		}
+
 		// LiveSplit One: the mod listens, upgrades the connection, sends JSON
 		// commands, answers a ping and closes when asked.
 		bool test_one( ) {
@@ -333,6 +401,7 @@ namespace p2sr::tests {
 			rig_t rig;
 			bool  ok = port != 0 && rig.start( true, port ) && rig.wait_status( "Waiting for LiveSplit One" );
 
+			// connect as LiveSplit One would, once the mod listens.
 			livesplit_socket_t connection = LIVESPLIT_NO_SOCKET;
 			for( int step = 0; ok && step < 500 && connection == LIVESPLIT_NO_SOCKET; ++step ) {
 				connection = livesplit_os_connect( "127.0.0.1", port, 500 );
@@ -340,6 +409,7 @@ namespace p2sr::tests {
 					livesplit_os_sleep( 10 );
 			}
 
+			// the upgrade is answered and the status says connected.
 			const std::string request = "GET / HTTP/1.1\r\nHost: localhost\r\nUpgrade: websocket\r\nConnection: "
 			                            "Upgrade\r\nSec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==\r\n"
 			                            "Sec-WebSocket-Version: 13\r\n\r\n";
@@ -349,40 +419,13 @@ namespace p2sr::tests {
 			ok = ok && connection != LIVESPLIT_NO_SOCKET &&
 			     livesplit_os_send( connection, request.data( ), request.size( ), 500 ) &&
 			     read_bytes( connection, upgrade.size( ) ) == upgrade && rig.wait_status( "LiveSplit One connected" );
+			// connected: the run is sent, then control frames are answered.
 			if( ok ) {
-				// a fullgame run: its last split comes as a split, so the finish adds none.
-				rig.m_events.dispatch(
-				    timer_start_event_t{ timer_kind_t::fullgame, "sp_a1_intro1", "fullgame:sp", 200 } );
-				rig.m_events.dispatch(
-				    timer_split_event_t{ timer_kind_t::fullgame, "Container Ride", 0, 120, 120, false } );
-				rig.m_events.dispatch( timer_finish_event_t{ timer_kind_t::fullgame, 120, sixtieth, 2.0 } );
-
-				const std::string expected =
-				    "1:{\"command\":\"reset\"};1:{\"command\":\"start\"};1:{\"command\":\"initializeGameTime\"};1:{"
-				    "\"command\":\"pauseGameTime\"};"
-				    "1:{\"command\":\"setGameTime\",\"time\":\"0:00:00.000\"};1:{\"command\":\"setGameTime\",\"time\":"
-				    "\"0:00:02.000\"};"
-				    "1:{\"command\":\"split\"};1:{\"command\":\"setGameTime\",\"time\":\"0:00:02.000\"};";
-				std::string bytes;
-
-				for( int step = 0; step < 50 && frame_texts( bytes ) != expected; ++step )
-					bytes += read_bytes( connection, 1 );
-
-				if( frame_texts( bytes ) != expected ) {
-					std::printf( "  sent [%s]\n", frame_texts( bytes ).c_str( ) );
-					ok = false;
-				}
-
-				// its answers are dropped, a ping gets a pong, a close gets a close.
-				const std::string pings = masked_frame( 0x1, "{\"success\":null}" ) + masked_frame( 0x9, "hi" );
-				ok                      = ok && livesplit_os_send( connection, pings.data( ), pings.size( ), 500 ) &&
-				     frame_texts( read_bytes( connection, 4 ) ) == "10:hi;";
-				const std::string close = masked_frame( 0x8, "" );
-				ok                      = ok && livesplit_os_send( connection, close.data( ), close.size( ), 500 ) &&
-				     frame_texts( read_bytes( connection, 2 ) ) == "8:;" &&
-				     rig.wait_status( "Waiting for LiveSplit One" );
+				ok = one_gets_run( rig, connection );
+				ok = ok && one_answers_control( rig, connection );
 			}
 
+			// stop the mod and close the connection.
 			rig.m_loader.stop( );
 			livesplit_os_close( connection );
 			livesplit_os_cleanup( );

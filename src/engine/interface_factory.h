@@ -8,7 +8,7 @@
 
 namespace p2sr::sdk {
 
-	// one non-owning CreateInterface entry point with typed, versioned lookup.
+	// a module's CreateInterface function, asked for interfaces by type or by version string.
 	class InterfaceFactory {
 	public:
 		InterfaceFactory( ) noexcept = default;
@@ -31,12 +31,12 @@ namespace p2sr::sdk {
 			if( !m_factory )
 				return nullptr;
 
+			// one without a VMT is no use.
 			auto* result = static_cast< interface_t* >( m_factory( interface_t::version, nullptr ) );
 			return result && result->valid( ) ? result : nullptr;
 		}
 
-		// an interface by version string, unchecked and untyped; null when the
-		// factory is missing or doesn't have it.
+		// an interface by version string, unchecked and untyped; null when the factory is missing or doesn't have it.
 		void* get( const char* version ) const noexcept {
 			return m_factory && version ? m_factory( version, nullptr ) : nullptr;
 		}

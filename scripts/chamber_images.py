@@ -29,13 +29,16 @@ BRIGHTNESS = 1.12    # the chambers are dim; lift them a little so the veil keep
 QUALITY = 90         # high enough that no 8x8 block shows once the picture is scaled up 7x
 
 
-def process(source: Path) -> Image.Image:
+def make_background(source: Path) -> Image.Image:
     with Image.open(source) as opened:
         picture = opened.convert("RGB")
+
+    # blur and lift at the work size.
     work = picture.resize((WIDTH * WORK_SCALE, HEIGHT * WORK_SCALE), Image.LANCZOS)
     work = work.filter(ImageFilter.GaussianBlur(BLUR * WORK_SCALE))
     work = ImageEnhance.Color(work).enhance(SATURATION)
     work = ImageEnhance.Brightness(work).enhance(BRIGHTNESS)
+
     return work.resize((WIDTH, HEIGHT), Image.LANCZOS)
 
 
@@ -46,17 +49,19 @@ def main() -> int:
                         help="where the processed pictures go (default: the theme's chambers folder)")
     arguments = parser.parse_args()
 
+    # chambers are named by their board id.
     sources = sorted(path for path in arguments.source.glob("*.jpg") if path.stem.isdigit())
     if not sources:
         print(f"no <board id>.jpg pictures in {arguments.source}", file=sys.stderr)
         return 1
 
+    # convert them all, counting what they come to.
     arguments.out.mkdir(parents=True, exist_ok=True)
     total = 0
     for source in sources:
         target = arguments.out / f"{source.stem}.jpg"
         # baseline, no chroma subsampling, no metadata: what the client's decoder reads.
-        process(source).save(target, "JPEG", quality=QUALITY, subsampling=0, optimize=True, progressive=False)
+        make_background(source).save(target, "JPEG", quality=QUALITY, subsampling=0, optimize=True, progressive=False)
         total += target.stat().st_size
 
     print(f"{len(sources)} pictures, {total / 1024:.0f} KiB in {arguments.out}")

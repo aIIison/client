@@ -17,17 +17,16 @@
 #include "ui_backend.h"
 #include "vulkan_layer.h"
 
+// the client's shutdown. the order matters: each step says what it needs of the ones after it.
 namespace p2sr {
 
-	// the order matters: each step says what it needs of the ones after it.
 	void Client::shutdown( ) {
 		if( !m_started )
 			return;
 
-		// at process exit this runs after the game unloaded its modules. every
-		// CommandWrap, hook and patch below then leaves that memory alone
-		// (ModuleWatch), so the order here only follows what the
-		// features need of each other.
+		// at process exit this runs after the game unloaded its modules. every CommandWrap, hook and patch below
+		// then leaves that memory alone (ModuleWatch), so the order here only follows what the features need of
+		// each other.
 		remove_game_side( );
 		remove_pages_and_tools( );
 		remove_mods_and_fixes( );
@@ -35,6 +34,8 @@ namespace p2sr {
 		remove_menus( );
 		remove_run( );
 		remove_services( );
+
+		// nothing is installed any more.
 		m_available.fill( false );
 		m_started = false;
 	}
@@ -42,25 +43,27 @@ namespace p2sr {
 	void Client::remove_game_side( ) {
 		// the options the player ends the session with, before the engine goes.
 		settings( ).remember_options( );
+
 		for( game_options::RememberedCvar& option : settings( ).m_remembered )
 			option.remove( );
+
 		settings( ).m_cvar_rows.remove( );
 
-		// the engine bridge goes first: no game event reaches a feature
-		// that is being removed. features go next, in the reverse of their
-		// install order, so none of them runs against the shared services
-		// below after they are gone.
+		// the engine bridge goes first: no game event reaches a feature that is being removed. features go next,
+		// in the reverse of their install order, so none of them runs against the shared services below after
+		// they are gone.
 		game( ).m_engine.remove( );
 		m_events.remove_listeners( this );
 	}
 
 	void Client::remove_pages_and_tools( ) {
+		// the pages in Settings' navigation, and what follows the settings' rows.
 		tools( ).m_viewsnaps_page.remove( );
 		tools( ).m_viewsnaps_panel.remove( );
 		settings( ).m_custom_actions_page.remove( );
 		settings( ).m_custom_actions.remove( );
 		settings( ).m_feature_settings.remove( );
-		m_config.remove_listener( &follow_console_details, this );
+		m_config.remove_listener( member_callback< &Client::follow_console_details >, this );
 		m_config.remove_listener( &SettingsPart::follow_placed_option, this );
 
 		// the guard asks the timer and run mode, so it goes before them.
@@ -73,57 +76,52 @@ namespace p2sr {
 		g_badge_click = { };
 		menus( ).m_preflight.remove( );
 
-		// the LiveSplit import's screen and row go before the settings and
-		// the UI; a write it queued lands when the store closes.
+		// the LiveSplit import's screen and row go before the settings and the UI; a write it queued lands when
+		// the store closes.
 		imports( ).m_livesplit_import.remove( );
 
-		// the trigger tools hold world shapes and a page in Settings, so they
-		// go before the settings and the UI.
+		// the trigger tools hold world shapes and a page in Settings, so they go before the settings and the UI.
 		tools( ).m_triggers_page.remove( );
 		tools( ).m_trigger_tools.remove( );
 		hud( ).m_crosshair.remove( );
 
-		// About sits in Settings' navigation like the pages above. the update
-		// check's frame listener goes with it; its task on the leaderboard's
-		// worker ends when the worker stops below.
+		// About sits in Settings' navigation like the pages above. the update check's frame listener goes with
+		// it; its task on the leaderboard's worker ends when the worker stops below.
 		settings( ).m_update_check.remove( );
 		settings( ).m_about_page.remove( );
 	}
 
 	void Client::remove_mods_and_fixes( ) {
-		// mods next: they hold HUD elements in the HUD's registry, settings
-		// listeners and store writes, so they unload before any feature or
-		// service they use. their page goes with them.
+		// mods next: they hold HUD elements in the HUD's registry, settings listeners and store writes, so they
+		// unload before any feature or service they use. their page goes with them.
 		mods( ).m_mods_screen.remove( );
 		mods( ).m_mods.stop( );
 
-		// the modpacks' page asks them; their worker stops. the bridge, gone
-		// above, took their VPKs out while the file system was loaded.
+		// the modpacks' page asks them; their worker stops. the bridge, gone above, took their VPKs out while the
+		// file system was loaded.
 		mods( ).m_modpacks_page.remove( );
 		mods( ).m_modpacks.remove( );
 
 		// the game options pages sit in Settings' navigation like the Mods page.
 		settings( ).m_game_options.remove( );
 
-		// the performance fixes hand mat_queue_mode back and take their
-		// patches out; no other feature depends on them.
+		// the performance fixes hand mat_queue_mode back and take their patches out; no other feature depends on
+		// them.
 		game( ).m_fixes.remove( );
 
 		// the plugin block's call goes back; the engine loads no more plugins by now.
 		game( ).m_plugin_block.remove( );
 
-		// a recording still running stops when the game disconnects; Demos
-		// moves what it has and its worker finishes.
+		// a recording still running stops when the game disconnects; Demos moves what it has and its worker
+		// finishes.
 		demos( ).m_demos.remove( );
 
-		// after the demos: a recording's signature went on their worker,
-		// and the mods are gone by now.
+		// after the demos: a recording's signature went on their worker, and the mods are gone by now.
 		demos( ).m_demo_stamps.remove( );
 	}
 
 	void Client::remove_level_screens( ) {
-		// the load hooks call the loading screen and hide_stock_menu, so
-		// they come out first.
+		// the load hooks call the loading screen and hide_stock_menu, so they come out first.
 		loading( ).m_load_hooks.remove( );
 		loading( ).m_loading.remove( );
 		loading( ).m_switching.remove( );
@@ -134,24 +132,26 @@ namespace p2sr {
 		// it only listens to frames; the UI it asks stays until the end.
 		game( ).m_menu_cursor.remove( );
 
-		// the takeover opens the pause menu, so its detour goes first; the
-		// pause menu opens the settings screen and restarts through restart.
+		// the takeover opens the pause menu, so its detour goes first; the pause menu opens the settings screen
+		// and restarts through restart.
 		menus( ).m_pause_takeover.remove( );
 		menus( ).m_session_panel.remove( );
 		menus( ).m_pause.remove( );
 
-		// the takeover opens the console, so its hooks go first; the console's
-		// key reaches it through the UI backend, which stops calling it here.
 		// the chat's takeover hands lines and binds to the chat, so it goes first.
 		coop( ).m_chat_takeover.remove( );
 		coop( ).m_chat.remove( );
+
+		// the takeover opens the console, so its hooks go first; the console's key reaches it through the UI
+		// backend, which stops calling it here.
 		menus( ).m_console_takeover.remove( );
+
 		if( UiBackend::alive( ) )
 			UiBackend::instance( ).set_shortcut_listener( nullptr, nullptr );
+
 		menus( ).m_console.remove( );
 
-		// the host swap acts through the match lobby and the link, so it
-		// stops hearing frames and lines first.
+		// the host swap acts through the match lobby and the link, so it stops hearing frames and lines first.
 		m_events.remove_listener< frame_event_t >( &CoopPart::host_swap_frame, this );
 		m_events.remove_listener< frame_event_t >( &SettingsPart::held_keys_frame, this );
 		m_events.remove_listener< frame_event_t >( &SettingsPart::preload_frame, this );
@@ -164,41 +164,39 @@ namespace p2sr {
 		coop( ).m_coop_link.set_teleport_answer_listener( nullptr, nullptr );
 		coop( ).m_host_swap.set_actions( { } );
 
-		// the match lobby tells the lobby screen of changes, so it goes first;
-		// it leaves any session to the game, which ends it at its own shutdown.
+		// the match lobby tells the lobby screen of changes, so it goes first; it leaves any session to the game,
+		// which ends it at its own shutdown.
 		coop( ).m_match_lobby.remove( );
 		coop( ).m_coop_lobby.remove( );
 	}
 
 	void Client::remove_menus( ) {
-		// the menu and the HUD read the timer and the triggers split it, so
-		// the timer goes last of them, before the store it records into.
-		// the browser reads the session stats and the store, and the menu opens it.
+		// the menu and the HUD read the timer and the triggers split it, so the timer goes last of them, before
+		// the store it records into. the browser reads the session stats and the store, and the menu opens it.
 		menus( ).m_cm_finish.remove( );
 		menus( ).m_cm.remove( );
 
-		// the browser's watch flow opens it again, and the controls run
-		// engine commands, so both go with the browser.
+		// the browser's watch flow opens it again, and the controls run engine commands, so both go with the
+		// browser.
 		demos( ).m_cm_watch.remove( );
 		demos( ).m_playback.remove( );
 		menus( ).m_fullgame_menu.remove( );
 		menus( ).m_practice.remove( );
 
-		// the Demos screen deletes through Demos (removed above); a Delete
-		// after that just fails, since it needs Demos' worker.
+		// the Demos screen deletes through Demos (removed above); a Delete after that just fails, since it needs
+		// Demos' worker.
 		demos( ).m_demos_screen.remove( );
 		menus( ).m_menu.remove( );
 
-		// the boards after the screens that ask them; the leaderboard's
-		// worker stops before the store its cache writes into.
+		// the boards after the screens that ask them; the leaderboard's worker stops before the store its cache
+		// writes into.
 		menus( ).m_boards.remove( );
 		menus( ).m_leaderboard.remove( );
 
 		// the HUD layout editor edits the HUD's registry.
 		hud( ).m_hud_editor.remove( );
 
-		// the fullgame element sits in the HUD's registry and reads the
-		// fullgame timer, so it goes before both.
+		// the fullgame element sits in the HUD's registry and reads the fullgame timer, so it goes before both.
 		hud( ).m_fullgame_hud.remove( );
 		tools( ).m_viewsnaps.remove( );
 		hud( ).m_viewsnap_hud.remove( );
@@ -206,6 +204,7 @@ namespace p2sr {
 	}
 
 	void Client::remove_run( ) {
+		// the split triggers, and the installs of the shipped sets.
 		tools( ).m_triggers.remove( );
 		tools( ).m_base_triggers.stop( );
 		tools( ).m_base_viewsnaps.stop( );
@@ -247,13 +246,15 @@ namespace p2sr {
 		// screens and HUD elements reference feature data models.
 		m_ui.close_all( );
 
-		// what the session changed, the removed features' last values
-		// included; the Config's end waits for the write.
+		// what the session changed, the removed features' last values included; the Config's end waits for the
+		// write.
 		m_config.save( );
 
-		// the display adjustments' passes run from the render hook, so they
-		// leave it first (already out when the game's client shutdown ran).
+		// the display adjustments' passes run from the render hook, so they leave it first (already out when the
+		// game's client shutdown ran).
 		game( ).m_render.set_display( nullptr );
+
+		// nothing writes into the frame trace any more.
 		game( ).m_render.set_frame_trace( nullptr );
 		vulkan_layer( ).set_metrics( nullptr );
 		vulkan_layer( ).set_window_vsync( false );
@@ -261,16 +262,16 @@ namespace p2sr {
 		game( ).m_mouse_messages.stop( );
 		game( ).m_display.remove( );
 
-		// the render hook stops drawing and shuts RmlUi down before the
-		// store goes, and after every feature that owns a screen.
+		// the render hook stops drawing and shuts RmlUi down before the store goes, and after every feature that
+		// owns a screen.
 		game( ).m_render.remove( );
 
 		// at process exit the backend may be gone before the client.
 		if( UiBackend::alive( ) )
 			UiBackend::instance( ).set_screen_lines( nullptr );
 
-		// the store finishes its queued writes last, after every feature that
-		// records attempts or demos is removed.
+		// the store finishes its queued writes last, after every feature that records attempts or demos is
+		// removed.
 		m_store.close( );
 	}
 }

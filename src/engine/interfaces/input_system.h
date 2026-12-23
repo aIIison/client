@@ -7,7 +7,7 @@
 
 namespace p2sr::sdk {
 
-	// one thing the input system heard (InputEvent_t).
+	// one thing the input system heard.
 	struct InputEvent_t {
 		static constexpr int button_pressed{ 0 };
 		static constexpr int button_released{ 1 };
@@ -21,8 +21,8 @@ namespace p2sr::sdk {
 	};
 	static_assert( sizeof( InputEvent_t ) == 20 );
 
-	// IInputSystem (InputSystemVersion001, inputsystem.dll). the slots are the
-	// same on Windows and Linux (docs/re/frontend.md, "Keys let go").
+	// InputSystemVersion001 (inputsystem): the keyboard, the mouse and controllers. the slots are the same on
+	// Windows and Linux (docs/re/frontend.md, "Keys let go").
 	class IInputSystem final : public Interface {
 	public:
 		static constexpr const char* version{ "InputSystemVersion001" };
@@ -31,15 +31,12 @@ namespace p2sr::sdk {
 		static constexpr std::size_t event_data_slot{ 20 };
 		static constexpr std::size_t reset_input_state_slot{ 28 };
 
-		// Windows (docs/re/raw_mouse.md): the window the input system is
-		// attached to, the cursor it shows (null hides it), the window that
-		// holds the mouse (null frees it), and the raw mouse sums, which slot
-		// 50 hands out and zeroes. raw_mouse hooks 12 and 50 and checks the
-		// code of the other three before it reads InputSystemMouse.
-		static constexpr std::size_t attached_window_slot{ 41 };
-		static constexpr std::size_t set_cursor_icon_slot{ 44 };
-		static constexpr std::size_t set_mouse_capture_slot{ 46 };
-		static constexpr std::size_t raw_mouse_accumulators_slot{ 50 };
+		// Windows only (docs/re/raw_mouse.md). raw_mouse hooks poll_input_state_slot and
+		// raw_mouse_accumulators_slot, and checks the code of the other three before it reads InputSystemMouse.
+		static constexpr std::size_t attached_window_slot{ 41 };    // the window the input system is attached to
+		static constexpr std::size_t set_cursor_icon_slot{ 44 };    // the cursor it shows; null hides it
+		static constexpr std::size_t set_mouse_capture_slot{ 46 };  // the window that holds the mouse; null frees it
+		static constexpr std::size_t raw_mouse_accumulators_slot{ 50 };  // hands out the raw mouse sums and zeroes them
 
 		// what the game's last read of the input brought.
 		int GetEventCount( ) {
@@ -50,27 +47,24 @@ namespace p2sr::sdk {
 			return call_virtual< const InputEvent_t* >( this, event_data_slot );
 		}
 
-		// lets go of every button it holds down, each with a release event
-		// for the game's next read (docs/re/savestates.md, "Keys after a load").
+		// lets go of every button it holds down, each with a release event for the game's next read
+		// (docs/re/savestates.md, "Keys after a load").
 		void ResetInputState( ) {
 			call_virtual< void >( this, reset_input_state_slot );
 		}
 	};
 
-	// the mouse's state in CInputSystem on Windows (inputsystem.dll
-	// 1f7315aa…, docs/re/raw_mouse.md): slot 41 returns m_hAttachedWnd, the
-	// WM_INPUT handler adds each report to m_nRawMouseX and m_nRawMouseY,
-	// slot 46 stores m_hCaptureWnd and slot 44 m_hCursor. the Linux object
-	// is laid out differently; nothing reads this there.
+	// the mouse's state in CInputSystem on Windows (inputsystem.dll 1f7315aa…, docs/re/raw_mouse.md). the Linux
+	// object is laid out differently, and nothing reads this there.
 	struct InputSystemMouse {
 		std::uint8_t m_pad0[ 0x990 ];
-		void*        m_hAttachedWnd;  // the game's window
+		void*        m_hAttachedWnd;  // the game's window, which slot 41 returns
 		std::uint8_t m_pad1[ 0x3dbc - 0x994 ];
-		int          m_nRawMouseX;
+		int          m_nRawMouseX;  // the sums, to which the WM_INPUT handler adds each report
 		int          m_nRawMouseY;
-		void*        m_hCaptureWnd;  // the window holding the mouse, null while it is free
+		void*        m_hCaptureWnd;  // the window holding the mouse, null while it is free; slot 46 stores it
 		std::uint8_t m_pad2[ 0x3e60 - 0x3dc8 ];
-		void*        m_hCursor;  // the cursor shown, null while it is hidden
+		void*        m_hCursor;  // the cursor shown, null while it is hidden; slot 44 stores it
 	};
 	static_assert( offsetof( InputSystemMouse, m_hAttachedWnd ) == 0x990 );
 	static_assert( offsetof( InputSystemMouse, m_nRawMouseX ) == 0x3dbc );

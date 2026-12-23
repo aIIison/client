@@ -10,10 +10,10 @@
 #include <string>
 #include <vector>
 
+// what p2sr.exe and the Vulkan loader call in the core on Windows.
 namespace p2sr {
 	namespace {
-		// the client's switches from the game's command line, split once the
-		// way the MSVC runtime builds argv.
+		// the client's switches from the game's command line, split once the way the MSVC runtime builds argv.
 		boot::launch_options_t launch_options( ) {
 			std::vector< std::string > arguments;
 
@@ -25,11 +25,9 @@ namespace p2sr {
 	}
 }
 
-// p2sr.exe calls this after loading the core and before LauncherMain, on
-// the main thread and outside the loader lock: the client's features install
-// here, before any game module loads. the core reads its switches from the
-// game's command line, which p2sr.exe set. 0 when the client can't start (no
-// user data folder); the game still runs then.
+// p2sr.exe calls this after loading the core and before LauncherMain, on the main thread and outside the loader lock:
+// the client's features install here, before any game module loads. the core reads its switches from the game's command
+// line, which p2sr.exe set. 0 when the client can't start (no user data folder); the game still runs then.
 extern "C" __declspec( dllexport ) int p2sr_core_start( ) {
 	return p2sr::start_core( p2sr::launch_options( ) ) ? 1 : 0;
 }
@@ -39,9 +37,8 @@ extern "C" __declspec( dllexport ) const char* p2sr_core_version( ) {
 	return p2sr::version( );
 }
 
-// the Vulkan loader's way into the client's layer: the layer's
-// manifest names this library. VKAPI_CALL is __stdcall here, whose name the
-// linker decorates; the loader asks for the plain one.
+// the Vulkan loader's way into the client's layer: the layer's manifest names this library. VKAPI_CALL is __stdcall
+// here, whose name the linker decorates; the loader asks for the plain one.
 #pragma comment( linker, "/EXPORT:vkNegotiateLoaderLayerInterfaceVersion=_vkNegotiateLoaderLayerInterfaceVersion@4" )
 extern "C" p2sr::vk::VkResult __stdcall vkNegotiateLoaderLayerInterfaceVersion(
     p2sr::vk::VkNegotiateLayerInterface* version ) {
@@ -57,8 +54,8 @@ BOOL WINAPI DllMain( HINSTANCE instance, DWORD reason, LPVOID reserved ) {
 		// a test run's log stays in its own -p2sr_data folder.
 		p2sr::use_user_data( p2sr::launch_options( ) );
 
-		// p2sr.exe loads the core before launcher.dll; if engine.dll is
-		// already here, something else loaded us and the log says so.
+		// p2sr.exe loads the core before launcher.dll; if engine.dll is already here, something else loaded us and the
+		// log says so.
 		p2sr::early_log( p2sr::os::find_module( "engine.dll" ) ? "[p2sr] loaded after engine"
 		                                                       : "[p2sr] loaded before engine" );
 	}

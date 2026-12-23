@@ -11,15 +11,13 @@
 
 namespace p2sr {
 
-	// whether a chat message is one SAR sends to sync with a partner who
-	// also runs it: it starts with one of SAR's five four-byte prefixes
-	// (&^!$, &^!%, &^?$, &^?% or &^@$), or it is SAR's hello line, compared
-	// without control characters (SAR colours its name). Pure, for the tests.
+	// whether SAR sent this chat message to sync with a partner who runs it too: it starts with one of
+	// SAR's prefixes, is a sync message of an older SAR, or is SAR's hello, compared without the control
+	// characters that colour its name.
 	bool sar_chat_line( const char* text ) noexcept;
 
-	// a bf_read's reading state (docs/re/coop_hud.md): the buffered word,
-	// whose unread bits are at the bottom, how many of them are left, and
-	// the words still to load, from m_next up to m_end.
+	// where a bf_read is in its message (docs/re/coop_hud.md): the word it is reading, whose unread bits
+	// are at the bottom, how many of those are left, and the words still to come.
 	struct bit_reader_t {
 		std::uint32_t        m_word;
 		int                  m_available;
@@ -27,23 +25,18 @@ namespace p2sr {
 		const std::uint32_t* m_end;
 	};
 
-	// the next eight bits, lowest first, as the game reads a byte. false
-	// when the words run out.
+	// the next byte, lowest bit first, as the game reads one. false when the words run out.
 	bool read_byte( bit_reader_t& reader, std::uint8_t& out ) noexcept;
 
-	// the chat text of a SayText2 message read from its start: the sender's
-	// index and the chat flag (a byte each), then the format, the sender's
-	// name and the text, each ending in a zero byte. The text is copied to
-	// out, cut to fit. false when the message ends first. reader is a copy:
-	// the game's own bf_read is left as it was.
+	// the chat text of a SayText2 message, cut to fit. it comes after the sender's index and the chat flag
+	// (a byte each), the format and the sender's name, and all three texts end in a zero byte. false when
+	// the message ends first. reader is a copy, so the game's own bf_read stays where it was.
 	bool say_text2_text( bit_reader_t reader, char* out, std::size_t size ) noexcept;
 
-	// hide_sar_chat: a coop partner running SourceAutoRecord syncs
-	// with it over chat, and those lines (and its hello) show up in the chat
-	// HUD and the console. While the row is on, the chat HUD's SayText2
-	// handler drops them, so they are neither shown nor printed; every other
-	// line goes through. Display only: the messages still arrive, so SAR on
-	// the partner's side keeps working. Everything on the game thread.
+	// hide_sar_chat: the lines a partner's SourceAutoRecord syncs with, and its hello, stay out of the chat
+	// HUD and the console. while the row is on, the chat HUD's SayText2 handler drops them and passes on
+	// every other line. the messages still arrive, so SAR on the partner's side keeps working. game thread
+	// only.
 	class HideSarChat {
 	public:
 		HideSarChat( ) = default;
@@ -51,8 +44,8 @@ namespace p2sr {
 		HideSarChat( const HideSarChat& )            = delete;
 		HideSarChat& operator=( const HideSarChat& ) = delete;
 
-		// replaces the handler's slot; false, changing nothing, when the
-		// signature isn't on this OS or doesn't match.
+		// replaces the handler's slot. false, changing nothing, when the signature isn't on this OS or
+		// doesn't match.
 		bool install( const portal2_modules_t& modules );
 		void remove( );
 
@@ -65,8 +58,8 @@ namespace p2sr {
 		}
 
 	private:
-		// the longest text compared: SAR's lines are far shorter, and a
-		// prefix needs only the first four bytes.
+		// the longest text compared. SAR's lines are far shorter, and a prefix needs only the first four
+		// bytes.
 		static constexpr std::size_t max_text{ 256 };
 
 		using say_text2_fn_t = void( P2SR_THISCALL* )( void*, sdk::bf_read* );
@@ -75,6 +68,7 @@ namespace p2sr {
 
 		static HideSarChat* m_instance;
 
+		// whether this message is SAR's. one that can't be read isn't, so it shows as the game would show it.
 		bool hides( const sdk::bf_read& message ) const noexcept;
 
 		VmtHook                      m_say_text2;

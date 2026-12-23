@@ -11,12 +11,8 @@
 
 #include <string>
 
-// ui_sandbox --modpacks: the Modpacks page in Settings over made-up modpacks
-// in a "user data" folder under the current folder (written once, so the
-// page names no real path): three in the load order, one not approved for
-// runs (a warning under its name, #1455), one switched off, and as in Run
-// mode, one approved (#1013). Nothing mounts: the engine's
-// mounts are a stand-in with no file system.
+// ui_sandbox --modpacks: the Modpacks page in Settings over made-up modpacks in a "user data" folder under the
+// current folder. nothing mounts: the engine's mounts are a stand-in with no file system.
 namespace p2sr::sandbox {
 	class SampleModpacks {
 	public:
@@ -24,13 +20,22 @@ namespace p2sr::sandbox {
 		SampleModpacks( const SampleModpacks& )            = delete;
 		SampleModpacks& operator=( const SampleModpacks& ) = delete;
 
-		// the settings screen is installed already; this adds the page and opens it.
+		// the settings screen is installed already; this adds the page and opens it. three modpacks in the load
+		// order, one not approved for runs, one switched off, one approved. written once, so the page names no real
+		// path.
 		bool start( );
 
 		// each sandbox frame: the folders' scan comes back on a frame.
 		void frame( );
 
 	private:
+		// start's steps.
+		bool         write_sample_modpacks( );
+		void         approve_portal_gun( );
+		bool         install_modpacks( );
+		bool         install_page( );
+		AssetMounts* mounts( );
+
 		Ui&                       m_ui;
 		Config&                   m_config;
 		settings::SettingsScreen& m_settings;

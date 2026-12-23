@@ -25,11 +25,36 @@ namespace p2sr {
 			return text && text[ 0 ];
 		}
 
-		ui_command_t command( ui_command_t::kind_t kind ) {
+		// a command about what name names.
+		ui_command_t command( ui_command_t::kind_t kind, const char* name = "" ) {
 			ui_command_t value{ };
 			value.m_kind = kind;
+			value.m_name = name;
 
 			return value;
+		}
+
+		void send( ui_command_t command ) {
+			UiBackend::instance( ).queue( std::move( command ) );
+		}
+
+		void send_destroy( ui_model_t model ) {
+			ui_command_t destroy = command( ui_command_t::kind_t::destroy_model );
+			destroy.m_model      = model;
+			send( std::move( destroy ) );
+		}
+
+		bool listed( const std::vector< std::string >& ids, const char* id ) {
+			return std::find( ids.begin( ), ids.end( ), id ) != ids.end( );
+		}
+
+		void forget( std::vector< std::string >& ids, const char* id ) {
+			ids.erase( std::remove( ids.begin( ), ids.end( ), id ), ids.end( ) );
+		}
+
+		// a share of the screen or of an element.
+		bool out_of_range( float share ) noexcept {
+			return share < 0.0f || share > 1.0f;
 		}
 	}
 
@@ -38,11 +63,8 @@ namespace p2sr {
 		if( !m_impl || !UiBackend::alive( ) )
 			return;
 
-		for( const ui_model_t model : m_impl->m_models ) {
-			ui_command_t destroy = command( ui_command_t::kind_t::destroy_model );
-			destroy.m_model      = model;
-			UiBackend::instance( ).queue( std::move( destroy ) );
-		}
+		for( const ui_model_t model : m_impl->m_models )
+			send_destroy( model );
 	}
 
 	Ui::Ui( ) : m_impl{ std::make_unique< impl_t >( ) } {
@@ -57,12 +79,11 @@ namespace p2sr {
 			return false;
 
 		// an id that is there is replaced, closed if it was open.
-		auto& open = m_impl->m_open;
-		open.erase( std::remove( open.begin( ), open.end( ), id ), open.end( ) );
-		ui_command_t add = command( ui_command_t::kind_t::add_screen );
-		add.m_name       = id;
+		forget( m_impl->m_open, id );
+
+		ui_command_t add = command( ui_command_t::kind_t::add_screen, id );
 		add.m_text       = document;
-		UiBackend::instance( ).queue( std::move( add ) );
+		send( std::move( add ) );
 
 		return true;
 	}
@@ -71,11 +92,8 @@ namespace p2sr {
 		if( !valid_name( id ) )
 			return false;
 
-		auto& open = m_impl->m_open;
-		open.erase( std::remove( open.begin( ), open.end( ), id ), open.end( ) );
-		ui_command_t remove = command( ui_command_t::kind_t::remove_screen );
-		remove.m_name       = id;
-		UiBackend::instance( ).queue( std::move( remove ) );
+		forget( m_impl->m_open, id );
+		send( command( ui_command_t::kind_t::remove_screen, id ) );
 
 		return true;
 	}
@@ -85,9 +103,7 @@ namespace p2sr {
 			return false;
 
 		m_impl->m_open.emplace_back( screen );
-		ui_command_t open = command( ui_command_t::kind_t::open );
-		open.m_name       = screen;
-		UiBackend::instance( ).queue( std::move( open ) );
+		send( command( ui_command_t::kind_t::open, screen ) );
 
 		return true;
 	}
@@ -96,42 +112,31 @@ namespace p2sr {
 		if( !valid_name( screen ) )
 			return;
 
-		auto& open = m_impl->m_open;
-		open.erase( std::remove( open.begin( ), open.end( ), screen ), open.end( ) );
-		ui_command_t close = command( ui_command_t::kind_t::close );
-		close.m_name       = screen;
-		UiBackend::instance( ).queue( std::move( close ) );
+		forget( m_impl->m_open, screen );
+		send( command( ui_command_t::kind_t::close, screen ) );
 	}
 
 	void Ui::close_all( ) {
 		m_impl->m_open.clear( );
-		UiBackend::instance( ).queue( command( ui_command_t::kind_t::close_all ) );
+		send( command( ui_command_t::kind_t::close_all ) );
 	}
 
 	bool Ui::showing( const char* screen ) const noexcept {
-		if( !screen )
-			return false;
-
-		for( const std::string& open : m_impl->m_open ) {
-			if( open == screen )
-				return true;
-		}
-
-		return false;
+		return screen && listed( m_impl->m_open, screen );
 	}
 
 	ui_model_t Ui::create_model( const char* name ) {
 		if( !valid_name( name ) )
 			return invalid_model;
 
+		// its slot is taken now, so it can be bound to before it is built.
 		const ui_model_t model = UiBackend::instance( ).allocate_model( );
 		if( model == invalid_model )
 			return invalid_model;
 
-		ui_command_t create = command( ui_command_t::kind_t::create_model );
-		create.m_name       = name;
+		ui_command_t create = command( ui_command_t::kind_t::create_model, name );
 		create.m_model      = model;
-		UiBackend::instance( ).queue( std::move( create ) );
+		send( std::move( create ) );
 		m_impl->m_models.push_back( model );
 
 		return model;
@@ -144,26 +149,48 @@ namespace p2sr {
 			return;
 
 		models.erase( it );
-		ui_command_t destroy = command( ui_command_t::kind_t::destroy_model );
-		destroy.m_model      = model;
-		UiBackend::instance( ).queue( std::move( destroy ) );
+		send_destroy( model );
 	}
 
 	namespace {
 		bool bind( ui_model_t model, const char* name, ui_value_t type, void* pointer, std::size_t capacity ) {
-			if( model == invalid_model || !valid_name( name ) || !pointer ||
-			    !UiBackend::instance( ).add_variable( model, name ) )
+			if( model == invalid_model || !valid_name( name ) || !pointer )
 				return false;
 
-			ui_command_t value = command( ui_command_t::kind_t::bind );
+			if( !UiBackend::instance( ).add_variable( model, name ) )
+				return false;
+
+			ui_command_t value = command( ui_command_t::kind_t::bind, name );
 			value.m_model      = model;
-			value.m_name       = name;
 			value.m_type       = type;
 			value.m_pointer    = pointer;
 			value.m_capacity   = capacity;
-			UiBackend::instance( ).queue( std::move( value ) );
+			send( std::move( value ) );
 
 			return true;
+		}
+
+		// how many bytes of the row a field takes.
+		std::size_t field_size( const ui_field_t& field ) noexcept {
+			switch( field.m_type ) {
+			case ui_value_t::toggle:
+				return sizeof( bool );
+			case ui_value_t::integer:
+				return sizeof( std::int32_t );
+			case ui_value_t::decimal:
+				return sizeof( float );
+			default:
+				return field.m_capacity;
+			}
+		}
+
+		// a field with a name that lies inside its row.
+		bool valid_field( const ui_field_t& field, std::size_t row_size ) noexcept {
+			const std::size_t size = field_size( field );
+			if( !valid_name( field.m_name ) || size == 0 )
+				return false;
+
+			return field.m_offset <= row_size && size <= row_size - field.m_offset;
 		}
 	}
 
@@ -188,21 +215,20 @@ namespace p2sr {
 	// list is dirty, like any bound value.
 	bool Ui::bind_list( ui_model_t model, const char* name, const ui_field_t* fields, std::size_t field_count,
 	                    const void* rows, std::size_t row_size, const std::size_t* row_count ) {
-		if( model == invalid_model || !valid_name( name ) || !fields || field_count == 0 || !rows || row_size == 0 ||
-		    !row_count )
+		if( model == invalid_model || !valid_name( name ) )
 			return false;
 
-		ui_command_t list = command( ui_command_t::kind_t::bind_list );
+		const bool has_fields = fields && field_count > 0;
+		const bool has_rows   = rows && row_size > 0 && row_count;
+		if( !has_fields || !has_rows )
+			return false;
+
+		// what a row looks like, with the names copied.
+		ui_command_t list = command( ui_command_t::kind_t::bind_list, name );
 
 		for( std::size_t index = 0; index < field_count; ++index ) {
 			const ui_field_t& field = fields[ index ];
-
-			const std::size_t size = field.m_type == ui_value_t::toggle    ? sizeof( bool )
-			                         : field.m_type == ui_value_t::integer ? sizeof( std::int32_t )
-			                         : field.m_type == ui_value_t::decimal ? sizeof( float )
-			                                                               : field.m_capacity;
-			if( !valid_name( field.m_name ) || size == 0 || field.m_offset > row_size ||
-			    size > row_size - field.m_offset )
+			if( !valid_field( field, row_size ) )
 				return false;
 
 			list.m_fields.push_back( { field.m_name, field.m_type, field.m_offset, field.m_capacity } );
@@ -211,12 +237,12 @@ namespace p2sr {
 		if( !UiBackend::instance( ).add_variable( model, name ) )
 			return false;
 
+		// the rows are only read; the command carries every kind's pointer as a plain one.
 		list.m_model     = model;
-		list.m_name      = name;
 		list.m_pointer   = const_cast< void* >( rows );
 		list.m_row_size  = row_size;
 		list.m_row_count = row_count;
-		UiBackend::instance( ).queue( std::move( list ) );
+		send( std::move( list ) );
 
 		return true;
 	}
@@ -225,13 +251,12 @@ namespace p2sr {
 		if( model == invalid_model || !valid_name( name ) || !callback )
 			return false;
 
-		ui_command_t event = command( ui_command_t::kind_t::bind_event );
+		ui_command_t event = command( ui_command_t::kind_t::bind_event, name );
 		event.m_model      = model;
-		event.m_name       = name;
 		event.m_event      = callback;
 		event.m_pointer    = context;
 		event.m_generation = UiBackend::instance( ).model_generation( model );
-		UiBackend::instance( ).queue( std::move( event ) );
+		send( std::move( event ) );
 
 		return true;
 	}
@@ -251,21 +276,19 @@ namespace p2sr {
 		ui_command_t toast = command( ui_command_t::kind_t::toast );
 		toast.m_text       = text;
 		toast.m_value      = static_cast< std::int32_t >( kind );
-		UiBackend::instance( ).queue( std::move( toast ) );
+		send( std::move( toast ) );
 	}
 
 	bool Ui::add_hud_element( const char* id, const char* document ) {
 		if( !valid_name( id ) || !valid_name( document ) )
 			return false;
 
-		ui_command_t add = command( ui_command_t::kind_t::add_hud );
-		add.m_name       = id;
+		ui_command_t add = command( ui_command_t::kind_t::add_hud, id );
 		add.m_text       = document;
-		UiBackend::instance( ).queue( std::move( add ) );
+		send( std::move( add ) );
 
-		auto& hud = m_impl->m_hud;
-		if( std::find( hud.begin( ), hud.end( ), id ) == hud.end( ) )
-			hud.emplace_back( id );
+		if( !listed( m_impl->m_hud, id ) )
+			m_impl->m_hud.emplace_back( id );
 
 		return true;
 	}
@@ -274,34 +297,29 @@ namespace p2sr {
 		if( !valid_name( id ) )
 			return;
 
-		auto& hud = m_impl->m_hud;
-		hud.erase( std::remove( hud.begin( ), hud.end( ), id ), hud.end( ) );
-		ui_command_t remove = command( ui_command_t::kind_t::remove_hud );
-		remove.m_name       = id;
-		UiBackend::instance( ).queue( std::move( remove ) );
+		forget( m_impl->m_hud, id );
+		send( command( ui_command_t::kind_t::remove_hud, id ) );
 	}
 
 	bool Ui::set_hud_element_visible( const char* id, bool visible ) {
 		if( !valid_name( id ) )
 			return false;
 
-		ui_command_t show = command( ui_command_t::kind_t::hud_visible );
-		show.m_name       = id;
+		ui_command_t show = command( ui_command_t::kind_t::hud_visible, id );
 		show.m_value      = visible ? 1 : 0;
-		UiBackend::instance( ).queue( std::move( show ) );
+		send( std::move( show ) );
 
 		return true;
 	}
 
 	bool Ui::set_hud_element_position( const char* id, float x, float y ) {
-		if( !valid_name( id ) || x < 0.0f || x > 1.0f || y < 0.0f || y > 1.0f )
+		if( !valid_name( id ) || out_of_range( x ) || out_of_range( y ) )
 			return false;
 
-		ui_command_t position = command( ui_command_t::kind_t::hud_position );
-		position.m_name       = id;
+		ui_command_t position = command( ui_command_t::kind_t::hud_position, id );
 		position.m_x          = x;
 		position.m_y          = y;
-		UiBackend::instance( ).queue( std::move( position ) );
+		send( std::move( position ) );
 
 		return true;
 	}
@@ -310,10 +328,9 @@ namespace p2sr {
 		if( !valid_name( id ) || !valid_name( path ) )
 			return false;
 
-		ui_command_t add = command( ui_command_t::kind_t::add_stylesheet );
-		add.m_name       = id;
+		ui_command_t add = command( ui_command_t::kind_t::add_stylesheet, id );
 		add.m_text       = path;
-		UiBackend::instance( ).queue( std::move( add ) );
+		send( std::move( add ) );
 
 		return true;
 	}
@@ -322,9 +339,7 @@ namespace p2sr {
 		if( !valid_name( id ) )
 			return;
 
-		ui_command_t remove = command( ui_command_t::kind_t::remove_stylesheet );
-		remove.m_name       = id;
-		UiBackend::instance( ).queue( std::move( remove ) );
+		send( command( ui_command_t::kind_t::remove_stylesheet, id ) );
 	}
 
 	bool Ui::add_font( const char* path ) {
@@ -333,37 +348,38 @@ namespace p2sr {
 
 		ui_command_t add = command( ui_command_t::kind_t::add_font );
 		add.m_text       = path;
-		UiBackend::instance( ).queue( std::move( add ) );
+		send( std::move( add ) );
 
 		return true;
 	}
 
 	bool Ui::set_hud_element_anchor( const char* id, float x, float y ) {
-		if( !valid_name( id ) || x < 0.0f || x > 1.0f || y < 0.0f || y > 1.0f )
+		if( !valid_name( id ) || out_of_range( x ) || out_of_range( y ) )
 			return false;
 
-		ui_command_t anchor = command( ui_command_t::kind_t::hud_anchor );
-		anchor.m_name       = id;
+		ui_command_t anchor = command( ui_command_t::kind_t::hud_anchor, id );
 		anchor.m_x          = x;
 		anchor.m_y          = y;
-		UiBackend::instance( ).queue( std::move( anchor ) );
+		send( std::move( anchor ) );
 
 		return true;
 	}
 
 	bool Ui::set_hud_element_style( const char* id, float scale, float opacity, bool panel ) {
-		// written so a NaN fails every test.
-		const auto& hud = m_impl->m_hud;
-		if( !valid_name( id ) || std::find( hud.begin( ), hud.end( ), id ) == hud.end( ) ||
-		    !( scale >= 0.25f && scale <= 4.0f ) || !( opacity >= 0.0f && opacity <= 1.0f ) )
+		if( !valid_name( id ) || !listed( m_impl->m_hud, id ) )
 			return false;
 
-		ui_command_t style = command( ui_command_t::kind_t::hud_style );
-		style.m_name       = id;
+		// written so a NaN fails.
+		const bool scale_valid   = scale >= 0.25f && scale <= 4.0f;
+		const bool opacity_valid = opacity >= 0.0f && opacity <= 1.0f;
+		if( !scale_valid || !opacity_valid )
+			return false;
+
+		ui_command_t style = command( ui_command_t::kind_t::hud_style, id );
 		style.m_x          = scale;
 		style.m_y          = opacity;
 		style.m_value      = panel ? 1 : 0;
-		UiBackend::instance( ).queue( std::move( style ) );
+		send( std::move( style ) );
 
 		return true;
 	}

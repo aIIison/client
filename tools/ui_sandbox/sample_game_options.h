@@ -11,11 +11,8 @@
 #include <map>
 #include <string>
 
-// ui_sandbox --options [video|audio|controls]: the game options pages in
-// Settings over a made-up game, its cvars and a config.cfg's worth of binds
-// (two actions sharing W, so a conflict shows). Edits change the fake cvars;
-// a Settings row's bind is named after its row in the sandbox's config;
-// the menu sounds' rows change the sandbox's own settings, which it plays by.
+// ui_sandbox --options: the game options pages in Settings over a made-up game, its cvars and a config.cfg's
+// worth of binds. edits change the fake cvars; the menu sounds' rows change the sandbox's own settings.
 namespace p2sr::sandbox {
 	class SampleGameOptions {
 	public:
@@ -38,12 +35,12 @@ namespace p2sr::sandbox {
 		// (Resolution on Video).
 		void open_dropdown( );
 
-		// a Settings row's bind from its menu (#609), as the client hands it over.
+		// a Settings row's bind from its menu, as the client hands it over.
 		bool capture_setting_bind( const char* command ) {
 			return m_screen.capture_setting_bind( command );
 		}
 
-		// the player's custom actions (#1061), listed under Controls; before start( ).
+		// the player's custom actions, listed under Controls; before start( ).
 		void set_custom_actions( const custom_actions::CustomActions* actions ) noexcept {
 			m_actions = actions;
 		}
@@ -56,11 +53,22 @@ namespace p2sr::sandbox {
 		}
 
 	private:
-		static bool        variable( void* context, const char* name, float& value );
-		static bool        command( void* context, const char* command );
-		static bool        video_mode( void* context, game_options::video_mode_t& mode );
-		static const char* binding( void* context, std::int32_t code );
-		static bool setting_text( void* context, const char* setting, const char*& label, const char*& description );
+		// start's steps.
+		void set_sample_variables( );
+		void set_sample_binds( );
+		bool install_screen( );
+
+		// the made-up game's answers to the screen.
+		bool        variable( const char* name, float& value ) const;
+		bool        command( const char* command );
+		void        change_bind( const char* quoted, bool bind );
+		const char* binding( std::int32_t code ) const;
+		bool        setting_text( const char* setting, const char*& label, const char*& description ) const;
+		const char* setting_section( const char* setting ) const;
+		bool        custom_action( std::size_t index, char* command, std::size_t command_size, char* name,
+		                           std::size_t name_size ) const;
+		bool        key_remap( std::size_t index, game_options::key_remap_t& remap ) const;
+		static bool video_mode( void* context, game_options::video_mode_t& mode );
 
 		Ui&                                   m_ui;
 		Config&                               m_config;
