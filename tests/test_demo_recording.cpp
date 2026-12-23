@@ -65,9 +65,31 @@ namespace p2sr::tests {
 				m_recording = false;
 			}
 
-			void set_closed_listener( closed_fn_t closed, void* context ) override {
-				m_closed  = closed;
-				m_context = context;
+			void set_recording_listener( const recording_listener_t& listener ) override {
+				m_listener = listener;
+			}
+
+			// a savestate load back into the recording it was saved in, which may have been stopped since; what else
+			// records now never happened. false: it stays stopped.
+			bool load_savestate( const std::string& saved ) {
+				if( m_recording && m_name == saved )
+					return true;
+
+				if( m_recording )
+					m_listener.m_undone( m_listener.m_context, m_open ? file_path( ).c_str( ) : "" );
+
+				m_name      = saved;
+				m_file      = 1;
+				m_recording = m_listener.m_brought_back( m_listener.m_context );
+				m_open      = m_recording;
+
+				return m_recording;
+			}
+
+			// the open recording's file, as the engine has it on disk while it writes.
+			std::string file_path( ) const {
+				const std::string file = m_name + ( m_file > 1 ? "_" + std::to_string( m_file ) : "" ) + ".dem";
+				return ( m_folder / file ).u8string( );
 			}
 
 			// SIGNONSTATE_NEW of the next level: the open file closes.
@@ -103,20 +125,19 @@ namespace p2sr::tests {
 
 		private:
 			void close( bool continues ) {
-				m_open                 = false;
-				const std::string file = m_name + ( m_file > 1 ? "_" + std::to_string( m_file ) : "" ) + ".dem";
-				const std::string path = ( m_folder / file ).u8string( );
+				m_open = false;
+
+				const std::string                 path  = file_path( );
 				const std::vector< std::uint8_t > bytes = demo_bytes( "sp_a1_intro2", 565 );
 				write_file( path, std::string( bytes.begin( ), bytes.end( ) ) );
 
-				if( m_closed )
-					m_closed( m_context, path.c_str( ), continues );
+				if( m_listener.m_closed )
+					m_listener.m_closed( m_listener.m_context, path.c_str( ), continues );
 			}
 
-			int         m_file{ };
-			bool        m_open{ };
-			closed_fn_t m_closed{ };
-			void*       m_context{ };
+			int                  m_file{ };
+			bool                 m_open{ };
+			recording_listener_t m_listener{ };
 		};
 
 		std::int64_t g_clock{ 1700000000 };
@@ -308,6 +329,66 @@ namespace p2sr::tests {
 			if( !ok )
 				std::printf( "  stops=%d starts=%d finished=%s\n", recorder.m_stops, recorder.m_starts,
 				             demos.finished_demo( ).c_str( ) );
+
+			return ok;
+		}
+
+		// a savestate from before a finish, loaded: every way the attempt goes on has a demo of its own, and an attempt
+		// the load took back leaves none.
+		bool test_savestate_loads( ) {
+			recording_rig_t rig{ "demos_savestates" };
+			const fs::path  demos    = rig.m_root / "demos";
+			Events&         events   = rig.m_events;
+			FakeRecorder&   recorder = rig.m_recorder;
+			g_clock                  = 1700000000;
+
+			if( !rig.m_demos.install(
+			        { &events, nullptr, &recorder, rig.m_user + "/demos", 0, []( ) { return g_clock; } } ) )
+				return false;
+
+			// saved in the first attempt, which then finishes.
+			events.dispatch( level_start_event_t{ "sp_a1_intro2", 100 } );
+			const std::string saved = recorder.m_name;
+			events.dispatch( cm_timer_stop_event_t{ 665, 565, true } );
+
+			// loaded: it records again, and the second finish has a demo of its own.
+			++g_clock;
+			bool resumed = recorder.load_savestate( saved ) && rig.m_demos.recording( ) &&
+			               rig.m_demos.finished_demo( ).empty( );
+			events.dispatch( cm_timer_stop_event_t{ 765, 665, true } );
+
+			// a restart, and loaded in the attempt after it: that one never happened.
+			++g_clock;
+			events.dispatch( restart_event_t{ "sp_a1_intro2", 800 } );
+			events.dispatch( level_start_event_t{ "sp_a1_intro2", 100 } );
+			const std::string undone = recorder.file_path( );
+			write_file( undone, "no end" );
+			resumed = resumed && recorder.load_savestate( saved ) && rig.m_demos.recording( );
+			events.dispatch( cm_timer_stop_event_t{ 865, 765, true } );
+
+			// a normal restart: the next attempt is recorded under a new name and filed.
+			++g_clock;
+			events.dispatch( restart_event_t{ "sp_a1_intro2", 900 } );
+			events.dispatch( level_start_event_t{ "sp_a1_intro2", 100 } );
+			const bool fresh = rig.m_demos.recording( ) && recorder.m_name != saved;
+			events.dispatch( restart_event_t{ "sp_a1_intro2", 950 } );
+			rig.m_demos.flush( );
+
+			const bool filed = fs::exists( demos / "sp_a1_intro2_20231114-221320_9-41.dem" ) &&
+			                   fs::exists( demos / "sp_a1_intro2_20231114-221321_11-08.dem" ) &&
+			                   fs::exists( demos / "sp_a1_intro2_20231114-221322_12-75.dem" ) &&
+			                   fs::exists( demos / "sp_a1_intro2_20231114-221323_reset.dem" );
+			const bool clean = !fs::exists( fs::u8path( undone ) ) && fs::is_empty( rig.m_root / "game" );
+
+			// with auto demos off since, the recording stays stopped.
+			rig.m_demos.set_enabled( false );
+			const bool stays_stopped = !recorder.load_savestate( saved ) && !rig.m_demos.recording( );
+			rig.m_demos.remove( );
+
+			const bool ok = resumed && fresh && filed && clean && stays_stopped;
+			if( !ok )
+				std::printf( "  resumed=%d fresh=%d filed=%d clean=%d stays_stopped=%d\n", resumed, fresh, filed, clean,
+				             stays_stopped );
 
 			return ok;
 		}
@@ -833,6 +914,7 @@ namespace p2sr::tests {
 		constexpr test_t tests[]{
 		    { "demos recording", test_recording },
 		    { "demos finished demo", test_finished_demo },
+		    { "demos savestate loads", test_savestate_loads },
 		    { "demos run names", test_run_names },
 		    { "demos run prune", test_run_prune },
 		    { "demos run recording", test_run_recording },

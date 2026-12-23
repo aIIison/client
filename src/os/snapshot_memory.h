@@ -114,4 +114,9 @@ namespace p2sr::os {
 	bool set_file_position( std::uintptr_t file, std::int64_t position ) noexcept;
 	bool truncate_file( std::uintptr_t file, std::int64_t size ) noexcept;
 
+	// writes what the file holds to path (UTF-8), as a file of its own. one that is there already, and this very file
+	// too, loses its name to it. false, with path as it was, when it can't: on Windows the handle needs read access,
+	// and the file delete sharing.
+	bool copy_file_to( std::uintptr_t file, const char* path );
+
 }

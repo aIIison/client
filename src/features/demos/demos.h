@@ -93,13 +93,23 @@ namespace p2sr::demos {
 		// a recording goes on through a level change by itself, one file per level (engine/demo_recorder_data.h):
 		// the engine closes a level's file at the next level's sign-on, with continues true, and the last one at the
 		// stop, synchronously inside stop( ), with continues false. path borrowed for the call.
-		using closed_fn_t = void ( * )( void* context, const char* path, bool continues );
+		struct recording_listener_t {
+			void ( *m_closed )( void* context, const char* path, bool continues ){ };
+
+			// a savestate load went back to before the recording: path is the file it left without an end, or empty.
+			void ( *m_undone )( void* context, const char* path ){ };
+
+			// a load went back to a recording of ours that was stopped since. true lets it go on.
+			bool ( *m_brought_back )( void* context ){ };
+
+			void* m_context{ };
+		};
 
 		virtual ~DemoRecorder( ) = default;
 
-		virtual bool start( const char* name )                                = 0;
-		virtual void stop( )                                                  = 0;
-		virtual void set_closed_listener( closed_fn_t closed, void* context ) = 0;
+		virtual bool start( const char* name )                                      = 0;
+		virtual void stop( )                                                        = 0;
+		virtual void set_recording_listener( const recording_listener_t& listener ) = 0;
 	};
 
 	struct demos_sources_t {
@@ -173,6 +183,8 @@ namespace p2sr::demos {
 		// a recording from its start to its files.
 		void begin_recording( );
 		void file_closed( const char* path, bool continues );
+		void recording_undone( const char* path );
+		bool recording_brought_back( );
 		void file_attempt( const std::string& source, std::int32_t ticks );
 		void file_run_demo( const std::string& source );
 		void move_to_folder( const std::string& source, const std::string& target );

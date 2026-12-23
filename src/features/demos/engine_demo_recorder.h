@@ -21,7 +21,7 @@ namespace p2sr::demos {
 		// DemoRecorder: Demos' recordings.
 		bool start( const char* name ) override;
 		void stop( ) override;
-		void set_closed_listener( closed_fn_t closed, void* context ) override;
+		void set_recording_listener( const recording_listener_t& listener ) override;
 
 		// StampSink: the data in every recording.
 		bool ready( ) override;
@@ -40,13 +40,17 @@ namespace p2sr::demos {
 		void listen( );
 		void file_ready( ) const;
 		void file_closed( const char* path, bool continues ) const;
+		void recording_undone( const char* path ) const;
+		bool recording_brought_back( const char* path ) const;
+
+		// a file in our folder: Demos recorded it.
+		bool ours( const char* path ) const;
 
 		EngineBridge* m_engine{ };
 		std::string   m_folder;
 
 		// who hears of a file: the stamps, then Demos.
-		file_listener_t m_stamps{ };
-		closed_fn_t     m_closed{ };
-		void*           m_closed_context{ };
+		file_listener_t      m_stamps{ };
+		recording_listener_t m_demos{ };
 	};
 }

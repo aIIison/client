@@ -106,6 +106,7 @@ namespace p2sr::demos {
 		listener.m_context = this;
 		listener.m_ready   = member_callback< &DemoStamps::file_ready >;
 		listener.m_closed  = member_callback< &DemoStamps::file_closed >;
+		listener.m_undone  = member_callback< &DemoStamps::recording_undone >;
 		m_sources.m_sink->set_file_listener( listener );
 
 		// hash the client's files and the game's ahead of the first demo.
@@ -306,10 +307,20 @@ namespace p2sr::demos {
 		m_record.clear( );
 		m_seen.clear( );
 
-		if( continues )
-			return;
+		// was that the recording's last file?
+		if( !continues )
+			recording_ended( );
+	}
 
-		// that was the recording's last file.
+	// a savestate load went back to before the recording: nothing of it is sealed.
+	void DemoStamps::recording_undone( ) {
+		m_stamping = false;
+		m_record.clear( );
+		m_seen.clear( );
+		recording_ended( );
+	}
+
+	void DemoStamps::recording_ended( ) {
 		m_sources.m_sink->set_variable_listener( nullptr, nullptr );
 		m_recording    = false;
 		m_paused       = false;

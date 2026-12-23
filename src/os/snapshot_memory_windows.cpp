@@ -1,11 +1,14 @@
 #include "snapshot_memory.h"
 
 #include "dll_notification_windows.h"
+#include "text_windows.h"
 
 #include <Windows.h>
 
 #include <atomic>
 #include <cwctype>
+#include <string>
+#include <vector>
 
 namespace p2sr::os {
 
@@ -441,6 +444,62 @@ namespace p2sr::os {
 			return false;
 
 		return set_file_position( file, size ) && SetEndOfFile( handle );
+	}
+
+	namespace {
+		// what the file holds from its start, written to a new file at path.
+		bool write_copy( HANDLE file, const std::wstring& path ) {
+			const HANDLE copy = CreateFileW( path.c_str( ), GENERIC_WRITE, 0, nullptr, CREATE_ALWAYS,
+			                                 FILE_ATTRIBUTE_NORMAL, nullptr );
+			if( copy == INVALID_HANDLE_VALUE )
+				return false;
+
+			std::vector< char > bytes( std::size_t{ 1 } << 20 );
+			LARGE_INTEGER       zero{ };
+			DWORD               read{ };
+			DWORD               written{ };
+			bool                good = SetFilePointerEx( file, zero, nullptr, FILE_BEGIN ) != 0;
+
+			do {
+				good = good && ReadFile( file, bytes.data( ), static_cast< DWORD >( bytes.size( ) ), &read, nullptr ) &&
+				       WriteFile( copy, bytes.data( ), read, &written, nullptr ) && written == read;
+			} while( good && read );
+
+			CloseHandle( copy );
+			return good;
+		}
+	}
+
+	bool copy_file_to( std::uintptr_t file, const char* path ) {
+		std::int64_t position{ };
+		std::int64_t size{ };
+		if( !file_position( file, position, size ) )
+			return false;
+
+		// the handle keeps its place in the file.
+		const std::wstring to     = to_wide_path( path );
+		const std::wstring copy   = to + L".copy";
+		const std::wstring old    = to + L".old";
+		const bool         copied = write_copy( reinterpret_cast< HANDLE >( file ), copy );
+		set_file_position( file, position );
+
+		// a name can't be taken from an open file, but the file can be renamed.
+		const bool there = copied && GetFileAttributesW( to.c_str( ) ) != INVALID_FILE_ATTRIBUTES;
+		const bool moved = copied && ( !there || MoveFileExW( to.c_str( ), old.c_str( ), MOVEFILE_REPLACE_EXISTING ) );
+
+		if( !moved || !MoveFileExW( copy.c_str( ), to.c_str( ), 0 ) ) {
+			DeleteFileW( copy.c_str( ) );
+			if( there && moved )
+				MoveFileExW( old.c_str( ), to.c_str( ), 0 );
+
+			return false;
+		}
+
+		// it stays for whoever has it open, without a name.
+		if( there )
+			DeleteFileW( old.c_str( ) );
+
+		return true;
 	}
 
 }

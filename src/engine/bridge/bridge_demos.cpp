@@ -3,6 +3,7 @@
 #include "console.h"
 #include "engine_signatures.h"
 #include "interface_factory.h"
+#include "savestates/savestates.h"
 #include "text.h"
 #include "vmt.h"
 
@@ -203,6 +204,23 @@ namespace p2sr {
 			m_demo_recorder->StopRecording( );
 	}
 
+	// a savestate load put the engine's recorder back: what follows the recording goes back with it.
+	void EngineBridge::follow_recording( const demo_recording_t& saved ) {
+		if( !m_demo_recorder || m_hooks_removed )
+			return;
+
+		copy_text( m_demo_name, saved.m_recording.m_name );
+		m_demo_waiting = saved.m_waiting;
+
+		if( m_demo_recorder_data.savestate_loaded( saved.m_recording ) )
+			return;
+
+		// stopped since the savestate, and so it stays. past our hook: its stop was told already.
+		m_demo_waiting = false;
+		if( m_demo_recorder->IsRecording( ) )
+			m_original_stop_recording.load( std::memory_order_acquire )( m_demo_recorder );
+	}
+
 	bool EngineBridge::play_demo( const char* path ) {
 		char command[ 600 ];
 
@@ -235,6 +253,7 @@ namespace p2sr {
 	}
 
 	void P2SR_THISCALL_HOOK EngineBridge::SetSignonState( sdk::CDemoRecorder* self P2SR_EDX, int state ) {
+		savestates::file_closing( );
 		m_original_set_signon_state.load( std::memory_order_acquire )( self, state );
 
 		EngineBridge* bridge = m_instance;
@@ -269,6 +288,7 @@ namespace p2sr {
 		}
 
 		// the file is closed now: nothing more goes into it.
+		savestates::file_closing( );
 		m_original_stop_recording.load( std::memory_order_acquire )( self );
 
 		if( bridge && self == bridge->m_demo_recorder )

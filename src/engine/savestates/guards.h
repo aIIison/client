@@ -68,6 +68,11 @@ namespace p2sr::savestates::guards {
 		// that runs on can open or close one at once.
 		void lock( );
 		void unlock( );
+
+		// savestates::file_closing and file_closed.
+		void closing_next( ) noexcept;
+		bool closed( const char* path );
+
 		void pin( std::size_t slot );        // a save: the savestate needs every handle open now
 		void switch_to( std::size_t slot );  // a load: the savestate's handles are the open ones
 

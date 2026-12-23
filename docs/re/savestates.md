@@ -79,6 +79,9 @@ map drops them.
 - *Files:* a level change closes the old map's BSP and opens the new one, which usually gets the same handle value,
   so the old pack file would read the new map after a load. A close of a handle that a savestate needs is put off:
   the game sees it succeed. A load puts back each file's pointer, and the size of one being written (a demo).
+- *Demos:* that size would cut a demo that was finished since the save, so a demo the engine closes while a savestate
+  needs its file gets a copy at its path (`os::copy_file_to`), and the kept handle goes on without a name. A load also
+  brings back a recording that was stopped since ("The demo recorder over a load" below).
 - *Wait objects (Windows):* an event, semaphore or mutex is a handle too, kept the same way ("Wait objects" below).
   Which handles are open is noted and put back together with the memory, while the other threads are stopped: one that
   ran on first could open or close a handle in between.
@@ -91,6 +94,19 @@ map drops them.
   mssmp3.asi).
 - *Bink videos:* one open at the save and closed later would come back closed, and one opened since would stay open
   in Bink while the load frees it.
+
+**The demo recorder over a load.** `CDemoRecorder` is in the arena, so a load puts it back to the recording of the save,
+running and with its file open; the client's own trackers (`DemoRecorderData`, `Demos`, the stamps) follow it.
+
+- *A recording begun since* never happened: its file has no end and is deleted.
+- *An attempt's recording stopped since* goes on. When it stops again, its demo holds everything from its start over
+  the savestate to the new end, as a demo of its own; the stamps write their record into it anew.
+- *The player's own `record`, stopped since,* stays stopped: the engine's `StopRecording` is called past our hook, and
+  what it writes goes into the file without a name.
+- **Before:** the finished demo was cut to its size at the save, the engine kept recording into
+  `demos/recording`, nothing after it was filed, and `record` said a recording was running already.
+- **Checked:** `tests/game/savestate_demos.ps1`: loads after a finish, a restart and a death, and into the player's own
+  recording. Every demo is whole and signed.
 
 **Wait objects.** Each async file job holds an event, which its destructor closes. The sound cache keeps such jobs and
 drops them later. When that happened between a save and its load, the load brought the job back with a handle closed

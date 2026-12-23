@@ -22,7 +22,10 @@
 #include <cstdlib>
 #include <cstring>
 #include <ctime>
+#include <filesystem>
 #include <iterator>
+#include <string>
+#include <system_error>
 
 namespace p2sr::os {
 
@@ -770,6 +773,35 @@ namespace p2sr::os {
 		std::fflush( stream );
 
 		return ftruncate64( fileno( stream ), size ) == 0;
+	}
+
+	bool copy_file_to( std::uintptr_t file, const char* path ) {
+		namespace fs = std::filesystem;
+
+		auto* const   stream = reinterpret_cast< FILE* >( file );
+		struct stat64 information{ };
+		std::fflush( stream );
+
+		if( fstat64( fileno( stream ), &information ) != 0 )
+			return false;
+
+		// the stream may be for writing only, and its file without a name by now: the link in /proc opens it anew.
+		const fs::path  from = "/proc/self/fd/" + std::to_string( fileno( stream ) );
+		std::error_code error;
+
+		// a file with a name knows it best: the engine may have written it in lower case.
+		fs::path to = information.st_nlink ? fs::read_symlink( from, error ) : fs::path{ path };
+		if( error )
+			return false;
+
+		fs::path copy = to;
+		copy += ".copy";
+
+		if( !fs::copy_file( from, copy, fs::copy_options::overwrite_existing, error ) )
+			return false;
+
+		fs::rename( copy, to, error );
+		return !error;
 	}
 
 }

@@ -30,6 +30,10 @@ namespace p2sr::savestates::guards::files {
 		// FILE_WRITE_DATA, FILE_APPEND_DATA, GENERIC_ALL, GENERIC_WRITE.
 		constexpr unsigned long write_access{ 0x2 | 0x4 | 0x10000000 | 0x40000000 };
 
+		// FILE_READ_DATA and FILE_SHARE_DELETE.
+		constexpr unsigned long read_data{ 0x1 };
+		constexpr unsigned long share_delete{ 0x4 };
+
 		Detour g_create;
 		Detour g_open;
 		Detour g_create_event;
@@ -55,9 +59,21 @@ namespace p2sr::savestates::guards::files {
 		long P2SR_STDCALL create( void** file, unsigned long access, void* attributes, void* status, void* allocation,
 		                          unsigned long file_attributes, unsigned long share, unsigned long disposition,
 		                          unsigned long options, void* ea, unsigned long ea_length ) {
-			const long result = reinterpret_cast< create_fn_t >( g_create.trampoline( ) )(
-			    file, access, attributes, status, allocation, file_attributes, share, disposition, options, ea,
-			    ea_length );
+			const auto original = reinterpret_cast< create_fn_t >( g_create.trampoline( ) );
+
+			// a file the game writes can be read and renamed while it is open: os::copy_file_to needs both.
+			if( access & write_access && call_site::game_caller( ) ) {
+				const long result = original( file, access | read_data, attributes, status, allocation, file_attributes,
+				                              share | share_delete, disposition, options, ea, ea_length );
+
+				if( made( result, file ) ) {
+					opened( reinterpret_cast< std::uintptr_t >( *file ), object_t::written_file );
+					return result;
+				}
+			}
+
+			const long result = original( file, access, attributes, status, allocation, file_attributes, share,
+			                              disposition, options, ea, ea_length );
 			track_file( result, file, access );
 
 			return result;

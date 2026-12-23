@@ -3,6 +3,7 @@
 #include "abi.h"
 #include "bridge_logic.h"
 #include "coop_logic.h"
+#include "demo_recorder_data.h"
 #include "game_state.h"
 #include "interfaces/entity_field.h"
 
@@ -94,13 +95,20 @@ namespace p2sr {
 	// who touched the end flags in this attempt, the local player first.
 	using player_flags_t = std::array< bool, 2 >;
 
-	// the level's and the timer's trackers as a savestate saw them.
+	// the demo that records, and whether its first tick is still to come.
+	struct demo_recording_t {
+		DemoRecorderData::recording_t m_recording;
+		bool                          m_waiting;
+	};
+
+	// the level's, the timer's and the demo's trackers as a savestate saw them.
 	struct savestate_trackers_t {
 		LevelTracker     m_level;
 		CoopLevelTracker m_coop_level;
 		CmTimerTracker   m_cm_timer;
 		RunStartHold     m_run_start;
 		player_flags_t   m_flags_touched;
+		demo_recording_t m_demo;
 	};
 
 }

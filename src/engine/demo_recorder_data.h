@@ -26,7 +26,7 @@ namespace p2sr {
 		// a variable's name and value as text, borrowed for the call.
 		using variable_fn_t = void ( * )( void* context, const char* name, const char* value );
 
-		// a demo file's life. either function may be null.
+		// a demo file's life. each function may be null.
 		struct file_listener_t {
 			// the recording, or its file for the next level, takes custom data from now on.
 			void ( *m_ready )( void* context ){ };
@@ -35,7 +35,24 @@ namespace p2sr {
 			// when the recording goes on into the next level's file.
 			void ( *m_closed )( void* context, const char* path, bool continues ){ };
 
+			// a savestate load went back to before the recording: its file stays without an end. path is empty when
+			// none was open.
+			void ( *m_undone )( void* context, const char* path ){ };
+
+			// a savestate load brought back a recording that was stopped since. true: it goes on, and path is a new
+			// file once it closes. false: it ends here, unwritten.
+			bool ( *m_brought_back )( void* context, const char* path ){ };
+
 			void* m_context{ };
+		};
+
+		// the recording that runs, as a savestate keeps it.
+		struct recording_t {
+			std::uint32_t m_number{ };       // which one of the session's; 0: none runs
+			char          m_name[ 260 ]{ };  // as StartRecording had it
+			int           m_file{ };         // its file for this level: 1, then 2 after a level change, ...
+			bool          m_file_open{ };
+			bool          m_takes_data{ };
 		};
 
 		DemoRecorderData( ) = default;
@@ -68,6 +85,14 @@ namespace p2sr {
 		void started( const char* name ) noexcept;
 		void signon_state( int state, bool recording );
 		void stopped( );
+
+		const recording_t& recording( ) const noexcept {
+			return m_recording;
+		}
+
+		// a load put the engine's recorder back to where it was at the savestate, with this recording. false: that one
+		// was stopped since, and has to be stopped again without a word.
+		bool savestate_loaded( const recording_t& saved );
 
 		// the full path of the recording's file for this level, as the engine names it: "<name>.dem", then
 		// "<name>_<n>.dem". empty when nothing records.
@@ -103,17 +128,15 @@ namespace p2sr {
 
 		void close_file( bool continues );
 
-		void*                         m_recorder{ };
-		sdk::ICvar*                   m_cvar{ };
-		VmtHook                       m_hook;
-		bool                          m_ready{ };
-		const char*                   m_game_directory{ };
-		file_listener_t               m_file_listener{ };
-		char                          m_name[ 260 ]{ };  // the recording's name, as StartRecording had it
-		int                           m_file_number{ };  // its file for this level: 1, then 2 after a level change, ...
-		bool                          m_file_open{ };
-		std::uint32_t                 m_game_thread{ };
-		std::array< std::uint8_t, 8 > m_cursor{ };  // callback 0's last data: the radial menu cursor
+		void*                                    m_recorder{ };
+		sdk::ICvar*                              m_cvar{ };
+		VmtHook                                  m_hook;
+		const char*                              m_game_directory{ };
+		file_listener_t                          m_file_listener{ };
+		recording_t                              m_recording{ };
+		std::uint32_t                            m_recordings{ };  // started in this session
+		std::uint32_t                            m_game_thread{ };
+		std::array< std::uint8_t, 8 >            m_cursor{ };  // callback 0's last data: the radial menu cursor
 		std::array< std::uint8_t, 8 + max_data > m_buffer{ };
 		variable_fn_t                            m_listener{ };
 		void*                                    m_listener_context{ };

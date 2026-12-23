@@ -28,9 +28,8 @@ namespace p2sr::demos {
 			m_engine->stop_recording( );
 	}
 
-	void EngineDemoRecorder::set_closed_listener( closed_fn_t closed, void* context ) {
-		m_closed         = closed;
-		m_closed_context = context;
+	void EngineDemoRecorder::set_recording_listener( const recording_listener_t& listener ) {
+		m_demos = listener;
 		listen( );
 	}
 
@@ -74,8 +73,28 @@ namespace p2sr::demos {
 		if( m_stamps.m_closed )
 			m_stamps.m_closed( m_stamps.m_context, path, continues );
 
-		if( m_closed )
-			m_closed( m_closed_context, path, continues );
+		if( m_demos.m_closed )
+			m_demos.m_closed( m_demos.m_context, path, continues );
+	}
+
+	void EngineDemoRecorder::recording_undone( const char* path ) const {
+		if( m_stamps.m_undone )
+			m_stamps.m_undone( m_stamps.m_context );
+
+		if( m_demos.m_undone )
+			m_demos.m_undone( m_demos.m_context, ours( path ) ? path : "" );
+	}
+
+	// the player's own recording stays stopped, as they left it.
+	bool EngineDemoRecorder::recording_brought_back( const char* path ) const {
+		return m_demos.m_brought_back && ours( path ) && m_demos.m_brought_back( m_demos.m_context );
+	}
+
+	bool EngineDemoRecorder::ours( const char* path ) const {
+		std::error_code error;
+		const auto      folder = std::filesystem::u8path( path ).parent_path( );
+
+		return !folder.empty( ) && std::filesystem::equivalent( folder, std::filesystem::u8path( m_folder ), error );
 	}
 
 	// the bridge keeps it from before its recorder is hooked.
@@ -84,9 +103,11 @@ namespace p2sr::demos {
 			return;
 
 		DemoRecorderData::file_listener_t listener{ };
-		listener.m_context = this;
-		listener.m_ready   = member_callback< &EngineDemoRecorder::file_ready >;
-		listener.m_closed  = member_callback< &EngineDemoRecorder::file_closed >;
+		listener.m_context      = this;
+		listener.m_ready        = member_callback< &EngineDemoRecorder::file_ready >;
+		listener.m_closed       = member_callback< &EngineDemoRecorder::file_closed >;
+		listener.m_undone       = member_callback< &EngineDemoRecorder::recording_undone >;
+		listener.m_brought_back = member_callback< &EngineDemoRecorder::recording_brought_back >;
 		m_engine->set_demo_file_listener( listener );
 	}
 }

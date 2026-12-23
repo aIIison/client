@@ -30,11 +30,14 @@ namespace p2sr::demos {
 	public:
 		using variable_fn_t = void ( * )( void* context, const char* name, const char* value );
 
-		// a demo file takes data now; a demo file closed (its full path), with whether the recording goes on
-		// into another.
+		// a demo file takes data now, also one that a savestate load goes on in; a demo file closed (its full path),
+		// with whether the recording goes on into another.
 		struct file_listener_t {
 			void ( *m_ready )( void* context ){ };
 			void ( *m_closed )( void* context, const char* path, bool continues ){ };
+
+			// a savestate load went back to before the recording.
+			void ( *m_undone )( void* context ){ };
 			void* m_context{ };
 		};
 
@@ -243,6 +246,8 @@ namespace p2sr::demos {
 		// a demo file from its start to its end.
 		void file_ready( );
 		void file_closed( const char* path, bool continues );
+		void recording_undone( );
+		void recording_ended( );
 		void seal( std::string path );
 		void write_client( );
 		void write_held( );
