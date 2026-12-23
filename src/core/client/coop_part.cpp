@@ -178,6 +178,12 @@ namespace p2sr {
 		m_coop_link.set_teleport_answer_listener(
 		    member_callback< &Client::tools, &ToolsPart::m_practice_tools, &practice::Practice::host_answered >,
 		    m_client );
+
+		// savestates: the host makes them for its guest too, and the guest's timer follows every one.
+		m_coop_link.set_savestate_listener( coop_callback< &CoopPart::use_guest_savestate >, m_client );
+		m_coop_link.set_savestate_answer_listener(
+		    member_callback< &Client::tools, &ToolsPart::m_practice_tools, &practice::Practice::savestate_answered >,
+		    coop_callback< &CoopPart::follow_host_savestate >, m_client );
 	}
 
 	// the coop spawn fix talks to orange's client, whether or not the link's own row is on.
@@ -220,6 +226,19 @@ namespace p2sr {
 		practice::Practice& practice = m_client->tools( ).m_practice_tools;
 
 		return practice.guest_load( request.m_position, request.m_angles, request.m_velocity );
+	}
+
+	// the host's practice tools save or load for the guest, or say why not.
+	coop_savestate_reply_t CoopPart::use_guest_savestate( const coop::savestate_request_t& request ) {
+		return m_client->tools( ).m_practice_tools.guest_savestate( request.m_load, request.m_slot );
+	}
+
+	// the guest: the host's game saved or loaded.
+	void CoopPart::follow_host_savestate( coop_savestate_news_t news, std::size_t slot, const char* why ) {
+		if( news == coop_savestate_news_t::loaded )
+			m_client->game( ).m_engine.expect_host_load( );
+
+		m_client->tools( ).m_practice_tools.host_savestate( news, slot, why );
 	}
 
 	// -- starting Solo Co-op --

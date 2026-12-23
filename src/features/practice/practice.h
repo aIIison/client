@@ -38,6 +38,9 @@ namespace p2sr::practice {
 	// whether a coop guest may load its bookmarks on this host's game.
 	inline constexpr const char* guest_bookmarks_setting{ "guest_bookmarks" };
 
+	// whether it may save and load this host's savestates, which takes both players back.
+	inline constexpr const char* guest_savestates_setting{ "guest_savestates" };
+
 	// the tools' rows on the Session settings panel. a row shows its tool's state
 	// and does what its bind does; the setting itself is never read.
 	inline constexpr const char* noclip_row_setting{ "tool_noclip" };
@@ -104,10 +107,6 @@ namespace p2sr::practice {
 		// the player; null when they work.
 		const char* ( *m_instant_problem )( void* context );
 
-		// a scripted test may use them as an online coop host; players can't until
-		// both games know of a load.
-		bool m_instant_online_test{ };
-
 		// what comes back with an instant savestate besides the game; null leaves
 		// that part as it is.
 		timer::Timer*          m_timer;
@@ -126,6 +125,16 @@ namespace p2sr::practice {
 		// null: its guest's bookmarks are refused.
 		bool ( *m_teleport_guest )( void* context, const vector_t* position, const vector_t* angles,
 		                            const vector_t* velocity ){ };
+
+		// savestates in online coop. either player: why they can't be used with this partner, for the player;
+		// null when they can. null: they can't.
+		const char* ( *m_partner_problem )(void* context){ };
+
+		// a guest's: asks the host for one; its answer comes to savestate_answered.
+		bool ( *m_ask_savestate )( void* context, bool load, std::size_t slot ){ };
+
+		// the host's: tells its guest what became of one. false when the guest can't be told.
+		bool ( *m_tell_guest )( void* context, coop_savestate_news_t news, std::size_t slot, const char* why ){ };
 	};
 
 	class Practice {
@@ -173,6 +182,19 @@ namespace p2sr::practice {
 		// the guest's half: the host's answer to its latest load, printed and
 		// toasted.
 		void host_answered( coop_teleport_answer_t answer );
+
+		// -- savestates in online coop --
+
+		// the host's half: saves or loads slot (1 to 9) for its guest at the start of a later frame, when
+		// this player's savestates and its Guest savestates row allow it; otherwise the answer says why not.
+		coop_savestate_reply_t guest_savestate( bool load, std::size_t slot );
+
+		// the guest's half: the host's answer to its latest request, printed and toasted when it is a no.
+		void savestate_answered( coop_savestate_answer_t answer, const char* why );
+
+		// the guest's half: the host saved or loaded slot. this player's timer and splits are kept or put back
+		// with it, and a toast says whose it was.
+		void host_savestate( coop_savestate_news_t news, std::size_t slot, const char* why );
 
 		// -- state, for p2sr_status and the tools' rows --
 
@@ -263,13 +285,26 @@ namespace p2sr::practice {
 		// a coop guest's bookmarks go through its host: false, and
 		// why said, when they can't now.
 		bool host_takes_bookmarks( print_fn_t print, void* context ) const;
-		bool save_savestate( std::size_t slot, print_fn_t print, void* context );
-		bool load_savestate( std::size_t slot, print_fn_t print, void* context );
 
-		// whether savestates are allowed and work in this session; says why not.
-		bool savestate_ready( std::size_t slot, print_fn_t print, void* context );
-		bool request_instant( bool load, std::size_t slot, print_fn_t print, void* context );
+		// saves or loads a savestate, or asks the host to; says why not.
+		bool use_savestate( bool load, std::size_t slot, print_fn_t print, void* context );
+		bool ask_host_for( bool load, std::size_t slot, print_fn_t print, void* context );
+
+		// the partner is on another computer.
+		bool online( ) const;
+
+		// slot was saved on this map.
+		bool saved_here( std::size_t slot ) const;
+
+		// why savestates don't work in this session, for the player; null when they do.
+		const char* savestates_problem( ) const;
+
+		// one ran, here for this player or its guest.
 		void savestate_finished( const instant_done_t& done );
+		void tell_guest( const instant_done_t& done );
+
+		// the one the guest asked for didn't happen. host_says: the host's own words, when there is no reason.
+		void asked_failed( const char* reason, const char* host_says );
 
 		// what p2sr_segment does. start and end are bookmark numbers, or split rules'
 		// names (or the SplitZones choices).
@@ -311,6 +346,14 @@ namespace p2sr::practice {
 		std::array< instant_slot_t, bookmark_slots > m_instant_slots{ };
 		print_fn_t                                   m_instant_print{ };
 		void*                                        m_instant_print_context{ };
+		bool                                         m_instant_for_guest{ };  // the guest asked for it
+
+		// what this guest asked its host for; slot 0: nothing.
+		struct asked_t {
+			std::size_t m_slot;
+			bool        m_load;
+		};
+		asked_t m_asked{ };
 
 		// what leaving practice puts back.
 		Restore m_restore;
@@ -327,6 +370,7 @@ namespace p2sr::practice {
 		setting_id_t m_ehm_slot_setting{ invalid_setting };
 		setting_id_t m_ehm_serial_setting{ invalid_setting };
 		setting_id_t m_guest_bookmarks_setting{ invalid_setting };
+		setting_id_t m_guest_savestates_setting{ invalid_setting };
 
 		// the tool rows: noclip, timescale, loop between splits, loop between bookmarks.
 		setting_id_t m_tool_settings[ 4 ]{ invalid_setting, invalid_setting, invalid_setting, invalid_setting };

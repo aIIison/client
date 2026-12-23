@@ -384,7 +384,7 @@ namespace p2sr::tests {
 
 			// many teleports in a row.
 			for( std::int32_t round_of = 0; round_of < 61; ++round_of ) {
-				for( std::uint32_t load = 0; load < coop::max_teleports_per_second; ++load ) {
+				for( std::uint32_t load = 0; load < coop::max_asks_per_second; ++load ) {
 					if( guest.m_link.request_teleport( test_spot ) && pair.ask( guest.m_asks.size( ) - 1 ) )
 						++loads;
 				}

@@ -60,6 +60,12 @@ namespace p2sr {
 		// the level ends; a running attempt stops unfinished.
 		cm_timer_change_t level_end( std::int32_t tick ) noexcept;
 
+		// a coop guest's host loaded a savestate: if the value jumps within the next
+		// seconds, up or down, that one's time came back and no attempt starts or ends.
+		void expect_load( ) noexcept {
+			m_load_samples = load_samples;
+		}
+
 		bool running( ) const noexcept {
 			return m_running;
 		}
@@ -70,12 +76,19 @@ namespace p2sr {
 		}
 
 	private:
+		// five seconds; the guest's game follows a load in about half a second.
+		static constexpr std::int32_t load_samples{ 300 };
+
 		cm_timer_change_t stop( std::int32_t tick, bool finished ) noexcept;
 
+		// this sample is the time a host's load brought back.
+		bool loaded( float seconds ) noexcept;
+
 		bool         m_running{ };
-		bool         m_finished{ };  // stopped at the flags; waits for a reset or a new level
-		float        m_seconds{ };   // the last value seen
-		std::int32_t m_ticks{ };     // the last value seen, in ticks
+		bool         m_finished{ };      // stopped at the flags; waits for a reset or a new level
+		std::int32_t m_load_samples{ };  // how many more samples may be the jump of a load
+		float        m_seconds{ };       // the last value seen
+		std::int32_t m_ticks{ };         // the last value seen, in ticks
 	};
 
 	// the game's own start of a coop run (docs/re/coop.md "The run's start"),

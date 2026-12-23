@@ -70,6 +70,9 @@ namespace p2sr {
 		const char* host_problem( ) const;
 		bool        ask_host( const practice::bookmark_t& bookmark );
 		bool        teleport_guest( const vector_t* position, const vector_t* angles, const vector_t* velocity );
+		const char* partner_problem( ) const;
+		bool        ask_savestate( bool load, std::size_t slot );
+		bool        tell_guest( coop_savestate_news_t news, std::size_t slot, const char* why );
 
 		// tools_viewsnaps.cpp: what viewsnaps ask of the client.
 		viewsnaps::sources_t      viewsnap_sources( );

@@ -400,6 +400,48 @@ namespace p2sr::tests {
 			return !again.m_stopped && again.m_started && again.m_start_tick == 39;
 		}
 
+		// a guest's time that drops because its host loaded a savestate goes on in the same attempt: no new
+		// start, also after a finish or when the time jumps up. only the first jump, and only for some seconds.
+		bool test_cm_timer_host_load( ) {
+			constexpr float interval = 1.0f / 60.0f;
+			CmTimerTracker  timer;
+
+			// two hundred ticks in, back to a hundred.
+			timer.sample( true, interval, 100, interval );
+			timer.sample( true, 200.0f * interval, 299, interval );
+			timer.expect_load( );
+			const cm_timer_change_t loaded = timer.sample( true, 100.0f * interval, 330, interval );
+			if( loaded.m_started || loaded.m_stopped || timer.ticks( ) != 100 )
+				return false;
+
+			// it counts on, finishes, and a load of that savestate runs it again.
+			timer.sample( true, 101.0f * interval, 331, interval );
+			if( timer.ticks( ) != 101 || !timer.finish( 150.0f * interval, 380, interval ).m_finished )
+				return false;
+
+			timer.expect_load( );
+			const cm_timer_change_t again = timer.sample( true, 100.0f * interval, 420, interval );
+			if( again.m_started || timer.ticks( ) != 100 )
+				return false;
+
+			// the next drop is the game's own reset.
+			if( !timer.sample( true, interval, 500, interval ).m_started || timer.ticks( ) != 1 )
+				return false;
+
+			// a savestate from later in the level, loaded soon after its restart: the time jumps up.
+			timer.expect_load( );
+			const cm_timer_change_t later = timer.sample( true, 200.0f * interval, 505, interval );
+			if( later.m_started || timer.ticks( ) != 200 )
+				return false;
+
+			// a load that changed nothing: seconds later a drop is a reset again.
+			timer.expect_load( );
+			for( std::int32_t number = 201; number < 601; ++number )
+				timer.sample( true, static_cast< float >( number ) * interval, 305 + number, interval );
+
+			return timer.sample( true, interval, 1000, interval ).m_started;
+		}
+
 		// a coop finish takes the ticks the official result stands for.
 		bool test_cm_timer_finish_ticks( ) {
 			constexpr float interval = 1.0f / 60.0f;
@@ -812,6 +854,7 @@ namespace p2sr::tests {
 		    { "client_buttons", test_client_buttons },
 		    { "cm_timer", test_cm_timer },
 		    { "cm_timer_reset", test_cm_timer_reset },
+		    { "cm timer host load", test_cm_timer_host_load },
 		    { "cm_timer_finish_ticks", test_cm_timer_finish_ticks },
 		    { "level_tracker", test_level_tracker },
 		    { "challenge_start", test_challenge_start },

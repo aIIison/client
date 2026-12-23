@@ -258,6 +258,7 @@ add_executable(p2sr_tests
   tests/test_coop_fullgame.cpp
   tests/test_coop_swap.cpp
   tests/test_coop_link.cpp
+  tests/test_coop_savestates.cpp
   tests/test_ui.cpp
   tests/test_ui_images.cpp
   tests/test_ui_input.cpp

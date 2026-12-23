@@ -67,6 +67,7 @@ namespace p2sr::tests {
 	test_table_t coop_fullgame_tests( ) noexcept;
 	test_table_t coop_swap_tests( ) noexcept;
 	test_table_t coop_link_tests( ) noexcept;
+	test_table_t coop_savestates_tests( ) noexcept;
 	test_table_t ui_tests( ) noexcept;
 	test_table_t ui_images_tests( ) noexcept;
 	test_table_t ui_input_tests( ) noexcept;

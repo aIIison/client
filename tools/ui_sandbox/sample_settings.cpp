@@ -164,6 +164,10 @@ namespace p2sr::sandbox {
 			        "In Practice mode, lets your coop guest load its bookmarks, which moves its player in your game. "
 			        "Off refuses them.",
 			        true ),
+			    toggle( "guest_savestates", "client", "Practice", "Guest savestates",
+			            "In Practice mode, lets your coop guest save and load savestates in your game. A load takes "
+			            "both of you back. Off refuses them.",
+			            true ),
 
 			    // what the split loop plays between.
 			    choice( "split_loop_start", "Practice", "Loop start split",

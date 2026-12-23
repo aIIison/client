@@ -527,6 +527,11 @@ namespace p2sr {
 			m_coop_ask_context  = context;
 		}
 
+		// the guest's half: its host loaded a savestate, so the game's timer goes back with no new attempt.
+		void expect_host_load( ) noexcept {
+			m_cm_timer.expect_load( );
+		}
+
 		// a userinfo setting of this player for its P2SR partner; the value must be
 		// coop_line_safe. false without such a partner. a handful per session
 		// (docs/re/coop.md, rule 7).

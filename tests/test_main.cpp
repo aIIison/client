@@ -52,6 +52,7 @@ namespace p2sr::tests {
 		    coop_fullgame_tests,
 		    coop_swap_tests,
 		    coop_link_tests,
+		    coop_savestates_tests,
 		    ui_tests,
 		    ui_images_tests,
 		    ui_input_tests,

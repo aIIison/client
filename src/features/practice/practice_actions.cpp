@@ -84,8 +84,9 @@ namespace p2sr::practice {
 
 		const setting_id_t settings[]{ m_slot_setting,       m_savestate_slot_setting,  m_timescale_setting,
 		                               m_loop_start_setting, m_loop_end_setting,        m_ehm_slot_setting,
-		                               m_ehm_serial_setting, m_guest_bookmarks_setting, m_tool_settings[ 0 ],
-		                               m_tool_settings[ 1 ], m_tool_settings[ 2 ],      m_tool_settings[ 3 ] };
+		                               m_ehm_serial_setting, m_guest_bookmarks_setting, m_guest_savestates_setting,
+		                               m_tool_settings[ 0 ], m_tool_settings[ 1 ],      m_tool_settings[ 2 ],
+		                               m_tool_settings[ 3 ] };
 
 		for( const setting_id_t setting : settings ) {
 			if( setting == invalid_setting )
@@ -166,7 +167,7 @@ namespace p2sr::practice {
 		serial.m_maximum     = 32767.0;
 		m_ehm_serial_setting = find_or_add( config, serial );
 
-		// the host's say over its coop guest's bookmarks.
+		// the host's say over its coop guest's bookmarks and savestates.
 		constexpr const char* guest_description =
 		    "In Practice mode, lets your coop guest load its bookmarks, which moves its player in your game. "
 		    "Off refuses them.";
@@ -174,6 +175,15 @@ namespace p2sr::practice {
 		setting_info_t guest      = toggle_setting( guest_bookmarks_setting, "Guest bookmarks", guest_description );
 		guest.m_default           = 1.0;
 		m_guest_bookmarks_setting = find_or_add( config, guest );
+
+		constexpr const char* savestates_description =
+		    "In Practice mode, lets your coop guest save and load savestates in your game. A load takes both of "
+		    "you back. Off refuses them.";
+
+		setting_info_t savestates  = toggle_setting( guest_savestates_setting, "Guest savestates",
+		                                             savestates_description );
+		savestates.m_default       = 1.0;
+		m_guest_savestates_setting = find_or_add( config, savestates );
 	}
 
 	// ---- actions ------------------------------------------------------------------
@@ -234,11 +244,11 @@ namespace p2sr::practice {
 	}
 
 	void Practice::save_savestate_action( ) {
-		save_savestate( slot_of( *m_sources.m_config, m_savestate_slot_setting ), action_print, this );
+		use_savestate( false, slot_of( *m_sources.m_config, m_savestate_slot_setting ), action_print, this );
 	}
 
 	void Practice::load_savestate_action( ) {
-		load_savestate( slot_of( *m_sources.m_config, m_savestate_slot_setting ), action_print, this );
+		use_savestate( true, slot_of( *m_sources.m_config, m_savestate_slot_setting ), action_print, this );
 	}
 
 	void Practice::noclip_action( ) {

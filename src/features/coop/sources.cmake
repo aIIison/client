@@ -12,6 +12,7 @@ list(APPEND P2SR_LIBRARY_SOURCES
   src/features/coop/coop_link.cpp
   src/features/coop/coop_link_fullgame.cpp
   src/features/coop/coop_link_requests.cpp
+  src/features/coop/coop_link_savestates.cpp
   src/features/coop/host_swap.cpp
   src/features/coop/host_swap_session.cpp
   src/features/coop/remote_view.cpp
