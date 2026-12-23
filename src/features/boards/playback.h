@@ -291,6 +291,12 @@ namespace p2sr::boards {
 		void show_position( std::int32_t position );
 		void seeking( std::int32_t target );
 
+		// the demo, at this tick of its own, hasn't reached the last seek's target.
+		bool on_its_way( std::int32_t demo_tick ) const noexcept;
+
+		// the tick the demo is at, or goes to: a pause takes effect some ticks after the position was last read.
+		std::int32_t played_to( ) const;
+
 		// an absolute seek to target, landing on an aligned tick in the
 		// jump's direction (demos::aligned_tick).
 		bool         jump( std::int32_t target, std::int32_t direction, bool pause );

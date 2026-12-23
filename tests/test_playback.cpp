@@ -646,6 +646,15 @@ namespace p2sr::tests {
 			const bool odd = controls.restart( ) && controls.position( ) == 1 && controls.step( ) &&
 			                 controls.paused( ) && context.m_commands == "demo_gototick 1 0 0;demo_gototick 3 0 1;";
 
+			// the pause took effect after the frame that read 5: the demo played to 8, so the step goes to 9.
+			state.m_tick        = 1005;
+			context.m_demo_tick = 5;
+			events.dispatch( frame_event_t{ 1, 0.0f, &state } );
+			context.m_demo_tick = 8;
+			context.m_commands.clear( );
+			const bool late = controls.position( ) == 5 && controls.step( ) && controls.position( ) == 9 &&
+			                  context.m_commands == "demo_gototick 9 0 1;";
+
 			// a demo without pairs: the steps stay relative, the frame step one tick.
 			context.m_parity = -1;
 			context.m_commands.clear( );
@@ -654,11 +663,11 @@ namespace p2sr::tests {
 			                          "demo_gototick 300 1 1;demo_gototick 1 1 1;demo_gototick 301 0 1;";
 			controls.remove( );
 
-			if( !( shown && ahead && back && bar && odd && pairless ) )
-				std::printf( "  shown=%d ahead=%d back=%d bar=%d odd=%d pairless=%d commands=%s\n", shown, ahead, back,
-				             bar, odd, pairless, context.m_commands.c_str( ) );
+			if( !( shown && ahead && back && bar && odd && late && pairless ) )
+				std::printf( "  shown=%d ahead=%d back=%d bar=%d odd=%d late=%d pairless=%d commands=%s\n", shown,
+				             ahead, back, bar, odd, late, pairless, context.m_commands.c_str( ) );
 
-			return shown && ahead && back && bar && odd && pairless;
+			return shown && ahead && back && bar && odd && late && pairless;
 		}
 
 		// a demo player that says where it is and how many stop frames it read.
