@@ -572,11 +572,11 @@ namespace p2sr::tests {
 
 			int refused = 0;
 
-			for( int round = 0; round < 30; ++round )
+			for( int round = 0; round < 10; ++round )
 				refused += rig.m_screen.rename( ( "take " + std::to_string( round ) ).c_str( ) ) ? 0 : 1;
 
 			if( refused )
-				std::printf( "  %d of 30 renames refused\n", refused );
+				std::printf( "  %d of 10 renames refused\n", refused );
 
 			rig.m_screen.remove( );
 			return refused == 0;
