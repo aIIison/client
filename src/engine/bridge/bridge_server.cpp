@@ -13,8 +13,8 @@ namespace p2sr {
 		// cvars can't be read.
 		constexpr float default_move_speed{ 175.0f };
 
-		float normalised_move( float move, const con_var_t* speed ) noexcept {
-			const float maximum = speed && speed->value_float( ) > 0.0f ? speed->value_float( ) : default_move_speed;
+		float normalised_move( float move, const ConVar* speed ) noexcept {
+			const float maximum = speed && speed->GetFloat( ) > 0.0f ? speed->GetFloat( ) : default_move_speed;
 			return std::clamp( move / maximum, -1.0f, 1.0f );
 		}
 	}
@@ -96,7 +96,7 @@ namespace p2sr {
 		// every player is the same class: found once, with the first one.
 		if( !m_tractor_beam.known( ) ) {
 			m_tractor_beam = field_offset( player->GetDataDescMap( ), "m_PortalLocal.m_hTractorBeam",
-			                               sdk::field_type_t::ehandle_type );
+			                               sdk::fieldtype_t::ehandle_type );
 			if( !m_tractor_beam.known( ) ) {
 				m_hooked[ static_cast< std::size_t >( event_t::crouch_fly ) ] = false;
 				m_events->set_available( event_t::crouch_fly, false );
@@ -134,8 +134,8 @@ namespace p2sr {
 		EngineBridge* bridge = active( );
 		const bool    named  = bridge && map && bridge->m_challenge_map[ 0 ];
 		if( named && std::strcmp( map, bridge->m_challenge_map ) == 0 ) {
-			if( con_var_t* variable = bridge->m_commands.find_variable( "sv_bonus_challenge" ) ) {
-				con_var_t* value = variable->m_parent ? variable->m_parent : variable;
+			if( ConVar* variable = bridge->m_commands.find_variable( "sv_bonus_challenge" ) ) {
+				ConVar* value    = variable->m_parent ? variable->m_parent : variable;
 				value->m_integer = bridge->m_challenge_at_init ? 1 : 0;
 				value->m_float   = bridge->m_challenge_at_init ? 1.0f : 0.0f;
 			}
@@ -197,7 +197,7 @@ namespace p2sr {
 			return;
 
 		constexpr float hurried_speed{ 10.0f };
-		con_var_t*      value = m_timescale->m_parent ? m_timescale->m_parent : m_timescale;
+		ConVar*         value = m_timescale->m_parent ? m_timescale->m_parent : m_timescale;
 
 		if( on )
 			m_unhurried_speed = value->m_float;

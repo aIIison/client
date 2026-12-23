@@ -98,13 +98,13 @@ namespace p2sr {
 
 		// a table's own fields first, then each nested table in order. the
 		// depth bound keeps a malformed table from recursing forever.
-		std::int32_t find_prop( const sdk::recv_table_t* table, const char* part, std::size_t length,
-		                        std::int32_t depth, const sdk::recv_prop_t** found ) noexcept {
+		std::int32_t find_prop( const sdk::RecvTable* table, const char* part, std::size_t length, std::int32_t depth,
+		                        const sdk::RecvProp** found ) noexcept {
 			if( !table || !table->m_pProps || table->m_nProps <= 0 || depth > 16 )
 				return -1;
 
 			for( std::int32_t index = 0; index < table->m_nProps; ++index ) {
-				const sdk::recv_prop_t& prop = table->m_pProps[ index ];
+				const sdk::RecvProp& prop = table->m_pProps[ index ];
 				if( same_name( prop.m_pVarName, part, length ) ) {
 					*found = &prop;
 					return prop.m_Offset;
@@ -112,7 +112,7 @@ namespace p2sr {
 			}
 
 			for( std::int32_t index = 0; index < table->m_nProps; ++index ) {
-				const sdk::recv_prop_t& prop = table->m_pProps[ index ];
+				const sdk::RecvProp& prop = table->m_pProps[ index ];
 				if( !prop.m_pDataTable )
 					continue;
 
@@ -126,7 +126,7 @@ namespace p2sr {
 
 	}
 
-	std::int32_t recv_prop_offset( const sdk::recv_table_t* table, const char* path ) noexcept {
+	std::int32_t recv_prop_offset( const sdk::RecvTable* table, const char* path ) noexcept {
 		if( !table || !path || !path[ 0 ] )
 			return -1;
 
@@ -138,8 +138,8 @@ namespace p2sr {
 			if( !length )
 				return -1;
 
-			const sdk::recv_prop_t* prop{ };
-			const std::int32_t      offset = find_prop( table, part, length, 0, &prop );
+			const sdk::RecvProp* prop{ };
+			const std::int32_t   offset = find_prop( table, part, length, 0, &prop );
 			if( offset < 0 )
 				return -1;
 
@@ -157,13 +157,13 @@ namespace p2sr {
 		}
 	}
 
-	const sdk::client_class_t* find_client_class( const sdk::client_class_t* head, const char* name ) noexcept {
+	const sdk::ClientClass* find_client_class( const sdk::ClientClass* head, const char* name ) noexcept {
 		if( !name )
 			return nullptr;
 
 		// the list is the client's own; the bound only guards a broken one.
 		std::int32_t steps{ };
-		for( const sdk::client_class_t* entry = head; entry && steps < 4096; entry = entry->m_pNext, ++steps ) {
+		for( const sdk::ClientClass* entry = head; entry && steps < 4096; entry = entry->m_pNext, ++steps ) {
 			if( entry->m_pNetworkName && std::strcmp( entry->m_pNetworkName, name ) == 0 )
 				return entry;
 		}

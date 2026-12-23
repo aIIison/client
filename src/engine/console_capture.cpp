@@ -88,10 +88,11 @@ namespace p2sr {
 			return false;
 
 		std::size_t count{ };
-		for( const con_command_base_t* command = cvar->m_pConCommandList( ); command && count < max_commands;
-		     command                           = command->m_next, ++count ) {
-			if( command->m_name && command->m_name[ 0 ] )
-				visit( context, command->m_name, command->m_help ? command->m_help : "", command->m_flags );
+		for( const ConCommandBase* command = cvar->m_pConCommandList( ); command && count < max_commands;
+		     command                       = command->m_pNext, ++count ) {
+			if( command->m_pszName && command->m_pszName[ 0 ] )
+				visit( context, command->m_pszName, command->m_pszHelpString ? command->m_pszHelpString : "",
+				       command->m_nFlags );
 		}
 
 		return true;
@@ -121,15 +122,15 @@ namespace p2sr {
 		if( cvar->FindVar( name ) )
 			return false;
 
-		const auto* command = static_cast< const con_command_t* >( cvar->FindCommand( name ) );
-		if( !command || ( command->m_callback_flags & con_command_t::has_completion ) == 0 ||
-		    ( command->m_callback_flags & con_command_t::callback_interface ) != 0 || !command->m_completion_callback )
+		const auto* command = static_cast< const ConCommand* >( cvar->FindCommandBase( name ) );
+		if( !command || ( command->m_callback_flags & ConCommand::has_completion ) == 0 ||
+		    ( command->m_callback_flags & ConCommand::callback_interface ) != 0 || !command->m_fnCompletionCallback )
 			return false;
 
-		char      lines[ con_command_t::completion_max_items ][ con_command_t::completion_item_length ]{ };
-		const int count = command->m_completion_callback( line, lines );
-		for( int index = 0; index < count && index < con_command_t::completion_max_items; ++index ) {
-			lines[ index ][ con_command_t::completion_item_length - 1 ] = '\0';
+		char      lines[ ConCommand::completion_max_items ][ ConCommand::completion_item_length ]{ };
+		const int count = command->m_fnCompletionCallback( line, lines );
+		for( int index = 0; index < count && index < ConCommand::completion_max_items; ++index ) {
+			lines[ index ][ ConCommand::completion_item_length - 1 ] = '\0';
 
 			if( lines[ index ][ 0 ] )
 				visit( context, lines[ index ] );

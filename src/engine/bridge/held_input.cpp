@@ -32,8 +32,8 @@ namespace p2sr {
 
 		// a command's button call, from code of the module that owns it.
 		bool command_call( const Module& client, sdk::ICvar* cvar, const char* name, button_call_t& out ) {
-			const con_command_t* const command = code_command( cvar, name );
-			const Address code = command ? Address{ reinterpret_cast< const void* >( command->m_callback ) }
+			const ConCommand* const command = code_command( cvar, name );
+			const Address code = command ? Address{ reinterpret_cast< const void* >( command->m_fnCommandCallback ) }
 			                             : Address{ };
 
 			return code && client.contains( code, button_scan_bytes ) &&

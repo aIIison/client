@@ -122,11 +122,11 @@ namespace p2sr {
 	// table: a name, or "a.b" for a field of an embedded table. a table's
 	// own fields are searched before its nested ones, nested offsets add
 	// up. -1 when it isn't there.
-	std::int32_t recv_prop_offset( const sdk::recv_table_t* table, const char* path ) noexcept;
+	std::int32_t recv_prop_offset( const sdk::RecvTable* table, const char* path ) noexcept;
 
 	// a networked class by its network name in GetAllClasses' list; null
 	// when it isn't there.
-	const sdk::client_class_t* find_client_class( const sdk::client_class_t* head, const char* name ) noexcept;
+	const sdk::ClientClass* find_client_class( const sdk::ClientClass* head, const char* name ) noexcept;
 
 	// a coop protocol number: a whole number from 1 up, nothing else. false
 	// for anything else, the empty value a stock guest has included.

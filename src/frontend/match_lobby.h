@@ -157,8 +157,8 @@ namespace p2sr {
 		// reading a session's settings into state, without the game; tests
 		// call it with their own trees. system is the session's system
 		// data, settings its settings; either may be null.
-		static void read_session( const sdk::key_symbols_t& symbols, const sdk::key_values_t* system,
-		                          const sdk::key_values_t* settings, lobby_state_t& state );
+		static void read_session( const sdk::key_symbols_t& symbols, const sdk::KeyValues* system,
+		                          const sdk::KeyValues* settings, lobby_state_t& state );
 
 		// the session's cheat mark (docs/re/coop.md): the game's match
 		// title puts game/sv_cheats in the session's settings once sv_cheats
@@ -179,7 +179,7 @@ namespace p2sr {
 
 		// whether a session's settings carry the cheat mark; tests call it
 		// with their own trees.
-		static bool cheat_marked( const sdk::key_symbols_t& symbols, const sdk::key_values_t* settings );
+		static bool cheat_marked( const sdk::key_symbols_t& symbols, const sdk::KeyValues* settings );
 
 		// how many coop maps this player's game has as complete: its
 		// MP.complete values (docs/re/coop.md, "Reading the progress"). -1
@@ -188,7 +188,7 @@ namespace p2sr {
 
 		// the same from the values' description and the player that has
 		// them; tests call it with their own.
-		static std::int32_t maps_complete( const sdk::title_data_field_t* fields, sdk::IPlayerLocal* player );
+		static std::int32_t maps_complete( const sdk::TitleDataFieldsDescription_t* fields, sdk::IPlayerLocal* player );
 
 		// the reason text of the engine's OnEngineDisconnectReason, sorted
 		// (docs/re/coop_lobby.md); tests call it with the game's texts.
@@ -213,7 +213,7 @@ namespace p2sr {
 			MatchLobby*  m_lobby;
 		};
 
-		static void P2SR_THISCALL_HOOK         OnEvent( void* self P2SR_EDX, sdk::key_values_t* event );
+		static void P2SR_THISCALL_HOOK         OnEvent( void* self P2SR_EDX, sdk::KeyValues* event );
 		static void P2SR_THISCALL_HOOK         RunInvite( void* self P2SR_EDX, void* data );
 		static void P2SR_THISCALL_HOOK         RunInviteResult( void* self P2SR_EDX, void* data, bool io_failure,
 		                                                        std::uint64_t call );
@@ -224,7 +224,7 @@ namespace p2sr {
 		bool                connect( );
 		void                connect_steam( );
 		void                fail( const char* why );
-		void                on_event( const sdk::key_values_t* event );
+		void                on_event( const sdk::KeyValues* event );
 		void                on_invite( const steam_invite_t& invite );
 		void                refresh( );
 		void                hold_auto_start( bool hold );

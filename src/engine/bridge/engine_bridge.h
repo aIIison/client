@@ -164,13 +164,13 @@ namespace p2sr {
 
 		// an engine console variable to read; null when the console or the
 		// variable isn't there. game thread, from the first frame event on.
-		const con_var_t* find_variable( const char* name ) const;
+		const ConVar* find_variable( const char* name ) const;
 
 		// one listener for every console variable set on the game thread
 		// from now on (the run badge's rules), through the console's
 		// global change callback; null stops. game thread, from the first
 		// frame event on.
-		using variable_fn_t = void ( * )( void* context, const con_var_t* variable );
+		using variable_fn_t = void ( * )( void* context, const ConVar* variable );
 		void set_variable_listener( variable_fn_t listener, void* context );
 
 		// development commands: every p2sr_debug_* command that
@@ -847,7 +847,7 @@ namespace p2sr {
 		bool server_here( ) const noexcept;
 
 		// the server's globals for reading entities; null when not server_here( ).
-		const sdk::server_globals_t* readable_server( ) const noexcept;
+		const sdk::CGlobalVars* readable_server( ) const noexcept;
 
 		// whether an entity's fields can be found by name on this build.
 		bool entity_fields_known( ) const noexcept;
@@ -865,8 +865,8 @@ namespace p2sr {
 		// the networked fields a coop guest reads from client entities, as
 		// offsets into the entity; -1 where the client has none.
 		struct client_fields_t {
-			const sdk::client_class_t*          m_base_animating{ };
-			const sdk::client_class_t*          m_portal{ };
+			const sdk::ClientClass*             m_base_animating{ };
+			const sdk::ClientClass*             m_portal{ };
 			sdk::entity_field_t< float >        m_seconds_taken;   // CPortal_Player m_StatsThisLevel.fNumSecondsTaken
 			sdk::entity_field_t< std::int32_t > m_portals_placed;  // CPortal_Player m_StatsThisLevel.iNumPortalsPlaced
 			sdk::entity_field_t< std::int32_t > m_team;            // CPortal_Player m_iTeamNum
@@ -887,7 +887,7 @@ namespace p2sr {
 			sdk::entity_field_t< vector_t > m_view_offset;     // CPortal_Player m_vecViewOffset[0], the local player's
 
 			// the portal gun the player holds (docs/re/crosshair.md)
-			const sdk::client_class_t*           m_portalgun{ };     // CWeaponPortalgun
+			const sdk::ClientClass*              m_portalgun{ };     // CWeaponPortalgun
 			sdk::entity_field_t< std::uint32_t > m_active_weapon;    // CPortal_Player m_hActiveWeapon
 			sdk::entity_field_t< std::uint8_t >  m_can_fire_blue;    // CWeaponPortalgun m_bCanFirePortal1
 			sdk::entity_field_t< std::uint8_t >  m_can_fire_orange;  // CWeaponPortalgun m_bCanFirePortal2
@@ -962,7 +962,7 @@ namespace p2sr {
 		void* client_entity( std::int32_t index ) const noexcept;
 
 		// the entity at index when it is of that class, else null.
-		const void* entity_of_class( std::int32_t index, const sdk::client_class_t* wanted ) const;
+		const void* entity_of_class( std::int32_t index, const sdk::ClientClass* wanted ) const;
 
 		// runs act with the engine acting for a split-screen player (0, 1),
 		// then for the one before again (bridge_views.cpp).
@@ -999,42 +999,42 @@ namespace p2sr {
 		const char*                m_problems[ max_problems ]{ };
 		std::atomic< std::size_t > m_problem_count{ };
 
-		portal2_modules_t       m_modules;
-		Portal2Interfaces       m_interfaces;
-		ConsoleCommandRegistry  m_commands;
-		ConsoleCapture          m_console_capture;
-		EngineModConsole        m_mod_console{ m_commands };
-		WorldDraw               m_world_draw;
-		bool                    m_debug_draw{ };  // p2sr_debug_draw
-		development_gate_fn_t   m_development_gate{ };
-		void*                   m_development_gate_context{ };
-		variable_fn_t           m_variable_listener{ };
-		void*                   m_variable_context{ };
-		std::uint32_t           m_variable_thread{ };    // the game thread: the only one the listener hears
-		bool                    m_variable_callback{ };  // VariableChanged is installed
-		ScreenLines*            m_screen_lines{ };       // after m_commands: it removes its commands first
-		SceneDepth              m_scene_depth;
-		std::uint64_t           m_scene_frame{ ~std::uint64_t{} };  // the frame SceneFrame last projected
-		std::uint8_t            m_scene_view{ };                    // the views SceneFrame projected in it
-		std::uint8_t            m_logged_slots[ 2 ]{ 0xFF, 0xFF };  // split screen: each view's slot as last logged
-		std::uint32_t           m_scene_views{ };                   // SceneDepth::views( ) at the last frame
-		std::uint32_t           m_scene_quiet{ };                   // frames since a view reached it, up to 2
-		sdk::IVEngineClient*    m_engine_client{ };
-		SteamUser               m_steam_user;
-		sdk::IMaterialSystem*   m_material_system{ };
-		sdk::server_globals_t*  m_server_globals{ };
-		sdk::client_globals_t** m_client_globals{ };
-		con_var_t*              m_bonus_challenge{ };
-		con_var_t*              m_timescale{ };   // host_timescale: hurry( )
-		con_var_t*              m_cheats{ };      // sv_cheats: p2sr_debug_teleport needs it, as setpos does
-		con_var_t*        m_player_avoidance{ };  // portal_use_player_avoidance: on, the robots pass through each other
-		con_var_t*        m_cheats_flagged{ };    // sv_cheats_flagged: the session's cheat mark follows it
+		portal2_modules_t      m_modules;
+		Portal2Interfaces      m_interfaces;
+		ConsoleCommandRegistry m_commands;
+		ConsoleCapture         m_console_capture;
+		EngineModConsole       m_mod_console{ m_commands };
+		WorldDraw              m_world_draw;
+		bool                   m_debug_draw{ };  // p2sr_debug_draw
+		development_gate_fn_t  m_development_gate{ };
+		void*                  m_development_gate_context{ };
+		variable_fn_t          m_variable_listener{ };
+		void*                  m_variable_context{ };
+		std::uint32_t          m_variable_thread{ };    // the game thread: the only one the listener hears
+		bool                   m_variable_callback{ };  // VariableChanged is installed
+		ScreenLines*           m_screen_lines{ };       // after m_commands: it removes its commands first
+		SceneDepth             m_scene_depth;
+		std::uint64_t          m_scene_frame{ ~std::uint64_t{} };  // the frame SceneFrame last projected
+		std::uint8_t           m_scene_view{ };                    // the views SceneFrame projected in it
+		std::uint8_t           m_logged_slots[ 2 ]{ 0xFF, 0xFF };  // split screen: each view's slot as last logged
+		std::uint32_t          m_scene_views{ };                   // SceneDepth::views( ) at the last frame
+		std::uint32_t          m_scene_quiet{ };                   // frames since a view reached it, up to 2
+		sdk::IVEngineClient*   m_engine_client{ };
+		SteamUser              m_steam_user;
+		sdk::IMaterialSystem*  m_material_system{ };
+		sdk::CGlobalVars*      m_server_globals{ };
+		sdk::CGlobalVarsBase** m_client_globals{ };
+		ConVar*                m_bonus_challenge{ };
+		ConVar*                m_timescale{ };    // host_timescale: hurry( )
+		ConVar*                m_cheats{ };       // sv_cheats: p2sr_debug_teleport needs it, as setpos does
+		ConVar*           m_player_avoidance{ };  // portal_use_player_avoidance: on, the robots pass through each other
+		ConVar*           m_cheats_flagged{ };    // sv_cheats_flagged: the session's cheat mark follows it
 		ui_game_data_fn_t m_ui_game_data{ };      // CUIGameData::Get
 		start_single_player_fn_t            m_start_single_player{ };  // CUIGameData::InitiateSinglePlayerPlay
 		find_sound_fn_t                     m_find_sound{ };  // the engine's find-or-precache of a sound: its CSfxTable
 		ChallengeStart                      m_challenge_start;  // a chamber that starts once the game is at its menu
-		con_var_t*                          m_forward_speed{ };
-		con_var_t*                          m_side_speed{ };
+		ConVar*                             m_forward_speed{ };
+		ConVar*                             m_side_speed{ };
 		sdk::CDemoRecorder*                 m_demo_recorder{ };
 		DemoPlayer                          m_demo_player;
 		KeyReleases                         m_key_releases;
@@ -1160,8 +1160,8 @@ namespace p2sr {
 
 		// paint_at's texels: the engine grows it, and it is kept so a query
 		// allocates only when an area has more texels than any before.
-		mutable utl_vector_t< std::uint8_t > m_paint_colors{ };
-		bool                                 m_flags_touched[ 2 ]{ };
+		mutable CUtlVector< std::uint8_t > m_paint_colors{ };
+		bool                               m_flags_touched[ 2 ]{ };
 		std::uint32_t m_buttons_seen[ 2 ]{ };  // every command's buttons since the last snapshot, per player
 		struct command_source_t {
 			command_source_fn_t m_source;
@@ -1210,13 +1210,13 @@ namespace p2sr {
 		CommandWrap      m_transition_video;    // playvideo_end_level_transition
 		CommandWrap      m_transition_fadeout;  // stop_transition_videos_fadeout
 		CommandWrap      m_intro_video;         // playvideo_exitcommand_nointerrupt
-		const con_var_t* m_primary_fullscreen{ };
-		con_var_t*       m_force_user{ };       // in_forceuser: the splitscreen player the keyboard and mouse play
+		const ConVar*    m_primary_fullscreen{ };
+		ConVar*          m_force_user{ };       // in_forceuser: the splitscreen player the keyboard and mouse play
 		bool             m_change_callback{ };  // ConVarChanged is installed
 
 		// name2, the second splitscreen player's name, and what it had
 		// before name_second_player renamed it.
-		con_var_t*  m_second_name{ };
+		ConVar*     m_second_name{ };
 		std::string m_second_name_saved;
 		int         m_second_name_flags{ };
 		bool        m_second_named{ };

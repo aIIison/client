@@ -177,10 +177,10 @@ namespace p2sr {
 	// callback would write it into the player's registry, and kept until the game
 	// exits: its config is written after the hooks come out.
 	void EngineBridge::turn_cloud_config_off( ) {
-		con_var_t* cloud = m_commands.find_variable( "cl_cloud_settings" );
-		if( cloud && cloud->m_parent ) {
-			cloud->m_parent->m_integer = 0;
-			cloud->m_parent->m_float   = 0.0f;
+		ConVar* cloud = m_commands.find_variable( "cl_cloud_settings" );
+		if( cloud && cloud->m_pParent ) {
+			cloud->m_pParent->m_nValue = 0;
+			cloud->m_pParent->m_fValue = 0.0f;
 		}
 		else {
 			add_problem( "engine bridge: cl_cloud_settings wasn't found; this test run's config may reach the "
@@ -260,7 +260,7 @@ namespace p2sr {
 		const Address hud_update = m_modules.m_client.find( m_signatures->client_hud_update );
 		if( hud_update && hud_update == m_interfaces.base_client( )->HudUpdateAddress( ) )
 			m_client_globals =
-			    hud_update.operand< sdk::client_globals_t** >( m_signatures->xref_client_hud_update_globals );
+			    hud_update.operand< sdk::CGlobalVarsBase** >( m_signatures->xref_client_hud_update_globals );
 		else
 			add_problem( "engine bridge: the client's globals weren't found; the tick on a coop guest stays 0" );
 

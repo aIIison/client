@@ -362,7 +362,7 @@ namespace p2sr {
 		return !m_hooks_removed && m_commands.add( name, help, callback );
 	}
 
-	const con_var_t* EngineBridge::find_variable( const char* name ) const {
+	const ConVar* EngineBridge::find_variable( const char* name ) const {
 		return m_hooks_removed ? nullptr : m_commands.find_variable( name );
 	}
 
@@ -394,7 +394,7 @@ namespace p2sr {
 		if( os::current_thread_id( ) != bridge->m_variable_thread )
 			return;
 
-		bridge->m_variable_listener( bridge->m_variable_context, con_var_t::of( variable ) );
+		bridge->m_variable_listener( bridge->m_variable_context, ConVar::of( variable ) );
 	}
 
 	bool EngineBridge::clear_cheats_flagged( ) {
@@ -403,10 +403,10 @@ namespace p2sr {
 
 		// at once, not queued: the match title's frame would mark the session
 		// again before a queued command ran.
-		if( m_cheats_flagged->value_integer( ) != 0 )
+		if( m_cheats_flagged->GetInt( ) != 0 )
 			m_engine_client->ExecuteClientCmd( "sv_cheats_flagged 0" );
 
-		return m_cheats_flagged->value_integer( ) == 0;
+		return m_cheats_flagged->GetInt( ) == 0;
 	}
 
 	const char* EngineBridge::console_variable( const char* name ) const {
@@ -415,8 +415,8 @@ namespace p2sr {
 			return nullptr;
 
 		// FindVar answers null for a command, whose fields aren't a value.
-		const auto* variable = static_cast< const con_var_t* >( cvar->FindVar( name ) );
-		return variable ? variable->value_text( ) : nullptr;
+		const auto* variable = static_cast< const ConVar* >( cvar->FindVar( name ) );
+		return variable ? variable->GetString( ) : nullptr;
 	}
 
 	bool EngineBridge::server_plugin( std::uintptr_t base ) noexcept {
@@ -455,13 +455,13 @@ namespace p2sr {
 	}
 
 	bool EngineBridge::challenge_mode( ) const noexcept {
-		return m_bonus_challenge && m_bonus_challenge->value_integer( ) != 0;
+		return m_bonus_challenge && m_bonus_challenge->GetInt( ) != 0;
 	}
 
 	// players are numbered 0 and 1 (events.h); on the server they are the
 	// entities in edicts 1 and 2.
 	sdk::CBasePlayer* EngineBridge::player_entity( std::int32_t number ) const noexcept {
-		const sdk::server_globals_t* globals = m_server_globals;
+		const sdk::CGlobalVars* globals = m_server_globals;
 		if( !globals || number < 0 || number > 1 || number + 1 > globals->maxClients )
 			return nullptr;
 
@@ -902,7 +902,7 @@ namespace p2sr {
 		if( !m_material_system || m_hooks_removed )
 			return false;
 
-		const sdk::MaterialSystemConfig* config = m_material_system->GetCurrentConfigForVideoCard( );
+		const sdk::MaterialSystem_Config_t* config = m_material_system->GetCurrentConfigForVideoCard( );
 		return config && video_mode_from_config( *config, width, height, windowed, borderless );
 	}
 

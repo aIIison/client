@@ -9,10 +9,10 @@ namespace p2sr {
 
 	namespace {
 		// a key's press or release, not a mouse move or an analog value.
-		bool of_key( const sdk::InputEvent& event ) noexcept {
-			return event.m_nType == sdk::InputEvent::button_pressed ||
-			       event.m_nType == sdk::InputEvent::button_double_clicked ||
-			       event.m_nType == sdk::InputEvent::button_released;
+		bool of_key( const sdk::InputEvent_t& event ) noexcept {
+			return event.m_nType == sdk::InputEvent_t::button_pressed ||
+			       event.m_nType == sdk::InputEvent_t::button_double_clicked ||
+			       event.m_nType == sdk::InputEvent_t::button_released;
 		}
 	}
 
@@ -71,15 +71,15 @@ namespace p2sr {
 		auto*     input = static_cast< sdk::IInputSystem* >( self );
 		const int count = input->GetEventCount( );
 
-		sdk::InputEvent* events = count > 0 ? const_cast< sdk::InputEvent* >( input->GetEventData( ) ) : nullptr;
+		sdk::InputEvent_t* events = count > 0 ? const_cast< sdk::InputEvent_t* >( input->GetEventData( ) ) : nullptr;
 		for( int index = 0; events && index < count; ++index ) {
-			sdk::InputEvent& event = events[ index ];
+			sdk::InputEvent_t& event = events[ index ];
 			if( !of_key( event ) )
 				continue;
 
 			// a taken key's press and release become those of no key, before
 			// anything else (the game, the releases below) reads them.
-			const bool pressed = event.m_nType != sdk::InputEvent::button_released;
+			const bool pressed = event.m_nType != sdk::InputEvent_t::button_released;
 			if( releases->m_filter && releases->m_filter( releases->m_filter_context, event.m_nData, pressed ) )
 				event.m_nData = 0;
 

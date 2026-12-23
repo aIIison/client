@@ -329,7 +329,7 @@ namespace p2sr {
 	// the video mode a material system config holds: its size, whether the
 	// game runs windowed, and whether that window has no border (only ever
 	// true while windowed). false while the size isn't set.
-	bool video_mode_from_config( const sdk::MaterialSystemConfig& config, std::int32_t& width, std::int32_t& height,
+	bool video_mode_from_config( const sdk::MaterialSystem_Config_t& config, std::int32_t& width, std::int32_t& height,
 	                             bool& windowed, bool& borderless ) noexcept;
 
 	// ---- a server entity's data map field by name -----------------------
@@ -345,14 +345,14 @@ namespace p2sr {
 		// entity_field_value reads: from the cache, or looked up and kept.
 		// false for none. never allocates; once the cache is full, or for a
 		// name too long to keep, it looks the field up every time.
-		bool find( const sdk::datamap_t* map, const char* name, sdk::field_type_t& type,
+		bool find( const sdk::datamap_t* map, const char* name, sdk::fieldtype_t& type,
 		           std::ptrdiff_t& offset ) noexcept;
 
 	private:
 		struct slot_t {
 			const sdk::datamap_t* m_map;
 			char                  m_name[ 64 ];
-			sdk::field_type_t     m_type;  // void_type when map has no such field
+			sdk::fieldtype_t      m_type;  // void_type when map has no such field
 			std::ptrdiff_t        m_offset;
 		};
 
@@ -365,7 +365,7 @@ namespace p2sr {
 	// boolean, short or character widened, a float rounded (as a demo gate's
 	// value), an entity handle as its entity's index (-1 for none).
 	// false for a null entity or any other type.
-	bool entity_field_value( const void* entity, sdk::field_type_t type, std::ptrdiff_t offset,
+	bool entity_field_value( const void* entity, sdk::fieldtype_t type, std::ptrdiff_t offset,
 	                         std::int64_t& value ) noexcept;
 
 	// ---- a box moved through the world (docs/re/traces.md) ---------------

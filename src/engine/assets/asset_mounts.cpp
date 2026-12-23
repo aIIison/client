@@ -154,9 +154,9 @@ namespace p2sr {
 		if( !m_material_system || !textures_reload( ) )
 			return;
 
-		const sdk::material_handle_t invalid = m_material_system->InvalidMaterial( );
-		for( sdk::material_handle_t handle = m_material_system->FirstMaterial( ); handle != invalid;
-		     handle                        = m_material_system->NextMaterial( handle ) ) {
+		const sdk::MaterialHandle_t invalid = m_material_system->InvalidMaterial( );
+		for( sdk::MaterialHandle_t handle = m_material_system->FirstMaterial( ); handle != invalid;
+		     handle                       = m_material_system->NextMaterial( handle ) ) {
 			if( sdk::IMaterial* material = m_material_system->GetMaterial( handle ) )
 				material->ReportVarChanged( nullptr );
 		}

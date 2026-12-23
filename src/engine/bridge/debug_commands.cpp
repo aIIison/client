@@ -164,9 +164,9 @@ namespace p2sr {
 		}
 
 		// not an index: every entity of that name or class.
-		const sdk::server_globals_t* globals = bridge->m_server_globals;
-		const std::int32_t           count   = globals ? globals->maxEntities : 0;
-		bool                         found   = false;
+		const sdk::CGlobalVars* globals = bridge->m_server_globals;
+		const std::int32_t      count   = globals ? globals->maxEntities : 0;
+		bool                    found   = false;
 		for( std::int32_t at = 0; at < count; ++at ) {
 			if( !bridge->server_entity( at, entity ) )
 				continue;
@@ -223,8 +223,8 @@ namespace p2sr {
 			return 1;
 		}
 
-		const sdk::server_globals_t* globals = m_server_globals;
-		std::size_t                  count   = 0;
+		const sdk::CGlobalVars* globals = m_server_globals;
+		std::size_t             count   = 0;
 		for( std::int32_t at = 0; globals && at < globals->maxEntities && count < limit; ++at ) {
 			server_entity_t entity{ };
 			if( server_entity( at, entity ) && std::strcmp( entity.m_class, wanted ) == 0 )
@@ -290,7 +290,7 @@ namespace p2sr {
 		if( !bridge || !bridge->development_allowed( "p2sr_debug_teleport" ) )
 			return;
 
-		if( !bridge->m_cheats || bridge->m_cheats->value_float( ) == 0.0f ) {
+		if( !bridge->m_cheats || bridge->m_cheats->GetFloat( ) == 0.0f ) {
 			console_print( "[p2sr] p2sr_debug_teleport needs sv_cheats 1\n" );
 			return;
 		}
@@ -352,7 +352,7 @@ namespace p2sr {
 		if( command.ArgC( ) == 1 || !bridge->development_allowed( "p2sr_debug_drive" ) )
 			return;
 
-		if( !bridge->m_cheats || bridge->m_cheats->value_float( ) == 0.0f ) {
+		if( !bridge->m_cheats || bridge->m_cheats->GetFloat( ) == 0.0f ) {
 			console_print( "[p2sr] p2sr_debug_drive needs sv_cheats 1\n" );
 			return;
 		}
@@ -532,9 +532,9 @@ namespace p2sr {
 		if( !bridge )
 			return;
 
-		const game_state_t&          state  = *event.m_state;
-		const sdk::server_globals_t* server = bridge->m_server_active ? bridge->m_server_globals : nullptr;
-		const sdk::client_globals_t* client = bridge->m_client_globals ? *bridge->m_client_globals : nullptr;
+		const game_state_t&         state  = *event.m_state;
+		const sdk::CGlobalVars*     server = bridge->m_server_active ? bridge->m_server_globals : nullptr;
+		const sdk::CGlobalVarsBase* client = bridge->m_client_globals ? *bridge->m_client_globals : nullptr;
 
 		// a side that isn't there has tick -1.
 		const std::int32_t server_tick  = server ? server->tickcount : -1;

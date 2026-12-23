@@ -150,7 +150,7 @@ namespace p2sr {
 			return -1;
 
 		if( ( m_local_slot_mask[ 0 ] & 3u ) == 3u ) {
-			const int controlled = m_force_user && m_force_user->value_integer( ) == 1 ? 1 : 0;
+			const int controlled = m_force_user && m_force_user->GetInt( ) == 1 ? 1 : 0;
 			return 1 - controlled;
 		}
 

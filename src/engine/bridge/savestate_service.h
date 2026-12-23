@@ -104,7 +104,7 @@ namespace p2sr {
 
 		void force_threading( bool off );
 
-		con_var_t*            m_variables[ thread_variable_count ]{ };
+		ConVar*               m_variables[ thread_variable_count ]{ };
 		int                   m_saved_integer[ thread_variable_count ]{ };
 		float                 m_saved_float[ thread_variable_count ]{ };
 		bool                  m_forced{ };

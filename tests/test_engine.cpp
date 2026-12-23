@@ -54,12 +54,12 @@ namespace p2sr::tests {
 			static_assert( sdk::ISurface::get_font_tall_slot == 72 );
 			static_assert( sdk::ISurface::get_kerned_char_width_slot == 147 );
 			static_assert( sdk::ISurface::draw_colored_text_slot == 160 );
-			static_assert( sdk::ICvar::register_command_slot == 9 );
-			static_assert( sdk::ICvar::unregister_command_slot == 10 );
-			static_assert( sdk::ICvar::find_command_slot == 13 );
+			static_assert( sdk::ICvar::register_con_command_slot == 9 );
+			static_assert( sdk::ICvar::unregister_con_command_slot == 10 );
+			static_assert( sdk::ICvar::find_command_base_slot == 13 );
 			static_assert( sdk::ICvar::install_global_change_callback_slot == 19 );
 			static_assert( sdk::ICvar::remove_global_change_callback_slot == 20 );
-			static_assert( sizeof( utl_list_node_t< int > ) == 8 );
+			static_assert( sizeof( UtlLinkedListElem_t< int > ) == 8 );
 
 			const auto& portal2 = game::portal2( );
 			if( !portal2.name || !portal2.name[ 0 ] || !portal2.engine || !portal2.platform || !portal2.fixes ||
@@ -174,7 +174,7 @@ namespace p2sr::tests {
 
 			static_assert( sizeof( sdk::variant_t ) == 20 );
 			static_assert( offsetof( sdk::variant_t, fieldType ) == 16 );
-			static_assert( offsetof( sdk::server_globals_t, interval_per_tick ) == 0x1c );
+			static_assert( offsetof( sdk::CGlobalVars, interval_per_tick ) == 0x1c );
 
 			return true;
 		}
@@ -402,21 +402,21 @@ namespace p2sr::tests {
 		// networked fields from synthetic receive tables: own fields first,
 		// nested offsets add up, a path walks into an embedded table.
 		bool test_recv_prop_offset( ) {
-			sdk::recv_prop_t stats_props[ 2 ]{ };
+			sdk::RecvProp stats_props[ 2 ]{ };
 			stats_props[ 0 ].m_pVarName = "iNumPortalsPlaced";
 			stats_props[ 0 ].m_Offset   = 4;
 			stats_props[ 1 ].m_pVarName = "fNumSecondsTaken";
 			stats_props[ 1 ].m_Offset   = 0xc;
-			sdk::recv_table_t stats{ stats_props, 2, nullptr, "DT_PortalPlayerStatistics", false, false };
+			sdk::RecvTable stats{ stats_props, 2, nullptr, "DT_PortalPlayerStatistics", false, false };
 
-			sdk::recv_prop_t base_props[ 2 ]{ };
+			sdk::RecvProp base_props[ 2 ]{ };
 			base_props[ 0 ].m_pVarName = "m_iTeamNum";
 			base_props[ 0 ].m_Offset   = 0xf0;
 			base_props[ 1 ].m_pVarName = "m_nSkin";
 			base_props[ 1 ].m_Offset   = 0x200;
-			sdk::recv_table_t base{ base_props, 2, nullptr, "DT_BaseEntity", false, false };
+			sdk::RecvTable base{ base_props, 2, nullptr, "DT_BaseEntity", false, false };
 
-			sdk::recv_prop_t player_props[ 3 ]{ };
+			sdk::RecvProp player_props[ 3 ]{ };
 			player_props[ 0 ].m_pVarName   = "baseclass";
 			player_props[ 0 ].m_pDataTable = &base;
 			player_props[ 1 ].m_pVarName   = "m_StatsThisLevel";
@@ -424,7 +424,7 @@ namespace p2sr::tests {
 			player_props[ 1 ].m_Offset     = 0x23c8;
 			player_props[ 2 ].m_pVarName   = "m_nSkin";
 			player_props[ 2 ].m_Offset     = 0x300;
-			sdk::recv_table_t player{ player_props, 3, nullptr, "DT_Portal_Player", false, false };
+			sdk::RecvTable player{ player_props, 3, nullptr, "DT_Portal_Player", false, false };
 
 			return recv_prop_offset( &player, "m_StatsThisLevel.fNumSecondsTaken" ) == 0x23c8 + 0xc &&
 			       recv_prop_offset( &player, "m_StatsThisLevel.iNumPortalsPlaced" ) == 0x23c8 + 4 &&
@@ -438,9 +438,9 @@ namespace p2sr::tests {
 		}
 
 		bool test_find_client_class( ) {
-			sdk::client_class_t portal{ nullptr, nullptr, "CProp_Portal", nullptr, nullptr, 2 };
-			sdk::client_class_t animating{ nullptr, nullptr, "CBaseAnimating", nullptr, &portal, 1 };
-			sdk::client_class_t player{ nullptr, nullptr, "CPortal_Player", nullptr, &animating, 0 };
+			sdk::ClientClass portal{ nullptr, nullptr, "CProp_Portal", nullptr, nullptr, 2 };
+			sdk::ClientClass animating{ nullptr, nullptr, "CBaseAnimating", nullptr, &portal, 1 };
+			sdk::ClientClass player{ nullptr, nullptr, "CPortal_Player", nullptr, &animating, 0 };
 
 			return find_client_class( &player, "CProp_Portal" ) == &portal &&
 			       find_client_class( &player, "CPortal_Player" ) == &player &&
@@ -796,7 +796,7 @@ namespace p2sr::tests {
 			char           text[ 64 ];
 			sdk::variant_t value{ };
 
-			value.fieldType = sdk::field_type_t::string_type;
+			value.fieldType = sdk::fieldtype_t::string_type;
 			value.iszVal    = "!player";
 			format_variant( value, text, sizeof( text ) );
 
@@ -809,21 +809,21 @@ namespace p2sr::tests {
 			if( text[ 0 ] )
 				return false;
 
-			value.fieldType = sdk::field_type_t::float_type;
+			value.fieldType = sdk::fieldtype_t::float_type;
 			value.flVal     = 0.5f;
 			format_variant( value, text, sizeof( text ) );
 
 			if( std::strcmp( text, "0.5" ) != 0 )
 				return false;
 
-			value.fieldType = sdk::field_type_t::integer_type;
+			value.fieldType = sdk::fieldtype_t::integer_type;
 			value.iVal      = -3;
 			format_variant( value, text, sizeof( text ) );
 
 			if( std::strcmp( text, "-3" ) != 0 )
 				return false;
 
-			value.fieldType   = sdk::field_type_t::vector_type;
+			value.fieldType   = sdk::fieldtype_t::vector_type;
 			value.vecVal[ 0 ] = 1.0f;
 			value.vecVal[ 1 ] = 2.5f;
 			value.vecVal[ 2 ] = -4.0f;
@@ -832,7 +832,7 @@ namespace p2sr::tests {
 			if( std::strcmp( text, "1 2.5 -4" ) != 0 )
 				return false;
 
-			value.fieldType = sdk::field_type_t::void_type;
+			value.fieldType = sdk::fieldtype_t::void_type;
 			format_variant( value, text, sizeof( text ) );
 
 			return text[ 0 ] == '\0';
@@ -1242,7 +1242,7 @@ namespace p2sr::tests {
 		// windowed (bit 0) and no border (bit 17) in the flags at 0x34 (#154).
 		bool test_video_mode_from_config( ) {
 			alignas( 4 ) std::uint8_t config[ 0x64 ]{ };
-			const auto&               view = *reinterpret_cast< const sdk::MaterialSystemConfig* >( config );
+			const auto&               view = *reinterpret_cast< const sdk::MaterialSystem_Config_t* >( config );
 
 			std::int32_t width{ };
 			std::int32_t height{ };
@@ -1252,40 +1252,40 @@ namespace p2sr::tests {
 			if( video_mode_from_config( view, width, height, windowed, borderless ) )
 				return false;
 
-			set_config_word( config, sdk::MaterialSystemConfig::width_offset, 1280 );
-			set_config_word( config, sdk::MaterialSystemConfig::height_offset, 720 );
-			set_config_word( config, sdk::MaterialSystemConfig::flags_offset, 0x10 );
+			set_config_word( config, sdk::MaterialSystem_Config_t::width_offset, 1280 );
+			set_config_word( config, sdk::MaterialSystem_Config_t::height_offset, 720 );
+			set_config_word( config, sdk::MaterialSystem_Config_t::flags_offset, 0x10 );
 
 			if( !video_mode_from_config( view, width, height, windowed, borderless ) || width != 1280 ||
 			    height != 720 || windowed || borderless )
 				return false;
 
-			set_config_word( config, sdk::MaterialSystemConfig::flags_offset, 0x11 );
+			set_config_word( config, sdk::MaterialSystem_Config_t::flags_offset, 0x11 );
 
 			if( !video_mode_from_config( view, width, height, windowed, borderless ) || !windowed || borderless )
 				return false;
 
-			set_config_word( config, sdk::MaterialSystemConfig::flags_offset, 0x20011 );
+			set_config_word( config, sdk::MaterialSystem_Config_t::flags_offset, 0x20011 );
 
 			if( !video_mode_from_config( view, width, height, windowed, borderless ) || !windowed || !borderless )
 				return false;
 
 			// fullscreen keeps a no-border flag from before; it means nothing there.
-			set_config_word( config, sdk::MaterialSystemConfig::flags_offset, 0x20010 );
+			set_config_word( config, sdk::MaterialSystem_Config_t::flags_offset, 0x20010 );
 			return video_mode_from_config( view, width, height, windowed, borderless ) && !windowed && !borderless;
 		}
 
-		// a stand-in for the engine's ICvar: slots 9, 10 and 13 (RegisterCommand,
-		// UnregisterCommand, FindCommand) over a list, and listdemo, whose
+		// a stand-in for the engine's ICvar: slots 9, 10 and 13 (RegisterConCommand,
+		// UnregisterConCommand, FindCommandBase) over a list, and listdemo, whose
 		// command VMT the registry borrows.
 		struct fake_cvar_t {
-			void**                                           m_vmt;
-			static inline std::vector< con_command_base_t* > registered;
-			static inline con_command_base_t                 listdemo{ "listdemo", "", 0 };
-			static inline void*                              fake_vmt[ 1 ]{ };
+			void**                                       m_vmt;
+			static inline std::vector< ConCommandBase* > registered;
+			static inline ConCommandBase                 listdemo{ "listdemo", "", 0 };
+			static inline void*                          fake_vmt[ 1 ]{ };
 
 			static void P2SR_THISCALL_HOOK Register( void* P2SR_EDX, void* command ) {
-				registered.push_back( static_cast< con_command_base_t* >( command ) );
+				registered.push_back( static_cast< ConCommandBase* >( command ) );
 			}
 
 			static void P2SR_THISCALL_HOOK Unregister( void* P2SR_EDX, void* command ) {
@@ -1296,8 +1296,8 @@ namespace p2sr::tests {
 				if( std::strcmp( name, "listdemo" ) == 0 )
 					return &listdemo;
 
-				for( con_command_base_t* command : registered ) {
-					if( std::strcmp( command->m_name, name ) == 0 )
+				for( ConCommandBase* command : registered ) {
+					if( std::strcmp( command->m_pszName, name ) == 0 )
 						return command;
 				}
 
@@ -1365,12 +1365,12 @@ namespace p2sr::tests {
 
 				// the engine calls the command's callback with its arguments.
 				const fake_command_t hello{ "mymod_hello", "world" };
-				static_cast< con_command_t* >( fake_cvar_t::registered[ 0 ] )->m_callback( hello.command( ) );
+				static_cast< ConCommand* >( fake_cvar_t::registered[ 0 ] )->m_fnCommandCallback( hello.command( ) );
 				ok = ok && calls.m_calls == 1 && calls.m_count == 2 && calls.m_second == "world";
 
 				// the cvar's command sets it; the API reads and sets it too.
 				const fake_command_t speed{ "mymod_speed", "5" };
-				static_cast< con_command_t* >( fake_cvar_t::registered[ 1 ] )->m_callback( speed.command( ) );
+				static_cast< ConCommand* >( fake_cvar_t::registered[ 1 ] )->m_fnCommandCallback( speed.command( ) );
 				ok = ok && console.cvar_text( "mymod_speed" ) &&
 				     std::strcmp( console.cvar_text( "mymod_speed" ), "5" ) == 0 &&
 				     console.set_cvar_text( "mymod_speed", "7" ) &&
@@ -2575,7 +2575,7 @@ namespace p2sr::tests {
 			std::memcpy( base + offset, &value, sizeof( value ) );
 		}
 
-		sdk::typedescription_t data_field( const char* name, sdk::field_type_t type, std::int32_t offset,
+		sdk::typedescription_t data_field( const char* name, sdk::fieldtype_t type, std::int32_t offset,
 		                                   const sdk::datamap_t* embedded   = nullptr,
 		                                   const void*           operations = nullptr ) {
 			sdk::typedescription_t field{ };
@@ -2591,19 +2591,19 @@ namespace p2sr::tests {
 		// #402: a field found by name in a data map or its base maps, only
 		// with the type asked for.
 		bool test_field_offset( ) {
-			using sdk::field_type_t;
+			using sdk::fieldtype_t;
 			const sdk::typedescription_t root_fields[]{
-			    data_field( "m_takedamage", field_type_t::character_type, 0x23e ),
-			    data_field( "m_flGravity", field_type_t::float_type, 0x318 ) };
+			    data_field( "m_takedamage", fieldtype_t::character_type, 0x23e ),
+			    data_field( "m_flGravity", fieldtype_t::float_type, 0x318 ) };
 			const sdk::datamap_t         root{ root_fields, 2, "CBaseEntity", nullptr };
-			const sdk::typedescription_t own_fields[]{ data_field( "m_iHealth", field_type_t::integer_type, 0 ) };
+			const sdk::typedescription_t own_fields[]{ data_field( "m_iHealth", fieldtype_t::integer_type, 0 ) };
 			const sdk::datamap_t         own{ own_fields, 1, "CPortal_Player", &root };
 
-			const bool found = field_offset( &own, "m_takedamage", field_type_t::character_type ) == 0x23e &&
-			                   field_offset( &own, "m_flGravity", field_type_t::float_type ) == 0x318;
-			const bool typed   = field_offset( &own, "m_flGravity", field_type_t::character_type ) == -1;
-			const bool missing = field_offset( &own, "m_nope", field_type_t::float_type ) == -1 &&
-			                     field_offset( nullptr, "m_flGravity", field_type_t::float_type ) == -1;
+			const bool found = field_offset( &own, "m_takedamage", fieldtype_t::character_type ) == 0x23e &&
+			                   field_offset( &own, "m_flGravity", fieldtype_t::float_type ) == 0x318;
+			const bool typed   = field_offset( &own, "m_flGravity", fieldtype_t::character_type ) == -1;
+			const bool missing = field_offset( &own, "m_nope", fieldtype_t::float_type ) == -1 &&
+			                     field_offset( nullptr, "m_flGravity", fieldtype_t::float_type ) == -1;
 
 			return found && typed && missing;
 		}
@@ -2612,17 +2612,17 @@ namespace p2sr::tests {
 		// data map: an int, a bool, a rounded float and entity handles (#1499) from the class or its
 		// base; false for an unknown field, another type and a null entity.
 		bool test_entity_field( ) {
-			using sdk::field_type_t;
+			using sdk::fieldtype_t;
 			const sdk::typedescription_t root_fields[]{
-			    data_field( "m_bDisabled", field_type_t::boolean_type, 0x10 ),
-			    data_field( "m_vecOrigin", field_type_t::vector_type, 0x20 ),
-			    data_field( "m_nNextThinkTick", field_type_t::tick_type, 0x30 ) };
+			    data_field( "m_bDisabled", fieldtype_t::boolean_type, 0x10 ),
+			    data_field( "m_vecOrigin", fieldtype_t::vector_type, 0x20 ),
+			    data_field( "m_nNextThinkTick", fieldtype_t::tick_type, 0x30 ) };
 			const sdk::datamap_t         root{ root_fields, 3, "CBaseEntity", nullptr };
 			const sdk::typedescription_t own_fields[]{
-			    data_field( "m_nSequence", field_type_t::integer_type, 0x40 ),
-			    data_field( "m_flPlaybackRate", field_type_t::float_type, 0x44 ),
-			    data_field( "m_hGroundEntity", field_type_t::ehandle_type, 0x48 ),
-			    data_field( "m_hSourcePortal", field_type_t::ehandle_type, 0x4c ) };
+			    data_field( "m_nSequence", fieldtype_t::integer_type, 0x40 ),
+			    data_field( "m_flPlaybackRate", fieldtype_t::float_type, 0x44 ),
+			    data_field( "m_hGroundEntity", fieldtype_t::ehandle_type, 0x48 ),
+			    data_field( "m_hSourcePortal", fieldtype_t::ehandle_type, 0x4c ) };
 			const sdk::datamap_t own{ own_fields, 4, "CBaseAnimating", &root };
 			std::uint8_t         entity[ 0x60 ]{ };
 			put( entity, 0x10, std::uint8_t{ 1 } );
@@ -2634,7 +2634,7 @@ namespace p2sr::tests {
 
 			entity_field_cache_t cache;
 			auto                 read = [ & ]( const void* from, const char* name, std::int64_t& value ) {
-                field_type_t   type{ };
+                fieldtype_t    type{ };
                 std::ptrdiff_t offset{ };
 
                 return cache.find( &own, name, type, offset ) && entity_field_value( from, type, offset, value );
@@ -2652,7 +2652,7 @@ namespace p2sr::tests {
 			const bool   kept    = read( entity, "m_nSequence", again ) && again == -7;        // from the cache
 			const bool   refused = !read( entity, "m_nope", other ) && !read( entity, "m_nope", other ) &&
 			                     !read( entity, "m_vecOrigin", other ) && !read( nullptr, "m_nSequence", other );
-			field_type_t   type{ };
+			fieldtype_t    type{ };
 			std::ptrdiff_t offset{ };
 			const bool     empty = !cache.find( nullptr, "m_nSequence", type, offset ) &&
 			                   !cache.find( &own, nullptr, type, offset );
@@ -2663,36 +2663,36 @@ namespace p2sr::tests {
 		// #653, #1548: a dotted name goes through embedded structures, their
 		// base maps included; the value is read from the entity's start.
 		bool test_embedded_field( ) {
-			using sdk::field_type_t;
-			const sdk::typedescription_t deep_fields[]{ data_field( "m_nCount", field_type_t::integer_type, 0x4 ) };
+			using sdk::fieldtype_t;
+			const sdk::typedescription_t deep_fields[]{ data_field( "m_nCount", fieldtype_t::integer_type, 0x4 ) };
 			const sdk::datamap_t         deep{ deep_fields, 1, "deep", nullptr };
 			const sdk::typedescription_t inner_fields[]{
-			    data_field( "m_hTractorBeam", field_type_t::ehandle_type, 0x18 ),
-			    data_field( "m_Deep", field_type_t::embedded_type, 0x20, &deep ) };
+			    data_field( "m_hTractorBeam", fieldtype_t::ehandle_type, 0x18 ),
+			    data_field( "m_Deep", fieldtype_t::embedded_type, 0x20, &deep ) };
 			const sdk::datamap_t         inner{ inner_fields, 2, "CPortalPlayerLocalData", nullptr };
 			const sdk::typedescription_t root_fields[]{
-			    data_field( "m_PortalLocal", field_type_t::embedded_type, 0x40, &inner ) };
+			    data_field( "m_PortalLocal", fieldtype_t::embedded_type, 0x40, &inner ) };
 			const sdk::datamap_t         root{ root_fields, 1, "CPortal_Player", nullptr };
-			const sdk::typedescription_t own_fields[]{ data_field( "m_iHealth", field_type_t::integer_type, 0x8 ) };
+			const sdk::typedescription_t own_fields[]{ data_field( "m_iHealth", fieldtype_t::integer_type, 0x8 ) };
 			const sdk::datamap_t         own{ own_fields, 1, "own", &root };
 
-			const auto offset = [ & ]( const char* name, field_type_t type ) {
+			const auto offset = [ & ]( const char* name, fieldtype_t type ) {
 				return field_offset( &own, name, type );
 			};
 
-			const bool found = offset( "m_PortalLocal.m_hTractorBeam", field_type_t::ehandle_type ) == 0x58 &&
-			                   offset( "m_PortalLocal.m_Deep.m_nCount", field_type_t::integer_type ) == 0x64;
-			const bool refused = offset( "m_PortalLocal.m_hTractorBeam", field_type_t::float_type ) == -1 &&
-			                     offset( "m_PortalLocal.m_nope", field_type_t::ehandle_type ) == -1 &&
-			                     offset( "m_nope.m_hTractorBeam", field_type_t::ehandle_type ) == -1 &&
-			                     offset( "m_iHealth.m_nCount", field_type_t::integer_type ) == -1 &&
-			                     offset( "m_PortalLocal.", field_type_t::ehandle_type ) == -1 &&
-			                     offset( "m_Portal.m_hTractorBeam", field_type_t::ehandle_type ) == -1;
+			const bool found = offset( "m_PortalLocal.m_hTractorBeam", fieldtype_t::ehandle_type ) == 0x58 &&
+			                   offset( "m_PortalLocal.m_Deep.m_nCount", fieldtype_t::integer_type ) == 0x64;
+			const bool refused = offset( "m_PortalLocal.m_hTractorBeam", fieldtype_t::float_type ) == -1 &&
+			                     offset( "m_PortalLocal.m_nope", fieldtype_t::ehandle_type ) == -1 &&
+			                     offset( "m_nope.m_hTractorBeam", fieldtype_t::ehandle_type ) == -1 &&
+			                     offset( "m_iHealth.m_nCount", fieldtype_t::integer_type ) == -1 &&
+			                     offset( "m_PortalLocal.", fieldtype_t::ehandle_type ) == -1 &&
+			                     offset( "m_Portal.m_hTractorBeam", fieldtype_t::ehandle_type ) == -1;
 
 			std::uint8_t entity[ 0x80 ]{ };
 			put( entity, 0x58, std::uint32_t{ 0x0003012a } );
 			entity_field_cache_t cache;
-			field_type_t         type{ };
+			fieldtype_t          type{ };
 			std::ptrdiff_t       at{ };
 			std::int64_t         beam = 0;
 
@@ -2731,7 +2731,7 @@ namespace p2sr::tests {
 		// #429: an entity's names, box and outputs, read through its data
 		// maps as the server lays them out.
 		bool test_map_entities( ) {
-			using sdk::field_type_t;
+			using sdk::fieldtype_t;
 			const int                        ops{ };  // the output fields' save/restore ops
 			const game::engine_signatures_t& names = game::portal2_engine_signatures( );
 
@@ -2743,15 +2743,15 @@ namespace p2sr::tests {
 			// the maps: CBaseEntity's with m_OnUser1; an embedded struct's with
 			// an output; the entity's own, embedding that struct, based on the first.
 			const sdk::typedescription_t root_fields[]{
-			    data_field( "m_iName", field_type_t::void_type, 0 ),
-			    data_field( known_output, field_type_t::void_type, 0x800, nullptr, &ops ) };
+			    data_field( "m_iName", fieldtype_t::void_type, 0 ),
+			    data_field( known_output, fieldtype_t::void_type, 0x800, nullptr, &ops ) };
 			const sdk::datamap_t         root{ root_fields, 2, "CBaseEntity", nullptr };
 			const sdk::typedescription_t inner_fields[]{
-			    data_field( nullptr, field_type_t::void_type, 0x20, nullptr, &ops ) };
+			    data_field( nullptr, fieldtype_t::void_type, 0x20, nullptr, &ops ) };
 			const sdk::datamap_t         inner{ inner_fields, 1, "inner", nullptr };
 			const sdk::typedescription_t own_fields[]{
-			    data_field( nullptr, field_type_t::float_type, 0 ),
-			    data_field( nullptr, field_type_t::embedded_type, 0x900, &inner ) };
+			    data_field( nullptr, fieldtype_t::float_type, 0 ),
+			    data_field( nullptr, fieldtype_t::embedded_type, 0x900, &inner ) };
 			const sdk::datamap_t own{ own_fields, 2, "CTriggerOnce", &root };
 
 			// a trigger 20 x 40 x 40 at 100 0 0, its box off its origin and turned a quarter.
@@ -2880,17 +2880,17 @@ namespace p2sr::tests {
 		// #1360: the game's alias list, and a bind's commands through the
 		// aliases they run.
 		bool test_aliases( ) {
-			char         both_text[]  = "+jump; +use\n";
-			char         loop_text[]  = "loop; +duck\n";
-			char         quote_text[] = "say \"a;b\"; outer\n";
-			char         outer_text[] = "+both\n";
-			cmd_alias_t  both{ nullptr, "+both", both_text };
-			cmd_alias_t  loop{ &both, "loop", loop_text };
-			cmd_alias_t  quote{ &loop, "Quote", quote_text };
-			cmd_alias_t  outer{ &quote, "outer", outer_text };
-			cmd_alias_t* head{ &outer };
-			Aliases      aliases;
-			const bool   none = !aliases.value( "outer" );
+			char        both_text[]  = "+jump; +use\n";
+			char        loop_text[]  = "loop; +duck\n";
+			char        quote_text[] = "say \"a;b\"; outer\n";
+			char        outer_text[] = "+both\n";
+			cmdalias_t  both{ nullptr, "+both", both_text };
+			cmdalias_t  loop{ &both, "loop", loop_text };
+			cmdalias_t  quote{ &loop, "Quote", quote_text };
+			cmdalias_t  outer{ &quote, "outer", outer_text };
+			cmdalias_t* head{ &outer };
+			Aliases     aliases;
+			const bool  none = !aliases.value( "outer" );
 			aliases.attach( &head );
 			const bool found = aliases.value( "OUTER" ) == outer_text && aliases.value( "+both" ) == both_text &&
 			                   !aliases.value( "-both" ) && !aliases.value( "" ) &&

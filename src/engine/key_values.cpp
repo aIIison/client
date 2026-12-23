@@ -62,27 +62,27 @@ namespace p2sr::sdk {
 			return symbols.m_symbol( symbols.m_context, segment, false, case_sensitive );
 		}
 
-		void append( key_values_t* parent, key_values_t* child ) noexcept {
-			key_values_t** link = &parent->m_sub;
+		void append( KeyValues* parent, KeyValues* child ) noexcept {
+			KeyValues** link = &parent->m_pSub;
 			while( *link )
-				link = &( *link )->m_peer;
+				link = &( *link )->m_pPeer;
 
 			*link = child;
 		}
 	}
 
-	const char* key_name( const key_symbols_t& symbols, const key_values_t* node ) noexcept {
+	const char* key_name( const key_symbols_t& symbols, const KeyValues* node ) noexcept {
 		if( !node || !symbols.m_name )
 			return "";
 
 		const std::int32_t case_sensitive = static_cast< std::int32_t >(
-		    ( node->m_key >> 24 ) | ( static_cast< std::uint32_t >( node->m_key_case_high ) << 8 ) );
+		    ( node->m_key >> 24 ) | ( static_cast< std::uint32_t >( node->m_iKeyNameCaseSensitive2 ) << 8 ) );
 		const char* name = symbols.m_name( symbols.m_context, case_sensitive );
 
 		return name ? name : "";
 	}
 
-	const key_values_t* find_key( const key_symbols_t& symbols, const key_values_t* node, const char* path ) noexcept {
+	const KeyValues* find_key( const key_symbols_t& symbols, const KeyValues* node, const char* path ) noexcept {
 		if( !node || !path )
 			return nullptr;
 
@@ -95,9 +95,9 @@ namespace p2sr::sdk {
 			if( symbol == key_symbols_t::invalid_symbol )
 				return nullptr;
 
-			const key_values_t* child = node->m_sub;
+			const KeyValues* child = node->m_pSub;
 			while( child && ( child->m_key & symbol_mask ) != ( static_cast< std::uint32_t >( symbol ) & symbol_mask ) )
-				child = child->m_peer;
+				child = child->m_pPeer;
 
 			node = child;
 			path = *end ? end + 1 : end;
@@ -106,57 +106,57 @@ namespace p2sr::sdk {
 		return node;
 	}
 
-	const char* key_text( const key_symbols_t& symbols, const key_values_t* node, const char* path,
+	const char* key_text( const key_symbols_t& symbols, const KeyValues* node, const char* path,
 	                      const char* fallback ) noexcept {
-		const key_values_t* key = find_key( symbols, node, path );
-		return key && key->m_type == key_values_t::type_string && key->m_string ? key->m_string : fallback;
+		const KeyValues* key = find_key( symbols, node, path );
+		return key && key->m_iDataType == KeyValues::type_string && key->m_sValue ? key->m_sValue : fallback;
 	}
 
-	std::int32_t key_integer( const key_symbols_t& symbols, const key_values_t* node, const char* path,
+	std::int32_t key_integer( const key_symbols_t& symbols, const KeyValues* node, const char* path,
 	                          std::int32_t fallback ) noexcept {
-		const key_values_t* key = find_key( symbols, node, path );
+		const KeyValues* key = find_key( symbols, node, path );
 		if( !key )
 			return fallback;
 
-		switch( key->m_type ) {
-		case key_values_t::type_int:
-			return key->m_value;
-		case key_values_t::type_float: {
+		switch( key->m_iDataType ) {
+		case KeyValues::type_int:
+			return key->m_iValue;
+		case KeyValues::type_float: {
 			float value{ };
-			std::memcpy( &value, &key->m_value, sizeof( value ) );
+			std::memcpy( &value, &key->m_iValue, sizeof( value ) );
 
 			return static_cast< std::int32_t >( value );
 		}
-		case key_values_t::type_uint64:
+		case KeyValues::type_uint64:
 			return static_cast< std::int32_t >(
 			    key_uint64( symbols, key, "", static_cast< std::uint64_t >( fallback ) ) );
-		case key_values_t::type_string:
-			return key->m_string ? static_cast< std::int32_t >( std::strtol( key->m_string, nullptr, 10 ) ) : fallback;
+		case KeyValues::type_string:
+			return key->m_sValue ? static_cast< std::int32_t >( std::strtol( key->m_sValue, nullptr, 10 ) ) : fallback;
 		default:
 			return fallback;
 		}
 	}
 
-	std::uint64_t key_uint64( const key_symbols_t& symbols, const key_values_t* node, const char* path,
+	std::uint64_t key_uint64( const key_symbols_t& symbols, const KeyValues* node, const char* path,
 	                          std::uint64_t fallback ) noexcept {
-		const key_values_t* key = find_key( symbols, node, path );
+		const KeyValues* key = find_key( symbols, node, path );
 		if( !key )
 			return fallback;
 
-		switch( key->m_type ) {
-		case key_values_t::type_uint64: {
-			if( !key->m_string )
+		switch( key->m_iDataType ) {
+		case KeyValues::type_uint64: {
+			if( !key->m_sValue )
 				return fallback;
 
 			std::uint64_t value{ };
-			std::memcpy( &value, key->m_string, sizeof( value ) );
+			std::memcpy( &value, key->m_sValue, sizeof( value ) );
 
 			return value;
 		}
-		case key_values_t::type_int:
-			return static_cast< std::uint64_t >( static_cast< std::uint32_t >( key->m_value ) );
-		case key_values_t::type_string:
-			return key->m_string ? std::strtoull( key->m_string, nullptr, 10 ) : fallback;
+		case KeyValues::type_int:
+			return static_cast< std::uint64_t >( static_cast< std::uint32_t >( key->m_iValue ) );
+		case KeyValues::type_string:
+			return key->m_sValue ? std::strtoull( key->m_sValue, nullptr, 10 ) : fallback;
 		default:
 			return fallback;
 		}
@@ -174,8 +174,7 @@ namespace p2sr::sdk {
 		return kept;
 	}
 
-	key_values_t* KeyValuesBuilder::node( const key_symbols_t& symbols, const char* name,
-	                                      std::size_t length ) noexcept {
+	KeyValues* KeyValuesBuilder::node( const key_symbols_t& symbols, const char* name, std::size_t length ) noexcept {
 		const char* kept = keep( name, length );
 		if( !kept || m_node_count >= max_nodes || !symbols.m_symbol )
 			return nullptr;
@@ -186,31 +185,31 @@ namespace p2sr::sdk {
 		if( symbol == key_symbols_t::invalid_symbol || case_sensitive == key_symbols_t::invalid_symbol )
 			return nullptr;
 
-		key_values_t& created   = m_nodes[ m_node_count++ ];
-		created                 = { };
-		const auto upper        = static_cast< std::uint32_t >( case_sensitive );
-		created.m_key           = ( static_cast< std::uint32_t >( symbol ) & symbol_mask ) | ( ( upper & 0xff ) << 24 );
-		created.m_key_case_high = static_cast< std::uint16_t >( upper >> 8 );
+		KeyValues& created = m_nodes[ m_node_count++ ];
+		created            = { };
+		const auto upper   = static_cast< std::uint32_t >( case_sensitive );
+		created.m_key      = ( static_cast< std::uint32_t >( symbol ) & symbol_mask ) | ( ( upper & 0xff ) << 24 );
+		created.m_iKeyNameCaseSensitive2 = static_cast< std::uint16_t >( upper >> 8 );
 
 		return &created;
 	}
 
-	key_values_t* KeyValuesBuilder::build( const key_symbols_t& symbols, const char* root, const char* text ) noexcept {
+	KeyValues* KeyValuesBuilder::build( const key_symbols_t& symbols, const char* root, const char* text ) noexcept {
 		m_node_count = 0;
 		m_text_used  = 0;
 
 		if( !root || !text )
 			return nullptr;
 
-		key_values_t* tree = node( symbols, root, std::strlen( root ) );
+		KeyValues* tree = node( symbols, root, std::strlen( root ) );
 		if( !tree )
 			return nullptr;
 
 		// the open blocks, innermost last.
-		key_values_t* open[ max_depth ]{ tree };
-		std::size_t   depth  = 0;
-		const char*   cursor = text;
-		token_t       token{ };
+		KeyValues*  open[ max_depth ]{ tree };
+		std::size_t depth  = 0;
+		const char* cursor = text;
+		token_t     token{ };
 		while( next_token( cursor, token ) ) {
 			if( token.m_brace ) {
 				// a block only closes; it opens after its name.
@@ -221,8 +220,8 @@ namespace p2sr::sdk {
 				continue;
 			}
 
-			key_values_t* key = node( symbols, token.m_text, token.m_length );
-			token_t       value{ };
+			KeyValues* key = node( symbols, token.m_text, token.m_length );
+			token_t    value{ };
 			if( !key || !next_token( cursor, value ) )
 				return nullptr;
 
@@ -236,10 +235,10 @@ namespace p2sr::sdk {
 				continue;
 			}
 
-			key->m_string = keep( value.m_text, value.m_length );
-			key->m_type   = key_values_t::type_string;
+			key->m_sValue    = keep( value.m_text, value.m_length );
+			key->m_iDataType = KeyValues::type_string;
 
-			if( !key->m_string )
+			if( !key->m_sValue )
 				return nullptr;
 		}
 

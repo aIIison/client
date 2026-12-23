@@ -18,7 +18,7 @@
 
 namespace p2sr {
 
-	struct con_var_t;
+	struct ConVar;
 
 	// coop: the lobby and match session, the link to a partner's client, the
 	// recorded partner, Solo Co-op and the chat.
@@ -59,7 +59,7 @@ namespace p2sr {
 		// coop_part.cpp: what Switch robot and the partner view ask of the client.
 		bool             in_splitscreen_level( ) const;
 		bool             solo_category_chosen( ) const;
-		const con_var_t* server_cheats( ) const;
+		const ConVar* server_cheats( ) const;
 		bool             cheats_on( ) const;
 		void             release_held_buttons( );
 		bool             demo_plays( ) const;

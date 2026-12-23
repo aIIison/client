@@ -59,12 +59,12 @@ namespace p2sr {
 
 	// the networked fields, from the client's own tables.
 	void EngineBridge::find_client_fields( ) {
-		client_fields_t&           fields      = m_client_fields;
-		sdk::IBaseClientDLL*       base_client = m_interfaces.base_client( );
-		const sdk::client_class_t* classes     = base_client ? base_client->GetAllClasses( ) : nullptr;
-		fields                                 = client_fields_t{ };
+		client_fields_t&        fields      = m_client_fields;
+		sdk::IBaseClientDLL*    base_client = m_interfaces.base_client( );
+		const sdk::ClientClass* classes     = base_client ? base_client->GetAllClasses( ) : nullptr;
+		fields                              = client_fields_t{ };
 
-		if( const sdk::client_class_t* player = find_client_class( classes, "CPortal_Player" ) ) {
+		if( const sdk::ClientClass* player = find_client_class( classes, "CPortal_Player" ) ) {
 			fields.m_seconds_taken  = recv_prop_offset( player->m_pRecvTable, "m_StatsThisLevel.fNumSecondsTaken" );
 			fields.m_portals_placed = recv_prop_offset( player->m_pRecvTable, "m_StatsThisLevel.iNumPortalsPlaced" );
 			fields.m_team           = recv_prop_offset( player->m_pRecvTable, "m_iTeamNum" );
@@ -338,7 +338,7 @@ namespace p2sr {
 		return m_entity_list && index > 0 ? m_entity_list->GetClientEntity( index ) : nullptr;
 	}
 
-	const void* EngineBridge::entity_of_class( std::int32_t index, const sdk::client_class_t* wanted ) const {
+	const void* EngineBridge::entity_of_class( std::int32_t index, const sdk::ClientClass* wanted ) const {
 		sdk::IClientNetworkable* networkable = m_entity_list->GetClientNetworkable( index );
 		return networkable && networkable->GetClientClass( ) == wanted ? client_entity( index ) : nullptr;
 	}

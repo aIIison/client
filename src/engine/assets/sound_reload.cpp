@@ -181,21 +181,21 @@ namespace p2sr {
 		// reads the header, also of a file as long as the one before. the
 		// engine never takes an entry out, so every node up to the count is one.
 		auto& entries = cache->m_entries;
-		for( std::size_t index = 0; entries.m_memory && index < entries.m_element_count; ++index ) {
-			auto& node = entries.m_memory[ index ];
-			if( std::binary_search( files.begin( ), files.end( ), node.m_key, std::less< void* >{ } ) ) {
-				node.m_element.m_header_size = 0;
-				node.m_element.m_file_size   = sdk::sound_header_entry_t::unchecked;
+		for( std::size_t index = 0; entries.m_pMemory && index < entries.m_NumElements; ++index ) {
+			auto& node = entries.m_pMemory[ index ];
+			if( std::binary_search( files.begin( ), files.end( ), node.key, std::less< void* >{ } ) ) {
+				node.elem.m_header_size = 0;
+				node.elem.m_file_size   = sdk::sound_header_entry_t::unchecked;
 			}
 		}
 	}
 
 	// every sound in the table whose file changed, in order.
 	bool SoundReload::find_changed( contains_fn_t contains, void* context, std::vector< target_t >& targets ) const {
-		const auto*   nodes = m_sounds->m_memory;
+		const auto*   nodes = m_sounds->m_pMemory;
 		std::uint16_t stack[ max_depth ];
 		std::size_t   depth{ };
-		std::uint16_t at = m_sounds->m_root;
+		std::uint16_t at = m_sounds->m_Root;
 		char          name[ max_name ];
 		while( nodes && ( at != invalid_list_index || depth > 0 ) ) {
 			if( at != invalid_list_index ) {
@@ -203,14 +203,14 @@ namespace p2sr {
 					return false;  // not a tree as it should be: touch nothing
 
 				stack[ depth++ ] = at;
-				at               = nodes[ at ].m_left;
+				at               = nodes[ at ].m_Left;
 				continue;
 			}
 
 			const std::uint16_t node = stack[ --depth ];
-			at                       = nodes[ node ].m_right;
+			at                       = nodes[ node ].m_Right;
 
-			sdk::CSfxTable* sfx = nodes[ node ].m_element;
+			sdk::CSfxTable* sfx = nodes[ node ].elem;
 			if( !sfx )
 				continue;
 

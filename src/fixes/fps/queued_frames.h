@@ -179,7 +179,7 @@ namespace p2sr {
 		const int*           m_vprof_enabled{ };
 		std::uint32_t        m_tls_index{ };
 		void*                m_tls_index_entry{ };
-		con_var_t**          m_queue_mode_cvar{ };
+		ConVar**          m_queue_mode_cvar{ };
 		sdk::CShaderAPI**    m_shader_api{ };
 		job_finished_fn_t    m_job_finished{ };
 		job_wait_fn_t        m_job_wait{ };
@@ -190,7 +190,7 @@ namespace p2sr {
 		allocate_fn_t        m_allocate{ };
 		thread_execute_fn_t  m_thread_execute{ };
 		job_construct_fn_t   m_job_construct{ };
-		con_var_t**          m_priority_cvar{ };
+		ConVar**          m_priority_cvar{ };
 		sdk::IThreadPool**   m_thread_pool{ };
 		end_queue_fn_t       m_end_queue{ };
 		context_init_fn_t    m_context_init{ };
