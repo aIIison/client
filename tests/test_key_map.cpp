@@ -362,9 +362,7 @@ namespace p2sr::tests {
 			expect( bench.bound( "w" ) == "+duck", "instead" );
 			expect( editor.give( key( "w" ), "+use", map_place_t::everywhere, true ), "added" );
 			expect( bench.bound( "w" ) == "+duck; +use", "beside" );
-			expect( editor.change( key( "w" ), 0, "+jump", map_place_t::everywhere ), "changed" );
-			expect( bench.bound( "w" ) == "+use; +jump", "the other job stays" );
-			expect( editor.remove( key( "w" ), 0, map_place_t::everywhere ) && bench.bound( "w" ) == "+jump",
+			expect( editor.remove( key( "w" ), 0, map_place_t::everywhere ) && bench.bound( "w" ) == "+use",
 			        "removed" );
 
 			// two at once in a place: the second runs beside the first.
@@ -411,14 +409,10 @@ namespace p2sr::tests {
 				expect( bench.m_model.undo( ) && everything( bench ) == start, what );
 			};
 
-			// given, changed, cleared and removed there.
+			// given, cleared and removed there.
 			expect( editor.give( key( "f" ), "+use", cm, false ), "given" );
 			expect( says( bench, "f", cm, "Use/*" ) && says( bench, "f", full, "Duck/*" ), "Duck in full game" );
 			undone( "give undone" );
-
-			expect( editor.change( key( "f" ), 1, "+use", cm ), "changed" );
-			expect( says( bench, "f", cm, "Use/*" ) && says( bench, "f", full, "Duck/*" ), "changed there only" );
-			undone( "change undone" );
 
 			expect( editor.clear( key( "f" ), cm ), "cleared" );
 			expect( says( bench, "f", cm, "Reset mouse/" ) && says( bench, "f", full, "Duck/*" ),
@@ -441,32 +435,6 @@ namespace p2sr::tests {
 			bench.m_model.relist( );
 			expect( editor.clear( key( "f" ), cm ), "cleared with J" );
 			expect( says( bench, "j", cm, "Duck/*" ) && says( bench, "f", full, "Duck/*" ), "J in both" );
-
-			return expect.m_passed;
-		}
-
-		// Change under Everywhere puts the new job where the old one was, whatever that place is.
-		bool test_change_everywhere( ) {
-			bench_t        bench;
-			KeyEditor      editor{ bench.m_model };
-			named_checks_t expect;
-
-			const auto everywhere = map_place_t::everywhere;
-			editor.give( key( "k" ), "+duck", everywhere, false );
-			editor.give( key( "k" ), "+use", map_place_t::challenge_mode, false );
-
-			expect( editor.change( key( "k" ), 1, "+jump", everywhere ), "changed" );
-			expect( bench.bound( "k" ) == "+duck", "the bind stays" );
-			expect( says( bench, "k", map_place_t::challenge_mode, "Jump/*" ), "jumps in challenge mode" );
-			expect( says( bench, "k", map_place_t::fullgame, "Duck/" ), "and only there" );
-
-			// on some maps for one colour.
-			const settings::place_t place{ only_in::orange, { "mp_coop_doors" } };
-			editor.set_place( key( "k" ), 1, place );
-			expect( editor.change( key( "k" ), 1, "+use", everywhere ), "changed on its map" );
-
-			const settings::place_t& kept = bench.m_actions.actions( ).back( ).m_place;
-			expect( kept.m_where == place.m_where && kept.m_maps == place.m_maps, "the same place" );
 
 			return expect.m_passed;
 		}
@@ -855,7 +823,6 @@ namespace p2sr::tests {
 		    { "key map swaps", test_swap },
 		    { "key map edits", test_edits },
 		    { "key map a job for two places", test_shared_places },
-		    { "key map change under everywhere", test_change_everywhere },
 		    { "key map several game actions", test_several_actions },
 		    { "key map when the game takes keys", test_game_takes_keys },
 		    { "key map the player's own actions", test_own_actions },

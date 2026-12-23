@@ -83,7 +83,14 @@ namespace p2sr {
 	}
 
 	bool ToolsPart::player_noclips( bool& on ) {
-		return m_client->game( ).m_engine.player_noclips( 0, on );
+		constexpr std::int32_t first_player{ 1 };  // the entity after the world
+
+		std::int64_t move_type{ };
+		if( !m_client->game( ).m_engine.server_entity_field( first_player, "m_MoveType", move_type ) )
+			return false;
+
+		on = move_type == sdk::move_type_noclip;
+		return true;
 	}
 
 	// a P2SR guest follows its host's mode over the coop link.

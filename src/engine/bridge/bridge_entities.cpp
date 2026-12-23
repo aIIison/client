@@ -115,6 +115,11 @@ namespace p2sr {
 		return true;
 	}
 
+	namespace {
+		// what paint_at says where there is no gel; the gels are numbered below it.
+		constexpr std::int32_t no_gel{ 4 };
+	}
+
 	std::int32_t EngineBridge::most_painted( ) const noexcept {
 		std::int32_t counts[ no_gel ]{ };
 
@@ -295,27 +300,6 @@ namespace p2sr {
 			read_map_entity( entity, map, outputs, entities );
 		}
 
-		return true;
-	}
-
-	bool EngineBridge::player_noclips( std::int32_t player, bool& on ) {
-		if( !server_here( ) || !entity_fields_known( ) )
-			return false;
-
-		sdk::CBasePlayer* entity = player_entity( player );
-		if( !entity )
-			return false;
-
-		// every player is the same class: looked for once, with the first one.
-		if( !m_move_type_looked ) {
-			m_move_type_looked = true;
-			m_move_type = field_offset( entity->GetDataDescMap( ), "m_MoveType", sdk::fieldtype_t::character_type );
-		}
-
-		if( !m_move_type.known( ) )
-			return false;
-
-		on = m_move_type.of( entity ) == sdk::move_type_noclip;
 		return true;
 	}
 

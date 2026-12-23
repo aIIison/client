@@ -20,9 +20,7 @@ namespace p2sr::game_options {
 		// there, or beside it.
 		bool give( std::int32_t code, const std::string& command, map_place_t place, bool beside );
 
-		// another thing instead of one of its jobs, by the job's place in the key's entry: where that job works. under
-		// a tab only that place's part of it changes or goes.
-		bool change( std::int32_t code, std::size_t job, const std::string& command, map_place_t tab );
+		// one of its jobs goes, by the job's place in the key's entry. under a tab only that place's part of it does.
 		bool remove( std::int32_t code, std::size_t job, map_place_t tab );
 
 		// everywhere: the key does nothing any more. in a place: what it does only there goes, and a key that has
@@ -48,6 +46,9 @@ namespace p2sr::game_options {
 		custom_actions::CustomActions& actions( ) const noexcept {
 			return *m_model.custom_actions( );
 		}
+
+		// " instead of Jump", or empty for a key that did nothing there.
+		std::string instead_of( std::int32_t code, map_place_t place ) const;
 
 		bool finish( const GameOptionsModel::before_t& before, const std::string& text, bool done );
 

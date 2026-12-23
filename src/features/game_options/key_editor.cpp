@@ -48,7 +48,7 @@ namespace p2sr::game_options {
 			return false;
 
 		const std::string text = key_name( code ) + " does " + m_map.name_of( command ).m_label +
-		                         where( place_of( place ) );
+		                         ( beside ? " too" : instead_of( code, place ) ) + where( place_of( place ) );
 		const auto before = m_model.before_edit( );
 
 		// the only thing it does there, unless it stays beside what it has.
@@ -62,6 +62,18 @@ namespace p2sr::game_options {
 		done = done && ( usual || add_job( code, command, place_of( place ), taken ) );
 
 		return finish( before, text, done );
+	}
+
+	std::string KeyEditor::instead_of( std::int32_t code, map_place_t place ) const {
+		const bound_key_t* const         key  = m_map.key( code );
+		const std::vector< std::size_t > jobs = key ? m_map.running( *key, place ) : std::vector< std::size_t >{ };
+
+		if( jobs.empty( ) )
+			return { };
+		if( jobs.size( ) > 1 )
+			return " instead of " + std::to_string( jobs.size( ) ) + " things";
+
+		return " instead of " + m_map.name_of( key->m_jobs[ jobs[ 0 ] ] ).m_label;
 	}
 
 	// one step for Undo. an edit that failed on the way is taken back at once.
@@ -172,29 +184,11 @@ namespace p2sr::game_options {
 		return id;
 	}
 
-	// -- changing and removing one job --
+	// -- removing one job --
 
 	const key_job_t* KeyEditor::job_of( std::int32_t code, std::size_t job ) const noexcept {
 		const bound_key_t* const key = m_map.key( code );
 		return key && job < key->m_jobs.size( ) ? &key->m_jobs[ job ] : nullptr;
-	}
-
-	bool KeyEditor::change( std::int32_t code, std::size_t job, const std::string& command, map_place_t tab ) {
-		const key_job_t* const found = job_of( code, job );
-		if( !found || command.empty( ) )
-			return false;
-
-		// the new one works where the old one did, or in the tab's part of that.
-		const key_job_t         old   = *found;
-		const settings::place_t place = place_under( old.m_place, tab );
-		const std::string       text  = key_name( code ) + " does " + m_map.name_of( command ).m_label + where( place );
-		const auto              before = m_model.before_edit( );
-
-		// a job for a place goes on beside what else the key does there, if it did.
-		bool done = take_there( code, old, tab );
-		done      = done && add_job( code, command, place, old.m_runs_too );
-
-		return finish( before, text, done );
 	}
 
 	bool KeyEditor::remove( std::int32_t code, std::size_t job, map_place_t tab ) {

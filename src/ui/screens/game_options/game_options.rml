@@ -97,7 +97,7 @@
 		}
 	</style>
 </head>
-<body template="p2sr-screen" screen-group="settings" data-model="game_options" data-event-show="opened()" data-event-keydown="key(ev.key_identifier, ev.shift_key, ev.ctrl_key)">
+<body template="p2sr-screen" screen-group="settings" data-model="game_options" data-event-show="opened()" data-event-hide="left()" data-event-keydown="key(ev.key_identifier, ev.shift_key, ev.ctrl_key)">
 	<div class="settings-page" data-class-map-shown="map_view &amp;&amp; subsection == 0 &amp;&amp; !searching">
 		<div class="settings-nav">
 			<div class="settings-title">Settings</div>
@@ -117,13 +117,13 @@
 
 		<div class="settings-main">
 			<div class="settings-bar">
-				<input type="text" find-field="" class="text-field search" style="tab-index: none;" data-attr-placeholder="map_view &amp;&amp; subsection == 0 ? 'Search a key or an action' : 'Search all settings'" data-attr-value="query" data-event-change="search(ev.value, ev.linebreak)" data-event-keydown="search_key(ev.key_identifier)"/>
+				<input type="text" data-attrif-find-field="!map_view || subsection != 0 || searching" class="text-field search" style="tab-index: none;" placeholder="Search all settings" data-attr-value="query" data-event-change="search(ev.value, ev.linebreak)" data-event-keydown="search_key(ev.key_identifier)"/>
 				<div class="button small swap" data-class-hidden="map_view &amp;&amp; subsection == 0 &amp;&amp; !searching" data-class-primary="by_place" data-event-click="by_place()">Changed by place</div>
 				<div class="page-button" data-class-hidden="searching"><div class="button small" data-event-click="restore()">Restore defaults</div></div>
 				<div class="button small" data-event-click="close()">Close<span class="kbd">Esc</span></div>
 				<div class="bar-layer" data-model="settings"><template src="p2sr-value-bind"/></div>
 				<div id="key-capture" class="key-capture reveal" data-class-hidden="!capturing" data-event-keycapture="captured(ev.key_identifier, ev.button, ev.wheel)">
-					<span class="key-capture-text">{{ capture_text }}</span>
+					<span class="key-capture-text">Press a key, a mouse button or the wheel to add it. Esc cancels.</span>
 					<div class="button compact" data-event-click="cancel()">Cancel</div>
 				</div>
 				<div class="key-capture timed-bar undo-bar reveal" data-class-hidden="!undo_shown || capturing" data-class-flip="undo_flip">
@@ -159,8 +159,8 @@
 				<div class="hints settings-hints">
 					<span class="hint"><span class="kbd">Any key</span>Go to it</span>
 					<span class="hint"><span class="kbd">↑↓</span><span class="kbd">←→</span>Move</span>
-					<span class="hint"><span class="kbd">Enter</span>Change</span>
-					<span class="hint"><span class="kbd">Del</span>Clear</span>
+					<span class="hint"><span class="kbd">Enter</span>Pick an action</span>
+					<span class="hint"><span class="kbd">Del</span>Empty the key</span>
 					<span class="hint"><span class="kbd">Tab</span>Next place</span>
 					<span class="hint"><span class="kbd">Ctrl+Z</span>Undo</span>
 				</div>

@@ -172,10 +172,9 @@ namespace p2sr {
 		// robot key hands the controls over. the number of buttons let go of.
 		std::size_t release_buttons( );
 
-		// a console command of a feature, kept in the bridge's own registry so it goes with the
-		// bridge's commands at the game's shutdown. game thread, once the bridge reached the console
-		// (from the first frame event on); false before that or when the console is out of reach.
-		// completion gives the lines both consoles offer after its name (CompletionLines); flags are cvar_flag_*.
+		// a console command of a feature, gone with the bridge's own at the game's shutdown. completion gives the lines
+		// both consoles offer after its name (CompletionLines); flags are cvar_flag_*. game thread, from the first
+		// frame event on; false before that or when the console is out of reach.
 		bool add_command( const char* name, const char* help, ConsoleCommandRegistry::callback_fn_t callback,
 		                  ConsoleCommandRegistry::completion_fn_t completion = nullptr, int flags = 0 );
 
@@ -448,10 +447,6 @@ namespace p2sr {
 		// reason, for a coop guest, in the menu or when the fields aren't known.
 		bool map_entities( map_entities_t& entities, const char*& reason ) const;
 
-		// whether a player of the server flies through the walls (the game's noclip), into on. false, with on as it
-		// was, when the server doesn't run here or the field isn't found (docs/re/practice.md).
-		bool player_noclips( std::int32_t player, bool& on );
-
 		// what may hurt a robot of the server: its m_takedamage, 0 for nothing (docs/re/map_triggers.md, "Chapter
 		// setups"). a spawn sets it afresh. false when the server doesn't run here or the field isn't found.
 		bool set_player_damage( std::int32_t player, std::uint8_t mode );
@@ -588,12 +583,6 @@ namespace p2sr {
 
 		// the game tick the running recording's first tick is.
 		std::int32_t recording_first_tick( ) const noexcept;
-
-		// the frame stages Source calls first in every frame and around the
-		// frame's rendering (cdll_int.h, ClientFrameStage_t).
-		static constexpr int frame_start{ 0 };
-		static constexpr int frame_render_start{ 5 };
-		static constexpr int frame_render_end{ 6 };
 
 		static EngineBridge* m_instance;
 
@@ -945,12 +934,10 @@ namespace p2sr {
 		    m_tractor_beam;  // the player's m_PortalLocal.m_hTractorBeam; unknown until looked for
 		sdk::entity_field_t< vector_t > m_view_offset;  // the player's m_vecViewOffset; unknown until looked for
 		bool                            m_view_offset_looked{ };  // looked for once, with the first player asked about
-		sdk::entity_field_t< std::uint8_t > m_move_type;          // the player's m_MoveType; unknown until looked for
-		bool                m_move_type_looked{ };                // looked for once, with the first player asked about
-		set_vector_fn_t     m_set_abs_origin{ };                  // CBaseEntity::SetAbsOrigin; null when not found
-		set_vector_fn_t     m_set_abs_velocity{ };                // CBaseEntity::SetAbsVelocity; null when not found
-		global_index_fn_t   m_global_index{ };                    // GlobalEntity_GetIndex; null when not found
-		global_counter_fn_t m_global_counter{ };                  // GlobalEntity_SetCounter; null when not found
+		set_vector_fn_t                 m_set_abs_origin{ };      // CBaseEntity::SetAbsOrigin; null when not found
+		set_vector_fn_t                 m_set_abs_velocity{ };    // CBaseEntity::SetAbsVelocity; null when not found
+		global_index_fn_t               m_global_index{ };        // GlobalEntity_GetIndex; null when not found
+		global_counter_fn_t             m_global_counter{ };      // GlobalEntity_SetCounter; null when not found
 
 		// what portal_fields reads of each class. weapon_of: -1 without a weapon.
 		std::int32_t weapon_of( sdk::CBasePlayer* player ) const noexcept;
@@ -962,10 +949,7 @@ namespace p2sr {
 		mutable gun_fields_t         m_gun_fields;
 		mutable entity_field_cache_t m_entity_fields;  // server_entity_field's
 
-		// what paint_at says where there is no gel; the gels are numbered below it.
-		static constexpr std::int32_t no_gel{ 4 };
-
-		// the gel with the most texels in m_paint_colors, as the player's movement picks it; no_gel without one.
+		// the gel with the most texels in m_paint_colors, as the player's movement picks it; no_gel (bridge_entities.cpp) without one.
 		std::int32_t most_painted( ) const noexcept;
 
 		// paint_at's texels: the engine grows it, and it is kept so a query

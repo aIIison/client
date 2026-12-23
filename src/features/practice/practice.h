@@ -77,7 +77,7 @@ namespace p2sr::practice {
 		bool ( *m_teleport )( void* context, const vector_t* position, const vector_t* angles,
 		                      const vector_t* velocity );
 
-		// whether the player flies (EngineBridge::player_noclips): false, with on left alone, when the game doesn't
+		// whether the player flies (its m_MoveType): false, with on left alone, when the game doesn't
 		// say. null: never.
 		bool ( *m_noclips )( void* context, bool& on );
 

@@ -831,6 +831,14 @@ namespace p2sr {
 		m_buttons_seen[ 0 ] = m_buttons_seen[ 1 ] = 0;
 	}
 
+	namespace {
+		// the frame stages Source calls first in every frame and around the frame's rendering (cdll_int.h,
+		// ClientFrameStage_t).
+		constexpr int frame_start{ 0 };
+		constexpr int frame_render_start{ 5 };
+		constexpr int frame_render_end{ 6 };
+	}
+
 	void EngineBridge::on_stage( int stage ) {
 		if( stage == frame_start && hooked( event_t::frame ) )
 			on_frame( );

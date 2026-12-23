@@ -83,10 +83,16 @@ namespace p2sr::game_options {
 			return std::string( done ? "cleared " : "couldn't clear " ) + name;
 		}
 
+		if( verb == "undo" ) {
+			const std::string undone = m_model.undo_text( );
+			on_undo( );
+			return "undid: " + undone;
+		}
+
 		if( verb == "keys" && count == 3 )
 			return std::string( name ) + " is on: " + m_model.keys_of( name );
 
 		return "usage: p2sr_options refresh | check | set <variable> <value> | bind <command> <key> | unbind "
-		       "<command> <key> | clear <command> | keys <command> | give <command> <key> <place>";
+		       "<command> <key> | clear <command> | keys <command> | give <command> <key> <place> | undo";
 	}
 }
