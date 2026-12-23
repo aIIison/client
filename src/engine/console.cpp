@@ -35,7 +35,6 @@ namespace p2sr {
 		};
 
 		using color_msg_fn_t = void( P2SR_CDECL* )( const color_t&, const char*, ... );
-		using msg_fn_t       = void( P2SR_CDECL* )( const char*, ... );
 
 		// tier0's spew exports, found by console_connect. a worker thread can print while the game thread connects, so
 		// they are atomic.
@@ -60,6 +59,7 @@ namespace p2sr {
 		// until the main thread prints it.
 		std::mutex                    g_pending_mutex;
 		std::vector< pending_text_t > g_pending;
+		std::atomic_bool              g_waiting{ };      // something is in g_pending
 		std::uint32_t                 g_main_thread{ };  // 0 until console_connect
 
 		// Show client details; read from any thread.
@@ -77,6 +77,7 @@ namespace p2sr {
 
 			const std::lock_guard lock{ g_pending_mutex };
 			g_pending.emplace_back( color, text );
+			g_waiting.store( true, std::memory_order_relaxed );
 		}
 
 		void print_arguments( const char* format, va_list arguments ) {
@@ -91,13 +92,17 @@ namespace p2sr {
 		// ConColorMsg's mangled name differs per OS; Msg has C linkage on both.
 		const char* const color_msg_name = game::portal2_engine_signatures( ).con_color_msg_export;
 		g_color_msg.store( tier0.export_function< color_msg_fn_t >( color_msg_name ), std::memory_order_release );
-		g_msg.store( tier0.export_function< msg_fn_t >( "Msg" ), std::memory_order_release );
 
+		console_connect( tier0.export_function< msg_fn_t >( "Msg" ) );
+	}
+
+	void console_connect( msg_fn_t msg ) noexcept {
+		g_msg.store( msg, std::memory_order_release );
 		g_main_thread = os::current_thread_id( );
 	}
 
 	void console_flush( ) {
-		if( !on_main_thread( ) )
+		if( !g_waiting.load( std::memory_order_relaxed ) || !on_main_thread( ) )
 			return;
 
 		// the text is taken out under the lock and printed after it, so no worker waits for the printing.
@@ -105,6 +110,7 @@ namespace p2sr {
 		{
 			const std::lock_guard lock{ g_pending_mutex };
 			pending.swap( g_pending );
+			g_waiting.store( false, std::memory_order_relaxed );
 		}
 
 		for( const auto& [ color, text ] : pending )
