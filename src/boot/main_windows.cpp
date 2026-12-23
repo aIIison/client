@@ -356,6 +356,17 @@ namespace p2sr::boot {
 			return { };
 		}
 
+		// stops the client while this process still has all its threads: the
+		// core's workers write what is left to save.
+		void stop_core( ) {
+			using core_stop_fn_t = void( WINAPIV* )( );
+
+			const auto core_stop = reinterpret_cast< core_stop_fn_t >(
+			    os::module_export( os::find_module( "p2sr_core.dll" ), "p2sr_core_stop" ) );
+			if( core_stop )
+				core_stop( );
+		}
+
 		// runs the game: portal2.exe's last step. its exit code.
 		int run_launcher( HINSTANCE instance, int show, const std::string& root, const std::string& game_arguments ) {
 			const std::string launcher_path = root + "\\bin\\launcher.dll";
@@ -472,7 +483,10 @@ namespace p2sr::boot {
 			if( !unloaded.empty( ) )
 				return fail( unloaded );
 
-			return run_launcher( instance, show, root, game_arguments );
+			const int result = run_launcher( instance, show, root, game_arguments );
+			stop_core( );
+
+			return result;
 		}
 	}
 }

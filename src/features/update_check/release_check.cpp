@@ -547,7 +547,12 @@ namespace p2sr::update_check {
 		bool               fetched = false;
 
 		if( !stop_asked( options ) ) {
-			fetched            = fetch_releases( cache_file( user_data, releases_name ), options, cache, release );
+			fetched = fetch_releases( cache_file( user_data, releases_name ), options, cache, release );
+
+			// the game closed while it asked: that is no failure to remember, the next start asks again.
+			if( !fetched && stop_asked( options ) )
+				return true;
+
 			cache.m_reached    = fetched;
 			cache.m_checked_at = options.m_now;
 			result.m_checked   = true;

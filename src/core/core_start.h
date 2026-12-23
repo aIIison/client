@@ -16,4 +16,9 @@ namespace p2sr {
 	// starts the client in the user data folder from -p2sr_data (else the default), then sets up -p2sr_test and
 	// -p2sr_ui_test. false when the client can't start (no user data folder); the game still runs then.
 	bool start_core( const boot::launch_options_t& options );
+
+	// the game is over: stops the client and waits until everything it saves is on disk. the library entries call it
+	// once the game's main has returned, on the main thread, while every other thread still runs. the process's own end
+	// is too late: Windows ends the workers before the core's globals go.
+	void stop_core( );
 }

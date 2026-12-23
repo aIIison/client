@@ -143,12 +143,34 @@ Stage times, hidden 1280x720 Windows runs (`tests/game/game_restart.ps1`, single
 | Stage | Before | After |
 |---|---|---|
 | Click until the boot step starts | 0 s (no switching screen) | 0.18 s (the switching screen's fade) |
-| Old game's exit until the boot step goes on | 0.7 to 1.9 s | same (process teardown, not cut) |
+| Old game's exit until the boot step goes on | 0.7 to 1.9 s | same then; see below |
 | Engine start until the boot screen's first frame (cover shows) | 4.5 to 4.7 s | same |
 | Boot screen to the resume (main menu, then `resume_delay_frames`) | 1.80 s (30 frames) | 1.31 to 1.38 s (5 frames) |
 | Resumed map's load until the players are back | 1.7 to 2.0 s | same |
 
 In all about 0.25 s faster than before, with the switching screen. Cut: the resume's wait at the
 menu (30 frames to 5) and the switching screen's settle (the fade and one frame; its bar doesn't
-ease, so 0.47 s became 0.18 s). Not cut: the old process's teardown after LauncherMain
-returns (the core and the engine still flush there) and the engine's own start.
+ease, so 0.47 s became 0.18 s). Not cut: the engine's own start.
+
+The old game's exit had grown to 6 to 9 s since the Settings pages are loaded ahead: closing them, RmlUi
+walked every data view for every element that left (198 of 200 samples of the exit). RmlUi now finds an
+element's views at once (`third_party/rmlui/P2SR_PATCHES.md`). A game that ends is stopped before its
+process ends (`docs/map.md`, "When the game ends").
+
+The window's close button ends the same way: `engine.dll`'s window procedure (`0x101fd720`, Windows, found
+with REA through the references to `"quit\n"`) runs the game's own `quit` on `WM_SYSCOMMAND` with `SC_CLOSE`.
+
+DXVK's threads each hold a reference on DXVK, and what the UI made can be the last that holds its device. So
+the UI keeps a reference on that module too (`D3d9RenderInterface::set_device`); without it, a game that never
+loaded a map unloaded DXVK under the client's own call and crashed as it stopped.
+
+Hidden split screen run, `mp_coop_tbeam_polarity3`:
+
+| Stage | Before | After |
+|---|---|---|
+| Click until the old game's engine has ended | 0.6 s | 0.6 s |
+| Until the old process is gone and the core loaded | 6.2 s | 0.3 s |
+| Until the boot screen shows | 0.9 s | 0.9 s |
+| Until the resume | 1.5 s | 1.5 s |
+| Until the players are back | 2.6 s | 2.5 s |
+| In all | 11.7 s | 5.8 s |

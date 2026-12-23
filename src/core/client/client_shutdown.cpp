@@ -24,9 +24,9 @@ namespace p2sr {
 		if( !m_started )
 			return;
 
-		// at process exit this runs after the game unloaded its modules. every CommandWrap, hook and patch below
-		// then leaves that memory alone (ModuleWatch), so the order here only follows what the features need of
-		// each other.
+		// stop_core (core_start.h) calls this once the game's main has returned: the game has unloaded its modules,
+		// and every CommandWrap, hook and patch below leaves that memory alone (ModuleWatch). so the order here only
+		// follows what the features need of each other.
 		remove_game_side( );
 		remove_pages_and_tools( );
 		remove_mods_and_fixes( );
@@ -249,8 +249,7 @@ namespace p2sr {
 		// screens and HUD elements reference feature data models.
 		m_ui.close_all( );
 
-		// what the session changed, the removed features' last values included; the Config's end waits for the
-		// write.
+		// what the session changed, the removed features' last values included; stop_core waits for the write.
 		m_config.save( );
 
 		// the display adjustments' passes run from the render hook, so they leave it first (already out when the

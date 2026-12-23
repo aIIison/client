@@ -577,6 +577,10 @@ namespace p2sr {
 		return true;
 	}
 
+	void Config::finish_saves( ) {
+		m_impl->wait_idle( );
+	}
+
 	// the worker: writes the newest save, until it is told to stop.
 	void Config::impl_t::run( ) {
 		for( ;; ) {
@@ -630,7 +634,7 @@ namespace p2sr {
 		return true;
 	}
 
-	// waits for a save in flight, before the files are read.
+	// waits for a save in flight, before the files are read and when the client stops.
 	void Config::impl_t::wait_idle( ) {
 		std::unique_lock lock{ m_mutex };
 		m_idle.wait( lock, [ this ] { return !m_has_pending && !m_writing; } );
@@ -649,5 +653,9 @@ namespace p2sr {
 
 		m_wake.notify_all( );
 		m_worker.join( );
+
+		// a process that ended early stopped the worker before it could.
+		if( m_has_pending )
+			write( m_pending );
 	}
 }

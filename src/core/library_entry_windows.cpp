@@ -32,6 +32,11 @@ extern "C" __declspec( dllexport ) int p2sr_core_start( ) {
 	return p2sr::start_core( p2sr::launch_options( ) ) ? 1 : 0;
 }
 
+// p2sr.exe calls this once LauncherMain has returned, before the process ends.
+extern "C" __declspec( dllexport ) void p2sr_core_stop( ) {
+	p2sr::stop_core( );
+}
+
 // lets p2sr.exe check that it loaded the core from the same build.
 extern "C" __declspec( dllexport ) const char* p2sr_core_version( ) {
 	return p2sr::version( );

@@ -328,6 +328,35 @@ namespace p2sr::tests {
 			       result.m_state == update_state_t::staged;
 		}
 
+		os::http_response_t cancel_at_once( void* context, const os::http_request_t& ) {
+			static_cast< std::atomic_bool* >( context )->store( true );
+			os::http_response_t response;
+			response.m_status = os::http_status_t::cancelled;
+
+			return response;
+		}
+
+		// the game closes while the check asks: the last answer stays, not a failure.
+		bool cancelled_check_is_forgotten( staging_t& staging ) {
+			TempFolder       data{ "update_check_cancel" };
+			std::atomic_bool cancel{ };
+			check_options_t  options = staging.m_options;
+			options.m_install        = false;
+			options.m_cancel         = &cancel;
+			check_result_t result;
+
+			// a good answer, then one cut short.
+			bool ok = check( data.path( ), options, result ) && result.m_problem.empty( );
+
+			options.m_fetch         = &cancel_at_once;
+			options.m_fetch_context = &cancel;
+			ok                      = ok && check( data.path( ), options, result );
+
+			// the flag is still set, so this only reads what was kept.
+			return ok && check( data.path( ), options, result ) && !result.m_checked && result.m_problem.empty( ) &&
+			       result.m_state == update_state_t::newer;
+		}
+
 		// the good one stages: the next start asks for the list again but finds it staged, without downloading it
 		// again.
 		bool good_release_stages_once( staging_t& staging, const fake_release_t& good ) {
@@ -393,7 +422,7 @@ namespace p2sr::tests {
 			ok = ok && check( newer_data.path( ), updated, result ) && result.m_state == update_state_t::current &&
 			     !boot::staged_version( folder, version );
 
-			return ok && cancel_stages_nothing( staging );
+			return ok && cancel_stages_nothing( staging ) && cancelled_check_is_forgotten( staging );
 		}
 
 		// the core's side: the boot's outcome reaches the About line and the toast.
