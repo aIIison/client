@@ -3,12 +3,12 @@
 #include <cstddef>
 #include <cstdint>
 
-// the recorded partner's sync with the runner (docs/recorded_partner.md,
-// "What the player sees"): the lines the partner says in the chat about its
-// waits and falls, and a log that keeps the level's waits, from the events
-// RecordedPartner sends, for the run-finished panel (challenge_mode/cm_finish.h).
-// Portable and UI-free, so the tests check it directly. Nothing allocates.
+// what the recorded partner says in the chat about its waits and falls (docs/recorded_partner.md, "What the
+// player sees"), and a log of the level's waits for the run-finished panel (challenge_mode/cm_finish.h).
+// both take the events RecordedPartner sends. portable and UI-free; nothing allocates.
 namespace p2sr::partner_sync {
+	// -- what it says --
+
 	// what a link's wait was for (recorded_partner's link_kind_t and side).
 	enum class wait_t : std::uint8_t {
 		portal,
@@ -30,8 +30,10 @@ namespace p2sr::partner_sync {
 
 	// what the partner says in the chat as it waits: "Waiting for your portals".
 	const char* waits_line( wait_t wait ) noexcept;
+
 	// and once it fell for what was missing; null for what it never falls for.
 	const char* fell_line( wait_t wait ) noexcept;
+
 	// as a finish row's pill: "Portal", "Door".
 	const char* wait_name( wait_t wait ) noexcept;
 
@@ -59,6 +61,8 @@ namespace p2sr::partner_sync {
 		std::int32_t  m_waited_at{ };
 	};
 
+	// -- the level's log --
+
 	enum class kind_t : std::uint8_t {
 		level,   // the level starts: the log starts over
 		waited,  // a wait on m_wait of m_ticks ended at our run's time m_reference
@@ -72,9 +76,8 @@ namespace p2sr::partner_sync {
 		wait_t       m_wait{ };
 	};
 
-	// the level's waits, for the run-finished panel. shortcut: its first
-	// max_waits, the rest only count in the Recorded partner waited note;
-	// more if a chamber ever needs them.
+	// shortcut: the log keeps the level's first max_waits, the rest only count in the Recorded partner waited
+	// note; more if a chamber ever needs them.
 	inline constexpr std::size_t max_waits{ 16 };
 
 	struct wait_row_t {
@@ -83,6 +86,7 @@ namespace p2sr::partner_sync {
 		std::int32_t m_at;  // our run's time it ended
 	};
 
+	// the level's waits, for the run-finished panel.
 	struct log_t {
 		wait_row_t  m_waits[ max_waits ]{ };
 		std::size_t m_wait_count{ };

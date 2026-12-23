@@ -9,22 +9,9 @@
 #include <cstddef>
 #include <cstdint>
 
-// a Settings row's menu ("Key & conditions"): right-click a row, or
-// Shift+Enter on it (SettingsScreen::key), for "By place" (the row's values
-// in certain places, #1269: each one, and Add a place, which open the place
-// editor, place_editor.h), or "Only in" (where a custom action acts), and
-// "Bind" (a key that toggles the row or holds it on or off; for a number,
-// toggles between two values or holds one of them). It looks like the
-// theme's dropdown list: the open menu is a key capture (screen_input.h)
-// where Up, Down, Home and End move, Enter or Space picks, Escape or Tab
-// closes and a press outside closes. A condition picked keeps the menu open,
-// ticked or not; Anywhere clears them. A place, or a bind kind, closes it and
-// hands over to the editor or the page that takes the key. Bound
-// into the settings model next to its rows:
-//   menu_owner, menu_items, menu_hover( index ), menu_pick( index ),
-//   menu_captured( key, button, wheel )
-// The screen hands the row's presses to press( ).
-// Nothing runs while it is closed. All calls on the game thread.
+// a Settings row's menu, opened by right-click or Shift+Enter: "By place" (place_editor.h), "Only
+// in" (where a custom action acts) and "Bind". the open menu is a key capture (screen_input.h). a
+// condition keeps it open; a place or a bind closes it and hands over. game thread.
 namespace p2sr::settings {
 	// one entry as RML binds it ({{ item.label }}).
 	struct row_menu_item_t {
@@ -47,22 +34,21 @@ namespace p2sr::settings {
 			condition_t ( *m_condition )( void* context, setting_id_t setting );
 			bool ( *m_set_condition )( void* context, setting_id_t setting, condition_t condition );
 
-			// a row's exception at index as its menu lists it ("Challenge
-			// mode: 60"); false past the last. Null: none.
+			// a row's exception at index as its menu lists it ("Challenge mode: 60"); false past the last.
+			// null: none.
 			bool ( *m_place )( void* context, setting_id_t setting, std::size_t index, char* label, std::size_t size );
-			// one was picked (its index), or Add a place (-1): the place
-			// editor opens.
+
+			// one was picked (its index), or Add a place (-1): the place editor opens.
 			void ( *m_edit_place )( void* context, setting_id_t setting, std::int32_t index );
 
 			// a bind kind was picked: whatever takes its key opens.
 			void ( *m_bind )( void* context, setting_id_t setting, bind_kind_t kind );
 
-			// the row's bind of kind, when it has one: keys gets their names
-			// ("F5, F6"); false when it has none. Null: every bind is unbound.
+			// the row's bind of kind, when it has one: keys gets their names ("F5, F6"); false when it has
+			// none. null: every bind is unbound.
 			bool ( *m_bound )( void* context, setting_id_t setting, bind_kind_t kind, char* keys, std::size_t size );
 
-			// removes the row's bind of kind; false when it had none. Null:
-			// removal isn't offered.
+			// removes the row's bind of kind; false when it had none. null: removal isn't offered.
 			bool ( *m_unbind )( void* context, setting_id_t setting, bind_kind_t kind );
 
 			void* m_context;
@@ -72,13 +58,11 @@ namespace p2sr::settings {
 		RowMenu( const RowMenu& )            = delete;
 		RowMenu& operator=( const RowMenu& ) = delete;
 
-		// binds the menu into the screen's data model, next to its rows.
-		// false when the UI refused any of it. The model must outlive this
-		// binding.
+		// binds the menu into the screen's data model, next to its rows. false when the UI refused any of
+		// it. the model must outlive this binding.
 		bool bind( Ui& ui, ui_model_t model );
 
-		// what the rows do; before or after bind( ). without one no row has
-		// a menu.
+		// what the rows do; before or after bind( ). without one no row has a menu.
 		void set_source( const source_t& source ) noexcept {
 			m_source = source;
 		}
@@ -94,8 +78,7 @@ namespace p2sr::settings {
 		void hover( std::size_t index );
 		void pick( std::size_t index );
 
-		// the open menu's key capture: a key (ui_key), a mouse button pressed
-		// outside it, or wheel notches.
+		// the open menu's key capture: a key (ui_key), a mouse button pressed outside it, or wheel notches.
 		void captured( std::int32_t key, std::int32_t button, std::int32_t wheel );
 
 		bool showing( ) const noexcept {
@@ -139,25 +122,37 @@ namespace p2sr::settings {
 		};
 
 		// the row's entries, as its offers and condition say now.
-		void fill( );
-		void add( action_t action, const char* label, condition_t bit = only_in::anywhere,
-		          bind_kind_t kind = bind_kind_t::toggle, std::int32_t place = -1 );
+		void        fill( );
+		void        add_places( );
+		void        add_conditions( );
+		void        add_binds( std::uint32_t offers );
+		void        add( action_t action, const char* label, condition_t bit = only_in::anywhere,
+		                 bind_kind_t kind = bind_kind_t::toggle, std::int32_t place = -1 );
+		condition_t condition( ) const;
+		bool        checked( const entry_t& entry, condition_t condition ) const noexcept;
 
-		// the next entry that isn't a heading, from index in direction; index
-		// itself when there is none.
+		// what a picked entry does.
+		void set_condition( condition_t condition, std::size_t index );
+		void edit_place( std::int32_t place );
+		void bind_key( bind_kind_t kind );
+		void unbind( const bind_kind_t* kind );
+
+		// the next entry that isn't a heading, from index in direction; index itself when there is none.
 		std::size_t step( std::size_t index, std::int32_t direction ) const noexcept;
 
 		void publish( );
 
-		source_t                                 m_source{ };
-		Ui*                                      m_ui{ };
-		ui_model_t                               m_model{ invalid_model };
+		source_t   m_source{ };
+		Ui*        m_ui{ };
+		ui_model_t m_model{ invalid_model };
+
+		// the entries, and as the menu shows them.
 		std::array< entry_t, max_items >         m_entries{ };
 		std::array< row_menu_item_t, max_items > m_items{ };
 		std::size_t                              m_count{ };
 		std::size_t                              m_highlighted{ };
 
-		// bound scalar: the row whose menu is open.
+		// the row whose menu is open.
 		std::int32_t m_owner{ no_owner };
 	};
 }

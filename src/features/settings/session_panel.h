@@ -6,14 +6,9 @@
 
 #include <cstdint>
 
-// the Session settings panel, which the pause menu opens: everything a
-// player changes while playing, in sections that show only where they apply
-// (session_rows.h): the run options always, the practice tools in
-// Practice mode, the recorded partner in a coop chamber, coop in coop. It is
-// Settings' own row model shown as a game page's client rows are: the
-// "session" page of the layout (settings_layout.h), whose rows keep their
-// binds, conditions, menus and Run mode behaviour. The panel only owns its
-// screen, its keys and where the player is. Everything on the game thread.
+// the Session settings panel, which the pause menu opens: what a player changes while playing (session_rows.h). it
+// is Settings' own row model showing the layout's "session" page, so the rows behave as they do there; the panel
+// only owns its screen, its keys and where the player is. game thread.
 namespace p2sr::settings {
 	class SessionPanel {
 	public:
@@ -26,20 +21,25 @@ namespace p2sr::settings {
 			Events*         m_events;    // may be null: it never closes by itself
 			SettingsScreen* m_settings;  // its models show the rows
 			void*           m_context;
+
 			// open the trigger editor (Client::open_trigger_editor), which
 			// says itself why it can't; null: no button.
 			bool ( *m_edit_triggers )( void* context ){ };
+
 			// the same for the viewsnap route editor (Client::open_viewsnap_editor),
 			// on the Practice tools heading; null: no button.
 			bool ( *m_edit_viewsnaps )( void* context ){ };
+
 			// the pause menu is still up under the panel; null: always. The
 			// panel closes with it when the game resumes.
 			bool ( *m_active )( void* context ){ };
+
 			// the run mode, and the switch to Practice, which switches at once
 			// and never asks; null: Practice, no note on the panel. Run
 			// mode hides the practice sections and says where they are.
 			bool ( *m_run_mode )( void* context ){ };
 			void ( *m_practice )( void* context ){ };
+
 			// where the player is past the mode (coop, a coop chamber,
 			// hosting online coop): m_practice is left as the mode says.
 			// null: none of them.
@@ -56,6 +56,7 @@ namespace p2sr::settings {
 
 		bool open( );
 		void close( );
+
 		bool showing( ) const noexcept {
 			return m_open;
 		}
@@ -85,9 +86,14 @@ namespace p2sr::settings {
 		void key( std::int32_t key, bool shift = false );
 
 	private:
-		static void     on_frame( void* context, const frame_event_t& event );
+		bool edit_triggers( );
+		bool edit_viewsnaps( );
+
+		// the sections follow where the player is, while open.
+		void            on_frame( const frame_event_t& event );
+		void            refresh_where( );
 		session_where_t where_now( ) const;
-		void            refresh_where( );  // the sections follow where the player is, while open
+		std::size_t     first_practice_row( ) const;
 
 		sources_t       m_sources{ };
 		ui_model_t      m_model{ invalid_model };

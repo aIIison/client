@@ -6,16 +6,9 @@
 #include <string>
 #include <vector>
 
-// a Settings row's values by place: the row keeps its normal value,
-// and an ordered list of exceptions, each a place and the value the row has
-// there. A place is "Only in" bits (row_conditions.h: single player, coop,
-// a colour, challenge mode, fullgame, practice), a set of maps, or both. An
-// exception holds while the player is in its place, and the row is back at
-// its normal value once they leave it. Where several hold, one for maps
-// wins over one without, then the first in the list: the most specific
-// place, then the player's own order. Run mode applies after this, so an
-// exception never turns on what Run mode keeps off. Portable and UI-free;
-// worked out when the place changes, never per frame.
+// a Settings row's values by place: its normal value, and an ordered list of exceptions, each a place ("Only in"
+// bits, a set of maps, or both) with a value. where several hold, one for maps wins, then the first in the list.
+// Run mode applies after this. worked out when the place changes, never per frame.
 namespace p2sr::settings {
 	struct place_t {
 		condition_t                m_where{ only_in::anywhere };
@@ -67,12 +60,9 @@ namespace p2sr::settings {
 	std::string place_text( const place_t& place );
 	place_t     parse_place( const char* text );
 
-	// the list as one text for every row, as the settings.by_place setting
-	// kept it before values by place moved into the file: entries
-	// "<setting>=<exception>|<exception>" split by ';', an exception
-	// "<bits>@<map>,<map>:<value>" (condition_words for the bits; no '@'
-	// without maps). parse skips what it can't read and drops places that
-	// name nothing.
+	// every row's list as one text, as the settings.by_place setting kept it before:
+	// "<setting>=<exception>|<exception>" split by ';', an exception "<bits>@<map>,<map>:<value>".
+	// parse skips what it can't read and drops places that name nothing.
 	std::string                 places_text( const std::vector< row_places_t >& rows );
 	std::vector< row_places_t > parse_places( const char* text );
 

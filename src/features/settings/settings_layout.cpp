@@ -6,6 +6,7 @@
 #include <cstring>
 #include <iterator>
 
+// which page and section each row shows on, and in what order.
 namespace p2sr::settings {
 	namespace {
 		// each shown section's page, in the order the pages list them.
@@ -15,33 +16,33 @@ namespace p2sr::settings {
 		};
 
 		constexpr layout_section_t layout_sections[]{
-		    { "Timer", 0 },
-		    { "Custom splits", 0 },
-		    { "Challenge mode", 0 },
-		    { "Fullgame", 0 },
-		    { "Coop", 0 },
-		    { "Viewsnaps", 5 },
-		    { "Practice tools", 1 },
-		    { "HUD", 2 },
-		    { "Crosshair", 2 },
-		    { "Demos", 3 },
-		    { "Leaderboards", 3 },
-		    { "Frame rate & latency", 4 },
-		    { "Rendering", 4 },
-		    { "Input", 4 },
-		    { "Loading", 4 },
-		    { "Fixes", 4 },
+		    { "Timer", timer_page },
+		    { "Custom splits", timer_page },
+		    { "Challenge mode", timer_page },
+		    { "Fullgame", timer_page },
+		    { "Coop", timer_page },
+		    { "Viewsnaps", viewsnaps_page },
+		    { "Practice tools", practice_page },
+		    { "HUD", hud_page },
+		    { "Crosshair", hud_page },
+		    { "Demos", demos_page },
+		    { "Leaderboards", demos_page },
+		    { "Frame rate & latency", performance_page },
+		    { "Rendering", performance_page },
+		    { "Input", performance_page },
+		    { "Loading", performance_page },
+		    { "Fixes", performance_page },
+
 		    { "Interface", general_page },
 		    { "Menu", general_page },
 		    { "Console", general_page },
 		    { "Chat", general_page },
 		    { "Import", general_page },
 		    { "Updates", general_page },
-		    // sections that join the game's own of the same name on its pages:
-		    // the portal gun's look sits with the field of view it's drawn at,
-		    // fullbright with the picture quality, NVIDIA Reflex and AMD Anti-Lag 2
-		    // with the frame cap and vertical sync, slow walk with the
-		    // movement keys, the dialogue mute with the volumes.
+
+		    // sections that join the game's own of the same name on its pages: the portal gun's look sits with
+		    // the field of view, fullbright with the picture quality, Reflex and Anti-Lag 2 with the frame cap,
+		    // the dialogue mute with the volumes.
 		    { "Display", video_page },
 		    { "Quality", video_page },
 		    { "Portal gun", video_page },
@@ -98,6 +99,8 @@ namespace p2sr::settings {
 		}
 	}
 
+	// -- pages and sections --
+
 	std::size_t nav_rank( const char* id ) noexcept {
 		for( std::size_t rank = 0; id && rank < nav_count; ++rank ) {
 			if( std::strcmp( id, nav_order[ rank ] ) == 0 )
@@ -111,25 +114,32 @@ namespace p2sr::settings {
 		std::size_t page = 0;
 		while( id && page < layout_page_count && std::strcmp( id, layout_pages[ page ].m_id ) != 0 )
 			++page;
+
 		return id ? page : layout_page_count;
 	}
 
 	const char* shown_section( const setting_info_t& info ) noexcept {
+		// a row only the panel shows, or one the layout moves.
 		if( panel_only( info.m_name ) )
 			return find_session_row( info.m_name )->m_section;
 		if( const char* to = moved( moved_settings, std::size( moved_settings ), info.m_name ) )
 			return to;
 
+		// its section, which the layout may show under another name.
 		const char* section = info.m_section && info.m_section[ 0 ] ? info.m_section : "General";
 		const char* to      = moved( moved_sections, std::size( moved_sections ), section );
+
 		return to ? to : section;
 	}
 
 	std::size_t section_rank( const char* section ) noexcept {
+		if( !section )
+			return std::size( layout_sections );
+
 		std::size_t rank = 0;
-		while( rank < std::size( layout_sections ) &&
-		       ( !section || std::strcmp( section, layout_sections[ rank ].m_section ) != 0 ) )
+		while( rank < std::size( layout_sections ) && std::strcmp( section, layout_sections[ rank ].m_section ) != 0 )
 			++rank;
+
 		return rank;
 	}
 
@@ -150,32 +160,40 @@ namespace p2sr::settings {
 		const char*       section = shown_section( info );
 		const std::size_t rank    = std::min< std::size_t >( section_rank( section ), 0xFFFF );
 
-		place = { layout_pages[ page ].m_id, section,
-		          static_cast< std::uint32_t >( nav_rank( layout_pages[ page ].m_id ) << 16 | rank ) };
+		const char*       id    = layout_pages[ page ].m_id;
+		const std::size_t order = nav_rank( id ) << 16 | rank;
+
+		place = { id, section, static_cast< std::uint32_t >( order ) };
 		return true;
 	}
+
+	// -- groups of rows --
 
 	std::size_t row_groups( const char* section, const row_group_t*& out ) noexcept {
 		std::size_t count = 0;
 		out               = nullptr;
+
 		for( const row_group_t& group : groups ) {
 			if( section && std::strcmp( group.m_section, section ) == 0 ) {
 				out = out ? out : &group;
 				++count;
 			}
 		}
+
 		return count;
 	}
 
 	bool grouped( const char* section, const char* name ) noexcept {
 		const row_group_t* list{ };
 		const std::size_t  count = row_groups( section, list );
+
 		for( std::size_t group = 0; group < count; ++group ) {
 			for( std::size_t row = 0; row < list[ group ].m_count; ++row ) {
 				if( name && std::strcmp( list[ group ].m_rows[ row ], name ) == 0 )
 					return true;
 			}
 		}
+
 		return false;
 	}
 }

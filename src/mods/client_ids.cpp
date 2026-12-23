@@ -1,3 +1,4 @@
+// every name the client's own screens and data models take.
 #include "client_ids.h"
 
 #include "boards/playback.h"
@@ -27,9 +28,8 @@ namespace p2sr::mods {
 
 	const std::vector< std::string >& client_ids( ) {
 		static const std::vector< std::string > ids{
-		    // data models: a constant on the screen where it has one. the
-		    // literals are the screens whose files are being reworked; they
-		    // get constants with them.
+		    // data models: a constant on the screen where it has one; the literals are models whose screens
+		    // have none.
 		    hud::Hud::model_name,
 		    fullgame::FullgameHud::model_name,
 		    boards::PlaybackControls::model_name,
@@ -69,6 +69,7 @@ namespace p2sr::mods {
 		    game_options::GameOptionsScreen::screen_ids[ 1 ],
 		    game_options::GameOptionsScreen::screen_ids[ 2 ],
 		};
+
 		return ids;
 	}
 

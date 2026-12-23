@@ -6,12 +6,9 @@
 #include <cstddef>
 #include <iterator>
 
-// game options the game doesn't keep across restarts. cl_fov,
-// cl_viewmodelfov and fps_max have no archive flag, so the game starts at its
-// defaults every launch, and the client never writes the game's config.cfg.
-// instead it keeps the player's values in its own config, in settings the
-// Settings screen doesn't list (the Video page's rows stay the one control),
-// and the client sets them again on its first frame. Game thread only.
+// game options the game doesn't keep across restarts: cl_fov, cl_viewmodelfov and fps_max have no
+// archive flag. the client keeps the player's values in its own config, in settings no screen
+// lists, and sets them again on its first frame. game thread only.
 namespace p2sr::game_options {
 	// one remembered option: the cvar, its hidden setting (the '.' keeps it
 	// off the Settings screen) and the Video page row's range. 0 is "none".
@@ -21,9 +18,9 @@ namespace p2sr::game_options {
 		const char* m_label;
 		float       m_minimum;
 		float       m_maximum;
-		// the client owns the value: 0 is a value, not "none", so it is
-		// set at every start and every level start and the live value isn't
-		// read back; only the row changes it.
+
+		// the client owns the value: 0 is a value, not "none", so it is set at every start and every level
+		// start and the live value isn't read back; only the row changes it.
 		bool m_owned{ };
 	};
 
@@ -56,9 +53,9 @@ namespace p2sr::game_options {
 	inline constexpr remembered_cvar_t remembered_save_screenshot{
 	    "save_screenshot", "game_options.save_screenshot", "Remembered screenshots with saves", 0.0f, 1.0f, true };
 
-	// the options the client keeps, each with the row that holds it through
-	// loads: without that hold the game's next load resets the cvar anyway,
-	// so nothing is kept. feature_t::count: no hold needed, always kept.
+	// the options the client keeps, each with the row that holds it through loads: without that hold
+	// the game's next load resets the cvar anyway, so nothing is kept. feature_t::count: no hold
+	// needed, always kept.
 	struct kept_option_t {
 		const remembered_cvar_t* m_option;
 		feature_t                m_hold;
@@ -92,10 +89,9 @@ namespace p2sr::game_options {
 		// false when nothing is remembered (an owned option always has a value).
 		bool restore_command( char* line, std::size_t size ) const;
 
-		// keeps value when it is in range and differs from what is kept, and
-		// saves the config then. false when nothing changed, and while a value
-		// by place stands in for the kept one: the option then holds
-		// the place's value, not the player's.
+		// keeps value when it is in range and differs from what is kept, and saves the config then. false
+		// when nothing changed, and while a value by place stands in for the kept one: the option then
+		// holds the place's value, not the player's.
 		bool remember( float value );
 
 		// the kept value; 0 for none.
