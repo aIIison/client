@@ -702,6 +702,31 @@ namespace p2sr::tests {
 			       accepted && mode && loaded && left && off && unconnected;
 		}
 
+		// a chamber picked without a session is only selected; in one, the session moves to it.
+		bool test_screen_pick( ) {
+			Ui                          ui;
+			Events                      events;
+			game_state_t                game{ };
+			lobby_log_t                 log;
+			coop_lobby::CoopLobbyScreen screen;
+
+			if( !screen.install( { &ui, &events, &game, log.actions( ), nullptr } ) || !screen.open( ) )
+				return false;
+
+			const std::int32_t doors    = coop_lobby::coop_map_index( "mp_coop_doors" );
+			const std::int32_t catapult = coop_lobby::coop_map_index( "mp_coop_catapult_1" );
+			const bool         alone    = !screen.view( ).m_in_session && screen.pick( catapult ) &&
+			                   screen.selected( ) == catapult && log.m_log.empty( );
+
+			const bool hosting = screen.primary( ) && screen.view( ).m_in_session;
+			log.m_log.clear( );
+			const bool moved = screen.pick( doors ) && screen.selected( ) == doors &&
+			                   log.m_log == "host:mp_coop_doors ";
+			screen.remove( );
+
+			return alone && hosting && moved;
+		}
+
 		// a guest follows the host's chamber and can't pick or start; a
 		// friend's session joined from the Steam overlay opens it at the menu.
 		bool test_screen_guest( ) {
@@ -1739,6 +1764,7 @@ namespace p2sr::tests {
 		    { "match lobby calls the game's slots", &test_match_slots },
 		    { "coop lobby view", &test_view },
 		    { "coop lobby screen hosts", &test_screen_host },
+		    { "coop lobby screen picks a chamber", &test_screen_pick },
 		    { "coop lobby friend order", &test_friend_order },
 		    { "coop lobby friend stars", &test_screen_stars },
 		    { "coop lobby screen as a guest", &test_screen_guest },

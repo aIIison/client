@@ -60,18 +60,14 @@ namespace p2sr::settings {
 		bool m_practice;        // Practice mode is on
 	};
 
-	// the condition bits that may hold now: in a level exactly where the
-	// player is (no colour in single player); at the menu every player and
-	// colour bit, and the mode bits Practice mode allows (practice, or
-	// challenge mode and fullgame), since only that is known there.
+	// the condition bits that may hold now: in a level exactly where the player is (no colour in single
+	// player); at the menu, where only the mode is known, every player and colour bit and the bits
+	// Practice mode allows.
 	condition_t possible_conditions( const play_t& play ) noexcept;
 
-	// whether a condition may change a row that affects gameplay (slow walk,
-	// funnel into portals) as the player moves between maps: in
-	// Practice mode, and in challenge mode, whose attempt starts after the
-	// map has loaded. The rules allow such automatic changes of functional
-	// commands only there; in a fullgame run they never happen on their own.
-	// A key press is not a condition, so it always works.
+	// whether a condition may change a row that affects gameplay as the player moves between maps: only
+	// in Practice and challenge mode. the rules forbid such automatic changes in a fullgame run; a key
+	// press is not a condition, so it always works.
 	constexpr bool gameplay_conditions_free( const play_t& play ) noexcept {
 		return play.m_practice || play.m_challenge_mode;
 	}
@@ -90,10 +86,9 @@ namespace p2sr::settings {
 	std::string condition_words( condition_t condition );
 	condition_t parse_condition( const char* words ) noexcept;
 
-	// the rows' conditions as the config keeps them, one text for all:
-	// "<setting>=<words>" entries split by ';'. find_condition is a row's
-	// (anywhere when it has none); with_condition is the list with that
-	// row's entry replaced, added or, for anywhere, taken out.
+	// the rows' conditions as the config keeps them: "<setting>=<words>" entries split by ';'.
+	// find_condition is a row's (anywhere when it has none); with_condition is the list with that row's
+	// entry replaced, added or, for anywhere, taken out.
 	condition_t find_condition( const char* list, const char* setting ) noexcept;
 	std::string with_condition( const char* list, const char* setting, condition_t condition );
 }

@@ -3,12 +3,9 @@
 #include "config.h"
 #include "ui_sounds.h"
 
-// the menus' sounds as settings: "Menu sounds" and its volume, rows
-// of Settings > Audio. They are the client's own settings (saved in its
-// config, dotted names, so the settings list leaves them to the Audio page),
-// and the Audio page, whose rows are named by console variable, reaches
-// them by the command names below: the client serves those names' values
-// like a cvar's, and the commands set them.
+// the menus' sounds as settings: "Menu sounds" and its volume. they are the client's own settings,
+// and Settings > Audio, whose rows are named by console variable, reaches them by the command names
+// below: the client serves those names' values like a cvar's.
 namespace p2sr::settings {
 	class MenuSounds {
 	public:
@@ -38,8 +35,8 @@ namespace p2sr::settings {
 		bool set( const char* name, const char* text );
 
 	private:
-		static void on_change( void* context, setting_id_t setting );
-		void        apply( );
+		void on_change( setting_id_t setting );
+		void apply( );
 
 		Config*      m_config{ };
 		UiSounds*    m_sounds{ };

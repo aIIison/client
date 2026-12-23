@@ -5,16 +5,9 @@
 
 #include <cstdint>
 
-// the bar that gives a number a key with two values: what the key
-// does with them, as a toggle row's binds do (#903: toggles between them,
-// the second while held, the first while held), two fields in the row's
-// range, then the Controls page takes the key. Over the page's top bar, like a
-// key capture's prompt. The template p2sr-value-bind (theme/value_bind.rml)
-// shows it; bound into the page's model:
-//   value_shown, value_label, value_first, value_second, value_note,
-//   value_kind (0 toggle, 1 second while held, 2 first while held),
-//   value_set( which, text ), value_pick( kind ), value_key( ), value_close( )
-// Nothing runs while it is closed. All calls on the game thread.
+// the bar that gives a number a key with two values: what the key does with them (value_kind: 0
+// toggles, 1 the second while held, 2 the first while held) and two fields in the row's range; then
+// the Controls page takes the key (theme/value_bind.rml). game thread.
 namespace p2sr::settings {
 	// the number a bind is for, in the units its row shows.
 	struct value_row_t {
@@ -73,15 +66,18 @@ namespace p2sr::settings {
 	private:
 		void publish( );
 
+		// the page it is in, and what takes the key.
 		Ui*          m_ui{ };
 		ui_model_t   m_model{ invalid_model };
 		capture_fn_t m_capture{ };
 		void*        m_capture_context{ };
-		std::string  m_name;
-		double       m_minimum{ };
-		double       m_maximum{ };
-		bool         m_whole{ };
-		bind_kind_t  m_kind{ bind_kind_t::values };
+
+		// the row it is for, and what the key does.
+		std::string m_name;
+		double      m_minimum{ };
+		double      m_maximum{ };
+		bool        m_whole{ };
+		bind_kind_t m_kind{ bind_kind_t::values };
 
 		// bound scalars.
 		bool         m_shown{ };
