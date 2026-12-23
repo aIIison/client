@@ -218,6 +218,8 @@ add_executable(p2sr_tests
   tests/test_world_draw.cpp
   tests/test_entity_fields.cpp
   tests/test_core.cpp
+  tests/test_client.cpp
+  tests/test_boot.cpp
   tests/test_data.cpp
   tests/test_config.cpp
   tests/test_timer.cpp
@@ -249,6 +251,7 @@ add_executable(p2sr_tests
   tests/test_partner_drive.cpp
   tests/test_ghost.cpp
   tests/test_crosshair.cpp
+  tests/test_crosshair_pictures.cpp
   tests/test_coop.cpp
   tests/test_coop_fullgame.cpp
   tests/test_coop_swap.cpp
@@ -264,6 +267,7 @@ add_executable(p2sr_tests
   tests/test_menu_screen.cpp
   tests/test_display.cpp
   tests/test_mods.cpp
+  tests/test_mods_screen.cpp
   tests/test_fixes.cpp
   tests/test_frame_limiter.cpp
   tests/test_latency.cpp
@@ -275,7 +279,9 @@ add_executable(p2sr_tests
   tests/test_leaderboard.cpp
   tests/test_attempts.cpp
   tests/test_run_mode.cpp
+  tests/test_run_rules.cpp
   tests/test_fullgame.cpp
+  tests/test_fullgame_categories.cpp
   tests/test_cm.cpp
   tests/test_cm_finish.cpp
   tests/test_cm_finish_board.cpp
@@ -306,10 +312,13 @@ add_executable(p2sr_tests
   tests/test_preflight.cpp
   tests/test_loading.cpp
   tests/test_coop_lobby.cpp
+  tests/test_coop_reset.cpp
   tests/test_console.cpp
   tests/test_chat.cpp
   tests/test_modpacks.cpp
+  tests/test_modpacks_run.cpp
   tests/test_update_check.cpp
+  tests/test_update_staging.cpp
   tests/test_settings.cpp
   tests/test_settings_row_menu.cpp
   tests/test_settings_session.cpp
@@ -327,8 +336,10 @@ add_executable(p2sr_tests
   tests/test_demo_robot_track.cpp
   tests/test_partner_links.cpp
   tests/test_partner_body.cpp
+  tests/test_partner_takeoff.cpp
   tests/test_partner_aside.cpp
   tests/test_partner_relations.cpp
+  tests/test_partner_play.cpp
 )
 target_include_directories(p2sr_tests PRIVATE tests)
 p2sr_configure_target(p2sr_tests)

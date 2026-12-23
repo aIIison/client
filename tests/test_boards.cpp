@@ -1,24 +1,24 @@
 #include "board_maps.h"
-#include "render/avatar_cache.h"
 #include "boards/board_panel.h"
 #include "boards/board_runs.h"
 #include "boards/boards.h"
-#include "menus/menu_model.h"
+#include "boards_test_support.h"
 #include "cm_maps.h"
 #include "config.h"
-#include "leaderboard.h"
-#include "elements/row_window.h"
 #include "elements/fit_table.h"
+#include "elements/row_window.h"
+#include "leaderboard.h"
+#include "menus/menu_model.h"
+#include "render/avatar_cache.h"
+#include "render/ui_images.h"
+#include "run/timer.h"
 #include "store.h"
 #include "test_demo_files.h"
 #include "test_support.h"
-#include "ticks.h"
-#include "render/ui_images.h"
 #include "tests.h"
 #include "text.h"
-#include "run/timer.h"
+#include "ticks.h"
 #include "triggers/triggers.h"
-#include "boards_test_support.h"
 
 #include <algorithm>
 #include <array>
@@ -623,8 +623,8 @@ namespace p2sr::tests {
 			// then the changelog with it (19 runs, the banned one left out).
 			const auto history = [ & ] { return rig.m_boards.history( "sp_a2_turret_intro", records, 64 ); };
 			const bool changes =
-			    wait_until( rig.m_boards, [ & ] { return history( ) > 1; } ) &&
-			    history( ) == 20 && records[ 0 ].m_ticks == turret &&
+			    wait_until( rig.m_boards, [ & ] { return history( ) > 1; } ) && history( ) == 20 &&
+			    records[ 0 ].m_ticks == turret &&
 			    records[ 18 ].m_ticks == ticks_from_centiseconds( 2180, default_interval_per_tick ) &&
 			    rig.m_network.m_urls.find( "/changelog?profile_number=76561198795823814&chamber=47756&limit=64" ) !=
 			        std::string::npos;
@@ -734,9 +734,8 @@ namespace p2sr::tests {
 			// and the local PBs it beat leave Recent PBs.
 			const bool asked = wait_revision( rig.m_boards, before ) &&
 			                   rig.m_network.m_urls.find( "/profile/scores/76561198795823814" ) != std::string::npos;
-			const bool arrived = wait_until( rig.m_boards, [ & ] {
-				return stored_board_pb( rig.m_store, "sp_a2_turret_intro" ) != no_time;
-			} );
+			const bool arrived = wait_until(
+			    rig.m_boards, [ & ] { return stored_board_pb( rig.m_store, "sp_a2_turret_intro" ) != no_time; } );
 			menu::build_view( rig.m_store, "sp_a2_turret_intro", 1200, no_time, view );
 			const bool board = std::strcmp( view.m_pb, "14.75" ) == 0 && view.m_recent_count == 0;
 

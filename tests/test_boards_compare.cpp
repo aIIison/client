@@ -2,18 +2,18 @@
 #include "boards/board_panel.h"
 #include "boards/board_runs.h"
 #include "boards/boards.h"
+#include "boards_test_support.h"
 #include "events.h"
 #include "files.h"
 #include "leaderboard.h"
+#include "run/timer.h"
+#include "screen_input.h"
 #include "store.h"
 #include "test_demo_files.h"
 #include "test_support.h"
-#include "ticks.h"
 #include "tests.h"
-#include "screen_input.h"
-#include "run/timer.h"
+#include "ticks.h"
 #include "triggers/triggers.h"
-#include "boards_test_support.h"
 
 #include <algorithm>
 #include <cstddef>
@@ -354,7 +354,8 @@ namespace p2sr::tests {
 			std::int32_t ticks{ };
 			split_t      splits[ 16 ]{ };
 			const auto   read_splits = [ & ] {
-				return run_splits( rig.m_boards, "mp_coop_doors", timer::comparison_t::world_record, ticks, splits, 16 );
+                return run_splits( rig.m_boards, "mp_coop_doors", timer::comparison_t::world_record, ticks, splits,
+				                     16 );
 			};
 
 			const bool        ready = wait_until( rig.m_boards, [ & ] { return read_splits( ) > 0; } );

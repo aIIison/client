@@ -146,17 +146,17 @@ namespace p2sr::tests {
 	// the player's conditions in partner_demo's packet of a tick; -1 for one that doesn't send them.
 	inline std::int32_t conditions_at( std::int32_t tick ) noexcept {
 		switch( tick ) {
-			case 10:
-			case 64:
-			case 76:
-				return 0;
-			case 60:
-				return 1;
-			case 70:
-			case 80:
-				return 2;
-			default:
-				return -1;
+		case 10:
+		case 64:
+		case 76:
+			return 0;
+		case 60:
+			return 1;
+		case 70:
+		case 80:
+			return 2;
+		default:
+			return -1;
 		}
 	}
 
