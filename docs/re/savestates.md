@@ -368,6 +368,9 @@ Task #706. The design is the same; what it hooks and how differs (the `*_linux.c
 - **No write watch:** every load copies the whole arena back.
 - **Module data** starts with pages the loader made read-only after relocating them (RELRO). They
   can't change, so they aren't copied.
+- **The memory map** (`/proc/self/maps`) says whether a module's data can be written back. It can be long: WSL's
+  software renderer maps every texture by itself, 18,000 lines after a few map loads, with the game's modules near the
+  end. A load that can't write all of it back changes nothing (#1723).
 - **Thread-local pointers** are compiler thread-locals (`__thread`), not `pthread_setspecific` keys. Each module
   with such variables has a block per thread, outside the arena. `engine.so` keeps the active split screen
   player as on Windows: `CSplitScreen` (vtable `0x777538`, slot 5, `0x3c54f0`) reads a pointer from its block and
