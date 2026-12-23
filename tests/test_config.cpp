@@ -246,7 +246,7 @@ namespace p2sr::tests {
 			const bool kept  = config.toggle( ehm ) && config.toggle( sway ) && !config.toggle( timer );
 			const bool shown = std::strcmp( settings::shown_section( *config.info( ehm ) ), "EHM" ) == 0 &&
 			                   std::strcmp( settings::shown_section( *config.info( sway ) ), "View" ) == 0 &&
-			                   settings::shown_page( *config.info( ehm ) ) == settings::practice_page &&
+			                   settings::shown_page( *config.info( ehm ) ) == settings::session_page &&
 			                   settings::shown_page( *config.info( timer ) ) == settings::challenge_mode_page;
 
 			return kept && shown;

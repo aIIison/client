@@ -30,10 +30,6 @@ namespace p2sr::settings {
 		return route_row( name ) ? find_session_row( route_rows_name ) : nullptr;
 	}
 
-	bool panel_only( const char* name ) noexcept {
-		return find_session_row( name ) && !find_layout_row( name );
-	}
-
 	const session_section_t* find_session_section( const char* name ) noexcept {
 		for( const session_section_t& section : session_sections ) {
 			if( name && std::strcmp( section.m_name, name ) == 0 )

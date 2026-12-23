@@ -76,7 +76,6 @@ namespace p2sr::settings {
 
 		constexpr layout_row_t movement_rows[]{
 		    { "slow_walk_speed", slider },
-		    { "feature_funnel_into_portals" },
 		};
 
 		// -- HUD & crosshair --
@@ -109,30 +108,18 @@ namespace p2sr::settings {
 
 		constexpr layout_row_t cm_timer_rows[]{
 		    { "feature_cm_timer", { }, "Challenge mode timer" },
-		    { "timer_compare" },
 		    { "feature_stock_cm_timer", { }, "Game's challenge mode timer" },
-		};
-
-		constexpr layout_row_t ghost_rows[]{
-		    { "feature_pb_ghost" },
-		};
-
-		constexpr layout_row_t restart_rows[]{
-		    { "feature_auto_restart", { }, "Restart behind PB pace, auto-restart" },
-		    { "auto_restart_margin", { }, "Auto-restart margin" },
 		};
 
 		// -- Full game --
 
 		constexpr layout_row_t fullgame_timer_rows[]{
-		    { "fullgame_category" },
 		    { "feature_autosplitter", { }, "Fullgame autosplitter" },
 		    { "fullgame_chapter_splits" },
 		    { "feature_load_removal" },
 		};
 
 		constexpr layout_row_t fullgame_start_rows[]{
-		    { "fullgame_start", { }, "Single player start" },
 		    { "fullgame_chapter_betsrighter", { }, "Chapter runs start with betsrighter" },
 		    { "fullgame_chapter_fly" },
 		    { "fullgame_experimental", advanced },
@@ -154,7 +141,7 @@ namespace p2sr::settings {
 		    { "chat_line_seconds", slider },
 		};
 
-		// -- Practice --
+		// -- Session settings: rows of tools and of a run that are chosen where they are used --
 
 		constexpr layout_row_t savestate_rows[]{
 		    { instant_savestates_row, { }, "Restart with instant savestates" },
@@ -179,10 +166,31 @@ namespace p2sr::settings {
 		    { "recorded_partner_timing" },
 		};
 
+		constexpr layout_row_t run_rows[]{
+		    { "timer_compare" },
+		    { "feature_pb_ghost" },
+		    { "feature_auto_restart", { }, "Restart behind PB pace, auto-restart" },
+		};
+
+		constexpr layout_row_t run_margin_rows[]{
+		    { "auto_restart_margin", { }, "Auto-restart margin" },
+		};
+
+		constexpr layout_row_t session_view_rows[]{
+		    { "feature_funnel_into_portals" },
+		};
+
 		constexpr layout_row_t ehm_rows[]{
 		    { "feature_prevent_ehm" },
-		    { "ehm_slot", advanced },
-		    { "ehm_serial", advanced },
+		    { "ehm_slot" },
+		    { "ehm_serial" },
+		};
+
+		// -- the Full game screen --
+
+		constexpr layout_row_t fullgame_run_rows[]{
+		    { "fullgame_category" },
+		    { "fullgame_start", { }, "Single player start" },
 		};
 
 		// -- Viewsnaps --
@@ -296,6 +304,18 @@ namespace p2sr::settings {
 			return { id, page, label, folded, rows, count };
 		}
 
+		// one on a hidden page: where a player finds its rows, for the search.
+		template < std::size_t count >
+		constexpr layout_section_t elsewhere( const char* id, std::size_t page, const char* label,
+		                                      const layout_row_t ( &rows )[ count ], const char* where ) {
+			return { id, page, label, nullptr, rows, count, where };
+		}
+
+		constexpr const char* in_practice_session{ "In Session settings, from the pause menu in Practice mode" };
+		constexpr const char* in_session{ "In Session settings, from the pause menu" };
+		constexpr const char* on_practice{ "On the Practice screen, and in Session settings from the pause menu" };
+		constexpr const char* on_challenge{ "On the chamber's page in Challenge mode, and in Session settings" };
+
 		// ids are what older code and settings.ini call a section; labels are what the player reads.
 		constexpr layout_section_t sections[]{
 		    section( "Display", video_page, "Display", display_rows ),
@@ -317,8 +337,6 @@ namespace p2sr::settings {
 		    section( indicator_section, hud_page, "Portal indicator", indicator_rows ),
 
 		    section( "Challenge mode timer", challenge_mode_page, "Timer", cm_timer_rows ),
-		    section( "Ghost", challenge_mode_page, "Ghost", ghost_rows ),
-		    section( "Restarts", challenge_mode_page, "Restarts", restart_rows ),
 
 		    section( "Full game timer", fullgame_page, "Timer", fullgame_timer_rows ),
 		    section( "Full game start", fullgame_page, "Where a run starts", fullgame_start_rows,
@@ -327,12 +345,6 @@ namespace p2sr::settings {
 		    section( "Partner", coop_page, "Partner", partner_rows ),
 		    section( "Solo Co-op", coop_page, "Solo Co-op", solo_coop_rows ),
 		    section( "Chat", coop_page, "Chat", chat_rows ),
-
-		    section( savestates_section, practice_page, "Savestates and restarts", savestate_rows ),
-		    section( tools_section, practice_page, "Tools", tool_rows ),
-		    section( takeover_section, practice_page, "Takeover", takeover_rows ),
-		    section( "Recorded partner", practice_page, "Recorded partner", recorded_partner_rows ),
-		    section( "EHM", practice_page, "Entity handles (EHM)", ehm_rows, "Entity slot, serial" ),
 
 		    section( "Viewsnaps", viewsnaps_page, "Viewsnaps", viewsnap_rows ),
 		    section( "Viewsnap mouse", viewsnaps_page, "Mouse", viewsnap_mouse_rows ),
@@ -355,6 +367,18 @@ namespace p2sr::settings {
 		    section( "Console", general_page, "Console", console_rows, "Client details, filter" ),
 		    section( updates_section, general_page, "Updates", update_rows ),
 		    section( "About", general_page, "About", about_rows ),
+
+		    elsewhere( savestates_section, session_page, "Savestates and restarts", savestate_rows, on_practice ),
+		    elsewhere( tools_section, session_page, "Tools", tool_rows, in_practice_session ),
+		    elsewhere( takeover_section, session_page, "Takeover", takeover_rows, on_practice ),
+		    elsewhere( recorded_partner_section, session_page, "Recorded partner", recorded_partner_rows, on_practice ),
+		    elsewhere( run_section, session_page, "Run", run_rows, on_challenge ),
+		    elsewhere( "Run margin", session_page, "Run", run_margin_rows, in_session ),
+		    elsewhere( "Session view", session_page, "View", session_view_rows, in_session ),
+		    elsewhere( "EHM", session_page, "Entity handles (EHM)", ehm_rows, in_session ),
+
+		    elsewhere( fullgame_run_section, fullgame_screen_page, "Your run", fullgame_run_rows,
+		               "On the Full game screen" ),
 		};
 
 		// a row the layout doesn't name has its own section, "Other" for none.
@@ -427,7 +451,15 @@ namespace p2sr::settings {
 	}
 
 	std::size_t shown_page( const setting_info_t& info ) noexcept {
-		return panel_only( info.m_name ) ? session_page : section_page( shown_section( info ) );
+		// a row of the panel's alone.
+		if( !find_layout_row( info.m_name ) && find_session_row( info.m_name ) )
+			return session_page;
+
+		return section_page( shown_section( info ) );
+	}
+
+	bool off_settings( const setting_info_t& info ) noexcept {
+		return layout_pages[ shown_page( info ) ].m_hidden;
 	}
 
 	bool file_place( void*, const setting_info_t& info, setting_file_place_t& place ) noexcept {

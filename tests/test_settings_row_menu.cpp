@@ -227,8 +227,7 @@ namespace p2sr::tests {
 		}
 
 		// a practice-only feature's tool row and tuning lock in Run
-		// mode with their values kept; each Settings page holding some
-		// gets a note, and Practice unlocks them.
+		// mode with their values kept, and Practice unlocks them.
 		bool test_practice_only_rows( ) {
 			fake_client_t   client;
 			Config          config;
@@ -255,26 +254,15 @@ namespace p2sr::tests {
 			ok = ok && !model.step( timescale, 1.0 ) && config.decimal( timescale ) == 0.5 && !model.toggle( noclip ) &&
 			     model.step( plain, 1.0 );
 
-			// the Practice page says so once, under the first section with such rows.
-			const char* sections[ FeatureSettings::max_practice_sections ]{ };
-			ok = ok && rows.practice_sections( sections, FeatureSettings::max_practice_sections ) == 1;
-			char note[ 160 ]{ };
-			FeatureSettings::heading_state( &rows, tools_section, note, sizeof( note ) );
-			ok        = ok && note[ 0 ] != '\0';
-			note[ 0 ] = '\0';
-			FeatureSettings::heading_state( &rows, "Recorded partner", note, sizeof( note ) );
-			ok = ok && note[ 0 ] == '\0';
-
 			// in Practice mode the rows open up.
 			client.m_mode = run_mode_t::practice;
 			model.rebuild( );
-			char none[ 160 ]{ };
-			FeatureSettings::heading_state( &rows, tools_section, none, sizeof( none ) );
 			ok = ok && !model.locked( timescale ) && !model.locked( wait ) && model.step( timescale, 1.0 ) &&
-			     config.decimal( timescale ) > 0.5 && none[ 0 ] == '\0';
+			     config.decimal( timescale ) > 0.5;
 
 			// a tool that can't be used where the player is (the recorded
 			// partner out of challenge mode): its row alone is locked and says why.
+			char note[ 160 ]{ };
 			client.m_locked = "tool_noclip";
 			ok              = ok && FeatureSettings::row_state( &rows, noclip, note, sizeof( note ) ) &&
 			     text_is( note, "Not here" ) && !model.toggle( noclip ) && !model.locked( wait );
@@ -308,10 +296,10 @@ namespace p2sr::tests {
 			SettingsModel   model( config );
 			model.set_row_state( &FeatureSettings::row_state, &rows );
 			model.set_row_menu( &FeatureSettings::row_menu, &rows );
-			const auto ghost   = config.find( "feature_pb_ghost" );
-			const auto funnel  = config.find( "feature_funnel_into_portals" );
-			const auto rate    = config.find( "feature_partner_view_fps" );
-			const auto restart = config.find( "feature_auto_restart" );
+			const auto ghost  = config.find( "feature_pb_ghost" );
+			const auto funnel = config.find( "feature_funnel_into_portals" );
+			const auto rate   = config.find( "feature_partner_view_fps" );
+			const auto mute   = config.find( "feature_dialogue_mute" );
 			const auto plain =
 			    config.add( { "plain_switch", "client", "Interface", "A switch", "A setting that isn't a feature row.",
 			                  setting_type_t::toggle, 0.0, 0.0, 0.0, nullptr } );
@@ -328,8 +316,8 @@ namespace p2sr::tests {
 			     model.offers( config.find( FeatureSettings::places_setting ) ) == 0;
 
 			// the row shows its first place, then how many more.
-			ok = ok && rows.set_places( restart, one_place( only_in::coop | only_in::orange, 1.0 ) ) &&
-			     text_is( row_tag( model, restart ).c_str( ), "Coop \xC2\xB7 Orange: On" );
+			ok = ok && rows.set_places( mute, one_place( only_in::coop | only_in::orange, 1.0 ) ) &&
+			     text_is( row_tag( model, mute ).c_str( ), "Coop \xC2\xB7 Orange: On" );
 			ok = ok &&
 			     rows.set_places( rate, { exception_t{ { only_in::challenge_mode, {} }, 60.0 },
 			                              exception_t{ { only_in::coop, {} }, 30.0 },

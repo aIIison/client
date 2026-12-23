@@ -200,11 +200,6 @@ namespace p2sr::settings {
 		// a practice_only feature's setting, in Run mode: locked.
 		bool practice_locked( setting_id_t setting ) const;
 
-		// the first section of each Settings page (not the Session settings panel's) with a practice_only feature's
-		// settings, at most capacity of them: it gets a note and Switch to Practice in Run mode.
-		static constexpr std::size_t max_practice_sections{ 4 };
-		std::size_t                  practice_sections( const char** sections, std::size_t capacity ) const;
-
 		// the player is in Run mode (no mode source: Run).
 		bool run_mode( ) const;
 

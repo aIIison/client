@@ -79,7 +79,7 @@ namespace p2sr::tests {
 		bool test_settings_sections( ) {
 			Config config;
 			add_settings_fixture( config );
-			config.add( { "restart_early", "client", "Restarts", "Restart early", "Restarts behind the PB.",
+			config.add( { "restart_early", "client", "Portal indicator", "Restart early", "Restarts behind the PB.",
 			              setting_type_t::toggle, 0.0, 0.0, 0.0, nullptr } );
 
 			// the client's keys are game binds on Keys & mouse: a
@@ -92,12 +92,11 @@ namespace p2sr::tests {
 
 			const bool pages = pages_outline( model ) ==
 			                   "hud:HUD & crosshair|challenge_mode:Challenge mode|general:General|";
-			const bool first = model.page( ) == 0 && model.select_page( 1 ) && model.selected( ) == 0 &&
-			                   sections_outline( model ) == "0:Timer|1:Restarts|" &&
-			                   settings_outline( model ) ==
-			                       "0:Timer|2:Show the timer|2:Decimal places|0:Restarts|2:Restart early|";
+			const bool first = model.page( ) == 0 && model.selected( ) == 0 &&
+			                   sections_outline( model ) == "0:HUD|1:Portal indicator|" &&
+			                   settings_outline( model ) == "0:HUD|2:HUD scale|0:Portal indicator|2:Restart early|";
 			const bool anchor = model.rows( )[ 0 ].m_anchor == 0 && model.rows( )[ 1 ].m_anchor == -1 &&
-			                    model.rows( )[ 3 ].m_anchor == 1 && model.sections( )[ 1 ].m_row == 3;
+			                    model.rows( )[ 2 ].m_anchor == 1 && model.sections( )[ 1 ].m_row == 2;
 
 			// a section: highlighted, and the list asked to scroll there smoothly.
 			const std::int32_t serial = model.jump_serial( );
@@ -110,34 +109,35 @@ namespace p2sr::tests {
 			                   !model.spied( 0 ) && !model.spied( 2 ) && model.selected( ) == 0;
 
 			// another page starts at its top at once.
-			const bool hud = model.select_page( 0 ) && model.page( ) == 0 && model.selected( ) == 0 &&
-			                 settings_outline( model ) == "0:HUD|2:HUD scale|" && model.jump_instant( ) &&
-			                 model.jump_section( ) == 0 && model.jump_serial( ) == serial + 2;
-			const bool out = !model.select_page( 3 ) && model.page( ) == 0;
+			const bool timer = model.select_page( 1 ) && model.page( ) == 1 && model.selected( ) == 0 &&
+			                   settings_outline( model ) == "0:Timer|2:Show the timer|2:Decimal places|" &&
+			                   model.jump_instant( ) && model.jump_section( ) == 0 &&
+			                   model.jump_serial( ) == serial + 2;
+			const bool out = !model.select_page( 3 ) && model.page( ) == 1;
 
 			const bool mod = mods_page_lists_mods( config );
 
 			// a new section keeps the page by id and the highlight by name.
-			model.select_page( 1 );
+			model.select_page( 0 );
 			model.select( 1 );
-			config.add( { "timer_extra", "client", "Ghost", "Margin", "A margin.", setting_type_t::toggle, 0.0, 0.0,
+			config.add( { "timer_extra", "client", "Crosshair", "Margin", "A margin.", setting_type_t::toggle, 0.0, 0.0,
 			              0.0, nullptr } );
 			model.rebuild( );
-			const bool kept = model.page( ) == 1 && model.selected( ) == 2 &&
-			                  sections_outline( model ) == "0:Timer|1:Ghost|2:Restarts|" &&
+			const bool kept = model.page( ) == 0 && model.selected( ) == 2 &&
+			                  sections_outline( model ) == "0:HUD|1:Crosshair|2:Portal indicator|" &&
 			                  settings_row( model, "Margin" ) && !settings_row( model, "Restart" );
 
 			// a setting found elsewhere: its page at once, its section, its row kept in view.
-			const setting_id_t scale    = config.find( "hud_scale" );
-			const bool         revealed = model.reveal( scale ) && model.page( ) == 0 && model.selected( ) == 0 &&
-			                      model.jump_instant( ) && settings_row( model, "HUD scale" ) &&
-			                      model.jump_row( ) == settings_row( model, "HUD scale" )->m_index &&
-			                      model.reveal( config.find( "restart_early" ) ) && model.page( ) == 1 &&
-			                      model.selected( ) == 2 && model.reveal( config.find( "timer_digits" ) ) &&
+			const setting_id_t digits   = config.find( "timer_digits" );
+			const bool         revealed = model.reveal( digits ) && model.page( ) == 1 && model.selected( ) == 0 &&
+			                      model.jump_instant( ) && settings_row( model, "Decimal places" ) &&
+			                      model.jump_row( ) == settings_row( model, "Decimal places" )->m_index &&
+			                      model.reveal( config.find( "restart_early" ) ) && model.page( ) == 0 &&
+			                      model.selected( ) == 2 && model.reveal( config.find( "hud_scale" ) ) &&
 			                      model.selected( ) == 0 && !model.jump_instant( ) &&
 			                      !model.reveal( config.find( "restart_key" ) );
 
-			return pages && first && anchor && picked && spied && hud && mod && out && kept && revealed;
+			return pages && first && anchor && picked && spied && timer && mod && out && kept && revealed;
 		}
 
 		// a row the layout names shows in its section there, any other in its own; a section the layout doesn't know
@@ -153,8 +153,14 @@ namespace p2sr::tests {
 			                     0.0,
 			                     0.0,
 			                     nullptr };
-			const bool     named = settings::shown_section( info ) == std::string( "Ghost" ) &&
-			                   settings::shown_page( info ) == settings::challenge_mode_page;
+			const bool     panel_row = settings::shown_section( info ) == std::string( settings::run_section ) &&
+			                       settings::shown_page( info ) == settings::session_page &&
+			                       settings::off_settings( info );
+
+			info.m_name      = "feature_cm_timer";
+			const bool named = settings::shown_section( info ) == std::string( "Challenge mode timer" ) &&
+			                   settings::shown_page( info ) == settings::challenge_mode_page &&
+			                   !settings::off_settings( info );
 
 			// one the panel alone has.
 			info.m_name      = "guest_bookmarks";
@@ -174,7 +180,7 @@ namespace p2sr::tests {
 			const bool labels = settings::section_label( "Quality" ) == std::string( "Graphics quality" ) &&
 			                    settings::section_label( "Something new" ) == std::string( "Something new" );
 
-			return named && panel && joined && own && other && labels;
+			return panel_row && named && panel && joined && own && other && labels;
 		}
 
 		// a popup kept on screen: under its button while it fits, else

@@ -8,8 +8,8 @@
 #include <vector>
 
 // the Session settings panel's rows, in sections that show only where they apply. a row that isn't kept is a
-// stand-in value (Config::set_override) until the game restarts; a kept one is saved like any other. a row the layout
-// names (settings_layout.h) is on its page of Settings too.
+// stand-in value (Config::set_override) until the game restarts; a kept one is saved like any other. a row on one
+// of Settings' own pages (settings_layout.h) is there too.
 namespace p2sr::settings {
 	// where a section or a row shows, as bits that must all hold; none
 	// means everywhere.
@@ -53,21 +53,20 @@ namespace p2sr::settings {
 
 	// the sections something else puts a button on, or looks for.
 	inline constexpr const char* loops_section{ "Loops" };
-	inline constexpr const char* run_section{ "Run" };
 	inline constexpr const char* coop_section{ "Coop" };
 
-	// the panel's sections, in its order: Practice mode's first, as on the Practice page, then every mode's.
+	// the panel's sections, in its order: Practice mode's first, then every mode's.
 	inline constexpr session_section_t session_sections[]{
 	    { savestates_section, session_when::practice },
 	    { tools_section, session_when::practice },
 	    { takeover_section, session_when::practice },
 	    { loops_section, session_when::practice },
-	    { "Recorded partner", session_when::practice | session_when::coop_chamber },
+	    { recorded_partner_section, session_when::practice | session_when::coop_chamber },
 	    { run_section, session_when::always },
 	    { "Viewsnaps", session_when::always },
 	    { "View", session_when::always },
 	    { coop_section, session_when::coop },
-	    { "EHM", session_when::practice, "Prevent EHM, entity slot, serial" },
+	    { "EHM", session_when::always, "Prevent EHM. In Practice also an entity slot and its serial" },
 	};
 
 	// one row of the panel, by its setting's name.
@@ -116,9 +115,9 @@ namespace p2sr::settings {
 	    { "split_loop_end", loops_section, true },
 	    { "tool_loop_bookmarks", loops_section, false },
 
-	    { "tool_recorded_partner", "Recorded partner", false },
-	    { "recorded_partner_robot", "Recorded partner", true },
-	    { "recorded_partner_timing", "Recorded partner", true },
+	    { "tool_recorded_partner", recorded_partner_section, false },
+	    { "recorded_partner_robot", recorded_partner_section, true },
+	    { "recorded_partner_timing", recorded_partner_section, true },
 
 	    { "timer_compare", run_section, true },  // timer::compare_setting
 	    { "feature_pb_ghost", run_section, true },
@@ -149,8 +148,8 @@ namespace p2sr::settings {
 	    { "feature_load_delay", coop_section, false },
 
 	    { "feature_prevent_ehm", "EHM", false },
-	    { "ehm_slot", "EHM", false },
-	    { "ehm_serial", "EHM", false },
+	    { "ehm_slot", "EHM", false, session_when::practice },
+	    { "ehm_serial", "EHM", false, session_when::practice },
 	};
 
 	// the panel's row for a setting's name; null for one that isn't on it.
@@ -162,9 +161,6 @@ namespace p2sr::settings {
 	// a row the lists leave out: the retired settings that kept srconfigs' route
 	// choices, which Viewsnaps reads once into its picks (viewsnaps.h).
 	bool hidden_row( const char* name ) noexcept;
-
-	// a row only the panel shows: on it, and on no page of Settings (settings_layout.h).
-	bool panel_only( const char* name ) noexcept;
 
 	// the panel's section by its name; null for none.
 	const session_section_t* find_session_section( const char* name ) noexcept;

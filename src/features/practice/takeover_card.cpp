@@ -2,34 +2,16 @@
 
 #include "callback.h"
 #include "display_format.h"
-#include "elements/number_steps.h"
 #include "find_or_add.h"
 #include "screen_input.h"
-#include "settings/row_steps.h"
-#include "settings/setting_binds.h"
 #include "takeover/takeover.h"
 #include "text.h"
 
-#include <algorithm>
 #include <cstring>
 
 namespace p2sr::practice {
 	namespace {
-		using row_t = TakeoverCard::row_t;
-
 		constexpr const char* needs_challenge{ "A takeover needs challenge mode." };
-
-		// as the p2sr-dropdown and p2sr-number-field templates read them.
-		const ui_field_t row_fields[]{
-		    { "id", ui_value_t::integer, offsetof( row_t, m_id ), 0 },
-		    { "value", ui_value_t::text, offsetof( row_t, m_value ), sizeof( row_t::m_value ) },
-		    { "number", ui_value_t::decimal, offsetof( row_t, m_number ), 0 },
-		    { "minimum", ui_value_t::decimal, offsetof( row_t, m_minimum ), 0 },
-		    { "maximum", ui_value_t::decimal, offsetof( row_t, m_maximum ), 0 },
-		    { "along", ui_value_t::decimal, offsetof( row_t, m_along ), 0 },
-		    { "slider", ui_value_t::toggle, offsetof( row_t, m_slider ), 0 },
-		    { "locked", ui_value_t::toggle, offsetof( row_t, m_locked ), 0 },
-		};
 	}
 
 	const char* takeover_demo_text( const takeover_run_t& run ) noexcept {
@@ -53,6 +35,7 @@ namespace p2sr::practice {
 		m_sources = sources;
 		m_model   = invalid_model;
 		m_map     = nullptr;
+		m_lead_in.follow( m_sources.m_config, takeover::lead_in_setting, lead_in_row );
 
 		if( !m_sources.m_config )
 			return;
@@ -83,9 +66,8 @@ namespace p2sr::practice {
 		bind.value( "takeover_state", m_state );
 		bind.value( "takeover_demo", m_demo );
 
-		// the point and the lead-in, a list of one row each: the theme's templates want one.
-		bind.list( "takeover_points", row_fields, &m_point, m_row_count );
-		bind.list( "takeover_lead_ins", row_fields, &m_lead_in, m_row_count );
+		bind_card_row( bind, "takeover_points", m_point );
+		bind_card_row( bind, "takeover_lead_ins", m_lead_in.row( ) );
 
 		Dropdown::source_t points{ };
 		points.m_fill    = member_callback< &TakeoverCard::fill_points >;
@@ -102,11 +84,6 @@ namespace p2sr::practice {
 		bind.event< &TakeoverCard::pick_start >( "start_at" );
 		bind.event< &TakeoverCard::pick_run >( "takeover_compare" );
 		bind.event< &TakeoverCard::retry >( "takeover_retry" );
-
-		// the lead-in's, named as its template names them.
-		bind.event< &TakeoverCard::type_lead_in >( "set" );
-		bind.event< &TakeoverCard::press_lead_in >( "step" );
-		bind.event< &TakeoverCard::slide_lead_in >( "slide" );
 	}
 
 	void TakeoverCard::toast( const char* text ) {
@@ -181,25 +158,10 @@ namespace p2sr::practice {
 		if( !config )
 			return;
 
-		m_point_setting   = config->find( takeover::point_setting );
-		m_lead_in_setting = config->find( takeover::lead_in_setting );
-
+		m_lead_in.read( );
+		m_point_setting = config->find( takeover::point_setting );
 		if( const setting_info_t* info = point_info( ) )
 			copy_text( m_point.m_value, info->m_choices[ point_index( ) ].m_label );
-
-		const setting_info_t* info = config->info( m_lead_in_setting );
-		if( !info )
-			return;
-
-		const double seconds = config->decimal( m_lead_in_setting );
-
-		copy_text( m_lead_in.m_value, settings::value_text( seconds ).c_str( ) );
-		m_lead_in.m_slider  = true;
-		m_lead_in.m_number  = static_cast< float >( seconds );
-		m_lead_in.m_minimum = static_cast< float >( info->m_minimum );
-		m_lead_in.m_maximum = static_cast< float >( info->m_maximum );
-		m_lead_in.m_along   = static_cast< float >( slider_place(
-            seconds, settings::row_steps( takeover::lead_in_setting ), info->m_minimum, info->m_maximum ) );
 	}
 
 	void TakeoverCard::refresh( ) {
@@ -358,41 +320,15 @@ namespace p2sr::practice {
 
 	// -- the lead-in --
 
-	void TakeoverCard::set_lead_in( double seconds ) {
-		Config*               config = m_sources.m_config;
-		const setting_info_t* info   = config ? config->info( m_lead_in_setting ) : nullptr;
-		if( !info )
-			return;
-
-		const double kept = std::clamp( seconds, info->m_minimum, info->m_maximum );
-		config->set_decimal( m_lead_in_setting, static_cast< float >( kept ) );
-		build_rows( );
-		publish( );
-	}
-
-	// text that isn't a number changes nothing, and the field shows the value again.
-	void TakeoverCard::type_lead_in( std::int32_t, const char* text ) {
-		double seconds = m_lead_in.m_number;
-		parse_decimal( text, seconds );
-		set_lead_in( seconds );
-	}
-
-	void TakeoverCard::press_lead_in( std::int32_t, control_steps_t steps ) {
-		set_lead_in( step_number( m_lead_in.m_number, steps.m_count, settings::row_steps( takeover::lead_in_setting ),
-		                          m_lead_in.m_minimum, m_lead_in.m_maximum, finest_decimal ) );
-	}
-
-	void TakeoverCard::slide_lead_in( std::int32_t, float place ) {
-		set_lead_in( slider_value( place, settings::row_steps( takeover::lead_in_setting ), m_lead_in.m_minimum,
-		                           m_lead_in.m_maximum, finest_decimal ) );
-	}
-
 	// from the longest back to the shortest.
 	void TakeoverCard::longer_lead_in( ) {
-		if( m_lead_in.m_number >= m_lead_in.m_maximum )
-			set_lead_in( m_lead_in.m_minimum );
+		const card_row_t& row = m_lead_in.row( );
+		if( row.m_number >= row.m_maximum )
+			m_lead_in.set( row.m_minimum );
 		else
-			press_lead_in( 0, { 1.0 } );
+			m_lead_in.press( { 1.0 } );
+
+		publish( );
 	}
 
 	// -- the keyboard --

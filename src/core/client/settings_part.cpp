@@ -10,6 +10,7 @@
 #include "game_state.h"
 #include "hud/crosshair.h"
 #include "loading_part.h"
+#include "menus_part.h"
 #include "recorded_partner/recorded_partner.h"
 #include "run_part.h"
 #include "settings/setting_binds.h"
@@ -224,6 +225,7 @@ namespace p2sr {
 
 		m_settings.set_row_state( &settings::FeatureSettings::row_state, &m_feature_settings );
 		m_settings.set_heading_state( settings_callback< &SettingsPart::heading_note >, m_client );
+		m_settings.set_elsewhere( member_callback< &Client::menus, &MenusPart::open_elsewhere >, m_client );
 
 		// the place editor, where a row's values by place are edited.
 		settings::PlaceEditor::source_t places{ };
@@ -545,7 +547,7 @@ namespace p2sr {
 
 		follow_play( map, started, std::string{ "mode changed to " } + run_mode_name( m_client->mode( ) ) );
 
-		practice_headings( );
+		m_client->run( ).show_takeover_state( );
 		follow_crosshair_lock( );
 	}
 

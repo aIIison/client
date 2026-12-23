@@ -167,6 +167,15 @@
 				<div class="toggle" data-class-on="challenge"><div class="toggle-knob"/></div>
 			</div>
 
+			<div class="setting" data-event-click="toggle_instant_restart()">
+				<div class="setting-text"><span class="setting-label">Instant restarts<span class="kbd">I</span></span><span class="setting-description">Restart puts you back at the start at once</span></div>
+				<div class="toggle" data-class-on="instant_restart"><div class="toggle-knob"/></div>
+			</div>
+			<div class="setting swap" data-class-hidden="!instant_restart">
+				<div class="setting-text"><span class="setting-label">Time before the start</span><span class="setting-description">Seconds you wait at the start after a restart</span></div>
+				<div data-for="row : restart_leads"><template src="p2sr-number-field"/></div>
+			</div>
+
 			<!-- the recorded partner, for coop chambers -->
 			<div class="column partner swap" data-class-hidden="!partner">
 				<span class="eyebrow">Recorded partner</span>

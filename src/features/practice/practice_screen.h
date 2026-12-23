@@ -186,6 +186,12 @@ namespace p2sr::practice {
 			return m_takeover;
 		}
 
+		// instant restarts, the setting the Session settings panel shows too.
+		void set_instant_restart( bool on );
+		bool instant_restart( ) const noexcept {
+			return m_instant_restart;
+		}
+
 		// the Challenge mode switch: maps start in challenge mode while on.
 		// off, coop maps start alone; the start choice comes back with it.
 		void set_challenge( bool challenge );
@@ -223,6 +229,7 @@ namespace p2sr::practice {
 		void build( );
 		void build_choices( );
 		void build_partner( );
+		void read_restart( );
 		void publish( );
 		void remember_map( );
 
@@ -240,6 +247,15 @@ namespace p2sr::practice {
 		void pick_robot( std::int32_t orange );
 		void pick_timing( std::int32_t exact );
 		void toggle_challenge( );
+		void toggle_instant_restart( );
+
+		// the card's number fields, by the row's id.
+		static constexpr std::int32_t restart_lead_row{ 1 };
+		NumberRow&                    number_row( std::int32_t row ) noexcept;
+		void                          type_number( std::int32_t row, const char* text );
+		void                          press_number( std::int32_t row, control_steps_t steps );
+		void                          slide_number( std::int32_t row, float place );
+
 		void edit_triggers( );
 
 		void on_frame( const frame_event_t& event );
@@ -282,6 +298,10 @@ namespace p2sr::practice {
 		screen_badge_t  m_badge;
 		ChamberBackdrop m_backdrop;  // its picture
 		TakeoverCard    m_takeover;
+
+		// its restarts.
+		bool      m_instant_restart{ };
+		NumberRow m_restart_lead;
 
 		// its recorded partner.
 		std::int32_t  m_partner{ };  // 1: the selected map offers one

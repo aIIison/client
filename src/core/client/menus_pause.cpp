@@ -173,7 +173,7 @@ namespace p2sr {
 		if( !m_session_panel.install( sources ) || !m_client->settings( ).add_tool_rows( ) )
 			return false;
 
-		m_client->settings( ).practice_headings( );
+		m_client->run( ).show_takeover_state( );
 		return true;
 	}
 
