@@ -24,6 +24,14 @@ each one still in force, and rewrites or drops the lines of the decisions it rep
 
 ## New entries
 
+### 2026-12-23 · maintainer · A restart is as fast as it can be, and a normal end saves every setting
+**Decision:** "Restart with instant savestates" takes as little time as possible, and what a player changed
+is saved when the game ends normally: Quit, the console's quit, the window's close button or a restart.
+**Means:** closing the client's screens no longer takes seconds (an RmlUi patch), and the client stops and
+saves right after the game's main returns, before the process ends. A crash or a killed process can still lose
+the last changes. `docs/map.md`, "When the game ends", is new, `docs/re/boot.md` has the times, and
+`tests/game/game_restart.ps1` checks both.
+
 ### 2026-12-23 · maintainer · The style rules a script can judge are checked by one
 **Decision:** the readable style stays without further clean-up passes, so whatever a script can judge without
 false alarms fails the check and CI. The rest is left to the author and the reviewer.

@@ -148,4 +148,10 @@ namespace p2sr {
 
 		return true;
 	}
+
+	void stop_core( ) {
+		g_client.shutdown( );
+		g_client.config( ).finish_saves( );
+		early_log( "[p2sr] client stopped: everything is saved" );
+	}
 }

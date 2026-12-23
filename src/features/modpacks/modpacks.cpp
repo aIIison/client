@@ -72,9 +72,12 @@ namespace p2sr::modpacks {
 		if( !m_installed )
 			return;
 
+		m_stop = true;
+
 		if( m_worker.joinable( ) )
 			m_worker.join( );
 
+		m_stop     = false;
 		m_scanning = false;
 
 		// the listeners, and the watch between them.
@@ -393,6 +396,7 @@ namespace p2sr::modpacks {
 		m_job.m_list_only     = !m_enabled;
 		m_job.m_hashes        = m_hashes;
 		m_job.m_approved_list = m_sources.m_approved_list;
+		m_job.m_stop          = &m_stop;
 
 		// what is mounted, and what waits to be: the cache keeps their VPKs.
 		m_job.m_mounted = m_mounted;

@@ -92,7 +92,8 @@ public:
 private:
 	using DataViewList = Vector<DataViewPtr>;
 
-	DataViewList views;
+	// p2sr patch: by element, so that one that leaves finds its own without a walk over all of them.
+	UnorderedMultimap<Element*, DataViewPtr> views;
 
 	DataViewList views_to_add;
 	DataViewList views_to_remove;

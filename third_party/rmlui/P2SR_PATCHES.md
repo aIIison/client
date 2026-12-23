@@ -63,6 +63,16 @@ are made.
 A document that shows makes all its rows at once, so it never draws a list half made: a page opened
 before its rows are all made finishes them on the frame it opens.
 
+## An element that leaves finds its views at once
+
+`Source/Core/DataView.h` and `Source/Core/DataView.cpp`: `DataViews` keeps its views by element.
+As released, `DataViews::OnElementRemove` walks every view of the data model for each element that
+leaves.
+
+Why: the client's pages share a data model and stay loaded, so closing RmlUi walked tens of thousands of
+views for each of tens of thousands of elements. That took 6 to 9 seconds at the end of every game,
+which a restart waited for.
+
 ## A text that keeps its width keeps its layout (#760)
 
 `Source/Core/ElementText.cpp`, `ElementText::SetText`: when a text that is one line, with no

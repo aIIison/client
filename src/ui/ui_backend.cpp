@@ -171,12 +171,8 @@ namespace p2sr {
 	// -- start and stop --
 
 	// at process exit the game may never have shut the client down, and this static goes before the client's own (it
-	// was made later). RmlUi is shut down here, while its own static objects still exist; the render interface no
-	// longer calls into DXVK once DXVK is unloaded.
+	// was made later). RmlUi is shut down here, while its own static objects still exist.
 	UiBackend::~UiBackend( ) {
-		if( m_render )
-			m_render->set_shutting_down( );
-
 		detach( );
 		g_backend_alive.store( false, std::memory_order_release );
 	}
