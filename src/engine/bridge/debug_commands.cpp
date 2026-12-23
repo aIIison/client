@@ -341,6 +341,7 @@ namespace p2sr {
 		if( !bridge )
 			return;
 
+		// where both are; without arguments, that is all.
 		for( std::int32_t number = 0; number < 2; ++number ) {
 			const player_state_t& player = bridge->m_server_players[ number ];
 			console_print( "[p2sr] p2sr_debug_drive: player %d known %d at %.1f %.1f %.1f\n", number,
@@ -352,6 +353,7 @@ namespace p2sr {
 		if( command.ArgC( ) == 1 || !bridge->development_allowed( "p2sr_debug_drive" ) )
 			return;
 
+		// driving one is a cheat.
 		if( !bridge->m_cheats || bridge->m_cheats->GetFloat( ) == 0.0f ) {
 			console_print( "[p2sr] p2sr_debug_drive needs sv_cheats 1\n" );
 			return;
@@ -566,6 +568,7 @@ namespace p2sr {
 		if( !level )
 			return;
 
+		// every event but frame.
 		void* context = &m_debug_events;
 		m_events->add_listener< map_loaded_event_t >( &debug_listener< map_loaded_event_t >, context );
 		m_events->add_listener< level_start_event_t >( &debug_listener< level_start_event_t >, context );

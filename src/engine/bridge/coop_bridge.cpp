@@ -130,6 +130,8 @@ namespace p2sr {
 		const bool  fadeout = m_transition_fadeout.install( cvar, coop_transition_fadeout_command,
 		                                                    &TransitionFadeoutCommand );
 
+		// the resume needs the fadeout and the variable it changes; the video alone is
+		// enough for the transition.
 		m_primary_fullscreen = cvar ? static_cast< const ConVar* >( cvar->FindVar( coop_primary_fullscreen_variable ) )
 		                            : nullptr;
 		if( fadeout && m_primary_fullscreen ) {
@@ -140,6 +142,7 @@ namespace p2sr {
 			m_transition_fadeout.remove( );
 		}
 
+		// say which of the two events are on.
 		if( video )
 			set_hooked( event_t::coop_level_transition );
 		else
@@ -186,6 +189,7 @@ namespace p2sr {
 
 		char command[ 64 ];
 
+		// no name: the player's own setting comes back.
 		if( !name ) {
 			if( !m_second_named )
 				return true;
@@ -200,6 +204,7 @@ namespace p2sr {
 		if( !second_player_name_command( name, command, sizeof( command ) ) )
 			return false;
 
+		// the first name keeps what the player had set.
 		if( !m_second_named ) {
 			m_second_named      = true;
 			m_second_name_saved = m_second_name->GetString( );

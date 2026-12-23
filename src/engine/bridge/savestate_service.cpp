@@ -88,6 +88,7 @@ namespace p2sr {
 		if( m_wait || frame.m_hold )
 			return false;
 
+		// nothing runs any more: save or load.
 		m_pending = false;
 		if( m_op == savestate_op_t::save )
 			result.m_ok = savestates::save( m_slot, frame.m_map, m_outcome );

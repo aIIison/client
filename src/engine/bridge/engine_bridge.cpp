@@ -72,6 +72,7 @@ namespace p2sr {
 		if( m_instance )
 			return false;
 
+		// what the client gives it, and a clean start.
 		m_events         = &events;
 		m_game_state     = &state;
 		m_status         = status;
@@ -81,6 +82,7 @@ namespace p2sr {
 		m_hooks_removed     = false;
 		m_game_thread_ready = false;
 
+		// no event is available until its hook is in; a mode change is the client's own.
 		for( std::size_t index = 0; index < event_count; ++index ) {
 			m_hooked[ index ]       = false;
 			m_guest_source[ index ] = false;
@@ -89,6 +91,7 @@ namespace p2sr {
 				events.set_available( static_cast< event_t >( index ), false );
 		}
 
+		// the watcher waits for the game's modules on its own thread.
 		m_instance = this;
 		m_stop.store( false, std::memory_order_relaxed );
 		set_state( bridge_state_t::waiting );

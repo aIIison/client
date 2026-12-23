@@ -247,6 +247,7 @@ namespace p2sr {
 	}
 
 	void CoopPartnerTracker::frame( coop_role_t role, bool splitscreen, bool present, float now ) noexcept {
+		// another role, or splitscreen on or off: it starts over.
 		if( role != m_role || splitscreen != m_splitscreen ) {
 			m_role          = role;
 			m_splitscreen   = splitscreen;
@@ -358,6 +359,7 @@ namespace p2sr {
 		if( slot >= client_button_slots || index >= client_button_count )
 			return;
 
+		// the key's code, as the engine appends it to a bound command.
 		std::int32_t* keys = m_keys[ slot ][ index ];
 		std::int32_t  code{ };
 		for( const char* digit = key; digit && *digit >= '0' && *digit <= '9' && code < 100000; ++digit )
@@ -378,6 +380,7 @@ namespace p2sr {
 			return;
 		}
 
+		// a press: the button is held by up to two keys.
 		m_seen[ slot ] |= client_buttons[ index ].m_bit;
 
 		if( keys[ 0 ] == code || keys[ 1 ] == code )

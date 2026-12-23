@@ -300,12 +300,14 @@ namespace p2sr {
 		m_original_client_shutdown.store( reinterpret_cast< client_void_fn_t >( *base_client->ShutdownSlot( ) ),
 		                                  std::memory_order_release );
 
+		// at quit the hooks come out.
 		if( m_client_shutdown.install( base_client->ShutdownSlot( ), reinterpret_cast< void* >( &ClientShutdown ) ) )
 			set_hooked( event_t::client_shutdown );
 		else
 			add_problem( "engine bridge: the client's Shutdown couldn't be hooked; hooks stay in at quit and "
 			             "client_shutdown is off" );
 
+		// a level needs both of its hooks: one without the other goes again.
 		m_original_level_init_post_entity.store(
 		    reinterpret_cast< client_void_fn_t >( *base_client->LevelInitPostEntitySlot( ) ),
 		    std::memory_order_release );
@@ -368,6 +370,7 @@ namespace p2sr {
 	}
 
 	void EngineBridge::install_server( ) {
+		// the server's own interfaces.
 		const sdk::InterfaceFactory factory{ m_modules.m_server };
 		auto*                       game_dll    = factory ? factory.get< sdk::IServerGameDLL >( ) : nullptr;
 		auto*                       player_info = factory ? factory.get< sdk::IPlayerInfoManager >( ) : nullptr;
@@ -391,6 +394,7 @@ namespace p2sr {
 
 		set_hooked( event_t::player_spawn );
 
+		// each of the rest reports its own problem and leaves the others on.
 		hook_level_init( *game_dll );
 		hook_entity_inputs( );
 		hook_portal_placement( );
@@ -596,6 +600,7 @@ namespace p2sr {
 		m_accept_input.remove( );
 		m_game_frame.remove( );
 		m_level_init.remove( );
+		// then the engine's, and what the client draws and loads.
 		m_demo_recorder_data.remove( );
 		m_set_signon_state.remove( );
 		m_online_guest.remove( );
@@ -610,6 +615,7 @@ namespace p2sr {
 		remove_save_search_paths( );
 		m_asset_mounts.remove( );
 		m_file_system = nullptr;
+		// the client's own hooks last.
 		m_level_shutdown.remove( );
 		m_level_init_post_entity.remove( );
 		m_client_shutdown.remove( );
@@ -618,6 +624,7 @@ namespace p2sr {
 		set_debug_events( 0 );
 		remove_coop_level_timing( );
 
+		// the console's callbacks and commands.
 		if( m_variable_callback && m_interfaces.cvar( ) )
 			m_interfaces.cvar( )->RemoveGlobalChangeCallback( &VariableChanged );
 
@@ -629,6 +636,7 @@ namespace p2sr {
 		m_console_capture.remove( );
 		m_commands.disconnect( );
 		m_interfaces.disconnect( );
+		// nothing of the game's is used from here on.
 		m_engine_client   = nullptr;
 		m_material_system = nullptr;
 		m_server_globals  = nullptr;

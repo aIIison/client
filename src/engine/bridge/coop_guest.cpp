@@ -64,6 +64,7 @@ namespace p2sr {
 		const sdk::ClientClass* classes     = base_client ? base_client->GetAllClasses( ) : nullptr;
 		fields                              = client_fields_t{ };
 
+		// a player: the numbers of the level, where they are and where they look.
 		if( const sdk::ClientClass* player = find_client_class( classes, "CPortal_Player" ) ) {
 			fields.m_seconds_taken  = recv_prop_offset( player->m_pRecvTable, "m_StatsThisLevel.fNumSecondsTaken" );
 			fields.m_portals_placed = recv_prop_offset( player->m_pRecvTable, "m_StatsThisLevel.iNumPortalsPlaced" );
@@ -78,6 +79,7 @@ namespace p2sr {
 			fields.m_view_offset    = recv_prop_offset( player->m_pRecvTable, "m_vecViewOffset[0]" );
 		}
 
+		// their gun: what it can fire and where its portals are.
 		fields.m_portalgun = find_client_class( classes, "CWeaponPortalgun" );
 		if( fields.m_portalgun ) {
 			fields.m_can_fire_blue   = recv_prop_offset( fields.m_portalgun->m_pRecvTable, "m_bCanFirePortal1" );
@@ -86,12 +88,14 @@ namespace p2sr {
 			fields.m_orange_portal   = recv_prop_offset( fields.m_portalgun->m_pRecvTable, "m_vecOrangePortalPos" );
 		}
 
+		// a prop's looks.
 		fields.m_base_animating = find_client_class( classes, "CBaseAnimating" );
 		if( fields.m_base_animating ) {
 			fields.m_skin        = recv_prop_offset( fields.m_base_animating->m_pRecvTable, "m_nSkin" );
 			fields.m_model_index = recv_prop_offset( fields.m_base_animating->m_pRecvTable, "m_nModelIndex" );
 		}
 
+		// a portal itself.
 		fields.m_portal = find_client_class( classes, "CProp_Portal" );
 		if( fields.m_portal ) {
 			fields.m_portal_origin    = recv_prop_offset( fields.m_portal->m_pRecvTable, "m_ptOrigin" );

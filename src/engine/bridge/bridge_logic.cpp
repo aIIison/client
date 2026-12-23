@@ -383,6 +383,7 @@ namespace p2sr {
 
 		const std::size_t length = std::strlen( name );
 
+		// asked before: the answer is kept, a missing field's too.
 		for( std::size_t index = 0; index < m_used; ++index ) {
 			const slot_t& slot = m_slots[ index ];
 			if( slot.m_map == map && std::strcmp( slot.m_name, name ) == 0 ) {
@@ -410,6 +411,7 @@ namespace p2sr {
 			}
 		}
 
+		// keep it for the next time; a full table still answers.
 		if( m_used < capacity && length < sizeof( slot_t::m_name ) ) {
 			slot_t& slot = m_slots[ m_used++ ];
 			slot.m_map   = map;
