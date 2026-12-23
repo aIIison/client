@@ -307,7 +307,8 @@ namespace p2sr::os {
 			m_x11.m_flush( m_sdl_display );
 		}
 
-		// takes the mouse from SDL, or gives it back. the one that stops comes first, so no report counts twice.
+		// takes the mouse from SDL, or gives it back. the one that stops comes first: a report on its way is
+		// rather missed than counted twice.
 		void hold( bool holds ) noexcept {
 			if( holds ) {
 				set_sdl_hears( false );

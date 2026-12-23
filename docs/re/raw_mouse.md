@@ -281,8 +281,10 @@ What the client does (`src/os/raw_input_linux.cpp`):
   mouse of some virtual machines), stays with SDL.
 - After each `PollInputState` the sums go into the launcher's own (`CSDLMgr` `+0x24`, `+0x28`), where the
   pump would have put them. The scale, the zeroing and the count divider's read stay the game's.
-- At the moment the mouse changes hands, a report on its way may be missed or count twice. The game
-  drops its first read after it takes the mouse anyway.
+- At the moment the mouse changes hands, a report on its way may be missed or, less likely, count
+  twice. The game drops its first read after it takes the mouse anyway.
+- A savestate stops the thread as it stops every other. Loading one while reports came worked 12 times in
+  a row, and the game read every count sent after it.
 - The libraries are the ones SDL has loaded. Their few structs are declared in the file, so a build
   needs no X headers.
 
