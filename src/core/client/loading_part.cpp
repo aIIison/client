@@ -6,6 +6,7 @@
 #include "display_format.h"
 #include "feature_table.h"
 #include "game_part.h"
+#include "loading/instant_launch.h"
 #include "menus_part.h"
 #include "restart_cover.h"
 #include "run_part.h"
@@ -267,8 +268,8 @@ namespace p2sr {
 	// -- instant savestates --
 
 	// the engine's memory has to be in the arena from its first allocation, so the hooks go in before the game is
-	// loaded, or not at all. only in a start that asked for them (Practice mode's restart): a session with them is
-	// never legal.
+	// loaded, or not at all. only in a start that asked for them (Practice mode's restart, or the boot step's question
+	// after one): a session with them is never legal.
 	void LoadingPart::install_instant_savestates( ) {
 		// the tests' clients run in a process that never loads the game.
 		if( m_client != &g_client ) {
@@ -283,6 +284,11 @@ namespace p2sr {
 
 		// anything it hooked stays for the session, even after a failure.
 		m_instant_session = m_instant_start && savestates::early_state( ).m_attempted;
+
+		// the next start through the boot step asks after a game with them, and only then.
+		if( !game_restart::mark_instant( m_client->user_data( ), m_instant_session ) )
+			early_log( "[p2sr] instant savestates: the next start can't know this one's: the user data folder couldn't "
+			           "be written" );
 
 		if( installed || !m_instant_start )
 			return;

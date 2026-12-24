@@ -2,6 +2,7 @@
 
 #include "client.h"
 #include "clock.h"
+#include "loading/instant_launch.h"
 #include "loading/resume.h"
 #include "os.h"
 #include "test_mode.h"
@@ -22,7 +23,7 @@ namespace p2sr {
 			return folder;
 		}
 
-		// -- with instant savestates, or without --
+		// -- what a restart or the boot step chose for this start --
 
 		// a restart from the game: its resume file, read once, before the client decides on instant savestates.
 		bool take_resume( const std::string& user_data, game_restart::resume_t& resume ) {
@@ -36,15 +37,13 @@ namespace p2sr {
 			return true;
 		}
 
-		// a test run may ask for them (scripts/lib/game_process.ps1). taken out of the environment, so the game a
-		// restart starts doesn't have it too.
-		bool test_asks_for_instant( const std::string& test_script ) {
-			constexpr const char* variable{ "P2SR_TEST_INSTANT_SAVESTATES" };
+		// the boot step's answer, which only it gives: taken out of the environment, so a restart's new boot step
+		// speaks anew.
+		bool take_instant_answer( ) {
+			const bool asked = os::environment_variable( game_restart::instant_variable ) == "1";
+			os::set_environment_variable( game_restart::instant_variable, "" );
 
-			const bool asked = os::environment_variable( variable ) == "1";
-			os::set_environment_variable( variable, "" );
-
-			return asked && !test_script.empty( );
+			return asked;
 		}
 
 		// -- the tests --
@@ -112,12 +111,12 @@ namespace p2sr {
 		use_user_data( options );
 		const std::string user_data = user_data_in_use( );
 
-		// only a restart brings instant savestates, or a test: every other start is for runs.
+		// with instant savestates or without: a restart's choice, else the boot step's answer.
 		game_restart::resume_t resume;
 		const bool             resumed = take_resume( user_data, resume );
-		const bool             tested  = test_asks_for_instant( options.m_test_script );
+		const bool             asked   = take_instant_answer( );
 
-		g_client.start_instant( resumed ? resume.m_instant : tested );
+		g_client.start_instant( resumed ? resume.m_instant : asked );
 
 		// a test run's restart names the script the new start runs.
 		std::string test_script = options.m_test_script;

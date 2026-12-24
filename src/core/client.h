@@ -192,7 +192,8 @@ namespace p2sr {
 		// the player was. call it before startup.
 		void resume_after_restart( const game_restart::resume_t& resume );
 
-		// whether this start has instant savestates: the resume file says, or a test. call it before startup.
+		// whether this start has instant savestates: the resume file's, else the boot step's answer. call it before
+		// startup.
 		void start_instant( bool instant ) noexcept;
 
 		// how this start was asked for, and where its files are.

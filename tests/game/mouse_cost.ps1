@@ -31,7 +31,7 @@ $lines = @()
 $ended = $false
 try {
     $started = Start-BackgroundGame -GameRoot $Game -Boot (Join-Path $Build 'p2sr') -Job "mouse-$($id.Substring(0, 8))" -HoldMouse `
-        -Environment @{ LD_PRELOAD = (Join-Path $Build 'mouse_feed.so'); P2SR_MOUSE_FEED = $result } `
+        -Environment @{ LD_PRELOAD = (Join-Path $Build 'mouse_feed.so'); P2SR_MOUSE_FEED = $result; P2SR_INSTANT_ANSWER = 'without' } `
         -ArgumentList @('-p2sr_data', $data, '-p2sr_test', (Join-Path $PSScriptRoot 'mouse_cost.cfg'))
     try {
         $deadline = (Get-Date).AddSeconds(400)

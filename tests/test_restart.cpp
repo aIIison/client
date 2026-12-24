@@ -3,6 +3,7 @@
 #include "fullgame/fullgame.h"
 #include "config_file.h"
 #include "files.h"
+#include "loading/instant_launch.h"
 #include "loading/resume.h"
 #include "run/restart.h"
 #include "test_support.h"
@@ -799,10 +800,26 @@ namespace p2sr::tests {
 			       std::strstr( game_restart::plan( at ).m_note, "Split screen" ) != nullptr;
 		}
 
+		// what the launch dialog answers, and how often it was shown.
+		int                    asked;
+		game_restart::answer_t answer;
+
+		game_restart::answer_t ask_player( ) {
+			++asked;
+
+			return answer;
+		}
+
+		game_restart::launch_choice_t choose( const std::string& folder, bool test_mode, const char* test_answer,
+		                                      game_restart::answer_t given ) {
+			answer = given;
+
+			return game_restart::choose_at_boot( folder, test_mode, test_answer, ask_player );
+		}
+
 		// an old config file's instant_savestates line goes at the next save, while a mod's line stays.
-		bool test_old_setting_dropped( ) {
-			const TempFolder  temp{ "instant_setting" };
-			const std::string folder = temp.path( );
+		bool old_setting_dropped( const char* folder_path ) {
+			const std::string folder = folder_path;
 
 			if( !write_file( folder + "/" + config_file_name,
 			                 "version = 2\ninstant_savestates = 1\nmod.speedometer.size = 2\n" ) )
@@ -811,7 +828,7 @@ namespace p2sr::tests {
 			{
 				Config config;
 
-				if( !config.load( folder.c_str( ) ) || config.find( "instant_savestates" ) != invalid_setting ||
+				if( !config.load( folder_path ) || config.find( "instant_savestates" ) != invalid_setting ||
 				    !config.save( ) )
 					return false;
 			}
@@ -823,11 +840,73 @@ namespace p2sr::tests {
 			       text.find( "mod.speedometer.size = 2" ) != std::string::npos;
 		}
 
+		// after a game without them there is no question; after one with them the player's answer counts for that
+		// start only.
+		bool asks_after_instant_game( const std::string& folder ) {
+			// without them.
+			asked                                     = 0;
+			const game_restart::launch_choice_t quiet = choose( folder, false, "", game_restart::answer_t::with );
+
+			if( quiet.m_instant || quiet.m_asked || asked != 0 || game_restart::ran_with_instant( folder ) )
+				return false;
+
+			// with them.
+			if( !game_restart::mark_instant( folder, true ) || !game_restart::ran_with_instant( folder ) )
+				return false;
+
+			const game_restart::launch_choice_t with    = choose( folder, false, "", game_restart::answer_t::with );
+			const game_restart::launch_choice_t without = choose( folder, false, "", game_restart::answer_t::without );
+			const game_restart::launch_choice_t none = choose( folder, false, "", game_restart::answer_t::unavailable );
+
+			return with.m_instant && with.m_asked && !without.m_instant && without.m_asked && !none.m_instant &&
+			       none.m_asked && asked == 3 && game_restart::ran_with_instant( folder );
+		}
+
+		// a test run's answer stands in for the dialog, and only in a test run.
+		bool test_answer_stands_in( const std::string& folder ) {
+			asked = 0;
+
+			const game_restart::launch_choice_t test  = choose( folder, true, "with", game_restart::answer_t::without );
+			const game_restart::launch_choice_t plain = choose( folder, false, "with",
+			                                                    game_restart::answer_t::without );
+
+			return test.m_instant && asked == 1 && !plain.m_instant &&
+			       game_restart::parse_answer( "" ) == game_restart::answer_t::unavailable &&
+			       std::strstr( game_restart::question_without, "Start for runs" ) == game_restart::question_without;
+		}
+
+		// a restart's resume file decides, so a restart never asks.
+		bool restart_never_asks( const std::string& folder ) {
+			asked = 0;
+			game_restart::resume_t into{ };
+			into.m_instant = true;
+			into.m_written = 1000;
+
+			// with a resume file waiting.
+			if( !game_restart::put( folder, into ) ||
+			    choose( folder, false, "", game_restart::answer_t::with ).m_asked || asked != 0 )
+				return false;
+
+			// and once it is taken and the game ran without them.
+			return game_restart::take( folder, 1010, into ) && game_restart::mark_instant( folder, false ) &&
+			       !game_restart::ran_with_instant( folder ) &&
+			       !choose( folder, false, "", game_restart::answer_t::with ).m_asked && asked == 0;
+		}
+
+		// instant savestates last one game: no setting, and the next start asks only after a game with them.
+		bool test_instant_launch( ) {
+			const TempFolder  temp{ "instant_launch" };
+			const std::string folder = temp.path( );
+
+			return old_setting_dropped( temp.path( ) ) && asks_after_instant_game( folder ) &&
+			       test_answer_stands_in( folder ) && restart_never_asks( folder );
+		}
+
 		constexpr test_t tests[]{
 		    { "restart behind pace", test_behind_pace },
 		    { "restart resume file", test_resume_file },
 		    { "restart resume plan", test_resume_plan },
-		    { "restart old instant savestates setting", test_old_setting_dropped },
+		    { "restart instant savestates per launch", test_instant_launch },
 		    { "restart requests", test_restart },
 		    { "restart reset plans", test_reset_plans },
 		    { "restart fullgame reset", test_fullgame_reset },
