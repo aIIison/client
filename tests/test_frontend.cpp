@@ -168,7 +168,7 @@ namespace p2sr::tests {
 			static inline sdk::ConCommand open_command{ "leaderboard_open", "", &open };
 			static inline sdk::ConCommand show_command{ "+leaderboard", "", &show };
 
-			static void* P2SR_THISCALL_HOOK Find( void* P2SR_EDX, const char* name ) {
+			static void* __fastcall Find( void*, __edx, const char* name ) {
 				if( std::strcmp( name, "leaderboard_open" ) == 0 )
 					return &open_command;
 
@@ -332,7 +332,7 @@ namespace p2sr::tests {
 
 			static inline sdk::ConCommand command{ "map", "", &map };
 
-			static void* P2SR_THISCALL_HOOK Find( void* P2SR_EDX, const char* name ) {
+			static void* __fastcall Find( void*, __edx, const char* name ) {
 				return std::strcmp( name, "map" ) == 0 ? &command : nullptr;
 			}
 		};
@@ -433,7 +433,7 @@ namespace p2sr::tests {
 
 			static inline sdk::ConCommand command{ "playdemo", "", &playdemo };
 
-			static void* P2SR_THISCALL_HOOK Find( void* P2SR_EDX, const char* name ) {
+			static void* __fastcall Find( void*, __edx, const char* name ) {
 				return std::strcmp( name, "playdemo" ) == 0 ? &command : nullptr;
 			}
 		};
@@ -505,7 +505,7 @@ namespace p2sr::tests {
 
 			static inline sdk::ConCommand command{ "noclip", "", &noclip };
 
-			static void* P2SR_THISCALL_HOOK Find( void* P2SR_EDX, const char* name ) {
+			static void* __fastcall Find( void*, __edx, const char* name ) {
 				return std::strcmp( name, "noclip" ) == 0 ? &command : nullptr;
 			}
 		};
@@ -560,20 +560,20 @@ namespace p2sr::tests {
 			static inline int                               pushed{ };
 			static inline std::vector< input_stack_call_t > calls;
 
-			static void* P2SR_THISCALL_HOOK push( void* P2SR_EDX ) {
+			static void* __fastcall push( void*, __edx ) {
 				calls.push_back( { 8, nullptr, false } );
 				return &pushed;
 			}
 
-			static void P2SR_THISCALL_HOOK enable( void* P2SR_EDX, void* context, bool value ) {
+			static void __fastcall enable( void*, __edx, void* context, bool value ) {
 				calls.push_back( { 10, context, value } );
 			}
 
-			static void P2SR_THISCALL_HOOK cursor_visible( void* P2SR_EDX, void* context, bool value ) {
+			static void __fastcall cursor_visible( void*, __edx, void* context, bool value ) {
 				calls.push_back( { 11, context, value } );
 			}
 
-			static void P2SR_THISCALL_HOOK mouse_capture( void* P2SR_EDX, void* context, bool value ) {
+			static void __fastcall mouse_capture( void*, __edx, void* context, bool value ) {
 				calls.push_back( { 13, context, value } );
 			}
 		};
@@ -586,7 +586,7 @@ namespace p2sr::tests {
 			table[ 10 ] = reinterpret_cast< void* >( &input_stack_fake_t::enable );
 			table[ 11 ] = reinterpret_cast< void* >( &input_stack_fake_t::cursor_visible );
 			table[ 13 ] = reinterpret_cast< void* >( &input_stack_fake_t::mouse_capture );
-			input_stack_fake_t stack{ table };
+			input_stack_fake_t stack{ hidden_table( table ) };
 			input_stack_fake_t::calls.clear( );
 
 			// make each call.

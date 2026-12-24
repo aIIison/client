@@ -646,7 +646,7 @@ namespace p2sr::tests {
 				int    m_index;
 			};
 
-			static void P2SR_THISCALL_HOOK ReportVarChanged( void* self P2SR_EDX, void* ) {
+			static void __fastcall ReportVarChanged( void* self, __edx, void* ) {
 				++marked[ static_cast< material_t* >( self )->m_index ];
 				log += 'm';
 			}
@@ -654,7 +654,7 @@ namespace p2sr::tests {
 			static inline void*      material_vmt[ 88 ]{ };
 			static inline material_t materials[ 3 ]{ { material_vmt, 0 }, { material_vmt, 1 }, { material_vmt, 2 } };
 
-			static void P2SR_THISCALL_HOOK ReloadFiles( void* P2SR_EDX, void* list ) {
+			static void __fastcall ReloadFiles( void*, __edx, void* list ) {
 				log += 'r';
 
 				for( const char* name :
@@ -664,28 +664,28 @@ namespace p2sr::tests {
 				}
 			}
 
-			static void P2SR_THISCALL_HOOK ReloadTextures( void* P2SR_EDX ) {
+			static void __fastcall ReloadTextures( void*, __edx ) {
 				log += 't';
 			}
 
-			static void P2SR_THISCALL_HOOK ReloadMaterials( void* P2SR_EDX, const char* ) {
+			static void __fastcall ReloadMaterials( void*, __edx, const char* ) {
 				log += 'a';
 			}
 
-			static std::uint16_t P2SR_THISCALL_HOOK First( void* P2SR_EDX ) {
+			static std::uint16_t __fastcall First( void*, __edx ) {
 				log += 'w';
 				return 0;
 			}
 
-			static std::uint16_t P2SR_THISCALL_HOOK Next( void* P2SR_EDX, std::uint16_t handle ) {
+			static std::uint16_t __fastcall Next( void*, __edx, std::uint16_t handle ) {
 				return static_cast< std::uint16_t >( handle + 1 );
 			}
 
-			static std::uint16_t P2SR_THISCALL_HOOK Invalid( void* P2SR_EDX ) {
+			static std::uint16_t __fastcall Invalid( void*, __edx ) {
 				return 3;
 			}
 
-			static void* P2SR_THISCALL_HOOK Get( void* P2SR_EDX, std::uint16_t handle ) {
+			static void* __fastcall Get( void*, __edx, std::uint16_t handle ) {
 				return &materials[ handle ];
 			}
 

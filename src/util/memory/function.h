@@ -21,7 +21,7 @@ namespace p2sr {
 
 	template < typename return_t, typename object_t, typename... args_t >
 	struct calling_convention_t< return_t( object_t*, args_t... ) > {
-		using pointer_t = return_t( P2SR_THISCALL* )( object_t*, args_t... );
+		using pointer_t = return_t( __thiscall* )( object_t*, args_t... );
 	};
 
 	template < typename return_t, typename... args_t >
@@ -42,7 +42,7 @@ namespace p2sr {
 
 	template < typename return_t, typename... args_t >
 	struct calling_convention_t< WinApi< return_t( args_t... ) > > {
-		using pointer_t = return_t( P2SR_STDCALL* )( args_t... );
+		using pointer_t = return_t( __stdcall* )( args_t... );
 	};
 
 	// a pointer to a function of the game, for one that other code leads to.

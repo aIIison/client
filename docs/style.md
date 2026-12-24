@@ -9,7 +9,8 @@ changes nothing and fails, as CI does, on:
 - a layout clang-format would change;
 - what `scripts/check_style.py` finds (needs Python): a function over 100 lines, a file over 1000 (a test
   file 1500), a comment over three lines, an issue number in a comment, a lambda with several steps, a
-  `?:` inside another, a function named `is_…` or `has_…`, and our old name for an engine type.
+  `?:` inside another, a function named `is_…` or `has_…`, our old name for an engine type, a forced inline,
+  an `inline` that `constexpr` makes needless, and a header's `constexpr` constant without `inline`.
 
 It needs clang-format 19.1.5 exactly, the one Visual Studio 2022 brings; anywhere else,
 `pip install clang-format==19.1.5`. Reviewers check everything else in this file.
@@ -377,7 +378,13 @@ module can be loaded at. Longer ones are only for code whose bytes also show tha
   (`util/callback.h`), never a lambda with logic in it.
 - Use brace initialization everywhere (`DWORD old_protection{ };`, `return { };`).
   `const` locals by default, and `auto` in moderation (cast results, lambdas, iterators).
-- `inline constexpr` for tables and constants in headers.
+- **`inline`** lets a header define something that many files include. It isn't there for speed.
+  - A function defined in a header outside a class is `inline`. One inside its class, a `constexpr` one and a
+    template need no word.
+  - A constant in a header is `inline constexpr`. In a class it is `static constexpr`, and any other static member
+    with a value is `static inline`.
+  - Nothing is force-inlined: the compiler decides.
+  - `__noinline` only where the code would be wrong without it, with a comment that says why.
 
 ---
 
@@ -415,14 +422,15 @@ P2SR Client targets 32-bit Windows (MSVC) and 32-bit Linux (Clang or GCC, `-m32`
 - **Same exception for renderer types.** `<d3d9.h>` comes from the Windows SDK on Windows and
   from DXVK-native's headers (vendored) on Linux, so D3D9-facing code itself has no `#ifdef`.
 - **Calling conventions** need no thought outside `util/memory/`: `Function`, `Virtual` and `Hook` have the right one, and
-  what the game calls as a free function, such as a console command, is a plain function. Direct3D's methods take
-  `P2SR_STDCALL` from `os/abi.h`, the one place macros are allowed besides build defines. Never write `__thiscall`
-  directly.
+  what the game calls as a free function, such as a console command, is a plain function. Direct3D's methods are
+  `__stdcall`.
+- **Compiler words** have MSVC's names. What MSVC has is written as it is, and the Linux build defines it. What it
+  doesn't have (`__edx`, `__noinline`, `__register_thunk`) is a macro in `os/abi.h`, the one place macros are allowed
+  besides build defines. No `P2SR_` macros for these.
 - **Virtual calls on game objects** go through the `Virtual`s of the class in `src/source_sdk/`: no per-file `fn_t`
   alias, and no `vfunc` or raw slot at a call site.
-- **No MSVC-only constructs outside `os/`.** `__asm`, `__declspec( naked )`, `__forceinline`,
-  SEH and `#pragma comment` each have a per-compiler version in `os/`, or a portable spelling
-  (`P2SR_FORCEINLINE`).
+- **No MSVC-only constructs outside `os/`.** `__asm`, `__declspec( naked )`, SEH and `#pragma comment` each have a
+  per-compiler version in `os/`.
 - **Signatures are per OS.** A declaration has both (above), or says that one OS doesn't have it.
 - **Paths and text.** Use `/` in code; `os/` converts. Strings are UTF-8 internally; the
   Windows layer converts to and from UTF-16 at the API boundary.

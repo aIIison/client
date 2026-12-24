@@ -54,7 +54,7 @@ namespace p2sr::sdk {
 		static inline Function< void( C_BaseEntity* entity, const vector_t& angles ) > SetAbsAngles{ SetAbsOrigin.signature( ).mark( 1 ) };
 
 	private:
-		inline static fields_t m_fields;
+		static inline fields_t m_fields;
 	};
 
 	class C_BaseAnimating : public C_BaseEntity {
@@ -108,8 +108,8 @@ namespace p2sr::sdk {
 		static inline Function< void( C_BaseAnimating* entity, float cycle ) >     SetCycle{ SetAbsOrigin.signature( ).mark( 4 ) };
 
 	private:
-		inline static fields_t           m_fields;
-		inline static const ClientClass* m_class{ };
+		static inline fields_t           m_fields;
+		static inline const ClientClass* m_class{ };
 	};
 
 	class C_BasePlayer : public C_BaseAnimating {
@@ -204,7 +204,7 @@ namespace p2sr::sdk {
 		}
 
 	private:
-		inline static fields_t m_fields;
+		static inline fields_t m_fields;
 	};
 
 	class C_WeaponPortalgun final : public C_BaseAnimating {
@@ -252,8 +252,8 @@ namespace p2sr::sdk {
 		}
 
 	private:
-		inline static fields_t           m_fields;
-		inline static const ClientClass* m_class{ };
+		static inline fields_t           m_fields;
+		static inline const ClientClass* m_class{ };
 	};
 
 	class C_Prop_Portal final : public C_BaseEntity {
@@ -299,8 +299,8 @@ namespace p2sr::sdk {
 		}
 
 	private:
-		inline static fields_t           m_fields;
-		inline static const ClientClass* m_class{ };
+		static inline fields_t           m_fields;
+		static inline const ClientClass* m_class{ };
 	};
 
 }

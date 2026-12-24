@@ -62,7 +62,7 @@ namespace p2sr::hud {
 
 	inline constexpr std::size_t layout_count{ static_cast< std::size_t >( layout_id_t::count ) };
 
-	inline constexpr std::uint32_t layout_bit( layout_id_t layout ) noexcept {
+	constexpr std::uint32_t layout_bit( layout_id_t layout ) noexcept {
 		return 1u << static_cast< std::uint32_t >( layout );
 	}
 

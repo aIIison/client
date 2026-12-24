@@ -193,7 +193,7 @@ namespace p2sr::hud {
 		count
 	};
 
-	inline constexpr std::uint32_t perf_bit( perf_value_t value ) noexcept {
+	constexpr std::uint32_t perf_bit( perf_value_t value ) noexcept {
 		return 1u << static_cast< std::uint32_t >( value );
 	}
 

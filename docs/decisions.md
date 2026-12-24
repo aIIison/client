@@ -24,6 +24,15 @@ each one still in force, and rewrites or drops the lines of the decisions it rep
 
 ## New entries
 
+### 2026-12-24 · maintainer · Compiler words with MSVC's names, and one way to use inline
+**Decision:** the compiler words in the code have MSVC's names. What MSVC has itself (`__thiscall`, `__stdcall`,
+`__fastcall`, `_ReturnAddress`) is written as it is, and only the Linux build defines it. What it doesn't have (`__edx`,
+`__noinline`, `__register_thunk`) is a macro of ours. Nothing is force-inlined, and `inline` is never there for speed.
+**Means:** issue 1831, an approved change of the contract `os/abi.h` ([contracts.md](contracts.md)). It replaces the
+`P2SR_` macros for calling conventions and attributes. The rules are in [style.md](style.md), "Errors and types" and
+"Cross-platform". `scripts/check_style.py` reports a forced inline, an `inline` that `constexpr` makes needless and a
+header's `constexpr` constant without `inline`.
+
 ### 2026-12-24 · maintainer · No line length limit
 **Decision:** a line of code may be as long as it needs. Line breaks go where they help the reader, and the declarations
 of the game's functions and hooks are wide: type and name on one line, the Windows signature above the Linux one.

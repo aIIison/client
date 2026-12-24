@@ -8,16 +8,16 @@
 // the numbers of the toasts in the bottom-right corner (ui_backend_toasts.cpp shows them): how long
 // each stays, how many show at once, and how high the stack sits to clear what is in that corner.
 namespace p2sr::toast_stack {
-	constexpr std::size_t max_shown{ 3 };         // a fourth makes the oldest leave
-	constexpr float       margin_dp{ 40.0f };     // from the right and bottom edges
-	constexpr float       width_dp{ 420.0f };     // the column the stack fills
-	constexpr float       clearance_dp{ 16.0f };  // between the stack and what it clears
+	inline constexpr std::size_t max_shown{ 3 };         // a fourth makes the oldest leave
+	inline constexpr float       margin_dp{ 40.0f };     // from the right and bottom edges
+	inline constexpr float       width_dp{ 420.0f };     // the column the stack fills
+	inline constexpr float       clearance_dp{ 16.0f };  // between the stack and what it clears
 
 	// a toast growing in or folding away, and the stack moving: the theme's medium motion.
-	constexpr float move_seconds{ 0.2f };
+	inline constexpr float move_seconds{ 0.2f };
 
 	// a toast fading out: the theme's .toast transition.
-	constexpr double fade_seconds{ 0.2 };
+	inline constexpr double fade_seconds{ 0.2 };
 
 	// how long a toast stays before it fades: errors longest, so they can be
 	// read, warnings longer than news.

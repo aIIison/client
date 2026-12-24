@@ -34,7 +34,7 @@ Rules that hold for every contract:
 | `data/store.h` | attempts, PBs, splits, sessions, demo index, board cache, mod key/values | data layer (#9), in `data/store.cpp` | timer (#12), demos (#13), CM browser (3.1), attempts (3.2), main menu (#11), leaderboard (#24), mod API (#20) |
 | `ui/ui.h` | screens, data models, toasts, the HUD layer | render + RmlUi (#7), in `ui/ui.cpp` | main menu (#11), HUD (#14), settings (#15), CM browser (3.1), mod API (#20), `ui_sandbox` |
 | `os/os.h` | pages, protection, modules, dynamic loading, paths, threads | 0.6 (#17), in `os/os_windows.cpp` and `os/os_linux.cpp` | `util/memory/`, `engine/`, boot (#6, #19), mod loader (#23), leaderboard (#24), every area that needs the OS |
-| `os/abi.h` | calling conventions, compiler attributes, the register thunk | 0.6 (#17) | every hook and engine call, `util/memory/`, `engine/`, `platform/`, `fixes/`, `frontend/` |
+| `os/abi.h` | calling conventions, compiler words, the register thunk | 0.6 (#17) | every hook and engine call, `util/memory/`, `engine/`, `platform/`, `fixes/`, `frontend/` |
 | `os/http.h` | one blocking HTTP GET for worker threads | 2.10 (#24), in `os/http_windows.cpp` and `os/http_linux.cpp` | leaderboard (#24), later network features |
 
 ---
@@ -378,21 +378,24 @@ Asynchronous use (a queue, a worker, caching) is portable code in the feature th
 
 ## `os/abi.h`
 
-The calling conventions of 32-bit x86 on each OS, the one place macros are allowed besides build
-defines. On Windows the game is built with MSVC; on Linux with GCC, where every function is
-cdecl and a member function takes `this` as its first stack argument, so the conventions expand
-to nothing there.
+The calling conventions of 32-bit x86 on each OS and a few compiler words, the one place macros are allowed
+besides build defines. They have MSVC's names. On Windows the game is built with MSVC, so `__thiscall`,
+`__stdcall` and `__fastcall` are the compiler's own words. On Linux it is built with GCC, where every function is
+cdecl and a member function takes `this` as its first stack argument, so the build defines all three as nothing
+(`p2sr_configure_target` in `CMakeLists.txt`). A target that isn't built that way doesn't compile.
 
-- `P2SR_THISCALL`: an engine member function called through a pointer
-  (`using fn_t = int( P2SR_THISCALL* )( void* self, int )`).
-- `P2SR_STDCALL`: COM (D3D9) and Win32; nothing on Linux, where DXVK-native's COM is cdecl.
-- Free functions, varargs and console callbacks are cdecl, the default on both, so they have no macro.
-- `P2SR_THISCALL_HOOK` and `P2SR_EDX`: a static callback that replaces a member function,
-  written `static int P2SR_THISCALL_HOOK Paint( void* self P2SR_EDX, int mode );`. On MSVC it
-  is `__fastcall` with an unused `edx` argument; on Linux a plain function. Chain to the
-  original through a `P2SR_THISCALL` pointer.
-- `P2SR_FORCEINLINE`, `P2SR_NOINLINE`, `P2SR_NAKED`.
-- `P2SR_REGISTER_THUNK( name, dispatch )` and `os::registers_t`: a naked thunk, written once per
+- `__thiscall`: an engine member function called through a pointer
+  (`using fn_t = int( __thiscall* )( void* self, int )`).
+- `__stdcall`: COM (D3D9) and Win32; nothing on Linux, where DXVK-native's COM is cdecl.
+- Free functions, varargs and console callbacks are cdecl, the default on both, so they need no word.
+- `__fastcall` and `__edx`: a static callback that replaces a member function,
+  written `static int __fastcall Paint( void* self, __edx, int mode );`. On MSVC `__edx` is an unused `void*`, on Linux
+  a type that takes no room among the arguments. Chain to the original through a `__thiscall` pointer. Only the game
+  may call such a function: GCC may inline a call of ours, and as that call has no `__edx`, every argument after `self`
+  then lands one parameter too early. A test that calls one itself hides it from the compiler (`hidden_table` in
+  `tests/fake_object.h`).
+- `__noinline`: a function the compiler must not inline.
+- `__register_thunk( name, dispatch )` and `os::registers_t`: a naked thunk, written once per
   compiler (MSVC `__asm`, GCC/Clang AT&T), for a patched call site with no usable calling
   convention. It saves every general register, aligns the stack for GCC-built code, calls
   `extern "C" void dispatch( os::registers_t* )`, restores the registers (including

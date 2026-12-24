@@ -14,29 +14,29 @@ namespace p2sr::os {
 	// the parts of RAWINPUT the decoding reads, by the Windows SDK's values
 	// (winuser.h), so this header needs no Windows headers.
 	namespace raw_input {
-		constexpr std::uint32_t type_mouse{ 0 };  // RIM_TYPEMOUSE
+		inline constexpr std::uint32_t type_mouse{ 0 };  // RIM_TYPEMOUSE
 
 		// RAWINPUTHEADER is 16 bytes in a 32-bit process, but under WOW64
 		// GetRawInputBuffer writes the 64-bit layout, whose header is 24
 		// (its handle and WPARAM are 8 bytes each). GetRawInputData doesn't.
-		constexpr std::uint32_t header_size{ 16 };
-		constexpr std::uint32_t header_size_wow64{ 24 };
+		inline constexpr std::uint32_t header_size{ 16 };
+		inline constexpr std::uint32_t header_size_wow64{ 24 };
 
-		constexpr std::uint32_t mouse_size{ 24 };  // RAWMOUSE
+		inline constexpr std::uint32_t mouse_size{ 24 };  // RAWMOUSE
 
 		// RAWMOUSE's usButtonFlags.
-		constexpr std::uint16_t left_down{ 0x0001 };
-		constexpr std::uint16_t left_up{ 0x0002 };
-		constexpr std::uint16_t right_down{ 0x0004 };
-		constexpr std::uint16_t right_up{ 0x0008 };
-		constexpr std::uint16_t middle_down{ 0x0010 };
-		constexpr std::uint16_t middle_up{ 0x0020 };
-		constexpr std::uint16_t x1_down{ 0x0040 };
-		constexpr std::uint16_t x1_up{ 0x0080 };
-		constexpr std::uint16_t x2_down{ 0x0100 };
-		constexpr std::uint16_t x2_up{ 0x0200 };
-		constexpr std::uint16_t wheel{ 0x0400 };
-		constexpr std::uint16_t hwheel{ 0x0800 };
+		inline constexpr std::uint16_t left_down{ 0x0001 };
+		inline constexpr std::uint16_t left_up{ 0x0002 };
+		inline constexpr std::uint16_t right_down{ 0x0004 };
+		inline constexpr std::uint16_t right_up{ 0x0008 };
+		inline constexpr std::uint16_t middle_down{ 0x0010 };
+		inline constexpr std::uint16_t middle_up{ 0x0020 };
+		inline constexpr std::uint16_t x1_down{ 0x0040 };
+		inline constexpr std::uint16_t x1_up{ 0x0080 };
+		inline constexpr std::uint16_t x2_down{ 0x0100 };
+		inline constexpr std::uint16_t x2_up{ 0x0200 };
+		inline constexpr std::uint16_t wheel{ 0x0400 };
+		inline constexpr std::uint16_t hwheel{ 0x0800 };
 	}
 
 	// one mouse report, as the game's own WM_INPUT handler reads it: the
@@ -148,35 +148,35 @@ namespace p2sr::os {
 
 	// the legacy messages a mouse report makes, by the Windows SDK's values.
 	namespace legacy_mouse {
-		constexpr std::uint32_t mouse_move{ 0x0200 };  // WM_MOUSEMOVE
-		constexpr std::uint32_t left_down{ 0x0201 };
-		constexpr std::uint32_t left_up{ 0x0202 };
-		constexpr std::uint32_t left_double{ 0x0203 };
-		constexpr std::uint32_t right_down{ 0x0204 };
-		constexpr std::uint32_t right_up{ 0x0205 };
-		constexpr std::uint32_t right_double{ 0x0206 };
-		constexpr std::uint32_t middle_down{ 0x0207 };
-		constexpr std::uint32_t middle_up{ 0x0208 };
-		constexpr std::uint32_t middle_double{ 0x0209 };
-		constexpr std::uint32_t wheel{ 0x020a };  // WM_MOUSEWHEEL
-		constexpr std::uint32_t x_down{ 0x020b };
-		constexpr std::uint32_t x_up{ 0x020c };
-		constexpr std::uint32_t x_double{ 0x020d };
-		constexpr std::uint32_t hwheel{ 0x020e };  // WM_MOUSEHWHEEL
+		inline constexpr std::uint32_t mouse_move{ 0x0200 };  // WM_MOUSEMOVE
+		inline constexpr std::uint32_t left_down{ 0x0201 };
+		inline constexpr std::uint32_t left_up{ 0x0202 };
+		inline constexpr std::uint32_t left_double{ 0x0203 };
+		inline constexpr std::uint32_t right_down{ 0x0204 };
+		inline constexpr std::uint32_t right_up{ 0x0205 };
+		inline constexpr std::uint32_t right_double{ 0x0206 };
+		inline constexpr std::uint32_t middle_down{ 0x0207 };
+		inline constexpr std::uint32_t middle_up{ 0x0208 };
+		inline constexpr std::uint32_t middle_double{ 0x0209 };
+		inline constexpr std::uint32_t wheel{ 0x020a };  // WM_MOUSEWHEEL
+		inline constexpr std::uint32_t x_down{ 0x020b };
+		inline constexpr std::uint32_t x_up{ 0x020c };
+		inline constexpr std::uint32_t x_double{ 0x020d };
+		inline constexpr std::uint32_t hwheel{ 0x020e };  // WM_MOUSEHWHEEL
 
 		// the MK_ flags in their wParam.
-		constexpr std::uint32_t mk_left{ 0x0001 };
-		constexpr std::uint32_t mk_right{ 0x0002 };
-		constexpr std::uint32_t mk_shift{ 0x0004 };
-		constexpr std::uint32_t mk_control{ 0x0008 };
-		constexpr std::uint32_t mk_middle{ 0x0010 };
-		constexpr std::uint32_t mk_x1{ 0x0020 };
-		constexpr std::uint32_t mk_x2{ 0x0040 };
-		constexpr std::uint32_t mk_buttons{ mk_left | mk_right | mk_middle | mk_x1 | mk_x2 };
+		inline constexpr std::uint32_t mk_left{ 0x0001 };
+		inline constexpr std::uint32_t mk_right{ 0x0002 };
+		inline constexpr std::uint32_t mk_shift{ 0x0004 };
+		inline constexpr std::uint32_t mk_control{ 0x0008 };
+		inline constexpr std::uint32_t mk_middle{ 0x0010 };
+		inline constexpr std::uint32_t mk_x1{ 0x0020 };
+		inline constexpr std::uint32_t mk_x2{ 0x0040 };
+		inline constexpr std::uint32_t mk_buttons{ mk_left | mk_right | mk_middle | mk_x1 | mk_x2 };
 
 		// the most messages one report makes: a press and a release of each
 		// of five buttons, and both wheels.
-		constexpr std::size_t max_per_report{ 12 };
+		inline constexpr std::size_t max_per_report{ 12 };
 	}
 
 	// one legacy message: lParam is the cursor (client coordinates for the

@@ -106,6 +106,8 @@ function(p2sr_configure_target target)
     # float math in SSE2, as MSVC does it: x87 keeps extra digits wherever a value stays in a register,
     # so the same formula could round differently from one build to the next.
     target_compile_options(${target} PRIVATE -msse2 -mfpmath=sse)
+    # Linux calls everything as cdecl, so MSVC's words for the other conventions are nothing there (src/os/abi.h).
+    target_compile_definitions(${target} PRIVATE __thiscall= __stdcall= __fastcall=)
     # the game ships its own runtime libraries; ours must never clash with them.
     target_link_options(${target} PRIVATE -static-libstdc++ -static-libgcc)
   endif()

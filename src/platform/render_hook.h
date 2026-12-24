@@ -126,9 +126,9 @@ namespace p2sr {
 		static std::atomic< present_fn_t > m_original_present;
 		static std::atomic< reset_fn_t >   m_original_reset;
 
-		static HRESULT P2SR_STDCALL Present( IDirect3DDevice9* device, const RECT* source, const RECT* destination,
-		                                     HWND window, const RGNDATA* dirty );
-		static HRESULT P2SR_STDCALL Reset( IDirect3DDevice9* device, D3DPRESENT_PARAMETERS* parameters );
+		static HRESULT __stdcall Present( IDirect3DDevice9* device, const RECT* source, const RECT* destination,
+		                                  HWND window, const RGNDATA* dirty );
+		static HRESULT __stdcall Reset( IDirect3DDevice9* device, D3DPRESENT_PARAMETERS* parameters );
 
 		void           watch( );
 		render_state_t look( const portal2_modules_t& modules );

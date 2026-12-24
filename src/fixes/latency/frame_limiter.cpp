@@ -16,7 +16,7 @@ namespace p2sr {
 
 	// the patched site has no ordinary callable ABI, so the per-compiler register thunk (os/abi.h) keeps the displaced
 	// frame's registers and hands them to a normal C++ function.
-	P2SR_REGISTER_THUNK( FrameCompleteHook, p2sr_frame_complete_dispatch )
+	__register_thunk( FrameCompleteHook, p2sr_frame_complete_dispatch )
 
 	extern "C" void p2sr_frame_complete_dispatch( os::registers_t* registers ) {
 		// each compiler has the CEngine in another register there.
