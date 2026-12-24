@@ -221,28 +221,10 @@ namespace p2sr::game {
 			signatures.xref_player_view_models  = 19;
 			signatures.xref_server_entity_list  = 3;
 
-			// send_heavy_entities (docs/re/server_fixes.md): IsInPVS through its look at the PVS info's
-			// second area (+0x1a) and the transmit info's area count (+0x2010). the edict is at +0xc, as on
-			// Windows. the detour moves push ebp; push edi; push esi; push ebx; xor ebx, ebx: 6 bytes.
-			signatures.network_property_in_pvs          = "55 57 56 53 31 DB 83 EC 0C 8B 74 24 20 8B 7C 24 24 66 83 7E 1A 00 8B 87 10 20 00 00 89 C2 0F 85";
-			signatures.network_property_in_pvs_prologue = 6;
-
 			// prevent_ehm and custom_ehm (docs/re/server_fixes.md): the whole OnRemoveEntity up to its two
 			// counters at +0x3001c and +0x30018. the list's entries are as on Windows, and GCC passes the
 			// handle through a pointer (CBaseHandle).
 			signatures.entity_list_on_remove = "53 83 EC 08 8B 44 24 14 8B 5C 24 10 8B 10 8B 52 18 81 FA ? ? ? ? 75 ? 8B 40 24 85 C0 74 ? 83 AB 1C 00 03 00 01 83 AB 18 00 03 00 01";
-
-			// keep_steam_logon (docs/re/server_fixes.md): CSteam3Server's helper up to its switch on the
-			// reason. the detour moves push ebp; push edi; push esi; push ebx; sub esp, 0x2c: 7 bytes.
-			signatures.steam_server_deny             = "55 57 56 53 83 EC 2C 8B 7C 24 40 8B 74 24 44 8B 5C 24 48 8B 6C 24 4C E8 ? ? ? ? 83 F8 02 74 ? 83 3D ? ? ? ? 01 7E ? 83 FB 0E 0F 87";
-			signatures.steam_server_deny_prologue    = 7;
-
-			// CSteam3Client's constructor, from its store of the ClientGameServerDeny_t callback's vtable
-			// up to where it registers it as callback 113 (0x71). Run( param ) is slot 0: GCC keeps
-			// overloads in the order they are declared, MSVC reverses them.
-			signatures.steam_client_deny_callback    = "C7 43 5C ? ? ? ? C7 43 68 00 00 00 00 C7 43 6C 00 00 00 00 C7 43 70 00 00 00 00 85 DB 0F 84 ? ? ? ? 8D 43 5C 83 EC 08 89 5B 68 C7 43 6C ? ? ? ? 6A 71";
-			signatures.xref_steam_client_deny_vtable = 3;
-			signatures.steam_callback_run_slot       = 0;
 
 			// frametime_uncap (docs/re/frametime.md): Host_AccumulateTime at 1x timescale, from the -tools branch's 2.0
 			// ceiling through the floor's comparison and its load to the store of the frame time. both branches jump to

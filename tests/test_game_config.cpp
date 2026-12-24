@@ -147,12 +147,12 @@ namespace p2sr::tests {
 			    reinterpret_cast< void* >( &game_t::game_folder );
 			void** engine_object = engine_table.data( );
 
-			void*  input_table[ 32 ]{ };
-			void** input_object = input_table;
-			input_table[ sdk::IInputSystem::button_code_to_string_slot ] =
-			    reinterpret_cast< void* >( &game_t::key_name );
-			input_table[ sdk::IInputSystem::string_to_button_code_slot ] =
-			    reinterpret_cast< void* >( &game_t::key_code );
+			void*       input_table[ 32 ]{ };
+			void**      input_object = input_table;
+			auto* const input        = reinterpret_cast< sdk::IInputSystem* >( &input_object );
+
+			*( &input->ButtonCodeToString ).m_slot = reinterpret_cast< void* >( &game_t::key_name );
+			*( &input->StringToButtonCode ).m_slot = reinterpret_cast< void* >( &game_t::key_code );
 
 			// the game's folder, with a config.cfg.
 			namespace fs = std::filesystem;
@@ -165,7 +165,7 @@ namespace p2sr::tests {
 			GameConfig config;
 			expect( config.install( reinterpret_cast< sdk::ICvar* >( cvar_object ),
 			                        reinterpret_cast< sdk::IVEngineClient* >( &engine_object ),
-			                        reinterpret_cast< sdk::IInputSystem* >( &input_object ) ) );
+			                        input ) );
 
 			// nothing changed: no write. a change: once it stood still for a look, and once only.
 			expect( !config.write_changes( false ) );

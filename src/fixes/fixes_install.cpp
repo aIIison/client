@@ -245,30 +245,26 @@ namespace p2sr {
 	}
 
 	void Fixes::install_server_fixes( ) {
-		const game::fixes_signatures_t& names         = game::portal2_fixes_signatures( );
-		const bool                      server_ported = names.network_property_in_pvs != nullptr;
+		const game::fixes_signatures_t& names = game::portal2_fixes_signatures( );
 
 		// heavy entities, sent all the time.
-		require( m_heavy_entities.install( m_modules ),
-		         why( server_ported,
-		              "send_heavy_entities: the server's PVS test wasn't found on this build; heavy "
-		              "entities are sent as the game has it",
-		              "send_heavy_entities: not ported to this OS yet" ) );
+		require(
+		    m_heavy_entities.install( ),
+		    "send_heavy_entities: the server's PVS test wasn't found on this build; heavy entities are sent as the "
+		    "game has it" );
 
 		// Steam's failed logon checks.
-		require( m_steam_logon.install( m_modules ),
-		         why( server_ported,
-		              "keep_steam_logon: the engine's Steam deny handlers weren't found on this build; a "
-		              "failed Steam logon check drops the player as the game has it",
-		              "keep_steam_logon: not ported to this OS yet" ) );
+		require( m_steam_logon.install( ),
+		         "keep_steam_logon: the engine's Steam deny handlers weren't found on this build; a failed Steam logon "
+		         "check drops the player as the game has it" );
 
 		// entity slots' serials, which two rows use.
 		const bool serials = m_entity_serials.install( m_modules, m_commands );
-		require( serials, why( server_ported,
+		require( serials, why( names.entity_list_on_remove,
 		                       "prevent_ehm: the server's entity removal wasn't found on this build; entity "
 		                       "serials count as the game has them",
 		                       "prevent_ehm: not ported to this OS yet" ) );
-		require( serials, why( server_ported, "custom_ehm: the server's entity removal wasn't found on this build",
+		require( serials, why( names.entity_list_on_remove, "custom_ehm: the server's entity removal wasn't found on this build",
 		                       "custom_ehm: not ported to this OS yet" ) );
 
 		// the coop partner's respawn and drop.

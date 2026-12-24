@@ -73,13 +73,14 @@ namespace p2sr {
 		if( m_patch.installed( ) )
 			return false;
 
-		// another tool's hook over ours may still call through the trampoline, so then it stays.
-		if( restored )
-			os::free_pages( m_trampoline, m_trampoline_size );
+		// another tool's hook over ours still calls the replacement, which needs the trampoline.
+		if( !restored )
+			return false;
 
+		os::free_pages( m_trampoline, m_trampoline_size );
 		m_trampoline      = nullptr;
 		m_trampoline_size = 0;
 
-		return restored;
+		return true;
 	}
 }

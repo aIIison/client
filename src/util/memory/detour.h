@@ -28,7 +28,7 @@ namespace p2sr {
 		bool install( void* function, std::size_t prologue, void* replacement );
 
 		// restore the function. false when another tool patched it after us: then its bytes stay as they are, and
-		// so does the trampoline.
+		// so does the trampoline, which that tool's hook still reaches through ours.
 		bool remove( );
 
 		bool installed( ) const noexcept {

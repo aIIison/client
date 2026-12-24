@@ -4,7 +4,7 @@
 #include "engine_signatures.h"
 #include "game_profile.h"
 #include "interface_factory.h"
-#include "interfaces/input_system.h"
+#include "inputsystem/input_system.h"
 
 // putting the bridge into the running game, on the game thread, and taking it
 // out again. a part that can't be installed adds its line to p2sr_status and

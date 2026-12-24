@@ -1,10 +1,7 @@
 #pragma once
 
-#include "abi.h"
-#include "detour.h"
-#include "hook.h"
-#include "interfaces/steam.h"
-#include "portal2_context.h"
+#include "engine/steam3.h"
+#include "typed_hook.h"
 
 #include <atomic>
 #include <cstdint>
@@ -33,9 +30,8 @@ namespace p2sr {
 		SteamLogon( const SteamLogon& )            = delete;
 		SteamLogon& operator=( const SteamLogon& ) = delete;
 
-		// hooks both places in the engine. false, changing nothing, when either signature isn't on this OS
-		// or doesn't match.
-		bool install( const portal2_modules_t& modules );
+		// hooks both places in the engine. false, changing nothing, when either isn't found.
+		bool install( );
 		void remove( );
 
 		void set_enabled( bool enabled ) noexcept {
@@ -52,28 +48,18 @@ namespace p2sr {
 		}
 
 	private:
-		// CSteam3Server's helper, which drops a client for a reason, with Steam's text for a kick.
-		using server_deny_fn_t = void( P2SR_THISCALL* )( void* server, void* client, std::int32_t reason,
-		                                                 const char* text );
-
-		// CCallback< CSteam3Client, ClientGameServerDeny_t >::Run( param ).
-		using callback_run_fn_t = void( P2SR_THISCALL* )( void* callback, sdk::ClientGameServerDeny_t* param );
-
-		static void P2SR_THISCALL_HOOK ServerDeny( void* server P2SR_EDX, void* client, std::int32_t reason,
-		                                           const char* text );
-		static void P2SR_THISCALL_HOOK ClientDenyRun( void* callback P2SR_EDX, sdk::ClientGameServerDeny_t* param );
+		// the host drops a client, and the guest's own game hears of it.
+		static void on_drop_denied( sdk::CSteam3Server* server, void* client, std::int32_t reason, const char* text );
+		static void on_client_deny( sdk::CSteam3ClientDenyCallback* callback, sdk::ClientGameServerDeny_t* deny );
 
 		static SteamLogon* m_instance;
 
-		// static: when another tool patched over ours, remove( ) leaves the detour in, and it still needs
-		// the original.
-		static std::atomic< server_deny_fn_t > m_server_original;
+		static inline Hook< void( sdk::CSteam3Server*, void*, std::int32_t, const char* ) >         m_server_deny;
+		static inline Hook< void( sdk::CSteam3ClientDenyCallback*, sdk::ClientGameServerDeny_t* ) > m_client_deny;
 
 		// whether this deny is ignored, which it logs: the row is on and the reason is one to keep.
 		bool keep( std::int32_t reason, const char* where ) noexcept;
 
-		Detour                       m_server_deny;
-		VmtHook                      m_client_deny;
 		std::atomic_bool             m_enabled{ };
 		std::atomic< std::uint32_t > m_kept{ };
 	};
