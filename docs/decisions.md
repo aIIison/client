@@ -24,6 +24,12 @@ each one still in force, and rewrites or drops the lines of the decisions it rep
 
 ## New entries
 
+### 2026-12-24 · maintainer · No CI, builds or tests that can't tell anything new
+**Decision:** agents run CI, builds, tests and game runs only when they could find a problem with the change at hand.
+**Means:** AGENTS.md, step 5, has a table of what each kind of change needs. CI is for hooks, signatures, gameplay,
+build files, code for the other OS and new features; everything else merges with `[skip ci]` after the local checks.
+Widens "Small changes get small checks" of the same day.
+
 ### 2026-12-24 · maintainer · Instruction bytes have names
 **Decision:** the x86 instructions the client writes or looks for are an enum, and code uses its names instead of
 plain hex values.
