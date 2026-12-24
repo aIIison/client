@@ -18,9 +18,15 @@ namespace p2sr {
 		    : m_signature{ module, signature, linux_signature } {
 		}
 
+		// a signature that finds the function in this slot, for a function that no other class's table has.
+		constexpr MethodTable( find_module_fn_t module, const char* signature, linux_signature_t linux_signature,
+		                       int slot ) noexcept
+		    : m_signature{ module, signature, linux_signature }, m_slot{ slot } {
+		}
+
 		// an object that is nothing but its table. looks for the table each time, so only an install asks.
 		const class_t* operator->( ) {
-			m_methods = m_signature.find( ).m_address.template as< void** >( );
+			m_methods = methods( );
 			return reinterpret_cast< const class_t* >( &m_methods );
 		}
 
@@ -29,7 +35,18 @@ namespace p2sr {
 		}
 
 	private:
+		// null when it isn't found.
+		void** methods( ) const {
+			const Address found = m_signature.find( ).m_address;
+			if( m_slot < 0 )
+				return found.as< void** >( );
+
+			void** const entry = m_signature.module( ).unique_slot( found );
+			return entry ? entry - m_slot : nullptr;
+		}
+
 		Signature m_signature;
+		int       m_slot{ -1 };  // of the function the signature finds; -1 when it finds the table itself
 		void**    m_methods{ };
 	};
 

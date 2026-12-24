@@ -2,13 +2,11 @@
 
 #include "address.h"
 #include "engine_signatures.h"
-#include "fixes_signatures.h"
 #include "os.h"
 #include "snapshot_memory.h"
 
 #include <cstdio>
 #include <cstring>
-#include <vector>
 
 namespace p2sr {
 
@@ -102,15 +100,8 @@ namespace p2sr {
 	}
 
 	bool PluginBlock::install( ) {
-		if( m_instance || m_call.installed( ) )
+		if( m_instance || hooked( ) )
 			return false;
-
-		// does this OS have the signatures?
-		const game::fixes_signatures_t& game = game::portal2_fixes_signatures( );
-		if( !game.server_plugin_load_call || !game.server_plugin_load ) {
-			m_problem.store( "its signatures aren't known on this OS yet", std::memory_order_release );
-			return false;
-		}
 
 		m_problem.store( nullptr, std::memory_order_release );
 		m_instance = this;
@@ -134,7 +125,7 @@ namespace p2sr {
 	}
 
 	void PluginBlock::remove( ) {
-		m_call.remove( );
+		m_LoadPlugin.remove( );
 
 		if( m_instance == this )
 			m_instance = nullptr;
@@ -143,7 +134,7 @@ namespace p2sr {
 	void PluginBlock::library_loaded( const char* name, std::uintptr_t base, std::size_t, void* ) {
 		PluginBlock* const instance = m_instance;
 		const char* const  engine   = game::portal2_engine_signatures( ).engine_module;
-		if( !instance || instance->m_call.installed( ) )
+		if( !instance || instance->hooked( ) )
 			return;
 
 		if( !engine || std::strcmp( name, engine ) != 0 )
@@ -153,23 +144,14 @@ namespace p2sr {
 	}
 
 	bool PluginBlock::place( const Module& engine ) {
-		const game::fixes_signatures_t& game = game::portal2_fixes_signatures( );
-
 		// LoadPlugins' one call, which has to go to LoadPlugin.
-		const Address site = engine.find( game.server_plugin_load_call );
-		const Address call = site ? site.add( game.xref_server_plugin_load_call ) : Address{ };
-
-		const Address target = call ? call.call_target( ) : Address{ };
-		if( !site || !engine.matches( target, game.server_plugin_load ) ) {
+		const marked_code_t call = load_plugin_call.find( engine ).mark( 1 );
+		if( !sdk::CServerPlugin::LoadPlugin.signature( ).fits( call.lead( ), engine ) ) {
 			m_problem.store( "the engine's plugin loader wasn't found", std::memory_order_release );
 			return false;
 		}
 
-		// the call is five bytes long.
-		const std::uint8_t*               bytes = call.as< const std::uint8_t* >( );
-		const std::vector< std::uint8_t > expected( bytes, bytes + 5 );
-
-		if( !m_call.install( call.as< void* >( ), expected, reinterpret_cast< void* >( &LoadPlugin ) ) ) {
+		if( !m_LoadPlugin.install_at_call< &LoadPlugin >( call ) ) {
 			m_problem.store( "the engine's plugin loader couldn't be patched", std::memory_order_release );
 			return false;
 		}
@@ -177,7 +159,7 @@ namespace p2sr {
 		return true;
 	}
 
-	bool P2SR_THISCALL_HOOK PluginBlock::LoadPlugin( void* P2SR_EDX, const char* file ) {
+	bool PluginBlock::LoadPlugin( sdk::CServerPlugin*, const char* file ) {
 		// without the block the engine is on its way out, and nothing should load then either.
 		PluginBlock* const instance = m_instance;
 		if( instance )

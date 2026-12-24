@@ -1,5 +1,4 @@
 #include "engine_signatures.h"
-#include "interfaces/material_system.h"
 
 namespace p2sr::game {
 
@@ -92,9 +91,6 @@ namespace p2sr::game {
 			signatures.base_entity_think_slot              = 52;
 			signatures.weapon_set_view_model_slot          = 256;
 			signatures.net_channel_get_msg_handler_slot    = 51;
-			signatures.client_state_command_ack            = 0x49f0;
-			signatures.client_state_last_command_ack       = 0x49e8;
-			signatures.client_state_server_tick            = 0xb8;
 
 			// an online guest: docs/re/savestates_online.md, "Linux". the lists and the sub-channels sit four
 			// bytes earlier than on Windows.
@@ -224,17 +220,7 @@ namespace p2sr::game {
 			signatures.file_system_remove_vpk_file_slot  = 111;
 			signatures.file_system_async_finish_all_slot = 44;
 			signatures.file_system_find_or_add_file_name_slot = 39;
-			signatures.material_system_reload_files_slot = 131;
 			signatures.model_reload_command              = "r_flushlod";
-
-			// the material walk and ReportVarChanged: the same slots as on Windows, since neither
-			// IMaterialSystem nor IMaterial has a virtual destructor before them. InvalidMaterial returns
-			// 0xffffffff here; the walk reads the handles as 16 bits.
-			signatures.material_system_first_material_slot   = 84;
-			signatures.material_system_next_material_slot    = 85;
-			signatures.material_system_invalid_material_slot = 86;
-			signatures.material_system_get_material_slot     = 87;
-			signatures.material_report_var_changed_slot      = 87;
 
 			// the sound reload (docs/re/modpacks.md "Sounds"): engine.so keeps Windows' layouts, but locks the mixer's
 			// mutex inline with pthread_mutex_lock, so the lock comes from libc. a source's CacheUnload is slot 18 and
@@ -294,18 +280,12 @@ namespace p2sr::game {
 			    "soundemittersystem.so scenefilecache.so filesystem_stdio.so localize.so vaudio_miles.so vaudio_speex.so "
 			    "valve_avi.so launcher.so ";
 			signatures.thread_pool_export             = "g_pThreadPool";
-			signatures.thread_pool_start_slot         = 23;
-			signatures.thread_pool_threads_slot       = 7;
-			signatures.thread_pool_idle_threads_slot  = 8;
-			signatures.thread_pool_suspend_slot       = 9;
-			signatures.thread_pool_resume_slot        = 10;
 			signatures.file_system_async_suspend_slot = 47;
 			signatures.file_system_async_resume_slot  = 48;
 			signatures.paint_pool_made                = "A3 ? ? ? ? 83 EC 04 C7 85 ? ? ? ? 03 00 00 00 8D 8D ? ? ? ? C7 85 ? ? ? ? 01 00 00 00 C7 85 ? ? ? ? 00 80 00 00 "
 			                                            "C7 85 ? ? ? ? 00 00 00 00 C6 45 ? 00 8B 10 68 ? ? ? ? 51 50 FF 52 5C A1 ? ? ? ? 83 C4 10 E9";
 			signatures.xref_paint_pool                = 1;
 			signatures.xref_paint_pool_users          = 71;
-			signatures.client_clear_input_slot        = 18;
 			signatures.engine_sound_stop_all_slot     = 9;
 			signatures.engine_type                    = "7CEngine";
 			signatures.engine_frame_timing            = 0x10;
@@ -350,8 +330,6 @@ namespace p2sr::game {
 			signatures.game_console_activate_slot          = 2;
 			signatures.game_console_hide_slot              = 4;
 			signatures.game_console_is_visible_slot        = 6;
-
-			signatures.materials_layout                    = &material_system::gcc_layout;
 
 			// clang-format on
 

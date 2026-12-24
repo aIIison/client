@@ -43,17 +43,20 @@ Each fact gets one section in this shape. Leave nothing out. When a field doesn'
 write "n/a" and why.
 
 ```markdown
-### <short name, matching the game_profile field if there is one>
+### <the game's name of the function, slot or variable, or a short one of ours>
 
+- **Declared in:** the header or source file that has the signature, slot or offset
+  (`src/source_sdk/client/hud.h`).
 - **Module:** `shaderapivk.dll` (Windows), `shaderapivk.so` (Linux)
 - **Function:** what the code is, in our own words (for example "shader device init, creates
   the D3D9 device"). Give the address in the analysed build as `0x10023260` (preferred image
   base) and the RVA.
 - **Used by:** the code that consumes it (`src/engine/portal2_context.cpp: find_dxvk_device`)
   and the issue that added it.
-- **Signature (Windows):** `53 8B CE E8 ? ? ? ? ...` plus any offset into it
-  (`xref_... = 17`) and what sits at that offset.
+- **Signature (Windows):** `53 8B CE E8 ? ? ? ? ...`.
 - **Signature (Linux):** the same, or "none yet, port issue #NN", or "unverified".
+- **What it leads to:** each address or offset that is read out of the signature's code, and how far
+  into it that is on each OS.
 - **Matches:** how many times each signature matches in each analysed binary. It must be
   exactly one.
 - **How found:** the path from a string, import, export or symbol to this code, step by step,

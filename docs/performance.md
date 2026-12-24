@@ -11,10 +11,11 @@ All addresses are preferred-image addresses in the supported Steam build
 (`23973718`) on Windows. Production code never uses them directly; every
 patch site is found through a byte signature that must match exactly once,
 and every offset it relies on is part of that signature or of a
-signature-verified function body. The signatures and offsets are in
-`src/fixes/signatures_windows.cpp`, each with a note in
-[re/fixes.md](re/fixes.md). Linux has none yet (#100), so on Linux every
-performance row reports unavailable.
+signature-verified function body. The signatures and offsets are declared
+with the game class they belong to (`src/source_sdk/`,
+`src/engine/interfaces/`) or beside the patch, for Windows and Linux, each
+with a note in [re/fixes.md](re/fixes.md). Its "Linux" section says which
+rows run there.
 
 ## Contents
 
@@ -237,7 +238,7 @@ deadline schedule the verifiers asked for.
 
 **Game time (#580).** The accumulated interval is not only what `fps_max`
 waits on: `CEngine::Frame` hands the same float to the host frame as the time
-to simulate ([re/fixes.md](re/fixes.md#frame_host_call)). p2boost's carry was
+to simulate ([re/fixes.md](re/fixes.md#the-host-frames-call)). p2boost's carry was
 therefore simulated twice, once in the frame that overshot and again in the
 next, and game time ran ahead of real time by the overshoot. The verifiers
 measured about 0.2%; the client's hidden game at `fps_max 300`, which ran
@@ -598,7 +599,8 @@ copies the slot from the back buffer, and the skipped frames redraw that
 copy. The partner's slot is the remote-view slot, or with two local players
 the one `in_forceuser` does not send input to, so switching the controlled
 player moves the cap to the other half. The controlled view always renders
-every frame. The copy is the slot's finished picture: its unscaled rect
+every frame. With `ss_fullscreen_active` on, the default, local split-screen has no
+partner picture to reuse: the other slot is one pixel past the corner. The copy is the slot's finished picture: its unscaled rect
 (`CViewSetup::m_nUnscaled*`), HUD included. `RenderView` paints the slot's
 HUD itself, and the HUD's unscaled viewport is where `DisplayAdjustments`
 expands a `mat_viewportscale` render, so by the time the copy runs the
@@ -985,12 +987,10 @@ save 1–2%.
   `projected_shadow_cache` `shadow_cache`,
   `shadow_depth_reuse` `shadow_depth_reuse` and `shadow_depth_fps`).
 - `src/core/frame_metrics.*`, `src/util/qpc.h`: the frame trace and the clock.
-- `src/fixes/fixes_signatures.h`, `signatures_windows.cpp`,
-  `signatures_linux.cpp`: every signature, offset and slot.
-- `src/fixes/` helpers p2boost kept elsewhere: engine layouts
-  (`view_render.h`) and math (`projected_frustum.*`).
-  Only the fixes use them. The game objects they read are structs in
-  `src/engine/interfaces/` (`view.h`, `shadow.h`). The D3D9
+- `src/source_sdk/` and `src/engine/interfaces/` (`view.h`, `shadow.h`): the game's
+  classes, with every signature, offset and slot that isn't beside its patch.
+- `src/fixes/fps/projected_frustum.*`: math that p2boost kept elsewhere and only the
+  fixes use. The D3D9
   helpers (`d3d9_util.h`) and `display_hooks.h` are in `src/platform/`, which
   shares them with the display adjustments (#497).
 - `src/core/client.cpp` and `client_status.cpp`: the rows and `p2sr_feature` (`Client::feature_command`).

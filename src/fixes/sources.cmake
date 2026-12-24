@@ -42,6 +42,4 @@ list(APPEND P2SR_LIBRARY_SOURCES
   src/fixes/visuals/viewmodel_shadow.cpp
   src/fixes/visuals/viewmodel_sway.cpp
   src/fixes/fps/xinput_throttle.cpp
-  src/fixes/signatures_windows.cpp
-  src/fixes/signatures_linux.cpp
 )

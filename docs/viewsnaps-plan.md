@@ -295,7 +295,7 @@ one before merged.
   fix rows that stop it the way SAR's two Functional patches do (`allowed`, on by default since
   #1396). Never the
   major patch.
-- Scope: `src/fixes/visuals/angle_decay.*`, `src/fixes/signatures_*.cpp`, `src/fixes/fixes_signatures.h`,
+- Scope: `src/fixes/visuals/angle_decay.*`,
   `docs/re/angle_decay.md`, the feature table row (append).
 - Acceptance: a hidden run holding the clamp for 60 s logs no pitch drift with the row on and the
   stock drift with it off; Linux port issue linked.
@@ -332,7 +332,7 @@ one before merged.
 
 **V8. Linux: divider and decay** · `needs-re` `os:linux` `area:platform`
 - Goal: the divider on Linux's SDL mouse path and V4's fixes for Linux.
-- Scope: `src/platform/` (Linux files), `src/fixes/signatures_linux.cpp`, the RE notes.
+- Scope: `src/platform/` (Linux files), `src/fixes/visuals/angle_decay.*`, the RE notes.
 - Depends on: V2, V4, V5 (all merged). Not on #1165, which touches the same files: one after the other.
 
 ## Open questions

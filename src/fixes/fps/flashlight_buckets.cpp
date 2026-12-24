@@ -1,7 +1,5 @@
 #include "flashlight_buckets.h"
 
-#include "address.h"
-#include "fixes_signatures.h"
 #include "x86.h"
 
 #include <vector>
@@ -9,6 +7,38 @@
 namespace p2sr {
 
 	FlashlightBuckets* FlashlightBuckets::m_instance{ };
+
+	namespace {
+		// the other copy of the function on Linux, and how far each one's end is from its start.
+		constexpr Signature second_clear_copy{
+		    sdk::engine, nullptr,
+		    on_linux( "80 BB B8 41 01 00 00 75 55 0F B7 93 9C 41 01 00 66 83 FA FF 74 48 8D 76 00 0F B7 D2 83 EC 0C 8D "
+		              "34 52 C1 E6 08 01 F0 83 80 8C 02 00 00 01 8D B8 40 02 00 00 05 70 02 00 00 50 E8 ? ? ? ? 89 3C "
+		              "24 E8 ? ? ? ?" ) };
+		constexpr std::ptrdiff_t first_copy_end{ 0x5a };
+		constexpr std::ptrdiff_t second_copy_end{ 0x5e };
+
+		// writes push ebx; call clear; add esp, 4; jmp <the copy's end> over a copy's start: ours does the check of the
+		// single-pass flag and the loop, and the function returns as it did after them.
+		bool call_instead( BytePatch& patch, Address copy, std::ptrdiff_t end, void* clear ) {
+			const std::vector< std::uint8_t > call = x86::relative_call( copy.add( 1 ), Address{ clear } );
+			const std::vector< std::uint8_t > jump = x86::relative_jump( copy.add( 9 ), copy.add( end ) );
+			if( call.size( ) != x86::branch_size || jump.size( ) != x86::branch_size )
+				return false;
+
+			// put the four instructions together.
+			std::vector< std::uint8_t > replacement{ 0x53 };
+			replacement.insert( replacement.end( ), call.begin( ), call.end( ) );
+			replacement.insert( replacement.end( ), { 0x83, 0xc4, 0x04 } );
+			replacement.insert( replacement.end( ), jump.begin( ), jump.end( ) );
+
+			// the bytes there now, as the signature matched them.
+			const auto*                       bytes = copy.as< const std::uint8_t* >( );
+			const std::vector< std::uint8_t > expected( bytes, bytes + replacement.size( ) );
+
+			return patch.install( copy.as< void* >( ), expected, replacement );
+		}
+	}
 
 	bool release_used_surface_elements( CMaterialsBuckets& buckets ) noexcept {
 		// the buckets and every sort id start with a flush count of -1, so before the first flush AddElement links
@@ -55,110 +85,63 @@ namespace p2sr {
 		remove( );
 	}
 
-	bool FlashlightBuckets::install( const portal2_modules_t& modules ) {
-		if( m_instance || m_entry.installed( ) )
-			return false;
-
-		const game::fixes_signatures_t* game = game::fixes( );
-		if( !modules.m_engine || !game || !game->flashlight_bucket_flush )
-			return false;
-
-		// the signature spans the whole function, so its own bytes verify every shadow-manager and bucket offset
-		// used below.
-		const Address clear = modules.m_engine.find( game->flashlight_bucket_flush );
-		if( !clear )
-			return false;
-
-		// the two stock RemoveAll functions it calls.
-		m_remove_all_elements = clear.rel32( game->xref_flashlight_elements_remove_all ).as< remove_all_fn_t >( );
-		m_remove_all_sort_ids = clear.rel32( game->xref_flashlight_sort_ids_remove_all ).as< remove_all_fn_t >( );
-		if( !m_remove_all_elements || !m_remove_all_sort_ids )
-			return false;
-
-		// one function to replace?
-		if( !game->flashlight_bucket_flush_second )
-			return patch_entry( clear );
-
-		// inlined twice (Linux): both copies are rewritten, or neither.
-		const Address second = modules.m_engine.find( game->flashlight_bucket_flush_second );
-		m_instance           = this;
-
-		if( !second ||
-		    !patch_inline( m_inline[ 0 ], clear, game->flashlight_bucket_flush_epilogue,
-		                   game->flashlight_bucket_flush_push ) ||
-		    !patch_inline( m_inline[ 1 ], second, game->flashlight_bucket_flush_second_epilogue,
-		                   game->flashlight_bucket_flush_push ) ) {
-			m_inline[ 0 ].remove( );
-			m_inline[ 1 ].remove( );
-			m_instance = nullptr;
-
-			return false;
-		}
-
-		return true;
-	}
-
-	bool FlashlightBuckets::patch_entry( Address clear ) {
-		// push ebx; mov ebx, ecx; cmp byte ptr [ebx+...]: as long as the jump that replaces it.
-		const std::vector< std::uint8_t > expected{ 0x53, 0x8b, 0xd9, 0x80, 0xbb };
-
-		// jump to ClearAll instead.
-		const Address                     target{ reinterpret_cast< void* >( &ClearAll ) };
-		const std::vector< std::uint8_t > replacement = x86::relative_jump( clear, target );
-		if( replacement.size( ) != expected.size( ) )
+	bool FlashlightBuckets::install( ) {
+		if( m_instance || installed( ) )
 			return false;
 
 		m_instance = this;
+		if( install_hook( ) || install_patches( ) )
+			return true;
 
-		if( !m_entry.install( clear.as< void* >( ), expected, replacement ) ) {
-			m_instance = nullptr;
-			return false;
-		}
-
-		return true;
+		m_instance = nullptr;
+		return false;
 	}
 
-	bool FlashlightBuckets::patch_inline( BytePatch& patch, Address site, std::ptrdiff_t epilogue,
-	                                      std::ptrdiff_t push ) {
-		// push <register>; call ClearAll; add esp, 4; jmp <epilogue>: the fix does the clear's own check of the
-		// single-pass flag and its loop, and the function returns as it did after its loop.
-		constexpr std::size_t length = 1 + 5 + 3 + 5;
+	bool FlashlightBuckets::take_remove_all( const found_signature_t& clear ) {
+		m_remove_all_elements = clear.mark( 1 ).lead( ).as< remove_all_fn_t >( );
+		m_remove_all_sort_ids = clear.mark( 2 ).lead( ).as< remove_all_fn_t >( );
 
-		// is it a push of one register, and is there room before the epilogue?
-		if( push < 0x50 || push > 0x57 || epilogue < static_cast< std::ptrdiff_t >( length ) )
+		return m_remove_all_elements && m_remove_all_sort_ids;
+	}
+
+	bool FlashlightBuckets::install_hook( ) {
+		// the signature spans the whole function, so its own bytes verify every shadow-manager and bucket offset used
+		// below.
+		const auto clear = &sdk::CShadowMgr::ClearAllFlashlightMaterialBuckets;
+
+		return take_remove_all( clear ) &&
+		       m_ClearAllFlashlightMaterialBuckets.install< &ClearAllFlashlightMaterialBuckets >( clear );
+	}
+
+	bool FlashlightBuckets::install_patches( ) {
+		// the second is only looked for: the same two functions are called there.
+		const found_signature_t first  = first_clear_copy.find( );
+		const found_signature_t second = second_clear_copy.find( );
+		if( !second || !take_remove_all( first ) )
 			return false;
 
-		// the call and the jump, each for where it will stand.
-		const Address                     target{ reinterpret_cast< void* >( &ClearAll ) };
-		const std::vector< std::uint8_t > call = x86::relative_call( site.add( 1 ), target );
-		const std::vector< std::uint8_t > jump = x86::relative_jump( site.add( 9 ), site.add( epilogue ) );
-		if( call.size( ) != 5 || jump.size( ) != 5 )
-			return false;
+		void* const clear = reinterpret_cast< void* >( &ClearAllFlashlightMaterialBuckets );
+		if( call_instead( m_first_copy, first.m_address, first_copy_end, clear ) &&
+		    call_instead( m_second_copy, second.m_address, second_copy_end, clear ) )
+			return true;
 
-		// put the four instructions together.
-		std::vector< std::uint8_t > replacement{ static_cast< std::uint8_t >( push ) };
-		replacement.insert( replacement.end( ), call.begin( ), call.end( ) );
-		replacement.insert( replacement.end( ), { 0x83, 0xc4, 0x04 } );
-		replacement.insert( replacement.end( ), jump.begin( ), jump.end( ) );
+		m_first_copy.remove( );
+		m_second_copy.remove( );
 
-		// the bytes there now, as the signature matched them.
-		const std::uint8_t*               bytes = site.as< const std::uint8_t* >( );
-		const std::vector< std::uint8_t > expected( bytes, bytes + length );
-
-		return patch.install( site.as< void* >( ), expected, replacement );
+		return false;
 	}
 
 	void FlashlightBuckets::remove( ) {
-		m_entry.remove( );
-		m_inline[ 0 ].remove( );
-		m_inline[ 1 ].remove( );
+		m_ClearAllFlashlightMaterialBuckets.remove( );
+		m_first_copy.remove( );
+		m_second_copy.remove( );
 		m_enabled.store( false, std::memory_order_relaxed );
 
 		if( m_instance == this )
 			m_instance = nullptr;
 	}
 
-	void P2SR_THISCALL_HOOK FlashlightBuckets::ClearAll( sdk::CShadowMgr* manager P2SR_EDX ) {
+	void FlashlightBuckets::ClearAllFlashlightMaterialBuckets( sdk::CShadowMgr* manager ) {
 		FlashlightBuckets* instance = m_instance;
 		if( !instance )
 			return;

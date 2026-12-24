@@ -5,13 +5,13 @@
 #include "engine_signatures.h"
 #include "feature_table.h"
 #include "fixes.h"
-#include "fixes_signatures.h"
 #include "visuals/help_text.h"
 #include "visuals/hold_fov.h"
 #include "json.h"
 #include "loading/load_screen_delays.h"
 #include "loading/load_trace.h"
 #include "loading/load_uncap.h"
+#include "materialsystem/queued_contexts.h"
 #include "pattern.h"
 #include "settings/feature_settings.h"
 #include "settings/settings_model.h"
@@ -31,115 +31,36 @@
 // from the game's builds (docs/re/fixes.md). a null signature is unavailable here, so only filled ones are checked.
 namespace p2sr::tests {
 	namespace {
-		// a signature parses, and every byte the code reads at an offset into it
-		// lies inside it.
-		bool signature_holds( const char* signature, std::ptrdiff_t operand ) {
-			if( !signature )
-				return true;
-
-			const pattern::bytes_t bytes = pattern::parse( signature );
-			if( bytes.empty( ) )
-				return false;
-
-			return !operand || ( operand > 0 && static_cast< std::size_t >( operand ) + 4 <= bytes.size( ) );
+		// whether this OS has a signature and it parses.
+		bool holds( const Signature& signature ) {
+			return signature.ported( ) && !pattern::parse( parse_marks( signature.text( ) ).m_bytes.c_str( ) ).empty( );
 		}
 
-		// every signature parses and holds the operands read from it.
-		bool operands_hold( const game::fixes_signatures_t& game ) {
-			if( !signature_holds( game.frame_complete, 0 ) ||
-			    !signature_holds( game.shadow_manager, game.xref_shadow_manager_object ) ||
-			    !signature_holds( game.flashlight_models, game.xref_flashlight_models_global ) ||
-			    !signature_holds( game.active_shadow_depth_call, 0 ) ||
-			    !signature_holds( game.active_shadow_depth_list, 0 ) ||
-			    !signature_holds( game.active_shadow_manager, game.xref_active_shadow_manager_global ) ||
-			    !signature_holds( game.depth_slot_capacity, game.xref_depth_slot_capacity ) ||
-			    !signature_holds( game.flashlight_bucket_flush, game.xref_flashlight_sort_ids_remove_all ) ||
-			    !signature_holds( game.xinput_get_state_call, game.xref_xinput_get_state_pointer ) ||
-			    !signature_holds( game.world_occluder_count, game.xref_world_brush_pointer ) ||
-			    !signature_holds( game.occluded_renderables_call, game.xref_occluded_renderables_call + 1 ) ||
-			    !signature_holds( game.occluded_renderables, 0 ) ||
-			    !signature_holds( game.vgui_screen_draw_model, 0 ) ||
-			    !signature_holds( game.current_view_id_store, game.xref_current_view_id ) ||
-			    !signature_holds( game.view_render, 0 ) ||
-			    !signature_holds( game.globals_frame, game.xref_globals_pointer ) ||
-			    !signature_holds( game.materials_end_frame, 0 ) || !signature_holds( game.materials_begin_frame, 0 ) ||
-			    !signature_holds( game.materials_queued_context_ctor, 0 ) ||
-			    !signature_holds( game.materials_lock_render_data, 0 ) ||
-			    !signature_holds( game.materials_memory_stack_init, 0 ) ||
-			    !signature_holds( game.materials_memory_stack_term, 0 ) ||
-			    !signature_holds( game.materials_force_single_threaded, 0 ) )
+		// what the queued frames find by signature: all of it, or they stay off.
+		bool test_queued_frames_signatures( ) {
+			using materials_t = sdk::CMaterialSystem;
+
+			// Linux makes its contexts with a virtual function.
+			const Signature construct = sdk::CMatQueuedRenderContext::construct.signature( );
+			if( construct.ported( ) == os::linux_build || ( construct.ported( ) && !holds( construct ) ) )
 				return false;
 
-			return true;
-		}
-
-		// the frame limiter's two call sites have room for what replaces them.
-		bool limiter_sites_hold( const game::fixes_signatures_t& game ) {
-			// the frame-limiter call site is the whole clear it replaces (at
-			// least the 5-byte call), and the host register is one of the eight.
-			if( game.frame_complete &&
-			    ( game.frame_complete_length < 5 ||
-			      pattern::parse( game.frame_complete ).size( ) <
-			          static_cast< std::size_t >( game.xref_frame_complete + game.frame_complete_length ) ||
-			      game.frame_host_register % 4 != 0 ||
-			      game.frame_host_register >= static_cast< std::ptrdiff_t >( sizeof( os::registers_t ) ) ) )
+			if( !holds( sdk::CMemoryStack::Init.signature( ) ) || !holds( sdk::CMemoryStack::Term.signature( ) ) )
 				return false;
 
-			// the host frame call is a direct call (E8 rel32) inside its
-			// signature, never wildcarded at the opcode.
-			if( game.frame_host_call ) {
-				const pattern::bytes_t call = pattern::parse( game.frame_host_call );
-				const auto             at   = static_cast< std::size_t >( game.xref_frame_host_call );
-				if( game.xref_frame_host_call < 0 || call.size( ) < at + 5 || call[ at ].m_wildcard ||
-				    call[ at ].m_value != 0xe8 )
-					return false;
-			}
-
-			return true;
-		}
-
-		// what the queued frames need comes as one set.
-		bool queued_frames_hold( const game::fixes_signatures_t& game ) {
-			// the queued frames need a complete layout, the constructor signature where the build doesn't create its
-			// contexts through CreateRenderContext, and the OS functions as one set (kernel32's for MSVC, TLS and
-			// tier0's for GCC).
-			if( game.materials_end_frame ) {
-				const material_system::layout_t* layout = game::portal2_engine_signatures( ).materials_layout;
-				if( !layout || !material_system::complete( *layout ) || !game.thread_module )
-					return false;
-
-				if( !layout->vmt_materials_create_context && !game.materials_queued_context_ctor )
-					return false;
-
-				const bool msvc_functions = game.tls_get_value_export && game.tls_set_value_export &&
-				                            game.wait_for_object_export;
-
-				const bool gcc_functions = game.tls_address_export && game.event_wait_export && game.mem_alloc_export;
-				if( layout->build == material_system::build_t::gcc ? !gcc_functions : !msvc_functions )
-					return false;
-			}
-
-			// the ring needs the ForceSingleThreaded detour, whose moved bytes
-			// fit the detour and lie inside the signature.
-			const std::size_t prologue = game.materials_force_single_threaded_prologue;
-
-			if( game.materials_end_frame &&
-			    ( !game.materials_force_single_threaded || prologue < Detour::min_prologue ||
-			      prologue > Detour::max_prologue ||
-			      pattern::parse( game.materials_force_single_threaded ).size( ) < prologue ) )
+			// the render data's index and stacks are read out of its code.
+			const marked_signature_t render_data = parse_marks( materials_t::render_data.text( ) );
+			const bool               marked      = render_data.m_numbered[ 0 ].m_size == sizeof( void* ) &&
+			                    render_data.m_numbered[ 1 ].m_size == sizeof( void* );
+			if( !holds( materials_t::render_data ) || !marked )
 				return false;
 
-			return true;
-		}
+			// ForceSingleThreaded's first bytes move for its detour.
+			const Signature   force    = materials_t::ForceSingleThreaded.signature( );
+			const std::size_t prologue = parse_marks( force.text( ) ).m_prologue;
 
-		// the shape of every fix signature: a null one is unavailable on this
-		// OS, a filled one must parse and hold the operands read from it, and
-		// a whole OS without any (Linux) reports the fixes unsupported.
-		bool test_fix_signatures( ) {
-			// a null signature is unavailable on this OS; a filled one must hold up.
-			const game::fixes_signatures_t& game = game::portal2_fixes_signatures( );
-
-			return operands_hold( game ) && limiter_sites_hold( game ) && queued_frames_hold( game );
+			return holds( materials_t::EndFrame.signature( ) ) && holds( materials_t::BeginFrame.signature( ) ) &&
+			       holds( force ) && prologue >= Detour::min_prologue && prologue <= Detour::max_prologue;
 		}
 
 		// the fixes report nothing available before they installed, the way a
@@ -496,7 +417,7 @@ namespace p2sr::tests {
 		    { "fixes_load_trace", test_load_trace },
 		    { "fixes_load_uncap", test_load_uncap },
 		    { "fixes_load_screen_delays", test_load_screen_delays },
-		    { "fixes_signatures", test_fix_signatures },
+		    { "queued_frames_signatures", test_queued_frames_signatures },
 		    { "fixes_unavailable_before_install", test_fixes_unavailable_before_install },
 		    { "fixes_performance_rows", test_performance_rows },
 		    { "fixes_stock_cm_timer", test_stock_cm_timer },

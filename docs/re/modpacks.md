@@ -150,8 +150,9 @@ takes in its own `AddSearchPath`; the client never changes mounts while a load r
 
 ## Reloading what changed
 
-### `material_system_reload_files_slot`
+### `IMaterialSystem::ReloadFilesInList`
 
+- **Declared in:** `src/source_sdk/materialsystem/material_system.h`.
 - **Module:** `materialsystem.dll` (Windows), `materialsystem.so` (Linux).
 - **Function:** slot 131 of `VMaterialSystem080` (object `0x1010b9d8`, vtable `0x1009c804`):
   `ReloadFilesInList( IFileList* )` at `0x100120c0` (RVA `0x120c0`). For every material it
@@ -166,7 +167,7 @@ takes in its own `AddSearchPath`; the client never changes mounts while a load r
 - **Used by:** `AssetMounts::reload_files` with `sdk::FileList`
   (`src/engine/interfaces/filesystem.h`), whose `IsFileInList` asks the modpacks' sorted list of
   changed paths.
-- **Signature (Windows):** `material_system_reload_files_slot = 131`. **Linux:** `131` (#414):
+- **Signature (Windows):** n/a, interface slot 131. **Linux:** the same (#414):
   `0x473e0` walks the material dictionary at `this+460` and calls each material's `+384` (slot
   96) with the list, then `+388` (slot 97), then the texture manager's `+148` (slot 37) with the
   list: Windows' structure exactly. The list's own vtable keeps `IsFileInList` at slot 0 and the
@@ -191,7 +192,7 @@ whose name holds it (a `*`-separated list). The client calls it with a filter no
 holds (`"|p2sr|"`) to get the single-threaded frame without a reload, then changes the mounts,
 then calls `ReloadFilesInList`. Evidence: `ReloadMaterials` `ev_8d362f44f4cf`,
 `ForceSingleThreaded` `ev_2152b8c576bc`. `ReloadMaterials( nullptr )` and `ReloadTextures( )`
-(`IMaterialSystem`'s own slots, already in `interfaces/materials.h`) are the full reload the
+(`IMaterialSystem`'s own slots) are the full reload the
 client falls back to when more than 4096 files changed.
 
 There is no engine command that reloads one texture; `mat_reloadtextures` reloads all of them.
@@ -265,11 +266,10 @@ single-threaded frame, before anything draws (`AssetMounts::reload_files`, `relo
 One call per material, once per change; nothing per frame. The materials draw a little slower once
 while their buffers are built again.
 
+- **Declared in:** `src/source_sdk/materialsystem/material_system.h` (`IMaterialSystem`, `IMaterial`).
 - **Used by:** `src/engine/assets/asset_mounts.cpp` (`AssetMounts::mark_materials`, `ReloadGate`).
-- **Signature (Windows):** n/a, interface slots: `material_system_first_material_slot = 84`,
-  `material_system_next_material_slot = 85`, `material_system_invalid_material_slot = 86`,
-  `material_system_get_material_slot = 87`, `material_report_var_changed_slot = 87`
-  (`src/engine/signatures_windows.cpp`).
+- **Signature (Windows):** n/a, the interface slots above. Neither class has a virtual destructor before
+  them, so GCC numbers them the same.
 - **Signature (Linux):** the same five slots (#527), read in `materialsystem.so` (`b3926e46…`)
   with IDA 9 (headless):
   - `CMaterialSystem`'s primary vtable (typeinfo name `15CMaterialSystem`, offset to top 0, slot 0

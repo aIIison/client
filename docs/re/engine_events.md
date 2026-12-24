@@ -1215,7 +1215,7 @@ height, windowed, borderless )`. Both are public interfaces, no signature. Evide
   pointer (`0x10616ee4`, 0x19 dwords), stores width and height at `+0x0` and `+0x4`, and in
   the flags at `+0x34` sets or clears **bit 0** for windowed and **bit 17** (`0x20000`) for no
   border, then hands the config to the material system. `sdk::MaterialSystem_Config_t`
-  (`interfaces/materials.h`) holds these offsets and bits; `video_mode_from_config( )`
+  (`source_sdk/materialsystem/material_system.h`) holds these offsets and bits; `video_mode_from_config( )`
   (`bridge_logic.h`) reads them, and borderless counts only while windowed.
 - **Used by:** `EngineBridge::video_mode( )` and the debug command `p2sr_debug_video_mode`. The
   bridge looks for the config once at install; without the material system interface or its

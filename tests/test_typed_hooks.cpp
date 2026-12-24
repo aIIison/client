@@ -609,6 +609,68 @@ namespace p2sr::tests {
 			return called( &counter, 2 ) == 107 && g_table_hook.remove( ) && *entry == function;
 		}
 
+		using call_hook_t = Hook< int( counter_t* counter, int value ) >;
+		call_hook_t g_call_hook;
+
+		int on_called_add( counter_t* counter, int value ) {
+			return g_call_hook.original( counter, value ) + 100;
+		}
+
+		// only the one call reaches the callback, and the original through it. code that calls nothing isn't changed.
+		bool test_hook_at_call( ) {
+			FakeModule     module;
+			add_function_t add{ &FakeModule::get, add_signature, on_linux( linux_add_signature ) };
+			counter_t      counter{ 5 };
+
+			// a function that is nothing but a jump to add: with the jump's e9 as an e8 it would be a call.
+			const Address code = module.at( FakeModule::call_at );
+			module.write_jump( FakeModule::call_at, Address{ module.at( FakeModule::add_at ) } );
+			if( g_call_hook.install_at_call< &on_called_add >( { code, 5 } ) ||
+			    g_call_hook.install_at_call< &on_called_add >( { } ) || g_call_hook.installed( ) )
+				return false;
+
+			module.write( FakeModule::call_at, "\xe8", 1 );
+			const Signature caller{ &FakeModule::get, "[1: E8 ? ? ? ?]" };
+			if( !g_call_hook.install_at_call< &on_called_add >( caller.find( ).mark( 1 ) ) ||
+			    !g_call_hook.installed( ) )
+				return false;
+
+			// the call goes to ours, add itself is as it was.
+			const auto ours = code.call_target( ).as< function_pointer_t< int( counter_t*, int ) > >( );
+			if( ours( &counter, 2 ) != 107 || add( &counter, 2 ) != 7 || !module.add_untouched( ) )
+				return false;
+
+			return g_call_hook.remove( ) && !g_call_hook.installed( ) && g_call_hook.original( &counter, 2 ) == 0 &&
+			       code.call_target( ) == Address{ module.at( FakeModule::add_at ) };
+		}
+
+		using api_function_t = WinApi< std::uint32_t( std::uint32_t slot, void* state ) >;
+		Hook< api_function_t > g_api_hook;
+
+		std::uint32_t P2SR_STDCALL api_function( std::uint32_t slot, void* ) {
+			return slot * 2;
+		}
+
+		std::uint32_t on_api( std::uint32_t slot, void* state ) {
+			return g_api_hook.original( slot, state ) + 100;
+		}
+
+		// the pointer a module keeps to a function of Windows is replaced and given back; null is left alone.
+		bool test_hook_of_kept_pointer( ) {
+			const FakeModule module;
+			auto* const      pointer =
+			    reinterpret_cast< function_pointer_t< api_function_t >* >( module.at( FakeModule::store_at ) );
+			if( g_api_hook.install< &on_api >( pointer, FakeModule::get( ) ) )
+				return false;
+
+			*pointer = &api_function;
+			if( g_api_hook.install< &on_api >( pointer, Module{ } ) ||
+			    !g_api_hook.install< &on_api >( pointer, FakeModule::get( ) ) || ( *pointer )( 3, nullptr ) != 106 )
+				return false;
+
+			return g_api_hook.remove( ) && *pointer == &api_function && g_api_hook.original( 3, nullptr ) == 0;
+		}
+
 		// a class whose table is found by a signature, for a slot in it.
 		bool test_method_table( ) {
 			game_panel_t          panel;
@@ -623,6 +685,22 @@ namespace p2sr::tests {
 			module.write( FakeModule::store_at + 6, "\x89\x5e\x04", 3 );
 
 			return ( &table->Scale ).m_slot == methods + 1;
+		}
+
+		// the same by the function in one of its slots, which only that table may have.
+		bool test_method_table_by_function( ) {
+			FakeModule            module;
+			void* const           function = module.at( FakeModule::add_at );
+			MethodTable< IPanel > table{ &FakeModule::get, add_signature, on_linux( linux_add_signature ), 1 };
+			if( &table->Mix )
+				return false;
+
+			module.write( FakeModule::store_at + sizeof( void* ), &function, sizeof( function ) );
+			if( Address{ ( &table->Mix ).m_slot } != Address{ module.at( FakeModule::store_at ) } )
+				return false;
+
+			module.write( FakeModule::store_at + 0x10, &function, sizeof( function ) );
+			return !&table->Mix;
 		}
 
 		// whether a hook takes a callback; one of the wrong type doesn't compile.
@@ -674,7 +752,10 @@ namespace p2sr::tests {
 		    { "virtual_hook_on_top", test_virtual_hook_on_top },
 		    { "virtual_hook_caller", test_virtual_hook_caller },
 		    { "hook_in_table", test_hook_in_table },
+		    { "hook_at_call", test_hook_at_call },
+		    { "hook_of_kept_pointer", test_hook_of_kept_pointer },
 		    { "method_table", test_method_table },
+		    { "method_table_by_function", test_method_table_by_function },
 		};
 	}
 

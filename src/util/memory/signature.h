@@ -173,13 +173,27 @@ namespace p2sr {
 			return m_text != nullptr;
 		}
 
+		// whether the code at an address is the module's and fits.
+		bool fits( Address start ) const {
+			return fits( start, module( ) );
+		}
+
 		// goes through the whole module each time.
 		found_signature_t find( ) const {
+			return find( module( ) );
+		}
+
+		// both, before the game is known: then only the caller has the module.
+		bool fits( Address start, const Module& module ) const {
+			return ported( ) && module.matches( start, parse_marks( m_text ).m_bytes.c_str( ) );
+		}
+
+		found_signature_t find( const Module& module ) const {
 			if( !ported( ) )
 				return { };
 
 			const marked_signature_t signature = parse_marks( m_text );
-			const Address            start     = module( ).find( signature.m_bytes.c_str( ) );
+			const Address            start     = module.find( signature.m_bytes.c_str( ) );
 			return start ? read_marks( signature, start, m_mark ) : found_signature_t{ };
 		}
 

@@ -2,10 +2,14 @@
 
 #include "engine/engine_client.h"
 #include "engine_signatures.h"
+#include "function.h"
+#include "game_modules.h"
+#include "game_state.h"
 #include "interface.h"
 #include "interfaces/vgui.h"
-#include "game_state.h"
+#include "linux_build.h"
 #include "tier1.h"
+#include "virtual.h"
 
 #include <cstddef>
 #include <cstdint>
@@ -24,31 +28,52 @@ namespace p2sr::sdk {
 
 	static_assert( offsetof( CBaseClient, m_nForceWaitForTick ) == 0x204, "CBaseClient ABI changed" );
 
-	// the engine's CClientState, through GetBaseLocalClient. its fields differ per OS, so their offsets are in
-	// engine_signatures_t.
+	// the engine's side of this client's connection (docs/re/coop_spawn.md).
 	class CClientState final : public Interface {
 	public:
+		// how far into it its fields are.
+		static constexpr std::int32_t command_ack_offset{ os::linux_build ? 0x49f0 : 0x4a0c };
+		static constexpr std::int32_t last_command_ack_offset{ os::linux_build ? 0x49e8 : 0x4a04 };
+		static constexpr std::int32_t server_tick_offset{ os::linux_build ? 0xb8 : 0xc4 };
+
+		// the newest of the player's commands that the server has acknowledged.
 		std::int32_t& command_ack( ) noexcept {
-			return field< std::int32_t >( game::portal2_engine_signatures( ).client_state_command_ack );
+			return field< std::int32_t >( command_ack_offset );
 		}
 
+		// the same as of the snapshot before.
 		std::int32_t last_command_ack( ) noexcept {
-			return field< std::int32_t >( game::portal2_engine_signatures( ).client_state_last_command_ack );
+			return field< std::int32_t >( last_command_ack_offset );
 		}
 
 		std::int32_t m_nServerTick( ) noexcept {
-			return field< std::int32_t >( game::portal2_engine_signatures( ).client_state_server_tick );
+			return field< std::int32_t >( server_tick_offset );
 		}
 	};
 
-	// CEngine, but only the time its Frame has added up since the last frame ran (docs/re/fixes.md,
-	// frame_complete).
+	// gives it, as CL_PreprocessEntities calls it. that reads the three fields right after: [1: ] is the offset of
+	// command_ack, [2: ] of last_command_ack and [3: ] of m_nServerTick. which register holds the prediction differs
+	// between builds.
+	inline Function< Free< CClientState*( ) > > GetBaseLocalClient{
+	    engine,
+	    "[E8 ? ? ? ?] 8D B0 [1: ? ? ? ?] E8 ? ? ? ? 8B 36 2B B0 [2: ? ? ? ?] E8 ? ? ? ? 8B B8 [3: ? ? ? ?] E8 ? ? ? ? "
+	    "2B B8 ? ? ? ? 8B ? ? ? ? ? 8B ? 57 E8",
+	    on_linux(
+	        "[E8 ? ? ? ?] 8B 98 [1: ? ? ? ?] E8 ? ? ? ? 2B 98 [2: ? ? ? ?] E8 ? ? ? ? 8B B0 [3: ? ? ? ?] E8 ? ? ? "
+	        "? 8B 3D ? ? ? ? 2B B0 ? ? ? ? 8B 07 8B 68 14" ) };
+
+	// CEngine, but only the times its Frame keeps (docs/re/latency.md), on Plat_FloatTime's clock. GCC puts a double
+	// at a multiple of four bytes, MSVC at one of eight.
 	struct CEngine {
-		std::uint8_t m_unknown_00[ 0x18 ];
-		float        m_accumulated_time;
+		std::uint8_t m_unknown_00[ 0x10 ];
+		double       m_current_time;
+		float        m_accumulated_time;  // the real time since the last frame ran
+		double       m_previous_time;     // when Frame last added to it
 	};
 
+	static_assert( offsetof( CEngine, m_current_time ) == 0x10, "CEngine ABI changed" );
 	static_assert( offsetof( CEngine, m_accumulated_time ) == 0x18, "CEngine ABI changed" );
+	static_assert( offsetof( CEngine, m_previous_time ) == ( os::linux_build ? 0x1c : 0x20 ), "CEngine ABI changed" );
 
 	// INetChannelInfo: what a net channel measures of its connection (docs/re/coop.md, "Connection quality"). the
 	// engine hands it out, never through CreateInterface. it has no destructor, so GCC's slots are the same. every
@@ -85,6 +110,7 @@ namespace p2sr::sdk {
 		}
 	};
 
+	class IClientRenderable;
 	class IMaterial;
 
 	// VEngineModel016: passes a model's instance on when a ragdoll takes its place, and sets the material every
@@ -92,23 +118,17 @@ namespace p2sr::sdk {
 	class IVModelRender final : public Interface {
 	public:
 		static constexpr const char* version{ "VEngineModel016" };
-		static constexpr std::size_t forced_material_override_slot{ 1 };
-		static constexpr std::size_t change_instance_slot{ 7 };
 
-		// every model is drawn in material, whatever its own are, until this is called again with null. type 0
-		// is the plain override. it hands both to the studio renderer (docs/re/ghost.md).
-		void ForcedMaterialOverride( IMaterial* material, int type ) {
-			call_virtual< void, IMaterial*, int >( this, forced_material_override_slot, material, type );
-		}
+		union {
+			// every model is drawn in material, whatever its own are, until this is called again with null. type 0 is
+			// the plain override. it hands both to the studio renderer (docs/re/ghost.md).
+			Virtual< void( IMaterial* material, int type ), 1 > ForcedMaterialOverride;
 
-		Address ChangeInstanceAddress( ) const noexcept {
-			return method( change_instance_slot );
-		}
-
-		void** ChangeInstanceSlot( ) noexcept {
-			return method_slot( change_instance_slot );
-		}
+			// gives a model's instance to another renderable. false when it couldn't.
+			Virtual< bool( std::uint16_t handle, IClientRenderable* renderable ), 7 > ChangeInstance;
+		};
 	};
+	static_assert( sizeof( IVModelRender ) == 1, "nothing may stand before a Virtual" );
 
 	// VEngineVGui001: the last UI paint of a frame, which SAR hooks too, the GameUI (the stock menus) and the
 	// loading screen. GCC gives its virtual destructor two slots, so the slots below are in engine_signatures_t

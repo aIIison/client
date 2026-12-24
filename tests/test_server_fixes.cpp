@@ -5,7 +5,6 @@
 #include "stability/entity_serials.h"
 #include "feature_table.h"
 #include "fixes.h"
-#include "fixes_signatures.h"
 #include "fps/heavy_entities.h"
 #include "engine/steam3.h"
 #include "json.h"
@@ -113,7 +112,7 @@ namespace p2sr::tests {
 		}
 
 		// server.dll and engine.dll.
-		bool server_fixes_on_windows( const game::fixes_signatures_t& game ) {
+		bool server_fixes_on_windows( ) {
 			// CServerNetworkProperty::IsInPVS, 0x102453f0.
 			static constexpr std::uint8_t in_pvs[]{ 0x55, 0x8b, 0xec, 0x51, 0x53, 0x8b, 0x5d, 0x08, 0x56, 0x57,
 			                                        0x33, 0xff, 0x89, 0x4d, 0xfc, 0x66, 0x39, 0x79, 0x1a, 0x75,
@@ -137,14 +136,14 @@ namespace p2sr::tests {
 			const Signature& deny_table = sdk::CSteam3ClientDenyCallback::table.signature( );
 
 			return fits_recorded( sdk::CServerNetworkProperty::IsInPVS.signature( ), in_pvs, 5 ) &&
-			       matches_recorded( game.entity_list_on_remove, on_remove, sizeof( on_remove ) ) &&
+			       fits_recorded( sdk::CGlobalEntityList::OnRemoveEntity.signature( ), on_remove ) &&
 			       fits_recorded( sdk::CSteam3Server::DropDenied.signature( ), server_deny, 6 ) &&
 			       find_recorded( deny_table, client_deny ).m_address == Address{ 0x10363194u };
 		}
 
 		// server.so: IsInPVS at 0xa84690, OnRemoveEntity at 0x7ac6f0. engine.so: the deny helper at 0x56f5d0,
 		// CSteam3Client's constructor storing the callback's vtable at 0x3c6042.
-		bool server_fixes_on_linux( const game::fixes_signatures_t& game ) {
+		bool server_fixes_on_linux( ) {
 			static constexpr std::uint8_t linux_in_pvs[]{
 			    0x55, 0x57, 0x56, 0x53, 0x31, 0xdb, 0x83, 0xec, 0x0c, 0x8b, 0x74, 0x24, 0x20, 0x8b, 0x7c, 0x24,
 			    0x24, 0x66, 0x83, 0x7e, 0x1a, 0x00, 0x8b, 0x87, 0x10, 0x20, 0x00, 0x00, 0x89, 0xc2, 0x0f, 0x85 };
@@ -165,15 +164,14 @@ namespace p2sr::tests {
 			const Signature& deny_table = sdk::CSteam3ClientDenyCallback::table.signature( );
 
 			return fits_recorded( sdk::CServerNetworkProperty::IsInPVS.signature( ), linux_in_pvs, 6 ) &&
-			       matches_recorded( game.entity_list_on_remove, linux_on_remove, sizeof( linux_on_remove ) ) &&
+			       fits_recorded( sdk::CGlobalEntityList::OnRemoveEntity.signature( ), linux_on_remove ) &&
 			       fits_recorded( sdk::CSteam3Server::DropDenied.signature( ), linux_server_deny, 7 ) &&
 			       find_recorded( deny_table, linux_client_deny ).m_address == Address{ 0x777bc8u };
 		}
 
 		// the four signatures against the server and engine modules of both builds (docs/re/server_fixes.md).
 		bool test_server_fix_signatures( ) {
-			const game::fixes_signatures_t& game = game::portal2_fixes_signatures( );
-			return os::linux_build ? server_fixes_on_linux( game ) : server_fixes_on_windows( game );
+			return os::linux_build ? server_fixes_on_linux( ) : server_fixes_on_windows( );
 		}
 
 		// only a fully networked prop_dynamic, bone follower or portal bumper skips the PVS test, and only while this
@@ -374,35 +372,17 @@ namespace p2sr::tests {
 			return held;
 		}
 
-		struct load_call_t {
-			const std::uint8_t* m_call;
-			std::size_t         m_call_size;
-			const std::uint8_t* m_load;
-			std::size_t         m_load_size;
-			std::uintptr_t      m_site_at;
-			std::uintptr_t      m_load_at;
-		};
-
-		// the signatures match one OS's bytes, and the call there, placed at site_at, goes to LoadPlugin at load_at.
-		bool load_call_holds( const game::fixes_signatures_t& game, const load_call_t& bytes ) {
-			if( !matches_recorded( game.server_plugin_load_call, bytes.m_call, bytes.m_call_size ) ||
-			    !matches_recorded( game.server_plugin_load, bytes.m_load, bytes.m_load_size ) )
-				return false;
-
-			const Address        site   = Address( bytes.m_call ).add( game.xref_server_plugin_load_call );
-			const std::uintptr_t target = site.rel32( 1 ).as< std::uintptr_t >( ) -
-			                              reinterpret_cast< std::uintptr_t >( bytes.m_call ) + bytes.m_site_at;
-
-			return *site.as< const std::uint8_t* >( ) == 0xe8 && target == bytes.m_load_at;
+		// the signatures fit the recorded code, and LoadPlugins' call goes to LoadPlugin, which starts so far from
+		// where the call's bytes do.
+		template < std::size_t call_size, std::size_t load_size >
+		bool load_call_holds( const std::uint8_t ( &call )[ call_size ], const std::uint8_t ( &load )[ load_size ],
+		                      std::ptrdiff_t distance ) {
+			return find_recorded( load_plugin_call, call ).mark( 1 ).lead( ) == Address( call ).add( distance ) &&
+			       fits_recorded( sdk::CServerPlugin::LoadPlugin.signature( ), load );
 		}
 
-		// the server plugin block's signatures against their recorded bytes (docs/re/server_plugins.md): LoadPlugins'
-		// call into LoadPlugin in both engines.
+		// the server plugin block's signatures against each engine (docs/re/server_plugins.md).
 		bool test_server_plugin_signatures( ) {
-			const game::fixes_signatures_t& game = game::portal2_fixes_signatures( );
-			if( !game.server_plugin_load_call || !game.server_plugin_load )
-				return false;
-
 			static constexpr std::uint8_t windows_call[]{
 			    0x6a, 0x00, 0x68, 0xe0, 0x5b, 0x37, 0x10, 0x8b, 0xce, 0xe8, 0xb3, 0x63, 0x14, 0x00, 0x85,
 			    0xc0, 0x74, 0x1a, 0x68, 0x90, 0x66, 0x34, 0x10, 0x68, 0xe0, 0x5b, 0x37, 0x10, 0x8b, 0xce,
@@ -421,10 +401,8 @@ namespace p2sr::tests {
 			    0x00, 0x00, 0x00, 0x00, 0x89, 0xc3, 0xc7, 0x80, 0x8c, 0x00, 0x00, 0x00, 0x00,
 			    0x00, 0x00, 0x00, 0xc6, 0x80, 0x80, 0x00, 0x00, 0x00, 0x00, 0xc6, 0x00, 0x00 };
 
-			return load_call_holds( game, { windows_call, sizeof( windows_call ), windows_load, sizeof( windows_load ),
-			                                0x1013828fu, 0x10138110u } ) ||
-			       load_call_holds( game, { linux_call, sizeof( linux_call ), linux_load, sizeof( linux_load ),
-			                                0x568c54u, 0x568a70u } );
+			return os::linux_build ? load_call_holds( linux_call, linux_load, 0x568a70 - 0x568c54 )
+			                       : load_call_holds( windows_call, windows_load, 0x10138110 - 0x1013828f );
 		}
 
 		// what the block lists, how it names a plugin, and its p2sr_status text.

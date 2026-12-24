@@ -269,7 +269,8 @@ static_assert( sizeof( IPanel ) == 1, "nothing may stand before a Virtual" );
 ```
 
 A function that isn't on a system says so: `on_linux( nullptr )` for a signature, `windows_only` or `linux_only` for a slot. A plain
-function is a `Function< Free< bool( int ) > >`, a variable of the game a `Global< CInput* >`.
+function is a `Function< Free< bool( int ) > >`, a variable of the game a `Global< CInput* >`. One that a module exports is
+found by its name: `Exported< function_t >` and `ExportedGlobal< value_t >`.
 
 Brackets are around what a signature leads to: `[E8 ? ? ? ?]` is the function that call goes to, `[? ? ? ?]` the
 address stored there. What else a feature reads out of the code gets a number, and the comment says what each is:
@@ -292,6 +293,16 @@ m_Holds.install< &Holds >( &sdk::CPlayer::Holds );              // false when it
 m_Visible.install< &Visible >( &panel->Visible, module );       // or when the slot isn't in that module
 m_Holds.original( player, slot );                               // the game's own, or an earlier hook
 ```
+
+The other places a hook can go (`src/util/memory/typed_hook.h`):
+
+| `install…` | Hooks |
+|---|---|
+| `_on_top` | a slot that somebody may have hooked before us |
+| `_with_caller` | a slot, and the callback also gets where the game called it from |
+| `_in_table` | a function that was found by its signature, in the one slot that holds it |
+| `_in_object` | a slot of the table one object has now, which may be another plugin's copy |
+| `_at_call` | one call of a function, by the mark around it: its other calls stay as they are |
 
 A signature that fits nowhere or twice gives null, and so does `&`. Look a function up once, at install: `&` goes
 through the whole module each time. A place in the middle of a function that a patch changes stays beside its patch, as
@@ -381,8 +392,8 @@ P2SR Client targets 32-bit Windows (MSVC) and 32-bit Linux (Clang or GCC, `-m32`
 - **No MSVC-only constructs outside `os/`.** `__asm`, `__declspec( naked )`, `__forceinline`,
   SEH and `#pragma comment` each have a per-compiler version in `os/`, or a portable spelling
   (`P2SR_FORCEINLINE`).
-- **Signatures are per OS.** Each hooking area (`engine/`, `platform/`, `fixes/`, `frontend/`)
-  keeps its signature struct in its own `signatures_windows.cpp` / `signatures_linux.cpp`, and
+- **Signatures are per OS.** A declaration has both (above). Until #1795 is through, each area that isn't
+  converted (`engine/`, `platform/`, `frontend/`) keeps its signature struct in its own `signatures_windows.cpp` / `signatures_linux.cpp`, and
   `game::profile_t` aggregates them. Every field is filled for both OSes, or explicitly marked
   unavailable on one OS with a linked port issue. This is the second deliberate difference from
   p2boost's single `game_profile.h`; it keeps parallel tasks out of each other's files.

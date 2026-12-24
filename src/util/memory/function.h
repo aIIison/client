@@ -11,14 +11,43 @@ namespace p2sr {
 	template < typename function_t >
 	struct Free;
 
+	// a function of Windows' own libraries, as in Hook< WinApi< std::uint32_t( std::uint32_t slot, void* state ) > >.
+	template < typename function_t >
+	struct WinApi;
+
+	// how each kind is called. a member function's object is its first argument.
+	template < typename function_t >
+	struct calling_convention_t;
+
+	template < typename return_t, typename object_t, typename... args_t >
+	struct calling_convention_t< return_t( object_t*, args_t... ) > {
+		using pointer_t = return_t( P2SR_THISCALL* )( object_t*, args_t... );
+	};
+
+	template < typename return_t, typename... args_t >
+	struct calling_convention_t< Free< return_t( args_t... ) > > {
+		using pointer_t = return_t( P2SR_CDECL* )( args_t... );
+	};
+
+	template < typename return_t, typename... args_t >
+	struct calling_convention_t< WinApi< return_t( args_t... ) > > {
+		using pointer_t = return_t( P2SR_STDCALL* )( args_t... );
+	};
+
+	// a pointer to a function of the game, for one that other code leads to.
+	template < typename function_t >
+	using function_pointer_t = typename calling_convention_t< function_t >::pointer_t;
+
 	// where one of the game's functions is, and how many of its first bytes a Hook moves. null when it wasn't found.
 	template < typename function_t >
 	struct function_address_t : found_signature_t {};
 
 	// a function of the game, found by its signature. what both kinds of Function below are made of.
-	template < typename function_t, typename function_fn_t >
+	template < typename function_t >
 	class FoundFunction {
 	public:
+		using function_fn_t = function_pointer_t< function_t >;
+
 		constexpr FoundFunction( find_module_fn_t module, const char* signature ) noexcept
 		    : m_signature{ module, signature } {
 		}
@@ -73,8 +102,7 @@ namespace p2sr {
 
 	// a member function; the object is its first argument.
 	template < typename return_t, typename object_t, typename... args_t >
-	class Function< return_t( object_t*, args_t... ) >
-	    : public FoundFunction< return_t( object_t*, args_t... ), return_t( P2SR_THISCALL* )( object_t*, args_t... ) > {
+	class Function< return_t( object_t*, args_t... ) > : public FoundFunction< return_t( object_t*, args_t... ) > {
 	public:
 		using Function::FoundFunction::FoundFunction;
 
@@ -85,8 +113,7 @@ namespace p2sr {
 	};
 
 	template < typename return_t, typename... args_t >
-	class Function< Free< return_t( args_t... ) > >
-	    : public FoundFunction< Free< return_t( args_t... ) >, return_t( P2SR_CDECL* )( args_t... ) > {
+	class Function< Free< return_t( args_t... ) > > : public FoundFunction< Free< return_t( args_t... ) > > {
 	public:
 		using Function::FoundFunction::FoundFunction;
 

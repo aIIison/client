@@ -47,8 +47,7 @@ namespace p2sr::tests {
 
 			// the profile has every part and a name.
 			const auto& portal2 = game::portal2( );
-			if( !portal2.name || !portal2.name[ 0 ] || !portal2.engine || !portal2.platform || !portal2.fixes ||
-			    !portal2.frontend )
+			if( !portal2.name || !portal2.name[ 0 ] || !portal2.engine || !portal2.platform || !portal2.frontend )
 				return false;
 
 			// no module name is filled but empty.

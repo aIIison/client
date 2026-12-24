@@ -4,10 +4,6 @@
 #include <cstddef>
 #include <cstdint>
 
-namespace p2sr::material_system {
-	struct layout_t;
-}
-
 namespace p2sr::game {
 
 	// where the server keeps an online guest's connection: byte offsets in its CNetChan, then in its
@@ -190,12 +186,8 @@ namespace p2sr::game {
 		std::size_t base_entity_think_slot{ };
 		std::size_t weapon_set_view_model_slot{ };
 
-		// INetChannel::GetMsgHandler, after a destructor pair on GCC, and the engine's CClientState fields
-		// (docs/re/coop_spawn.md).
-		std::size_t    net_channel_get_msg_handler_slot{ };
-		std::ptrdiff_t client_state_command_ack{ };       // int command_ack
-		std::ptrdiff_t client_state_last_command_ack{ };  // int last_command_ack
-		std::ptrdiff_t client_state_server_tick{ };       // int m_nServerTick of its clock drift
+		// INetChannel::GetMsgHandler, after a destructor pair on GCC (docs/re/coop_spawn.md).
+		std::size_t net_channel_get_msg_handler_slot{ };
 
 		// an online guest during a savestate (docs/re/savestates_online.md): where the server keeps its
 		// connection, and the engine code that shows each of those offsets. every check must be found.
@@ -330,18 +322,6 @@ namespace p2sr::game {
 		std::size_t file_system_async_finish_all_slot{ };
 		std::size_t file_system_find_or_add_file_name_slot{ };
 
-		// VMaterialSystem080's ReloadFilesInList, which reloads the materials and textures whose file a list names.
-		std::size_t material_system_reload_files_slot{ };
-
-		// a texture reloaded in place gets new handles when its size or format changed. marking every material changed
-		// drops the old ones ("A texture's handles"): four slots walk VMaterialSystem080's materials, ReportVarChanged
-		// marks one. 0: not known on this OS, and a changed texture isn't reloaded.
-		std::size_t material_system_first_material_slot{ };
-		std::size_t material_system_next_material_slot{ };
-		std::size_t material_system_invalid_material_slot{ };
-		std::size_t material_system_get_material_slot{ };
-		std::size_t material_report_var_changed_slot{ };
-
 		// the engine command whose callback reloads every loaded studio model from the file system, called
 		// directly (r_flushlod, "Models"). null: not known on this OS, and a changed model shows when the game
 		// loads it again.
@@ -460,11 +440,6 @@ namespace p2sr::game {
 		// what a savestate stops before it copies: vstdlib's job pool (g_pThreadPool) and the file system's
 		// async reads, which file_system_async_finish_all_slot above finishes first.
 		const char* thread_pool_export{ };
-		std::size_t thread_pool_start_slot{ };
-		std::size_t thread_pool_threads_slot{ };
-		std::size_t thread_pool_idle_threads_slot{ };
-		std::size_t thread_pool_suspend_slot{ };
-		std::size_t thread_pool_resume_slot{ };
 		std::size_t file_system_async_suspend_slot{ };
 		std::size_t file_system_async_resume_slot{ };
 
@@ -474,9 +449,7 @@ namespace p2sr::game {
 		std::ptrdiff_t xref_paint_pool{ };
 		std::ptrdiff_t xref_paint_pool_users{ };
 
-		// IBaseClientDLL::IN_ClearStates, which lets go of held buttons after a restore, and
-		// IEngineSound::StopAllSounds( bool ), called before it.
-		std::size_t client_clear_input_slot{ };
+		// IEngineSound::StopAllSounds( bool ), called before a restore.
 		std::size_t engine_sound_stop_all_slot{ };
 
 		// CEngine's frame clock, which keeps its value across a restore.
@@ -513,10 +486,6 @@ namespace p2sr::game {
 		const char* bink_module{ };
 		const char* bink_open_export{ };
 		const char* bink_close_export{ };
-
-		// the material system's layout in this OS's build, from engine/interfaces/material_system.h
-		// (docs/re/fixes.md).
-		const material_system::layout_t* materials_layout{ };
 	};
 
 	// Portal 2's values for the running OS.

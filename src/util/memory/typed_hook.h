@@ -9,6 +9,9 @@
 #include "return_address.h"
 #include "virtual.h"
 
+#include <cstdint>
+#include <vector>
+
 namespace p2sr {
 
 	// what both kinds of Hook below are made of: one change in the game, and the way to what was there.
@@ -26,11 +29,15 @@ namespace p2sr {
 
 		// false when another tool changed it after us: then it stays, and so does the way to the original.
 		bool remove( ) {
-			return m_parts.m_detour.remove( ) && m_parts.m_method.remove( );
+			if( !m_parts.m_detour.remove( ) || !m_parts.m_method.remove( ) || !m_parts.m_call.remove( ) )
+				return false;
+
+			m_parts.m_called = nullptr;
+			return true;
 		}
 
 		bool installed( ) const noexcept {
-			return m_parts.m_detour.installed( ) || m_parts.m_method.installed( );
+			return m_parts.m_detour.installed( ) || m_parts.m_method.installed( ) || m_parts.m_call.installed( );
 		}
 
 	protected:
@@ -41,12 +48,37 @@ namespace p2sr {
 
 		// in a method table of that module.
 		bool replace_entry( void** entry, const Module& module, void* ours ) {
-			return !next( ) && module.contains( Address{ entry }, sizeof( void* ) ) && *entry &&
-			       m_parts.m_method.install( entry, ours );
+			return module.contains( Address{ entry }, sizeof( void* ) ) && replace_entry( entry, ours );
 		}
 
-		// what was there before. both are set before the game can reach ours.
+		// in any method table.
+		bool replace_entry( void** entry, void* ours ) {
+			return !next( ) && *entry && m_parts.m_method.install( entry, ours );
+		}
+
+		// at one direct call.
+		bool replace_call( const marked_code_t& call, void* ours ) {
+			const Address target = call.m_start.call_target( );
+			if( next( ) || !target )
+				return false;
+
+			// the call as it stands there.
+			const auto* const                 bytes = call.m_start.as< const std::uint8_t* >( );
+			const std::vector< std::uint8_t > expected( bytes, bytes + call.m_size );
+
+			m_parts.m_called = target.as< void* >( );
+			if( m_parts.m_call.install( call.m_start.as< void* >( ), expected, ours ) )
+				return true;
+
+			m_parts.m_called = nullptr;
+			return false;
+		}
+
+		// what was there before. each is set before the game can reach ours.
 		void* next( ) const noexcept {
+			if( m_parts.m_called )
+				return m_parts.m_called;
+
 			void* const trampoline = m_parts.m_detour.trampoline( );
 			return trampoline ? trampoline : m_parts.m_method.previous( );
 		}
@@ -54,8 +86,10 @@ namespace p2sr {
 	private:
 		// only the one it was installed with is used.
 		struct parts_t {
-			Detour  m_detour;
-			VmtHook m_method;
+			Detour        m_detour;
+			VmtHook       m_method;
+			CallSitePatch m_call;
+			void*         m_called{ };  // the function that call goes to
 		};
 
 		// in a union, so that nothing destroys them.
@@ -97,6 +131,14 @@ namespace p2sr {
 			return replace_entry( entry.m_slot, module, reinterpret_cast< void* >( &called_by_game< callback > ) );
 		}
 
+		// in the method table that an object has now, which another plugin may have put there as a copy of its class's:
+		// only the function in it has to be the module's.
+		template < callback_fn_t callback >
+		bool install_in_object( entry_t entry, const Module& module ) {
+			return entry && module.contains( entry.function( ) ) &&
+			       replace_entry( entry.m_slot, reinterpret_cast< void* >( &called_by_game< callback > ) );
+		}
+
 		// the same with a callback that also gets where the game's call of it returns to.
 		template < callback_from_fn_t callback >
 		bool install_with_caller( entry_t entry, const Module& module ) {
@@ -110,6 +152,13 @@ namespace p2sr {
 			return install< callback >( entry_t{ module.unique_slot( function.m_address ) }, module );
 		}
 
+		// at one direct call of the function, by the mark around it: its other calls stay as they are. false, changing
+		// nothing, when there is no call.
+		template < callback_fn_t callback >
+		bool install_at_call( const marked_code_t& call ) {
+			return replace_call( call, reinterpret_cast< void* >( &called_by_game< callback > ) );
+		}
+
 		// what the function did before. does nothing and returns an empty value once the hook is out.
 		return_t original( object_t* object, args_t... arguments ) const {
 			const auto function = reinterpret_cast< original_fn_t >( next( ) );
@@ -117,7 +166,7 @@ namespace p2sr {
 		}
 
 	private:
-		using original_fn_t = return_t( P2SR_THISCALL* )( object_t*, args_t... );
+		using original_fn_t = function_pointer_t< return_t( object_t*, args_t... ) >;
 
 		static bool unhooked( entry_t entry, const Module& module ) {
 			return module.contains( Address{ entry.m_slot }, sizeof( void* ) ) &&
@@ -140,7 +189,7 @@ namespace p2sr {
 	template < typename return_t, typename... args_t >
 	class Hook< Free< return_t( args_t... ) > > : public HookedFunction {
 	public:
-		using callback_fn_t = return_t( P2SR_CDECL* )( args_t... );
+		using callback_fn_t = function_pointer_t< Free< return_t( args_t... ) > >;
 
 		// from the function's first bytes on. false, changing nothing, when it wasn't found or can't be patched.
 		template < callback_fn_t callback >
@@ -148,10 +197,43 @@ namespace p2sr {
 			return replace_function( function, reinterpret_cast< void* >( callback ) );
 		}
 
+		// at one direct call of the function, by the mark around it. false, changing nothing, when there is no call.
+		template < callback_fn_t callback >
+		bool install_at_call( const marked_code_t& call ) {
+			return replace_call( call, reinterpret_cast< void* >( callback ) );
+		}
+
 		// what the function did before. does nothing and returns an empty value once the hook is out.
 		return_t original( args_t... arguments ) const {
 			const auto function = reinterpret_cast< callback_fn_t >( next( ) );
 			return function ? function( arguments... ) : return_t( );
+		}
+	};
+
+	// a function of Windows that the game keeps a pointer to.
+	template < typename return_t, typename... args_t >
+	class Hook< WinApi< return_t( args_t... ) > > : public HookedFunction {
+	public:
+		using callback_fn_t = return_t ( * )( args_t... );
+		using function_fn_t = function_pointer_t< WinApi< return_t( args_t... ) > >;
+
+		// the module's own pointer. false, changing nothing, when it isn't in the module or is null.
+		template < callback_fn_t callback >
+		bool install( function_fn_t* pointer, const Module& module ) {
+			return replace_entry( reinterpret_cast< void** >( pointer ), module,
+			                      reinterpret_cast< void* >( &called_by_game< callback > ) );
+		}
+
+		// what the function did before. does nothing and returns an empty value once the hook is out.
+		return_t original( args_t... arguments ) const {
+			const auto function = reinterpret_cast< function_fn_t >( next( ) );
+			return function ? function( arguments... ) : return_t( );
+		}
+
+	private:
+		template < callback_fn_t callback >
+		static return_t P2SR_STDCALL called_by_game( args_t... arguments ) {
+			return callback( arguments... );
 		}
 	};
 

@@ -6,7 +6,6 @@
 #include "dialogue_mute.h"
 #include "engine/steam3.h"
 #include "engine_signatures.h"
-#include "fixes_signatures.h"
 #include "game_profile.h"
 #include "server/network_property.h"
 
@@ -33,7 +32,7 @@ namespace p2sr {
 
 		// a game nobody knows gets no fixes.
 		const game::profile_t* profile = game::active( ) ? game::active( ) : game::detect( m_modules );
-		if( !profile || !profile->fixes ) {
+		if( !profile ) {
 			require( false, "performance fixes: the running game wasn't recognized; every fix is off" );
 
 			// the host still hears that this is over.
@@ -216,8 +215,6 @@ namespace p2sr {
 
 	// the mixer, the frame clock and the workshop downloads.
 	void Fixes::install_engine_fixes( ) {
-		const game::fixes_signatures_t& names = game::portal2_fixes_signatures( );
-
 		// the voice lines' mix groups, silenced where the engine mixes sound.
 		MixerMute* const mute = m_host.m_mixer_mute;
 		if( mute )
@@ -230,12 +227,9 @@ namespace p2sr {
 		              "dialogue_mute: not ported to this OS yet; voice lines play as the game has them" ) );
 
 		// the shortest frame time, which counts above 1000 fps.
-		require(
-		    m_frametime_uncap.install( m_modules ),
-		    why( names.frametime_floor,
-		         "frametime_uncap: Host_AccumulateTime's frame time floor wasn't found on this build; above 1000 "
-		         "fps game time runs ahead of real time",
-		         "frametime_uncap: not ported to this OS yet; above 1000 fps game time runs ahead of real time" ) );
+		require( m_frametime_uncap.install( ),
+		         "frametime_uncap: Host_AccumulateTime's frame time floor wasn't found on this build; above 1000 fps "
+		         "game time runs ahead of real time" );
 
 		// workshop maps don't download. p2sr_status says which of its two ways it found.
 		require( m_ugc_download_guard.install( ),
@@ -244,8 +238,6 @@ namespace p2sr {
 	}
 
 	void Fixes::install_server_fixes( ) {
-		const game::fixes_signatures_t& names = game::portal2_fixes_signatures( );
-
 		// heavy entities, sent all the time.
 		require(
 		    m_heavy_entities.install( ),
@@ -263,21 +255,15 @@ namespace p2sr {
 		              "keep_steam_logon: not ported to this OS yet" ) );
 
 		// entity slots' serials, which two rows use.
-		const bool serials = m_entity_serials.install( m_modules, m_commands );
-		require( serials, why( names.entity_list_on_remove,
-		                       "prevent_ehm: the server's entity removal wasn't found on this build; entity "
-		                       "serials count as the game has them",
-		                       "prevent_ehm: not ported to this OS yet" ) );
-		require( serials,
-		         why( names.entity_list_on_remove, "custom_ehm: the server's entity removal wasn't found on this build",
-		              "custom_ehm: not ported to this OS yet" ) );
+		const bool serials = m_entity_serials.install( m_commands );
+		require( serials, "prevent_ehm: the server's entity removal wasn't found on this build; entity serials count "
+		                  "as the game has them" );
+		require( serials, "custom_ehm: the server's entity removal wasn't found on this build" );
 
 		// the coop partner's respawn and drop.
 		require( m_coop_spawn.install( m_modules, m_interfaces, m_commands ),
-		         why( names.portal_player_constructor,
-		              "coop_spawn_fix: the server's player, the engine's client state or the client's prediction "
-		              "wasn't found on this build; coop plays as stock",
-		              "coop_spawn_fix: not ported to this OS yet; coop plays as stock" ) );
+		         "coop_spawn_fix: the server's player, the engine's client state or the client's prediction wasn't "
+		         "found on this build; coop plays as stock" );
 	}
 
 	// the split-screen layout and the crosshair.
@@ -298,69 +284,48 @@ namespace p2sr {
 	}
 
 	void Fixes::install_frame_limiter( ) {
-		const game::fixes_signatures_t& names = game::portal2_fixes_signatures( );
-
 		// the limiter itself.
-		require( m_frame_limiter.install( m_modules ),
-		         why( names.frame_host_call, "frame_limiter: frame-limiter signature mismatch",
-		              "frame_limiter: not ported to this OS yet" ) );
+		require( m_frame_limiter.install( ), "frame_limiter: frame-limiter signature mismatch" );
 
-		// the precise wait and Low latency's pacing need two more signatures.
-		require(
-		    !m_frame_limiter.installed( ) || m_frame_limiter.wait_available( ),
-		    why( names.frame_ready_call,
+		// the precise wait and Low latency's pacing need the fps_max check and a clock.
+		require( !m_frame_limiter.installed( ) || m_frame_limiter.wait_available( ),
 		         "frame_limiter: the fps_max check or tier0's Plat_FloatTime wasn't found on this build; the engine's "
-		         "own wait holds the cap",
-		         "frame_limiter: the precise wait isn't ported to this OS yet; the engine's own wait holds the cap" ) );
+		         "own wait holds the cap" );
 		require( m_frame_limiter.wait_available( ),
-		         why( names.frame_ready_call,
-		              "low_latency: needs the frame limiter's wait, which isn't available on this build",
-		              "low_latency: not ported to this OS yet" ) );
+		         "low_latency: needs the frame limiter's wait, which isn't available on this build" );
 	}
 
 	// what the renderer does each frame.
 	void Fixes::install_render_fixes( ) {
-		const game::fixes_signatures_t& names = game::portal2_fixes_signatures( );
-
 		// work that is done too often.
 		require( m_shadow_cache.install( m_modules, m_interfaces, m_host.m_metrics ),
-		         why( names.shadow_manager, "shadow_cache: projected-shadow signature mismatch",
-		              "shadow_cache: not ported to this OS yet" ) );
-		require( m_flashlight_buckets.install( m_modules ),
-		         why( names.flashlight_bucket_flush, "flashlight_flush: flashlight-bucket signature mismatch",
-		              "flashlight_flush: not ported to this OS yet" ) );
-		require( m_xinput_throttle.install( m_modules ),
-		         why( names.xinput_get_state_call, "xinput_throttle: inputsystem XInput signature mismatch",
-		              "xinput_throttle: not applicable here: this OS has no XInput" ) );
-		require( m_occlusion_skip.install( m_modules ),
-		         why( names.world_occluder_count, "occlusion_skip: occlusion-pass signature mismatch",
-		              "occlusion_skip: not ported to this OS yet (docs/re/fixes.md)" ) );
+		         "shadow_cache: projected-shadow signature mismatch" );
+		require( m_flashlight_buckets.install( ), "flashlight_flush: flashlight-bucket signature mismatch" );
+		require( m_xinput_throttle.install( ), why( sdk::XInputGetState.signature( ).ported( ),
+		                                            "xinput_throttle: inputsystem XInput signature mismatch",
+		                                            "xinput_throttle: not applicable here: this OS has no XInput" ) );
+		require( m_occlusion_skip.install( ), "occlusion_skip: occlusion-pass signature mismatch" );
 		require( m_vgui_screen_shadow_skip.install( m_modules ),
-		         why( names.current_view_id_store, "vgui_shadow_skip: vgui-screen shadow-skip signature mismatch",
-		              "vgui_shadow_skip: not ported to this OS yet (docs/re/fixes.md)" ) );
+		         "vgui_shadow_skip: vgui-screen shadow-skip signature mismatch" );
 
 		// the depth reuse goes in only with the shadow cache, which tells it whose view each depth map is
 		// for. without that every view would count as the same viewer, which is wrong in split screen.
-		if( names.globals_frame && !m_shadow_cache.installed( ) )
+		if( !m_shadow_cache.installed( ) )
 			require( false, "shadow_depth_reuse: needs shadow_cache (it tells reuse whose view a depth map is for), "
 			                "which isn't installed" );
 		else
 			require( m_shadow_depth_reuse.install( m_modules, m_interfaces ),
-			         why( names.globals_frame, "shadow_depth_reuse: optional shadow-depth reuse unavailable",
-			              "shadow_depth_reuse: not ported to this OS yet" ) );
+			         "shadow_depth_reuse: optional shadow-depth reuse unavailable" );
 
 		// this comes before the frame queue, whose detour changes the bytes ForceSingleThreaded is found
 		// by.
 		require( m_material_cache_flush.install( m_modules, m_interfaces ),
-		         why( names.materials_cache_used_slot,
-		              "material_cache_flush: CacheUsedMaterials or ForceSingleThreaded wasn't found on this build; a "
-		              "material released in the frame it runs can crash the render thread",
-		              "material_cache_flush: not ported to this OS yet" ) );
+		         "material_cache_flush: CacheUsedMaterials or ForceSingleThreaded wasn't found on this build; a "
+		         "material released in the frame it runs can crash the render thread" );
 
 		// frames waiting in a queue for the renderer.
 		require( m_queued_frames.install( m_modules, m_interfaces ),
-		         why( names.materials_end_frame, "frame_queue_depth: optional frame-queue ring unavailable",
-		              "frame_queue_depth: not ported to this OS yet" ) );
+		         "frame_queue_depth: optional frame-queue ring unavailable" );
 	}
 
 	// gives the partner view and the depth reuse the display adjustments. returns why partner_view_fps

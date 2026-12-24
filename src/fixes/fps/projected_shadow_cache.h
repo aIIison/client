@@ -1,12 +1,12 @@
 #pragma once
 
-#include "abi.h"
 #include "console_commands.h"
-#include "fixes_signatures.h"
-#include "hook.h"
+#include "interfaces/client.h"
+#include "interfaces/engine.h"
 #include "interfaces/shadow.h"
 #include "interfaces/view.h"
 #include "portal2_context.h"
+#include "typed_hook.h"
 
 #include <atomic>
 #include <cstdint>
@@ -54,10 +54,10 @@ namespace p2sr {
 		}
 
 		bool installed( ) const noexcept {
-			const bool projection = m_update_projected.installed( ) && m_build_active_depth.installed( );
-			const bool lifetime   = m_change_instance.installed( ) && m_destroy_shadow.installed( );
+			const bool projection = m_UpdateProjectedTexture.installed( ) && m_BuildActiveShadowDepthList.installed( );
+			const bool lifetime   = m_ChangeInstance.installed( ) && m_DestroyShadow.installed( );
 
-			return projection && lifetime && m_frame_stage.installed( );
+			return projection && lifetime && m_FrameStageNotify.installed( );
 		}
 
 		unsigned int hit_count( ) const noexcept {
@@ -76,39 +76,35 @@ namespace p2sr {
 
 		using state_iterator_t = std::vector< cached_state_t >::iterator;
 
-		using update_projected_fn_t   = void( P2SR_THISCALL* )( sdk::CClientShadowMgr*, unsigned int, bool );
-		using remove_dirty_fn_t       = void( P2SR_THISCALL* )( void*, unsigned int );
-		using build_active_depth_fn_t = int( P2SR_THISCALL* )( sdk::CClientShadowMgr*, const sdk::CViewSetup*, int,
-		                                                       std::uint16_t*, int* );
-		using frame_stage_fn_t        = void( P2SR_THISCALL* )( void*, int );
-		using change_instance_fn_t    = bool( P2SR_THISCALL* )( void*, unsigned short, void* );
-		using destroy_shadow_fn_t     = void( P2SR_THISCALL* )( void*, unsigned int );
-
-		static void P2SR_THISCALL_HOOK UpdateProjected( sdk::CClientShadowMgr* self P2SR_EDX, unsigned int handle,
-		                                                bool force );
-		static void P2SR_THISCALL_HOOK DestroyShadow( void* self P2SR_EDX, unsigned int handle );
-		static int P2SR_THISCALL_HOOK  BuildActiveDepthList( sdk::CClientShadowMgr* self P2SR_EDX,
-		                                                     const sdk::CViewSetup* view, int maximum,
-		                                                     std::uint16_t* output, int* high_priority_count );
-		static void P2SR_THISCALL_HOOK FrameStageNotify( void* self P2SR_EDX, int stage );
-		static bool P2SR_THISCALL_HOOK ChangeInstance( void* self P2SR_EDX, unsigned short handle, void* renderable );
+		static void UpdateProjectedTexture( sdk::CClientShadowMgr* manager, std::uint16_t handle, bool force );
+		static void DestroyShadow( sdk::CClientShadowMgr* manager, std::uint16_t handle );
+		static int BuildActiveShadowDepthList( sdk::CClientShadowMgr* manager, const sdk::CViewSetup* view, int maximum,
+		                                       std::uint16_t* handles, int* high_priority_count );
+		static void FrameStageNotify( sdk::IBaseClientDLL* client, int stage );
+		static bool ChangeInstance( sdk::IVModelRender* render, std::uint16_t handle,
+		                            sdk::IClientRenderable* renderable );
 
 		// the engine and client globals a cached projection depends on.
-		bool read_globals( const Module& client, const game::fixes_signatures_t& game );
+		bool find_globals( );
+
+		// drops one light that goes away.
+		void forget( std::uint16_t handle ) noexcept;
 
 		// a light's state, with m_state_mutex held: the one there is, that or a new one, and whether the projection it
 		// describes is still right.
 		state_iterator_t find_state( std::uint16_t handle ) noexcept;
 		cached_state_t&  find_or_add_state( std::uint16_t handle );
-		bool             reusable( std::uint16_t index, const sdk::ClientShadow_t& entry, int models_value ) noexcept;
+		bool             reusable( std::uint16_t handle, const sdk::ClientShadow_t& entry, int models_value ) noexcept;
 
 		static ProjectedShadowCache* m_instance;
 
-		VmtHook       m_update_projected;
-		CallSitePatch m_build_active_depth;
-		VmtHook       m_frame_stage;
-		VmtHook       m_change_instance;
-		VmtHook       m_destroy_shadow;
+		static inline Hook< void( sdk::CClientShadowMgr*, std::uint16_t, bool ) > m_UpdateProjectedTexture;
+		static inline Hook< void( sdk::CClientShadowMgr*, std::uint16_t ) >       m_DestroyShadow;
+		static inline Hook< int( sdk::CClientShadowMgr*, const sdk::CViewSetup*, int, std::uint16_t*, int* ) >
+		                                                        m_BuildActiveShadowDepthList;
+		static inline Hook< void( sdk::IBaseClientDLL*, int ) > m_FrameStageNotify;
+		static inline Hook< bool( sdk::IVModelRender*, std::uint16_t, sdk::IClientRenderable* ) > m_ChangeInstance;
+
 		FrameMetrics* m_metrics{ };
 
 		// the cached lights. a generation is one client update; an epoch lasts until every light is dropped or one is
@@ -119,11 +115,11 @@ namespace p2sr {
 		std::uint64_t                 m_epoch{ };
 
 		// what the hooks read and call in the game.
-		ConVar* const*          m_flashlight_models_cvar_parent{ };
-		remove_dirty_fn_t       m_remove_dirty{ };
-		build_active_depth_fn_t m_original_build_active_depth{ };
-		sdk::IShadowMgr**       m_shadow_manager_parent{ };
+		ConVar* const*          m_flashlight_models_parent{ };
+		sdk::IShadowMgr* const* m_shadow_manager{ };
 		bool                    m_depth_capacity_known{ };
+
+		function_pointer_t< sdk::CClientShadowMgr::RemoveShadowFromDirtyList_t > m_remove_dirty{ };
 
 		std::atomic< view_listener_fn_t > m_view_listener{ };
 		void*                             m_view_context{ };

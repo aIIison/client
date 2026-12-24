@@ -1,8 +1,8 @@
 #pragma once
 
-#include "abi.h"
-#include "hook.h"
+#include "client/vgui_screen.h"
 #include "portal2_context.h"
+#include "typed_hook.h"
 
 #include <atomic>
 #include <cstdint>
@@ -41,7 +41,7 @@ namespace p2sr {
 		}
 
 		bool installed( ) const noexcept {
-			return m_draw_model.installed( );
+			return m_DrawModel.installed( );
 		}
 
 		std::uint64_t skipped_count( ) const noexcept {
@@ -49,13 +49,11 @@ namespace p2sr {
 		}
 
 	private:
-		using draw_model_fn_t = int( P2SR_THISCALL* )( void*, int, const void* );
-
-		static int P2SR_THISCALL_HOOK DrawModel( void* self P2SR_EDX, int flags, const void* instance );
+		static int DrawModel( sdk::IClientRenderable* renderable, int flags, const void* instance );
 
 		static VguiScreenShadowSkip* m_instance;
 
-		VmtHook m_draw_model;
+		static inline Hook< int( sdk::IClientRenderable*, int, const void* ) > m_DrawModel;
 
 		// the client's g_CurrentViewID.
 		const int* m_current_view_id{ };

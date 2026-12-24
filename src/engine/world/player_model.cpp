@@ -3,7 +3,7 @@
 #include "address.h"
 #include "engine_signatures.h"
 #include "interfaces/engine.h"
-#include "interfaces/materials.h"
+#include "materialsystem/material_system.h"
 
 #include <algorithm>
 #include <limits>

@@ -1,11 +1,14 @@
 #pragma once
 
-#include "abi.h"
-#include "detour.h"
-#include "hook.h"
 #include "console_commands.h"
-#include "interfaces/material_system.h"
+#include "materialsystem/end_frame.h"
+#include "materialsystem/queued_contexts.h"
 #include "portal2_context.h"
+#include "tier0/memory.h"
+#include "tier0/threads.h"
+#include "tier1/memory_stack.h"
+#include "typed_hook.h"
+#include "vstdlib/job_thread.h"
 
 #include <algorithm>
 #include <array>
@@ -13,10 +16,6 @@
 #include <cstdint>
 
 namespace p2sr {
-
-	namespace game {
-		struct fixes_signatures_t;
-	}
 
 	// frame_queue_depth: lets two recorded frames wait for the render thread instead of one (docs/performance.md). with
 	// mat_queue_mode 2 CMaterialSystem::EndFrame flips between two queued contexts; this flips over a ring of three. in
@@ -47,7 +46,7 @@ namespace p2sr {
 		}
 
 		bool installed( ) const noexcept {
-			return m_end_frame.installed( );
+			return m_EndFrame.installed( );
 		}
 
 		std::uint64_t ring_frames( ) const noexcept {
@@ -62,67 +61,17 @@ namespace p2sr {
 		void execute_job( sdk::CMatQueuedRenderContext* context, sdk::CJob* previous_job );
 
 	private:
-		// the engine's functions the hooks and the ring call.
-		using end_frame_fn_t     = void( P2SR_THISCALL* )( void* );
-		using begin_frame_fn_t   = void( P2SR_THISCALL* )( void*, float );
-		using void_fn_t          = void( P2SR_THISCALL* )( void* );
-		using job_finished_fn_t  = bool( P2SR_THISCALL* )( sdk::CJob* );
-		using job_wait_fn_t      = bool( P2SR_THISCALL* )( void*, unsigned int );
-		using queue_functor_fn_t = void( P2SR_THISCALL* )( void*, void*, void* );
-		using begin_queue_fn_t   = void( P2SR_THISCALL* )( void*, void* );
-		using end_queue_fn_t     = void( P2SR_THISCALL* )( void*, bool );
-		using context_init_fn_t  = void( P2SR_THISCALL* )( void*, void*, void* );
-		using context_shut_fn_t  = void( P2SR_THISCALL* )( void* );
-		using context_ctor_fn_t  = void*(P2SR_THISCALL*)( void* );
-		using stack_init_fn_t = bool( P2SR_THISCALL* )( void*, const char*, std::uint32_t, std::uint32_t, std::uint32_t,
-		                                                std::uint32_t );
-		using stack_term_fn_t = void( P2SR_THISCALL* )( void* );
-		using allocate_fn_t   = void*(P2SR_CDECL*)( std::size_t );
-		using job_construct_fn_t  = sdk::CJob*(P2SR_THISCALL*)( void*, void*, const char* );
-		using thread_execute_fn_t = void( P2SR_THISCALL* )( void*, void* );
-		using in_main_thread_fn_t = bool( P2SR_CDECL* )( );
+		static void EndFrame( sdk::CMaterialSystem* materials );
+		static void BeginFrame( sdk::CMaterialSystem* materials, float frame_time );
+		static void ForceSingleThreaded( sdk::CMaterialSystem* materials );
 
-		// GCC's build: tier0's CThreadEvent( manual reset ) and CThreadSyncObject::Wait( timeout ), and the material
-		// system's getter of its own job pool.
-		using event_construct_fn_t = void( P2SR_THISCALL* )( void*, bool );
-		using event_wait_fn_t      = bool( P2SR_THISCALL* )( void*, std::uint32_t );
-		using job_pool_fn_t        = sdk::IThreadPool*(P2SR_THISCALL*)( void* );
-
-		// the OS's thread-local slot and wait functions the engine itself uses (fixes_signatures_t::thread_module):
-		// kernel32's TLS slot by index and its wait on Windows, the ELF thread-local address on Linux.
-		using tls_get_value_fn_t   = void*(P2SR_STDCALL*)( std::uint32_t );
-		using tls_set_value_fn_t   = int( P2SR_STDCALL* )( std::uint32_t, void* );
-		using wait_for_object_fn_t = std::uint32_t( P2SR_STDCALL* )( void*, std::uint32_t );
-		using tls_address_fn_t     = void**(P2SR_CDECL*)( void* );
-
-		static void P2SR_THISCALL_HOOK EndFrame( sdk::CMaterialSystem* self P2SR_EDX );
-		static void P2SR_THISCALL_HOOK BeginFrame( void* self P2SR_EDX, float frame_time );
-		static void P2SR_THISCALL_HOOK ForceSingleThreaded( sdk::CMaterialSystem* self P2SR_EDX );
-
-		// what install( ) finds of the material system by signature.
-		struct code_t {
-			Address m_end_frame;
-			Address m_begin_frame;
-			Address m_ctor;  // null where the vtable makes the contexts
-			Address m_stack_init;
-			Address m_stack_term;
-			Address m_force_single;
-			Address m_render_data_index;
-			Address m_render_data_stacks;
-		};
-
-		// install( )'s steps, in their order; false: this build doesn't match.
-		bool find_os_functions( const portal2_modules_t& modules, const game::fixes_signatures_t& game );
-		bool find_code( const Module& module, const game::fixes_signatures_t& game, code_t& code ) const;
-		bool read_end_frame( const portal2_modules_t& modules, const code_t& code );
-		bool find_tls_slot( const Module& module, Address end_frame );
-		bool read_job_functions( const portal2_modules_t& modules, Address end_frame );
-		bool hook( void** end_slot, void** begin_slot, Address force_single, const game::fixes_signatures_t& game );
-
-		// GCC's build of the material system, or MSVC's.
-		bool gcc_build( ) const noexcept {
-			return m_layout->build == material_system::build_t::gcc;
-		}
+		// install( )'s steps, in their order; false: this build doesn't match. code: EndFrame's.
+		bool find_os_functions( );
+		bool find_render_data( const Module& module );
+		bool read_end_frame( const portal2_modules_t& modules, Address code );
+		bool read_job_functions( const portal2_modules_t& modules, Address code );
+		bool find_tls_slot( const Module& module, Address code );
+		bool hook( Address code, const Module& module );
 
 		// whether this EndFrame is a queued frame flip the ring can do.
 		bool fast_path_allowed( sdk::CMaterialSystem* materials ) const noexcept;
@@ -145,8 +94,8 @@ namespace p2sr {
 		void                          release_context( );
 
 		// the render-data stacks: the engine's two, and the third.
-		void* render_data_stack( std::size_t index ) const noexcept;
-		bool  ensure_third_stack( );
+		sdk::CMemoryStack* render_data_stack( std::size_t index ) const noexcept;
+		bool               ensure_third_stack( );
 
 		// the frame jobs.
 		sdk::CJob* create_job( sdk::CMatQueuedRenderContext* context, sdk::CJob* previous );
@@ -166,73 +115,64 @@ namespace p2sr {
 
 		static QueuedFrames* m_instance;
 
-		// the detour's trampoline outlives a remove( ) that another tool's later patch refused, so the hook reaches it
-		// without the instance.
-		static std::atomic< void_fn_t > m_force_single_original;
+		static inline Hook< void( sdk::CMaterialSystem* materials ) >                   m_EndFrame;
+		static inline Hook< void( sdk::CMaterialSystem* materials, float frame_time ) > m_BeginFrame;
+		static inline Hook< void( sdk::CMaterialSystem* materials ) >                   m_ForceSingleThreaded;
 
-		VmtHook               m_end_frame;
-		VmtHook               m_begin_frame;
-		Detour                m_force_single;
 		sdk::CMaterialSystem* m_materials{ };
 
-		// the build's layout (engine_signatures_t::materials_layout).
-		const material_system::layout_t* m_layout{ };
-
-		// everything from here to the render data is read from CMaterialSystem::EndFrame's own body, or exported by the
-		// OS and tier0. only the context's constructor has a signature of its own. first what decides whether the frame
-		// is a queued one.
-		in_main_thread_fn_t m_in_main_thread{ };
-		const int*          m_vprof_enabled{ };
-		ConVar**            m_queue_mode_cvar{ };
-		sdk::CShaderAPI**   m_shader_api{ };
+		// everything from here to the render data is read from CMaterialSystem::EndFrame's own code
+		// (materialsystem/end_frame.h), or exported by the OS and tier0. first what decides whether the frame is a
+		// queued one.
+		function_pointer_t< sdk::end_frame::in_main_thread_t > m_in_main_thread{ };
+		const int*                                             m_vprof_enabled{ };
+		ConVar**                                               m_queue_mode_cvar{ };
+		sdk::CShaderAPI**                                      m_shader_api{ };
 
 		// the slot that holds each thread's render context: MSVC's index, GCC's index entry.
-		tls_get_value_fn_t m_tls_get_value{ };
-		tls_set_value_fn_t m_tls_set_value{ };
-		tls_address_fn_t   m_tls_address{ };
-		std::uint32_t      m_tls_index{ };
-		void*              m_tls_index_entry{ };
+		decltype( &sdk::TlsGetValue )  m_tls_get_value{ };
+		decltype( &sdk::TlsSetValue )  m_tls_set_value{ };
+		decltype( &sdk::tls_get_addr ) m_tls_get_addr{ };
+		std::uint32_t                  m_tls_index{ };
+		void*                          m_tls_index_entry{ };
 
-		// a queued context's life.
-		context_ctor_fn_t   m_context_construct{ };
-		context_init_fn_t   m_context_init{ };
-		context_shut_fn_t   m_context_shutdown{ };
-		begin_queue_fn_t    m_begin_queue{ };
-		end_queue_fn_t      m_end_queue{ };
-		thread_execute_fn_t m_thread_execute{ };
+		// a queued context's life. Init is MSVC's only.
+		function_pointer_t< sdk::end_frame::context_init_t >     m_context_init{ };
+		function_pointer_t< sdk::end_frame::context_shutdown_t > m_context_shutdown{ };
+		function_pointer_t< sdk::end_frame::begin_queue_t >      m_begin_queue{ };
+		function_pointer_t< sdk::end_frame::end_queue_t >        m_end_queue{ };
+		function_pointer_t< sdk::end_frame::thread_execute_t >   m_thread_execute{ };
 
 		// both builds' jobs.
-		allocate_fn_t      m_allocate{ };
-		sdk::IThreadPool** m_thread_pool{ };
+		function_pointer_t< sdk::end_frame::allocate_t > m_allocate{ };
+		sdk::IThreadPool**                               m_thread_pool{ };
 
 		// MSVC's jobs, and the markers around a frame's calls.
-		job_construct_fn_t   m_job_construct{ };
-		job_finished_fn_t    m_job_finished{ };
-		job_wait_fn_t        m_job_wait{ };
-		wait_for_object_fn_t m_wait_for_object{ };
-		ConVar**             m_priority_cvar{ };
-		queue_functor_fn_t   m_queue_functor{ };
-		void*                m_begin_marker{ };
-		void*                m_end_marker{ };
+		function_pointer_t< sdk::end_frame::job_construct_t > m_job_construct{ };
+		function_pointer_t< sdk::end_frame::job_finished_t >  m_job_finished{ };
+		function_pointer_t< sdk::end_frame::job_wait_t >      m_job_wait{ };
+		function_pointer_t< sdk::end_frame::queue_functor_t > m_queue_functor{ };
+		decltype( &sdk::WaitForSingleObject )                 m_wait_for_object{ };
+		ConVar**                                              m_priority_cvar{ };
+		void*                                                 m_begin_marker{ };
+		void*                                                 m_end_marker{ };
 
 		// GCC's jobs.
-		event_construct_fn_t m_event_construct{ };
-		event_wait_fn_t      m_event_wait{ };
-		job_pool_fn_t        m_job_pool{ };
-		void*                m_job_vtable{ };
-		void*                m_job_vtable_secondary{ };
+		function_pointer_t< sdk::end_frame::event_construct_t > m_event_construct{ };
+		function_pointer_t< sdk::end_frame::job_pool_t >        m_job_pool{ };
+		decltype( &sdk::CThreadSyncObject::Wait )               m_event_wait{ };
+		void*                                                   m_job_vtable{ };
+		void*                                                   m_job_vtable_secondary{ };
 
-		// tier0's g_pMemAlloc, which frees GCC's private context.
+		// what frees GCC's private context.
 		sdk::IMemAlloc** m_mem_alloc{ };
 
 		// the engine double-buffers the render data its queued calls point into (bone matrices, decals) in two static
 		// CMemoryStacks indexed by a static int; with three frames in flight a third is needed, and there is room for
-		// it in the unused buffer that follows the two.
-		int*            m_render_data_index{ };
-		std::uint8_t*   m_render_data_stacks{ };
-		stack_init_fn_t m_stack_init{ };
-		stack_term_fn_t m_stack_term{ };
-		bool            m_third_stack{ };
+		// it in what follows the two.
+		int*          m_render_data_index{ };
+		std::uint8_t* m_render_data_stacks{ };
+		bool          m_third_stack{ };
 
 		// the stack the frame after the next BeginFrame records into, or -1 when the engine's own flip is right.
 		int m_render_data_target{ -1 };

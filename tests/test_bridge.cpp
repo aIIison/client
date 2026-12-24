@@ -27,19 +27,11 @@ namespace p2sr::tests {
 	namespace {
 		// the engine bridge's interface slots (docs/re/engine_events.md).
 		bool test_bridge_slots( ) {
-			static_assert( sdk::IMaterialSystem::get_current_config_slot == 21 );
-			static_assert( sdk::IBaseClientDLL::shutdown_slot == 4 );
-			static_assert( sdk::IBaseClientDLL::level_init_post_entity_slot == 6 );
-			static_assert( sdk::IBaseClientDLL::level_shutdown_slot == 7 );
-			static_assert( sdk::IBaseClientDLL::hud_update_slot == 11 );
-			static_assert( sdk::IBaseClientDLL::frame_stage_notify_slot == 35 );
 			static_assert( sdk::IServerGameDLL::game_frame_slot == 4 );
 			static_assert( sdk::IPlayerInfoManager::get_global_vars_slot == 1 );
 
 			// the coop guest's (docs/re/coop.md): no destructor in these
 			// interfaces, so the same on both compilers.
-			static_assert( sdk::IBaseClientDLL::get_all_classes_slot == 8 );
-			static_assert( sdk::IBaseClientDLL::dispatch_user_message_slot == 36 );
 			static_assert( sdk::IClientEntityList::get_client_networkable_slot == 0 );
 			static_assert( sdk::IClientEntityList::get_client_entity_slot == 3 );
 			static_assert( sdk::IClientEntityList::get_highest_entity_index_slot == 6 );

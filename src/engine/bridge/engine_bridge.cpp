@@ -231,7 +231,7 @@ namespace p2sr {
 
 			// the original is published before the slot changes, so the hook
 			// can never find it unset.
-			void** slot = base_client->FrameStageNotifySlot( );
+			void** slot = ( &base_client->FrameStageNotify ).m_slot;
 			m_original_frame_stage_notify.store( reinterpret_cast< frame_stage_notify_fn_t >( *slot ),
 			                                     std::memory_order_release );
 

@@ -297,7 +297,7 @@ test run; hiding its parent covers it whenever it opens.
 - **Handing the mouse back (#1080):** the game's mouse look doesn't know the cursor was free: it
   counted the cursor's distance from the window's centre as turning and applied it once the
   mouse came back, so the view snapped on close. `MenuCursor` now runs the client's
-  `IN_ClearStates` (`client_clear_input_slot`, which resets the accumulated mouse movement and
+  `IN_ClearStates` (slot 18, which resets the accumulated mouse movement and
   recentres the cursor while the mouse is active, `docs/re/savestates.md`) every time it enables
   or disables its context, so every screen that takes the cursor gets it. A hidden run
   (`tests/game/menu_cursor_view.cfg`) logs equal angles around the trigger editor; its test

@@ -1,7 +1,6 @@
 #include "game_profile.h"
 
 #include "engine_signatures.h"
-#include "fixes_signatures.h"
 #include "frontend_signatures.h"
 #include "platform_signatures.h"
 #include "portal2_context.h"
@@ -40,7 +39,7 @@ namespace p2sr::game {
 
 	const profile_t& portal2( ) noexcept {
 		static const profile_t instance{ "Portal 2", &portal2_engine_signatures( ), &portal2_platform_signatures( ),
-		                                 &portal2_fixes_signatures( ), &portal2_frontend_signatures( ) };
+		                                 &portal2_frontend_signatures( ) };
 
 		return instance;
 	}

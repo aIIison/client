@@ -67,7 +67,7 @@ to DrawViewModels, and that call is where the overlay is drawn.
   with `xref_view_models_call = 68`. One match, at `0xda6948`; the call is at `0xda698c` and its
   target is `0xda2090`.
   - RenderView is `0xda6230`, slot 6 of `CViewRender`'s vtable (docs/re/fixes.md,
-    `vmt_render_view`). It opens the `CViewRender::RenderView` VProf scope and, further on,
+    `CViewRender::RenderView`). It opens the `CViewRender::RenderView` VProf scope and, further on,
     `VGui_DrawHud`.
   - The order is the same as on Windows:
     1. the virtual call at `this+0x94` (one slot later, from GCC's two destructors). GCC inlined

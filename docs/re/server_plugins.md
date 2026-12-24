@@ -72,18 +72,19 @@ is mapped, before any of its code runs (`os::watch_library_loads`, below).
 
 ---
 
-### server_plugin_load_call
+### CServerPlugin::LoadPlugins' call of LoadPlugin
 
+- **Declared in:** `src/fixes/stability/plugin_block.h`, `load_plugin_call`.
 - **Module:** `engine.dll` (Windows); `engine.so` (Linux, #942).
 - **Function:** inside CServerPlugin::LoadPlugins: the vdf's `file` read
   (`KeyValues::GetString( "file", "" )`) and the call to LoadPlugin it feeds, at `0x1013828f`
   (RVA `0x13828f`); the call itself is at `0x101382b6`.
 - **Used by:** `src/fixes/stability/plugin_block.cpp: PluginBlock::place` (#933).
 - **Signature (Windows):** `6A 00 68 ? ? ? ? 8B CE E8 ? ? ? ? 85 C0 74 1A 68 ? ? ? ? 68 ? ? ? ? 8B CE E8 ? ? ? ? 8B 4D FC 50 E8`,
-  `xref_server_plugin_load_call = 39`: the `E8 rel32` call to LoadPlugin. The pushes of the
+  with the `E8 rel32` call to LoadPlugin at 39. The pushes of the
   `file` key and the default string are wildcarded (relocated), as is every call displacement.
 - **Signature (Linux):** `6A 00 68 ? ? ? ? 56 E8 ? ? ? ? 83 C4 10 85 C0 74 1F 83 EC 04 68 ? ? ? ? 68 ? ? ? ? 56 E8 ? ? ? ? 5A 59 50 57 E8`,
-  `xref_server_plugin_load_call = 43`: from the `push 0; push "file"; push esi` of the first
+  with the call at 43: from the `push 0; push "file"; push esi` of the first
   `GetString` (`0x568c54`) to the `E8` call to LoadPlugin at `0x568c7f`. The pushes of the
   strings are wildcarded (relocated), as is every call displacement.
 - **Matches:** 1 in `engine.dll` (`0x1013828f`); 1 in `engine.so` (`0x568c54`).
@@ -98,8 +99,9 @@ is mapped, before any of its code runs (`os::watch_library_loads`, below).
   plugin loader wasn't found; …`), and the engine loads plugins as before, which the engine
   bridge's detection still marks as unverified.
 
-### server_plugin_load
+### CServerPlugin::LoadPlugin
 
+- **Declared in:** `src/source_sdk/engine/server_plugin.h`.
 - **Module:** `engine.dll` (Windows); `engine.so` (Linux, #942).
 - **Function:** CServerPlugin::LoadPlugin( file ), from its start through the zeroing of its
   new plugin record, at `0x10138110` (RVA `0x138110`).

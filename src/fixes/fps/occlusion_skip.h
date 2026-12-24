@@ -1,15 +1,19 @@
 #pragma once
 
-#include "abi.h"
-#include "hook.h"
-#include "interfaces/view.h"
-#include "portal2_context.h"
+#include "client/leaf_system.h"
+#include "engine/world_brush.h"
+#include "typed_hook.h"
 
 #include <atomic>
 #include <cstddef>
 #include <cstdint>
 
 namespace p2sr {
+
+	// the only call of ExtractOccludedRenderables, inside BuildRenderablesList: [1: ].
+	inline constexpr Signature extract_occluded_call{
+	    sdk::client, "8B 55 FC 52 56 50 8B CF [1: E8 ? ? ? ?] 8B 8D ? ? ? ? 8B 95",
+	    on_linux( "8B BD ? ? ? ? 57 56 50 53 [1: E8 ? ? ? ?] 83 C4 0C FF B5 ? ? ? ? FF 75 ? 57 56 50" ) };
 
 	// whether ExtractOccludedRenderables can return its input unchanged. the engine's occlusion system builds its
 	// edge list only from the world's func_occluder polygons, so with none every IsOccluded query is false.
@@ -22,7 +26,7 @@ namespace p2sr {
 	public:
 		~OcclusionSkip( );
 
-		bool install( const portal2_modules_t& modules );
+		bool install( );
 		void remove( );
 
 		void set_enabled( bool enabled ) noexcept {
@@ -34,7 +38,7 @@ namespace p2sr {
 		}
 
 		bool installed( ) const noexcept {
-			return m_call.installed( );
+			return m_ExtractOccludedRenderables.installed( );
 		}
 
 		std::uint64_t skipped_count( ) const noexcept {
@@ -42,17 +46,14 @@ namespace p2sr {
 		}
 
 	private:
-		using extract_fn_t = int( P2SR_THISCALL* )( void* leaf_system, int count, void* renderables, void* infos );
-
-		static int P2SR_THISCALL_HOOK ExtractOccluded( void* leaf_system P2SR_EDX, int count, void* renderables,
-		                                               void* infos );
+		static int ExtractOccludedRenderables( sdk::CClientLeafSystem* leaf_system, int count, void* renderables,
+		                                       void* infos );
 
 		static OcclusionSkip* m_instance;
 
-		CallSitePatch m_call;
-		extract_fn_t  m_original{ };
+		static inline Hook< int( sdk::CClientLeafSystem*, int, void*, void* ) > m_ExtractOccludedRenderables;
 
-		// the engine's host_state.worldbrush: the loaded map, or null.
+		// the loaded map, or null.
 		sdk::worldbrushdata_t* const* m_world_brush{ };
 
 		std::atomic_bool             m_enabled{ };

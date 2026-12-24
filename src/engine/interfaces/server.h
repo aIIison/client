@@ -11,9 +11,11 @@
 
 #include <cstddef>
 #include <cstdint>
+#include <type_traits>
 
 namespace p2sr::sdk {
 
+	class IHandleEntity;
 	struct datamap_t;
 	struct edict_t;
 
@@ -479,6 +481,34 @@ namespace p2sr::sdk {
 	static_assert( offsetof( CEntInfo, m_SerialNumber ) == 0x04, "CEntInfo ABI changed" );
 	static_assert( sizeof( CEntInfo ) == 0x18, "CEntInfo ABI changed" );
 	static_assert( offsetof( CBaseEntityList, m_EntPtrArray ) == 0x04, "CBaseEntityList ABI changed" );
+
+	// an entity handle as an argument. its own copy constructor decides how it is passed: MSVC puts it in the
+	// argument's place like a plain number, GCC passes a hidden pointer to a copy the caller made.
+	struct CBaseHandle {
+		std::uint32_t m_Index{ };
+
+		explicit CBaseHandle( std::uint32_t value ) noexcept : m_Index( value ) {
+		}
+
+		CBaseHandle( const CBaseHandle& other ) noexcept : m_Index( other.m_Index ) {
+		}
+
+		CBaseHandle& operator=( const CBaseHandle& ) = delete;
+	};
+
+	static_assert( sizeof( CBaseHandle ) == 4 && !std::is_trivially_copy_constructible_v< CBaseHandle >,
+	               "CBaseHandle is passed as the game passes CBaseHandle" );
+
+	// the server's list itself.
+	struct CGlobalEntityList : CBaseEntityList {
+		// the list calls it just before a removal adds one to the slot's serial. it is in no other class's table.
+		static inline Function< void( CGlobalEntityList* list, IHandleEntity* entity, CBaseHandle handle ) >
+		    OnRemoveEntity{ server,
+		                    "55 8B EC 56 8B F1 8B 4D 08 8B 01 8B 50 14 FF D2 83 78 1C 00 74 ? 83 C8 FF 01 86 ? ? ? ? "
+		                    "01 86",
+		                    on_linux( "53 83 EC 08 8B 44 24 14 8B 5C 24 10 8B 10 8B 52 18 81 FA ? ? ? ? 75 ? 8B 40 24 "
+		                              "85 C0 74 ? 83 AB 1C 00 03 00 01 83 AB 18 00 03 00 01" ) };
+	};
 
 	// m_fFlags bits (const.h).
 	inline constexpr std::uint32_t entity_flag_on_ground{ 1u << 0 };

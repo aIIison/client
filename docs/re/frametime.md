@@ -35,8 +35,9 @@ ahead of real time. Below 1000 fps the floor never applies.
 The scaled path (`host_timescale` other than 1, a cheat) has its own clamp and doesn't put the
 floor under `host_frametime`; the fix leaves it alone.
 
-### frametime_floor
+### The frame time's floor and ceiling
 
+- **Declared in:** `src/fixes/fps/frametime_uncap.h`, `frametime_clamp`.
 - **Module:** `bin/engine.dll` (Windows); `bin/linux32/engine.so` (Linux, #581).
 - **Function:** `Host_AccumulateTime( float dt )`, `0x101957f0` (RVA `0x1957f0`). The match is the
   1x timescale clamp at `0x10195ad1`: the store of the unclamped frame time (`movss [0x1068b59c],
@@ -48,10 +49,9 @@ floor under `host_frametime`; the fix leaves it alone.
 - **Used by:** `src/fixes/fps/frametime_uncap.cpp: FrametimeUncap::install` and `frame`, #579.
 - **Signature (Windows):** `F3 0F 11 05 ? ? ? ? DB F1 76 04 DD D8 EB 02 DD D9 DD 05 ? ? ? ? D9 C9
   DB F1 76 04 DD D9 EB 02 DD D8 D9 15 ? ? ? ? D9 1D ? ? ? ? E8`.
-  `frametime_floor_load = 18`: the floor's `fld` (`DD 05`); `xref_frametime_floor = 20`: its
-  operand, the address of the double 0.001, which install reads and checks is exactly 0.001.
-  `frametime_floor_skip = "EB 10"`: `jmp short` from offset 20 to offset 36, the `fst` of the
-  frame time. The x87 stack then holds the value the ceiling left, as the floor would have left
+  At 18 is the floor's `fld` (`DD 05`), and at 20 its operand, the address of the double 0.001,
+  which install reads and checks is exactly 0.001. The patch is `EB 10`, a `jmp short` from
+  offset 20 to offset 36, the `fst` of the frame time. The x87 stack then holds the value the ceiling left, as the floor would have left
   it whenever it was 1 ms or more. Only the two fixed bytes `DD 05` are written; the operand
   after them is never reached.
 - **Signature (Linux):** see "Linux" below (#581).
@@ -110,11 +110,11 @@ strings, then checked against the Windows function's shape.
 - **Signature (Linux):** `F3 0F 10 0D ? ? ? ? F3 0F 11 05 ? ? ? ? 0F 2F C8 0F 86 ? ? ? ? 66
   0F EF C9 F3 0F 5A C8 66 0F 2F 0D ? ? ? ? 77 08 F3 0F 10 05 ? ? ? ? F3 0F 11 05 ? ? ? ? E9`,
   at `0x47f0f1`: the `-tools` branch from its ceiling's load to the jump after the store.
-  - `frametime_floor_load = 43`: the floor's `movss` at `0x47f11c`.
-  - `xref_frametime_floor = 37`: the comparison's operand, `0x733e80`, the double 0.001 that
+  - At 43 is the floor's `movss`, `0x47f11c`.
+  - At 37 is the comparison's operand, `0x733e80`, the double 0.001 that
     install checks. On Windows it is the load's own operand. Here the load reads a float, so the
     comparison's double is the one checked; it sits 6 bytes before the load in the same match.
-  - `frametime_floor_skip = "EB 06"`: `jmp short` from 45 to 51, the frame time's store. Only
+  - The patch is `EB 06`, a `jmp short` from 45 to 51, the frame time's store. Only
     the patched instruction's first two bytes (`F3 0F`) are written. Both jumps to the floor
     land on its first byte (IDA lists only `0x47f11a` and `0x47f29a`), nothing jumps into the
     six bytes after it, and `xmm0` still holds the unclamped frame time on both paths, below the

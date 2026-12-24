@@ -1,9 +1,9 @@
 #pragma once
 
 #include "game_state.h"
-#include "interfaces/materials.h"
 #include "interfaces/server.h"
 #include "interfaces/trace.h"
+#include "materialsystem/material_system.h"
 
 #include <algorithm>
 #include <cstddef>

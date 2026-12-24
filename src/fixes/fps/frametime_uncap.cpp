@@ -1,45 +1,45 @@
 #include "frametime_uncap.h"
 
 #include "console.h"
-#include "fixes_signatures.h"
-#include "signature_patch.h"
 
 #include <cstring>
+#include <iterator>
 
 namespace p2sr {
+
+	namespace {
+		// the frame time floor in seconds: 1000 fps.
+		constexpr double engine_floor{ 0.001 };
+	}
 
 	FrametimeUncap::~FrametimeUncap( ) {
 		remove( );
 	}
 
-	bool FrametimeUncap::install( const portal2_modules_t& modules ) {
+	bool FrametimeUncap::install( ) {
 		remove( );
 
-		const game::fixes_signatures_t* game   = game::fixes( );
-		const Module&                   engine = modules.m_engine;
-		if( !game || !engine || !game->frametime_floor )
-			return false;
-
-		// the skip covers the start of the floor's load: whole bytes the signature fixes (docs/re/frametime.md).
-		if( !signature_patch( game->frametime_floor, game->frametime_floor_load, game->frametime_floor_skip, m_original,
-		                      m_skip ) )
-			return false;
-
 		// where does the load read its floor from?
-		const Address match = engine.find( game->frametime_floor );
-		const Address floor = match.operand( game->xref_frametime_floor );
+		const found_signature_t clamp = frametime_clamp.find( );
+		const marked_code_t&    load  = clamp.mark( 1 );
+		const Address           floor = clamp.mark( 2 ).lead( );
 
 		double value{ };
-		if( !engine.contains( floor, sizeof( value ) ) )
+		if( !sdk::engine( ).contains( floor, sizeof( value ) ) )
 			return false;
 
 		// it has to be the engine's 1 ms, not some other clamp.
 		std::memcpy( &value, floor.as< const void* >( ), sizeof( value ) );
 
-		if( value != game::frametime_floor_seconds )
+		if( value != engine_floor )
 			return false;
 
-		m_site = match.add( static_cast< std::ptrdiff_t >( game->frametime_floor_load ) );
+		// the skip goes over the start of the load.
+		const auto* bytes = load.m_start.as< const std::uint8_t* >( );
+		m_original.assign( bytes, bytes + load.m_size );
+		m_skip.assign( std::begin( frametime_floor_skip ), std::end( frametime_floor_skip ) );
+		m_site = load.m_start;
+
 		return true;
 	}
 

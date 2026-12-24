@@ -1,14 +1,19 @@
 #pragma once
 
-#include "abi.h"
-#include "address.h"
-#include "hook.h"
 #include "interfaces/shadow.h"
-#include "portal2_context.h"
+#include "typed_hook.h"
 
 #include <atomic>
 
 namespace p2sr {
+
+	// Linux has ClearAllFlashlightMaterialBuckets only inside two others, at their ends, with the shadow manager in
+	// ebx. this is the first of the two copies, with its calls of RemoveAll for the elements and for the sort ids.
+	inline constexpr Signature first_clear_copy{
+	    sdk::engine, nullptr,
+	    on_linux( "75 58 0F B7 93 9C 41 01 00 66 83 FA FF 74 4B 8B 83 90 41 01 00 0F B7 D2 83 EC 0C 8D 34 52 C1 E6 08 "
+	              "01 F0 83 80 8C 02 00 00 01 8D B8 40 02 00 00 05 70 02 00 00 50 [1: E8 ? ? ? ?] 89 3C 24 [2: E8 ? ? "
+	              "? ?]" ) };
 
 	// puts every surface element linked since the last flush back on the free list; call it after counting the flush.
 	// AddElement records each sort id on its first use, so the chains of the used ones are exactly what the stock
@@ -22,7 +27,7 @@ namespace p2sr {
 	public:
 		~FlashlightBuckets( );
 
-		bool install( const portal2_modules_t& modules );
+		bool install( );
 		void remove( );
 
 		void set_enabled( bool enabled ) noexcept {
@@ -34,27 +39,30 @@ namespace p2sr {
 		}
 
 		bool installed( ) const noexcept {
-			return m_entry.installed( ) || m_inline[ 0 ].installed( );
+			return m_ClearAllFlashlightMaterialBuckets.installed( ) || m_first_copy.installed( );
 		}
 
 	private:
-		using remove_all_fn_t = void( P2SR_THISCALL* )( CUtlLinkedList* );
+		static void ClearAllFlashlightMaterialBuckets( sdk::CShadowMgr* manager );
 
-		static void P2SR_THISCALL_HOOK ClearAll( sdk::CShadowMgr* manager P2SR_EDX );
+		// takes the two stock RemoveAll functions from the function, or from a copy of it. false without either.
+		bool take_remove_all( const found_signature_t& clear );
 
-		// replaces the whole function at its entry (Windows).
-		bool patch_entry( Address clear );
+		// replaces the function (Windows).
+		bool install_hook( );
 
-		// rewrites one inlined copy of the clear (Linux); false when it can't.
-		bool patch_inline( BytePatch& patch, Address site, std::ptrdiff_t epilogue, std::ptrdiff_t push );
+		// makes both copies of it call ours, or neither (Linux).
+		bool install_patches( );
 
 		static FlashlightBuckets* m_instance;
 
-		// the function's entry (Windows), or its two inlined copies (Linux).
-		BytePatch m_entry;
-		BytePatch m_inline[ 2 ];
+		static inline Hook< void( sdk::CShadowMgr* ) > m_ClearAllFlashlightMaterialBuckets;
+
+		BytePatch m_first_copy;
+		BytePatch m_second_copy;
 
 		// the stock RemoveAll of each list.
+		using remove_all_fn_t = function_pointer_t< void( CUtlLinkedList* ) >;
 		remove_all_fn_t m_remove_all_elements{ };
 		remove_all_fn_t m_remove_all_sort_ids{ };
 
