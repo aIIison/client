@@ -1,8 +1,8 @@
 #!/usr/bin/env pwsh
 # Takeovers set up on the main menu's Practice screen before the level starts: in single player, and in Solo Co-op with
-# and without a recorded partner. Take over is chosen there with the WR, the point picked and Start pressed; then
-# nothing else is. Checks in console.log that the run hands over on the first level start, and that a restart is
-# a retry to the same tick. Exits 1 when a check fails.
+# and without a recorded partner. Take over is chosen there, the point picked and Start pressed; then nothing else is.
+# Checks in console.log that the run hands over on the first level start, and that a restart is a retry to the same
+# tick. Exits 1 when a check fails.
 #
 #   pwsh tests/game/takeover_menu.ps1
 #   pwsh tests/game/takeover_menu.ps1 -Cases orange
@@ -30,7 +30,7 @@ function Test-Check([string]$Name, [bool]$Passed, [string]$Detail) {
 
 function Get-Script {
     # the menu, its Practice screen, and the point from its list, whose entries are counted from 1.
-    $lines = @('p2sr_wait 30', 'engine_no_focus_sleep 0', 'p2sr_compare wr', 'p2sr_ui_probe main_menu "select(2)"', 'p2sr_wait_seconds 25')
+    $lines = @('p2sr_wait 30', 'engine_no_focus_sleep 0', 'p2sr_ui_probe main_menu "select(2)"', 'p2sr_wait_seconds 25')
     $lines += 'p2sr_ui_probe practice "dropdown_open(row.id)"', 'p2sr_wait 30'
     $lines += "p2sr_test_pointer glide @practice `"dropdown_pick(item.index)#$($Point + 1)`" 0", 'p2sr_wait 10'
     $lines += 'p2sr_test_pointer click', 'p2sr_wait 30'

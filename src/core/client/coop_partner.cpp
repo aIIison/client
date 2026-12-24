@@ -109,7 +109,7 @@ namespace p2sr {
 	recorded_partner::demo_state_t CoopPart::partner_demo( const char* map, robot_t robot, char* path, std::size_t size,
 	                                                       std::int32_t* ticks ) {
 		boards::Boards&           boards     = m_client->menus( ).m_boards;
-		const timer::comparison_t comparison = ghost::race_comparison( m_client->run( ).run_to_play( map ) );
+		const timer::comparison_t comparison = m_client->run( ).run_to_play( map );
 
 		switch( boards.partner_demo( map, comparison, robot, path, size, ticks ) ) {
 		case boards::run_status_t::ready:

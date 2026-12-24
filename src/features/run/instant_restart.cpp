@@ -38,10 +38,11 @@ namespace p2sr::instant_restart {
 		lead.m_owner       = "client";
 		lead.m_section     = "Practice";
 		lead.m_label       = "Time before the start";
-		lead.m_description = "How many seconds you wait at the start after an instant restart.";
+		lead.m_description = "How many seconds you wait at the start after an instant restart. In coop you "
+		                     "start as the robots drop.";
 		lead.m_type        = setting_type_t::decimal;
 		lead.m_default     = 3.0;
-		lead.m_minimum     = 1.0;
+		lead.m_minimum     = 0.0;
 		lead.m_maximum     = 15.0;
 		m_lead_setting     = find_or_add( *sources.m_config, lead );
 
@@ -77,8 +78,12 @@ namespace p2sr::instant_restart {
 		return m_installed && m_sources.m_works( m_sources.m_context );
 	}
 
-	// where the player lands with the lead chosen now, in ticks after the spawn.
+	// where the player lands with the lead chosen now, in ticks after the spawn. in coop that is the drop: before it
+	// the robots aren't there yet, and the fall leaves time enough.
 	std::int32_t InstantRestart::landing( ) const {
+		if( m_sources.m_state->m_coop_role != coop_role_t::none )
+			return m_moment.ticks( );
+
 		const float        seconds = m_sources.m_config->decimal( m_lead_setting );
 		const std::int32_t lead    = restart::margin_ticks( seconds, m_sources.m_state->m_interval_per_tick );
 

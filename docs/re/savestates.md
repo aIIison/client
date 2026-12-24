@@ -274,8 +274,9 @@ the arrival elevator lets the player walk 20 units, the old one 38.
   at 252. After a map load the timer started up to 8 ticks later, and on some starts the door up to 6 more. The
   moment is known only once it comes, so a map's first start has to tell it to the restarts after it.
 - **What it means for a lead-in:** an elevator's door opens 3.1 s after the timer starts, in chapter 8 2.9 s, and
-  `level_start` comes 2 ticks after the timer. A lead-in of 3 s is therefore nearly the whole start there. A coop
-  start without a recorded partner is only 1.2 s long.
+  `level_start` comes 2 ticks after the timer. A lead-in of 3 s is therefore nearly the whole start there. In coop
+  the kept start is the drop itself, whatever the lead-in: until then the robots aren't respawned, and they fall for
+  another 1.2 s.
 - **How found:** the entity lumps of all 108 maps read from the `.bsp` files, then hidden runs over every one with
   `+forward` held (`tests/game/level_starts.ps1`): on no map did a held player get away before the input in the table.
 - **Confidence:** observed on Windows. The maps are the same on Linux.

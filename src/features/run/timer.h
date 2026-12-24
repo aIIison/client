@@ -364,6 +364,13 @@ namespace p2sr::timer {
 		// (its listener reloads it), else applied directly.
 		void set_comparison( comparison_t comparison );
 
+		// the player's pick, which comparison( ) is except while a takeover is on.
+		comparison_t chosen_comparison( ) const;
+
+		// a takeover is on: the WR is what counts, whatever the player picked. their pick stays saved, and is back
+		// after it.
+		void compare_with_record( bool always );
+
 		const char* map( ) const noexcept {
 			return m_map;
 		}
@@ -477,7 +484,7 @@ namespace p2sr::timer {
 		// the comparison's setting row, found or added; its changes reload the comparison.
 		void add_compare_setting( Config& config );
 
-		// the comparison from the setting and the loaded PB, golds and WR.
+		// the comparison from the player's pick, or a takeover's WR, and the loaded PB, golds and WR.
 		void load_comparison( );
 
 		// writes the attempt and leaves running; finished keeps the time shown.
@@ -561,6 +568,7 @@ namespace p2sr::timer {
 		setting_id_t                            m_compare_setting{ invalid_setting };
 		bool                                    m_listening{ };
 		comparison_t                            m_chosen{ comparison_t::personal_best };  // without a config
+		bool                                    m_record_only{ };                         // compare_with_record
 		comparison_t                            m_comparison{ comparison_t::personal_best };
 		std::array< split_t, max_store_splits > m_compare_splits{ };
 		std::array< split_t, max_store_splits > m_board_run_splits{ };  // load_comparison's input

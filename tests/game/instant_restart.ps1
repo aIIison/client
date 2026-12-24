@@ -203,8 +203,9 @@ function Test-Map([string]$map, [string[]]$log, [string[]]$times) {
 
     if ($leads.Count -eq 0) { Write-Host "  $map has no arrival elevator"; return }
 
-    # a level that takes less than that gives its whole start.
+    # a level that takes less than that gives its whole start. in coop it is the drop.
     $wanted = [math]::Min($Lead, (Get-Lead (Get-Attempt $log "REAL $map")))
+    if ($map -like 'mp_coop_*') { $wanted = 0 }
     $off = @($leads | Where-Object { [math]::Abs($_ - $wanted) * 60 -gt $late })
     Test-Check ("$map`: the player can go {0:0.00} s after the landing" -f $wanted) (
         $leads.Count -eq $Restarts -and $off.Count -eq 0

@@ -526,6 +526,53 @@ namespace p2sr::tests {
 			return config.set_text( setting, "pb" ) && timer.comparison( ) == timer::comparison_t::board_run;
 		}
 
+		// while a takeover is on the WR is compared with, whatever the player picks meanwhile; their pick stays saved,
+		// and is back after it.
+		bool test_timer_takeover_comparison( ) {
+			Events events;
+			Config config;
+
+			board_runs_t           board{ 800, 850, { { "a", 280 }, { "b", 610 } } };
+			timer::timer_sources_t sources{ &events, nullptr, nullptr };
+			sources.m_config    = &config;
+			sources.m_board_run = picked_board_run;
+			sources.m_context   = &board;
+
+			timer::Timer timer;
+
+			if( !timer.install( sources ) )
+				return false;
+
+			events.dispatch( map_loaded_event_t{ "sp_a1_intro3" } );
+
+			// it goes on: the WR, while the setting still says PB.
+			const setting_id_t setting = config.find( timer::compare_setting );
+			timer.compare_with_record( true );
+
+			if( timer.comparison( ) != timer::comparison_t::world_record || timer.compare_ticks( ) != 800 ||
+			    timer.chosen_comparison( ) != timer::comparison_t::personal_best ||
+			    !text_is( config.text( setting ), "pb" ) )
+				return false;
+
+			// nothing is worked out again while it stays on.
+			const std::uint32_t revision = timer.revision( );
+			timer.compare_with_record( true );
+
+			if( timer.revision( ) != revision )
+				return false;
+
+			// another pick waits for the takeover's end.
+			timer.set_comparison( timer::comparison_t::board_run );
+
+			if( timer.comparison( ) != timer::comparison_t::world_record || !text_is( config.text( setting ), "run" ) )
+				return false;
+
+			timer.compare_with_record( false );
+
+			return timer.comparison( ) == timer::comparison_t::board_run && timer.compare_ticks( ) == 850 &&
+			       text_is( config.text( setting ), "run" );
+		}
+
 		// a route out along x to 300 and back, a point every second tick,
 		// 10 units apart: point i is at tick 2i.
 		std::vector< timer::path_point_t > out_and_back( ) {
@@ -690,6 +737,7 @@ namespace p2sr::tests {
 		    { "timer map change", test_timer_map_change },
 		    { "timer build comparison", test_build_comparison },
 		    { "timer comparison setting", test_timer_comparison_setting },
+		    { "timer comparison in a takeover", test_timer_takeover_comparison },
 		    { "timer match path", test_match_path },
 		    { "timer pace", test_timer_pace },
 		};

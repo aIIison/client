@@ -64,7 +64,72 @@ namespace p2sr::sar_import {
 		if( same_effects( first, second ) )
 			return press_part( name, on, sar, from );
 
+		// two states: a key of the client's that switches them, or a toggle.
+		const part_t switched = switch_part( first, second );
+		if( switched.m_kind != part_t::kind_t::keep )
+			return switched;
+
 		return toggle_part( name, on, off, sar, from );
+	}
+
+	// the game's toggle command: the row's own toggle or values, when the client has one for the cvar.
+	part_t Planner::toggle_command_part( const std::vector< std::string >& words ) const {
+		// "toggle <cvar>" goes between 0 and 1, "toggle <cvar> <first> <second>" between the two.
+		const bool values = words.size( ) == 4;
+		if( words.size( ) != 2 && !values )
+			return { };
+
+		const std::string             cvar = lowercase( words[ 1 ] );
+		const std::vector< effect_t > off{ { effect_t::kind_t::cvar, cvar, values ? words[ 2 ] : "0" } };
+		const std::vector< effect_t > on{ { effect_t::kind_t::cvar, cvar, values ? words[ 3 ] : "1" } };
+
+		const part_t switched = switch_part( on, off );
+		if( switched.m_kind != part_t::kind_t::keep )
+			return switched;
+
+		// the game still toggles a cvar of its own without a row; SAR's are gone.
+		const bool sar = starts_with( cvar, "sar_" ) || find_sar_cvar( cvar );
+
+		return toggle_part( cvar, outcome_of( on ), outcome_of( off ), sar, { } );
+	}
+
+	// a cvar switched between two values that a key of the client's switches; keep when there is none.
+	part_t Planner::switch_part( const std::vector< effect_t >& first, const std::vector< effect_t >& second ) const {
+		if( first.size( ) != 1 || second.size( ) != 1 )
+			return { };
+
+		// the same cvar both times?
+		const effect_t& one   = first[ 0 ];
+		const effect_t& other = second[ 0 ];
+		const bool      cvars = one.m_kind == effect_t::kind_t::cvar && other.m_kind == effect_t::kind_t::cvar;
+		if( !cvars || one.m_name != other.m_name )
+			return { };
+
+		double from{ }, to{ };
+		if( !parse_decimal( one.m_value, from ) || !parse_decimal( other.m_value, to ) )
+			return { };
+
+		// which of the two robots the keyboard and mouse play.
+		if( one.m_name == "in_forceuser" )
+			return key_part( switch_robot_command );
+
+		return one.m_name == "host_timescale" ? timescale_part( from, to ) : part_t{ };
+	}
+
+	// the client's key goes between normal speed and its own row's, which takes the other value.
+	part_t Planner::timescale_part( double one, double other ) const {
+		if( one != 1.0 && other != 1.0 )
+			return { };
+
+		const double      speed = one == 1.0 ? other : one;
+		const step_row_t* found = row( step_kind_t::setting, timescale_row );
+		if( !found || speed < found->m_minimum || speed > found->m_maximum )
+			return { };
+
+		part_t part = key_part( timescale_command );
+		side( part, timescale_row, settings::value_text( speed ), "the timescale in the bind" );
+
+		return part;
 	}
 
 	part_t Planner::held_part( const std::vector< std::string >& words, std::int32_t code, const std::string& from ) {
@@ -83,17 +148,21 @@ namespace p2sr::sar_import {
 		return hold_part( words[ 0 ].substr( 1 ), outcome_of( pressed ), outcome_of( let_go ), sar, from );
 	}
 
-	// game commands a SAR alias ran: the commands themselves.
+	// an alias that only runs commands: the commands themselves.
 	part_t Planner::commands_part( const outcome_t& outcome ) const {
+		std::vector< std::string > commands = outcome.m_commands;
+		commands.insert( commands.end( ), outcome.m_presses.begin( ), outcome.m_presses.end( ) );
+
 		std::string text;
+		std::string what;
 
-		for( const std::string& command : outcome.m_commands )
-			text += ( text.empty( ) ? "" : "; " ) + command;
+		for( const std::string& command : commands ) {
+			const char* separator = text.empty( ) ? "" : "; ";
+			text += separator + command;
+			what += separator + action_label( command );
+		}
 
-		for( const std::string& action : outcome.m_presses )
-			text += ( text.empty( ) ? "" : "; " ) + action;
-
-		return replaced( text, text );
+		return replaced( text, what );
 	}
 
 	// every step of an outcome, then the game action it presses.
@@ -111,8 +180,9 @@ namespace p2sr::sar_import {
 
 	part_t Planner::press_part( const std::string& name, const outcome_t& outcome, bool sar,
 	                            const std::string& from ) const {
+		// an alias of the game's own with nothing of the client's in it still works.
 		const std::vector< mapped_t > steps = primary( outcome );
-		if( !sar && steps.empty( ) )
+		if( !sar && steps.empty( ) && !outcome.m_client )
 			return { };
 
 		if( !outcome.m_unmapped.empty( ) )

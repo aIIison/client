@@ -11,6 +11,18 @@
 #include <map>
 
 namespace p2sr::sar_import {
+	namespace {
+		// a command or cvar effect as the line that does it.
+		std::string effect_line( const effect_t& effect ) {
+			return effect.m_value.empty( ) ? effect.m_name : effect.m_name + " " + effect.m_value;
+		}
+
+		bool restarts( const effect_t& effect ) {
+			const char* client = find_client_command( effect_line( effect ) );
+			return client && equal_without_case( client, restart_command );
+		}
+	}
+
 	// a SAR cvar through the table; false with why.
 	bool Planner::map_sar_cvar( const sar_cvar_t* known, const std::string& value, std::vector< mapped_t >& out,
 	                            std::string& why ) const {
@@ -127,10 +139,25 @@ namespace p2sr::sar_import {
 		}
 	}
 
+	// the client's command for an effect, added once; false when there is none.
+	bool Planner::add_client_command( const std::string& command, outcome_t& out ) {
+		const char* client = find_client_command( command );
+		if( !client )
+			return false;
+
+		if( std::find( out.m_commands.begin( ), out.m_commands.end( ), client ) == out.m_commands.end( ) )
+			out.m_commands.push_back( client );
+
+		out.m_client = true;
+
+		return true;
+	}
+
 	// a press's effects as the client's steps; the same row set twice
 	// (mat_ambient_light_r, _g and _b) counts once.
 	outcome_t Planner::outcome_of( const std::vector< effect_t >& effects ) const {
-		outcome_t out;
+		outcome_t  out;
+		const bool restart = std::any_of( effects.begin( ), effects.end( ), restarts );
 
 		for( const effect_t& effect : effects ) {
 			// a bind the alias makes: a key to another command, while it lasts.
@@ -156,6 +183,11 @@ namespace p2sr::sar_import {
 				continue;
 			}
 
+			// a command the client has its own for, or one its Restart does by itself.
+			const std::string line = effect_line( effect );
+			if( add_client_command( line, out ) || ( restart && part_of_restart( line ) ) )
+				continue;
+
 			// a command: held, let go of, one of SAR's, or a plain game command.
 			if( effect.m_kind == effect_t::kind_t::command ) {
 				if( effect.m_name[ 0 ] == '+' )
@@ -166,8 +198,7 @@ namespace p2sr::sar_import {
 				         starts_with( effect.m_name, "ghost_" ) || starts_with( effect.m_name, "cond" ) )
 					out.m_unmapped = "Runs a SAR command the client has nothing like (" + effect.m_name + ").";
 				else if( !cvar_with_more( effect, out ) )
-					out.m_commands.push_back( effect.m_value.empty( ) ? effect.m_name
-					                                                  : effect.m_name + " " + effect.m_value );
+					out.m_commands.push_back( line );
 
 				continue;
 			}
@@ -177,7 +208,12 @@ namespace p2sr::sar_import {
 			std::string             why;
 
 			if( !map_cvar( effect.m_name, effect.m_value, steps, why ) ) {
-				if( out.m_unmapped.empty( ) )
+				// a game cvar set along with a restart (sv_cheats 0) stays a command beside it.
+				const bool sar = starts_with( effect.m_name, "sar_" ) || find_sar_cvar( effect.m_name );
+
+				if( restart && !sar )
+					out.m_commands.push_back( line );
+				else if( out.m_unmapped.empty( ) )
 					out.m_unmapped = why;
 
 				continue;

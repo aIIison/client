@@ -7,9 +7,9 @@
 #include <iterator>
 #include <string>
 
-// the SAR setup import's tables: which client row does what a SAR cvar did, and the aliases srconfigs gives runners to
-// bind. Each SAR row names where SAR says what the cvar does (its docs/cvars.md); a cvar with no row here is skipped.
-// Portable data.
+// the SAR setup import's tables: the client's row for a SAR cvar and its command for a bound one, and the aliases
+// srconfigs gives runners to bind. Each SAR row names where SAR says what the cvar does (its docs/cvars.md); a cvar
+// with no row here is skipped. Portable data.
 namespace p2sr::sar_import {
 	// how a SAR cvar's value becomes its row's.
 	enum class value_map_t : std::uint8_t {
@@ -318,6 +318,66 @@ namespace p2sr::sar_import {
 	// sar_demo_blacklist_all 0).
 	bool sar_cvar_value( const sar_cvar_t& row, const std::string& value, const row_range_t& range, std::string& out );
 
+	// ---- commands -----------------------------------------------------------
+
+	inline constexpr const char* restart_command{ "p2sr_restart" };
+	inline constexpr const char* bookmark_save_command{ "p2sr_mark" };
+	inline constexpr const char* bookmark_load_command{ "p2sr_goto" };
+	inline constexpr const char* timescale_command{ "p2sr_timescale" };
+	inline constexpr const char* switch_robot_command{ "p2sr_switch_robot" };
+	inline constexpr const char* chat_command{ "say" };
+
+	// srconfigs' word for resetting the run, which each of its categories defines anew.
+	inline constexpr const char* reset_word{ "do_reset" };
+
+	// a command the Keys & mouse page has a row for, and what that row is called.
+	struct client_key_t {
+		const char* m_command;
+		const char* m_label;
+	};
+
+	inline constexpr client_key_t client_keys[]{
+	    { restart_command, "Restart" },
+	    { switch_robot_command, "Switch robot" },
+	    { bookmark_save_command, "Save bookmark" },
+	    { bookmark_load_command, "Load bookmark" },
+	    { "noclip", "Noclip" },
+	    { timescale_command, "Timescale" },
+	    { "p2sr_snap next", "Arm next snap" },
+	    { "p2sr_snap prev", "Previous snap" },
+	    { "p2sr_snap reset", "Reset mouse" },
+	    { chat_command, "Chat" },
+	    { "save quick", "Quick save" },
+	    { "load quick", "Quick load" },
+	};
+
+	// the row's name for a command; null for one without a row here.
+	const char* client_key_label( const std::string& command ) noexcept;
+
+	// a command of the game, SAR or srconfigs, and the client's for the same. it is the whole line: with more words
+	// ("restart_level 1") it is another command.
+	struct client_command_t {
+		const char* m_command;
+		const char* m_client;
+	};
+
+	inline constexpr client_command_t client_commands[]{
+	    { reset_word, restart_command },
+	    { "restart_level", restart_command },
+	    { "mp_restart_level", restart_command },
+	    { "restart", restart_command },
+	    { "sar_teleport_setpos", bookmark_save_command },
+	    { "sar_teleport", bookmark_load_command },
+	    { "sar_chat", chat_command },
+	    { "incrementvar in_forceuser 0 1 1", switch_robot_command },
+	};
+
+	// the client's command for a whole line; null for none.
+	const char* find_client_command( const std::string& command ) noexcept;
+
+	// whether the client's Restart does this by itself: a stop left beside it would cut the client's own demo short.
+	bool part_of_restart( const std::string& command ) noexcept;
+
 	// ---- srconfigs ----------------------------------------------------------
 
 	// what a word srconfigs gives runners to bind does (its README and
@@ -347,7 +407,6 @@ namespace p2sr::sar_import {
 		slowwalk_hold,      // +slowwalk [speed]
 		toggleduck,         // crouch on and off
 		swapsplit,          // the other robot in Solo Co-op
-		do_reset,           // restart the run
 		chat,               // the chat box
 		do_load,            // load a save, not in challenge mode
 		saveload,           // saveload <name>: save and load at once
@@ -396,7 +455,6 @@ namespace p2sr::sar_import {
 	    { "+slowwalk", srconfigs_word_t::slowwalk_hold, nullptr },
 	    { "toggleduck", srconfigs_word_t::toggleduck, nullptr },
 	    { "swapsplit", srconfigs_word_t::swapsplit, nullptr },
-	    { "do_reset", srconfigs_word_t::do_reset, nullptr },
 	    { "chat", srconfigs_word_t::chat, nullptr },
 	    { "do_load", srconfigs_word_t::do_load, nullptr },
 	    { "saveload", srconfigs_word_t::saveload, nullptr },

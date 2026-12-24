@@ -202,6 +202,24 @@ namespace p2sr::timer {
 		load_comparison( );
 	}
 
+	comparison_t Timer::chosen_comparison( ) const {
+		if( !m_sources.m_config || m_compare_setting == invalid_setting )
+			return m_chosen;
+
+		comparison_t chosen{ comparison_t::personal_best };
+		comparison_named( m_sources.m_config->text( m_compare_setting ), chosen );
+
+		return chosen;
+	}
+
+	void Timer::compare_with_record( bool always ) {
+		if( always == m_record_only )
+			return;
+
+		m_record_only = always;
+		load_comparison( );
+	}
+
 	comparison_source_t Timer::comparison_source( comparison_t comparison, board_run_t& run,
 	                                              std::array< split_t, max_store_splits >& checkpoints,
 	                                              bool                                     view ) const {
@@ -262,12 +280,8 @@ namespace p2sr::timer {
 	void Timer::load_comparison( ) {
 		load_route( );
 
-		// which comparison does the setting name?
-		comparison_t chosen = m_chosen;
-
-		if( m_sources.m_config && m_compare_setting != invalid_setting &&
-		    !comparison_named( m_sources.m_config->text( m_compare_setting ), chosen ) )
-			chosen = comparison_t::personal_best;
+		// a takeover's, or the player's own pick?
+		const comparison_t chosen = m_record_only ? comparison_t::world_record : chosen_comparison( );
 
 		// where a board run's splits and path go.
 		board_run_t run{ };

@@ -564,6 +564,49 @@ namespace p2sr::tests {
 			return true;
 		}
 
+		// the chamber loads again: a takeover's run replaces the one the partner read, once; without a takeover the
+		// partner keeps its own, whatever is compared with meanwhile.
+		bool test_recorded_partner_takeover( ) {
+			TempFolder    folder{ "recorded_partner_takeover" };
+			partner_rig_t rig;
+			rig.m_path = folder.file( "own.dem" );
+			write_file( rig.m_path, partner_demo( ) );
+			write_file( folder.file( "record.dem" ), partner_demo( ) );
+
+			constexpr const char*             map{ "mp_coop_doors" };
+			Events                            events;
+			Config                            config;
+			recorded_partner::RecordedPartner partner;
+
+			if( !partner.install( rig.sources( events, config ) ) )
+				return false;
+
+			partner.set_enabled( true );
+
+			if( !partner.arm( map ) || !partner_drives( events, rig, map, 1000 ) || partner.runs_read( ) != 1 )
+				return false;
+
+			// another run is compared with now.
+			rig.m_path = folder.file( "record.dem" );
+			events.dispatch( map_loaded_event_t{ map } );
+
+			if( !partner_drives( events, rig, map, 2000 ) || partner.runs_read( ) != 1 )
+				return false;
+
+			// the takeover's start, and a restart in it.
+			rig.m_taken_over = true;
+			events.dispatch( map_loaded_event_t{ map } );
+
+			if( !partner_drives( events, rig, map, 3000 ) || partner.runs_read( ) != 2 )
+				return false;
+
+			events.dispatch( map_loaded_event_t{ map } );
+			const bool again = partner_drives( events, rig, map, 4000 ) && partner.runs_read( ) == 2;
+			partner.remove( );
+
+			return again;
+		}
+
 		// the row reads as You play while it stores the partner's robot, so a saved config keeps the partner;
 		// an orange partner takes its runner's name on the scoreboard, a blue one doesn't.
 		bool test_recorded_partner_you_play( ) {
@@ -736,6 +779,7 @@ namespace p2sr::tests {
 		    { "practice recorded partner waits", test_recorded_partner_waits },
 		    { "practice recorded partner signal commands", test_partner_signal_commands },
 		    { "practice recorded partner session", test_recorded_partner_session },
+		    { "practice recorded partner takeover", test_recorded_partner_takeover },
 		    { "practice recorded partner you play", test_recorded_partner_you_play },
 		    { "practice recorded partner role switch", test_recorded_partner_role_switch },
 		};

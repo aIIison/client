@@ -90,12 +90,6 @@ namespace p2sr::boards {
 		return true;
 	}
 
-	bool Boards::run_picked( const char* map ) {
-		const map_board_t* board = enabled_board( map );
-
-		return board && m_chosen[ board_index( *board ) ].m_set;
-	}
-
 	bool Boards::own_pair_has_demos( const char* map ) {
 		const map_board_t* board = enabled_board( map );
 		picked_run_t       own{ };

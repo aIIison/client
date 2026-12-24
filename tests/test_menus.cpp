@@ -1182,11 +1182,10 @@ namespace p2sr::tests {
 
 		// what the Takeover block answers and was asked.
 		struct takeover_answers_t {
-			std::string         m_log;
-			const char*         m_problem{ };
-			timer::comparison_t m_comparison{ timer::comparison_t::personal_best };
-			std::uint32_t       m_revision{ };
-			bool                m_partner{ };
+			std::string   m_log;
+			const char*   m_problem{ };
+			std::uint32_t m_revision{ };
+			bool          m_partner{ };
 		};
 
 		takeover_answers_t& answers_of( void* context ) {
@@ -1196,8 +1195,6 @@ namespace p2sr::tests {
 		void answer_takeover_run( void* context, const char*, bool partner, practice::takeover_run_t& run ) {
 			takeover_answers_t& answers = answers_of( context );
 			answers.m_partner           = partner;
-			run.m_comparison            = answers.m_comparison;
-			run.m_pb_offered            = true;
 			run.m_problem               = answers.m_problem;
 			run.m_demo                  = answers.m_problem ? ghost::demo_state_t::failed : ghost::demo_state_t::ready;
 		}
@@ -1224,15 +1221,12 @@ namespace p2sr::tests {
 			takeover.m_start                       = &log_takeover_start;
 			takeover.m_revision                    = []( void* context ) { return answers_of( context ).m_revision; };
 			takeover.m_retry                       = []( void* context ) { answers_of( context ).m_log += "retry;"; };
-			takeover.m_compare                     = []( void* context, timer::comparison_t comparison ) {
-                answers_of( context ).m_comparison = comparison;
-			};
 
 			return actions;
 		}
 
-		// the Takeover block by its keys: the start with it and remembered, the run, the point and the lead-in, all in
-		// the shared settings. Start takes over as the map loads, and starts nothing while the run can't be played.
+		// the Takeover block by its keys: the start with it and remembered, the point and the lead-in, all in the
+		// shared settings. Start takes over as the map loads, and starts nothing while the run can't be played.
 		bool test_practice_takeover( ) {
 			Ui                 ui;
 			Config             config;
@@ -1260,12 +1254,6 @@ namespace p2sr::tests {
 			const bool on = screen.takeover( ).chosen( ) &&
 			                config.toggle( config.find( practice::TakeoverCard::start_setting ) );
 
-			// PB to WR, and back past the pick there isn't.
-			screen.key( ui_key::r );
-			const bool wr = answers.m_comparison == timer::comparison_t::world_record;
-			screen.key( ui_key::r );
-			const bool pb = answers.m_comparison == timer::comparison_t::personal_best;
-
 			// the point stops at the list's end, the lead-in goes around.
 			screen.key( ui_key::page_down );
 			screen.key( ui_key::page_down );
@@ -1290,12 +1278,11 @@ namespace p2sr::tests {
 			screen.key( ui_key::d );
 			const bool retried = answers.m_log == "retry;";
 
-			std::printf(
-			    "    practice takeover: challenge %d off %d on %d runs %d %d point %d lead-in %d %d start %d %d %d\n",
-			    needs_challenge, off, on, wr, pb, picked, shortest, longer, started, refused, retried );
+			std::printf( "    practice takeover: challenge %d off %d on %d point %d lead-in %d %d start %d %d %d\n",
+			             needs_challenge, off, on, picked, shortest, longer, started, refused, retried );
 
-			return needs_challenge && off && on && wr && pb && picked && shortest && longer && started && refused &&
-			       retried && !answers.m_partner;
+			return needs_challenge && off && on && picked && shortest && longer && started && refused && retried &&
+			       !answers.m_partner;
 		}
 
 		// a recorded partner plays only in challenge mode: with the switch off a

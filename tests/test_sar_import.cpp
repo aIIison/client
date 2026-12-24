@@ -42,6 +42,7 @@ namespace p2sr::tests {
 		using sar_import::bind_text;
 		using sar_import::can_undo;
 		using sar_import::cfg_file_t;
+		using sar_import::client_keys;
 		using sar_import::condition_holds;
 		using sar_import::condition_node_t;
 		using sar_import::condition_scope;
@@ -190,6 +191,8 @@ namespace p2sr::tests {
 				ok = ok && config.add( { "viewsnap_route_sp_a3_crazy_box", "client", "Viewsnaps", "Crazy Box", "Which.",
 				                         setting_type_t::choice, 0.0, 0.0, 0.0, "viewsnap_crazy_box=easy", crazy_boxes,
 				                         std::size( crazy_boxes ) } ) != invalid_setting;
+				ok = ok && config.add( { "practice_timescale", "client", "Practice", "Practice timescale", "How fast.",
+				                         setting_type_t::decimal, 0.5, 0.1, 10.0, nullptr } ) != invalid_setting;
 
 				return ok;
 			}
@@ -643,6 +646,131 @@ namespace p2sr::tests {
 			return result;
 		}
 
+		// the plan has an action that restarts in challenge mode only, worded for people.
+		bool restarts_in_cm( const plan_t& plan ) {
+			const action_plan_t* restart = action_of( plan, "Restart" );
+			return restart && restart->m_action.m_place.m_where == settings::only_in::challenge_mode &&
+			       restart->m_action.m_mode == custom_actions::mode_t::press &&
+			       restart->m_action.m_steps.size( ) == 1 && restart->m_action.m_steps[ 0 ].m_row == "p2sr_restart" &&
+			       restart->m_summary.find( "p2sr_" ) == std::string::npos;
+		}
+
+		// every way runners bind a restart is the client's Restart, once on a key; what only looks like one stays.
+		bool test_restart_binds( ) {
+			bool         ok    = false;
+			auto         bench = make_bench( ok );
+			const plan_t plan  = bench->plan( "restart" );
+
+			// the command by itself, and beside others.
+			const bool commands = bound( plan, "A", "p2sr_restart" ) && bound( plan, "B", "p2sr_restart" ) &&
+			                      bind_of( plan, "B" )->m_what == "Restart" &&
+			                      bound( plan, "C", "say again; p2sr_restart" ) &&
+			                      bind_of( plan, "C" )->m_what == "Restart";
+
+			// inside the player's aliases and functions, their own do_reset among them.
+			const bool aliases = bound( plan, "D", "sv_cheats 0; p2sr_restart" ) &&
+			                     bound( plan, "E", "sv_cheats 0; p2sr_restart" ) &&
+			                     bound( plan, "F", "p2sr_restart" ) && bound( plan, "G", "p2sr_restart" ) &&
+			                     bound( plan, "H", "p2sr_restart" );
+
+			// the timescale's own switch, whose speed goes to the client's row.
+			const bool timescale = bound( plan, "N", "p2sr_timescale" ) &&
+			                       changed( plan, "practice_timescale", "0.25" );
+
+			// in challenge mode only; J asks for it twice.
+			const bool places = restarts_in_cm( plan ) && own_key( plan, "I" ) && own_key( plan, "J" ) &&
+			                    !skipped( plan, "Key J" );
+
+			const bool others = !bind_of( plan, "K" ) && !bind_of( plan, "L" ) && !bind_of( plan, "M" );
+
+			if( !( ok && commands && aliases && timescale && places && others ) )
+				dump( plan );
+
+			return ok && commands && aliases && timescale && places && others;
+		}
+
+		// srconfigs' cm_only do_reset restarts in challenge mode only, as its README binds it, also when none of
+		// srconfigs' files were read.
+		bool test_cm_only_restart( ) {
+			for( const char* folder : { "srconfigs", "game" } ) {
+				bool ok                                    = false;
+				auto bench                                 = make_bench( ok );
+				bench->binds[ settings::key_named( "R" ) ] = "cm_only do_reset; cat_only amc stopvideos";
+				const plan_t plan                          = bench->plan( folder );
+
+				// the other command stays on the key.
+				const bind_change_t* bind = bind_of( plan, "R" );
+				const bool rest = bind && bind->m_own_key && bind_text( *bind, 7 ) == "cat_only amc stopvideos" &&
+				                  skipped( plan, "cat_only amc stopvideos" );
+
+				if( !ok || !rest || !restarts_in_cm( plan ) ) {
+					std::printf( "\n  %s", folder );
+					dump( plan );
+					return false;
+				}
+			}
+
+			return true;
+		}
+
+		// the game's and SAR's commands the client has its own for.
+		bool test_client_commands( ) {
+			struct case_t {
+				const char* m_bind;
+				const char* m_becomes;  // null: it stays
+			};
+
+			constexpr case_t cases[]{
+			    { "restart", "p2sr_restart" },
+			    { "sar_teleport_setpos", "p2sr_mark" },
+			    { "sar_teleport", "p2sr_goto" },
+			    { "sar_chat", "say" },
+			    { "incrementvar in_forceuser 0 1 1", "p2sr_switch_robot" },
+			    { "toggle in_forceuser", "p2sr_switch_robot" },
+			    { "toggle host_timescale 1 0.25", "p2sr_timescale" },
+			    { "toggle cl_fov 90 110", "p2sr_setting_switch cl_fov 90 110" },
+			    { "toggle sar_disable_weapon_sway", "p2sr_toggle feature_no_weapon_sway" },
+			    { "toggle host_timescale 0.5 0.25", nullptr },
+			    { "toggle sv_cheats", nullptr },
+			    { "toggle sar_hud_velocity", nullptr },
+			    { "sar_teleport noportals", nullptr },
+			};
+
+			for( const case_t& each : cases ) {
+				bool ok                                    = false;
+				auto bench                                 = make_bench( ok );
+				bench->binds[ settings::key_named( "R" ) ] = each.m_bind;
+				const plan_t plan                          = bench->plan( "game" );
+
+				if( !ok || !( each.m_becomes ? bound( plan, "R", each.m_becomes ) : !bind_of( plan, "R" ) ) ) {
+					std::printf( "\n  %s", each.m_bind );
+					dump( plan );
+					return false;
+				}
+			}
+
+			return true;
+		}
+
+		// the import names a command as its row on Keys & mouse does.
+		bool test_client_key_labels( ) {
+			bool ok    = false;
+			auto bench = make_bench( ok );
+
+			std::map< std::string, std::string > labels;
+			for( const auto& row : bench->options.key_commands( ) )
+				labels[ row.m_command ] = row.m_label;
+
+			for( const auto& key : client_keys ) {
+				if( labels[ key.m_command ] != key.m_label ) {
+					std::printf( "\n  %s isn't called %s\n", key.m_command, key.m_label );
+					return false;
+				}
+			}
+
+			return ok;
+		}
+
 		// an alias that asks where you play is left out with why, never imported as if it worked everywhere.
 		bool test_places_in_aliases( ) {
 			bool         ok    = false;
@@ -840,8 +968,6 @@ namespace p2sr::tests {
 		bool places_applied( bench_t& bench, const applied_t& result ) {
 			bool ok = true;
 
-			// the sar_on_load rules are the rows' values by place, after the
-			// row's own; weapon sway is off outside challenge mode.
 			const setting_id_t                         shadow  = bench.config.find( "feature_no_viewmodel_shadow" );
 			const setting_id_t                         sway    = bench.config.find( "feature_no_weapon_sway" );
 			const setting_id_t                         fps     = bench.config.find( "game_options.fps_max" );
@@ -1050,7 +1176,6 @@ namespace p2sr::tests {
 		bool search_marks_old_bind( review_t& review, const plan_t& plan ) {
 			const std::size_t binds = plan.m_binds.size( );
 
-			// V's old bind, fov_flip: found without case, marked where it is.
 			review.screen.search( "FOV" );
 			bool              marked = true;
 			const std::size_t v      = static_cast< std::size_t >(
@@ -1114,8 +1239,7 @@ namespace p2sr::tests {
 			const bool        all   = ok && binds > 2 && review.shown( section_t::binds ) == binds &&
 			                 review.count( section_t::binds ) == std::to_string( binds );
 
-			const bool fov = search_marks_old_bind( review, plan );
-
+			const bool fov     = search_marks_old_bind( review, plan );
 			const bool by_file = search_finds_file( review, plan );
 
 			// nothing found: every section counts none and shows none.
@@ -1349,6 +1473,10 @@ namespace p2sr::tests {
 		    { "sar import cm_only bind", &test_cm_only_bind },
 		    { "sar import only in game actions", &test_only_in_game_actions },
 		    { "sar import only in left out", &test_only_in_left_out },
+		    { "sar import restart binds", &test_restart_binds },
+		    { "sar import cm_only restart", &test_cm_only_restart },
+		    { "sar import client commands", &test_client_commands },
+		    { "sar import client key labels", &test_client_key_labels },
 		    { "sar import places in aliases", &test_places_in_aliases },
 		    { "sar import hand-made autoexec", &test_handmade },
 		    { "sar import rebinding aliases", &test_rebind_aliases },

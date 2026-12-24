@@ -33,7 +33,7 @@ function Test-Check([string]$Name, [bool]$Passed, [string]$Detail) {
 }
 
 function Get-Script([string]$Map, [string]$With) {
-    $lines = @('p2sr_wait 30', 'engine_no_focus_sleep 0', 'p2sr_mode practice', 'p2sr_compare wr')
+    $lines = @('p2sr_wait 30', 'engine_no_focus_sleep 0', 'p2sr_mode practice')
     $lines += if ($With -eq 'none') { "p2sr_practice_start $Map cm" } else { "p2sr_practice_partner $Map" }
     $lines += 'p2sr_wait_event level_start 180', 'p2sr_debug_events 1', 'p2sr_wait_seconds 5'
     if ($With -eq 'none' -and $Player -eq 'orange') { $lines += 'p2sr_switch_robot', 'p2sr_wait 30' }

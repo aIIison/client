@@ -479,7 +479,11 @@ namespace p2sr {
 		console_detail( "[p2sr] run finished: %s %s, %s; %s%s%s\n", view.m_name, view.m_time, view.m_status,
 		                view.m_boards, view.m_partner_waited ? "; recorded partner waited " : "", view.m_partner_wait );
 
-		m_client->menus( ).m_cm_finish.open( view, can_watch );
+		cm::CmFinishScreen& panel = m_client->menus( ).m_cm_finish;
+		panel.open( view, can_watch );
+
+		// it starts at the player's own pick, and a takeover compares with the WR.
+		panel.choose_comparison( static_cast< std::int32_t >( m_timer.comparison( ) ) );
 	}
 
 	bool RunPart::finish_shows( ) const {

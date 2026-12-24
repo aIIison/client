@@ -27,7 +27,7 @@ $repo = Split-Path -Parent (Split-Path -Parent $PSScriptRoot)
 . (Join-Path $repo 'scripts/lib/test_settings.ps1')
 . (Join-Path $repo 'scripts/lib/frame_ticks.ps1')
 
-$lines = @('p2sr_wait 30', 'engine_no_focus_sleep 0', 'p2sr_mode practice', 'p2sr_compare wr')
+$lines = @('p2sr_wait 30', 'engine_no_focus_sleep 0', 'p2sr_mode practice')
 if ($NoMemory) { $lines += 'p2sr_test_no_memory' }
 $lines += "p2sr_practice_start $Map cm", 'p2sr_wait_event level_start 180'
 $lines += $FrameTicksLines + 'p2sr_debug_events 1'

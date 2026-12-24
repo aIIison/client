@@ -19,6 +19,10 @@ namespace p2sr::settings {
 		    { "resolution" },
 		    { "mat_viewportscale", slider },
 		    { "mat_vsync" },
+		    { "mat_monitorgamma", slider },
+		    { "r_intensity", slider },
+		    { "fullbright" },
+		    { "fullbright_brightness", slider },
 		};
 
 		constexpr layout_row_t latency_rows[]{
@@ -33,13 +37,6 @@ namespace p2sr::settings {
 		    { "cl_fov", slider },
 		    { "cl_viewmodelfov", slider },
 		    { "feature_no_weapon_sway" },
-		};
-
-		constexpr layout_row_t picture_rows[]{
-		    { "mat_monitorgamma", slider },
-		    { "r_intensity", slider },
-		    { "fullbright" },
-		    { "fullbright_brightness", slider },
 		};
 
 		constexpr layout_row_t quality_rows[]{
@@ -320,7 +317,6 @@ namespace p2sr::settings {
 		    section( "Display", video_page, "Display", display_rows ),
 		    section( "Frame rate & latency", video_page, "Frame rate & latency", latency_rows ),
 		    section( "View", video_page, "View", view_rows ),
-		    section( "Picture", video_page, "Picture", picture_rows ),
 		    section( "Quality", video_page, "Graphics quality", quality_rows,
 		             "Portal visibility, shadows on the portal gun, screenshots with saves" ),
 

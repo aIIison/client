@@ -177,6 +177,23 @@ false alarms fails the check and CI. The rest is left to the author and the revi
 finds and the limits. The folders still being rewritten (issues 1670 and 1671) are its one list of exceptions, which
 goes when they land. `scripts/lint.py` shows clang's warnings on Windows.
 
+### 2026-12-24 · maintainer · What describes Valve's code goes to `src/source_sdk`
+**Decision:** the game's classes, slots, fields and signatures get one folder of their own, `src/source_sdk/`, with a
+folder per game module and a file per class. The other folders keep what the client does and declare no game types.
+Only bytes patched in the middle of a function stay beside their patch.
+**Means:** the trial in issue 1780 makes the files its three features need. The rest of `engine/interfaces/` and the
+signature files follow only if the maintainer agrees to the trial.
+
+### 2026-12-24 · maintainer · Small settings changes, a takeover plays the WR, coop restarts begin at the drop
+**Decision:** your own crosshair's sizes step by half a pixel. Video's Picture settings are part of Display. The time
+before the start and the takeover's lead-in go down to 0, in tenths below a second. A takeover always plays the world
+record and its splits compare with it, for now without a choice. The SAR import turns every bind that restarts the
+level into Restart, and does the same for other binds the client has a command for. In coop an instant restart begins
+when both robots are respawned, not before.
+**Means:** the Compare against choice stays where a chamber's page and Session settings have it, and doesn't change
+during a takeover. The time before the start doesn't apply in coop. This replaces the wait before the coop drop in
+"Instant restarts, takeover and the route line".
+
 ### 2026-12-23 · maintainer · Instant restarts, takeover and the route line
 **Decision:** three features known from p2-practice are built, in a refined form, after the code clean-up. With instant
 savestates on, a restart loads a savestate of the level's very start, which the player can't overwrite; it is on by

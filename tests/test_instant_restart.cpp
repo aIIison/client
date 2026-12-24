@@ -409,7 +409,7 @@ namespace p2sr::tests {
 			return !rig.m_restart.restart( ) && rig.asked( { } );
 		}
 
-		// Solo Co-op beside a blue partner: the start is kept 3 s before the drop, with the second player's keys off,
+		// Solo Co-op beside a blue partner: the start is kept as the robots drop, with the second player's keys off,
 		// and it is of no use to another run's partner or without one.
 		bool test_partner( ) {
 			const TempFolder folder{ "instant_restart_partner" };
@@ -425,7 +425,7 @@ namespace p2sr::tests {
 
 			rig.restart_level( );
 			rig.start_saved( );
-			if( rig.m_until != drop_tick - 180 || rig.m_held_player != 1 || !rig.m_restart.restart( ) )
+			if( rig.m_until != drop_tick || rig.m_held_player != 1 || !rig.m_restart.restart( ) )
 				return false;
 
 			rig.m_restart.loaded( true, nullptr );

@@ -92,7 +92,7 @@ namespace p2sr::sandbox {
 
 		// as instant restarts add it.
 		m_config.add( { instant_restart::lead_setting, "client", "Practice", "Time before the start", "",
-		                setting_type_t::decimal, 3.0, 1.0, 15.0, nullptr } );
+		                setting_type_t::decimal, 3.0, 0.0, 15.0, nullptr } );
 
 		return m_screen.install( sources );
 	}
@@ -102,7 +102,7 @@ namespace p2sr::sandbox {
 		m_config.add( { takeover::point_setting, "client", "Practice", "Take over at", "", setting_type_t::choice, 0.0,
 		                0.0, 0.0, "4.85 Fizzler door opens", points, std::size( points ) - 1 } );
 		m_config.add( { takeover::lead_in_setting, "client", "Practice", "Lead-in", "", setting_type_t::decimal, 2.0,
-		                0.5, 5.0, nullptr } );
+		                0.0, 5.0, nullptr } );
 
 		practice::takeover_actions_t actions{ };
 		actions.m_offered   = []( void* ) { return true; };
@@ -111,7 +111,6 @@ namespace p2sr::sandbox {
 		actions.m_start     = []( void* ) { return true; };
 		actions.m_retry     = []( void* ) {};
 		actions.m_run       = member_callback< &SamplePractice::takeover_run >;
-		actions.m_compare   = member_callback< &SamplePractice::compare >;
 
 		return actions;
 	}
@@ -149,20 +148,14 @@ namespace p2sr::sandbox {
 	}
 
 	void SamplePractice::takeover_run( const char*, bool, practice::takeover_run_t& run ) {
-		run.m_comparison = m_comparison;
-		run.m_pb_offered = true;
-		run.m_demo       = m_takeover_demo;
-		run.m_problem    = m_takeover_demo == ghost::demo_state_t::ready ? nullptr : "The run's demo isn't there.";
+		run.m_demo    = m_takeover_demo;
+		run.m_problem = m_takeover_demo == ghost::demo_state_t::ready ? nullptr : "The run's demo isn't there.";
 
 		if( m_takeover_demo == ghost::demo_state_t::unknown )
 			return;
 
 		run.m_ticks = 782;  // 13.03
-		copy_text( run.m_runners, m_comparison == timer::comparison_t::world_record ? "Luke (WR)" : "You (#12)" );
-	}
-
-	void SamplePractice::compare( timer::comparison_t comparison ) {
-		m_comparison = comparison;
+		copy_text( run.m_runners, "Luke (WR)" );
 	}
 
 	void SamplePractice::set_player_robot( robot_t robot ) {

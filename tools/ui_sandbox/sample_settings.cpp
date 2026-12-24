@@ -122,7 +122,7 @@ namespace p2sr::sandbox {
 			            "The game's speed while Timescale is on.", setting_type_t::decimal, 0.5, 0.1, 10.0 ),
 			    number( "instant_restart_lead", "Practice", "Time before the start",
 			            "How many seconds you wait at the start after an instant restart.", setting_type_t::decimal,
-			            3.0, 1.0, 15.0 ),
+			            3.0, 0.0, 15.0 ),
 
 			    // the two loops.
 			    toggle( "tool_segment_loop", "client", "Practice", "Loop between splits",
@@ -168,11 +168,10 @@ namespace p2sr::sandbox {
 
 			    // the takeover's.
 			    choice( "takeover_point", "Practice", "Take over at",
-			            "The run you compare with plays up to here, then you play on. Your point is when you press "
-			            "the Take over key.",
+			            "The WR plays up to here, then you play on. Your point is when you press the Take over key.",
 			            "own", points, std::size( points ) ),
 			    number( "takeover_lead_in", "Practice", "Lead-in",
-			            "How many seconds of the run you see before the point.", setting_type_t::decimal, 2.0, 0.5,
+			            "How many seconds of the run you see before the point.", setting_type_t::decimal, 2.0, 0.0,
 			            5.0 ),
 
 			    // the triggers' rows.

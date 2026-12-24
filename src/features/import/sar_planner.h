@@ -28,6 +28,7 @@ namespace p2sr::sar_import {
 	constexpr const char* dialogue_row{ "feature_dialogue_mute" };
 	constexpr const char* split_screen_row{ "feature_ss_fullscreen_active" };
 	constexpr const char* notify_row{ "console_notify_lines" };
+	constexpr const char* timescale_row{ "practice_timescale" };
 	constexpr double      normal_speed{ 175.0 };
 
 	// a row a step sets, and whether it only goes with the bind's (the
@@ -40,10 +41,11 @@ namespace p2sr::sar_import {
 	// what one press of a bind does in the client's terms.
 	struct outcome_t {
 		std::vector< mapped_t >    m_steps;
-		std::vector< std::string > m_presses;   // game actions held: "+jump"
-		std::vector< std::string > m_releases;  // and let go of: "-jump"
-		std::vector< std::string > m_commands;  // other game commands, with their words
-		std::string                m_unmapped;  // why a part can't come over; empty when all can
+		std::vector< std::string > m_presses;    // game actions held: "+jump"
+		std::vector< std::string > m_releases;   // and let go of: "-jump"
+		std::vector< std::string > m_commands;   // other commands, with their words
+		bool                       m_client{ };  // one of them is the client's, in place of the game's or SAR's
+		std::string                m_unmapped;   // why a part can't come over; empty when all can
 	};
 
 	// what one part of a key's bind becomes.
@@ -119,8 +121,8 @@ namespace p2sr::sar_import {
 		std::vector< std::int32_t > keys_with( const char* word ) const;
 		static std::string          key_line( std::int32_t code, const std::vector< std::string >& words );
 
-		// one command of a key's bind: what takes its place, and in whats what the key now does.
-		void add_part( const bound_key_t& key, const cfg_command_t& command, bind_change_t& change,
+		// one command of a key's bind and what takes its place; whats gets what the key now does.
+		void add_part( const bound_key_t& key, const cfg_command_t& command, const part_t& part, bind_change_t& change,
 		               std::vector< std::string >& whats, bool& any_skipped );
 		void plan_binds( );
 
@@ -144,6 +146,9 @@ namespace p2sr::sar_import {
 		// the first. false when the name is no row's cvar.
 		bool        cvar_with_more( const effect_t& effect, outcome_t& out ) const;
 		static void merge_steps( const std::vector< mapped_t >& steps, outcome_t& out );
+
+		// the client's command for an effect, added once; false when there is none.
+		static bool add_client_command( const std::string& command, outcome_t& out );
 
 		// a press's effects as the client's steps; the same row set twice
 		// (mat_ambient_light_r, _g and _b) counts once.
@@ -178,11 +183,14 @@ namespace p2sr::sar_import {
 
 		static part_t skipped( const std::string& why );
 		static part_t replaced( const std::string& text, const std::string& what );
-		part_t        action_part( const std::string& name, custom_actions::mode_t mode, std::vector< step_t > steps,
-		                           const std::string& from ) const;
-		std::string   action_summary( const custom_actions::action_t& action ) const;
 
-		// a game action as Keys & mouse names it ("Jump" for +jump).
+		// a command Keys & mouse has a row for, worded as there.
+		part_t      key_part( const char* command ) const;
+		part_t      action_part( const std::string& name, custom_actions::mode_t mode, std::vector< step_t > steps,
+		                         const std::string& from ) const;
+		std::string action_summary( const custom_actions::action_t& action ) const;
+
+		// a command as Keys & mouse names it ("Jump" for +jump); itself without a row there.
 		std::string action_label( const std::string& command ) const;
 
 		// a setting bind, worded as the Keys & mouse page does.
@@ -228,9 +236,17 @@ namespace p2sr::sar_import {
 		// -- the player's own aliases and functions (sar_plan_aliases.cpp).
 
 		part_t definition_part( const std::vector< std::string >& words, std::int32_t code );
+
+		// the game's toggle command: the row's own toggle or values, when the client has one for the cvar.
+		part_t toggle_command_part( const std::vector< std::string >& words ) const;
+
+		// a cvar switched between two values that a key of the client's switches; keep when there is none.
+		part_t switch_part( const std::vector< effect_t >& first, const std::vector< effect_t >& second ) const;
+		part_t timescale_part( double one, double other ) const;
+
 		part_t held_part( const std::vector< std::string >& words, std::int32_t code, const std::string& from );
 
-		// game commands a SAR alias ran: the commands themselves.
+		// an alias that only runs commands: the commands themselves.
 		part_t commands_part( const outcome_t& outcome ) const;
 
 		// every step of an outcome, then the game action it presses.

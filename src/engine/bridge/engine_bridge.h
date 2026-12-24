@@ -742,6 +742,7 @@ namespace p2sr {
 		std::size_t release_buttons( bool unkept_only );
 		void        on_game_frame( );
 		void        sample_players( std::int32_t tick );
+		void        read_late_start( std::int32_t tick );
 		void        sample_timer( std::int32_t tick );
 		void        sample_crouch_fly( std::int32_t number, sdk::CBasePlayer* player, std::int32_t tick );
 		void        apply_cm_timer( const cm_timer_change_t& change );

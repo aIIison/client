@@ -72,10 +72,9 @@ namespace p2sr {
 		// the Restart key doesn't load the level here (run/instant_restart.h).
 		bool restarts_instantly( ) const;
 
-		// the run a takeover or a recorded partner plays on a map, loaded or not: the one the splits compare against.
-		// and its time and whose it is, as far as they are known.
-		ghost::race_t run_to_play( const char* map );
-		void          describe_run( const char* map, timer::board_run_t& run );
+		// the run a recorded partner plays on a coop map, loaded or not: the one the player compares with, or the WR
+		// in a takeover.
+		timer::comparison_t run_to_play( const char* map );
 
 		// what decides whether the game may upload a finish: the timer's attempt
 		// and its legality, and test mode.
@@ -136,16 +135,13 @@ namespace p2sr {
 		void               split_players( finish_players_t& players );
 		cm::finish_input_t finish_input( const finish_players_t& players );
 
-		// run_takeover.cpp: the run a takeover plays, and what it asks of the client.
+		// run_takeover.cpp: the run a takeover plays, which is the WR, and what it asks of the client.
 		takeover::takeover_sources_t takeover_sources( );
 		takeover::robots_t           takeover_robots( ) const;
 		ghost::demo_state_t          takeover_demo( const char* map, const takeover::robots_t& robots,
 		                                            recorded_partner::run_files_t& files );
-		ghost::demo_state_t          compared_demo( const char* map, recorded_partner::run_files_t& files );
-		ghost::demo_state_t          partner_run( recorded_partner::run_files_t& files ) const;
+		ghost::demo_state_t          record_demo( const char* map, recorded_partner::run_files_t& files );
 		ghost::demo_state_t both_demos( const char* map, std::int32_t slot, recorded_partner::run_files_t& files );
-		bool                pb_from_board( const char* map );
-		ghost::demo_state_t local_pb_demo( const char* map, recorded_partner::run_files_t& files ) const;
 		std::uint32_t       takeover_revision( ) const;
 		void                start_run_at( std::int32_t tick );
 		bool                restart_for_takeover( );
@@ -177,7 +173,7 @@ namespace p2sr {
 		restart::Restart       m_restart;     // p2sr_restart and auto-restart
 		ghost::Ghost           m_ghost;       // the ghost of the compared run; reads the timer
 		route_line::RouteLine  m_route_line;  // where the compared run goes next; reads the ghost
-		takeover::Takeover     m_takeover;    // plays the compared run up to a point, then the player goes on
+		takeover::Takeover     m_takeover;    // plays the WR up to a point, then the player goes on
 
 		// what is kept with the savestate of a takeover's lead-in besides the game.
 		practice::Practice::instant_slot_t m_lead_in_attempt{ };

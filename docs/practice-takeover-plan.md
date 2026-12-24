@@ -9,12 +9,14 @@ never copied, and its author can be asked.
 
 A runner practises one chamber without waiting:
 1. **Instant restarts:** the restart key puts the level back to its start in an instant.
-2. **Takeover:** the run they compare against plays up to a point, counts down, and hands them the player with the run's
-   position, aim, speed and portals. A retry goes back there.
+2. **Takeover:** the WR plays up to a point, counts down, and hands them the player with the run's position, aim, speed
+   and portals. A retry goes back there.
 3. **The route line:** a line in the world shows where that run goes next.
 
-**One run for everything.** All three use the run the splits compare against (`timer_compare`: PB, WR or a run picked on
-the board), as the ghost does. There is no second run to choose.
+**One run for everything.** The route line uses the run the splits compare against (`timer_compare`: PB, WR or a run
+picked on the board), as the ghost does. A takeover always plays the WR, and while it is on the splits, the ghost and
+the route line use the WR too (`Timer::compare_with_record`); the player's own choice stays saved and is back when it
+ends.
 
 **Rules.** Instant restarts and takeover move the player, so they are practice only, like `savestates` and
 `recorded_partner` (`docs/verification.md`, "Practice"). An attempt with either never counts: `Timer::counts`
@@ -179,8 +181,7 @@ nowhere**; issue 2 measures it, as it lengthens the first restart.
   when the player dies while the run plays.
 - While the run plays, the practice tools (savestates, bookmarks, noclip, timescale, segment loops) say to wait.
 - With the HUD off there is no cover, so the run plays up to the point at its own speed.
-- A run without a demo says so in the section's note. A PB has one when it was recorded (`feature_auto_demos`); the
-  index keeps PB demos for ever (`demos::to_prune`).
+- A WR without a demo says so in the section's note.
 
 ### How it works
 
@@ -264,23 +265,22 @@ that needs no signature.
 (`RunStartHold`). There the state is made a lead-in before the wait is over, as in single player.
 
 **Takeover in Solo Co-op, as built** (`src/features/takeover/`, `tests/game/takeover_coop.ps1`):
-- **With a recorded partner** it plays the other half of the partner's run: two runs don't fit together. The partner is
+- **With a recorded partner** the partner plays the other half of the WR: two runs don't fit together. The partner is
   Exact while the run plays (`Replay::keep_in_step`). At the handover what the
   runner had done by then counts as done, and it goes on by the player's Partner timing.
-- **Without one** both robots play the compared run, each its own demo, and both are the player's at the handover: they
-  start with the robot they controlled and may switch. A run without both demos is refused, but a PB without them
-  leaves the WR; a local PB's demo is one file, which isn't read for both robots.
+- **Without one** both robots play the WR, each its own demo, and both are the player's at the handover: they
+  start with the robot they controlled and may switch. A WR without both demos is refused.
 - **Switch robot** is refused while the run plays, so no savestate of a lead-in has the wrong robot at the controls.
 - The partner's clock is kept with the lead-in's state, beside the player's nine slots.
 - Measured on `mp_coop_doors` and `mp_coop_fling_3`, as either robot: 10 retries and a full restart hand over on the
   run's tick (a frame of two ticks can make it one early), 3 units off at most, and the partner is on the same tick.
 
 **Set up in the main menu, as built** (`src/features/practice/takeover_card.*`, `tests/game/takeover_menu.ps1`):
-- The Practice screen's Takeover block picks the start, the run, the point and the lead-in, in the settings the rest
+- The Practice screen's Takeover block picks the start, the point and the lead-in, in the settings the rest
   uses. `Takeover::look_ahead` reads the picked chamber's run while no level is there, in Run mode too; `start_ahead`
   makes the level's first start a takeover. Start does nothing, and says why, while that run can't be played.
-- The run is `RunPart::run_to_play`, for a loaded map or not. On a map that isn't loaded the local PB is the newest PB
-  demo recorded here, as the timer knows only its own map.
+- The run is the WR, for a loaded map or not. While the block has a takeover picked, a recorded partner's part of the
+  card shows and reads the WR too (`RunPart::run_to_play`).
 
 ## Issues
 

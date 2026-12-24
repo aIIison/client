@@ -83,7 +83,7 @@ namespace p2sr::takeover {
 		void ( *m_drop )( void* context );
 
 		// what the player sees: the picture's fade after a load, the HUD, the row and button in Session settings, and a
-		// short message.
+		// short message. m_changed also tells when the takeover starts and ends (started( )).
 		void ( *m_fade_in )( void* context );
 		void ( *m_show )( void* context, const takeover_view_t& view );
 		void ( *m_changed )( void* context );
@@ -140,9 +140,19 @@ namespace p2sr::takeover {
 			return m_phase == phase_t::hurrying || m_phase == phase_t::playing;
 		}
 
+		// its run is read and the chamber is the takeover's: from here on the splits compare with that run.
+		bool started( ) const noexcept {
+			return on( ) && m_phase != phase_t::reading;
+		}
+
 		// the run has the robots, or gets them back with the level or savestate on its way.
 		bool in_run( ) const noexcept {
-			return on( ) && m_phase != phase_t::reading && m_phase != phase_t::yours;
+			return started( ) && m_phase != phase_t::yours;
+		}
+
+		// a takeover is on in this map, or the Practice screen has one set up for the map it shows.
+		bool takes( const char* map ) const noexcept {
+			return started( ) ? m_map == map : !m_ahead_map.empty( );
 		}
 
 		// the player's own robot while it plays both; -1 otherwise.
@@ -199,7 +209,7 @@ namespace p2sr::takeover {
 
 		// -- the run --
 
-		// the compared run's demo is read again when another run or map takes its place.
+		// the run's demo is read again when another run or map takes its place.
 		void follow_run( const game_state_t& state );
 		void ask_for_run( );
 		void take_run( );

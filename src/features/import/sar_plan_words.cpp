@@ -33,6 +33,11 @@ namespace p2sr::sar_import {
 		return part;
 	}
 
+	// a command Keys & mouse has a row for, worded as there.
+	part_t Planner::key_part( const char* command ) const {
+		return replaced( command, action_label( command ) );
+	}
+
 	part_t Planner::action_part( const std::string& name, custom_actions::mode_t mode, std::vector< step_t > steps,
 	                             const std::string& from ) const {
 		for( const step_t& step : steps ) {
@@ -81,10 +86,13 @@ namespace p2sr::sar_import {
 		return out;
 	}
 
-	// a game action as Keys & mouse names it ("Jump" for +jump).
+	// a command as Keys & mouse names it ("Jump" for +jump); itself without a row there.
 	std::string Planner::action_label( const std::string& command ) const {
-		const step_row_t* found = row( step_kind_t::game_action, command );
-		return found ? found->m_label : command;
+		if( const step_row_t* found = row( step_kind_t::game_action, command ) )
+			return found->m_label;
+
+		const char* label = client_key_label( command );
+		return label ? label : command;
 	}
 
 	// a setting bind, worded as the Keys & mouse page does.
@@ -138,18 +146,26 @@ namespace p2sr::sar_import {
 		if( words.empty( ) || depth > 8 )
 			return skipped( "Too many words wrapped round each other to follow." );
 
-		const std::string word  = lowercase( words[ 0 ] );
-		const auto        found = m_script.m_definitions.find( word );
+		const std::string word    = lowercase( words[ 0 ] );
+		const auto        found   = m_script.m_definitions.find( word );
+		const bool        defined = found != m_script.m_definitions.end( );
 
-		const bool mine = found != m_script.m_definitions.end( ) && !found->second.m_srconfigs;
-		if( !mine && ( m_script.m_srconfigs || found != m_script.m_definitions.end( ) ) ) {
-			if( const srconfigs_alias_t* alias = find_srconfigs_alias( word ) ) {
-				// cm_only and its kind add a place to the command they wrap.
-				if( wraps_place( alias->m_kind ) )
-					return only_part( *alias, words, code, place, depth );
+		// the client's own command for it. an alias by the same name goes first, as in the game, but do_reset
+		// restarts the run whoever defines it.
+		const char* client = find_client_command( join_cfg_words( words ) );
+		if( client && ( !defined || word == reset_word ) )
+			return placed( key_part( client ), place );
 
-				return placed( srconfigs_part( *alias, words ), place );
-			}
+		// srconfigs' words, also when its files weren't among those read, unless the player's own alias has the name.
+		const bool               mine  = defined && !found->second.m_srconfigs;
+		const srconfigs_alias_t* alias = mine ? nullptr : find_srconfigs_alias( word );
+
+		if( alias ) {
+			// cm_only and its kind add a place to the command they wrap.
+			if( wraps_place( alias->m_kind ) )
+				return only_part( *alias, words, code, place, depth );
+
+			return placed( srconfigs_part( *alias, words ), place );
 		}
 
 		// cond in the bind itself: only a place can come over.
@@ -157,7 +173,6 @@ namespace p2sr::sar_import {
 			return cond_part( words, code, place, depth );
 
 		// sar_alias cm_only cond "cm": a place to put before a command.
-		const bool defined   = found != m_script.m_definitions.end( );
 		const bool sar_alias = defined && found->second.m_sar && !found->second.m_function;
 
 		if( sar_alias && words.size( ) >= 2 ) {
@@ -180,10 +195,14 @@ namespace p2sr::sar_import {
 		if( sar_command || word == "conds" )
 			return skipped( "A SAR command the client has nothing like." );
 
-		// a game command: as it is, or in a custom action for its place.
+		// a cvar of a client row, switched by the game's toggle.
 		part_t part;
 
-		if( place != settings::only_in::anywhere )
+		if( word == "toggle" )
+			part = toggle_command_part( words );
+
+		// any other game command: as it is, or in a custom action for its place.
+		if( part.m_kind == part_t::kind_t::keep && place != settings::only_in::anywhere )
 			part = replaced( join_cfg_words( words ), join_cfg_words( words ) );
 
 		return placed( part, place );
@@ -208,17 +227,21 @@ namespace p2sr::sar_import {
 		if( part.m_kind == part_t::kind_t::keep )
 			return skipped( std::string{ "Only in " } + tag + " can't hold an alias; bind what it does instead." );
 
-		// a setting bind becomes the action its kind is, a lone held command a press of it.
+		// a held command goes by its first word, without a key's code after it.
+		const std::vector< cfg_command_t > commands = split_cfg( part.m_text );
+		const bool                         held     = part.m_text[ 0 ] == '+' && commands.size( ) == 1;
+		const std::string                  command  = held ? commands[ 0 ].m_words[ 0 ] : part.m_text;
+
+		// a setting bind becomes the action its kind is, a held command or one of Keys & mouse's a press of it.
 		settings::bind_kind_t kind{ };
 		std::string           setting;
 		part_t                out;
 
 		if( settings::parse_setting_bind( part.m_text.c_str( ), kind, setting ) )
 			out = bound_action( kind, setting );
-		else if( part.m_text[ 0 ] == '+' && split_cfg( part.m_text ).size( ) == 1 ) {
-			const std::string action = split_cfg( part.m_text )[ 0 ].m_words[ 0 ];
-			out                      = action_part( action_label( action ), custom_actions::mode_t::press,
-			                                        { { step_kind_t::game_action, action, {} } }, { } );
+		else if( held || client_key_label( command ) ) {
+			out = action_part( action_label( command ), custom_actions::mode_t::press,
+			                   { { step_kind_t::game_action, command, {} } }, { } );
 		}
 		else {
 			return skipped( std::string{ "Only in " } + tag +
@@ -281,7 +304,7 @@ namespace p2sr::sar_import {
 		const bool  swapped = up ? !down || both : down || both;
 		const char* command = invert && swapped ? "+use" : "+jump";
 
-		return replaced( command, action_label( command ) );
+		return key_part( command );
 	}
 
 	// sens and lowsens: the sensitivity switched or held at another value.
@@ -367,7 +390,7 @@ namespace p2sr::sar_import {
 			                    { { step_kind_t::game_action, "+duck", {} } }, "srconfigs' toggleduck" );
 
 		case srconfigs_word_t::swapsplit: {
-			part_t            part       = replaced( "p2sr_switch_robot", "Switch robot" );
+			part_t            part       = key_part( switch_robot_command );
 			const std::string fullscreen = player_svar( solocoop_fullscreen_svar );
 			if( !fullscreen.empty( ) )
 				side( part, split_screen_row, fullscreen == "1" ? "1" : "0", "srconfigs' solocoop_fullscreen" );
@@ -376,16 +399,14 @@ namespace p2sr::sar_import {
 		}
 
 		case srconfigs_word_t::viewsnap_next:
-			return replaced( "p2sr_snap next", "Arm next snap" );
+			return key_part( "p2sr_snap next" );
 		case srconfigs_word_t::viewsnap_prev:
-			return replaced( "p2sr_snap prev", "Previous snap" );
+			return key_part( "p2sr_snap prev" );
 		case srconfigs_word_t::viewsnap_reset:
-			return replaced( "p2sr_snap reset", "Reset mouse" );
+			return key_part( "p2sr_snap reset" );
 
-		case srconfigs_word_t::do_reset:
-			return replaced( "p2sr_restart", "Restart" );
 		case srconfigs_word_t::chat:
-			return replaced( "say", "Chat" );
+			return key_part( chat_command );
 		case srconfigs_word_t::do_load:
 			if( argument.empty( ) )
 				return skipped( "It needs a save to load." );

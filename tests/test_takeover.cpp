@@ -57,7 +57,7 @@ namespace p2sr::tests {
 			Config       m_config;
 			game_state_t m_state{ };
 
-			// what the compared run's demo is.
+			// what the run's demo is.
 			demo_state_t  m_demo_state{ demo_state_t::ready };
 			std::string   m_demo{ m_folder.file( "run.dem" ) };
 			std::uint32_t m_revision{ 1 };
@@ -90,6 +90,7 @@ namespace p2sr::tests {
 			std::int32_t               m_run_start{ -1 };
 			vector_t                   m_view{ };
 			takeover_view_t            m_shown{ };
+			bool                       m_compares{ };  // the splits were told to compare with its run
 
 			// the savestate, and the frames until the one asked for is made or loaded.
 			struct kept_t {
@@ -269,9 +270,11 @@ namespace p2sr::tests {
 
 				sources.m_restart = &restart;
 				sources.m_show    = []( void* context, const takeover_view_t& view ) { of( context ).m_shown = view; };
-				sources.m_changed = []( void* ) {};
-				sources.m_toast   = []( void* context, const char* text ) {
-                    of( context ).m_toasts.emplace_back( text );
+				sources.m_changed = []( void* context ) {
+					of( context ).m_compares = of( context ).m_takeover.started( );
+				};
+				sources.m_toast = []( void* context, const char* text ) {
+					of( context ).m_toasts.emplace_back( text );
 				};
 
 				if( !m_takeover.install( sources ) )
@@ -516,7 +519,7 @@ namespace p2sr::tests {
 			game.start_level( chamber );
 			game.frame( );
 
-			if( !game.m_driven || !game.m_shown.m_covered )
+			if( !game.m_driven || !game.m_shown.m_covered || !game.m_compares )
 				return false;
 
 			end( game );
@@ -524,7 +527,7 @@ namespace p2sr::tests {
 			if( why ? !game.said( why ) : !game.m_toasts.empty( ) )
 				return false;
 
-			return !game.m_takeover.on( ) && !game.m_driven && !game.m_shown.m_covered &&
+			return !game.m_takeover.on( ) && !game.m_driven && !game.m_shown.m_covered && !game.m_compares &&
 			       game.ran( "host_timescale 0.5" );
 		}
 
@@ -1012,14 +1015,22 @@ namespace p2sr::tests {
 				std::this_thread::sleep_for( std::chrono::milliseconds( 2 ) );
 			}
 
+			// set up for the map the screen shows, before it is on.
+			if( game.m_compares || !game.m_takeover.takes( chamber ) )
+				return false;
+
 			// Start switches to Practice, the level loads and the screen closes.
 			game.m_takeover.set_enabled( true );
 
-			if( !game.m_takeover.start_ahead( ) )
+			if( !game.m_takeover.start_ahead( ) || !game.m_compares )
 				return false;
 
 			game.frame( );
 			game.m_takeover.look_away( );
+
+			if( !game.m_takeover.takes( chamber ) || game.m_takeover.takes( "sp_a1_intro4" ) )
+				return false;
+
 			game.start_level( chamber );
 
 			return game.play_to_handover( ) && near( game.m_player, 200.0f ) && game.m_restarts == 0;

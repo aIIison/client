@@ -78,8 +78,8 @@ namespace p2sr::takeover {
 
 	bool Takeover::add_settings( ) {
 		setting_info_t point = takeover_setting( point_setting, "Take over at",
-		                                         "The run you compare with plays up to here, then you play on. Your "
-		                                         "point is when you press the Take over key." );
+		                                         "The WR plays up to here, then you play on. Your point is when you "
+		                                         "press the Take over key." );
 		point.m_type         = setting_type_t::choice;
 		point.m_default_text = own_point_id;
 		point.m_choices      = m_points.choices( );
@@ -90,7 +90,7 @@ namespace p2sr::takeover {
 		                                           "How many seconds of the run you see before the point." );
 		lead_in.m_type         = setting_type_t::decimal;
 		lead_in.m_default      = 2.0;
-		lead_in.m_minimum      = 0.5;
+		lead_in.m_minimum      = 0.0;
 		lead_in.m_maximum      = 5.0;
 		m_lead_in_setting      = find_or_add( *m_sources.m_config, lead_in );
 
@@ -198,6 +198,7 @@ namespace p2sr::takeover {
 			stop( );
 			m_ahead_map    = map;
 			m_ahead_robots = robots;
+			++m_shown_revision;
 		}
 
 		// at once, so the points of the one before are never shown for it.
@@ -205,7 +206,11 @@ namespace p2sr::takeover {
 	}
 
 	void Takeover::look_away( ) {
+		if( m_ahead_map.empty( ) )
+			return;
+
 		m_ahead_map.clear( );
+		++m_shown_revision;
 	}
 
 	bool Takeover::start_ahead( ) {
@@ -213,7 +218,6 @@ namespace p2sr::takeover {
 			return false;
 
 		wait_for_level( );
-		changed( );
 		return true;
 	}
 
@@ -235,6 +239,8 @@ namespace p2sr::takeover {
 		// both robots' run starts at its own tick, so what moves on the map is as far as in the run.
 		if( m_robots.m_both )
 			m_sources.m_set_run_start( m_sources.m_replay.m_context, m_replay.demo( ).m_run_start );
+
+		changed( );
 	}
 
 	// -- the run --
@@ -312,12 +318,11 @@ namespace p2sr::takeover {
 			return;
 
 		case ghost::demo_state_t::no_demo:
-			no_run( m_robots.m_both ? "The run you compare with doesn't have both robots' demos."
-			                        : "The run you compare with has no demo." );
+			no_run( m_robots.m_both ? "The WR doesn't have both robots' demos." : "The WR has no demo." );
 			return;
 
 		default:
-			no_run( "There is no run to take over from yet: compare with a run that has a demo." );
+			no_run( "There is no run to take over from yet: the boards haven't given this chamber's WR." );
 			return;
 		}
 

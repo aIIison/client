@@ -56,9 +56,6 @@ namespace p2sr::practice {
 		bind.value( "takeover_ready", m_ready );
 
 		// the run.
-		bind.value( "takeover_run", m_comparison );
-		bind.value( "takeover_pb", m_run.m_pb_offered );
-		bind.value( "takeover_pick", m_run.m_pick_offered );
 		bind.value( "takeover_known", m_known );
 		bind.value( "takeover_runners", m_run.m_runners );
 		bind.value( "takeover_timed", m_timed );
@@ -82,7 +79,6 @@ namespace p2sr::practice {
 
 	void TakeoverCard::bind_events( model_binder_t& bind ) {
 		bind.event< &TakeoverCard::pick_start >( "start_at" );
-		bind.event< &TakeoverCard::pick_run >( "takeover_compare" );
 		bind.event< &TakeoverCard::retry >( "takeover_retry" );
 	}
 
@@ -138,8 +134,7 @@ namespace p2sr::practice {
 		m_revision = actions.m_revision( m_sources.m_context );
 
 		// whose it is, and how fast.
-		m_comparison = static_cast< std::int32_t >( m_run.m_comparison );
-		m_known      = m_run.m_runners[ 0 ] != '\0';
+		m_known = m_run.m_runners[ 0 ] != '\0';
 		if( !m_known )
 			copy_text( m_run.m_runners, display::missing_text );
 
@@ -210,47 +205,6 @@ namespace p2sr::practice {
 	}
 
 	// -- the run --
-
-	void TakeoverCard::compare( timer::comparison_t comparison ) {
-		if( !m_chosen )
-			return;
-
-		if( comparison == timer::comparison_t::personal_best && !m_run.m_pb_offered ) {
-			toast( "Your PB here has no demo of both robots" );
-			return;
-		}
-
-		if( comparison == timer::comparison_t::board_run && !m_run.m_pick_offered ) {
-			toast( "Pick a run with Compare on the chamber's board first" );
-			return;
-		}
-
-		m_sources.m_actions.m_compare( m_sources.m_context, comparison );
-		refresh( );
-	}
-
-	void TakeoverCard::pick_run( std::int32_t comparison ) {
-		compare( static_cast< timer::comparison_t >( comparison ) );
-	}
-
-	// PB, WR, the picked one, and around; past those that aren't offered.
-	void TakeoverCard::next_run( ) {
-		switch( m_run.m_comparison ) {
-		case timer::comparison_t::world_record:
-			if( m_run.m_pick_offered )
-				compare( timer::comparison_t::board_run );
-			else if( m_run.m_pb_offered )
-				compare( timer::comparison_t::personal_best );
-
-			break;
-		case timer::comparison_t::board_run:
-			compare( m_run.m_pb_offered ? timer::comparison_t::personal_best : timer::comparison_t::world_record );
-			break;
-		default:
-			compare( timer::comparison_t::world_record );
-			break;
-		}
-	}
 
 	void TakeoverCard::retry( ) {
 		if( !m_chosen )
@@ -347,9 +301,6 @@ namespace p2sr::practice {
 			return false;
 
 		switch( key ) {
-		case ui_key::r:
-			next_run( );
-			return true;
 		case ui_key::page_up:
 			step_point( -1 );
 			return true;

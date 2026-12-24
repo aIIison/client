@@ -517,8 +517,7 @@ namespace p2sr::tests {
 			return ok;
 		}
 
-		// the crosshair size row's - and + move one pixel, its thickness walks a list; other number rows by their own
-		// policy.
+		// the game's crosshair steps by whole pixels, your own by halves; other number rows by their own policy.
 		bool test_row_steps( ) {
 			fake_client_t   client;
 			Config          config;
@@ -530,7 +529,18 @@ namespace p2sr::tests {
 			const auto      value = [ & ]( setting_id_t setting ) { return config.saved( setting ); };
 			ok                    = ok && value( size ) == 21.0 && model.step( size, 1.0 ) && value( size ) == 22.0 &&
 			     model.step( size, -1.0 ) && model.step( size, -1.0 ) && value( size ) == 20.0;
-			ok = ok && row_steps( "crosshair_line_thickness" ).m_values == crosshair_thicknesses;
+
+			// your own crosshair's sizes.
+			const auto gap = config.add( { crosshair::gap_setting, "client", "Test", "Gap", "", setting_type_t::decimal,
+			                               3.0, 0.0, 64.0, nullptr } );
+			ok = ok && model.step( gap, 1.0 ) && value( gap ) == 3.5 && model.step( gap, -1.0 ) && value( gap ) == 3.0;
+
+			// the time before a start goes down to none, by tenths below a second.
+			const auto lead  = config.add( { "instant_restart_lead", "client", "Test", "Lead", "",
+			                                 setting_type_t::decimal, 1.5, 0.0, 15.0, nullptr } );
+			const auto leads = [ & ]( double seconds ) { return std::fabs( value( lead ) - seconds ) < 1e-4; };
+			ok = ok && model.step( lead, -1.0 ) && leads( 1.0 ) && model.step( lead, -1.0 ) && leads( 0.9 ) &&
+			     model.set_value( lead, "0.1" ) && model.step( lead, -1.0 ) && leads( 0.0 );
 
 			// a slider's drag within one step sets nothing.
 			const auto place = []( double pixels ) { return pixels / 256.0; };

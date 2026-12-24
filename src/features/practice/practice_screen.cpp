@@ -153,6 +153,7 @@ namespace p2sr::practice {
 		bind.value( "where", m_where );
 		bind.value( "chapter", m_chapter_value );
 		bind.value( "selected", m_selected );
+		bind.value( "coop", m_coop );
 		bind.value( "partner", m_partner );
 		bind.value( "challenge", m_challenge );
 
@@ -396,6 +397,7 @@ namespace p2sr::practice {
 
 		const cm_map_t* map  = selected_map( );
 		const bool      coop = map && map->m_mode == cm_mode_t::coop;
+		m_coop               = coop;
 
 		if( map ) {
 			copy_text( m_name, map->m_name );

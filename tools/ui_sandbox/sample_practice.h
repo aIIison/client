@@ -33,7 +33,6 @@ namespace p2sr::sandbox {
 		void partner_run( const char* map, practice::partner_run_t& run );
 		void set_player_robot( robot_t robot );
 		void takeover_run( const char* map, bool partner, practice::takeover_run_t& run );
-		void compare( timer::comparison_t comparison );
 
 		Ui&                            m_ui;
 		Config                         m_config;
@@ -42,6 +41,5 @@ namespace p2sr::sandbox {
 		recorded_partner::demo_state_t m_demo{ };
 		robot_t                        m_player{ robot_t::blue };
 		ghost::demo_state_t            m_takeover_demo{ };
-		timer::comparison_t            m_comparison{ timer::comparison_t::world_record };
 	};
 }
