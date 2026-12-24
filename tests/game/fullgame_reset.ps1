@@ -21,12 +21,13 @@ param(
 # - after the key the Vault save loaded ("p2sr_vault") and sp_a1_intro1 is the
 #   map again.
 # The Vault run makes its own p2sr_vault save in the build's saves/ (the client
-# folder's, where the save redirect keeps run saves); a save that wasn't there
-# before is removed afterwards. Exit code 0 when every check holds.
+# folder's, where the save redirect keeps run saves), which is removed
+# afterwards. Exit code 0 when every check holds.
 
 $ErrorActionPreference = 'Stop'
 $repo = Split-Path -Parent (Split-Path -Parent $PSScriptRoot)
 . (Join-Path $repo 'scripts/lib/test_settings.ps1')
+. (Join-Path $repo 'scripts/lib/save_folders.ps1')
 $onWindows = [Environment]::OSVersion.Platform -eq [PlatformID]::Win32NT
 if (-not $Build) {
     $Build = if ($onWindows) { Join-Path $repo 'build/vs2022-x86/Release' } else { Join-Path $repo 'build/linux-x86' }
@@ -67,24 +68,15 @@ $chapter = Invoke-ResetRun 'fullgame_reset.cfg' 'fullgame_category = "sp_ch2"'
 $before = (Get-After $chapter.Lines '[reset] before') -join "`n"
 $key = (Get-After $chapter.Lines '[reset] key') -join "`n"
 $after = (Get-After $chapter.Lines '[reset] after') -join "`n"
-$checks['chapter: the run was running on its second map, one split in'] = $before -match 'fullgame: Chapter 2: The Cold Boot \(sp_ch2\), running.*, 1 splits'
-$checks['chapter: it runs again from sp_a2_laser_intro, no splits'] = $after -match 'fullgame: Chapter 2: The Cold Boot \(sp_ch2\), running.*, 0 splits'
+$checks['chapter: the run was running on its second map, one split in'] = $before -match 'fullgame: Chapter 2: The Cold Boot \(sp_ch2\),.* running,.*, 1 splits'
+$checks['chapter: it runs again from sp_a2_laser_intro, no splits'] = $after -match 'fullgame: Chapter 2: The Cold Boot \(sp_ch2\),.* running,.*, 0 splits'
 $checks['chapter: the game test passed'] = $chapter.Passed
 
-$saves = Join-Path $Build 'saves'
-$vaultSave = Join-Path $saves 'p2sr_vault.sav'
-$hadSaves = Test-Path -LiteralPath $saves
-$hadVault = Test-Path -LiteralPath $vaultSave
-New-Item -ItemType Directory -Force -Path $saves | Out-Null
+$saves = New-BuildSaves $Build
 try {
     $vault = Invoke-ResetRun 'fullgame_reset_vault.cfg' "fullgame_category = `"sp`"`nfullgame_start = `"vault`""
 } finally {
-    if (-not $hadVault) {
-        Get-ChildItem -LiteralPath $saves -Filter 'p2sr_vault*' -ErrorAction SilentlyContinue | Remove-Item -Force
-    }
-    if (-not $hadSaves -and -not (Get-ChildItem -LiteralPath $saves -Force -ErrorAction SilentlyContinue)) {
-        Remove-Item -LiteralPath $saves -Force
-    }
+    Remove-BuildSaves $saves
 }
 $vaultKey = (Get-After $vault.Lines '[reset] key') -join "`n"
 $checks['vault: the key loaded the Vault save'] = $vaultKey -match 'p2sr_vault'

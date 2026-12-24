@@ -88,9 +88,6 @@ namespace p2sr {
 	}
 
 	void LoadingPart::install_load_hooks( ) {
-		if( !LoadHooks::supported( ) )
-			return;
-
 		load_listener_t listener{ };
 
 		listener.m_started  = loading_callback< &LoadingPart::load_started >;

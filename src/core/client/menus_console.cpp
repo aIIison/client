@@ -115,14 +115,6 @@ namespace p2sr {
 	// -- in place of the game's own panel --
 
 	bool MenusPart::start_console_takeover( ) {
-		// without it the console works all the same, from its key.
-		if( !ConsoleTakeover::supported( ) ) {
-			m_client->require( false, "console: the game's console panel can't be hidden on this OS yet; the "
-			                          "console key opens the client's console" );
-
-			return true;
-		}
-
 		ConsoleTakeover::sources_t takeover{ };
 
 		// showconsole, toggleconsole and -console open the client's console.

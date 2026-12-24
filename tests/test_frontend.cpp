@@ -1,21 +1,24 @@
-#include "engine_signatures.h"
+#include "client/game_console.h"
+#include "engine/engine_vgui.h"
 #include "events.h"
 #include "fake_command.h"
 #include "fake_object.h"
 #include "game_state.h"
 #include "hide_cm_popup.h"
+#include "inputsystem/input_stack.h"
 #include "interfaces/engine.h"
-#include "interfaces/input_stack.h"
-#include "interfaces/vgui.h"
+#include "linux_build.h"
 #include "map_from_challenge.h"
 #include "noclip_guard.h"
 #include "menu_cursor.h"
 #include "os.h"
 #include "startup_picture.h"
+#include "steam/steam_api.h"
 #include "tests.h"
 #include "text.h"
 #include "ui.h"
 #include "ui_backend.h"
+#include "vmt.h"
 
 #include <cstdint>
 #include <cstring>
@@ -274,10 +277,15 @@ namespace p2sr::tests {
 			os::flush_instruction_cache( page, sizeof( code ) );
 
 			// call it through the patch with the row on, off and removed.
-			using handler_fn_t  = void( P2SR_CDECL* )( int* );
-			const auto  handler = reinterpret_cast< handler_fn_t >( page );
-			int         calls   = 0;
-			bool        passed  = false;
+			using handler_fn_t = void( P2SR_CDECL* )( int* );
+			const auto handler = reinterpret_cast< handler_fn_t >( page );
+			int        calls   = 0;
+			bool       passed  = false;
+
+			// what its signature finds: the code, and the first six bytes to move.
+			using cheat_session_t = Free< void( sdk::bf_read* ) >;
+			const function_address_t< cheat_session_t > found{ { Address{ page }, 6, {} } };
+
 			std::string why;
 			const auto  no_cvar = []( void* ) -> sdk::ICvar* { return nullptr; };
 			{
@@ -285,7 +293,7 @@ namespace p2sr::tests {
 				HideCmPopup popup;
 
 				if( popup.install( { &events, no_cvar, &keep_reason, &keep_reason, &why } ) &&
-				    popup.hook_cheat_session( page, 6 ) && popup.cheat_session_hooked( ) && why.empty( ) ) {
+				    popup.hook_cheat_session( found ) && popup.cheat_session_hooked( ) && why.empty( ) ) {
 					handler( &calls );
 					const bool dropped = calls == 0;
 					popup.set_enabled( false );
@@ -301,7 +309,7 @@ namespace p2sr::tests {
 				// not found: told why, nothing patched.
 				why.clear( );
 				passed = passed && popup.install( { &events, no_cvar, &keep_reason, &keep_reason, &why } ) &&
-				         !popup.hook_cheat_session( nullptr, 6 ) && !why.empty( ) && !popup.cheat_session_hooked( );
+				         !popup.hook_cheat_session( { } ) && !why.empty( ) && !popup.cheat_session_hooked( );
 			}
 
 			os::free_pages( page, size );
@@ -532,16 +540,16 @@ namespace p2sr::tests {
 		}
 
 		// the panel, GameUI and console calls reach the running OS's slots with their first
-		// argument. the stubs' numbers only name them here: the slots are the signature table's.
+		// argument. the stubs' numbers only name them here. on Linux every slot is one further.
 		bool test_vgui_calls( ) {
 			// a panel object answering at this OS's slots.
-			const game::engine_signatures_t& names = game::portal2_engine_signatures( );
-			fake_object_t                    panels;
-			panels.m_table[ names.panel_set_visible_slot ]     = reinterpret_cast< void* >( &note2< 1 > );
-			panels.m_table[ names.panel_is_visible_slot ]      = reinterpret_cast< void* >( &note1< 2 > );
-			panels.m_table[ names.panel_get_child_count_slot ] = reinterpret_cast< void* >( &note1< 3 > );
-			panels.m_table[ names.panel_get_child_slot ]       = reinterpret_cast< void* >( &note2< 4 > );
-			panels.m_table[ names.panel_get_name_slot ]        = reinterpret_cast< void* >( &note1< 5 > );
+			constexpr std::size_t further = os::linux_build ? 1 : 0;
+			fake_object_t         panels;
+			panels.m_table[ 14 + further ] = reinterpret_cast< void* >( &note2< 1 > );
+			panels.m_table[ 15 + further ] = reinterpret_cast< void* >( &note1< 2 > );
+			panels.m_table[ 17 + further ] = reinterpret_cast< void* >( &note1< 3 > );
+			panels.m_table[ 18 + further ] = reinterpret_cast< void* >( &note2< 4 > );
+			panels.m_table[ 36 + further ] = reinterpret_cast< void* >( &note1< 5 > );
 
 			char  name[]{ "CBaseModPanel" };
 			void* number          = reinterpret_cast< void* >( std::uintptr_t{ 7 } );
@@ -562,23 +570,61 @@ namespace p2sr::tests {
 
 			// the GameUI interface.
 			fake_object_t vgui;
-			vgui.m_table[ names.engine_vgui_get_panel_slot ]          = reinterpret_cast< void* >( &note1< 1 > );
-			vgui.m_table[ names.engine_vgui_is_game_ui_visible_slot ] = reinterpret_cast< void* >( &note0< 2 > );
-			vgui.m_results[ 1 ]                                       = number;
-			auto* engine_vgui                                         = reinterpret_cast< sdk::IEngineVGui* >( &vgui );
-			ok = engine_vgui->GetPanel( 7 ) == 7 && vgui.called( 1, number ) && ok;
-			ok = !engine_vgui->IsGameUIVisible( ) && vgui.called( 2 ) && ok;
-			ok = engine_vgui->ShowConsoleSlot( ) == &vgui.m_table[ names.engine_vgui_show_console_slot ] && ok;
+			vgui.m_table[ 1 + further ] = reinterpret_cast< void* >( &note1< 1 > );
+			vgui.m_table[ 2 + further ] = reinterpret_cast< void* >( &note0< 2 > );
+			vgui.m_results[ 1 ]         = number;
+			auto* engine_vgui           = reinterpret_cast< sdk::IEngineVGui* >( &vgui );
+			ok                          = engine_vgui->GetPanel( 7 ) == 7 && vgui.called( 1, number ) && ok;
+			ok                          = !engine_vgui->IsGameUIVisible( ) && vgui.called( 2 ) && ok;
+			ok                          = ( &engine_vgui->ShowConsole ).m_slot == &vgui.m_table[ 16 + further ] && ok;
 
 			// the game console.
 			fake_object_t stock;
-			stock.m_table[ names.game_console_hide_slot ]       = reinterpret_cast< void* >( &note0< 1 > );
-			stock.m_table[ names.game_console_is_visible_slot ] = reinterpret_cast< void* >( &note0< 2 > );
-			auto* console                                       = reinterpret_cast< sdk::IGameConsole* >( &stock );
+			stock.m_table[ 3 + further ] = reinterpret_cast< void* >( &note0< 1 > );
+			stock.m_table[ 5 + further ] = reinterpret_cast< void* >( &note0< 2 > );
+			auto* console                = reinterpret_cast< sdk::IGameConsole* >( &stock );
 			console->Hide( );
 			ok = stock.called( 1 ) && ok;
 
 			return !console->IsConsoleVisible( ) && stock.called( 2 ) && ok;
+		}
+
+		// what Steam called of a callback: 1 for an event, 2 for a call's result.
+		class NotedCallback final : public sdk::CCallbackBase {
+		public:
+			void Run( void* data ) override {
+				m_ran  = 1;
+				m_data = data;
+			}
+
+			void Run( void* data, bool, std::uint64_t ) override {
+				m_ran  = 2;
+				m_data = data;
+			}
+
+			int GetCallbackSizeBytes( ) override {
+				return 24;
+			}
+
+			int   m_ran{ };
+			void* m_data{ };
+		};
+
+		// Steam's library calls a callback by its slots, whose order its compiler chose: the two Runs are the other way
+		// round on Windows.
+		bool test_steam_callback_slots( ) {
+			constexpr std::size_t event_slot  = os::linux_build ? 0 : 1;
+			constexpr std::size_t result_slot = os::linux_build ? 1 : 0;
+
+			NotedCallback callback;
+			int           data{ };
+			call_virtual< void, void* >( &callback, event_slot, &data );
+			const bool event = callback.m_ran == 1 && callback.m_data == &data;
+
+			call_virtual< void, void*, bool, std::uint64_t >( &callback, result_slot, nullptr, false, 7 );
+			const bool result = callback.m_ran == 2 && !callback.m_data;
+
+			return event && result && call_virtual< int >( &callback, 2 ) == 24;
 		}
 
 		// the startup picture's names: the background in any of its
@@ -615,6 +661,7 @@ namespace p2sr::tests {
 		    { "map from challenge lines", test_map_from_challenge_lines },
 		    { "map from challenge wrap", test_map_from_challenge_wrap },
 		    { "noclip guard", test_noclip_guard },
+		    { "steam callback slots", test_steam_callback_slots },
 		    { "startup picture names", test_startup_picture_names },
 		};
 	}

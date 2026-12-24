@@ -1,20 +1,11 @@
 #pragma once
 
-#include "abi.h"
-#include "hook.h"
+#include "filesystem/file_system.h"
+#include "typed_hook.h"
 
-#include <atomic>
 #include <cstddef>
 
 namespace p2sr {
-
-	namespace game {
-		struct engine_signatures_t;
-	}
-
-	namespace sdk {
-		class IFileSystem;
-	}
 
 	// the run saves: a single player run may start from the Vault save or the Container Ride save,
 	// which the client bundles under these names in its own folder's saves/, never the game's save
@@ -38,10 +29,9 @@ namespace p2sr {
 		SaveRedirect& operator=( const SaveRedirect& ) = delete;
 
 		// run_saves is the folder they live in; it must be a search path of the file system
-		// already, or it refuses to write there. false, with nothing hooked, when a slot is
-		// unknown on this OS or doesn't point into the file system's module.
-		bool install( sdk::IFileSystem* file_system, const game::engine_signatures_t& signatures,
-		              const char* run_saves );
+		// already, or it refuses to write there. false, with nothing hooked, when one of its
+		// functions isn't the file system module's own any more.
+		bool install( sdk::IFileSystem* file_system, const char* run_saves );
 		void remove( );
 
 		bool installed( ) const noexcept {
@@ -51,49 +41,41 @@ namespace p2sr {
 		static constexpr std::size_t max_path{ 260 };
 
 	private:
-		using open_ex_fn_t = void*(P2SR_THISCALL*)( void* self, const char* name, const char* options, unsigned flags,
-		                                            const char* path_id, char** resolved );
-		using remove_fn_t  = bool( P2SR_THISCALL* )( void* self, const char* name, const char* path_id );
-		using rename_fn_t  = bool( P2SR_THISCALL* )( void* self, const char* old_name, const char* new_name,
-                                                    const char* path_id );
-		using async_write_fn_t = int( P2SR_THISCALL* )( void* self, const char* name, const void* source, int bytes,
-		                                                bool free_memory, bool append, void** control );
-		using size_fn_t        = unsigned( P2SR_THISCALL* )( void* self, const char* name, const char* path_id );
-		using exists_fn_t      = bool( P2SR_THISCALL* )( void* self, const char* name, const char* path_id );
-
 		// read on file system threads: the folder is written before the
 		// hooks go in and never changes while they are in.
 		static char m_run_saves[ max_path ];
 
-		// the originals outlive remove( ): when another tool hooked on top of
-		// ours, our function stays in its chain and must keep forwarding.
-		static std::atomic< open_ex_fn_t >     m_original_open_ex;
-		static std::atomic< remove_fn_t >      m_original_remove;
-		static std::atomic< rename_fn_t >      m_original_rename;
-		static std::atomic< async_write_fn_t > m_original_async_write;
-		static std::atomic< size_fn_t >        m_original_size;
-		static std::atomic< exists_fn_t >      m_original_exists;
+		static void* OpenEx( sdk::IFileSystem* files, const char* name, const char* options, unsigned flags,
+		                     const char* path_id, char** resolved );
+		static bool  RemoveFile( sdk::IFileSystem* files, const char* name, const char* path_id );
+		static bool  RenameFile( sdk::IFileSystem* files, const char* old_name, const char* new_name,
+		                         const char* path_id );
+		static int   AsyncWrite( sdk::IFileSystem* files, const char* name, const void* source, int bytes,
+		                         bool free_memory, bool append, void** control );
 
-		static void* P2SR_THISCALL_HOOK OpenEx( void* self P2SR_EDX, const char* name, const char* options,
-		                                        unsigned flags, const char* path_id, char** resolved );
-		static bool P2SR_THISCALL_HOOK  RemoveFile( void* self P2SR_EDX, const char* name, const char* path_id );
-		static bool P2SR_THISCALL_HOOK  RenameFile( void* self P2SR_EDX, const char* old_name, const char* new_name,
-		                                            const char* path_id );
-		static int P2SR_THISCALL_HOOK AsyncWrite( void* self P2SR_EDX, const char* name, const void* source, int bytes,
-		                                          bool free_memory, bool append, void** control );
-		static unsigned P2SR_THISCALL_HOOK Size( void* self P2SR_EDX, const char* name, const char* path_id );
-		static bool P2SR_THISCALL_HOOK     FileExists( void* self P2SR_EDX, const char* name, const char* path_id );
+		static unsigned Size( sdk::IBaseFileSystem* files, const char* name, const char* path_id );
+		static bool     FileExists( sdk::IBaseFileSystem* files, const char* name, const char* path_id );
+
+		using open_ex_t     = void*( sdk::IFileSystem* files, const char* name, const char* options, unsigned flags,
+                                 const char* path_id, char** resolved );
+		using remove_t      = bool( sdk::IFileSystem* files, const char* name, const char* path_id );
+		using rename_t      = bool( sdk::IFileSystem* files, const char* old_name, const char* new_name,
+                               const char* path_id );
+		using async_write_t = int( sdk::IFileSystem* files, const char* name, const void* source, int bytes,
+		                           bool free_memory, bool append, void** control );
+
+		static inline Hook< open_ex_t >     m_OpenEx;
+		static inline Hook< remove_t >      m_RemoveFile;
+		static inline Hook< rename_t >      m_RenameFile;
+		static inline Hook< async_write_t > m_AsyncWrite;
+
+		static inline Hook< unsigned( sdk::IBaseFileSystem* files, const char* name, const char* path_id ) > m_Size;
+		static inline Hook< bool( sdk::IBaseFileSystem* files, const char* name, const char* path_id ) > m_FileExists;
 
 		// name itself, or its redirect written to buffer.
 		static const char* redirected( const char* name, char ( &buffer )[ max_path ] ) noexcept;
 
-		VmtHook m_open_ex;
-		VmtHook m_remove;
-		VmtHook m_rename;
-		VmtHook m_async_write;
-		VmtHook m_size;
-		VmtHook m_exists;
-		bool    m_installed{ };
+		bool m_installed{ };
 	};
 
 }

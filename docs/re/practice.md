@@ -118,7 +118,7 @@ they were no better than the game's own saves; the notes on them below are histo
 Verified in game (Windows, `tests/game/vault_save_redirect.ps1`, a hidden test copy): in run
 mode, with the `savestates` row off, `save p2sr_vault` on `sp_a1_intro1` (after
 `map_wants_save_disable 0`, since the intro turns saving off) wrote `p2sr_vault.sav` and `.tga`
-into the user data's `saves` folder. After `disconnect`, `load p2sr_vault` logged "Loading game
+into the client folder's `saves`. After `disconnect`, `load p2sr_vault` logged "Loading game
 from SAVE\<steam id>\p2sr_vault.sav..." and loaded `sp_a1_intro1`. The test profile's `SAVE`
 folder only ever held `sp_a1_intro1.hl1` to `.hl3`; the install's `SAVE` folder (only listed:
 names, sizes and times) was the same before and after.
@@ -159,8 +159,9 @@ names, sizes and times) was the same before and after.
   `IBaseFileSystem::Open` (base slot 2, `0x10001990`) forwards to `OpenEx` with flags 0. So a
   hook on `OpenEx` sees every open by name, whichever slot the caller used.
 
-### `file_system_open_ex_slot`, `file_system_remove_file_slot`, `file_system_rename_file_slot`, `file_system_async_write_slot`
+### `IFileSystem`: `OpenEx`, `RemoveFile`, `RenameFile` and `AsyncWrite`
 
+- **Declared in:** `src/source_sdk/filesystem/file_system.h`.
 - **Module:** `filesystem_stdio.dll` (Windows), `filesystem_stdio.so` (Linux).
 - **Function:** slots of `VFileSystem017`'s primary vtable. The interface is registered at
   `0x100437f0`. Its factory `0x100141a0` returns the object `0x10052e48`, whose initializer
@@ -179,9 +180,7 @@ names, sizes and times) was the same before and after.
 - **Used by:** `SaveRedirect::install` (`src/engine/bridge/save_redirect.cpp`), through
   `EngineBridge::redirect_saves`, for the run saves (#393). Built for the savestates on the
   game's saves (#208), which #1019 removed.
-- **Signature (Windows):** n/a, interface slots. `file_system_open_ex_slot = 71`,
-  `file_system_remove_file_slot = 18`, `file_system_rename_file_slot = 19`,
-  `file_system_async_write_slot = 79` (`src/engine/signatures_windows.cpp`).
+- **Signature (Windows):** n/a, the interface slots above.
 - **Signature (Linux):** the same numbers (#351). They were read in the primary vtable
   (`0x99290 + 4 * slot`), not assumed:
   - 71: `0x391c0`, the "CBaseFileSystem::Open" VProf scope (`0x96a10`). `IBaseFileSystem::Open`
@@ -221,8 +220,9 @@ names, sizes and times) was the same before and after.
   `p2sr_status`. Another tool that hooks the same slots chains with ours. The originals stay
   stored after removal, so our function keeps forwarding.
 
-### `file_system_base_offset`, `base_file_system_size_slot`, `base_file_system_file_exists_slot`
+### `IBaseFileSystem`: `Size` and `FileExists`
 
+- **Declared in:** `src/source_sdk/filesystem/file_system.h`; `IFileSystem::base` leads to it.
 - **Module:** `filesystem_stdio.dll` (Windows), `filesystem_stdio.so` (Linux).
 - **Function:** the `IBaseFileSystem` vtable at `+4` in the `VFileSystem017` object (`0x100473dc`).
   - 6: `0x1000c7a0` (RVA `0xc7a0`), `Size( name, path id )`. VProf "CBaseFileSystem::Size",
@@ -232,10 +232,8 @@ names, sizes and times) was the same before and after.
   - 10: `0x1000d0d0` (RVA `0xd0d0`), `FileExists( name, path id )`. VProf
     "CBaseFileSystem::FileExists", `ret 8`.
 - **Used by:** as above.
-- **Signature (Windows):** n/a. `file_system_base_offset = 4`, `base_file_system_size_slot = 6`,
-  `base_file_system_file_exists_slot = 10`.
-- **Signature (Linux):** `file_system_base_offset = 4`, `base_file_system_size_slot = 7`,
-  `base_file_system_file_exists_slot = 10` (#351). The `IBaseFileSystem` part of
+- **Signature (Windows):** n/a, the slots above.
+- **Signature (Linux):** `Size` is slot 7 and `FileExists` 10 (#351). The `IBaseFileSystem` part of
   `CFileSystem_Stdio`'s vtable has offset-to-top −4 and the class's own typeinfo (`0x99240`),
   so it sits at `+4` as on Windows. Its entries are thunks that subtract 4 and call the real
   function. GCC keeps the overloads in declaration order, so the two `Size` overloads swap:

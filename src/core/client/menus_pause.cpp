@@ -24,11 +24,8 @@ namespace p2sr {
 	}
 
 	// Esc in a level opens it in place of the game's own, once the game paused the stock way
-	// (frontend/pause_takeover.h). on an OS without the takeover the stock menu stays.
+	// (frontend/pause_takeover.h).
 	void MenusPart::install_pause( ) {
-		if( !PauseTakeover::supported( ) )
-			return;
-
 		m_client->require_ui( feature_t::pause_menu, pause::PauseScreen::document,
 		                      []( Client& client ) { return client.menus( ).start_pause( ); } );
 	}

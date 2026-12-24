@@ -28,7 +28,7 @@ beyond the bytes:
   passes it as the game's own build does (`src/fixes/stability/entity_serials.h`).
 - GCC keeps overloaded virtuals in declaration order and MSVC reverses them, so a Steam
   callback's `Run( param )` is slot 0 on Linux and 1 on Windows, as in
-  `src/frontend/signatures_linux.cpp`.
+  `src/source_sdk/steam/steam_api.h`.
 
 REA evidence: `research/rea/server_fixes-547.json` (the engine session's records). The
 server.dll Evidence IDs below come from the same investigation's earlier session and are cited

@@ -123,8 +123,9 @@ inferred and say so below.
     way the Windows one did between `server.dll` and the first frame, so there is nothing for
     the trims to save there; the movie isn't decoded behind the client's menu either way.
 
-### `engine_vgui_get_panel_slot`
+### `IEngineVGui::GetPanel`
 
+- **Declared in:** `src/source_sdk/engine/engine_vgui.h`.
 - **Module:** `engine.dll`, `VEngineVGui001`: registered at `0x1033a570`, object
   `0x10443ea8`, vtable `0x1039d454`.
 - **Function:** slot 1 (`0x10216b20`) is `GetPanel( type )`. It calls `0x10216a80`, a switch
@@ -141,8 +142,9 @@ inferred and say so below.
   `CBaseModPanel`.
 - **Status:** verified in the game.
 
-### The load hooks: `engine_vgui_load_started_slot` (21), `engine_vgui_load_finished_slot` (22), `engine_vgui_update_progress_slot` (26)
+### The load hooks: `IEngineVGui::OnLevelLoadingStarted`, `OnLevelLoadingFinished` and `UpdateProgressBar`
 
+- **Declared in:** `src/source_sdk/engine/engine_vgui.h`.
 - **Module:** `engine.dll` (`49ac3268…`), the same `VEngineVGui001` object and vtable
   (`0x1039d454`) as `GetPanel` above.
 - **Function:**
@@ -204,8 +206,9 @@ inferred and say so below.
 - **Risks:** a game update that reorders `IEngineVGui`. If the interface or a slot is missing,
   nothing is swapped, the loading screen stays off and `hide_stock_menu` falls back to frames.
 
-### `VGUI_Panel009` slots: `panel_set_visible_slot` (14), `panel_is_visible_slot` (15), `panel_get_child_count_slot` (17), `panel_get_child_slot` (18), `panel_get_name_slot` (36)
+### `IPanel` (`VGUI_Panel009`): `SetVisible`, `IsVisible`, `GetChildCount`, `GetChild` and `GetName`
 
+- **Declared in:** `src/source_sdk/vgui/panel.h`.
 - **Module:** `vgui2.dll`, `VGUI_Panel009`: registered at `0x1003b7c0`, object
   `0x1004e438`, vtable `0x1004104c`.
 - **Function:** each `IPanel` slot is a wrapper taking `( VPANEL panel, ... )` that calls the
@@ -303,8 +306,9 @@ test run; hiding its parent covers it whenever it opens.
   (`tests/game/menu_cursor_view.cfg`) logs equal angles around the trigger editor; its test
   mode sets `cl_mouseenable 0`, so the snap itself needs a hand test.
 
-#### `IInputStackSystem` in `src/engine/interfaces/input_stack.h`: push (8), enable (10), set cursor visible (11), set mouse capture (13)
+#### `IInputStackSystem`: `PushInputContext`, `EnableInputContext`, `SetCursorVisible` and `SetMouseCapture`
 
+- **Declared in:** `src/source_sdk/inputsystem/input_stack.h`.
 - **Module:** `inputsystem.dll`; Linux `inputsystem.so`.
 - **Function:** `CInputStackSystem`, registered as `InputStackSystemVersion001` (string
   `0x1001830c`, registration `0x10016d40` with the factory `0x10001000`, which returns the
@@ -459,8 +463,9 @@ files on this host.
 - **Confidence:** observed (static), and in the game. **Status:** verified on Windows, in REA
   and in the game (below).
 
-#### `base_mod_panel_on_game_ui_activated`, `base_mod_panel_on_game_ui_activated_prologue`
+#### `CBaseModPanel::OnGameUIActivated`
 
+- **Declared in:** `src/source_sdk/client/base_mod_panel.h`.
 - **Module:** `client.dll` (Windows); `client.so` (Linux, #160).
 - **Function:** `CBaseModPanel::OnGameUIActivated` at `0x10302300` (RVA `0x302300`). It logs
   `[GAMEUI] CBaseModPanel::OnGameUIActivated( delay = %d )` and VPROFs
@@ -476,11 +481,12 @@ files on this host.
   `mov ebp, esp`, `push ecx`, `cmp dword ptr [abs32], 0`; whole instructions with no relative
   operand, so they run unchanged in the trampoline.
 - **Signature (Linux):** `83 EC 1C 8B 15 ? ? ? ? 8B 44 24 20 85 D2 74 0D 8B 15 ? ? ? ? 8B 4A 30
-  85 C9 75 22 8B 90 5C 04 00 00 85 D2 74 08 83 C4 1C C3`, at `0xc42290` in `client.so`, 1 match
-  (an IDA byte search). Prologue 9: `sub esp, 0x1c`, `mov edx, [abs32]`; whole instructions, the
+  85 C9 75 22 8B 90 5C 04 00 00 85 D2 74 08 83 C4 1C C3 8D 74 26 00 83 C4 1C E9 ? ? ? ?`, at
+  `0xc42290` in `client.so`, 1 match (an IDA byte search). Prologue 9: `sub esp, 0x1c`, `mov edx, [abs32]`; whole instructions, the
   second with an absolute (relocated) address, not a relative one, so both run unchanged in the
-  trampoline. GCC cdecl with `this` as the first stack argument (`P2SR_THISCALL_HOOK`). The two
+  trampoline. GCC cdecl with `this` as the first stack argument. The two
   absolute addresses are wildcards.
+- **What it leads to:** on Linux the jump at 51 (`0xc422c3`) goes to the body, below.
 - **How found (Linux):** the VPROF name `CGameUI::OnGameUIActivated` (`0x130cf9a`) is used once,
   in `0xc141c0`, which sends `setpause nomsg` and ends with a call to `0xc42290`. `0xc42290` is
   the only caller of the `[GAMEUI] CBaseModPanel::OnGameUIActivated( delay = %d )` print outside
@@ -492,11 +498,9 @@ files on this host.
   UI activation` and calls the body `0xc42190` directly (`0xc426f8`, `mov eax, ebx` then the
   call), not `0xc42290`. The delay is set to 1 or 3 frames in a few places (e.g. `0xc42bd0`,
   `0xc445e7`).
-- **The delayed call (Linux, #273):** `base_mod_panel_delayed_activation` = `8B 3D ? ? ? ? 85 FF
-  74 0C A1 ? ? ? ? 8B 70 30 85 F6 75 1A 89 D8 E8` at `0xc426e0` (1 match), the call at
-  `xref_base_mod_panel_delayed_call = 24`. The takeover checks that the call's target is the body
-  the detoured function jumps to (its `E9` at `base_mod_panel_body_jump = 0x33`, `0xc422c3`),
-  then replaces the call with a register thunk (`P2SR_REGISTER_THUNK`, `CallSitePatch`) that
+- **The delayed call (Linux, #273):** `CBaseModPanel::delayed_activation` = `8B 3D ? ? ? ? 85 FF
+  74 0C A1 ? ? ? ? 8B 70 30 85 F6 75 1A 89 D8 E8 ? ? ? ?` at `0xc426e0` (1 match), the call at 24.
+  The takeover checks that the call's target is the body the detoured function jumps to, then replaces the call with a register thunk (`P2SR_REGISTER_THUNK`, `CallSitePatch`) that
   takes the panel from `eax` and runs the same decision as the detour: the client's menu, or
   the original function, which with the delay at 0 jumps straight to the body. If the site isn't
   found or its target differs, the detour comes out again and `pause_menu` is unavailable with
@@ -535,8 +539,9 @@ files on this host.
   the same way. Any other path to the stock in-game menu goes through windows only that
   menu opens.
 
-#### `engine_vgui_is_game_ui_visible_slot`
+#### `IEngineVGui::IsGameUIVisible`
 
+- **Declared in:** `src/source_sdk/engine/engine_vgui.h`.
 - **Module:** `engine.dll`, `VEngineVGui001`.
 - **Function:** slot 2 (`0x10216d50`): returns whether the GameUI's root panel (`+0x68`, the
   panel `ActivateGameUI` shows and `HideGameUI` hides) is visible, through the panel's
@@ -617,7 +622,7 @@ The copies were read with REA (Ghidra provider) and cross-checked in IDA (idalib
   `client.so` and `server.so`.
 - **Status:** verified on Windows in REA and in unit tests. In game: see the PR.
 
-### The cheated-run popup (`challenge_mode_cheat_session`, #489)
+### The cheated-run popup (`MsgFunc_ChallengeModeCheatSession`, #489)
 
 A chamber finished in a challenge mode session that had cheats on (`sv_cheats 1` at any point)
 opens neither popup above. The server sends a user message instead, and the client's handler
@@ -653,11 +658,12 @@ Linux (#508): `bin/linux32/client.so` `9dd3792c…`, a copy read with IDA 9 (see
 
   `ChallengeModeCloseAllUI` (handler `0x10352580`, registered next at `0x10701a90`) closes a
   confirmation whose header is that cheat header; the detour leaves it alone.
-- **`challenge_mode_cheat_session` (Windows).**
+- **Declared in:** `src/source_sdk/client/user_messages.h`.
+- **Signature (Windows).**
   `55 8B EC 83 EC 38 56 E8 ? ? ? ? 8B C8 E8 ? ? ? ? 6A 00 8D 45 FC 6A 01 50 C7 45 FC 3B 00 00 00 C7 45 F8 0C 00 00 00`:
   the prologue, the two calls of step 1 (wildcarded) and the two window types of step 2. One
   match in the file (offset `0x3518f0`, address `0x103524f0`), checked with a byte scan of the
-  copy. `challenge_mode_cheat_session_prologue = 6`: `push ebp; mov ebp, esp; sub esp, 0x38`,
+  copy. Prologue 6: `push ebp; mov ebp, esp; sub esp, 0x38`,
   whole instructions that don't depend on where they run.
 - **What the detour does.** While the row is on it prints
   `hide_cm_popup: kept the stock popup closed (ChallengeModeCheatSession)` and returns, so
@@ -682,11 +688,11 @@ Linux (#508): `bin/linux32/client.so` `9dd3792c…`, a copy read with IDA 9 (see
     `#L4D360UI_Ok` button and its callback `0xcdfb40`, shows it (`0xca65a0`) and runs the
     `gameui_activate` helper (`0xc13fb0`). Those two strings have no other reference besides
     `ChallengeModeCloseAllUI` and one other screen's use of the header (`0xd25d70`).
-  - **`challenge_mode_cheat_session` (Linux).**
+  - **Signature.**
     `56 53 83 EC 44 E8 ? ? ? ? 83 EC 0C 50 E8 ? ? ? ? 83 C4 10 E8 ? ? ? ? 89 C3 E8 ? ? ? ? C7 44 24 0C 3B 00 00 00 83 EC 08 8D 54 24 14 52 50 E8 ? ? ? ? C7 44 24 20 0C 00 00 00`:
     the prologue, the calls (wildcarded) and the stores of the two window types. One match in
     IDA's search and one in a byte scan of the whole file (offset `0xcdf7f0`).
-    `challenge_mode_cheat_session_prologue = 5`: `push esi; push ebx; sub esp, 0x44`, whole
+    Prologue 5: `push esi; push ebx; sub esp, 0x44`, whole
     instructions that don't depend on where they run; the next one is a `call rel32`.
 - **Evidence (REA, Ghidra 12.1.2):**
   - client strings `ev_14b32875faa9`; references to `ChallengeModeCheatSession`
@@ -745,7 +751,7 @@ No signature and no new hook: only console commands and the pause takeover's exi
 - **Confidence:** observed (static) on Windows; in the game, see `tests/game/cm_finish.ps1`
   (`pause menu: closed, game paused, game ui up` behind the panel).
 
-### The challenge mode leaderboard upload (`player_local_update_leaderboard`, #326)
+### The challenge mode leaderboard upload (`PlayerLocal::UpdateLeaderboardData`, #326)
 
 An illegal finish must never reach the boards, and test runs never submit. The upload isn't
 part of the stock end-of-run board (above): the server sends the result, and the client's
@@ -772,16 +778,16 @@ the PR).
   (`+0x20`): `PlayerLocal::UpdateLeaderboardData( KeyValues* )` at `0x1000cdb0`. That
   function logs `PlayerLocal::UpdateLeaderboardData for %s ...` (string `0x10042f88`, a
   developer message) and starts the Steam leaderboard writes. Nothing else calls it.
-- **`player_local_update_leaderboard` (Windows).**
+- **Declared in:** `src/source_sdk/matchmaking/player_local.h`.
+- **Signature (Windows).**
   `55 8B EC 83 EC 08 53 8B D9 8B 03 8B 50 08 89 5D F8 FF D2 50 68 ? ? ? ? FF 15 ? ? ? ? 8B 4D 08 83 C4 08 E8`:
   the prologue, the virtual call that names the player, the string push and the import call
   of the log line (both wildcarded), and the start of the next call. It was found at run
   time (`p2sr_status`: `leaderboard guard: hooked`). The function's address is stored once
   in the module, in
-  `PlayerLocal`'s vtable, so `Module::unique_slot` finds the slot and `VmtHook` swaps it.
-  The hook is `thiscall` with one argument; it either returns without calling the original
+  `PlayerLocal`'s vtable, where the hook goes. It either returns without calling the original
   or calls it unchanged.
-- **`player_local_update_leaderboard` (Linux, #342).** `matchmaking.so`
+- **Signature (Linux, #342).** `matchmaking.so`
   (`portal2/bin/linux32/matchmaking.so`, SHA-256
   `7d3ada29db7fc7e4493d42fae7281ba94ca3a7c27b4378fd06ce329a19b0b3a9`, read with IDA): the log line's one reference is in `0x49500`. Like the Windows function, it names the
   player through its vtable `+8` (slot 2, `0x4cf20`, devirtualized when it is that one), logs the
@@ -789,8 +795,7 @@ the PR).
   `55 89 E5 57 56 53 83 EC 1C 8B 4D 08 8B 5D 0C 8B 01 89 4D DC 8B 40 08 3D ? ? ? ? 0F 85 ? ? ? ? 8D 41 14 83 EC 08 50 68 ? ? ? ? E8 ? ? ? ? 89 1C 24 E8`
   (one match): the prologue, the name getter's check, the string push and the log call. The
   function's address is stored once, at `0x895c0`: slot 8 of the vtable whose typeinfo is
-  `0x89420` (entries from `0x895a0`), the same slot as on Windows. GCC's `thiscall` is cdecl with
-  `this` first, which `P2SR_THISCALL_HOOK` is on Linux.
+  `0x89420` (entries from `0x895a0`), the same slot as on Windows.
 - **Fail closed.** The guard waits for `matchmaking.dll` on frames, then hooks once. When
   the signature or the slot isn't found, the client lists it in `p2sr_status` and the panel
   says so; nothing else changes. When the hook runs and nobody answers whether the finish

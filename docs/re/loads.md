@@ -102,7 +102,7 @@ What the numbers and the binary say:
   hands the progress to the GameUI loading dialog and redraws the screen (`0x10127ae0`), in a
   loop for as long as the dialog reports it is still transitioning.
 - **Used by:** the client's load hooks (`src/frontend/load_hooks.cpp`, #172), which swap the
-  method's slot (`engine_vgui_update_progress_slot` in `docs/re/frontend.md`) and hand each
+  method's slot (`IEngineVGui::UpdateProgressBar` in `docs/re/frontend.md`) and hand each
   call to the loading screen, which moves its bar and presents from it (#312, #1240). #146
   first found the method by the scan below for a row that capped these repaints
   (`load_progress_fps`, removed in #1240: it made no measurable difference).
@@ -115,7 +115,7 @@ What the numbers and the binary say:
 - **How found:** `VEngineVGui001` (`0x1039e074`) is referenced once, by the interface
   registration at `0x1033a570`, whose factory `0x10216880` returns `0x10443ea8`. The constructor
   stores vtable `0x1039d454` there. SAR hooks `UpdateProgressBar` at `Paint + 12` (`Paint` is slot
-  14 here, the client's `IEngineVGui::paint_slot`), so slot 26; its body (above) matches what a
+  14 here), so slot 26; its body (above) matches what a
   progress update does.
 - **Evidence:** REA `search_strings` `ev_6161fc1743e6`, `xrefs` `ev_d7e1b989691e`,
   `procedure_assembly` of the factory `ev_3f4c155bffb2`, vtable bytes `ev_ff16c8f73e43`,

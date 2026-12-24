@@ -134,6 +134,7 @@ and it hooks two VMT slots.
 
 ### IEngineVGui::ShowConsole and the console commands
 
+- **Declared in:** `src/source_sdk/engine/engine_vgui.h`.
 - **Module:** `engine.dll` (Windows); `engine.so` (Linux).
 - **Function:** the `toggleconsole` command (callback `0x100bf8a0`, registered with the name at
   `0x1036cf74` by the static initialiser at `0x1032f6c0`) asks `IEngineVGui::IsConsoleVisible`
@@ -145,8 +146,7 @@ and it hooks two VMT slots.
   answers `IsGameUIVisible` (slot 2) and the game console's `vtable+0x14`. The vtable slice
   read at `0x1039d490` lists slots 15 to 20: `0x10216b70`, `0x10216ce0`, `0x10216cc0`,
   `0x10216d00`, `0x10216d30`, `0x10216fe0`.
-- **Used by:** `engine_signatures_t::engine_vgui_show_console_slot` (16),
-  `src/frontend/console_takeover.cpp: ConsoleTakeover::ShowConsole`, which hands the request
+- **Used by:** `src/frontend/console_takeover.cpp: ConsoleTakeover::ShowConsole`, which hands the request
   to the client's console instead of the panel; the console then pauses a level through the
   same `ActivateGameUI` (#1016, "Pausing like the stock console" below).
 - **Signature (Windows):** VMT slot 16 of `VEngineVGui001`.
@@ -168,7 +168,7 @@ and it hooks two VMT slots.
 - **Risks:** an engine update moving the slot. The hook is a VMT swap of one slot; when the
   interface isn't found the takeover reports it in p2sr_status and the stock path stays.
 
-### Pausing like the stock console (`engine_vgui_activate_game_ui_slot`, #1016)
+### Pausing like the stock console (`IEngineVGui::ActivateGameUI`, #1016)
 
 The client's console pauses a level exactly as the stock console does. Read with REA (Ghidra
 12.1.2) on a copy of the installed `engine.dll` (SHA-256 `a9c3aa414a063df5…`, a later build
@@ -205,8 +205,7 @@ than the one above: the same functions at other addresses). Evidence bundle:
   a console that paused calls `HideGameUI` (slot 15), as the stock `toggleconsole` does when it
   closes the panel (#1062, below); a console opened over the pause menu leaves the pause menu
   and its pause alone when it closes.
-- **Signature (Windows):** VMT slot 3 of `VEngineVGui001`
-  (`engine_signatures_t::engine_vgui_activate_game_ui_slot`), the slot `ShowConsole`,
+- **Signature (Windows):** VMT slot 3 of `VEngineVGui001`, the slot `ShowConsole`,
   `gameui_activate`'s callback and the key filter call.
 - **Signature (Linux):** slot 4 (#287): `ShowConsole` (slot 17, `0x58aed0` in `engine.so`)
   calls its own `+0x10` before the panel's `vtable+8`, as recorded in "IEngineVGui::ShowConsole"
@@ -236,7 +235,7 @@ than the one above: the same functions at other addresses). Evidence bundle:
   the game, so a reordering shows there first. Without the takeover's hooks (`p2sr_status` says why)
   the client's console opens without pausing.
 
-### Closing like the stock console (`engine_vgui_hide_game_ui_slot`, `engine_vgui_hide_console_slot`, `engine_vgui_is_console_visible_slot`, #1062)
+### Closing like the stock console (`HideGameUI`, `HideConsole` and `IsConsoleVisible` of `IEngineVGui`, #1062)
 
 #1016 paused like the stock console but the maintainer saw it still differ. #1062 compared
 the two tick for tick and found and fixed the differences below. Same `engine.dll` as #1016

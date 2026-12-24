@@ -1,7 +1,7 @@
 #include "asset_mounts.h"
 
 #include "engine_signatures.h"
-#include "interfaces/filesystem.h"
+#include "filesystem/file_system.h"
 #include "materialsystem/material_system.h"
 
 #include <algorithm>
@@ -12,9 +12,6 @@
 namespace p2sr {
 
 	namespace {
-		// AddVPKFile's add types: 0 puts the VPK first in the list.
-		constexpr int vpk_add_to_head{ 0 };
-
 		// ReloadMaterials( filter ) makes the material system single-threaded for the rest of the frame before
 		// it reloads the materials whose name holds filter, as mat_reloadmaterial does. no material name holds
 		// this, so it reloads none (docs/re/modpacks.md).
@@ -42,17 +39,12 @@ namespace p2sr {
 		return true;
 	}
 
-	bool AssetMounts::supported( const game::engine_signatures_t& signatures ) noexcept {
-		return signatures.file_system_add_vpk_file_slot && signatures.file_system_remove_vpk_file_slot &&
-		       signatures.file_system_async_finish_all_slot;
-	}
-
 	bool AssetMounts::install( sdk::IFileSystem* file_system, sdk::IMaterialSystem* material_system, sdk::ICvar* cvar,
 	                           const Module& engine, const game::engine_signatures_t& signatures ) {
 		if( installed( ) )
 			return true;
 
-		if( !file_system || !material_system || !supported( signatures ) )
+		if( !file_system || !material_system )
 			return false;
 
 		m_material_system = material_system;
@@ -86,7 +78,7 @@ namespace p2sr {
 		if( !m_file_system || !base || !base[ 0 ] )
 			return;
 
-		m_file_system->AddVPKFile( base, vpk_add_to_head );
+		m_file_system->AddVPKFile( base, sdk::PATH_ADD_TO_HEAD );
 
 		if( std::find( m_mounted.begin( ), m_mounted.end( ), base ) == m_mounted.end( ) )
 			m_mounted.emplace_back( base );

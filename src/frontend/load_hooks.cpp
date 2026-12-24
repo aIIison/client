@@ -1,26 +1,19 @@
 #include "load_hooks.h"
 
 #include "callback.h"
-#include "engine_signatures.h"
 #include "frontend_interface.h"
-#include "interfaces/engine.h"
+#include "game_modules.h"
 
 namespace p2sr {
 
 	LoadHooks* LoadHooks::m_instance{ };
-
-	bool LoadHooks::supported( ) noexcept {
-		const game::engine_signatures_t& names = game::portal2_engine_signatures( );
-		return names.engine_vgui_load_started_slot && names.engine_vgui_load_finished_slot &&
-		       names.engine_vgui_update_progress_slot;
-	}
 
 	LoadHooks::~LoadHooks( ) {
 		remove( );
 	}
 
 	bool LoadHooks::install( Events& events ) {
-		if( !supported( ) || ( m_instance && m_instance != this ) )
+		if( m_instance && m_instance != this )
 			return false;
 
 		remove( );
@@ -38,9 +31,9 @@ namespace p2sr {
 		m_events = nullptr;
 
 		// the hooks come out in the reverse order.
-		m_progress.remove( );
-		m_finished.remove( );
-		m_started.remove( );
+		m_UpdateProgressBar.remove( );
+		m_OnLevelLoadingFinished.remove( );
+		m_OnLevelLoadingStarted.remove( );
 		m_hooked  = false;
 		m_loading = false;
 
@@ -71,11 +64,10 @@ namespace p2sr {
 		m_listener_count = kept;
 	}
 
-	// the engine's VEngineVGui001 is one object, so each method has one slot.
-	bool LoadHooks::hook( ) noexcept {
+	bool LoadHooks::hook( ) {
 		// the engine's object with the three methods.
-		auto* engine_vgui =
-		    frontend::find_interface< sdk::IEngineVGui >( game::portal2_engine_signatures( ).engine_module );
+		const Module engine      = sdk::engine( );
+		auto* const  engine_vgui = frontend::find_interface< sdk::IEngineVGui >( engine );
 		if( !engine_vgui ) {
 			m_problem = "the engine's VEngineVGui001 wasn't found";
 			return false;
@@ -84,15 +76,14 @@ namespace p2sr {
 		// all three or none. the hooks find this object through m_instance, so that comes first.
 		m_instance = this;
 
-		if( !m_started.install( engine_vgui->OnLevelLoadingStartedSlot( ),
-		                        reinterpret_cast< void* >( &OnLevelLoadingStarted ) ) ||
-		    !m_finished.install( engine_vgui->OnLevelLoadingFinishedSlot( ),
-		                         reinterpret_cast< void* >( &OnLevelLoadingFinished ) ) ||
-		    !m_progress.install( engine_vgui->UpdateProgressBarSlot( ),
-		                         reinterpret_cast< void* >( &UpdateProgressBar ) ) ) {
-			m_progress.remove( );
-			m_finished.remove( );
-			m_started.remove( );
+		if( !m_OnLevelLoadingStarted.install_on_top< &OnLevelLoadingStarted >( &engine_vgui->OnLevelLoadingStarted,
+		                                                                       engine ) ||
+		    !m_OnLevelLoadingFinished.install_on_top< &OnLevelLoadingFinished >( &engine_vgui->OnLevelLoadingFinished,
+		                                                                         engine ) ||
+		    !m_UpdateProgressBar.install_on_top< &UpdateProgressBar >( &engine_vgui->UpdateProgressBar, engine ) ) {
+			m_UpdateProgressBar.remove( );
+			m_OnLevelLoadingFinished.remove( );
+			m_OnLevelLoadingStarted.remove( );
 			m_instance = nullptr;
 			m_problem  = "IEngineVGui's loading screen methods couldn't be hooked";
 
@@ -109,8 +100,7 @@ namespace p2sr {
 	}
 
 	// the listeners hear of the start first, before the engine opens its loading dialog.
-	void P2SR_THISCALL_HOOK LoadHooks::OnLevelLoadingStarted( void* self P2SR_EDX, const char* level,
-	                                                          bool local_server ) {
+	void LoadHooks::OnLevelLoadingStarted( sdk::IEngineVGui* engine_vgui, const char* level, bool local_server ) {
 		LoadHooks* hooks = m_instance;
 
 		// the listeners first.
@@ -125,19 +115,15 @@ namespace p2sr {
 		}
 
 		// then the engine.
-		const auto original = hooks ? hooks->m_started.previous< started_fn_t >( ) : nullptr;
-		if( original )
-			original( self, level, local_server );
+		m_OnLevelLoadingStarted.original( engine_vgui, level, local_server );
 	}
 
 	// of the end they hear last, once the engine has closed it.
-	void P2SR_THISCALL_HOOK LoadHooks::OnLevelLoadingFinished( void* self P2SR_EDX ) {
+	void LoadHooks::OnLevelLoadingFinished( sdk::IEngineVGui* engine_vgui ) {
 		// the engine first.
-		LoadHooks* hooks    = m_instance;
-		const auto original = hooks ? hooks->m_finished.previous< finished_fn_t >( ) : nullptr;
-		if( original )
-			original( self );
+		m_OnLevelLoadingFinished.original( engine_vgui );
 
+		LoadHooks* hooks = m_instance;
 		if( !hooks )
 			return;
 
@@ -152,19 +138,17 @@ namespace p2sr {
 	}
 
 	// the listeners hear of the stage first, so it already shows when the engine repaints for it.
-	void P2SR_THISCALL_HOOK LoadHooks::UpdateProgressBar( void* self P2SR_EDX, std::int32_t stage ) {
-		LoadHooks* hooks    = m_instance;
-		const auto original = hooks ? hooks->m_progress.previous< progress_fn_t >( ) : nullptr;
-		if( !original )
-			return;
+	void LoadHooks::UpdateProgressBar( sdk::IEngineVGui* engine_vgui, int stage ) {
+		const LoadHooks*  hooks = m_instance;
+		const std::size_t count = hooks ? hooks->m_listener_count : 0;
 
-		for( std::size_t index = 0; index < hooks->m_listener_count; ++index ) {
+		for( std::size_t index = 0; index < count; ++index ) {
 			const load_listener_t& listener = hooks->m_listeners[ index ];
 			if( listener.m_progress )
 				listener.m_progress( listener.m_context, stage );
 		}
 
-		original( self, stage );
+		m_UpdateProgressBar.original( engine_vgui, stage );
 	}
 
 }

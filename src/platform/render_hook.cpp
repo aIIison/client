@@ -3,8 +3,7 @@
 #include "d3d9_util.h"
 #include "engine_signatures.h"
 #include "frame_metrics.h"
-#include "game_profile.h"
-#include "platform_signatures.h"
+#include "linux_build.h"
 #include "portal2_context.h"
 #include "ui_backend.h"
 #include "user_data.h"
@@ -28,16 +27,18 @@ namespace p2sr {
 		constexpr std::size_t reset_slot{ 16 };
 		constexpr std::size_t present_slot{ 17 };
 
+		// the renderer without -vulkan. on Linux it is the OpenGL one.
+		constexpr const char* other_shader_api{ os::linux_build ? "shaderapidx9.so" : "shaderapidx9.dll" };
+
 		// materialsystem picks the shader API; once that is loaded the choice is made, and
 		// only shaderapivk over DXVK is a renderer we draw on.
 		render_state_t check_renderer( const portal2_modules_t& modules ) {
 			if( !modules.m_material_system )
 				return render_state_t::waiting_for_modules;
 
-			if( !modules.m_shader_api ) {
-				const char* const other = game::portal2_platform_signatures( ).other_shader_api_module;
-				return other && Module{ other } ? render_state_t::wrong_renderer : render_state_t::waiting_for_modules;
-			}
+			if( !modules.m_shader_api )
+				return Module{ other_shader_api } ? render_state_t::wrong_renderer
+				                                  : render_state_t::waiting_for_modules;
 
 			const bool dxvk = modules.m_dxvk_d3d9 && modules.m_dxvk_d3d9.export_function< void* >( "Direct3DCreate9" );
 			return dxvk ? render_state_t::waiting_for_device : render_state_t::wrong_renderer;

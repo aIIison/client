@@ -2,10 +2,8 @@
 
 #include "callback.h"
 #include "console.h"
-#include "engine_signatures.h"
 #include "frontend_interface.h"
-#include "frontend_signatures.h"
-#include "module.h"
+#include "game_modules.h"
 #include "text.h"
 
 #include <cstdio>
@@ -72,25 +70,20 @@ namespace p2sr {
 			return static_cast< sdk::IKeyValuesSystem* >( context )->GetStringForSymbol( case_sensitive );
 		}
 
-		// builds the KeyValues text into a tree, which the builder keeps alive for the call, and calls the
-		// object's method with it. false without an object, or when the text doesn't build.
-		template < typename object_t, typename method_t >
-		bool call_with_tree( object_t* object, method_t method, const sdk::key_symbols_t& symbols, const char* root,
+		// builds the KeyValues text into a tree, which the builder keeps alive for the call, and calls one of the
+		// game's methods with it. false when the text doesn't build.
+		template < typename method_t >
+		bool call_with_tree( const method_t& method, const sdk::key_symbols_t& symbols, const char* root,
 		                     const char* text ) {
 			sdk::KeyValuesBuilder builder;
-			sdk::KeyValues*       tree = object ? builder.build( symbols, root, text ) : nullptr;
+			sdk::KeyValues*       tree = builder.build( symbols, root, text );
 			if( !tree )
 				return false;
 
-			( object->*method )( tree );
+			method( tree );
 			return true;
 		}
 
-	}
-
-	bool MatchLobby::supported( ) noexcept {
-		const game::frontend_signatures_t& names = game::portal2_frontend_signatures( );
-		return names.matchmaking_module && names.key_values_system_export;
 	}
 
 	MatchLobby::~MatchLobby( ) {
@@ -98,7 +91,7 @@ namespace p2sr {
 	}
 
 	bool MatchLobby::install( const sources_t& sources ) {
-		if( !supported( ) || !sources.m_events )
+		if( !sources.m_events )
 			return false;
 
 		remove( );
@@ -115,10 +108,8 @@ namespace p2sr {
 		if( m_sources.m_events )
 			m_sources.m_events->remove_listeners( this );
 
-		const game::frontend_signatures_t& names = game::portal2_frontend_signatures( );
-
 		// as the process exits, the game's modules may be gone before the client.
-		if( m_subscription && names.matchmaking_module && Module{ names.matchmaking_module } )
+		if( m_subscription && sdk::matchmaking( ) )
 			m_subscription->Unsubscribe( &m_sink );
 
 		// no invite comes in any more, and the game may start by itself again.
@@ -131,8 +122,6 @@ namespace p2sr {
 		m_subscription      = nullptr;
 		m_key_values_system = nullptr;
 		m_symbols           = { };
-		m_sink              = { };
-		m_callback          = { };
 		m_friends           = nullptr;
 		m_matchmaking       = nullptr;
 		m_utils             = nullptr;
@@ -154,29 +143,20 @@ namespace p2sr {
 	}
 
 	bool MatchLobby::connect( ) {
-		const game::frontend_signatures_t& names  = game::portal2_frontend_signatures( );
-		const game::engine_signatures_t&   engine = game::portal2_engine_signatures( );
-
-		if( !Module{ names.matchmaking_module } )
+		const Module matchmaking = sdk::matchmaking( );
+		if( !matchmaking )
 			return false;
 
 		// the game's match framework.
-		m_framework = frontend::find_interface< sdk::IMatchFramework >( names.matchmaking_module );
+		m_framework = frontend::find_interface< sdk::IMatchFramework >( matchmaking );
 		if( !m_framework ) {
 			fail( "the game's match framework wasn't found; the stock coop lobby stays" );
 			return false;
 		}
 
 		// its KeyValues, which every call to it takes.
-		using key_values_system_fn_t = void*(P2SR_CDECL*)( );
-		key_values_system_fn_t key_values_system{ };
-
-		if( engine.vstdlib_module )
-			key_values_system = Module{ engine.vstdlib_module }.export_function< key_values_system_fn_t >(
-			    names.key_values_system_export );
-
-		m_key_values_system = key_values_system ? static_cast< sdk::IKeyValuesSystem* >( key_values_system( ) )
-		                                        : nullptr;
+		const auto key_values_system = &sdk::KeyValuesSystem;
+		m_key_values_system          = key_values_system ? key_values_system( ) : nullptr;
 		if( !m_key_values_system ) {
 			m_framework = nullptr;
 			fail( "the game's KeyValues system wasn't found; the stock coop lobby stays" );
@@ -195,9 +175,6 @@ namespace p2sr {
 			return false;
 		}
 
-		// the game calls OnEvent on the game thread, and deletes the event afterwards.
-		m_sink_vmt[ 0 ] = reinterpret_cast< void* >( &OnEvent );
-		m_sink          = { m_sink_vmt, this };
 		subscription->Subscribe( &m_sink );
 		m_subscription = subscription;
 
@@ -222,10 +199,9 @@ namespace p2sr {
 			refresh( );
 	}
 
-	void P2SR_THISCALL_HOOK MatchLobby::OnEvent( void* self P2SR_EDX, sdk::KeyValues* event ) {
-		auto* sink = static_cast< sink_t* >( self );
-		if( sink && sink->m_lobby && event )
-			sink->m_lobby->on_event( event );
+	void MatchLobby::EventSink::OnEvent( sdk::KeyValues* event ) {
+		if( event )
+			m_lobby.on_event( event );
 	}
 
 	// the events that change what the lobby shows. the event is gone after this returns, so only flags are
@@ -439,13 +415,13 @@ namespace p2sr {
 		bool ran{ };
 
 		if( update ) {
-			ran = call_with_tree( current, &sdk::IMatchSession::UpdateSessionSettings, m_symbols, "settings", text );
+			ran = call_with_tree( current->UpdateSessionSettings, m_symbols, "settings", text );
 		}
 		else {
 			hold_auto_start( m_enabled.load( std::memory_order_relaxed ) );
 			m_partner_ready = false;
 			m_failed        = false;
-			ran = call_with_tree( m_framework, &sdk::IMatchFramework::CreateSession, m_symbols, "settings", text );
+			ran             = call_with_tree( m_framework->CreateSession, m_symbols, "settings", text );
 		}
 
 		if( !ran )
@@ -463,7 +439,8 @@ namespace p2sr {
 			return false;
 
 		// the session's own Start command. an empty "run" runs it on the host itself.
-		return call_with_tree( session( ), &sdk::IMatchSession::Command, m_symbols, "Start", "" );
+		sdk::IMatchSession* const hosted = session( );
+		return hosted && call_with_tree( hosted->Command, m_symbols, "Start", "" );
 	}
 
 	bool MatchLobby::leave( ) {
@@ -494,8 +471,7 @@ namespace p2sr {
 		m_failed       = false;
 		m_error[ 0 ]   = '\0';
 		m_joining      = true;
-		const bool ran = call_with_tree( m_framework, &sdk::IMatchFramework::MatchSession, m_symbols, "settings",
-		                                 text );
+		const bool ran = call_with_tree( m_framework->MatchSession, m_symbols, "settings", text );
 		m_joining      = ran;
 
 		if( ran )
@@ -525,8 +501,7 @@ namespace p2sr {
 			return false;
 
 		// the session's own update takes it out.
-		if( !call_with_tree( current, &sdk::IMatchSession::UpdateSessionSettings, m_symbols, "settings",
-		                     cheat_mark_delete ) )
+		if( !call_with_tree( current->UpdateSessionSettings, m_symbols, "settings", cheat_mark_delete ) )
 			return false;
 
 		m_dirty = true;

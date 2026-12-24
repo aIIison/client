@@ -1,17 +1,16 @@
 #pragma once
 
-#include "abi.h"
-#include "detour.h"
+#include "module.h"
+#include "typed_hook.h"
 
-#include <atomic>
 #include <cstddef>
 #include <cstdint>
 
 namespace p2sr {
 
 	// tells the boot screen each step of the engine's start-up (docs/re/boot.md). every module logs its steps with
-	// tier0's COM_TimestampedLog( format, ... ), whose export is detoured as tier0 is mapped, before any of its code
-	// runs. tier0 still gets every message. when it can't be hooked, problem( ) says why.
+	// tier0's COM_TimestampedLog( format, ... ), which is detoured as tier0 is mapped, before any of its code runs.
+	// tier0 still gets every message. when it can't be hooked, problem( ) says why.
 	class StartupStages {
 	public:
 		// the main thread reached a stage. stage is the format string the engine passed, only good for this
@@ -26,8 +25,8 @@ namespace p2sr {
 		StartupStages( const StartupStages& )            = delete;
 		StartupStages& operator=( const StartupStages& ) = delete;
 
-		// waits for tier0. call it on the main thread, before the engine loads. false when this OS has no
-		// values, or can't report module loads.
+		// waits for tier0. call it on the main thread, before the engine loads. false when this OS can't report module
+		// loads.
 		bool install( );
 		void remove( );
 
@@ -35,7 +34,7 @@ namespace p2sr {
 		void set_listener( stage_fn_t listener, void* context ) noexcept;
 
 		bool hooked( ) const noexcept {
-			return m_detour.installed( );
+			return m_COM_TimestampedLog.installed( );
 		}
 
 		// how many stages the main thread reached so far.
@@ -49,24 +48,22 @@ namespace p2sr {
 		}
 
 	private:
-		using log_fn_t = void( P2SR_CDECL* )( const char* format, ... );
-
 		static StartupStages* m_instance;
 
-		static void P2SR_CDECL COM_TimestampedLog( const char* format, ... );
-		static void            library_loaded( const char* name, std::uintptr_t base, std::size_t size, void* context );
+		static void                                                   COM_TimestampedLog( const char* format, ... );
+		static inline Hook< Free< void( const char* format, ... ) > > m_COM_TimestampedLog;
 
-		// detours the export of the mapped tier0, or sets the problem.
-		void hook( std::uintptr_t tier0 );
+		static void library_loaded( const char* name, std::uintptr_t base, std::size_t size, void* context );
 
-		Detour                  m_detour;
-		std::atomic< log_fn_t > m_original{ };
-		stage_fn_t              m_listener{ };
-		void*                   m_listener_context{ };
-		std::uint32_t           m_thread{ };  // the main thread's, from install( )
-		std::uint32_t           m_stages{ };  // main thread only
-		const char*             m_problem{ };
-		bool                    m_watching{ };
+		// detours it in the mapped tier0, or sets the problem.
+		void hook( const Module& tier0 );
+
+		stage_fn_t    m_listener{ };
+		void*         m_listener_context{ };
+		std::uint32_t m_thread{ };  // the main thread's, from install( )
+		std::uint32_t m_stages{ };  // main thread only
+		const char*   m_problem{ };
+		bool          m_watching{ };
 	};
 
 }

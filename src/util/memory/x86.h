@@ -14,6 +14,9 @@ namespace p2sr::x86 {
 	// a direct call or jump: the opcode and a 32-bit displacement.
 	inline constexpr std::size_t branch_size{ 5 };
 
+	// the instruction that does nothing, for what a patch takes out.
+	inline constexpr std::uint8_t nop{ 0x90 };
+
 	// a direct call or jump from instruction to target, with nops after it up to size bytes. empty when either
 	// address is null or size is too small.
 	P2SR_FORCEINLINE std::vector< std::uint8_t > relative_branch( Address instruction, Address target,
@@ -31,7 +34,7 @@ namespace p2sr::x86 {
 		    static_cast< std::uint32_t >( target.as< std::uintptr_t >( ) - next.as< std::uintptr_t >( ) );
 
 		// nops everywhere, then the branch over the first of them.
-		std::vector< std::uint8_t > bytes( size, 0x90 );
+		std::vector< std::uint8_t > bytes( size, nop );
 		bytes[ 0 ] = opcode;
 
 		std::memcpy( bytes.data( ) + 1, &relative, sizeof( relative ) );

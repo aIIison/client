@@ -1,7 +1,7 @@
 #include "sound_reload.h"
 
 #include "engine_signatures.h"
-#include "interfaces/filesystem.h"
+#include "filesystem/file_system.h"
 #include "interfaces/sound.h"
 #include "text.h"
 
@@ -62,13 +62,11 @@ namespace p2sr {
 	bool SoundReload::supported( const game::engine_signatures_t& signatures ) noexcept {
 		const bool sounds_known = signatures.sound_purge && signatures.sound_wave_cache_flush;
 		const bool cache_known  = signatures.sound_cache_init && signatures.sound_header_cache;
-		const bool slots_known  = signatures.file_system_find_or_add_file_name_slot &&
-		                         signatures.audio_source_cache_unload_slot;
 
 		if( !sound_mixer_t::known( signatures ) )
 			return false;
 
-		return sounds_known && cache_known && slots_known;
+		return sounds_known && cache_known && signatures.audio_source_cache_unload_slot;
 	}
 
 	bool SoundReload::install( const Module& engine, const game::engine_signatures_t& signatures ) {

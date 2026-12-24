@@ -2,11 +2,9 @@
 
 #include "console.h"
 #include "d3d9_util.h"
-#include "game_profile.h"
 #include "monitor_gamma_shader.h"
-#include "pattern.h"
-#include "platform_signatures.h"
 #include "vmt.h"
+#include "x86.h"
 
 #include <cmath>
 #include <cstdlib>
@@ -81,32 +79,22 @@ namespace p2sr {
 		return clamped;
 	}
 
-	bool viewport_commit_patch( const std::uint8_t* code, const char* signature, std::vector< std::uint8_t >& expected,
+	bool viewport_commit_patch( const found_signature_t& found, std::vector< std::uint8_t >& expected,
 	                            std::vector< std::uint8_t >& patched ) {
-		if( !code || !signature )
+		const marked_code_t branches[]{ found.mark( 1 ), found.mark( 2 ) };
+		if( !found || !branches[ 0 ].m_start || !branches[ 1 ].m_start )
 			return false;
 
-		const pattern::bytes_t bytes = pattern::parse( signature );
-		std::size_t            branches[ 2 ]{ };
-		std::size_t            count = 0;
-		for( std::size_t index = 0; index + 1 < bytes.size( ); ++index ) {
-			if( bytes[ index ].m_wildcard || bytes[ index ].m_value != 0x74 || !bytes[ index + 1 ].m_wildcard )
-				continue;
-
-			if( count == 2 )
-				return false;
-
-			branches[ count++ ] = index;
-		}
-
-		if( count != 2 )
-			return false;
-
-		expected.assign( code, code + branches[ 1 ] + 2 );
+		// the code up to the end of the second branch.
+		const auto* const code = found.m_address.as< const std::uint8_t* >( );
+		const auto* const end  = branches[ 1 ].m_start.as< const std::uint8_t* >( ) + branches[ 1 ].m_size;
+		expected.assign( code, end );
 		patched = expected;
-		for( const std::size_t branch : branches ) {
-			patched[ branch ]     = 0x90;
-			patched[ branch + 1 ] = 0x90;
+
+		// without the branches.
+		for( const marked_code_t& branch : branches ) {
+			const auto first = patched.begin( ) + ( branch.m_start.as< const std::uint8_t* >( ) - code );
+			std::fill_n( first, branch.m_size, x86::nop );
 		}
 
 		return true;
@@ -209,17 +197,10 @@ namespace p2sr {
 	}
 
 	void DisplayAdjustments::find_viewport_commit( const portal2_modules_t& modules ) {
-		// CommitSetViewports guards both dimensions with a je each (cmp [esi+8],0 and
-		// cmp [esi+0xc],0 on Windows, test edx,edx and test eax,eax on Linux). without both the
-		// hidden slot's 0-size viewport reaches the device, where SetViewport clamps it.
-		const char*   signature = game::portal2_platform_signatures( ).viewport_commit_skip;
-		const Address commit    = modules.m_shader_api.find( signature );
-		if( !commit )
-			return;
-
-		if( viewport_commit_patch( commit.as< const std::uint8_t* >( ), signature, m_viewport_commit_expected,
-		                           m_viewport_commit_patched ) )
-			m_viewport_commit_address = commit.as< void* >( );
+		// without the two branches the hidden slot's 0-size viewport reaches the device, where SetViewport clamps it.
+		const found_signature_t commit = viewport_commit_skip.find( modules.m_shader_api );
+		if( viewport_commit_patch( commit, m_viewport_commit_expected, m_viewport_commit_patched ) )
+			m_viewport_commit_address = commit.m_address.as< void* >( );
 	}
 
 	void DisplayAdjustments::sync_viewport_commit( ) {

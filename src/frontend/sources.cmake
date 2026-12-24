@@ -14,8 +14,6 @@ list(APPEND P2SR_LIBRARY_SOURCES
   src/frontend/menu_cursor.cpp
   src/frontend/noclip_guard.cpp
   src/frontend/pause_takeover.cpp
-  src/frontend/signatures_windows.cpp
   src/frontend/startup_picture.cpp
   src/frontend/startup_stages.cpp
-  src/frontend/signatures_linux.cpp
 )

@@ -1,11 +1,11 @@
 #pragma once
 
+#include "client/user_messages.h"
 #include "console_commands.h"
-#include "detour.h"
 #include "events.h"
+#include "typed_hook.h"
 
 #include <atomic>
-#include <cstddef>
 #include <cstdint>
 
 namespace p2sr {
@@ -60,22 +60,24 @@ namespace p2sr {
 		// wraps both commands. false, having told m_failed why, when one is missing.
 		bool hook( sdk::ICvar* cvar );
 
-		// detours the ChallengeModeCheatSession handler, moving the first prologue bytes of it. false,
-		// having told m_problem why, when it is null or can't be patched.
-		bool hook_cheat_session( void* handler, std::size_t prologue );
+		using cheat_session_t = Free< void( sdk::bf_read* message ) >;
+
+		// detours the ChallengeModeCheatSession handler. false, having told m_problem why, when it is null or can't be
+		// patched.
+		bool hook_cheat_session( const function_address_t< cheat_session_t >& handler );
 
 		// the cheated-run popup's handler is detoured.
 		bool cheat_session_hooked( ) const noexcept {
-			return m_cheat_session.installed( );
+			return m_MsgFunc_ChallengeModeCheatSession.installed( );
 		}
 
 	private:
-		using cheat_session_fn_t = void( P2SR_CDECL* )( void* message );
-
 		static HideCmPopup*    m_instance;
 		static void P2SR_CDECL leaderboard_open( const sdk::CCommand& command );
 		static void P2SR_CDECL show_leaderboard( const sdk::CCommand& command );
-		static void P2SR_CDECL cheat_session( void* message );
+
+		static void                           MsgFunc_ChallengeModeCheatSession( sdk::bf_read* message );
+		static inline Hook< cheat_session_t > m_MsgFunc_ChallengeModeCheatSession;
 
 		void on_frame( const frame_event_t& event );
 
@@ -87,15 +89,10 @@ namespace p2sr {
 		void run( const sdk::CCommand& command, const CommandWrap& wrap ) const;
 
 		sources_t        m_sources{ };
-		CommandWrap      m_open;           // leaderboard_open
-		CommandWrap      m_show;           // +leaderboard
-		Detour           m_cheat_session;  // the ChallengeModeCheatSession handler
+		CommandWrap      m_open;  // leaderboard_open
+		CommandWrap      m_show;  // +leaderboard
 		std::uint32_t    m_frames{ };
 		std::atomic_bool m_enabled{ true };
-
-		// static: when another tool patched over ours, remove( ) leaves the detour in, and it still needs
-		// the original.
-		static std::atomic< cheat_session_fn_t > m_cheat_session_original;
 	};
 
 }

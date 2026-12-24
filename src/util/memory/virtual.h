@@ -65,4 +65,13 @@ namespace p2sr {
 		}
 	};
 
+	// one that takes a format and what goes into it. nothing calls such a one yet, so there is only its entry.
+	template < typename return_t, typename... args_t, int slot_on_windows, int slot_on_linux >
+	class Virtual< return_t( args_t..., ... ), slot_on_windows, slot_on_linux > {
+	public:
+		slot_address_t< return_t( args_t..., ... ) > operator&( ) const noexcept {
+			return { vmt_slot( const_cast< Virtual* >( this ), os::linux_build ? slot_on_linux : slot_on_windows ) };
+		}
+	};
+
 }

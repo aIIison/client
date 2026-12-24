@@ -80,7 +80,7 @@ src/
   leaderboard/         downloading and caching the online boards
   mods/                loading mods and giving them the public API
   source_sdk/          Valve's own classes: their slots, fields and signatures for both systems, a folder per game
-                       module (what the fixes use; the rest is still in engine/interfaces/, #1795)
+                       module (what only engine/ uses is still in engine/interfaces/, #1795)
   os/                  the only place with Windows or Linux code
   util/                small helpers that know nothing about the client: text, files, hashes, JSON
     memory/            pattern scans, hooks and detours, and the types the declarations in source_sdk/ are made of

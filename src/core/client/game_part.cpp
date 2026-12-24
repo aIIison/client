@@ -91,12 +91,6 @@ namespace p2sr {
 	// the run saves are the approved ones bundled in the client folder, whatever the mode. a build without them still
 	// gets the redirect; the Fullgame screen says they are missing.
 	void GamePart::install_save_redirect( ) {
-		if( !m_engine.save_redirect_supported( ) ) {
-			m_client->require( false, "run saves (Vault, Container Ride) unavailable: the file system's slots for them "
-			                          "aren't known on this OS" );
-			return;
-		}
-
 		// the bridge lists what it couldn't find among its own problems.
 		m_client->require( m_engine.redirect_saves( Client::run_saves_folder( ).c_str( ) ),
 		                   "run saves (Vault, Container Ride) unavailable: the game's saves couldn't be kept out of "
@@ -182,11 +176,7 @@ namespace p2sr {
 
 	// -- the front-end trims --
 
-	// on an OS without its values the row just stays unavailable in p2sr_status.
 	void GamePart::install_stock_menu( ) {
-		if( !HideStockMenu::supported( ) )
-			return;
-
 		m_client->require( feature_t::hide_stock_menu, m_hide_stock_menu.install( m_client->events( ) ),
 		                   "hide_stock_menu couldn't start" );
 	}

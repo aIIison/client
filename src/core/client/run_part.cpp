@@ -83,10 +83,6 @@ namespace p2sr {
 	// the game uploads only a finish that counts, and never in test mode. this
 	// isn't a row: nobody can switch it off.
 	void RunPart::install_guard( ) {
-		// p2sr_status and the run-finished panel say when an OS has no guard.
-		if( !LeaderboardGuard::supported( ) )
-			return;
-
 		// the guard asks before each upload.
 		LeaderboardGuard::sources_t sources{ };
 		sources.m_context = m_client;

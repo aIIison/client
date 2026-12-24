@@ -13,6 +13,7 @@
 #include "x86.h"
 
 #include <atomic>
+#include <cstdarg>
 #include <cstddef>
 #include <cstdint>
 #include <cstring>
@@ -34,6 +35,19 @@ namespace p2sr::tests {
 
 		virtual float scale( float factor ) {
 			return static_cast< float >( m_base ) * factor;
+		}
+
+		// the sum of that many numbers.
+		virtual int total( int count, ... ) {
+			int          sum = m_base;
+			std::va_list numbers;
+			va_start( numbers, count );
+
+			for( int index = 0; index < count; ++index )
+				sum += va_arg( numbers, int );
+
+			va_end( numbers );
+			return sum;
 		}
 
 		int m_base{ 10 };
@@ -66,7 +80,8 @@ namespace p2sr::tests {
 				m_page =
 				    static_cast< std::uint8_t* >( os::allocate_pages( size, os::protection_t::read_write_execute ) );
 
-				const std::vector< std::uint8_t > headers = make_pe_image( size );
+				// its one section goes up to the end.
+				const std::vector< std::uint8_t > headers = make_pe_image( size, size - 0x100 );
 				std::memcpy( m_page, headers.data( ), size );
 				write_add( add_at );
 				m_instance = this;
@@ -365,6 +380,34 @@ namespace p2sr::tests {
 			return g_sum_hook.remove( ) && there( 3, 4 ) == 7;
 		}
 
+		using open_sum_t = Free< int( int first, ... ) >;
+		Hook< open_sum_t > g_open_sum_hook;
+
+		int on_open_sum( int first, ... ) {
+			std::va_list numbers;
+			va_start( numbers, first );
+			const int second = va_arg( numbers, int );
+			va_end( numbers );
+
+			return g_open_sum_hook.original( first, second ) * 10;
+		}
+
+		// a function whose last arguments aren't declared is hooked the same way, and the original gets what the
+		// callback hands on.
+		bool test_open_arguments( ) {
+			FakeModule module;
+			module.write( FakeModule::free_at, sum_code, sizeof( sum_code ) );
+
+			Function< open_sum_t > sum{ &FakeModule::get, "55 8B EC 8B 45 08 | 03 45 0C 5D C3" };
+			const auto             game_calls =
+			    Address{ module.at( FakeModule::free_at ) }.as< function_pointer_t< open_sum_t > >( );
+			if( game_calls( 3, 4 ) != 7 || !g_open_sum_hook.install< &on_open_sum >( &sum ) ||
+			    game_calls( 3, 4 ) != 70 )
+				return false;
+
+			return g_open_sum_hook.remove( ) && game_calls( 3, 4 ) == 7 && g_open_sum_hook.original( 3, 4 ) == 0;
+		}
+
 		// another tool hooked the function after us: its bytes stay, and what it calls next, our callback, still
 		// reaches the original.
 		bool test_function_hook_patched_over( ) {
@@ -402,6 +445,7 @@ namespace p2sr::tests {
 				Virtual< void( ), 1, on_linux( 0 ) >                               Differs;
 				Virtual< float( float factor ), 1, windows_only >                  ScaleOnWindows;
 				Virtual< float( float factor ), linux_only, on_linux( 1 ) >        ScaleOnLinux;
+				Virtual< int( int count, ... ), 2 >                                Total;
 			};
 		};
 		static_assert( sizeof( IPanel ) == 1 );
@@ -574,6 +618,27 @@ namespace p2sr::tests {
 			return g_scale_hook.remove( ) && scaled == 20.5f && self.contains( Address{ g_scale_caller } );
 		}
 
+		Hook< int( IPanel* panel, int count, ... ) > g_total_hook;
+
+		int on_total( IPanel* panel, int, ... ) {
+			return g_total_hook.original( panel, 1, 5 ) + 100;
+		}
+
+		P2SR_NOINLINE int game_calls_total( game_panel_t* volatile panel ) {
+			return panel->total( 2, 3, 4 );
+		}
+
+		// a method whose last arguments aren't declared is called with the object first on both OSes.
+		bool test_virtual_open_arguments( ) {
+			game_panel_t panel;
+			const auto   entry = &as_panel( panel )->Total;
+			const Module self  = Module::containing( entry.m_slot );
+			if( game_calls_total( &panel ) != 17 || !g_total_hook.install_on_top< &on_total >( entry, self ) )
+				return false;
+
+			return game_calls_total( &panel ) == 115 && g_total_hook.remove( ) && game_calls_total( &panel ) == 17;
+		}
+
 		using table_hook_t = Hook< int( counter_t* counter, int value ) >;
 		table_hook_t g_table_hook;
 
@@ -703,6 +768,51 @@ namespace p2sr::tests {
 			return !&table->Mix;
 		}
 
+		// writes what a compiler keeps about a class into the module, with a table of one function. each returns where
+		// the table is.
+		std::uint8_t* write_msvc_class( FakeModule& module, const char* name ) {
+			std::uint8_t* const type     = module.at( 0x400 );
+			std::uint8_t* const locator  = module.at( 0x440 );
+			std::uint8_t* const function = module.at( FakeModule::add_at );
+			const void* const   of_type[]{ nullptr, nullptr, nullptr, type, function };
+			const void* const   table[]{ locator, function };
+
+			module.write( 0x408, name, std::strlen( name ) + 1 );
+			module.write( 0x440, of_type, sizeof( of_type ) );
+			module.write( 0x480, table, sizeof( table ) );
+
+			return module.at( 0x484 );
+		}
+
+		std::uint8_t* write_gcc_class( FakeModule& module, const char* name ) {
+			std::uint8_t* const type     = module.at( 0x540 );
+			std::uint8_t* const function = module.at( FakeModule::add_at );
+			const void* const   of_type[]{ function, module.at( 0x500 ) };
+			const void* const   table[]{ nullptr, type, function };
+
+			module.write( 0x500, name, std::strlen( name ) + 1 );
+			module.write( 0x540, of_type, sizeof( of_type ) );
+			module.write( 0x580, table, sizeof( table ) );
+
+			return module.at( 0x588 );
+		}
+
+		// the same by the class's name, as either compiler writes it down.
+		bool test_method_table_by_name( ) {
+			constexpr const char* msvc_name{ ".?AVIPanel@@" };
+			constexpr const char* gcc_name{ "6IPanel" };
+
+			FakeModule            module;
+			MethodTable< IPanel > msvc{ &FakeModule::get, class_name( msvc_name ), on_linux( msvc_name ) };
+			MethodTable< IPanel > gcc{ &FakeModule::get, class_name( gcc_name ), on_linux( gcc_name ) };
+			if( &msvc->Mix || &gcc->Mix )
+				return false;
+
+			const Address msvc_table = write_msvc_class( module, msvc_name );
+			const Address gcc_table  = write_gcc_class( module, gcc_name );
+			return Address{ ( &msvc->Mix ).m_slot } == msvc_table && Address{ ( &gcc->Mix ).m_slot } == gcc_table;
+		}
+
 		// whether a hook takes a callback; one of the wrong type doesn't compile.
 		template < typename hook_t, auto callback, typename = void >
 		struct takes_t : std::false_type {};
@@ -745,17 +855,20 @@ namespace p2sr::tests {
 		    { "function_hook", test_function_hook },
 		    { "function_hook_patched_over", test_function_hook_patched_over },
 		    { "free_function", test_free_function },
+		    { "open_arguments", test_open_arguments },
 		    { "virtual", test_virtual },
 		    { "virtual_on_one_os", test_virtual_on_one_os },
 		    { "virtual_starts_with", test_virtual_starts_with },
 		    { "virtual_hook", test_virtual_hook },
 		    { "virtual_hook_on_top", test_virtual_hook_on_top },
 		    { "virtual_hook_caller", test_virtual_hook_caller },
+		    { "virtual_open_arguments", test_virtual_open_arguments },
 		    { "hook_in_table", test_hook_in_table },
 		    { "hook_at_call", test_hook_at_call },
 		    { "hook_of_kept_pointer", test_hook_of_kept_pointer },
 		    { "method_table", test_method_table },
 		    { "method_table_by_function", test_method_table_by_function },
+		    { "method_table_by_name", test_method_table_by_name },
 		};
 	}
 

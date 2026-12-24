@@ -1,9 +1,9 @@
 #pragma once
 
-#include "abi.h"
+#include "client/game_console.h"
+#include "engine/engine_vgui.h"
 #include "events.h"
-#include "hook.h"
-#include "interfaces/engine.h"
+#include "typed_hook.h"
 
 #include <atomic>
 #include <cstdint>
@@ -39,15 +39,12 @@ namespace p2sr {
 			void* m_context = nullptr;
 		};
 
-		// whether this OS has the slots it needs.
-		static bool supported( ) noexcept;
-
 		ConsoleTakeover( ) = default;
 		~ConsoleTakeover( );
 		ConsoleTakeover( const ConsoleTakeover& )            = delete;
 		ConsoleTakeover& operator=( const ConsoleTakeover& ) = delete;
 
-		// waits for the client module, then hooks it once. false on an unsupported OS.
+		// waits for the client module, then hooks it once.
 		bool install( const sources_t& sources );
 		void remove( );
 
@@ -57,11 +54,11 @@ namespace p2sr {
 		}
 
 		bool hooked( ) const noexcept {
-			return m_show_console.installed( ) && m_activate.installed( );
+			return m_ShowConsole.installed( ) && m_Activate.installed( );
 		}
 
 		// ends pause_game( )'s pause as the stock console does when it closes: HideGameUI( ), which queues
-		// unpause. false when the slot isn't known.
+		// unpause. false while nothing is hooked.
 		bool resume_game( );
 
 		// pauses a level as the stock console does before it shows its panel: ActivateGameUI( ), where the
@@ -74,19 +71,17 @@ namespace p2sr {
 		}
 
 	private:
-		using method_fn_t = void( P2SR_THISCALL* )( void* self );
-		using query_fn_t  = bool( P2SR_THISCALL* )( void* self );
+		static ConsoleTakeover* m_instance;
 
-		static ConsoleTakeover*           m_instance;
-		static std::atomic< method_fn_t > m_original_show_console;
-		static std::atomic< method_fn_t > m_original_activate;
-		static std::atomic< method_fn_t > m_original_hide_console;
-		static std::atomic< query_fn_t >  m_original_is_console_visible;
+		static void ShowConsole( sdk::IEngineVGui* engine_vgui );
+		static void Activate( sdk::IGameConsole* panel );
+		static void HideConsole( sdk::IEngineVGui* engine_vgui );
+		static bool IsConsoleVisible( sdk::IEngineVGui* engine_vgui );
 
-		static void P2SR_THISCALL_HOOK ShowConsole( void* self P2SR_EDX );
-		static void P2SR_THISCALL_HOOK Activate( void* self P2SR_EDX );
-		static void P2SR_THISCALL_HOOK HideConsole( void* self P2SR_EDX );
-		static bool P2SR_THISCALL_HOOK IsConsoleVisible( void* self P2SR_EDX );
+		static inline Hook< void( sdk::IEngineVGui* engine_vgui ) > m_ShowConsole;
+		static inline Hook< void( sdk::IGameConsole* panel ) >      m_Activate;
+		static inline Hook< void( sdk::IEngineVGui* engine_vgui ) > m_HideConsole;
+		static inline Hook< bool( sdk::IEngineVGui* engine_vgui ) > m_IsConsoleVisible;
 
 		void on_frame( const frame_event_t& event );
 
@@ -96,7 +91,7 @@ namespace p2sr {
 		// whether the client's console holds a pause toggleconsole should end.
 		bool holding( ) const;
 
-		// hooks what toggleconsole closes with. false, hooking nothing, when the slots aren't known.
+		// hooks what toggleconsole closes with. false, hooking nothing, when it can't.
 		bool hook_close( sdk::IEngineVGui* engine_vgui );
 
 		// hooks what opens the console. false, having told m_failed why, when it can't.
@@ -106,10 +101,6 @@ namespace p2sr {
 		sources_t         m_sources{ };
 		sdk::IEngineVGui* m_engine_vgui{ };
 		bool              m_activating{ };
-		VmtHook           m_show_console;
-		VmtHook           m_activate;
-		VmtHook           m_hide_console;
-		VmtHook           m_is_console_visible;
 		std::uint32_t     m_frames{ };
 		std::atomic_bool  m_enabled{ true };
 	};

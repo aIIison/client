@@ -2,8 +2,8 @@
 
 #include "callback.h"
 #include "console.h"
-#include "engine_signatures.h"
 #include "frontend_interface.h"
+#include "game_modules.h"
 #include "game_state.h"
 
 #include <cstring>
@@ -17,19 +17,11 @@ namespace p2sr {
 
 	}
 
-	bool HideStockMenu::supported( ) noexcept {
-		const game::engine_signatures_t& names = game::portal2_engine_signatures( );
-		return names.engine_vgui_get_panel_slot && names.panel_get_name_slot;
-	}
-
 	HideStockMenu::~HideStockMenu( ) {
 		remove( );
 	}
 
 	bool HideStockMenu::install( Events& events ) {
-		if( !supported( ) )
-			return false;
-
 		remove( );
 
 		m_events      = &events;
@@ -58,9 +50,8 @@ namespace p2sr {
 	}
 
 	bool HideStockMenu::connect( ) noexcept {
-		const game::engine_signatures_t& names = game::portal2_engine_signatures( );
-		m_panel                                = frontend::find_interface< sdk::IPanel >( names.vgui_module );
-		m_engine_vgui                          = frontend::find_interface< sdk::IEngineVGui >( names.engine_module );
+		m_panel       = frontend::find_interface< sdk::IPanel >( sdk::vgui2( ) );
+		m_engine_vgui = frontend::find_interface< sdk::IEngineVGui >( sdk::engine( ) );
 
 		return m_panel && m_engine_vgui;
 	}

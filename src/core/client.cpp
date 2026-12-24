@@ -295,10 +295,6 @@ namespace p2sr {
 		// SDL has the player's layout only once the game's window is there.
 		settings( ).read_keyboard( );
 
-		// the modpacks' file system and material system slots.
-		if( feature_available( feature_t::modpacks ) && !game( ).m_engine.asset_mounts_supported( ) )
-			feature_failed( feature_t::modpacks, "the file system's slots for them aren't known on this OS" );
-
 		// did the bridge hook the map loads load_delay waits in?
 		if( !m_events.available( event_t::map_loaded ) )
 			feature_failed( feature_t::load_delay,

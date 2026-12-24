@@ -1,8 +1,6 @@
 #include "match_lobby.h"
 
 #include "console.h"
-#include "frontend_signatures.h"
-#include "module.h"
 #include "text.h"
 
 #include <algorithm>
@@ -18,44 +16,26 @@ namespace p2sr {
 		// the account type of a lobby's Steam ID (k_EAccountTypeChat), which is in bits 52 to 55.
 		constexpr std::uint64_t account_type_chat{ 8 };
 
-		// the flag Steam's RegisterCallback sets in a CCallbackBase.
-		constexpr std::uint8_t callback_registered{ 0x01 };
-
 		// only real friends (k_EFriendFlagImmediate).
 		constexpr int friend_flag_immediate{ 0x04 };
 
-		// Steam's interfaces, by the exports that return them.
-		constexpr const char* friends_interface{ "SteamAPI_SteamFriends_v017" };
-		constexpr const char* utils_interface{ "SteamAPI_SteamUtils_v010" };
-
-		// one of the Steam library's C functions, or null.
-		template < typename function_t >
-		function_t steam_export( const char* name ) noexcept {
-			const char* module = game::portal2_frontend_signatures( ).steam_api_module;
-			return module ? Module{ module }.export_function< function_t >( name ) : nullptr;
-		}
-
 		// one of Steam's interfaces, or null. the finish screen compares times with friends even with the
 		// lobby disabled, so not everything here waits for connect_steam( ).
-		void* steam_interface( const char* name ) {
-			using interface_fn_t = void*(P2SR_CDECL*)( );
-			const auto get       = steam_export< interface_fn_t >( name );
-
+		template < typename interface_t >
+		interface_t* steam_interface( const Exported< Free< interface_t*( ) > >& exported ) {
+			const auto get = &exported;
 			return get ? get( ) : nullptr;
 		}
 
 		// how many friends there are, or -1 without Steam, and the function that gives each one's ID.
 		struct friend_list_t {
-			using index_fn_t = std::uint64_t( P2SR_CDECL* )( void* self, int index, int flags );
-
-			int        m_count;
-			index_fn_t m_index;
+			int                                               m_count;
+			decltype( &sdk::ISteamFriends::GetFriendByIndex ) m_index;
 		};
 
-		friend_list_t friend_list( void* friends ) {
-			using count_fn_t = int( P2SR_CDECL* )( void* self, int flags );
-			const auto count = steam_export< count_fn_t >( "SteamAPI_ISteamFriends_GetFriendCount" );
-			const auto index = steam_export< friend_list_t::index_fn_t >( "SteamAPI_ISteamFriends_GetFriendByIndex" );
+		friend_list_t friend_list( sdk::ISteamFriends* friends ) {
+			const auto count = &sdk::ISteamFriends::GetFriendCount;
+			const auto index = &sdk::ISteamFriends::GetFriendByIndex;
 
 			if( !friends || !count || !index )
 				return { -1, index };
@@ -63,13 +43,9 @@ namespace p2sr {
 			return { count( friends, friend_flag_immediate ), index };
 		}
 
-		using name_fn_t   = const char*(P2SR_CDECL*)( void* friends, std::uint64_t id );
-		using played_fn_t = bool( P2SR_CDECL* )( void* friends, std::uint64_t id, void* info );
-
-		constexpr const char* name_export{ "SteamAPI_ISteamFriends_GetFriendPersonaName" };
-
 		// whether the friend plays Portal 2 now.
-		bool plays_portal2( played_fn_t played, void* friends, std::uint64_t id ) {
+		bool plays_portal2( decltype( &sdk::ISteamFriends::GetFriendGamePlayed ) played, sdk::ISteamFriends* friends,
+		                    std::uint64_t id ) {
 			// Steam's FriendGameInfo_t starts with the game's ID.
 			std::uint8_t  info[ 32 ]{ };
 			std::uint64_t game{ };
@@ -100,12 +76,10 @@ namespace p2sr {
 	// -- connecting --
 
 	void MatchLobby::connect_steam( ) {
-		using interface_fn_t   = void*(P2SR_CDECL*)( );
-		using register_fn_t    = void( P2SR_CDECL* )( void* callback, std::int32_t id );
-		const auto friends     = steam_export< interface_fn_t >( friends_interface );
-		const auto matchmaking = steam_export< interface_fn_t >( "SteamAPI_SteamMatchmaking_v009" );
-		const auto utils       = steam_export< interface_fn_t >( utils_interface );
-		const auto add         = steam_export< register_fn_t >( "SteamAPI_RegisterCallback" );
+		const auto friends     = &sdk::SteamFriends;
+		const auto matchmaking = &sdk::SteamMatchmaking;
+		const auto utils       = &sdk::SteamUtils;
+		const auto add         = &sdk::SteamAPI_RegisterCallback;
 
 		// is everything there?
 		const bool found = friends && matchmaking && utils && add;
@@ -129,53 +103,38 @@ namespace p2sr {
 			return;
 		}
 
-		// hear of invites. Steam sets the callback's registered flag and its ID itself.
-		const game::frontend_signatures_t& names               = game::portal2_frontend_signatures( );
-		m_callback_vmt[ names.steam_callback_run_slot ]        = reinterpret_cast< void* >( &RunInvite );
-		m_callback_vmt[ names.steam_callback_run_result_slot ] = reinterpret_cast< void* >( &RunInviteResult );
-		m_callback_vmt[ names.steam_callback_size_slot ]       = reinterpret_cast< void* >( &InviteSize );
-
-		m_callback         = { };
-		m_callback.m_vmt   = m_callback_vmt;
-		m_callback.m_id    = lobby_invite_callback;
-		m_callback.m_lobby = this;
-
-		// from here on every invite comes to on_invite( ).
-		add( &m_callback, lobby_invite_callback );
+		// from here on every invite comes to on_invite( ). Steam sets the callback's flag and its event itself.
+		add( &m_invite_callback, lobby_invite_callback );
 	}
 
 	void MatchLobby::disconnect_steam( ) {
-		if( ( m_callback.m_flags & callback_registered ) == 0 )
+		if( ( m_invite_callback.m_nCallbackFlags & sdk::CCallbackBase::flag_registered ) == 0 )
 			return;
 
-		using unregister_fn_t = void( P2SR_CDECL* )( void* callback );
-		if( const auto unregister = steam_export< unregister_fn_t >( "SteamAPI_UnregisterCallback" ) )
-			unregister( &m_callback );
+		if( const auto unregister = &sdk::SteamAPI_UnregisterCallback )
+			unregister( &m_invite_callback );
+
+		m_invite_callback.m_nCallbackFlags = 0;
 	}
 
 	// -- the invites that come in --
 
-	void MatchLobby::run_invite( void* self, const void* data ) {
-		auto* callback = static_cast< steam_callback_t* >( self );
-		if( !callback || !callback->m_lobby || !data )
+	void MatchLobby::InviteCallback::Run( void* data ) {
+		if( !data )
 			return;
 
 		steam_invite_t invite{ };
 		std::memcpy( &invite, data, sizeof( invite ) );
-		callback->m_lobby->on_invite( invite );
-	}
-
-	void P2SR_THISCALL_HOOK MatchLobby::RunInvite( void* self P2SR_EDX, void* data ) {
-		run_invite( self, data );
+		m_lobby.on_invite( invite );
 	}
 
 	// Steam calls this one only for the results of calls, and an invite isn't one.
-	void P2SR_THISCALL_HOOK MatchLobby::RunInviteResult( void* self P2SR_EDX, void* data, bool, std::uint64_t ) {
-		run_invite( self, data );
+	void MatchLobby::InviteCallback::Run( void* data, bool, std::uint64_t ) {
+		Run( data );
 	}
 
-	std::int32_t P2SR_THISCALL_HOOK MatchLobby::InviteSize( void* P2SR_EDX ) {
-		return static_cast< std::int32_t >( sizeof( steam_invite_t ) );
+	int MatchLobby::InviteCallback::GetCallbackSizeBytes( ) {
+		return static_cast< int >( sizeof( steam_invite_t ) );
 	}
 
 	bool MatchLobby::portal2_game( std::uint64_t game ) noexcept {
@@ -198,9 +157,8 @@ namespace p2sr {
 
 	// Steam tells the game of every lobby invite, for other games too, and strangers and bots send those.
 	void MatchLobby::on_invite( const steam_invite_t& steam_invite ) {
-		using relationship_fn_t = int( P2SR_CDECL* )( void* self, std::uint64_t id );
-		const auto relation     = steam_export< relationship_fn_t >( "SteamAPI_ISteamFriends_GetFriendRelationship" );
-		const int  known        = m_friends && relation ? relation( m_friends, steam_invite.m_from ) : -1;
+		const auto relation = &sdk::ISteamFriends::GetFriendRelationship;
+		const int  known    = m_friends && relation ? relation( m_friends, steam_invite.m_from ) : -1;
 
 		// is it one to show?
 		const char* refusal = invite_refusal( steam_invite, known );
@@ -222,7 +180,7 @@ namespace p2sr {
 		invite.m_from          = steam_invite.m_from;
 		invite.m_lobby         = steam_invite.m_lobby;
 
-		const auto  name_of = steam_export< name_fn_t >( name_export );
+		const auto  name_of = &sdk::ISteamFriends::GetFriendPersonaName;
 		const char* name    = m_friends && name_of ? name_of( m_friends, invite.m_from ) : nullptr;
 		copy_text( invite.m_name, name && *name ? name : "A friend" );
 
@@ -255,10 +213,8 @@ namespace p2sr {
 	// -- friends --
 
 	bool MatchLobby::invite_overlay( ) {
-		using enabled_fn_t = bool( P2SR_CDECL* )( void* self );
-		using dialog_fn_t  = void( P2SR_CDECL* )( void* self, std::uint64_t lobby );
-		const auto enabled = steam_export< enabled_fn_t >( "SteamAPI_ISteamUtils_IsOverlayEnabled" );
-		const auto dialog  = steam_export< dialog_fn_t >( "SteamAPI_ISteamFriends_ActivateGameOverlayInviteDialog" );
+		const auto enabled = &sdk::ISteamUtils::IsOverlayEnabled;
+		const auto dialog  = &sdk::ISteamFriends::ActivateGameOverlayInviteDialog;
 
 		// only a hosted lobby can invite, and the overlay has to be on.
 		if( !can_invite( ) || !m_friends )
@@ -272,8 +228,7 @@ namespace p2sr {
 	}
 
 	bool MatchLobby::invite( std::uint64_t friend_id ) {
-		using invite_fn_t = bool( P2SR_CDECL* )( void* self, std::uint64_t lobby, std::uint64_t invitee );
-		const auto send   = steam_export< invite_fn_t >( "SteamAPI_ISteamMatchmaking_InviteUserToLobby" );
+		const auto send = &sdk::ISteamMatchmaking::InviteUserToLobby;
 		if( !can_invite( ) || !friend_id )
 			return false;
 
@@ -287,8 +242,8 @@ namespace p2sr {
 		ids.clear( );
 
 		// this works without the lobby's own connection too.
-		void*               friends = m_friends ? m_friends : steam_interface( friends_interface );
-		const friend_list_t list    = friend_list( friends );
+		sdk::ISteamFriends* const friends = m_friends ? m_friends : steam_interface( sdk::SteamFriends );
+		const friend_list_t       list    = friend_list( friends );
 		if( list.m_count < 0 )
 			return false;
 
@@ -305,15 +260,13 @@ namespace p2sr {
 	}
 
 	std::size_t MatchLobby::friends( lobby_friend_t* out, std::size_t capacity ) const {
-		using state_fn_t          = int( P2SR_CDECL* )( void* self, std::uint64_t id );
-		const auto          state = steam_export< state_fn_t >( "SteamAPI_ISteamFriends_GetFriendPersonaState" );
-		const friend_list_t list  = friend_list( m_friends );
-
+		const friend_list_t list = friend_list( m_friends );
 		if( !out || !capacity || list.m_count < 0 )
 			return 0;
 
-		const auto name   = steam_export< name_fn_t >( name_export );
-		const auto played = steam_export< played_fn_t >( "SteamAPI_ISteamFriends_GetFriendGamePlayed" );
+		const auto state  = &sdk::ISteamFriends::GetFriendPersonaState;
+		const auto name   = &sdk::ISteamFriends::GetFriendPersonaName;
+		const auto played = &sdk::ISteamFriends::GetFriendGamePlayed;
 		if( !state || !name || !played )
 			return 0;
 
@@ -347,21 +300,17 @@ namespace p2sr {
 	}
 
 	avatar_status_t MatchLobby::avatar( std::uint64_t id, avatar_t& out ) const {
-		using avatar_fn_t  = int( P2SR_CDECL* )( void* self, std::uint64_t id );
-		using ask_fn_t     = bool( P2SR_CDECL* )( void* self, std::uint64_t id, bool name_only );
-		using size_fn_t    = bool( P2SR_CDECL* )( void* self, int image, std::uint32_t* width, std::uint32_t* height );
-		using rgba_fn_t    = bool( P2SR_CDECL* )( void* self, int image, std::uint8_t* buffer, int size );
-		const auto ask     = steam_export< ask_fn_t >( "SteamAPI_ISteamFriends_RequestUserInformation" );
-		const auto small   = steam_export< avatar_fn_t >( "SteamAPI_ISteamFriends_GetSmallFriendAvatar" );
-		const auto size    = steam_export< size_fn_t >( "SteamAPI_ISteamUtils_GetImageSize" );
-		const auto rgba    = steam_export< rgba_fn_t >( "SteamAPI_ISteamUtils_GetImageRGBA" );
-		void*      friends = m_friends ? m_friends : steam_interface( friends_interface );
-		void*      utils   = m_utils ? m_utils : steam_interface( utils_interface );
+		sdk::ISteamFriends* const friends = m_friends ? m_friends : steam_interface( sdk::SteamFriends );
+		sdk::ISteamUtils* const   utils   = m_utils ? m_utils : steam_interface( sdk::SteamUtils );
 
 		// is everything there?
 		if( !id || !friends || !utils )
 			return avatar_status_t::none;
 
+		const auto ask   = &sdk::ISteamFriends::RequestUserInformation;
+		const auto small = &sdk::ISteamFriends::GetSmallFriendAvatar;
+		const auto size  = &sdk::ISteamUtils::GetImageSize;
+		const auto rgba  = &sdk::ISteamUtils::GetImageRGBA;
 		if( !ask || !small || !size || !rgba )
 			return avatar_status_t::none;
 

@@ -37,7 +37,6 @@ namespace p2sr::game {
 		const char* input_system_module{ };
 		const char* client_module{ };
 		const char* material_system_module{ };
-		const char* surface_module{ };
 		const char* vgui_module{ };
 		const char* shader_api_module{ };
 		const char* dxvk_d3d9_module{ };
@@ -71,31 +70,6 @@ namespace p2sr::game {
 		// ecx, [imm32]` on Windows and `mov eax, [imm32]` on Linux. the bridge checks for either.
 		const char*    client_state_disconnect{ };
 		std::ptrdiff_t xref_client_state_disconnect_demo_recorder{ };
-
-		// VEngineVGui001's slots (docs/re/frontend.md, docs/re/console.md). vgui's interfaces are one slot
-		// later on Linux, where GCC gives their virtual destructor two.
-		std::size_t engine_vgui_get_panel_slot{ };
-		std::size_t engine_vgui_is_game_ui_visible_slot{ };
-		std::size_t engine_vgui_activate_game_ui_slot{ };
-		std::size_t engine_vgui_hide_game_ui_slot{ };
-		std::size_t engine_vgui_show_console_slot{ };
-		std::size_t engine_vgui_hide_console_slot{ };
-		std::size_t engine_vgui_is_console_visible_slot{ };
-		std::size_t engine_vgui_load_started_slot{ };
-		std::size_t engine_vgui_load_finished_slot{ };
-		std::size_t engine_vgui_update_progress_slot{ };
-
-		// vgui2's VGUI_Panel009 (docs/re/frontend.md).
-		std::size_t panel_set_visible_slot{ };
-		std::size_t panel_is_visible_slot{ };
-		std::size_t panel_get_child_count_slot{ };
-		std::size_t panel_get_child_slot{ };
-		std::size_t panel_get_name_slot{ };
-
-		// the client module's GameConsole004 (docs/re/console.md).
-		std::size_t game_console_activate_slot{ };
-		std::size_t game_console_hide_slot{ };
-		std::size_t game_console_is_visible_slot{ };
 
 		// the demo recorder's vtable slots.
 		std::size_t demo_recorder_get_recording_tick_slot{ };
@@ -298,29 +272,7 @@ namespace p2sr::game {
 		// client's console completes nothing.
 		std::ptrdiff_t cvar_command_list{ };
 
-		// the run saves' redirect (docs/re/practice.md): the VFileSystem017 calls the game's save and load make by file
-		// name. OpenEx is what IBaseFileSystem::Open forwards to. slot 0 for it: not known on this OS, and the run
-		// saves stay off.
-		std::size_t file_system_open_ex_slot{ };
-		std::size_t file_system_remove_file_slot{ };
-		std::size_t file_system_rename_file_slot{ };
-		std::size_t file_system_async_write_slot{ };
-
-		// the object's IBaseFileSystem table, with Size( name, path id ) and FileExists.
-		std::ptrdiff_t file_system_base_offset{ };
-		std::size_t    base_file_system_size_slot{ };
-		std::size_t    base_file_system_file_exists_slot{ };
-
 		// -- modpacks (docs/re/modpacks.md) --
-
-		// VFileSystem017's AddVPKFile and RemoveVPKFile, which keep the VPK list every relative open searches before
-		// any folder. 0: not known on this OS, and modpacks stay off.
-		std::size_t file_system_add_vpk_file_slot{ };
-		std::size_t file_system_remove_vpk_file_slot{ };
-
-		// the wait for its async reads, which it runs itself before a search path changes.
-		std::size_t file_system_async_finish_all_slot{ };
-		std::size_t file_system_find_or_add_file_name_slot{ };
 
 		// the engine command whose callback reloads every loaded studio model from the file system, called
 		// directly (r_flushlod, "Models"). null: not known on this OS, and a changed model shows when the game
@@ -437,11 +389,8 @@ namespace p2sr::game {
 		std::size_t key_values_alloc_slot{ };
 		std::size_t key_values_free_slot{ };
 
-		// what a savestate stops before it copies: vstdlib's job pool (g_pThreadPool) and the file system's
-		// async reads, which file_system_async_finish_all_slot above finishes first.
+		// what a savestate stops before it copies: vstdlib's job pool (g_pThreadPool).
 		const char* thread_pool_export{ };
-		std::size_t file_system_async_suspend_slot{ };
-		std::size_t file_system_async_resume_slot{ };
 
 		// the pool the client draws paint blobs with: where the first blob renderer makes it, and in that code the
 		// operands with the pool's address and that of the count of renderers using it.

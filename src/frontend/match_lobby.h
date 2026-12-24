@@ -1,13 +1,13 @@
 #pragma once
 
-#include "abi.h"
 #include "callback.h"
 #include "events.h"
-#include "interfaces/key_values_system.h"
-#include "interfaces/match.h"
 #include "key_values.h"
 #include "match_lobby_state.h"
+#include "matchmaking/match_framework.h"
 #include "render/avatar_cache.h"
+#include "steam/steam_api.h"
+#include "vstdlib/key_values_system.h"
 
 #include <atomic>
 #include <cstddef>
@@ -62,16 +62,12 @@ namespace p2sr {
 		// friend. relationship is Steam's EFriendRelationship of the sender.
 		static const char* invite_refusal( const steam_invite_t& invite, int relationship ) noexcept;
 
-		// whether this OS has the values it needs.
-		static bool supported( ) noexcept;
-
 		MatchLobby( ) = default;
 		~MatchLobby( );
 		MatchLobby( const MatchLobby& )            = delete;
 		MatchLobby& operator=( const MatchLobby& ) = delete;
 
-		// follows the frames, and connects once the matchmaking module is loaded. false on an unsupported
-		// OS.
+		// follows the frames, and connects once the matchmaking module is loaded.
 		bool install( const sources_t& sources );
 		void remove( );
 
@@ -166,27 +162,31 @@ namespace p2sr {
 		void print_status( print_fn_t print, void* context ) const;
 
 	private:
-		// objects the game or Steam calls through a vtable we make. sink_t is an IMatchEventsSink, whose
-		// one slot is OnEvent( event ). steam_callback_t is a CCallbackBase, with its flags at 4 and the
-		// callback's ID at 8.
-		struct sink_t {
-			void* const* m_vmt;
-			MatchLobby*  m_lobby;
+		// what the game calls with every match event.
+		class EventSink final : public sdk::IMatchEventsSink {
+		public:
+			explicit EventSink( MatchLobby& lobby ) noexcept : m_lobby{ lobby } {
+			}
+
+			void OnEvent( sdk::KeyValues* event ) override;
+
+		private:
+			MatchLobby& m_lobby;
 		};
 
-		struct steam_callback_t {
-			void* const* m_vmt;
-			std::uint8_t m_flags;
-			std::int32_t m_id;
-			MatchLobby*  m_lobby;
-		};
+		// what Steam calls with every invite.
+		class InviteCallback final : public sdk::CCallbackBase {
+		public:
+			explicit InviteCallback( MatchLobby& lobby ) noexcept : m_lobby{ lobby } {
+			}
 
-		static void P2SR_THISCALL_HOOK         OnEvent( void* self P2SR_EDX, sdk::KeyValues* event );
-		static void P2SR_THISCALL_HOOK         RunInvite( void* self P2SR_EDX, void* data );
-		static void P2SR_THISCALL_HOOK         RunInviteResult( void* self P2SR_EDX, void* data, bool io_failure,
-		                                                        std::uint64_t call );
-		static std::int32_t P2SR_THISCALL_HOOK InviteSize( void* self P2SR_EDX );
-		static void                            run_invite( void* self, const void* data );
+			void Run( void* data ) override;
+			void Run( void* data, bool io_failure, std::uint64_t call ) override;
+			int  GetCallbackSizeBytes( ) override;
+
+		private:
+			MatchLobby& m_lobby;
+		};
 
 		void on_frame( const frame_event_t& event );
 		void on_event( const sdk::KeyValues* event );
@@ -229,16 +229,14 @@ namespace p2sr {
 		sdk::IMatchEventsSubscription* m_subscription{ };
 		sdk::IKeyValuesSystem*         m_key_values_system{ };
 		sdk::key_symbols_t             m_symbols{ };
-		void*                          m_sink_vmt[ 1 ]{ };
-		sink_t                         m_sink{ };
+		EventSink                      m_sink{ *this };
 		bool                           m_holding{ };  // ui_lobby_noautostart is 1 because of us
 
-		// Steam's interfaces, and the invite callback registered with it.
-		void*            m_friends{ };
-		void*            m_matchmaking{ };
-		void*            m_utils{ };
-		void*            m_callback_vmt[ 3 ]{ };
-		steam_callback_t m_callback{ };
+		// Steam's interfaces, and the callback registered with it.
+		sdk::ISteamFriends*     m_friends{ };
+		sdk::ISteamMatchmaking* m_matchmaking{ };
+		sdk::ISteamUtils*       m_utils{ };
+		InviteCallback          m_invite_callback{ *this };
 
 		// the session.
 		lobby_state_t m_state{ };

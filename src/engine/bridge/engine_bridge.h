@@ -88,19 +88,12 @@ namespace p2sr {
 
 		// from now on the game's own save and load keep the client's run saves (save_redirect.h) in
 		// run_saves, which becomes a search path of its own. from the first frame event on. false,
-		// with the reason in p2sr_status, when the file system or its slots aren't found.
+		// with the reason in p2sr_status, when the file system isn't found or can't be hooked.
 		bool redirect_saves( const char* run_saves );
 
-		// the redirect's file system slots are known on this OS.
-		bool save_redirect_supported( ) const noexcept;
-
 		// modpacks (docs/re/modpacks.md): the file system's VPK list and the material
-		// system's reloads. null before the first frame event, or when either wasn't
-		// found; asset_mounts_supported says whether this OS's slots are known.
+		// system's reloads. null before the first frame event, or when either wasn't found.
 		AssetMounts* asset_mounts( );
-
-		// the modpack slots are known on this OS.
-		bool asset_mounts_supported( ) const noexcept;
 
 		// stops the current recording, whoever started it; nothing when none runs.
 		void stop_recording( );

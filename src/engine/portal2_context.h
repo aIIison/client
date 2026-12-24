@@ -20,7 +20,6 @@ namespace p2sr {
 		Module m_client;
 		Module m_server;
 		Module m_material_system;
-		Module m_surface;
 		Module m_shader_api;
 		Module m_dxvk_d3d9;
 		Module m_vulkan;
@@ -56,10 +55,6 @@ namespace p2sr {
 			return m_material_system;
 		}
 
-		sdk::ISurface* surface( ) const noexcept {
-			return m_surface;
-		}
-
 		sdk::IVEngineServer* engine_server( ) const noexcept {
 			return m_engine_server;
 		}
@@ -86,7 +81,6 @@ namespace p2sr {
 		sdk::IVModelRender*     m_model_render{ };
 		sdk::IBaseClientDLL*    m_base_client{ };
 		sdk::IMaterialSystem*   m_material_system{ };
-		sdk::ISurface*          m_surface{ };
 		sdk::IVEngineServer*    m_engine_server{ };
 		sdk::IVModelInfoClient* m_model_info{ };
 		sdk::IClientEntityList* m_entity_list{ };

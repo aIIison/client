@@ -226,21 +226,13 @@ namespace p2sr {
 		// -- the screens over the game --
 
 		const char* chat_state( const Client& client ) {
-			if( client.coop( ).m_chat_takeover.hooked( ) )
-				return "the client's feed and chat box";
-
-			if( !ChatTakeover::supported( ) )
-				return "the game's own, the client's chat isn't known on this OS yet";
-
-			return "the game's own until the client's chat HUD is hooked";
+			return client.coop( ).m_chat_takeover.hooked( ) ? "the client's feed and chat box"
+			                                                : "the game's own until the client's chat HUD is hooked";
 		}
 
 		// they go in at the first frame.
 		const char* load_hooks_state( const LoadHooks& hooks ) {
-			if( hooks.hooked( ) )
-				return "hooked";
-
-			return LoadHooks::supported( ) ? "waiting for the engine" : "unavailable on this OS";
+			return hooks.hooked( ) ? "hooked" : "waiting for the engine";
 		}
 
 		void print_fullgame_and_screens( const Client& client, const output_t& output ) {

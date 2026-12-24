@@ -6,7 +6,7 @@
 #include "assets/asset_mounts.h"
 #include "engine_signatures.h"
 #include "files.h"
-#include "interfaces/filesystem.h"
+#include "filesystem/file_system.h"
 #include "materialsystem/material_system.h"
 #include "modpacks/modpack_files.h"
 #include "modpacks/modpack_scan.h"
@@ -720,10 +720,8 @@ namespace p2sr::tests {
 		// a reloaded texture gets new handles, so every material is marked changed right after; a
 		// material's own file marks nothing.
 		bool test_texture_reload_rule( ) {
-			game::engine_signatures_t signatures{ };
-			signatures.file_system_add_vpk_file_slot     = 110;
-			signatures.file_system_remove_vpk_file_slot  = 111;
-			signatures.file_system_async_finish_all_slot = 44;
+			// without what the sound and model reloads need, which are optional.
+			const game::engine_signatures_t signatures{ };
 
 			fake_engine_t engine;
 			AssetMounts   mounts;

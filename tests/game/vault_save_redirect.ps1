@@ -1,8 +1,8 @@
 #!/usr/bin/env pwsh
-# The Vault save keeps its files in the client's user data, never in a game
+# The Vault save keeps its files in the client's own folder, never in a game
 # folder. Runs tests/game/vault_save_redirect.cfg through
 # scripts/game_test.ps1 with its own throwaway user data and checks:
-# - p2sr_vault.sav is in that user data's saves folder;
+# - p2sr_vault.sav is in the build's saves folder, which is removed afterwards;
 # - none of its files appeared in the test profile's SAVE folder;
 # - the install's SAVE folder is the same before and after (only listed);
 # - the game saved and loaded it in run mode, with savestates off.
@@ -19,8 +19,13 @@ $repo = Split-Path -Parent (Split-Path -Parent $PSScriptRoot)
 . (Join-Path $repo 'scripts/lib/game_process.ps1')
 . (Join-Path $repo 'scripts/lib/save_folders.ps1')
 if (-not $Game) { $Game = Find-GameRoot }
+if (-not $Build) {
+    $onWindows = [Environment]::OSVersion.Platform -eq [PlatformID]::Win32NT
+    $Build = if ($onWindows) { Join-Path $repo 'build/vs2022-x86/Release' } else { Join-Path $repo 'build/linux-x86' }
+}
 
 $installBefore = Get-InstallSaveListing $Game
+$saves = New-BuildSaves $Build
 $watcher = Start-ProfileSaveWatcher
 try {
     $arguments = @{
@@ -28,12 +33,14 @@ try {
         KeepData = $true
         TimeoutSeconds = 420
         Game = $Game
+        Build = $Build
     }
-    if ($Build) { $arguments.Build = $Build }
     $output = & (Join-Path $repo 'scripts/game_test.ps1') @arguments 6>&1 | ForEach-Object { "$_" }
     $testExit = $LASTEXITCODE
 } finally {
     $profileFiles = Stop-ProfileSaveWatcher $watcher
+    $stored = @(Get-ChildItem -LiteralPath $saves -File | ForEach-Object Name)
+    Remove-BuildSaves $saves
 }
 $output | ForEach-Object { Write-Host $_ }
 Write-Host "files seen in the test profile's SAVE folder: $($profileFiles -join ', ')"
@@ -59,11 +66,8 @@ function Test-Check([string]$name, [bool]$ok, [string]$detail) {
     if ($ok) { Write-Host "ok: $name" } else { Write-Host "FAIL: $name ($detail)"; $script:failed = $true }
 }
 
-$saves = Join-Path $data 'saves'
-$stored = @()
-if (Test-Path -LiteralPath $saves) { $stored = @(Get-ChildItem -LiteralPath $saves -File | ForEach-Object Name) }
-Write-Host "files in the user data's saves folder: $($stored -join ', ')"
-Test-Check 'the Vault save is in the user data' ($stored -contains 'p2sr_vault.sav') ($stored -join ', ')
+Write-Host "files in the build's saves folder: $($stored -join ', ')"
+Test-Check "the Vault save is in the client's folder" ($stored -contains 'p2sr_vault.sav') ($stored -join ', ')
 $leaked = @($profileFiles | Where-Object { $_ -like 'p2sr_vault*' })
 Test-Check "no Vault save file in the test profile's SAVE folder" ($leaked.Count -eq 0) ($leaked -join ', ')
 Test-Check "the install's SAVE folder is unchanged" (

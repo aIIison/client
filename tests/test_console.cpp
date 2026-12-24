@@ -1012,10 +1012,6 @@ namespace p2sr::tests {
 			sources.m_events = &events;
 			sources.m_open   = []( void* ) { return true; };
 
-			// where the takeover isn't supported it installs nothing.
-			if( !ConsoleTakeover::supported( ) )
-				return !takeover.install( sources ) && events.listener_count( event_t::frame ) == 0;
-
 			// missing callbacks are refused; a whole set installs.
 			const bool   refused   = !takeover.install( { &events, nullptr, nullptr, nullptr } );
 			const bool   installed = takeover.install( sources ) && events.listener_count( event_t::frame ) == 1;

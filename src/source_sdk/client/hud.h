@@ -2,6 +2,11 @@
 
 #include "function.h"
 #include "game_modules.h"
+#include "interface.h"
+#include "linux_build.h"
+#include "method_table.h"
+#include "on_linux.h"
+#include "virtual.h"
 
 #include <cstdint>
 
@@ -34,15 +39,35 @@ namespace p2sr::sdk {
 		              "5C 24 10 83 C4 08 5B E9 ? ? ? ? 66 90 90 B8" ) };
 	};
 
-	// the chat (docs/re/coop_hud.md).
-	class CHudChat {
+	// the chat (docs/re/chat.md). GCC has three more slots before its methods.
+	class CHudChat final : public Interface {
 	public:
+		union {
+			// formats a line and adds it to the chat.
+			Virtual< void( int player, int filter, const char* format, ... ), 22, on_linux( 25 ) > ChatPrintf;
+
+			// opens the chat box, for the say and say_team binds.
+			Virtual< void( int mode ), 23, on_linux( 26 ) > StartMessageMode;
+		};
+
+		// split screen has a chat for each player, but they share this one.
+		static inline MethodTable< CHudChat > table{ client, class_name( ".?AVCHudChat@@" ), on_linux( "8CHudChat" ) };
+
+		// StartMessageMode's modes, and what its box is open for: 0 while it is closed.
+		static constexpr int mode_say{ 1 };
+		static constexpr int mode_say_team{ 2 };
+
+		int MessageMode( ) {
+			return field< int >( os::linux_build ? 0x1f4 : 0x208 );
+		}
+
 		// a player's line came in.
 		static inline Function< void( CHudChat* chat, bf_read* message ) > MsgFunc_SayText2{
 		    client, "55 8B EC 81 EC 04 0F 00 00 53 56 8B 75 08 89 4D FC 8B 4E 14 57 83 F9 08 7C 60",
 		    on_linux( "55 57 56 53 81 EC 1C 1B 00 00 8B 9C 24 34 1B 00 00 8B 43 14 8B 53 10 83 F8 07 89 54 24 04 0F 8F "
 		              "? ? ? ? 8B 73 1C 8B 4B 18" ) };
 	};
+	static_assert( sizeof( CHudChat ) == 1, "nothing may stand before a Virtual" );
 
 	// the crosshair and its portal indicator (docs/re/crosshair.md).
 	class CHUDQuickInfo {

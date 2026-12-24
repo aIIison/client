@@ -2,18 +2,15 @@
 
 #include "callback.h"
 #include "console.h"
-#include "engine_signatures.h"
 #include "frontend_interface.h"
-#include "frontend_signatures.h"
-#include "module.h"
+#include "game_modules.h"
 #include "text.h"
 
 #include <cstdlib>
 
 namespace p2sr {
 
-	HideCmPopup*                                   HideCmPopup::m_instance{ };
-	std::atomic< HideCmPopup::cheat_session_fn_t > HideCmPopup::m_cheat_session_original{ };
+	HideCmPopup* HideCmPopup::m_instance{ };
 
 	HideCmPopup::~HideCmPopup( ) {
 		remove( );
@@ -38,10 +35,7 @@ namespace p2sr {
 
 		m_open.remove( );
 		m_show.remove( );
-
-		// when another tool patched over ours, the detour stays in, and still needs the original.
-		if( m_cheat_session.installed( ) && m_cheat_session.remove( ) )
-			m_cheat_session_original.store( nullptr, std::memory_order_release );
+		m_MsgFunc_ChallengeModeCheatSession.remove( );
 
 		if( m_instance == this )
 			m_instance = nullptr;
@@ -74,23 +68,19 @@ namespace p2sr {
 			m_sources.m_problem( m_sources.m_context, why );
 	}
 
-	bool HideCmPopup::hook_cheat_session( void* handler, std::size_t prologue ) {
+	bool HideCmPopup::hook_cheat_session( const function_address_t< cheat_session_t >& handler ) {
 		if( !handler ) {
 			problem( "the client's ChallengeModeCheatSession handler wasn't found; the stock cheated-run popup stays" );
 			return false;
 		}
 
-		// this is the game thread, the only one that runs the handler, so the original is in place before
-		// the next call.
-		if( !m_cheat_session.install( handler, prologue, reinterpret_cast< void* >( &cheat_session ) ) ) {
+		// this is the game thread, the only one that runs the handler.
+		if( !m_MsgFunc_ChallengeModeCheatSession.install< &MsgFunc_ChallengeModeCheatSession >( handler ) ) {
 			problem( "the client's ChallengeModeCheatSession handler couldn't be hooked; the stock cheated-run popup "
 			         "stays" );
 
 			return false;
 		}
-
-		m_cheat_session_original.store( reinterpret_cast< cheat_session_fn_t >( m_cheat_session.trampoline( ) ),
-		                                std::memory_order_release );
 
 		return true;
 	}
@@ -119,30 +109,24 @@ namespace p2sr {
 		if( m_frames++ % frontend::find_interval_frames != 0 )
 			return;
 
-		const Module client{ game::portal2_engine_signatures( ).client_module };
-		if( !client )
+		if( !sdk::client( ) )
 			return;
 
 		// it is loaded: put everything in, and stop looking.
 		m_sources.m_events->remove_listener< frame_event_t >( member_callback< &HideCmPopup::on_frame >, this );
 		hook( m_sources.m_cvar( m_sources.m_context ) );
-
-		const game::frontend_signatures_t& names = game::portal2_frontend_signatures( );
-		hook_cheat_session( client.find( names.challenge_mode_cheat_session ).as< void* >( ),
-		                    names.challenge_mode_cheat_session_prologue );
+		hook_cheat_session( &sdk::MsgFunc_ChallengeModeCheatSession );
 	}
 
 	// the message carries nothing, and the client's own panel says that the run had cheats on.
-	void P2SR_CDECL HideCmPopup::cheat_session( void* message ) {
+	void HideCmPopup::MsgFunc_ChallengeModeCheatSession( sdk::bf_read* message ) {
 		HideCmPopup* hide = m_instance;
 		if( hide && hide->m_enabled.load( std::memory_order_relaxed ) ) {
 			console_detail( "[p2sr] hide_cm_popup: kept the stock popup closed (ChallengeModeCheatSession)\n" );
 			return;
 		}
 
-		const cheat_session_fn_t original = m_cheat_session_original.load( std::memory_order_acquire );
-		if( original )
-			original( message );
+		m_MsgFunc_ChallengeModeCheatSession.original( message );
 	}
 
 	void HideCmPopup::run( const sdk::CCommand& command, const CommandWrap& wrap ) const {

@@ -1,24 +1,13 @@
 #include "save_redirect.h"
 
-#include "address.h"
-#include "engine_signatures.h"
-#include "interfaces/filesystem.h"
 #include "module.h"
 #include "text.h"
-#include "vmt.h"
 
 #include <cstdio>
 #include <cstring>
 
 namespace p2sr {
 	char SaveRedirect::m_run_saves[ SaveRedirect::max_path ]{ };
-
-	std::atomic< SaveRedirect::open_ex_fn_t >     SaveRedirect::m_original_open_ex{ };
-	std::atomic< SaveRedirect::remove_fn_t >      SaveRedirect::m_original_remove{ };
-	std::atomic< SaveRedirect::rename_fn_t >      SaveRedirect::m_original_rename{ };
-	std::atomic< SaveRedirect::async_write_fn_t > SaveRedirect::m_original_async_write{ };
-	std::atomic< SaveRedirect::size_fn_t >        SaveRedirect::m_original_size{ };
-	std::atomic< SaveRedirect::exists_fn_t >      SaveRedirect::m_original_exists{ };
 
 	namespace {
 		bool separator( char value ) noexcept {
@@ -95,67 +84,46 @@ namespace p2sr {
 		remove( );
 	}
 
-	bool SaveRedirect::install( sdk::IFileSystem* file_system, const game::engine_signatures_t& signatures,
-	                            const char* run_saves ) {
+	bool SaveRedirect::install( sdk::IFileSystem* file_system, const char* run_saves ) {
 		remove( );
 
-		if( !file_system || !signatures.file_system_open_ex_slot || !set( run_saves ) )
+		if( !file_system || !set( run_saves ) )
 			return false;
 
 		// the redirected name is a folder plus a save's file name.
 		if( std::strlen( run_saves ) + 64 > max_path )
 			return false;
 
-		// every slot must still point into the file system's own module: an
-		// unknown build fails closed instead of hooking something else.
-		const Module module = Module::containing( file_system );
-		void*        base   = Address{ file_system }.add( signatures.file_system_base_offset ).as< void* >( );
-		void**       slots[]{
-            vmt_slot( file_system, signatures.file_system_open_ex_slot ),
-            vmt_slot( file_system, signatures.file_system_remove_file_slot ),
-            vmt_slot( file_system, signatures.file_system_rename_file_slot ),
-            vmt_slot( file_system, signatures.file_system_async_write_slot ),
-            vmt_slot( base, signatures.base_file_system_size_slot ),
-            vmt_slot( base, signatures.base_file_system_file_exists_slot ),
-        };
-		for( void** slot : slots ) {
-			if( !slot || !module.contains( Address{ slot } ) || !module.contains( Address{ *slot } ) )
-				return false;
-		}
-
 		copy_text( m_run_saves, run_saves );
-		m_original_open_ex.store( reinterpret_cast< open_ex_fn_t >( *slots[ 0 ] ), std::memory_order_release );
-		m_original_remove.store( reinterpret_cast< remove_fn_t >( *slots[ 1 ] ), std::memory_order_release );
-		m_original_rename.store( reinterpret_cast< rename_fn_t >( *slots[ 2 ] ), std::memory_order_release );
-		m_original_async_write.store( reinterpret_cast< async_write_fn_t >( *slots[ 3 ] ), std::memory_order_release );
-		m_original_size.store( reinterpret_cast< size_fn_t >( *slots[ 4 ] ), std::memory_order_release );
-		m_original_exists.store( reinterpret_cast< exists_fn_t >( *slots[ 5 ] ), std::memory_order_release );
 
 		// all or nothing: remove( ) takes out whichever went in.
 		m_installed = true;
 
-		const bool names = m_open_ex.install( slots[ 0 ], reinterpret_cast< void* >( &OpenEx ) ) &&
-		                   m_remove.install( slots[ 1 ], reinterpret_cast< void* >( &RemoveFile ) ) &&
-		                   m_rename.install( slots[ 2 ], reinterpret_cast< void* >( &RenameFile ) );
-		const bool rest = names && m_async_write.install( slots[ 3 ], reinterpret_cast< void* >( &AsyncWrite ) ) &&
-		                  m_size.install( slots[ 4 ], reinterpret_cast< void* >( &Size ) ) &&
-		                  m_exists.install( slots[ 5 ], reinterpret_cast< void* >( &FileExists ) );
-		if( !rest )
+		const Module                module = Module::containing( file_system );
+		sdk::IBaseFileSystem* const base   = file_system->base( );
+
+		const bool files = m_OpenEx.install< &OpenEx >( &file_system->OpenEx, module ) &&
+		                   m_RemoveFile.install< &RemoveFile >( &file_system->RemoveFile, module ) &&
+		                   m_RenameFile.install< &RenameFile >( &file_system->RenameFile, module ) &&
+		                   m_AsyncWrite.install< &AsyncWrite >( &file_system->AsyncWrite, module );
+		const bool all = files && m_Size.install< &Size >( &base->Size, module ) &&
+		                 m_FileExists.install< &FileExists >( &base->FileExists, module );
+		if( !all )
 			remove( );
 
-		return rest;
+		return all;
 	}
 
 	void SaveRedirect::remove( ) {
 		if( !m_installed )
 			return;
 
-		m_exists.remove( );
-		m_size.remove( );
-		m_async_write.remove( );
-		m_rename.remove( );
-		m_remove.remove( );
-		m_open_ex.remove( );
+		m_FileExists.remove( );
+		m_Size.remove( );
+		m_AsyncWrite.remove( );
+		m_RenameFile.remove( );
+		m_RemoveFile.remove( );
+		m_OpenEx.remove( );
 		m_installed = false;
 	}
 
@@ -164,42 +132,40 @@ namespace p2sr {
 	}
 
 	// every open: IBaseFileSystem::Open forwards here too (docs/re/practice.md).
-	void* P2SR_THISCALL_HOOK SaveRedirect::OpenEx( void* self P2SR_EDX, const char* name, const char* options,
-	                                               unsigned flags, const char* path_id, char** resolved ) {
+	void* SaveRedirect::OpenEx( sdk::IFileSystem* files, const char* name, const char* options, unsigned flags,
+	                            const char* path_id, char** resolved ) {
 		char buffer[ max_path ];
-		return m_original_open_ex.load( std::memory_order_acquire )( self, redirected( name, buffer ), options, flags,
-		                                                             path_id, resolved );
+		return m_OpenEx.original( files, redirected( name, buffer ), options, flags, path_id, resolved );
 	}
 
-	bool P2SR_THISCALL_HOOK SaveRedirect::RemoveFile( void* self P2SR_EDX, const char* name, const char* path_id ) {
+	bool SaveRedirect::RemoveFile( sdk::IFileSystem* files, const char* name, const char* path_id ) {
 		char buffer[ max_path ];
-		return m_original_remove.load( std::memory_order_acquire )( self, redirected( name, buffer ), path_id );
+		return m_RemoveFile.original( files, redirected( name, buffer ), path_id );
 	}
 
-	bool P2SR_THISCALL_HOOK SaveRedirect::RenameFile( void* self P2SR_EDX, const char* old_name, const char* new_name,
-	                                                  const char* path_id ) {
+	bool SaveRedirect::RenameFile( sdk::IFileSystem* files, const char* old_name, const char* new_name,
+	                               const char* path_id ) {
 		char old_buffer[ max_path ], new_buffer[ max_path ];
-		return m_original_rename.load( std::memory_order_acquire )( self, redirected( old_name, old_buffer ),
-		                                                            redirected( new_name, new_buffer ), path_id );
+		return m_RenameFile.original( files, redirected( old_name, old_buffer ), redirected( new_name, new_buffer ),
+		                              path_id );
 	}
 
 	// the write job copies the name (docs/re/practice.md), so the buffer
 	// only has to outlive the call.
-	int P2SR_THISCALL_HOOK SaveRedirect::AsyncWrite( void* self P2SR_EDX, const char* name, const void* source,
-	                                                 int bytes, bool free_memory, bool append, void** control ) {
+	int SaveRedirect::AsyncWrite( sdk::IFileSystem* files, const char* name, const void* source, int bytes,
+	                              bool free_memory, bool append, void** control ) {
 		char buffer[ max_path ];
-		return m_original_async_write.load( std::memory_order_acquire )( self, redirected( name, buffer ), source,
-		                                                                 bytes, free_memory, append, control );
+		return m_AsyncWrite.original( files, redirected( name, buffer ), source, bytes, free_memory, append, control );
 	}
 
-	unsigned P2SR_THISCALL_HOOK SaveRedirect::Size( void* self P2SR_EDX, const char* name, const char* path_id ) {
+	unsigned SaveRedirect::Size( sdk::IBaseFileSystem* files, const char* name, const char* path_id ) {
 		char buffer[ max_path ];
-		return m_original_size.load( std::memory_order_acquire )( self, redirected( name, buffer ), path_id );
+		return m_Size.original( files, redirected( name, buffer ), path_id );
 	}
 
-	bool P2SR_THISCALL_HOOK SaveRedirect::FileExists( void* self P2SR_EDX, const char* name, const char* path_id ) {
+	bool SaveRedirect::FileExists( sdk::IBaseFileSystem* files, const char* name, const char* path_id ) {
 		char buffer[ max_path ];
-		return m_original_exists.load( std::memory_order_acquire )( self, redirected( name, buffer ), path_id );
+		return m_FileExists.original( files, redirected( name, buffer ), path_id );
 	}
 
 }

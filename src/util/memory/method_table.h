@@ -1,11 +1,22 @@
 #pragma once
 
+#include "rtti.h"
 #include "signature.h"
 
 namespace p2sr {
 
-	// the method table of one of the game's classes, found by a signature that leads to it, for a class whose objects
-	// can't be reached. its functions are named as on an object, but only & of them works.
+	// a class's name as its compiler keeps it with the class's method table (rtti.h).
+	struct class_name_t {
+		const char* m_text;
+	};
+
+	constexpr class_name_t class_name( const char* name ) noexcept {
+		return { name };
+	}
+
+	// the method table of one of the game's classes, for a class whose objects can't be reached. it is found by the
+	// class's name or by a signature that leads to it. its functions are named as on an object, but only & of them
+	// works.
 	template < typename class_t >
 	class MethodTable {
 	public:
@@ -24,10 +35,18 @@ namespace p2sr {
 		    : m_signature{ module, signature, linux_signature }, m_slot{ slot } {
 		}
 
+		constexpr MethodTable( find_module_fn_t module, class_name_t name, linux_signature_t linux_name ) noexcept
+		    : m_signature{ module, nullptr }, m_class_name{ os::linux_build ? linux_name.m_text : name.m_text } {
+		}
+
 		// an object that is nothing but its table. looks for the table each time, so only an install asks.
-		const class_t* operator->( ) {
+		const class_t* find( ) {
 			m_methods = methods( );
 			return reinterpret_cast< const class_t* >( &m_methods );
+		}
+
+		const class_t* operator->( ) {
+			return find( );
 		}
 
 		const Signature& signature( ) const noexcept {
@@ -37,6 +56,9 @@ namespace p2sr {
 	private:
 		// null when it isn't found.
 		void** methods( ) const {
+			if( m_class_name )
+				return rtti::find_vtable( m_signature.module( ), m_class_name );
+
 			const Address found = m_signature.find( ).m_address;
 			if( m_slot < 0 )
 				return found.as< void** >( );
@@ -45,9 +67,10 @@ namespace p2sr {
 			return entry ? entry - m_slot : nullptr;
 		}
 
-		Signature m_signature;
-		int       m_slot{ -1 };  // of the function the signature finds; -1 when it finds the table itself
-		void**    m_methods{ };
+		Signature   m_signature;
+		const char* m_class_name{ };  // null: the signature finds the table
+		int         m_slot{ -1 };     // of the function the signature finds; -1 when it finds the table itself
+		void**      m_methods{ };
 	};
 
 }

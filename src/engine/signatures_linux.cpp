@@ -20,7 +20,6 @@ namespace p2sr::game {
 			// and 111 for the modpacks (docs/re/modpacks.md).
 			signatures.file_system_module      = "filesystem_stdio.so";
 			signatures.steam_api_module        = "libsteam_api.so";
-			signatures.surface_module          = "vguimatsurface.so";
 			signatures.vgui_module             = "vgui2.so";
 			signatures.shader_api_module       = "shaderapivk.so";
 			signatures.dxvk_d3d9_module        = "libdxvk_d3d9.so";
@@ -202,25 +201,8 @@ namespace p2sr::game {
 			                                   "18 83 C4 0C 83 E0 01 50 53 FF 75 08 E8 ? ? ? ? 59 FF 75 08 E8";
 			signatures.xref_view_models_call = 68;
 
-			// the savestate redirect (docs/re/practice.md): the primary table's slots are Windows' numbers; in
-			// the IBaseFileSystem table (at +4, as on Windows) GCC puts Size( handle ) at 6 and Size( name,
-			// path id ) at 7, the other way round.
-			signatures.file_system_open_ex_slot          = 71;
-			signatures.file_system_remove_file_slot      = 18;
-			signatures.file_system_rename_file_slot      = 19;
-			signatures.file_system_async_write_slot      = 79;
-			signatures.file_system_base_offset           = 4;
-			signatures.base_file_system_size_slot        = 7;
-			signatures.base_file_system_file_exists_slot = 10;
-
-			// modpacks (docs/re/modpacks.md): the same slots and the same argument-less r_flushlod as on
-			// Windows, named on Linux from the functions' bodies (filesystem_stdio.so and materialsystem.so
-			// have no method symbols).
-			signatures.file_system_add_vpk_file_slot     = 110;
-			signatures.file_system_remove_vpk_file_slot  = 111;
-			signatures.file_system_async_finish_all_slot = 44;
-			signatures.file_system_find_or_add_file_name_slot = 39;
-			signatures.model_reload_command              = "r_flushlod";
+			// the model reload, docs/re/modpacks.md "Models": the same argument-less command as on Windows.
+			signatures.model_reload_command = "r_flushlod";
 
 			// the sound reload (docs/re/modpacks.md "Sounds"): engine.so keeps Windows' layouts, but locks the mixer's
 			// mutex inline with pthread_mutex_lock, so the lock comes from libc. a source's CacheUnload is slot 18 and
@@ -280,8 +262,6 @@ namespace p2sr::game {
 			    "soundemittersystem.so scenefilecache.so filesystem_stdio.so localize.so vaudio_miles.so vaudio_speex.so "
 			    "valve_avi.so launcher.so ";
 			signatures.thread_pool_export             = "g_pThreadPool";
-			signatures.file_system_async_suspend_slot = 47;
-			signatures.file_system_async_resume_slot  = 48;
 			signatures.paint_pool_made                = "A3 ? ? ? ? 83 EC 04 C7 85 ? ? ? ? 03 00 00 00 8D 8D ? ? ? ? C7 85 ? ? ? ? 01 00 00 00 C7 85 ? ? ? ? 00 80 00 00 "
 			                                            "C7 85 ? ? ? ? 00 00 00 00 C6 45 ? 00 8B 10 68 ? ? ? ? 51 50 FF 52 5C A1 ? ? ? ? 83 C4 10 E9";
 			signatures.xref_paint_pool                = 1;
@@ -310,26 +290,6 @@ namespace p2sr::game {
 			signatures.bink_module                = "valve_avi.so";
 			signatures.bink_open_export           = "BinkOpen";
 			signatures.bink_close_export          = "BinkClose";
-
-			// vgui's interfaces: docs/re/frontend.md and docs/re/console.md.
-			signatures.engine_vgui_get_panel_slot          = 2;
-			signatures.engine_vgui_is_game_ui_visible_slot = 3;
-			signatures.engine_vgui_activate_game_ui_slot   = 4;
-			signatures.engine_vgui_hide_game_ui_slot       = 16;
-			signatures.engine_vgui_show_console_slot       = 17;
-			signatures.engine_vgui_hide_console_slot       = 18;
-			signatures.engine_vgui_is_console_visible_slot = 19;
-			signatures.engine_vgui_load_started_slot       = 22;
-			signatures.engine_vgui_load_finished_slot      = 23;
-			signatures.engine_vgui_update_progress_slot    = 27;
-			signatures.panel_set_visible_slot              = 15;
-			signatures.panel_is_visible_slot               = 16;
-			signatures.panel_get_child_count_slot          = 18;
-			signatures.panel_get_child_slot                = 19;
-			signatures.panel_get_name_slot                 = 37;
-			signatures.game_console_activate_slot          = 2;
-			signatures.game_console_hide_slot              = 4;
-			signatures.game_console_is_visible_slot        = 6;
 
 			// clang-format on
 
