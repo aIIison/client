@@ -48,9 +48,9 @@
 		<div class="setting" number-row="" data-class-disabled="row.locked" data-class-highlighted="row.id == highlight || row.id == menu_owner || (row.place &gt;= 0 &amp;&amp; row.place == place_owner)" data-class-focused="row.focused" data-event-mousedown="row_press(row.id, ev.button)">
 			<keep-in-view class="whole-row" data-attrif-on="row.focused"/>
 			<div class="setting-text">
-				<div class="setting-label">{{ row.label }}<span class="badge row-tag" data-if="row.mark != ''">{{ row.mark }}</span><span class="badge accent row-tag" data-if="row.tag != ''">{{ row.tag }}</span></div>
+				<div class="setting-label">{{ row.label }}<span class="badge row-tag swap" data-class-hidden="row.mark == ''">{{ row.mark }}</span><span class="badge accent row-tag swap" data-class-hidden="row.tag == ''">{{ row.tag }}</span></div>
 				<div class="setting-description" data-if="row.description != ''">{{ row.description }}</div>
-				<div class="setting-note" data-if="row.note != ''" data-class-conflict="row.conflict" data-class-locked="row.locked">{{ row.note }}</div>
+				<div class="setting-note swap" data-class-hidden="row.note == ''" data-class-conflict="row.conflict" data-class-locked="row.locked">{{ row.note }}</div>
 			</div>
 			<div class="setting-controls">
 				<icon-button class="button small icon-button ghost" data-if="row.actions &gt; 0 &amp;&amp; row.action_label0 == ''" data-class-disabled="row.locked" data-event-click="tool_action(row.id, 0)" data-attr-tip="row.action_tip0"><img data-attr-src="row.action_icon0"/></icon-button>

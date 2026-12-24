@@ -408,14 +408,24 @@ its classes): screen titles are 26dp/600, section headings 22dp/600.
   it, a closing screen and the HUD take none, so a click beside a screen can't pull another one in
   front of it without a fade (#758).
 - Never show or hide with `data-if`, it can't transition. Bind `data-class-hidden="!shown"` on an
-  element with `.reveal` (overlays: fades in and out) or `.swap` (in-flow content: fades in, goes at
-  once so the layout doesn't hold a gap). `.appear` fades an element in when it is created.
+  element with `.reveal` (overlays: fades in and out) or `.swap` (content among other content: it
+  fades while the space it takes opens or closes, `ui/fold_motion.h`). `.appear` fades an element
+  in when it is created. In a list whose elements are reused, a `data-if` that picks the kind of row
+  is fine.
+- A box whose content changes its size (a HUD panel, a card, a row with a note that wraps) has
+  `.glide`: it grows or shrinks to the new size (`ui/size_motion.h`).
+- A part that shows something else as a whole (another chamber, another tab's rows) is a
+  `<page-turn data-attr-page="...">`: it fades in again, and what differs in it changes at once
+  under that fade.
+- `python scripts/check_jumps.py` presses every switch of every screen and names what still moves,
+  appears or goes in a single frame. Run it after a change to a screen, and add a new screen to its
+  list.
 - Interactive components carry their own transitions in `components.rcss`; a screen that adds a
   hover or selected state to its own element adds a 0.12 s `quadratic-out` transition with it.
-- HUD readouts (timer, splits, inputs, speed) change instantly: they are measurements.
-- Transitions run only while something changes. Never animate forever, and never animate
-  `width`, `height` or anything else that moves other elements (the toggle knob's `left` is fine:
-  it is absolutely placed).
+- HUD readouts (timer, splits, inputs, speed) change instantly: they are measurements. Only the
+  panel around them glides.
+- Transitions run only while something changes. Never animate forever. What moves other elements
+  (`width`, `height`, margins) moves only through `.swap` and `.glide`.
 
 **Sound.** Screens never play sounds themselves (#584): `ui/ui_sounds.h` hears every element with
 a `data-event-click` and picks the sound from it. A `.toggle` (or an element holding one) sounds as

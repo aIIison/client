@@ -12,7 +12,7 @@
 </head>
 <body data-model="hud">
 	<div class="row" data-for="view : status_view">
-		<div class="tag hud run-state swap" data-class-hidden="!view.badge" data-class-accent="status_level == 'legal'" data-class-unverified="status_level == 'unverified'" data-class-not-legal="status_level == 'not-legal'" data-class-practice="status_level == 'practice'"><img class="run-badge-check" src="../../theme/icons/check.tga"/>{{ status }}</div>
+		<div class="tag hud run-state glide swap" data-class-hidden="!view.badge" data-class-accent="status_level == 'legal'" data-class-unverified="status_level == 'unverified'" data-class-not-legal="status_level == 'not-legal'" data-class-practice="status_level == 'practice'"><img class="run-badge-check" src="../../theme/icons/check.tga"/>{{ status }}</div>
 		<div class="chip-slot" data-class-open="view.recording &amp;&amp; recording"><div class="tag hud swap" data-class-hidden="!view.recording || !recording"><span class="dot recording"/>Recording demo</div></div>
 	</div>
 </body>

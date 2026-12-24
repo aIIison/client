@@ -14,7 +14,7 @@
 	     labels and the layout, as the readouts' do. -->
 </head>
 <body data-model="hud">
-	<div id="hud-content" class="hud-panel" data-for="view : coop_connection_view" data-class-line="view.layout == 1" data-class-sample="connection_sample">
+	<page-turn id="hud-content" class="hud-panel glide" data-for="view : coop_connection_view" data-class-line="view.layout == 1" data-attr-page="view.layout" data-class-sample="connection_sample">
 		<span class="hud-title swap" data-class-hidden="!view.title">Connection</span>
 		<div class="connection-state" data-for="link : connection" data-class-warning="link.warning"><span class="dot"/>{{ link.status }}</div>
 		<div class="readout-axes swap" data-for="link : connection" data-class-hidden="!view.ping &amp;&amp; !view.loss &amp;&amp; !view.choke">
@@ -22,6 +22,6 @@
 			<div class="readout-axis swap" data-class-hidden="!view.loss"><span class="readout-label text-3 swap" data-class-hidden="!view.labels">Loss</span><span class="readout-value mono strong fit" data-style-width="link.loss_width * 0.6 + 'em'" data-class-behind="link.loss_high">{{ link.loss }}</span><span class="readout-unit text-4">%</span></div>
 			<div class="readout-axis swap" data-class-hidden="!view.choke"><span class="readout-label text-3 swap" data-class-hidden="!view.labels">Choke</span><span class="readout-value mono strong fit" data-style-width="link.choke_width * 0.6 + 'em'" data-class-behind="link.choke_high">{{ link.choke }}</span><span class="readout-unit text-4">%</span></div>
 		</div>
-	</div>
+	</page-turn>
 </body>
 </rml>

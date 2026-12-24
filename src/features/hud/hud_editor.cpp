@@ -612,11 +612,8 @@ namespace p2sr::hud {
 			for( std::size_t frame = 0; frame < m_item_count; ++frame )
 				boxes[ frame ] = item_box( frame );
 
-			// and says nothing about an element.
-			m_selected_label[ 0 ]  = '\0';
-			m_selected_detail[ 0 ] = '\0';
-			m_bar_bottom           = editor_bar_bottom( boxes.data( ), m_item_count, m_screen_width, m_screen_height );
-			m_bar_passive          = m_bar_hidden;
+			m_bar_bottom  = editor_bar_bottom( boxes.data( ), m_item_count, m_screen_width, m_screen_height );
+			m_bar_passive = m_bar_hidden;
 			describe_options( );
 
 			return;

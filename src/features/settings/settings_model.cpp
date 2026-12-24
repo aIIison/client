@@ -130,19 +130,20 @@ namespace p2sr::settings {
 			return setting != invalid_setting;
 
 		const setting_info_t* info = m_config.info( setting );
-		if( !info || !listed( *info ) || !session_shows( row.m_when, m_where ) )
-			return false;
-
-		// a row under a switch shows while the switch is on, or off (m_off).
-		return follows_shown( &row );
+		return info && listed( *info ) && session_shows( row.m_when, m_where );
 	}
 
-	bool SettingsModel::follows_shown( const session_row_t* row ) const {
+	// a row under a switch shows while the switch is on, or off (m_off). until then it is in the list folded away, so
+	// it unfolds in its place.
+	bool SettingsModel::waiting( setting_id_t setting ) const {
+		const setting_info_t* const info = m_config.info( setting );
+		const session_row_t* const  row  = info ? find_session_row( info->m_name ) : nullptr;
+
 		if( !row || !row->m_follows )
-			return true;
+			return false;
 
 		const setting_id_t parent = m_config.find( row->m_follows );
-		return parent != invalid_setting && on( parent ) != row->m_off;
+		return parent == invalid_setting || on( parent ) == row->m_off;
 	}
 
 	// a section's rows where they apply. a slider on a page is one here too.
@@ -235,13 +236,10 @@ namespace p2sr::settings {
 		return rows;
 	}
 
-	// a client row on Settings' own pages: not the panel's alone, and not one that waits for its switch or its tool.
+	// a client row on Settings' own pages: not the panel's alone, and not one that waits for its tool.
 	bool SettingsModel::client_row_shown( setting_id_t setting ) const {
 		const setting_info_t* info = m_config.info( setting );
-		if( !info || !listed( *info ) || off_settings( *info ) || hidden_row( info->m_name ) )
-			return false;
-
-		return follows_shown( find_session_row( info->m_name ) );
+		return info && listed( *info ) && !off_settings( *info ) && !hidden_row( info->m_name );
 	}
 
 	// -- the sections of a page --
@@ -420,7 +418,7 @@ namespace p2sr::settings {
 			const std::size_t before = m_count;
 			add_listed( row );
 			if( m_count > before )
-				m_rows[ before ].m_folded = folded && !open;
+				m_rows[ before ].m_folded = ( folded && !open ) || waiting( row.m_id );
 		}
 	}
 
@@ -497,7 +495,7 @@ namespace p2sr::settings {
 				const std::vector< listed_row_t > rows = rows_in( key );
 				const auto same = [ setting ]( const listed_row_t& row ) { return row.m_id == setting; };
 				const auto row  = std::find_if( rows.begin( ), rows.end( ), same );
-				if( row == rows.end( ) )
+				if( row == rows.end( ) || waiting( setting ) )
 					continue;
 
 				// one under Advanced shows.
@@ -564,8 +562,10 @@ namespace p2sr::settings {
 			entry.m_section       = label_of( keys[ index ] );
 			entry.m_section_index = static_cast< std::int32_t >( index );
 
-			for( const listed_row_t& listed : rows_in( keys[ index ] ) )
-				add_entry( listed, entry, add, sink );
+			for( const listed_row_t& listed : rows_in( keys[ index ] ) ) {
+				if( !waiting( listed.m_id ) )
+					add_entry( listed, entry, add, sink );
+			}
 		}
 	}
 

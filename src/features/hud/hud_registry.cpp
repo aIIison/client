@@ -697,4 +697,11 @@ namespace p2sr::hud {
 				apply( entry );
 		}
 	}
+
+	void HudRegistry::show_samples( bool on ) {
+		for( const entry_t& entry : m_elements ) {
+			if( entry.m_element.m_show_sample )
+				entry.m_element.m_show_sample( entry.m_element.m_sample_context, on );
+		}
+	}
 }

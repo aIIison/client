@@ -56,8 +56,9 @@
 			color: #B4B9C1;
 		}
 
+		/* at the card's bottom while the card is on its way to its size. */
 		.actions {
-			margin: 0dp 28dp;
+			margin: auto 28dp 0dp 28dp;
 			padding: 12dp 0dp 22dp 0dp;
 			border-top: 1dp #FFFFFF12;
 			gap: 10dp;
@@ -153,7 +154,7 @@
 			<div class="table-head">
 				<span class="col-num">#</span><span class="col-name">Chamber</span><span class="col-file">File</span>
 			</div>
-			<fit-table class="table grow" data-attr-rows="rows.size">
+			<fit-table class="table grow" data-attr-page="chapter" data-attr-rows="rows.size">
 				<div class="table-row" data-for="row : rows" data-class-selected="row.index == selected" data-event-click="pick(row.index)" data-event-dblclick="start()">
 					<span class="col-num">{{ row.number }}</span>
 					<span class="col-name">{{ row.name }}</span>
@@ -163,8 +164,8 @@
 		</div>
 
 		<!-- the picked chamber: its settings and Start -->
-		<div class="card detail swap" data-class-hidden="selected &lt; 0">
-			<div class="column detail-settings">
+		<div class="card detail glide swap" data-class-hidden="selected &lt; 0">
+			<page-turn class="column detail-settings" data-attr-page="name">
 				<div class="column" style="gap: 4dp;">
 					<span class="eyebrow">{{ where }}</span>
 					<span class="card-title detail-name">{{ name }}</span>
@@ -256,7 +257,7 @@
 					<div class="setting-text"><span class="setting-label">Wait after a restart</span><span class="setting-description">Seconds until the door opens</span></div>
 					<div data-for="row : restart_leads"><template src="p2sr-number-field"/></div>
 				</div>
-			</div>
+			</page-turn>
 
 			<!-- the card's buttons -->
 			<div class="row actions">

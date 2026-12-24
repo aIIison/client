@@ -147,7 +147,7 @@
 				<div class="swap" data-class-hidden="searching || map_view" data-for="row : rows" data-attr-spy-row="row.id"><template src="p2sr-option-row"/></div>
 
 				<!-- the settings, their sections counted on from the key map -->
-				<div class="swap page-row" data-model="settings" data-for="row : page_rows" data-class-hidden="row.kind == 3" data-attr-spy-row="row.id + 1048576" data-attr-spy-section="row.anchor &lt; 0 ? -1 : row.anchor + 1"><template src="p2sr-settings-row"/></div>
+				<div class="list-row page-row" data-model="settings" data-for="row : page_rows" data-class-hidden="row.kind == 3" data-attr-spy-row="row.id + 1048576" data-attr-spy-section="row.anchor &lt; 0 ? -1 : row.anchor + 1"><template src="p2sr-settings-row"/></div>
 				<div data-model="settings"><template src="p2sr-place-editor"/></div>
 
 				<div class="swap" spy-section="3" data-class-hidden="searching"><div data-model="custom_actions"><template src="p2sr-custom-actions"/></div></div>

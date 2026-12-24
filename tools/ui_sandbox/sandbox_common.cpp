@@ -230,7 +230,7 @@ namespace p2sr::sandbox {
 		const auto events_to = std::chrono::steady_clock::now( );
 
 		// a recording's time moves with its frames, anything else's with the clock.
-		const bool recording = !m_options.m_record.empty( );
+		const bool recording = m_options.steps( );
 		double     seconds{ };
 
 		if( recording )
@@ -288,7 +288,13 @@ namespace p2sr::sandbox {
 
 		// fonts and images load on the first frames; half a second (the
 		// default --wait) covers them even on a software Vulkan driver.
-		bool running = !recording || record_frame( parameters );
+		bool running = m_options.m_record.empty( ) || record_frame( parameters );
+
+		if( m_options.m_jumps )
+			running = m_jump_check.frame( m_options.m_timeline.empty( ) ) && running;
+
+		if( m_options.m_jumps && !running )
+			std::printf( "jumps: %d\n", static_cast< int >( m_jump_check.jumps( ) ) );
 
 		running = capture( seconds ) && running;
 

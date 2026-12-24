@@ -158,7 +158,7 @@
 				<div class="table-head">
 					<span class="col-num">#</span><span class="col-name">Chamber</span><span class="col-time">PB</span><span class="col-time">WR</span><span class="col-count col-gap">Gap</span><span class="col-count">Attempts</span>
 				</div>
-				<fit-table class="table grow chambers" data-attr-rows="chambers.size">
+				<fit-table class="table grow chambers" data-attr-page="chapter" data-attr-rows="chambers.size">
 					<div class="table-row" data-for="row : chambers" data-class-selected="row.index == picked" data-event-click="pick(row.index)" data-event-dblclick="load()">
 						<span class="col-num">{{ row.number }}</span>
 						<span class="col-name">{{ row.name }}</span>

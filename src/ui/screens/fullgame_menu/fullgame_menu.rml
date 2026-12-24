@@ -164,13 +164,13 @@
 				<div class="segment" data-class-selected="group == 1" data-event-click="group(1)">Chapters</div>
 				<div class="segment" data-class-selected="group == 2" data-event-click="group(2)">Courses</div>
 			</div>
-			<div class="column grow categories">
+			<page-turn class="column grow categories" data-attr-page="group">
 				<div class="menu-item large" data-for="row : categories" data-class-selected="row.index == category" data-event-click="category(row.index)" data-event-dblclick="play()">
 					<div class="menu-text"><div class="menu-title">{{ row.name }}</div></div>
 					<span class="menu-tag mono">{{ row.pb }}</span>
 					<img class="menu-chevron" src="../../theme/icons/chevron-right.tga"/>
 				</div>
-			</div>
+			</page-turn>
 		</div>
 
 		<div class="card detail">
@@ -178,12 +178,12 @@
 				<span class="eyebrow">{{ group == 0 ? 'Full game' : group == 1 ? 'Chapter' : 'Course' }}</span>
 				<span class="card-title detail-name">{{ name }}</span>
 			</div>
-			<div class="segmented tabs panel-tabs">
+			<page-turn class="segmented tabs panel-tabs" data-attr-page="board_offered">
 				<div class="segment" data-class-selected="!board_shown" data-event-click="board(0)">Your runs</div>
 				<div class="segment swap" data-class-hidden="!board_offered" data-class-selected="board_shown" data-event-click="board(1)">Board</div>
-			</div>
+			</page-turn>
 
-			<div class="detail-body">
+			<page-turn class="detail-body" data-attr-page="name">
 				<div class="pb-summary swap" data-class-hidden="board_shown">
 					<div class="pb-numbers">
 						<div class="stat large"><div class="stat-label">Personal best</div><div class="stat-value" data-class-empty="!has_pb">{{ pb }}</div></div>
@@ -249,7 +249,7 @@
 					<span class="session-line">All attempts</span>
 					<template src="p2sr-attempt-stats"/>
 				</div>
-			</div>
+			</page-turn>
 
 			<div class="run-settings swap" data-class-hidden="!start_choice">
 				<div class="run-compare">

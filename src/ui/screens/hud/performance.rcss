@@ -4,6 +4,13 @@
    (ui/elements/graph_element.h) of the frame time, the frame rate and the input
    delay: each a header with its name and its top, over a line in
    its colour on a faint baseline. */
+.perf-value {
+	display: flex;
+	justify-content: flex-end;
+	align-items: baseline;
+	gap: 7dp;
+}
+
 .perf-unit {
 	font-size: 12dp;
 }
