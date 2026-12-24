@@ -49,7 +49,9 @@ stock feature piece by piece where the plan replaces it), stop and ask on the is
    per PR, kept small. **Spend CI sparingly:** CI runs only on non-draft PRs that touch code or
    build files, so pushing to a draft costs nothing. Mark it ready (`gh pr ready`) once the
    local build, tests and format check pass. Don't re-run passing jobs or poll CI in a loop; the
-   Linux job is the only thing local Windows checks can't cover, so wait for it once.
+   Linux job is the only thing local Windows checks can't cover, so wait for it once. A small
+   change (a row, a text, a condition) needs only the local build and unit tests: put `[skip ci]` in
+   its last commit's message and merge it. No game runs either.
 7. **Verify** against the issue's acceptance criteria and say exactly how you verified each one,
    on which OS. If something needs the game and you couldn't run it, say so plainly. Never claim
    untested behavior.
