@@ -1,7 +1,6 @@
 #pragma once
 
 #include "game_state.h"
-#include "interfaces/client.h"
 #include "interfaces/engine.h"
 
 #include <array>
