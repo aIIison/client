@@ -24,6 +24,16 @@ each one still in force, and rewrites or drops the lines of the decisions it rep
 
 ## New entries
 
+### 2026-12-24 · maintainer · A first start only gives Restart a key
+**Decision:** a player's first start with the client binds nothing for the trigger editor and its zone key, so F7
+keeps the game's Quick load. Restart takes the place of `restart_level` on every key that has it. If no key has Restart
+after that, R gets it, but only while R is empty or still has the game's default, `swap_ss_input`. This replaces
+what "The old key settings leave the files" (2026-12-18) says about a first start binding R, F7 and F8.
+**Means:** [#1830](https://github.com/aIIison/client/issues/1830): it happens once, behind the same mark
+(`game_options.old_keys_moved`), so a `restart_level` bound later stays the game's. `restart_level 1` and
+`mp_restart_level` are other commands and stay. A key that an old `config.ini` names still becomes a bind, and players
+who already have the three binds keep them. `docs/triggers.md` is updated; the wiki follows with issue 1826.
+
 ### 2026-12-24 · maintainer · No extra CI run on main after a header change
 **Decision:** a merge that changes a header no longer starts a Build run on main. The nightly run refreshes the
 compiler cache.

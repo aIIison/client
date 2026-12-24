@@ -446,24 +446,28 @@ namespace p2sr::tests {
 		bool test_old_keys( ) {
 			fake_game_t game                            = sample_game( );
 			game.m_binds[ settings::key_named( "g" ) ]  = "+mouse_menu";
+			game.m_binds[ settings::key_named( "F7" ) ] = "load quick";
 			game.m_binds[ settings::key_named( "F8" ) ] = "say hi; p2sr_trigger zone";
 			Config config;
 			config.add( { "noclip_key", "client", "Practice", "Noclip", "An old key.", setting_type_t::key, 0.0, 0.0,
 			              0.0, nullptr } );
 			config.add( { "timescale_key", "client", "Practice", "Timescale", "An old key.", setting_type_t::key, 0.0,
 			              0.0, 0.0, nullptr } );
+			config.add( { "trigger_zone_key", "client", "Practice", "Zone", "An old key.", setting_type_t::key, 0.0,
+			              0.0, 0.0, nullptr } );
 			config.set_key( config.find( "noclip_key" ), settings::key_named( "v" ) );
 			config.set_key( config.find( "timescale_key" ), settings::key_named( "g" ) );
+			config.set_key( config.find( "trigger_zone_key" ), settings::key_named( "F8" ) );
 
 			// move the old keys.
 			const sources_t   sources = game.sources( );
 			const std::size_t made    = move_old_keys( config, sources );
 
-			// noclip on V, the timescale over G's +mouse_menu, restart on its
-			// old default R, the editor on F7; F8 runs its command already.
-			const bool bound = made == 4 && game.m_binds[ settings::key_named( "v" ) ] == "noclip" &&
+			// noclip on V, the timescale over G's +mouse_menu, restart on the
+			// free R; F8 runs its command already, and nobody picked a key for the editor.
+			const bool bound = made == 3 && game.m_binds[ settings::key_named( "v" ) ] == "noclip" &&
 			                   game.m_binds[ settings::key_named( "r" ) ] == "p2sr_restart" &&
-			                   game.m_binds[ settings::key_named( "F7" ) ] == "p2sr_trigger edit" &&
+			                   game.m_binds[ settings::key_named( "F7" ) ] == "load quick" &&
 			                   game.m_binds[ settings::key_named( "F8" ) ] == "say hi; p2sr_trigger zone" &&
 			                   game.m_binds[ settings::key_named( "g" ) ] == "p2sr_timescale";
 			bool cleared = true;
@@ -498,9 +502,10 @@ namespace p2sr::tests {
 			write_file( folder.file( config_file_name ),
 			            "version = 2\nrestart_key = 0\nnoclip_key = " + std::to_string( settings::key_named( "v" ) ) +
 			                "\ntrigger_editor_key = 98\ntrigger_zone_key = 0\n" );
-			fake_game_t game                           = sample_game( );
-			game.m_binds[ settings::key_named( "r" ) ] = "";
-			const sources_t sources                    = game.sources( );
+			fake_game_t game                            = sample_game( );
+			game.m_binds[ settings::key_named( "r" ) ]  = "";
+			game.m_binds[ settings::key_named( "F7" ) ] = "load quick";
+			const sources_t sources                     = game.sources( );
 			std::size_t     made{ };
 			{
 				Config config;
@@ -512,6 +517,7 @@ namespace p2sr::tests {
 			const std::string written = read_text( folder.file( "settings.ini" ) ) +
 			                            read_text( folder.file( "state.ini" ) );
 			const bool moved = made == 2 && game.m_binds[ settings::key_named( "v" ) ] == "noclip" &&
+			                   game.m_binds[ settings::key_named( "F7" ) ] == "p2sr_trigger edit" &&
 			                   game.m_binds[ settings::key_named( "r" ) ].empty( ) &&
 			                   written.find( "_key =" ) == std::string::npos &&
 			                   written.find( "old_keys_moved = on" ) != std::string::npos;
@@ -527,6 +533,110 @@ namespace p2sr::tests {
 				gone = gone && config.find( old.m_setting ) == invalid_setting;
 
 			return moved && again && gone;
+		}
+
+		// binds by the engine's names of their keys; a key that isn't there has none.
+		using binds_t = std::map< std::string, std::string >;
+
+		// what a first start with these binds leaves. a console that waits runs what it is sent a frame later.
+		binds_t first_start( const binds_t& before, bool waits ) {
+			fake_game_t game = sample_game( );
+			game.m_waits     = waits;
+
+			for( const auto& [ key, bind ] : before )
+				game.m_binds[ settings::key_named( key.c_str( ) ) ] = bind;
+
+			Config config;
+			move_old_keys( config, game.sources( ) );
+			game.run_waiting( );
+
+			binds_t after;
+			for( const auto& [ code, bind ] : game.m_binds ) {
+				if( !bind.empty( ) )
+					after[ settings::engine_key_name( code ) ] = bind;
+			}
+
+			return after;
+		}
+
+		// a first start gives Restart a key, and no key that the player uses for something else.
+		bool test_first_start( ) {
+			const struct {
+				binds_t m_before;
+				binds_t m_after;
+			} starts[]{
+			    // R, when it is empty or does what the game gives it.
+			    { { }, { { "r", "p2sr_restart" } } },
+			    { { { "r", "swap_ss_input" }, { "F6", "save quick" }, { "F7", "load quick" } },
+			      { { "r", "p2sr_restart" }, { "F6", "save quick" }, { "F7", "load quick" } } },
+
+			    // the player's own R.
+			    { { { "r", "+use" } }, { { "r", "+use" } } },
+			    { { { "r", "swap_ss_input; +use" } }, { { "r", "swap_ss_input; +use" } } },
+
+			    // the keys that restarted so far, with what else they do. R isn't needed then.
+			    { { { "r", "swap_ss_input" }, { "t", "restart_level" } },
+			      { { "r", "swap_ss_input" }, { "t", "p2sr_restart" } } },
+			    { { { "r", "swap_ss_input" }, { "t", "Restart_Level" } },
+			      { { "r", "swap_ss_input" }, { "t", "p2sr_restart" } } },
+			    { { { "t", "say hi; restart_level; +jump" } }, { { "t", "say hi; p2sr_restart; +jump" } } },
+			    { { { "t", "restart_level" }, { "MOUSE4", "+use; restart_level" } },
+			      { { "t", "p2sr_restart" }, { "MOUSE4", "+use; p2sr_restart" } } },
+			    { { { "r", "restart_level" } }, { { "r", "p2sr_restart" } } },
+			    { { { "t", "p2sr_restart" } }, { { "t", "p2sr_restart" } } },
+
+			    // other commands.
+			    { { { "t", "restart_level 1" }, { "g", "mp_restart_level" } },
+			      { { "r", "p2sr_restart" }, { "t", "restart_level 1" }, { "g", "mp_restart_level" } } },
+			};
+
+			for( const auto& start : starts ) {
+				for( const bool waits : { false, true } ) {
+					const binds_t after = first_start( start.m_before, waits );
+					if( after == start.m_after )
+						continue;
+
+					// say which part failed.
+					std::printf( "\n  start %d, waits=%d:", static_cast< int >( &start - starts ), waits );
+					for( const auto& [ key, bind ] : after )
+						std::printf( " %s='%s'", key.c_str( ), bind.c_str( ) );
+
+					std::printf( "\n" );
+					return false;
+				}
+			}
+
+			return true;
+		}
+
+		// R that an old file names for Restart is the choice of the player, whatever else the game has on it.
+		bool test_restart_key_named( ) {
+			TempFolder folder{ "restart_key_named" };
+			write_file( folder.file( config_file_name ), "version = 2\nrestart_key = 28\n" );
+
+			const std::int32_t key  = settings::key_named( "r" );
+			fake_game_t        game = sample_game( );
+			game.m_binds[ key ]     = "+use";
+
+			Config config;
+			return config.load( folder.path( ) ) && move_old_keys( config, game.sources( ) ) == 1 &&
+			       game.m_binds[ key ] == "p2sr_restart";
+		}
+
+		// a player who binds restart_level again after the first start means the game's own command.
+		bool test_restart_level_later( ) {
+			const std::int32_t key  = settings::key_named( "t" );
+			fake_game_t        game = sample_game( );
+			game.m_binds[ key ]     = "restart_level";
+			const sources_t sources = game.sources( );
+			Config          config;
+			const bool      first = move_old_keys( config, sources ) == 1 && game.m_binds[ key ] == "p2sr_restart";
+
+			// every later start.
+			game.m_binds[ key ] = "restart_level";
+
+			return first && move_old_commands( sources ) == 0 && move_old_keys( config, sources ) == 0 &&
+			       game.m_binds[ key ] == "restart_level";
 		}
 
 		// the shortened commands: a bind's old one becomes the new one, its slot or setting kept.
@@ -789,6 +899,9 @@ namespace p2sr::tests {
 		    { "game options your keys section", test_keys_section },
 		    { "game options old keys to game binds", test_old_keys },
 		    { "game options old keys leave the files", test_old_keys_retired },
+		    { "game options first start", test_first_start },
+		    { "game options restart_level after the first start", test_restart_level_later },
+		    { "game options R named for Restart", test_restart_key_named },
 		};
 	}
 

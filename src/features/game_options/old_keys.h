@@ -7,13 +7,13 @@
 #include <cstdint>
 #include <string>
 
-// the client's own key settings from before every key became a game bind: a key a player picked (or
-// a default they kept) becomes that bind once, in place of the game's own on that key, then the old
-// setting goes for good. once moved, only a mark in state.ini is kept.
+// the client's own key settings from before every key became a game bind: a key a player picked becomes that
+// bind once, in place of what the key did, then the old setting goes for good. the same first start gives
+// Restart its key. once that is done, only a mark in state.ini is kept.
 namespace p2sr::game_options {
 	struct old_key_t {
 		const char*  m_setting;  // its name in config.ini
-		std::int32_t m_default;  // the engine's code it had by default; 0 for none
+		std::int32_t m_default;  // the engine's code of the key a first start may give it; 0 for none
 		const char*  m_command;  // what the Keys & mouse page binds for it
 	};
 
@@ -25,8 +25,8 @@ namespace p2sr::game_options {
 	    { "savestate_load_key", 0, "p2sr_load" },
 	    { "noclip_key", 0, "noclip" },
 	    { "timescale_key", 0, "p2sr_timescale" },
-	    { "trigger_editor_key", 98, "p2sr_trigger edit" },  // F7
-	    { "trigger_zone_key", 99, "p2sr_trigger zone" },    // F8
+	    { "trigger_editor_key", 0, "p2sr_trigger edit" },
+	    { "trigger_zone_key", 0, "p2sr_trigger zone" },
 	    { "console_key", 0, "toggleconsole" },
 	};
 
@@ -83,8 +83,8 @@ namespace p2sr::game_options {
 	// the mark that the move is done, a state value.
 	inline constexpr const char* old_keys_moved_setting{ "game_options.old_keys_moved" };
 
-	// moves every old key setting that still holds a key (its default too: a first start binds R, F7
-	// and F8) into a game bind, then sets the mark and saves the config. only once the game has run its
-	// config (which starts with unbindall). returns how many binds it made; none once the mark is set.
+	// at a first start: the keys of the old settings become game binds, and Restart takes the place of the game's
+	// restart_level, or else R while the player has nothing on it. then sets the mark. only once the game has run
+	// its config, which starts with unbindall. returns how many binds it made; none once the mark is set.
 	std::size_t move_old_keys( Config& config, const sources_t& sources );
 }
