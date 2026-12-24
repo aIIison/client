@@ -316,7 +316,7 @@ namespace p2sr {
 		sdk::CGlobalVars*    m_globals{ };
 		sdk::IVEngineServer* m_engine_server{ };
 		sdk::IVEngineClient* m_engine_client{ };
-		ConVar*              m_paused_image{ };  // cl_showpausedimage
+		sdk::ConVar*         m_paused_image{ };  // cl_showpausedimage
 
 		coop_spawn_link_t m_link{ };
 

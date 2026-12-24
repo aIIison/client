@@ -14,7 +14,7 @@ namespace p2sr {
 	}
 
 	bool skips_shadow_receiver( sdk::ShadowReceiver_t type, const char* name ) noexcept {
-		return type == sdk::ShadowReceiver_t::studio_model && name && std::strcmp( name, portal_gun_view_model ) == 0;
+		return type == sdk::SHADOW_RECEIVER_STUDIO_MODEL && name && std::strcmp( name, portal_gun_view_model ) == 0;
 	}
 
 	ViewmodelShadow::~ViewmodelShadow( ) {
@@ -69,7 +69,7 @@ namespace p2sr {
 	                                           sdk::IClientRenderable* renderable, sdk::ShadowReceiver_t type ) {
 		// only studio models have their name looked up. brush models and static props pass through.
 		ViewmodelShadow* shadow = m_instance;
-		const bool       studio = shadow && type == sdk::ShadowReceiver_t::studio_model;
+		const bool       studio = shadow && type == sdk::SHADOW_RECEIVER_STUDIO_MODEL;
 
 		if( !studio || !skips_shadow_receiver( type, shadow->model_name( renderable ) ) ) {
 			m_AddShadowToReceiver.original( manager, handle, renderable, type );

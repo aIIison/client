@@ -6,7 +6,6 @@
 #include "portal2_context.h"
 #include "ui_backend.h"
 #include "user_data.h"
-#include "vmt.h"
 #include "vulkan_layer.h"
 #include "window.h"
 
@@ -22,10 +21,6 @@ namespace p2sr {
 	std::atomic< RenderHook::reset_fn_t >   RenderHook::m_original_reset{ };
 
 	namespace {
-		// the D3D9 vtable slots (docs/re/renderer.md, the same on both OSes).
-		constexpr std::size_t reset_slot{ 16 };
-		constexpr std::size_t present_slot{ 17 };
-
 		// the renderer without -vulkan. on Linux it is the OpenGL one.
 		constexpr const char* other_shader_api{ os::linux_build ? "shaderapidx9.so" : "shaderapidx9.dll" };
 
@@ -211,8 +206,8 @@ namespace p2sr {
 		m_device.store( device, std::memory_order_release );
 
 		// every device shares its class's vtable.
-		void** reset   = vmt_slot( device, reset_slot );
-		void** present = vmt_slot( device, present_slot );
+		void** reset   = sdk::d3d9::Reset.entry( device );
+		void** present = sdk::d3d9::Present.entry( device );
 
 		// the originals are published before the slots change, so a hooked
 		// call can never find them unset.

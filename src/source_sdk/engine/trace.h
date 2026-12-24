@@ -71,7 +71,7 @@ namespace p2sr::sdk {
 	static_assert( offsetof( trace_t, m_pEnt ) == 0x4c, "trace_t ABI changed" );
 	static_assert( sizeof( trace_t ) == 0x54, "trace_t ABI changed" );
 
-	enum class TraceType_t : std::int32_t {
+	enum TraceType_t : std::int32_t {
 		TRACE_EVERYTHING    = 0,
 		TRACE_ENTITIES_ONLY = 2,  // neither the world nor static props
 	};
@@ -88,7 +88,7 @@ namespace p2sr::sdk {
 	};
 
 	// what stops a player (bspflags.h).
-	inline constexpr std::uint32_t mask_player_solid{ 0x0201400b };
+	inline constexpr std::uint32_t MASK_PLAYERSOLID{ 0x0201400b };
 
 	// the server's traces.
 	class IEngineTrace final : public Interface {

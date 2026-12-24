@@ -195,10 +195,11 @@ namespace p2sr {
 			return false;
 
 		// in the game's list, and still marked as ours?
-		const CUtlLinkedList& list = models->m_TempEnts( );
-		const auto* nodes = reinterpret_cast< const UtlLinkedListElem_t< sdk::C_LocalTempEntity* >* >( list.m_pMemory );
+		const sdk::CUtlLinkedList& list = models->m_TempEnts( );
+		const auto*                nodes =
+		    reinterpret_cast< const sdk::UtlLinkedListElem_t< sdk::C_LocalTempEntity* >* >( list.m_pMemory );
 
-		for( std::uint16_t node = list.m_Head; nodes && node != invalid_list_index; node = nodes[ node ].m_Next ) {
+		for( std::uint16_t node = list.m_Head; nodes && node != sdk::invalid_list_index; node = nodes[ node ].m_Next ) {
 			if( nodes[ node ].m_Element == m_entity )
 				return m_entity->die( ) == our_time;
 		}

@@ -191,7 +191,7 @@ namespace p2sr::tests {
 			const bool idle = rig.m_hud.pushes( ) == before;
 
 			// one key down: exactly that key; one tick later: exactly the time.
-			rig.m_state.m_player.m_buttons = button_jump;
+			rig.m_state.m_player.m_buttons = sdk::IN_JUMP;
 			rig.frame( );
 			const bool key     = rig.m_hud.pushes( ) == before + 1;
 			rig.m_state.m_tick = 1001;
@@ -503,7 +503,7 @@ namespace p2sr::tests {
 			for( int index = 0; index < frames; ++index ) {
 				rig.m_state.m_tick              = index;
 				rig.m_state.m_player.m_velocity = { 300.0f + static_cast< float >( index % 50 ), 40.0f, 96.0f };
-				rig.m_state.m_player.m_buttons  = index % 2 ? button_forward : 0u;
+				rig.m_state.m_player.m_buttons  = index % 2 ? sdk::IN_FORWARD : 0u;
 				rig.frame( );
 			}
 

@@ -106,10 +106,10 @@ namespace p2sr {
 		Client* m_client{ };
 
 		// Video > NVIDIA Reflex and AMD Anti-Lag 2. their lists are read live by the settings screen.
-		LatencyRows   m_latency_rows;
-		bool          m_latency_offered{ };
-		std::uint32_t m_latency_frames{ };
-		const ConVar* m_mat_vsync{ };  // follow_window_vsync's, once the engine has it
+		LatencyRows        m_latency_rows;
+		bool               m_latency_offered{ };
+		std::uint32_t      m_latency_frames{ };
+		const sdk::ConVar* m_mat_vsync{ };  // follow_window_vsync's, once the engine has it
 
 		// the display adjustments are mat_monitorgamma, mat_viewportscale and r_intensity under Vulkan; their
 		// passes run from the render hook's Present.

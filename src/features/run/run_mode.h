@@ -5,7 +5,7 @@
 #include "events.h"
 #include "feature_table.h"
 #include "run/rules.h"
-#include "sdk.h"
+#include "tier1/convar.h"
 
 #include <array>
 #include <cstddef>
@@ -220,7 +220,7 @@ namespace p2sr::run_mode {
 		// the game's sv_cheats and host_timescale. the first frame finds
 		// them; tests hand in their own. a null one leaves the badge
 		// unverified, since nothing can vouch for it.
-		void watch( const ConVar* cheats, const ConVar* timescale );
+		void watch( const sdk::ConVar* cheats, const sdk::ConVar* timescale );
 
 		// the server plugins loaded right now; map loads look again.
 		void set_plugins( bool loaded );
@@ -267,10 +267,10 @@ namespace p2sr::run_mode {
 		// the rules' variables (rules[], null where the game has none and for the tickrate). the first frame finds
 		// them and has the engine bridge report every change; tests hand in their own. read now, when each one's start
 		// value is kept, and on each change.
-		void watch_rules( const ConVar* const* variables );
+		void watch_rules( const sdk::ConVar* const* variables );
 
 		// a console variable was set: read it again when it is one of rules[].
-		void variable_changed( const ConVar* variable );
+		void variable_changed( const sdk::ConVar* variable );
 
 		// the game's seconds per tick, as a map comes in; 0 or less: unknown.
 		void set_tick_interval( float interval );
@@ -303,7 +303,7 @@ namespace p2sr::run_mode {
 		void        on_timer_start( const timer_start_event_t& event );
 		void        on_timer_reset( const timer_reset_event_t& event );
 		void        on_timer_finish( const timer_finish_event_t& event );
-		void        on_variable( const ConVar* variable );
+		void        on_variable( const sdk::ConVar* variable );
 
 		void connect( );
 		void check_variables( );
@@ -334,16 +334,16 @@ namespace p2sr::run_mode {
 		bool         m_playing{ };  // a map is in play, not loading: only then is a setting remembered
 
 		// the console: p2sr_mode and the two settings, found on the first frame.
-		bool          m_connected{ };
-		const char*   m_problem{ };
-		std::uint32_t m_frames{ };
-		const ConVar* m_cheats{ };
-		const ConVar* m_timescale{ };
+		bool               m_connected{ };
+		const char*        m_problem{ };
+		std::uint32_t      m_frames{ };
+		const sdk::ConVar* m_cheats{ };
+		const sdk::ConVar* m_timescale{ };
 
 		// the rules' variables, their values as last read and as first read.
-		std::array< const ConVar*, rule_count > m_rule_variables{ };
-		std::array< float, rule_count >         m_rule_values{ };
-		std::array< float, rule_count >         m_rule_starts{ };
-		bool                                    m_tick_known{ };  // m_rule_values holds the tickrate
+		std::array< const sdk::ConVar*, rule_count > m_rule_variables{ };
+		std::array< float, rule_count >              m_rule_values{ };
+		std::array< float, rule_count >              m_rule_starts{ };
+		bool                                         m_tick_known{ };  // m_rule_values holds the tickrate
 	};
 }

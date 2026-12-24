@@ -12,7 +12,6 @@
 namespace p2sr {
 
 	namespace sdk {
-		class INetChannelInfo;
 		class INetworkStringTableContainer;
 	}
 
@@ -50,7 +49,7 @@ namespace p2sr {
 
 	// nothing reliable is on its way over channel, in either direction
 	// (docs/re/savestates_online.md, "The connection").
-	bool nothing_reliable_waits( const void* channel, const sdk::online_guest_layout_t& layout ) noexcept;
+	bool nothing_reliable_waits( const sdk::CNetChan& channel ) noexcept;
 
 	// a host's savestates while an online coop guest is connected (docs/re/savestates_online.md): a
 	// load keeps the channel's counters, runs only while nothing reliable is on its way, and has
@@ -79,7 +78,7 @@ namespace p2sr {
 
 		// the operation may run now: nothing reliable is on its way.
 		bool ready( sdk::INetChannelInfo* channel ) const noexcept {
-			return nothing_reliable_waits( channel, sdk::online_guest_layout );
+			return nothing_reliable_waits( channel->channel( ) );
 		}
 
 		// what a load leaves of the connection as it is.
@@ -106,7 +105,7 @@ namespace p2sr {
 
 		// the server's client object behind the guest's channel; null when it
 		// isn't one.
-		std::uint8_t* client( sdk::INetChannelInfo* channel ) const noexcept;
+		sdk::CGameClient* client( sdk::INetChannelInfo* channel ) const noexcept;
 
 		// one connection: the same guest coming back is another one.
 		struct connection_t {
@@ -122,7 +121,7 @@ namespace p2sr {
 		const char* m_unavailable{ "savestates can't be used with an online partner in this game" };
 		Address     m_acknowledged;  // the engine's own UpdateAcknowledgedFramecount
 		sdk::INetworkStringTableContainer*                 m_tables{ };
-		const void*                                        m_loaded_client{ };
+		const sdk::CGameClient*                            m_loaded_client{ };
 		ConfirmedTicks                                     m_ticks;
 		std::array< connection_t, savestates::slot_limit > m_connections{ };
 	};

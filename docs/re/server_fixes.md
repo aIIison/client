@@ -68,7 +68,7 @@ by prefix. Match counts come from a byte scan of the copied files, each hit then
 - **Function:** `CServerNetworkProperty::IsInPVS(const CCheckTransmitInfo*)`, thiscall with one
   argument (`ret 4`), returns bool. `0x102453f0` (RVA `0x2453f0`).
 - **Used by:** `src/fixes/fps/heavy_entities.cpp` (detour), #547.
-- **Signature (Windows):** `55 8B EC 51 53 8B 5D 08 56 57 33 FF 89 4D FC 66 39 79 1A 75 ? 3B BB 10 20 00 00 0F 8D`;
+- **Signature (Windows):** `55 8B EC 51 53 8B 5D 08 56 57 33 FF 89`;
   the prologue `55 8B EC 51 53` is 5 bytes, no relative
   instruction in it.
 - **Signature (Linux):** `55 57 56 53 31 DB 83 EC 0C 8B 74 24 20 8B 7C 24 24 66 83 7E 1A 00 8B 87 10
@@ -118,7 +118,7 @@ by prefix. Match counts come from a byte scan of the copied files, each hit then
   and the address is stored only once, at `0x105d35f0`.
 - **Used by:** `src/fixes/stability/entity_serials.cpp` (vtable slot replaced through
   `Module::unique_slot`), #547.
-- **Signature (Windows):** `55 8B EC 56 8B F1 8B 4D 08 8B 01 8B 50 14 FF D2 83 78 1C 00 74 ? 83 C8 FF 01 86 ? ? ? ? 01 86`.
+- **Signature (Windows):** `55 8B EC 56 8B F1 8B 4D 08 8B 01 8B 50 14`.
   The entity info array starts at `list + 4` (`CBaseEntityList::m_EntPtrArray`), each info is `0x18` bytes
   (`sizeof( CEntInfo )`) with the serial at `+4` (`CEntInfo::m_SerialNumber`).
 - **Signature (Linux):** `53 83 EC 08 8B 44 24 14 8B 5C 24 10 8B 10 8B 52 18 81 FA ? ? ? ? 75 ? 8B 40
@@ -151,7 +151,7 @@ by prefix. Match counts come from a byte scan of the copied files, each hit then
   "No Steam logon" (unless the server's `+0xac` is 1), 13 with "Client timed out"; 14 only
   prints a message.
 - **Used by:** `src/fixes/stability/steam_logon.cpp` (detour), #547.
-- **Signature (Windows):** `55 8B EC 83 EC 08 53 56 57 8B F1 E8 ? ? ? ? 8B 7D 10 83 F8 02 0F 94 C3 84 DB 74 ? 57 68`;
+- **Signature (Windows):** `55 8B EC 83 EC 08 53 56 57 8B F1 E8 ? ? ? ? 8B`;
   prologue 6 bytes, before the relative call. The name is ours.
 - **Signature (Linux):** `55 57 56 53 83 EC 2C 8B 7C 24 40 8B 74 24 44 8B 5C 24 48 8B 6C 24 4C E8 ? ?
   ? ? 83 F8 02 74 ? 83 3D ? ? ? ? 01 7E ? 83 FB 0E 0F 87`, `engine.so` `0x56f5d0`, cdecl `( this,
@@ -185,9 +185,9 @@ by prefix. Match counts come from a byte scan of the copied files, each hit then
   (slot 1) of the callback object's vtable (`0x10363194`), which belongs to this one callback
   type.
 - **Used by:** `steam_logon.cpp` (vtable slot), #547.
-- **Signature (Windows):** `C7 00 ? ? ? ? 89 58 0C 89 58 10 3B F3 74 ? B9 ? ? ? ? 85 C9 74 ? 6A 71`
+- **Signature (Windows):** `? ? ? ? 89 58 0C 89 58 10 3B F3 74 ? B9 ? ? ? ? 85 C9 74 ? 6A`
   at the constructor code that stores the vtable (`0x1009fc22`); the vtable address is at
-  `+2`. `6A 71` pushes the callback id 113. Slot 0 is the
+  its start. `6A 71` pushes the callback id 113. Slot 0 is the
   three-argument `Run`, slot 1 `Run(param)`, slot 2 the size
   `0x10`.
 - **Signature (Linux):** `C7 43 5C ? ? ? ? C7 43 68 00 00 00 00 C7 43 6C 00 00 00 00 C7 43 70 00 00 00

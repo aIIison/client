@@ -2,7 +2,7 @@
 
 #include "console_commands.h"
 #include "engine/trace.h"
-#include "sdk.h"
+#include "tier1/convar.h"
 #include "server/entity_list.h"
 #include "typed_hook.h"
 

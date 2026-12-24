@@ -7,7 +7,9 @@
 namespace p2sr {
 
 	class DemoPlayer;
-	struct ConVar;
+	namespace sdk {
+		struct ConVar;
+	}
 
 	// why the client rushes the game forward by itself.
 	enum class rush_t : std::uint8_t {
@@ -34,7 +36,7 @@ namespace p2sr {
 		bool install( );
 
 		// host_timescale and sv_cheats; without either only demos are rushed.
-		void connect( ConVar* timescale, ConVar* cheats ) noexcept;
+		void connect( sdk::ConVar* timescale, sdk::ConVar* cheats ) noexcept;
 
 		// ends them all, at once.
 		void remove( );
@@ -66,8 +68,8 @@ namespace p2sr {
 		void follow_speed( ) noexcept;
 		void change_speed( bool fast ) noexcept;
 
-		ConVar*      m_timescale{ };
-		ConVar*      m_cheats{ };
+		sdk::ConVar* m_timescale{ };
+		sdk::ConVar* m_cheats{ };
 		float        m_speed_before{ 1.0f };
 		bool         m_fast{ };
 		run_wait_t   m_wait;

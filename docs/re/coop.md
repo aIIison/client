@@ -595,9 +595,8 @@ yes|no` for the current session.
   (`0x1034b964`) and flags 0; help "How many string commands per second clients are allowed to
   submit, 0 to disallow all string commands". This is a rate, not a count per connection.
 - **Means:** a command the P2SR host's own code registers with `FCVAR_GAMEDLL` is a channel from
-  its guest to the host with no cap per connection. The client registers `p2sr_coop_ask` that way
-  (`cvar_flag_game_dll`). The guest sends `cmd p2sr_coop_ask teleport <session>.<request> <x> <y>
-  <z> <pitch> <yaw> <roll> <vx> <vy> <vz>` (`EngineBridge::send_coop_ask`), and only to a host
+  its guest to the host with no cap per connection. The client registers `p2sr_coop_ask` that way.
+  The guest sends `cmd p2sr_coop_ask teleport <session>.<request> <x> <y> <z> <pitch> <yaw> <roll> <vx> <vy> <vz>` (`EngineBridge::send_coop_ask`), and only to a host
   whose hello said protocol 4 or later, so a stock host never gets it and never prints `Unknown
   command`. The host checks the request and answers on the sync channel (`teleport <id> <answer>`).
   The guest sends at most 10 requests a second (`max_asks_per_second`), well under the
@@ -1286,12 +1285,11 @@ game rules exist: both are counters, and 0 means never.
 - **`GlobalEntity_GetIndex( const char* name )`**, cdecl, returns the index or -1: `0x10188350`.
   It looks the name up in the symbol table (`0x104cb1c0`, `this` `0x107fcaf4`), then walks the
   12-byte entries of the state list (`0x107fcb30`, count `0x107fcb3c`) from the end. Signature
-  `55 8B EC 51 8B 45 08 50 8D 4D FC 51 B9 ? ? ? ? E8 ? ? ? ? 66 8B 55 FC B8 FF FF 00 00 66 3B D0
-  74 27 A1 ? ? ? ? 48 78 1F 56 8B 35`, one match.
+  `55 8B EC 51 8B 45 08 50`, one match.
 - **`GlobalEntity_SetCounter( int index, int counter )`**, cdecl: `0x10188280`. Stores the
   counter at `+8` of the entry when the index is in range and state updates aren't disabled
-  (`0x107fcb2c`). Signature `55 8B EC 80 3D ? ? ? ? 00 75 1F 8B 45 08 85 C0 78 18 3B 05 ? ? ? ?
-  7D 10 8B 4D 0C 8B 15 ? ? ? ? 8D 04 40 89 4C 82 08 5D C3`, one match.
+  (`0x107fcb2c`). Signature `55 8B EC 80 3D ? ? ? ? 00 75 1F 8B 45 08 85 C0 78 18 3B 05 ? ? ? ? 7D 10 8B 4D 0C 8B 15 ? ? ?
+  ? 8D 04 40 89 4C 82 08`, one match.
 - **How found:** the strings `glados_spoken_flags0` (`0x1066d2c4`) and
   `have_seen_dlc_tubes_reveal` (`0x1066b968`), their references in the game rules' constructor
   and the script function, and the calls there; each signature searched over the whole image.
@@ -2268,7 +2266,7 @@ What starts a coop chamber's run, and what a recorded partner's run needs it hel
   run's start; on 8 of the maps (`mp_coop_catapult_1`, `wall_5`, `tbeam_catch_grind_1`, `tripleaxis`,
   `catapult_catch`, `2paints_1bridge`, `paint_conversion`, `paint_rat_maze`) something after the start came
   on the same server tick in the record and in our game, so 131 to 489 ticks late in our run.
-- **Signature (Windows):** `55 8B EC 51 A1 ? ? ? ? 53 BB 01 00 00 00 89 4D FC 39 58 14 0F 8C`, one match.
+- **Signature (Windows):** `55 8B EC 51 A1 ? ? ? ? 53 BB 01 00 00 00 89 4D`, one match.
   A hook moves 9 bytes: `push ebp / mov ebp, esp / push ecx / mov eax, [imm32]`.
 - **Linux:** `server.so` (sha256 `ff9c09b4...`), `0x561b50`: the same function, cdecl with the rules on the
   stack. Found through the `read_stats` string (`0xd1b04b`) to the KeyValues handler `0x561c80`, which sets

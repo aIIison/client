@@ -1,7 +1,7 @@
 #pragma once
 
 #include "math_types.h"
-#include "tier1.h"
+#include "tier1/utl_containers.h"
 
 #include <cstddef>
 #include <cstdint>

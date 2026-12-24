@@ -165,8 +165,8 @@ it through `Client::game_state( )` or the `frame` event.
 whether that was Portal 2. Until it was, nothing of the game is looked up. Only Portal 2 ships (decisions log,
 2026-11-27).
 
-The header holds no signatures (#1795): they are declared with the game's classes in `source_sdk/`, or beside
-their patch, and aren't frozen. One that a system doesn't have makes whatever needs it stay off and say why.
+The header holds no signatures (#1795): they are declared with the game's classes in `source_sdk/`
+and aren't frozen. One that a system doesn't have makes whatever needs it stay off and say why.
 Every signature has a `docs/re/` note.
 
 ## `core/config.h`

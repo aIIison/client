@@ -1,78 +1,59 @@
 #pragma once
 
+#include "engine/net_channel.h"
 #include "function.h"
 #include "game_modules.h"
-#include "linux_build.h"
 #include "signature.h"
 #include "virtual.h"
 
 #include <array>
 #include <cstddef>
+#include <cstdint>
 
 // an online guest's connection as the server has it (docs/re/savestates_online.md).
 namespace p2sr::sdk {
 
 	// the server's CGameClient, one for each player.
-	class CGameClient {
-	public:
+	struct CGameClient {
 		union {
+			void* m_vmt;
+
 			// the client confirms the tick of a snapshot it got.
 			Virtual< bool( int tick ), 4, on_linux( 51 ) > UpdateAcknowledgedFramecount;
 		};
 
+		// its CBaseClient, which takes the connection's messages, starts here.
+		void* message_handler_vmt;
+
+		std::uint8_t m_unknown_008[ 0xd8 ];
+		CNetChan*    m_NetChannel;
+		std::uint8_t m_unknown_0e4[ 0x4 ];
+		std::int32_t acknowledged_tick;
+		std::int32_t acknowledged_tables_tick;  // the string table changes up to it are confirmed
+		std::uint8_t m_unknown_0f0[ 0x118 ];
+		std::int32_t m_nForceWaitForTick;  // the full update it waits for, 0 or less before that went out
+
+		// the client that takes a connection's messages.
+		static CGameClient* of( CBaseClient* handler ) noexcept {
+			auto* const base = reinterpret_cast< std::uint8_t* >( handler );
+			return handler ? reinterpret_cast< CGameClient* >( base - offsetof( CGameClient, message_handler_vmt ) )
+			               : nullptr;
+		}
+
 		// what must stand in that slot.
 		static inline Function< bool( CGameClient* client, int tick ) > own_UpdateAcknowledgedFramecount{
-		    engine, "55 8B EC 51 56 57 8B 7D 08 8B F1 3B BE E8 00 00 00 74 ? 8B 0D",
+		    engine, "55 8B EC 51 56 57 8B 7D 08 8B F1 3B",
 		    on_linux( "56 53 83 EC 14 8B 5C 24 20 8B 74 24 24 39 B3 E8 00 00 00 74 ? A1" ) };
 	};
-	static_assert( sizeof( CGameClient ) == 1, "nothing may stand before a Virtual" );
 
-	// where it is kept: byte offsets in the connection (CNetChan), then in the client.
-	struct online_guest_layout_t {
-		std::ptrdiff_t m_counters;  // the packet counters and reliable states, m_counter_bytes of them
-		std::size_t    m_counter_bytes;
-		std::ptrdiff_t m_stream_bits;       // bits of the reliable stream not sent yet
-		std::ptrdiff_t m_waiting_messages;  // reliable data waiting to be sent: messages, then files
-		std::ptrdiff_t m_waiting_files;
-		std::ptrdiff_t m_received_messages;  // reliable data arriving in parts: messages, then files
-		std::ptrdiff_t m_received_files;
-		std::ptrdiff_t m_sub_channels;  // the parts on their way
-		std::ptrdiff_t m_sub_channel_size;
-		std::ptrdiff_t m_sub_channel_count;
-		std::ptrdiff_t m_sub_channel_state;  // 0 when free
-		std::ptrdiff_t m_connect_time;       // double, the engine's time it connected at
+	static_assert( offsetof( CGameClient, message_handler_vmt ) == 0x4, "CGameClient ABI changed" );
+	static_assert( offsetof( CGameClient, m_NetChannel ) == 0xe0, "CGameClient ABI changed" );
+	static_assert( offsetof( CGameClient, acknowledged_tick ) == 0xe8, "CGameClient ABI changed" );
+	static_assert( offsetof( CGameClient, acknowledged_tables_tick ) == 0xec, "CGameClient ABI changed" );
+	static_assert( offsetof( CGameClient, m_nForceWaitForTick ) == 0x208, "CGameClient ABI changed" );
 
-		std::ptrdiff_t m_client_handler;  // the channel's message handler inside the client object
-		std::ptrdiff_t m_client_channel;
-		std::ptrdiff_t m_client_confirmed_tick;
-		std::ptrdiff_t m_client_tables_tick;  // the string table changes up to it are confirmed
-		std::ptrdiff_t m_client_full_update_tick;
-	};
-
-	// GCC has everything after the reliable stream 4 bytes earlier.
-	inline constexpr std::ptrdiff_t channel_shift{ os::linux_build ? 4 : 0 };
-
-	inline constexpr online_guest_layout_t online_guest_layout{
-	    0x8,                    // m_counters
-	    0x18,                   // m_counter_bytes
-	    0x2c,                   // m_stream_bits
-	    0xcc - channel_shift,   // m_waiting_messages
-	    0xe0 - channel_shift,   // m_waiting_files
-	    0x1f0 - channel_shift,  // m_received_messages
-	    0x320 - channel_shift,  // m_received_files
-	    0x348 - channel_shift,  // m_sub_channels
-	    0x1c,                   // m_sub_channel_size
-	    8,                      // m_sub_channel_count
-	    0x14,                   // m_sub_channel_state
-	    0xa8,                   // m_connect_time
-	    0x4,                    // m_client_handler
-	    0xe0,                   // m_client_channel
-	    0xe8,                   // m_client_confirmed_tick
-	    0xec,                   // m_client_tables_tick
-	    0x208,                  // m_client_full_update_tick
-	};
-
-	// the engine's code that shows each of these offsets. all that this OS has must be there before anything uses them.
+	// the engine's code that shows the offsets of CNetChan and CGameClient. all that this OS has must be there before
+	// anything uses them.
 	inline constexpr std::array< Signature, 9 > online_guest_checks{ {
 	    // a new connection's counters
 	    { engine, "C7 46 08 01 00 00 00 89 5E 0C 89 5E 10 89 5E 14 89 5E 18 89 9E",

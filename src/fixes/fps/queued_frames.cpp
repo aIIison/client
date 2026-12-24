@@ -1,6 +1,6 @@
 #include "queued_frames.h"
 
-#include "functor.h"
+#include "tier1/functor.h"
 #include "linux_build.h"
 
 #include <cstring>
@@ -450,9 +450,9 @@ namespace p2sr {
 
 		// a build that inlines the constructor has IMaterialSystem's own CreateRenderContext instead. that also begins
 		// its queue from the hardware context; the ring begins it again before recording into it.
-		sdk::CMatQueuedRenderContext* context =
-		    os::linux_build ? materials->CreateRenderContext( sdk::IMaterialSystem::queued_context_type )
-		                    : construct_context( materials );
+		sdk::CMatQueuedRenderContext* context = os::linux_build
+		                                            ? materials->CreateRenderContext( sdk::MATERIAL_QUEUED_CONTEXT )
+		                                            : construct_context( materials );
 		if( !context )
 			return false;
 

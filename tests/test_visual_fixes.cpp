@@ -411,12 +411,12 @@ namespace p2sr::tests {
 
 		// which shadow receivers are skipped, and when the view model is restored.
 		bool viewmodel_decisions_hold( ) {
-			if( !skips_shadow_receiver( sdk::ShadowReceiver_t::studio_model, "models/weapons/v_portalgun.mdl" ) ||
-			    skips_shadow_receiver( sdk::ShadowReceiver_t::brush_model, "models/weapons/v_portalgun.mdl" ) ||
-			    skips_shadow_receiver( sdk::ShadowReceiver_t::static_prop, "models/weapons/v_portalgun.mdl" ) ||
-			    skips_shadow_receiver( sdk::ShadowReceiver_t::studio_model, "models/props/metal_box.mdl" ) ||
-			    skips_shadow_receiver( sdk::ShadowReceiver_t::studio_model, "?" ) ||
-			    skips_shadow_receiver( sdk::ShadowReceiver_t::studio_model, nullptr ) )
+			if( !skips_shadow_receiver( sdk::SHADOW_RECEIVER_STUDIO_MODEL, "models/weapons/v_portalgun.mdl" ) ||
+			    skips_shadow_receiver( sdk::SHADOW_RECEIVER_BRUSH_MODEL, "models/weapons/v_portalgun.mdl" ) ||
+			    skips_shadow_receiver( sdk::SHADOW_RECEIVER_STATIC_PROP, "models/weapons/v_portalgun.mdl" ) ||
+			    skips_shadow_receiver( sdk::SHADOW_RECEIVER_STUDIO_MODEL, "models/props/metal_box.mdl" ) ||
+			    skips_shadow_receiver( sdk::SHADOW_RECEIVER_STUDIO_MODEL, "?" ) ||
+			    skips_shadow_receiver( sdk::SHADOW_RECEIVER_STUDIO_MODEL, nullptr ) )
 				return false;
 
 			if( !restores_view_model( true, 1, false ) || restores_view_model( false, 1, false ) ||

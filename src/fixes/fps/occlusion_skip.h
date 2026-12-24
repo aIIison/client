@@ -10,11 +10,6 @@
 
 namespace p2sr {
 
-	// the only call of ExtractOccludedRenderables, inside BuildRenderablesList: [1: ].
-	inline constexpr Signature extract_occluded_call{
-	    sdk::client, "8B 55 FC 52 56 50 8B CF [1: E8 ? ? ? ?] 8B 8D ? ? ? ? 8B 95",
-	    on_linux( "8B BD ? ? ? ? 57 56 50 53 [1: E8 ? ? ? ?] 83 C4 0C FF B5 ? ? ? ? FF 75 ? 57 56 50" ) };
-
 	// whether ExtractOccludedRenderables can return its input unchanged. the engine's occlusion system builds its
 	// edge list only from the world's func_occluder polygons, so with none every IsOccluded query is false.
 	bool occlusion_pass_redundant( const sdk::worldbrushdata_t* world_brush ) noexcept;

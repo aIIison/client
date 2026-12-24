@@ -1,6 +1,6 @@
 """The signatures as the client's source declares them (docs/style.md, "The game's functions in one place").
 
-scripts/check_signatures.py uses it.
+scripts/check_signatures.py and scripts/shorten_signatures.py use it.
 """
 import bisect
 import collections
@@ -28,6 +28,9 @@ class Signature:
         self.name, self.module, self.text = name, module, text
         self.source, self.line, self.is_class = source, line, is_class
         self.marks = {}   # number, 0 for [ ] -> (offset, size)
+        self.prologue = 0  # how many bytes stand before |
+        self.strings = None  # where its string literals start and end in the file, when only this system has them
+        self.bare = False    # a plain Signature, not a Function or a Global
         self.pattern = None
 
         if PATTERN_LIKE.fullmatch(text):
@@ -43,15 +46,17 @@ class Signature:
                 number, start = int(token[1] or 0), len(values)
             elif word == ']':
                 self.marks[number] = (start, len(values) - start)
-            elif not word.startswith('|'):
+            elif word.startswith('|'):
+                self.prologue = len(values)
+            else:
                 values.append(None if '?' in word else int(word, 16))
 
         return Pattern(values)
 
 
 def without_comments(text):
-    """The code with its comments blanked, on the same lines."""
-    return COMMENT.sub(lambda match: match[1] or '\n' * match[0].count('\n'), text)
+    """The code with its comments blanked, everything else where it was."""
+    return COMMENT.sub(lambda match: match[1] or re.sub(r'[^\n]', ' ', match[0]), text)
 
 
 def joined(strings):
@@ -117,7 +122,10 @@ def read_file(path, source, modules, system):
         line = text.count('\n', 0, match.start()) + 1
         if value:
             name = f'{scope}::{name}' if scope else name
-            found.append(Signature(name, match[2], value, relative, line, bool(match[3])))
+            signature = Signature(name, match[2], value, relative, line, bool(match[3]))
+            signature.strings = None if one_for_both else match.span(4 if system == 'windows' else 5)
+            signature.bare = text[:match.start()].endswith('Signature ')
+            found.append(signature)
 
     # code that is compared at a place the client already knows.
     loose = []

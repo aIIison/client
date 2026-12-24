@@ -164,18 +164,18 @@ REA `read_bytes`, evidence `ev_0a96df759129`) are `0x100014d0 0x10001520 0x10002
 - **Risks:** as above; fails closed. A second caller of slot 50 would also get the thread's sums,
   as it would get the stock ones.
 
-### mouse_taken_read, mouse_cleared_read
+### mouse_taken, mouse_cleared
 
 - **Module:** `client.dll` (Windows).
 - **Function:** the two calls of slot 50 whose result is dropped: at `0x10159adb` in `0x10159a70`,
   which takes the mouse (after a map load, and after a menu), and at `0x1015a0e7` in `0x1015a080`,
   which clears both players' sums while a level is left. Each function returns right after its call.
 - **Used by:** `RawMouse::GetRawMouseAccumulators` compares its return address with the end of each
-  call (24 bytes in). Such a read empties the sums as before, but isn't counted and doesn't go through
+  call (4 bytes in). Such a read empties the sums as before, but isn't counted and doesn't go through
   the count divider (#1645): what the hand did during a load would otherwise stay in the divider's
   carry and shift the map's first snap. Any other caller is divided. It is `ignore_next` on Linux, below.
-- **Signature (Windows):** `8B 0D ? ? ? ? 8B 11 8B 92 C8 00 00 00 8D 45 FC 50 8D 45 F8 50 FF D2 5E 5F 8B E5 5D C3`
-  and `8B 0D ? ? ? ? 8B 01 8B 80 C8 00 00 00 8D 55 FC 52 8D 55 F8 52 FF D0 5E 5F 8B E5 5D C3`.
+- **Signature (Windows):** `F8 50 FF D2 5E 5F 8B E5 5D C3`
+  and `F8 52 FF D0 5E 5F 8B E5 5D C3`.
 - **Signature (Linux):** none, not needed.
 - **Matches:** 1 each.
 - **How found:** the callers of slot 50 (`+0xc8`) through the input system pointer. The third one,

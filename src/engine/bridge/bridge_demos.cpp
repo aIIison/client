@@ -231,7 +231,7 @@ namespace p2sr {
 		bridge->m_demo_recorder_data.signon_state( state, recorder->IsRecording( ) );
 
 		// the full update a recording waited for: its first tick.
-		if( state == sdk::signon_state_full && bridge->m_demo_waiting && recorder->IsRecording( ) ) {
+		if( state == sdk::SIGNONSTATE_FULL && bridge->m_demo_waiting && recorder->IsRecording( ) ) {
 			bridge->m_demo_waiting = false;
 			bridge->m_events->dispatch( demo_start_event_t{ bridge->m_demo_name, bridge->recording_first_tick( ) } );
 		}

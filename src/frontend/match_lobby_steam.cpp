@@ -108,7 +108,7 @@ namespace p2sr {
 	}
 
 	void MatchLobby::disconnect_steam( ) {
-		if( ( m_invite_callback.m_nCallbackFlags & sdk::CCallbackBase::flag_registered ) == 0 )
+		if( ( m_invite_callback.m_nCallbackFlags & sdk::CCallbackBase::k_ECallbackFlagsRegistered ) == 0 )
 			return;
 
 		if( const auto unregister = &sdk::SteamAPI_UnregisterCallback )

@@ -286,7 +286,7 @@ namespace p2sr {
 		if( m_client->settings( ).m_menu_sounds.value( name, value ) )
 			return true;
 
-		const ConVar* variable = m_engine.find_variable( name );
+		const sdk::ConVar* variable = m_engine.find_variable( name );
 		if( !variable )
 			return false;
 
@@ -295,7 +295,7 @@ namespace p2sr {
 	}
 
 	bool GamePart::variable_text( const char* name, std::string& text ) const {
-		const ConVar* variable = m_engine.find_variable( name );
+		const sdk::ConVar* variable = m_engine.find_variable( name );
 		if( !variable )
 			return false;
 

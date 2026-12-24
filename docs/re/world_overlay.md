@@ -59,8 +59,8 @@ to DrawViewModels, and that call is where the overlay is drawn.
 - **Used by:** `src/engine/world/scene_depth.cpp: SceneDepth::install`, which patches the call to
   run the overlay's projection and queue its draw first, then calls the original (#408).
 - **Signature (Windows):**
-  `8B 82 90 00 00 00 8B CE FF D0 53 8B CE E8 ? ? ? ? 8A 4D 14 80 E1 01 0F B6 D1 52 53 8B CE E8 ? ? ? ? 8B CE E8 ? ? ? ? E8`
-  with the `E8` of the call to DrawViewModels at 31. Before it: the
+  `D1 52 53 8B CE E8 ? ? ? ?`
+  with the `E8` of the call to DrawViewModels at 5. Before it: the
   virtual call through `+0x90`, the call to the screen-space effects, and the bool built from
   the flags; after it, the call to post-processing.
 - **Signature (Linux):** `client.so` (#446):
@@ -130,7 +130,7 @@ to DrawViewModels, and that call is where the overlay is drawn.
     wrapper's `operator()` (`0x4d870`) calls the functor through a member function pointer
     stored as `0x11`: a virtual call at vtable offset `0x10`, slot 4. A Linux `CFunctor`'s
     vtable (`_ZTV15CMemberFunctor0…`, `0x11f914`) has AddRef, Release, two destructors and
-    then `operator()`. So `engine/functor.h` puts `RunAfterDestructors` in slot 4; it
+    then `operator()`. So `source_sdk/tier1/functor.h` puts `RunAfterDestructors` in slot 4; it
     forwards to `Run`, which stays in slot 3 for Windows.
 - **Status:** verified in game on Windows at 1280x720 with the test run's default video
   settings (whether their depth was multisampled wasn't checked). Split screen: see below.

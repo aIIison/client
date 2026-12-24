@@ -398,7 +398,7 @@ namespace p2sr::tests {
 			standing.m_player.m_grounded = true;
 			matcher.on_state( standing );
 			standing.m_tick             = 31;
-			standing.m_player.m_buttons = button_jump;
+			standing.m_player.m_buttons = sdk::IN_JUMP;
 			matcher.on_state( standing );
 
 			matcher.on_flags( 0, 41 );                       // cycle 4: moves to the next tick ending a cycle, 43

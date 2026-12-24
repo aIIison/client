@@ -147,32 +147,32 @@ namespace p2sr {
 
 		// the match session's cheat mark follows it (docs/re/coop.md);
 		// development-only and hidden, so the console couldn't set it back.
-		m_commands.remove_flags( "sv_cheats_flagged", cvar_flag_development_only | cvar_flag_hidden );
+		m_commands.remove_flags( "sv_cheats_flagged", sdk::FCVAR_DEVELOPMENTONLY | sdk::FCVAR_HIDDEN );
 		m_cheats_flagged = m_commands.find_variable( "sv_cheats_flagged" );
 
 		// the game's own challenge mode menu sets it; development-only and
 		// hidden, so the console couldn't. visible, the client's menu and
 		// test scripts start challenge mode the same way.
 		if( m_bonus_challenge )
-			m_commands.remove_flags( "sv_bonus_challenge", cvar_flag_development_only | cvar_flag_hidden );
+			m_commands.remove_flags( "sv_bonus_challenge", sdk::FCVAR_DEVELOPMENTONLY | sdk::FCVAR_HIDDEN );
 
 		// the coop lobby holds the game's own auto start while it hosts
 		// (frontend/match_lobby.h); development-only, so the console couldn't.
-		m_commands.remove_flags( "ui_lobby_noautostart", cvar_flag_development_only );
+		m_commands.remove_flags( "ui_lobby_noautostart", sdk::FCVAR_DEVELOPMENTONLY );
 
 		// the Video page's Portal gun field of view; development-only,
 		// so the console couldn't set it.
-		m_commands.remove_flags( "cl_viewmodelfov", cvar_flag_development_only );
+		m_commands.remove_flags( "cl_viewmodelfov", sdk::FCVAR_DEVELOPMENTONLY );
 
 		// Solo Co-op's Switch robot key (docs/re/coop.md); development-only,
 		// so the console couldn't. it stays a cheat: sv_cheats still decides.
-		m_commands.remove_flags( "in_forceuser", cvar_flag_development_only );
+		m_commands.remove_flags( "in_forceuser", sdk::FCVAR_DEVELOPMENTONLY );
 
 		// Slow walk's speeds (game_options/cvar_rows.h): cheats, so challenge mode
 		// refused them without sv_cheats. SAR, which the rules allow, frees them the
 		// same way; the rules still cap them at the game's 175 (run/rules.h).
 		for( const char* name : { "cl_forwardspeed", "cl_backspeed", "cl_sidespeed" } )
-			m_commands.remove_flags( name, cvar_flag_cheat | cvar_flag_development_only | cvar_flag_hidden );
+			m_commands.remove_flags( name, sdk::FCVAR_CHEAT | sdk::FCVAR_DEVELOPMENTONLY | sdk::FCVAR_HIDDEN );
 
 		m_force_user    = m_commands.find_variable( "in_forceuser" );
 		m_second_name   = m_commands.find_variable( "name2" );
@@ -190,7 +190,7 @@ namespace p2sr {
 	// set directly: SetValue's callback would write it into the player's registry. never put
 	// back: the game writes its config at quit, before the hooks come out.
 	void EngineBridge::turn_cloud_config_off( ) {
-		ConVar* cloud = m_commands.find_variable( "cl_cloud_settings" );
+		sdk::ConVar* cloud = m_commands.find_variable( "cl_cloud_settings" );
 		if( cloud && cloud->m_pParent ) {
 			cloud->m_pParent->m_nValue = 0;
 			cloud->m_pParent->m_fValue = 0.0f;

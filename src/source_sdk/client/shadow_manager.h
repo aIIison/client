@@ -4,18 +4,15 @@
 #include "game_modules.h"
 #include "global.h"
 #include "linux_build.h"
-#include "tier1.h"
+#include "tier1/utl_containers.h"
 #include "virtual.h"
 
 #include <cstddef>
 #include <cstdint>
 
-namespace p2sr {
-	struct ConVar;
-}
-
 namespace p2sr::sdk {
 
+	struct ConVar;
 	struct CViewSetup;
 	class IClientRenderable;
 	class IShadowMgr;
@@ -42,11 +39,14 @@ namespace p2sr::sdk {
 	static_assert( offsetof( ClientShadow_t, m_hTargetEntity ) == 0xa0, "ClientShadow_t ABI changed" );
 	static_assert( sizeof( ClientShadow_t ) == 0x114, "ClientShadow_t ABI changed" );
 
+	// the handle of no shadow.
+	inline constexpr std::uint16_t CLIENTSHADOW_INVALID_HANDLE{ 0xffff };
+
 	// what a shadow falls on.
-	enum class ShadowReceiver_t : int {
-		brush_model  = 0,
-		static_prop  = 1,
-		studio_model = 2,
+	enum ShadowReceiver_t : int {
+		SHADOW_RECEIVER_BRUSH_MODEL  = 0,
+		SHADOW_RECEIVER_STATIC_PROP  = 1,
+		SHADOW_RECEIVER_STUDIO_MODEL = 2,
 	};
 
 	// the client's CClientShadowMgr: its shadows by handle, and the depth textures flashlights draw into.
@@ -65,18 +65,32 @@ namespace p2sr::sdk {
 		static inline Function< int( CClientShadowMgr* manager, const CViewSetup* view, int maximum,
 		                             std::uint16_t* handles, int* high_priority_count ) >
 		    BuildActiveShadowDepthList{
-		        client, "53 8B DC 83 EC 08 83 E4 F0 83 C4 04 55 8B 6B 04 89 6C 24 04 8B EC B8 88 11 00 00",
+		        client, "53 8B DC 83 EC 08 83 E4 F0 83 C4 04 55 8B 6B 04 89 6C 24 04 8B EC B8 88 11",
 		        on_linux(
 		            "55 57 56 53 81 EC 98 11 00 00 8B 84 24 BC 11 00 00 8B 9C 24 B8 11 00 00 C7 00 00 00 00 00" ) };
 
-		// UpdateProjectedTexture's call that takes a light off the lists of the ones to update, from its first byte on.
+		// ComputeShadowDepthTextures: its call that picks a view's lights, and its search for a free depth slot, with
+		// the offset of the slots' count in the shadow manager.
+		static constexpr Signature build_active_call{
+		    client, "EC 00 00 00 00 [1: E8 ? ? ? ?] 8B 15",
+		    on_linux( "8D 85 ? ? ? ? 50 68 00 04 00 00 57 53 [1: E8 ? ? ? ?] 8B 95 ? ? ? ? 83 C4 20" ) };
+
+		static constexpr Signature depth_slot_search{
+		    client, "75 D8 8B 81 [1: ? ? 00 00]",
+		    on_linux( "8B 83 [1: ? ? 00 00] 83 C4 10 B9 00 00 00 00 80 BE 94 00 00 00 00 0F 44 8D ? ? ? ? 39 C1 7D ? "
+		              "8B 93 ? ? 00 00" ) };
+
 		using RemoveShadowFromDirtyList_t = void( CClientShadowMgr* manager, std::uint16_t handle );
-		static constexpr std::ptrdiff_t remove_shadow_from_dirty_list_call{ os::linux_build ? 0x4e : 0x75 };
+
+		// what takes a light off the lists of the ones to update, by UpdateProjectedTexture's call of it.
+		static Address RemoveShadowFromDirtyList( Address UpdateProjectedTexture ) noexcept {
+			return UpdateProjectedTexture.add( os::linux_build ? 0x4e : 0x75 ).call_target( );
+		}
 
 		// gives a shadow to what it touches (docs/re/viewmodel.md).
 		static inline Function< void( CClientShadowMgr* manager, std::uint16_t handle, IClientRenderable* renderable,
 		                              ShadowReceiver_t type ) >
-		    AddShadowToReceiver{ client, "55 8B EC 51 53 56 57 | 0F B7 7D 08 69 FF 14 01 00 00 03 79 2C",
+		    AddShadowToReceiver{ client, "55 8B EC 51 53 56 57 | 0F B7 7D",
 		                         on_linux( "55 89 E5 57 56 53 | 83 EC 44 8B 45 0C 8B 5D 08 8B 55 14 8B 75 10 89 45 C8 "
 		                                   "0F B7 C0 8B 7B 2C 89 45 D4 69 C0 14 01 00 00" ) };
 
@@ -91,12 +105,12 @@ namespace p2sr::sdk {
 
 	// the client's only one, from a call that is given it (docs/re/fixes.md).
 	inline Global< CClientShadowMgr > s_ClientShadowMgr{
-	    client, "50 57 53 B9 [? ? ? ?] E8 ? ? ? ? 5F 5B 5E 5D C3",
+	    client, "50 57 53 B9 [? ? ? ?] E8",
 	    on_linux( "89 F8 0F B6 F8 89 F0 0F B6 F0 57 56 68 [? ? ? ?] E8 ? ? ? ? 83 C4 10 5B 5E" ) };
 
 	// what the client's r_flashlightmodels reads its value from, by UpdateProjectedTexture's read of it.
 	inline Global< ConVar* > r_flashlightmodels_parent{
-	    client, "6A 00 68 ? ? ? ? FF 15 ? ? ? ? 8B 0D [? ? ? ?] 83 79 30 00 8D 86 A0 00 00 00",
+	    client, "[? ? ? ?] 83 79 30 00 8D 86",
 	    on_linux( "A1 [? ? ? ?] 8B 0D ? ? ? ? 8B 40 30 89 85 ? ? ? ? 8B 83 A0 00 00 00 83 F8 FF" ) };
 
 }

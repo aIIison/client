@@ -80,9 +80,7 @@ namespace p2sr::sdk {
 		// RenderView's call of DrawViewModels( view, draw ), right after the world and its entities and before the
 		// post-processing (docs/re/world_overlay.md).
 		static constexpr Signature draw_view_models_call{
-		    client,
-		    "8B 82 90 00 00 00 8B CE FF D0 53 8B CE E8 ? ? ? ? 8A 4D 14 80 E1 01 0F B6 D1 52 53 8B CE [1: E8 ? ? ? ?] "
-		    "8B CE E8 ? ? ? ? E8",
+		    client, "D1 52 53 8B CE [1: E8 ? ? ? ?]",
 		    on_linux(
 		        "8B 45 08 83 C4 10 8B 00 8B 80 94 00 00 00 3D ? ? ? ? 0F 85 ? ? ? ? E8 ? ? ? ? 83 EC 0C 50 E8 ? ? "
 		        "? ? 83 C4 10 83 EC 08 53 FF 75 08 E8 ? ? ? ? 8B 45 18 83 C4 0C 83 E0 01 50 53 FF 75 08 [1: E8 ? "
@@ -90,9 +88,7 @@ namespace p2sr::sdk {
 
 		// its table, by its Render, which is in slot 5 (docs/re/fixes.md).
 		static inline MethodTable< CViewRender > table{
-		    client,
-		    "55 8B EC 81 EC 70 01 00 00 53 56 57 8B F9 8B 0D ? ? ? ? 89 7D F4 FF 15 ? ? ? ? 33 F6 88 45 FB 84 C0 74 1A "
-		    "8B 0D ? ? ? ? 6A 04 56 68 ? ? ? ? 56 68",
+		    client, "55 8B EC 81 EC 70 01 00 00 53",
 		    on_linux( "55 89 E5 57 56 53 81 EC 9C 01 00 00 A1 ? ? ? ? 89 85 5C FE FF FF 85 C0 0F 85 ? ? ? ? C7 85 9C "
 		              "FE FF FF 00 00 00 00 8B 45 08" ),
 		    5 };

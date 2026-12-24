@@ -85,7 +85,7 @@ minute each. "Verified in game" below means the run printed the event or state d
   client's global variables pointer first (`mov eax, [gpGlobals]`) and reads its frame time.
 - **Used by:** `EngineBridge::install_client`: the tick and tick interval when the local
   server isn't running (a coop guest, demo playback).
-- **Signature (Windows):** `55 8B EC 83 EC 24 A1 ? ? ? ? F3 0F 10 40 10 53 56`,
+- **Signature (Windows):** `55 8B EC 83 EC 24 A1 ? ? ? ? F3`,
   The marked bytes, at 7, are the absolute address of the `CGlobalVarsBase*` global.
 - **Signature (Linux):** see [Linux](#linux) (#61).
 - **Matches:** 1 in `client.dll` (byte scan of the copy).
@@ -503,7 +503,7 @@ minute each. "Verified in game" below means the run printed the event or state d
   rather than hooked per vtable.
 - **Used by:** `EngineBridge::AcceptInput` fires `entity_input` before the original runs, and
   only when the event has listeners.
-- **Signature (Windows):** `55 8B EC A1 ? ? ? ? 81 EC 44 01 00 00 83 78 30 00 53 8B 5D 10 56 57 8B F1 0F 84`.
+- **Signature (Windows):** `55 8B EC A1 ? ? ? ? 81 EC 44`.
   The hook moves 8 bytes: `push ebp / mov ebp, esp / mov eax, [imm32]`. That's three whole
   instructions; the absolute operand stays valid when moved to the trampoline.
 - **Signature (Linux):** see [Linux](#linux) (#61).
@@ -539,7 +539,7 @@ minute each. "Verified in game" below means the run printed the event or state d
 - **Used by:** `EngineBridge::PlaceAfterShot` compares every player's portals-placed count
   before and after the original. When one went up, it fires
   `portal_placed( player, portal, position )`.
-- **Signature (Windows):** `55 8B EC 83 EC 0C 53 56 57 8B F1 8D 45 F4 50 8D 9E 3C 05 00 00 53 E8 ? ? ? ? 8B 86 48 05 00 00 83 C4 08 83 F8 04`.
+- **Signature (Windows):** `55 8B EC 83 EC 0C 53 56 57 8B F1 8D 45 F4`.
   The hook moves 7 bytes: `push ebp / mov ebp, esp / sub esp, 0xc / push ebx`.
 - **Fields:** found by name ([entity_fields.md](entity_fields.md)):
   - `m_bIsPortal2` (`0x504`): the byte the function pushes as `IncrementPortalsPlaced`'s
@@ -574,8 +574,8 @@ minute each. "Verified in game" below means the run printed the event or state d
   `curtime - last` to the float on every player think and never freezes it.
 - **Used by:** `PlaceAfterShot` (count) and the CM timer (`seconds_taken`,
   `CmTimerTracker`).
-- **Signature (Windows):** `55 8B EC 83 EC 54 A1 ? ? ? ? F3 0F 10 40 0C 56 8B F1 F3 0F 10 8E ? ? ? ? F3 0F 5C 86`.
-  The marked bytes, at 23, are the `movss xmm1, [esi+disp32]` displacement, `0x164c`.
+- **Signature (Windows):** `F1 F3 0F 10 8E ? ? ? ? F3 0F 5C`.
+  The marked bytes, at 5, are the `movss xmm1, [esi+disp32]` displacement, `0x164c`.
 - **Signature (Linux):** see [Linux](#linux) (#61).
 - **Matches:** 1 in `server.dll` (byte scan, then opened in REA).
 - **How found:** the stats HUD string `Portals Placed: %d\nSteps Taken: %d\nTime: %d:%d`
@@ -633,7 +633,8 @@ minute each. "Verified in game" below means the run printed the event or state d
   level. After the original, when it isn't the sad horn, is single-player and is in challenge
   mode, it calls `CmTimerTracker::finish`, which fires `cm_timer_stop finished=1` at that
   tick. In coop the finish comes from `ScoreboardTempUpdate` instead (coop.md, #103). The hook goes through the handler's one vtable slot (`Module::unique_slot`).
-- **Signature (Windows):** `55 8B EC 83 EC 0C 56 57 8B 7D 08 8B 07 8B 90 54 01 00 00 8B F1 8B CF FF D2 84 C0 0F 84 ? ? ? ? 80 BE ? ? ? ? 00`.
+- **Signature (Windows):** `55 8B EC 83 EC 0C 56 57 8B 7D 08 8B 07 8B 90 54 01 00 00 8B F1 8B CF FF D2 84 C0 0F 84 ? ? ?
+  ? 80 BE ? ? ? ?`.
   The marked bytes, at 35, are the `cmp byte [esi+disp32], 0` displacement, `0x4b2`.
 - **Signature (Linux):** see [Linux](#linux) (#61).
 - **Matches:** 1 in `server.dll` (byte scan, then opened in REA). The vtable slot was found
@@ -789,8 +790,8 @@ first and calls the function at the menu, since leaving a map ends the session
 - **Used by:** `src/engine/bridge/engine_bridge.cpp: EngineBridge::start_challenge_mode` (#85;
   found by `find_single_player_start`, `bridge_install.cpp`), which calls
   `InitiateSinglePlayerPlay( map, nullptr, "challenge" )` on the singleton. The main menu's Continue (`Client`) and `p2sr_challenge_mode <map>` use it.
-- **Signature (Windows):** `57 50 8D 8E ? ? ? ? E8 ? ? ? ? 50 E8 ? ? ? ? 8B C8 E8 ? ? ? ? 5B 5F 5E 8B E5 5D C3`.
-  The two marked `E8` calls, at 14 and 21, lead to them. The bridge requires both targets inside
+- **Signature (Windows):** `E8 ? ? ? ? 50 E8 ? ? ? ? 8B C8 E8 ? ? ? ? 5B`.
+  The two marked `E8` calls, at 6 and 13, lead to them. The bridge requires both targets inside
   `client.dll`.
 - **Signature (Linux):** `E8 ? ? ? ? 83 EC 0C 31 FF 89 44 24 18 55 E8 ? ? ? ? 83 C4 10 85 C0 75 ? 83 EC 0C 53 E8 ? ? ? ? 83 C4 10 56 57 50 FF 74 24 18 E8 ? ? ? ? 83 C4 10`,
   with the calls at 0 and 46 (#107); see [Linux](#linux).

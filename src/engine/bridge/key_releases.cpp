@@ -8,9 +8,8 @@ namespace p2sr {
 	namespace {
 		// a key's press or release, not a mouse move or an analog value.
 		bool of_key( const sdk::InputEvent_t& event ) noexcept {
-			return event.m_nType == sdk::InputEvent_t::button_pressed ||
-			       event.m_nType == sdk::InputEvent_t::button_double_clicked ||
-			       event.m_nType == sdk::InputEvent_t::button_released;
+			return event.m_nType == sdk::IE_ButtonPressed || event.m_nType == sdk::IE_ButtonDoubleClicked ||
+			       event.m_nType == sdk::IE_ButtonReleased;
 		}
 	}
 
@@ -68,7 +67,7 @@ namespace p2sr {
 
 			// a taken key's press and release become those of no key, before
 			// anything else (the game, the releases below) reads them.
-			const bool pressed = event.m_nType != sdk::InputEvent_t::button_released;
+			const bool pressed = event.m_nType != sdk::IE_ButtonReleased;
 			if( m_filter && m_filter( m_filter_context, event.m_nData, pressed ) )
 				event.m_nData = 0;
 

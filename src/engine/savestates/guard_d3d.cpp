@@ -3,6 +3,7 @@
 #include "guards.h"
 
 #include "abi.h"
+#include "d3d9/d3d9_methods.h"
 #include "game_modules.h"
 #include "module.h"
 #include "os.h"
@@ -11,6 +12,7 @@
 #include "pin_set.h"
 #include "return_address.h"
 #include "snapshot_memory.h"
+#include "vmt.h"
 
 #include <algorithm>
 #include <atomic>
@@ -23,53 +25,18 @@ namespace p2sr::savestates::guards::graphics {
 	// a load sets the counts to match (docs/re/savestates.md, "Guards").
 	namespace {
 
-		// the COM slots of IUnknown, IDirect3D9 and IDirect3DDevice9 in d3d9.h
-		// order (a public ABI DXVK implements too); every method is __stdcall
-		// with the object first.
-		constexpr std::size_t add_ref_slot{ 1 };
-		constexpr std::size_t release_slot{ 2 };
-		constexpr std::size_t create_device_slot{ 16 };
+		using release_fn_t = decltype( sdk::d3d9::Release )::function_fn_t;
 
-		enum device_slot_t : std::size_t {
-			reset_slot                          = 16,
-			create_texture_slot                 = 23,
-			create_volume_texture_slot          = 24,
-			create_cube_texture_slot            = 25,
-			create_vertex_buffer_slot           = 26,
-			create_index_buffer_slot            = 27,
-			create_render_target_slot           = 28,
-			create_depth_stencil_surface_slot   = 29,
-			create_offscreen_plain_surface_slot = 36,
-			create_state_block_slot             = 59,
-			end_state_block_slot                = 61,
-			create_vertex_declaration_slot      = 86,
-			create_vertex_shader_slot           = 91,
-			create_pixel_shader_slot            = 106,
-			create_query_slot                   = 118,
-		};
-
-		using u32_t    = unsigned long;
-		using ref_fn_t = u32_t( P2SR_STDCALL* )( void* object );
-
-		u32_t add_ref( void* object ) {
-			return ( *static_cast< ref_fn_t** >( object ) )[ add_ref_slot ]( object );
-		}
-
-		// through the hooked Release, so the registry sees a death.
-		u32_t release( void* object ) {
-			return ( *static_cast< ref_fn_t** >( object ) )[ release_slot ]( object );
-		}
-
-		bool           g_active{ };  // the engine's device is hooked
-		void*          g_device{ };
-		std::uintptr_t g_api_low{ };  // the shader API's image
-		std::uintptr_t g_api_high{ };
-		std::mutex     g_mutex;  // the registry and the class table's writers
+		bool              g_active{ };  // the engine's device is hooked
+		IDirect3DDevice9* g_device{ };
+		std::uintptr_t    g_api_low{ };  // the shader API's image
+		std::uintptr_t    g_api_high{ };
+		std::mutex        g_mutex;  // the registry and the class table's writers
 
 		// the engine's live objects: open addressing with linear probing,
 		// under g_mutex. mask: the savestates holding a reference.
 		struct object_t {
-			void*       m_object;
+			IUnknown*   m_object;
 			slot_mask_t m_mask;
 		};
 
@@ -86,7 +53,7 @@ namespace p2sr::savestates::guards::graphics {
 			                                   ( capacity - 1 ) );
 		}
 
-		void insert( void* object ) {
+		void insert( IUnknown* object ) {
 			std::size_t index = home( object );
 			while( g_table[ index ].m_object && g_table[ index ].m_object != object )
 				index = ( index + 1 ) & ( capacity - 1 );
@@ -206,17 +173,17 @@ namespace p2sr::savestates::guards::graphics {
 		// each object class's Release: the moment an object dies it leaves
 		// the registry. entries are published before their slot is patched.
 		struct class_t {
-			void**   m_vtable;
-			ref_fn_t m_release;
+			void**       m_vtable;
+			release_fn_t m_release;
 		};
 
 		constexpr std::size_t      max_classes{ 32 };
 		class_t                    g_classes[ max_classes ]{ };
 		std::atomic< std::size_t > g_class_count{ };
 
-		u32_t P2SR_STDCALL released( void* object ) {
-			void** const vtable   = *static_cast< void*** >( object );
-			ref_fn_t     original = nullptr;
+		ULONG P2SR_STDCALL released( IUnknown* object ) {
+			void** const vtable   = vmt_of( object );
+			release_fn_t original = nullptr;
 
 			const std::size_t count = g_class_count.load( std::memory_order_acquire );
 			for( std::size_t index = 0; index < count && !original; ++index )
@@ -227,7 +194,7 @@ namespace p2sr::savestates::guards::graphics {
 			if( !original )
 				return 1;
 
-			const u32_t references = original( object );
+			const ULONG references = original( object );
 			if( !references ) {
 				std::lock_guard< std::mutex > guard{ g_mutex };
 				erase( object );
@@ -239,28 +206,31 @@ namespace p2sr::savestates::guards::graphics {
 		// under g_mutex: hook the Release of object's class the first time
 		// one is seen. false when it can't be: such an object must not be
 		// tracked, its death would go unseen.
-		bool hook_class( void* object ) {
-			void** const      vtable = *static_cast< void*** >( object );
+		bool hook_class( IUnknown* object ) {
+			void** const      vtable = vmt_of( object );
+			void** const      entry  = sdk::d3d9::Release.entry( object );
 			const std::size_t count  = g_class_count.load( );
 			for( std::size_t index = 0; index < count; ++index )
 				if( g_classes[ index ].m_vtable == vtable )
 					return true;
 
-			if( count == max_classes || vtable[ release_slot ] == reinterpret_cast< void* >( &released ) )
+			if( count == max_classes || *entry == reinterpret_cast< void* >( &released ) )
 				return false;
 
-			g_classes[ count ] = class_t{ vtable, reinterpret_cast< ref_fn_t >( vtable[ release_slot ] ) };
+			g_classes[ count ] = class_t{ vtable, reinterpret_cast< release_fn_t >( *entry ) };
 			g_class_count.store( count + 1, std::memory_order_release );
 			void* original = nullptr;
 
-			return patch_slot( &vtable[ release_slot ], reinterpret_cast< void* >( &released ), &original );
+			return patch_slot( entry, reinterpret_cast< void* >( &released ), &original );
 		}
 
 		bool shader_api( const void* address ) noexcept {
 			return reinterpret_cast< std::uintptr_t >( address ) - g_api_low < g_api_high - g_api_low;
 		}
 
-		void track( void* device, const void* caller, void** out ) {
+		// out: where a method of the device put the object it made.
+		template < typename interface_t >
+		void track( IDirect3DDevice9* device, const void* caller, interface_t** out ) {
 			if( !out || !*out || device != g_device || !shader_api( caller ) )
 				return;
 
@@ -280,7 +250,7 @@ namespace p2sr::savestates::guards::graphics {
 
 			const std::size_t count = copy_entries( slot_bit( slot ), slot_bit( slot ) );
 			for( std::size_t index = 0; index < count; ++index )
-				release( g_work[ index ].m_object );
+				g_work[ index ].m_object->Release( );
 
 			g_pinned &= ~slot_bit( slot );
 			g_slots[ slot ].m_count = 0;
@@ -298,217 +268,201 @@ namespace p2sr::savestates::guards::graphics {
 		}
 
 		struct device_hooks_t {
-			using reset_fn_t   = long( P2SR_STDCALL* )( void*, void* );
-			using texture_fn_t = long( P2SR_STDCALL* )( void*, unsigned, unsigned, unsigned, u32_t, u32_t, u32_t,
-			                                            void**, void** );
-			using volume_fn_t  = long( P2SR_STDCALL* )( void*, unsigned, unsigned, unsigned, unsigned, u32_t, u32_t,
-                                                       u32_t, void**, void** );
-			using cube_fn_t   = long( P2SR_STDCALL* )( void*, unsigned, unsigned, u32_t, u32_t, u32_t, void**, void** );
-			using buffer_fn_t = long( P2SR_STDCALL* )( void*, unsigned, u32_t, u32_t, u32_t, void**, void** );
-			using surface_fn_t = long( P2SR_STDCALL* )( void*, unsigned, unsigned, u32_t, u32_t, u32_t, int, void**,
-			                                            void** );
-			using plain_fn_t   = long( P2SR_STDCALL* )( void*, unsigned, unsigned, u32_t, u32_t, void**, void** );
-			using typed_fn_t   = long( P2SR_STDCALL* )( void*, u32_t, void** );
-			using out_fn_t     = long( P2SR_STDCALL* )( void*, void** );
-			using code_fn_t    = long( P2SR_STDCALL* )( void*, const void*, void** );
+			static inline decltype( sdk::d3d9::Reset )::function_fn_t                       m_reset{ };
+			static inline decltype( sdk::d3d9::CreateTexture )::function_fn_t               m_texture{ };
+			static inline decltype( sdk::d3d9::CreateVolumeTexture )::function_fn_t         m_volume{ };
+			static inline decltype( sdk::d3d9::CreateCubeTexture )::function_fn_t           m_cube{ };
+			static inline decltype( sdk::d3d9::CreateVertexBuffer )::function_fn_t          m_vertex_buffer{ };
+			static inline decltype( sdk::d3d9::CreateIndexBuffer )::function_fn_t           m_index_buffer{ };
+			static inline decltype( sdk::d3d9::CreateRenderTarget )::function_fn_t          m_render_target{ };
+			static inline decltype( sdk::d3d9::CreateDepthStencilSurface )::function_fn_t   m_depth_stencil{ };
+			static inline decltype( sdk::d3d9::CreateOffscreenPlainSurface )::function_fn_t m_plain_surface{ };
+			static inline decltype( sdk::d3d9::CreateStateBlock )::function_fn_t            m_state_block{ };
+			static inline decltype( sdk::d3d9::EndStateBlock )::function_fn_t               m_end_state_block{ };
+			static inline decltype( sdk::d3d9::CreateVertexDeclaration )::function_fn_t     m_declaration{ };
+			static inline decltype( sdk::d3d9::CreateVertexShader )::function_fn_t          m_vertex_shader{ };
+			static inline decltype( sdk::d3d9::CreatePixelShader )::function_fn_t           m_pixel_shader{ };
+			static inline decltype( sdk::d3d9::CreateQuery )::function_fn_t                 m_query{ };
 
-			static inline reset_fn_t   m_reset{ };
-			static inline texture_fn_t m_texture{ };
-			static inline volume_fn_t  m_volume{ };
-			static inline cube_fn_t    m_cube{ };
-			static inline buffer_fn_t  m_vertex_buffer{ };
-			static inline buffer_fn_t  m_index_buffer{ };
-			static inline surface_fn_t m_render_target{ };
-			static inline surface_fn_t m_depth_stencil{ };
-			static inline plain_fn_t   m_plain_surface{ };
-			static inline typed_fn_t   m_state_block{ };
-			static inline out_fn_t     m_end_state_block{ };
-			static inline code_fn_t    m_declaration{ };
-			static inline code_fn_t    m_vertex_shader{ };
-			static inline code_fn_t    m_pixel_shader{ };
-			static inline typed_fn_t   m_query{ };
-
-			static long P2SR_STDCALL Reset( void* device, void* parameters ) {
+			static HRESULT P2SR_STDCALL Reset( IDirect3DDevice9* device, D3DPRESENT_PARAMETERS* parameters ) {
 				if( device == g_device )
 					drop_all( );
 
 				return m_reset( device, parameters );
 			}
 
-			static long P2SR_STDCALL CreateTexture( void* device, unsigned width, unsigned height, unsigned levels,
-			                                        u32_t usage, u32_t format, u32_t pool, void** out, void** shared ) {
-				const long result = m_texture( device, width, height, levels, usage, format, pool, out, shared );
-				if( result >= 0 )
+			static HRESULT P2SR_STDCALL CreateTexture( IDirect3DDevice9* device, UINT width, UINT height, UINT levels,
+			                                           DWORD usage, D3DFORMAT format, D3DPOOL pool,
+			                                           IDirect3DTexture9** out, HANDLE* shared ) {
+				const HRESULT result = m_texture( device, width, height, levels, usage, format, pool, out, shared );
+				if( SUCCEEDED( result ) )
 					track( device, P2SR_RETURN_ADDRESS( ), out );
 
 				return result;
 			}
 
-			static long P2SR_STDCALL CreateVolumeTexture( void* device, unsigned width, unsigned height, unsigned depth,
-			                                              unsigned levels, u32_t usage, u32_t format, u32_t pool,
-			                                              void** out, void** shared ) {
-				const long result = m_volume( device, width, height, depth, levels, usage, format, pool, out, shared );
-				if( result >= 0 )
+			static HRESULT P2SR_STDCALL CreateVolumeTexture(
+			    IDirect3DDevice9* device, UINT width, UINT height, UINT depth, UINT levels, DWORD usage,
+			    D3DFORMAT format, D3DPOOL pool, IDirect3DVolumeTexture9** out, HANDLE* shared ) {
+				const HRESULT result = m_volume( device, width, height, depth, levels, usage, format, pool, out,
+				                                 shared );
+				if( SUCCEEDED( result ) )
 					track( device, P2SR_RETURN_ADDRESS( ), out );
 
 				return result;
 			}
 
-			static long P2SR_STDCALL CreateCubeTexture( void* device, unsigned edge, unsigned levels, u32_t usage,
-			                                            u32_t format, u32_t pool, void** out, void** shared ) {
-				const long result = m_cube( device, edge, levels, usage, format, pool, out, shared );
-				if( result >= 0 )
+			static HRESULT P2SR_STDCALL CreateCubeTexture( IDirect3DDevice9* device, UINT edge, UINT levels,
+			                                               DWORD usage, D3DFORMAT format, D3DPOOL pool,
+			                                               IDirect3DCubeTexture9** out, HANDLE* shared ) {
+				const HRESULT result = m_cube( device, edge, levels, usage, format, pool, out, shared );
+				if( SUCCEEDED( result ) )
 					track( device, P2SR_RETURN_ADDRESS( ), out );
 
 				return result;
 			}
 
-			static long P2SR_STDCALL CreateVertexBuffer( void* device, unsigned length, u32_t usage, u32_t fvf,
-			                                             u32_t pool, void** out, void** shared ) {
-				const long result = m_vertex_buffer( device, length, usage, fvf, pool, out, shared );
-				if( result >= 0 )
+			static HRESULT P2SR_STDCALL CreateVertexBuffer( IDirect3DDevice9* device, UINT length, DWORD usage,
+			                                                DWORD fvf, D3DPOOL pool, IDirect3DVertexBuffer9** out,
+			                                                HANDLE* shared ) {
+				const HRESULT result = m_vertex_buffer( device, length, usage, fvf, pool, out, shared );
+				if( SUCCEEDED( result ) )
 					track( device, P2SR_RETURN_ADDRESS( ), out );
 
 				return result;
 			}
 
-			static long P2SR_STDCALL CreateIndexBuffer( void* device, unsigned length, u32_t usage, u32_t format,
-			                                            u32_t pool, void** out, void** shared ) {
-				const long result = m_index_buffer( device, length, usage, format, pool, out, shared );
-				if( result >= 0 )
+			static HRESULT P2SR_STDCALL CreateIndexBuffer( IDirect3DDevice9* device, UINT length, DWORD usage,
+			                                               D3DFORMAT format, D3DPOOL pool, IDirect3DIndexBuffer9** out,
+			                                               HANDLE* shared ) {
+				const HRESULT result = m_index_buffer( device, length, usage, format, pool, out, shared );
+				if( SUCCEEDED( result ) )
 					track( device, P2SR_RETURN_ADDRESS( ), out );
 
 				return result;
 			}
 
-			static long P2SR_STDCALL CreateRenderTarget( void* device, unsigned width, unsigned height, u32_t format,
-			                                             u32_t samples, u32_t quality, int lockable, void** out,
-			                                             void** shared ) {
-				const long result = m_render_target( device, width, height, format, samples, quality, lockable, out,
-				                                     shared );
-				if( result >= 0 )
+			static HRESULT P2SR_STDCALL CreateRenderTarget(
+			    IDirect3DDevice9* device, UINT width, UINT height, D3DFORMAT format, D3DMULTISAMPLE_TYPE samples,
+			    DWORD quality, BOOL lockable, IDirect3DSurface9** out, HANDLE* shared ) {
+				const HRESULT result = m_render_target( device, width, height, format, samples, quality, lockable, out,
+				                                        shared );
+				if( SUCCEEDED( result ) )
 					track( device, P2SR_RETURN_ADDRESS( ), out );
 
 				return result;
 			}
 
-			static long P2SR_STDCALL CreateDepthStencilSurface( void* device, unsigned width, unsigned height,
-			                                                    u32_t format, u32_t samples, u32_t quality, int discard,
-			                                                    void** out, void** shared ) {
-				const long result = m_depth_stencil( device, width, height, format, samples, quality, discard, out,
-				                                     shared );
-				if( result >= 0 )
+			static HRESULT P2SR_STDCALL CreateDepthStencilSurface(
+			    IDirect3DDevice9* device, UINT width, UINT height, D3DFORMAT format, D3DMULTISAMPLE_TYPE samples,
+			    DWORD quality, BOOL discard, IDirect3DSurface9** out, HANDLE* shared ) {
+				const HRESULT result = m_depth_stencil( device, width, height, format, samples, quality, discard, out,
+				                                        shared );
+				if( SUCCEEDED( result ) )
 					track( device, P2SR_RETURN_ADDRESS( ), out );
 
 				return result;
 			}
 
-			static long P2SR_STDCALL CreateOffscreenPlainSurface(
-			    void* device, unsigned width, unsigned height, u32_t format, u32_t pool, void** out, void** shared ) {
-				const long result = m_plain_surface( device, width, height, format, pool, out, shared );
-				if( result >= 0 )
+			static HRESULT P2SR_STDCALL CreateOffscreenPlainSurface( IDirect3DDevice9* device, UINT width, UINT height,
+			                                                         D3DFORMAT format, D3DPOOL pool,
+			                                                         IDirect3DSurface9** out, HANDLE* shared ) {
+				const HRESULT result = m_plain_surface( device, width, height, format, pool, out, shared );
+				if( SUCCEEDED( result ) )
 					track( device, P2SR_RETURN_ADDRESS( ), out );
 
 				return result;
 			}
 
-			static long P2SR_STDCALL CreateStateBlock( void* device, u32_t type, void** out ) {
-				const long result = m_state_block( device, type, out );
-				if( result >= 0 )
+			static HRESULT P2SR_STDCALL CreateStateBlock( IDirect3DDevice9* device, D3DSTATEBLOCKTYPE type,
+			                                              IDirect3DStateBlock9** out ) {
+				const HRESULT result = m_state_block( device, type, out );
+				if( SUCCEEDED( result ) )
 					track( device, P2SR_RETURN_ADDRESS( ), out );
 
 				return result;
 			}
 
-			static long P2SR_STDCALL EndStateBlock( void* device, void** out ) {
-				const long result = m_end_state_block( device, out );
-				if( result >= 0 )
+			static HRESULT P2SR_STDCALL EndStateBlock( IDirect3DDevice9* device, IDirect3DStateBlock9** out ) {
+				const HRESULT result = m_end_state_block( device, out );
+				if( SUCCEEDED( result ) )
 					track( device, P2SR_RETURN_ADDRESS( ), out );
 
 				return result;
 			}
 
-			static long P2SR_STDCALL CreateVertexDeclaration( void* device, const void* elements, void** out ) {
-				const long result = m_declaration( device, elements, out );
-				if( result >= 0 )
+			static HRESULT P2SR_STDCALL CreateVertexDeclaration(
+			    IDirect3DDevice9* device, const D3DVERTEXELEMENT9* elements, IDirect3DVertexDeclaration9** out ) {
+				const HRESULT result = m_declaration( device, elements, out );
+				if( SUCCEEDED( result ) )
 					track( device, P2SR_RETURN_ADDRESS( ), out );
 
 				return result;
 			}
 
-			static long P2SR_STDCALL CreateVertexShader( void* device, const void* code, void** out ) {
-				const long result = m_vertex_shader( device, code, out );
-				if( result >= 0 )
+			static HRESULT P2SR_STDCALL CreateVertexShader( IDirect3DDevice9* device, const DWORD* code,
+			                                                IDirect3DVertexShader9** out ) {
+				const HRESULT result = m_vertex_shader( device, code, out );
+				if( SUCCEEDED( result ) )
 					track( device, P2SR_RETURN_ADDRESS( ), out );
 
 				return result;
 			}
 
-			static long P2SR_STDCALL CreatePixelShader( void* device, const void* code, void** out ) {
-				const long result = m_pixel_shader( device, code, out );
-				if( result >= 0 )
+			static HRESULT P2SR_STDCALL CreatePixelShader( IDirect3DDevice9* device, const DWORD* code,
+			                                               IDirect3DPixelShader9** out ) {
+				const HRESULT result = m_pixel_shader( device, code, out );
+				if( SUCCEEDED( result ) )
 					track( device, P2SR_RETURN_ADDRESS( ), out );
 
 				return result;
 			}
 
 			// out is null for a support check.
-			static long P2SR_STDCALL CreateQuery( void* device, u32_t type, void** out ) {
-				const long result = m_query( device, type, out );
-				if( result >= 0 )
+			static HRESULT P2SR_STDCALL CreateQuery( IDirect3DDevice9* device, D3DQUERYTYPE type,
+			                                         IDirect3DQuery9** out ) {
+				const HRESULT result = m_query( device, type, out );
+				if( SUCCEEDED( result ) )
 					track( device, P2SR_RETURN_ADDRESS( ), out );
 
 				return result;
 			}
-		};
 
-		struct device_hook_t {
-			std::size_t m_slot;
-			void*       m_hook;
-			void**      m_original;
-		};
+			// takes one method over; original gets what its entry held.
+			template < typename method_t, typename function_fn_t = typename method_t::function_fn_t >
+			static bool take( method_t method, IDirect3DDevice9* device, function_fn_t ours, function_fn_t& original ) {
+				return patch_slot( method.entry( device ), reinterpret_cast< void* >( ours ),
+				                   reinterpret_cast< void** >( &original ) );
+			}
 
-		const device_hook_t device_hooks[]{
-		    { reset_slot, reinterpret_cast< void* >( &device_hooks_t::Reset ),
-		      reinterpret_cast< void** >( &device_hooks_t::m_reset ) },
-		    { create_texture_slot, reinterpret_cast< void* >( &device_hooks_t::CreateTexture ),
-		      reinterpret_cast< void** >( &device_hooks_t::m_texture ) },
-		    { create_volume_texture_slot, reinterpret_cast< void* >( &device_hooks_t::CreateVolumeTexture ),
-		      reinterpret_cast< void** >( &device_hooks_t::m_volume ) },
-		    { create_cube_texture_slot, reinterpret_cast< void* >( &device_hooks_t::CreateCubeTexture ),
-		      reinterpret_cast< void** >( &device_hooks_t::m_cube ) },
-		    { create_vertex_buffer_slot, reinterpret_cast< void* >( &device_hooks_t::CreateVertexBuffer ),
-		      reinterpret_cast< void** >( &device_hooks_t::m_vertex_buffer ) },
-		    { create_index_buffer_slot, reinterpret_cast< void* >( &device_hooks_t::CreateIndexBuffer ),
-		      reinterpret_cast< void** >( &device_hooks_t::m_index_buffer ) },
-		    { create_render_target_slot, reinterpret_cast< void* >( &device_hooks_t::CreateRenderTarget ),
-		      reinterpret_cast< void** >( &device_hooks_t::m_render_target ) },
-		    { create_depth_stencil_surface_slot,
-		      reinterpret_cast< void* >( &device_hooks_t::CreateDepthStencilSurface ),
-		      reinterpret_cast< void** >( &device_hooks_t::m_depth_stencil ) },
-		    { create_offscreen_plain_surface_slot,
-		      reinterpret_cast< void* >( &device_hooks_t::CreateOffscreenPlainSurface ),
-		      reinterpret_cast< void** >( &device_hooks_t::m_plain_surface ) },
-		    { create_state_block_slot, reinterpret_cast< void* >( &device_hooks_t::CreateStateBlock ),
-		      reinterpret_cast< void** >( &device_hooks_t::m_state_block ) },
-		    { end_state_block_slot, reinterpret_cast< void* >( &device_hooks_t::EndStateBlock ),
-		      reinterpret_cast< void** >( &device_hooks_t::m_end_state_block ) },
-		    { create_vertex_declaration_slot, reinterpret_cast< void* >( &device_hooks_t::CreateVertexDeclaration ),
-		      reinterpret_cast< void** >( &device_hooks_t::m_declaration ) },
-		    { create_vertex_shader_slot, reinterpret_cast< void* >( &device_hooks_t::CreateVertexShader ),
-		      reinterpret_cast< void** >( &device_hooks_t::m_vertex_shader ) },
-		    { create_pixel_shader_slot, reinterpret_cast< void* >( &device_hooks_t::CreatePixelShader ),
-		      reinterpret_cast< void** >( &device_hooks_t::m_pixel_shader ) },
-		    { create_query_slot, reinterpret_cast< void* >( &device_hooks_t::CreateQuery ),
-		      reinterpret_cast< void** >( &device_hooks_t::m_query ) },
+			// every method that makes an object, and Reset. false once one can't be.
+			static bool install( IDirect3DDevice9* device ) {
+				return take( sdk::d3d9::Reset, device, &Reset, m_reset ) &&
+				       take( sdk::d3d9::CreateTexture, device, &CreateTexture, m_texture ) &&
+				       take( sdk::d3d9::CreateVolumeTexture, device, &CreateVolumeTexture, m_volume ) &&
+				       take( sdk::d3d9::CreateCubeTexture, device, &CreateCubeTexture, m_cube ) &&
+				       take( sdk::d3d9::CreateVertexBuffer, device, &CreateVertexBuffer, m_vertex_buffer ) &&
+				       take( sdk::d3d9::CreateIndexBuffer, device, &CreateIndexBuffer, m_index_buffer ) &&
+				       take( sdk::d3d9::CreateRenderTarget, device, &CreateRenderTarget, m_render_target ) &&
+				       take( sdk::d3d9::CreateDepthStencilSurface, device, &CreateDepthStencilSurface,
+				             m_depth_stencil ) &&
+				       take( sdk::d3d9::CreateOffscreenPlainSurface, device, &CreateOffscreenPlainSurface,
+				             m_plain_surface ) &&
+				       take( sdk::d3d9::CreateStateBlock, device, &CreateStateBlock, m_state_block ) &&
+				       take( sdk::d3d9::EndStateBlock, device, &EndStateBlock, m_end_state_block ) &&
+				       take( sdk::d3d9::CreateVertexDeclaration, device, &CreateVertexDeclaration, m_declaration ) &&
+				       take( sdk::d3d9::CreateVertexShader, device, &CreateVertexShader, m_vertex_shader ) &&
+				       take( sdk::d3d9::CreatePixelShader, device, &CreatePixelShader, m_pixel_shader ) &&
+				       take( sdk::d3d9::CreateQuery, device, &CreateQuery, m_query );
+			}
 		};
 
 		void** g_device_vtable{ };
 		bool   g_device_failed{ };
 
 		// under g_mutex.
-		void engine_device( void* device ) {
-			void** const vtable = *static_cast< void*** >( device );
+		void engine_device( IDirect3DDevice9* device ) {
+			void** const vtable = vmt_of( device );
 			if( g_device_vtable && g_device_vtable != vtable ) {
 				// a device of another class: nothing is tracked any more.
 				g_active = false;
@@ -524,13 +478,7 @@ namespace p2sr::savestates::guards::graphics {
 				// hooks for the originals. the slots patched before a failure
 				// only track; nothing is held.
 				g_device_vtable = vtable;
-
-				for( const device_hook_t& hook : device_hooks ) {
-					if( !patch_slot( &vtable[ hook.m_slot ], hook.m_hook, hook.m_original ) ) {
-						g_device_failed = true;
-						break;
-					}
-				}
+				g_device_failed = !device_hooks_t::install( device );
 			}
 
 			g_active = !g_device_failed;
@@ -557,15 +505,13 @@ namespace p2sr::savestates::guards::graphics {
 			return false;
 		}
 
-		using create_device_fn_t = long( P2SR_STDCALL* )( void* d3d, unsigned adapter, u32_t type, void* window,
-		                                                  u32_t flags, void* parameters, void** out );
-		create_device_fn_t g_create_device{ };
-		void**             g_d3d_vtable{ };
+		decltype( sdk::d3d9::CreateDevice )::function_fn_t g_create_device{ };
+		void**                                             g_d3d_vtable{ };
 
-		long P2SR_STDCALL create_device( void* d3d, unsigned adapter, u32_t type, void* window, u32_t flags,
-		                                 void* parameters, void** out ) {
-			const long result = g_create_device( d3d, adapter, type, window, flags, parameters, out );
-			if( result >= 0 && out && *out && shader_api_on_stack( ) ) {
+		HRESULT P2SR_STDCALL CreateDevice( IDirect3D9* d3d, UINT adapter, D3DDEVTYPE type, HWND window, DWORD flags,
+		                                   D3DPRESENT_PARAMETERS* parameters, IDirect3DDevice9** out ) {
+			const HRESULT result = g_create_device( d3d, adapter, type, window, flags, parameters, out );
+			if( SUCCEEDED( result ) && out && *out && shader_api_on_stack( ) ) {
 				// the savestates' objects belong to the old device.
 				if( g_device )
 					drop_all( );
@@ -577,32 +523,32 @@ namespace p2sr::savestates::guards::graphics {
 			return result;
 		}
 
-		void created_d3d( void* d3d ) {
+		void created_d3d( IDirect3D9* d3d ) {
 			if( !d3d || g_d3d_vtable || !shader_api_on_stack( ) )
 				return;
 
-			void** const vtable = *static_cast< void*** >( d3d );
-			if( patch_slot( &vtable[ create_device_slot ], reinterpret_cast< void* >( &create_device ),
+			if( patch_slot( sdk::d3d9::CreateDevice.entry( d3d ), reinterpret_cast< void* >( &CreateDevice ),
 			                reinterpret_cast< void** >( &g_create_device ) ) )
-				g_d3d_vtable = vtable;
+				g_d3d_vtable = vmt_of( d3d );
 		}
 
 		// one hook per runtime that may be loaded: d3d9.dll and DXVK's.
-		using create9_fn_t = void*(P2SR_STDCALL*)( unsigned version );
 		constexpr std::size_t max_runtimes{ 2 };
 		function_hook_t       g_create9[ max_runtimes ];
 		std::size_t           g_runtimes{ };
 
 		template < std::size_t runtime >
-		void* P2SR_STDCALL direct3d_create9( unsigned version ) {
-			void* const d3d = reinterpret_cast< create9_fn_t >( g_create9[ runtime ].original( ) )( version );
+		IDirect3D9* P2SR_STDCALL Direct3DCreate9( UINT version ) {
+			const auto original =
+			    reinterpret_cast< sdk::d3d9::Direct3DCreate9_fn_t >( g_create9[ runtime ].original( ) );
+			IDirect3D9* const d3d = original( version );
 			created_d3d( d3d );
 
 			return d3d;
 		}
 
-		void* const create9_hooks[ max_runtimes ]{ reinterpret_cast< void* >( &direct3d_create9< 0 > ),
-		                                           reinterpret_cast< void* >( &direct3d_create9< 1 > ) };
+		void* const create9_hooks[ max_runtimes ]{ reinterpret_cast< void* >( &Direct3DCreate9< 0 > ),
+		                                           reinterpret_cast< void* >( &Direct3DCreate9< 1 > ) };
 
 	}
 
@@ -654,11 +600,11 @@ namespace p2sr::savestates::guards::graphics {
 			const object_t& entry = g_work[ index ];
 
 			// without the reference just taken and the other savestates'.
-			const long engine = static_cast< long >( add_ref( entry.m_object ) ) - 1 -
+			const long engine = static_cast< long >( entry.m_object->AddRef( ) ) - 1 -
 			                    static_cast< long >( slot_count( entry.m_mask ) );
 			if( engine <= 0 ) {
 				// only other savestates hold it.
-				release( entry.m_object );
+				entry.m_object->Release( );
 				continue;
 			}
 
@@ -691,15 +637,15 @@ namespace p2sr::savestates::guards::graphics {
 			const long wanted = saved_references( slot, entry.m_object ) +
 			                    static_cast< long >( slot_count( entry.m_mask ) );
 
-			long current = static_cast< long >( add_ref( entry.m_object ) ) - 1;
+			long current = static_cast< long >( entry.m_object->AddRef( ) ) - 1;
 			for( ; current < wanted; ++current )
-				add_ref( entry.m_object );
+				entry.m_object->AddRef( );
 
 			for( ; current > wanted; --current )
-				release( entry.m_object );
+				entry.m_object->Release( );
 
 			// the temporary reference: an object nothing holds dies here.
-			release( entry.m_object );
+			entry.m_object->Release( );
 		}
 	}
 

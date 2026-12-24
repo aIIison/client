@@ -583,11 +583,11 @@ namespace p2sr::sandbox {
 		// in Portal Carousel's first room, looking a little down and left (the readouts).
 		m_state.m_player.m_position = { -1243.52f + wobble * 0.1f, 418.06f, -127.97f };
 		m_state.m_player.m_angles   = { 12.48f, -97.31f + wobble * 0.05f, 0.0f };
-		m_state.m_player.m_buttons  = button_forward | button_move_right | button_attack;
+		m_state.m_player.m_buttons  = sdk::IN_FORWARD | sdk::IN_MOVERIGHT | sdk::IN_ATTACK;
 
 		// a scroll-wheel jump every one and a half seconds: one command,
 		// one frame, which the HUD keeps lit for hud_inputs_hold.
-		m_state.m_player.m_buttons_seen = m_state.m_player.m_buttons | ( m_frame % 90 == 0 ? button_jump : 0u );
+		m_state.m_player.m_buttons_seen = m_state.m_player.m_buttons | ( m_frame % 90 == 0 ? sdk::IN_JUMP : 0u );
 	}
 
 	// what happens to a demo's layout as its frames go by.

@@ -466,9 +466,9 @@ namespace p2sr::tests {
 			game               = { };
 			game.m_out         = { -184.6f, 0.0f, 0.0f };
 			replay_demo_t shot = turret_warehouse( 1200, 1300 );
-			press( shot, 1279, button_attack );
+			press( shot, 1279, sdk::IN_ATTACK );
 			replay_demo_t use = turret_warehouse( 1200, 1300 );
-			press( use, 1279, button_use );
+			press( use, 1279, sdk::IN_USE );
 
 			const bool shoots = !free( shot, 1200 ), uses = free( use, 1200 );
 			if( !( open && wall && hole_in && ground && hole && moving && far && shoots && uses ) )

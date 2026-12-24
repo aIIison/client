@@ -22,12 +22,7 @@ namespace p2sr::os {
 		constexpr std::uint32_t header_size{ 16 };
 		constexpr std::uint32_t header_size_wow64{ 24 };
 
-		// RAWMOUSE and where its fields are.
-		constexpr std::uint32_t mouse_size{ 24 };
-		constexpr std::size_t   button_flags_offset{ 4 };
-		constexpr std::size_t   button_data_offset{ 6 };
-		constexpr std::size_t   x_offset{ 12 };
-		constexpr std::size_t   y_offset{ 16 };
+		constexpr std::uint32_t mouse_size{ 24 };  // RAWMOUSE
 
 		// RAWMOUSE's usButtonFlags.
 		constexpr std::uint16_t left_down{ 0x0001 };
@@ -84,12 +79,10 @@ namespace p2sr::os {
 
 				const std::uint8_t* mouse = data + offset + header_size;
 				raw_mouse_record_t  record{ };
-				std::memcpy( &record.m_button_flags, mouse + raw_input::button_flags_offset,
-				             sizeof( record.m_button_flags ) );
-				std::memcpy( &record.m_button_data, mouse + raw_input::button_data_offset,
-				             sizeof( record.m_button_data ) );
-				std::memcpy( &record.m_x, mouse + raw_input::x_offset, sizeof( record.m_x ) );
-				std::memcpy( &record.m_y, mouse + raw_input::y_offset, sizeof( record.m_y ) );
+				std::memcpy( &record.m_button_flags, mouse + 4, sizeof( record.m_button_flags ) );
+				std::memcpy( &record.m_button_data, mouse + 6, sizeof( record.m_button_data ) );
+				std::memcpy( &record.m_x, mouse + 12, sizeof( record.m_x ) );
+				std::memcpy( &record.m_y, mouse + 16, sizeof( record.m_y ) );
 				visit( record );
 			}
 

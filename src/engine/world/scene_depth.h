@@ -1,7 +1,7 @@
 #pragma once
 
 #include "client/view.h"
-#include "functor.h"
+#include "tier1/functor.h"
 #include "module.h"
 #include "screen_lines.h"
 #include "typed_hook.h"

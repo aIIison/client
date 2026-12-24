@@ -313,9 +313,9 @@ namespace p2sr::tests {
 
 		// the game's speed variables: at half speed, without cheats.
 		struct speed_t {
-			char   m_no_cheats[ 2 ]{ "0" };
-			ConVar m_timescale{ { "", "", 0 }, nullptr, nullptr, nullptr, nullptr, 0, 0.5f, 0 };
-			ConVar m_cheats{ { "", "", 0 }, nullptr, nullptr, nullptr, nullptr, 0, 0.0f, 0 };
+			char        m_no_cheats[ 2 ]{ "0" };
+			sdk::ConVar m_timescale{ { "", "", 0 }, nullptr, nullptr, nullptr, nullptr, 0, 0.5f, 0 };
+			sdk::ConVar m_cheats{ { "", "", 0 }, nullptr, nullptr, nullptr, nullptr, 0, 0.0f, 0 };
 
 			speed_t( ) {
 				m_cheats.m_pszString = m_no_cheats;

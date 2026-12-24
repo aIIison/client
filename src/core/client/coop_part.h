@@ -18,7 +18,9 @@
 
 namespace p2sr {
 
-	struct ConVar;
+	namespace sdk {
+		struct ConVar;
+	}
 
 	// coop: the lobby and match session, the link to a partner's client, the
 	// recorded partner, Solo Co-op and the chat.
@@ -57,13 +59,13 @@ namespace p2sr {
 		coop_lobby::coop_progress_t coop_progress( ) const;
 
 		// coop_part.cpp: what Switch robot and the partner view ask of the client.
-		bool          in_splitscreen_level( ) const;
-		bool          level_loads( ) const;
-		bool          solo_category_chosen( ) const;
-		const ConVar* server_cheats( ) const;
-		bool          cheats_on( ) const;
-		void          release_held_buttons( );
-		bool          demo_plays( ) const;
+		bool               in_splitscreen_level( ) const;
+		bool               level_loads( ) const;
+		bool               solo_category_chosen( ) const;
+		const sdk::ConVar* server_cheats( ) const;
+		bool               cheats_on( ) const;
+		void               release_held_buttons( );
+		bool               demo_plays( ) const;
 
 		// coop_part.cpp: what the link asks of the client, and what comes over it.
 		coop::link_sources_t   link_sources( ) const;

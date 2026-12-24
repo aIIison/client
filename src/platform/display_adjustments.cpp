@@ -3,7 +3,6 @@
 #include "console.h"
 #include "d3d9_util.h"
 #include "monitor_gamma_shader.h"
-#include "vmt.h"
 #include "x86.h"
 
 #include <cmath>
@@ -14,10 +13,6 @@ namespace p2sr {
 	namespace {
 		constexpr float neutral_monitor_gamma{ 2.2f };
 		constexpr float gamma_epsilon{ 0.001f };
-
-		// IDirect3DDevice9::SetViewport, the same slot on both OSes (d3d9.h's
-		// order; docs/re/display_adjustments.md).
-		constexpr std::size_t set_viewport_slot{ 47 };
 
 		// below this a view is one of the engine's own small viewports, never a scaled scene.
 		constexpr DWORD min_scaled_side{ 16 };
@@ -160,7 +155,7 @@ namespace p2sr {
 		                &IntensityCommand );
 
 		// it only changes how the picture is drawn. remove( ) restores the flag.
-		m_commands.remove_flags( "mat_viewportscale", cvar_flag_cheat );
+		m_commands.remove_flags( "mat_viewportscale", sdk::FCVAR_CHEAT );
 		m_installed = true;
 
 		return true;
@@ -179,8 +174,8 @@ namespace p2sr {
 			m_windowed.store( parameters.Windowed != FALSE, std::memory_order_relaxed );
 
 		// published before the slot changes, so a hooked call never finds it unset.
-		void** const set_viewport = vmt_slot( device, set_viewport_slot );
-		if( set_viewport && *set_viewport != reinterpret_cast< void* >( &SetViewport ) )
+		void** const set_viewport = sdk::d3d9::SetViewport.entry( device );
+		if( *set_viewport != reinterpret_cast< void* >( &SetViewport ) )
 			m_original_set_viewport.store( reinterpret_cast< set_viewport_fn_t >( *set_viewport ),
 			                               std::memory_order_release );
 
@@ -198,7 +193,7 @@ namespace p2sr {
 
 	void DisplayAdjustments::find_viewport_commit( const portal2_modules_t& modules ) {
 		// without the two branches the hidden slot's 0-size viewport reaches the device, where SetViewport clamps it.
-		const found_signature_t commit = viewport_commit_skip.find( modules.m_shader_api );
+		const found_signature_t commit = sdk::viewport_commit_skip.find( modules.m_shader_api );
 		if( viewport_commit_patch( commit, m_viewport_commit_expected, m_viewport_commit_patched ) )
 			m_viewport_commit_address = commit.m_address.as< void* >( );
 	}
@@ -338,7 +333,7 @@ namespace p2sr {
 
 	bool DisplayAdjustments::apply_viewport_scale( IDirect3DDevice9* device, const viewport_scale_t& view ) {
 		// read once: remove( ) may clear it on another thread.
-		const ConVar* scale = m_viewport_scale;
+		const sdk::ConVar* scale = m_viewport_scale;
 		if( !scale || !viewport_scale_active( scale->GetFloat( ) ) )
 			return false;
 
@@ -526,7 +521,7 @@ namespace p2sr {
 			return next( device, viewport );
 
 		// read once: remove( ) may clear it on another thread.
-		const ConVar* setting = instance->m_viewport_scale;
+		const sdk::ConVar* setting = instance->m_viewport_scale;
 		if( !setting )
 			return next( device, viewport );
 

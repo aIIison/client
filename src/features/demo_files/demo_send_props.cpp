@@ -12,20 +12,22 @@ namespace p2sr::demos {
 			const std::uint32_t flags = prop.m_flags;
 
 			// is it packed in a way of its own?
-			if( flags & flag_coord )
+			if( flags & sdk::SPROP_COORD )
 				return bits.read_coord( );
 
-			if( flags & ( flag_coord_mp | flag_coord_mp_low | flag_coord_mp_int ) )
-				return bits.read_coord_mp( ( flags & flag_coord_mp_int ) != 0, ( flags & flag_coord_mp_low ) != 0 );
+			if( flags & ( sdk::SPROP_COORD_MP | sdk::SPROP_COORD_MP_LOWPRECISION | sdk::SPROP_COORD_MP_INTEGRAL ) )
+				return bits.read_coord_mp( ( flags & sdk::SPROP_COORD_MP_INTEGRAL ) != 0,
+				                           ( flags & sdk::SPROP_COORD_MP_LOWPRECISION ) != 0 );
 
-			if( flags & flag_no_scale )
+			if( flags & sdk::SPROP_NOSCALE )
 				return bits.read_float( );
 
-			if( flags & flag_normal )
+			if( flags & sdk::SPROP_NORMAL )
 				return bits.read_normal( );
 
 			if( cell_coded( prop ) )
-				return bits.read_cell( prop.m_bits, ( flags & flag_cell_int ) != 0, ( flags & flag_cell_low ) != 0 );
+				return bits.read_cell( prop.m_bits, ( flags & sdk::SPROP_CELL_COORD_INTEGRAL ) != 0,
+				                       ( flags & sdk::SPROP_CELL_COORD_LOWPRECISION ) != 0 );
 
 			// else it is a step between its lowest and highest value.
 			const std::uint32_t value = bits.read( prop.m_bits );
@@ -40,7 +42,7 @@ namespace p2sr::demos {
 			value.m_y = read_float_prop( bits, prop );
 
 			// a unit vector only sends z's sign.
-			if( prop.m_flags & flag_normal )
+			if( prop.m_flags & sdk::SPROP_NORMAL )
 				value.m_z = bits.read_normal_z( value.m_x, value.m_y );
 			else
 				value.m_z = read_float_prop( bits, prop );
@@ -107,35 +109,35 @@ namespace p2sr::demos {
 
 	bool read_prop( message_bits_t& bits, const send_prop_t& prop, prop_value_t& value ) noexcept {
 		switch( prop.m_type ) {
-		case prop_int:
-			if( prop.m_flags & flag_unsigned )
+		case sdk::DPT_Int:
+			if( prop.m_flags & sdk::SPROP_UNSIGNED )
 				value.m_integer = bits.read( prop.m_bits );
 			else
 				value.m_integer = bits.read_signed( prop.m_bits );
 
 			return true;
 
-		case prop_float:
+		case sdk::DPT_Float:
 			value.m_float = read_float_prop( bits, prop );
 			return true;
 
-		case prop_vector:
+		case sdk::DPT_Vector:
 			read_vector_prop( bits, prop, value.m_vector );
 			return true;
 
-		case prop_vector_xy:
+		case sdk::DPT_VectorXY:
 			value.m_vector.m_x = read_float_prop( bits, prop );
 			value.m_vector.m_y = read_float_prop( bits, prop );
 			return true;
 
-		case prop_string:
+		case sdk::DPT_String:
 			read_string_prop( bits, value );
 			return true;
 
-		case prop_array:
+		case sdk::DPT_Array:
 			return read_array_prop( bits, prop );
 
-		case prop_int64:
+		case sdk::DPT_Int64:
 			value.m_integer = read_long_prop( bits, prop );
 			return true;
 
@@ -160,7 +162,8 @@ namespace p2sr::demos {
 	}
 
 	bool cell_coded( const send_prop_t& prop ) noexcept {
-		return ( prop.m_flags & ( flag_cell | flag_cell_low | flag_cell_int ) ) != 0;
+		return ( prop.m_flags &
+		         ( sdk::SPROP_CELL_COORD | sdk::SPROP_CELL_COORD_LOWPRECISION | sdk::SPROP_CELL_COORD_INTEGRAL ) ) != 0;
 	}
 
 	std::int32_t handle_index( const prop_value_t& value ) noexcept {

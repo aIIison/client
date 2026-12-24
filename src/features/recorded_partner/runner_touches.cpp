@@ -678,7 +678,7 @@ namespace p2sr::recorded_partner {
 
 				touch_t one  = make_touch( scan, thing_kind_t::object, taken.m_tick, taken.m_tick );
 				one.m_entity = taken.m_entity;
-				one.m_made   = press_act( scan.m_demo, button_use, made );
+				one.m_made   = press_act( scan.m_demo, sdk::IN_USE, made );
 				one.m_end    = moved_away( scan.m_demo, taken.m_tick, one.m_place );
 				add( scan, one );
 			}

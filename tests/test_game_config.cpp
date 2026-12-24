@@ -13,7 +13,7 @@
 namespace p2sr::tests {
 	namespace {
 		struct fake_cvar_t {
-			ConVar      m_variable{ { "", "", 0 }, nullptr, nullptr, nullptr, nullptr, 0, 0.0f, 0 };
+			sdk::ConVar m_variable{ { "", "", 0 }, nullptr, nullptr, nullptr, nullptr, 0, 0.0f, 0 };
 			std::string m_text;
 
 			void set( const char* text ) {
@@ -25,12 +25,12 @@ namespace p2sr::tests {
 		// a game in miniature for GameConfig: two archived cvars and one that isn't, the binds, the writer's
 		// command, which records what the file would get, and an engine that runs lines at once.
 		struct fake_game_t {
-			static inline fake_cvar_t cvars[ 3 ];
-			static inline std::string binds[ 4 ];
-			static inline std::string written;  // the last file: the archived cvars, a space after each
-			static inline int         writes{ };
-			static inline ConCommand* writer{ };
-			static inline std::string folder;
+			static inline fake_cvar_t      cvars[ 3 ];
+			static inline std::string      binds[ 4 ];
+			static inline std::string      written;  // the last file: the archived cvars, a space after each
+			static inline int              writes{ };
+			static inline sdk::ConCommand* writer{ };
+			static inline std::string      folder;
 
 			static void write( const sdk::CCommand& ) {
 				++writes;
@@ -114,16 +114,16 @@ namespace p2sr::tests {
 			// the cvars, linked as the engine's list.
 			constexpr const char* names[]{ "sensitivity", "name2", "fps_max" };
 			for( std::size_t index = 0; index < 3; ++index ) {
-				ConVar& variable   = game_t::cvars[ index ].m_variable;
-				variable.m_pszName = names[ index ];
-				variable.m_nFlags  = index < 2 ? 1 << 7 : 0;
-				variable.m_pParent = &variable;
-				variable.m_pNext   = index < 2 ? &game_t::cvars[ index + 1 ].m_variable : nullptr;
+				sdk::ConVar& variable = game_t::cvars[ index ].m_variable;
+				variable.m_pszName    = names[ index ];
+				variable.m_nFlags     = index < 2 ? 1 << 7 : 0;
+				variable.m_pParent    = &variable;
+				variable.m_pNext      = index < 2 ? &game_t::cvars[ index + 1 ].m_variable : nullptr;
 				game_t::cvars[ index ].set( "1" );
 			}
 
-			void*      command_vmt[ 1 ]{ };
-			ConCommand writer{ "host_writeconfig", "", &game_t::write };
+			void*           command_vmt[ 1 ]{ };
+			sdk::ConCommand writer{ "host_writeconfig", "", &game_t::write };
 			writer.m_vmt   = command_vmt;
 			game_t::writer = &writer;
 			game_t::writes = 0;
@@ -133,9 +133,9 @@ namespace p2sr::tests {
 			void*       cvar_object[ 32 ]{ cvar_table };
 			auto* const cvar = reinterpret_cast< sdk::ICvar* >( &cvar_object );
 
-			*( &cvar->FindCommandBase ).m_slot = reinterpret_cast< void* >( &game_t::find );
-			*( &cvar->FindVar ).m_slot         = reinterpret_cast< void* >( &game_t::find );
-			cvar_object[ sdk::ICvar::command_list_offset / sizeof( void* ) ] = &game_t::cvars[ 0 ].m_variable;
+			*( &cvar->FindCommandBase ).m_slot    = reinterpret_cast< void* >( &game_t::find );
+			*( &cvar->FindVar ).m_slot            = reinterpret_cast< void* >( &game_t::find );
+			cvar_object[ 0x30 / sizeof( void* ) ] = &game_t::cvars[ 0 ].m_variable;
 
 			std::vector< void* > engine_table( 256 );
 			void**               engine_object = engine_table.data( );

@@ -220,7 +220,7 @@ namespace p2sr::tests {
 			    put_bits( body, at, 0, 1 );
 			put_bits( body, at, 1, 1 ), put_bits( body, at, forward_bits, 32 );
 			put_bits( body, at, 0, 1 ), put_bits( body, at, 0, 1 ), put_bits( body, at, 1, 1 ),
-			    put_bits( body, at, made == 561 || made == 562 ? button_attack : 0u, 32 );
+			    put_bits( body, at, made == 561 || made == 562 ? sdk::IN_ATTACK : 0u, 32 );
 			add_frame( demo, 5, tick );
 			add_int( demo, tick );
 			add_int( demo, static_cast< std::int32_t >( body.size( ) ) );

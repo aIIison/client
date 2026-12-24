@@ -387,7 +387,7 @@ namespace p2sr::tests {
 
 			demos::demo_usercmd_t use{ };
 			use.m_tick              = 640;
-			use.m_command.m_buttons = button_use;
+			use.m_command.m_buttons = sdk::IN_USE;
 			demo.m_commands         = { { }, use };
 			demo.m_gates            = { gate( "lever_a-knob", gate_kind_t::mover, 643, 700, { 60.0f, 0.0f, 60.0f } ),
 			                            gate( "lever_b-knob", gate_kind_t::mover, 650, 705, { 900.0f, 0.0f, 0.0f } ) };

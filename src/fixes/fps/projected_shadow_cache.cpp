@@ -12,22 +12,8 @@ namespace p2sr {
 	ProjectedShadowCache* ProjectedShadowCache::m_instance{ };
 
 	namespace {
-		// ComputeShadowDepthTextures: its call that picks a view's lights, and its search for a free depth slot, with
-		// the offset of the slots' count in the shadow manager.
-		constexpr Signature build_active_call{
-		    sdk::client,
-		    "8D 4D EC 51 8D 95 88 F6 FF FF 52 68 00 04 00 00 50 8B CE C7 45 EC 00 00 00 00 [1: E8 ? ? ? ?] 8B 15",
-		    on_linux( "8D 85 ? ? ? ? 50 68 00 04 00 00 57 53 [1: E8 ? ? ? ?] 8B 95 ? ? ? ? 83 C4 20" ) };
-		constexpr Signature depth_slot_search{
-		    sdk::client, "23 75 D8 8B 81 [1: ? ? 00 00] 3B F0 7D 21 8B 91 ? ? 00 00 80 3C 32 00 75 10 8B 91 ? ? 00 00",
-		    on_linux( "8B 83 [1: ? ? 00 00] 83 C4 10 B9 00 00 00 00 80 BE 94 00 00 00 00 0F 44 8D ? ? ? ? 39 C1 7D ? "
-		              "8B 93 ? ? 00 00" ) };
-
-		// Source's handle of no shadow.
-		constexpr std::uint16_t invalid_shadow{ 0xffff };
-
 		// the r_flashlightmodels value UpdateProjectedTexture reads.
-		int flashlight_models_value( ConVar* const* parent ) noexcept {
+		int flashlight_models_value( sdk::ConVar* const* parent ) noexcept {
 			return parent && *parent ? ( *parent )->m_nValue : 0;
 		}
 	}
@@ -65,15 +51,14 @@ namespace p2sr {
 		// UpdateProjectedTexture's second direct call removes the handle from both dirty trees and must never be
 		// skipped.
 		const Address update_projected = ( &manager->UpdateProjectedTexture ).function( );
-		const Address remove_dirty =
-		    update_projected.add( sdk::CClientShadowMgr::remove_shadow_from_dirty_list_call ).call_target( );
+		const Address remove_dirty     = sdk::CClientShadowMgr::RemoveShadowFromDirtyList( update_projected );
 
 		m_remove_dirty = remove_dirty.as< decltype( m_remove_dirty ) >( );
 		if( !m_remove_dirty )
 			return false;
 
 		// does ComputeShadowDepthTextures' call go to the selection of lights we know?
-		const marked_code_t build_active = build_active_call.find( ).mark( 1 );
+		const marked_code_t build_active = sdk::CClientShadowMgr::build_active_call.find( ).mark( 1 );
 		const auto          selection    = &sdk::CClientShadowMgr::BuildActiveShadowDepthList;
 		if( !selection || build_active.lead( ) != selection.m_address )
 			return false;
@@ -114,7 +99,8 @@ namespace p2sr {
 
 		// optional: is the depth slots' count where we have it? if not, only the stable depth order is off.
 		constexpr std::size_t slot_count_offset = offsetof( sdk::CClientShadowMgr, m_DepthTextureCache.m_Size );
-		m_depth_capacity_known = depth_slot_search.find( ).mark( 1 ).value< std::uint32_t >( ) == slot_count_offset;
+		m_depth_capacity_known = sdk::CClientShadowMgr::depth_slot_search.find( ).mark( 1 ).value< std::uint32_t >( ) ==
+		                         slot_count_offset;
 
 		return true;
 	}
@@ -168,13 +154,13 @@ namespace p2sr {
 
 		// drop the previous generation before any OnDataChanged handler can replace a player with its goo-death
 		// ragdoll.
-		if( cache && stage == sdk::frame_net_update_start )
+		if( cache && stage == sdk::FRAME_NET_UPDATE_START )
 			cache->invalidate( );
 
 		m_FrameStageNotify.original( client, stage );
 
 		// drop what was built while the packet was being applied: rendering starts from the final entities only.
-		if( cache && stage == sdk::frame_net_update_end )
+		if( cache && stage == sdk::FRAME_NET_UPDATE_END )
 			cache->invalidate( );
 	}
 
@@ -275,7 +261,7 @@ namespace p2sr {
 	void ProjectedShadowCache::UpdateProjectedTexture( sdk::CClientShadowMgr* manager, std::uint16_t handle,
 	                                                   bool force ) {
 		ProjectedShadowCache* cache = m_instance;
-		if( !cache || handle == invalid_shadow || !manager->m_Shadows ) {
+		if( !cache || handle == sdk::CLIENTSHADOW_INVALID_HANDLE || !manager->m_Shadows ) {
 			m_UpdateProjectedTexture.original( manager, handle, force );
 			return;
 		}

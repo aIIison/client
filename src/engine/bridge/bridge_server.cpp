@@ -13,7 +13,7 @@ namespace p2sr {
 		// cvars can't be read.
 		constexpr float default_move_speed{ 175.0f };
 
-		float normalised_move( float move, const ConVar* speed ) noexcept {
+		float normalised_move( float move, const sdk::ConVar* speed ) noexcept {
 			const float maximum = speed && speed->GetFloat( ) > 0.0f ? speed->GetFloat( ) : default_move_speed;
 			return std::clamp( move / maximum, -1.0f, 1.0f );
 		}
@@ -100,8 +100,8 @@ namespace p2sr {
 			player.m_buttons            = command.buttons;
 			player.m_forward_move       = normalised_move( command.forwardmove, m_forward_speed );
 			player.m_side_move          = normalised_move( command.sidemove, m_side_speed );
-			player.m_grounded           = ( flags & sdk::entity_flag_on_ground ) != 0;
-			player.m_ducked             = ( flags & sdk::entity_flag_ducking ) != 0;
+			player.m_grounded           = ( flags & sdk::FL_ONGROUND ) != 0;
+			player.m_ducked             = ( flags & sdk::FL_DUCKING ) != 0;
 			player.m_known              = true;
 
 			// several ticks can run in one frame; each one's last command counts.
@@ -148,10 +148,10 @@ namespace p2sr {
 		EngineBridge* bridge = active( );
 		const bool    named  = bridge && map && bridge->m_challenge_map[ 0 ];
 		if( named && std::strcmp( map, bridge->m_challenge_map ) == 0 ) {
-			if( ConVar* variable = bridge->m_commands.find_variable( "sv_bonus_challenge" ) ) {
-				ConVar* value   = variable->m_pParent ? variable->m_pParent : variable;
-				value->m_nValue = bridge->m_challenge_at_init ? 1 : 0;
-				value->m_fValue = bridge->m_challenge_at_init ? 1.0f : 0.0f;
+			if( sdk::ConVar* variable = bridge->m_commands.find_variable( "sv_bonus_challenge" ) ) {
+				sdk::ConVar* value = variable->m_pParent ? variable->m_pParent : variable;
+				value->m_nValue    = bridge->m_challenge_at_init ? 1 : 0;
+				value->m_fValue    = bridge->m_challenge_at_init ? 1.0f : 0.0f;
 			}
 		}
 

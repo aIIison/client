@@ -8,21 +8,21 @@
 namespace p2sr::sdk {
 
 	// the public SDK's fieldtype_t values a variant_t can carry (datamap.h).
-	enum class fieldtype_t : std::int32_t {
-		void_type      = 0,
-		float_type     = 1,
-		string_type    = 2,
-		vector_type    = 3,
-		integer_type   = 5,
-		boolean_type   = 6,
-		short_type     = 7,
-		character_type = 8,
-		color32_type   = 9,
-		embedded_type  = 10,
-		ehandle_type   = 13,
-		position_type  = 15,
-		time_type      = 16,
-		tick_type      = 17,
+	enum fieldtype_t : std::int32_t {
+		FIELD_VOID            = 0,
+		FIELD_FLOAT           = 1,
+		FIELD_STRING          = 2,
+		FIELD_VECTOR          = 3,
+		FIELD_INTEGER         = 5,
+		FIELD_BOOLEAN         = 6,
+		FIELD_SHORT           = 7,
+		FIELD_CHARACTER       = 8,
+		FIELD_COLOR32         = 9,
+		FIELD_EMBEDDED        = 10,
+		FIELD_EHANDLE         = 13,
+		FIELD_POSITION_VECTOR = 15,
+		FIELD_TIME            = 16,
+		FIELD_TICK            = 17,
 	};
 
 	// variant_t, the value an entity input carries: a 12-byte union, an entity handle and the field type (the public

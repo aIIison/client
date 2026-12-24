@@ -28,7 +28,7 @@ a string, as on Windows.
   `+0x10c`) says no; it never reads `this`.
 - **Used by:** `src/fixes/coop/hide_coop_score.cpp: HideCoopScore::install` (#335). The fix replaces
   the function's one vtable slot (`Module::unique_slot`) and answers no while the row is on.
-- **Signature (Windows):** `8B 0D ? ? ? ? 85 C9 74 28 8B 01 8B 90 84 00 00 00 FF D2 84 C0 74 1A 8B 0D ? ? ? ? 8B 01 8B 90 0C 01 00 00 FF D2 84 C0 75 06 B8 01 00 00 00 C3 33 C0 C3`,
+- **Signature (Windows):** `8B 0D ? ? ? ? 85 C9 74 28 8B 01 8B 90 84`,
   the whole function; the wildcards are the two globals.
 - **Signature (Linux):** `client.so` `0xd29eb0` (#347):
   `A1 ? ? ? ? 85 C0 74 3F 83 EC 18 8B 10 50 FF 92 88 00 00 00 83 C4 10 84 C0 75 0C 31 C0 83 C4 0C C3 8D B6 00 00 00 00 A1 ? ? ? ? 83 EC 0C 8B 10 50 FF 92 10 01 00 00 83 C4 10 83 F0 01 83 C4 0C C3 8D 74 26 00 90 31 C0 C3 8D 74 26 00 90 53 83 EC 20`
@@ -84,7 +84,7 @@ a string, as on Windows.
 - **Used by:** `src/fixes/coop/hide_sar_chat.cpp: HideSarChat::install` (#335). The fix replaces the
   handler's one vtable slot (`Module::unique_slot`), reads the text from a copy of the
   `bf_read`'s state and skips the original for SAR's lines.
-- **Signature (Windows):** `55 8B EC 81 EC 04 0F 00 00 53 56 8B 75 08 89 4D FC 8B 4E 14 57 83 F9 08 7C 60`,
+- **Signature (Windows):** `55 8B EC 81 EC 04 0F`,
   from the first byte to the first test of the bits left (esi holds the `bf_read`).
 - **Signature (Linux):** `client.so` `0xb294f0` (#347):
   `55 57 56 53 81 EC 1C 1B 00 00 8B 9C 24 34 1B 00 00 8B 43 14 8B 53 10 83 F8 07 89 54 24 04 0F 8F ? ? ? ? 8B 73 1C 8B 4B 18`.

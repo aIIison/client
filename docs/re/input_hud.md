@@ -48,7 +48,7 @@ frame snapshot hands over as `m_buttons_seen` and then clears.
 - **Used by:** `EngineBridge::ProcessUsercmds` (`src/engine/bridge/bridge_server.cpp`) ORs the
   batch's buttons (`batch_buttons`, `src/engine/bridge/bridge_logic.cpp`) into the player's
   `m_buttons_seen[ ]` before the original runs, #145.
-- **Signature (Windows):** `55 8B EC 83 EC 10 53 56 8B D9 8B 83 ? ? ? ? 57 50 8D 8B ? ? ? ? E8 ? ? ? ? 8B 93 ? ? ? ? 8D 0C C0 8B 45 10 8D 34 8A 8D 48 FF`.
+- **Signature (Windows):** `55 8B EC 83 EC 10 53 56 8B D9 8B 83`.
   The command context field offsets (`0xc4c`, `0xc40`) and the call are wildcards.
   The hook moves 6 bytes: `push ebp / mov ebp, esp / sub esp, 0x10`. These are
   three whole instructions with no relative operand.

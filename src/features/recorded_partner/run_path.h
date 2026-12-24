@@ -153,7 +153,7 @@ namespace p2sr::recorded_partner {
 	// -- a recorded command --
 
 	// the buttons of a shot or use.
-	inline constexpr std::uint32_t fire_buttons{ button_attack | button_attack2 | button_use };
+	inline constexpr std::uint32_t fire_buttons{ sdk::IN_ATTACK | sdk::IN_ATTACK2 | sdk::IN_USE };
 
 	// a recorded command presses attack, attack2 or use, which the one before
 	// it (null for none) didn't hold.

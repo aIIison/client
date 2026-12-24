@@ -16,16 +16,16 @@ namespace p2sr {
 
 		// the game's completion function of the command named name; null for a variable, and for a command without one
 		// or with a callback interface in its place.
-		ConCommand::FnCommandCompletionCallback completion_of( sdk::ICvar* cvar, const char* name ) {
+		sdk::ConCommand::FnCommandCompletionCallback completion_of( sdk::ICvar* cvar, const char* name ) {
 			if( cvar->FindVar( name ) )
 				return nullptr;
 
-			const auto* command = static_cast< const ConCommand* >( cvar->FindCommandBase( name ) );
+			const auto* command = static_cast< const sdk::ConCommand* >( cvar->FindCommandBase( name ) );
 			if( !command )
 				return nullptr;
 
-			const bool completes          = ( command->m_callback_flags & ConCommand::has_completion ) != 0;
-			const bool interface_callback = ( command->m_callback_flags & ConCommand::callback_interface ) != 0;
+			const bool completes          = command->m_bHasCompletionCallback;
+			const bool interface_callback = command->m_bUsingCommandCallbackInterface;
 
 			return completes && !interface_callback ? command->m_fnCompletionCallback : nullptr;
 		}
@@ -96,7 +96,7 @@ namespace p2sr {
 			return false;
 
 		// the list is linked. max_commands ends it if it is damaged.
-		const ConCommandBase* command = cvar->m_pConCommandList( );
+		const sdk::ConCommandBase* command = cvar->m_pConCommandList( );
 
 		for( std::size_t count = 0; command && count < max_commands; ++count, command = command->m_pNext ) {
 			const char* name = command->m_pszName;
@@ -134,17 +134,17 @@ namespace p2sr {
 		if( length == 0 || !blank( line[ length ] ) )
 			return false;
 
-		const ConCommand::FnCommandCompletionCallback completion = completion_of( cvar, name );
+		const sdk::ConCommand::FnCommandCompletionCallback completion = completion_of( cvar, name );
 		if( !completion )
 			return false;
 
 		// what it suggests; a line it filled to the end gets a terminator.
-		char      lines[ ConCommand::completion_max_items ][ ConCommand::completion_item_length ]{ };
+		char      lines[ sdk::COMMAND_COMPLETION_MAXITEMS ][ sdk::COMMAND_COMPLETION_ITEM_LENGTH ]{ };
 		const int count = completion( line, lines );
 
-		for( int index = 0; index < count && index < ConCommand::completion_max_items; ++index ) {
-			char( &suggested )[ ConCommand::completion_item_length ] = lines[ index ];
-			suggested[ ConCommand::completion_item_length - 1 ]      = '\0';
+		for( int index = 0; index < count && index < sdk::COMMAND_COMPLETION_MAXITEMS; ++index ) {
+			char( &suggested )[ sdk::COMMAND_COMPLETION_ITEM_LENGTH ] = lines[ index ];
+			suggested[ sdk::COMMAND_COMPLETION_ITEM_LENGTH - 1 ]      = '\0';
 
 			if( suggested[ 0 ] )
 				visit( context, suggested );

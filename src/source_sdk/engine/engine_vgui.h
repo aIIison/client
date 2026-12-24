@@ -14,7 +14,7 @@ namespace p2sr::sdk {
 		static constexpr const char* version{ "VEngineVGui001" };
 
 		// the public SDK's VGuiPanel_t: the panel every other one is below.
-		static constexpr int panel_root{ 0 };
+		static constexpr int PANEL_ROOT{ 0 };
 
 		union {
 			Virtual< VPANEL( int type ), 1, on_linux( 2 ) > GetPanel;

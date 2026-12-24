@@ -63,9 +63,13 @@ namespace p2sr::sdk::end_frame {
 	using in_main_thread_t                    = Free< bool( ) >;
 	inline constexpr operand_t in_main_thread = operand( { 0x0b, 0x15 }, { 0x0d, 0xe8 } );
 
-	// VProf's profile, and where it says that it is on. GCC names that itself.
-	inline constexpr operand_t      vprof = operand( { 0x2d, 0x0d }, { 0x41, 0xa1 } );
-	inline constexpr std::ptrdiff_t vprof_enabled_offset{ os::linux_build ? 0 : 0x100c };
+	// VProf's profile.
+	inline constexpr operand_t vprof = operand( { 0x2d, 0x0d }, { 0x41, 0xa1 } );
+
+	// where it says that it is on. GCC names that itself.
+	inline const int* vprof_enabled( Address end_frame ) noexcept {
+		return vprof.imported( end_frame ).add( os::linux_build ? 0 : 0x100c ).as< const int* >( );
+	}
 
 	// the variables that point to mat_queue_mode, to the shader API and to vstdlib's thread pool. the pool's is where
 	// MSVC adds the job, and where GCC waits for one.

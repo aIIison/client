@@ -376,40 +376,22 @@ namespace p2sr::tests {
 
 		// a savestate waits while the channel has anything reliable on its way, wherever the engine keeps it.
 		bool test_nothing_reliable_waits( ) {
-			struct channel_t {
-				std::int32_t m_stream;
-				std::int32_t m_waiting[ 2 ];
-				std::int32_t m_received[ 2 ];
-				std::int32_t m_parts[ 8 ][ 3 ];
-			};
-
-			// the channel's fields laid out as the engine's.
-			sdk::online_guest_layout_t layout{ };
-			layout.m_stream_bits       = offsetof( channel_t, m_stream );
-			layout.m_waiting_messages  = offsetof( channel_t, m_waiting );
-			layout.m_waiting_files     = layout.m_waiting_messages + 4;
-			layout.m_received_messages = offsetof( channel_t, m_received );
-			layout.m_received_files    = layout.m_received_messages + 4;
-			layout.m_sub_channels      = offsetof( channel_t, m_parts );
-			layout.m_sub_channel_size  = sizeof( channel_t::m_parts[ 0 ] );
-			layout.m_sub_channel_count = 8;
-			layout.m_sub_channel_state = 8;
-
-			channel_t channel{ };
+			sdk::CNetChan channel{ };
 
 			// a free part keeps what it carried last.
-			channel.m_parts[ 7 ][ 0 ] = 4;
+			channel.subchannels[ 7 ].m_unknown_00[ 0 ] = 4;
 
-			if( !nothing_reliable_waits( &channel, layout ) )
+			if( !nothing_reliable_waits( channel ) )
 				return false;
 
 			// anything on its way, in any of these fields, means waiting.
 			for( std::int32_t* const field :
-			     { &channel.m_stream, &channel.m_waiting[ 0 ], &channel.m_waiting[ 1 ], &channel.m_received[ 0 ],
-			       &channel.m_received[ 1 ], &channel.m_parts[ 0 ][ 2 ], &channel.m_parts[ 7 ][ 2 ] } ) {
+			     { &channel.reliable_bits, &channel.waiting_messages, &channel.waiting_files,
+			       &channel.received_messages, &channel.received_files, &channel.subchannels[ 0 ].state,
+			       &channel.subchannels[ 7 ].state } ) {
 				*field = 1;
 
-				if( nothing_reliable_waits( &channel, layout ) )
+				if( nothing_reliable_waits( channel ) )
 					return false;
 
 				*field = 0;

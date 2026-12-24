@@ -3,7 +3,7 @@
 #include <cstddef>
 #include <cstdint>
 
-namespace p2sr {
+namespace p2sr::sdk {
 
 	// tier1 CUtlLinkedList< T, unsigned short > header in build 23973718.
 	struct CUtlLinkedList {

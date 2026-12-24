@@ -512,9 +512,9 @@ namespace p2sr::tests {
 			using state_t                = sdk::CClientState;
 			const found_signature_t code = find_recorded( sdk::GetBaseLocalClient.signature( ), acks );
 
-			return code.mark( 1 ).value< std::int32_t >( ) == state_t::command_ack_offset &&
-			       code.mark( 2 ).value< std::int32_t >( ) == state_t::last_command_ack_offset &&
-			       code.mark( 3 ).value< std::int32_t >( ) == state_t::server_tick_offset;
+			return code.mark( 1 ).value< std::uint32_t >( ) == offsetof( state_t, command_ack ) &&
+			       code.mark( 2 ).value< std::uint32_t >( ) == offsetof( state_t, last_command_ack ) &&
+			       code.mark( 3 ).value< std::uint32_t >( ) == offsetof( state_t, m_nServerTick );
 		}
 
 		// server.dll and engine.dll.

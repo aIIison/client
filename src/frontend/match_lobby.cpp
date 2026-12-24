@@ -55,12 +55,12 @@ namespace p2sr {
 		// the game's KeyValues symbols, for sdk::key_symbols_t. a new one gives both of its forms.
 		std::int32_t game_symbol( void* context, const char* name, bool create, std::int32_t& case_sensitive ) {
 			auto* keys     = static_cast< sdk::IKeyValuesSystem* >( context );
-			case_sensitive = sdk::key_symbols_t::invalid_symbol;
+			case_sensitive = sdk::INVALID_KEY_SYMBOL;
 
 			if( !create )
 				return keys->GetSymbolForString( name, false );
 
-			std::int32_t case_insensitive = sdk::key_symbols_t::invalid_symbol;
+			std::int32_t case_insensitive = sdk::INVALID_KEY_SYMBOL;
 			case_sensitive                = keys->GetSymbolForStringCaseSensitive( case_insensitive, name, true );
 
 			return case_insensitive;

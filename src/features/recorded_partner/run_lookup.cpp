@@ -150,7 +150,7 @@ namespace p2sr::recorded_partner {
 	// -- the partner's presses and shots --
 
 	std::uint32_t shot_button( std::int32_t portal ) noexcept {
-		return portal == 2 ? button_attack2 : button_attack;
+		return portal == 2 ? sdk::IN_ATTACK2 : sdk::IN_ATTACK;
 	}
 
 	std::int32_t press_act( const replay_demo_t& demo, std::uint32_t button, std::int32_t tick ) noexcept {

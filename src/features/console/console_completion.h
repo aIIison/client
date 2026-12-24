@@ -1,5 +1,7 @@
 #pragma once
 
+#include "tier1/convar.h"
+
 #include <cstddef>
 #include <cstdint>
 #include <string>
@@ -8,9 +10,9 @@
 // what the console completes: which part of a line, with which names, and what can follow them. plain data, so the
 // unit tests drive all of it.
 namespace p2sr::console {
-	// FCVAR_* flags that keep a command out of the completion list, as the stock console's: hidden ones
+	// the flags that keep a command out of the completion list, as the stock console's: hidden ones
 	// and those only development builds have.
-	inline constexpr int hidden_flags{ ( 1 << 1 ) | ( 1 << 4 ) };
+	inline constexpr int hidden_flags{ sdk::FCVAR_DEVELOPMENTONLY | sdk::FCVAR_HIDDEN };
 
 	struct command_entry_t {
 		std::string m_name;

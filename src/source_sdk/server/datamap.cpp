@@ -43,7 +43,7 @@ namespace p2sr::sdk {
 
 		while( const char* dot = std::strchr( name, '.' ) ) {
 			const typedescription_t* embedded = find_field( map, name, static_cast< std::size_t >( dot - name ),
-			                                                fieldtype_t::embedded_type );
+			                                                FIELD_EMBEDDED );
 			if( !embedded )
 				return -1;
 

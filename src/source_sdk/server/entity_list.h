@@ -14,9 +14,9 @@ namespace p2sr::sdk {
 
 	// the server's entity list (the public SDK's entitylist_base.h; docs/re/server_fixes.md). an entity handle
 	// is a slot in its low 16 bits, and that slot's serial number above them.
-	inline constexpr std::int32_t  entity_slot_count{ 0x2000 };
-	inline constexpr std::uint32_t entity_handle_slot_mask{ 0xffff };
-	inline constexpr std::uint32_t invalid_entity_handle{ 0xffffffffu };
+	inline constexpr std::int32_t  NUM_ENT_ENTRIES{ 0x2000 };
+	inline constexpr std::uint32_t ENT_ENTRY_MASK{ 0xffff };
+	inline constexpr std::uint32_t INVALID_EHANDLE_INDEX{ 0xffffffffu };
 
 	struct CEntInfo {
 		CBaseEntity* m_pEntity;
@@ -29,12 +29,12 @@ namespace p2sr::sdk {
 
 	struct CBaseEntityList {
 		void*    m_vmt;
-		CEntInfo m_EntPtrArray[ entity_slot_count ];
+		CEntInfo m_EntPtrArray[ NUM_ENT_ENTRIES ];
 
 		// the entity behind a handle; null for a stale or no handle.
 		CBaseEntity* LookupEntity( std::uint32_t handle ) const noexcept {
-			const std::uint32_t slot = handle & entity_handle_slot_mask;
-			if( handle == invalid_entity_handle || slot >= entity_slot_count )
+			const std::uint32_t slot = handle & ENT_ENTRY_MASK;
+			if( handle == INVALID_EHANDLE_INDEX || slot >= NUM_ENT_ENTRIES )
 				return nullptr;
 
 			const CEntInfo& info = m_EntPtrArray[ slot ];
@@ -68,9 +68,7 @@ namespace p2sr::sdk {
 	struct CGlobalEntityList : CBaseEntityList {
 		// the list calls it just before a removal adds one to the slot's serial. it is in no other class's table.
 		static inline Function< void( CGlobalEntityList* list, IHandleEntity* entity, CBaseHandle handle ) >
-		    OnRemoveEntity{ server,
-		                    "55 8B EC 56 8B F1 8B 4D 08 8B 01 8B 50 14 FF D2 83 78 1C 00 74 ? 83 C8 FF 01 86 ? ? ? ? "
-		                    "01 86",
+		    OnRemoveEntity{ server, "55 8B EC 56 8B F1 8B 4D 08 8B 01 8B 50 14",
 		                    on_linux( "53 83 EC 08 8B 44 24 14 8B 5C 24 10 8B 10 8B 52 18 81 FA ? ? ? ? 75 ? 8B 40 24 "
 		                              "85 C0 74 ? 83 AB 1C 00 03 00 01 83 AB 18 00 03 00 01" ) };
 	};

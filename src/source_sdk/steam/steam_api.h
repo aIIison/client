@@ -81,7 +81,7 @@ namespace p2sr::sdk {
 	class CCallbackBase {
 	public:
 		// the flag that SteamAPI_RegisterCallback sets.
-		static constexpr std::uint8_t flag_registered{ 0x01 };
+		static constexpr std::uint8_t k_ECallbackFlagsRegistered{ 0x01 };
 
 		virtual void Run( void* data ) = 0;
 

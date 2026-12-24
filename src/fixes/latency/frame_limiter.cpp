@@ -29,24 +29,6 @@ namespace p2sr {
 	FrameLimiter* FrameLimiter::m_instance{ };
 
 	namespace {
-		// the end of CEngine::Frame once a frame has run. [1: ] is where it clears the time it had added up.
-		constexpr Signature frame_tail{
-		    sdk::engine, "84 DB 5B 74 0C 8B 0D ? ? ? ? FF 15 ? ? ? ? [1: 0F 57 C0 F3 0F 11 46 18] 5E 8B E5 5D C3",
-		    on_linux( "[1: C7 43 18 00 00 00 00] 8D 65 F4 5B 5E 5F 5D C3" ) };
-
-		// how far below ebp its target interval is, which the fps_max check fills in.
-		constexpr std::size_t target_local{ os::linux_build ? 0x1c : 0x08 };
-
-		// its call of the host frame, given that time as the frame's.
-		constexpr Signature host_frame_call{
-		    sdk::engine, "8B 46 08 48 83 F8 02 77 0F D9 46 18 51 D9 1C 24 [1: E8 ? ? ? ?] 83 C4 04 8B 46 0C 3B 46 08",
-		    on_linux( "83 EC 0C FF 73 18 [1: E8 ? ? ? ?] 8B 53 08 83 C4 10 E9" ) };
-
-		// its call of the fps_max check (docs/re/latency.md).
-		constexpr Signature frame_ready_call{
-		    sdk::engine, "D9 45 F8 8D 45 F8 50 51 8B CE D9 1C 24 [1: E8 ? ? ? ?] 84 C0 75 ? 8B 0D",
-		    on_linux( "8D 45 E4 83 EC 04 50 83 EC 04 F3 0F 11 04 24 53 [1: E8 ? ? ? ?] 83 C4 10" ) };
-
 		// never hold a frame longer than this: fps_max's lowest is 30 (33 ms) and the pacing stops at 100 ms, so a
 		// longer wait is a clock problem.
 		constexpr double max_wait{ 0.25 };
@@ -83,8 +65,8 @@ namespace p2sr {
 
 		// a carry goes through the call of the host frame too: it would otherwise be simulated twice, and game time
 		// would run ahead of real time by the overshoot, about 2% at fps_max 300.
-		const marked_code_t clear      = frame_tail.find( ).mark( 1 );
-		const marked_code_t host_frame = host_frame_call.find( ).mark( 1 );
+		const marked_code_t clear      = sdk::CEngine::frame_tail.find( ).mark( 1 );
+		const marked_code_t host_frame = sdk::CEngine::host_frame_call.find( ).mark( 1 );
 		if( !clear.m_start || !sdk::engine( ).contains( host_frame.lead( ) ) )
 			return false;
 
@@ -110,7 +92,7 @@ namespace p2sr {
 	// the precise wait and the pacing. optional: without the fps_max check and tier0's clock the engine's own wait
 	// holds the cap.
 	void FrameLimiter::install_wait( ) {
-		const marked_code_t ready      = frame_ready_call.find( ).mark( 1 );
+		const marked_code_t ready      = sdk::CEngine::frame_ready_call.find( ).mark( 1 );
 		const auto          float_time = &sdk::Plat_FloatTime;
 		if( !sdk::engine( ).contains( ready.lead( ) ) || !float_time )
 			return;
@@ -160,7 +142,7 @@ namespace p2sr {
 
 		// carry only where the fps_max check is hooked: it holds the next frame until enough new time has passed. the
 		// engine's own check would start that frame early.
-		const float target  = caller.local( target_local ).to< float >( );
+		const float target  = sdk::CEngine::target_interval( caller );
 		const bool  carries = limiter && limiter->enabled( ) && limiter->wait_available( );
 
 		engine->m_accumulated_time = carry_frame_overshoot( engine->m_accumulated_time, target, carries );

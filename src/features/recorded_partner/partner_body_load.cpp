@@ -135,7 +135,7 @@ namespace p2sr::recorded_partner {
 			if( !command || !moment )
 				return false;
 
-			return ( ( command->m_command.m_buttons & button_duck ) != 0 ) == moment->m_ducked;
+			return ( ( command->m_command.m_buttons & sdk::IN_DUCK ) != 0 ) == moment->m_ducked;
 		}
 
 		// a funnel that ends at a wall holds it still there: it can wait as on the

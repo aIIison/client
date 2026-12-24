@@ -234,7 +234,7 @@ namespace p2sr::tests {
 		}
 
 		// the settings are read on a check: nothing goes out until one changes, and each change shows once.
-		bool settings_show_once( run_rig_t& rig, ConVar& cheats, ConVar& timescale ) {
+		bool settings_show_once( run_rig_t& rig, sdk::ConVar& cheats, sdk::ConVar& timescale ) {
 			const std::size_t before = rig.m_badges;
 			rig.frames( 10 * RunMode::check_interval_frames );
 
@@ -352,8 +352,8 @@ namespace p2sr::tests {
 				return false;
 
 			// the game's settings.
-			ConVar cheats    = variable( "sv_cheats", "0", 0.0f );
-			ConVar timescale = variable( "host_timescale", "1", 1.0f );
+			sdk::ConVar cheats    = variable( "sv_cheats", "0", 0.0f );
+			sdk::ConVar timescale = variable( "host_timescale", "1", 1.0f );
 			rig.m_run_mode.watch( &cheats, &timescale );
 
 			if( !settings_show_once( rig, cheats, timescale ) )
@@ -406,9 +406,9 @@ namespace p2sr::tests {
 			if( !rig.install( ) )
 				return false;
 
-			ConVar cheats    = variable( "sv_cheats", "1", 1.0f );
-			ConVar timescale = variable( "host_timescale", "1", 1.0f );
-			cheats.m_nValue  = 1;
+			sdk::ConVar cheats    = variable( "sv_cheats", "1", 1.0f );
+			sdk::ConVar timescale = variable( "host_timescale", "1", 1.0f );
+			cheats.m_nValue       = 1;
 
 			// allowed: legal.
 			allow_t allow;
@@ -432,17 +432,17 @@ namespace p2sr::tests {
 		}
 
 		// a setting on for one frame, then back as it was.
-		void blink( run_rig_t& rig, ConVar& variable ) {
-			const ConVar before = variable;
-			variable.m_nValue   = before.m_nValue == 0 ? 1 : 0;
-			variable.m_fValue   = before.m_fValue == 1.0f ? 0.5f : 1.0f;
+		void blink( run_rig_t& rig, sdk::ConVar& variable ) {
+			const sdk::ConVar before = variable;
+			variable.m_nValue        = before.m_nValue == 0 ? 1 : 0;
+			variable.m_fValue        = before.m_fValue == 1.0f ? 0.5f : 1.0f;
 			rig.frames( 1 );
 			variable = before;
 			rig.frames( 3 );
 		}
 
 		// set on and back in an attempt it is remembered until the reset; outside one it is not.
-		bool attempt_remembers( run_rig_t& rig, ConVar& cheats ) {
+		bool attempt_remembers( run_rig_t& rig, sdk::ConVar& cheats ) {
 			const badge_t&            badge = rig.m_run_mode.badge( );
 			const timer_start_event_t cm_start{ timer_kind_t::challenge_mode, "sp_a1_intro3", "cm", 0 };
 
@@ -468,7 +468,7 @@ namespace p2sr::tests {
 		}
 
 		// a finish keeps it; the next start and a map loaded after a finish forget it.
-		bool finish_keeps_it( run_rig_t& rig, ConVar& cheats, ConVar& timescale ) {
+		bool finish_keeps_it( run_rig_t& rig, sdk::ConVar& cheats, sdk::ConVar& timescale ) {
 			const badge_t&            badge = rig.m_run_mode.badge( );
 			const timer_start_event_t cm_start{ timer_kind_t::challenge_mode, "sp_a1_intro3", "cm", 0 };
 
@@ -495,7 +495,7 @@ namespace p2sr::tests {
 		}
 
 		// a fullgame run keeps it across its loads, not from a loading screen; a mode switch forgets it.
-		bool fullgame_keeps_it( run_rig_t& rig, ConVar& cheats ) {
+		bool fullgame_keeps_it( run_rig_t& rig, sdk::ConVar& cheats ) {
 			const badge_t& badge = rig.m_run_mode.badge( );
 
 			rig.m_events.dispatch( timer_start_event_t{ timer_kind_t::fullgame, "sp_a1_intro1", "fullgame:sp", 0 } );
@@ -527,8 +527,8 @@ namespace p2sr::tests {
 			if( !rig.install( ) )
 				return false;
 
-			ConVar cheats    = variable( "sv_cheats", "0", 0.0f );
-			ConVar timescale = variable( "host_timescale", "1", 1.0f );
+			sdk::ConVar cheats    = variable( "sv_cheats", "0", 0.0f );
+			sdk::ConVar timescale = variable( "host_timescale", "1", 1.0f );
 			rig.m_run_mode.watch( &cheats, &timescale );
 			std::snprintf( rig.m_state.m_map, sizeof( rig.m_state.m_map ), "%s", "sp_a1_intro3" );
 
@@ -545,8 +545,8 @@ namespace p2sr::tests {
 			if( !rig.install( ) )
 				return false;
 
-			ConVar cheats    = variable( "sv_cheats", "0", 0.0f );
-			ConVar timescale = variable( "host_timescale", "1", 1.0f );
+			sdk::ConVar cheats    = variable( "sv_cheats", "0", 0.0f );
+			sdk::ConVar timescale = variable( "host_timescale", "1", 1.0f );
 			rig.m_run_mode.watch( &cheats, &timescale );
 			std::snprintf( rig.m_state.m_map, sizeof( rig.m_state.m_map ), "%s", "sp_a1_intro3" );
 			const badge_t&            badge = rig.m_run_mode.badge( );
@@ -580,9 +580,9 @@ namespace p2sr::tests {
 			if( !rig.install( ) )
 				return false;
 
-			ConVar cheats    = variable( "sv_cheats", "1", 1.0f );
-			ConVar timescale = variable( "host_timescale", "1", 1.0f );
-			bool   allowed   = true;
+			sdk::ConVar cheats    = variable( "sv_cheats", "1", 1.0f );
+			sdk::ConVar timescale = variable( "host_timescale", "1", 1.0f );
+			bool        allowed   = true;
 			rig.m_run_mode.set_cheats_source( read_flag, &allowed );
 			rig.m_run_mode.watch( &cheats, &timescale );
 
@@ -634,8 +634,8 @@ namespace p2sr::tests {
 			if( !timer.install( sources ) )
 				return false;
 
-			ConVar cheats    = variable( "sv_cheats", "0", 0.0f );
-			ConVar timescale = variable( "host_timescale", "1", 1.0f );
+			sdk::ConVar cheats    = variable( "sv_cheats", "0", 0.0f );
+			sdk::ConVar timescale = variable( "host_timescale", "1", 1.0f );
 			rig.m_run_mode.watch( &cheats, &timescale );
 			rig.m_state.m_interval_per_tick = default_interval_per_tick;
 			rig.m_state.m_challenge_mode    = true;

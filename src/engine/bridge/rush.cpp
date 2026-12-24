@@ -19,7 +19,7 @@ namespace p2sr {
 		return m_mute.install( );
 	}
 
-	void Rush::connect( ConVar* timescale, ConVar* cheats ) noexcept {
+	void Rush::connect( sdk::ConVar* timescale, sdk::ConVar* cheats ) noexcept {
 		m_timescale = timescale;
 		m_cheats    = cheats;
 	}
@@ -82,8 +82,8 @@ namespace p2sr {
 		if( fast == m_fast )
 			return;
 
-		ConVar* const value  = m_timescale->m_pParent ? m_timescale->m_pParent : m_timescale;
-		ConVar* const cheats = m_cheats->m_pParent ? m_cheats->m_pParent : m_cheats;
+		sdk::ConVar* const value  = m_timescale->m_pParent ? m_timescale->m_pParent : m_timescale;
+		sdk::ConVar* const cheats = m_cheats->m_pParent ? m_cheats->m_pParent : m_cheats;
 
 		if( fast )
 			m_speed_before = value->m_fValue;

@@ -200,7 +200,7 @@ What the numbers and the binary say:
   the options a custom action holds, and `name2`. Not archived (`cvarlist`): `cl_forwardspeed`, `cl_backspeed`,
   `cl_sidespeed`, `mat_ambient_light_*`, `sv_player_funnel_into_portals`, `mat_queue_mode`, `ss_pipsplit`, `fps_max`,
   `cl_fov`, `cl_viewmodelfov`.
-- **Signature (Windows):** `55 8B EC 81 EC 4C 01 00 00 56 8B 75 0C 85 F6 75 05 BE`; the prologue moved is its first
+- **Signature (Windows):** `55 8B EC 81 EC 4C 01 00 00 56 8B 75`; the prologue moved is its first
   9 bytes (`push ebp; mov ebp, esp; sub esp, 14Ch`).
 - **Signature (Linux):** `55 BA ? ? ? ? 89 E5 57 56 53 81 EC 6C 01 00 00 8B 5D 0C 8B 45 08 85 DB 0F 44 DA 80 3D`; the
   open bytes are the address of `config.cfg`. The prologue moved is its first 8 bytes (`push ebp; mov edx, imm32;

@@ -244,7 +244,18 @@ Use these instead of writing the steps out; `src/features/menus/menu_screen.cpp`
 - **Game objects** in engine, fixes and frontend code are read the way features read them: typed fields and named methods, never `at< T >( offset )` or a literal offset. Each offset is pinned with a `static_assert` where its struct is declared, in `src/source_sdk/`.
 
 ### The game's functions in one place
-What the game has is declared once, in `src/source_sdk/`, in the file of its class, with the values of both systems.
+What the game has is declared once, in `src/source_sdk/`, in the file of its class, with the values of both systems. That
+is everything: classes, slots, fields, containers, and also Direct3D's methods (`d3d9/`), Vulkan's types (`vulkan/`) and
+the places a patch changes. Flags, enums and constants keep the SDK's names: `FCVAR_CHEAT`, `FL_ONGROUND`.
+
+An offset that differs between the systems stands in the function that reads it, not in a constant beside it:
+
+```cpp
+// the first of its held_button_bits_t.
+std::uint8_t* held_button_bits( ) noexcept {
+	return &field< std::uint8_t >( os::linux_build ? 0x9a0 : 0x99c );
+}
+```
 
 ```cpp
 class CPlayer {
@@ -303,8 +314,11 @@ The other places a hook can go (`src/util/memory/typed_hook.h`):
 | `_at_call` | one call of a function, by the mark around it: its other calls stay as they are |
 
 A signature that fits nowhere or twice gives null, and so does `&`. Look a function up once, at install: `&` goes
-through the whole module each time. A place in the middle of a function that a patch changes stays beside its patch, as
-a `Signature`.
+through the whole module each time. A place in the middle of a function, where a patch changes a few bytes or takes over one call, is
+a plain `Signature` in the function's class.
+
+A signature is as short as it can be: the fewest bytes, five or more, that fit in exactly one place. Longer ones are only
+for code whose bytes also show that an offset is right. `python scripts/shorten_signatures.py --write` cuts them.
 
 ### Interfaces
 - Each interface is a `final` class deriving `sdk::Interface`, with

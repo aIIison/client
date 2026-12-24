@@ -295,12 +295,12 @@ namespace p2sr::tests {
 		// a press of attack, attack2 or use, not a hold or another button.
 		bool fires_on_presses( ) {
 			demos::usercmd_t pressed{ }, held_down{ }, jumping{ };
-			pressed.m_buttons   = button_attack;
-			held_down.m_buttons = button_attack | button_jump;
-			jumping.m_buttons   = button_jump | button_duck;
+			pressed.m_buttons   = sdk::IN_ATTACK;
+			held_down.m_buttons = sdk::IN_ATTACK | sdk::IN_JUMP;
+			jumping.m_buttons   = sdk::IN_JUMP | sdk::IN_DUCK;
 			demos::usercmd_t use{ }, attack2{ };
-			use.m_buttons     = button_use | button_attack;
-			attack2.m_buttons = button_attack2;
+			use.m_buttons     = sdk::IN_USE | sdk::IN_ATTACK;
+			attack2.m_buttons = sdk::IN_ATTACK2;
 			if( !( fires( pressed, nullptr ) && fires( pressed, &jumping ) && !fires( held_down, &pressed ) &&
 			       fires( use, &held_down ) && fires( attack2, &held_down ) && !fires( jumping, nullptr ) &&
 			       !fires( jumping, &jumping ) && !fires( { }, nullptr ) ) )
@@ -350,12 +350,12 @@ namespace p2sr::tests {
 			demos::usercmd_t recorded{ };
 			recorded.m_angles  = { 1.0f, 2.0f, 3.0f };
 			recorded.m_forward = 175.0f;
-			recorded.m_buttons = button_jump;
+			recorded.m_buttons = sdk::IN_JUMP;
 			recorded.m_weapon  = 9;
 			player_command_t command{ };
 			command_from( recorded, command );
 
-			if( !( command.m_angles.m_y == 2.0f && command.m_forward == 175.0f && command.m_buttons == button_jump &&
+			if( !( command.m_angles.m_y == 2.0f && command.m_forward == 175.0f && command.m_buttons == sdk::IN_JUMP &&
 			       robot_slot( robot_t::blue ) == 0 && robot_slot( robot_t::orange ) == 1 ) )
 				return false;
 

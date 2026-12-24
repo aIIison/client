@@ -10,7 +10,7 @@
 #include "engine/trace.h"
 #include "materialsystem/material_system.h"
 #include "module.h"
-#include "sdk.h"
+#include "tier1/convar.h"
 #include "vstdlib/cvar.h"
 
 // only the device pointer is passed around here, so the type stays incomplete and engine/ needs neither the Windows

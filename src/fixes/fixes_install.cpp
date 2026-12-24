@@ -205,7 +205,7 @@ namespace p2sr {
 		         "game has it" );
 		require(
 		    m_angle_decay.minor_available( ),
-		    why( apply_mouse_acos.ported( ),
+		    why( sdk::C_Paint_Input::apply_mouse_acos.ported( ),
 		         "no_minor_angle_decay: the client's ApplyMouse or its arc cosine call wasn't found on this build; "
 		         "the view drifts as the game has it",
 		         "no_minor_angle_decay: not applicable here: this OS's game computes the pitch in float already" ) );

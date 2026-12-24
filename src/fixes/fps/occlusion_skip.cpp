@@ -18,7 +18,7 @@ namespace p2sr {
 			return false;
 
 		// does that call go to the function we know?
-		const marked_code_t call = extract_occluded_call.find( ).mark( 1 );
+		const marked_code_t call = sdk::CClientLeafSystem::extract_occluded_call.find( ).mark( 1 );
 		if( !sdk::CClientLeafSystem::ExtractOccludedRenderables.signature( ).fits( call.lead( ) ) )
 			return false;
 

@@ -42,9 +42,8 @@ near the pitch clamp the arc cosine's slope is steep and the error is largest.
   dword [57.29578]`. `0x106b6680` is MSVC's `_CIacos` intrinsic: argument and result in `st0`; it
   picks the SSE2 or x87 library path from `__use_sse2_mathfcns`, MXCSR and the x87 control word
   (assembly ev_00891b96). The call is the one pass the pitch takes through an arc cosine.
-- **Signature:** `F3 0F 11 45 0C D9 45 0C E8 ? ? ? ? D8 0D ? ? ? ? 8B 0D ? ? ? ? 8B 11 D8 2D ? ? ?
-  ? 8B 42 4C D9 5D 0C FF D0 D8 4D 18` at `0x103894d9`, once in the module (search ev_5213bc0d); the
-  call is 8 bytes in.
+- **Signature:** `0C D9 45 0C E8 ? ? ? ?` at `0x103894dd`, once in the module (search ev_5213bc0d); the
+  call is 4 bytes in.
 - **Patch:** the call goes to a thunk the client writes in its own page: `sub esp, 4; fstp dword
   [esp]; call precise_acos; add esp, 4; ret`. `precise_acos` is a cdecl `float( float )` that
   returns `std::acos` in float, in `st0` as x86 returns floats. As SAR's patch, the argument is
@@ -60,8 +59,8 @@ near the pitch clamp the arc cosine's slope is steep and the error is largest.
 - **Module:** `client.dll`.
 - **Function:** ApplyMouse, above. Detoured at its entry while the row is on; off, the bytes are
   back and nothing runs.
-- **Signature:** `55 8B EC 81 EC 98 00 00 00 56 6A FF 89 4D FC E8 ? ? ? ? 8B F0 83 C4 04 85 F6 0F
-  84 ? ? ? ? 53 8B CE E8 ? ? ? ? F3 0F 7E 80 C4 00 00 00 66 0F D6 45 E4`, once in the module
+- **Signature:** `55 8B EC 81 EC 98 00 00 00 56 6A FF 89 4D FC E8 ? ? ? ? 8B F0 83 C4 04 85 F6 0F 84 ? ? ? ? 53
+  8B CE E8 ? ? ? ? F3 0F 7E 80 C4 00 00 00`, once in the module
   (search ev_5498da2b). The detour moves 9 bytes: `push ebp; mov ebp, esp; sub esp, 0x98`.
   At `0xf` is the call of `C_BasePlayer::GetLocalPlayer` (after `push -1`), at `0x24` the one of
   `C_Portal_Player::GetPortalPlayerLocalData` (`mov ecx, esi; call`). The up vector is at `+0xc4` of
@@ -84,9 +83,8 @@ near the pitch clamp the arc cosine's slope is steep and the error is largest.
   `0x107b5bd4`). CHLClient forwards three calls to it back to back at `0x100d12f0`: `mov ecx,
   [input]; mov eax, [ecx]; mov edx, [eax + 0x68 / 0x6c / 0x70]; jmp edx` (IInput slots 26 to 28;
   the last is the one `CHLClient::IN_ClearStates`, slot 18, reaches).
-- **Signature:** `8B 0D ? ? ? ? 8B 01 8B 50 68 FF E2 CC CC CC 8B 0D ? ? ? ? 8B 01 8B 50 6C FF E2
-  CC CC CC 8B 0D ? ? ? ? 8B 01 8B 50 70 FF E2`, once in the module (search ev_38002a50); the
-  global's address is 2 bytes in. ApplyMouse is slot 56: the object's vtable entry the test checks
+- **Signature:** `? ? ? ? 8B 01 8B 50 68 FF E2`, once in the module (search ev_38002a50); the
+  global's address is its first 4 bytes. ApplyMouse is slot 56: the object's vtable entry the test checks
   is ApplyMouse before it calls it (xrefs ev_a716d008: the vtable's only reference to ApplyMouse).
 - **Why:** a hidden test game's mouse is inactive (no focus), so the game never calls ApplyMouse;
   the development command `p2sr_angle_decay_test <passes> [pitch] [mouse y]` (Practice only) runs

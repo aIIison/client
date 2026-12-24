@@ -24,7 +24,7 @@ namespace p2sr {
 				return nullptr;
 
 			// FindVar answers null for a command, whose fields aren't a value.
-			const auto* variable = static_cast< const ConVar* >( cvar->FindVar( name ) );
+			const auto* variable = static_cast< const sdk::ConVar* >( cvar->FindVar( name ) );
 			return variable ? variable->GetDefault( ) : nullptr;
 		}
 

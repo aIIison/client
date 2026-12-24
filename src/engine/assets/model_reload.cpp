@@ -8,12 +8,12 @@ namespace p2sr {
 		if( installed( ) )
 			return true;
 
-		auto* command = cvar ? static_cast< ConCommand* >( cvar->FindCommandBase( "r_flushlod" ) ) : nullptr;
+		auto* command = cvar ? static_cast< sdk::ConCommand* >( cvar->FindCommandBase( "r_flushlod" ) ) : nullptr;
 		if( !command )
 			return false;
 
 		// r_flushlod takes no arguments, so its callback isn't one that gets a CCommand.
-		if( ( command->m_callback_flags & ConCommand::new_callback ) || !callback_is_code( *command ) )
+		if( command->m_bUsingNewCommandCallback || !callback_is_code( *command ) )
 			return false;
 
 		m_reload = reinterpret_cast< reload_fn_t >( command->m_fnCommandCallback );

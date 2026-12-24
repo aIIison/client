@@ -30,7 +30,7 @@ namespace p2sr::recorded_partner {
 
 				const std::uint32_t before = at == commands.begin( ) ? 0u : std::prev( at )->m_command.m_buttons;
 
-				if( ( at->m_command.m_buttons & ~before & button_use ) != 0 )
+				if( ( at->m_command.m_buttons & ~before & sdk::IN_USE ) != 0 )
 					return at->m_tick;
 			}
 

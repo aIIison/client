@@ -1,5 +1,6 @@
 #include "raw_mouse.h"
 
+#include "client/input.h"
 #include "console_commands.h"
 #include "engine/engine_client.h"
 #include "game_modules.h"
@@ -15,17 +16,6 @@ namespace p2sr {
 
 		// the reads between two lookups of m_rawinput while it isn't there.
 		constexpr std::uint32_t lookup_interval{ 1000 };
-
-		// the client's two calls of the input system's GetRawMouseAccumulators that drop what they read, up to their
-		// return: the game takes the mouse, and clears it while it leaves a level. a call returns to [1: ].
-		constexpr Signature mouse_taken{ sdk::client,
-		                                 "8B 0D ? ? ? ? 8B 11 8B 92 C8 00 00 00 8D 45 FC 50 8D 45 F8 50 FF D2 "
-		                                 "[1: 5E 5F 8B E5 5D C3]",
-		                                 on_linux( nullptr ) };
-		constexpr Signature mouse_cleared{ sdk::client,
-		                                   "8B 0D ? ? ? ? 8B 01 8B 80 C8 00 00 00 8D 55 FC 52 8D 55 F8 52 FF D0 "
-		                                   "[1: 5E 5F 8B E5 5D C3]",
-		                                   on_linux( nullptr ) };
 
 		// whether InputSystemMouse's fields are the ones this build's code reads and writes (docs/re/raw_mouse.md).
 		bool mouse_fields_match( const sdk::IInputSystem& input, const Module& module ) {
@@ -112,11 +102,11 @@ namespace p2sr {
 		// m_rawinput is the client's, registered when client.dll starts: it
 		// may come after this, so it is looked up again until it is there.
 		m_cvar      = cvar;
-		m_raw_input = static_cast< const ConVar* >( cvar->FindVar( "m_rawinput" ) );
+		m_raw_input = static_cast< const sdk::ConVar* >( cvar->FindVar( "m_rawinput" ) );
 		m_input     = reinterpret_cast< sdk::InputSystemMouse* >( input );
 
-		m_taken_return   = mouse_taken.find( ).mark( 1 ).m_start.as< const void* >( );
-		m_cleared_return = mouse_cleared.find( ).mark( 1 ).m_start.as< const void* >( );
+		m_taken_return   = sdk::mouse_taken.find( ).mark( 1 ).m_start.as< const void* >( );
+		m_cleared_return = sdk::mouse_cleared.find( ).mark( 1 ).m_start.as< const void* >( );
 
 		return m_GetRawMouseAccumulators.install_with_caller< &GetRawMouseAccumulators >(
 		    &input->GetRawMouseAccumulators, modules.m_input_system );
@@ -215,7 +205,7 @@ namespace p2sr {
 		// until m_rawinput is found, the game counts as not holding the
 		// mouse: Windows' legacy messages stay on.
 		if( !m_raw_input && ++m_lookup_polls % lookup_interval == 0 )
-			m_raw_input = static_cast< const ConVar* >( m_cvar->FindVar( "m_rawinput" ) );
+			m_raw_input = static_cast< const sdk::ConVar* >( m_cvar->FindVar( "m_rawinput" ) );
 
 		holds_mouse = m_raw_input && raw_mouse_game_capture( m_input->m_hCaptureWnd != nullptr,
 		                                                     m_input->m_hCursor == nullptr, m_raw_input->GetInt( ) );

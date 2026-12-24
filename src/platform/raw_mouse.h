@@ -14,7 +14,9 @@ namespace p2sr {
 		struct CSDLMgr;
 	}
 
-	struct ConVar;
+	namespace sdk {
+		struct ConVar;
+	}
 
 	// Windows: whether the game holds the mouse for mouse look: captured, the cursor hidden (a level
 	// with no menu, console or client screen open) and m_rawinput 1. only then may the thread
@@ -249,7 +251,7 @@ namespace p2sr {
 		sdk::CSDLMgr*          m_launcher{ };        // Linux
 		sdk::CSDLMgr**         m_launcher_place{ };  // where the engine keeps it
 		sdk::ICvar*            m_cvar{ };
-		const ConVar*          m_raw_input{ };  // null until the client registers it
+		const sdk::ConVar*     m_raw_input{ };  // null until the client registers it
 		std::uint32_t          m_lookup_polls{ };
 		os::RawInputThread     m_thread;
 		os::RawMouseDeltas     m_pending;  // the thread adds, PollInputState takes

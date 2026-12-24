@@ -11,9 +11,6 @@
 // with a key place of its own (-1), so the player's own Remote view key still works and no bind has
 // to leave it stuck (docs/re/coop.md, "+remote_view").
 namespace p2sr::coop {
-	// the IN_* bit a user command carries while the remote view is held.
-	inline constexpr std::uint32_t button_remote_view{ 1u << 28 };
-
 	// what it uses of the game.
 	struct remote_view_sources_t {
 		Events*          m_events;

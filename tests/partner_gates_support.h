@@ -117,7 +117,7 @@ namespace p2sr::tests {
 			demos::usercmd_t command{ };
 			command.m_angles  = { 0.0f, into, 0.0f };
 			command.m_forward = 1.0f;
-			command.m_buttons = tick >= 615 ? button_duck | button_jump : 0u;
+			command.m_buttons = tick >= 615 ? sdk::IN_DUCK | sdk::IN_JUMP : 0u;
 			demo.m_commands.push_back( { tick, 0, command } );
 			demo.m_moments.push_back(
 			    { tick, { into, 0.0f, 0.0f }, { 60.0f, 0.0f, 0.0f }, command.m_angles, 0, 0, tick } );

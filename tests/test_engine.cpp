@@ -6,7 +6,7 @@
 #include "bridge/coop_logic.h"
 #include "detour.h"
 #include "fake_command.h"
-#include "functor.h"
+#include "tier1/functor.h"
 #include "savestates/arena.h"
 #include "mod_console.h"
 #include "bridge/save_redirect.h"
@@ -15,7 +15,7 @@
 #include "world/world_draw.h"
 #include "os.h"
 #include "pattern.h"
-#include "tier1.h"
+#include "tier1/utl_containers.h"
 #include "vmt.h"
 
 #include <algorithm>
@@ -29,7 +29,7 @@
 namespace p2sr::tests {
 	namespace {
 		// the ABI other areas rely on.
-		static_assert( sizeof( UtlLinkedListElem_t< int > ) == 8 );
+		static_assert( sizeof( sdk::UtlLinkedListElem_t< int > ) == 8 );
 
 		// the engine drives a functor only through vtable slots 0 (AddRef),
 		// 1 (Release), and 3 (Run); the last Release must destroy it.
@@ -96,7 +96,7 @@ namespace p2sr::tests {
 
 			// each field type in turn, formatted as text.
 
-			value.fieldType = sdk::fieldtype_t::string_type;
+			value.fieldType = sdk::FIELD_STRING;
 			value.iszVal    = "!player";
 			format_variant( value, text, sizeof( text ) );
 
@@ -109,21 +109,21 @@ namespace p2sr::tests {
 			if( text[ 0 ] )
 				return false;
 
-			value.fieldType = sdk::fieldtype_t::float_type;
+			value.fieldType = sdk::FIELD_FLOAT;
 			value.flVal     = 0.5f;
 			format_variant( value, text, sizeof( text ) );
 
 			if( std::strcmp( text, "0.5" ) != 0 )
 				return false;
 
-			value.fieldType = sdk::fieldtype_t::integer_type;
+			value.fieldType = sdk::FIELD_INTEGER;
 			value.iVal      = -3;
 			format_variant( value, text, sizeof( text ) );
 
 			if( std::strcmp( text, "-3" ) != 0 )
 				return false;
 
-			value.fieldType   = sdk::fieldtype_t::vector_type;
+			value.fieldType   = sdk::FIELD_VECTOR;
 			value.vecVal[ 0 ] = 1.0f;
 			value.vecVal[ 1 ] = 2.5f;
 			value.vecVal[ 2 ] = -4.0f;
@@ -132,7 +132,7 @@ namespace p2sr::tests {
 			if( std::strcmp( text, "1 2.5 -4" ) != 0 )
 				return false;
 
-			value.fieldType = sdk::fieldtype_t::void_type;
+			value.fieldType = sdk::FIELD_VOID;
 			format_variant( value, text, sizeof( text ) );
 
 			return text[ 0 ] == '\0';
@@ -398,27 +398,27 @@ namespace p2sr::tests {
 				return false;
 
 			// a fullscreen 1280 by 720.
-			set_config_word( config, sdk::MaterialSystem_Config_t::width_offset, 1280 );
-			set_config_word( config, sdk::MaterialSystem_Config_t::height_offset, 720 );
-			set_config_word( config, sdk::MaterialSystem_Config_t::flags_offset, 0x10 );
+			set_config_word( config, 0x0, 1280 );
+			set_config_word( config, 0x4, 720 );
+			set_config_word( config, 0x34, 0x10 );
 
 			if( !video_mode_from_config( view, width, height, windowed, borderless ) || width != 1280 ||
 			    height != 720 || windowed || borderless )
 				return false;
 
 			// windowed, then without a border.
-			set_config_word( config, sdk::MaterialSystem_Config_t::flags_offset, 0x11 );
+			set_config_word( config, 0x34, 0x11 );
 
 			if( !video_mode_from_config( view, width, height, windowed, borderless ) || !windowed || borderless )
 				return false;
 
-			set_config_word( config, sdk::MaterialSystem_Config_t::flags_offset, 0x20011 );
+			set_config_word( config, 0x34, 0x20011 );
 
 			if( !video_mode_from_config( view, width, height, windowed, borderless ) || !windowed || !borderless )
 				return false;
 
 			// fullscreen keeps a no-border flag from before; it means nothing there.
-			set_config_word( config, sdk::MaterialSystem_Config_t::flags_offset, 0x20010 );
+			set_config_word( config, 0x34, 0x20010 );
 			return video_mode_from_config( view, width, height, windowed, borderless ) && !windowed && !borderless;
 		}
 
@@ -426,13 +426,13 @@ namespace p2sr::tests {
 		// UnregisterConCommand, FindCommandBase) over a list, and listdemo, whose
 		// command VMT the registry borrows.
 		struct fake_cvar_t {
-			void**                                       m_vmt;
-			static inline std::vector< ConCommandBase* > registered;
-			static inline ConCommandBase                 listdemo{ "listdemo", "", 0 };
-			static inline void*                          fake_vmt[ 1 ]{ };
+			void**                                            m_vmt;
+			static inline std::vector< sdk::ConCommandBase* > registered;
+			static inline sdk::ConCommandBase                 listdemo{ "listdemo", "", 0 };
+			static inline void*                               fake_vmt[ 1 ]{ };
 
 			static void P2SR_THISCALL_HOOK Register( void* P2SR_EDX, void* command ) {
-				registered.push_back( static_cast< ConCommandBase* >( command ) );
+				registered.push_back( static_cast< sdk::ConCommandBase* >( command ) );
 			}
 
 			static void P2SR_THISCALL_HOOK Unregister( void* P2SR_EDX, void* command ) {
@@ -443,7 +443,7 @@ namespace p2sr::tests {
 				if( std::strcmp( name, "listdemo" ) == 0 )
 					return &listdemo;
 
-				for( ConCommandBase* command : registered ) {
+				for( sdk::ConCommandBase* command : registered ) {
 					if( std::strcmp( command->m_pszName, name ) == 0 )
 						return command;
 				}
@@ -480,14 +480,14 @@ namespace p2sr::tests {
 		bool use_mod_entries( EngineModConsole& console, const mod_calls_t& calls ) {
 			// the engine calls the command's callback with its arguments.
 			const fake_command_t hello{ "mymod_hello", "world" };
-			static_cast< ConCommand* >( fake_cvar_t::registered[ 0 ] )->m_fnCommandCallback( hello.command( ) );
+			static_cast< sdk::ConCommand* >( fake_cvar_t::registered[ 0 ] )->m_fnCommandCallback( hello.command( ) );
 
 			if( !( calls.m_calls == 1 && calls.m_count == 2 && calls.m_second == "world" ) )
 				return false;
 
 			// the cvar's command sets it; the API reads and sets it too.
 			const fake_command_t speed{ "mymod_speed", "5" };
-			static_cast< ConCommand* >( fake_cvar_t::registered[ 1 ] )->m_fnCommandCallback( speed.command( ) );
+			static_cast< sdk::ConCommand* >( fake_cvar_t::registered[ 1 ] )->m_fnCommandCallback( speed.command( ) );
 
 			if( !( console.cvar_text( "mymod_speed" ) && std::strcmp( console.cvar_text( "mymod_speed" ), "5" ) == 0 &&
 			       console.set_cvar_text( "mymod_speed", "7" ) &&
@@ -683,7 +683,7 @@ namespace p2sr::tests {
 			constexpr const char* words{ "edit|zone [name]|pick <n>|<n>|view <0|1>|energy" };
 
 			// every choice but the one the player makes up.
-			char            all[ ConCommand::completion_max_items ][ ConCommand::completion_item_length ]{ };
+			char            all[ sdk::COMMAND_COMPLETION_MAXITEMS ][ sdk::COMMAND_COMPLETION_ITEM_LENGTH ]{ };
 			CompletionLines every{ " p2sr_trigger ", all };
 			every.offer_choices( words );
 
@@ -692,7 +692,7 @@ namespace p2sr::tests {
 			                    std::strcmp( all[ 3 ], "p2sr_trigger view" ) == 0;
 
 			// those that start with it, in any case; none once a word is whole.
-			char            some[ ConCommand::completion_max_items ][ ConCommand::completion_item_length ]{ };
+			char            some[ sdk::COMMAND_COMPLETION_MAXITEMS ][ sdk::COMMAND_COMPLETION_ITEM_LENGTH ]{ };
 			CompletionLines typed{ "p2sr_trigger E", some };
 			typed.offer_choices( words );
 

@@ -25,13 +25,13 @@ namespace p2sr {
 		// all of them or none: with one missing, a part of the screen's waits would stay and the row
 		// wouldn't say so.
 		for( std::size_t index = 0; index < load_screen_delay_count; ++index ) {
-			const char* name = load_screen_delay_cvars[ index ];
-			ConVar*     cvar = commands.find_variable( name );
-			if( !cvar || !commands.remove_flags( name, cvar_flag_development_only | cvar_flag_hidden ) )
+			const char*  name = load_screen_delay_cvars[ index ];
+			sdk::ConVar* cvar = commands.find_variable( name );
+			if( !cvar || !commands.remove_flags( name, sdk::FCVAR_DEVELOPMENTONLY | sdk::FCVAR_HIDDEN ) )
 				return false;
 
 			// keep what the game had.
-			const ConVar* value = cvar->m_pParent ? cvar->m_pParent : cvar;
+			const sdk::ConVar* value = cvar->m_pParent ? cvar->m_pParent : cvar;
 			std::snprintf( m_original[ index ], max_cvar_value, "%s", value->m_pszString ? value->m_pszString : "" );
 		}
 

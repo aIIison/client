@@ -2,7 +2,7 @@
 
 #include "game_state.h"
 #include "interface.h"
-#include "tier1.h"
+#include "tier1/utl_containers.h"
 #include "virtual.h"
 
 #include <cstdint>

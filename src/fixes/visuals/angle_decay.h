@@ -33,14 +33,6 @@ namespace p2sr {
 	// how far up or down the pitch has to be for the small fix.
 	inline constexpr float small_angle_decay_min_pitch{ os::linux_build ? 0.0f : 15.0f };
 
-	// the pitch's arc cosine in ApplyMouse, which the minor fix replaces: fld; call _CIacos (1); fmul 57.29578. the
-	// Linux game computes it in float itself.
-	inline const Signature apply_mouse_acos{
-	    sdk::client,
-	    "F3 0F 11 45 0C D9 45 0C [1: E8 ? ? ? ?] D8 0D ? ? ? ? 8B 0D ? ? ? ? 8B 11 D8 2D ? ? ? ? 8B 42 4C D9 5D 0C "
-	    "FF D0 D8 4D 18",
-	    on_linux( nullptr ) };
-
 	// the view p2sr_angle_decay_test holds still: at the pitch clamp.
 	inline constexpr float angle_decay_test_pitch{ 89.0f };
 	inline constexpr float angle_decay_test_yaw{ 30.0f };

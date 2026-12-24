@@ -12,7 +12,7 @@ namespace p2sr::sdk {
 		// the fade-out screen starts a single-player map: 1 is its call of Get, 2 the one of InitiateSinglePlayerPlay.
 		// the name is ours.
 		static constexpr Signature start_after_fade{
-		    client, "57 50 8D 8E ? ? ? ? E8 ? ? ? ? 50 [1: E8 ? ? ? ?] 8B C8 [2: E8 ? ? ? ?] 5B 5F 5E 8B E5 5D C3",
+		    client, "E8 ? ? ? ? 50 [1: E8 ? ? ? ?] 8B C8 [2: E8 ? ? ? ?] 5B",
 		    on_linux(
 		        "[1: E8 ? ? ? ?] 83 EC 0C 31 FF 89 44 24 18 55 E8 ? ? ? ? 83 C4 10 85 C0 75 ? 83 EC 0C 53 E8 ? ? ? "
 		        "? 83 C4 10 56 57 50 FF 74 24 18 [2: E8 ? ? ? ?] 83 C4 10" ) };

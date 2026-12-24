@@ -31,7 +31,7 @@ namespace p2sr {
 	bool LoadUncap::install( ConsoleCommandRegistry& commands, sdk::IVEngineClient* engine_client ) {
 		remove( );
 
-		ConVar* fps_max = commands.find_variable( "fps_max" );
+		sdk::ConVar* fps_max = commands.find_variable( "fps_max" );
 		if( !fps_max || !engine_client )
 			return false;
 

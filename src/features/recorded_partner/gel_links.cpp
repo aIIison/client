@@ -166,7 +166,7 @@ namespace p2sr::recorded_partner {
 			bool jump = false;
 
 			for( std::size_t at = index >= 3 ? index - 3 : 0; at <= index; ++at )
-				jump |= ( ( moments[ at ].m_buttons | moments[ at ].m_buttons_seen ) & button_jump ) != 0;
+				jump |= ( ( moments[ at ].m_buttons | moments[ at ].m_buttons_seen ) & sdk::IN_JUMP ) != 0;
 
 			if( jump && rise < jump_cap )
 				return false;

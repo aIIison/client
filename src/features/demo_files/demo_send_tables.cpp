@@ -22,15 +22,15 @@ namespace p2sr::demos {
 			prop.m_type = bits.read( 5 );
 			bits.read_string( text, sizeof( text ) );
 			prop.m_name     = text;
-			prop.m_flags    = bits.read( flag_bits );
+			prop.m_flags    = bits.read( sdk::SPROP_NUMFLAGBITS_NETWORKED );
 			prop.m_priority = bits.read( 8 );
 
 			// then the table it names, an array's size, or its value's range and bits.
-			if( prop.m_type == prop_data_table || ( prop.m_flags & flag_exclude ) ) {
+			if( prop.m_type == sdk::DPT_DataTable || ( prop.m_flags & sdk::SPROP_EXCLUDE ) ) {
 				bits.read_string( text, sizeof( text ) );
 				prop.m_table = text;
 			}
-			else if( prop.m_type == prop_array )
+			else if( prop.m_type == sdk::DPT_Array )
 				prop.m_elements = bits.read( 10 );
 			else {
 				prop.m_low  = bits.read_float( );
@@ -62,7 +62,7 @@ namespace p2sr::demos {
 		// an array's values are read as the prop before it in its table.
 		void link_arrays( send_table_t& table ) noexcept {
 			for( std::size_t index = 1; index < table.m_props.size( ); ++index ) {
-				if( table.m_props[ index ].m_type == prop_array )
+				if( table.m_props[ index ].m_type == sdk::DPT_Array )
 					table.m_props[ index ].m_element = &table.m_props[ index - 1 ];
 			}
 		}
@@ -81,12 +81,12 @@ namespace p2sr::demos {
 					return false;
 
 				for( const send_prop_t& prop : table.m_props ) {
-					if( prop.m_flags & flag_exclude ) {
+					if( prop.m_flags & sdk::SPROP_EXCLUDE ) {
 						m_excluded.insert( { prop.m_table, prop.m_name } );
 						continue;
 					}
 
-					if( prop.m_type != prop_data_table )
+					if( prop.m_type != sdk::DPT_DataTable )
 						continue;
 
 					const send_table_t* held = find( prop.m_table );
@@ -119,11 +119,12 @@ namespace p2sr::demos {
 
 				for( const send_prop_t& prop : table.m_props ) {
 					// is it left out?
-					if( ( prop.m_flags & flag_exclude ) || m_excluded.count( { table.m_name, prop.m_name } ) != 0 )
+					if( ( prop.m_flags & sdk::SPROP_EXCLUDE ) ||
+					    m_excluded.count( { table.m_name, prop.m_name } ) != 0 )
 						continue;
 
 					// a table it holds: into this one, or built on its own.
-					if( prop.m_type == prop_data_table ) {
+					if( prop.m_type == sdk::DPT_DataTable ) {
 						if( !add_held( prop, props ) )
 							return false;
 
@@ -131,7 +132,7 @@ namespace p2sr::demos {
 					}
 
 					// an array's element comes with its array.
-					if( !( prop.m_flags & flag_inside_array ) )
+					if( !( prop.m_flags & sdk::SPROP_INSIDEARRAY ) )
 						props.push_back( &prop );
 				}
 
@@ -146,7 +147,7 @@ namespace p2sr::demos {
 				if( !held )
 					return false;
 
-				return ( prop.m_flags & flag_collapsible ) ? iterate( *held, props ) : build( *held );
+				return ( prop.m_flags & sdk::SPROP_COLLAPSIBLE ) ? iterate( *held, props ) : build( *held );
 			}
 
 			const send_table_t* find( const std::string& name ) const {
@@ -181,8 +182,8 @@ namespace p2sr::demos {
 
 			for( const std::uint32_t priority : priorities ) {
 				for( std::size_t current = start; current < flat.size( ); ++current ) {
-					const send_prop_t& prop  = *flat[ current ];
-					const bool         often = priority == often_priority && ( prop.m_flags & flag_changes_often );
+					const send_prop_t& prop = *flat[ current ];
+					const bool often        = priority == often_priority && ( prop.m_flags & sdk::SPROP_CHANGES_OFTEN );
 
 					if( prop.m_priority != priority && !often )
 						continue;

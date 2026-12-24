@@ -476,8 +476,7 @@ files on this host.
   `CBaseModPanel::RunFrame` (`0x10302420`), which counts `+0x4a4` down and, at zero, logs
   `[GAMEUI] Executing delayed UI activation` and calls it. A detour on the function covers both.
 - **Used by:** `src/frontend/pause_takeover.cpp` (`PauseTakeover`), #139.
-- **Signature (Windows):** `55 8B EC 51 83 3D ? ? ? ? 00 56 8B F1 74 20 A1 ? ? ? ? 83 78 30 00
-  74 15 8B 8E A4 04 00 00`, at the function's first byte. Prologue 11: `push ebp`,
+- **Signature (Windows):** `55 8B EC 51 83 3D ? ? ? ? 00 56 8B F1 74`, at the function's first byte. Prologue 11: `push ebp`,
   `mov ebp, esp`, `push ecx`, `cmp dword ptr [abs32], 0`; whole instructions with no relative
   operand, so they run unchanged in the trampoline.
 - **Signature (Linux):** `83 EC 1C 8B 15 ? ? ? ? 8B 44 24 20 85 D2 74 0D 8B 15 ? ? ? ? 8B 4A 30
@@ -565,7 +564,7 @@ files on this host.
 The game's own challenge mode stats popups are opened by two console commands of the client
 module, which the server sends. `hide_cm_popup` wraps both commands' callbacks through
 `VEngineCvar007` (`FindCommandBase`, then swapping `ConCommand::m_fnCommandCallback`; layout in
-`engine/console_commands.h`). There's no byte signature and no hook in code, and nothing
+`source_sdk/tier1/convar.h`). There's no byte signature and no hook in code, and nothing
 OS-specific: the same names exist on both OSes.
 
 Binaries: Windows `portal2/bin/client.dll` `1b22a500…` (as in the table above), and Windows
@@ -660,7 +659,7 @@ Linux (#508): `bin/linux32/client.so` `9dd3792c…`, a copy read with IDA 9 (see
   confirmation whose header is that cheat header; the detour leaves it alone.
 - **Declared in:** `src/source_sdk/client/user_messages.h`.
 - **Signature (Windows).**
-  `55 8B EC 83 EC 38 56 E8 ? ? ? ? 8B C8 E8 ? ? ? ? 6A 00 8D 45 FC 6A 01 50 C7 45 FC 3B 00 00 00 C7 45 F8 0C 00 00 00`:
+  `55 8B EC 83 EC 38 56 E8 ? ? ? ? 8B C8`:
   the prologue, the two calls of step 1 (wildcarded) and the two window types of step 2. One
   match in the file (offset `0x3518f0`, address `0x103524f0`), checked with a byte scan of the
   copy. Prologue 6: `push ebp; mov ebp, esp; sub esp, 0x38`,
@@ -780,7 +779,7 @@ the PR).
   developer message) and starts the Steam leaderboard writes. Nothing else calls it.
 - **Declared in:** `src/source_sdk/matchmaking/player_local.h`.
 - **Signature (Windows).**
-  `55 8B EC 83 EC 08 53 8B D9 8B 03 8B 50 08 89 5D F8 FF D2 50 68 ? ? ? ? FF 15 ? ? ? ? 8B 4D 08 83 C4 08 E8`:
+  `55 8B EC 83 EC 08 53 8B D9`:
   the prologue, the virtual call that names the player, the string push and the import call
   of the log line (both wildcarded), and the start of the next call. It was found at run
   time (`p2sr_status`: `leaderboard guard: hooked`). The function's address is stored once

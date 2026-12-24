@@ -112,7 +112,7 @@ namespace p2sr::tests {
 		bool shoots( partner_rig_t& rig ) {
 			player_command_t shot{ };
 			rig.m_source( rig.m_source_context, 1021, shot );
-			if( !( ( shot.m_buttons & button_attack ) != 0 && shot.m_angles.m_y == 561.0f &&
+			if( !( ( shot.m_buttons & sdk::IN_ATTACK ) != 0 && shot.m_angles.m_y == 561.0f &&
 			       rig.m_teleports.size( ) == 1 ) )
 				return false;
 

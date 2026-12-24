@@ -8,7 +8,7 @@
 namespace p2sr {
 
 	namespace sdk {
-		class CClientState;
+		struct CClientState;
 		class CDemoFile;
 		class CDemoPlayer;
 		class IVEngineClient;

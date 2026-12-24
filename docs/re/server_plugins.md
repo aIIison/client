@@ -74,20 +74,19 @@ is mapped, before any of its code runs (`os::watch_library_loads`, below).
 
 ### CServerPlugin::LoadPlugins' call of LoadPlugin
 
-- **Declared in:** `src/fixes/stability/plugin_block.h`, `load_plugin_call`.
+- **Declared in:** `src/source_sdk/engine/server_plugin.h`, `CServerPlugin::load_plugin_call`.
 - **Module:** `engine.dll` (Windows); `engine.so` (Linux, #942).
 - **Function:** inside CServerPlugin::LoadPlugins: the vdf's `file` read
   (`KeyValues::GetString( "file", "" )`) and the call to LoadPlugin it feeds, at `0x1013828f`
   (RVA `0x13828f`); the call itself is at `0x101382b6`.
 - **Used by:** `src/fixes/stability/plugin_block.cpp: PluginBlock::place` (#933).
-- **Signature (Windows):** `6A 00 68 ? ? ? ? 8B CE E8 ? ? ? ? 85 C0 74 1A 68 ? ? ? ? 68 ? ? ? ? 8B CE E8 ? ? ? ? 8B 4D FC 50 E8`,
-  with the `E8 rel32` call to LoadPlugin at 39. The pushes of the
-  `file` key and the default string are wildcarded (relocated), as is every call displacement.
+- **Signature (Windows):** `E8 ? ? ? ? 8B 4D FC 50 E8 ? ? ? ?`, from the call of `GetString`,
+  with the `E8 rel32` call to LoadPlugin at 9.
 - **Signature (Linux):** `6A 00 68 ? ? ? ? 56 E8 ? ? ? ? 83 C4 10 85 C0 74 1F 83 EC 04 68 ? ? ? ? 68 ? ? ? ? 56 E8 ? ? ? ? 5A 59 50 57 E8`,
   with the call at 43: from the `push 0; push "file"; push esi` of the first
   `GetString` (`0x568c54`) to the `E8` call to LoadPlugin at `0x568c7f`. The pushes of the
   strings are wildcarded (relocated), as is every call displacement.
-- **Matches:** 1 in `engine.dll` (`0x1013828f`); 1 in `engine.so` (`0x568c54`).
+- **Matches:** 1 in `engine.dll` (`0x101382ad`); 1 in `engine.so` (`0x568c54`).
 - **How found:** `addons/*.vdf` (`0x10378650`) has one reference, in `0x101381d0`; its
   assembly shows the loop above and the one call into `0x10138110`.
 - **Evidence:** `ev_2708d5b1fda0`, `ev_1d8ab61d3545`, `ev_dc6b849b55c0`, `ev_0249e6e20004`
@@ -107,7 +106,7 @@ is mapped, before any of its code runs (`os::watch_library_loads`, below).
   new plugin record, at `0x10138110` (RVA `0x138110`).
 - **Used by:** `PluginBlock::place`: the call site's target must match it before anything is
   written, so a call site that moved to another callee is never patched.
-- **Signature (Windows):** `55 8B EC 53 56 57 68 90 00 00 00 8B F1 E8 ? ? ? ? 33 FF 83 C4 04 3B C7 74 1A 89 B8 84 00 00 00 89 B8 8C 00 00 00 C6 80 80 00 00 00 00 C6 00`.
+- **Signature (Windows):** `55 8B EC 53 56 57 68 90`.
 - **Signature (Linux):** `57 56 53 83 EC 1C 8B 74 24 2C 68 90 00 00 00 E8 ? ? ? ? C7 80 84 00 00 00 00 00 00 00 89 C3 C7 80 8C 00 00 00 00 00 00 00 C6 80 80 00 00 00 00 C6 00 00`
   (cdecl: `this` from `[esp+0x2c]`, the record's allocation, its zeroing).
 - **Matches:** 1 in `engine.dll` (`0x10138110`); 1 in `engine.so` (`0x568a70`).

@@ -1,14 +1,13 @@
 #pragma once
 
+#include "d3d9/d3d9_methods.h"
 #include "abi.h"
 #include "console_commands.h"
 #include "render/d3d9_api.h"
 #include "display_hooks.h"
-#include "game_modules.h"
 #include "hook.h"
-#include "on_linux.h"
 #include "portal2_context.h"
-#include "signature.h"
+#include "shaderapi/shader_device.h"
 
 #include <algorithm>
 #include <array>
@@ -17,13 +16,6 @@
 #include <vector>
 
 namespace p2sr {
-	// shaderapivk's CommitSetViewports skips a viewport without a width or a height: [1: ] and [2: ] are its two
-	// branches (docs/re/display_adjustments.md).
-	inline constexpr Signature viewport_commit_skip{
-	    sdk::shader_api, "83 7E 08 00 [1: 74 ?] 83 7E 0C 00 [2: 74 ?] A1 ? ? ? ? 8B 08 8B 91 BC 00 00 00",
-	    on_linux(
-	        "8B 53 08 85 D2 [1: 74 ?] 8B 43 0C 85 C0 [2: 74 ?] A1 ? ? ? ? 83 EC 08 8B 10 53 50 FF 92 BC 00 00 00" ) };
-
 	// r_intensity bounds, matching Quake Live's 0.0..2.0 range with 1.0 neutral.
 	constexpr float min_intensity{ 0.0f };
 	constexpr float max_intensity{ 2.0f };
@@ -162,7 +154,7 @@ namespace p2sr {
 		void remove_reset_listener( void* context ) noexcept override;
 
 	private:
-		using set_viewport_fn_t = HRESULT( P2SR_STDCALL* )( IDirect3DDevice9*, const D3DVIEWPORT9* );
+		using set_viewport_fn_t = decltype( sdk::d3d9::SetViewport )::function_fn_t;
 
 		static void IntensityCommand( const sdk::CCommand& command );
 
@@ -185,8 +177,8 @@ namespace p2sr {
 		static DisplayAdjustments*              m_instance;
 		static std::atomic< set_viewport_fn_t > m_original_set_viewport;
 		ConsoleCommandRegistry                  m_commands;
-		ConVar*                                 m_monitor_gamma{ };
-		ConVar*                                 m_viewport_scale{ };
+		sdk::ConVar*                            m_monitor_gamma{ };
+		sdk::ConVar*                            m_viewport_scale{ };
 		IDirect3DDevice9*                       m_device{ };
 		com_ptr< IDirect3DTexture9 >            m_copy_texture;
 		com_ptr< IDirect3DTexture9 >            m_upscale_texture;

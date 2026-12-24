@@ -2,7 +2,6 @@
 
 #include "engine/server_plugin.h"
 #include "module.h"
-#include "signature.h"
 #include "typed_hook.h"
 
 #include <atomic>
@@ -10,14 +9,6 @@
 #include <cstdint>
 
 namespace p2sr {
-
-	// CServerPlugin::LoadPlugins where it reads the "file" of an addons/*.vdf. [1: ] is its call of LoadPlugin with it.
-	inline constexpr Signature load_plugin_call{
-	    sdk::engine,
-	    "6A 00 68 ? ? ? ? 8B CE E8 ? ? ? ? 85 C0 74 1A 68 ? ? ? ? 68 ? ? ? ? 8B CE E8 ? ? ? ? 8B 4D FC 50 [1: E8 ? ? ? "
-	    "?]",
-	    on_linux( "6A 00 68 ? ? ? ? 56 E8 ? ? ? ? 83 C4 10 85 C0 74 1F 83 EC 04 68 ? ? ? ? 68 ? ? ? ? 56 E8 ? ? ? ? 5A "
-	              "59 50 57 [1: E8 ? ? ? ?]" ) };
 
 	// the server plugins the engine was kept from loading: the file each addons/*.vdf named, as written
 	// there, in the order they came.

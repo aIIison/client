@@ -523,7 +523,7 @@ namespace p2sr::tests {
 
 			// the call at 0x103894e1 goes to _CIacos at 0x106b6680.
 			return apply_mouse_holds( apply, 0x10389100, { 0x1008dd00, 0x102a8470 } ) &&
-			       find_recorded( apply_mouse_acos, acos_site ).mark( 1 ).lead( ) ==
+			       find_recorded( sdk::C_Paint_Input::apply_mouse_acos, acos_site ).mark( 1 ).lead( ) ==
 			           Address( acos_site ).add( 0x106b6680 - 0x103894d9 ) &&
 			       find_recorded( sdk::input.signature( ), forwarders ).m_address == Address{ 0x1093e7ecu } &&
 			       small_angle_decay_min_pitch == 15.0f;
@@ -544,7 +544,8 @@ namespace p2sr::tests {
 			    0xa1, 0x28, 0xf0, 0x8a, 0x01, 0x8b, 0x10, 0x89, 0x44, 0x24, 0x04, 0xff, 0x62, 0x6c, 0x66, 0x90,
 			    0xa1, 0x28, 0xf0, 0x8a, 0x01, 0x8b, 0x10, 0x89, 0x44, 0x24, 0x04, 0xff, 0x62, 0x70 };
 
-			return apply_mouse_holds( linux_apply, 0xbe6740, { 0x9c41a0, 0x883700 } ) && !apply_mouse_acos.ported( ) &&
+			return apply_mouse_holds( linux_apply, 0xbe6740, { 0x9c41a0, 0x883700 } ) &&
+			       !sdk::C_Paint_Input::apply_mouse_acos.ported( ) &&
 			       find_recorded( sdk::input.signature( ), linux_forwarders ).m_address == Address{ 0x018af028u } &&
 			       small_angle_decay_min_pitch == 0.0f;
 		}

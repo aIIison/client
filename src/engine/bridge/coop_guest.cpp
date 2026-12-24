@@ -190,8 +190,8 @@ namespace p2sr {
 			const std::size_t slot = m_view_slot == 1 ? 1 : 0;
 			player.m_buttons       = m_buttons.held( slot );
 			player.m_buttons_seen  = m_buttons.take_seen( slot );
-			player.m_forward_move  = button_move( player.m_buttons, button_forward, button_back );
-			player.m_side_move     = button_move( player.m_buttons, button_move_right, button_move_left );
+			player.m_forward_move  = button_move( player.m_buttons, sdk::IN_FORWARD, sdk::IN_BACK );
+			player.m_side_move     = button_move( player.m_buttons, sdk::IN_MOVERIGHT, sdk::IN_MOVELEFT );
 		}
 
 		const sdk::C_Portal_Player* own = fields.movement_known( ) ? player_entity( number ) : nullptr;
@@ -199,8 +199,8 @@ namespace p2sr {
 			const std::uint32_t flags = own->m_fFlags( );
 			player.m_position         = own->local_vecOrigin( );
 			player.m_velocity         = own->m_vecVelocity( );
-			player.m_grounded         = ( flags & sdk::entity_flag_on_ground ) != 0;
-			player.m_ducked           = ( flags & sdk::entity_flag_ducking ) != 0;
+			player.m_grounded         = ( flags & sdk::FL_ONGROUND ) != 0;
+			player.m_ducked           = ( flags & sdk::FL_DUCKING ) != 0;
 			player.m_known            = true;
 			m_sources.m_engine->GetViewAngles( &player.m_angles.m_x );
 		}

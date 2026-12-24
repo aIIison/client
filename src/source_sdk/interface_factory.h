@@ -2,11 +2,13 @@
 
 #include "interface.h"
 #include "module.h"
-#include "sdk.h"
 
 #include <type_traits>
 
 namespace p2sr::sdk {
+
+	// a module's CreateInterface function.
+	using create_interface_fn_t = void* (*)( const char*, int* );
 
 	// a module's CreateInterface function, asked for interfaces by type or by version string.
 	class InterfaceFactory {

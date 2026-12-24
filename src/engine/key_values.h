@@ -1,5 +1,7 @@
 #pragma once
 
+#include "tier1/key_values.h"
+
 #include <cstddef>
 #include <cstdint>
 
@@ -8,37 +10,8 @@
 // them, and never hands one to a call that would free it.
 namespace p2sr::sdk {
 
-	// one node, as Portal 2 lays it out (the public SDK's KeyValues fields).
-	struct KeyValues {
-		// a value's type in m_iDataType.
-		static constexpr std::uint8_t type_none{ 0 };  // a node with children
-		static constexpr std::uint8_t type_string{ 1 };
-		static constexpr std::uint8_t type_int{ 2 };
-		static constexpr std::uint8_t type_float{ 3 };
-		static constexpr std::uint8_t type_pointer{ 4 };
-		static constexpr std::uint8_t type_wide_string{ 5 };
-		static constexpr std::uint8_t type_uint64{ 7 };  // m_sValue points to the 8 bytes
-
-		// low 24 bits: the name's case-insensitive symbol. high 8 bits: the low byte of its case-sensitive symbol.
-		std::uint32_t m_key;
-		char*         m_sValue;
-		void*         m_wsValue;
-		std::int32_t  m_iValue;  // int, float bits or pointer
-		std::uint8_t  m_iDataType;
-		std::uint8_t  m_bHasEscapeSequences;
-		std::uint16_t m_iKeyNameCaseSensitive2;  // the case-sensitive symbol's upper 16 bits
-		KeyValues*    m_pPeer;
-		KeyValues*    m_pSub;
-		KeyValues*    m_pChain;
-		void*         m_pExpressionGetSymbolProc;
-	};
-
-	static_assert( sizeof( KeyValues ) == 36, "Portal 2 KeyValues layout changed" );
-
 	// the game's symbol table (IKeyValuesSystem), or a test's: names to symbols and back.
 	struct key_symbols_t {
-		static constexpr std::int32_t invalid_symbol{ -1 };  // no such name
-
 		// a name's case-insensitive symbol, and its case-sensitive one in case_sensitive. create adds a name that isn't
 		// there yet.
 		std::int32_t ( *m_symbol )( void* context, const char* name, bool create, std::int32_t& case_sensitive );

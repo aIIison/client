@@ -26,55 +26,42 @@ namespace p2sr::sdk {
 
 		// the CThreadEvent set when the job has finished.
 		void* m_CompleteEvent( ) noexcept {
-			return &field< std::uint8_t >( complete_event_offset );
+			return &field< std::uint8_t >( 0x28 );
 		}
 
 		// MSVC's build: marks it as one that always goes through the pool's queue.
 		void set_queue_flag( ) noexcept {
-			field< std::uint8_t >( flags_offset ) |= JF_QUEUE;
+			field< std::uint8_t >( 0x1c ) |= JF_QUEUE;
 		}
 
 		// GCC's build: whether it has still to finish.
 		bool waiting( ) noexcept {
-			const std::int32_t status = field< std::int32_t >( status_offset );
+			const std::int32_t status = field< std::int32_t >( 0x0c );
 
 			return status == JOB_STATUS_PENDING || status == JOB_STATUS_INPROGRESS || status == JOB_STATUS_UNSERVICED;
 		}
 
 		// GCC's build: what EndFrame writes into a new job, whose memory is zeroed, before its event's constructor.
 		void set_first_fields( ) noexcept {
-			field< std::int32_t >( reference_count_offset ) = 1;
-			field< std::int32_t >( status_offset )          = JOB_STATUS_UNSERVICED;
-			field< std::int32_t >( priority_offset )        = JP_NORMAL;
+			field< std::int32_t >( 0x08 ) = 1;
+			field< std::int32_t >( 0x0c ) = JOB_STATUS_UNSERVICED;
+			field< std::int32_t >( 0x10 ) = JP_NORMAL;
 
 			// the thread pool's bookkeeping.
-			field< std::uint16_t >( service_thread_offset ) = 0xff00;
-			field< std::uint32_t >( queue_place_offset )    = 0xffffffff;
+			field< std::uint16_t >( 0x1c ) = 0xff00;
+			field< std::uint32_t >( 0x20 ) = 0xffffffff;
 		}
 
 		// GCC's build: and after it.
 		void set_functor( void* vtable, void* secondary_vtable, void* functor ) noexcept {
 			field< void* >( 0 )               = vtable;
 			field< void* >( sizeof( void* ) ) = secondary_vtable;
-			field< void* >( functor_offset )  = functor;
-			field< bool >( done_offset )      = false;
+			field< void* >( 0x7c )            = functor;
+			field< bool >( 0x80 )             = false;
 		}
 
 	private:
-		static constexpr std::ptrdiff_t complete_event_offset{ 0x28 };
-
-		// MSVC's build.
-		static constexpr std::ptrdiff_t flags_offset{ 0x1c };
-		static constexpr std::uint8_t   JF_QUEUE{ 8 };
-
-		// GCC's build.
-		static constexpr std::ptrdiff_t reference_count_offset{ 0x08 };
-		static constexpr std::ptrdiff_t status_offset{ 0x0c };
-		static constexpr std::ptrdiff_t priority_offset{ 0x10 };
-		static constexpr std::ptrdiff_t service_thread_offset{ 0x1c };
-		static constexpr std::ptrdiff_t queue_place_offset{ 0x20 };
-		static constexpr std::ptrdiff_t functor_offset{ 0x7c };
-		static constexpr std::ptrdiff_t done_offset{ 0x80 };
+		static constexpr std::uint8_t JF_QUEUE{ 8 };
 
 		static constexpr std::int32_t JP_NORMAL{ 1 };
 		static constexpr std::int32_t JOB_STATUS_PENDING{ 1 };

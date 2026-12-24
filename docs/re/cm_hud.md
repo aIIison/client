@@ -40,7 +40,7 @@ So the cleanest way to hide it is its draw test, as for the coop score panel (co
 - **Used by:** `src/fixes/visuals/stock_cm_timer.cpp: StockCmTimer::install` (#492). The row replaces the
   function's one vtable slot (`Module::unique_slot`), calls the original and keeps its yes only
   while the row is on.
-- **Signature (Windows):** `56 8B F1 E8 ? ? ? ? 84 C0 74 08 8B CE 5E E9 ? ? ? ? 32 C0 5E C3`, the
+- **Signature (Windows):** `56 8B F1 E8 ? ? ? ? 84 C0 74 08`, the
   whole function (24 bytes); the wildcards are the call to the challenge mode test and the tail
   jump's displacement.
 - **Signature (Linux):** `client.so` `0xd26100` (#514):
