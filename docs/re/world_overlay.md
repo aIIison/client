@@ -107,10 +107,12 @@ to DrawViewModels, and that call is where the overlay is drawn.
 
 ### What the overlay relies on at that call (runtime facts)
 
-- The material system's call queue (`IMatRenderContext::GetCallQueue`, the getter
-  `fixes/fps/partner_view.cpp` uses, shape checked by `CallQueueKnown`) orders the draw on the
-  render thread after the world and before the view model; with `mat_queue_mode 0` there is
-  no queue and the draw runs at the call. Seen in game: drawn frames counted, none whole.
+- The material system's call queue (`IMatRenderContext::GetCallQueue`, slot 142, which
+  `fixes/fps/partner_view.cpp` uses too) orders the draw on the render thread after the world
+  and before the view model; with `mat_queue_mode 0` there is no queue and the draw runs at the
+  call. The queued context's getter is `lea eax, [ecx + offset]; ret` (`8D 81 ? ? ? ? C3`), the
+  immediate one's `xor eax, eax; ret` (`33 C0 C3`): the client doesn't compare them, so do it
+  here after a game update. Seen in game: drawn frames counted, none whole.
 - The view renderer's `WorldToScreenMatrix` at the call is the view's own: the overlay
   projected there lines up with the world in the captures.
 - The depth stencil bound at the call is the back buffer's size and holds the scene with
@@ -120,11 +122,10 @@ to DrawViewModels, and that call is where the overlay is drawn.
 - **Linux (#446):** read in `materialsystem.so` (`b3926e4624570bac…`, the copy in [renderer.md](renderer.md)'s
   table, IDA):
   - `GetCallQueue` is the same slot (142) in `_ZTV23CMatQueuedRenderContext` (`0x11f3e0`): `0x65d50`,
-    `mov eax, [esp+4]; add eax, 0x29c; ret`. Its constructor stores the
+    `mov eax, [esp+4]; add eax, 0x29c; ret` (`8B 44 24 04 05 9C 02 00 00 C3`). Its constructor stores the
     `CCallQueueExternal` vtable (`0x119794`) at `+0x29c`.
   - `_ZTV17CMatRenderContext` and `_ZTV21CMatNullRenderContext` hold `0x63da0` there:
-    `xor eax, eax; ret`, encoded `31 C0 C3` (MSVC's is `33 C0 C3`). `CallQueueKnown` accepts
-    both encodings of each getter.
+    `xor eax, eax; ret`, encoded `31 C0 C3`.
   - `QueueFunctor` is slot 0 of the external queue (`0x4dc90`). It wraps the functor, AddRefs
     it (slot 0) and Releases the caller's reference (slot 1, a tail jump), as on Windows. The
     wrapper's `operator()` (`0x4d870`) calls the functor through a member function pointer

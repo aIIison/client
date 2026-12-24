@@ -485,7 +485,6 @@ files on this host.
   second with an absolute (relocated) address, not a relative one, so both run unchanged in the
   trampoline. GCC cdecl with `this` as the first stack argument. The two
   absolute addresses are wildcards.
-- **What it leads to:** on Linux the jump at 51 (`0xc422c3`) goes to the body, below.
 - **How found (Linux):** the VPROF name `CGameUI::OnGameUIActivated` (`0x130cf9a`) is used once,
   in `0xc141c0`, which sends `setpause nomsg` and ends with a call to `0xc42290`. `0xc42290` is
   the only caller of the `[GAMEUI] CBaseModPanel::OnGameUIActivated( delay = %d )` print outside
@@ -499,10 +498,10 @@ files on this host.
   `0xc445e7`).
 - **The delayed call (Linux, #273):** `CBaseModPanel::delayed_activation` = `8B 3D ? ? ? ? 85 FF
   74 0C A1 ? ? ? ? 8B 70 30 85 F6 75 1A 89 D8 E8 ? ? ? ?` at `0xc426e0` (1 match), the call at 24.
-  The takeover checks that the call's target is the body the detoured function jumps to, then replaces the call with a register thunk (`P2SR_REGISTER_THUNK`, `CallSitePatch`) that
+  It goes to the body the detoured function jumps to. The takeover replaces the call with a register thunk (`P2SR_REGISTER_THUNK`, `CallSitePatch`) that
   takes the panel from `eax` and runs the same decision as the detour: the client's menu, or
   the original function, which with the delay at 0 jumps straight to the body. If the site isn't
-  found or its target differs, the detour comes out again and `pause_menu` is unavailable with
+  found, the detour comes out again and `pause_menu` is unavailable with
   the reason, rather than covering only one path. Null on Windows, where `RunFrame` calls the
   detoured function.
 - **Matches:** 1: the takeover looks it up with `Module::find`, which takes a unique match only,

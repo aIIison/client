@@ -38,14 +38,13 @@ namespace p2sr {
 			return m_entity_list != nullptr;
 		}
 
-		// a level started: makes the view model if the player has none. false when the player's handles aren't
-		// where CreateViewModel reads them; the fix is off from then on.
+		// a level started: makes the view model if the player has none. false when the player's fields aren't
+		// found; the fix is off from then on.
 		bool level_start( const game_state_t* state );
 
 	private:
 		const sdk::CBaseEntityList* const* m_entity_list{ };
 		const sdk::CGlobalVars*            m_globals{ };
-		std::int32_t                       m_handles{ };  // where CreateViewModel reads the player's handles
 		std::atomic_bool                   m_enabled{ };
 	};
 

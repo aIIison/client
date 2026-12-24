@@ -84,16 +84,12 @@ namespace p2sr {
 		Address     m_start;
 		std::size_t m_size{ };
 
-		// where it leads: the target of a direct call or jump, or the address it is. null for anything else.
+		// where it leads: the target of a direct call, or the address it is. null for anything else.
 		Address lead( ) const noexcept {
 			if( m_size == sizeof( std::uintptr_t ) )
 				return m_start.operand( 0 );
 
-			if( m_size != x86::branch_size )
-				return { };
-
-			const Address called = m_start.call_target( );
-			return called ? called : m_start.jump_target( );
+			return m_size == x86::branch_size ? m_start.call_target( ) : Address{ };
 		}
 
 		// the number it is, such as the offset of a field.
@@ -173,21 +169,12 @@ namespace p2sr {
 			return m_text != nullptr;
 		}
 
-		// whether the code at an address is the module's and fits.
-		bool fits( Address start ) const {
-			return fits( start, module( ) );
-		}
-
 		// goes through the whole module each time.
 		found_signature_t find( ) const {
 			return find( module( ) );
 		}
 
-		// both, before the game is known: then only the caller has the module.
-		bool fits( Address start, const Module& module ) const {
-			return ported( ) && module.matches( start, parse_marks( m_text ).m_bytes.c_str( ) );
-		}
-
+		// the same before the game is known: then only the caller has the module.
 		found_signature_t find( const Module& module ) const {
 			if( !ported( ) )
 				return { };

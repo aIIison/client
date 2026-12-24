@@ -2,7 +2,6 @@
 
 #include "client/view.h"
 #include "tier1/functor.h"
-#include "module.h"
 #include "screen_lines.h"
 #include "typed_hook.h"
 
@@ -48,8 +47,8 @@ namespace p2sr {
 		}
 
 		// hooks the call in the client's RenderView, on the game thread. false, with problem set, without that call,
-		// the material system's call queue or a drawer: the overlay is drawn whole then.
-		bool install( const Module& material_system, const sources_t& sources, const char*& problem );
+		// the material system or a drawer: the overlay is drawn whole then.
+		bool install( const sources_t& sources, const char*& problem );
 		void remove( );
 
 		bool installed( ) const noexcept {

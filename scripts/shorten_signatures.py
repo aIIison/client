@@ -23,13 +23,13 @@ from signature_source import MARK, Signature, read_source
 MIN_BYTES = 5
 
 # their bytes show that offsets the client uses are right, or are all replaced: none can go. CMaterialSystem's two show
-# in_end_frame( ) and thread_mode( ) on Linux.
+# in_end_frame( ) and thread_mode( ) on Linux, frametime_clamp where its patch jumps to.
 WHOLE = ('online_guest_checks', 'held_button_bits_t::code', 'host_state_worldbrush', 'shadowmgr', 'C_Paint_Input::ApplyMouse',
          'first_clear_copy', 'second_clear_copy', 'ClearAllFlashlightMaterialBuckets', 'CMaterialSystem::EndFrame',
-         'CMaterialSystem::ForceSingleThreaded')
+         'CMaterialSystem::ForceSingleThreaded', 'frametime_clamp')
 
 # plain signatures whose first byte is used, not only their marks.
-FROM_START = ('hud_update_globals', 'S_StopAllSounds', 'viewport_commit_skip')
+FROM_START = ('S_StopAllSounds', 'viewport_commit_skip')
 
 
 def text_between(signature, start, end):

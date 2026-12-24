@@ -1,7 +1,6 @@
 #pragma once
 
 #include "engine/net_channel.h"
-#include "function.h"
 #include "game_modules.h"
 #include "signature.h"
 #include "virtual.h"
@@ -39,11 +38,6 @@ namespace p2sr::sdk {
 			return handler ? reinterpret_cast< CGameClient* >( base - offsetof( CGameClient, message_handler_vmt ) )
 			               : nullptr;
 		}
-
-		// what must stand in that slot.
-		static inline Function< bool( CGameClient* client, int tick ) > own_UpdateAcknowledgedFramecount{
-		    engine, "55 8B EC 51 56 57 8B 7D 08 8B F1 3B",
-		    "56 53 83 EC 14 8B 5C 24 20 8B 74 24 24 39 B3 E8 00 00 00 74 ? A1" };
 	};
 
 	static_assert( offsetof( CGameClient, message_handler_vmt ) == 0x4, "CGameClient ABI changed" );

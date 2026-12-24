@@ -36,7 +36,8 @@ Seen in REA on Windows (the names are ours; the strings and the call graph place
   bool). It allocates a `0x90`-byte plugin record, calls the record's load (`0x10137350`,
   which loads the module) and on success appends the record to the handler's list; on failure
   it frees it. Its one direct caller is LoadPlugins (`ev_51db4727d0e6`), and the record's load
-  has LoadPlugin as its one direct caller (`ev_7a3cfb352fe6`). Evidence: `ev_02fec3d9f7c9`,
+  has LoadPlugin as its one direct caller (`ev_7a3cfb352fe6`). It starts with
+  `55 8B EC 53 56 57 68 90` (`ev_f18f634fe9b5`). Evidence: `ev_02fec3d9f7c9`,
   `ev_f4ca9e0d80d5`.
 - **Who calls LoadPlugins** (`ev_5f614a41a552`): `SV_InitGameDLL` (`0x10132be0`, named by its
   `COM_TimestampedLog` string), right after the server DLL's `DLLInit`, unless the command
@@ -55,16 +56,16 @@ The same loader, cdecl (`this` is the first stack argument):
   `PluginHelpersCheck001`. Its two callers are at `0x55d719` and `0x560280`, as Windows' two.
 - **CServerPlugin::LoadPlugin** at `0x568a70` (`this`, `file`; returns a bool in `al`): it
   allocates the same `0x90`-byte record (zeroing `+0x84`, `+0x8c`, `+0x80` and `+0`), loads it
-  and appends it to the handler's list. Its one direct caller is LoadPlugins (`0x568c7f`).
+  and appends it to the handler's list. Its one direct caller is LoadPlugins (`0x568c7f`). It
+  starts with `57 56 53 83 EC 1C 8B 74 24 2C 68 90 00 00 00`.
 - As on Windows, no `plugin_load` command is left: the only `plugin_` string is
   `plugin_animations`. (An `engine.so` from before build 27196539, sha256 `3bdd4bf7…`, still
   registered `plugin_load`, `plugin_unload`, `plugin_print` and the pause commands; that build
-  is gone from Steam, and the signatures below don't depend on it.)
+  is gone from Steam, and the signature below doesn't depend on it.)
 - `engine.so` has text relocations (`DT_TEXTREL`). Those inside the call site's match
   (`0x568c57`, `0x568c6c`, `0x568c71`) fall on wildcarded immediates; none is on the `E8` call
-  or its displacement, and none is in LoadPlugin's match. The module load watch runs at the
-  loader's `RT_CONSISTENT` notification, before relocation, which leaves the rewritten call
-  alone.
+  or its displacement. The module load watch runs at the loader's `RT_CONSISTENT` notification,
+  before relocation, which leaves the rewritten call alone.
 
 `SV_InitGameDLL` runs while the engine starts, long before the client's first frame, so a hook
 placed then (where the fixes install) would come too late. The block goes in when `engine.dll`
@@ -98,25 +99,6 @@ is mapped, before any of its code runs (`os::watch_library_loads`, below).
   plugin loader wasn't found; …`), and the engine loads plugins as before, which the engine
   bridge's detection still marks as unverified.
 
-### CServerPlugin::LoadPlugin
-
-- **Declared in:** `src/source_sdk/engine/server_plugin.h`.
-- **Module:** `engine.dll` (Windows); `engine.so` (Linux, #942).
-- **Function:** CServerPlugin::LoadPlugin( file ), from its start through the zeroing of its
-  new plugin record, at `0x10138110` (RVA `0x138110`).
-- **Used by:** `PluginBlock::place`: the call site's target must match it before anything is
-  written, so a call site that moved to another callee is never patched.
-- **Signature (Windows):** `55 8B EC 53 56 57 68 90`.
-- **Signature (Linux):** `57 56 53 83 EC 1C 8B 74 24 2C 68 90 00 00 00 E8 ? ? ? ? C7 80 84 00 00 00 00 00 00 00 89 C3 C7 80 8C 00 00 00 00 00 00 00 C6 80 80 00 00 00 00 C6 00 00`
-  (cdecl: `this` from `[esp+0x2c]`, the record's allocation, its zeroing).
-- **Matches:** 1 in `engine.dll` (`0x10138110`); 1 in `engine.so` (`0x568a70`).
-- **How found:** the call above's target.
-- **Evidence:** `ev_02fec3d9f7c9`, `ev_f4ca9e0d80d5`, `ev_f18f634fe9b5` (its first 48 bytes),
-  `ev_51db4727d0e6` (its one caller).
-- **Confidence:** observed.
-- **Status:** verified in game on Windows and Linux (below).
-- **Risks:** as above.
-
 ---
 
 ## What the block does
@@ -125,8 +107,8 @@ is mapped, before any of its code runs (`os::watch_library_loads`, below).
 engine loads). It registers a module load watch (`os::watch_library_loads`: ntdll's
 `LdrRegisterDllNotification` on Windows, the dynamic loader's debugger hook on Linux), shared
 with instant savestates, which now takes up to four watches. When `engine.dll` is mapped, still
-under the loader lock and before its code runs, the watch finds the call site, checks its
-callee and rewrites the `E8` call to the client's `LoadPlugin` (`CallSitePatch`). That function
+under the loader lock and before its code runs, the watch finds the call site and rewrites the `E8`
+call to the client's `LoadPlugin` (`CallSitePatch`). That function
 lists the file and returns false; LoadPlugins ignores the result and goes on to the next vdf.
 No plugin module is ever loaded, so none of its code runs and none of its commands or cvars
 exist. The engine itself, the client and its mods are untouched: mods are loaded by the

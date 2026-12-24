@@ -156,11 +156,9 @@ namespace p2sr {
 	}
 
 	bool AngleDecay::hold_still( int passes, float mouse_y, float ( &angles )[ 3 ] ) const {
-		// the input object has to be the one whose method table holds ApplyMouse, which does nothing without a local
-		// player.
+		// ApplyMouse does nothing without a local player.
 		sdk::CInput* const input = installed( ) && m_input ? *m_input : nullptr;
-		if( !input || Address{ *( &input->ApplyMouse ).m_slot } != m_function.m_address ||
-		    !sdk::C_BasePlayer::GetLocalPlayer( -1 ) )
+		if( !input || !sdk::C_BasePlayer::GetLocalPlayer( -1 ) )
 			return false;
 
 		// ApplyMouse writes the mouse into a user command. the game's is smaller than this.

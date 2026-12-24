@@ -17,6 +17,8 @@ SCOPE = re.compile(rf'{STRING}|\b(?:class|struct)\s+(\w+)(?:\s+final)?(?:\s*:[^;
 MODULE_FILE = re.compile(r'(\w+)\{\s*os::linux_build\s*\?\s*"([^"]+)"\s*:\s*"([^"]+)"')
 MODULE_FUNCTION = re.compile(r'inline Module (\w+)\( \) \{\s*return known\( module_files::(\w+) \)')
 PATTERN_LIKE = re.compile(r'(?:(?:[0-9A-F]{2}|\?{1,2})(?![0-9A-F?])|\||\]|\[(?:[1-4]:)?|\s)+')
+PATTERN_LETTERS = re.compile(r'[0-9A-F?|\[\]:\s]+')
+EXPORTED = re.compile(rf'\bExported(?:Global)?<[^;"]*>\s*(\w+)\{{\s*(\w+)\s*,\s*({STRINGS})\s*([,}}])')
 LIST = re.compile(r'(\w+)(?:\[\w*\])?\{\s*\{')
 MARK = re.compile(r'\|\s*|\[(?:([1-4]):)?|\]|[^\s|\[\]]+')
 
@@ -98,7 +100,7 @@ def read_file(path, source, modules, system):
     places, names = scopes(text)
     declaration = re.compile(
         rf'(?:\b(\w+)\s*(?:\[\s*\w*\s*\]\s*)?)?\{{\s*(?:sdk::)?({"|".join(modules)})\s*,\s*'
-        rf'(?:nullptr|(class_name\(\s*)?({STRINGS})(?:\s*\))?)'
+        rf'(class_name\(\s*)?(?:nullptr|({STRINGS}))(?:\s*\))?'
         rf'(?:\s*,\s*(nullptr|{STRINGS}))?')
 
     # an entry of a list goes by the list's name and its number there.
@@ -126,16 +128,29 @@ def read_file(path, source, modules, system):
             signature.bare = text[:match.start()].endswith('Signature ')
             found.append(signature)
 
-    # code that is compared at a place the client already knows.
+    # patterns that are looked for in a part of a module, or in more than one.
     loose = []
     for literal in re.finditer(STRINGS, text):
         inside = any(start <= literal.start() < end for start, end in covered)
         words = joined(literal[0]).split()
-        if not inside and len(words) > 4 and PATTERN_LIKE.fullmatch(' '.join(words)):
+        if not inside and len(words) > 4 and PATTERN_LETTERS.fullmatch(' '.join(words)):
             line = text.count('\n', 0, literal.start()) + 1
             loose.append(Signature(f'{relative}:{line}', None, ' '.join(words), relative, line))
 
     return found, loose
+
+
+def read_names_elsewhere(source, modules):
+    """The exports whose declaration names no module of game_modules.h, so nobody looks them up: the systems' own, and
+    CThreadMutex's, which are tier0's on Windows. What each is called here, and its name when that one is for both
+    systems."""
+    names = {}
+    for path in sorted((source / 'source_sdk').rglob('*.h')):
+        for name, module, text, after in EXPORTED.findall(without_comments(path.read_text(encoding='utf-8'))):
+            if module not in modules:
+                names[name] = joined(text) if after == '}' else ''
+
+    return names
 
 
 def read_source(source, system):

@@ -84,8 +84,8 @@ near the pitch clamp the arc cosine's slope is steep and the error is largest.
   [input]; mov eax, [ecx]; mov edx, [eax + 0x68 / 0x6c / 0x70]; jmp edx` (IInput slots 26 to 28;
   the last is the one `CHLClient::IN_ClearStates`, slot 18, reaches).
 - **Signature:** `? ? ? ? 8B 01 8B 50 68 FF E2`, once in the module (search ev_38002a50); the
-  global's address is its first 4 bytes. ApplyMouse is slot 56: the object's vtable entry the test checks
-  is ApplyMouse before it calls it (xrefs ev_a716d008: the vtable's only reference to ApplyMouse).
+  global's address is its first 4 bytes. ApplyMouse is slot 56 of the object's vtable (xrefs
+  ev_a716d008: the only reference to ApplyMouse).
 - **Why:** a hidden test game's mouse is inactive (no focus), so the game never calls ApplyMouse;
   the development command `p2sr_angle_decay_test <passes> [pitch] [mouse y]` (Practice only) runs
   it on a view of its own, as on a view held for that many frames. It changes no game state.

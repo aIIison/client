@@ -31,8 +31,7 @@ namespace p2sr {
 		FrametimeUncap( const FrametimeUncap& )            = delete;
 		FrametimeUncap& operator=( const FrametimeUncap& ) = delete;
 
-		// finds the clamp and checks its floor is 1 ms; patches nothing until a frame asks. false when the signature
-		// doesn't match.
+		// finds the clamp; patches nothing until a frame asks. false when it isn't found.
 		bool install( );
 
 		// puts the engine's floor back.

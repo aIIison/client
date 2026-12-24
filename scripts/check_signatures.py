@@ -27,7 +27,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent / 'lib'))
 from game_image import Image, Pattern
-from signature_source import Signature, read_source, without_comments
+from signature_source import MODULES_HEADER, Signature, read_names_elsewhere, read_source, without_comments
 
 REPO = Path(__file__).resolve().parent.parent
 BASELINE = REPO / 'docs' / 're' / 'signatures.json'
@@ -156,8 +156,8 @@ def check(signature, game):
 
 
 def fits_in(pattern, game):
-    """The modules a pattern fits in."""
-    images = [game.image(module) for module in game.modules]
+    """The modules a pattern fits in; none when the text isn't one."""
+    images = [game.image(module) for module in game.modules] if pattern else []
     return sorted(image.name for image in images if image and image.find(pattern, 1))
 
 
@@ -309,16 +309,27 @@ def report_loose(loose, game, baseline, show_all):
     for signature in loose:
         now = fits[signature.text]
         lost = sorted(set(known.get(signature.text, '').split()) - set(now))
-        if lost:
+        if lost or not signature.pattern:
             broken += 1
-            print(f'src/{signature.name}  no longer fits in {", ".join(lost)}')
+            problem = f'no longer fits in {", ".join(lost)}' if lost else 'is not written as a pattern'
+            print(f'src/{signature.name}  {problem}')
         elif show_all:
             print(f'src/{signature.name}  {", ".join(now) or "in no module: the other system has it, or it broke"}')
 
     return broken, fits
 
 
-def report_changes(game, baseline, source):
+def report_names_elsewhere(names):
+    """The same for the names that aren't looked up. A C++ name is one system's: one that stands for both is two names
+    without the comma between them."""
+    broken = [name for name, text in names.items() if text.startswith(('?', '_Z'))]
+    for name in broken:
+        print(f'{name}  has one C++ name for both systems')
+
+    return len(broken)
+
+
+def report_changes(game, baseline, source, names_elsewhere):
     """Which modules aren't the last good build's, and what this script can't check in them."""
     good = baseline.get('modules', {})
     images = [image for image in game.images.values() if image]
@@ -332,6 +343,8 @@ def report_changes(game, baseline, source):
     print('Not checked here, look at them with REA: slots, offsets and the numbers beside patches. In src/source_sdk:')
     for folder, files in fixed_numbers(source, unchanged).items():
         print(f'    {folder}: {", ".join(files)}')
+
+    print(f'And the exports whose declaration names no module of {MODULES_HEADER}: {", ".join(names_elsewhere)}')
 
 
 def accept(results, fits, game, baselines):
@@ -364,11 +377,21 @@ class CPlayer final : public Interface { // not this one: { engine, "11 22" }
                                                                      "[E8 ? ? ? ?]", "53 [1: ? ?] " "5B" };
     struct Hand { Signature grip{ sdk::server, "AA BB", nullptr }; };
     static constexpr const char* code{ "8B 81 90 09 00 00 C3" };
+    static constexpr const char* no_blank{ "8B 81 9009 00 00 C3" };
 };
 Signature both{ engine, "90 90" };
 Signature checks[]{ { engine, nullptr, "CC" }, { server, "DD" } };
 MethodTable< CPlayer > table{ server, class_name( ".?AVCPlayer@@" ), "7CPlayer" };
+MethodTable< CPlayer > on_linux{ server, class_name( nullptr ), "8CElevator" };
 MethodTable< CPlayer > by_slot{ server, "EE 11", "EE 22", 5 };
+'''
+
+
+TEST_NAMES = '''
+Exported< Free< int( int count ) > > here{ engine, "here" };
+Exported< WinApi< void( ) > > Sleep{ kernel32, "Sleep" };
+Exported< void( CMutex* mutex ) > Lock{ mutexes, "?Lock@CMutex@@QAEXXZ", "lock" };
+Exported< void( CMutex* mutex ) > Unlock{ mutexes, "?Unlock@CMutex@@QAEXXZ" "unlock" };
 '''
 
 
@@ -408,7 +431,8 @@ def test_source(folder):
         'by_slot': ('server', 'EE 11'),
     }, texts
     assert declared[0].marks == {0: (3, 5)} and str(declared[0].pattern) == '55 8B EC E8 ? ? ? ?'
-    assert [signature.text for signature in loose] == ['8B 81 90 09 00 00 C3']
+    assert [signature.text for signature in loose] == ['8B 81 90 09 00 00 C3', '8B 81 9009 00 00 C3']
+    assert loose[0].pattern and not loose[1].pattern
     assert modules['server'] == {'windows': 'server.dll', 'linux': 'server.so'}
 
     declared, _, _ = read_source(folder, 'linux')
@@ -419,8 +443,18 @@ def test_source(folder):
         'checks[0]': 'CC',
         'checks[1]': 'DD',
         'table': '7CPlayer',
+        'on_linux': '8CElevator',
         'by_slot': 'EE 22',
     }, texts
+    assert all(signature.is_class == (signature.name in ('table', 'on_linux')) for signature in declared)
+
+
+def test_names_elsewhere(folder):
+    """The exports of the systems' own modules, one of them without its comma."""
+    (folder / 'source_sdk').mkdir()
+    (folder / 'source_sdk/threads.h').write_text(TEST_NAMES, encoding='utf-8')
+    names = read_names_elsewhere(folder, ['engine'])
+    assert names == {'Sleep': 'Sleep', 'Lock': '', 'Unlock': '?Unlock@CMutex@@QAEXXZunlock'}, names
 
 
 def test_search(folder):
@@ -506,7 +540,8 @@ def test_suggestion(folder):
 
 
 def self_test():
-    for test in (test_source, test_search, test_load_addresses, test_own_function, test_suggestion):
+    for test in (test_source, test_names_elsewhere, test_search, test_load_addresses, test_own_function,
+                 test_suggestion):
         with tempfile.TemporaryDirectory() as folder:
             test(Path(folder))
 
@@ -542,12 +577,13 @@ def main():
     results = [check(signature, game) for signature in signatures]
     broken = report(results, game, old, baseline, arguments.list)
     broken_loose, fits = report_loose(loose, game, baseline, arguments.list)
-    broken += broken_loose
+    names_elsewhere = read_names_elsewhere(arguments.source, modules)
+    broken += broken_loose + report_names_elsewhere(names_elsewhere)
 
     names = sum(not signature.pattern for signature in signatures)
     print(f'{len(signatures) - names} signatures and {names} names on {arguments.os}, and {len(loose)} patterns that '
           f'name no module: {broken} broken')
-    report_changes(game, baseline, arguments.source)
+    report_changes(game, baseline, arguments.source, names_elsewhere)
 
     if broken:
         return 1

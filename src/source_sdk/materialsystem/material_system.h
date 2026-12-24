@@ -3,7 +3,6 @@
 #include "function.h"
 #include "game_modules.h"
 #include "interface.h"
-#include "module.h"
 #include "virtual.h"
 
 #include <cstddef>
@@ -49,20 +48,6 @@ namespace p2sr::sdk {
 			// CMatQueuedRenderContext returns &m_CallQueueExternal, and the immediate context returns null.
 			Virtual< ICallQueue*( ), 142 > GetCallQueue;
 		};
-
-		// whether GetCallQueue is safe to call: the slot's function in module, the material system, is one of the
-		// getters it should be.
-		bool CallQueueKnown( const Module& module ) const {
-			const Address function = ( &GetCallQueue ).function( );
-
-			// the immediate context's: xor eax, eax; ret, in either encoding.
-			if( module.matches( function, "33 C0 C3" ) || module.matches( function, "31 C0 C3" ) )
-				return true;
-
-			// the queued context's. MSVC: lea eax, [ecx + offset]; ret. GCC: mov eax, [esp + 4]; add eax, offset; ret.
-			return module.matches( function, "8D 81 ? ? ? ? C3" ) ||
-			       module.matches( function, "8B 44 24 04 05 ? ? ? ? C3" );
-		}
 	};
 	static_assert( sizeof( IMatRenderContext ) == 1, "nothing may stand before a Virtual" );
 

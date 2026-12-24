@@ -289,10 +289,13 @@ Brackets are around what a signature leads to: `[E8 ? ? ? ?]` is the function th
 address stored there. What else a feature reads out of the code gets a number, and the comment says what each is:
 
 ```cpp
-// 1 is the offset of the view models' handles in the player, 2 the entity list.
+// 1 is the offset of the sad horn flag in the node.
+const auto touch    = &sdk::CChallengeModeEndNode::Touch;
+const int  sad_horn = touch.mark( 1 ).value< std::int32_t >( );
+
+// 1 is the server's entity list.
 const auto create   = &sdk::CBasePlayer::CreateViewModel;
-const int  handles  = create.mark( 1 ).value< std::int32_t >( );
-const auto entities = create.mark( 2 ).lead( ).as< const CBaseEntityList* const* >( );
+const auto entities = create.mark( 1 ).lead( ).as< const CBaseEntityList* const* >( );
 ```
 
 Both kinds are called like any function, and `&` gives where they are. A `Hook` takes that and a plain function. The
@@ -319,8 +322,11 @@ The other places a hook can go (`src/util/memory/typed_hook.h`):
 | `_at_call` | one call of a function, by the mark around it: its other calls stay as they are |
 
 A signature that fits nowhere or twice gives null, and so does `&`. Look a function up once, at install: `&` goes
-through the whole module each time. A place in the middle of a function, where a patch changes a few bytes or takes over one call, is
-a plain `Signature` in the function's class.
+through the whole module each time. A place in the middle of a function, where a patch changes a few bytes or takes over
+one call, is a plain `Signature` in the function's class.
+
+What a slot, a signature or a call leads to isn't compared once more to be sure that it is the right function. An address
+that is read out of the code only has to lie in the right module.
 
 A signature is as short as it can be: the fewest bytes, five or more, that fit in exactly one place at every address the
 module can be loaded at. Longer ones are only for code whose bytes also show that an offset is right.

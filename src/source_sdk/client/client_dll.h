@@ -1,8 +1,6 @@
 #pragma once
 
-#include "game_modules.h"
 #include "interface.h"
-#include "signature.h"
 #include "virtual.h"
 
 namespace p2sr::sdk {
@@ -37,8 +35,6 @@ namespace p2sr::sdk {
 			// the head of the client's list of networked classes.
 			Virtual< ClientClass*( ), 8 > GetAllClasses;
 
-			Virtual< void( bool active ), 11 > HudUpdate;
-
 			// lets go of every held button, and the mouse starts afresh (docs/re/savestates.md).
 			Virtual< void( ), 18 > IN_ClearStates;
 
@@ -52,11 +48,6 @@ namespace p2sr::sdk {
 			Virtual< bool( char* error, int size ), 50 > CanRecordDemo;
 			Virtual< void( const char* name ), 51 >      OnDemoRecordStart;
 		};
-
-		// HudUpdate's code, which reads the client's global variables: 1 is the pointer to them.
-		static constexpr Signature hud_update_globals{
-		    client, "55 8B EC 83 EC 24 A1 [1: ? ? ? ?] F3",
-		    "55 89 E5 57 56 53 83 EC 3C A1 [1: ? ? ? ?] 0F B6 7D 0C F3 0F 10 48 10" };
 	};
 	static_assert( sizeof( IBaseClientDLL ) == 1, "nothing may stand before a Virtual" );
 

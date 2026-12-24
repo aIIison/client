@@ -9,6 +9,7 @@ namespace p2sr::sdk {
 
 	// their files.
 	namespace module_files {
+		inline constexpr const char* launcher{ os::linux_build ? "launcher.so" : "launcher.dll" };
 		inline constexpr const char* engine{ os::linux_build ? "engine.so" : "engine.dll" };
 		inline constexpr const char* client{ os::linux_build ? "client.so" : "client.dll" };
 		inline constexpr const char* server{ os::linux_build ? "server.so" : "server.dll" };
@@ -30,6 +31,11 @@ namespace p2sr::sdk {
 	// each is empty until the game is known and has loaded it.
 	inline Module known( const char* file ) {
 		return Module{ game::active( ) ? file : nullptr };
+	}
+
+	// nothing is looked up in it: scripts/check_signatures.py watches it for the fields of CSDLMgr.
+	inline Module launcher( ) {
+		return known( module_files::launcher );
 	}
 
 	inline Module engine( ) {

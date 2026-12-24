@@ -13,7 +13,6 @@
 namespace p2sr::sdk {
 
 	struct ConVar;
-	struct CViewSetup;
 	class IClientRenderable;
 	class IShadowMgr;
 
@@ -59,20 +58,13 @@ namespace p2sr::sdk {
 			Virtual< void( std::uint16_t handle, bool force ), 24, 25 > UpdateProjectedTexture;
 		};
 
-		// picks the lights that get a depth map in a view, the ones for the high resolution first, and returns how
-		// many (docs/re/fixes.md).
-		static inline Function< int( CClientShadowMgr* manager, const CViewSetup* view, int maximum,
-		                             std::uint16_t* handles, int* high_priority_count ) >
-		    BuildActiveShadowDepthList{
-		        client, "53 8B DC 83 EC 08 83 E4 F0 83 C4 04 55 8B 6B 04 89 6C 24 04 8B EC B8 88 11",
-		        "55 57 56 53 81 EC 98 11 00 00 8B 84 24 BC 11 00 00 8B 9C 24 B8 11 00 00 C7 00 00 00 00 00" };
-
-		// ComputeShadowDepthTextures: its call that picks a view's lights, and its search for a free depth slot, with
-		// the offset of the slots' count in the shadow manager.
+		// ComputeShadowDepthTextures, where it calls BuildActiveShadowDepthList: 1. that picks the lights that get a
+		// depth map in a view, the ones for the high resolution first, and returns how many (docs/re/fixes.md).
 		static constexpr Signature build_active_call{
 		    client, "EC 00 00 00 00 [1: E8 ? ? ? ?] 8B 15",
 		    "8D 85 ? ? ? ? 50 68 00 04 00 00 57 53 [1: E8 ? ? ? ?] 8B 95 ? ? ? ? 83 C4 20" };
 
+		// its search for a free depth slot, with the offset of the slots' count in the shadow manager.
 		static constexpr Signature depth_slot_search{
 		    client, "81 [1: ? ? 00 00] 3B F0 7D",
 		    "8B 83 [1: ? ? 00 00] 83 C4 10 B9 00 00 00 00 80 BE 94 00 00 00 00 0F 44 8D ? ? ? ? 39 C1 7D ? "

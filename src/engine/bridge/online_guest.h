@@ -119,7 +119,6 @@ namespace p2sr {
 		static OnlineGuest* m_instance;
 
 		const char* m_unavailable{ "savestates can't be used with an online partner in this game" };
-		Address     m_acknowledged;  // the engine's own UpdateAcknowledgedFramecount
 		sdk::INetworkStringTableContainer*                 m_tables{ };
 		const sdk::CGameClient*                            m_loaded_client{ };
 		ConfirmedTicks                                     m_ticks;

@@ -104,11 +104,6 @@ namespace p2sr {
 			return at< std::uint8_t >( ) == x86::call_rel32 ? rel32( 1 ) : Address{ };
 		}
 
-		// the same for a direct jump.
-		P2SR_FORCEINLINE Address jump_target( ) const noexcept {
-			return at< std::uint8_t >( ) == x86::jmp_rel32 ? rel32( 1 ) : Address{ };
-		}
-
 	protected:
 		std::uintptr_t m_addr;
 	};

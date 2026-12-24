@@ -18,7 +18,7 @@
 #include "server/global_state.h"
 #include "server/global_vars.h"
 #include "server/variant.h"
-#include "client/client_dll.h"
+#include "client/globals.h"
 #include "tier1/utl_containers.h"
 
 #include <algorithm>
@@ -57,6 +57,11 @@ namespace p2sr::tests {
 			return holds( signature ) && parse_marks( signature.text( ) ).m_numbered[ 0 ].m_size == 4;
 		}
 
+		// one that leads to a variable of the game, by the 4 bytes of its address.
+		bool address_marked( const Signature& signature ) {
+			return holds( signature ) && parse_marks( signature.text( ) ).m_lead.m_size == 4;
+		}
+
 		// what the bridge finds by signature, on this OS.
 		bool test_bridge_signatures( ) {
 			const bool detours = detour_fits( sdk::CBaseEntity::AcceptInput.signature( ) ) &&
@@ -65,7 +70,7 @@ namespace p2sr::tests {
 			                     detour_fits( sdk::CBasePlayer::ProcessUsercmds.signature( ) ) &&
 			                     detour_fits( sdk::Host_WriteConfiguration.signature( ) );
 
-			const bool values = value_marked( sdk::IBaseClientDLL::hud_update_globals ) &&
+			const bool values = address_marked( sdk::gpGlobals.signature( ) ) &&
 			                    value_marked( sdk::CChallengeModeEndNode::Touch.signature( ) ) &&
 			                    value_marked( sdk::CBasePlayer::UpdateSecondsTaken );
 

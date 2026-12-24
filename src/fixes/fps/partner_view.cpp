@@ -103,14 +103,10 @@ namespace p2sr {
 		m_material_system = interfaces.material_system( );
 
 		if( m_material_system && device && display ) {
-			if( const sdk::RenderContextRef context{ m_material_system } )
-				m_reuse_supported = context->CallQueueKnown( modules.m_material_system );
-		}
-
-		// a device Reset takes the picture away.
-		if( m_reuse_supported ) {
 			m_device  = device;
 			m_display = display;
+
+			// a device Reset takes the picture away.
 			m_display->add_reset_listener( member_callback< &PartnerView::release_device_resources >, this );
 		}
 
@@ -146,7 +142,6 @@ namespace p2sr {
 		m_local_slot_mask    = nullptr;
 		m_remote_players     = nullptr;
 		m_force_user         = nullptr;
-		m_reuse_supported    = false;
 		m_picture_rect_valid = false;
 
 		if( m_instance == this )

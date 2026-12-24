@@ -223,8 +223,8 @@ namespace p2sr::tests {
 			return absent( { &FakeModule::get, add_signature, linux_add_signature } ) && module.add_untouched( );
 		}
 
-		// [ ] around a call or a jump leads to the function it goes to, around an address to what is there. the same
-		// signature holds on both OSes.
+		// [ ] around a call leads to the function it goes to, around an address to what is there. the same signature
+		// holds on both OSes.
 		bool test_leads( ) {
 			FakeModule module;
 			counter_t  counter{ 1 };
@@ -250,13 +250,12 @@ namespace p2sr::tests {
 			if( stored.find( ).m_address != Address{ address } )
 				return false;
 
-			// a jump; and bytes that are neither lead nowhere.
+			// five bytes that aren't a call lead nowhere, not even a jump.
 			module.write_jump( FakeModule::free_at, Address{ module.at( FakeModule::add_at ) } );
 			module.write( FakeModule::free_at + 5, "\xcc\xce", 2 );
 
 			const Signature jump{ &FakeModule::get, "[E9 ? ? ? ?] CC CE" };
-			const Signature neither{ &FakeModule::get, "E9 [? ? ? ? CC] CE" };
-			return jump.find( ).m_address == Address{ module.at( FakeModule::add_at ) } && !neither.find( ).m_address;
+			return !jump.find( ).m_address;
 		}
 
 		// the code in a numbered mark: a number that stands there, an address, and where a call goes. nothing without
@@ -430,12 +429,12 @@ namespace p2sr::tests {
 				return false;
 
 			// the other tool's code goes on to ours.
-			const Address ours = Address{ module.at( FakeModule::add_at ) }.jump_target( );
+			const Address ours = Address{ module.at( FakeModule::add_at ) }.rel32( 1 );
 			module.write_jump( FakeModule::free_at, ours );
 			module.write_jump( FakeModule::add_at, Address{ module.at( FakeModule::free_at ) } );
 
 			return !hook.remove( ) && !hook.installed( ) &&
-			       Address{ module.at( FakeModule::add_at ) }.jump_target( ) ==
+			       Address{ module.at( FakeModule::add_at ) }.rel32( 1 ) ==
 			           Address{ module.at( FakeModule::free_at ) } &&
 			       add( &counter, 2 ) == 17 && !hook.install< &callback_t::on_add >( &add );
 		}

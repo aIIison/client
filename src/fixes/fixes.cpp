@@ -545,8 +545,8 @@ namespace p2sr {
 
 		m_load_trace.level_start( load_clock_ms( ), event.m_tick );
 		require( m_viewmodel_restore.level_start( m_state ),
-		         "fix_viewmodel: the player's view model isn't where the server's CreateViewModel reads it; a missing "
-		         "portal gun stays missing" );
+		         "fix_viewmodel: the player's view model and weapon fields weren't found; a missing portal gun stays "
+		         "missing" );
 	}
 
 	void Fixes::on_cm_timer_start( const cm_timer_start_event_t& event ) {

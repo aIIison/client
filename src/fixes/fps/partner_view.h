@@ -32,9 +32,9 @@ namespace p2sr {
 			return m_RenderView.installed( );
 		}
 
-		// picture reuse also needs the call queue and the device copy path.
+		// picture reuse also needs the material system, the device and the display hooks.
 		bool reuse_available( ) const noexcept {
-			return available( ) && m_device && m_reuse_supported;
+			return available( ) && m_device;
 		}
 
 		// how often the partner's view renders for real; 0 renders it every frame.
@@ -80,7 +80,6 @@ namespace p2sr {
 		IDirect3DDevice9*     m_device{ };
 		DisplayHooks*         m_display{ };
 		sdk::IMaterialSystem* m_material_system{ };
-		bool                  m_reuse_supported{ };
 
 		// in_forceuser: which local player the input goes to.
 		sdk::ConVar* m_force_user{ };

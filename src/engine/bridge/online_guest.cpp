@@ -29,15 +29,12 @@ namespace p2sr {
 			if( check.ported( ) && !check.find( ) )
 				return false;
 
-		const auto  acknowledged = &sdk::CGameClient::own_UpdateAcknowledgedFramecount;
-		auto* const tables       = sdk::InterfaceFactory{ sdk::engine( ) }.get< sdk::INetworkStringTableContainer >( );
-		if( !acknowledged || !tables )
+		m_tables = sdk::InterfaceFactory{ sdk::engine( ) }.get< sdk::INetworkStringTableContainer >( );
+		if( !m_tables )
 			return false;
 
-		m_acknowledged = acknowledged.m_address;
-		m_tables       = tables;
-		m_unavailable  = nullptr;
-		m_instance     = this;
+		m_unavailable = nullptr;
+		m_instance    = this;
 
 		return true;
 	}
@@ -83,12 +80,10 @@ namespace p2sr {
 		if( !guest )
 			return "your partner's connection wasn't found";
 
-		if( !m_UpdateAcknowledgedFramecount.installed( ) ) {
-			const auto entry = &guest->UpdateAcknowledgedFramecount;
-			if( entry.function( ) != m_acknowledged ||
-			    !m_UpdateAcknowledgedFramecount.install_on_top_in_object< &UpdateAcknowledgedFramecount >( entry ) )
-				return "your partner's connection couldn't be followed";
-		}
+		if( !m_UpdateAcknowledgedFramecount.installed( ) &&
+		    !m_UpdateAcknowledgedFramecount.install_on_top_in_object< &UpdateAcknowledgedFramecount >(
+		        &guest->UpdateAcknowledgedFramecount ) )
+			return "your partner's connection couldn't be followed";
 
 		return nullptr;
 	}
