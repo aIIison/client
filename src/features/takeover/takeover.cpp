@@ -19,8 +19,7 @@ namespace p2sr::takeover {
 		constexpr const char*  hurry_command{ "host_timescale 10" };
 		constexpr std::int32_t worth_hurrying{ static_cast< std::int32_t >( ticks_per_second ) };
 
-		// the run is back at the game's own speed this long before the lead-in: a savestate is made meanwhile, and the
-		// cover fades, so all of the lead-in is in view.
+		// the run is back at the game's own speed this long before the lead-in, so its savestate is made on time.
 		constexpr std::int32_t settle_ticks{ static_cast< std::int32_t >( ticks_per_second ) / 2 };
 
 		// a map command may set challenge mode only once the level runs: by this far into the run it has.
@@ -541,11 +540,9 @@ namespace p2sr::takeover {
 		m_phase = phase_t::playing;
 	}
 
-	// it never begins before the run does, however early the point is.
-	bool Takeover::at_lead_in( ) const {
-		const std::int32_t first = std::max( m_lead_in - settle_ticks, m_replay.demo( ).m_run_start );
-
-		return m_target >= 0 && m_tick >= first;
+	// is the lead-in at most that many ticks away? it never begins before the run does, however early the point is.
+	bool Takeover::lead_in_within( std::int32_t ticks ) const {
+		return m_target >= 0 && m_tick + ticks >= std::max( m_lead_in, m_replay.demo( ).m_run_start );
 	}
 
 	// false when the run can't go on, which it says.
@@ -587,17 +584,18 @@ namespace p2sr::takeover {
 		const bool can_cover = m_sources.m_can_cover( m_sources.m_replay.m_context );
 
 		// on a slow computer a hurried frame runs many ticks: two more like it mustn't miss the lead-in.
-		const bool lead_in_near = at_lead_in( ) || m_tick + 2 * ran >= m_lead_in;
-
-		if( m_phase == phase_t::hurrying && ( lead_in_near || !can_cover ) )
+		if( m_phase == phase_t::hurrying && ( lead_in_within( std::max( settle_ticks, 2 * ran ) ) || !can_cover ) )
 			show_run( );
 
-		// the lead-in is kept for the retries before it shows.
-		if( at_lead_in( ) )
+		// the lead-in is kept for the retries before it shows, in the last frame before it: with none, the player gets
+		// the controls in the next one.
+		const bool begins = lead_in_within( ran + 1 );
+
+		if( begins )
 			keep_lead_in( );
 
 		// it shows from there on, or when the HUD goes off and the cover with it.
-		if( !can_cover || ( at_lead_in( ) && m_savestate != savestate_t::asked ) )
+		if( !can_cover || ( begins && m_savestate != savestate_t::asked ) )
 			m_covered = false;
 	}
 

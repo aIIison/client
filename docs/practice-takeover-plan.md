@@ -167,7 +167,7 @@ nowhere**; issue 2 measures it, as it lengthens the first restart.
 
 ### What the player sees
 
-- **Session settings > Takeover** (Practice, in challenge mode): **Take over at** (a list), **Lead-in** (0.5 to 5 s, 2
+- **Session settings > Takeover** (Practice, in challenge mode): **Take over at** (a list), **Lead-in** (0 to 5 s, 2
   by default) and a **Start** button on the heading, as Restart segment has.
 - **The list** has the run's points with time and name: "3.42 Blue portal", "5.10 Door opens", "7.85 Ramp".
 - **Controls > Practice > Take over:** starts at the chosen point; pressed while the run is still playing, it takes that
@@ -201,7 +201,8 @@ nowhere**; issue 2 measures it, as it lengthens the first restart.
    0.7 s plus a tenth of the time up to the point.
 
 **The lead-in's state, as built** (`src/features/takeover/takeover_retry.cpp`): the run slows down half a second before
-the lead-in and the state is made behind the cover. The Take over key and Restart both go back to it. It is for one
+the lead-in, still behind the cover, and the state is made in the last frame before it: a retry plays the lead-in as
+chosen, and with 0 the player has the controls at once. The Take over key and Restart both go back to it. It is for one
 point and one lead-in; another one loads the chamber and makes its own. It goes when the level ends or loads again (a
 death too), when the takeover ends and with Practice. Without memory a notice says so once, and retries play the run
 again. The state also keeps what the run changed on the player, so they can be hurt again after a retry's handover.

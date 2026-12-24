@@ -232,7 +232,7 @@ namespace p2sr::takeover {
 		void                       speed_up( );
 		void                       end_hurry( );
 		void                       show_run( );
-		bool                       at_lead_in( ) const;
+		bool                       lead_in_within( std::int32_t ticks ) const;
 		void                       come_into_view( std::int32_t ran );
 		void                       play( const game_state_t& state, float frame_time );
 		recorded_partner::follow_t play_robot( recorded_partner::Replay& replay, const player_state_t& player,
