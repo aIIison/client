@@ -4,6 +4,7 @@
 #include "engine/host.h"
 #include "hook.h"
 #include "linux_build.h"
+#include "opcodes.h"
 
 #include <atomic>
 #include <cstdint>
@@ -12,7 +13,7 @@
 namespace p2sr {
 
 	// a short jump from that load to where the frame time is stored, so that only the ceiling stays.
-	inline constexpr std::uint8_t frametime_floor_skip[]{ 0xeb, os::linux_build ? 0x06 : 0x10 };
+	inline constexpr std::uint8_t frametime_floor_skip[]{ x86::jmp_rel8, os::linux_build ? 6 : 16 };
 
 	// whether this frame skips the frame time floor: with the row on, except while a load runs. there the engine's
 	// floor stays, so a load's uncapped frames each count as a full millisecond, as they always did.

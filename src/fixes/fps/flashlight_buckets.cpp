@@ -18,9 +18,9 @@ namespace p2sr {
 				return false;
 
 			// put the four instructions together.
-			std::vector< std::uint8_t > replacement{ 0x53 };
+			std::vector< std::uint8_t > replacement{ x86::push_ebx };
 			replacement.insert( replacement.end( ), call.begin( ), call.end( ) );
-			replacement.insert( replacement.end( ), { 0x83, 0xc4, 0x04 } );
+			replacement.insert( replacement.end( ), { x86::arithmetic_rm_imm8, x86::add_esp, 4 } );
 			replacement.insert( replacement.end( ), jump.begin( ), jump.end( ) );
 
 			// the bytes there now, as the signature matched them.

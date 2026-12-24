@@ -238,6 +238,8 @@ Use these instead of writing the steps out; `src/features/menus/menu_screen.cpp`
 - Chain to the original with `original( )`.
 - **Signatures** are IDA-style strings, declared with the game's function (below). A scan must match
   **exactly once**. Nothing hard-codes an address.
+- **Instruction bytes** the client writes or compares have names (`util/memory/opcodes.h`): `x86::call_rel32`, not
+  `0xe8`. Only signatures, and copies of the game's code in tests, are plain bytes.
 - `Address` propagates null, so chains don't need a check at every step.
 - **Features never scan or hook directly.** That belongs to `engine/` or `platform/`. A feature
   asks for an event or a getter.

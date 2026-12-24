@@ -8,6 +8,7 @@
 #include "engine/host.h"
 #include "bridge/held_buttons.h"
 #include "bridge/held_input.h"
+#include "opcodes.h"
 #include "savestates/arena.h"
 #include "savestates/kept_memory.h"
 #include "pattern.h"
@@ -757,7 +758,9 @@ namespace p2sr::tests {
 			                   call.m_function == start.add( 27 + 0x10 );
 
 			// a push not followed by a call, or a call past the scanned bytes, isn't one.
-			std::uint8_t  push_only[ 16 ]{ 0x68, 1, 2, 3, 4, 0x90, 0x90, 0x90, 0x90, 0x90, 0x68, 1, 2, 3, 4, 0xe8 };
+			std::uint8_t push_only[ 16 ]{
+			    x86::push_imm32, 1, 2, 3, 4, x86::nop,       x86::nop, x86::nop, x86::nop, x86::nop,
+			    x86::push_imm32, 1, 2, 3, 4, x86::call_rel32 };
 			button_call_t none{ };
 
 			return found && !find_button_call( Address{ push_only }, sizeof( push_only ), none ) &&

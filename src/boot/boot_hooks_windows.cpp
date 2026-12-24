@@ -108,11 +108,11 @@ namespace p2sr::boot {
 
 		// mov edi, edi at its entry, with five bytes of padding in front.
 		bool hot_patchable( const std::uint8_t* target ) noexcept {
-			if( target[ 0 ] != 0x8B || target[ 1 ] != 0xFF )
+			if( target[ 0 ] != x86::mov_r_rm || target[ 1 ] != x86::edi_edi )
 				return false;
 
 			for( int offset = -5; offset < 0; ++offset )
-				if( target[ offset ] != 0xCC && target[ offset ] != 0x90 )
+				if( target[ offset ] != x86::int3 && target[ offset ] != x86::nop )
 					return false;
 
 			return true;
@@ -147,14 +147,16 @@ namespace p2sr::boot {
 			if( !os::protect( begin, size, os::protection_t::read_write_execute, &old_protection ) )
 				return false;
 
-			// a hot patch puts the long jump into the padding first, then one
-			// two-byte store (jmp short -7) switches the entry over, so a thread
-			// entering the function never sees half a patch.
+			// jmp short, from the end of its own two bytes back over them and the padding.
+			constexpr std::uint16_t jump_back = x86::jmp_rel8 | static_cast< std::uint8_t >( -7 ) << 8;
+
+			// a hot patch puts the long jump into the padding first, then one two-byte store switches the entry over,
+			// so a thread entering the function never sees half a patch.
 			const std::vector< std::uint8_t > jump = x86::relative_jump( begin, patch.m_detour );
 			std::memcpy( begin, jump.data( ), jump.size( ) );
 
 			if( patch.m_hot_patch )
-				*reinterpret_cast< volatile std::uint16_t* >( patch.m_target ) = 0xF9EB;
+				*reinterpret_cast< volatile std::uint16_t* >( patch.m_target ) = jump_back;
 
 			os::protect( begin, size, old_protection, nullptr );
 			os::flush_instruction_cache( begin, size );

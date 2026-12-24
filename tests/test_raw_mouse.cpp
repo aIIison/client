@@ -337,7 +337,7 @@ namespace p2sr::tests {
 
 		// mov eax, [variable], which the engine's GetMouseDelta starts with.
 		void write_load( std::uint8_t* code, Address variable ) {
-			code[ 0 ] = 0xa1;
+			code[ 0 ] = x86::mov_eax_moffs;
 			std::memcpy( code + 1, &variable, sizeof( variable ) );
 		}
 

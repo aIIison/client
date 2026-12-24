@@ -93,10 +93,10 @@ namespace p2sr::savestates::allocator_hook {
 			const auto*   code = reinterpret_cast< const std::uint8_t* >( return_address );
 			std::uint32_t pushed{ };
 			std::memcpy( &pushed, code - 11, sizeof( pushed ) );
-			if( code[ -12 ] != 0x68 || pushed != thread_data_push )
+			if( code[ -12 ] != x86::push_imm32 || pushed != thread_data_push )
 				return false;
 
-			return code[ -7 ] == 0x6a && code[ -6 ] == 0x01 && code[ -5 ] == 0xe8;
+			return code[ -7 ] == x86::push_imm8 && code[ -6 ] == 1 && code[ -5 ] == x86::call_rel32;
 		}
 
 		// was the allocation asked for by a CRT, for a thread's data? then one

@@ -8,6 +8,7 @@
 #include "fixes.h"
 #include "fixes_test_support.h"
 #include "linux_build.h"
+#include "opcodes.h"
 #include "server/entities.h"
 #include "settings/feature_settings.h"
 #include "settings/settings_model.h"
@@ -36,7 +37,7 @@ namespace p2sr::tests {
 			static constexpr std::size_t name{ 0x500 };
 			static constexpr std::size_t reference{ 0x520 };
 
-			std::vector< std::uint8_t > bytes = std::vector< std::uint8_t >( 0x600, 0xcc );
+			std::vector< std::uint8_t > bytes = std::vector< std::uint8_t >( 0x600, x86::int3 );
 
 			fov_image_t( ) {
 				const std::uint8_t construct_bytes[]{ 0xf6, 0x05, 0, 0,    0, 0, 0x01, 0x75, 0x16,
@@ -109,13 +110,13 @@ namespace p2sr::tests {
 			std::vector< std::uint8_t > original;
 			std::vector< std::uint8_t > skip;
 			if( !cvar_write_patch( held_write( cvar, false ), original, skip ) ||
-			    original != std::vector< std::uint8_t >{ 0xff, 0xd0 } ||
-			    skip != std::vector< std::uint8_t >{ 0x58, 0x90 } )
+			    original != std::vector< std::uint8_t >{ x86::operand_group, x86::call_eax } ||
+			    skip != std::vector< std::uint8_t >{ x86::pop_eax, x86::nop } )
 				return false;
 
 			return cvar_write_patch( held_write( cvar, true ), original, skip ) &&
-			       original == std::vector< std::uint8_t >{ 0xff, 0x52, 0x04 } &&
-			       skip == std::vector< std::uint8_t >{ 0x90, 0x90, 0x90 };
+			       original == std::vector< std::uint8_t >{ x86::operand_group, x86::call_edx_disp, 4 } &&
+			       skip == std::vector< std::uint8_t >{ x86::nop, x86::nop, x86::nop };
 		}
 
 		// bytes of another length than the call, or a wildcard in them, are refused.
@@ -403,7 +404,8 @@ namespace p2sr::tests {
 			    signature_patch( "55", 0, "C2 0C 00", original, patched ) ||
 			    signature_patch( "55 ? EC", 0, "C2 0C 00", original, patched ) || !original.empty( ) ||
 			    !patched.empty( ) || !signature_patch( "[1: 55 8B] EC", 0, "C3", original, patched ) ||
-			    original != std::vector< std::uint8_t >{ 0x55 } || patched != std::vector< std::uint8_t >{ 0xc3 } )
+			    original != std::vector< std::uint8_t >{ x86::push_ebp } ||
+			    patched != std::vector< std::uint8_t >{ x86::ret } )
 				return false;
 
 			return true;
