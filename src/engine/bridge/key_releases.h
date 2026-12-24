@@ -1,8 +1,8 @@
 #pragma once
 
-#include "abi.h"
-#include "hook.h"
+#include "inputsystem/input_system.h"
 #include "portal2_context.h"
+#include "typed_hook.h"
 
 #include <array>
 #include <cstddef>
@@ -54,18 +54,21 @@ namespace p2sr {
 		}
 
 	private:
-		using poll_fn_t = void( P2SR_THISCALL* )( void* );
+		// IInputSystem::PollInputState: lets the game read, then goes through what that brought.
+		static void on_poll_input_state( sdk::IInputSystem* input );
 
-		static void P2SR_THISCALL_HOOK PollInputState( void* self P2SR_EDX );
+		// takes the filter's keys out of the read and keeps the rest.
+		void read_keys( sdk::IInputSystem* input );
 
 		static KeyReleases* m_instance;
+
+		static inline Hook< void( sdk::IInputSystem* input ) > m_poll;
 
 		struct key_t {
 			std::int32_t m_code;
 			bool         m_pressed;
 		};
 
-		VmtHook                 m_poll;
 		std::array< key_t, 32 > m_keys{ };  // more than that between two frames are dropped
 		std::size_t             m_count{ };
 		filter_fn_t             m_filter{ };

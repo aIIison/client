@@ -1,0 +1,20 @@
+#pragma once
+
+#include "engine_signatures.h"
+#include "game_profile.h"
+#include "module.h"
+
+// the game's modules, for the declarations of what is in them. each is empty until the game is known and has loaded it.
+namespace p2sr::sdk {
+
+	inline Module engine( ) {
+		const game::profile_t* game = game::active( );
+		return Module{ game ? game->engine->engine_module : nullptr };
+	}
+
+	inline Module server( ) {
+		const game::profile_t* game = game::active( );
+		return Module{ game ? game->engine->server_module : nullptr };
+	}
+
+}

@@ -2,7 +2,7 @@
 
 #include "console_commands.h"
 #include "detour.h"
-#include "interfaces/input_system.h"
+#include "inputsystem/input_system.h"
 #include "player_cvar.h"
 #include "sdk.h"
 
