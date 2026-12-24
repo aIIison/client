@@ -189,13 +189,6 @@ namespace p2sr::game {
 	// the frame time floor Host_AccumulateTime clamps to: 1 ms, 1000 fps.
 	inline constexpr double frametime_floor_seconds{ 0.001 };
 
-	// the shadow receiver type of every studio model, the portal gun's view model among them
-	// (SHADOW_RECEIVER_STUDIO_MODEL in the public SDK's clientshadowmgr.cpp).
-	inline constexpr int shadow_receiver_studio_model{ 2 };
-
-	// the portal gun's view model, as the engine names the model.
-	inline constexpr const char* portal_gun_view_model{ "models/weapons/v_portalgun.mdl" };
-
 	// view_id_t VIEW_SHADOW_DEPTH_TEXTURE, set by CShadowDepthView::Draw.
 	inline constexpr int view_shadow_depth_texture{ 7 };
 

@@ -138,9 +138,6 @@ namespace p2sr::game {
 			signatures.server_plugin_load_call      = "6A 00 68 ? ? ? ? 8B CE E8 ? ? ? ? 85 C0 74 1A 68 ? ? ? ? 68 ? ? ? ? 8B CE E8 ? ? ? ? 8B 4D FC 50 E8";
 			signatures.xref_server_plugin_load_call = 39;
 			signatures.server_plugin_load           = "55 8B EC 53 56 57 68 90 00 00 00 8B F1 E8 ? ? ? ? 33 FF 83 C4 04 3B C7 74 1A 89 B8 84 00 00 00 89 B8 8C 00 00 00 C6 80 80 00 00 00 00 C6 00";
-
-			// the test's input object, from three functions of CHLClient that pass on to IInput's slots 26,
-			// 27 and 28: mov ecx, [input]; mov eax, [ecx]; mov edx, [eax + slot * 4]; jmp edx.
 			// clang-format on
 			return signatures;
 		}

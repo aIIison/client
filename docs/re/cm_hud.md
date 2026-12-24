@@ -26,7 +26,7 @@ So the cleanest way to hide it is its draw test, as for the coop score panel (co
 
 ---
 
-### `cm_stats_should_draw`
+### `CHUDChallengeStats::ShouldDraw` (`src/source_sdk/client/hud.h`)
 
 - **Module:** `client.dll` (Windows).
 - **Function:** the panel's draw test, `CHUDChallengeStats::ShouldDraw`, at `0x103b1b40` (RVA

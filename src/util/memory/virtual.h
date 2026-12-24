@@ -28,8 +28,8 @@ namespace p2sr {
 	class Virtual;
 
 	// a virtual function of one of the game's classes, by its slot: called like a method, and & gives its entry, for a
-	// Hook. it finds its object by standing at its start: all of a class's are in one union with nothing before it, which
-	// a static_assert on the class's size makes sure of. on an OS without the function, a call does nothing.
+	// Hook. it finds its object by standing at its start: all of a class's are in one union with nothing before it,
+	// which a static_assert on the class's size makes sure of. on an OS without the function, a call does nothing.
 	template < typename return_t, typename... args_t, int slot_on_windows, int slot_on_linux >
 	class Virtual< return_t( args_t... ), slot_on_windows, slot_on_linux > {
 	public:

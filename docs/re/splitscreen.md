@@ -39,7 +39,7 @@ describes.
 - **The game resets the cvar:** `C_Portal_Player::ClientPlayerRespawn` runs
   `ss_force_primary_fullscreen 0` (1 only on the credits map), so the cvar alone can't hold a
   layout.
-- **Signatures:**
+- **Signatures** (`ComputeSplitscreenRendererViewports` in `src/source_sdk/client/split_screen.h`):
   - Windows `55 8B EC 83 EC 14 8B 45 0C 8B 4D 10 53 8B 5D 18 56 A3 ? ? ? ? 33 C0 57 8B 7D 14 33 F6 89 0D ? ? ? ? 89 3D ? ? ? ? 89 1D`.
     The store of the whole screen's x has its address at `+0x12`. The prologue
     `push ebp; mov ebp, esp; sub esp, 14h` (6 bytes) is what the detour moves.

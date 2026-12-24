@@ -136,7 +136,7 @@ nothing downloads` or `fallback, N finished downloads dropped unread`).
 
 ---
 
-### ugc_workshop_update
+### CWorkshopManager::Update (`src/source_sdk/client/workshop.h`)
 
 - **Module:** `client.dll` (Windows); `client.so` (Linux, #364).
 - **Function:** the workshop manager's per-frame update, `0x10416e60` (RVA `0x416e60`), a member
@@ -147,7 +147,7 @@ nothing downloads` or `fallback, N finished downloads dropped unread`).
 - **Signature (Windows):** `56 8B F1 80 BE 44 01 00 00 00 75 0B 8D 8E 10 01 00 00 E8 ? ? ? ? 8D 4E 70 5E E9`:
   the whole function up to the tail jump's displacement: the test of the byte at `+0x144`, the
   call of the request manager's update on `+0x110` and the query queue on `+0x70`. The call's
-  displacement is wildcarded. `ugc_workshop_update_prologue` = 10: `push esi; mov esi, ecx;
+  displacement is wildcarded. The detour moves 10 bytes: `push esi; mov esi, ecx;
   cmp byte ptr [esi + 0x144], 0`, whole instructions with nothing position-dependent; the `jnz`
   after them stays in place and reads the flags the moved `cmp` set.
 - **Signature (Linux):** `client.so` `0x8f6e70` (#364, IDA on the copy whose hash is in
@@ -157,7 +157,7 @@ nothing downloads` or `fallback, N finished downloads dropped unread`).
   - It does the same as on Windows: unless the byte at `+0x144` is set, it calls the request
     manager's update (`0x8f15e0`) on `+0x110`, then tail-jumps to the query queue's update
     (`0x8eb4f0`), which sits at `+0x74` here. `this` is the first stack argument (GCC).
-  - `ugc_workshop_update_prologue` = 8: `push ebx; sub esp, 8; mov ebx, [esp + 0x10]`, whole
+  - The detour moves 8 bytes: `push ebx; sub esp, 8; mov ebx, [esp + 0x10]`, whole
     instructions with nothing position-dependent.
   - Found from the other end: the one reference of `[UGC] Beginning download of %s%c%s.` is the
     request's start `0x8f6180`. Its one caller is the request manager's update `0x8f15e0`, which
@@ -181,22 +181,22 @@ nothing downloads` or `fallback, N finished downloads dropped unread`).
 - **Risks:** a game update moves it; the row then falls back to the finished handler and
   `p2sr_status` says so.
 
-### ugc_download_finished
+### CUGCFileRequest::Steam_OnUGCDownload (`src/source_sdk/client/workshop.h`)
 
 - **Module:** `client.dll` (Windows); `client.so` (Linux, #364).
 - **Function:** the UGC file request's handler for a finished `UGCDownload`, `0x10416100`
   (RVA `0x416100`), a member function (`this` in `ecx`) taking the call result and the I/O
   failure flag, `ret 8`. Described in "What happened" above.
-- **Used by:** `UgcDownloadGuard::install, Finished` (#193, #382): a `Detour` on its first 9
+- **Used by:** `UgcDownloadGuard::install, Steam_OnUGCDownload` (#193, #382): a `Detour` on its first 9
   bytes, installed only when the update isn't found (the fallback).
 - **Signature (Windows):** `55 8B EC 81 EC 20 02 00 00 80 7D 0C 00 56 57 8B 7D 08 8B F1 0F 85 ? ? ? ? 83 3F 01 0F 85 ? ? ? ? A1 ? ? ? ? 53 33 DB C7 45 0C FF FF FF FF 89 5D EC 89 5D F0 3B C3 74 08 8B 48 28 89 4D FC EB 05 89 5D FC 8B CB 8B 01 8B 40 68`:
   the frame setup, the test of the I/O failure flag (`[ebp+0xc]`), the result code check
   (`cmp [edi], 1`), the remote storage interface load and the `GetUGCDetails` slot. The branch
-  displacements and the global are wildcarded. `ugc_download_finished_prologue` = 9: `push ebp;
+  displacements and the global are wildcarded. The detour moves 9 bytes: `push ebp;
   mov ebp, esp; sub esp, 0x220`, whole instructions with nothing position-dependent.
 - **Signature (Linux):** `client.so` `0x8f6540` (#364), the one function that uses
   `[UGC] Read cloud file %s%c%s (%llu) (%f)` and `[UGC] Download of file %s from cloud failed with
-  result %d (%llu)`. Its signature, `ugc_download_finished` in `src/fixes/signatures_linux.cpp`,
+  result %d (%llu)`. Its signature, in `src/source_sdk/client/workshop.h`,
   has one match: the frame setup, the I/O failure flag and result checks, the remote storage
   interface load and the `GetUGCDetails` call through `+0x68`. The prologue is 10 bytes:
   `push ebp; push edi; push esi; push ebx; sub esp, 0x12c`. The call result and the flag are the

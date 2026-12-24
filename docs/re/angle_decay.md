@@ -35,7 +35,7 @@ mouse moved, it (pseudocode ev_a55f2e9b, assembly ev_820554cb):
 So a view held still is rebuilt from floats every frame and moves by a rounding error each time;
 near the pitch clamp the arc cosine's slope is steep and the error is largest.
 
-## `apply_mouse_acos`, `xref_apply_mouse_acos` (`no_minor_angle_decay`)
+## The arc cosine in ApplyMouse: `apply_mouse_acos` (`no_minor_angle_decay`)
 
 - **Module:** `client.dll`.
 - **Site:** `0x103894de`: `fld dword [ebp+0xc]` (the clamped dot), `call 0x106b6680`, `fmul
@@ -53,17 +53,19 @@ near the pitch clamp the arc cosine's slope is steep and the error is largest.
   registers are free; `ebx` (the angles) and `esi` (the player) are callee-saved.
 - **Off:** the call's five original bytes are written back.
 
-## `apply_mouse` and its offsets (`no_small_angle_decay`)
+## `C_Paint_Input::ApplyMouse` (`no_small_angle_decay`)
 
+- **Declared in:** `src/source_sdk/client/input.h`, with the two functions it calls in
+  `src/engine/interfaces/client_entities.h`.
 - **Module:** `client.dll`.
 - **Function:** ApplyMouse, above. Detoured at its entry while the row is on; off, the bytes are
   back and nothing runs.
 - **Signature:** `55 8B EC 81 EC 98 00 00 00 56 6A FF 89 4D FC E8 ? ? ? ? 8B F0 83 C4 04 85 F6 0F
   84 ? ? ? ? 53 8B CE E8 ? ? ? ? F3 0F 7E 80 C4 00 00 00 66 0F D6 45 E4`, once in the module
-  (search ev_5498da2b). `apply_mouse_prologue = 9`: `push ebp; mov ebp, esp; sub esp, 0x98`.
-  `apply_mouse_local_player_call = 0xf` (`call GetLocalPlayer`, after `push -1`),
-  `apply_mouse_portal_local_call = 0x24` (`mov ecx, esi; call`), `portal_local_up = 0xc4` (the
-  `movq xmm0, [eax+0xc4]` the signature holds).
+  (search ev_5498da2b). The detour moves 9 bytes: `push ebp; mov ebp, esp; sub esp, 0x98`.
+  At `0xf` is the call of `C_BasePlayer::GetLocalPlayer` (after `push -1`), at `0x24` the one of
+  `C_Portal_Player::GetPortalPlayerLocalData` (`mov ecx, esi; call`). The up vector is at `+0xc4` of
+  what that returns (the `movq xmm0, [eax+0xc4]` the signature holds).
 - **Behaviour:** the detour saves the angles, calls the game's ApplyMouse, then
   (`hold_unmoved_angles`): with `mouse_x` 0 a changed yaw goes back; with `mouse_y` 0 a changed
   pitch goes back while the player is upright (their up's z is exactly 1) or the pitch is under 45
@@ -73,8 +75,9 @@ near the pitch clamp the arc cosine's slope is steep and the error is largest.
   takes it (#1396); with none, it counts as not upright. ApplyMouse itself turns about the
   active player's up (`GetLocalPlayer( -1 )`), which differs only in split screen.
 
-## `client_input`, `xref_client_input`, `apply_mouse_slot` (`p2sr_angle_decay_test` only)
+## The client's input object: `sdk::input`, `CInput::ApplyMouse` (`p2sr_angle_decay_test` only)
 
+- **Declared in:** `src/source_sdk/client/input.h`.
 - **Module:** `client.dll`.
 - **What:** the client's `IInput*` global (`0x1093e7ec`), which points at the static
   C_Paint_Input object (`0x10a03e68`; its static initializer at `0x106fcb10` writes vtable
@@ -83,7 +86,7 @@ near the pitch clamp the arc cosine's slope is steep and the error is largest.
   the last is the one `client_clear_input_slot`, CHLClient slot 18, reaches).
 - **Signature:** `8B 0D ? ? ? ? 8B 01 8B 50 68 FF E2 CC CC CC 8B 0D ? ? ? ? 8B 01 8B 50 6C FF E2
   CC CC CC 8B 0D ? ? ? ? 8B 01 8B 50 70 FF E2`, once in the module (search ev_38002a50); the
-  global's address is 2 bytes in. `apply_mouse_slot = 56`: the object's vtable entry the test checks
+  global's address is 2 bytes in. ApplyMouse is slot 56: the object's vtable entry the test checks
   is ApplyMouse before it calls it (xrefs ev_a716d008: the vtable's only reference to ApplyMouse).
 - **Why:** a hidden test game's mouse is inactive (no focus), so the game never calls ApplyMouse;
   the development command `p2sr_angle_decay_test <passes> [pitch] [mouse y]` (Practice only) runs
@@ -114,25 +117,25 @@ on Windows. SAR has its minor patch on Windows only, "present on Windows version
 there is no `apply_mouse_acos` on Linux, the row is unavailable there and `p2sr_status` says
 "not applicable here: this OS's game computes the pitch in float already".
 
-### `apply_mouse` and its offsets (`no_small_angle_decay`)
+### `C_Paint_Input::ApplyMouse` (`no_small_angle_decay`)
 
 - **Signature:** `55 57 56 53 81 EC B8 00 00 00 8B B4 24 D4 00 00 00 8B AC 24 D8 00 00 00 6A FF E8
   ? ? ? ? 83 C4 10 85 C0 0F 84 ? ? ? ? 83 EC 0C 89 C3 50 E8 ? ? ? ? 8B 90 C4 00 00 00` at
-  `0xbe6740`, once in the module (IDA `find_bytes`). `apply_mouse_prologue = 10`: `push ebp; push
+  `0xbe6740`, once in the module (IDA `find_bytes`). The detour moves 10 bytes: `push ebp; push
   edi; push esi; push ebx; sub esp, 0xb8`.
-- `apply_mouse_local_player_call = 0x1a` (`GetLocalPlayer`, `0x9c41a0`, after `push -1`),
-  `apply_mouse_portal_local_call = 0x30` (`0x883700`, the player pushed), `portal_local_up = 0xc4`
+- The call of `GetLocalPlayer` (`0x9c41a0`, after `push -1`) is at `0x1a`, the one of
+  `GetPortalPlayerLocalData` (`0x883700`, the player pushed) at `0x30`, and the up vector at `+0xc4`
   (`mov edx, [eax+0xc4]`, which the signature holds). All cdecl, `this` first.
 - **Behaviour:** the same detour. `small_angle_decay_min_pitch` is 0, as SAR has no 15 degree
   floor on Linux.
 
-### `client_input`, `xref_client_input`, `apply_mouse_slot`
+### `sdk::input`, `CInput::ApplyMouse`
 
 - The `IInput*` global is `0x18af028`; its initial value is the static C_Paint_Input object
   (`0x1968960`, vtable written by its initializer at `0x6e9150`).
 - **Signature:** `A1 ? ? ? ? 8B 10 89 44 24 04 FF 62 68 66 90 A1 ? ? ? ? 8B 10 89 44 24 04 FF 62 6C
   66 90 A1 ? ? ? ? 8B 10 89 44 24 04 FF 62 70` at `0x9372a0` (CHLClient's forwarders to IInput slots
-  26 to 28), once in the file; the global's address is 1 byte in. `apply_mouse_slot = 56`.
+  26 to 28), once in the file; the global's address is 1 byte in. ApplyMouse is slot 56 here too.
 
 ### In game (Linux under WSL, hidden, `tests/game/angle_decay.cfg`)
 

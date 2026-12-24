@@ -68,7 +68,7 @@ binaries; the evidence bundle is `research/rea/fov-210.json` (45 records).
 
 ---
 
-### `fov_layout_add`
+### `VGui_OnSplitScreenStateChanged` (`src/source_sdk/client/split_screen.h`)
 
 - **Module:** `client.dll` (Windows).
 - **Function:** the copy of the layout update for an added split-screen user, `0x101cd330`
@@ -80,7 +80,8 @@ binaries; the evidence bundle is `research/rea/fov-210.json` (45 records).
   (#232), the function `0xd7f840` from its first byte; 1 match in `client.so`. GCC doesn't
   inline the update: the one string reference (`Setting cl_fov to %f and cl_viewmodelfov to
   %f\n`, `0x1426634`, used at `0xd7fa6e`) sits in this function, which has 9 callers (the add
-  and remove paths among them). So Linux has one copy and `fov_layout_remove` is null there.
+  and remove paths among them). So Linux has one copy, and `RemoveRemoteSplitScreenViewPlayer` has no
+  signature there.
 - **Matches:** 1 in `client.dll`.
 - **How found:** xref of `Setting cl_fov to %f` → containing function `0x101cd330`; prologue
   bytes read at `0x101cd330`.
@@ -90,7 +91,7 @@ binaries; the evidence bundle is `research/rea/fov-210.json` (45 records).
 - **Risks:** a client update that changes the prologue. `install` then fails, the row stays off
   and `p2sr_status` says why.
 
-### `fov_layout_remove`
+### `RemoveRemoteSplitScreenViewPlayer` (`src/source_sdk/client/split_screen.h`)
 
 - **Module:** `client.dll` (Windows).
 - **Function:** the copy for a removed split-screen user, `0x101cd9d0` (RVA `0x1cd9d0`), from its
@@ -98,16 +99,16 @@ binaries; the evidence bundle is `research/rea/fov-210.json` (45 records).
 - **Used by:** `HoldFov::install` (#210).
 - **Signature (Windows):** `55 8B EC 8B 4D 08 83 EC 2C 57 33 FF 33 C0 8B FF 39 0C 85 ? ? ? ? 74 0B 40 83 F8 02 75 F1`.
   The wildcard is the slot table's address.
-- **Signature (Linux):** none: the update is one function there (`fov_layout_add` above).
+- **Signature (Linux):** none: the update is one function there (above).
 - **Matches:** 1 in `client.dll`.
 - **How found:** the second xref of the `cl_fov` ConVarRef (`0x109f5374`) → containing function
   `0x101cd9d0`; prologue bytes read there.
 - **Evidence:** `ev_70ea52564280`, prologue bytes `ev_dd67068d74e3`.
 - **Confidence:** `observed`.
 - **Status:** `verified`.
-- **Risks:** as `fov_layout_add`.
+- **Risks:** as `VGui_OnSplitScreenStateChanged`.
 
-### `fov_search_length`, `fov_cvar_ref`, `xref_fov_cvar_name`, `xref_fov_cvar_ref`
+### The ref of `cl_fov`: `m_cvar_ref`, `m_search_length` (`src/fixes/visuals/hold_fov.cpp`)
 
 - **Module:** `client.dll` (Windows).
 - **Function:** inside each copy, the lazy construction of `ConVarRef( "cl_fov" )`: a test of
@@ -117,13 +118,13 @@ binaries; the evidence bundle is `research/rea/fov-210.json` (45 records).
   `+17` and checks it points to `cl_fov\0` inside the module, and reads the ref at `+22` to
   check that the write below goes through the same ref.
 - **Signature (Windows):** `F6 05 ? ? ? ? 01 75 16 83 0D ? ? ? ? 01 68 ? ? ? ? B9 ? ? ? ? E8`,
-  `xref_fov_cvar_name = 17` (the `push` operand), `xref_fov_cvar_ref = 22` (the `mov ecx`
-  operand). `fov_search_length = 0x400`: both sites lie within `0x400` bytes of their copy's
+  with the name at 17 (the `push` operand) and the ref at 22 (the `mov ecx` operand). It is looked
+  for in the copy's first `0x400` bytes (`m_search_length`): both sites lie within `0x400` bytes of their copy's
   start (`0x1ec` and `0x204` in).
-- **Signature (Linux):** `83 EC 08 68 ? ? ? ? 68 ? ? ? ? E8`, `xref_fov_cvar_name = 4`,
-  `xref_fov_cvar_ref = 9`: GCC moves each lazy construction out of line after the function's
+- **Signature (Linux):** `83 EC 08 68 ? ? ? ? 68 ? ? ? ? E8`, with the name at 4 and
+  the ref at 9: GCC moves each lazy construction out of line after the function's
   end, `push "<name>"`, `push <ref>`, `call ConVarRef::Init` (`0xdc36c0`). Within the first
-  `0x500` bytes of `0xd7f840` (the Linux `fov_search_length` since #248) it matches three
+  `0x500` bytes of `0xd7f840` (the Linux `m_search_length` since #248) it matches three
   times: `fov_desired` (`0xd7fbf0`), `cl_fov` (`0xd7fc20`, ref `0x198fc20`) and
   `cl_viewmodelfov` (`0xd7fc50`, `0x410` in). `cvar_write_call` takes the
   one match whose name operand points to `cl_fov\0` and refuses none or more than one. The
@@ -138,7 +139,7 @@ binaries; the evidence bundle is `research/rea/fov-210.json` (45 records).
 - **Risks:** a second lazy ConVarRef moving into the first `0x400` bytes; the match is then not
   unique and the row stays off.
 
-### `fov_write`, `xref_fov_write_ref`, `fov_write_call`
+### The write of `cl_fov`: `m_write`, `m_skip` (`src/fixes/visuals/hold_fov.cpp`)
 
 - **Module:** `client.dll` (Windows).
 - **Function:** the `SetValue( float )` call through the `cl_fov` ref:
@@ -146,24 +147,23 @@ binaries; the evidence bundle is `research/rea/fov-210.json` (45 records).
   `add esp, 0x14` (the developer message's arguments), `movss [esp], xmm0`, `call eax`.
   MSVC orders the SetValue overloads in reverse, so `+8` is the float one. At `0x101cd583` and
   `0x101cdc3d`; the `call eax` at `0x101cd59b` and `0x101cdc55`.
-- **Used by:** `HoldFov`. `xref_fov_write_ref = 2` is the ref it loads, which must equal the one
-  `fov_cvar_ref` constructs; `fov_write_call = 24` is the `call eax` (`FF D0`), the last two bytes
-  of the signature.
+- **Used by:** `HoldFov`. At 2 is the ref it loads, which must equal the one constructed above; at 24 is
+  the `call eax` (`FF D0`), the last two bytes of the signature.
 - **Signature (Windows):** `8B 0D ? ? ? ? 8B 11 F3 0F 10 45 F8 8B 42 08 83 C4 14 F3 0F 11 04 24 FF D0`.
 - **Signature (Linux):** `A1 ? ? ? ? 83 C4 18 8B 10 FF 75 BC 50 FF 52 04`, at `0xd7fa7a`:
-  `mov eax, [ref]` (`xref_fov_write_ref = 1`, the same `0x198fc20` the construction pushes),
+  `mov eax, [ref]` (the ref at 1, the same `0x198fc20` the construction pushes),
   `add esp, 0x18` (the developer message's arguments), `mov edx, [eax]`, `push [ebp-0x44]` (the
-  config's FOV), `push eax`, `call [edx+4]` (`fov_write_call = 14`, `FF 52 04`). GCC puts the
+  config's FOV), `push eax`, `call [edx+4]` (at 14, `FF 52 04`). GCC puts the
   `SetValue( float )` overload at `+4`. 1 match in `client.so`; the `cl_viewmodelfov` write
   after it differs (`pop ecx; pop ebx` before it, `[ebp-0x40]`).
 - **Matches:** 2 in the module (the two copies are byte for byte the same here), exactly 1 in
   each copy's first `0x400` bytes.
-- **The patch (Linux, `fov_write_skip = "90 90 90"`):** `FF 52 04` becomes three `nop`s. The
+- **The patch (Linux, `90 90 90`):** `FF 52 04` becomes three `nop`s. The
   callee is cdecl and the caller cleans up: right after the call it pops both arguments itself
   (`pop ecx; pop ebx` at `0xd7fa90`), and `eax`, `ecx`, `edx` and `ebx` are all loaded again
   before they are read. So skipping the call leaves the stack and every live register as the
   call would.
-- **The patch (Windows, `fov_write_skip = "58 90"`):** `FF D0` (`call eax`) becomes `58 90` (`pop eax; nop`). The callee is a
+- **The patch (Windows, `58 90`):** `FF D0` (`call eax`) becomes `58 90` (`pop eax; nop`). The callee is a
   `thiscall` that pops its 4-byte float argument; the `movss [esp], xmm0` reuses the slot left
   by the `add esp, 0x14`, so `pop eax` leaves the stack as the call would. `eax`, `ecx` and
   `edx` are caller-saved and the next instructions load them again before use, so nothing reads
@@ -179,24 +179,24 @@ binaries; the evidence bundle is `research/rea/fov-210.json` (45 records).
   ref, `FF D0` at the site) must hold for both copies, or nothing is patched, the row stays
   off and `p2sr_status` says why. Off, the original bytes are written back.
 
-### `viewmodel_fov_cvar_ref`, `xref_viewmodel_fov_cvar_name`, `xref_viewmodel_fov_cvar_ref` (#248)
+### The ref of `cl_viewmodelfov` (#248)
 
 - **Module:** `client.dll` (Windows), `client.so` (Linux).
 - **Function:** inside each copy of the layout update, the lazy construction of
   `ConVarRef( "cl_viewmodelfov" )` (ref `0x109f536c` on Windows, `0x198fc10` on Linux), right
   after the `cl_fov` one.
 - **Used by:** `cvar_write_call` in `src/fixes/visuals/hold_fov.cpp` through
-  `held_write( signatures, held_cvar_t::viewmodel_fov )`, for the `hold_viewmodel_fov` row.
+  `held_write( held_cvar_t::viewmodel_fov )`, for the `hold_viewmodel_fov` row.
 - **Signature (Windows):** `68 ? ? ? ? B9 ? ? ? ? E8` (`push name; mov ecx, ref; call
-  ConVarRef::Init`), `xref_viewmodel_fov_cvar_name = 1`, `xref_viewmodel_fov_cvar_ref = 6`.
+  ConVarRef::Init`), with the name at 1 and the ref at 6.
   The two copies guard the construction differently. The first tests the guard bit in a
   register (`84 1D ...; 75 15; 09 1D ...` at `0x101cd53b`). The second tests an immediate bit 2
   (`F6 05 ... 02 75 16 ...` at `0x101cdbf3`). So only the shared tail is matched: at
   `0x101cd549` and `0x101cdc03`.
-- **Signature (Linux):** the same as `fov_cvar_ref` (`83 EC 08 68 ? ? ? ? 68 ? ? ? ? E8`, name at
-  `+4`, ref at `+9`). The construction is at `0xd7fc50`, `0x410` bytes after `fov_layout_add`
-  (`0xd7f840`). That is past the `0x400` the `cl_fov` search used, so the Linux
-  `fov_search_length` is now `0x500`.
+- **Signature (Linux):** the same as for `cl_fov` (`83 EC 08 68 ? ? ? ? 68 ? ? ? ? E8`, name at
+  `+4`, ref at `+9`). The construction is at `0xd7fc50`, `0x410` bytes after the function's
+  start (`0xd7f840`). That is past the `0x400` the `cl_fov` search used, so the Linux
+  `m_search_length` is now `0x500`.
 - **Matches:** the tail is generic (thousands in the module). Each Windows copy's first `0x400`
   bytes hold three: `cl_fov`, `cl_viewmodelfov` and `fov_desired` (`0x101cd52c`, `0x101cd549`,
   `0x101cd5c5`; `0x101cdbe4`, `0x101cdc03`, `0x101cdc7f`). The Linux window
@@ -214,21 +214,20 @@ binaries; the evidence bundle is `research/rea/fov-210.json` (45 records).
   shapes. Read with IDA (idalib) on the same binaries as above.
 - **Confidence:** `observed`.
 - **Status:** `verified` statically on both OSes, not yet in game.
-- **Risks:** as `fov_cvar_ref`. A fourth construction named `cl_viewmodelfov` in range, or none,
+- **Risks:** as for `cl_fov`. A fourth construction named `cl_viewmodelfov` in range, or none,
   leaves the row off.
 
-### `viewmodel_fov_write`, `xref_viewmodel_fov_write_ref`, `viewmodel_fov_write_call` (#248)
+### The write of `cl_viewmodelfov` (#248)
 
 - **Function:** the `SetValue( float )` call through the `cl_viewmodelfov` ref, right after the
   `cl_fov` one.
 - **Signature (Windows):** `8B 0D ? ? ? ? 8B 11 F3 0F 10 45 F4 8B 42 08 51 F3 0F 11 04 24 FF D0`
   (`mov ecx, [ref]; mov edx, [ecx]; movss xmm0, [ebp-0xc]; mov eax, [edx+8]; push ecx;
-  movss [esp], xmm0; call eax`), `xref_viewmodel_fov_write_ref = 2`,
-  `viewmodel_fov_write_call = 22`. At `0x101cd59d` and `0x101cdc57`. 3 matches in the module,
+  movss [esp], xmm0; call eax`), with the ref at 2 and the call at 22. At `0x101cd59d` and `0x101cdc57`. 3 matches in the module,
   1 in each copy's first `0x400` bytes.
 - **Signature (Linux):** `A1 ? ? ? ? 59 5B 8B 10 FF 75 C0 50 FF 52 04`
   (`mov eax, [ref]; pop ecx; pop ebx; mov edx, [eax]; push [ebp-0x40]; push eax;
-  call [edx+4]`), `xref_viewmodel_fov_write_ref = 1`, `viewmodel_fov_write_call = 13`. At
+  call [edx+4]`), with the ref at 1 and the call at 13. At
   `0xd7fa8b`, the only match in the module.
 - **The patch (Windows, `"58 90"`):** as for `cl_fov`. The float goes into the slot the
   `push ecx` made, and the thiscall callee pops it; `pop eax` does the same.
