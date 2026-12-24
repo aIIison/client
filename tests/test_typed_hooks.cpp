@@ -20,6 +20,23 @@
 
 // Function, Virtual, MethodTable and Hook (src/util/memory/), on hand-written code in a made-up module.
 namespace p2sr::tests {
+
+	// a class of the game, as its own code has it. not in the unnamed namespace: there the compiler knows that nothing
+	// derives from it, and calls its methods without the table.
+	class game_panel_t {
+	public:
+		virtual int mix( int value, const int* pointer, int& reference ) {
+			reference += value;
+			return m_base + value + *pointer;
+		}
+
+		virtual float scale( float factor ) {
+			return static_cast< float >( m_base ) * factor;
+		}
+
+		int m_base{ 10 };
+	};
+
 	namespace {
 		struct counter_t {
 			int m_value;
@@ -257,22 +274,7 @@ namespace p2sr::tests {
 			       add( &counter, 2 ) == 17 && !hook.install< &callback_t::on_add >( &add );
 		}
 
-		// a class of the game, as its own code has it.
-		class game_panel_t {
-		public:
-			virtual int mix( int value, const int* pointer, int& reference ) {
-				reference += value;
-				return m_base + value + *pointer;
-			}
-
-			virtual float scale( float factor ) {
-				return static_cast< float >( m_base ) * factor;
-			}
-
-			int m_base{ 10 };
-		};
-
-		// and as we declare it. Second is the first method on Linux and the second one on Windows.
+		// game_panel_t as we declare it. Differs is the first method on Linux and the second one on Windows.
 		class IPanel {
 		public:
 			union {
