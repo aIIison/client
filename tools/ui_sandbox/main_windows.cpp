@@ -74,7 +74,7 @@ namespace {
 		parameters.BackBufferWidth      = static_cast< UINT >( options.m_width );
 		parameters.BackBufferHeight     = static_cast< UINT >( options.m_height );
 		parameters.hDeviceWindow        = window;
-		parameters.PresentationInterval = D3DPRESENT_INTERVAL_ONE;
+		parameters.PresentationInterval = options.steps( ) ? D3DPRESENT_INTERVAL_IMMEDIATE : D3DPRESENT_INTERVAL_ONE;
 
 		return parameters;
 	}
@@ -160,5 +160,5 @@ int main( int count, char** arguments ) {
 	direct3d->Release( );
 	DestroyWindow( window );
 
-	return 0;
+	return sandbox.jumps( ) == 0 ? 0 : 1;
 }

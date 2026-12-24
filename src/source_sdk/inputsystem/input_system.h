@@ -1,6 +1,7 @@
 #pragma once
 
 #include "interface.h"
+#include "virtual.h"
 
 #include <cstddef>
 #include <cstdint>
@@ -26,12 +27,22 @@ namespace p2sr::sdk {
 	class IInputSystem final : public Interface {
 	public:
 		static constexpr const char* version{ "InputSystemVersion001" };
-		static constexpr std::size_t poll_input_state_slot{ 12 };
-		static constexpr std::size_t event_count_slot{ 19 };
-		static constexpr std::size_t event_data_slot{ 20 };
-		static constexpr std::size_t reset_input_state_slot{ 28 };
-		static constexpr std::size_t button_code_to_string_slot{ 29 };
-		static constexpr std::size_t string_to_button_code_slot{ 31 };
+
+		union {
+			// reads the devices, and what that brought.
+			Virtual< void( ), 12 >                PollInputState;
+			Virtual< int( ), 19 >                 GetEventCount;
+			Virtual< const InputEvent_t*( ), 20 > GetEventData;
+
+			// lets go of every button it holds down, each with a release event for the game's next read
+			// (docs/re/savestates.md, "Keys after a load").
+			Virtual< void( ), 28 > ResetInputState;
+
+			// a key's name in the console, and the key a name stands for: the second controller's keys are called as
+			// the first one's (docs/re/savestates.md, "The player's options and binds").
+			Virtual< const char*( int code ), 29 > ButtonCodeToString;
+			Virtual< int( const char* name ), 31 > StringToButtonCode;
+		};
 
 		// Windows only (docs/re/raw_mouse.md). raw_mouse hooks raw_mouse_accumulators_slot, and checks the code of
 		// the other three before it reads InputSystemMouse.
@@ -39,32 +50,8 @@ namespace p2sr::sdk {
 		static constexpr std::size_t set_cursor_icon_slot{ 44 };    // the cursor it shows; null hides it
 		static constexpr std::size_t set_mouse_capture_slot{ 46 };  // the window that holds the mouse; null frees it
 		static constexpr std::size_t raw_mouse_accumulators_slot{ 50 };  // hands out the raw mouse sums and zeroes them
-
-		// what the game's last read of the input brought.
-		int GetEventCount( ) {
-			return call_virtual< int >( this, event_count_slot );
-		}
-
-		const InputEvent_t* GetEventData( ) {
-			return call_virtual< const InputEvent_t* >( this, event_data_slot );
-		}
-
-		// lets go of every button it holds down, each with a release event for the game's next read
-		// (docs/re/savestates.md, "Keys after a load").
-		void ResetInputState( ) {
-			call_virtual< void >( this, reset_input_state_slot );
-		}
-
-		// a key's name in the console, and the key a name stands for: the second controller's keys are called as
-		// the first one's (docs/re/savestates.md, "The player's options and binds").
-		const char* ButtonCodeToString( int code ) {
-			return call_virtual< const char* >( this, button_code_to_string_slot, code );
-		}
-
-		int StringToButtonCode( const char* name ) {
-			return call_virtual< int >( this, string_to_button_code_slot, name );
-		}
 	};
+	static_assert( sizeof( IInputSystem ) == 1, "nothing may stand before a Virtual" );
 
 	// the mouse's state in CInputSystem on Windows (inputsystem.dll 1f7315aa…, docs/re/raw_mouse.md). the Linux
 	// object is laid out differently, and nothing reads this there.

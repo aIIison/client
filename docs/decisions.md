@@ -30,6 +30,27 @@ takeover on the way to its point and a demo's skips. A speed the player picked k
 **Means:** issue 1782: `engine/bridge/rush` knows why the game is rushed, `engine/assets/mixer_mute` (was
 `mixgroup_mute`) silences it beside `dialogue_mute`. The client's menu sounds are still heard.
 
+### 2026-12-24 · maintainer · The game's functions, signatures and hooks are written in one place, everywhere
+**Decision:** after the trial (issue 1780), the whole codebase describes the game's code this way, frozen contracts
+included: each function, signature, slot and field once, with its class, in `src/source_sdk/`, and one kind of hook.
+`sdk/p2sr_mod.h` stays as it is, since mods are built against it.
+**Means:** issue 1795, one PR for each area. Until its last step both ways stand side by side, and the docs that name
+the per-OS signature files change with the step that makes it true.
+
+### 2026-12-24 · maintainer · Nothing in the menus or on the HUD changes size or place at once
+**Decision:** what appears, goes or changes its size opens, closes or glides in 0.2 s: rows under a switch, notes,
+tags, cards, HUD panels. The numbers on the HUD still change at once, and so do search results and long boards while
+they scroll. A HUD element with nothing to show shows an example in the HUD editor.
+**Means:** issue 1793. `.swap`, `.glide` and `<page-turn>` do it (docs/style.md, Motion), and
+`scripts/check_jumps.py` finds what jumps.
+
+### 2026-12-24 · maintainer · A trial of the game's functions and hooks written in one place
+**Decision:** three features try a shorter way to write engine functions, signatures, slots and hooks: each is declared
+once, with the values of both systems in the declaration. What describes Valve's code goes to `src/source_sdk/`, a
+folder per game module. The maintainer looks at the result before anything else follows or the trial is merged.
+**Means:** issue 1780. For `heavy_entities`, `key_releases` and `steam_logon` the values are no longer in the per-OS
+signature files, an exception to AGENTS.md. `docs/style.md`, `docs/map.md` and the notes in `docs/re/` are updated.
+
 ### 2026-12-24 · maintainer · The performance overlay shows rates above 999
 **Decision:** FPS, 1% low and min / max show the measured rate, however high. They no longer stop at 999 (#1206).
 **Means:** only the numbers shown: the frame cap the client offers and the rules for runs stay at 30 to 999.

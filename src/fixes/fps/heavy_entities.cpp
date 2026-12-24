@@ -1,14 +1,13 @@
 #include "heavy_entities.h"
 
 #include "console.h"
-#include "fixes_signatures.h"
+#include "interfaces/server.h"
 
 #include <cstring>
 
 namespace p2sr {
 
-	HeavyEntities*                            HeavyEntities::m_instance{ };
-	std::atomic< HeavyEntities::in_pvs_fn_t > HeavyEntities::m_original{ };
+	HeavyEntities* HeavyEntities::m_instance{ };
 
 	bool heavy_entity( std::uint32_t edict_flags, const char* class_name ) noexcept {
 		if( !( edict_flags & sdk::edict_full_flag ) || !class_name )
@@ -30,40 +29,27 @@ namespace p2sr {
 		remove( );
 	}
 
-	bool HeavyEntities::install( const portal2_modules_t& modules ) {
-		if( m_instance || installed( ) )
+	bool HeavyEntities::install( ) {
+		if( m_instance )
 			return false;
 
-		const game::fixes_signatures_t* game = game::fixes( );
-		if( !modules.m_server || !game || !game->network_property_in_pvs )
-			return false;
-
-		// find the server's PVS test.
-		const Address function = modules.m_server.find( game->network_property_in_pvs );
-		if( !function )
-			return false;
-
-		// answer it ourselves from now on.
+		// answer the server's PVS test ourselves from now on.
 		m_sent.store( 0, std::memory_order_relaxed );
 		m_instance = this;
 
-		if( !m_in_pvs.install( function.as< void* >( ), game->network_property_in_pvs_prologue,
-		                       reinterpret_cast< void* >( &IsInPVS ) ) ) {
-			m_instance = nullptr;
-			return false;
-		}
+		if( m_in_pvs.install< &on_in_pvs >( &sdk::CServerNetworkProperty::IsInPVS ) )
+			return true;
 
-		// and keep the game's own answer for everything else.
-		m_original.store( reinterpret_cast< in_pvs_fn_t >( m_in_pvs.trampoline( ) ), std::memory_order_release );
-		return true;
+		m_instance = nullptr;
+		return false;
 	}
 
 	void HeavyEntities::remove( ) {
-		if( m_in_pvs.remove( ) )
-			m_original.store( nullptr, std::memory_order_release );
+		if( m_instance != this )
+			return;
 
-		if( m_instance == this )
-			m_instance = nullptr;
+		m_in_pvs.remove( );
+		m_instance = nullptr;
 	}
 
 	bool HeavyEntities::heavy( const sdk::CServerNetworkProperty& property ) const noexcept {
@@ -81,20 +67,16 @@ namespace p2sr {
 		       heavy_entity( edict->m_fStateFlags, entity->m_iClassname( ) );
 	}
 
-	bool P2SR_THISCALL_HOOK HeavyEntities::IsInPVS( sdk::CServerNetworkProperty* property P2SR_EDX, const void* info ) {
-		const in_pvs_fn_t original = m_original.load( std::memory_order_acquire );
-		HeavyEntities*    self     = m_instance;
+	bool HeavyEntities::on_in_pvs( sdk::CServerNetworkProperty* property, const void* info ) {
+		HeavyEntities* self = m_instance;
+		if( !self || !self->active( ) || !self->heavy( *property ) )
+			return m_in_pvs.original( property, info );
 
-		// a heavy entity is always sent.
-		if( self && self->active( ) && self->heavy( *property ) ) {
-			// one line for the game's whole session, the first time; the game tests read it.
-			if( self->m_sent.fetch_add( 1, std::memory_order_relaxed ) == 0 )
-				console_detail( "[p2sr] send_heavy_entities: a heavy entity was sent without a PVS test\n" );
+		// a heavy entity is always sent. one line for the game's whole session, the first time; the game tests read it.
+		if( self->m_sent.fetch_add( 1, std::memory_order_relaxed ) == 0 )
+			console_detail( "[p2sr] send_heavy_entities: a heavy entity was sent without a PVS test\n" );
 
-			return true;
-		}
-
-		return original ? original( property, info ) : false;
+		return true;
 	}
 
 }

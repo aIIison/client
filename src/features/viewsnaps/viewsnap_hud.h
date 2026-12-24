@@ -26,9 +26,15 @@ namespace p2sr::viewsnaps {
 		void show( const hint_view_t& view );
 
 	private:
+		void write( const hint_view_t& view );
+		void show_sample( bool on );
+
 		Ui*               m_ui{ };
 		hud::HudRegistry* m_registry{ };
 		ui_model_t        m_model{ invalid_model };
+
+		bool m_live{ };    // there is a hint to show
+		bool m_sample{ };  // an example shows while there is none (the HUD editor)
 
 		// the card's texts, bound to the model.
 		char m_title[ 64 ]{ };

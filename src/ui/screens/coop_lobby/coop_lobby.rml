@@ -120,6 +120,7 @@
 			flex: 1 1 0dp;
 			min-height: 0dp;
 			overflow-y: auto;
+			padding-right: 10dp;
 		}
 
 		/* each friend sits at its place (36dp apart), so a star's new order
@@ -284,7 +285,7 @@
 			<div class="table-head">
 				<span class="col-num">#</span><span class="col-name">Chamber</span>
 			</div>
-			<fit-table class="table grow" data-attr-rows="chambers.size">
+			<fit-table class="table grow" data-attr-page="course" data-attr-rows="chambers.size">
 				<div class="table-row" data-for="row : chambers" data-class-selected="row.index == selected" data-class-locked="!can_pick" data-event-click="pick(row.index)" data-event-dblclick="primary()">
 					<span class="col-num">{{ row.number }}</span>
 					<span class="col-name">{{ row.name }}</span>
@@ -333,7 +334,7 @@
 					<div class="friend-list" data-style-height="(friends.size * 36) + 'dp'">
 					<div class="friend-row" data-for="entry : friends" data-style-top="(entry.place * 36) + 'dp'" data-class-focused="friend_focus == entry.place">
 						<keep-in-view data-attrif-on="friend_focus == entry.place"/>
-						<div class="friend-avatar"><img data-if="entry.avatar != ''" data-attr-src="entry.avatar"/></div>
+						<div class="friend-avatar"><img class="reveal" data-class-hidden="entry.avatar == ''" data-attr-src="entry.avatar"/></div>
 						<div class="friend-text">
 							<span class="friend-name">{{ entry.name }}</span>
 							<span class="friend-detail" data-class-in-game="entry.in_game">{{ entry.detail }}</span>

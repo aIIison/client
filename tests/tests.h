@@ -23,6 +23,7 @@ namespace p2sr::tests {
 
 	test_table_t os_tests( ) noexcept;
 	test_table_t memory_tests( ) noexcept;
+	test_table_t typed_hooks_tests( ) noexcept;
 	test_table_t engine_tests( ) noexcept;
 	test_table_t mixer_mute_tests( ) noexcept;
 	test_table_t bridge_tests( ) noexcept;
@@ -77,6 +78,7 @@ namespace p2sr::tests {
 	test_table_t ui_images_tests( ) noexcept;
 	test_table_t ui_input_tests( ) noexcept;
 	test_table_t hud_fit_tests( ) noexcept;
+	test_table_t fold_motion_tests( ) noexcept;
 	test_table_t hud_updates_tests( ) noexcept;
 	test_table_t settings_screen_tests( ) noexcept;
 	test_table_t settings_search_tests( ) noexcept;

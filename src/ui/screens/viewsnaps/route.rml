@@ -47,7 +47,7 @@
 			<input type="text" class="text-field" maxlength="47" data-attr-value="name" data-event-commit="rename(ev.value)"/>
 		</div>
 		<div class="empty-state swap" data-class-hidden="steps.size != 0">No snaps yet. Press Record snap where one starts, then where it lands.</div>
-		<div class="snap appear" data-for="step : steps" data-class-fresh="step.fresh">
+		<div class="snap glide appear" data-for="step : steps" data-class-fresh="step.fresh">
 			<keep-in-view data-attrif-on="step.fresh"/>
 			<div class="snap-head">
 				<span class="text-strong">{{ step.label }}</span>
@@ -65,17 +65,17 @@
 				<div class="segmented">
 					<div class="segment" data-for="choice : kinds" data-class-selected="step.kind == choice.kind" data-event-click="kind(step.index, choice.kind)">{{ choice.label }}</div>
 				</div>
-				<div class="segmented" data-if="step.locks">
+				<div class="segmented swap" data-class-hidden="!step.locks">
 					<div class="segment" data-for="choice : locks" data-class-selected="step.lock == choice.kind" data-event-click="lock(step.index, choice.kind)">{{ choice.label }}</div>
 				</div>
 			</div>
-			<span class="body-s text">{{ step.move }}</span>
-			<span class="caption text-3">{{ step.hint }} &#183; {{ step.detail }}</span>
+			<span class="body-s text glide">{{ step.move }}</span>
+			<span class="caption text-3 glide">{{ step.hint }} &#183; {{ step.detail }}</span>
 
 			<!-- its angles and hint -->
 			<div class="snap-fields" data-if="editable">
-				<span class="snap-field" data-if="step.angles"><span>From</span><input type="text" class="text-field" data-attr-value="step.from_pitch" data-event-commit="field(step.index, 0, ev.value)"/><input type="text" class="text-field" data-attr-value="step.from_yaw" data-event-commit="field(step.index, 1, ev.value)"/></span>
-				<span class="snap-field" data-if="step.angles"><span>To</span><input type="text" class="text-field" data-attr-value="step.to_pitch" data-event-commit="field(step.index, 2, ev.value)"/><input type="text" class="text-field" data-attr-value="step.to_yaw" data-event-commit="field(step.index, 3, ev.value)"/></span>
+				<span class="snap-field swap" data-class-hidden="!step.angles"><span>From</span><input type="text" class="text-field" data-attr-value="step.from_pitch" data-event-commit="field(step.index, 0, ev.value)"/><input type="text" class="text-field" data-attr-value="step.from_yaw" data-event-commit="field(step.index, 1, ev.value)"/></span>
+				<span class="snap-field swap" data-class-hidden="!step.angles"><span>To</span><input type="text" class="text-field" data-attr-value="step.to_pitch" data-event-commit="field(step.index, 2, ev.value)"/><input type="text" class="text-field" data-attr-value="step.to_yaw" data-event-commit="field(step.index, 3, ev.value)"/></span>
 				<span class="snap-field hint"><span>Hint</span><input type="text" class="text-field" maxlength="90" placeholder="As it moves" data-attr-value="step.hint_text" data-event-commit="field(step.index, 4, ev.value)"/></span>
 			</div>
 		</div>

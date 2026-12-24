@@ -54,7 +54,7 @@ REA `read_bytes`, evidence `ev_0a96df759129`) are `0x100014d0 0x10001520 0x10002
 0x10001350 0x10001360 0x100019d0 0x100038c0 0x100019f0 0x10001870 0x10001a30 0x10001ab0
 0x100018d0 0x10001a10 0x10001a80`.
 
-### poll_input_state_slot (12)
+### IInputSystem::PollInputState (slot 12)
 
 - **Module:** `inputsystem.dll` (Windows), `inputsystem.so` (Linux).
 - **Function:** `PollInputState`, `0x10003540` (RVA `0x3540`), on Linux `0x11d80`. Already in
@@ -77,7 +77,7 @@ REA `read_bytes`, evidence `ev_0a96df759129`) are `0x100014d0 0x10001520 0x10002
 - **Module:** `inputsystem.dll` (Windows).
 - **Function:** `GetAttachedWindow`, `0x10001360` (RVA `0x1360`): `mov eax, [ecx+0x990] ; ret`.
 - **Used by:** `RawMouse::install` checks this code before `InputSystemMouse::m_hAttachedWnd`
-  (`+0x990`, `src/engine/interfaces/input_system.h`) is read; the thread posts the legacy messages
+  (`+0x990`, `src/source_sdk/inputsystem/input_system.h`) is read; the thread posts the legacy messages
   to that window and checks it for the foreground.
 - **Signature (Windows):** `8B 81 90 09 00 00 C3` at the slot's target
   (`platform_signatures_t::attached_window_code`).

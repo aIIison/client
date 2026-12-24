@@ -1,5 +1,7 @@
 #include "fit_table.h"
 
+#include "page_turn.h"
+
 #include <RmlUi/Core/Context.h>
 #include <RmlUi/Core/Element.h>
 #include <RmlUi/Core/ElementInstancer.h>
@@ -17,14 +19,14 @@ namespace p2sr {
 			return static_cast< float >( rows ) * ( row + row_gap ) - row_gap <= height_dp;
 		}
 
-		class FitTable final : public Rml::Element {
+		class FitTable final : public PageTurn {
 		public:
-			explicit FitTable( const Rml::String& tag ) : Rml::Element( tag ) {
+			explicit FitTable( const Rml::String& tag ) : PageTurn( tag ) {
 			}
 
 		protected:
 			void OnAttributeChange( const Rml::ElementAttributes& changed ) override {
-				Rml::Element::OnAttributeChange( changed );
+				PageTurn::OnAttributeChange( changed );
 
 				if( changed.count( "rows" ) )
 					fit( );

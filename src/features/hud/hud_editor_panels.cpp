@@ -229,10 +229,9 @@ namespace p2sr::hud {
 	void HudEditor::describe_options( ) {
 		m_options_shown = m_has_selection && !m_dragging && !m_bar_hidden;
 
-		if( !m_has_selection ) {
-			m_option_count = 0;
+		// the panel fades out with the rows it had.
+		if( !m_has_selection )
 			return;
-		}
 
 		const auto            index  = static_cast< std::size_t >( m_selected );
 		const option_table_t  table  = registry( ).options( index );

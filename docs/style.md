@@ -245,6 +245,43 @@ Use these instead of writing the steps out; `src/features/menus/menu_screen.cpp`
   asks for an event or a getter.
 - **Game objects** in engine, fixes and frontend code are read the way features read them: typed fields and named methods, never `at< T >( offset )` or a literal offset. Each offset is pinned with a `static_assert` where its struct is declared, in `src/engine/interfaces/`.
 
+### The game's functions in one place (trial, #1780)
+Three features are written this way: `heavy_entities`, `key_releases` and `steam_logon`. Until the maintainer has
+decided on the rest, everything else stays as described above.
+
+What the game has is declared once, in `src/source_sdk/`, in the file of its class, with the values of both systems:
+
+```cpp
+// found by its signature. the bytes before | are the ones a hook moves; [ ] is around what a signature leads to:
+// [E8 ? ? ? ?] is the function that call goes to, [? ? ? ?] the address stored there.
+static inline Function< bool( CPlayer* player, int slot ) > Holds{ server, "55 8B EC 51 53 | 8B 5D 08",
+	                                                               on_linux( "55 57 56 53 31 DB | 83 EC 0C" ) };
+
+// virtual functions, by their slots. nothing goes before the union.
+class IPanel {
+public:
+	union {
+		Virtual< void( bool visible ), 14 >  SetVisible;
+		Virtual< bool( ), 15, on_linux( 16 ) > Visible;
+	};
+};
+static_assert( sizeof( IPanel ) == 1, "nothing may stand before a Virtual" );
+```
+
+Both are called like any function, and `&` gives where they are. A `Hook` takes that and a plain function:
+
+```cpp
+static bool on_holds( CPlayer* player, int slot );
+static inline Hook< bool( CPlayer* player, int slot ) > m_holds;
+
+m_holds.install< &on_holds >( &CPlayer::Holds );                // false when it isn't found
+m_visible.install< &on_visible >( &panel->Visible, module );    // or when the slot isn't in that module
+m_holds.original( player, slot );                               // the game's own, or an earlier hook
+```
+
+A signature that fits nowhere or twice gives null, and so does `&`. Look a function up once, at install: `&` goes
+through the whole module each time.
+
 ### Interfaces
 - Each interface is a `final` class deriving `sdk::Interface`, with
   `static constexpr const char* version` and `*_slot` constants. A method calls
@@ -408,14 +445,24 @@ its classes): screen titles are 26dp/600, section headings 22dp/600.
   it, a closing screen and the HUD take none, so a click beside a screen can't pull another one in
   front of it without a fade (#758).
 - Never show or hide with `data-if`, it can't transition. Bind `data-class-hidden="!shown"` on an
-  element with `.reveal` (overlays: fades in and out) or `.swap` (in-flow content: fades in, goes at
-  once so the layout doesn't hold a gap). `.appear` fades an element in when it is created.
+  element with `.reveal` (overlays: fades in and out) or `.swap` (content among other content: it
+  fades while the space it takes opens or closes, `ui/fold_motion.h`). `.appear` fades an element
+  in when it is created. In a list whose elements are reused, a `data-if` that picks the kind of row
+  is fine.
+- A box whose content changes its size (a HUD panel, a card, a row with a note that wraps) has
+  `.glide`: it grows or shrinks to the new size (`ui/size_motion.h`).
+- A part that shows something else as a whole (another chamber, another tab's rows) is a
+  `<page-turn data-attr-page="...">`: it fades in again, and what differs in it changes at once
+  under that fade.
+- `python scripts/check_jumps.py` presses every switch of every screen and names what still moves,
+  appears or goes in a single frame. Run it after a change to a screen, and add a new screen to its
+  list.
 - Interactive components carry their own transitions in `components.rcss`; a screen that adds a
   hover or selected state to its own element adds a 0.12 s `quadratic-out` transition with it.
-- HUD readouts (timer, splits, inputs, speed) change instantly: they are measurements.
-- Transitions run only while something changes. Never animate forever, and never animate
-  `width`, `height` or anything else that moves other elements (the toggle knob's `left` is fine:
-  it is absolutely placed).
+- HUD readouts (timer, splits, inputs, speed) change instantly: they are measurements. Only the
+  panel around them glides.
+- Transitions run only while something changes. Never animate forever. What moves other elements
+  (`width`, `height`, margins) moves only through `.swap` and `.glide`.
 
 **Sound.** Screens never play sounds themselves (#584): `ui/ui_sounds.h` hears every element with
 a `data-event-click` and picks the sound from it. A `.toggle` (or an element holding one) sounds as

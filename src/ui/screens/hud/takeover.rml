@@ -26,9 +26,9 @@
 	</style>
 </head>
 <body data-model="takeover">
-	<div id="hud-content" class="hud-panel compact">
-		<div class="row spread" style="gap: 20dp;"><span class="strong text-strong">{{ name }}</span><span class="mono strong takeover-time" data-class-hidden="!has_time">{{ time }}</span></div>
-		<div class="text-3 takeover-tries" data-class-hidden="history == ''">{{ history }}</div>
+	<div id="hud-content" class="hud-panel compact glide">
+		<div class="row spread" style="gap: 20dp;"><span class="strong text-strong">{{ name }}</span><span class="mono strong takeover-time swap" data-class-hidden="!has_time">{{ time }}</span></div>
+		<div class="text-3 takeover-tries swap" data-class-hidden="history == ''">{{ history }}</div>
 	</div>
 </body>
 </rml>

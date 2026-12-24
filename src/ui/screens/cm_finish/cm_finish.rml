@@ -112,7 +112,9 @@
 		.watch-slot img { width: 16dp; height: 16dp; image-color: #9BA1AB; }
 		.watch-slot:hover img { image-color: #78AFFF; }
 		.board .note, .split-info { margin-top: 14dp; }
-		.board-tools { margin-left: auto; gap: 8dp; }
+		/* either tab's tools: one goes as the other comes, at the right end. */
+		.tab-tools { margin-left: auto; }
+		.board-tools { gap: 8dp; }
 		.board-tool.filter { gap: 8dp; margin-right: 6dp; }
 		.filter .toggle { tab-index: none; }
 		.board-tool.active { background-color: #5B9DFF20; color: #78AFFF; }
@@ -230,16 +232,18 @@
 				<div class="row finish-tabs">
 					<div class="finish-tab" data-class-active="board_tab == 0" data-event-click="tab(0)">Leaderboard</div>
 					<div class="finish-tab" data-class-active="board_tab == 1" data-event-click="tab(1)">Splits</div>
-					<div class="row board-tools swap" data-class-hidden="board_tab != 0">
-						<div class="row board-tool filter" data-class-active="friends_only" data-class-disabled="!steam" data-event-click="friends()">
-							<div class="toggle" data-class-on="friends_only"><div class="toggle-knob"/></div><span>Friends only</span>
+					<div class="row tab-tools">
+						<div class="row board-tools swap" data-class-hidden="board_tab != 0">
+							<div class="row board-tool filter" data-class-active="friends_only" data-class-disabled="!steam" data-event-click="friends()">
+								<div class="toggle" data-class-on="friends_only"><div class="toggle-knob"/></div><span>Friends only</span>
+							</div>
+							<div class="board-tool jump" data-class-disabled="!has_pb" data-event-click="jump(0)">My PB</div>
+							<div class="board-tool jump" data-class-disabled="!can_wr" data-event-click="jump(1)">WR</div>
 						</div>
-						<div class="board-tool jump" data-class-disabled="!has_pb" data-event-click="jump(0)">My PB</div>
-						<div class="board-tool jump" data-class-disabled="!can_wr" data-event-click="jump(1)">WR</div>
-					</div>
-					<div class="row board-tools compare-tools swap" data-class-hidden="board_tab != 1">
-						<span class="compare-label">Compare against</span>
-						<div class="compare-choice" data-for="row : compare_rows"><template src="p2sr-dropdown"/></div>
+						<div class="row board-tools compare-tools swap" data-class-hidden="board_tab != 1">
+							<span class="compare-label">Compare against</span>
+							<div class="compare-choice" data-for="row : compare_rows"><template src="p2sr-dropdown"/></div>
+						</div>
 					</div>
 				</div>
 
@@ -257,7 +261,7 @@
 							<div class="icon-slot swap" data-class-hidden="entry.coop || !board_coop"><icon-button class="button small icon-button ghost reveal" data-class-hidden="!entry.has_demo" data-event-click="watch_board(entry.place)" tip="Watch demo"><img src="../../theme/icons/demo.tga"/></icon-button></div>
 							<div class="board-players swap" data-class-hidden="!entry.coop">
 								<div class="board-player" data-class-atlas="entry.roles">
-									<div class="board-avatar"><div class="avatar-pic"><img class="appear" data-if="entry.runner_avatar != ''" data-attr-src="entry.runner_avatar"/></div><div class="friend-badge swap" title="Steam friend" data-class-hidden="!entry.runner_friend"><img src="../../theme/icons/friend.tga"/></div></div>
+									<div class="board-avatar"><div class="avatar-pic"><img class="reveal" data-class-hidden="entry.runner_avatar == ''" data-attr-src="entry.runner_avatar"/></div><div class="friend-badge swap" title="Steam friend" data-class-hidden="!entry.runner_friend"><img src="../../theme/icons/friend.tga"/></div></div>
 									<span class="board-name">{{ entry.runner }}</span>
 									<div class="icon-slots">
 										<div class="icon-slot"><icon-button class="button small icon-button ghost reveal" data-class-hidden="!entry.runner_has_demo" data-class-is-hover="column == 2 &amp;&amp; board_cursor == entry.place" data-event-click="watch_board(entry.place, 0)" tip="Watch"><img src="../../theme/icons/demo.tga"/></icon-button></div>
@@ -265,7 +269,7 @@
 									</div>
 								</div>
 								<div class="board-player" data-class-pbody="entry.roles">
-									<div class="board-avatar"><div class="avatar-pic"><img class="appear" data-if="entry.partner_avatar != ''" data-attr-src="entry.partner_avatar"/></div><div class="friend-badge swap" title="Steam friend" data-class-hidden="!entry.partner_friend"><img src="../../theme/icons/friend.tga"/></div></div>
+									<div class="board-avatar"><div class="avatar-pic"><img class="reveal" data-class-hidden="entry.partner_avatar == ''" data-attr-src="entry.partner_avatar"/></div><div class="friend-badge swap" title="Steam friend" data-class-hidden="!entry.partner_friend"><img src="../../theme/icons/friend.tga"/></div></div>
 									<span class="board-name">{{ entry.partner }}</span>
 									<div class="icon-slots">
 										<div class="icon-slot"><icon-button class="button small icon-button ghost reveal" data-class-hidden="!entry.partner_has_demo" data-class-is-hover="column == 2 &amp;&amp; board_cursor == entry.place" data-event-click="watch_board(entry.place, 1)" tip="Watch"><img src="../../theme/icons/demo.tga"/></icon-button></div>

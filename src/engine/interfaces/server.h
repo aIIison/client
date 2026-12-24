@@ -434,14 +434,6 @@ namespace p2sr::sdk {
 		return player;
 	}
 
-	// what the server networks of an entity; only its edict (m_pPev).
-	struct CServerNetworkProperty {
-		std::uint8_t m_unknown_00[ 0xc ];
-		edict_t*     m_pPev;
-	};
-
-	static_assert( offsetof( CServerNetworkProperty, m_pPev ) == 0x0c, "CServerNetworkProperty ABI changed" );
-
 	// the server's entity list (the public SDK's entitylist_base.h; docs/re/server_fixes.md). an entity handle
 	// is a slot in its low 16 bits, and that slot's serial number above them.
 	inline constexpr std::int32_t  entity_slot_count{ 0x2000 };

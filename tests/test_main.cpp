@@ -1,6 +1,7 @@
 #include "tests.h"
 
 #include <cstdio>
+#include <cstring>
 
 namespace p2sr::tests {
 	namespace {
@@ -8,6 +9,7 @@ namespace p2sr::tests {
 		constexpr test_table_t ( *areas[] )( ) noexcept {
 		    os_tests,
 		    memory_tests,
+		    typed_hooks_tests,
 		    engine_tests,
 		    mixer_mute_tests,
 		    bridge_tests,
@@ -62,6 +64,7 @@ namespace p2sr::tests {
 		    ui_images_tests,
 		    ui_input_tests,
 		    hud_fit_tests,
+		    fold_motion_tests,
 		    hud_updates_tests,
 		    settings_screen_tests,
 		    settings_search_tests,
@@ -149,15 +152,18 @@ namespace p2sr::tests {
 		    partner_play_tests,
 		};
 
-		// runs every test, prints its result, and says whether all passed.
-		bool run_all( ) {
+		// runs every test with the wanted text in its name ("" for all) and prints its result. true when all passed.
+		bool run_all( const char* wanted ) {
 			bool passed = true;
 
 			for( const auto area : areas ) {
 				const test_table_t table = area( );
 				for( std::size_t i = 0; i < table.m_count; ++i ) {
 					const test_t& test = table.m_tests[ i ];
-					const bool    ok   = test.m_run( );
+					if( !std::strstr( test.m_name, wanted ) )
+						continue;
+
+					const bool ok = test.m_run( );
 					std::printf( "%s=%s ", test.m_name, ok ? "ok" : "FAIL" );
 					passed = passed && ok;
 				}
@@ -170,6 +176,7 @@ namespace p2sr::tests {
 	}
 }
 
-int main( ) {
-	return p2sr::tests::run_all( ) ? 0 : 1;
+// p2sr_tests [text]: only the tests with that text in their name.
+int main( int count, char** arguments ) {
+	return p2sr::tests::run_all( count > 1 ? arguments[ 1 ] : "" ) ? 0 : 1;
 }

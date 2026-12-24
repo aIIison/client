@@ -10,7 +10,7 @@
 #include "guards.h"
 #include "interfaces/client.h"
 #include "interfaces/filesystem.h"
-#include "interfaces/input_system.h"
+#include "inputsystem/input_system.h"
 #include "interfaces/sound.h"
 #include "interfaces/thread_pool.h"
 #include "kept_memory.h"

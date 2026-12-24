@@ -57,7 +57,7 @@
 				<template src="p2sr-settings-search"/>
 
 				<!-- the settings -->
-				<div class="swap page-row" data-model="settings" data-for="row : page_rows" data-class-hidden="row.kind == 3" data-attr-spy-row="row.id + 1048576" data-attr-spy-section="row.anchor"><template src="p2sr-settings-row"/></div>
+				<div class="list-row page-row" data-model="settings" data-for="row : page_rows" data-class-hidden="row.kind == 3" data-attr-spy-row="row.id + 1048576" data-attr-spy-section="row.anchor"><template src="p2sr-settings-row"/></div>
 				<div data-model="settings"><template src="p2sr-place-editor"/></div>
 
 				<!-- the player's own routes, and the map loaded now while it has none -->

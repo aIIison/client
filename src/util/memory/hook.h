@@ -22,7 +22,8 @@ namespace p2sr {
 		bool install( void** method, void* replacement );
 		bool remove( );
 
-		// what the entry pointed at before: the method, or an earlier hook.
+		// what the entry pointed at before: the method, or an earlier hook. it stays after a removal that another
+		// tool's later hook prevented, as that hook still calls the replacement.
 		void* previous( ) const noexcept {
 			return m_previous;
 		}

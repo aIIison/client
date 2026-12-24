@@ -65,6 +65,11 @@ namespace p2sr::hud {
 		// other layouts read it as hidden and refuse to show it, and the
 		// editor's picker lists it only while the practice layout is edited.
 		bool m_practice_only{ };
+
+		// for an element that is hidden while it has nothing to show: it shows an example while the HUD editor is
+		// open, and goes back to itself after. null for one that always has something.
+		void ( *m_show_sample )( void* context, bool on ){ };
+		void* m_sample_context{ };
 	};
 
 	// an element's default place: its default anchor and offset.
@@ -202,6 +207,9 @@ namespace p2sr::hud {
 		// an element kept hidden whatever the layout says, while its owner
 		// has nothing to show (the fullgame timer while it is off).
 		void hold( const char* id, bool held );
+
+		// the HUD editor opens or closes: every element with nothing of its own shows an example meanwhile.
+		void show_samples( bool on );
 
 		// a layout's name, the one it is shared under; "" for none.
 		const std::string& name( layout_id_t layout ) const noexcept;

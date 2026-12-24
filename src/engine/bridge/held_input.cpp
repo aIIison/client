@@ -2,7 +2,7 @@
 
 #include "console_commands.h"
 #include "engine_signatures.h"
-#include "interfaces/input_system.h"
+#include "inputsystem/input_system.h"
 #include "portal2_context.h"
 
 #include <cstdio>

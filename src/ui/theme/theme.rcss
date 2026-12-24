@@ -149,9 +149,12 @@ input {
 
 /* scrollbars: a thin rounded thumb, no arrows, no track. RmlUi builds a
    scrollbar element whenever content overflows; unstyled, it has no width
-   and swallows the whole box, so every document needs these rules. */
+   and swallows the whole box, so every document needs these rules. It lies
+   over the right end of its box and takes no width, so nothing moves when
+   it comes or goes: what scrolls leaves 10dp there (padding-right). */
 scrollbarvertical {
 	width: 10dp;
+	margin-left: -10dp;
 	scrollbar-margin: 0dp;
 }
 
@@ -179,6 +182,11 @@ scrollbarhorizontal sliderbar {
 	border-radius: 3dp;
 	background-color: #FFFFFF1F;
 	transition: background-color 0.12s quadratic-out;
+}
+
+/* what is in a box on its way to its size (.glide) only seems to be too long. */
+.gliding scrollbarvertical sliderbar {
+	background-color: transparent;
 }
 
 scrollbarvertical sliderbar:hover,

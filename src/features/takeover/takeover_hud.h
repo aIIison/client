@@ -32,7 +32,9 @@ namespace p2sr::takeover {
 		void show( const takeover_view_t& view );
 
 	private:
+		void show_line( const takeover_view_t& view );
 		void show_tries( const takeover_view_t& view );
+		void show_sample( bool on );
 
 		Ui*               m_ui{ };
 		hud::HudRegistry* m_registry{ };
@@ -41,6 +43,7 @@ namespace p2sr::takeover {
 
 		// what shows now.
 		bool         m_line{ };
+		bool         m_sample{ };  // an example shows while no run plays (the HUD editor)
 		bool         m_covered{ };
 		std::int32_t m_ticks{ no_time };
 		std::int32_t m_tries{ };

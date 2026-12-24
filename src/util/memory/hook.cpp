@@ -101,10 +101,14 @@ namespace p2sr {
 
 		m_installed   = false;
 		m_method      = nullptr;
-		m_previous    = nullptr;
 		m_replacement = nullptr;
 
-		return result == write_result_t::written;
+		// a later owner of the entry still calls the replacement, which needs to know what comes next.
+		if( result == write_result_t::mismatch )
+			return false;
+
+		m_previous = nullptr;
+		return true;
 	}
 
 	// -- a call --

@@ -35,6 +35,9 @@ namespace p2sr::takeover {
 		line.m_anchor        = hud::anchor_t::center;
 		line.m_practice_only = true;
 
+		line.m_show_sample    = member_callback< &TakeoverHud::show_sample >;
+		line.m_sample_context = this;
+
 		if( !bind.m_bound || !registry.add( line ) ) {
 			remove( );
 			return false;
@@ -70,6 +73,7 @@ namespace p2sr::takeover {
 		m_model       = invalid_model;
 		m_ui          = nullptr;
 		m_line        = false;
+		m_sample      = false;
 		m_covered     = false;
 	}
 
@@ -77,6 +81,37 @@ namespace p2sr::takeover {
 		if( !m_registry )
 			return;
 
+		show_line( view );
+
+		if( view.m_line != m_line ) {
+			m_line = view.m_line;
+			m_registry->hold( element_id, !m_line && !m_sample );
+		}
+
+		if( view.m_covered != m_covered ) {
+			m_covered = view.m_covered;
+			m_ui->set_hud_element_visible( cover_id, m_covered );
+		}
+	}
+
+	void TakeoverHud::show_sample( bool on ) {
+		m_sample = on;
+
+		if( m_line )
+			return;
+
+		if( m_sample ) {
+			takeover_view_t example{ };
+			example.m_line  = true;
+			example.m_name  = "Blue portal 2";
+			example.m_ticks = 120;
+			show_line( example );
+		}
+
+		m_registry->hold( element_id, !m_sample );
+	}
+
+	void TakeoverHud::show_line( const takeover_view_t& view ) {
 		// the point's name.
 		if( view.m_name && std::strcmp( m_name, view.m_name ) != 0 ) {
 			copy_text( m_name, view.m_name );
@@ -97,16 +132,6 @@ namespace p2sr::takeover {
 
 		if( view.m_line )
 			show_tries( view );
-
-		if( view.m_line != m_line ) {
-			m_line = view.m_line;
-			m_registry->hold( element_id, !m_line );
-		}
-
-		if( view.m_covered != m_covered ) {
-			m_covered = view.m_covered;
-			m_ui->set_hud_element_visible( cover_id, m_covered );
-		}
 	}
 
 	void TakeoverHud::show_tries( const takeover_view_t& view ) {

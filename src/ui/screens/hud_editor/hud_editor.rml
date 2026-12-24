@@ -91,10 +91,17 @@
 			background-color: #5B9DFF1F;
 		}
 
-		.item-label {
+		/* the name is as wide as its text, also over a narrower frame: its line has room of its own. */
+		.item-name {
 			position: absolute;
 			left: -0.3333vh;
 			top: -3vh;
+			width: 40vh;
+			pointer-events: none;
+		}
+
+		.item-label {
+			display: inline-block;
 			height: 2.2222vh;
 			line-height: 2.2222vh;
 			padding: 0vh 0.8889vh;
@@ -227,13 +234,13 @@
 			flex-direction: row;
 			justify-content: center;
 			pointer-events: none;
+			transition: opacity display top margin-top 0.12s quadratic-out;
 		}
 
+		/* over the bar: as far up as the tip (29dp) and the gap are high. */
 		.bar-row.bottom .bar-tip-row {
-			top: auto;
-			bottom: 100%;
-			margin-top: 0dp;
-			margin-bottom: 6dp;
+			top: 0%;
+			margin-top: -35dp;
 		}
 
 		.bar-tip {
@@ -549,7 +556,7 @@
 		<div class="slot" data-for="item : items">
 			<div class="item reveal" data-class-hidden="!item.shown || !item.measured" data-class-selected="item.selected" data-style-left="item.left + 'px'" data-style-top="item.top + 'px'" data-style-width="item.width + 'px'" data-style-height="item.height + 'px'">
 				<div class="item-outline"/>
-				<span class="item-label">{{ item.label }}</span>
+				<div class="item-name"><span class="item-label">{{ item.label }}</span></div>
 				<div class="handle"/>
 			</div>
 		</div>
@@ -613,7 +620,7 @@
 	</div>
 
 	<div class="options-track">
-		<div class="options-row" data-class-left="options_left" data-class-past-picker="picker_shown"><div class="options tool-panel reveal" data-class-hidden="!options_shown">
+		<div class="options-row" data-class-left="options_left" data-class-past-picker="picker_shown"><page-turn class="options tool-panel glide reveal" data-attr-page="selected_label" data-class-hidden="!options_shown">
 			<span class="options-title">{{ selected_label }}</span>
 			<span class="mono caption text-3 options-detail">{{ selected_detail }}</span>
 			<div class="options-actions">
@@ -643,7 +650,7 @@
 				</div>
 			</div>
 			</div>
-		</div></div>
+		</page-turn></div>
 	</div>
 
 	<div class="share-track"><template src="p2sr-share-panel"/></div>
