@@ -24,6 +24,13 @@ each one still in force, and rewrites or drops the lines of the decisions it rep
 
 ## New entries
 
+### 2026-12-24 · maintainer · No line length limit
+**Decision:** a line of code may be as long as it needs. Line breaks go where they help the reader, and the declarations
+of the game's functions and hooks are wide: type and name on one line, the Windows signature above the Linux one.
+**Means:** issue 1823, replaces the 120 columns that came with the clean-up's layout. clang-format has `ColumnLimit: 0`
+for all code, `sdk/` included, and `scripts/format.ps1 -Check` no longer measures lines. "Line breaks" in
+[style.md](style.md) is the rule.
+
 ### 2026-12-24 · maintainer · A first start only gives Restart a key
 **Decision:** a player's first start with the client binds nothing for the trigger editor and its zone key, so F7
 keeps the game's Quick load. Restart takes the place of `restart_level` on every key that has it. If no key has Restart

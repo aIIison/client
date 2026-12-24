@@ -6,7 +6,7 @@ differ. When this file doesn't cover a case, match `src/core/client/menus_browse
 
 `pwsh scripts/format.ps1` lays the code out (clang-format, config in `.clang-format`). With `-Check` it
 changes nothing and fails, as CI does, on:
-- a layout clang-format would change, or a line over 120 columns;
+- a layout clang-format would change;
 - what `scripts/check_style.py` finds (needs Python): a function over 100 lines, a file over 1000 (a test
   file 1500), a comment over three lines, an issue number in a comment, a lambda with several steps, a
   `?:` inside another, a function named `is_…` or `has_…`, and our old name for an engine type.
@@ -19,15 +19,16 @@ It needs clang-format 19.1.5 exactly, the one Visual Studio 2022 brings; anywher
 ## Formatting (`.clang-format`)
 
 - **Tabs** for indentation, width 4. Spaces for alignment after the indent.
-- **120 columns** (below, under Readable code). clang-format joins and breaks lines to fit.
-  It leaves `sdk/` without a limit (`sdk/.clang-format`).
+- **No line limit.** clang-format keeps the line breaks it finds, so you choose them ("Line breaks" below, under
+  Readable code).
+- **A comma after the last entry** puts each entry of a list on a line of its own.
 - **Attached braces,** with `else` on its own line. `public:` / `private:` sit flush with the `class` line.
 - **Namespace bodies are indented**, with no `// namespace x` closing comments.
 - **Pointers and references bind left:** `char* p`, `const T& x`.
 - **Spaces inside `( )`, `< >` and `[ ]`, including empty ones:** `f( x )`, `f( )`, `std::vector< int >`, `a[ i ]`, `[ this ]`.
 - **No space before `(`:** `if( x )`, `for( ;; )`, `switch( v )`, `catch( ... )`.
 - **No space before a braced init list:** `m_x{ }`, `Address{ p }`; empty braces are `{ }`.
-- **Never single-line** functions, ifs, loops, blocks or enums. A getter takes three lines.
+- **Never single-line** ifs, loops, blocks or enums.
 - **Aligned** consecutive declarations, assignments, macros and bitfields.
 - **Templates break:** `template < typename t >` goes on its own line.
 - Two spaces before a trailing comment. Includes are never re-sorted.
@@ -36,7 +37,9 @@ It needs clang-format 19.1.5 exactly, the one Visual Studio 2022 brings; anywher
 - **No braces around a single-statement `if` / `for` / `else` body**, including `else if` chains.
   Use braces only for bodies with more than one statement.
 - Leave a blank line after a guard clause, and usually one before the final `return`.
-- Constructor initializer lists go on a continuation line that starts with `    : `.
+- Never single-line functions. A getter takes three lines.
+- A short constructor initializer list stays on the constructor's line. A longer one goes on a continuation line that
+  starts with `    : `.
 - Write an empty body as `{` and then `}` on the next line, never `{}`.
 - Parenthesize `std::numeric_limits` calls: `( std::numeric_limits< int >::max )( )`.
 
@@ -131,9 +134,10 @@ bool MenusPart::watch_pb( const char* map ) {
 - **A file holds one subject** and says it in its first comment, in one sentence. It is ordered like a
   story: set-up first, then what that calls, in the order it is called, with `// -- name --` between
   subjects. Past 800 lines, look for the second subject.
-- **Lines** are at most 120 characters, tabs counted as 4, and mostly much shorter. clang-format breaks
-  code; comments and long strings are broken by hand. CI checks it. Tables of signatures may be longer
-  (they and data tables go between `// clang-format off` and `on`).
+- **Line breaks** are for the reader. A declaration or a call stays on one line while it reads well there. When it
+  doesn't, break it between its parts, with parts of the same kind below each other: the Windows and Linux signature,
+  the rows of a table, the conditions of a check. A name never stands alone on a line, away from its type. A data table
+  that needs its columns goes between `// clang-format off` and `on`.
 - **No issue or PR numbers** in comments: git knows them. A link to `docs/re/...` is fine.
 
 ---
@@ -263,8 +267,11 @@ std::uint8_t* held_button_bits( ) noexcept {
 class CPlayer {
 public:
 	// found by its signature. the bytes before | are the ones a hook moves.
-	static inline Function< bool( CPlayer* player, int slot ) > Holds{ server, "55 8B EC 51 53 | 8B 5D 08",
-	                                                                   "55 57 56 53 31 DB | 83 EC 0C" };
+	static inline Function< bool( CPlayer* player, int slot ) > Holds{
+	    server,
+	    "55 8B EC 51 53 | 8B 5D 08",
+	    "55 57 56 53 31 DB | 83 EC 0C",
+	};
 };
 
 // virtual functions, by their slots. nothing goes before the union.
@@ -281,6 +288,9 @@ static_assert( sizeof( IPanel ) == 1, "nothing may stand before a Virtual" );
 Where the systems differ, the first value is Windows' and the second Linux's: signatures, slots, exported names and class
 names. A value that holds on both is written once. For a system without the function, `nullptr` stands in place of its
 signature or name, `windows_only` or `linux_only` in place of its slot: `Virtual< void( ), linux_only, 21 >`.
+
+Each declaration is wide, with its type and name on one line. A signature is one string. Two of them go one per line,
+Windows above Linux, with a comma after the last one.
 
 A plain function is a `Function< Free< bool( int ) > >`, a variable of the game a `Global< CInput* >`. One that a module
 exports is found by its name: `Exported< function_t >` and `ExportedGlobal< value_t >`.
