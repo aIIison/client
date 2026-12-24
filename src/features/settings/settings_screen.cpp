@@ -174,18 +174,8 @@ namespace p2sr::settings {
 		m_capturing    = shown_model( ).capturing( );
 
 		// the serial after where it jumps.
-		constexpr const char* names[]{
-		    "rows",
-		    "sections",
-		    "section",
-		    "list_page",
-		    "jump_section",
-		    "jump_row",
-		    "jump_instant",
-		    "jump_serial",
-		    "capturing",
-		    "highlight",
-		};
+		constexpr const char* names[]{ "rows", "sections", "section", "list_page",
+		                               "jump_section", "jump_row", "jump_instant", "jump_serial", "capturing", "highlight" };
 		for( const char* name : names )
 			m_ui.dirty( m_handle, name );
 

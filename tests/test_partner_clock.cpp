@@ -206,7 +206,8 @@ namespace p2sr::tests {
 
 				rig->follow( tick, tick );
 				const player_command_t made = rig->command( tick + 1 );
-				falls                       = falls && replay.fell( ) == body_reason_t::bridge && replay.stand( ) == body_reason_t::bridge &&
+
+				falls = falls && replay.fell( ) == body_reason_t::bridge && replay.stand( ) == body_reason_t::bridge &&
 				        replay.track( ) == 660.0 && rig->m_placements == placed && made.m_forward == 0.0f &&
 				        made.m_buttons == sdk::IN_DUCK && made.m_angles.m_y == 60.0f;
 			}
@@ -736,8 +737,9 @@ namespace p2sr::tests {
 			}
 
 			// then the last command, and the end.
-			const link_state_t& state  = replay.link_states( )[ 0 ];
-			const bool          played = pinged && replay.track( ) == 699.0 && replay.waited( ) == 0 && state.m_since < 0 &&
+			const link_state_t& state = replay.link_states( )[ 0 ];
+
+			const bool played = pinged && replay.track( ) == 699.0 && replay.waited( ) == 0 && state.m_since < 0 &&
 			                    !state.m_free && state.m_blocked == 0;
 			const bool     last = rig.m_moved_to.m_x == 99.0f && rig.m_velocity.m_x != 0.0f;
 			player_state_t player{ };
@@ -819,8 +821,9 @@ namespace p2sr::tests {
 
 				for( std::int32_t tick = 1000; tick <= 1090; ++tick ) {
 					// the think after this tick's, on the laser's phase.
-					rig.m_value                     = tick + 1 + ( ( phase - ( tick + 1 ) ) % 3 + 3 ) % 3;
-					const float x                   = static_cast< float >( std::floor( rig.m_replay.track( ) ) - 600.0 );
+					rig.m_value   = tick + 1 + ( ( phase - ( tick + 1 ) ) % 3 + 3 ) % 3;
+					const float x = static_cast< float >( std::floor( rig.m_replay.track( ) ) - 600.0 );
+
 					rig.m_entities[ 50 ].m_position = { tick < 1060 ? x + 500.0f : x, 0.0f, eye_height };
 					rig.set( 1, "m_hAttachedObject", tick < 1060 ? -1 : 50 );
 					rig.follow( tick, tick );

@@ -219,7 +219,8 @@ namespace p2sr::tests {
 			cm::ChamberPanel&            panel = screen.panel( );
 			const boards::board_panel_t& rows  = panel.board_panel( );
 			const boards::board_row_t&   first = rows.m_rows[ 0 ];
-			const bool                   shown = panel.board_shown( ) && rows.m_count == 4 && first.m_coop && first.m_has_demo[ 0 ] &&
+
+			const bool shown = panel.board_shown( ) && rows.m_count == 4 && first.m_coop && first.m_has_demo[ 0 ] &&
 			                   first.m_has_demo[ 1 ] && !first.m_has_video[ 0 ] && first.m_has_video[ 1 ];
 
 			// each player's buttons pass that player.

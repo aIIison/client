@@ -77,11 +77,13 @@ namespace p2sr::hud {
 
 		// the overlay's row: its numbers' texts in perf_value_t's
 		// order, then their widths (min's for the min / max pair).
-		constexpr const char* performance_ids[ perf_number_count ]{ "fps", "frame_time", "low", "min",
-		                                                            "max", "delay", "delay_high", "render" };
+		// clang-format off
+		constexpr const char* performance_ids[ perf_number_count ]{ "fps", "frame_time", "low",        "min",
+		                                                            "max", "delay",      "delay_high", "render" };
 		constexpr const char* performance_width_ids[ perf_number_count ]{
-		    "fps_width", "frame_time_width", "low_width", "min_max_width",
-		    nullptr, "delay_width", "delay_high_width", "render_width" };
+		    "fps_width", "frame_time_width", "low_width",        "min_max_width",
+		    nullptr,     "delay_width",      "delay_high_width", "render_width" };
+		// clang-format on
 
 		// the slowest 1% of max_frames, rounded up.
 		constexpr std::size_t max_low_frames{ ( max_frames + 99 ) / 100 };

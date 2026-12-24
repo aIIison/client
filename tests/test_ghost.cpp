@@ -602,7 +602,8 @@ namespace p2sr::tests {
 
 			// the model's tint.
 			const sample_t sample{ 0, { 0, 0, 0 }, { 0, 0, 0 } };
-			const bool     models = ghost_pose( sample, { }, 0.0, 1.0f, race_t::world_record ).m_colour == 0x80796127u &&
+
+			const bool models = ghost_pose( sample, { }, 0.0, 1.0f, race_t::world_record ).m_colour == 0x80796127u &&
 			                    ghost_pose( sample, { }, 0.0, 1.0f, race_t::board_run ).m_colour == 0x8040695Du;
 
 			// the WR's label, 200 units in front.

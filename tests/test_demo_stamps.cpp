@@ -397,7 +397,8 @@ namespace p2sr::tests {
 			stamp::report_t    first_report, second_report;
 			const std::string& first  = run.m_first;
 			const std::string& second = run.m_second;
-			const bool         read   = stamp::read_file( first, first_report ) && stamp::read_file( second, second_report ) &&
+
+			const bool read = stamp::read_file( first, first_report ) && stamp::read_file( second, second_report ) &&
 			                  stamp::valid( first_report ) && stamp::valid( second_report );
 			blake3_digest_t exe_hash{ };
 			file_blake3( os::executable_path( ), exe_hash );
@@ -907,7 +908,8 @@ namespace p2sr::tests {
 			const bool        read = stamp::read_file( path, report ) && stamp::valid( report );
 			const std::string mods = values_of( report, stamp::message_content_mods );
 			const std::string hud  = values_of( report, stamp::message_content_hud );
-			const bool        same = mods == "theme approved " + blake3_hex( hash ) + "; broken not approved unreadable\n" &&
+
+			const bool same = mods == "theme approved " + blake3_hex( hash ) + "; broken not approved unreadable\n" &&
 			                  hud == "theme_timer top_left at 0.4200 0.0300\n"
 			                         "10: theme_timer top_right at 0.9000 0.0300\n20: none\n";
 

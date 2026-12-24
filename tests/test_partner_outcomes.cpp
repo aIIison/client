@@ -788,8 +788,9 @@ namespace p2sr::tests {
 			pair.start( start );
 			follow_walking( pair, start, start + 60 );
 
-			const std::vector< std::string >& lines        = world.m_outcomes.m_lines;
-			const bool                        found_linked = pair.outcomes_delivered( ) == 1 && pair.outcomes_missed( ) == 0 &&
+			const std::vector< std::string >& lines = world.m_outcomes.m_lines;
+
+			const bool found_linked = pair.outcomes_delivered( ) == 1 && pair.outcomes_missed( ) == 0 &&
 			                          lines.size( ) == 1 &&
 			                          lines[ 0 ].find( "prop_portal\"),947)" ) != std::string::npos;
 

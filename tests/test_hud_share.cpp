@@ -225,8 +225,9 @@ namespace p2sr::tests {
 			share::kind_t        kind{ };
 			std::int32_t         version{ };
 			hud::shared_layout_t shared;
-			const bool           read = share::decode( code, share::kind_t::hud_layout, hud::share_version, payload, kind,
-			                                           version ) == share::decode_t::ok &&
+
+			const bool read = share::decode( code, share::kind_t::hud_layout, hud::share_version, payload, kind,
+			                                 version ) == share::decode_t::ok &&
 			                  hud::read_shared( payload, shared, error ) && shared.m_name == "Tidy CM" &&
 			                  shared.m_elements.size( ) == registry.count( );
 

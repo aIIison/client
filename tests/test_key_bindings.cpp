@@ -835,8 +835,9 @@ namespace p2sr::tests {
 			model.refresh( );
 
 			// clear and reset key rows.
-			const std::size_t jump    = model.find( "+jump" );
-			const bool        cleared = model.clear_key( jump ) && game.m_binds[ settings::key_named( "SPACE" ) ].empty( ) &&
+			const std::size_t jump = model.find( "+jump" );
+
+			const bool cleared = model.clear_key( jump ) && game.m_binds[ settings::key_named( "SPACE" ) ].empty( ) &&
 			                     model.can_undo( ) &&
 			                     std::strcmp( model.undo_text( ), "Cleared the keys of Jump" ) == 0;
 			const std::uint32_t serial = model.undo_serial( );

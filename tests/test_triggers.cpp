@@ -112,11 +112,12 @@ namespace p2sr::tests {
 
 			// broken SAR cfgs.
 			std::vector< trigger_set_t > sets;
-			const char*                  unknown_option = "sar_speedrun_cc_start \"x\" map=m action=split\nsar_speedrun_cc_rule \"a\" "
-			                                              "zone center=0,0,0 size=1,1,1 angle=0 colour=red\nsar_speedrun_cc_finish\n";
-			const char*                  other_map      = "sar_speedrun_cc_start \"x\" map=m action=split\nsar_speedrun_cc_rule \"a\" load "
-			                                              "map=n\nsar_speedrun_cc_finish\n";
-			const char*                  unfinished =
+
+			const char* unknown_option = "sar_speedrun_cc_start \"x\" map=m action=split\nsar_speedrun_cc_rule \"a\" "
+			                             "zone center=0,0,0 size=1,1,1 angle=0 colour=red\nsar_speedrun_cc_finish\n";
+			const char* other_map      = "sar_speedrun_cc_start \"x\" map=m action=split\nsar_speedrun_cc_rule \"a\" load "
+			                             "map=n\nsar_speedrun_cc_finish\n";
+			const char* unfinished =
 			    "sar_speedrun_cc_start \"x\" map=m action=split\nsar_speedrun_cc_rule \"a\" load\n";
 
 			// each is refused with its reason.

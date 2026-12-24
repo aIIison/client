@@ -409,7 +409,8 @@ namespace p2sr::tests {
 			bool        ok    = count == 2 && out[ 0 ]->m_name == "cheat_listener" && out[ 1 ]->m_name == "sv_cheats";
 			count             = completions.match( "sv_", out, 8 );
 			ok                = ok && count == 2 && out[ 0 ]->m_name == "sv_cheats" && out[ 1 ]->m_name == "sv_gravity";
-			ok                = ok && completions.match( "sv_", out, 1 ) == 1 && completions.match( "O", out, 8 ) == 3 &&
+
+			ok = ok && completions.match( "sv_", out, 1 ) == 1 && completions.match( "O", out, 8 ) == 3 &&
 			     out[ 0 ]->m_name == "cl_showpos";
 
 			// hidden ones never match; no name at all matches nothing, a blank one everything.

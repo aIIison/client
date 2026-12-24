@@ -86,7 +86,8 @@ namespace p2sr::tests {
 			cm::build_finish( input, view );
 			const cm::finish_split_t& ground = view.m_splits[ 0 ];
 			const cm::finish_split_t& button = view.m_splits[ 2 ];
-			const bool                pills  = text_is( ground.m_name, "Ground" ) && ground.m_blue.m_shown && ground.m_blue.m_reached &&
+
+			const bool pills = text_is( ground.m_name, "Ground" ) && ground.m_blue.m_shown && ground.m_blue.m_reached &&
 			                   ground.m_blue.m_gold && text_is( ground.m_blue.m_text, "-0.05" ) &&
 			                   ground.m_orange.m_reached && !ground.m_orange.m_gold &&
 			                   text_is( ground.m_orange.m_text, "+0.05" ) && !view.m_splits[ 1 ].m_blue.m_shown &&
@@ -124,7 +125,8 @@ namespace p2sr::tests {
 			input.m_board       = { 500, 142 };
 			cm::build_finish( input, view );
 			const std::int32_t intro3 = cm::map_index( "sp_a1_intro3" );
-			const bool         pb     = view.m_index == intro3 && text_is( view.m_eyebrow, "Chamber 03 \xC2\xB7 Chapter 1" ) &&
+
+			const bool pb = view.m_index == intro3 && text_is( view.m_eyebrow, "Chamber 03 \xC2\xB7 Chapter 1" ) &&
 			                text_is( view.m_name, "Portal Gun" ) && text_is( view.m_time, "9.41" ) &&
 			                view.m_has_delta && !view.m_behind && text_is( view.m_delta, "-0.59" ) && view.m_new_pb &&
 			                text_is( view.m_pb_label, "Previous PB" ) && text_is( view.m_pb, "10.00" ) &&

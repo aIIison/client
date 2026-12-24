@@ -493,8 +493,9 @@ namespace p2sr::settings {
 		for( std::size_t page = 0; page < m_page_count; ++page ) {
 			for( const section_key_t& key : sections_on( m_layouts[ page ] ) ) {
 				const std::vector< listed_row_t > rows = rows_in( key );
-				const auto                        same = [ setting ]( const listed_row_t& row ) { return row.m_id == setting; };
-				const auto                        row  = std::find_if( rows.begin( ), rows.end( ), same );
+
+				const auto same = [ setting ]( const listed_row_t& row ) { return row.m_id == setting; };
+				const auto row  = std::find_if( rows.begin( ), rows.end( ), same );
 				if( row == rows.end( ) || waiting( setting ) )
 					continue;
 

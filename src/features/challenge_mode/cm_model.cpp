@@ -371,8 +371,9 @@ namespace p2sr::cm {
 			detail.m_bar_count = graph.m_count;
 
 			for( std::size_t bar = 0; bar < graph.m_count; ++bar ) {
-				const attempts::graph_bar_t& from   = graph.m_bars[ bar ];
-				const auto                   scaled = static_cast< std::int32_t >( std::lround( from.m_height * bar_range ) );
+				const attempts::graph_bar_t& from = graph.m_bars[ bar ];
+
+				const auto scaled = static_cast< std::int32_t >( std::lround( from.m_height * bar_range ) );
 
 				detail.m_bars[ bar ].m_pb     = from.m_pb;
 				detail.m_bars[ bar ].m_height = from.m_pb ? pb_bar_height : bar_base + scaled;

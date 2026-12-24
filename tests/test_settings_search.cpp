@@ -73,7 +73,8 @@ namespace p2sr::tests {
 			// the results know where each match is.
 			run_search( search, pages, "brightness" );
 			const settings::search_result_t* first = search.first_match( );
-			const bool                       found = first && first->m_index == 2 && first->m_page == 0 && first->m_section_index == 1 &&
+
+			const bool found = first && first->m_index == 2 && first->m_page == 0 && first->m_section_index == 1 &&
 			                   first->m_item == 12 && !search.match( 0 ) && search.match( 2 ) == first &&
 			                   std::strcmp( first->m_description, "How bright the game is." ) == 0;
 			run_search( search, pages, "Decimal" );
@@ -132,8 +133,9 @@ namespace p2sr::tests {
 			video.m_entries = &video_entries;
 			const settings::search_page_t pages[]{ { "Video", 0, video } };
 			settings::SettingsSearch      search;
-			const auto                    turned = [ & ]( std::size_t index ) { return search.results( )[ index ].m_turned; };
-			const auto                    kind   = [ & ]( std::size_t index ) {
+
+			const auto turned = [ & ]( std::size_t index ) { return search.results( )[ index ].m_turned; };
+			const auto kind   = [ & ]( std::size_t index ) {
                 return static_cast< settings::result_kind_t >( search.results( )[ index ].m_kind );
 			};
 

@@ -19,7 +19,8 @@ namespace p2sr::tests {
 			// every form a player may type, '#' or not, either case, blanks around.
 			rgba_t          colour{ };
 			colour_format_t format{ };
-			bool            ok = parse_hex_colour( "#40a0FF", colour, &format ) && colour == rgba_t{ 0x40, 0xA0, 0xFF, 0xFF } &&
+
+			bool ok = parse_hex_colour( "#40a0FF", colour, &format ) && colour == rgba_t{ 0x40, 0xA0, 0xFF, 0xFF } &&
 			          format == colour_format_t::rgb;
 			ok = ok && parse_hex_colour( " 00ff00 ", colour ) && colour == rgba_t{ 0x00, 0xFF, 0x00, 0xFF };
 			ok = ok && parse_hex_colour( "#F80", colour, &format ) && colour == rgba_t{ 0xFF, 0x88, 0x00, 0xFF } &&
@@ -66,7 +67,8 @@ namespace p2sr::tests {
 		bool test_colour_channels( ) {
 			// 0 to 255, blanks and leading zeros allowed.
 			std::uint8_t value = 7;
-			bool         ok    = parse_channel( "0", value ) && value == 0 && parse_channel( " 255 ", value ) && value == 255 &&
+
+			bool ok = parse_channel( "0", value ) && value == 0 && parse_channel( " 255 ", value ) && value == 255 &&
 			          parse_channel( "042", value ) && value == 42;
 
 			// anything else leaves the value.

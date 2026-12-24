@@ -184,7 +184,8 @@ namespace p2sr::tests {
 			route_split_t split{ "The Cold Boot", "sp_a2_laser_intro", 2 };
 			route_split_t map{ "Laser vs Turret", "sp_a2_laser_vs_turret", 3 };
 			route_split_t hub{ "Hub (3)", "mp_coop_lobby_3", 0 };
-			const bool    names = name_matches( "Chapter 2", split ) && name_matches( "Ch. 2 - The Cold Boot", split ) &&
+
+			const bool names = name_matches( "Chapter 2", split ) && name_matches( "Ch. 2 - The Cold Boot", split ) &&
 			                   name_matches( "the cold boot", split ) && !name_matches( "Chapter 3", split ) &&
 			                   !name_matches( "Chapter 21", split ) && name_matches( "-Laser vs. Turret", map ) &&
 			                   name_matches( "laser_vs_turret", map ) && name_matches( "Hub", hub ) &&
@@ -735,7 +736,8 @@ namespace p2sr::tests {
 			// six dated attempts in two sessions a day apart; the undated
 			// ones only count.
 			const history_summary_t summary = summarize_history( run );
-			const bool              summed  = summary.m_attempts == 6 && summary.m_finished == 2 && summary.m_resets == 4 &&
+
+			const bool summed = summary.m_attempts == 6 && summary.m_finished == 2 && summary.m_resets == 4 &&
 			                    summary.m_sessions == 2 && summary.m_first_at == 1735808400 &&
 			                    summary.m_last_at == 1735898700;
 			guessed_t guessed;
@@ -846,7 +848,8 @@ namespace p2sr::tests {
 			attempts::stats_view_t view{ };
 			attempts::read_stats( &store, map, category, view );
 			attempts::history_graph_t graph{ };
-			const bool                graphed = attempts::chamber_graph( store, map, category, graph ) && graph.m_count == 2 &&
+
+			const bool graphed = attempts::chamber_graph( store, map, category, graph ) && graph.m_count == 2 &&
 			                     graph.m_bars[ 0 ].m_ticks == 9000;
 			const bool viewed = view.m_has_attempts && text_is( view.m_attempts, "10" ) && view.m_resets == 5 &&
 			                    view.m_has_median && view.m_reset_row_count == 3 &&

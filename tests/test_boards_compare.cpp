@@ -125,7 +125,8 @@ namespace p2sr::tests {
 			walked.m_split_capacity = 8;
 			walked.m_path           = path;
 			walked.m_path_capacity  = 64;
-			const bool none         = rig.m_boards.board_run( "sp_a1_intro4", timer::comparison_t::board_run, walked ) &&
+
+			const bool none = rig.m_boards.board_run( "sp_a1_intro4", timer::comparison_t::board_run, walked ) &&
 			                  walked.m_split_count == 0 &&
 			                  walked.m_ticks == ticks_from_centiseconds( 2000, default_interval_per_tick ) &&
 			                  walked.m_path_count == 30 && path[ 29 ].m_ticks == 29 &&
@@ -491,7 +492,8 @@ namespace p2sr::tests {
 		                          const std::vector< leaderboard::segment_t >& segments ) {
 			split_t     splits[ 8 ]{ };
 			std::size_t count = boards::match_segments( set, segments.data( ), segments.size( ), splits, 8 );
-			const bool  wr    = count == 4 && text_is( splits[ 0 ].m_name, "Door Trigger" ) && splits[ 0 ].m_ticks == 372 &&
+
+			const bool wr = count == 4 && text_is( splits[ 0 ].m_name, "Door Trigger" ) && splits[ 0 ].m_ticks == 372 &&
 			                text_is( splits[ 1 ].m_name, "Cube Area" ) && splits[ 1 ].m_ticks == 560 &&
 			                text_is( splits[ 2 ].m_name, "Catapult Trigger" ) && splits[ 2 ].m_ticks == 746 &&
 			                text_is( splits[ 3 ].m_name, "Ending Area" ) && splits[ 3 ].m_ticks == 908;
@@ -650,7 +652,8 @@ namespace p2sr::tests {
 			// follow under their rules' names.
 			constexpr const char*  names[]{ "Ground", "Portal", "Portal Entry", "End Trigger", "Flags", "End" };
 			constexpr std::int32_t ticks[]{ 149, 241, 262, 312, 374, 374 };
-			bool                   coop = golds.size( ) == 12 && text_is( golds[ 6 ].m_segment.m_name, "Ground Blue" ) &&
+
+			bool coop = golds.size( ) == 12 && text_is( golds[ 6 ].m_segment.m_name, "Ground Blue" ) &&
 			            golds[ 6 ].m_segment.m_ticks == 141;
 			std::int32_t sum{ };
 

@@ -117,9 +117,8 @@ namespace p2sr::mods {
 
 		std::string m_status_text;  // the loaded mod's own line (set_status); empty when none
 
-		bool m_approved{ };  // content: its files' hash is on the approved list
-		std::string
-		    m_content_hash;  // a content mod's hash of all its files, as hex; empty for native or an unreadable one
+		bool        m_approved{ };   // content: its files' hash is on the approved list
+		std::string m_content_hash;  // a content mod's hash of all its files, as hex; empty for native or an unreadable one
 	};
 
 	// nobody vouches for it: a native mod that isn't first-party, or a content mod that isn't approved, whatever its

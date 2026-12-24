@@ -68,7 +68,8 @@ namespace p2sr::tests {
 
 			// a PB older than the bars is still the floor, and no bar is marked.
 			const std::int32_t later[]{ 700, 800 };
-			const bool         older = attempts::build_graph( later, 2, 600, graph ) && graph.m_bars[ 0 ].m_height == 0.5f &&
+
+			const bool older = attempts::build_graph( later, 2, 600, graph ) && graph.m_bars[ 0 ].m_height == 0.5f &&
 			                   graph.m_bars[ 1 ].m_height == 1.0f && !graph.m_bars[ 0 ].m_pb &&
 			                   !graph.m_bars[ 1 ].m_pb && graph.m_median_ticks == 750;
 

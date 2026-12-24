@@ -401,7 +401,8 @@ namespace p2sr::tests {
 			for( std::size_t index = 0; index < hud::layout_count; ++index ) {
 				const auto layout  = static_cast< layout_id_t >( index );
 				const bool chamber = layout != layout_id_t::fullgame;
-				ok                 = ok && placed_at( registry, "status", layout, true, hud::anchor_t::top_right, -0.025f, 0.044f ) &&
+
+				ok = ok && placed_at( registry, "status", layout, true, hud::anchor_t::top_right, -0.025f, 0.044f ) &&
 				     placed_at( registry, "speed", layout, true, hud::anchor_t::bottom, 0.0f, -0.044f ) &&
 				     placed_at( registry, "inputs", layout, false, hud::anchor_t::bottom_left, 0.025f, -0.044f ) &&
 				     placed_at( registry, "attempt", layout, chamber, hud::anchor_t::top_left, 0.5f, 0.5f ) &&

@@ -88,7 +88,8 @@ namespace p2sr::tests {
 
 			// the load delay starts at 0 whatever the file had, takes no place, and an edit is never saved.
 			const auto delay = config.find( "feature_load_delay" );
-			ok               = ok && session.session( delay ) && config.integer( delay ) == 0 && config.variant_count( delay ) == 0 &&
+
+			ok = ok && session.session( delay ) && config.integer( delay ) == 0 && config.variant_count( delay ) == 0 &&
 			     !rows.placeable( delay ) && model.set_value( delay, "2000" ) && config.integer( delay ) == 2000 &&
 			     client.value( feature_t::load_delay ) == 2000 && config.saved( delay ) == 0.0;
 
@@ -264,7 +265,8 @@ namespace p2sr::tests {
 			const std::string practice = panel_shows( config, panel, { true, false, false, false, false } );
 			const std::string hosting  = panel_shows( config, panel, { true, true, true, true, false } );
 			const std::string takeover = panel_shows( config, panel, { true, false, false, false, true } );
-			const bool        contexts = run_solo.find( "Run:" ) == 0 && run_solo.find( "Savestates" ) == std::string::npos &&
+
+			const bool contexts = run_solo.find( "Run:" ) == 0 && run_solo.find( "Savestates" ) == std::string::npos &&
 			                      run_solo.find( "|Entity handles (EHM):" ) != std::string::npos &&
 			                      run_solo.find( "ehm_slot" ) == std::string::npos &&
 			                      practice.find( "Savestates and restarts:bookmark_slot,instant_restart_lead,|" ) ==

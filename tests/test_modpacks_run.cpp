@@ -400,8 +400,9 @@ namespace p2sr::tests {
 			const bool hashed = manifest_hash( manifest ) ==
 			                        "2f5318e0bac7e5376e7a1a5eebfaac48cd87c457e55d7b0794b992d1dd706b7d" &&
 			                    manifest_hash( manifest ) != manifest_hash( changed );
-			const std::vector< std::string > entry  = approved_entry( "My pack", manifest );
-			const bool                       pasted = entry.size( ) == 7 && entry[ 1 ] == "constexpr approved_file_t pack_my_pack_files[]{" &&
+			const std::vector< std::string > entry = approved_entry( "My pack", manifest );
+
+			const bool pasted = entry.size( ) == 7 && entry[ 1 ] == "constexpr approved_file_t pack_my_pack_files[]{" &&
 			                    entry[ 2 ] == "    { \"materials/a.vmt\", \"11\" }," &&
 			                    entry[ 6 ] == "{ \"My pack\", pack_my_pack_files, std::size( pack_my_pack_files ) },";
 
@@ -416,11 +417,12 @@ namespace p2sr::tests {
 		// a map at once for those that don't stream.
 		bool test_removal( ) {
 			// four mounts, the third one streaming.
-			mount_t one                       = make_mount( "alpha", "cache/alpha_1", 1, { { "materials/a.vtf", 10, 1 } } );
-			mount_t two                       = make_mount( "beta", "cache/beta_2", 2, { { "materials/b.vtf", 10, 1 } } );
-			mount_t three                     = make_mount( "beta", "cache/beta_3", 3, { { "sound/b.wav", 10, 1 } } );
-			three.m_streams                   = true;
-			mount_t                      four = make_mount( "gamma", "cache/gamma_4", 4, { { "materials/c.vtf", 10, 1 } } );
+			mount_t one     = make_mount( "alpha", "cache/alpha_1", 1, { { "materials/a.vtf", 10, 1 } } );
+			mount_t two     = make_mount( "beta", "cache/beta_2", 2, { { "materials/b.vtf", 10, 1 } } );
+			mount_t three   = make_mount( "beta", "cache/beta_3", 3, { { "sound/b.wav", 10, 1 } } );
+			three.m_streams = true;
+			mount_t four    = make_mount( "gamma", "cache/gamma_4", 4, { { "materials/c.vtf", 10, 1 } } );
+
 			const std::vector< mount_t > all{ one, two, three, four };
 
 			// which changes only take mounts out, and which leave.
@@ -433,10 +435,12 @@ namespace p2sr::tests {
 
 			// a middle mount comes out alone: the one in front stays.
 			const changes_t some{ };
-			const bool      middle = apply_wait( all, { one, three, four }, some, false, true, false ) == wait_t::none &&
+
+			const bool middle = apply_wait( all, { one, three, four }, some, false, true, false ) == wait_t::none &&
 			                    apply_wait( all, { one, four }, some, false, true, false ) == wait_t::streaming;
-			const std::vector< mount_t > now     = removal_now( all, { one, four } );
-			const bool                   partial = now.size( ) == 3 && same_mount( now[ 0 ], one ) && same_mount( now[ 1 ], three ) &&
+			const std::vector< mount_t > now = removal_now( all, { one, four } );
+
+			const bool partial = now.size( ) == 3 && same_mount( now[ 0 ], one ) && same_mount( now[ 1 ], three ) &&
 			                     same_mount( now[ 2 ], four ) && removal_now( { one }, { two } ).size( ) == 1;
 
 			return only && out && middle && partial;

@@ -121,7 +121,8 @@ namespace p2sr::tests {
 			const option_t& size = *table.at( hud::option_size );
 			const option_t  meter{ "meter", "Meter", option_type_t::number, 500, 100, 2000, 50, nullptr, 0,
                                   "u/s", nullptr };
-			const bool      sized = hud::step_value( size, 105, 1 ) == 110 && hud::step_value( size, 105, 0.1 ) == 106 &&
+
+			const bool sized = hud::step_value( size, 105, 1 ) == 110 && hud::step_value( size, 105, 0.1 ) == 106 &&
 			                   hud::step_value( size, 100, -1 ) == 90 && hud::step_value( meter, 100, 1 ) == 200 &&
 			                   hud::step_value( meter, 100, -1 ) == 100 && hud::step_value( meter, 150, -1 ) == 100;
 
@@ -153,7 +154,8 @@ namespace p2sr::tests {
 
 			hud::placement_t     read_place{ };
 			hud::option_values_t read = hud::default_values( table );
-			const bool           back = hud::parse_setting( text.c_str( ), table, read_place, read ) && read == values &&
+
+			const bool back = hud::parse_setting( text.c_str( ), table, read_place, read ) && read == values &&
 			                  hud::same_placement( read_place, placement );
 
 			hud::option_values_t old  = values;
@@ -169,7 +171,8 @@ namespace p2sr::tests {
 			    skipped[ table.find( "rows" ) ] == 1 && skipped[ table.find( "speed" ) ] == 900;
 
 			hud::option_values_t untouched = values;
-			const bool           refused   = !hud::parse_setting( "1 nowhere 0 0 size=50", table, read_place, untouched ) &&
+
+			const bool refused = !hud::parse_setting( "1 nowhere 0 0 size=50", table, read_place, untouched ) &&
 			                     untouched == values;
 
 			if( !( saved && back && four && loose && refused ) )
@@ -345,7 +348,8 @@ namespace p2sr::tests {
 			const std::size_t          chip         = element_index( registry, "mod_chip" );
 			const hud::option_values_t timer_before = registry.applied( element_index( registry, "timer" ) );
 			const hud::option_values_t defaults     = hud::default_values( { } );
-			const bool                 start        = added && fullgame < registry.count( ) && chip < registry.count( ) &&
+
+			const bool start = added && fullgame < registry.count( ) && chip < registry.count( ) &&
 			                   registry.applied( fullgame ) == hud::default_values( registry.options( fullgame ) ) &&
 			                   registry.applied( chip ) == defaults;
 
@@ -353,9 +357,10 @@ namespace p2sr::tests {
 			                 registry.set_value( fullgame, hud::option_background, 0 ) &&
 			                 registry.set_value( chip, hud::option_opacity, 40 ) &&
 			                 registry.set_value( chip, hud::option_size, 80 );
-			const hud::option_values_t full_shown     = registry.applied( fullgame );
-			const hud::option_values_t chip_shown     = registry.applied( chip );
-			const bool                 fullgame_style = hud::scale_of( full_shown ) == 1.5f && hud::opacity_of( full_shown ) == 1.0f &&
+			const hud::option_values_t full_shown = registry.applied( fullgame );
+			const hud::option_values_t chip_shown = registry.applied( chip );
+
+			const bool fullgame_style = hud::scale_of( full_shown ) == 1.5f && hud::opacity_of( full_shown ) == 1.0f &&
 			                            !hud::panel_of( full_shown );
 			const bool chip_style = near( hud::scale_of( chip_shown ), 0.8f ) &&
 			                        near( hud::opacity_of( chip_shown ), 0.4f ) && hud::panel_of( chip_shown );

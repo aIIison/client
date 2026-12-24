@@ -151,18 +151,19 @@ namespace p2sr::sar_import {
 		void        run( const std::vector< std::string >& words, const frame_t& frame );
 
 		// run( )'s families of commands; false when the name isn't one of theirs.
-		bool        run_flow( const std::string& name, const std::vector< std::string >& words, const frame_t& frame );
-		bool        run_svar( const std::string& name, const std::vector< std::string >& words, const frame_t& frame );
-		bool        run_event( const std::string& name, const std::vector< std::string >& words, const frame_t& frame );
-		bool        run_bind( const std::string& name, const std::vector< std::string >& words, const frame_t& frame );
-		void        run_file( const std::string& name, const frame_t& frame, bool optional = false );
-		void        define( const std::string& name, const std::vector< std::string >& words, const frame_t& frame );
-		void        run_conds( const std::vector< std::string >& words, const frame_t& frame, const frame_t& sar );
-		void        run_other( const std::string& name, const std::vector< std::string >& words, const frame_t& frame );
-		void        call( const definition_t& definition, const std::vector< std::string >& words, const frame_t& frame );
-		void        set_cvar( const std::string& name, const std::string& value, const frame_t& frame );
-		void        skip( const std::string& what, const char* reason, const frame_t& frame );
-		bool        holds( const std::string& condition, const frame_t& frame );
+		bool run_flow( const std::string& name, const std::vector< std::string >& words, const frame_t& frame );
+		bool run_svar( const std::string& name, const std::vector< std::string >& words, const frame_t& frame );
+		bool run_event( const std::string& name, const std::vector< std::string >& words, const frame_t& frame );
+		bool run_bind( const std::string& name, const std::vector< std::string >& words, const frame_t& frame );
+		void run_file( const std::string& name, const frame_t& frame, bool optional = false );
+		void define( const std::string& name, const std::vector< std::string >& words, const frame_t& frame );
+		void run_conds( const std::vector< std::string >& words, const frame_t& frame, const frame_t& sar );
+		void run_other( const std::string& name, const std::vector< std::string >& words, const frame_t& frame );
+		void call( const definition_t& definition, const std::vector< std::string >& words, const frame_t& frame );
+		void set_cvar( const std::string& name, const std::string& value, const frame_t& frame );
+		void skip( const std::string& what, const char* reason, const frame_t& frame );
+		bool holds( const std::string& condition, const frame_t& frame );
+
 		std::string cvar_value( const std::string& name );
 		std::string expand_svars( const std::string& text ) const;
 

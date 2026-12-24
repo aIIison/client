@@ -286,7 +286,8 @@ namespace p2sr::tests {
 			const sdk::KeyValues* update = update_builder.build( symbols, "settings", MatchLobby::cheat_mark_delete );
 			const sdk::KeyValues* game   = update ? sdk::find_key( symbols, update, "delete/game" ) : nullptr;
 			const sdk::KeyValues* named  = game ? sdk::find_key( symbols, game, "sv_cheats" ) : nullptr;
-			const bool            shape  = named && named->m_iDataType == sdk::KeyValues::TYPE_STRING && !named->m_pPeer &&
+
+			const bool shape = named && named->m_iDataType == sdk::KeyValues::TYPE_STRING && !named->m_pPeer &&
 			                   !game->m_pPeer && !sdk::find_key( symbols, update, "update" );
 
 			return found && found_0 && unmarked && shape;

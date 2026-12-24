@@ -906,10 +906,10 @@ namespace p2sr {
 		savestate_trackers_t                  m_savestate_trackers[ savestates::slot_limit ]{ };
 		std::uint64_t                         m_frame{ };
 		std::chrono::steady_clock::time_point m_last_frame{ };
-		float                                 m_frame_time{ };     // the last frame's length, in seconds
-		bool                                  m_server_active{ };  // GameFrame ran since the level loaded
+		float                                 m_frame_time{ };  // the last frame's length, in seconds
 
-		bool             m_server_seen{ };  // GameFrame ran since the client connected: the role is host
+		bool             m_server_active{ };  // GameFrame ran since the level loaded
+		bool             m_server_seen{ };    // GameFrame ran since the client connected: the role is host
 		coop_role_t      m_role{ coop_role_t::none };
 		player_state_t   m_server_players[ 2 ]{ };
 		bool             m_alive[ 2 ]{ };
@@ -931,8 +931,8 @@ namespace p2sr {
 		// paint_at's texels: the engine grows it, and it is kept so a query
 		// allocates only when an area has more texels than any before.
 		mutable sdk::CUtlVector< std::uint8_t > m_paint_colors{ };
-		player_flags_t                          m_flags_touched{ };
 
+		player_flags_t   m_flags_touched{ };
 		std::uint32_t    m_buttons_seen[ 2 ]{ };     // every command's buttons since the last snapshot, per player
 		command_source_t m_command_sources[ 2 ]{ };  // set_command_source's, per player
 		char             m_demo_name[ 260 ]{ };

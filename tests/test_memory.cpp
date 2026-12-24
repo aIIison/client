@@ -461,7 +461,8 @@ namespace p2sr::tests {
 
 			VmtHook   hook;
 			BytePatch patch;
-			bool      ok = hook.install( reinterpret_cast< void** >( code ), reinterpret_cast< void* >( &replacement ) ) &&
+
+			bool ok = hook.install( reinterpret_cast< void** >( code ), reinterpret_cast< void* >( &replacement ) ) &&
 			          patch.install( code + 8, { code[ 8 ] }, { static_cast< std::uint8_t >( code[ 8 ] ^ 0xff ) } );
 			os::free_library( library );
 			ok = ok && !os::module_containing( code );

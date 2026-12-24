@@ -329,7 +329,8 @@ namespace p2sr::tests {
 			runner_place( run.m_demo.m_runner_moments, 20 - late, now.m_runner.m_position );
 			now.m_runner.m_velocity = { 0.0f, 240.0f, 0.0f };
 			now.m_runner.m_grounded = now.m_runner.m_known = true;
-			const body_reason_t reason                     = flight_blocked( run.m_demo, run.m_demo.m_flights[ 0 ], now );
+
+			const body_reason_t reason = flight_blocked( run.m_demo, run.m_demo.m_flights[ 0 ], now );
 
 			if( reason == body_reason_t::none )
 				return 1;

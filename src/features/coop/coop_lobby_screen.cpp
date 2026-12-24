@@ -432,7 +432,8 @@ namespace p2sr::coop_lobby {
 		// an open session moves with it. Without one nothing is hosted here: that would create a lobby.
 		if( m_view.m_in_session ) {
 			const coop_lobby_actions_t& actions = m_sources.m_actions;
-			const bool                  moved   = actions.m_host && actions.m_host( actions.m_context, file, lobby_mode_t::challenge );
+
+			const bool moved = actions.m_host && actions.m_host( actions.m_context, file, lobby_mode_t::challenge );
 
 			if( !moved ) {
 				notice( "The chamber couldn't change" );

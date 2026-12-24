@@ -277,8 +277,9 @@ namespace p2sr::tests {
 			unknown.put( 0, 26 );
 			add_message_frame( broken, 2, 350, { }, unknown );
 			add_frame( broken, 7, 400 );
-			const bool                  refused = !demos::read_signals( broken.data( ), broken.size( ), signals ) && signals.empty( );
-			std::vector< std::uint8_t > single  = demo_bytes( "sp_a1_intro1", 10 );
+			const bool refused = !demos::read_signals( broken.data( ), broken.size( ), signals ) && signals.empty( );
+
+			std::vector< std::uint8_t > single = demo_bytes( "sp_a1_intro1", 10 );
 			add_frame( single, 7, 10 );
 			const bool alone = !demos::read_signals( single.data( ), single.size( ), signals ) && signals.empty( );
 
@@ -739,7 +740,8 @@ namespace p2sr::tests {
 			add_frame( other, 7, 200 );
 			std::vector< demos::carried_t > carried;
 			std::vector< demos::taken_t >   taken;
-			const bool                      others = demos::read_carried( other.data( ), other.size( ), carried, &taken ) &&
+
+			const bool others = demos::read_carried( other.data( ), other.size( ), carried, &taken ) &&
 			                    carried.empty( ) && taken.size( ) == 2 && taken[ 0 ].m_entity == 5 &&
 			                    taken[ 0 ].m_tick == 1110 &&
 			                    std::strcmp( taken[ 0 ].m_class, "CPropWeightedCube" ) == 0 &&

@@ -303,8 +303,9 @@ namespace p2sr::tests {
 			constexpr std::uint8_t linux_commit[]{ 0x8b, 0x53, 0x08, 0x85, 0xd2, 0x74, 0x3e, 0x8b, 0x43, 0x0c, 0x85,
 			                                       0xc0, 0x74, 0x37, 0xa1, 0xf8, 0xaf, 0x11, 0x00, 0x83, 0xec, 0x08,
 			                                       0x8b, 0x10, 0x53, 0x50, 0xff, 0x92, 0xbc, 0x00, 0x00, 0x00 };
-			const bool             on_windows = viewport_commit_matches( windows_commit, sizeof( windows_commit ), 4, 10 );
-			const bool             on_linux   = viewport_commit_matches( linux_commit, sizeof( linux_commit ), 5, 12 );
+
+			const bool on_windows = viewport_commit_matches( windows_commit, sizeof( windows_commit ), 4, 10 );
+			const bool on_linux   = viewport_commit_matches( linux_commit, sizeof( linux_commit ), 5, 12 );
 
 			// where it wasn't found there is no patch.
 			std::vector< std::uint8_t > expected;

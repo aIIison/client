@@ -385,8 +385,7 @@ namespace p2sr {
 
 			layout.m_followed[ index ] = state;
 			state->m_seen              = true;
-			state->m_shown             = std::clamp( state->m_shown + ( box.m_placed ? layout.m_step : -layout.m_step ), 0.0f,
-			                                         1.0f );
+			state->m_shown             = std::clamp( state->m_shown + ( box.m_placed ? layout.m_step : -layout.m_step ), 0.0f, 1.0f );
 
 			// one that lost its place fades where it was.
 			if( box.m_placed )

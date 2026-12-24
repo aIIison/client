@@ -105,8 +105,9 @@ namespace p2sr::tests {
 			const bool             before                = folded && folded->m_folded;
 
 			settings.set_query( "screenshots with saves" );
-			const settings::search_result_t* match  = settings.search( ).first_match( );
-			const bool                       opened = match && settings.open_result( static_cast< std::size_t >( match->m_index ) );
+			const settings::search_result_t* match = settings.search( ).first_match( );
+
+			const bool opened = match && settings.open_result( static_cast< std::size_t >( match->m_index ) );
 
 			const settings::row_t* shown = row_for( settings.model( ), screenshot );
 
@@ -220,7 +221,8 @@ namespace p2sr::tests {
 
 			settings.key( ui_key::page_down );
 			const std::int32_t serial = model.jump_serial( );
-			const bool         paged  = model.selected( ) == 1 && model.jump_section( ) == 1 && !model.jump_instant( ) &&
+
+			const bool paged = model.selected( ) == 1 && model.jump_section( ) == 1 && !model.jump_instant( ) &&
 			                   model.focused( ) == option_row( screen, "fps_max" );
 			settings.key( ui_key::page_up );
 			const bool up = model.selected( ) == 0 && model.jump_serial( ) == serial + 1;
@@ -327,7 +329,8 @@ namespace p2sr::tests {
 			game_options::KeyMapScreen& map   = screen.key_map( );
 			const std::int32_t          code  = settings::key_named( "k" );
 			auto&                       binds = pages.m_game.m_binds;
-			const auto                  shown = [ &map ]( ) { return std::string{ map.keys( )[ map.chosen( ) ].m_job }; };
+
+			const auto shown = [ &map ]( ) { return std::string{ map.keys( )[ map.chosen( ) ].m_job }; };
 
 			map.select_key( code );
 			const std::string before = shown( );
@@ -530,7 +533,8 @@ namespace p2sr::tests {
 			const settings::row_t* sway_row   = row_for( model, sway );
 			const settings::row_t* shadow_row = row_for( model, shadow );
 			const std::string      bind       = settings::setting_bind( settings::bind_kind_t::toggle, "feature_no_weapon_sway" );
-			const bool             loaded     = sway_row && sway_row->m_on && shadow_row && !shadow_row->m_on &&
+
+			const bool loaded = sway_row && sway_row->m_on && shadow_row && !shadow_row->m_on &&
 			                    std::strcmp( shadow_row->m_tag, "Coop: On" ) == 0 &&
 			                    rows.places( shadow ).size( ) == 1 &&
 			                    screen.model( ).find( bind.c_str( ) ) >= GameOptionsModel::setting_bind_base;

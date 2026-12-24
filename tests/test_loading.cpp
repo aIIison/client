@@ -467,7 +467,8 @@ namespace p2sr::tests {
 			// the switching screen: ready only after its fade, gone once closed.
 			loading::SwitchingScreen switching;
 			game_state_t             state{ };
-			const bool               opened = switching.install( ui, events ) && switching.open( "Switching to runs" ) &&
+
+			const bool opened = switching.install( ui, events ) && switching.open( "Switching to runs" ) &&
 			                    ui.showing( loading::SwitchingScreen::screen_id ) && !switching.ready( ) &&
 			                    events.listener_count( event_t::frame ) == 1;
 			events.dispatch( frame_event_t{ 1, 0.1f, &state } );

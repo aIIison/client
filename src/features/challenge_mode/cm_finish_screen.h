@@ -344,12 +344,13 @@ namespace p2sr::cm {
 
 		// Next chamber, Main menu or Watch: waiting for the menu, then a
 		// frame more so the main menu opens first (as boards::DemoWatch does).
-		bool           m_leaving{ };
-		bool           m_at_menu{ };                       // the last frame was at the menu
-		bool           m_left{ };                          // the map was left since
-		std::int32_t   m_after_leave{ menu_after_leave };  // the chamber to start at the menu, or one of the three above
-		std::int32_t   m_watch_map{ -1 };
-		std::int64_t   m_watch_demo{ };
+		bool         m_leaving{ };
+		bool         m_at_menu{ };                       // the last frame was at the menu
+		bool         m_left{ };                          // the map was left since
+		std::int32_t m_after_leave{ menu_after_leave };  // the chamber to start at the menu, or one of the three above
+		std::int32_t m_watch_map{ -1 };
+		std::int64_t m_watch_demo{ };
+
 		chamber_list_t m_chamber_list{ chamber_list_t::browser };
 		chamber_list_t m_watch_list{ chamber_list_t::browser };  // after the demo this screen played
 

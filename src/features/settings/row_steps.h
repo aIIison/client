@@ -10,8 +10,8 @@ namespace p2sr::settings {
 	inline constexpr double cache_sizes[]{ 32, 64, 128, 256, 512, 1024, 2048, 4096, 8192, 16384, 32768, 65536 };
 
 	// the seconds before a start and before a takeover's point: fine below one, where every tenth is felt.
-	inline constexpr double start_leads[]{ 0, 0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9, 1, 1.5, 2,
-	                                       2.5, 3, 3.5, 4, 4.5, 5, 6, 7, 8, 9, 10, 12, 15 };
+	inline constexpr double start_leads[]{ 0, 0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9,
+	                                       1, 1.5, 2, 2.5, 3, 3.5, 4, 4.5, 5, 6, 7, 8, 9, 10, 12, 15 };
 	inline constexpr double takeover_leads[]{ 0, 0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9,
 	                                          1.0, 1.5, 2.0, 2.5, 3.0, 3.5, 4.0, 4.5, 5.0 };
 

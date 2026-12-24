@@ -265,7 +265,8 @@ namespace p2sr {
 				return;
 
 			// read it as the settings file has it: "<setting>=<place>:<value>".
-			const std::string                           entry = std::string{ command.Arg( 1 ) } + "=" + command.Arg( 3 ) + ":" + command.Arg( 4 );
+			const std::string entry = std::string{ command.Arg( 1 ) } + "=" + command.Arg( 3 ) + ":" + command.Arg( 4 );
+
 			const std::vector< settings::row_places_t > added = settings::parse_places( entry.c_str( ) );
 
 			if( !added.empty( ) )

@@ -230,8 +230,9 @@ namespace p2sr::tests {
 		// which are listed, new ones last and off.
 		bool test_order( ) {
 			// bad and repeated entries are dropped.
-			const std::vector< pack_order_t > order  = parse_order( "b:1,a:0,bad/name:1,b:0,c:x,,d:1" );
-			const bool                        parsed = order.size( ) == 3 && order[ 0 ].m_name == "b" && order[ 0 ].m_enabled &&
+			const std::vector< pack_order_t > order = parse_order( "b:1,a:0,bad/name:1,b:0,c:x,,d:1" );
+
+			const bool parsed = order.size( ) == 3 && order[ 0 ].m_name == "b" && order[ 0 ].m_enabled &&
 			                    order[ 1 ].m_name == "a" && !order[ 1 ].m_enabled && order[ 2 ].m_name == "d" &&
 			                    format_order( order ) == "b:1,a:0,d:1" && parse_order( nullptr ).empty( );
 
@@ -515,7 +516,8 @@ namespace p2sr::tests {
 			// one leaves the cache once nothing mounts it.
 			ok                        = ok && write_in( folder, "modpacks/set/pak01_001.vpk", "more and more" );
 			const scan_result_t third = scan( job );
-			ok                        = ok && third.m_mounts.size( ) == 3 && same_mount( third.m_mounts[ 0 ], first.m_mounts[ 0 ] ) &&
+
+			ok = ok && third.m_mounts.size( ) == 3 && same_mount( third.m_mounts[ 0 ], first.m_mounts[ 0 ] ) &&
 			     third.m_mounts[ 1 ].m_base == cache + "/set_4" && file_exists( cache + "/set_2_dir.vpk" ) &&
 			     file_exists( cache + "/set_4_001.vpk" );
 			job.m_mounted             = third.m_mounts;
@@ -541,7 +543,8 @@ namespace p2sr::tests {
 			const scan_result_t first = scan( job );
 
 			const std::string cache = fs::u8path( folder.file( "cache" ) ).generic_u8string( );
-			ok                      = ok && own_vpks_mount_from_copies( first, cache ) && version_2_is_reported( first );
+
+			ok = ok && own_vpks_mount_from_copies( first, cache ) && version_2_is_reported( first );
 
 			if( !ok )
 				return false;

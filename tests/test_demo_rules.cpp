@@ -308,8 +308,9 @@ namespace p2sr::tests {
 
 			++counts.m_sets;
 			counts.m_replayable += triggers::replayable( set ) ? 1u : 0u;
-			demos::map_io_t                    map;
-			const bool                         read = demos::read_map_io( demos::map_file( game, set.m_maps[ 0 ].c_str( ) ), map );
+			demos::map_io_t map;
+			const bool      read = demos::read_map_io( demos::map_file( game, set.m_maps[ 0 ].c_str( ) ), map );
+
 			std::vector< boards::judgement_t > judged;
 			boards::judge_rules( read ? &map : nullptr, set, starts_with( set.m_maps[ 0 ], "mp_" ), judged );
 			const std::string unjudged = boards::unjudged_names( set, judged );

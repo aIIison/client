@@ -160,7 +160,8 @@ namespace p2sr::tests {
 			// good and bad picture names, and a text file.
 			TempFolder        folder( "crosshair_scan" );
 			const std::string png = solid_png( 2, 2, 0xFFFFFFFFu );
-			bool              ok  = write_file( folder.file( "a.png" ), png ) && write_file( folder.file( "B.PNG" ), png ) &&
+
+			bool ok = write_file( folder.file( "a.png" ), png ) && write_file( folder.file( "B.PNG" ), png ) &&
 			          write_file( folder.file( "bad!.png" ), png ) && write_file( folder.file( ".hidden.png" ), png ) &&
 			          write_file( folder.file( "shapes.png" ), png ) && write_file( folder.file( "notes.txt" ), "x" );
 
@@ -287,7 +288,8 @@ namespace p2sr::tests {
 			std::vector< std::uint8_t >       preview( 4 * 4 * 4, 0 );
 			draw_picture( white.data( ), 1, 1, { 0, 0, 1, 1 }, 4, preview.data( ), 0x8000FF00u );
 			const std::uint8_t* centre = &preview[ ( 2 * 4 + 2 ) * 4 ];
-			ok                         = ok && centre[ 0 ] == 0 && centre[ 1 ] == 255 && centre[ 2 ] == 0 && centre[ 3 ] == 128;
+
+			ok = ok && centre[ 0 ] == 0 && centre[ 1 ] == 255 && centre[ 2 ] == 0 && centre[ 3 ] == 128;
 			draw_picture( grey.data( ), 1, 1, { -1, -1, 1, 1 }, 4, preview.data( ), 0xFFFF0000u );
 			const std::uint8_t* corner = &preview[ ( 1 * 4 + 1 ) * 4 ];
 
@@ -300,7 +302,8 @@ namespace p2sr::tests {
 
 			const setting_info_t* picture = config.info( config.find( style_setting ) );
 			const setting_info_t* set     = config.info( config.find( quickhud_style_setting ) );
-			bool                  ok      = picture && set && std::strcmp( config.text( config.find( style_setting ) ), "classic" ) == 0 &&
+
+			bool ok = picture && set && std::strcmp( config.text( config.find( style_setting ) ), "classic" ) == 0 &&
 			          picture->m_choices && std::strcmp( picture->m_choices[ 0 ].m_id, "classic" ) == 0 &&
 			          std::strcmp( picture->m_choices[ 5 ].m_id, "picture:broken" ) == 0 &&
 			          std::strcmp( picture->m_choices[ 5 ].m_label, "broken (picture)" ) == 0 &&
@@ -352,7 +355,8 @@ namespace p2sr::tests {
 			// a folder with a picture and a broken one.
 			TempFolder        folder( "crosshair_settings" );
 			const std::string png = solid_png( 4, 4, 0xFFFFFFFFu );
-			bool              ok  = std::filesystem::create_directories( std::filesystem::u8path( folder.file( "crosshairs" ) ) ) &&
+
+			bool ok = std::filesystem::create_directories( std::filesystem::u8path( folder.file( "crosshairs" ) ) ) &&
 			          write_file( folder.file( "crosshairs/dot.png" ), png ) &&
 			          write_file( folder.file( "crosshairs/broken.png" ), "not a picture" );
 

@@ -160,10 +160,11 @@ namespace p2sr::ghost {
 		samples.resize( count );
 
 		for( std::uint32_t index = 0; index < count; ++index, at += step ) {
-			sample_t& sample          = samples[ index ];
-			sample.m_tick             = static_cast< std::int32_t >( get_u32( bytes, at ) );
-			sample.m_position         = { get_f32( bytes, at + 4 ), get_f32( bytes, at + 8 ), get_f32( bytes, at + 12 ) };
-			sample.m_angles           = { get_f32( bytes, at + 16 ), get_f32( bytes, at + 20 ), get_f32( bytes, at + 24 ) };
+			sample_t& sample  = samples[ index ];
+			sample.m_tick     = static_cast< std::int32_t >( get_u32( bytes, at ) );
+			sample.m_position = { get_f32( bytes, at + 4 ), get_f32( bytes, at + 8 ), get_f32( bytes, at + 12 ) };
+			sample.m_angles   = { get_f32( bytes, at + 16 ), get_f32( bytes, at + 20 ), get_f32( bytes, at + 24 ) };
+
 			const std::uint32_t flags = version > 1 ? get_u32( bytes, at + 28 ) : 0;
 			sample.m_ducked           = ( flags & ducked_bit ) != 0;
 			sample.m_airborne         = ( flags & airborne_bit ) != 0;

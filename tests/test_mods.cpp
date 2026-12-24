@@ -876,8 +876,9 @@ namespace p2sr::tests {
 			const bool restarted = top_speed_after( loader, events, 0.0f, 1.0f ) == "1";
 
 			// p2sr_status names both.
-			const std::string lines   = printed_status( loader );
-			const bool        printed = lines.find( "2 found, 2 loaded, unverified mods loaded" ) != std::string::npos &&
+			const std::string lines = printed_status( loader );
+
+			const bool printed = lines.find( "2 found, 2 loaded, unverified mods loaded" ) != std::string::npos &&
 			                     lines.find( "hud_theme" ) != std::string::npos &&
 			                     lines.find( "native   loaded (unverified)" ) != std::string::npos;
 
@@ -913,9 +914,10 @@ namespace p2sr::tests {
 
 			// it starts on; switching it off waits for the next start.
 			loader.start( services );
-			const setting_id_t on       = config.find( "mods.theme" );
-			const bool         loaded   = on != invalid_setting && config.toggle( on ) && loader.status( )[ 0 ].m_loaded;
-			const bool         switched = config.set_toggle( on, false ) && mods::switch_pending( loader.status( )[ 0 ] ) &&
+			const setting_id_t on     = config.find( "mods.theme" );
+			const bool         loaded = on != invalid_setting && config.toggle( on ) && loader.status( )[ 0 ].m_loaded;
+
+			const bool switched = config.set_toggle( on, false ) && mods::switch_pending( loader.status( )[ 0 ] ) &&
 			                      !loader.status( )[ 0 ].m_enabled;
 
 			// the next start reads it.
@@ -1170,7 +1172,8 @@ namespace p2sr::tests {
 			// no mod at all.
 			const mod_folder_t empty;
 			const std::string  empty_path = empty.path( );
-			const bool         none       = bench.starts( empty_path, nullptr, list ) && !loader.unapproved_content_loaded( ) &&
+
+			const bool none = bench.starts( empty_path, nullptr, list ) && !loader.unapproved_content_loaded( ) &&
 			                  loader.content_mods( ).empty( ) && loader.content_elements( ).empty( );
 
 			// the manifest says "allowed" in each of these.

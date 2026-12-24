@@ -20,7 +20,8 @@ It needs clang-format 19.1.5 exactly, the one Visual Studio 2022 brings; anywher
 
 - **Tabs** for indentation, width 4. Spaces for alignment after the indent.
 - **No line limit.** clang-format keeps the line breaks it finds, so you choose them ("Line breaks" below, under
-  Readable code).
+  Readable code). Break after `&&`, `||`, `=` and commas: a break before one of them is joined. A list with braced
+  entries goes on one line, or one entry per line.
 - **A comma after the last entry** puts each entry of a list on a line of its own.
 - **Attached braces,** with `else` on its own line. `public:` / `private:` sit flush with the `class` line.
 - **Namespace bodies are indented**, with no `// namespace x` closing comments.
@@ -29,7 +30,8 @@ It needs clang-format 19.1.5 exactly, the one Visual Studio 2022 brings; anywher
 - **No space before `(`:** `if( x )`, `for( ;; )`, `switch( v )`, `catch( ... )`.
 - **No space before a braced init list:** `m_x{ }`, `Address{ p }`; empty braces are `{ }`.
 - **Never single-line** ifs, loops, blocks or enums.
-- **Aligned** consecutive declarations, assignments, macros and bitfields.
+- **Aligned** consecutive declarations, assignments, macros and bitfields. A blank line ends the alignment: leave one
+  next to a much wider declaration, and before a condition of several lines whose first line would move on its own.
 - **Templates break:** `template < typename t >` goes on its own line.
 - Two spaces before a trailing comment. Includes are never re-sorted.
 

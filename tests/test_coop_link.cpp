@@ -301,7 +301,8 @@ namespace p2sr::tests {
 			char                     text[ max_coop_line + 1 ];
 			char                     id[ 32 ];
 			coop::teleport_request_t read{ };
-			const bool               formatted = coop::format_teleport_request( "7.1", test_spot, text, sizeof( text ) ) > 0 &&
+
+			const bool formatted = coop::format_teleport_request( "7.1", test_spot, text, sizeof( text ) ) > 0 &&
 			                       coop_line_safe( text ) &&
 			                       std::string( text ).rfind( "teleport 7.1 1.500 -2.250 64.000 ", 0 ) == 0;
 			const bool round = parses_teleport( text + std::strlen( "teleport " ), id, sizeof( id ), read ) &&

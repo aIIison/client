@@ -487,7 +487,8 @@ namespace p2sr::tests {
 			// opens on the timer's category.
 			fullgame::FullgameScreen& screen = fixture.m_screen;
 			Config&                   config = fixture.m_config;
-			const bool                opened = screen.open( ) && fixture.m_ui.showing( fullgame::FullgameScreen::screen_id ) &&
+
+			const bool opened = screen.open( ) && fixture.m_ui.showing( fullgame::FullgameScreen::screen_id ) &&
 			                    fixture.m_events.listener_count( event_t::frame ) == 1 && screen.view( ).m_group == 0 &&
 			                    screen.view( ).m_category == 0;
 			const bool greyed = !screen.view( ).m_has_continue && !screen.resume( );
@@ -646,8 +647,9 @@ namespace p2sr::tests {
 			fullgame::FullgameScreen& screen = fixture.m_screen;
 			char                      median[ 16 ]{ };
 			display::format_time( 10300, median, sizeof( median ) );
-			const attempts::stats_view_t& stats  = screen.stats( );
-			const bool                    single = text_is( stats.m_attempts, "3" ) && text_is( stats.m_finished, "2 / 3" ) &&
+			const attempts::stats_view_t& stats = screen.stats( );
+
+			const bool single = text_is( stats.m_attempts, "3" ) && text_is( stats.m_finished, "2 / 3" ) &&
 			                    text_is( stats.m_median, median ) && stats.m_has_best;
 
 			// a chapter's runs are kept under its setups, as the card says.
@@ -848,7 +850,8 @@ namespace p2sr::tests {
 
 			// no lobby: Play on a coop category fails, and nothing starts.
 			fullgame_screen_t alone;
-			const bool        refused = alone.install( false ) && alone.m_config.set_text( alone.m_category, "coop_amc" ) &&
+
+			const bool refused = alone.install( false ) && alone.m_config.set_text( alone.m_category, "coop_amc" ) &&
 			                     !alone.m_screen.play( ) && alone.take( ).empty( );
 
 			return every && practice && refused;

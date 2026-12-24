@@ -139,8 +139,9 @@ namespace p2sr::timer {
 	void Timer::load_route( ) {
 		m_route_revision = m_sources.m_triggers ? m_sources.m_triggers->revision( ) : 0;
 		std::array< split_t, max_store_splits > pb{ };
-		const std::size_t                       pb_count  = fold_checkpoints( m_pb_splits.data( ), m_pb_split_count, pb.data( ), pb.size( ) );
-		const std::size_t                       set_count = set_route( m_route.data( ), m_route.size( ) );
+
+		const std::size_t pb_count  = fold_checkpoints( m_pb_splits.data( ), m_pb_split_count, pb.data( ), pb.size( ) );
+		const std::size_t set_count = set_route( m_route.data( ), m_route.size( ) );
 
 		// a PB with splits the set doesn't have (another set's, a mod's) is the route. else the set's checkpoints are,
 		// with the PB's times: a board run read with an older category lacks some of them, and the sum of best counts

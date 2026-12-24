@@ -465,13 +465,13 @@ namespace p2sr::tests {
 
 			// the scroll wheel jumps; use-swap's toggle sends both wheel keys to Use.
 			const action_plan_t* useswap = action_of( plan, "Use-swap" );
-			const bool           binds   = ok && bound( plan, "MWHEELUP", "+jump" ) && bound( plan, "MWHEELDOWN", "+jump" ) &&
+
+			const bool binds = ok && bound( plan, "MWHEELUP", "+jump" ) && bound( plan, "MWHEELDOWN", "+jump" ) &&
 			                   bound( plan, "F", "p2sr_toggle fullbright" ) && bound( plan, "G", "+p2sr_action 7" ) &&
 			                   bound( plan, "B", "p2sr_toggle feature_dialogue_mute" ) &&
 			                   bound( plan, "R", "p2sr_restart" ) && bound( plan, "Z", "+p2sr_hold slow_walk" ) &&
 			                   bound( plan, "X", "+p2sr_action 7" ) && !bind_of( plan, "W" ) && useswap &&
-			                   useswap->m_action.m_mode == custom_actions::mode_t::toggle &&
-			                   useswap->m_action.m_steps.size( ) == 1 &&
+			                   useswap->m_action.m_mode == custom_actions::mode_t::toggle && useswap->m_action.m_steps.size( ) == 1 &&
 			                   useswap->m_action.m_steps[ 0 ].m_kind == step_kind_t::key_remap &&
 			                   useswap->m_action.m_steps[ 0 ].m_row == "MWHEELUP" &&
 			                   useswap->m_action.m_steps[ 0 ].m_value == "+use" && action_of( plan, "Toggle duck" );

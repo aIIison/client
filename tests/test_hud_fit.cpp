@@ -216,7 +216,8 @@ namespace p2sr::tests {
 					bool fits = false;
 					for( int child = -1; !fits && child < at->GetNumChildren( ); ++child ) {
 						Rml::Element* number = child < 0 ? at : at->GetChild( child );
-						fits                 = number->IsClassSet( "fit" ) && number->HasAttribute( "data-style-width" );
+
+						fits = number->IsClassSet( "fit" ) && number->HasAttribute( "data-style-width" );
 					}
 
 					if( !fits ) {
@@ -546,8 +547,9 @@ namespace p2sr::tests {
 				Rml::Element* const row = parts[ 0 ]->GetParentNode( );
 				for( int child = row->GetNumChildren( ) - 1; child > 0; --child ) {
 					Rml::Element* control = row->GetChild( child );
-					const bool    toggle  = control->IsClassSet( "toggle" ) && option.m_type == hud::option_type_t::toggle;
-					const bool    choice  = control->IsClassSet( "segmented" ) &&
+
+					const bool toggle = control->IsClassSet( "toggle" ) && option.m_type == hud::option_type_t::toggle;
+					const bool choice = control->IsClassSet( "segmented" ) &&
 					                    option.m_type == hud::option_type_t::choice;
 
 					const bool number = control->IsClassSet( "panel-option-number" ) &&

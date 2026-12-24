@@ -233,7 +233,8 @@ namespace p2sr::tests {
 		bool test_colours( ) {
 			// six digits, with or without the hash.
 			std::uint32_t colour = 7;
-			bool          ok     = parse_colour( "#40a0FF", colour ) && colour == 0xFF40A0FFu && parse_colour( "00ff00", colour ) &&
+
+			bool ok = parse_colour( "#40a0FF", colour ) && colour == 0xFF40A0FFu && parse_colour( "00ff00", colour ) &&
 			          colour == 0xFF00FF00u;
 
 			// alpha digits, and the short forms the colour picker reads too.
@@ -487,7 +488,8 @@ namespace p2sr::tests {
 		bool migrates_resolution_mode( ) {
 			Config               scaled;
 			const old_settings_t mode = add_old_settings( scaled );
-			bool                 ok   = scaled.set_text( mode.mode, "resolution" ) && scaled.set_text( mode.picture, "ring" ) &&
+
+			bool ok = scaled.set_text( mode.mode, "resolution" ) && scaled.set_text( mode.picture, "ring" ) &&
 			          migrate_settings( scaled, old_picture_width, nullptr ) && scaled.toggle( mode.resolution ) &&
 			          std::strcmp( scaled.text( mode.style ), "picture:ring" ) == 0 &&
 			          scaled.integer( mode.pixels ) == 64;
@@ -622,7 +624,8 @@ namespace p2sr::tests {
 
 			// another style makes a new preview and more shapes.
 			const std::string before = rig->m_preview;
-			ok                       = ok && rig->m_config.set_text( rig->m_config.find( style_setting ), "classic_dot" ) &&
+
+			ok = ok && rig->m_config.set_text( rig->m_config.find( style_setting ), "classic_dot" ) &&
 			     rig->m_previews == previews + 1 && rig->m_preview != before;
 			rig->frame( );
 			ok = ok && rig->m_draw->count( ) >= 10;
@@ -679,7 +682,8 @@ namespace p2sr::tests {
 
 			// a change the game would show waits too.
 			rig->m_gun.m_placed[ 0 ] = true;
-			ok                       = ok && rig->m_config.set_text( rig->m_config.find( style_setting ), "classic_dot" );
+
+			ok = ok && rig->m_config.set_text( rig->m_config.find( style_setting ), "classic_dot" );
 			rig->frame( );
 			ok = ok && rig->m_draw->count( ) == 0;
 
@@ -862,7 +866,8 @@ namespace p2sr::tests {
 			// hidden is one of the portal indicator style's choices.
 			const setting_id_t hidden = config.find( quickhud_style_setting );
 			const auto*        info   = config.info( hidden );
-			ok                        = ok && info && info->m_type == setting_type_t::choice && std::strcmp( info->m_section, section ) == 0;
+
+			ok = ok && info && info->m_type == setting_type_t::choice && std::strcmp( info->m_section, section ) == 0;
 
 			// on, it draws and hides the stock brackets.
 			copy_text( rig->m_state.m_map, "sp_a1_intro3" );

@@ -389,7 +389,8 @@ namespace p2sr::tests {
 
 			// let go: Wakeup's size comes and the first map's scale goes.
 			const auto released = rows.release_section_places( );
-			ok                  = ok && !rows.section_places_held( ) && released.size( ) == 2 && config.integer( size ) == 18 &&
+
+			ok = ok && !rows.section_places_held( ) && released.size( ) == 2 && config.integer( size ) == 18 &&
 			     client.value( feature_t::crosshair_pixels ) == 21 && rows.release_section_places( ).empty( );
 			rows.lock_section( nullptr, nullptr );
 			rows.remove( );

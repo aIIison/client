@@ -267,7 +267,8 @@ namespace p2sr::tests {
 			check_ticks( good, "early", timed_ticks( early ), { 647 } );
 			replay_demo_t viewed = early;
 			time_presses( viewed, { } );
-			good                  = good && demos::usercmd_at( viewed.m_commands, 647 )->m_command.m_angles.m_y == 50.0f;
+			good = good && demos::usercmd_at( viewed.m_commands, 647 )->m_command.m_angles.m_y == 50.0f;
+
 			replay_demo_t skipped = early;
 			skipped.m_commands.erase( skipped.m_commands.begin( ) + 46, skipped.m_commands.begin( ) + 50 );
 			check_ticks( good, "skipped", timed_ticks( skipped ), { 647 } );
@@ -390,7 +391,8 @@ namespace p2sr::tests {
 			partner_outcome_t                         pressed = used_outcome( );
 
 			// pressed again right after what the first press uses came.
-			replay_demo_t again                     = press_run( { { 650, 652 }, { 654, 655 } }, steady, { }, sdk::IN_USE );
+			replay_demo_t again = press_run( { { 650, 652 }, { 654, 655 } }, steady, { }, sdk::IN_USE );
+
 			again.m_commands[ 52 ].m_command.m_used = 20;
 			take_presses( again, { button } );
 			again.m_host_presses[ 0 ].m_tick = pressed.m_tick = 655;
@@ -398,7 +400,8 @@ namespace p2sr::tests {
 			check_use( good, "use, then a press", again, { 651, 652, 653, 654, 656 }, 654 );
 
 			// a button that no command names, in the packets of one that is named.
-			replay_demo_t other                     = press_run( { { 649, 649 }, { 652, 652 } }, steady, { }, sdk::IN_USE );
+			replay_demo_t other = press_run( { { 649, 649 }, { 652, 652 } }, steady, { }, sdk::IN_USE );
+
 			other.m_commands[ 49 ].m_command.m_used = 20;
 			demos::press_change_t unnamed           = button;
 			unnamed.m_tick                          = 655;

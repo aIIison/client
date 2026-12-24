@@ -61,7 +61,8 @@ namespace p2sr::tests {
 
 			// all of them, as the rows write them.
 			const std::size_t all = demos::build_rows( index, sizes, 3, { nullptr, false, nullptr }, rows, 4 );
-			bool              ok  = all == 3 && rows[ 0 ].m_index == 0 && rows[ 1 ].m_index == 1 && rows[ 2 ].m_index == 2 &&
+
+			bool ok = all == 3 && rows[ 0 ].m_index == 0 && rows[ 1 ].m_index == 1 && rows[ 2 ].m_index == 2 &&
 			          rows[ 0 ].m_pb && !rows[ 0 ].m_missing && rows[ 1 ].m_missing &&
 			          text_is( rows[ 0 ].m_map, "Portal Carousel" ) && text_is( rows[ 0 ].m_time, "9.41" ) &&
 			          text_is( rows[ 1 ].m_time, "Reset" ) && text_is( rows[ 1 ].m_size, "Missing" ) &&
@@ -334,7 +335,8 @@ namespace p2sr::tests {
 
 			// play the newest.
 			const std::string newest = rig.m_demos[ 3 ].m_file;
-			const bool        played = screen.play( ) && rig.m_log.m_log == "play:" + newest + ";" && !screen.showing( ) &&
+
+			const bool played = screen.play( ) && rig.m_log.m_log == "play:" + newest + ";" && !screen.showing( ) &&
 			                    screen.waiting( ) && rig.listeners( ) == 1;
 
 			// it loads, plays, and the game goes back to its menu.

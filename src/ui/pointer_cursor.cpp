@@ -12,8 +12,11 @@ namespace p2sr {
 
 		// the arrow's outline with its tip at 0, 0, y down, in units of
 		// height / 600 pixels: 44 pixels tall on a 1440 pixel high picture.
-		constexpr point_t arrow[]{ { 0.0f, 0.0f }, { 0.0f, 16.0f }, { 3.8f, 12.4f }, { 6.4f, 18.4f }, { 8.9f, 17.4f }, { 6.4f, 11.6f }, { 11.3f, 11.6f } };
+		// clang-format off
+		constexpr point_t arrow[]{ { 0.0f, 0.0f },  { 0.0f, 16.0f }, { 3.8f, 12.4f }, { 6.4f, 18.4f },
+		                           { 8.9f, 17.4f }, { 6.4f, 11.6f }, { 11.3f, 11.6f } };
 		constexpr int     arrow_points = sizeof( arrow ) / sizeof( arrow[ 0 ] );
+		// clang-format on
 
 		// the distance from x, y to the outline scaled by scale, negative inside.
 		float signed_distance( float x, float y, float scale ) noexcept {

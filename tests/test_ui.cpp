@@ -360,8 +360,9 @@ namespace p2sr::tests {
 
 			// then through Ui, up to what the backend is sent.
 			Ui                ui;
-			const std::size_t mark   = UiBackend::instance( ).queued_commands( ).size( );
-			const bool        opened = ui.add_screen( "test_removed", "screens/none.rml" ) && ui.open( "test_removed" ) &&
+			const std::size_t mark = UiBackend::instance( ).queued_commands( ).size( );
+
+			const bool opened = ui.add_screen( "test_removed", "screens/none.rml" ) && ui.open( "test_removed" ) &&
 			                    ui.showing( "test_removed" );
 			const bool gone = ui.remove_screen( "test_removed" ) && !ui.showing( "test_removed" ) &&
 			                  !ui.remove_screen( "" ) && !ui.remove_screen( nullptr );

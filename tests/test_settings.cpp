@@ -178,7 +178,8 @@ namespace p2sr::tests {
 
 			// a place with maps beats one without, whatever the order; then the first wins.
 			const exception_t* here = holding( list, single );
-			ok                      = here && here->m_value == 3.0 && holding( list, { single.m_possible, "sp_a2_bts6" } )->m_value == 1.0 &&
+
+			ok = here && here->m_value == 3.0 && holding( list, { single.m_possible, "sp_a2_bts6" } )->m_value == 1.0 &&
 			     !holding( list, coop_cm );
 
 			return ok;
@@ -191,7 +192,8 @@ namespace p2sr::tests {
 
 			// the text: written, read back the same; junk and empty places are dropped, 8 at most.
 			std::vector< row_places_t > rows = with_places( { }, "feature_hud", list );
-			rows                             = with_places( rows, "console_height", one_place( only_in::coop | only_in::orange, 60.0 ) );
+
+			rows = with_places( rows, "console_height", one_place( only_in::coop | only_in::orange, 60.0 ) );
 
 			const std::string text = places_text( rows );
 			ok                     = ok && text_is( text.c_str( ), "feature_hud=single_player:1|fullgame:2|@sp_a1_intro3,SP_A1_INTRO4:3|@sp_a1_intro3:4;console_height=coop+orange:60" );
@@ -223,7 +225,8 @@ namespace p2sr::tests {
 			     text_is( place_text( { only_in::coop | only_in::orange, {} } ).c_str( ), "coop orange" ) &&
 			     text_is( place_text( intro ).c_str( ), "sp_a1_intro3 SP_A1_INTRO4" );
 			const place_t parsed = parse_place( " coop  mp_coop_doors orange " );
-			ok                   = ok && parsed.m_where == ( only_in::coop | only_in::orange ) && parsed.m_maps.size( ) == 1 &&
+
+			ok = ok && parsed.m_where == ( only_in::coop | only_in::orange ) && parsed.m_maps.size( ) == 1 &&
 			     parsed.m_maps[ 0 ] == "mp_coop_doors" && parse_place( "" ).empty( );
 
 			// the names a row's menu and tag show.
@@ -267,8 +270,9 @@ namespace p2sr::tests {
 			     stamp_is( client, feature_t::pb_ghost, "0 off allowed" ) &&
 			     !FeatureSettings::row_state( &rows, ghost, note, sizeof( note ) ) && note[ 0 ] == '\0';
 			const int applied = client.m_applied;
-			ok                = ok && rows.set_context( in_level( false, false, false, false, false ), "sp_a1_intro3" ).empty( );
-			ok                = ok && client.m_applied == applied;
+
+			ok = ok && rows.set_context( in_level( false, false, false, false, false ), "sp_a1_intro3" ).empty( );
+			ok = ok && client.m_applied == applied;
 
 			// entering coop reports the ghost row as changed by the client itself.
 			const auto coop = rows.set_context( in_level( true, false, true, false, false ), "mp_coop_doors" );
@@ -388,7 +392,8 @@ namespace p2sr::tests {
 				FeatureSettings rows;
 				ok               = config.load( folder.path( ) ) && rows.install( config, client.sources( ) );
 				const auto ghost = config.find( "feature_pb_ghost" );
-				ok               = ok && rows.places( ghost ).size( ) == 2 && rows.places( ghost )[ 1 ].m_place.m_maps.size( ) == 1 &&
+
+				ok = ok && rows.places( ghost ).size( ) == 2 && rows.places( ghost )[ 1 ].m_place.m_maps.size( ) == 1 &&
 				     rows.places( config.find( "feature_partner_view_fps" ) ).size( ) == 1 &&
 				     text_is( config.text( config.find( FeatureSettings::places_setting ) ), "mod_row=coop:1" );
 
@@ -404,7 +409,8 @@ namespace p2sr::tests {
 
 			// on disk each place is an "@" line, and no old setting is left.
 			const std::string written = read_text( folder.file( "settings.ini" ) );
-			ok                        = ok && written.find( "feature_pb_ghost @ coop orange = on" ) != std::string::npos &&
+
+			ok = ok && written.find( "feature_pb_ghost @ coop orange = on" ) != std::string::npos &&
 			     written.find( "feature_pb_ghost @ mp_coop_doors = off" ) != std::string::npos &&
 			     written.find( "feature_partner_view_fps @ cm = 250" ) != std::string::npos &&
 			     written.find( "settings." ) == std::string::npos;
@@ -541,7 +547,8 @@ namespace p2sr::tests {
 			const auto lead  = config.add( { "instant_restart_lead", "client", "Test", "Lead", "",
 			                                 setting_type_t::decimal, 1.5, 0.0, 15.0, nullptr } );
 			const auto leads = [ & ]( double seconds ) { return std::fabs( value( lead ) - seconds ) < 1e-4; };
-			ok               = ok && model.step( lead, -1.0 ) && leads( 1.0 ) && model.step( lead, -1.0 ) && leads( 0.9 ) &&
+
+			ok = ok && model.step( lead, -1.0 ) && leads( 1.0 ) && model.step( lead, -1.0 ) && leads( 0.9 ) &&
 			     model.set_value( lead, "0.1" ) && model.step( lead, -1.0 ) && leads( 0.0 );
 
 			// a slider's drag within one step sets nothing.
@@ -717,7 +724,8 @@ namespace p2sr::tests {
 			// the rows listed but not shown.
 			for( std::size_t index = *model.row_count( ); index < *model.listed_count( ); ++index ) {
 				const row_t& row = model.rows( )[ index ];
-				blank            = blank && row.m_kind == static_cast< std::int32_t >( row_kind_t::none ) && row.m_id == -1 &&
+
+				blank = blank && row.m_kind == static_cast< std::int32_t >( row_kind_t::none ) && row.m_id == -1 &&
 				        row.m_index == static_cast< std::int32_t >( index );
 			}
 
@@ -818,7 +826,8 @@ namespace p2sr::tests {
 			model.rebuild( );
 			model.reveal( refresh );
 			const row_t* row = row_for( model, refresh );
-			ok               = ok && row && row->m_locked && text_is( row->m_note, "Unavailable: optional shadow-depth reuse" );
+
+			ok = ok && row && row->m_locked && text_is( row->m_note, "Unavailable: optional shadow-depth reuse" );
 
 			// a group's row works while any of its rows does: one
 			// missing member leaves it free, and the member has no row.
@@ -875,7 +884,8 @@ namespace p2sr::tests {
 		bool latency_on_amd( ) {
 			Config      config;
 			LatencyRows rows;
-			bool        ok = rows.add( config ) && config.set_text( config.find( LatencyRows::reflex_setting ), "boost" ) &&
+
+			bool ok = rows.add( config ) && config.set_text( config.find( LatencyRows::reflex_setting ), "boost" ) &&
 			          config.set_text( config.find( LatencyRows::anti_lag_setting ), "on" );
 			rows.offer( latency_path_t::anti_lag );
 			SettingsModel model( config );

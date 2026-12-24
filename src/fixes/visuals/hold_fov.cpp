@@ -78,7 +78,8 @@ namespace p2sr {
 
 				// go on one byte further.
 				const std::size_t used = match.as< std::uintptr_t >( ) - function.as< std::uintptr_t >( ) + 1;
-				match                  = used < length ? pattern::find( match.add( 1 ), length - used, bytes ) : Address{ };
+
+				match = used < length ? pattern::find( match.add( 1 ), length - used, bytes ) : Address{ };
 			}
 
 			return construct;

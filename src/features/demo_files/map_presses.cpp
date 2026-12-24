@@ -172,7 +172,8 @@ namespace p2sr::demos {
 				back.m_depth     = path.m_depth + 1;
 
 				const std::vector< const char* > firing = inputs_firing( entity, output.m_output );
-				const bool                       relay  = !box_trigger( entity ) && !pressable( entity ) && !firing.empty( );
+
+				const bool relay = !box_trigger( entity ) && !pressable( entity ) && !firing.empty( );
 
 				// can it be followed further back?
 				if( relay && !entity.m_target_name.empty( ) && path.m_depth < max_depth ) {

@@ -271,7 +271,8 @@ namespace p2sr::tests {
 
 			const setting_info_t* speed_info = config.info( speed );
 			const setting_info_t* level_info = config.info( level );
-			const bool            rows       = speed_info && speed_info->m_maximum == 175.0 && speed_info->m_minimum == 0.0 &&
+
+			const bool rows = speed_info && speed_info->m_maximum == 175.0 && speed_info->m_minimum == 0.0 &&
 			                  config.integer( speed ) == 84 && level_info && level_info->m_maximum == 1.0 &&
 			                  std::fabs( config.decimal( level ) - 0.05f ) < 1e-6f &&
 			                  settings::shown_page( *config.info( slow ) ) == settings::controls_page &&

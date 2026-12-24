@@ -50,7 +50,8 @@ namespace p2sr {
 		// the function's own bytes are patched only while they still are the ones copied above; the spare bytes
 		// after the jump become nops.
 		const std::vector< std::uint8_t > expected( code, code + prologue );
-		const auto                        jump = x86::relative_jump( Address{ function }, Address{ replacement }, prologue );
+
+		const auto jump = x86::relative_jump( Address{ function }, Address{ replacement }, prologue );
 
 		if( !m_patch.install( function, expected, jump ) ) {
 			m_trampoline      = nullptr;

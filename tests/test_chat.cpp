@@ -227,7 +227,8 @@ namespace p2sr::tests {
 			// Ctrl+A, Ctrl+X, then Ctrl+V twice: the cut text back, then again.
 			editor.select_all( );
 			const std::string cut = editor.selection( );
-			ok                    = ok && cut == "hello big world" && editor.erase_selection( ) && editor.length( ) == 0;
+
+			ok = ok && cut == "hello big world" && editor.erase_selection( ) && editor.length( ) == 0;
 			editor.insert( console::paste_line( cut.c_str( ), " " ).c_str( ) );
 			editor.insert( console::paste_line( " again", " " ).c_str( ) );
 

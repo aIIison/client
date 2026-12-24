@@ -999,7 +999,8 @@ namespace p2sr::tests {
 			flush( store );
 
 			chamber_stats_t stats{ };
-			const bool      pbs = store.revision( ) != revision && store.chamber( "sp_a2_column_blocker", "cm", stats ) &&
+
+			const bool pbs = store.revision( ) != revision && store.chamber( "sp_a2_column_blocker", "cm", stats ) &&
 			                 stats.m_pb_ticks == 500 && stats.m_local_pb_ticks == 560 &&
 			                 stats.m_board_pb_ticks == 500 && stats.m_attempts == 1 &&
 			                 store.chamber( "sp_a1_intro1", "cm", stats ) && stats.m_pb_ticks == 800 &&

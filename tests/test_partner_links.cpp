@@ -628,7 +628,8 @@ namespace p2sr::tests {
 			demo.m_taken.push_back( taken );
 			build_links( demo, nullptr, nullptr );
 			const link_t* brought = find_link( demo, link_kind_t::object, link_side_t::wait );
-			bool          lies    = brought && brought->m_made == 300 && brought->m_used == 400 && brought->m_block == 399 &&
+
+			bool lies = brought && brought->m_made == 300 && brought->m_used == 400 && brought->m_block == 399 &&
 			            brought->m_reach < 0.0f && brought->m_near == 0.0f;
 
 			// still 120 units off when it set out for it (Bridge Catch): as near will do.
@@ -1028,13 +1029,15 @@ namespace p2sr::tests {
 			io.m_entities.back( ).m_values = { { "angles", "90 0 0" }, { "PaintType", "2" } };
 			add_entity( io, "info_paint_sprayer", "bounce", { 500.0f, 0.0f, 400.0f } );
 			io.m_entities.back( ).m_values = { { "angles", "90 0 0" } };
-			gate_t floor                   = gate( "blue portal 1", gate_kind_t::portal, 5, -1, { 500.0f, 4.0f, 0.0f }, 1 );
-			gate_t wall                    = gate( "blue portal 2", gate_kind_t::portal, 12, -1, { -200.0f, 0.0f, 64.0f }, 1 );
-			gate_t ours                    = gate( "orange portal 1", gate_kind_t::portal, 3, -1, { 500.0f, -4.0f, 0.0f }, 2 );
+
+			gate_t floor   = gate( "blue portal 1", gate_kind_t::portal, 5, -1, { 500.0f, 4.0f, 0.0f }, 1 );
+			gate_t wall    = gate( "blue portal 2", gate_kind_t::portal, 12, -1, { -200.0f, 0.0f, 64.0f }, 1 );
+			gate_t ours    = gate( "orange portal 1", gate_kind_t::portal, 3, -1, { 500.0f, -4.0f, 0.0f }, 2 );
 			floor.m_portal = ours.m_portal = 1;
 			wall.m_portal                  = 2;
-			demo.m_gates                   = { ours, floor, gate( "speed", gate_kind_t::sprayer, 10, 30, { 500.0f, 0.0f, 400.0f } ), wall,
-			                                   gate( "bounce", gate_kind_t::sprayer, 20, -1, { 500.0f, 0.0f, 400.0f } ) };
+
+			demo.m_gates = { ours, floor, gate( "speed", gate_kind_t::sprayer, 10, 30, { 500.0f, 0.0f, 400.0f } ), wall,
+			                 gate( "bounce", gate_kind_t::sprayer, 20, -1, { 500.0f, 0.0f, 400.0f } ) };
 			build_links( demo, &io, nullptr, &track );
 			const link_t* link = find_link( demo, link_kind_t::gel, link_side_t::wait );
 
