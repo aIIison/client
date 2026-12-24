@@ -91,14 +91,13 @@ nothing until its bind or button opens it, so it is always on. In Run mode the b
 `p2sr_trigger` refuse with the practice tools' message, and switching to Run mode while editing
 stops the edit.
 
-The two keys are binds on the Keys & mouse page (*Triggers → Trigger editor*), for `p2sr_trigger edit`
-and `p2sr_trigger zone`. F7 and F8 are only their defaults (moved over once from the old key
-settings, `game_options/old_keys.h`).
+The editor has two actions on the Keys & mouse page, under *Triggers*. Neither has a key until the player
+gives it one (#1830).
 
-- **F7** (`p2sr_trigger edit`) opens the editor panel on the loaded map's
+- **Trigger editor** (`p2sr_trigger edit`) opens the editor panel on the loaded map's
   set: your own file if there is one, else the base set, else a new set named after the map.
   A user file that can't be read is not replaced; the editor says why.
-- **F8** (`p2sr_trigger zone`, *Drop a split zone*) drops a zone where you stand (64 × 64 × 80 units, from your
+- **Drop a split zone** (`p2sr_trigger zone`) drops a zone where you stand (64 × 64 × 80 units, from your
   feet up), named `Split <n>`, starting an edit if none runs. The panel has the same button.
 - In the panel, the game shows through on the left. Click near a handle of the selected zone
   (the small boxes on each face and at its centre) and drag: a face moves along its axis while
