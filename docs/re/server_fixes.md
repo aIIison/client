@@ -184,8 +184,8 @@ by prefix. Match counts come from a byte scan of the copied files, each hit then
   type.
 - **Used by:** `steam_logon.cpp` (vtable slot), #547.
 - **Signature (Windows):** `? ? ? ? 89 58 0C 89 58 10 3B F3 74 ? B9 ? ? ? ? 85 C9 74 ? 6A`
-  at the constructor code that stores the vtable (`0x1009fc22`); the vtable address is at
-  its start. `6A 71` pushes the callback id 113. Slot 0 is the
+  at the constructor code that stores the vtable (`0x1009fc24`); the vtable address is at
+  its start. Its last byte starts the push of the callback id 113. Slot 0 is the
   three-argument `Run`, slot 1 `Run(param)`, slot 2 the size
   `0x10`.
 - **Signature (Linux):** `5C ? ? ? ? C7 43 68 00 00 00 00 C7 43`, `engine.so`

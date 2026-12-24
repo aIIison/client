@@ -62,7 +62,7 @@ has two destructor slots where MSVC's has one, so a virtual past the destructor 
   frames it captured don't show the gun (see the test file), so the look itself is not shown.
   Linux (#552): the same hidden run under Xvfb logs the patch going in and out, and the game runs
   on to the end of the test.
-- **Risks:** a game update moves the function: the signature misses, the row stays unavailable
+- **Risks:** a game update changes the function's start: the signature misses, the row stays unavailable
   and says why. The patch is a verified `BytePatch`: if other bytes are there, nothing is written.
 
 ### `CClientShadowMgr::AddShadowToReceiver`, `IClientRenderable::GetModel` (`no_viewmodel_shadow`)
@@ -126,7 +126,7 @@ has two destructor slots where MSVC's has one, so a virtual past the destructor 
   spawns it and stores its handle in the slot. It sets no model. `0x101eae70` (RVA `0x1eae70`).
 - **Declared in:** `src/source_sdk/server/entities.h`.
 - **Used by:** `src/fixes/visuals/viewmodel_restore.cpp` (`ViewmodelRestore`), #546.
-- **Signature (Windows):** `55 8B EC 53 8B 5D 08 57 8B F9 8B 84 9F ? ? ? ? 83 F8 FF 74 ? 8B 15 ? ? ? ?` (up to the entity's class name). At 13 is the `0xe04` displacement of
+- **Signature (Windows):** `55 8B EC 53 8B 5D 08 57 8B F9 8B 84 9F ? ? ? ? 83 F8 FF 74 ? 8B 15 ? ? ? ?`. At 13 is the `0xe04` displacement of
   `mov eax, [edi + ebx*4 + 0xe04]`. At 24 is the address in `mov edx,
   [0x107339f8]`, the server's entity list (`CBaseEntityList*`). The handle check after it shows the
   list's layout: a vtable, then 24-byte entries whose first field is the entity and whose second is
@@ -195,6 +195,6 @@ has two destructor slots where MSVC's has one, so a virtual past the destructor 
 - **Status:** `verified in game` (Windows): with both, the same load gets a new view model and
   the game runs on to the end of the test (it crashed without `SetViewModel`). Linux (#552): the
   same, the game runs on to the end of the test.
-- **Risks:** a wrong slot calls another virtual of the weapon; a game update would also move the
-  signature, which turns the fix off first. With no weapon held, nothing is called, as after a
-  spawn.
+- **Risks:** a wrong slot calls another virtual of the weapon. `CreateViewModel`'s signature says
+  nothing about the slot and can still match after a game update, so the slot has to be checked
+  again then. With no weapon held, nothing is called, as after a spawn.

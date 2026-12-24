@@ -29,7 +29,7 @@ a string, as on Windows.
 - **Used by:** `src/fixes/coop/hide_coop_score.cpp: HideCoopScore::install` (#335). The fix replaces
   the function's one vtable slot (`Module::unique_slot`) and answers no while the row is on.
 - **Signature (Windows):** `8B 0D ? ? ? ? 85 C9 74 28 8B 01 8B 90 84`,
-  the whole function; the wildcards are the two globals.
+  the start of the function; the wildcards are the first global.
 - **Signature (Linux):** `client.so` `0xd29eb0` (#347):
   `A1 ? ? ? ? 85 C0 74 3F 83 EC 18 8B 10 50 FF 92 88 00 00 00 83 C4 10 84 C0 75 0C 31 C0 83 C4 0C C3 8D B6 00 00 00 00 A1 ? ? ? ? 83 EC 0C 8B 10 50 FF 92 10 01 00 00 83 C4 10 83 F0 01 83 C4 0C C3 8D 74 26 00 90 31 C0 C3 8D 74 26 00 90 53`
   (one match).
@@ -69,7 +69,7 @@ a string, as on Windows.
 - **Status:** `verified in game` on Windows: `tests/game/coop_hud.cfg` in `mp_coop_doors`
   (splitscreen) logs `hide_coop_score: the coop score panel asked to draw and was kept hidden`
   while the map loads. Linux: see "Linux test" below.
-- **Risks:** a game update that changes the function's bytes or adds a second reference to it:
+- **Risks:** a game update that changes the signature's bytes or adds a second reference to the function:
   then the signature or `unique_slot` fails, the row stays unavailable and `p2sr_status` says the
   panel shows in coop.
 
@@ -85,7 +85,7 @@ a string, as on Windows.
   handler's one vtable slot (`Module::unique_slot`), reads the text from a copy of the
   `bf_read`'s state and skips the original for SAR's lines.
 - **Signature (Windows):** `55 8B EC 81 EC 04 0F`,
-  from the first byte to the first test of the bits left (esi holds the `bf_read`).
+  the frame setup and the start of the `sub esp, 0xf04`. After it `esi` holds the `bf_read`.
 - **Signature (Linux):** `client.so` `0xb294f0` (#347):
   `55 57 56 53 81 EC 1C 1B 00 00 8B 9C 24 34 1B 00 00 8B 43 14 8B 53 10 83 F8 07 89 54 24 04 0F 8F ? ? ? ? 8B 73 1C 8B 4B 18`.
   - It covers the prologue, up to the loads of the `bf_read`'s next word and end. `ebx` holds

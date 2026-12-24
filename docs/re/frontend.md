@@ -518,8 +518,7 @@ files on this host.
   and both debug strings), `procedure_pseudo_code` of the function (`ev_456b3c04829c`),
   `procedure_callers` (`ev_ded83af4d6df`: `0x102dfd10` and `0x10302420`),
   `procedure_pseudo_code` of `RunFrame` (`ev_260d86aa17f6`), `read_bytes` of the first 32 bytes
-  (`ev_3efaf9180576`: they match the signature; the wildcards cover the two absolute
-  addresses).
+  (`ev_3efaf9180576`: they match the signature; the wildcards cover the absolute address).
 - **Confidence:** observed (static), and in the game.
 - **Status:** verified on Windows, in REA and in the game: `tests/game/pause.cfg` passes
   (2026-11-30). Esc (`gameui_activate`) opens the client's menu with the game paused
@@ -658,7 +657,7 @@ Linux (#508): `bin/linux32/client.so` `9dd3792c…`, a copy read with IDA 9 (see
 - **Declared in:** `src/source_sdk/client/user_messages.h`.
 - **Signature (Windows).**
   `55 8B EC 83 EC 38 56 E8 ? ? ? ? 8B C8`:
-  the prologue, the two calls of step 1 (wildcarded) and the two window types of step 2. One
+  the prologue and the first call of step 1 (wildcarded). One
   match in the file (offset `0x3518f0`, address `0x103524f0`), checked with a byte scan of the
   copy. Prologue 6: `push ebp; mov ebp, esp; sub esp, 0x38`,
   whole instructions that don't depend on where they run.
@@ -778,8 +777,7 @@ the PR).
 - **Declared in:** `src/source_sdk/matchmaking/player_local.h`.
 - **Signature (Windows).**
   `55 8B EC 83 EC 08 53 8B D9`:
-  the prologue, the virtual call that names the player, the string push and the import call
-  of the log line (both wildcarded), and the start of the next call. It was found at run
+  the prologue and the load of `this`. It was found at run
   time (`p2sr_status`: `leaderboard guard: hooked`). The function's address is stored once
   in the module, in
   `PlayerLocal`'s vtable, where the hook goes. It either returns without calling the original

@@ -49,7 +49,7 @@ binaries.
   `hud_reloadscheme` command reloads the HUD's scheme, which runs it for every HUD panel.
 - **The vtable slot:** each copy of the function is in exactly one vtable slot of its module.
 - **Signatures** (`CHUDQuickInfo::ApplySchemeSettings` in `src/source_sdk/client/hud.h`):
-  - Windows: `55 8B EC 8B 45 08 56 50 8B F1 E8 ? ? ? ? 8B 16 F3 0F 10 05 ? ? ? ? B8 0A 00 00 00 89 86 ? ? ? ? 89 86 ? ? ? ? 8B 82 ? ? ? ? 6A 00 8B CE C7 86 ? ? ? ? 06 00 00 00 F3 0F 11 86`.
+  - Windows: `55 8B EC 8B 45 08 56 50 8B F1 E8 ? ? ? ? 8B 16 F3 0F 10 05 ? ? ? ? B8 0A 00 00 00 89 86 ? ? ? ? 89 86 ? ? ? ? 8B 82 ? ? ? ? 6A 00 8B CE C7 86 ? ? ? ? 06 00 00 00 F3 0F 11 86 ? ? ? ?`.
     The displacements are at `+0x20` (dot gap), `+0x36` (x), `+0x26` (y) and `+0x42` (scale).
   - Linux: `53 83 EC 10 8B 5C 24 18 FF 74 24 1C 53 E8 ? ? ? ? 8B 03 C7 83 ? ? ? ? 0A 00 00 00 C7 83 ? ? ? ? 06 00 00 00 C7 83 ? ? ? ? 0A 00 00 00 C7 83 ? ? ? ?`.
     The displacements are at `+0x16`, `+0x20`, `+0x2a` and `+0x34`, in the same order.
@@ -92,7 +92,7 @@ value set before then (a saved setting at start-up, #1001). The dots stay 1 pixe
     The detour moves `push ebp; push edi; push esi; push ebx; sub esp, 1Ch` (7 bytes).
   - Both are unique in their module. Found from Paint's calls on Windows; on Linux by the same
     shape (half the screen width and height from the two calls, then the four rects) next to
-    ApplySchemeSettings. The bytes are in `test_fixes.cpp` (`fixes_stock_crosshair_dots`).
+    ApplySchemeSettings. The bytes are in `test_visual_fixes.cpp` (`fixes_stock_crosshair_dots`).
 - **Confidence:** `observed` (pseudocode on both OSes; the dots go in game in
   `tests/game/custom_crosshair.cfg`, frame `custom_crosshair_classic`).
 

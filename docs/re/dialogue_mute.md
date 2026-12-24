@@ -93,8 +93,8 @@ driver, as in [menu_sounds.md](menu_sounds.md).
 cdecl: the channel list (an int count, then int16 channel indices at +4), the end time as two
 32-bit halves, the list's kind (0 to 2), the sample rate and its divisor.
 
-- Windows `0x100313c0`: `55 8B EC 83 EC 10 B8 44` (the prologue, `0xAC44 / divisor` and the 64-bit time
-  difference). Detour prologue 6: `push ebp; mov ebp, esp; sub esp, 10h`.
+- Windows `0x100313c0`: `55 8B EC 83 EC 10 B8 44` (the prologue and the start of the load of
+  `0xAC44`). Detour prologue 6: `push ebp; mov ebp, esp; sub esp, 10h`.
 - Linux `0x2fd100`: `55 89 E5 57 56 53 83 EC 2C A1 ? ? ? ? F3` (the prologue and the load of the
   VProf check).
   Detour prologue 9: `push ebp; mov ebp, esp; push edi; push esi; push ebx; sub esp, 2Ch`.

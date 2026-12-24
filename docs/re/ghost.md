@@ -46,16 +46,16 @@ SetRenderMode (Windows `0x100703b0`, Linux `0x99cf10`) calls. The normal render 
 - **Function:** the player's ragdoll copy: it takes the player's place and starts the animation
   `ragdoll`. Windows `0x102793c0`, Linux `0xba6a10`. Both are found through that string; on Linux
   it is the end of `prop_ragdoll`.
-- Its direct calls, in order, as offsets into the signature. The functions are declared by them, in
+- Five of its direct calls, in order, as offsets into the signature. The functions are declared by them, in
   `src/source_sdk/client/entities.h`:
 
 | Call | Windows | Linux |
 |---|---|---|
-| SetAbsOrigin | +2, `0x10071ff0` | +0, `0x99a800` |
-| SetAbsAngles | +19, `0x100720f0` | +62, `0x99b670` |
-| LookupSequence( name ), -1 for none | +45, `0x1005e520` | +90, `0x9800a0` |
-| SetSequence | +60, `0x10061530` | +110, `0x97ef10` |
-| SetCycle | +76, `0x1005dde0` | +120, `0x97e230` |
+| SetAbsOrigin | +0, `0x10071ff0` | +0, `0x99a800` |
+| SetAbsAngles | +17, `0x100720f0` | +62, `0x99b670` |
+| LookupSequence( name ), -1 for none | +43, `0x1005e520` | +90, `0x9800a0` |
+| SetSequence | +58, `0x10061530` | +110, `0x97ef10` |
+| SetCycle | +74, `0x1005dde0` | +120, `0x97e230` |
 
 SetSequence is sure on both: it prints `%s : %s : SetSequence`.
 

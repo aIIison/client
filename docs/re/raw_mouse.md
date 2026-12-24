@@ -172,8 +172,8 @@ REA `read_bytes`, evidence `ev_0a96df759129`) are `0x100014d0 0x10001520 0x10002
 ### mouse_taken, mouse_cleared
 
 - **Module:** `client.dll` (Windows).
-- **Function:** the two calls of slot 50 whose result is dropped: at `0x10159adb` in `0x10159a70`,
-  which takes the mouse (after a map load, and after a menu), and at `0x1015a0e7` in `0x1015a080`,
+- **Function:** the two calls of slot 50 whose result is dropped: at `0x10159af1` in `0x10159a70`,
+  which takes the mouse (after a map load, and after a menu), and at `0x1015a0fd` in `0x1015a080`,
   which clears both players' sums while a level is left. Each function returns right after its call.
 - **Used by:** `RawMouse::GetRawMouseAccumulators` compares its return address with the end of each
   call (4 bytes in). Such a read empties the sums as before, but isn't counted and doesn't go through

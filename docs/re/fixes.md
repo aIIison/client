@@ -239,7 +239,7 @@ the next frame.
 
 - **Declared in:** `src/source_sdk/client/shadow_manager.h`, `CClientShadowMgr::RemoveShadowFromDirtyList( )`.
 - **Module:** `portal2/bin/client.dll`; Linux: `0x96991e` in UpdateProjectedTexture, its second direct call (to `0x969760`, this and the handle).
-- **Function:** offset inside UpdateProjectedTexture of its second direct call, which removes the handle from both dirty trees (client `0x100f5640`); a cache hit still makes it.
+- **Function:** offset inside UpdateProjectedTexture of its second direct call, which removes the handle from both dirty trees (client `0x100f5690`); a cache hit still makes it.
 - **Used by:** `src/fixes/fps/projected_shadow_cache.cpp: ProjectedShadowCache` (#21).
 - **Signature (Windows):** n/a, 0x75 bytes into UpdateProjectedTexture.
 - **Signature (Linux):** 0x4e bytes into it (#213; found with IDA, see "Linux" above; matches once).
@@ -289,7 +289,7 @@ the next frame.
 - **Signature (Windows):** `EC 00 00 00 00 E8 ? ? ? ? 8B 15`
 - **Signature (Linux):** `68 00 04 00 00 57 53 E8 ? ? ? ?` (#213; found with IDA, see "Linux" above; matches once).
 - **What it leads to:** the `E8` call, at 5 on Windows and 7 on Linux; the patch replaces its 5 bytes.
-- **What it calls:** the depth-list builder: client `0x100f1650` per p2boost, client.so `0x9619d0` (cdecl, the same five arguments). It starts with `53 8B DC 83 EC 08 83 E4 F0 83 C4 04 55 8B 6B 04 89 6C 24 04 8B EC B8 88 11`; on Linux with `55 57 56 53 81 EC 98 11 00 00 8B 84 24 BC 11 00 00 8B 9C 24 B8 11 00 00 C7 00 00 00 00 00`. The client doesn't compare that; it is here for after a game update. For every light it leaves out, the stock one passes (handle, null, 0) to `IShadowMgr::SetFlashlightDepthTexture` (vtable slot 19; `GetFlashlightState` is slot 20), so such a light never samples a depth slot reused in the same frame. A replacement has to do the same.
+- **What it calls:** the depth-list builder: client `0x100f16a0`, client.so `0x9619d0` (cdecl, the same five arguments). It starts with `53 8B DC 83 EC 08 83 E4 F0 83 C4 04 55 8B 6B 04 89 6C 24 04 8B EC B8 88 11`; on Linux with `55 57 56 53 81 EC 98 11 00 00 8B 84 24 BC 11 00 00 8B 9C 24 B8 11 00 00 C7 00 00 00 00 00`. The client doesn't compare that; it is here for after a game update. For every light it leaves out, the stock one passes (handle, null, 0) to `IShadowMgr::SetFlashlightDepthTexture` (vtable slot 19; `GetFlashlightState` is slot 20), so such a light never samples a depth slot reused in the same frame. A replacement has to do the same.
 - **Matches:** exactly one at every load address, counted by `scripts/check_signatures.py`; enforced at runtime by `Module::find` (a second match fails closed).
 - **How found:** carried over from p2boost (`game_profile.h` and the comments above each use); p2boost found it with Ghidra on the hashed binaries above (its `research/` notes).
 - **Evidence:** p2boost's `technical.md` (ported as `docs/performance.md`) and code comments; no REA evidence in the client yet.
@@ -461,7 +461,7 @@ the next frame.
 
 - **Declared in:** `src/source_sdk/inputsystem/input_system.h`.
 - **Module:** `bin/inputsystem.dll`; Linux: none yet.
-- **Function:** PollXDevices' indirect `call [XInputGetState]` for each slot (inputsystem `0x10006eb4`).
+- **Function:** PollXDevices' indirect `call [XInputGetState]` for each slot (inputsystem `0x10006ebf`).
 - **Used by:** `src/fixes/fps/xinput_throttle.cpp: XInputThrottle::install` (#21).
 - **Signature (Windows):** `0C 51 53 FF 15 ? ? ? ?`
 - **Signature (Linux):** none yet, task 3.9.
@@ -522,7 +522,7 @@ the next frame.
 
 - **Declared in:** `src/source_sdk/client/leaf_system.h`, `CClientLeafSystem::extract_occluded_call`.
 - **Module:** `portal2/bin/client.dll`; Linux: `portal2/bin/linux32/client.so` `0x953a27`: the only caller of ExtractOccludedRenderables (cdecl, `this` pushed last).
-- **Function:** the only call to ExtractOccludedRenderables, inside CClientLeafSystem::BuildRenderablesList (client `0x100e66ba`).
+- **Function:** the only call to ExtractOccludedRenderables, inside CClientLeafSystem::BuildRenderablesList (client `0x100e66c2`).
 - **Used by:** `src/fixes/fps/occlusion_skip.cpp: OcclusionSkip` (#21).
 - **Signature (Windows):** `FC 52 56 50 8B CF E8 ? ? ? ?`
 - **Signature (Linux):** `57 56 50 53 E8 ? ? ? ? 83 C4 0C FF B5` (#100; found with IDA, see "Linux" above; matches once).
@@ -957,7 +957,7 @@ the next frame.
 - **Used by:** `src/fixes/fps/partner_view.cpp: PartnerView` (#21).
 - **Signature (Windows):** `55 8B EC 8B 45 08 8B C8 83 E1 1F BA 01 00 00 00 D3 E2 8B C8 C1 F9 05 85 14 8D ? ? ? ? 74 0B
   50 E8 ? ? ? ? 83 C4 04 5D C3 8B 04 85 ? ? ? ?`
-- **Signature (Linux):** `8B 4C 24 04 B8 01 00 00 00 89 CA D3 E0 C1 FA 05 23 04 95 ? ? ? ? 75 0F 8B 04 8D ? ? ? ?` (#541), the function at `0xd7ea70` up to its `ret`: `mov ecx, [esp+4]` (the slot), `1 << cl` tested against `mask[slot >> 5]` (`and eax, [edx*4+0x198fbe4]`); set, it tail-jumps to the local player getter `0x9c4190`, otherwise it returns `remote[slot]` (`mov eax, [ecx*4+0x198fbd8]`). Found from `C_PortalGhostRenderable::GetToolRecordingState` (the VProf string at `0x12d0420`, function `0xb9d8d0`), which calls it with `GetActiveSplitScreenPlayerSlot( )` as the Windows copy (`0x10281d60`) calls `0x101cc8e0`; 16 calls in all. One match in IDA's search and in a byte scan of the whole file.
+- **Signature (Linux):** `8B 4C 24 04 B8 01 00 00 00 89 CA D3 E0 C1 FA 05 23 04 95 ? ? ? ? 75 0F 8B 04 8D ? ? ? ?` (#541), the function at `0xd7ea70` up to its `ret`: `mov ecx, [esp+4]` (the slot), `1 << cl` tested against `mask[slot >> 5]` (`and eax, [edx*4+0x198fbe4]`); set, it tail-jumps to the local player getter `0x9c4190`, otherwise it returns `remote[slot]` (`mov eax, [ecx*4+0x198fbd8]`). Found from `C_PortalGhostRenderable::GetToolRecordingState` (the VProf string at `0x12d0420`, function `0xb9d8d0`), which calls it with `GetActiveSplitScreenPlayerSlot( )` as the Windows copy (`0x10281d60`) calls `0x101cc920`; 16 calls in all. One match in IDA's search and in a byte scan of the whole file.
 - **What it leads to:** the address of the local slots' bitmask, at 26 on Windows and 19 on Linux (`0x198fbe4` in the analysed file), and the one of the remote players' table, at 46 and 28 (`0x198fbd8`, 12 bytes before the mask).
 - **Matches:** exactly one at every load address, counted by `scripts/check_signatures.py`; enforced at runtime by `Module::find` (a second match fails closed).
 - **How found:** carried over from p2boost (`game_profile.h` and the comments above each use); p2boost found it with Ghidra on the hashed binaries above (its `research/` notes).
@@ -1089,8 +1089,8 @@ the next frame.
   the hook moves its first 9 bytes, `push edi; mov edi, ecx; call [ThreadInMainThread]`,
   three whole instructions with no relative operand, so the detour can move them.
 - **Signature (Linux):** `57 56 53 83 EC 10 8B 74 24 20 E8 ? ? ? ? 84 C0 0F 84 ? ? ? ? 8B 06 8B 40 38 3D ? ? ? ? 0F 85 ? ? ? ? 8B 86 74 2A 00 00` (#216; one match); the bytes moved are `push edi; push esi; push ebx; sub esp, 10h`, 6 bytes, none relative.
-- **Matches:** exactly one in the module (counted over the whole mapped image of the hash above; the
-  prefix without the `8B 8F BC 2B 00 00` tail is unique too). `Module::find` enforces it at runtime.
+- **Matches:** exactly one in the module (counted over the whole mapped image of the hash above).
+  `Module::find` enforces it at runtime.
 - **Callers:** direct calls only, from CMaterialSystem vtable slots 19 (the per-frame config update
   EndFrame calls, through slot 20's config override when a change needs it), 20, 30, 79, 80 and 135
   (the function with the "Allow Threading" / "Disallow Threading" strings). A test build that printed

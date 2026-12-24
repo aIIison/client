@@ -22,7 +22,7 @@ updated.
 whole (#1634), so a Windows note whose table still names the older hashes holds on both, though its
 addresses in `engine.dll`, `client.dll` and `server.dll` are the older build's:
 
-- Every Windows signature matches as often as before. Only `client_state_acks`
+- Every Windows signature matches as often as before. Only `GetBaseLocalClient`'s
   ([coop_spawn.md](coop_spawn.md)) had stopped matching. The functions the others are in are the
   same instructions with the same offsets.
 - In these three modules every class (by RTTI) has the same vtables of the same length, and no

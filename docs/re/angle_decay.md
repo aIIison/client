@@ -150,5 +150,5 @@ Pitch 60 doesn't drift with the row off: on Windows it did, by 0.000206, through
 
 ## Risks
 
-A game update that moves ApplyMouse or the arc cosine call fails the signatures; both rows then
-list as unavailable in `p2sr_status` and the view drifts as the game has it.
+A game update that changes ApplyMouse's start or the code at the arc cosine call fails the signatures;
+both rows then list as unavailable in `p2sr_status` and the view drifts as the game has it.
