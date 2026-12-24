@@ -21,14 +21,24 @@ namespace p2sr {
 	public:
 		using callback_fn_t = return_t ( * )( object_t*, args_t... );
 
+		Hook( ) : m_parts{ } {
+		}
+
+		// takes nothing out: at the game's exit a static may go before the feature that removes it.
+		~Hook( ) {
+		}
+
+		Hook( const Hook& )            = delete;
+		Hook& operator=( const Hook& ) = delete;
+
 		// from the function's first bytes on. false, changing nothing, when it wasn't found or can't be patched.
 		template < callback_fn_t callback >
 		bool install( function_address_t< return_t( object_t*, args_t... ) > function ) {
 			if( next( ) )
 				return false;
 
-			return m_detour.install( function.m_function, function.m_prologue,
-			                         reinterpret_cast< void* >( &called_by_game< callback > ) );
+			return m_parts.m_detour.install( function.m_function, function.m_prologue,
+			                                 reinterpret_cast< void* >( &called_by_game< callback > ) );
 		}
 
 		// in its class's method table. false, changing nothing, when the table's entry or the function in it isn't in
@@ -39,16 +49,16 @@ namespace p2sr {
 				return false;
 
 			return module.contains( Address{ *entry.m_slot } ) &&
-			       m_method.install( entry.m_slot, reinterpret_cast< void* >( &called_by_game< callback > ) );
+			       m_parts.m_method.install( entry.m_slot, reinterpret_cast< void* >( &called_by_game< callback > ) );
 		}
 
 		// false when another tool changed it after us: then it stays, and so does the way to the original.
 		bool remove( ) {
-			return m_detour.remove( ) && m_method.remove( );
+			return m_parts.m_detour.remove( ) && m_parts.m_method.remove( );
 		}
 
 		bool installed( ) const noexcept {
-			return m_detour.installed( ) || m_method.installed( );
+			return m_parts.m_detour.installed( ) || m_parts.m_method.installed( );
 		}
 
 		// what the function did before. does nothing and returns an empty value once the hook is out.
@@ -68,13 +78,20 @@ namespace p2sr {
 
 		// both are set before the game can reach ours.
 		void* next( ) const noexcept {
-			void* const trampoline = m_detour.trampoline( );
-			return trampoline ? trampoline : m_method.previous( );
+			void* const trampoline = m_parts.m_detour.trampoline( );
+			return trampoline ? trampoline : m_parts.m_method.previous( );
 		}
 
 		// only the one it was installed with is used.
-		Detour  m_detour;
-		VmtHook m_method;
+		struct parts_t {
+			Detour  m_detour;
+			VmtHook m_method;
+		};
+
+		// in a union, so that nothing destroys them.
+		union {
+			parts_t m_parts;
+		};
 	};
 
 }
