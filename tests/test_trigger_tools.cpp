@@ -462,21 +462,25 @@ namespace p2sr::tests {
 			return true;
 		}
 
+		// a set for sp_test with one door rule, in the file at path.
+		void write_door_set( const std::string& path, const char* name ) {
+			std::error_code error_code;
+			fs::create_directories( fs::u8path( path ).parent_path( ), error_code );
+
+			trigger_set_t set;
+			set.m_name  = name;
+			set.m_maps  = { "sp_test" };
+			set.m_rules = { entity_rule( "Door", "door_0", "", "Open" ) };
+			write_file( path, write_set( set ) );
+		}
+
 		// the tools read the map's entities once the level starts and draw
 		// the ones the set is tied to; every map trigger follows its setting;
 		// without the entities only the zones are drawn and the state says why.
 		bool test_trigger_tools_map( ) {
 			TempFolder        root{ "trigger_tools_map" };
 			const std::string folder = root.path( );
-			std::error_code   error_code;
-			fs::create_directories( fs::u8path( root.file( "triggers/user" ) ), error_code );
-
-			// a user set with one door rule.
-			trigger_set_t set;
-			set.m_name  = "Doors";
-			set.m_maps  = { "sp_test" };
-			set.m_rules = { entity_rule( "Door", "door_0", "", "Open" ) };
-			write_file( user_path( folder.c_str( ), "sp_test" ), write_set( set ) );
+			write_door_set( user_path( folder.c_str( ), "sp_test" ), "Doors" );
 
 			// the tools in practice, with the view on.
 			auto         owner   = std::make_unique< tools_fixture_t >( );
@@ -664,6 +668,47 @@ namespace p2sr::tests {
 			return set;
 		}
 
+		// the tools with a UI and the tests' clipboard, in Practice on sp_test.
+		struct share_rig_t {
+			TempFolder                         m_root{ "trigger_share" };
+			std::unique_ptr< tools_fixture_t > m_fixture{ std::make_unique< tools_fixture_t >( ) };
+			Ui                                 m_ui;
+			TriggerTools                       m_tools;
+			share::SharePanel&                 m_panel{ m_tools.share_panel( ) };
+
+			bool start( ) {
+				tools_sources_t sources = m_fixture->sources( m_root.path( ) );
+				sources.m_ui            = &m_ui;
+				if( !m_tools.install( sources ) )
+					return false;
+
+				m_panel.set_clipboard( fake_copy, fake_paste );
+				m_fixture->m_mode = run_mode_t::practice;
+				m_tools.set_editor_enabled( true );
+				m_fixture->m_events.dispatch( map_loaded_event_t{ "sp_test" } );
+
+				return true;
+			}
+
+			// pastes the code of a set named Doors, so the editor shows it.
+			bool preview( ) {
+				g_clipboard = share::encode( share::kind_t::trigger_set, format_version,
+				                             write_set( shared_set( "Doors", "sp_test" ) ) );
+				m_panel.act( "import" );
+
+				return m_panel.act( "paste" ) && m_panel.ready( ) && m_tools.editor( ).set( ).m_name == "Doors";
+			}
+
+			// the set in the editor, and the one in the player's own file, as text.
+			std::string edited( ) const {
+				return write_set( m_tools.editor( ).set( ) );
+			}
+
+			std::string saved( ) const {
+				return read_text( user_path( m_root.path( ), "sp_test" ) );
+			}
+		};
+
 		// a trigger set's round trip through a share code gives back the
 		// same set, every field included; a set written by a newer client,
 		// in its code or in its own version, is refused and never read.
@@ -774,7 +819,8 @@ namespace p2sr::tests {
 			                             write_set( shared_set( "Doors", "sp_test" ) ) );
 			if( !( panel.act( "paste" ) && panel.ready( ) && std::strcmp( panel.name( ), "Doors" ) == 0 &&
 			       tools.editor( ).set( ).m_rules.size( ) == 5 && tools.editor( ).dirty( ) &&
-			       std::strstr( panel.summary( ), "5 rules for sp_test" ) ) )
+			       text_is( panel.summary( ),
+			                "5 rules for sp_test, 3 splits. Import saves it as your own set for this map." ) ) )
 				return false;
 
 			// Close brings the edit back.
@@ -843,24 +889,16 @@ namespace p2sr::tests {
 		// the Share panel: export copies the edited set's code; import previews a set for the loaded map and saves
 		// it as the player's own. other sets are refused, and Run mode turns it off.
 		bool test_trigger_tools_share( ) {
-			TempFolder        root{ "trigger_share" };
-			const std::string folder = root.path( );
-
-			// the tools with a UI, and a fake clipboard.
-			auto            owner   = std::make_unique< tools_fixture_t >( );
-			auto&           fixture = *owner;
-			Ui              ui;
-			tools_sources_t sources = fixture.sources( folder.c_str( ) );
-			sources.m_ui            = &ui;
-			TriggerTools tools;
-			if( !( tools.install( sources ) ) )
+			share_rig_t rig;
+			if( !rig.start( ) )
 				return false;
 
-			share::SharePanel& panel = tools.share_panel( );
-			panel.set_clipboard( fake_copy, fake_paste );
-			fixture.m_mode = run_mode_t::practice;
-			tools.set_editor_enabled( true );
-			fixture.m_events.dispatch( map_loaded_event_t{ "sp_test" } );
+			// a new set with one zone.
+			const std::string  folder  = rig.m_root.path( );
+			tools_fixture_t&   fixture = *rig.m_fixture;
+			TriggerTools&      tools   = rig.m_tools;
+			share::SharePanel& panel   = rig.m_panel;
+
 			fixture.m_state.m_player.m_position = { 1.0f, 2.0f, 3.0f };
 			if( !( tools.drop_zone( ) && tools.editor( ).set( ).m_rules.size( ) == 1 ) )
 				return false;
@@ -876,6 +914,137 @@ namespace p2sr::tests {
 			tools.remove( );
 
 			return true;
+		}
+
+		// one undo takes an import back, with or without an edit before it: the old set is there again, unsaved.
+		bool undoes_import( bool edited_first ) {
+			share_rig_t rig;
+			write_door_set( user_path( rig.m_root.path( ), "sp_test" ), "Mine" );
+			if( !( rig.start( ) && rig.m_tools.edit( ) && ( !edited_first || rig.m_tools.drop_zone( ) ) ) )
+				return false;
+
+			// the import is the player's own set now.
+			const std::string before   = rig.edited( );
+			const std::string imported = write_set( shared_set( "Doors", "sp_test" ) );
+			if( !( rig.preview( ) && rig.m_panel.act( "keep" ) && rig.saved( ) == imported &&
+			       !rig.m_tools.editor( ).dirty( ) ) )
+				return false;
+
+			// undone: the old set is back, and the file still holds the import.
+			if( !( rig.m_tools.undo( ) && text_is( rig.m_tools.message( ), "Undone: imported Doors." ) &&
+			       rig.edited( ) == before && rig.m_tools.editor( ).dirty( ) && rig.saved( ) == imported ) )
+				return false;
+
+			// Save and test writes the old set again; the edit before the import is the next step.
+			return rig.m_tools.save( ) && rig.saved( ) == before && rig.m_tools.undo( ) == edited_first;
+		}
+
+		bool test_trigger_import_undo( ) {
+			return undoes_import( true ) && undoes_import( false );
+		}
+
+		// an import that can't be saved leaves no undo step.
+		bool test_trigger_import_failed( ) {
+			share_rig_t rig;
+			if( !( rig.start( ) && rig.m_tools.drop_zone( ) ) )
+				return false;
+
+			// a folder stands where the file goes: the preview stays.
+			const Editor&     editor  = rig.m_tools.editor( );
+			const std::string before  = rig.edited( );
+			const fs::path    blocked = fs::u8path( user_path( rig.m_root.path( ), "sp_test" ) );
+			std::error_code   error_code;
+			fs::create_directories( blocked, error_code );
+
+			if( !( rig.preview( ) && !rig.m_panel.act( "keep" ) && rig.m_panel.failed( ) && rig.m_panel.ready( ) &&
+			       std::strstr( rig.m_panel.note( ), "couldn't be written" ) &&
+			       editor.undo_label( ) == "Added Split 1" ) )
+				return false;
+
+			// Close brings the edit back, with its own step only.
+			rig.m_panel.act( "close" );
+			if( !( rig.edited( ) == before && editor.dirty( ) && editor.undo_label( ) == "Added Split 1" ) )
+				return false;
+
+			// the next try works, and leaves one step.
+			fs::remove( blocked, error_code );
+			return rig.preview( ) && rig.m_panel.act( "keep" ) && rig.m_tools.undo( ) && rig.edited( ) == before &&
+			       editor.undo_label( ) == "Added Split 1";
+		}
+
+		// the panel says when Import replaces a set of the player's own; the community's set isn't one.
+		bool test_trigger_import_summary( ) {
+			share_rig_t rig;
+			write_door_set( base_path( rig.m_root.path( ), "sp_test" ), "Community" );
+			if( !( rig.start( ) && rig.m_tools.edit( ) && rig.preview( ) &&
+			       text_is( rig.m_panel.summary( ),
+			                "5 rules for sp_test, 3 splits. Import saves it as your own set for this map." ) ) )
+				return false;
+
+			// kept, it is the player's own, which the next one replaces.
+			return rig.m_panel.act( "keep" ) && rig.preview( ) &&
+			       text_is( rig.m_panel.summary( ),
+			                "5 rules for sp_test, 3 splits. Import replaces your own set for this map." );
+		}
+
+		// Save and test does nothing while an import is only previewed.
+		bool test_trigger_import_preview( ) {
+			share_rig_t rig;
+			write_door_set( user_path( rig.m_root.path( ), "sp_test" ), "Mine" );
+			if( !( rig.start( ) && rig.m_tools.edit( ) && rig.preview( ) ) )
+				return false;
+
+			// neither the button nor the console command writes the file.
+			const tools_fixture_t& fixture = *rig.m_fixture;
+			const std::string      mine    = rig.saved( );
+			rig.m_fixture->command( rig.m_tools, "save" );
+			if( !( !rig.m_tools.save( ) && fixture.m_printed.find( "save refused" ) != std::string::npos &&
+			       rig.saved( ) == mine && fixture.m_reloads == 0 && rig.m_panel.ready( ) ) )
+				return false;
+
+			// Close brings back the player's set, which is still the saved one.
+			rig.m_panel.act( "close" );
+			if( !( rig.edited( ) == mine && !rig.m_tools.editor( ).dirty( ) ) )
+				return false;
+
+			// it saves again, also while the panel's export side shows.
+			rig.m_panel.act( "export" );
+			if( !( rig.m_tools.save( ) && fixture.m_reloads == 1 ) )
+				return false;
+
+			// Stop editing drops a preview without asking: nothing of the player's own is unsaved.
+			return rig.preview( ) && rig.m_tools.request_stop( ) && !rig.m_tools.editor( ).editing( ) &&
+			       rig.saved( ) == mine;
+		}
+
+		// what is changed in a preview is part of the import: Close drops it too, and one undo takes back all of it.
+		bool test_trigger_import_changed( ) {
+			share_rig_t rig;
+			if( !( rig.start( ) && rig.m_tools.drop_zone( ) && rig.m_tools.drop_zone( ) ) )
+				return false;
+
+			// undo holds still in a preview, and the editor offers neither it nor Save.
+			const Editor&     editor = rig.m_tools.editor( );
+			const std::string before = rig.edited( );
+			if( !( rig.preview( ) && rig.m_tools.drop_zone( ) &&
+			       text_is( rig.m_tools.message( ), "Added Split 1 where you stand. Import to use it." ) &&
+			       rig.m_tools.remove_selected( ) && text_is( rig.m_tools.message( ), "Removed Split 1." ) &&
+			       !rig.m_tools.undo( ) ) )
+				return false;
+
+			// Close: the edit is as it was, the selected zone and the undo steps too.
+			rig.m_panel.act( "close" );
+			if( !( rig.edited( ) == before && editor.selected( ) == 1 && editor.undo_label( ) == "Added Split 2" &&
+			       text_is( rig.m_tools.message( ), "" ) ) )
+				return false;
+
+			// Import, with a rule less.
+			if( !( rig.preview( ) && rig.m_tools.remove_selected( ) && rig.m_panel.act( "keep" ) &&
+			       editor.set( ).m_rules.size( ) == 4 && rig.m_tools.undo( ) ) )
+				return false;
+
+			return text_is( rig.m_tools.message( ), "Undone: imported Doors." ) && rig.edited( ) == before &&
+			       editor.undo_label( ) == "Added Split 2";
 		}
 
 		// nothing unsaved stops at once; a removed zone comes back with undo.
@@ -976,6 +1145,11 @@ namespace p2sr::tests {
 		    { "triggers tools click", test_trigger_tools_click },
 		    { "triggers share round trip", test_trigger_share_round_trip },
 		    { "triggers tools share", test_trigger_tools_share },
+		    { "triggers import undo", test_trigger_import_undo },
+		    { "triggers import failed", test_trigger_import_failed },
+		    { "triggers import summary", test_trigger_import_summary },
+		    { "triggers import preview", test_trigger_import_preview },
+		    { "triggers import changed", test_trigger_import_changed },
 		};
 	}
 

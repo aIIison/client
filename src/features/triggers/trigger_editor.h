@@ -177,10 +177,15 @@ namespace p2sr::triggers {
 
 		bool set_action( std::size_t index, action_t action );
 
-		// another set in place of the one edited (an import's preview, and
-		// what was there when it is dropped), for the same map and from the
-		// same origin; the first rule is selected, if any.
-		void replace( const trigger_set_t& set, bool dirty );
+		// shows an import in place of the edited set, its first rule selected, until save( ) keeps it or
+		// drop_import( ) puts back what was edited. what is changed in it meanwhile is part of the import, not an undo
+		// step of its own.
+		void preview_import( const trigger_set_t& set );
+		void drop_import( );
+
+		bool previewing( ) const noexcept {
+			return m_previewing;
+		}
 
 		// the set's name (its category); false for an empty one.
 		bool set_name( const char* name );
@@ -191,7 +196,7 @@ namespace p2sr::triggers {
 
 		// writes the set to user_path( user_data, map ), making the user folder when needed; never anything under
 		// triggers/base. false with the reason for a set validate refuses or a file that couldn't be written.
-		// afterwards the origin is user and nothing is dirty.
+		// afterwards the origin is user, nothing is dirty, and one undo takes back an import that was previewed.
 		bool save( const char* user_data, std::string& error );
 
 		// ---- undo -----------------------------------------------------------------
@@ -236,6 +241,13 @@ namespace p2sr::triggers {
 		// keeps the set as it is before a change, unless the change continues
 		// the last one (same merge kind on the same rule).
 		void remember( std::string label, merge_t merge = merge_t::none, std::size_t index = 0 );
+
+		// adds a step; the oldest one goes when there are too many.
+		void push_step( undo_step_t step );
+
+		// the set, the selection and the unsaved state are the step's again.
+		void restore( undo_step_t step );
+
 		bool apply_zone( std::size_t index, const zone_t& zone, merge_t merge, const char* verb );
 
 		void    append( rule_t rule );
@@ -257,6 +269,10 @@ namespace p2sr::triggers {
 		std::vector< undo_step_t > m_undo;  // oldest first
 		merge_t                    m_merge{ merge_t::none };
 		std::size_t                m_merge_index{ };
+
+		// an import's preview, and what was edited before it.
+		bool        m_previewing{ };
+		undo_step_t m_before{ };
 	};
 
 	// ---- the world overlay ------------------------------------------------------
