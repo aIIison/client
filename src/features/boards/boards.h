@@ -151,9 +151,7 @@ namespace p2sr::boards {
 		// known; the first ask starts fetching them. false without one. never waits.
 		bool board_run( const char* map, timer::comparison_t comparison, timer::board_run_t& run );
 
-		// whether a run was picked with Compare on the chamber; and whether both robots' demos of the player's own run
-		// there are on the board.
-		bool run_picked( const char* map );
+		// whether both robots' demos of the player's own run are on the chamber's board.
 		bool own_pair_has_demos( const char* map );
 
 		// the same for a view that only shows a comparison (the finish screen's Splits tab): its splits are fetched in

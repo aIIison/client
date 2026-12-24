@@ -250,6 +250,7 @@ namespace p2sr::tests {
 		std::string                    m_no_demo;             // a map whose run has no demo of the partner
 		std::vector< std::string >     m_names;               // the scoreboard's partner names; "" gave it back
 		std::int32_t                   m_partner_slot{ -1 };  // the recorded partner's player, for a test drive
+		bool                           m_taken_over{ };       // a takeover plays the player's robot
 
 		recorded_partner::RecordedPartner* m_partner{ };  // armed by a chamber start it asks for, as the client does
 		std::vector< std::string >         m_starts;
@@ -341,7 +342,8 @@ namespace p2sr::tests {
 			sources.m_sweep      = sweep;
 			sources.m_name       = name;
 			sources.m_start      = start;
-			sources.m_context    = this;
+			sources.m_in_step = []( void* context ) { return static_cast< partner_rig_t* >( context )->m_taken_over; };
+			sources.m_context = this;
 			return sources;
 		}
 	};

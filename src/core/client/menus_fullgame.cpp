@@ -199,9 +199,6 @@ namespace p2sr {
 		actions.m_start     = run_callback< &RunPart::m_takeover, &takeover::Takeover::start_ahead >;
 		actions.m_look_away = run_callback< &RunPart::m_takeover, &takeover::Takeover::look_away >;
 
-		// what the splits compare against is what it plays.
-		actions.m_compare = run_callback< &RunPart::m_timer, &timer::Timer::set_comparison >;
-
 		return actions;
 	}
 
@@ -244,7 +241,7 @@ namespace p2sr {
 		return m_client->coop( ).start_partner( map );
 	}
 
-	// the run the partner would play: the one the splits compare against.
+	// the run the partner would play.
 	void MenusPart::partner_run( const char* map, practice::partner_run_t& run ) {
 		recorded_partner::RecordedPartner& partner = m_client->coop( ).m_recorded_partner;
 
@@ -254,14 +251,17 @@ namespace p2sr {
 
 		// its time and players, once the boards know them.
 		timer::board_run_t board{ };
-		m_client->run( ).describe_run( map, board );
+		m_boards.board_run( map, m_client->run( ).run_to_play( map ), board );
 
 		run.m_ticks = board.m_ticks;
 		copy_text( run.m_runners, board.m_label );
 	}
 
 	std::uint32_t MenusPart::partner_revision( ) const {
-		return m_boards.revision( ) + m_boards.runs_revision( ) + m_client->run( ).m_timer.revision( );
+		const RunPart& part = m_client->run( );
+
+		return m_boards.revision( ) + m_boards.runs_revision( ) + part.m_timer.revision( ) +
+		       part.m_takeover.revision( );
 	}
 
 	// in run mode too: starting it switches to practice.
@@ -270,13 +270,12 @@ namespace p2sr {
 	}
 
 	void MenusPart::takeover_run( const char* map, bool partner, practice::takeover_run_t& run ) {
-		RunPart&   part = m_client->run( );
-		const bool coop = cm::coop_map( map );
+		RunPart& part = m_client->run( );
 
 		// a recorded partner plays the other robot, else both are the player's.
 		takeover::robots_t robots{ };
 
-		if( coop ) {
+		if( cm::coop_map( map ) ) {
 			robots.m_slot = m_client->coop( ).m_recorded_partner.player_robot( ) == robot_t::orange ? 1 : 0;
 			robots.m_both = !partner;
 		}
@@ -286,14 +285,11 @@ namespace p2sr {
 		run.m_problem = part.m_takeover.problem( );
 		run.m_demo    = part.m_takeover.demo_state( );
 
-		// which run it is, and which there are.
-		run.m_comparison   = ghost::race_comparison( part.run_to_play( map ) );
-		run.m_pb_offered   = !coop || m_boards.own_pair_has_demos( map );
-		run.m_pick_offered = m_boards.run_picked( map );
+		// the WR's time and runners, once the boards know them.
+		timer::board_run_t record{ };
+		m_boards.board_run( map, timer::comparison_t::world_record, record );
 
-		timer::board_run_t described{ };
-		part.describe_run( map, described );
-		run.m_ticks = described.m_ticks;
-		copy_text( run.m_runners, described.m_label );
+		run.m_ticks = record.m_ticks;
+		copy_text( run.m_runners, record.m_label );
 	}
 }

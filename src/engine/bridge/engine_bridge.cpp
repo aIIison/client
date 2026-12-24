@@ -529,12 +529,8 @@ namespace p2sr {
 
 		m_events->dispatch( level_start_event_t{ m_level.map( ), tick } );
 
-		// after a held start the player and the timer are there already: read now, as the first tick after a load
-		// counts late.
-		if( m_start_hold.take_late( ) ) {
-			sample_players( tick );
-			sample_timer( tick );
-		}
+		if( m_start_hold.take_late( ) )
+			read_late_start( tick );
 	}
 
 	void EngineBridge::on_frame( ) {

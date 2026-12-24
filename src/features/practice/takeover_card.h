@@ -3,7 +3,6 @@
 #include "config.h"
 #include "elements/dropdown.h"
 #include "number_row.h"
-#include "run/comparison.h"
 #include "run/ghost.h"
 #include "ui.h"
 #include "ui_bind.h"
@@ -12,14 +11,11 @@
 #include <cstdint>
 
 // the Takeover block of the Practice screen's card (features/takeover): whether the picked chamber starts with a run
-// that plays up to a point, and which run, point and lead-in. it binds itself into the screen's data model, and changes
+// that plays up to a point, and which point and lead-in. it binds itself into the screen's data model, and changes
 // the same settings as the rows elsewhere. game thread only.
 namespace p2sr::practice {
-	// the run a takeover plays on a map, as the card shows it.
+	// the run a takeover plays on a map, its WR, as the card shows it.
 	struct takeover_run_t {
-		timer::comparison_t m_comparison;      // the PB, the WR or the run picked on the board
-		bool                m_pb_offered;      // false: the PB can't be played there
-		bool                m_pick_offered;    // false: none is picked on the map's board
 		ghost::demo_state_t m_demo;            // how far its demo got
 		const char*         m_problem;         // why it can't be taken over yet; null when it can
 		std::int32_t        m_ticks;           // its time; no_time while unknown
@@ -37,9 +33,6 @@ namespace p2sr::practice {
 
 		// moves when the run, its demo or its points may have changed.
 		std::uint32_t ( *m_revision )( void* context );
-
-		// another run to compare with.
-		void ( *m_compare )( void* context, timer::comparison_t comparison );
 
 		// the map that was just started is taken over; false when it can't be.
 		bool ( *m_start )( void* context );
@@ -82,8 +75,8 @@ namespace p2sr::practice {
 		// once a frame while open; true when what it shows changed.
 		bool tick( );
 
-		// its keys: T the start, R the run, Page Up and Page Down the point, L the lead-in, D a failed download again.
-		// false for any other.
+		// its keys: T the start, Page Up and Page Down the point, L the lead-in, D a failed download again. false for
+		// any other.
 		bool key( std::int32_t key );
 
 		// Start takes over.
@@ -107,7 +100,6 @@ namespace p2sr::practice {
 		}
 
 		void choose( bool take_over );
-		void compare( timer::comparison_t comparison );
 		void step_point( std::int32_t direction );
 
 	private:
@@ -127,8 +119,6 @@ namespace p2sr::practice {
 
 		// what the document's controls do.
 		void pick_start( std::int32_t take_over );
-		void pick_run( std::int32_t comparison );
-		void next_run( );
 		void longer_lead_in( );
 		void retry( );
 
@@ -149,7 +139,6 @@ namespace p2sr::practice {
 		bool           m_ready{ };  // the run can be taken over
 		bool           m_known{ };  // its runners are known
 		bool           m_timed{ };
-		std::int32_t   m_comparison{ };
 		std::int32_t   m_state{ };  // m_run.m_demo
 		takeover_run_t m_run{ };
 		char           m_time[ 16 ]{ };

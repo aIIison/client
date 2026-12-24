@@ -15,9 +15,8 @@ param(
 # - the scroll bind's SAR function became Jump: "mwheelup" reads +jump, and a
 #   press of J (the same bind, posted to the game's window) jumps (a frame
 #   line with seen=0x2);
-# - the self-flipping walk alias on K became a toggle of Slow walk: a press of
-#   K switches the row on (cl_forwardspeed drops to the slow speed), a second
-#   one off (back to the speed before);
+# - the self-flipping walk alias on K became Slow walk, which is held: with K
+#   down cl_forwardspeed drops to the slow speed, and it is back once K is up;
 # - a cfg binding J to its SAR bind again (as autoexec does at every start)
 #   is outdone: the client binds J back to the import's;
 # - Undo puts J's bind back as it was.
@@ -54,11 +53,11 @@ $lines = @(
     'p2sr_debug_events 0'
     'echo MARK walk'
     'cl_forwardspeed'
-    'p2sr_test_key k'
+    'p2sr_test_key k down'
     'p2sr_wait 30'
     'echo MARK walk on'
     'cl_forwardspeed'
-    'p2sr_test_key k'
+    'p2sr_test_key k up'
     'p2sr_wait 30'
     'echo MARK walk off'
     'cl_forwardspeed'
@@ -117,10 +116,10 @@ $checks = [ordered]@{
     'the import applied' = (Get-Between 'MARK apply' 'MARK binds') -match 'sar import: applied'
     'the scroll wheel jumps' = $binds -match '"mwheelup" = "\+jump"'
     'J jumps through the same bind' = $jump -match 'seen=0x[0-9a-f]*[2367abef]\b'
-    'K toggles Slow walk on (the forward speed drops)' = $walkSpeed -and
+    'K held walks slowly (the forward speed drops)' = $walkSpeed -and
         $onSpeed -and
         [double]$onSpeed -lt [double]$walkSpeed
-    'and off again (the speed is back)' = $offSpeed -and $offSpeed -eq $walkSpeed
+    'and let go no more (the speed is back)' = $offSpeed -and $offSpeed -eq $walkSpeed
     'a cfg binding J again is outdone: J jumps again' = $keep -match 'kept 1 imported binds' -and
         $keep -match '"j" = "\+jump"'
     'Undo puts J back' = $undo -match '"j" = "echo stock-j"'

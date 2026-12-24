@@ -2,6 +2,7 @@
 
 #include "cfg_text.h"
 #include "sar_condition.h"
+#include "sar_tables.h"
 #include "text.h"
 
 #include <cctype>
@@ -578,9 +579,12 @@ namespace p2sr::sar_import {
 		    run_bind( name, words, frame ) )
 			return;
 
+		// a pressed do_reset stays that word: it is the client's Restart, whatever this category makes of it.
+		const bool reset = m_effects && name == reset_word;
+
 		// an alias or a function by this name runs its body.
 		const auto definition = m_script.m_definitions.find( name );
-		if( definition != m_script.m_definitions.end( ) ) {
+		if( !reset && definition != m_script.m_definitions.end( ) ) {
 			const definition_t called = definition->second;
 			call( called, words, frame );
 

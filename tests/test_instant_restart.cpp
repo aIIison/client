@@ -27,6 +27,7 @@ namespace p2sr::tests {
 
 		constexpr std::int32_t spawn_tick{ 70 };
 		constexpr std::int32_t door_tick{ 252 };
+		constexpr std::int32_t run_tick{ 240 };
 		constexpr std::int32_t drop_tick{ 312 };
 
 		entity_input_event_t entity_input( const char* target, const char* class_name, const char* input ) {
@@ -117,8 +118,12 @@ namespace p2sr::tests {
 			if( moment.known( ) )
 				return false;
 
+			// the timer counts, then starts again with the run.
+			moment.run_started( spawn_tick );
+			moment.run_started( run_tick );
 			moment.drop( drop_tick );
-			if( !moment.known( ) || moment.ticks( ) != drop_tick - spawn_tick )
+			if( !moment.known( ) || moment.ticks( ) != drop_tick - spawn_tick ||
+			    moment.run_ticks( ) != run_tick - spawn_tick )
 				return false;
 
 			moment.forget( );
@@ -327,6 +332,8 @@ namespace p2sr::tests {
 
 				load_map( coop_map );
 				start_level( );
+				m_events.dispatch( cm_timer_start_event_t{ spawn_tick } );
+				m_events.dispatch( cm_timer_start_event_t{ run_tick } );
 				m_events.dispatch( player_spawn_event_t{ 0, drop_tick } );
 			}
 
@@ -409,7 +416,7 @@ namespace p2sr::tests {
 			return !rig.m_restart.restart( ) && rig.asked( { } );
 		}
 
-		// Solo Co-op beside a blue partner: the start is kept 3 s before the drop, with the second player's keys off,
+		// Solo Co-op beside a blue partner: the start is kept as the run starts, with the second player's keys off,
 		// and it is of no use to another run's partner or without one.
 		bool test_partner( ) {
 			const TempFolder folder{ "instant_restart_partner" };
@@ -425,7 +432,7 @@ namespace p2sr::tests {
 
 			rig.restart_level( );
 			rig.start_saved( );
-			if( rig.m_until != drop_tick - 180 || rig.m_held_player != 1 || !rig.m_restart.restart( ) )
+			if( rig.m_until != run_tick || rig.m_held_player != 1 || !rig.m_restart.restart( ) )
 				return false;
 
 			rig.m_restart.loaded( true, nullptr );

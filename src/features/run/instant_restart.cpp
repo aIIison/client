@@ -37,11 +37,12 @@ namespace p2sr::instant_restart {
 		lead.m_name        = lead_setting;
 		lead.m_owner       = "client";
 		lead.m_section     = "Practice";
-		lead.m_label       = "Time before the start";
-		lead.m_description = "How many seconds you wait at the start after an instant restart.";
+		lead.m_label       = "Wait after a restart";
+		lead.m_description = "How many seconds before the door or elevator lets you go an instant restart puts you. "
+		                     "In coop you start where the run does, just before the drop.";
 		lead.m_type        = setting_type_t::decimal;
 		lead.m_default     = 3.0;
-		lead.m_minimum     = 1.0;
+		lead.m_minimum     = 0.0;
 		lead.m_maximum     = 15.0;
 		m_lead_setting     = find_or_add( *sources.m_config, lead );
 
@@ -77,8 +78,12 @@ namespace p2sr::instant_restart {
 		return m_installed && m_sources.m_works( m_sources.m_context );
 	}
 
-	// where the player lands with the lead chosen now, in ticks after the spawn.
+	// where the player lands with the lead chosen now, in ticks after the spawn. in coop that is the run's
+	// start, shortly before the robots drop.
 	std::int32_t InstantRestart::landing( ) const {
+		if( m_sources.m_state->m_coop_role != coop_role_t::none )
+			return m_moment.run_ticks( );
+
 		const float        seconds = m_sources.m_config->decimal( m_lead_setting );
 		const std::int32_t lead    = restart::margin_ticks( seconds, m_sources.m_state->m_interval_per_tick );
 
@@ -238,6 +243,7 @@ namespace p2sr::instant_restart {
 		Events&    events = *m_sources.m_events;
 		const bool heard =
 		    events.add_listener< entity_input_event_t >( member_callback< &InstantRestart::on_input >, this ) &&
+		    events.add_listener< cm_timer_start_event_t >( member_callback< &InstantRestart::on_run_start >, this ) &&
 		    events.add_listener< player_spawn_event_t >( member_callback< &InstantRestart::on_spawn >, this );
 
 		if( !heard ) {
@@ -253,11 +259,16 @@ namespace p2sr::instant_restart {
 
 		Events& events = *m_sources.m_events;
 		events.remove_listener< entity_input_event_t >( member_callback< &InstantRestart::on_input >, this );
+		events.remove_listener< cm_timer_start_event_t >( member_callback< &InstantRestart::on_run_start >, this );
 		events.remove_listener< player_spawn_event_t >( member_callback< &InstantRestart::on_spawn >, this );
 	}
 
 	void InstantRestart::on_input( const entity_input_event_t& event ) {
 		m_moment.input( event );
+	}
+
+	void InstantRestart::on_run_start( const cm_timer_start_event_t& event ) {
+		m_moment.run_started( event.m_tick );
 	}
 
 	// the drop follows the run's start: not if the partner changed since the level started.

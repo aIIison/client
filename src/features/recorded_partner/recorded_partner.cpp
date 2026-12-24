@@ -186,7 +186,7 @@ namespace p2sr::recorded_partner {
 	}
 
 	// the partner for one map of the session, its run chosen as for the
-	// first: the one the splits compare against.
+	// first: the one the splits compare against, and in a takeover the takeover's.
 	bool RecordedPartner::arm_map( const char* map ) {
 		drop( );
 		copy_text( m_map, sizeof( m_map ), map );
@@ -450,8 +450,8 @@ namespace p2sr::recorded_partner {
 
 	// -- the events --
 
-	// in a session every coop map arms the partner for it (the same map, a
-	// restart, keeps it); any other map ends the session.
+	// in a session every coop map arms the partner for it (the same map, a restart, keeps it unless a takeover plays
+	// another run); any other map ends the session.
 	void RecordedPartner::on_map_loaded( void* context, const map_loaded_event_t& event ) {
 		auto& partner          = *static_cast< RecordedPartner* >( context );
 		partner.m_left_to_menu = false;
@@ -464,14 +464,18 @@ namespace p2sr::recorded_partner {
 			return;
 		}
 
-		// the run is still to come. level_start can be a long way off, while an instant restart's start is kept.
-		if( std::strcmp( event.m_map, partner.m_map ) == 0 ) {
-			partner.m_replay.start( starts_later );
+		// another map, or a takeover of this one began, whose run isn't the one the partner read.
+		const bool same_map = std::strcmp( event.m_map, partner.m_map ) == 0;
+
+		if( !same_map || partner.takeover_run_differs( ) ) {
+			console_detail( "[p2sr] recorded_partner: %s %s\n",
+			                same_map ? "it plays the takeover's run on" : "the session goes on to", event.m_map );
+			partner.arm_map( event.m_map );
 			return;
 		}
 
-		console_detail( "[p2sr] recorded_partner: the session goes on to %s\n", event.m_map );
-		partner.arm_map( event.m_map );
+		// the run is still to come. level_start can be a long way off, while an instant restart's start is kept.
+		partner.m_replay.start( starts_later );
 	}
 
 	// the level's start is the timeline's: the run's start in the demo. the
@@ -653,6 +657,19 @@ namespace p2sr::recorded_partner {
 
 	bool RecordedPartner::in_step( ) const {
 		return m_sources.m_in_step && m_sources.m_in_step( m_sources.m_context );
+	}
+
+	// a takeover starts only once its run's demos are here, so the answer is there at once.
+	bool RecordedPartner::takeover_run_differs( ) const {
+		if( !in_step( ) )
+			return false;
+
+		char               path[ 512 ];
+		std::int32_t       ticks{ };
+		const demo_state_t state = m_sources.m_demo( m_sources.m_context, m_map, m_robot, path, sizeof( path ),
+		                                             &ticks );
+
+		return state == demo_state_t::ready && m_files.m_path != path;
 	}
 
 	void RecordedPartner::say_end( const char* first ) {

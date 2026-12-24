@@ -22,10 +22,9 @@
 		setting. With the Challenge mode switch off (challenge) the start is
 		alone and one line stands in for all of it but the choice.
 		The Takeover block (takeover) is built the same way: its start choice
-		(take_over), then the run (takeover_run is timer::comparison_t: 0 the
-		PB, 2 the WR, 3 the one picked on the board), the point and the
-		lead-in, each a list of one row for the theme's templates. Its lines
-		about the run stand in for the partner's: the two play the same one.
+		(take_over), then the point and the lead-in, each a list of one row
+		for the theme's templates. The run is always the WR, and its lines
+		stand in for the partner's: the two play the same one.
 	-->
 	<style>
 		.col-file {
@@ -177,11 +176,6 @@
 					<div class="toggle" data-class-on="challenge"><div class="toggle-knob"/></div>
 				</div>
 
-				<div class="setting">
-					<div class="setting-text"><span class="setting-label">Time before the start</span><span class="setting-description">Seconds, after a restart</span></div>
-					<div data-for="row : restart_leads"><template src="p2sr-number-field"/></div>
-				</div>
-
 				<!-- the recorded partner, for coop chambers -->
 				<div class="column partner swap" data-class-hidden="!partner">
 					<span class="eyebrow">Recorded partner</span>
@@ -228,21 +222,13 @@
 				<div class="column partner swap" data-class-hidden="!takeover">
 					<span class="eyebrow">Takeover</span>
 					<div class="setting">
-						<div class="setting-text"><span class="setting-label">Start<span class="kbd">T</span></span><span class="setting-description">A run plays up to a point, then you go on</span></div>
+						<div class="setting-text"><span class="setting-label">Start<span class="kbd">T</span></span><span class="setting-description">The WR plays up to a point, then you go on</span></div>
 						<div class="segmented">
 							<div class="segment" data-class-selected="!take_over" data-event-click="start_at(0)">From the beginning</div>
 							<div class="segment" data-class-selected="take_over" data-class-disabled="!challenge" data-event-click="start_at(1)">Take over</div>
 						</div>
 					</div>
 					<div class="column partner swap" data-class-hidden="!take_over">
-						<div class="setting">
-							<div class="setting-text"><span class="setting-label">Run<span class="kbd">R</span></span><span class="setting-description">Your splits compare with it too</span></div>
-							<div class="segmented">
-								<div class="segment" data-class-selected="takeover_run == 0" data-class-disabled="!takeover_pb" data-event-click="takeover_compare(0)">PB</div>
-								<div class="segment" data-class-selected="takeover_run == 2" data-event-click="takeover_compare(2)">WR</div>
-								<div class="segment" data-class-selected="takeover_run == 3" data-class-disabled="!takeover_pick" data-event-click="takeover_compare(3)">Board run</div>
-							</div>
-						</div>
 						<div class="setting">
 							<div class="setting-text"><span class="setting-label">Take over at<span class="kbd">PgUp</span><span class="kbd">PgDn</span></span><span class="setting-description">Your point: when you press the Take over key</span></div>
 							<div data-for="row : takeover_points" data-class-disabled="!takeover_ready"><template src="p2sr-dropdown"/></div>
@@ -263,6 +249,12 @@
 						</div>
 					</div>
 					<span class="note swap" data-class-hidden="challenge">A takeover needs challenge mode.</span>
+				</div>
+
+				<!-- an instant restart's wait. a takeover's restarts go to its lead-in instead, and coop's to the run's start -->
+				<div class="setting swap" data-class-hidden="coop || take_over">
+					<div class="setting-text"><span class="setting-label">Wait after a restart</span><span class="setting-description">Seconds until the door opens</span></div>
+					<div data-for="row : restart_leads"><template src="p2sr-number-field"/></div>
 				</div>
 			</div>
 

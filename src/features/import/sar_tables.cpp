@@ -87,6 +87,28 @@ namespace p2sr::sar_import {
 		return false;
 	}
 
+	const char* client_key_label( const std::string& command ) noexcept {
+		for( const client_key_t& key : client_keys ) {
+			if( command == key.m_command )
+				return key.m_label;
+		}
+
+		return nullptr;
+	}
+
+	const char* find_client_command( const std::string& command ) noexcept {
+		for( const client_command_t& known : client_commands ) {
+			if( equal_without_case( command, known.m_command ) )
+				return known.m_client;
+		}
+
+		return nullptr;
+	}
+
+	bool part_of_restart( const std::string& command ) noexcept {
+		return equal_without_case( command, "stop" ) || equal_without_case( command, "sar_speedrun_reset" );
+	}
+
 	const srconfigs_alias_t* find_srconfigs_alias( const std::string& word ) noexcept {
 		for( const srconfigs_alias_t& alias : srconfigs_aliases ) {
 			if( equal_without_case( word, alias.m_word ) )

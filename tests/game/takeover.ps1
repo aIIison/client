@@ -27,7 +27,7 @@ $repo = Split-Path -Parent (Split-Path -Parent $PSScriptRoot)
 
 # one game for a chamber, as the test mode ends a script after 300 seconds; returns its console lines.
 function Read-Takeovers([string]$Map) {
-    $lines = @('p2sr_wait 30', 'developer 1', 'engine_no_focus_sleep 0', 'p2sr_mode practice', 'p2sr_compare wr')
+    $lines = @('p2sr_wait 30', 'developer 1', 'engine_no_focus_sleep 0', 'p2sr_mode practice')
     $lines += "echo TAKEOVER $Map", "p2sr_practice_start $Map cm", 'p2sr_wait_event level_start 180'
 
     # the pause menu fetches the WR's demo and reads its points.

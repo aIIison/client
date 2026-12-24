@@ -25,6 +25,9 @@ namespace p2sr::instant_restart {
 		void frame( const player_state_t& player, std::int32_t spawn_tick ) noexcept;
 		void input( const entity_input_event_t& event ) noexcept;
 
+		// a coop level's run started at this server tick. its timer starts twice: the last one counts.
+		void run_started( std::int32_t tick ) noexcept;
+
 		// a robot is let out of its tube at this server tick.
 		void drop( std::int32_t tick ) noexcept;
 
@@ -41,18 +44,25 @@ namespace p2sr::instant_restart {
 			return m_ticks;
 		}
 
+		// from the spawn to a coop run's start, which comes before the drop; the drop out of challenge mode.
+		std::int32_t run_ticks( ) const noexcept {
+			return m_run_ticks;
+		}
+
 	private:
 		static constexpr std::int32_t unknown{ -1 };
 
 		void found( std::int32_t ticks ) noexcept;
 
 		std::int32_t m_ticks{ unknown };
+		std::int32_t m_run_ticks{ unknown };
 		bool         m_watching{ };
 		bool         m_drops{ };
 
 		// where and when the watched level's player came in.
 		bool         m_spawned{ };
 		std::int32_t m_spawn_tick{ };
+		std::int32_t m_run_tick{ unknown };  // the last start of its timer
 		vector_t     m_spawn{ };
 		vector_t     m_last{ };  // where they were a frame ago
 	};

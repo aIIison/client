@@ -142,7 +142,7 @@ namespace p2sr::recorded_partner {
 		// arms it), for a role changed in a session.
 		bool ( *m_start )( void* context, const char* map );
 
-		// a takeover plays the player's robot on the run, so the partner keeps to it too. optional.
+		// a takeover plays the player's robot, so the partner plays the same run and keeps to it too. optional.
 		bool ( *m_in_step )( void* context );
 	};
 
@@ -211,10 +211,9 @@ namespace p2sr::recorded_partner {
 		bool run_clock( const char* map, std::int32_t& run_start, std::int32_t& timer_seen,
 		                std::int32_t& last_command ) const noexcept;
 
-		// the files of the run in play, the partner's demo first, for a takeover of the other half; null until it is
-		// read.
-		const run_files_t* run_files( ) const noexcept {
-			return armed( ) && m_replay.ready( ) ? &m_files : nullptr;
+		// the boards still download its run's demos.
+		bool fetching( ) const noexcept {
+			return m_fetching;
 		}
 
 		// how many runs were read so far: another number, another answer.
@@ -290,6 +289,7 @@ namespace p2sr::recorded_partner {
 		void frame( const game_state_t& state, float frame_time );
 		bool replays_here( const game_state_t& state ) const noexcept;
 		bool in_step( ) const;
+		bool takeover_run_differs( ) const;
 		void check_view( const game_state_t& state, double drawn );
 		void report_view( );
 

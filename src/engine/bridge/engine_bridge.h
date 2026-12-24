@@ -707,9 +707,8 @@ namespace p2sr {
 			return m_hooked[ static_cast< std::size_t >( event ) ];
 		}
 
-		// the bridge for a hook to work with; null once the hooks are out.
+		// the bridge for a hook, read once, as the client may shut down on another thread; null once the hooks are out.
 		static EngineBridge* active( ) noexcept {
-			// read once: another thread's hook may run while the client shuts down.
 			EngineBridge* const bridge = m_instance;
 			return bridge && !bridge->m_hooks_removed ? bridge : nullptr;
 		}
@@ -744,6 +743,7 @@ namespace p2sr {
 		std::size_t release_buttons( bool unkept_only );
 		void        on_game_frame( );
 		void        sample_players( std::int32_t tick );
+		void        read_late_start( std::int32_t tick );
 		void        sample_timer( std::int32_t tick );
 		void        sample_crouch_fly( std::int32_t number, sdk::CBasePlayer* player, std::int32_t tick );
 		void        apply_cm_timer( const cm_timer_change_t& change );

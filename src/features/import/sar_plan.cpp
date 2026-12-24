@@ -8,6 +8,16 @@
 #include <cmath>
 
 namespace p2sr::sar_import {
+	namespace {
+		bool contains( const std::vector< std::string >& texts, const std::string& text ) {
+			return std::find( texts.begin( ), texts.end( ), text ) != texts.end( );
+		}
+
+		bool restarts( const part_t& part ) {
+			return part.m_kind == part_t::kind_t::replace && part.m_text == restart_command;
+		}
+	}
+
 	std::string origin_text( const origin_t& origin ) {
 		if( origin.m_line == 0 )
 			return origin.m_file;
@@ -198,10 +208,9 @@ namespace p2sr::sar_import {
 		return std::string{ "Key " } + settings::key_display_name( code ) + ": " + join_cfg_words( words );
 	}
 
-	// one command of a key's bind: what takes its place, and in whats what the key now does.
-	void Planner::add_part( const bound_key_t& key, const cfg_command_t& command, bind_change_t& change,
-	                        std::vector< std::string >& whats, bool& any_skipped ) {
-		const part_t part = convert( command.m_words, key.m_code, settings::only_in::anywhere, 0 );
+	// one command of a key's bind and what takes its place; whats gets what the key now does.
+	void Planner::add_part( const bound_key_t& key, const cfg_command_t& command, const part_t& part,
+	                        bind_change_t& change, std::vector< std::string >& whats, bool& any_skipped ) {
 		for( const setting_change_t& side : part.m_side )
 			add_change( side );
 
@@ -218,11 +227,21 @@ namespace p2sr::sar_import {
 			break;
 
 		case part_t::kind_t::replace:
-			change.m_parts.push_back( part.m_text );
-			whats.push_back( part.m_what );
+			// two commands that become one ("do_reset; restart_level") are one.
+			if( !contains( change.m_parts, part.m_text ) )
+				change.m_parts.push_back( part.m_text );
+
+			if( !contains( whats, part.m_what ) )
+				whats.push_back( part.m_what );
+
 			break;
 
 		case part_t::kind_t::action:
+			// the key starts the same action already.
+			if( change.m_action >= 0 &&
+			    part.m_action.m_action == m_plan.m_actions[ static_cast< std::size_t >( change.m_action ) ].m_action )
+				break;
+
 			// a second action on the same key stays as it was.
 			if( change.m_action >= 0 ) {
 				skip( key_line( key.m_code, command.m_words ), "A key starts one custom action.", key.m_file );
@@ -247,8 +266,20 @@ namespace p2sr::sar_import {
 			bool                       any_skipped = false;
 			std::vector< std::string > whats;
 
-			for( const cfg_command_t& command : split_cfg( key.m_bind ) )
-				add_part( key, command, change, whats, any_skipped );
+			// what each of its commands becomes.
+			const std::vector< cfg_command_t > commands = split_cfg( key.m_bind );
+			std::vector< part_t >              parts;
+
+			for( const cfg_command_t& command : commands )
+				parts.push_back( convert( command.m_words, key.m_code, settings::only_in::anywhere, 0 ) );
+
+			// a stop beside a restart goes: the client's Restart does it.
+			const bool restart = std::any_of( parts.begin( ), parts.end( ), restarts );
+
+			for( std::size_t index = 0; index < commands.size( ); ++index ) {
+				if( !restart || !part_of_restart( join_cfg_words( commands[ index ].m_words ) ) )
+					add_part( key, commands[ index ], parts[ index ], change, whats, any_skipped );
+			}
 
 			// nothing of this bind changes.
 			if( whats.empty( ) )

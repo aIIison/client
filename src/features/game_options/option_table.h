@@ -185,7 +185,7 @@ namespace p2sr::game_options {
 	      "Practice mode: go back to the start of the segment that loops.", "p2sr_retry", 0, 0, false, 0, false,
 	      nullptr, 0 },
 	    { option_kind_t::key, special_t::none, "Practice", "Take over",
-	      "Practice mode: play the run you compare with up to the point picked in Session settings, then you play on. "
+	      "Practice mode: play the WR up to the point picked in Session settings, then you play on. "
 	      "While the run plays, take the controls at once.",
 	      "p2sr_takeover", 0, 0, false, 0, false, nullptr, 0 },
 	    { option_kind_t::key, special_t::none, "Practice", "Loop between bookmarks",
