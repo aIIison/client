@@ -53,6 +53,48 @@ and `m_CommandContext` ([coop_spawn.md](coop_spawn.md)). The names `m_nTickBase`
   written down before, and all were the same.
 - **Confidence:** observed. **Status:** VERIFIED.
 
+## The client's classes
+
+`src/engine/interfaces/client_entities.h` does the same for the client's entities, in the networked
+variables the client receives them by (the `RecvTable`s, [coop.md](coop.md#the-clients-coop-code-103)).
+`find_client_fields` looks every field up once, when the engine bridge is installed: the tables are
+there without a map.
+
+- **Used by:** a coop guest's own player, portals and end flags (`src/engine/bridge/coop_guest.cpp`),
+  the custom quickhud's portal gun, and the ghost's player model (`src/engine/world/player_model.cpp`).
+- **The type** is checked as on the server (`RecvProp::m_RecvType`). A flag, a handle and a colour
+  are integers. A vector can be sent whole (2), as its first two numbers and the third (3), or as
+  three floats named `[0]` to `[2]` (1); the field starts at the first part.
+- **A player's origin is networked twice**, for its own client and for every other one, at the same
+  offset. Each has its own accessor.
+
+The offsets, last seen in the December 2026 build on Windows. Nothing reads them here either.
+
+| Class | Field | Type | Windows |
+|---|---|---|---|
+| `C_BaseEntity` | `m_iTeamNum` | integer (0) | `0xec` |
+| `C_BaseAnimating` | `m_clrRender` | integer (0) | `0x6c` |
+| `C_BaseAnimating` | `m_nModelIndex` | integer (0) | `0x350` |
+| `C_BaseAnimating` | `m_nSkin` | integer (0) | `0xaac` |
+| `C_BaseAnimating` | `m_flPoseParameter` (24 floats) | table (6) | `0xbac` |
+| `C_Portal_Player` | `m_fFlags` | integer (0) | `0xf8` |
+| `C_Portal_Player` | `m_vecViewOffset[0]` | float (1) | `0xfc` |
+| `C_Portal_Player` | `m_vecVelocity[0]` | float (1) | `0x108` |
+| `C_Portal_Player` | `portallocaldata.m_vecOrigin`, `portalnonlocaldata.m_vecOrigin` | vector, two parts (3) | `0x12c` |
+| `C_Portal_Player` | `m_hActiveWeapon` | integer (0) | `0x12e4` |
+| `C_Portal_Player` | `m_angEyeAngles[0]`, `[1]` | float (1) | `0x1e34`, `0x1e38` |
+| `C_Portal_Player` | `m_StatsThisLevel.iNumPortalsPlaced` | integer (0) | `0x23cc` |
+| `C_Portal_Player` | `m_StatsThisLevel.fNumSecondsTaken` | float (1) | `0x23d4` |
+| `C_WeaponPortalgun` | `m_bCanFirePortal1`, `m_bCanFirePortal2` | integer (0) | `0xe98`, `0xe99` |
+| `C_WeaponPortalgun` | `m_vecBluePortalPos`, `m_vecOrangePortalPos` | vector (2) | `0xeb8`, `0xec4` |
+| `C_Prop_Portal` | `m_ptOrigin` | vector (2) | `0x1014` |
+| `C_Prop_Portal` | `m_bIsPortal2` | integer (0) | `0x1050` |
+| `C_Prop_Portal` | `m_bActivated` | integer (0) | `0x34f0` |
+| `C_Prop_Portal` | `m_hFiredByPlayer` | integer (0) | `0x351c` |
+
+- **How found:** the lookup itself, printed in a map.
+- **Confidence:** observed. **Status:** VERIFIED.
+
 ## Any field by name (#1495)
 
 The recorded partner (docs/recorded_partner.md, "Links") checks a gate by reading its own state, not by listening for input names.

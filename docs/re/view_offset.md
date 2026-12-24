@@ -31,8 +31,8 @@ on both OSes and survives a layout change.
 ### `m_vecViewOffset[0]` (client)
 
 - **Module:** `client.dll` (Windows), `client.so` (Linux).
-- **Function:** n/a, a networked field. `recv_prop_offset( CPortal_Player's table,
-  "m_vecViewOffset[0]" )` (`src/engine/bridge/coop_logic.cpp`) finds it in the local player's own data
+- **Function:** n/a, a networked field. `C_Portal_Player::find_fields`
+  (`src/engine/interfaces/client_entities.cpp`) finds `m_vecViewOffset[0]` in the local player's own data
   table, which the server sends only to that player's client; `[1]` and `[2]` follow it as one
   `Vector`.
 - **Used by:** `src/engine/bridge/bridge_views.cpp` (`player_view_offset`, where the game state's player

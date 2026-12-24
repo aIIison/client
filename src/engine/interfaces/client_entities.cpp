@@ -118,12 +118,14 @@ namespace p2sr::sdk {
 	void C_Portal_Player::find_fields( const ClientClass* classes ) noexcept {
 		const RecvTable* table = table_of( find_client_class( classes, "CPortal_Player" ) );
 
-		// a vector may be networked as its three numbers; the first is where it starts.
+		// a vector may be networked in parts: its first two numbers and the third, or each alone. the first part is
+		// where it starts.
 		m_fields.fNumSecondsTaken  = recv_prop_offset( table, "m_StatsThisLevel.fNumSecondsTaken", SendPropType::real );
 		m_fields.iNumPortalsPlaced = recv_prop_offset( table, "m_StatsThisLevel.iNumPortalsPlaced",
 		                                               SendPropType::integer );
-		m_fields.local_vecOrigin   = recv_prop_offset( table, "portallocaldata.m_vecOrigin", SendPropType::vector );
-		m_fields.nonlocal_vecOrigin = recv_prop_offset( table, "portalnonlocaldata.m_vecOrigin", SendPropType::vector );
+		m_fields.local_vecOrigin   = recv_prop_offset( table, "portallocaldata.m_vecOrigin", SendPropType::vector_xy );
+		m_fields.nonlocal_vecOrigin = recv_prop_offset( table, "portalnonlocaldata.m_vecOrigin",
+		                                                SendPropType::vector_xy );
 		m_fields.m_vecVelocity      = recv_prop_offset( table, "m_vecVelocity[0]", SendPropType::real );
 		m_fields.m_vecViewOffset    = recv_prop_offset( table, "m_vecViewOffset[0]", SendPropType::real );
 		m_fields.m_fFlags           = recv_prop_offset( table, "m_fFlags", SendPropType::integer );
