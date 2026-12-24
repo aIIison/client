@@ -322,8 +322,9 @@ A signature that fits nowhere or twice gives null, and so does `&`. Look a funct
 through the whole module each time. A place in the middle of a function, where a patch changes a few bytes or takes over one call, is
 a plain `Signature` in the function's class.
 
-A signature is as short as it can be: the fewest bytes, five or more, that fit in exactly one place. Longer ones are only
-for code whose bytes also show that an offset is right. `python scripts/shorten_signatures.py --write` cuts them.
+A signature is as short as it can be: the fewest bytes, five or more, that fit in exactly one place at every address the
+module can be loaded at. Longer ones are only for code whose bytes also show that an offset is right.
+`python scripts/shorten_signatures.py --write` cuts them.
 
 ### Interfaces
 - Each interface is a `final` class deriving `sdk::Interface`, with
