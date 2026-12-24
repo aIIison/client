@@ -150,7 +150,7 @@ def check(signature, game):
         return Result(signature, places, 'fits more than once')
 
     if not image.fits_once(signature.pattern):
-        return Result(signature, places, 'is too short: it fits in a second place at some load addresses')
+        return Result(signature, places, 'doesn\'t fit in one place at every load address')
 
     return Result(signature, places, check_marks(signature, image, places[0]))
 
@@ -466,9 +466,24 @@ def test_load_addresses(folder):
 
         # only the last byte tells them apart.
         short, whole = (Signature('', 'engine', first[:size].hex(' ').upper(), '', 0) for size in (16, 17))
-        assert len(image.find(short.pattern)) == 1 and 'second place' in check(short, game).problem
+        assert len(image.find(short.pattern)) == 1 and 'every load address' in check(short, game).problem
         assert not check(whole, game).problem
         assert unique_signature(image, 0x1000).values == whole.pattern.values
+
+        # with the address written out, the second one fits only where the file wants to be loaded.
+        assert 'every load address' in check(Signature('', 'engine', second.hex(' ').upper(), '', 0), game).problem
+
+
+def test_own_function(folder):
+    """The loader writes the same distance to a function of the module itself at every start."""
+    called = bytes.fromhex('e8 fcffffff 8d65f45b')
+    alike = bytes.fromhex('e8 6cfeffff 8d65f45b')
+    (folder / 'engine.so').write_bytes(made_up_elf(called + alike))
+    image = Image(folder / 'engine.so')
+    place, function = 0x1001, 0x1005 - 0x194
+    image.relocated, image.symbols, image.calls = {place: None}, {place: function}, {place}
+
+    assert image.find(Pattern([*alike[2:]])) == [0x100b] and not image.fits_once(Pattern([*alike[2:]]))
 
 
 def test_suggestion(folder):
@@ -491,7 +506,7 @@ def test_suggestion(folder):
 
 
 def self_test():
-    for test in (test_source, test_search, test_load_addresses, test_suggestion):
+    for test in (test_source, test_search, test_load_addresses, test_own_function, test_suggestion):
         with tempfile.TemporaryDirectory() as folder:
             test(Path(folder))
 

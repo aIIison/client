@@ -13,7 +13,7 @@ PE_EXPORTS = 0x60  # DataDirectory[ IMAGE_DIRECTORY_ENTRY_EXPORT ] in the option
 PE_RELOCATIONS = 0x88  # and [ IMAGE_DIRECTORY_ENTRY_BASERELOC ]
 PE_HIGHLOW = 3
 ELF_LOAD, ELF_DYNAMIC, ELF_EXECUTE = 1, 2, 1
-ELF_RELATIVE = 8  # R_386_RELATIVE
+ELF_DISTANCE, ELF_RELATIVE = 2, 8  # R_386_PC32, R_386_RELATIVE
 DT_STRTAB, DT_SYMTAB, DT_REL, DT_RELSZ = 5, 6, 17, 18
 
 # the loader puts a module at a multiple of this, so the low bits of an address in it never change.
@@ -59,6 +59,7 @@ class Image:
         self.code = []        # the parts that can run
         self.relocated = {}   # where the loader writes an address, and the import's name when it is one
         self.symbols = {}     # an ELF's places that a symbol fills in, and where that symbol is
+        self.calls = set()    # those that get how far away it is, as in a call
         self.exports = set()  # the names it exports
         self._loaded = None
         self._functions = None
@@ -154,6 +155,8 @@ class Image:
             name, address = struct.unpack_from('<II', self.data, symbols + 16 * (info >> 8))
             self.symbols[place] = address
             self.relocated[place] = None if address else self.text(names + name)
+            if info & 0xff == ELF_DISTANCE:
+                self.calls.add(place)
 
     def text(self, start):
         return self.data[start:self.data.index(0, start)].decode('ascii', 'replace')
@@ -188,12 +191,17 @@ class Image:
         return found
 
     def _loaded_address(self, place):
-        """The characters for the address that the loader writes at a place."""
-        # even a symbol that this module has can be another module's.
-        if place in self.symbols:
+        """The characters for the four bytes that the loader writes at a place."""
+        symbol = self.symbols.get(place)
+        if symbol == 0:
             return IMPORT * 4
 
-        first, second = self.data[place:place + 2]
+        # how far a symbol of this module is from here is the same at each start.
+        value = self.u32(place) + (symbol or 0)
+        if place in self.calls:
+            return struct.pack('<I', (value - place) % 2 ** 32).decode('latin-1')
+
+        first, second = value % 0x100, value // 0x100 % 0x100
         known = chr(second) if self.alignment == PE_ALIGNMENT else chr(LOW_BITS + second % 16)
         return chr(first) + known + ANY * 2
 
@@ -208,13 +216,19 @@ class Image:
         return ''.join(pieces) + self.data[end:].decode('latin-1')
 
     def fits_once(self, pattern):
-        """Whether a pattern fits in one place only, whatever address the module is loaded at."""
+        """Whether a pattern fits in one place, and only there, whatever address the module is loaded at."""
         # quick, and most patterns fail here already.
-        if len(self.find(pattern)) != 1:
+        places = self.find(pattern)
+        if len(places) != 1:
             return False
 
         if self._loaded is None:
             self._loaded = self._as_loaded()
+
+        # a byte that the loader changes must not be written out.
+        here = self._loaded[places[0]:places[0] + len(pattern.values)]
+        if any(value is not None and character >= ANY for value, character in zip(pattern.values, here)):
+            return False
 
         # the pattern's byte, or one that the loader can make the same.
         def fitting(value):

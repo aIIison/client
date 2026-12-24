@@ -153,7 +153,7 @@ def main():
             continue
 
         if not image.fits_once(signature.pattern):
-            print(f'{signature.name}  is too short: it fits in a second place at some load addresses')
+            print(f'{signature.name}  doesn\'t fit in one place at every load address')
             continue
 
         start, end = shortest(signature, image)
